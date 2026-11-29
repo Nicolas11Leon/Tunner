@@ -2,16 +2,18 @@
 
 [![License: AGPL v3](https://img.shields.io/badge/License-AGPL_v3-blue.svg)](LICENSE)
 [![CI Pipeline](https://github.com/Nicolas11Leon/Tunner/actions/workflows/ci.yml/badge.svg)](https://github.com/Nicolas11Leon/Tunner/actions/workflows/ci.yml)
-[![Tests: 1154 Passing](https://img.shields.io/badge/Tests-1154%20Passing-brightgreen.svg)]()
-[![Code Quality: 0 Issues](https://img.shields.io/badge/Lints-0%20Issues-success.svg)]()
+[![Tests: 1663/1665 Passing](https://img.shields.io/badge/Tests-1663%2F1665%20Passing-brightgreen.svg)]()
+[![Code Quality: 0 Errors / 0 Warnings](https://img.shields.io/badge/Analyze-0%20Errors%20%2F%200%20Warnings-success.svg)]()
 [![Architecture: Clean Architecture](https://img.shields.io/badge/Architecture-Clean%20Architecture-informational.svg)]()
 [![Privacy: 100% Offline--First](https://img.shields.io/badge/Privacy-100%25%20Offline--First-blueviolet.svg)]()
 [![Latency: Sub--10ms Target](https://img.shields.io/badge/Latency-Sub--10ms%20Target-orange.svg)]()
+[![Native FFI: C SIMD DSP](https://img.shields.io/badge/Native_FFI-C_SIMD_DSP-critical.svg)](native/dsp/)
+[![MCP Server: 17 Modules](https://img.shields.io/badge/MCP_Server-17_Modules-9cf.svg)](lib/mcp/)
 [![Framework: Flutter](https://img.shields.io/badge/Framework-Flutter-02569B.svg)]()
 [![Platform: Linux | Android | iOS | macOS | Windows](https://img.shields.io/badge/Platform-Linux%20%7C%20Android%20%7C%20iOS%20%7C%20macOS%20%7C%20Windows-lightgrey.svg)]()
 [![Contributing: Welcome](https://img.shields.io/badge/Contributions-Welcome-brightgreen.svg)](CONTRIBUTING.md)
 
-> **Tunner** es una estación de trabajo acústica, de edición musical, síntesis procedural y pedagogía de código abierto de grado conservatorio. Diseñada para dotar al ecosistema libre del software musical más preciso, riguroso y transparente del mundo, combina en un único ejecutable local: afinación estroboscópica virtual de ultra precisión ($\pm 0.1\text{ cents}$), algoritmo McLeod Pitch Method (MPM con NSDF) resistente a saltos de octava, afinador inteligente con reconocimiento multivariado de instrumentos y adaptación acústica de micrófonos, suite vocal con Auto-Tune en tiempo real, grabación multipista con metadata dual y edición microtonal en pentagrama (modo Melodyne), catálogo canónico de tareas de práctica (TTC) con navegación modal instantánea ($O(1)$) y conmutación rápida (`J`), entrenador auditivo de intervalos a ciegas (*Blind Ear Pitch Trainer*), motor vectorial de partituras SMuFL a 60/120 FPS, sintetizador en memoria de tablas de ondas SoundFont SF2, rack de estudio modular interactivo con manipulación drag-and-drop, consola central de transporte sincronizado con atajos de DAWs profesionales, bus reactivo de señales por identificadores de puerto, taxonomía universal de instrumentos (Hornbostel-Sachs y General MIDI), motor de micro-desafinación acústica por tecla o cuerda, emulador universal de teclado y secuenciador de estrofas, consola mezcladora multicanal de stems, importador/exportador universal bidireccional (MusicXML 3.1 y MIDI SMF Formato 0), metrónomo determinista en Isolate, grabador de práctica de alta fidelidad con auto-escucha, analítica pedagógica 4D, persistencia atómica offline y personalización estética avanzada.
+> **Tunner** es una estación de trabajo acústica, DAW modular, motor de notación vectorial SMuFL, consola DJ y suite pedagógica de código abierto de grado conservatorio. Ejecutable **100% offline-first** en un único binario local con aceleración nativa C SIMD (`dart:ffi`) y servidor MCP nativo en Dart, reúne: afinación estroboscópica virtual de ultra precisión ($\pm 0.1\text{ cents}$), algoritmo McLeod Pitch Method (MPM con NSDF), reconocimiento tímbrico multivariado de instrumentos, suite vocal con Auto-Tune TD-PSOLA en tiempo real y modo Melodyne, motor vectorial de partituras SMuFL a 60/120 FPS con previsualización *Ghost Note*, bucle A-B de compases y transcripción polifónica en vivo, sintetizador SoundFont SF2 en memoria, **Rack de Estudio Modular** con *Smart Controls* bidireccionales y enrutamiento matricial (`StudioPatchbayRoutingService` / `SignalBus`), **Bóveda Multimedia** con timeline multipista y scrubbing, **Consola DJ Dual-Deck** con separación de stems y presets de 1 clic, **Tutor de Entonación Justa** (12 fundamentales cromáticas y comparador `12-TET vs. JI`), **Entrenador Auditivo Ebbinghaus**, **Tunner DSL + Terminal REPL**, contenedores de proyecto `.tun` con explorador estilo IDE, importador/exportador universal (MusicXML 3.1, MIDI SMF, ABC, PDF/OMR, WAV/MP3) y sistema de diseño multi-tema (`Obsidian Pro`, `Conservatory Ivory`, `OLED Monochrome`).
 
 ---
 
@@ -134,15 +136,15 @@ graph TD
 
 ---
 
-## 4. El Futuro de Tunner: Hoja de Ruta (Roadmap 2026-2027)
+## 4. Estado Actual y Hoja de Ruta (Roadmap 2026-2027)
 
-El desarrollo de Tunner se estructura en fases secuenciales orientadas por metas rigurosas:
+El desarrollo de Tunner se estructura en fases secuenciales e iteraciones de calidad (*Waves 1–7*) regidas por la constitución [AGENTS.md](AGENTS.md):
 
 ```mermaid
 flowchart LR
-    Fase1["Fase 1: Motor & Acustica\n(Completada)"] --> Fase2["Fase 2: Suites Sinergeticas\n(En Progreso Activo)"]
-    Fase2 --> Fase3["Fase 3: Aceleracion Nativa FFI\n(Planificada)"]
-    Fase3 --> Fase4["Fase 4: Inteligencia Pedagogica\n(Planificada)"]
+    Fase1["Fase 1: Motor & Acustica\n(Completada)"] --> Fase2["Fase 2: Suites Sinergeticas & UX\n(Completada - Olas 1 a 7)"]
+    Fase2 --> Fase3["Fase 3: FFI Nativo & Audio HD\n(En Progreso - libtunner_dsp)"]
+    Fase3 --> Fase4["Fase 4: Pedagogia Adaptativa & Release\n(En Progreso)"]
 ```
 
 ### 4.1 Fase 1: Motor Fundamental y Acústica de Precisión (Completada)
@@ -150,26 +152,26 @@ flowchart LR
 * [x] Afinador estroboscópico virtual con visualización de armónicos $H_1\dots H_8$.
 * [x] 8 Temperamentos históricos y calibración continua de $A_4$ (415–466 Hz).
 * [x] Renderizador vectorial SMuFL y editor interactivo con patrón Memento.
-* [x] Importador/Exportador MusicXML 3.1 y serializador binario MIDI SMF 0.
-* [x] 549 pruebas automatizadas passing y 0 lints en análisis estático.
+* [x] Importador/Exportador MusicXML 3.1, MIDI SMF, ABC, WAV/MP3 y PDF/OMR.
 
-### 4.2 Fase 2: Suites Sinergéticas y Multitarea Profesional (En Progreso Activo)
-* [x] **Afinador Inteligente:** Detección de timbre y adaptación de micrófono ([PR #15](https://github.com/Nicolas11Leon/Tunner/pull/15)).
-* [x] **Suite Vocal & Modo Melodyne:** Auto-Tune en tiempo real, grabación dual y edición en pentagrama ([PR #16](https://github.com/Nicolas11Leon/Tunner/pull/16)).
-* [x] **Catálogo Canónico TTC:** Taxonomía de tareas de práctica y salto rápido modal `J`.
-* [x] **Descomponedor de Partituras & Ensamble "Minus-One":** Descomposición de partituras multitrack, silenciamiento del instrumento del usuario, síntesis del acompañamiento con SoundFont SF2 y evaluación simultánea de la interpretación en vivo ([PR #19](https://github.com/Nicolas11Leon/Tunner/pull/19)).
-* [x] **Transcripción Polifónica Mic-to-Score:** Separación espectral de acordes complejos captados por micrófono y transcripción polifónica directa a partitura ([PR #22](https://github.com/Nicolas11Leon/Tunner/pull/22)).
-* [x] **Consola DJ Virtual & Performance FX:** Dual-deck virtual DJ console, mapeo universal QWERTY, skins de hardware Pioneer DDJ-FLX4 / CDJ-3000 / Traktor Kontrol S4, mapeo de mandos Xbox/PS, filtro bipolar sweep, delay sincronizado, beat tracking y grabador máster WAV ([PR #24](https://github.com/Nicolas11Leon/Tunner/pull/24), [PR #25](https://github.com/Nicolas11Leon/Tunner/pull/25), [PR #27](https://github.com/Nicolas11Leon/Tunner/pull/27)).
-* [x] **Tutor de Afinación Justa Dinámica:** Ajuste interactivo de afinación en tiempo real según el rol armónico de la nota en el acorde ejecutado por un ensamble ([PR #26](https://github.com/Nicolas11Leon/Tunner/pull/26)).
+### 4.2 Fase 2: Suites Sinergéticas, Hiperconectividad y Auditorías UX (Completada — Olas 1 a 7)
+* [x] **Afinador Inteligente & Suite Vocal:** Detección tímbrica, Auto-Tune TD-PSOLA en vivo con bypass A/B (`US-UX-18`) y Modo Melodyne.
+* [x] **Shell Pro-Studio Multi-Tema & Command Palette:** `MainAppShell` con Inspector Contextual Derecho dinámico por pestaña (`0..5`, `US-UX-13`), paleta universal (`Ctrl+K`) y skins sincronizados (`Obsidian Pro`, `Conservatory Ivory`, `OLED Monochrome`, `US-UX-11`).
+* [x] **Partitura Táctil & Manipulación Directa:** *Ghost Note SMuFL* al pasar el cursor (`US-UX-12`), bucle A-B real de compases conectado a `ScorePlaybackCoordinator` (`US-HC-03`, `US-UX-11`), Popover estilo Dorico y barra inline de 5-Stems.
+* [x] **Rack Modular & Hiperconectividad (`StudioPatchbayRoutingService` / `SignalBus`):** 6 macro-perillas *Smart Controls* con enlace DSP bidireccional (`US-HC-02`), mini-módulos vivos `djConsole` / `stemMixer` y perillas rotatorias tokenizadas (`US-UX-15`).
+* [x] **Bóveda Multimedia (`MediaVault`) & Consola DJ Dual-Deck:** Timeline multipista con preescucha inline `Play/Stop` y scrubbing (`US-UX-17`), enrutamiento `MediaVault <-> DJ / Canal C` (`US-HC-01`), inyección real de `activePackage` (`US-HC-04`), presets 1-clic de Stems (`Acapella / Instrumental / Todos`) y quick-snap de Crossfader (`US-UX-16`).
+* [x] **Tunner DSL, Contenedor `.tun` y Servidor MCP:** Intérprete `Tunner DSL` con Terminal REPL integrado, sistema de archivos estilo VS Code y servidor MCP nativo en Dart (`lib/mcp/`) con 17 módulos.
 
-### 4.3 Fase 3: Aceleración FFI Nativa y Expansión de Sonidos (Planificada)
-* [ ] **Motor DSP Nativo (`tunner_dsp_engine`):** Procesamiento de audio por bloques en C++ o Rust enlazado vía `dart:ffi` para alcanzar latencias deterministas $\le 3\text{ ms}$.
-* [ ] **SoundFonts de Alta Definición y Formato SFZ:** Soporte de bancos orquestales multicapa con conmutación por velocidad (velocity switching) y *round-robin*.
-* [ ] **Arquitectura de Efectos de Audio Modulares:** Reverb convolutiva basada en respuestas de impulso (IR) locales y modelado acústico de recintos.
+### 4.3 Fase 3: Aceleración FFI Nativa y Expansión de Sonidos (En Progreso)
+* [x] **Biblioteca Nativa C SIMD (`native/dsp/`):** `tunner_dsp.c` / `tunner_dsp.h` con `tunner_apply_gain`, `tunner_vector_sum` y `tunner_autocorrelate` integrados vía `dart:ffi`.
+* [x] **Reverberación & Audio Espacial 3D:** Reverberación Schroeder-Moorer y paneo binaural HRTF (ITD/ILD).
+* [ ] **Expansión `tunner_dsp_engine` & SFZ:** Migrar filtros biquad completos, TD-PSOLA y soporte multicapa SFZ con *velocity switching* a C++/Rust FFI ($\le 3\text{ ms}$).
 
-### 4.4 Fase 4: Pedagogía Aumentada y Analítica Local Privada (Planificada)
-* [ ] **Currículum Adaptativo de Conservatorio:** Detección automática de debilidades de ejecución (ritmo, afinación, estabilidad y articulación) con generación de ejercicios de práctica personalizados.
-* [ ] **Modo Práctica a Ciegas Extendido:** Entrenamiento auditivo de micro-intervalos ($< 25\text{ cents}$) y reconocimiento instantáneo de timbres orquestales.
+### 4.4 Fase 4: Pedagogía Adaptativa, Endurecimiento y Certificación v1.0 (En Progreso)
+* [x] **Bucle Pedagógico Cerrado & Ebbinghaus:** Generación de ejercicios correctivos desde `PracticeReportModal` (`US-HC-06`), acoplamiento adaptativo de `BlindEarTrainerModal` con curva de olvido Ebbinghaus (`US-HC-07`), flujo de 3 etapas y puentes inline Acorde->Dron/Tutor (`US-UX-14`) y 12 fundamentales cromáticas con comparador `12-TET vs. JI` (`US-UX-18`).
+* [x] **Certificación PDF con Integridad SHA-256** y catálogo canónico TTC.
+* [ ] **Cierre de 2 regresiones de prueba y 25 lints `info`:** Resolver `arch_1_clean_architecture_boundaries_test.dart` (`studio_explorer_action_header.dart` -> `data/platform_file_gateway.dart`), ajustar `modular_studio_rack_widget_test.dart` y añadir `@override` faltantes en 3 archivos de dominio.
+* [ ] **Pruebas manuales de campo en hardware físico:** Ejecutar los 10 escenarios de [01_v1_0_0_manual_qa_validation_protocol.md](docs/06_qa_and_manual_testing/01_v1_0_0_manual_qa_validation_protocol.md) y actualizar `docs/07_releases/release_notes_v1.0.0.md` + tag oficial `v1.0.0`.
 
 ---
 
@@ -259,37 +261,57 @@ El proyecto implementa la arquitectura **Monolito Modular Feature-First con Clea
 
 ```
 tunner/
-├── lib/
-│   ├── core/
-│   │   └── theme/                  # Tokens semanticos de diseno y paletas de color
-│   ├── features/
-│   │   ├── modular_rack/           # Rack de estudio drag-and-drop, SignalBus y consola multitarea
-│   │   ├── instrument/             # Taxonomia universal HS, SoundFont SF2, lutheria microtonal
-│   │   ├── tuner/                  # Estimador McLeod MPM (NSDF), temperamentos historicos y NoteEntity
-│   │   ├── metronome/              # Reloj determinista en Isolate, sub-ticks y Tap Tempo
-│   │   ├── sheet_music/            # Renderizador vectorial SMuFL y arbol jerarquico de partitura
-│   │   ├── score_editor/           # Editor interactivo, paleta ritmica y patron Memento
-│   │   ├── transcription/          # Transcripcion de microfono a partitura en tiempo real
-│   │   ├── practice_recorder/      # Grabador multipista AAC/WAV, comparador espectral y auto-escucha
-│   │   ├── practice_evaluator/     # Analitica pedagogica 4D (rushing, dragging, entonacion)
-│   │   ├── universal_importer/     # Codecs bidireccionales MusicXML 3.1 y MIDI SMF Formato 0
+├── lib/                            # 503 archivos Dart (Clean Architecture modular)
+│   ├── core/                       # Nucleo transversal del Studio OS
+│   │   ├── audio/                  # Motor maestro I/O, captura, cadena DSP, reverb/binaural
+│   │   ├── channels/               # StudioPatchbayRoutingService y matriz de canales
+│   │   ├── design_system/          # Atomos, moleculas y tokens multi-tema
+│   │   ├── docking/                # Sistema profesional de ventanas acoplables (DAW docking)
+│   │   ├── domain/                 # Primitivas musicales puras en Dart
+│   │   ├── dsl/                    # Lexer, parser, AST e interprete de Tunner DSL
+│   │   ├── file_system/            # Explorador estilo VS Code y gestion de activos locales
+│   │   ├── logging/                # Telemetria estructurada local
+│   │   ├── packaging/              # Empaquetado multiplataforma
+│   │   ├── terminal/               # Consola REPL integrada para Tunner DSL
+│   │   └── theme/                  # Obsidian Pro, Conservatory Ivory y OLED Monochrome
+│   ├── mcp/                        # Servidor MCP nativo en Dart (17 modulos, fachada headless)
+│   ├── features/                   # 31 modulos feature-first
 │   │   ├── acoustic_lab/           # Espectrograma de armonicos FFT y centroide timbrico
-│   │   ├── ear_training/           # Entrenador auditivo de intervalos a ciegas (Blind Mode)
+│   │   ├── audio_synthesizer/      # Sintetizador SoundFont SF2 y envolventes ADSR
 │   │   ├── chord_analyzer/         # Analizador polifonico y visualizador armonico H1-H8
-│   │   ├── exercise_generator/     # Generador procedural de escalas y arpegios
-│   │   ├── mixer/                  # Consola mezcladora multicanal de stems
-│   │   ├── dj_console/             # Consola DJ Virtual: Dual-deck, FX bipolar/delay, beat tracking y grabador WAV
-│   │   ├── harmonic_tutor/         # Tutor de afinacion justa, rol armonico y cancelacion de batimientos
-│   │   ├── song_library/           # Descompositor pedagogico y repertorio
-│   │   ├── vocal_autotune/         # Suite vocal: Auto-Tune en vivo y convertidor a pentagrama
-│   │   ├── persistence/            # Persistencia atomica offline (.tmp + rename seguro)
-│   │   ├── navigation/             # MainAppShell, Quick Action Dock y atajos DAW
-│   │   ├── tuner_viewmodel.dart    # Orquestador principal con Inversion de Dependencias
-│   │   └── tuner_screen.dart       # Pantalla tradicional unificada del laboratorio acustico
+│   │   ├── customization/          # Perfiles de usuario, atajos y personalizacion
+│   │   ├── dj_console/             # Consola DJ Dual-Deck, Stems, FX y grabador WAV
+│   │   ├── drone/                  # Dron armonico continuo y referencia polifonica
+│   │   ├── ear_training/           # Entrenador auditivo a ciegas + motor Ebbinghaus
+│   │   ├── exercise_generator/     # Generador algoritmico y correctivo de ejercicios
+│   │   ├── guided_lessons/         # Catalogo TTC, lecciones guiadas y salto rapido 'J'
+│   │   ├── harmonic_tutor/         # Tutor de entonacion justa (12 raices y comparador 12-TET/JI)
+│   │   ├── instrument/             # Taxonomia Hornbostel-Sachs, GM y lutheria microtonal
+│   │   ├── media_vault/            # Boveda Multimedia, timeline multipista y scrubbing
+│   │   ├── metronome/              # Reloj determinista en Isolate, sub-ticks y Tap Tempo
+│   │   ├── mixer/                  # Consola mezcladora multicanal
+│   │   ├── modular_rack/           # Rack drag-and-drop, SignalBus y Smart Controls
+│   │   ├── navigation/             # MainAppShell, Inspector Contextual y Command Palette
+│   │   ├── pedagogy/               # Orquestacion de sesiones y seguimiento pedagogico
+│   │   ├── pedagogy_profiles/      # Perfiles adaptativos y scaffolding de dificultad
+│   │   ├── pedagogy_report/        # Reportes y certificados PDF con hash SHA-256
+│   │   ├── persistence/            # Persistencia atomica offline (.tmp + rename)
+│   │   ├── practice_evaluator/     # Analitica pedagogica 4D (rushing, dragging, entonacion)
+│   │   ├── practice_recorder/      # Grabador multipista AAC/WAV con puentes a AutoTune/Score
+│   │   ├── project_format/         # Contenedor de proyecto .tun y serializacion lossless
+│   │   ├── score_editor/           # Editor interactivo, paleta ritmica y patron Memento
+│   │   ├── sheet_music/            # Renderizador SMuFL 60/120 FPS y Ghost Note hover
+│   │   ├── song_library/           # Descompositor de canciones, stems y repertorio
+│   │   ├── transcription/          # Transcripcion monofonica y polifonica en vivo
+│   │   ├── tuner/                  # Estimador McLeod MPM (NSDF), estroboscopico y 8 temperamentos
+│   │   ├── universal_importer/     # Codecs MusicXML 3.1, MIDI SMF, ABC, PDF/OMR y WAV/MP3
+│   │   ├── vocal_autotune/         # Suite vocal TD-PSOLA, bypass A/B y modo Melodyne
+│   │   └── workspaces/             # Espacios de trabajo unificados (Aprendizaje, Lab, Partitura)
 │   └── main.dart                   # Punto de entrada de la aplicacion
-├── test/                           # 1,154 pruebas unitarias, de integracion y de widgets
-├── docs/                           # 132 Casos de Uso, 121 ADRs, 80+ Planes de Implementacion
-└── CONTRIBUTING.md                  # Guia detallada para colaboradores del proyecto
+├── native/dsp/                     # Biblioteca nativa C SIMD (tunner_dsp.c / tunner_dsp.h)
+├── test/                           # 300 archivos de prueba (1,665 casos unitarios, widget y E2E)
+├── docs/                           # 218 Casos de Uso, 210 ADRs, 180+ Planes y Especificaciones
+└── CONTRIBUTING.md                 # Guia detallada para colaboradores del proyecto
 ```
 
 ---
@@ -307,32 +329,32 @@ tunner/
 git clone https://github.com/Nicolas11Leon/Tunner.git
 cd Tunner
 
-# 2. Descargar dependencias locales
+# 2. Descargar dependencias locales (solo la primera vez o tras cambios en pubspec.yaml)
 flutter pub get
 
-# 3. Analisis estatico de codigo (0 advertencias garantizadas)
+# 3. Analisis estatico de codigo (0 errores / 0 advertencias)
 flutter analyze --no-fatal-infos
 
-# 4. Ejecucion de la suite completa de pruebas (1,154 pruebas passing)
-flutter test
+# 4. Ejecucion de la suite completa de pruebas en modo offline (--no-pub)
+flutter test --no-pub
 ```
 
-### Ejecución en Plataformas Compatibles
+### Ejecución en Plataformas Compatibles (100% Offline con `--no-pub`)
 ```bash
 # Linux Desktop (Nativo)
-flutter run -d linux
+flutter run -d linux --no-pub
 
 # Android (Dispositivo fisico o emulador)
-flutter run -d android
+flutter run -d android --no-pub
 
 # macOS Desktop
-flutter run -d macos
+flutter run -d macos --no-pub
 
 # Windows Desktop
-flutter run -d windows
+flutter run -d windows --no-pub
 
 # iOS (Requiere entorno macOS y Xcode)
-flutter run -d ios
+flutter run -d ios --no-pub
 ```
 
 ---
