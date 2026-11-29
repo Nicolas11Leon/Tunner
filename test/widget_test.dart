@@ -7,19 +7,28 @@
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
+import 'package:tunner/app/studio_composition_root.dart';
 import 'package:tunner/main.dart';
-import 'package:tunner/features/tuner_viewmodel.dart';
 
 void main() {
   testWidgets('App smoke test initializes FluteTunerApp', (WidgetTester tester) async {
+    // Replica el mismo árbol de providers que `lib/main.dart` en `runApp`,
+    // de forma determinista: Composition Root + TunerViewModel + StudioThemeController.
+    final compositionRoot = StudioCompositionRoot.create();
+
     await tester.pumpWidget(
       MultiProvider(
         providers: [
-          ChangeNotifierProvider(create: (_) => TunerViewModel()),
+          Provider<StudioCompositionRoot>.value(value: compositionRoot),
+          ChangeNotifierProvider(
+            create: (_) => compositionRoot.createTunerViewModel(seedDefaults: true),
+          ),
+          ChangeNotifierProvider.value(value: compositionRoot.themeController),
         ],
-        child: const FluteTunerApp(),
+        child: FluteTunerApp(compositionRoot: compositionRoot),
       ),
     );
+
     expect(find.byType(FluteTunerApp), findsOneWidget);
   });
 }
