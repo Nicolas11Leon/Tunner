@@ -20,14 +20,52 @@ class HarmonicTutorViewModel extends ChangeNotifier {
   HarmonicTutorViewModel({
     IHarmonicReferenceSynth? synth,
     HarmonicTutorSessionEntity? initialSession,
+    double? initialRootFrequency,
+    String? initialRootNoteName,
     this.onPlayDroneSamples,
     this.onStopDrone,
   })  : _synth = synth ?? HarmonicReferenceSynth(),
-        _session = initialSession ?? const HarmonicTutorSessionEntity();
+        _session = _resolveInitialSession(
+          initialSession: initialSession,
+          initialRootFrequency: initialRootFrequency,
+          initialRootNoteName: initialRootNoteName,
+        );
 
   HarmonicTutorSessionEntity get session => _session;
   HarmonicRole? get forcedRole => _forcedRole;
   Float32List? get currentDroneBuffer => _currentDroneBuffer;
+
+  /// Resolves the session's starting root.
+  ///
+  /// An explicit [initialSession] always wins. Otherwise the currently detected
+  /// note (frequency + name) seeds the session so the tutor opens on what is
+  /// being played/sung rather than a fixed C4. C4 is retained only as a last
+  /// resort when no note has been detected (non-positive/NaN frequency).
+  static HarmonicTutorSessionEntity _resolveInitialSession({
+    HarmonicTutorSessionEntity? initialSession,
+    double? initialRootFrequency,
+    String? initialRootNoteName,
+  }) {
+    if (initialSession != null) return initialSession;
+
+    final frequency = initialRootFrequency;
+    if (frequency == null || !frequency.isFinite || frequency <= 0.0) {
+      return const HarmonicTutorSessionEntity();
+    }
+
+    final noteName = _sanitizeNoteName(initialRootNoteName);
+    return HarmonicTutorSessionEntity(
+      rootFrequency: frequency,
+      rootNoteName: noteName ?? 'C4',
+    );
+  }
+
+  static String? _sanitizeNoteName(String? raw) {
+    if (raw == null) return null;
+    final trimmed = raw.trim();
+    if (trimmed.isEmpty || trimmed == '--') return null;
+    return trimmed;
+  }
 
   /// Changes the active root reference pitch.
   void setRootNote(String noteName, double frequency) {

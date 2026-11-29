@@ -1013,6 +1013,8 @@ class _MainAppShellState extends State<MainAppShell> {
 
   void _openHarmonicTutor(TunerViewModel viewModel) {
     final tutorVm = HarmonicTutorViewModel(
+      initialRootFrequency: viewModel.frequency,
+      initialRootNoteName: viewModel.noteName,
       onPlayDroneSamples: (samples, sampleRate) {
         final wavBytes = const WavPcmCodec().encodeMono16Bit(
           Float64List.fromList(samples),

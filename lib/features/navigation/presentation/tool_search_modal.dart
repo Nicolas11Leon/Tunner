@@ -158,6 +158,8 @@ class _ToolSearchModalState extends State<ToolSearchModal> {
         break;
       case 'open_harmonic_tutor':
         final tutorVm = HarmonicTutorViewModel(
+          initialRootFrequency: widget.viewModel.frequency,
+          initialRootNoteName: widget.viewModel.noteName,
           onPlayDroneSamples: (samples, sampleRate) {
             final wavBytes = const WavPcmCodec().encodeMono16Bit(
               Float64List.fromList(samples),
