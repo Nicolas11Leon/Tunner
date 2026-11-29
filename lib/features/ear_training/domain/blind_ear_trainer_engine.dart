@@ -82,21 +82,30 @@ class BlindEarTrainerEngine implements IEarTrainerEngine {
   })  : config = config ?? const EarTrainingConfig(),
         _random = random ?? math.Random();
 
+  @override
   EarTrainingQuestion? get currentQuestion => _currentQuestion;
+  @override
   int get totalQuestionsAnswered => _totalQuestionsAnswered;
+  @override
   int get correctAnswersCount => _correctAnswersCount;
+  @override
   int get currentStreak => _currentStreak;
+  @override
   int get bestStreak => _bestStreak;
+  @override
   int get totalScore => _totalScore;
+  @override
   List<EarTrainingAnswerResult> get history => List.unmodifiable(_history);
 
   /// Porcentaje de precisión global de la sesión (0.0 a 100.0).
+  @override
   double get accuracyPercentage {
     if (_totalQuestionsAnswered == 0) return 0.0;
     return (_correctAnswersCount / _totalQuestionsAnswered) * 100.0;
   }
 
   /// Promedio de desviación en cents de las respuestas correctas.
+  @override
   double get averageCentsDeviation {
     final correctAnswers = _history.where((r) => r.isCorrect).toList();
     if (correctAnswers.isEmpty) return 0.0;
@@ -105,6 +114,7 @@ class BlindEarTrainerEngine implements IEarTrainerEngine {
   }
 
   /// Promedio de tiempo de respuesta en milisegundos.
+  @override
   double get averageResponseTimeMs {
     if (_history.isEmpty) return 0.0;
     final sum = _history.fold<int>(0, (acc, r) => acc + r.responseTimeMs);
@@ -112,6 +122,7 @@ class BlindEarTrainerEngine implements IEarTrainerEngine {
   }
 
   /// Genera deterministamente una nueva pregunta de entrenamiento auditivo.
+  @override
   EarTrainingQuestion generateNextQuestion() {
     _questionCounter++;
     final intervals = config.activeIntervals;
@@ -198,6 +209,7 @@ class BlindEarTrainerEngine implements IEarTrainerEngine {
   }
 
   /// Evalúa una respuesta seleccionada explícitamente (ej: mediante botones 1-4 o UI).
+  @override
   EarTrainingAnswerResult submitIntervalChoice(
     MusicalInterval selected, {
     int responseTimeMs = 1200,
@@ -226,6 +238,7 @@ class BlindEarTrainerEngine implements IEarTrainerEngine {
   ///
   /// Calcula el intervalo más cercano según la frecuencia emitida
   /// y mide el error exacto en cents respecto a la nota teórica esperada.
+  @override
   EarTrainingAnswerResult submitSungFrequency(
     double sungFrequencyHz, {
     int responseTimeMs = 1800,
@@ -302,6 +315,7 @@ class BlindEarTrainerEngine implements IEarTrainerEngine {
   }
 
   /// Reinicia las estadísticas de la sesión.
+  @override
   void resetSession() {
     _currentQuestion = null;
     _questionCounter = 0;
