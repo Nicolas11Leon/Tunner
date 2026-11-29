@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import '../../../core/design_system/atoms/studio_icon.dart';
+import '../../../core/design_system/domain/studio_icon_catalog.dart';
 import '../../../core/theme/tunner_theme.dart';
 import '../../tuner_viewmodel.dart';
 
@@ -144,7 +146,7 @@ class _QuickActionDockWidgetState extends State<QuickActionDockWidget> {
                 ),
                 child: Row(
                   children: [
-                    Icon(Icons.tune, color: palette.primaryAccent, size: 16),
+                    StudioIcon(StudioIconId.moduleTuner, fallbackOverride: Icons.tune, color: palette.primaryAccent, size: 16),
                     const SizedBox(width: 5),
                     Text(
                       detectedNote ?? 'Afinador',
@@ -165,7 +167,7 @@ class _QuickActionDockWidgetState extends State<QuickActionDockWidget> {
             IconButton(
               key: const Key('quick_dock_command_palette_btn'),
               tooltip: 'Buscador de Comandos (Cmd+K)',
-              icon: Icon(Icons.search, color: palette.primaryAccent, size: 20),
+              icon: StudioIcon(StudioIconId.uiSearch, fallbackOverride: Icons.search, color: palette.primaryAccent, size: 20),
               visualDensity: VisualDensity.compact,
               onPressed: widget.onOpenCommandPalette,
             ),
@@ -183,7 +185,7 @@ class _QuickActionDockWidgetState extends State<QuickActionDockWidget> {
             IconButton(
               key: const Key('quick_dock_collapse_btn'),
               tooltip: 'Minimizar barra',
-              icon: Icon(Icons.close, color: palette.textMutedColor.withValues(alpha: 0.6), size: 16),
+              icon: StudioIcon(StudioIconId.uiCloseConfirm, fallbackOverride: Icons.close, color: palette.textMutedColor.withValues(alpha: 0.6), size: 16),
               visualDensity: VisualDensity.compact,
               onPressed: () => setState(() => _isCollapsed = true),
             ),

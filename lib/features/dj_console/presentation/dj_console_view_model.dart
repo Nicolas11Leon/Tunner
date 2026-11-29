@@ -11,6 +11,7 @@ import '../../audio_synthesizer/domain/i_audio_synthesizer_service.dart';
 import '../../instrument/domain/procedural_instrument_synthesizer.dart';
 import '../../song_library/domain/song_decomposer_service.dart';
 import '../domain/dj_audio_processor.dart';
+import '../domain/dj_console_blueprint_entity.dart';
 import '../domain/dj_gamepad_input_service.dart';
 import '../domain/dj_hardware_catalog.dart';
 import '../domain/i_dj_console_blueprint_storage_service.dart';
@@ -111,7 +112,7 @@ class DjConsoleViewModel extends ChangeNotifier {
         _audioSynthesizer = audioSynthesizer ?? const NoOpAudioSynthesizerService(),
         _fileSystemRepository = fileSystemRepository ?? const NoOpStudioFileSystemRepository(),
         _fileGateway = fileGateway ?? const NoOpPlatformFileGateway(),
-        _blueprintStorageService = blueprintStorageService ?? const NoOpDjConsoleBlueprintStorageService() {
+        _blueprintStorageService = blueprintStorageService ?? const _FallbackDjConsoleBlueprintStorageService() {
     _inputService = inputService ??
         DjGamepadInputService(
           profile: DjControllerProfileEntity.defaultUnified(),
@@ -1481,4 +1482,20 @@ class DjConsoleViewModel extends ChangeNotifier {
     _audioSynthesizer.dispose();
     super.dispose();
   }
+}
+
+class _FallbackDjConsoleBlueprintStorageService implements IDjConsoleBlueprintStorageService {
+  const _FallbackDjConsoleBlueprintStorageService();
+
+  @override
+  Future<void> saveBlueprint(DjConsoleBlueprintEntity blueprint) async {}
+
+  @override
+  Future<List<DjConsoleBlueprintEntity>> loadAllBlueprints() async => const [];
+
+  @override
+  Future<DjConsoleBlueprintEntity?> loadBlueprintById(String id) async => null;
+
+  @override
+  Future<void> deleteBlueprint(String id) async {}
 }

@@ -10,7 +10,10 @@ import 'package:tunner/features/modular_rack/presentation/rack_unit_card.dart';
 void main() {
   group('ModularStudioRack & Multitask Console Widget Tests', () {
     testWidgets('renders master console and initial rack units', (tester) async {
-      await tester.binding.setSurfaceSize(const Size(800, 1200));
+      // El rack por defecto declara 4 unidades expandidas. Se usa un viewport
+      // alto para que ReorderableListView.builder (lazy) monte las 4 tarjetas
+      // y la asercion `findsNWidgets(4)` sea verificable sin depender del scroll.
+      await tester.binding.setSurfaceSize(const Size(800, 2400));
 
       await tester.pumpWidget(
         const MaterialApp(

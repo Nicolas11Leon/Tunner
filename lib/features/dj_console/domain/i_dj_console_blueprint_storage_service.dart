@@ -7,20 +7,3 @@ abstract class IDjConsoleBlueprintStorageService {
   Future<DjConsoleBlueprintEntity?> loadBlueprintById(String id);
   Future<void> deleteBlueprint(String id);
 }
-
-/// Implementación No-Op en memoria para pruebas y ejecución desacoplada.
-class NoOpDjConsoleBlueprintStorageService implements IDjConsoleBlueprintStorageService {
-  const NoOpDjConsoleBlueprintStorageService();
-
-  @override
-  Future<void> saveBlueprint(DjConsoleBlueprintEntity blueprint) async {}
-
-  @override
-  Future<List<DjConsoleBlueprintEntity>> loadAllBlueprints() async => const [];
-
-  @override
-  Future<DjConsoleBlueprintEntity?> loadBlueprintById(String id) async => null;
-
-  @override
-  Future<void> deleteBlueprint(String id) async {}
-}

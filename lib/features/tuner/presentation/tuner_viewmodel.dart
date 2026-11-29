@@ -81,11 +81,11 @@ import '../../modular_rack/domain/port_permission_broker.dart';
 import '../domain/hardware_audio_endpoint.dart';
 import '../../audio_synthesizer/domain/polyphonic/polyphonic_synth_voice.dart';
 import '../../../core/packaging/domain/i_tunner_package_codec.dart';
-import '../../../core/packaging/domain/tunner_project_manifest_entity.dart';
 import '../../../core/packaging/domain/tunner_project_package_entity.dart';
 import '../../../core/audio/domain/i_studio_audio_device_matrix_port.dart';
 import '../../../core/audio/domain/audio_device_matrix_entity.dart';
 import '../domain/tuner_session_ports.dart';
+import '../domain/tunner_project_package_transfer.dart';
 import 'tuner_acoustic_telemetry.dart';
 import 'controllers/tuner_calibration_and_drone_helper.dart';
 import '../../practice_recorder/presentation/practice_recorder_controller.dart';
@@ -231,6 +231,9 @@ class TunerViewModel extends ChangeNotifier
 
   // Empaquetador Canónico de Proyectos .tunner
   ITunnerPackageCodec packageCodec;
+
+  // Helper puro de transferencia (export/import) de proyectos .tunner
+  static const _packageTransfer = TunnerProjectPackageTransfer();
   final IStudioAudioDeviceMatrixPort? _audioDeviceMatrixService;
   final IStudioWorkspaceFileSystem? _workspaceFileSystem;
   final IStudioLogger _logger;
@@ -800,44 +803,13 @@ class TunerViewModel extends ChangeNotifier
     String? projectTitle,
     String? author,
   }) {
-    final now = DateTime.now();
-    final manifest = TunnerProjectManifestEntity(
-      id: 'tunner_proj_${now.millisecondsSinceEpoch}',
-      title: projectTitle ?? _activePackage.title,
-      author: author ?? _activePackage.composer,
-      createdAt: now,
-      modifiedAt: now,
-      bpm: _bpm.toDouble(),
-      timeSignature: _activePackage.initialTimeSignature.toString(),
-    );
-
-    final synthPresetJson = <String, dynamic>{
-      'waveform': _polyphonicVoicePool.waveform.name,
-      'attack': _polyphonicVoicePool.attackSeconds,
-      'decay': _polyphonicVoicePool.decaySeconds,
-      'sustain': _polyphonicVoicePool.sustainLevel,
-      'release': _polyphonicVoicePool.releaseSeconds,
-      'pulseWidth': _polyphonicVoicePool.pulseWidth,
-      'masterGain': _polyphonicVoicePool.masterGain,
-    };
-
-    final scoreJson = <String, dynamic>{
-      'title': _activePackage.title,
-      'composer': _activePackage.composer,
-      'bpm': _bpm,
-      'songPackage': _activePackage.toMap(),
-    };
-
-    Map<String, dynamic>? routingMatrixJson;
-    if (_audioDeviceMatrixService != null) {
-      routingMatrixJson = _audioDeviceMatrixService.matrix.toJson();
-    }
-
-    final pkg = TunnerProjectPackageEntity(
-      manifest: manifest,
-      routingMatrixJson: routingMatrixJson,
-      scoreJson: scoreJson,
-      synthPresetJson: synthPresetJson,
+    final pkg = _packageTransfer.buildProjectPackage(
+      projectTitle: projectTitle,
+      author: author,
+      activePackage: _activePackage,
+      bpm: _bpm,
+      synthVoicePool: _polyphonicVoicePool,
+      routingMatrix: _audioDeviceMatrixService?.matrix,
     );
 
     return packageCodec.encodePackage(pkg);
@@ -849,7 +821,11 @@ class TunerViewModel extends ChangeNotifier
     Uint8List bytes, {
     bool verifyHashes = true,
   }) {
-    final pkg = packageCodec.decodePackage(bytes, verifyHashes: verifyHashes);
+    final pkg = _packageTransfer.decodePackage(
+      packageCodec,
+      bytes,
+      verifyHashes: verifyHashes,
+    );
 
     if (pkg.manifest.bpm > 0) {
       updateBpm(pkg.manifest.bpm.round());

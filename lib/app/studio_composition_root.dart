@@ -80,7 +80,8 @@ class StudioCompositionRoot {
     IPlatformFileGateway? platformFileGateway,
     bool isolatedServices = true,
   }) {
-    final fileGateway = platformFileGateway ?? const PlatformFileGateway();
+    final fileGateway = platformFileGateway ??
+        const PlatformFileGateway(logger: StudioDebugLogger.instance);
     final dspBridge = NativeDspFfiBridge();
     final dspChain = StudioMasterDspChain(bridge: dspBridge);
     final outEngine = isolatedServices
