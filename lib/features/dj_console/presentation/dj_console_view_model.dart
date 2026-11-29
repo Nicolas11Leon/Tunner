@@ -13,6 +13,7 @@ import '../../song_library/domain/song_decomposer_service.dart';
 import '../domain/dj_audio_processor.dart';
 import '../domain/dj_gamepad_input_service.dart';
 import '../domain/dj_hardware_catalog.dart';
+import '../data/no_op_dj_console_blueprint_storage_service.dart';
 import '../domain/i_dj_console_blueprint_storage_service.dart';
 import '../domain/i_dj_keymap_persistence_service.dart';
 import '../domain/dj_mix_wav_encoder.dart';
