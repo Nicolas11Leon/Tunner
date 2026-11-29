@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../design_system/atoms/studio_listenable_builder.dart';
 import '../../design_system/studio_theme_provider.dart';
+import '../domain/i_platform_file_gateway.dart';
 import '../domain/i_studio_workspace_file_system.dart';
 import '../domain/studio_file_system_node.dart';
 import 'studio_explorer_action_header.dart';
@@ -12,12 +13,14 @@ import 'studio_folder_tree_tile.dart';
 /// búsqueda instantánea y apertura contextual de documentos en herramientas DAW.
 class StudioVsCodeExplorerWidget extends StatelessWidget {
   final IStudioWorkspaceFileSystem service;
+  final IPlatformFileGateway? fileGateway;
   final VoidCallback? onFileTapped;
   final VoidCallback? onImportExternalFile;
 
   const StudioVsCodeExplorerWidget({
     super.key,
     required this.service,
+    this.fileGateway,
     this.onFileTapped,
     this.onImportExternalFile,
   });
@@ -42,6 +45,7 @@ class StudioVsCodeExplorerWidget extends StatelessWidget {
               // Barra de Herramientas Superior estilo VS Code ([+] File, [+] Folder, Refresh, Collapse, Search)
               StudioExplorerActionHeader(
                 service: service,
+                fileGateway: fileGateway,
                 onImportExternalFile: onImportExternalFile,
               ),
 

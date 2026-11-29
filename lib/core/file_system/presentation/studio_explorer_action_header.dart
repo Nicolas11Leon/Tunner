@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../design_system/studio_theme_provider.dart';
-import '../data/platform_file_gateway.dart';
+import '../domain/i_platform_file_gateway.dart';
 import '../domain/i_studio_workspace_file_system.dart';
 import '../domain/studio_file_type.dart';
 import 'studio_file_system_modals.dart';
@@ -8,11 +8,13 @@ import 'studio_file_system_modals.dart';
 /// Barra de acciones de cabecera estilo VS Code con botones de archivo/carpeta y buscador en vivo.
 class StudioExplorerActionHeader extends StatefulWidget {
   final IStudioWorkspaceFileSystem service;
+  final IPlatformFileGateway? fileGateway;
   final VoidCallback? onImportExternalFile;
 
   const StudioExplorerActionHeader({
     super.key,
     required this.service,
+    this.fileGateway,
     this.onImportExternalFile,
   });
 
@@ -132,7 +134,11 @@ class _StudioExplorerActionHeaderState extends State<StudioExplorerActionHeader>
                     widget.onImportExternalFile!.call();
                     return;
                   }
-                  final picked = await const PlatformFileGateway().pickFile(
+                  final gateway = widget.fileGateway;
+                  if (gateway == null) {
+                    return;
+                  }
+                  final picked = await gateway.pickFile(
                     allowedExtensions: const [
                       'mp3',
                       'wav',

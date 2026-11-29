@@ -37,6 +37,7 @@ import '../../dj_console/presentation/dj_console_view_model.dart';
 import 'modals/studio_automations_modal.dart';
 import 'modals/studio_customizations_modal.dart';
 import 'modals/studio_settings_modal.dart';
+import '../../../core/file_system/domain/i_platform_file_gateway.dart';
 import '../../../core/file_system/domain/i_studio_workspace_file_system.dart';
 import '../../../core/file_system/domain/studio_file_system_node.dart';
 import '../../../core/file_system/domain/studio_file_type.dart';
@@ -87,6 +88,7 @@ class _MainAppShellState extends State<MainAppShell> {
   late final DjConsoleViewModel _djConsoleViewModel;
   late final MediaVaultViewModel _mediaVaultViewModel;
   late final IStudioWorkspaceFileSystem _fileSystemService;
+  late final IPlatformFileGateway _platformFileGateway;
   late final IAudioTranscoderPort _audioTranscoder;
   late final StudioAudioDeviceMatrixService _audioMatrixService;
   StudioAudioInputEngine? _ownedAudioInput;
@@ -184,6 +186,7 @@ class _MainAppShellState extends State<MainAppShell> {
       }
     }
     _fileSystemService = injectedFileSystem ?? root?.fileSystemService ?? NoOpStudioWorkspaceFileSystem();
+    _platformFileGateway = root?.platformFileGateway ?? const NoOpPlatformFileGateway();
     _fileSystemService.onOpenFile = _handleOpenFile;
     _fileSystemService.onFileMusicalAction = _handleFileMusicalAction;
     _fileSystemService.initializeWorkspace();
@@ -1926,6 +1929,7 @@ class _MainAppShellState extends State<MainAppShell> {
                       ),
                       customSidebarExplorer: StudioVsCodeExplorerWidget(
                         service: _fileSystemService,
+                        fileGateway: _platformFileGateway,
                       ),
                     ),
                     if (_isTerminalOpen)
