@@ -17,9 +17,11 @@ class TaskCatalogIndex implements ITaskCatalogIndex {
   }
 
   /// Total de tareas indexadas actualmente.
+  @override
   int get count => _byCode.length;
 
   /// Retorna todas las tareas ordenadas por su código TTC canónico.
+  @override
   List<PedagogicalTaskEntity> get allTasks {
     final list = _byCode.values.toList();
     list.sort();
@@ -27,6 +29,7 @@ class TaskCatalogIndex implements ITaskCatalogIndex {
   }
 
   /// Registra una tarea en el índice maestro y actualiza las estructuras invertidas.
+  @override
   void register(PedagogicalTaskEntity task) {
     final codeStr = task.code.formatted;
     final previous = _byCode[codeStr];
@@ -54,6 +57,7 @@ class TaskCatalogIndex implements ITaskCatalogIndex {
   }
 
   /// Registra una colección de tareas.
+  @override
   void registerAll(Iterable<PedagogicalTaskEntity> tasks) {
     for (final t in tasks) {
       register(t);
@@ -61,9 +65,11 @@ class TaskCatalogIndex implements ITaskCatalogIndex {
   }
 
   /// Busca una tarea por su código exacto en tiempo $O(1)$.
+  @override
   PedagogicalTaskEntity? getByCode(TaskTaxonomyCode code) => _byCode[code.formatted];
 
   /// Busca una tarea por su cadena formateada (ej: 'EAR.01.INTV.001') en $O(1)$.
+  @override
   PedagogicalTaskEntity? getByCodeString(String formattedCode) {
     final parsed = TaskTaxonomyCode.tryParse(formattedCode);
     if (parsed != null) return getByCode(parsed);
@@ -78,6 +84,7 @@ class TaskCatalogIndex implements ITaskCatalogIndex {
   /// - Por prefijo jerárquico (ej: 'EAR', 'EAR.01', 'RHY.02').
   /// - Por número secuencial (ej: '001', '12').
   /// - Por palabras clave del título o descripción (ej: 'quinta', 'síncopa', 'cents').
+  @override
   List<PedagogicalTaskEntity> searchByQuery(String query, {int limit = 20}) {
     final clean = query.trim().toUpperCase();
     if (clean.isEmpty) return allTasks.take(limit).toList();
@@ -134,6 +141,7 @@ class TaskCatalogIndex implements ITaskCatalogIndex {
   }
 
   /// Filtro facetado por dominio, nivel y estado.
+  @override
   List<PedagogicalTaskEntity> filter({
     TaskDomain? domain,
     TaskLevel? level,
@@ -163,6 +171,7 @@ class TaskCatalogIndex implements ITaskCatalogIndex {
   }
 
   /// Obtiene únicamente las tareas conjuntas multi-herramienta (>= 3 herramientas).
+  @override
   List<PedagogicalTaskEntity> getMultiToolJointTasks() {
     final list = _byCode.values.where((t) => t.isMultiTool).toList();
     list.sort();

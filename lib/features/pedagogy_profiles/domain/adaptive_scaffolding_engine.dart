@@ -46,6 +46,7 @@ class AdaptiveScaffoldingEngine implements IAdaptiveScaffoldingEngine {
   }
 
   /// Evalúa si una desviación en cents cumple con la tolerancia del perfil activo.
+  @override
   bool isNoteInTune({
     required double centsDeviation,
     required LearnerProfileEntity profile,
@@ -59,6 +60,7 @@ class AdaptiveScaffoldingEngine implements IAdaptiveScaffoldingEngine {
   }
 
   /// Genera un diagnóstico pedagógico completo adaptado al perfil cognitivo del usuario.
+  @override
   PedagogicalDiagnosticResult evaluateNote({
     required double centsDeviation,
     required LearnerProfileEntity profile,
