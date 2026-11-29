@@ -2,13 +2,18 @@ import 'dart:io';
 import 'dart:typed_data';
 import 'package:file_picker/file_picker.dart';
 import 'package:path_provider/path_provider.dart';
+import '../../logging/domain/i_studio_logger.dart';
 import '../domain/i_platform_file_gateway.dart';
 
 /// Implementación concreta de infraestructura para selector nativo de archivos,
 /// exploración local didáctica y rutas de documentos.
 class PlatformFileGateway
     implements IPlatformFileGateway, IStudioDiskBrowserGateway {
-  const PlatformFileGateway();
+  final IStudioLogger _logger;
+
+  const PlatformFileGateway({
+    IStudioLogger logger = const NoOpStudioLogger(),
+  }) : _logger = logger;
 
   @override
   Future<PlatformPickedFile?> pickFile({List<String>? allowedExtensions}) async {
@@ -169,7 +174,14 @@ class PlatformFileGateway
         int size = 0;
         try {
           size = await entity.length();
-        } catch (_) {}
+        } catch (e, st) {
+          _logger.warning(
+            'PlatformFileGateway',
+            'No se pudo leer el tamaño del archivo ${entity.path}',
+            error: e,
+            stackTrace: st,
+          );
+        }
         entries.add(StudioDiskEntry(
           name: name,
           path: entity.path,
