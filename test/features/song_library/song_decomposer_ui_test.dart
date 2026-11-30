@@ -15,7 +15,7 @@ class FakePitchService extends IPitchDetectorService {
 
 class FakeMetroService implements IMetronomeService {
   @override
-  Function(int currentSubTick)? onSubTick;
+  void Function(int currentSubTick)? onSubTick;
 
   @override
   Future<void> start(int bpm, {int ticksPerMeasure = 16}) async {}
@@ -36,39 +36,40 @@ void main() {
     );
   });
 
-  testWidgets('SongDecomposerModal renders form fields, quick note keypad and preview', (tester) async {
+  testWidgets(
+    'SongDecomposerModal renders form fields, quick note keypad and preview',
+    (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(body: SongDecomposerModal(viewModel: viewModel)),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text("Estudio de Descomposición"), findsOneWidget);
+      expect(find.text("Editor"), findsOneWidget);
+      expect(find.text("Plantillas"), findsOneWidget);
+      expect(find.text("Importar (.xml / .mid)"), findsOneWidget);
+
+      // Keypad notes
+      expect(find.text("Do"), findsOneWidget);
+      expect(find.text("Re"), findsOneWidget);
+      expect(find.text("Mi"), findsOneWidget);
+      expect(find.text("Silencio"), findsOneWidget);
+      expect(find.text("| Compás"), findsOneWidget);
+
+      // Stats
+      expect(find.text("Compases"), findsOneWidget);
+      expect(find.text("Notas Melódicas"), findsOneWidget);
+    },
+  );
+
+  testWidgets('SongDecomposerModal appends notes on keypad button taps', (
+    tester,
+  ) async {
     await tester.pumpWidget(
       MaterialApp(
-        home: Scaffold(
-          body: SongDecomposerModal(viewModel: viewModel),
-        ),
-      ),
-    );
-    await tester.pumpAndSettle();
-
-    expect(find.text("Estudio de Descomposición"), findsOneWidget);
-    expect(find.text("Editor"), findsOneWidget);
-    expect(find.text("Plantillas"), findsOneWidget);
-    expect(find.text("Importar (.xml / .mid)"), findsOneWidget);
-
-    // Keypad notes
-    expect(find.text("Do"), findsOneWidget);
-    expect(find.text("Re"), findsOneWidget);
-    expect(find.text("Mi"), findsOneWidget);
-    expect(find.text("Silencio"), findsOneWidget);
-    expect(find.text("| Compás"), findsOneWidget);
-
-    // Stats
-    expect(find.text("Compases"), findsOneWidget);
-    expect(find.text("Notas Melódicas"), findsOneWidget);
-  });
-
-  testWidgets('SongDecomposerModal appends notes on keypad button taps', (tester) async {
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: SongDecomposerModal(viewModel: viewModel),
-        ),
+        home: Scaffold(body: SongDecomposerModal(viewModel: viewModel)),
       ),
     );
     await tester.pumpAndSettle();
@@ -83,55 +84,61 @@ void main() {
     expect(find.byType(TextField), findsWidgets);
   });
 
-  testWidgets('SongDecomposerModal switches to templates tab and allows loading', (tester) async {
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: SongDecomposerModal(viewModel: viewModel),
+  testWidgets(
+    'SongDecomposerModal switches to templates tab and allows loading',
+    (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(body: SongDecomposerModal(viewModel: viewModel)),
         ),
-      ),
-    );
-    await tester.pumpAndSettle();
+      );
+      await tester.pumpAndSettle();
 
-    // Tap on Plantillas tab
-    await tester.tap(find.text("Plantillas"));
-    await tester.pumpAndSettle();
+      // Tap on Plantillas tab
+      await tester.tap(find.text("Plantillas"));
+      await tester.pumpAndSettle();
 
-    expect(find.textContaining("Estrellita"), findsOneWidget);
-    expect(find.textContaining("Bach"), findsOneWidget);
+      expect(find.textContaining("Estrellita"), findsOneWidget);
+      expect(find.textContaining("Bach"), findsOneWidget);
 
-    // Tap first Cargar button
-    final cargarButtons = find.text("Cargar");
-    expect(cargarButtons, findsWidgets);
-    await tester.tap(cargarButtons.first);
-    await tester.pumpAndSettle();
+      // Tap first Cargar button
+      final cargarButtons = find.text("Cargar");
+      expect(cargarButtons, findsWidgets);
+      await tester.tap(cargarButtons.first);
+      await tester.pumpAndSettle();
 
-    // Should switch back to Editor tab with loaded title
-    expect(find.text("Estrellita, ¿Dónde Estás?"), findsOneWidget);
-  });
+      // Should switch back to Editor tab with loaded title
+      expect(find.text("Estrellita, ¿Dónde Estás?"), findsOneWidget);
+    },
+  );
 
-  testWidgets('SongDecomposerModal executes decomposition and adds song to library', (tester) async {
-    final initialCount = viewModel.curatedLibrary.length;
+  testWidgets(
+    'SongDecomposerModal executes decomposition and adds song to library',
+    (tester) async {
+      final initialCount = viewModel.curatedLibrary.length;
 
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: SongDecomposerModal(viewModel: viewModel),
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(body: SongDecomposerModal(viewModel: viewModel)),
         ),
-      ),
-    );
-    await tester.pumpAndSettle();
+      );
+      await tester.pumpAndSettle();
 
-    // Tap decompose button
-    final decomposeBtn = find.textContaining("Descomponer y Cargar al Estudio");
-    expect(decomposeBtn, findsOneWidget);
+      // Tap decompose button
+      final decomposeBtn = find.textContaining(
+        "Descomponer y Cargar al Estudio",
+      );
+      expect(decomposeBtn, findsOneWidget);
 
-    await tester.tap(decomposeBtn);
-    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
-    await tester.pumpAndSettle();
+      await tester.tap(decomposeBtn);
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 50)),
+      );
+      await tester.pumpAndSettle();
 
-    // Verify song was added and active package updated
-    expect(viewModel.curatedLibrary.length, initialCount + 1);
-    expect(viewModel.activePackage.title, contains("Mi Composición"));
-  });
+      // Verify song was added and active package updated
+      expect(viewModel.curatedLibrary.length, initialCount + 1);
+      expect(viewModel.activePackage.title, contains("Mi Composición"));
+    },
+  );
 }

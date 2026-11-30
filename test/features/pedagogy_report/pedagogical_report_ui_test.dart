@@ -15,7 +15,9 @@ class _FakeFileGateway implements IPlatformFileGateway {
   const _FakeFileGateway({this.savedPathResult = '/tmp/report.pdf'});
 
   @override
-  Future<PlatformPickedFile?> pickFile({List<String>? allowedExtensions}) async => null;
+  Future<PlatformPickedFile?> pickFile({
+    List<String>? allowedExtensions,
+  }) async => null;
 
   @override
   Future<String> getDocumentsDirectoryPath() async => '/tmp';
@@ -38,7 +40,7 @@ class _FakePitchService extends IPitchDetectorService {
 
 class _FakeMetroService implements IMetronomeService {
   @override
-  Function(int currentSubTick)? onSubTick;
+  void Function(int currentSubTick)? onSubTick;
 
   @override
   Future<void> start(int bpm, {int ticksPerMeasure = 16}) async {}
@@ -68,30 +70,41 @@ void main() {
     );
   });
 
-  testWidgets('PedagogicalReportModal renders all metadata inputs, KPIs and section toggles', (tester) async {
-    tester.view.physicalSize = const Size(1200, 1200);
-    tester.view.devicePixelRatio = 1.0;
-    addTearDown(() => tester.view.resetPhysicalSize());
+  testWidgets(
+    'PedagogicalReportModal renders all metadata inputs, KPIs and section toggles',
+    (tester) async {
+      tester.view.physicalSize = const Size(1200, 1200);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() => tester.view.resetPhysicalSize());
 
-    await tester.pumpWidget(createTestApp(viewModel));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 200));
+      await tester.pumpWidget(createTestApp(viewModel));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 200));
 
-    expect(find.text('Reporte Pedagógico y Certificado PDF'), findsOneWidget);
-    expect(find.byKey(const Key('student_name_field')), findsOneWidget);
-    expect(find.byKey(const Key('instrument_name_field')), findsOneWidget);
-    expect(find.byKey(const Key('institution_field')), findsOneWidget);
-    expect(find.byKey(const Key('teacher_name_field')), findsOneWidget);
+      expect(find.text('Reporte Pedagógico y Certificado PDF'), findsOneWidget);
+      expect(find.byKey(const Key('student_name_field')), findsOneWidget);
+      expect(find.byKey(const Key('instrument_name_field')), findsOneWidget);
+      expect(find.byKey(const Key('institution_field')), findsOneWidget);
+      expect(find.byKey(const Key('teacher_name_field')), findsOneWidget);
 
-    expect(find.byKey(const Key('toggle_intonation_graph')), findsOneWidget);
-    expect(find.byKey(const Key('toggle_harmonics_histogram')), findsOneWidget);
-    expect(find.byKey(const Key('toggle_rhythm_jitter')), findsOneWidget);
-    expect(find.byKey(const Key('toggle_certificate')), findsOneWidget);
+      expect(find.byKey(const Key('toggle_intonation_graph')), findsOneWidget);
+      expect(
+        find.byKey(const Key('toggle_harmonics_histogram')),
+        findsOneWidget,
+      );
+      expect(find.byKey(const Key('toggle_rhythm_jitter')), findsOneWidget);
+      expect(find.byKey(const Key('toggle_certificate')), findsOneWidget);
 
-    expect(find.byKey(const Key('export_pedagogical_pdf_btn')), findsOneWidget);
-  });
+      expect(
+        find.byKey(const Key('export_pedagogical_pdf_btn')),
+        findsOneWidget,
+      );
+    },
+  );
 
-  testWidgets('User can edit student name and toggle certificate switch', (tester) async {
+  testWidgets('User can edit student name and toggle certificate switch', (
+    tester,
+  ) async {
     tester.view.physicalSize = const Size(1200, 1200);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(() => tester.view.resetPhysicalSize());
@@ -117,76 +130,95 @@ void main() {
     expect(switchWidget.value, false);
   });
 
-  testWidgets('Tapping export button compiles PDF and displays SnackBar with KB size when savedPath is returned', (tester) async {
-    tester.view.physicalSize = const Size(1200, 1200);
-    tester.view.devicePixelRatio = 1.0;
-    addTearDown(() => tester.view.resetPhysicalSize());
+  testWidgets(
+    'Tapping export button compiles PDF and displays SnackBar with KB size when savedPath is returned',
+    (tester) async {
+      tester.view.physicalSize = const Size(1200, 1200);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() => tester.view.resetPhysicalSize());
 
-    final vmWithPath = TunerViewModel(
-      pitchService: _FakePitchService(),
-      metronomeService: _FakeMetroService(),
-      platformFileGateway: const _FakeFileGateway(savedPathResult: '/tmp/tunner_report.pdf'),
-    );
+      final vmWithPath = TunerViewModel(
+        pitchService: _FakePitchService(),
+        metronomeService: _FakeMetroService(),
+        platformFileGateway: const _FakeFileGateway(
+          savedPathResult: '/tmp/tunner_report.pdf',
+        ),
+      );
 
-    await tester.pumpWidget(createTestApp(vmWithPath));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 200));
+      await tester.pumpWidget(createTestApp(vmWithPath));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 200));
 
-    final exportBtn = find.byKey(const Key('export_pedagogical_pdf_btn'));
-    await tester.tap(exportBtn);
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 300));
+      final exportBtn = find.byKey(const Key('export_pedagogical_pdf_btn'));
+      await tester.tap(exportBtn);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
 
-    expect(find.textContaining('Reporte PDF exportado exitosamente'), findsOneWidget);
-    expect(find.textContaining('/tmp/tunner_report.pdf'), findsOneWidget);
-  });
+      expect(
+        find.textContaining('Reporte PDF exportado exitosamente'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('/tmp/tunner_report.pdf'), findsOneWidget);
+    },
+  );
 
-  testWidgets('Tapping export button with empty savedPath shows error SnackBar and keeps modal open (FA-02)', (tester) async {
-    tester.view.physicalSize = const Size(1200, 1200);
-    tester.view.devicePixelRatio = 1.0;
-    addTearDown(() => tester.view.resetPhysicalSize());
+  testWidgets(
+    'Tapping export button with empty savedPath shows error SnackBar and keeps modal open (FA-02)',
+    (tester) async {
+      tester.view.physicalSize = const Size(1200, 1200);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() => tester.view.resetPhysicalSize());
 
-    final vmCancelled = TunerViewModel(
-      pitchService: _FakePitchService(),
-      metronomeService: _FakeMetroService(),
-      platformFileGateway: const _FakeFileGateway(savedPathResult: ''),
-    );
+      final vmCancelled = TunerViewModel(
+        pitchService: _FakePitchService(),
+        metronomeService: _FakeMetroService(),
+        platformFileGateway: const _FakeFileGateway(savedPathResult: ''),
+      );
 
-    await tester.pumpWidget(createTestApp(vmCancelled));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 200));
+      await tester.pumpWidget(createTestApp(vmCancelled));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 200));
 
-    final exportBtn = find.byKey(const Key('export_pedagogical_pdf_btn'));
-    await tester.tap(exportBtn);
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 300));
+      final exportBtn = find.byKey(const Key('export_pedagogical_pdf_btn'));
+      await tester.tap(exportBtn);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
 
-    expect(find.text('Exportacion cancelada o fallida.'), findsOneWidget);
-    expect(find.textContaining('Reporte PDF exportado exitosamente'), findsNothing);
-    expect(find.byType(PedagogicalReportModal), findsOneWidget);
-  });
+      expect(find.text('Exportacion cancelada o fallida.'), findsOneWidget);
+      expect(
+        find.textContaining('Reporte PDF exportado exitosamente'),
+        findsNothing,
+      );
+      expect(find.byType(PedagogicalReportModal), findsOneWidget);
+    },
+  );
 
-  testWidgets('TunerScreen displays open_pedagogical_report_chip and opens modal on tap', (tester) async {
-    tester.view.physicalSize = const Size(1200, 1000);
-    tester.view.devicePixelRatio = 1.0;
-    addTearDown(() => tester.view.resetPhysicalSize());
+  testWidgets(
+    'TunerScreen displays open_pedagogical_report_chip and opens modal on tap',
+    (tester) async {
+      tester.view.physicalSize = const Size(1200, 1000);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() => tester.view.resetPhysicalSize());
 
-    await tester.pumpWidget(createTestApp(viewModel, home: const TunerScreen()));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 200));
+      await tester.pumpWidget(
+        createTestApp(viewModel, home: const TunerScreen()),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 200));
 
-    final reportChip = find.byKey(const Key('open_pedagogical_report_chip'));
-    expect(reportChip, findsOneWidget);
+      final reportChip = find.byKey(const Key('open_pedagogical_report_chip'));
+      expect(reportChip, findsOneWidget);
 
-    await tester.ensureVisible(reportChip);
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 100));
+      await tester.ensureVisible(reportChip);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
 
-    await tester.tap(reportChip);
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 500));
+      await tester.tap(reportChip);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
 
-    expect(find.byType(PedagogicalReportModal), findsOneWidget);
-    expect(find.text('Reporte Pedagógico y Certificado PDF'), findsOneWidget);
-  });
+      expect(find.byType(PedagogicalReportModal), findsOneWidget);
+      expect(find.text('Reporte Pedagógico y Certificado PDF'), findsOneWidget);
+    },
+  );
 }

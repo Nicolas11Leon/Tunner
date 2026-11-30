@@ -18,7 +18,7 @@ class _FakePitchService extends IPitchDetectorService {
 
 class _FakeMetronomeService implements IMetronomeService {
   @override
-  Function(int)? onSubTick;
+  void Function(int)? onSubTick;
   @override
   Future<void> start(int bpm, {int ticksPerMeasure = 16}) async {}
   @override
@@ -74,6 +74,7 @@ class _FakePersistenceService implements ILocalPersistenceService {
   Future<void> saveSettings(AppUserSettingsEntity settings) async {
     savedSettings = settings;
   }
+
   @override
   Future<void> clearSettings() async {
     savedSettings = null;
@@ -100,56 +101,66 @@ void main() {
   });
 
   group('BlindEarTrainerModal Widget Tests', () {
-    testWidgets('Renders header, metrics, stimulus box, and 4 interval options with shortcuts', (tester) async {
+    testWidgets(
+      'Renders header, metrics, stimulus box, and 4 interval options with shortcuts',
+      (tester) async {
+        await tester.binding.setSurfaceSize(const Size(800, 1000));
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(body: BlindEarTrainerModal(viewModel: viewModel)),
+          ),
+        );
+        await tester.pump(const Duration(milliseconds: 1500));
+
+        // Header y subtítulo
+        expect(find.text('ENTRENADOR A CIEGAS'), findsOneWidget);
+        expect(
+          find.text('Discriminación de Intervalos sin Apoyo Visual'),
+          findsOneWidget,
+        );
+
+        // Estadísticas
+        expect(find.text('RACHA'), findsOneWidget);
+        expect(find.text('PUNTAJE'), findsOneWidget);
+        expect(find.text('PRECISIÓN'), findsOneWidget);
+
+        // Estímulo acústico y botón de reproducción
+        expect(
+          find.byKey(const Key('ear_trainer_stimulus_box')),
+          findsOneWidget,
+        );
+        expect(find.byKey(const Key('btn_replay_stimulus')), findsOneWidget);
+
+        // Por defecto en Modo a Ciegas
+        expect(find.text('Modo a Ciegas'), findsOneWidget);
+        expect(
+          find.text('MODO A CIEGAS: PERCEPCIÓN AUDITIVA PURA'),
+          findsOneWidget,
+        );
+
+        // 4 opciones de intervalos
+        expect(find.byKey(const Key('btn_interval_option_0')), findsOneWidget);
+        expect(find.byKey(const Key('btn_interval_option_1')), findsOneWidget);
+        expect(find.byKey(const Key('btn_interval_option_2')), findsOneWidget);
+        expect(find.byKey(const Key('btn_interval_option_3')), findsOneWidget);
+
+        // Badges numéricos [1]..[4]
+        expect(find.text('1'), findsOneWidget);
+        expect(find.text('2'), findsOneWidget);
+        expect(find.text('3'), findsOneWidget);
+        expect(find.text('4'), findsOneWidget);
+      },
+    );
+
+    testWidgets('Toggles Blind Mode to reveal base note details', (
+      tester,
+    ) async {
       await tester.binding.setSurfaceSize(const Size(800, 1000));
 
       await tester.pumpWidget(
         MaterialApp(
-          home: Scaffold(
-            body: BlindEarTrainerModal(viewModel: viewModel),
-          ),
-        ),
-      );
-      await tester.pump(const Duration(milliseconds: 1500));
-
-      // Header y subtítulo
-      expect(find.text('ENTRENADOR A CIEGAS'), findsOneWidget);
-      expect(find.text('Discriminación de Intervalos sin Apoyo Visual'), findsOneWidget);
-
-      // Estadísticas
-      expect(find.text('RACHA'), findsOneWidget);
-      expect(find.text('PUNTAJE'), findsOneWidget);
-      expect(find.text('PRECISIÓN'), findsOneWidget);
-
-      // Estímulo acústico y botón de reproducción
-      expect(find.byKey(const Key('ear_trainer_stimulus_box')), findsOneWidget);
-      expect(find.byKey(const Key('btn_replay_stimulus')), findsOneWidget);
-
-      // Por defecto en Modo a Ciegas
-      expect(find.text('Modo a Ciegas'), findsOneWidget);
-      expect(find.text('MODO A CIEGAS: PERCEPCIÓN AUDITIVA PURA'), findsOneWidget);
-
-      // 4 opciones de intervalos
-      expect(find.byKey(const Key('btn_interval_option_0')), findsOneWidget);
-      expect(find.byKey(const Key('btn_interval_option_1')), findsOneWidget);
-      expect(find.byKey(const Key('btn_interval_option_2')), findsOneWidget);
-      expect(find.byKey(const Key('btn_interval_option_3')), findsOneWidget);
-
-      // Badges numéricos [1]..[4]
-      expect(find.text('1'), findsOneWidget);
-      expect(find.text('2'), findsOneWidget);
-      expect(find.text('3'), findsOneWidget);
-      expect(find.text('4'), findsOneWidget);
-    });
-
-    testWidgets('Toggles Blind Mode to reveal base note details', (tester) async {
-      await tester.binding.setSurfaceSize(const Size(800, 1000));
-
-      await tester.pumpWidget(
-        MaterialApp(
-          home: Scaffold(
-            body: BlindEarTrainerModal(viewModel: viewModel),
-          ),
+          home: Scaffold(body: BlindEarTrainerModal(viewModel: viewModel)),
         ),
       );
       await tester.pump(const Duration(milliseconds: 1500));
@@ -165,35 +176,42 @@ void main() {
       expect(find.textContaining('Nota Base:'), findsOneWidget);
     });
 
-    testWidgets('Submitting answer shows evaluation banner and next question button', (tester) async {
-      await tester.binding.setSurfaceSize(const Size(800, 1000));
+    testWidgets(
+      'Submitting answer shows evaluation banner and next question button',
+      (tester) async {
+        await tester.binding.setSurfaceSize(const Size(800, 1000));
 
-      await tester.pumpWidget(
-        MaterialApp(
-          home: Scaffold(
-            body: BlindEarTrainerModal(viewModel: viewModel),
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(body: BlindEarTrainerModal(viewModel: viewModel)),
           ),
-        ),
-      );
-      await tester.pump(const Duration(milliseconds: 1500));
+        );
+        await tester.pump(const Duration(milliseconds: 1500));
 
-      // Pulsar la primera opción
-      final option0 = find.byKey(const Key('btn_interval_option_0'));
-      await tester.tap(option0);
-      await tester.pumpAndSettle();
+        // Pulsar la primera opción
+        final option0 = find.byKey(const Key('btn_interval_option_0'));
+        await tester.tap(option0);
+        await tester.pumpAndSettle();
 
-      // Debe aparecer el banner de resultado y el botón siguiente
-      expect(find.byKey(const Key('ear_trainer_result_banner')), findsOneWidget);
-      final nextBtn = find.byKey(const Key('btn_next_question'));
-      expect(nextBtn, findsOneWidget);
+        // Debe aparecer el banner de resultado y el botón siguiente
+        expect(
+          find.byKey(const Key('ear_trainer_result_banner')),
+          findsOneWidget,
+        );
+        final nextBtn = find.byKey(const Key('btn_next_question'));
+        expect(nextBtn, findsOneWidget);
 
-      // Pulsar botón siguiente para avanzar al nuevo ejercicio
-      await tester.ensureVisible(nextBtn);
-      await tester.tap(nextBtn);
-      await tester.pump(const Duration(milliseconds: 1500));
+        // Pulsar botón siguiente para avanzar al nuevo ejercicio
+        await tester.ensureVisible(nextBtn);
+        await tester.tap(nextBtn);
+        await tester.pump(const Duration(milliseconds: 1500));
 
-      // El banner de resultado se oculta para la nueva pregunta
-      expect(find.byKey(const Key('ear_trainer_result_banner')), findsNothing);
-    });
+        // El banner de resultado se oculta para la nueva pregunta
+        expect(
+          find.byKey(const Key('ear_trainer_result_banner')),
+          findsNothing,
+        );
+      },
+    );
   });
 }

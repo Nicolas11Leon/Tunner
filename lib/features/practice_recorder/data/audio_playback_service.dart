@@ -16,9 +16,12 @@ class AudioPlaybackService implements IAudioPlaybackService {
   final bool _ownsAudioEngine;
   StreamSubscription<dynamic>? _stateSub;
 
-  final StreamController<Duration> _positionController = StreamController<Duration>.broadcast();
-  final StreamController<Duration> _durationController = StreamController<Duration>.broadcast();
-  final StreamController<void> _completeController = StreamController<void>.broadcast();
+  final StreamController<Duration> _positionController =
+      StreamController<Duration>.broadcast();
+  final StreamController<Duration> _durationController =
+      StreamController<Duration>.broadcast();
+  final StreamController<void> _completeController =
+      StreamController<void>.broadcast();
 
   factory AudioPlaybackService({
     IStudioAudioEngine? audioEngine,
@@ -27,9 +30,13 @@ class AudioPlaybackService implements IAudioPlaybackService {
     bool disablePlatformPlugin = false,
   }) {
     final ownsEngine = audioEngine == null;
-    final resolvedEngine = audioEngine ??
-        (disablePlatformPlugin ? MemoryStudioAudioEngine() : StudioAudioEngine());
-    final useCustomChannel = player != null || (audioEngine == null && playerFactory != null);
+    final resolvedEngine =
+        audioEngine ??
+        (disablePlatformPlugin
+            ? MemoryStudioAudioEngine()
+            : StudioAudioEngine());
+    final useCustomChannel =
+        player != null || (audioEngine == null && playerFactory != null);
     return AudioPlaybackService._(
       audioEngine: resolvedEngine,
       channel: useCustomChannel
@@ -50,10 +57,10 @@ class AudioPlaybackService implements IAudioPlaybackService {
     required IStudioAudioChannel channel,
     required bool ownsChannel,
     required bool ownsAudioEngine,
-  })  : _audioEngine = audioEngine,
-        _channel = channel,
-        _ownsChannel = ownsChannel,
-        _ownsAudioEngine = ownsAudioEngine {
+  }) : _audioEngine = audioEngine,
+       _channel = channel,
+       _ownsChannel = ownsChannel,
+       _ownsAudioEngine = ownsAudioEngine {
     _stateSub = _channel.stateStream.listen((state) {
       _positionController.add(Duration(milliseconds: state.currentPositionMs));
       _durationController.add(Duration(milliseconds: state.durationMs));
@@ -71,7 +78,11 @@ class AudioPlaybackService implements IAudioPlaybackService {
 
   @override
   Future<void> play(String filePath) async {
-    await _channel.loadSource(filePath: filePath, loop: false, title: 'Practice Take');
+    await _channel.loadSource(
+      filePath: filePath,
+      loop: false,
+      title: 'Practice Take',
+    );
     await _channel.play();
   }
 
@@ -106,17 +117,17 @@ class AudioPlaybackService implements IAudioPlaybackService {
 
   @override
   void dispose() {
-    _stateSub?.cancel();
-    _positionController.close();
-    _durationController.close();
-    _completeController.close();
+    unawaited(_stateSub?.cancel());
+    unawaited(_positionController.close());
+    unawaited(_durationController.close());
+    unawaited(_completeController.close());
     if (_ownsChannel) {
-      _channel.dispose();
+      unawaited(_channel.dispose());
     } else {
-      _channel.stop();
+      unawaited(_channel.stop());
     }
     if (_ownsAudioEngine) {
-      _audioEngine.dispose();
+      unawaited(_audioEngine.dispose());
     }
   }
 }

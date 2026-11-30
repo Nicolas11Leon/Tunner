@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -47,19 +49,19 @@ class _TunerScreenState extends State<TunerScreen> {
   bool _userExplicitlyToggledBlobs = false;
 
   void _showLibraryModal(BuildContext context, TunerViewModel viewModel) {
-    TunerLibraryModal.show(context, viewModel);
+    unawaited(TunerLibraryModal.show(context, viewModel));
   }
 
   void _showCustomizationModal(BuildContext context, TunerViewModel viewModel) {
-    ThemeCustomizationModal.show(context, viewModel);
+    unawaited(ThemeCustomizationModal.show(context, viewModel));
   }
 
   void _showMixerModal(BuildContext context, TunerViewModel viewModel) {
-    TunerMixerModal.show(context, viewModel);
+    unawaited(TunerMixerModal.show(context, viewModel));
   }
 
   void _showInstrumentModal(BuildContext context, TunerViewModel viewModel) {
-    TunerInstrumentModal.show(context, viewModel);
+    unawaited(TunerInstrumentModal.show(context, viewModel));
   }
 
   @override
@@ -87,7 +89,9 @@ class _TunerScreenState extends State<TunerScreen> {
           Builder(
             builder: (context) {
               final screenWidth = MediaQuery.of(context).size.width;
-              final maxActionsWidth = screenWidth > 200 ? screenWidth - 140 : 200.0;
+              final maxActionsWidth = screenWidth > 200
+                  ? screenWidth - 140
+                  : 200.0;
               return SizedBox(
                 width: maxActionsWidth,
                 child: SingleChildScrollView(
@@ -95,7 +99,12 @@ class _TunerScreenState extends State<TunerScreen> {
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: isEssential
-                        ? _buildEssentialActions(context, viewModel, tokens, palette)
+                        ? _buildEssentialActions(
+                            context,
+                            viewModel,
+                            tokens,
+                            palette,
+                          )
                         : _buildProActions(context, viewModel, tokens, palette),
                   ),
                 ),
@@ -187,7 +196,8 @@ class _TunerScreenState extends State<TunerScreen> {
           tintCustomAsset: true,
         ),
         tooltip: 'Cambiar a Modo Conservatorio Pro',
-        onPressed: () => viewModel.setDisplayMode(AppDisplayMode.conservatoryPro),
+        onPressed: () =>
+            viewModel.setDisplayMode(AppDisplayMode.conservatoryPro),
       ),
     ];
   }
@@ -272,11 +282,13 @@ class _TunerScreenState extends State<TunerScreen> {
           ),
           tooltip: 'Ver Analítica de la Última Sesión',
           onPressed: () {
-            PracticeReportModal.show(
-              context: context,
-              report: viewModel.lastReport!,
-              palette: palette,
-              onRetry: () => viewModel.startSongWithCountIn(),
+            unawaited(
+              PracticeReportModal.show(
+                context: context,
+                report: viewModel.lastReport!,
+                palette: palette,
+                onRetry: () => viewModel.startSongWithCountIn(),
+              ),
             );
           },
         ),
@@ -290,18 +302,22 @@ class _TunerScreenState extends State<TunerScreen> {
           ),
           tooltip: 'Reproductor de Auto-Escucha (Toma lista)',
           onPressed: () {
-            showModalBottomSheet<void>(
-              context: context,
-              isScrollControlled: true,
-              backgroundColor: Colors.transparent,
-              builder: (_) => const PracticeRecordingPlayerModal(),
+            unawaited(
+              showModalBottomSheet<void>(
+                context: context,
+                isScrollControlled: true,
+                backgroundColor: Colors.transparent,
+                builder: (_) => const PracticeRecordingPlayerModal(),
+              ),
             );
           },
         ),
       IconButton(
         icon: StudioIcon(
           StudioIconId.fileMusicXmlMidi,
-          color: viewModel.isScorePlaybackEnabled ? tokens.accentPrimary : tokens.textMuted,
+          color: viewModel.isScorePlaybackEnabled
+              ? tokens.accentPrimary
+              : tokens.textMuted,
           size: 20,
           tintCustomAsset: true,
         ),
@@ -345,7 +361,9 @@ class _TunerScreenState extends State<TunerScreen> {
           viewModel.isLiveTranscriptionActive
               ? StudioIconId.audioMicOn
               : StudioIconId.audioMicOff,
-          color: viewModel.isLiveTranscriptionActive ? tokens.accentDanger : tokens.textPrimary,
+          color: viewModel.isLiveTranscriptionActive
+              ? tokens.accentDanger
+              : tokens.textPrimary,
           size: 20,
           tintCustomAsset: true,
         ),
@@ -415,7 +433,9 @@ class _TunerScreenState extends State<TunerScreen> {
           color: tokens.panelBackground,
           borderRadius: BorderRadius.circular(10),
           border: Border.all(
-            color: isNonStandard ? tokens.accentSecondary : tokens.borderHairline,
+            color: isNonStandard
+                ? tokens.accentSecondary
+                : tokens.borderHairline,
             width: isNonStandard ? 1.4 : 1.0,
           ),
         ),
@@ -434,7 +454,9 @@ class _TunerScreenState extends State<TunerScreen> {
             Text(
               '${viewModel.referencePitch.toStringAsFixed(1)}Hz',
               style: TextStyle(
-                color: isNonStandard ? tokens.accentSecondary : tokens.textPrimary,
+                color: isNonStandard
+                    ? tokens.accentSecondary
+                    : tokens.textPrimary,
                 fontSize: 11,
                 fontWeight: FontWeight.w700,
                 fontFamily: 'monospace',
@@ -581,7 +603,9 @@ class _TunerScreenState extends State<TunerScreen> {
             ),
             const SizedBox(width: 4),
             Text(
-              viewModel.acousticRigorProfile.preset.displayName.split(' ').first,
+              viewModel.acousticRigorProfile.preset.displayName
+                  .split(' ')
+                  .first,
               style: TextStyle(
                 color: tokens.accentSecondary,
                 fontSize: 11,
@@ -655,7 +679,9 @@ class _TunerScreenState extends State<TunerScreen> {
         margin: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
         decoration: BoxDecoration(
-          color: active ? tokens.accentPrimary.withValues(alpha: 0.2) : tokens.panelBackground,
+          color: active
+              ? tokens.accentPrimary.withValues(alpha: 0.2)
+              : tokens.panelBackground,
           borderRadius: BorderRadius.circular(10),
           border: Border.all(
             color: active ? tokens.accentPrimary : tokens.borderHairline,
@@ -673,7 +699,9 @@ class _TunerScreenState extends State<TunerScreen> {
             ),
             const SizedBox(width: 4),
             Text(
-              active ? 'Dron: ${viewModel.droneConfig.rootDisplayName}' : 'Dron',
+              active
+                  ? 'Dron: ${viewModel.droneConfig.rootDisplayName}'
+                  : 'Dron',
               style: TextStyle(
                 color: active ? tokens.accentPrimary : tokens.textPrimary,
                 fontSize: 11,
@@ -700,7 +728,9 @@ class _TunerScreenState extends State<TunerScreen> {
         margin: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
         decoration: BoxDecoration(
-          color: active ? tokens.accentSecondary.withValues(alpha: 0.2) : tokens.panelBackground,
+          color: active
+              ? tokens.accentSecondary.withValues(alpha: 0.2)
+              : tokens.panelBackground,
           borderRadius: BorderRadius.circular(10),
           border: Border.all(
             color: active ? tokens.accentSecondary : tokens.borderHairline,
@@ -746,16 +776,18 @@ class _TunerScreenState extends State<TunerScreen> {
         final effectiveFreq = telemetry.frequency > 0
             ? telemetry.frequency
             : viewModel.frequency;
-        final rawNote = telemetry.noteName.isNotEmpty &&
-                telemetry.noteName != '--'
+        final rawNote =
+            telemetry.noteName.isNotEmpty && telemetry.noteName != '--'
             ? telemetry.noteName
             : viewModel.noteName;
         final displayNote = viewModel.hasTransposition
             ? (viewModel.writtenNoteName.isEmpty
-                ? '--'
-                : viewModel.writtenNoteName)
+                  ? '--'
+                  : viewModel.writtenNoteName)
             : (rawNote.isEmpty ? '--' : rawNote);
-        final cents = telemetry.frequency > 0 ? telemetry.cents : viewModel.cents;
+        final cents = telemetry.frequency > 0
+            ? telemetry.cents
+            : viewModel.cents;
         final isListening = telemetry.isRecording || viewModel.isRecording;
         final hasSignal = effectiveFreq > 0;
         final tolerance = viewModel.centsTolerance;
@@ -764,10 +796,10 @@ class _TunerScreenState extends State<TunerScreen> {
         final statusColor = !hasSignal
             ? tokens.textMuted
             : (isInTune
-                ? tokens.accentSuccess
-                : (cents.abs() <= tolerance * 1.5
-                    ? tokens.accentWarning
-                    : tokens.accentDanger));
+                  ? tokens.accentSuccess
+                  : (cents.abs() <= tolerance * 1.5
+                        ? tokens.accentWarning
+                        : tokens.accentDanger));
 
         final statusLabel = !hasSignal
             ? 'EN ESPERA'
@@ -810,8 +842,9 @@ class _TunerScreenState extends State<TunerScreen> {
                       InkWell(
                         key: const Key('pro_persistent_mic_toggle_btn'),
                         onTap: viewModel.toggleRecording,
-                        borderRadius:
-                            BorderRadius.circular(tokens.radiusMedium),
+                        borderRadius: BorderRadius.circular(
+                          tokens.radiusMedium,
+                        ),
                         child: Container(
                           padding: const EdgeInsets.symmetric(
                             horizontal: 8,
@@ -821,8 +854,9 @@ class _TunerScreenState extends State<TunerScreen> {
                             color: isListening
                                 ? tokens.accentDanger.withValues(alpha: 0.16)
                                 : tokens.accentPrimary.withValues(alpha: 0.15),
-                            borderRadius:
-                                BorderRadius.circular(tokens.radiusMedium),
+                            borderRadius: BorderRadius.circular(
+                              tokens.radiusMedium,
+                            ),
                             border: Border.all(
                               color: isListening
                                   ? tokens.accentDanger
@@ -901,8 +935,9 @@ class _TunerScreenState extends State<TunerScreen> {
                         ),
                         decoration: BoxDecoration(
                           color: statusColor.withValues(alpha: 0.14),
-                          borderRadius:
-                              BorderRadius.circular(tokens.radiusSmall),
+                          borderRadius: BorderRadius.circular(
+                            tokens.radiusSmall,
+                          ),
                           border: Border.all(
                             color: statusColor.withValues(alpha: 0.45),
                           ),
@@ -932,8 +967,9 @@ class _TunerScreenState extends State<TunerScreen> {
                             _showMelodyneBlobs = !_showMelodyneBlobs;
                           });
                         },
-                        borderRadius:
-                            BorderRadius.circular(tokens.radiusMedium),
+                        borderRadius: BorderRadius.circular(
+                          tokens.radiusMedium,
+                        ),
                         child: Container(
                           padding: const EdgeInsets.symmetric(
                             horizontal: 8,
@@ -943,8 +979,9 @@ class _TunerScreenState extends State<TunerScreen> {
                             color: _showMelodyneBlobs
                                 ? tokens.accentPrimary.withValues(alpha: 0.18)
                                 : tokens.elevatedSurface,
-                            borderRadius:
-                                BorderRadius.circular(tokens.radiusMedium),
+                            borderRadius: BorderRadius.circular(
+                              tokens.radiusMedium,
+                            ),
                             border: Border.all(
                               color: _showMelodyneBlobs
                                   ? tokens.accentPrimary
@@ -982,8 +1019,9 @@ class _TunerScreenState extends State<TunerScreen> {
                         key: const Key('tuner_quick_focus_pro_lab_btn'),
                         onTap: () =>
                             viewModel.setWorkspace(WorkspaceType.production),
-                        borderRadius:
-                            BorderRadius.circular(tokens.radiusMedium),
+                        borderRadius: BorderRadius.circular(
+                          tokens.radiusMedium,
+                        ),
                         child: Container(
                           padding: const EdgeInsets.symmetric(
                             horizontal: 8,
@@ -993,8 +1031,9 @@ class _TunerScreenState extends State<TunerScreen> {
                             color: isProdLab
                                 ? tokens.accentSecondary.withValues(alpha: 0.18)
                                 : tokens.elevatedSurface,
-                            borderRadius:
-                                BorderRadius.circular(tokens.radiusMedium),
+                            borderRadius: BorderRadius.circular(
+                              tokens.radiusMedium,
+                            ),
                             border: Border.all(
                               color: isProdLab
                                   ? tokens.accentSecondary
@@ -1032,8 +1071,9 @@ class _TunerScreenState extends State<TunerScreen> {
                         key: const Key('tuner_quick_focus_strobe_btn'),
                         onTap: () =>
                             viewModel.setDisplayMode(AppDisplayMode.essential),
-                        borderRadius:
-                            BorderRadius.circular(tokens.radiusMedium),
+                        borderRadius: BorderRadius.circular(
+                          tokens.radiusMedium,
+                        ),
                         child: Container(
                           padding: const EdgeInsets.symmetric(
                             horizontal: 8,
@@ -1041,8 +1081,9 @@ class _TunerScreenState extends State<TunerScreen> {
                           ),
                           decoration: BoxDecoration(
                             color: tokens.elevatedSurface,
-                            borderRadius:
-                                BorderRadius.circular(tokens.radiusMedium),
+                            borderRadius: BorderRadius.circular(
+                              tokens.radiusMedium,
+                            ),
                             border: Border.all(color: tokens.borderHairline),
                           ),
                           child: Row(
@@ -1101,19 +1142,19 @@ class _TunerScreenState extends State<TunerScreen> {
       onSelected: (value) {
         switch (value) {
           case 'calibration':
-            MicrophoneCalibrationModal.show(context, viewModel);
+            unawaited(MicrophoneCalibrationModal.show(context, viewModel));
             break;
           case 'temperament':
-            TemperamentSelectorModal.show(context);
+            unawaited(TemperamentSelectorModal.show(context));
             break;
           case 'drone':
-            HarmonicDroneModal.show(context, viewModel);
+            unawaited(HarmonicDroneModal.show(context, viewModel));
             break;
           case 'spectrogram':
-            HarmonicSpectrogramModal.show(context);
+            unawaited(HarmonicSpectrogramModal.show(context));
             break;
           case 'score_editor':
-            ScoreEditorModal.show(context);
+            unawaited(ScoreEditorModal.show(context));
             break;
           case 'mixer':
             _showMixerModal(context, viewModel);

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../../app/studio_composition_root.dart';
@@ -46,7 +48,7 @@ class _ModularStudioRackViewState extends State<ModularStudioRackView> {
       create: (ctx) {
         try {
           return ctx.read<StudioCompositionRoot>().createModularRackViewModel();
-        } catch (_) {
+        } on ProviderNotFoundException {
           // Fallback para entornos de prueba aislados sin StudioCompositionRoot.
           return ModularRackViewModel();
         }
@@ -65,117 +67,154 @@ class _ModularStudioRackBody extends StatelessWidget {
     required this.onToggleSmartControls,
   });
 
-  void _showAddModuleSheet(BuildContext context, ModularRackViewModel viewModel) {
+  void _showAddModuleSheet(
+    BuildContext context,
+    ModularRackViewModel viewModel,
+  ) {
     final tokens = StudioThemeScope.tokensOf(context);
 
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: tokens.panelBackground,
-      shape: RoundedRectangleBorder(
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-        side: BorderSide(color: tokens.borderHairline, width: tokens.borderWidth),
-      ),
-      builder: (ctx) {
-        return Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Center(
-                child: Container(
-                  width: 40,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: tokens.borderHairline,
-                    borderRadius: BorderRadius.circular(2),
+    unawaited(
+      showModalBottomSheet<void>(
+        context: context,
+        backgroundColor: tokens.panelBackground,
+        shape: RoundedRectangleBorder(
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+          side: BorderSide(
+            color: tokens.borderHairline,
+            width: tokens.borderWidth,
+          ),
+        ),
+        builder: (ctx) {
+          return Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Center(
+                  child: Container(
+                    width: 40,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: tokens.borderHairline,
+                      borderRadius: BorderRadius.circular(2),
+                    ),
                   ),
                 ),
-              ),
-              const SizedBox(height: 16),
-              Text(
-                'BIBLIOTECA DE MÓDULOS DE ESTUDIO',
-                style: TextStyle(
-                  color: tokens.textPrimary,
-                  fontSize: 13,
-                  fontWeight: FontWeight.bold,
-                  letterSpacing: 1.2,
+                const SizedBox(height: 16),
+                Text(
+                  'BIBLIOTECA DE MÓDULOS DE ESTUDIO',
+                  style: TextStyle(
+                    color: tokens.textPrimary,
+                    fontSize: 13,
+                    fontWeight: FontWeight.bold,
+                    letterSpacing: 1.2,
+                  ),
                 ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                'Toca cualquier herramienta para montarla de inmediato en tu rack de trabajo.',
-                style: TextStyle(color: tokens.textMuted, fontSize: 11),
-              ),
-              const SizedBox(height: 16),
-              Expanded(
-                child: ListView.builder(
-                  itemCount: RackModuleType.values.length,
-                  itemBuilder: (context, index) {
-                    final type = RackModuleType.values[index];
-                    final isAlreadyActive = viewModel.activeModules.any((m) => m.moduleType == type);
+                const SizedBox(height: 4),
+                Text(
+                  'Toca cualquier herramienta para montarla de inmediato en tu rack de trabajo.',
+                  style: TextStyle(color: tokens.textMuted, fontSize: 11),
+                ),
+                const SizedBox(height: 16),
+                Expanded(
+                  child: ListView.builder(
+                    itemCount: RackModuleType.values.length,
+                    itemBuilder: (context, index) {
+                      final type = RackModuleType.values[index];
+                      final isAlreadyActive = viewModel.activeModules.any(
+                        (m) => m.moduleType == type,
+                      );
 
-                    return ListTile(
-                      leading: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-                        decoration: BoxDecoration(
-                          color: tokens.elevatedSurface,
-                          borderRadius: BorderRadius.circular(tokens.radiusSmall),
-                          border: Border.all(color: tokens.borderHairline, width: 0.5),
-                        ),
-                        child: Text(
-                          type.icon,
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontFamily: 'monospace',
-                            fontWeight: FontWeight.bold,
-                            color: tokens.accentPrimary,
+                      return ListTile(
+                        leading: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 6,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: tokens.elevatedSurface,
+                            borderRadius: BorderRadius.circular(
+                              tokens.radiusSmall,
+                            ),
+                            border: Border.all(
+                              color: tokens.borderHairline,
+                              width: 0.5,
+                            ),
+                          ),
+                          child: Text(
+                            type.icon,
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontFamily: 'monospace',
+                              fontWeight: FontWeight.bold,
+                              color: tokens.accentPrimary,
+                            ),
                           ),
                         ),
-                      ),
-                      title: Text(
-                        type.displayName,
-                        style: TextStyle(
-                          color: tokens.textPrimary,
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
+                        title: Text(
+                          type.displayName,
+                          style: TextStyle(
+                            color: tokens.textPrimary,
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
-                      ),
-                      subtitle: isAlreadyActive
-                          ? Text(
-                              'Ya montado en el rack. Puedes crear otra instancia.',
-                              style: TextStyle(color: tokens.textMuted, fontSize: 10),
-                            )
-                          : null,
-                      trailing: ElevatedButton(
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: isAlreadyActive ? tokens.elevatedSurface : tokens.accentPrimary,
-                          foregroundColor: isAlreadyActive ? tokens.accentPrimary : Colors.black,
-                          side: isAlreadyActive ? BorderSide(color: tokens.accentPrimary.withValues(alpha: 0.5)) : null,
-                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                          minimumSize: Size.zero,
+                        subtitle: isAlreadyActive
+                            ? Text(
+                                'Ya montado en el rack. Puedes crear otra instancia.',
+                                style: TextStyle(
+                                  color: tokens.textMuted,
+                                  fontSize: 10,
+                                ),
+                              )
+                            : null,
+                        trailing: ElevatedButton(
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: isAlreadyActive
+                                ? tokens.elevatedSurface
+                                : tokens.accentPrimary,
+                            foregroundColor: isAlreadyActive
+                                ? tokens.accentPrimary
+                                : Colors.black,
+                            side: isAlreadyActive
+                                ? BorderSide(
+                                    color: tokens.accentPrimary.withValues(
+                                      alpha: 0.5,
+                                    ),
+                                  )
+                                : null,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 6,
+                            ),
+                            minimumSize: Size.zero,
+                          ),
+                          onPressed: () {
+                            viewModel.addModule(type);
+                            Navigator.pop(context);
+                          },
+                          child: Text(
+                            isAlreadyActive ? '+ NUEVA INSTANCIA' : '+ AGREGAR',
+                            style: const TextStyle(
+                              fontSize: 10,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
                         ),
-                        onPressed: () {
+                        onTap: () {
                           viewModel.addModule(type);
                           Navigator.pop(context);
                         },
-                        child: Text(
-                          isAlreadyActive ? '+ NUEVA INSTANCIA' : '+ AGREGAR',
-                          style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold),
-                        ),
-                      ),
-                      onTap: () {
-                        viewModel.addModule(type);
-                        Navigator.pop(context);
-                      },
-                    );
-                  },
+                      );
+                    },
+                  ),
                 ),
-              ),
-            ],
-          ),
-        );
-      },
+              ],
+            ),
+          );
+        },
+      ),
     );
   }
 
@@ -280,16 +319,27 @@ class _ModularStudioRackBody extends StatelessWidget {
                       child: Column(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          Icon(Icons.dashboard_customize_outlined, color: tokens.textMuted, size: 54),
+                          Icon(
+                            Icons.dashboard_customize_outlined,
+                            color: tokens.textMuted,
+                            size: 54,
+                          ),
                           const SizedBox(height: 16),
                           Text(
                             'Tu rack de estudio está vacío',
-                            style: TextStyle(color: tokens.textPrimary, fontSize: 14, fontWeight: FontWeight.bold),
+                            style: TextStyle(
+                              color: tokens.textPrimary,
+                              fontSize: 14,
+                              fontWeight: FontWeight.bold,
+                            ),
                           ),
                           const SizedBox(height: 8),
                           Text(
                             'Agrega módulos desde la bandeja inferior o carga un preset.',
-                            style: TextStyle(color: tokens.textMuted, fontSize: 12),
+                            style: TextStyle(
+                              color: tokens.textMuted,
+                              fontSize: 12,
+                            ),
                           ),
                           const SizedBox(height: 20),
                           ElevatedButton.icon(
@@ -298,9 +348,13 @@ class _ModularStudioRackBody extends StatelessWidget {
                             style: ElevatedButton.styleFrom(
                               backgroundColor: primaryColor,
                               foregroundColor: Colors.black,
-                              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 20,
+                                vertical: 12,
+                              ),
                             ),
-                            onPressed: () => _showAddModuleSheet(context, viewModel),
+                            onPressed: () =>
+                                _showAddModuleSheet(context, viewModel),
                           ),
                         ],
                       ),
@@ -330,7 +384,11 @@ class _ModularStudioRackBody extends StatelessWidget {
         icon: const Icon(Icons.add, size: 20),
         label: const Text(
           'AGREGAR MÓDULO',
-          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11, letterSpacing: 1.0),
+          style: TextStyle(
+            fontWeight: FontWeight.bold,
+            fontSize: 11,
+            letterSpacing: 1.0,
+          ),
         ),
         onPressed: () => _showAddModuleSheet(context, viewModel),
       ),

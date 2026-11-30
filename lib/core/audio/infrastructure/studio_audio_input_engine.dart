@@ -23,7 +23,9 @@ class StudioAudioInputEngine implements IStudioAudioInputEngine {
     if (error is MissingPluginException || error is UnimplementedError) {
       return true;
     }
-    if (error is FlutterError || error is AssertionError || error is StateError) {
+    if (error is FlutterError ||
+        error is AssertionError ||
+        error is StateError) {
       final msg = error.toString();
       return msg.contains('Binding') ||
           msg.contains('MissingPluginException') ||
@@ -69,16 +71,16 @@ class StudioAudioInputEngine implements IStudioAudioInputEngine {
         return _recorderInstance = _recorderFactory();
       }
       final parentZone = Zone.current;
-      final created = runZonedGuarded<AudioRecorder?>(
-        () => AudioRecorder(),
-        (Object error, StackTrace stackTrace) {
-          if (_isUnavailablePluginError(error)) {
-            _markPluginUnavailable(error, stackTrace);
-          } else {
-            parentZone.handleUncaughtError(error, stackTrace);
-          }
-        },
-      );
+      final created = runZonedGuarded<AudioRecorder?>(() => AudioRecorder(), (
+        Object error,
+        StackTrace stackTrace,
+      ) {
+        if (_isUnavailablePluginError(error)) {
+          _markPluginUnavailable(error, stackTrace);
+        } else {
+          parentZone.handleUncaughtError(error, stackTrace);
+        }
+      });
       if (_pluginUnavailable) return null;
       return _recorderInstance = created;
     } catch (e, st) {
@@ -113,11 +115,11 @@ class StudioAudioInputEngine implements IStudioAudioInputEngine {
     bool disablePlatformPlugin = false,
     int ringBufferCapacity = 16384,
     IStudioLogger logger = const NoOpStudioLogger(),
-  })  : _injectedRecorder = injectedRecorder,
-        _recorderFactory = recorderFactory,
-        _disablePlatformPlugin = disablePlatformPlugin,
-        _logger = logger,
-        _ringBuffer = AudioRingBuffer(requestedCapacity: ringBufferCapacity);
+  }) : _injectedRecorder = injectedRecorder,
+       _recorderFactory = recorderFactory,
+       _disablePlatformPlugin = disablePlatformPlugin,
+       _logger = logger,
+       _ringBuffer = AudioRingBuffer(requestedCapacity: ringBufferCapacity);
 
   @override
   AudioDeviceEntity? get currentDevice => _currentDevice;
@@ -185,7 +187,8 @@ class StudioAudioInputEngine implements IStudioAudioInputEngine {
     final devices = await listInputDevices();
     _currentDevice = devices.firstWhere(
       (d) => d.id == deviceId,
-      orElse: () => AudioDeviceEntity(id: deviceId, label: 'Dispositivo $deviceId'),
+      orElse: () =>
+          AudioDeviceEntity(id: deviceId, label: 'Dispositivo $deviceId'),
     );
 
     // Si se encuentra capturando activamente, reinicia la captura en caliente
@@ -199,7 +202,10 @@ class StudioAudioInputEngine implements IStudioAudioInputEngine {
   }
 
   @override
-  Future<void> startCapture({int sampleRate = 44100, int bufferSize = 1024}) async {
+  Future<void> startCapture({
+    int sampleRate = 44100,
+    int bufferSize = 1024,
+  }) async {
     if (_isCapturing || _isDisposed) return;
 
     _activeSampleRate = sampleRate;
@@ -250,33 +256,36 @@ class StudioAudioInputEngine implements IStudioAudioInputEngine {
       _ringBuffer.clear();
       _isCapturing = true;
 
-      _audioSubscription = stream.listen((Uint8List chunk) {
-        if (chunk.isEmpty) return;
+      _audioSubscription = stream.listen(
+        (Uint8List chunk) {
+          if (chunk.isEmpty) return;
 
-        final frame = AudioPcmFrame.fromPcm16Bytes(
-          bytes: chunk,
-          sampleRate: sampleRate,
-        );
+          final frame = AudioPcmFrame.fromPcm16Bytes(
+            bytes: chunk,
+            sampleRate: sampleRate,
+          );
 
-        _ringBuffer.write(frame.samples);
+          _ringBuffer.write(frame.samples);
 
-        if (!_pcmFrameController.isClosed) {
-          _pcmFrameController.add(frame);
-        }
-        if (!_rmsDbController.isClosed) {
-          _rmsDbController.add(frame.rmsDb);
-        }
-        if (!_peakDbController.isClosed) {
-          _peakDbController.add(frame.peakDb);
-        }
-      }, onError: (e, st) {
-        _logger.warning(
-          'StudioAudioInputEngine',
-          'Error en stream de audio',
-          error: e,
-          stackTrace: st is StackTrace ? st : null,
-        );
-      });
+          if (!_pcmFrameController.isClosed) {
+            _pcmFrameController.add(frame);
+          }
+          if (!_rmsDbController.isClosed) {
+            _rmsDbController.add(frame.rmsDb);
+          }
+          if (!_peakDbController.isClosed) {
+            _peakDbController.add(frame.peakDb);
+          }
+        },
+        onError: (Object e, StackTrace st) {
+          _logger.warning(
+            'StudioAudioInputEngine',
+            'Error en stream de audio',
+            error: e,
+            stackTrace: st,
+          );
+        },
+      );
     } catch (e, st) {
       if (_isUnavailablePluginError(e)) {
         _markPluginUnavailable(e, st);
@@ -326,33 +335,35 @@ class StudioAudioInputEngine implements IStudioAudioInputEngine {
     _isDisposed = true;
     final recorderToDispose = _recorderInstance;
     _recorderInstance = null;
-    stopCapture().whenComplete(() async {
-      try {
-        if (recorderToDispose != null) {
-          await recorderToDispose.dispose();
+    unawaited(
+      stopCapture().whenComplete(() async {
+        try {
+          if (recorderToDispose != null) {
+            await recorderToDispose.dispose();
+          }
+        } catch (e, st) {
+          if (_isUnavailablePluginError(e)) {
+            _markPluginUnavailable(e, st);
+          } else {
+            _logger.warning(
+              'StudioAudioInputEngine',
+              'Error al liberar AudioRecorder en dispose',
+              error: e,
+              stackTrace: st,
+            );
+          }
+        } finally {
+          if (!_pcmFrameController.isClosed) {
+            await _pcmFrameController.close();
+          }
+          if (!_rmsDbController.isClosed) {
+            await _rmsDbController.close();
+          }
+          if (!_peakDbController.isClosed) {
+            await _peakDbController.close();
+          }
         }
-      } catch (e, st) {
-        if (_isUnavailablePluginError(e)) {
-          _markPluginUnavailable(e, st);
-        } else {
-          _logger.warning(
-            'StudioAudioInputEngine',
-            'Error al liberar AudioRecorder en dispose',
-            error: e,
-            stackTrace: st,
-          );
-        }
-      } finally {
-        if (!_pcmFrameController.isClosed) {
-          await _pcmFrameController.close();
-        }
-        if (!_rmsDbController.isClosed) {
-          await _rmsDbController.close();
-        }
-        if (!_peakDbController.isClosed) {
-          await _peakDbController.close();
-        }
-      }
-    });
+      }),
+    );
   }
 }

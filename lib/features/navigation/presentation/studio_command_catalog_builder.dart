@@ -41,7 +41,9 @@ class StudioCommandCatalogBuilder {
     return <CommandItem>[
       CommandItem(
         id: 'toggle_metro',
-        title: viewModel.isMetronomeActive ? 'Pausar Metrónomo' : 'Iniciar Metrónomo',
+        title: viewModel.isMetronomeActive
+            ? 'Pausar Metrónomo'
+            : 'Iniciar Metrónomo',
         subtitle: 'Alternar pulso rítmico a ${viewModel.bpm.round()} BPM',
         icon: Icons.access_time,
         category: 'Transporte',
@@ -86,23 +88,26 @@ class StudioCommandCatalogBuilder {
       ),
       CommandItem(
         id: 'toggle_record',
-        title: viewModel.isAudioRecording ? 'Detener Grabación' : 'Grabar Toma de Práctica',
+        title: viewModel.isAudioRecording
+            ? 'Detener Grabación'
+            : 'Grabar Toma de Práctica',
         subtitle: 'Capturar audio en vivo para auto-evaluación',
         icon: Icons.fiber_manual_record,
         category: 'Grabación',
         shortcutLabel: 'R',
         onSelect: () {
           if (viewModel.isAudioRecording) {
-            viewModel.stopPracticeRecording();
+            unawaited(viewModel.stopPracticeRecording());
           } else {
-            viewModel.startPracticeRecording();
+            unawaited(viewModel.startPracticeRecording());
           }
         },
       ),
       CommandItem(
         id: 'tap_tempo',
         title: 'Calcular Tap Tempo',
-        subtitle: 'Abrir calibrador interactivo de tempo al compás de la música',
+        subtitle:
+            'Abrir calibrador interactivo de tempo al compás de la música',
         icon: Icons.touch_app,
         category: 'Metrónomo',
         shortcutLabel: 'B / T',
@@ -183,7 +188,8 @@ class StudioCommandCatalogBuilder {
       CommandItem(
         id: 'select_instrument',
         title: 'Cambiar Instrumento Musical Activo',
-        subtitle: 'Seleccionar entre más de 60 instrumentos orquestales y contemporáneos',
+        subtitle:
+            'Seleccionar entre más de 60 instrumentos orquestales y contemporáneos',
         icon: Icons.piano,
         category: 'Instrumento',
         shortcutLabel: 'Cmd+I',
@@ -192,7 +198,8 @@ class StudioCommandCatalogBuilder {
       CommandItem(
         id: 'master_keyboard',
         title: 'Abrir Teclado Maestro Universal',
-        subtitle: 'Simulador táctil y polifónico de teclado con afinación tímbrica',
+        subtitle:
+            'Simulador táctil y polifónico de teclado con afinación tímbrica',
         icon: Icons.piano_rounded,
         category: 'Instrumento',
         shortcutLabel: 'K',
@@ -206,7 +213,8 @@ class StudioCommandCatalogBuilder {
       CommandItem(
         id: 'score_editor',
         title: 'Abrir Estudio de Edición de Partituras SMuFL',
-        subtitle: 'Editor matricial de compases, notas, silencios y exportación MusicXML',
+        subtitle:
+            'Editor matricial de compases, notas, silencios y exportación MusicXML',
         icon: Icons.edit_note_rounded,
         category: 'Composición',
         shortcutLabel: 'E',
@@ -215,7 +223,8 @@ class StudioCommandCatalogBuilder {
       CommandItem(
         id: 'open_harmonic_tutor',
         title: 'Abrir Tutor Armónico (Entonación Justa & Batimentos)',
-        subtitle: 'Afinación Justa (JI), roles armónicos y anulación de batimientos en vivo',
+        subtitle:
+            'Afinación Justa (JI), roles armónicos y anulación de batimientos en vivo',
         icon: Icons.graphic_eq_rounded,
         category: 'Pedagogía & Conservatorio',
         onSelect: () {
@@ -239,24 +248,28 @@ class StudioCommandCatalogBuilder {
               tutorVm.onPitchDetected(freq);
             }
           }
+
           viewModel.telemetryListenable.addListener(onTelemetry);
-          HarmonicTutorModal.show(
-            context,
-            viewModel: tutorVm,
-            palette: viewModel.currentPalette,
-            isMicrophoneActive: () => viewModel.isRecording,
-            onToggleMicrophone: viewModel.toggleRecording,
-            microphoneListenable: viewModel,
-          ).whenComplete(() {
-            viewModel.telemetryListenable.removeListener(onTelemetry);
-            tutorVm.dispose();
-          });
+          unawaited(
+            HarmonicTutorModal.show(
+              context,
+              viewModel: tutorVm,
+              palette: viewModel.currentPalette,
+              isMicrophoneActive: () => viewModel.isRecording,
+              onToggleMicrophone: viewModel.toggleRecording,
+              microphoneListenable: viewModel,
+            ).whenComplete(() {
+              viewModel.telemetryListenable.removeListener(onTelemetry);
+              tutorVm.dispose();
+            }),
+          );
         },
       ),
       CommandItem(
         id: 'open_ear_trainer',
         title: 'Entrenador Auditivo a Ciegas (Intervalos)',
-        subtitle: 'Práctica de discriminación auditiva y afinación sin apoyo visual',
+        subtitle:
+            'Práctica de discriminación auditiva y afinación sin apoyo visual',
         icon: Icons.hearing,
         category: 'Entrenamiento',
         shortcutLabel: 'Shift+E',
@@ -265,7 +278,8 @@ class StudioCommandCatalogBuilder {
       CommandItem(
         id: 'open_chord_analyzer',
         title: 'Visualizador Polifónico de Acordes y Armónicos',
-        subtitle: 'Descomposición de acordes en tiempo real y serie armónica H1-H8',
+        subtitle:
+            'Descomposición de acordes en tiempo real y serie armónica H1-H8',
         icon: Icons.piano,
         category: 'Armonía',
         shortcutLabel: 'Shift+C',
@@ -274,7 +288,8 @@ class StudioCommandCatalogBuilder {
       CommandItem(
         id: 'jump_to_task',
         title: 'Salto Rápido a Tarea (TTC)',
-        subtitle: 'Buscar y saltar al instante a cualquier ejercicio por código o palabra',
+        subtitle:
+            'Buscar y saltar al instante a cualquier ejercicio por código o palabra',
         icon: Icons.flash_on,
         category: 'Navegación',
         shortcutLabel: 'J',
@@ -286,7 +301,9 @@ class StudioCommandCatalogBuilder {
             onNavigateToTab(2);
             ScaffoldMessenger.of(context).showSnackBar(
               SnackBar(
-                content: Text('Tarea iniciada: ${task.code.formatted} - ${task.title}'),
+                content: Text(
+                  'Tarea iniciada: ${task.code.formatted} - ${task.title}',
+                ),
                 duration: const Duration(seconds: 2),
               ),
             );
@@ -301,10 +318,12 @@ class StudioCommandCatalogBuilder {
         category: 'Archivo',
         shortcutLabel: 'Ctrl+S',
         onSelect: () {
-          viewModel.savePersistedState();
+          unawaited(viewModel.savePersistedState());
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
-              content: Text('Espacio de trabajo guardado correctamente en almacenamiento local.'),
+              content: Text(
+                'Espacio de trabajo guardado correctamente en almacenamiento local.',
+              ),
               duration: Duration(seconds: 2),
             ),
           );
@@ -348,7 +367,8 @@ class StudioCommandCatalogBuilder {
       CommandItem(
         id: 'toggle_dual_split',
         title: 'Alternar Vista Dividida Dual',
-        subtitle: 'Trabajar en pantalla compartida con dos herramientas en paralelo',
+        subtitle:
+            'Trabajar en pantalla compartida con dos herramientas en paralelo',
         icon: Icons.vertical_split_rounded,
         category: 'Interfaz',
         shortcutLabel: 'Ctrl+Shift+D',
@@ -366,7 +386,8 @@ class StudioCommandCatalogBuilder {
       CommandItem(
         id: 'open_shortcuts',
         title: 'Mapa de Atajos de Teclado',
-        subtitle: 'Consultar la guía completa de comandos rápidos de producción',
+        subtitle:
+            'Consultar la guía completa de comandos rápidos de producción',
         icon: Icons.keyboard_rounded,
         category: 'Ayuda',
         shortcutLabel: '?',
@@ -375,7 +396,8 @@ class StudioCommandCatalogBuilder {
       CommandItem(
         id: 'open_customizations',
         title: 'Personalización Técnica DSP',
-        subtitle: 'Ajustar motor de detección, precisión en cents y tasa de refresco FPS',
+        subtitle:
+            'Ajustar motor de detección, precisión en cents y tasa de refresco FPS',
         icon: Icons.tune_rounded,
         category: 'Ajustes',
         onSelect: () => StudioCustomizationsModal.show(context, viewModel),
@@ -406,16 +428,22 @@ class StudioCommandCatalogBuilder {
         shortcutLabel: '0',
         onSelect: () {
           if (viewModel.isMetronomeActive) viewModel.toggleMetronome();
-          if (viewModel.isAudioRecording) viewModel.stopPracticeRecording();
+          if (viewModel.isAudioRecording) {
+            unawaited(viewModel.stopPracticeRecording());
+          }
         },
       ),
       CommandItem(
         id: 'open_media_vault',
         title: 'Bóveda Multimedia (Media Vault)',
-        subtitle: 'Línea de tiempo no lineal DAW, multipista y gestión de assets',
+        subtitle:
+            'Línea de tiempo no lineal DAW, multipista y gestión de assets',
         icon: Icons.video_library_rounded,
         category: 'Producción',
-        onSelect: () => MediaVaultWorkspaceModal.show(context, viewModel: mediaVaultViewModel),
+        onSelect: () => MediaVaultWorkspaceModal.show(
+          context,
+          viewModel: mediaVaultViewModel,
+        ),
       ),
       CommandItem(
         id: 'set_a4_432',
@@ -444,8 +472,10 @@ class StudioCommandCatalogBuilder {
       for (int i = 0; i < viewModel.workspaceScores.length; i++)
         CommandItem(
           id: 'open_project_score_$i',
-          title: 'Partitura del Proyecto: ${viewModel.workspaceScores[i].title}',
-          subtitle: 'Cargar partitura de ${viewModel.workspaceScores[i].composer} en el atril SMuFL',
+          title:
+              'Partitura del Proyecto: ${viewModel.workspaceScores[i].title}',
+          subtitle:
+              'Cargar partitura de ${viewModel.workspaceScores[i].composer} en el atril SMuFL',
           icon: Icons.library_music_rounded,
           category: 'Archivos & Partituras',
           onSelect: () {

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../../../core/channels/domain/studio_patchbay_routing_service.dart';
@@ -11,15 +12,11 @@ import '../../metronome/presentation/tap_tempo_modal.dart';
 import '../../audio_synthesizer/presentation/audio_midi_export_modal.dart';
 import '../../song_library/domain/song_package_entity.dart';
 
-enum ScoreCanvasEditMode {
-  write,
-  select,
-  erase,
-}
+enum ScoreCanvasEditMode { write, select, erase }
 
 enum ScoreWorkflowTaskMode {
-  all,      // Vista completa por defecto (retrocompatible con todos los tests existentes)
-  write,    // Modo Steinberg Dorico 'Write': foco en edición de notas y pentagrama
+  all, // Vista completa por defecto (retrocompatible con todos los tests existentes)
+  write, // Modo Steinberg Dorico 'Write': foco en edición de notas y pentagrama
   mixStems, // Modo Dorico/Moises 'Play & Mix': foco en barra 4-Stems, Minus-One y Síntesis
   practice, // Modo 'Practice & Loop': foco en pentagrama limpio, Bucle A-B y transcripción en vivo
 }
@@ -61,7 +58,8 @@ class _CompositionNotationWorkspaceViewState
   int _loopMeasureB = 1;
   bool _isAbLoopActive = false;
   bool _isDoricoPopoverOpen = false;
-  final TextEditingController _doricoPopoverController = TextEditingController();
+  final TextEditingController _doricoPopoverController =
+      TextEditingController();
 
   @override
   void dispose() {
@@ -322,7 +320,8 @@ class _CompositionNotationWorkspaceViewState
               icon: Icons.edit,
               label: 'Escribir',
               isSelected: _editMode == ScoreCanvasEditMode.write,
-              onTap: () => setState(() => _editMode = ScoreCanvasEditMode.write),
+              onTap: () =>
+                  setState(() => _editMode = ScoreCanvasEditMode.write),
             ),
             _buildToolChip(
               key: const Key('score_tool_select_btn'),
@@ -330,7 +329,8 @@ class _CompositionNotationWorkspaceViewState
               icon: Icons.touch_app_outlined,
               label: 'Seleccionar',
               isSelected: _editMode == ScoreCanvasEditMode.select,
-              onTap: () => setState(() => _editMode = ScoreCanvasEditMode.select),
+              onTap: () =>
+                  setState(() => _editMode = ScoreCanvasEditMode.select),
             ),
             _buildToolChip(
               key: const Key('score_tool_erase_btn'),
@@ -339,7 +339,8 @@ class _CompositionNotationWorkspaceViewState
               label: 'Borrador',
               isSelected: _editMode == ScoreCanvasEditMode.erase,
               activeColor: tokens.accentDanger,
-              onTap: () => setState(() => _editMode = ScoreCanvasEditMode.erase),
+              onTap: () =>
+                  setState(() => _editMode = ScoreCanvasEditMode.erase),
             ),
             _buildToolbarDivider(tokens),
 
@@ -425,9 +426,8 @@ class _CompositionNotationWorkspaceViewState
                 icon: Icons.remove,
                 label: '- Compás',
                 isSelected: false,
-                onTap: () => viewModel.removeScoreMeasure(
-                  viewModel.currentMeasureIndex,
-                ),
+                onTap: () =>
+                    viewModel.removeScoreMeasure(viewModel.currentMeasureIndex),
               ),
           ],
         ),
@@ -538,7 +538,9 @@ class _CompositionNotationWorkspaceViewState
   ) {
     final isSelected = !_isRestMode && _selectedAccidental == accidental;
     return InkWell(
-      key: Key('score_accidental_chip_${accidental.isEmpty ? "nat" : accidental}'),
+      key: Key(
+        'score_accidental_chip_${accidental.isEmpty ? "nat" : accidental}',
+      ),
       onTap: () => setState(() {
         _selectedAccidental = accidental;
         _isRestMode = false;
@@ -569,220 +571,239 @@ class _CompositionNotationWorkspaceViewState
     );
   }
 
-  void _openSongPickerSheet(
-    BuildContext context,
-    StudioDesignTokens tokens,
-  ) {
+  void _openSongPickerSheet(BuildContext context, StudioDesignTokens tokens) {
     final List<SongPackage> allSongs = [];
     final Set<String> seenIds = {};
-    for (final pkg in [...viewModel.workspaceScores, ...viewModel.curatedLibrary]) {
+    for (final pkg in [
+      ...viewModel.workspaceScores,
+      ...viewModel.curatedLibrary,
+    ]) {
       if (seenIds.add(pkg.id)) {
         allSongs.add(pkg);
       }
     }
 
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: tokens.panelBackground,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (sheetContext) {
-        final maxHeight = MediaQuery.of(sheetContext).size.height * 0.78;
-        return SafeArea(
-          child: ConstrainedBox(
-            constraints: BoxConstraints(maxHeight: maxHeight),
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(20, 14, 20, 16),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Center(
-                    child: Container(
-                      width: 38,
-                      height: 4,
-                      decoration: BoxDecoration(
-                        color: tokens.borderHairline,
-                        borderRadius: BorderRadius.circular(2),
+    unawaited(
+      showModalBottomSheet<void>(
+        context: context,
+        isScrollControlled: true,
+        backgroundColor: tokens.panelBackground,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+        ),
+        builder: (sheetContext) {
+          final maxHeight = MediaQuery.of(sheetContext).size.height * 0.78;
+          return SafeArea(
+            child: ConstrainedBox(
+              constraints: BoxConstraints(maxHeight: maxHeight),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 14, 20, 16),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Center(
+                      child: Container(
+                        width: 38,
+                        height: 4,
+                        decoration: BoxDecoration(
+                          color: tokens.borderHairline,
+                          borderRadius: BorderRadius.circular(2),
+                        ),
                       ),
                     ),
-                  ),
-                  const SizedBox(height: 12),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Expanded(
+                    const SizedBox(height: 12),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Expanded(
+                          child: Row(
+                            children: [
+                              StudioIcon(
+                                StudioIconId.moduleScoreSheet,
+                                color: tokens.accentPrimary,
+                                size: 20,
+                                tintCustomAsset: true,
+                              ),
+                              const SizedBox(width: 8),
+                              Flexible(
+                                child: Text(
+                                  'Repertorio & Obras del Proyecto',
+                                  style: TextStyle(
+                                    color: tokens.textPrimary,
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        IconButton(
+                          tooltip: 'Cerrar selector de obras',
+                          icon: Icon(
+                            Icons.close,
+                            size: 18,
+                            color: tokens.textMuted,
+                          ),
+                          onPressed: () => Navigator.of(sheetContext).pop(),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    InkWell(
+                      key: const Key('song_picker_import_from_disk_btn'),
+                      onTap: () {
+                        Navigator.of(sheetContext).pop();
+                        widget.onOpenLibraryModal();
+                      },
+                      borderRadius: BorderRadius.circular(tokens.radiusMedium),
+                      child: Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 11,
+                        ),
+                        decoration: BoxDecoration(
+                          color: tokens.accentPrimary.withValues(alpha: 0.14),
+                          borderRadius: BorderRadius.circular(
+                            tokens.radiusMedium,
+                          ),
+                          border: Border.all(
+                            color: tokens.accentPrimary.withValues(alpha: 0.5),
+                          ),
+                        ),
                         child: Row(
                           children: [
                             StudioIcon(
-                              StudioIconId.moduleScoreSheet,
+                              StudioIconId.fileOpen,
                               color: tokens.accentPrimary,
-                              size: 20,
+                              size: 18,
                               tintCustomAsset: true,
                             ),
-                            const SizedBox(width: 8),
-                            Flexible(
+                            const SizedBox(width: 10),
+                            Expanded(
                               child: Text(
-                                'Repertorio & Obras del Proyecto',
+                                'Importar Audio (MP3/WAV) o Partitura del Computador...',
                                 style: TextStyle(
-                                  color: tokens.textPrimary,
-                                  fontSize: 15,
+                                  color: tokens.accentPrimary,
+                                  fontSize: 12.5,
                                   fontWeight: FontWeight.w700,
                                 ),
-                                overflow: TextOverflow.ellipsis,
                               ),
+                            ),
+                            Icon(
+                              Icons.arrow_forward_ios_rounded,
+                              size: 13,
+                              color: tokens.accentPrimary,
                             ),
                           ],
                         ),
                       ),
-                      IconButton(
-                        tooltip: 'Cerrar selector de obras',
-                        icon: Icon(Icons.close, size: 18, color: tokens.textMuted),
-                        onPressed: () => Navigator.of(sheetContext).pop(),
+                    ),
+                    const SizedBox(height: 14),
+                    Text(
+                      'Obras disponibles (${allSongs.length})',
+                      style: TextStyle(
+                        color: tokens.textSecondary,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: 0.5,
                       ),
-                    ],
-                  ),
-                  const SizedBox(height: 10),
-                  InkWell(
-                    key: const Key('song_picker_import_from_disk_btn'),
-                    onTap: () {
-                      Navigator.of(sheetContext).pop();
-                      widget.onOpenLibraryModal();
-                    },
-                    borderRadius: BorderRadius.circular(tokens.radiusMedium),
-                    child: Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
-                      decoration: BoxDecoration(
-                        color: tokens.accentPrimary.withValues(alpha: 0.14),
-                        borderRadius: BorderRadius.circular(tokens.radiusMedium),
-                        border: Border.all(
-                          color: tokens.accentPrimary.withValues(alpha: 0.5),
-                        ),
-                      ),
-                      child: Row(
-                        children: [
-                          StudioIcon(
-                            StudioIconId.fileOpen,
-                            color: tokens.accentPrimary,
-                            size: 18,
-                            tintCustomAsset: true,
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: Text(
-                              'Importar Audio (MP3/WAV) o Partitura del Computador...',
-                              style: TextStyle(
-                                color: tokens.accentPrimary,
-                                fontSize: 12.5,
-                                fontWeight: FontWeight.w700,
+                    ),
+                    const SizedBox(height: 8),
+                    Flexible(
+                      child: ListView.separated(
+                        shrinkWrap: true,
+                        itemCount: allSongs.length,
+                        separatorBuilder: (_, _) => const SizedBox(height: 6),
+                        itemBuilder: (context, index) {
+                          final pkg = allSongs[index];
+                          final isSelected =
+                              pkg.id == viewModel.activePackage.id;
+                          return InkWell(
+                            key: Key('song_picker_item_${pkg.id}'),
+                            onTap: () {
+                              viewModel.loadSongPackage(pkg);
+                              Navigator.of(sheetContext).pop();
+                            },
+                            borderRadius: BorderRadius.circular(
+                              tokens.radiusMedium,
+                            ),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 10,
                               ),
-                            ),
-                          ),
-                          Icon(
-                            Icons.arrow_forward_ios_rounded,
-                            size: 13,
-                            color: tokens.accentPrimary,
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 14),
-                  Text(
-                    'Obras disponibles (${allSongs.length})',
-                    style: TextStyle(
-                      color: tokens.textSecondary,
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: 0.5,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Flexible(
-                    child: ListView.separated(
-                      shrinkWrap: true,
-                      itemCount: allSongs.length,
-                      separatorBuilder: (_, _) => const SizedBox(height: 6),
-                      itemBuilder: (context, index) {
-                        final pkg = allSongs[index];
-                        final isSelected = pkg.id == viewModel.activePackage.id;
-                        return InkWell(
-                          key: Key('song_picker_item_${pkg.id}'),
-                          onTap: () {
-                            viewModel.loadSongPackage(pkg);
-                            Navigator.of(sheetContext).pop();
-                          },
-                          borderRadius: BorderRadius.circular(tokens.radiusMedium),
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 12,
-                              vertical: 10,
-                            ),
-                            decoration: BoxDecoration(
-                              color: isSelected
-                                  ? tokens.accentPrimary.withValues(alpha: 0.14)
-                                  : tokens.elevatedSurface,
-                              borderRadius: BorderRadius.circular(tokens.radiusMedium),
-                              border: Border.all(
+                              decoration: BoxDecoration(
                                 color: isSelected
-                                    ? tokens.accentPrimary
-                                    : tokens.borderHairline,
-                                width: isSelected ? 1.2 : 0.8,
-                              ),
-                            ),
-                            child: Row(
-                              children: [
-                                Icon(
-                                  isSelected
-                                      ? Icons.check_circle_rounded
-                                      : Icons.music_note_rounded,
-                                  size: 18,
+                                    ? tokens.accentPrimary.withValues(
+                                        alpha: 0.14,
+                                      )
+                                    : tokens.elevatedSurface,
+                                borderRadius: BorderRadius.circular(
+                                  tokens.radiusMedium,
+                                ),
+                                border: Border.all(
                                   color: isSelected
                                       ? tokens.accentPrimary
-                                      : tokens.textSecondary,
+                                      : tokens.borderHairline,
+                                  width: isSelected ? 1.2 : 0.8,
                                 ),
-                                const SizedBox(width: 10),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        pkg.title,
-                                        style: TextStyle(
-                                          color: tokens.textPrimary,
-                                          fontSize: 13,
-                                          fontWeight: FontWeight.w700,
-                                        ),
-                                        overflow: TextOverflow.ellipsis,
-                                      ),
-                                      const SizedBox(height: 2),
-                                      Text(
-                                        '${pkg.composer} • ${pkg.defaultBpm} BPM • ${pkg.totalMeasures} compases • ${pkg.tracks.length} pistas',
-                                        style: TextStyle(
-                                          color: tokens.textMuted,
-                                          fontSize: 11,
-                                        ),
-                                        overflow: TextOverflow.ellipsis,
-                                      ),
-                                    ],
+                              ),
+                              child: Row(
+                                children: [
+                                  Icon(
+                                    isSelected
+                                        ? Icons.check_circle_rounded
+                                        : Icons.music_note_rounded,
+                                    size: 18,
+                                    color: isSelected
+                                        ? tokens.accentPrimary
+                                        : tokens.textSecondary,
                                   ),
-                                ),
-                              ],
+                                  const SizedBox(width: 10),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          pkg.title,
+                                          style: TextStyle(
+                                            color: tokens.textPrimary,
+                                            fontSize: 13,
+                                            fontWeight: FontWeight.w700,
+                                          ),
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
+                                        const SizedBox(height: 2),
+                                        Text(
+                                          '${pkg.composer} • ${pkg.defaultBpm} BPM • ${pkg.totalMeasures} compases • ${pkg.tracks.length} pistas',
+                                          style: TextStyle(
+                                            color: tokens.textMuted,
+                                            fontSize: 11,
+                                          ),
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ),
-                          ),
-                        );
-                      },
+                          );
+                        },
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
-          ),
-        );
-      },
+          );
+        },
+      ),
     );
   }
 
@@ -794,7 +815,9 @@ class _CompositionNotationWorkspaceViewState
     if (measureMatch != null) {
       final measureNumber = int.tryParse(measureMatch.group(1) ?? '');
       if (measureNumber != null) {
-        final targetIndex = (measureNumber - 1).clamp(0, math.max(0, viewModel.totalMeasures - 1)).toInt();
+        final targetIndex = (measureNumber - 1)
+            .clamp(0, math.max(0, viewModel.totalMeasures - 1))
+            .toInt();
         viewModel.selectMeasure(targetIndex);
         setState(() {
           _isDoricoPopoverOpen = false;
@@ -923,7 +946,10 @@ class _CompositionNotationWorkspaceViewState
                 }),
                 borderRadius: BorderRadius.circular(tokens.radiusSmall),
                 child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 7,
+                    vertical: 3,
+                  ),
                   decoration: BoxDecoration(
                     color: _isDoricoPopoverOpen
                         ? tokens.accentPrimary.withValues(alpha: 0.22)
@@ -981,7 +1007,10 @@ class _CompositionNotationWorkspaceViewState
                   const SizedBox(width: 6),
                   Container(
                     key: const Key('chip_ab_loop_status'),
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 3,
+                    ),
                     decoration: BoxDecoration(
                       color: tokens.accentSecondary.withValues(alpha: 0.2),
                       borderRadius: BorderRadius.circular(tokens.radiusSmall),
@@ -1000,7 +1029,11 @@ class _CompositionNotationWorkspaceViewState
                   InkWell(
                     key: const Key('btn_clear_ab_loop'),
                     onTap: _clearAbLoop,
-                    child: Icon(Icons.close_rounded, size: 14, color: tokens.textMuted),
+                    child: Icon(
+                      Icons.close_rounded,
+                      size: 14,
+                      color: tokens.textMuted,
+                    ),
                   ),
                 ],
               ],
@@ -1031,11 +1064,7 @@ class _CompositionNotationWorkspaceViewState
         ),
         child: Row(
           children: [
-            Icon(
-              Icons.bolt_rounded,
-              size: 15,
-              color: tokens.accentPrimary,
-            ),
+            Icon(Icons.bolt_rounded, size: 15, color: tokens.accentPrimary),
             const SizedBox(width: 6),
             Text(
               'Popover Rápido (Tempo/Compás):',
@@ -1089,7 +1118,10 @@ class _CompositionNotationWorkspaceViewState
               onTap: _applyDoricoQuickCommand,
               borderRadius: BorderRadius.circular(tokens.radiusSmall),
               child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 5,
+                ),
                 decoration: BoxDecoration(
                   color: tokens.accentPrimary.withValues(alpha: 0.22),
                   borderRadius: BorderRadius.circular(tokens.radiusSmall),
@@ -1133,7 +1165,9 @@ class _CompositionNotationWorkspaceViewState
               Icon(
                 Icons.repeat_rounded,
                 size: 13,
-                color: _isAbLoopActive ? tokens.accentSecondary : tokens.textMuted,
+                color: _isAbLoopActive
+                    ? tokens.accentSecondary
+                    : tokens.textMuted,
               ),
               const SizedBox(width: 6),
               Text(
@@ -1166,7 +1200,10 @@ class _CompositionNotationWorkspaceViewState
                 const SizedBox(width: 8),
                 Container(
                   key: const Key('chip_ab_loop_status'),
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 3,
+                  ),
                   decoration: BoxDecoration(
                     color: tokens.accentSecondary.withValues(alpha: 0.2),
                     borderRadius: BorderRadius.circular(tokens.radiusSmall),
@@ -1187,7 +1224,10 @@ class _CompositionNotationWorkspaceViewState
                   onTap: _clearAbLoop,
                   borderRadius: BorderRadius.circular(tokens.radiusSmall),
                   child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 6,
+                      vertical: 3,
+                    ),
                     decoration: BoxDecoration(
                       color: tokens.elevatedSurface,
                       borderRadius: BorderRadius.circular(tokens.radiusSmall),
@@ -1196,7 +1236,11 @@ class _CompositionNotationWorkspaceViewState
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(Icons.close_rounded, size: 12, color: tokens.accentDanger),
+                        Icon(
+                          Icons.close_rounded,
+                          size: 12,
+                          color: tokens.accentDanger,
+                        ),
                         const SizedBox(width: 3),
                         Text(
                           'Limpiar',
@@ -1250,12 +1294,14 @@ class _CompositionNotationWorkspaceViewState
             children: [
               InkWell(
                 key: const Key('inline_minus_one_toggle_chip'),
-                onTap: () => viewModel.toggleMinusOneMode(
-                  targetTrackId: targetTrackId,
-                ),
+                onTap: () =>
+                    viewModel.toggleMinusOneMode(targetTrackId: targetTrackId),
                 borderRadius: BorderRadius.circular(tokens.radiusSmall),
                 child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 4,
+                  ),
                   decoration: BoxDecoration(
                     color: isMinusOne
                         ? tokens.accentSecondary.withValues(alpha: 0.22)
@@ -1307,7 +1353,10 @@ class _CompositionNotationWorkspaceViewState
                     onTap: () => viewModel.toggleTrackMute(track.id),
                     borderRadius: BorderRadius.circular(tokens.radiusSmall),
                     child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 4,
+                      ),
                       decoration: BoxDecoration(
                         color: isAudible
                             ? tokens.accentPrimary.withValues(alpha: 0.16)
@@ -1372,7 +1421,10 @@ class _CompositionNotationWorkspaceViewState
           children: [
             // Encabezado de la Obra y Navegación de Compases
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 4.0),
+              padding: const EdgeInsets.symmetric(
+                horizontal: 16.0,
+                vertical: 4.0,
+              ),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
@@ -1381,567 +1433,619 @@ class _CompositionNotationWorkspaceViewState
                       key: const Key('score_workspace_song_picker_btn'),
                       onTap: () => _openSongPickerSheet(context, tokens),
                       borderRadius: BorderRadius.circular(tokens.radiusMedium),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                    decoration: BoxDecoration(
-                      color: tokens.panelBackground,
-                      borderRadius: BorderRadius.circular(tokens.radiusMedium),
-                      border: Border.all(color: tokens.borderHairline),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 6,
+                        ),
+                        decoration: BoxDecoration(
+                          color: tokens.panelBackground,
+                          borderRadius: BorderRadius.circular(
+                            tokens.radiusMedium,
+                          ),
+                          border: Border.all(color: tokens.borderHairline),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            StudioIcon(
+                              StudioIconId.moduleScoreSheet,
+                              size: 15,
+                              color: tokens.accentPrimary,
+                              tintCustomAsset: true,
+                            ),
+                            const SizedBox(width: 8),
+                            Flexible(
+                              child: Text(
+                                viewModel.activePackage.title,
+                                style: TextStyle(
+                                  color: tokens.textPrimary,
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                            const SizedBox(width: 4),
+                            Icon(
+                              Icons.keyboard_arrow_down,
+                              size: 16,
+                              color: tokens.textMuted,
+                            ),
+                          ],
+                        ),
+                      ),
                     ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        StudioIcon(
-                          StudioIconId.moduleScoreSheet,
+                  ),
+                  const SizedBox(width: 10),
+                  // Navegación de compases integrada
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      IconButton(
+                        icon: StudioIcon(
+                          StudioIconId.transportRewind,
+                          color: tokens.textSecondary,
                           size: 15,
-                          color: tokens.accentPrimary,
                           tintCustomAsset: true,
                         ),
-                        const SizedBox(width: 8),
-                        Flexible(
-                          child: Text(
-                            viewModel.activePackage.title,
-                            style: TextStyle(
-                              color: tokens.textPrimary,
-                              fontSize: 13,
-                              fontWeight: FontWeight.w700,
-                            ),
-                            overflow: TextOverflow.ellipsis,
+                        style: IconButton.styleFrom(
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          padding: const EdgeInsets.all(4),
+                          minimumSize: const Size(24, 24),
+                        ),
+                        onPressed: () => viewModel.previousMeasure(),
+                        tooltip: "Compás Anterior",
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 4.0),
+                        child: Text(
+                          "Compás ${viewModel.currentMeasureIndex + 1} de ${viewModel.totalMeasures}  (${viewModel.currentMeasureTimeSignature})",
+                          style: TextStyle(
+                            color: tokens.textPrimary,
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w600,
+                            fontFamily: 'monospace',
                           ),
                         ),
-                        const SizedBox(width: 4),
-                        Icon(Icons.keyboard_arrow_down, size: 16, color: tokens.textMuted),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 10),
-              // Navegación de compases integrada
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  IconButton(
-                    icon: StudioIcon(
-                      StudioIconId.transportRewind,
-                      color: tokens.textSecondary,
-                      size: 15,
-                      tintCustomAsset: true,
-                    ),
-                    style: IconButton.styleFrom(
-                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      padding: const EdgeInsets.all(4),
-                      minimumSize: const Size(24, 24),
-                    ),
-                    onPressed: () => viewModel.previousMeasure(),
-                    tooltip: "Compás Anterior",
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 4.0),
-                    child: Text(
-                      "Compás ${viewModel.currentMeasureIndex + 1} de ${viewModel.totalMeasures}  (${viewModel.currentMeasureTimeSignature})",
-                      style: TextStyle(
-                        color: tokens.textPrimary,
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w600,
-                        fontFamily: 'monospace',
                       ),
-                    ),
-                  ),
-                  IconButton(
-                    icon: StudioIcon(
-                      StudioIconId.transportForward,
-                      color: tokens.textSecondary,
-                      size: 15,
-                      tintCustomAsset: true,
-                    ),
-                    style: IconButton.styleFrom(
-                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      padding: const EdgeInsets.all(4),
-                      minimumSize: const Size(24, 24),
-                    ),
-                    onPressed: () => viewModel.nextMeasure(),
-                    tooltip: "Siguiente Compás",
-                  ),
-                ],
-              ),
-              const SizedBox(width: 10),
-              // Controles de tempo y reproducción
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  IconButton(
-                    icon: StudioIcon(
-                      viewModel.isMetronomePlaying
-                          ? StudioIconId.transportStop
-                          : StudioIconId.transportPlay,
-                      color: viewModel.isMetronomePlaying
-                          ? tokens.accentDanger
-                          : tokens.accentPrimary,
-                      size: 20,
-                      tintCustomAsset: true,
-                    ),
-                    onPressed: () {
-                      if (viewModel.isMetronomePlaying) {
-                        viewModel.stopSong();
-                      } else {
-                        viewModel.startSongWithCountIn();
-                      }
-                    },
-                    tooltip: viewModel.isMetronomePlaying ? "Detener Partitura" : "Reproducir Obra",
-                  ),
-                  Text(
-                    "${viewModel.bpm}",
-                    style: TextStyle(
-                      color: tokens.textPrimary,
-                      fontSize: 16,
-                      fontWeight: FontWeight.bold,
-                      fontFamily: 'monospace',
-                    ),
-                  ),
-                  const SizedBox(width: 2),
-                  Text(
-                    "BPM",
-                    style: TextStyle(
-                      color: tokens.textMuted,
-                      fontSize: 10,
-                      fontFamily: 'monospace',
-                    ),
-                  ),
-                  const SizedBox(width: 4),
-                  InkWell(
-                    key: const Key('tap_tempo_comp_btn'),
-                    onTap: () => TapTempoModal.show(context, viewModel),
-                    borderRadius: BorderRadius.circular(tokens.radiusSmall),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
-                      decoration: BoxDecoration(
-                        color: tokens.elevatedSurface,
-                        borderRadius: BorderRadius.circular(tokens.radiusSmall),
-                        border: Border.all(color: tokens.borderHairline),
+                      IconButton(
+                        icon: StudioIcon(
+                          StudioIconId.transportForward,
+                          color: tokens.textSecondary,
+                          size: 15,
+                          tintCustomAsset: true,
+                        ),
+                        style: IconButton.styleFrom(
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          padding: const EdgeInsets.all(4),
+                          minimumSize: const Size(24, 24),
+                        ),
+                        onPressed: () => viewModel.nextMeasure(),
+                        tooltip: "Siguiente Compás",
                       ),
-                      child: Text(
-                        'TAP',
+                    ],
+                  ),
+                  const SizedBox(width: 10),
+                  // Controles de tempo y reproducción
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      IconButton(
+                        icon: StudioIcon(
+                          viewModel.isMetronomePlaying
+                              ? StudioIconId.transportStop
+                              : StudioIconId.transportPlay,
+                          color: viewModel.isMetronomePlaying
+                              ? tokens.accentDanger
+                              : tokens.accentPrimary,
+                          size: 20,
+                          tintCustomAsset: true,
+                        ),
+                        onPressed: () {
+                          if (viewModel.isMetronomePlaying) {
+                            viewModel.stopSong();
+                          } else {
+                            unawaited(viewModel.startSongWithCountIn());
+                          }
+                        },
+                        tooltip: viewModel.isMetronomePlaying
+                            ? "Detener Partitura"
+                            : "Reproducir Obra",
+                      ),
+                      Text(
+                        "${viewModel.bpm}",
                         style: TextStyle(
-                          color: tokens.accentPrimary,
-                          fontSize: 9.5,
-                          fontWeight: FontWeight.w800,
+                          color: tokens.textPrimary,
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold,
                           fontFamily: 'monospace',
                         ),
                       ),
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-
-        // Popover Rápido estilo Dorico (Shift+T / Shift+M)
-        if (_isDoricoPopoverOpen)
-          _buildDoricoQuickPopoverBar(context, tokens),
-
-        // Selector segmentado de Modos de Flujo Musical estilo Steinberg Dorico 5 (US-UX-07)
-        _buildDoricoWorkflowModeSelector(context, tokens),
-
-        // Barra Interactiva de Edición Directa sobre el Lienzo del Pentagrama
-        if (_workflowTaskMode == ScoreWorkflowTaskMode.all ||
-            _workflowTaskMode == ScoreWorkflowTaskMode.write)
-          _buildDirectCanvasEditToolbar(context, tokens),
-
-        // Barra Rápida de Bucle de Práctica A-B por Compases (en modo Practicar)
-        if (_workflowTaskMode == ScoreWorkflowTaskMode.practice)
-          _buildAbMeasureLoopBar(context, tokens),
-
-        // Lienzo del Pentagrama Tipográfico SMuFL (Edición Directa con Clic y Arrastre Vertical)
-        if (viewModel.workspaceConfiguration.showSheetMusicCanvas)
-          Expanded(
-            child: Container(
-              margin: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 4.0),
-              decoration: BoxDecoration(
-                color: tokens.inputSurface,
-                borderRadius: BorderRadius.circular(tokens.borderRadiusLarge),
-                border: Border.all(color: tokens.borderHairline),
-              ),
-              clipBehavior: Clip.antiAlias,
-              child: LayoutBuilder(
-                builder: (context, constraints) {
-                  final canvasSize = Size(
-                    constraints.maxWidth,
-                    constraints.maxHeight,
-                  );
-                  final painter = RealSheetMusicPainter(
-                    currentSubTick: viewModel.currentSubTick,
-                    notes: viewModel.currentMeasureNotes,
-                    history: viewModel.measureHistory,
-                    liveNote: viewModel.noteName,
-                    liveCents: viewModel.cents,
-                    isCountingIn: viewModel.isCountingIn,
-                    countInBeat: viewModel.countInBeat,
-                    timeSignature: viewModel.currentMeasureTimeSignature,
-                    measureIndex: viewModel.currentMeasureIndex,
-                    totalMeasures: viewModel.totalMeasures,
-                    palette: palette,
-                    clef: viewModel.activeInstrument.clef,
-                    selectedNoteIndex: viewModel.selectedScoreNoteIndex,
-                    loopStartMeasure: _isAbLoopActive ? (_loopMeasureA - 1) : null,
-                    loopEndMeasure: _isAbLoopActive ? (_loopMeasureB - 1) : null,
-                    ghostHoverTick: _editMode == ScoreCanvasEditMode.write
-                        ? _hoverGhostTick
-                        : null,
-                    ghostHoverNoteName: _editMode == ScoreCanvasEditMode.write
-                        ? _hoverGhostNoteName
-                        : null,
-                    ghostHoverDurationTicks: _selectedDurationTicks,
-                    ghostHoverIsRest: _isRestMode,
-                  );
-
-                  return MouseRegion(
-                    cursor: _editMode == ScoreCanvasEditMode.erase
-                        ? SystemMouseCursors.precise
-                        : SystemMouseCursors.click,
-                    onHover: (event) {
-                      if (_editMode != ScoreCanvasEditMode.write) {
-                        if (_hoverGhostTick != null ||
-                            _hoverGhostNoteName != null) {
-                          setState(() {
-                            _hoverGhostTick = null;
-                            _hoverGhostNoteName = null;
-                          });
-                        }
-                        return;
-                      }
-                      final int nextTick = painter.resolveSubTickAtOffset(
-                        event.localPosition,
-                        canvasSize,
-                      );
-                      final String nextNoteName = painter.resolveNoteNameAtOffset(
-                        event.localPosition,
-                        canvasSize,
-                        accidental: _selectedAccidental,
-                      );
-                      if (nextTick != _hoverGhostTick ||
-                          nextNoteName != _hoverGhostNoteName) {
-                        setState(() {
-                          _hoverGhostTick = nextTick;
-                          _hoverGhostNoteName = nextNoteName;
-                        });
-                      }
-                    },
-                    onExit: (_) {
-                      if (_hoverGhostTick != null ||
-                          _hoverGhostNoteName != null) {
-                        setState(() {
-                          _hoverGhostTick = null;
-                          _hoverGhostNoteName = null;
-                        });
-                      }
-                    },
-                    child: Stack(
-                      fit: StackFit.expand,
-                      children: [
-                        GestureDetector(
-                          key: const Key('score_interactive_canvas_gesture'),
-                          onTapDown: (details) => _handleCanvasTapDown(
-                            details,
-                            painter,
-                            canvasSize,
-                          ),
-                          onSecondaryTapDown: (details) =>
-                              _handleCanvasSecondaryTapDown(
-                            details,
-                            painter,
-                            canvasSize,
-                          ),
-                          onVerticalDragStart: (details) =>
-                              _handleCanvasVerticalDragStart(
-                            details,
-                            painter,
-                            canvasSize,
-                          ),
-                          onVerticalDragUpdate: (details) =>
-                              _handleCanvasVerticalDragUpdate(
-                            details,
-                            painter,
-                            canvasSize,
-                          ),
-                          onVerticalDragEnd: _handleCanvasVerticalDragEnd,
-                          child: CustomPaint(
-                            painter: painter,
-                            size: canvasSize,
-                          ),
+                      const SizedBox(width: 2),
+                      Text(
+                        "BPM",
+                        style: TextStyle(
+                          color: tokens.textMuted,
+                          fontSize: 10,
+                          fontFamily: 'monospace',
                         ),
-                        if (_hoverGhostNoteName != null &&
-                            _hoverGhostTick != null &&
-                            _editMode == ScoreCanvasEditMode.write)
-                          Positioned(
-                            top: 8,
-                            left: 12,
-                            child: IgnorePointer(
-                              child: Container(
-                                key: const Key('score_ghost_note_hover_badge'),
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 8,
-                                  vertical: 4,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: tokens.panelBackground.withValues(
-                                    alpha: 0.92,
-                                  ),
-                                  borderRadius: BorderRadius.circular(
-                                    tokens.radiusSmall,
-                                  ),
-                                  border: Border.all(
-                                    color: tokens.accentPrimary.withValues(
-                                      alpha: 0.65,
-                                    ),
-                                  ),
-                                ),
-                                child: Text(
-                                  'Previsualización: ${_isRestMode ? "Silencio" : _hoverGhostNoteName} (Pulso ${(_hoverGhostTick! ~/ 4) + 1})',
-                                  style: TextStyle(
-                                    color: tokens.accentPrimary,
-                                    fontSize: 10.5,
-                                    fontWeight: FontWeight.w700,
-                                    fontFamily: 'monospace',
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                      ],
-                    ),
-                  );
-                },
-              ),
-            ),
-          ),
-
-        // Barra de Transcripción de Audio en Vivo y Transformador de Archivos a Partitura
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 3.0),
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-            decoration: BoxDecoration(
-              color: tokens.panelBackground,
-              borderRadius: BorderRadius.circular(tokens.radiusMedium),
-              border: Border.all(color: tokens.borderHairline),
-            ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Expanded(
-                  child: Row(
-                    children: [
-                      StudioIcon(
-                        viewModel.isLiveTranscriptionActive
-                            ? StudioIconId.audioMicOn
-                            : StudioIconId.audioMicOff,
-                        color: viewModel.isLiveTranscriptionActive
-                            ? tokens.accentSuccess
-                            : tokens.textMuted,
-                        size: 16,
-                        tintCustomAsset: true,
                       ),
-                      const SizedBox(width: 8),
-                      Flexible(
-                        child: Text(
-                          viewModel.isLiveTranscriptionActive
-                              ? "Transcripción en vivo activa • ${viewModel.noteName} (${viewModel.frequency.toStringAsFixed(1)} Hz)"
-                              : "Transcripción de Audio en Pentagrama",
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            color: viewModel.isLiveTranscriptionActive
-                                ? tokens.accentPrimary
-                                : tokens.textPrimary,
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
+                      const SizedBox(width: 4),
+                      InkWell(
+                        key: const Key('tap_tempo_comp_btn'),
+                        onTap: () => TapTempoModal.show(context, viewModel),
+                        borderRadius: BorderRadius.circular(tokens.radiusSmall),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 6,
+                            vertical: 3,
+                          ),
+                          decoration: BoxDecoration(
+                            color: tokens.elevatedSurface,
+                            borderRadius: BorderRadius.circular(
+                              tokens.radiusSmall,
+                            ),
+                            border: Border.all(color: tokens.borderHairline),
+                          ),
+                          child: Text(
+                            'TAP',
+                            style: TextStyle(
+                              color: tokens.accentPrimary,
+                              fontSize: 9.5,
+                              fontWeight: FontWeight.w800,
+                              fontFamily: 'monospace',
+                            ),
                           ),
                         ),
                       ),
                     ],
                   ),
-                ),
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    ActionChip(
-                      key: const Key('transcribe_audio_file_to_score_btn'),
-                      avatar: StudioIcon(
-                        StudioIconId.fileWavAudio,
-                        size: 14,
-                        color: tokens.accentPrimary,
-                        tintCustomAsset: true,
-                      ),
-                      label: const Text('Transformar Archivo (MP3/WAV)'),
-                      backgroundColor: tokens.inputSurface,
-                      labelStyle: TextStyle(
-                        color: tokens.textPrimary,
-                        fontSize: 10.5,
-                        fontWeight: FontWeight.w700,
-                      ),
-                      side: BorderSide(color: tokens.accentPrimary.withValues(alpha: 0.45)),
-                      visualDensity: VisualDensity.compact,
-                      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      onPressed: widget.onOpenLibraryModal,
+                ],
+              ),
+            ),
+
+            // Popover Rápido estilo Dorico (Shift+T / Shift+M)
+            if (_isDoricoPopoverOpen)
+              _buildDoricoQuickPopoverBar(context, tokens),
+
+            // Selector segmentado de Modos de Flujo Musical estilo Steinberg Dorico 5 (US-UX-07)
+            _buildDoricoWorkflowModeSelector(context, tokens),
+
+            // Barra Interactiva de Edición Directa sobre el Lienzo del Pentagrama
+            if (_workflowTaskMode == ScoreWorkflowTaskMode.all ||
+                _workflowTaskMode == ScoreWorkflowTaskMode.write)
+              _buildDirectCanvasEditToolbar(context, tokens),
+
+            // Barra Rápida de Bucle de Práctica A-B por Compases (en modo Practicar)
+            if (_workflowTaskMode == ScoreWorkflowTaskMode.practice)
+              _buildAbMeasureLoopBar(context, tokens),
+
+            // Lienzo del Pentagrama Tipográfico SMuFL (Edición Directa con Clic y Arrastre Vertical)
+            if (viewModel.workspaceConfiguration.showSheetMusicCanvas)
+              Expanded(
+                child: Container(
+                  margin: const EdgeInsets.symmetric(
+                    horizontal: 16.0,
+                    vertical: 4.0,
+                  ),
+                  decoration: BoxDecoration(
+                    color: tokens.inputSurface,
+                    borderRadius: BorderRadius.circular(
+                      tokens.borderRadiusLarge,
                     ),
-                    const SizedBox(width: 8),
-                    Switch.adaptive(
-                      value: viewModel.isLiveTranscriptionActive,
-                      activeTrackColor: tokens.accentPrimary,
-                      onChanged: (_) => viewModel.toggleLiveTranscription(),
+                    border: Border.all(color: tokens.borderHairline),
+                  ),
+                  clipBehavior: Clip.antiAlias,
+                  child: LayoutBuilder(
+                    builder: (context, constraints) {
+                      final canvasSize = Size(
+                        constraints.maxWidth,
+                        constraints.maxHeight,
+                      );
+                      final painter = RealSheetMusicPainter(
+                        currentSubTick: viewModel.currentSubTick,
+                        notes: viewModel.currentMeasureNotes,
+                        history: viewModel.measureHistory,
+                        liveNote: viewModel.noteName,
+                        liveCents: viewModel.cents,
+                        isCountingIn: viewModel.isCountingIn,
+                        countInBeat: viewModel.countInBeat,
+                        timeSignature: viewModel.currentMeasureTimeSignature,
+                        measureIndex: viewModel.currentMeasureIndex,
+                        totalMeasures: viewModel.totalMeasures,
+                        palette: palette,
+                        clef: viewModel.activeInstrument.clef,
+                        selectedNoteIndex: viewModel.selectedScoreNoteIndex,
+                        loopStartMeasure: _isAbLoopActive
+                            ? (_loopMeasureA - 1)
+                            : null,
+                        loopEndMeasure: _isAbLoopActive
+                            ? (_loopMeasureB - 1)
+                            : null,
+                        ghostHoverTick: _editMode == ScoreCanvasEditMode.write
+                            ? _hoverGhostTick
+                            : null,
+                        ghostHoverNoteName:
+                            _editMode == ScoreCanvasEditMode.write
+                            ? _hoverGhostNoteName
+                            : null,
+                        ghostHoverDurationTicks: _selectedDurationTicks,
+                        ghostHoverIsRest: _isRestMode,
+                      );
+
+                      return MouseRegion(
+                        cursor: _editMode == ScoreCanvasEditMode.erase
+                            ? SystemMouseCursors.precise
+                            : SystemMouseCursors.click,
+                        onHover: (event) {
+                          if (_editMode != ScoreCanvasEditMode.write) {
+                            if (_hoverGhostTick != null ||
+                                _hoverGhostNoteName != null) {
+                              setState(() {
+                                _hoverGhostTick = null;
+                                _hoverGhostNoteName = null;
+                              });
+                            }
+                            return;
+                          }
+                          final int nextTick = painter.resolveSubTickAtOffset(
+                            event.localPosition,
+                            canvasSize,
+                          );
+                          final String nextNoteName = painter
+                              .resolveNoteNameAtOffset(
+                                event.localPosition,
+                                canvasSize,
+                                accidental: _selectedAccidental,
+                              );
+                          if (nextTick != _hoverGhostTick ||
+                              nextNoteName != _hoverGhostNoteName) {
+                            setState(() {
+                              _hoverGhostTick = nextTick;
+                              _hoverGhostNoteName = nextNoteName;
+                            });
+                          }
+                        },
+                        onExit: (_) {
+                          if (_hoverGhostTick != null ||
+                              _hoverGhostNoteName != null) {
+                            setState(() {
+                              _hoverGhostTick = null;
+                              _hoverGhostNoteName = null;
+                            });
+                          }
+                        },
+                        child: Stack(
+                          fit: StackFit.expand,
+                          children: [
+                            GestureDetector(
+                              key: const Key(
+                                'score_interactive_canvas_gesture',
+                              ),
+                              onTapDown: (details) => _handleCanvasTapDown(
+                                details,
+                                painter,
+                                canvasSize,
+                              ),
+                              onSecondaryTapDown: (details) =>
+                                  _handleCanvasSecondaryTapDown(
+                                    details,
+                                    painter,
+                                    canvasSize,
+                                  ),
+                              onVerticalDragStart: (details) =>
+                                  _handleCanvasVerticalDragStart(
+                                    details,
+                                    painter,
+                                    canvasSize,
+                                  ),
+                              onVerticalDragUpdate: (details) =>
+                                  _handleCanvasVerticalDragUpdate(
+                                    details,
+                                    painter,
+                                    canvasSize,
+                                  ),
+                              onVerticalDragEnd: _handleCanvasVerticalDragEnd,
+                              child: CustomPaint(
+                                painter: painter,
+                                size: canvasSize,
+                              ),
+                            ),
+                            if (_hoverGhostNoteName != null &&
+                                _hoverGhostTick != null &&
+                                _editMode == ScoreCanvasEditMode.write)
+                              Positioned(
+                                top: 8,
+                                left: 12,
+                                child: IgnorePointer(
+                                  child: Container(
+                                    key: const Key(
+                                      'score_ghost_note_hover_badge',
+                                    ),
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 8,
+                                      vertical: 4,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: tokens.panelBackground.withValues(
+                                        alpha: 0.92,
+                                      ),
+                                      borderRadius: BorderRadius.circular(
+                                        tokens.radiusSmall,
+                                      ),
+                                      border: Border.all(
+                                        color: tokens.accentPrimary.withValues(
+                                          alpha: 0.65,
+                                        ),
+                                      ),
+                                    ),
+                                    child: Text(
+                                      'Previsualización: ${_isRestMode ? "Silencio" : _hoverGhostNoteName} (Pulso ${(_hoverGhostTick! ~/ 4) + 1})',
+                                      style: TextStyle(
+                                        color: tokens.accentPrimary,
+                                        fontSize: 10.5,
+                                        fontWeight: FontWeight.w700,
+                                        fontFamily: 'monospace',
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
+                      );
+                    },
+                  ),
+                ),
+              ),
+
+            // Barra de Transcripción de Audio en Vivo y Transformador de Archivos a Partitura
+            Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: 16.0,
+                vertical: 3.0,
+              ),
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 6,
+                ),
+                decoration: BoxDecoration(
+                  color: tokens.panelBackground,
+                  borderRadius: BorderRadius.circular(tokens.radiusMedium),
+                  border: Border.all(color: tokens.borderHairline),
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Expanded(
+                      child: Row(
+                        children: [
+                          StudioIcon(
+                            viewModel.isLiveTranscriptionActive
+                                ? StudioIconId.audioMicOn
+                                : StudioIconId.audioMicOff,
+                            color: viewModel.isLiveTranscriptionActive
+                                ? tokens.accentSuccess
+                                : tokens.textMuted,
+                            size: 16,
+                            tintCustomAsset: true,
+                          ),
+                          const SizedBox(width: 8),
+                          Flexible(
+                            child: Text(
+                              viewModel.isLiveTranscriptionActive
+                                  ? "Transcripción en vivo activa • ${viewModel.noteName} (${viewModel.frequency.toStringAsFixed(1)} Hz)"
+                                  : "Transcripción de Audio en Pentagrama",
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: viewModel.isLiveTranscriptionActive
+                                    ? tokens.accentPrimary
+                                    : tokens.textPrimary,
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        ActionChip(
+                          key: const Key('transcribe_audio_file_to_score_btn'),
+                          avatar: StudioIcon(
+                            StudioIconId.fileWavAudio,
+                            size: 14,
+                            color: tokens.accentPrimary,
+                            tintCustomAsset: true,
+                          ),
+                          label: const Text('Transformar Archivo (MP3/WAV)'),
+                          backgroundColor: tokens.inputSurface,
+                          labelStyle: TextStyle(
+                            color: tokens.textPrimary,
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w700,
+                          ),
+                          side: BorderSide(
+                            color: tokens.accentPrimary.withValues(alpha: 0.45),
+                          ),
+                          visualDensity: VisualDensity.compact,
+                          materialTapTargetSize:
+                              MaterialTapTargetSize.shrinkWrap,
+                          onPressed: widget.onOpenLibraryModal,
+                        ),
+                        const SizedBox(width: 8),
+                        Switch.adaptive(
+                          value: viewModel.isLiveTranscriptionActive,
+                          activeTrackColor: tokens.accentPrimary,
+                          onChanged: (_) => viewModel.toggleLiveTranscription(),
+                        ),
+                      ],
                     ),
                   ],
                 ),
-              ],
+              ),
             ),
-          ),
-        ),
 
-        // Barra Integrada de 4 Stems y Minus-One (US-UX-01)
-        if (viewModel.activePackage.tracks.isNotEmpty &&
-            (_workflowTaskMode == ScoreWorkflowTaskMode.all ||
-                _workflowTaskMode == ScoreWorkflowTaskMode.mixStems ||
-                _workflowTaskMode == ScoreWorkflowTaskMode.practice))
-          _buildInlineStemsAndMinusOneBar(context, tokens),
+            // Barra Integrada de 4 Stems y Minus-One (US-UX-01)
+            if (viewModel.activePackage.tracks.isNotEmpty &&
+                (_workflowTaskMode == ScoreWorkflowTaskMode.all ||
+                    _workflowTaskMode == ScoreWorkflowTaskMode.mixStems ||
+                    _workflowTaskMode == ScoreWorkflowTaskMode.practice))
+              _buildInlineStemsAndMinusOneBar(context, tokens),
 
-        // Barra de Herramientas de Composición y Exportación
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 4.0),
-          child: SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              children: [
-                ActionChip(
-                  key: const Key('poly_synth_settings_btn'),
-                  avatar: StudioIcon(
-                    StudioIconId.modulePianoRoll,
-                    size: 15,
-                    color: tokens.accentPrimary,
-                    tintCustomAsset: true,
-                  ),
-                  label: Text('Sintetizador: ${viewModel.polyphonicVoicePool.waveform.name.toUpperCase()}'),
-                  backgroundColor: tokens.panelBackground,
-                  labelStyle: TextStyle(
-                    color: tokens.textPrimary,
-                    fontSize: 11,
-                    fontWeight: FontWeight.bold,
-                  ),
-                  side: BorderSide(color: tokens.borderHairline),
-                  onPressed: () => PolyphonicSynthModal.show(context, viewModel, palette),
+            // Barra de Herramientas de Composición y Exportación
+            Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: 16.0,
+                vertical: 4.0,
+              ),
+              child: SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: [
+                    ActionChip(
+                      key: const Key('poly_synth_settings_btn'),
+                      avatar: StudioIcon(
+                        StudioIconId.modulePianoRoll,
+                        size: 15,
+                        color: tokens.accentPrimary,
+                        tintCustomAsset: true,
+                      ),
+                      label: Text(
+                        'Sintetizador: ${viewModel.polyphonicVoicePool.waveform.name.toUpperCase()}',
+                      ),
+                      backgroundColor: tokens.panelBackground,
+                      labelStyle: TextStyle(
+                        color: tokens.textPrimary,
+                        fontSize: 11,
+                        fontWeight: FontWeight.bold,
+                      ),
+                      side: BorderSide(color: tokens.borderHairline),
+                      onPressed: () => PolyphonicSynthModal.show(
+                        context,
+                        viewModel,
+                        palette,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    ActionChip(
+                      avatar: StudioIcon(
+                        StudioIconId.moduleScoreEditor,
+                        size: 15,
+                        color: tokens.accentPrimary,
+                        tintCustomAsset: true,
+                      ),
+                      label: const Text('Editor de Partituras'),
+                      backgroundColor: tokens.panelBackground,
+                      labelStyle: TextStyle(
+                        color: tokens.textPrimary,
+                        fontSize: 11,
+                        fontWeight: FontWeight.bold,
+                      ),
+                      side: BorderSide(color: tokens.borderHairline),
+                      onPressed: () => ScoreEditorModal.show(context),
+                    ),
+                    const SizedBox(width: 8),
+                    ActionChip(
+                      avatar: StudioIcon(
+                        StudioIconId.fileWavAudio,
+                        size: 15,
+                        color: tokens.accentSecondary,
+                        tintCustomAsset: true,
+                      ),
+                      label: const Text('Descomponer Audio'),
+                      backgroundColor: tokens.panelBackground,
+                      labelStyle: TextStyle(
+                        color: tokens.textPrimary,
+                        fontSize: 11,
+                        fontWeight: FontWeight.bold,
+                      ),
+                      side: BorderSide(color: tokens.borderHairline),
+                      onPressed: () =>
+                          SongDecomposerModal.show(context, viewModel),
+                    ),
+                    const SizedBox(width: 8),
+                    ActionChip(
+                      avatar: StudioIcon(
+                        StudioIconId.moduleSpectrogram,
+                        size: 15,
+                        color: tokens.textPrimary,
+                        tintCustomAsset: true,
+                      ),
+                      label: const Text('Mezclador Stems'),
+                      backgroundColor: tokens.panelBackground,
+                      labelStyle: TextStyle(
+                        color: tokens.textPrimary,
+                        fontSize: 11,
+                        fontWeight: FontWeight.bold,
+                      ),
+                      side: BorderSide(color: tokens.borderHairline),
+                      onPressed: widget.onOpenMixerModal,
+                    ),
+                    const SizedBox(width: 8),
+                    ActionChip(
+                      key: const Key('export_stems_midi_btn'),
+                      avatar: StudioIcon(
+                        StudioIconId.fileMusicXmlMidi,
+                        size: 15,
+                        color: tokens.accentSecondary,
+                        tintCustomAsset: true,
+                      ),
+                      label: const Text('Exportar Stems & MIDI'),
+                      backgroundColor: tokens.panelBackground,
+                      labelStyle: TextStyle(
+                        color: tokens.textPrimary,
+                        fontSize: 11,
+                        fontWeight: FontWeight.bold,
+                      ),
+                      side: BorderSide(color: tokens.borderHairline),
+                      onPressed: () =>
+                          AudioMidiExportModal.show(context, viewModel),
+                    ),
+                    const SizedBox(width: 8),
+                    ActionChip(
+                      key: const Key('btn_send_score_to_patchbay_channel_a'),
+                      avatar: Icon(
+                        Icons.cable_rounded,
+                        size: 15,
+                        color: tokens.accentPrimary,
+                      ),
+                      label: const Text('Enviar a Patchbay (CH A)'),
+                      backgroundColor: tokens.panelBackground,
+                      labelStyle: TextStyle(
+                        color: tokens.textPrimary,
+                        fontSize: 11,
+                        fontWeight: FontWeight.bold,
+                      ),
+                      side: BorderSide(color: tokens.borderHairline),
+                      onPressed: () =>
+                          _sendActiveScoreToPatchbayChannelA(context),
+                    ),
+                    const SizedBox(width: 8),
+                    IconButton(
+                      icon: StudioIcon(
+                        StudioIconId.audioVolumeOn,
+                        color: viewModel.isScorePlaybackEnabled
+                            ? tokens.accentPrimary
+                            : tokens.textMuted,
+                        size: 18,
+                        tintCustomAsset: true,
+                      ),
+                      tooltip: viewModel.isScorePlaybackEnabled
+                          ? "Audio de Partitura Activado"
+                          : "Audio de Partitura Desactivado (Minus One)",
+                      onPressed: viewModel.toggleScorePlayback,
+                    ),
+                  ],
                 ),
-                const SizedBox(width: 8),
-                ActionChip(
-                  avatar: StudioIcon(
-                    StudioIconId.moduleScoreEditor,
-                    size: 15,
-                    color: tokens.accentPrimary,
-                    tintCustomAsset: true,
-                  ),
-                  label: const Text('Editor de Partituras'),
-                  backgroundColor: tokens.panelBackground,
-                  labelStyle: TextStyle(
-                    color: tokens.textPrimary,
-                    fontSize: 11,
-                    fontWeight: FontWeight.bold,
-                  ),
-                  side: BorderSide(color: tokens.borderHairline),
-                  onPressed: () => ScoreEditorModal.show(context),
-                ),
-                const SizedBox(width: 8),
-                ActionChip(
-                  avatar: StudioIcon(
-                    StudioIconId.fileWavAudio,
-                    size: 15,
-                    color: tokens.accentSecondary,
-                    tintCustomAsset: true,
-                  ),
-                  label: const Text('Descomponer Audio'),
-                  backgroundColor: tokens.panelBackground,
-                  labelStyle: TextStyle(
-                    color: tokens.textPrimary,
-                    fontSize: 11,
-                    fontWeight: FontWeight.bold,
-                  ),
-                  side: BorderSide(color: tokens.borderHairline),
-                  onPressed: () => SongDecomposerModal.show(context, viewModel),
-                ),
-                const SizedBox(width: 8),
-                ActionChip(
-                  avatar: StudioIcon(
-                    StudioIconId.moduleSpectrogram,
-                    size: 15,
-                    color: tokens.textPrimary,
-                    tintCustomAsset: true,
-                  ),
-                  label: const Text('Mezclador Stems'),
-                  backgroundColor: tokens.panelBackground,
-                  labelStyle: TextStyle(
-                    color: tokens.textPrimary,
-                    fontSize: 11,
-                    fontWeight: FontWeight.bold,
-                  ),
-                  side: BorderSide(color: tokens.borderHairline),
-                  onPressed: widget.onOpenMixerModal,
-                ),
-                const SizedBox(width: 8),
-                ActionChip(
-                  key: const Key('export_stems_midi_btn'),
-                  avatar: StudioIcon(
-                    StudioIconId.fileMusicXmlMidi,
-                    size: 15,
-                    color: tokens.accentSecondary,
-                    tintCustomAsset: true,
-                  ),
-                  label: const Text('Exportar Stems & MIDI'),
-                  backgroundColor: tokens.panelBackground,
-                  labelStyle: TextStyle(
-                    color: tokens.textPrimary,
-                    fontSize: 11,
-                    fontWeight: FontWeight.bold,
-                  ),
-                  side: BorderSide(color: tokens.borderHairline),
-                  onPressed: () => AudioMidiExportModal.show(context, viewModel),
-                ),
-                const SizedBox(width: 8),
-                ActionChip(
-                  key: const Key('btn_send_score_to_patchbay_channel_a'),
-                  avatar: Icon(
-                    Icons.cable_rounded,
-                    size: 15,
-                    color: tokens.accentPrimary,
-                  ),
-                  label: const Text('Enviar a Patchbay (CH A)'),
-                  backgroundColor: tokens.panelBackground,
-                  labelStyle: TextStyle(
-                    color: tokens.textPrimary,
-                    fontSize: 11,
-                    fontWeight: FontWeight.bold,
-                  ),
-                  side: BorderSide(color: tokens.borderHairline),
-                  onPressed: () => _sendActiveScoreToPatchbayChannelA(context),
-                ),
-                const SizedBox(width: 8),
-                IconButton(
-                  icon: StudioIcon(
-                    StudioIconId.audioVolumeOn,
-                    color: viewModel.isScorePlaybackEnabled
-                        ? tokens.accentPrimary
-                        : tokens.textMuted,
-                    size: 18,
-                    tintCustomAsset: true,
-                  ),
-                  tooltip: viewModel.isScorePlaybackEnabled
-                      ? "Audio de Partitura Activado"
-                      : "Audio de Partitura Desactivado (Minus One)",
-                  onPressed: viewModel.toggleScorePlayback,
-                ),
-              ],
+              ),
             ),
-          ),
-        ),
-      ],
-    );
+          ],
+        );
       },
     );
   }

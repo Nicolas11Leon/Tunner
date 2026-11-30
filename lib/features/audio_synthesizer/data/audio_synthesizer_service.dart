@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 import 'package:audioplayers/audioplayers.dart';
 import '../../../core/logging/infrastructure/studio_debug_logger.dart';
@@ -40,12 +41,20 @@ class AudioSynthesizerService implements IAudioSynthesizerService {
     AudioPlayer Function()? playerFactory,
     bool disablePlatformPlugin = false,
   }) {
-    final resolvedEngine = audioEngine ??
-        (disablePlatformPlugin ? MemoryStudioAudioEngine() : StudioAudioEngine());
-    final useCustomClick = clickPlayer != null || (audioEngine == null && playerFactory != null);
-    final useCustomDiapason = diapasonPlayer != null || (audioEngine == null && playerFactory != null);
-    final useCustomNote = notePlayer != null || (audioEngine == null && playerFactory != null);
-    final useCustomDrone = dronePlayer != null || (audioEngine == null && playerFactory != null);
+    final resolvedEngine =
+        audioEngine ??
+        (disablePlatformPlugin
+            ? MemoryStudioAudioEngine()
+            : StudioAudioEngine());
+    final useCustomClick =
+        clickPlayer != null || (audioEngine == null && playerFactory != null);
+    final useCustomDiapason =
+        diapasonPlayer != null ||
+        (audioEngine == null && playerFactory != null);
+    final useCustomNote =
+        notePlayer != null || (audioEngine == null && playerFactory != null);
+    final useCustomDrone =
+        dronePlayer != null || (audioEngine == null && playerFactory != null);
     return AudioSynthesizerService._(
       audioEngine: resolvedEngine,
       ownsEngine: audioEngine == null,
@@ -99,18 +108,22 @@ class AudioSynthesizerService implements IAudioSynthesizerService {
     required bool ownsNote,
     required IStudioAudioChannel droneChannel,
     required bool ownsDrone,
-  })  : _audioEngine = audioEngine,
-        _ownsEngine = ownsEngine,
-        _clickChannel = clickChannel,
-        _ownsClick = ownsClick,
-        _diapasonChannel = diapasonChannel,
-        _ownsDiapason = ownsDiapason,
-        _noteChannel = noteChannel,
-        _ownsNote = ownsNote,
-        _droneChannel = droneChannel,
-        _ownsDrone = ownsDrone {
-    _downbeatBytes = PcmWavSynthesizer.generateMetronomeClickWav(isDownbeat: true);
-    _offbeatBytes = PcmWavSynthesizer.generateMetronomeClickWav(isDownbeat: false);
+  }) : _audioEngine = audioEngine,
+       _ownsEngine = ownsEngine,
+       _clickChannel = clickChannel,
+       _ownsClick = ownsClick,
+       _diapasonChannel = diapasonChannel,
+       _ownsDiapason = ownsDiapason,
+       _noteChannel = noteChannel,
+       _ownsNote = ownsNote,
+       _droneChannel = droneChannel,
+       _ownsDrone = ownsDrone {
+    _downbeatBytes = PcmWavSynthesizer.generateMetronomeClickWav(
+      isDownbeat: true,
+    );
+    _offbeatBytes = PcmWavSynthesizer.generateMetronomeClickWav(
+      isDownbeat: false,
+    );
   }
 
   /// Retorna la instancia del motor de audio central que orquesta los canales del sintetizador.
@@ -123,7 +136,10 @@ class AudioSynthesizerService implements IAudioSynthesizerService {
   double get activeDiapasonFrequency => _activeDiapasonFrequency;
 
   @override
-  Future<void> playMetronomeClick({required bool isDownbeat, double volume = 1.0}) async {
+  Future<void> playMetronomeClick({
+    required bool isDownbeat,
+    double volume = 1.0,
+  }) async {
     final clampedVolume = volume.clamp(0.0, 1.0);
     if (clampedVolume <= 0.001) return;
 
@@ -143,7 +159,10 @@ class AudioSynthesizerService implements IAudioSynthesizerService {
   }
 
   @override
-  Future<void> startDiapasonTone(double frequency, {double volume = 0.8}) async {
+  Future<void> startDiapasonTone(
+    double frequency, {
+    double volume = 0.8,
+  }) async {
     final clampedVolume = volume.clamp(0.0, 1.0);
     _activeDiapasonFrequency = frequency;
     _isDiapasonPlaying = true;
@@ -154,7 +173,11 @@ class AudioSynthesizerService implements IAudioSynthesizerService {
         durationSeconds: 2.0,
       );
       await _diapasonChannel.setVolume(clampedVolume);
-      await _diapasonChannel.loadSource(bytes: toneBytes, loop: true, title: 'Diapason');
+      await _diapasonChannel.loadSource(
+        bytes: toneBytes,
+        loop: true,
+        title: 'Diapason',
+      );
       await _diapasonChannel.play();
     } catch (e, st) {
       StudioDebugLogger.instance.warning(
@@ -198,7 +221,11 @@ class AudioSynthesizerService implements IAudioSynthesizerService {
         durationMs: duration.inMilliseconds,
       );
       await _noteChannel.setVolume(clampedVolume);
-      await _noteChannel.loadSource(bytes: wavBytes, loop: false, title: 'Note');
+      await _noteChannel.loadSource(
+        bytes: wavBytes,
+        loop: false,
+        title: 'Note',
+      );
       await _noteChannel.play();
     } catch (e, st) {
       StudioDebugLogger.instance.warning(
@@ -217,7 +244,11 @@ class AudioSynthesizerService implements IAudioSynthesizerService {
 
     try {
       await _noteChannel.setVolume(clampedVolume);
-      await _noteChannel.loadSource(bytes: wavBytes, loop: false, title: 'PCM WAV');
+      await _noteChannel.loadSource(
+        bytes: wavBytes,
+        loop: false,
+        title: 'PCM WAV',
+      );
       await _noteChannel.play();
     } catch (e, st) {
       StudioDebugLogger.instance.warning(
@@ -239,7 +270,11 @@ class AudioSynthesizerService implements IAudioSynthesizerService {
 
     try {
       await _droneChannel.setVolume(clampedVolume);
-      await _droneChannel.loadSource(bytes: wavBytes, loop: true, title: 'Drone Loop');
+      await _droneChannel.loadSource(
+        bytes: wavBytes,
+        loop: true,
+        title: 'Drone Loop',
+      );
       await _droneChannel.play();
     } catch (e, st) {
       StudioDebugLogger.instance.warning(
@@ -269,24 +304,24 @@ class AudioSynthesizerService implements IAudioSynthesizerService {
   @override
   void dispose() {
     if (_ownsClick || _ownsEngine) {
-      _clickChannel.dispose();
+      unawaited(_clickChannel.dispose());
     } else {
-      _clickChannel.stop();
+      unawaited(_clickChannel.stop());
     }
     if (_ownsDiapason || _ownsEngine) {
-      _diapasonChannel.dispose();
+      unawaited(_diapasonChannel.dispose());
     } else {
-      _diapasonChannel.stop();
+      unawaited(_diapasonChannel.stop());
     }
     if (_ownsNote || _ownsEngine) {
-      _noteChannel.dispose();
+      unawaited(_noteChannel.dispose());
     } else {
-      _noteChannel.stop();
+      unawaited(_noteChannel.stop());
     }
     if (_ownsDrone || _ownsEngine) {
-      _droneChannel.dispose();
+      unawaited(_droneChannel.dispose());
     } else {
-      _droneChannel.stop();
+      unawaited(_droneChannel.stop());
     }
   }
 }

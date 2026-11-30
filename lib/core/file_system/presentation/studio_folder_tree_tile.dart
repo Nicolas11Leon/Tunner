@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import '../../design_system/studio_theme_provider.dart';
 import '../domain/i_studio_workspace_file_system.dart';
@@ -45,8 +47,8 @@ class StudioFolderTreeTile extends StatelessWidget {
               color: isSelected
                   ? tokens.accentPrimary.withValues(alpha: 0.14)
                   : isActiveFolder
-                      ? tokens.hoverSurface
-                      : Colors.transparent,
+                  ? tokens.hoverSurface
+                  : Colors.transparent,
               borderRadius: BorderRadius.circular(tokens.borderRadiusSmall),
               border: isSelected
                   ? Border.all(color: tokens.borderFocus, width: 1.0)
@@ -66,7 +68,9 @@ class StudioFolderTreeTile extends StatelessWidget {
                 Icon(
                   folder.isExpanded ? Icons.folder_open : Icons.folder,
                   size: 15,
-                  color: folder.isExpanded ? tokens.accentSecondary : tokens.accentSecondary.withValues(alpha: 0.8),
+                  color: folder.isExpanded
+                      ? tokens.accentSecondary
+                      : tokens.accentSecondary.withValues(alpha: 0.8),
                 ),
                 const SizedBox(width: 6),
 
@@ -75,7 +79,9 @@ class StudioFolderTreeTile extends StatelessWidget {
                   child: Text(
                     folder.name,
                     style: TextStyle(
-                      color: isSelected ? tokens.textPrimary : tokens.textSecondary,
+                      color: isSelected
+                          ? tokens.textPrimary
+                          : tokens.textSecondary,
                       fontSize: 12.0,
                       fontWeight: FontWeight.w600,
                       letterSpacing: 0.2,
@@ -87,10 +93,15 @@ class StudioFolderTreeTile extends StatelessWidget {
 
                 // Conteo de elementos contenidos
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 5,
+                    vertical: 1.5,
+                  ),
                   decoration: BoxDecoration(
                     color: tokens.inputSurface,
-                    borderRadius: BorderRadius.circular(tokens.borderRadiusSmall),
+                    borderRadius: BorderRadius.circular(
+                      tokens.borderRadiusSmall,
+                    ),
                   ),
                   child: Text(
                     '${folder.children.length}',
@@ -115,10 +126,18 @@ class StudioFolderTreeTile extends StatelessWidget {
         if (folder.isExpanded) ...[
           if (folder.children.isEmpty) ...[
             Padding(
-              padding: EdgeInsets.only(left: 20.0 + (depth * 14.0), top: 2.0, bottom: 2.0),
+              padding: EdgeInsets.only(
+                left: 20.0 + (depth * 14.0),
+                top: 2.0,
+                bottom: 2.0,
+              ),
               child: Text(
                 'Carpeta vacía',
-                style: TextStyle(color: tokens.textMuted, fontSize: 10.0, fontStyle: FontStyle.italic),
+                style: TextStyle(
+                  color: tokens.textMuted,
+                  fontSize: 10.0,
+                  fontStyle: FontStyle.italic,
+                ),
               ),
             ),
           ] else ...[
@@ -162,36 +181,46 @@ class StudioFolderTreeTile extends StatelessWidget {
       ),
       onSelected: (value) {
         if (value == 'new_file') {
-          StudioFileSystemModals.showCreateFileModal(
-            context,
-            service: service,
-            targetFolderId: folder.id,
+          unawaited(
+            StudioFileSystemModals.showCreateFileModal(
+              context,
+              service: service,
+              targetFolderId: folder.id,
+            ),
           );
         } else if (value == 'new_folder') {
-          StudioFileSystemModals.showCreateFolderModal(
-            context,
-            service: service,
-            targetFolderId: folder.id,
+          unawaited(
+            StudioFileSystemModals.showCreateFolderModal(
+              context,
+              service: service,
+              targetFolderId: folder.id,
+            ),
           );
         } else if (value == 'open_in_explorer') {
-          service.openInSystemExplorer(folder.relativePath);
+          unawaited(service.openInSystemExplorer(folder.relativePath));
         } else if (value == 'rename') {
-          StudioFileSystemModals.showRenameNodeModal(
-            context,
-            service: service,
-            node: folder,
+          unawaited(
+            StudioFileSystemModals.showRenameNodeModal(
+              context,
+              service: service,
+              node: folder,
+            ),
           );
         } else if (value == 'move') {
-          StudioFileSystemModals.showMoveNodeModal(
-            context,
-            service: service,
-            node: folder,
+          unawaited(
+            StudioFileSystemModals.showMoveNodeModal(
+              context,
+              service: service,
+              node: folder,
+            ),
           );
         } else if (value == 'delete') {
-          StudioFileSystemModals.showDeleteConfirmDialog(
-            context,
-            service: service,
-            node: folder,
+          unawaited(
+            StudioFileSystemModals.showDeleteConfirmDialog(
+              context,
+              service: service,
+              node: folder,
+            ),
           );
         }
       },
@@ -201,9 +230,16 @@ class StudioFolderTreeTile extends StatelessWidget {
           height: 32,
           child: Row(
             children: [
-              Icon(Icons.note_add_outlined, size: 13, color: tokens.accentPrimary),
+              Icon(
+                Icons.note_add_outlined,
+                size: 13,
+                color: tokens.accentPrimary,
+              ),
               const SizedBox(width: 8),
-              Text('Nuevo Archivo Aquí...', style: TextStyle(fontSize: 11, color: tokens.textPrimary)),
+              Text(
+                'Nuevo Archivo Aquí...',
+                style: TextStyle(fontSize: 11, color: tokens.textPrimary),
+              ),
             ],
           ),
         ),
@@ -212,9 +248,16 @@ class StudioFolderTreeTile extends StatelessWidget {
           height: 32,
           child: Row(
             children: [
-              Icon(Icons.create_new_folder_outlined, size: 13, color: tokens.accentSecondary),
+              Icon(
+                Icons.create_new_folder_outlined,
+                size: 13,
+                color: tokens.accentSecondary,
+              ),
               const SizedBox(width: 8),
-              Text('Nueva Subcarpeta...', style: TextStyle(fontSize: 11, color: tokens.textPrimary)),
+              Text(
+                'Nueva Subcarpeta...',
+                style: TextStyle(fontSize: 11, color: tokens.textPrimary),
+              ),
             ],
           ),
         ),
@@ -223,9 +266,16 @@ class StudioFolderTreeTile extends StatelessWidget {
           height: 32,
           child: Row(
             children: [
-              Icon(Icons.folder_open_rounded, size: 13, color: tokens.accentPrimary),
+              Icon(
+                Icons.folder_open_rounded,
+                size: 13,
+                color: tokens.accentPrimary,
+              ),
               const SizedBox(width: 8),
-              Text('Abrir en explorador en esta ruta', style: TextStyle(fontSize: 11, color: tokens.textPrimary)),
+              Text(
+                'Abrir en explorador en esta ruta',
+                style: TextStyle(fontSize: 11, color: tokens.textPrimary),
+              ),
             ],
           ),
         ),
@@ -235,9 +285,16 @@ class StudioFolderTreeTile extends StatelessWidget {
             height: 32,
             child: Row(
               children: [
-                Icon(Icons.edit_outlined, size: 13, color: tokens.textSecondary),
+                Icon(
+                  Icons.edit_outlined,
+                  size: 13,
+                  color: tokens.textSecondary,
+                ),
                 const SizedBox(width: 8),
-                Text('Renombrar Carpeta', style: TextStyle(fontSize: 11, color: tokens.textPrimary)),
+                Text(
+                  'Renombrar Carpeta',
+                  style: TextStyle(fontSize: 11, color: tokens.textPrimary),
+                ),
               ],
             ),
           ),
@@ -246,9 +303,16 @@ class StudioFolderTreeTile extends StatelessWidget {
             height: 32,
             child: Row(
               children: [
-                Icon(Icons.drive_file_move_outlined, size: 13, color: tokens.accentSecondary),
+                Icon(
+                  Icons.drive_file_move_outlined,
+                  size: 13,
+                  color: tokens.accentSecondary,
+                ),
                 const SizedBox(width: 8),
-                Text('Mover Carpeta a...', style: TextStyle(fontSize: 11, color: tokens.textPrimary)),
+                Text(
+                  'Mover Carpeta a...',
+                  style: TextStyle(fontSize: 11, color: tokens.textPrimary),
+                ),
               ],
             ),
           ),
@@ -259,7 +323,10 @@ class StudioFolderTreeTile extends StatelessWidget {
               children: [
                 Icon(Icons.delete_outline, size: 13, color: tokens.statusError),
                 const SizedBox(width: 8),
-                Text('Eliminar Carpeta', style: TextStyle(fontSize: 11, color: tokens.statusError)),
+                Text(
+                  'Eliminar Carpeta',
+                  style: TextStyle(fontSize: 11, color: tokens.statusError),
+                ),
               ],
             ),
           ),

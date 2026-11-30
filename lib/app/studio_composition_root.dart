@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import '../core/audio/domain/ffi/i_native_dsp_bridge.dart';
 import '../core/audio/domain/i_audio_transcoder_port.dart';
@@ -183,8 +184,11 @@ class StudioCompositionRoot {
         try {
           final docsPath = await fileGateway.getDocumentsDirectoryPath();
           if (docsPath.trim().isNotEmpty) return docsPath;
-        } catch (_) {
-          // Fallback determinista al directorio base por defecto
+        } catch (error) {
+          StudioDebugLogger.instance.warning(
+            'StudioCompositionRoot',
+            'Fallback determinista al directorio base por defecto: $error',
+          );
         }
         return effectiveProjectBaseDir;
       };
@@ -315,7 +319,7 @@ class StudioCompositionRoot {
     audioMatrixService.dispose();
     audioSynthesizerService.dispose();
     audioInputEngine.dispose();
-    audioEngine.dispose();
+    unawaited(audioEngine.dispose());
     fileSystemService.dispose();
     patchbayService.dispose();
     if (_ownsThemeCatalogService) {

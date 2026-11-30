@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../design_system/studio_design_system.dart';
@@ -18,10 +20,12 @@ class StudioDslTerminalPanelWidget extends StatefulWidget {
   });
 
   @override
-  State<StudioDslTerminalPanelWidget> createState() => _StudioDslTerminalPanelWidgetState();
+  State<StudioDslTerminalPanelWidget> createState() =>
+      _StudioDslTerminalPanelWidgetState();
 }
 
-class _StudioDslTerminalPanelWidgetState extends State<StudioDslTerminalPanelWidget> {
+class _StudioDslTerminalPanelWidgetState
+    extends State<StudioDslTerminalPanelWidget> {
   final TextEditingController _codeController = TextEditingController();
   final FocusNode _focusNode = FocusNode();
   final ScrollController _outputScrollController = ScrollController();
@@ -58,7 +62,9 @@ set @comp.ratio = 3.5;
   void initState() {
     super.initState();
     _codeController.text = _templateQuickJam.trim();
-    _outputLog.add('[TUNNER STUDIO REPL READY] Presiona Ctrl+Enter o pulsa "Ejecutar" para evaluar.');
+    _outputLog.add(
+      '[TUNNER STUDIO REPL READY] Presiona Ctrl+Enter o pulsa "Ejecutar" para evaluar.',
+    );
   }
 
   @override
@@ -83,15 +89,19 @@ set @comp.ratio = 3.5;
 
     setState(() {
       _isEvaluating = false;
-      _outputLog.add('>>> EVALUACION [${DateTime.now().toIso8601String().substring(11, 19)}]:\n${result.message}\n');
+      _outputLog.add(
+        '>>> EVALUACION [${DateTime.now().toIso8601String().substring(11, 19)}]:\n${result.message}\n',
+      );
     });
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (_outputScrollController.hasClients) {
-        _outputScrollController.animateTo(
-          _outputScrollController.position.maxScrollExtent,
-          duration: const Duration(milliseconds: 150),
-          curve: Curves.easeOut,
+        unawaited(
+          _outputScrollController.animateTo(
+            _outputScrollController.position.maxScrollExtent,
+            duration: const Duration(milliseconds: 150),
+            curve: Curves.easeOut,
+          ),
         );
       }
     });
@@ -114,10 +124,11 @@ set @comp.ratio = 3.5;
 
   KeyEventResult _handleKeyEvent(FocusNode node, KeyEvent event) {
     if (event is KeyDownEvent) {
-      final isControlPressed = HardwareKeyboard.instance.isControlPressed ||
+      final isControlPressed =
+          HardwareKeyboard.instance.isControlPressed ||
           HardwareKeyboard.instance.isMetaPressed;
       if (isControlPressed && event.logicalKey == LogicalKeyboardKey.enter) {
-        _evaluateScript();
+        unawaited(_evaluateScript());
         return KeyEventResult.handled;
       }
     }
@@ -132,7 +143,10 @@ set @comp.ratio = 3.5;
     return Container(
       decoration: BoxDecoration(
         color: tokens.panelBackground,
-        border: Border.all(color: tokens.borderHairline, width: tokens.borderWidth),
+        border: Border.all(
+          color: tokens.borderHairline,
+          width: tokens.borderWidth,
+        ),
         borderRadius: BorderRadius.circular(tokens.borderRadiusLarge),
       ),
       child: Column(
@@ -140,10 +154,16 @@ set @comp.ratio = 3.5;
         children: [
           // 1. Barra de Herramientas Superior
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12.0, vertical: 8.0),
+            padding: const EdgeInsets.symmetric(
+              horizontal: 12.0,
+              vertical: 8.0,
+            ),
             decoration: BoxDecoration(
               border: Border(
-                bottom: BorderSide(color: tokens.borderHairline, width: tokens.borderWidth),
+                bottom: BorderSide(
+                  color: tokens.borderHairline,
+                  width: tokens.borderWidth,
+                ),
               ),
               color: tokens.panelHeaderBackground,
             ),
@@ -175,62 +195,70 @@ set @comp.ratio = 3.5;
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                        TextButton.icon(
-                          onPressed: () => _loadTemplate('quick_jam', _templateQuickJam),
-                          icon: StudioIcon(
-                            StudioIconId.fileMusicXmlMidi,
-                            size: 13.0,
-                            color: _activeTemplateId == 'quick_jam'
-                                ? tokens.accentPrimary
-                                : tokens.textSecondary,
-                            tintCustomAsset: true,
-                          ),
-                          label: Text(
-                            'Quick Jam',
-                            style: TextStyle(
-                              fontSize: 11.0,
+                          TextButton.icon(
+                            onPressed: () =>
+                                _loadTemplate('quick_jam', _templateQuickJam),
+                            icon: StudioIcon(
+                              StudioIconId.fileMusicXmlMidi,
+                              size: 13.0,
                               color: _activeTemplateId == 'quick_jam'
-                                  ? tokens.textPrimary
+                                  ? tokens.accentPrimary
                                   : tokens.textSecondary,
+                              tintCustomAsset: true,
+                            ),
+                            label: Text(
+                              'Quick Jam',
+                              style: TextStyle(
+                                fontSize: 11.0,
+                                color: _activeTemplateId == 'quick_jam'
+                                    ? tokens.textPrimary
+                                    : tokens.textSecondary,
+                              ),
+                            ),
+                            style: TextButton.styleFrom(
+                              visualDensity: VisualDensity.compact,
+                              minimumSize: Size.zero,
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 6.0,
+                                vertical: 4.0,
+                              ),
                             ),
                           ),
-                          style: TextButton.styleFrom(
-                            visualDensity: VisualDensity.compact,
-                            minimumSize: Size.zero,
-                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                            padding: const EdgeInsets.symmetric(horizontal: 6.0, vertical: 4.0),
-                          ),
-                        ),
-                        const SizedBox(width: 4.0),
-                        TextButton.icon(
-                          onPressed: () => _loadTemplate('mastering', _templateMastering),
-                          icon: StudioIcon(
-                            StudioIconId.moduleTuner,
-                            size: 13.0,
-                            color: _activeTemplateId == 'mastering'
-                                ? tokens.accentPrimary
-                                : tokens.textSecondary,
-                            tintCustomAsset: true,
-                          ),
-                          label: Text(
-                            'Mastering Chain',
-                            style: TextStyle(
-                              fontSize: 11.0,
+                          const SizedBox(width: 4.0),
+                          TextButton.icon(
+                            onPressed: () =>
+                                _loadTemplate('mastering', _templateMastering),
+                            icon: StudioIcon(
+                              StudioIconId.moduleTuner,
+                              size: 13.0,
                               color: _activeTemplateId == 'mastering'
-                                  ? tokens.textPrimary
+                                  ? tokens.accentPrimary
                                   : tokens.textSecondary,
+                              tintCustomAsset: true,
+                            ),
+                            label: Text(
+                              'Mastering Chain',
+                              style: TextStyle(
+                                fontSize: 11.0,
+                                color: _activeTemplateId == 'mastering'
+                                    ? tokens.textPrimary
+                                    : tokens.textSecondary,
+                              ),
+                            ),
+                            style: TextButton.styleFrom(
+                              visualDensity: VisualDensity.compact,
+                              minimumSize: Size.zero,
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 6.0,
+                                vertical: 4.0,
+                              ),
                             ),
                           ),
-                          style: TextButton.styleFrom(
-                            visualDensity: VisualDensity.compact,
-                            minimumSize: Size.zero,
-                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                            padding: const EdgeInsets.symmetric(horizontal: 6.0, vertical: 4.0),
-                          ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
-                  ),
                   ),
                 ),
                 const SizedBox(width: 6.0),
@@ -275,7 +303,10 @@ set @comp.ratio = 3.5;
                       )
                       .toList(growable: false),
                   child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8.0, vertical: 4.0),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8.0,
+                      vertical: 4.0,
+                    ),
                     decoration: BoxDecoration(
                       color: tokens.elevatedSurface,
                       borderRadius: BorderRadius.circular(tokens.radiusSmall),
@@ -306,7 +337,11 @@ set @comp.ratio = 3.5;
                 const SizedBox(width: 6.0),
                 IconButton(
                   tooltip: 'Limpiar salida',
-                  icon: Icon(Icons.clear_all, size: 16.0, color: tokens.textSecondary),
+                  icon: Icon(
+                    Icons.clear_all,
+                    size: 16.0,
+                    color: tokens.textSecondary,
+                  ),
                   onPressed: _clearOutput,
                   visualDensity: VisualDensity.compact,
                 ),
@@ -362,11 +397,20 @@ set @comp.ratio = 3.5;
 
           // 3. Barra de Acciones de Ejecución
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12.0, vertical: 6.0),
+            padding: const EdgeInsets.symmetric(
+              horizontal: 12.0,
+              vertical: 6.0,
+            ),
             decoration: BoxDecoration(
               border: Border(
-                top: BorderSide(color: tokens.borderHairline, width: tokens.borderWidth),
-                bottom: BorderSide(color: tokens.borderHairline, width: tokens.borderWidth),
+                top: BorderSide(
+                  color: tokens.borderHairline,
+                  width: tokens.borderWidth,
+                ),
+                bottom: BorderSide(
+                  color: tokens.borderHairline,
+                  width: tokens.borderWidth,
+                ),
               ),
               color: tokens.panelHeaderBackground,
             ),
@@ -401,7 +445,10 @@ set @comp.ratio = 3.5;
                     visualDensity: VisualDensity.compact,
                     backgroundColor: tokens.accentPrimary,
                     foregroundColor: tokens.textOnAccent,
-                    padding: const EdgeInsets.symmetric(horizontal: 12.0, vertical: 8.0),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12.0,
+                      vertical: 8.0,
+                    ),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(tokens.radiusSmall),
                     ),
@@ -434,14 +481,17 @@ set @comp.ratio = 3.5;
                 itemCount: _outputLog.length,
                 itemBuilder: (context, index) {
                   final entry = _outputLog[index];
-                  final isError = entry.contains('Error de sintaxis') ||
+                  final isError =
+                      entry.contains('Error de sintaxis') ||
                       entry.contains('Fallo de evaluacion');
                   return SelectableText(
                     entry,
                     style: TextStyle(
                       fontFamily: 'monospace',
                       fontSize: 11.0,
-                      color: isError ? tokens.accentDanger : tokens.accentSuccess,
+                      color: isError
+                          ? tokens.accentDanger
+                          : tokens.accentSuccess,
                       height: 1.35,
                     ),
                   );

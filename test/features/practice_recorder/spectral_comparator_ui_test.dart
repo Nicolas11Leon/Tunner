@@ -23,7 +23,7 @@ class _FakePitchService extends IPitchDetectorService {
 
 class _FakeMetroService implements IMetronomeService {
   @override
-  Function(int currentSubTick)? onSubTick;
+  void Function(int currentSubTick)? onSubTick;
 
   @override
   Future<void> start(int bpm, {int ticksPerMeasure = 16}) async {}
@@ -66,8 +66,20 @@ void main() {
         meanCentroidB: 1350.0,
         centroidDeltaHz: 250.0,
         comparisonPoints: [
-          SpectralComparisonPoint(timeMs: 0, centsA: 10.0, centsB: 2.0, centroidA: 1100.0, centroidB: 1350.0),
-          SpectralComparisonPoint(timeMs: 100, centsA: -8.0, centsB: 1.0, centroidA: 1120.0, centroidB: 1360.0),
+          SpectralComparisonPoint(
+            timeMs: 0,
+            centsA: 10.0,
+            centsB: 2.0,
+            centroidA: 1100.0,
+            centroidB: 1350.0,
+          ),
+          SpectralComparisonPoint(
+            timeMs: 100,
+            centsA: -8.0,
+            centsB: 1.0,
+            centroidA: 1120.0,
+            centroidB: 1360.0,
+          ),
         ],
         pedagogicalSummary: 'Mejora notable de afinación.',
       );
@@ -83,112 +95,152 @@ void main() {
   });
 
   group('SpectralComparatorModal UI Tests', () {
-    testWidgets('renders header, metric cards, pedagogical summary and audition buttons', (tester) async {
-      await tester.pumpWidget(
-        MaterialApp(
-          home: Scaffold(
-            body: SpectralComparatorModal(viewModel: viewModel),
+    testWidgets(
+      'renders header, metric cards, pedagogical summary and audition buttons',
+      (tester) async {
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(body: SpectralComparatorModal(viewModel: viewModel)),
           ),
-        ),
-      );
-      await tester.pump();
+        );
+        await tester.pump();
 
-      expect(find.text('COMPARADOR ESPECTRAL DE TOMAS'), findsOneWidget);
-      expect(find.text('DELTA AFINACIÓN'), findsOneWidget);
-      expect(find.text('AFINACIÓN PURA (±5c)'), findsOneWidget);
-      expect(find.text('DELTA BRILLO (Hz)'), findsOneWidget);
+        expect(find.text('COMPARADOR ESPECTRAL DE TOMAS'), findsOneWidget);
+        expect(find.text('DELTA AFINACIÓN'), findsOneWidget);
+        expect(find.text('AFINACIÓN PURA (±5c)'), findsOneWidget);
+        expect(find.text('DELTA BRILLO (Hz)'), findsOneWidget);
 
-      // Botones de audición A/B
-      expect(find.byKey(const Key('audition_take_a_btn')), findsOneWidget);
-      expect(find.byKey(const Key('audition_take_b_btn')), findsOneWidget);
+        // Botones de audición A/B
+        expect(find.byKey(const Key('audition_take_a_btn')), findsOneWidget);
+        expect(find.byKey(const Key('audition_take_b_btn')), findsOneWidget);
 
-      // Simular toque de audición Toma A
-      await tester.tap(find.byKey(const Key('audition_take_a_btn')));
-      await tester.pump();
+        // Simular toque de audición Toma A
+        await tester.tap(find.byKey(const Key('audition_take_a_btn')));
+        await tester.pump();
 
-      // Cerrar modal
-      expect(find.byKey(const Key('close_spectral_comparator_btn')), findsOneWidget);
-    });
+        // Cerrar modal
+        expect(
+          find.byKey(const Key('close_spectral_comparator_btn')),
+          findsOneWidget,
+        );
+      },
+    );
   });
 
   group('PracticeRecorderDock & TunerScreen Comparator Integration Tests', () {
-    testWidgets('PracticeRecorderDock open_spectral_comparator_btn opens comparator modal', (tester) async {
-      await tester.pumpWidget(
-        MaterialApp(
-          home: ChangeNotifierProvider<TunerViewModel>.value(
-            value: viewModel,
-            child: const Scaffold(
-              body: Center(child: PracticeRecorderDock()),
+    testWidgets(
+      'PracticeRecorderDock open_spectral_comparator_btn opens comparator modal',
+      (tester) async {
+        await tester.pumpWidget(
+          MaterialApp(
+            home: ChangeNotifierProvider<TunerViewModel>.value(
+              value: viewModel,
+              child: const Scaffold(
+                body: Center(child: PracticeRecorderDock()),
+              ),
             ),
           ),
-        ),
-      );
-      await tester.pump();
+        );
+        await tester.pump();
 
-      final openBtn = find.byKey(const Key('open_spectral_comparator_btn'));
-      expect(openBtn, findsOneWidget);
+        final openBtn = find.byKey(const Key('open_spectral_comparator_btn'));
+        expect(openBtn, findsOneWidget);
 
-      await tester.tap(openBtn);
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 500));
+        await tester.tap(openBtn);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 500));
 
-      expect(find.text('COMPARADOR ESPECTRAL DE TOMAS'), findsOneWidget);
-    });
+        expect(find.text('COMPARADOR ESPECTRAL DE TOMAS'), findsOneWidget);
+      },
+    );
 
-    testWidgets('TunerScreen pedagogical chip opens spectral comparator modal', (tester) async {
-      await tester.pumpWidget(
-        MaterialApp(
-          home: ChangeNotifierProvider<TunerViewModel>.value(
-            value: viewModel,
-            child: const TunerScreen(),
+    testWidgets(
+      'TunerScreen pedagogical chip opens spectral comparator modal',
+      (tester) async {
+        await tester.pumpWidget(
+          MaterialApp(
+            home: ChangeNotifierProvider<TunerViewModel>.value(
+              value: viewModel,
+              child: const TunerScreen(),
+            ),
           ),
-        ),
-      );
-      await tester.pump();
+        );
+        await tester.pump();
 
-      final compChip = find.byKey(const Key('open_spectral_comparator_chip'));
-      expect(compChip, findsOneWidget);
+        final compChip = find.byKey(const Key('open_spectral_comparator_chip'));
+        expect(compChip, findsOneWidget);
 
-      await tester.ensureVisible(compChip);
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 100));
+        await tester.ensureVisible(compChip);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 100));
 
-      await tester.tap(compChip);
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 500));
+        await tester.tap(compChip);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 500));
 
-      expect(find.text('COMPARADOR ESPECTRAL DE TOMAS'), findsOneWidget);
-    });
+        expect(find.text('COMPARADOR ESPECTRAL DE TOMAS'), findsOneWidget);
+      },
+    );
 
-    testWidgets('TunerViewModel manages multi-track takes, solo, mute and gain reactively', (tester) async {
-      final initialTakesCount = viewModel.multiTrackSession.takes.length;
+    testWidgets(
+      'TunerViewModel manages multi-track takes, solo, mute and gain reactively',
+      (tester) async {
+        final initialTakesCount = viewModel.multiTrackSession.takes.length;
 
-      final newTake = PracticeTakeEntity(
-        id: 'new_take_3',
-        name: 'Toma 3 (Ensayo Final)',
-        timestamp: DateTime.now(),
-        duration: const Duration(seconds: 5),
-        filePath: '',
-      );
+        final newTake = PracticeTakeEntity(
+          id: 'new_take_3',
+          name: 'Toma 3 (Ensayo Final)',
+          timestamp: DateTime.now(),
+          duration: const Duration(seconds: 5),
+          filePath: '',
+        );
 
-      viewModel.addPracticeTake(newTake);
-      expect(viewModel.multiTrackSession.takes.length, equals(initialTakesCount + 1));
-      expect(viewModel.multiTrackSession.selectedTakeBId, equals('new_take_3'));
+        viewModel.addPracticeTake(newTake);
+        expect(
+          viewModel.multiTrackSession.takes.length,
+          equals(initialTakesCount + 1),
+        );
+        expect(
+          viewModel.multiTrackSession.selectedTakeBId,
+          equals('new_take_3'),
+        );
 
-      // Probar selección de tomas A y B
-      viewModel.selectComparisonTakes(takeAId: 'take_1', takeBId: 'new_take_3');
-      expect(viewModel.multiTrackSession.selectedTakeAId, equals('take_1'));
-      expect(viewModel.multiTrackSession.selectedTakeBId, equals('new_take_3'));
+        // Probar selección de tomas A y B
+        viewModel.selectComparisonTakes(
+          takeAId: 'take_1',
+          takeBId: 'new_take_3',
+        );
+        expect(viewModel.multiTrackSession.selectedTakeAId, equals('take_1'));
+        expect(
+          viewModel.multiTrackSession.selectedTakeBId,
+          equals('new_take_3'),
+        );
 
-      // Probar Mute y Solo
-      viewModel.setTakeMute('new_take_3', true);
-      expect(viewModel.multiTrackSession.takes.firstWhere((t) => t.id == 'new_take_3').isMuted, isTrue);
+        // Probar Mute y Solo
+        viewModel.setTakeMute('new_take_3', true);
+        expect(
+          viewModel.multiTrackSession.takes
+              .firstWhere((t) => t.id == 'new_take_3')
+              .isMuted,
+          isTrue,
+        );
 
-      viewModel.setTakeSolo('new_take_3', true);
-      expect(viewModel.multiTrackSession.takes.firstWhere((t) => t.id == 'new_take_3').isSolo, isTrue);
+        viewModel.setTakeSolo('new_take_3', true);
+        expect(
+          viewModel.multiTrackSession.takes
+              .firstWhere((t) => t.id == 'new_take_3')
+              .isSolo,
+          isTrue,
+        );
 
-      viewModel.setTakeGain('new_take_3', 0.85);
-      expect(viewModel.multiTrackSession.takes.firstWhere((t) => t.id == 'new_take_3').gain, closeTo(0.85, 0.001));
-    });
+        viewModel.setTakeGain('new_take_3', 0.85);
+        expect(
+          viewModel.multiTrackSession.takes
+              .firstWhere((t) => t.id == 'new_take_3')
+              .gain,
+          closeTo(0.85, 0.001),
+        );
+      },
+    );
   });
 }

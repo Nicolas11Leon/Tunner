@@ -19,7 +19,7 @@ class _FakePitchService extends IPitchDetectorService {
 
 class _FakeMetronomeService implements IMetronomeService {
   @override
-  Function(int)? onSubTick;
+  void Function(int)? onSubTick;
   @override
   Future<void> start(int bpm, {int ticksPerMeasure = 16}) async {}
   @override
@@ -105,14 +105,14 @@ void main() {
       return ChangeNotifierProvider<TunerViewModel>.value(
         value: viewModel,
         child: const MaterialApp(
-          home: Scaffold(
-            body: ConcertPitchSelectorModal(),
-          ),
+          home: Scaffold(body: ConcertPitchSelectorModal()),
         ),
       );
     }
 
-    testWidgets('Renders concert pitch calibration title, presets and value', (tester) async {
+    testWidgets('Renders concert pitch calibration title, presets and value', (
+      tester,
+    ) async {
       await tester.pumpWidget(createTestApp());
       await tester.pump();
 
@@ -124,7 +124,9 @@ void main() {
       expect(find.text('444 Hz'), findsOneWidget);
     });
 
-    testWidgets('Tapping 442 Hz preset updates referencePitch to 442.0', (tester) async {
+    testWidgets('Tapping 442 Hz preset updates referencePitch to 442.0', (
+      tester,
+    ) async {
       await tester.pumpWidget(createTestApp());
       await tester.pump();
 
@@ -138,27 +140,30 @@ void main() {
       expect(find.text('442.0'), findsOneWidget);
     });
 
-    testWidgets('Tapping step buttons increments and decrements reference pitch', (tester) async {
-      await tester.pumpWidget(createTestApp());
-      await tester.pump();
+    testWidgets(
+      'Tapping step buttons increments and decrements reference pitch',
+      (tester) async {
+        await tester.pumpWidget(createTestApp());
+        await tester.pump();
 
-      final plusStepFinder = find.text('+0.5');
-      expect(plusStepFinder, findsOneWidget);
+        final plusStepFinder = find.text('+0.5');
+        expect(plusStepFinder, findsOneWidget);
 
-      await tester.tap(plusStepFinder);
-      await tester.pump();
+        await tester.tap(plusStepFinder);
+        await tester.pump();
 
-      expect(viewModel.referencePitch, equals(440.5));
-      expect(find.text('440.5'), findsOneWidget);
+        expect(viewModel.referencePitch, equals(440.5));
+        expect(find.text('440.5'), findsOneWidget);
 
-      final minusStepFinder = find.text('-0.5');
-      expect(minusStepFinder, findsOneWidget);
+        final minusStepFinder = find.text('-0.5');
+        expect(minusStepFinder, findsOneWidget);
 
-      await tester.tap(minusStepFinder);
-      await tester.pump();
+        await tester.tap(minusStepFinder);
+        await tester.pump();
 
-      expect(viewModel.referencePitch, equals(440.0));
-      expect(find.text('440.0'), findsOneWidget);
-    });
+        expect(viewModel.referencePitch, equals(440.0));
+        expect(find.text('440.0'), findsOneWidget);
+      },
+    );
   });
 }

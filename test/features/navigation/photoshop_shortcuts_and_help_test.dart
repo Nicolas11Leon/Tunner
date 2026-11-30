@@ -22,7 +22,7 @@ class _FakePitchService extends IPitchDetectorService {
 
 class _FakeMetronomeService implements IMetronomeService {
   @override
-  Function(int)? onSubTick;
+  void Function(int)? onSubTick;
   @override
   Future<void> start(int bpm, {int ticksPerMeasure = 16}) async {}
   @override
@@ -78,13 +78,17 @@ class _FakePersistenceService implements ILocalPersistenceService {
   Future<void> saveSettings(AppUserSettingsEntity settings) async {
     savedSettings = settings;
   }
+
   @override
   Future<void> clearSettings() async {
     savedSettings = null;
   }
 }
 
-Widget createTestApp({required TunerViewModel viewModel, int initialIndex = 0}) {
+Widget createTestApp({
+  required TunerViewModel viewModel,
+  int initialIndex = 0,
+}) {
   return MaterialApp(
     home: ChangeNotifierProvider<TunerViewModel>.value(
       value: viewModel,
@@ -113,36 +117,47 @@ void main() {
   });
 
   group('Photoshop-Grade Shortcuts & Contextual Help Tests', () {
-    testWidgets('ContextualHelpBadge opens ContextualHelpSheet with technical and pedagogical content', (tester) async {
-      await tester.binding.setSurfaceSize(const Size(800, 1000));
+    testWidgets(
+      'ContextualHelpBadge opens ContextualHelpSheet with technical and pedagogical content',
+      (tester) async {
+        await tester.binding.setSurfaceSize(const Size(800, 1000));
 
-      await tester.pumpWidget(
-        MaterialApp(
-          home: Scaffold(
-            body: Center(
-              child: ContextualHelpBadge(
-                toolId: 'strobe_tuner',
-                palette: TunnerThemePalette.obsidianStudio,
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: Center(
+                child: ContextualHelpBadge(
+                  toolId: 'strobe_tuner',
+                  palette: TunnerThemePalette.obsidianStudio,
+                ),
               ),
             ),
           ),
-        ),
-      );
-      await tester.pump();
+        );
+        await tester.pump();
 
-      expect(find.byType(ContextualHelpBadge), findsOneWidget);
-      expect(find.byKey(const Key('help_badge_strobe_tuner')), findsOneWidget);
+        expect(find.byType(ContextualHelpBadge), findsOneWidget);
+        expect(
+          find.byKey(const Key('help_badge_strobe_tuner')),
+          findsOneWidget,
+        );
 
-      await tester.tap(find.byKey(const Key('help_badge_strobe_tuner')));
-      await tester.pump(const Duration(milliseconds: 100));
+        await tester.tap(find.byKey(const Key('help_badge_strobe_tuner')));
+        await tester.pump(const Duration(milliseconds: 100));
 
-      expect(find.byType(ContextualHelpSheet), findsOneWidget);
-      expect(find.text('Afinador Estroboscópico de Ultra Precisión'), findsOneWidget);
-      expect(find.text('Consejo Pedagógico:'), findsOneWidget);
-      expect(find.text('ATAJOS RÁPIDOS DE TECLADO:'), findsOneWidget);
-    });
+        expect(find.byType(ContextualHelpSheet), findsOneWidget);
+        expect(
+          find.text('Afinador Estroboscópico de Ultra Precisión'),
+          findsOneWidget,
+        );
+        expect(find.text('Consejo Pedagógico:'), findsOneWidget);
+        expect(find.text('ATAJOS RÁPIDOS DE TECLADO:'), findsOneWidget);
+      },
+    );
 
-    testWidgets('ToolHelpCatalog provides valid data for core tools', (tester) async {
+    testWidgets('ToolHelpCatalog provides valid data for core tools', (
+      tester,
+    ) async {
       final tunerHelp = ToolHelpCatalog.getItem('strobe_tuner');
       expect(tunerHelp.title, contains('Estroboscópico'));
       expect(tunerHelp.shortcutKeys, contains('A'));
@@ -155,7 +170,9 @@ void main() {
       expect(fallback.title, equals('Herramienta de Estudio'));
     });
 
-    testWidgets('Increment and decrement BPM shortcuts work smoothly', (tester) async {
+    testWidgets('Increment and decrement BPM shortcuts work smoothly', (
+      tester,
+    ) async {
       final initialBpm = viewModel.bpm;
 
       viewModel.incrementBpm(1);
@@ -171,32 +188,44 @@ void main() {
       expect(viewModel.bpm, equals(initialBpm));
     });
 
-    testWidgets('CheatSheet modal renders all Photoshop-grade shortcut categories', (tester) async {
-      await tester.binding.setSurfaceSize(const Size(800, 1000));
-      await tester.pumpWidget(
-        MaterialApp(
-          home: Scaffold(
-            body: Builder(
-              builder: (ctx) => ElevatedButton(
-                onPressed: () => KeyboardShortcutsCheatSheetModal.show(
-                  context: ctx,
-                  palette: TunnerThemePalette.obsidianStudio,
+    testWidgets(
+      'CheatSheet modal renders all Photoshop-grade shortcut categories',
+      (tester) async {
+        await tester.binding.setSurfaceSize(const Size(800, 1000));
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: Builder(
+                builder: (ctx) => ElevatedButton(
+                  onPressed: () => KeyboardShortcutsCheatSheetModal.show(
+                    context: ctx,
+                    palette: TunnerThemePalette.obsidianStudio,
+                  ),
+                  child: const Text('Open'),
                 ),
-                child: const Text('Open'),
               ),
             ),
           ),
-        ),
-      );
-      await tester.pump();
+        );
+        await tester.pump();
 
-      await tester.tap(find.text('Open'));
-      await tester.pump(const Duration(milliseconds: 100));
+        await tester.tap(find.text('Open'));
+        await tester.pump(const Duration(milliseconds: 100));
 
-      expect(find.byType(KeyboardShortcutsCheatSheetModal), findsOneWidget);
-      expect(find.text('Matriz de Atajos de Grado Profesional'), findsOneWidget);
-      expect(find.text('HERRAMIENTAS PRIMARIAS (SINGLE-KEY TOOL FOCUS)'), findsOneWidget);
-      expect(find.text('TRANSPORTE Y NAVEGACIÓN DE LÍNEA DE TIEMPO (DAW)'), findsOneWidget);
-    });
+        expect(find.byType(KeyboardShortcutsCheatSheetModal), findsOneWidget);
+        expect(
+          find.text('Matriz de Atajos de Grado Profesional'),
+          findsOneWidget,
+        );
+        expect(
+          find.text('HERRAMIENTAS PRIMARIAS (SINGLE-KEY TOOL FOCUS)'),
+          findsOneWidget,
+        );
+        expect(
+          find.text('TRANSPORTE Y NAVEGACIÓN DE LÍNEA DE TIEMPO (DAW)'),
+          findsOneWidget,
+        );
+      },
+    );
   });
 }

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 import 'dart:typed_data';
 import 'package:audioplayers/audioplayers.dart';
@@ -47,11 +48,11 @@ class DjDeckAudioService implements IDjDeckAudioPlayer {
     required bool ownsChannelA,
     required IStudioAudioChannel channelB,
     required bool ownsChannelB,
-  })  : _audioEngine = audioEngine,
-        _channelA = channelA,
-        _ownsChannelA = ownsChannelA,
-        _channelB = channelB,
-        _ownsChannelB = ownsChannelB {
+  }) : _audioEngine = audioEngine,
+       _channelA = channelA,
+       _ownsChannelA = ownsChannelA,
+       _channelB = channelB,
+       _ownsChannelB = ownsChannelB {
     _initializeDemoGrooves();
   }
 
@@ -78,7 +79,9 @@ class DjDeckAudioService implements IDjDeckAudioPlayer {
 
   @override
   bool isDeckPlaying(String deckId) {
-    return deckId.toUpperCase() == 'A' ? _channelA.isPlaying : _channelB.isPlaying;
+    return deckId.toUpperCase() == 'A'
+        ? _channelA.isPlaying
+        : _channelB.isPlaying;
   }
 
   @override
@@ -99,7 +102,11 @@ class DjDeckAudioService implements IDjDeckAudioPlayer {
     } else {
       final defaultBytes = isDeckA ? _demoGrooveABytes : _demoGrooveBBytes;
       if (defaultBytes != null) {
-        await channel.loadSource(bytes: defaultBytes, loop: true, title: 'Studio Groove');
+        await channel.loadSource(
+          bytes: defaultBytes,
+          loop: true,
+          title: 'Studio Groove',
+        );
       }
     }
   }
@@ -142,14 +149,14 @@ class DjDeckAudioService implements IDjDeckAudioPlayer {
   @override
   void dispose() {
     if (_ownsChannelA) {
-      _channelA.dispose();
+      unawaited(_channelA.dispose());
     } else {
-      _channelA.stop();
+      unawaited(_channelA.stop());
     }
     if (_ownsChannelB) {
-      _channelB.dispose();
+      unawaited(_channelB.dispose());
     } else {
-      _channelB.stop();
+      unawaited(_channelB.stop());
     }
   }
 
@@ -174,11 +181,15 @@ class DjDeckAudioService implements IDjDeckAudioPlayer {
       // 1. Kick Drum (Golpe de bombo en cada pulso de negra: 150 Hz -> 40 Hz con decaimiento rápido)
       final kickEnv = math.exp(-beatTime / 0.07);
       final kickFreq = 40.0 + 110.0 * math.exp(-beatTime / 0.03);
-      final kickSignal = math.sin(2.0 * math.pi * kickFreq * beatTime) * kickEnv * 0.7;
+      final kickSignal =
+          math.sin(2.0 * math.pi * kickFreq * beatTime) * kickEnv * 0.7;
 
       // 2. Línea de bajo tonal sub-bass (pulsante en semicorcheas)
-      final subBassEnv = math.exp(-(beatPos % (beatIntervalSamples ~/ 2)) / (sampleRate * 0.12));
-      final subBassSignal = math.sin(2.0 * math.pi * bassFreqHz * t) * subBassEnv * 0.45;
+      final subBassEnv = math.exp(
+        -(beatPos % (beatIntervalSamples ~/ 2)) / (sampleRate * 0.12),
+      );
+      final subBassSignal =
+          math.sin(2.0 * math.pi * bassFreqHz * t) * subBassEnv * 0.45;
 
       // 3. Hi-Hat percusivo brillante (a contratiempo)
       double hatSignal = 0.0;
@@ -193,12 +204,25 @@ class DjDeckAudioService implements IDjDeckAudioPlayer {
       double synthLead = 0.0;
       if (accentLead) {
         final chordNote = (t * (bpm / 60.0) * 2.0).floor() % 4;
-        final noteFreq = bassFreqHz * (chordNote == 0 ? 2.0 : chordNote == 1 ? 2.4 : chordNote == 2 ? 3.0 : 4.0);
-        final leadEnv = math.exp(-(beatPos % (beatIntervalSamples ~/ 4)) / (sampleRate * 0.08));
+        final noteFreq =
+            bassFreqHz *
+            (chordNote == 0
+                ? 2.0
+                : chordNote == 1
+                ? 2.4
+                : chordNote == 2
+                ? 3.0
+                : 4.0);
+        final leadEnv = math.exp(
+          -(beatPos % (beatIntervalSamples ~/ 4)) / (sampleRate * 0.08),
+        );
         synthLead = math.sin(2.0 * math.pi * noteFreq * t) * leadEnv * 0.25;
       }
 
-      final mixed = (kickSignal + subBassSignal + hatSignal + synthLead).clamp(-1.0, 1.0);
+      final mixed = (kickSignal + subBassSignal + hatSignal + synthLead).clamp(
+        -1.0,
+        1.0,
+      );
       final sampleInt16 = (mixed * 32767.0).round().clamp(-32768, 32767);
       pcmBytes.setInt16(i * 2, sampleInt16, Endian.little);
     }
@@ -212,7 +236,11 @@ class DjDeckAudioService implements IDjDeckAudioPlayer {
 
     final result = Uint8List(header.length + pcmBytes.lengthInBytes);
     result.setRange(0, header.length, header);
-    result.setRange(header.length, result.length, pcmBytes.buffer.asUint8List());
+    result.setRange(
+      header.length,
+      result.length,
+      pcmBytes.buffer.asUint8List(),
+    );
     return result;
   }
 }

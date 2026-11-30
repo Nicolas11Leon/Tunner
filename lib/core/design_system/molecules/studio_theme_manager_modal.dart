@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../atoms/studio_text_controller_scope.dart';
@@ -11,17 +13,15 @@ import '../studio_theme_provider.dart';
 class StudioThemeManagerModal extends StatelessWidget {
   final StudioThemeCatalogService catalogService;
 
-  const StudioThemeManagerModal({
-    super.key,
-    required this.catalogService,
-  });
+  const StudioThemeManagerModal({super.key, required this.catalogService});
 
   static Future<void> show(
     BuildContext context, {
     StudioThemeCatalogService? catalogService,
   }) {
     final controller = StudioThemeScope.controllerOf(context);
-    final service = catalogService ?? StudioThemeCatalogService(controller: controller);
+    final service =
+        catalogService ?? StudioThemeCatalogService(controller: controller);
 
     return showDialog<void>(
       context: context,
@@ -43,7 +43,10 @@ class StudioThemeManagerModal extends StatelessWidget {
           backgroundColor: tokens.canvasBackground,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(tokens.radiusMedium * 2),
-            side: BorderSide(color: tokens.borderHairline, width: tokens.borderWidth),
+            side: BorderSide(
+              color: tokens.borderHairline,
+              width: tokens.borderWidth,
+            ),
           ),
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 620, maxHeight: 680),
@@ -59,10 +62,19 @@ class StudioThemeManagerModal extends StatelessWidget {
                         padding: const EdgeInsets.all(8),
                         decoration: BoxDecoration(
                           color: tokens.accentPrimary.withValues(alpha: 0.15),
-                          borderRadius: BorderRadius.circular(tokens.radiusSmall),
-                          border: Border.all(color: tokens.accentPrimary, width: tokens.borderWidth),
+                          borderRadius: BorderRadius.circular(
+                            tokens.radiusSmall,
+                          ),
+                          border: Border.all(
+                            color: tokens.accentPrimary,
+                            width: tokens.borderWidth,
+                          ),
                         ),
-                        child: Icon(Icons.palette, color: tokens.accentPrimary, size: 18),
+                        child: Icon(
+                          Icons.palette,
+                          color: tokens.accentPrimary,
+                          size: 18,
+                        ),
                       ),
                       const SizedBox(width: 12),
                       Expanded(
@@ -89,7 +101,11 @@ class StudioThemeManagerModal extends StatelessWidget {
                         ),
                       ),
                       IconButton(
-                        icon: Icon(Icons.close, color: tokens.textSecondary, size: 18),
+                        icon: Icon(
+                          Icons.close,
+                          color: tokens.textSecondary,
+                          size: 18,
+                        ),
                         onPressed: () => Navigator.of(context).pop(),
                       ),
                     ],
@@ -102,12 +118,18 @@ class StudioThemeManagerModal extends StatelessWidget {
                   Expanded(
                     child: ListView.separated(
                       itemCount: skins.length,
-                      separatorBuilder: (context, index) => const SizedBox(height: 10),
+                      separatorBuilder: (context, index) =>
+                          const SizedBox(height: 10),
                       itemBuilder: (ctx, index) {
                         final skin = skins[index];
                         final isSelected = activeSkin.id == skin.id;
 
-                        return _buildSkinCard(context, skin, isSelected, tokens);
+                        return _buildSkinCard(
+                          context,
+                          skin,
+                          isSelected,
+                          tokens,
+                        );
                       },
                     ),
                   ),
@@ -122,12 +144,21 @@ class StudioThemeManagerModal extends StatelessWidget {
                       // Botón Importar .tntheme
                       OutlinedButton.icon(
                         key: const Key('btn_import_theme'),
-                        icon: const Icon(Icons.file_download_outlined, size: 14),
-                        label: const Text('Importar .tntheme', style: TextStyle(fontSize: 11)),
+                        icon: const Icon(
+                          Icons.file_download_outlined,
+                          size: 14,
+                        ),
+                        label: const Text(
+                          'Importar .tntheme',
+                          style: TextStyle(fontSize: 11),
+                        ),
                         style: OutlinedButton.styleFrom(
                           foregroundColor: tokens.textPrimary,
                           side: BorderSide(color: tokens.borderHairline),
-                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 8,
+                          ),
                         ),
                         onPressed: () => _showImportDialog(context, tokens),
                       ),
@@ -137,18 +168,32 @@ class StudioThemeManagerModal extends StatelessWidget {
                       OutlinedButton.icon(
                         key: const Key('btn_export_theme'),
                         icon: const Icon(Icons.file_upload_outlined, size: 14),
-                        label: const Text('Exportar Activa', style: TextStyle(fontSize: 11)),
+                        label: const Text(
+                          'Exportar Activa',
+                          style: TextStyle(fontSize: 11),
+                        ),
                         style: OutlinedButton.styleFrom(
                           foregroundColor: tokens.accentPrimary,
-                          side: BorderSide(color: tokens.accentPrimary.withValues(alpha: 0.5)),
-                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                          side: BorderSide(
+                            color: tokens.accentPrimary.withValues(alpha: 0.5),
+                          ),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 8,
+                          ),
                         ),
                         onPressed: () {
-                          final json = catalogService.exportThemeToJson(activeSkin.id);
-                          Clipboard.setData(ClipboardData(text: json));
+                          final json = catalogService.exportThemeToJson(
+                            activeSkin.id,
+                          );
+                          unawaited(
+                            Clipboard.setData(ClipboardData(text: json)),
+                          );
                           ScaffoldMessenger.of(context).showSnackBar(
                             SnackBar(
-                              content: Text('Estética "${activeSkin.name}" copiada al portapapeles en formato .tntheme JSON.'),
+                              content: Text(
+                                'Estética "${activeSkin.name}" copiada al portapapeles en formato .tntheme JSON.',
+                              ),
                               backgroundColor: tokens.accentSuccess,
                               duration: const Duration(seconds: 3),
                             ),
@@ -162,10 +207,19 @@ class StudioThemeManagerModal extends StatelessWidget {
                         style: ElevatedButton.styleFrom(
                           backgroundColor: tokens.elevatedSurface,
                           foregroundColor: tokens.textPrimary,
-                          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 10,
+                          ),
                         ),
                         onPressed: () => Navigator.of(context).pop(),
-                        child: const Text('Cerrar', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
+                        child: const Text(
+                          'Cerrar',
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
                       ),
                     ],
                   ),
@@ -237,7 +291,9 @@ class StudioThemeManagerModal extends StatelessWidget {
                       Text(
                         skin.name,
                         style: TextStyle(
-                          color: isSelected ? tokens.accentPrimary : tokens.textPrimary,
+                          color: isSelected
+                              ? tokens.accentPrimary
+                              : tokens.textPrimary,
                           fontSize: 12.5,
                           fontWeight: FontWeight.bold,
                         ),
@@ -245,7 +301,10 @@ class StudioThemeManagerModal extends StatelessWidget {
                       if (isSelected) ...[
                         const SizedBox(width: 6),
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 5,
+                            vertical: 1.5,
+                          ),
                           decoration: BoxDecoration(
                             color: tokens.accentPrimary.withValues(alpha: 0.2),
                             borderRadius: BorderRadius.circular(3),
@@ -272,7 +331,11 @@ class StudioThemeManagerModal extends StatelessWidget {
                   const SizedBox(height: 2),
                   Text(
                     'Por: ${skin.author}',
-                    style: TextStyle(color: tokens.textMuted, fontSize: 8.5, fontStyle: FontStyle.italic),
+                    style: TextStyle(
+                      color: tokens.textMuted,
+                      fontSize: 8.5,
+                      fontStyle: FontStyle.italic,
+                    ),
                   ),
                 ],
               ),
@@ -282,15 +345,25 @@ class StudioThemeManagerModal extends StatelessWidget {
             // Botón Seleccionar
             ElevatedButton(
               style: ElevatedButton.styleFrom(
-                backgroundColor: isSelected ? tokens.accentPrimary : tokens.inputSurface,
-                foregroundColor: isSelected ? tokens.textOnAccent : tokens.textPrimary,
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                backgroundColor: isSelected
+                    ? tokens.accentPrimary
+                    : tokens.inputSurface,
+                foregroundColor: isSelected
+                    ? tokens.textOnAccent
+                    : tokens.textPrimary,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 8,
+                ),
                 minimumSize: Size.zero,
               ),
               onPressed: () => catalogService.selectSkin(skin.id),
               child: Text(
                 isSelected ? 'Seleccionada' : 'Aplicar',
-                style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.bold),
+                style: const TextStyle(
+                  fontSize: 10.5,
+                  fontWeight: FontWeight.bold,
+                ),
               ),
             ),
           ],
@@ -315,85 +388,109 @@ class StudioThemeManagerModal extends StatelessWidget {
   }
 
   void _showImportDialog(BuildContext context, StudioDesignTokens tokens) {
-    showDialog<void>(
-      context: context,
-      builder: (ctx) => StudioTextControllerScope(
-        builder: (ctx, controller) => Dialog(
-        backgroundColor: tokens.canvasBackground,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(tokens.radiusMedium),
-          side: BorderSide(color: tokens.borderHairline),
-        ),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 450),
-          child: Padding(
-            padding: const EdgeInsets.all(18.0),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'IMPORTAR ESTÉTICA (.TNTHEME)',
-                  style: TextStyle(color: tokens.textPrimary, fontSize: 13, fontWeight: FontWeight.bold),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  'Pega el contenido JSON del archivo .tntheme descargado:',
-                  style: TextStyle(color: tokens.textSecondary, fontSize: 11),
-                ),
-                const SizedBox(height: 10),
-                TextField(
-                  controller: controller,
-                  maxLines: 6,
-                  style: const TextStyle(fontSize: 11, fontFamily: 'monospace'),
-                  decoration: InputDecoration(
-                    hintText: '{\n  "format": "tunner_theme_package",\n  "name": "Mi Skin", ...\n}',
-                    filled: true,
-                    fillColor: tokens.inputSurface,
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(6)),
-                  ),
-                ),
-                const SizedBox(height: 14),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.end,
+    unawaited(
+      showDialog<void>(
+        context: context,
+        builder: (ctx) => StudioTextControllerScope(
+          builder: (ctx, controller) => Dialog(
+            backgroundColor: tokens.canvasBackground,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(tokens.radiusMedium),
+              side: BorderSide(color: tokens.borderHairline),
+            ),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 450),
+              child: Padding(
+                padding: const EdgeInsets.all(18.0),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    TextButton(
-                      onPressed: () => Navigator.of(ctx).pop(),
-                      child: Text('Cancelar', style: TextStyle(color: tokens.textMuted)),
+                    Text(
+                      'IMPORTAR ESTÉTICA (.TNTHEME)',
+                      style: TextStyle(
+                        color: tokens.textPrimary,
+                        fontSize: 13,
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
-                    const SizedBox(width: 8),
-                    ElevatedButton(
-                      style: ElevatedButton.styleFrom(backgroundColor: tokens.accentPrimary, foregroundColor: tokens.textOnAccent),
-                      onPressed: () {
-                        final text = controller.text.trim();
-                        if (text.isNotEmpty) {
-                          try {
-                            final imported = catalogService.importThemeFromJson(text);
-                            Navigator.of(ctx).pop();
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                content: Text('Estética "${imported.name}" importada y aplicada.'),
-                                backgroundColor: tokens.accentSuccess,
-                              ),
-                            );
-                          } catch (e) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                content: Text('Error al importar tema: $e'),
-                                backgroundColor: tokens.accentDanger,
-                              ),
-                            );
-                          }
-                        }
-                      },
-                      child: const Text('Importar'),
+                    const SizedBox(height: 8),
+                    Text(
+                      'Pega el contenido JSON del archivo .tntheme descargado:',
+                      style: TextStyle(
+                        color: tokens.textSecondary,
+                        fontSize: 11,
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    TextField(
+                      controller: controller,
+                      maxLines: 6,
+                      style: const TextStyle(
+                        fontSize: 11,
+                        fontFamily: 'monospace',
+                      ),
+                      decoration: InputDecoration(
+                        hintText:
+                            '{\n  "format": "tunner_theme_package",\n  "name": "Mi Skin", ...\n}',
+                        filled: true,
+                        fillColor: tokens.inputSurface,
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.end,
+                      children: [
+                        TextButton(
+                          onPressed: () => Navigator.of(ctx).pop(),
+                          child: Text(
+                            'Cancelar',
+                            style: TextStyle(color: tokens.textMuted),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        ElevatedButton(
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: tokens.accentPrimary,
+                            foregroundColor: tokens.textOnAccent,
+                          ),
+                          onPressed: () {
+                            final text = controller.text.trim();
+                            if (text.isNotEmpty) {
+                              try {
+                                final imported = catalogService
+                                    .importThemeFromJson(text);
+                                Navigator.of(ctx).pop();
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    content: Text(
+                                      'Estética "${imported.name}" importada y aplicada.',
+                                    ),
+                                    backgroundColor: tokens.accentSuccess,
+                                  ),
+                                );
+                              } catch (e) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    content: Text('Error al importar tema: $e'),
+                                    backgroundColor: tokens.accentDanger,
+                                  ),
+                                );
+                              }
+                            }
+                          },
+                          child: const Text('Importar'),
+                        ),
+                      ],
                     ),
                   ],
                 ),
-              ],
+              ),
             ),
           ),
-        ),
         ),
       ),
     );

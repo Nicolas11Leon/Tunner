@@ -17,9 +17,29 @@ class StudioOsAudioKernel {
   Future<void> Function(double bpm)? onTempoChanged;
   Future<void> Function(String channel)? onChannelDeclared;
   Future<void> Function(String source, String destination)? onConnectionChanged;
-  Future<void> Function(String target, String parameter, dynamic value, String? unit)? onParameterChanged;
-  Future<void> Function(String pitch, double frequencyHz, int midiNote, String durationFraction, double velocity)? onNoteTriggered;
-  Future<void> Function(List<String> pitches, List<double> frequenciesHz, List<int> midiNotes, String durationFraction, double velocity)? onChordTriggered;
+  Future<void> Function(
+    String target,
+    String parameter,
+    dynamic value,
+    String? unit,
+  )?
+  onParameterChanged;
+  Future<void> Function(
+    String pitch,
+    double frequencyHz,
+    int midiNote,
+    String durationFraction,
+    double velocity,
+  )?
+  onNoteTriggered;
+  Future<void> Function(
+    List<String> pitches,
+    List<double> frequenciesHz,
+    List<int> midiNotes,
+    String durationFraction,
+    double velocity,
+  )?
+  onChordTriggered;
   Future<void> Function(String durationFraction)? onRestTriggered;
   Future<void> Function(StudioOsNoteEvent event)? onScheduledNoteTriggered;
   Future<void> Function(StudioOsChordEvent event)? onScheduledChordTriggered;
@@ -141,7 +161,13 @@ class StudioOsAudioKernel {
       await onScheduledNoteTriggered!(event);
     }
     if (onNoteTriggered != null) {
-      await onNoteTriggered!(pitch, frequencyHz, midiNote, durationFraction, velocity);
+      await onNoteTriggered!(
+        pitch,
+        frequencyHz,
+        midiNote,
+        durationFraction,
+        velocity,
+      );
     }
   }
 
@@ -170,7 +196,13 @@ class StudioOsAudioKernel {
       await onScheduledChordTriggered!(event);
     }
     if (onChordTriggered != null) {
-      await onChordTriggered!(pitches, frequenciesHz, midiNotes, durationFraction, velocity);
+      await onChordTriggered!(
+        pitches,
+        frequenciesHz,
+        midiNotes,
+        durationFraction,
+        velocity,
+      );
     }
   }
 
@@ -214,6 +246,6 @@ class StudioOsAudioKernel {
 
   /// Cierra el stream controller para evitar fugas de memoria.
   void dispose() {
-    _eventController.close();
+    unawaited(_eventController.close());
   }
 }

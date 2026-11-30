@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tunner/core/theme/tunner_theme.dart';
@@ -13,9 +15,9 @@ void main() {
       () {
         final pkg =
             AlgorithmicExerciseGenerator.generateRemedialDrillFromCriticalNotes(
-          criticalNotes: const ['Fa#4', 'Do#5'],
-          bpm: 92,
-        );
+              criticalNotes: const ['Fa#4', 'Do#5'],
+              bpm: 92,
+            );
 
         expect(pkg.title, equals('Estudio Correctivo: Fa#4, Do#5'));
         expect(pkg.defaultBpm, equals(92));
@@ -38,8 +40,8 @@ void main() {
       () {
         final normalizedPkg =
             AlgorithmicExerciseGenerator.generateRemedialDrillFromCriticalNotes(
-          criticalNotes: const ['Fa#'],
-        );
+              criticalNotes: const ['Fa#'],
+            );
         final normalizedNames = normalizedPkg.score.measures
             .expand((m) => m.notes)
             .map((n) => n.noteName)
@@ -49,8 +51,8 @@ void main() {
 
         final fallbackPkg =
             AlgorithmicExerciseGenerator.generateRemedialDrillFromCriticalNotes(
-          criticalNotes: const [],
-        );
+              criticalNotes: const [],
+            );
         final fallbackNames = fallbackPkg.score.measures
             .expand((m) => m.notes)
             .map((n) => n.noteName)
@@ -93,17 +95,19 @@ void main() {
                 builder: (context) => Center(
                   child: ElevatedButton(
                     onPressed: () {
-                      PracticeReportModal.show(
-                        context: context,
-                        report: report,
-                        palette: TunnerThemePalette.obsidianStudio,
-                        onRetry: () {},
-                        onLoadRemedialDrill: (pkg) {
-                          loadedDrill = pkg;
-                        },
-                        onLockDroneToCriticalNote: (note) {
-                          lockedDroneNote = note;
-                        },
+                      unawaited(
+                        PracticeReportModal.show(
+                          context: context,
+                          report: report,
+                          palette: TunnerThemePalette.obsidianStudio,
+                          onRetry: () {},
+                          onLoadRemedialDrill: (pkg) {
+                            loadedDrill = pkg;
+                          },
+                          onLockDroneToCriticalNote: (note) {
+                            lockedDroneNote = note;
+                          },
+                        ),
                       );
                     },
                     child: const Text('Abrir Reporte'),
@@ -117,14 +121,19 @@ void main() {
         await tester.tap(find.text('Abrir Reporte'));
         await tester.pumpAndSettle();
 
-        final drillBtnFinder =
-            find.byKey(const Key('btn_generate_remedial_drill_from_report'));
-        final droneBtnFinder =
-            find.byKey(const Key('btn_lock_drone_on_first_critical_note'));
+        final drillBtnFinder = find.byKey(
+          const Key('btn_generate_remedial_drill_from_report'),
+        );
+        final droneBtnFinder = find.byKey(
+          const Key('btn_lock_drone_on_first_critical_note'),
+        );
 
         expect(drillBtnFinder, findsOneWidget);
         expect(droneBtnFinder, findsOneWidget);
-        expect(find.text('Generar Estudio sobre Notas Críticas'), findsOneWidget);
+        expect(
+          find.text('Generar Estudio sobre Notas Críticas'),
+          findsOneWidget,
+        );
         expect(find.text('Fijar Dron en Fa#4'), findsOneWidget);
 
         await tester.ensureVisible(droneBtnFinder);

@@ -79,6 +79,6 @@ class DjGamepadInputService {
 
   /// Disposes internal streams.
   void dispose() {
-    _inputEventStreamController.close();
+    unawaited(_inputEventStreamController.close());
   }
 }

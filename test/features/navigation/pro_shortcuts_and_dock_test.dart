@@ -22,7 +22,7 @@ class _FakePitchService extends IPitchDetectorService {
 
 class _FakeMetronomeService implements IMetronomeService {
   @override
-  Function(int)? onSubTick;
+  void Function(int)? onSubTick;
   @override
   Future<void> start(int bpm, {int ticksPerMeasure = 16}) async {}
   @override
@@ -78,13 +78,17 @@ class _FakePersistenceService implements ILocalPersistenceService {
   Future<void> saveSettings(AppUserSettingsEntity settings) async {
     savedSettings = settings;
   }
+
   @override
   Future<void> clearSettings() async {
     savedSettings = null;
   }
 }
 
-Widget createTestApp({required TunerViewModel viewModel, int initialIndex = 0}) {
+Widget createTestApp({
+  required TunerViewModel viewModel,
+  int initialIndex = 0,
+}) {
   return MaterialApp(
     home: ChangeNotifierProvider<TunerViewModel>.value(
       value: viewModel,
@@ -113,20 +117,31 @@ void main() {
   });
 
   group('Quick Action Dock & Pro Shortcuts UI Tests', () {
-    testWidgets('Renders QuickActionDockWidget with play, rec, tap and spotlight buttons', (tester) async {
-      await tester.binding.setSurfaceSize(const Size(800, 1000));
-      await tester.pumpWidget(createTestApp(viewModel: viewModel));
-      await tester.pump();
+    testWidgets(
+      'Renders QuickActionDockWidget with play, rec, tap and spotlight buttons',
+      (tester) async {
+        await tester.binding.setSurfaceSize(const Size(800, 1000));
+        await tester.pumpWidget(createTestApp(viewModel: viewModel));
+        await tester.pump();
 
-      expect(find.byType(QuickActionDockWidget), findsOneWidget);
-      expect(find.byKey(const Key('quick_dock_play_btn')), findsOneWidget);
-      expect(find.byKey(const Key('quick_dock_rec_btn')), findsOneWidget);
-      expect(find.byKey(const Key('quick_dock_tap_btn')), findsOneWidget);
-      expect(find.byKey(const Key('quick_dock_command_palette_btn')), findsOneWidget);
-      expect(find.byKey(const Key('quick_dock_shortcuts_btn')), findsOneWidget);
-    });
+        expect(find.byType(QuickActionDockWidget), findsOneWidget);
+        expect(find.byKey(const Key('quick_dock_play_btn')), findsOneWidget);
+        expect(find.byKey(const Key('quick_dock_rec_btn')), findsOneWidget);
+        expect(find.byKey(const Key('quick_dock_tap_btn')), findsOneWidget);
+        expect(
+          find.byKey(const Key('quick_dock_command_palette_btn')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const Key('quick_dock_shortcuts_btn')),
+          findsOneWidget,
+        );
+      },
+    );
 
-    testWidgets('Tapping play button in dock toggles metronome state', (tester) async {
+    testWidgets('Tapping play button in dock toggles metronome state', (
+      tester,
+    ) async {
       await tester.binding.setSurfaceSize(const Size(800, 1000));
       await tester.pumpWidget(createTestApp(viewModel: viewModel));
       await tester.pump();
@@ -144,7 +159,9 @@ void main() {
       expect(viewModel.isMetronomeActive, isFalse);
     });
 
-    testWidgets('Tapping tap tempo button in dock calculates new BPM', (tester) async {
+    testWidgets('Tapping tap tempo button in dock calculates new BPM', (
+      tester,
+    ) async {
       await tester.binding.setSurfaceSize(const Size(800, 1000));
       await tester.pumpWidget(createTestApp(viewModel: viewModel));
       await tester.pump();
@@ -157,26 +174,34 @@ void main() {
       expect(viewModel.bpm, greaterThan(0));
     });
 
-    testWidgets('Collapsing dock displays expand mini-FAB and restores dock on tap', (tester) async {
-      await tester.binding.setSurfaceSize(const Size(800, 1000));
-      await tester.pumpWidget(createTestApp(viewModel: viewModel));
-      await tester.pump();
+    testWidgets(
+      'Collapsing dock displays expand mini-FAB and restores dock on tap',
+      (tester) async {
+        await tester.binding.setSurfaceSize(const Size(800, 1000));
+        await tester.pumpWidget(createTestApp(viewModel: viewModel));
+        await tester.pump();
 
-      expect(find.byKey(const Key('quick_dock_collapse_btn')), findsOneWidget);
+        expect(
+          find.byKey(const Key('quick_dock_collapse_btn')),
+          findsOneWidget,
+        );
 
-      await tester.tap(find.byKey(const Key('quick_dock_collapse_btn')));
-      await tester.pump();
+        await tester.tap(find.byKey(const Key('quick_dock_collapse_btn')));
+        await tester.pump();
 
-      expect(find.byKey(const Key('quick_dock_collapse_btn')), findsNothing);
-      expect(find.byKey(const Key('quick_dock_expand_btn')), findsOneWidget);
+        expect(find.byKey(const Key('quick_dock_collapse_btn')), findsNothing);
+        expect(find.byKey(const Key('quick_dock_expand_btn')), findsOneWidget);
 
-      await tester.tap(find.byKey(const Key('quick_dock_expand_btn')));
-      await tester.pump();
+        await tester.tap(find.byKey(const Key('quick_dock_expand_btn')));
+        await tester.pump();
 
-      expect(find.byKey(const Key('quick_dock_play_btn')), findsOneWidget);
-    });
+        expect(find.byKey(const Key('quick_dock_play_btn')), findsOneWidget);
+      },
+    );
 
-    testWidgets('Tapping command palette button opens ProCommandPaletteModal', (tester) async {
+    testWidgets('Tapping command palette button opens ProCommandPaletteModal', (
+      tester,
+    ) async {
       await tester.binding.setSurfaceSize(const Size(800, 1000));
       await tester.pumpWidget(createTestApp(viewModel: viewModel));
       await tester.pump();
@@ -185,25 +210,37 @@ void main() {
       await tester.pump(const Duration(milliseconds: 100));
 
       expect(find.byType(ProCommandPaletteModal), findsOneWidget);
-      expect(find.byKey(const Key('command_palette_search_input')), findsOneWidget);
+      expect(
+        find.byKey(const Key('command_palette_search_input')),
+        findsOneWidget,
+      );
 
       // Filtrar comandos
-      await tester.enterText(find.byKey(const Key('command_palette_search_input')), 'Afinador');
+      await tester.enterText(
+        find.byKey(const Key('command_palette_search_input')),
+        'Afinador',
+      );
       await tester.pump(const Duration(milliseconds: 100));
 
       expect(find.byKey(const Key('command_item_tab_tuner')), findsOneWidget);
     });
 
-    testWidgets('Tapping keyboard shortcuts button opens KeyboardShortcutsCheatSheetModal', (tester) async {
-      await tester.binding.setSurfaceSize(const Size(800, 1000));
-      await tester.pumpWidget(createTestApp(viewModel: viewModel));
-      await tester.pump();
+    testWidgets(
+      'Tapping keyboard shortcuts button opens KeyboardShortcutsCheatSheetModal',
+      (tester) async {
+        await tester.binding.setSurfaceSize(const Size(800, 1000));
+        await tester.pumpWidget(createTestApp(viewModel: viewModel));
+        await tester.pump();
 
-      await tester.tap(find.byKey(const Key('quick_dock_shortcuts_btn')));
-      await tester.pump(const Duration(milliseconds: 100));
+        await tester.tap(find.byKey(const Key('quick_dock_shortcuts_btn')));
+        await tester.pump(const Duration(milliseconds: 100));
 
-      expect(find.byType(KeyboardShortcutsCheatSheetModal), findsOneWidget);
-      expect(find.text('Matriz de Atajos de Grado Profesional'), findsOneWidget);
-    });
+        expect(find.byType(KeyboardShortcutsCheatSheetModal), findsOneWidget);
+        expect(
+          find.text('Matriz de Atajos de Grado Profesional'),
+          findsOneWidget,
+        );
+      },
+    );
   });
 }

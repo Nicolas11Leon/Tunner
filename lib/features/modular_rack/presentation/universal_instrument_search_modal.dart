@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'modular_rack_viewmodel.dart';
 import '../../instrument/domain/universal_instrument_definition.dart';
@@ -11,22 +13,26 @@ class UniversalInstrumentSearchModal extends StatefulWidget {
   const UniversalInstrumentSearchModal({super.key, required this.viewModel});
 
   static void show(BuildContext context, ModularRackViewModel viewModel) {
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: const Color(0xFF0F172A),
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+    unawaited(
+      showModalBottomSheet<void>(
+        context: context,
+        isScrollControlled: true,
+        backgroundColor: const Color(0xFF0F172A),
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        ),
+        builder: (_) => UniversalInstrumentSearchModal(viewModel: viewModel),
       ),
-      builder: (_) => UniversalInstrumentSearchModal(viewModel: viewModel),
     );
   }
 
   @override
-  State<UniversalInstrumentSearchModal> createState() => _UniversalInstrumentSearchModalState();
+  State<UniversalInstrumentSearchModal> createState() =>
+      _UniversalInstrumentSearchModalState();
 }
 
-class _UniversalInstrumentSearchModalState extends State<UniversalInstrumentSearchModal> {
+class _UniversalInstrumentSearchModalState
+    extends State<UniversalInstrumentSearchModal> {
   final TextEditingController _searchController = TextEditingController();
   String _searchQuery = '';
   HornbostelSachsCategory? _selectedCategory;
@@ -102,10 +108,18 @@ class _UniversalInstrumentSearchModalState extends State<UniversalInstrumentSear
             decoration: InputDecoration(
               hintText: 'Buscar (ej: saxo, guitarra, marimba, congas, C4)...',
               hintStyle: const TextStyle(color: Colors.white38),
-              prefixIcon: const Icon(Icons.search, color: Colors.white54, size: 20),
+              prefixIcon: const Icon(
+                Icons.search,
+                color: Colors.white54,
+                size: 20,
+              ),
               suffixIcon: _searchQuery.isNotEmpty
                   ? IconButton(
-                      icon: const Icon(Icons.clear, color: Colors.white54, size: 18),
+                      icon: const Icon(
+                        Icons.clear,
+                        color: Colors.white54,
+                        size: 18,
+                      ),
                       onPressed: () {
                         _searchController.clear();
                         setState(() => _searchQuery = '');
@@ -114,7 +128,10 @@ class _UniversalInstrumentSearchModalState extends State<UniversalInstrumentSear
                   : null,
               filled: true,
               fillColor: Colors.white.withValues(alpha: 0.06),
-              contentPadding: const EdgeInsets.symmetric(vertical: 10, horizontal: 16),
+              contentPadding: const EdgeInsets.symmetric(
+                vertical: 10,
+                horizontal: 16,
+              ),
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(12),
                 borderSide: BorderSide.none,
@@ -135,7 +152,9 @@ class _UniversalInstrumentSearchModalState extends State<UniversalInstrumentSear
                   onSelected: (_) => setState(() => _selectedCategory = null),
                   selectedColor: const Color(0xFF38BDF8),
                   labelStyle: TextStyle(
-                    color: _selectedCategory == null ? Colors.black : Colors.white,
+                    color: _selectedCategory == null
+                        ? Colors.black
+                        : Colors.white,
                     fontSize: 11,
                   ),
                 ),
@@ -147,7 +166,9 @@ class _UniversalInstrumentSearchModalState extends State<UniversalInstrumentSear
                     child: FilterChip(
                       label: Text(cat.displayName.split('(').first.trim()),
                       selected: isSelected,
-                      onSelected: (_) => setState(() => _selectedCategory = isSelected ? null : cat),
+                      onSelected: (_) => setState(
+                        () => _selectedCategory = isSelected ? null : cat,
+                      ),
                       selectedColor: const Color(0xFF38BDF8),
                       labelStyle: TextStyle(
                         color: isSelected ? Colors.black : Colors.white,
@@ -167,7 +188,8 @@ class _UniversalInstrumentSearchModalState extends State<UniversalInstrumentSear
               itemCount: results.length,
               itemBuilder: (context, index) {
                 final inst = results[index];
-                final isCurrent = viewModel.activeInstrument.universalId == inst.universalId;
+                final isCurrent =
+                    viewModel.activeInstrument.universalId == inst.universalId;
                 final primaryColor = inst.visualProfile.primaryAccentColor;
 
                 return Padding(
@@ -184,56 +206,76 @@ class _UniversalInstrumentSearchModalState extends State<UniversalInstrumentSear
                       ),
                     ),
                     child: ListTile(
-                    leading: Container(
-                      width: 44,
-                      height: 44,
-                      decoration: BoxDecoration(
-                        color: inst.visualProfile.surfaceColor,
-                        borderRadius: BorderRadius.circular(10),
-                        border: Border.all(color: primaryColor.withValues(alpha: 0.4)),
-                      ),
-                      alignment: Alignment.center,
-                      child: Text(inst.visualProfile.smuflGlyph, style: const TextStyle(fontSize: 22)),
-                    ),
-                    title: Text(
-                      inst.displayName,
-                      style: TextStyle(
-                        color: isCurrent ? primaryColor : Colors.white,
-                        fontSize: 13,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    subtitle: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const SizedBox(height: 2),
-                        Text(
-                          inst.universalId,
-                          style: const TextStyle(color: Colors.white38, fontSize: 10, fontFamily: 'monospace'),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          '${inst.subfamily.displayName} • ${inst.isTransposing ? "Transposición: ${inst.transpositionSemitones} sem" : "Do Concierto"} • ${inst.acousticRange.minFrequencyHz.toStringAsFixed(1)} - ${inst.acousticRange.maxFrequencyHz.toStringAsFixed(1)} Hz',
-                          style: const TextStyle(color: Colors.white54, fontSize: 10),
-                        ),
-                      ],
-                    ),
-                    trailing: isCurrent
-                        ? Icon(Icons.check_circle, color: primaryColor, size: 22)
-                        : IconButton(
-                            icon: const Icon(Icons.arrow_forward_ios, color: Colors.white38, size: 14),
-                            onPressed: () {
-                              viewModel.selectInstrument(inst);
-                              Navigator.pop(context);
-                            },
+                      leading: Container(
+                        width: 44,
+                        height: 44,
+                        decoration: BoxDecoration(
+                          color: inst.visualProfile.surfaceColor,
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(
+                            color: primaryColor.withValues(alpha: 0.4),
                           ),
-                    onTap: () {
-                      viewModel.selectInstrument(inst);
-                      Navigator.pop(context);
-                    },
+                        ),
+                        alignment: Alignment.center,
+                        child: Text(
+                          inst.visualProfile.smuflGlyph,
+                          style: const TextStyle(fontSize: 22),
+                        ),
+                      ),
+                      title: Text(
+                        inst.displayName,
+                        style: TextStyle(
+                          color: isCurrent ? primaryColor : Colors.white,
+                          fontSize: 13,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      subtitle: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const SizedBox(height: 2),
+                          Text(
+                            inst.universalId,
+                            style: const TextStyle(
+                              color: Colors.white38,
+                              fontSize: 10,
+                              fontFamily: 'monospace',
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            '${inst.subfamily.displayName} • ${inst.isTransposing ? "Transposición: ${inst.transpositionSemitones} sem" : "Do Concierto"} • ${inst.acousticRange.minFrequencyHz.toStringAsFixed(1)} - ${inst.acousticRange.maxFrequencyHz.toStringAsFixed(1)} Hz',
+                            style: const TextStyle(
+                              color: Colors.white54,
+                              fontSize: 10,
+                            ),
+                          ),
+                        ],
+                      ),
+                      trailing: isCurrent
+                          ? Icon(
+                              Icons.check_circle,
+                              color: primaryColor,
+                              size: 22,
+                            )
+                          : IconButton(
+                              icon: const Icon(
+                                Icons.arrow_forward_ios,
+                                color: Colors.white38,
+                                size: 14,
+                              ),
+                              onPressed: () {
+                                viewModel.selectInstrument(inst);
+                                Navigator.pop(context);
+                              },
+                            ),
+                      onTap: () {
+                        viewModel.selectInstrument(inst);
+                        Navigator.pop(context);
+                      },
+                    ),
                   ),
-                ),
-              );
+                );
               },
             ),
           ),

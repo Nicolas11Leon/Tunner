@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -13,13 +14,10 @@ import 'theme_editor_dialog.dart';
 class ThemeCustomizationModal extends StatelessWidget {
   final TunerViewModel viewModel;
 
-  const ThemeCustomizationModal({
-    super.key,
-    required this.viewModel,
-  });
+  const ThemeCustomizationModal({super.key, required this.viewModel});
 
-  static void show(BuildContext context, TunerViewModel viewModel) {
-    showModalBottomSheet(
+  static Future<void> show(BuildContext context, TunerViewModel viewModel) {
+    return showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       backgroundColor: viewModel.currentPalette.cardBackground,
@@ -31,172 +29,204 @@ class ThemeCustomizationModal extends StatelessWidget {
   }
 
   void _showExportJsonDialog(BuildContext context, TunnerThemePalette palette) {
-    final jsonStr = const JsonEncoder.withIndent('  ').convert(palette.toJson());
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: palette.cardBackground,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(20),
-          side: BorderSide(color: palette.surfaceBorderColor),
-        ),
-        title: Row(
-          children: [
-            Icon(Icons.code, color: palette.primaryAccent),
-            const SizedBox(width: 8),
-            Text(
-              "Exportar Tema (JSON)",
-              style: TextStyle(color: palette.textColor, fontSize: 16, fontWeight: FontWeight.bold),
-            ),
-          ],
-        ),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              "Copia esta configuración JSON para respaldar tu estética o compartirla con otros músicos:",
-              style: TextStyle(color: palette.textMutedColor, fontSize: 12),
-            ),
-            const SizedBox(height: 12),
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: palette.staffBackground,
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: palette.surfaceBorderColor),
-              ),
-              child: SelectableText(
-                jsonStr,
+    final jsonStr = const JsonEncoder.withIndent(
+      '  ',
+    ).convert(palette.toJson());
+    unawaited(
+      showDialog<void>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          backgroundColor: palette.cardBackground,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20),
+            side: BorderSide(color: palette.surfaceBorderColor),
+          ),
+          title: Row(
+            children: [
+              Icon(Icons.code, color: palette.primaryAccent),
+              const SizedBox(width: 8),
+              Text(
+                "Exportar Tema (JSON)",
                 style: TextStyle(
-                  color: palette.primaryAccent,
-                  fontFamily: 'monospace',
-                  fontSize: 10.5,
+                  color: palette.textColor,
+                  fontSize: 16,
+                  fontWeight: FontWeight.bold,
                 ),
               ),
+            ],
+          ),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                "Copia esta configuración JSON para respaldar tu estética o compartirla con otros músicos:",
+                style: TextStyle(color: palette.textMutedColor, fontSize: 12),
+              ),
+              const SizedBox(height: 12),
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: palette.staffBackground,
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: palette.surfaceBorderColor),
+                ),
+                child: SelectableText(
+                  jsonStr,
+                  style: TextStyle(
+                    color: palette.primaryAccent,
+                    fontFamily: 'monospace',
+                    fontSize: 10.5,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: Text(
+                "Cerrar",
+                style: TextStyle(color: palette.textMutedColor),
+              ),
+            ),
+            ElevatedButton.icon(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: palette.primaryAccent,
+                foregroundColor: palette.onPrimaryColor,
+              ),
+              icon: const Icon(Icons.copy, size: 16),
+              label: const Text("Copiar al Portapapeles"),
+              onPressed: () {
+                unawaited(Clipboard.setData(ClipboardData(text: jsonStr)));
+                Navigator.pop(ctx);
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    backgroundColor: palette.cardBackground,
+                    content: Text(
+                      "¡Configuración de '${palette.displayName}' copiada!",
+                      style: TextStyle(color: palette.primaryAccent),
+                    ),
+                    duration: const Duration(seconds: 2),
+                  ),
+                );
+              },
             ),
           ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: Text("Cerrar", style: TextStyle(color: palette.textMutedColor)),
-          ),
-          ElevatedButton.icon(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: palette.primaryAccent,
-              foregroundColor: palette.onPrimaryColor,
-            ),
-            icon: const Icon(Icons.copy, size: 16),
-            label: const Text("Copiar al Portapapeles"),
-            onPressed: () {
-              Clipboard.setData(ClipboardData(text: jsonStr));
-              Navigator.pop(ctx);
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  backgroundColor: palette.cardBackground,
-                  content: Text(
-                    "¡Configuración de '${palette.displayName}' copiada!",
-                    style: TextStyle(color: palette.primaryAccent),
-                  ),
-                  duration: const Duration(seconds: 2),
-                ),
-              );
-            },
-          ),
-        ],
       ),
     );
   }
 
   void _showImportJsonDialog(BuildContext context, TunnerThemePalette palette) {
-    showDialog(
-      context: context,
-      builder: (ctx) => StudioTextControllerScope(
-        builder: (ctx, textController) => AlertDialog(
-        backgroundColor: palette.cardBackground,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(20),
-          side: BorderSide(color: palette.surfaceBorderColor),
-        ),
-        title: Row(
-          children: [
-            Icon(Icons.file_download_outlined, color: palette.primaryAccent),
-            const SizedBox(width: 8),
-            Text(
-              "Importar Tema desde JSON",
-              style: TextStyle(color: palette.textColor, fontSize: 16, fontWeight: FontWeight.bold),
+    unawaited(
+      showDialog<void>(
+        context: context,
+        builder: (ctx) => StudioTextControllerScope(
+          builder: (ctx, textController) => AlertDialog(
+            backgroundColor: palette.cardBackground,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(20),
+              side: BorderSide(color: palette.surfaceBorderColor),
             ),
-          ],
-        ),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              "Pega aquí el texto JSON de cualquier paleta para cargarla instantáneamente:",
-              style: TextStyle(color: palette.textMutedColor, fontSize: 12),
+            title: Row(
+              children: [
+                Icon(
+                  Icons.file_download_outlined,
+                  color: palette.primaryAccent,
+                ),
+                const SizedBox(width: 8),
+                Text(
+                  "Importar Tema desde JSON",
+                  style: TextStyle(
+                    color: palette.textColor,
+                    fontSize: 16,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ],
             ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: textController,
-              maxLines: 6,
-              style: TextStyle(color: palette.textColor, fontSize: 12, fontFamily: 'monospace'),
-              decoration: InputDecoration(
-                hintText: '{\n  "displayName": "Mi Estética",\n  "primaryAccent": ...\n}',
-                hintStyle: TextStyle(color: palette.textMutedColor.withValues(alpha: 0.5)),
-                filled: true,
-                fillColor: palette.staffBackground,
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
-                enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(10),
-                  borderSide: BorderSide(color: palette.surfaceBorderColor),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  "Pega aquí el texto JSON de cualquier paleta para cargarla instantáneamente:",
+                  style: TextStyle(color: palette.textMutedColor, fontSize: 12),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: textController,
+                  maxLines: 6,
+                  style: TextStyle(
+                    color: palette.textColor,
+                    fontSize: 12,
+                    fontFamily: 'monospace',
+                  ),
+                  decoration: InputDecoration(
+                    hintText:
+                        '{\n  "displayName": "Mi Estética",\n  "primaryAccent": ...\n}',
+                    hintStyle: TextStyle(
+                      color: palette.textMutedColor.withValues(alpha: 0.5),
+                    ),
+                    filled: true,
+                    fillColor: palette.staffBackground,
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(10),
+                      borderSide: BorderSide(color: palette.surfaceBorderColor),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: Text(
+                  "Cancelar",
+                  style: TextStyle(color: palette.textMutedColor),
                 ),
               ),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: Text("Cancelar", style: TextStyle(color: palette.textMutedColor)),
+              ElevatedButton(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: palette.primaryAccent,
+                  foregroundColor: palette.onPrimaryColor,
+                ),
+                onPressed: () {
+                  final text = textController.text.trim();
+                  if (text.isNotEmpty) {
+                    final success = viewModel.importPaletteFromJson(text);
+                    Navigator.pop(ctx);
+                    if (success) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          backgroundColor: palette.cardBackground,
+                          content: Text(
+                            "¡Tema importado y aplicado con éxito!",
+                            style: TextStyle(color: palette.correctPitchColor),
+                          ),
+                        ),
+                      );
+                    } else {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          backgroundColor: palette.cardBackground,
+                          content: Text(
+                            "Error: el formato JSON proporcionado no es válido.",
+                            style: TextStyle(color: palette.errorPitchColor),
+                          ),
+                        ),
+                      );
+                    }
+                  }
+                },
+                child: const Text("Importar y Aplicar"),
+              ),
+            ],
           ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: palette.primaryAccent,
-              foregroundColor: palette.onPrimaryColor,
-            ),
-            onPressed: () {
-              final text = textController.text.trim();
-              if (text.isNotEmpty) {
-                final success = viewModel.importPaletteFromJson(text);
-                Navigator.pop(ctx);
-                if (success) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      backgroundColor: palette.cardBackground,
-                      content: Text(
-                        "¡Tema importado y aplicado con éxito!",
-                        style: TextStyle(color: palette.correctPitchColor),
-                      ),
-                    ),
-                  );
-                } else {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      backgroundColor: palette.cardBackground,
-                      content: Text(
-                        "Error: el formato JSON proporcionado no es válido.",
-                        style: TextStyle(color: palette.errorPitchColor),
-                      ),
-                    ),
-                  );
-                }
-              }
-            },
-            child: const Text("Importar y Aplicar"),
-          ),
-        ],
         ),
       ),
     );
@@ -217,7 +247,10 @@ class ThemeCustomizationModal extends StatelessWidget {
           builder: (ctx, scrollController) {
             return Container(
               color: palette.cardBackground,
-              padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 16.0),
+              padding: const EdgeInsets.symmetric(
+                horizontal: 20.0,
+                vertical: 16.0,
+              ),
               child: ListView(
                 controller: scrollController,
                 children: [
@@ -240,7 +273,11 @@ class ThemeCustomizationModal extends StatelessWidget {
                     children: [
                       Row(
                         children: [
-                          Icon(Icons.tune, color: palette.primaryAccent, size: 22),
+                          Icon(
+                            Icons.tune,
+                            color: palette.primaryAccent,
+                            size: 22,
+                          ),
                           const SizedBox(width: 8),
                           Text(
                             "PERSONALIZACIÓN DE ESTUDIO",
@@ -254,14 +291,21 @@ class ThemeCustomizationModal extends StatelessWidget {
                         ],
                       ),
                       IconButton(
-                        icon: Icon(Icons.close, color: palette.textMutedColor, size: 20),
+                        icon: Icon(
+                          Icons.close,
+                          color: palette.textMutedColor,
+                          size: 20,
+                        ),
                         onPressed: () => Navigator.pop(context),
                       ),
                     ],
                   ),
                   Text(
                     "Selecciona estéticas curadas, crea tu propia paleta o importa configuraciones en JSON",
-                    style: TextStyle(color: palette.textMutedColor, fontSize: 11),
+                    style: TextStyle(
+                      color: palette.textMutedColor,
+                      fontSize: 11,
+                    ),
                   ),
                   const SizedBox(height: 16),
 
@@ -272,18 +316,32 @@ class ThemeCustomizationModal extends StatelessWidget {
                         child: OutlinedButton.icon(
                           style: OutlinedButton.styleFrom(
                             foregroundColor: palette.primaryAccent,
-                            side: BorderSide(color: palette.primaryAccent.withValues(alpha: 0.6)),
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                            side: BorderSide(
+                              color: palette.primaryAccent.withValues(
+                                alpha: 0.6,
+                              ),
+                            ),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
                             padding: const EdgeInsets.symmetric(vertical: 11),
                           ),
                           icon: const Icon(Icons.add_circle_outline, size: 18),
-                          label: const Text("Crear Tema", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
+                          label: const Text(
+                            "Crear Tema",
+                            style: TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 12,
+                            ),
+                          ),
                           onPressed: () {
-                            ThemeEditorDialog.show(
-                              context: context,
-                              onSave: (newTheme) {
-                                viewModel.addCustomPalette(newTheme);
-                              },
+                            unawaited(
+                              ThemeEditorDialog.show(
+                                context: context,
+                                onSave: (newTheme) {
+                                  viewModel.addCustomPalette(newTheme);
+                                },
+                              ),
                             );
                           },
                         ),
@@ -291,22 +349,36 @@ class ThemeCustomizationModal extends StatelessWidget {
                       const SizedBox(width: 8),
                       IconButton.outlined(
                         tooltip: "Importar Tema (JSON)",
-                        icon: Icon(Icons.file_download_outlined, color: palette.primaryAccent, size: 20),
+                        icon: Icon(
+                          Icons.file_download_outlined,
+                          color: palette.primaryAccent,
+                          size: 20,
+                        ),
                         style: OutlinedButton.styleFrom(
                           side: BorderSide(color: palette.surfaceBorderColor),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
                         ),
-                        onPressed: () => _showImportJsonDialog(context, palette),
+                        onPressed: () =>
+                            _showImportJsonDialog(context, palette),
                       ),
                       const SizedBox(width: 4),
                       IconButton.outlined(
                         tooltip: "Exportar Tema Activo (JSON)",
-                        icon: Icon(Icons.share_outlined, color: palette.secondaryAccent, size: 20),
+                        icon: Icon(
+                          Icons.share_outlined,
+                          color: palette.secondaryAccent,
+                          size: 20,
+                        ),
                         style: OutlinedButton.styleFrom(
                           side: BorderSide(color: palette.surfaceBorderColor),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
                         ),
-                        onPressed: () => _showExportJsonDialog(context, palette),
+                        onPressed: () =>
+                            _showExportJsonDialog(context, palette),
                       ),
                     ],
                   ),
@@ -318,19 +390,36 @@ class ThemeCustomizationModal extends StatelessWidget {
                     children: [
                       Text(
                         "Estéticas Disponibles (${viewModel.availablePalettes.length})",
-                        style: TextStyle(color: palette.textColor, fontSize: 13, fontWeight: FontWeight.bold),
+                        style: TextStyle(
+                          color: palette.textColor,
+                          fontSize: 13,
+                          fontWeight: FontWeight.bold,
+                        ),
                       ),
                       if (palette.isCustom)
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 2,
+                          ),
                           decoration: BoxDecoration(
-                            color: palette.primaryAccent.withValues(alpha: 0.15),
+                            color: palette.primaryAccent.withValues(
+                              alpha: 0.15,
+                            ),
                             borderRadius: BorderRadius.circular(8),
-                            border: Border.all(color: palette.primaryAccent.withValues(alpha: 0.4)),
+                            border: Border.all(
+                              color: palette.primaryAccent.withValues(
+                                alpha: 0.4,
+                              ),
+                            ),
                           ),
                           child: Text(
                             "Tema Activo: Personalizado",
-                            style: TextStyle(color: palette.primaryAccent, fontSize: 10, fontWeight: FontWeight.bold),
+                            style: TextStyle(
+                              color: palette.primaryAccent,
+                              fontSize: 10,
+                              fontWeight: FontWeight.bold,
+                            ),
                           ),
                         ),
                     ],
@@ -346,7 +435,9 @@ class ThemeCustomizationModal extends StatelessWidget {
                         color: p.scaffoldBackground,
                         borderRadius: BorderRadius.circular(14),
                         border: Border.all(
-                          color: isSelected ? p.primaryAccent : p.surfaceBorderColor,
+                          color: isSelected
+                              ? p.primaryAccent
+                              : p.surfaceBorderColor,
                           width: isSelected ? 2.0 : 1.0,
                         ),
                         boxShadow: [
@@ -362,7 +453,10 @@ class ThemeCustomizationModal extends StatelessWidget {
                         borderRadius: BorderRadius.circular(14),
                         onTap: () => viewModel.setPalette(p),
                         child: Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 10,
+                          ),
                           child: Row(
                             children: [
                               // Cápsula de Swatches de Color
@@ -371,15 +465,30 @@ class ThemeCustomizationModal extends StatelessWidget {
                                 height: 32,
                                 decoration: BoxDecoration(
                                   borderRadius: BorderRadius.circular(8),
-                                  border: Border.all(color: Colors.white24, width: 0.8),
+                                  border: Border.all(
+                                    color: Colors.white24,
+                                    width: 0.8,
+                                  ),
                                 ),
                                 clipBehavior: Clip.antiAlias,
                                 child: Row(
                                   children: [
-                                    Expanded(child: Container(color: p.cardBackground)),
-                                    Expanded(child: Container(color: p.staffBackground)),
-                                    Expanded(child: Container(color: p.primaryAccent)),
-                                    Expanded(child: Container(color: p.secondaryAccent)),
+                                    Expanded(
+                                      child: Container(color: p.cardBackground),
+                                    ),
+                                    Expanded(
+                                      child: Container(
+                                        color: p.staffBackground,
+                                      ),
+                                    ),
+                                    Expanded(
+                                      child: Container(color: p.primaryAccent),
+                                    ),
+                                    Expanded(
+                                      child: Container(
+                                        color: p.secondaryAccent,
+                                      ),
+                                    ),
                                   ],
                                 ),
                               ),
@@ -395,21 +504,33 @@ class ThemeCustomizationModal extends StatelessWidget {
                                           p.displayName,
                                           style: TextStyle(
                                             color: p.textColor,
-                                            fontWeight: isSelected ? FontWeight.bold : FontWeight.w600,
+                                            fontWeight: isSelected
+                                                ? FontWeight.bold
+                                                : FontWeight.w600,
                                             fontSize: 13,
                                           ),
                                         ),
                                         if (p.isCustom) ...[
                                           const SizedBox(width: 6),
                                           Container(
-                                            padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 5,
+                                              vertical: 1,
+                                            ),
                                             decoration: BoxDecoration(
-                                              color: p.primaryAccent.withValues(alpha: 0.2),
-                                              borderRadius: BorderRadius.circular(4),
+                                              color: p.primaryAccent.withValues(
+                                                alpha: 0.2,
+                                              ),
+                                              borderRadius:
+                                                  BorderRadius.circular(4),
                                             ),
                                             child: Text(
                                               "CUSTOM",
-                                              style: TextStyle(color: p.primaryAccent, fontSize: 8, fontWeight: FontWeight.bold),
+                                              style: TextStyle(
+                                                color: p.primaryAccent,
+                                                fontSize: 8,
+                                                fontWeight: FontWeight.bold,
+                                              ),
                                             ),
                                           ),
                                         ],
@@ -417,8 +538,13 @@ class ThemeCustomizationModal extends StatelessWidget {
                                     ),
                                     const SizedBox(height: 2),
                                     Text(
-                                      p.brightness == Brightness.dark ? "Modo Oscuro / Acústico" : "Modo Claro / Luz Solar",
-                                      style: TextStyle(color: p.textMutedColor, fontSize: 10),
+                                      p.brightness == Brightness.dark
+                                          ? "Modo Oscuro / Acústico"
+                                          : "Modo Claro / Luz Solar",
+                                      style: TextStyle(
+                                        color: p.textMutedColor,
+                                        fontSize: 10,
+                                      ),
                                     ),
                                   ],
                                 ),
@@ -426,26 +552,46 @@ class ThemeCustomizationModal extends StatelessWidget {
                               // Acciones de edición si es custom
                               if (p.isCustom) ...[
                                 IconButton(
-                                  icon: Icon(Icons.edit_outlined, size: 18, color: p.primaryAccent),
+                                  icon: Icon(
+                                    Icons.edit_outlined,
+                                    size: 18,
+                                    color: p.primaryAccent,
+                                  ),
                                   tooltip: "Editar Tema",
                                   onPressed: () {
-                                    ThemeEditorDialog.show(
-                                      context: context,
-                                      initialPalette: p,
-                                      onSave: (updated) => viewModel.updateCustomPalette(updated),
+                                    unawaited(
+                                      ThemeEditorDialog.show(
+                                        context: context,
+                                        initialPalette: p,
+                                        onSave: (updated) => viewModel
+                                            .updateCustomPalette(updated),
+                                      ),
                                     );
                                   },
                                 ),
                                 IconButton(
-                                  icon: Icon(Icons.delete_outline, size: 18, color: p.errorPitchColor),
+                                  icon: Icon(
+                                    Icons.delete_outline,
+                                    size: 18,
+                                    color: p.errorPitchColor,
+                                  ),
                                   tooltip: "Eliminar Tema",
-                                  onPressed: () => viewModel.deleteCustomPalette(p.id),
+                                  onPressed: () =>
+                                      viewModel.deleteCustomPalette(p.id),
                                 ),
                               ],
                               if (isSelected)
-                                Icon(Icons.check_circle, color: p.primaryAccent, size: 20)
+                                Icon(
+                                  Icons.check_circle,
+                                  color: p.primaryAccent,
+                                  size: 20,
+                                )
                               else
-                                Icon(Icons.radio_button_unchecked, color: p.textMutedColor, size: 18),
+                                Icon(
+                                  Icons.radio_button_unchecked,
+                                  color: p.textMutedColor,
+                                  size: 18,
+                                ),
                             ],
                           ),
                         ),
@@ -457,31 +603,44 @@ class ThemeCustomizationModal extends StatelessWidget {
                   // 2. Selector de Métrica de Compás Libre
                   Text(
                     "Métrica de Compás",
-                    style: TextStyle(color: palette.textColor, fontSize: 13, fontWeight: FontWeight.bold),
+                    style: TextStyle(
+                      color: palette.textColor,
+                      fontSize: 13,
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
                   const SizedBox(height: 8),
                   Wrap(
                     spacing: 8,
                     runSpacing: 8,
                     children: TimeSignature.standardSignatures.map((sig) {
-                      final isSelected = viewModel.currentMeasureTimeSignature == sig;
+                      final isSelected =
+                          viewModel.currentMeasureTimeSignature == sig;
                       return ActionChip(
                         avatar: Icon(
                           Icons.timer_outlined,
                           size: 16,
-                          color: isSelected ? palette.primaryAccent : palette.textMutedColor,
+                          color: isSelected
+                              ? palette.primaryAccent
+                              : palette.textMutedColor,
                         ),
                         label: Text(sig.toString()),
                         backgroundColor: isSelected
                             ? palette.surfaceHighlightColor
                             : palette.staffBackground,
                         labelStyle: TextStyle(
-                          color: isSelected ? palette.primaryAccent : palette.textColor,
-                          fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+                          color: isSelected
+                              ? palette.primaryAccent
+                              : palette.textColor,
+                          fontWeight: isSelected
+                              ? FontWeight.bold
+                              : FontWeight.normal,
                           fontSize: 12,
                         ),
                         side: BorderSide(
-                          color: isSelected ? palette.primaryAccent : palette.surfaceBorderColor,
+                          color: isSelected
+                              ? palette.primaryAccent
+                              : palette.surfaceBorderColor,
                         ),
                         onPressed: () => viewModel.setCustomTimeSignature(sig),
                       );

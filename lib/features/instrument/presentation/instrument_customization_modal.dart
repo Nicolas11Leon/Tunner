@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import '../domain/instrument_customization_profile.dart';
 import 'visual_interface_profile_ui_ext.dart';
@@ -20,25 +22,29 @@ class InstrumentCustomizationModal extends StatefulWidget {
     required InstrumentCustomizationProfile currentProfile,
     required ValueChanged<InstrumentCustomizationProfile> onUpdated,
   }) {
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: const Color(0xFF0F172A),
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      builder: (_) => InstrumentCustomizationModal(
-        initialProfile: currentProfile,
-        onProfileUpdated: onUpdated,
+    unawaited(
+      showModalBottomSheet<void>(
+        context: context,
+        isScrollControlled: true,
+        backgroundColor: const Color(0xFF0F172A),
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        ),
+        builder: (_) => InstrumentCustomizationModal(
+          initialProfile: currentProfile,
+          onProfileUpdated: onUpdated,
+        ),
       ),
     );
   }
 
   @override
-  State<InstrumentCustomizationModal> createState() => _InstrumentCustomizationModalState();
+  State<InstrumentCustomizationModal> createState() =>
+      _InstrumentCustomizationModalState();
 }
 
-class _InstrumentCustomizationModalState extends State<InstrumentCustomizationModal>
+class _InstrumentCustomizationModalState
+    extends State<InstrumentCustomizationModal>
     with SingleTickerProviderStateMixin {
   late InstrumentCustomizationProfile _profile;
   late TabController _tabController;
@@ -92,7 +98,10 @@ class _InstrumentCustomizationModalState extends State<InstrumentCustomizationMo
               Expanded(
                 child: Row(
                   children: [
-                    Text(instrument.visualProfile.smuflGlyph, style: const TextStyle(fontSize: 24)),
+                    Text(
+                      instrument.visualProfile.smuflGlyph,
+                      style: const TextStyle(fontSize: 24),
+                    ),
                     const SizedBox(width: 10),
                     Expanded(
                       child: Column(
@@ -111,7 +120,10 @@ class _InstrumentCustomizationModalState extends State<InstrumentCustomizationMo
                           const Text(
                             'Tono, timbre, temperamento y desafinación microtonal',
                             overflow: TextOverflow.ellipsis,
-                            style: TextStyle(color: Colors.white54, fontSize: 10),
+                            style: TextStyle(
+                              color: Colors.white54,
+                              fontSize: 10,
+                            ),
                           ),
                         ],
                       ),
@@ -133,11 +145,20 @@ class _InstrumentCustomizationModalState extends State<InstrumentCustomizationMo
             indicatorColor: primaryColor,
             labelColor: primaryColor,
             unselectedLabelColor: Colors.white54,
-            labelStyle: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold),
+            labelStyle: const TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.bold,
+            ),
             tabs: const [
-              Tab(icon: Icon(Icons.graphic_eq, size: 16), text: 'Timbre & ADSR'),
+              Tab(
+                icon: Icon(Icons.graphic_eq, size: 16),
+                text: 'Timbre & ADSR',
+              ),
               Tab(icon: Icon(Icons.tune, size: 16), text: 'A4 & Temperamento'),
-              Tab(icon: Icon(Icons.blur_linear, size: 16), text: 'Desafinación Microtonal'),
+              Tab(
+                icon: Icon(Icons.blur_linear, size: 16),
+                text: 'Desafinación Microtonal',
+              ),
             ],
           ),
           const SizedBox(height: 12),
@@ -172,7 +193,8 @@ class _InstrumentCustomizationModalState extends State<InstrumentCustomizationMo
             max: 3.0,
             displayValue: '${_profile.attackMultiplier.toStringAsFixed(2)}x',
             accentColor: accentColor,
-            onChanged: (val) => _updateProfile(_profile.copyWith(attackMultiplier: val)),
+            onChanged: (val) =>
+                _updateProfile(_profile.copyWith(attackMultiplier: val)),
           ),
           const SizedBox(height: 12),
           _buildSliderRow(
@@ -182,7 +204,8 @@ class _InstrumentCustomizationModalState extends State<InstrumentCustomizationMo
             max: 2.0,
             displayValue: '${_profile.sustainMultiplier.toStringAsFixed(2)}x',
             accentColor: accentColor,
-            onChanged: (val) => _updateProfile(_profile.copyWith(sustainMultiplier: val)),
+            onChanged: (val) =>
+                _updateProfile(_profile.copyWith(sustainMultiplier: val)),
           ),
           const SizedBox(height: 12),
           _buildSliderRow(
@@ -192,7 +215,8 @@ class _InstrumentCustomizationModalState extends State<InstrumentCustomizationMo
             max: 2.5,
             displayValue: '${_profile.harmonicBrightness.toStringAsFixed(2)}x',
             accentColor: accentColor,
-            onChanged: (val) => _updateProfile(_profile.copyWith(harmonicBrightness: val)),
+            onChanged: (val) =>
+                _updateProfile(_profile.copyWith(harmonicBrightness: val)),
           ),
           const SizedBox(height: 12),
           _buildSliderRow(
@@ -202,7 +226,8 @@ class _InstrumentCustomizationModalState extends State<InstrumentCustomizationMo
             max: 1.0,
             displayValue: '${(_profile.resonanceFactor * 100).toInt()}%',
             accentColor: accentColor,
-            onChanged: (val) => _updateProfile(_profile.copyWith(resonanceFactor: val)),
+            onChanged: (val) =>
+                _updateProfile(_profile.copyWith(resonanceFactor: val)),
           ),
         ],
       ),
@@ -217,8 +242,14 @@ class _InstrumentCustomizationModalState extends State<InstrumentCustomizationMo
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           // Selector de Tono de Concierto A4
-          Text('TONO DE REFERENCIA A4: ${_profile.referencePitchA4.toStringAsFixed(1)} Hz',
-              style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold)),
+          Text(
+            'TONO DE REFERENCIA A4: ${_profile.referencePitchA4.toStringAsFixed(1)} Hz',
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 12,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
           const SizedBox(height: 6),
           Slider(
             value: _profile.referencePitchA4,
@@ -227,7 +258,8 @@ class _InstrumentCustomizationModalState extends State<InstrumentCustomizationMo
             divisions: 51,
             activeColor: accentColor,
             inactiveColor: Colors.white12,
-            onChanged: (val) => _updateProfile(_profile.copyWith(referencePitchA4: val)),
+            onChanged: (val) =>
+                _updateProfile(_profile.copyWith(referencePitchA4: val)),
           ),
           Wrap(
             spacing: 6,
@@ -236,33 +268,61 @@ class _InstrumentCustomizationModalState extends State<InstrumentCustomizationMo
               final isSel = (_profile.referencePitchA4 - pitch).abs() < 0.1;
               return ActionChip(
                 label: Text('${pitch.toInt()} Hz'),
-                labelStyle: TextStyle(color: isSel ? Colors.black : Colors.white, fontSize: 10, fontWeight: FontWeight.bold),
+                labelStyle: TextStyle(
+                  color: isSel ? Colors.black : Colors.white,
+                  fontSize: 10,
+                  fontWeight: FontWeight.bold,
+                ),
                 backgroundColor: isSel ? accentColor : Colors.white12,
-                onPressed: () => _updateProfile(_profile.copyWith(referencePitchA4: pitch)),
+                onPressed: () =>
+                    _updateProfile(_profile.copyWith(referencePitchA4: pitch)),
               );
             }).toList(),
           ),
 
           const SizedBox(height: 20),
-          const Text('SISTEMA DE TEMPERAMENTO MUSICAL',
-              style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold)),
+          const Text(
+            'SISTEMA DE TEMPERAMENTO MUSICAL',
+            style: TextStyle(
+              color: Colors.white,
+              fontSize: 12,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
           const SizedBox(height: 8),
           ...TemperamentEngine.allTemperaments.map((temp) {
             final isSelected = _profile.temperament.id == temp.id;
             return Padding(
               padding: const EdgeInsets.only(bottom: 6),
               child: Material(
-                color: isSelected ? accentColor.withValues(alpha: 0.15) : Colors.white.withValues(alpha: 0.04),
+                color: isSelected
+                    ? accentColor.withValues(alpha: 0.15)
+                    : Colors.white.withValues(alpha: 0.04),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(10),
-                  side: BorderSide(color: isSelected ? accentColor : Colors.white12),
+                  side: BorderSide(
+                    color: isSelected ? accentColor : Colors.white12,
+                  ),
                 ),
                 child: ListTile(
                   dense: true,
-                  title: Text(temp.name, style: TextStyle(color: isSelected ? accentColor : Colors.white, fontSize: 12, fontWeight: FontWeight.bold)),
-                  subtitle: Text('${temp.historicalEra} • ${temp.description}', style: const TextStyle(color: Colors.white54, fontSize: 10)),
-                  trailing: isSelected ? Icon(Icons.check, color: accentColor, size: 18) : null,
-                  onTap: () => _updateProfile(_profile.copyWith(temperament: temp)),
+                  title: Text(
+                    temp.name,
+                    style: TextStyle(
+                      color: isSelected ? accentColor : Colors.white,
+                      fontSize: 12,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  subtitle: Text(
+                    '${temp.historicalEra} • ${temp.description}',
+                    style: const TextStyle(color: Colors.white54, fontSize: 10),
+                  ),
+                  trailing: isSelected
+                      ? Icon(Icons.check, color: accentColor, size: 18)
+                      : null,
+                  onTap: () =>
+                      _updateProfile(_profile.copyWith(temperament: temp)),
                 ),
               ),
             );
@@ -282,8 +342,14 @@ class _InstrumentCustomizationModalState extends State<InstrumentCustomizationMo
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text('PRESETS DE DESAFINACIÓN & EFECTOS',
-              style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold)),
+          const Text(
+            'PRESETS DE DESAFINACIÓN & EFECTOS',
+            style: TextStyle(
+              color: Colors.white,
+              fontSize: 12,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
           const SizedBox(height: 8),
           Wrap(
             spacing: 6,
@@ -295,16 +361,27 @@ class _InstrumentCustomizationModalState extends State<InstrumentCustomizationMo
                 selected: isSel,
                 selectedColor: accentColor,
                 backgroundColor: Colors.white12,
-                labelStyle: TextStyle(color: isSel ? Colors.black : Colors.white, fontSize: 10, fontWeight: FontWeight.bold),
-                onSelected: (_) => _updateProfile(_profile.copyWith(detuningProfile: preset)),
+                labelStyle: TextStyle(
+                  color: isSel ? Colors.black : Colors.white,
+                  fontSize: 10,
+                  fontWeight: FontWeight.bold,
+                ),
+                onSelected: (_) =>
+                    _updateProfile(_profile.copyWith(detuningProfile: preset)),
               );
             }).toList(),
           ),
 
           const SizedBox(height: 20),
           if (strings.isNotEmpty) ...[
-            Text('DESAFINACIÓN INDIVIDUAL POR CUERDA (±50 CENTS)',
-                style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold)),
+            Text(
+              'DESAFINACIÓN INDIVIDUAL POR CUERDA (±50 CENTS)',
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 12,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
             const SizedBox(height: 8),
             ...List.generate(strings.length, (idx) {
               final stringName = strings[idx];
@@ -318,7 +395,11 @@ class _InstrumentCustomizationModalState extends State<InstrumentCustomizationMo
                       width: 70,
                       child: Text(
                         'Cuerda ${idx + 1} ($stringName):',
-                        style: const TextStyle(color: Colors.white70, fontSize: 11, fontWeight: FontWeight.w600),
+                        style: const TextStyle(
+                          color: Colors.white70,
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                     ),
                     Expanded(
@@ -327,11 +408,15 @@ class _InstrumentCustomizationModalState extends State<InstrumentCustomizationMo
                         min: -50.0,
                         max: 50.0,
                         divisions: 100,
-                        activeColor: currentOffset.abs() > 0.1 ? accentColor : Colors.white24,
+                        activeColor: currentOffset.abs() > 0.1
+                            ? accentColor
+                            : Colors.white24,
                         inactiveColor: Colors.white12,
                         onChanged: (val) {
                           final updated = detuning.withStringOffset(idx, val);
-                          _updateProfile(_profile.copyWith(detuningProfile: updated));
+                          _updateProfile(
+                            _profile.copyWith(detuningProfile: updated),
+                          );
                         },
                       ),
                     ),
@@ -341,7 +426,9 @@ class _InstrumentCustomizationModalState extends State<InstrumentCustomizationMo
                         '${currentOffset > 0 ? "+" : ""}${currentOffset.toStringAsFixed(1)} ¢',
                         textAlign: TextAlign.right,
                         style: TextStyle(
-                          color: currentOffset.abs() > 0.1 ? accentColor : Colors.white38,
+                          color: currentOffset.abs() > 0.1
+                              ? accentColor
+                              : Colors.white38,
                           fontSize: 10,
                           fontWeight: FontWeight.bold,
                         ),
@@ -352,8 +439,14 @@ class _InstrumentCustomizationModalState extends State<InstrumentCustomizationMo
               );
             }),
           ] else ...[
-            const Text('DESAFINACIÓN CROMÁTICA TECLA A TECLA',
-                style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold)),
+            const Text(
+              'DESAFINACIÓN CROMÁTICA TECLA A TECLA',
+              style: TextStyle(
+                color: Colors.white,
+                fontSize: 12,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
             const SizedBox(height: 8),
             const Text(
               'En instrumentos sin cuerdas, la desafinación se aplica cromáticamente con los presets (ej. Maqam -50¢ o Railsback).',
@@ -380,8 +473,18 @@ class _InstrumentCustomizationModalState extends State<InstrumentCustomizationMo
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text(title, style: const TextStyle(color: Colors.white70, fontSize: 11)),
-            Text(displayValue, style: TextStyle(color: accentColor, fontSize: 11, fontWeight: FontWeight.bold)),
+            Text(
+              title,
+              style: const TextStyle(color: Colors.white70, fontSize: 11),
+            ),
+            Text(
+              displayValue,
+              style: TextStyle(
+                color: accentColor,
+                fontSize: 11,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
           ],
         ),
         Slider(

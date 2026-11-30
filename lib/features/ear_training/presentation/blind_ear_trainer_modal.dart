@@ -20,10 +20,7 @@ import '../domain/musical_interval.dart';
 class BlindEarTrainerModal extends StatefulWidget {
   final TunerViewModel viewModel;
 
-  const BlindEarTrainerModal({
-    super.key,
-    required this.viewModel,
-  });
+  const BlindEarTrainerModal({super.key, required this.viewModel});
 
   static Future<void> show(BuildContext context, TunerViewModel viewModel) {
     return showModalBottomSheet(
@@ -67,13 +64,16 @@ class _BlindEarTrainerModalState extends State<BlindEarTrainerModal> {
     widget.viewModel.telemetryListenable.removeListener(_onLiveTelemetry);
     _note2Timer?.cancel();
     _stopTimer?.cancel();
-    widget.viewModel.stopReferenceTone();
+    unawaited(widget.viewModel.stopReferenceTone());
     _focusNode.dispose();
     super.dispose();
   }
 
   void _onLiveTelemetry() {
-    if (!mounted || !_isSungResponseMode || _lastResult != null || _isPlayingAudio) {
+    if (!mounted ||
+        !_isSungResponseMode ||
+        _lastResult != null ||
+        _isPlayingAudio) {
       return;
     }
     final freq = widget.viewModel.telemetryListenable.value.frequency;
@@ -86,7 +86,10 @@ class _BlindEarTrainerModalState extends State<BlindEarTrainerModal> {
 
     if (_consecutiveSungSamples.isNotEmpty) {
       final prevFreq = _consecutiveSungSamples.last;
-      final deltaCents = MusicalInterval.calculateCentsDeviation(freq, prevFreq).abs();
+      final deltaCents = MusicalInterval.calculateCentsDeviation(
+        freq,
+        prevFreq,
+      ).abs();
       if (deltaCents >= 50.0) {
         _consecutiveSungSamples.clear();
       }
@@ -96,7 +99,8 @@ class _BlindEarTrainerModalState extends State<BlindEarTrainerModal> {
     setState(() {});
 
     if (_consecutiveSungSamples.length >= 3) {
-      final avgFreq = _consecutiveSungSamples.reduce((a, b) => a + b) /
+      final avgFreq =
+          _consecutiveSungSamples.reduce((a, b) => a + b) /
           _consecutiveSungSamples.length;
       _consecutiveSungSamples.clear();
       _submitSungTone(avgFreq);
@@ -110,7 +114,7 @@ class _BlindEarTrainerModalState extends State<BlindEarTrainerModal> {
       _lastDetectedSungFrequency = 0.0;
     });
     if (_isSungResponseMode && !widget.viewModel.isRecording) {
-      widget.viewModel.toggleRecording();
+      unawaited(widget.viewModel.toggleRecording());
     }
   }
 
@@ -122,10 +126,7 @@ class _BlindEarTrainerModalState extends State<BlindEarTrainerModal> {
     final elapsedMs = _questionStartTime != null
         ? DateTime.now().difference(_questionStartTime!).inMilliseconds
         : 1800;
-    final result = _engine.submitSungFrequency(
-      freq,
-      responseTimeMs: elapsedMs,
-    );
+    final result = _engine.submitSungFrequency(freq, responseTimeMs: elapsedMs);
     widget.viewModel.recordEarTrainingAnswer(q.targetInterval, result);
     setState(() {
       _lastResult = result;
@@ -138,19 +139,20 @@ class _BlindEarTrainerModalState extends State<BlindEarTrainerModal> {
     final dueItems = engine.getDueItems(now: now);
 
     // Prioriza intervalos con fallos activos sin racha recuperada para refuerzo inmediato.
-    final lapsedItems = engine.allItems
-        .where(
-          (item) =>
-              item.category == EarTrainingCategory.interval &&
-              item.lapses > 0 &&
-              item.repetitions == 0,
-        )
-        .toList()
-      ..sort((a, b) {
-        final lapseCmp = b.lapses.compareTo(a.lapses);
-        if (lapseCmp != 0) return lapseCmp;
-        return a.stabilityDays.compareTo(b.stabilityDays);
-      });
+    final lapsedItems =
+        engine.allItems
+            .where(
+              (item) =>
+                  item.category == EarTrainingCategory.interval &&
+                  item.lapses > 0 &&
+                  item.repetitions == 0,
+            )
+            .toList()
+          ..sort((a, b) {
+            final lapseCmp = b.lapses.compareTo(a.lapses);
+            if (lapseCmp != 0) return lapseCmp;
+            return a.stabilityDays.compareTo(b.stabilityDays);
+          });
 
     final seenIds = <String>{};
     final combined = <EarTrainingItemEntity>[];
@@ -161,7 +163,8 @@ class _BlindEarTrainerModalState extends State<BlindEarTrainerModal> {
       }
     }
     for (final item in dueItems) {
-      if (item.category == EarTrainingCategory.interval && seenIds.add(item.id)) {
+      if (item.category == EarTrainingCategory.interval &&
+          seenIds.add(item.id)) {
         combined.add(item);
       }
     }
@@ -169,11 +172,13 @@ class _BlindEarTrainerModalState extends State<BlindEarTrainerModal> {
   }
 
   MusicalInterval? _resolveIntervalFromItem(EarTrainingItemEntity item) {
-    final byCategory = BlindEarHeadlessSessionController.intervalFromEbbinghausItem(item);
+    final byCategory =
+        BlindEarHeadlessSessionController.intervalFromEbbinghausItem(item);
     if (byCategory != null) return byCategory;
 
     for (final interval in MusicalInterval.values) {
-      if (BlindEarHeadlessSessionController.ebbinghausIdForInterval(interval) == item.id ||
+      if (BlindEarHeadlessSessionController.ebbinghausIdForInterval(interval) ==
+              item.id ||
           interval.name == item.id ||
           interval.displayName == item.name) {
         return interval;
@@ -244,17 +249,17 @@ class _BlindEarTrainerModalState extends State<BlindEarTrainerModal> {
     });
 
     // Reproducir nota base
-    widget.viewModel.startReferencePitchTone(q.baseFrequencyHz);
+    unawaited(widget.viewModel.startReferencePitchTone(q.baseFrequencyHz));
 
     // Tras 650 ms, reproducir nota objetivo
     _note2Timer = Timer(const Duration(milliseconds: 650), () {
       if (!mounted) return;
-      widget.viewModel.startReferencePitchTone(q.targetFrequencyHz);
+      unawaited(widget.viewModel.startReferencePitchTone(q.targetFrequencyHz));
 
       // Silenciar tras 750 ms
       _stopTimer = Timer(const Duration(milliseconds: 750), () {
         if (!mounted) return;
-        widget.viewModel.stopReferenceTone();
+        unawaited(widget.viewModel.stopReferenceTone());
         setState(() {
           _isPlayingAudio = false;
         });
@@ -292,25 +297,29 @@ class _BlindEarTrainerModalState extends State<BlindEarTrainerModal> {
     if (key == LogicalKeyboardKey.digit1 || key == LogicalKeyboardKey.numpad1) {
       _selectOption(0);
       return KeyEventResult.handled;
-    } else if (key == LogicalKeyboardKey.digit2 || key == LogicalKeyboardKey.numpad2) {
+    } else if (key == LogicalKeyboardKey.digit2 ||
+        key == LogicalKeyboardKey.numpad2) {
       _selectOption(1);
       return KeyEventResult.handled;
-    } else if (key == LogicalKeyboardKey.digit3 || key == LogicalKeyboardKey.numpad3) {
+    } else if (key == LogicalKeyboardKey.digit3 ||
+        key == LogicalKeyboardKey.numpad3) {
       _selectOption(2);
       return KeyEventResult.handled;
-    } else if (key == LogicalKeyboardKey.digit4 || key == LogicalKeyboardKey.numpad4) {
+    } else if (key == LogicalKeyboardKey.digit4 ||
+        key == LogicalKeyboardKey.numpad4) {
       _selectOption(3);
       return KeyEventResult.handled;
     } else if (key == LogicalKeyboardKey.space) {
       _playIntervalStimulus();
       return KeyEventResult.handled;
-    } else if (key == LogicalKeyboardKey.enter || key == LogicalKeyboardKey.numpadEnter) {
+    } else if (key == LogicalKeyboardKey.enter ||
+        key == LogicalKeyboardKey.numpadEnter) {
       if (_lastResult != null) {
         _generateNextQuestion();
       }
       return KeyEventResult.handled;
     } else if (key == LogicalKeyboardKey.escape) {
-      Navigator.of(context).maybePop();
+      unawaited(Navigator.of(context).maybePop());
       return KeyEventResult.handled;
     }
 
@@ -332,10 +341,7 @@ class _BlindEarTrainerModalState extends State<BlindEarTrainerModal> {
         decoration: BoxDecoration(
           color: tokens.canvasBackground,
           borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-          border: Border.all(
-            color: tokens.borderHairline,
-            width: 1.2,
-          ),
+          border: Border.all(color: tokens.borderHairline, width: 1.2),
         ),
         child: Column(
           children: [
@@ -455,7 +461,10 @@ class _BlindEarTrainerModalState extends State<BlindEarTrainerModal> {
                     },
                     borderRadius: BorderRadius.circular(20),
                     child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 6,
+                      ),
                       decoration: BoxDecoration(
                         color: _isBlindModeActive
                             ? tokens.elevatedSurface
@@ -483,7 +492,9 @@ class _BlindEarTrainerModalState extends State<BlindEarTrainerModal> {
                           ),
                           const SizedBox(width: 6),
                           Text(
-                            _isBlindModeActive ? 'Modo a Ciegas' : 'Modo Visible',
+                            _isBlindModeActive
+                                ? 'Modo a Ciegas'
+                                : 'Modo Visible',
                             style: TextStyle(
                               color: _isBlindModeActive
                                   ? tokens.accentPrimary
@@ -535,11 +546,15 @@ class _BlindEarTrainerModalState extends State<BlindEarTrainerModal> {
                                 color: _isPlayingAudio
                                     ? tokens.accentPrimary
                                     : tokens.elevatedSurface,
-                                border: Border.all(color: tokens.accentPrimary, width: 2),
+                                border: Border.all(
+                                  color: tokens.accentPrimary,
+                                  width: 2,
+                                ),
                                 boxShadow: _isPlayingAudio
                                     ? [
                                         BoxShadow(
-                                          color: tokens.accentPrimary.withValues(alpha: 0.35),
+                                          color: tokens.accentPrimary
+                                              .withValues(alpha: 0.35),
                                           blurRadius: 20,
                                           spreadRadius: 2,
                                         ),
@@ -562,7 +577,9 @@ class _BlindEarTrainerModalState extends State<BlindEarTrainerModal> {
                           ),
                           const SizedBox(height: 14),
                           Text(
-                            _isPlayingAudio ? 'Escuchando intervalo...' : 'Toca o presiona [Espacio] para re-escuchar',
+                            _isPlayingAudio
+                                ? 'Escuchando intervalo...'
+                                : 'Toca o presiona [Espacio] para re-escuchar',
                             style: TextStyle(
                               color: tokens.textPrimary,
                               fontSize: 13,
@@ -573,11 +590,16 @@ class _BlindEarTrainerModalState extends State<BlindEarTrainerModal> {
                           // Modo a Ciegas vs Detalle revelado
                           if (_isBlindModeActive && _lastResult == null)
                             Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 4,
+                              ),
                               decoration: BoxDecoration(
                                 color: tokens.inputSurface,
                                 borderRadius: BorderRadius.circular(12),
-                                border: Border.all(color: tokens.borderHairline),
+                                border: Border.all(
+                                  color: tokens.borderHairline,
+                                ),
                               ),
                               child: Text(
                                 'MODO A CIEGAS: PERCEPCIÓN AUDITIVA PURA',
@@ -614,7 +636,9 @@ class _BlindEarTrainerModalState extends State<BlindEarTrainerModal> {
                                 ),
                                 const SizedBox(width: 4),
                                 Text(
-                                  (q?.isAscending ?? true) ? 'Ascendente' : 'Descendente',
+                                  (q?.isAscending ?? true)
+                                      ? 'Ascendente'
+                                      : 'Descendente',
                                   style: TextStyle(
                                     color: tokens.accentPrimary,
                                     fontSize: 12,
@@ -674,15 +698,19 @@ class _BlindEarTrainerModalState extends State<BlindEarTrainerModal> {
                               backgroundColor: tokens.accentPrimary,
                               foregroundColor: tokens.textOnAccent,
                             ),
-                            onPressed: (widget.viewModel.frequency > 20.0 ||
+                            onPressed:
+                                (widget.viewModel.frequency > 20.0 ||
                                     _lastDetectedSungFrequency > 20.0)
                                 ? () => _submitSungTone(
-                                      widget.viewModel.frequency > 20.0
-                                          ? widget.viewModel.frequency
-                                          : _lastDetectedSungFrequency,
-                                    )
+                                    widget.viewModel.frequency > 20.0
+                                        ? widget.viewModel.frequency
+                                        : _lastDetectedSungFrequency,
+                                  )
                                 : null,
-                            child: const Text('Evaluar', style: TextStyle(fontSize: 11)),
+                            child: const Text(
+                              'Evaluar',
+                              style: TextStyle(fontSize: 11),
+                            ),
                           ),
                         ],
                       ],
@@ -695,52 +723,71 @@ class _BlindEarTrainerModalState extends State<BlindEarTrainerModal> {
                       GridView.builder(
                         shrinkWrap: true,
                         physics: const NeverScrollableScrollPhysics(),
-                        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                          crossAxisCount: 2,
-                          childAspectRatio: 2.6,
-                          crossAxisSpacing: 12,
-                          mainAxisSpacing: 12,
-                        ),
+                        gridDelegate:
+                            const SliverGridDelegateWithFixedCrossAxisCount(
+                              crossAxisCount: 2,
+                              childAspectRatio: 2.6,
+                              crossAxisSpacing: 12,
+                              mainAxisSpacing: 12,
+                            ),
                         itemCount: q.options.length,
                         itemBuilder: (ctx, index) {
                           final option = q.options[index];
                           final isAnswered = _lastResult != null;
                           final isTarget = option == q.targetInterval;
-                          final isSelected = _lastResult?.selectedInterval == option;
+                          final isSelected =
+                              _lastResult?.selectedInterval == option;
 
                           Color buttonBg = tokens.panelBackground;
                           Color borderColor = tokens.borderHairline;
 
                           if (isAnswered) {
                             if (isTarget) {
-                              buttonBg = tokens.accentSuccess.withValues(alpha: 0.16);
+                              buttonBg = tokens.accentSuccess.withValues(
+                                alpha: 0.16,
+                              );
                               borderColor = tokens.accentSuccess;
                             } else if (isSelected) {
-                              buttonBg = tokens.accentDanger.withValues(alpha: 0.16);
+                              buttonBg = tokens.accentDanger.withValues(
+                                alpha: 0.16,
+                              );
                               borderColor = tokens.accentDanger;
                             }
                           }
 
                           return InkWell(
                             key: Key('btn_interval_option_$index'),
-                            onTap: isAnswered ? null : () => _selectOption(index),
+                            onTap: isAnswered
+                                ? null
+                                : () => _selectOption(index),
                             borderRadius: BorderRadius.circular(14),
                             child: Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 8,
+                              ),
                               decoration: BoxDecoration(
                                 color: buttonBg,
                                 borderRadius: BorderRadius.circular(14),
-                                border: Border.all(color: borderColor, width: isTarget && isAnswered ? 2.0 : 1.0),
+                                border: Border.all(
+                                  color: borderColor,
+                                  width: isTarget && isAnswered ? 2.0 : 1.0,
+                                ),
                               ),
                               child: Row(
                                 children: [
                                   // Badge del atajo de teclado [1]..[4]
                                   Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 7,
+                                      vertical: 4,
+                                    ),
                                     decoration: BoxDecoration(
                                       color: tokens.elevatedSurface,
                                       borderRadius: BorderRadius.circular(6),
-                                      border: Border.all(color: tokens.borderHairline),
+                                      border: Border.all(
+                                        color: tokens.borderHairline,
+                                      ),
                                     ),
                                     child: Text(
                                       '${index + 1}',
@@ -754,8 +801,10 @@ class _BlindEarTrainerModalState extends State<BlindEarTrainerModal> {
                                   const SizedBox(width: 8),
                                   Expanded(
                                     child: Column(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
-                                      mainAxisAlignment: MainAxisAlignment.center,
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.center,
                                       children: [
                                         Text(
                                           option.shortName,
@@ -823,7 +872,9 @@ class _BlindEarTrainerModalState extends State<BlindEarTrainerModal> {
                                 ),
                                 const SizedBox(width: 8),
                                 Text(
-                                  _lastResult!.isCorrect ? '¡CORRECTO!' : 'RESPUESTA INCORRECTA',
+                                  _lastResult!.isCorrect
+                                      ? '¡CORRECTO!'
+                                      : 'RESPUESTA INCORRECTA',
                                   style: TextStyle(
                                     color: _lastResult!.isCorrect
                                         ? tokens.accentSuccess
@@ -834,11 +885,16 @@ class _BlindEarTrainerModalState extends State<BlindEarTrainerModal> {
                                 ),
                                 const Spacer(),
                                 Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                    vertical: 2,
+                                  ),
                                   decoration: BoxDecoration(
                                     color: tokens.inputSurface,
                                     borderRadius: BorderRadius.circular(8),
-                                    border: Border.all(color: tokens.borderHairline),
+                                    border: Border.all(
+                                      color: tokens.borderHairline,
+                                    ),
                                   ),
                                   child: Text(
                                     'Grado ${_lastResult!.grade.letter}',
@@ -865,7 +921,9 @@ class _BlindEarTrainerModalState extends State<BlindEarTrainerModal> {
                               style: ElevatedButton.styleFrom(
                                 backgroundColor: tokens.accentPrimary,
                                 foregroundColor: tokens.textOnAccent,
-                                padding: const EdgeInsets.symmetric(vertical: 12),
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 12,
+                                ),
                                 shape: RoundedRectangleBorder(
                                   borderRadius: BorderRadius.circular(12),
                                 ),
@@ -879,7 +937,10 @@ class _BlindEarTrainerModalState extends State<BlindEarTrainerModal> {
                               ),
                               label: const Text(
                                 'SIGUIENTE EJERCICIO [ENTER]',
-                                style: TextStyle(fontWeight: FontWeight.w900, fontSize: 12),
+                                style: TextStyle(
+                                  fontWeight: FontWeight.w900,
+                                  fontSize: 12,
+                                ),
                               ),
                             ),
                           ],
@@ -938,7 +999,9 @@ class _BlindEarTrainerModalState extends State<BlindEarTrainerModal> {
                           : tokens.accentPrimary,
                       tintCustomAsset: true,
                     ),
-                    label: const Text('Priorizar Intervalos Débiles (Ebbinghaus)'),
+                    label: const Text(
+                      'Priorizar Intervalos Débiles (Ebbinghaus)',
+                    ),
                     selected: _prioritizeEbbinghausDueIntervals,
                     showCheckmark: true,
                     checkmarkColor: tokens.textOnAccent,
@@ -980,7 +1043,10 @@ class _BlindEarTrainerModalState extends State<BlindEarTrainerModal> {
               Container(
                 key: const Key('ebbinghaus_due_intervals_badge'),
                 width: double.infinity,
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 6,
+                ),
                 decoration: BoxDecoration(
                   color: tokens.elevatedSurface,
                   borderRadius: BorderRadius.circular(10),

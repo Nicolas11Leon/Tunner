@@ -17,7 +17,7 @@ class _FakePitchService extends IPitchDetectorService {
 
 class _FakeMetroService implements IMetronomeService {
   @override
-  Function(int currentSubTick)? onSubTick;
+  void Function(int currentSubTick)? onSubTick;
 
   @override
   Future<void> start(int bpm, {int ticksPerMeasure = 16}) async {}
@@ -41,87 +41,109 @@ void main() {
   });
 
   group('Dual Experience Mode Tests', () {
-    test('AppUserSettingsEntity serializes and deserializes AppDisplayMode properly', () {
-      final settings = AppUserSettingsEntity(
-        displayMode: AppDisplayMode.essential,
-      );
-      final map = settings.toMap();
-      expect(map['displayMode'], equals('essential'));
+    test(
+      'AppUserSettingsEntity serializes and deserializes AppDisplayMode properly',
+      () {
+        final settings = AppUserSettingsEntity(
+          displayMode: AppDisplayMode.essential,
+        );
+        final map = settings.toMap();
+        expect(map['displayMode'], equals('essential'));
 
-      final restored = AppUserSettingsEntity.fromMap(map);
-      expect(restored.displayMode, equals(AppDisplayMode.essential));
+        final restored = AppUserSettingsEntity.fromMap(map);
+        expect(restored.displayMode, equals(AppDisplayMode.essential));
 
-      final proSettings = AppUserSettingsEntity(
-        displayMode: AppDisplayMode.conservatoryPro,
-      );
-      final proMap = proSettings.toMap();
-      expect(proMap['displayMode'], equals('conservatoryPro'));
+        final proSettings = AppUserSettingsEntity(
+          displayMode: AppDisplayMode.conservatoryPro,
+        );
+        final proMap = proSettings.toMap();
+        expect(proMap['displayMode'], equals('conservatoryPro'));
 
-      final proRestored = AppUserSettingsEntity.fromMap(proMap);
-      expect(proRestored.displayMode, equals(AppDisplayMode.conservatoryPro));
-    });
+        final proRestored = AppUserSettingsEntity.fromMap(proMap);
+        expect(proRestored.displayMode, equals(AppDisplayMode.conservatoryPro));
+      },
+    );
 
-    testWidgets('TunerScreen toggles between Conservatory Pro and Essential modes smoothly', (tester) async {
-      await tester.pumpWidget(
-        MaterialApp(
-          home: ChangeNotifierProvider<TunerViewModel>.value(
-            value: viewModel,
-            child: const TunerScreen(),
+    testWidgets(
+      'TunerScreen toggles between Conservatory Pro and Essential modes smoothly',
+      (tester) async {
+        await tester.pumpWidget(
+          MaterialApp(
+            home: ChangeNotifierProvider<TunerViewModel>.value(
+              value: viewModel,
+              child: const TunerScreen(),
+            ),
           ),
-        ),
-      );
-      await tester.pump();
+        );
+        await tester.pump();
 
-      // Estado inicial: Modo Conservatorio Pro
-      expect(find.text("Tunner Pro"), findsOneWidget);
-      expect(find.byKey(const Key('toggle_essential_mode_btn')), findsOneWidget);
+        // Estado inicial: Modo Conservatorio Pro
+        expect(find.text("Tunner Pro"), findsOneWidget);
+        expect(
+          find.byKey(const Key('toggle_essential_mode_btn')),
+          findsOneWidget,
+        );
 
-      // Cambiar a Modo Esencial
-      await tester.tap(find.byKey(const Key('toggle_essential_mode_btn')));
-      await tester.pump();
+        // Cambiar a Modo Esencial
+        await tester.tap(find.byKey(const Key('toggle_essential_mode_btn')));
+        await tester.pump();
 
-      expect(viewModel.isEssentialMode, isTrue);
-      expect(find.text("Tunner"), findsOneWidget);
-      expect(find.byKey(const Key('essential_note_display')), findsOneWidget);
-      expect(find.byKey(const Key('essential_mic_toggle_btn')), findsOneWidget);
-      expect(find.byKey(const Key('essential_switch_to_pro_card')), findsOneWidget);
+        expect(viewModel.isEssentialMode, isTrue);
+        expect(find.text("Tunner"), findsOneWidget);
+        expect(find.byKey(const Key('essential_note_display')), findsOneWidget);
+        expect(
+          find.byKey(const Key('essential_mic_toggle_btn')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const Key('essential_switch_to_pro_card')),
+          findsOneWidget,
+        );
 
-      // Simular cambio a Modo Pro desde la tarjeta inferior
-      await tester.tap(find.byKey(const Key('essential_switch_to_pro_card')));
-      await tester.pump();
+        // Simular cambio a Modo Pro desde la tarjeta inferior
+        await tester.tap(find.byKey(const Key('essential_switch_to_pro_card')));
+        await tester.pump();
 
-      expect(viewModel.isEssentialMode, isFalse);
-      expect(find.text("Tunner Pro"), findsOneWidget);
-    });
+        expect(viewModel.isEssentialMode, isFalse);
+        expect(find.text("Tunner Pro"), findsOneWidget);
+      },
+    );
 
-    testWidgets('Essential mode correctly reflects detected pitch and tuning feedback', (tester) async {
-      viewModel.setDisplayMode(AppDisplayMode.essential);
+    testWidgets(
+      'Essential mode correctly reflects detected pitch and tuning feedback',
+      (tester) async {
+        viewModel.setDisplayMode(AppDisplayMode.essential);
 
-      await tester.pumpWidget(
-        MaterialApp(
-          home: ChangeNotifierProvider<TunerViewModel>.value(
-            value: viewModel,
-            child: const TunerScreen(),
+        await tester.pumpWidget(
+          MaterialApp(
+            home: ChangeNotifierProvider<TunerViewModel>.value(
+              value: viewModel,
+              child: const TunerScreen(),
+            ),
           ),
-        ),
-      );
-      await tester.pump();
+        );
+        await tester.pump();
 
-      final noteWidget = tester.widget<Text>(find.byKey(const Key('essential_note_display')));
-      expect(noteWidget.data, equals("--"));
-      expect(find.text("ESPERANDO AUDIO"), findsOneWidget);
+        final noteWidget = tester.widget<Text>(
+          find.byKey(const Key('essential_note_display')),
+        );
+        expect(noteWidget.data, equals("--"));
+        expect(find.text("ESPERANDO AUDIO"), findsOneWidget);
 
-      // Simular detección de afinación La4 (440.0 Hz)
-      pitchService.onPitchDetected?.call(440.0);
-      await tester.pump();
+        // Simular detección de afinación La4 (440.0 Hz)
+        pitchService.onPitchDetected?.call(440.0);
+        await tester.pump();
 
-      final updatedNoteWidget = tester.widget<Text>(find.byKey(const Key('essential_note_display')));
-      expect(updatedNoteWidget.data, equals("La4"));
-      expect(find.text("440.0 Hz"), findsWidgets);
-      expect(find.textContaining("AFINADO"), findsOneWidget);
+        final updatedNoteWidget = tester.widget<Text>(
+          find.byKey(const Key('essential_note_display')),
+        );
+        expect(updatedNoteWidget.data, equals("La4"));
+        expect(find.text("440.0 Hz"), findsWidgets);
+        expect(find.textContaining("AFINADO"), findsOneWidget);
 
-      // Esperar a que el temporizador de silencio (350ms) culmine limpiamente
-      await tester.pump(const Duration(milliseconds: 360));
-    });
+        // Esperar a que el temporizador de silencio (350ms) culmine limpiamente
+        await tester.pump(const Duration(milliseconds: 360));
+      },
+    );
   });
 }
