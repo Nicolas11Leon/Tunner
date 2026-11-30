@@ -4,7 +4,9 @@ import 'audio_pcm_frame.dart';
 /// Excepción lanzada cuando el permiso de micrófono es denegado por el usuario o el sistema operativo.
 class MicrophonePermissionDeniedException implements Exception {
   final String message;
-  const MicrophonePermissionDeniedException([this.message = 'Microphone permission was denied by the user.']);
+  const MicrophonePermissionDeniedException([
+    this.message = 'Microphone permission was denied by the user.',
+  ]);
 
   @override
   String toString() => 'MicrophonePermissionDeniedException: $message';
@@ -17,7 +19,8 @@ class AudioCaptureStartupException implements Exception {
   const AudioCaptureStartupException(this.message, [this.cause]);
 
   @override
-  String toString() => 'AudioCaptureStartupException: $message${cause != null ? ' (Cause: $cause)' : ''}';
+  String toString() =>
+      'AudioCaptureStartupException: $message${cause != null ? ' (Cause: $cause)' : ''}';
 }
 
 /// Contrato central para el motor de captura de audio e ingesta física de Tunner Studio.

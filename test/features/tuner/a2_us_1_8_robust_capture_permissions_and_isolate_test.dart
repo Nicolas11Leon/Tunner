@@ -8,9 +8,12 @@ import 'package:tunner/features/tuner/data/pitch_detector_service.dart';
 class FakeAudioInputEngine implements IStudioAudioInputEngine {
   final bool grantPermission;
   bool _isCapturing = false;
-  final StreamController<AudioPcmFrame> _controller = StreamController<AudioPcmFrame>.broadcast();
-  final StreamController<double> _rmsController = StreamController<double>.broadcast();
-  final StreamController<double> _peakController = StreamController<double>.broadcast();
+  final StreamController<AudioPcmFrame> _controller =
+      StreamController<AudioPcmFrame>.broadcast();
+  final StreamController<double> _rmsController =
+      StreamController<double>.broadcast();
+  final StreamController<double> _peakController =
+      StreamController<double>.broadcast();
 
   FakeAudioInputEngine({this.grantPermission = true});
 
@@ -30,13 +33,18 @@ class FakeAudioInputEngine implements IStudioAudioInputEngine {
   Stream<double> get peakDbStream => _peakController.stream;
 
   @override
-  Future<List<AudioDeviceEntity>> listInputDevices() async => [AudioDeviceEntity.systemDefault()];
+  Future<List<AudioDeviceEntity>> listInputDevices() async => [
+    AudioDeviceEntity.systemDefault(),
+  ];
 
   @override
   Future<void> setInputDevice(String deviceId) async {}
 
   @override
-  Future<void> startCapture({int sampleRate = 44100, int bufferSize = 1024}) async {
+  Future<void> startCapture({
+    int sampleRate = 44100,
+    int bufferSize = 1024,
+  }) async {
     if (!grantPermission) {
       _isCapturing = false;
       throw const MicrophonePermissionDeniedException();
@@ -61,35 +69,44 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   group('A2-US-1.8 Robust Capture Permissions and Isolate Tests', () {
-    test('StudioAudioInputEngine throws MicrophonePermissionDeniedException when permission is false', () async {
-      final engine = FakeAudioInputEngine(grantPermission: false);
+    test(
+      'StudioAudioInputEngine throws MicrophonePermissionDeniedException when permission is false',
+      () async {
+        final engine = FakeAudioInputEngine(grantPermission: false);
 
-      expect(
-        () async => await engine.startCapture(),
-        throwsA(isA<MicrophonePermissionDeniedException>()),
-      );
-      expect(engine.isCapturing, isFalse);
-    });
+        expect(
+          () async => await engine.startCapture(),
+          throwsA(isA<MicrophonePermissionDeniedException>()),
+        );
+        expect(engine.isCapturing, isFalse);
+      },
+    );
 
-    test('PitchDetectorService propagates permission denied error and cleans up state', () async {
-      final engine = FakeAudioInputEngine(grantPermission: false);
-      final service = PitchDetectorService(inputEngine: engine);
+    test(
+      'PitchDetectorService propagates permission denied error and cleans up state',
+      () async {
+        final engine = FakeAudioInputEngine(grantPermission: false);
+        final service = PitchDetectorService(inputEngine: engine);
 
-      Object? capturedError;
-      service.onCaptureError = (err, st) {
-        capturedError = err;
-      };
+        Object? capturedError;
+        service.onCaptureError = (err, st) {
+          capturedError = err;
+        };
 
-      expect(
-        () async => await service.startRecording(),
-        throwsA(isA<MicrophonePermissionDeniedException>()),
-      );
+        expect(
+          () async => await service.startRecording(),
+          throwsA(isA<MicrophonePermissionDeniedException>()),
+        );
 
-      await Future<void>.delayed(const Duration(milliseconds: 50));
-      expect(service.lastCaptureError, isA<MicrophonePermissionDeniedException>());
-      expect(capturedError, isA<MicrophonePermissionDeniedException>());
-      
-      await service.dispose();
-    });
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+        expect(
+          service.lastCaptureError,
+          isA<MicrophonePermissionDeniedException>(),
+        );
+        expect(capturedError, isA<MicrophonePermissionDeniedException>());
+
+        await service.dispose();
+      },
+    );
   });
 }

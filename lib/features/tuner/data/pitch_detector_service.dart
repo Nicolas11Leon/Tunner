@@ -100,16 +100,28 @@ class PitchDetectorService implements IPitchDetectorService {
     }
 
     _errorSubscription = _errorPort!.listen((dynamic errorData) {
-      final err = errorData is List && errorData.isNotEmpty ? errorData[0] as Object : errorData as Object;
-      final StackTrace? st = errorData is List && errorData.length > 1 ? StackTrace.fromString(errorData[1].toString()) : null;
+      final err = errorData is List && errorData.isNotEmpty
+          ? errorData[0] as Object
+          : errorData as Object;
+      final StackTrace? st = errorData is List && errorData.length > 1
+          ? StackTrace.fromString(errorData[1].toString())
+          : null;
       _lastCaptureError = err;
       onCaptureError?.call(err, st);
-      StudioDebugLogger.instance.warning('PitchDetectorService', 'DSP Isolate reported error: $err', error: err, stackTrace: st);
+      StudioDebugLogger.instance.warning(
+        'PitchDetectorService',
+        'DSP Isolate reported error: $err',
+        error: err,
+        stackTrace: st,
+      );
       _handleIsolateCrash();
     });
 
     _exitSubscription = _exitPort!.listen((_) {
-      StudioDebugLogger.instance.warning('PitchDetectorService', 'DSP Isolate exited unexpectedly.');
+      StudioDebugLogger.instance.warning(
+        'PitchDetectorService',
+        'DSP Isolate exited unexpectedly.',
+      );
       _handleIsolateCrash();
     });
 
@@ -140,12 +152,16 @@ class PitchDetectorService implements IPitchDetectorService {
     });
 
     unawaited(
-      _workerReadyCompleter!.future.timeout(const Duration(seconds: 3)).catchError((Object e, StackTrace st) {
-        _lastCaptureError = e;
-        onCaptureError?.call(e, st);
-        unawaited(stopRecording());
-        throw TimeoutException('DSP Isolate handshake timed out after 3 seconds');
-      }),
+      _workerReadyCompleter!.future
+          .timeout(const Duration(seconds: 3))
+          .catchError((Object e, StackTrace st) {
+            _lastCaptureError = e;
+            onCaptureError?.call(e, st);
+            unawaited(stopRecording());
+            throw TimeoutException(
+              'DSP Isolate handshake timed out after 3 seconds',
+            );
+          }),
     );
   }
 
@@ -162,14 +178,19 @@ class PitchDetectorService implements IPitchDetectorService {
   void _handleIsolateCrash() {
     if (!_isRecording) return;
     if (_isolateRestartCount >= _maxIsolateRestarts) {
-      _lastCaptureError = StateError('Max DSP Isolate restart limit ($_maxIsolateRestarts) reached');
+      _lastCaptureError = StateError(
+        'Max DSP Isolate restart limit ($_maxIsolateRestarts) reached',
+      );
       onCaptureError?.call(_lastCaptureError!, null);
       unawaited(stopRecording());
       return;
     }
     _isolateRestartCount++;
-    StudioDebugLogger.instance.warning('PitchDetectorService', 'Restarting crashed DSP Isolate (attempt $_isolateRestartCount)...');
-    
+    StudioDebugLogger.instance.warning(
+      'PitchDetectorService',
+      'Restarting crashed DSP Isolate (attempt $_isolateRestartCount)...',
+    );
+
     // Clean old isolate references
     _cleanupWorkerPorts();
     _dspIsolate?.kill(priority: Isolate.immediate);
