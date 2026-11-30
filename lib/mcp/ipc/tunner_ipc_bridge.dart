@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:meta/meta.dart';
 
@@ -34,17 +35,19 @@ class TunnerIpcEvent {
   factory TunnerIpcEvent.fromJson(Map<String, dynamic> json) {
     final rawEvent = json['event'];
     if (rawEvent is! String || rawEvent.trim().isEmpty) {
-      throw const FormatException('IPC event requires a non-empty "event" string.');
+      throw const FormatException(
+        'IPC event requires a non-empty "event" string.',
+      );
     }
 
     final rawPayload = json['payload'];
     final payload = rawPayload is Map<String, dynamic>
         ? Map<String, dynamic>.unmodifiable(rawPayload)
         : rawPayload is Map
-            ? Map<String, dynamic>.unmodifiable(
-                rawPayload.map((k, v) => MapEntry(k.toString(), v)),
-              )
-            : const <String, dynamic>{};
+        ? Map<String, dynamic>.unmodifiable(
+            rawPayload.map((k, v) => MapEntry(k.toString(), v)),
+          )
+        : const <String, dynamic>{};
 
     final rawTimestamp = json['timestampUtc'];
     final timestampUtc = rawTimestamp is String
@@ -59,10 +62,10 @@ class TunnerIpcEvent {
   }
 
   Map<String, dynamic> toJson() => {
-        'event': event,
-        'payload': payload,
-        'timestampUtc': timestampUtc.toIso8601String(),
-      };
+    'event': event,
+    'payload': payload,
+    'timestampUtc': timestampUtc.toIso8601String(),
+  };
 }
 
 /// Pure Dart local loopback IPC bridge (`127.0.0.1`) using newline-delimited
@@ -78,14 +81,16 @@ class TunnerIpcEvent {
 class TunnerIpcBridge {
   static const String _logTag = 'TunnerIpcBridge';
   static const Duration defaultConnectTimeout = Duration(milliseconds: 500);
+  static const int defaultMaxFrameBytes = 1024 * 1024;
 
   final IStudioLogger logger;
+  final int maxFrameBytes;
 
   ServerSocket? _serverSocket;
   StreamSubscription<Socket>? _serverSub;
   final Set<Socket> _acceptedClients = <Socket>{};
-  final List<StreamSubscription<String>> _clientLineSubs =
-      <StreamSubscription<String>>[];
+  final List<StreamSubscription<List<int>>> _clientLineSubs =
+      <StreamSubscription<List<int>>>[];
   final StreamController<TunnerIpcEvent> _eventsController =
       StreamController<TunnerIpcEvent>.broadcast();
 
@@ -96,6 +101,7 @@ class TunnerIpcBridge {
 
   TunnerIpcBridge({
     this.logger = StudioStderrLogger.instance,
+    this.maxFrameBytes = defaultMaxFrameBytes,
   });
 
   /// Broadcast stream of incoming [TunnerIpcEvent]s received in server mode.
@@ -128,10 +134,7 @@ class TunnerIpcBridge {
       return _serverSocket!.port;
     }
 
-    final server = await ServerSocket.bind(
-      InternetAddress.loopbackIPv4,
-      port,
-    );
+    final server = await ServerSocket.bind(InternetAddress.loopbackIPv4, port);
     _serverSocket = server;
 
     _serverSub = server.listen(
@@ -156,30 +159,62 @@ class TunnerIpcBridge {
     }
     _acceptedClients.add(socket);
 
-    late final StreamSubscription<String> subscription;
-    subscription = utf8.decoder
-        .bind(socket)
-        .transform(const LineSplitter())
-        .listen(
-          (line) {
-            final trimmed = line.trim();
-            if (trimmed.isEmpty) return;
-            _decodeAndEmit(trimmed);
-          },
-          onError: (Object error, StackTrace stackTrace) {
-            logger.warning(
-              _logTag,
-              'Error reading IPC frame from client socket',
-              error: error,
-              stackTrace: stackTrace,
-            );
-          },
-          onDone: () {
-            _acceptedClients.remove(socket);
-            _clientLineSubs.remove(subscription);
-          },
-          cancelOnError: false,
+    final buffer = BytesBuilder(copy: false);
+    bool oversized = false;
+
+    late final StreamSubscription<List<int>> subscription;
+    subscription = socket.listen(
+      (chunk) {
+        for (int i = 0; i < chunk.length; i++) {
+          final byte = chunk[i];
+          if (byte == 0x0A) {
+            if (oversized) {
+              logger.warning(
+                _logTag,
+                'Dropping oversized IPC frame exceeding $maxFrameBytes bytes.',
+              );
+              oversized = false;
+              buffer.clear();
+            } else if (buffer.isNotEmpty) {
+              final raw = buffer.takeBytes();
+              try {
+                final trimmed = utf8.decode(raw).trim();
+                if (trimmed.isNotEmpty) {
+                  _decodeAndEmit(trimmed);
+                }
+              } catch (e, st) {
+                logger.warning(
+                  _logTag,
+                  'Ignoring non-UTF8 IPC frame',
+                  error: e,
+                  stackTrace: st,
+                );
+              }
+            }
+          } else if (!oversized) {
+            if (buffer.length + 1 > maxFrameBytes) {
+              buffer.clear();
+              oversized = true;
+            } else {
+              buffer.addByte(byte);
+            }
+          }
+        }
+      },
+      onError: (Object error, StackTrace stackTrace) {
+        logger.warning(
+          _logTag,
+          'Error reading IPC frame from client socket',
+          error: error,
+          stackTrace: stackTrace,
         );
+      },
+      onDone: () {
+        _acceptedClients.remove(socket);
+        _clientLineSubs.remove(subscription);
+      },
+      cancelOnError: false,
+    );
     _clientLineSubs.add(subscription);
   }
 
@@ -188,10 +223,7 @@ class TunnerIpcBridge {
     try {
       final decoded = jsonDecode(jsonLine);
       if (decoded is! Map<String, dynamic>) {
-        logger.warning(
-          _logTag,
-          'Ignoring non-object IPC payload frame.',
-        );
+        logger.warning(_logTag, 'Ignoring non-object IPC payload frame.');
         return;
       }
       final event = TunnerIpcEvent.fromJson(decoded);
@@ -357,7 +389,7 @@ class TunnerIpcBridge {
     await _serverSub?.cancel();
     _serverSub = null;
 
-    final subs = List<StreamSubscription<String>>.from(_clientLineSubs);
+    final subs = List<StreamSubscription<List<int>>>.from(_clientLineSubs);
     _clientLineSubs.clear();
     for (final sub in subs) {
       await sub.cancel();

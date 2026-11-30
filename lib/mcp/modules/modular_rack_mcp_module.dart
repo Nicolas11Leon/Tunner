@@ -57,21 +57,23 @@ class ModularRackMcpModule implements IMcpFeatureModule {
             'Canonical catalog of all supported RackModuleType definitions with standard input/output ports and SignalType definitions.',
         mimeType: 'application/json',
         reader: () async {
-          final moduleTypes = RackModuleType.values.map((type) {
-            final sample = RackModuleEntity.standard(type, 0);
-            return {
-              'code': type.code,
-              'name': type.name,
-              'displayName': type.displayName,
-              'icon': type.icon,
-              'defaultInputs': sample.inputPorts
-                  .map((p) => '${p.id}:${p.signalType.code}')
-                  .toList(growable: false),
-              'defaultOutputs': sample.outputPorts
-                  .map((p) => '${p.id}:${p.signalType.code}')
-                  .toList(growable: false),
-            };
-          }).toList(growable: false);
+          final moduleTypes = RackModuleType.values
+              .map((type) {
+                final sample = RackModuleEntity.standard(type, 0);
+                return {
+                  'code': type.code,
+                  'name': type.name,
+                  'displayName': type.displayName,
+                  'icon': type.icon,
+                  'defaultInputs': sample.inputPorts
+                      .map((p) => '${p.id}:${p.signalType.code}')
+                      .toList(growable: false),
+                  'defaultOutputs': sample.outputPorts
+                      .map((p) => '${p.id}:${p.signalType.code}')
+                      .toList(growable: false),
+                };
+              })
+              .toList(growable: false);
 
           return McpResourceContent.json(
             uri: 'tunner://rack/catalog',
@@ -252,7 +254,8 @@ class ModularRackMcpModule implements IMcpFeatureModule {
     registry.registerTool(
       McpToolDefinition(
         name: 'tunner_rack_unpatch',
-        description: 'Disconnects and removes a cable from SignalBus by connection_id.',
+        description:
+            'Disconnects and removes a cable from SignalBus by connection_id.',
         inputSchema: const {
           'type': 'object',
           'properties': {
@@ -333,7 +336,8 @@ class ModularRackMcpModule implements IMcpFeatureModule {
           'properties': {
             'output_path': {
               'type': 'string',
-              'description': 'Optional workspace file path to persist the topology JSON.',
+              'description':
+                  'Optional workspace file path to persist the topology JSON.',
             },
           },
         },
@@ -351,11 +355,13 @@ class ModularRackMcpModule implements IMcpFeatureModule {
           'properties': {
             'file_path': {
               'type': 'string',
-              'description': 'Workspace path to a previously exported topology JSON file.',
+              'description':
+                  'Workspace path to a previously exported topology JSON file.',
             },
             'topology': {
               'type': 'object',
-              'description': 'Inline topology JSON object (used when file_path is omitted).',
+              'description':
+                  'Inline topology JSON object (used when file_path is omitted).',
             },
           },
         },
@@ -384,7 +390,8 @@ class ModularRackMcpModule implements IMcpFeatureModule {
         builder: (args) async {
           final goal = args['pedagogical_goal']!;
           return McpPromptResult(
-            description: 'Guided workflow for building a Hyper-Synergy rack topology.',
+            description:
+                'Guided workflow for building a Hyper-Synergy rack topology.',
             messages: [
               McpPromptMessage.user(
                 'Design and assemble a modular rack topology for: $goal. '
@@ -407,7 +414,8 @@ class ModularRackMcpModule implements IMcpFeatureModule {
         arguments: const [
           McpPromptArgument(
             name: 'focus_area',
-            description: 'Optional audit focus (e.g., "gain staging", "orphan nodes").',
+            description:
+                'Optional audit focus (e.g., "gain staging", "orphan nodes").',
           ),
         ],
         builder: (args) async {
@@ -416,7 +424,8 @@ class ModularRackMcpModule implements IMcpFeatureModule {
               ? ' Focus specifically on: $focus.'
               : '';
           return McpPromptResult(
-            description: 'Guided workflow for auditing modular rack routing safety.',
+            description:
+                'Guided workflow for auditing modular rack routing safety.',
             messages: [
               McpPromptMessage.user(
                 'Audit the active modular rack for routing safety and signal hygiene.$focusClause '
@@ -459,7 +468,8 @@ class ModularRackMcpModule implements IMcpFeatureModule {
     }
     return McpToolResult.json({
       'removedModuleId': moduleId,
-      'remainingModulesCount': facade.modularRackController.activeModules.length,
+      'remainingModulesCount':
+          facade.modularRackController.activeModules.length,
       'activeConnectionsCount':
           facade.modularRackController.activeConnections.length,
     });
@@ -545,8 +555,7 @@ class ModularRackMcpModule implements IMcpFeatureModule {
       }
     }
 
-    final validation =
-        dest != null ? ctrl.validatePatch(source, dest) : null;
+    final validation = dest != null ? ctrl.validatePatch(source, dest) : null;
 
     try {
       final connection = ctrl.connectPorts(
@@ -589,8 +598,9 @@ class ModularRackMcpModule implements IMcpFeatureModule {
 
   Future<McpToolResult> _handleUnpatch(Map<String, dynamic> args) async {
     final connectionId = _requireNonEmptyString(args, 'connection_id');
-    final existed = facade.modularRackController.activeConnections
-        .any((c) => c.connectionId == connectionId);
+    final existed = facade.modularRackController.activeConnections.any(
+      (c) => c.connectionId == connectionId,
+    );
     if (!existed) {
       throw McpException.invalidParams(
         'SignalBus connection not found: "$connectionId".',
@@ -639,7 +649,10 @@ class ModularRackMcpModule implements IMcpFeatureModule {
 
     switch (signalTypeRaw.toLowerCase()) {
       case 'temporal_clock':
-        final bpm = (_optionalDouble(payload, 'bpm') ?? 120.0).clamp(20.0, 300.0);
+        final bpm = (_optionalDouble(payload, 'bpm') ?? 120.0).clamp(
+          20.0,
+          300.0,
+        );
         event = ClockTickEvent(
           eventId: eventId,
           sourcePort: sourcePort,
@@ -671,8 +684,8 @@ class ModularRackMcpModule implements IMcpFeatureModule {
               _optionalString(payload, 'temperament_name') ?? 'equal',
         );
       case 'transport_control':
-        final cmdRaw =
-            (_optionalString(payload, 'command') ?? 'play').toLowerCase();
+        final cmdRaw = (_optionalString(payload, 'command') ?? 'play')
+            .toLowerCase();
         final command = TransportCommand.values.firstWhere(
           (c) => c.name.toLowerCase() == cmdRaw,
           orElse: () => TransportCommand.play,
@@ -687,9 +700,9 @@ class ModularRackMcpModule implements IMcpFeatureModule {
         final rawSamples = payload['samples'];
         final samples = rawSamples is List
             ? rawSamples
-                .whereType<num>()
-                .map((n) => n.toDouble())
-                .toList(growable: false)
+                  .whereType<num>()
+                  .map((n) => n.toDouble())
+                  .toList(growable: false)
             : const <double>[0.0, 0.25, -0.25, 0.0];
         event = AudioPcmEvent(
           eventId: eventId,

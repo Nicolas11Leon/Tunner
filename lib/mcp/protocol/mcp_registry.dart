@@ -2,9 +2,6 @@ import 'mcp_error_codes.dart';
 import 'mcp_primitives.dart';
 
 /// Central registry for MCP Resources, Tools, Prompts, and domain feature modules.
-///
-/// Enforces uniqueness across all registered URIs, tool names, prompt names,
-/// and module identifiers to prevent silent collisions during modular composition.
 class McpRegistry {
   final Map<String, McpResourceDefinition> _resources = {};
   final Map<String, McpToolDefinition> _tools = {};
@@ -14,8 +11,7 @@ class McpRegistry {
   int get resourceCount => _resources.length;
   int get toolCount => _tools.length;
   int get promptCount => _prompts.length;
-  List<String> get registeredModules =>
-      List.unmodifiable(_registeredModules);
+  List<String> get registeredModules => List.unmodifiable(_registeredModules);
 
   bool hasResource(String uri) => _resources.containsKey(uri);
   bool hasTool(String name) => _tools.containsKey(name);
@@ -92,13 +88,15 @@ class McpRegistry {
         .toList(growable: false);
   }
 
-  /// Reads the content of the Resource identified by [uri].
-  Future<McpResourceContent> readResource(String uri) async {
-    final definition = _resources[uri];
+  /// Reads the content of the Resource identified by [fullUri].
+  Future<McpResourceContent> readResource(String fullUri) async {
+    final parsed = Uri.parse(fullUri);
+    final baseUri = '${parsed.scheme}://${parsed.authority}${parsed.path}';
+    final definition = _resources[baseUri] ?? _resources[fullUri];
     if (definition == null) {
-      throw McpException.fileNotFound('MCP resource not found: $uri');
+      throw McpException.fileNotFound('MCP resource not found: $fullUri');
     }
-    return definition.reader();
+    return definition.read(queryParameters: parsed.queryParameters);
   }
 
   /// Returns all registered Tool descriptors for `tools/list`.
@@ -111,13 +109,19 @@ class McpRegistry {
   /// Executes the Tool identified by [name] with validated [arguments].
   Future<McpToolResult> callTool(
     String name,
-    Map<String, dynamic> arguments,
-  ) async {
+    Map<String, dynamic> arguments, {
+    CancelToken? cancelToken,
+    void Function(double progress, double total)? onProgress,
+  }) async {
     final definition = _tools[name];
     if (definition == null) {
       throw McpException.methodNotFound('MCP tool not found: $name');
     }
-    return definition.handler(arguments);
+    return definition.call(
+      arguments,
+      cancelToken: cancelToken,
+      onProgress: onProgress,
+    );
   }
 
   /// Returns all registered Prompt descriptors for `prompts/list`.
