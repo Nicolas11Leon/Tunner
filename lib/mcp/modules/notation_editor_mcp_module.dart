@@ -14,6 +14,7 @@ import '../../features/universal_importer/domain/canonical_musicxml_exporter.dar
 import '../../features/universal_importer/domain/canonical_pdf_exporter.dart';
 import '../../features/universal_importer/domain/canonical_pitch_notation_codec.dart';
 import '../facade/tunner_headless_facade.dart';
+import '../protocol/mcp_error_codes.dart';
 import '../protocol/mcp_primitives.dart';
 import '../protocol/mcp_registry.dart';
 
@@ -23,6 +24,15 @@ import '../protocol/mcp_registry.dart';
 ///
 /// Pure Dart: zero `package:flutter/` or `dart:ui` dependencies.
 class NotationEditorMcpModule implements IMcpFeatureModule {
+  /// Maximum number of measures permitted in MCP score generation/composition (`MCP-04`).
+  static const int maxScoreMeasuresCap = 512;
+
+  /// Default page size when reading `tunner://score/active` (`MCP-04`).
+  static const int defaultActiveScorePageLimit = 64;
+
+  /// Maximum page size when reading `tunner://score/active` (`MCP-04`).
+  static const int maxActiveScorePageLimit = 256;
+
   final TunnerHeadlessFacade facade;
   final ScoreEditorOperations _operations;
   final ScoreUndoRedoHistory _history;
@@ -70,33 +80,11 @@ class NotationEditorMcpModule implements IMcpFeatureModule {
         uri: 'tunner://score/active',
         name: 'Active Score',
         description:
-            'Full hierarchical state of the active polyphonic score in the MCP session.',
+            'Paginated hierarchical state of the active polyphonic score in the MCP session (?offset=0&limit=64).',
         mimeType: 'application/json',
-        reader: () async {
-          final score = facade.activeScore;
-          if (score == null) {
-            return McpResourceContent.json(
-              uri: 'tunner://score/active',
-              data: {'hasActiveScore': false, 'score': null},
-            );
-          }
-          return McpResourceContent.json(
-            uri: 'tunner://score/active',
-            data: {
-              'hasActiveScore': true,
-              'id': _activeScoreId,
-              'title': score.title,
-              'composer': _activeComposer,
-              'bpm': score.baseBpm,
-              'staffCount': score.staffCount,
-              'totalMeasures': score.totalMeasures,
-              'isValid': score.isValidScore,
-              'measures': score.measures
-                  .map((m) => m.toMap())
-                  .toList(growable: false),
-            },
-          );
-        },
+        reader: () => _readActiveScoreResource(),
+        queryReader: ({Map<String, String>? queryParameters}) =>
+            _readActiveScoreResource(queryParameters: queryParameters),
       ),
     );
 
@@ -206,7 +194,11 @@ class NotationEditorMcpModule implements IMcpFeatureModule {
               'minimum': -7,
               'maximum': 7,
             },
-            'measureCount': {'type': 'integer', 'minimum': 1, 'maximum': 128},
+            'measureCount': {
+              'type': 'integer',
+              'minimum': 1,
+              'maximum': maxScoreMeasuresCap,
+            },
             'staffCount': {'type': 'integer', 'minimum': 1, 'maximum': 4},
           },
         },
@@ -730,6 +722,53 @@ class NotationEditorMcpModule implements IMcpFeatureModule {
   // Tool Handlers
   // ---------------------------------------------------------------------------
 
+  Future<McpResourceContent> _readActiveScoreResource({
+    Map<String, String>? queryParameters,
+  }) async {
+    final score = facade.activeScore;
+    if (score == null) {
+      return McpResourceContent.json(
+        uri: 'tunner://score/active',
+        data: {'hasActiveScore': false, 'score': null},
+      );
+    }
+
+    final rawOffset = int.tryParse(queryParameters?['offset'] ?? '');
+    final rawLimit = int.tryParse(queryParameters?['limit'] ?? '');
+    final offset = math.max(0, rawOffset ?? 0);
+    final limit = (rawLimit ?? defaultActiveScorePageLimit).clamp(
+      1,
+      maxActiveScorePageLimit,
+    );
+
+    final totalMeasures = score.measures.length;
+    final pageMeasures = offset >= totalMeasures
+        ? const <Map<String, dynamic>>[]
+        : score.measures
+              .skip(offset)
+              .take(limit)
+              .map((m) => m.toMap())
+              .toList(growable: false);
+
+    return McpResourceContent.json(
+      uri: 'tunner://score/active',
+      data: {
+        'hasActiveScore': true,
+        'id': _activeScoreId,
+        'title': score.title,
+        'composer': _activeComposer,
+        'bpm': score.baseBpm,
+        'staffCount': score.staffCount,
+        'totalMeasures': totalMeasures,
+        'offset': offset,
+        'limit': limit,
+        'hasMore': offset + pageMeasures.length < totalMeasures,
+        'isValid': score.isValidScore,
+        'measures': pageMeasures,
+      },
+    );
+  }
+
   Future<McpToolResult> _handleScoreCreate(Map<String, dynamic> args) async {
     final title = (args['title'] as String?)?.trim() ?? '';
     if (title.isEmpty) {
@@ -748,10 +787,13 @@ class NotationEditorMcpModule implements IMcpFeatureModule {
     }
     final keyFifths = ((args['keySignatureFifths'] as num?)?.toInt() ?? 0)
         .clamp(-7, 7);
-    final measureCount = ((args['measureCount'] as num?)?.toInt() ?? 4).clamp(
-      1,
-      128,
-    );
+    final rawMeasureCount = (args['measureCount'] as num?)?.toInt() ?? 4;
+    if (rawMeasureCount < 1 || rawMeasureCount > maxScoreMeasuresCap) {
+      throw McpException.invalidParams(
+        'Parameter "measureCount" ($rawMeasureCount) must be between 1 and $maxScoreMeasuresCap.',
+      );
+    }
+    final measureCount = rawMeasureCount;
     final staffCount = ((args['staffCount'] as num?)?.toInt() ?? 1).clamp(1, 4);
 
     final measures = List<MeasureEntity>.generate(measureCount, (idx) {
@@ -962,10 +1004,11 @@ class NotationEditorMcpModule implements IMcpFeatureModule {
         'Parameter "measures" must be a non-empty array.',
       );
     }
-
-    _history.recordState(currentPkg);
-    final updatedMeasures = List<MeasureEntity>.from(currentPkg.score.measures);
-    int maxStaff = currentPkg.score.staffCount;
+    if (rawMeasures.length > maxScoreMeasuresCap) {
+      throw McpException.invalidParams(
+        'Parameter "measures" length (${rawMeasures.length}) exceeds maximum cap of $maxScoreMeasuresCap.',
+      );
+    }
 
     for (int i = 0; i < rawMeasures.length; i++) {
       final item = rawMeasures[i];
@@ -974,11 +1017,24 @@ class NotationEditorMcpModule implements IMcpFeatureModule {
           'Each entry in "measures" must be an object.',
         );
       }
-
       final targetIdx = (item['index'] as num?)?.toInt() ?? i;
       if (targetIdx < 0) {
         return McpToolResult.error('Measure index must be >= 0.');
       }
+      if (targetIdx >= maxScoreMeasuresCap) {
+        throw McpException.invalidParams(
+          'Measure index ($targetIdx) exceeds maximum cap of ${maxScoreMeasuresCap - 1} ($maxScoreMeasuresCap measures max).',
+        );
+      }
+    }
+
+    _history.recordState(currentPkg);
+    final updatedMeasures = List<MeasureEntity>.from(currentPkg.score.measures);
+    int maxStaff = currentPkg.score.staffCount;
+
+    for (int i = 0; i < rawMeasures.length; i++) {
+      final item = rawMeasures[i] as Map<String, dynamic>;
+      final targetIdx = (item['index'] as num?)?.toInt() ?? i;
 
       // Ensure list grows if composing beyond current measure count.
       while (updatedMeasures.length <= targetIdx) {
@@ -1263,6 +1319,11 @@ class NotationEditorMcpModule implements IMcpFeatureModule {
         (currentPkg.score.measures.isNotEmpty
             ? currentPkg.score.measures.last.keySignatureFifths
             : 0);
+    if (currentPkg.score.measures.length >= maxScoreMeasuresCap) {
+      throw McpException.invalidParams(
+        'Cannot add measure: score already has the maximum allowed $maxScoreMeasuresCap measures.',
+      );
+    }
     final insertAtIndex = (args['insertAtIndex'] as num?)?.toInt();
 
     _history.recordState(currentPkg);

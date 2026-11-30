@@ -45,10 +45,7 @@ Future<Map<String, dynamic>> _callToolJson(
     McpJsonRpcRequest(
       id: id,
       method: 'tools/call',
-      params: {
-        'name': name,
-        'arguments': arguments,
-      },
+      params: {'name': name, 'arguments': arguments},
     ),
   );
   expect(response, isNotNull, reason: 'Tool $name must return a response');
@@ -96,10 +93,7 @@ void main() {
           facade: facade,
           headlessOnly: true,
         );
-        final dispatcher = McpDispatcher(
-          registry: registry,
-          logger: logger,
-        );
+        final dispatcher = McpDispatcher(registry: registry, logger: logger);
 
         expect(
           registry.registeredModules.length,
@@ -166,10 +160,7 @@ void main() {
           facade: facade,
           headlessOnly: true,
         );
-        final dispatcher = McpDispatcher(
-          registry: registry,
-          logger: logger,
-        );
+        final dispatcher = McpDispatcher(registry: registry, logger: logger);
 
         // 1) Create 3/4 Grand Staff piano score (2 staves, 2 measures)
         final createData = await _callToolJson(
@@ -281,7 +272,9 @@ void main() {
           name: 'tunner_export_musicxml',
           arguments: const {'outputPath': 'exports/waltz_e2e.musicxml'},
         );
-        final xmlFile = File('${tempWorkspace.path}/exports/waltz_e2e.musicxml');
+        final xmlFile = File(
+          '${tempWorkspace.path}/exports/waltz_e2e.musicxml',
+        );
         expect(xmlFile.existsSync(), isTrue);
         final xmlContent = xmlFile.readAsStringSync();
         expect(xmlContent, contains('<score-partwise'));
@@ -293,10 +286,7 @@ void main() {
           dispatcher,
           id: 21,
           name: 'tunner_export_midi',
-          arguments: const {
-            'outputPath': 'exports/waltz_e2e.mid',
-            'format': 1,
-          },
+          arguments: const {'outputPath': 'exports/waltz_e2e.mid', 'format': 1},
         );
         final midiFile = File('${tempWorkspace.path}/exports/waltz_e2e.mid');
         expect(midiFile.existsSync(), isTrue);
@@ -392,10 +382,7 @@ void main() {
           headlessOnly: false,
           ipcPort: port,
         );
-        final dispatcher = McpDispatcher(
-          registry: registry,
-          logger: logger,
-        );
+        final dispatcher = McpDispatcher(registry: registry, logger: logger);
         await _callToolJson(
           dispatcher,
           id: 30,
@@ -422,14 +409,19 @@ void main() {
 
         expect(
           received.map((e) => e.event),
-          containsAll(<String>['ui.score.updated', 'workspace.project.updated']),
+          containsAll(<String>[
+            'ui.score.updated',
+            'workspace.project.updated',
+          ]),
         );
-        final scoreEvent =
-            received.firstWhere((e) => e.event == 'ui.score.updated');
+        final scoreEvent = received.firstWhere(
+          (e) => e.event == 'ui.score.updated',
+        );
         expect(scoreEvent.payload['title'], equals('IPC Sync Score'));
 
-        final projectEvent =
-            received.firstWhere((e) => e.event == 'workspace.project.updated');
+        final projectEvent = received.firstWhere(
+          (e) => e.event == 'workspace.project.updated',
+        );
         expect(projectEvent.payload['projectId'], equals('proj_ipc_1'));
 
         // Verify silent degradation when no server is listening on a closed port.
