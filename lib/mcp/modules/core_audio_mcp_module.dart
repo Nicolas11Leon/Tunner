@@ -32,12 +32,14 @@ class CoreAudioMcpModule implements IMcpFeatureModule {
   CoreAudioMcpModule(
     this.facade, {
     IStudioPatchbayRoutingService? patchbayService,
-    IrConvolutionProcessor convolutionProcessor = const IrConvolutionProcessor(),
-  })  : patchbayService = patchbayService ??
-            StudioPatchbayRoutingService.isolated(headless: true),
-        _convolutionProcessor = convolutionProcessor,
-        _fallbackReverb = SchroederReverbEngine(),
-        _fallbackBinaural = BinauralPannerEngine();
+    IrConvolutionProcessor convolutionProcessor =
+        const IrConvolutionProcessor(),
+  }) : patchbayService =
+           patchbayService ??
+           StudioPatchbayRoutingService.isolated(headless: true),
+       _convolutionProcessor = convolutionProcessor,
+       _fallbackReverb = SchroederReverbEngine(),
+       _fallbackBinaural = BinauralPannerEngine();
 
   @override
   String get moduleName => 'core_audio';
@@ -45,8 +47,7 @@ class CoreAudioMcpModule implements IMcpFeatureModule {
   IStudioAudioDeviceMatrixService get _matrixService =>
       facade.root.audioMatrixService;
 
-  IStudioMasterClockService get _clockService =>
-      facade.root.masterClockService;
+  IStudioMasterClockService get _clockService => facade.root.masterClockService;
 
   StudioMasterDspChain get _dspChain => facade.root.masterDspChain;
 
@@ -82,8 +83,9 @@ class CoreAudioMcpModule implements IMcpFeatureModule {
             'latencyMs': m.estimatedBufferLatencyMs,
             'effectiveMasterGain': m.effectiveMasterGain,
             'masterGainDb': m.masterGainDb,
-            'availableInputs':
-                m.availableInputs.map((d) => d.toJson()).toList(growable: false),
+            'availableInputs': m.availableInputs
+                .map((d) => d.toJson())
+                .toList(growable: false),
             'availableOutputs': m.availableOutputs
                 .map((d) => d.toJson())
                 .toList(growable: false),
@@ -399,8 +401,10 @@ class CoreAudioMcpModule implements IMcpFeatureModule {
           },
         },
         handler: (args) async {
-          final direction =
-              _requireNonEmptyString(args, 'direction').toLowerCase();
+          final direction = _requireNonEmptyString(
+            args,
+            'direction',
+          ).toLowerCase();
           final deviceId = _requireNonEmptyString(args, 'deviceId');
 
           if (direction == 'input') {
@@ -416,10 +420,7 @@ class CoreAudioMcpModule implements IMcpFeatureModule {
           final activeDevice = direction == 'input'
               ? _matrixService.matrix.activeInputDevice.toJson()
               : _matrixService.matrix.activeOutputDevice.toJson();
-          final data = {
-            'direction': direction,
-            'activeDevice': activeDevice,
-          };
+          final data = {'direction': direction, 'activeDevice': activeDevice};
           facade.emitIpcEvent('audio.matrix.updated', data);
           return McpToolResult.json(data);
         },
@@ -480,8 +481,10 @@ class CoreAudioMcpModule implements IMcpFeatureModule {
         },
         handler: (args) async {
           final channelId = _requireNonEmptyString(args, 'channelId');
-          final destinationBus =
-              _requireNonEmptyString(args, 'destinationBus').toLowerCase();
+          final destinationBus = _requireNonEmptyString(
+            args,
+            'destinationBus',
+          ).toLowerCase();
           const allowed = {'master', 'cue', 'mute'};
           if (!allowed.contains(destinationBus)) {
             throw McpException.invalidParams(
@@ -846,7 +849,9 @@ class CoreAudioMcpModule implements IMcpFeatureModule {
 
           final inputAbs = facade.pathGuard.resolvePath(inputRel);
           final outputAbs = facade.pathGuard.resolvePath(outputRel);
-          final irAbs = irRel != null ? facade.pathGuard.resolvePath(irRel) : null;
+          final irAbs = irRel != null
+              ? facade.pathGuard.resolvePath(irRel)
+              : null;
 
           final inputFile = File(inputAbs);
           if (!await inputFile.exists()) {
@@ -962,8 +967,9 @@ class CoreAudioMcpModule implements IMcpFeatureModule {
               result = {
                 'action': action,
                 'removedChannelId': channelId,
-                'remainingChannels':
-                    patchbayService.channels.map((c) => c.id).toList(),
+                'remainingChannels': patchbayService.channels
+                    .map((c) => c.id)
+                    .toList(),
               };
             case 'set_gain':
               final channelId = _requireNonEmptyString(args, 'channelId');
@@ -1164,7 +1170,8 @@ class CoreAudioMcpModule implements IMcpFeatureModule {
         arguments: const [
           McpPromptArgument(
             name: 'goal',
-            description: 'Routing objective (e.g., sync_dj_and_score, vocal_monitoring).',
+            description:
+                'Routing objective (e.g., sync_dj_and_score, vocal_monitoring).',
             required: false,
           ),
         ],
@@ -1261,19 +1268,19 @@ class CoreAudioMcpModule implements IMcpFeatureModule {
   }
 
   Map<String, dynamic> _channelToJson(StudioChannelBus c) => {
-        'id': c.id,
-        'name': c.name,
-        'shortCode': c.shortCode,
-        'colorHex': c.colorHex,
-        'gain': c.gain,
-        'isMuted': c.isMuted,
-        'isSolo': c.isSolo,
-        'activeTrackTitle': c.activeTrackTitle,
-        'activeBpm': c.activeBpm,
-        'activeCamelotKey': c.activeCamelotKey,
-        'isPlaying': c.isPlaying,
-        'positionMs': c.positionMs,
-      };
+    'id': c.id,
+    'name': c.name,
+    'shortCode': c.shortCode,
+    'colorHex': c.colorHex,
+    'gain': c.gain,
+    'isMuted': c.isMuted,
+    'isSolo': c.isSolo,
+    'activeTrackTitle': c.activeTrackTitle,
+    'activeBpm': c.activeBpm,
+    'activeCamelotKey': c.activeCamelotKey,
+    'isPlaying': c.isPlaying,
+    'positionMs': c.positionMs,
+  };
 
   void _requireChannelExists(String channelId) {
     if (!patchbayService.matrix.channels.containsKey(channelId)) {

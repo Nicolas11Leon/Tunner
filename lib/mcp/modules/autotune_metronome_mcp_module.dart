@@ -27,7 +27,7 @@ class AutotuneMetronomeMcpModule implements IMcpFeatureModule {
     this.facade, {
     VocalScoreConverter? vocalScoreConverter,
   }) : _vocalScoreConverter =
-            vocalScoreConverter ?? const VocalScoreConverter();
+           vocalScoreConverter ?? const VocalScoreConverter();
 
   @override
   String get moduleName => 'autotune_metronome';
@@ -66,10 +66,7 @@ class AutotuneMetronomeMcpModule implements IMcpFeatureModule {
               .toList(growable: false);
           return McpResourceContent.json(
             uri: 'tunner://vocal-autotune/scales',
-            data: {
-              'count': scales.length,
-              'scales': scales,
-            },
+            data: {'count': scales.length, 'scales': scales},
           );
         },
       ),
@@ -103,10 +100,7 @@ class AutotuneMetronomeMcpModule implements IMcpFeatureModule {
           ];
           return McpResourceContent.json(
             uri: 'tunner://vocal-autotune/presets',
-            data: {
-              'count': presets.length,
-              'presets': presets,
-            },
+            data: {'count': presets.length, 'presets': presets},
           );
         },
       ),
@@ -125,10 +119,7 @@ class AutotuneMetronomeMcpModule implements IMcpFeatureModule {
               .toList(growable: false);
           return McpResourceContent.json(
             uri: 'tunner://metronome/tempo-marks',
-            data: {
-              'count': marks.length,
-              'marks': marks,
-            },
+            data: {'count': marks.length, 'marks': marks},
           );
         },
       ),
@@ -173,11 +164,23 @@ class AutotuneMetronomeMcpModule implements IMcpFeatureModule {
                 'vocalDoubler',
               ],
             },
-            'retuneSpeedMs': {'type': 'number', 'minimum': 0.0, 'maximum': 500.0},
-            'correctionAmount': {'type': 'number', 'minimum': 0.0, 'maximum': 1.0},
+            'retuneSpeedMs': {
+              'type': 'number',
+              'minimum': 0.0,
+              'maximum': 500.0,
+            },
+            'correctionAmount': {
+              'type': 'number',
+              'minimum': 0.0,
+              'maximum': 1.0,
+            },
             'formantPreservation': {'type': 'boolean'},
             'leadVocalMix': {'type': 'number', 'minimum': 0.0, 'maximum': 1.0},
-            'a4Reference': {'type': 'number', 'minimum': 220.0, 'maximum': 880.0},
+            'a4Reference': {
+              'type': 'number',
+              'minimum': 220.0,
+              'maximum': 880.0,
+            },
             'windowSize': {'type': 'integer', 'minimum': 256, 'maximum': 16384},
             'hopSize': {'type': 'integer', 'minimum': 64, 'maximum': 8192},
             'crossfadeMs': {'type': 'number', 'minimum': 0.0, 'maximum': 40.0},
@@ -196,9 +199,17 @@ class AutotuneMetronomeMcpModule implements IMcpFeatureModule {
           'type': 'object',
           'required': ['detectedPitchHz', 'config'],
           'properties': {
-            'detectedPitchHz': {'type': 'number', 'minimum': 0.0, 'maximum': 20000.0},
+            'detectedPitchHz': {
+              'type': 'number',
+              'minimum': 0.0,
+              'maximum': 20000.0,
+            },
             'config': {'type': 'object'},
-            'deltaSeconds': {'type': 'number', 'minimum': 0.001, 'maximum': 1.0},
+            'deltaSeconds': {
+              'type': 'number',
+              'minimum': 0.001,
+              'maximum': 1.0,
+            },
           },
         },
         handler: _handleVocalQuantizePitch,
@@ -217,8 +228,16 @@ class AutotuneMetronomeMcpModule implements IMcpFeatureModule {
             'inputWavPath': {'type': 'string'},
             'title': {'type': 'string'},
             'bpm': {'type': 'integer', 'minimum': 30, 'maximum': 300},
-            'timeSignatureNumerator': {'type': 'integer', 'minimum': 1, 'maximum': 16},
-            'timeSignatureDenominator': {'type': 'integer', 'minimum': 1, 'maximum': 16},
+            'timeSignatureNumerator': {
+              'type': 'integer',
+              'minimum': 1,
+              'maximum': 16,
+            },
+            'timeSignatureDenominator': {
+              'type': 'integer',
+              'minimum': 1,
+              'maximum': 16,
+            },
             'preferCorrectedPitch': {'type': 'boolean'},
             'setAsActiveScore': {'type': 'boolean'},
             'snapToScale': {
@@ -268,7 +287,11 @@ class AutotuneMetronomeMcpModule implements IMcpFeatureModule {
             'bars': {'type': 'integer', 'minimum': 1, 'maximum': 256},
             'countInBars': {'type': 'integer', 'minimum': 0, 'maximum': 16},
             'subdivision': {'type': 'integer', 'minimum': 1, 'maximum': 4},
-            'sampleRate': {'type': 'integer', 'minimum': 8000, 'maximum': 96000},
+            'sampleRate': {
+              'type': 'integer',
+              'minimum': 8000,
+              'maximum': 96000,
+            },
             'outputPath': {'type': 'string'},
           },
         },
@@ -292,7 +315,11 @@ class AutotuneMetronomeMcpModule implements IMcpFeatureModule {
             },
             'minBpm': {'type': 'integer', 'minimum': 20, 'maximum': 250},
             'maxBpm': {'type': 'integer', 'minimum': 40, 'maximum': 300},
-            'inactivityTimeoutMs': {'type': 'integer', 'minimum': 500, 'maximum': 10000},
+            'inactivityTimeoutMs': {
+              'type': 'integer',
+              'minimum': 500,
+              'maximum': 10000,
+            },
           },
         },
         handler: _handleMetronomeAnalyzeTapTempo,
@@ -338,7 +365,8 @@ class AutotuneMetronomeMcpModule implements IMcpFeatureModule {
           final scaleType = args['scaleType'] ?? 'major';
           final bpm = args['bpm'] ?? '120';
           return McpPromptResult(
-            description: 'Vocal take post-production and transcription workflow.',
+            description:
+                'Vocal take post-production and transcription workflow.',
             messages: [
               McpPromptMessage.user(
                 'Process the vocal take at "$inputPath" in scaleRoot=$scaleRoot, '
@@ -367,7 +395,8 @@ class AutotuneMetronomeMcpModule implements IMcpFeatureModule {
           ),
           McpPromptArgument(
             name: 'meter',
-            description: 'Time signature such as 3/4, 4/4, or 6/8 (default 4/4).',
+            description:
+                'Time signature such as 3/4, 4/4, or 6/8 (default 4/4).',
             required: false,
           ),
           McpPromptArgument(
@@ -407,17 +436,26 @@ class AutotuneMetronomeMcpModule implements IMcpFeatureModule {
     final inputWavPath = _requireString(args, 'inputWavPath');
     final inputFile = facade.pathGuard.resolveFile(inputWavPath);
     if (!await inputFile.exists()) {
-      throw McpException.fileNotFound('Input WAV file not found: $inputWavPath');
+      throw McpException.fileNotFound(
+        'Input WAV file not found: $inputWavPath',
+      );
     }
 
-    final rawOutputPath = _optionalString(args, 'outputWavPath') ??
+    final rawOutputPath =
+        _optionalString(args, 'outputWavPath') ??
         _deriveAutotunedOutputPath(inputWavPath);
     final outputFile = facade.pathGuard.resolveFile(rawOutputPath);
 
     final config = _buildAutoTuneConfig(args);
-    final windowSize = (_optionalInt(args, 'windowSize') ?? 4096).clamp(256, 16384);
+    final windowSize = (_optionalInt(args, 'windowSize') ?? 4096).clamp(
+      256,
+      16384,
+    );
     final hopSize = (_optionalInt(args, 'hopSize') ?? 1024).clamp(64, 8192);
-    final crossfadeMs = (_optionalDouble(args, 'crossfadeMs') ?? 8.0).clamp(0.0, 40.0);
+    final crossfadeMs = (_optionalDouble(args, 'crossfadeMs') ?? 8.0).clamp(
+      0.0,
+      40.0,
+    );
 
     final inputBytes = await inputFile.readAsBytes();
     final beforeContour = facade.offlinePitchContourAnalyzer.analyzeWavBytes(
@@ -438,7 +476,9 @@ class AutotuneMetronomeMcpModule implements IMcpFeatureModule {
         crossfadeMs: crossfadeMs,
       );
     } catch (e) {
-      throw McpException.acousticError('Failed to process vocal autotune WAV: $e');
+      throw McpException.acousticError(
+        'Failed to process vocal autotune WAV: $e',
+      );
     }
 
     await _writeBytesEnsuringParent(outputFile, outputBytes);
@@ -474,8 +514,10 @@ class AutotuneMetronomeMcpModule implements IMcpFeatureModule {
         'Parameter "config" must be a JSON object.',
       );
     }
-    final deltaSeconds =
-        (_optionalDouble(args, 'deltaSeconds') ?? 0.02).clamp(0.001, 1.0);
+    final deltaSeconds = (_optionalDouble(args, 'deltaSeconds') ?? 0.02).clamp(
+      0.001,
+      1.0,
+    );
 
     final configMap = Map<String, dynamic>.from(rawConfig);
     configMap.putIfAbsent('isEnabled', () => true);
@@ -496,18 +538,29 @@ class AutotuneMetronomeMcpModule implements IMcpFeatureModule {
     final inputWavPath = _requireString(args, 'inputWavPath');
     final inputFile = facade.pathGuard.resolveFile(inputWavPath);
     if (!await inputFile.exists()) {
-      throw McpException.fileNotFound('Input WAV file not found: $inputWavPath');
+      throw McpException.fileNotFound(
+        'Input WAV file not found: $inputWavPath',
+      );
     }
 
     final bpm = _requireInt(args, 'bpm').clamp(30, 300);
     final title = _optionalString(args, 'title') ?? 'Vocal Transcription';
-    final num = (_optionalInt(args, 'timeSignatureNumerator') ?? 4).clamp(1, 16);
-    final den = (_optionalInt(args, 'timeSignatureDenominator') ?? 4).clamp(1, 16);
-    final preferCorrected = _optionalBool(args, 'preferCorrectedPitch') ?? false;
+    final num = (_optionalInt(args, 'timeSignatureNumerator') ?? 4).clamp(
+      1,
+      16,
+    );
+    final den = (_optionalInt(args, 'timeSignatureDenominator') ?? 4).clamp(
+      1,
+      16,
+    );
+    final preferCorrected =
+        _optionalBool(args, 'preferCorrectedPitch') ?? false;
     final setAsActiveScore = _optionalBool(args, 'setAsActiveScore') ?? false;
 
     final wavBytes = await inputFile.readAsBytes();
-    final contour = facade.offlinePitchContourAnalyzer.analyzeWavBytes(wavBytes);
+    final contour = facade.offlinePitchContourAnalyzer.analyzeWavBytes(
+      wavBytes,
+    );
 
     final conversion = _vocalScoreConverter.convertTrackToScore(
       pitchTrack: contour.samples,
@@ -570,9 +623,11 @@ class AutotuneMetronomeMcpModule implements IMcpFeatureModule {
     );
 
     int modifiedCount = 0;
-    for (int m = 0;
-        m < original.score.measures.length && m < snapped.score.measures.length;
-        m++) {
+    for (
+      int m = 0;
+      m < original.score.measures.length && m < snapped.score.measures.length;
+      m++
+    ) {
       final origNotes = original.score.measures[m].notes;
       final newNotes = snapped.score.measures[m].notes;
       for (int n = 0; n < origNotes.length && n < newNotes.length; n++) {
@@ -597,7 +652,10 @@ class AutotuneMetronomeMcpModule implements IMcpFeatureModule {
     final bars = _requireInt(args, 'bars').clamp(1, 256);
     final countInBars = (_optionalInt(args, 'countInBars') ?? 0).clamp(0, 16);
     final subdivision = (_optionalInt(args, 'subdivision') ?? 1).clamp(1, 4);
-    final sampleRate = (_optionalInt(args, 'sampleRate') ?? 44100).clamp(8000, 96000);
+    final sampleRate = (_optionalInt(args, 'sampleRate') ?? 44100).clamp(
+      8000,
+      96000,
+    );
     final outputPath = _requireString(args, 'outputPath');
 
     final result = _metronomeGenerator.generateTrack(
@@ -613,10 +671,7 @@ class AutotuneMetronomeMcpModule implements IMcpFeatureModule {
     final outFile = facade.pathGuard.resolveFile(outputPath);
     await _writeBytesEnsuringParent(outFile, result.wavBytes);
 
-    return McpToolResult.json({
-      'outputPath': outFile.path,
-      ...result.toJson(),
-    });
+    return McpToolResult.json({'outputPath': outFile.path, ...result.toJson()});
   }
 
   Future<McpToolResult> _handleMetronomeAnalyzeTapTempo(
@@ -641,8 +696,10 @@ class AutotuneMetronomeMcpModule implements IMcpFeatureModule {
 
     final minBpm = (_optionalInt(args, 'minBpm') ?? 20).clamp(20, 250);
     final maxBpm = (_optionalInt(args, 'maxBpm') ?? 300).clamp(40, 300);
-    final timeoutMs =
-        (_optionalInt(args, 'inactivityTimeoutMs') ?? 3200).clamp(500, 10000);
+    final timeoutMs = (_optionalInt(args, 'inactivityTimeoutMs') ?? 3200).clamp(
+      500,
+      10000,
+    );
 
     final engine = TapTempoEngine(
       minBpm: minBpm,
@@ -684,8 +741,10 @@ class AutotuneMetronomeMcpModule implements IMcpFeatureModule {
       scaleRoot: _optionalInt(args, 'scaleRoot')?.clamp(0, 11),
       scaleType: rawScaleType != null ? _parseScaleType(rawScaleType) : null,
       retuneSpeedMs: _optionalDouble(args, 'retuneSpeedMs')?.clamp(0.0, 500.0),
-      correctionAmount:
-          _optionalDouble(args, 'correctionAmount')?.clamp(0.0, 1.0),
+      correctionAmount: _optionalDouble(
+        args,
+        'correctionAmount',
+      )?.clamp(0.0, 1.0),
       formantPreservation: _optionalBool(args, 'formantPreservation'),
       leadVocalMix: _optionalDouble(args, 'leadVocalMix')?.clamp(0.0, 1.0),
       a4Reference: _optionalDouble(args, 'a4Reference'),

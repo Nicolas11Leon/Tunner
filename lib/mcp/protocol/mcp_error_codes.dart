@@ -21,41 +21,37 @@ class McpException implements Exception {
   final String message;
   final Object? data;
 
-  const McpException(
-    this.code,
-    this.message, {
-    this.data,
-  });
+  const McpException(this.code, this.message, {this.data});
 
   const McpException.parseError(String message, {Object? data})
-      : this(McpErrorCodes.parseError, message, data: data);
+    : this(McpErrorCodes.parseError, message, data: data);
 
   const McpException.invalidRequest(String message, {Object? data})
-      : this(McpErrorCodes.invalidRequest, message, data: data);
+    : this(McpErrorCodes.invalidRequest, message, data: data);
 
   const McpException.methodNotFound(String message, {Object? data})
-      : this(McpErrorCodes.methodNotFound, message, data: data);
+    : this(McpErrorCodes.methodNotFound, message, data: data);
 
   const McpException.invalidParams(String message, {Object? data})
-      : this(McpErrorCodes.invalidParams, message, data: data);
+    : this(McpErrorCodes.invalidParams, message, data: data);
 
   const McpException.internalError(String message, {Object? data})
-      : this(McpErrorCodes.internalError, message, data: data);
+    : this(McpErrorCodes.internalError, message, data: data);
 
   const McpException.acousticError(String message, {Object? data})
-      : this(McpErrorCodes.acousticError, message, data: data);
+    : this(McpErrorCodes.acousticError, message, data: data);
 
   const McpException.fileNotFound(String message, {Object? data})
-      : this(McpErrorCodes.fileNotFound, message, data: data);
+    : this(McpErrorCodes.fileNotFound, message, data: data);
 
   const McpException.securityViolation(String message, {Object? data})
-      : this(McpErrorCodes.securityViolation, message, data: data);
+    : this(McpErrorCodes.securityViolation, message, data: data);
 
   const McpException.invalidMusicTheory(String message, {Object? data})
-      : this(McpErrorCodes.invalidMusicTheory, message, data: data);
+    : this(McpErrorCodes.invalidMusicTheory, message, data: data);
 
   const McpException.dslExecutionError(String message, {Object? data})
-      : this(McpErrorCodes.dslExecutionError, message, data: data);
+    : this(McpErrorCodes.dslExecutionError, message, data: data);
 
   @override
   String toString() => 'McpException($code): $message';

@@ -23,10 +23,8 @@ class DjMixerMcpModule implements IMcpFeatureModule {
   final TunnerHeadlessFacade facade;
   MixerConsoleEntity _mixerConsole;
 
-  DjMixerMcpModule(
-    this.facade, {
-    MixerConsoleEntity? initialMixerConsole,
-  }) : _mixerConsole = initialMixerConsole ?? MixerConsoleEntity.defaultSetup();
+  DjMixerMcpModule(this.facade, {MixerConsoleEntity? initialMixerConsole})
+    : _mixerConsole = initialMixerConsole ?? MixerConsoleEntity.defaultSetup();
 
   @override
   String get moduleName => 'dj_mixer';
@@ -77,12 +75,7 @@ class DjMixerMcpModule implements IMcpFeatureModule {
                   .map((k) => k.toJson())
                   .toList(growable: false),
               'compatibilityRules': CamelotCompatibility.values
-                  .map(
-                    (c) => {
-                      'id': c.name,
-                      'label': c.label,
-                    },
-                  )
+                  .map((c) => {'id': c.name, 'label': c.label})
                   .toList(growable: false),
             },
           );
@@ -152,18 +145,21 @@ class DjMixerMcpModule implements IMcpFeatureModule {
           'properties': {
             'file_path': {
               'type': 'string',
-              'description': 'Workspace-relative or sandboxed path to a WAV file.',
+              'description':
+                  'Workspace-relative or sandboxed path to a WAV file.',
             },
             'deck_id': {
               'type': 'string',
               'enum': ['A', 'B'],
-              'description': 'Optional deck label for the analysis summary (does not mutate deck state).',
+              'description':
+                  'Optional deck label for the analysis summary (does not mutate deck state).',
             },
             'waveform_buckets': {
               'type': 'integer',
               'minimum': 8,
               'maximum': 512,
-              'description': 'Number of RGB spectral summary buckets (default 64).',
+              'description':
+                  'Number of RGB spectral summary buckets (default 64).',
             },
           },
           'required': ['file_path'],
@@ -209,13 +205,15 @@ class DjMixerMcpModule implements IMcpFeatureModule {
             },
             'file_path': {
               'type': 'string',
-              'description': 'Workspace-relative or sandboxed path to a WAV file.',
+              'description':
+                  'Workspace-relative or sandboxed path to a WAV file.',
             },
             'title': {'type': 'string'},
             'artist': {'type': 'string'},
             'auto_analyze': {
               'type': 'boolean',
-              'description': 'Run BPM and Camelot analysis on load (default true).',
+              'description':
+                  'Run BPM and Camelot analysis on load (default true).',
             },
           },
           'required': ['deck_id', 'file_path'],
@@ -249,9 +247,18 @@ class DjMixerMcpModule implements IMcpFeatureModule {
             'delay_active': {'type': 'boolean'},
             'delay_division': {
               'type': 'string',
-              'enum': ['halfBeat', 'quarterBeat', 'eighthBeat', 'sixteenthBeat'],
+              'enum': [
+                'halfBeat',
+                'quarterBeat',
+                'eighthBeat',
+                'sixteenthBeat',
+              ],
             },
-            'delay_feedback': {'type': 'number', 'minimum': 0.0, 'maximum': 0.8},
+            'delay_feedback': {
+              'type': 'number',
+              'minimum': 0.0,
+              'maximum': 0.8,
+            },
             'delay_dry_wet': {'type': 'number', 'minimum': 0.0, 'maximum': 1.0},
             'stem_preset': {
               'type': 'string',
@@ -279,7 +286,13 @@ class DjMixerMcpModule implements IMcpFeatureModule {
             },
             'crossfader_curve': {
               'type': 'string',
-              'enum': ['linear', 'equalPower', 'constantPower', 'fastCut', 'sharpCut'],
+              'enum': [
+                'linear',
+                'equalPower',
+                'constantPower',
+                'fastCut',
+                'sharpCut',
+              ],
             },
             'master_volume': {'type': 'number', 'minimum': 0.0, 'maximum': 1.0},
             'deck_id': {
@@ -332,11 +345,13 @@ class DjMixerMcpModule implements IMcpFeatureModule {
           'properties': {
             'deck_a_path': {
               'type': 'string',
-              'description': 'Optional WAV file path for Deck A; uses currently loaded Deck A buffer if omitted.',
+              'description':
+                  'Optional WAV file path for Deck A; uses currently loaded Deck A buffer if omitted.',
             },
             'deck_b_path': {
               'type': 'string',
-              'description': 'Optional WAV file path for Deck B; uses currently loaded Deck B buffer if omitted.',
+              'description':
+                  'Optional WAV file path for Deck B; uses currently loaded Deck B buffer if omitted.',
             },
             'output_path': {
               'type': 'string',
@@ -346,18 +361,28 @@ class DjMixerMcpModule implements IMcpFeatureModule {
               'type': 'string',
               'enum': ['deckAToDeckB', 'deckBToDeckA'],
             },
-            'duration_bars': {
-              'type': 'integer',
-              'minimum': 1,
-              'maximum': 64,
-            },
+            'duration_bars': {'type': 'integer', 'minimum': 1, 'maximum': 64},
             'enable_bass_swap': {'type': 'boolean'},
             'crossfader_curve': {
               'type': 'string',
-              'enum': ['linear', 'equalPower', 'constantPower', 'fastCut', 'sharpCut'],
+              'enum': [
+                'linear',
+                'equalPower',
+                'constantPower',
+                'fastCut',
+                'sharpCut',
+              ],
             },
-            'reference_bpm': {'type': 'number', 'minimum': 40.0, 'maximum': 240.0},
-            'sample_rate': {'type': 'integer', 'minimum': 8000, 'maximum': 96000},
+            'reference_bpm': {
+              'type': 'number',
+              'minimum': 40.0,
+              'maximum': 240.0,
+            },
+            'sample_rate': {
+              'type': 'integer',
+              'minimum': 8000,
+              'maximum': 96000,
+            },
           },
           'required': ['output_path'],
         },
@@ -442,7 +467,11 @@ class DjMixerMcpModule implements IMcpFeatureModule {
               },
             },
             'output_path': {'type': 'string'},
-            'sample_rate': {'type': 'integer', 'minimum': 8000, 'maximum': 96000},
+            'sample_rate': {
+              'type': 'integer',
+              'minimum': 8000,
+              'maximum': 96000,
+            },
             'master_gain': {'type': 'number', 'minimum': 0.0, 'maximum': 2.0},
           },
           'required': ['stems', 'output_path'],
@@ -503,7 +532,8 @@ class DjMixerMcpModule implements IMcpFeatureModule {
         arguments: const [
           McpPromptArgument(
             name: 'instrumental_path',
-            description: 'Workspace WAV path for the instrumental backing track (Deck A).',
+            description:
+                'Workspace WAV path for the instrumental backing track (Deck A).',
             required: true,
           ),
           McpPromptArgument(
@@ -513,7 +543,8 @@ class DjMixerMcpModule implements IMcpFeatureModule {
           ),
           McpPromptArgument(
             name: 'output_path',
-            description: 'Optional output WAV path inside workspace (default mashup_output.wav).',
+            description:
+                'Optional output WAV path inside workspace (default mashup_output.wav).',
           ),
         ],
         builder: (args) async {
@@ -523,7 +554,8 @@ class DjMixerMcpModule implements IMcpFeatureModule {
               ? args['output_path']!.trim()
               : 'mashup_output.wav';
           return McpPromptResult(
-            description: 'Guided workflow for automated harmonic DJ mashup creation.',
+            description:
+                'Guided workflow for automated harmonic DJ mashup creation.',
             messages: [
               McpPromptMessage.user(
                 'Build a harmonic mashup combining instrumental "$instPath" and vocal "$vocalPath". '
@@ -546,7 +578,8 @@ class DjMixerMcpModule implements IMcpFeatureModule {
         arguments: const [
           McpPromptArgument(
             name: 'mix_goal',
-            description: 'Mixing objective (e.g., "Minus-One vocal backing track" or "wide stereo balance").',
+            description:
+                'Mixing objective (e.g., "Minus-One vocal backing track" or "wide stereo balance").',
             required: true,
           ),
           McpPromptArgument(
@@ -560,7 +593,8 @@ class DjMixerMcpModule implements IMcpFeatureModule {
               ? args['output_path']!.trim()
               : 'stem_mixdown.wav';
           return McpPromptResult(
-            description: 'Guided workflow for multi-track stem mixdown engineering.',
+            description:
+                'Guided workflow for multi-track stem mixdown engineering.',
             messages: [
               McpPromptMessage.user(
                 'Act as a mixing engineer to achieve: $goal. '
@@ -665,7 +699,9 @@ class DjMixerMcpModule implements IMcpFeatureModule {
       facade.emitIpcEvent('dj.deck.loaded', result.toJson());
       return McpToolResult.json(result.toJson());
     } on FormatException catch (e) {
-      throw McpException.acousticError('Failed to decode WAV file: ${e.message}');
+      throw McpException.acousticError(
+        'Failed to decode WAV file: ${e.message}',
+      );
     }
   }
 
@@ -823,7 +859,9 @@ class DjMixerMcpModule implements IMcpFeatureModule {
       final pathA = facade.pathGuard.resolvePath(rawDeckAPath);
       final fileA = File(pathA);
       if (!fileA.existsSync()) {
-        throw McpException.fileNotFound('Deck A WAV file not found: $rawDeckAPath');
+        throw McpException.fileNotFound(
+          'Deck A WAV file not found: $rawDeckAPath',
+        );
       }
       deckABytes = fileA.readAsBytesSync();
     }
@@ -834,7 +872,9 @@ class DjMixerMcpModule implements IMcpFeatureModule {
       final pathB = facade.pathGuard.resolvePath(rawDeckBPath);
       final fileB = File(pathB);
       if (!fileB.existsSync()) {
-        throw McpException.fileNotFound('Deck B WAV file not found: $rawDeckBPath');
+        throw McpException.fileNotFound(
+          'Deck B WAV file not found: $rawDeckBPath',
+        );
       }
       deckBBytes = fileB.readAsBytesSync();
     }
@@ -866,10 +906,7 @@ class DjMixerMcpModule implements IMcpFeatureModule {
       }
       outFile.writeAsBytesSync(result.wavBytes, flush: true);
 
-      return McpToolResult.json({
-        'outputPath': outputPath,
-        ...result.toJson(),
-      });
+      return McpToolResult.json({'outputPath': outputPath, ...result.toJson()});
     } on StateError catch (e) {
       throw McpException.acousticError(e.message);
     } on FormatException catch (e) {
@@ -887,7 +924,9 @@ class DjMixerMcpModule implements IMcpFeatureModule {
 
     final inFile = File(inputPath);
     if (!inFile.existsSync()) {
-      throw McpException.fileNotFound('Input WAV file not found: $rawInputPath');
+      throw McpException.fileNotFound(
+        'Input WAV file not found: $rawInputPath',
+      );
     }
 
     DjStemIsolationEntity stems;
@@ -906,10 +945,19 @@ class DjMixerMcpModule implements IMcpFeatureModule {
           );
         }
         stems = DjStemIsolationEntity(
-          vocalGain: (_optionalDouble(gainsMap, 'vocals') ?? 1.0).clamp(0.0, 1.0),
-          drumsGain: (_optionalDouble(gainsMap, 'drums') ?? 1.0).clamp(0.0, 1.0),
+          vocalGain: (_optionalDouble(gainsMap, 'vocals') ?? 1.0).clamp(
+            0.0,
+            1.0,
+          ),
+          drumsGain: (_optionalDouble(gainsMap, 'drums') ?? 1.0).clamp(
+            0.0,
+            1.0,
+          ),
           bassGain: (_optionalDouble(gainsMap, 'bass') ?? 1.0).clamp(0.0, 1.0),
-          melodyGain: (_optionalDouble(gainsMap, 'melody') ?? 1.0).clamp(0.0, 1.0),
+          melodyGain: (_optionalDouble(gainsMap, 'melody') ?? 1.0).clamp(
+            0.0,
+            1.0,
+          ),
         );
       default:
         throw McpException.invalidParams(
@@ -946,7 +994,9 @@ class DjMixerMcpModule implements IMcpFeatureModule {
         'bytesWritten': wavBytes.length,
       });
     } on FormatException catch (e) {
-      throw McpException.acousticError('Failed to decode WAV input: ${e.message}');
+      throw McpException.acousticError(
+        'Failed to decode WAV input: ${e.message}',
+      );
     }
   }
 
@@ -961,7 +1011,8 @@ class DjMixerMcpModule implements IMcpFeatureModule {
     final isSolo = _optionalBool(args, 'is_solo');
     final addIfMissing = _optionalBool(args, 'add_if_missing') ?? false;
 
-    final exists = trackId == _mixerConsole.metronomeTrack.id ||
+    final exists =
+        trackId == _mixerConsole.metronomeTrack.id ||
         _mixerConsole.stems.any((t) => t.id == trackId);
 
     if (!exists) {
@@ -1029,7 +1080,9 @@ class DjMixerMcpModule implements IMcpFeatureModule {
 
       final file = File(resolvedPath);
       if (!file.existsSync()) {
-        throw McpException.fileNotFound('Stem WAV file not found: $rawFilePath');
+        throw McpException.fileNotFound(
+          'Stem WAV file not found: $rawFilePath',
+        );
       }
       trackWavBytes[trackId] = file.readAsBytesSync();
 
@@ -1039,7 +1092,8 @@ class DjMixerMcpModule implements IMcpFeatureModule {
       final isMuted = _optionalBool(entry, 'is_muted');
       final isSolo = _optionalBool(entry, 'is_solo');
 
-      final exists = trackId == renderConsole.metronomeTrack.id ||
+      final exists =
+          trackId == renderConsole.metronomeTrack.id ||
           renderConsole.stems.any((t) => t.id == trackId);
       if (!exists) {
         renderConsole = renderConsole.addStem(
@@ -1084,10 +1138,7 @@ class DjMixerMcpModule implements IMcpFeatureModule {
       }
       outFile.writeAsBytesSync(result.wavBytes, flush: true);
 
-      return McpToolResult.json({
-        'outputPath': outputPath,
-        ...result.toJson(),
-      });
+      return McpToolResult.json({'outputPath': outputPath, ...result.toJson()});
     } on FormatException catch (e) {
       throw McpException.acousticError('Invalid stem WAV format: ${e.message}');
     }
@@ -1100,9 +1151,9 @@ class DjMixerMcpModule implements IMcpFeatureModule {
   Map<String, dynamic> _mixerStateToJson(MixerConsoleEntity console) {
     final hasAnySolo = console.hasAnySolo;
     Map<String, dynamic> trackJson(AudioTrack t) => {
-          ...t.toMap(),
-          'effectiveGain': t.getEffectiveGain(hasAnySolo: hasAnySolo),
-        };
+      ...t.toMap(),
+      'effectiveGain': t.getEffectiveGain(hasAnySolo: hasAnySolo),
+    };
     return {
       'hasAnySolo': hasAnySolo,
       'metronomeTrack': trackJson(console.metronomeTrack),
