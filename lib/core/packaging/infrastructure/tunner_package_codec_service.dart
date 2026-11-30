@@ -1,9 +1,9 @@
 import 'dart:convert';
-import 'dart:isolate';
 import 'dart:typed_data';
 import 'package:archive/archive.dart';
 import 'package:crypto/crypto.dart';
 
+import '../../concurrency/infrastructure/isolate_heavy_compute_runner.dart';
 import '../domain/i_tunner_package_codec.dart';
 import '../domain/tunner_package_exceptions.dart';
 import '../domain/tunner_project_manifest_entity.dart';
@@ -370,7 +370,7 @@ class TunnerPackageCodecService implements ITunnerPackageCodec {
     int maxAllowedDecompressedBytes,
     bool verifyHashes,
   ) {
-    return Isolate.run(() {
+    return runInBackground(() {
       final codec = TunnerPackageCodecService(
         maxAllowedDecompressedBytes: maxAllowedDecompressedBytes,
       );
@@ -380,6 +380,11 @@ class TunnerPackageCodecService implements ITunnerPackageCodec {
 
   /// Decodifica y verifica la integridad SHA-256 de un flujo binario `.tunner`
   /// (incluyendo paquetes pesados de hasta 250 MB) en un Isolate secundario.
+  ///
+  /// [packageBytes] se copia al Isolate (pico transitorio 2x, ver
+  /// `DOC-PERF-2026-107`, seccion 4.4); el paquete decodificado regresa sin
+  /// copia mediante `Isolate.exit`. En Flutter web se ejecuta en el mismo hilo.
+  @override
   Future<TunnerProjectPackageEntity> decodePackageAsync(
     Uint8List packageBytes, {
     bool verifyHashes = true,

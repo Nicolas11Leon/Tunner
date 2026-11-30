@@ -919,17 +919,64 @@ class _MainAppShellState extends State<MainAppShell> {
       case StudioFileType.project:
         _navigateToTab(0);
         if (resolvedBytes != null && resolvedBytes.isNotEmpty) {
-          vm.importProjectFromTunnerBytes(resolvedBytes);
+          // Descompresion DEFLATE + SHA-256 en Isolate secundario: el hilo de
+          // UI sigue animando el indicador durante paquetes de hasta 250 MB.
+          messenger
+            ..hideCurrentSnackBar()
+            ..showSnackBar(
+              SnackBar(
+                key: const Key('project_import_progress_snackbar'),
+                content: Row(
+                  children: [
+                    const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text('Importando proyecto: ${file.name}...'),
+                    ),
+                  ],
+                ),
+                backgroundColor: tokens.elevatedSurface,
+                duration: const Duration(minutes: 5),
+              ),
+            );
+          try {
+            await vm.importProjectFromTunnerBytesAsync(resolvedBytes);
+          } catch (e, st) {
+            StudioDebugLogger.instance.warning(
+              'MainAppShell',
+              'Error importando proyecto .tunner ${file.name}: $e',
+              error: e,
+              stackTrace: st,
+            );
+            if (!mounted) return;
+            messenger
+              ..hideCurrentSnackBar()
+              ..showSnackBar(
+                SnackBar(
+                  content: Text('No se pudo importar el proyecto: $e'),
+                  backgroundColor: tokens.accentDanger,
+                  duration: const Duration(seconds: 4),
+                ),
+              );
+            break;
+          }
+          if (!mounted) return;
         }
-        messenger.showSnackBar(
-          SnackBar(
-            content: Text(
-              'Proyecto Tunner restaurado íntegramente: ${file.name}',
+        messenger
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            SnackBar(
+              content: Text(
+                'Proyecto Tunner restaurado íntegramente: ${file.name}',
+              ),
+              backgroundColor: tokens.accentSuccess,
+              duration: const Duration(seconds: 3),
             ),
-            backgroundColor: tokens.accentSuccess,
-            duration: const Duration(seconds: 3),
-          ),
-        );
+          );
         break;
       case StudioFileType.genericFile:
         messenger.showSnackBar(

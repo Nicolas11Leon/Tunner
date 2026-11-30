@@ -28,6 +28,16 @@ abstract class ITunnerPackageCodec {
     bool verifyHashes = true,
   });
 
+  /// Variante de [decodePackage] que no bloquea el hilo de UI.
+  ///
+  /// Las implementaciones de produccion descomprimen y verifican SHA-256 en un
+  /// Isolate secundario; el pico transitorio de memoria es 2x el tamano de
+  /// [packageBytes] porque la entrada se copia al Isolate.
+  Future<TunnerProjectPackageEntity> decodePackageAsync(
+    Uint8List packageBytes, {
+    bool verifyHashes = true,
+  });
+
   /// Lee e inspecciona únicamente el manifiesto `manifest.json` del paquete
   /// sin descomprimir el resto de contenidos o pistas de audio en memoria.
   TunnerProjectManifestEntity readManifest(Uint8List packageBytes);
@@ -42,6 +52,14 @@ class NoOpTunnerPackageCodec implements ITunnerPackageCodec {
 
   @override
   TunnerProjectPackageEntity decodePackage(
+    Uint8List packageBytes, {
+    bool verifyHashes = true,
+  }) {
+    throw UnsupportedError('No tunner package codec configured');
+  }
+
+  @override
+  Future<TunnerProjectPackageEntity> decodePackageAsync(
     Uint8List packageBytes, {
     bool verifyHashes = true,
   }) {
