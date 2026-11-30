@@ -83,8 +83,22 @@ class HomeDashboardScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final viewModel = context.read<TunerViewModel>();
     final tokens = StudioThemeScope.of(context);
+    // Suscripción selectiva: solo los campos que esta pantalla lee durante el
+    // build (incluidos los helpers que reciben `viewModel`). Se usa `.length`
+    // y `lastReport != null` para no depender de colecciones recreadas.
     final instrument = context.select<TunerViewModel, InstrumentProfileEntity>(
       (v) => v.activeInstrument,
+    );
+    context.select(
+      (TunerViewModel v) => (
+        referencePitch: v.referencePitch,
+        acousticRigorProfile: v.acousticRigorProfile,
+        selectedTemperament: v.selectedTemperament,
+        hasReport: v.lastReport != null,
+        isDronePlaying: v.isDronePlaying,
+        guidedLessonsCount: v.availableGuidedLessons.length,
+        deviceMatrix: v.audioDeviceMatrixService?.matrix,
+      ),
     );
 
     return Scaffold(
