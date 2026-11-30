@@ -227,8 +227,17 @@ void main() {
       expect(hasNonZero, isTrue);
     });
 
-    test('StudioCompositionRoot disposes cleanly without destroying shared audio channels prematurely', () {
-      final root = StudioCompositionRoot.create();
+    test('StudioCompositionRoot disposes cleanly without destroying shared audio channels prematurely', () async {
+      final tempDir = await Directory.systemTemp.createTemp('tunner_wave_a_root_');
+      addTearDown(() async {
+        if (await tempDir.exists()) {
+          await tempDir.delete(recursive: true);
+        }
+      });
+      final root = StudioCompositionRoot.create(
+        rootDirectoryProvider: () async => tempDir,
+        disablePlatformPlugins: true,
+      );
       final tunerVm = root.createTunerViewModel(seedDefaults: false);
       final djVm = root.createDjConsoleViewModel();
       final rackVm = root.createModularRackViewModel();

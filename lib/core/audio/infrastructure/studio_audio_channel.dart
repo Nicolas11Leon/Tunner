@@ -1,7 +1,7 @@
 import 'dart:async';
-import 'dart:io';
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import '../../logging/domain/i_studio_logger.dart';
 import '../domain/i_studio_audio_channel.dart';
 import '../domain/studio_audio_track_state.dart';
@@ -16,15 +16,84 @@ class StudioAudioChannel implements IStudioAudioChannel {
 
   AudioPlayer? _playerInstance;
   final AudioPlayer? _injectedPlayer;
+  final AudioPlayer Function()? _playerFactory;
+  final bool _disablePlatformPlugin;
   final IStudioLogger _logger;
+  bool _pluginUnavailable = false;
 
-  static bool get _isTestEnvironment =>
-      !kIsWeb && Platform.environment.containsKey('FLUTTER_TEST');
+  bool _isUnavailablePluginError(Object error) {
+    if (error is MissingPluginException || error is UnimplementedError) {
+      return true;
+    }
+    if (error is FlutterError || error is AssertionError || error is StateError) {
+      final msg = error.toString();
+      return msg.contains('Binding') ||
+          msg.contains('MissingPluginException') ||
+          msg.contains('defaultBinaryMessenger');
+    }
+    return false;
+  }
+
+  void _markPluginUnavailable(Object error, [StackTrace? stackTrace]) {
+    if (_pluginUnavailable) return;
+    _pluginUnavailable = true;
+    _playerInstance = null;
+    _logger.warning(
+      'StudioAudioChannel',
+      '[$channelId] Canal nativo de audioplayers no disponible; operando sin plugin: $error',
+      error: error,
+      stackTrace: stackTrace,
+    );
+  }
+
+  bool _hasServicesBinding() {
+    try {
+      ServicesBinding.instance;
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
 
   AudioPlayer? get _player {
     if (_injectedPlayer != null) return _injectedPlayer;
-    if (_isTestEnvironment) return null;
-    return _playerInstance ??= AudioPlayer();
+    if (_disablePlatformPlugin || _pluginUnavailable) return null;
+    final existing = _playerInstance;
+    if (existing != null) return existing;
+    if (!_hasServicesBinding() && _playerFactory == null) {
+      _markPluginUnavailable(
+        StateError('ServicesBinding has not yet been initialized'),
+      );
+      return null;
+    }
+    try {
+      final created = _playerFactory != null ? _playerFactory() : AudioPlayer();
+      if (_playerFactory == null) {
+        unawaited(
+          created
+              .setReleaseMode(_isLooping ? ReleaseMode.loop : ReleaseMode.stop)
+              .catchError((Object error, StackTrace stackTrace) {
+            if (_isUnavailablePluginError(error)) {
+              _markPluginUnavailable(error, stackTrace);
+            } else {
+              _logger.warning(
+                'StudioAudioChannel',
+                '[$channelId] Error inicializando AudioPlayer: $error',
+                error: error,
+                stackTrace: stackTrace,
+              );
+            }
+          }),
+        );
+      }
+      return _playerInstance = created;
+    } catch (e, st) {
+      if (_isUnavailablePluginError(e)) {
+        _markPluginUnavailable(e, st);
+        return null;
+      }
+      rethrow;
+    }
   }
 
   StudioTransportStatus _status = StudioTransportStatus.stopped;
@@ -52,8 +121,12 @@ class StudioAudioChannel implements IStudioAudioChannel {
   StudioAudioChannel({
     required this.channelId,
     AudioPlayer? injectedPlayer,
+    AudioPlayer Function()? playerFactory,
+    bool disablePlatformPlugin = false,
     IStudioLogger logger = const NoOpStudioLogger(),
   })  : _injectedPlayer = injectedPlayer,
+        _playerFactory = playerFactory,
+        _disablePlatformPlugin = disablePlatformPlugin,
         _logger = logger {
     _initPlayerListeners();
   }
@@ -62,23 +135,52 @@ class StudioAudioChannel implements IStudioAudioChannel {
     final p = _player;
     if (p == null) return;
 
-    _positionSub = p.onPositionChanged.listen((pos) {
-      _currentPosition = pos;
-      _emitState();
-    });
+    try {
+      _positionSub = p.onPositionChanged.listen(
+        (pos) {
+          _currentPosition = pos;
+          _emitState();
+        },
+        onError: (Object e, StackTrace st) {
+          if (_isUnavailablePluginError(e)) {
+            _markPluginUnavailable(e, st);
+          }
+        },
+      );
 
-    _durationSub = p.onDurationChanged.listen((dur) {
-      _totalDuration = dur;
-      _emitState();
-    });
+      _durationSub = p.onDurationChanged.listen(
+        (dur) {
+          _totalDuration = dur;
+          _emitState();
+        },
+        onError: (Object e, StackTrace st) {
+          if (_isUnavailablePluginError(e)) {
+            _markPluginUnavailable(e, st);
+          }
+        },
+      );
 
-    _completeSub = p.onPlayerComplete.listen((_) {
-      if (!_isLooping) {
-        _status = StudioTransportStatus.stopped;
-        _currentPosition = Duration.zero;
-        _emitState();
+      _completeSub = p.onPlayerComplete.listen(
+        (_) {
+          if (!_isLooping) {
+            _status = StudioTransportStatus.stopped;
+            _currentPosition = Duration.zero;
+            _emitState();
+          }
+        },
+        onError: (Object e, StackTrace st) {
+          if (_isUnavailablePluginError(e)) {
+            _markPluginUnavailable(e, st);
+          }
+        },
+      );
+    } catch (e, st) {
+      if (_isUnavailablePluginError(e)) {
+        _markPluginUnavailable(e, st);
+      } else {
+        rethrow;
       }
-    });
+    }
   }
 
   void _emitState() {
@@ -150,8 +252,12 @@ class StudioAudioChannel implements IStudioAudioChannel {
       } else if (bytes != null && bytes.isNotEmpty) {
         await p.setSource(BytesSource(bytes, mimeType: 'audio/wav'));
       }
-    } catch (e) {
-      _logger.warning('StudioAudioChannel', '[$channelId] Error cargando fuente: $e');
+    } catch (e, st) {
+      if (_isUnavailablePluginError(e)) {
+        _markPluginUnavailable(e, st);
+      } else {
+        _logger.warning('StudioAudioChannel', '[$channelId] Error cargando fuente: $e');
+      }
     }
     _emitState();
   }
@@ -188,10 +294,14 @@ class StudioAudioChannel implements IStudioAudioChannel {
       final effVol = _volume <= 0.001 ? 0.0001 : _volume;
       await p.setVolume(effVol.clamp(0.0, 1.0));
       await p.setPlaybackRate(_playbackRate.clamp(0.5, 2.0));
-    } catch (e) {
-      _logger.warning('StudioAudioChannel', '[$channelId] Error en play: $e');
-      _status = StudioTransportStatus.error;
-      _emitState();
+    } catch (e, st) {
+      if (_isUnavailablePluginError(e)) {
+        _markPluginUnavailable(e, st);
+      } else {
+        _logger.warning('StudioAudioChannel', '[$channelId] Error en play: $e');
+        _status = StudioTransportStatus.error;
+        _emitState();
+      }
     }
   }
 
@@ -208,8 +318,12 @@ class StudioAudioChannel implements IStudioAudioChannel {
 
     try {
       await p.pause();
-    } catch (e) {
-      _logger.warning('StudioAudioChannel', '[$channelId] Error en pause: $e');
+    } catch (e, st) {
+      if (_isUnavailablePluginError(e)) {
+        _markPluginUnavailable(e, st);
+      } else {
+        _logger.warning('StudioAudioChannel', '[$channelId] Error en pause: $e');
+      }
     }
   }
 
@@ -224,8 +338,12 @@ class StudioAudioChannel implements IStudioAudioChannel {
 
     try {
       await p.stop();
-    } catch (e) {
-      _logger.warning('StudioAudioChannel', '[$channelId] Error en stop: $e');
+    } catch (e, st) {
+      if (_isUnavailablePluginError(e)) {
+        _markPluginUnavailable(e, st);
+      } else {
+        _logger.warning('StudioAudioChannel', '[$channelId] Error en stop: $e');
+      }
     }
   }
 
@@ -239,8 +357,12 @@ class StudioAudioChannel implements IStudioAudioChannel {
 
     try {
       await p.seek(position);
-    } catch (e) {
-      _logger.warning('StudioAudioChannel', '[$channelId] Error en seek: $e');
+    } catch (e, st) {
+      if (_isUnavailablePluginError(e)) {
+        _markPluginUnavailable(e, st);
+      } else {
+        _logger.warning('StudioAudioChannel', '[$channelId] Error en seek: $e');
+      }
     }
   }
 
@@ -294,7 +416,12 @@ class StudioAudioChannel implements IStudioAudioChannel {
             }
           }
         }
-      } catch (e) {
+      } catch (e, st) {
+        if (_isUnavailablePluginError(e)) {
+          _markPluginUnavailable(e, st);
+          _queuedVolume = null;
+          break;
+        }
         _logger.warning('StudioAudioChannel', '[$channelId] Error en setVolume: $e');
       }
     }
@@ -312,8 +439,12 @@ class StudioAudioChannel implements IStudioAudioChannel {
 
     try {
       await p.setPlaybackRate(_playbackRate);
-    } catch (e) {
-      _logger.warning('StudioAudioChannel', '[$channelId] Error en setPlaybackRate: $e');
+    } catch (e, st) {
+      if (_isUnavailablePluginError(e)) {
+        _markPluginUnavailable(e, st);
+      } else {
+        _logger.warning('StudioAudioChannel', '[$channelId] Error en setPlaybackRate: $e');
+      }
     }
   }
 
@@ -331,13 +462,25 @@ class StudioAudioChannel implements IStudioAudioChannel {
 
       final p = _playerInstance ?? _injectedPlayer;
       if (p != null) {
-        await p.stop();
-        await p.dispose();
+        try {
+          await p.stop();
+          await p.dispose();
+        } catch (e, st) {
+          if (_isUnavailablePluginError(e)) {
+            _markPluginUnavailable(e, st);
+          } else {
+            _logger.warning('StudioAudioChannel', '[$channelId] Error al liberar reproductor: $e');
+          }
+        }
       }
-      _status = StudioTransportStatus.stopped;
-      await _stateController.close();
     } catch (e) {
       _logger.warning('StudioAudioChannel', '[$channelId] Error al liberar recursos: $e');
+    } finally {
+      _playerInstance = null;
+      _status = StudioTransportStatus.stopped;
+      if (!_stateController.isClosed) {
+        await _stateController.close();
+      }
     }
   }
 }

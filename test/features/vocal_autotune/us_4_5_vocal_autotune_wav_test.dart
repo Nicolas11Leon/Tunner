@@ -296,7 +296,11 @@ void main() {
 
         vm.dispose();
 
-        final root = StudioCompositionRoot.create(isolatedServices: true);
+        final root = StudioCompositionRoot.create(
+          isolatedServices: true,
+          rootDirectoryProvider: () async => tempDir,
+          disablePlatformPlugins: true,
+        );
         final rootVm = root.createTunerViewModel(seedDefaults: false);
         expect(rootVm.applyAutoTuneToRecordingTake('non_existent'), completion(isNull));
         rootVm.dispose();

@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tunner/app/studio_composition_root.dart';
@@ -35,8 +36,18 @@ void main() {
 
   group('StudioCompositionRoot & Isolated Services Tests (Ola 3)', () {
     test('StudioCompositionRoot wires shared audioMatrixService and IPlatformFileGateway into TunerViewModel', () {
+      final tempDir = Directory.systemTemp.createTempSync('tunner_comp_root_a_');
+      addTearDown(() {
+        if (tempDir.existsSync()) {
+          tempDir.deleteSync(recursive: true);
+        }
+      });
       const fakeGateway = _FakePlatformFileGateway();
-      final root = StudioCompositionRoot.create(platformFileGateway: fakeGateway);
+      final root = StudioCompositionRoot.create(
+        platformFileGateway: fakeGateway,
+        rootDirectoryProvider: () async => tempDir,
+        disablePlatformPlugins: true,
+      );
       final vm = root.createTunerViewModel(seedDefaults: false);
 
       expect(vm.audioDeviceMatrixService, same(root.audioMatrixService));
@@ -89,7 +100,17 @@ void main() {
           bytes: Uint8List.fromList(sampleXml.codeUnits),
         ),
       );
-      final root = StudioCompositionRoot.create(platformFileGateway: fakeGateway);
+      final tempDir = Directory.systemTemp.createTempSync('tunner_comp_root_b_');
+      addTearDown(() {
+        if (tempDir.existsSync()) {
+          tempDir.deleteSync(recursive: true);
+        }
+      });
+      final root = StudioCompositionRoot.create(
+        platformFileGateway: fakeGateway,
+        rootDirectoryProvider: () async => tempDir,
+        disablePlatformPlugins: true,
+      );
       final vm = root.createTunerViewModel(seedDefaults: false);
 
       final parsed = await vm.importScoreFromFilePicker();

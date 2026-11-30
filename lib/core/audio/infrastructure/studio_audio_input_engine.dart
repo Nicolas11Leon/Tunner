@@ -1,6 +1,6 @@
 import 'dart:async';
-import 'dart:io';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:record/record.dart';
 import '../../logging/domain/i_studio_logger.dart';
 import '../domain/audio_device_entity.dart';
@@ -14,13 +14,81 @@ import '../domain/i_studio_audio_input_engine.dart';
 class StudioAudioInputEngine implements IStudioAudioInputEngine {
   AudioRecorder? _recorderInstance;
   final AudioRecorder? _injectedRecorder;
+  final AudioRecorder Function()? _recorderFactory;
+  final bool _disablePlatformPlugin;
   final IStudioLogger _logger;
+  bool _pluginUnavailable = false;
 
-  static bool get _isTestEnvironment =>
-      !kIsWeb && Platform.environment.containsKey('FLUTTER_TEST');
+  bool _isUnavailablePluginError(Object error) {
+    if (error is MissingPluginException || error is UnimplementedError) {
+      return true;
+    }
+    if (error is FlutterError || error is AssertionError || error is StateError) {
+      final msg = error.toString();
+      return msg.contains('Binding') ||
+          msg.contains('MissingPluginException') ||
+          msg.contains('defaultBinaryMessenger');
+    }
+    return false;
+  }
 
-  AudioRecorder get _recorder =>
-      _injectedRecorder ?? (_recorderInstance ??= AudioRecorder());
+  void _markPluginUnavailable(Object error, [StackTrace? stackTrace]) {
+    if (_pluginUnavailable) return;
+    _pluginUnavailable = true;
+    _recorderInstance = null;
+    _logger.warning(
+      'StudioAudioInputEngine',
+      'Canal nativo de record no disponible; operando sin plugin: $error',
+      error: error,
+      stackTrace: stackTrace,
+    );
+  }
+
+  bool _hasServicesBinding() {
+    try {
+      ServicesBinding.instance;
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  AudioRecorder? get _recorder {
+    if (_injectedRecorder != null) return _injectedRecorder;
+    if (_disablePlatformPlugin || _pluginUnavailable) return null;
+    final existing = _recorderInstance;
+    if (existing != null) return existing;
+    if (!_hasServicesBinding() && _recorderFactory == null) {
+      _markPluginUnavailable(
+        StateError('ServicesBinding has not yet been initialized'),
+      );
+      return null;
+    }
+    try {
+      if (_recorderFactory != null) {
+        return _recorderInstance = _recorderFactory();
+      }
+      final parentZone = Zone.current;
+      final created = runZonedGuarded<AudioRecorder?>(
+        () => AudioRecorder(),
+        (Object error, StackTrace stackTrace) {
+          if (_isUnavailablePluginError(error)) {
+            _markPluginUnavailable(error, stackTrace);
+          } else {
+            parentZone.handleUncaughtError(error, stackTrace);
+          }
+        },
+      );
+      if (_pluginUnavailable) return null;
+      return _recorderInstance = created;
+    } catch (e, st) {
+      if (_isUnavailablePluginError(e)) {
+        _markPluginUnavailable(e, st);
+        return null;
+      }
+      rethrow;
+    }
+  }
 
   final AudioRingBuffer _ringBuffer;
   StreamSubscription<Uint8List>? _audioSubscription;
@@ -41,9 +109,13 @@ class StudioAudioInputEngine implements IStudioAudioInputEngine {
 
   StudioAudioInputEngine({
     AudioRecorder? injectedRecorder,
+    AudioRecorder Function()? recorderFactory,
+    bool disablePlatformPlugin = false,
     int ringBufferCapacity = 16384,
     IStudioLogger logger = const NoOpStudioLogger(),
   })  : _injectedRecorder = injectedRecorder,
+        _recorderFactory = recorderFactory,
+        _disablePlatformPlugin = disablePlatformPlugin,
         _logger = logger,
         _ringBuffer = AudioRingBuffer(requestedCapacity: ringBufferCapacity);
 
@@ -73,20 +145,13 @@ class StudioAudioInputEngine implements IStudioAudioInputEngine {
 
   @override
   Future<List<AudioDeviceEntity>> listInputDevices() async {
-    if (_isTestEnvironment) {
-      return [
-        AudioDeviceEntity.systemDefault(),
-        const AudioDeviceEntity(
-          id: 'test_interface_scarlett',
-          label: 'Focusrite Scarlett 2i2 USB',
-          isDefault: false,
-          inputChannels: 2,
-        ),
-      ];
+    final recorder = _recorder;
+    if (recorder == null) {
+      return [AudioDeviceEntity.systemDefault()];
     }
 
     try {
-      final devices = await _recorder.listInputDevices();
+      final devices = await recorder.listInputDevices();
       if (devices.isEmpty) {
         return [AudioDeviceEntity.systemDefault()];
       }
@@ -100,12 +165,16 @@ class StudioAudioInputEngine implements IStudioAudioInputEngine {
         );
       }).toList();
     } catch (e, st) {
-      _logger.warning(
-        'StudioAudioInputEngine',
-        'Error listando dispositivos',
-        error: e,
-        stackTrace: st,
-      );
+      if (_isUnavailablePluginError(e)) {
+        _markPluginUnavailable(e, st);
+      } else {
+        _logger.warning(
+          'StudioAudioInputEngine',
+          'Error listando dispositivos',
+          error: e,
+          stackTrace: st,
+        );
+      }
       return [AudioDeviceEntity.systemDefault()];
     }
   }
@@ -136,13 +205,11 @@ class StudioAudioInputEngine implements IStudioAudioInputEngine {
     _activeSampleRate = sampleRate;
     _activeBufferSize = bufferSize > 0 ? bufferSize : 1024;
 
-    if (_isTestEnvironment) {
-      _isCapturing = true;
-      return;
-    }
+    final recorder = _recorder;
+    if (recorder == null) return;
 
     try {
-      final hasPerm = await _recorder.hasPermission();
+      final hasPerm = await recorder.hasPermission();
       if (!hasPerm) {
         _logger.warning(
           'StudioAudioInputEngine',
@@ -154,7 +221,7 @@ class StudioAudioInputEngine implements IStudioAudioInputEngine {
       InputDevice? targetDevice;
       if (_selectedDeviceId.isNotEmpty && _selectedDeviceId != 'default') {
         try {
-          final devices = await _recorder.listInputDevices();
+          final devices = await recorder.listInputDevices();
           for (final d in devices) {
             if (d.id == _selectedDeviceId) {
               targetDevice = d;
@@ -179,7 +246,7 @@ class StudioAudioInputEngine implements IStudioAudioInputEngine {
         streamBufferSize: _activeBufferSize * 2,
       );
 
-      final stream = await _recorder.startStream(config);
+      final stream = await recorder.startStream(config);
       _ringBuffer.clear();
       _isCapturing = true;
 
@@ -211,12 +278,16 @@ class StudioAudioInputEngine implements IStudioAudioInputEngine {
         );
       });
     } catch (e, st) {
-      _logger.error(
-        'StudioAudioInputEngine',
-        'Error iniciando captura',
-        error: e,
-        stackTrace: st,
-      );
+      if (_isUnavailablePluginError(e)) {
+        _markPluginUnavailable(e, st);
+      } else {
+        _logger.error(
+          'StudioAudioInputEngine',
+          'Error iniciando captura',
+          error: e,
+          stackTrace: st,
+        );
+      }
       _isCapturing = false;
     }
   }
@@ -228,16 +299,21 @@ class StudioAudioInputEngine implements IStudioAudioInputEngine {
     try {
       await _audioSubscription?.cancel();
       _audioSubscription = null;
-      if (!_isTestEnvironment) {
-        await _recorder.stop();
+      final recorder = _injectedRecorder ?? _recorderInstance;
+      if (recorder != null) {
+        await recorder.stop();
       }
     } catch (e, st) {
-      _logger.warning(
-        'StudioAudioInputEngine',
-        'Error deteniendo captura',
-        error: e,
-        stackTrace: st,
-      );
+      if (_isUnavailablePluginError(e)) {
+        _markPluginUnavailable(e, st);
+      } else {
+        _logger.warning(
+          'StudioAudioInputEngine',
+          'Error deteniendo captura',
+          error: e,
+          stackTrace: st,
+        );
+      }
     } finally {
       _isCapturing = false;
       _ringBuffer.clear();
@@ -250,25 +326,31 @@ class StudioAudioInputEngine implements IStudioAudioInputEngine {
     _isDisposed = true;
     final recorderToDispose = _recorderInstance;
     _recorderInstance = null;
-    stopCapture().whenComplete(() {
+    stopCapture().whenComplete(() async {
       try {
-        recorderToDispose?.dispose();
+        if (recorderToDispose != null) {
+          await recorderToDispose.dispose();
+        }
       } catch (e, st) {
-        _logger.warning(
-          'StudioAudioInputEngine',
-          'Error al liberar AudioRecorder en dispose',
-          error: e,
-          stackTrace: st,
-        );
+        if (_isUnavailablePluginError(e)) {
+          _markPluginUnavailable(e, st);
+        } else {
+          _logger.warning(
+            'StudioAudioInputEngine',
+            'Error al liberar AudioRecorder en dispose',
+            error: e,
+            stackTrace: st,
+          );
+        }
       } finally {
         if (!_pcmFrameController.isClosed) {
-          _pcmFrameController.close();
+          await _pcmFrameController.close();
         }
         if (!_rmsDbController.isClosed) {
-          _rmsDbController.close();
+          await _rmsDbController.close();
         }
         if (!_peakDbController.isClosed) {
-          _peakDbController.close();
+          await _peakDbController.close();
         }
       }
     });

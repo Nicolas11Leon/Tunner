@@ -1,8 +1,7 @@
 import 'dart:async';
-import 'dart:io';
 import 'dart:isolate';
 import 'dart:math' as math;
-import 'package:flutter/foundation.dart';
+import 'dart:typed_data';
 import 'package:record/record.dart';
 import '../../../core/logging/infrastructure/studio_debug_logger.dart';
 import '../../../core/audio/domain/i_studio_audio_input_engine.dart';
@@ -32,17 +31,20 @@ class PitchDetectorService implements IPitchDetectorService {
   InstrumentAcousticFilterConfig _activeInstrumentFilter = InstrumentAcousticFilterConfig.universal();
   String _selectedDeviceId = '';
 
-  static bool get _isTestEnvironment =>
-      !kIsWeb && Platform.environment.containsKey('FLUTTER_TEST');
-
   PitchDetectorService({
     AudioRecorder? audioRecorder,
+    AudioRecorder Function()? recorderFactory,
     IStudioAudioInputEngine? inputEngine,
+    bool disablePlatformPlugin = false,
   })  : _ownsInputEngine = inputEngine == null,
         _inputEngine = inputEngine ??
-            (_isTestEnvironment
+            (disablePlatformPlugin
                 ? MemoryStudioAudioInputEngine()
-                : StudioAudioInputEngine(injectedRecorder: audioRecorder));
+                : StudioAudioInputEngine(
+                    injectedRecorder: audioRecorder,
+                    recorderFactory: recorderFactory,
+                    disablePlatformPlugin: disablePlatformPlugin,
+                  ));
 
   @override
   Function(double)? onPitchDetected;
