@@ -173,7 +173,7 @@ jobs:
         run: flutter pub get --enforce-lockfile
 
       - name: Build Windows Release
-        run: flutter build windows --release -v
+        run: flutter build windows --release
 
   build-macos:
     name: Build macOS & iOS Release
