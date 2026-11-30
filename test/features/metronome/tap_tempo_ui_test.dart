@@ -25,7 +25,7 @@ class _FakePitchService extends IPitchDetectorService {
 
 class _FakeMetroService implements IMetronomeService {
   @override
-  Function(int currentSubTick)? onSubTick;
+  void Function(int currentSubTick)? onSubTick;
 
   @override
   Future<void> start(int bpm, {int ticksPerMeasure = 16}) async {}
@@ -75,78 +75,98 @@ void main() {
   }
 
   group('Tap Tempo UI Tests', () {
-    testWidgets('TapTempoModal renders pad, BPM display, and initial diagnostic state', (tester) async {
-      tester.view.physicalSize = const Size(1080, 1920);
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(() => tester.view.resetPhysicalSize());
+    testWidgets(
+      'TapTempoModal renders pad, BPM display, and initial diagnostic state',
+      (tester) async {
+        tester.view.physicalSize = const Size(1080, 1920);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() => tester.view.resetPhysicalSize());
 
-      await tester.pumpWidget(buildTestApp(TapTempoModal(viewModel: viewModel)));
-      await tester.pump();
+        await tester.pumpWidget(
+          buildTestApp(TapTempoModal(viewModel: viewModel)),
+        );
+        await tester.pump();
 
-      expect(find.text('Calibración Rítmica Tap Tempo'), findsOneWidget);
-      expect(find.byKey(const Key('tap_tempo_bpm_display')), findsOneWidget);
-      expect(find.byKey(const Key('tap_tempo_mark_text')), findsOneWidget);
-      expect(find.byKey(const Key('tap_tempo_pad')), findsOneWidget);
-      expect(find.byKey(const Key('tap_tempo_jitter_text')), findsOneWidget);
-      expect(find.text('-- ms'), findsOneWidget);
-      expect(find.text('Pulsa rítmicamente al menos 2 veces para calibrar el tempo.'), findsOneWidget);
-    });
+        expect(find.text('Calibración Rítmica Tap Tempo'), findsOneWidget);
+        expect(find.byKey(const Key('tap_tempo_bpm_display')), findsOneWidget);
+        expect(find.byKey(const Key('tap_tempo_mark_text')), findsOneWidget);
+        expect(find.byKey(const Key('tap_tempo_pad')), findsOneWidget);
+        expect(find.byKey(const Key('tap_tempo_jitter_text')), findsOneWidget);
+        expect(find.text('-- ms'), findsOneWidget);
+        expect(
+          find.text(
+            'Pulsa rítmicamente al menos 2 veces para calibrar el tempo.',
+          ),
+          findsOneWidget,
+        );
+      },
+    );
 
-    testWidgets('Tapping pad calculates BPM, updates jitter and shows reset button', (tester) async {
-      tester.view.physicalSize = const Size(1080, 1920);
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(() => tester.view.resetPhysicalSize());
+    testWidgets(
+      'Tapping pad calculates BPM, updates jitter and shows reset button',
+      (tester) async {
+        tester.view.physicalSize = const Size(1080, 1920);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() => tester.view.resetPhysicalSize());
 
-      await tester.pumpWidget(buildTestApp(TapTempoModal(viewModel: viewModel)));
-      await tester.pump();
+        await tester.pumpWidget(
+          buildTestApp(TapTempoModal(viewModel: viewModel)),
+        );
+        await tester.pump();
 
-      // First tap (timestamp = 1000)
-      viewModel.recordTapTempo(1000);
-      await tester.pump();
-      expect(find.byKey(const Key('reset_tap_tempo_btn')), findsNothing);
+        // First tap (timestamp = 1000)
+        viewModel.recordTapTempo(1000);
+        await tester.pump();
+        expect(find.byKey(const Key('reset_tap_tempo_btn')), findsNothing);
 
-      // Second tap 500 ms later (timestamp = 1500) -> 120 BPM
-      viewModel.recordTapTempo(1500);
-      await tester.pump();
+        // Second tap 500 ms later (timestamp = 1500) -> 120 BPM
+        viewModel.recordTapTempo(1500);
+        await tester.pump();
 
-      expect(viewModel.bpm, equals(120));
-      expect(find.byKey(const Key('reset_tap_tempo_btn')), findsOneWidget);
-      expect(find.text('120'), findsWidgets);
-      expect(find.text('±0.0 ms'), findsOneWidget);
+        expect(viewModel.bpm, equals(120));
+        expect(find.byKey(const Key('reset_tap_tempo_btn')), findsOneWidget);
+        expect(find.text('120'), findsWidgets);
+        expect(find.text('±0.0 ms'), findsOneWidget);
 
-      // Third tap 500 ms later (timestamp = 2000) -> 120 BPM
-      viewModel.recordTapTempo(2000);
-      await tester.pump();
+        // Third tap 500 ms later (timestamp = 2000) -> 120 BPM
+        viewModel.recordTapTempo(2000);
+        await tester.pump();
 
-      expect(viewModel.bpm, equals(120));
-      expect(find.text('3 pulsaciones'), findsOneWidget);
+        expect(viewModel.bpm, equals(120));
+        expect(find.text('3 pulsaciones'), findsOneWidget);
 
-      // Reset
-      await tester.tap(find.byKey(const Key('reset_tap_tempo_btn')));
-      await tester.pump();
+        // Reset
+        await tester.tap(find.byKey(const Key('reset_tap_tempo_btn')));
+        await tester.pump();
 
-      expect(viewModel.lastTapTempoResult, isNull);
-      expect(find.byKey(const Key('reset_tap_tempo_btn')), findsNothing);
-      expect(find.text('-- ms'), findsOneWidget);
-    });
+        expect(viewModel.lastTapTempoResult, isNull);
+        expect(find.byKey(const Key('reset_tap_tempo_btn')), findsNothing);
+        expect(find.text('-- ms'), findsOneWidget);
+      },
+    );
 
-    testWidgets('Tapping tap_tempo_modal_btn in TunerScreen opens TapTempoModal', (tester) async {
-      tester.view.physicalSize = const Size(1400, 900);
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(() => tester.view.resetPhysicalSize());
+    testWidgets(
+      'Tapping tap_tempo_modal_btn in TunerScreen opens TapTempoModal',
+      (tester) async {
+        tester.view.physicalSize = const Size(1400, 900);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() => tester.view.resetPhysicalSize());
 
-      await tester.pumpWidget(buildTestApp(const TunerScreen()));
-      await tester.pump();
+        await tester.pumpWidget(buildTestApp(const TunerScreen()));
+        await tester.pump();
 
-      final tapBtn = find.byKey(const Key('tap_tempo_modal_btn'));
-      expect(tapBtn, findsOneWidget);
+        final tapBtn = find.byKey(const Key('tap_tempo_modal_btn'));
+        expect(tapBtn, findsOneWidget);
 
-      await tester.tap(tapBtn);
-      await tester.pump(); // Start sheet animation
-      await tester.pump(const Duration(milliseconds: 300)); // Complete sheet animation
+        await tester.tap(tapBtn);
+        await tester.pump(); // Start sheet animation
+        await tester.pump(
+          const Duration(milliseconds: 300),
+        ); // Complete sheet animation
 
-      expect(find.text('Calibración Rítmica Tap Tempo'), findsOneWidget);
-      expect(find.byKey(const Key('tap_tempo_pad')), findsOneWidget);
-    });
+        expect(find.text('Calibración Rítmica Tap Tempo'), findsOneWidget);
+        expect(find.byKey(const Key('tap_tempo_pad')), findsOneWidget);
+      },
+    );
   });
 }

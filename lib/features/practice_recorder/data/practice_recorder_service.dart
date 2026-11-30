@@ -10,10 +10,12 @@ class PracticeRecorderService implements IPracticeRecorderService {
   AudioRecorder get _recorder => _recorderInstance ??= AudioRecorder();
 
   bool _isRecording = false;
-  final StreamController<double> _amplitudeController = StreamController<double>.broadcast();
+  final StreamController<double> _amplitudeController =
+      StreamController<double>.broadcast();
   Timer? _amplitudeTimer;
 
-  PracticeRecorderService({AudioRecorder? recorder}) : _recorderInstance = recorder;
+  PracticeRecorderService({AudioRecorder? recorder})
+    : _recorderInstance = recorder;
 
   @override
   bool get isRecording => _isRecording;
@@ -40,7 +42,9 @@ class PracticeRecorderService implements IPracticeRecorderService {
     _isRecording = true;
 
     _amplitudeTimer?.cancel();
-    _amplitudeTimer = Timer.periodic(const Duration(milliseconds: 100), (_) async {
+    _amplitudeTimer = Timer.periodic(const Duration(milliseconds: 100), (
+      _,
+    ) async {
       if (!_isRecording) return;
       try {
         final amp = await _recorder.getAmplitude();
@@ -92,7 +96,7 @@ class PracticeRecorderService implements IPracticeRecorderService {
   void dispose() {
     _amplitudeTimer?.cancel();
     _amplitudeTimer = null;
-    _amplitudeController.close();
-    _recorderInstance?.dispose();
+    unawaited(_amplitudeController.close());
+    unawaited(_recorderInstance?.dispose());
   }
 }

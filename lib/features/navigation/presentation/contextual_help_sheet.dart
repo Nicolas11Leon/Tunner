@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import '../../../core/theme/tunner_theme.dart';
 
@@ -45,7 +47,13 @@ class ToolHelpCatalog {
       pedagogicalTip:
           'Practica escalas o pasajes difíciles comenzando un 30% más lento del tempo objetivo hasta lograr sincronización perfecta.',
       acousticFormula: r'\Delta t = \frac{60}{BPM \cdot Q}',
-      shortcutKeys: ['M', 'Espacio', 'B (Tap)', '[ / ] (±1 BPM)', 'Shift + [ / ] (±5 BPM)'],
+      shortcutKeys: [
+        'M',
+        'Espacio',
+        'B (Tap)',
+        '[ / ] (±1 BPM)',
+        'Shift + [ / ] (±5 BPM)',
+      ],
     ),
     'score_notation': ToolHelpItem(
       id: 'score_notation',
@@ -105,7 +113,8 @@ class ToolHelpCatalog {
           'Detecta notas simultáneas y calcula la fundamental, tercera, quinta y tensiones, así como la descomposición de la serie armónica H1 a H8.',
       pedagogicalTip:
           'Toca arpegios o acordes completos para verificar la afinación individual de cada cuerda y la coherencia de tensiones armónicas.',
-      acousticFormula: r'H_n = n \cdot f_0, \quad \text{cents} = 1200 \cdot \log_2(f / f_{\text{ref}})',
+      acousticFormula:
+          r'H_n = n \cdot f_0, \quad \text{cents} = 1200 \cdot \log_2(f / f_{\text{ref}})',
       shortcutKeys: ['C', 'Alt + C'],
     ),
     'ear_trainer': ToolHelpItem(
@@ -116,8 +125,14 @@ class ToolHelpCatalog {
           'Módulo de conservatorio para aislar el oído musical ("Modo a Ciegas") y reconocer intervalos ascendentes y descendentes con evaluación de cents.',
       pedagogicalTip:
           'Entrena el oído interno sin mirar la pantalla. Usa los atajos numéricos 1-4 para responder al instante y Espacio para repetir el sonido.',
-      acousticFormula: r'r_{\text{just}} = \frac{p}{q}, \quad r_{\text{equal}} = 2^{\frac{n}{12}}',
-      shortcutKeys: ['E', '1 - 4 (Opciones)', 'Espacio (Repetir)', 'Enter (Siguiente)'],
+      acousticFormula:
+          r'r_{\text{just}} = \frac{p}{q}, \quad r_{\text{equal}} = 2^{\frac{n}{12}}',
+      shortcutKeys: [
+        'E',
+        '1 - 4 (Opciones)',
+        'Espacio (Repetir)',
+        'Enter (Siguiente)',
+      ],
     ),
     'guided_lessons': ToolHelpItem(
       id: 'guided_lessons',
@@ -147,8 +162,14 @@ class ToolHelpCatalog {
           'Sistema jerárquico canónico para clasificar miles de tareas [DOM].[NIV].[SUBT].[NUM] con índice in-memory O(1) y buscador instantáneo modal.',
       pedagogicalTip:
           'Pulsa J desde cualquier parte de la app para abrir el salto rápido a tareas pedagógicas sin usar el ratón.',
-      acousticFormula: r'\text{TTC} = \text{DOM} \mathbin{\Vert} \text{NIV} \mathbin{\Vert} \text{SUBT} \mathbin{\Vert} \text{ID}',
-      shortcutKeys: ['J', 'Cmd / Ctrl + J', '↑ / ↓ (Navegar)', 'Enter (Saltar)'],
+      acousticFormula:
+          r'\text{TTC} = \text{DOM} \mathbin{\Vert} \text{NIV} \mathbin{\Vert} \text{SUBT} \mathbin{\Vert} \text{ID}',
+      shortcutKeys: [
+        'J',
+        'Cmd / Ctrl + J',
+        '↑ / ↓ (Navegar)',
+        'Enter (Saltar)',
+      ],
     ),
   };
 
@@ -159,7 +180,8 @@ class ToolHelpCatalog {
           title: 'Herramienta de Estudio',
           category: 'Módulo de Práctica',
           description: 'Módulo interactivo del entorno de estudio de Tunner.',
-          pedagogicalTip: 'Interactúa con los controles para modular el sonido.',
+          pedagogicalTip:
+              'Interactúa con los controles para modular el sonido.',
           shortcutKeys: const ['Espacio'],
         );
   }
@@ -223,13 +245,19 @@ class ContextualHelpSheet extends StatelessWidget {
     required this.palette,
   });
 
-  static void show(BuildContext context, String toolId, TunnerThemePalette palette) {
+  static void show(
+    BuildContext context,
+    String toolId,
+    TunnerThemePalette palette,
+  ) {
     final item = ToolHelpCatalog.getItem(toolId);
-    showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: Colors.transparent,
-      isScrollControlled: true,
-      builder: (_) => ContextualHelpSheet(item: item, palette: palette),
+    unawaited(
+      showModalBottomSheet<void>(
+        context: context,
+        backgroundColor: Colors.transparent,
+        isScrollControlled: true,
+        builder: (_) => ContextualHelpSheet(item: item, palette: palette),
+      ),
     );
   }
 
@@ -308,7 +336,10 @@ class ContextualHelpSheet extends StatelessWidget {
           ),
 
           const SizedBox(height: 14),
-          Divider(height: 1, color: palette.staffLinesColor.withValues(alpha: 0.2)),
+          Divider(
+            height: 1,
+            color: palette.staffLinesColor.withValues(alpha: 0.2),
+          ),
           const SizedBox(height: 14),
 
           // Descripción técnica
@@ -335,7 +366,11 @@ class ContextualHelpSheet extends StatelessWidget {
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Icon(Icons.lightbulb_outline, color: palette.primaryAccent, size: 20),
+                Icon(
+                  Icons.lightbulb_outline,
+                  color: palette.primaryAccent,
+                  size: 20,
+                ),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Column(
@@ -382,7 +417,10 @@ class ContextualHelpSheet extends StatelessWidget {
               runSpacing: 6,
               children: item.shortcutKeys.map((keyStr) {
                 return Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 4,
+                  ),
                   decoration: BoxDecoration(
                     color: palette.scaffoldBackground,
                     borderRadius: BorderRadius.circular(8),

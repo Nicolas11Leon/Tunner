@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import '../../design_system/atoms/studio_hairline.dart';
 import '../../design_system/atoms/studio_icon.dart';
@@ -33,16 +35,21 @@ class StudioMasterHardwareConsoleWidget extends StatelessWidget {
     required StudioAudioDeviceMatrixService matrixService,
     required StudioMasterClockService clockService,
   }) {
-    showDialog<void>(
-      context: context,
-      builder: (ctx) => Dialog(
-        backgroundColor: const Color(0x00000000),
-        insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 860, maxHeight: 720),
-          child: StudioMasterHardwareConsoleWidget(
-            matrixService: matrixService,
-            clockService: clockService,
+    unawaited(
+      showDialog<void>(
+        context: context,
+        builder: (ctx) => Dialog(
+          backgroundColor: const Color(0x00000000),
+          insetPadding: const EdgeInsets.symmetric(
+            horizontal: 24,
+            vertical: 24,
+          ),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 860, maxHeight: 720),
+            child: StudioMasterHardwareConsoleWidget(
+              matrixService: matrixService,
+              clockService: clockService,
+            ),
           ),
         ),
       ),
@@ -65,7 +72,10 @@ class StudioMasterHardwareConsoleWidget extends StatelessWidget {
               decoration: BoxDecoration(
                 color: tokens.panelBackground,
                 borderRadius: BorderRadius.circular(tokens.radiusMedium),
-                border: Border.all(color: tokens.borderHairline, width: tokens.borderWidth),
+                border: Border.all(
+                  color: tokens.borderHairline,
+                  width: tokens.borderWidth,
+                ),
                 boxShadow: [
                   BoxShadow(
                     color: tokens.canvasBackground.withValues(alpha: 0.65),
@@ -143,7 +153,9 @@ class StudioMasterHardwareConsoleWidget extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       decoration: BoxDecoration(
         color: tokens.panelHeaderBackground,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(tokens.radiusMedium)),
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(tokens.radiusMedium),
+        ),
       ),
       child: Row(
         children: [
@@ -169,10 +181,7 @@ class StudioMasterHardwareConsoleWidget extends StatelessWidget {
                 ),
                 Text(
                   'Matriz de transductores físicos y sincronización de transporte unificado',
-                  style: TextStyle(
-                    color: tokens.textSecondary,
-                    fontSize: 10,
-                  ),
+                  style: TextStyle(color: tokens.textSecondary, fontSize: 10),
                 ),
               ],
             ),
@@ -182,7 +191,9 @@ class StudioMasterHardwareConsoleWidget extends StatelessWidget {
             decoration: BoxDecoration(
               color: tokens.accentPrimary.withValues(alpha: 0.15),
               borderRadius: BorderRadius.circular(4),
-              border: Border.all(color: tokens.accentPrimary.withValues(alpha: 0.4)),
+              border: Border.all(
+                color: tokens.accentPrimary.withValues(alpha: 0.4),
+              ),
             ),
             child: Text(
               'Tartini DSP 2.1',
@@ -202,19 +213,25 @@ class StudioMasterHardwareConsoleWidget extends StatelessWidget {
               tintCustomAsset: true,
             ),
             tooltip: 'Cerrar Consola',
-            onPressed: () => Navigator.of(context, rootNavigator: true).maybePop(),
+            onPressed: () =>
+                Navigator.of(context, rootNavigator: true).maybePop(),
           ),
         ],
       ),
     );
   }
 
-  Widget _buildFooter(StudioDesignTokens tokens, AudioDeviceMatrixEntity matrix) {
+  Widget _buildFooter(
+    StudioDesignTokens tokens,
+    AudioDeviceMatrixEntity matrix,
+  ) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
       decoration: BoxDecoration(
         color: tokens.panelHeaderBackground,
-        borderRadius: BorderRadius.vertical(bottom: Radius.circular(tokens.radiusMedium)),
+        borderRadius: BorderRadius.vertical(
+          bottom: Radius.circular(tokens.radiusMedium),
+        ),
       ),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,

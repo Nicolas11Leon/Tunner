@@ -520,7 +520,7 @@ class SynthDroneMcpModule implements IMcpFeatureModule {
         );
     }
 
-    final outFile = _resolveWorkspaceFile(rawOutputPath);
+    final outFile = facade.pathGuard.resolveFile(rawOutputPath);
     await _writeBytesEnsuringParent(outFile, wavBytes);
 
     return McpToolResult.json({
@@ -658,7 +658,7 @@ class SynthDroneMcpModule implements IMcpFeatureModule {
       );
     }
 
-    final outFile = _resolveWorkspaceFile(outputPath);
+    final outFile = facade.pathGuard.resolveFile(outputPath);
     await _writeBytesEnsuringParent(outFile, wavBytes);
 
     return McpToolResult.json({
@@ -686,7 +686,7 @@ class SynthDroneMcpModule implements IMcpFeatureModule {
           'Provide "sf2FilePath" or set "resetToEssentials" to true.',
         );
       }
-      final file = _resolveWorkspaceFile(sf2FilePath);
+      final file = facade.pathGuard.resolveFile(sf2FilePath);
       if (!await file.exists()) {
         throw McpException.fileNotFound('SoundFont2 file not found: $sf2FilePath');
       }
@@ -740,7 +740,7 @@ class SynthDroneMcpModule implements IMcpFeatureModule {
       sampleRate: sampleRate,
     );
 
-    final outFile = _resolveWorkspaceFile(outputPath);
+    final outFile = facade.pathGuard.resolveFile(outputPath);
     await _writeBytesEnsuringParent(outFile, wavBytes);
 
     return McpToolResult.json({
@@ -816,7 +816,7 @@ class SynthDroneMcpModule implements IMcpFeatureModule {
     );
     pool.panic();
 
-    final outFile = _resolveWorkspaceFile(outputPath);
+    final outFile = facade.pathGuard.resolveFile(outputPath);
     await _writeBytesEnsuringParent(outFile, wavBytes);
 
     return McpToolResult.json({
@@ -848,6 +848,7 @@ class SynthDroneMcpModule implements IMcpFeatureModule {
           'Invalid outputSubfolder containing path traversal characters: $outputSubfolder',
         );
       }
+      facade.pathGuard.resolveDirectory(outputSubfolder);
     }
 
     final rawScore = args['scoreJson'];
@@ -890,7 +891,7 @@ class SynthDroneMcpModule implements IMcpFeatureModule {
     );
 
     final persistence = StemExportPersistenceService(
-      documentsPathProvider: () async => facade.workspaceDirectory.path,
+      documentsPathProvider: () async => facade.pathGuard.canonicalRootPath,
     );
     final savedPaths = await persistence.saveExportBundle(
       bundle,
@@ -953,7 +954,7 @@ class SynthDroneMcpModule implements IMcpFeatureModule {
       applyConfigVolume: true,
     );
 
-    final outFile = _resolveWorkspaceFile(outputPath);
+    final outFile = facade.pathGuard.resolveFile(outputPath);
     await _writeBytesEnsuringParent(outFile, wavBytes);
 
     return McpToolResult.json({
@@ -972,43 +973,6 @@ class SynthDroneMcpModule implements IMcpFeatureModule {
   // ===========================================================================
   // Security & Argument Helpers
   // ===========================================================================
-
-  File _resolveWorkspaceFile(String rawPath) {
-    final trimmed = rawPath.trim();
-    if (trimmed.isEmpty || trimmed.contains('\x00')) {
-      throw McpException.securityViolation('Invalid or empty file path.');
-    }
-
-    final rootPath = _normalizeAbsolutePath(facade.workspaceDirectory.absolute.path);
-    final candidateRaw = _isAbsolutePath(trimmed)
-        ? trimmed
-        : '$rootPath${Platform.pathSeparator}$trimmed';
-    final resolvedPath = _normalizeAbsolutePath(candidateRaw);
-
-    final prefix = rootPath.endsWith(Platform.pathSeparator)
-        ? rootPath
-        : '$rootPath${Platform.pathSeparator}';
-    if (resolvedPath != rootPath && !resolvedPath.startsWith(prefix)) {
-      throw McpException.securityViolation(
-        'Path traversal violation: "$rawPath" escapes workspace directory.',
-      );
-    }
-    return File(resolvedPath);
-  }
-
-  static bool _isAbsolutePath(String p) {
-    if (p.startsWith('/') || p.startsWith('\\')) return true;
-    return p.length >= 2 && p[1] == ':';
-  }
-
-  static String _normalizeAbsolutePath(String path) {
-    final uri = Uri.file(path, windows: Platform.isWindows).normalizePath();
-    var normalized = uri.toFilePath(windows: Platform.isWindows);
-    if (normalized.length > 1 && normalized.endsWith(Platform.pathSeparator)) {
-      normalized = normalized.substring(0, normalized.length - 1);
-    }
-    return normalized;
-  }
 
   static Future<void> _writeBytesEnsuringParent(
     File file,

@@ -20,7 +20,7 @@ class _MockPitchService extends IPitchDetectorService {
 
 class _MockMetronomeService implements IMetronomeService {
   @override
-  Function(int)? onSubTick;
+  void Function(int)? onSubTick;
   @override
   Future<void> start(int bpm, {int ticksPerMeasure = 16}) async {}
   @override
@@ -93,21 +93,17 @@ void main() {
     return ChangeNotifierProvider<TunerViewModel>.value(
       value: viewModel,
       child: MaterialApp(
-        home: Scaffold(
-          body: SingleChildScrollView(
-            child: child,
-          ),
-        ),
+        home: Scaffold(body: SingleChildScrollView(child: child)),
       ),
     );
   }
 
   group('Diapason UI Tests in ConcertPitchSelectorModal', () {
-    testWidgets('Renders diapason button and toggles audio synthesis on tap', (tester) async {
+    testWidgets('Renders diapason button and toggles audio synthesis on tap', (
+      tester,
+    ) async {
       await tester.pumpWidget(
-        createWidgetUnderTest(
-          const ConcertPitchSelectorModal(),
-        ),
+        createWidgetUnderTest(const ConcertPitchSelectorModal()),
       );
       await tester.pumpAndSettle();
 
@@ -131,11 +127,11 @@ void main() {
       expect(find.textContaining('Escuchar Diapasón A4'), findsOneWidget);
     });
 
-    testWidgets('Tapping confirm button stops diapason tone cleanly', (tester) async {
+    testWidgets('Tapping confirm button stops diapason tone cleanly', (
+      tester,
+    ) async {
       await tester.pumpWidget(
-        createWidgetUnderTest(
-          const ConcertPitchSelectorModal(),
-        ),
+        createWidgetUnderTest(const ConcertPitchSelectorModal()),
       );
       await tester.pumpAndSettle();
 

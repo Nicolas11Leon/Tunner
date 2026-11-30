@@ -20,7 +20,7 @@ class _FakePitchService extends IPitchDetectorService {
 
 class _FakeMetronomeService implements IMetronomeService {
   @override
-  Function(int)? onSubTick;
+  void Function(int)? onSubTick;
   @override
   Future<void> start(int bpm, {int ticksPerMeasure = 16}) async {}
   @override
@@ -76,6 +76,7 @@ class _FakePersistenceService implements ILocalPersistenceService {
   Future<void> saveSettings(AppUserSettingsEntity settings) async {
     savedSettings = settings;
   }
+
   @override
   Future<void> clearSettings() async {
     savedSettings = null;
@@ -129,23 +130,28 @@ void main() {
 
         await tester.pumpWidget(
           MaterialApp(
-            home: Scaffold(
-              body: BlindEarTrainerModal(viewModel: viewModel),
-            ),
+            home: Scaffold(body: BlindEarTrainerModal(viewModel: viewModel)),
           ),
         );
         await tester.pump(const Duration(milliseconds: 1500));
 
         // 1. Chip adaptativo presente y activo por defecto
-        final toggleFinder = find.byKey(const Key('toggle_ebbinghaus_adaptive_mode'));
+        final toggleFinder = find.byKey(
+          const Key('toggle_ebbinghaus_adaptive_mode'),
+        );
         expect(toggleFinder, findsOneWidget);
         final chip = tester.widget<FilterChip>(toggleFinder);
         expect(chip.selected, isTrue);
-        expect(find.text('Priorizar Intervalos Débiles (Ebbinghaus)'), findsOneWidget);
+        expect(
+          find.text('Priorizar Intervalos Débiles (Ebbinghaus)'),
+          findsOneWidget,
+        );
         expect(find.text('Modo Adaptativo'), findsOneWidget);
 
         // 2. Badge refleja el intervalo fallado en primer lugar
-        final badgeFinder = find.byKey(const Key('ebbinghaus_due_intervals_badge'));
+        final badgeFinder = find.byKey(
+          const Key('ebbinghaus_due_intervals_badge'),
+        );
         expect(badgeFinder, findsOneWidget);
         expect(
           find.descendant(
@@ -168,7 +174,10 @@ void main() {
         await tester.tap(tritoneOption);
         await tester.pumpAndSettle();
 
-        expect(find.byKey(const Key('ear_trainer_result_banner')), findsOneWidget);
+        expect(
+          find.byKey(const Key('ear_trainer_result_banner')),
+          findsOneWidget,
+        );
         expect(find.text('¡CORRECTO!'), findsOneWidget);
       },
     );
@@ -197,9 +206,7 @@ void main() {
 
         await tester.pumpWidget(
           MaterialApp(
-            home: Scaffold(
-              body: BlindEarTrainerModal(viewModel: viewModel),
-            ),
+            home: Scaffold(body: BlindEarTrainerModal(viewModel: viewModel)),
           ),
         );
         await tester.pump(const Duration(milliseconds: 1500));
@@ -212,7 +219,9 @@ void main() {
           findsOneWidget,
         );
 
-        final toggleFinder = find.byKey(const Key('toggle_ebbinghaus_adaptive_mode'));
+        final toggleFinder = find.byKey(
+          const Key('toggle_ebbinghaus_adaptive_mode'),
+        );
         expect(tester.widget<FilterChip>(toggleFinder).selected, isTrue);
         expect(find.text('Modo Adaptativo'), findsOneWidget);
 

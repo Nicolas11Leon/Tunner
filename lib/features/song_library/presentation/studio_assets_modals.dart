@@ -52,17 +52,8 @@ class StudioAssetsModals {
           ),
         );
       } else {
-        String? errorMessage;
-        try {
-          final dynamic vm = viewModel;
-          final dynamic candidate = vm.lastImportError;
-          if (candidate is String && candidate.isNotEmpty) {
-            errorMessage = candidate;
-          }
-        } catch (_) {
-          // Getter opcional aún no disponible en TunerViewModel.
-        }
-        if (errorMessage != null) {
+        final errorMessage = viewModel.lastImportError;
+        if (errorMessage != null && errorMessage.isNotEmpty) {
           messenger?.showSnackBar(
             SnackBar(
               content: Text(
@@ -149,7 +140,9 @@ class _StudioNewScoreDialog extends StatefulWidget {
 }
 
 class _StudioNewScoreDialogState extends State<_StudioNewScoreDialog> {
-  final TextEditingController _titleCtrl = TextEditingController(text: 'Nueva Composición');
+  final TextEditingController _titleCtrl = TextEditingController(
+    text: 'Nueva Composición',
+  );
   int _selectedBpm = 120;
   String _selectedTimeSig = '4/4';
 
@@ -160,7 +153,9 @@ class _StudioNewScoreDialogState extends State<_StudioNewScoreDialog> {
   }
 
   void _createAndOpenScore() {
-    final title = _titleCtrl.text.trim().isEmpty ? 'Composición sin título' : _titleCtrl.text.trim();
+    final title = _titleCtrl.text.trim().isEmpty
+        ? 'Composición sin título'
+        : _titleCtrl.text.trim();
     final parts = _selectedTimeSig.split('/');
     final numBeats = int.tryParse(parts[0]) ?? 4;
     final beatUnit = int.tryParse(parts[1]) ?? 4;
@@ -186,7 +181,10 @@ class _StudioNewScoreDialogState extends State<_StudioNewScoreDialog> {
       backgroundColor: tokens.panelBackground,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(tokens.radiusMedium),
-        side: BorderSide(color: tokens.borderHairline, width: tokens.borderWidth),
+        side: BorderSide(
+          color: tokens.borderHairline,
+          width: tokens.borderWidth,
+        ),
       ),
       child: Container(
         width: 420,
@@ -197,7 +195,11 @@ class _StudioNewScoreDialogState extends State<_StudioNewScoreDialog> {
           children: [
             Row(
               children: [
-                Icon(Icons.note_add_outlined, size: 18, color: tokens.accentPrimary),
+                Icon(
+                  Icons.note_add_outlined,
+                  size: 18,
+                  color: tokens.accentPrimary,
+                ),
                 const SizedBox(width: 8),
                 Text(
                   'NUEVA PARTITURA EN BLANCO',
@@ -213,7 +215,10 @@ class _StudioNewScoreDialogState extends State<_StudioNewScoreDialog> {
                   icon: Icon(Icons.close, size: 16, color: tokens.textMuted),
                   splashRadius: 14,
                   padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints(minWidth: 24, minHeight: 24),
+                  constraints: const BoxConstraints(
+                    minWidth: 24,
+                    minHeight: 24,
+                  ),
                   onPressed: () => Navigator.of(context).pop(),
                 ),
               ],
@@ -223,7 +228,11 @@ class _StudioNewScoreDialogState extends State<_StudioNewScoreDialog> {
             // Título
             Text(
               'Título de la Obra',
-              style: TextStyle(color: tokens.textSecondary, fontSize: 11, fontWeight: FontWeight.w600),
+              style: TextStyle(
+                color: tokens.textSecondary,
+                fontSize: 11,
+                fontWeight: FontWeight.w600,
+              ),
             ),
             const SizedBox(height: 6),
             Container(
@@ -231,7 +240,10 @@ class _StudioNewScoreDialogState extends State<_StudioNewScoreDialog> {
               decoration: BoxDecoration(
                 color: tokens.inputSurface,
                 borderRadius: BorderRadius.circular(tokens.radiusSmall),
-                border: Border.all(color: tokens.borderHairline, width: tokens.borderWidth),
+                border: Border.all(
+                  color: tokens.borderHairline,
+                  width: tokens.borderWidth,
+                ),
               ),
               child: TextField(
                 controller: _titleCtrl,
@@ -254,15 +266,27 @@ class _StudioNewScoreDialogState extends State<_StudioNewScoreDialog> {
                     children: [
                       Text(
                         'Compás Inicial',
-                        style: TextStyle(color: tokens.textSecondary, fontSize: 11, fontWeight: FontWeight.w600),
+                        style: TextStyle(
+                          color: tokens.textSecondary,
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                       const SizedBox(height: 6),
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 8,
+                        ),
                         decoration: BoxDecoration(
                           color: tokens.inputSurface,
-                          borderRadius: BorderRadius.circular(tokens.radiusSmall),
-                          border: Border.all(color: tokens.borderHairline, width: tokens.borderWidth),
+                          borderRadius: BorderRadius.circular(
+                            tokens.radiusSmall,
+                          ),
+                          border: Border.all(
+                            color: tokens.borderHairline,
+                            width: tokens.borderWidth,
+                          ),
                         ),
                         child: DropdownButtonHideUnderline(
                           child: DropdownButton<String>(
@@ -271,13 +295,27 @@ class _StudioNewScoreDialogState extends State<_StudioNewScoreDialog> {
                             isExpanded: true,
                             dropdownColor: tokens.panelBackground,
                             items: const [
-                              DropdownMenuItem(value: '4/4', child: Text('4/4 (Común)')),
-                              DropdownMenuItem(value: '3/4', child: Text('3/4 (Vals)')),
-                              DropdownMenuItem(value: '6/8', child: Text('6/8 (Compuesto)')),
-                              DropdownMenuItem(value: '2/4', child: Text('2/4 (Binario)')),
+                              DropdownMenuItem(
+                                value: '4/4',
+                                child: Text('4/4 (Común)'),
+                              ),
+                              DropdownMenuItem(
+                                value: '3/4',
+                                child: Text('3/4 (Vals)'),
+                              ),
+                              DropdownMenuItem(
+                                value: '6/8',
+                                child: Text('6/8 (Compuesto)'),
+                              ),
+                              DropdownMenuItem(
+                                value: '2/4',
+                                child: Text('2/4 (Binario)'),
+                              ),
                             ],
                             onChanged: (val) {
-                              if (val != null) setState(() => _selectedTimeSig = val);
+                              if (val != null) {
+                                setState(() => _selectedTimeSig = val);
+                              }
                             },
                           ),
                         ),
@@ -292,39 +330,73 @@ class _StudioNewScoreDialogState extends State<_StudioNewScoreDialog> {
                     children: [
                       Text(
                         'Tempo: $_selectedBpm BPM',
-                        style: TextStyle(color: tokens.textSecondary, fontSize: 11, fontWeight: FontWeight.w600),
+                        style: TextStyle(
+                          color: tokens.textSecondary,
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                       const SizedBox(height: 6),
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 2,
+                        ),
                         decoration: BoxDecoration(
                           color: tokens.inputSurface,
-                          borderRadius: BorderRadius.circular(tokens.radiusSmall),
-                          border: Border.all(color: tokens.borderHairline, width: tokens.borderWidth),
+                          borderRadius: BorderRadius.circular(
+                            tokens.radiusSmall,
+                          ),
+                          border: Border.all(
+                            color: tokens.borderHairline,
+                            width: tokens.borderWidth,
+                          ),
                         ),
                         child: Row(
                           children: [
                             IconButton(
                               icon: const Icon(Icons.remove, size: 14),
                               padding: EdgeInsets.zero,
-                              constraints: const BoxConstraints(minWidth: 24, minHeight: 24),
-                              onPressed: () => setState(() => _selectedBpm = (_selectedBpm - 1).clamp(20, 300)),
+                              constraints: const BoxConstraints(
+                                minWidth: 24,
+                                minHeight: 24,
+                              ),
+                              onPressed: () => setState(
+                                () => _selectedBpm = (_selectedBpm - 1).clamp(
+                                  20,
+                                  300,
+                                ),
+                              ),
                             ),
                             Expanded(
                               child: Slider(
-                                value: _selectedBpm.toDouble().clamp(20.0, 300.0),
+                                value: _selectedBpm.toDouble().clamp(
+                                  20.0,
+                                  300.0,
+                                ),
                                 min: 20.0,
                                 max: 300.0,
                                 divisions: 280,
                                 activeColor: tokens.accentPrimary,
-                                onChanged: (val) => setState(() => _selectedBpm = val.round().clamp(20, 300)),
+                                onChanged: (val) => setState(
+                                  () =>
+                                      _selectedBpm = val.round().clamp(20, 300),
+                                ),
                               ),
                             ),
                             IconButton(
                               icon: const Icon(Icons.add, size: 14),
                               padding: EdgeInsets.zero,
-                              constraints: const BoxConstraints(minWidth: 24, minHeight: 24),
-                              onPressed: () => setState(() => _selectedBpm = (_selectedBpm + 1).clamp(20, 300)),
+                              constraints: const BoxConstraints(
+                                minWidth: 24,
+                                minHeight: 24,
+                              ),
+                              onPressed: () => setState(
+                                () => _selectedBpm = (_selectedBpm + 1).clamp(
+                                  20,
+                                  300,
+                                ),
+                              ),
                             ),
                           ],
                         ),
@@ -345,8 +417,13 @@ class _StudioNewScoreDialogState extends State<_StudioNewScoreDialog> {
                   style: OutlinedButton.styleFrom(
                     foregroundColor: tokens.textSecondary,
                     side: BorderSide(color: tokens.borderHairline),
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(tokens.radiusSmall)),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 8,
+                    ),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(tokens.radiusSmall),
+                    ),
                   ),
                   child: const Text('Cancelar', style: TextStyle(fontSize: 11)),
                 ),
@@ -354,12 +431,20 @@ class _StudioNewScoreDialogState extends State<_StudioNewScoreDialog> {
                 ElevatedButton.icon(
                   onPressed: _createAndOpenScore,
                   icon: const Icon(Icons.add_rounded, size: 14),
-                  label: const Text('Crear Partitura', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700)),
+                  label: const Text(
+                    'Crear Partitura',
+                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
+                  ),
                   style: ElevatedButton.styleFrom(
                     backgroundColor: tokens.accentPrimary,
                     foregroundColor: tokens.textOnAccent,
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(tokens.radiusSmall)),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 8,
+                    ),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(tokens.radiusSmall),
+                    ),
                   ),
                 ),
               ],
@@ -381,11 +466,15 @@ class _StudioNewTuningPresetDialog extends StatefulWidget {
   });
 
   @override
-  State<_StudioNewTuningPresetDialog> createState() => _StudioNewTuningPresetDialogState();
+  State<_StudioNewTuningPresetDialog> createState() =>
+      _StudioNewTuningPresetDialogState();
 }
 
-class _StudioNewTuningPresetDialogState extends State<_StudioNewTuningPresetDialog> {
-  final TextEditingController _nameCtrl = TextEditingController(text: 'Mi Calibración A4');
+class _StudioNewTuningPresetDialogState
+    extends State<_StudioNewTuningPresetDialog> {
+  final TextEditingController _nameCtrl = TextEditingController(
+    text: 'Mi Calibración A4',
+  );
   double _selectedHz = 440.0;
 
   @override
@@ -401,7 +490,9 @@ class _StudioNewTuningPresetDialogState extends State<_StudioNewTuningPresetDial
   }
 
   void _savePreset() {
-    final name = _nameCtrl.text.trim().isEmpty ? 'Calibración A4' : _nameCtrl.text.trim();
+    final name = _nameCtrl.text.trim().isEmpty
+        ? 'Calibración A4'
+        : _nameCtrl.text.trim();
     final preset = TuningPresetEntity(
       id: 'preset_${DateTime.now().millisecondsSinceEpoch}',
       name: name,
@@ -424,7 +515,10 @@ class _StudioNewTuningPresetDialogState extends State<_StudioNewTuningPresetDial
       backgroundColor: tokens.panelBackground,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(tokens.radiusMedium),
-        side: BorderSide(color: tokens.borderHairline, width: tokens.borderWidth),
+        side: BorderSide(
+          color: tokens.borderHairline,
+          width: tokens.borderWidth,
+        ),
       ),
       child: Container(
         width: 380,
@@ -451,31 +545,54 @@ class _StudioNewTuningPresetDialogState extends State<_StudioNewTuningPresetDial
                   icon: Icon(Icons.close, size: 16, color: tokens.textMuted),
                   splashRadius: 14,
                   padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints(minWidth: 24, minHeight: 24),
+                  constraints: const BoxConstraints(
+                    minWidth: 24,
+                    minHeight: 24,
+                  ),
                   onPressed: () => Navigator.of(context).pop(),
                 ),
               ],
             ),
             const SizedBox(height: 16),
 
-            Text('Nombre del Preset', style: TextStyle(color: tokens.textSecondary, fontSize: 11, fontWeight: FontWeight.w600)),
+            Text(
+              'Nombre del Preset',
+              style: TextStyle(
+                color: tokens.textSecondary,
+                fontSize: 11,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
             const SizedBox(height: 6),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
               decoration: BoxDecoration(
                 color: tokens.inputSurface,
                 borderRadius: BorderRadius.circular(tokens.radiusSmall),
-                border: Border.all(color: tokens.borderHairline, width: tokens.borderWidth),
+                border: Border.all(
+                  color: tokens.borderHairline,
+                  width: tokens.borderWidth,
+                ),
               ),
               child: TextField(
                 controller: _nameCtrl,
                 style: TextStyle(color: tokens.textPrimary, fontSize: 12),
-                decoration: const InputDecoration(border: InputBorder.none, hintText: 'Ej. Orquestal Viena 443 Hz'),
+                decoration: const InputDecoration(
+                  border: InputBorder.none,
+                  hintText: 'Ej. Orquestal Viena 443 Hz',
+                ),
               ),
             ),
             const SizedBox(height: 14),
 
-            Text('Frecuencia de Concierto A4: ${_selectedHz.toInt()} Hz', style: TextStyle(color: tokens.textSecondary, fontSize: 11, fontWeight: FontWeight.w600)),
+            Text(
+              'Frecuencia de Concierto A4: ${_selectedHz.toInt()} Hz',
+              style: TextStyle(
+                color: tokens.textSecondary,
+                fontSize: 11,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
             Slider(
               value: _selectedHz,
               min: 415.0,
@@ -494,7 +611,10 @@ class _StudioNewTuningPresetDialogState extends State<_StudioNewTuningPresetDial
                   style: OutlinedButton.styleFrom(
                     foregroundColor: tokens.textSecondary,
                     side: BorderSide(color: tokens.borderHairline),
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 8,
+                    ),
                   ),
                   child: const Text('Cancelar', style: TextStyle(fontSize: 11)),
                 ),
@@ -504,9 +624,15 @@ class _StudioNewTuningPresetDialogState extends State<_StudioNewTuningPresetDial
                   style: ElevatedButton.styleFrom(
                     backgroundColor: tokens.accentPrimary,
                     foregroundColor: tokens.textOnAccent,
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 8,
+                    ),
                   ),
-                  child: const Text('Guardar Preset', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700)),
+                  child: const Text(
+                    'Guardar Preset',
+                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
+                  ),
                 ),
               ],
             ),
@@ -521,10 +647,7 @@ class _StudioSaveAsDialog extends StatefulWidget {
   final TunerViewModel viewModel;
   final IStudioWorkspaceFileSystem? fileSystemService;
 
-  const _StudioSaveAsDialog({
-    required this.viewModel,
-    this.fileSystemService,
-  });
+  const _StudioSaveAsDialog({required this.viewModel, this.fileSystemService});
 
   @override
   State<_StudioSaveAsDialog> createState() => _StudioSaveAsDialogState();
@@ -553,7 +676,9 @@ class _StudioSaveAsDialogState extends State<_StudioSaveAsDialog> {
 
     setState(() => _isSaving = true);
     try {
-      final bytes = widget.viewModel.exportCurrentProjectToTunner(projectTitle: title);
+      final bytes = widget.viewModel.exportCurrentProjectToTunner(
+        projectTitle: title,
+      );
       if (widget.fileSystemService != null) {
         final safeName = title.replaceAll(RegExp(r'[^\w\s\-]'), '_');
         await widget.fileSystemService!.fileSystemRepository.saveFile(
@@ -587,7 +712,10 @@ class _StudioSaveAsDialogState extends State<_StudioSaveAsDialog> {
       backgroundColor: tokens.panelBackground,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(tokens.radiusMedium),
-        side: BorderSide(color: tokens.borderHairline, width: tokens.borderWidth),
+        side: BorderSide(
+          color: tokens.borderHairline,
+          width: tokens.borderWidth,
+        ),
       ),
       child: Container(
         width: 440,
@@ -598,7 +726,11 @@ class _StudioSaveAsDialogState extends State<_StudioSaveAsDialog> {
           children: [
             Row(
               children: [
-                Icon(Icons.save_as_outlined, size: 18, color: tokens.accentPrimary),
+                Icon(
+                  Icons.save_as_outlined,
+                  size: 18,
+                  color: tokens.accentPrimary,
+                ),
                 const SizedBox(width: 8),
                 Text(
                   'GUARDAR PROYECTO COMO...',
@@ -614,7 +746,10 @@ class _StudioSaveAsDialogState extends State<_StudioSaveAsDialog> {
                   icon: Icon(Icons.close, size: 16, color: tokens.textMuted),
                   splashRadius: 14,
                   padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints(minWidth: 24, minHeight: 24),
+                  constraints: const BoxConstraints(
+                    minWidth: 24,
+                    minHeight: 24,
+                  ),
                   onPressed: () => Navigator.of(context).pop(),
                 ),
               ],
@@ -622,7 +757,11 @@ class _StudioSaveAsDialogState extends State<_StudioSaveAsDialog> {
             const SizedBox(height: 16),
             Text(
               'Nombre del Nuevo Archivo / Proyecto',
-              style: TextStyle(color: tokens.textSecondary, fontSize: 11, fontWeight: FontWeight.w600),
+              style: TextStyle(
+                color: tokens.textSecondary,
+                fontSize: 11,
+                fontWeight: FontWeight.w600,
+              ),
             ),
             const SizedBox(height: 6),
             Container(
@@ -630,7 +769,10 @@ class _StudioSaveAsDialogState extends State<_StudioSaveAsDialog> {
               decoration: BoxDecoration(
                 color: tokens.inputSurface,
                 borderRadius: BorderRadius.circular(tokens.radiusSmall),
-                border: Border.all(color: tokens.borderHairline, width: tokens.borderWidth),
+                border: Border.all(
+                  color: tokens.borderHairline,
+                  width: tokens.borderWidth,
+                ),
               ),
               child: TextField(
                 controller: _titleCtrl,
@@ -647,11 +789,16 @@ class _StudioSaveAsDialogState extends State<_StudioSaveAsDialog> {
               mainAxisAlignment: MainAxisAlignment.end,
               children: [
                 OutlinedButton(
-                  onPressed: _isSaving ? null : () => Navigator.of(context).pop(),
+                  onPressed: _isSaving
+                      ? null
+                      : () => Navigator.of(context).pop(),
                   style: OutlinedButton.styleFrom(
                     foregroundColor: tokens.textSecondary,
                     side: BorderSide(color: tokens.borderHairline),
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 8,
+                    ),
                   ),
                   child: const Text('Cancelar', style: TextStyle(fontSize: 11)),
                 ),
@@ -661,11 +808,17 @@ class _StudioSaveAsDialogState extends State<_StudioSaveAsDialog> {
                   style: ElevatedButton.styleFrom(
                     backgroundColor: tokens.accentPrimary,
                     foregroundColor: tokens.textOnAccent,
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 8,
+                    ),
                   ),
                   child: Text(
                     _isSaving ? 'Guardando...' : 'Guardar Copia',
-                    style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
+                    style: const TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                 ),
               ],
@@ -681,10 +834,7 @@ class _StudioExportDialog extends StatefulWidget {
   final TunerViewModel viewModel;
   final IStudioWorkspaceFileSystem? fileSystemService;
 
-  const _StudioExportDialog({
-    required this.viewModel,
-    this.fileSystemService,
-  });
+  const _StudioExportDialog({required this.viewModel, this.fileSystemService});
 
   @override
   State<_StudioExportDialog> createState() => _StudioExportDialogState();
@@ -773,12 +923,15 @@ class _StudioExportDialogState extends State<_StudioExportDialog> {
         Navigator.of(context).pop();
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Exportación completada exitosamente ($targetPath • $byteCount bytes).'),
+            content: Text(
+              'Exportación completada exitosamente ($targetPath • $byteCount bytes).',
+            ),
             duration: const Duration(seconds: 4),
             action: widget.fileSystemService != null
                 ? SnackBarAction(
                     label: 'Abrir Carpeta',
-                    onPressed: () => widget.fileSystemService!.openInSystemExplorer(targetPath),
+                    onPressed: () => widget.fileSystemService!
+                        .openInSystemExplorer(targetPath),
                   )
                 : null,
           ),
@@ -798,7 +951,10 @@ class _StudioExportDialogState extends State<_StudioExportDialog> {
       backgroundColor: tokens.panelBackground,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(tokens.radiusMedium),
-        side: BorderSide(color: tokens.borderHairline, width: tokens.borderWidth),
+        side: BorderSide(
+          color: tokens.borderHairline,
+          width: tokens.borderWidth,
+        ),
       ),
       child: Container(
         width: 480,
@@ -809,7 +965,11 @@ class _StudioExportDialogState extends State<_StudioExportDialog> {
           children: [
             Row(
               children: [
-                Icon(Icons.ios_share_outlined, size: 18, color: tokens.accentPrimary),
+                Icon(
+                  Icons.ios_share_outlined,
+                  size: 18,
+                  color: tokens.accentPrimary,
+                ),
                 const SizedBox(width: 8),
                 Text(
                   'EXPORTAR PROYECTO Y NOTACIÓN',
@@ -825,7 +985,10 @@ class _StudioExportDialogState extends State<_StudioExportDialog> {
                   icon: Icon(Icons.close, size: 16, color: tokens.textMuted),
                   splashRadius: 14,
                   padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints(minWidth: 24, minHeight: 24),
+                  constraints: const BoxConstraints(
+                    minWidth: 24,
+                    minHeight: 24,
+                  ),
                   onPressed: () => Navigator.of(context).pop(),
                 ),
               ],
@@ -839,35 +1002,40 @@ class _StudioExportDialogState extends State<_StudioExportDialog> {
             _buildExportOption(
               tokens: tokens,
               title: 'MusicXML (.musicxml)',
-              subtitle: 'Notación digital estándar abierta W3C compatible con Dorico, Sibelius y MuseScore',
+              subtitle:
+                  'Notación digital estándar abierta W3C compatible con Dorico, Sibelius y MuseScore',
               icon: Icons.description_outlined,
               formatId: 'musicxml',
             ),
             _buildExportOption(
               tokens: tokens,
               title: 'MIDI Estándar (.mid)',
-              subtitle: 'Secuencia canónica de notas, eventos de tempo y cambios de métrica',
+              subtitle:
+                  'Secuencia canónica de notas, eventos de tempo y cambios de métrica',
               icon: Icons.piano_outlined,
               formatId: 'midi',
             ),
             _buildExportOption(
               tokens: tokens,
               title: 'Documento PDF (.pdf)',
-              subtitle: 'Partitura vectorial maquetada con tipografía SMuFL lista para impresión',
+              subtitle:
+                  'Partitura vectorial maquetada con tipografía SMuFL lista para impresión',
               icon: Icons.picture_as_pdf_outlined,
               formatId: 'pdf',
             ),
             _buildExportOption(
               tokens: tokens,
               title: 'Paquete de Proyecto (.tunner)',
-              subtitle: 'Archivo binario comprimido con estado íntegro, pistas y metadatos del estudio',
+              subtitle:
+                  'Archivo binario comprimido con estado íntegro, pistas y metadatos del estudio',
               icon: Icons.inventory_2_outlined,
               formatId: 'tunner',
             ),
             _buildExportOption(
               tokens: tokens,
               title: 'Pistas Separadas & Stems (.wav / .mid)',
-              subtitle: 'Exportación multi-pista con mezcla maestro, minus-one y pistas de práctica',
+              subtitle:
+                  'Exportación multi-pista con mezcla maestro, minus-one y pistas de práctica',
               icon: Icons.multitrack_audio_outlined,
               formatId: 'stems',
             ),
@@ -876,11 +1044,16 @@ class _StudioExportDialogState extends State<_StudioExportDialog> {
               mainAxisAlignment: MainAxisAlignment.end,
               children: [
                 OutlinedButton(
-                  onPressed: _isExporting ? null : () => Navigator.of(context).pop(),
+                  onPressed: _isExporting
+                      ? null
+                      : () => Navigator.of(context).pop(),
                   style: OutlinedButton.styleFrom(
                     foregroundColor: tokens.textSecondary,
                     side: BorderSide(color: tokens.borderHairline),
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 8,
+                    ),
                   ),
                   child: const Text('Cerrar', style: TextStyle(fontSize: 11)),
                 ),
@@ -904,14 +1077,31 @@ class _StudioExportDialogState extends State<_StudioExportDialog> {
       decoration: BoxDecoration(
         color: tokens.inputSurface,
         borderRadius: BorderRadius.circular(tokens.radiusSmall),
-        border: Border.all(color: tokens.borderHairline, width: tokens.borderWidth),
+        border: Border.all(
+          color: tokens.borderHairline,
+          width: tokens.borderWidth,
+        ),
       ),
       child: ListTile(
         dense: true,
         leading: Icon(icon, size: 20, color: tokens.accentPrimary),
-        title: Text(title, style: TextStyle(color: tokens.textPrimary, fontSize: 12, fontWeight: FontWeight.w600)),
-        subtitle: Text(subtitle, style: TextStyle(color: tokens.textSecondary, fontSize: 10)),
-        trailing: Icon(Icons.arrow_forward_ios_rounded, size: 12, color: tokens.textMuted),
+        title: Text(
+          title,
+          style: TextStyle(
+            color: tokens.textPrimary,
+            fontSize: 12,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        subtitle: Text(
+          subtitle,
+          style: TextStyle(color: tokens.textSecondary, fontSize: 10),
+        ),
+        trailing: Icon(
+          Icons.arrow_forward_ios_rounded,
+          size: 12,
+          color: tokens.textMuted,
+        ),
         onTap: _isExporting ? null : () => _exportAs(formatId),
       ),
     );

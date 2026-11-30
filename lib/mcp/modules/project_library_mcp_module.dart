@@ -37,7 +37,7 @@ class ProjectLibraryMcpModule implements IMcpFeatureModule {
     MinusOneOrchestrator minusOneOrchestrator = const MinusOneOrchestrator(),
   })  : _storage = storageRepository ??
             LocalProjectStorageRepository(
-              baseDirectoryPath: facade.workspaceDirectory.path,
+              baseDirectoryPath: facade.pathGuard.canonicalRootPath,
             ),
         _minusOneOrchestrator = minusOneOrchestrator;
 
@@ -93,7 +93,7 @@ class ProjectLibraryMcpModule implements IMcpFeatureModule {
             'Lists .tunner project packages and .tnt tool presets inside the authorized workspace directory.',
         mimeType: 'application/json',
         reader: () async {
-          final workspaceRoot = facade.workspaceDirectory.absolute.path;
+          final workspaceRoot = facade.pathGuard.canonicalRootPath;
           final projectPaths = await _storage.listProjects(
             directoryPath: workspaceRoot,
           );
@@ -516,12 +516,13 @@ class ProjectLibraryMcpModule implements IMcpFeatureModule {
   // ---------------------------------------------------------------------------
 
   Future<McpToolResult> _handleProjectSave(Map<String, dynamic> args) async {
-    final relativePath = (args['relativePath'] as String?)?.trim() ?? '';
-    if (relativePath.isEmpty) {
+    final rawRelativePath = (args['relativePath'] as String?)?.trim() ?? '';
+    if (rawRelativePath.isEmpty) {
       return McpToolResult.error(
         'Parameter "relativePath" must be a non-empty string.',
       );
     }
+    final relativePath = facade.pathGuard.resolveRelativePath(rawRelativePath);
 
     final existing = facade.activeProject;
     final nowMicros = DateTime.now().microsecondsSinceEpoch;
@@ -630,7 +631,7 @@ class ProjectLibraryMcpModule implements IMcpFeatureModule {
     }
 
     facade.setActiveProject(project);
-    final savedFile = _resolveRelativeWorkspaceFile(relativePath);
+    final savedFile = facade.pathGuard.resolveFile(relativePath);
     final sizeBytes = await savedFile.exists() ? await savedFile.length() : 0;
 
     return McpToolResult.json({
@@ -645,12 +646,13 @@ class ProjectLibraryMcpModule implements IMcpFeatureModule {
   }
 
   Future<McpToolResult> _handleProjectLoad(Map<String, dynamic> args) async {
-    final relativePath = (args['relativePath'] as String?)?.trim() ?? '';
-    if (relativePath.isEmpty) {
+    final rawRelativePath = (args['relativePath'] as String?)?.trim() ?? '';
+    if (rawRelativePath.isEmpty) {
       return McpToolResult.error(
         'Parameter "relativePath" must be a non-empty string.',
       );
     }
+    final relativePath = facade.pathGuard.resolveRelativePath(rawRelativePath);
     final loadFirstScore = args['loadFirstScore'] as bool? ?? true;
 
     TunnerProjectPackage project;
@@ -692,16 +694,17 @@ class ProjectLibraryMcpModule implements IMcpFeatureModule {
   Future<McpToolResult> _handleToolPresetSave(
     Map<String, dynamic> args,
   ) async {
-    final relativePath = (args['relativePath'] as String?)?.trim() ?? '';
+    final rawRelativePath = (args['relativePath'] as String?)?.trim() ?? '';
     final moduleTypeCode = (args['moduleTypeCode'] as String?)?.trim() ?? '';
     final customTitle = (args['customTitle'] as String?)?.trim() ?? '';
-    if (relativePath.isEmpty ||
+    if (rawRelativePath.isEmpty ||
         moduleTypeCode.isEmpty ||
         customTitle.isEmpty) {
       return McpToolResult.error(
         'Parameters "relativePath", "moduleTypeCode", and "customTitle" are required.',
       );
     }
+    final relativePath = facade.pathGuard.resolveRelativePath(rawRelativePath);
 
     final defaultViewMode =
         (args['defaultViewMode'] as String?)?.trim().isNotEmpty == true
@@ -732,7 +735,7 @@ class ProjectLibraryMcpModule implements IMcpFeatureModule {
       return McpToolResult.error('Failed to save tool preset: ${e.message}');
     }
 
-    final savedFile = _resolveRelativeWorkspaceFile(relativePath);
+    final savedFile = facade.pathGuard.resolveFile(relativePath);
     final sizeBytes = await savedFile.exists() ? await savedFile.length() : 0;
 
     return McpToolResult.json({
@@ -747,12 +750,13 @@ class ProjectLibraryMcpModule implements IMcpFeatureModule {
   Future<McpToolResult> _handleToolPresetLoad(
     Map<String, dynamic> args,
   ) async {
-    final relativePath = (args['relativePath'] as String?)?.trim() ?? '';
-    if (relativePath.isEmpty) {
+    final rawRelativePath = (args['relativePath'] as String?)?.trim() ?? '';
+    if (rawRelativePath.isEmpty) {
       return McpToolResult.error(
         'Parameter "relativePath" must be a non-empty string.',
       );
     }
+    final relativePath = facade.pathGuard.resolveRelativePath(rawRelativePath);
 
     TunnerToolPreset preset;
     try {
@@ -1060,15 +1064,6 @@ class ProjectLibraryMcpModule implements IMcpFeatureModule {
   // ---------------------------------------------------------------------------
   // Internal Helpers
   // ---------------------------------------------------------------------------
-
-  File _resolveRelativeWorkspaceFile(String relativePath) {
-    final base = facade.workspaceDirectory.absolute.path;
-    final sep = Platform.pathSeparator;
-    final isAbs = relativePath.startsWith('/') ||
-        relativePath.startsWith(r'\') ||
-        (relativePath.length >= 2 && relativePath[1] == ':');
-    return File(isAbs ? relativePath : '$base$sep$relativePath');
-  }
 
   static InstrumentProfileEntity? _findInstrumentById(String rawId) {
     final normalized = rawId.trim().toLowerCase();

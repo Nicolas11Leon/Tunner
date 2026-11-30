@@ -5,7 +5,7 @@ import '../../../core/theme/tunner_theme.dart';
 /// sus propias paletas estéticas con previsualización en tiempo real.
 class ThemeEditorDialog extends StatefulWidget {
   final TunnerThemePalette? initialPalette;
-  final Function(TunnerThemePalette palette) onSave;
+  final void Function(TunnerThemePalette palette) onSave;
 
   const ThemeEditorDialog({
     super.key,
@@ -16,15 +16,13 @@ class ThemeEditorDialog extends StatefulWidget {
   static Future<void> show({
     required BuildContext context,
     TunnerThemePalette? initialPalette,
-    required Function(TunnerThemePalette palette) onSave,
+    required void Function(TunnerThemePalette palette) onSave,
   }) {
     return showDialog(
       context: context,
       barrierDismissible: true,
-      builder: (ctx) => ThemeEditorDialog(
-        initialPalette: initialPalette,
-        onSave: onSave,
-      ),
+      builder: (ctx) =>
+          ThemeEditorDialog(initialPalette: initialPalette, onSave: onSave),
     );
   }
 
@@ -130,7 +128,9 @@ class _ThemeEditorDialogState extends State<ThemeEditorDialog> {
               Icon(Icons.palette_outlined, color: _primaryAccent, size: 22),
               const SizedBox(width: 8),
               Text(
-                widget.initialPalette != null ? "EDITAR ESTÉTICA" : "CREAR ESTÉTICA",
+                widget.initialPalette != null
+                    ? "EDITAR ESTÉTICA"
+                    : "CREAR ESTÉTICA",
                 style: TextStyle(
                   color: _primaryAccent,
                   fontSize: 14,
@@ -158,7 +158,11 @@ class _ThemeEditorDialogState extends State<ThemeEditorDialog> {
               // Campo de Nombre
               Text(
                 "Nombre del Tema",
-                style: TextStyle(color: preview.textColor, fontSize: 12, fontWeight: FontWeight.w600),
+                style: TextStyle(
+                  color: preview.textColor,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
               const SizedBox(height: 6),
               TextField(
@@ -170,7 +174,10 @@ class _ThemeEditorDialogState extends State<ThemeEditorDialog> {
                   hintStyle: TextStyle(color: preview.textMutedColor),
                   filled: true,
                   fillColor: preview.staffBackground,
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 8,
+                  ),
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(10),
                     borderSide: BorderSide(color: preview.surfaceBorderColor),
@@ -190,7 +197,11 @@ class _ThemeEditorDialogState extends State<ThemeEditorDialog> {
               // Selector de Tono Base
               Text(
                 "Tono Base y Fondo",
-                style: TextStyle(color: preview.textColor, fontSize: 12, fontWeight: FontWeight.w600),
+                style: TextStyle(
+                  color: preview.textColor,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
               const SizedBox(height: 6),
               Wrap(
@@ -208,7 +219,11 @@ class _ThemeEditorDialogState extends State<ThemeEditorDialog> {
               // Acento Primario (Identidad & Afinación)
               Text(
                 "Color Acento Primario",
-                style: TextStyle(color: preview.textColor, fontSize: 12, fontWeight: FontWeight.w600),
+                style: TextStyle(
+                  color: preview.textColor,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
               const SizedBox(height: 6),
               Wrap(
@@ -226,7 +241,9 @@ class _ThemeEditorDialogState extends State<ThemeEditorDialog> {
                         color: c,
                         shape: BoxShape.circle,
                         border: Border.all(
-                          color: isSelected ? preview.textColor : Colors.transparent,
+                          color: isSelected
+                              ? preview.textColor
+                              : Colors.transparent,
                           width: isSelected ? 2.5 : 1,
                         ),
                         boxShadow: [
@@ -239,7 +256,13 @@ class _ThemeEditorDialogState extends State<ThemeEditorDialog> {
                         ],
                       ),
                       child: isSelected
-                          ? Icon(Icons.check, size: 16, color: preview.brightness == Brightness.dark ? Colors.black : Colors.white)
+                          ? Icon(
+                              Icons.check,
+                              size: 16,
+                              color: preview.brightness == Brightness.dark
+                                  ? Colors.black
+                                  : Colors.white,
+                            )
                           : null,
                     ),
                   );
@@ -250,14 +273,19 @@ class _ThemeEditorDialogState extends State<ThemeEditorDialog> {
               // Acento Secundario (Tempo Mark & Metrónomo)
               Text(
                 "Color Acento Secundario",
-                style: TextStyle(color: preview.textColor, fontSize: 12, fontWeight: FontWeight.w600),
+                style: TextStyle(
+                  color: preview.textColor,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
               const SizedBox(height: 6),
               Wrap(
                 spacing: 8,
                 runSpacing: 8,
                 children: curatedSecondaryAccents.map((c) {
-                  final isSelected = _secondaryAccent.toARGB32() == c.toARGB32();
+                  final isSelected =
+                      _secondaryAccent.toARGB32() == c.toARGB32();
                   return GestureDetector(
                     onTap: () => setState(() => _secondaryAccent = c),
                     child: AnimatedContainer(
@@ -268,7 +296,9 @@ class _ThemeEditorDialogState extends State<ThemeEditorDialog> {
                         color: c,
                         shape: BoxShape.circle,
                         border: Border.all(
-                          color: isSelected ? preview.textColor : Colors.transparent,
+                          color: isSelected
+                              ? preview.textColor
+                              : Colors.transparent,
                           width: isSelected ? 2 : 1,
                         ),
                       ),
@@ -284,7 +314,11 @@ class _ThemeEditorDialogState extends State<ThemeEditorDialog> {
               // Tarjeta de Previsualización en Vivo
               Text(
                 "Previsualización en Vivo",
-                style: TextStyle(color: preview.textColor, fontSize: 12, fontWeight: FontWeight.w600),
+                style: TextStyle(
+                  color: preview.textColor,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
               const SizedBox(height: 6),
               Container(
@@ -302,30 +336,54 @@ class _ThemeEditorDialogState extends State<ThemeEditorDialog> {
                       children: [
                         Row(
                           children: [
-                            Text("𝄞", style: TextStyle(color: preview.musicalSymbolsColor, fontSize: 24)),
+                            Text(
+                              "𝄞",
+                              style: TextStyle(
+                                color: preview.musicalSymbolsColor,
+                                fontSize: 24,
+                              ),
+                            ),
                             const SizedBox(width: 6),
                             Text(
                               "4/4",
-                              style: TextStyle(color: preview.musicalSymbolsColor, fontSize: 12, fontWeight: FontWeight.bold),
+                              style: TextStyle(
+                                color: preview.musicalSymbolsColor,
+                                fontSize: 12,
+                                fontWeight: FontWeight.bold,
+                              ),
                             ),
                             const SizedBox(width: 10),
                             Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 6,
+                                vertical: 2,
+                              ),
                               decoration: BoxDecoration(
                                 color: preview.surfaceHighlightColor,
                                 borderRadius: BorderRadius.circular(4),
-                                border: Border.all(color: _primaryAccent.withValues(alpha: 0.4)),
+                                border: Border.all(
+                                  color: _primaryAccent.withValues(alpha: 0.4),
+                                ),
                               ),
                               child: Text(
                                 "La4 440 Hz",
-                                style: TextStyle(color: _primaryAccent, fontSize: 10, fontWeight: FontWeight.bold),
+                                style: TextStyle(
+                                  color: _primaryAccent,
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.bold,
+                                ),
                               ),
                             ),
                           ],
                         ),
                         Text(
                           "ALLEGRO",
-                          style: TextStyle(color: _secondaryAccent, fontSize: 10, fontWeight: FontWeight.bold, letterSpacing: 0.8),
+                          style: TextStyle(
+                            color: _secondaryAccent,
+                            fontSize: 10,
+                            fontWeight: FontWeight.bold,
+                            letterSpacing: 0.8,
+                          ),
                         ),
                       ],
                     ),
@@ -348,17 +406,27 @@ class _ThemeEditorDialogState extends State<ThemeEditorDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: Text("Cancelar", style: TextStyle(color: preview.textMutedColor)),
+          child: Text(
+            "Cancelar",
+            style: TextStyle(color: preview.textMutedColor),
+          ),
         ),
         ElevatedButton.icon(
           style: ElevatedButton.styleFrom(
             backgroundColor: _primaryAccent,
-            foregroundColor: preview.brightness == Brightness.dark ? Colors.black : Colors.white,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+            foregroundColor: preview.brightness == Brightness.dark
+                ? Colors.black
+                : Colors.white,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(10),
+            ),
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
           ),
           icon: const Icon(Icons.check, size: 16),
-          label: const Text("Guardar y Aplicar", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
+          label: const Text(
+            "Guardar y Aplicar",
+            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
+          ),
           onPressed: () {
             final savedPalette = _buildPreviewPalette();
             widget.onSave(savedPalette);
@@ -418,7 +486,11 @@ class _MiniStaffPreviewPainter extends CustomPainter {
       ..color = noteColor
       ..style = PaintingStyle.fill;
     canvas.drawOval(
-      Rect.fromCenter(center: Offset(size.width * 0.4, size.height * 0.5), width: 9, height: 7),
+      Rect.fromCenter(
+        center: Offset(size.width * 0.4, size.height * 0.5),
+        width: 9,
+        height: 7,
+      ),
       notePaint,
     );
 

@@ -17,7 +17,7 @@ class _FakePitchService extends IPitchDetectorService {
 
 class _FakeMetroService implements IMetronomeService {
   @override
-  Function(int currentSubTick)? onSubTick;
+  void Function(int currentSubTick)? onSubTick;
 
   @override
   Future<void> start(int bpm, {int ticksPerMeasure = 16}) async {}
@@ -42,18 +42,21 @@ void main() {
     Widget createTestApp() {
       return ChangeNotifierProvider<TunerViewModel>.value(
         value: viewModel,
-        child: const MaterialApp(
-          home: TunerScreen(),
-        ),
+        child: const MaterialApp(home: TunerScreen()),
       );
     }
 
-    testWidgets('TunerScreen displays WorkspaceSwitchBar with all three tabs', (tester) async {
+    testWidgets('TunerScreen displays WorkspaceSwitchBar with all three tabs', (
+      tester,
+    ) async {
       await tester.pumpWidget(createTestApp());
       await tester.pump(const Duration(milliseconds: 100));
 
       expect(find.byKey(const Key('workspace_tab_learning')), findsOneWidget);
-      expect(find.byKey(const Key('workspace_tab_composition')), findsOneWidget);
+      expect(
+        find.byKey(const Key('workspace_tab_composition')),
+        findsOneWidget,
+      );
       expect(find.byKey(const Key('workspace_tab_production')), findsOneWidget);
 
       expect(find.text('Aprender'), findsWidgets);
@@ -61,39 +64,50 @@ void main() {
       expect(find.text('Producir'), findsWidgets);
     });
 
-    testWidgets('Tapping Componer switches to CompositionNotationWorkspaceView', (tester) async {
-      await tester.pumpWidget(createTestApp());
-      await tester.pump(const Duration(milliseconds: 100));
+    testWidgets(
+      'Tapping Componer switches to CompositionNotationWorkspaceView',
+      (tester) async {
+        await tester.pumpWidget(createTestApp());
+        await tester.pump(const Duration(milliseconds: 100));
 
-      // Estado inicial es Learning
-      expect(viewModel.activeWorkspace, equals(WorkspaceType.learning));
+        // Estado inicial es Learning
+        expect(viewModel.activeWorkspace, equals(WorkspaceType.learning));
 
-      // Conmutar a Componer
-      await tester.tap(find.byKey(const Key('workspace_tab_composition')));
-      await tester.pump(const Duration(milliseconds: 300));
+        // Conmutar a Componer
+        await tester.tap(find.byKey(const Key('workspace_tab_composition')));
+        await tester.pump(const Duration(milliseconds: 300));
 
-      expect(viewModel.activeWorkspace, equals(WorkspaceType.composition));
-      expect(find.text('Editor de Partituras'), findsOneWidget);
-      expect(find.text('Descomponer Audio'), findsOneWidget);
-      expect(find.text('Transcripción de Audio en Pentagrama'), findsOneWidget);
-    });
+        expect(viewModel.activeWorkspace, equals(WorkspaceType.composition));
+        expect(find.text('Editor de Partituras'), findsOneWidget);
+        expect(find.text('Descomponer Audio'), findsOneWidget);
+        expect(
+          find.text('Transcripción de Audio en Pentagrama'),
+          findsOneWidget,
+        );
+      },
+    );
 
-    testWidgets('Tapping Producir switches to ProductionAcousticLabWorkspaceView', (tester) async {
-      await tester.pumpWidget(createTestApp());
-      await tester.pump(const Duration(milliseconds: 100));
+    testWidgets(
+      'Tapping Producir switches to ProductionAcousticLabWorkspaceView',
+      (tester) async {
+        await tester.pumpWidget(createTestApp());
+        await tester.pump(const Duration(milliseconds: 100));
 
-      // Conmutar a Producir
-      await tester.tap(find.byKey(const Key('workspace_tab_production')));
-      await tester.pump(const Duration(milliseconds: 300));
+        // Conmutar a Producir
+        await tester.tap(find.byKey(const Key('workspace_tab_production')));
+        await tester.pump(const Duration(milliseconds: 300));
 
-      expect(viewModel.activeWorkspace, equals(WorkspaceType.production));
-      expect(find.text('CALIBRACIÓN ACÚSTICA DE CÁMARA'), findsOneWidget);
-      expect(find.text('Espectrograma Armónico en Cascada'), findsOneWidget);
-      expect(find.text('ANALIZADOR POLIFÓNICO DE ACORDES'), findsOneWidget);
-      expect(find.text('Comparador Espectral'), findsOneWidget);
-    });
+        expect(viewModel.activeWorkspace, equals(WorkspaceType.production));
+        expect(find.text('CALIBRACIÓN ACÚSTICA DE CÁMARA'), findsOneWidget);
+        expect(find.text('Espectrograma Armónico en Cascada'), findsOneWidget);
+        expect(find.text('ANALIZADOR POLIFÓNICO DE ACORDES'), findsOneWidget);
+        expect(find.text('Comparador Espectral'), findsOneWidget);
+      },
+    );
 
-    testWidgets('Tapping Aprender returns to LearningPracticeWorkspaceView', (tester) async {
+    testWidgets('Tapping Aprender returns to LearningPracticeWorkspaceView', (
+      tester,
+    ) async {
       await tester.pumpWidget(createTestApp());
       await tester.pump(const Duration(milliseconds: 100));
 

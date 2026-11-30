@@ -20,7 +20,7 @@ class _FakePitchService extends IPitchDetectorService {
 
 class _FakeMetroService implements IMetronomeService {
   @override
-  Function(int currentSubTick)? onSubTick;
+  void Function(int currentSubTick)? onSubTick;
   @override
   Future<void> start(int bpm, {int ticksPerMeasure = 16}) async {}
   @override
@@ -32,10 +32,16 @@ class _FakeSynthesizerService implements IAudioSynthesizerService {
   int playToneCount = 0;
 
   @override
-  Future<void> playMetronomeClick({required bool isDownbeat, double volume = 1.0}) async {}
+  Future<void> playMetronomeClick({
+    required bool isDownbeat,
+    double volume = 1.0,
+  }) async {}
 
   @override
-  Future<void> startDiapasonTone(double frequency, {double volume = 0.8}) async {
+  Future<void> startDiapasonTone(
+    double frequency, {
+    double volume = 0.8,
+  }) async {
     lastPlayedToneFrequency = frequency;
     playToneCount++;
   }
@@ -63,7 +69,10 @@ class _FakeSynthesizerService implements IAudioSynthesizerService {
   Future<void> playPcmWav(Uint8List wavBytes, {double volume = 0.8}) async {}
 
   @override
-  Future<void> startDroneLoop(Uint8List wavBytes, {double volume = 0.7}) async {}
+  Future<void> startDroneLoop(
+    Uint8List wavBytes, {
+    double volume = 0.7,
+  }) async {}
 
   @override
   Future<void> stopDroneLoop() async {}
@@ -111,22 +120,34 @@ void main() {
       );
     }
 
-    testWidgets('Renders catalog of lessons when no lesson is active', (tester) async {
+    testWidgets('Renders catalog of lessons when no lesson is active', (
+      tester,
+    ) async {
       await tester.pumpWidget(createTestApp(const GuidedLessonsModal()));
       await tester.pump(const Duration(milliseconds: 100));
 
       expect(find.byKey(const Key('guided_lessons_modal')), findsOneWidget);
       expect(find.text('Lecciones Guiadas de Afinación'), findsOneWidget);
       expect(find.text('Iniciación: Las Tres Notas Maestras'), findsOneWidget);
-      expect(find.text('Estabilidad de Embocadura: Notas Largas'), findsOneWidget);
-      expect(find.byKey(const Key('start_lesson_lesson_01_master_notes')), findsOneWidget);
+      expect(
+        find.text('Estabilidad de Embocadura: Notas Largas'),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const Key('start_lesson_lesson_01_master_notes')),
+        findsOneWidget,
+      );
     });
 
-    testWidgets('Starting a lesson transitions to active practice dashboard', (tester) async {
+    testWidgets('Starting a lesson transitions to active practice dashboard', (
+      tester,
+    ) async {
       await tester.pumpWidget(createTestApp(const GuidedLessonsModal()));
       await tester.pump(const Duration(milliseconds: 100));
 
-      final startButton = find.byKey(const Key('start_lesson_lesson_01_master_notes'));
+      final startButton = find.byKey(
+        const Key('start_lesson_lesson_01_master_notes'),
+      );
       expect(startButton, findsOneWidget);
 
       await tester.tap(startButton);
@@ -138,12 +159,17 @@ void main() {
       // Verify active practice elements are rendered
       expect(find.byKey(const Key('lesson_progress_bar')), findsOneWidget);
       expect(find.byKey(const Key('lesson_step_dot_0')), findsOneWidget);
-      expect(find.byKey(const Key('lesson_reference_tone_btn')), findsOneWidget);
+      expect(
+        find.byKey(const Key('lesson_reference_tone_btn')),
+        findsOneWidget,
+      );
       expect(find.text('Consejo Pedagógico'), findsOneWidget);
       expect(find.text('Objetivo: Sol4'), findsOneWidget);
     });
 
-    testWidgets('Live pitch frames in tune advance progress bar in UI', (tester) async {
+    testWidgets('Live pitch frames in tune advance progress bar in UI', (
+      tester,
+    ) async {
       final lesson = CuratedGuidedLessons.all.first;
       viewModel.startGuidedLesson(lesson);
 
@@ -159,13 +185,18 @@ void main() {
       await tester.pump(const Duration(milliseconds: 100));
 
       // Verify progress has accumulated and UI reflects it
-      expect(viewModel.activeLessonProgress!.sustainedSeconds, greaterThan(0.0));
+      expect(
+        viewModel.activeLessonProgress!.sustainedSeconds,
+        greaterThan(0.0),
+      );
       await tester.pump(const Duration(milliseconds: 100));
       expect(find.byKey(const Key('lesson_progress_bar')), findsOneWidget);
       await tester.pump(const Duration(milliseconds: 360));
     });
 
-    testWidgets('Tapping step dots jumps between steps accurately', (tester) async {
+    testWidgets('Tapping step dots jumps between steps accurately', (
+      tester,
+    ) async {
       final lesson = CuratedGuidedLessons.all.first;
       viewModel.startGuidedLesson(lesson);
 
@@ -182,7 +213,9 @@ void main() {
       expect(find.text('Objetivo: La4'), findsOneWidget);
     });
 
-    testWidgets('Reference tone button triggers auditory synthesizer', (tester) async {
+    testWidgets('Reference tone button triggers auditory synthesizer', (
+      tester,
+    ) async {
       final lesson = CuratedGuidedLessons.all.first;
       viewModel.startGuidedLesson(lesson);
 
@@ -203,7 +236,10 @@ void main() {
       await tester.pumpWidget(createTestApp(const GuidedLessonsModal()));
       await tester.pump(const Duration(milliseconds: 100));
 
-      expect(find.byKey(const Key('switch_or_cancel_lesson_btn')), findsOneWidget);
+      expect(
+        find.byKey(const Key('switch_or_cancel_lesson_btn')),
+        findsOneWidget,
+      );
 
       await tester.tap(find.byKey(const Key('switch_or_cancel_lesson_btn')));
       await tester.pump(const Duration(milliseconds: 100));
@@ -212,36 +248,39 @@ void main() {
       expect(find.text('Lecciones Guiadas de Afinación'), findsOneWidget);
     });
 
-    testWidgets('LearningPracticeWorkspaceView contains open_guided_lessons_chip', (tester) async {
-      tester.view.physicalSize = const Size(1080, 2400);
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(() => tester.view.resetPhysicalSize());
+    testWidgets(
+      'LearningPracticeWorkspaceView contains open_guided_lessons_chip',
+      (tester) async {
+        tester.view.physicalSize = const Size(1080, 2400);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() => tester.view.resetPhysicalSize());
 
-      await tester.pumpWidget(
-        MaterialApp(
-          home: Scaffold(
-            body: ChangeNotifierProvider<TunerViewModel>.value(
-              value: viewModel,
-              child: SingleChildScrollView(
-                child: LearningPracticeWorkspaceView(
-                  viewModel: viewModel,
-                  palette: TunnerThemePalette.obsidianStudio,
-                  onOpenInstrumentModal: () {},
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: ChangeNotifierProvider<TunerViewModel>.value(
+                value: viewModel,
+                child: SingleChildScrollView(
+                  child: LearningPracticeWorkspaceView(
+                    viewModel: viewModel,
+                    palette: TunnerThemePalette.obsidianStudio,
+                    onOpenInstrumentModal: () {},
+                  ),
                 ),
               ),
             ),
           ),
-        ),
-      );
-      await tester.pump(const Duration(milliseconds: 100));
+        );
+        await tester.pump(const Duration(milliseconds: 100));
 
-      final chipFinder = find.byKey(const Key('open_guided_lessons_chip'));
-      expect(chipFinder, findsOneWidget);
+        final chipFinder = find.byKey(const Key('open_guided_lessons_chip'));
+        expect(chipFinder, findsOneWidget);
 
-      await tester.tap(chipFinder);
-      await tester.pump(const Duration(milliseconds: 200));
+        await tester.tap(chipFinder);
+        await tester.pump(const Duration(milliseconds: 200));
 
-      expect(find.byKey(const Key('guided_lessons_modal')), findsOneWidget);
-    });
+        expect(find.byKey(const Key('guided_lessons_modal')), findsOneWidget);
+      },
+    );
   });
 }

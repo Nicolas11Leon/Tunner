@@ -14,7 +14,6 @@ import '../../features/universal_importer/domain/canonical_musicxml_exporter.dar
 import '../../features/universal_importer/domain/canonical_pdf_exporter.dart';
 import '../../features/universal_importer/domain/canonical_pitch_notation_codec.dart';
 import '../facade/tunner_headless_facade.dart';
-import '../protocol/mcp_error_codes.dart';
 import '../protocol/mcp_primitives.dart';
 import '../protocol/mcp_registry.dart';
 
@@ -44,12 +43,12 @@ class NotationEditorMcpModule implements IMcpFeatureModule {
     CanonicalMidiExporter midiExporter = const CanonicalMidiExporter(),
     CanonicalAbcExporter abcExporter = const CanonicalAbcExporter(),
     CanonicalPdfExporter pdfExporter = const CanonicalPdfExporter(),
-  })  : _operations = operations,
-        _history = history ?? ScoreUndoRedoHistory(),
-        _musicXmlExporter = musicXmlExporter,
-        _midiExporter = midiExporter,
-        _abcExporter = abcExporter,
-        _pdfExporter = pdfExporter;
+  }) : _operations = operations,
+       _history = history ?? ScoreUndoRedoHistory(),
+       _musicXmlExporter = musicXmlExporter,
+       _midiExporter = midiExporter,
+       _abcExporter = abcExporter,
+       _pdfExporter = pdfExporter;
 
   @override
   String get moduleName => 'notation_editor';
@@ -78,10 +77,7 @@ class NotationEditorMcpModule implements IMcpFeatureModule {
           if (score == null) {
             return McpResourceContent.json(
               uri: 'tunner://score/active',
-              data: {
-                'hasActiveScore': false,
-                'score': null,
-              },
+              data: {'hasActiveScore': false, 'score': null},
             );
           }
           return McpResourceContent.json(
@@ -116,19 +112,21 @@ class NotationEditorMcpModule implements IMcpFeatureModule {
           return McpResourceContent.json(
             uri: 'tunner://score/studies/canonical',
             data: {
-              'studies': studies.map((s) {
-                final ts = s.measures.isNotEmpty
-                    ? s.measures.first.timeSignature.toString()
-                    : '4/4';
-                return {
-                  'title': s.title,
-                  'baseBpm': s.baseBpm,
-                  'totalMeasures': s.totalMeasures,
-                  'staffCount': s.staffCount,
-                  'timeSignature': ts,
-                  'isValid': s.isValidScore,
-                };
-              }).toList(growable: false),
+              'studies': studies
+                  .map((s) {
+                    final ts = s.measures.isNotEmpty
+                        ? s.measures.first.timeSignature.toString()
+                        : '4/4';
+                    return {
+                      'title': s.title,
+                      'baseBpm': s.baseBpm,
+                      'totalMeasures': s.totalMeasures,
+                      'staffCount': s.staffCount,
+                      'timeSignature': ts,
+                      'isValid': s.isValidScore,
+                    };
+                  })
+                  .toList(growable: false),
             },
           );
         },
@@ -239,7 +237,12 @@ class NotationEditorMcpModule implements IMcpFeatureModule {
             'Inserts or updates a single note or rest ("--") in a measure, preserving independent (staff, voice) polyphony.',
         inputSchema: {
           'type': 'object',
-          'required': ['measureIndex', 'startTick', 'durationTicks', 'noteName'],
+          'required': [
+            'measureIndex',
+            'startTick',
+            'durationTicks',
+            'noteName',
+          ],
           'properties': {
             'measureIndex': {'type': 'integer', 'minimum': 0},
             'startTick': {'type': 'integer', 'minimum': 0},
@@ -467,7 +470,7 @@ class NotationEditorMcpModule implements IMcpFeatureModule {
       McpToolDefinition(
         name: 'tunner_score_undo',
         description: 'Reverts the most recent edit on the active score.',
-        inputSchema: {'type': 'object', 'properties': {}},
+        inputSchema: {'type': 'object', 'properties': <String, Object?>{}},
         handler: _handleUndo,
       ),
     );
@@ -475,8 +478,9 @@ class NotationEditorMcpModule implements IMcpFeatureModule {
     registry.registerTool(
       McpToolDefinition(
         name: 'tunner_score_redo',
-        description: 'Re-applies the most recently undone edit on the active score.',
-        inputSchema: {'type': 'object', 'properties': {}},
+        description:
+            'Re-applies the most recently undone edit on the active score.',
+        inputSchema: {'type': 'object', 'properties': <String, Object?>{}},
         handler: _handleRedo,
       ),
     );
@@ -491,7 +495,11 @@ class NotationEditorMcpModule implements IMcpFeatureModule {
           'required': ['noteName'],
           'properties': {
             'noteName': {'type': 'string'},
-            'durationSeconds': {'type': 'number', 'minimum': 0.05, 'maximum': 5.0},
+            'durationSeconds': {
+              'type': 'number',
+              'minimum': 0.05,
+              'maximum': 5.0,
+            },
             'velocity': {'type': 'number', 'minimum': 0.05, 'maximum': 1.0},
           },
         },
@@ -527,7 +535,10 @@ class NotationEditorMcpModule implements IMcpFeatureModule {
             'outputPath': {'type': 'string'},
             'programNumber': {'type': 'integer', 'minimum': 0, 'maximum': 127},
             'bpm': {'type': 'integer', 'minimum': 20, 'maximum': 300},
-            'format': {'type': 'integer', 'enum': [0, 1]},
+            'format': {
+              'type': 'integer',
+              'enum': [0, 1],
+            },
             'staffProgramNumbers': {'type': 'object'},
           },
         },
@@ -588,7 +599,8 @@ class NotationEditorMcpModule implements IMcpFeatureModule {
           ),
           McpPromptArgument(
             name: 'key',
-            description: 'Target key signature (e.g. "C Major", "A Minor", "G Major").',
+            description:
+                'Target key signature (e.g. "C Major", "A Minor", "G Major").',
             required: false,
           ),
           McpPromptArgument(
@@ -643,7 +655,8 @@ class NotationEditorMcpModule implements IMcpFeatureModule {
         arguments: const [
           McpPromptArgument(
             name: 'targetInstrument',
-            description: 'Target instrument name or ID (e.g. "bb_clarinet", "violin").',
+            description:
+                'Target instrument name or ID (e.g. "bb_clarinet", "violin").',
             required: false,
           ),
           McpPromptArgument(
@@ -653,7 +666,8 @@ class NotationEditorMcpModule implements IMcpFeatureModule {
           ),
         ],
         builder: (args) async {
-          final instrument = (args['targetInstrument']?.trim().isNotEmpty ?? false)
+          final instrument =
+              (args['targetInstrument']?.trim().isNotEmpty ?? false)
               ? args['targetInstrument']!.trim()
               : 'grand_piano';
           final semitones = (args['semitones']?.trim().isNotEmpty ?? false)
@@ -685,7 +699,8 @@ class NotationEditorMcpModule implements IMcpFeatureModule {
         arguments: const [
           McpPromptArgument(
             name: 'targetTimeSignature',
-            description: 'Optional expected time signature (e.g. "4/4", "3/4").',
+            description:
+                'Optional expected time signature (e.g. "4/4", "3/4").',
             required: false,
           ),
         ],
@@ -718,7 +733,9 @@ class NotationEditorMcpModule implements IMcpFeatureModule {
   Future<McpToolResult> _handleScoreCreate(Map<String, dynamic> args) async {
     final title = (args['title'] as String?)?.trim() ?? '';
     if (title.isEmpty) {
-      return McpToolResult.error('Parameter "title" must be a non-empty string.');
+      return McpToolResult.error(
+        'Parameter "title" must be a non-empty string.',
+      );
     }
 
     final composer = (args['composer'] as String?)?.trim();
@@ -729,12 +746,13 @@ class NotationEditorMcpModule implements IMcpFeatureModule {
         'Invalid "timeSignature". Expected format like "4/4", "3/4", "2/4", "6/8".',
       );
     }
-    final keyFifths =
-        ((args['keySignatureFifths'] as num?)?.toInt() ?? 0).clamp(-7, 7);
-    final measureCount =
-        ((args['measureCount'] as num?)?.toInt() ?? 4).clamp(1, 128);
-    final staffCount =
-        ((args['staffCount'] as num?)?.toInt() ?? 1).clamp(1, 4);
+    final keyFifths = ((args['keySignatureFifths'] as num?)?.toInt() ?? 0)
+        .clamp(-7, 7);
+    final measureCount = ((args['measureCount'] as num?)?.toInt() ?? 4).clamp(
+      1,
+      128,
+    );
+    final staffCount = ((args['staffCount'] as num?)?.toInt() ?? 1).clamp(1, 4);
 
     final measures = List<MeasureEntity>.generate(measureCount, (idx) {
       final notes = <HierarchicalNote>[];
@@ -764,8 +782,9 @@ class NotationEditorMcpModule implements IMcpFeatureModule {
     );
 
     _activeScoreId = 'score_${DateTime.now().microsecondsSinceEpoch}';
-    _activeComposer =
-        (composer != null && composer.isNotEmpty) ? composer : 'Tunner MCP Composer';
+    _activeComposer = (composer != null && composer.isNotEmpty)
+        ? composer
+        : 'Tunner MCP Composer';
     _history.clear();
     facade.setActiveScore(score);
 
@@ -840,7 +859,9 @@ class NotationEditorMcpModule implements IMcpFeatureModule {
       return McpToolResult.error('durationTicks must be > 0.');
     }
     if (noteName == null || noteName.isEmpty) {
-      return McpToolResult.error('noteName must be a non-empty string (use "--" for rest).');
+      return McpToolResult.error(
+        'noteName must be a non-empty string (use "--" for rest).',
+      );
     }
 
     _history.recordState(currentPkg);
@@ -893,7 +914,9 @@ class NotationEditorMcpModule implements IMcpFeatureModule {
       return McpToolResult.error('durationTicks must be > 0.');
     }
     if (rawNames is! List || rawNames.isEmpty) {
-      return McpToolResult.error('noteNames must be a non-empty array of note strings.');
+      return McpToolResult.error(
+        'noteNames must be a non-empty array of note strings.',
+      );
     }
 
     final noteNames = rawNames
@@ -935,7 +958,9 @@ class NotationEditorMcpModule implements IMcpFeatureModule {
 
     final rawMeasures = args['measures'];
     if (rawMeasures is! List || rawMeasures.isEmpty) {
-      return McpToolResult.error('Parameter "measures" must be a non-empty array.');
+      return McpToolResult.error(
+        'Parameter "measures" must be a non-empty array.',
+      );
     }
 
     _history.recordState(currentPkg);
@@ -945,7 +970,9 @@ class NotationEditorMcpModule implements IMcpFeatureModule {
     for (int i = 0; i < rawMeasures.length; i++) {
       final item = rawMeasures[i];
       if (item is! Map<String, dynamic>) {
-        return McpToolResult.error('Each entry in "measures" must be an object.');
+        return McpToolResult.error(
+          'Each entry in "measures" must be an object.',
+        );
       }
 
       final targetIdx = (item['index'] as num?)?.toInt() ?? i;
@@ -978,11 +1005,16 @@ class NotationEditorMcpModule implements IMcpFeatureModule {
 
       final existing = updatedMeasures[targetIdx];
       final rawTs = item['timeSignature'] as String?;
-      final ts = rawTs != null ? _parseTimeSignature(rawTs) : existing.timeSignature;
+      final ts = rawTs != null
+          ? _parseTimeSignature(rawTs)
+          : existing.timeSignature;
       if (ts == null) {
-        return McpToolResult.error('Invalid timeSignature "$rawTs" at measure $targetIdx.');
+        return McpToolResult.error(
+          'Invalid timeSignature "$rawTs" at measure $targetIdx.',
+        );
       }
-      final keyFifths = (item['keySignatureFifths'] as num?)?.toInt().clamp(-7, 7) ??
+      final keyFifths =
+          (item['keySignatureFifths'] as num?)?.toInt().clamp(-7, 7) ??
           existing.keySignatureFifths;
 
       final rawEvents = item['events'];
@@ -1145,7 +1177,8 @@ class NotationEditorMcpModule implements IMcpFeatureModule {
 
     if (noteName != null && noteName.isNotEmpty) {
       final remainingAtSlot = targetMeasure.notes.where((n) {
-        final matchesSlot = n.startTick == startTick &&
+        final matchesSlot =
+            n.startTick == startTick &&
             (voice == null || n.voice == voice) &&
             (staff == null || n.staff == staff);
         if (!matchesSlot) return false;
@@ -1153,7 +1186,8 @@ class NotationEditorMcpModule implements IMcpFeatureModule {
       }).toList();
 
       for (final n in targetMeasure.notes) {
-        final matchesTarget = n.startTick == startTick &&
+        final matchesTarget =
+            n.startTick == startTick &&
             n.noteName == noteName &&
             (voice == null || n.voice == voice) &&
             (staff == null || n.staff == staff);
@@ -1218,13 +1252,14 @@ class NotationEditorMcpModule implements IMcpFeatureModule {
     final ts = rawTs != null
         ? _parseTimeSignature(rawTs)
         : (currentPkg.score.measures.isNotEmpty
-            ? currentPkg.score.measures.last.timeSignature
-            : TimeSignature.commonTime44);
+              ? currentPkg.score.measures.last.timeSignature
+              : TimeSignature.commonTime44);
     if (ts == null) {
       return McpToolResult.error('Invalid timeSignature "$rawTs".');
     }
 
-    final keyFifths = (args['keySignatureFifths'] as num?)?.toInt().clamp(-7, 7) ??
+    final keyFifths =
+        (args['keySignatureFifths'] as num?)?.toInt().clamp(-7, 7) ??
         (currentPkg.score.measures.isNotEmpty
             ? currentPkg.score.measures.last.keySignatureFifths
             : 0);
@@ -1241,10 +1276,7 @@ class NotationEditorMcpModule implements IMcpFeatureModule {
       timeSignature: ts,
       keySignatureFifths: keyFifths,
       notes: [
-        HierarchicalNote.rest(
-          startTick: 0,
-          durationTicks: ts.totalTicks,
-        ),
+        HierarchicalNote.rest(startTick: 0, durationTicks: ts.totalTicks),
       ],
     );
     measures.insert(clampedIndex, newMeasure);
@@ -1334,7 +1366,8 @@ class NotationEditorMcpModule implements IMcpFeatureModule {
         }
         final target = updatedMeasures[measureIndex];
         updatedMeasures[measureIndex] = target.copyWith(
-          keySignatureFifths: keyFifths?.clamp(-7, 7) ?? target.keySignatureFifths,
+          keySignatureFifths:
+              keyFifths?.clamp(-7, 7) ?? target.keySignatureFifths,
           timeSignature: parsedTs ?? target.timeSignature,
         );
       } else {
@@ -1350,10 +1383,13 @@ class NotationEditorMcpModule implements IMcpFeatureModule {
     }
 
     final updatedScore = currentPkg.score.copyWith(
-      title: (title != null && title.isNotEmpty) ? title : currentPkg.score.title,
+      title: (title != null && title.isNotEmpty)
+          ? title
+          : currentPkg.score.title,
       baseBpm: bpm != null ? bpm.clamp(20, 300) : currentPkg.score.baseBpm,
-      staffCount:
-          staffCount != null ? staffCount.clamp(1, 4) : currentPkg.score.staffCount,
+      staffCount: staffCount != null
+          ? staffCount.clamp(1, 4)
+          : currentPkg.score.staffCount,
       measures: updatedMeasures,
     );
     facade.setActiveScore(updatedScore);
@@ -1400,10 +1436,14 @@ class NotationEditorMcpModule implements IMcpFeatureModule {
       final maxTicks = m.timeSignature.totalTicks;
       final quantizedNotes = <HierarchicalNote>[];
       for (final n in m.notes) {
-        final safeStart = n.startTick.clamp(0, math.max(0, maxTicks - 1)).toInt();
+        final safeStart = n.startTick
+            .clamp(0, math.max(0, maxTicks - 1))
+            .toInt();
         final qDur = RhythmicQuantizer.quantizeDuration(n.durationTicks);
-        final clampedDur =
-            math.min(qDur, maxTicks - safeStart).clamp(1, maxTicks).toInt();
+        final clampedDur = math
+            .min(qDur, maxTicks - safeStart)
+            .clamp(1, maxTicks)
+            .toInt();
         if (clampedDur != n.durationTicks || safeStart != n.startTick) {
           quantizedCount++;
         }
@@ -1435,34 +1475,40 @@ class NotationEditorMcpModule implements IMcpFeatureModule {
 
     final semitones = (args['semitones'] as num?)?.toInt();
     if (semitones == null || semitones < -24 || semitones > 24) {
-      return McpToolResult.error('semitones must be an integer between -24 and 24.');
+      return McpToolResult.error(
+        'semitones must be an integer between -24 and 24.',
+      );
     }
     final preferFlats = args['preferFlats'] as bool?;
 
     _history.recordState(currentPkg);
     int transposedCount = 0;
 
-    final updatedMeasures = currentPkg.score.measures.map((measure) {
-      final useFlats = preferFlats ?? (measure.keySignatureFifths < 0);
-      final updatedNotes = measure.notes.map((note) {
-        if (note.isRest ||
-            note.noteName.isEmpty ||
-            note.noteName == '--' ||
-            note.noteName.toLowerCase() == 'rest') {
-          return note;
-        }
-        final parsed = CanonicalPitchNotationCodec.parse(note.noteName);
-        if (parsed == null) return note;
-        final newMidi = (parsed.midiNumber + semitones).clamp(0, 127);
-        final newName = CanonicalPitchNotationCodec.midiToSolfege(
-          newMidi,
-          preferFlats: useFlats,
-        );
-        transposedCount++;
-        return note.copyWith(noteName: newName);
-      }).toList(growable: false);
-      return measure.copyWith(notes: updatedNotes);
-    }).toList(growable: false);
+    final updatedMeasures = currentPkg.score.measures
+        .map((measure) {
+          final useFlats = preferFlats ?? (measure.keySignatureFifths < 0);
+          final updatedNotes = measure.notes
+              .map((note) {
+                if (note.isRest ||
+                    note.noteName.isEmpty ||
+                    note.noteName == '--' ||
+                    note.noteName.toLowerCase() == 'rest') {
+                  return note;
+                }
+                final parsed = CanonicalPitchNotationCodec.parse(note.noteName);
+                if (parsed == null) return note;
+                final newMidi = (parsed.midiNumber + semitones).clamp(0, 127);
+                final newName = CanonicalPitchNotationCodec.midiToSolfege(
+                  newMidi,
+                  preferFlats: useFlats,
+                );
+                transposedCount++;
+                return note.copyWith(noteName: newName);
+              })
+              .toList(growable: false);
+          return measure.copyWith(notes: updatedNotes);
+        })
+        .toList(growable: false);
 
     final updatedScore = currentPkg.score.copyWith(measures: updatedMeasures);
     facade.setActiveScore(updatedScore);
@@ -1555,9 +1601,14 @@ class NotationEditorMcpModule implements IMcpFeatureModule {
   Future<McpToolResult> _handlePreviewNote(Map<String, dynamic> args) async {
     final noteName = (args['noteName'] as String?)?.trim() ?? '';
     final durationSeconds =
-        ((args['durationSeconds'] as num?)?.toDouble() ?? 0.35).clamp(0.05, 5.0);
-    final velocity =
-        ((args['velocity'] as num?)?.toDouble() ?? 0.8).clamp(0.05, 1.0);
+        ((args['durationSeconds'] as num?)?.toDouble() ?? 0.35).clamp(
+          0.05,
+          5.0,
+        );
+    final velocity = ((args['velocity'] as num?)?.toDouble() ?? 0.8).clamp(
+      0.05,
+      1.0,
+    );
 
     final midi = ScorePlaybackCoordinator.noteNameToMidi(noteName);
     if (midi < 0) {
@@ -1566,11 +1617,7 @@ class NotationEditorMcpModule implements IMcpFeatureModule {
 
     final freq = CanonicalPitchNotationCodec.midiToFrequency(midi);
     facade.root.scorePlaybackCoordinator.previewNote(
-      HierarchicalNote.note(
-        startTick: 0,
-        durationTicks: 4,
-        noteName: noteName,
-      ),
+      HierarchicalNote.note(startTick: 0, durationTicks: 4, noteName: noteName),
       durationSeconds: durationSeconds,
       velocity: velocity,
     );
@@ -1622,9 +1669,14 @@ class NotationEditorMcpModule implements IMcpFeatureModule {
     }
 
     final outputPath = (args['outputPath'] as String?)?.trim();
-    final programNumber =
-        ((args['programNumber'] as num?)?.toInt() ?? 0).clamp(0, 127);
-    final bpm = ((args['bpm'] as num?)?.toInt() ?? score.baseBpm).clamp(20, 300);
+    final programNumber = ((args['programNumber'] as num?)?.toInt() ?? 0).clamp(
+      0,
+      127,
+    );
+    final bpm = ((args['bpm'] as num?)?.toInt() ?? score.baseBpm).clamp(
+      20,
+      300,
+    );
     final format = (args['format'] as num?)?.toInt();
 
     Map<int, int>? staffPrograms;
@@ -1649,8 +1701,9 @@ class NotationEditorMcpModule implements IMcpFeatureModule {
       staffProgramNumbers: staffPrograms,
     );
 
-    final actualFormat =
-        bytes.length >= 10 ? ((bytes[8] << 8) | bytes[9]) : (format ?? 0);
+    final actualFormat = bytes.length >= 10
+        ? ((bytes[8] << 8) | bytes[9])
+        : (format ?? 0);
     final trackCount = bytes.length >= 12 ? ((bytes[10] << 8) | bytes[11]) : 1;
 
     String? savedPath;
@@ -1719,7 +1772,7 @@ class NotationEditorMcpModule implements IMcpFeatureModule {
     final totalMeasures = score.measures.isNotEmpty ? score.measures.length : 1;
     final totalSystems =
         (totalMeasures + CanonicalPdfExporter.measuresPerSystem - 1) ~/
-            CanonicalPdfExporter.measuresPerSystem;
+        CanonicalPdfExporter.measuresPerSystem;
     final pagesEstimate = math.max(1, (totalSystems + 5) ~/ 6);
 
     String? savedPath;
@@ -1771,7 +1824,11 @@ class NotationEditorMcpModule implements IMcpFeatureModule {
     final denVal = int.tryParse(parts[1].trim());
     if (numVal == null || denVal == null) return null;
     if (numVal < 1 || numVal > 32) return null;
-    if (denVal != 1 && denVal != 2 && denVal != 4 && denVal != 8 && denVal != 16) {
+    if (denVal != 1 &&
+        denVal != 2 &&
+        denVal != 4 &&
+        denVal != 8 &&
+        denVal != 16) {
       return null;
     }
     return TimeSignature(numVal, denVal);
@@ -1813,51 +1870,10 @@ class NotationEditorMcpModule implements IMcpFeatureModule {
   }
 
   Future<String> _writeWorkspaceBytes(String rawPath, List<int> bytes) async {
-    final resolved = _resolveWorkspacePath(rawPath);
+    final resolved = facade.pathGuard.resolvePath(rawPath);
     final file = File(resolved);
     await file.parent.create(recursive: true);
     await file.writeAsBytes(bytes, flush: true);
     return resolved;
-  }
-
-  String _resolveWorkspacePath(String rawPath) {
-    if (rawPath.trim().isEmpty || rawPath.contains('\u0000')) {
-      throw const McpException.invalidParams('Invalid file path.');
-    }
-    final base = _normalizePath(facade.workspaceDirectory.absolute.path);
-    final isAbs = rawPath.startsWith('/') ||
-        rawPath.startsWith(r'\') ||
-        (rawPath.length >= 2 && rawPath[1] == ':');
-    final candidate =
-        isAbs ? rawPath : '$base${Platform.pathSeparator}$rawPath';
-    final normalized = _normalizePath(File(candidate).absolute.path);
-    final basePrefix =
-        base.endsWith(Platform.pathSeparator) ? base : '$base${Platform.pathSeparator}';
-    if (!normalized.startsWith(basePrefix)) {
-      throw McpException.securityViolation(
-        'Access denied: output path escapes workspace boundary ($rawPath).',
-      );
-    }
-    return normalized;
-  }
-
-  static String _normalizePath(String input) {
-    final sep = Platform.pathSeparator;
-    final unified = input.replaceAll('/', sep).replaceAll(r'\', sep);
-    final isPosixAbs = unified.startsWith(sep);
-    final stack = <String>[];
-    for (final seg in unified.split(sep)) {
-      if (seg.isEmpty || seg == '.') continue;
-      if (seg == '..') {
-        if (stack.isNotEmpty && stack.last != '..') {
-          stack.removeLast();
-        } else if (!isPosixAbs) {
-          stack.add('..');
-        }
-      } else {
-        stack.add(seg);
-      }
-    }
-    return isPosixAbs ? '$sep${stack.join(sep)}' : stack.join(sep);
   }
 }

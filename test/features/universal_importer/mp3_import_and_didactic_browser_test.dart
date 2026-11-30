@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
@@ -72,8 +73,14 @@ class _FakeAudioTranscoder implements IAudioTranscoderPort {
   @override
   bool isSupportedCompressedExtension(String extension) {
     final normalized = extension.trim().toLowerCase().replaceAll('.', '');
-    return const <String>{'mp3', 'flac', 'ogg', 'm4a', 'aac', 'opus'}
-        .contains(normalized);
+    return const <String>{
+      'mp3',
+      'flac',
+      'ogg',
+      'm4a',
+      'aac',
+      'opus',
+    }.contains(normalized);
   }
 
   @override
@@ -99,17 +106,17 @@ class _FakeDiskBrowserFileGateway
 
   @override
   Future<List<StudioQuickDirectory>> getQuickDirectories() async => const [
-        StudioQuickDirectory(
-          label: 'Música',
-          path: '/home/user/Music',
-          iconKey: 'music',
-        ),
-        StudioQuickDirectory(
-          label: 'Descargas',
-          path: '/home/user/Downloads',
-          iconKey: 'downloads',
-        ),
-      ];
+    StudioQuickDirectory(
+      label: 'Música',
+      path: '/home/user/Music',
+      iconKey: 'music',
+    ),
+    StudioQuickDirectory(
+      label: 'Descargas',
+      path: '/home/user/Downloads',
+      iconKey: 'downloads',
+    ),
+  ];
 
   @override
   Future<List<StudioDiskEntry>> listDirectoryEntries(
@@ -155,7 +162,9 @@ class _FakeDiskBrowserFileGateway
       filesByPath[filePath];
 
   @override
-  Future<PlatformPickedFile?> pickFile({List<String>? allowedExtensions}) async {
+  Future<PlatformPickedFile?> pickFile({
+    List<String>? allowedExtensions,
+  }) async {
     const path = '/home/user/Music/backing_track_440.mp3';
     final bytes = filesByPath[path];
     if (bytes == null) return null;
@@ -186,7 +195,7 @@ class _StubPitchService extends IPitchDetectorService {
 
 class _StubMetronomeService implements IMetronomeService {
   @override
-  Function(int)? onSubTick;
+  void Function(int)? onSubTick;
   @override
   Future<void> start(int bpm, {int ticksPerMeasure = 16}) async {}
   @override
@@ -251,46 +260,50 @@ TunerViewModel _createTestViewModel({
 
 void main() {
   group('MP3 Transcoding & Import', () {
-    test('TunerViewModel.importScoreFromBytes transcodes .mp3 via port',
-        () async {
-      final fakeTranscoder = _FakeAudioTranscoder();
-      final vm = _createTestViewModel(transcoder: fakeTranscoder);
+    test(
+      'TunerViewModel.importScoreFromBytes transcodes .mp3 via port',
+      () async {
+        final fakeTranscoder = _FakeAudioTranscoder();
+        final vm = _createTestViewModel(transcoder: fakeTranscoder);
 
-      final fakeMp3Bytes = Uint8List.fromList([0x49, 0x44, 0x33, 0x03, 0x00]);
-      final result = await vm.importScoreFromBytes(
-        fakeMp3Bytes,
-        'mi_pista_vocal.mp3',
-      );
+        final fakeMp3Bytes = Uint8List.fromList([0x49, 0x44, 0x33, 0x03, 0x00]);
+        final result = await vm.importScoreFromBytes(
+          fakeMp3Bytes,
+          'mi_pista_vocal.mp3',
+        );
 
-      expect(fakeTranscoder.transcodedExtensions, equals(['mp3']));
-      expect(result, isNotNull);
-      expect(result!.package.title, isNotEmpty);
-      expect(result.package.score.measures, isNotEmpty);
-      vm.dispose();
-    });
+        expect(fakeTranscoder.transcodedExtensions, equals(['mp3']));
+        expect(result, isNotNull);
+        expect(result!.package.title, isNotEmpty);
+        expect(result.package.score.measures, isNotEmpty);
+        vm.dispose();
+      },
+    );
 
-    test('UniversalMediaIoService.importBytes decodes .mp3 into PCM asset',
-        () async {
-      final fakeTranscoder = _FakeAudioTranscoder();
-      final ioService = UniversalMediaIoService(
-        audioTranscoder: fakeTranscoder,
-      );
+    test(
+      'UniversalMediaIoService.importBytes decodes .mp3 into PCM asset',
+      () async {
+        final fakeTranscoder = _FakeAudioTranscoder();
+        final ioService = UniversalMediaIoService(
+          audioTranscoder: fakeTranscoder,
+        );
 
-      final fakeMp3Bytes = Uint8List.fromList([0xFF, 0xFB, 0x90, 0x64]);
-      final result = await ioService.importBytes(
-        bytes: fakeMp3Bytes,
-        fileName: 'groove_club.mp3',
-      );
+        final fakeMp3Bytes = Uint8List.fromList([0xFF, 0xFB, 0x90, 0x64]);
+        final result = await ioService.importBytes(
+          bytes: fakeMp3Bytes,
+          fileName: 'groove_club.mp3',
+        );
 
-      expect(fakeTranscoder.transcodedExtensions, equals(['mp3']));
-      expect(result.success, isTrue);
-      expect(result.importedAssets, hasLength(1));
-      final asset = result.importedAssets.first;
-      expect(asset.kind, equals(MediaAssetKind.audioTrack));
-      expect(asset.pcmSamples, isNotEmpty);
-      expect(asset.waveformPeaks, isNotEmpty);
-      expect(asset.durationMs, greaterThan(0));
-    });
+        expect(fakeTranscoder.transcodedExtensions, equals(['mp3']));
+        expect(result.success, isTrue);
+        expect(result.importedAssets, hasLength(1));
+        final asset = result.importedAssets.first;
+        expect(asset.kind, equals(MediaAssetKind.audioTrack));
+        expect(asset.pcmSamples, isNotEmpty);
+        expect(asset.waveformPeaks, isNotEmpty);
+        expect(asset.durationMs, greaterThan(0));
+      },
+    );
   });
 
   group('Direct OS File Explorer Import', () {
@@ -303,8 +316,12 @@ void main() {
 
         final fakeTranscoder = _FakeAudioTranscoder();
         final fakeGateway = _FakeDiskBrowserFileGateway({
-          '/home/user/Music/backing_track_440.mp3':
-              Uint8List.fromList([0x49, 0x44, 0x33, 0x04]),
+          '/home/user/Music/backing_track_440.mp3': Uint8List.fromList([
+            0x49,
+            0x44,
+            0x33,
+            0x04,
+          ]),
         });
         final vm = _createTestViewModel(
           transcoder: fakeTranscoder,
@@ -321,11 +338,13 @@ void main() {
               body: Builder(
                 builder: (context) => ElevatedButton(
                   onPressed: () {
-                    StudioAssetsModals.showImportScoreDialog(
-                      context: context,
-                      viewModel: vm,
-                      onNavigateToTab: (tab) => navigatedTab = tab,
-                      onScoreImported: (pkg) => importedPackage = pkg,
+                    unawaited(
+                      StudioAssetsModals.showImportScoreDialog(
+                        context: context,
+                        viewModel: vm,
+                        onNavigateToTab: (tab) => navigatedTab = tab,
+                        onScoreImported: (pkg) => importedPackage = pkg,
+                      ),
                     );
                   },
                   child: const Text('Abrir Importador'),

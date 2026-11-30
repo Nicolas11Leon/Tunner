@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../../core/design_system/atoms/studio_text_controller_scope.dart';
@@ -16,10 +18,7 @@ import '../../tuner_viewmodel.dart';
 class MultitaskMasterConsoleWidget extends StatelessWidget {
   final ModularRackViewModel viewModel;
 
-  const MultitaskMasterConsoleWidget({
-    super.key,
-    required this.viewModel,
-  });
+  const MultitaskMasterConsoleWidget({super.key, required this.viewModel});
 
   @override
   Widget build(BuildContext context) {
@@ -37,7 +36,10 @@ class MultitaskMasterConsoleWidget extends StatelessWidget {
           decoration: BoxDecoration(
             color: const Color(0xFF0F172A),
             border: Border(
-              bottom: BorderSide(color: primaryColor.withValues(alpha: 0.3), width: 1.5),
+              bottom: BorderSide(
+                color: primaryColor.withValues(alpha: 0.3),
+                width: 1.5,
+              ),
             ),
             boxShadow: [
               BoxShadow(
@@ -56,19 +58,30 @@ class MultitaskMasterConsoleWidget extends StatelessWidget {
                   // Badge interactivo de instrumento con su estética
                   Flexible(
                     child: InkWell(
-                      onTap: () => UniversalInstrumentSearchModal.show(context, viewModel),
+                      onTap: () => UniversalInstrumentSearchModal.show(
+                        context,
+                        viewModel,
+                      ),
                       borderRadius: BorderRadius.circular(20),
                       child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 4,
+                        ),
                         decoration: BoxDecoration(
                           color: instrument.visualProfile.surfaceColor,
                           borderRadius: BorderRadius.circular(20),
-                          border: Border.all(color: primaryColor.withValues(alpha: 0.6)),
+                          border: Border.all(
+                            color: primaryColor.withValues(alpha: 0.6),
+                          ),
                         ),
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Text(instrument.visualProfile.smuflGlyph, style: const TextStyle(fontSize: 16)),
+                            Text(
+                              instrument.visualProfile.smuflGlyph,
+                              style: const TextStyle(fontSize: 16),
+                            ),
                             const SizedBox(width: 6),
                             Flexible(
                               child: Text(
@@ -82,7 +95,11 @@ class MultitaskMasterConsoleWidget extends StatelessWidget {
                               ),
                             ),
                             const SizedBox(width: 4),
-                            Icon(Icons.arrow_drop_down, color: primaryColor, size: 16),
+                            Icon(
+                              Icons.arrow_drop_down,
+                              color: primaryColor,
+                              size: 16,
+                            ),
                           ],
                         ),
                       ),
@@ -93,7 +110,11 @@ class MultitaskMasterConsoleWidget extends StatelessWidget {
 
                   // Botón Teclado Emulador de Estrofas
                   IconButton(
-                    icon: const Icon(Icons.piano, color: Color(0xFF38BDF8), size: 22),
+                    icon: const Icon(
+                      Icons.piano,
+                      color: Color(0xFF38BDF8),
+                      size: 22,
+                    ),
                     tooltip: 'Teclado Maestro & Reproductor de Estrofas',
                     onPressed: () {
                       TunerViewModel? tunerVm;
@@ -135,12 +156,17 @@ class MultitaskMasterConsoleWidget extends StatelessWidget {
                     onTap: () => StudioPatchbayModal.show(context, viewModel),
                     borderRadius: BorderRadius.circular(8),
                     child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 5,
+                      ),
                       decoration: BoxDecoration(
                         color: Colors.white.withValues(alpha: 0.08),
                         borderRadius: BorderRadius.circular(8),
                         border: Border.all(
-                          color: connectionsCount > 0 ? const Color(0xFF10B981) : Colors.white24,
+                          color: connectionsCount > 0
+                              ? const Color(0xFF10B981)
+                              : Colors.white24,
                         ),
                       ),
                       child: Row(
@@ -149,13 +175,17 @@ class MultitaskMasterConsoleWidget extends StatelessWidget {
                           Icon(
                             Icons.alt_route,
                             size: 14,
-                            color: connectionsCount > 0 ? const Color(0xFF10B981) : Colors.white60,
+                            color: connectionsCount > 0
+                                ? const Color(0xFF10B981)
+                                : Colors.white60,
                           ),
                           const SizedBox(width: 6),
                           Text(
                             'PATCHBAY ($connectionsCount)',
                             style: TextStyle(
-                              color: connectionsCount > 0 ? const Color(0xFF10B981) : Colors.white70,
+                              color: connectionsCount > 0
+                                  ? const Color(0xFF10B981)
+                                  : Colors.white70,
                               fontSize: 11,
                               fontWeight: FontWeight.bold,
                             ),
@@ -169,7 +199,11 @@ class MultitaskMasterConsoleWidget extends StatelessWidget {
 
                   // Menú de Gestión de Archivos de Proyecto Propietario (.tunner / .tnt)
                   PopupMenuButton<String>(
-                    icon: const Icon(Icons.folder_open, color: Color(0xFF38BDF8), size: 20),
+                    icon: const Icon(
+                      Icons.folder_open,
+                      color: Color(0xFF38BDF8),
+                      size: 20,
+                    ),
                     color: const Color(0xFF1E293B),
                     tooltip: 'Proyectos y Archivos (.tunner)',
                     onSelected: (action) {
@@ -193,12 +227,19 @@ class MultitaskMasterConsoleWidget extends StatelessWidget {
                         value: 'save_project',
                         child: Row(
                           children: [
-                            Icon(Icons.save, size: 16, color: Color(0xFF10B981)),
+                            Icon(
+                              Icons.save,
+                              size: 16,
+                              color: Color(0xFF10B981),
+                            ),
                             SizedBox(width: 8),
                             Expanded(
                               child: Text(
                                 'Guardar Proyecto Comprimido (.tunner)',
-                                style: TextStyle(color: Colors.white, fontSize: 11),
+                                style: TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 11,
+                                ),
                                 overflow: TextOverflow.ellipsis,
                               ),
                             ),
@@ -209,12 +250,19 @@ class MultitaskMasterConsoleWidget extends StatelessWidget {
                         value: 'load_project',
                         child: Row(
                           children: [
-                            Icon(Icons.drive_folder_upload, size: 16, color: Color(0xFFF59E0B)),
+                            Icon(
+                              Icons.drive_folder_upload,
+                              size: 16,
+                              color: Color(0xFFF59E0B),
+                            ),
                             SizedBox(width: 8),
                             Expanded(
                               child: Text(
                                 'Cargar Proyecto (.tunner)',
-                                style: TextStyle(color: Colors.white, fontSize: 11),
+                                style: TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 11,
+                                ),
                                 overflow: TextOverflow.ellipsis,
                               ),
                             ),
@@ -225,12 +273,19 @@ class MultitaskMasterConsoleWidget extends StatelessWidget {
                         value: 'import_tool',
                         child: Row(
                           children: [
-                            Icon(Icons.file_open, size: 16, color: Color(0xFF38BDF8)),
+                            Icon(
+                              Icons.file_open,
+                              size: 16,
+                              color: Color(0xFF38BDF8),
+                            ),
                             SizedBox(width: 8),
                             Expanded(
                               child: Text(
                                 'Importar Herramienta Preset (.tnt)',
-                                style: TextStyle(color: Colors.white, fontSize: 11),
+                                style: TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 11,
+                                ),
                                 overflow: TextOverflow.ellipsis,
                               ),
                             ),
@@ -241,12 +296,19 @@ class MultitaskMasterConsoleWidget extends StatelessWidget {
                         value: 'new_project',
                         child: Row(
                           children: [
-                            Icon(Icons.refresh, size: 16, color: Colors.white60),
+                            Icon(
+                              Icons.refresh,
+                              size: 16,
+                              color: Colors.white60,
+                            ),
                             SizedBox(width: 8),
                             Expanded(
                               child: Text(
                                 'Reiniciar Sesión Vacía / Default',
-                                style: TextStyle(color: Colors.white, fontSize: 11),
+                                style: TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 11,
+                                ),
                                 overflow: TextOverflow.ellipsis,
                               ),
                             ),
@@ -260,22 +322,35 @@ class MultitaskMasterConsoleWidget extends StatelessWidget {
 
                   // Menú rápido de Presets de Estudio
                   PopupMenuButton<String>(
-                    icon: const Icon(Icons.tune, color: Colors.white70, size: 20),
+                    icon: const Icon(
+                      Icons.tune,
+                      color: Colors.white70,
+                      size: 20,
+                    ),
                     color: const Color(0xFF1E293B),
                     tooltip: 'Presets de Sesión',
                     onSelected: (preset) => viewModel.loadPreset(preset),
                     itemBuilder: (context) => const [
                       PopupMenuItem(
                         value: 'calentamiento',
-                        child: Text('Preset Calentamiento (Afinador + Dron + Metrónomo)', style: TextStyle(color: Colors.white, fontSize: 12)),
+                        child: Text(
+                          'Preset Calentamiento (Afinador + Dron + Metrónomo)',
+                          style: TextStyle(color: Colors.white, fontSize: 12),
+                        ),
                       ),
                       PopupMenuItem(
                         value: 'transcripcion_partitura',
-                        child: Text('Preset Transcripción (Tocar -> Escribir en Pentagrama)', style: TextStyle(color: Colors.white, fontSize: 12)),
+                        child: Text(
+                          'Preset Transcripción (Tocar -> Escribir en Pentagrama)',
+                          style: TextStyle(color: Colors.white, fontSize: 12),
+                        ),
                       ),
                       PopupMenuItem(
                         value: 'produccion_vocal',
-                        child: Text('Preset Vocal (Autotune + Grabador + Espectro)', style: TextStyle(color: Colors.white, fontSize: 12)),
+                        child: Text(
+                          'Preset Vocal (Autotune + Grabador + Espectro)',
+                          style: TextStyle(color: Colors.white, fontSize: 12),
+                        ),
                       ),
                     ],
                   ),
@@ -293,16 +368,26 @@ class MultitaskMasterConsoleWidget extends StatelessWidget {
                     height: 8,
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
-                      color: isRunning ? const Color(0xFF10B981) : Colors.white24,
+                      color: isRunning
+                          ? const Color(0xFF10B981)
+                          : Colors.white24,
                       boxShadow: isRunning
-                          ? [const BoxShadow(color: Color(0xFF10B981), blurRadius: 8, spreadRadius: 2)]
+                          ? [
+                              const BoxShadow(
+                                color: Color(0xFF10B981),
+                                blurRadius: 8,
+                                spreadRadius: 2,
+                              ),
+                            ]
                           : null,
                     ),
                   ),
                   const SizedBox(width: 8),
                   Text(
                     isRunning
-                        ? (isRecording ? 'MULTITAREA: GRABANDO & EN VIVO' : 'MULTITAREA: ACTIVA')
+                        ? (isRecording
+                              ? 'MULTITAREA: GRABANDO & EN VIVO'
+                              : 'MULTITAREA: ACTIVA')
                         : 'MULTITAREA: EN ESPERA',
                     style: TextStyle(
                       color: isRunning ? Colors.white : Colors.white54,
@@ -316,17 +401,28 @@ class MultitaskMasterConsoleWidget extends StatelessWidget {
 
                   // Botón STOP Maestro
                   IconButton(
-                    icon: const Icon(Icons.stop, color: Colors.white70, size: 22),
+                    icon: const Icon(
+                      Icons.stop,
+                      color: Colors.white70,
+                      size: 22,
+                    ),
                     tooltip: 'Detener Todo',
                     onPressed: isRunning || isRecording
                         ? () {
                             viewModel.stopMasterSession();
                             try {
                               final tunerVM = context.read<TunerViewModel>();
-                              if (tunerVM.isMetronomeActive) tunerVM.toggleMetronome();
-                              if (tunerVM.isAudioRecording) tunerVM.stopPracticeRecording();
+                              if (tunerVM.isMetronomeActive) {
+                                tunerVM.toggleMetronome();
+                              }
+                              if (tunerVM.isAudioRecording) {
+                                unawaited(tunerVM.stopPracticeRecording());
+                              }
                             } catch (e) {
-                              StudioDebugLogger.instance.warning('MultitaskMasterConsoleWidget', 'TunerViewModel ausente: $e');
+                              StudioDebugLogger.instance.warning(
+                                'MultitaskMasterConsoleWidget',
+                                'TunerViewModel ausente: $e',
+                              );
                             }
                           }
                         : null,
@@ -335,7 +431,9 @@ class MultitaskMasterConsoleWidget extends StatelessWidget {
                   // Botón PLAY / PAUSE Maestro
                   IconButton(
                     icon: Icon(
-                      isRunning ? Icons.pause_circle_filled : Icons.play_circle_filled,
+                      isRunning
+                          ? Icons.pause_circle_filled
+                          : Icons.play_circle_filled,
                       color: primaryColor,
                       size: 32,
                     ),
@@ -346,7 +444,10 @@ class MultitaskMasterConsoleWidget extends StatelessWidget {
                         final tunerVM = context.read<TunerViewModel>();
                         tunerVM.toggleMetronome();
                       } catch (e) {
-                        StudioDebugLogger.instance.warning('MultitaskMasterConsoleWidget', 'TunerViewModel ausente: $e');
+                        StudioDebugLogger.instance.warning(
+                          'MultitaskMasterConsoleWidget',
+                          'TunerViewModel ausente: $e',
+                        );
                       }
                     },
                   ),
@@ -354,22 +455,31 @@ class MultitaskMasterConsoleWidget extends StatelessWidget {
                   // Botón RECORD Maestro
                   IconButton(
                     icon: Icon(
-                      isRecording ? Icons.radio_button_checked : Icons.fiber_manual_record,
-                      color: isRecording ? const Color(0xFFEF4444) : Colors.white60,
+                      isRecording
+                          ? Icons.radio_button_checked
+                          : Icons.fiber_manual_record,
+                      color: isRecording
+                          ? const Color(0xFFEF4444)
+                          : Colors.white60,
                       size: 26,
                     ),
-                    tooltip: isRecording ? 'Detener Grabación' : 'Grabar Sesión',
+                    tooltip: isRecording
+                        ? 'Detener Grabación'
+                        : 'Grabar Sesión',
                     onPressed: () {
                       viewModel.toggleMasterRecording();
                       try {
                         final tunerVM = context.read<TunerViewModel>();
                         if (tunerVM.isAudioRecording) {
-                          tunerVM.stopPracticeRecording();
+                          unawaited(tunerVM.stopPracticeRecording());
                         } else {
-                          tunerVM.startPracticeRecording();
+                          unawaited(tunerVM.startPracticeRecording());
                         }
                       } catch (e) {
-                        StudioDebugLogger.instance.warning('MultitaskMasterConsoleWidget', 'TunerViewModel ausente: $e');
+                        StudioDebugLogger.instance.warning(
+                          'MultitaskMasterConsoleWidget',
+                          'TunerViewModel ausente: $e',
+                        );
                       }
                     },
                   ),
@@ -383,71 +493,91 @@ class MultitaskMasterConsoleWidget extends StatelessWidget {
   }
 
   void _showSaveProjectDialog(BuildContext context) {
-    showDialog(
-      context: context,
-      builder: (ctx) => StudioTextControllerScope(
-        initialText: 'Mi_Proyecto_Estudio',
-        builder: (ctx, controller) => AlertDialog(
-        backgroundColor: const Color(0xFF1E293B),
-        title: const Text(
-          'GUARDAR PROYECTO COMPRIMIDO (.TUNNER)',
-          style: TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.bold, letterSpacing: 1.1),
-        ),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              'Guarda la sesión completa en el formato binario hiper-comprimido (.tunner). Se preservan todas las herramientas, nombres y el cableado del Patchbay.',
-              style: TextStyle(color: Colors.white60, fontSize: 11),
-            ),
-            const SizedBox(height: 16),
-            TextField(
-              controller: controller,
-              style: const TextStyle(color: Colors.white, fontSize: 13),
-              decoration: InputDecoration(
-                labelText: 'Nombre del Proyecto',
-                labelStyle: const TextStyle(color: Colors.white60, fontSize: 12),
-                enabledBorder: OutlineInputBorder(
-                  borderSide: const BorderSide(color: Colors.white24),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                focusedBorder: OutlineInputBorder(
-                  borderSide: const BorderSide(color: Color(0xFF10B981)),
-                  borderRadius: BorderRadius.circular(8),
-                ),
+    unawaited(
+      showDialog<void>(
+        context: context,
+        builder: (ctx) => StudioTextControllerScope(
+          initialText: 'Mi_Proyecto_Estudio',
+          builder: (ctx, controller) => AlertDialog(
+            backgroundColor: const Color(0xFF1E293B),
+            title: const Text(
+              'GUARDAR PROYECTO COMPRIMIDO (.TUNNER)',
+              style: TextStyle(
+                color: Colors.white,
+                fontSize: 13,
+                fontWeight: FontWeight.bold,
+                letterSpacing: 1.1,
               ),
             ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('CANCELAR', style: TextStyle(color: Colors.white54, fontSize: 11)),
-          ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF10B981),
-              foregroundColor: Colors.black,
-            ),
-            onPressed: () async {
-              final name = controller.text.trim();
-              if (name.isNotEmpty) {
-                final path = await viewModel.saveProjectToFile(projectName: name);
-                if (ctx.mounted) Navigator.pop(ctx);
-                if (context.mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text('Proyecto guardado exitosamente en: $path'),
-                      backgroundColor: const Color(0xFF10B981),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Guarda la sesión completa en el formato binario hiper-comprimido (.tunner). Se preservan todas las herramientas, nombres y el cableado del Patchbay.',
+                  style: TextStyle(color: Colors.white60, fontSize: 11),
+                ),
+                const SizedBox(height: 16),
+                TextField(
+                  controller: controller,
+                  style: const TextStyle(color: Colors.white, fontSize: 13),
+                  decoration: InputDecoration(
+                    labelText: 'Nombre del Proyecto',
+                    labelStyle: const TextStyle(
+                      color: Colors.white60,
+                      fontSize: 12,
                     ),
-                  );
-                }
-              }
-            },
-            child: const Text('GUARDAR (.TUNNER)', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11)),
+                    enabledBorder: OutlineInputBorder(
+                      borderSide: const BorderSide(color: Colors.white24),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    focusedBorder: OutlineInputBorder(
+                      borderSide: const BorderSide(color: Color(0xFF10B981)),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: const Text(
+                  'CANCELAR',
+                  style: TextStyle(color: Colors.white54, fontSize: 11),
+                ),
+              ),
+              ElevatedButton(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFF10B981),
+                  foregroundColor: Colors.black,
+                ),
+                onPressed: () async {
+                  final name = controller.text.trim();
+                  if (name.isNotEmpty) {
+                    final path = await viewModel.saveProjectToFile(
+                      projectName: name,
+                    );
+                    if (ctx.mounted) Navigator.pop(ctx);
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text(
+                            'Proyecto guardado exitosamente en: $path',
+                          ),
+                          backgroundColor: const Color(0xFF10B981),
+                        ),
+                      );
+                    }
+                  }
+                },
+                child: const Text(
+                  'GUARDAR (.TUNNER)',
+                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11),
+                ),
+              ),
+            ],
           ),
-        ],
         ),
       ),
     );
@@ -494,114 +624,138 @@ class MultitaskMasterConsoleWidget extends StatelessWidget {
     required Future<void> Function(String path) onLoadPath,
     required String successPrefix,
   }) {
-    showDialog(
-      context: context,
-      builder: (ctx) => StudioTextControllerScope(
-        initialText: '',
-        builder: (ctx, controller) => AlertDialog(
-          backgroundColor: const Color(0xFF1E293B),
-          title: Text(
-            title,
-            style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.bold, letterSpacing: 1.1),
-          ),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                description,
-                style: const TextStyle(color: Colors.white60, fontSize: 11),
+    unawaited(
+      showDialog<void>(
+        context: context,
+        builder: (ctx) => StudioTextControllerScope(
+          initialText: '',
+          builder: (ctx, controller) => AlertDialog(
+            backgroundColor: const Color(0xFF1E293B),
+            title: Text(
+              title,
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 13,
+                fontWeight: FontWeight.bold,
+                letterSpacing: 1.1,
               ),
-              const SizedBox(height: 12),
-              SizedBox(
-                width: double.infinity,
-                child: OutlinedButton.icon(
-                  icon: Icon(Icons.folder_open, size: 16, color: accentColor),
-                  label: Text('EXPLORAR ARCHIVO', style: TextStyle(color: accentColor, fontSize: 11)),
-                  style: OutlinedButton.styleFrom(side: BorderSide(color: accentColor)),
-                  onPressed: () async {
-                    try {
-                      final pickedName = await onPickNative();
-                      if (pickedName == null) return;
-                      if (ctx.mounted) Navigator.pop(ctx);
-                      if (context.mounted) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(
-                            content: Text('$successPrefix: $pickedName'),
-                            backgroundColor: const Color(0xFF10B981),
-                          ),
-                        );
+            ),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  description,
+                  style: const TextStyle(color: Colors.white60, fontSize: 11),
+                ),
+                const SizedBox(height: 12),
+                SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton.icon(
+                    icon: Icon(Icons.folder_open, size: 16, color: accentColor),
+                    label: Text(
+                      'EXPLORAR ARCHIVO',
+                      style: TextStyle(color: accentColor, fontSize: 11),
+                    ),
+                    style: OutlinedButton.styleFrom(
+                      side: BorderSide(color: accentColor),
+                    ),
+                    onPressed: () async {
+                      try {
+                        final pickedName = await onPickNative();
+                        if (pickedName == null) return;
+                        if (ctx.mounted) Navigator.pop(ctx);
+                        if (context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text('$successPrefix: $pickedName'),
+                              backgroundColor: const Color(0xFF10B981),
+                            ),
+                          );
+                        }
+                      } catch (e) {
+                        if (context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text('Error al abrir archivo: $e'),
+                              backgroundColor: Colors.redAccent,
+                            ),
+                          );
+                        }
                       }
-                    } catch (e) {
-                      if (context.mounted) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(
-                            content: Text('Error al abrir archivo: $e'),
-                            backgroundColor: Colors.redAccent,
-                          ),
-                        );
-                      }
-                    }
-                  },
+                    },
+                  ),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: controller,
+                  style: const TextStyle(color: Colors.white, fontSize: 12),
+                  decoration: InputDecoration(
+                    labelText: hintLabel,
+                    labelStyle: const TextStyle(
+                      color: Colors.white60,
+                      fontSize: 11,
+                    ),
+                    enabledBorder: OutlineInputBorder(
+                      borderSide: const BorderSide(color: Colors.white24),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    focusedBorder: OutlineInputBorder(
+                      borderSide: BorderSide(color: accentColor),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: const Text(
+                  'CANCELAR',
+                  style: TextStyle(color: Colors.white54, fontSize: 11),
                 ),
               ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: controller,
-                style: const TextStyle(color: Colors.white, fontSize: 12),
-                decoration: InputDecoration(
-                  labelText: hintLabel,
-                  labelStyle: const TextStyle(color: Colors.white60, fontSize: 11),
-                  enabledBorder: OutlineInputBorder(
-                    borderSide: const BorderSide(color: Colors.white24),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  focusedBorder: OutlineInputBorder(
-                    borderSide: BorderSide(color: accentColor),
-                    borderRadius: BorderRadius.circular(8),
+              ElevatedButton(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: accentColor,
+                  foregroundColor: Colors.black,
+                ),
+                onPressed: () async {
+                  final path = controller.text.trim();
+                  if (path.isEmpty) return;
+                  try {
+                    await onLoadPath(path);
+                    if (ctx.mounted) Navigator.pop(ctx);
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text('$successPrefix: $path'),
+                          backgroundColor: const Color(0xFF10B981),
+                        ),
+                      );
+                    }
+                  } catch (e) {
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text('Error al procesar archivo: $e'),
+                          backgroundColor: Colors.redAccent,
+                        ),
+                      );
+                    }
+                  }
+                },
+                child: Text(
+                  actionLabel,
+                  style: const TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 11,
                   ),
                 ),
               ),
             ],
           ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: const Text('CANCELAR', style: TextStyle(color: Colors.white54, fontSize: 11)),
-            ),
-            ElevatedButton(
-              style: ElevatedButton.styleFrom(
-                backgroundColor: accentColor,
-                foregroundColor: Colors.black,
-              ),
-              onPressed: () async {
-                final path = controller.text.trim();
-                if (path.isEmpty) return;
-                try {
-                  await onLoadPath(path);
-                  if (ctx.mounted) Navigator.pop(ctx);
-                  if (context.mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: Text('$successPrefix: $path'),
-                        backgroundColor: const Color(0xFF10B981),
-                      ),
-                    );
-                  }
-                } catch (e) {
-                  if (context.mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: Text('Error al procesar archivo: $e'),
-                        backgroundColor: Colors.redAccent,
-                      ),
-                    );
-                  }
-                }
-              },
-              child: Text(actionLabel, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 11)),
-            ),
-          ],
         ),
       ),
     );

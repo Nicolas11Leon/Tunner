@@ -82,30 +82,37 @@ class NativeDspFfiBridge implements INativeDspBridge {
 
   void _initDynamicLibrary(String? customLibraryPath) {
     try {
-      if (customLibraryPath != null && customLibraryPath.isNotEmpty) {
-        _dylib = DynamicLibrary.open(customLibraryPath);
+      String? loadedSource;
+      if (customLibraryPath != null) {
+        final customFile = File(customLibraryPath);
+        if (customLibraryPath.isEmpty || !customFile.isAbsolute || !customFile.existsSync()) {
+          throw ArgumentError.value(
+            customLibraryPath,
+            'customLibraryPath',
+            'Debe ser una ruta absoluta existente hacia la biblioteca nativa.',
+          );
+        }
+        _dylib = DynamicLibrary.open(customFile.path);
+        loadedSource = customFile.path;
       } else if (Platform.isIOS) {
         _dylib = DynamicLibrary.process();
+        loadedSource = 'process';
+      } else if (Platform.isAndroid) {
+        _dylib = DynamicLibrary.open('libtunner_dsp.so');
+        loadedSource = 'libtunner_dsp.so';
       } else {
-        final libraryName = _getPlatformLibraryName();
-        if (libraryName != null) {
-          final exeDir = File(Platform.resolvedExecutable).parent.path;
-          final exeSibling = File('$exeDir${Platform.pathSeparator}$libraryName');
-          final exeLibSibling = File(
-            '$exeDir${Platform.pathSeparator}lib${Platform.pathSeparator}$libraryName',
-          );
-          final localFile = File(libraryName);
-
-          if (exeSibling.existsSync()) {
-            _dylib = DynamicLibrary.open(exeSibling.absolute.path);
-          } else if (exeLibSibling.existsSync()) {
-            _dylib = DynamicLibrary.open(exeLibSibling.absolute.path);
-          } else if (localFile.existsSync()) {
-            _dylib = DynamicLibrary.open(localFile.absolute.path);
-          } else {
-            _dylib = DynamicLibrary.open(libraryName);
-          }
+        final bundlePath = _resolveBundleLibraryPath();
+        if (bundlePath == null) {
+          throw UnsupportedError('Plataforma no soportada para carga nativa DSP.');
         }
+        final bundleFile = File(bundlePath);
+        if (!bundleFile.existsSync()) {
+          throw StateError(
+            'Biblioteca nativa DSP no encontrada en el bundle esperado: $bundlePath',
+          );
+        }
+        _dylib = DynamicLibrary.open(bundleFile.absolute.path);
+        loadedSource = bundleFile.path;
       }
 
       if (_dylib != null) {
@@ -120,7 +127,7 @@ class NativeDspFfiBridge implements INativeDspBridge {
         );
 
         _isNative = true;
-        _activeEngineName = 'Native C/Rust SIMD (${customLibraryPath ?? _getPlatformLibraryName()})';
+        _activeEngineName = 'Native C/Rust SIMD ($loadedSource)';
       }
     } catch (e, st) {
       _logger.warning(
@@ -138,13 +145,19 @@ class NativeDspFfiBridge implements INativeDspBridge {
     }
   }
 
-  static String? _getPlatformLibraryName() {
-    if (Platform.isLinux || Platform.isAndroid) {
-      return 'libtunner_dsp.so';
-    } else if (Platform.isMacOS || Platform.isIOS) {
-      return 'libtunner_dsp.dylib';
-    } else if (Platform.isWindows) {
-      return 'tunner_dsp.dll';
+  /// Resuelve exclusivamente la ruta canonica dentro del bundle del ejecutable.
+  /// No consulta el directorio de trabajo actual (CWD) ni busqueda generica en el sistema.
+  static String? _resolveBundleLibraryPath() {
+    final exeDir = File(Platform.resolvedExecutable).parent;
+    final sep = Platform.pathSeparator;
+    if (Platform.isLinux) {
+      return '${exeDir.path}${sep}lib${sep}libtunner_dsp.so';
+    }
+    if (Platform.isMacOS) {
+      return '${exeDir.parent.path}${sep}Frameworks${sep}libtunner_dsp.dylib';
+    }
+    if (Platform.isWindows) {
+      return '${exeDir.path}${sep}tunner_dsp.dll';
     }
     return null;
   }

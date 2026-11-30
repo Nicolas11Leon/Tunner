@@ -61,10 +61,7 @@ class DslTerminalMcpModule implements IMcpFeatureModule {
               .toList(growable: false);
           return McpResourceContent.json(
             uri: 'tunner://dsl/templates',
-            data: {
-              'count': templates.length,
-              'templates': templates,
-            },
+            data: {'count': templates.length, 'templates': templates},
           );
         },
       ),
@@ -220,8 +217,9 @@ class DslTerminalMcpModule implements IMcpFeatureModule {
             'isValid': !hasErrors && parseResult.program != null,
             'tokenCount': tokens.length,
             'statementCount': parseResult.program?.statements.length ?? 0,
-            'diagnostics':
-                allDiagnostics.map((d) => d.toJson()).toList(growable: false),
+            'diagnostics': allDiagnostics
+                .map((d) => d.toJson())
+                .toList(growable: false),
           });
         },
       ),
@@ -268,9 +266,11 @@ class DslTerminalMcpModule implements IMcpFeatureModule {
 
           final dryRun = (args['dryRun'] as bool?) ?? false;
           final initialBpm = _optionalDouble(args, 'initialBpm') ?? 120.0;
-          final maxStatements = _optionalInt(args, 'maxStatements') ??
+          final maxStatements =
+              _optionalInt(args, 'maxStatements') ??
               TunnerDslInterpreter.defaultMaxStatements;
-          final maxLoopDepth = _optionalInt(args, 'maxLoopDepth') ??
+          final maxLoopDepth =
+              _optionalInt(args, 'maxLoopDepth') ??
               TunnerDslInterpreter.defaultMaxLoopDepth;
 
           if (initialBpm < 20.0 || initialBpm > 300.0) {
@@ -365,7 +365,7 @@ class DslTerminalMcpModule implements IMcpFeatureModule {
             'Cancels all active scheduled DSL note/chord timers and dispatches a global stop transport event.',
         inputSchema: const {
           'type': 'object',
-          'properties': {},
+          'properties': <String, Object?>{},
         },
         handler: (args) async {
           final before = facade.root.kernelBridge.activeScheduledTimerCount;
@@ -510,7 +510,7 @@ class DslTerminalMcpModule implements IMcpFeatureModule {
             'Clears the in-memory StudioOsAudioKernel acoustic event history.',
         inputSchema: const {
           'type': 'object',
-          'properties': {},
+          'properties': <String, Object?>{},
         },
         handler: (args) async {
           _audioKernel.clearHistory();
@@ -543,7 +543,8 @@ class DslTerminalMcpModule implements IMcpFeatureModule {
               ? args['musicalIdea']!.trim()
               : 'short harmonic progression';
           return McpPromptResult(
-            description: 'Safe Tunner DSL composition and verification workflow.',
+            description:
+                'Safe Tunner DSL composition and verification workflow.',
             messages: [
               McpPromptMessage.user(
                 'Read tunner://dsl/grammar and tunner://dsl/templates first. '

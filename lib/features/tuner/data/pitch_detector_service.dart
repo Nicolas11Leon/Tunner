@@ -1,9 +1,9 @@
 import 'dart:async';
-import 'dart:io';
 import 'dart:isolate';
 import 'dart:math' as math;
-import 'package:flutter/foundation.dart';
+import 'dart:typed_data';
 import 'package:record/record.dart';
+import '../../../core/audio/domain/audio_pcm_frame.dart';
 import '../../../core/logging/infrastructure/studio_debug_logger.dart';
 import '../../../core/audio/domain/i_studio_audio_input_engine.dart';
 import '../../../core/audio/infrastructure/memory_studio_audio_input_engine.dart';
@@ -20,44 +20,51 @@ import '../domain/signal_conditioning_filter.dart';
 class PitchDetectorService implements IPitchDetectorService {
   final IStudioAudioInputEngine _inputEngine;
   final bool _ownsInputEngine;
-  StreamSubscription? _audioSubscription;
+  StreamSubscription<AudioPcmFrame>? _audioSubscription;
   bool _isRecording = false;
-  
+
   Isolate? _dspIsolate;
   ReceivePort? _fromWorkerPort;
   SendPort? _toWorkerPort;
   Completer<void>? _workerReadyCompleter;
 
-  MicrophoneCalibrationProfile _activeProfile = const MicrophoneCalibrationProfile();
-  InstrumentAcousticFilterConfig _activeInstrumentFilter = InstrumentAcousticFilterConfig.universal();
+  MicrophoneCalibrationProfile _activeProfile =
+      const MicrophoneCalibrationProfile();
+  InstrumentAcousticFilterConfig _activeInstrumentFilter =
+      InstrumentAcousticFilterConfig.universal();
   String _selectedDeviceId = '';
-
-  static bool get _isTestEnvironment =>
-      !kIsWeb && Platform.environment.containsKey('FLUTTER_TEST');
 
   PitchDetectorService({
     AudioRecorder? audioRecorder,
+    AudioRecorder Function()? recorderFactory,
     IStudioAudioInputEngine? inputEngine,
-  })  : _ownsInputEngine = inputEngine == null,
-        _inputEngine = inputEngine ??
-            (_isTestEnvironment
-                ? MemoryStudioAudioInputEngine()
-                : StudioAudioInputEngine(injectedRecorder: audioRecorder));
+    bool disablePlatformPlugin = false,
+  }) : _ownsInputEngine = inputEngine == null,
+       _inputEngine =
+           inputEngine ??
+           (disablePlatformPlugin
+               ? MemoryStudioAudioInputEngine()
+               : StudioAudioInputEngine(
+                   injectedRecorder: audioRecorder,
+                   recorderFactory: recorderFactory,
+                   disablePlatformPlugin: disablePlatformPlugin,
+                 ));
 
   @override
-  Function(double)? onPitchDetected;
+  void Function(double)? onPitchDetected;
 
   @override
-  Function(double)? onClarityDetected;
+  void Function(double)? onClarityDetected;
 
   @override
-  Function(List<double>)? onAudioWindowCaptured;
+  void Function(List<double>)? onAudioWindowCaptured;
 
   @override
-  Function(double)? onRmsLevelChanged;
+  void Function(double)? onRmsLevelChanged;
 
   MicrophoneCalibrationProfile get activeProfile => _activeProfile;
-  InstrumentAcousticFilterConfig get activeInstrumentFilter => _activeInstrumentFilter;
+  InstrumentAcousticFilterConfig get activeInstrumentFilter =>
+      _activeInstrumentFilter;
   String get selectedDeviceId => _selectedDeviceId;
 
   Future<void> _startDspWorker() async {
@@ -140,7 +147,9 @@ class PitchDetectorService implements IPitchDetectorService {
         );
         toneLockTracker.reset();
       } else if (message is Uint8List || message is List<int>) {
-        var incoming = message is Uint8List ? message : Uint8List.fromList(message as List<int>);
+        var incoming = message is Uint8List
+            ? message
+            : Uint8List.fromList(message as List<int>);
         if (incoming.isEmpty) return;
 
         // Protección contra bytes impares (alineación a 16 bits Little-Endian)
@@ -158,7 +167,9 @@ class PitchDetectorService implements IPitchDetectorService {
         if (incoming.isEmpty) return;
 
         // Convertir y acondicionar continuamente (DC-Blocker causal y ganancia) solo las nuevas muestras
-        final rawIncomingFloats = McleodPitchMethod.convertPcm16BytesToFloats(incoming);
+        final rawIncomingFloats = McleodPitchMethod.convertPcm16BytesToFloats(
+          incoming,
+        );
         final conditionedFloats = filter.conditionSamples(
           rawIncomingFloats,
           gain: currentGain,
@@ -251,10 +262,7 @@ class PitchDetectorService implements IPitchDetectorService {
         if (latestConfirmedPayload != null) {
           toMainPort.send(latestConfirmedPayload);
         } else if (shouldSendRms && bufferFilledSamples >= 2048) {
-          toMainPort.send({
-            'rms': latestRms,
-            'clarity': 0.0,
-          });
+          toMainPort.send({'rms': latestRms, 'clarity': 0.0});
         }
       }
     });
@@ -267,7 +275,9 @@ class PitchDetectorService implements IPitchDetectorService {
   }
 
   @override
-  void setInstrumentAcousticFilter(InstrumentAcousticFilterConfig filterConfig) {
+  void setInstrumentAcousticFilter(
+    InstrumentAcousticFilterConfig filterConfig,
+  ) {
     _activeInstrumentFilter = filterConfig;
     _toWorkerPort?.send(filterConfig);
   }
@@ -312,16 +322,19 @@ class PitchDetectorService implements IPitchDetectorService {
       await _inputEngine.startCapture(sampleRate: sampleRate, bufferSize: 1024);
       _isRecording = true;
 
-      _audioSubscription = _inputEngine.pcmFrameStream.listen((frame) {
-        _toWorkerPort?.send(frame.rawBytes);
-      }, onError: (error, st) {
-        StudioDebugLogger.instance.warning(
-          'PitchDetectorService',
-          'Error en el flujo de audio de entrada',
-          error: error,
-          stackTrace: st is StackTrace ? st : null,
-        );
-      });
+      _audioSubscription = _inputEngine.pcmFrameStream.listen(
+        (frame) {
+          _toWorkerPort?.send(frame.rawBytes);
+        },
+        onError: (Object error, StackTrace st) {
+          StudioDebugLogger.instance.warning(
+            'PitchDetectorService',
+            'Error en el flujo de audio de entrada',
+            error: error,
+            stackTrace: st,
+          );
+        },
+      );
     } catch (e, st) {
       StudioDebugLogger.instance.error(
         'PitchDetectorService',

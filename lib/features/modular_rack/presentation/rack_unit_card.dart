@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../../core/design_system/atoms/studio_text_controller_scope.dart';
@@ -55,7 +57,9 @@ class RackUnitCard extends StatelessWidget {
         color: const Color(0xFF161F30),
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
-          color: isPowered ? primaryColor.withValues(alpha: 0.4) : Colors.white12,
+          color: isPowered
+              ? primaryColor.withValues(alpha: 0.4)
+              : Colors.white12,
           width: isPowered ? 1.5 : 1.0,
         ),
         boxShadow: [
@@ -86,13 +90,20 @@ class RackUnitCard extends StatelessWidget {
                   index: index,
                   child: const Padding(
                     padding: EdgeInsets.only(right: 8.0),
-                    child: Icon(Icons.drag_indicator, color: Colors.white38, size: 20),
+                    child: Icon(
+                      Icons.drag_indicator,
+                      color: Colors.white38,
+                      size: 20,
+                    ),
                   ),
                 ),
 
                 // Insignia técnica del módulo (Studio Code)
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 5,
+                    vertical: 2,
+                  ),
                   decoration: BoxDecoration(
                     color: primaryColor.withValues(alpha: 0.18),
                     borderRadius: BorderRadius.circular(3),
@@ -135,7 +146,11 @@ class RackUnitCard extends StatelessWidget {
                           ),
                         ),
                         const SizedBox(width: 4),
-                        Icon(Icons.edit_outlined, color: Colors.white24, size: 12),
+                        Icon(
+                          Icons.edit_outlined,
+                          color: Colors.white24,
+                          size: 12,
+                        ),
                       ],
                     ),
                   ),
@@ -143,7 +158,11 @@ class RackUnitCard extends StatelessWidget {
 
                 // Botón Exportar Herramienta (.tnt)
                 IconButton(
-                  icon: const Icon(Icons.save_alt, color: Colors.white38, size: 16),
+                  icon: const Icon(
+                    Icons.save_alt,
+                    color: Colors.white38,
+                    size: 16,
+                  ),
                   tooltip: 'Guardar Herramienta como Preset (.tnt)',
                   onPressed: () => _exportToolPreset(context),
                 ),
@@ -151,7 +170,11 @@ class RackUnitCard extends StatelessWidget {
                 // Botón Desacoplar Módulo en Ventana Flotante Libre
                 IconButton(
                   key: Key('rack_float_module_btn_${module.moduleId}'),
-                  icon: Icon(Icons.picture_in_picture_alt_outlined, color: primaryColor, size: 16),
+                  icon: Icon(
+                    Icons.picture_in_picture_alt_outlined,
+                    color: primaryColor,
+                    size: 16,
+                  ),
                   tooltip: 'Desacoplar en Ventana Flotante Movible',
                   onPressed: () => _showFloatingModuleWindow(context),
                 ),
@@ -171,7 +194,10 @@ class RackUnitCard extends StatelessWidget {
                   onTap: () => viewModel.toggleModulePower(module.moduleId),
                   borderRadius: BorderRadius.circular(12),
                   child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 6,
+                      vertical: 2,
+                    ),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
@@ -180,9 +206,17 @@ class RackUnitCard extends StatelessWidget {
                           height: 8,
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
-                            color: isPowered ? const Color(0xFF10B981) : Colors.white24,
+                            color: isPowered
+                                ? const Color(0xFF10B981)
+                                : Colors.white24,
                             boxShadow: isPowered
-                                ? [const BoxShadow(color: Color(0xFF10B981), blurRadius: 6, spreadRadius: 1)]
+                                ? [
+                                    const BoxShadow(
+                                      color: Color(0xFF10B981),
+                                      blurRadius: 6,
+                                      spreadRadius: 1,
+                                    ),
+                                  ]
                                 : null,
                           ),
                         ),
@@ -190,7 +224,9 @@ class RackUnitCard extends StatelessWidget {
                         Text(
                           isPowered ? 'ON' : 'OFF',
                           style: TextStyle(
-                            color: isPowered ? const Color(0xFF10B981) : Colors.white24,
+                            color: isPowered
+                                ? const Color(0xFF10B981)
+                                : Colors.white24,
                             fontSize: 9,
                             fontWeight: FontWeight.bold,
                           ),
@@ -203,7 +239,9 @@ class RackUnitCard extends StatelessWidget {
                 // Botón Compactar / Expandir
                 IconButton(
                   icon: Icon(
-                    isExpanded ? Icons.keyboard_arrow_up : Icons.keyboard_arrow_down,
+                    isExpanded
+                        ? Icons.keyboard_arrow_up
+                        : Icons.keyboard_arrow_down,
                     color: Colors.white54,
                     size: 20,
                   ),
@@ -213,7 +251,11 @@ class RackUnitCard extends StatelessWidget {
 
                 // Botón Quitar del Rack
                 IconButton(
-                  icon: const Icon(Icons.close, color: Colors.white38, size: 18),
+                  icon: const Icon(
+                    Icons.close,
+                    color: Colors.white38,
+                    size: 18,
+                  ),
                   tooltip: 'Quitar del Rack',
                   onPressed: () => viewModel.removeModule(module.moduleId),
                 ),
@@ -229,13 +271,31 @@ class RackUnitCard extends StatelessWidget {
               child: Row(
                 children: [
                   if (module.inputPorts.isNotEmpty) ...[
-                    const Text('IN: ', style: TextStyle(color: Colors.white38, fontSize: 9, fontWeight: FontWeight.bold)),
-                    ...module.inputPorts.map((p) => _buildPortBadge(context, p, isInput: true)),
+                    const Text(
+                      'IN: ',
+                      style: TextStyle(
+                        color: Colors.white38,
+                        fontSize: 9,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    ...module.inputPorts.map(
+                      (p) => _buildPortBadge(context, p, isInput: true),
+                    ),
                   ],
                   const Spacer(),
                   if (module.outputPorts.isNotEmpty) ...[
-                    const Text('OUT: ', style: TextStyle(color: Colors.white38, fontSize: 9, fontWeight: FontWeight.bold)),
-                    ...module.outputPorts.map((p) => _buildPortBadge(context, p, isInput: false)),
+                    const Text(
+                      'OUT: ',
+                      style: TextStyle(
+                        color: Colors.white38,
+                        fontSize: 9,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    ...module.outputPorts.map(
+                      (p) => _buildPortBadge(context, p, isInput: false),
+                    ),
                   ],
                 ],
               ),
@@ -265,171 +325,230 @@ class RackUnitCard extends StatelessWidget {
     Offset windowOffset = const Offset(80, 70);
     Size windowSize = const Size(520, 360);
 
-    showDialog<void>(
-      context: context,
-      barrierColor: Colors.black26,
-      builder: (dialogCtx) {
-        return StatefulBuilder(
-          builder: (ctx, setFloatingState) {
-            final screenSize = MediaQuery.of(ctx).size;
-            final maxLeft = (screenSize.width - windowSize.width).clamp(0.0, screenSize.width);
-            final maxTop = (screenSize.height - windowSize.height).clamp(0.0, screenSize.height);
-            final left = windowOffset.dx.clamp(0.0, maxLeft);
-            final top = windowOffset.dy.clamp(0.0, maxTop);
+    unawaited(
+      showDialog<void>(
+        context: context,
+        barrierColor: Colors.black26,
+        builder: (dialogCtx) {
+          return StatefulBuilder(
+            builder: (ctx, setFloatingState) {
+              final screenSize = MediaQuery.of(ctx).size;
+              final maxLeft = (screenSize.width - windowSize.width).clamp(
+                0.0,
+                screenSize.width,
+              );
+              final maxTop = (screenSize.height - windowSize.height).clamp(
+                0.0,
+                screenSize.height,
+              );
+              final left = windowOffset.dx.clamp(0.0, maxLeft);
+              final top = windowOffset.dy.clamp(0.0, maxTop);
 
-            return Stack(
-              children: [
-                Positioned(
-                  left: left,
-                  top: top,
-                  width: windowSize.width,
-                  height: windowSize.height,
-                  child: Material(
-                    color: const Color(0xFF161F30),
-                    elevation: 18,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
-                      side: const BorderSide(color: Color(0xFF38BDF8), width: 1.5),
-                    ),
-                    clipBehavior: Clip.antiAlias,
-                    child: Stack(
-                      children: [
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            // Barra de título arrastrable
-                            GestureDetector(
+              return Stack(
+                children: [
+                  Positioned(
+                    left: left,
+                    top: top,
+                    width: windowSize.width,
+                    height: windowSize.height,
+                    child: Material(
+                      color: const Color(0xFF161F30),
+                      elevation: 18,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                        side: const BorderSide(
+                          color: Color(0xFF38BDF8),
+                          width: 1.5,
+                        ),
+                      ),
+                      clipBehavior: Clip.antiAlias,
+                      child: Stack(
+                        children: [
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              // Barra de título arrastrable
+                              GestureDetector(
+                                onPanUpdate: (details) {
+                                  setFloatingState(() {
+                                    windowOffset = Offset(
+                                      (left + details.delta.dx).clamp(
+                                        0.0,
+                                        maxLeft,
+                                      ),
+                                      (top + details.delta.dy).clamp(
+                                        0.0,
+                                        maxTop,
+                                      ),
+                                    );
+                                  });
+                                },
+                                child: Container(
+                                  height: 38,
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 12,
+                                  ),
+                                  color: const Color(0xFF0F172A),
+                                  child: Row(
+                                    children: [
+                                      const Icon(
+                                        Icons.drag_indicator,
+                                        color: Color(0xFF38BDF8),
+                                        size: 16,
+                                      ),
+                                      const SizedBox(width: 6),
+                                      Expanded(
+                                        child: Text(
+                                          '${module.title.toUpperCase()} (VENTANA FLOTANTE)',
+                                          style: const TextStyle(
+                                            color: Colors.white,
+                                            fontSize: 11,
+                                            fontWeight: FontWeight.bold,
+                                            letterSpacing: 0.8,
+                                          ),
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
+                                      ),
+                                      IconButton(
+                                        icon: const Icon(
+                                          Icons.close,
+                                          color: Colors.white70,
+                                          size: 16,
+                                        ),
+                                        tooltip: 'Acoplar de nuevo al Rack',
+                                        padding: EdgeInsets.zero,
+                                        constraints: const BoxConstraints(
+                                          minWidth: 24,
+                                          minHeight: 24,
+                                        ),
+                                        onPressed: () =>
+                                            Navigator.of(dialogCtx).pop(),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                              Expanded(
+                                child: SingleChildScrollView(
+                                  padding: const EdgeInsets.all(14),
+                                  child: ListenableBuilder(
+                                    listenable: viewModel,
+                                    builder: (innerCtx, _) =>
+                                        _buildModuleContent(context),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          // Tirador de redimensionamiento en esquina inferior derecha
+                          Positioned(
+                            right: 0,
+                            bottom: 0,
+                            child: GestureDetector(
                               onPanUpdate: (details) {
                                 setFloatingState(() {
-                                  windowOffset = Offset(
-                                    (left + details.delta.dx).clamp(0.0, maxLeft),
-                                    (top + details.delta.dy).clamp(0.0, maxTop),
+                                  windowSize = Size(
+                                    (windowSize.width + details.delta.dx).clamp(
+                                      320.0,
+                                      screenSize.width * 0.95,
+                                    ),
+                                    (windowSize.height + details.delta.dy)
+                                        .clamp(220.0, screenSize.height * 0.90),
                                   );
                                 });
                               },
                               child: Container(
-                                height: 38,
-                                padding: const EdgeInsets.symmetric(horizontal: 12),
-                                color: const Color(0xFF0F172A),
-                                child: Row(
-                                  children: [
-                                    const Icon(Icons.drag_indicator, color: Color(0xFF38BDF8), size: 16),
-                                    const SizedBox(width: 6),
-                                    Expanded(
-                                      child: Text(
-                                        '${module.title.toUpperCase()} (VENTANA FLOTANTE)',
-                                        style: const TextStyle(
-                                          color: Colors.white,
-                                          fontSize: 11,
-                                          fontWeight: FontWeight.bold,
-                                          letterSpacing: 0.8,
-                                        ),
-                                        overflow: TextOverflow.ellipsis,
-                                      ),
-                                    ),
-                                    IconButton(
-                                      icon: const Icon(Icons.close, color: Colors.white70, size: 16),
-                                      tooltip: 'Acoplar de nuevo al Rack',
-                                      padding: EdgeInsets.zero,
-                                      constraints: const BoxConstraints(minWidth: 24, minHeight: 24),
-                                      onPressed: () => Navigator.of(dialogCtx).pop(),
-                                    ),
-                                  ],
+                                width: 22,
+                                height: 22,
+                                alignment: Alignment.bottomRight,
+                                padding: const EdgeInsets.all(3),
+                                child: const Icon(
+                                  Icons.south_east,
+                                  size: 14,
+                                  color: Color(0xFF38BDF8),
                                 ),
                               ),
-                            ),
-                            Expanded(
-                              child: SingleChildScrollView(
-                                padding: const EdgeInsets.all(14),
-                                child: ListenableBuilder(
-                                  listenable: viewModel,
-                                  builder: (innerCtx, _) => _buildModuleContent(context),
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                        // Tirador de redimensionamiento en esquina inferior derecha
-                        Positioned(
-                          right: 0,
-                          bottom: 0,
-                          child: GestureDetector(
-                            onPanUpdate: (details) {
-                              setFloatingState(() {
-                                windowSize = Size(
-                                  (windowSize.width + details.delta.dx).clamp(320.0, screenSize.width * 0.95),
-                                  (windowSize.height + details.delta.dy).clamp(220.0, screenSize.height * 0.90),
-                                );
-                              });
-                            },
-                            child: Container(
-                              width: 22,
-                              height: 22,
-                              alignment: Alignment.bottomRight,
-                              padding: const EdgeInsets.all(3),
-                              child: const Icon(Icons.south_east, size: 14, color: Color(0xFF38BDF8)),
                             ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
-                ),
-              ],
-            );
-          },
-        );
-      },
+                ],
+              );
+            },
+          );
+        },
+      ),
     );
   }
 
   void _showRenameDialog(BuildContext context) {
-    showDialog(
-      context: context,
-      builder: (ctx) => StudioTextControllerScope(
-        initialText: module.title,
-        builder: (ctx, controller) => AlertDialog(
-          backgroundColor: const Color(0xFF1E293B),
-          title: const Text(
-            'RENOMBRAR HERRAMIENTA',
-            style: TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.bold, letterSpacing: 1.1),
+    unawaited(
+      showDialog<void>(
+        context: context,
+        builder: (ctx) => StudioTextControllerScope(
+          initialText: module.title,
+          builder: (ctx, controller) => AlertDialog(
+            backgroundColor: const Color(0xFF1E293B),
+            title: const Text(
+              'RENOMBRAR HERRAMIENTA',
+              style: TextStyle(
+                color: Colors.white,
+                fontSize: 13,
+                fontWeight: FontWeight.bold,
+                letterSpacing: 1.1,
+              ),
+            ),
+            content: TextField(
+              controller: controller,
+              autofocus: true,
+              style: const TextStyle(color: Colors.white, fontSize: 13),
+              decoration: InputDecoration(
+                labelText: 'Nombre Personalizado',
+                labelStyle: const TextStyle(
+                  color: Colors.white60,
+                  fontSize: 12,
+                ),
+                enabledBorder: OutlineInputBorder(
+                  borderSide: const BorderSide(color: Colors.white24),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderSide: const BorderSide(color: Color(0xFF38BDF8)),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: const Text(
+                  'CANCELAR',
+                  style: TextStyle(color: Colors.white54, fontSize: 11),
+                ),
+              ),
+              ElevatedButton(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFF38BDF8),
+                  foregroundColor: Colors.black,
+                ),
+                onPressed: () {
+                  if (controller.text.trim().isNotEmpty) {
+                    viewModel.renameModule(
+                      module.moduleId,
+                      controller.text.trim(),
+                    );
+                  }
+                  Navigator.pop(ctx);
+                },
+                child: const Text(
+                  'GUARDAR',
+                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11),
+                ),
+              ),
+            ],
           ),
-          content: TextField(
-            controller: controller,
-            autofocus: true,
-            style: const TextStyle(color: Colors.white, fontSize: 13),
-            decoration: InputDecoration(
-              labelText: 'Nombre Personalizado',
-              labelStyle: const TextStyle(color: Colors.white60, fontSize: 12),
-              enabledBorder: OutlineInputBorder(
-                borderSide: const BorderSide(color: Colors.white24),
-                borderRadius: BorderRadius.circular(8),
-              ),
-              focusedBorder: OutlineInputBorder(
-                borderSide: const BorderSide(color: Color(0xFF38BDF8)),
-                borderRadius: BorderRadius.circular(8),
-              ),
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: const Text('CANCELAR', style: TextStyle(color: Colors.white54, fontSize: 11)),
-            ),
-            ElevatedButton(
-              style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF38BDF8),
-                foregroundColor: Colors.black,
-              ),
-              onPressed: () {
-                if (controller.text.trim().isNotEmpty) {
-                  viewModel.renameModule(module.moduleId, controller.text.trim());
-                }
-                Navigator.pop(ctx);
-              },
-              child: const Text('GUARDAR', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11)),
-            ),
-          ],
         ),
       ),
     );
@@ -441,7 +560,9 @@ class RackUnitCard extends StatelessWidget {
       await viewModel.exportToolPresetToFile(module.moduleId);
       messenger.showSnackBar(
         SnackBar(
-          content: Text('Herramienta "${module.title}" exportada como preset (.tnt)'),
+          content: Text(
+            'Herramienta "${module.title}" exportada como preset (.tnt)',
+          ),
           backgroundColor: const Color(0xFF10B981),
           duration: const Duration(seconds: 2),
         ),
@@ -456,17 +577,23 @@ class RackUnitCard extends StatelessWidget {
     }
   }
 
-  Widget _buildPortBadge(BuildContext context, PortId port, {required bool isInput}) {
+  Widget _buildPortBadge(
+    BuildContext context,
+    PortId port, {
+    required bool isInput,
+  }) {
     // Verificar si el puerto tiene una conexión activa en el bus
-    final hasActiveConn = viewModel.signalBus.activeConnections.any((c) =>
-        (isInput ? c.destinationPort == port : c.sourcePort == port));
+    final hasActiveConn = viewModel.signalBus.activeConnections.any(
+      (c) => (isInput ? c.destinationPort == port : c.sourcePort == port),
+    );
 
     final badgeColor = hasActiveConn
         ? const Color(0xFF10B981)
         : (isInput ? const Color(0xFF38BDF8) : const Color(0xFFA855F7));
 
     return InkWell(
-      onTap: () => StudioPatchbayModal.show(context, viewModel, focusPort: port),
+      onTap: () =>
+          StudioPatchbayModal.show(context, viewModel, focusPort: port),
       borderRadius: BorderRadius.circular(4),
       child: Container(
         margin: const EdgeInsets.only(right: 6),
@@ -490,7 +617,11 @@ class RackUnitCard extends StatelessWidget {
             const SizedBox(width: 4),
             Text(
               port.id,
-              style: TextStyle(color: badgeColor, fontSize: 9, fontWeight: FontWeight.bold),
+              style: TextStyle(
+                color: badgeColor,
+                fontSize: 9,
+                fontWeight: FontWeight.bold,
+              ),
             ),
           ],
         ),
@@ -499,7 +630,8 @@ class RackUnitCard extends StatelessWidget {
   }
 
   static TunerViewModel? _staticFallbackViewModel;
-  static TunerViewModel get _fallbackViewModel => _staticFallbackViewModel ??= TunerViewModel();
+  static TunerViewModel get _fallbackViewModel =>
+      _staticFallbackViewModel ??= TunerViewModel();
 
   TunerViewModel _resolveTunerViewModel(BuildContext context) {
     try {
@@ -621,7 +753,10 @@ class RackUnitCard extends StatelessWidget {
                 style: ElevatedButton.styleFrom(
                   backgroundColor: const Color(0xFF38BDF8),
                   foregroundColor: Colors.black,
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 6,
+                  ),
                   minimumSize: Size.zero,
                   tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 ),
@@ -632,8 +767,13 @@ class RackUnitCard extends StatelessWidget {
                 ),
                 onPressed: () {
                   final djVm = DjConsoleViewModel();
-                  DjConsoleModal.show(context, djVm, tunerVm.currentPalette)
-                      .whenComplete(djVm.dispose);
+                  unawaited(
+                    DjConsoleModal.show(
+                      context,
+                      djVm,
+                      tunerVm.currentPalette,
+                    ).whenComplete(djVm.dispose),
+                  );
                 },
               ),
             ],
@@ -678,7 +818,9 @@ class RackUnitCard extends StatelessWidget {
                 avatar: Icon(
                   isMuted ? Icons.volume_off : Icons.volume_up,
                   size: 14,
-                  color: isMuted ? const Color(0xFFEF4444) : const Color(0xFF10B981),
+                  color: isMuted
+                      ? const Color(0xFFEF4444)
+                      : const Color(0xFF10B981),
                 ),
                 label: Text(
                   isMuted ? '${track.title} (M)' : track.title,
@@ -718,7 +860,9 @@ class RackUnitCard extends StatelessWidget {
                 backgroundColor: Colors.white12,
                 checkmarkColor: Colors.black,
                 side: BorderSide(
-                  color: isMinusOneActive ? const Color(0xFF10B981) : Colors.white24,
+                  color: isMinusOneActive
+                      ? const Color(0xFF10B981)
+                      : Colors.white24,
                 ),
                 onSelected: (_) => tunerVm.toggleMinusOneMode(),
               ),
@@ -726,11 +870,18 @@ class RackUnitCard extends StatelessWidget {
                 key: const Key('rack_stem_open_mixer_modal_btn'),
                 style: OutlinedButton.styleFrom(
                   side: const BorderSide(color: Color(0xFFA855F7)),
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 6,
+                  ),
                   minimumSize: Size.zero,
                   tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 ),
-                icon: const Icon(Icons.equalizer, size: 14, color: Color(0xFFA855F7)),
+                icon: const Icon(
+                  Icons.equalizer,
+                  size: 14,
+                  color: Color(0xFFA855F7),
+                ),
                 label: const Text(
                   'MEZCLADOR',
                   style: TextStyle(
@@ -756,15 +907,19 @@ class RackUnitCard extends StatelessWidget {
     final displayNote = hasPitch
         ? tuner.writtenNoteName
         : (instrument.acousticRange.standardTuningNoteNames.isNotEmpty
-            ? instrument.acousticRange.standardTuningNoteNames.first
-            : 'A4');
+              ? instrument.acousticRange.standardTuningNoteNames.first
+              : 'A4');
     final cents = tuner.cents;
     final isInTune = hasPitch && cents.abs() <= tuner.centsTolerance;
     final deviationText = hasPitch
         ? '${cents >= 0 ? "+" : ""}${cents.toStringAsFixed(1)} ¢ (${isInTune ? "EN TONO" : (cents > 0 ? "ALTO" : "BAJO")})'
         : 'EN ESPERA DE SEÑAL';
     final deviationColor = hasPitch
-        ? (isInTune ? const Color(0xFF10B981) : (cents.abs() < 15 ? const Color(0xFFF59E0B) : const Color(0xFFEF4444)))
+        ? (isInTune
+              ? const Color(0xFF10B981)
+              : (cents.abs() < 15
+                    ? const Color(0xFFF59E0B)
+                    : const Color(0xFFEF4444)))
         : Colors.white38;
 
     return Column(
@@ -774,7 +929,14 @@ class RackUnitCard extends StatelessWidget {
           children: [
             Column(
               children: [
-                const Text('NOTA ACTIVA', style: TextStyle(color: Colors.white38, fontSize: 9, letterSpacing: 0.5)),
+                const Text(
+                  'NOTA ACTIVA',
+                  style: TextStyle(
+                    color: Colors.white38,
+                    fontSize: 9,
+                    letterSpacing: 0.5,
+                  ),
+                ),
                 Text(
                   displayNote,
                   style: TextStyle(
@@ -787,7 +949,14 @@ class RackUnitCard extends StatelessWidget {
             ),
             Column(
               children: [
-                const Text('DESVIACIÓN EN CENTS', style: TextStyle(color: Colors.white38, fontSize: 9, letterSpacing: 0.5)),
+                const Text(
+                  'DESVIACIÓN EN CENTS',
+                  style: TextStyle(
+                    color: Colors.white38,
+                    fontSize: 9,
+                    letterSpacing: 0.5,
+                  ),
+                ),
                 Text(
                   deviationText,
                   style: TextStyle(
@@ -811,17 +980,21 @@ class RackUnitCard extends StatelessWidget {
           instrument: instrument,
           onFrequencyTriggered: (freq) {
             if (freq > 20.0) {
-              tuner.audioSynthesizer.playNoteTone(
-                frequency: freq,
-                duration: const Duration(milliseconds: 350),
-                volume: 0.7,
+              unawaited(
+                tuner.audioSynthesizer.playNoteTone(
+                  frequency: freq,
+                  duration: const Duration(milliseconds: 350),
+                  volume: 0.7,
+                ),
               );
             }
           },
           onDrumHitTriggered: (padIndex) {
-            tuner.audioSynthesizer.playMetronomeClick(
-              isDownbeat: padIndex == 0,
-              volume: 0.8,
+            unawaited(
+              tuner.audioSynthesizer.playMetronomeClick(
+                isDownbeat: padIndex == 0,
+                volume: 0.8,
+              ),
             );
           },
         ),
@@ -840,13 +1013,21 @@ class RackUnitCard extends StatelessWidget {
           children: [
             Text(
               'TEMPO: ${tuner.bpm} BPM • ${sig.numerator}/${sig.denominator}',
-              style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.bold),
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 13,
+                fontWeight: FontWeight.bold,
+              ),
             ),
             Row(
               children: [
                 ActionChip(
                   label: const Text('TAP TEMPO'),
-                  labelStyle: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold),
+                  labelStyle: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 10,
+                    fontWeight: FontWeight.bold,
+                  ),
                   backgroundColor: Colors.white12,
                   onPressed: () => TapTempoModal.show(context, tuner),
                 ),
@@ -854,8 +1035,12 @@ class RackUnitCard extends StatelessWidget {
                 IconButton(
                   tooltip: isPlaying ? 'Pausar Metrónomo' : 'Iniciar Metrónomo',
                   icon: Icon(
-                    isPlaying ? Icons.pause_circle_filled : Icons.play_circle_fill,
-                    color: isPlaying ? const Color(0xFFEF4444) : const Color(0xFF10B981),
+                    isPlaying
+                        ? Icons.pause_circle_filled
+                        : Icons.play_circle_fill,
+                    color: isPlaying
+                        ? const Color(0xFFEF4444)
+                        : const Color(0xFF10B981),
                     size: 28,
                   ),
                   onPressed: tuner.toggleMetronome,
@@ -883,7 +1068,10 @@ class RackUnitCard extends StatelessWidget {
     );
   }
 
-  Widget _buildScoreNotationContent(TunerViewModel tuner, BuildContext context) {
+  Widget _buildScoreNotationContent(
+    TunerViewModel tuner,
+    BuildContext context,
+  ) {
     final title = tuner.activePackage.title;
     final currentMeasure = tuner.currentMeasureIndex + 1;
     final totalMeasures = tuner.totalMeasures;
@@ -900,7 +1088,10 @@ class RackUnitCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              const Text('𝄞', style: TextStyle(fontSize: 28, color: Color(0xFFF59E0B))),
+              const Text(
+                '𝄞',
+                style: TextStyle(fontSize: 28, color: Color(0xFFF59E0B)),
+              ),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
@@ -908,20 +1099,31 @@ class RackUnitCard extends StatelessWidget {
                   children: [
                     Text(
                       title.isNotEmpty ? title : 'Partitura de Estudio',
-                      style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold),
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 12,
+                        fontWeight: FontWeight.bold,
+                      ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
                     Text(
                       'Compás $currentMeasure de $totalMeasures • Clave de Sol',
-                      style: const TextStyle(color: Colors.white54, fontSize: 10),
+                      style: const TextStyle(
+                        color: Colors.white54,
+                        fontSize: 10,
+                      ),
                     ),
                   ],
                 ),
               ),
               IconButton(
                 tooltip: 'Editar en Editor Canónico SMuFL',
-                icon: const Icon(Icons.edit_note, color: Colors.white70, size: 20),
+                icon: const Icon(
+                  Icons.edit_note,
+                  color: Colors.white70,
+                  size: 20,
+                ),
                 onPressed: () => ScoreEditorModal.show(context),
               ),
             ],
@@ -932,13 +1134,19 @@ class RackUnitCard extends StatelessWidget {
             children: [
               OutlinedButton.icon(
                 style: OutlinedButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 4,
+                  ),
                   side: const BorderSide(color: Colors.white24),
                   minimumSize: Size.zero,
                   tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 ),
                 icon: const Icon(Icons.add, size: 14, color: Colors.white70),
-                label: const Text('NUEVA', style: TextStyle(color: Colors.white70, fontSize: 10)),
+                label: const Text(
+                  'NUEVA',
+                  style: TextStyle(color: Colors.white70, fontSize: 10),
+                ),
                 onPressed: () => StudioAssetsModals.showNewScoreDialog(
                   context: context,
                   viewModel: tuner,
@@ -948,13 +1156,23 @@ class RackUnitCard extends StatelessWidget {
               const SizedBox(width: 8),
               OutlinedButton.icon(
                 style: OutlinedButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 4,
+                  ),
                   side: const BorderSide(color: Colors.white24),
                   minimumSize: Size.zero,
                   tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 ),
-                icon: const Icon(Icons.file_download, size: 14, color: Colors.white70),
-                label: const Text('IMPORTAR', style: TextStyle(color: Colors.white70, fontSize: 10)),
+                icon: const Icon(
+                  Icons.file_download,
+                  size: 14,
+                  color: Colors.white70,
+                ),
+                label: const Text(
+                  'IMPORTAR',
+                  style: TextStyle(color: Colors.white70, fontSize: 10),
+                ),
                 onPressed: () => StudioAssetsModals.showImportScoreDialog(
                   context: context,
                   viewModel: tuner,
@@ -986,7 +1204,9 @@ class RackUnitCard extends StatelessWidget {
           children: [
             Icon(
               isRecording ? Icons.radio_button_checked : Icons.graphic_eq,
-              color: isRecording ? const Color(0xFFEF4444) : const Color(0xFF38BDF8),
+              color: isRecording
+                  ? const Color(0xFFEF4444)
+                  : const Color(0xFF38BDF8),
               size: 32,
             ),
             const SizedBox(width: 12),
@@ -997,12 +1217,18 @@ class RackUnitCard extends StatelessWidget {
                   isRecording
                       ? 'GRABANDO: ${_formatDuration(tuner.recordingDuration)}'
                       : (lastRecording != null
-                          ? '${lastRecording.songTitle} (${_formatDuration(lastRecording.duration)})'
-                          : 'GRABADOR DE ESTUDIO EN ESPERA'),
-                  style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold),
+                            ? '${lastRecording.songTitle} (${_formatDuration(lastRecording.duration)})'
+                            : 'GRABADOR DE ESTUDIO EN ESPERA'),
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 12,
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
                 Text(
-                  isRecording ? '44.1 kHz • 24-bit PCM Flotante' : '${tuner.recordingHistory.length} tomas en sesión',
+                  isRecording
+                      ? '44.1 kHz • 24-bit PCM Flotante'
+                      : '${tuner.recordingHistory.length} tomas en sesión',
                   style: const TextStyle(color: Colors.white38, fontSize: 10),
                 ),
               ],
@@ -1012,7 +1238,9 @@ class RackUnitCard extends StatelessWidget {
         Row(
           children: [
             IconButton(
-              tooltip: isRecording ? 'Detener Grabación' : 'Iniciar Grabación de Práctica',
+              tooltip: isRecording
+                  ? 'Detener Grabación'
+                  : 'Iniciar Grabación de Práctica',
               icon: Icon(
                 isRecording ? Icons.stop_circle : Icons.fiber_manual_record,
                 color: const Color(0xFFEF4444),
@@ -1020,20 +1248,24 @@ class RackUnitCard extends StatelessWidget {
               ),
               onPressed: () {
                 if (isRecording) {
-                  tuner.stopPracticeRecording();
+                  unawaited(tuner.stopPracticeRecording());
                 } else {
-                  tuner.startPracticeRecording();
+                  unawaited(tuner.startPracticeRecording());
                 }
               },
             ),
             IconButton(
-              tooltip: hasHistory ? 'Abrir Reproductor de Auto-Escucha' : 'Sin grabaciones en sesión',
+              tooltip: hasHistory
+                  ? 'Abrir Reproductor de Auto-Escucha'
+                  : 'Sin grabaciones en sesión',
               icon: Icon(
                 Icons.play_arrow,
                 color: hasHistory ? Colors.white : Colors.white24,
                 size: 26,
               ),
-              onPressed: hasHistory ? () => PracticeRecordingPlayerModal.show(context) : null,
+              onPressed: hasHistory
+                  ? () => PracticeRecordingPlayerModal.show(context)
+                  : null,
             ),
           ],
         ),
@@ -1056,7 +1288,11 @@ class RackUnitCard extends StatelessWidget {
             ),
             Text(
               'ESCALA: ${config.scaleType.displayName.toUpperCase()}',
-              style: const TextStyle(color: Color(0xFF38BDF8), fontSize: 11, fontWeight: FontWeight.bold),
+              style: const TextStyle(
+                color: Color(0xFF38BDF8),
+                fontSize: 11,
+                fontWeight: FontWeight.bold,
+              ),
             ),
           ],
         ),
@@ -1069,8 +1305,15 @@ class RackUnitCard extends StatelessWidget {
                   side: const BorderSide(color: Color(0xFF38BDF8)),
                   padding: const EdgeInsets.symmetric(vertical: 8),
                 ),
-                icon: const Icon(Icons.tune, size: 14, color: Color(0xFF38BDF8)),
-                label: const Text('CONFIGURAR AUTOTUNE', style: TextStyle(color: Color(0xFF38BDF8), fontSize: 11)),
+                icon: const Icon(
+                  Icons.tune,
+                  size: 14,
+                  color: Color(0xFF38BDF8),
+                ),
+                label: const Text(
+                  'CONFIGURAR AUTOTUNE',
+                  style: TextStyle(color: Color(0xFF38BDF8), fontSize: 11),
+                ),
                 onPressed: () => VocalAutoTuneModal.show(context, tuner),
               ),
             ),
@@ -1099,10 +1342,16 @@ class RackUnitCard extends StatelessWidget {
           children: [
             Text(
               'FUNDAMENTAL: $rootName${cfg.octave}',
-              style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold),
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 12,
+                fontWeight: FontWeight.bold,
+              ),
             ),
             Text(
-              cfg.includeFifth ? '+ Quinta Justa • Timbre ${cfg.timbre.name}' : 'Tono simple • Timbre ${cfg.timbre.name}',
+              cfg.includeFifth
+                  ? '+ Quinta Justa • Timbre ${cfg.timbre.name}'
+                  : 'Tono simple • Timbre ${cfg.timbre.name}',
               style: const TextStyle(color: Color(0xFFA855F7), fontSize: 10),
             ),
           ],
@@ -1112,8 +1361,12 @@ class RackUnitCard extends StatelessWidget {
             IconButton(
               tooltip: isPlaying ? 'Detener Tono Pedal' : 'Activar Tono Pedal',
               icon: Icon(
-                isPlaying ? Icons.pause_circle_filled : Icons.play_circle_filled,
-                color: isPlaying ? const Color(0xFFEF4444) : const Color(0xFFA855F7),
+                isPlaying
+                    ? Icons.pause_circle_filled
+                    : Icons.play_circle_filled,
+                color: isPlaying
+                    ? const Color(0xFFEF4444)
+                    : const Color(0xFFA855F7),
                 size: 26,
               ),
               onPressed: () => tuner.toggleDrone(),
@@ -1144,14 +1397,18 @@ class RackUnitCard extends StatelessWidget {
               mainAxisAlignment: MainAxisAlignment.spaceEvenly,
               crossAxisAlignment: CrossAxisAlignment.end,
               children: List.generate(12, (i) {
-                final energy = hasSignal && chroma.length > i ? chroma[i] : 0.05;
+                final energy = hasSignal && chroma.length > i
+                    ? chroma[i]
+                    : 0.05;
                 final barHeight = (8.0 + (energy * 42.0)).clamp(6.0, 50.0);
                 return Container(
                   width: 8,
                   height: barHeight,
                   decoration: BoxDecoration(
                     color: hasSignal
-                        ? const Color(0xFF38BDF8).withValues(alpha: (0.4 + energy * 0.6).clamp(0.2, 1.0))
+                        ? const Color(0xFF38BDF8).withValues(
+                            alpha: (0.4 + energy * 0.6).clamp(0.2, 1.0),
+                          )
                         : Colors.white12,
                     borderRadius: BorderRadius.circular(3),
                   ),
@@ -1169,10 +1426,15 @@ class RackUnitCard extends StatelessWidget {
     );
   }
 
-  Widget _buildChordAnalyzerContent(TunerViewModel tuner, BuildContext context) {
+  Widget _buildChordAnalyzerContent(
+    TunerViewModel tuner,
+    BuildContext context,
+  ) {
     final chord = tuner.recognizedChord;
     final isActive = tuner.isChordRecognitionActive;
-    final chordName = chord.displayName.isNotEmpty ? chord.displayName : 'Sin acordes detectados';
+    final chordName = chord.displayName.isNotEmpty
+        ? chord.displayName
+        : 'Sin acordes detectados';
 
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -1183,12 +1445,18 @@ class RackUnitCard extends StatelessWidget {
             children: [
               Text(
                 'ACORDE: $chordName',
-                style: const TextStyle(color: Color(0xFFF59E0B), fontSize: 13, fontWeight: FontWeight.bold),
+                style: const TextStyle(
+                  color: Color(0xFFF59E0B),
+                  fontSize: 13,
+                  fontWeight: FontWeight.bold,
+                ),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
               ),
               Text(
-                isActive ? 'Escuchando polifonía en vivo' : 'Detector en standby',
+                isActive
+                    ? 'Escuchando polifonía en vivo'
+                    : 'Detector en standby',
                 style: const TextStyle(color: Colors.white38, fontSize: 10),
               ),
             ],
@@ -1197,7 +1465,9 @@ class RackUnitCard extends StatelessWidget {
         Row(
           children: [
             IconButton(
-              tooltip: isActive ? 'Pausar Reconocimiento' : 'Activar Reconocimiento',
+              tooltip: isActive
+                  ? 'Pausar Reconocimiento'
+                  : 'Activar Reconocimiento',
               icon: Icon(
                 isActive ? Icons.graphic_eq : Icons.mic_off,
                 color: isActive ? const Color(0xFFF59E0B) : Colors.white38,
@@ -1207,7 +1477,11 @@ class RackUnitCard extends StatelessWidget {
             ),
             IconButton(
               tooltip: 'Abrir Radar y Voicing Polifónico',
-              icon: const Icon(Icons.open_in_new, color: Colors.white70, size: 20),
+              icon: const Icon(
+                Icons.open_in_new,
+                color: Colors.white70,
+                size: 20,
+              ),
               onPressed: () => ChordAnalyzerModal.show(context, tuner),
             ),
           ],
@@ -1216,11 +1490,18 @@ class RackUnitCard extends StatelessWidget {
     );
   }
 
-  Widget _buildGuidedLessonsContent(TunerViewModel tuner, BuildContext context) {
+  Widget _buildGuidedLessonsContent(
+    TunerViewModel tuner,
+    BuildContext context,
+  ) {
     final hasLesson = tuner.hasActiveGuidedLesson;
     final progress = tuner.activeLessonProgress;
-    final lessonTitle = hasLesson && progress != null ? progress.lesson.title : 'SIN LECCIÓN ACTIVA';
-    final accuracy = hasLesson && progress != null ? '${(progress.totalAccumulatedAccuracy * 100).toStringAsFixed(0)}%' : '--%';
+    final lessonTitle = hasLesson && progress != null
+        ? progress.lesson.title
+        : 'SIN LECCIÓN ACTIVA';
+    final accuracy = hasLesson && progress != null
+        ? '${(progress.totalAccumulatedAccuracy * 100).toStringAsFixed(0)}%'
+        : '--%';
 
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -1231,13 +1512,21 @@ class RackUnitCard extends StatelessWidget {
             children: [
               Text(
                 lessonTitle,
-                style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.bold),
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 11,
+                  fontWeight: FontWeight.bold,
+                ),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
               ),
               Text(
                 'PRECISIÓN ACÚSTICA: $accuracy',
-                style: const TextStyle(color: Color(0xFF10B981), fontSize: 10, fontWeight: FontWeight.bold),
+                style: const TextStyle(
+                  color: Color(0xFF10B981),
+                  fontSize: 10,
+                  fontWeight: FontWeight.bold,
+                ),
               ),
             ],
           ),
@@ -1252,7 +1541,11 @@ class RackUnitCard extends StatelessWidget {
           icon: const Icon(Icons.school, size: 14, color: Color(0xFF10B981)),
           label: Text(
             hasLesson ? 'VER GUÍA' : 'ELEGIR',
-            style: const TextStyle(color: Color(0xFF10B981), fontSize: 10, fontWeight: FontWeight.bold),
+            style: const TextStyle(
+              color: Color(0xFF10B981),
+              fontSize: 10,
+              fontWeight: FontWeight.bold,
+            ),
           ),
           onPressed: () => GuidedLessonsModal.show(context, tuner),
         ),
@@ -1269,7 +1562,11 @@ class RackUnitCard extends StatelessWidget {
           children: [
             Text(
               'ENTRENAMIENTO A CIEGAS',
-              style: TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.bold),
+              style: TextStyle(
+                color: Colors.white,
+                fontSize: 11,
+                fontWeight: FontWeight.bold,
+              ),
             ),
             Text(
               'Identificación de intervalos auditivos',
@@ -1286,7 +1583,10 @@ class RackUnitCard extends StatelessWidget {
             tapTargetSize: MaterialTapTargetSize.shrinkWrap,
           ),
           icon: const Icon(Icons.hearing, size: 14),
-          label: const Text('ENTRENAR', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold)),
+          label: const Text(
+            'ENTRENAR',
+            style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold),
+          ),
           onPressed: () => BlindEarTrainerModal.show(context, tuner),
         ),
       ],

@@ -5,7 +5,8 @@ import 'package:tunner/features/practice_recorder/domain/i_audio_playback_servic
 class MockPracticeRecorderService implements IPracticeRecorderService {
   bool _isRecording = false;
   String? lastDestinationPath;
-  final StreamController<double> _amplitudeController = StreamController<double>.broadcast();
+  final StreamController<double> _amplitudeController =
+      StreamController<double>.broadcast();
 
   @override
   bool get isRecording => _isRecording;
@@ -44,7 +45,7 @@ class MockPracticeRecorderService implements IPracticeRecorderService {
 
   @override
   void dispose() {
-    _amplitudeController.close();
+    unawaited(_amplitudeController.close());
   }
 }
 
@@ -55,9 +56,12 @@ class MockAudioPlaybackService implements IAudioPlaybackService {
   Duration currentDuration = const Duration(seconds: 30);
   double currentRate = 1.0;
 
-  final StreamController<Duration> _positionController = StreamController<Duration>.broadcast();
-  final StreamController<Duration> _durationController = StreamController<Duration>.broadcast();
-  final StreamController<void> _completeController = StreamController<void>.broadcast();
+  final StreamController<Duration> _positionController =
+      StreamController<Duration>.broadcast();
+  final StreamController<Duration> _durationController =
+      StreamController<Duration>.broadcast();
+  final StreamController<void> _completeController =
+      StreamController<void>.broadcast();
 
   @override
   bool get isPlaying => _isPlaying;
@@ -114,8 +118,8 @@ class MockAudioPlaybackService implements IAudioPlaybackService {
 
   @override
   void dispose() {
-    _positionController.close();
-    _durationController.close();
-    _completeController.close();
+    unawaited(_positionController.close());
+    unawaited(_durationController.close());
+    unawaited(_completeController.close());
   }
 }

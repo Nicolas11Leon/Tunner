@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import '../../../../core/design_system/studio_theme_provider.dart';
 import '../../../../core/design_system/studio_design_tokens.dart';
@@ -14,9 +16,11 @@ class StudioAutomationsModal extends StatelessWidget {
   const StudioAutomationsModal({super.key, required this.viewModel});
 
   static void show(BuildContext context, TunerViewModel viewModel) {
-    showDialog(
-      context: context,
-      builder: (ctx) => StudioAutomationsModal(viewModel: viewModel),
+    unawaited(
+      showDialog<void>(
+        context: context,
+        builder: (ctx) => StudioAutomationsModal(viewModel: viewModel),
+      ),
     );
   }
 
@@ -28,7 +32,10 @@ class StudioAutomationsModal extends StatelessWidget {
       backgroundColor: tokens.panelBackground,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(tokens.radiusMedium),
-        side: BorderSide(color: tokens.borderHairline, width: tokens.borderWidth),
+        side: BorderSide(
+          color: tokens.borderHairline,
+          width: tokens.borderWidth,
+        ),
       ),
       insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
       child: ConstrainedBox(
@@ -47,7 +54,11 @@ class StudioAutomationsModal extends StatelessWidget {
               ),
               child: Row(
                 children: [
-                  Icon(Icons.access_time_rounded, size: 16, color: tokens.accentPrimary),
+                  Icon(
+                    Icons.access_time_rounded,
+                    size: 16,
+                    color: tokens.accentPrimary,
+                  ),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Column(
@@ -64,16 +75,26 @@ class StudioAutomationsModal extends StatelessWidget {
                         ),
                         Text(
                           'Rutinas autónomas para aceleración de tempo, calentamiento y auto-captura',
-                          style: TextStyle(color: tokens.textMuted, fontSize: 10),
+                          style: TextStyle(
+                            color: tokens.textMuted,
+                            fontSize: 10,
+                          ),
                         ),
                       ],
                     ),
                   ),
                   IconButton(
-                    icon: Icon(Icons.close_rounded, size: 16, color: tokens.textMuted),
+                    icon: Icon(
+                      Icons.close_rounded,
+                      size: 16,
+                      color: tokens.textMuted,
+                    ),
                     splashRadius: 14,
                     padding: EdgeInsets.zero,
-                    constraints: const BoxConstraints(minWidth: 24, minHeight: 24),
+                    constraints: const BoxConstraints(
+                      minWidth: 24,
+                      minHeight: 24,
+                    ),
                     onPressed: () => Navigator.of(context).pop(),
                   ),
                 ],
@@ -90,22 +111,30 @@ class StudioAutomationsModal extends StatelessWidget {
                     context,
                     tokens,
                     title: 'Rampa Progresiva de Metrónomo',
-                    description: 'Inicia el metrónomo al tempo actual (${viewModel.bpm.round()} BPM) e incrementa 2 BPM cada 4 compases de práctica.',
+                    description:
+                        'Inicia el metrónomo al tempo actual (${viewModel.bpm.round()} BPM) e incrementa 2 BPM cada 4 compases de práctica.',
                     icon: Icons.trending_up_rounded,
-                    actionLabel: viewModel.isBpmRampActive ? 'Detener Rampa' : 'Activar Rampa',
+                    actionLabel: viewModel.isBpmRampActive
+                        ? 'Detener Rampa'
+                        : 'Activar Rampa',
                     onAction: () {
                       final wasActive = viewModel.isBpmRampActive;
                       if (wasActive) {
                         viewModel.stopProgressiveBpmRamp();
                       } else {
-                        viewModel.startProgressiveBpmRamp(stepBpm: 2, measuresInterval: 4);
+                        viewModel.startProgressiveBpmRamp(
+                          stepBpm: 2,
+                          measuresInterval: 4,
+                        );
                       }
                       Navigator.of(context).pop();
                       ScaffoldMessenger.of(context).showSnackBar(
                         SnackBar(
-                          content: Text(wasActive
-                              ? 'Rampa progresiva de metrónomo detenida.'
-                              : 'Rampa progresiva de metrónomo inicializada (+2 BPM cada 4 compases).'),
+                          content: Text(
+                            wasActive
+                                ? 'Rampa progresiva de metrónomo detenida.'
+                                : 'Rampa progresiva de metrónomo inicializada (+2 BPM cada 4 compases).',
+                          ),
                           duration: const Duration(seconds: 2),
                         ),
                       );
@@ -116,16 +145,19 @@ class StudioAutomationsModal extends StatelessWidget {
                     context,
                     tokens,
                     title: 'Detección y Auto-Grabación WAV',
-                    description: 'Arma el motor de audio para iniciar automáticamente una nueva toma de práctica en cuanto detecte sonido en el micrófono.',
+                    description:
+                        'Arma el motor de audio para iniciar automáticamente una nueva toma de práctica en cuanto detecte sonido en el micrófono.',
                     icon: Icons.mic_rounded,
                     actionLabel: viewModel.isAudioRecording
                         ? 'Detener Grabación'
-                        : (viewModel.isAutoRecordArmed ? 'Desarmar Auto-Grabación' : 'Armar Auto-Grabación'),
+                        : (viewModel.isAutoRecordArmed
+                              ? 'Desarmar Auto-Grabación'
+                              : 'Armar Auto-Grabación'),
                     onAction: () {
                       final wasRecording = viewModel.isAudioRecording;
                       final wasArmed = viewModel.isAutoRecordArmed;
                       if (wasRecording) {
-                        viewModel.stopPracticeRecording();
+                        unawaited(viewModel.stopPracticeRecording());
                       } else if (wasArmed) {
                         viewModel.disarmAutoRecord();
                       } else {
@@ -134,11 +166,13 @@ class StudioAutomationsModal extends StatelessWidget {
                       Navigator.of(context).pop();
                       ScaffoldMessenger.of(context).showSnackBar(
                         SnackBar(
-                          content: Text(wasRecording
-                              ? 'Grabación de práctica detenida.'
-                              : (wasArmed
-                                  ? 'Auto-Grabación desarmada.'
-                                  : 'Auto-Grabación armada: comenzará al detectar señal en micrófono.')),
+                          content: Text(
+                            wasRecording
+                                ? 'Grabación de práctica detenida.'
+                                : (wasArmed
+                                      ? 'Auto-Grabación desarmada.'
+                                      : 'Auto-Grabación armada: comenzará al detectar señal en micrófono.'),
+                          ),
                           duration: const Duration(seconds: 2),
                         ),
                       );
@@ -149,9 +183,12 @@ class StudioAutomationsModal extends StatelessWidget {
                     context,
                     tokens,
                     title: 'Calentamiento Técnico Guiado',
-                    description: 'Inicia una secuencia de 5 minutos combinando sostenimiento de notas con afinador estroboscópico y dron de quintas armónicas.',
+                    description:
+                        'Inicia una secuencia de 5 minutos combinando sostenimiento de notas con afinador estroboscópico y dron de quintas armónicas.',
                     icon: Icons.fitness_center_rounded,
-                    actionLabel: viewModel.isWarmupActive ? 'Detener Calentamiento' : 'Iniciar Calentamiento',
+                    actionLabel: viewModel.isWarmupActive
+                        ? 'Detener Calentamiento'
+                        : 'Iniciar Calentamiento',
                     onAction: () {
                       final wasActive = viewModel.isWarmupActive;
                       if (wasActive) {
@@ -162,9 +199,11 @@ class StudioAutomationsModal extends StatelessWidget {
                       Navigator.of(context).pop();
                       ScaffoldMessenger.of(context).showSnackBar(
                         SnackBar(
-                          content: Text(wasActive
-                              ? 'Sesión de calentamiento técnico detenida.'
-                              : 'Sesión de calentamiento técnico iniciada (5 min círculo de quintas + Dron armónico).'),
+                          content: Text(
+                            wasActive
+                                ? 'Sesión de calentamiento técnico detenida.'
+                                : 'Sesión de calentamiento técnico iniciada (5 min círculo de quintas + Dron armónico).',
+                          ),
                           duration: const Duration(seconds: 2),
                         ),
                       );
@@ -185,7 +224,10 @@ class StudioAutomationsModal extends StatelessWidget {
                     onPressed: () => Navigator.of(context).pop(),
                     style: TextButton.styleFrom(
                       foregroundColor: tokens.textSecondary,
-                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 8,
+                      ),
                     ),
                     child: const Text('Cerrar', style: TextStyle(fontSize: 11)),
                   ),
@@ -212,7 +254,10 @@ class StudioAutomationsModal extends StatelessWidget {
       decoration: BoxDecoration(
         color: tokens.inputSurface,
         borderRadius: BorderRadius.circular(tokens.radiusSmall),
-        border: Border.all(color: tokens.borderHairline, width: tokens.borderWidth),
+        border: Border.all(
+          color: tokens.borderHairline,
+          width: tokens.borderWidth,
+        ),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -242,7 +287,11 @@ class StudioAutomationsModal extends StatelessWidget {
                 const SizedBox(height: 4),
                 Text(
                   description,
-                  style: TextStyle(color: tokens.textMuted, fontSize: 10.5, height: 1.3),
+                  style: TextStyle(
+                    color: tokens.textMuted,
+                    fontSize: 10.5,
+                    height: 1.3,
+                  ),
                 ),
               ],
             ),

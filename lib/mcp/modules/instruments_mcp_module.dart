@@ -1,4 +1,3 @@
-import 'dart:io';
 import 'dart:math' as math;
 
 import '../../features/instrument/domain/instrument_catalog_bridge.dart';
@@ -1021,7 +1020,7 @@ class InstrumentsMcpModule implements IMcpFeatureModule {
     final frequencyHz = explicitFreq ??
         customization.calculateFrequencyForMidiNote(midiNote!);
 
-    final outputFile = _resolveSandboxedFile(outputWavPath);
+    final outputFile = facade.pathGuard.resolveFile(outputWavPath);
     if (!await outputFile.parent.exists()) {
       await outputFile.parent.create(recursive: true);
     }
@@ -1135,7 +1134,7 @@ class InstrumentsMcpModule implements IMcpFeatureModule {
     final customization = _buildCustomizationProfile(universal, custMap);
     _sessionCustomizations[universal.universalId] = customization;
 
-    final outputFile = _resolveSandboxedFile(outputWavPath);
+    final outputFile = facade.pathGuard.resolveFile(outputWavPath);
     if (!await outputFile.parent.exists()) {
       await outputFile.parent.create(recursive: true);
     }
@@ -1431,44 +1430,6 @@ class InstrumentsMcpModule implements IMcpFeatureModule {
   // ===========================================================================
   // Path Sandboxing & Argument Validation
   // ===========================================================================
-
-  File _resolveSandboxedFile(String rawPath) {
-    final trimmed = rawPath.trim();
-    if (trimmed.isEmpty || trimmed.contains('\u0000')) {
-      throw const McpException.securityViolation('Invalid or empty file path.');
-    }
-
-    final rootPath =
-        _normalizeAbsolutePath(facade.workspaceDirectory.absolute.path);
-    final candidateRaw = _isAbsolutePath(trimmed)
-        ? trimmed
-        : '$rootPath${Platform.pathSeparator}$trimmed';
-    final resolvedPath = _normalizeAbsolutePath(candidateRaw);
-
-    final prefix = rootPath.endsWith(Platform.pathSeparator)
-        ? rootPath
-        : '$rootPath${Platform.pathSeparator}';
-    if (resolvedPath != rootPath && !resolvedPath.startsWith(prefix)) {
-      throw McpException.securityViolation(
-        'Path traversal violation: "$rawPath" escapes workspace directory.',
-      );
-    }
-    return File(resolvedPath);
-  }
-
-  static bool _isAbsolutePath(String p) {
-    if (p.startsWith('/') || p.startsWith('\\')) return true;
-    return p.length >= 2 && p[1] == ':';
-  }
-
-  static String _normalizeAbsolutePath(String path) {
-    final uri = Uri.file(path, windows: Platform.isWindows).normalizePath();
-    var normalized = uri.toFilePath(windows: Platform.isWindows);
-    if (normalized.length > 1 && normalized.endsWith(Platform.pathSeparator)) {
-      normalized = normalized.substring(0, normalized.length - 1);
-    }
-    return normalized;
-  }
 
   static void _validateMidiRange(int midi, String name) {
     if (midi < 0 || midi > 127) {

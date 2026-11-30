@@ -102,59 +102,75 @@ class _ToolSearchModalState extends State<ToolSearchModal> {
   void _handleAction(String actionId, BuildContext hostContext) {
     switch (actionId) {
       case 'open_mic_calibration':
-        MicrophoneCalibrationModal.show(hostContext, widget.viewModel);
+        unawaited(
+          MicrophoneCalibrationModal.show(hostContext, widget.viewModel),
+        );
         break;
       case 'open_concert_pitch':
-        ConcertPitchSelectorModal.show(hostContext);
+        unawaited(ConcertPitchSelectorModal.show(hostContext));
         break;
       case 'open_temperament_selector':
-        TemperamentSelectorModal.show(hostContext);
+        unawaited(TemperamentSelectorModal.show(hostContext));
         break;
       case 'open_pedagogical_report':
-        PedagogicalReportModal.show(hostContext);
+        unawaited(PedagogicalReportModal.show(hostContext));
         break;
       case 'open_instrument_selector':
-        InstrumentSelectorModal.show(hostContext, widget.viewModel);
+        unawaited(InstrumentSelectorModal.show(hostContext, widget.viewModel));
         break;
       case 'open_score_importer':
         SongDecomposerModal.show(hostContext, widget.viewModel);
         break;
       case 'open_score_editor':
-        ScoreEditorModal.show(hostContext);
+        unawaited(ScoreEditorModal.show(hostContext));
         break;
       case 'open_exercise_generator':
-        ExerciseGeneratorModal.show(hostContext, onNavigateToTab: widget.onNavigateToTab);
+        unawaited(
+          ExerciseGeneratorModal.show(
+            hostContext,
+            onNavigateToTab: widget.onNavigateToTab,
+          ),
+        );
         break;
       case 'open_chord_analyzer':
-        ChordAnalyzerModal.show(hostContext, widget.viewModel);
+        unawaited(ChordAnalyzerModal.show(hostContext, widget.viewModel));
         break;
       case 'open_autotune':
-        VocalAutoTuneModal.show(hostContext, widget.viewModel);
+        unawaited(VocalAutoTuneModal.show(hostContext, widget.viewModel));
         break;
       case 'open_tap_tempo':
-        TapTempoModal.show(hostContext, widget.viewModel);
+        unawaited(TapTempoModal.show(hostContext, widget.viewModel));
         break;
       case 'open_soundfont_bank':
-        InstrumentSoundFontSelectorModal.show(
-          hostContext,
-          synthService: widget.viewModel.soundFontSynthesizer,
-          fileGateway: widget.viewModel.platformFileGateway,
-          onPlayPreviewWav: widget.viewModel.audioSynthesizer.playPcmWav,
-          onInstrumentSelected: (patch, name) => widget.viewModel.selectSoundFontPatch(patch),
+        unawaited(
+          InstrumentSoundFontSelectorModal.show(
+            hostContext,
+            synthService: widget.viewModel.soundFontSynthesizer,
+            fileGateway: widget.viewModel.platformFileGateway,
+            onPlayPreviewWav: widget.viewModel.audioSynthesizer.playPcmWav,
+            onInstrumentSelected: (patch, name) =>
+                widget.viewModel.selectSoundFontPatch(patch),
+          ),
         );
         break;
       case 'focus_metronome':
         widget.onNavigateToTab?.call(1);
         break;
       case 'open_spectral_comparator':
-        SpectralComparatorModal.show(hostContext, widget.viewModel);
+        unawaited(SpectralComparatorModal.show(hostContext, widget.viewModel));
         break;
       case 'open_drone_studio':
-        HarmonicDroneModal.show(hostContext, widget.viewModel);
+        unawaited(HarmonicDroneModal.show(hostContext, widget.viewModel));
         break;
       case 'open_dj_console':
         final djVm = DjConsoleViewModel();
-        DjConsoleModal.show(hostContext, djVm, widget.viewModel.currentPalette).whenComplete(djVm.dispose);
+        unawaited(
+          DjConsoleModal.show(
+            hostContext,
+            djVm,
+            widget.viewModel.currentPalette,
+          ).whenComplete(djVm.dispose),
+        );
         break;
       case 'open_harmonic_tutor':
         final tutorVm = HarmonicTutorViewModel(
@@ -165,7 +181,9 @@ class _ToolSearchModalState extends State<ToolSearchModal> {
               Float64List.fromList(samples),
               sampleRate: sampleRate,
             );
-            unawaited(widget.viewModel.audioSynthesizer.startDroneLoop(wavBytes));
+            unawaited(
+              widget.viewModel.audioSynthesizer.startDroneLoop(wavBytes),
+            );
           },
           onStopDrone: () {
             unawaited(widget.viewModel.audioSynthesizer.stopDroneLoop());
@@ -178,17 +196,19 @@ class _ToolSearchModalState extends State<ToolSearchModal> {
           }
         }
         widget.viewModel.telemetryListenable.addListener(onTelemetry);
-        HarmonicTutorModal.show(
-          hostContext,
-          viewModel: tutorVm,
-          palette: widget.viewModel.currentPalette,
-          isMicrophoneActive: () => widget.viewModel.isRecording,
-          onToggleMicrophone: widget.viewModel.toggleRecording,
-          microphoneListenable: widget.viewModel,
-        ).whenComplete(() {
-          widget.viewModel.telemetryListenable.removeListener(onTelemetry);
-          tutorVm.dispose();
-        });
+        unawaited(
+          HarmonicTutorModal.show(
+            hostContext,
+            viewModel: tutorVm,
+            palette: widget.viewModel.currentPalette,
+            isMicrophoneActive: () => widget.viewModel.isRecording,
+            onToggleMicrophone: widget.viewModel.toggleRecording,
+            microphoneListenable: widget.viewModel,
+          ).whenComplete(() {
+            widget.viewModel.telemetryListenable.removeListener(onTelemetry);
+            tutorVm.dispose();
+          }),
+        );
         break;
       default:
         break;
@@ -208,7 +228,9 @@ class _ToolSearchModalState extends State<ToolSearchModal> {
       decoration: BoxDecoration(
         color: palette.scaffoldBackground,
         borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-        border: Border.all(color: palette.staffLinesColor.withValues(alpha: 0.2)),
+        border: Border.all(
+          color: palette.staffLinesColor.withValues(alpha: 0.2),
+        ),
         boxShadow: const [
           BoxShadow(
             color: Colors.black54,
@@ -241,24 +263,39 @@ class _ToolSearchModalState extends State<ToolSearchModal> {
               style: TextStyle(color: palette.textColor, fontSize: 16),
               decoration: InputDecoration(
                 hintText: 'Buscar herramienta, función o ajuste...',
-                hintStyle: TextStyle(color: palette.textMutedColor, fontSize: 14),
+                hintStyle: TextStyle(
+                  color: palette.textMutedColor,
+                  fontSize: 14,
+                ),
                 prefixIcon: Icon(Icons.search, color: palette.primaryAccent),
                 suffixIcon: _searchController.text.isNotEmpty
                     ? IconButton(
-                        icon: Icon(Icons.clear, color: palette.textMutedColor, size: 20),
+                        icon: Icon(
+                          Icons.clear,
+                          color: palette.textMutedColor,
+                          size: 20,
+                        ),
                         onPressed: () => _searchController.clear(),
                       )
                     : null,
                 filled: true,
                 fillColor: palette.cardBackground,
-                contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 14,
+                ),
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(16),
-                  borderSide: BorderSide(color: palette.staffLinesColor.withValues(alpha: 0.2)),
+                  borderSide: BorderSide(
+                    color: palette.staffLinesColor.withValues(alpha: 0.2),
+                  ),
                 ),
                 focusedBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(16),
-                  borderSide: BorderSide(color: palette.primaryAccent, width: 1.5),
+                  borderSide: BorderSide(
+                    color: palette.primaryAccent,
+                    width: 1.5,
+                  ),
                 ),
               ),
             ),
@@ -287,7 +324,10 @@ class _ToolSearchModalState extends State<ToolSearchModal> {
             ),
           ),
           const SizedBox(height: 8),
-          Divider(color: palette.staffLinesColor.withValues(alpha: 0.15), height: 1),
+          Divider(
+            color: palette.staffLinesColor.withValues(alpha: 0.15),
+            height: 1,
+          ),
 
           // Lista de resultados
           Expanded(
@@ -296,11 +336,18 @@ class _ToolSearchModalState extends State<ToolSearchModal> {
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Icon(Icons.search_off, size: 48, color: palette.textMutedColor),
+                        Icon(
+                          Icons.search_off,
+                          size: 48,
+                          color: palette.textMutedColor,
+                        ),
                         const SizedBox(height: 12),
                         Text(
                           'No se encontraron herramientas para "${_searchController.text}"',
-                          style: TextStyle(color: palette.textMutedColor, fontSize: 14),
+                          style: TextStyle(
+                            color: palette.textMutedColor,
+                            fontSize: 14,
+                          ),
                         ),
                         const SizedBox(height: 6),
                         Text(
@@ -314,7 +361,10 @@ class _ToolSearchModalState extends State<ToolSearchModal> {
                     ),
                   )
                 : ListView.builder(
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 8,
+                    ),
                     itemCount: _filteredTools.length,
                     itemBuilder: (context, index) {
                       final tool = _filteredTools[index];
@@ -326,53 +376,72 @@ class _ToolSearchModalState extends State<ToolSearchModal> {
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(14),
                             side: BorderSide(
-                              color: palette.staffLinesColor.withValues(alpha: 0.15),
-                            ),
-                          ),
-                          child: ListTile(
-                          key: Key('tool_search_item_${tool.id}'),
-                          contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-                          leading: Container(
-                            padding: const EdgeInsets.all(8),
-                            decoration: BoxDecoration(
-                              color: palette.primaryAccent.withValues(alpha: 0.15),
-                              borderRadius: BorderRadius.circular(10),
-                            ),
-                            child: Icon(tool.icon, color: palette.primaryAccent, size: 22),
-                          ),
-                          title: Text(
-                            tool.title,
-                            style: TextStyle(
-                              color: palette.textColor,
-                              fontSize: 14,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                          subtitle: Text(
-                            tool.subtitle,
-                            style: TextStyle(color: palette.textMutedColor, fontSize: 12),
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                          trailing: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                            decoration: BoxDecoration(
-                              color: palette.staffLinesColor.withValues(alpha: 0.12),
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                            child: Text(
-                              tool.category.displayName.split(' ').first,
-                              style: TextStyle(
-                                color: palette.secondaryAccent,
-                                fontSize: 10,
-                                fontWeight: FontWeight.w600,
+                              color: palette.staffLinesColor.withValues(
+                                alpha: 0.15,
                               ),
                             ),
                           ),
-                          onTap: () => _executeTool(tool),
+                          child: ListTile(
+                            key: Key('tool_search_item_${tool.id}'),
+                            contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 16,
+                              vertical: 4,
+                            ),
+                            leading: Container(
+                              padding: const EdgeInsets.all(8),
+                              decoration: BoxDecoration(
+                                color: palette.primaryAccent.withValues(
+                                  alpha: 0.15,
+                                ),
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                              child: Icon(
+                                tool.icon,
+                                color: palette.primaryAccent,
+                                size: 22,
+                              ),
+                            ),
+                            title: Text(
+                              tool.title,
+                              style: TextStyle(
+                                color: palette.textColor,
+                                fontSize: 14,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                            subtitle: Text(
+                              tool.subtitle,
+                              style: TextStyle(
+                                color: palette.textMutedColor,
+                                fontSize: 12,
+                              ),
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            trailing: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 4,
+                              ),
+                              decoration: BoxDecoration(
+                                color: palette.staffLinesColor.withValues(
+                                  alpha: 0.12,
+                                ),
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              child: Text(
+                                tool.category.displayName.split(' ').first,
+                                style: TextStyle(
+                                  color: palette.secondaryAccent,
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                            onTap: () => _executeTool(tool),
+                          ),
                         ),
-                      ),
-                    );
+                      );
                     },
                   ),
           ),

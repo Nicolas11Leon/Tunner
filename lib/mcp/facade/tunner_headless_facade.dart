@@ -10,17 +10,17 @@ import '../../features/metronome/domain/offline_metronome_track_generator.dart';
 import '../../features/mixer/domain/mixer_audio_renderer.dart';
 import '../../features/modular_rack/domain/modular_rack_headless_controller.dart';
 import '../../features/practice_recorder/domain/offline_practice_take_analyzer.dart';
+import '../../features/project_format/data/local_project_storage_repository.dart';
 import '../../features/project_format/domain/tunner_project_package.dart';
 import '../../features/sheet_music/domain/score_tree.dart';
 import '../../features/tuner/domain/offline_pitch_contour_analyzer.dart';
+import '../security/workspace_path_guard.dart';
 
 /// Callback signature used to forward live UI synchronization events to the
 /// optional local IPC bridge (`TunnerIpcBridge`) without coupling MCP modules
 /// to socket transport internals.
-typedef McpIpcEventCallback = void Function(
-  String event,
-  Map<String, dynamic> payload,
-);
+typedef McpIpcEventCallback =
+    void Function(String event, Map<String, dynamic> payload);
 
 /// Unified Pure Dart domain gateway consumed by all Tunner MCP Resources, Tools,
 /// and Prompts.
@@ -31,6 +31,8 @@ typedef McpIpcEventCallback = void Function(
 /// optional live UI IPC notifications ([onIpcEvent]).
 class TunnerHeadlessFacade {
   final HeadlessCompositionRoot root;
+  final WorkspacePathGuard pathGuard;
+  final LocalProjectStorageRepository projectStorageRepository;
   final DjConsoleHeadlessController djController;
   final ModularRackHeadlessController modularRackController;
   final MediaVaultHeadlessController mediaVaultController;
@@ -49,6 +51,8 @@ class TunnerHeadlessFacade {
 
   TunnerHeadlessFacade({
     required this.root,
+    WorkspacePathGuard? pathGuard,
+    LocalProjectStorageRepository? projectStorageRepository,
     DjConsoleHeadlessController? djController,
     ModularRackHeadlessController? modularRackController,
     MediaVaultHeadlessController? mediaVaultController,
@@ -59,23 +63,38 @@ class TunnerHeadlessFacade {
     MixerAudioRenderer? mixerAudioRenderer,
     this.onIpcEvent,
     bool initializeDefaultRack = false,
-  })  : djController = djController ?? DjConsoleHeadlessController(),
-        modularRackController = modularRackController ??
-            ModularRackHeadlessController(
-              initializeDefaultRack: initializeDefaultRack,
-            ),
-        mediaVaultController =
-            mediaVaultController ?? MediaVaultHeadlessController(),
-        offlineScoreWavRenderer =
-            offlineScoreWavRenderer ?? const OfflineScoreWavRenderer(),
-        offlinePitchContourAnalyzer =
-            offlinePitchContourAnalyzer ?? const OfflinePitchContourAnalyzer(),
-        offlineMetronomeTrackGenerator = offlineMetronomeTrackGenerator ??
-            const OfflineMetronomeTrackGenerator(),
-        offlinePracticeTakeAnalyzer =
-            offlinePracticeTakeAnalyzer ?? const OfflinePracticeTakeAnalyzer(),
-        mixerAudioRenderer = mixerAudioRenderer ?? const MixerAudioRenderer(),
-        startedAtUtc = DateTime.now().toUtc();
+  }) : pathGuard =
+           pathGuard ??
+           WorkspacePathGuard.fromDirectory(root.workspaceDirectory),
+       projectStorageRepository =
+           projectStorageRepository ??
+           LocalProjectStorageRepository(
+             baseDirectoryPath:
+                 (pathGuard ??
+                         WorkspacePathGuard.fromDirectory(
+                           root.workspaceDirectory,
+                         ))
+                     .canonicalRootPath,
+           ),
+       djController = djController ?? DjConsoleHeadlessController(),
+       modularRackController =
+           modularRackController ??
+           ModularRackHeadlessController(
+             initializeDefaultRack: initializeDefaultRack,
+           ),
+       mediaVaultController =
+           mediaVaultController ?? MediaVaultHeadlessController(),
+       offlineScoreWavRenderer =
+           offlineScoreWavRenderer ?? const OfflineScoreWavRenderer(),
+       offlinePitchContourAnalyzer =
+           offlinePitchContourAnalyzer ?? const OfflinePitchContourAnalyzer(),
+       offlineMetronomeTrackGenerator =
+           offlineMetronomeTrackGenerator ??
+           const OfflineMetronomeTrackGenerator(),
+       offlinePracticeTakeAnalyzer =
+           offlinePracticeTakeAnalyzer ?? const OfflinePracticeTakeAnalyzer(),
+       mixerAudioRenderer = mixerAudioRenderer ?? const MixerAudioRenderer(),
+       startedAtUtc = DateTime.now().toUtc();
 
   /// Convenience factory that bootstraps [HeadlessCompositionRoot] for
   /// [workspaceDirectory] and assembles all Pure Dart headless controllers.
@@ -86,6 +105,7 @@ class TunnerHeadlessFacade {
     McpIpcEventCallback? onIpcEvent,
     bool initializeDefaultRack = false,
   }) {
+    final pathGuard = WorkspacePathGuard.fromDirectory(workspaceDirectory);
     final root = HeadlessCompositionRoot(
       workspaceDirectory: workspaceDirectory,
       logger: logger,
@@ -93,6 +113,10 @@ class TunnerHeadlessFacade {
     );
     return TunnerHeadlessFacade(
       root: root,
+      pathGuard: pathGuard,
+      projectStorageRepository: LocalProjectStorageRepository(
+        baseDirectoryPath: pathGuard.canonicalRootPath,
+      ),
       onIpcEvent: onIpcEvent,
       initializeDefaultRack: initializeDefaultRack,
     );
@@ -111,10 +135,7 @@ class TunnerHeadlessFacade {
   TunnerProjectPackage? get activeProject => _activeProject;
 
   /// Updates [activeScore] and optionally emits a `ui.score.updated` IPC event.
-  void setActiveScore(
-    HierarchicalScore? score, {
-    bool emitEvent = true,
-  }) {
+  void setActiveScore(HierarchicalScore? score, {bool emitEvent = true}) {
     _activeScore = score;
     if (emitEvent) {
       emitIpcEvent('ui.score.updated', {

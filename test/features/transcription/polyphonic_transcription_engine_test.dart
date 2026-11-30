@@ -16,7 +16,7 @@ class _FakePitchService extends IPitchDetectorService {
 
 class _FakeMetroService implements IMetronomeService {
   @override
-  Function(int currentSubTick)? onSubTick;
+  void Function(int currentSubTick)? onSubTick;
 
   @override
   Future<void> start(int bpm, {int ticksPerMeasure = 16}) async {}
@@ -43,18 +43,24 @@ void main() {
       expect(candidate.consecutiveFrames, equals(1));
     });
 
-    test('matchesNoteNames matches regardless of ordering and ignores rests', () {
-      final candidate = PolyphonicChordCandidate(
-        activeNoteNames: ['Do4', 'Mi4', 'Sol4'],
-        startTick: 0,
-        measureIndex: 0,
-      );
+    test(
+      'matchesNoteNames matches regardless of ordering and ignores rests',
+      () {
+        final candidate = PolyphonicChordCandidate(
+          activeNoteNames: ['Do4', 'Mi4', 'Sol4'],
+          startTick: 0,
+          measureIndex: 0,
+        );
 
-      expect(candidate.matchesNoteNames(['Sol4', 'Do4', 'Mi4']), isTrue);
-      expect(candidate.matchesNoteNames(['Do4', 'Mi4', 'Sol4', '--']), isTrue);
-      expect(candidate.matchesNoteNames(['Do4', 'Mi4']), isFalse);
-      expect(candidate.matchesNoteNames(['Do4', 'Mi4', 'La4']), isFalse);
-    });
+        expect(candidate.matchesNoteNames(['Sol4', 'Do4', 'Mi4']), isTrue);
+        expect(
+          candidate.matchesNoteNames(['Do4', 'Mi4', 'Sol4', '--']),
+          isTrue,
+        );
+        expect(candidate.matchesNoteNames(['Do4', 'Mi4']), isFalse);
+        expect(candidate.matchesNoteNames(['Do4', 'Mi4', 'La4']), isFalse);
+      },
+    );
   });
 
   group('PolyphonicTranscriptionEngine Domain Tests', () {
@@ -80,9 +86,7 @@ void main() {
             MeasureEntity(
               index: 0,
               timeSignature: TimeSignature.commonTime44,
-              notes: [
-                HierarchicalNote.rest(startTick: 0, durationTicks: 16),
-              ],
+              notes: [HierarchicalNote.rest(startTick: 0, durationTicks: 16)],
             ),
           ],
         ),
@@ -138,7 +142,10 @@ void main() {
       final chordNotes = measure.notes.where((n) => n.startTick == 0).toList();
 
       expect(chordNotes.length, equals(3));
-      expect(chordNotes.map((n) => n.noteName).toList(), containsAll(['Do4', 'Mi4', 'Sol4']));
+      expect(
+        chordNotes.map((n) => n.noteName).toList(),
+        containsAll(['Do4', 'Mi4', 'Sol4']),
+      );
       expect(chordNotes.every((n) => n.durationTicks == 4), isTrue);
       expect(engine.currentTickInMeasure, equals(4));
     });
@@ -186,7 +193,10 @@ void main() {
       expect(m1.isValidMeasure, isTrue);
       final m1Notes = m1.notes.where((n) => n.startTick == 0).toList();
       expect(m1Notes.length, equals(3));
-      expect(m1Notes.map((n) => n.noteName).toList(), containsAll(['Sol3', 'Si3', 'Re4']));
+      expect(
+        m1Notes.map((n) => n.noteName).toList(),
+        containsAll(['Sol3', 'Si3', 'Re4']),
+      );
     });
   });
 
@@ -204,38 +214,47 @@ void main() {
       viewModel.dispose();
     });
 
-    test('togglePolyphonicLiveTranscription starts and stops engine reactively', () {
-      expect(viewModel.isPolyphonicTranscriptionActive, isFalse);
+    test(
+      'togglePolyphonicLiveTranscription starts and stops engine reactively',
+      () {
+        expect(viewModel.isPolyphonicTranscriptionActive, isFalse);
 
-      viewModel.togglePolyphonicLiveTranscription();
-      expect(viewModel.isPolyphonicTranscriptionActive, isTrue);
-      expect(viewModel.polyphonicTranscriptionEngine.isTranscribing, isTrue);
+        viewModel.togglePolyphonicLiveTranscription();
+        expect(viewModel.isPolyphonicTranscriptionActive, isTrue);
+        expect(viewModel.polyphonicTranscriptionEngine.isTranscribing, isTrue);
 
-      viewModel.togglePolyphonicLiveTranscription();
-      expect(viewModel.isPolyphonicTranscriptionActive, isFalse);
-      expect(viewModel.polyphonicTranscriptionEngine.isTranscribing, isFalse);
-    });
+        viewModel.togglePolyphonicLiveTranscription();
+        expect(viewModel.isPolyphonicTranscriptionActive, isFalse);
+        expect(viewModel.polyphonicTranscriptionEngine.isTranscribing, isFalse);
+      },
+    );
 
-    test('processPolyphonicTranscriptionFrame updates active score package', () {
-      viewModel.togglePolyphonicLiveTranscription();
+    test(
+      'processPolyphonicTranscriptionFrame updates active score package',
+      () {
+        viewModel.togglePolyphonicLiveTranscription();
 
-      // Enviar frames de acorde Mi menor (Mi4, Sol4, Si4)
-      for (int i = 0; i < 5; i++) {
-        viewModel.processPolyphonicTranscriptionFrame(
-          noteNames: ['Mi4', 'Sol4', 'Si4'],
-          energyRms: 0.18,
+        // Enviar frames de acorde Mi menor (Mi4, Sol4, Si4)
+        for (int i = 0; i < 5; i++) {
+          viewModel.processPolyphonicTranscriptionFrame(
+            noteNames: ['Mi4', 'Sol4', 'Si4'],
+            energyRms: 0.18,
+          );
+        }
+
+        // Detener para consolidar
+        viewModel.togglePolyphonicLiveTranscription();
+
+        final activeScore = viewModel.activePackage.score;
+        final notes = activeScore.measures[0].notes;
+        final chordNotes = notes.where((n) => n.startTick == 0).toList();
+
+        expect(chordNotes.length, equals(3));
+        expect(
+          chordNotes.map((n) => n.noteName).toList(),
+          containsAll(['Mi4', 'Sol4', 'Si4']),
         );
-      }
-
-      // Detener para consolidar
-      viewModel.togglePolyphonicLiveTranscription();
-
-      final activeScore = viewModel.activePackage.score;
-      final notes = activeScore.measures[0].notes;
-      final chordNotes = notes.where((n) => n.startTick == 0).toList();
-
-      expect(chordNotes.length, equals(3));
-      expect(chordNotes.map((n) => n.noteName).toList(), containsAll(['Mi4', 'Sol4', 'Si4']));
-    });
+      },
+    );
   });
 }

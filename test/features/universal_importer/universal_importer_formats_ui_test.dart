@@ -26,7 +26,7 @@ class _FakePitchService extends IPitchDetectorService {
 
 class _FakeMetroService implements IMetronomeService {
   @override
-  Function(int currentSubTick)? onSubTick;
+  void Function(int currentSubTick)? onSubTick;
 
   @override
   Future<void> start(int bpm, {int ticksPerMeasure = 16}) async {}
@@ -77,42 +77,53 @@ void main() {
   }
 
   group('Universal Importer & Exporter Formats UI Tests', () {
-    testWidgets('ScoreImportTabView renders ABC preset button and handles ABC import', (tester) async {
-      tester.view.physicalSize = const Size(1080, 1920);
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(() => tester.view.resetPhysicalSize());
+    testWidgets(
+      'ScoreImportTabView renders ABC preset button and handles ABC import',
+      (tester) async {
+        tester.view.physicalSize = const Size(1080, 1920);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() => tester.view.resetPhysicalSize());
 
-      await tester.pumpWidget(buildTestApp(ScoreImportTabView(viewModel: viewModel)));
-      await tester.pump();
+        await tester.pumpWidget(
+          buildTestApp(ScoreImportTabView(viewModel: viewModel)),
+        );
+        await tester.pump();
 
-      expect(find.byKey(const Key('load_sample_abc_btn')), findsOneWidget);
-      expect(find.text('Greensleeves (ABC)'), findsOneWidget);
+        expect(find.byKey(const Key('load_sample_abc_btn')), findsOneWidget);
+        expect(find.text('Greensleeves (ABC)'), findsOneWidget);
 
-      // Tap Greensleeves (ABC) preset
-      await tester.tap(find.byKey(const Key('load_sample_abc_btn')));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 300));
+        // Tap Greensleeves (ABC) preset
+        await tester.tap(find.byKey(const Key('load_sample_abc_btn')));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
 
-      expect(viewModel.activePackage.title, equals('Greensleeves (ABC)'));
-      expect(viewModel.activePackage.composer, equals('Tradicional Inglesa'));
-      expect(viewModel.activePackage.score.measures, isNotEmpty);
-    });
+        expect(viewModel.activePackage.title, equals('Greensleeves (ABC)'));
+        expect(viewModel.activePackage.composer, equals('Tradicional Inglesa'));
+        expect(viewModel.activePackage.score.measures, isNotEmpty);
+      },
+    );
 
-    testWidgets('ScoreEditorModal renders ABC export button and triggers copy', (tester) async {
-      tester.view.physicalSize = const Size(1080, 1920);
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(() => tester.view.resetPhysicalSize());
+    testWidgets(
+      'ScoreEditorModal renders ABC export button and triggers copy',
+      (tester) async {
+        tester.view.physicalSize = const Size(1080, 1920);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() => tester.view.resetPhysicalSize());
 
-      await tester.pumpWidget(buildTestApp(const ScoreEditorModal()));
-      await tester.pump();
+        await tester.pumpWidget(buildTestApp(const ScoreEditorModal()));
+        await tester.pump();
 
-      final exportAbcBtn = find.byKey(const Key('export_abc_btn'));
-      expect(exportAbcBtn, findsOneWidget);
+        final exportAbcBtn = find.byKey(const Key('export_abc_btn'));
+        expect(exportAbcBtn, findsOneWidget);
 
-      await tester.tap(exportAbcBtn);
-      await tester.pump();
+        await tester.tap(exportAbcBtn);
+        await tester.pump();
 
-      expect(find.text('Partitura copiada en formato ABC Notation'), findsOneWidget);
-    });
+        expect(
+          find.text('Partitura copiada en formato ABC Notation'),
+          findsOneWidget,
+        );
+      },
+    );
   });
 }

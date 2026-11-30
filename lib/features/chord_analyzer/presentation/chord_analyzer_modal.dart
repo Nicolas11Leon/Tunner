@@ -33,10 +33,7 @@ class ChordAnalyzerModal extends StatelessWidget {
 
   final TunerViewModel viewModel;
 
-  const ChordAnalyzerModal({
-    super.key,
-    required this.viewModel,
-  });
+  const ChordAnalyzerModal({super.key, required this.viewModel});
 
   static Future<void> show(BuildContext context, TunerViewModel viewModel) {
     return showModalBottomSheet(
@@ -62,10 +59,7 @@ class ChordAnalyzerModal extends StatelessWidget {
       decoration: BoxDecoration(
         color: tokens.canvasBackground,
         borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-        border: Border.all(
-          color: tokens.borderHairline,
-          width: 1.2,
-        ),
+        border: Border.all(color: tokens.borderHairline, width: 1.2),
       ),
       child: Column(
         children: [
@@ -106,10 +100,7 @@ class ChordAnalyzerModal extends StatelessWidget {
                       ),
                       Text(
                         'Chroma Vectors & Pitch Class Profile',
-                        style: TextStyle(
-                          color: tokens.textMuted,
-                          fontSize: 12,
-                        ),
+                        style: TextStyle(color: tokens.textMuted, fontSize: 12),
                       ),
                     ],
                   ),
@@ -124,7 +115,8 @@ class ChordAnalyzerModal extends StatelessWidget {
                     tintCustomAsset: true,
                   ),
                   tooltip: 'Visualizador de Armónicos H1-H8',
-                  onPressed: () => PolyphonicLiveVoicingModal.show(context, viewModel),
+                  onPressed: () =>
+                      PolyphonicLiveVoicingModal.show(context, viewModel),
                 ),
                 // Switch de activación
                 IconButton(
@@ -154,7 +146,9 @@ class ChordAnalyzerModal extends StatelessWidget {
                         : tokens.textMuted,
                     tintCustomAsset: true,
                   ),
-                  tooltip: viewModel.isRecording ? 'Apagar Micrófono' : 'Activar Micrófono',
+                  tooltip: viewModel.isRecording
+                      ? 'Apagar Micrófono'
+                      : 'Activar Micrófono',
                   onPressed: () => viewModel.toggleRecording(),
                 ),
                 IconButton(
@@ -179,77 +173,80 @@ class ChordAnalyzerModal extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                // 1. Tarjeta Monumental del Acorde Activo
-                _buildActiveChordCard(context, tokens),
+                  // 1. Tarjeta Monumental del Acorde Activo
+                  _buildActiveChordCard(context, tokens),
 
-                const SizedBox(height: 12),
+                  const SizedBox(height: 12),
 
-                // 2. Descomposición Multitonal en Vivo (Voces, Octavas y Cents)
-                MultiToneVoicingWidget(
-                  analysisResult: viewModel.polyphonicAnalysisResult,
-                  palette: legacyPalette,
-                ),
-
-                const SizedBox(height: 12),
-
-                // 3. Radar Cromático de 12 Semitonos
-                Container(
-                  padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(
-                    color: tokens.panelBackground,
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(
-                      color: tokens.borderHairline,
-                    ),
+                  // 2. Descomposición Multitonal en Vivo (Voces, Octavas y Cents)
+                  MultiToneVoicingWidget(
+                    analysisResult: viewModel.polyphonicAnalysisResult,
+                    palette: legacyPalette,
                   ),
-                  child: Column(
-                    children: [
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Text(
-                            'Radar Cromático (Pitch Classes)',
-                            style: TextStyle(
-                              color: tokens.textPrimary,
-                              fontSize: 13,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                            decoration: BoxDecoration(
-                              color: tokens.elevatedSurface,
-                              borderRadius: BorderRadius.circular(6),
-                              border: Border.all(color: tokens.borderHairline),
-                            ),
-                            child: Text(
-                              '12 Semitonos',
+
+                  const SizedBox(height: 12),
+
+                  // 3. Radar Cromático de 12 Semitonos
+                  Container(
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: tokens.panelBackground,
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(color: tokens.borderHairline),
+                    ),
+                    child: Column(
+                      children: [
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Text(
+                              'Radar Cromático (Pitch Classes)',
                               style: TextStyle(
-                                color: tokens.accentSecondary,
-                                fontSize: 10,
+                                color: tokens.textPrimary,
+                                fontSize: 13,
                                 fontWeight: FontWeight.w700,
                               ),
                             ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 10),
-                      Center(
-                        child: ChordRadarWidget(
-                          chromaVector: chroma,
-                          recognizedChord: chord,
-                          palette: legacyPalette,
-                          size: 240,
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 2,
+                              ),
+                              decoration: BoxDecoration(
+                                color: tokens.elevatedSurface,
+                                borderRadius: BorderRadius.circular(6),
+                                border: Border.all(
+                                  color: tokens.borderHairline,
+                                ),
+                              ),
+                              child: Text(
+                                '12 Semitonos',
+                                style: TextStyle(
+                                  color: tokens.accentSecondary,
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
-                      ),
-                    ],
+                        const SizedBox(height: 10),
+                        Center(
+                          child: ChordRadarWidget(
+                            chromaVector: chroma,
+                            recognizedChord: chord,
+                            palette: legacyPalette,
+                            size: 240,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
-                ),
 
-                const SizedBox(height: 20),
+                  const SizedBox(height: 20),
 
-                // 4. Historial de Progresiones Armónicas Recientes
-                _buildChordHistorySection(context, tokens),
+                  // 4. Historial de Progresiones Armónicas Recientes
+                  _buildChordHistorySection(context, tokens),
                 ],
               ),
             ),
@@ -294,7 +291,10 @@ class ChordAnalyzerModal extends StatelessWidget {
               ),
               if (isRecognized)
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 3,
+                  ),
                   decoration: BoxDecoration(
                     color: tokens.elevatedSurface,
                     borderRadius: BorderRadius.circular(8),
@@ -372,7 +372,10 @@ class ChordAnalyzerModal extends StatelessWidget {
                   children: List<Widget>.generate(
                     chord.notes.length,
                     (i) => Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 7,
+                        vertical: 2,
+                      ),
                       decoration: BoxDecoration(
                         color: tokens.elevatedSurface,
                         borderRadius: BorderRadius.circular(6),
@@ -408,10 +411,7 @@ class ChordAnalyzerModal extends StatelessWidget {
                   ),
                   Text(
                     'Toca un acorde en tu instrumento (guitarra, piano o ensamble)',
-                    style: TextStyle(
-                      color: tokens.textMuted,
-                      fontSize: 12,
-                    ),
+                    style: TextStyle(color: tokens.textMuted, fontSize: 12),
                   ),
                 ],
               ),
@@ -553,17 +553,19 @@ class ChordAnalyzerModal extends StatelessWidget {
     }
 
     viewModel.telemetryListenable.addListener(onTelemetry);
-    HarmonicTutorModal.show(
-      context,
-      viewModel: tutorVm,
-      palette: viewModel.currentPalette,
-      isMicrophoneActive: () => viewModel.isRecording,
-      onToggleMicrophone: viewModel.toggleRecording,
-      microphoneListenable: viewModel,
-    ).whenComplete(() {
-      viewModel.telemetryListenable.removeListener(onTelemetry);
-      tutorVm.dispose();
-    });
+    unawaited(
+      HarmonicTutorModal.show(
+        context,
+        viewModel: tutorVm,
+        palette: viewModel.currentPalette,
+        isMicrophoneActive: () => viewModel.isRecording,
+        onToggleMicrophone: viewModel.toggleRecording,
+        microphoneListenable: viewModel,
+      ).whenComplete(() {
+        viewModel.telemetryListenable.removeListener(onTelemetry);
+        tutorVm.dispose();
+      }),
+    );
   }
 
   Widget _buildChordHistorySection(
@@ -577,9 +579,7 @@ class ChordAnalyzerModal extends StatelessWidget {
       decoration: BoxDecoration(
         color: tokens.panelBackground,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: tokens.borderHairline,
-        ),
+        border: Border.all(color: tokens.borderHairline),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -637,13 +637,14 @@ class ChordAnalyzerModal extends StatelessWidget {
                   final item = history[i];
                   return Container(
                     margin: const EdgeInsets.symmetric(horizontal: 4),
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 6,
+                    ),
                     decoration: BoxDecoration(
                       color: tokens.elevatedSurface,
                       borderRadius: BorderRadius.circular(8),
-                      border: Border.all(
-                        color: tokens.borderHairline,
-                      ),
+                      border: Border.all(color: tokens.borderHairline),
                     ),
                     child: Center(
                       child: Text(

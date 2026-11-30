@@ -27,7 +27,7 @@ class _MockPitchService extends IPitchDetectorService {
 
 class _MockMetronomeService implements IMetronomeService {
   @override
-  Function(int p1)? onSubTick;
+  void Function(int p1)? onSubTick;
 
   @override
   Future<void> start(int bpm, {int ticksPerMeasure = 16}) async {}
@@ -92,188 +92,190 @@ void main() {
     );
   }
 
-  group('US-HC-08: PracticeRecorderDock 1-Click Bridges & SongDecomposerModal Pitch Ingestion', () {
-    testWidgets(
-      'PracticeRecorderDock muestra AutoTune y A Partitura cuando hay toma grabada, abre VocalAutoTuneModal y convierte la toma en partitura',
-      (tester) async {
-        tester.view.physicalSize = const Size(1280, 900);
-        tester.view.devicePixelRatio = 1.0;
-        addTearDown(tester.view.resetPhysicalSize);
+  group(
+    'US-HC-08: PracticeRecorderDock 1-Click Bridges & SongDecomposerModal Pitch Ingestion',
+    () {
+      testWidgets(
+        'PracticeRecorderDock muestra AutoTune y A Partitura cuando hay toma grabada, abre VocalAutoTuneModal y convierte la toma en partitura',
+        (tester) async {
+          tester.view.physicalSize = const Size(1280, 900);
+          tester.view.devicePixelRatio = 1.0;
+          addTearDown(tester.view.resetPhysicalSize);
 
-        final pitchSamples = [
-          for (int i = 0; i < 12; i++)
-            TimedPitchSample(
-              timeMs: i * 50,
-              frequencyHz: 293.66,
-              centsDeviation: 0.0,
-              targetNoteName: 'Re4',
-            ),
-          for (int i = 12; i < 24; i++)
-            TimedPitchSample(
-              timeMs: i * 50,
-              frequencyHz: 440.0,
-              centsDeviation: 0.0,
-              targetNoteName: 'La4',
-            ),
-        ];
+          final pitchSamples = [
+            for (int i = 0; i < 12; i++)
+              TimedPitchSample(
+                timeMs: i * 50,
+                frequencyHz: 293.66,
+                centsDeviation: 0.0,
+                targetNoteName: 'Re4',
+              ),
+            for (int i = 12; i < 24; i++)
+              TimedPitchSample(
+                timeMs: i * 50,
+                frequencyHz: 440.0,
+                centsDeviation: 0.0,
+                targetNoteName: 'La4',
+              ),
+          ];
 
-        final viewModel = createViewModelWithTake(
-          songTitle: 'Escala Vocal US-HC-08',
-          pitchTrack: pitchSamples,
-        );
-        addTearDown(viewModel.dispose);
+          final viewModel = createViewModelWithTake(
+            songTitle: 'Escala Vocal US-HC-08',
+            pitchTrack: pitchSamples,
+          );
+          addTearDown(viewModel.dispose);
 
-        await viewModel.isInitialized;
-        expect(viewModel.recordingHistory, isNotEmpty);
-        final initialPackageId = viewModel.activePackage.id;
+          await viewModel.isInitialized;
+          expect(viewModel.recordingHistory, isNotEmpty);
+          final initialPackageId = viewModel.activePackage.id;
 
-        await tester.pumpWidget(
-          StudioThemeScope(
-            controller: StudioThemeController(),
-            child: ChangeNotifierProvider<TunerViewModel>.value(
-              value: viewModel,
-              child: const MaterialApp(
-                home: Scaffold(
-                  body: Center(
-                    child: PracticeRecorderDock(),
-                  ),
+          await tester.pumpWidget(
+            StudioThemeScope(
+              controller: StudioThemeController(),
+              child: ChangeNotifierProvider<TunerViewModel>.value(
+                value: viewModel,
+                child: const MaterialApp(
+                  home: Scaffold(body: Center(child: PracticeRecorderDock())),
                 ),
               ),
             ),
-          ),
-        );
-        await tester.pumpAndSettle();
+          );
+          await tester.pumpAndSettle();
 
-        final autoTuneBtn = find.byKey(const Key('btn_recorder_send_to_autotune'));
-        final transcribeBtn = find.byKey(const Key('btn_recorder_transcribe_to_score'));
+          final autoTuneBtn = find.byKey(
+            const Key('btn_recorder_send_to_autotune'),
+          );
+          final transcribeBtn = find.byKey(
+            const Key('btn_recorder_transcribe_to_score'),
+          );
 
-        expect(autoTuneBtn, findsOneWidget);
-        expect(transcribeBtn, findsOneWidget);
+          expect(autoTuneBtn, findsOneWidget);
+          expect(transcribeBtn, findsOneWidget);
 
-        // 1. Transcribir toma a partitura en 1 clic
-        await tester.tap(transcribeBtn);
-        await tester.pump();
+          // 1. Transcribir toma a partitura en 1 clic
+          await tester.tap(transcribeBtn);
+          await tester.pump();
 
-        expect(viewModel.activePackage.id, isNot(equals(initialPackageId)));
-        expect(viewModel.activePackage.title, contains('Toma Afinada'));
-        expect(find.byType(SnackBar), findsOneWidget);
-        expect(find.textContaining('Toma convertida a partitura'), findsOneWidget);
+          expect(viewModel.activePackage.id, isNot(equals(initialPackageId)));
+          expect(viewModel.activePackage.title, contains('Toma Afinada'));
+          expect(find.byType(SnackBar), findsOneWidget);
+          expect(
+            find.textContaining('Toma convertida a partitura'),
+            findsOneWidget,
+          );
 
-        // 2. Abrir VocalAutoTuneModal en 1 clic
-        await tester.tap(autoTuneBtn);
-        await tester.pumpAndSettle();
+          // 2. Abrir VocalAutoTuneModal en 1 clic
+          await tester.tap(autoTuneBtn);
+          await tester.pumpAndSettle();
 
-        expect(find.byType(VocalAutoTuneModal), findsOneWidget);
-        expect(find.byKey(const Key('vocal_autotune_modal')), findsOneWidget);
-      },
-    );
+          expect(find.byType(VocalAutoTuneModal), findsOneWidget);
+          expect(find.byKey(const Key('vocal_autotune_modal')), findsOneWidget);
+        },
+      );
 
-    testWidgets(
-      'SongDecomposerModal extrae notas reales de pitchTrack colapsando repeticiones al pulsar el chip Toma',
-      (tester) async {
-        tester.view.physicalSize = const Size(1280, 960);
-        tester.view.devicePixelRatio = 1.0;
-        addTearDown(tester.view.resetPhysicalSize);
+      testWidgets(
+        'SongDecomposerModal extrae notas reales de pitchTrack colapsando repeticiones al pulsar el chip Toma',
+        (tester) async {
+          tester.view.physicalSize = const Size(1280, 960);
+          tester.view.devicePixelRatio = 1.0;
+          addTearDown(tester.view.resetPhysicalSize);
 
-        final viewModel = createViewModelWithTake(
-          songTitle: 'Melodia Real Re-Fa#-La',
-          bpm: 96,
-          pitchTrack: const [
-            TimedPitchSample(
-              timeMs: 0,
-              frequencyHz: 293.66,
-              centsDeviation: 0.0,
-              targetNoteName: 'Re4',
+          final viewModel = createViewModelWithTake(
+            songTitle: 'Melodia Real Re-Fa#-La',
+            bpm: 96,
+            pitchTrack: const [
+              TimedPitchSample(
+                timeMs: 0,
+                frequencyHz: 293.66,
+                centsDeviation: 0.0,
+                targetNoteName: 'Re4',
+              ),
+              TimedPitchSample(
+                timeMs: 40,
+                frequencyHz: 293.66,
+                centsDeviation: 1.0,
+                targetNoteName: 'Re4',
+              ),
+              TimedPitchSample(
+                timeMs: 80,
+                frequencyHz: 0.0,
+                centsDeviation: 0.0,
+                targetNoteName: '--',
+                isSilent: true,
+              ),
+              TimedPitchSample(
+                timeMs: 120,
+                frequencyHz: 369.99,
+                centsDeviation: -2.0,
+                targetNoteName: 'Fa#4',
+              ),
+              TimedPitchSample(
+                timeMs: 160,
+                frequencyHz: 440.0,
+                centsDeviation: 0.5,
+                targetNoteName: 'La4',
+              ),
+              TimedPitchSample(
+                timeMs: 200,
+                frequencyHz: 440.0,
+                centsDeviation: 0.0,
+                targetNoteName: 'La4',
+              ),
+            ],
+          );
+          addTearDown(viewModel.dispose);
+
+          await viewModel.isInitialized;
+          expect(viewModel.recordingHistory, isNotEmpty);
+
+          await tester.pumpWidget(
+            MaterialApp(
+              home: Scaffold(body: SongDecomposerModal(viewModel: viewModel)),
             ),
-            TimedPitchSample(
-              timeMs: 40,
-              frequencyHz: 293.66,
-              centsDeviation: 1.0,
-              targetNoteName: 'Re4',
+          );
+          await tester.pumpAndSettle();
+
+          final takeChip = find.text('Toma: Melodia Real Re-Fa#-La');
+          expect(takeChip, findsOneWidget);
+
+          await tester.tap(takeChip);
+          await tester.pumpAndSettle();
+
+          expect(find.text('Re4 Fa#4 La4'), findsOneWidget);
+        },
+      );
+
+      testWidgets(
+        'SongDecomposerModal asigna secuencia base Do4 Re4 Mi4 Sol4 si la toma no tiene pitchTrack',
+        (tester) async {
+          tester.view.physicalSize = const Size(1280, 960);
+          tester.view.devicePixelRatio = 1.0;
+          addTearDown(tester.view.resetPhysicalSize);
+
+          final viewModel = createViewModelWithTake(
+            songTitle: 'Toma Sin Pitch',
+            pitchTrack: const [],
+          );
+          addTearDown(viewModel.dispose);
+
+          await viewModel.isInitialized;
+
+          await tester.pumpWidget(
+            MaterialApp(
+              home: Scaffold(body: SongDecomposerModal(viewModel: viewModel)),
             ),
-            TimedPitchSample(
-              timeMs: 80,
-              frequencyHz: 0.0,
-              centsDeviation: 0.0,
-              targetNoteName: '--',
-              isSilent: true,
-            ),
-            TimedPitchSample(
-              timeMs: 120,
-              frequencyHz: 369.99,
-              centsDeviation: -2.0,
-              targetNoteName: 'Fa#4',
-            ),
-            TimedPitchSample(
-              timeMs: 160,
-              frequencyHz: 440.0,
-              centsDeviation: 0.5,
-              targetNoteName: 'La4',
-            ),
-            TimedPitchSample(
-              timeMs: 200,
-              frequencyHz: 440.0,
-              centsDeviation: 0.0,
-              targetNoteName: 'La4',
-            ),
-          ],
-        );
-        addTearDown(viewModel.dispose);
+          );
+          await tester.pumpAndSettle();
 
-        await viewModel.isInitialized;
-        expect(viewModel.recordingHistory, isNotEmpty);
+          final takeChip = find.text('Toma: Toma Sin Pitch');
+          expect(takeChip, findsOneWidget);
 
-        await tester.pumpWidget(
-          MaterialApp(
-            home: Scaffold(
-              body: SongDecomposerModal(viewModel: viewModel),
-            ),
-          ),
-        );
-        await tester.pumpAndSettle();
+          await tester.tap(takeChip);
+          await tester.pumpAndSettle();
 
-        final takeChip = find.text('Toma: Melodia Real Re-Fa#-La');
-        expect(takeChip, findsOneWidget);
-
-        await tester.tap(takeChip);
-        await tester.pumpAndSettle();
-
-        expect(find.text('Re4 Fa#4 La4'), findsOneWidget);
-      },
-    );
-
-    testWidgets(
-      'SongDecomposerModal asigna secuencia base Do4 Re4 Mi4 Sol4 si la toma no tiene pitchTrack',
-      (tester) async {
-        tester.view.physicalSize = const Size(1280, 960);
-        tester.view.devicePixelRatio = 1.0;
-        addTearDown(tester.view.resetPhysicalSize);
-
-        final viewModel = createViewModelWithTake(
-          songTitle: 'Toma Sin Pitch',
-          pitchTrack: const [],
-        );
-        addTearDown(viewModel.dispose);
-
-        await viewModel.isInitialized;
-
-        await tester.pumpWidget(
-          MaterialApp(
-            home: Scaffold(
-              body: SongDecomposerModal(viewModel: viewModel),
-            ),
-          ),
-        );
-        await tester.pumpAndSettle();
-
-        final takeChip = find.text('Toma: Toma Sin Pitch');
-        expect(takeChip, findsOneWidget);
-
-        await tester.tap(takeChip);
-        await tester.pumpAndSettle();
-
-        expect(find.text('Do4 Re4 Mi4 Sol4'), findsOneWidget);
-      },
-    );
-  });
+          expect(find.text('Do4 Re4 Mi4 Sol4'), findsOneWidget);
+        },
+      );
+    },
+  );
 }

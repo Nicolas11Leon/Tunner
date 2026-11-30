@@ -27,7 +27,7 @@ class _FakePitchService extends IPitchDetectorService {
 
 class _FakeMetronomeService implements IMetronomeService {
   @override
-  Function(int)? onSubTick;
+  void Function(int)? onSubTick;
 
   @override
   Future<void> start(int bpm, {int ticksPerMeasure = 16}) async {}
@@ -123,7 +123,9 @@ void main() {
       recorderService: _FakeRecorderService(),
       playbackService: _FakePlaybackService(),
       persistenceService: _FakePersistenceService(),
-      audioSynthesizerService: AudioSynthesizerService(audioEngine: memoryEngine),
+      audioSynthesizerService: AudioSynthesizerService(
+        audioEngine: memoryEngine,
+      ),
       seedDefaults: true,
     );
   });
@@ -150,9 +152,7 @@ void main() {
           await tester.pumpWidget(
             ChangeNotifierProvider<TunerViewModel>.value(
               value: viewModel,
-              child: const MaterialApp(
-                home: MainAppShell(),
-              ),
+              child: const MaterialApp(home: MainAppShell()),
             ),
           );
           await tester.pump();
@@ -355,9 +355,7 @@ void main() {
           await tester.pumpWidget(
             ChangeNotifierProvider<TunerViewModel>.value(
               value: viewModel,
-              child: const MaterialApp(
-                home: MainAppShell(),
-              ),
+              child: const MaterialApp(home: MainAppShell()),
             ),
           );
           await tester.pump();

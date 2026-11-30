@@ -29,7 +29,7 @@ class _FakePitchService extends IPitchDetectorService {
 
 class _FakeMetronomeService implements IMetronomeService {
   @override
-  Function(int)? onSubTick;
+  void Function(int)? onSubTick;
   @override
   Future<void> start(int bpm, {int ticksPerMeasure = 16}) async {}
   @override
@@ -118,15 +118,30 @@ void main() {
       expect(StudioWorkspaceTabSpec.findById('nonexistent'), isNull);
     });
 
-    test('StudioWorkspaceTabBar.defaultTabs mirrors StudioWorkspaceTabSpec', () {
-      final tabItems = StudioWorkspaceTabBar.defaultTabs;
-      expect(tabItems.length, equals(StudioWorkspaceTabSpec.canonicalTabs.length));
-      for (int i = 0; i < tabItems.length; i++) {
-        expect(tabItems[i].index, equals(StudioWorkspaceTabSpec.canonicalTabs[i].index));
-        expect(tabItems[i].label, equals(StudioWorkspaceTabSpec.canonicalTabs[i].desktopLabel));
-        expect(tabItems[i].iconId, equals(StudioWorkspaceTabSpec.canonicalTabs[i].iconId));
-      }
-    });
+    test(
+      'StudioWorkspaceTabBar.defaultTabs mirrors StudioWorkspaceTabSpec',
+      () {
+        final tabItems = StudioWorkspaceTabBar.defaultTabs;
+        expect(
+          tabItems.length,
+          equals(StudioWorkspaceTabSpec.canonicalTabs.length),
+        );
+        for (int i = 0; i < tabItems.length; i++) {
+          expect(
+            tabItems[i].index,
+            equals(StudioWorkspaceTabSpec.canonicalTabs[i].index),
+          );
+          expect(
+            tabItems[i].label,
+            equals(StudioWorkspaceTabSpec.canonicalTabs[i].desktopLabel),
+          );
+          expect(
+            tabItems[i].iconId,
+            equals(StudioWorkspaceTabSpec.canonicalTabs[i].iconId),
+          );
+        }
+      },
+    );
   });
 
   group('US-7.2 & US-9.2 - MainAppShell CLI Theme Sync & Terminal Output', () {
@@ -166,9 +181,7 @@ void main() {
             controller: themeController,
             child: ChangeNotifierProvider<TunerViewModel>.value(
               value: viewModel,
-              child: const MaterialApp(
-                home: MainAppShell(),
-              ),
+              child: const MaterialApp(home: MainAppShell()),
             ),
           ),
         );
@@ -211,9 +224,7 @@ void main() {
             controller: themeController,
             child: ChangeNotifierProvider<TunerViewModel>.value(
               value: viewModel,
-              child: const MaterialApp(
-                home: MainAppShell(),
-              ),
+              child: const MaterialApp(home: MainAppShell()),
             ),
           ),
         );
@@ -262,12 +273,18 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        expect(find.byKey(const Key('dsl_catalog_templates_menu')), findsOneWidget);
+        expect(
+          find.byKey(const Key('dsl_catalog_templates_menu')),
+          findsOneWidget,
+        );
         await tester.tap(find.byKey(const Key('dsl_catalog_templates_menu')));
         await tester.pumpAndSettle();
 
         for (final template in TunnerDslTemplateCatalog.allTemplates) {
-          expect(find.byKey(Key('dsl_template_${template.id}')), findsOneWidget);
+          expect(
+            find.byKey(Key('dsl_template_${template.id}')),
+            findsOneWidget,
+          );
         }
 
         await tester.tap(find.byKey(const Key('dsl_template_ambient_chords')));
@@ -303,7 +320,10 @@ void main() {
         await tester.pump();
 
         final createDialog = tester.widget<Dialog>(find.byType(Dialog));
-        expect(createDialog.backgroundColor, equals(StudioDesignTokens.studioLight.panelBackground));
+        expect(
+          createDialog.backgroundColor,
+          equals(StudioDesignTokens.studioLight.panelBackground),
+        );
         expect(find.byType(StudioIcon), findsWidgets);
 
         final channel = StudioChannelBus(
@@ -328,7 +348,10 @@ void main() {
         await tester.pump();
 
         final renameDialog = tester.widget<Dialog>(find.byType(Dialog));
-        expect(renameDialog.backgroundColor, equals(StudioDesignTokens.studioLight.panelBackground));
+        expect(
+          renameDialog.backgroundColor,
+          equals(StudioDesignTokens.studioLight.panelBackground),
+        );
         expect(find.byType(StudioIcon), findsWidgets);
       },
     );
@@ -359,7 +382,10 @@ void main() {
         );
         await tester.pump();
 
-        expect(find.byType(StudioIcon), findsNWidgets(WorkspaceType.values.length));
+        expect(
+          find.byType(StudioIcon),
+          findsNWidgets(WorkspaceType.values.length),
+        );
         await tester.tap(find.byKey(const Key('workspace_tab_production')));
         await tester.pump();
         expect(selected, equals(WorkspaceType.production));

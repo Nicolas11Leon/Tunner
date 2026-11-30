@@ -6,6 +6,9 @@
 *.so
 *.dylib
 *.dll
+/libtunner_dsp.so
+/libtunner_dsp.dylib
+/tunner_dsp.dll
 .DS_Store
 .atom/
 .build/
@@ -34,7 +37,7 @@ migrate_working_dir/
 .pub-cache/
 .pub/
 /build/
-/coverage/
+coverage/
 
 # Symbolication related
 app.*.symbols

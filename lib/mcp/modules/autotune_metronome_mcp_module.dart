@@ -405,14 +405,14 @@ class AutotuneMetronomeMcpModule implements IMcpFeatureModule {
     Map<String, dynamic> args,
   ) async {
     final inputWavPath = _requireString(args, 'inputWavPath');
-    final inputFile = _resolveWorkspaceFile(inputWavPath);
+    final inputFile = facade.pathGuard.resolveFile(inputWavPath);
     if (!await inputFile.exists()) {
       throw McpException.fileNotFound('Input WAV file not found: $inputWavPath');
     }
 
     final rawOutputPath = _optionalString(args, 'outputWavPath') ??
         _deriveAutotunedOutputPath(inputWavPath);
-    final outputFile = _resolveWorkspaceFile(rawOutputPath);
+    final outputFile = facade.pathGuard.resolveFile(rawOutputPath);
 
     final config = _buildAutoTuneConfig(args);
     final windowSize = (_optionalInt(args, 'windowSize') ?? 4096).clamp(256, 16384);
@@ -494,7 +494,7 @@ class AutotuneMetronomeMcpModule implements IMcpFeatureModule {
     Map<String, dynamic> args,
   ) async {
     final inputWavPath = _requireString(args, 'inputWavPath');
-    final inputFile = _resolveWorkspaceFile(inputWavPath);
+    final inputFile = facade.pathGuard.resolveFile(inputWavPath);
     if (!await inputFile.exists()) {
       throw McpException.fileNotFound('Input WAV file not found: $inputWavPath');
     }
@@ -610,7 +610,7 @@ class AutotuneMetronomeMcpModule implements IMcpFeatureModule {
       sampleRate: sampleRate,
     );
 
-    final outFile = _resolveWorkspaceFile(outputPath);
+    final outFile = facade.pathGuard.resolveFile(outputPath);
     await _writeBytesEnsuringParent(outFile, result.wavBytes);
 
     return McpToolResult.json({
@@ -707,43 +707,6 @@ class AutotuneMetronomeMcpModule implements IMcpFeatureModule {
     throw McpException.invalidParams(
       'Invalid scaleType "$raw". Expected chromatic, major, naturalMinor, harmonicMinor, majorPentatonic, minorPentatonic, or blues.',
     );
-  }
-
-  File _resolveWorkspaceFile(String rawPath) {
-    final trimmed = rawPath.trim();
-    if (trimmed.isEmpty || trimmed.contains('\x00')) {
-      throw McpException.securityViolation('Invalid or empty file path.');
-    }
-
-    final rootPath = _normalizeAbsolutePath(facade.workspaceDirectory.absolute.path);
-    final candidateRaw = _isAbsolutePath(trimmed)
-        ? trimmed
-        : '$rootPath${Platform.pathSeparator}$trimmed';
-    final resolvedPath = _normalizeAbsolutePath(candidateRaw);
-
-    final prefix = rootPath.endsWith(Platform.pathSeparator)
-        ? rootPath
-        : '$rootPath${Platform.pathSeparator}';
-    if (resolvedPath != rootPath && !resolvedPath.startsWith(prefix)) {
-      throw McpException.securityViolation(
-        'Path traversal violation: "$rawPath" escapes workspace directory.',
-      );
-    }
-    return File(resolvedPath);
-  }
-
-  static bool _isAbsolutePath(String p) {
-    if (p.startsWith('/') || p.startsWith('\\')) return true;
-    return p.length >= 2 && p[1] == ':';
-  }
-
-  static String _normalizeAbsolutePath(String path) {
-    final uri = Uri.file(path, windows: Platform.isWindows).normalizePath();
-    var normalized = uri.toFilePath(windows: Platform.isWindows);
-    if (normalized.length > 1 && normalized.endsWith(Platform.pathSeparator)) {
-      normalized = normalized.substring(0, normalized.length - 1);
-    }
-    return normalized;
   }
 
   static Future<void> _writeBytesEnsuringParent(

@@ -19,11 +19,11 @@ class StudioMasterCaptureService implements IStudioMasterCaptureService {
 
   final Stopwatch _stopwatch = Stopwatch();
   Timer? _durationTicker;
-  final StreamController<Duration> _durationController = StreamController<Duration>.broadcast();
+  final StreamController<Duration> _durationController =
+      StreamController<Duration>.broadcast();
 
-  StudioMasterCaptureService({
-    IStudioLogger logger = const NoOpStudioLogger(),
-  }) : _logger = logger;
+  StudioMasterCaptureService({IStudioLogger logger = const NoOpStudioLogger()})
+    : _logger = logger;
 
   @override
   bool get isCapturing => _isCapturing;
@@ -58,7 +58,11 @@ class StudioMasterCaptureService implements IStudioMasterCaptureService {
     _randomAccessFile = await file.open(mode: FileMode.write);
 
     // Escribir cabecera WAV provisional de 44 bytes con tamaño 0
-    final dummyHeader = _buildWavHeader(dataSizeBytes: 0, sampleRate: _sampleRate, channels: _channels);
+    final dummyHeader = _buildWavHeader(
+      dataSizeBytes: 0,
+      sampleRate: _sampleRate,
+      channels: _channels,
+    );
     await _randomAccessFile!.writeFrom(dummyHeader);
 
     _isCapturing = true;
@@ -174,8 +178,8 @@ class StudioMasterCaptureService implements IStudioMasterCaptureService {
     header.setUint32(4, totalChunkSize, Endian.little);
 
     // 8..11: "WAVE"
-    header.setUint8(8, 0x57);  // 'W'
-    header.setUint8(9, 0x41);  // 'A'
+    header.setUint8(8, 0x57); // 'W'
+    header.setUint8(9, 0x41); // 'A'
     header.setUint8(10, 0x56); // 'V'
     header.setUint8(11, 0x45); // 'E'
 
@@ -221,7 +225,7 @@ class StudioMasterCaptureService implements IStudioMasterCaptureService {
   @override
   void dispose() {
     _durationTicker?.cancel();
-    _durationController.close();
+    unawaited(_durationController.close());
     if (_randomAccessFile != null) {
       try {
         _randomAccessFile?.closeSync();

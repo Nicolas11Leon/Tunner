@@ -519,7 +519,7 @@ class CoreAudioMcpModule implements IMcpFeatureModule {
           final action = _requireNonEmptyString(args, 'action').toLowerCase();
           if (action == 'start') {
             final rawDest = _requireNonEmptyString(args, 'destinationPath');
-            final safeDest = _resolveWorkspacePath(rawDest);
+            final safeDest = facade.pathGuard.resolvePath(rawDest);
             await _matrixService.startMasterRecording(safeDest);
             final data = {
               'isMasterRecording': _matrixService.matrix.isMasterRecording,
@@ -844,9 +844,9 @@ class CoreAudioMcpModule implements IMcpFeatureModule {
             _requireRange(syntheticRt60, 0.05, 10.0, 'syntheticRt60');
           }
 
-          final inputAbs = _resolveWorkspacePath(inputRel);
-          final outputAbs = _resolveWorkspacePath(outputRel);
-          final irAbs = irRel != null ? _resolveWorkspacePath(irRel) : null;
+          final inputAbs = facade.pathGuard.resolvePath(inputRel);
+          final outputAbs = facade.pathGuard.resolvePath(outputRel);
+          final irAbs = irRel != null ? facade.pathGuard.resolvePath(irRel) : null;
 
           final inputFile = File(inputAbs);
           if (!await inputFile.exists()) {
@@ -1330,66 +1330,6 @@ class CoreAudioMcpModule implements IMcpFeatureModule {
         normalize: normalize,
       ),
     );
-  }
-
-  String _resolveWorkspacePath(String rawPath) {
-    final normalized = rawPath.replaceAll('\\', '/').trim();
-    if (normalized.isEmpty) {
-      throw const McpException.invalidParams('Path must not be empty.');
-    }
-    if (normalized.contains('\x00') ||
-        RegExp(r'^[A-Za-z]:').hasMatch(normalized)) {
-      throw McpException.securityViolation(
-        'Path violates workspace sandbox: $rawPath',
-      );
-    }
-
-    var clean = normalized;
-    while (clean.startsWith('/')) {
-      clean = clean.substring(1);
-    }
-    final segments = clean.split('/');
-    for (final seg in segments) {
-      if (seg == '..' || seg == '.') {
-        throw McpException.securityViolation(
-          'Path traversal sequence rejected: $rawPath',
-        );
-      }
-    }
-    final joinedRel = segments.where((s) => s.isNotEmpty).join('/');
-    if (joinedRel.isEmpty) {
-      throw const McpException.securityViolation(
-        'Operating directly on workspace root is not allowed.',
-      );
-    }
-
-    final rootDir = facade.workspaceDirectory;
-    if (!rootDir.existsSync()) {
-      rootDir.createSync(recursive: true);
-    }
-    final canonicalRoot = rootDir.resolveSymbolicLinksSync();
-    final candidatePath =
-        '$canonicalRoot${Platform.pathSeparator}${joinedRel.replaceAll('/', Platform.pathSeparator)}';
-
-    var probe = Directory(candidatePath);
-    final trailing = <String>[];
-    while (!probe.existsSync() && probe.parent.path != probe.path) {
-      trailing.add(probe.path.split(Platform.pathSeparator).last);
-      probe = probe.parent;
-    }
-    final canonicalBase = probe.existsSync()
-        ? probe.resolveSymbolicLinksSync()
-        : probe.absolute.path;
-    final canonicalTarget = trailing.isEmpty
-        ? canonicalBase
-        : '$canonicalBase${Platform.pathSeparator}${trailing.reversed.join(Platform.pathSeparator)}';
-
-    if (!canonicalTarget.startsWith('$canonicalRoot${Platform.pathSeparator}')) {
-      throw McpException.securityViolation(
-        'Resolved path escapes workspace sandbox: $rawPath',
-      );
-    }
-    return canonicalTarget;
   }
 
   _DecodedWav _decodePcm16Wav(Uint8List bytes, String label) {

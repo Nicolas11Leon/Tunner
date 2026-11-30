@@ -65,12 +65,16 @@ class MemoryStudioAudioInputEngine implements IStudioAudioInputEngine {
   Future<void> setInputDevice(String deviceId) async {
     _currentDevice = _devices.firstWhere(
       (d) => d.id == deviceId,
-      orElse: () => AudioDeviceEntity(id: deviceId, label: 'Custom Device $deviceId'),
+      orElse: () =>
+          AudioDeviceEntity(id: deviceId, label: 'Custom Device $deviceId'),
     );
   }
 
   @override
-  Future<void> startCapture({int sampleRate = 44100, int bufferSize = 1024}) async {
+  Future<void> startCapture({
+    int sampleRate = 44100,
+    int bufferSize = 1024,
+  }) async {
     _isCapturing = true;
     _generatorTimer?.cancel();
 
@@ -125,9 +129,9 @@ class MemoryStudioAudioInputEngine implements IStudioAudioInputEngine {
 
   @override
   void dispose() {
-    stopCapture();
-    _pcmFrameController.close();
-    _rmsDbController.close();
-    _peakDbController.close();
+    unawaited(stopCapture());
+    unawaited(_pcmFrameController.close());
+    unawaited(_rmsDbController.close());
+    unawaited(_peakDbController.close());
   }
 }

@@ -1,3 +1,5 @@
+import 'dart:async';
+import 'dart:io';
 import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tunner/app/studio_composition_root.dart';
@@ -11,9 +13,7 @@ import 'package:tunner/core/file_system/domain/i_platform_file_gateway.dart';
 class _FakePlatformFileGateway implements IPlatformFileGateway {
   final PlatformPickedFile? fileToReturn;
 
-  const _FakePlatformFileGateway({
-    this.fileToReturn,
-  });
+  const _FakePlatformFileGateway({this.fileToReturn});
 
   @override
   Future<String> getDocumentsDirectoryPath() async => '/tmp/tunner_test_docs';
@@ -22,11 +22,27 @@ class _FakePlatformFileGateway implements IPlatformFileGateway {
   Future<String> getTemporaryDirectoryPath() async => '/tmp/tunner_test_temp';
 
   @override
-  Future<String> saveExportedBytes(String fileName, Uint8List bytes) async => '/tmp/$fileName';
+  Future<String> saveExportedBytes(String fileName, Uint8List bytes) async =>
+      '/tmp/$fileName';
 
   @override
-  Future<PlatformPickedFile?> pickFile({List<String>? allowedExtensions}) async {
+  Future<PlatformPickedFile?> pickFile({
+    List<String>? allowedExtensions,
+  }) async {
     return fileToReturn;
+  }
+}
+
+Future<void> _deleteDirectoryWithRetry(Directory dir) async {
+  for (var attempt = 0; attempt < 6; attempt++) {
+    if (!dir.existsSync()) return;
+    try {
+      dir.deleteSync(recursive: true);
+      return;
+    } on FileSystemException {
+      if (attempt == 5) return;
+      await Future<void>.delayed(const Duration(milliseconds: 40));
+    }
   }
 }
 
@@ -34,16 +50,27 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   group('StudioCompositionRoot & Isolated Services Tests (Ola 3)', () {
-    test('StudioCompositionRoot wires shared audioMatrixService and IPlatformFileGateway into TunerViewModel', () {
-      const fakeGateway = _FakePlatformFileGateway();
-      final root = StudioCompositionRoot.create(platformFileGateway: fakeGateway);
-      final vm = root.createTunerViewModel(seedDefaults: false);
+    test(
+      'StudioCompositionRoot wires shared audioMatrixService and IPlatformFileGateway into TunerViewModel',
+      () {
+        final tempDir = Directory.systemTemp.createTempSync(
+          'tunner_comp_root_a_',
+        );
+        addTearDown(() => _deleteDirectoryWithRetry(tempDir));
+        const fakeGateway = _FakePlatformFileGateway();
+        final root = StudioCompositionRoot.create(
+          platformFileGateway: fakeGateway,
+          rootDirectoryProvider: () async => tempDir,
+          disablePlatformPlugins: true,
+        );
+        final vm = root.createTunerViewModel(seedDefaults: false);
 
-      expect(vm.audioDeviceMatrixService, same(root.audioMatrixService));
+        expect(vm.audioDeviceMatrixService, same(root.audioMatrixService));
 
-      vm.dispose();
-      root.dispose();
-    });
+        vm.dispose();
+        root.dispose();
+      },
+    );
 
     test('Isolated constructors prevent state leakage between instances', () {
       final patchA = StudioPatchbayRoutingService.isolated();
@@ -72,31 +99,43 @@ void main() {
       patchB.dispose();
       fsA.dispose();
       fsB.dispose();
-      engA.dispose();
-      engB.dispose();
+      unawaited(engA.dispose());
+      unawaited(engB.dispose());
     });
 
-    test('TunerViewModel delegates importScoreFromFilePicker to injected IPlatformFileGateway', () async {
-      const sampleXml = '''<?xml version="1.0" encoding="UTF-8"?>
+    test(
+      'TunerViewModel delegates importScoreFromFilePicker to injected IPlatformFileGateway',
+      () async {
+        const sampleXml = '''<?xml version="1.0" encoding="UTF-8"?>
 <score-partwise version="3.1">
   <part-list><score-part id="P1"><part-name>Flute</part-name></score-part></part-list>
   <part id="P1"><measure number="1"><note><pitch><step>C</step><octave>4</octave></pitch><duration>4</duration><type>whole</type></note></measure></part>
 </score-partwise>''';
 
-      final fakeGateway = _FakePlatformFileGateway(
-        fileToReturn: PlatformPickedFile(
-          name: 'isolated_score.musicxml',
-          bytes: Uint8List.fromList(sampleXml.codeUnits),
-        ),
-      );
-      final root = StudioCompositionRoot.create(platformFileGateway: fakeGateway);
-      final vm = root.createTunerViewModel(seedDefaults: false);
+        final fakeGateway = _FakePlatformFileGateway(
+          fileToReturn: PlatformPickedFile(
+            name: 'isolated_score.musicxml',
+            bytes: Uint8List.fromList(sampleXml.codeUnits),
+          ),
+        );
+        final tempDir = Directory.systemTemp.createTempSync(
+          'tunner_comp_root_b_',
+        );
+        addTearDown(() => _deleteDirectoryWithRetry(tempDir));
+        final root = StudioCompositionRoot.create(
+          platformFileGateway: fakeGateway,
+          rootDirectoryProvider: () async => tempDir,
+          disablePlatformPlugins: true,
+        );
+        final vm = root.createTunerViewModel(seedDefaults: false);
 
-      final parsed = await vm.importScoreFromFilePicker();
-      expect(parsed, isNotNull);
+        final parsed = await vm.importScoreFromFilePicker();
+        expect(parsed, isNotNull);
 
-      vm.dispose();
-      root.dispose();
-    });
+        vm.dispose();
+        root.dispose();
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      },
+    );
   });
 }

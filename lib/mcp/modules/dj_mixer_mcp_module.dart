@@ -584,7 +584,7 @@ class DjMixerMcpModule implements IMcpFeatureModule {
     final deckId = _optionalDeckId(args, 'deck_id') ?? 'A';
     final buckets = _optionalInt(args, 'waveform_buckets')?.clamp(8, 512) ?? 64;
 
-    final resolvedPath = _resolveWorkspacePath(rawPath);
+    final resolvedPath = facade.pathGuard.resolvePath(rawPath);
     final file = File(resolvedPath);
     if (!file.existsSync()) {
       throw McpException.fileNotFound('WAV file not found: $rawPath');
@@ -645,7 +645,7 @@ class DjMixerMcpModule implements IMcpFeatureModule {
     final artist = _optionalString(args, 'artist');
     final autoAnalyze = _optionalBool(args, 'auto_analyze') ?? true;
 
-    final resolvedPath = _resolveWorkspacePath(rawPath);
+    final resolvedPath = facade.pathGuard.resolvePath(rawPath);
     final file = File(resolvedPath);
     if (!file.existsSync()) {
       throw McpException.fileNotFound('WAV file not found: $rawPath');
@@ -815,12 +815,12 @@ class DjMixerMcpModule implements IMcpFeatureModule {
     Map<String, dynamic> args,
   ) async {
     final rawOutputPath = _requireNonEmptyString(args, 'output_path');
-    final outputPath = _resolveWorkspacePath(rawOutputPath);
+    final outputPath = facade.pathGuard.resolvePath(rawOutputPath);
 
     Uint8List? deckABytes;
     final rawDeckAPath = _optionalString(args, 'deck_a_path');
     if (rawDeckAPath != null) {
-      final pathA = _resolveWorkspacePath(rawDeckAPath);
+      final pathA = facade.pathGuard.resolvePath(rawDeckAPath);
       final fileA = File(pathA);
       if (!fileA.existsSync()) {
         throw McpException.fileNotFound('Deck A WAV file not found: $rawDeckAPath');
@@ -831,7 +831,7 @@ class DjMixerMcpModule implements IMcpFeatureModule {
     Uint8List? deckBBytes;
     final rawDeckBPath = _optionalString(args, 'deck_b_path');
     if (rawDeckBPath != null) {
-      final pathB = _resolveWorkspacePath(rawDeckBPath);
+      final pathB = facade.pathGuard.resolvePath(rawDeckBPath);
       final fileB = File(pathB);
       if (!fileB.existsSync()) {
         throw McpException.fileNotFound('Deck B WAV file not found: $rawDeckBPath');
@@ -882,8 +882,8 @@ class DjMixerMcpModule implements IMcpFeatureModule {
     final rawOutputPath = _requireNonEmptyString(args, 'output_path');
     final preset = _requireNonEmptyString(args, 'preset').toLowerCase();
 
-    final inputPath = _resolveWorkspacePath(rawInputPath);
-    final outputPath = _resolveWorkspacePath(rawOutputPath);
+    final inputPath = facade.pathGuard.resolvePath(rawInputPath);
+    final outputPath = facade.pathGuard.resolvePath(rawOutputPath);
 
     final inFile = File(inputPath);
     if (!inFile.existsSync()) {
@@ -1010,7 +1010,7 @@ class DjMixerMcpModule implements IMcpFeatureModule {
     }
 
     final rawOutputPath = _requireNonEmptyString(args, 'output_path');
-    final outputPath = _resolveWorkspacePath(rawOutputPath);
+    final outputPath = facade.pathGuard.resolvePath(rawOutputPath);
     final sampleRate = _optionalInt(args, 'sample_rate') ?? 44100;
     final masterGain = _optionalDouble(args, 'master_gain') ?? 1.0;
 
@@ -1025,7 +1025,7 @@ class DjMixerMcpModule implements IMcpFeatureModule {
       }
       final trackId = _requireNonEmptyString(entry, 'track_id');
       final rawFilePath = _requireNonEmptyString(entry, 'file_path');
-      final resolvedPath = _resolveWorkspacePath(rawFilePath);
+      final resolvedPath = facade.pathGuard.resolvePath(rawFilePath);
 
       final file = File(resolvedPath);
       if (!file.existsSync()) {
@@ -1108,62 +1108,6 @@ class DjMixerMcpModule implements IMcpFeatureModule {
       'metronomeTrack': trackJson(console.metronomeTrack),
       'stems': console.stems.map(trackJson).toList(growable: false),
     };
-  }
-
-  String _resolveWorkspacePath(String rawPath) {
-    final trimmed = rawPath.trim();
-    if (trimmed.isEmpty) {
-      throw const McpException.invalidParams('Path must not be empty.');
-    }
-    if (trimmed.contains('\x00')) {
-      throw McpException.securityViolation(
-        'Null byte rejected in path: $rawPath',
-      );
-    }
-
-    final normalized = trimmed.replaceAll('\\', '/');
-    for (final segment in normalized.split('/')) {
-      if (segment == '..') {
-        throw McpException.securityViolation(
-          'Path traversal sequence rejected: $rawPath',
-        );
-      }
-    }
-
-    final rootDir = facade.workspaceDirectory;
-    if (!rootDir.existsSync()) {
-      rootDir.createSync(recursive: true);
-    }
-    final canonicalRoot = rootDir.resolveSymbolicLinksSync();
-
-    final bool isAbsolute =
-        normalized.startsWith('/') || RegExp(r'^[A-Za-z]:').hasMatch(normalized);
-    final String candidatePath = isAbsolute
-        ? trimmed
-        : '$canonicalRoot${Platform.pathSeparator}${normalized.replaceAll('/', Platform.pathSeparator)}';
-
-    var probe = Directory(candidatePath);
-    final trailing = <String>[];
-    while (!probe.existsSync() && probe.parent.path != probe.path) {
-      trailing.add(probe.path.split(Platform.pathSeparator).last);
-      probe = probe.parent;
-    }
-    final canonicalBase = probe.existsSync()
-        ? probe.resolveSymbolicLinksSync()
-        : probe.absolute.path;
-    final canonicalTarget = trailing.isEmpty
-        ? canonicalBase
-        : '$canonicalBase${Platform.pathSeparator}${trailing.reversed.join(Platform.pathSeparator)}';
-
-    final rootPrefix = canonicalRoot.endsWith(Platform.pathSeparator)
-        ? canonicalRoot
-        : '$canonicalRoot${Platform.pathSeparator}';
-    if (!canonicalTarget.startsWith(rootPrefix)) {
-      throw McpException.securityViolation(
-        'Resolved path escapes workspace sandbox: $rawPath',
-      );
-    }
-    return canonicalTarget;
   }
 
   static CrossfaderCurve _parseCrossfaderCurve(String raw) {

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tunner/core/file_system/domain/i_studio_workspace_file_system.dart';
@@ -46,10 +48,7 @@ class _FakeSongPackage implements SongPackage {
   @override
   final List<AudioTrack> tracks;
 
-  _FakeSongPackage({
-    required this.title,
-    required this.tracks,
-  });
+  _FakeSongPackage({required this.title, required this.tracks});
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -62,10 +61,7 @@ class _FakeParsedScoreResult implements ParsedScoreResult {
   @override
   final int totalMeasures;
 
-  _FakeParsedScoreResult({
-    required this.package,
-    required this.totalMeasures,
-  });
+  _FakeParsedScoreResult({required this.package, required this.totalMeasures});
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -146,11 +142,13 @@ void main() {
                   return Center(
                     child: ElevatedButton(
                       onPressed: () {
-                        StudioAssetsModals.showImportScoreDialog(
-                          context: context,
-                          viewModel: fakeViewModel,
-                          onNavigateToTab: (tab) => navigatedTab = tab,
-                          onScoreImported: (pkg) => importedPackage = pkg,
+                        unawaited(
+                          StudioAssetsModals.showImportScoreDialog(
+                            context: context,
+                            viewModel: fakeViewModel,
+                            onNavigateToTab: (tab) => navigatedTab = tab,
+                            onScoreImported: (pkg) => importedPackage = pkg,
+                          ),
                         );
                       },
                       child: const Text('Importar'),
@@ -192,11 +190,13 @@ void main() {
                   return Center(
                     child: ElevatedButton(
                       onPressed: () {
-                        StudioAssetsModals.showImportScoreDialog(
-                          context: context,
-                          viewModel: fakeViewModel,
-                          onNavigateToTab: (tab) => navigatedTab = tab,
-                          onScoreImported: (pkg) => importedPackage = pkg,
+                        unawaited(
+                          StudioAssetsModals.showImportScoreDialog(
+                            context: context,
+                            viewModel: fakeViewModel,
+                            onNavigateToTab: (tab) => navigatedTab = tab,
+                            onScoreImported: (pkg) => importedPackage = pkg,
+                          ),
                         );
                       },
                       child: const Text('Importar'),

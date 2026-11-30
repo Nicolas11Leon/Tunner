@@ -41,16 +41,18 @@ class StudioMasterClockService
   static const int _maxTapSamples = 5;
   static const Duration _tapTimeout = Duration(milliseconds: 3200);
 
-  final StreamController<int> _beatStreamController = StreamController<int>.broadcast();
-  final StreamController<bool> _downbeatStreamController = StreamController<bool>.broadcast();
+  final StreamController<int> _beatStreamController =
+      StreamController<int>.broadcast();
+  final StreamController<bool> _downbeatStreamController =
+      StreamController<bool>.broadcast();
 
   StudioMasterClockService({
     double initialBpm = 120.0,
     int initialMeterNumerator = 4,
     int initialMeterDenominator = 4,
-  })  : _bpm = initialBpm.clamp(20.0, 300.0),
-        _meterNumerator = initialMeterNumerator.clamp(1, 16),
-        _meterDenominator = initialMeterDenominator.clamp(1, 16);
+  }) : _bpm = initialBpm.clamp(20.0, 300.0),
+       _meterNumerator = initialMeterNumerator.clamp(1, 16),
+       _meterDenominator = initialMeterDenominator.clamp(1, 16);
 
   @override
   double get bpm => _bpm;
@@ -182,7 +184,8 @@ class StudioMasterClockService
   void registerTap() {
     final now = DateTime.now();
 
-    if (_tapHistory.isNotEmpty && now.difference(_tapHistory.last) > _tapTimeout) {
+    if (_tapHistory.isNotEmpty &&
+        now.difference(_tapHistory.last) > _tapTimeout) {
       _tapHistory.clear();
     }
 
@@ -194,7 +197,9 @@ class StudioMasterClockService
     if (_tapHistory.length >= 2) {
       double totalDeltaMs = 0.0;
       for (int i = 1; i < _tapHistory.length; i++) {
-        totalDeltaMs += _tapHistory[i].difference(_tapHistory[i - 1]).inMilliseconds;
+        totalDeltaMs += _tapHistory[i]
+            .difference(_tapHistory[i - 1])
+            .inMilliseconds;
       }
       final avgDeltaMs = totalDeltaMs / (_tapHistory.length - 1);
       if (avgDeltaMs >= 200.0 && avgDeltaMs <= 3000.0) {
@@ -231,8 +236,13 @@ class StudioMasterClockService
 
       final double fractionalBeat = _currentTotalBeats();
       final double remainingBeats = (totalBeats + 1.0) - fractionalBeat;
-      final int waitMicros = (remainingBeats * (60000000.0 / _bpm)).round().clamp(1000, 3000000);
-      _tickerTimer = Timer(Duration(microseconds: waitMicros), scheduleNextBeat);
+      final int waitMicros = (remainingBeats * (60000000.0 / _bpm))
+          .round()
+          .clamp(1000, 3000000);
+      _tickerTimer = Timer(
+        Duration(microseconds: waitMicros),
+        scheduleNextBeat,
+      );
     }
 
     scheduleNextBeat();
@@ -245,8 +255,8 @@ class StudioMasterClockService
     _tickerTimer?.cancel();
     _tickerTimer = null;
     _stopwatch.stop();
-    _beatStreamController.close();
-    _downbeatStreamController.close();
+    unawaited(_beatStreamController.close());
+    unawaited(_downbeatStreamController.close());
     super.dispose();
   }
 }

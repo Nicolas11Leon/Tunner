@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../../core/theme/tunner_theme.dart';
@@ -15,12 +17,17 @@ class DjKeymapEditorModal extends StatefulWidget {
     required this.palette,
   });
 
-  static Future<void> show(BuildContext context, DjConsoleViewModel viewModel, TunnerThemePalette palette) {
+  static Future<void> show(
+    BuildContext context,
+    DjConsoleViewModel viewModel,
+    TunnerThemePalette palette,
+  ) {
     return showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (ctx) => DjKeymapEditorModal(viewModel: viewModel, palette: palette),
+      builder: (ctx) =>
+          DjKeymapEditorModal(viewModel: viewModel, palette: palette),
     );
   }
 
@@ -54,7 +61,9 @@ class _DjKeymapEditorModalState extends State<DjKeymapEditorModal> {
       decoration: BoxDecoration(
         color: palette.scaffoldBackground,
         borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
-        border: Border.all(color: palette.staffLinesColor.withValues(alpha: 0.25)),
+        border: Border.all(
+          color: palette.staffLinesColor.withValues(alpha: 0.25),
+        ),
       ),
       child: Column(
         children: [
@@ -79,7 +88,10 @@ class _DjKeymapEditorModalState extends State<DjKeymapEditorModal> {
                       ),
                       Text(
                         'Personaliza atajos para tocar tu mezcla sin consola fisica',
-                        style: TextStyle(color: palette.textMutedColor, fontSize: 11),
+                        style: TextStyle(
+                          color: palette.textMutedColor,
+                          fontSize: 11,
+                        ),
                       ),
                     ],
                   ),
@@ -87,12 +99,17 @@ class _DjKeymapEditorModalState extends State<DjKeymapEditorModal> {
                 TextButton.icon(
                   key: const Key('reset_keymap_btn'),
                   onPressed: () {
-                    widget.viewModel.resetKeymapToDefault();
+                    unawaited(widget.viewModel.resetKeymapToDefault());
                     setState(() {});
                   },
                   icon: const Icon(Icons.restore, size: 16),
-                  label: const Text('Restablecer', style: TextStyle(fontSize: 12)),
-                  style: TextButton.styleFrom(foregroundColor: palette.secondaryAccent),
+                  label: const Text(
+                    'Restablecer',
+                    style: TextStyle(fontSize: 12),
+                  ),
+                  style: TextButton.styleFrom(
+                    foregroundColor: palette.secondaryAccent,
+                  ),
                 ),
                 IconButton(
                   icon: Icon(Icons.close, color: palette.textColor),
@@ -101,7 +118,10 @@ class _DjKeymapEditorModalState extends State<DjKeymapEditorModal> {
               ],
             ),
           ),
-          Divider(height: 1, color: palette.staffLinesColor.withValues(alpha: 0.2)),
+          Divider(
+            height: 1,
+            color: palette.staffLinesColor.withValues(alpha: 0.2),
+          ),
 
           // Category Chips
           SingleChildScrollView(
@@ -113,7 +133,13 @@ class _DjKeymapEditorModalState extends State<DjKeymapEditorModal> {
                 return Padding(
                   padding: const EdgeInsets.only(right: 8),
                   child: ChoiceChip(
-                    label: Text(cat, style: TextStyle(fontSize: 12, color: isSelected ? Colors.black : palette.textColor)),
+                    label: Text(
+                      cat,
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: isSelected ? Colors.black : palette.textColor,
+                      ),
+                    ),
                     selected: isSelected,
                     selectedColor: palette.primaryAccent,
                     backgroundColor: palette.cardBackground,
@@ -140,10 +166,15 @@ class _DjKeymapEditorModalState extends State<DjKeymapEditorModal> {
                   color: palette.cardBackground,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(10),
-                    side: BorderSide(color: palette.staffLinesColor.withValues(alpha: 0.15)),
+                    side: BorderSide(
+                      color: palette.staffLinesColor.withValues(alpha: 0.15),
+                    ),
                   ),
                   child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 8,
+                    ),
                     child: Row(
                       children: [
                         Expanded(
@@ -161,7 +192,10 @@ class _DjKeymapEditorModalState extends State<DjKeymapEditorModal> {
                               const SizedBox(height: 2),
                               Text(
                                 action.category,
-                                style: TextStyle(color: palette.textMutedColor, fontSize: 10),
+                                style: TextStyle(
+                                  color: palette.textMutedColor,
+                                  fontSize: 10,
+                                ),
                               ),
                             ],
                           ),
@@ -172,11 +206,20 @@ class _DjKeymapEditorModalState extends State<DjKeymapEditorModal> {
                             spacing: 4,
                             children: boundKeys.map((k) {
                               return Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 4,
+                                ),
                                 decoration: BoxDecoration(
-                                  color: palette.primaryAccent.withValues(alpha: 0.15),
+                                  color: palette.primaryAccent.withValues(
+                                    alpha: 0.15,
+                                  ),
                                   borderRadius: BorderRadius.circular(6),
-                                  border: Border.all(color: palette.primaryAccent.withValues(alpha: 0.4)),
+                                  border: Border.all(
+                                    color: palette.primaryAccent.withValues(
+                                      alpha: 0.4,
+                                    ),
+                                  ),
                                 ),
                                 child: Text(
                                   k,
@@ -192,12 +235,20 @@ class _DjKeymapEditorModalState extends State<DjKeymapEditorModal> {
                         else
                           Text(
                             'Sin asignar',
-                            style: TextStyle(color: palette.textMutedColor, fontSize: 11, fontStyle: FontStyle.italic),
+                            style: TextStyle(
+                              color: palette.textMutedColor,
+                              fontSize: 11,
+                              fontStyle: FontStyle.italic,
+                            ),
                           ),
                         const SizedBox(width: 8),
                         IconButton(
                           key: Key('rebind_action_${action.name}'),
-                          icon: Icon(Icons.edit, size: 18, color: palette.primaryAccent),
+                          icon: Icon(
+                            Icons.edit,
+                            size: 18,
+                            color: palette.primaryAccent,
+                          ),
                           tooltip: 'Reasignar tecla',
                           onPressed: () => _promptRebindKey(action),
                         ),
@@ -214,18 +265,20 @@ class _DjKeymapEditorModalState extends State<DjKeymapEditorModal> {
   }
 
   void _promptRebindKey(DjAction action) {
-    showDialog(
-      context: context,
-      builder: (ctx) {
-        return _KeyCaptureDialog(
-          action: action,
-          palette: widget.palette,
-          onKeyCaptured: (keyLabel) {
-            widget.viewModel.bindKey(keyLabel, action);
-            setState(() {});
-          },
-        );
-      },
+    unawaited(
+      showDialog<void>(
+        context: context,
+        builder: (ctx) {
+          return _KeyCaptureDialog(
+            action: action,
+            palette: widget.palette,
+            onKeyCaptured: (keyLabel) {
+              unawaited(widget.viewModel.bindKey(keyLabel, action));
+              setState(() {});
+            },
+          );
+        },
+      ),
     );
   }
 }
@@ -271,7 +324,9 @@ class _KeyCaptureDialogState extends State<_KeyCaptureDialog> {
       autofocus: true,
       onKeyEvent: (node, event) {
         if (event is KeyDownEvent) {
-          final label = event.logicalKey.keyLabel.isNotEmpty ? event.logicalKey.keyLabel : event.logicalKey.debugName ?? 'Key';
+          final label = event.logicalKey.keyLabel.isNotEmpty
+              ? event.logicalKey.keyLabel
+              : event.logicalKey.debugName ?? 'Key';
           widget.onKeyCaptured(label);
           Navigator.of(context).pop();
           return KeyEventResult.handled;
@@ -283,7 +338,11 @@ class _KeyCaptureDialogState extends State<_KeyCaptureDialog> {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         title: Text(
           'Presiona una tecla',
-          style: TextStyle(color: palette.textColor, fontSize: 16, fontWeight: FontWeight.bold),
+          style: TextStyle(
+            color: palette.textColor,
+            fontSize: 16,
+            fontWeight: FontWeight.bold,
+          ),
         ),
         content: Column(
           mainAxisSize: MainAxisSize.min,
@@ -295,7 +354,11 @@ class _KeyCaptureDialogState extends State<_KeyCaptureDialog> {
             const SizedBox(height: 4),
             Text(
               widget.action.displayName,
-              style: TextStyle(color: palette.primaryAccent, fontSize: 14, fontWeight: FontWeight.bold),
+              style: TextStyle(
+                color: palette.primaryAccent,
+                fontSize: 14,
+                fontWeight: FontWeight.bold,
+              ),
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 16),
@@ -304,7 +367,9 @@ class _KeyCaptureDialogState extends State<_KeyCaptureDialog> {
               decoration: BoxDecoration(
                 color: palette.cardBackground,
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: palette.primaryAccent.withValues(alpha: 0.3)),
+                border: Border.all(
+                  color: palette.primaryAccent.withValues(alpha: 0.3),
+                ),
               ),
               child: Text(
                 'Presiona cualquier tecla de tu teclado fisico ahora...',
@@ -317,7 +382,10 @@ class _KeyCaptureDialogState extends State<_KeyCaptureDialog> {
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(),
-            child: Text('Cancelar', style: TextStyle(color: palette.textMutedColor)),
+            child: Text(
+              'Cancelar',
+              style: TextStyle(color: palette.textMutedColor),
+            ),
           ),
         ],
       ),

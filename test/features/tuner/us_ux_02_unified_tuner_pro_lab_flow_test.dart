@@ -18,7 +18,7 @@ class _FakePitchService extends IPitchDetectorService {
 
 class _FakeMetroService implements IMetronomeService {
   @override
-  Function(int currentSubTick)? onSubTick;
+  void Function(int currentSubTick)? onSubTick;
 
   @override
   Future<void> start(int bpm, {int ticksPerMeasure = 16}) async {}
@@ -46,9 +46,7 @@ void main() {
     Widget createTestApp() {
       return ChangeNotifierProvider<TunerViewModel>.value(
         value: viewModel,
-        child: const MaterialApp(
-          home: TunerScreen(),
-        ),
+        child: const MaterialApp(home: TunerScreen()),
       );
     }
 
@@ -114,7 +112,9 @@ void main() {
         expect(viewModel.isRecording, isFalse);
         expect(find.text('ACTIVAR MIC'), findsOneWidget);
 
-        await tester.tap(find.byKey(const Key('pro_persistent_mic_toggle_btn')));
+        await tester.tap(
+          find.byKey(const Key('pro_persistent_mic_toggle_btn')),
+        );
         await tester.pump();
 
         expect(viewModel.isRecording, isTrue);
@@ -155,7 +155,9 @@ void main() {
         expect(viewModel.isEssentialMode, isFalse);
 
         // 1-clic a Lab Acústico Pro
-        await tester.tap(find.byKey(const Key('tuner_quick_focus_pro_lab_btn')));
+        await tester.tap(
+          find.byKey(const Key('tuner_quick_focus_pro_lab_btn')),
+        );
         await tester.pump(const Duration(milliseconds: 250));
 
         expect(viewModel.activeWorkspace, equals(WorkspaceType.production));

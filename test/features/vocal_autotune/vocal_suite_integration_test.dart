@@ -18,7 +18,7 @@ class _MockPitchService extends IPitchDetectorService {
 
 class _MockMetroService implements IMetronomeService {
   @override
-  Function(int currentSubTick)? onSubTick;
+  void Function(int currentSubTick)? onSubTick;
   @override
   Future<void> start(int bpm, {int ticksPerMeasure = 16}) async {}
   @override
@@ -95,54 +95,63 @@ void main() {
       expect(viewModel.lastVocalConversionResult, isNull);
     });
 
-    test('Converts live vocal recording into editable SongPackage (Melodyne Mode)', () async {
-      // 1. Activar AutoTune en Do Mayor
-      viewModel.updateAutoTuneConfig(
-        const AutoTuneConfigEntity(
-          isEnabled: true,
-          scaleRoot: 0, // Do
-          scaleType: VocalScaleType.major,
-          retuneSpeedMs: 0.0,
-        ),
-      );
-
-      // 2. Registrar una toma vocal con muestras procesadas por AutoTune
-      final take = PracticeTakeEntity(
-        id: 'take_vocal_live',
-        name: 'Toma La4 en Vivo',
-        timestamp: DateTime.now(),
-        duration: const Duration(milliseconds: 600),
-        filePath: '/tmp/vocal_live.wav',
-        waveformPeaks: const [0.6],
-        pitchTrack: List.generate(
-          15,
-          (i) => TimedPitchSample(
-            timeMs: i * 20,
-            frequencyHz: 435.0,
-            centsDeviation: -20.0,
-            targetNoteName: 'La4',
-            correctedPitchHz: 440.0,
-            isAutoTuned: true,
+    test(
+      'Converts live vocal recording into editable SongPackage (Melodyne Mode)',
+      () async {
+        // 1. Activar AutoTune en Do Mayor
+        viewModel.updateAutoTuneConfig(
+          const AutoTuneConfigEntity(
+            isEnabled: true,
+            scaleRoot: 0, // Do
+            scaleType: VocalScaleType.major,
+            retuneSpeedMs: 0.0,
           ),
-        ),
-        spectralTrack: const [],
-      );
+        );
 
-      viewModel.multiTrackSession.takes.add(take);
+        // 2. Registrar una toma vocal con muestras procesadas por AutoTune
+        final take = PracticeTakeEntity(
+          id: 'take_vocal_live',
+          name: 'Toma La4 en Vivo',
+          timestamp: DateTime.now(),
+          duration: const Duration(milliseconds: 600),
+          filePath: '/tmp/vocal_live.wav',
+          waveformPeaks: const [0.6],
+          pitchTrack: List.generate(
+            15,
+            (i) => TimedPitchSample(
+              timeMs: i * 20,
+              frequencyHz: 435.0,
+              centsDeviation: -20.0,
+              targetNoteName: 'La4',
+              correctedPitchHz: 440.0,
+              isAutoTuned: true,
+            ),
+          ),
+          spectralTrack: const [],
+        );
 
-      // 3. Convertir la toma a partitura
-      final result = viewModel.convertActiveRecordingToScorePackage(
-        takeId: 'take_vocal_live',
-        preferCorrectedPitch: true,
-      );
+        viewModel.multiTrackSession.takes.add(take);
 
-      expect(result, isNotNull);
-      expect(result!.totalNotes, greaterThanOrEqualTo(1));
-      expect(result.autoTunedNotesCount, equals(1));
-      expect(viewModel.lastConvertedVocalPackage, equals(result.package));
-      expect(viewModel.activePackage.score.measures.first.notes.first.isRest, isFalse);
-      expect(viewModel.activePackage.score.measures.first.notes.first.noteName, equals('La4'));
-    });
+        // 3. Convertir la toma a partitura
+        final result = viewModel.convertActiveRecordingToScorePackage(
+          takeId: 'take_vocal_live',
+          preferCorrectedPitch: true,
+        );
+
+        expect(result, isNotNull);
+        expect(result!.totalNotes, greaterThanOrEqualTo(1));
+        expect(result.autoTunedNotesCount, equals(1));
+        expect(viewModel.lastConvertedVocalPackage, equals(result.package));
+        expect(
+          viewModel.activePackage.score.measures.first.notes.first.isRest,
+          isFalse,
+        );
+        expect(
+          viewModel.activePackage.score.measures.first.notes.first.noteName,
+          equals('La4'),
+        );
+      },
+    );
 
     test('Snaps active score to scale with 1-tap snap', () {
       // Crear manualmente una toma con nota fuera de escala
@@ -173,7 +182,8 @@ void main() {
       );
 
       expect(result, isNotNull);
-      final rawNote = viewModel.activePackage.score.measures.first.notes.first.noteName;
+      final rawNote =
+          viewModel.activePackage.score.measures.first.notes.first.noteName;
       expect(rawNote, equals('Fa#4'));
 
       // Ejecutar 1-tap snap a Do Mayor
@@ -182,7 +192,8 @@ void main() {
         scaleType: VocalScaleType.major,
       );
 
-      final snappedNote = viewModel.activePackage.score.measures.first.notes.first.noteName;
+      final snappedNote =
+          viewModel.activePackage.score.measures.first.notes.first.noteName;
       expect(snappedNote == 'Fa4' || snappedNote == 'Sol4', isTrue);
     });
   });

@@ -19,7 +19,7 @@ class _FakePitchService extends IPitchDetectorService {
 
 class _FakeMetronomeService implements IMetronomeService {
   @override
-  Function(int)? onSubTick;
+  void Function(int)? onSubTick;
   @override
   Future<void> start(int bpm, {int ticksPerMeasure = 16}) async {}
   @override
@@ -75,6 +75,7 @@ class _FakePersistenceService implements ILocalPersistenceService {
   Future<void> saveSettings(AppUserSettingsEntity settings) async {
     savedSettings = settings;
   }
+
   @override
   Future<void> clearSettings() async {
     savedSettings = null;
@@ -83,41 +84,56 @@ class _FakePersistenceService implements ILocalPersistenceService {
 
 void main() {
   group('AcousticRigorProfile Domain Tests', () {
-    test('beginner preset prioritizes high sensitivity and immediate response', () {
-      final profile = AcousticRigorProfile.fromPreset(AcousticRigorPreset.beginner);
+    test(
+      'beginner preset prioritizes high sensitivity and immediate response',
+      () {
+        final profile = AcousticRigorProfile.fromPreset(
+          AcousticRigorPreset.beginner,
+        );
 
-      expect(profile.preset, equals(AcousticRigorPreset.beginner));
-      expect(profile.minConsecutiveFrames, equals(1));
-      expect(profile.minClarity, equals(0.65));
-      expect(profile.maxCentsDeviation, equals(50.0));
-      expect(profile.enableInstrumentIsolation, isFalse);
-    });
+        expect(profile.preset, equals(AcousticRigorPreset.beginner));
+        expect(profile.minConsecutiveFrames, equals(1));
+        expect(profile.minClarity, equals(0.65));
+        expect(profile.maxCentsDeviation, equals(50.0));
+        expect(profile.enableInstrumentIsolation, isFalse);
+      },
+    );
 
-    test('studioRecording preset demands high harmonic clarity for clean takes', () {
-      final profile = AcousticRigorProfile.fromPreset(AcousticRigorPreset.studioRecording);
+    test(
+      'studioRecording preset demands high harmonic clarity for clean takes',
+      () {
+        final profile = AcousticRigorProfile.fromPreset(
+          AcousticRigorPreset.studioRecording,
+        );
 
-      expect(profile.preset, equals(AcousticRigorPreset.studioRecording));
-      expect(profile.minClarity, equals(0.86));
-      expect(profile.maxCentsDeviation, equals(25.0));
-      expect(profile.minConsecutiveFrames, equals(2));
-      expect(profile.enableInstrumentIsolation, isTrue);
-    });
+        expect(profile.preset, equals(AcousticRigorPreset.studioRecording));
+        expect(profile.minClarity, equals(0.86));
+        expect(profile.maxCentsDeviation, equals(25.0));
+        expect(profile.minConsecutiveFrames, equals(2));
+        expect(profile.enableInstrumentIsolation, isTrue);
+      },
+    );
 
-    test('noisyStage preset reinforces Tone Lock with 3 frames and higher gate', () {
-      final profile = AcousticRigorProfile.fromPreset(
-        AcousticRigorPreset.noisyStage,
-        baseNoiseGate: 0.005,
-      );
+    test(
+      'noisyStage preset reinforces Tone Lock with 3 frames and higher gate',
+      () {
+        final profile = AcousticRigorProfile.fromPreset(
+          AcousticRigorPreset.noisyStage,
+          baseNoiseGate: 0.005,
+        );
 
-      expect(profile.preset, equals(AcousticRigorPreset.noisyStage));
-      expect(profile.minConsecutiveFrames, equals(3));
-      expect(profile.minClarity, equals(0.88));
-      expect(profile.noiseGateThreshold, equals(0.010));
-      expect(profile.enableInstrumentIsolation, isTrue);
-    });
+        expect(profile.preset, equals(AcousticRigorPreset.noisyStage));
+        expect(profile.minConsecutiveFrames, equals(3));
+        expect(profile.minClarity, equals(0.88));
+        expect(profile.noiseGateThreshold, equals(0.010));
+        expect(profile.enableInstrumentIsolation, isTrue);
+      },
+    );
 
     test('conservatoryMastery preset enforces surgical pitch tolerance', () {
-      final profile = AcousticRigorProfile.fromPreset(AcousticRigorPreset.conservatoryMastery);
+      final profile = AcousticRigorProfile.fromPreset(
+        AcousticRigorPreset.conservatoryMastery,
+      );
 
       expect(profile.preset, equals(AcousticRigorPreset.conservatoryMastery));
       expect(profile.minClarity, equals(0.92));
@@ -143,12 +159,18 @@ void main() {
       expect(decoded.preset, equals(original.preset));
       expect(decoded.isAdvancedMode, equals(original.isAdvancedMode));
       expect(decoded.minClarity, equals(original.minClarity));
-      expect(decoded.minConsecutiveFrames, equals(original.minConsecutiveFrames));
+      expect(
+        decoded.minConsecutiveFrames,
+        equals(original.minConsecutiveFrames),
+      );
       expect(decoded.maxCentsDeviation, equals(original.maxCentsDeviation));
       expect(decoded.noiseGateThreshold, equals(original.noiseGateThreshold));
       expect(decoded.digitalGain, equals(original.digitalGain));
       expect(decoded.enableDcBlocker, equals(original.enableDcBlocker));
-      expect(decoded.enableInstrumentIsolation, equals(original.enableInstrumentIsolation));
+      expect(
+        decoded.enableInstrumentIsolation,
+        equals(original.enableInstrumentIsolation),
+      );
     });
   });
 
@@ -169,58 +191,92 @@ void main() {
       viewModel.dispose();
     });
 
-    test('setAcousticRigorPreset updates profile and microphone calibration', () {
-      viewModel.setAcousticRigorPreset(AcousticRigorPreset.noisyStage);
+    test(
+      'setAcousticRigorPreset updates profile and microphone calibration',
+      () {
+        viewModel.setAcousticRigorPreset(AcousticRigorPreset.noisyStage);
 
-      expect(viewModel.acousticRigorProfile.preset, equals(AcousticRigorPreset.noisyStage));
-      expect(viewModel.acousticRigorProfile.minConsecutiveFrames, equals(3));
-      expect(viewModel.acousticRigorProfile.minClarity, equals(0.88));
-      expect(viewModel.isInstrumentIsolationActive, isTrue);
-    });
+        expect(
+          viewModel.acousticRigorProfile.preset,
+          equals(AcousticRigorPreset.noisyStage),
+        );
+        expect(viewModel.acousticRigorProfile.minConsecutiveFrames, equals(3));
+        expect(viewModel.acousticRigorProfile.minClarity, equals(0.88));
+        expect(viewModel.isInstrumentIsolationActive, isTrue);
+      },
+    );
 
-    test('setAcousticRigorAdvancedParameters marks preset as custom and updates values', () {
-      viewModel.setAcousticRigorAdvancedParameters(
-        minClarity: 0.94,
-        maxCentsDeviation: 18.0,
-      );
+    test(
+      'setAcousticRigorAdvancedParameters marks preset as custom and updates values',
+      () {
+        viewModel.setAcousticRigorAdvancedParameters(
+          minClarity: 0.94,
+          maxCentsDeviation: 18.0,
+        );
 
-      expect(viewModel.acousticRigorProfile.preset, equals(AcousticRigorPreset.custom));
-      expect(viewModel.acousticRigorProfile.minClarity, equals(0.94));
-      expect(viewModel.acousticRigorProfile.maxCentsDeviation, equals(18.0));
-    });
+        expect(
+          viewModel.acousticRigorProfile.preset,
+          equals(AcousticRigorPreset.custom),
+        );
+        expect(viewModel.acousticRigorProfile.minClarity, equals(0.94));
+        expect(viewModel.acousticRigorProfile.maxCentsDeviation, equals(18.0));
+      },
+    );
 
-    testWidgets('MicrophoneCalibrationModal switches between simple presets and advanced controls',
-        (tester) async {
-      await tester.binding.setSurfaceSize(const Size(800, 1000));
-      addTearDown(() => tester.binding.setSurfaceSize(null));
+    testWidgets(
+      'MicrophoneCalibrationModal switches between simple presets and advanced controls',
+      (tester) async {
+        await tester.binding.setSurfaceSize(const Size(800, 1000));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
 
-      await tester.pumpWidget(
-        MaterialApp(
-          home: Scaffold(
-            body: MicrophoneCalibrationModal(viewModel: viewModel),
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: MicrophoneCalibrationModal(viewModel: viewModel),
+            ),
           ),
-        ),
-      );
-      await tester.pumpAndSettle();
+        );
+        await tester.pumpAndSettle();
 
-      // En vista sencilla, los presets están visibles
-      expect(find.byKey(const Key('rigor_preset_card_beginner')), findsOneWidget);
-      expect(find.byKey(const Key('rigor_preset_card_studioRecording')), findsOneWidget);
-      expect(find.byKey(const Key('rigor_preset_card_noisyStage')), findsOneWidget);
+        // En vista sencilla, los presets están visibles
+        expect(
+          find.byKey(const Key('rigor_preset_card_beginner')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const Key('rigor_preset_card_studioRecording')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const Key('rigor_preset_card_noisyStage')),
+          findsOneWidget,
+        );
 
-      // Tocar preset Grabación / Estudio
-      await tester.tap(find.byKey(const Key('rigor_preset_card_studioRecording')));
-      await tester.pumpAndSettle();
-      expect(viewModel.acousticRigorProfile.preset, equals(AcousticRigorPreset.studioRecording));
+        // Tocar preset Grabación / Estudio
+        await tester.tap(
+          find.byKey(const Key('rigor_preset_card_studioRecording')),
+        );
+        await tester.pumpAndSettle();
+        expect(
+          viewModel.acousticRigorProfile.preset,
+          equals(AcousticRigorPreset.studioRecording),
+        );
 
-      // Conmutar a Modo Avanzado
-      await tester.tap(find.byKey(const Key('mic_tab_advanced_controls')));
-      await tester.pumpAndSettle();
+        // Conmutar a Modo Avanzado
+        await tester.tap(find.byKey(const Key('mic_tab_advanced_controls')));
+        await tester.pumpAndSettle();
 
-      expect(viewModel.acousticRigorProfile.isAdvancedMode, isTrue);
-      expect(find.byKey(const Key('advanced_clarity_slider')), findsOneWidget);
-      expect(find.byKey(const Key('advanced_cents_slider')), findsOneWidget);
-      expect(find.byKey(const Key('advanced_noise_gate_slider')), findsOneWidget);
-    });
+        expect(viewModel.acousticRigorProfile.isAdvancedMode, isTrue);
+        expect(
+          find.byKey(const Key('advanced_clarity_slider')),
+          findsOneWidget,
+        );
+        expect(find.byKey(const Key('advanced_cents_slider')), findsOneWidget);
+        expect(
+          find.byKey(const Key('advanced_noise_gate_slider')),
+          findsOneWidget,
+        );
+      },
+    );
   });
 }

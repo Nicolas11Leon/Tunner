@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import '../../../design_system/atoms/studio_icon.dart';
 import '../../../design_system/atoms/studio_stereo_vu_meter.dart';
@@ -64,7 +66,9 @@ class MasterStripPanel extends StatelessWidget {
                   Text(
                     '${meter.leftPeakDb.toStringAsFixed(1)} dB',
                     style: TextStyle(
-                      color: meter.isClipping ? tokens.accentDanger : tokens.textSecondary,
+                      color: meter.isClipping
+                          ? tokens.accentDanger
+                          : tokens.textSecondary,
                       fontSize: 9,
                       fontWeight: FontWeight.bold,
                       fontFamily: 'monospace',
@@ -131,16 +135,23 @@ class MasterStripPanel extends StatelessWidget {
                           backgroundColor: matrix.isMuted
                               ? tokens.accentDanger
                               : tokens.panelHeaderBackground,
-                          foregroundColor: matrix.isMuted ? tokens.textOnAccent : tokens.textPrimary,
+                          foregroundColor: matrix.isMuted
+                              ? tokens.textOnAccent
+                              : tokens.textPrimary,
                           side: BorderSide(
-                            color: matrix.isMuted ? tokens.accentDanger : tokens.borderHairline,
+                            color: matrix.isMuted
+                                ? tokens.accentDanger
+                                : tokens.borderHairline,
                           ),
                           padding: const EdgeInsets.symmetric(vertical: 8),
                         ),
                         onPressed: matrixService.toggleMute,
                         child: const Text(
                           'MUTE',
-                          style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold),
+                          style: TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.bold,
+                          ),
                         ),
                       ),
                     ),
@@ -152,16 +163,23 @@ class MasterStripPanel extends StatelessWidget {
                           backgroundColor: matrix.isDimmed
                               ? tokens.accentWarning
                               : tokens.panelHeaderBackground,
-                          foregroundColor: matrix.isDimmed ? tokens.textOnAccent : tokens.textPrimary,
+                          foregroundColor: matrix.isDimmed
+                              ? tokens.textOnAccent
+                              : tokens.textPrimary,
                           side: BorderSide(
-                            color: matrix.isDimmed ? tokens.accentWarning : tokens.borderHairline,
+                            color: matrix.isDimmed
+                                ? tokens.accentWarning
+                                : tokens.borderHairline,
                           ),
                           padding: const EdgeInsets.symmetric(vertical: 8),
                         ),
                         onPressed: matrixService.toggleDim,
                         child: const Text(
                           'DIM (-20dB)',
-                          style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold),
+                          style: TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.bold,
+                          ),
                         ),
                       ),
                     ),
@@ -173,16 +191,23 @@ class MasterStripPanel extends StatelessWidget {
                           backgroundColor: matrix.isMono
                               ? tokens.accentSecondary
                               : tokens.panelHeaderBackground,
-                          foregroundColor: matrix.isMono ? tokens.textOnAccent : tokens.textPrimary,
+                          foregroundColor: matrix.isMono
+                              ? tokens.textOnAccent
+                              : tokens.textPrimary,
                           side: BorderSide(
-                            color: matrix.isMono ? tokens.accentSecondary : tokens.borderHairline,
+                            color: matrix.isMono
+                                ? tokens.accentSecondary
+                                : tokens.borderHairline,
                           ),
                           padding: const EdgeInsets.symmetric(vertical: 8),
                         ),
                         onPressed: matrixService.toggleMono,
                         child: const Text(
                           'MONO',
-                          style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold),
+                          style: TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.bold,
+                          ),
                         ),
                       ),
                     ),
@@ -207,20 +232,25 @@ class MasterStripPanel extends StatelessWidget {
                         icon: StudioIcon(
                           StudioIconId.transportRecord,
                           size: 13,
-                          color: matrix.isMasterRecording ? tokens.textOnAccent : tokens.accentDanger,
+                          color: matrix.isMasterRecording
+                              ? tokens.textOnAccent
+                              : tokens.accentDanger,
                           tintCustomAsset: true,
                         ),
                         label: Text(
                           matrix.isMasterRecording ? 'GRABANDO' : 'REC MASTER',
-                          style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold),
+                          style: const TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.bold,
+                          ),
                         ),
                         onPressed: () {
                           if (matrix.isMasterRecording) {
-                            matrixService.stopMasterRecording();
+                            unawaited(matrixService.stopMasterRecording());
                           } else {
                             final path =
                                 'recordings/master_mix_${DateTime.now().millisecondsSinceEpoch}.wav';
-                            matrixService.startMasterRecording(path);
+                            unawaited(matrixService.startMasterRecording(path));
                           }
                         },
                       ),

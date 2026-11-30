@@ -19,7 +19,7 @@ class _MockPitchService extends IPitchDetectorService {
 
 class _MockMetronomeService implements IMetronomeService {
   @override
-  Function(int)? onSubTick;
+  void Function(int)? onSubTick;
   @override
   Future<void> start(int bpm, {int ticksPerMeasure = 16}) async {}
   @override
@@ -87,65 +87,69 @@ void main() {
 
   Widget createWidgetUnderTest(Widget child) {
     return MaterialApp(
-      home: Scaffold(
-        body: SingleChildScrollView(
-          child: child,
-        ),
-      ),
+      home: Scaffold(body: SingleChildScrollView(child: child)),
     );
   }
 
   group('ScoreImportTabView Widget Tests', () {
-    testWidgets('Renders importer banner, sample buttons and direct XML input', (tester) async {
-      await tester.pumpWidget(
-        createWidgetUnderTest(
-          ScoreImportTabView(viewModel: viewModel),
-        ),
-      );
-      await tester.pumpAndSettle();
+    testWidgets(
+      'Renders importer banner, sample buttons and direct XML input',
+      (tester) async {
+        await tester.pumpWidget(
+          createWidgetUnderTest(ScoreImportTabView(viewModel: viewModel)),
+        );
+        await tester.pumpAndSettle();
 
-      expect(find.text('Importador Universal Offline'), findsOneWidget);
-      expect(find.textContaining('Seleccionar Archivo Local'), findsOneWidget);
-      expect(find.text('Beethoven (MusicXML)'), findsOneWidget);
-      expect(find.text('Arpegio (MIDI)'), findsOneWidget);
-      expect(find.text('O PEGAR CÓDIGO XML DIRECTO'), findsOneWidget);
-      expect(find.text('Decodificar y Montar en Pentagrama'), findsOneWidget);
-    });
+        expect(find.text('Importador Universal Offline'), findsOneWidget);
+        expect(
+          find.textContaining('Seleccionar Archivo Local'),
+          findsOneWidget,
+        );
+        expect(find.text('Beethoven (MusicXML)'), findsOneWidget);
+        expect(find.text('Arpegio (MIDI)'), findsOneWidget);
+        expect(find.text('O PEGAR CÓDIGO XML DIRECTO'), findsOneWidget);
+        expect(find.text('Decodificar y Montar en Pentagrama'), findsOneWidget);
+      },
+    );
 
-    testWidgets('Tapping Beethoven MusicXML demo imports score and updates activePackage', (tester) async {
-      await tester.pumpWidget(
-        createWidgetUnderTest(
-          ScoreImportTabView(viewModel: viewModel),
-        ),
-      );
-      await tester.pumpAndSettle();
+    testWidgets(
+      'Tapping Beethoven MusicXML demo imports score and updates activePackage',
+      (tester) async {
+        await tester.pumpWidget(
+          createWidgetUnderTest(ScoreImportTabView(viewModel: viewModel)),
+        );
+        await tester.pumpAndSettle();
 
-      final beethovenBtn = find.text('Beethoven (MusicXML)');
-      await tester.tap(beethovenBtn);
-      await tester.pumpAndSettle();
+        final beethovenBtn = find.text('Beethoven (MusicXML)');
+        await tester.tap(beethovenBtn);
+        await tester.pumpAndSettle();
 
-      expect(viewModel.activePackage.title, 'Himno a la Alegría (MusicXML)');
-      expect(viewModel.activePackage.composer, 'L. v. Beethoven');
-      expect(viewModel.bpm, 116);
-    });
+        expect(viewModel.activePackage.title, 'Himno a la Alegría (MusicXML)');
+        expect(viewModel.activePackage.composer, 'L. v. Beethoven');
+        expect(viewModel.bpm, 116);
+      },
+    );
 
-    testWidgets('Tapping Arpegio MIDI demo imports score and updates activePackage', (tester) async {
-      await tester.pumpWidget(
-        createWidgetUnderTest(
-          ScoreImportTabView(viewModel: viewModel),
-        ),
-      );
-      await tester.pumpAndSettle();
+    testWidgets(
+      'Tapping Arpegio MIDI demo imports score and updates activePackage',
+      (tester) async {
+        await tester.pumpWidget(
+          createWidgetUnderTest(ScoreImportTabView(viewModel: viewModel)),
+        );
+        await tester.pumpAndSettle();
 
-      final arpegioBtn = find.text('Arpegio (MIDI)');
-      await tester.tap(arpegioBtn);
-      await tester.pumpAndSettle();
+        final arpegioBtn = find.text('Arpegio (MIDI)');
+        await tester.tap(arpegioBtn);
+        await tester.pumpAndSettle();
 
-      expect(viewModel.activePackage.title, 'arpegio_estudio');
-      expect(viewModel.bpm, 120);
-    });
+        expect(viewModel.activePackage.title, 'arpegio_estudio');
+        expect(viewModel.bpm, 120);
+      },
+    );
 
-    testWidgets('Invokes injected filePicker when file button is tapped', (tester) async {
+    testWidgets('Invokes injected filePicker when file button is tapped', (
+      tester,
+    ) async {
       bool pickerInvoked = false;
 
       await tester.pumpWidget(
@@ -171,35 +175,36 @@ void main() {
   });
 
   group('SongDecomposerModal Tab Navigation Integration', () {
-    testWidgets('Can switch to Importar (.xml / .mid) tab inside SongDecomposerModal', (tester) async {
-      tester.view.physicalSize = const Size(800, 1200);
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(() {
-        tester.view.resetPhysicalSize();
-        tester.view.resetDevicePixelRatio();
-      });
+    testWidgets(
+      'Can switch to Importar (.xml / .mid) tab inside SongDecomposerModal',
+      (tester) async {
+        tester.view.physicalSize = const Size(800, 1200);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        });
 
-      await tester.pumpWidget(
-        MaterialApp(
-          home: Scaffold(
-            body: SongDecomposerModal(viewModel: viewModel),
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(body: SongDecomposerModal(viewModel: viewModel)),
           ),
-        ),
-      );
-      await tester.pumpAndSettle();
+        );
+        await tester.pumpAndSettle();
 
-      // Verify initial tab is Editor
-      expect(find.text('Editor'), findsOneWidget);
-      expect(find.text('Plantillas'), findsOneWidget);
-      expect(find.text('Importar (.xml / .mid)'), findsOneWidget);
+        // Verify initial tab is Editor
+        expect(find.text('Editor'), findsOneWidget);
+        expect(find.text('Plantillas'), findsOneWidget);
+        expect(find.text('Importar (.xml / .mid)'), findsOneWidget);
 
-      // Tap on Importar tab
-      await tester.tap(find.text('Importar (.xml / .mid)'));
-      await tester.pumpAndSettle();
+        // Tap on Importar tab
+        await tester.tap(find.text('Importar (.xml / .mid)'));
+        await tester.pumpAndSettle();
 
-      // Should now display ScoreImportTabView contents
-      expect(find.text('Importador Universal Offline'), findsOneWidget);
-      expect(find.text('Beethoven (MusicXML)'), findsOneWidget);
-    });
+        // Should now display ScoreImportTabView contents
+        expect(find.text('Importador Universal Offline'), findsOneWidget);
+        expect(find.text('Beethoven (MusicXML)'), findsOneWidget);
+      },
+    );
   });
 }
