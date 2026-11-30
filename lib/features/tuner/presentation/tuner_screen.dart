@@ -64,38 +64,64 @@ class _TunerScreenState extends State<TunerScreen> {
     unawaited(TunerInstrumentModal.show(context, viewModel));
   }
 
-  /// Suscripción selectiva: registra una dependencia por cada campo de estado
-  /// mutable que la pantalla y sus helpers leen durante el build. Cualquier
-  /// cambio de uno de estos campos reconstruye la pantalla; el resto de
-  /// miembros (acciones, servicios) se leen sin suscripción.
+  /// Suscripción selectiva por zonas: cada `select` devuelve un record con
+  /// igualdad estructural, por lo que la pantalla se reconstruye solo cuando
+  /// cambia algún campo de estado que ella (o sus helpers) lee durante el
+  /// build. Acciones y servicios se leen sin suscripción.
+  ///
+  /// La telemetría de alta frecuencia (`frequency`, `noteName`, `cents`,
+  /// `writtenNoteName`) NO se suscribe aquí: el readout la consume mediante
+  /// `ValueListenableBuilder` sobre `telemetryListenable`, de modo que un
+  /// frame de audio no reconstruye la pantalla completa.
   void _subscribeToTunerState(BuildContext context) {
-    context.select((TunerViewModel v) => v.activeWorkspace);
-    context.select((TunerViewModel v) => v.isEssentialMode);
-    context.select((TunerViewModel v) => v.currentPalette);
-    context.select((TunerViewModel v) => v.acousticRigorProfile);
-    context.select((TunerViewModel v) => v.activeInstrument);
-    context.select((TunerViewModel v) => v.autoSwitchInstrumentEnabled);
-    context.select((TunerViewModel v) => v.isSmartInstrumentTuningActive);
-    context.select((TunerViewModel v) => v.lastDetectedMatch);
-    context.select((TunerViewModel v) => v.isInstrumentIsolationActive);
-    context.select((TunerViewModel v) => v.selectedTemperament);
-    context.select((TunerViewModel v) => v.temperamentRootKey);
-    context.select((TunerViewModel v) => v.referencePitch);
-    context.select((TunerViewModel v) => v.isDronePlaying);
-    context.select((TunerViewModel v) => v.droneConfig);
-    context.select((TunerViewModel v) => v.isChordRecognitionActive);
-    context.select((TunerViewModel v) => v.recognizedChord);
-    context.select((TunerViewModel v) => v.isLiveTranscriptionActive);
-    context.select((TunerViewModel v) => v.isScorePlaybackEnabled);
-    context.select((TunerViewModel v) => v.lastReport);
-    context.select((TunerViewModel v) => v.activeRecording);
-    context.select((TunerViewModel v) => v.isRecording);
-    context.select((TunerViewModel v) => v.frequency);
-    context.select((TunerViewModel v) => v.noteName);
-    context.select((TunerViewModel v) => v.writtenNoteName);
-    context.select((TunerViewModel v) => v.cents);
-    context.select((TunerViewModel v) => v.centsTolerance);
-    context.select((TunerViewModel v) => v.hasTransposition);
+    // Zona shell: workspace, modo esencial y paleta.
+    context.select(
+      (TunerViewModel v) => (
+        activeWorkspace: v.activeWorkspace,
+        isEssentialMode: v.isEssentialMode,
+        currentPalette: v.currentPalette,
+      ),
+    );
+    // Zona instrumento: perfil activo, detección inteligente y transposición.
+    context.select(
+      (TunerViewModel v) => (
+        activeInstrument: v.activeInstrument,
+        autoSwitchInstrumentEnabled: v.autoSwitchInstrumentEnabled,
+        isSmartInstrumentTuningActive: v.isSmartInstrumentTuningActive,
+        lastDetectedMatch: v.lastDetectedMatch,
+        isInstrumentIsolationActive: v.isInstrumentIsolationActive,
+        hasTransposition: v.hasTransposition,
+      ),
+    );
+    // Zona afinación: rigor acústico, temperamento, diapasón y tolerancia.
+    context.select(
+      (TunerViewModel v) => (
+        acousticRigorProfile: v.acousticRigorProfile,
+        selectedTemperament: v.selectedTemperament,
+        temperamentRootKey: v.temperamentRootKey,
+        referencePitch: v.referencePitch,
+        centsTolerance: v.centsTolerance,
+      ),
+    );
+    // Zona armonía: dron, reconocimiento de acordes y transcripción.
+    context.select(
+      (TunerViewModel v) => (
+        isDronePlaying: v.isDronePlaying,
+        droneConfig: v.droneConfig,
+        isChordRecognitionActive: v.isChordRecognitionActive,
+        recognizedChord: v.recognizedChord,
+        isLiveTranscriptionActive: v.isLiveTranscriptionActive,
+        isScorePlaybackEnabled: v.isScorePlaybackEnabled,
+      ),
+    );
+    // Zona sesión: grabación y último reporte.
+    context.select(
+      (TunerViewModel v) => (
+        lastReport: v.lastReport,
+        activeRecording: v.activeRecording,
+        isRecording: v.isRecording,
+      ),
+    );
   }
 
   @override
