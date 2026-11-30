@@ -35,9 +35,9 @@ class InstrumentsMcpModule implements IMcpFeatureModule {
     InstrumentTranspositionService transpositionService =
         const InstrumentTranspositionService(),
     SmartInstrumentDetector? smartDetector,
-  })  : _catalogBridge = catalogBridge,
-        _transpositionService = transpositionService,
-        _smartDetector = smartDetector ?? SmartInstrumentDetector();
+  }) : _catalogBridge = catalogBridge,
+       _transpositionService = transpositionService,
+       _smartDetector = smartDetector ?? SmartInstrumentDetector();
 
   @override
   String get moduleName => 'instruments';
@@ -78,27 +78,33 @@ class InstrumentsMcpModule implements IMcpFeatureModule {
             'Formal Hornbostel-Sachs taxonomy (6 categories and 14 subfamilies) with instrument counts per branch.',
         mimeType: 'application/json',
         reader: () async {
-          final categories = HornbostelSachsCategory.values.map((cat) {
-            final count =
-                UniversalInstrumentDefinition.filterByCategory(cat).length;
-            return {
-              'name': cat.name,
-              'code': cat.code,
-              'displayName': cat.displayName,
-              'instrumentCount': count,
-            };
-          }).toList(growable: false);
+          final categories = HornbostelSachsCategory.values
+              .map((cat) {
+                final count = UniversalInstrumentDefinition.filterByCategory(
+                  cat,
+                ).length;
+                return {
+                  'name': cat.name,
+                  'code': cat.code,
+                  'displayName': cat.displayName,
+                  'instrumentCount': count,
+                };
+              })
+              .toList(growable: false);
 
-          final subfamilies = InstrumentSubfamily.values.map((sub) {
-            final count =
-                UniversalInstrumentDefinition.filterBySubfamily(sub).length;
-            return {
-              'name': sub.name,
-              'code': sub.code,
-              'displayName': sub.displayName,
-              'instrumentCount': count,
-            };
-          }).toList(growable: false);
+          final subfamilies = InstrumentSubfamily.values
+              .map((sub) {
+                final count = UniversalInstrumentDefinition.filterBySubfamily(
+                  sub,
+                ).length;
+                return {
+                  'name': sub.name,
+                  'code': sub.code,
+                  'displayName': sub.displayName,
+                  'instrumentCount': count,
+                };
+              })
+              .toList(growable: false);
 
           return McpResourceContent.json(
             uri: 'tunner://catalog/taxonomy',
@@ -126,10 +132,7 @@ class InstrumentsMcpModule implements IMcpFeatureModule {
               .toList(growable: false);
           return McpResourceContent.json(
             uri: 'tunner://catalog/detuning-presets',
-            data: {
-              'count': presets.length,
-              'presets': presets,
-            },
+            data: {'count': presets.length, 'presets': presets},
           );
         },
       ),
@@ -148,10 +151,7 @@ class InstrumentsMcpModule implements IMcpFeatureModule {
               .toList(growable: false);
           return McpResourceContent.json(
             uri: 'tunner://catalog/phrases',
-            data: {
-              'count': phrases.length,
-              'phrases': phrases,
-            },
+            data: {'count': phrases.length, 'phrases': phrases},
           );
         },
       ),
@@ -331,7 +331,8 @@ class InstrumentsMcpModule implements IMcpFeatureModule {
             },
             'customStringCents': {
               'type': 'object',
-              'description': 'Map of string index (string key) to cents offset.',
+              'description':
+                  'Map of string index (string key) to cents offset.',
             },
           },
         },
@@ -430,7 +431,11 @@ class InstrumentsMcpModule implements IMcpFeatureModule {
                 'properties': {
                   'midiNote': {'type': 'integer', 'minimum': 0, 'maximum': 127},
                   'durationTicks': {'type': 'integer', 'minimum': 1},
-                  'velocity': {'type': 'number', 'minimum': 0.0, 'maximum': 1.0},
+                  'velocity': {
+                    'type': 'number',
+                    'minimum': 0.0,
+                    'maximum': 1.0,
+                  },
                   'isRest': {'type': 'boolean'},
                 },
               },
@@ -473,7 +478,12 @@ class InstrumentsMcpModule implements IMcpFeatureModule {
               'maxItems': 8,
             },
             'spectralCentroidHz': {'type': 'number', 'minimum': 0.0},
-            'limit': {'type': 'integer', 'minimum': 1, 'maximum': 9, 'default': 3},
+            'limit': {
+              'type': 'integer',
+              'minimum': 1,
+              'maximum': 9,
+              'default': 3,
+            },
             'minimumConfidence': {
               'type': 'number',
               'minimum': 0.0,
@@ -506,15 +516,18 @@ class InstrumentsMcpModule implements IMcpFeatureModule {
           ),
           McpPromptArgument(
             name: 'pieceTitle',
-            description: 'Optional title of the score or arrangement being audited.',
+            description:
+                'Optional title of the score or arrangement being audited.',
             required: false,
           ),
         ],
         builder: (args) async {
-          final ensemble = args['ensemble'] ?? 'flute, bb_clarinet, f_horn, cello';
+          final ensemble =
+              args['ensemble'] ?? 'flute, bb_clarinet, f_horn, cello';
           final pieceTitle = args['pieceTitle'] ?? 'Untitled Arrangement';
           return McpPromptResult(
-            description: 'Orchestration range and transposition audit workflow.',
+            description:
+                'Orchestration range and transposition audit workflow.',
             messages: [
               McpPromptMessage.user(
                 'Audit the orchestration for "$pieceTitle" with ensemble [$ensemble]. '
@@ -591,7 +604,8 @@ class InstrumentsMcpModule implements IMcpFeatureModule {
           final fundamentalHz = args['fundamentalHz'] ?? '440.0';
           final context = args['context'] ?? 'studio solo take';
           return McpPromptResult(
-            description: 'Timbral instrument identification diagnostic workflow.',
+            description:
+                'Timbral instrument identification diagnostic workflow.',
             messages: [
               McpPromptMessage.user(
                 'Identify the instrument recorded in "$context" (f0 = $fundamentalHz Hz). '
@@ -620,7 +634,8 @@ class InstrumentsMcpModule implements IMcpFeatureModule {
     final maxMidiNote = _optionalInt(args, 'maxMidiNote');
     final onlyTransposing = _optionalBool(args, 'onlyTransposing') ?? false;
 
-    List<UniversalInstrumentDefinition> candidates = query != null && query.isNotEmpty
+    List<UniversalInstrumentDefinition> candidates =
+        query != null && query.isNotEmpty
         ? UniversalInstrumentDefinition.search(query)
         : List<UniversalInstrumentDefinition>.from(
             UniversalInstrumentDefinition.masterCatalog,
@@ -671,7 +686,9 @@ class InstrumentsMcpModule implements IMcpFeatureModule {
     final referencePitchA4 = _optionalDouble(args, 'referencePitchA4') ?? 440.0;
     _validateReferencePitch(referencePitchA4, 'referencePitchA4');
 
-    final universal = InstrumentCatalogBridge.findUniversalByAnyId(instrumentId);
+    final universal = InstrumentCatalogBridge.findUniversalByAnyId(
+      instrumentId,
+    );
     if (universal == null) {
       final legacy = InstrumentCatalogBridge.findProfileByAnyId(instrumentId);
       if (legacy != null) {
@@ -697,12 +714,17 @@ class InstrumentsMcpModule implements IMcpFeatureModule {
         'rendererType': universal.visualProfile.rendererType.name,
         'rendererCode': universal.visualProfile.rendererType.code,
         'visualMaterialTheme': universal.visualProfile.visualMaterialTheme,
-        'primaryAccentHex': _toHexArgb(universal.visualProfile.primaryAccentHex),
-        'secondaryAccentHex':
-            _toHexArgb(universal.visualProfile.secondaryAccentHex),
+        'primaryAccentHex': _toHexArgb(
+          universal.visualProfile.primaryAccentHex,
+        ),
+        'secondaryAccentHex': _toHexArgb(
+          universal.visualProfile.secondaryAccentHex,
+        ),
         'surfaceHex': _toHexArgb(universal.visualProfile.surfaceHex),
         'smuflGlyph': universal.visualProfile.smuflGlyph,
-        'tactileLabels': List<String>.from(universal.visualProfile.tactileLabels),
+        'tactileLabels': List<String>.from(
+          universal.visualProfile.tactileLabels,
+        ),
       },
       'activeCustomization': activeCustomization != null
           ? _customizationToJson(activeCustomization)
@@ -723,7 +745,9 @@ class InstrumentsMcpModule implements IMcpFeatureModule {
       );
     }
 
-    final universal = InstrumentCatalogBridge.findUniversalByAnyId(instrumentId);
+    final universal = InstrumentCatalogBridge.findUniversalByAnyId(
+      instrumentId,
+    );
     final profile = InstrumentCatalogBridge.findProfileByAnyId(instrumentId);
     if (universal == null && profile == null) {
       throw McpException.fileNotFound('Instrument not found: "$instrumentId".');
@@ -735,9 +759,11 @@ class InstrumentsMcpModule implements IMcpFeatureModule {
         universal?.acousticRange.minFrequencyHz ?? profile!.minFrequencyHz;
     final maxFreq =
         universal?.acousticRange.maxFrequencyHz ?? profile!.maxFrequencyHz;
-    final minMidi = universal?.acousticRange.minMidiNote ??
+    final minMidi =
+        universal?.acousticRange.minMidiNote ??
         _frequencyToNearestMidi(minFreq);
-    final maxMidi = universal?.acousticRange.maxMidiNote ??
+    final maxMidi =
+        universal?.acousticRange.maxMidiNote ??
         _frequencyToNearestMidi(maxFreq);
 
     if (rawMidiNotes != null) {
@@ -917,7 +943,8 @@ class InstrumentsMcpModule implements IMcpFeatureModule {
       stringIndex: stringIndex,
     );
     final transposedMidiNote = midiNote + universal.transpositionSemitones;
-    final equal12EdoHz = customization.referencePitchA4 *
+    final equal12EdoHz =
+        customization.referencePitchA4 *
         math.pow(2.0, (transposedMidiNote - 69) / 12.0);
     final totalOffsetCents =
         1200.0 * (math.log(frequencyHz / equal12EdoHz) / math.ln2);
@@ -976,7 +1003,8 @@ class InstrumentsMcpModule implements IMcpFeatureModule {
     final outputWavPath = _requireString(args, 'outputWavPath');
     final durationSeconds = _optionalDouble(args, 'durationSeconds') ?? 1.0;
     final velocity = _optionalDouble(args, 'velocity') ?? 0.8;
-    final sampleRate = _optionalInt(args, 'sampleRate') ??
+    final sampleRate =
+        _optionalInt(args, 'sampleRate') ??
         ProceduralInstrumentSynthesizer.sampleRate;
 
     if (durationSeconds < 0.05 || durationSeconds > 15.0) {
@@ -1013,12 +1041,14 @@ class InstrumentsMcpModule implements IMcpFeatureModule {
 
     final universal = _requireUniversalInstrument(instrumentId);
     final rawCust = args['customization'];
-    final custMap = rawCust is Map<String, dynamic> ? rawCust : const <String, dynamic>{};
+    final custMap = rawCust is Map<String, dynamic>
+        ? rawCust
+        : const <String, dynamic>{};
     final customization = _buildCustomizationProfile(universal, custMap);
     _sessionCustomizations[universal.universalId] = customization;
 
-    final frequencyHz = explicitFreq ??
-        customization.calculateFrequencyForMidiNote(midiNote!);
+    final frequencyHz =
+        explicitFreq ?? customization.calculateFrequencyForMidiNote(midiNote!);
 
     final outputFile = facade.pathGuard.resolveFile(outputWavPath);
     if (!await outputFile.parent.exists()) {
@@ -1059,7 +1089,8 @@ class InstrumentsMcpModule implements IMcpFeatureModule {
     final phraseId = _optionalString(args, 'phraseId');
     final rawCustomNotes = args['customNotes'];
     final bpmOverride = _optionalInt(args, 'bpm');
-    final sampleRate = _optionalInt(args, 'sampleRate') ??
+    final sampleRate =
+        _optionalInt(args, 'sampleRate') ??
         ProceduralInstrumentSynthesizer.sampleRate;
 
     if (bpmOverride != null && (bpmOverride < 20 || bpmOverride > 300)) {
@@ -1119,7 +1150,9 @@ class InstrumentsMcpModule implements IMcpFeatureModule {
           .where((p) => p.id == phraseId)
           .toList();
       if (found.isEmpty) {
-        throw McpException.fileNotFound('Canonical phrase not found: "$phraseId".');
+        throw McpException.fileNotFound(
+          'Canonical phrase not found: "$phraseId".',
+        );
       }
       phrase = found.first;
     } else {
@@ -1130,7 +1163,9 @@ class InstrumentsMcpModule implements IMcpFeatureModule {
 
     final universal = _requireUniversalInstrument(instrumentId);
     final rawCust = args['customization'];
-    final custMap = rawCust is Map<String, dynamic> ? rawCust : const <String, dynamic>{};
+    final custMap = rawCust is Map<String, dynamic>
+        ? rawCust
+        : const <String, dynamic>{};
     final customization = _buildCustomizationProfile(universal, custMap);
     _sessionCustomizations[universal.universalId] = customization;
 
@@ -1284,7 +1319,9 @@ class InstrumentsMcpModule implements IMcpFeatureModule {
     if (rawNoteCents is Map) {
       for (final entry in rawNoteCents.entries) {
         final midi = int.tryParse(entry.key.toString());
-        final cents = entry.value is num ? (entry.value as num).toDouble() : null;
+        final cents = entry.value is num
+            ? (entry.value as num).toDouble()
+            : null;
         if (midi == null || cents == null) {
           throw McpException.invalidParams(
             'Invalid customNoteCents entry: ${entry.key}: ${entry.value}',
@@ -1298,7 +1335,9 @@ class InstrumentsMcpModule implements IMcpFeatureModule {
     if (rawStringCents is Map) {
       for (final entry in rawStringCents.entries) {
         final idx = int.tryParse(entry.key.toString());
-        final cents = entry.value is num ? (entry.value as num).toDouble() : null;
+        final cents = entry.value is num
+            ? (entry.value as num).toDouble()
+            : null;
         if (idx == null || cents == null) {
           throw McpException.invalidParams(
             'Invalid customStringCents entry: ${entry.key}: ${entry.value}',
@@ -1308,10 +1347,10 @@ class InstrumentsMcpModule implements IMcpFeatureModule {
       }
     }
 
-    final attackMultiplier =
-        (_optionalDouble(map, 'attackMultiplier') ?? 1.0).clamp(0.1, 5.0);
-    final sustainMultiplier =
-        (_optionalDouble(map, 'sustainMultiplier') ?? 1.0).clamp(0.2, 2.0);
+    final attackMultiplier = (_optionalDouble(map, 'attackMultiplier') ?? 1.0)
+        .clamp(0.1, 5.0);
+    final sustainMultiplier = (_optionalDouble(map, 'sustainMultiplier') ?? 1.0)
+        .clamp(0.2, 2.0);
     final harmonicBrightness =
         (_optionalDouble(map, 'harmonicBrightness') ?? 1.0).clamp(0.2, 2.0);
     final resonanceFactor =
@@ -1414,9 +1453,7 @@ class InstrumentsMcpModule implements IMcpFeatureModule {
         return sub;
       }
     }
-    throw McpException.invalidParams(
-      'Unknown instrument subfamily: "$raw".',
-    );
+    throw McpException.invalidParams('Unknown instrument subfamily: "$raw".');
   }
 
   static int _frequencyToNearestMidi(double hz) {
@@ -1461,9 +1498,7 @@ class InstrumentsMcpModule implements IMcpFeatureModule {
     final value = args[key];
     if (value == null) return null;
     if (value is! String) {
-      throw McpException.invalidParams(
-        'Parameter "$key" must be a string.',
-      );
+      throw McpException.invalidParams('Parameter "$key" must be a string.');
     }
     return value.trim();
   }
@@ -1482,9 +1517,7 @@ class InstrumentsMcpModule implements IMcpFeatureModule {
     final value = args[key];
     if (value == null) return null;
     if (value is! num || value % 1 != 0) {
-      throw McpException.invalidParams(
-        'Parameter "$key" must be an integer.',
-      );
+      throw McpException.invalidParams('Parameter "$key" must be an integer.');
     }
     return value.toInt();
   }
@@ -1514,9 +1547,7 @@ class InstrumentsMcpModule implements IMcpFeatureModule {
     final value = args[key];
     if (value == null) return null;
     if (value is! bool) {
-      throw McpException.invalidParams(
-        'Parameter "$key" must be a boolean.',
-      );
+      throw McpException.invalidParams('Parameter "$key" must be a boolean.');
     }
     return value;
   }
