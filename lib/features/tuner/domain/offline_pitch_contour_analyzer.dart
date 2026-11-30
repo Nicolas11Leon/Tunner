@@ -33,16 +33,16 @@ class OfflinePitchContourResult {
   bool get hasVoicedFrames => voicedFrameCount > 0;
 
   Map<String, dynamic> toJson() => {
-        'sampleRate': sampleRate,
-        'durationSeconds': durationSeconds,
-        'voicedFrameCount': voicedFrameCount,
-        'totalFrameCount': samples.length,
-        'medianPitchHz': medianPitchHz,
-        'meanPitchHz': meanPitchHz,
-        'averageAbsoluteCentsDeviation': averageAbsoluteCentsDeviation,
-        if (dominantNote != null) 'dominantNote': dominantNote!.toJson(),
-        'samples': samples.map((s) => s.toMap()).toList(growable: false),
-      };
+    'sampleRate': sampleRate,
+    'durationSeconds': durationSeconds,
+    'voicedFrameCount': voicedFrameCount,
+    'totalFrameCount': samples.length,
+    'medianPitchHz': medianPitchHz,
+    'meanPitchHz': meanPitchHz,
+    'averageAbsoluteCentsDeviation': averageAbsoluteCentsDeviation,
+    if (dominantNote != null) 'dominantNote': dominantNote!.toJson(),
+    'samples': samples.map((s) => s.toMap()).toList(growable: false),
+  };
 }
 
 /// Analizador de contorno de pitch offline en Pure Dart mediante ventana deslizante.
@@ -70,7 +70,7 @@ class OfflinePitchContourAnalyzer {
     double a4Ref = 440.0,
     MusicalTemperament? temperament,
     int rootKey = 0,
-    bool anchorA4 = true,
+    bool anchorA4 = TemperamentEngine.defaultAnchorA4,
     bool applyDcBlocker = false,
   }) {
     final decoded = OfflineWavDecoder.decode(wavBytes);
@@ -96,7 +96,7 @@ class OfflinePitchContourAnalyzer {
     double a4Ref = 440.0,
     MusicalTemperament? temperament,
     int rootKey = 0,
-    bool anchorA4 = true,
+    bool anchorA4 = TemperamentEngine.defaultAnchorA4,
     bool applyDcBlocker = false,
   }) {
     final safeSampleRate = sampleRate > 0 ? sampleRate : 44100;
@@ -118,7 +118,11 @@ class OfflinePitchContourAnalyzer {
     final Float64List workingSamples;
     if (applyDcBlocker) {
       final filter = SignalConditioningFilter();
-      workingSamples = filter.conditionSamples(samples, enableDcBlocker: true, sampleRate: safeSampleRate.toDouble());
+      workingSamples = filter.conditionSamples(
+        samples,
+        enableDcBlocker: true,
+        sampleRate: safeSampleRate.toDouble(),
+      );
     } else {
       workingSamples = samples;
     }
@@ -130,7 +134,8 @@ class OfflinePitchContourAnalyzer {
     final int effectiveHop = math.max(1, hopSize);
     final activeTemperament = temperament ?? TemperamentEngine.equalTemperament;
     final bool useHistoricalTemperament =
-        temperament != null && temperament.id != TemperamentEngine.equalTemperament.id;
+        temperament != null &&
+        temperament.id != TemperamentEngine.equalTemperament.id;
 
     final contour = <TimedPitchSample>[];
     final voicedPitches = <double>[];
@@ -149,7 +154,8 @@ class OfflinePitchContourAnalyzer {
         sampleRate: safeSampleRate,
       );
 
-      final double timeSeconds = (offset + effectiveWindow / 2.0) / safeSampleRate;
+      final double timeSeconds =
+          (offset + effectiveWindow / 2.0) / safeSampleRate;
       final int timeMs = (timeSeconds * 1000.0).round();
 
       if (detection.pitched && detection.pitchHz > 20.0) {
@@ -169,24 +175,28 @@ class OfflinePitchContourAnalyzer {
           );
         }
 
-        contour.add(TimedPitchSample(
-          timeMs: timeMs,
-          frequencyHz: detection.pitchHz,
-          centsDeviation: cents,
-          targetNoteName: note.name,
-          isSilent: false,
-        ));
+        contour.add(
+          TimedPitchSample(
+            timeMs: timeMs,
+            frequencyHz: detection.pitchHz,
+            centsDeviation: cents,
+            targetNoteName: note.name,
+            isSilent: false,
+          ),
+        );
         voicedPitches.add(detection.pitchHz);
         sumPitchHz += detection.pitchHz;
         sumAbsCents += cents.abs();
       } else {
-        contour.add(TimedPitchSample(
-          timeMs: timeMs,
-          frequencyHz: 0.0,
-          centsDeviation: 0.0,
-          targetNoteName: '--',
-          isSilent: true,
-        ));
+        contour.add(
+          TimedPitchSample(
+            timeMs: timeMs,
+            frequencyHz: 0.0,
+            centsDeviation: 0.0,
+            targetNoteName: '--',
+            isSilent: true,
+          ),
+        );
       }
 
       offset += effectiveHop;
