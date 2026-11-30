@@ -86,6 +86,7 @@ import '../../../core/audio/domain/i_studio_audio_device_matrix_port.dart';
 import '../../../core/audio/domain/audio_device_matrix_entity.dart';
 import '../domain/tuner_session_ports.dart';
 import '../domain/tunner_project_package_transfer.dart';
+import 'acoustic_telemetry_bus.dart';
 import 'tuner_acoustic_telemetry.dart';
 import 'controllers/tuner_calibration_and_drone_helper.dart';
 import '../../practice_recorder/presentation/practice_recorder_controller.dart';
@@ -116,8 +117,7 @@ class TunerViewModel extends ChangeNotifier
   late final ScoreEditorController _scoreEditorController;
   late final VocalPedagogyController _vocalPedagogyController;
 
-  final ValueNotifier<TunerAcousticTelemetry> _telemetryNotifier =
-      ValueNotifier<TunerAcousticTelemetry>(const TunerAcousticTelemetry());
+  final AcousticTelemetryBus _telemetryBus = AcousticTelemetryBus();
 
   StreamSubscription<double>? _amplitudeSubscription;
   StreamSubscription<Duration>? _positionSubscription;
@@ -628,8 +628,9 @@ class TunerViewModel extends ChangeNotifier
   MultiTrackSessionEntity get multiTrackSession =>
       _recorderController.multiTrackSession;
   Future<void> get isInitialized => _recorderController.isInitialized;
+  AcousticTelemetryBus get telemetryBus => _telemetryBus;
   ValueListenable<TunerAcousticTelemetry> get telemetryListenable =>
-      _telemetryNotifier;
+      _telemetryBus.snapshot;
 
   @override
   double get frequency => _frequency;
@@ -781,6 +782,8 @@ class TunerViewModel extends ChangeNotifier
         targetFrequency: targetFreq,
       );
     }
+    _publishPitchTelemetry(immediate: true);
+    _updateTelemetry(immediate: true);
   }
 
   @override
@@ -953,21 +956,22 @@ class TunerViewModel extends ChangeNotifier
         _isAutoRecordArmed = false;
         unawaited(startPracticeRecording());
       }
+      _telemetryBus.publishRms(rms);
       _updateTelemetry();
-      notifyListeners();
     };
 
     _pitchService.onClarityDetected = (clarity) {
       _lastClarity = clarity;
-      notifyListeners();
+      _telemetryBus.publishClarity(clarity);
     };
 
     _pitchService.onAudioWindowCaptured = (window) {
       _latestAudioSamples = window;
       if (_isChordRecognitionActive) {
         processChordSamples(window);
+      } else {
+        _publishSpectrumTelemetry(window);
       }
-      notifyListeners();
     };
 
     _pitchService.onPitchDetected = (pitch) {
@@ -1064,8 +1068,11 @@ class TunerViewModel extends ChangeNotifier
       }
 
       _validatePerformance();
+      _publishPitchTelemetry();
+      if (_isChordRecognitionActive) {
+        _publishChordTelemetry();
+      }
       _updateTelemetry();
-      notifyListeners();
 
       _silenceTimer = Timer(const Duration(milliseconds: 350), () {
         _frequency = 0.0;
@@ -1106,8 +1113,12 @@ class TunerViewModel extends ChangeNotifier
         }
 
         _validatePerformance();
+        _publishPitchTelemetry();
+        _telemetryBus.publishClarity(_lastClarity);
+        if (_isChordRecognitionActive) {
+          _publishChordTelemetry();
+        }
         _updateTelemetry();
-        notifyListeners();
       });
     };
 
@@ -1347,12 +1358,13 @@ class TunerViewModel extends ChangeNotifier
       minimumConfidence: minimumConfidence,
     );
 
+    final previousMatchId = _lastDetectedMatch?.instrument.id;
     if (match != null) {
       _lastDetectedMatch = match;
       if (_autoSwitchInstrumentEnabled &&
           match.instrument.id != _activeInstrument.id) {
         applyDetectedInstrumentMatch(match);
-      } else {
+      } else if (previousMatchId != match.instrument.id) {
         notifyListeners();
       }
     }
@@ -1655,6 +1667,7 @@ class TunerViewModel extends ChangeNotifier
       _multiToneResult = PolyphonicMultiToneAnalysisResult.empty;
       _chordRecognizer.reset();
       _activeChromaVector = List<double>.filled(12, 0.0);
+      _publishChordTelemetry(immediate: true);
     }
     notifyListeners();
   }
@@ -1676,13 +1689,14 @@ class TunerViewModel extends ChangeNotifier
     _currentMicRmsLevel = samples.isNotEmpty
         ? math.sqrt(sumSquares / samples.length)
         : 0.0;
+    _telemetryBus.publishRms(_currentMicRmsLevel);
     if (_isChordRecognitionActive) {
       processChordSamples(samples);
     } else {
       _latestAudioSamples = samples;
-      _updateTelemetry();
-      notifyListeners();
+      _publishSpectrumTelemetry(samples);
     }
+    _updateTelemetry();
   }
 
   /// Procesa un cuadro de afinacion detectada inyectado desde el SignalBus.
@@ -1698,8 +1712,8 @@ class TunerViewModel extends ChangeNotifier
       _noteName = '--';
       _cents = 0.0;
       _vocalPedagogyController.resetOnSilence();
+      _publishPitchTelemetry();
       _updateTelemetry();
-      notifyListeners();
       return;
     }
 
@@ -1711,6 +1725,7 @@ class TunerViewModel extends ChangeNotifier
     _cents = centsOffset;
     if (clarity > 0.0) {
       _lastClarity = clarity.clamp(0.0, 1.0);
+      _telemetryBus.publishClarity(_lastClarity);
     }
 
     final transcribedPkg = _scoreEditorController.processLiveTranscriptionFrame(
@@ -1734,8 +1749,8 @@ class TunerViewModel extends ChangeNotifier
       noteName: resolvedNote,
     );
 
+    _publishPitchTelemetry();
     _updateTelemetry();
-    notifyListeners();
   }
 
   /// Sincroniza el reloj y sub-tick activo desde un ClockTickEvent del SignalBus.
@@ -1810,7 +1825,8 @@ class TunerViewModel extends ChangeNotifier
       }
     }
 
-    notifyListeners();
+    _publishChordTelemetry();
+    _publishSpectrumTelemetry(samples);
   }
 
   void _updateChordFromPitch(double pitchHz) {
@@ -1981,7 +1997,8 @@ class TunerViewModel extends ChangeNotifier
       await _pitchService.startRecording();
       _isRecording = true;
     }
-    _updateTelemetry();
+    _publishPitchTelemetry(immediate: true);
+    _updateTelemetry(immediate: true);
     notifyListeners();
   }
 
@@ -2694,20 +2711,65 @@ class TunerViewModel extends ChangeNotifier
     }
   }
 
-  void _updateTelemetry() {
+  void _publishPitchTelemetry({bool immediate = false}) {
     if (_isDisposed) return;
-    _telemetryNotifier.value = TunerAcousticTelemetry(
-      frequency: _frequency,
-      cents: _cents,
-      noteName: _noteName,
-      micRmsLevel: _currentMicRmsLevel,
-      isRecording: _isRecording,
+    _telemetryBus.publishPitch(
+      AcousticPitchTelemetry(
+        frequency: _frequency,
+        cents: _cents,
+        noteName: _noteName,
+      ),
+      immediate: immediate,
+    );
+  }
+
+  void _publishChordTelemetry({bool immediate = false}) {
+    if (_isDisposed) return;
+    _telemetryBus.publishChord(
+      AcousticChordTelemetry(
+        chord: _recognizedChord,
+        chromaVector: _activeChromaVector,
+        multiToneResult: _multiToneResult,
+      ),
+      immediate: immediate,
+    );
+  }
+
+  void _publishSpectrumTelemetry(
+    List<double> samples, {
+    bool immediate = false,
+  }) {
+    if (_isDisposed) return;
+    final sampleRate =
+        _audioDeviceMatrixService?.matrix.sampleRate.toDouble() ?? 44100.0;
+    _telemetryBus.publishSpectrum(
+      AcousticSpectrumTelemetry(
+        audioSamples: samples,
+        chromaVector: _activeChromaVector,
+        sampleRateHz: sampleRate,
+      ),
+      immediate: immediate,
+    );
+  }
+
+  void _updateTelemetry({bool immediate = false}) {
+    if (_isDisposed) return;
+    _telemetryBus.publishSnapshot(
+      TunerAcousticTelemetry(
+        frequency: _frequency,
+        cents: _cents,
+        noteName: _noteName,
+        micRmsLevel: _currentMicRmsLevel,
+        isRecording: _isRecording,
+      ),
+      immediate: immediate,
     );
   }
 
   @visibleForTesting
   void emitTelemetryForTesting({required double frequency}) {
     _frequency = frequency;
+    _publishPitchTelemetry();
     _updateTelemetry();
   }
 
@@ -3434,7 +3496,7 @@ class TunerViewModel extends ChangeNotifier
     unawaited(_durationSubscription?.cancel());
     unawaited(_completeSubscription?.cancel());
     _recorderController.dispose();
-    _telemetryNotifier.dispose();
+    _telemetryBus.dispose();
     _recorderService.dispose();
     _playbackService.dispose();
     super.dispose();
