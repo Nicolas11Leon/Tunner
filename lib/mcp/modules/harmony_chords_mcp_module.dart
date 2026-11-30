@@ -30,9 +30,9 @@ class HarmonyChordsMcpModule implements IMcpFeatureModule {
     this.facade, {
     WavPcmCodec? wavCodec,
     PolyphonicChordRecognizer? statefulRecognizer,
-  })  : _wavCodec = wavCodec ?? const WavPcmCodec(),
-        _statefulRecognizer =
-            statefulRecognizer ?? PolyphonicChordRecognizer(stateless: false);
+  }) : _wavCodec = wavCodec ?? const WavPcmCodec(),
+       _statefulRecognizer =
+           statefulRecognizer ?? PolyphonicChordRecognizer(stateless: false);
 
   @override
   String get moduleName => 'harmony_chords';
@@ -70,10 +70,7 @@ class HarmonyChordsMcpModule implements IMcpFeatureModule {
               .toList(growable: false);
           return McpResourceContent.json(
             uri: 'tunner://harmony/chord-qualities',
-            data: {
-              'count': qualities.length,
-              'qualities': qualities,
-            },
+            data: {'count': qualities.length, 'qualities': qualities},
           );
         },
       ),
@@ -106,10 +103,7 @@ class HarmonyChordsMcpModule implements IMcpFeatureModule {
               .toList(growable: false);
           return McpResourceContent.json(
             uri: 'tunner://harmony/just-intonation/roles',
-            data: {
-              'count': roles.length,
-              'roles': roles,
-            },
+            data: {'count': roles.length, 'roles': roles},
           );
         },
       ),
@@ -134,10 +128,7 @@ class HarmonyChordsMcpModule implements IMcpFeatureModule {
               .toList(growable: false);
           return McpResourceContent.json(
             uri: 'tunner://harmony/just-intonation/chord-types',
-            data: {
-              'count': chordTypes.length,
-              'chordTypes': chordTypes,
-            },
+            data: {'count': chordTypes.length, 'chordTypes': chordTypes},
           );
         },
       ),
@@ -187,7 +178,8 @@ class HarmonyChordsMcpModule implements IMcpFeatureModule {
             'sampleRate': {
               'type': 'number',
               'default': 44100.0,
-              'description': 'Sample rate in Hz (overridden by WAV header when wavPath is used).',
+              'description':
+                  'Sample rate in Hz (overridden by WAV header when wavPath is used).',
             },
             'a4Ref': {
               'type': 'number',
@@ -272,34 +264,13 @@ class HarmonyChordsMcpModule implements IMcpFeatureModule {
               'description':
                   'Workspace-relative or workspace-contained path to a RIFF/WAVE file.',
             },
-            'sampleRate': {
-              'type': 'number',
-              'default': 44100.0,
-            },
-            'a4Ref': {
-              'type': 'number',
-              'default': 440.0,
-            },
-            'maxVoices': {
-              'type': 'integer',
-              'default': 6,
-            },
-            'minMidi': {
-              'type': 'integer',
-              'default': 21,
-            },
-            'maxMidi': {
-              'type': 'integer',
-              'default': 108,
-            },
-            'noiseGateRms': {
-              'type': 'number',
-              'default': 0.008,
-            },
-            'stateless': {
-              'type': 'boolean',
-              'default': true,
-            },
+            'sampleRate': {'type': 'number', 'default': 44100.0},
+            'a4Ref': {'type': 'number', 'default': 440.0},
+            'maxVoices': {'type': 'integer', 'default': 6},
+            'minMidi': {'type': 'integer', 'default': 21},
+            'maxMidi': {'type': 'integer', 'default': 108},
+            'noiseGateRms': {'type': 'number', 'default': 0.008},
+            'stateless': {'type': 'boolean', 'default': true},
           },
         },
         handler: _handleDetectPolyphonicVoicing,
@@ -330,16 +301,19 @@ class HarmonyChordsMcpModule implements IMcpFeatureModule {
             },
             'rootNoteName': {
               'type': 'string',
-              'description': 'Optional root note label to record in the active session.',
+              'description':
+                  'Optional root note label to record in the active session.',
             },
             'chordType': {
               'type': 'string',
-              'description': 'Optional HarmonicChordType enum name for session state.',
+              'description':
+                  'Optional HarmonicChordType enum name for session state.',
             },
             'updateSession': {
               'type': 'boolean',
               'default': true,
-              'description': 'When true, updates tunner://harmony/tutor/session/current.',
+              'description':
+                  'When true, updates tunner://harmony/tutor/session/current.',
             },
           },
         },
@@ -362,7 +336,8 @@ class HarmonyChordsMcpModule implements IMcpFeatureModule {
             },
             'role': {
               'type': 'string',
-              'description': 'HarmonicRole enum name (e.g., majorThird, perfectFifth).',
+              'description':
+                  'HarmonicRole enum name (e.g., majorThird, perfectFifth).',
             },
             'octaveOffset': {
               'type': 'integer',
@@ -460,17 +435,20 @@ class HarmonyChordsMcpModule implements IMcpFeatureModule {
         arguments: const [
           McpPromptArgument(
             name: 'rootNote',
-            description: 'Target root note and frequency (e.g., C4 = 261.63 Hz).',
+            description:
+                'Target root note and frequency (e.g., C4 = 261.63 Hz).',
             required: false,
           ),
           McpPromptArgument(
             name: 'chordType',
-            description: 'HarmonicChordType name (e.g., majorTriad, dominantSeventh).',
+            description:
+                'HarmonicChordType name (e.g., majorTriad, dominantSeventh).',
             required: false,
           ),
           McpPromptArgument(
             name: 'targetRole',
-            description: 'HarmonicRole to practice (e.g., majorThird, harmonicSeventh).',
+            description:
+                'HarmonicRole to practice (e.g., majorThird, harmonicSeventh).',
             required: false,
           ),
         ],
@@ -479,7 +457,8 @@ class HarmonyChordsMcpModule implements IMcpFeatureModule {
           final chordType = args['chordType'] ?? 'majorTriad';
           final targetRole = args['targetRole'] ?? 'majorThird';
           return McpPromptResult(
-            description: 'Conservatory Just Intonation acoustic lock drill workflow.',
+            description:
+                'Conservatory Just Intonation acoustic lock drill workflow.',
             messages: [
               McpPromptMessage.user(
                 'Conduct a Just Intonation drill for root $rootNote, chordType "$chordType", focusing on role "$targetRole":\n'
@@ -507,7 +486,8 @@ class HarmonyChordsMcpModule implements IMcpFeatureModule {
           ),
           McpPromptArgument(
             name: 'instrument',
-            description: 'Instrument context (e.g., piano, guitar, string quartet).',
+            description:
+                'Instrument context (e.g., piano, guitar, string quartet).',
             required: false,
           ),
         ],
@@ -515,7 +495,8 @@ class HarmonyChordsMcpModule implements IMcpFeatureModule {
           final wavPath = args['wavPath'] ?? '<workspace_wav_path>';
           final instrument = args['instrument'] ?? 'guitar/piano';
           return McpPromptResult(
-            description: 'Polyphonic chord voicing and intonation audit workflow.',
+            description:
+                'Polyphonic chord voicing and intonation audit workflow.',
             messages: [
               McpPromptMessage.user(
                 'Audit the polyphonic voicing in "$wavPath" for $instrument:\n'
@@ -546,7 +527,9 @@ class HarmonyChordsMcpModule implements IMcpFeatureModule {
     final stateless = _optionalBool(args, 'stateless') ?? true;
 
     if (a4Ref <= 0.0) {
-      throw const McpException.invalidParams('Parameter "a4Ref" must be positive.');
+      throw const McpException.invalidParams(
+        'Parameter "a4Ref" must be positive.',
+      );
     }
 
     final calculator = ChromaVectorCalculator(
@@ -587,7 +570,9 @@ class HarmonyChordsMcpModule implements IMcpFeatureModule {
     final a4Ref = _optionalDouble(args, 'a4Ref') ?? 440.0;
     final stateless = _optionalBool(args, 'stateless') ?? true;
     if (a4Ref <= 0.0) {
-      throw const McpException.invalidParams('Parameter "a4Ref" must be positive.');
+      throw const McpException.invalidParams(
+        'Parameter "a4Ref" must be positive.',
+      );
     }
 
     final freqAmps = <double, double>{};
@@ -636,7 +621,9 @@ class HarmonyChordsMcpModule implements IMcpFeatureModule {
     final stateless = _optionalBool(args, 'stateless') ?? true;
 
     if (a4Ref <= 0.0) {
-      throw const McpException.invalidParams('Parameter "a4Ref" must be positive.');
+      throw const McpException.invalidParams(
+        'Parameter "a4Ref" must be positive.',
+      );
     }
 
     final detector = PolyphonicMultiToneDetector(
@@ -688,8 +675,9 @@ class HarmonyChordsMcpModule implements IMcpFeatureModule {
       );
     }
 
-    final forcedRole =
-        forcedRoleRaw != null ? _parseHarmonicRole(forcedRoleRaw) : null;
+    final forcedRole = forcedRoleRaw != null
+        ? _parseHarmonicRole(forcedRoleRaw)
+        : null;
     final analysis = JustIntonationCalculator.analyze(
       userFrequency: userFreq,
       rootFrequency: rootFreq,
@@ -750,9 +738,15 @@ class HarmonyChordsMcpModule implements IMcpFeatureModule {
         'Parameter "rootFrequencyHz" must be strictly positive.',
       );
     }
-    final durationMs = (_optionalInt(args, 'durationMs') ?? 2000).clamp(50, 30000);
+    final durationMs = (_optionalInt(args, 'durationMs') ?? 2000).clamp(
+      50,
+      30000,
+    );
     final volume = (_optionalDouble(args, 'volume') ?? 0.4).clamp(0.0, 1.0);
-    final sampleRate = (_optionalInt(args, 'sampleRate') ?? 44100).clamp(8000, 192000);
+    final sampleRate = (_optionalInt(args, 'sampleRate') ?? 44100).clamp(
+      8000,
+      192000,
+    );
     final chordTypeRaw = _optionalString(args, 'chordType');
     final outputPathRaw = _optionalString(args, 'outputPath');
 
@@ -899,7 +893,7 @@ class HarmonyChordsMcpModule implements IMcpFeatureModule {
   }
 
   Future<({List<double> samples, double sampleRate, String? wavPath})>
-      _loadSamplesOrWav(Map<String, dynamic> args) async {
+  _loadSamplesOrWav(Map<String, dynamic> args) async {
     final wavPathRaw = _optionalString(args, 'wavPath');
     if (wavPathRaw != null) {
       final file = facade.pathGuard.resolveFile(wavPathRaw);
@@ -915,7 +909,9 @@ class HarmonyChordsMcpModule implements IMcpFeatureModule {
           wavPath: file.path,
         );
       } on FormatException catch (e) {
-        throw McpException.acousticError('Invalid WAV file "$wavPathRaw": ${e.message}');
+        throw McpException.acousticError(
+          'Invalid WAV file "$wavPathRaw": ${e.message}',
+        );
       }
     }
 
@@ -991,7 +987,9 @@ class HarmonyChordsMcpModule implements IMcpFeatureModule {
   static double _requireDouble(Map<String, dynamic> args, String key) {
     final v = args[key];
     if (v is! num || !v.isFinite) {
-      throw McpException.invalidParams('Parameter "$key" must be a finite number.');
+      throw McpException.invalidParams(
+        'Parameter "$key" must be a finite number.',
+      );
     }
     return v.toDouble();
   }
@@ -1000,7 +998,9 @@ class HarmonyChordsMcpModule implements IMcpFeatureModule {
     final v = args[key];
     if (v == null) return null;
     if (v is! num || !v.isFinite) {
-      throw McpException.invalidParams('Parameter "$key" must be a finite number.');
+      throw McpException.invalidParams(
+        'Parameter "$key" must be a finite number.',
+      );
     }
     return v.toDouble();
   }

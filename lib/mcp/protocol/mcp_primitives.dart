@@ -4,6 +4,19 @@ import 'package:meta/meta.dart';
 
 import 'mcp_registry.dart';
 
+/// Cooperative cancellation token for MCP request execution.
+class CancelToken {
+  bool _cancelled = false;
+
+  /// Whether cancellation has been requested.
+  bool get isCancelled => _cancelled;
+
+  /// Requests cancellation.
+  void cancel() {
+    _cancelled = true;
+  }
+}
+
 /// Content payload returned by reading an MCP Resource (`resources/read`).
 @immutable
 class McpResourceContent {
@@ -24,11 +37,7 @@ class McpResourceContent {
     required String text,
     String mimeType = 'text/plain',
   }) {
-    return McpResourceContent(
-      uri: uri,
-      mimeType: mimeType,
-      text: text,
-    );
+    return McpResourceContent(uri: uri, mimeType: mimeType, text: text);
   }
 
   factory McpResourceContent.json({
@@ -48,19 +57,15 @@ class McpResourceContent {
     required String base64Data,
     String mimeType = 'application/octet-stream',
   }) {
-    return McpResourceContent(
-      uri: uri,
-      mimeType: mimeType,
-      blob: base64Data,
-    );
+    return McpResourceContent(uri: uri, mimeType: mimeType, blob: base64Data);
   }
 
   Map<String, dynamic> toJson() => {
-        'uri': uri,
-        'mimeType': mimeType,
-        if (text != null) 'text': text,
-        if (blob != null) 'blob': blob,
-      };
+    'uri': uri,
+    'mimeType': mimeType,
+    if (text != null) 'text': text,
+    if (blob != null) 'blob': blob,
+  };
 }
 
 /// Registration contract for a read-only MCP Resource (`tunner://...`).
@@ -71,6 +76,10 @@ class McpResourceDefinition {
   final String description;
   final String mimeType;
   final Future<McpResourceContent> Function() reader;
+  final Future<McpResourceContent> Function({
+    Map<String, String>? queryParameters,
+  })?
+  queryReader;
 
   const McpResourceDefinition({
     required this.uri,
@@ -78,14 +87,25 @@ class McpResourceDefinition {
     required this.description,
     required this.mimeType,
     required this.reader,
+    this.queryReader,
   });
 
+  /// Reads resource content, optionally accepting query parameters.
+  Future<McpResourceContent> read({
+    Map<String, String>? queryParameters,
+  }) async {
+    if (queryReader != null) {
+      return queryReader!(queryParameters: queryParameters);
+    }
+    return reader();
+  }
+
   Map<String, dynamic> toDescriptorJson() => {
-        'uri': uri,
-        'name': name,
-        'description': description,
-        'mimeType': mimeType,
-      };
+    'uri': uri,
+    'name': name,
+    'description': description,
+    'mimeType': mimeType,
+  };
 }
 
 /// Result returned by executing an MCP Tool (`tools/call`).
@@ -102,16 +122,10 @@ class McpToolResult {
   });
 
   /// Creates a successful JSON tool result with optional human-readable [summary].
-  factory McpToolResult.json(
-    Map<String, dynamic> data, {
-    String? summary,
-  }) {
+  factory McpToolResult.json(Map<String, dynamic> data, {String? summary}) {
     return McpToolResult(
       content: [
-        {
-          'type': 'text',
-          'text': summary ?? jsonEncode(data),
-        },
+        {'type': 'text', 'text': summary ?? jsonEncode(data)},
       ],
       structuredData: data,
       isError: false,
@@ -125,10 +139,7 @@ class McpToolResult {
   }) {
     return McpToolResult(
       content: [
-        {
-          'type': 'text',
-          'text': text,
-        },
+        {'type': 'text', 'text': text},
       ],
       structuredData: structuredData,
       isError: false,
@@ -136,16 +147,10 @@ class McpToolResult {
   }
 
   /// Creates a tool-level error result compliant with MCP (`isError: true`).
-  factory McpToolResult.error(
-    String message, {
-    Map<String, dynamic>? details,
-  }) {
+  factory McpToolResult.error(String message, {Map<String, dynamic>? details}) {
     return McpToolResult(
       content: [
-        {
-          'type': 'text',
-          'text': message,
-        },
+        {'type': 'text', 'text': message},
       ],
       structuredData: details,
       isError: true,
@@ -153,10 +158,10 @@ class McpToolResult {
   }
 
   Map<String, dynamic> toJson() => {
-        'content': content,
-        if (structuredData != null) 'structuredData': structuredData,
-        'isError': isError,
-      };
+    'content': content,
+    if (structuredData != null) 'structuredData': structuredData,
+    'isError': isError,
+  };
 }
 
 /// Registration contract for an executable MCP Tool (`tunner_*`).
@@ -166,19 +171,42 @@ class McpToolDefinition {
   final String description;
   final Map<String, dynamic> inputSchema;
   final Future<McpToolResult> Function(Map<String, dynamic> arguments) handler;
+  final Future<McpToolResult> Function(
+    Map<String, dynamic> arguments, {
+    CancelToken? cancelToken,
+    void Function(double progress, double total)? onProgress,
+  })?
+  advancedHandler;
 
   const McpToolDefinition({
     required this.name,
     required this.description,
     required this.inputSchema,
     required this.handler,
+    this.advancedHandler,
   });
 
+  /// Executes tool handler with optional cancellation and progress support.
+  Future<McpToolResult> call(
+    Map<String, dynamic> arguments, {
+    CancelToken? cancelToken,
+    void Function(double progress, double total)? onProgress,
+  }) async {
+    if (advancedHandler != null) {
+      return advancedHandler!(
+        arguments,
+        cancelToken: cancelToken,
+        onProgress: onProgress,
+      );
+    }
+    return handler(arguments);
+  }
+
   Map<String, dynamic> toDescriptorJson() => {
-        'name': name,
-        'description': description,
-        'inputSchema': inputSchema,
-      };
+    'name': name,
+    'description': description,
+    'inputSchema': inputSchema,
+  };
 }
 
 /// Formal argument descriptor for an MCP Prompt template.
@@ -195,10 +223,10 @@ class McpPromptArgument {
   });
 
   Map<String, dynamic> toJson() => {
-        'name': name,
-        'description': description,
-        'required': required,
-      };
+    'name': name,
+    'description': description,
+    'required': required,
+  };
 }
 
 /// Individual message entry returned by `prompts/get`.
@@ -207,23 +235,17 @@ class McpPromptMessage {
   final String role;
   final String text;
 
-  const McpPromptMessage({
-    required this.role,
-    required this.text,
-  });
+  const McpPromptMessage({required this.role, required this.text});
 
   const McpPromptMessage.user(String text) : this(role: 'user', text: text);
 
   const McpPromptMessage.assistant(String text)
-      : this(role: 'assistant', text: text);
+    : this(role: 'assistant', text: text);
 
   Map<String, dynamic> toJson() => {
-        'role': role,
-        'content': {
-          'type': 'text',
-          'text': text,
-        },
-      };
+    'role': role,
+    'content': {'type': 'text', 'text': text},
+  };
 }
 
 /// Resolved prompt payload returned by `prompts/get`.
@@ -232,15 +254,12 @@ class McpPromptResult {
   final String description;
   final List<McpPromptMessage> messages;
 
-  const McpPromptResult({
-    required this.description,
-    required this.messages,
-  });
+  const McpPromptResult({required this.description, required this.messages});
 
   Map<String, dynamic> toJson() => {
-        'description': description,
-        'messages': messages.map((m) => m.toJson()).toList(growable: false),
-      };
+    'description': description,
+    'messages': messages.map((m) => m.toJson()).toList(growable: false),
+  };
 }
 
 /// Registration contract for a guided MCP Prompt workflow.
@@ -259,10 +278,10 @@ class McpPromptDefinition {
   });
 
   Map<String, dynamic> toDescriptorJson() => {
-        'name': name,
-        'description': description,
-        'arguments': arguments.map((a) => a.toJson()).toList(growable: false),
-      };
+    'name': name,
+    'description': description,
+    'arguments': arguments.map((a) => a.toJson()).toList(growable: false),
+  };
 }
 
 /// Modular feature registration interface implemented by each domain MCP module.
