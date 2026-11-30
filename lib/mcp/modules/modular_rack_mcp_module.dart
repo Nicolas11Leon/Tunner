@@ -733,7 +733,7 @@ class ModularRackMcpModule implements IMcpFeatureModule {
     final rawOutputPath = _optionalString(args, 'output_path');
 
     if (rawOutputPath != null) {
-      final outputPath = _resolveWorkspacePath(rawOutputPath);
+      final outputPath = facade.pathGuard.resolvePath(rawOutputPath);
       final file = File(outputPath);
       if (!file.parent.existsSync()) {
         file.parent.createSync(recursive: true);
@@ -766,7 +766,7 @@ class ModularRackMcpModule implements IMcpFeatureModule {
 
     Map<String, dynamic> topologyMap;
     if (rawFilePath != null) {
-      final resolvedPath = _resolveWorkspacePath(rawFilePath);
+      final resolvedPath = facade.pathGuard.resolvePath(rawFilePath);
       final file = File(resolvedPath);
       if (!file.existsSync()) {
         throw McpException.fileNotFound(
@@ -804,62 +804,6 @@ class ModularRackMcpModule implements IMcpFeatureModule {
   // ===========================================================================
   // Helpers & Sandbox Security
   // ===========================================================================
-
-  String _resolveWorkspacePath(String rawPath) {
-    final trimmed = rawPath.trim();
-    if (trimmed.isEmpty) {
-      throw const McpException.invalidParams('Path must not be empty.');
-    }
-    if (trimmed.contains('\x00')) {
-      throw McpException.securityViolation(
-        'Null byte rejected in path: $rawPath',
-      );
-    }
-
-    final normalized = trimmed.replaceAll('\\', '/');
-    for (final segment in normalized.split('/')) {
-      if (segment == '..') {
-        throw McpException.securityViolation(
-          'Path traversal sequence rejected: $rawPath',
-        );
-      }
-    }
-
-    final rootDir = facade.workspaceDirectory;
-    if (!rootDir.existsSync()) {
-      rootDir.createSync(recursive: true);
-    }
-    final canonicalRoot = rootDir.resolveSymbolicLinksSync();
-
-    final bool isAbsolute =
-        normalized.startsWith('/') || RegExp(r'^[A-Za-z]:').hasMatch(normalized);
-    final String candidatePath = isAbsolute
-        ? trimmed
-        : '$canonicalRoot${Platform.pathSeparator}${normalized.replaceAll('/', Platform.pathSeparator)}';
-
-    var probe = Directory(candidatePath);
-    final trailing = <String>[];
-    while (!probe.existsSync() && probe.parent.path != probe.path) {
-      trailing.add(probe.path.split(Platform.pathSeparator).last);
-      probe = probe.parent;
-    }
-    final canonicalBase = probe.existsSync()
-        ? probe.resolveSymbolicLinksSync()
-        : probe.absolute.path;
-    final canonicalTarget = trailing.isEmpty
-        ? canonicalBase
-        : '$canonicalBase${Platform.pathSeparator}${trailing.reversed.join(Platform.pathSeparator)}';
-
-    final rootPrefix = canonicalRoot.endsWith(Platform.pathSeparator)
-        ? canonicalRoot
-        : '$canonicalRoot${Platform.pathSeparator}';
-    if (!canonicalTarget.startsWith(rootPrefix)) {
-      throw McpException.securityViolation(
-        'Resolved path escapes workspace sandbox: $rawPath',
-      );
-    }
-    return canonicalTarget;
-  }
 
   static RackModuleType _parseRackModuleType(String raw) {
     final normalized = raw.trim().toLowerCase();

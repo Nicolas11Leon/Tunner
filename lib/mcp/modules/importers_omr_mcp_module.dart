@@ -892,7 +892,7 @@ class ImportersOmrMcpModule implements IMcpFeatureModule {
     required String? textContent,
   }) async {
     if (filePath != null && filePath.trim().isNotEmpty) {
-      final resolved = _resolveWorkspacePath(filePath.trim());
+      final resolved = facade.pathGuard.resolvePath(filePath.trim());
       final file = File(resolved);
       if (!await file.exists()) {
         throw McpException.fileNotFound('File not found in workspace: $filePath');
@@ -910,47 +910,6 @@ class ImportersOmrMcpModule implements IMcpFeatureModule {
       return Uint8List.fromList(utf8.encode(textContent));
     }
     return null;
-  }
-
-  String _resolveWorkspacePath(String rawPath) {
-    if (rawPath.trim().isEmpty || rawPath.contains('\u0000')) {
-      throw const McpException.invalidParams('Invalid file path.');
-    }
-    final base = _normalizePath(facade.workspaceDirectory.absolute.path);
-    final isAbs = rawPath.startsWith('/') ||
-        rawPath.startsWith(r'\') ||
-        (rawPath.length >= 2 && rawPath[1] == ':');
-    final candidate =
-        isAbs ? rawPath : '$base${Platform.pathSeparator}$rawPath';
-    final normalized = _normalizePath(File(candidate).absolute.path);
-    final basePrefix =
-        base.endsWith(Platform.pathSeparator) ? base : '$base${Platform.pathSeparator}';
-    if (!normalized.startsWith(basePrefix)) {
-      throw McpException.securityViolation(
-        'Access denied: path escapes workspace boundary ($rawPath).',
-      );
-    }
-    return normalized;
-  }
-
-  static String _normalizePath(String input) {
-    final sep = Platform.pathSeparator;
-    final unified = input.replaceAll('/', sep).replaceAll(r'\', sep);
-    final isPosixAbs = unified.startsWith(sep);
-    final stack = <String>[];
-    for (final seg in unified.split(sep)) {
-      if (seg.isEmpty || seg == '.') continue;
-      if (seg == '..') {
-        if (stack.isNotEmpty && stack.last != '..') {
-          stack.removeLast();
-        } else if (!isPosixAbs) {
-          stack.add('..');
-        }
-      } else {
-        stack.add(seg);
-      }
-    }
-    return isPosixAbs ? '$sep${stack.join(sep)}' : stack.join(sep);
   }
 
   static TimeSignature? _parseTimeSignature(String? raw) {

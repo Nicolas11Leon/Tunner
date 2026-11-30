@@ -14,7 +14,6 @@ import '../../features/universal_importer/domain/canonical_musicxml_exporter.dar
 import '../../features/universal_importer/domain/canonical_pdf_exporter.dart';
 import '../../features/universal_importer/domain/canonical_pitch_notation_codec.dart';
 import '../facade/tunner_headless_facade.dart';
-import '../protocol/mcp_error_codes.dart';
 import '../protocol/mcp_primitives.dart';
 import '../protocol/mcp_registry.dart';
 
@@ -1813,51 +1812,10 @@ class NotationEditorMcpModule implements IMcpFeatureModule {
   }
 
   Future<String> _writeWorkspaceBytes(String rawPath, List<int> bytes) async {
-    final resolved = _resolveWorkspacePath(rawPath);
+    final resolved = facade.pathGuard.resolvePath(rawPath);
     final file = File(resolved);
     await file.parent.create(recursive: true);
     await file.writeAsBytes(bytes, flush: true);
     return resolved;
-  }
-
-  String _resolveWorkspacePath(String rawPath) {
-    if (rawPath.trim().isEmpty || rawPath.contains('\u0000')) {
-      throw const McpException.invalidParams('Invalid file path.');
-    }
-    final base = _normalizePath(facade.workspaceDirectory.absolute.path);
-    final isAbs = rawPath.startsWith('/') ||
-        rawPath.startsWith(r'\') ||
-        (rawPath.length >= 2 && rawPath[1] == ':');
-    final candidate =
-        isAbs ? rawPath : '$base${Platform.pathSeparator}$rawPath';
-    final normalized = _normalizePath(File(candidate).absolute.path);
-    final basePrefix =
-        base.endsWith(Platform.pathSeparator) ? base : '$base${Platform.pathSeparator}';
-    if (!normalized.startsWith(basePrefix)) {
-      throw McpException.securityViolation(
-        'Access denied: output path escapes workspace boundary ($rawPath).',
-      );
-    }
-    return normalized;
-  }
-
-  static String _normalizePath(String input) {
-    final sep = Platform.pathSeparator;
-    final unified = input.replaceAll('/', sep).replaceAll(r'\', sep);
-    final isPosixAbs = unified.startsWith(sep);
-    final stack = <String>[];
-    for (final seg in unified.split(sep)) {
-      if (seg.isEmpty || seg == '.') continue;
-      if (seg == '..') {
-        if (stack.isNotEmpty && stack.last != '..') {
-          stack.removeLast();
-        } else if (!isPosixAbs) {
-          stack.add('..');
-        }
-      } else {
-        stack.add(seg);
-      }
-    }
-    return isPosixAbs ? '$sep${stack.join(sep)}' : stack.join(sep);
   }
 }

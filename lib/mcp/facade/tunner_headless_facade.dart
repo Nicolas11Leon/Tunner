@@ -13,6 +13,7 @@ import '../../features/practice_recorder/domain/offline_practice_take_analyzer.d
 import '../../features/project_format/domain/tunner_project_package.dart';
 import '../../features/sheet_music/domain/score_tree.dart';
 import '../../features/tuner/domain/offline_pitch_contour_analyzer.dart';
+import '../security/workspace_path_guard.dart';
 
 /// Callback signature used to forward live UI synchronization events to the
 /// optional local IPC bridge (`TunnerIpcBridge`) without coupling MCP modules
@@ -31,6 +32,7 @@ typedef McpIpcEventCallback = void Function(
 /// optional live UI IPC notifications ([onIpcEvent]).
 class TunnerHeadlessFacade {
   final HeadlessCompositionRoot root;
+  final WorkspacePathGuard pathGuard;
   final DjConsoleHeadlessController djController;
   final ModularRackHeadlessController modularRackController;
   final MediaVaultHeadlessController mediaVaultController;
@@ -49,6 +51,7 @@ class TunnerHeadlessFacade {
 
   TunnerHeadlessFacade({
     required this.root,
+    WorkspacePathGuard? pathGuard,
     DjConsoleHeadlessController? djController,
     ModularRackHeadlessController? modularRackController,
     MediaVaultHeadlessController? mediaVaultController,
@@ -59,7 +62,9 @@ class TunnerHeadlessFacade {
     MixerAudioRenderer? mixerAudioRenderer,
     this.onIpcEvent,
     bool initializeDefaultRack = false,
-  })  : djController = djController ?? DjConsoleHeadlessController(),
+  })  : pathGuard =
+            pathGuard ?? WorkspacePathGuard.fromDirectory(root.workspaceDirectory),
+        djController = djController ?? DjConsoleHeadlessController(),
         modularRackController = modularRackController ??
             ModularRackHeadlessController(
               initializeDefaultRack: initializeDefaultRack,
@@ -86,6 +91,7 @@ class TunnerHeadlessFacade {
     McpIpcEventCallback? onIpcEvent,
     bool initializeDefaultRack = false,
   }) {
+    final pathGuard = WorkspacePathGuard.fromDirectory(workspaceDirectory);
     final root = HeadlessCompositionRoot(
       workspaceDirectory: workspaceDirectory,
       logger: logger,
@@ -93,6 +99,7 @@ class TunnerHeadlessFacade {
     );
     return TunnerHeadlessFacade(
       root: root,
+      pathGuard: pathGuard,
       onIpcEvent: onIpcEvent,
       initializeDefaultRack: initializeDefaultRack,
     );
