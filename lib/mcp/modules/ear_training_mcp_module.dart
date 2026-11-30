@@ -33,16 +33,17 @@ class EarTrainingMcpModule implements IMcpFeatureModule {
     GuidedLessonEvaluator? lessonEvaluator,
     InstrumentPedagogyAdapterEngine? pedagogyAdapter,
     TaskCatalogIndex? taskCatalog,
-  })  : _sessionController = sessionController ??
-            BlindEarHeadlessSessionController(
-              ebbinghausEngine: facade.root.earTrainingTerminalAdapter.engine,
-            ),
-        _exerciseGenerator =
-            exerciseGenerator ?? const AlgorithmicExerciseGenerator(),
-        _lessonEvaluator = lessonEvaluator ?? GuidedLessonEvaluator(),
-        _pedagogyAdapter =
-            pedagogyAdapter ?? const InstrumentPedagogyAdapterEngine(),
-        _taskCatalog = taskCatalog ?? TaskCatalogIndex();
+  }) : _sessionController =
+           sessionController ??
+           BlindEarHeadlessSessionController(
+             ebbinghausEngine: facade.root.earTrainingTerminalAdapter.engine,
+           ),
+       _exerciseGenerator =
+           exerciseGenerator ?? const AlgorithmicExerciseGenerator(),
+       _lessonEvaluator = lessonEvaluator ?? GuidedLessonEvaluator(),
+       _pedagogyAdapter =
+           pedagogyAdapter ?? const InstrumentPedagogyAdapterEngine(),
+       _taskCatalog = taskCatalog ?? TaskCatalogIndex();
 
   @override
   String get moduleName => 'ear_training';
@@ -76,7 +77,8 @@ class EarTrainingMcpModule implements IMcpFeatureModule {
                   'displayName': i.displayName,
                   'equalTemperamentRatio': i.equalTemperamentRatio,
                   'equalTemperamentCents': i.equalTemperamentCents,
-                  'justRatio': '${i.justRatioNumerator}/${i.justRatioDenominator}',
+                  'justRatio':
+                      '${i.justRatioNumerator}/${i.justRatioDenominator}',
                   'justRatioDecimal': i.justRatio,
                   'justCents': i.justCents,
                   'centDifferenceJustVsEqual': i.centDifferenceJustVsEqual,
@@ -85,10 +87,7 @@ class EarTrainingMcpModule implements IMcpFeatureModule {
               .toList(growable: false);
           return McpResourceContent.json(
             uri: 'tunner://ear-training/intervals',
-            data: {
-              'count': intervals.length,
-              'intervals': intervals,
-            },
+            data: {'count': intervals.length, 'intervals': intervals},
           );
         },
       ),
@@ -126,10 +125,7 @@ class EarTrainingMcpModule implements IMcpFeatureModule {
               .toList(growable: false);
           return McpResourceContent.json(
             uri: 'tunner://lessons/curated',
-            data: {
-              'count': lessons.length,
-              'lessons': lessons,
-            },
+            data: {'count': lessons.length, 'lessons': lessons},
           );
         },
       ),
@@ -152,7 +148,8 @@ class EarTrainingMcpModule implements IMcpFeatureModule {
               'currentStepIndex': progress?.currentStepIndex,
               'sustainedSeconds': progress?.sustainedSeconds,
               'stepProgressRatio': progress?.stepProgressRatio,
-              'overallLessonProgressRatio': progress?.overallLessonProgressRatio,
+              'overallLessonProgressRatio':
+                  progress?.overallLessonProgressRatio,
               'isStepComplete': progress?.isStepComplete ?? false,
               'isLessonComplete': progress?.isLessonComplete ?? false,
               'totalAccumulatedAccuracy': progress?.totalAccumulatedAccuracy,
@@ -242,12 +239,10 @@ class EarTrainingMcpModule implements IMcpFeatureModule {
             'blindMode': {
               'type': 'boolean',
               'default': false,
-              'description': 'When true, omits correctOptionIndex from response.',
+              'description':
+                  'When true, omits correctOptionIndex from response.',
             },
-            'targetRetention': {
-              'type': 'number',
-              'default': 0.90,
-            },
+            'targetRetention': {'type': 'number', 'default': 0.90},
           },
         },
         handler: _handleEarTrainingNextQuestion,
@@ -265,20 +260,12 @@ class EarTrainingMcpModule implements IMcpFeatureModule {
           'properties': {
             'selectedInterval': {
               'type': 'string',
-              'description': 'MusicalInterval enum name or shortName (e.g., perfectFifth, 5J).',
+              'description':
+                  'MusicalInterval enum name or shortName (e.g., perfectFifth, 5J).',
             },
-            'responseTimeMs': {
-              'type': 'integer',
-              'default': 1200,
-            },
-            'centsDeviation': {
-              'type': 'number',
-              'default': 0.0,
-            },
-            'hasAcousticCents': {
-              'type': 'boolean',
-              'default': true,
-            },
+            'responseTimeMs': {'type': 'integer', 'default': 1200},
+            'centsDeviation': {'type': 'number', 'default': 0.0},
+            'hasAcousticCents': {'type': 'boolean', 'default': true},
           },
         },
         handler: _handleEarTrainingSubmitChoice,
@@ -298,10 +285,7 @@ class EarTrainingMcpModule implements IMcpFeatureModule {
               'type': 'number',
               'description': 'Detected sung or played frequency in Hz.',
             },
-            'responseTimeMs': {
-              'type': 'integer',
-              'default': 1800,
-            },
+            'responseTimeMs': {'type': 'integer', 'default': 1800},
             'useStabilityFilter': {
               'type': 'boolean',
               'default': false,
@@ -325,7 +309,8 @@ class EarTrainingMcpModule implements IMcpFeatureModule {
           'properties': {
             'rootNote': {
               'type': 'string',
-              'description': 'Starting root note in solfege or scientific pitch (e.g., Do4, C4, Fa#4).',
+              'description':
+                  'Starting root note in solfege or scientific pitch (e.g., Do4, C4, Fa#4).',
             },
             'type': {
               'type': 'string',
@@ -346,10 +331,7 @@ class EarTrainingMcpModule implements IMcpFeatureModule {
               'enum': ['quarter', 'eighth', 'sixteenth', 'half', 'whole'],
               'default': 'quarter',
             },
-            'bpm': {
-              'type': 'integer',
-              'default': 80,
-            },
+            'bpm': {'type': 'integer', 'default': 80},
             'loadIntoActiveScore': {
               'type': 'boolean',
               'default': false,
@@ -373,11 +355,13 @@ class EarTrainingMcpModule implements IMcpFeatureModule {
           'properties': {
             'lessonId': {
               'type': 'string',
-              'description': 'Curated lesson identifier (e.g., lesson_01_master_notes).',
+              'description':
+                  'Curated lesson identifier (e.g., lesson_01_master_notes).',
             },
             'instrumentId': {
               'type': 'string',
-              'description': 'InstrumentProfileEntity id (e.g., flute, bb_trumpet, violin, voice).',
+              'description':
+                  'InstrumentProfileEntity id (e.g., flute, bb_trumpet, violin, voice).',
             },
           },
         },
@@ -403,11 +387,13 @@ class EarTrainingMcpModule implements IMcpFeatureModule {
             },
             'instrumentId': {
               'type': 'string',
-              'description': 'Optional InstrumentProfileEntity ID to adapt tessitura and tips.',
+              'description':
+                  'Optional InstrumentProfileEntity ID to adapt tessitura and tips.',
             },
             'customToleranceCents': {
               'type': 'number',
-              'description': 'Optional tolerance override in cents (e.g., from active learner profile).',
+              'description':
+                  'Optional tolerance override in cents (e.g., from active learner profile).',
             },
           },
         },
@@ -422,7 +408,12 @@ class EarTrainingMcpModule implements IMcpFeatureModule {
             'Feeds a real-time or simulated pitch sample into GuidedLessonEvaluator and returns updated sustain progress and step/lesson completion status.',
         inputSchema: const {
           'type': 'object',
-          'required': ['frequencyHz', 'cents', 'detectedNoteName', 'deltaSeconds'],
+          'required': [
+            'frequencyHz',
+            'cents',
+            'detectedNoteName',
+            'deltaSeconds',
+          ],
           'properties': {
             'frequencyHz': {'type': 'number'},
             'cents': {'type': 'number'},
@@ -445,7 +436,8 @@ class EarTrainingMcpModule implements IMcpFeatureModule {
             'query': {'type': 'string'},
             'domain': {
               'type': 'string',
-              'description': 'TaskDomain code (EAR, RHY, PCH, SGT, HRM, TEC) or enum name.',
+              'description':
+                  'TaskDomain code (EAR, RHY, PCH, SGT, HRM, TEC) or enum name.',
             },
             'level': {
               'type': 'integer',
@@ -453,7 +445,8 @@ class EarTrainingMcpModule implements IMcpFeatureModule {
             },
             'status': {
               'type': 'string',
-              'description': 'TaskCompletionStatus id (not_started, in_progress, completed, mastered).',
+              'description':
+                  'TaskCompletionStatus id (not_started, in_progress, completed, mastered).',
             },
             'instrumentId': {'type': 'string'},
             'multiToolOnly': {'type': 'boolean', 'default': false},
@@ -475,7 +468,8 @@ class EarTrainingMcpModule implements IMcpFeatureModule {
           'properties': {
             'code': {
               'type': 'string',
-              'description': 'Canonical TTC code in [DOM].[LVL].[SUB].[SEQ] format.',
+              'description':
+                  'Canonical TTC code in [DOM].[LVL].[SUB].[SEQ] format.',
             },
           },
         },
@@ -497,7 +491,8 @@ class EarTrainingMcpModule implements IMcpFeatureModule {
         arguments: const [
           McpPromptArgument(
             name: 'questionCount',
-            description: 'Target number of questions in the session (default 10).',
+            description:
+                'Target number of questions in the session (default 10).',
             required: false,
           ),
           McpPromptArgument(
@@ -510,7 +505,8 @@ class EarTrainingMcpModule implements IMcpFeatureModule {
           final count = args['questionCount'] ?? '10';
           final focus = args['focusCategory'] ?? 'full';
           return McpPromptResult(
-            description: 'Ebbinghaus-driven adaptive ear-training session workflow.',
+            description:
+                'Ebbinghaus-driven adaptive ear-training session workflow.',
             messages: [
               McpPromptMessage.user(
                 'Conduct an adaptive ear-training session of $count questions (focus: $focus):\n'
@@ -533,12 +529,14 @@ class EarTrainingMcpModule implements IMcpFeatureModule {
         arguments: const [
           McpPromptArgument(
             name: 'instrumentId',
-            description: 'Target instrument ID (e.g., flute, bb_trumpet, violin, voice).',
+            description:
+                'Target instrument ID (e.g., flute, bb_trumpet, violin, voice).',
             required: false,
           ),
           McpPromptArgument(
             name: 'rootNote',
-            description: 'Root note for the technical warmup (e.g., Do4, Sol3).',
+            description:
+                'Root note for the technical warmup (e.g., Do4, Sol3).',
             required: false,
           ),
           McpPromptArgument(
@@ -680,10 +678,11 @@ class EarTrainingMcpModule implements IMcpFeatureModule {
   Future<McpToolResult> _handleEarTrainingNextQuestion(
     Map<String, dynamic> args,
   ) async {
-    final prioritizeDue = _optionalBool(args, 'prioritizeEbbinghausDue') ?? true;
+    final prioritizeDue =
+        _optionalBool(args, 'prioritizeEbbinghausDue') ?? true;
     final blindMode = _optionalBool(args, 'blindMode') ?? false;
-    final targetRetention =
-        (_optionalDouble(args, 'targetRetention') ?? 0.90).clamp(0.1, 0.99);
+    final targetRetention = (_optionalDouble(args, 'targetRetention') ?? 0.90)
+        .clamp(0.1, 0.99);
 
     final question = _sessionController.generateNextQuestion(
       prioritizeDue: prioritizeDue,
@@ -709,7 +708,10 @@ class EarTrainingMcpModule implements IMcpFeatureModule {
     final selected = _parseMusicalInterval(
       _requireString(args, 'selectedInterval'),
     );
-    final responseTimeMs = (_optionalInt(args, 'responseTimeMs') ?? 1200).clamp(0, 600000);
+    final responseTimeMs = (_optionalInt(args, 'responseTimeMs') ?? 1200).clamp(
+      0,
+      600000,
+    );
     final centsDeviation = _optionalDouble(args, 'centsDeviation') ?? 0.0;
     final hasAcousticCents = _optionalBool(args, 'hasAcousticCents') ?? true;
 
@@ -724,7 +726,8 @@ class EarTrainingMcpModule implements IMcpFeatureModule {
       ...result.toJson(),
       'ebbinghausUpdate': _sessionController.lastEbbinghausEvaluation?.toJson(),
       'sessionStats': {
-        'totalQuestionsAnswered': _sessionController.engine.totalQuestionsAnswered,
+        'totalQuestionsAnswered':
+            _sessionController.engine.totalQuestionsAnswered,
         'correctAnswersCount': _sessionController.engine.correctAnswersCount,
         'accuracyPercentage': _sessionController.engine.accuracyPercentage,
         'currentStreak': _sessionController.engine.currentStreak,
@@ -744,8 +747,12 @@ class EarTrainingMcpModule implements IMcpFeatureModule {
     }
 
     final sungHz = _requireDouble(args, 'sungFrequencyHz');
-    final responseTimeMs = (_optionalInt(args, 'responseTimeMs') ?? 1800).clamp(0, 600000);
-    final useStabilityFilter = _optionalBool(args, 'useStabilityFilter') ?? false;
+    final responseTimeMs = (_optionalInt(args, 'responseTimeMs') ?? 1800).clamp(
+      0,
+      600000,
+    );
+    final useStabilityFilter =
+        _optionalBool(args, 'useStabilityFilter') ?? false;
 
     if (useStabilityFilter) {
       final maybeResult = _sessionController.ingestSungFrequencySample(
@@ -765,7 +772,8 @@ class EarTrainingMcpModule implements IMcpFeatureModule {
         'confirmed': true,
         ...maybeResult.toJson(),
         'detectedInterval': maybeResult.selectedInterval.name,
-        'ebbinghausUpdate': _sessionController.lastEbbinghausEvaluation?.toJson(),
+        'ebbinghausUpdate': _sessionController.lastEbbinghausEvaluation
+            ?.toJson(),
       });
     }
 
@@ -933,10 +941,15 @@ class EarTrainingMcpModule implements IMcpFeatureModule {
     final multiToolOnly = _optionalBool(args, 'multiToolOnly') ?? false;
     final limit = (_optionalInt(args, 'limit') ?? 20).clamp(1, 200);
 
-    final TaskDomain? domain = domainRaw != null ? _parseTaskDomain(domainRaw) : null;
-    final TaskLevel? level = levelRaw != null ? _parseTaskLevel(levelRaw) : null;
-    final TaskCompletionStatus? status =
-        statusRaw != null ? _parseTaskStatus(statusRaw) : null;
+    final TaskDomain? domain = domainRaw != null
+        ? _parseTaskDomain(domainRaw)
+        : null;
+    final TaskLevel? level = levelRaw != null
+        ? _parseTaskLevel(levelRaw)
+        : null;
+    final TaskCompletionStatus? status = statusRaw != null
+        ? _parseTaskStatus(statusRaw)
+        : null;
 
     List<PedagogicalTaskEntity> results;
     if (query != null) {
@@ -965,7 +978,9 @@ class EarTrainingMcpModule implements IMcpFeatureModule {
     }
     if (instrumentId != null) {
       filtered = filtered.where(
-        (t) => t.targetInstrumentId == null || t.targetInstrumentId == instrumentId,
+        (t) =>
+            t.targetInstrumentId == null ||
+            t.targetInstrumentId == instrumentId,
       );
     }
     if (multiToolOnly) {
@@ -984,7 +999,9 @@ class EarTrainingMcpModule implements IMcpFeatureModule {
     final code = _requireString(args, 'code');
     final task = _taskCatalog.getByCodeString(code);
     if (task == null) {
-      throw McpException.fileNotFound('Pedagogical task not found for TTC code: "$code".');
+      throw McpException.fileNotFound(
+        'Pedagogical task not found for TTC code: "$code".',
+      );
     }
     return McpToolResult.json(task.toJson());
   }
@@ -995,8 +1012,9 @@ class EarTrainingMcpModule implements IMcpFeatureModule {
 
   static Map<String, dynamic> _serializeEarConfig(EarTrainingConfig cfg) {
     return {
-      'activeIntervals':
-          cfg.activeIntervals.map((i) => i.name).toList(growable: false),
+      'activeIntervals': cfg.activeIntervals
+          .map((i) => i.name)
+          .toList(growable: false),
       'onlyAscending': cfg.onlyAscending,
       'useJustIntonation': cfg.useJustIntonation,
       'minBaseFrequencyHz': cfg.minBaseFrequencyHz,
@@ -1061,7 +1079,9 @@ class EarTrainingMcpModule implements IMcpFeatureModule {
   static TaskLevel _parseTaskLevel(int value) {
     final level = TaskLevel.fromNumeric(value);
     if (level == null) {
-      throw McpException.invalidParams('Invalid TaskLevel "$value". Expected 1..5.');
+      throw McpException.invalidParams(
+        'Invalid TaskLevel "$value". Expected 1..5.',
+      );
     }
     return level;
   }
@@ -1106,7 +1126,9 @@ class EarTrainingMcpModule implements IMcpFeatureModule {
   static double _requireDouble(Map<String, dynamic> args, String key) {
     final v = args[key];
     if (v is! num || !v.isFinite) {
-      throw McpException.invalidParams('Parameter "$key" must be a finite number.');
+      throw McpException.invalidParams(
+        'Parameter "$key" must be a finite number.',
+      );
     }
     return v.toDouble();
   }
@@ -1115,7 +1137,9 @@ class EarTrainingMcpModule implements IMcpFeatureModule {
     final v = args[key];
     if (v == null) return null;
     if (v is! num || !v.isFinite) {
-      throw McpException.invalidParams('Parameter "$key" must be a finite number.');
+      throw McpException.invalidParams(
+        'Parameter "$key" must be a finite number.',
+      );
     }
     return v.toDouble();
   }

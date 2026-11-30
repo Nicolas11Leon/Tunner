@@ -23,8 +23,8 @@ class WorkspacePathGuard {
     required this.canonicalRootPath,
     required String lexicalRootPath,
     required bool isWindows,
-  })  : _lexicalRootPath = lexicalRootPath,
-        _isWindows = isWindows;
+  }) : _lexicalRootPath = lexicalRootPath,
+       _isWindows = isWindows;
 
   /// Creates and validates a [WorkspacePathGuard] for [workspaceRoot].
   factory WorkspacePathGuard({
@@ -96,7 +96,8 @@ class WorkspacePathGuard {
           );
         }
         final base = _stripTrailingSeparators(profile, isWindows: true);
-        candidate = '$base${sep}AppData${sep}Roaming${sep}Tunner${sep}mcp_workspace';
+        candidate =
+            '$base${sep}AppData${sep}Roaming${sep}Tunner${sep}mcp_workspace';
       }
     } else if (macOS) {
       final home = env['HOME']?.trim() ?? '';
@@ -124,7 +125,11 @@ class WorkspacePathGuard {
       }
     }
 
-    _assertNotForbiddenRootString(candidate, environment: env, isWindows: windows);
+    _assertNotForbiddenRootString(
+      candidate,
+      environment: env,
+      isWindows: windows,
+    );
     return candidate;
   }
 
@@ -166,7 +171,8 @@ class WorkspacePathGuard {
       }
     }
 
-    final selected = explicitWorkspace ??
+    final selected =
+        explicitWorkspace ??
         resolveDefaultWorkspacePath(
           environment: env,
           isWindows: windows,
@@ -182,7 +188,11 @@ class WorkspacePathGuard {
       ).canonicalRootPath;
     }
 
-    _assertNotForbiddenRootString(selected, environment: env, isWindows: windows);
+    _assertNotForbiddenRootString(
+      selected,
+      environment: env,
+      isWindows: windows,
+    );
     return _normalizeLexicalPath(selected, isWindows: windows);
   }
 
@@ -229,7 +239,8 @@ class WorkspacePathGuard {
             allowRoot: allowRoot,
           );
 
-    if (allowRoot && _pathsEqual(resolved, canonicalRootPath, isWindows: _isWindows)) {
+    if (allowRoot &&
+        _pathsEqual(resolved, canonicalRootPath, isWindows: _isWindows)) {
       return canonicalRootPath;
     }
     if (!_isStrictlyInsideRoot(resolved)) {
@@ -319,10 +330,16 @@ class WorkspacePathGuard {
             'Failed to resolve symbolic link in path "$rawPath": ${e.message}',
           );
         }
-        final normalizedDir =
-            _stripTrailingSeparators(resolvedDir, isWindows: _isWindows);
+        final normalizedDir = _stripTrailingSeparators(
+          resolvedDir,
+          isWindows: _isWindows,
+        );
         if (!_isStrictlyInsideRoot(normalizedDir) &&
-            !_pathsEqual(normalizedDir, canonicalRootPath, isWindows: _isWindows)) {
+            !_pathsEqual(
+              normalizedDir,
+              canonicalRootPath,
+              isWindows: _isWindows,
+            )) {
           throw McpException.securityViolation(
             'Resolved path escapes workspace sandbox: $rawPath',
           );
@@ -361,7 +378,10 @@ class WorkspacePathGuard {
       );
     }
 
-    final leafType = FileSystemEntity.typeSync(normalizedAbs, followLinks: false);
+    final leafType = FileSystemEntity.typeSync(
+      normalizedAbs,
+      followLinks: false,
+    );
     if (leafType == FileSystemEntityType.link) {
       throw McpException.securityViolation(
         'Symbolic link is not allowed at target path: $rawPath',
@@ -407,14 +427,20 @@ class WorkspacePathGuard {
       canonicalBase = probe;
     }
 
-    canonicalBase =
-        _stripTrailingSeparators(canonicalBase, isWindows: _isWindows);
+    canonicalBase = _stripTrailingSeparators(
+      canonicalBase,
+      isWindows: _isWindows,
+    );
     final canonicalTarget = trailing.isEmpty
         ? canonicalBase
         : '$canonicalBase$sep${trailing.reversed.join(sep)}';
 
     if (allowRoot &&
-        _pathsEqual(canonicalTarget, canonicalRootPath, isWindows: _isWindows)) {
+        _pathsEqual(
+          canonicalTarget,
+          canonicalRootPath,
+          isWindows: _isWindows,
+        )) {
       return canonicalRootPath;
     }
     if (!_isStrictlyInsideRoot(canonicalTarget)) {
@@ -437,7 +463,7 @@ class WorkspacePathGuard {
   }
 
   static ({String canonicalRoot, String lexicalRoot})
-      _validateAndCanonicalizeWorkspaceRoot(
+  _validateAndCanonicalizeWorkspaceRoot(
     String rawRoot, {
     required Map<String, String> environment,
     required bool isWindows,
@@ -467,7 +493,10 @@ class WorkspacePathGuard {
     );
 
     final linkType = FileSystemEntity.typeSync(lexicalRoot, followLinks: false);
-    final followedType = FileSystemEntity.typeSync(lexicalRoot, followLinks: true);
+    final followedType = FileSystemEntity.typeSync(
+      lexicalRoot,
+      followLinks: true,
+    );
     if (linkType == FileSystemEntityType.link &&
         followedType == FileSystemEntityType.notFound) {
       throw McpException.securityViolation(
@@ -533,7 +562,10 @@ class WorkspacePathGuard {
       }
     }
 
-    canonicalBase = _stripTrailingSeparators(canonicalBase, isWindows: isWindows);
+    canonicalBase = _stripTrailingSeparators(
+      canonicalBase,
+      isWindows: isWindows,
+    );
     if (trailing.isEmpty) {
       return canonicalBase;
     }
@@ -546,7 +578,8 @@ class WorkspacePathGuard {
     required bool isWindows,
   }) {
     final normalized = _normalizeLexicalPath(path, isWindows: isWindows);
-    if (normalized.isEmpty || _isFilesystemRoot(normalized, isWindows: isWindows)) {
+    if (normalized.isEmpty ||
+        _isFilesystemRoot(normalized, isWindows: isWindows)) {
       throw McpException.securityViolation(
         'Refusing to use filesystem root as MCP workspace: "$path".',
       );
@@ -555,7 +588,10 @@ class WorkspacePathGuard {
     for (final homeVar in const ['HOME', 'USERPROFILE']) {
       final rawHome = environment[homeVar]?.trim() ?? '';
       if (rawHome.isEmpty) continue;
-      final normalizedHome = _normalizeLexicalPath(rawHome, isWindows: isWindows);
+      final normalizedHome = _normalizeLexicalPath(
+        rawHome,
+        isWindows: isWindows,
+      );
       if (_pathsEqual(normalized, normalizedHome, isWindows: isWindows)) {
         throw McpException.securityViolation(
           'Refusing to use user home directory ($homeVar) as MCP workspace: "$path".',
@@ -579,8 +615,12 @@ class WorkspacePathGuard {
     for (final homeVar in const ['HOME', 'USERPROFILE']) {
       final rawHome = environment[homeVar]?.trim() ?? '';
       if (rawHome.isEmpty) continue;
-      final normalizedHome = _normalizeLexicalPath(rawHome, isWindows: isWindows);
-      final canonicalHome = FileSystemEntity.typeSync(normalizedHome, followLinks: true) !=
+      final normalizedHome = _normalizeLexicalPath(
+        rawHome,
+        isWindows: isWindows,
+      );
+      final canonicalHome =
+          FileSystemEntity.typeSync(normalizedHome, followLinks: true) !=
               FileSystemEntityType.notFound
           ? _canonicalizePathWithAncestors(normalizedHome, isWindows: isWindows)
           : normalizedHome;
@@ -606,11 +646,7 @@ class WorkspacePathGuard {
     return false;
   }
 
-  static bool _pathsEqual(
-    String a,
-    String b, {
-    required bool isWindows,
-  }) {
+  static bool _pathsEqual(String a, String b, {required bool isWindows}) {
     return isWindows ? a.toLowerCase() == b.toLowerCase() : a == b;
   }
 
@@ -629,10 +665,7 @@ class WorkspacePathGuard {
     return result;
   }
 
-  static String _normalizeLexicalPath(
-    String input, {
-    required bool isWindows,
-  }) {
+  static String _normalizeLexicalPath(String input, {required bool isWindows}) {
     final trimmed = input.trim();
     if (trimmed.isEmpty) return '';
 

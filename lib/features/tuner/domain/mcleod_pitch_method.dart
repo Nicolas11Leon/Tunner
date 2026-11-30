@@ -25,18 +25,19 @@ class PitchDetectionResult {
   });
 
   const PitchDetectionResult.unpitched({this.rms = 0.0})
-      : pitched = false,
-        pitchHz = 0.0,
-        clarity = 0.0;
+    : pitched = false,
+      pitchHz = 0.0,
+      clarity = 0.0;
 
   Map<String, dynamic> toJson() => {
-        'pitched': pitched,
-        'pitchHz': pitchHz,
-        'clarity': clarity,
-        'rms': rms,
-      };
+    'pitched': pitched,
+    'pitchHz': pitchHz,
+    'clarity': clarity,
+    'rms': rms,
+  };
 
-  factory PitchDetectionResult.fromJson(Map<String, dynamic> json) => PitchDetectionResult(
+  factory PitchDetectionResult.fromJson(Map<String, dynamic> json) =>
+      PitchDetectionResult(
         pitched: json['pitched'] as bool? ?? false,
         pitchHz: (json['pitchHz'] as num?)?.toDouble() ?? 0.0,
         clarity: (json['clarity'] as num?)?.toDouble() ?? 0.0,
@@ -66,10 +67,13 @@ class McleodPitchMethod {
   /// Umbral de corte de potencia RMS para el Noise Gate (silencio acústico).
   final double silenceThreshold;
 
-  /// Frecuencia mínima detectable en Hz (por defecto 25 Hz, cubre hasta La0 = 27.5 Hz).
+  /// Frecuencia mínima detectable en Hz (por defecto 25.0 Hz; cubre hasta
+  /// $A_0 - 1\text{ semitono} = 27.5 \cdot 2^{-1/12} \approx 25.96\text{ Hz}$).
   final double minPitchHz;
 
-  /// Frecuencia máxima detectable en Hz (por defecto 4200 Hz, cubre hasta Do8 = 4186 Hz).
+  /// Frecuencia máxima detectable en Hz (por defecto 4500.0 Hz; cubre hasta
+  /// $C_8 + 1\text{ semitono} = 4186.01 \cdot 2^{+1/12} \approx 4434.92\text{ Hz}$
+  /// con margen de tolerancia en el extremo superior).
   final double maxPitchHz;
 
   /// Puente nativo opcional para aceleración FFI C99 de autocorrelación.
@@ -80,7 +84,7 @@ class McleodPitchMethod {
     this.minClarity = 0.40,
     this.silenceThreshold = 0.005, // Aprox. -46 dBFS
     this.minPitchHz = 25.0,
-    this.maxPitchHz = 4200.0,
+    this.maxPitchHz = 4500.0,
     this.bridge,
   });
 
@@ -159,7 +163,8 @@ class McleodPitchMethod {
         int j = 0;
         // Desenrollado de 4 pasos para vectorización SIMD
         for (; j + 3 < limit; j += 4) {
-          crossCorrelation += samples[j] * samples[j + tau] +
+          crossCorrelation +=
+              samples[j] * samples[j + tau] +
               samples[j + 1] * samples[j + 1 + tau] +
               samples[j + 2] * samples[j + 2 + tau] +
               samples[j + 3] * samples[j + 3 + tau];
@@ -182,6 +187,164 @@ class McleodPitchMethod {
     }
 
     return nsdf;
+  }
+
+  /// Semiancho del núcleo ventana Lanczos ($a = 8$) para reconstrucción de banda
+  /// limitada de la NSDF alrededor de picos estrechos de alta frecuencia.
+  static const int _lanczosRadius = 8;
+
+  /// Paso de submuestreo ($\Delta\tau = 1/8$ de muestra) para localizar la vecindad
+  /// del máximo continuo antes del ajuste parabólico final.
+  static const double _lanczosSubStep = 0.125;
+
+  /// Radio en pasos de [_lanczosSubStep] explorado alrededor del máximo entero ($4 \times 0.125 = \pm 0.5$ muestras).
+  static const int _lanczosHalfSearchSteps = 4;
+
+  /// Número de desplazamientos discretos precomputados $k \in [-5, +5]$ ($11$ filas).
+  static const int _lanczosOffsetCount = 11;
+
+  /// Número de taps del núcleo Lanczos por desplazamiento: $2a + 1 = 17$.
+  static const int _lanczosTapCount = (_lanczosRadius * 2) + 1;
+
+  /// Umbral de razón de curvatura discreta $\frac{2\beta - \alpha - \gamma}{\beta} \ge 0.12$
+  /// (derivado de la serie de Taylor de un pico armónico: cuando $\sigma_\omega^2 \ge 0.12$,
+  /// el error de 4.º orden de una parábola de 3 puntos sobre $[-1, 0, +1]$ atenúa
+  /// la altura estimada $y_{\text{peak}}$ en $> 1\%$ respecto al máximo continuo real).
+  static const double _narrowPeakCurvatureThreshold = 0.12;
+
+  /// Tabla estática precomputada de pesos Lanczos-$a$ ($a = 8$) para los
+  /// desplazamientos $k \cdot 0.125$ con $k \in [-5, +5]$ y taps $d \in [-8, +8]$.
+  static final Float64List _lanczosKernelTable = _buildLanczosKernelTable();
+
+  static Float64List _buildLanczosKernelTable() {
+    final table = Float64List(_lanczosOffsetCount * _lanczosTapCount);
+    for (int kIdx = 0; kIdx < _lanczosOffsetCount; kIdx++) {
+      final k = kIdx - (_lanczosHalfSearchSteps + 1); // -5 .. +5
+      final offset = k * _lanczosSubStep;
+      final rowBase = kIdx * _lanczosTapCount;
+      for (int dIdx = 0; dIdx < _lanczosTapCount; dIdx++) {
+        final d = dIdx - _lanczosRadius; // -8 .. +8
+        final x = offset - d;
+        if (x.abs() < 1e-12) {
+          table[rowBase + dIdx] = 1.0;
+        } else if (x.abs() < _lanczosRadius) {
+          final piX = math.pi * x;
+          final piXOverA = piX / _lanczosRadius;
+          table[rowBase + dIdx] =
+              (math.sin(piX) / piX) * (math.sin(piXOverA) / piXOverA);
+        }
+      }
+    }
+    return table;
+  }
+
+  static double _evaluateLanczosAtOffsetIndex(
+    Float64List nsdf,
+    int lag,
+    int kIdx,
+  ) {
+    final rowBase = kIdx * _lanczosTapCount;
+    double sum = 0.0;
+    for (int dIdx = 0; dIdx < _lanczosTapCount; dIdx++) {
+      final sampleIdx = lag + dIdx - _lanczosRadius;
+      if (sampleIdx >= 0 && sampleIdx < nsdf.length) {
+        sum += nsdf[sampleIdx] * _lanczosKernelTable[rowBase + dIdx];
+      }
+    }
+    return sum;
+  }
+
+  /// Ajusta una parábola $P(x) = a x^2 + b x + c$ a tres muestras equiespaciadas
+  /// con espaciado [step] alrededor del máximo central $\beta$:
+  /// - $\delta = \text{step} \cdot \frac{\alpha - \gamma}{2(\alpha - 2\beta + \gamma)}$
+  /// - $y_{\text{peak}} = \beta - \frac{(\alpha - \gamma)^2}{8(\alpha - 2\beta + \gamma)}$,
+  ///   acotado a $[0.0, 1.0]$.
+  ///
+  /// Referencia: McLeod & Wyvill (2005), "A Smarter Way to Find Pitch", ICMC.
+  static ({double delta, double height}) _parabolicVertex(
+    double alpha,
+    double beta,
+    double gamma, {
+    double step = 1.0,
+  }) {
+    final curvature = alpha - 2.0 * beta + gamma;
+    if (curvature.abs() <= 1e-12) {
+      return (delta: 0.0, height: beta.clamp(0.0, 1.0));
+    }
+    final diff = alpha - gamma;
+    final delta = step * (diff / (2.0 * curvature));
+    final height = (beta - (diff * diff) / (8.0 * curvature)).clamp(0.0, 1.0);
+    return (delta: delta, height: height);
+  }
+
+  /// Interpola parabólicamente un máximo local discreto de la NSDF en [lag].
+  ///
+  /// 1. Para picos anchos ($\frac{2\beta - \alpha - \gamma}{\beta} < 0.12$), aplica
+  ///    directamente la fórmula parabólica canónica de 3 puntos sobre $(\alpha, \beta, \gamma)$.
+  /// 2. Para picos estrechos de alta frecuencia ($A_7\text{--}C_8$ con armónicos a
+  ///    $44.1/48\text{ kHz}$), donde el lóbulo principal tiene semiancho menor a 2 muestras
+  ///    y la parábola entera subestima $y_{\text{peak}}$ por debajo de $k \cdot \text{highestPeak}$,
+  ///    reconstruye primero la NSDF continua de banda limitada mediante núcleo Lanczos ($a = 8$)
+  ///    a resolución $\Delta\tau = 0.125$ muestras y aplica el mismo vértice parabólico
+  ///    sobre la terna más alta, eliminando los saltos sistemáticos de octava descendente.
+  static ({double delta, double height}) _interpolateParabolicPeak(
+    Float64List nsdf,
+    int lag,
+    Float64List lanczosGridScratch,
+  ) {
+    final alpha = nsdf[lag - 1];
+    final beta = nsdf[lag];
+    final gamma = nsdf[lag + 1];
+
+    final curvature = alpha - 2.0 * beta + gamma;
+    if (curvature.abs() <= 1e-12) {
+      return (delta: 0.0, height: beta.clamp(0.0, 1.0));
+    }
+
+    final curvatureRatio = -curvature / beta;
+    if (curvatureRatio < _narrowPeakCurvatureThreshold) {
+      return _parabolicVertex(alpha, beta, gamma);
+    }
+
+    // Muestreo en rejilla sub-muestra [-0.5, +0.5] con paso 0.125 (índices kIdx = 1..9)
+    // donde kIdx = 5 corresponde al desplazamiento 0 (nsdf[lag]).
+    const int centerKIdx = _lanczosHalfSearchSteps + 1; // 5
+    const int minGridKIdx = 1; // -0.500
+    const int maxGridKIdx = centerKIdx + _lanczosHalfSearchSteps; // 9 (+0.500)
+
+    lanczosGridScratch[centerKIdx] = beta;
+    int bestKIdx = centerKIdx;
+    double bestValue = beta;
+
+    for (int kIdx = minGridKIdx; kIdx <= maxGridKIdx; kIdx++) {
+      final value = kIdx == centerKIdx
+          ? beta
+          : _evaluateLanczosAtOffsetIndex(nsdf, lag, kIdx);
+      lanczosGridScratch[kIdx] = value;
+      if (value > bestValue) {
+        bestValue = value;
+        bestKIdx = kIdx;
+      }
+    }
+
+    if (bestKIdx == minGridKIdx) {
+      lanczosGridScratch[0] = _evaluateLanczosAtOffsetIndex(nsdf, lag, 0);
+    } else if (bestKIdx == maxGridKIdx) {
+      lanczosGridScratch[maxGridKIdx + 1] = _evaluateLanczosAtOffsetIndex(
+        nsdf,
+        lag,
+        maxGridKIdx + 1,
+      );
+    }
+
+    final vertex = _parabolicVertex(
+      lanczosGridScratch[bestKIdx - 1],
+      lanczosGridScratch[bestKIdx],
+      lanczosGridScratch[bestKIdx + 1],
+      step: _lanczosSubStep,
+    );
+    final centerOffset = (bestKIdx - centerKIdx) * _lanczosSubStep;
+    return (delta: centerOffset + vertex.delta, height: vertex.height);
   }
 
   /// Estima la frecuencia fundamental de un buffer de audio en punto flotante.
@@ -213,8 +376,28 @@ class McleodPitchMethod {
       return PitchDetectionResult.unpitched(rms: rms);
     }
 
-    // Detección de picos en lóbulos positivos (descartando el lóbulo principal inicial en tau=0)
-    final peaks = <int>[];
+    // Recolección de keyMaxima en lóbulos positivos posteriores al primer cruce por cero
+    final peakLags = <int>[];
+    final peakHeights = <double>[];
+    final peakDeltas = <double>[];
+    final lanczosGridScratch = Float64List(_lanczosOffsetCount);
+
+    void tryCollectKeyMaximum(int lag) {
+      if (lag > 0 &&
+          lag < nsdf.length - 1 &&
+          nsdf[lag] >= nsdf[lag - 1] &&
+          nsdf[lag] >= nsdf[lag + 1]) {
+        final interpolated = _interpolateParabolicPeak(
+          nsdf,
+          lag,
+          lanczosGridScratch,
+        );
+        peakLags.add(lag);
+        peakHeights.add(interpolated.height);
+        peakDeltas.add(interpolated.delta);
+      }
+    }
+
     bool inPositiveLobe = false;
     int currentPeakIdx = -1;
     double currentPeakVal = -1.0;
@@ -234,12 +417,7 @@ class McleodPitchMethod {
       if (val <= 0.0) {
         hasPassedZeroCrossing = true;
         if (inPositiveLobe) {
-          if (currentPeakIdx > 0 &&
-              currentPeakIdx < nsdf.length - 1 &&
-              nsdf[currentPeakIdx] >= nsdf[currentPeakIdx - 1] &&
-              nsdf[currentPeakIdx] >= nsdf[currentPeakIdx + 1]) {
-            peaks.add(currentPeakIdx);
-          }
+          tryCollectKeyMaximum(currentPeakIdx);
           inPositiveLobe = false;
           currentPeakIdx = -1;
           currentPeakVal = -1.0;
@@ -259,62 +437,44 @@ class McleodPitchMethod {
     }
 
     // Si terminó dentro de un lóbulo positivo
-    if (inPositiveLobe && currentPeakIdx > 0 && currentPeakIdx < nsdf.length - 1) {
-      if (nsdf[currentPeakIdx] >= nsdf[currentPeakIdx - 1] &&
-          nsdf[currentPeakIdx] >= nsdf[currentPeakIdx + 1]) {
-        peaks.add(currentPeakIdx);
-      }
+    if (inPositiveLobe) {
+      tryCollectKeyMaximum(currentPeakIdx);
     }
 
-    if (peaks.isEmpty) {
+    if (peakLags.isEmpty) {
       return PitchDetectionResult.unpitched(rms: rms);
     }
 
-    // Encontrar el valor del pico máximo global
-    double maxPeakValue = 0.0;
-    for (final p in peaks) {
-      if (nsdf[p] > maxPeakValue) {
-        maxPeakValue = nsdf[p];
+    // Calcular highestPeak sobre las alturas parabólicamente interpoladas y_peak
+    double highestPeak = 0.0;
+    for (int i = 0; i < peakHeights.length; i++) {
+      if (peakHeights[i] > highestPeak) {
+        highestPeak = peakHeights[i];
       }
     }
 
-    if (maxPeakValue < minClarity) {
+    if (highestPeak < minClarity) {
       return PitchDetectionResult.unpitched(rms: rms);
     }
 
-    // Dynamic Peak Picking: seleccionar el PRIMER pico que supere kThreshold * maxPeakValue
-    final cutoff = maxPeakValue * kThreshold;
-    int selectedPeak = -1;
-    for (final p in peaks) {
-      if (nsdf[p] >= cutoff) {
-        selectedPeak = p;
+    // Dynamic Peak Picking (McLeod & Wyvill 2005): seleccionar el PRIMER pico cuya
+    // altura interpolada parabólicamente y_peak supere kThreshold * highestPeak.
+    final cutoff = highestPeak * kThreshold;
+    int selectedIndex = 0;
+    for (int i = 0; i < peakHeights.length; i++) {
+      if (peakHeights[i] >= cutoff) {
+        selectedIndex = i;
         break;
       }
     }
 
-    if (selectedPeak == -1) {
-      selectedPeak = peaks.first;
-    }
-
-    // Interpolación parabólica sub-muestra alrededor de selectedPeak
-    final p = selectedPeak;
-    final alpha = nsdf[p - 1];
-    final beta = nsdf[p];
-    final gamma = nsdf[p + 1];
-
-    final denominator = 2.0 * (alpha - 2.0 * beta + gamma);
-    double delta = 0.0;
-    if (denominator.abs() > 1e-12) {
-      delta = (alpha - gamma) / denominator;
-    }
-
-    final tauExact = p + delta;
-    if (tauExact <= 0) {
+    final tauExact = peakLags[selectedIndex] + peakDeltas[selectedIndex];
+    if (tauExact <= 0.0) {
       return PitchDetectionResult.unpitched(rms: rms);
     }
 
     final pitchHz = sampleRate / tauExact;
-    final clarity = (beta - 0.25 * (alpha - gamma) * delta).clamp(0.0, 1.0);
+    final clarity = peakHeights[selectedIndex];
 
     if (pitchHz < minPitchHz || pitchHz > maxPitchHz) {
       return PitchDetectionResult.unpitched(rms: rms);
