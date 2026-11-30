@@ -11,6 +11,8 @@
 // En CI de escritorio también puede usarse:
 //   flutter test integration_test -d linux --no-version-check
 
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
@@ -26,10 +28,24 @@ void main() {
   testWidgets(
     'arranque completo de TunnerApp con CompositionRoot, ViewModel y ThemeController',
     (WidgetTester tester) async {
-      final compositionRoot = StudioCompositionRoot.create();
+      final tempWorkspace = Directory.systemTemp.createTempSync(
+        'tunner_app_boot_it_',
+      );
+      addTearDown(() {
+        if (tempWorkspace.existsSync()) {
+          tempWorkspace.deleteSync(recursive: true);
+        }
+      });
+
+      final compositionRoot = StudioCompositionRoot.create(
+        workspaceRootOverride: tempWorkspace,
+        disablePlatformPlugins: true,
+      );
       addTearDown(compositionRoot.dispose);
 
-      final viewModel = compositionRoot.createTunerViewModel(seedDefaults: true);
+      final viewModel = compositionRoot.createTunerViewModel(
+        seedDefaults: true,
+      );
       addTearDown(viewModel.dispose);
 
       await tester.pumpWidget(

@@ -12,6 +12,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:integration_test/integration_test.dart';
 import 'package:tunner/features/universal_importer/data/musicxml_score_parser.dart';
 import 'package:tunner/features/universal_importer/domain/canonical_midi_exporter.dart';
 import 'package:tunner/features/universal_importer/domain/canonical_musicxml_exporter.dart';
@@ -36,6 +37,8 @@ const String _canonicalMusicXml = '''<?xml version="1.0" encoding="UTF-8"?>
 </score-partwise>''';
 
 void main() {
+  IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+
   const parser = MusicXmlScoreParser();
   const midiExporter = CanonicalMidiExporter();
   const xmlExporter = CanonicalMusicXmlExporter();
@@ -76,7 +79,9 @@ void main() {
       // Cada nota afinada del modelo debe mapear a un pitch MIDI válido (C4..F4).
       final modelPitches = score.measures.single.notes
           .where((note) => !note.isRest)
-          .map((note) => CanonicalMidiExporter.noteNameToMidiPitch(note.noteName))
+          .map(
+            (note) => CanonicalMidiExporter.noteNameToMidiPitch(note.noteName),
+          )
           .toList();
       expect(modelPitches, [60, 62, 64, 65]);
 
