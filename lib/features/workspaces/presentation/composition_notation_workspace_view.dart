@@ -1716,48 +1716,78 @@ class _CompositionNotationWorkspaceViewState
                             });
                           }
                         },
-                        child: Stack(
-                          fit: StackFit.expand,
-                          children: [
-                            GestureDetector(
-                              key: const Key(
-                                'score_interactive_canvas_gesture',
+                        child: RepaintBoundary(
+                          child: Stack(
+                            fit: StackFit.expand,
+                            children: [
+                              GestureDetector(
+                                key: const Key(
+                                  'score_interactive_canvas_gesture',
+                                ),
+                                onTapDown: (details) => _handleCanvasTapDown(
+                                  details,
+                                  painter,
+                                  canvasSize,
+                                ),
+                                onSecondaryTapDown: (details) =>
+                                    _handleCanvasSecondaryTapDown(
+                                      details,
+                                      painter,
+                                      canvasSize,
+                                    ),
+                                onVerticalDragStart: (details) =>
+                                    _handleCanvasVerticalDragStart(
+                                      details,
+                                      painter,
+                                      canvasSize,
+                                    ),
+                                onVerticalDragUpdate: (details) =>
+                                    _handleCanvasVerticalDragUpdate(
+                                      details,
+                                      painter,
+                                      canvasSize,
+                                    ),
+                                onVerticalDragEnd: _handleCanvasVerticalDragEnd,
+                                child: CustomPaint(
+                                  painter: painter,
+                                  size: canvasSize,
+                                ),
                               ),
-                              onTapDown: (details) => _handleCanvasTapDown(
-                                details,
-                                painter,
-                                canvasSize,
+                              RepaintBoundary(
+                                child: CustomPaint(
+                                  painter: ScoreDynamicOverlayPainter(
+                                    currentSubTick: viewModel.currentSubTick,
+                                    notes: viewModel.currentMeasureNotes,
+                                    history: viewModel.measureHistory,
+                                    liveNote: viewModel.noteName,
+                                    liveCents: viewModel.cents,
+                                    isCountingIn: viewModel.isCountingIn,
+                                    countInBeat: viewModel.countInBeat,
+                                    timeSignature: viewModel.currentMeasureTimeSignature,
+                                    measureIndex: viewModel.currentMeasureIndex,
+                                    totalMeasures: viewModel.totalMeasures,
+                                    palette: palette,
+                                    clef: viewModel.activeInstrument.clef,
+                                    selectedNoteIndex: viewModel.selectedScoreNoteIndex,
+                                    keySignatureFifths: 0,
+                                    enableSemanticNoteColoring: true,
+                                    enableLivePitchTrail: true,
+                                    loopStartMeasure: _isAbLoopActive ? (_loopMeasureA - 1) : null,
+                                    loopEndMeasure: _isAbLoopActive ? (_loopMeasureB - 1) : null,
+                                    ghostHoverTick: _editMode == ScoreCanvasEditMode.write ? _hoverGhostTick : null,
+                                    ghostHoverNoteName: _editMode == ScoreCanvasEditMode.write ? _hoverGhostNoteName : null,
+                                    ghostHoverDurationTicks: _selectedDurationTicks,
+                                    ghostHoverIsRest: _isRestMode,
+                                  ),
+                                  size: canvasSize,
+                                ),
                               ),
-                              onSecondaryTapDown: (details) =>
-                                  _handleCanvasSecondaryTapDown(
-                                    details,
-                                    painter,
-                                    canvasSize,
-                                  ),
-                              onVerticalDragStart: (details) =>
-                                  _handleCanvasVerticalDragStart(
-                                    details,
-                                    painter,
-                                    canvasSize,
-                                  ),
-                              onVerticalDragUpdate: (details) =>
-                                  _handleCanvasVerticalDragUpdate(
-                                    details,
-                                    painter,
-                                    canvasSize,
-                                  ),
-                              onVerticalDragEnd: _handleCanvasVerticalDragEnd,
-                              child: CustomPaint(
-                                painter: painter,
-                                size: canvasSize,
-                              ),
-                            ),
-                            if (_hoverGhostNoteName != null &&
-                                _hoverGhostTick != null &&
-                                _editMode == ScoreCanvasEditMode.write)
-                              Positioned(
-                                top: 8,
-                                left: 12,
+                              if (_hoverGhostNoteName != null &&
+                                  _hoverGhostTick != null &&
+                                  _editMode == ScoreCanvasEditMode.write)
+                               Positioned(
+                                 top: 8,
+                                 left: 12,
                                 child: IgnorePointer(
                                   child: Container(
                                     key: const Key(
