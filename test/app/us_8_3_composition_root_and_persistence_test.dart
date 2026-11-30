@@ -17,10 +17,7 @@ class _TestFileGateway implements IPlatformFileGateway {
   final PlatformPickedFile? pickedFile;
   List<String>? lastAllowedExtensions;
 
-  _TestFileGateway({
-    required this.docsPath,
-    this.pickedFile,
-  });
+  _TestFileGateway({required this.docsPath, this.pickedFile});
 
   @override
   Future<String> getDocumentsDirectoryPath() async => docsPath;
@@ -33,7 +30,9 @@ class _TestFileGateway implements IPlatformFileGateway {
       '$docsPath/$fileName';
 
   @override
-  Future<PlatformPickedFile?> pickFile({List<String>? allowedExtensions}) async {
+  Future<PlatformPickedFile?> pickFile({
+    List<String>? allowedExtensions,
+  }) async {
     lastAllowedExtensions = allowedExtensions;
     return pickedFile;
   }
@@ -52,9 +51,9 @@ class _FakeSoundFontSynthesizer implements ISoundFontSynthesizerService {
 
   @override
   List<Sf2Preset> get availablePresets => const [
-        Sf2Preset(name: 'Concert Grand', patch: 0, bank: 0, zones: []),
-        Sf2Preset(name: 'Custom SF2 Flute', patch: 73, bank: 0, zones: []),
-      ];
+    Sf2Preset(name: 'Concert Grand', patch: 0, bank: 0, zones: []),
+    Sf2Preset(name: 'Custom SF2 Flute', patch: 73, bank: 0, zones: []),
+  ];
 
   @override
   void selectPatch(int patch) {
@@ -63,6 +62,12 @@ class _FakeSoundFontSynthesizer implements ISoundFontSynthesizerService {
 
   @override
   void loadSoundFontFromBytes(Uint8List sf2Bytes) {
+    loadedBytes = sf2Bytes;
+    _activePatch = 73;
+  }
+
+  @override
+  Future<void> loadSoundFontFromBytesAsync(Uint8List sf2Bytes) async {
     loadedBytes = sf2Bytes;
     _activePatch = 73;
   }
@@ -78,227 +83,262 @@ class _FakeSoundFontSynthesizer implements ISoundFontSynthesizerService {
     double durationSeconds = 1.0,
     int velocity = 100,
     int sampleRate = 44100,
-  }) =>
-      Uint8List(0);
+  }) => Uint8List(0);
 }
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   group('US-8.3: StudioCompositionRoot, OLED Persistence & Tmp Cleanup', () {
-    test('StudioCompositionRoot reuses single fileSystemRepository and AudioSynthesizerService across ViewModels', () async {
-      final tempDir = await Directory.systemTemp.createTemp('tunner_us83_root_');
-      try {
-        final gateway = _TestFileGateway(docsPath: tempDir.path);
-        final root = StudioCompositionRoot.create(
-          platformFileGateway: gateway,
-          rootDirectoryProvider: () async => tempDir,
-          disablePlatformPlugins: true,
+    test(
+      'StudioCompositionRoot reuses single fileSystemRepository and AudioSynthesizerService across ViewModels',
+      () async {
+        final tempDir = await Directory.systemTemp.createTemp(
+          'tunner_us83_root_',
         );
+        try {
+          final gateway = _TestFileGateway(docsPath: tempDir.path);
+          final root = StudioCompositionRoot.create(
+            platformFileGateway: gateway,
+            rootDirectoryProvider: () async => tempDir,
+            disablePlatformPlugins: true,
+          );
 
-        final tunerVm = root.createTunerViewModel(seedDefaults: false);
-        final djVm = root.createDjConsoleViewModel();
-        final vaultVm = root.createMediaVaultViewModel();
+          final tunerVm = root.createTunerViewModel(seedDefaults: false);
+          final djVm = root.createDjConsoleViewModel();
+          final vaultVm = root.createMediaVaultViewModel();
 
-        expect(
-          djVm.fileSystemRepository,
-          same(root.fileSystemService.fileSystemRepository),
-        );
-        expect(
-          vaultVm.fileSystemRepository,
-          same(root.fileSystemService.fileSystemRepository),
-        );
+          expect(
+            djVm.fileSystemRepository,
+            same(root.fileSystemService.fileSystemRepository),
+          );
+          expect(
+            vaultVm.fileSystemRepository,
+            same(root.fileSystemService.fileSystemRepository),
+          );
 
-        expect(tunerVm.audioSynthesizer, same(root.audioSynthesizerService));
-        expect(djVm.audioSynthesizer, same(root.audioSynthesizerService));
-        expect(vaultVm.audioSynthesizer, same(root.audioSynthesizerService));
+          expect(tunerVm.audioSynthesizer, same(root.audioSynthesizerService));
+          expect(djVm.audioSynthesizer, same(root.audioSynthesizerService));
+          expect(vaultVm.audioSynthesizer, same(root.audioSynthesizerService));
 
-        tunerVm.dispose();
-        djVm.dispose();
-        vaultVm.dispose();
-        root.dispose();
-      } finally {
-        if (await tempDir.exists()) {
-          await tempDir.delete(recursive: true);
+          tunerVm.dispose();
+          djVm.dispose();
+          vaultVm.dispose();
+          root.dispose();
+        } finally {
+          if (await tempDir.exists()) {
+            await tempDir.delete(recursive: true);
+          }
         }
-      }
-    });
+      },
+    );
 
-    test('StudioCompositionRoot.dispose() disposes isolated themeCatalogService and masterDspChain cleanly', () async {
-      final tempDir = await Directory.systemTemp.createTemp('tunner_us83_dispose_');
-      try {
-        final gateway = _TestFileGateway(docsPath: tempDir.path);
-        final isolatedRoot = StudioCompositionRoot.create(
-          platformFileGateway: gateway,
-          rootDirectoryProvider: () async => tempDir,
-          disablePlatformPlugins: true,
-          isolatedServices: true,
+    test(
+      'StudioCompositionRoot.dispose() disposes isolated themeCatalogService and masterDspChain cleanly',
+      () async {
+        final tempDir = await Directory.systemTemp.createTemp(
+          'tunner_us83_dispose_',
         );
+        try {
+          final gateway = _TestFileGateway(docsPath: tempDir.path);
+          final isolatedRoot = StudioCompositionRoot.create(
+            platformFileGateway: gateway,
+            rootDirectoryProvider: () async => tempDir,
+            disablePlatformPlugins: true,
+            isolatedServices: true,
+          );
 
-        // Allocate internal scratch buffer on masterDspChain before disposal
-        final left = Float32List.fromList([0.5, -0.5, 0.25, -0.25]);
-        final right = Float32List.fromList([0.25, 0.5, -0.25, 0.5]);
-        isolatedRoot.masterDspChain.processMasterBlock(left, right, isMono: true);
+          // Allocate internal scratch buffer on masterDspChain before disposal
+          final left = Float32List.fromList([0.5, -0.5, 0.25, -0.25]);
+          final right = Float32List.fromList([0.25, 0.5, -0.25, 0.5]);
+          isolatedRoot.masterDspChain.processMasterBlock(
+            left,
+            right,
+            isMono: true,
+          );
 
-        isolatedRoot.dispose();
-        // Idempotent second call must not throw
-        isolatedRoot.dispose();
+          isolatedRoot.dispose();
+          // Idempotent second call must not throw
+          isolatedRoot.dispose();
 
-        // Isolated themeCatalogService must be disposed (adding listener throws FlutterError)
-        expect(
-          () => isolatedRoot.themeCatalogService.addListener(() {}),
-          throwsFlutterError,
-        );
+          // Isolated themeCatalogService must be disposed (adding listener throws FlutterError)
+          expect(
+            () => isolatedRoot.themeCatalogService.addListener(() {}),
+            throwsFlutterError,
+          );
 
-        // Non-isolated root must NOT dispose the global singleton themeCatalogService
-        final sharedRoot = StudioCompositionRoot.create(
-          platformFileGateway: gateway,
-          rootDirectoryProvider: () async => tempDir,
-          disablePlatformPlugins: true,
-          isolatedServices: false,
-        );
-        sharedRoot.dispose();
+          // Non-isolated root must NOT dispose the global singleton themeCatalogService
+          final sharedRoot = StudioCompositionRoot.create(
+            platformFileGateway: gateway,
+            rootDirectoryProvider: () async => tempDir,
+            disablePlatformPlugins: true,
+            isolatedServices: false,
+          );
+          sharedRoot.dispose();
 
-        void probeListener() {}
-        expect(
-          () => sharedRoot.themeCatalogService.addListener(probeListener),
-          returnsNormally,
-        );
-        sharedRoot.themeCatalogService.removeListener(probeListener);
-      } finally {
-        if (await tempDir.exists()) {
-          await tempDir.delete(recursive: true);
+          void probeListener() {}
+          expect(
+            () => sharedRoot.themeCatalogService.addListener(probeListener),
+            returnsNormally,
+          );
+          sharedRoot.themeCatalogService.removeListener(probeListener);
+        } finally {
+          if (await tempDir.exists()) {
+            await tempDir.delete(recursive: true);
+          }
         }
-      }
-    });
+      },
+    );
 
-    test('JsonLocalPersistenceService.clearSettings() removes timestamped orphan *.tmp files without touching unrelated files', () async {
-      final tempDir = await Directory.systemTemp.createTemp('tunner_us83_tmp_');
-      try {
-        final service = JsonLocalPersistenceService(
-          documentsPathProvider: () async => tempDir.path,
-          fileName: 'tunner_settings.json',
+    test(
+      'JsonLocalPersistenceService.clearSettings() removes timestamped orphan *.tmp files without touching unrelated files',
+      () async {
+        final tempDir = await Directory.systemTemp.createTemp(
+          'tunner_us83_tmp_',
         );
+        try {
+          final service = JsonLocalPersistenceService(
+            documentsPathProvider: () async => tempDir.path,
+            fileName: 'tunner_settings.json',
+          );
 
-        await service.saveSettings(
-          const AppUserSettingsEntity(activeStudioThemeId: 'studio_light'),
-        );
+          await service.saveSettings(
+            const AppUserSettingsEntity(activeStudioThemeId: 'studio_light'),
+          );
 
-        final basePath = '${tempDir.path}/tunner_settings.json';
-        final legacyTmp = File('$basePath.tmp');
-        final orphan1 = File('$basePath.1700000000001.tmp');
-        final orphan2 = File('$basePath.1700000000002.tmp');
-        final unrelatedTmp = File('${tempDir.path}/other_file.json.9999.tmp');
-        final unrelatedJson = File('${tempDir.path}/keep_me.json');
+          final basePath = '${tempDir.path}/tunner_settings.json';
+          final legacyTmp = File('$basePath.tmp');
+          final orphan1 = File('$basePath.1700000000001.tmp');
+          final orphan2 = File('$basePath.1700000000002.tmp');
+          final unrelatedTmp = File('${tempDir.path}/other_file.json.9999.tmp');
+          final unrelatedJson = File('${tempDir.path}/keep_me.json');
 
-        await legacyTmp.writeAsString('{}');
-        await orphan1.writeAsString('{"partial":true}');
-        await orphan2.writeAsString('{"partial":true}');
-        await unrelatedTmp.writeAsString('keep');
-        await unrelatedJson.writeAsString('keep');
+          await legacyTmp.writeAsString('{}');
+          await orphan1.writeAsString('{"partial":true}');
+          await orphan2.writeAsString('{"partial":true}');
+          await unrelatedTmp.writeAsString('keep');
+          await unrelatedJson.writeAsString('keep');
 
-        await service.clearSettings();
+          await service.clearSettings();
 
-        expect(await File(basePath).exists(), isFalse);
-        expect(await legacyTmp.exists(), isFalse);
-        expect(await orphan1.exists(), isFalse);
-        expect(await orphan2.exists(), isFalse);
-        expect(await unrelatedTmp.exists(), isTrue);
-        expect(await unrelatedJson.exists(), isTrue);
-      } finally {
-        if (await tempDir.exists()) {
-          await tempDir.delete(recursive: true);
+          expect(await File(basePath).exists(), isFalse);
+          expect(await legacyTmp.exists(), isFalse);
+          expect(await orphan1.exists(), isFalse);
+          expect(await orphan2.exists(), isFalse);
+          expect(await unrelatedTmp.exists(), isTrue);
+          expect(await unrelatedJson.exists(), isTrue);
+        } finally {
+          if (await tempDir.exists()) {
+            await tempDir.delete(recursive: true);
+          }
         }
-      }
-    });
+      },
+    );
 
-    test('TunerViewModel persists and restores activeStudioThemeId and synchronizes StudioThemeController', () async {
-      final tempDir = await Directory.systemTemp.createTemp('tunner_us83_oled_');
-      try {
-        final gateway = _TestFileGateway(docsPath: tempDir.path);
-
-        // Session 1: change studio theme to studio_light and persist
-        final root1 = StudioCompositionRoot.create(
-          platformFileGateway: gateway,
-          rootDirectoryProvider: () async => tempDir,
-          disablePlatformPlugins: true,
+    test(
+      'TunerViewModel persists and restores activeStudioThemeId and synchronizes StudioThemeController',
+      () async {
+        final tempDir = await Directory.systemTemp.createTemp(
+          'tunner_us83_oled_',
         );
-        final vm1 = root1.createTunerViewModel(seedDefaults: false);
-        await vm1.isInitialized;
+        try {
+          final gateway = _TestFileGateway(docsPath: tempDir.path);
 
-        expect(vm1.activeStudioThemeId, equals('studio_oled_monochrome'));
-        expect(
-          root1.themeController.tokens.id,
-          equals(StudioDesignTokens.studioOledMonochrome.id),
-        );
+          // Session 1: change studio theme to studio_light and persist
+          final root1 = StudioCompositionRoot.create(
+            platformFileGateway: gateway,
+            rootDirectoryProvider: () async => tempDir,
+            disablePlatformPlugins: true,
+          );
+          final vm1 = root1.createTunerViewModel(seedDefaults: false);
+          await vm1.isInitialized;
 
-        vm1.setActiveStudioThemeId('studio_light');
-        await vm1.savePersistedState();
+          expect(vm1.activeStudioThemeId, equals('studio_oled_monochrome'));
+          expect(
+            root1.themeController.tokens.id,
+            equals(StudioDesignTokens.studioOledMonochrome.id),
+          );
 
-        expect(vm1.activeStudioThemeId, equals('studio_light'));
-        expect(
-          root1.themeController.tokens.id,
-          equals(StudioDesignTokens.studioLight.id),
-        );
+          vm1.setActiveStudioThemeId('studio_light');
+          await vm1.savePersistedState();
 
-        vm1.dispose();
-        root1.dispose();
+          expect(vm1.activeStudioThemeId, equals('studio_light'));
+          expect(
+            root1.themeController.tokens.id,
+            equals(StudioDesignTokens.studioLight.id),
+          );
 
-        // Session 2: cold boot restores activeStudioThemeId into both VM and StudioThemeController
-        final root2 = StudioCompositionRoot.create(
-          platformFileGateway: gateway,
-          rootDirectoryProvider: () async => tempDir,
-          disablePlatformPlugins: true,
-        );
-        final vm2 = root2.createTunerViewModel(seedDefaults: false);
-        await vm2.isInitialized;
+          vm1.dispose();
+          root1.dispose();
 
-        expect(vm2.activeStudioThemeId, equals('studio_light'));
-        expect(
-          root2.themeController.tokens.id,
-          equals(StudioDesignTokens.studioLight.id),
-        );
+          // Session 2: cold boot restores activeStudioThemeId into both VM and StudioThemeController
+          final root2 = StudioCompositionRoot.create(
+            platformFileGateway: gateway,
+            rootDirectoryProvider: () async => tempDir,
+            disablePlatformPlugins: true,
+          );
+          final vm2 = root2.createTunerViewModel(seedDefaults: false);
+          await vm2.isInitialized;
 
-        vm2.dispose();
-        root2.dispose();
-      } finally {
-        if (await tempDir.exists()) {
-          await tempDir.delete(recursive: true);
+          expect(vm2.activeStudioThemeId, equals('studio_light'));
+          expect(
+            root2.themeController.tokens.id,
+            equals(StudioDesignTokens.studioLight.id),
+          );
+
+          vm2.dispose();
+          root2.dispose();
+        } finally {
+          if (await tempDir.exists()) {
+            await tempDir.delete(recursive: true);
+          }
         }
-      }
-    });
+      },
+    );
 
-    testWidgets('InstrumentSoundFontSelectorModal delegates .sf2 picking to injected IPlatformFileGateway', (tester) async {
-      final sf2Bytes = Uint8List.fromList([0x52, 0x49, 0x46, 0x46, 0x10, 0x00, 0x00, 0x00]);
-      final gateway = _TestFileGateway(
-        docsPath: '/tmp',
-        pickedFile: PlatformPickedFile(
-          name: 'custom_orchestra.sf2',
-          bytes: sf2Bytes,
-        ),
-      );
-      final fakeSynth = _FakeSoundFontSynthesizer();
+    testWidgets(
+      'InstrumentSoundFontSelectorModal delegates .sf2 picking to injected IPlatformFileGateway',
+      (tester) async {
+        final sf2Bytes = Uint8List.fromList([
+          0x52,
+          0x49,
+          0x46,
+          0x46,
+          0x10,
+          0x00,
+          0x00,
+          0x00,
+        ]);
+        final gateway = _TestFileGateway(
+          docsPath: '/tmp',
+          pickedFile: PlatformPickedFile(
+            name: 'custom_orchestra.sf2',
+            bytes: sf2Bytes,
+          ),
+        );
+        final fakeSynth = _FakeSoundFontSynthesizer();
 
-      await tester.pumpWidget(
-        MaterialApp(
-          home: Scaffold(
-            body: SingleChildScrollView(
-              child: InstrumentSoundFontSelectorModal(
-                synthService: fakeSynth,
-                fileGateway: gateway,
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: SingleChildScrollView(
+                child: InstrumentSoundFontSelectorModal(
+                  synthService: fakeSynth,
+                  fileGateway: gateway,
+                ),
               ),
             ),
           ),
-        ),
-      );
+        );
 
-      await tester.tap(find.byKey(const Key('load_external_sf2_btn')));
-      await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('load_external_sf2_btn')));
+        await tester.pumpAndSettle();
 
-      expect(gateway.lastAllowedExtensions, equals(const ['sf2']));
-      expect(fakeSynth.loadedBytes, equals(sf2Bytes));
-      expect(fakeSynth.activePatch, equals(73));
-      expect(find.textContaining('custom_orchestra.sf2'), findsOneWidget);
-    });
+        expect(gateway.lastAllowedExtensions, equals(const ['sf2']));
+        expect(fakeSynth.loadedBytes, equals(sf2Bytes));
+        expect(fakeSynth.activePatch, equals(73));
+        expect(find.textContaining('custom_orchestra.sf2'), findsOneWidget);
+      },
+    );
   });
 }
