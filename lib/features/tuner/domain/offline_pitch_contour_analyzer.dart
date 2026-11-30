@@ -118,7 +118,7 @@ class OfflinePitchContourAnalyzer {
     final Float64List workingSamples;
     if (applyDcBlocker) {
       final filter = SignalConditioningFilter();
-      workingSamples = filter.conditionSamples(samples, enableDcBlocker: true);
+      workingSamples = filter.conditionSamples(samples, enableDcBlocker: true, sampleRate: safeSampleRate.toDouble());
     } else {
       workingSamples = samples;
     }
@@ -149,7 +149,8 @@ class OfflinePitchContourAnalyzer {
         sampleRate: safeSampleRate,
       );
 
-      final int timeMs = ((offset / safeSampleRate) * 1000.0).round();
+      final double timeSeconds = (offset + effectiveWindow / 2.0) / safeSampleRate;
+      final int timeMs = (timeSeconds * 1000.0).round();
 
       if (detection.pitched && detection.pitchHz > 20.0) {
         final note = NoteEntity.fromFrequency(detection.pitchHz, a4Ref: a4Ref);

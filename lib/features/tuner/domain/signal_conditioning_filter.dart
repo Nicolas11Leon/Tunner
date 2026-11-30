@@ -5,8 +5,20 @@ import 'microphone_calibration_models.dart';
 /// Filtros y acondicionamiento digital de señal acústica (DSP) en Pure Dart.
 class SignalConditioningFilter {
   /// Coeficiente del filtro IIR paso alto DC-blocker.
-  /// $R = 1 - (2\pi \cdot f_c / f_s)$. Para $f_c = 15\text{ Hz}$ y $f_s = 44100\text{ Hz}$, $R \approx 0.9978$.
+  /// $R = 1 - (2\pi \cdot f_c / f_s)$. Para $f_c = 15\text{ Hz}$ y $f_s = 44100\text{ Hz}$, $R \approx 0.99786$.
   static const double defaultDcBlockerPole = 0.99786;
+
+  /// Calcula dinámicamente el polo R del DC-blocker IIR en función de la frecuencia de muestreo [sampleRate] (fs)
+  /// y la frecuencia de corte [cutoffHz] (fc):
+  /// R = 1 - (2 * pi * fc / fs)
+  /// Derivación matemática conforme a AGENTS.md §5.3:
+  /// - Para fs = 44100 Hz, fc = 15 Hz -> R ~ 0.99786
+  /// - Para fs = 48000 Hz, fc = 15 Hz -> R ~ 0.99803
+  /// - Para fs = 96000 Hz, fc = 15 Hz -> R ~ 0.99901
+  static double computeDynamicPole(double sampleRate, {double cutoffHz = 15.0}) {
+    if (sampleRate <= 0) return defaultDcBlockerPole;
+    return 1.0 - (2.0 * math.pi * cutoffHz / sampleRate);
+  }
 
   double _xPrev = 0.0;
   double _yPrev = 0.0;
@@ -37,15 +49,17 @@ class SignalConditioningFilter {
     Float64List input, {
     double gain = 1.0,
     bool enableDcBlocker = true,
+    double sampleRate = 44100.0,
   }) {
     final length = input.length;
     final output = Float64List(length);
+    final pole = computeDynamicPole(sampleRate);
 
     for (int i = 0; i < length; i++) {
       double s = input[i] - calibratedDcOffset;
 
       if (enableDcBlocker) {
-        s = processDcBlockerSample(s);
+        s = processDcBlockerSample(s, pole);
       }
 
       s *= gain;

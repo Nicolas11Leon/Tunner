@@ -70,8 +70,8 @@ class TemperamentEngine {
       id: 'werckmeister_iii',
       name: 'Werckmeister III (1691)',
       historicalEra: 'Barroco Tardío (J.S. Bach)',
-      description: 'Buen temperamento clásico: divide la coma pitagórica en cuatro quintas estratégicas.',
-      centsOffsets: [0.0, -9.78, -7.82, -5.87, -9.78, -1.96, -11.73, -3.91, -7.82, -11.73, -3.91, -9.78],
+      description: 'Buen temperamento clásico: divide la coma pitagórica P ~ 23.46 cents en cuatro quintas estratégicas (C-G, G-D, D-A, A-E) reducidas en P/4 ~ 5.87 cents (Fuente: Musicalische Temperatur, Andreas Werckmeister, 1691 / Barbour 1951).',
+      centsOffsets: [0.0, -9.78, -7.82, -5.87, -9.78, -1.96, -11.73, -3.91, -7.82, -11.73, -3.91, -7.82],
     ),
     MusicalTemperament(
       id: 'kirnberger_iii',
@@ -98,7 +98,7 @@ class TemperamentEngine {
       id: 'werckmeister_iv',
       name: 'Werckmeister IV (Septenarius 1691)',
       historicalEra: 'Barroco Temprano / Monocordio',
-      description: 'Basado en divisiones en 7 partes del monocordio; quintas compensadas para modulacion circular.',
+      description: 'Basado en divisiones septenarias (coma pitagorica dividida en tercios y septimos de tono segun Musicalische Temperatur, Andreas Werckmeister, 1691 / Barbour 1951); quintas compensadas para modulacion circular en tonos alejados.',
       centsOffsets: [0.0, -9.78, -3.91, -5.87, -7.82, -1.96, -11.73, -5.87, -11.73, -9.78, 3.91, -13.69],
     ),
     MusicalTemperament(
