@@ -64,11 +64,44 @@ class _TunerScreenState extends State<TunerScreen> {
     unawaited(TunerInstrumentModal.show(context, viewModel));
   }
 
+  /// Suscripción selectiva: registra una dependencia por cada campo de estado
+  /// mutable que la pantalla y sus helpers leen durante el build. Cualquier
+  /// cambio de uno de estos campos reconstruye la pantalla; el resto de
+  /// miembros (acciones, servicios) se leen sin suscripción.
+  void _subscribeToTunerState(BuildContext context) {
+    context.select((TunerViewModel v) => v.activeWorkspace);
+    context.select((TunerViewModel v) => v.isEssentialMode);
+    context.select((TunerViewModel v) => v.currentPalette);
+    context.select((TunerViewModel v) => v.acousticRigorProfile);
+    context.select((TunerViewModel v) => v.activeInstrument);
+    context.select((TunerViewModel v) => v.autoSwitchInstrumentEnabled);
+    context.select((TunerViewModel v) => v.isSmartInstrumentTuningActive);
+    context.select((TunerViewModel v) => v.lastDetectedMatch);
+    context.select((TunerViewModel v) => v.isInstrumentIsolationActive);
+    context.select((TunerViewModel v) => v.selectedTemperament);
+    context.select((TunerViewModel v) => v.temperamentRootKey);
+    context.select((TunerViewModel v) => v.referencePitch);
+    context.select((TunerViewModel v) => v.isDronePlaying);
+    context.select((TunerViewModel v) => v.droneConfig);
+    context.select((TunerViewModel v) => v.isChordRecognitionActive);
+    context.select((TunerViewModel v) => v.recognizedChord);
+    context.select((TunerViewModel v) => v.isLiveTranscriptionActive);
+    context.select((TunerViewModel v) => v.isScorePlaybackEnabled);
+    context.select((TunerViewModel v) => v.lastReport);
+    context.select((TunerViewModel v) => v.activeRecording);
+    context.select((TunerViewModel v) => v.isRecording);
+    context.select((TunerViewModel v) => v.frequency);
+    context.select((TunerViewModel v) => v.noteName);
+    context.select((TunerViewModel v) => v.writtenNoteName);
+    context.select((TunerViewModel v) => v.cents);
+    context.select((TunerViewModel v) => v.centsTolerance);
+    context.select((TunerViewModel v) => v.hasTransposition);
+  }
+
   @override
   Widget build(BuildContext context) {
-    // watch (no read): la pantalla lee decenas de campos mutables del VM en
-    // su build y en helpers; sin suscripción no se reconstruye al cambiar.
-    final viewModel = context.watch<TunerViewModel>();
+    final viewModel = context.read<TunerViewModel>();
+    _subscribeToTunerState(context);
     final tokens = StudioThemeScope.of(context);
     final palette = viewModel.currentPalette;
     final isEssential = viewModel.isEssentialMode;
