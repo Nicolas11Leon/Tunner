@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
@@ -5,13 +6,38 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:tunner/core/audio/domain/ffi/native_dsp_bridge_fallback.dart';
 import 'package:tunner/core/audio/infrastructure/ffi/native_dsp_ffi_bridge.dart';
 
+String _resolveBuiltNativeLibraryPath() {
+  final root = Directory.current.path;
+  final sep = Platform.pathSeparator;
+  if (Platform.isLinux) {
+    return '$root${sep}build${sep}native${sep}libtunner_dsp.so';
+  }
+  if (Platform.isMacOS) {
+    return '$root${sep}build${sep}native${sep}libtunner_dsp.dylib';
+  }
+  if (Platform.isWindows) {
+    final releasePath = '$root${sep}build${sep}native${sep}Release${sep}tunner_dsp.dll';
+    if (File(releasePath).existsSync()) {
+      return releasePath;
+    }
+    return '$root${sep}build${sep}native${sep}tunner_dsp.dll';
+  }
+  throw UnsupportedError('Plataforma no soportada para pruebas FFI nativas');
+}
+
 void main() {
   group('Native C/C++ SIMD vs Fallback Numerical Parity Tests', () {
     late NativeDspFfiBridge nativeBridge;
     const fallbackBridge = NativeDspBridgeFallback();
 
     setUpAll(() {
-      nativeBridge = NativeDspFfiBridge();
+      nativeBridge = NativeDspFfiBridge(
+        customLibraryPath: _resolveBuiltNativeLibraryPath(),
+      );
+    });
+
+    tearDownAll(() {
+      nativeBridge.dispose();
     });
 
     test('Verificacion de disponibilidad del motor nativo compilado', () {
