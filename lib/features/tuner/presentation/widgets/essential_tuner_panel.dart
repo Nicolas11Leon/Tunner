@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/theme/tunner_theme.dart';
 import '../../../persistence/domain/app_user_settings_entity.dart';
+import '../../../workspaces/presentation/tuner_state_selector.dart';
 import '../strobe_tuner_widget.dart';
 import '../tuner_acoustic_telemetry.dart';
 import '../tuner_viewmodel.dart';
@@ -43,7 +44,6 @@ class EssentialTunerPanel extends StatelessWidget {
             : viewModel.cents;
         final isListening = telemetry.isRecording || viewModel.isRecording;
         final isInTune = cents.abs() <= 5.0 && effectiveFreq > 0;
-        final captureError = viewModel.lastCaptureErrorMessage;
         final centsColor = isInTune
             ? palette.correctPitchColor
             : (cents.abs() <= 15
@@ -58,58 +58,76 @@ class EssentialTunerPanel extends StatelessWidget {
             ),
             child: Column(
               children: [
-                if (captureError != null) ...[
-                  Container(
-                    key: const Key('essential_tuner_capture_error_banner'),
-                    width: double.infinity,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 8,
-                    ),
-                    decoration: BoxDecoration(
-                      color: palette.errorPitchColor.withValues(alpha: 0.14),
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(
-                        color: palette.errorPitchColor.withValues(alpha: 0.45),
-                      ),
-                    ),
-                    child: Row(
-                      children: [
-                        Icon(
-                          Icons.error_outline,
-                          size: 16,
-                          color: palette.errorPitchColor,
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            captureError,
-                            style: TextStyle(
-                              color: palette.errorPitchColor,
-                              fontSize: 12,
-                              fontWeight: FontWeight.w700,
+                // El mensaje de error no altera la telemetria acustica, por lo que
+                // se suscribe de forma selectiva al ViewModel.
+                TunerStateSelector<String?>(
+                  viewModel: viewModel,
+                  selector: (vm) => vm.lastCaptureErrorMessage,
+                  builder: (context, captureError) => captureError == null
+                      ? const SizedBox.shrink()
+                      : Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Container(
+                              key: const Key(
+                                'essential_tuner_capture_error_banner',
+                              ),
+                              width: double.infinity,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 8,
+                              ),
+                              decoration: BoxDecoration(
+                                color: palette.errorPitchColor.withValues(
+                                  alpha: 0.14,
+                                ),
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(
+                                  color: palette.errorPitchColor.withValues(
+                                    alpha: 0.45,
+                                  ),
+                                ),
+                              ),
+                              child: Row(
+                                children: [
+                                  Icon(
+                                    Icons.error_outline,
+                                    size: 16,
+                                    color: palette.errorPitchColor,
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: Text(
+                                      captureError,
+                                      style: TextStyle(
+                                        color: palette.errorPitchColor,
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                  ),
+                                  IconButton(
+                                    key: const Key(
+                                      'essential_tuner_capture_error_dismiss_btn',
+                                    ),
+                                    visualDensity: VisualDensity.compact,
+                                    padding: EdgeInsets.zero,
+                                    constraints: const BoxConstraints(),
+                                    icon: Icon(
+                                      Icons.close,
+                                      size: 16,
+                                      color: palette.errorPitchColor,
+                                    ),
+                                    onPressed:
+                                        viewModel.clearCaptureErrorMessage,
+                                  ),
+                                ],
+                              ),
                             ),
-                          ),
+                            const SizedBox(height: 12),
+                          ],
                         ),
-                        IconButton(
-                          key: const Key(
-                            'essential_tuner_capture_error_dismiss_btn',
-                          ),
-                          visualDensity: VisualDensity.compact,
-                          padding: EdgeInsets.zero,
-                          constraints: const BoxConstraints(),
-                          icon: Icon(
-                            Icons.close,
-                            size: 16,
-                            color: palette.errorPitchColor,
-                          ),
-                          onPressed: viewModel.clearCaptureErrorMessage,
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                ],
+                ),
                 // Tarjeta Heroica Monumental de la Nota
                 Container(
                   width: double.infinity,

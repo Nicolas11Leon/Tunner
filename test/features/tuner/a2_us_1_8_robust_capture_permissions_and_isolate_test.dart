@@ -295,7 +295,9 @@ void main() {
           ),
         );
 
-        await viewModel.toggleRecording();
+        // El servicio arranca un Isolate real: sus mensajes no avanzan en el
+        // reloj falso de testWidgets, por eso se ejecuta en tiempo real.
+        await tester.runAsync(() => viewModel.toggleRecording());
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 50));
 
@@ -311,9 +313,6 @@ void main() {
         );
 
         await tester.pumpWidget(const SizedBox.shrink());
-        viewModel.dispose();
-        await service.dispose();
-        engine.dispose();
       },
     );
   });
