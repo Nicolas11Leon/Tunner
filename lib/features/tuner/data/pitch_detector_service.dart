@@ -34,6 +34,13 @@ class PitchDetectorService implements IPitchDetectorService {
 
   Object? _lastCaptureError;
   int _isolateRestartCount = 0;
+  int _startGeneration = 0;
+  int _activeSampleRate = 44100;
+  bool _isStarting = false;
+  bool _isStopping = false;
+  bool _isRestartingWorker = false;
+  final Duration _handshakeTimeout;
+  final void Function(SendPort)? _workerEntryPointOverride;
   static const int _maxIsolateRestarts = 3;
 
   @override
@@ -53,7 +60,11 @@ class PitchDetectorService implements IPitchDetectorService {
     AudioRecorder Function()? recorderFactory,
     IStudioAudioInputEngine? inputEngine,
     bool disablePlatformPlugin = false,
+    Duration handshakeTimeout = const Duration(seconds: 3),
+    void Function(SendPort)? workerEntryPointOverride,
   }) : _ownsInputEngine = inputEngine == null,
+       _handshakeTimeout = handshakeTimeout,
+       _workerEntryPointOverride = workerEntryPointOverride,
        _inputEngine =
            inputEngine ??
            (disablePlatformPlugin
@@ -81,28 +92,41 @@ class PitchDetectorService implements IPitchDetectorService {
       _activeInstrumentFilter;
   String get selectedDeviceId => _selectedDeviceId;
 
-  Future<void> _startDspWorker() async {
-    _fromWorkerPort = ReceivePort();
-    _workerReadyCompleter = Completer<void>();
-    _errorPort = ReceivePort();
-    _exitPort = ReceivePort();
+  Future<void> _startDspWorker({required int generation}) async {
+    final fromWorkerPort = ReceivePort();
+    final readyCompleter = Completer<void>();
+    final errorPort = ReceivePort();
+    final exitPort = ReceivePort();
+
+    _fromWorkerPort = fromWorkerPort;
+    _workerReadyCompleter = readyCompleter;
+    _errorPort = errorPort;
+    _exitPort = exitPort;
 
     try {
       _dspIsolate = await Isolate.spawn(
-        _dspWorkerEntryPoint,
-        _fromWorkerPort!.sendPort,
-        onError: _errorPort!.sendPort,
-        onExit: _exitPort!.sendPort,
+        _workerEntryPointOverride ?? _dspWorkerEntryPoint,
+        fromWorkerPort.sendPort,
+        onError: errorPort.sendPort,
+        onExit: exitPort.sendPort,
       );
     } catch (e) {
       _cleanupWorkerPorts();
       rethrow;
     }
 
-    _errorSubscription = _errorPort!.listen((dynamic errorData) {
-      final err = errorData is List && errorData.isNotEmpty
-          ? errorData[0] as Object
-          : errorData as Object;
+    if (generation != _startGeneration) {
+      _cleanupWorkerPorts();
+      _dspIsolate?.kill(priority: Isolate.immediate);
+      _dspIsolate = null;
+      return;
+    }
+
+    _errorSubscription = errorPort.listen((dynamic errorData) {
+      if (_isStopping || generation != _startGeneration) return;
+      final Object err = errorData is List && errorData.isNotEmpty
+          ? (errorData[0] as Object? ?? 'Unknown DSP Isolate error')
+          : (errorData as Object? ?? 'Unknown DSP Isolate error');
       final StackTrace? st = errorData is List && errorData.length > 1
           ? StackTrace.fromString(errorData[1].toString())
           : null;
@@ -114,24 +138,27 @@ class PitchDetectorService implements IPitchDetectorService {
         error: err,
         stackTrace: st,
       );
-      _handleIsolateCrash();
+      _handleIsolateCrash(generation: generation);
     });
 
-    _exitSubscription = _exitPort!.listen((_) {
+    _exitSubscription = exitPort.listen((_) {
+      if (_isStopping || generation != _startGeneration) return;
       StudioDebugLogger.instance.warning(
         'PitchDetectorService',
         'DSP Isolate exited unexpectedly.',
       );
-      _handleIsolateCrash();
+      _handleIsolateCrash(generation: generation);
     });
 
-    _fromWorkerPort!.listen((message) {
+    fromWorkerPort.listen((message) {
+      if (generation != _startGeneration) return;
       if (message is SendPort) {
         _toWorkerPort = message;
         _toWorkerPort!.send(_activeProfile);
         _toWorkerPort!.send(_activeInstrumentFilter);
-        if (!_workerReadyCompleter!.isCompleted) {
-          _workerReadyCompleter!.complete();
+        _toWorkerPort!.send(_activeSampleRate);
+        if (!readyCompleter.isCompleted) {
+          readyCompleter.complete();
         }
       } else if (message is double) {
         onPitchDetected?.call(message);
@@ -151,58 +178,73 @@ class PitchDetectorService implements IPitchDetectorService {
       }
     });
 
-    unawaited(
-      _workerReadyCompleter!.future
-          .timeout(const Duration(seconds: 3))
-          .catchError((Object e, StackTrace st) {
-            _lastCaptureError = e;
-            onCaptureError?.call(e, st);
-            unawaited(stopRecording());
-            throw TimeoutException(
-              'DSP Isolate handshake timed out after 3 seconds',
-            );
-          }),
+    await readyCompleter.future.timeout(
+      _handshakeTimeout,
+      onTimeout: () => throw TimeoutException(
+        'DSP Isolate handshake timed out',
+        _handshakeTimeout,
+      ),
     );
   }
 
   void _cleanupWorkerPorts() {
+    final pendingCompleter = _workerReadyCompleter;
+    _workerReadyCompleter = null;
+    if (pendingCompleter != null && !pendingCompleter.isCompleted) {
+      pendingCompleter.complete();
+    }
     unawaited(_errorSubscription?.cancel());
     _errorSubscription = null;
     unawaited(_exitSubscription?.cancel());
     _exitSubscription = null;
+    _errorPort?.close();
+    _errorPort = null;
+    _exitPort?.close();
+    _exitPort = null;
     _fromWorkerPort?.close();
     _fromWorkerPort = null;
     _toWorkerPort = null;
   }
 
-  void _handleIsolateCrash() {
-    if (!_isRecording) return;
+  void _handleIsolateCrash({required int generation}) {
+    if (_isStopping ||
+        _isRestartingWorker ||
+        !_isRecording ||
+        generation != _startGeneration) {
+      return;
+    }
     if (_isolateRestartCount >= _maxIsolateRestarts) {
-      _lastCaptureError = StateError(
+      final err = StateError(
         'Max DSP Isolate restart limit ($_maxIsolateRestarts) reached',
       );
-      onCaptureError?.call(_lastCaptureError!, null);
+      _lastCaptureError = err;
+      onCaptureError?.call(err, null);
       unawaited(stopRecording());
       return;
     }
+    _isRestartingWorker = true;
     _isolateRestartCount++;
     StudioDebugLogger.instance.warning(
       'PitchDetectorService',
       'Restarting crashed DSP Isolate (attempt $_isolateRestartCount)...',
     );
 
-    // Clean old isolate references
     _cleanupWorkerPorts();
     _dspIsolate?.kill(priority: Isolate.immediate);
     _dspIsolate = null;
 
-    // Respawn worker asynchronously
     unawaited(
-      _startDspWorker().catchError((Object e, StackTrace st) {
-        _lastCaptureError = e;
-        onCaptureError?.call(e, st);
-        unawaited(stopRecording());
-      }),
+      _startDspWorker(generation: generation)
+          .then((_) {
+            _isRestartingWorker = false;
+          })
+          .catchError((Object e, StackTrace st) {
+            _isRestartingWorker = false;
+            if (generation != _startGeneration) return;
+            _lastCaptureError = e;
+            onCaptureError?.call(e, st);
+            unawaited(stopRecording());
+          }),
     );
   }
 
@@ -415,13 +457,26 @@ class PitchDetectorService implements IPitchDetectorService {
 
   @override
   Future<void> startRecording({int sampleRate = 44100}) async {
-    if (_isRecording) return;
+    if (_isRecording || _isStarting) return;
+    _isStarting = true;
+    _isStopping = false;
+    _activeSampleRate = sampleRate;
+    final generation = ++_startGeneration;
+
     try {
       _isolateRestartCount = 0;
       _lastCaptureError = null;
-      await _startDspWorker();
-      _toWorkerPort?.send(sampleRate);
+      await _startDspWorker(generation: generation);
+      if (generation != _startGeneration) {
+        return;
+      }
+
       await _inputEngine.startCapture(sampleRate: sampleRate, bufferSize: 1024);
+      if (generation != _startGeneration) {
+        await _inputEngine.stopCapture();
+        return;
+      }
+
       _isRecording = true;
 
       _audioSubscription = _inputEngine.pcmFrameStream.listen(
@@ -451,6 +506,10 @@ class PitchDetectorService implements IPitchDetectorService {
       _isRecording = false;
       await stopRecording();
       rethrow;
+    } finally {
+      if (generation == _startGeneration) {
+        _isStarting = false;
+      }
     }
   }
 
@@ -464,10 +523,15 @@ class PitchDetectorService implements IPitchDetectorService {
 
   @override
   Future<void> stopRecording() async {
+    _isStopping = true;
+    _isStarting = false;
+    _isRestartingWorker = false;
+    _startGeneration++;
+
     await _audioSubscription?.cancel();
     _audioSubscription = null;
 
-    if (_isRecording) {
+    if (_isRecording || _inputEngine.isCapturing) {
       _isRecording = false;
       await _inputEngine.stopCapture();
     }
@@ -476,5 +540,6 @@ class PitchDetectorService implements IPitchDetectorService {
 
     _dspIsolate?.kill(priority: Isolate.immediate);
     _dspIsolate = null;
+    _isStopping = false;
   }
 }
