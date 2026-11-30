@@ -66,10 +66,10 @@ class _TunerScreenState extends State<TunerScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final viewModel = context.watch<TunerViewModel>();
+    final viewModel = context.read<TunerViewModel>();
     final tokens = StudioThemeScope.of(context);
-    final palette = viewModel.currentPalette;
-    final isEssential = viewModel.isEssentialMode;
+    final palette = context.select((TunerViewModel v) => v.currentPalette);
+    final isEssential = context.select((TunerViewModel v) => v.isEssentialMode);
 
     return Scaffold(
       backgroundColor: tokens.canvasBackground,

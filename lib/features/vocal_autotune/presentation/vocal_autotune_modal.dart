@@ -68,12 +68,16 @@ class _VocalAutoTuneModalState extends State<VocalAutoTuneModal> {
 
   @override
   Widget build(BuildContext context) {
-    final viewModel = context.watch<TunerViewModel>();
-    final palette = viewModel.currentPalette;
-    final config = viewModel.autoTuneConfig;
-    final isEnabled = viewModel.isAutoTuneActive;
-    final evalResult = viewModel.lastAutoTuneResult;
-    final takes = viewModel.multiTrackSession.takes;
+    final viewModel = context.read<TunerViewModel>();
+    final palette = context.select((TunerViewModel v) => v.currentPalette);
+    final config = context.select((TunerViewModel v) => v.autoTuneConfig);
+    final isEnabled = context.select((TunerViewModel v) => v.isAutoTuneActive);
+    final evalResult = context.select(
+      (TunerViewModel v) => v.lastAutoTuneResult,
+    );
+    final takes = context.select(
+      (TunerViewModel v) => v.multiTrackSession.takes,
+    );
 
     return Container(
       key: const Key('vocal_autotune_modal'),

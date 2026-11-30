@@ -7,6 +7,7 @@ import '../../../core/design_system/atoms/studio_icon.dart';
 import '../../../core/design_system/domain/studio_icon_catalog.dart';
 import '../../../core/design_system/studio_design_tokens.dart';
 import '../../../core/design_system/studio_theme_provider.dart';
+import '../../instrument/domain/instrument_profile_entity.dart';
 import '../../instrument/presentation/instrument_selector_modal.dart';
 import '../../media_vault/presentation/media_vault_viewmodel.dart';
 import '../../modular_rack/presentation/modular_rack_viewmodel.dart';
@@ -80,9 +81,11 @@ class HomeDashboardScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final viewModel = context.watch<TunerViewModel>();
+    final viewModel = context.read<TunerViewModel>();
     final tokens = StudioThemeScope.of(context);
-    final instrument = viewModel.activeInstrument;
+    final instrument = context.select<TunerViewModel, InstrumentProfileEntity>(
+      (v) => v.activeInstrument,
+    );
 
     return Scaffold(
       backgroundColor: tokens.canvasBackground,

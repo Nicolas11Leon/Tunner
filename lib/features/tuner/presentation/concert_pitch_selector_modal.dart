@@ -21,8 +21,8 @@ class ConcertPitchSelectorModal extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final vm = context.watch<TunerViewModel>();
-    final palette = vm.currentPalette;
+    final vm = context.read<TunerViewModel>();
+    final palette = context.select((TunerViewModel v) => v.currentPalette);
 
     final presets = const [
       {'hz': 432.0, 'title': '432 Hz', 'desc': 'Filosófico / Verdi'},
