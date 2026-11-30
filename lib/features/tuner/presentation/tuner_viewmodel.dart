@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:isolate';
 import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 
@@ -894,7 +895,36 @@ class TunerViewModel extends ChangeNotifier
       bytes,
       verifyHashes: verifyHashes,
     );
+    _applyImportedTunnerPackage(pkg);
+    return pkg;
+  }
 
+  static Future<TunnerProjectPackageEntity> _decodeTunnerPackageInIsolate(
+    ITunnerPackageCodec codec,
+    Uint8List bytes,
+    bool verifyHashes,
+  ) {
+    return Isolate.run(
+      () => codec.decodePackage(bytes, verifyHashes: verifyHashes),
+    );
+  }
+
+  /// Importa un proyecto `.tunner` (hasta 250 MB) descomprimiendo y verificando
+  /// firmas SHA-256 fuera del hilo principal mediante [Isolate.run].
+  Future<TunnerProjectPackageEntity> importProjectFromTunnerBytesAsync(
+    Uint8List bytes, {
+    bool verifyHashes = true,
+  }) async {
+    final pkg = await _decodeTunnerPackageInIsolate(
+      packageCodec,
+      bytes,
+      verifyHashes,
+    );
+    _applyImportedTunnerPackage(pkg);
+    return pkg;
+  }
+
+  void _applyImportedTunnerPackage(TunnerProjectPackageEntity pkg) {
     if (pkg.manifest.bpm > 0) {
       updateBpm(pkg.manifest.bpm.round());
     }
@@ -944,7 +974,6 @@ class TunerViewModel extends ChangeNotifier
     }
 
     notifyListeners();
-    return pkg;
   }
 
   void _initListeners() {
@@ -3220,6 +3249,9 @@ class TunerViewModel extends ChangeNotifier
   Uint8List exportActiveScoreToPdf() =>
       _scoreEditorController.exportActiveScoreToPdf(_activePackage);
 
+  Future<Uint8List> exportActiveScoreToPdfAsync() =>
+      _scoreEditorController.exportActiveScoreToPdfAsync(_activePackage);
+
   PedagogicalSessionData get currentPedagogicalSessionData {
     final timbre = (_frequency > 20.0 && _latestAudioSamples != null)
         ? _harmonicAnalyzer.analyze(
@@ -3244,6 +3276,13 @@ class TunerViewModel extends ChangeNotifier
         sessionData: currentPedagogicalSessionData,
         config: config,
       );
+
+  Future<Uint8List> exportPedagogicalReportPdfAsync(
+    PedagogicalReportConfig config,
+  ) => _scoreEditorController.exportPedagogicalReportPdfAsync(
+    sessionData: currentPedagogicalSessionData,
+    config: config,
+  );
 
   Future<ParsedScoreResult?> transcribeAudioFileToScore(
     Uint8List audioBytes,
