@@ -1,5 +1,3 @@
-import 'dart:io';
-
 import '../../features/pedagogy/domain/ebbinghaus_spaced_repetition_engine.dart';
 import '../../features/pedagogy/domain/vocal_stability_evaluator.dart';
 import '../../features/pedagogy/infrastructure/pedagogical_certificate_pdf_generator.dart';
@@ -874,7 +872,7 @@ class PedagogyEvalMcpModule implements IMcpFeatureModule {
   ) async {
     final studentName = _requireString(args, 'studentName');
     final outputPathRaw = _requireString(args, 'outputPath');
-    final outFile = _resolveWorkspaceFile(outputPathRaw);
+    final outFile = facade.pathGuard.resolveFile(outputPathRaw);
 
     final VocalEvaluationResult evaluation;
     final evalRaw = args['evaluation'];
@@ -910,7 +908,7 @@ class PedagogyEvalMcpModule implements IMcpFeatureModule {
     Map<String, dynamic> args,
   ) async {
     final outputPathRaw = _requireString(args, 'outputPath');
-    final outFile = _resolveWorkspaceFile(outputPathRaw);
+    final outFile = facade.pathGuard.resolveFile(outputPathRaw);
 
     final PedagogicalSessionData session;
     final sessionRaw = args['session'];
@@ -950,43 +948,6 @@ class PedagogyEvalMcpModule implements IMcpFeatureModule {
   // ===========================================================================
   // Security & Parsing Helpers
   // ===========================================================================
-
-  File _resolveWorkspaceFile(String rawPath) {
-    final trimmed = rawPath.trim();
-    if (trimmed.isEmpty || trimmed.contains('\x00')) {
-      throw const McpException.securityViolation('Invalid or empty file path.');
-    }
-
-    final rootPath = _normalizeAbsolutePath(facade.workspaceDirectory.absolute.path);
-    final candidateRaw = _isAbsolutePath(trimmed)
-        ? trimmed
-        : '$rootPath${Platform.pathSeparator}$trimmed';
-    final resolvedPath = _normalizeAbsolutePath(candidateRaw);
-
-    final prefix = rootPath.endsWith(Platform.pathSeparator)
-        ? rootPath
-        : '$rootPath${Platform.pathSeparator}';
-    if (resolvedPath != rootPath && !resolvedPath.startsWith(prefix)) {
-      throw McpException.securityViolation(
-        'Path traversal violation: "$rawPath" escapes workspace directory.',
-      );
-    }
-    return File(resolvedPath);
-  }
-
-  static bool _isAbsolutePath(String p) {
-    if (p.startsWith('/') || p.startsWith('\\')) return true;
-    return p.length >= 2 && p[1] == ':';
-  }
-
-  static String _normalizeAbsolutePath(String path) {
-    final uri = Uri.file(path, windows: Platform.isWindows).normalizePath();
-    var normalized = uri.toFilePath(windows: Platform.isWindows);
-    if (normalized.length > 1 && normalized.endsWith(Platform.pathSeparator)) {
-      normalized = normalized.substring(0, normalized.length - 1);
-    }
-    return normalized;
-  }
 
   static LearnerProfileEntity _resolveProfilePreset(String raw) {
     final clean = raw.trim().toLowerCase();

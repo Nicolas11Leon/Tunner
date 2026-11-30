@@ -203,7 +203,7 @@ class WorkspaceFsMcpModule implements IMcpFeatureModule {
         handler: (args) async {
           final rawPath = _requireNonEmptyString(args, 'relativePath');
           final asBase64 = (args['asBase64'] as bool?) ?? false;
-          final cleanPath = _validateSafeRelativePath(rawPath);
+          final cleanPath = facade.pathGuard.resolveRelativePath(rawPath);
 
           final Uint8List bytes;
           try {
@@ -262,7 +262,7 @@ class WorkspaceFsMcpModule implements IMcpFeatureModule {
           final rawPath = _requireNonEmptyString(args, 'relativePath');
           final rawContent = _requireString(args, 'content');
           final isBase64 = (args['isBase64'] as bool?) ?? false;
-          final cleanPath = _validateSafeRelativePath(rawPath);
+          final cleanPath = facade.pathGuard.resolveRelativePath(rawPath);
 
           final Uint8List bytes;
           if (isBase64) {
@@ -318,7 +318,7 @@ class WorkspaceFsMcpModule implements IMcpFeatureModule {
         handler: (args) async {
           final action = _requireNonEmptyString(args, 'action').toLowerCase();
           final rawPath = _requireNonEmptyString(args, 'relativePath');
-          final cleanPath = _validateSafeRelativePath(rawPath);
+          final cleanPath = facade.pathGuard.resolveRelativePath(rawPath);
 
           String? resultingPath;
           try {
@@ -338,7 +338,7 @@ class WorkspaceFsMcpModule implements IMcpFeatureModule {
                 }
                 final segments = cleanPath.split('/');
                 segments[segments.length - 1] = newName;
-                final newRel = _validateSafeRelativePath(segments.join('/'));
+                final newRel = facade.pathGuard.resolveRelativePath(segments.join('/'));
                 await _fsRepo.movePath(
                   oldRelativePath: cleanPath,
                   newRelativePath: newRel,
@@ -346,7 +346,7 @@ class WorkspaceFsMcpModule implements IMcpFeatureModule {
                 resultingPath = newRel;
               case 'move':
                 final rawTarget = _requireNonEmptyString(args, 'targetPath');
-                final cleanTarget = _validateSafeRelativePath(rawTarget);
+                final cleanTarget = facade.pathGuard.resolveRelativePath(rawTarget);
                 await _fsRepo.movePath(
                   oldRelativePath: cleanPath,
                   newRelativePath: cleanTarget,
@@ -396,7 +396,7 @@ class WorkspaceFsMcpModule implements IMcpFeatureModule {
         handler: (args) async {
           final rawPath = _requireNonEmptyString(args, 'relativePath');
           final verifyHashes = (args['verifyHashes'] as bool?) ?? true;
-          final cleanPath = _validateSafeRelativePath(rawPath);
+          final cleanPath = facade.pathGuard.resolveRelativePath(rawPath);
 
           final Uint8List packageBytes;
           try {
@@ -481,7 +481,7 @@ class WorkspaceFsMcpModule implements IMcpFeatureModule {
         },
         handler: (args) async {
           final rawOutput = _requireNonEmptyString(args, 'outputRelativePath');
-          final cleanOutput = _validateSafeRelativePath(rawOutput);
+          final cleanOutput = facade.pathGuard.resolveRelativePath(rawOutput);
           final rawManifest = args['manifest'];
           if (rawManifest is! Map<String, dynamic>) {
             throw const McpException.invalidParams(
@@ -510,7 +510,7 @@ class WorkspaceFsMcpModule implements IMcpFeatureModule {
                   'Every entry in "audioFilePaths" must be a non-empty string.',
                 );
               }
-              final cleanAudio = _validateSafeRelativePath(item);
+              final cleanAudio = facade.pathGuard.resolveRelativePath(item);
               try {
                 audioFiles[cleanAudio.split('/').last] =
                     await _fsRepo.readFile(cleanAudio);
@@ -853,76 +853,6 @@ class WorkspaceFsMcpModule implements IMcpFeatureModule {
   // ===========================================================================
   // Helpers & Security Validation
   // ===========================================================================
-
-  /// Validates that [rawPath] stays strictly inside the workspace sandbox
-  /// (rejecting path traversal, drive letters, null bytes, and symlink escapes).
-  String _validateSafeRelativePath(String rawPath) {
-    final normalized = rawPath.replaceAll('\\', '/').trim();
-    if (normalized.isEmpty) {
-      throw const McpException.invalidParams(
-        'Parameter "relativePath" must not be empty.',
-      );
-    }
-    if (normalized.contains('\x00') ||
-        RegExp(r'^[A-Za-z]:').hasMatch(normalized)) {
-      throw McpException.securityViolation(
-        'Path violates workspace sandbox policy: $rawPath',
-      );
-    }
-
-    var clean = normalized;
-    while (clean.startsWith('/')) {
-      clean = clean.substring(1);
-    }
-
-    final segments = clean.split('/');
-    final safeSegments = <String>[];
-    for (final seg in segments) {
-      if (seg == '..' || seg == '.') {
-        throw McpException.securityViolation(
-          'Path traversal sequence rejected: $rawPath',
-        );
-      }
-      if (seg.isNotEmpty) {
-        safeSegments.add(seg);
-      }
-    }
-    if (safeSegments.isEmpty) {
-      throw const McpException.securityViolation(
-        'Operating directly on workspace root is not allowed.',
-      );
-    }
-
-    final joinedRel = safeSegments.join('/');
-    final rootDir = facade.workspaceDirectory;
-    if (!rootDir.existsSync()) {
-      rootDir.createSync(recursive: true);
-    }
-    final canonicalRoot = rootDir.resolveSymbolicLinksSync();
-    final candidatePath =
-        '$canonicalRoot${Platform.pathSeparator}${joinedRel.replaceAll('/', Platform.pathSeparator)}';
-
-    var probe = Directory(candidatePath);
-    final trailing = <String>[];
-    while (!probe.existsSync() && probe.parent.path != probe.path) {
-      trailing.add(probe.path.split(Platform.pathSeparator).last);
-      probe = probe.parent;
-    }
-    final canonicalBase = probe.existsSync()
-        ? probe.resolveSymbolicLinksSync()
-        : probe.absolute.path;
-    final canonicalTarget = trailing.isEmpty
-        ? canonicalBase
-        : '$canonicalBase${Platform.pathSeparator}${trailing.reversed.join(Platform.pathSeparator)}';
-
-    if (!canonicalTarget.startsWith('$canonicalRoot${Platform.pathSeparator}')) {
-      throw McpException.securityViolation(
-        'Resolved path escapes workspace sandbox: $rawPath',
-      );
-    }
-
-    return joinedRel;
-  }
 
   Map<String, dynamic> _nodeToJson(StudioFileSystemNode node) {
     if (node is StudioFolderEntity) {

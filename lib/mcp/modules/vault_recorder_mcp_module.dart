@@ -478,7 +478,7 @@ class VaultRecorderMcpModule implements IMcpFeatureModule {
     Map<String, dynamic> args,
   ) async {
     final rawPath = _requireNonEmptyString(args, 'file_path');
-    final resolvedPath = _resolveWorkspacePath(rawPath);
+    final resolvedPath = facade.pathGuard.resolvePath(rawPath);
     final file = File(resolvedPath);
     if (!file.existsSync()) {
       throw McpException.fileNotFound('Media file not found: $rawPath');
@@ -678,7 +678,7 @@ class VaultRecorderMcpModule implements IMcpFeatureModule {
     final formatRaw = _requireNonEmptyString(args, 'format');
     final format = _parseExportFormat(formatRaw);
     final rawOutputPath = _requireNonEmptyString(args, 'output_path');
-    final outputPath = _resolveWorkspacePath(rawOutputPath);
+    final outputPath = facade.pathGuard.resolvePath(rawOutputPath);
 
     final ctrl = facade.mediaVaultController;
     final assetsMap = <String, MediaAssetEntity>{
@@ -715,7 +715,7 @@ class VaultRecorderMcpModule implements IMcpFeatureModule {
     Map<String, dynamic> args,
   ) async {
     final rawOutputPath = _requireNonEmptyString(args, 'output_path');
-    final outputPath = _resolveWorkspacePath(rawOutputPath);
+    final outputPath = facade.pathGuard.resolvePath(rawOutputPath);
     final includeRawBytes = _optionalBool(args, 'include_raw_bytes') ?? false;
 
     final file = File(outputPath);
@@ -741,7 +741,7 @@ class VaultRecorderMcpModule implements IMcpFeatureModule {
     Map<String, dynamic> args,
   ) async {
     final rawFilePath = _requireNonEmptyString(args, 'file_path');
-    final resolvedPath = _resolveWorkspacePath(rawFilePath);
+    final resolvedPath = facade.pathGuard.resolvePath(rawFilePath);
 
     final file = File(resolvedPath);
     if (!file.existsSync()) {
@@ -778,7 +778,7 @@ class VaultRecorderMcpModule implements IMcpFeatureModule {
     final addToSession = _optionalBool(args, 'add_to_session') ?? true;
     final bpm = _optionalInt(args, 'bpm') ?? _session.bpm;
 
-    final resolvedPath = _resolveWorkspacePath(rawPath);
+    final resolvedPath = facade.pathGuard.resolvePath(rawPath);
     if (!File(resolvedPath).existsSync()) {
       throw McpException.fileNotFound('WAV take file not found: $rawPath');
     }
@@ -934,62 +934,6 @@ class VaultRecorderMcpModule implements IMcpFeatureModule {
           )
           .toList(growable: false),
     };
-  }
-
-  String _resolveWorkspacePath(String rawPath) {
-    final trimmed = rawPath.trim();
-    if (trimmed.isEmpty) {
-      throw const McpException.invalidParams('Path must not be empty.');
-    }
-    if (trimmed.contains('\x00')) {
-      throw McpException.securityViolation(
-        'Null byte rejected in path: $rawPath',
-      );
-    }
-
-    final normalized = trimmed.replaceAll('\\', '/');
-    for (final segment in normalized.split('/')) {
-      if (segment == '..') {
-        throw McpException.securityViolation(
-          'Path traversal sequence rejected: $rawPath',
-        );
-      }
-    }
-
-    final rootDir = facade.workspaceDirectory;
-    if (!rootDir.existsSync()) {
-      rootDir.createSync(recursive: true);
-    }
-    final canonicalRoot = rootDir.resolveSymbolicLinksSync();
-
-    final bool isAbsolute =
-        normalized.startsWith('/') || RegExp(r'^[A-Za-z]:').hasMatch(normalized);
-    final String candidatePath = isAbsolute
-        ? trimmed
-        : '$canonicalRoot${Platform.pathSeparator}${normalized.replaceAll('/', Platform.pathSeparator)}';
-
-    var probe = Directory(candidatePath);
-    final trailing = <String>[];
-    while (!probe.existsSync() && probe.parent.path != probe.path) {
-      trailing.add(probe.path.split(Platform.pathSeparator).last);
-      probe = probe.parent;
-    }
-    final canonicalBase = probe.existsSync()
-        ? probe.resolveSymbolicLinksSync()
-        : probe.absolute.path;
-    final canonicalTarget = trailing.isEmpty
-        ? canonicalBase
-        : '$canonicalBase${Platform.pathSeparator}${trailing.reversed.join(Platform.pathSeparator)}';
-
-    final rootPrefix = canonicalRoot.endsWith(Platform.pathSeparator)
-        ? canonicalRoot
-        : '$canonicalRoot${Platform.pathSeparator}';
-    if (!canonicalTarget.startsWith(rootPrefix)) {
-      throw McpException.securityViolation(
-        'Resolved path escapes workspace sandbox: $rawPath',
-      );
-    }
-    return canonicalTarget;
   }
 
   static MediaAssetKind _parseAssetKind(String raw) {

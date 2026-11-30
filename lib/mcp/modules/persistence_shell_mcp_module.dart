@@ -931,7 +931,7 @@ class PersistenceShellMcpModule implements IMcpFeatureModule {
     final targetDirRaw = _optionalString(args, 'targetDirectory') ?? '.';
     final overwrite = _optionalBool(args, 'overwrite') ?? false;
 
-    final targetDir = _resolveSandboxedDirectory(targetDirRaw);
+    final targetDir = facade.pathGuard.resolveDirectory(targetDirRaw, allowRoot: true);
     if (!await targetDir.exists()) {
       await targetDir.create(recursive: true);
     }
@@ -944,7 +944,7 @@ class PersistenceShellMcpModule implements IMcpFeatureModule {
       final bytes = entry.value;
       final fullCandidate =
           '${targetDir.path}${Platform.pathSeparator}$relativePath';
-      final outputFile = _resolveSandboxedFile(fullCandidate);
+      final outputFile = facade.pathGuard.resolveFile(fullCandidate);
 
       final existed = await outputFile.exists();
       if (existed && !overwrite) {
@@ -1058,54 +1058,6 @@ class PersistenceShellMcpModule implements IMcpFeatureModule {
   // ===========================================================================
   // Path Sandboxing & Argument Validation
   // ===========================================================================
-
-  Directory _resolveSandboxedDirectory(String rawPath) {
-    final resolved = _resolveSandboxedPath(rawPath);
-    return Directory(resolved);
-  }
-
-  File _resolveSandboxedFile(String rawPath) {
-    final resolved = _resolveSandboxedPath(rawPath);
-    return File(resolved);
-  }
-
-  String _resolveSandboxedPath(String rawPath) {
-    final trimmed = rawPath.trim();
-    if (trimmed.isEmpty || trimmed.contains('\u0000')) {
-      throw const McpException.securityViolation('Invalid or empty path.');
-    }
-
-    final rootPath =
-        _normalizeAbsolutePath(facade.workspaceDirectory.absolute.path);
-    final candidateRaw = _isAbsolutePath(trimmed)
-        ? trimmed
-        : '$rootPath${Platform.pathSeparator}$trimmed';
-    final resolvedPath = _normalizeAbsolutePath(candidateRaw);
-
-    final prefix = rootPath.endsWith(Platform.pathSeparator)
-        ? rootPath
-        : '$rootPath${Platform.pathSeparator}';
-    if (resolvedPath != rootPath && !resolvedPath.startsWith(prefix)) {
-      throw McpException.securityViolation(
-        'Path traversal violation: "$rawPath" escapes workspace directory.',
-      );
-    }
-    return resolvedPath;
-  }
-
-  static bool _isAbsolutePath(String p) {
-    if (p.startsWith('/') || p.startsWith('\\')) return true;
-    return p.length >= 2 && p[1] == ':';
-  }
-
-  static String _normalizeAbsolutePath(String path) {
-    final uri = Uri.file(path, windows: Platform.isWindows).normalizePath();
-    var normalized = uri.toFilePath(windows: Platform.isWindows);
-    if (normalized.length > 1 && normalized.endsWith(Platform.pathSeparator)) {
-      normalized = normalized.substring(0, normalized.length - 1);
-    }
-    return normalized;
-  }
 
   static String _requireString(Map<String, dynamic> args, String key) {
     final value = args[key];
