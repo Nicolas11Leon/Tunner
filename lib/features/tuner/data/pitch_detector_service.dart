@@ -27,6 +27,20 @@ class PitchDetectorService implements IPitchDetectorService {
   ReceivePort? _fromWorkerPort;
   SendPort? _toWorkerPort;
   Completer<void>? _workerReadyCompleter;
+  ReceivePort? _errorPort;
+  ReceivePort? _exitPort;
+  StreamSubscription<dynamic>? _errorSubscription;
+  StreamSubscription<dynamic>? _exitSubscription;
+
+  Object? _lastCaptureError;
+  int _isolateRestartCount = 0;
+  static const int _maxIsolateRestarts = 3;
+
+  @override
+  Object? get lastCaptureError => _lastCaptureError;
+
+  @override
+  void Function(Object error, StackTrace? stackTrace)? onCaptureError;
 
   MicrophoneCalibrationProfile _activeProfile =
       const MicrophoneCalibrationProfile();
@@ -70,16 +84,38 @@ class PitchDetectorService implements IPitchDetectorService {
   Future<void> _startDspWorker() async {
     _fromWorkerPort = ReceivePort();
     _workerReadyCompleter = Completer<void>();
+    _errorPort = ReceivePort();
+    _exitPort = ReceivePort();
 
-    _dspIsolate = await Isolate.spawn(
-      _dspWorkerEntryPoint,
-      _fromWorkerPort!.sendPort,
-    );
+    try {
+      _dspIsolate = await Isolate.spawn(
+        _dspWorkerEntryPoint,
+        _fromWorkerPort!.sendPort,
+        onError: _errorPort!.sendPort,
+        onExit: _exitPort!.sendPort,
+      );
+    } catch (e) {
+      _cleanupWorkerPorts();
+      rethrow;
+    }
+
+    _errorSubscription = _errorPort!.listen((dynamic errorData) {
+      final err = errorData is List && errorData.isNotEmpty ? errorData[0] as Object : errorData as Object;
+      final StackTrace? st = errorData is List && errorData.length > 1 ? StackTrace.fromString(errorData[1].toString()) : null;
+      _lastCaptureError = err;
+      onCaptureError?.call(err, st);
+      StudioDebugLogger.instance.warning('PitchDetectorService', 'DSP Isolate reported error: $err', error: err, stackTrace: st);
+      _handleIsolateCrash();
+    });
+
+    _exitSubscription = _exitPort!.listen((_) {
+      StudioDebugLogger.instance.warning('PitchDetectorService', 'DSP Isolate exited unexpectedly.');
+      _handleIsolateCrash();
+    });
 
     _fromWorkerPort!.listen((message) {
       if (message is SendPort) {
         _toWorkerPort = message;
-        // Enviar perfiles de calibración e instrumento inicial
         _toWorkerPort!.send(_activeProfile);
         _toWorkerPort!.send(_activeInstrumentFilter);
         if (!_workerReadyCompleter!.isCompleted) {
@@ -103,7 +139,50 @@ class PitchDetectorService implements IPitchDetectorService {
       }
     });
 
-    await _workerReadyCompleter!.future;
+    unawaited(
+      _workerReadyCompleter!.future.timeout(const Duration(seconds: 3)).catchError((Object e, StackTrace st) {
+        _lastCaptureError = e;
+        onCaptureError?.call(e, st);
+        unawaited(stopRecording());
+        throw TimeoutException('DSP Isolate handshake timed out after 3 seconds');
+      }),
+    );
+  }
+
+  void _cleanupWorkerPorts() {
+    unawaited(_errorSubscription?.cancel());
+    _errorSubscription = null;
+    unawaited(_exitSubscription?.cancel());
+    _exitSubscription = null;
+    _fromWorkerPort?.close();
+    _fromWorkerPort = null;
+    _toWorkerPort = null;
+  }
+
+  void _handleIsolateCrash() {
+    if (!_isRecording) return;
+    if (_isolateRestartCount >= _maxIsolateRestarts) {
+      _lastCaptureError = StateError('Max DSP Isolate restart limit ($_maxIsolateRestarts) reached');
+      onCaptureError?.call(_lastCaptureError!, null);
+      unawaited(stopRecording());
+      return;
+    }
+    _isolateRestartCount++;
+    StudioDebugLogger.instance.warning('PitchDetectorService', 'Restarting crashed DSP Isolate (attempt $_isolateRestartCount)...');
+    
+    // Clean old isolate references
+    _cleanupWorkerPorts();
+    _dspIsolate?.kill(priority: Isolate.immediate);
+    _dspIsolate = null;
+
+    // Respawn worker asynchronously
+    unawaited(
+      _startDspWorker().catchError((Object e, StackTrace st) {
+        _lastCaptureError = e;
+        onCaptureError?.call(e, st);
+        unawaited(stopRecording());
+      }),
+    );
   }
 
   static void _dspWorkerEntryPoint(SendPort toMainPort) {
@@ -317,6 +396,8 @@ class PitchDetectorService implements IPitchDetectorService {
   Future<void> startRecording({int sampleRate = 44100}) async {
     if (_isRecording) return;
     try {
+      _isolateRestartCount = 0;
+      _lastCaptureError = null;
       await _startDspWorker();
       _toWorkerPort?.send(sampleRate);
       await _inputEngine.startCapture(sampleRate: sampleRate, bufferSize: 1024);
@@ -327,6 +408,8 @@ class PitchDetectorService implements IPitchDetectorService {
           _toWorkerPort?.send(frame.rawBytes);
         },
         onError: (Object error, StackTrace st) {
+          _lastCaptureError = error;
+          onCaptureError?.call(error, st);
           StudioDebugLogger.instance.warning(
             'PitchDetectorService',
             'Error en el flujo de audio de entrada',
@@ -336,6 +419,8 @@ class PitchDetectorService implements IPitchDetectorService {
         },
       );
     } catch (e, st) {
+      _lastCaptureError = e;
+      onCaptureError?.call(e, st);
       StudioDebugLogger.instance.error(
         'PitchDetectorService',
         'Error al inicializar microfono y DSP Isolate',
@@ -344,6 +429,7 @@ class PitchDetectorService implements IPitchDetectorService {
       );
       _isRecording = false;
       await stopRecording();
+      rethrow;
     }
   }
 
@@ -365,9 +451,7 @@ class PitchDetectorService implements IPitchDetectorService {
       await _inputEngine.stopCapture();
     }
 
-    _fromWorkerPort?.close();
-    _fromWorkerPort = null;
-    _toWorkerPort = null;
+    _cleanupWorkerPorts();
 
     _dspIsolate?.kill(priority: Isolate.immediate);
     _dspIsolate = null;
