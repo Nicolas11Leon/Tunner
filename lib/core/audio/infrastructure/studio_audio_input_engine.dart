@@ -221,7 +221,8 @@ class StudioAudioInputEngine implements IStudioAudioInputEngine {
           'StudioAudioInputEngine',
           'Permiso de microfono denegado',
         );
-        return;
+        _isCapturing = false;
+        throw const MicrophonePermissionDeniedException();
       }
 
       InputDevice? targetDevice;
