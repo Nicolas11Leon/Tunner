@@ -15,19 +15,4 @@ mkdir -p "$BUILD_DIR"
 cmake -S "$SOURCE_DIR" -B "$BUILD_DIR" -DCMAKE_BUILD_TYPE=Release
 cmake --build "$BUILD_DIR" --config Release
 
-echo "[tunner_dsp] Compilacion finalizada exitosamente."
-
-# Localizacion y copia de la biblioteca para resolucion en tiempo de ejecucion
-if [[ -f "$BUILD_DIR/libtunner_dsp.so" ]]; then
-    cp "$BUILD_DIR/libtunner_dsp.so" "$ROOT_DIR/libtunner_dsp.so"
-    echo "[tunner_dsp] Biblioteca copiada a: $ROOT_DIR/libtunner_dsp.so"
-elif [[ -f "$BUILD_DIR/libtunner_dsp.dylib" ]]; then
-    cp "$BUILD_DIR/libtunner_dsp.dylib" "$ROOT_DIR/libtunner_dsp.dylib"
-    echo "[tunner_dsp] Biblioteca copiada a: $ROOT_DIR/libtunner_dsp.dylib"
-elif [[ -f "$BUILD_DIR/Release/tunner_dsp.dll" ]]; then
-    cp "$BUILD_DIR/Release/tunner_dsp.dll" "$ROOT_DIR/tunner_dsp.dll"
-    echo "[tunner_dsp] Biblioteca copiada a: $ROOT_DIR/tunner_dsp.dll"
-elif [[ -f "$BUILD_DIR/tunner_dsp.dll" ]]; then
-    cp "$BUILD_DIR/tunner_dsp.dll" "$ROOT_DIR/tunner_dsp.dll"
-    echo "[tunner_dsp] Biblioteca copiada a: $ROOT_DIR/tunner_dsp.dll"
-fi
+echo "[tunner_dsp] Compilacion finalizada exitosamente. Salida en: $BUILD_DIR"
