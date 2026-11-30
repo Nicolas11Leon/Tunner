@@ -1,3 +1,4 @@
+import 'dart:isolate';
 import 'dart:math' as math;
 import 'dart:typed_data';
 import '../domain/pcm_wav_synthesizer.dart';
@@ -12,9 +13,10 @@ export '../domain/sf2/i_soundfont_synthesizer_service.dart';
 /// Servicio de aplicación e infraestructura para la síntesis de audio SoundFont SF2.
 /// Maneja la carga de bancos, selección de preset y renderizado de notas a buffers WAV canónicos.
 class SoundFontSynthesizerService implements ISoundFontSynthesizerService {
-  SoundFontSynthesizerService({
-    Sf2SoundFont? initialBank,
-  }) : _activeSoundFont = initialBank ?? TunnerAcousticSoundFontBank.buildAcousticEssentialsBank();
+  SoundFontSynthesizerService({Sf2SoundFont? initialBank})
+    : _activeSoundFont =
+          initialBank ??
+          TunnerAcousticSoundFontBank.buildAcousticEssentialsBank();
 
   Sf2SoundFont _activeSoundFont;
   int _activePatch = 0; // Default: Grand Piano (GM #0)
@@ -41,10 +43,22 @@ class SoundFontSynthesizerService implements ISoundFontSynthesizerService {
     }
   }
 
+  static Future<Sf2SoundFont> _parseSoundFontInIsolate(Uint8List sf2Bytes) {
+    return Isolate.run(() => const Sf2Parser().parse(sf2Bytes));
+  }
+
+  /// Cambia el banco activo parseando un archivo `.sf2` externo fuera del hilo UI mediante [Isolate.run].
+  Future<void> loadSoundFontFromBytesAsync(Uint8List sf2Bytes) async {
+    final parsed = await _parseSoundFontInIsolate(sf2Bytes);
+    _activeSoundFont = parsed;
+    _activePatch = parsed.presets.isNotEmpty ? parsed.presets.first.patch : 0;
+  }
+
   /// Restablece el banco SoundFont al esencial de Tunner.
   @override
   void resetToEssentialsBank() {
-    _activeSoundFont = TunnerAcousticSoundFontBank.buildAcousticEssentialsBank();
+    _activeSoundFont =
+        TunnerAcousticSoundFontBank.buildAcousticEssentialsBank();
     _activePatch = 0;
   }
 
@@ -75,17 +89,20 @@ class SoundFontSynthesizerService implements ISoundFontSynthesizerService {
     // Buscar zona del preset correspondiente a la nota
     Sf2Zone? matchingPresetZone;
     for (final zone in preset.zones) {
-      if (zone.keyRange.contains(midiPitch) && zone.velRange.contains(velocity)) {
+      if (zone.keyRange.contains(midiPitch) &&
+          zone.velRange.contains(velocity)) {
         matchingPresetZone = zone;
         break;
       }
     }
 
-    final instrumentId = matchingPresetZone?.instrumentId ??
+    final instrumentId =
+        matchingPresetZone?.instrumentId ??
         (preset.zones.isNotEmpty ? preset.zones.first.instrumentId : 0);
 
     Sf2Instrument? inst;
-    if (instrumentId != null && instrumentId < _activeSoundFont.instruments.length) {
+    if (instrumentId != null &&
+        instrumentId < _activeSoundFont.instruments.length) {
       inst = _activeSoundFont.instruments[instrumentId];
     } else if (_activeSoundFont.instruments.isNotEmpty) {
       inst = _activeSoundFont.instruments.first;
@@ -94,7 +111,8 @@ class SoundFontSynthesizerService implements ISoundFontSynthesizerService {
     Sf2Zone? matchingInstZone;
     if (inst != null) {
       for (final zone in inst.zones) {
-        if (zone.keyRange.contains(midiPitch) && zone.velRange.contains(velocity)) {
+        if (zone.keyRange.contains(midiPitch) &&
+            zone.velRange.contains(velocity)) {
           matchingInstZone = zone;
           break;
         }
@@ -114,8 +132,12 @@ class SoundFontSynthesizerService implements ISoundFontSynthesizerService {
     final sampleHeader = _activeSoundFont.sampleHeaders[sampleId];
 
     final combinedGens = <int, int>{};
-    if (matchingPresetZone != null) combinedGens.addAll(matchingPresetZone.generators);
-    if (matchingInstZone != null) combinedGens.addAll(matchingInstZone.generators);
+    if (matchingPresetZone != null) {
+      combinedGens.addAll(matchingPresetZone.generators);
+    }
+    if (matchingInstZone != null) {
+      combinedGens.addAll(matchingInstZone.generators);
+    }
 
     double delaySec = 0.001;
     double attackSec = 0.015;
@@ -125,22 +147,34 @@ class SoundFontSynthesizerService implements ISoundFontSynthesizerService {
     double releaseSec = 0.080;
 
     if (combinedGens.containsKey(Sf2GeneratorType.delayVolEnv)) {
-      delaySec = Sf2EnvelopeParams.timecentsToSeconds(combinedGens[Sf2GeneratorType.delayVolEnv]!);
+      delaySec = Sf2EnvelopeParams.timecentsToSeconds(
+        combinedGens[Sf2GeneratorType.delayVolEnv]!,
+      );
     }
     if (combinedGens.containsKey(Sf2GeneratorType.attackVolEnv)) {
-      attackSec = Sf2EnvelopeParams.timecentsToSeconds(combinedGens[Sf2GeneratorType.attackVolEnv]!);
+      attackSec = Sf2EnvelopeParams.timecentsToSeconds(
+        combinedGens[Sf2GeneratorType.attackVolEnv]!,
+      );
     }
     if (combinedGens.containsKey(Sf2GeneratorType.holdVolEnv)) {
-      holdSec = Sf2EnvelopeParams.timecentsToSeconds(combinedGens[Sf2GeneratorType.holdVolEnv]!);
+      holdSec = Sf2EnvelopeParams.timecentsToSeconds(
+        combinedGens[Sf2GeneratorType.holdVolEnv]!,
+      );
     }
     if (combinedGens.containsKey(Sf2GeneratorType.decayVolEnv)) {
-      decaySec = Sf2EnvelopeParams.timecentsToSeconds(combinedGens[Sf2GeneratorType.decayVolEnv]!);
+      decaySec = Sf2EnvelopeParams.timecentsToSeconds(
+        combinedGens[Sf2GeneratorType.decayVolEnv]!,
+      );
     }
     if (combinedGens.containsKey(Sf2GeneratorType.sustainVolEnv)) {
-      sustainLev = Sf2EnvelopeParams.centibelsToGain(combinedGens[Sf2GeneratorType.sustainVolEnv]!);
+      sustainLev = Sf2EnvelopeParams.centibelsToGain(
+        combinedGens[Sf2GeneratorType.sustainVolEnv]!,
+      );
     }
     if (combinedGens.containsKey(Sf2GeneratorType.releaseVolEnv)) {
-      releaseSec = Sf2EnvelopeParams.timecentsToSeconds(combinedGens[Sf2GeneratorType.releaseVolEnv]!);
+      releaseSec = Sf2EnvelopeParams.timecentsToSeconds(
+        combinedGens[Sf2GeneratorType.releaseVolEnv]!,
+      );
     }
 
     final envelope = Sf2EnvelopeParams(

@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:isolate';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
@@ -20,7 +21,8 @@ import '../domain/wav_pcm_codec.dart';
 /// synchronized multi-track timeline, universal import/export, and
 /// decoupled dispatch toward other Tunner tools.
 class MediaVaultViewModel extends ChangeNotifier {
-  static const String catalogStorageRelativePath = 'media_vault/catalog_v1.json';
+  static const String catalogStorageRelativePath =
+      'media_vault/catalog_v1.json';
 
   final IMediaVaultRepository _repository;
   final IMediaIoService _ioService;
@@ -29,7 +31,7 @@ class MediaVaultViewModel extends ChangeNotifier {
   final IStudioAudioEngine? _audioEngine;
   final IAudioSynthesizerService? _audioSynthesizer;
   void Function(MediaAssetEntity asset, MediaSynergyTarget target)?
-      onDispatchToTool;
+  onDispatchToTool;
 
   TimelineProjectEntity _timeline;
   String _searchQuery = '';
@@ -43,6 +45,14 @@ class MediaVaultViewModel extends ChangeNotifier {
   String _statusMessage = 'Boveda Multimedia lista (100% Offline).';
   MediaExportResult? _lastExportResult;
   int _clipSequence = 0;
+  final Map<
+    String,
+    ({Uint8List wavBytes, Float64List? samples, int sampleRate})
+  >
+  _mixdownCacheBySignature =
+      <String, ({Uint8List wavBytes, Float64List? samples, int sampleRate})>{};
+  Future<void>? _inFlightMixdownFuture;
+  String? _inFlightMixdownSignature;
 
   MediaVaultViewModel({
     IMediaVaultRepository? repository,
@@ -53,13 +63,13 @@ class MediaVaultViewModel extends ChangeNotifier {
     IAudioSynthesizerService? audioSynthesizer,
     TimelineProjectEntity? initialTimeline,
     this.onDispatchToTool,
-  })  : _repository = repository ?? InMemoryMediaVaultRepository(),
-        _ioService = ioService ?? const NoOpMediaIoService(),
-        _fileGateway = fileGateway,
-        _fileSystemRepository = fileSystemRepository,
-        _audioEngine = audioEngine,
-        _audioSynthesizer = audioSynthesizer,
-        _timeline = initialTimeline ?? TimelineProjectEntity.defaultWorkspace() {
+  }) : _repository = repository ?? InMemoryMediaVaultRepository(),
+       _ioService = ioService ?? const NoOpMediaIoService(),
+       _fileGateway = fileGateway,
+       _fileSystemRepository = fileSystemRepository,
+       _audioEngine = audioEngine,
+       _audioSynthesizer = audioSynthesizer,
+       _timeline = initialTimeline ?? TimelineProjectEntity.defaultWorkspace() {
     if (_fileSystemRepository != null) {
       unawaited(_restoreCatalogFromDisk());
     }
@@ -101,7 +111,10 @@ class MediaVaultViewModel extends ChangeNotifier {
       );
       return result.success;
     } catch (e) {
-      StudioDebugLogger.instance.warning('MediaVaultViewModel', 'Error en seleccion de archivo: $e');
+      StudioDebugLogger.instance.warning(
+        'MediaVaultViewModel',
+        'Error en seleccion de archivo: $e',
+      );
       return false;
     }
   }
@@ -120,13 +133,20 @@ class MediaVaultViewModel extends ChangeNotifier {
       final cleanFileName = result.fileName
           .replaceAll('\\', '/')
           .split('/')
-          .where((segment) => segment.isNotEmpty && segment != '..' && segment != '.')
+          .where(
+            (segment) =>
+                segment.isNotEmpty && segment != '..' && segment != '.',
+          )
           .join('_');
-      final relativePath = 'exports/${cleanFileName.isEmpty ? 'export.bin' : cleanFileName}';
+      final relativePath =
+          'exports/${cleanFileName.isEmpty ? 'export.bin' : cleanFileName}';
       await repo.saveFile(relativePath: relativePath, bytes: result.bytes);
       return relativePath;
     } catch (e) {
-      StudioDebugLogger.instance.warning('MediaVaultViewModel', 'Error guardando exportacion en disco: $e');
+      StudioDebugLogger.instance.warning(
+        'MediaVaultViewModel',
+        'Error guardando exportacion en disco: $e',
+      );
       return null;
     }
   }
@@ -136,10 +156,8 @@ class MediaVaultViewModel extends ChangeNotifier {
   List<MediaAssetEntity> get filteredAssets => _repository
       .getAll()
       .where(
-        (asset) => asset.matchesFilter(
-          query: _searchQuery,
-          kindFilter: _kindFilter,
-        ),
+        (asset) =>
+            asset.matchesFilter(query: _searchQuery, kindFilter: _kindFilter),
       )
       .toList(growable: false);
 
@@ -226,10 +244,10 @@ class MediaVaultViewModel extends ChangeNotifier {
       _statusMessage = 'Pre-escucha detenida.';
     } else {
       _previewingAssetId = assetId;
-      final asset = _repository
-          .getAll()
-          .cast<MediaAssetEntity?>()
-          .firstWhere((a) => a?.id == assetId, orElse: () => null);
+      final asset = _repository.getAll().cast<MediaAssetEntity?>().firstWhere(
+        (a) => a?.id == assetId,
+        orElse: () => null,
+      );
       if (asset != null) {
         _statusMessage = 'Pre-escuchando "${asset.title}".';
         if (_audioSynthesizer != null) {
@@ -283,6 +301,131 @@ class MediaVaultViewModel extends ChangeNotifier {
     }
   }
 
+  void _invalidateMixdownCache() {
+    _mixdownCacheBySignature.clear();
+    _inFlightMixdownFuture = null;
+    _inFlightMixdownSignature = null;
+  }
+
+  String _computeTimelineMixdownSignature(
+    TimelineProjectEntity timeline,
+    Map<String, MediaAssetEntity> assetsMap,
+  ) {
+    final sb = StringBuffer()
+      ..write(timeline.projectId)
+      ..write('|');
+    for (final track in timeline.tracks) {
+      final audible = timeline.isTrackAudible(track);
+      sb
+        ..write(track.trackId)
+        ..write(':')
+        ..write(audible ? '1' : '0')
+        ..write(':')
+        ..write(track.volume.toStringAsFixed(4))
+        ..write('[');
+      if (audible) {
+        for (final clip in track.clips) {
+          final asset = assetsMap[clip.assetId];
+          sb
+            ..write(clip.clipId)
+            ..write('@')
+            ..write(clip.assetId)
+            ..write('@')
+            ..write(clip.startMs)
+            ..write('@')
+            ..write(clip.durationMs)
+            ..write('@')
+            ..write(clip.gain.toStringAsFixed(4))
+            ..write('@')
+            ..write(asset?.sampleRate ?? 0)
+            ..write('@')
+            ..write(asset?.pcmSamples?.length ?? 0)
+            ..write(';');
+        }
+      }
+      sb.write(']|');
+    }
+    return sb.toString();
+  }
+
+  Future<void> _renderAndCacheMixdown(
+    String signature,
+    Map<String, MediaAssetEntity> assetsMap,
+  ) async {
+    final result = await _ioService.exportTimeline(
+      project: _timeline,
+      assetsById: assetsMap,
+      format: MediaExportFormat.wavMixdown,
+    );
+    if (!result.success || result.bytes.isEmpty || _isDisposed) {
+      return;
+    }
+    final currentAssetsMap = <String, MediaAssetEntity>{
+      for (final asset in _repository.getAll()) asset.id: asset,
+    };
+    final currentSignature = _computeTimelineMixdownSignature(
+      _timeline,
+      currentAssetsMap,
+    );
+    if (currentSignature != signature) {
+      return;
+    }
+    if (_mixdownCacheBySignature.length >= 4) {
+      _mixdownCacheBySignature.remove(_mixdownCacheBySignature.keys.first);
+    }
+    _mixdownCacheBySignature[signature] = (
+      wavBytes: result.bytes,
+      samples: null,
+      sampleRate: 44100,
+    );
+  }
+
+  static Future<({Float64List samples, int sampleRate, Uint8List slicedWav})?>
+  _decodeAndSliceWavInIsolate(Uint8List wavBytes, int fromMs) {
+    return Isolate.run(() {
+      const codec = WavPcmCodec();
+      final decoded = codec.decode(wavBytes);
+      if (decoded == null || decoded.monoSamples.isEmpty) {
+        return null;
+      }
+      final startSample = math.min(
+        decoded.monoSamples.length - 1,
+        ((fromMs / 1000.0) * decoded.sampleRate).round().clamp(
+          0,
+          decoded.monoSamples.length - 1,
+        ),
+      );
+      final sliced = Float64List.sublistView(decoded.monoSamples, startSample);
+      final slicedWav = codec.encodeMono16Bit(
+        sliced,
+        sampleRate: decoded.sampleRate,
+      );
+      return (
+        samples: decoded.monoSamples,
+        sampleRate: decoded.sampleRate,
+        slicedWav: slicedWav,
+      );
+    });
+  }
+
+  static Future<Uint8List> _sliceWavInIsolate(
+    Float64List samples,
+    int sampleRate,
+    int fromMs,
+  ) {
+    return Isolate.run(() {
+      final startSample = math.min(
+        samples.length - 1,
+        ((fromMs / 1000.0) * sampleRate).round().clamp(0, samples.length - 1),
+      );
+      final sliced = Float64List.sublistView(samples, startSample);
+      return const WavPcmCodec().encodeMono16Bit(
+        sliced,
+        sampleRate: sampleRate,
+      );
+    });
+  }
+
   Future<void> _syncLiveAudioPlayback({int fromMs = 0}) async {
     if (_isDisposed || _audioSynthesizer == null) return;
     final hasAudibleTrack = _timeline.tracks.any(
@@ -296,29 +439,65 @@ class MediaVaultViewModel extends ChangeNotifier {
     final assetsMap = <String, MediaAssetEntity>{
       for (final asset in _repository.getAll()) asset.id: asset,
     };
-    final result = await _ioService.exportTimeline(
-      project: _timeline,
-      assetsById: assetsMap,
-      format: MediaExportFormat.wavMixdown,
-    );
-    if (!result.success || result.bytes.isEmpty || _isDisposed || !_isPlaying) {
+    final signature = _computeTimelineMixdownSignature(_timeline, assetsMap);
+
+    if (!_mixdownCacheBySignature.containsKey(signature)) {
+      if (_inFlightMixdownSignature == signature &&
+          _inFlightMixdownFuture != null) {
+        await _inFlightMixdownFuture;
+      } else {
+        _inFlightMixdownSignature = signature;
+        final future = _renderAndCacheMixdown(signature, assetsMap);
+        _inFlightMixdownFuture = future;
+        try {
+          await future;
+        } finally {
+          if (_inFlightMixdownFuture == future) {
+            _inFlightMixdownFuture = null;
+            _inFlightMixdownSignature = null;
+          }
+        }
+      }
+    }
+
+    final cachedEntry = _mixdownCacheBySignature[signature];
+    if (cachedEntry == null ||
+        cachedEntry.wavBytes.isEmpty ||
+        _isDisposed ||
+        !_isPlaying) {
       return;
     }
 
-    var wavToPlay = result.bytes;
+    var wavToPlay = cachedEntry.wavBytes;
     if (fromMs > 0) {
-      const codec = WavPcmCodec();
-      final decoded = codec.decode(result.bytes);
-      if (decoded != null && decoded.monoSamples.isNotEmpty) {
-        final startSample = math.min(
-          decoded.monoSamples.length - 1,
-          ((fromMs / 1000.0) * decoded.sampleRate).round().clamp(0, decoded.monoSamples.length - 1),
+      final samples = cachedEntry.samples;
+      final sampleRate = cachedEntry.sampleRate;
+      if (samples == null) {
+        final decodedSlice = await _decodeAndSliceWavInIsolate(
+          cachedEntry.wavBytes,
+          fromMs,
         );
-        final sliced = Float64List.sublistView(decoded.monoSamples, startSample);
-        wavToPlay = codec.encodeMono16Bit(sliced, sampleRate: decoded.sampleRate);
+        if (_isDisposed || !_isPlaying) {
+          return;
+        }
+        if (decodedSlice != null) {
+          if (_mixdownCacheBySignature.containsKey(signature)) {
+            _mixdownCacheBySignature[signature] = (
+              wavBytes: cachedEntry.wavBytes,
+              samples: decodedSlice.samples,
+              sampleRate: decodedSlice.sampleRate,
+            );
+          }
+          wavToPlay = decodedSlice.slicedWav;
+        }
+      } else if (samples.isNotEmpty) {
+        wavToPlay = await _sliceWavInIsolate(samples, sampleRate, fromMs);
       }
     }
-    if (!_isDisposed && _isPlaying) {
+
+    if (!_isDisposed &&
+        _isPlaying &&
+        _mixdownCacheBySignature.containsKey(signature)) {
       await _audioSynthesizer.playPcmWav(wavToPlay, volume: 0.85);
     }
   }
@@ -335,7 +514,10 @@ class MediaVaultViewModel extends ChangeNotifier {
             .toList(growable: false),
       };
       final bytes = Uint8List.fromList(utf8.encode(jsonEncode(payload)));
-      await repo.saveFile(relativePath: catalogStorageRelativePath, bytes: bytes);
+      await repo.saveFile(
+        relativePath: catalogStorageRelativePath,
+        bytes: bytes,
+      );
     } catch (e) {
       StudioDebugLogger.instance.warning(
         'MediaVaultViewModel',
@@ -386,6 +568,7 @@ class MediaVaultViewModel extends ChangeNotifier {
 
   void registerAsset(MediaAssetEntity asset) {
     _repository.upsert(asset);
+    _invalidateMixdownCache();
     _statusMessage = 'Activo "${asset.title}" guardado en la Boveda.';
     unawaited(persistCatalogToDisk());
     notifyListeners();
@@ -397,6 +580,7 @@ class MediaVaultViewModel extends ChangeNotifier {
       unawaited(_audioEngine?.stopAll());
     }
     _repository.remove(assetId);
+    _invalidateMixdownCache();
     unawaited(persistCatalogToDisk());
     notifyListeners();
   }
@@ -414,8 +598,8 @@ class MediaVaultViewModel extends ChangeNotifier {
       rawStartMs: targetMs,
       clipId: 'clip_${_clipSequence}_${asset.id}',
     );
-    _statusMessage =
-        'Clip "${asset.title}" anadido a la linea de tiempo.';
+    _invalidateMixdownCache();
+    _statusMessage = 'Clip "${asset.title}" anadido a la linea de tiempo.';
     notifyListeners();
   }
 
@@ -429,14 +613,13 @@ class MediaVaultViewModel extends ChangeNotifier {
       clipId: clipId,
       rawStartMs: newStartMs,
     );
+    _invalidateMixdownCache();
     notifyListeners();
   }
 
-  void removeClip({
-    required String trackId,
-    required String clipId,
-  }) {
+  void removeClip({required String trackId, required String clipId}) {
     _timeline = _timeline.removeClip(trackId: trackId, clipId: clipId);
+    _invalidateMixdownCache();
     notifyListeners();
   }
 
@@ -469,6 +652,7 @@ class MediaVaultViewModel extends ChangeNotifier {
       if (result.restoredTimeline != null) {
         _timeline = result.restoredTimeline!;
       }
+      _invalidateMixdownCache();
       unawaited(persistCatalogToDisk());
     }
     _statusMessage = result.message;
@@ -491,13 +675,9 @@ class MediaVaultViewModel extends ChangeNotifier {
     return result;
   }
 
-  void dispatchAssetToTool(
-    MediaAssetEntity asset,
-    MediaSynergyTarget target,
-  ) {
+  void dispatchAssetToTool(MediaAssetEntity asset, MediaSynergyTarget target) {
     onDispatchToTool?.call(asset, target);
-    _statusMessage =
-        '"${asset.title}" sincronizado con ${target.displayName}.';
+    _statusMessage = '"${asset.title}" sincronizado con ${target.displayName}.';
     notifyListeners();
   }
 
