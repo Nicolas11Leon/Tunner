@@ -1,0 +1,850 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" elementFormDefault="qualified" attributeFormDefault="unqualified">
+  <!-- Offline MusicXML 4.0 Partwise Schema Subset for Tunner Golden Notation Validation -->
+
+  <!-- Simple Types -->
+  <xs:simpleType name="yes-no">
+    <xs:restriction base="xs:token">
+      <xs:enumeration value="yes"/>
+      <xs:enumeration value="no"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <xs:simpleType name="start-stop">
+    <xs:restriction base="xs:token">
+      <xs:enumeration value="start"/>
+      <xs:enumeration value="stop"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <xs:simpleType name="start-stop-continue">
+    <xs:restriction base="xs:token">
+      <xs:enumeration value="start"/>
+      <xs:enumeration value="stop"/>
+      <xs:enumeration value="continue"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <xs:simpleType name="tied-type">
+    <xs:restriction base="xs:token">
+      <xs:enumeration value="start"/>
+      <xs:enumeration value="stop"/>
+      <xs:enumeration value="continue"/>
+      <xs:enumeration value="let-ring"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <xs:simpleType name="above-below">
+    <xs:restriction base="xs:token">
+      <xs:enumeration value="above"/>
+      <xs:enumeration value="below"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <xs:simpleType name="step">
+    <xs:restriction base="xs:token">
+      <xs:enumeration value="A"/>
+      <xs:enumeration value="B"/>
+      <xs:enumeration value="C"/>
+      <xs:enumeration value="D"/>
+      <xs:enumeration value="E"/>
+      <xs:enumeration value="F"/>
+      <xs:enumeration value="G"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <xs:simpleType name="octave">
+    <xs:restriction base="xs:integer">
+      <xs:minInclusive value="0"/>
+      <xs:maxInclusive value="9"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <xs:simpleType name="fifths">
+    <xs:restriction base="xs:integer">
+      <xs:minInclusive value="-7"/>
+      <xs:maxInclusive value="7"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <xs:simpleType name="positive-divisions">
+    <xs:restriction base="xs:decimal">
+      <xs:minInclusive value="0.0001"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <xs:simpleType name="non-negative-decimal">
+    <xs:restriction base="xs:decimal">
+      <xs:minInclusive value="0"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <xs:simpleType name="note-type-value">
+    <xs:restriction base="xs:token">
+      <xs:enumeration value="1024th"/>
+      <xs:enumeration value="512th"/>
+      <xs:enumeration value="256th"/>
+      <xs:enumeration value="128th"/>
+      <xs:enumeration value="64th"/>
+      <xs:enumeration value="32nd"/>
+      <xs:enumeration value="16th"/>
+      <xs:enumeration value="eighth"/>
+      <xs:enumeration value="quarter"/>
+      <xs:enumeration value="half"/>
+      <xs:enumeration value="whole"/>
+      <xs:enumeration value="breve"/>
+      <xs:enumeration value="long"/>
+      <xs:enumeration value="maxima"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <xs:simpleType name="accidental-value">
+    <xs:restriction base="xs:token">
+      <xs:enumeration value="sharp"/>
+      <xs:enumeration value="natural"/>
+      <xs:enumeration value="flat"/>
+      <xs:enumeration value="double-sharp"/>
+      <xs:enumeration value="sharp-sharp"/>
+      <xs:enumeration value="flat-flat"/>
+      <xs:enumeration value="natural-sharp"/>
+      <xs:enumeration value="natural-flat"/>
+      <xs:enumeration value="quarter-flat"/>
+      <xs:enumeration value="quarter-sharp"/>
+      <xs:enumeration value="three-quarters-flat"/>
+      <xs:enumeration value="three-quarters-sharp"/>
+      <xs:enumeration value="sharp-down"/>
+      <xs:enumeration value="sharp-up"/>
+      <xs:enumeration value="natural-down"/>
+      <xs:enumeration value="natural-up"/>
+      <xs:enumeration value="flat-down"/>
+      <xs:enumeration value="flat-up"/>
+      <xs:enumeration value="double-sharp-down"/>
+      <xs:enumeration value="double-sharp-up"/>
+      <xs:enumeration value="flat-flat-down"/>
+      <xs:enumeration value="flat-flat-up"/>
+      <xs:enumeration value="arrow-down"/>
+      <xs:enumeration value="arrow-up"/>
+      <xs:enumeration value="triple-sharp"/>
+      <xs:enumeration value="triple-flat"/>
+      <xs:enumeration value="slash-quarter-sharp"/>
+      <xs:enumeration value="slash-sharp"/>
+      <xs:enumeration value="slash-flat"/>
+      <xs:enumeration value="double-slash-flat"/>
+      <xs:enumeration value="sori"/>
+      <xs:enumeration value="koron"/>
+      <xs:enumeration value="other"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <xs:simpleType name="stem-value">
+    <xs:restriction base="xs:token">
+      <xs:enumeration value="down"/>
+      <xs:enumeration value="up"/>
+      <xs:enumeration value="double"/>
+      <xs:enumeration value="none"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <xs:simpleType name="notehead-value">
+    <xs:restriction base="xs:token">
+      <xs:enumeration value="slash"/>
+      <xs:enumeration value="triangle"/>
+      <xs:enumeration value="diamond"/>
+      <xs:enumeration value="square"/>
+      <xs:enumeration value="cross"/>
+      <xs:enumeration value="x"/>
+      <xs:enumeration value="circle-x"/>
+      <xs:enumeration value="inverted triangle"/>
+      <xs:enumeration value="arrow down"/>
+      <xs:enumeration value="arrow up"/>
+      <xs:enumeration value="circled"/>
+      <xs:enumeration value="slashed"/>
+      <xs:enumeration value="back slashed"/>
+      <xs:enumeration value="normal"/>
+      <xs:enumeration value="cluster"/>
+      <xs:enumeration value="circle dot"/>
+      <xs:enumeration value="left triangle"/>
+      <xs:enumeration value="rectangle"/>
+      <xs:enumeration value="none"/>
+      <xs:enumeration value="do"/>
+      <xs:enumeration value="re"/>
+      <xs:enumeration value="mi"/>
+      <xs:enumeration value="fa"/>
+      <xs:enumeration value="fa up"/>
+      <xs:enumeration value="so"/>
+      <xs:enumeration value="la"/>
+      <xs:enumeration value="ti"/>
+      <xs:enumeration value="other"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <xs:simpleType name="beam-value">
+    <xs:restriction base="xs:token">
+      <xs:enumeration value="begin"/>
+      <xs:enumeration value="continue"/>
+      <xs:enumeration value="end"/>
+      <xs:enumeration value="forward hook"/>
+      <xs:enumeration value="backward hook"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <xs:simpleType name="beam-level">
+    <xs:restriction base="xs:positiveInteger">
+      <xs:minInclusive value="1"/>
+      <xs:maxInclusive value="8"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <xs:simpleType name="clef-sign">
+    <xs:restriction base="xs:token">
+      <xs:enumeration value="G"/>
+      <xs:enumeration value="F"/>
+      <xs:enumeration value="C"/>
+      <xs:enumeration value="percussion"/>
+      <xs:enumeration value="TAB"/>
+      <xs:enumeration value="jianpu"/>
+      <xs:enumeration value="none"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <xs:simpleType name="time-symbol">
+    <xs:restriction base="xs:token">
+      <xs:enumeration value="common"/>
+      <xs:enumeration value="cut"/>
+      <xs:enumeration value="single-number"/>
+      <xs:enumeration value="note"/>
+      <xs:enumeration value="dotted-note"/>
+      <xs:enumeration value="normal"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <xs:simpleType name="mode">
+    <xs:restriction base="xs:token">
+      <xs:enumeration value="major"/>
+      <xs:enumeration value="minor"/>
+      <xs:enumeration value="dorian"/>
+      <xs:enumeration value="phrygian"/>
+      <xs:enumeration value="lydian"/>
+      <xs:enumeration value="mixolydian"/>
+      <xs:enumeration value="aeolian"/>
+      <xs:enumeration value="ionian"/>
+      <xs:enumeration value="locrian"/>
+      <xs:enumeration value="none"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <xs:simpleType name="wedge-type">
+    <xs:restriction base="xs:token">
+      <xs:enumeration value="crescendo"/>
+      <xs:enumeration value="diminuendo"/>
+      <xs:enumeration value="stop"/>
+      <xs:enumeration value="continue"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <xs:simpleType name="syllabic">
+    <xs:restriction base="xs:token">
+      <xs:enumeration value="single"/>
+      <xs:enumeration value="begin"/>
+      <xs:enumeration value="end"/>
+      <xs:enumeration value="middle"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <xs:simpleType name="midi-16">
+    <xs:restriction base="xs:integer">
+      <xs:minInclusive value="1"/>
+      <xs:maxInclusive value="16"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <xs:simpleType name="midi-128">
+    <xs:restriction base="xs:integer">
+      <xs:minInclusive value="1"/>
+      <xs:maxInclusive value="128"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <xs:simpleType name="bar-style">
+    <xs:restriction base="xs:token">
+      <xs:enumeration value="regular"/>
+      <xs:enumeration value="dotted"/>
+      <xs:enumeration value="dashed"/>
+      <xs:enumeration value="heavy"/>
+      <xs:enumeration value="light-light"/>
+      <xs:enumeration value="light-heavy"/>
+      <xs:enumeration value="heavy-light"/>
+      <xs:enumeration value="heavy-heavy"/>
+      <xs:enumeration value="tick"/>
+      <xs:enumeration value="short"/>
+      <xs:enumeration value="none"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <xs:simpleType name="right-left-middle">
+    <xs:restriction base="xs:token">
+      <xs:enumeration value="right"/>
+      <xs:enumeration value="left"/>
+      <xs:enumeration value="middle"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <!-- Complex Types: Empty & SimpleContent Helpers -->
+  <xs:complexType name="empty"/>
+
+  <xs:complexType name="empty-placement">
+    <xs:attribute name="placement" type="above-below" use="optional"/>
+  </xs:complexType>
+
+  <xs:complexType name="typed-text">
+    <xs:simpleContent>
+      <xs:extension base="xs:string">
+        <xs:attribute name="type" type="xs:token" use="optional"/>
+      </xs:extension>
+    </xs:simpleContent>
+  </xs:complexType>
+
+  <xs:complexType name="formatted-text">
+    <xs:simpleContent>
+      <xs:extension base="xs:string">
+        <xs:attribute name="xml:lang" type="xs:token" use="optional"/>
+      </xs:extension>
+    </xs:simpleContent>
+  </xs:complexType>
+
+  <xs:complexType name="supports">
+    <xs:attribute name="type" type="yes-no" use="required"/>
+    <xs:attribute name="element" type="xs:token" use="required"/>
+    <xs:attribute name="attribute" type="xs:token" use="optional"/>
+    <xs:attribute name="value" type="xs:token" use="optional"/>
+  </xs:complexType>
+
+  <!-- Groups -->
+  <xs:group name="editorial">
+    <xs:sequence>
+      <xs:element name="footnote" type="formatted-text" minOccurs="0"/>
+      <xs:element name="level" type="xs:string" minOccurs="0"/>
+    </xs:sequence>
+  </xs:group>
+
+  <xs:group name="editorial-voice">
+    <xs:sequence>
+      <xs:element name="footnote" type="formatted-text" minOccurs="0"/>
+      <xs:element name="level" type="xs:string" minOccurs="0"/>
+      <xs:element name="voice" type="xs:string" minOccurs="0"/>
+    </xs:sequence>
+  </xs:group>
+
+  <!-- Score Header Types -->
+  <xs:complexType name="work">
+    <xs:sequence>
+      <xs:element name="work-number" type="xs:string" minOccurs="0"/>
+      <xs:element name="work-title" type="xs:string" minOccurs="0"/>
+      <xs:element name="opus" type="empty" minOccurs="0"/>
+    </xs:sequence>
+  </xs:complexType>
+
+  <xs:complexType name="encoding">
+    <xs:choice minOccurs="0" maxOccurs="unbounded">
+      <xs:element name="encoding-date" type="xs:string"/>
+      <xs:element name="encoder" type="typed-text"/>
+      <xs:element name="software" type="xs:string"/>
+      <xs:element name="encoding-description" type="xs:string"/>
+      <xs:element name="supports" type="supports"/>
+    </xs:choice>
+  </xs:complexType>
+
+  <xs:complexType name="identification">
+    <xs:sequence>
+      <xs:element name="creator" type="typed-text" minOccurs="0" maxOccurs="unbounded"/>
+      <xs:element name="rights" type="typed-text" minOccurs="0" maxOccurs="unbounded"/>
+      <xs:element name="encoding" type="encoding" minOccurs="0"/>
+      <xs:element name="source" type="xs:string" minOccurs="0"/>
+      <xs:element name="relation" type="typed-text" minOccurs="0" maxOccurs="unbounded"/>
+    </xs:sequence>
+  </xs:complexType>
+
+  <xs:complexType name="part-name">
+    <xs:simpleContent>
+      <xs:extension base="xs:string">
+        <xs:attribute name="print-object" type="yes-no" use="optional"/>
+      </xs:extension>
+    </xs:simpleContent>
+  </xs:complexType>
+
+  <xs:complexType name="score-instrument">
+    <xs:sequence>
+      <xs:element name="instrument-name" type="xs:string"/>
+      <xs:element name="instrument-abbreviation" type="xs:string" minOccurs="0"/>
+      <xs:element name="instrument-sound" type="xs:string" minOccurs="0"/>
+      <xs:choice minOccurs="0">
+        <xs:element name="solo" type="empty"/>
+        <xs:element name="ensemble" type="xs:string"/>
+      </xs:choice>
+    </xs:sequence>
+    <xs:attribute name="id" type="xs:ID" use="required"/>
+  </xs:complexType>
+
+  <xs:complexType name="midi-device">
+    <xs:simpleContent>
+      <xs:extension base="xs:string">
+        <xs:attribute name="port" type="midi-16" use="optional"/>
+        <xs:attribute name="id" type="xs:IDREF" use="optional"/>
+      </xs:extension>
+    </xs:simpleContent>
+  </xs:complexType>
+
+  <xs:complexType name="midi-instrument">
+    <xs:sequence>
+      <xs:element name="midi-channel" type="midi-16" minOccurs="0"/>
+      <xs:element name="midi-name" type="xs:string" minOccurs="0"/>
+      <xs:element name="midi-bank" type="xs:positiveInteger" minOccurs="0"/>
+      <xs:element name="midi-program" type="midi-128" minOccurs="0"/>
+      <xs:element name="midi-unpitched" type="midi-128" minOccurs="0"/>
+      <xs:element name="volume" type="non-negative-decimal" minOccurs="0"/>
+      <xs:element name="pan" type="xs:decimal" minOccurs="0"/>
+      <xs:element name="elevation" type="xs:decimal" minOccurs="0"/>
+    </xs:sequence>
+    <xs:attribute name="id" type="xs:IDREF" use="required"/>
+  </xs:complexType>
+
+  <xs:complexType name="score-part">
+    <xs:sequence>
+      <xs:element name="identification" type="identification" minOccurs="0"/>
+      <xs:element name="part-name" type="part-name"/>
+      <xs:element name="part-abbreviation" type="part-name" minOccurs="0"/>
+      <xs:element name="group" type="xs:string" minOccurs="0" maxOccurs="unbounded"/>
+      <xs:element name="score-instrument" type="score-instrument" minOccurs="0" maxOccurs="unbounded"/>
+      <xs:element name="midi-device" type="midi-device" minOccurs="0" maxOccurs="unbounded"/>
+      <xs:element name="midi-instrument" type="midi-instrument" minOccurs="0" maxOccurs="unbounded"/>
+    </xs:sequence>
+    <xs:attribute name="id" type="xs:ID" use="required"/>
+  </xs:complexType>
+
+  <xs:complexType name="part-group">
+    <xs:sequence>
+      <xs:element name="group-name" type="xs:string" minOccurs="0"/>
+      <xs:element name="group-symbol" type="xs:token" minOccurs="0"/>
+      <xs:element name="group-barline" type="xs:token" minOccurs="0"/>
+    </xs:sequence>
+    <xs:attribute name="type" type="start-stop" use="required"/>
+    <xs:attribute name="number" type="xs:token" use="optional"/>
+  </xs:complexType>
+
+  <xs:complexType name="part-list">
+    <xs:sequence>
+      <xs:element name="part-group" type="part-group" minOccurs="0" maxOccurs="unbounded"/>
+      <xs:element name="score-part" type="score-part"/>
+      <xs:choice minOccurs="0" maxOccurs="unbounded">
+        <xs:element name="part-group" type="part-group"/>
+        <xs:element name="score-part" type="score-part"/>
+      </xs:choice>
+    </xs:sequence>
+  </xs:complexType>
+
+  <!-- Attributes & Musical Setup -->
+  <xs:complexType name="key">
+    <xs:sequence>
+      <xs:element name="cancel" type="fifths" minOccurs="0"/>
+      <xs:element name="fifths" type="fifths"/>
+      <xs:element name="mode" type="mode" minOccurs="0"/>
+    </xs:sequence>
+    <xs:attribute name="number" type="xs:positiveInteger" use="optional"/>
+    <xs:attribute name="print-object" type="yes-no" use="optional"/>
+  </xs:complexType>
+
+  <xs:complexType name="time">
+    <xs:choice>
+      <xs:sequence maxOccurs="unbounded">
+        <xs:element name="beats" type="xs:string"/>
+        <xs:element name="beat-type" type="xs:string"/>
+      </xs:sequence>
+      <xs:element name="senza-misura" type="xs:string"/>
+    </xs:choice>
+    <xs:attribute name="number" type="xs:positiveInteger" use="optional"/>
+    <xs:attribute name="symbol" type="time-symbol" use="optional"/>
+    <xs:attribute name="print-object" type="yes-no" use="optional"/>
+  </xs:complexType>
+
+  <xs:complexType name="clef">
+    <xs:sequence>
+      <xs:element name="sign" type="clef-sign"/>
+      <xs:element name="line" type="xs:positiveInteger" minOccurs="0"/>
+      <xs:element name="clef-octave-change" type="xs:integer" minOccurs="0"/>
+    </xs:sequence>
+    <xs:attribute name="number" type="xs:positiveInteger" use="optional"/>
+    <xs:attribute name="additional" type="yes-no" use="optional"/>
+    <xs:attribute name="print-object" type="yes-no" use="optional"/>
+  </xs:complexType>
+
+  <xs:complexType name="transpose">
+    <xs:sequence>
+      <xs:element name="diatonic" type="xs:integer" minOccurs="0"/>
+      <xs:element name="chromatic" type="xs:decimal"/>
+      <xs:element name="octave-change" type="xs:integer" minOccurs="0"/>
+      <xs:element name="double" type="empty" minOccurs="0"/>
+    </xs:sequence>
+    <xs:attribute name="number" type="xs:positiveInteger" use="optional"/>
+  </xs:complexType>
+
+  <xs:complexType name="attributes">
+    <xs:sequence>
+      <xs:group ref="editorial"/>
+      <xs:element name="divisions" type="positive-divisions" minOccurs="0"/>
+      <xs:element name="key" type="key" minOccurs="0" maxOccurs="unbounded"/>
+      <xs:element name="time" type="time" minOccurs="0" maxOccurs="unbounded"/>
+      <xs:element name="staves" type="xs:positiveInteger" minOccurs="0"/>
+      <xs:element name="instruments" type="xs:nonNegativeInteger" minOccurs="0"/>
+      <xs:element name="clef" type="clef" minOccurs="0" maxOccurs="unbounded"/>
+      <xs:element name="transpose" type="transpose" minOccurs="0" maxOccurs="unbounded"/>
+    </xs:sequence>
+  </xs:complexType>
+
+  <!-- Direction & Sound -->
+  <xs:complexType name="dynamics">
+    <xs:choice minOccurs="0" maxOccurs="unbounded">
+      <xs:element name="p" type="empty"/>
+      <xs:element name="pp" type="empty"/>
+      <xs:element name="ppp" type="empty"/>
+      <xs:element name="pppp" type="empty"/>
+      <xs:element name="f" type="empty"/>
+      <xs:element name="ff" type="empty"/>
+      <xs:element name="fff" type="empty"/>
+      <xs:element name="ffff" type="empty"/>
+      <xs:element name="mp" type="empty"/>
+      <xs:element name="mf" type="empty"/>
+      <xs:element name="sf" type="empty"/>
+      <xs:element name="sfp" type="empty"/>
+      <xs:element name="sfpp" type="empty"/>
+      <xs:element name="fp" type="empty"/>
+      <xs:element name="rf" type="empty"/>
+      <xs:element name="rfz" type="empty"/>
+      <xs:element name="sfz" type="empty"/>
+      <xs:element name="sffz" type="empty"/>
+      <xs:element name="fz" type="empty"/>
+      <xs:element name="n" type="empty"/>
+      <xs:element name="pf" type="empty"/>
+      <xs:element name="sfzp" type="empty"/>
+      <xs:element name="other-dynamics" type="xs:string"/>
+    </xs:choice>
+    <xs:attribute name="placement" type="above-below" use="optional"/>
+  </xs:complexType>
+
+  <xs:complexType name="metronome">
+    <xs:sequence>
+      <xs:element name="beat-unit" type="note-type-value"/>
+      <xs:element name="beat-unit-dot" type="empty" minOccurs="0" maxOccurs="unbounded"/>
+      <xs:element name="per-minute" type="xs:string"/>
+    </xs:sequence>
+    <xs:attribute name="parentheses" type="yes-no" use="optional"/>
+  </xs:complexType>
+
+  <xs:complexType name="wedge">
+    <xs:attribute name="type" type="wedge-type" use="required"/>
+    <xs:attribute name="number" type="xs:positiveInteger" use="optional"/>
+  </xs:complexType>
+
+  <xs:complexType name="direction-type">
+    <xs:choice>
+      <xs:element name="rehearsal" type="xs:string" maxOccurs="unbounded"/>
+      <xs:element name="segno" type="empty-placement" maxOccurs="unbounded"/>
+      <xs:element name="coda" type="empty-placement" maxOccurs="unbounded"/>
+      <xs:element name="words" type="xs:string" maxOccurs="unbounded"/>
+      <xs:element name="wedge" type="wedge"/>
+      <xs:element name="dynamics" type="dynamics" maxOccurs="unbounded"/>
+      <xs:element name="metronome" type="metronome"/>
+      <xs:element name="other-direction" type="xs:string"/>
+    </xs:choice>
+  </xs:complexType>
+
+  <xs:complexType name="sound">
+    <xs:attribute name="tempo" type="non-negative-decimal" use="optional"/>
+    <xs:attribute name="dynamics" type="non-negative-decimal" use="optional"/>
+    <xs:attribute name="dacapo" type="yes-no" use="optional"/>
+    <xs:attribute name="segno" type="xs:token" use="optional"/>
+    <xs:attribute name="dalsegno" type="xs:token" use="optional"/>
+    <xs:attribute name="coda" type="xs:token" use="optional"/>
+    <xs:attribute name="tocoda" type="xs:token" use="optional"/>
+    <xs:attribute name="divisions" type="positive-divisions" use="optional"/>
+    <xs:attribute name="forward-repeat" type="yes-no" use="optional"/>
+    <xs:attribute name="fine" type="xs:token" use="optional"/>
+    <xs:attribute name="pizzicato" type="yes-no" use="optional"/>
+  </xs:complexType>
+
+  <xs:complexType name="direction">
+    <xs:sequence>
+      <xs:element name="direction-type" type="direction-type" maxOccurs="unbounded"/>
+      <xs:element name="offset" type="xs:decimal" minOccurs="0"/>
+      <xs:group ref="editorial-voice"/>
+      <xs:element name="staff" type="xs:positiveInteger" minOccurs="0"/>
+      <xs:element name="sound" type="sound" minOccurs="0"/>
+    </xs:sequence>
+    <xs:attribute name="placement" type="above-below" use="optional"/>
+    <xs:attribute name="directive" type="yes-no" use="optional"/>
+  </xs:complexType>
+
+  <!-- Backup & Forward -->
+  <xs:complexType name="backup">
+    <xs:sequence>
+      <xs:element name="duration" type="positive-divisions"/>
+      <xs:group ref="editorial"/>
+    </xs:sequence>
+  </xs:complexType>
+
+  <xs:complexType name="forward">
+    <xs:sequence>
+      <xs:element name="duration" type="positive-divisions"/>
+      <xs:group ref="editorial-voice"/>
+      <xs:element name="staff" type="xs:positiveInteger" minOccurs="0"/>
+    </xs:sequence>
+  </xs:complexType>
+
+  <!-- Barline -->
+  <xs:complexType name="barline">
+    <xs:sequence>
+      <xs:element name="bar-style" type="bar-style" minOccurs="0"/>
+      <xs:group ref="editorial"/>
+    </xs:sequence>
+    <xs:attribute name="location" type="right-left-middle" use="optional"/>
+  </xs:complexType>
+
+  <!-- Note & Sub-elements (Canonical MusicXML 4.0 Sequence) -->
+  <xs:complexType name="grace">
+    <xs:attribute name="steal-time-previous" type="non-negative-decimal" use="optional"/>
+    <xs:attribute name="steal-time-following" type="non-negative-decimal" use="optional"/>
+    <xs:attribute name="make-time" type="xs:decimal" use="optional"/>
+    <xs:attribute name="slash" type="yes-no" use="optional"/>
+  </xs:complexType>
+
+  <xs:complexType name="pitch">
+    <xs:sequence>
+      <xs:element name="step" type="step"/>
+      <xs:element name="alter" type="xs:decimal" minOccurs="0"/>
+      <xs:element name="octave" type="octave"/>
+    </xs:sequence>
+  </xs:complexType>
+
+  <xs:complexType name="unpitched">
+    <xs:sequence>
+      <xs:element name="display-step" type="step" minOccurs="0"/>
+      <xs:element name="display-octave" type="octave" minOccurs="0"/>
+    </xs:sequence>
+  </xs:complexType>
+
+  <xs:complexType name="rest">
+    <xs:sequence>
+      <xs:element name="display-step" type="step" minOccurs="0"/>
+      <xs:element name="display-octave" type="octave" minOccurs="0"/>
+    </xs:sequence>
+    <xs:attribute name="measure" type="yes-no" use="optional"/>
+  </xs:complexType>
+
+  <xs:complexType name="tie">
+    <xs:attribute name="type" type="start-stop" use="required"/>
+    <xs:attribute name="time-only" type="xs:token" use="optional"/>
+  </xs:complexType>
+
+  <xs:complexType name="instrument">
+    <xs:attribute name="id" type="xs:IDREF" use="required"/>
+  </xs:complexType>
+
+  <xs:complexType name="note-type">
+    <xs:simpleContent>
+      <xs:extension base="note-type-value">
+        <xs:attribute name="size" type="xs:token" use="optional"/>
+      </xs:extension>
+    </xs:simpleContent>
+  </xs:complexType>
+
+  <xs:complexType name="accidental">
+    <xs:simpleContent>
+      <xs:extension base="accidental-value">
+        <xs:attribute name="cautionary" type="yes-no" use="optional"/>
+        <xs:attribute name="editorial" type="yes-no" use="optional"/>
+        <xs:attribute name="parentheses" type="yes-no" use="optional"/>
+        <xs:attribute name="bracket" type="yes-no" use="optional"/>
+      </xs:extension>
+    </xs:simpleContent>
+  </xs:complexType>
+
+  <xs:complexType name="time-modification">
+    <xs:sequence>
+      <xs:element name="actual-notes" type="xs:positiveInteger"/>
+      <xs:element name="normal-notes" type="xs:positiveInteger"/>
+      <xs:element name="normal-type" type="note-type-value" minOccurs="0"/>
+      <xs:element name="normal-dot" type="empty" minOccurs="0" maxOccurs="unbounded"/>
+    </xs:sequence>
+  </xs:complexType>
+
+  <xs:complexType name="stem">
+    <xs:simpleContent>
+      <xs:extension base="stem-value">
+        <xs:attribute name="default-y" type="xs:decimal" use="optional"/>
+      </xs:extension>
+    </xs:simpleContent>
+  </xs:complexType>
+
+  <xs:complexType name="notehead">
+    <xs:simpleContent>
+      <xs:extension base="notehead-value">
+        <xs:attribute name="filled" type="yes-no" use="optional"/>
+        <xs:attribute name="parentheses" type="yes-no" use="optional"/>
+      </xs:extension>
+    </xs:simpleContent>
+  </xs:complexType>
+
+  <xs:complexType name="beam">
+    <xs:simpleContent>
+      <xs:extension base="beam-value">
+        <xs:attribute name="number" type="beam-level" use="optional"/>
+        <xs:attribute name="repeater" type="yes-no" use="optional"/>
+      </xs:extension>
+    </xs:simpleContent>
+  </xs:complexType>
+
+  <xs:complexType name="tied">
+    <xs:attribute name="type" type="tied-type" use="required"/>
+    <xs:attribute name="number" type="xs:positiveInteger" use="optional"/>
+    <xs:attribute name="placement" type="above-below" use="optional"/>
+  </xs:complexType>
+
+  <xs:complexType name="slur">
+    <xs:attribute name="type" type="start-stop-continue" use="required"/>
+    <xs:attribute name="number" type="xs:positiveInteger" use="optional"/>
+    <xs:attribute name="placement" type="above-below" use="optional"/>
+  </xs:complexType>
+
+  <xs:complexType name="tuplet">
+    <xs:attribute name="type" type="start-stop" use="required"/>
+    <xs:attribute name="number" type="xs:positiveInteger" use="optional"/>
+    <xs:attribute name="bracket" type="yes-no" use="optional"/>
+    <xs:attribute name="show-number" type="xs:token" use="optional"/>
+    <xs:attribute name="placement" type="above-below" use="optional"/>
+  </xs:complexType>
+
+  <xs:complexType name="articulations">
+    <xs:choice minOccurs="0" maxOccurs="unbounded">
+      <xs:element name="accent" type="empty-placement"/>
+      <xs:element name="strong-accent" type="empty-placement"/>
+      <xs:element name="staccato" type="empty-placement"/>
+      <xs:element name="tenuto" type="empty-placement"/>
+      <xs:element name="detached-legato" type="empty-placement"/>
+      <xs:element name="staccatissimo" type="empty-placement"/>
+      <xs:element name="marcato" type="empty-placement"/>
+    </xs:choice>
+  </xs:complexType>
+
+  <xs:complexType name="notations">
+    <xs:sequence>
+      <xs:group ref="editorial"/>
+      <xs:choice minOccurs="0" maxOccurs="unbounded">
+        <xs:element name="tied" type="tied"/>
+        <xs:element name="slur" type="slur"/>
+        <xs:element name="tuplet" type="tuplet"/>
+        <xs:element name="articulations" type="articulations"/>
+        <xs:element name="dynamics" type="dynamics"/>
+        <xs:element name="fermata" type="empty-placement"/>
+        <xs:element name="arpeggiate" type="empty"/>
+        <xs:element name="other-notation" type="xs:string"/>
+      </xs:choice>
+    </xs:sequence>
+  </xs:complexType>
+
+  <xs:complexType name="lyric">
+    <xs:sequence>
+      <xs:element name="syllabic" type="syllabic" minOccurs="0"/>
+      <xs:element name="text" type="xs:string"/>
+    </xs:sequence>
+    <xs:attribute name="number" type="xs:token" use="optional"/>
+    <xs:attribute name="name" type="xs:token" use="optional"/>
+  </xs:complexType>
+
+  <!--
+    Canonical MusicXML 4.0 <note> element child order:
+    grace? -> chord? -> (pitch | unpitched | rest) -> duration (non-grace) -> tie*
+    -> instrument* -> editorial-voice (footnote?, level?, voice?) -> type? -> dot*
+    -> accidental? -> time-modification? -> stem? -> notehead? -> staff?
+    -> beam* -> notations* -> lyric*
+  -->
+  <xs:complexType name="note">
+    <xs:sequence>
+      <xs:choice>
+        <xs:sequence>
+          <xs:element name="chord" type="empty" minOccurs="0"/>
+          <xs:choice>
+            <xs:element name="pitch" type="pitch"/>
+            <xs:element name="unpitched" type="unpitched"/>
+            <xs:element name="rest" type="rest"/>
+          </xs:choice>
+          <xs:element name="duration" type="positive-divisions"/>
+          <xs:element name="tie" type="tie" minOccurs="0" maxOccurs="2"/>
+        </xs:sequence>
+        <xs:sequence>
+          <xs:element name="grace" type="grace"/>
+          <xs:element name="chord" type="empty" minOccurs="0"/>
+          <xs:choice>
+            <xs:element name="pitch" type="pitch"/>
+            <xs:element name="unpitched" type="unpitched"/>
+            <xs:element name="rest" type="rest"/>
+          </xs:choice>
+          <xs:element name="tie" type="tie" minOccurs="0" maxOccurs="2"/>
+        </xs:sequence>
+      </xs:choice>
+      <xs:element name="instrument" type="instrument" minOccurs="0" maxOccurs="unbounded"/>
+      <xs:group ref="editorial-voice"/>
+      <xs:element name="type" type="note-type" minOccurs="0"/>
+      <xs:element name="dot" type="empty-placement" minOccurs="0" maxOccurs="unbounded"/>
+      <xs:element name="accidental" type="accidental" minOccurs="0"/>
+      <xs:element name="time-modification" type="time-modification" minOccurs="0"/>
+      <xs:element name="stem" type="stem" minOccurs="0"/>
+      <xs:element name="notehead" type="notehead" minOccurs="0"/>
+      <xs:element name="staff" type="xs:positiveInteger" minOccurs="0"/>
+      <xs:element name="beam" type="beam" minOccurs="0" maxOccurs="8"/>
+      <xs:element name="notations" type="notations" minOccurs="0" maxOccurs="unbounded"/>
+      <xs:element name="lyric" type="lyric" minOccurs="0" maxOccurs="unbounded"/>
+    </xs:sequence>
+    <xs:attribute name="dynamics" type="non-negative-decimal" use="optional"/>
+    <xs:attribute name="default-x" type="xs:decimal" use="optional"/>
+    <xs:attribute name="default-y" type="xs:decimal" use="optional"/>
+    <xs:attribute name="print-object" type="yes-no" use="optional"/>
+  </xs:complexType>
+
+  <!-- Measure & Part -->
+  <xs:complexType name="measure">
+    <xs:choice minOccurs="0" maxOccurs="unbounded">
+      <xs:element name="note" type="note"/>
+      <xs:element name="backup" type="backup"/>
+      <xs:element name="forward" type="forward"/>
+      <xs:element name="direction" type="direction"/>
+      <xs:element name="attributes" type="attributes"/>
+      <xs:element name="sound" type="sound"/>
+      <xs:element name="barline" type="barline"/>
+    </xs:choice>
+    <xs:attribute name="number" type="xs:token" use="required"/>
+    <xs:attribute name="implicit" type="yes-no" use="optional"/>
+    <xs:attribute name="non-controlling" type="yes-no" use="optional"/>
+    <xs:attribute name="width" type="xs:decimal" use="optional"/>
+  </xs:complexType>
+
+  <xs:complexType name="part">
+    <xs:sequence>
+      <xs:element name="measure" type="measure" maxOccurs="unbounded"/>
+    </xs:sequence>
+    <xs:attribute name="id" type="xs:IDREF" use="required"/>
+  </xs:complexType>
+
+  <!-- Root Element: score-partwise -->
+  <xs:element name="score-partwise">
+    <xs:complexType>
+      <xs:sequence>
+        <xs:element name="work" type="work" minOccurs="0"/>
+        <xs:element name="movement-number" type="xs:string" minOccurs="0"/>
+        <xs:element name="movement-title" type="xs:string" minOccurs="0"/>
+        <xs:element name="identification" type="identification" minOccurs="0"/>
+        <xs:element name="part-list" type="part-list"/>
+        <xs:element name="part" type="part" maxOccurs="unbounded"/>
+      </xs:sequence>
+      <xs:attribute name="version" type="xs:token" use="optional" default="4.0"/>
+    </xs:complexType>
+  </xs:element>
+</xs:schema>
