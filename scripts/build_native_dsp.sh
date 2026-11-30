@@ -15,7 +15,7 @@ mkdir -p "$BUILD_DIR"
 cmake -S "$SOURCE_DIR" -B "$BUILD_DIR" -DCMAKE_BUILD_TYPE=Release
 cmake --build "$BUILD_DIR" --config Release
 
-if [ -f "$BUILD_DIR/Release/tunner_dsp.dll" ] && [ ! -f "$BUILD_DIR/tunner_dsp.dll" ]; then
+if [[ -f "$BUILD_DIR/Release/tunner_dsp.dll" && ! -f "$BUILD_DIR/tunner_dsp.dll" ]]; then
   cp "$BUILD_DIR/Release/tunner_dsp.dll" "$BUILD_DIR/tunner_dsp.dll"
 fi
 
