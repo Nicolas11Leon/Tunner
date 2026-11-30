@@ -1,5 +1,6 @@
 import '../../core/logging/domain/i_studio_logger.dart';
 import '../../core/logging/infrastructure/studio_stderr_logger.dart';
+import 'mcp_build_info.dart';
 import 'mcp_error_codes.dart';
 import 'mcp_json_rpc_message.dart';
 import 'mcp_registry.dart';
@@ -20,6 +21,7 @@ class McpDispatcher {
   final IStudioLogger logger;
   final String serverName;
   final String serverVersion;
+  final String buildHash;
 
   bool _initialized = false;
   Map<String, dynamic>? _clientInfo;
@@ -29,7 +31,10 @@ class McpDispatcher {
     this.logger = StudioStderrLogger.instance,
     this.serverName = defaultServerName,
     this.serverVersion = defaultServerVersion,
-  });
+    String? buildHash,
+  }) : buildHash = (buildHash != null && buildHash.trim().isNotEmpty)
+           ? buildHash.trim()
+           : McpBuildInfo.buildHash;
 
   /// Whether the MCP `initialize` handshake has completed.
   bool get isInitialized => _initialized;
@@ -45,10 +50,7 @@ class McpDispatcher {
       if (request.isNotification || result == null) {
         return null;
       }
-      return McpJsonRpcResponse.success(
-        id: request.id,
-        result: result,
-      );
+      return McpJsonRpcResponse.success(id: request.id, result: result);
     } on McpException catch (e) {
       if (request.isNotification) {
         logger.warning(
@@ -93,21 +95,15 @@ class McpDispatcher {
       case 'ping':
         return const {};
       case 'resources/list':
-        return {
-          'resources': registry.listResources(),
-        };
+        return {'resources': registry.listResources()};
       case 'resources/read':
         return _handleResourcesRead(request.params);
       case 'tools/list':
-        return {
-          'tools': registry.listTools(),
-        };
+        return {'tools': registry.listTools()};
       case 'tools/call':
         return _handleToolsCall(request.params);
       case 'prompts/list':
-        return {
-          'prompts': registry.listPrompts(),
-        };
+        return {'prompts': registry.listPrompts()};
       case 'prompts/get':
         return _handlePromptsGet(request.params);
       default:
@@ -134,20 +130,14 @@ class McpDispatcher {
     return {
       'protocolVersion': protocolVersion,
       'capabilities': {
-        'resources': {
-          'subscribe': false,
-          'listChanged': false,
-        },
-        'tools': {
-          'listChanged': false,
-        },
-        'prompts': {
-          'listChanged': false,
-        },
+        'resources': {'subscribe': false, 'listChanged': false},
+        'tools': {'listChanged': false},
+        'prompts': {'listChanged': false},
       },
       'serverInfo': {
         'name': serverName,
         'version': serverVersion,
+        'buildHash': buildHash,
       },
     };
   }
@@ -216,8 +206,9 @@ class McpDispatcher {
           );
         }
         final value = entry.value;
-        stringArguments[entry.key as String] =
-            value == null ? '' : value.toString();
+        stringArguments[entry.key as String] = value == null
+            ? ''
+            : value.toString();
       }
     }
 

@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:tunner/core/logging/infrastructure/studio_stderr_logger.dart';
 import 'package:tunner/mcp/facade/tunner_headless_facade.dart';
 import 'package:tunner/mcp/ipc/tunner_ipc_bridge.dart';
+import 'package:tunner/mcp/protocol/mcp_build_info.dart';
 import 'package:tunner/mcp/protocol/mcp_dispatcher.dart';
 import 'package:tunner/mcp/protocol/mcp_error_codes.dart';
 import 'package:tunner/mcp/protocol/mcp_stdio_transport.dart';
@@ -97,19 +98,20 @@ Future<void> main(List<String> args) async {
     ipcPort: ipcBridge?.connectedPort,
   );
 
+  final buildHash = McpBuildInfo.buildHash;
+
   final dispatcher = McpDispatcher(
     registry: registry,
     logger: logger,
+    buildHash: buildHash,
   );
 
-  final transport = McpStdioTransport(
-    dispatcher: dispatcher,
-    logger: logger,
-  );
+  final transport = McpStdioTransport(dispatcher: dispatcher, logger: logger);
 
   stderr.writeln(
     '[INFO][TunnerMcpServer] Starting tunner-mcp-server '
-    '(workspace=${workspaceDir.path}, headlessOnly=${config.headlessOnly}, '
+    '(buildHash=$buildHash, '
+    'workspace=${workspaceDir.path}, headlessOnly=${config.headlessOnly}, '
     'ipcPort=${ipcBridge?.connectedPort ?? 'disabled'}, '
     'modules=${registry.registeredModules.length}, '
     'resources=${registry.resourceCount}, '
