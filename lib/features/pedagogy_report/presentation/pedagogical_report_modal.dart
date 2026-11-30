@@ -42,18 +42,23 @@ class _PedagogicalReportModalState extends State<PedagogicalReportModal> {
     super.initState();
     String activeInstrumentName = 'Instrumento Actual';
     try {
-      activeInstrumentName = context.read<TunerViewModel>().activeInstrument.name;
+      activeInstrumentName = context
+          .read<TunerViewModel>()
+          .activeInstrument
+          .name;
     } catch (_) {
       // Fallback cuando el modal se monta sin Provider<TunerViewModel> en pruebas aisladas.
     }
-    _studentNameController =
-        TextEditingController(text: 'Estudiante Conservatorio');
-    _instrumentController =
-        TextEditingController(text: activeInstrumentName);
-    _institutionController =
-        TextEditingController(text: 'Tunner Acoustic Academy');
-    _teacherController =
-        TextEditingController(text: 'Cátedra de Instrumento y Acústica');
+    _studentNameController = TextEditingController(
+      text: 'Estudiante Conservatorio',
+    );
+    _instrumentController = TextEditingController(text: activeInstrumentName);
+    _institutionController = TextEditingController(
+      text: 'Tunner Acoustic Academy',
+    );
+    _teacherController = TextEditingController(
+      text: 'Cátedra de Instrumento y Acústica',
+    );
   }
 
   @override
@@ -67,9 +72,19 @@ class _PedagogicalReportModalState extends State<PedagogicalReportModal> {
 
   @override
   Widget build(BuildContext context) {
-    final vm = context.watch<TunerViewModel>();
+    final summary = context
+        .select<
+          TunerViewModel,
+          ({double accuracy, double avgCents, String masteryLevel})
+        >((vm) {
+          final session = vm.currentPedagogicalSessionData;
+          return (
+            accuracy: session.tuningAccuracyPercentage,
+            avgCents: session.averageCentsDeviation,
+            masteryLevel: session.masteryLevel,
+          );
+        });
     final tokens = StudioThemeScope.of(context);
-    final session = vm.currentPedagogicalSessionData;
 
     return Container(
       height: MediaQuery.of(context).size.height * 0.88,
@@ -125,10 +140,7 @@ class _PedagogicalReportModalState extends State<PedagogicalReportModal> {
                       ),
                       Text(
                         'Compilación Vectorial Imprimible (ISO 32000-1)',
-                        style: TextStyle(
-                          fontSize: 11,
-                          color: tokens.textMuted,
-                        ),
+                        style: TextStyle(fontSize: 11, color: tokens.textMuted),
                       ),
                     ],
                   ),
@@ -168,8 +180,7 @@ class _PedagogicalReportModalState extends State<PedagogicalReportModal> {
                   children: [
                     _buildKpiCard(
                       label: 'Afinación <= 5c',
-                      value:
-                          '${session.tuningAccuracyPercentage.toStringAsFixed(1)}%',
+                      value: '${summary.accuracy.toStringAsFixed(1)}%',
                       tokens: tokens,
                       accentColor: tokens.accentSuccess,
                     ),
@@ -177,14 +188,14 @@ class _PedagogicalReportModalState extends State<PedagogicalReportModal> {
                     _buildKpiCard(
                       label: 'Desv. Media',
                       value:
-                          '${session.averageCentsDeviation >= 0 ? '+' : ''}${session.averageCentsDeviation.toStringAsFixed(1)} c',
+                          '${summary.avgCents >= 0 ? '+' : ''}${summary.avgCents.toStringAsFixed(1)} c',
                       tokens: tokens,
                       accentColor: tokens.accentPrimary,
                     ),
                     const SizedBox(width: 8),
                     _buildKpiCard(
                       label: 'Nivel Logro',
-                      value: session.masteryLevel,
+                      value: summary.masteryLevel,
                       tokens: tokens,
                       accentColor: tokens.accentSecondary,
                     ),
@@ -339,7 +350,7 @@ class _PedagogicalReportModalState extends State<PedagogicalReportModal> {
                     borderRadius: BorderRadius.circular(12),
                   ),
                 ),
-                onPressed: _isExporting ? null : () => _exportPdf(vm, tokens),
+                onPressed: _isExporting ? null : () => _exportPdf(tokens),
               ),
             ),
           ),
@@ -348,7 +359,8 @@ class _PedagogicalReportModalState extends State<PedagogicalReportModal> {
     );
   }
 
-  Future<void> _exportPdf(TunerViewModel vm, StudioDesignTokens tokens) async {
+  Future<void> _exportPdf(StudioDesignTokens tokens) async {
+    final vm = context.read<TunerViewModel>();
     setState(() => _isExporting = true);
 
     try {
@@ -371,7 +383,7 @@ class _PedagogicalReportModalState extends State<PedagogicalReportModal> {
         includeCertificate: _includeCertificate,
       );
 
-      final pdfBytes = vm.exportPedagogicalReportPdf(config);
+      final pdfBytes = await vm.exportPedagogicalReportPdfAsync(config);
       final sizeKb = (pdfBytes.length / 1024).toStringAsFixed(1);
       final savedPath = await vm.platformFileGateway.saveExportedBytes(
         'tunner_pedagogical_report_${DateTime.now().millisecondsSinceEpoch}.pdf',
@@ -444,10 +456,7 @@ class _PedagogicalReportModalState extends State<PedagogicalReportModal> {
           children: [
             Text(
               label,
-              style: TextStyle(
-                fontSize: 10,
-                color: tokens.textMuted,
-              ),
+              style: TextStyle(fontSize: 10, color: tokens.textMuted),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
@@ -507,8 +516,10 @@ class _PedagogicalReportModalState extends State<PedagogicalReportModal> {
           borderRadius: BorderRadius.circular(10),
           borderSide: BorderSide(color: tokens.borderFocus, width: 1.5),
         ),
-        contentPadding:
-            const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 14,
+          vertical: 10,
+        ),
       ),
     );
   }
@@ -547,10 +558,7 @@ class _PedagogicalReportModalState extends State<PedagogicalReportModal> {
                 const SizedBox(height: 2),
                 Text(
                   subtitle,
-                  style: TextStyle(
-                    fontSize: 11,
-                    color: tokens.textMuted,
-                  ),
+                  style: TextStyle(fontSize: 11, color: tokens.textMuted),
                 ),
               ],
             ),

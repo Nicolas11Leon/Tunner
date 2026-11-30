@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:isolate';
 import 'dart:typed_data';
 
 import '../../../core/logging/domain/i_studio_logger.dart';
@@ -14,6 +15,7 @@ import '../../metronome/domain/tap_tempo_result.dart';
 import '../../mixer/domain/mixer_track_entity.dart';
 import '../../pedagogy_report/domain/pedagogical_report_models.dart';
 import '../../pedagogy_report/domain/pedagogical_report_pdf_generator.dart';
+import '../../pedagogy_report/presentation/pedagogical_report_pdf_isolate_helper.dart';
 import '../../practice_evaluator/domain/practice_report_entity.dart';
 import '../../practice_recorder/domain/multitrack_session_entity.dart';
 import '../../practice_recorder/domain/practice_recording_entity.dart';
@@ -272,6 +274,17 @@ class ScoreEditorController {
   Uint8List exportActiveScoreToPdf(SongPackage activePackage) =>
       _pdfExporter.exportToPdf(activePackage);
 
+  static Future<Uint8List> _exportScorePdfInIsolate(SongPackage activePackage) {
+    return Isolate.run(
+      () => const CanonicalPdfExporter().exportToPdf(activePackage),
+    );
+  }
+
+  /// Exporta la partitura activa a PDF vectorial fuera del hilo UI mediante [Isolate.run].
+  Future<Uint8List> exportActiveScoreToPdfAsync(SongPackage activePackage) {
+    return _exportScorePdfInIsolate(activePackage);
+  }
+
   PedagogicalSessionData buildPedagogicalSessionData({
     required SongPackage activePackage,
     required List<PracticeReportEntity> sessionHistory,
@@ -471,6 +484,17 @@ class ScoreEditorController {
     required PedagogicalReportConfig config,
   }) {
     return _pedagogicalPdfGenerator.generateReportPdf(
+      session: sessionData,
+      config: config,
+    );
+  }
+
+  /// Compila el reporte pedagogico PDF fuera del hilo UI mediante [Isolate.run].
+  Future<Uint8List> exportPedagogicalReportPdfAsync({
+    required PedagogicalSessionData sessionData,
+    required PedagogicalReportConfig config,
+  }) {
+    return PedagogicalReportPdfIsolateHelper.generateReportPdfAsync(
       session: sessionData,
       config: config,
     );
