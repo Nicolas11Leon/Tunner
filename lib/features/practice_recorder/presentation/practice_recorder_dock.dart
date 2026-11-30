@@ -50,14 +50,21 @@ class _PracticeRecorderDockState extends State<PracticeRecorderDock>
 
   @override
   Widget build(BuildContext context) {
-    final vm = context.watch<TunerViewModel>();
+    final vm = context.read<TunerViewModel>();
     final tokens = StudioThemeScope.of(context);
-    final isRecording = vm.isAudioRecording;
-    final hasActiveRecording = vm.activeRecording != null;
+    final data = context
+        .select<TunerViewModel, (bool, dynamic, List<dynamic>, List<dynamic>)>(
+          (v) => (
+            v.isAudioRecording,
+            v.activeRecording,
+            v.recordingHistory,
+            v.multiTrackSession.takes,
+          ),
+        );
+    final isRecording = data.$1;
+    final hasActiveRecording = data.$2 != null;
     final hasSavedTake =
-        hasActiveRecording ||
-        vm.recordingHistory.isNotEmpty ||
-        vm.multiTrackSession.takes.isNotEmpty;
+        hasActiveRecording || data.$3.isNotEmpty || data.$4.isNotEmpty;
 
     if (isRecording) {
       if (!_pulseController.isAnimating) {

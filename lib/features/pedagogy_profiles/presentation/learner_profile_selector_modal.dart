@@ -23,9 +23,11 @@ class LearnerProfileSelectorModal extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final vm = context.watch<TunerViewModel>();
+    final vm = context.read<TunerViewModel>();
     final tokens = StudioThemeScope.of(context);
-    final activeProfile = vm.learnerProfile;
+    final activeProfile = context.select(
+      (TunerViewModel v) => v.learnerProfile,
+    );
 
     return Container(
       height: MediaQuery.of(context).size.height * 0.88,
@@ -81,10 +83,7 @@ class LearnerProfileSelectorModal extends StatelessWidget {
                       ),
                       Text(
                         'Adaptación Cognitiva: Niños, Adultos y Conservatorio',
-                        style: TextStyle(
-                          fontSize: 11,
-                          color: tokens.textMuted,
-                        ),
+                        style: TextStyle(fontSize: 11, color: tokens.textMuted),
                       ),
                     ],
                   ),
@@ -129,7 +128,8 @@ class LearnerProfileSelectorModal extends StatelessWidget {
                       'La tolerancia se afina suavemente a medida que el niño acumula aciertos.',
                   iconId: StudioIconId.modulePedagogy,
                   fallbackIcon: Icons.child_care_rounded,
-                  isSelected: activeProfile.type == LearnerProfileType.childPlayful,
+                  isSelected:
+                      activeProfile.type == LearnerProfileType.childPlayful,
                   accentColor: tokens.accentSuccess,
                   tokens: tokens,
                   onTap: () =>
@@ -147,11 +147,13 @@ class LearnerProfileSelectorModal extends StatelessWidget {
                       'y aporta pautas físicas de respiración, apoyo y relajación laringea.',
                   iconId: StudioIconId.moduleTuner,
                   fallbackIcon: Icons.self_improvement_rounded,
-                  isSelected: activeProfile.type == LearnerProfileType.adultDeliberate,
+                  isSelected:
+                      activeProfile.type == LearnerProfileType.adultDeliberate,
                   accentColor: tokens.accentPrimary,
                   tokens: tokens,
-                  onTap: () =>
-                      vm.setLearnerProfileType(LearnerProfileType.adultDeliberate),
+                  onTap: () => vm.setLearnerProfileType(
+                    LearnerProfileType.adultDeliberate,
+                  ),
                 ),
                 const SizedBox(height: 12),
 
@@ -166,11 +168,13 @@ class LearnerProfileSelectorModal extends StatelessWidget {
                   iconId: StudioIconId.moduleSpectrogram,
                   fallbackIcon: Icons.workspace_premium_rounded,
                   isSelected:
-                      activeProfile.type == LearnerProfileType.conservatoryMastery,
+                      activeProfile.type ==
+                      LearnerProfileType.conservatoryMastery,
                   accentColor: tokens.accentWarning,
                   tokens: tokens,
                   onTap: () => vm.setLearnerProfileType(
-                      LearnerProfileType.conservatoryMastery),
+                    LearnerProfileType.conservatoryMastery,
+                  ),
                 ),
                 const SizedBox(height: 24),
 
@@ -209,7 +213,9 @@ class LearnerProfileSelectorModal extends StatelessWidget {
                           ),
                           Container(
                             padding: const EdgeInsets.symmetric(
-                                horizontal: 10, vertical: 4),
+                              horizontal: 10,
+                              vertical: 4,
+                            ),
                             decoration: BoxDecoration(
                               color: tokens.elevatedSurface,
                               borderRadius: BorderRadius.circular(8),
@@ -246,10 +252,7 @@ class LearnerProfileSelectorModal extends StatelessWidget {
                       ),
                       Text(
                         'Una tolerancia más amplia permite explorar notas sin fatiga motriz; una más estrecha entrena el oído para tocar en ensamble.',
-                        style: TextStyle(
-                          fontSize: 11,
-                          color: tokens.textMuted,
-                        ),
+                        style: TextStyle(fontSize: 11, color: tokens.textMuted),
                       ),
                     ],
                   ),
@@ -407,7 +410,9 @@ class LearnerProfileSelectorModal extends StatelessWidget {
                   const SizedBox(height: 4),
                   Container(
                     padding: const EdgeInsets.symmetric(
-                        horizontal: 8, vertical: 3),
+                      horizontal: 8,
+                      vertical: 3,
+                    ),
                     decoration: BoxDecoration(
                       color: accentColor.withValues(alpha: 0.15),
                       borderRadius: BorderRadius.circular(6),

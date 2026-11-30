@@ -29,9 +29,9 @@ class PracticeRecordingPlayerModal extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final vm = context.watch<TunerViewModel>();
-    final palette = vm.currentPalette;
-    final recording = vm.activeRecording;
+    final vm = context.read<TunerViewModel>();
+    final palette = context.select((TunerViewModel v) => v.currentPalette);
+    final recording = context.select((TunerViewModel v) => v.activeRecording);
 
     if (recording == null) {
       return Container(

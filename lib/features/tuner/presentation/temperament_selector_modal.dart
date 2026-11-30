@@ -23,11 +23,17 @@ class TemperamentSelectorModal extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final vm = context.watch<TunerViewModel>();
-    final palette = vm.currentPalette;
-    final allTemperaments = vm.availableTemperaments;
-    final activeId = vm.selectedTemperament.id;
-    final activeRoot = vm.temperamentRootKey;
+    final vm = context.read<TunerViewModel>();
+    final palette = context.select((TunerViewModel v) => v.currentPalette);
+    final allTemperaments = context.select(
+      (TunerViewModel v) => v.availableTemperaments,
+    );
+    final activeId = context.select(
+      (TunerViewModel v) => v.selectedTemperament.id,
+    );
+    final activeRoot = context.select(
+      (TunerViewModel v) => v.temperamentRootKey,
+    );
 
     return Container(
       constraints: BoxConstraints(
@@ -76,7 +82,11 @@ class TemperamentSelectorModal extends StatelessWidget {
                     color: palette.secondaryAccent.withValues(alpha: 0.15),
                     borderRadius: BorderRadius.circular(10),
                   ),
-                  child: Icon(Icons.history_edu, color: palette.secondaryAccent, size: 22),
+                  child: Icon(
+                    Icons.history_edu,
+                    color: palette.secondaryAccent,
+                    size: 22,
+                  ),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -103,7 +113,11 @@ class TemperamentSelectorModal extends StatelessWidget {
                   ),
                 ),
                 IconButton(
-                  icon: Icon(Icons.close, color: palette.textMutedColor, size: 20),
+                  icon: Icon(
+                    Icons.close,
+                    color: palette.textMutedColor,
+                    size: 20,
+                  ),
                   onPressed: () => Navigator.pop(context),
                 ),
               ],
@@ -134,7 +148,10 @@ class TemperamentSelectorModal extends StatelessWidget {
                     onTap: () => vm.setTemperamentRoot(index),
                     borderRadius: BorderRadius.circular(8),
                     child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 6,
+                      ),
                       decoration: BoxDecoration(
                         color: isSelected
                             ? palette.secondaryAccent
@@ -150,9 +167,13 @@ class TemperamentSelectorModal extends StatelessWidget {
                         child: Text(
                           noteName,
                           style: TextStyle(
-                            color: isSelected ? Colors.black : palette.textColor,
+                            color: isSelected
+                                ? Colors.black
+                                : palette.textColor,
                             fontSize: 12,
-                            fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+                            fontWeight: isSelected
+                                ? FontWeight.bold
+                                : FontWeight.w500,
                           ),
                         ),
                       ),
@@ -200,16 +221,23 @@ class TemperamentSelectorModal extends StatelessWidget {
                                 child: Text(
                                   temp.name,
                                   style: TextStyle(
-                                    color: isSelected ? palette.primaryAccent : palette.textColor,
+                                    color: isSelected
+                                        ? palette.primaryAccent
+                                        : palette.textColor,
                                     fontSize: 13,
                                     fontWeight: FontWeight.bold,
                                   ),
                                 ),
                               ),
                               Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 6,
+                                  vertical: 2,
+                                ),
                                 decoration: BoxDecoration(
-                                  color: palette.staffLinesColor.withValues(alpha: 0.2),
+                                  color: palette.staffLinesColor.withValues(
+                                    alpha: 0.2,
+                                  ),
                                   borderRadius: BorderRadius.circular(6),
                                 ),
                                 child: Text(

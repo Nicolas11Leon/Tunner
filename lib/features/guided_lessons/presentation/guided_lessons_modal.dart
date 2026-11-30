@@ -27,10 +27,14 @@ class GuidedLessonsModal extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final viewModel = context.watch<TunerViewModel>();
-    final palette = viewModel.currentPalette;
-    final hasActive = viewModel.hasActiveGuidedLesson;
-    final progress = viewModel.activeLessonProgress;
+    final viewModel = context.read<TunerViewModel>();
+    final palette = context.select((TunerViewModel v) => v.currentPalette);
+    final hasActive = context.select(
+      (TunerViewModel v) => v.hasActiveGuidedLesson,
+    );
+    final progress = context.select(
+      (TunerViewModel v) => v.activeLessonProgress,
+    );
 
     return Container(
       key: const Key('guided_lessons_modal'),
@@ -38,7 +42,9 @@ class GuidedLessonsModal extends StatelessWidget {
       decoration: BoxDecoration(
         color: palette.scaffoldBackground,
         borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-        border: Border.all(color: palette.staffLinesColor.withValues(alpha: 0.2)),
+        border: Border.all(
+          color: palette.staffLinesColor.withValues(alpha: 0.2),
+        ),
         boxShadow: const [
           BoxShadow(
             color: Colors.black54,
@@ -109,11 +115,16 @@ class GuidedLessonsModal extends StatelessWidget {
                 ),
                 const SizedBox(width: 8),
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 4,
+                  ),
                   decoration: BoxDecoration(
                     color: palette.secondaryAccent.withValues(alpha: 0.15),
                     borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: palette.secondaryAccent.withValues(alpha: 0.4)),
+                    border: Border.all(
+                      color: palette.secondaryAccent.withValues(alpha: 0.4),
+                    ),
                   ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
@@ -140,10 +151,14 @@ class GuidedLessonsModal extends StatelessWidget {
                 ),
                 IconButton(
                   key: const Key('header_toggle_mic_btn'),
-                  tooltip: viewModel.isRecording ? 'Apagar Micrófono' : 'Activar Micrófono',
+                  tooltip: viewModel.isRecording
+                      ? 'Apagar Micrófono'
+                      : 'Activar Micrófono',
                   icon: Icon(
                     viewModel.isRecording ? Icons.mic : Icons.mic_off,
-                    color: viewModel.isRecording ? palette.primaryAccent : palette.textMutedColor,
+                    color: viewModel.isRecording
+                        ? palette.primaryAccent
+                        : palette.textMutedColor,
                   ),
                   onPressed: () => viewModel.toggleRecording(),
                 ),
@@ -156,7 +171,10 @@ class GuidedLessonsModal extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 8),
-          Divider(color: palette.staffLinesColor.withValues(alpha: 0.2), height: 1),
+          Divider(
+            color: palette.staffLinesColor.withValues(alpha: 0.2),
+            height: 1,
+          ),
 
           // Cuerpo dinámico: Vista Activa (incluye pantalla de completado) vs. Catálogo de Lecciones
           Expanded(
@@ -200,11 +218,15 @@ class _ActiveLessonPracticeView extends StatelessWidget {
 
     final detectedFreq = NoteEntity.frequencyForNote(viewModel.noteName);
     final targetNoteFreq = NoteEntity.frequencyForNote(step.targetNoteName);
-    final bool sameMidiPitch = detectedFreq > 0 &&
+    final bool sameMidiPitch =
+        detectedFreq > 0 &&
         targetNoteFreq > 0 &&
         (detectedFreq / targetNoteFreq - 1.0).abs() < 0.01;
-    final bool noteMatches = detectedPitch > 20.0 &&
-        (sameMidiPitch || (detectedPitch / targetHz >= 0.95 && detectedPitch / targetHz <= 1.05));
+    final bool noteMatches =
+        detectedPitch > 20.0 &&
+        (sameMidiPitch ||
+            (detectedPitch / targetHz >= 0.95 &&
+                detectedPitch / targetHz <= 1.05));
     final bool inTune = noteMatches && detectedCents.abs() <= tol;
 
     final progressRatio = progress.stepProgressRatio.clamp(0.0, 1.0);
@@ -221,8 +243,10 @@ class _ActiveLessonPracticeView extends StatelessWidget {
             runSpacing: 8,
             children: List.generate(progress.lesson.totalSteps, (index) {
               final isCurrent = index == progress.currentStepIndex;
-              final isDone = index < progress.currentStepIndex ||
-                  (index == progress.currentStepIndex && progress.isStepComplete);
+              final isDone =
+                  index < progress.currentStepIndex ||
+                  (index == progress.currentStepIndex &&
+                      progress.isStepComplete);
 
               Color dotColor;
               if (isDone) {
@@ -238,7 +262,10 @@ class _ActiveLessonPracticeView extends StatelessWidget {
                 onTap: () => viewModel.jumpToLessonStep(index),
                 borderRadius: BorderRadius.circular(12),
                 child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 6,
+                  ),
                   decoration: BoxDecoration(
                     color: dotColor.withValues(alpha: 0.15),
                     borderRadius: BorderRadius.circular(12),
@@ -252,7 +279,9 @@ class _ActiveLessonPracticeView extends StatelessWidget {
                     style: TextStyle(
                       color: dotColor,
                       fontSize: 11,
-                      fontWeight: isCurrent ? FontWeight.bold : FontWeight.normal,
+                      fontWeight: isCurrent
+                          ? FontWeight.bold
+                          : FontWeight.normal,
                     ),
                   ),
                 ),
@@ -280,7 +309,10 @@ class _ActiveLessonPracticeView extends StatelessWidget {
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 4,
+                      ),
                       decoration: BoxDecoration(
                         color: palette.primaryAccent.withValues(alpha: 0.12),
                         borderRadius: BorderRadius.circular(8),
@@ -311,7 +343,9 @@ class _ActiveLessonPracticeView extends StatelessWidget {
                 Text(
                   step.writtenNoteName ?? step.targetNoteName,
                   style: TextStyle(
-                    color: inTune ? palette.correctPitchColor : palette.textColor,
+                    color: inTune
+                        ? palette.correctPitchColor
+                        : palette.textColor,
                     fontSize: 52,
                     fontWeight: FontWeight.w900,
                     letterSpacing: -1.0,
@@ -338,8 +372,8 @@ class _ActiveLessonPracticeView extends StatelessWidget {
                       color: inTune
                           ? palette.correctPitchColor
                           : (detectedCents.abs() <= tol * 1.5
-                              ? palette.secondaryAccent
-                              : palette.errorPitchColor),
+                                ? palette.secondaryAccent
+                                : palette.errorPitchColor),
                       fontSize: 13,
                       fontWeight: FontWeight.w600,
                     ),
@@ -365,11 +399,18 @@ class _ActiveLessonPracticeView extends StatelessWidget {
                           onTap: () => viewModel.toggleRecording(),
                           borderRadius: BorderRadius.circular(6),
                           child: Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 6,
+                              vertical: 2,
+                            ),
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                Icon(Icons.mic, size: 14, color: palette.primaryAccent),
+                                Icon(
+                                  Icons.mic,
+                                  size: 14,
+                                  color: palette.primaryAccent,
+                                ),
                                 const SizedBox(width: 4),
                                 Text(
                                   'Activar Micrófono',
@@ -396,7 +437,9 @@ class _ActiveLessonPracticeView extends StatelessWidget {
                     key: const Key('lesson_progress_bar'),
                     value: progressRatio,
                     minHeight: 12,
-                    backgroundColor: palette.staffLinesColor.withValues(alpha: 0.15),
+                    backgroundColor: palette.staffLinesColor.withValues(
+                      alpha: 0.15,
+                    ),
                     valueColor: AlwaysStoppedAnimation<Color>(
                       progress.isStepComplete
                           ? palette.correctPitchColor
@@ -439,7 +482,9 @@ class _ActiveLessonPracticeView extends StatelessWidget {
             decoration: BoxDecoration(
               color: palette.cardBackground,
               borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: palette.staffLinesColor.withValues(alpha: 0.2)),
+              border: Border.all(
+                color: palette.staffLinesColor.withValues(alpha: 0.2),
+              ),
             ),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -488,11 +533,17 @@ class _ActiveLessonPracticeView extends StatelessWidget {
                   onPressed: () {
                     viewModel.playReferenceTone(step.targetNoteName);
                   },
-                  icon: Icon(Icons.volume_up, size: 16, color: palette.primaryAccent),
+                  icon: Icon(
+                    Icons.volume_up,
+                    size: 16,
+                    color: palette.primaryAccent,
+                  ),
                   label: const Text('Escuchar Tono Guía'),
                   style: OutlinedButton.styleFrom(
                     foregroundColor: palette.primaryAccent,
-                    side: BorderSide(color: palette.primaryAccent.withValues(alpha: 0.4)),
+                    side: BorderSide(
+                      color: palette.primaryAccent.withValues(alpha: 0.4),
+                    ),
                     padding: const EdgeInsets.symmetric(vertical: 12),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(12),
@@ -508,8 +559,13 @@ class _ActiveLessonPracticeView extends StatelessWidget {
                 label: const Text('Cambiar Lección'),
                 style: OutlinedButton.styleFrom(
                   foregroundColor: palette.textColor,
-                  side: BorderSide(color: palette.staffLinesColor.withValues(alpha: 0.3)),
-                  padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
+                  side: BorderSide(
+                    color: palette.staffLinesColor.withValues(alpha: 0.3),
+                  ),
+                  padding: const EdgeInsets.symmetric(
+                    vertical: 12,
+                    horizontal: 16,
+                  ),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(12),
                   ),
@@ -542,19 +598,20 @@ class _ActiveLessonPracticeView extends StatelessWidget {
                   Text(
                     'Has sostenido todas las notas con la tolerancia requerida. ¡Excelente control biomecánico!',
                     textAlign: TextAlign.center,
-                    style: TextStyle(
-                      color: palette.textColor,
-                      fontSize: 12,
-                    ),
+                    style: TextStyle(color: palette.textColor, fontSize: 12),
                   ),
                   const SizedBox(height: 12),
                   ElevatedButton(
                     key: const Key('lesson_restart_btn'),
-                    onPressed: () => viewModel.startGuidedLesson(progress.lesson),
+                    onPressed: () =>
+                        viewModel.startGuidedLesson(progress.lesson),
                     style: ElevatedButton.styleFrom(
                       backgroundColor: palette.correctPitchColor,
                       foregroundColor: Colors.black,
-                      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 10),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 24,
+                        vertical: 10,
+                      ),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(10),
                       ),
@@ -600,7 +657,9 @@ class _LessonCatalogListView extends StatelessWidget {
             decoration: BoxDecoration(
               color: palette.secondaryAccent.withValues(alpha: 0.12),
               borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: palette.secondaryAccent.withValues(alpha: 0.3)),
+              border: Border.all(
+                color: palette.secondaryAccent.withValues(alpha: 0.3),
+              ),
             ),
             child: Row(
               children: [
@@ -630,7 +689,9 @@ class _LessonCatalogListView extends StatelessWidget {
           decoration: BoxDecoration(
             color: palette.cardBackground,
             borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: palette.staffLinesColor.withValues(alpha: 0.2)),
+            border: Border.all(
+              color: palette.staffLinesColor.withValues(alpha: 0.2),
+            ),
           ),
           child: Padding(
             padding: const EdgeInsets.all(16),
@@ -641,7 +702,10 @@ class _LessonCatalogListView extends StatelessWidget {
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 3,
+                      ),
                       decoration: BoxDecoration(
                         color: difficultyColor.withValues(alpha: 0.15),
                         borderRadius: BorderRadius.circular(6),
@@ -691,7 +755,10 @@ class _LessonCatalogListView extends StatelessWidget {
                   runSpacing: 4,
                   children: lesson.steps.map((s) {
                     return Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 3,
+                      ),
                       decoration: BoxDecoration(
                         color: palette.staffLinesColor.withValues(alpha: 0.1),
                         borderRadius: BorderRadius.circular(6),

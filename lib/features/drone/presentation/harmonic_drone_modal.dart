@@ -28,17 +28,26 @@ class HarmonicDroneModal extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final viewModel = context.watch<TunerViewModel>();
+    final viewModel = context.read<TunerViewModel>();
     final tokens = StudioThemeScope.of(context);
-    final config = viewModel.droneConfig;
-    final isPlaying = viewModel.isDronePlaying;
+    final config = context.select((TunerViewModel vm) => vm.droneConfig);
+    final isPlaying = context.select((TunerViewModel vm) => vm.isDronePlaying);
+    final referencePitch = context.select(
+      (TunerViewModel vm) => vm.referencePitch,
+    );
+    final selectedTemperament = context.select(
+      (TunerViewModel vm) => vm.selectedTemperament,
+    );
+    final temperamentRootKey = context.select(
+      (TunerViewModel vm) => vm.temperamentRootKey,
+    );
 
-    final freqs = viewModel.droneConfig.octave >= 0
+    final freqs = config.octave >= 0
         ? const HarmonicDroneSynthesizer().calculateFrequencies(
             config: config,
-            a4Ref: viewModel.referencePitch,
-            temperament: viewModel.selectedTemperament,
-            temperamentRootKey: viewModel.temperamentRootKey,
+            a4Ref: referencePitch,
+            temperament: selectedTemperament,
+            temperamentRootKey: temperamentRootKey,
           )
         : {'fundamental': 0.0, 'fifth': 0.0, 'octave': 0.0};
 
