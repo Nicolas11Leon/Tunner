@@ -21,13 +21,18 @@ jobs:
   ci-quality-gate:
     name: Flutter Analyze, Test & Coverage
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
 
     steps:
       - name: Checkout Repository
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           fetch-depth: 0
+
+      - name: Install Linux Build Dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev libstdc++-12-dev
 
       - name: Setup Flutter SDK
         uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
@@ -48,11 +53,26 @@ jobs:
       - name: Install Package Dependencies
         run: flutter pub get --enforce-lockfile
 
+      - name: Check Dart Formatting
+        shell: bash
+        run: |
+          dart format --output=none --set-exit-if-changed scripts/check_coverage_threshold.dart test/core/ci/
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            BASE_REF="${{ github.base_ref || 'qa' }}"
+            CHANGED_DART=$(git diff --name-only --diff-filter=ACMR "origin/${BASE_REF}...HEAD" -- '*.dart' || true)
+            if [ -n "$CHANGED_DART" ]; then
+              printf '%s\n' "$CHANGED_DART" | xargs -r dart format --output=none --set-exit-if-changed
+            fi
+          fi
+
       - name: Run Static Code Analysis
         run: flutter analyze --no-fatal-infos
 
       - name: Run Automated Test Suite with Coverage
         run: flutter test --coverage
+
+      - name: Enforce Coverage Threshold (70%)
+        run: dart run scripts/check_coverage_threshold.dart --lcov=coverage/lcov.info --min-percent=70.0
 
       - name: Upload Test Coverage Artifact
         uses: actions/upload-artifact@4cec3d8aa04e39d1a68397de0c4cd6fb9dce8ec1 # v4.6.1
@@ -61,3 +81,149 @@ jobs:
           name: coverage-report
           path: coverage/lcov.info
           if-no-files-found: warn
+
+  matrix-unit-tests:
+    name: Multiplatform Analyze & Test (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os:
+          - ubuntu-latest
+          - windows-latest
+          - macos-latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Setup Flutter SDK
+        uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        with:
+          flutter-version: '3.41.9'
+          channel: 'stable'
+          cache: true
+
+      - name: Build Native DSP Library (Unix)
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          chmod +x scripts/build_native_dsp.sh
+          ./scripts/build_native_dsp.sh
+
+      - name: Build Native DSP Library (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: ./scripts/build_native_dsp.ps1
+
+      - name: Install Package Dependencies
+        run: flutter pub get --enforce-lockfile
+
+      - name: Run Static Code Analysis
+        run: flutter analyze --no-fatal-infos
+
+      - name: Run Automated Test Suite
+        run: flutter test
+
+  build-linux:
+    name: Build Linux Release
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Install Linux Build Dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev libstdc++-12-dev
+
+      - name: Setup Flutter SDK
+        uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        with:
+          flutter-version: '3.41.9'
+          channel: 'stable'
+          cache: true
+
+      - name: Install Package Dependencies
+        run: flutter pub get --enforce-lockfile
+
+      - name: Build Linux Release
+        run: flutter build linux --release
+
+  build-windows:
+    name: Build Windows Release
+    runs-on: windows-latest
+    timeout-minutes: 25
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Setup Flutter SDK
+        uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        with:
+          flutter-version: '3.41.9'
+          channel: 'stable'
+          cache: true
+
+      - name: Install Package Dependencies
+        run: flutter pub get --enforce-lockfile
+
+      - name: Build Windows Release
+        run: flutter build windows --release
+
+  build-macos:
+    name: Build macOS & iOS Release
+    runs-on: macos-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Setup Flutter SDK
+        uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        with:
+          flutter-version: '3.41.9'
+          channel: 'stable'
+          cache: true
+
+      - name: Install Package Dependencies
+        run: flutter pub get --enforce-lockfile
+
+      - name: Build macOS Release
+        run: flutter build macos --release
+
+      - name: Build iOS Release (No Codesign)
+        run: flutter build ios --release --no-codesign
+
+  build-android:
+    name: Build Android APK Release
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Setup Flutter SDK
+        uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        with:
+          flutter-version: '3.41.9'
+          channel: 'stable'
+          cache: true
+
+      - name: Install Package Dependencies
+        run: flutter pub get --enforce-lockfile
+
+      - name: Build Android APK Release
+        run: flutter build apk --release
