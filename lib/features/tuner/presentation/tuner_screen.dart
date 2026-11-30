@@ -66,10 +66,12 @@ class _TunerScreenState extends State<TunerScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final viewModel = context.read<TunerViewModel>();
+    // watch (no read): la pantalla lee decenas de campos mutables del VM en
+    // su build y en helpers; sin suscripción no se reconstruye al cambiar.
+    final viewModel = context.watch<TunerViewModel>();
     final tokens = StudioThemeScope.of(context);
-    final palette = context.select((TunerViewModel v) => v.currentPalette);
-    final isEssential = context.select((TunerViewModel v) => v.isEssentialMode);
+    final palette = viewModel.currentPalette;
+    final isEssential = viewModel.isEssentialMode;
 
     return Scaffold(
       backgroundColor: tokens.canvasBackground,
