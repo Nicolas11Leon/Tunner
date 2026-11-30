@@ -15,10 +15,11 @@ class JsonLocalPersistenceService extends AtomicJsonFilePersistenceService {
     Future<String> Function()? documentsPathProvider,
     super.fileName = 'tunner_settings.json',
     IStudioLogger? logger,
+    super.atomicFileWriter,
   }) : super(
-          directoryPathProvider: documentsPathProvider ?? _defaultDocumentsPath,
-          logger: logger ?? StudioDebugLogger.instance,
-        );
+         directoryPathProvider: documentsPathProvider ?? _defaultDocumentsPath,
+         logger: logger ?? StudioDebugLogger.instance,
+       );
 
   static Future<String> _defaultDocumentsPath() async {
     try {
