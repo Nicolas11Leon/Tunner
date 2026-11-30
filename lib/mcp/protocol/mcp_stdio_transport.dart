@@ -9,17 +9,14 @@ import 'mcp_error_codes.dart';
 import 'mcp_json_rpc_message.dart';
 
 /// Reactive `stdio` JSON-RPC 2.0 transport for the Tunner MCP Server.
-///
-/// Consumes newline-delimited JSON-RPC frames from [input] (defaulting to [stdin])
-/// using native asynchronous Dart streams (zero busy-waiting) and writes strictly
-/// valid JSON-RPC 2.0 responses to [output] (defaulting to [stdout]).
-/// All internal diagnostics are routed exclusively to [logger] (`stderr`).
 class McpStdioTransport {
   final McpDispatcher _dispatcher;
   final Stream<List<int>> _input;
   final IOSink _output;
   final IStudioLogger _logger;
   final McpJsonRpcCodec _codec;
+  final int maxIncomingFrameBytes;
+  final int maxOutgoingResponseBytes;
 
   StreamIterator<String>? _lineIterator;
   Future<void>? _activeLoop;
@@ -31,11 +28,13 @@ class McpStdioTransport {
     IOSink? output,
     IStudioLogger logger = StudioStderrLogger.instance,
     McpJsonRpcCodec codec = const McpJsonRpcCodec(),
-  })  : _dispatcher = dispatcher,
-        _input = input ?? stdin,
-        _output = output ?? stdout,
-        _logger = logger,
-        _codec = codec;
+    this.maxIncomingFrameBytes = 4 * 1024 * 1024,
+    this.maxOutgoingResponseBytes = 8 * 1024 * 1024,
+  }) : _dispatcher = dispatcher,
+       _input = input ?? stdin,
+       _output = output ?? stdout,
+       _logger = logger,
+       _codec = codec;
 
   /// Returns `true` while the transport is actively listening on [_input].
   bool get isRunning => _isRunning;
@@ -98,6 +97,24 @@ class McpStdioTransport {
   }
 
   Future<void> _processLine(String rawLine) async {
+    final byteLength = utf8.encode(rawLine).length;
+    if (byteLength > maxIncomingFrameBytes) {
+      _logger.warning(
+        'McpStdioTransport',
+        'Incoming frame size ($byteLength bytes) exceeds maxIncomingFrameBytes ($maxIncomingFrameBytes bytes).',
+      );
+      await _writeResponse(
+        McpJsonRpcResponse.failure(
+          id: null,
+          error: const McpJsonRpcError(
+            code: McpErrorCodes.invalidRequest,
+            message: 'Incoming JSON-RPC frame exceeds maximum size cap.',
+          ),
+        ),
+      );
+      return;
+    }
+
     final trimmed = rawLine.trim();
     if (trimmed.isEmpty) {
       return;
@@ -141,7 +158,26 @@ class McpStdioTransport {
 
   Future<void> _writeResponse(McpJsonRpcResponse response) async {
     try {
-      _output.writeln(_codec.encode(response));
+      final encoded = _codec.encode(response);
+      final byteLength = utf8.encode(encoded).length;
+      if (byteLength > maxOutgoingResponseBytes) {
+        _logger.error(
+          'McpStdioTransport',
+          'Outgoing response size ($byteLength bytes) exceeds maxOutgoingResponseBytes ($maxOutgoingResponseBytes bytes).',
+        );
+        final errorResp = McpJsonRpcResponse.failure(
+          id: response.id,
+          error: const McpJsonRpcError(
+            code: McpErrorCodes.internalError,
+            message: 'Outgoing response exceeds maximum size cap.',
+          ),
+        );
+        _output.writeln(_codec.encode(errorResp));
+        await _output.flush();
+        return;
+      }
+
+      _output.writeln(encoded);
       await _output.flush();
     } catch (e, st) {
       _logger.error(

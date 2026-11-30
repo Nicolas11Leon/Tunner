@@ -31,15 +31,16 @@ class VaultRecorderMcpModule implements IMcpFeatureModule {
     SpectralComparatorService spectralComparator =
         const SpectralComparatorService(),
     MultiTrackSessionEntity? initialSession,
-  })  : _mediaIoService = mediaIoService,
-        _spectralComparator = spectralComparator,
-        _session = initialSession ??
-            MultiTrackSessionEntity(
-              id: 'headless_session_1',
-              title: 'Headless Practice Session',
-              createdAt: DateTime.now().toUtc(),
-              bpm: 100,
-            );
+  }) : _mediaIoService = mediaIoService,
+       _spectralComparator = spectralComparator,
+       _session =
+           initialSession ??
+           MultiTrackSessionEntity(
+             id: 'headless_session_1',
+             title: 'Headless Practice Session',
+             createdAt: DateTime.now().toUtc(),
+             bpm: 100,
+           );
 
   @override
   String get moduleName => 'vault_recorder';
@@ -402,7 +403,8 @@ class VaultRecorderMcpModule implements IMcpFeatureModule {
           ),
           McpPromptArgument(
             name: 'output_prefix',
-            description: 'Optional workspace filename prefix for exports (default vault_mix).',
+            description:
+                'Optional workspace filename prefix for exports (default vault_mix).',
           ),
         ],
         builder: (args) async {
@@ -411,7 +413,8 @@ class VaultRecorderMcpModule implements IMcpFeatureModule {
               ? args['output_prefix']!.trim()
               : 'vault_mix';
           return McpPromptResult(
-            description: 'Guided workflow for Media Vault timeline arrangement and export.',
+            description:
+                'Guided workflow for Media Vault timeline arrangement and export.',
             messages: [
               McpPromptMessage.user(
                 'Arrange and export a multi-track timeline for: $goal. '
@@ -455,7 +458,8 @@ class VaultRecorderMcpModule implements IMcpFeatureModule {
               ? ' for $instrument'
               : '';
           return McpPromptResult(
-            description: 'Guided workflow for offline practice take acoustic coaching.',
+            description:
+                'Guided workflow for offline practice take acoustic coaching.',
             messages: [
               McpPromptMessage.user(
                 'Evaluate two practice takes$instClause: "$takeAPath" (Take A) and "$takeBPath" (Take B). '
@@ -605,11 +609,7 @@ class VaultRecorderMcpModule implements IMcpFeatureModule {
       throw McpException.invalidParams('Timeline track not found: "$trackId".');
     }
 
-    ctrl.moveClip(
-      trackId: trackId,
-      clipId: clipId,
-      rawStartMs: newStartMs,
-    );
+    ctrl.moveClip(trackId: trackId, clipId: clipId, rawStartMs: newStartMs);
 
     final track = ctrl.project.tracks.firstWhere((t) => t.trackId == trackId);
     final clip = track.clips.where((c) => c.clipId == clipId).firstOrNull;
@@ -834,7 +834,10 @@ class VaultRecorderMcpModule implements IMcpFeatureModule {
   ) async {
     final takeAId = _requireNonEmptyString(args, 'take_a_id');
     final takeBId = _requireNonEmptyString(args, 'take_b_id');
-    final timeStepMs = (_optionalInt(args, 'time_step_ms') ?? 50).clamp(10, 500);
+    final timeStepMs = (_optionalInt(args, 'time_step_ms') ?? 50).clamp(
+      10,
+      500,
+    );
     final includePoints = _optionalBool(args, 'include_points') ?? false;
 
     final takeA = _session.takes.where((t) => t.id == takeAId).firstOrNull;

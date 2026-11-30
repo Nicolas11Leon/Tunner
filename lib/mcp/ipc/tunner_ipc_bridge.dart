@@ -34,17 +34,19 @@ class TunnerIpcEvent {
   factory TunnerIpcEvent.fromJson(Map<String, dynamic> json) {
     final rawEvent = json['event'];
     if (rawEvent is! String || rawEvent.trim().isEmpty) {
-      throw const FormatException('IPC event requires a non-empty "event" string.');
+      throw const FormatException(
+        'IPC event requires a non-empty "event" string.',
+      );
     }
 
     final rawPayload = json['payload'];
     final payload = rawPayload is Map<String, dynamic>
         ? Map<String, dynamic>.unmodifiable(rawPayload)
         : rawPayload is Map
-            ? Map<String, dynamic>.unmodifiable(
-                rawPayload.map((k, v) => MapEntry(k.toString(), v)),
-              )
-            : const <String, dynamic>{};
+        ? Map<String, dynamic>.unmodifiable(
+            rawPayload.map((k, v) => MapEntry(k.toString(), v)),
+          )
+        : const <String, dynamic>{};
 
     final rawTimestamp = json['timestampUtc'];
     final timestampUtc = rawTimestamp is String
@@ -59,10 +61,10 @@ class TunnerIpcEvent {
   }
 
   Map<String, dynamic> toJson() => {
-        'event': event,
-        'payload': payload,
-        'timestampUtc': timestampUtc.toIso8601String(),
-      };
+    'event': event,
+    'payload': payload,
+    'timestampUtc': timestampUtc.toIso8601String(),
+  };
 }
 
 /// Pure Dart local loopback IPC bridge (`127.0.0.1`) using newline-delimited
@@ -94,9 +96,7 @@ class TunnerIpcBridge {
   int? _connectedPort;
   bool _isClosed = false;
 
-  TunnerIpcBridge({
-    this.logger = StudioStderrLogger.instance,
-  });
+  TunnerIpcBridge({this.logger = StudioStderrLogger.instance});
 
   /// Broadcast stream of incoming [TunnerIpcEvent]s received in server mode.
   Stream<TunnerIpcEvent> get events => _eventsController.stream;
@@ -128,10 +128,7 @@ class TunnerIpcBridge {
       return _serverSocket!.port;
     }
 
-    final server = await ServerSocket.bind(
-      InternetAddress.loopbackIPv4,
-      port,
-    );
+    final server = await ServerSocket.bind(InternetAddress.loopbackIPv4, port);
     _serverSocket = server;
 
     _serverSub = server.listen(
@@ -188,10 +185,7 @@ class TunnerIpcBridge {
     try {
       final decoded = jsonDecode(jsonLine);
       if (decoded is! Map<String, dynamic>) {
-        logger.warning(
-          _logTag,
-          'Ignoring non-object IPC payload frame.',
-        );
+        logger.warning(_logTag, 'Ignoring non-object IPC payload frame.');
         return;
       }
       final event = TunnerIpcEvent.fromJson(decoded);

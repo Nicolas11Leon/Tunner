@@ -35,10 +35,9 @@ class SynthDroneMcpModule implements IMcpFeatureModule {
     SoundFontSynthesizerService? soundFontService,
     StemAudioSynthesizer? stemSynthesizer,
     HarmonicDroneSynthesizer? droneSynthesizer,
-  })  : _soundFontService = soundFontService ?? SoundFontSynthesizerService(),
-        _stemSynthesizer = stemSynthesizer ?? const StemAudioSynthesizer(),
-        _droneSynthesizer =
-            droneSynthesizer ?? const HarmonicDroneSynthesizer();
+  }) : _soundFontService = soundFontService ?? SoundFontSynthesizerService(),
+       _stemSynthesizer = stemSynthesizer ?? const StemAudioSynthesizer(),
+       _droneSynthesizer = droneSynthesizer ?? const HarmonicDroneSynthesizer();
 
   @override
   String get moduleName => 'synth_drone';
@@ -142,10 +141,7 @@ class SynthDroneMcpModule implements IMcpFeatureModule {
               .toList(growable: false);
           return McpResourceContent.json(
             uri: 'tunner://drone/timbres',
-            data: {
-              'count': timbres.length,
-              'timbres': timbres,
-            },
+            data: {'count': timbres.length, 'timbres': timbres},
           );
         },
       ),
@@ -198,11 +194,23 @@ class SynthDroneMcpModule implements IMcpFeatureModule {
               'type': 'string',
               'enum': ['sine', 'musical_note', 'metronome_click'],
             },
-            'frequencyHz': {'type': 'number', 'minimum': 20.0, 'maximum': 20000.0},
-            'durationSeconds': {'type': 'number', 'minimum': 0.02, 'maximum': 30.0},
+            'frequencyHz': {
+              'type': 'number',
+              'minimum': 20.0,
+              'maximum': 20000.0,
+            },
+            'durationSeconds': {
+              'type': 'number',
+              'minimum': 0.02,
+              'maximum': 30.0,
+            },
             'isDownbeat': {'type': 'boolean'},
             'seamlessLoop': {'type': 'boolean'},
-            'sampleRate': {'type': 'integer', 'minimum': 8000, 'maximum': 96000},
+            'sampleRate': {
+              'type': 'integer',
+              'minimum': 8000,
+              'maximum': 96000,
+            },
             'outputPath': {'type': 'string'},
           },
         },
@@ -229,15 +237,27 @@ class SynthDroneMcpModule implements IMcpFeatureModule {
                 'properties': {
                   'startSeconds': {'type': 'number', 'minimum': 0.0},
                   'durationSeconds': {'type': 'number', 'minimum': 0.02},
-                  'midiPitch': {'type': 'integer', 'minimum': 0, 'maximum': 127},
+                  'midiPitch': {
+                    'type': 'integer',
+                    'minimum': 0,
+                    'maximum': 127,
+                  },
                   'velocity': {'type': 'integer', 'minimum': 1, 'maximum': 127},
                   'patch': {'type': 'integer', 'minimum': 0, 'maximum': 127},
                 },
               },
             },
             'bpm': {'type': 'integer', 'minimum': 20, 'maximum': 300},
-            'totalDurationSeconds': {'type': 'number', 'minimum': 0.1, 'maximum': 300.0},
-            'sampleRate': {'type': 'integer', 'minimum': 8000, 'maximum': 96000},
+            'totalDurationSeconds': {
+              'type': 'number',
+              'minimum': 0.1,
+              'maximum': 300.0,
+            },
+            'sampleRate': {
+              'type': 'integer',
+              'minimum': 8000,
+              'maximum': 96000,
+            },
             'a4Ref': {'type': 'number', 'minimum': 220.0, 'maximum': 880.0},
             'engine': {
               'type': 'string',
@@ -277,9 +297,17 @@ class SynthDroneMcpModule implements IMcpFeatureModule {
           'properties': {
             'midiPitch': {'type': 'integer', 'minimum': 0, 'maximum': 127},
             'patch': {'type': 'integer', 'minimum': 0, 'maximum': 127},
-            'durationSeconds': {'type': 'number', 'minimum': 0.05, 'maximum': 30.0},
+            'durationSeconds': {
+              'type': 'number',
+              'minimum': 0.05,
+              'maximum': 30.0,
+            },
             'velocity': {'type': 'integer', 'minimum': 1, 'maximum': 127},
-            'sampleRate': {'type': 'integer', 'minimum': 8000, 'maximum': 96000},
+            'sampleRate': {
+              'type': 'integer',
+              'minimum': 8000,
+              'maximum': 96000,
+            },
             'outputPath': {'type': 'string'},
           },
         },
@@ -305,7 +333,11 @@ class SynthDroneMcpModule implements IMcpFeatureModule {
               'type': 'string',
               'enum': ['sine', 'sawtooth', 'pulse', 'triangle'],
             },
-            'durationSeconds': {'type': 'number', 'minimum': 0.05, 'maximum': 30.0},
+            'durationSeconds': {
+              'type': 'number',
+              'minimum': 0.05,
+              'maximum': 30.0,
+            },
             'velocity': {'type': 'number', 'minimum': 0.05, 'maximum': 1.0},
             'adsr': {
               'type': 'object',
@@ -316,7 +348,11 @@ class SynthDroneMcpModule implements IMcpFeatureModule {
                 'release': {'type': 'number', 'minimum': 0.001, 'maximum': 5.0},
               },
             },
-            'sampleRate': {'type': 'integer', 'minimum': 8000, 'maximum': 96000},
+            'sampleRate': {
+              'type': 'integer',
+              'minimum': 8000,
+              'maximum': 96000,
+            },
             'outputPath': {'type': 'string'},
           },
         },
@@ -336,7 +372,11 @@ class SynthDroneMcpModule implements IMcpFeatureModule {
             'scoreJson': {'type': 'object'},
             'bpm': {'type': 'integer', 'minimum': 20, 'maximum': 300},
             'trackTitle': {'type': 'string'},
-            'sampleRate': {'type': 'integer', 'minimum': 8000, 'maximum': 96000},
+            'sampleRate': {
+              'type': 'integer',
+              'minimum': 8000,
+              'maximum': 96000,
+            },
             'a4Ref': {'type': 'number', 'minimum': 220.0, 'maximum': 880.0},
             'includeMasterMixdown': {'type': 'boolean'},
             'includeIndividualStems': {'type': 'boolean'},
@@ -368,13 +408,29 @@ class SynthDroneMcpModule implements IMcpFeatureModule {
               'type': 'string',
               'enum': ['pureSine', 'warmFlute', 'richCello', 'organ'],
             },
-            'harmonicBalance': {'type': 'number', 'minimum': 0.0, 'maximum': 1.0},
+            'harmonicBalance': {
+              'type': 'number',
+              'minimum': 0.0,
+              'maximum': 1.0,
+            },
             'volume': {'type': 'number', 'minimum': 0.0, 'maximum': 1.0},
             'a4Ref': {'type': 'number', 'minimum': 220.0, 'maximum': 880.0},
             'temperamentId': {'type': 'string'},
-            'temperamentRootKey': {'type': 'integer', 'minimum': 0, 'maximum': 11},
-            'durationSeconds': {'type': 'number', 'minimum': 0.2, 'maximum': 30.0},
-            'sampleRate': {'type': 'integer', 'minimum': 8000, 'maximum': 96000},
+            'temperamentRootKey': {
+              'type': 'integer',
+              'minimum': 0,
+              'maximum': 11,
+            },
+            'durationSeconds': {
+              'type': 'number',
+              'minimum': 0.2,
+              'maximum': 30.0,
+            },
+            'sampleRate': {
+              'type': 'integer',
+              'minimum': 8000,
+              'maximum': 96000,
+            },
             'outputPath': {'type': 'string'},
           },
         },
@@ -415,7 +471,8 @@ class SynthDroneMcpModule implements IMcpFeatureModule {
           final bpm = args['bpm'] ?? '100';
           final temperamentId = args['temperamentId'] ?? 'equal';
           return McpPromptResult(
-            description: 'Practice backing track synthesis and stem export workflow.',
+            description:
+                'Practice backing track synthesis and stem export workflow.',
             messages: [
               McpPromptMessage.user(
                 'Prepare a complete practice backing package in key $key at $bpm BPM '
@@ -475,13 +532,17 @@ class SynthDroneMcpModule implements IMcpFeatureModule {
 
   Future<McpToolResult> _handleSynthToneWav(Map<String, dynamic> args) async {
     final type = _requireString(args, 'type');
-    final sampleRate = (_optionalInt(args, 'sampleRate') ?? 44100).clamp(8000, 96000);
+    final sampleRate = (_optionalInt(args, 'sampleRate') ?? 44100).clamp(
+      8000,
+      96000,
+    );
     final frequencyHz = _optionalDouble(args, 'frequencyHz') ?? 440.0;
-    final durationSeconds =
-        (_optionalDouble(args, 'durationSeconds') ?? 1.0).clamp(0.02, 30.0);
+    final durationSeconds = (_optionalDouble(args, 'durationSeconds') ?? 1.0)
+        .clamp(0.02, 30.0);
     final isDownbeat = _optionalBool(args, 'isDownbeat') ?? true;
     final seamlessLoop = _optionalBool(args, 'seamlessLoop') ?? true;
-    final rawOutputPath = _optionalString(args, 'outputPath') ?? 'synth_$type.wav';
+    final rawOutputPath =
+        _optionalString(args, 'outputPath') ?? 'synth_$type.wav';
 
     if (frequencyHz <= 0.0 || !frequencyHz.isFinite) {
       throw const McpException.invalidParams(
@@ -536,7 +597,10 @@ class SynthDroneMcpModule implements IMcpFeatureModule {
 
   Future<McpToolResult> _handleSynthScoreWav(Map<String, dynamic> args) async {
     final outputPath = _requireString(args, 'outputPath');
-    final sampleRate = (_optionalInt(args, 'sampleRate') ?? 44100).clamp(8000, 96000);
+    final sampleRate = (_optionalInt(args, 'sampleRate') ?? 44100).clamp(
+      8000,
+      96000,
+    );
     final a4Ref = _optionalDouble(args, 'a4Ref') ?? 440.0;
     final engine = _optionalString(args, 'engine') ?? 'additive';
     final sf2Patch = _optionalInt(args, 'sf2Patch');
@@ -547,10 +611,12 @@ class SynthDroneMcpModule implements IMcpFeatureModule {
       );
     }
 
-    final SoundFontSynthesizerService? sf2Service =
-        engine == 'sf2' ? _soundFontService : null;
-    final PolyphonicVoicePool? voicePool =
-        engine == 'polyphonic' ? _voicePool : null;
+    final SoundFontSynthesizerService? sf2Service = engine == 'sf2'
+        ? _soundFontService
+        : null;
+    final PolyphonicVoicePool? voicePool = engine == 'polyphonic'
+        ? _voicePool
+        : null;
 
     if (engine != 'additive' && engine != 'sf2' && engine != 'polyphonic') {
       throw McpException.invalidParams(
@@ -688,7 +754,9 @@ class SynthDroneMcpModule implements IMcpFeatureModule {
       }
       final file = facade.pathGuard.resolveFile(sf2FilePath);
       if (!await file.exists()) {
-        throw McpException.fileNotFound('SoundFont2 file not found: $sf2FilePath');
+        throw McpException.fileNotFound(
+          'SoundFont2 file not found: $sf2FilePath',
+        );
       }
       final bytes = await file.readAsBytes();
       try {
@@ -722,10 +790,13 @@ class SynthDroneMcpModule implements IMcpFeatureModule {
     final midiPitch = _requireInt(args, 'midiPitch').clamp(0, 127);
     final outputPath = _requireString(args, 'outputPath');
     final patch = _optionalInt(args, 'patch');
-    final durationSeconds =
-        (_optionalDouble(args, 'durationSeconds') ?? 1.0).clamp(0.05, 30.0);
+    final durationSeconds = (_optionalDouble(args, 'durationSeconds') ?? 1.0)
+        .clamp(0.05, 30.0);
     final velocity = (_optionalInt(args, 'velocity') ?? 100).clamp(1, 127);
-    final sampleRate = (_optionalInt(args, 'sampleRate') ?? 44100).clamp(8000, 96000);
+    final sampleRate = (_optionalInt(args, 'sampleRate') ?? 44100).clamp(
+      8000,
+      96000,
+    );
 
     if (patch != null) {
       _soundFontService.selectPatch(patch.clamp(0, 127));
@@ -774,11 +845,19 @@ class SynthDroneMcpModule implements IMcpFeatureModule {
       midiNotes.add(n.toInt().clamp(0, 127));
     }
 
-    final durationSeconds =
-        _requireDouble(args, 'durationSeconds').clamp(0.05, 30.0);
+    final durationSeconds = _requireDouble(
+      args,
+      'durationSeconds',
+    ).clamp(0.05, 30.0);
     final outputPath = _requireString(args, 'outputPath');
-    final velocity = (_optionalDouble(args, 'velocity') ?? 0.8).clamp(0.05, 1.0);
-    final sampleRate = (_optionalInt(args, 'sampleRate') ?? 44100).clamp(8000, 96000);
+    final velocity = (_optionalDouble(args, 'velocity') ?? 0.8).clamp(
+      0.05,
+      1.0,
+    );
+    final sampleRate = (_optionalInt(args, 'sampleRate') ?? 44100).clamp(
+      8000,
+      96000,
+    );
     final rawWaveform = _optionalString(args, 'waveform');
 
     final pool = _voicePool;
@@ -835,7 +914,10 @@ class SynthDroneMcpModule implements IMcpFeatureModule {
   ) async {
     final bpm = _requireInt(args, 'bpm').clamp(20, 300);
     final trackTitle = _requireString(args, 'trackTitle');
-    final sampleRate = (_optionalInt(args, 'sampleRate') ?? 44100).clamp(8000, 96000);
+    final sampleRate = (_optionalInt(args, 'sampleRate') ?? 44100).clamp(
+      8000,
+      96000,
+    );
     final a4Ref = _optionalDouble(args, 'a4Ref') ?? 440.0;
     final outputSubfolder = _optionalString(args, 'outputSubfolder');
 
@@ -913,17 +995,21 @@ class SynthDroneMcpModule implements IMcpFeatureModule {
     final outputPath = _requireString(args, 'outputPath');
     final includeFifth = _optionalBool(args, 'includeFifth') ?? true;
     final includeOctave = _optionalBool(args, 'includeOctave') ?? false;
-    final rawTimbre = _optionalString(args, 'timbre') ?? DroneTimbre.warmFlute.name;
-    final harmonicBalance =
-        (_optionalDouble(args, 'harmonicBalance') ?? 0.35).clamp(0.0, 1.0);
+    final rawTimbre =
+        _optionalString(args, 'timbre') ?? DroneTimbre.warmFlute.name;
+    final harmonicBalance = (_optionalDouble(args, 'harmonicBalance') ?? 0.35)
+        .clamp(0.0, 1.0);
     final volume = (_optionalDouble(args, 'volume') ?? 0.7).clamp(0.0, 1.0);
     final a4Ref = _optionalDouble(args, 'a4Ref') ?? 440.0;
     final temperamentId = _optionalString(args, 'temperamentId') ?? 'equal';
-    final temperamentRootKey =
-        (_optionalInt(args, 'temperamentRootKey') ?? 0).clamp(0, 11);
-    final durationSeconds =
-        (_optionalDouble(args, 'durationSeconds') ?? 2.0).clamp(0.2, 30.0);
-    final sampleRate = (_optionalInt(args, 'sampleRate') ?? 44100).clamp(8000, 96000);
+    final temperamentRootKey = (_optionalInt(args, 'temperamentRootKey') ?? 0)
+        .clamp(0, 11);
+    final durationSeconds = (_optionalDouble(args, 'durationSeconds') ?? 2.0)
+        .clamp(0.2, 30.0);
+    final sampleRate = (_optionalInt(args, 'sampleRate') ?? 44100).clamp(
+      8000,
+      96000,
+    );
 
     final timbre = _parseDroneTimbre(rawTimbre);
     final temperament = TemperamentEngine.getById(temperamentId);

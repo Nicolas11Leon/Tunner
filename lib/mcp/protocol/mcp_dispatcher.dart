@@ -3,15 +3,11 @@ import '../../core/logging/infrastructure/studio_stderr_logger.dart';
 import 'mcp_build_info.dart';
 import 'mcp_error_codes.dart';
 import 'mcp_json_rpc_message.dart';
+import 'mcp_primitives.dart';
 import 'mcp_registry.dart';
 
 /// JSON-RPC 2.0 request dispatcher compliant with the Model Context Protocol
 /// specification (`2024-11-05`).
-///
-/// Routes lifecycle methods (`initialize`, `notifications/initialized`, `ping`)
-/// and MCP primitives (`resources/*`, `tools/*`, `prompts/*`) to [registry],
-/// translating domain [McpException]s and unexpected errors into valid JSON-RPC
-/// error responses without terminating the server process.
 class McpDispatcher {
   static const String protocolVersion = '2024-11-05';
   static const String defaultServerName = 'tunner-mcp-server';
@@ -22,9 +18,11 @@ class McpDispatcher {
   final String serverName;
   final String serverVersion;
   final String buildHash;
+  final void Function(McpJsonRpcRequest notification)? onNotification;
 
   bool _initialized = false;
   Map<String, dynamic>? _clientInfo;
+  final Map<Object, CancelToken> _activeTokens = {};
 
   McpDispatcher({
     required this.registry,
@@ -32,6 +30,7 @@ class McpDispatcher {
     this.serverName = defaultServerName,
     this.serverVersion = defaultServerVersion,
     String? buildHash,
+    this.onNotification,
   }) : buildHash = (buildHash != null && buildHash.trim().isNotEmpty)
            ? buildHash.trim()
            : McpBuildInfo.buildHash;
@@ -45,8 +44,14 @@ class McpDispatcher {
   /// Dispatches a decoded [McpJsonRpcRequest] and returns a [McpJsonRpcResponse],
   /// or `null` when the incoming message is a JSON-RPC notification.
   Future<McpJsonRpcResponse?> dispatch(McpJsonRpcRequest request) async {
+    CancelToken? cancelToken;
+    if (request.id != null) {
+      cancelToken = CancelToken();
+      _activeTokens[request.id!] = cancelToken;
+    }
+
     try {
-      final result = await _route(request);
+      final result = await _route(request, cancelToken: cancelToken);
       if (request.isNotification || result == null) {
         return null;
       }
@@ -80,10 +85,17 @@ class McpDispatcher {
           message: 'Internal server error: $e',
         ),
       );
+    } finally {
+      if (request.id != null) {
+        _activeTokens.remove(request.id!);
+      }
     }
   }
 
-  Future<Map<String, dynamic>?> _route(McpJsonRpcRequest request) async {
+  Future<Map<String, dynamic>?> _route(
+    McpJsonRpcRequest request, {
+    CancelToken? cancelToken,
+  }) async {
     switch (request.method) {
       case 'initialize':
         return _handleInitialize(request.params);
@@ -91,6 +103,7 @@ class McpDispatcher {
         _initialized = true;
         return null;
       case 'notifications/cancelled':
+        _handleCancelled(request.params);
         return null;
       case 'ping':
         return const {};
@@ -101,7 +114,7 @@ class McpDispatcher {
       case 'tools/list':
         return {'tools': registry.listTools()};
       case 'tools/call':
-        return _handleToolsCall(request.params);
+        return _handleToolsCall(request.params, cancelToken: cancelToken);
       case 'prompts/list':
         return {'prompts': registry.listPrompts()};
       case 'prompts/get':
@@ -117,6 +130,14 @@ class McpDispatcher {
         throw McpException.methodNotFound(
           'Unknown MCP method: ${request.method}',
         );
+    }
+  }
+
+  void _handleCancelled(Map<String, dynamic>? params) {
+    final requestId = params?['requestId'] ?? params?['id'];
+    if (requestId != null) {
+      final token = _activeTokens[requestId];
+      token?.cancel();
     }
   }
 
@@ -159,8 +180,9 @@ class McpDispatcher {
   }
 
   Future<Map<String, dynamic>> _handleToolsCall(
-    Map<String, dynamic>? params,
-  ) async {
+    Map<String, dynamic>? params, {
+    CancelToken? cancelToken,
+  }) async {
     final name = params?['name'];
     if (name is! String || name.trim().isEmpty) {
       throw const McpException.invalidParams(
@@ -177,7 +199,35 @@ class McpDispatcher {
 
     final arguments =
         (rawArguments as Map<String, dynamic>?) ?? const <String, dynamic>{};
-    final result = await registry.callTool(name, arguments);
+
+    Object? progressToken;
+    final meta = params?['_meta'];
+    if (meta is Map<String, dynamic>) {
+      progressToken = meta['progressToken'];
+    }
+
+    void Function(double progress, double total)? onProgress;
+    if (progressToken != null && onNotification != null) {
+      onProgress = (progress, total) {
+        onNotification!(
+          McpJsonRpcRequest(
+            method: 'notifications/progress',
+            params: {
+              'progressToken': progressToken,
+              'progress': progress,
+              'total': total,
+            },
+          ),
+        );
+      };
+    }
+
+    final result = await registry.callTool(
+      name,
+      arguments,
+      cancelToken: cancelToken,
+      onProgress: onProgress,
+    );
     return result.toJson();
   }
 

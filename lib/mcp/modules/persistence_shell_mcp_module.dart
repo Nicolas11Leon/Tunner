@@ -71,7 +71,8 @@ class PersistenceShellMcpModule implements IMcpFeatureModule {
         reader: () async {
           final settings = await _persistence.loadSettings();
           final workspace = settings.activeWorkspace;
-          final config = settings.workspaceConfiguration ??
+          final config =
+              settings.workspaceConfiguration ??
               WorkspaceConfigurationEntity.defaultFor(workspace);
           return McpResourceContent.json(
             uri: 'tunner://workspace/active',
@@ -183,7 +184,8 @@ class PersistenceShellMcpModule implements IMcpFeatureModule {
               'uptimeMs': facade.uptimeMs,
               'startedAtUtc': facade.startedAtUtc.toIso8601String(),
               'workspacePath': facade.workspaceDirectory.path,
-              'persistenceService': root.persistenceService.runtimeType.toString(),
+              'persistenceService': root.persistenceService.runtimeType
+                  .toString(),
               'ffiNativeLoaded': root.nativeDspBridge.isNativeAvailable,
               'dspBridgeEngine': root.nativeDspBridge.engineName,
               'ipcGuiConnected': facade.onIpcEvent != null,
@@ -251,19 +253,35 @@ class PersistenceShellMcpModule implements IMcpFeatureModule {
         inputSchema: const {
           'type': 'object',
           'properties': {
-            'referencePitch': {'type': 'number', 'minimum': 415.0, 'maximum': 466.0},
+            'referencePitch': {
+              'type': 'number',
+              'minimum': 415.0,
+              'maximum': 466.0,
+            },
             'bpm': {'type': 'integer', 'minimum': 20, 'maximum': 300},
             'selectedInstrumentId': {'type': 'string'},
             'selectedTemperamentId': {'type': 'string'},
-            'temperamentRootKey': {'type': 'integer', 'minimum': 0, 'maximum': 11},
+            'temperamentRootKey': {
+              'type': 'integer',
+              'minimum': 0,
+              'maximum': 11,
+            },
             'isSmartWaitEnabled': {'type': 'boolean'},
             'displayMode': {
               'type': 'string',
               'enum': ['essential', 'conservatoryPro'],
             },
             'dspEngineName': {'type': 'string'},
-            'targetRenderFps': {'type': 'integer', 'minimum': 30, 'maximum': 144},
-            'centsPrecision': {'type': 'number', 'minimum': 0.1, 'maximum': 1.0},
+            'targetRenderFps': {
+              'type': 'integer',
+              'minimum': 30,
+              'maximum': 144,
+            },
+            'centsPrecision': {
+              'type': 'number',
+              'minimum': 0.1,
+              'maximum': 1.0,
+            },
             'selectedThemeId': {'type': 'string'},
             'activeStudioThemeId': {'type': 'string'},
             'activeScoreId': {'type': 'string'},
@@ -284,7 +302,8 @@ class PersistenceShellMcpModule implements IMcpFeatureModule {
           'properties': {
             'confirm': {
               'type': 'boolean',
-              'description': 'Must be explicitly true to confirm resetting all user settings.',
+              'description':
+                  'Must be explicitly true to confirm resetting all user settings.',
             },
           },
         },
@@ -416,12 +435,14 @@ class PersistenceShellMcpModule implements IMcpFeatureModule {
           ),
           McpPromptArgument(
             name: 'workspace',
-            description: 'Target workspace (learning, composition, production).',
+            description:
+                'Target workspace (learning, composition, production).',
             required: false,
           ),
           McpPromptArgument(
             name: 'referencePitchA4',
-            description: 'Target concert pitch A4 in Hz (e.g. 415.0, 440.0, 442.0).',
+            description:
+                'Target concert pitch A4 in Hz (e.g. 415.0, 440.0, 442.0).',
             required: false,
           ),
         ],
@@ -452,12 +473,14 @@ class PersistenceShellMcpModule implements IMcpFeatureModule {
         arguments: const [
           McpPromptArgument(
             name: 'taskDescription',
-            description: 'Description of the musical or audio engineering task.',
+            description:
+                'Description of the musical or audio engineering task.',
             required: false,
           ),
         ],
         builder: (args) async {
-          final task = args['taskDescription'] ??
+          final task =
+              args['taskDescription'] ??
               'transcribe a vocal take, edit the score, and export stems';
           return McpPromptResult(
             description: 'Workflow tool discovery and chaining guide.',
@@ -558,11 +581,12 @@ class PersistenceShellMcpModule implements IMcpFeatureModule {
             'displayMode': settings.displayMode.name,
             'targetRenderFps': settings.targetRenderFps,
             'activeScoreId': settings.activeScoreId,
-            'workspaceConfiguration': (settings.workspaceConfiguration ??
-                    WorkspaceConfigurationEntity.defaultFor(
-                      settings.activeWorkspace,
-                    ))
-                .toMap(),
+            'workspaceConfiguration':
+                (settings.workspaceConfiguration ??
+                        WorkspaceConfigurationEntity.defaultFor(
+                          settings.activeWorkspace,
+                        ))
+                    .toMap(),
             'workspaceScoresCount': settings.workspaceScores.length,
           };
           break;
@@ -600,10 +624,7 @@ class PersistenceShellMcpModule implements IMcpFeatureModule {
       }
     }
 
-    return McpToolResult.json({
-      'sections': requested,
-      'settings': filtered,
-    });
+    return McpToolResult.json({'sections': requested, 'settings': filtered});
   }
 
   Future<McpToolResult> _handleUpdateUserSettings(
@@ -750,10 +771,14 @@ class PersistenceShellMcpModule implements IMcpFeatureModule {
       config = config.copyWith(
         showMetronome: _optionalBool(rawOverrides, 'showMetronome'),
         showStrobeTuner: _optionalBool(rawOverrides, 'showStrobeTuner'),
-        showSheetMusicCanvas:
-            _optionalBool(rawOverrides, 'showSheetMusicCanvas'),
-        showAcousticSpectrogram:
-            _optionalBool(rawOverrides, 'showAcousticSpectrogram'),
+        showSheetMusicCanvas: _optionalBool(
+          rawOverrides,
+          'showSheetMusicCanvas',
+        ),
+        showAcousticSpectrogram: _optionalBool(
+          rawOverrides,
+          'showAcousticSpectrogram',
+        ),
         showChordAnalyzer: _optionalBool(rawOverrides, 'showChordAnalyzer'),
       );
     }
@@ -931,7 +956,10 @@ class PersistenceShellMcpModule implements IMcpFeatureModule {
     final targetDirRaw = _optionalString(args, 'targetDirectory') ?? '.';
     final overwrite = _optionalBool(args, 'overwrite') ?? false;
 
-    final targetDir = facade.pathGuard.resolveDirectory(targetDirRaw, allowRoot: true);
+    final targetDir = facade.pathGuard.resolveDirectory(
+      targetDirRaw,
+      allowRoot: true,
+    );
     if (!await targetDir.exists()) {
       await targetDir.create(recursive: true);
     }
@@ -1073,9 +1101,7 @@ class PersistenceShellMcpModule implements IMcpFeatureModule {
     final value = args[key];
     if (value == null) return null;
     if (value is! String) {
-      throw McpException.invalidParams(
-        'Parameter "$key" must be a string.',
-      );
+      throw McpException.invalidParams('Parameter "$key" must be a string.');
     }
     return value.trim();
   }
@@ -1084,9 +1110,7 @@ class PersistenceShellMcpModule implements IMcpFeatureModule {
     final value = args[key];
     if (value == null) return null;
     if (value is! num || value % 1 != 0) {
-      throw McpException.invalidParams(
-        'Parameter "$key" must be an integer.',
-      );
+      throw McpException.invalidParams('Parameter "$key" must be an integer.');
     }
     return value.toInt();
   }
@@ -1106,9 +1130,7 @@ class PersistenceShellMcpModule implements IMcpFeatureModule {
     final value = args[key];
     if (value == null) return null;
     if (value is! bool) {
-      throw McpException.invalidParams(
-        'Parameter "$key" must be a boolean.',
-      );
+      throw McpException.invalidParams('Parameter "$key" must be a boolean.');
     }
     return value;
   }

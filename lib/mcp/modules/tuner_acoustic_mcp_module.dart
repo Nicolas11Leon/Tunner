@@ -23,10 +23,8 @@ class TunerAcousticMcpModule implements IMcpFeatureModule {
   final TunnerHeadlessFacade facade;
   final TemperamentEngine _temperamentEngine;
 
-  TunerAcousticMcpModule(
-    this.facade, {
-    TemperamentEngine? temperamentEngine,
-  }) : _temperamentEngine = temperamentEngine ?? const TemperamentEngine();
+  TunerAcousticMcpModule(this.facade, {TemperamentEngine? temperamentEngine})
+    : _temperamentEngine = temperamentEngine ?? const TemperamentEngine();
 
   @override
   String get moduleName => 'tuner_acoustic';
@@ -64,10 +62,7 @@ class TunerAcousticMcpModule implements IMcpFeatureModule {
               .toList(growable: false);
           return McpResourceContent.json(
             uri: 'tunner://tuner/temperaments',
-            data: {
-              'count': items.length,
-              'temperaments': items,
-            },
+            data: {'count': items.length, 'temperaments': items},
           );
         },
       ),
@@ -81,21 +76,20 @@ class TunerAcousticMcpModule implements IMcpFeatureModule {
             'Catalog of the 6 acoustic rigor profiles (AcousticRigorPreset) with DSP sensitivity parameters.',
         mimeType: 'application/json',
         reader: () async {
-          final presets = AcousticRigorPreset.values.map((preset) {
-            final profile = AcousticRigorProfile.fromPreset(preset);
-            return {
-              ...profile.toJson(),
-              'displayName': preset.displayName,
-              'subtitle': preset.subtitle,
-              'description': preset.description,
-            };
-          }).toList(growable: false);
+          final presets = AcousticRigorPreset.values
+              .map((preset) {
+                final profile = AcousticRigorProfile.fromPreset(preset);
+                return {
+                  ...profile.toJson(),
+                  'displayName': preset.displayName,
+                  'subtitle': preset.subtitle,
+                  'description': preset.description,
+                };
+              })
+              .toList(growable: false);
           return McpResourceContent.json(
             uri: 'tunner://tuner/rigor-presets',
-            data: {
-              'count': presets.length,
-              'presets': presets,
-            },
+            data: {'count': presets.length, 'presets': presets},
           );
         },
       ),
@@ -112,7 +106,8 @@ class TunerAcousticMcpModule implements IMcpFeatureModule {
           final notes = <Map<String, dynamic>>[];
           for (int i = 0; i < 12; i++) {
             final midi = 60 + i; // C4..B4
-            final english = '${TemperamentEngine.chromaticNoteNamesEnglish[i]}4';
+            final english =
+                '${TemperamentEngine.chromaticNoteNamesEnglish[i]}4';
             final solfege = '${TemperamentEngine.chromaticNoteNames[i]}4';
             final freq = NoteEntity.frequencyForNote(english, a4Ref: 440.0);
             notes.add({
@@ -125,11 +120,7 @@ class TunerAcousticMcpModule implements IMcpFeatureModule {
           }
           return McpResourceContent.json(
             uri: 'tunner://tuner/note-reference',
-            data: {
-              'a4Ref': 440.0,
-              'octave': 4,
-              'notes': notes,
-            },
+            data: {'a4Ref': 440.0, 'octave': 4, 'notes': notes},
           );
         },
       ),
@@ -158,19 +149,23 @@ class TunerAcousticMcpModule implements IMcpFeatureModule {
               'thdThresholds': const [
                 {
                   'maxPercent': 8.0,
-                  'classification': 'Puro y Suave (Tipo Senoidal / Flauta Dulce)',
+                  'classification':
+                      'Puro y Suave (Tipo Senoidal / Flauta Dulce)',
                 },
                 {
                   'maxPercent': 25.0,
-                  'classification': 'Cálido y Redondo (Flauta Traversa / Voz Media)',
+                  'classification':
+                      'Cálido y Redondo (Flauta Traversa / Voz Media)',
                 },
                 {
                   'maxPercent': 55.0,
-                  'classification': 'Brillante y Resonante (Violín / Vientos Madera)',
+                  'classification':
+                      'Brillante y Resonante (Violín / Vientos Madera)',
                 },
                 {
                   'maxPercent': 100.0,
-                  'classification': 'Penetrante y Armónico (Trompeta / Caña Doble)',
+                  'classification':
+                      'Penetrante y Armónico (Trompeta / Caña Doble)',
                 },
               ],
             },
@@ -202,7 +197,11 @@ class TunerAcousticMcpModule implements IMcpFeatureModule {
             'rootKey': {'type': 'integer', 'minimum': 0, 'maximum': 11},
             'anchorA4': {'type': 'boolean'},
             'minClarity': {'type': 'number', 'minimum': 0.05, 'maximum': 0.99},
-            'silenceThreshold': {'type': 'number', 'minimum': 0.0001, 'maximum': 0.5},
+            'silenceThreshold': {
+              'type': 'number',
+              'minimum': 0.0001,
+              'maximum': 0.5,
+            },
             'rigorPreset': {
               'type': 'string',
               'enum': [
@@ -230,7 +229,11 @@ class TunerAcousticMcpModule implements IMcpFeatureModule {
         inputSchema: {
           'type': 'object',
           'properties': {
-            'frequencyHz': {'type': 'number', 'minimum': 20.0, 'maximum': 20000.0},
+            'frequencyHz': {
+              'type': 'number',
+              'minimum': 20.0,
+              'maximum': 20000.0,
+            },
             'noteName': {'type': 'string'},
             'a4Ref': {'type': 'number', 'minimum': 220.0, 'maximum': 880.0},
             'temperamentId': {'type': 'string'},
@@ -272,7 +275,11 @@ class TunerAcousticMcpModule implements IMcpFeatureModule {
           'required': ['wavFilePath'],
           'properties': {
             'wavFilePath': {'type': 'string'},
-            'fundamentalHz': {'type': 'number', 'minimum': 20.0, 'maximum': 10000.0},
+            'fundamentalHz': {
+              'type': 'number',
+              'minimum': 20.0,
+              'maximum': 10000.0,
+            },
             'startTimeMs': {'type': 'integer', 'minimum': 0},
             'windowSize': {'type': 'integer', 'minimum': 256, 'maximum': 16384},
             'maxHarmonics': {'type': 'integer', 'minimum': 1, 'maximum': 24},
@@ -323,7 +330,11 @@ class TunerAcousticMcpModule implements IMcpFeatureModule {
                 },
               },
             },
-            'blankingDurationMs': {'type': 'integer', 'minimum': 1, 'maximum': 500},
+            'blankingDurationMs': {
+              'type': 'integer',
+              'minimum': 1,
+              'maximum': 500,
+            },
           },
         },
         handler: _handleSimulateEchoSuppression,
@@ -432,7 +443,10 @@ class TunerAcousticMcpModule implements IMcpFeatureModule {
       throw McpException.fileNotFound('WAV file not found: $wavFilePath');
     }
 
-    final windowSize = (_optionalInt(args, 'windowSize') ?? 4096).clamp(256, 16384);
+    final windowSize = (_optionalInt(args, 'windowSize') ?? 4096).clamp(
+      256,
+      16384,
+    );
     final hopSize = (_optionalInt(args, 'hopSize') ?? 1024).clamp(64, 8192);
     final a4Ref = _optionalDouble(args, 'a4Ref') ?? 440.0;
     final temperamentId = _optionalString(args, 'temperamentId');
@@ -444,8 +458,9 @@ class TunerAcousticMcpModule implements IMcpFeatureModule {
     final customSilence = _optionalDouble(args, 'silenceThreshold');
     final maxFrames = _optionalInt(args, 'maxFrames');
 
-    final MusicalTemperament? temperament =
-        temperamentId != null ? TemperamentEngine.getById(temperamentId) : null;
+    final MusicalTemperament? temperament = temperamentId != null
+        ? TemperamentEngine.getById(temperamentId)
+        : null;
 
     OfflinePitchContourAnalyzer analyzer = facade.offlinePitchContourAnalyzer;
     if (rawRigor != null || customMinClarity != null || customSilence != null) {
@@ -489,7 +504,8 @@ class TunerAcousticMcpModule implements IMcpFeatureModule {
       throw McpException.acousticError('Failed to decode or analyze WAV: $e');
     }
 
-    final framesSource = (maxFrames != null && result.samples.length > maxFrames)
+    final framesSource =
+        (maxFrames != null && result.samples.length > maxFrames)
         ? result.samples.sublist(0, maxFrames)
         : result.samples;
 
@@ -602,7 +618,8 @@ class TunerAcousticMcpModule implements IMcpFeatureModule {
       notes.add({
         'degree': degree,
         'solfege': '${TemperamentEngine.chromaticNoteNames[degree]}$octave',
-        'english': '${TemperamentEngine.chromaticNoteNamesEnglish[degree]}$octave',
+        'english':
+            '${TemperamentEngine.chromaticNoteNamesEnglish[degree]}$octave',
         'midi': midi,
         'centsOffset': centsOffset,
         'frequencyHz': freqHz,
@@ -630,8 +647,14 @@ class TunerAcousticMcpModule implements IMcpFeatureModule {
     }
 
     final fundamentalHz = _optionalDouble(args, 'fundamentalHz');
-    final startTimeMs = (_optionalInt(args, 'startTimeMs') ?? 0).clamp(0, 1 << 30);
-    final windowSize = (_optionalInt(args, 'windowSize') ?? 4096).clamp(256, 16384);
+    final startTimeMs = (_optionalInt(args, 'startTimeMs') ?? 0).clamp(
+      0,
+      1 << 30,
+    );
+    final windowSize = (_optionalInt(args, 'windowSize') ?? 4096).clamp(
+      256,
+      16384,
+    );
     final maxHarmonics = (_optionalInt(args, 'maxHarmonics') ?? 8).clamp(1, 24);
 
     final wavBytes = await file.readAsBytes();
@@ -648,10 +671,7 @@ class TunerAcousticMcpModule implements IMcpFeatureModule {
       throw McpException.acousticError('Failed to analyze WAV harmonics: $e');
     }
 
-    return McpToolResult.json({
-      'wavFilePath': file.path,
-      ...analysis.toJson(),
-    });
+    return McpToolResult.json({'wavFilePath': file.path, ...analysis.toJson()});
   }
 
   Future<McpToolResult> _handleAnalyzeNoiseFloorWav(
@@ -663,7 +683,10 @@ class TunerAcousticMcpModule implements IMcpFeatureModule {
       throw McpException.fileNotFound('WAV file not found: $wavFilePath');
     }
 
-    final frameSize = (_optionalInt(args, 'frameSize') ?? 2048).clamp(128, 16384);
+    final frameSize = (_optionalInt(args, 'frameSize') ?? 2048).clamp(
+      128,
+      16384,
+    );
     final wavBytes = await file.readAsBytes();
     final DecodedWavAudio decoded;
     try {
@@ -709,8 +732,8 @@ class TunerAcousticMcpModule implements IMcpFeatureModule {
       );
     }
 
-    final blankingDurationMs =
-        (_optionalInt(args, 'blankingDurationMs') ?? 70).clamp(1, 500);
+    final blankingDurationMs = (_optionalInt(args, 'blankingDurationMs') ?? 70)
+        .clamp(1, 500);
 
     final timeline = <_EchoSimEvent>[];
     for (final c in rawClicks) {
@@ -719,7 +742,9 @@ class TunerAcousticMcpModule implements IMcpFeatureModule {
           'All entries in "clickTimestampsMs" must be integers.',
         );
       }
-      timeline.add(_EchoSimEvent(timeMs: c.toInt(), isClick: true, pitchHz: 0.0));
+      timeline.add(
+        _EchoSimEvent(timeMs: c.toInt(), isClick: true, pitchHz: 0.0),
+      );
     }
 
     for (final p in rawPitches) {
@@ -730,7 +755,9 @@ class TunerAcousticMcpModule implements IMcpFeatureModule {
       }
       final timeMs = _requireInt(p, 'timeMs');
       final pitchHz = _requireDouble(p, 'pitchHz');
-      timeline.add(_EchoSimEvent(timeMs: timeMs, isClick: false, pitchHz: pitchHz));
+      timeline.add(
+        _EchoSimEvent(timeMs: timeMs, isClick: false, pitchHz: pitchHz),
+      );
     }
 
     timeline.sort((a, b) {
