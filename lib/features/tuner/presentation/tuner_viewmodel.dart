@@ -5,6 +5,7 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 
 import '../../../core/audio/domain/i_audio_transcoder_port.dart';
+import '../../../core/audio/domain/i_studio_audio_input_engine.dart';
 import '../../../core/logging/domain/i_studio_logger.dart';
 import '../../../core/file_system/domain/i_platform_file_gateway.dart';
 import '../../../core/file_system/domain/i_studio_workspace_file_system.dart';
@@ -255,6 +256,7 @@ class TunerViewModel extends ChangeNotifier
   // Diagnóstico de importación universal (US-FS-03)
   String? _lastImportError;
   bool _isImportingFile = false;
+  String? _lastCaptureErrorMessage;
 
   // Calibración y Adaptación Acústica del Micrófono (UC-41)
   MicrophoneCalibrationProfile _micProfile =
@@ -408,6 +410,24 @@ class TunerViewModel extends ChangeNotifier
   IAudioTranscoderPort get audioTranscoder => _audioTranscoder;
   String? get lastImportError => _lastImportError;
   bool get isImportingFile => _isImportingFile;
+  String? get lastCaptureErrorMessage => _lastCaptureErrorMessage;
+
+  void clearCaptureErrorMessage() {
+    if (_lastCaptureErrorMessage == null) return;
+    _lastCaptureErrorMessage = null;
+    notifyListeners();
+  }
+
+  static String _describeCaptureError(Object error) {
+    if (error is MicrophonePermissionDeniedException) {
+      return 'Permiso de microfono denegado. Habilitalo en la configuracion del sistema.';
+    }
+    if (error is TimeoutException) {
+      return 'Tiempo de espera agotado al inicializar el procesador acustico DSP.';
+    }
+    return 'No se pudo iniciar la captura de microfono: $error';
+  }
+
   int get activeSoundFontPatch => _soundFontSynthesizer.activePatch;
   List<Sf2Preset> get availableSoundFontPresets =>
       _soundFontSynthesizer.availablePresets;
@@ -977,6 +997,21 @@ class TunerViewModel extends ChangeNotifier
   }
 
   void _initListeners() {
+    _pitchService.onCaptureError = (error, stackTrace) {
+      if (_isDisposed) return;
+      _lastCaptureErrorMessage = _describeCaptureError(error);
+      if (error is MicrophonePermissionDeniedException ||
+          error is TimeoutException ||
+          error is StateError) {
+        _isRecording = false;
+        _frequency = 0.0;
+        _noteName = '--';
+        _publishPitchTelemetry(immediate: true);
+        _updateTelemetry(immediate: true);
+      }
+      notifyListeners();
+    };
+
     _pitchService.onRmsLevelChanged = (rms) {
       _currentMicRmsLevel = rms;
       if (_isAutoRecordArmed &&
@@ -2023,8 +2058,22 @@ class TunerViewModel extends ChangeNotifier
       _frequency = 0.0;
       _noteName = "--";
     } else {
-      await _pitchService.startRecording();
-      _isRecording = true;
+      _lastCaptureErrorMessage = null;
+      try {
+        await _pitchService.startRecording();
+        _isRecording = true;
+      } catch (e, st) {
+        _isRecording = false;
+        _frequency = 0.0;
+        _noteName = "--";
+        _lastCaptureErrorMessage = _describeCaptureError(e);
+        _logger.warning(
+          'TunerViewModel',
+          'Fallo al activar captura de microfono',
+          error: e,
+          stackTrace: st,
+        );
+      }
     }
     _publishPitchTelemetry(immediate: true);
     _updateTelemetry(immediate: true);

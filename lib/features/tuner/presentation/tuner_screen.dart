@@ -846,10 +846,60 @@ class _TunerScreenState extends State<TunerScreen> {
         final centsText = hasSignal
             ? '${cents >= 0 ? '+' : ''}${cents.toStringAsFixed(1)} ct'
             : '-- ct';
+        final captureError = context.select<TunerViewModel, String?>(
+          (vm) => vm.lastCaptureErrorMessage,
+        );
 
         return Column(
           mainAxisSize: MainAxisSize.min,
           children: [
+            if (captureError != null)
+              Container(
+                key: const Key('pro_tuner_capture_error_banner'),
+                width: double.infinity,
+                margin: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 6,
+                ),
+                decoration: BoxDecoration(
+                  color: tokens.accentDanger.withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(tokens.radiusMedium),
+                  border: Border.all(
+                    color: tokens.accentDanger.withValues(alpha: 0.5),
+                    width: tokens.borderWidth,
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    Icon(
+                      Icons.error_outline,
+                      size: 14,
+                      color: tokens.accentDanger,
+                    ),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        captureError,
+                        style: TextStyle(
+                          color: tokens.accentDanger,
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                    InkWell(
+                      key: const Key('pro_tuner_capture_error_dismiss_btn'),
+                      onTap: viewModel.clearCaptureErrorMessage,
+                      child: Icon(
+                        Icons.close,
+                        size: 14,
+                        color: tokens.accentDanger,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             Container(
               key: const Key('pro_persistent_tuner_readout_bar'),
               width: double.infinity,

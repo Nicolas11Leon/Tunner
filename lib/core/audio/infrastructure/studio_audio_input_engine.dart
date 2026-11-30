@@ -287,18 +287,29 @@ class StudioAudioInputEngine implements IStudioAudioInputEngine {
           );
         },
       );
+    } on MicrophonePermissionDeniedException {
+      _isCapturing = false;
+      rethrow;
+    } on AudioCaptureStartupException {
+      _isCapturing = false;
+      rethrow;
     } catch (e, st) {
       if (_isUnavailablePluginError(e)) {
         _markPluginUnavailable(e, st);
-      } else {
-        _logger.error(
-          'StudioAudioInputEngine',
-          'Error iniciando captura',
-          error: e,
-          stackTrace: st,
-        );
+        _isCapturing = false;
+        return;
       }
+      _logger.error(
+        'StudioAudioInputEngine',
+        'Error iniciando captura',
+        error: e,
+        stackTrace: st,
+      );
       _isCapturing = false;
+      throw AudioCaptureStartupException(
+        'Error iniciando captura de microfono.',
+        e,
+      );
     }
   }
 

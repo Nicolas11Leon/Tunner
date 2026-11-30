@@ -29,26 +29,87 @@ class EssentialTunerPanel extends StatelessWidget {
         final effectiveFreq = telemetry.frequency > 0
             ? telemetry.frequency
             : viewModel.frequency;
-        final rawNote = telemetry.noteName.isNotEmpty && telemetry.noteName != '--'
+        final rawNote =
+            telemetry.noteName.isNotEmpty && telemetry.noteName != '--'
             ? telemetry.noteName
             : viewModel.noteName;
         final displayNote = viewModel.hasTransposition
-            ? (viewModel.writtenNoteName.isEmpty ? "--" : viewModel.writtenNoteName)
+            ? (viewModel.writtenNoteName.isEmpty
+                  ? "--"
+                  : viewModel.writtenNoteName)
             : (rawNote.isEmpty ? "--" : rawNote);
-        final cents = telemetry.frequency > 0 ? telemetry.cents : viewModel.cents;
+        final cents = telemetry.frequency > 0
+            ? telemetry.cents
+            : viewModel.cents;
         final isListening = telemetry.isRecording || viewModel.isRecording;
         final isInTune = cents.abs() <= 5.0 && effectiveFreq > 0;
+        final captureError = viewModel.lastCaptureErrorMessage;
         final centsColor = isInTune
             ? palette.correctPitchColor
             : (cents.abs() <= 15
-                ? palette.secondaryAccent
-                : palette.errorPitchColor);
+                  ? palette.secondaryAccent
+                  : palette.errorPitchColor);
 
         return SafeArea(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 12.0),
+            padding: const EdgeInsets.symmetric(
+              horizontal: 20.0,
+              vertical: 12.0,
+            ),
             child: Column(
               children: [
+                if (captureError != null) ...[
+                  Container(
+                    key: const Key('essential_tuner_capture_error_banner'),
+                    width: double.infinity,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 8,
+                    ),
+                    decoration: BoxDecoration(
+                      color: palette.errorPitchColor.withValues(alpha: 0.14),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                        color: palette.errorPitchColor.withValues(alpha: 0.45),
+                      ),
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(
+                          Icons.error_outline,
+                          size: 16,
+                          color: palette.errorPitchColor,
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            captureError,
+                            style: TextStyle(
+                              color: palette.errorPitchColor,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                        IconButton(
+                          key: const Key(
+                            'essential_tuner_capture_error_dismiss_btn',
+                          ),
+                          visualDensity: VisualDensity.compact,
+                          padding: EdgeInsets.zero,
+                          constraints: const BoxConstraints(),
+                          icon: Icon(
+                            Icons.close,
+                            size: 16,
+                            color: palette.errorPitchColor,
+                          ),
+                          onPressed: viewModel.clearCaptureErrorMessage,
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                ],
                 // Tarjeta Heroica Monumental de la Nota
                 Container(
                   width: double.infinity,
@@ -103,10 +164,14 @@ class EssentialTunerPanel extends StatelessWidget {
                             vertical: 3,
                           ),
                           decoration: BoxDecoration(
-                            color: palette.secondaryAccent.withValues(alpha: 0.15),
+                            color: palette.secondaryAccent.withValues(
+                              alpha: 0.15,
+                            ),
                             borderRadius: BorderRadius.circular(10),
                             border: Border.all(
-                              color: palette.secondaryAccent.withValues(alpha: 0.3),
+                              color: palette.secondaryAccent.withValues(
+                                alpha: 0.3,
+                              ),
                             ),
                           ),
                           child: Text(
@@ -147,8 +212,8 @@ class EssentialTunerPanel extends StatelessWidget {
                         child: Text(
                           effectiveFreq > 0
                               ? (isInTune
-                                  ? "AFINADO (${cents >= 0 ? '+' : ''}${cents.toStringAsFixed(1)} cents)"
-                                  : "${cents >= 0 ? '+' : ''}${cents.toStringAsFixed(1)} cents")
+                                    ? "AFINADO (${cents >= 0 ? '+' : ''}${cents.toStringAsFixed(1)} cents)"
+                                    : "${cents >= 0 ? '+' : ''}${cents.toStringAsFixed(1)} cents")
                               : "ESPERANDO AUDIO",
                           style: TextStyle(
                             color: centsColor,
@@ -170,8 +235,7 @@ class EssentialTunerPanel extends StatelessWidget {
                   noteName: viewModel.hasTransposition
                       ? viewModel.writtenNoteName
                       : rawNote,
-                  soundingNoteName:
-                      viewModel.hasTransposition ? rawNote : null,
+                  soundingNoteName: viewModel.hasTransposition ? rawNote : null,
                   isRecording: isListening,
                   onPlayReferenceTone: () => viewModel.playReferenceTone("La4"),
                   palette: palette,
@@ -195,7 +259,9 @@ class EssentialTunerPanel extends StatelessWidget {
                       elevation: 3,
                       icon: Icon(
                         isListening ? Icons.mic_off : Icons.mic,
-                        color: isListening ? palette.errorPitchColor : Colors.black,
+                        color: isListening
+                            ? palette.errorPitchColor
+                            : Colors.black,
                       ),
                       label: Text(
                         isListening ? "Pausar Escucha" : "Activar Afinador",
