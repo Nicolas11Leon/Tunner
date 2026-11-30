@@ -418,8 +418,28 @@ class StudioAudioDeviceMatrixService
   Future<String?> stopMasterRecording() async {
     final path = await _captureService.stopCapture();
     _matrix = _matrix.copyWith(isMasterRecording: false);
+    _stopMeterLoopIfIdle();
     notifyListeners();
     return path;
+  }
+
+  /// Libera el temporizador del vúmetro al detener la grabación si no hay señal.
+  /// Sin esta comprobación el bucle de 33 ms sobrevive a la parada hasta su
+  /// siguiente tick, dejando un temporizador huérfano sin propósito.
+  void _stopMeterLoopIfIdle() {
+    if (_matrix.isMasterRecording) return;
+    if (_masterMeterData.leftRms > 0.0001 ||
+        _masterMeterData.rightRms > 0.0001) {
+      return;
+    }
+    if (_masterMeterData != StudioStereoLevelMeterData.zero) {
+      _masterMeterData = StudioStereoLevelMeterData.zero;
+      if (!_meterController.isClosed) {
+        _meterController.add(_masterMeterData);
+      }
+    }
+    _vuMeterSimulationTimer?.cancel();
+    _vuMeterSimulationTimer = null;
   }
 
   void _applyMasterGainToOutputs() {
