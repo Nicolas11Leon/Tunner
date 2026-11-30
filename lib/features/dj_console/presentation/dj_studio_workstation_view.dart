@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../../../core/design_system/studio_design_tokens.dart';
 import '../../media_vault/presentation/media_vault_viewmodel.dart';
 import '../../media_vault/presentation/media_vault_workspace_modal.dart';
 import '../../song_library/domain/song_decomposer_service.dart';
@@ -47,7 +50,8 @@ class DjStudioWorkstationView extends StatefulWidget {
   });
 
   @override
-  State<DjStudioWorkstationView> createState() => _DjStudioWorkstationViewState();
+  State<DjStudioWorkstationView> createState() =>
+      _DjStudioWorkstationViewState();
 }
 
 class _DjStudioWorkstationViewState extends State<DjStudioWorkstationView> {
@@ -131,12 +135,12 @@ class _DjStudioWorkstationViewState extends State<DjStudioWorkstationView> {
                     _buildShortcutsHud(context, tokens, vm),
 
                     // 3. Barra Modular de Parcheo Troncal (Canal A, B, C, D)
-                    StudioChannelPatchbayBarWidget(routingService: _patchbayBridge.routingService),
+                    StudioChannelPatchbayBarWidget(
+                      routingService: _patchbayBridge.routingService,
+                    ),
 
                     // 4. Visor Central Condicional según Modo de Vista
-                    Expanded(
-                      child: _buildCentralContent(context, vm, tokens),
-                    ),
+                    Expanded(child: _buildCentralContent(context, vm, tokens)),
                   ],
                 ),
               ),
@@ -147,7 +151,11 @@ class _DjStudioWorkstationViewState extends State<DjStudioWorkstationView> {
     );
   }
 
-  Widget _buildCentralContent(BuildContext context, DjConsoleViewModel vm, dynamic tokens) {
+  Widget _buildCentralContent(
+    BuildContext context,
+    DjConsoleViewModel vm,
+    StudioDesignTokens tokens,
+  ) {
     if (_workstationViewMode == 'docking') {
       // Modo Multi-Panel Docking: Arrastre libre a paneles divididos (Left, Center, Right, Bottom)
       final dockablePanels = [
@@ -172,12 +180,14 @@ class _DjStudioWorkstationViewState extends State<DjStudioWorkstationView> {
               onActionTriggered: (action) => vm.executeAction(action),
               onToggleLearnMode: () => vm.toggleLearnMode(),
               getControlValue: (zone) => vm.getControlValue(zone),
-              onContinuousControl: (zone, delta) => vm.updateContinuousControl(zone, delta),
-              onOpenKeymapVisualizer: () => DjInteractiveKeymapVisualizerModal.show(
-                ctx,
-                vm,
-                TunnerThemePalette.obsidianStudio,
-              ),
+              onContinuousControl: (zone, delta) =>
+                  vm.updateContinuousControl(zone, delta),
+              onOpenKeymapVisualizer: () =>
+                  DjInteractiveKeymapVisualizerModal.show(
+                    ctx,
+                    vm,
+                    TunnerThemePalette.obsidianStudio,
+                  ),
             ),
           ),
         ),
@@ -192,7 +202,10 @@ class _DjStudioWorkstationViewState extends State<DjStudioWorkstationView> {
             decoration: BoxDecoration(
               color: const Color(0xFF0C0E14),
               borderRadius: BorderRadius.circular(tokens.radiusSmall),
-              border: Border.all(color: tokens.borderHairline, width: tokens.borderWidth),
+              border: Border.all(
+                color: tokens.borderHairline,
+                width: tokens.borderWidth,
+              ),
             ),
             child: ClipRRect(
               borderRadius: BorderRadius.circular(tokens.radiusSmall),
@@ -233,7 +246,10 @@ class _DjStudioWorkstationViewState extends State<DjStudioWorkstationView> {
         panels: dockablePanels,
         initialLayout: const StudioDockLayoutEntity(
           zonePanelIds: {
-            StudioDockZone.center: ['panel_hardware_console', 'panel_waveforms'],
+            StudioDockZone.center: [
+              'panel_hardware_console',
+              'panel_waveforms',
+            ],
             StudioDockZone.right: ['panel_club_mixer'],
             StudioDockZone.bottom: ['panel_stems_sampler'],
             StudioDockZone.left: [],
@@ -261,7 +277,8 @@ class _DjStudioWorkstationViewState extends State<DjStudioWorkstationView> {
           onActionTriggered: (action) => vm.executeAction(action),
           onToggleLearnMode: () => vm.toggleLearnMode(),
           getControlValue: (zone) => vm.getControlValue(zone),
-          onContinuousControl: (zone, delta) => vm.updateContinuousControl(zone, delta),
+          onContinuousControl: (zone, delta) =>
+              vm.updateContinuousControl(zone, delta),
           onOpenKeymapVisualizer: () => DjInteractiveKeymapVisualizerModal.show(
             context,
             vm,
@@ -284,7 +301,10 @@ class _DjStudioWorkstationViewState extends State<DjStudioWorkstationView> {
               decoration: BoxDecoration(
                 color: const Color(0xFF0C0E14),
                 borderRadius: BorderRadius.circular(tokens.radiusSmall),
-                border: Border.all(color: tokens.borderHairline, width: tokens.borderWidth),
+                border: Border.all(
+                  color: tokens.borderHairline,
+                  width: tokens.borderWidth,
+                ),
               ),
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(tokens.radiusSmall),
@@ -314,12 +334,14 @@ class _DjStudioWorkstationViewState extends State<DjStudioWorkstationView> {
               onActionTriggered: (action) => vm.executeAction(action),
               onToggleLearnMode: () => vm.toggleLearnMode(),
               getControlValue: (zone) => vm.getControlValue(zone),
-              onContinuousControl: (zone, delta) => vm.updateContinuousControl(zone, delta),
-              onOpenKeymapVisualizer: () => DjInteractiveKeymapVisualizerModal.show(
-                context,
-                vm,
-                TunnerThemePalette.obsidianStudio,
-              ),
+              onContinuousControl: (zone, delta) =>
+                  vm.updateContinuousControl(zone, delta),
+              onOpenKeymapVisualizer: () =>
+                  DjInteractiveKeymapVisualizerModal.show(
+                    context,
+                    vm,
+                    TunnerThemePalette.obsidianStudio,
+                  ),
             ),
           ],
         ),
@@ -338,7 +360,10 @@ class _DjStudioWorkstationViewState extends State<DjStudioWorkstationView> {
             decoration: BoxDecoration(
               color: const Color(0xFF0C0E14),
               borderRadius: BorderRadius.circular(tokens.radiusSmall),
-              border: Border.all(color: tokens.borderHairline, width: tokens.borderWidth),
+              border: Border.all(
+                color: tokens.borderHairline,
+                width: tokens.borderWidth,
+              ),
             ),
             child: ClipRRect(
               borderRadius: BorderRadius.circular(tokens.radiusSmall),
@@ -357,14 +382,26 @@ class _DjStudioWorkstationViewState extends State<DjStudioWorkstationView> {
             children: [
               Expanded(
                 flex: 5,
-                child: _buildDeckPanel(context, vm.deckA, 'A', const Color(0xFF00E5FF), vm.rotationAngleA),
+                child: _buildDeckPanel(
+                  context,
+                  vm.deckA,
+                  'A',
+                  const Color(0xFF00E5FF),
+                  vm.rotationAngleA,
+                ),
               ),
               const SizedBox(width: 12),
               _buildClubMixerCenter(context, vm, tokens),
               const SizedBox(width: 12),
               Expanded(
                 flex: 5,
-                child: _buildDeckPanel(context, vm.deckB, 'B', const Color(0xFFFF4081), vm.rotationAngleB),
+                child: _buildDeckPanel(
+                  context,
+                  vm.deckB,
+                  'B',
+                  const Color(0xFFFF4081),
+                  vm.rotationAngleB,
+                ),
               ),
             ],
           ),
@@ -376,7 +413,11 @@ class _DjStudioWorkstationViewState extends State<DjStudioWorkstationView> {
     );
   }
 
-  Widget _buildShortcutsHud(BuildContext context, dynamic tokens, DjConsoleViewModel vm) {
+  Widget _buildShortcutsHud(
+    BuildContext context,
+    StudioDesignTokens tokens,
+    DjConsoleViewModel vm,
+  ) {
     if (!_showHudBar) {
       return Container(
         height: 20,
@@ -392,7 +433,12 @@ class _DjStudioWorkstationViewState extends State<DjStudioWorkstationView> {
               SizedBox(width: 4),
               Text(
                 'MOSTRAR HUD DE ATAJOS RAPIDOS',
-                style: TextStyle(color: Colors.white54, fontSize: 9, fontWeight: FontWeight.bold, letterSpacing: 0.5),
+                style: TextStyle(
+                  color: Colors.white54,
+                  fontSize: 9,
+                  fontWeight: FontWeight.bold,
+                  letterSpacing: 0.5,
+                ),
               ),
             ],
           ),
@@ -401,17 +447,22 @@ class _DjStudioWorkstationViewState extends State<DjStudioWorkstationView> {
     }
 
     final profile = vm.keymapProfile;
-    final playA = profile.findKeyBadgeForAction(DjAction.deckAPlayPause) ?? 'ESPACIO';
-    final playB = profile.findKeyBadgeForAction(DjAction.deckBPlayPause) ?? 'ENTER';
+    final playA =
+        profile.findKeyBadgeForAction(DjAction.deckAPlayPause) ?? 'ESPACIO';
+    final playB =
+        profile.findKeyBadgeForAction(DjAction.deckBPlayPause) ?? 'ENTER';
     final cueA = profile.findKeyBadgeForAction(DjAction.deckACue) ?? 'Q';
     final cueB = profile.findKeyBadgeForAction(DjAction.deckBCue) ?? 'U';
     final syncA = profile.findKeyBadgeForAction(DjAction.deckASync) ?? 'E';
     final syncB = profile.findKeyBadgeForAction(DjAction.deckBSync) ?? 'O';
-    final xfader = profile.findKeyBadgeForAction(DjAction.crossfaderCenter) ?? 'N';
+    final xfader =
+        profile.findKeyBadgeForAction(DjAction.crossfaderCenter) ?? 'N';
     final pitchA = profile.findKeyBadgeForAction(DjAction.deckAPitchUp) ?? 'S';
     final pitchB = profile.findKeyBadgeForAction(DjAction.deckBPitchUp) ?? 'K';
-    final hotCueA = profile.findKeyBadgeForAction(DjAction.deckAHotCue1) ?? '1..4';
-    final hotCueB = profile.findKeyBadgeForAction(DjAction.deckBHotCue1) ?? '5..8';
+    final hotCueA =
+        profile.findKeyBadgeForAction(DjAction.deckAHotCue1) ?? '1..4';
+    final hotCueB =
+        profile.findKeyBadgeForAction(DjAction.deckBHotCue1) ?? '5..8';
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
@@ -425,7 +476,12 @@ class _DjStudioWorkstationViewState extends State<DjStudioWorkstationView> {
           const SizedBox(width: 6),
           const Text(
             'HUD EN VIVO:',
-            style: TextStyle(color: Color(0xFF00E5FF), fontSize: 9.5, fontWeight: FontWeight.w900, letterSpacing: 0.8),
+            style: TextStyle(
+              color: Color(0xFF00E5FF),
+              fontSize: 9.5,
+              fontWeight: FontWeight.w900,
+              letterSpacing: 0.8,
+            ),
           ),
           const SizedBox(width: 8),
           Expanded(
@@ -448,7 +504,11 @@ class _DjStudioWorkstationViewState extends State<DjStudioWorkstationView> {
             ),
           ),
           IconButton(
-            icon: const Icon(Icons.keyboard_arrow_up, size: 14, color: Colors.white54),
+            icon: const Icon(
+              Icons.keyboard_arrow_up,
+              size: 14,
+              color: Colors.white54,
+            ),
             padding: EdgeInsets.zero,
             constraints: const BoxConstraints(),
             tooltip: 'Ocultar HUD',
@@ -473,7 +533,12 @@ class _DjStudioWorkstationViewState extends State<DjStudioWorkstationView> {
         children: [
           Text(
             keyText,
-            style: const TextStyle(color: Color(0xFF38BDF8), fontSize: 9, fontWeight: FontWeight.bold, fontFamily: 'monospace'),
+            style: const TextStyle(
+              color: Color(0xFF38BDF8),
+              fontSize: 9,
+              fontWeight: FontWeight.bold,
+              fontFamily: 'monospace',
+            ),
           ),
           const SizedBox(width: 4),
           Text(
@@ -485,13 +550,20 @@ class _DjStudioWorkstationViewState extends State<DjStudioWorkstationView> {
     );
   }
 
-  Widget _buildMasterHeader(BuildContext context, DjConsoleViewModel vm, dynamic tokens) {
+  Widget _buildMasterHeader(
+    BuildContext context,
+    DjConsoleViewModel vm,
+    StudioDesignTokens tokens,
+  ) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       decoration: BoxDecoration(
         color: tokens.panelHeaderBackground,
         border: Border(
-          bottom: BorderSide(color: tokens.borderHairline, width: tokens.borderWidth),
+          bottom: BorderSide(
+            color: tokens.borderHairline,
+            width: tokens.borderWidth,
+          ),
         ),
       ),
       child: SingleChildScrollView(
@@ -531,7 +603,10 @@ class _DjStudioWorkstationViewState extends State<DjStudioWorkstationView> {
                 ButtonSegment(
                   value: 'hardware',
                   icon: Icon(Icons.album, size: 13),
-                  label: Text('Consola Hardware', style: TextStyle(fontSize: 10)),
+                  label: Text(
+                    'Consola Hardware',
+                    style: TextStyle(fontSize: 10),
+                  ),
                 ),
                 ButtonSegment(
                   value: 'modular',
@@ -541,7 +616,10 @@ class _DjStudioWorkstationViewState extends State<DjStudioWorkstationView> {
                 ButtonSegment(
                   value: 'docking',
                   icon: Icon(Icons.dashboard_customize, size: 13),
-                  label: Text('Docking DAW (Arrastrar)', style: TextStyle(fontSize: 10)),
+                  label: Text(
+                    'Docking DAW (Arrastrar)',
+                    style: TextStyle(fontSize: 10),
+                  ),
                 ),
               ],
               selected: {_workstationViewMode},
@@ -553,7 +631,9 @@ class _DjStudioWorkstationViewState extends State<DjStudioWorkstationView> {
               style: SegmentedButton.styleFrom(
                 padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 0),
                 backgroundColor: tokens.canvasBackground,
-                selectedBackgroundColor: const Color(0xFF00E5FF).withValues(alpha: 0.2),
+                selectedBackgroundColor: const Color(
+                  0xFF00E5FF,
+                ).withValues(alpha: 0.2),
                 selectedForegroundColor: const Color(0xFF00E5FF),
                 visualDensity: VisualDensity.compact,
               ),
@@ -566,12 +646,18 @@ class _DjStudioWorkstationViewState extends State<DjStudioWorkstationView> {
               decoration: BoxDecoration(
                 color: const Color(0xFF8B5CF6).withValues(alpha: 0.15),
                 borderRadius: BorderRadius.circular(tokens.radiusSmall),
-                border: Border.all(color: const Color(0xFF8B5CF6).withValues(alpha: 0.4)),
+                border: Border.all(
+                  color: const Color(0xFF8B5CF6).withValues(alpha: 0.4),
+                ),
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Icon(Icons.music_note, size: 12, color: Color(0xFFA78BFA)),
+                  const Icon(
+                    Icons.music_note,
+                    size: 12,
+                    color: Color(0xFFA78BFA),
+                  ),
                   const SizedBox(width: 4),
                   Text(
                     '${vm.deckA.effectiveCamelotKey.code} vs ${vm.deckB.effectiveCamelotKey.code}: ${vm.harmonicCompatibility.label}',
@@ -590,30 +676,47 @@ class _DjStudioWorkstationViewState extends State<DjStudioWorkstationView> {
             // Botón Grabación WAV
             ElevatedButton.icon(
               icon: Icon(
-                vm.recorder.isRecording ? Icons.stop : Icons.fiber_manual_record,
+                vm.recorder.isRecording
+                    ? Icons.stop
+                    : Icons.fiber_manual_record,
                 size: 14,
-                color: vm.recorder.isRecording ? Colors.white : Colors.redAccent,
+                color: vm.recorder.isRecording
+                    ? Colors.white
+                    : Colors.redAccent,
               ),
               label: Text(
-                vm.recorder.isRecording ? 'REC ${vm.recorder.durationSeconds}s' : 'GRABAR',
-                style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold),
+                vm.recorder.isRecording
+                    ? 'REC ${vm.recorder.durationSeconds}s'
+                    : 'GRABAR',
+                style: const TextStyle(
+                  fontSize: 10,
+                  fontWeight: FontWeight.bold,
+                ),
               ),
               style: ElevatedButton.styleFrom(
-                backgroundColor: vm.recorder.isRecording ? Colors.redAccent : tokens.elevatedSurface,
+                backgroundColor: vm.recorder.isRecording
+                    ? Colors.redAccent
+                    : tokens.elevatedSurface,
                 foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 8,
+                ),
                 minimumSize: Size.zero,
               ),
               onPressed: () async {
                 if (vm.recorder.isRecording) {
                   final duration = vm.recorder.durationSeconds;
                   final bytes = vm.stopRecording();
-                  final filename = 'dj_mix_${DateTime.now().millisecondsSinceEpoch}.wav';
+                  final filename =
+                      'dj_mix_${DateTime.now().millisecondsSinceEpoch}.wav';
                   await vm.saveRecordingToDisk(filename);
                   if (!context.mounted) return;
                   ScaffoldMessenger.of(context).showSnackBar(
                     SnackBar(
-                      content: Text('Sesión guardada como $filename ($duration seg, ${bytes?.lengthInBytes ?? 0} bytes WAV)'),
+                      content: Text(
+                        'Sesión guardada como $filename ($duration seg, ${bytes?.lengthInBytes ?? 0} bytes WAV)',
+                      ),
                       backgroundColor: const Color(0xFF10B981),
                     ),
                   );
@@ -628,12 +731,20 @@ class _DjStudioWorkstationViewState extends State<DjStudioWorkstationView> {
             ElevatedButton.icon(
               key: const Key('open_console_builder_btn'),
               icon: const Icon(Icons.add_circle_outline, size: 14),
-              label: const Text('EMULAR CONSOLA (+)', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold)),
+              label: const Text(
+                'EMULAR CONSOLA (+)',
+                style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold),
+              ),
               style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF10B981).withValues(alpha: 0.18),
+                backgroundColor: const Color(
+                  0xFF10B981,
+                ).withValues(alpha: 0.18),
                 foregroundColor: const Color(0xFF10B981),
                 side: const BorderSide(color: Color(0xFF10B981)),
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 8,
+                ),
                 minimumSize: Size.zero,
               ),
               onPressed: () => DjConsoleModelBuilderModal.show(
@@ -649,12 +760,18 @@ class _DjStudioWorkstationViewState extends State<DjStudioWorkstationView> {
             ElevatedButton.icon(
               key: const Key('open_interactive_keymap_btn'),
               icon: const Icon(Icons.keyboard, size: 14),
-              label: const Text('TECLADO QWERTY', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold)),
+              label: const Text(
+                'TECLADO QWERTY',
+                style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold),
+              ),
               style: ElevatedButton.styleFrom(
                 backgroundColor: const Color(0xFF1E283C),
                 foregroundColor: const Color(0xFF00E5FF),
                 side: const BorderSide(color: Color(0xFF00E5FF)),
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 8,
+                ),
                 minimumSize: Size.zero,
               ),
               onPressed: () => DjInteractiveKeymapVisualizerModal.show(
@@ -669,19 +786,25 @@ class _DjStudioWorkstationViewState extends State<DjStudioWorkstationView> {
             ElevatedButton.icon(
               key: const Key('inject_score_melody_btn'),
               icon: const Icon(Icons.music_note, size: 14),
-              label: const Text('ENVIAR PARTITURA (CH A)', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold)),
+              label: const Text(
+                'ENVIAR PARTITURA (CH A)',
+                style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold),
+              ),
               style: ElevatedButton.styleFrom(
                 backgroundColor: const Color(0xFF8B5CF6).withValues(alpha: 0.2),
                 foregroundColor: const Color(0xFFA78BFA),
                 side: const BorderSide(color: Color(0xFF8B5CF6)),
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 8,
+                ),
                 minimumSize: Size.zero,
               ),
               onPressed: () {
                 TunerViewModel? tunerVm;
                 try {
                   tunerVm = Provider.of<TunerViewModel>(context, listen: false);
-                } catch (_) {
+                } on ProviderNotFoundException {
                   tunerVm = null;
                 }
 
@@ -691,9 +814,12 @@ class _DjStudioWorkstationViewState extends State<DjStudioWorkstationView> {
                 final double scoreBpm = tunerVm != null
                     ? tunerVm.bpm.toDouble()
                     : 120.0;
-                final List<String> measureNotes = (tunerVm != null &&
+                final List<String> measureNotes =
+                    (tunerVm != null &&
                         tunerVm.activePackage.score.measures.isNotEmpty)
-                    ? tunerVm.currentMeasureNotes.map((n) => n.noteName).toList()
+                    ? tunerVm.currentMeasureNotes
+                          .map((n) => n.noteName)
+                          .toList()
                     : const <String>[];
 
                 const scorePlug = StudioModularPlug(
@@ -728,7 +854,9 @@ class _DjStudioWorkstationViewState extends State<DjStudioWorkstationView> {
                 );
                 ScaffoldMessenger.of(context).showSnackBar(
                   const SnackBar(
-                    content: Text('Partitura enviada por CANAL A y sincronizada en Deck A'),
+                    content: Text(
+                      'Partitura enviada por CANAL A y sincronizada en Deck A',
+                    ),
                     backgroundColor: Color(0xFF00E5FF),
                   ),
                 );
@@ -740,22 +868,35 @@ class _DjStudioWorkstationViewState extends State<DjStudioWorkstationView> {
             ElevatedButton.icon(
               key: const Key('dj_open_media_vault_header_btn'),
               icon: const Icon(Icons.video_library_rounded, size: 14),
-              label: const Text('BÓVEDA / TIMELINE', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold)),
+              label: const Text(
+                'BÓVEDA / TIMELINE',
+                style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold),
+              ),
               style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF38BDF8).withValues(alpha: 0.16),
+                backgroundColor: const Color(
+                  0xFF38BDF8,
+                ).withValues(alpha: 0.16),
                 foregroundColor: const Color(0xFF38BDF8),
                 side: const BorderSide(color: Color(0xFF38BDF8)),
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 8,
+                ),
                 minimumSize: Size.zero,
               ),
               onPressed: () {
                 MediaVaultViewModel? vaultVm;
                 try {
-                  vaultVm = Provider.of<MediaVaultViewModel>(context, listen: false);
-                } catch (_) {
+                  vaultVm = Provider.of<MediaVaultViewModel>(
+                    context,
+                    listen: false,
+                  );
+                } on ProviderNotFoundException {
                   vaultVm = _ownedMediaVaultVm ??= MediaVaultViewModel();
                 }
-                MediaVaultWorkspaceModal.show(context, viewModel: vaultVm);
+                unawaited(
+                  MediaVaultWorkspaceModal.show(context, viewModel: vaultVm),
+                );
               },
             ),
             const SizedBox(width: 8),
@@ -764,21 +905,35 @@ class _DjStudioWorkstationViewState extends State<DjStudioWorkstationView> {
             ElevatedButton.icon(
               key: const Key('dj_showcase_routine_btn'),
               icon: Icon(
-                vm.isShowcaseRunning ? Icons.stop_circle_outlined : Icons.play_circle_filled,
+                vm.isShowcaseRunning
+                    ? Icons.stop_circle_outlined
+                    : Icons.play_circle_filled,
                 size: 14,
-                color: vm.isShowcaseRunning ? Colors.white : const Color(0xFFF59E0B),
+                color: vm.isShowcaseRunning
+                    ? Colors.white
+                    : const Color(0xFFF59E0B),
               ),
               label: Text(
-                vm.isShowcaseRunning ? 'SHOWCASE ACTIVO (${15 - vm.showcaseStep}s)' : 'SHOWCASE DEMO (15S)',
-                style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold),
+                vm.isShowcaseRunning
+                    ? 'SHOWCASE ACTIVO (${15 - vm.showcaseStep}s)'
+                    : 'SHOWCASE DEMO (15S)',
+                style: const TextStyle(
+                  fontSize: 10,
+                  fontWeight: FontWeight.bold,
+                ),
               ),
               style: ElevatedButton.styleFrom(
                 backgroundColor: vm.isShowcaseRunning
                     ? const Color(0xFFF59E0B).withValues(alpha: 0.35)
                     : const Color(0xFFF59E0B).withValues(alpha: 0.15),
-                foregroundColor: vm.isShowcaseRunning ? Colors.white : const Color(0xFFF59E0B),
+                foregroundColor: vm.isShowcaseRunning
+                    ? Colors.white
+                    : const Color(0xFFF59E0B),
                 side: const BorderSide(color: Color(0xFFF59E0B)),
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 8,
+                ),
                 minimumSize: Size.zero,
               ),
               onPressed: () => vm.runShowcaseRoutine(),
@@ -805,7 +960,9 @@ class _DjStudioWorkstationViewState extends State<DjStudioWorkstationView> {
     Color accentColor,
     double rotationAngle,
   ) {
-    final isCueActive = _viewModel.momentaryLitAction == (deckId == 'A' ? DjAction.deckACue : DjAction.deckBCue);
+    final isCueActive =
+        _viewModel.momentaryLitAction ==
+        (deckId == 'A' ? DjAction.deckACue : DjAction.deckBCue);
 
     return Container(
       padding: const EdgeInsets.all(12),
@@ -813,7 +970,9 @@ class _DjStudioWorkstationViewState extends State<DjStudioWorkstationView> {
         color: const Color(0xFF12141D),
         borderRadius: BorderRadius.circular(10),
         border: Border.all(
-          color: deck.isPlaying ? accentColor.withValues(alpha: 0.45) : Colors.white12,
+          color: deck.isPlaying
+              ? accentColor.withValues(alpha: 0.45)
+              : Colors.white12,
           width: 1.0,
         ),
       ),
@@ -832,14 +991,21 @@ class _DjStudioWorkstationViewState extends State<DjStudioWorkstationView> {
                 ),
                 child: Text(
                   'DECK $deckId',
-                  style: TextStyle(color: accentColor, fontWeight: FontWeight.bold, fontSize: 10.5, fontFamily: 'monospace'),
+                  style: TextStyle(
+                    color: accentColor,
+                    fontWeight: FontWeight.bold,
+                    fontSize: 10.5,
+                    fontFamily: 'monospace',
+                  ),
                 ),
               ),
               const SizedBox(width: 8),
 
               // Plug Modular Interactivo de Entrada
               StudioModularPlugWidget(
-                plug: deckId == 'A' ? _patchbayBridge.deckAPlug : _patchbayBridge.deckBPlug,
+                plug: deckId == 'A'
+                    ? _patchbayBridge.deckAPlug
+                    : _patchbayBridge.deckBPlug,
                 routingService: _patchbayBridge.routingService,
                 showLabel: false,
                 size: 24.0,
@@ -852,13 +1018,21 @@ class _DjStudioWorkstationViewState extends State<DjStudioWorkstationView> {
                   children: [
                     Text(
                       deck.trackTitle,
-                      style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold),
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 12,
+                        fontWeight: FontWeight.bold,
+                      ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
                     Text(
                       '${deck.effectiveBpm.toStringAsFixed(1)} BPM • Pitch: ${deck.pitchPercentage >= 0 ? "+" : ""}${deck.pitchPercentage.toStringAsFixed(1)}%',
-                      style: const TextStyle(color: Colors.white54, fontSize: 10, fontFamily: 'monospace'),
+                      style: const TextStyle(
+                        color: Colors.white54,
+                        fontSize: 10,
+                        fontFamily: 'monospace',
+                      ),
                     ),
                   ],
                 ),
@@ -866,13 +1040,23 @@ class _DjStudioWorkstationViewState extends State<DjStudioWorkstationView> {
               OutlinedButton(
                 onPressed: () => _viewModel.syncBpm(deckId),
                 style: OutlinedButton.styleFrom(
-                  foregroundColor: deck.isSyncActive ? Colors.black : accentColor,
-                  backgroundColor: deck.isSyncActive ? accentColor : Colors.transparent,
+                  foregroundColor: deck.isSyncActive
+                      ? Colors.black
+                      : accentColor,
+                  backgroundColor: deck.isSyncActive
+                      ? accentColor
+                      : Colors.transparent,
                   side: BorderSide(color: accentColor),
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 4,
+                  ),
                   minimumSize: Size.zero,
                 ),
-                child: const Text('SYNC', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold)),
+                child: const Text(
+                  'SYNC',
+                  style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold),
+                ),
               ),
             ],
           ),
@@ -884,13 +1068,20 @@ class _DjStudioWorkstationViewState extends State<DjStudioWorkstationView> {
               Expanded(
                 child: OutlinedButton.icon(
                   icon: const Icon(Icons.music_note, size: 14),
-                  label: const Text('CARGAR PISTA / STEM', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold)),
+                  label: const Text(
+                    'CARGAR PISTA / STEM',
+                    style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold),
+                  ),
                   style: OutlinedButton.styleFrom(
                     foregroundColor: accentColor,
                     side: BorderSide(color: accentColor.withValues(alpha: 0.4)),
                     padding: const EdgeInsets.symmetric(vertical: 8),
                   ),
-                  onPressed: () => DjTrackLoaderModal.show(context, deckId: deckId, viewModel: _viewModel),
+                  onPressed: () => DjTrackLoaderModal.show(
+                    context,
+                    deckId: deckId,
+                    viewModel: _viewModel,
+                  ),
                 ),
               ),
               const SizedBox(width: 6),
@@ -902,13 +1093,17 @@ class _DjStudioWorkstationViewState extends State<DjStudioWorkstationView> {
                   decoration: BoxDecoration(
                     color: accentColor.withValues(alpha: 0.15),
                     borderRadius: BorderRadius.circular(6),
-                    border: Border.all(color: accentColor.withValues(alpha: 0.5)),
+                    border: Border.all(
+                      color: accentColor.withValues(alpha: 0.5),
+                    ),
                   ),
                   child: Icon(Icons.flash_on, size: 14, color: accentColor),
                 ),
                 padding: EdgeInsets.zero,
                 color: const Color(0xFF1E2433),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(8),
+                ),
                 onSelected: (track) {
                   final samples = DjAudioProcessor().generateDemoGroove(
                     bpm: track.bpm,
@@ -923,31 +1118,42 @@ class _DjStudioWorkstationViewState extends State<DjStudioWorkstationView> {
                   );
                   ScaffoldMessenger.of(context).showSnackBar(
                     SnackBar(
-                      content: Text('Pista rápida en Deck $deckId: "${track.title}" (${track.bpm} BPM)'),
+                      content: Text(
+                        'Pista rápida en Deck $deckId: "${track.title}" (${track.bpm} BPM)',
+                      ),
                       backgroundColor: const Color(0xFF10B981),
                       duration: const Duration(seconds: 2),
                     ),
                   );
                 },
-                itemBuilder: (ctx) => DjTrackLoaderModal.studioLibrary.map((track) {
-                  return PopupMenuItem<DjStudioPresetTrack>(
-                    value: track,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          track.title,
-                          style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.bold),
+                itemBuilder: (ctx) =>
+                    DjTrackLoaderModal.studioLibrary.map((track) {
+                      return PopupMenuItem<DjStudioPresetTrack>(
+                        value: track,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              track.title,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 11,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                            Text(
+                              '${track.bpm} BPM • ${track.genre}',
+                              style: TextStyle(
+                                color: accentColor,
+                                fontSize: 9.5,
+                                fontFamily: 'monospace',
+                              ),
+                            ),
+                          ],
                         ),
-                        Text(
-                          '${track.bpm} BPM • ${track.genre}',
-                          style: TextStyle(color: accentColor, fontSize: 9.5, fontFamily: 'monospace'),
-                        ),
-                      ],
-                    ),
-                  );
-                }).toList(),
+                      );
+                    }).toList(),
               ),
             ],
           ),
@@ -964,14 +1170,17 @@ class _DjStudioWorkstationViewState extends State<DjStudioWorkstationView> {
                   onTap: () {
                     final curated = SongDecomposerService.getCuratedLibrary();
                     final furElise = curated.firstWhere(
-                      (s) => s.id == 'beethoven_fur_elise' || s.title.toLowerCase().contains('elisa'),
+                      (s) =>
+                          s.id == 'beethoven_fur_elise' ||
+                          s.title.toLowerCase().contains('elisa'),
                       orElse: () => curated.first,
                     );
-                    final samples = DjAudioProcessor().synthesizeSongPackageTrack(
-                      furElise,
-                      deckId: deckId,
-                      durationMs: 16000,
-                    );
+                    final samples = DjAudioProcessor()
+                        .synthesizeSongPackageTrack(
+                          furElise,
+                          deckId: deckId,
+                          durationMs: 16000,
+                        );
                     _viewModel.loadTrackWithBeatTracking(
                       deckId,
                       title: furElise.title,
@@ -980,7 +1189,9 @@ class _DjStudioWorkstationViewState extends State<DjStudioWorkstationView> {
                     );
                     ScaffoldMessenger.of(context).showSnackBar(
                       SnackBar(
-                        content: Text('Para Elisa cargada en Deck $deckId (126 BPM)'),
+                        content: Text(
+                          'Para Elisa cargada en Deck $deckId (126 BPM)',
+                        ),
                         backgroundColor: const Color(0xFF10B981),
                         duration: const Duration(seconds: 2),
                       ),
@@ -994,14 +1205,17 @@ class _DjStudioWorkstationViewState extends State<DjStudioWorkstationView> {
                   onTap: () {
                     final curated = SongDecomposerService.getCuratedLibrary();
                     final canon = curated.firstWhere(
-                      (s) => s.id == 'pachelbel_canon' || s.title.toLowerCase().contains('canon'),
+                      (s) =>
+                          s.id == 'pachelbel_canon' ||
+                          s.title.toLowerCase().contains('canon'),
                       orElse: () => curated.first,
                     );
-                    final samples = DjAudioProcessor().synthesizeSongPackageTrack(
-                      canon,
-                      deckId: deckId,
-                      durationMs: 16000,
-                    );
+                    final samples = DjAudioProcessor()
+                        .synthesizeSongPackageTrack(
+                          canon,
+                          deckId: deckId,
+                          durationMs: 16000,
+                        );
                     _viewModel.loadTrackWithBeatTracking(
                       deckId,
                       title: canon.title,
@@ -1010,7 +1224,9 @@ class _DjStudioWorkstationViewState extends State<DjStudioWorkstationView> {
                     );
                     ScaffoldMessenger.of(context).showSnackBar(
                       SnackBar(
-                        content: Text('Canon en Re cargado en Deck $deckId (68 BPM)'),
+                        content: Text(
+                          'Canon en Re cargado en Deck $deckId (68 BPM)',
+                        ),
                         backgroundColor: const Color(0xFF10B981),
                         duration: const Duration(seconds: 2),
                       ),
@@ -1036,7 +1252,9 @@ class _DjStudioWorkstationViewState extends State<DjStudioWorkstationView> {
                     );
                     ScaffoldMessenger.of(context).showSnackBar(
                       SnackBar(
-                        content: Text('Deep House cargado en Deck $deckId (124 BPM)'),
+                        content: Text(
+                          'Deep House cargado en Deck $deckId (124 BPM)',
+                        ),
                         backgroundColor: const Color(0xFF10B981),
                         duration: const Duration(seconds: 2),
                       ),
@@ -1062,7 +1280,9 @@ class _DjStudioWorkstationViewState extends State<DjStudioWorkstationView> {
                     );
                     ScaffoldMessenger.of(context).showSnackBar(
                       SnackBar(
-                        content: Text('Cyber Synthwave cargado en Deck $deckId (128 BPM)'),
+                        content: Text(
+                          'Cyber Synthwave cargado en Deck $deckId (128 BPM)',
+                        ),
                         backgroundColor: const Color(0xFF10B981),
                         duration: const Duration(seconds: 2),
                       ),
@@ -1104,14 +1324,16 @@ class _DjStudioWorkstationViewState extends State<DjStudioWorkstationView> {
                     label: '-10s',
                     icon: Icons.replay_10,
                     tooltip: 'Rebobinar 10 segundos',
-                    onTap: () => _viewModel.rewindDeck(deckId, milliseconds: 10000),
+                    onTap: () =>
+                        _viewModel.rewindDeck(deckId, milliseconds: 10000),
                   ),
                   const SizedBox(width: 4),
                   _QuickScrubChip(
                     label: '-5s',
                     icon: Icons.replay_5,
                     tooltip: 'Rebobinar 5 segundos',
-                    onTap: () => _viewModel.rewindDeck(deckId, milliseconds: 5000),
+                    onTap: () =>
+                        _viewModel.rewindDeck(deckId, milliseconds: 5000),
                   ),
                   const SizedBox(width: 4),
                   _QuickScrubChip(
@@ -1126,14 +1348,16 @@ class _DjStudioWorkstationViewState extends State<DjStudioWorkstationView> {
                     label: '+5s',
                     icon: Icons.forward_5,
                     tooltip: 'Avanzar 5 segundos',
-                    onTap: () => _viewModel.fastForwardDeck(deckId, milliseconds: 5000),
+                    onTap: () =>
+                        _viewModel.fastForwardDeck(deckId, milliseconds: 5000),
                   ),
                   const SizedBox(width: 4),
                   _QuickScrubChip(
                     label: '+10s',
                     icon: Icons.forward_10,
                     tooltip: 'Avanzar 10 segundos',
-                    onTap: () => _viewModel.fastForwardDeck(deckId, milliseconds: 10000),
+                    onTap: () =>
+                        _viewModel.fastForwardDeck(deckId, milliseconds: 10000),
                   ),
                 ],
               ),
@@ -1156,7 +1380,11 @@ class _DjStudioWorkstationViewState extends State<DjStudioWorkstationView> {
                   borderRadius: BorderRadius.circular(3),
                   child: const Padding(
                     padding: EdgeInsets.all(2),
-                    child: Icon(Icons.volume_down, size: 16, color: Colors.white60),
+                    child: Icon(
+                      Icons.volume_down,
+                      size: 16,
+                      color: Colors.white60,
+                    ),
                   ),
                 ),
                 Expanded(
@@ -1165,7 +1393,9 @@ class _DjStudioWorkstationViewState extends State<DjStudioWorkstationView> {
                       trackHeight: 3,
                       activeTrackColor: accentColor,
                       inactiveTrackColor: Colors.white12,
-                      thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 6),
+                      thumbShape: const RoundSliderThumbShape(
+                        enabledThumbRadius: 6,
+                      ),
                       thumbColor: accentColor,
                     ),
                     child: Slider(
@@ -1181,15 +1411,25 @@ class _DjStudioWorkstationViewState extends State<DjStudioWorkstationView> {
                   borderRadius: BorderRadius.circular(3),
                   child: const Padding(
                     padding: EdgeInsets.all(2),
-                    child: Icon(Icons.volume_up, size: 16, color: Colors.white60),
+                    child: Icon(
+                      Icons.volume_up,
+                      size: 16,
+                      color: Colors.white60,
+                    ),
                   ),
                 ),
                 const SizedBox(width: 4),
                 InkWell(
-                  onTap: () => _viewModel.setDeckVolume(deckId, deck.volume > 0.01 ? 0.0 : 1.0),
+                  onTap: () => _viewModel.setDeckVolume(
+                    deckId,
+                    deck.volume > 0.01 ? 0.0 : 1.0,
+                  ),
                   borderRadius: BorderRadius.circular(3),
                   child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 5,
+                      vertical: 2,
+                    ),
                     decoration: BoxDecoration(
                       color: Colors.white10,
                       borderRadius: BorderRadius.circular(3),
@@ -1197,7 +1437,9 @@ class _DjStudioWorkstationViewState extends State<DjStudioWorkstationView> {
                     child: Text(
                       '${(deck.volume * 100).toInt()}%',
                       style: TextStyle(
-                        color: deck.volume > 0.01 ? accentColor : const Color(0xFFEF4444),
+                        color: deck.volume > 0.01
+                            ? accentColor
+                            : const Color(0xFFEF4444),
                         fontSize: 10,
                         fontFamily: 'monospace',
                         fontWeight: FontWeight.bold,
@@ -1225,14 +1467,19 @@ class _DjStudioWorkstationViewState extends State<DjStudioWorkstationView> {
                     trackHeight: 2,
                     activeTrackColor: accentColor,
                     inactiveTrackColor: Colors.white12,
-                    thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 6),
+                    thumbShape: const RoundSliderThumbShape(
+                      enabledThumbRadius: 6,
+                    ),
                     thumbColor: accentColor,
                   ),
                   child: Slider(
                     value: deck.pitchMultiplier.clamp(0.92, 1.08),
                     min: 0.92,
                     max: 1.08,
-                    onChanged: (val) => _viewModel.adjustPitch(deckId, val - deck.pitchMultiplier),
+                    onChanged: (val) => _viewModel.adjustPitch(
+                      deckId,
+                      val - deck.pitchMultiplier,
+                    ),
                   ),
                 ),
               ),
@@ -1244,7 +1491,10 @@ class _DjStudioWorkstationViewState extends State<DjStudioWorkstationView> {
               ),
               TextButton(
                 onPressed: () => _viewModel.resetPitch(deckId),
-                child: const Text('RESET', style: TextStyle(color: Colors.white38, fontSize: 9)),
+                child: const Text(
+                  'RESET',
+                  style: TextStyle(color: Colors.white38, fontSize: 9),
+                ),
               ),
             ],
           ),
@@ -1257,18 +1507,33 @@ class _DjStudioWorkstationViewState extends State<DjStudioWorkstationView> {
                 child: ElevatedButton(
                   onPressed: () => _viewModel.triggerCue(deckId),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: isCueActive ? const Color(0xFFF59E0B) : const Color(0xFF78350F),
+                    backgroundColor: isCueActive
+                        ? const Color(0xFFF59E0B)
+                        : const Color(0xFF78350F),
                     foregroundColor: Colors.white,
                     side: BorderSide(
-                      color: isCueActive ? const Color(0xFFFCD34D) : const Color(0xFFD97706),
+                      color: isCueActive
+                          ? const Color(0xFFFCD34D)
+                          : const Color(0xFFD97706),
                       width: isCueActive ? 2.0 : 1.0,
                     ),
-                    shadowColor: isCueActive ? const Color(0xFFF59E0B) : Colors.transparent,
+                    shadowColor: isCueActive
+                        ? const Color(0xFFF59E0B)
+                        : Colors.transparent,
                     elevation: isCueActive ? 6.0 : 1.0,
                     padding: const EdgeInsets.symmetric(vertical: 11),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(6),
+                    ),
                   ),
-                  child: const Text('CUE', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, letterSpacing: 1.0)),
+                  child: const Text(
+                    'CUE',
+                    style: TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 13,
+                      letterSpacing: 1.0,
+                    ),
+                  ),
                 ),
               ),
               const SizedBox(width: 8),
@@ -1291,16 +1556,26 @@ class _DjStudioWorkstationViewState extends State<DjStudioWorkstationView> {
                     ),
                   ),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: deck.isPlaying ? const Color(0xFF059669) : accentColor,
-                    foregroundColor: deck.isPlaying ? Colors.white : Colors.black,
+                    backgroundColor: deck.isPlaying
+                        ? const Color(0xFF059669)
+                        : accentColor,
+                    foregroundColor: deck.isPlaying
+                        ? Colors.white
+                        : Colors.black,
                     side: BorderSide(
-                      color: deck.isPlaying ? const Color(0xFF34D399) : Colors.transparent,
+                      color: deck.isPlaying
+                          ? const Color(0xFF34D399)
+                          : Colors.transparent,
                       width: deck.isPlaying ? 2.0 : 0.0,
                     ),
-                    shadowColor: deck.isPlaying ? const Color(0xFF10B981) : Colors.transparent,
+                    shadowColor: deck.isPlaying
+                        ? const Color(0xFF10B981)
+                        : Colors.transparent,
                     elevation: deck.isPlaying ? 6.0 : 2.0,
                     padding: const EdgeInsets.symmetric(vertical: 11),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(6),
+                    ),
                   ),
                 ),
               ),
@@ -1311,7 +1586,12 @@ class _DjStudioWorkstationViewState extends State<DjStudioWorkstationView> {
           // 4 Hot Cues
           const Text(
             'HOT CUES',
-            style: TextStyle(color: Colors.white38, fontSize: 9.5, fontWeight: FontWeight.bold, letterSpacing: 0.8),
+            style: TextStyle(
+              color: Colors.white38,
+              fontSize: 9.5,
+              fontWeight: FontWeight.bold,
+              letterSpacing: 0.8,
+            ),
           ),
           const SizedBox(height: 4),
           DjHotCuePadGrid(
@@ -1327,7 +1607,11 @@ class _DjStudioWorkstationViewState extends State<DjStudioWorkstationView> {
     );
   }
 
-  Widget _buildClubMixerCenter(BuildContext context, DjConsoleViewModel vm, dynamic tokens) {
+  Widget _buildClubMixerCenter(
+    BuildContext context,
+    DjConsoleViewModel vm,
+    StudioDesignTokens tokens,
+  ) {
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
@@ -1384,7 +1668,12 @@ class _DjStudioWorkstationViewState extends State<DjStudioWorkstationView> {
                 const SizedBox(width: 6),
                 const Text(
                   'MASTER',
-                  style: TextStyle(color: Colors.white70, fontSize: 9, fontWeight: FontWeight.bold, letterSpacing: 0.8),
+                  style: TextStyle(
+                    color: Colors.white70,
+                    fontSize: 9,
+                    fontWeight: FontWeight.bold,
+                    letterSpacing: 0.8,
+                  ),
                 ),
                 const SizedBox(width: 8),
                 Expanded(
@@ -1393,7 +1682,9 @@ class _DjStudioWorkstationViewState extends State<DjStudioWorkstationView> {
                       trackHeight: 3,
                       activeTrackColor: const Color(0xFF10B981),
                       inactiveTrackColor: Colors.white12,
-                      thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 7),
+                      thumbShape: const RoundSliderThumbShape(
+                        enabledThumbRadius: 7,
+                      ),
                       thumbColor: const Color(0xFF10B981),
                       overlayShape: SliderComponentShape.noOverlay,
                     ),
@@ -1408,7 +1699,12 @@ class _DjStudioWorkstationViewState extends State<DjStudioWorkstationView> {
                 const SizedBox(width: 6),
                 Text(
                   '${(vm.masterVolume * 100).toInt()}%',
-                  style: const TextStyle(color: Colors.white60, fontSize: 9, fontFamily: 'monospace', fontWeight: FontWeight.bold),
+                  style: const TextStyle(
+                    color: Colors.white60,
+                    fontSize: 9,
+                    fontFamily: 'monospace',
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
               ],
             ),
@@ -1429,9 +1725,30 @@ class _DjStudioWorkstationViewState extends State<DjStudioWorkstationView> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: const [
-                    Text('A', style: TextStyle(color: Color(0xFF00E5FF), fontSize: 10, fontWeight: FontWeight.bold)),
-                    Text('CROSSFADER', style: TextStyle(color: Colors.white38, fontSize: 8.5, letterSpacing: 0.8)),
-                    Text('B', style: TextStyle(color: Color(0xFFFF4081), fontSize: 10, fontWeight: FontWeight.bold)),
+                    Text(
+                      'A',
+                      style: TextStyle(
+                        color: Color(0xFF00E5FF),
+                        fontSize: 10,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    Text(
+                      'CROSSFADER',
+                      style: TextStyle(
+                        color: Colors.white38,
+                        fontSize: 8.5,
+                        letterSpacing: 0.8,
+                      ),
+                    ),
+                    Text(
+                      'B',
+                      style: TextStyle(
+                        color: Color(0xFFFF4081),
+                        fontSize: 10,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
                   ],
                 ),
                 SliderTheme(
@@ -1439,7 +1756,9 @@ class _DjStudioWorkstationViewState extends State<DjStudioWorkstationView> {
                     trackHeight: 3,
                     activeTrackColor: Colors.white30,
                     inactiveTrackColor: Colors.white12,
-                    thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 8),
+                    thumbShape: const RoundSliderThumbShape(
+                      enabledThumbRadius: 8,
+                    ),
                     thumbColor: Colors.white,
                   ),
                   child: Slider(
@@ -1485,13 +1804,20 @@ class _DjStudioWorkstationViewState extends State<DjStudioWorkstationView> {
     );
   }
 
-  Widget _buildPerformanceStemsAndSampler(BuildContext context, DjConsoleViewModel vm, dynamic tokens) {
+  Widget _buildPerformanceStemsAndSampler(
+    BuildContext context,
+    DjConsoleViewModel vm,
+    StudioDesignTokens tokens,
+  ) {
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: const Color(0xFF10121A),
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: tokens.borderHairline, width: tokens.borderWidth),
+        border: Border.all(
+          color: tokens.borderHairline,
+          width: tokens.borderWidth,
+        ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1515,22 +1841,40 @@ class _DjStudioWorkstationViewState extends State<DjStudioWorkstationView> {
               const SizedBox(width: 8),
               // Smart Automix Button
               ElevatedButton.icon(
-                icon: Icon(Icons.swap_horiz, size: 14, color: vm.automix.isActive ? Colors.black : Colors.white),
+                icon: Icon(
+                  Icons.swap_horiz,
+                  size: 14,
+                  color: vm.automix.isActive ? Colors.black : Colors.white,
+                ),
                 label: Text(
-                  vm.automix.isActive ? 'AUTOMIX: EN CURSO' : 'SMART AUTOMIX (BASS-SWAP)',
-                  style: const TextStyle(fontSize: 9.5, fontWeight: FontWeight.bold),
+                  vm.automix.isActive
+                      ? 'AUTOMIX: EN CURSO'
+                      : 'SMART AUTOMIX (BASS-SWAP)',
+                  style: const TextStyle(
+                    fontSize: 9.5,
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: vm.automix.isActive ? const Color(0xFF10B981) : const Color(0xFF2563EB),
-                  foregroundColor: vm.automix.isActive ? Colors.black : Colors.white,
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  backgroundColor: vm.automix.isActive
+                      ? const Color(0xFF10B981)
+                      : const Color(0xFF2563EB),
+                  foregroundColor: vm.automix.isActive
+                      ? Colors.black
+                      : Colors.white,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 6,
+                  ),
                   minimumSize: Size.zero,
                 ),
                 onPressed: () {
                   if (vm.automix.isActive) {
                     vm.cancelSmartAutomix();
                   } else {
-                    final dir = vm.crossfader.position <= 0.0 ? AutomixDirection.deckAToDeckB : AutomixDirection.deckBToDeckA;
+                    final dir = vm.crossfader.position <= 0.0
+                        ? AutomixDirection.deckAToDeckB
+                        : AutomixDirection.deckBToDeckA;
                     vm.startSmartAutomix(dir);
                   }
                 },
@@ -1543,11 +1887,23 @@ class _DjStudioWorkstationViewState extends State<DjStudioWorkstationView> {
           Row(
             children: [
               Expanded(
-                child: _buildStemStrip('DECK A', 'A', vm.deckA.stems, vm, const Color(0xFF00E5FF)),
+                child: _buildStemStrip(
+                  'DECK A',
+                  'A',
+                  vm.deckA.stems,
+                  vm,
+                  const Color(0xFF00E5FF),
+                ),
               ),
               const SizedBox(width: 12),
               Expanded(
-                child: _buildStemStrip('DECK B', 'B', vm.deckB.stems, vm, const Color(0xFFFF4081)),
+                child: _buildStemStrip(
+                  'DECK B',
+                  'B',
+                  vm.deckB.stems,
+                  vm,
+                  const Color(0xFFFF4081),
+                ),
               ),
             ],
           ),
@@ -1556,7 +1912,11 @@ class _DjStudioWorkstationViewState extends State<DjStudioWorkstationView> {
           // 8 Performance Sampler Pads
           Text(
             'BANCO DE SAMPLER TÁCTIL (ONE-SHOTS DE CLUB)',
-            style: TextStyle(color: tokens.textMuted, fontSize: 9.5, fontWeight: FontWeight.bold),
+            style: TextStyle(
+              color: tokens.textMuted,
+              fontSize: 9.5,
+              fontWeight: FontWeight.bold,
+            ),
           ),
           const SizedBox(height: 6),
           Row(
@@ -1568,14 +1928,20 @@ class _DjStudioWorkstationViewState extends State<DjStudioWorkstationView> {
                     style: ElevatedButton.styleFrom(
                       backgroundColor: const Color(0xFF1E2230),
                       foregroundColor: const Color(0xFF38BDF8),
-                      side: const BorderSide(color: Color(0xFF38BDF8), width: 0.5),
+                      side: const BorderSide(
+                        color: Color(0xFF38BDF8),
+                        width: 0.5,
+                      ),
                       padding: const EdgeInsets.symmetric(vertical: 8),
                       minimumSize: Size.zero,
                     ),
                     onPressed: () => vm.triggerSamplerPad(pad),
                     child: Text(
                       pad.label.toUpperCase(),
-                      style: const TextStyle(fontSize: 8.5, fontWeight: FontWeight.bold),
+                      style: const TextStyle(
+                        fontSize: 8.5,
+                        fontWeight: FontWeight.bold,
+                      ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
@@ -1589,7 +1955,13 @@ class _DjStudioWorkstationViewState extends State<DjStudioWorkstationView> {
     );
   }
 
-  Widget _buildStemStrip(String title, String deckId, DjStemIsolationEntity stems, DjConsoleViewModel vm, Color accentColor) {
+  Widget _buildStemStrip(
+    String title,
+    String deckId,
+    DjStemIsolationEntity stems,
+    DjConsoleViewModel vm,
+    Color accentColor,
+  ) {
     return Container(
       padding: const EdgeInsets.all(8),
       decoration: BoxDecoration(
@@ -1602,15 +1974,36 @@ class _DjStudioWorkstationViewState extends State<DjStudioWorkstationView> {
         children: [
           Text(
             title,
-            style: TextStyle(color: accentColor, fontSize: 9.5, fontWeight: FontWeight.bold, fontFamily: 'monospace'),
+            style: TextStyle(
+              color: accentColor,
+              fontSize: 9.5,
+              fontWeight: FontWeight.bold,
+              fontFamily: 'monospace',
+            ),
           ),
           const SizedBox(height: 6),
           Row(
             children: [
-              _buildStemChip('VOCAL', !stems.isVocalMuted, () => vm.toggleStem(deckId, DjStemType.vocals)),
-              _buildStemChip('MELODY', !stems.isMelodyMuted, () => vm.toggleStem(deckId, DjStemType.melody)),
-              _buildStemChip('BASS', !stems.isBassMuted, () => vm.toggleStem(deckId, DjStemType.bass)),
-              _buildStemChip('DRUMS', !stems.isDrumsMuted, () => vm.toggleStem(deckId, DjStemType.drums)),
+              _buildStemChip(
+                'VOCAL',
+                !stems.isVocalMuted,
+                () => vm.toggleStem(deckId, DjStemType.vocals),
+              ),
+              _buildStemChip(
+                'MELODY',
+                !stems.isMelodyMuted,
+                () => vm.toggleStem(deckId, DjStemType.melody),
+              ),
+              _buildStemChip(
+                'BASS',
+                !stems.isBassMuted,
+                () => vm.toggleStem(deckId, DjStemType.bass),
+              ),
+              _buildStemChip(
+                'DRUMS',
+                !stems.isDrumsMuted,
+                () => vm.toggleStem(deckId, DjStemType.drums),
+              ),
             ],
           ),
           const SizedBox(height: 6),
@@ -1619,7 +2012,11 @@ class _DjStudioWorkstationViewState extends State<DjStudioWorkstationView> {
               _buildCompactActionChip(
                 chipKey: Key('dj_stem_preset_acapella_$deckId'),
                 label: 'Acapella',
-                isActive: !stems.isVocalMuted && stems.isDrumsMuted && stems.isBassMuted && stems.isMelodyMuted,
+                isActive:
+                    !stems.isVocalMuted &&
+                    stems.isDrumsMuted &&
+                    stems.isBassMuted &&
+                    stems.isMelodyMuted,
                 activeColor: accentColor,
                 onTap: () => vm.applyStemPreset(deckId, 'acapella'),
               ),
@@ -1627,7 +2024,11 @@ class _DjStudioWorkstationViewState extends State<DjStudioWorkstationView> {
               _buildCompactActionChip(
                 chipKey: Key('dj_stem_preset_instrumental_$deckId'),
                 label: 'Instrumental',
-                isActive: stems.isVocalMuted && !stems.isDrumsMuted && !stems.isBassMuted && !stems.isMelodyMuted,
+                isActive:
+                    stems.isVocalMuted &&
+                    !stems.isDrumsMuted &&
+                    !stems.isBassMuted &&
+                    !stems.isMelodyMuted,
                 activeColor: accentColor,
                 onTap: () => vm.applyStemPreset(deckId, 'instrumental'),
               ),
@@ -1635,7 +2036,11 @@ class _DjStudioWorkstationViewState extends State<DjStudioWorkstationView> {
               _buildCompactActionChip(
                 chipKey: Key('dj_stem_preset_all_$deckId'),
                 label: 'Todos',
-                isActive: !stems.isVocalMuted && !stems.isDrumsMuted && !stems.isBassMuted && !stems.isMelodyMuted,
+                isActive:
+                    !stems.isVocalMuted &&
+                    !stems.isDrumsMuted &&
+                    !stems.isBassMuted &&
+                    !stems.isMelodyMuted,
                 activeColor: accentColor,
                 onTap: () => vm.applyStemPreset(deckId, 'all'),
               ),
@@ -1661,11 +2066,11 @@ class _DjStudioWorkstationViewState extends State<DjStudioWorkstationView> {
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
           decoration: BoxDecoration(
-            color: isActive ? activeColor.withValues(alpha: 0.22) : Colors.white.withValues(alpha: 0.04),
+            color: isActive
+                ? activeColor.withValues(alpha: 0.22)
+                : Colors.white.withValues(alpha: 0.04),
             borderRadius: BorderRadius.circular(4),
-            border: Border.all(
-              color: isActive ? activeColor : Colors.white12,
-            ),
+            border: Border.all(color: isActive ? activeColor : Colors.white12),
           ),
           alignment: Alignment.center,
           child: Text(
@@ -1693,7 +2098,9 @@ class _DjStudioWorkstationViewState extends State<DjStudioWorkstationView> {
           child: Container(
             padding: const EdgeInsets.symmetric(vertical: 4),
             decoration: BoxDecoration(
-              color: isActive ? const Color(0xFF10B981).withValues(alpha: 0.25) : Colors.white.withValues(alpha: 0.04),
+              color: isActive
+                  ? const Color(0xFF10B981).withValues(alpha: 0.25)
+                  : Colors.white.withValues(alpha: 0.04),
               borderRadius: BorderRadius.circular(4),
               border: Border.all(
                 color: isActive ? const Color(0xFF10B981) : Colors.white12,

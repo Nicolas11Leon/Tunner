@@ -20,7 +20,7 @@ class _FakePitchService extends IPitchDetectorService {
 
 class _FakeMetroService implements IMetronomeService {
   @override
-  Function(int currentSubTick)? onSubTick;
+  void Function(int currentSubTick)? onSubTick;
   @override
   Future<void> start(int bpm, {int ticksPerMeasure = 16}) async {}
   @override
@@ -60,7 +60,9 @@ void main() {
       );
     }
 
-    testWidgets('Renders VocalAutoTuneModal elements correctly', (tester) async {
+    testWidgets('Renders VocalAutoTuneModal elements correctly', (
+      tester,
+    ) async {
       tester.view.physicalSize = const Size(1080, 2400);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(() => tester.view.resetPhysicalSize());
@@ -77,7 +79,9 @@ void main() {
       expect(find.byKey(const Key('correction_amount_slider')), findsOneWidget);
     });
 
-    testWidgets('Tapping master switch toggles isAutoTuneActive', (tester) async {
+    testWidgets('Tapping master switch toggles isAutoTuneActive', (
+      tester,
+    ) async {
       await tester.pumpWidget(createTestApp(const VocalAutoTuneModal()));
       await tester.pump(const Duration(milliseconds: 100));
 
@@ -95,7 +99,9 @@ void main() {
       expect(viewModel.isAutoTuneActive, isFalse);
     });
 
-    testWidgets('Tapping Hard Tune preset activates 0 ms retune speed', (tester) async {
+    testWidgets('Tapping Hard Tune preset activates 0 ms retune speed', (
+      tester,
+    ) async {
       await tester.pumpWidget(createTestApp(const VocalAutoTuneModal()));
       await tester.pump(const Duration(milliseconds: 100));
 
@@ -107,7 +113,9 @@ void main() {
       expect(viewModel.autoTuneConfig.correctionAmount, equals(1.0));
     });
 
-    testWidgets('Tapping scale root chip updates scaleRoot to Re (D)', (tester) async {
+    testWidgets('Tapping scale root chip updates scaleRoot to Re (D)', (
+      tester,
+    ) async {
       await tester.pumpWidget(createTestApp(const VocalAutoTuneModal()));
       await tester.pump(const Duration(milliseconds: 100));
 
@@ -119,7 +127,9 @@ void main() {
       expect(viewModel.autoTuneConfig.rootNoteDisplayName, contains('Re'));
     });
 
-    testWidgets('Post-production: Afinar button creates an autotuned take', (tester) async {
+    testWidgets('Post-production: Afinar button creates an autotuned take', (
+      tester,
+    ) async {
       tester.view.physicalSize = const Size(1080, 2400);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(() => tester.view.resetPhysicalSize());
@@ -132,12 +142,19 @@ void main() {
         duration: const Duration(seconds: 5),
         filePath: '/tmp/take1.wav',
         pitchTrack: const [
-          TimedPitchSample(timeMs: 0, frequencyHz: 445.0, centsDeviation: 19.5, targetNoteName: 'La4'),
+          TimedPitchSample(
+            timeMs: 0,
+            frequencyHz: 445.0,
+            centsDeviation: 19.5,
+            targetNoteName: 'La4',
+          ),
         ],
       );
 
       viewModel.addPracticeTake(take);
-      viewModel.updateAutoTuneConfig(const AutoTuneConfigEntity(isEnabled: true));
+      viewModel.updateAutoTuneConfig(
+        const AutoTuneConfigEntity(isEnabled: true),
+      );
 
       await tester.pumpWidget(createTestApp(const VocalAutoTuneModal()));
       await tester.pump(const Duration(milliseconds: 100));
@@ -149,76 +166,87 @@ void main() {
       expect(afinarBtn, findsOneWidget);
 
       await tester.tap(afinarBtn);
-      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 150)));
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 150)),
+      );
       await tester.pump(const Duration(milliseconds: 100));
 
-      expect(viewModel.multiTrackSession.takes.length, equals(initialTakeCount + 1));
+      expect(
+        viewModel.multiTrackSession.takes.length,
+        equals(initialTakeCount + 1),
+      );
       final tunedTake = viewModel.multiTrackSession.takes.last;
       expect(tunedTake.name, contains('AutoTuned'));
     });
 
-    testWidgets('ProductionAcousticLabWorkspaceView contains lab_vocal_autotune_card and opens modal', (tester) async {
-      tester.view.physicalSize = const Size(1080, 2400);
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(() => tester.view.resetPhysicalSize());
+    testWidgets(
+      'ProductionAcousticLabWorkspaceView contains lab_vocal_autotune_card and opens modal',
+      (tester) async {
+        tester.view.physicalSize = const Size(1080, 2400);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() => tester.view.resetPhysicalSize());
 
-      await tester.pumpWidget(
-        MaterialApp(
-          home: Scaffold(
-            body: ChangeNotifierProvider<TunerViewModel>.value(
-              value: viewModel,
-              child: SingleChildScrollView(
-                child: ProductionAcousticLabWorkspaceView(
-                  viewModel: viewModel,
-                  palette: TunnerThemePalette.obsidianStudio,
-                  onOpenMixerModal: () {},
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: ChangeNotifierProvider<TunerViewModel>.value(
+                value: viewModel,
+                child: SingleChildScrollView(
+                  child: ProductionAcousticLabWorkspaceView(
+                    viewModel: viewModel,
+                    palette: TunnerThemePalette.obsidianStudio,
+                    onOpenMixerModal: () {},
+                  ),
                 ),
               ),
             ),
           ),
-        ),
-      );
-      await tester.pump(const Duration(milliseconds: 100));
+        );
+        await tester.pump(const Duration(milliseconds: 100));
 
-      final cardFinder = find.byKey(const Key('lab_vocal_autotune_card'));
-      expect(cardFinder, findsOneWidget);
+        final cardFinder = find.byKey(const Key('lab_vocal_autotune_card'));
+        expect(cardFinder, findsOneWidget);
 
-      await tester.tap(cardFinder);
-      await tester.pump(const Duration(milliseconds: 200));
+        await tester.tap(cardFinder);
+        await tester.pump(const Duration(milliseconds: 200));
 
-      expect(find.byKey(const Key('vocal_autotune_modal')), findsOneWidget);
-    });
+        expect(find.byKey(const Key('vocal_autotune_modal')), findsOneWidget);
+      },
+    );
 
-    testWidgets('LearningPracticeWorkspaceView contains open_vocal_autotune_chip and opens modal', (tester) async {
-      tester.view.physicalSize = const Size(1080, 2400);
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(() => tester.view.resetPhysicalSize());
+    testWidgets(
+      'LearningPracticeWorkspaceView contains open_vocal_autotune_chip and opens modal',
+      (tester) async {
+        tester.view.physicalSize = const Size(1080, 2400);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() => tester.view.resetPhysicalSize());
 
-      await tester.pumpWidget(
-        MaterialApp(
-          home: Scaffold(
-            body: ChangeNotifierProvider<TunerViewModel>.value(
-              value: viewModel,
-              child: SingleChildScrollView(
-                child: LearningPracticeWorkspaceView(
-                  viewModel: viewModel,
-                  palette: TunnerThemePalette.obsidianStudio,
-                  onOpenInstrumentModal: () {},
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: ChangeNotifierProvider<TunerViewModel>.value(
+                value: viewModel,
+                child: SingleChildScrollView(
+                  child: LearningPracticeWorkspaceView(
+                    viewModel: viewModel,
+                    palette: TunnerThemePalette.obsidianStudio,
+                    onOpenInstrumentModal: () {},
+                  ),
                 ),
               ),
             ),
           ),
-        ),
-      );
-      await tester.pump(const Duration(milliseconds: 100));
+        );
+        await tester.pump(const Duration(milliseconds: 100));
 
-      final chipFinder = find.byKey(const Key('open_vocal_autotune_chip'));
-      expect(chipFinder, findsOneWidget);
+        final chipFinder = find.byKey(const Key('open_vocal_autotune_chip'));
+        expect(chipFinder, findsOneWidget);
 
-      await tester.tap(chipFinder);
-      await tester.pump(const Duration(milliseconds: 200));
+        await tester.tap(chipFinder);
+        await tester.pump(const Duration(milliseconds: 200));
 
-      expect(find.byKey(const Key('vocal_autotune_modal')), findsOneWidget);
-    });
+        expect(find.byKey(const Key('vocal_autotune_modal')), findsOneWidget);
+      },
+    );
   });
 }

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
@@ -6,7 +7,8 @@ import '../../../core/logging/infrastructure/studio_debug_logger.dart';
 import '../../tuner_viewmodel.dart';
 
 /// Callback para seleccionar un archivo local de forma desacoplada y testeable.
-typedef FilePickerCallback = Future<({Uint8List bytes, String fileName})?> Function();
+typedef FilePickerCallback =
+    Future<({Uint8List bytes, String fileName})?> Function();
 
 /// Vista de pestaña para la importación universal de partituras MusicXML y archivos MIDI.
 class ScoreImportTabView extends StatefulWidget {
@@ -45,7 +47,10 @@ class ScoreImportTabView extends StatefulWidget {
       if (picked == null || picked.bytes == null) return null;
       return (bytes: picked.bytes!, fileName: picked.name);
     } catch (e) {
-      StudioDebugLogger.instance.warning('ScoreImportTabView', 'Error en defaultNativeFilePicker: $e');
+      StudioDebugLogger.instance.warning(
+        'ScoreImportTabView',
+        'Error en defaultNativeFilePicker: $e',
+      );
       return null;
     }
   }
@@ -61,7 +66,8 @@ class _ScoreImportTabViewState extends State<ScoreImportTabView> {
   bool _isError = false;
 
   // Ejemplos canónicos offline para prueba inmediata
-  static const String _odeToJoyMusicXmlSample = '''<?xml version="1.0" encoding="UTF-8"?>
+  static const String _odeToJoyMusicXmlSample =
+      '''<?xml version="1.0" encoding="UTF-8"?>
 <score-partwise version="3.1">
   <work><work-title>Himno a la Alegría (MusicXML)</work-title></work>
   <identification><creator type="composer">L. v. Beethoven</creator></identification>
@@ -114,7 +120,10 @@ class _ScoreImportTabViewState extends State<ScoreImportTabView> {
     });
 
     try {
-      final result = await widget.viewModel.importScoreFromBytes(bytes, fileName);
+      final result = await widget.viewModel.importScoreFromBytes(
+        bytes,
+        fileName,
+      );
       if (!mounted) return;
 
       if (result != null) {
@@ -132,14 +141,18 @@ class _ScoreImportTabViewState extends State<ScoreImportTabView> {
             backgroundColor: widget.viewModel.currentPalette.primaryAccent,
             content: Text(
               "Partitura '${result.package.title}' cargada en el pentagrama.",
-              style: const TextStyle(color: Colors.black, fontWeight: FontWeight.bold),
+              style: const TextStyle(
+                color: Colors.black,
+                fontWeight: FontWeight.bold,
+              ),
             ),
           ),
         );
       } else {
         setState(() {
           _isProcessing = false;
-          _statusMessage = "No fue posible decodificar el archivo. Formato no compatible.";
+          _statusMessage =
+              "No fue posible decodificar el archivo. Formato no compatible.";
           _isError = true;
         });
       }
@@ -155,7 +168,7 @@ class _ScoreImportTabViewState extends State<ScoreImportTabView> {
 
   void _loadSampleMusicXml() {
     final bytes = Uint8List.fromList(utf8.encode(_odeToJoyMusicXmlSample));
-    _processBytes(bytes, "himno_alegria.musicxml");
+    unawaited(_processBytes(bytes, "himno_alegria.musicxml"));
   }
 
   void _loadSampleMidi() {
@@ -165,9 +178,9 @@ class _ScoreImportTabViewState extends State<ScoreImportTabView> {
     final header = [
       0x4D, 0x54, 0x68, 0x64, // MThd
       0x00, 0x00, 0x00, 0x06, // length 6
-      0x00, 0x00,             // format 0
-      0x00, 0x01,             // 1 track
-      0x01, 0xE0,             // 480 PPQ
+      0x00, 0x00, // format 0
+      0x00, 0x01, // 1 track
+      0x01, 0xE0, // 480 PPQ
     ];
 
     final trackEvents = [
@@ -196,8 +209,12 @@ class _ScoreImportTabViewState extends State<ScoreImportTabView> {
       trackLen & 0xFF,
     ];
 
-    final midiBytes = Uint8List.fromList([...header, ...trackHeader, ...trackEvents]);
-    _processBytes(midiBytes, "arpegio_estudio.mid");
+    final midiBytes = Uint8List.fromList([
+      ...header,
+      ...trackHeader,
+      ...trackEvents,
+    ]);
+    unawaited(_processBytes(midiBytes, "arpegio_estudio.mid"));
   }
 
   void _loadSampleAbc() {
@@ -210,7 +227,7 @@ Q: 1/4=100
 K: C
 A c d e | d B G A | c A A ^G | B ^G E2 |]''';
     final bytes = Uint8List.fromList(utf8.encode(abcSample));
-    _processBytes(bytes, "greensleeves.abc");
+    unawaited(_processBytes(bytes, "greensleeves.abc"));
   }
 
   void _loadSamplePdf() {
@@ -231,7 +248,8 @@ A c d e | d B G A | c A A ^G | B ^G E2 |]''';
     final streamBytes = utf8.encode(pdfStream);
     final streamLen = streamBytes.length;
 
-    final pdfContent = '''%PDF-1.4
+    final pdfContent =
+        '''%PDF-1.4
 1 0 obj
 << /Type /Catalog /Pages 2 0 R >>
 endobj
@@ -261,7 +279,7 @@ startxref
 %%EOF''';
 
     final bytes = Uint8List.fromList(utf8.encode(pdfContent));
-    _processBytes(bytes, "estudio_pentagrama.pdf");
+    unawaited(_processBytes(bytes, "estudio_pentagrama.pdf"));
   }
 
   @override
@@ -282,7 +300,11 @@ startxref
             ),
             child: Row(
               children: [
-                Icon(Icons.file_open_outlined, color: palette.primaryAccent, size: 28),
+                Icon(
+                  Icons.file_open_outlined,
+                  color: palette.primaryAccent,
+                  size: 28,
+                ),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(
@@ -299,7 +321,10 @@ startxref
                       const SizedBox(height: 2),
                       Text(
                         "Soporta MusicXML (.mxl, .musicxml), MIDI (.mid), ABC (.abc), PDF Vectorial (.pdf) y Transcripción de Audio WAV (.wav) offline.",
-                        style: TextStyle(color: palette.textMutedColor, fontSize: 11),
+                        style: TextStyle(
+                          color: palette.textMutedColor,
+                          fontSize: 11,
+                        ),
                       ),
                     ],
                   ),
@@ -321,13 +346,18 @@ startxref
               backgroundColor: palette.secondaryAccent,
               foregroundColor: Colors.black,
               padding: const EdgeInsets.symmetric(vertical: 14),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
             ),
             onPressed: _isProcessing
                 ? null
                 : () async {
-                    final picker = widget.filePicker ??
-                        () => ScoreImportTabView.defaultNativeFilePicker(widget.viewModel.platformFileGateway);
+                    final picker =
+                        widget.filePicker ??
+                        () => ScoreImportTabView.defaultNativeFilePicker(
+                          widget.viewModel.platformFileGateway,
+                        );
                     final picked = await picker();
                     if (picked != null) {
                       await _processBytes(picked.bytes, picked.fileName);
@@ -353,15 +383,24 @@ startxref
             children: [
               Expanded(
                 child: OutlinedButton.icon(
-                  icon: Icon(Icons.description, size: 16, color: palette.primaryAccent),
+                  icon: Icon(
+                    Icons.description,
+                    size: 16,
+                    color: palette.primaryAccent,
+                  ),
                   label: Text(
                     "Beethoven (MusicXML)",
                     style: TextStyle(color: palette.textColor, fontSize: 11),
                   ),
                   style: OutlinedButton.styleFrom(
                     side: BorderSide(color: palette.surfaceBorderColor),
-                    padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                    padding: const EdgeInsets.symmetric(
+                      vertical: 12,
+                      horizontal: 8,
+                    ),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
                   ),
                   onPressed: _isProcessing ? null : _loadSampleMusicXml,
                 ),
@@ -369,15 +408,24 @@ startxref
               const SizedBox(width: 8),
               Expanded(
                 child: OutlinedButton.icon(
-                  icon: Icon(Icons.piano, size: 16, color: palette.secondaryAccent),
+                  icon: Icon(
+                    Icons.piano,
+                    size: 16,
+                    color: palette.secondaryAccent,
+                  ),
                   label: Text(
                     "Arpegio (MIDI)",
                     style: TextStyle(color: palette.textColor, fontSize: 11),
                   ),
                   style: OutlinedButton.styleFrom(
                     side: BorderSide(color: palette.surfaceBorderColor),
-                    padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                    padding: const EdgeInsets.symmetric(
+                      vertical: 12,
+                      horizontal: 8,
+                    ),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
                   ),
                   onPressed: _isProcessing ? null : _loadSampleMidi,
                 ),
@@ -392,15 +440,24 @@ startxref
               Expanded(
                 child: OutlinedButton.icon(
                   key: const Key('load_sample_abc_btn'),
-                  icon: Icon(Icons.text_snippet_outlined, size: 16, color: palette.primaryAccent),
+                  icon: Icon(
+                    Icons.text_snippet_outlined,
+                    size: 16,
+                    color: palette.primaryAccent,
+                  ),
                   label: Text(
                     "Greensleeves (ABC)",
                     style: TextStyle(color: palette.textColor, fontSize: 11),
                   ),
                   style: OutlinedButton.styleFrom(
                     side: BorderSide(color: palette.surfaceBorderColor),
-                    padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                    padding: const EdgeInsets.symmetric(
+                      vertical: 12,
+                      horizontal: 8,
+                    ),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
                   ),
                   onPressed: _isProcessing ? null : _loadSampleAbc,
                 ),
@@ -409,15 +466,24 @@ startxref
               Expanded(
                 child: OutlinedButton.icon(
                   key: const Key('load_sample_pdf_btn'),
-                  icon: Icon(Icons.picture_as_pdf_outlined, size: 16, color: palette.secondaryAccent),
+                  icon: Icon(
+                    Icons.picture_as_pdf_outlined,
+                    size: 16,
+                    color: palette.secondaryAccent,
+                  ),
                   label: Text(
                     "Pentagrama (PDF)",
                     style: TextStyle(color: palette.textColor, fontSize: 11),
                   ),
                   style: OutlinedButton.styleFrom(
                     side: BorderSide(color: palette.surfaceBorderColor),
-                    padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                    padding: const EdgeInsets.symmetric(
+                      vertical: 12,
+                      horizontal: 8,
+                    ),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
                   ),
                   onPressed: _isProcessing ? null : _loadSamplePdf,
                 ),
@@ -449,7 +515,9 @@ startxref
             ),
             decoration: InputDecoration(
               hintText: "Pegue aquí el contenido <score-partwise>...",
-              hintStyle: TextStyle(color: palette.textMutedColor.withValues(alpha: 0.5)),
+              hintStyle: TextStyle(
+                color: palette.textMutedColor.withValues(alpha: 0.5),
+              ),
               filled: true,
               fillColor: palette.scaffoldBackground,
               border: OutlineInputBorder(
@@ -470,7 +538,9 @@ startxref
               backgroundColor: palette.primaryAccent,
               foregroundColor: Colors.black,
               padding: const EdgeInsets.symmetric(vertical: 14),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
             ),
             onPressed: _isProcessing
                 ? null
@@ -478,19 +548,25 @@ startxref
                     final text = _xmlTextController.text.trim();
                     if (text.isEmpty) {
                       setState(() {
-                        _statusMessage = "Por favor ingrese código XML o seleccione una muestra.";
+                        _statusMessage =
+                            "Por favor ingrese código XML o seleccione una muestra.";
                         _isError = true;
                       });
                       return;
                     }
                     final bytes = Uint8List.fromList(utf8.encode(text));
-                    _processBytes(bytes, "partitura_pegada.musicxml");
+                    unawaited(
+                      _processBytes(bytes, "partitura_pegada.musicxml"),
+                    );
                   },
             child: _isProcessing
                 ? const SizedBox(
                     width: 20,
                     height: 20,
-                    child: CircularProgressIndicator(strokeWidth: 2, color: Colors.black),
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: Colors.black,
+                    ),
                   )
                 : const Text(
                     "Decodificar y Montar en Pentagrama",
@@ -508,7 +584,9 @@ startxref
                     : palette.primaryAccent.withValues(alpha: 0.15),
                 borderRadius: BorderRadius.circular(8),
                 border: Border.all(
-                  color: _isError ? palette.errorPitchColor : palette.primaryAccent,
+                  color: _isError
+                      ? palette.errorPitchColor
+                      : palette.primaryAccent,
                 ),
               ),
               child: Text(

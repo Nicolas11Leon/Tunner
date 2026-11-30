@@ -21,7 +21,7 @@ class _MockPitchService extends IPitchDetectorService {
 
 class _MockMetroService implements IMetronomeService {
   @override
-  Function(int currentSubTick)? onSubTick;
+  void Function(int currentSubTick)? onSubTick;
 
   @override
   Future<void> start(int bpm, {int ticksPerMeasure = 16}) async {}
@@ -91,22 +91,25 @@ void main() {
       expect(viewModel.noteName, equals('--'));
     });
 
-    test('Allows legitimate musical pitch played through the metronome click', () {
-      // User is already playing A4 (440 Hz) before the metronome clicks
-      pitchService.onPitchDetected?.call(440.0);
-      expect(viewModel.frequency, equals(440.0));
-      expect(viewModel.noteName, equals('La4'));
+    test(
+      'Allows legitimate musical pitch played through the metronome click',
+      () {
+        // User is already playing A4 (440 Hz) before the metronome clicks
+        pitchService.onPitchDetected?.call(440.0);
+        expect(viewModel.frequency, equals(440.0));
+        expect(viewModel.noteName, equals('La4'));
 
-      // Metronome clicks on the beat
-      metroService.onSubTick?.call(0);
+        // Metronome clicks on the beat
+        metroService.onSubTick?.call(0);
 
-      // User continues playing A4 (440.5 Hz) during the click window
-      pitchService.onPitchDetected?.call(440.5);
+        // User continues playing A4 (440.5 Hz) during the click window
+        pitchService.onPitchDetected?.call(440.5);
 
-      // Sustained pitch must be smoothly accepted without interruption
-      expect(viewModel.frequency, equals(440.5));
-      expect(viewModel.noteName, equals('La4'));
-    });
+        // Sustained pitch must be smoothly accepted without interruption
+        expect(viewModel.frequency, equals(440.5));
+        expect(viewModel.noteName, equals('La4'));
+      },
+    );
 
     test('Allows new notes played after the click blanking window expires', () {
       // Simulate click

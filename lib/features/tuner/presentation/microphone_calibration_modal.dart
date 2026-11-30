@@ -1,7 +1,9 @@
+import 'dart:async';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../../tuner_viewmodel.dart';
 import '../domain/acoustic_rigor_profile.dart';
+import '../domain/microphone_calibration_models.dart';
 import 'acoustic_rigor_profile_ui_ext.dart';
 
 /// Modal interactivo para la calibración acústica, presets de rigurosidad por contexto
@@ -9,10 +11,7 @@ import 'acoustic_rigor_profile_ui_ext.dart';
 class MicrophoneCalibrationModal extends StatefulWidget {
   final TunerViewModel viewModel;
 
-  const MicrophoneCalibrationModal({
-    super.key,
-    required this.viewModel,
-  });
+  const MicrophoneCalibrationModal({super.key, required this.viewModel});
 
   static Future<void> show(BuildContext context, TunerViewModel viewModel) {
     return showModalBottomSheet(
@@ -27,14 +26,16 @@ class MicrophoneCalibrationModal extends StatefulWidget {
   }
 
   @override
-  State<MicrophoneCalibrationModal> createState() => _MicrophoneCalibrationModalState();
+  State<MicrophoneCalibrationModal> createState() =>
+      _MicrophoneCalibrationModalState();
 }
 
-class _MicrophoneCalibrationModalState extends State<MicrophoneCalibrationModal> {
+class _MicrophoneCalibrationModalState
+    extends State<MicrophoneCalibrationModal> {
   @override
   void initState() {
     super.initState();
-    widget.viewModel.refreshAudioDevices();
+    unawaited(widget.viewModel.refreshAudioDevices());
   }
 
   @override
@@ -50,7 +51,9 @@ class _MicrophoneCalibrationModalState extends State<MicrophoneCalibrationModal>
         final rms = viewModel.currentMicRmsLevel;
 
         // Conversión a escala logarítmica dBFS para el medidor VU (-60 dBFS a 0 dBFS)
-        final double dbfs = rms > 0.00001 ? (20.0 * (rms.clamp(0.00001, 1.0)).log10()) : -60.0;
+        final double dbfs = rms > 0.00001
+            ? (20.0 * (rms.clamp(0.00001, 1.0)).log10())
+            : -60.0;
         final double normalizedVu = ((dbfs + 60.0) / 60.0).clamp(0.0, 1.0);
 
         return Padding(
@@ -60,347 +63,435 @@ class _MicrophoneCalibrationModalState extends State<MicrophoneCalibrationModal>
             top: 20,
             bottom: MediaQuery.of(context).viewInsets.bottom + 24,
           ),
-      child: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Cabecera Principal
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                // Cabecera Principal
                 Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Container(
-                      padding: const EdgeInsets.all(8),
-                      decoration: BoxDecoration(
-                        color: palette.primaryAccent.withValues(alpha: 0.15),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Icon(Icons.mic_external_on, color: palette.primaryAccent, size: 24),
-                    ),
-                    const SizedBox(width: 12),
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                    Row(
                       children: [
-                        Text(
-                          'Entrada y Rigurosidad Acústica',
-                          style: TextStyle(
-                            color: palette.textColor,
-                            fontSize: 17,
-                            fontWeight: FontWeight.bold,
+                        Container(
+                          padding: const EdgeInsets.all(8),
+                          decoration: BoxDecoration(
+                            color: palette.primaryAccent.withValues(
+                              alpha: 0.15,
+                            ),
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Icon(
+                            Icons.mic_external_on,
+                            color: palette.primaryAccent,
+                            size: 24,
                           ),
                         ),
-                        Text(
-                          isAdvanced ? 'Modo Productor / Ajuste Manual' : 'Presets Inteligentes por Contexto',
-                          style: TextStyle(color: palette.textMutedColor, fontSize: 12),
+                        const SizedBox(width: 12),
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Entrada y Rigurosidad Acústica',
+                              style: TextStyle(
+                                color: palette.textColor,
+                                fontSize: 17,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                            Text(
+                              isAdvanced
+                                  ? 'Modo Productor / Ajuste Manual'
+                                  : 'Presets Inteligentes por Contexto',
+                              style: TextStyle(
+                                color: palette.textMutedColor,
+                                fontSize: 12,
+                              ),
+                            ),
+                          ],
                         ),
                       ],
                     ),
+                    IconButton(
+                      icon: Icon(Icons.close, color: palette.textMutedColor),
+                      onPressed: () => Navigator.of(context).pop(),
+                    ),
                   ],
                 ),
-                IconButton(
-                  icon: Icon(Icons.close, color: palette.textMutedColor),
-                  onPressed: () => Navigator.of(context).pop(),
-                ),
-              ],
-            ),
-            const SizedBox(height: 16),
+                const SizedBox(height: 16),
 
-            // Medidor VU de nivel de entrada en tiempo real
-            Container(
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                color: palette.scaffoldBackground,
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: palette.staffLinesColor.withValues(alpha: 0.4)),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                // Medidor VU de nivel de entrada en tiempo real
+                Container(
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: palette.scaffoldBackground,
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(
+                      color: palette.staffLinesColor.withValues(alpha: 0.4),
+                    ),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        'NIVEL DE ENTRADA (VU METER)',
-                        style: TextStyle(
-                          color: palette.primaryAccent,
-                          fontSize: 10,
-                          fontWeight: FontWeight.bold,
-                          letterSpacing: 1.1,
-                        ),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text(
+                            'NIVEL DE ENTRADA (VU METER)',
+                            style: TextStyle(
+                              color: palette.primaryAccent,
+                              fontSize: 10,
+                              fontWeight: FontWeight.bold,
+                              letterSpacing: 1.1,
+                            ),
+                          ),
+                          Text(
+                            '${dbfs.toStringAsFixed(1)} dBFS',
+                            style: TextStyle(
+                              color: dbfs > -3.0
+                                  ? Colors.redAccent
+                                  : palette.textColor,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                              fontFamily: 'monospace',
+                            ),
+                          ),
+                        ],
                       ),
+                      const SizedBox(height: 8),
+                      Stack(
+                        children: [
+                          Container(
+                            height: 12,
+                            decoration: BoxDecoration(
+                              color: Colors.white10,
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                          ),
+                          FractionallySizedBox(
+                            widthFactor: normalizedVu,
+                            child: Container(
+                              height: 12,
+                              decoration: BoxDecoration(
+                                gradient: LinearGradient(
+                                  colors: [
+                                    palette.primaryAccent,
+                                    palette.secondaryAccent,
+                                    if (normalizedVu > 0.85) Colors.redAccent,
+                                  ],
+                                ),
+                                borderRadius: BorderRadius.circular(6),
+                              ),
+                            ),
+                          ),
+                          // Marca visual del umbral Noise Gate
+                          Positioned(
+                            left:
+                                ((profile.noiseGateThreshold * 5.0).clamp(
+                                  0.0,
+                                  1.0,
+                                )) *
+                                250,
+                            top: 0,
+                            bottom: 0,
+                            child: Container(width: 2, color: Colors.white70),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 6),
                       Text(
-                        '${dbfs.toStringAsFixed(1)} dBFS',
+                        'La línea blanca indica el corte del Noise Gate. Tu sonido debe superarla para ser detectado.',
                         style: TextStyle(
-                          color: dbfs > -3.0 ? Colors.redAccent : palette.textColor,
-                          fontSize: 12,
-                          fontWeight: FontWeight.w700,
-                          fontFamily: 'monospace',
+                          color: palette.textMutedColor,
+                          fontSize: 11,
                         ),
                       ),
                     ],
                   ),
-                  const SizedBox(height: 8),
-                  Stack(
+                ),
+                const SizedBox(height: 16),
+
+                // Selector de Nivel de Experiencia: Presets Sencillos vs. Modo Avanzado
+                Container(
+                  decoration: BoxDecoration(
+                    color: palette.scaffoldBackground,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(
+                      color: palette.staffLinesColor.withValues(alpha: 0.3),
+                    ),
+                  ),
+                  child: Row(
                     children: [
-                      Container(
-                        height: 12,
-                        decoration: BoxDecoration(
-                          color: Colors.white10,
-                          borderRadius: BorderRadius.circular(6),
-                        ),
-                      ),
-                      FractionallySizedBox(
-                        widthFactor: normalizedVu,
-                        child: Container(
-                          height: 12,
-                          decoration: BoxDecoration(
-                            gradient: LinearGradient(
-                              colors: [
-                                palette.primaryAccent,
-                                palette.secondaryAccent,
-                                if (normalizedVu > 0.85) Colors.redAccent,
+                      Expanded(
+                        child: InkWell(
+                          key: const Key('mic_tab_simple_presets'),
+                          onTap: isAdvanced
+                              ? () =>
+                                    viewModel.toggleAcousticRigorAdvancedView()
+                              : null,
+                          borderRadius: BorderRadius.circular(12),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(vertical: 10),
+                            decoration: BoxDecoration(
+                              color: !isAdvanced
+                                  ? palette.primaryAccent.withValues(alpha: 0.2)
+                                  : Colors.transparent,
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Icon(
+                                  Icons.auto_awesome,
+                                  size: 16,
+                                  color: !isAdvanced
+                                      ? palette.primaryAccent
+                                      : palette.textMutedColor,
+                                ),
+                                const SizedBox(width: 6),
+                                Text(
+                                  'Presets Sencillos',
+                                  style: TextStyle(
+                                    color: !isAdvanced
+                                        ? palette.primaryAccent
+                                        : palette.textMutedColor,
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 13,
+                                  ),
+                                ),
                               ],
                             ),
-                            borderRadius: BorderRadius.circular(6),
                           ),
                         ),
                       ),
-                      // Marca visual del umbral Noise Gate
-                      Positioned(
-                        left: ((profile.noiseGateThreshold * 5.0).clamp(0.0, 1.0)) * 250,
-                        top: 0,
-                        bottom: 0,
-                        child: Container(
-                          width: 2,
-                          color: Colors.white70,
+                      Expanded(
+                        child: InkWell(
+                          key: const Key('mic_tab_advanced_controls'),
+                          onTap: !isAdvanced
+                              ? () =>
+                                    viewModel.toggleAcousticRigorAdvancedView()
+                              : null,
+                          borderRadius: BorderRadius.circular(12),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(vertical: 10),
+                            decoration: BoxDecoration(
+                              color: isAdvanced
+                                  ? palette.secondaryAccent.withValues(
+                                      alpha: 0.2,
+                                    )
+                                  : Colors.transparent,
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Icon(
+                                  Icons.tune,
+                                  size: 16,
+                                  color: isAdvanced
+                                      ? palette.secondaryAccent
+                                      : palette.textMutedColor,
+                                ),
+                                const SizedBox(width: 6),
+                                Text(
+                                  'Modo Avanzado / Pro',
+                                  style: TextStyle(
+                                    color: isAdvanced
+                                        ? palette.secondaryAccent
+                                        : palette.textMutedColor,
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 13,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
                         ),
                       ),
                     ],
                   ),
-                  const SizedBox(height: 6),
+                ),
+                const SizedBox(height: 16),
+
+                // Vista 1: Presets Sencillos ("Para Noobs" y Músicos Prácticos)
+                if (!isAdvanced) ...[
                   Text(
-                    'La línea blanca indica el corte del Noise Gate. Tu sonido debe superarla para ser detectado.',
-                    style: TextStyle(color: palette.textMutedColor, fontSize: 11),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 16),
-
-            // Selector de Nivel de Experiencia: Presets Sencillos vs. Modo Avanzado
-            Container(
-              decoration: BoxDecoration(
-                color: palette.scaffoldBackground,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: palette.staffLinesColor.withValues(alpha: 0.3)),
-              ),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: InkWell(
-                      key: const Key('mic_tab_simple_presets'),
-                      onTap: isAdvanced ? () => viewModel.toggleAcousticRigorAdvancedView() : null,
-                      borderRadius: BorderRadius.circular(12),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(vertical: 10),
-                        decoration: BoxDecoration(
-                          color: !isAdvanced
-                              ? palette.primaryAccent.withValues(alpha: 0.2)
-                              : Colors.transparent,
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Icon(
-                              Icons.auto_awesome,
-                              size: 16,
-                              color: !isAdvanced ? palette.primaryAccent : palette.textMutedColor,
-                            ),
-                            const SizedBox(width: 6),
-                            Text(
-                              'Presets Sencillos',
-                              style: TextStyle(
-                                color: !isAdvanced ? palette.primaryAccent : palette.textMutedColor,
-                                fontWeight: FontWeight.bold,
-                                fontSize: 13,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
+                    'Selecciona el contexto acústico actual:',
+                    style: TextStyle(
+                      color: palette.textColor,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
                     ),
-                  ),
-                  Expanded(
-                    child: InkWell(
-                      key: const Key('mic_tab_advanced_controls'),
-                      onTap: !isAdvanced ? () => viewModel.toggleAcousticRigorAdvancedView() : null,
-                      borderRadius: BorderRadius.circular(12),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(vertical: 10),
-                        decoration: BoxDecoration(
-                          color: isAdvanced
-                              ? palette.secondaryAccent.withValues(alpha: 0.2)
-                              : Colors.transparent,
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Icon(
-                              Icons.tune,
-                              size: 16,
-                              color: isAdvanced ? palette.secondaryAccent : palette.textMutedColor,
-                            ),
-                            const SizedBox(width: 6),
-                            Text(
-                              'Modo Avanzado / Pro',
-                              style: TextStyle(
-                                color: isAdvanced ? palette.secondaryAccent : palette.textMutedColor,
-                                fontWeight: FontWeight.bold,
-                                fontSize: 13,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 16),
-
-            // Vista 1: Presets Sencillos ("Para Noobs" y Músicos Prácticos)
-            if (!isAdvanced) ...[
-              Text(
-                'Selecciona el contexto acústico actual:',
-                style: TextStyle(color: palette.textColor, fontSize: 13, fontWeight: FontWeight.w600),
-              ),
-              const SizedBox(height: 10),
-              ...AcousticRigorPreset.values
-                  .where((p) => p != AcousticRigorPreset.custom)
-                  .map((preset) => _buildPresetCard(context, viewModel, preset, rigorProfile)),
-              const SizedBox(height: 12),
-            ],
-
-            // Vista 2: Controles Granulares para Productores y Técnicos
-            if (isAdvanced) ...[
-              _buildAdvancedControls(context, viewModel, profile, rigorProfile),
-              const SizedBox(height: 16),
-            ],
-
-            // Botón de Auto-Calibración de Ruido Ambiental (disponible en ambos modos)
-            Container(
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                color: palette.scaffoldBackground,
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: palette.staffLinesColor.withValues(alpha: 0.3)),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Icon(Icons.auto_fix_high, color: palette.secondaryAccent, size: 18),
-                      const SizedBox(width: 8),
-                      Text(
-                        'AUTO-CALIBRAR RUIDO DE LA HABITACIÓN',
-                        style: TextStyle(
-                          color: palette.secondaryAccent,
-                          fontSize: 11,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    'Permanece en silencio durante 1.5 segundos para ajustar automáticamente la compuerta acústica.',
-                    style: TextStyle(color: palette.textMutedColor, fontSize: 11),
                   ),
                   const SizedBox(height: 10),
-                  SizedBox(
-                    width: double.infinity,
-                    child: ElevatedButton.icon(
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: viewModel.isCalibratingNoiseFloor
-                            ? Colors.white12
-                            : palette.secondaryAccent,
-                        foregroundColor: Colors.black,
-                        padding: const EdgeInsets.symmetric(vertical: 10),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                  ...AcousticRigorPreset.values
+                      .where((p) => p != AcousticRigorPreset.custom)
+                      .map(
+                        (preset) => _buildPresetCard(
+                          context,
+                          viewModel,
+                          preset,
+                          rigorProfile,
+                        ),
                       ),
-                      onPressed: viewModel.isCalibratingNoiseFloor
-                          ? null
-                          : () async {
-                              await viewModel.calibrateAmbientNoiseFloor();
-                              if (mounted) setState(() {});
-                            },
-                      icon: viewModel.isCalibratingNoiseFloor
-                          ? const SizedBox(
-                              width: 14,
-                              height: 14,
-                              child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                  const SizedBox(height: 12),
+                ],
+
+                // Vista 2: Controles Granulares para Productores y Técnicos
+                if (isAdvanced) ...[
+                  _buildAdvancedControls(
+                    context,
+                    viewModel,
+                    profile,
+                    rigorProfile,
+                  ),
+                  const SizedBox(height: 16),
+                ],
+
+                // Botón de Auto-Calibración de Ruido Ambiental (disponible en ambos modos)
+                Container(
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: palette.scaffoldBackground,
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(
+                      color: palette.staffLinesColor.withValues(alpha: 0.3),
+                    ),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Icon(
+                            Icons.auto_fix_high,
+                            color: palette.secondaryAccent,
+                            size: 18,
+                          ),
+                          const SizedBox(width: 8),
+                          Text(
+                            'AUTO-CALIBRAR RUIDO DE LA HABITACIÓN',
+                            style: TextStyle(
+                              color: palette.secondaryAccent,
+                              fontSize: 11,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        'Permanece en silencio durante 1.5 segundos para ajustar automáticamente la compuerta acústica.',
+                        style: TextStyle(
+                          color: palette.textMutedColor,
+                          fontSize: 11,
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      SizedBox(
+                        width: double.infinity,
+                        child: ElevatedButton.icon(
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: viewModel.isCalibratingNoiseFloor
+                                ? Colors.white12
+                                : palette.secondaryAccent,
+                            foregroundColor: Colors.black,
+                            padding: const EdgeInsets.symmetric(vertical: 10),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                          ),
+                          onPressed: viewModel.isCalibratingNoiseFloor
+                              ? null
+                              : () async {
+                                  await viewModel.calibrateAmbientNoiseFloor();
+                                  if (mounted) setState(() {});
+                                },
+                          icon: viewModel.isCalibratingNoiseFloor
+                              ? const SizedBox(
+                                  width: 14,
+                                  height: 14,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: Colors.white,
+                                  ),
+                                )
+                              : const Icon(Icons.graphic_eq, size: 16),
+                          label: Text(
+                            viewModel.isCalibratingNoiseFloor
+                                ? 'Midiendo ruido de sala...'
+                                : 'Calibrar Silencio de Sala',
+                            style: const TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 12,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 14),
+
+                // Selector de dispositivo de entrada físico si hay más de 1
+                if (viewModel.availableAudioDevices.isNotEmpty) ...[
+                  Text(
+                    'Dispositivo de Entrada Físico:',
+                    style: TextStyle(
+                      color: palette.textColor,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 14),
+                    decoration: BoxDecoration(
+                      color: palette.scaffoldBackground,
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(
+                        color: palette.staffLinesColor.withValues(alpha: 0.3),
+                      ),
+                    ),
+                    child: DropdownButtonHideUnderline(
+                      child: DropdownButton<String>(
+                        isExpanded: true,
+                        dropdownColor: palette.cardBackground,
+                        value:
+                            viewModel.availableAudioDevices.contains(
+                              profile.deviceId,
                             )
-                          : const Icon(Icons.graphic_eq, size: 16),
-                      label: Text(
-                        viewModel.isCalibratingNoiseFloor
-                            ? 'Midiendo ruido de sala...'
-                            : 'Calibrar Silencio de Sala',
-                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
+                            ? profile.deviceId
+                            : viewModel.availableAudioDevices.first,
+                        items: viewModel.availableAudioDevices.map((dev) {
+                          return DropdownMenuItem<String>(
+                            value: dev,
+                            child: Text(
+                              dev,
+                              style: TextStyle(
+                                color: palette.textColor,
+                                fontSize: 12,
+                              ),
+                            ),
+                          );
+                        }).toList(),
+                        onChanged: (val) {
+                          if (val != null) {
+                            unawaited(viewModel.selectAudioDevice(val));
+                          }
+                        },
                       ),
                     ),
                   ),
                 ],
-              ),
+                const SizedBox(height: 12),
+              ],
             ),
-            const SizedBox(height: 14),
-
-            // Selector de dispositivo de entrada físico si hay más de 1
-            if (viewModel.availableAudioDevices.isNotEmpty) ...[
-              Text(
-                'Dispositivo de Entrada Físico:',
-                style: TextStyle(color: palette.textColor, fontSize: 12, fontWeight: FontWeight.w600),
-              ),
-              const SizedBox(height: 6),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 14),
-                decoration: BoxDecoration(
-                  color: palette.scaffoldBackground,
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: palette.staffLinesColor.withValues(alpha: 0.3)),
-                ),
-                child: DropdownButtonHideUnderline(
-                  child: DropdownButton<String>(
-                    isExpanded: true,
-                    dropdownColor: palette.cardBackground,
-                    value: viewModel.availableAudioDevices.contains(profile.deviceId)
-                        ? profile.deviceId
-                        : viewModel.availableAudioDevices.first,
-                    items: viewModel.availableAudioDevices.map((dev) {
-                      return DropdownMenuItem<String>(
-                        value: dev,
-                        child: Text(dev, style: TextStyle(color: palette.textColor, fontSize: 12)),
-                      );
-                    }).toList(),
-                    onChanged: (val) {
-                      if (val != null) viewModel.selectAudioDevice(val);
-                    },
-                  ),
-                ),
-              ),
-            ],
-            const SizedBox(height: 12),
-          ],
-        ),
-      ),
+          ),
+        );
+      },
     );
-  },
-);
   }
 
   /// Construye una tarjeta táctil para cada preset acústico simple.
@@ -448,7 +539,9 @@ class _MicrophoneCalibrationModalState extends State<MicrophoneCalibrationModal>
                 child: Icon(
                   preset.icon,
                   size: 20,
-                  color: isSelected ? palette.primaryAccent : palette.textMutedColor,
+                  color: isSelected
+                      ? palette.primaryAccent
+                      : palette.textMutedColor,
                 ),
               ),
               const SizedBox(width: 12),
@@ -461,7 +554,9 @@ class _MicrophoneCalibrationModalState extends State<MicrophoneCalibrationModal>
                         Text(
                           preset.displayName,
                           style: TextStyle(
-                            color: isSelected ? palette.primaryAccent : palette.textColor,
+                            color: isSelected
+                                ? palette.primaryAccent
+                                : palette.textColor,
                             fontWeight: FontWeight.bold,
                             fontSize: 13,
                           ),
@@ -469,14 +564,21 @@ class _MicrophoneCalibrationModalState extends State<MicrophoneCalibrationModal>
                         if (isSelected) ...[
                           const SizedBox(width: 6),
                           Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 6,
+                              vertical: 2,
+                            ),
                             decoration: BoxDecoration(
                               color: palette.primaryAccent,
                               borderRadius: BorderRadius.circular(6),
                             ),
                             child: const Text(
                               'ACTIVO',
-                              style: TextStyle(color: Colors.black, fontSize: 9, fontWeight: FontWeight.w900),
+                              style: TextStyle(
+                                color: Colors.black,
+                                fontSize: 9,
+                                fontWeight: FontWeight.w900,
+                              ),
                             ),
                           ),
                         ],
@@ -485,7 +587,10 @@ class _MicrophoneCalibrationModalState extends State<MicrophoneCalibrationModal>
                     const SizedBox(height: 2),
                     Text(
                       preset.subtitle,
-                      style: TextStyle(color: palette.textMutedColor, fontSize: 11),
+                      style: TextStyle(
+                        color: palette.textMutedColor,
+                        fontSize: 11,
+                      ),
                     ),
                   ],
                 ),
@@ -493,7 +598,9 @@ class _MicrophoneCalibrationModalState extends State<MicrophoneCalibrationModal>
               Icon(
                 isSelected ? Icons.check_circle : Icons.radio_button_unchecked,
                 size: 20,
-                color: isSelected ? palette.primaryAccent : palette.textMutedColor,
+                color: isSelected
+                    ? palette.primaryAccent
+                    : palette.textMutedColor,
               ),
             ],
           ),
@@ -506,7 +613,7 @@ class _MicrophoneCalibrationModalState extends State<MicrophoneCalibrationModal>
   Widget _buildAdvancedControls(
     BuildContext context,
     TunerViewModel viewModel,
-    dynamic profile,
+    MicrophoneCalibrationProfile profile,
     AcousticRigorProfile rigor,
   ) {
     final palette = viewModel.currentPalette;
@@ -516,7 +623,9 @@ class _MicrophoneCalibrationModalState extends State<MicrophoneCalibrationModal>
       decoration: BoxDecoration(
         color: palette.scaffoldBackground,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: palette.staffLinesColor.withValues(alpha: 0.4)),
+        border: Border.all(
+          color: palette.staffLinesColor.withValues(alpha: 0.4),
+        ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -541,7 +650,11 @@ class _MicrophoneCalibrationModalState extends State<MicrophoneCalibrationModal>
                 ),
                 child: Text(
                   rigor.preset.displayName,
-                  style: TextStyle(color: palette.secondaryAccent, fontSize: 11, fontWeight: FontWeight.bold),
+                  style: TextStyle(
+                    color: palette.secondaryAccent,
+                    fontSize: 11,
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
               ),
             ],
@@ -552,10 +665,17 @@ class _MicrophoneCalibrationModalState extends State<MicrophoneCalibrationModal>
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text('Claridad Armónica Mínima:', style: TextStyle(color: palette.textColor, fontSize: 12)),
+              Text(
+                'Claridad Armónica Mínima:',
+                style: TextStyle(color: palette.textColor, fontSize: 12),
+              ),
               Text(
                 '${(rigor.minClarity * 100).toStringAsFixed(0)}%',
-                style: TextStyle(color: palette.primaryAccent, fontWeight: FontWeight.bold, fontSize: 12),
+                style: TextStyle(
+                  color: palette.primaryAccent,
+                  fontWeight: FontWeight.bold,
+                  fontSize: 12,
+                ),
               ),
             ],
           ),
@@ -576,10 +696,17 @@ class _MicrophoneCalibrationModalState extends State<MicrophoneCalibrationModal>
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text('Tolerancia de Tono (Tone Lock):', style: TextStyle(color: palette.textColor, fontSize: 12)),
+              Text(
+                'Tolerancia de Tono (Tone Lock):',
+                style: TextStyle(color: palette.textColor, fontSize: 12),
+              ),
               Text(
                 '±${rigor.maxCentsDeviation.toStringAsFixed(0)} cents',
-                style: TextStyle(color: palette.secondaryAccent, fontWeight: FontWeight.bold, fontSize: 12),
+                style: TextStyle(
+                  color: palette.secondaryAccent,
+                  fontWeight: FontWeight.bold,
+                  fontSize: 12,
+                ),
               ),
             ],
           ),
@@ -592,12 +719,17 @@ class _MicrophoneCalibrationModalState extends State<MicrophoneCalibrationModal>
             activeColor: palette.secondaryAccent,
             inactiveColor: Colors.white10,
             onChanged: (val) {
-              viewModel.setAcousticRigorAdvancedParameters(maxCentsDeviation: val);
+              viewModel.setAcousticRigorAdvancedParameters(
+                maxCentsDeviation: val,
+              );
             },
           ),
 
           // 3. Estabilidad Temporal (Frames de Confirmación)
-          Text('Frames de Confirmación (Latencia vs. Estabilidad):', style: TextStyle(color: palette.textColor, fontSize: 12)),
+          Text(
+            'Frames de Confirmación (Latencia vs. Estabilidad):',
+            style: TextStyle(color: palette.textColor, fontSize: 12),
+          ),
           const SizedBox(height: 6),
           Row(
             children: [1, 2, 3, 4].map((frames) {
@@ -607,22 +739,32 @@ class _MicrophoneCalibrationModalState extends State<MicrophoneCalibrationModal>
                   padding: const EdgeInsets.symmetric(horizontal: 3),
                   child: OutlinedButton(
                     style: OutlinedButton.styleFrom(
-                      backgroundColor: isSel ? palette.primaryAccent.withValues(alpha: 0.2) : Colors.transparent,
+                      backgroundColor: isSel
+                          ? palette.primaryAccent.withValues(alpha: 0.2)
+                          : Colors.transparent,
                       side: BorderSide(
-                        color: isSel ? palette.primaryAccent : palette.staffLinesColor.withValues(alpha: 0.4),
+                        color: isSel
+                            ? palette.primaryAccent
+                            : palette.staffLinesColor.withValues(alpha: 0.4),
                       ),
                       padding: const EdgeInsets.symmetric(vertical: 8),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8),
+                      ),
                     ),
                     onPressed: () {
-                      viewModel.setAcousticRigorAdvancedParameters(minConsecutiveFrames: frames);
+                      viewModel.setAcousticRigorAdvancedParameters(
+                        minConsecutiveFrames: frames,
+                      );
                     },
                     child: Text(
                       '${frames}F (~${(frames * 23)}ms)',
                       style: TextStyle(
                         fontSize: 10,
                         fontWeight: isSel ? FontWeight.bold : FontWeight.normal,
-                        color: isSel ? palette.primaryAccent : palette.textMutedColor,
+                        color: isSel
+                            ? palette.primaryAccent
+                            : palette.textMutedColor,
                       ),
                     ),
                   ),
@@ -636,10 +778,17 @@ class _MicrophoneCalibrationModalState extends State<MicrophoneCalibrationModal>
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text('Umbral Noise Gate:', style: TextStyle(color: palette.textColor, fontSize: 12)),
+              Text(
+                'Umbral Noise Gate:',
+                style: TextStyle(color: palette.textColor, fontSize: 12),
+              ),
               Text(
                 '${(profile.noiseGateThreshold * 1000).toStringAsFixed(1)} mRMS',
-                style: TextStyle(color: palette.secondaryAccent, fontWeight: FontWeight.bold, fontSize: 12),
+                style: TextStyle(
+                  color: palette.secondaryAccent,
+                  fontWeight: FontWeight.bold,
+                  fontSize: 12,
+                ),
               ),
             ],
           ),
@@ -652,7 +801,9 @@ class _MicrophoneCalibrationModalState extends State<MicrophoneCalibrationModal>
             activeColor: palette.secondaryAccent,
             inactiveColor: Colors.white10,
             onChanged: (val) {
-              viewModel.setAcousticRigorAdvancedParameters(noiseGateThreshold: val);
+              viewModel.setAcousticRigorAdvancedParameters(
+                noiseGateThreshold: val,
+              );
             },
           ),
 
@@ -660,10 +811,17 @@ class _MicrophoneCalibrationModalState extends State<MicrophoneCalibrationModal>
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text('Ganancia Digital de Entrada:', style: TextStyle(color: palette.textColor, fontSize: 12)),
+              Text(
+                'Ganancia Digital de Entrada:',
+                style: TextStyle(color: palette.textColor, fontSize: 12),
+              ),
               Text(
                 '${profile.digitalGain.toStringAsFixed(1)}x',
-                style: TextStyle(color: palette.primaryAccent, fontWeight: FontWeight.bold, fontSize: 12),
+                style: TextStyle(
+                  color: palette.primaryAccent,
+                  fontWeight: FontWeight.bold,
+                  fontSize: 12,
+                ),
               ),
             ],
           ),
@@ -690,11 +848,20 @@ class _MicrophoneCalibrationModalState extends State<MicrophoneCalibrationModal>
                     crossAxisAlignment: CrossAxisAlignment.start,
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Text('Aislamiento por Tesitura Instrumental', style: TextStyle(color: palette.textColor, fontSize: 13)),
+                      Text(
+                        'Aislamiento por Tesitura Instrumental',
+                        style: TextStyle(
+                          color: palette.textColor,
+                          fontSize: 13,
+                        ),
+                      ),
                       const SizedBox(height: 2),
                       Text(
                         'Confina la detección al registro físico del instrumento activo',
-                        style: TextStyle(color: palette.textMutedColor, fontSize: 11),
+                        style: TextStyle(
+                          color: palette.textMutedColor,
+                          fontSize: 11,
+                        ),
                       ),
                     ],
                   ),
@@ -704,7 +871,9 @@ class _MicrophoneCalibrationModalState extends State<MicrophoneCalibrationModal>
                   activeThumbColor: palette.primaryAccent,
                   value: rigor.enableInstrumentIsolation,
                   onChanged: (val) {
-                    viewModel.setAcousticRigorAdvancedParameters(enableInstrumentIsolation: val);
+                    viewModel.setAcousticRigorAdvancedParameters(
+                      enableInstrumentIsolation: val,
+                    );
                   },
                 ),
               ],
@@ -719,11 +888,20 @@ class _MicrophoneCalibrationModalState extends State<MicrophoneCalibrationModal>
                     crossAxisAlignment: CrossAxisAlignment.start,
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Text('Filtro DC-Blocker (15 Hz)', style: TextStyle(color: palette.textColor, fontSize: 13)),
+                      Text(
+                        'Filtro DC-Blocker (15 Hz)',
+                        style: TextStyle(
+                          color: palette.textColor,
+                          fontSize: 13,
+                        ),
+                      ),
                       const SizedBox(height: 2),
                       Text(
                         'Elimina polarización de corriente continua de interfaces de audio',
-                        style: TextStyle(color: palette.textMutedColor, fontSize: 11),
+                        style: TextStyle(
+                          color: palette.textMutedColor,
+                          fontSize: 11,
+                        ),
                       ),
                     ],
                   ),
@@ -732,7 +910,9 @@ class _MicrophoneCalibrationModalState extends State<MicrophoneCalibrationModal>
                   activeThumbColor: palette.secondaryAccent,
                   value: profile.enableDcBlocker,
                   onChanged: (val) {
-                    viewModel.setAcousticRigorAdvancedParameters(enableDcBlocker: val);
+                    viewModel.setAcousticRigorAdvancedParameters(
+                      enableDcBlocker: val,
+                    );
                   },
                 ),
               ],

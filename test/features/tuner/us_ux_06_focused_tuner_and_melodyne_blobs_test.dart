@@ -17,7 +17,7 @@ class _FakePitchService extends IPitchDetectorService {
 
 class _FakeMetroService implements IMetronomeService {
   @override
-  Function(int currentSubTick)? onSubTick;
+  void Function(int currentSubTick)? onSubTick;
 
   @override
   Future<void> start(int bpm, {int ticksPerMeasure = 16}) async {}
@@ -45,9 +45,7 @@ void main() {
     Widget createTestApp() {
       return ChangeNotifierProvider<TunerViewModel>.value(
         value: viewModel,
-        child: const MaterialApp(
-          home: TunerScreen(),
-        ),
+        child: const MaterialApp(home: TunerScreen()),
       );
     }
 
@@ -72,7 +70,9 @@ void main() {
         expect(find.byType(PitchContourBlobStripWidget), findsOneWidget);
 
         // Activar captura y simular detección de La4 (440.0 Hz)
-        await tester.tap(find.byKey(const Key('pro_persistent_mic_toggle_btn')));
+        await tester.tap(
+          find.byKey(const Key('pro_persistent_mic_toggle_btn')),
+        );
         await tester.pump();
 
         pitchService.onPitchDetected?.call(440.0);
@@ -108,7 +108,9 @@ void main() {
         await tester.pump(const Duration(milliseconds: 100));
 
         // Activar captura y registrar 2 muestras
-        await tester.tap(find.byKey(const Key('pro_persistent_mic_toggle_btn')));
+        await tester.tap(
+          find.byKey(const Key('pro_persistent_mic_toggle_btn')),
+        );
         await tester.pump();
         pitchService.onPitchDetected?.call(440.0);
         await tester.pump();
@@ -134,8 +136,9 @@ void main() {
         );
 
         // Ocultar tira de blobs con tuner_toggle_melodyne_blobs_btn
-        await tester
-            .tap(find.byKey(const Key('tuner_toggle_melodyne_blobs_btn')));
+        await tester.tap(
+          find.byKey(const Key('tuner_toggle_melodyne_blobs_btn')),
+        );
         await tester.pump();
 
         expect(
@@ -144,8 +147,9 @@ void main() {
         );
 
         // Volver a mostrar tira de blobs
-        await tester
-            .tap(find.byKey(const Key('tuner_toggle_melodyne_blobs_btn')));
+        await tester.tap(
+          find.byKey(const Key('tuner_toggle_melodyne_blobs_btn')),
+        );
         await tester.pump();
 
         expect(
@@ -167,8 +171,9 @@ void main() {
         await tester.pumpWidget(createTestApp());
         await tester.pump(const Duration(milliseconds: 100));
 
-        final menuBtn =
-            find.byKey(const Key('tuner_ergonomic_quick_tools_menu_btn'));
+        final menuBtn = find.byKey(
+          const Key('tuner_ergonomic_quick_tools_menu_btn'),
+        );
         expect(menuBtn, findsOneWidget);
         expect(find.text('Herramientas Rápidas DSP'), findsOneWidget);
 

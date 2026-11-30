@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 import '../../domain/i_studio_listenable.dart';
 import '../../logging/domain/i_studio_logger.dart';
@@ -15,7 +16,8 @@ export '../domain/i_studio_workspace_file_system.dart';
 class StudioWorkspaceFileSystemService
     with StudioPureNotifierMixin
     implements IStudioWorkspaceFileSystem {
-  static final StudioWorkspaceFileSystemService _instance = StudioWorkspaceFileSystemService._internal();
+  static final StudioWorkspaceFileSystemService _instance =
+      StudioWorkspaceFileSystemService._internal();
   factory StudioWorkspaceFileSystemService({
     Object? repository,
     StudioFileSystemRepository? fileSystemRepository,
@@ -38,14 +40,19 @@ class StudioWorkspaceFileSystemService
     Object? repository,
     StudioFileSystemRepository? fileSystemRepository,
     IStudioLogger logger = const NoOpStudioLogger(),
-  })  : _repository = repository,
-        _logger = logger {
-    _fileSystemRepository = fileSystemRepository ?? LocalDiskStudioFileSystemRepository(logger: logger);
+  }) : _repository = repository,
+       _logger = logger {
+    _fileSystemRepository =
+        fileSystemRepository ??
+        LocalDiskStudioFileSystemRepository(logger: logger);
     _initializeDefaultTree();
   }
 
-  StudioWorkspaceFileSystemService._internal() : _logger = const NoOpStudioLogger() {
-    _fileSystemRepository = LocalDiskStudioFileSystemRepository(logger: _logger);
+  StudioWorkspaceFileSystemService._internal()
+    : _logger = const NoOpStudioLogger() {
+    _fileSystemRepository = LocalDiskStudioFileSystemRepository(
+      logger: _logger,
+    );
     _initializeDefaultTree();
   }
 
@@ -69,6 +76,7 @@ class StudioWorkspaceFileSystemService
     _isDisposed = true;
     super.dispose();
   }
+
   String _searchQuery = '';
   @override
   StudioOpenFileCallback? onOpenFile;
@@ -99,7 +107,10 @@ class StudioWorkspaceFileSystemService
       _rootFolder = diskRoot;
       notifyListeners();
     } catch (e) {
-      _logger.warning('StudioWorkspaceFileSystemService', 'Error al inicializar desde disco: $e');
+      _logger.warning(
+        'StudioWorkspaceFileSystemService',
+        'Error al inicializar desde disco: $e',
+      );
     }
   }
 
@@ -111,7 +122,10 @@ class StudioWorkspaceFileSystemService
       _rootFolder = diskRoot;
       notifyListeners();
     } catch (e) {
-      _logger.warning('StudioWorkspaceFileSystemService', 'Error refrescando disco: $e');
+      _logger.warning(
+        'StudioWorkspaceFileSystemService',
+        'Error refrescando disco: $e',
+      );
     }
   }
 
@@ -121,7 +135,10 @@ class StudioWorkspaceFileSystemService
     try {
       return await _fileSystemRepository.openInSystemExplorer(relativePath);
     } catch (e) {
-      _logger.warning('StudioWorkspaceFileSystemService', 'Error abriendo explorador del sistema: $e');
+      _logger.warning(
+        'StudioWorkspaceFileSystemService',
+        'Error abriendo explorador del sistema: $e',
+      );
       return false;
     }
   }
@@ -147,7 +164,8 @@ class StudioWorkspaceFileSystemService
             StudioFileEntity(
               id: 'file_demo_sonata',
               name: 'Sonata No. 1 en C Mayor.musicxml',
-              relativePath: '/Partituras & Notación/Sonata No. 1 en C Mayor.musicxml',
+              relativePath:
+                  '/Partituras & Notación/Sonata No. 1 en C Mayor.musicxml',
               modifiedAtMicros: now,
               extension: '.musicxml',
               fileType: StudioFileType.score,
@@ -183,7 +201,8 @@ class StudioWorkspaceFileSystemService
             StudioFileEntity(
               id: 'file_preset_pitagorico',
               name: 'Temperamento_Pitagorico.tpreset',
-              relativePath: '/Presets de Afinación/Temperamento_Pitagorico.tpreset',
+              relativePath:
+                  '/Presets de Afinación/Temperamento_Pitagorico.tpreset',
               modifiedAtMicros: now,
               extension: '.tpreset',
               fileType: StudioFileType.tuningPreset,
@@ -293,14 +312,20 @@ class StudioWorkspaceFileSystemService
     dynamic payload,
     Uint8List? initialBytes,
   }) {
-    if (name.contains('/') || name.contains('\\') || name.contains('..') || name.trim().isEmpty) {
-      throw ArgumentError('Nombre de archivo invalido o contiene caracteres prohibidos: $name');
+    if (name.contains('/') ||
+        name.contains('\\') ||
+        name.contains('..') ||
+        name.trim().isEmpty) {
+      throw ArgumentError(
+        'Nombre de archivo invalido o contiene caracteres prohibidos: $name',
+      );
     }
     final targetFolderId = parentFolderId ?? _activeFolderId;
     final type = fileType ?? StudioFileType.fromFileName(name);
     final fullName = name.contains('.') ? name : '$name${type.extension}';
     final now = DateTime.now().microsecondsSinceEpoch;
-    final fileId = 'file_${DateTime.now().millisecondsSinceEpoch}_${name.hashCode.abs()}';
+    final fileId =
+        'file_${DateTime.now().millisecondsSinceEpoch}_${name.hashCode.abs()}';
 
     final parentNode = _rootFolder.findNode(targetFolderId);
     final rawParent = parentNode?.relativePath ?? '';
@@ -325,12 +350,16 @@ class StudioWorkspaceFileSystemService
     notifyListeners();
 
     // Persistencia física en disco
-    _fileSystemRepository.saveFile(
-      relativePath: relativePath,
-      bytes: bytes,
-    ).catchError((e) {
-      _logger.warning('StudioWorkspaceFileSystemService', 'Error guardando archivo en disco: $e');
-    });
+    unawaited(
+      _fileSystemRepository
+          .saveFile(relativePath: relativePath, bytes: bytes)
+          .catchError((Object e) {
+            _logger.warning(
+              'StudioWorkspaceFileSystemService',
+              'Error guardando archivo en disco: $e',
+            );
+          }),
+    );
 
     return newFile;
   }
@@ -341,12 +370,18 @@ class StudioWorkspaceFileSystemService
     required String name,
     String? parentFolderId,
   }) {
-    if (name.contains('/') || name.contains('\\') || name.contains('..') || name.trim().isEmpty) {
-      throw ArgumentError('Nombre de carpeta invalido o contiene caracteres prohibidos: $name');
+    if (name.contains('/') ||
+        name.contains('\\') ||
+        name.contains('..') ||
+        name.trim().isEmpty) {
+      throw ArgumentError(
+        'Nombre de carpeta invalido o contiene caracteres prohibidos: $name',
+      );
     }
     final targetFolderId = parentFolderId ?? _activeFolderId;
     final now = DateTime.now().microsecondsSinceEpoch;
-    final folderId = 'folder_${DateTime.now().millisecondsSinceEpoch}_${name.hashCode.abs()}';
+    final folderId =
+        'folder_${DateTime.now().millisecondsSinceEpoch}_${name.hashCode.abs()}';
 
     final parentNode = _rootFolder.findNode(targetFolderId);
     final rawParent = parentNode?.relativePath ?? '';
@@ -368,9 +403,14 @@ class StudioWorkspaceFileSystemService
     notifyListeners();
 
     // Persistencia física en disco
-    _fileSystemRepository.createFolder(relativePath).catchError((e) {
-      _logger.warning('StudioWorkspaceFileSystemService', 'Error creando carpeta en disco: $e');
-    });
+    unawaited(
+      _fileSystemRepository.createFolder(relativePath).catchError((Object e) {
+        _logger.warning(
+          'StudioWorkspaceFileSystemService',
+          'Error creando carpeta en disco: $e',
+        );
+      }),
+    );
 
     return newFolder;
   }
@@ -379,15 +419,22 @@ class StudioWorkspaceFileSystemService
   @override
   void renameNode(String nodeId, String newName) {
     if (nodeId == 'root') return;
-    if (newName.contains('/') || newName.contains('\\') || newName.contains('..') || newName.trim().isEmpty) {
-      throw ArgumentError('Nombre invalido o contiene caracteres prohibidos: $newName');
+    if (newName.contains('/') ||
+        newName.contains('\\') ||
+        newName.contains('..') ||
+        newName.trim().isEmpty) {
+      throw ArgumentError(
+        'Nombre invalido o contiene caracteres prohibidos: $newName',
+      );
     }
     final node = _rootFolder.findNode(nodeId);
     if (node == null) return;
 
     final oldRelPath = node.relativePath;
     final lastSlash = oldRelPath.lastIndexOf('/');
-    final parentRelPath = lastSlash > 0 ? oldRelPath.substring(0, lastSlash) : '';
+    final parentRelPath = lastSlash > 0
+        ? oldRelPath.substring(0, lastSlash)
+        : '';
 
     final now = DateTime.now().microsecondsSinceEpoch;
     String finalName = newName;
@@ -426,12 +473,16 @@ class StudioWorkspaceFileSystemService
     notifyListeners();
 
     if (newRelPath.isNotEmpty && newRelPath != oldRelPath) {
-      _fileSystemRepository.movePath(
-        oldRelativePath: oldRelPath,
-        newRelativePath: newRelPath,
-      ).catchError((e) {
-        _logger.warning('StudioWorkspaceFileSystemService', 'Error renombrando en disco: $e');
-      });
+      unawaited(
+        _fileSystemRepository
+            .movePath(oldRelativePath: oldRelPath, newRelativePath: newRelPath)
+            .catchError((Object e) {
+              _logger.warning(
+                'StudioWorkspaceFileSystemService',
+                'Error renombrando en disco: $e',
+              );
+            }),
+      );
     }
   }
 
@@ -440,7 +491,11 @@ class StudioWorkspaceFileSystemService
   void moveNode(String nodeId, String targetFolderId) {
     final node = _rootFolder.findNode(nodeId);
     final targetFolder = _rootFolder.findNode(targetFolderId);
-    if (node == null || targetFolder == null || targetFolder is! StudioFolderEntity) return;
+    if (node == null ||
+        targetFolder == null ||
+        targetFolder is! StudioFolderEntity) {
+      return;
+    }
 
     final oldRelPath = node.relativePath;
     final rawTarget = targetFolder.relativePath;
@@ -451,12 +506,16 @@ class StudioWorkspaceFileSystemService
     _selectedNodeId = nodeId;
     notifyListeners();
 
-    _fileSystemRepository.movePath(
-      oldRelativePath: oldRelPath,
-      newRelativePath: newRelPath,
-    ).catchError((e) {
-      _logger.warning('StudioWorkspaceFileSystemService', 'Error moviendo en disco: $e');
-    });
+    unawaited(
+      _fileSystemRepository
+          .movePath(oldRelativePath: oldRelPath, newRelativePath: newRelPath)
+          .catchError((Object e) {
+            _logger.warning(
+              'StudioWorkspaceFileSystemService',
+              'Error moviendo en disco: $e',
+            );
+          }),
+    );
   }
 
   /// Elimina un nodo (archivo o carpeta con todos sus hijos).
@@ -476,9 +535,14 @@ class StudioWorkspaceFileSystemService
     }
     notifyListeners();
 
-    _fileSystemRepository.deletePath(relPath).catchError((e) {
-      _logger.warning('StudioWorkspaceFileSystemService', 'Error eliminando en disco: $e');
-    });
+    unawaited(
+      _fileSystemRepository.deletePath(relPath).catchError((Object e) {
+        _logger.warning(
+          'StudioWorkspaceFileSystemService',
+          'Error eliminando en disco: $e',
+        );
+      }),
+    );
   }
 
   /// Retorna el árbol filtrado en base al término de búsqueda actual.
@@ -489,7 +553,10 @@ class StudioWorkspaceFileSystemService
         _rootFolder.copyWith(children: const []);
   }
 
-  StudioFolderEntity? _filterFolderRecursively(StudioFolderEntity folder, String query) {
+  StudioFolderEntity? _filterFolderRecursively(
+    StudioFolderEntity folder,
+    String query,
+  ) {
     final matchingChildren = <StudioFileSystemNode>[];
 
     for (final child in folder.children) {
@@ -499,7 +566,8 @@ class StudioWorkspaceFileSystemService
         }
       } else if (child is StudioFolderEntity) {
         final filteredSubFolder = _filterFolderRecursively(child, query);
-        if (filteredSubFolder != null && filteredSubFolder.children.isNotEmpty) {
+        if (filteredSubFolder != null &&
+            filteredSubFolder.children.isNotEmpty) {
           matchingChildren.add(filteredSubFolder.copyWith(isExpanded: true));
         } else if (child.name.toLowerCase().contains(query)) {
           matchingChildren.add(child.copyWith(isExpanded: true));
@@ -507,7 +575,8 @@ class StudioWorkspaceFileSystemService
       }
     }
 
-    if (matchingChildren.isNotEmpty || folder.name.toLowerCase().contains(query)) {
+    if (matchingChildren.isNotEmpty ||
+        folder.name.toLowerCase().contains(query)) {
       return folder.copyWith(children: matchingChildren, isExpanded: true);
     }
     return null;

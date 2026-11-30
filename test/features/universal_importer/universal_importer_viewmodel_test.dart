@@ -18,7 +18,7 @@ class _MockPitchService extends IPitchDetectorService {
 
 class _MockMetronomeService implements IMetronomeService {
   @override
-  Function(int)? onSubTick;
+  void Function(int)? onSubTick;
   @override
   Future<void> start(int bpm, {int ticksPerMeasure = 16}) async {}
   @override
@@ -87,8 +87,10 @@ void main() {
   });
 
   group('Universal Importer ViewModel Tests', () {
-    test('Successfully imports MusicXML and updates activePackage and bpm', () async {
-      const musicXml = '''<?xml version="1.0" encoding="UTF-8"?>
+    test(
+      'Successfully imports MusicXML and updates activePackage and bpm',
+      () async {
+        const musicXml = '''<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE score-partwise PUBLIC "-//Recordare//DTD MusicXML 3.1 Partwise//EN" "http://www.musicxml.org/dtds/partwise.dtd">
 <score-partwise version="3.1">
   <work><work-title>Concierto en Re</work-title></work>
@@ -108,17 +110,21 @@ void main() {
   </part>
 </score-partwise>''';
 
-      final bytes = Uint8List.fromList(utf8.encode(musicXml));
-      final result = await viewModel.importScoreFromBytes(bytes, 'bach.musicxml');
+        final bytes = Uint8List.fromList(utf8.encode(musicXml));
+        final result = await viewModel.importScoreFromBytes(
+          bytes,
+          'bach.musicxml',
+        );
 
-      expect(result, isNotNull);
-      expect(result!.package.title, 'Concierto en Re');
-      expect(result.package.composer, 'J. S. Bach');
-      expect(result.package.defaultBpm, 128);
-      expect(viewModel.activePackage.title, 'Concierto en Re');
-      expect(viewModel.activePackage.tracks.length, 1);
-      expect(viewModel.bpm, 128);
-    });
+        expect(result, isNotNull);
+        expect(result!.package.title, 'Concierto en Re');
+        expect(result.package.composer, 'J. S. Bach');
+        expect(result.package.defaultBpm, 128);
+        expect(viewModel.activePackage.title, 'Concierto en Re');
+        expect(viewModel.activePackage.tracks.length, 1);
+        expect(viewModel.bpm, 128);
+      },
+    );
 
     test('Successfully imports MIDI bytes and configures score', () async {
       // Build a minimal single-track MIDI in memory
@@ -147,7 +153,10 @@ void main() {
       b.add(trackBytes);
 
       final midiBytes = b.toBytes();
-      final result = await viewModel.importScoreFromBytes(midiBytes, 'estudio.mid');
+      final result = await viewModel.importScoreFromBytes(
+        midiBytes,
+        'estudio.mid',
+      );
 
       expect(result, isNotNull);
       expect(result!.package.defaultBpm, 120);
@@ -155,15 +164,21 @@ void main() {
       expect(viewModel.bpm, 120);
     });
 
-    test('Gracefully returns null on invalid corrupted bytes and preserves existing score', () async {
-      final oldScoreTitle = viewModel.activePackage.title;
-      final invalidBytes = Uint8List.fromList([0x01, 0x02, 0x03, 0x04]);
+    test(
+      'Gracefully returns null on invalid corrupted bytes and preserves existing score',
+      () async {
+        final oldScoreTitle = viewModel.activePackage.title;
+        final invalidBytes = Uint8List.fromList([0x01, 0x02, 0x03, 0x04]);
 
-      final result = await viewModel.importScoreFromBytes(invalidBytes, 'corrupted.bin');
+        final result = await viewModel.importScoreFromBytes(
+          invalidBytes,
+          'corrupted.bin',
+        );
 
-      expect(result, isNull);
-      // Existing score must remain intact
-      expect(viewModel.activePackage.title, oldScoreTitle);
-    });
+        expect(result, isNull);
+        // Existing score must remain intact
+        expect(viewModel.activePackage.title, oldScoreTitle);
+      },
+    );
   });
 }

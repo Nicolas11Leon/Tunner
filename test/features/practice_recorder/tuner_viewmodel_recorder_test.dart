@@ -16,7 +16,7 @@ class MockPitchService extends IPitchDetectorService {
 
 class MockMetronomeService implements IMetronomeService {
   @override
-  Function(int p1)? onSubTick;
+  void Function(int p1)? onSubTick;
   @override
   Future<void> start(int bpm, {int ticksPerMeasure = 16}) async {}
   @override
@@ -59,13 +59,16 @@ void main() {
       expect(viewModel.isPlayingAudio, false);
     });
 
-    test('startPracticeRecording initializes recording state and path', () async {
-      await viewModel.startPracticeRecording();
+    test(
+      'startPracticeRecording initializes recording state and path',
+      () async {
+        await viewModel.startPracticeRecording();
 
-      expect(viewModel.isAudioRecording, true);
-      expect(mockRecorder.isRecording, true);
-      expect(mockRecorder.lastDestinationPath, isNotNull);
-    });
+        expect(viewModel.isAudioRecording, true);
+        expect(mockRecorder.isRecording, true);
+        expect(mockRecorder.lastDestinationPath, isNotNull);
+      },
+    );
 
     test('Emitted amplitude peaks update currentWaveformPeaks', () async {
       await viewModel.startPracticeRecording();
@@ -79,21 +82,27 @@ void main() {
       expect(viewModel.currentWaveformPeaks, equals([0.25, 0.75, 0.90]));
     });
 
-    test('stopPracticeRecording saves recording when duration is valid', () async {
-      await viewModel.startPracticeRecording();
-      mockRecorder.emitAmplitude(0.5);
+    test(
+      'stopPracticeRecording saves recording when duration is valid',
+      () async {
+        await viewModel.startPracticeRecording();
+        mockRecorder.emitAmplitude(0.5);
 
-      // Simulamos tick de grabación
-      await Future<void>.delayed(const Duration(milliseconds: 1050));
+        // Simulamos tick de grabación
+        await Future<void>.delayed(const Duration(milliseconds: 1050));
 
-      await viewModel.stopPracticeRecording();
+        await viewModel.stopPracticeRecording();
 
-      expect(viewModel.isAudioRecording, false);
-      expect(mockRecorder.isRecording, false);
-      expect(viewModel.activeRecording, isNotNull);
-      expect(viewModel.activeRecording!.songTitle, viewModel.activePackage.title);
-      expect(viewModel.recordingHistory.length, 1);
-    });
+        expect(viewModel.isAudioRecording, false);
+        expect(mockRecorder.isRecording, false);
+        expect(viewModel.activeRecording, isNotNull);
+        expect(
+          viewModel.activeRecording!.songTitle,
+          viewModel.activePackage.title,
+        );
+        expect(viewModel.recordingHistory.length, 1);
+      },
+    );
 
     test('togglePracticeRecording toggles between start and stop', () async {
       expect(viewModel.isAudioRecording, false);
@@ -141,19 +150,22 @@ void main() {
       expect(viewModel.playbackPosition, Duration.zero);
     });
 
-    test('discardActiveRecording clears active recording and removes it from history', () async {
-      await viewModel.startPracticeRecording();
-      await Future<void>.delayed(const Duration(milliseconds: 1050));
-      await viewModel.stopPracticeRecording();
+    test(
+      'discardActiveRecording clears active recording and removes it from history',
+      () async {
+        await viewModel.startPracticeRecording();
+        await Future<void>.delayed(const Duration(milliseconds: 1050));
+        await viewModel.stopPracticeRecording();
 
-      expect(viewModel.activeRecording, isNotNull);
-      expect(viewModel.recordingHistory.length, 1);
+        expect(viewModel.activeRecording, isNotNull);
+        expect(viewModel.recordingHistory.length, 1);
 
-      viewModel.discardActiveRecording();
+        viewModel.discardActiveRecording();
 
-      expect(viewModel.activeRecording, isNull);
-      expect(viewModel.recordingHistory, isEmpty);
-    });
+        expect(viewModel.activeRecording, isNull);
+        expect(viewModel.recordingHistory, isEmpty);
+      },
+    );
 
     test('Practice report automatically attaches active recording', () async {
       await viewModel.startPracticeRecording();

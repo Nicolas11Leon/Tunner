@@ -31,7 +31,7 @@ class _FakePitchService extends IPitchDetectorService {
 
 class _FakeMetroService implements IMetronomeService {
   @override
-  Function(int currentSubTick)? onSubTick;
+  void Function(int currentSubTick)? onSubTick;
 
   @override
   Future<void> start(int bpm, {int ticksPerMeasure = 16}) async {}
@@ -144,206 +144,233 @@ class _FakeMatrixPort implements IStudioAudioDeviceMatrixPort {
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  group('US-6.6: TunnerOsKernel, Dashboard HUD/Templates, ToolSearchModal y ExerciseGenerator', () {
-    test('TunnerOsKernel persiste project export y vocal cert en fileSystemRepository y dispara onTriggerSynthNote',
+  group(
+    'US-6.6: TunnerOsKernel, Dashboard HUD/Templates, ToolSearchModal y ExerciseGenerator',
+    () {
+      test(
+        'TunnerOsKernel persiste project export y vocal cert en fileSystemRepository y dispara onTriggerSynthNote',
         () async {
-      final fs = MemoryStudioFileSystemRepository();
-      final synthPool = _FakeSynthPool();
-      final vocalPort = _FakeVocalPort();
-      int? triggeredMidi;
+          final fs = MemoryStudioFileSystemRepository();
+          final synthPool = _FakeSynthPool();
+          final vocalPort = _FakeVocalPort();
+          int? triggeredMidi;
 
-      final kernel = TunnerOsKernel(
-        fileSystemRepository: fs,
-        synthVoicePool: synthPool,
-        projectPort: _FakeProjectPort(),
-        vocalEvaluator: vocalPort,
-        onTriggerSynthNote: (midi, vel) async {
-          triggeredMidi = midi;
+          final kernel = TunnerOsKernel(
+            fileSystemRepository: fs,
+            synthVoicePool: synthPool,
+            projectPort: _FakeProjectPort(),
+            vocalEvaluator: vocalPort,
+            onTriggerSynthNote: (midi, vel) async {
+              triggeredMidi = midi;
+            },
+            onReadCapturedFrequencies: () => List<double>.filled(12, 440.0),
+            onReadCapturedAmplitudes: () => List<double>.filled(12, 0.9),
+          );
+
+          final synthRes = await kernel.execute('synth note A4 0.8');
+          expect(synthRes.isSuccess, isTrue);
+          expect(triggeredMidi, 69);
+
+          final exportRes = await kernel.execute('project export "Mi Obra"');
+          expect(exportRes.isSuccess, isTrue);
+          final exportedBytes = await fs.readFile('exports/Mi_Obra.tunner');
+          expect(exportedBytes, equals(Uint8List.fromList([1, 2, 3, 4, 5])));
+
+          final evalRes = await kernel.execute('vocal eval 440');
+          expect(evalRes.isSuccess, isTrue);
+          expect(vocalPort.lastEvaluatedFrequencies.length, 12);
+
+          final certRes = await kernel.execute('vocal cert "Ana" 440');
+          expect(certRes.isSuccess, isTrue);
+          final pdfBytes = await fs.readFile('certificates/Ana_vocal_cert.pdf');
+          expect(pdfBytes.isNotEmpty, isTrue);
         },
-        onReadCapturedFrequencies: () => List<double>.filled(12, 440.0),
-        onReadCapturedAmplitudes: () => List<double>.filled(12, 0.9),
       );
 
-      final synthRes = await kernel.execute('synth note A4 0.8');
-      expect(synthRes.isSuccess, isTrue);
-      expect(triggeredMidi, 69);
-
-      final exportRes = await kernel.execute('project export "Mi Obra"');
-      expect(exportRes.isSuccess, isTrue);
-      final exportedBytes = await fs.readFile('exports/Mi_Obra.tunner');
-      expect(exportedBytes, equals(Uint8List.fromList([1, 2, 3, 4, 5])));
-
-      final evalRes = await kernel.execute('vocal eval 440');
-      expect(evalRes.isSuccess, isTrue);
-      expect(vocalPort.lastEvaluatedFrequencies.length, 12);
-
-      final certRes = await kernel.execute('vocal cert "Ana" 440');
-      expect(certRes.isSuccess, isTrue);
-      final pdfBytes = await fs.readFile('certificates/Ana_vocal_cert.pdf');
-      expect(pdfBytes.isNotEmpty, isTrue);
-    });
-
-    testWidgets('HomeDashboardScreen muestra telemetria dinamica de matriz y template_dj_elisa dispara callback',
+      testWidgets(
+        'HomeDashboardScreen muestra telemetria dinamica de matriz y template_dj_elisa dispara callback',
         (tester) async {
-      final matrix = AudioDeviceMatrixEntity.defaultConfiguration().copyWith(
-        bufferSize: 512,
-        sampleRate: 48000,
-      );
-      final vm = TunerViewModel(
-        pitchService: _FakePitchService(),
-        metronomeService: _FakeMetroService(),
-        audioDeviceMatrixService: _FakeMatrixPort(matrix),
-      );
-      addTearDown(vm.dispose);
+          final matrix = AudioDeviceMatrixEntity.defaultConfiguration()
+              .copyWith(bufferSize: 512, sampleRate: 48000);
+          final vm = TunerViewModel(
+            pitchService: _FakePitchService(),
+            metronomeService: _FakeMetroService(),
+            audioDeviceMatrixService: _FakeMatrixPort(matrix),
+          );
+          addTearDown(vm.dispose);
 
-      String? loadedDeck;
-      String? loadedSong;
-      int? navigatedTab;
+          String? loadedDeck;
+          String? loadedSong;
+          int? navigatedTab;
 
-      await tester.pumpWidget(
-        ChangeNotifierProvider<TunerViewModel>.value(
-          value: vm,
-          child: MaterialApp(
-            home: HomeDashboardScreen(
-              onNavigateToTab: (tab) => navigatedTab = tab,
-              onLoadDjTemplate: (deck, key) {
-                loadedDeck = deck;
-                loadedSong = key;
-              },
-            ),
-          ),
-        ),
-      );
-      await tester.pump(const Duration(milliseconds: 50));
-
-      expect(find.textContaining('Buffer: 512 (10.7 ms)'), findsOneWidget);
-
-      await tester.ensureVisible(find.byKey(const Key('template_dj_elisa')));
-      await tester.tap(find.byKey(const Key('template_dj_elisa')));
-      await tester.pump();
-
-      expect(loadedDeck, 'A');
-      expect(loadedSong, 'elisa');
-      expect(vm.bpm, 126);
-      expect(navigatedTab, 5);
-    });
-
-    testWidgets('StudioDesktopAppShell renderiza bufferLatencyLabel dinamico', (tester) async {
-      await tester.binding.setSurfaceSize(const Size(1280, 800));
-      addTearDown(() => tester.binding.setSurfaceSize(null));
-
-      await tester.pumpWidget(
-        StudioThemeScope(
-          controller: StudioThemeController(initialTokens: StudioDesignTokens.studioDark),
-          child: MaterialApp(
-            home: StudioDesktopAppShell(
-              currentBreadcrumb: 'Inicio',
-              navigationSections: const [],
-              activeItemId: 'home',
-              activeView: const SizedBox(),
-              onOpenSearch: () {},
-              onOpenShortcuts: () {},
-              bufferLatencyLabel: 'BUFFER: 512 • LATENCIA: 10.7 ms (48.0 kHz)',
-            ),
-          ),
-        ),
-      );
-      await tester.pump(const Duration(milliseconds: 50));
-
-      expect(find.text('BUFFER: 512 • LATENCIA: 10.7 ms (48.0 kHz)'), findsOneWidget);
-    });
-
-    testWidgets('ToolSearchModal abre HarmonicDroneModal y SpectralComparatorModal', (tester) async {
-      await tester.binding.setSurfaceSize(const Size(1280, 900));
-      addTearDown(() => tester.binding.setSurfaceSize(null));
-      final vm = TunerViewModel(
-        pitchService: _FakePitchService(),
-        metronomeService: _FakeMetroService(),
-      );
-      addTearDown(vm.dispose);
-
-      await tester.pumpWidget(
-        ChangeNotifierProvider<TunerViewModel>.value(
-          value: vm,
-          child: MaterialApp(
-            home: Scaffold(
-              body: Builder(
-                builder: (context) => ElevatedButton(
-                  onPressed: () => ToolSearchModal.show(context, vm),
-                  child: const Text('Buscar'),
+          await tester.pumpWidget(
+            ChangeNotifierProvider<TunerViewModel>.value(
+              value: vm,
+              child: MaterialApp(
+                home: HomeDashboardScreen(
+                  onNavigateToTab: (tab) => navigatedTab = tab,
+                  onLoadDjTemplate: (deck, key) {
+                    loadedDeck = deck;
+                    loadedSong = key;
+                  },
                 ),
               ),
             ),
-          ),
-        ),
+          );
+          await tester.pump(const Duration(milliseconds: 50));
+
+          expect(find.textContaining('Buffer: 512 (10.7 ms)'), findsOneWidget);
+
+          await tester.ensureVisible(
+            find.byKey(const Key('template_dj_elisa')),
+          );
+          await tester.tap(find.byKey(const Key('template_dj_elisa')));
+          await tester.pump();
+
+          expect(loadedDeck, 'A');
+          expect(loadedSong, 'elisa');
+          expect(vm.bpm, 126);
+          expect(navigatedTab, 5);
+        },
       );
 
-      // Abrir buscador y lanzar Dron Armonico
-      await tester.tap(find.text('Buscar'));
-      await tester.pumpAndSettle();
-      await tester.enterText(find.byType(TextField), 'Dron');
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const Key('tool_search_item_harmonic_drone')));
-      await tester.pumpAndSettle();
-      expect(find.byType(HarmonicDroneModal), findsOneWidget);
-
-      // Cerrar modal de Dron y probar Comparador Espectral
-      Navigator.of(tester.element(find.byType(HarmonicDroneModal))).pop();
-      await tester.pumpAndSettle();
-
-      await tester.tap(find.text('Buscar'));
-      await tester.pumpAndSettle();
-      await tester.enterText(find.byType(TextField), 'Comparador');
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const Key('tool_search_item_spectral_comparator')));
-      await tester.pumpAndSettle();
-      expect(find.byType(SpectralComparatorModal), findsOneWidget);
-    });
-
-    testWidgets('ExerciseGeneratorModal incluye half/whole, registra en workspaceScores y navega a Tab 4',
+      testWidgets(
+        'StudioDesktopAppShell renderiza bufferLatencyLabel dinamico',
         (tester) async {
-      final vm = TunerViewModel(
-        pitchService: _FakePitchService(),
-        metronomeService: _FakeMetroService(),
-      );
-      addTearDown(vm.dispose);
-      int? navigatedTab;
+          await tester.binding.setSurfaceSize(const Size(1280, 800));
+          addTearDown(() => tester.binding.setSurfaceSize(null));
 
-      await tester.pumpWidget(
-        ChangeNotifierProvider<TunerViewModel>.value(
-          value: vm,
-          child: MaterialApp(
-            home: Scaffold(
-              body: Builder(
-                builder: (context) => ElevatedButton(
-                  onPressed: () => ExerciseGeneratorModal.show(
-                    context,
-                    onNavigateToTab: (tab) => navigatedTab = tab,
+          await tester.pumpWidget(
+            StudioThemeScope(
+              controller: StudioThemeController(
+                initialTokens: StudioDesignTokens.studioDark,
+              ),
+              child: MaterialApp(
+                home: StudioDesktopAppShell(
+                  currentBreadcrumb: 'Inicio',
+                  navigationSections: const [],
+                  activeItemId: 'home',
+                  activeView: const SizedBox(),
+                  onOpenSearch: () {},
+                  onOpenShortcuts: () {},
+                  bufferLatencyLabel:
+                      'BUFFER: 512 • LATENCIA: 10.7 ms (48.0 kHz)',
+                ),
+              ),
+            ),
+          );
+          await tester.pump(const Duration(milliseconds: 50));
+
+          expect(
+            find.text('BUFFER: 512 • LATENCIA: 10.7 ms (48.0 kHz)'),
+            findsOneWidget,
+          );
+        },
+      );
+
+      testWidgets(
+        'ToolSearchModal abre HarmonicDroneModal y SpectralComparatorModal',
+        (tester) async {
+          await tester.binding.setSurfaceSize(const Size(1280, 900));
+          addTearDown(() => tester.binding.setSurfaceSize(null));
+          final vm = TunerViewModel(
+            pitchService: _FakePitchService(),
+            metronomeService: _FakeMetroService(),
+          );
+          addTearDown(vm.dispose);
+
+          await tester.pumpWidget(
+            ChangeNotifierProvider<TunerViewModel>.value(
+              value: vm,
+              child: MaterialApp(
+                home: Scaffold(
+                  body: Builder(
+                    builder: (context) => ElevatedButton(
+                      onPressed: () => ToolSearchModal.show(context, vm),
+                      child: const Text('Buscar'),
+                    ),
                   ),
-                  child: const Text('Generador'),
                 ),
               ),
             ),
-          ),
-        ),
+          );
+
+          // Abrir buscador y lanzar Dron Armonico
+          await tester.tap(find.text('Buscar'));
+          await tester.pumpAndSettle();
+          await tester.enterText(find.byType(TextField), 'Dron');
+          await tester.pumpAndSettle();
+          await tester.tap(
+            find.byKey(const Key('tool_search_item_harmonic_drone')),
+          );
+          await tester.pumpAndSettle();
+          expect(find.byType(HarmonicDroneModal), findsOneWidget);
+
+          // Cerrar modal de Dron y probar Comparador Espectral
+          Navigator.of(tester.element(find.byType(HarmonicDroneModal))).pop();
+          await tester.pumpAndSettle();
+
+          await tester.tap(find.text('Buscar'));
+          await tester.pumpAndSettle();
+          await tester.enterText(find.byType(TextField), 'Comparador');
+          await tester.pumpAndSettle();
+          await tester.tap(
+            find.byKey(const Key('tool_search_item_spectral_comparator')),
+          );
+          await tester.pumpAndSettle();
+          expect(find.byType(SpectralComparatorModal), findsOneWidget);
+        },
       );
 
-      await tester.tap(find.text('Generador'));
-      await tester.pumpAndSettle();
+      testWidgets(
+        'ExerciseGeneratorModal incluye half/whole, registra en workspaceScores y navega a Tab 4',
+        (tester) async {
+          final vm = TunerViewModel(
+            pitchService: _FakePitchService(),
+            metronomeService: _FakeMetroService(),
+          );
+          addTearDown(vm.dispose);
+          int? navigatedTab;
 
-      expect(find.text(ExerciseRhythm.half.displayName), findsOneWidget);
-      expect(find.text(ExerciseRhythm.whole.displayName), findsOneWidget);
+          await tester.pumpWidget(
+            ChangeNotifierProvider<TunerViewModel>.value(
+              value: vm,
+              child: MaterialApp(
+                home: Scaffold(
+                  body: Builder(
+                    builder: (context) => ElevatedButton(
+                      onPressed: () => ExerciseGeneratorModal.show(
+                        context,
+                        onNavigateToTab: (tab) => navigatedTab = tab,
+                      ),
+                      child: const Text('Generador'),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          );
 
-      await tester.ensureVisible(find.text(ExerciseRhythm.half.displayName));
-      await tester.tap(find.text(ExerciseRhythm.half.displayName));
-      await tester.pump();
-      await tester.ensureVisible(find.text('Generar y Cargar en Atril'));
-      await tester.tap(find.text('Generar y Cargar en Atril'));
-      await tester.pumpAndSettle();
+          await tester.tap(find.text('Generador'));
+          await tester.pumpAndSettle();
 
-      expect(vm.workspaceScores.isNotEmpty, isTrue);
-      expect(vm.workspaceScores.first.id, vm.activePackage.id);
-      expect(navigatedTab, 4);
-    });
-  });
+          expect(find.text(ExerciseRhythm.half.displayName), findsOneWidget);
+          expect(find.text(ExerciseRhythm.whole.displayName), findsOneWidget);
+
+          await tester.ensureVisible(
+            find.text(ExerciseRhythm.half.displayName),
+          );
+          await tester.tap(find.text(ExerciseRhythm.half.displayName));
+          await tester.pump();
+          await tester.ensureVisible(find.text('Generar y Cargar en Atril'));
+          await tester.tap(find.text('Generar y Cargar en Atril'));
+          await tester.pumpAndSettle();
+
+          expect(vm.workspaceScores.isNotEmpty, isTrue);
+          expect(vm.workspaceScores.first.id, vm.activePackage.id);
+          expect(navigatedTab, 4);
+        },
+      );
+    },
+  );
 }

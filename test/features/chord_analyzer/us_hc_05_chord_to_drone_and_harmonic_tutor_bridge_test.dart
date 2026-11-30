@@ -26,7 +26,7 @@ class _FakePitchService extends IPitchDetectorService {
 
 class _FakeMetroService implements IMetronomeService {
   @override
-  Function(int currentSubTick)? onSubTick;
+  void Function(int currentSubTick)? onSubTick;
 
   @override
   Future<void> start(int bpm, {int ticksPerMeasure = 16}) async {}
@@ -55,9 +55,7 @@ Widget _createTestApp(TunerViewModel viewModel) {
   return MaterialApp(
     home: ChangeNotifierProvider<TunerViewModel>.value(
       value: viewModel,
-      child: Scaffold(
-        body: ChordAnalyzerModal(viewModel: viewModel),
-      ),
+      child: Scaffold(body: ChordAnalyzerModal(viewModel: viewModel)),
     ),
   );
 }
@@ -106,10 +104,7 @@ void main() {
 
         // Configurar estado previo distinto al acorde esperado (Re sin 5ta y dron apagado)
         await viewModel.setDroneConfig(
-          viewModel.droneConfig.copyWith(
-            rootNoteIndex: 2,
-            includeFifth: false,
-          ),
+          viewModel.droneConfig.copyWith(rootNoteIndex: 2, includeFifth: false),
         );
         expect(viewModel.droneConfig.includeFifth, isFalse);
         expect(viewModel.isDronePlaying, isFalse);
@@ -125,7 +120,9 @@ void main() {
         await tester.pumpWidget(_createTestApp(viewModel));
         await tester.pump();
 
-        final lockDroneBtn = find.byKey(const Key('btn_chord_lock_harmonic_drone'));
+        final lockDroneBtn = find.byKey(
+          const Key('btn_chord_lock_harmonic_drone'),
+        );
         expect(lockDroneBtn, findsOneWidget);
 
         await tester.ensureVisible(lockDroneBtn);
@@ -155,16 +152,30 @@ void main() {
         expect(viewModel.recognizedChord.isRecognized, isTrue);
         final rootIdx = viewModel.recognizedChord.rootNoteIndex.clamp(0, 11);
         const noteNames = [
-          'Do', 'Do#', 'Re', 'Re#', 'Mi', 'Fa', 'Fa#', 'Sol', 'Sol#', 'La', 'La#', 'Si',
+          'Do',
+          'Do#',
+          'Re',
+          'Re#',
+          'Mi',
+          'Fa',
+          'Fa#',
+          'Sol',
+          'Sol#',
+          'La',
+          'La#',
+          'Si',
         ];
         final expectedNoteName = noteNames[rootIdx];
         final expectedFreq =
-            viewModel.referencePitch * math.pow(2.0, (60 + rootIdx - 69) / 12.0);
+            viewModel.referencePitch *
+            math.pow(2.0, (60 + rootIdx - 69) / 12.0);
 
         await tester.pumpWidget(_createTestApp(viewModel));
         await tester.pump();
 
-        final openTutorBtn = find.byKey(const Key('btn_chord_open_harmonic_tutor'));
+        final openTutorBtn = find.byKey(
+          const Key('btn_chord_open_harmonic_tutor'),
+        );
         expect(openTutorBtn, findsOneWidget);
 
         await tester.ensureVisible(openTutorBtn);
@@ -199,7 +210,9 @@ void main() {
         await tester.pumpWidget(_createTestApp(viewModel));
         await tester.pump();
 
-        final lockDroneBtn = find.byKey(const Key('btn_chord_lock_harmonic_drone'));
+        final lockDroneBtn = find.byKey(
+          const Key('btn_chord_lock_harmonic_drone'),
+        );
         await tester.ensureVisible(lockDroneBtn);
         await tester.tap(lockDroneBtn);
         await tester.pumpAndSettle();
@@ -208,7 +221,9 @@ void main() {
         expect(viewModel.droneConfig.includeFifth, isTrue);
         expect(viewModel.isDronePlaying, isTrue);
 
-        final openTutorBtn = find.byKey(const Key('btn_chord_open_harmonic_tutor'));
+        final openTutorBtn = find.byKey(
+          const Key('btn_chord_open_harmonic_tutor'),
+        );
         await tester.ensureVisible(openTutorBtn);
         await tester.tap(openTutorBtn);
         await tester.pumpAndSettle();

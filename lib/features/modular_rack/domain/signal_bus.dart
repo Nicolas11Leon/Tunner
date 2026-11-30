@@ -18,7 +18,8 @@ class SignalBus {
   final Map<String, PortId> _registeredPorts = {};
   final List<ModuleConnection> _connections = [];
   final Map<String, InteroperableModuleNode> _registeredNodes = {};
-  final Map<String, List<StreamSubscription>> _nodeSubscriptions = {};
+  final Map<String, List<StreamSubscription<AtomicSignalEvent>>>
+  _nodeSubscriptions = {};
   bool _isDisposed = false;
 
   SignalBus({
@@ -29,7 +30,8 @@ class SignalBus {
   bool get isDisposed => _isDisposed;
 
   /// Lista de todas las conexiones activas registradas en el bus.
-  List<ModuleConnection> get activeConnections => List.unmodifiable(_connections);
+  List<ModuleConnection> get activeConnections =>
+      List.unmodifiable(_connections);
 
   /// Nodos modulares atomicos registrados actualmente en el bus.
   Map<String, InteroperableModuleNode> get registeredNodes =>
@@ -47,10 +49,11 @@ class SignalBus {
       registerPort(port);
     }
 
-    final subs = <StreamSubscription>[];
+    final subs = <StreamSubscription<AtomicSignalEvent>>[];
     for (final inPort in node.declaredInputPorts) {
       final sub = subscribe<AtomicSignalEvent>(inPort).listen((event) {
-        if (node.isProcessingActive && node.acceptedSignalTypes.contains(event.signalType)) {
+        if (node.isProcessingActive &&
+            node.acceptedSignalTypes.contains(event.signalType)) {
           node.onReceiveAtomicSignal(event);
         }
       });
@@ -64,7 +67,7 @@ class SignalBus {
     final subs = _nodeSubscriptions.remove(nodeId);
     if (subs != null) {
       for (final sub in subs) {
-        sub.cancel();
+        unawaited(sub.cancel());
       }
     }
 
@@ -97,7 +100,7 @@ class SignalBus {
       (c) => c.sourcePort == port || c.destinationPort == port,
     );
     _registeredPorts.remove(key);
-    _portControllers[key]?.close();
+    unawaited(_portControllers[key]?.close());
     _portControllers.remove(key);
   }
 
@@ -195,7 +198,9 @@ class SignalBus {
     bool? isEnabled,
   }) {
     if (_isDisposed) return null;
-    final index = _connections.indexWhere((c) => c.connectionId == connectionId);
+    final index = _connections.indexWhere(
+      (c) => c.connectionId == connectionId,
+    );
     if (index == -1) return null;
 
     final updated = _connections[index].copyWith(
@@ -224,8 +229,8 @@ class SignalBus {
 
   /// Serializa la topologia de conexiones activas del bus en formato JSON canonico.
   Map<String, dynamic> toJson() => {
-        'connections': _connections.map((c) => c.toJson()).toList(growable: false),
-      };
+    'connections': _connections.map((c) => c.toJson()).toList(growable: false),
+  };
 
   /// Reconstruye un [SignalBus] a partir de una topologia JSON serializada.
   factory SignalBus.fromJson(
@@ -272,7 +277,10 @@ class SignalBus {
           for (final entry in _registeredPorts.entries) {
             final destPort = entry.value;
             if (!dispatchedKeys.contains(entry.key) &&
-                _permissionBroker.canAuthorizeConnection(conn.sourcePort, destPort)) {
+                _permissionBroker.canAuthorizeConnection(
+                  conn.sourcePort,
+                  destPort,
+                )) {
               dispatchedKeys.add(entry.key);
               final scaledData = _applyConnectionGain(data, conn.gain);
               _portControllers[entry.key]?.add(scaledData);
@@ -316,7 +324,9 @@ class SignalBus {
         for (final s in scaledSamples) {
           sumSquares += s * s;
         }
-        scaledRms = math.sqrt(sumSquares / scaledSamples.length).clamp(0.0, 1.0);
+        scaledRms = math
+            .sqrt(sumSquares / scaledSamples.length)
+            .clamp(0.0, 1.0);
       } else {
         scaledRms = (payload.rmsLevel * gain).clamp(0.0, 1.0);
       }
@@ -344,7 +354,9 @@ class SignalBus {
     }
 
     if (payload is List<double>) {
-      return payload.map((s) => (s * gain).clamp(-1.0, 1.0)).toList(growable: false);
+      return payload
+          .map((s) => (s * gain).clamp(-1.0, 1.0))
+          .toList(growable: false);
     }
 
     return payload;
@@ -359,7 +371,8 @@ class SignalBus {
   void broadcastGlobalSignal(AtomicSignalEvent event) {
     if (_isDisposed) return;
     for (final node in _registeredNodes.values) {
-      if (node.isProcessingActive && node.acceptedSignalTypes.contains(event.signalType)) {
+      if (node.isProcessingActive &&
+          node.acceptedSignalTypes.contains(event.signalType)) {
         node.onReceiveAtomicSignal(event);
       }
     }
@@ -382,7 +395,7 @@ class SignalBus {
     if (_isDisposed) return;
     for (final subs in _nodeSubscriptions.values) {
       for (final sub in subs) {
-        sub.cancel();
+        unawaited(sub.cancel());
       }
     }
     _nodeSubscriptions.clear();
@@ -400,7 +413,7 @@ class SignalBus {
     _isDisposed = true;
     _registeredPorts.clear();
     for (final controller in _portControllers.values) {
-      controller.close();
+      unawaited(controller.close());
     }
     _portControllers.clear();
   }

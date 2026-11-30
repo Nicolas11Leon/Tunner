@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
@@ -98,8 +99,8 @@ void main() {
       patchB.dispose();
       fsA.dispose();
       fsB.dispose();
-      engA.dispose();
-      engB.dispose();
+      unawaited(engA.dispose());
+      unawaited(engB.dispose());
     });
 
     test(

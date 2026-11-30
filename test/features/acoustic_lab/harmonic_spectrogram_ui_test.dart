@@ -17,7 +17,7 @@ class _MockPitchService extends IPitchDetectorService {
 
 class _MockMetronomeService implements IMetronomeService {
   @override
-  Function(int)? onSubTick;
+  void Function(int)? onSubTick;
   @override
   Future<void> start(int bpm, {int ticksPerMeasure = 16}) async {}
   @override
@@ -81,14 +81,14 @@ void main() {
       return ChangeNotifierProvider<TunerViewModel>.value(
         value: viewModel,
         child: const MaterialApp(
-          home: Scaffold(
-            body: HarmonicSpectrogramModal(),
-          ),
+          home: Scaffold(body: HarmonicSpectrogramModal()),
         ),
       );
     }
 
-    testWidgets('Renders 8 harmonic bars, spectral centroid and THD cards', (tester) async {
+    testWidgets('Renders 8 harmonic bars, spectral centroid and THD cards', (
+      tester,
+    ) async {
       await tester.pumpWidget(createWidgetUnderTest());
       await tester.pumpAndSettle();
 

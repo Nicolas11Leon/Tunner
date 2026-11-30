@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -64,14 +66,16 @@ class HomeDashboardScreen extends StatelessWidget {
       ),
       onOpenMasterConsole: () {},
     );
-    ProCommandPaletteModal.show(
-      context: context,
-      palette: viewModel.currentPalette,
-      commands: commands,
-    ).whenComplete(() {
-      rackVm.dispose();
-      vaultVm.dispose();
-    });
+    unawaited(
+      ProCommandPaletteModal.show(
+        context: context,
+        palette: viewModel.currentPalette,
+        commands: commands,
+      ).whenComplete(() {
+        rackVm.dispose();
+        vaultVm.dispose();
+      }),
+    );
   }
 
   @override
@@ -332,20 +336,15 @@ class HomeDashboardScreen extends StatelessWidget {
                   Expanded(
                     child: Text(
                       'Buscar módulo, partitura, metrónomo o comando...',
-                      style: TextStyle(
-                        color: tokens.textMuted,
-                        fontSize: 12,
-                      ),
+                      style: TextStyle(color: tokens.textMuted, fontSize: 12),
                       overflow: TextOverflow.ellipsis,
                     ),
                   ),
                   GestureDetector(
                     key: const Key('home_universal_command_palette_trigger'),
                     behavior: HitTestBehavior.opaque,
-                    onTap: () => _openDefaultUniversalCommandPalette(
-                      context,
-                      viewModel,
-                    ),
+                    onTap: () =>
+                        _openDefaultUniversalCommandPalette(context, viewModel),
                     child: Container(
                       padding: const EdgeInsets.symmetric(
                         horizontal: 6,
@@ -516,8 +515,10 @@ class HomeDashboardScreen extends StatelessWidget {
                     foregroundColor: tokens.textPrimary,
                     backgroundColor: tokens.elevatedSurface,
                     side: BorderSide(color: tokens.borderHairline),
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 6,
+                    ),
                     minimumSize: Size.zero,
                     tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                     shape: RoundedRectangleBorder(
@@ -688,9 +689,7 @@ class HomeDashboardScreen extends StatelessWidget {
           ),
         ),
         const SizedBox(width: 10),
-        Expanded(
-          child: Container(height: 1, color: tokens.borderSubtle),
-        ),
+        Expanded(child: Container(height: 1, color: tokens.borderSubtle)),
         const SizedBox(width: 10),
         Text(
           trailing,
@@ -727,10 +726,7 @@ class _ProModuleTile extends StatelessWidget {
   final _ProModuleSpec spec;
   final StudioDesignTokens tokens;
 
-  const _ProModuleTile({
-    required this.spec,
-    required this.tokens,
-  });
+  const _ProModuleTile({required this.spec, required this.tokens});
 
   @override
   Widget build(BuildContext context) {
@@ -782,10 +778,7 @@ class _ProModuleTile extends StatelessWidget {
                     const SizedBox(height: 2),
                     Text(
                       spec.spec,
-                      style: TextStyle(
-                        color: tokens.textMuted,
-                        fontSize: 11,
-                      ),
+                      style: TextStyle(color: tokens.textMuted, fontSize: 11),
                       overflow: TextOverflow.ellipsis,
                     ),
                   ],
@@ -882,8 +875,9 @@ class _ProTemplateTile extends StatelessWidget {
                         ),
                         decoration: BoxDecoration(
                           color: tokens.inputSurface,
-                          borderRadius:
-                              BorderRadius.circular(tokens.radiusSmall),
+                          borderRadius: BorderRadius.circular(
+                            tokens.radiusSmall,
+                          ),
                           border: Border.all(color: tokens.borderHairline),
                         ),
                         child: Text(
@@ -900,10 +894,7 @@ class _ProTemplateTile extends StatelessWidget {
                   ),
                   Text(
                     subtitle,
-                    style: TextStyle(
-                      color: tokens.textMuted,
-                      fontSize: 10,
-                    ),
+                    style: TextStyle(color: tokens.textMuted, fontSize: 10),
                   ),
                 ],
               ),

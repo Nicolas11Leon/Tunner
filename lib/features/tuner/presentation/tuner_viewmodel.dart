@@ -382,7 +382,7 @@ class TunerViewModel extends ChangeNotifier
     if (_shouldSeedDefaults) {
       _seedDefaultWorkspaceIfEmpty();
     }
-    loadPersistedState();
+    unawaited(loadPersistedState());
   }
 
   final bool _shouldSeedDefaults;
@@ -432,7 +432,7 @@ class TunerViewModel extends ChangeNotifier
       velocity: velocity,
     );
     if (wavBytes.isNotEmpty) {
-      _audioSynthesizer.playPcmWav(wavBytes);
+      unawaited(_audioSynthesizer.playPcmWav(wavBytes));
     }
     return wavBytes;
   }
@@ -465,7 +465,7 @@ class TunerViewModel extends ChangeNotifier
     _currentPalette = targetPalette;
     _onStudioThemeIdChanged?.call(normalized);
     notifyListeners();
-    _triggerAutoSave();
+    unawaited(_triggerAutoSave());
   }
 
   /// Cambia el modo de visualización de interfaz (Esencial vs. Conservatorio Pro).
@@ -473,7 +473,7 @@ class TunerViewModel extends ChangeNotifier
     if (_displayMode != mode) {
       _displayMode = mode;
       notifyListeners();
-      _triggerAutoSave();
+      unawaited(_triggerAutoSave());
     }
   }
 
@@ -483,7 +483,7 @@ class TunerViewModel extends ChangeNotifier
         ? AppDisplayMode.conservatoryPro
         : AppDisplayMode.essential;
     notifyListeners();
-    _triggerAutoSave();
+    unawaited(_triggerAutoSave());
   }
 
   // Getters de Calibración de Micrófono
@@ -499,7 +499,7 @@ class TunerViewModel extends ChangeNotifier
     _micProfile = _micProfile.copyWith(digitalGain: gain.clamp(0.2, 5.0));
     _pitchService.updateCalibrationProfile(_micProfile);
     notifyListeners();
-    _triggerAutoSave();
+    unawaited(_triggerAutoSave());
   }
 
   /// Actualiza el umbral de corte del Noise Gate.
@@ -509,7 +509,7 @@ class TunerViewModel extends ChangeNotifier
     );
     _pitchService.updateCalibrationProfile(_micProfile);
     notifyListeners();
-    _triggerAutoSave();
+    unawaited(_triggerAutoSave());
   }
 
   /// Activa o desactiva el filtro eliminador de offset DC (DC-Blocker).
@@ -517,7 +517,7 @@ class TunerViewModel extends ChangeNotifier
     _micProfile = _micProfile.copyWith(enableDcBlocker: enabled);
     _pitchService.updateCalibrationProfile(_micProfile);
     notifyListeners();
-    _triggerAutoSave();
+    unawaited(_triggerAutoSave());
   }
 
   /// Actualiza la lista de dispositivos físicos de captura disponibles.
@@ -691,7 +691,7 @@ class TunerViewModel extends ChangeNotifier
         );
       }
       notifyListeners();
-      _triggerAutoSave();
+      unawaited(_triggerAutoSave());
     }
   }
 
@@ -700,7 +700,7 @@ class TunerViewModel extends ChangeNotifier
     _workspaceConfiguration = config;
     _activeWorkspace = config.type;
     notifyListeners();
-    _triggerAutoSave();
+    unawaited(_triggerAutoSave());
   }
 
   /// Actualiza y persiste la configuración técnica de DSP, FPS y precisión.
@@ -713,7 +713,7 @@ class TunerViewModel extends ChangeNotifier
     _targetRenderFps = targetRenderFps;
     _centsPrecision = centsPrecision;
     notifyListeners();
-    _triggerAutoSave();
+    unawaited(_triggerAutoSave());
   }
 
   /// Modifica el temperamento histórico activo (ej. Werckmeister III, Mesotónico, Justo).
@@ -725,10 +725,10 @@ class TunerViewModel extends ChangeNotifier
         _recalculatePitchForActiveTemperament();
       }
       if (_audioSynthesizer.isDroneLoopPlaying) {
-        _refreshDronePlayback();
+        unawaited(_refreshDronePlayback());
       }
       notifyListeners();
-      _triggerAutoSave();
+      unawaited(_triggerAutoSave());
     }
   }
 
@@ -741,10 +741,10 @@ class TunerViewModel extends ChangeNotifier
         _recalculatePitchForActiveTemperament();
       }
       if (_audioSynthesizer.isDroneLoopPlaying) {
-        _refreshDronePlayback();
+        unawaited(_refreshDronePlayback());
       }
       notifyListeners();
-      _triggerAutoSave();
+      unawaited(_triggerAutoSave());
     }
   }
 
@@ -796,13 +796,13 @@ class TunerViewModel extends ChangeNotifier
       _scoreEditorController.polyphonicTranscriptionEngine;
 
   /// Alterna el metrónomo de práctica.
-  void toggleMetronome() => startSongWithCountIn();
+  void toggleMetronome() => unawaited(startSongWithCountIn());
 
   /// Detiene la reproducción de la partitura si está activa.
   void stopSong() {
     _finalizePendingNoteEvaluation();
     if (_isMetronomePlaying) {
-      startSongWithCountIn();
+      unawaited(startSongWithCountIn());
     }
   }
 
@@ -1126,9 +1126,11 @@ class TunerViewModel extends ChangeNotifier
           );
           if (metroGain > 0.001) {
             _echoSuppressor.notifyClickEmitted();
-            _audioSynthesizer.playMetronomeClick(
-              isDownbeat: _countInBeat == 1,
-              volume: metroGain,
+            unawaited(
+              _audioSynthesizer.playMetronomeClick(
+                isDownbeat: _countInBeat == 1,
+                volume: metroGain,
+              ),
             );
           }
           _countInBeat++;
@@ -1224,10 +1226,12 @@ class TunerViewModel extends ChangeNotifier
                 );
                 if (freq > 20.0) {
                   final durationMs = (note.durationTicks * msPerTick).round();
-                  _audioSynthesizer.playNoteTone(
-                    frequency: freq,
-                    duration: Duration(milliseconds: durationMs),
-                    volume: voiceGain,
+                  unawaited(
+                    _audioSynthesizer.playNoteTone(
+                      frequency: freq,
+                      duration: Duration(milliseconds: durationMs),
+                      volume: voiceGain,
+                    ),
                   );
                 }
               }
@@ -1241,9 +1245,11 @@ class TunerViewModel extends ChangeNotifier
           );
           if (metroGain > 0.001) {
             _echoSuppressor.notifyClickEmitted();
-            _audioSynthesizer.playMetronomeClick(
-              isDownbeat: subTick == 0,
-              volume: metroGain,
+            unawaited(
+              _audioSynthesizer.playMetronomeClick(
+                isDownbeat: subTick == 0,
+                volume: metroGain,
+              ),
             );
           }
         }
@@ -1287,7 +1293,7 @@ class TunerViewModel extends ChangeNotifier
     );
 
     notifyListeners();
-    _triggerAutoSave();
+    unawaited(_triggerAutoSave());
   }
 
   /// Alterna el modo de reconocimiento acústico inteligente de instrumentos (UC-59).
@@ -1382,7 +1388,7 @@ class TunerViewModel extends ChangeNotifier
     );
     _syncInstrumentAcousticFilter();
     notifyListeners();
-    _triggerAutoSave();
+    unawaited(_triggerAutoSave());
   }
 
   /// Establece el modo de aislamiento acústico por tesitura instrumental.
@@ -1394,7 +1400,7 @@ class TunerViewModel extends ChangeNotifier
       );
       _syncInstrumentAcousticFilter();
       notifyListeners();
-      _triggerAutoSave();
+      unawaited(_triggerAutoSave());
     }
   }
 
@@ -1419,7 +1425,7 @@ class TunerViewModel extends ChangeNotifier
     _pitchService.updateCalibrationProfile(_micProfile);
     _syncInstrumentAcousticFilter();
     notifyListeners();
-    _triggerAutoSave();
+    unawaited(_triggerAutoSave());
   }
 
   /// Permite ajustar parámetros granulares en modo avanzado (para ingenieros y productores).
@@ -1453,7 +1459,7 @@ class TunerViewModel extends ChangeNotifier
     _pitchService.updateCalibrationProfile(_micProfile);
     _syncInstrumentAcousticFilter();
     notifyListeners();
-    _triggerAutoSave();
+    unawaited(_triggerAutoSave());
   }
 
   /// Conmuta entre la vista de presets sencillos y la vista avanzada en el modal de calibración.
@@ -1462,7 +1468,7 @@ class TunerViewModel extends ChangeNotifier
       isAdvancedMode: !_acousticRigorProfile.isAdvancedMode,
     );
     notifyListeners();
-    _triggerAutoSave();
+    unawaited(_triggerAutoSave());
   }
 
   /// Sincroniza la configuración de filtro acústico e histéresis temporal con el detector MPM.
@@ -1505,14 +1511,14 @@ class TunerViewModel extends ChangeNotifier
         _recalculatePitchForActiveTemperament();
       }
       if (_audioSynthesizer.isDiapasonPlaying) {
-        _audioSynthesizer.startDiapasonTone(_referencePitch);
+        unawaited(_audioSynthesizer.startDiapasonTone(_referencePitch));
       }
       if (_audioSynthesizer.isDroneLoopPlaying) {
-        _refreshDronePlayback();
+        unawaited(_refreshDronePlayback());
       }
       _validatePerformance();
       notifyListeners();
-      _triggerAutoSave();
+      unawaited(_triggerAutoSave());
     }
   }
 
@@ -1626,7 +1632,7 @@ class TunerViewModel extends ChangeNotifier
     }
     _consecutiveSuccesses = 0;
     _consecutiveErrors = 0;
-    _triggerAutoSave();
+    unawaited(_triggerAutoSave());
     notifyListeners();
   }
 
@@ -1636,7 +1642,7 @@ class TunerViewModel extends ChangeNotifier
     _isSmartWaitEnabled = profile.enableSmartWait;
     _consecutiveSuccesses = 0;
     _consecutiveErrors = 0;
-    _triggerAutoSave();
+    unawaited(_triggerAutoSave());
     notifyListeners();
   }
 
@@ -2022,7 +2028,7 @@ class TunerViewModel extends ChangeNotifier
   void toggleSmartWait() {
     _isSmartWaitEnabled = !_isSmartWaitEnabled;
     notifyListeners();
-    _triggerAutoSave();
+    unawaited(_triggerAutoSave());
   }
 
   void _generatePracticeReport() {
@@ -2038,7 +2044,7 @@ class TunerViewModel extends ChangeNotifier
     );
     _lastReport = report;
     _sessionHistory.add(report);
-    _triggerAutoSave();
+    unawaited(_triggerAutoSave());
   }
 
   void completeManualPracticeSession() {
@@ -2053,22 +2059,26 @@ class TunerViewModel extends ChangeNotifier
     _scorePlaybackCoordinator.bpm = _bpm.toDouble();
     if (_isMetronomePlaying) {
       final ts = currentMeasureTimeSignature;
-      _metronomeService.stop().then((_) {
-        if (_isMetronomePlaying && !_isDisposed) {
-          final metro = _metronomeService;
-          if (metro is IMeteredMetronomeService) {
-            metro.startWithMeter(
-              _bpm,
-              ticksPerMeasure: ts.totalTicks,
-              meterDenominator: ts.denominator,
-            );
-          } else {
-            metro.start(_bpm, ticksPerMeasure: ts.totalTicks);
+      unawaited(
+        _metronomeService.stop().then((_) {
+          if (_isMetronomePlaying && !_isDisposed) {
+            final metro = _metronomeService;
+            if (metro is IMeteredMetronomeService) {
+              unawaited(
+                metro.startWithMeter(
+                  _bpm,
+                  ticksPerMeasure: ts.totalTicks,
+                  meterDenominator: ts.denominator,
+                ),
+              );
+            } else {
+              unawaited(metro.start(_bpm, ticksPerMeasure: ts.totalTicks));
+            }
           }
-        }
-      });
+        }),
+      );
     }
-    _triggerAutoSave();
+    unawaited(_triggerAutoSave());
     notifyListeners();
   }
 
@@ -2241,7 +2251,7 @@ class TunerViewModel extends ChangeNotifier
     _workspaceScores.removeWhere((s) => s.id == pkg.id);
     _workspaceScores.insert(0, pkg);
     addSongPackage(pkg);
-    _triggerAutoSave();
+    unawaited(_triggerAutoSave());
     notifyListeners();
     return pkg;
   }
@@ -2254,7 +2264,7 @@ class TunerViewModel extends ChangeNotifier
     _workspaceScores.removeWhere((s) => s.id == cloned.id);
     _workspaceScores.insert(0, cloned);
     addSongPackage(cloned);
-    _triggerAutoSave();
+    unawaited(_triggerAutoSave());
     notifyListeners();
     return cloned;
   }
@@ -2262,7 +2272,7 @@ class TunerViewModel extends ChangeNotifier
   /// Elimina una partitura del espacio de trabajo del usuario.
   void deleteWorkspaceScore(String id) {
     _workspaceScores.removeWhere((s) => s.id == id);
-    _triggerAutoSave();
+    unawaited(_triggerAutoSave());
     notifyListeners();
   }
 
@@ -2318,14 +2328,14 @@ class TunerViewModel extends ChangeNotifier
   void saveCustomTuningPreset(TuningPresetEntity preset) {
     _tuningPresets.removeWhere((p) => p.id == preset.id);
     _tuningPresets.insert(0, preset);
-    _triggerAutoSave();
+    unawaited(_triggerAutoSave());
     notifyListeners();
   }
 
   /// Elimina un preset de afinación del usuario.
   void deleteCustomTuningPreset(String id) {
     _tuningPresets.removeWhere((p) => p.id == id);
-    _triggerAutoSave();
+    unawaited(_triggerAutoSave());
     notifyListeners();
   }
 
@@ -2406,14 +2416,14 @@ class TunerViewModel extends ChangeNotifier
     _currentPalette = palette;
     _themeMode = palette.mode;
     notifyListeners();
-    _triggerAutoSave();
+    unawaited(_triggerAutoSave());
   }
 
   void setThemeMode(TunnerThemeMode mode) {
     _themeMode = mode;
     _currentPalette = TunnerThemePalette.fromMode(mode);
     notifyListeners();
-    _triggerAutoSave();
+    unawaited(_triggerAutoSave());
   }
 
   /// Activa una paleta cromática de la aplicación a partir de su ID o nombre descriptivo.
@@ -2434,7 +2444,7 @@ class TunerViewModel extends ChangeNotifier
     _currentPalette = palette;
     _themeMode = palette.mode;
     notifyListeners();
-    _triggerAutoSave();
+    unawaited(_triggerAutoSave());
   }
 
   void updateCustomPalette(TunnerThemePalette palette) {
@@ -2448,7 +2458,7 @@ class TunerViewModel extends ChangeNotifier
       _currentPalette = palette;
     }
     notifyListeners();
-    _triggerAutoSave();
+    unawaited(_triggerAutoSave());
   }
 
   void deleteCustomPalette(String paletteId) {
@@ -2458,7 +2468,7 @@ class TunerViewModel extends ChangeNotifier
       _themeMode = TunnerThemeMode.obsidianStudio;
     }
     notifyListeners();
-    _triggerAutoSave();
+    unawaited(_triggerAutoSave());
   }
 
   bool importPaletteFromJson(String jsonString) {
@@ -2488,20 +2498,24 @@ class TunerViewModel extends ChangeNotifier
     if (wasPlaying) {
       _isMetronomePlaying = true;
       final ts = currentMeasureTimeSignature;
-      _metronomeService.stop().then((_) {
-        if (_isMetronomePlaying && !_isDisposed) {
-          final metro = _metronomeService;
-          if (metro is IMeteredMetronomeService) {
-            metro.startWithMeter(
-              _bpm,
-              ticksPerMeasure: ts.totalTicks,
-              meterDenominator: ts.denominator,
-            );
-          } else {
-            metro.start(_bpm, ticksPerMeasure: ts.totalTicks);
+      unawaited(
+        _metronomeService.stop().then((_) {
+          if (_isMetronomePlaying && !_isDisposed) {
+            final metro = _metronomeService;
+            if (metro is IMeteredMetronomeService) {
+              unawaited(
+                metro.startWithMeter(
+                  _bpm,
+                  ticksPerMeasure: ts.totalTicks,
+                  meterDenominator: ts.denominator,
+                ),
+              );
+            } else {
+              unawaited(metro.start(_bpm, ticksPerMeasure: ts.totalTicks));
+            }
           }
-        }
-      });
+        }),
+      );
     }
     notifyListeners();
   }
@@ -2527,7 +2541,7 @@ class TunerViewModel extends ChangeNotifier
   @override
   void playReferenceTone([String noteName = "La4"]) {
     if (_audioSynthesizer.isDiapasonPlaying) {
-      _audioSynthesizer.stopDiapasonTone();
+      unawaited(_audioSynthesizer.stopDiapasonTone());
       notifyListeners();
       return;
     }
@@ -2536,7 +2550,7 @@ class TunerViewModel extends ChangeNotifier
       a4Ref: _referencePitch,
     );
     if (freq > 0) {
-      _audioSynthesizer.startDiapasonTone(freq);
+      unawaited(_audioSynthesizer.startDiapasonTone(freq));
       notifyListeners();
     }
   }
@@ -2633,7 +2647,7 @@ class TunerViewModel extends ChangeNotifier
       unawaited(toggleRecording());
     }
     if (!isDronePlaying) {
-      toggleDrone();
+      unawaited(toggleDrone());
     } else {
       unawaited(_refreshDronePlayback());
     }
@@ -2668,7 +2682,7 @@ class TunerViewModel extends ChangeNotifier
     _isWarmupActive = false;
     _warmupRemainingSeconds = 0;
     if (isDronePlaying) {
-      toggleDrone();
+      unawaited(toggleDrone());
     }
     notifyListeners();
   }
@@ -2946,7 +2960,7 @@ class TunerViewModel extends ChangeNotifier
         centsError: result.centsDeviation,
         responseTimeSeconds: (result.responseTimeMs / 1000.0).clamp(0.1, 30.0),
       );
-      _triggerAutoSave();
+      unawaited(_triggerAutoSave());
       notifyListeners();
     }
   }
@@ -2962,7 +2976,7 @@ class TunerViewModel extends ChangeNotifier
         toleranceCents: task.steps.first.toleranceCents,
       );
     }
-    _triggerAutoSave();
+    unawaited(_triggerAutoSave());
     notifyListeners();
   }
 
@@ -2974,7 +2988,7 @@ class TunerViewModel extends ChangeNotifier
       _taskStatuses[_activePedagogicalTask!.code.formatted] =
           TaskCompletionStatus.completed.name;
     }
-    _triggerAutoSave();
+    unawaited(_triggerAutoSave());
     notifyListeners();
   }
 
@@ -3250,7 +3264,7 @@ class TunerViewModel extends ChangeNotifier
     );
     _workspaceScores.removeWhere((s) => s.id == _activePackage.id);
     _workspaceScores.insert(0, _activePackage);
-    _triggerAutoSave();
+    unawaited(_triggerAutoSave());
     notifyListeners();
   }
 
@@ -3356,7 +3370,7 @@ class TunerViewModel extends ChangeNotifier
       scaleType: scaleType,
     );
     notifyListeners();
-    _triggerAutoSave();
+    unawaited(_triggerAutoSave());
   }
 
   void toggleMinusOneMode({String? targetTrackId}) {
@@ -3412,13 +3426,13 @@ class TunerViewModel extends ChangeNotifier
     _bpmRampTimer?.cancel();
     _warmupTimer?.cancel();
     _silenceTimer?.cancel();
-    _pitchService.stopRecording();
-    _metronomeService.stop();
+    unawaited(_pitchService.stopRecording());
+    unawaited(_metronomeService.stop());
     _audioSynthesizer.dispose();
-    _amplitudeSubscription?.cancel();
-    _positionSubscription?.cancel();
-    _durationSubscription?.cancel();
-    _completeSubscription?.cancel();
+    unawaited(_amplitudeSubscription?.cancel());
+    unawaited(_positionSubscription?.cancel());
+    unawaited(_durationSubscription?.cancel());
+    unawaited(_completeSubscription?.cancel());
     _recorderController.dispose();
     _telemetryNotifier.dispose();
     _recorderService.dispose();

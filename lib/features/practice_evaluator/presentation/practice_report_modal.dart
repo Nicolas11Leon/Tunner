@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:tunner/core/theme/tunner_theme.dart';
@@ -79,7 +81,10 @@ class PracticeReportModal extends StatelessWidget {
         decoration: BoxDecoration(
           color: palette.cardBackground,
           borderRadius: BorderRadius.circular(24),
-          border: Border.all(color: gradeColor.withValues(alpha: 0.35), width: 1.5),
+          border: Border.all(
+            color: gradeColor.withValues(alpha: 0.35),
+            width: 1.5,
+          ),
           boxShadow: [
             BoxShadow(
               color: gradeColor.withValues(alpha: 0.15),
@@ -139,11 +144,16 @@ class PracticeReportModal extends StatelessWidget {
                               mainAxisSize: MainAxisSize.min,
                               children: [
                                 Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                    vertical: 2,
+                                  ),
                                   decoration: BoxDecoration(
                                     color: gradeColor.withValues(alpha: 0.15),
                                     borderRadius: BorderRadius.circular(6),
-                                    border: Border.all(color: gradeColor.withValues(alpha: 0.4)),
+                                    border: Border.all(
+                                      color: gradeColor.withValues(alpha: 0.4),
+                                    ),
                                   ),
                                   child: Text(
                                     report.grade.title.toUpperCase(),
@@ -275,7 +285,8 @@ class PracticeReportModal extends StatelessWidget {
                   final tileTempo = _buildMetricTile(
                     title: 'TEMPO & ATAQUE',
                     value: '${report.rhythmAccuracyPercentage}%',
-                    subtitle: '${report.averageTimingDeltaMs >= 0 ? '+' : ''}${report.averageTimingDeltaMs} ms',
+                    subtitle:
+                        '${report.averageTimingDeltaMs >= 0 ? '+' : ''}${report.averageTimingDeltaMs} ms',
                     color: palette.primaryAccent,
                   );
                   final tileSustain = _buildMetricTile(
@@ -287,7 +298,8 @@ class PracticeReportModal extends StatelessWidget {
                   final tileHits = _buildMetricTile(
                     title: 'ACIERTOS',
                     value: '${report.hitNotes}/${report.totalNotes}',
-                    subtitle: '${((report.hitNotes / (report.totalNotes > 0 ? report.totalNotes : 1)) * 100).round()}% total',
+                    subtitle:
+                        '${((report.hitNotes / (report.totalNotes > 0 ? report.totalNotes : 1)) * 100).round()}% total',
                     color: gradeColor,
                   );
 
@@ -331,7 +343,10 @@ class PracticeReportModal extends StatelessWidget {
 
               // Tarjeta de Tendencia de Tempo (Rushing vs Dragging)
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 10,
+                ),
                 decoration: BoxDecoration(
                   color: palette.scaffoldBackground,
                   borderRadius: BorderRadius.circular(12),
@@ -347,8 +362,8 @@ class PracticeReportModal extends StatelessWidget {
                       report.rhythmTendency == RhythmTendency.rushing
                           ? Icons.fast_forward_rounded
                           : (report.rhythmTendency == RhythmTendency.dragging
-                              ? Icons.fast_rewind_rounded
-                              : Icons.check_circle_outline_rounded),
+                                ? Icons.fast_rewind_rounded
+                                : Icons.check_circle_outline_rounded),
                       color: report.rhythmTendency == RhythmTendency.stable
                           ? palette.correctPitchColor
                           : palette.warningPitchColor,
@@ -362,7 +377,8 @@ class PracticeReportModal extends StatelessWidget {
                           Text(
                             'PULSO TEMPORAL: ${report.rhythmTendency.title.toUpperCase()}',
                             style: TextStyle(
-                              color: report.rhythmTendency == RhythmTendency.stable
+                              color:
+                                  report.rhythmTendency == RhythmTendency.stable
                                   ? palette.correctPitchColor
                                   : palette.warningPitchColor,
                               fontSize: 10,
@@ -387,7 +403,8 @@ class PracticeReportModal extends StatelessWidget {
               const SizedBox(height: 18),
 
               // Desglose de Notas: Dominadas vs Críticas (Mapa de Calor Pedagógico)
-              if (report.masteredNotes.isNotEmpty || report.criticalNotes.isNotEmpty) ...[
+              if (report.masteredNotes.isNotEmpty ||
+                  report.criticalNotes.isNotEmpty) ...[
                 Text(
                   'DESGLOSE PEDAGÓGICO DE DIGITACIÓN',
                   style: TextStyle(
@@ -424,7 +441,9 @@ class PracticeReportModal extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       ElevatedButton(
-                        key: const Key('btn_generate_remedial_drill_from_report'),
+                        key: const Key(
+                          'btn_generate_remedial_drill_from_report',
+                        ),
                         style: ElevatedButton.styleFrom(
                           backgroundColor: palette.warningPitchColor,
                           foregroundColor: Colors.black,
@@ -438,21 +457,22 @@ class PracticeReportModal extends StatelessWidget {
                           elevation: 0,
                         ),
                         onPressed: () {
-                          final drillPackage = AlgorithmicExerciseGenerator
-                              .generateRemedialDrillFromCriticalNotes(
-                            criticalNotes: report.criticalNotes,
-                          );
+                          final drillPackage =
+                              AlgorithmicExerciseGenerator.generateRemedialDrillFromCriticalNotes(
+                                criticalNotes: report.criticalNotes,
+                              );
                           onLoadRemedialDrill?.call(drillPackage);
+                          TunerViewModel? vm;
                           try {
-                            final vm = Provider.of<TunerViewModel>(
+                            vm = Provider.of<TunerViewModel>(
                               context,
                               listen: false,
                             );
-                            vm.addSongPackage(drillPackage);
-                            vm.loadSongPackage(drillPackage);
-                          } catch (_) {
+                          } on ProviderNotFoundException {
                             // TunerViewModel es opcional en contextos aislados sin Provider.
                           }
+                          vm?.addSongPackage(drillPackage);
+                          vm?.loadSongPackage(drillPackage);
                           final messenger = ScaffoldMessenger.maybeOf(context);
                           onClose();
                           messenger?.showSnackBar(
@@ -487,7 +507,9 @@ class PracticeReportModal extends StatelessWidget {
                         style: OutlinedButton.styleFrom(
                           foregroundColor: palette.textColor,
                           side: BorderSide(
-                            color: palette.primaryAccent.withValues(alpha: 0.55),
+                            color: palette.primaryAccent.withValues(
+                              alpha: 0.55,
+                            ),
                           ),
                           padding: const EdgeInsets.symmetric(
                             horizontal: 14,
@@ -534,11 +556,16 @@ class PracticeReportModal extends StatelessWidget {
               if (report.recording != null) ...[
                 Container(
                   margin: const EdgeInsets.only(bottom: 20),
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 12,
+                  ),
                   decoration: BoxDecoration(
                     color: palette.scaffoldBackground,
                     borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: palette.primaryAccent.withValues(alpha: 0.4)),
+                    border: Border.all(
+                      color: palette.primaryAccent.withValues(alpha: 0.4),
+                    ),
                   ),
                   child: Row(
                     children: [
@@ -548,7 +575,11 @@ class PracticeReportModal extends StatelessWidget {
                           color: palette.primaryAccent.withValues(alpha: 0.15),
                           shape: BoxShape.circle,
                         ),
-                        child: Icon(Icons.headphones_rounded, color: palette.primaryAccent, size: 20),
+                        child: Icon(
+                          Icons.headphones_rounded,
+                          color: palette.primaryAccent,
+                          size: 20,
+                        ),
                       ),
                       const SizedBox(width: 12),
                       Expanded(
@@ -565,7 +596,10 @@ class PracticeReportModal extends StatelessWidget {
                             ),
                             Text(
                               'Auto-escucha sincronizada para evaluar afinación',
-                              style: TextStyle(color: palette.textMutedColor, fontSize: 11),
+                              style: TextStyle(
+                                color: palette.textMutedColor,
+                                fontSize: 11,
+                              ),
                             ),
                           ],
                         ),
@@ -574,21 +608,40 @@ class PracticeReportModal extends StatelessWidget {
                         key: const Key('report_listen_take_button'),
                         style: ElevatedButton.styleFrom(
                           backgroundColor: palette.primaryAccent,
-                          foregroundColor: palette.brightness == Brightness.dark ? Colors.black : Colors.white,
-                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                          foregroundColor: palette.brightness == Brightness.dark
+                              ? Colors.black
+                              : Colors.white,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 8,
+                          ),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(10),
+                          ),
                           elevation: 0,
                         ),
                         onPressed: () {
-                          showModalBottomSheet(
-                            context: context,
-                            isScrollControlled: true,
-                            backgroundColor: Colors.transparent,
-                            builder: (_) => const PracticeRecordingPlayerModal(),
+                          unawaited(
+                            showModalBottomSheet<void>(
+                              context: context,
+                              isScrollControlled: true,
+                              backgroundColor: Colors.transparent,
+                              builder: (_) =>
+                                  const PracticeRecordingPlayerModal(),
+                            ),
                           );
                         },
-                        icon: const Icon(Icons.play_circle_fill_rounded, size: 16),
-                        label: const Text('Escuchar', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
+                        icon: const Icon(
+                          Icons.play_circle_fill_rounded,
+                          size: 16,
+                        ),
+                        label: const Text(
+                          'Escuchar',
+                          style: TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 12,
+                          ),
+                        ),
                       ),
                     ],
                   ),
@@ -602,9 +655,13 @@ class PracticeReportModal extends StatelessWidget {
                     child: OutlinedButton(
                       style: OutlinedButton.styleFrom(
                         foregroundColor: palette.textColor,
-                        side: BorderSide(color: palette.textMutedColor.withValues(alpha: 0.3)),
+                        side: BorderSide(
+                          color: palette.textMutedColor.withValues(alpha: 0.3),
+                        ),
                         padding: const EdgeInsets.symmetric(vertical: 14),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
                       ),
                       onPressed: onClose,
                       child: const Text('Cerrar'),
@@ -617,7 +674,9 @@ class PracticeReportModal extends StatelessWidget {
                         backgroundColor: palette.primaryAccent,
                         foregroundColor: Colors.black,
                         padding: const EdgeInsets.symmetric(vertical: 14),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
                         elevation: 4,
                       ),
                       onPressed: onRetry,
@@ -678,10 +737,7 @@ class PracticeReportModal extends StatelessWidget {
             const SizedBox(height: 2),
             Text(
               subtitle,
-              style: TextStyle(
-                color: palette.textMutedColor,
-                fontSize: 9.5,
-              ),
+              style: TextStyle(color: palette.textMutedColor, fontSize: 9.5),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
@@ -696,7 +752,9 @@ class PracticeReportModal extends StatelessWidget {
     required double accuracy,
     required bool isCritical,
   }) {
-    final chipColor = isCritical ? palette.warningPitchColor : palette.correctPitchColor;
+    final chipColor = isCritical
+        ? palette.warningPitchColor
+        : palette.correctPitchColor;
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
@@ -709,7 +767,9 @@ class PracticeReportModal extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           Icon(
-            isCritical ? Icons.warning_amber_rounded : Icons.check_circle_outline_rounded,
+            isCritical
+                ? Icons.warning_amber_rounded
+                : Icons.check_circle_outline_rounded,
             color: chipColor,
             size: 14,
           ),

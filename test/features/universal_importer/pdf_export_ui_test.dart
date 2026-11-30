@@ -25,7 +25,7 @@ class _FakePitchService extends IPitchDetectorService {
 
 class _FakeMetroService implements IMetronomeService {
   @override
-  Function(int currentSubTick)? onSubTick;
+  void Function(int currentSubTick)? onSubTick;
 
   @override
   Future<void> start(int bpm, {int ticksPerMeasure = 16}) async {}
@@ -41,7 +41,9 @@ void main() {
   late Directory tempDir;
 
   setUp(() async {
-    tempDir = await Directory.systemTemp.createTemp('tunner_pdf_export_ui_test_');
+    tempDir = await Directory.systemTemp.createTemp(
+      'tunner_pdf_export_ui_test_',
+    );
     final persistenceService = JsonLocalPersistenceService(
       documentsPathProvider: () async => tempDir.path,
     );
@@ -74,10 +76,26 @@ void main() {
               index: 0,
               timeSignature: TimeSignature(4, 4),
               notes: [
-                HierarchicalNote(startTick: 0, durationTicks: 4, noteName: 'G4'),
-                HierarchicalNote(startTick: 4, durationTicks: 4, noteName: 'B4'),
-                HierarchicalNote(startTick: 8, durationTicks: 4, noteName: 'D5'),
-                HierarchicalNote(startTick: 12, durationTicks: 4, noteName: 'G5'),
+                HierarchicalNote(
+                  startTick: 0,
+                  durationTicks: 4,
+                  noteName: 'G4',
+                ),
+                HierarchicalNote(
+                  startTick: 4,
+                  durationTicks: 4,
+                  noteName: 'B4',
+                ),
+                HierarchicalNote(
+                  startTick: 8,
+                  durationTicks: 4,
+                  noteName: 'D5',
+                ),
+                HierarchicalNote(
+                  startTick: 12,
+                  durationTicks: 4,
+                  noteName: 'G5',
+                ),
               ],
             ),
           ],
@@ -104,30 +122,36 @@ void main() {
   }
 
   group('PDF Sheet Music Export UI Tests', () {
-    testWidgets('ScoreEditorModal renders PDF export button and exports valid PDF', (tester) async {
-      tester.view.physicalSize = const Size(1080, 2200);
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(() => tester.view.resetPhysicalSize());
+    testWidgets(
+      'ScoreEditorModal renders PDF export button and exports valid PDF',
+      (tester) async {
+        tester.view.physicalSize = const Size(1080, 2200);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() => tester.view.resetPhysicalSize());
 
-      await tester.pumpWidget(buildTestApp(const ScoreEditorModal()));
-      await tester.pumpAndSettle();
+        await tester.pumpWidget(buildTestApp(const ScoreEditorModal()));
+        await tester.pumpAndSettle();
 
-      // Verificar existencia de los 4 botones de exportación
-      expect(find.byKey(const Key('export_musicxml_btn')), findsOneWidget);
-      expect(find.byKey(const Key('export_midi_btn')), findsOneWidget);
-      expect(find.byKey(const Key('export_abc_btn')), findsOneWidget);
-      expect(find.byKey(const Key('export_pdf_btn')), findsOneWidget);
+        // Verificar existencia de los 4 botones de exportación
+        expect(find.byKey(const Key('export_musicxml_btn')), findsOneWidget);
+        expect(find.byKey(const Key('export_midi_btn')), findsOneWidget);
+        expect(find.byKey(const Key('export_abc_btn')), findsOneWidget);
+        expect(find.byKey(const Key('export_pdf_btn')), findsOneWidget);
 
-      final pdfBtn = find.byKey(const Key('export_pdf_btn'));
-      expect(find.text('PDF Imprimible'), findsOneWidget);
+        final pdfBtn = find.byKey(const Key('export_pdf_btn'));
+        expect(find.text('PDF Imprimible'), findsOneWidget);
 
-      // Tocar el botón de exportación PDF
-      await tester.tap(pdfBtn);
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 300));
+        // Tocar el botón de exportación PDF
+        await tester.tap(pdfBtn);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
 
-      // Verificar que se muestre el SnackBar confirmando la exportación a PDF
-      expect(find.textContaining('Partitura exportada a PDF vectorial'), findsOneWidget);
-    });
+        // Verificar que se muestre el SnackBar confirmando la exportación a PDF
+        expect(
+          find.textContaining('Partitura exportada a PDF vectorial'),
+          findsOneWidget,
+        );
+      },
+    );
   });
 }

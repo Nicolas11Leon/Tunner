@@ -36,7 +36,7 @@ class _FakePitchService extends IPitchDetectorService {
 
 class _FakeMetroService implements IMetronomeService {
   @override
-  Function(int currentSubTick)? onSubTick;
+  void Function(int currentSubTick)? onSubTick;
 
   @override
   Future<void> start(int bpm, {int ticksPerMeasure = 16}) async {}
@@ -145,11 +145,15 @@ void main() {
           findsOneWidget,
         );
         expect(find.text('1. PREPARAR (Instrumento & Dron)'), findsOneWidget);
-        expect(find.text('2. EJECUTAR (Afinación & Metrónomo)'), findsOneWidget);
+        expect(
+          find.text('2. EJECUTAR (Afinación & Metrónomo)'),
+          findsOneWidget,
+        );
         expect(find.text('3. EVALUAR (Grabación & Reporte)'), findsOneWidget);
 
-        final quickStartMicFinder =
-            find.byKey(const Key('learning_top_quick_start_mic_btn'));
+        final quickStartMicFinder = find.byKey(
+          const Key('learning_top_quick_start_mic_btn'),
+        );
         expect(quickStartMicFinder, findsOneWidget);
         expect(find.text('Iniciar Afinación'), findsOneWidget);
         expect(viewModel.isRecording, isFalse);
@@ -183,10 +187,7 @@ void main() {
 
         // Configurar estado inicial distinto del acorde esperado
         await viewModel.setDroneConfig(
-          viewModel.droneConfig.copyWith(
-            rootNoteIndex: 2,
-            includeFifth: false,
-          ),
+          viewModel.droneConfig.copyWith(rootNoteIndex: 2, includeFifth: false),
         );
         expect(viewModel.droneConfig.includeFifth, isFalse);
         expect(viewModel.isDronePlaying, isFalse);
@@ -197,8 +198,10 @@ void main() {
           _synthesizeTriad(rootHz: 392.00, thirdHz: 493.88, fifthHz: 587.33),
         );
         expect(viewModel.recognizedChord.isRecognized, isTrue);
-        final expectedRootIdx =
-            viewModel.recognizedChord.rootNoteIndex.clamp(0, 11);
+        final expectedRootIdx = viewModel.recognizedChord.rootNoteIndex.clamp(
+          0,
+          11,
+        );
 
         await tester.pumpWidget(
           wrapWithTestShell(
@@ -211,10 +214,10 @@ void main() {
         );
         await tester.pump(const Duration(milliseconds: 50));
 
-        final lockDroneBtn =
-            find.byKey(const Key('lab_inline_lock_drone_btn'));
-        final openTutorBtn =
-            find.byKey(const Key('lab_inline_open_harmonic_tutor_btn'));
+        final lockDroneBtn = find.byKey(const Key('lab_inline_lock_drone_btn'));
+        final openTutorBtn = find.byKey(
+          const Key('lab_inline_open_harmonic_tutor_btn'),
+        );
         expect(lockDroneBtn, findsOneWidget);
         expect(openTutorBtn, findsOneWidget);
         expect(find.text('Fijar Dron en Acorde'), findsOneWidget);

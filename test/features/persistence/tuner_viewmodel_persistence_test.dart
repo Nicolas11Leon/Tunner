@@ -19,7 +19,7 @@ class _MockPitchService extends IPitchDetectorService {
 
 class _MockMetronomeService implements IMetronomeService {
   @override
-  Function(int)? onSubTick;
+  void Function(int)? onSubTick;
   @override
   Future<void> start(int bpm, {int ticksPerMeasure = 16}) async {}
   @override
@@ -76,7 +76,9 @@ void main() {
     late _MockPlaybackService playbackService;
 
     setUp(() async {
-      tempDir = await Directory.systemTemp.createTemp('tunner_vm_persist_test_');
+      tempDir = await Directory.systemTemp.createTemp(
+        'tunner_vm_persist_test_',
+      );
       persistenceService = JsonLocalPersistenceService(
         documentsPathProvider: () async => tempDir.path,
         fileName: 'vm_settings_test.json',
@@ -93,79 +95,91 @@ void main() {
       }
     });
 
-    test('setReferencePitch clamps between 415 and 466 Hz and recalculates note', () async {
-      final vm = TunerViewModel(
-        pitchService: pitchService,
-        metronomeService: metronomeService,
-        recorderService: recorderService,
-        playbackService: playbackService,
-        persistenceService: persistenceService,
-      );
+    test(
+      'setReferencePitch clamps between 415 and 466 Hz and recalculates note',
+      () async {
+        final vm = TunerViewModel(
+          pitchService: pitchService,
+          metronomeService: metronomeService,
+          recorderService: recorderService,
+          playbackService: playbackService,
+          persistenceService: persistenceService,
+        );
 
-      // Simular pitch detectado a 442.0 Hz
-      pitchService.onPitchDetected?.call(442.0);
-      expect(vm.frequency, equals(442.0));
-      // Con A4 = 440 Hz por defecto, 442 Hz tiene ~7.8 cents
-      expect(vm.cents, greaterThan(7.0));
+        // Simular pitch detectado a 442.0 Hz
+        pitchService.onPitchDetected?.call(442.0);
+        expect(vm.frequency, equals(442.0));
+        // Con A4 = 440 Hz por defecto, 442 Hz tiene ~7.8 cents
+        expect(vm.cents, greaterThan(7.0));
 
-      // Calibrar afinación de concierto a 442.0 Hz
-      vm.setReferencePitch(442.0);
-      expect(vm.referencePitch, equals(442.0));
-      // La nota recalculada debe dar 0.0 cents
-      expect(vm.cents.abs(), lessThan(0.01));
-      expect(vm.noteName, equals('La4'));
+        // Calibrar afinación de concierto a 442.0 Hz
+        vm.setReferencePitch(442.0);
+        expect(vm.referencePitch, equals(442.0));
+        // La nota recalculada debe dar 0.0 cents
+        expect(vm.cents.abs(), lessThan(0.01));
+        expect(vm.noteName, equals('La4'));
 
-      // Clamping inferior y superior
-      vm.setReferencePitch(400.0);
-      expect(vm.referencePitch, equals(415.0));
+        // Clamping inferior y superior
+        vm.setReferencePitch(400.0);
+        expect(vm.referencePitch, equals(415.0));
 
-      vm.setReferencePitch(500.0);
-      expect(vm.referencePitch, equals(466.0));
+        vm.setReferencePitch(500.0);
+        expect(vm.referencePitch, equals(466.0));
 
-      await vm.savePersistedState();
-      vm.dispose();
-    });
+        await vm.savePersistedState();
+        vm.dispose();
+      },
+    );
 
-    test('Auto-saves state to disk and loads correctly in new ViewModel instance', () async {
-      final vm1 = TunerViewModel(
-        pitchService: pitchService,
-        metronomeService: metronomeService,
-        recorderService: recorderService,
-        playbackService: playbackService,
-        persistenceService: persistenceService,
-      );
+    test(
+      'Auto-saves state to disk and loads correctly in new ViewModel instance',
+      () async {
+        final vm1 = TunerViewModel(
+          pitchService: pitchService,
+          metronomeService: metronomeService,
+          recorderService: recorderService,
+          playbackService: playbackService,
+          persistenceService: persistenceService,
+        );
 
-      await vm1.isInitialized;
+        await vm1.isInitialized;
 
-      // Modificar afinación de concierto, instrumento, tema y preset acústico
-      vm1.setReferencePitch(442.0);
-      vm1.setInstrumentProfile(InstrumentProfileEntity.bbTrumpet);
-      vm1.setPalette(TunnerThemePalette.nordicFrost);
-      vm1.setAcousticRigorPreset(AcousticRigorPreset.studioRecording);
+        // Modificar afinación de concierto, instrumento, tema y preset acústico
+        vm1.setReferencePitch(442.0);
+        vm1.setInstrumentProfile(InstrumentProfileEntity.bbTrumpet);
+        vm1.setPalette(TunnerThemePalette.nordicFrost);
+        vm1.setAcousticRigorPreset(AcousticRigorPreset.studioRecording);
 
-      // Guardar y sincronizar con el disco atómicamente
-      await vm1.savePersistedState();
+        // Guardar y sincronizar con el disco atómicamente
+        await vm1.savePersistedState();
 
-      // Instanciar un segundo ViewModel con el mismo servicio de persistencia
-      final vm2 = TunerViewModel(
-        pitchService: pitchService,
-        metronomeService: metronomeService,
-        recorderService: recorderService,
-        playbackService: playbackService,
-        persistenceService: persistenceService,
-      );
+        // Instanciar un segundo ViewModel con el mismo servicio de persistencia
+        final vm2 = TunerViewModel(
+          pitchService: pitchService,
+          metronomeService: metronomeService,
+          recorderService: recorderService,
+          playbackService: playbackService,
+          persistenceService: persistenceService,
+        );
 
-      await vm2.isInitialized;
-      await vm2.loadPersistedState();
+        await vm2.isInitialized;
+        await vm2.loadPersistedState();
 
-      expect(vm2.referencePitch, equals(442.0));
-      expect(vm2.activeInstrument.id, equals('bb_trumpet'));
-      expect(vm2.currentPalette.id, equals(TunnerThemePalette.nordicFrost.id));
-      expect(vm2.acousticRigorProfile.preset, equals(AcousticRigorPreset.studioRecording));
-      expect(vm2.acousticRigorProfile.minClarity, equals(0.86));
+        expect(vm2.referencePitch, equals(442.0));
+        expect(vm2.activeInstrument.id, equals('bb_trumpet'));
+        expect(
+          vm2.currentPalette.id,
+          equals(TunnerThemePalette.nordicFrost.id),
+        );
+        expect(
+          vm2.acousticRigorProfile.preset,
+          equals(AcousticRigorPreset.studioRecording),
+        );
+        expect(vm2.acousticRigorProfile.minClarity, equals(0.86));
 
-      vm1.dispose();
-      vm2.dispose();
-    });
+        vm1.dispose();
+        vm2.dispose();
+      },
+    );
   });
 }

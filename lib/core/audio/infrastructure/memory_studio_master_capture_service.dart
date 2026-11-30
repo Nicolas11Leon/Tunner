@@ -6,7 +6,8 @@ class MemoryStudioMasterCaptureService implements IStudioMasterCaptureService {
   bool _isCapturing = false;
   String? _destinationPath;
   int _appendedSampleCount = 0;
-  final StreamController<Duration> _durationController = StreamController<Duration>.broadcast();
+  final StreamController<Duration> _durationController =
+      StreamController<Duration>.broadcast();
 
   int get appendedSampleCount => _appendedSampleCount;
 
@@ -47,6 +48,6 @@ class MemoryStudioMasterCaptureService implements IStudioMasterCaptureService {
 
   @override
   void dispose() {
-    _durationController.close();
+    unawaited(_durationController.close());
   }
 }

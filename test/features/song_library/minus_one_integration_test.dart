@@ -17,7 +17,7 @@ class FakePitchService extends IPitchDetectorService {
 
 class FakeMetroService implements IMetronomeService {
   @override
-  Function(int currentSubTick)? onSubTick;
+  void Function(int currentSubTick)? onSubTick;
 
   @override
   Future<void> start(int bpm, {int ticksPerMeasure = 16}) async {}
@@ -50,13 +50,17 @@ void main() {
 
       // Verify that user track is muted in the mixer
       final userTrackId = session!.userTrackId;
-      final mixerTrack = viewModel.mixerConsole.stems.firstWhere((t) => t.id == userTrackId);
+      final mixerTrack = viewModel.mixerConsole.stems.firstWhere(
+        (t) => t.id == userTrackId,
+      );
       expect(mixerTrack.isMuted, isTrue);
 
       // Toggling again deactivates Minus-One and restores mixer track
       viewModel.toggleMinusOneMode();
       expect(viewModel.isMinusOneActive, isFalse);
-      final restoredTrack = viewModel.mixerConsole.stems.firstWhere((t) => t.id == userTrackId);
+      final restoredTrack = viewModel.mixerConsole.stems.firstWhere(
+        (t) => t.id == userTrackId,
+      );
       expect(restoredTrack.isMuted, isFalse);
     });
 
@@ -68,7 +72,9 @@ void main() {
         viewModel.setMinusOneUserTrack(secondTrackId);
 
         expect(viewModel.minusOneUserTrackId, secondTrackId);
-        final mutedTrack = viewModel.mixerConsole.stems.firstWhere((t) => t.id == secondTrackId);
+        final mutedTrack = viewModel.mixerConsole.stems.firstWhere(
+          (t) => t.id == secondTrackId,
+        );
         expect(mutedTrack.isMuted, isTrue);
       }
     });
@@ -81,7 +87,9 @@ void main() {
       expect(session.guideTrackVolume, 0.20);
       expect(session.isMutedUserTrack, isFalse);
 
-      final mixerTrack = viewModel.mixerConsole.stems.firstWhere((t) => t.id == session.userTrackId);
+      final mixerTrack = viewModel.mixerConsole.stems.firstWhere(
+        (t) => t.id == session.userTrackId,
+      );
       expect(mixerTrack.volume, 0.20);
       expect(mixerTrack.isMuted, isFalse);
 
@@ -126,36 +134,39 @@ void main() {
   });
 
   group('Minus-One UI Interaction Tests', () {
-    testWidgets('SongDecomposerModal displays Minus-One tab, toggles switch and chips', (tester) async {
-      await tester.pumpWidget(
-        MaterialApp(
-          home: Scaffold(
-            body: SongDecomposerModal(viewModel: viewModel),
+    testWidgets(
+      'SongDecomposerModal displays Minus-One tab, toggles switch and chips',
+      (tester) async {
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(body: SongDecomposerModal(viewModel: viewModel)),
           ),
-        ),
-      );
-      await tester.pumpAndSettle();
+        );
+        await tester.pumpAndSettle();
 
-      // Find and tap Minus-One tab
-      final minusOneTab = find.byKey(const Key('minus_one_tab_btn'));
-      expect(minusOneTab, findsOneWidget);
-      await tester.tap(minusOneTab);
-      await tester.pumpAndSettle();
+        // Find and tap Minus-One tab
+        final minusOneTab = find.byKey(const Key('minus_one_tab_btn'));
+        expect(minusOneTab, findsOneWidget);
+        await tester.tap(minusOneTab);
+        await tester.pumpAndSettle();
 
-      // Verify header and switch
-      expect(find.text("Ensamble Virtual Minus-One"), findsOneWidget);
-      final switchFinder = find.byKey(const Key('minus_one_mode_switch'));
-      expect(switchFinder, findsOneWidget);
+        // Verify header and switch
+        expect(find.text("Ensamble Virtual Minus-One"), findsOneWidget);
+        final switchFinder = find.byKey(const Key('minus_one_mode_switch'));
+        expect(switchFinder, findsOneWidget);
 
-      // Tap switch to activate
-      await tester.tap(switchFinder);
-      await tester.pumpAndSettle();
+        // Tap switch to activate
+        await tester.tap(switchFinder);
+        await tester.pumpAndSettle();
 
-      expect(viewModel.isMinusOneActive, isTrue);
+        expect(viewModel.isMinusOneActive, isTrue);
 
-      // Verify practice button exists
-      final practiceBtn = find.byKey(const Key('start_minus_one_practice_btn'));
-      expect(practiceBtn, findsOneWidget);
-    });
+        // Verify practice button exists
+        final practiceBtn = find.byKey(
+          const Key('start_minus_one_practice_btn'),
+        );
+        expect(practiceBtn, findsOneWidget);
+      },
+    );
   });
 }

@@ -46,11 +46,7 @@ void main() {
     Map<String, dynamic>? params,
   ]) async {
     final response = await dispatcher.dispatch(
-      McpJsonRpcRequest(
-        id: 'req_$method',
-        method: method,
-        params: params,
-      ),
+      McpJsonRpcRequest(id: 'req_$method', method: method, params: params),
     );
     expect(response, isNotNull);
     return response!;
@@ -142,79 +138,86 @@ void main() {
   });
 
   group('CoreAudioMcpModule Tools', () {
-    test('mutates master matrix, EQ, compressor, clock, reverb, binaural, and emits IPC', () async {
-      final gainRes = await callRpc('tools/call', {
-        'name': 'tunner_audio_set_master_gain',
-        'arguments': {'gainLinear': 0.8},
-      });
-      expect(gainRes.error, isNull);
-      expect(
-        (gainRes.result!['structuredData'] as Map)['masterGain'],
-        closeTo(0.8, 1e-6),
-      );
+    test(
+      'mutates master matrix, EQ, compressor, clock, reverb, binaural, and emits IPC',
+      () async {
+        final gainRes = await callRpc('tools/call', {
+          'name': 'tunner_audio_set_master_gain',
+          'arguments': {'gainLinear': 0.8},
+        });
+        expect(gainRes.error, isNull);
+        expect(
+          (gainRes.result!['structuredData'] as Map)['masterGain'],
+          closeTo(0.8, 1e-6),
+        );
 
-      final eqRes = await callRpc('tools/call', {
-        'name': 'tunner_audio_configure_eq',
-        'arguments': {'lowDb': 2.5, 'midDb': -1.0, 'highDb': 1.5},
-      });
-      expect(eqRes.error, isNull);
-      expect((eqRes.result!['structuredData'] as Map)['eqLowDb'], 2.5);
+        final eqRes = await callRpc('tools/call', {
+          'name': 'tunner_audio_configure_eq',
+          'arguments': {'lowDb': 2.5, 'midDb': -1.0, 'highDb': 1.5},
+        });
+        expect(eqRes.error, isNull);
+        expect((eqRes.result!['structuredData'] as Map)['eqLowDb'], 2.5);
 
-      final compRes = await callRpc('tools/call', {
-        'name': 'tunner_audio_configure_compressor',
-        'arguments': {'thresholdDb': -14.0, 'ratio': 4.0},
-      });
-      expect(compRes.error, isNull);
-      expect((compRes.result!['structuredData'] as Map)['compRatio'], 4.0);
+        final compRes = await callRpc('tools/call', {
+          'name': 'tunner_audio_configure_compressor',
+          'arguments': {'thresholdDb': -14.0, 'ratio': 4.0},
+        });
+        expect(compRes.error, isNull);
+        expect((compRes.result!['structuredData'] as Map)['compRatio'], 4.0);
 
-      final bufRes = await callRpc('tools/call', {
-        'name': 'tunner_audio_set_buffer_size',
-        'arguments': {'bufferSize': 256},
-      });
-      expect(bufRes.error, isNull);
-      expect((bufRes.result!['structuredData'] as Map)['bufferSize'], 256);
+        final bufRes = await callRpc('tools/call', {
+          'name': 'tunner_audio_set_buffer_size',
+          'arguments': {'bufferSize': 256},
+        });
+        expect(bufRes.error, isNull);
+        expect((bufRes.result!['structuredData'] as Map)['bufferSize'], 256);
 
-      final clockRes = await callRpc('tools/call', {
-        'name': 'tunner_clock_control',
-        'arguments': {'bpm': 128.0, 'numerator': 3, 'denominator': 4},
-      });
-      expect(clockRes.error, isNull);
-      expect((clockRes.result!['structuredData'] as Map)['bpm'], 128.0);
-      expect((clockRes.result!['structuredData'] as Map)['meter'], '3/4');
+        final clockRes = await callRpc('tools/call', {
+          'name': 'tunner_clock_control',
+          'arguments': {'bpm': 128.0, 'numerator': 3, 'denominator': 4},
+        });
+        expect(clockRes.error, isNull);
+        expect((clockRes.result!['structuredData'] as Map)['bpm'], 128.0);
+        expect((clockRes.result!['structuredData'] as Map)['meter'], '3/4');
 
-      final revRes = await callRpc('tools/call', {
-        'name': 'tunner_dsp_configure_reverb',
-        'arguments': {'roomSize': 0.75, 'wetMix': 0.45},
-      });
-      expect(revRes.error, isNull);
-      expect((revRes.result!['structuredData'] as Map)['roomSize'], 0.75);
+        final revRes = await callRpc('tools/call', {
+          'name': 'tunner_dsp_configure_reverb',
+          'arguments': {'roomSize': 0.75, 'wetMix': 0.45},
+        });
+        expect(revRes.error, isNull);
+        expect((revRes.result!['structuredData'] as Map)['roomSize'], 0.75);
 
-      final binRes = await callRpc('tools/call', {
-        'name': 'tunner_dsp_configure_binaural',
-        'arguments': {'azimuthDegrees': 45.0, 'distanceMeters': 2.0},
-      });
-      expect(binRes.error, isNull);
-      expect((binRes.result!['structuredData'] as Map)['azimuthDegrees'], 45.0);
+        final binRes = await callRpc('tools/call', {
+          'name': 'tunner_dsp_configure_binaural',
+          'arguments': {'azimuthDegrees': 45.0, 'distanceMeters': 2.0},
+        });
+        expect(binRes.error, isNull);
+        expect(
+          (binRes.result!['structuredData'] as Map)['azimuthDegrees'],
+          45.0,
+        );
 
-      final benchRes = await callRpc('tools/call', {
-        'name': 'tunner_dsp_benchmark',
-        'arguments': {'iterations': 5, 'blockSize': 256},
-      });
-      expect(benchRes.error, isNull);
-      expect(
-        (benchRes.result!['structuredData'] as Map)['throughputMegaSamplesPerSec'],
-        greaterThan(0.0),
-      );
+        final benchRes = await callRpc('tools/call', {
+          'name': 'tunner_dsp_benchmark',
+          'arguments': {'iterations': 5, 'blockSize': 256},
+        });
+        expect(benchRes.error, isNull);
+        expect(
+          (benchRes.result!['structuredData']
+              as Map)['throughputMegaSamplesPerSec'],
+          greaterThan(0.0),
+        );
 
-      expect(
-        emittedIpcEvents.any((e) => e['event'] == 'audio.matrix.updated'),
-        isTrue,
-      );
-      expect(
-        emittedIpcEvents.any((e) => e['event'] == 'audio.clock.state'),
-        isTrue,
-      );
-    });
+        expect(
+          emittedIpcEvents.any((e) => e['event'] == 'audio.matrix.updated'),
+          isTrue,
+        );
+        expect(
+          emittedIpcEvents.any((e) => e['event'] == 'audio.clock.state'),
+          isTrue,
+        );
+      },
+    );
 
     test('manages patchbay channels, plugs, and parameters', () async {
       final createRes = await callRpc('tools/call', {
@@ -257,265 +260,287 @@ void main() {
       );
     });
 
-    test('renders IR convolution in Isolate and rejects invalid params / traversal', () async {
-      final wavFile = File('${tempWorkspace.path}/input.wav');
-      await wavFile.writeAsBytes(_buildMinimalMonoWav(), flush: true);
+    test(
+      'renders IR convolution in Isolate and rejects invalid params / traversal',
+      () async {
+        final wavFile = File('${tempWorkspace.path}/input.wav');
+        await wavFile.writeAsBytes(_buildMinimalMonoWav(), flush: true);
 
-      final convRes = await callRpc('tools/call', {
-        'name': 'tunner_dsp_render_ir_convolution',
-        'arguments': {
-          'inputWavPath': 'input.wav',
-          'syntheticRt60': 0.08,
-          'outputWavPath': 'out/convolved.wav',
-        },
-      });
-      expect(convRes.error, isNull);
-      expect(
-        await File('${tempWorkspace.path}/out/convolved.wav').exists(),
-        isTrue,
-      );
+        final convRes = await callRpc('tools/call', {
+          'name': 'tunner_dsp_render_ir_convolution',
+          'arguments': {
+            'inputWavPath': 'input.wav',
+            'syntheticRt60': 0.08,
+            'outputWavPath': 'out/convolved.wav',
+          },
+        });
+        expect(convRes.error, isNull);
+        expect(
+          await File('${tempWorkspace.path}/out/convolved.wav').exists(),
+          isTrue,
+        );
 
-      final badBuf = await callRpc('tools/call', {
-        'name': 'tunner_audio_set_buffer_size',
-        'arguments': {'bufferSize': 999},
-      });
-      expect(badBuf.error?.code, McpErrorCodes.invalidParams);
+        final badBuf = await callRpc('tools/call', {
+          'name': 'tunner_audio_set_buffer_size',
+          'arguments': {'bufferSize': 999},
+        });
+        expect(badBuf.error?.code, McpErrorCodes.invalidParams);
 
-      final traversal = await callRpc('tools/call', {
-        'name': 'tunner_dsp_render_ir_convolution',
-        'arguments': {
-          'inputWavPath': '../escape.wav',
-          'syntheticRt60': 0.1,
-          'outputWavPath': 'out.wav',
-        },
-      });
-      expect(traversal.error?.code, McpErrorCodes.securityViolation);
-    });
+        final traversal = await callRpc('tools/call', {
+          'name': 'tunner_dsp_render_ir_convolution',
+          'arguments': {
+            'inputWavPath': '../escape.wav',
+            'syntheticRt60': 0.1,
+            'outputWavPath': 'out.wav',
+          },
+        });
+        expect(traversal.error?.code, McpErrorCodes.securityViolation);
+      },
+    );
   });
 
   group('DslTerminalMcpModule Tools', () {
-    test('validates, dry-runs, executes real DSL, and runs TunnerOsKernel commands', () async {
-      const validScript = '''
+    test(
+      'validates, dry-runs, executes real DSL, and runs TunnerOsKernel commands',
+      () async {
+        const validScript = '''
 tempo 120;
 channel lead;
 note C4 1/8;
 chord [C4, E4, G4] 1/4;
 ''';
 
-      final valRes = await callRpc('tools/call', {
-        'name': 'tunner_dsl_validate',
-        'arguments': {'sourceCode': validScript},
-      });
-      expect(valRes.error, isNull);
-      expect((valRes.result!['structuredData'] as Map)['isValid'], isTrue);
-      expect((valRes.result!['structuredData'] as Map)['statementCount'], 4);
+        final valRes = await callRpc('tools/call', {
+          'name': 'tunner_dsl_validate',
+          'arguments': {'sourceCode': validScript},
+        });
+        expect(valRes.error, isNull);
+        expect((valRes.result!['structuredData'] as Map)['isValid'], isTrue);
+        expect((valRes.result!['structuredData'] as Map)['statementCount'], 4);
 
-      final dryRes = await callRpc('tools/call', {
-        'name': 'tunner_dsl_execute',
-        'arguments': {'sourceCode': validScript, 'dryRun': true},
-      });
-      expect(dryRes.error, isNull);
-      expect((dryRes.result!['structuredData'] as Map)['isSuccess'], isTrue);
-      expect(
-        (dryRes.result!['structuredData'] as Map)['totalScheduledDurationMs'],
-        greaterThan(0),
-      );
+        final dryRes = await callRpc('tools/call', {
+          'name': 'tunner_dsl_execute',
+          'arguments': {'sourceCode': validScript, 'dryRun': true},
+        });
+        expect(dryRes.error, isNull);
+        expect((dryRes.result!['structuredData'] as Map)['isSuccess'], isTrue);
+        expect(
+          (dryRes.result!['structuredData'] as Map)['totalScheduledDurationMs'],
+          greaterThan(0),
+        );
 
-      final execRes = await callRpc('tools/call', {
-        'name': 'tunner_dsl_execute',
-        'arguments': {'sourceCode': validScript, 'dryRun': false},
-      });
-      expect(execRes.error, isNull);
-      expect(
-        (execRes.result!['structuredData'] as Map)['generatedEventsCount'],
-        greaterThanOrEqualTo(4),
-      );
+        final execRes = await callRpc('tools/call', {
+          'name': 'tunner_dsl_execute',
+          'arguments': {'sourceCode': validScript, 'dryRun': false},
+        });
+        expect(execRes.error, isNull);
+        expect(
+          (execRes.result!['structuredData'] as Map)['generatedEventsCount'],
+          greaterThanOrEqualTo(4),
+        );
 
-      final stopRes = await callRpc('tools/call', {
-        'name': 'tunner_dsl_stop_scheduled',
-        'arguments': const <String, dynamic>{},
-      });
-      expect(stopRes.error, isNull);
-      expect((stopRes.result!['structuredData'] as Map)['status'], 'stopped');
+        final stopRes = await callRpc('tools/call', {
+          'name': 'tunner_dsl_stop_scheduled',
+          'arguments': const <String, dynamic>{},
+        });
+        expect(stopRes.error, isNull);
+        expect((stopRes.result!['structuredData'] as Map)['status'], 'stopped');
 
-      final mathRes = await callRpc('tools/call', {
-        'name': 'tunner_dsl_pitch_math',
-        'arguments': {'pitch': 'A4', 'fraction': '1/4', 'bpm': 120.0},
-      });
-      expect(mathRes.error, isNull);
-      final mathData = mathRes.result!['structuredData'] as Map;
-      expect(mathData['midiNote'], 69);
-      expect(mathData['frequencyHz'], closeTo(440.0, 1e-6));
-      expect(mathData['durationMs'], closeTo(500.0, 1e-6));
+        final mathRes = await callRpc('tools/call', {
+          'name': 'tunner_dsl_pitch_math',
+          'arguments': {'pitch': 'A4', 'fraction': '1/4', 'bpm': 120.0},
+        });
+        expect(mathRes.error, isNull);
+        final mathData = mathRes.result!['structuredData'] as Map;
+        expect(mathData['midiNote'], 69);
+        expect(mathData['frequencyHz'], closeTo(440.0, 1e-6));
+        expect(mathData['durationMs'], closeTo(500.0, 1e-6));
 
-      final osRes = await callRpc('tools/call', {
-        'name': 'tunner_os_execute',
-        'arguments': {'commandLine': 'help'},
-      });
-      expect(osRes.error, isNull);
-      expect((osRes.result!['structuredData'] as Map)['isSuccess'], isTrue);
+        final osRes = await callRpc('tools/call', {
+          'name': 'tunner_os_execute',
+          'arguments': {'commandLine': 'help'},
+        });
+        expect(osRes.error, isNull);
+        expect((osRes.result!['structuredData'] as Map)['isSuccess'], isTrue);
 
-      final clearRes = await callRpc('tools/call', {
-        'name': 'tunner_kernel_clear_history',
-        'arguments': const <String, dynamic>{},
-      });
-      expect(clearRes.error, isNull);
-      expect(facade.root.audioKernel.eventHistory, isEmpty);
-    });
+        final clearRes = await callRpc('tools/call', {
+          'name': 'tunner_kernel_clear_history',
+          'arguments': const <String, dynamic>{},
+        });
+        expect(clearRes.error, isNull);
+        expect(facade.root.audioKernel.eventHistory, isEmpty);
+      },
+    );
 
-    test('enforces DSL security guardrails (-32002) and invalidParams (-32602)', () async {
-      const abusiveLoop = '''
+    test(
+      'enforces DSL security guardrails (-32002) and invalidParams (-32602)',
+      () async {
+        const abusiveLoop = '''
 loop 50 {
   note C4 1/16;
 }
 ''';
-      final limitRes = await callRpc('tools/call', {
-        'name': 'tunner_dsl_execute',
-        'arguments': {
-          'sourceCode': abusiveLoop,
-          'dryRun': true,
-          'maxStatements': 10,
-        },
-      });
-      expect(limitRes.error?.code, McpErrorCodes.securityViolation);
+        final limitRes = await callRpc('tools/call', {
+          'name': 'tunner_dsl_execute',
+          'arguments': {
+            'sourceCode': abusiveLoop,
+            'dryRun': true,
+            'maxStatements': 10,
+          },
+        });
+        expect(limitRes.error?.code, McpErrorCodes.securityViolation);
 
-      final badExec = await callRpc('tools/call', {
-        'name': 'tunner_os_execute',
-        'arguments': {'commandLine': '   '},
-      });
-      expect(badExec.error?.code, McpErrorCodes.invalidParams);
-    });
+        final badExec = await callRpc('tools/call', {
+          'name': 'tunner_os_execute',
+          'arguments': {'commandLine': '   '},
+        });
+        expect(badExec.error?.code, McpErrorCodes.invalidParams);
+      },
+    );
   });
 
   group('WorkspaceFsMcpModule Tools', () {
-    test('performs workspace CRUD, .tunner encode/decode, and UI IPC sync', () async {
-      final writeRes = await callRpc('tools/call', {
-        'name': 'tunner_fs_write_file',
-        'arguments': {
-          'relativePath': 'scripts/demo.tndsl',
-          'content': 'tempo 110;\nnote C4 1/4;\n',
-        },
-      });
-      expect(writeRes.error, isNull);
-
-      final readRes = await callRpc('tools/call', {
-        'name': 'tunner_fs_read_file',
-        'arguments': {'relativePath': 'scripts/demo.tndsl'},
-      });
-      expect(readRes.error, isNull);
-      expect(
-        (readRes.result!['structuredData'] as Map)['content'],
-        contains('tempo 110;'),
-      );
-
-      final listRes = await callRpc('tools/call', {
-        'name': 'tunner_fs_list_workspace',
-        'arguments': {'searchQuery': 'demo.tndsl'},
-      });
-      expect(listRes.error, isNull);
-      expect(
-        (listRes.result!['structuredData'] as Map)['matchCount'],
-        greaterThanOrEqualTo(1),
-      );
-
-      final renameRes = await callRpc('tools/call', {
-        'name': 'tunner_fs_manage_node',
-        'arguments': {
-          'action': 'rename',
-          'relativePath': 'scripts/demo.tndsl',
-          'newName': 'demo_renamed.tndsl',
-        },
-      });
-      expect(renameRes.error, isNull);
-      expect(
-        (renameRes.result!['structuredData'] as Map)['resultingPath'],
-        'scripts/demo_renamed.tndsl',
-      );
-
-      final encodeRes = await callRpc('tools/call', {
-        'name': 'tunner_package_encode',
-        'arguments': {
-          'outputRelativePath': 'projects/session.tunner',
-          'manifest': {
-            'id': 'proj_mcp_1',
-            'title': 'MCP Test Session',
-            'bpm': 122.0,
+    test(
+      'performs workspace CRUD, .tunner encode/decode, and UI IPC sync',
+      () async {
+        final writeRes = await callRpc('tools/call', {
+          'name': 'tunner_fs_write_file',
+          'arguments': {
+            'relativePath': 'scripts/demo.tndsl',
+            'content': 'tempo 110;\nnote C4 1/4;\n',
           },
-          'scoreJson': {'title': 'Sketch 1', 'measures': []},
-        },
-      });
-      expect(encodeRes.error, isNull);
-      expect(
-        ((encodeRes.result!['structuredData'] as Map)['fileHashes'] as Map),
-        isNotEmpty,
-      );
+        });
+        expect(writeRes.error, isNull);
 
-      final decodeRes = await callRpc('tools/call', {
-        'name': 'tunner_package_decode',
-        'arguments': {
-          'relativePath': 'projects/session.tunner',
-          'verifyHashes': true,
-        },
-      });
-      expect(decodeRes.error, isNull);
-      final decoded = decodeRes.result!['structuredData'] as Map;
-      expect(decoded['integrityVerified'], isTrue);
-      expect(decoded['hasScore'], isTrue);
+        final readRes = await callRpc('tools/call', {
+          'name': 'tunner_fs_read_file',
+          'arguments': {'relativePath': 'scripts/demo.tndsl'},
+        });
+        expect(readRes.error, isNull);
+        expect(
+          (readRes.result!['structuredData'] as Map)['content'],
+          contains('tempo 110;'),
+        );
 
-      final themeRes = await callRpc('tools/call', {
-        'name': 'tunner_ui_set_theme',
-        'arguments': {'skinId': 'skin_neve_88rs'},
-      });
-      expect(themeRes.error, isNull);
-      expect(
-        (themeRes.result!['structuredData'] as Map)['ipcBroadcastSent'],
-        isTrue,
-      );
+        final listRes = await callRpc('tools/call', {
+          'name': 'tunner_fs_list_workspace',
+          'arguments': {'searchQuery': 'demo.tndsl'},
+        });
+        expect(listRes.error, isNull);
+        expect(
+          (listRes.result!['structuredData'] as Map)['matchCount'],
+          greaterThanOrEqualTo(1),
+        );
 
-      final dockRes = await callRpc('tools/call', {
-        'name': 'tunner_ui_set_dock_layout',
-        'arguments': {'preset': 'three_columns'},
-      });
-      expect(dockRes.error, isNull);
+        final renameRes = await callRpc('tools/call', {
+          'name': 'tunner_fs_manage_node',
+          'arguments': {
+            'action': 'rename',
+            'relativePath': 'scripts/demo.tndsl',
+            'newName': 'demo_renamed.tndsl',
+          },
+        });
+        expect(renameRes.error, isNull);
+        expect(
+          (renameRes.result!['structuredData'] as Map)['resultingPath'],
+          'scripts/demo_renamed.tndsl',
+        );
 
-      final tabRes = await callRpc('tools/call', {
-        'name': 'tunner_ui_navigate_tab',
-        'arguments': {'tabId': 'studio'},
-      });
-      expect(tabRes.error, isNull);
+        final encodeRes = await callRpc('tools/call', {
+          'name': 'tunner_package_encode',
+          'arguments': {
+            'outputRelativePath': 'projects/session.tunner',
+            'manifest': {
+              'id': 'proj_mcp_1',
+              'title': 'MCP Test Session',
+              'bpm': 122.0,
+            },
+            'scoreJson': {
+              'title': 'Sketch 1',
+              'measures': <Map<String, dynamic>>[],
+            },
+          },
+        });
+        expect(encodeRes.error, isNull);
+        expect(
+          ((encodeRes.result!['structuredData'] as Map)['fileHashes'] as Map),
+          isNotEmpty,
+        );
 
-      expect(
-        emittedIpcEvents.any((e) => e['event'] == 'ui.theme.changed'),
-        isTrue,
-      );
-      expect(
-        emittedIpcEvents.any((e) => e['event'] == 'ui.docking.layout_changed'),
-        isTrue,
-      );
-      expect(
-        emittedIpcEvents.any((e) => e['event'] == 'ui.navigation.tab_changed'),
-        isTrue,
-      );
-    });
+        final decodeRes = await callRpc('tools/call', {
+          'name': 'tunner_package_decode',
+          'arguments': {
+            'relativePath': 'projects/session.tunner',
+            'verifyHashes': true,
+          },
+        });
+        expect(decodeRes.error, isNull);
+        final decoded = decodeRes.result!['structuredData'] as Map;
+        expect(decoded['integrityVerified'], isTrue);
+        expect(decoded['hasScore'], isTrue);
 
-    test('blocks path traversal (-32002) and rejects invalid UI tab (-32602)', () async {
-      final traversalRead = await callRpc('tools/call', {
-        'name': 'tunner_fs_read_file',
-        'arguments': {'relativePath': '../../etc/passwd'},
-      });
-      expect(traversalRead.error?.code, McpErrorCodes.securityViolation);
+        final themeRes = await callRpc('tools/call', {
+          'name': 'tunner_ui_set_theme',
+          'arguments': {'skinId': 'skin_neve_88rs'},
+        });
+        expect(themeRes.error, isNull);
+        expect(
+          (themeRes.result!['structuredData'] as Map)['ipcBroadcastSent'],
+          isTrue,
+        );
 
-      final traversalWrite = await callRpc('tools/call', {
-        'name': 'tunner_fs_write_file',
-        'arguments': {'relativePath': '../escape.txt', 'content': 'blocked'},
-      });
-      expect(traversalWrite.error?.code, McpErrorCodes.securityViolation);
+        final dockRes = await callRpc('tools/call', {
+          'name': 'tunner_ui_set_dock_layout',
+          'arguments': {'preset': 'three_columns'},
+        });
+        expect(dockRes.error, isNull);
 
-      final badTab = await callRpc('tools/call', {
-        'name': 'tunner_ui_navigate_tab',
-        'arguments': {'tabId': 'nonexistent_tab'},
-      });
-      expect(badTab.error?.code, McpErrorCodes.invalidParams);
-    });
+        final tabRes = await callRpc('tools/call', {
+          'name': 'tunner_ui_navigate_tab',
+          'arguments': {'tabId': 'studio'},
+        });
+        expect(tabRes.error, isNull);
+
+        expect(
+          emittedIpcEvents.any((e) => e['event'] == 'ui.theme.changed'),
+          isTrue,
+        );
+        expect(
+          emittedIpcEvents.any(
+            (e) => e['event'] == 'ui.docking.layout_changed',
+          ),
+          isTrue,
+        );
+        expect(
+          emittedIpcEvents.any(
+            (e) => e['event'] == 'ui.navigation.tab_changed',
+          ),
+          isTrue,
+        );
+      },
+    );
+
+    test(
+      'blocks path traversal (-32002) and rejects invalid UI tab (-32602)',
+      () async {
+        final traversalRead = await callRpc('tools/call', {
+          'name': 'tunner_fs_read_file',
+          'arguments': {'relativePath': '../../etc/passwd'},
+        });
+        expect(traversalRead.error?.code, McpErrorCodes.securityViolation);
+
+        final traversalWrite = await callRpc('tools/call', {
+          'name': 'tunner_fs_write_file',
+          'arguments': {'relativePath': '../escape.txt', 'content': 'blocked'},
+        });
+        expect(traversalWrite.error?.code, McpErrorCodes.securityViolation);
+
+        final badTab = await callRpc('tools/call', {
+          'name': 'tunner_ui_navigate_tab',
+          'arguments': {'tabId': 'nonexistent_tab'},
+        });
+        expect(badTab.error?.code, McpErrorCodes.invalidParams);
+      },
+    );
   });
 }

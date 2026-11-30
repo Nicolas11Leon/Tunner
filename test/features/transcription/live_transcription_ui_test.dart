@@ -18,7 +18,7 @@ class _MockPitchService extends IPitchDetectorService {
 
 class _MockMetronomeService implements IMetronomeService {
   @override
-  Function(int)? onSubTick;
+  void Function(int)? onSubTick;
   @override
   Future<void> start(int bpm, {int ticksPerMeasure = 16}) async {}
   @override
@@ -81,13 +81,13 @@ void main() {
     Widget createWidgetUnderTest() {
       return ChangeNotifierProvider<TunerViewModel>.value(
         value: viewModel,
-        child: const MaterialApp(
-          home: TunerScreen(),
-        ),
+        child: const MaterialApp(home: TunerScreen()),
       );
     }
 
-    testWidgets('Toggles live transcription state and displays feedback', (tester) async {
+    testWidgets('Toggles live transcription state and displays feedback', (
+      tester,
+    ) async {
       tester.view.devicePixelRatio = 1.0;
       tester.view.physicalSize = const Size(1400, 900);
       addTearDown(() {
@@ -99,7 +99,9 @@ void main() {
       await tester.pump();
 
       // Find the live transcription button
-      final micBtn = find.byTooltip('Iniciar Transcripción de Micrófono a Partitura');
+      final micBtn = find.byTooltip(
+        'Iniciar Transcripción de Micrófono a Partitura',
+      );
       expect(micBtn, findsOneWidget);
       expect(viewModel.isLiveTranscriptionActive, isFalse);
 
@@ -110,7 +112,10 @@ void main() {
 
       expect(viewModel.isLiveTranscriptionActive, isTrue);
       expect(find.byTooltip('Detener Transcripción en Vivo'), findsOneWidget);
-      expect(find.textContaining('Transcripción acústica en vivo iniciada'), findsWidgets);
+      expect(
+        find.textContaining('Transcripción acústica en vivo iniciada'),
+        findsWidgets,
+      );
 
       // Tap to stop live transcription
       final stopBtn = find.byTooltip('Detener Transcripción en Vivo');
@@ -119,7 +124,10 @@ void main() {
       await tester.pump(const Duration(milliseconds: 300));
 
       expect(viewModel.isLiveTranscriptionActive, isFalse);
-      expect(find.byTooltip('Iniciar Transcripción de Micrófono a Partitura'), findsOneWidget);
+      expect(
+        find.byTooltip('Iniciar Transcripción de Micrófono a Partitura'),
+        findsOneWidget,
+      );
       expect(find.textContaining('finalizada y volcada'), findsWidgets);
     });
   });

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import '../../../core/channels/domain/studio_modular_plug.dart';
@@ -37,10 +38,10 @@ class DjDeckPatchbayBridge {
     IStudioPatchbayRoutingService? routingService,
     String? scopePrefix,
     this.includeMasterOut = false,
-  })  : routingService = routingService ?? StudioPatchbayRoutingService(),
-        scopePrefix = (scopePrefix != null && scopePrefix.trim().isNotEmpty)
-            ? scopePrefix.trim()
-            : nextScopePrefix() {
+  }) : routingService = routingService ?? StudioPatchbayRoutingService(),
+       scopePrefix = (scopePrefix != null && scopePrefix.trim().isNotEmpty)
+           ? scopePrefix.trim()
+           : nextScopePrefix() {
     deckAPlug = StudioModularPlug(
       id: deckAPlugId,
       label: 'IN DECK A',
@@ -120,12 +121,14 @@ class DjDeckPatchbayBridge {
     final key = payload['key'] as String?;
 
     if (wavBytes != null || filePath != null) {
-      viewModel.loadDeckTrack(
-        deckId: deckId,
-        wavBytes: wavBytes,
-        filePath: filePath,
-        title: title,
-        bpm: bpm,
+      unawaited(
+        viewModel.loadDeckTrack(
+          deckId: deckId,
+          wavBytes: wavBytes,
+          filePath: filePath,
+          title: title,
+          bpm: bpm,
+        ),
       );
     } else if (title != null || bpm != null || key != null) {
       viewModel.loadTrackSimple(

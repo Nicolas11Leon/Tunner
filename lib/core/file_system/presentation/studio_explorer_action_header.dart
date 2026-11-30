@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import '../../design_system/studio_theme_provider.dart';
 import '../domain/i_platform_file_gateway.dart';
@@ -19,10 +21,12 @@ class StudioExplorerActionHeader extends StatefulWidget {
   });
 
   @override
-  State<StudioExplorerActionHeader> createState() => _StudioExplorerActionHeaderState();
+  State<StudioExplorerActionHeader> createState() =>
+      _StudioExplorerActionHeaderState();
 }
 
-class _StudioExplorerActionHeaderState extends State<StudioExplorerActionHeader> {
+class _StudioExplorerActionHeaderState
+    extends State<StudioExplorerActionHeader> {
   late final TextEditingController _searchController;
   bool _showSearchBar = false;
 
@@ -46,14 +50,23 @@ class _StudioExplorerActionHeaderState extends State<StudioExplorerActionHeader>
       padding: const EdgeInsets.symmetric(horizontal: 8.0, vertical: 4.0),
       decoration: BoxDecoration(
         color: tokens.panelHeaderBackground,
-        border: Border(bottom: BorderSide(color: tokens.borderHairline, width: tokens.borderWidth)),
+        border: Border(
+          bottom: BorderSide(
+            color: tokens.borderHairline,
+            width: tokens.borderWidth,
+          ),
+        ),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           Row(
             children: [
-              Icon(Icons.folder_special_outlined, size: 14, color: tokens.accentPrimary),
+              Icon(
+                Icons.folder_special_outlined,
+                size: 14,
+                color: tokens.accentPrimary,
+              ),
               const SizedBox(width: 6),
               Expanded(
                 child: Text(
@@ -76,7 +89,9 @@ class _StudioExplorerActionHeaderState extends State<StudioExplorerActionHeader>
                 icon: Icon(
                   _showSearchBar ? Icons.search_off : Icons.search,
                   size: 13,
-                  color: _showSearchBar ? tokens.accentPrimary : tokens.textSecondary,
+                  color: _showSearchBar
+                      ? tokens.accentPrimary
+                      : tokens.textSecondary,
                 ),
                 padding: EdgeInsets.zero,
                 visualDensity: VisualDensity.compact,
@@ -101,7 +116,11 @@ class _StudioExplorerActionHeaderState extends State<StudioExplorerActionHeader>
               IconButton(
                 key: const Key('btn_new_file'),
                 tooltip: 'Nuevo Archivo...',
-                icon: Icon(Icons.note_add_outlined, size: 14, color: tokens.accentPrimary),
+                icon: Icon(
+                  Icons.note_add_outlined,
+                  size: 14,
+                  color: tokens.accentPrimary,
+                ),
                 padding: EdgeInsets.zero,
                 visualDensity: VisualDensity.compact,
                 style: IconButton.styleFrom(
@@ -120,7 +139,11 @@ class _StudioExplorerActionHeaderState extends State<StudioExplorerActionHeader>
               IconButton(
                 key: const Key('btn_import_external_file'),
                 tooltip: 'Importar Audio o Partitura del Computador...',
-                icon: Icon(Icons.file_upload_outlined, size: 14, color: tokens.accentPrimary),
+                icon: Icon(
+                  Icons.file_upload_outlined,
+                  size: 14,
+                  color: tokens.accentPrimary,
+                ),
                 padding: EdgeInsets.zero,
                 visualDensity: VisualDensity.compact,
                 style: IconButton.styleFrom(
@@ -156,7 +179,9 @@ class _StudioExplorerActionHeaderState extends State<StudioExplorerActionHeader>
                       'pdf',
                     ],
                   );
-                  if (picked == null || picked.bytes == null || picked.bytes!.isEmpty) {
+                  if (picked == null ||
+                      picked.bytes == null ||
+                      picked.bytes!.isEmpty) {
                     return;
                   }
                   final inferredType = StudioFileType.fromFileName(picked.name);
@@ -175,7 +200,11 @@ class _StudioExplorerActionHeaderState extends State<StudioExplorerActionHeader>
               IconButton(
                 key: const Key('btn_new_folder'),
                 tooltip: 'Nueva Carpeta...',
-                icon: Icon(Icons.create_new_folder_outlined, size: 14, color: tokens.accentSecondary),
+                icon: Icon(
+                  Icons.create_new_folder_outlined,
+                  size: 14,
+                  color: tokens.accentSecondary,
+                ),
                 padding: EdgeInsets.zero,
                 visualDensity: VisualDensity.compact,
                 style: IconButton.styleFrom(
@@ -194,7 +223,11 @@ class _StudioExplorerActionHeaderState extends State<StudioExplorerActionHeader>
               IconButton(
                 key: const Key('btn_open_in_system_explorer'),
                 tooltip: 'Abrir carpeta del proyecto en explorador',
-                icon: Icon(Icons.folder_open_rounded, size: 14, color: tokens.textSecondary),
+                icon: Icon(
+                  Icons.folder_open_rounded,
+                  size: 14,
+                  color: tokens.textSecondary,
+                ),
                 padding: EdgeInsets.zero,
                 visualDensity: VisualDensity.compact,
                 style: IconButton.styleFrom(
@@ -210,7 +243,11 @@ class _StudioExplorerActionHeaderState extends State<StudioExplorerActionHeader>
               IconButton(
                 key: const Key('btn_refresh_tree'),
                 tooltip: 'Refrescar Explorador',
-                icon: Icon(Icons.refresh, size: 14, color: tokens.textSecondary),
+                icon: Icon(
+                  Icons.refresh,
+                  size: 14,
+                  color: tokens.textSecondary,
+                ),
                 padding: EdgeInsets.zero,
                 visualDensity: VisualDensity.compact,
                 style: IconButton.styleFrom(
@@ -222,7 +259,7 @@ class _StudioExplorerActionHeaderState extends State<StudioExplorerActionHeader>
                 onPressed: () {
                   _searchController.clear();
                   widget.service.setSearchQuery('');
-                  widget.service.refreshFromDisk();
+                  unawaited(widget.service.refreshFromDisk());
                 },
               ),
 
@@ -230,7 +267,11 @@ class _StudioExplorerActionHeaderState extends State<StudioExplorerActionHeader>
               IconButton(
                 key: const Key('btn_collapse_all'),
                 tooltip: 'Colapsar Carpetas',
-                icon: Icon(Icons.unfold_less, size: 14, color: tokens.textSecondary),
+                icon: Icon(
+                  Icons.unfold_less,
+                  size: 14,
+                  color: tokens.textSecondary,
+                ),
                 padding: EdgeInsets.zero,
                 visualDensity: VisualDensity.compact,
                 style: IconButton.styleFrom(
@@ -262,18 +303,32 @@ class _StudioExplorerActionHeaderState extends State<StudioExplorerActionHeader>
                 decoration: InputDecoration(
                   hintText: 'Filtrar archivos o carpetas...',
                   hintStyle: TextStyle(color: tokens.textMuted, fontSize: 10),
-                  prefixIcon: Icon(Icons.filter_list, size: 12, color: tokens.accentPrimary),
-                  prefixIconConstraints: const BoxConstraints(minWidth: 24, minHeight: 24),
+                  prefixIcon: Icon(
+                    Icons.filter_list,
+                    size: 12,
+                    color: tokens.accentPrimary,
+                  ),
+                  prefixIconConstraints: const BoxConstraints(
+                    minWidth: 24,
+                    minHeight: 24,
+                  ),
                   suffixIcon: _searchController.text.isNotEmpty
                       ? IconButton(
-                          icon: Icon(Icons.clear, size: 11, color: tokens.textMuted),
+                          icon: Icon(
+                            Icons.clear,
+                            size: 11,
+                            color: tokens.textMuted,
+                          ),
                           onPressed: () {
                             _searchController.clear();
                             widget.service.setSearchQuery('');
                           },
                         )
                       : null,
-                  suffixIconConstraints: const BoxConstraints(minWidth: 24, minHeight: 24),
+                  suffixIconConstraints: const BoxConstraints(
+                    minWidth: 24,
+                    minHeight: 24,
+                  ),
                   border: InputBorder.none,
                   contentPadding: const EdgeInsets.symmetric(vertical: 6),
                 ),

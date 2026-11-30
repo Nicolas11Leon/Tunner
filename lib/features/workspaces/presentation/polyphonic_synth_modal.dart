@@ -26,10 +26,8 @@ class PolyphonicSynthModal extends StatefulWidget {
     return showDialog(
       context: context,
       barrierDismissible: true,
-      builder: (ctx) => PolyphonicSynthModal(
-        viewModel: viewModel,
-        palette: palette,
-      ),
+      builder: (ctx) =>
+          PolyphonicSynthModal(viewModel: viewModel, palette: palette),
     );
   }
 
@@ -55,7 +53,10 @@ class _PolyphonicSynthModalState extends State<PolyphonicSynthModal> {
       backgroundColor: tokens.panelBackground,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(tokens.borderRadiusLarge),
-        side: BorderSide(color: tokens.borderHairline, width: tokens.borderWidth),
+        side: BorderSide(
+          color: tokens.borderHairline,
+          width: tokens.borderWidth,
+        ),
       ),
       insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
       child: ConstrainedBox(
@@ -147,12 +148,18 @@ class _PolyphonicSynthModalState extends State<PolyphonicSynthModal> {
                     selectedColor: tokens.elevatedSurface,
                     backgroundColor: tokens.inputSurface,
                     labelStyle: TextStyle(
-                      color: isSelected ? tokens.textPrimary : tokens.textSecondary,
+                      color: isSelected
+                          ? tokens.textPrimary
+                          : tokens.textSecondary,
                       fontSize: 11,
-                      fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
+                      fontWeight: isSelected
+                          ? FontWeight.w800
+                          : FontWeight.w600,
                     ),
                     side: BorderSide(
-                      color: isSelected ? tokens.borderFocus : tokens.borderHairline,
+                      color: isSelected
+                          ? tokens.borderFocus
+                          : tokens.borderHairline,
                     ),
                     onSelected: (selected) {
                       if (selected) {
@@ -227,7 +234,8 @@ class _PolyphonicSynthModalState extends State<PolyphonicSynthModal> {
                         tokens: tokens,
                         keyName: 'adsr_release_slider',
                         label: 'Liberación (Release)',
-                        valueLabel: '${(pool.releaseSeconds * 1000).round()} ms',
+                        valueLabel:
+                            '${(pool.releaseSeconds * 1000).round()} ms',
                         value: pool.releaseSeconds,
                         min: 0.01,
                         max: 1.0,
@@ -303,9 +311,13 @@ class _PolyphonicSynthModalState extends State<PolyphonicSynthModal> {
                         label: const Text('Silenciar'),
                         style: OutlinedButton.styleFrom(
                           foregroundColor: tokens.accentDanger,
-                          side: BorderSide(color: tokens.accentDanger.withValues(alpha: 0.45)),
+                          side: BorderSide(
+                            color: tokens.accentDanger.withValues(alpha: 0.45),
+                          ),
                           shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(tokens.radiusSmall),
+                            borderRadius: BorderRadius.circular(
+                              tokens.radiusSmall,
+                            ),
                           ),
                         ),
                         onPressed: () {
@@ -333,7 +345,9 @@ class _PolyphonicSynthModalState extends State<PolyphonicSynthModal> {
                           backgroundColor: tokens.accentPrimary,
                           foregroundColor: tokens.textOnAccent,
                           shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(tokens.radiusSmall),
+                            borderRadius: BorderRadius.circular(
+                              tokens.radiusSmall,
+                            ),
                           ),
                         ),
                         onPressed: () {
@@ -352,22 +366,31 @@ class _PolyphonicSynthModalState extends State<PolyphonicSynthModal> {
                           );
                           final monoFloat = Float32List(numSamples);
                           for (int i = 0; i < numSamples; i++) {
-                            monoFloat[i] = ((leftOut[i] + rightOut[i]) * 0.5).clamp(-1.0, 1.0);
+                            monoFloat[i] = ((leftOut[i] + rightOut[i]) * 0.5)
+                                .clamp(-1.0, 1.0);
                           }
                           if (monoFloat.isNotEmpty) {
-                            final wavBytes = ProceduralInstrumentSynthesizer.floatBufferToWavBytes(
-                              monoFloat,
-                              sampleRate: pool.sampleRate.round(),
+                            final wavBytes =
+                                ProceduralInstrumentSynthesizer.floatBufferToWavBytes(
+                                  monoFloat,
+                                  sampleRate: pool.sampleRate.round(),
+                                );
+                            unawaited(
+                              widget.viewModel.audioSynthesizer.playPcmWav(
+                                wavBytes,
+                              ),
                             );
-                            widget.viewModel.audioSynthesizer.playPcmWav(wavBytes);
                           }
                           setState(() {});
-                          _testChordTimer = Timer(const Duration(milliseconds: 600), () {
-                            pool.noteOff(60);
-                            pool.noteOff(64);
-                            pool.noteOff(67);
-                            if (mounted) setState(() {});
-                          });
+                          _testChordTimer = Timer(
+                            const Duration(milliseconds: 600),
+                            () {
+                              pool.noteOff(60);
+                              pool.noteOff(64);
+                              pool.noteOff(67);
+                              if (mounted) setState(() {});
+                            },
+                          );
                         },
                       ),
                     ],

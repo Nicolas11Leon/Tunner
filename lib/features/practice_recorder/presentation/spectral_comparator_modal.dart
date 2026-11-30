@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -11,14 +12,11 @@ import 'spectral_comparator_painter.dart';
 class SpectralComparatorModal extends StatefulWidget {
   final TunerViewModel viewModel;
 
-  const SpectralComparatorModal({
-    super.key,
-    required this.viewModel,
-  });
+  const SpectralComparatorModal({super.key, required this.viewModel});
 
   static Future<void> show(BuildContext context, TunerViewModel viewModel) {
     final tokens = StudioThemeScope.of(context);
-    return showModalBottomSheet(
+    return showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       backgroundColor: tokens.panelBackground,
@@ -30,7 +28,8 @@ class SpectralComparatorModal extends StatefulWidget {
   }
 
   @override
-  State<SpectralComparatorModal> createState() => _SpectralComparatorModalState();
+  State<SpectralComparatorModal> createState() =>
+      _SpectralComparatorModalState();
 }
 
 class _SpectralComparatorModalState extends State<SpectralComparatorModal> {
@@ -68,18 +67,24 @@ class _SpectralComparatorModalState extends State<SpectralComparatorModal> {
         final takeA = _getTake(_selectedTakeAId) ?? session.takeA;
         final takeB = _getTake(_selectedTakeBId) ?? session.takeB;
 
-        final SpectralComparisonResult comparison = (takeA != null && takeB != null)
+        final SpectralComparisonResult comparison =
+            (takeA != null && takeB != null)
             ? _comparatorService.compareTakes(takeA, takeB)
             : SpectralComparisonResult.empty;
 
         final maxComparisonMs = (takeA != null && takeB != null)
-            ? math.max(takeA.duration.inMilliseconds, takeB.duration.inMilliseconds)
+            ? math.max(
+                takeA.duration.inMilliseconds,
+                takeB.duration.inMilliseconds,
+              )
             : 0;
         final totalDurationMs = maxComparisonMs > 0
             ? maxComparisonMs
             : widget.viewModel.playbackDuration.inMilliseconds;
         final currentPlaybackPositionNormalized = totalDurationMs > 0
-            ? (widget.viewModel.playbackPosition.inMilliseconds / totalDurationMs).clamp(0.0, 1.0)
+            ? (widget.viewModel.playbackPosition.inMilliseconds /
+                      totalDurationMs)
+                  .clamp(0.0, 1.0)
             : 0.0;
 
         return Container(
@@ -154,7 +159,10 @@ class _SpectralComparatorModalState extends State<SpectralComparatorModal> {
               // Selector dual de Tomas (A y B)
               if (takes.length >= 2) ...[
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 8,
+                  ),
                   decoration: BoxDecoration(
                     color: tokens.canvasBackground,
                     borderRadius: BorderRadius.circular(14),
@@ -166,7 +174,14 @@ class _SpectralComparatorModalState extends State<SpectralComparatorModal> {
                       Expanded(
                         child: Row(
                           children: [
-                            Container(width: 10, height: 10, decoration: BoxDecoration(color: colorA, shape: BoxShape.circle)),
+                            Container(
+                              width: 10,
+                              height: 10,
+                              decoration: BoxDecoration(
+                                color: colorA,
+                                shape: BoxShape.circle,
+                              ),
+                            ),
                             const SizedBox(width: 6),
                             Expanded(
                               child: DropdownButtonHideUnderline(
@@ -174,17 +189,26 @@ class _SpectralComparatorModalState extends State<SpectralComparatorModal> {
                                   isExpanded: true,
                                   value: takeA?.id,
                                   dropdownColor: tokens.panelBackground,
-                                  style: TextStyle(color: colorA, fontWeight: FontWeight.bold, fontSize: 12),
+                                  style: TextStyle(
+                                    color: colorA,
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 12,
+                                  ),
                                   items: takes.map((t) {
                                     return DropdownMenuItem(
                                       value: t.id,
-                                      child: Text(t.name, overflow: TextOverflow.ellipsis),
+                                      child: Text(
+                                        t.name,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
                                     );
                                   }).toList(),
                                   onChanged: (newId) {
                                     if (newId != null) {
                                       setState(() => _selectedTakeAId = newId);
-                                      widget.viewModel.selectComparisonTakes(takeAId: newId);
+                                      widget.viewModel.selectComparisonTakes(
+                                        takeAId: newId,
+                                      );
                                     }
                                   },
                                 ),
@@ -195,13 +219,27 @@ class _SpectralComparatorModalState extends State<SpectralComparatorModal> {
                       ),
                       Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 8.0),
-                        child: Text("VS", style: TextStyle(color: tokens.textMuted, fontSize: 10, fontWeight: FontWeight.w900)),
+                        child: Text(
+                          "VS",
+                          style: TextStyle(
+                            color: tokens.textMuted,
+                            fontSize: 10,
+                            fontWeight: FontWeight.w900,
+                          ),
+                        ),
                       ),
                       // Selector Toma B
                       Expanded(
                         child: Row(
                           children: [
-                            Container(width: 10, height: 10, decoration: BoxDecoration(color: colorB, shape: BoxShape.circle)),
+                            Container(
+                              width: 10,
+                              height: 10,
+                              decoration: BoxDecoration(
+                                color: colorB,
+                                shape: BoxShape.circle,
+                              ),
+                            ),
                             const SizedBox(width: 6),
                             Expanded(
                               child: DropdownButtonHideUnderline(
@@ -209,17 +247,26 @@ class _SpectralComparatorModalState extends State<SpectralComparatorModal> {
                                   isExpanded: true,
                                   value: takeB?.id,
                                   dropdownColor: tokens.panelBackground,
-                                  style: TextStyle(color: colorB, fontWeight: FontWeight.bold, fontSize: 12),
+                                  style: TextStyle(
+                                    color: colorB,
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 12,
+                                  ),
                                   items: takes.map((t) {
                                     return DropdownMenuItem(
                                       value: t.id,
-                                      child: Text(t.name, overflow: TextOverflow.ellipsis),
+                                      child: Text(
+                                        t.name,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
                                     );
                                   }).toList(),
                                   onChanged: (newId) {
                                     if (newId != null) {
                                       setState(() => _selectedTakeBId = newId);
-                                      widget.viewModel.selectComparisonTakes(takeBId: newId);
+                                      widget.viewModel.selectComparisonTakes(
+                                        takeBId: newId,
+                                      );
                                     }
                                   },
                                 ),
@@ -240,9 +287,14 @@ class _SpectralComparatorModalState extends State<SpectralComparatorModal> {
                   Expanded(
                     child: _buildMetricCard(
                       title: "DELTA AFINACIÓN",
-                      value: "${comparison.pitchStabilityDelta >= 0 ? '+' : ''}${comparison.pitchStabilityDelta.toStringAsFixed(1)} c",
-                      subtitle: comparison.pitchStabilityDelta >= 0 ? "Mejora de Estabilidad" : "Regresión",
-                      color: comparison.pitchStabilityDelta >= 0 ? tokens.accentSuccess : tokens.accentDanger,
+                      value:
+                          "${comparison.pitchStabilityDelta >= 0 ? '+' : ''}${comparison.pitchStabilityDelta.toStringAsFixed(1)} c",
+                      subtitle: comparison.pitchStabilityDelta >= 0
+                          ? "Mejora de Estabilidad"
+                          : "Regresión",
+                      color: comparison.pitchStabilityDelta >= 0
+                          ? tokens.accentSuccess
+                          : tokens.accentDanger,
                       tokens: tokens,
                     ),
                   ),
@@ -250,8 +302,10 @@ class _SpectralComparatorModalState extends State<SpectralComparatorModal> {
                   Expanded(
                     child: _buildMetricCard(
                       title: "AFINACIÓN PURA (±5c)",
-                      value: "${comparison.inTunePercentageB.toStringAsFixed(0)}%",
-                      subtitle: "Toma A: ${comparison.inTunePercentageA.toStringAsFixed(0)}%",
+                      value:
+                          "${comparison.inTunePercentageB.toStringAsFixed(0)}%",
+                      subtitle:
+                          "Toma A: ${comparison.inTunePercentageA.toStringAsFixed(0)}%",
                       color: tokens.accentPrimary,
                       tokens: tokens,
                     ),
@@ -260,8 +314,11 @@ class _SpectralComparatorModalState extends State<SpectralComparatorModal> {
                   Expanded(
                     child: _buildMetricCard(
                       title: "DELTA BRILLO (Hz)",
-                      value: "${comparison.centroidDeltaHz >= 0 ? '+' : ''}${comparison.centroidDeltaHz.toStringAsFixed(0)} Hz",
-                      subtitle: comparison.centroidDeltaHz > 0 ? "Mayor Proyección" : "Más Redondo",
+                      value:
+                          "${comparison.centroidDeltaHz >= 0 ? '+' : ''}${comparison.centroidDeltaHz.toStringAsFixed(0)} Hz",
+                      subtitle: comparison.centroidDeltaHz > 0
+                          ? "Mayor Proyección"
+                          : "Más Redondo",
                       color: tokens.accentSecondary,
                       tokens: tokens,
                     ),
@@ -272,7 +329,10 @@ class _SpectralComparatorModalState extends State<SpectralComparatorModal> {
 
               // Diagnóstico pedagógico
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 8,
+                ),
                 decoration: BoxDecoration(
                   color: tokens.canvasBackground,
                   borderRadius: BorderRadius.circular(10),
@@ -290,7 +350,11 @@ class _SpectralComparatorModalState extends State<SpectralComparatorModal> {
                     Expanded(
                       child: Text(
                         comparison.pedagogicalSummary,
-                        style: TextStyle(color: tokens.textPrimary, fontSize: 11, fontWeight: FontWeight.w500),
+                        style: TextStyle(
+                          color: tokens.textPrimary,
+                          fontSize: 11,
+                          fontWeight: FontWeight.w500,
+                        ),
                       ),
                     ),
                   ],
@@ -315,7 +379,8 @@ class _SpectralComparatorModalState extends State<SpectralComparatorModal> {
                         tokens: tokens,
                         colorTakeA: colorA,
                         colorTakeB: colorB,
-                        currentPlaybackPositionNormalized: currentPlaybackPositionNormalized,
+                        currentPlaybackPositionNormalized:
+                            currentPlaybackPositionNormalized,
                       ),
                     ),
                   ),
@@ -332,11 +397,25 @@ class _SpectralComparatorModalState extends State<SpectralComparatorModal> {
                     children: [
                       Container(width: 10, height: 3, color: colorA),
                       const SizedBox(width: 4),
-                      Text("Toma A", style: TextStyle(color: colorA, fontSize: 11, fontWeight: FontWeight.bold)),
+                      Text(
+                        "Toma A",
+                        style: TextStyle(
+                          color: colorA,
+                          fontSize: 11,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
                       const SizedBox(width: 12),
                       Container(width: 10, height: 3, color: colorB),
                       const SizedBox(width: 4),
-                      Text("Toma B", style: TextStyle(color: colorB, fontSize: 11, fontWeight: FontWeight.bold)),
+                      Text(
+                        "Toma B",
+                        style: TextStyle(
+                          color: colorB,
+                          fontSize: 11,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
                     ],
                   ),
                   // Controles de Audición
@@ -345,7 +424,8 @@ class _SpectralComparatorModalState extends State<SpectralComparatorModal> {
                       OutlinedButton.icon(
                         key: const Key('audition_take_a_btn'),
                         icon: StudioIcon(
-                          (_auditioningTakeId == takeA?.id && widget.viewModel.isPlayingAudio)
+                          (_auditioningTakeId == takeA?.id &&
+                                  widget.viewModel.isPlayingAudio)
                               ? StudioIconId.transportPause
                               : StudioIconId.audioVolumeOn,
                           size: 14,
@@ -353,22 +433,35 @@ class _SpectralComparatorModalState extends State<SpectralComparatorModal> {
                           tintCustomAsset: true,
                         ),
                         label: Text(
-                          (_auditioningTakeId == takeA?.id && widget.viewModel.isPlayingAudio)
+                          (_auditioningTakeId == takeA?.id &&
+                                  widget.viewModel.isPlayingAudio)
                               ? "Pausar A"
                               : "Oír A",
-                          style: TextStyle(color: colorA, fontSize: 11, fontWeight: FontWeight.bold),
+                          style: TextStyle(
+                            color: colorA,
+                            fontSize: 11,
+                            fontWeight: FontWeight.bold,
+                          ),
                         ),
                         style: OutlinedButton.styleFrom(
-                          side: BorderSide(color: colorA.withValues(alpha: 0.5)),
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                          side: BorderSide(
+                            color: colorA.withValues(alpha: 0.5),
+                          ),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 4,
+                          ),
                         ),
-                        onPressed: takeA != null ? () => _auditionTake(takeA) : null,
+                        onPressed: takeA != null
+                            ? () => _auditionTake(takeA)
+                            : null,
                       ),
                       const SizedBox(width: 8),
                       OutlinedButton.icon(
                         key: const Key('audition_take_b_btn'),
                         icon: StudioIcon(
-                          (_auditioningTakeId == takeB?.id && widget.viewModel.isPlayingAudio)
+                          (_auditioningTakeId == takeB?.id &&
+                                  widget.viewModel.isPlayingAudio)
                               ? StudioIconId.transportPause
                               : StudioIconId.audioVolumeOn,
                           size: 14,
@@ -376,16 +469,28 @@ class _SpectralComparatorModalState extends State<SpectralComparatorModal> {
                           tintCustomAsset: true,
                         ),
                         label: Text(
-                          (_auditioningTakeId == takeB?.id && widget.viewModel.isPlayingAudio)
+                          (_auditioningTakeId == takeB?.id &&
+                                  widget.viewModel.isPlayingAudio)
                               ? "Pausar B"
                               : "Oír B",
-                          style: TextStyle(color: colorB, fontSize: 11, fontWeight: FontWeight.bold),
+                          style: TextStyle(
+                            color: colorB,
+                            fontSize: 11,
+                            fontWeight: FontWeight.bold,
+                          ),
                         ),
                         style: OutlinedButton.styleFrom(
-                          side: BorderSide(color: colorB.withValues(alpha: 0.5)),
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                          side: BorderSide(
+                            color: colorB.withValues(alpha: 0.5),
+                          ),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 4,
+                          ),
                         ),
-                        onPressed: takeB != null ? () => _auditionTake(takeB) : null,
+                        onPressed: takeB != null
+                            ? () => _auditionTake(takeB)
+                            : null,
                       ),
                     ],
                   ),
@@ -400,12 +505,12 @@ class _SpectralComparatorModalState extends State<SpectralComparatorModal> {
 
   void _auditionTake(PracticeTakeEntity take) {
     if (_auditioningTakeId == take.id && widget.viewModel.isPlayingAudio) {
-      widget.viewModel.stopActiveRecordingPlayback();
+      unawaited(widget.viewModel.stopActiveRecordingPlayback());
       setState(() => _auditioningTakeId = null);
       return;
     }
     setState(() => _auditioningTakeId = take.id);
-    widget.viewModel.playTakeAudio(take);
+    unawaited(widget.viewModel.playTakeAudio(take));
   }
 
   Widget _buildMetricCard({
@@ -425,10 +530,30 @@ class _SpectralComparatorModalState extends State<SpectralComparatorModal> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(title, style: TextStyle(color: tokens.textMuted, fontSize: 9, fontWeight: FontWeight.bold, letterSpacing: 0.5)),
+          Text(
+            title,
+            style: TextStyle(
+              color: tokens.textMuted,
+              fontSize: 9,
+              fontWeight: FontWeight.bold,
+              letterSpacing: 0.5,
+            ),
+          ),
           const SizedBox(height: 2),
-          Text(value, style: TextStyle(color: color, fontSize: 15, fontWeight: FontWeight.w900, fontFamily: 'monospace')),
-          Text(subtitle, style: TextStyle(color: tokens.textMuted, fontSize: 9), overflow: TextOverflow.ellipsis),
+          Text(
+            value,
+            style: TextStyle(
+              color: color,
+              fontSize: 15,
+              fontWeight: FontWeight.w900,
+              fontFamily: 'monospace',
+            ),
+          ),
+          Text(
+            subtitle,
+            style: TextStyle(color: tokens.textMuted, fontSize: 9),
+            overflow: TextOverflow.ellipsis,
+          ),
         ],
       ),
     );

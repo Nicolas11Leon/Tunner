@@ -16,7 +16,7 @@ class FakePitchDetectorService extends IPitchDetectorService {
 
 class FakeMetronomeService implements IMetronomeService {
   @override
-  Function(int currentSubTick)? onSubTick;
+  void Function(int currentSubTick)? onSubTick;
 
   @override
   Future<void> start(int bpm, {int ticksPerMeasure = 16}) async {}
@@ -29,31 +29,37 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   group('TunnerThemePalette - Domain & Presets Tests', () {
-    test('All 7 curated presets are defined with valid IDs and contrast tokens', () {
-      expect(TunnerThemePalette.allPresets.length, 7);
+    test(
+      'All 7 curated presets are defined with valid IDs and contrast tokens',
+      () {
+        expect(TunnerThemePalette.allPresets.length, 7);
 
-      final ids = TunnerThemePalette.allPresets.map((p) => p.id).toSet();
-      expect(ids.length, 7, reason: 'All preset IDs must be unique');
+        final ids = TunnerThemePalette.allPresets.map((p) => p.id).toSet();
+        expect(ids.length, 7, reason: 'All preset IDs must be unique');
 
-      for (final p in TunnerThemePalette.allPresets) {
-        expect(p.displayName.isNotEmpty, isTrue);
-        expect(p.isCustom, isFalse);
-        expect(p.scaffoldBackground.a, 1.0);
-        expect(p.staffBackground.a, 1.0);
-        expect(p.primaryAccent.a, 1.0);
-        expect(p.secondaryAccent.a, 1.0);
-        expect(p.surfaceBorderColor.a, greaterThan(0.0));
-        expect(p.surfaceHighlightColor.a, greaterThan(0.0));
-      }
-    });
+        for (final p in TunnerThemePalette.allPresets) {
+          expect(p.displayName.isNotEmpty, isTrue);
+          expect(p.isCustom, isFalse);
+          expect(p.scaffoldBackground.a, 1.0);
+          expect(p.staffBackground.a, 1.0);
+          expect(p.primaryAccent.a, 1.0);
+          expect(p.secondaryAccent.a, 1.0);
+          expect(p.surfaceBorderColor.a, greaterThan(0.0));
+          expect(p.surfaceHighlightColor.a, greaterThan(0.0));
+        }
+      },
+    );
 
-    test('Obsidian Studio has dark brightness and acoustic emerald accents', () {
-      final p = TunnerThemePalette.obsidianStudio;
-      expect(p.id, 'obsidian_studio');
-      expect(p.mode, TunnerThemeMode.obsidianStudio);
-      expect(p.brightness, Brightness.dark);
-      expect(p.primaryAccent, const Color(0xFF00E676));
-    });
+    test(
+      'Obsidian Studio has dark brightness and acoustic emerald accents',
+      () {
+        final p = TunnerThemePalette.obsidianStudio;
+        expect(p.id, 'obsidian_studio');
+        expect(p.mode, TunnerThemeMode.obsidianStudio);
+        expect(p.brightness, Brightness.dark);
+        expect(p.primaryAccent, const Color(0xFF00E676));
+      },
+    );
 
     test('OLED Pure Black has pure black scaffold and staff backgrounds', () {
       final p = TunnerThemePalette.oledPureBlack;
@@ -72,14 +78,38 @@ void main() {
     });
 
     test('fromMode correctly maps all legacy enum values', () {
-      expect(TunnerThemePalette.fromMode(TunnerThemeMode.obsidianStudio).id, 'obsidian_studio');
-      expect(TunnerThemePalette.fromMode(TunnerThemeMode.oledPureBlack).id, 'oled_pure_black');
-      expect(TunnerThemePalette.fromMode(TunnerThemeMode.royalSymphony).id, 'royal_symphony');
-      expect(TunnerThemePalette.fromMode(TunnerThemeMode.acousticWood).id, 'acoustic_wood');
-      expect(TunnerThemePalette.fromMode(TunnerThemeMode.neonStage).id, 'neon_stage');
-      expect(TunnerThemePalette.fromMode(TunnerThemeMode.vintageParchment).id, 'vintage_parchment');
-      expect(TunnerThemePalette.fromMode(TunnerThemeMode.nordicFrost).id, 'nordic_frost');
-      expect(TunnerThemePalette.fromMode(TunnerThemeMode.custom).id, 'obsidian_studio');
+      expect(
+        TunnerThemePalette.fromMode(TunnerThemeMode.obsidianStudio).id,
+        'obsidian_studio',
+      );
+      expect(
+        TunnerThemePalette.fromMode(TunnerThemeMode.oledPureBlack).id,
+        'oled_pure_black',
+      );
+      expect(
+        TunnerThemePalette.fromMode(TunnerThemeMode.royalSymphony).id,
+        'royal_symphony',
+      );
+      expect(
+        TunnerThemePalette.fromMode(TunnerThemeMode.acousticWood).id,
+        'acoustic_wood',
+      );
+      expect(
+        TunnerThemePalette.fromMode(TunnerThemeMode.neonStage).id,
+        'neon_stage',
+      );
+      expect(
+        TunnerThemePalette.fromMode(TunnerThemeMode.vintageParchment).id,
+        'vintage_parchment',
+      );
+      expect(
+        TunnerThemePalette.fromMode(TunnerThemeMode.nordicFrost).id,
+        'nordic_frost',
+      );
+      expect(
+        TunnerThemePalette.fromMode(TunnerThemeMode.custom).id,
+        'obsidian_studio',
+      );
     });
 
     test('createCustom creates valid palettes for all 4 base tones', () {
@@ -147,9 +177,18 @@ void main() {
       expect(restored.displayName, custom.displayName);
       expect(restored.isCustom, isTrue);
       expect(restored.brightness, custom.brightness);
-      expect(restored.scaffoldBackground.toARGB32(), custom.scaffoldBackground.toARGB32());
-      expect(restored.primaryAccent.toARGB32(), custom.primaryAccent.toARGB32());
-      expect(restored.secondaryAccent.toARGB32(), custom.secondaryAccent.toARGB32());
+      expect(
+        restored.scaffoldBackground.toARGB32(),
+        custom.scaffoldBackground.toARGB32(),
+      );
+      expect(
+        restored.primaryAccent.toARGB32(),
+        custom.primaryAccent.toARGB32(),
+      );
+      expect(
+        restored.secondaryAccent.toARGB32(),
+        custom.secondaryAccent.toARGB32(),
+      );
     });
   });
 
@@ -181,69 +220,83 @@ void main() {
       expect(notified, isTrue);
     });
 
-    test('addCustomPalette registers theme, selects it and exposes it in availablePalettes', () {
-      final custom = TunnerThemePalette.createCustom(
-        name: 'Jazz Club Nocturno',
-        baseStyle: 'wood',
-        primaryAccent: const Color(0xFFFFB300),
-      );
+    test(
+      'addCustomPalette registers theme, selects it and exposes it in availablePalettes',
+      () {
+        final custom = TunnerThemePalette.createCustom(
+          name: 'Jazz Club Nocturno',
+          baseStyle: 'wood',
+          primaryAccent: const Color(0xFFFFB300),
+        );
 
-      viewModel.addCustomPalette(custom);
+        viewModel.addCustomPalette(custom);
 
-      expect(viewModel.customPalettes.length, 1);
-      expect(viewModel.availablePalettes.length, 8);
-      expect(viewModel.currentPalette.displayName, 'Jazz Club Nocturno');
-      expect(viewModel.currentPalette.isCustom, isTrue);
-    });
+        expect(viewModel.customPalettes.length, 1);
+        expect(viewModel.availablePalettes.length, 8);
+        expect(viewModel.currentPalette.displayName, 'Jazz Club Nocturno');
+        expect(viewModel.currentPalette.isCustom, isTrue);
+      },
+    );
 
-    test('updateCustomPalette replaces theme and updates active palette if selected', () {
-      final custom = TunnerThemePalette.createCustom(
-        name: 'Beta Theme',
-        baseStyle: 'dark',
-        primaryAccent: const Color(0xFF00F0FF),
-      );
-      viewModel.addCustomPalette(custom);
+    test(
+      'updateCustomPalette replaces theme and updates active palette if selected',
+      () {
+        final custom = TunnerThemePalette.createCustom(
+          name: 'Beta Theme',
+          baseStyle: 'dark',
+          primaryAccent: const Color(0xFF00F0FF),
+        );
+        viewModel.addCustomPalette(custom);
 
-      final updated = custom.copyWith(displayName: 'Release Theme');
-      viewModel.updateCustomPalette(updated);
+        final updated = custom.copyWith(displayName: 'Release Theme');
+        viewModel.updateCustomPalette(updated);
 
-      expect(viewModel.currentPalette.displayName, 'Release Theme');
-      expect(viewModel.customPalettes.first.displayName, 'Release Theme');
-    });
+        expect(viewModel.currentPalette.displayName, 'Release Theme');
+        expect(viewModel.customPalettes.first.displayName, 'Release Theme');
+      },
+    );
 
-    test('deleteCustomPalette removes theme and falls back to Obsidian Studio if active', () {
-      final custom = TunnerThemePalette.createCustom(
-        name: 'Tema Temporal',
-        baseStyle: 'oled',
-        primaryAccent: const Color(0xFFFF0055),
-      );
-      viewModel.addCustomPalette(custom);
-      expect(viewModel.currentPalette.id, custom.id);
+    test(
+      'deleteCustomPalette removes theme and falls back to Obsidian Studio if active',
+      () {
+        final custom = TunnerThemePalette.createCustom(
+          name: 'Tema Temporal',
+          baseStyle: 'oled',
+          primaryAccent: const Color(0xFFFF0055),
+        );
+        viewModel.addCustomPalette(custom);
+        expect(viewModel.currentPalette.id, custom.id);
 
-      viewModel.deleteCustomPalette(custom.id);
+        viewModel.deleteCustomPalette(custom.id);
 
-      expect(viewModel.customPalettes.isEmpty, isTrue);
-      expect(viewModel.availablePalettes.length, 7);
-      expect(viewModel.currentPalette.id, 'obsidian_studio');
-    });
+        expect(viewModel.customPalettes.isEmpty, isTrue);
+        expect(viewModel.availablePalettes.length, 7);
+        expect(viewModel.currentPalette.id, 'obsidian_studio');
+      },
+    );
 
-    test('importPaletteFromJson successfully loads and activates valid JSON', () {
-      final custom = TunnerThemePalette.createCustom(
-        name: 'Importado de Amigo',
-        baseStyle: 'light',
-        primaryAccent: const Color(0xFF2563EB),
-      );
-      final jsonStr = jsonEncode(custom.toJson());
+    test(
+      'importPaletteFromJson successfully loads and activates valid JSON',
+      () {
+        final custom = TunnerThemePalette.createCustom(
+          name: 'Importado de Amigo',
+          baseStyle: 'light',
+          primaryAccent: const Color(0xFF2563EB),
+        );
+        final jsonStr = jsonEncode(custom.toJson());
 
-      final result = viewModel.importPaletteFromJson(jsonStr);
+        final result = viewModel.importPaletteFromJson(jsonStr);
 
-      expect(result, isTrue);
-      expect(viewModel.currentPalette.displayName, 'Importado de Amigo');
-      expect(viewModel.customPalettes.length, 1);
-    });
+        expect(result, isTrue);
+        expect(viewModel.currentPalette.displayName, 'Importado de Amigo');
+        expect(viewModel.customPalettes.length, 1);
+      },
+    );
 
     test('importPaletteFromJson gracefully rejects malformed string', () {
-      final result = viewModel.importPaletteFromJson('{esto no es un json valido}');
+      final result = viewModel.importPaletteFromJson(
+        '{esto no es un json valido}',
+      );
       expect(result, isFalse);
     });
   });
