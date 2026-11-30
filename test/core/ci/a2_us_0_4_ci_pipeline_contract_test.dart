@@ -194,7 +194,7 @@ end_of_record
         // Matriz multiplataforma completa
         expect(content.contains('matrix:'), isTrue);
         expect(content.contains('ubuntu-latest'), isTrue);
-        expect(content.contains('windows-latest'), isTrue);
+        expect(content.contains('windows-2022'), isTrue);
         expect(content.contains('macos-latest'), isTrue);
 
         // Nombre de check compatible y gates de calidad
