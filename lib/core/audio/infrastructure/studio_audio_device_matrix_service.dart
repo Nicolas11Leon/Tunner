@@ -59,13 +59,14 @@ class StudioAudioDeviceMatrixService
            initialMatrix ?? AudioDeviceMatrixEntity.defaultConfiguration() {
     _initDspChain();
     unawaited(_initHardwareEndpoints());
-    if (!_headless) {
-      _startMeterLoop();
-    }
   }
 
   /// Indica si el servicio opera en modo headless sin bucles visuales de vúmetro.
   bool get isHeadless => _headless;
+
+  /// Indica si el temporizador del vúmetro está activo procesando balística.
+  bool get isVuMeterActive =>
+      _vuMeterSimulationTimer != null && _vuMeterSimulationTimer!.isActive;
 
   @override
   AudioDeviceMatrixEntity get matrix => _matrix;
@@ -406,6 +407,9 @@ class StudioAudioDeviceMatrixService
       channels: 2,
     );
     _matrix = _matrix.copyWith(isMasterRecording: true);
+    if (!isVuMeterActive) {
+      _startMeterLoop();
+    }
     notifyListeners();
   }
 
@@ -414,8 +418,28 @@ class StudioAudioDeviceMatrixService
   Future<String?> stopMasterRecording() async {
     final path = await _captureService.stopCapture();
     _matrix = _matrix.copyWith(isMasterRecording: false);
+    _stopMeterLoopIfIdle();
     notifyListeners();
     return path;
+  }
+
+  /// Libera el temporizador del vúmetro al detener la grabación si no hay señal.
+  /// Sin esta comprobación el bucle de 33 ms sobrevive a la parada hasta su
+  /// siguiente tick, dejando un temporizador huérfano sin propósito.
+  void _stopMeterLoopIfIdle() {
+    if (_matrix.isMasterRecording) return;
+    if (_masterMeterData.leftRms > 0.0001 ||
+        _masterMeterData.rightRms > 0.0001) {
+      return;
+    }
+    if (_masterMeterData != StudioStereoLevelMeterData.zero) {
+      _masterMeterData = StudioStereoLevelMeterData.zero;
+      if (!_meterController.isClosed) {
+        _meterController.add(_masterMeterData);
+      }
+    }
+    _vuMeterSimulationTimer?.cancel();
+    _vuMeterSimulationTimer = null;
   }
 
   void _applyMasterGainToOutputs() {
@@ -521,6 +545,11 @@ class StudioAudioDeviceMatrixService
       _meterController.add(_masterMeterData);
     }
 
+    if ((rmsL > 0.0001 || rmsR > 0.0001 || _matrix.isMasterRecording) &&
+        !isVuMeterActive) {
+      _startMeterLoop();
+    }
+
     // 6. Volcado hacia grabación maestra activa
     if (_matrix.isMasterRecording) {
       _captureService.appendStereoSamples(processedLeft, processedRight);
@@ -528,19 +557,26 @@ class StudioAudioDeviceMatrixService
   }
 
   void _startMeterLoop() {
-    _vuMeterSimulationTimer?.cancel();
+    if (isVuMeterActive || _isDisposed) return;
     // Bucle de balística a ~30 FPS (33 ms) para atenuación exponencial natural en reposo (Release Decay)
     _vuMeterSimulationTimer = Timer.periodic(const Duration(milliseconds: 33), (
       _,
     ) {
-      if (_meterController.isClosed) return;
+      if (_meterController.isClosed || _isDisposed) {
+        _vuMeterSimulationTimer?.cancel();
+        _vuMeterSimulationTimer = null;
+        return;
+      }
 
       if (_masterMeterData.leftRms <= 0.0001 &&
-          _masterMeterData.rightRms <= 0.0001) {
+          _masterMeterData.rightRms <= 0.0001 &&
+          !_matrix.isMasterRecording) {
         if (_masterMeterData != StudioStereoLevelMeterData.zero) {
           _masterMeterData = StudioStereoLevelMeterData.zero;
           _meterController.add(_masterMeterData);
         }
+        _vuMeterSimulationTimer?.cancel();
+        _vuMeterSimulationTimer = null;
         return;
       }
 

@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:math';
 import 'package:flutter/material.dart';
-import '../../../core/theme/tunner_theme.dart';
+import 'package:tunner/core/theme/tunner_theme.dart';
 
 class StrobeTunerWidget extends StatefulWidget {
   final double cents;
@@ -43,7 +43,29 @@ class _StrobeTunerWidgetState extends State<StrobeTunerWidget>
       vsync: this,
       duration: const Duration(seconds: 1),
     )..addListener(_onRenderTick);
-    unawaited(_controller.repeat());
+
+    final bool hasSound =
+        (widget.isRecording || widget.frequency > 0) && widget.noteName != "--";
+    if (hasSound) {
+      unawaited(_controller.repeat());
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant StrobeTunerWidget oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final bool hasSound =
+        (widget.isRecording || widget.frequency > 0) && widget.noteName != "--";
+    if (hasSound) {
+      if (!_controller.isAnimating) {
+        _lastTick = DateTime.now();
+        unawaited(_controller.repeat());
+      }
+    } else {
+      if (_controller.isAnimating) {
+        _controller.stop();
+      }
+    }
   }
 
   void _onRenderTick() {
@@ -54,22 +76,11 @@ class _StrobeTunerWidgetState extends State<StrobeTunerWidget>
     if (widget.isRecording &&
         widget.noteName != "--" &&
         widget.frequency > 20) {
-      // Suavizado exponencial para evitar tirones manteniendo agilidad
       _smoothCents += (widget.cents - _smoothCents) * min(1.0, dt * 15.0);
-
-      // Velocidad angular proporcional al error microtonal:
-      // Si cents < 0 (flat), gira a la izquierda (velocidad negativa)
-      // Si cents > 0 (sharp), gira a la derecha (velocidad positiva)
-      // Si |cents| < 0.2, la velocidad es prácticamente 0 (congelamiento estroboscópico)
       final angularVelocity = _smoothCents * 0.08;
       _phase = (_phase + (angularVelocity * dt * 2 * pi)) % (2 * pi);
     } else {
-      // Amortiguamiento suave en reposo
       _smoothCents *= max(0.0, 1.0 - (dt * 5.0));
-    }
-
-    if (mounted) {
-      setState(() {});
     }
   }
 
@@ -96,13 +107,12 @@ class _StrobeTunerWidgetState extends State<StrobeTunerWidget>
     final p = widget.palette ?? TunnerThemePalette.obsidianStudio;
 
     final Color statusColor = isDeadCenter
-        ? p
-              .correctPitchColor // Afinación clavada de estudio
+        ? p.correctPitchColor
         : isFairlyTuned
         ? p.correctPitchColor.withValues(alpha: 0.8)
         : widget.cents < 0
-        ? const Color(0xFF3399FF) // Bemol
-        : p.warningPitchColor; // Sostenido
+        ? const Color(0xFF3399FF)
+        : p.warningPitchColor;
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
@@ -132,7 +142,6 @@ class _StrobeTunerWidgetState extends State<StrobeTunerWidget>
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          // Fila superior: Nota gigante y Frecuencia exacta en Hz
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             crossAxisAlignment: CrossAxisAlignment.end,
@@ -264,8 +273,6 @@ class _StrobeTunerWidgetState extends State<StrobeTunerWidget>
             ],
           ),
           const SizedBox(height: 8),
-
-          // Pantalla Estroboscópica Virtual
           SizedBox(
             height: 44,
             width: double.infinity,
@@ -278,13 +285,12 @@ class _StrobeTunerWidgetState extends State<StrobeTunerWidget>
                   cents: widget.cents,
                   statusColor: statusColor,
                   palette: p,
+                  repaint: _controller,
                 ),
               ),
             ),
           ),
           const SizedBox(height: 6),
-
-          // Regla microtonal de -50 a +50 cents
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
@@ -333,6 +339,7 @@ class _StrobePainter extends CustomPainter {
     required this.cents,
     required this.statusColor,
     required this.palette,
+    super.repaint,
   });
 
   @override
@@ -350,7 +357,6 @@ class _StrobePainter extends CustomPainter {
     final double safePhase = phase.isFinite ? phase : 0.0;
     final double safeCents = cents.isFinite ? cents : 0.0;
 
-    // Fondo de la cámara estroboscópica adaptado al brillo
     final bgPaint = Paint()
       ..color = palette.brightness == Brightness.dark
           ? const Color(0xFF0A0B10)
@@ -362,7 +368,6 @@ class _StrobePainter extends CustomPainter {
     final double cycle = barWidth + gap;
     final int count = (size.width / cycle).ceil() + 4;
 
-    // Desplazamiento horizontal derivado de la fase
     final double normalizedOffset = (safePhase / (2 * pi)) * cycle;
 
     final barPaint = Paint()
@@ -374,7 +379,6 @@ class _StrobePainter extends CustomPainter {
     final double barTop = size.height >= 8.0 ? 4.0 : 0.0;
     final double barHeight = max(0.0, size.height - (barTop * 2.0));
 
-    // Dibujo de las bandas estroboscópicas que rotan
     if (barHeight > 0.0) {
       for (int i = -2; i < count; i++) {
         final double x = (i * cycle) + normalizedOffset;
@@ -388,7 +392,6 @@ class _StrobePainter extends CustomPainter {
       }
     }
 
-    // Línea central de referencia fija (Target Centerline)
     final double centerX = size.width / 2;
     final centerLinePaint = Paint()
       ..color = hasSound && safeCents.abs() <= 3.0
@@ -402,7 +405,6 @@ class _StrobePainter extends CustomPainter {
       centerLinePaint,
     );
 
-    // Triángulos de guía superior e inferior
     final trianglePaint = Paint()
       ..color = hasSound && safeCents.abs() <= 3.0
           ? palette.correctPitchColor

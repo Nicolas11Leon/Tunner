@@ -2039,55 +2039,77 @@ class _MainAppShellState extends State<MainAppShell> {
               final viewportContent = IndexedStack(
                 index: _currentIndex,
                 children: [
-                  HomeDashboardScreen(
-                    onNavigateToTab: _navigateToTab,
-                    onOpenTerminal: () =>
-                        setState(() => _isTerminalOpen = !_isTerminalOpen),
-                    onOpenUniversalCommandPalette: () =>
-                        _openCommandPalette(viewModel),
-                    onLoadDjTemplate: (deckId, songKey) {
-                      _djConsoleViewModel.loadCuratedSong(deckId, songKey);
-                      _djConsoleViewModel.syncDeckToBpm(deckId, 126.0);
-                    },
+                  TickerMode(
+                    enabled: 0 == _currentIndex,
+                    child: HomeDashboardScreen(
+                      onNavigateToTab: _navigateToTab,
+                      onOpenTerminal: () =>
+                          setState(() => _isTerminalOpen = !_isTerminalOpen),
+                      onOpenUniversalCommandPalette: () =>
+                          _openCommandPalette(viewModel),
+                      onLoadDjTemplate: (deckId, songKey) {
+                        _djConsoleViewModel.loadCuratedSong(deckId, songKey);
+                        _djConsoleViewModel.syncDeckToBpm(deckId, 126.0);
+                      },
+                    ),
                   ),
-                  const TunerScreen(),
-                  Selector<TunerViewModel, _LearningTabSnapshot>(
-                    selector: (_, TunerViewModel vm) =>
-                        _LearningTabSnapshot.fromViewModel(vm),
-                    builder:
-                        (BuildContext context, _LearningTabSnapshot tab, _) {
-                          return LearningPracticeWorkspaceView(
-                            viewModel: viewModel,
-                            palette: tab.palette,
-                            onOpenInstrumentModal: () =>
-                                _openInstrumentSelector(viewModel),
-                          );
-                        },
+                  TickerMode(
+                    enabled: 1 == _currentIndex,
+                    child: const TunerScreen(),
                   ),
-                  ModularStudioRackView(viewModel: _modularRackViewModel),
-                  Selector<TunerViewModel, TunnerThemePalette>(
-                    selector: (_, TunerViewModel vm) => vm.currentPalette,
-                    builder:
-                        (
-                          BuildContext context,
-                          TunnerThemePalette tabPalette,
-                          _,
-                        ) {
-                          return CompositionNotationWorkspaceView(
-                            viewModel: viewModel,
-                            palette: tabPalette,
-                            onOpenLibraryModal: () =>
-                                StudioAssetsModals.showImportScoreDialog(
-                                  context: context,
-                                  viewModel: viewModel,
-                                  onNavigateToTab: _navigateToTab,
-                                ),
-                            onOpenMixerModal: () =>
-                                StemMixerModal.show(context, viewModel),
-                          );
-                        },
+                  TickerMode(
+                    enabled: 2 == _currentIndex,
+                    child: Selector<TunerViewModel, _LearningTabSnapshot>(
+                      selector: (_, TunerViewModel vm) =>
+                          _LearningTabSnapshot.fromViewModel(vm),
+                      builder:
+                          (BuildContext context, _LearningTabSnapshot tab, _) {
+                            return LearningPracticeWorkspaceView(
+                              viewModel: viewModel,
+                              palette: tab.palette,
+                              onOpenInstrumentModal: () =>
+                                  _openInstrumentSelector(viewModel),
+                            );
+                          },
+                    ),
                   ),
-                  DjStudioWorkstationView(viewModel: _djConsoleViewModel),
+                  TickerMode(
+                    enabled: 3 == _currentIndex,
+                    child: ModularStudioRackView(
+                      viewModel: _modularRackViewModel,
+                    ),
+                  ),
+                  TickerMode(
+                    enabled: 4 == _currentIndex,
+                    child: Selector<TunerViewModel, TunnerThemePalette>(
+                      selector: (_, TunerViewModel vm) => vm.currentPalette,
+                      builder:
+                          (
+                            BuildContext context,
+                            TunnerThemePalette tabPalette,
+                            _,
+                          ) {
+                            return CompositionNotationWorkspaceView(
+                              viewModel: viewModel,
+                              palette: tabPalette,
+                              onOpenLibraryModal: () =>
+                                  StudioAssetsModals.showImportScoreDialog(
+                                    context: context,
+                                    viewModel: viewModel,
+                                    onNavigateToTab: _navigateToTab,
+                                  ),
+                              onOpenMixerModal: () =>
+                                  StemMixerModal.show(context, viewModel),
+                            );
+                          },
+                    ),
+                  ),
+                  TickerMode(
+                    enabled: 5 == _currentIndex,
+                    child: DjStudioWorkstationView(
+                      viewModel: _djConsoleViewModel,
+                    ),
+                  ),
                 ],
               );
 
