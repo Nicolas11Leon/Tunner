@@ -41,9 +41,58 @@ class McpDispatcher {
   /// Optional client identity reported during `initialize`.
   Map<String, dynamic>? get clientInfo => _clientInfo;
 
+  /// Synchronous fast-path for protocol handshakes, cancellations, and `ping`
+  /// so pipelined frames in a single stdin chunk preserve deterministic order
+  /// while async tool/resource calls execute concurrently.
+  ///
+  /// Returns `(handled: true, response: ...)` when handled synchronously, or
+  /// `(handled: false, response: null)` when async `_dispatchAsync` is needed.
+  ({bool handled, McpJsonRpcResponse? response}) tryDispatchSync(
+    McpJsonRpcRequest request,
+  ) {
+    switch (request.method) {
+      case 'initialize':
+        final result = _handleInitialize(request.params);
+        if (request.isNotification) {
+          return (handled: true, response: null);
+        }
+        return (
+          handled: true,
+          response: McpJsonRpcResponse.success(id: request.id, result: result),
+        );
+      case 'notifications/initialized':
+        _initialized = true;
+        return (handled: true, response: null);
+      case 'notifications/cancelled':
+        _handleCancelled(request.params);
+        return (handled: true, response: null);
+      case 'ping':
+        if (request.isNotification) {
+          return (handled: true, response: null);
+        }
+        return (
+          handled: true,
+          response: McpJsonRpcResponse.success(
+            id: request.id,
+            result: const {},
+          ),
+        );
+      default:
+        return (handled: false, response: null);
+    }
+  }
+
   /// Dispatches a decoded [McpJsonRpcRequest] and returns a [McpJsonRpcResponse],
   /// or `null` when the incoming message is a JSON-RPC notification.
-  Future<McpJsonRpcResponse?> dispatch(McpJsonRpcRequest request) async {
+  Future<McpJsonRpcResponse?> dispatch(McpJsonRpcRequest request) {
+    final fast = tryDispatchSync(request);
+    if (fast.handled) {
+      return Future<McpJsonRpcResponse?>.value(fast.response);
+    }
+    return _dispatchAsync(request);
+  }
+
+  Future<McpJsonRpcResponse?> _dispatchAsync(McpJsonRpcRequest request) async {
     CancelToken? cancelToken;
     if (request.id != null) {
       cancelToken = CancelToken();
@@ -52,11 +101,17 @@ class McpDispatcher {
 
     try {
       final result = await _route(request, cancelToken: cancelToken);
+      if (cancelToken != null && cancelToken.isCancelled) {
+        return null;
+      }
       if (request.isNotification || result == null) {
         return null;
       }
       return McpJsonRpcResponse.success(id: request.id, result: result);
     } on McpException catch (e) {
+      if (cancelToken != null && cancelToken.isCancelled) {
+        return null;
+      }
       if (request.isNotification) {
         logger.warning(
           'McpDispatcher',
@@ -69,6 +124,9 @@ class McpDispatcher {
         error: McpJsonRpcError.fromException(e),
       );
     } catch (e, st) {
+      if (cancelToken != null && cancelToken.isCancelled) {
+        return null;
+      }
       logger.error(
         'McpDispatcher',
         'Unhandled exception while dispatching "${request.method}"',

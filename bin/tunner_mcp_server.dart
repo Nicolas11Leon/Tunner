@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:convert';
 import 'dart:io';
 
 import 'package:tunner/core/logging/infrastructure/studio_stderr_logger.dart';
@@ -103,22 +102,17 @@ Future<void> main(List<String> args) async {
 
       final buildHash = McpBuildInfo.buildHash;
 
+      late final McpStdioTransport transport;
       final dispatcher = McpDispatcher(
         registry: registry,
         logger: logger,
         buildHash: buildHash,
         onNotification: (notif) {
-          try {
-            stdout.writeln(jsonEncode(notif.toJson()));
-            unawaited(stdout.flush());
-          } catch (_) {}
+          unawaited(transport.sendNotification(notif));
         },
       );
 
-      final transport = McpStdioTransport(
-        dispatcher: dispatcher,
-        logger: logger,
-      );
+      transport = McpStdioTransport(dispatcher: dispatcher, logger: logger);
 
       stderr.writeln(
         '[INFO][TunnerMcpServer] Starting tunner-mcp-server '

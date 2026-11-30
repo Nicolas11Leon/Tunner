@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:isolate';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
@@ -25,6 +26,9 @@ import '../protocol/mcp_registry.dart';
 /// (.sf2) inspection and rendering, polyphonic chord rendering, stem/MIDI
 /// export, and seamless harmonic drone generation.
 class SynthDroneMcpModule implements IMcpFeatureModule {
+  /// Maximum measures allowed in MCP score synthesis (`MCP-04`).
+  static const int maxSynthMeasuresCap = 512;
+
   final TunnerHeadlessFacade facade;
   final SoundFontSynthesizerService _soundFontService;
   final StemAudioSynthesizer _stemSynthesizer;
@@ -43,8 +47,6 @@ class SynthDroneMcpModule implements IMcpFeatureModule {
   String get moduleName => 'synth_drone';
 
   PolyphonicVoicePool get _voicePool => facade.root.synthVoicePool;
-
-  OfflineScoreWavRenderer get _scoreRenderer => facade.offlineScoreWavRenderer;
 
   @override
   void register(McpRegistry registry) {
@@ -267,6 +269,7 @@ class SynthDroneMcpModule implements IMcpFeatureModule {
           },
         },
         handler: _handleSynthScoreWav,
+        advancedHandler: _handleSynthScoreWavAdvanced,
       ),
     );
 
@@ -388,6 +391,7 @@ class SynthDroneMcpModule implements IMcpFeatureModule {
           },
         },
         handler: _handleExportStemsAndMidi,
+        advancedHandler: _handleExportStemsAndMidiAdvanced,
       ),
     );
 
@@ -435,6 +439,7 @@ class SynthDroneMcpModule implements IMcpFeatureModule {
           },
         },
         handler: _handleDroneGenerateWav,
+        advancedHandler: _handleDroneGenerateWavAdvanced,
       ),
     );
   }
@@ -595,7 +600,15 @@ class SynthDroneMcpModule implements IMcpFeatureModule {
     });
   }
 
-  Future<McpToolResult> _handleSynthScoreWav(Map<String, dynamic> args) async {
+  Future<McpToolResult> _handleSynthScoreWav(Map<String, dynamic> args) {
+    return _handleSynthScoreWavAdvanced(args);
+  }
+
+  Future<McpToolResult> _handleSynthScoreWavAdvanced(
+    Map<String, dynamic> args, {
+    CancelToken? cancelToken,
+    void Function(double progress, double total)? onProgress,
+  }) async {
     final outputPath = _requireString(args, 'outputPath');
     final sampleRate = (_optionalInt(args, 'sampleRate') ?? 44100).clamp(
       8000,
@@ -611,13 +624,6 @@ class SynthDroneMcpModule implements IMcpFeatureModule {
       );
     }
 
-    final SoundFontSynthesizerService? sf2Service = engine == 'sf2'
-        ? _soundFontService
-        : null;
-    final PolyphonicVoicePool? voicePool = engine == 'polyphonic'
-        ? _voicePool
-        : null;
-
     if (engine != 'additive' && engine != 'sf2' && engine != 'polyphonic') {
       throw McpException.invalidParams(
         'Invalid engine "$engine". Expected additive, sf2, or polyphonic.',
@@ -626,11 +632,27 @@ class SynthDroneMcpModule implements IMcpFeatureModule {
 
     final rawNotes = args['notes'];
     final rawScoreJson = args['scoreJson'];
+    final sf2Snapshot = engine == 'sf2'
+        ? _soundFontService.activeSoundFont
+        : null;
+    final activeSf2Patch = _soundFontService.activePatch;
+    final polyWaveform = _voicePool.waveform;
+    final polyPulseWidth = _voicePool.pulseWidth;
+    final polyMasterGain = _voicePool.masterGain;
+    final polyAttack = _voicePool.attackSeconds;
+    final polyDecay = _voicePool.decaySeconds;
+    final polySustain = _voicePool.sustainLevel;
+    final polyRelease = _voicePool.releaseSeconds;
 
     final Uint8List wavBytes;
     final int renderedEventCount;
     final double durationSeconds;
     final String sourceMode;
+
+    onProgress?.call(0.0, 2.0);
+    if (cancelToken?.isCancelled ?? false) {
+      throw const McpException.internalError('Task cancelled by client.');
+    }
 
     if (rawNotes != null) {
       if (rawNotes is! List || rawNotes.isEmpty) {
@@ -670,20 +692,38 @@ class SynthDroneMcpModule implements IMcpFeatureModule {
 
       durationSeconds = math.max(
         0.1,
-        _optionalDouble(args, 'totalDurationSeconds') ?? (maxEndSec + 0.1),
+        (_optionalDouble(args, 'totalDurationSeconds') ?? (maxEndSec + 0.1))
+            .clamp(0.1, 300.0),
       );
       renderedEventCount = events.length;
       sourceMode = 'note_events';
 
-      wavBytes = _scoreRenderer.renderEventsToWav(
-        events: events,
-        totalDurationSeconds: durationSeconds,
-        sampleRate: sampleRate,
-        a4Ref: a4Ref,
-        soundFontService: sf2Service,
-        sf2Patch: sf2Patch,
-        polyphonicPool: voicePool,
-      );
+      wavBytes = await Isolate.run(() {
+        final sf2 = sf2Snapshot != null
+            ? (SoundFontSynthesizerService(initialBank: sf2Snapshot)
+                ..selectPatch(activeSf2Patch))
+            : null;
+        PolyphonicVoicePool? pool;
+        if (engine == 'polyphonic') {
+          pool = PolyphonicVoicePool(sampleRate: sampleRate.toDouble())
+            ..waveform = polyWaveform
+            ..pulseWidth = polyPulseWidth
+            ..masterGain = polyMasterGain
+            ..attackSeconds = polyAttack
+            ..decaySeconds = polyDecay
+            ..sustainLevel = polySustain
+            ..releaseSeconds = polyRelease;
+        }
+        return const OfflineScoreWavRenderer().renderEventsToWav(
+          events: events,
+          totalDurationSeconds: durationSeconds,
+          sampleRate: sampleRate,
+          a4Ref: a4Ref,
+          soundFontService: sf2,
+          sf2Patch: sf2Patch,
+          polyphonicPool: pool,
+        );
+      });
     } else {
       final HierarchicalScore score;
       if (rawScoreJson != null) {
@@ -703,6 +743,12 @@ class SynthDroneMcpModule implements IMcpFeatureModule {
         );
       }
 
+      if (score.measures.length > maxSynthMeasuresCap) {
+        throw McpException.invalidParams(
+          'Score contains ${score.measures.length} measures, exceeding maximum cap of $maxSynthMeasuresCap.',
+        );
+      }
+
       final bpm = (_optionalInt(args, 'bpm') ?? score.baseBpm).clamp(20, 300);
       durationSeconds = OfflineScoreWavRenderer.calculateScoreDurationSeconds(
         score: score,
@@ -713,19 +759,42 @@ class SynthDroneMcpModule implements IMcpFeatureModule {
         bpm: bpm,
       ).length;
 
-      wavBytes = _scoreRenderer.renderScoreToWav(
-        score: score,
-        bpm: bpm,
-        sampleRate: sampleRate,
-        a4Ref: a4Ref,
-        soundFontService: sf2Service,
-        sf2Patch: sf2Patch,
-        polyphonicPool: voicePool,
-      );
+      wavBytes = await Isolate.run(() {
+        final sf2 = sf2Snapshot != null
+            ? (SoundFontSynthesizerService(initialBank: sf2Snapshot)
+                ..selectPatch(activeSf2Patch))
+            : null;
+        PolyphonicVoicePool? pool;
+        if (engine == 'polyphonic') {
+          pool = PolyphonicVoicePool(sampleRate: sampleRate.toDouble())
+            ..waveform = polyWaveform
+            ..pulseWidth = polyPulseWidth
+            ..masterGain = polyMasterGain
+            ..attackSeconds = polyAttack
+            ..decaySeconds = polyDecay
+            ..sustainLevel = polySustain
+            ..releaseSeconds = polyRelease;
+        }
+        return const OfflineScoreWavRenderer().renderScoreToWav(
+          score: score,
+          bpm: bpm,
+          sampleRate: sampleRate,
+          a4Ref: a4Ref,
+          soundFontService: sf2,
+          sf2Patch: sf2Patch,
+          polyphonicPool: pool,
+        );
+      });
     }
+
+    if (cancelToken?.isCancelled ?? false) {
+      throw const McpException.internalError('Task cancelled by client.');
+    }
+    onProgress?.call(1.0, 2.0);
 
     final outFile = facade.pathGuard.resolveFile(outputPath);
     await _writeBytesEnsuringParent(outFile, wavBytes);
+    onProgress?.call(2.0, 2.0);
 
     return McpToolResult.json({
       'outputPath': outFile.path,
@@ -909,9 +978,15 @@ class SynthDroneMcpModule implements IMcpFeatureModule {
     });
   }
 
-  Future<McpToolResult> _handleExportStemsAndMidi(
-    Map<String, dynamic> args,
-  ) async {
+  Future<McpToolResult> _handleExportStemsAndMidi(Map<String, dynamic> args) {
+    return _handleExportStemsAndMidiAdvanced(args);
+  }
+
+  Future<McpToolResult> _handleExportStemsAndMidiAdvanced(
+    Map<String, dynamic> args, {
+    CancelToken? cancelToken,
+    void Function(double progress, double total)? onProgress,
+  }) async {
     final bpm = _requireInt(args, 'bpm').clamp(20, 300);
     final trackTitle = _requireString(args, 'trackTitle');
     final sampleRate = (_optionalInt(args, 'sampleRate') ?? 44100).clamp(
@@ -950,6 +1025,12 @@ class SynthDroneMcpModule implements IMcpFeatureModule {
       );
     }
 
+    if (score.measures.length > maxSynthMeasuresCap) {
+      throw McpException.invalidParams(
+        'Score contains ${score.measures.length} measures, exceeding maximum cap of $maxSynthMeasuresCap.',
+      );
+    }
+
     final config = StemExportConfig(
       sampleRate: sampleRate,
       includeMasterMixdown: _optionalBool(args, 'includeMasterMixdown') ?? true,
@@ -963,14 +1044,27 @@ class SynthDroneMcpModule implements IMcpFeatureModule {
           _optionalBool(args, 'includeAccompanimentTrack') ?? true,
     );
 
-    final bundle = _stemSynthesizer.exportStemsAndMidi(
-      score: score,
-      mixerConsole: MixerConsoleEntity.defaultSetup(),
-      bpm: bpm,
-      trackTitle: trackTitle,
-      config: config,
-      a4Ref: a4Ref,
+    onProgress?.call(0.0, 2.0);
+    if (cancelToken?.isCancelled ?? false) {
+      throw const McpException.internalError('Task cancelled by client.');
+    }
+
+    final synth = _stemSynthesizer;
+    final bundle = await Isolate.run(
+      () => synth.exportStemsAndMidi(
+        score: score,
+        mixerConsole: MixerConsoleEntity.defaultSetup(),
+        bpm: bpm,
+        trackTitle: trackTitle,
+        config: config,
+        a4Ref: a4Ref,
+      ),
     );
+
+    if (cancelToken?.isCancelled ?? false) {
+      throw const McpException.internalError('Task cancelled by client.');
+    }
+    onProgress?.call(1.0, 2.0);
 
     final persistence = StemExportPersistenceService(
       documentsPathProvider: () async => facade.pathGuard.canonicalRootPath,
@@ -979,6 +1073,7 @@ class SynthDroneMcpModule implements IMcpFeatureModule {
       bundle,
       customSubfolder: outputSubfolder,
     );
+    onProgress?.call(2.0, 2.0);
 
     return McpToolResult.json({
       'savedPaths': savedPaths,
@@ -987,9 +1082,15 @@ class SynthDroneMcpModule implements IMcpFeatureModule {
     });
   }
 
-  Future<McpToolResult> _handleDroneGenerateWav(
-    Map<String, dynamic> args,
-  ) async {
+  Future<McpToolResult> _handleDroneGenerateWav(Map<String, dynamic> args) {
+    return _handleDroneGenerateWavAdvanced(args);
+  }
+
+  Future<McpToolResult> _handleDroneGenerateWavAdvanced(
+    Map<String, dynamic> args, {
+    CancelToken? cancelToken,
+    void Function(double progress, double total)? onProgress,
+  }) async {
     final rootNoteIndex = _requireInt(args, 'rootNoteIndex').clamp(0, 11);
     final octave = _requireInt(args, 'octave').clamp(0, 8);
     final outputPath = _requireString(args, 'outputPath');
@@ -1023,25 +1124,39 @@ class SynthDroneMcpModule implements IMcpFeatureModule {
       harmonicBalance: harmonicBalance,
     );
 
-    final freqs = _droneSynthesizer.calculateFrequencies(
+    final droneSynth = _droneSynthesizer;
+    final freqs = droneSynth.calculateFrequencies(
       config: config,
       a4Ref: a4Ref,
       temperament: temperament,
       temperamentRootKey: temperamentRootKey,
     );
 
-    final wavBytes = _droneSynthesizer.generateDroneWavBuffer(
-      config: config,
-      a4Ref: a4Ref,
-      temperament: temperament,
-      temperamentRootKey: temperamentRootKey,
-      sampleRate: sampleRate,
-      durationSeconds: durationSeconds,
-      applyConfigVolume: true,
+    onProgress?.call(0.0, 2.0);
+    if (cancelToken?.isCancelled ?? false) {
+      throw const McpException.internalError('Task cancelled by client.');
+    }
+
+    final wavBytes = await Isolate.run(
+      () => droneSynth.generateDroneWavBuffer(
+        config: config,
+        a4Ref: a4Ref,
+        temperament: temperament,
+        temperamentRootKey: temperamentRootKey,
+        sampleRate: sampleRate,
+        durationSeconds: durationSeconds,
+        applyConfigVolume: true,
+      ),
     );
+
+    if (cancelToken?.isCancelled ?? false) {
+      throw const McpException.internalError('Task cancelled by client.');
+    }
+    onProgress?.call(1.0, 2.0);
 
     final outFile = facade.pathGuard.resolveFile(outputPath);
     await _writeBytesEnsuringParent(outFile, wavBytes);
+    onProgress?.call(2.0, 2.0);
 
     return McpToolResult.json({
       'outputPath': outFile.path,
