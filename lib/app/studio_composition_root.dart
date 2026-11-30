@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import '../core/concurrency/infrastructure/isolate_heavy_compute_runner.dart';
 import '../core/audio/domain/ffi/i_native_dsp_bridge.dart';
 import '../core/audio/domain/i_audio_transcoder_port.dart';
 import '../core/audio/domain/i_studio_audio_engine.dart';
@@ -265,6 +266,7 @@ class StudioCompositionRoot {
       ),
       soundFontSynthesizer: SoundFontSynthesizerService(),
       packageCodec: const TunnerPackageCodecService(),
+      heavyComputeRunner: const IsolateHeavyComputeRunner(),
       vocalTakeFileGateway: LocalVocalTakeFileGateway(
         platformFileGateway: platformFileGateway,
         logger: StudioDebugLogger.instance,
