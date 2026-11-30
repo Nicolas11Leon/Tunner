@@ -329,6 +329,7 @@ class LocalProjectStorageRepository implements ProjectStorageRepository {
     }
 
     final canonicalBase = _canonicalizePath(base);
+    final lexicalBase = _normalizeLexicalPath(Directory(base).absolute.path);
     final isRelative = !_isAbsolutePath(rawPath);
     if (isRelative) {
       final rawUnified = rawPath.replaceAll('\\', '/');
@@ -350,18 +351,29 @@ class LocalProjectStorageRepository implements ProjectStorageRepository {
       }
     }
 
-    final candidatePath = isRelative
-        ? '$canonicalBase${Platform.pathSeparator}$rawPath'
-        : rawPath;
+    final sep = Platform.pathSeparator;
+    final candidatePath = isRelative ? '$canonicalBase$sep$rawPath' : rawPath;
     final normalizedTarget = _normalizeLexicalPath(
       File(candidatePath).absolute.path,
     );
 
-    final baseWithSep = canonicalBase.endsWith(Platform.pathSeparator)
+    final baseWithSep = canonicalBase.endsWith(sep)
         ? canonicalBase
-        : '$canonicalBase${Platform.pathSeparator}';
-    final bool lexicallyExactBase = normalizedTarget == canonicalBase;
-    final bool lexicallyInsideBase = normalizedTarget.startsWith(baseWithSep);
+        : '$canonicalBase$sep';
+    final lexicalBaseWithSep = lexicalBase.endsWith(sep)
+        ? lexicalBase
+        : '$lexicalBase$sep';
+
+    final bool lexicallyExactBase =
+        _pathsEqual(normalizedTarget, canonicalBase) ||
+        _pathsEqual(normalizedTarget, lexicalBase);
+    final String? matchedLexicalPrefix =
+        _pathStartsWith(normalizedTarget, baseWithSep)
+        ? baseWithSep
+        : (_pathStartsWith(normalizedTarget, lexicalBaseWithSep)
+              ? lexicalBaseWithSep
+              : null);
+    final bool lexicallyInsideBase = matchedLexicalPrefix != null;
 
     if (!(lexicallyInsideBase || (allowExactBase && lexicallyExactBase))) {
       throw FileSystemException(
@@ -372,9 +384,11 @@ class LocalProjectStorageRepository implements ProjectStorageRepository {
 
     // Validar segmentos relativos desde canonicalBase y bloquear enlaces simbólicos
     if (lexicallyInsideBase) {
-      final relativePart = normalizedTarget.substring(baseWithSep.length);
+      final relativePart = normalizedTarget.substring(
+        matchedLexicalPrefix.length,
+      );
       final relSegments = relativePart
-          .split(Platform.pathSeparator)
+          .split(sep)
           .where((s) => s.isNotEmpty)
           .toList();
 
@@ -387,7 +401,7 @@ class LocalProjectStorageRepository implements ProjectStorageRepository {
             rawPath,
           );
         }
-        walkPath = '$walkPath${Platform.pathSeparator}$seg';
+        walkPath = '$walkPath$sep$seg';
         final entityType = FileSystemEntity.typeSync(
           walkPath,
           followLinks: false,
@@ -402,8 +416,8 @@ class LocalProjectStorageRepository implements ProjectStorageRepository {
     }
 
     final canonicalTarget = _canonicalizePath(candidatePath);
-    final isExactBase = canonicalTarget == canonicalBase;
-    final isInsideBase = canonicalTarget.startsWith(baseWithSep);
+    final isExactBase = _pathsEqual(canonicalTarget, canonicalBase);
+    final isInsideBase = _pathStartsWith(canonicalTarget, baseWithSep);
 
     if (!(isInsideBase || (allowExactBase && isExactBase))) {
       throw FileSystemException(
@@ -413,6 +427,16 @@ class LocalProjectStorageRepository implements ProjectStorageRepository {
     }
 
     return canonicalTarget;
+  }
+
+  static bool _pathsEqual(String a, String b) {
+    return Platform.isWindows ? a.toLowerCase() == b.toLowerCase() : a == b;
+  }
+
+  static bool _pathStartsWith(String path, String prefix) {
+    return Platform.isWindows
+        ? path.toLowerCase().startsWith(prefix.toLowerCase())
+        : path.startsWith(prefix);
   }
 
   static bool _isAbsolutePath(String path) {
