@@ -17,6 +17,12 @@ abstract class IPitchDetectorService {
   /// Callback invocado periódicamente con el nivel acústico RMS normalizado [0.0..1.0] para el medidor VU.
   void Function(double rmsLevel)? onRmsLevelChanged;
 
+  /// Callback opcional invocado cuando ocurre un error de captura o permisos.
+  void Function(Object error, StackTrace? stackTrace)? onCaptureError;
+
+  /// Último error de captura o DSP registrado.
+  Object? get lastCaptureError => null;
+
   /// Inicia la captura de audio por micrófono y el análisis en Isolate.
   Future<void> startRecording();
 
