@@ -5,17 +5,22 @@ import '../domain/i_workspace_seed_provider.dart';
 import '../domain/studio_file_system_node.dart';
 import '../domain/studio_file_system_repository.dart';
 import '../domain/studio_file_type.dart';
+import 'atomic_file_writer.dart';
 
 /// Implementación de producción para la persistencia real del sistema de archivos en disco (`dart:io`).
 /// Permite almacenar, escanear, leer, escribir, mover y renombrar físicamente archivos
 /// y carpetas en el almacenamiento local del usuario (`~/Documents/TunnerProjects`).
-class LocalDiskStudioFileSystemRepository implements StudioFileSystemRepository {
+class LocalDiskStudioFileSystemRepository
+    implements StudioFileSystemRepository {
+  static const String trashFolderName = '.trash';
+
   final String? _customRootPath;
   final Future<Directory> Function()? _rootDirectoryProvider;
   final Future<String> Function()? _rootPathProvider;
   final IWorkspaceSeedProvider? _seedProvider;
   final Future<bool> Function(String directoryPath)? _systemExplorerLauncher;
   final IStudioLogger _logger;
+  final AtomicFileWriter _atomicFileWriter;
   String? _resolvedRootPath;
 
   LocalDiskStudioFileSystemRepository({
@@ -25,12 +30,14 @@ class LocalDiskStudioFileSystemRepository implements StudioFileSystemRepository 
     IWorkspaceSeedProvider? seedProvider,
     Future<bool> Function(String directoryPath)? systemExplorerLauncher,
     IStudioLogger logger = const NoOpStudioLogger(),
-  })  : _customRootPath = customRootPath,
-        _rootDirectoryProvider = rootDirectoryProvider,
-        _rootPathProvider = rootPathProvider,
-        _seedProvider = seedProvider,
-        _systemExplorerLauncher = systemExplorerLauncher,
-        _logger = logger;
+    AtomicFileWriter atomicFileWriter = const AtomicFileWriter(),
+  }) : _customRootPath = customRootPath,
+       _rootDirectoryProvider = rootDirectoryProvider,
+       _rootPathProvider = rootPathProvider,
+       _seedProvider = seedProvider,
+       _systemExplorerLauncher = systemExplorerLauncher,
+       _logger = logger,
+       _atomicFileWriter = atomicFileWriter;
 
   /// Obtiene la ruta física absoluta de la carpeta raíz del espacio de trabajo.
   Future<String> getRootPath() async {
@@ -69,13 +76,17 @@ class LocalDiskStudioFileSystemRepository implements StudioFileSystemRepository 
       return _resolvedRootPath!;
     }
 
-    final home = Platform.environment['HOME'] ?? Platform.environment['USERPROFILE'];
+    final home =
+        Platform.environment['HOME'] ?? Platform.environment['USERPROFILE'];
     if (home != null && home.isNotEmpty) {
-      _resolvedRootPath = '$home${Platform.pathSeparator}Documents${Platform.pathSeparator}TunnerProjects';
+      _resolvedRootPath =
+          '$home${Platform.pathSeparator}Documents${Platform.pathSeparator}TunnerProjects';
       return _resolvedRootPath!;
     }
 
-    final fallbackDir = Directory.systemTemp.createTempSync('tunner_projects_fallback_');
+    final fallbackDir = Directory.systemTemp.createTempSync(
+      'tunner_projects_fallback_',
+    );
     _resolvedRootPath = fallbackDir.path;
     return _resolvedRootPath!;
   }
@@ -84,7 +95,9 @@ class LocalDiskStudioFileSystemRepository implements StudioFileSystemRepository 
   String _normalizeRelativePath(String relPath) {
     final normalized = relPath.replaceAll('\\', '/');
     if (RegExp(r'^[A-Za-z]:').hasMatch(normalized)) {
-      throw ArgumentError('Ruta absoluta con letra de unidad no permitida: $relPath');
+      throw ArgumentError(
+        'Ruta absoluta con letra de unidad no permitida: $relPath',
+      );
     }
     var clean = normalized;
     while (clean.startsWith('/')) {
@@ -94,7 +107,9 @@ class LocalDiskStudioFileSystemRepository implements StudioFileSystemRepository 
     final cleanSegments = <String>[];
     for (final seg in rawSegments) {
       if (seg == '..' || seg == '.' || seg.contains('\x00')) {
-        throw ArgumentError('Secuencia de Path Traversal no permitida: $relPath');
+        throw ArgumentError(
+          'Secuencia de Path Traversal no permitida: $relPath',
+        );
       }
       if (seg.isNotEmpty) {
         cleanSegments.add(seg);
@@ -105,8 +120,14 @@ class LocalDiskStudioFileSystemRepository implements StudioFileSystemRepository 
 
   /// Resuelve y verifica que [relPath] permanezca estrictamente confinado dentro de [rootPath]
   /// incluso tras resolver enlaces simbólicos.
-  String _resolveSafePath(String relPath, String rootPath, {bool allowRoot = false}) {
-    final normRoot = rootPath.replaceAll('\\', '/').replaceAll(RegExp(r'/+$'), '');
+  String _resolveSafePath(
+    String relPath,
+    String rootPath, {
+    bool allowRoot = false,
+  }) {
+    final normRoot = rootPath
+        .replaceAll('\\', '/')
+        .replaceAll(RegExp(r'/+$'), '');
     final normInput = relPath.replaceAll('\\', '/');
     String relCandidate = normInput;
     if (normInput == normRoot) {
@@ -117,7 +138,9 @@ class LocalDiskStudioFileSystemRepository implements StudioFileSystemRepository 
 
     final cleanRel = _normalizeRelativePath(relCandidate);
     if (!allowRoot && cleanRel.isEmpty) {
-      throw ArgumentError('No se permite operar directamente sobre la raiz del espacio de trabajo');
+      throw ArgumentError(
+        'No se permite operar directamente sobre la raiz del espacio de trabajo',
+      );
     }
 
     final rootDir = Directory(rootPath);
@@ -136,18 +159,25 @@ class LocalDiskStudioFileSystemRepository implements StudioFileSystemRepository 
       trailingSegments.add(probe.path.split(Platform.pathSeparator).last);
       probe = probe.parent;
     }
-    final canonicalBase = probe.existsSync() ? probe.resolveSymbolicLinksSync() : probe.absolute.path;
+    final canonicalBase = probe.existsSync()
+        ? probe.resolveSymbolicLinksSync()
+        : probe.absolute.path;
     final canonicalTarget = trailingSegments.isEmpty
         ? canonicalBase
         : '$canonicalBase${Platform.pathSeparator}${trailingSegments.reversed.join(Platform.pathSeparator)}';
 
-    final isInside = canonicalTarget == canonicalRoot ||
+    final isInside =
+        canonicalTarget == canonicalRoot ||
         canonicalTarget.startsWith('$canonicalRoot${Platform.pathSeparator}');
     if (!isInside) {
-      throw ArgumentError('Acceso denegado fuera del sandbox del workspace: $relPath');
+      throw ArgumentError(
+        'Acceso denegado fuera del sandbox del workspace: $relPath',
+      );
     }
     if (!allowRoot && canonicalTarget == canonicalRoot) {
-      throw ArgumentError('No se permite operar directamente sobre la raiz del espacio de trabajo');
+      throw ArgumentError(
+        'No se permite operar directamente sobre la raiz del espacio de trabajo',
+      );
     }
     return canonicalTarget;
   }
@@ -184,10 +214,10 @@ class LocalDiskStudioFileSystemRepository implements StudioFileSystemRepository 
     await djDir.create(recursive: true);
 
     // Archivos semilla
-    final demoScore = File('${scoresDir.path}/Sonata No. 1 en C Mayor.musicxml');
-    await demoScore.writeAsString(
+    await _atomicFileWriter.writeStringAtomically(
+      '${scoresDir.path}/Sonata No. 1 en C Mayor.musicxml',
       '<?xml version="1.0" encoding="UTF-8"?>\n<score-partwise version="3.1"><work><work-title>Sonata No. 1</work-title></work></score-partwise>',
-      flush: true,
+      keepBackup: false,
     );
 
     // Archivos semilla binarios provistos por adaptador externo (sin acoplar core a features)
@@ -195,30 +225,47 @@ class LocalDiskStudioFileSystemRepository implements StudioFileSystemRepository 
       final binarySeeds = await _seedProvider.buildSeedBinaryFiles();
       for (final entry in binarySeeds.entries) {
         final safePath = _resolveSafePath(entry.key, rootDir.path);
-        final outFile = File(safePath);
-        await outFile.parent.create(recursive: true);
-        await outFile.writeAsBytes(entry.value, flush: true);
+        await _atomicFileWriter.writeBytesAtomically(
+          safePath,
+          entry.value,
+          keepBackup: false,
+        );
       }
     }
 
-    final demoPreset = File('${tuningsDir.path}/Temperamento_Pitagorico.tpreset');
-    await demoPreset.writeAsString('{"presetName": "Pitagórico", "referenceA4": 440.0}', flush: true);
+    await _atomicFileWriter.writeStringAtomically(
+      '${tuningsDir.path}/Temperamento_Pitagorico.tpreset',
+      '{"presetName": "Pitagórico", "referenceA4": 440.0}',
+      keepBackup: false,
+    );
 
-    final demoDj = File('${djDir.path}/Pioneer_DDJ_FLX4.djblueprint');
-    await demoDj.writeAsString('{"model": "DDJ-FLX4", "decks": 2}', flush: true);
+    await _atomicFileWriter.writeStringAtomically(
+      '${djDir.path}/Pioneer_DDJ_FLX4.djblueprint',
+      '{"model": "DDJ-FLX4", "decks": 2}',
+      keepBackup: false,
+    );
   }
 
   /// Escanea recursivamente un directorio y construye la jerarquía inmutable de dominio.
-  Future<StudioFolderEntity> _scanDirectoryRecursively(Directory dir, String rootPath) async {
+  Future<StudioFolderEntity> _scanDirectoryRecursively(
+    Directory dir,
+    String rootPath,
+  ) async {
     final now = DateTime.now().microsecondsSinceEpoch;
     final dirPath = dir.path;
     final sep = Platform.pathSeparator;
-    final normRoot = rootPath.endsWith(sep) ? rootPath.substring(0, rootPath.length - 1) : rootPath;
+    final normRoot = rootPath.endsWith(sep)
+        ? rootPath.substring(0, rootPath.length - 1)
+        : rootPath;
     final relativePath = dirPath == normRoot
         ? '/'
         : dirPath.replaceFirst('$normRoot$sep', '/').replaceAll('\\', '/');
-    final folderName = dirPath == normRoot ? 'PROYECTO TUNNER' : dirPath.split(sep).last;
-    final folderId = dirPath == normRoot ? 'root' : 'folder_${relativePath.hashCode.abs()}';
+    final folderName = dirPath == normRoot
+        ? 'PROYECTO TUNNER'
+        : dirPath.split(sep).last;
+    final folderId = dirPath == normRoot
+        ? 'root'
+        : 'folder_${relativePath.hashCode.abs()}';
 
     final children = <StudioFileSystemNode>[];
 
@@ -232,6 +279,10 @@ class LocalDiskStudioFileSystemRepository implements StudioFileSystemRepository 
       });
 
       for (final entity in entities) {
+        final entityName = entity.path.split(Platform.pathSeparator).last;
+        if (entityName == trashFolderName) {
+          continue;
+        }
         if (entity is Directory) {
           final subFolder = await _scanDirectoryRecursively(entity, rootPath);
           children.add(subFolder);
@@ -247,7 +298,10 @@ class LocalDiskStudioFileSystemRepository implements StudioFileSystemRepository 
             size = await entity.length();
             modified = (await entity.lastModified()).microsecondsSinceEpoch;
           } catch (e) {
-            _logger.warning('LocalDiskStudioFileSystemRepository', 'Metadatos de archivo inaccesibles: $e');
+            _logger.warning(
+              'LocalDiskStudioFileSystemRepository',
+              'Metadatos de archivo inaccesibles: $e',
+            );
           }
 
           children.add(
@@ -264,7 +318,10 @@ class LocalDiskStudioFileSystemRepository implements StudioFileSystemRepository 
         }
       }
     } catch (e) {
-      _logger.warning('LocalDiskStudioFileSystemRepository', 'Error escaneando ${dir.path}: $e');
+      _logger.warning(
+        'LocalDiskStudioFileSystemRepository',
+        'Error escaneando ${dir.path}: $e',
+      );
     }
 
     return StudioFolderEntity(
@@ -278,12 +335,17 @@ class LocalDiskStudioFileSystemRepository implements StudioFileSystemRepository 
   }
 
   @override
-  Future<void> saveFile({required String relativePath, required Uint8List bytes}) async {
+  Future<void> saveFile({
+    required String relativePath,
+    required Uint8List bytes,
+  }) async {
     final rootPath = await getRootPath();
     final safePath = _resolveSafePath(relativePath, rootPath);
-    final file = File(safePath);
-    await file.parent.create(recursive: true);
-    await file.writeAsBytes(bytes, flush: true);
+    await _atomicFileWriter.writeBytesAtomically(
+      safePath,
+      bytes,
+      keepBackup: false,
+    );
   }
 
   @override
@@ -311,46 +373,122 @@ class LocalDiskStudioFileSystemRepository implements StudioFileSystemRepository 
   Future<void> deletePath(String relativePath) async {
     final rootPath = await getRootPath();
     final safePath = _resolveSafePath(relativePath, rootPath, allowRoot: false);
+    final canonicalRoot = Directory(rootPath).resolveSymbolicLinksSync();
+    final trashRootPath =
+        '$canonicalRoot${Platform.pathSeparator}$trashFolderName';
 
-    final file = File(safePath);
-    if (await file.exists()) {
-      await file.delete();
+    if (safePath == trashRootPath) {
+      throw ArgumentError(
+        'No se permite eliminar la papelera del espacio de trabajo',
+      );
+    }
+
+    final entityType = FileSystemEntity.typeSync(safePath, followLinks: false);
+    if (entityType == FileSystemEntityType.notFound) {
       return;
     }
 
-    final dir = Directory(safePath);
-    if (await dir.exists()) {
-      await dir.delete(recursive: true);
+    // Si ya reside dentro de .trash, se permite la purga definitiva.
+    if (safePath.startsWith('$trashRootPath${Platform.pathSeparator}')) {
+      if (entityType == FileSystemEntityType.directory) {
+        await Directory(safePath).delete(recursive: true);
+      } else {
+        await File(safePath).delete();
+      }
+      return;
+    }
+
+    final trashDir = Directory(trashRootPath);
+    if (!await trashDir.exists()) {
+      await trashDir.create(recursive: true);
+    }
+
+    final baseName = safePath
+        .split(Platform.pathSeparator)
+        .where((s) => s.isNotEmpty)
+        .last;
+    final timestamp = DateTime.now().microsecondsSinceEpoch;
+    var trashTargetPath =
+        '$trashRootPath${Platform.pathSeparator}${timestamp}_$baseName';
+    var disambiguator = 1;
+    while (FileSystemEntity.typeSync(trashTargetPath, followLinks: false) !=
+        FileSystemEntityType.notFound) {
+      trashTargetPath =
+          '$trashRootPath${Platform.pathSeparator}${timestamp}_${disambiguator}_$baseName';
+      disambiguator++;
+    }
+
+    if (entityType == FileSystemEntityType.directory) {
+      await Directory(safePath).rename(trashTargetPath);
+    } else if (entityType == FileSystemEntityType.link) {
+      await Link(safePath).rename(trashTargetPath);
+    } else {
+      await File(safePath).rename(trashTargetPath);
     }
   }
 
   @override
-  Future<void> movePath({required String oldRelativePath, required String newRelativePath}) async {
+  Future<void> movePath({
+    required String oldRelativePath,
+    required String newRelativePath,
+  }) async {
     final rootPath = await getRootPath();
-    final oldPath = _resolveSafePath(oldRelativePath, rootPath, allowRoot: false);
-    final newPath = _resolveSafePath(newRelativePath, rootPath, allowRoot: false);
+    final oldPath = _resolveSafePath(
+      oldRelativePath,
+      rootPath,
+      allowRoot: false,
+    );
+    final newPath = _resolveSafePath(
+      newRelativePath,
+      rootPath,
+      allowRoot: false,
+    );
 
-    final oldFile = File(oldPath);
-    if (await oldFile.exists()) {
-      final newFile = File(newPath);
-      await newFile.parent.create(recursive: true);
-      await oldFile.rename(newPath);
+    final oldType = FileSystemEntity.typeSync(oldPath, followLinks: false);
+    if (oldType == FileSystemEntityType.notFound) {
       return;
     }
 
-    final oldDir = Directory(oldPath);
-    if (await oldDir.exists()) {
+    if (oldPath == newPath) {
+      return;
+    }
+
+    final destType = FileSystemEntity.typeSync(newPath, followLinks: false);
+    if (destType != FileSystemEntityType.notFound) {
+      throw FileSystemException(
+        'El destino ya existe; no se permite sobrescribir en movePath',
+        newPath,
+      );
+    }
+
+    if (oldType == FileSystemEntityType.directory &&
+        newPath.startsWith('$oldPath${Platform.pathSeparator}')) {
+      throw ArgumentError(
+        'No se puede mover una carpeta dentro de su propia jerarquia: $newRelativePath',
+      );
+    }
+
+    if (oldType == FileSystemEntityType.directory) {
       final newDir = Directory(newPath);
       await newDir.parent.create(recursive: true);
-      await oldDir.rename(newPath);
+      await Directory(oldPath).rename(newPath);
+      return;
     }
+
+    final newFile = File(newPath);
+    await newFile.parent.create(recursive: true);
+    await File(oldPath).rename(newPath);
   }
 
   @override
   Future<bool> openInSystemExplorer(String relativePath) async {
     try {
       final rootPath = await getRootPath();
-      final safePath = _resolveSafePath(relativePath, rootPath, allowRoot: true);
+      final safePath = _resolveSafePath(
+        relativePath,
+        rootPath,
+        allowRoot: true,
+      );
 
       String targetDirPath;
       final file = File(safePath);
@@ -369,15 +507,21 @@ class LocalDiskStudioFileSystemRepository implements StudioFileSystemRepository 
       }
 
       if (Platform.isLinux) {
-        await Process.start('xdg-open', [targetDirPath], mode: ProcessStartMode.detached);
+        await Process.start('xdg-open', [
+          targetDirPath,
+        ], mode: ProcessStartMode.detached);
         return true;
       }
       if (Platform.isMacOS) {
-        await Process.start('open', [targetDirPath], mode: ProcessStartMode.detached);
+        await Process.start('open', [
+          targetDirPath,
+        ], mode: ProcessStartMode.detached);
         return true;
       }
       if (Platform.isWindows) {
-        await Process.start('explorer', [targetDirPath], mode: ProcessStartMode.detached);
+        await Process.start('explorer', [
+          targetDirPath,
+        ], mode: ProcessStartMode.detached);
         return true;
       }
       return false;
