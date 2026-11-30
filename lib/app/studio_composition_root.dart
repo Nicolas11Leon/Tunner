@@ -1,7 +1,12 @@
+import 'dart:io';
 import '../core/audio/domain/ffi/i_native_dsp_bridge.dart';
 import '../core/audio/domain/i_audio_transcoder_port.dart';
+import '../core/audio/domain/i_studio_audio_engine.dart';
+import '../core/audio/domain/i_studio_audio_input_engine.dart';
 import '../core/audio/infrastructure/ffmpeg_audio_transcoder_service.dart';
 import '../core/audio/infrastructure/ffi/native_dsp_ffi_bridge.dart';
+import '../core/audio/infrastructure/memory_studio_audio_engine.dart';
+import '../core/audio/infrastructure/memory_studio_audio_input_engine.dart';
 import '../core/audio/infrastructure/studio_audio_device_matrix_service.dart';
 import '../core/audio/infrastructure/studio_audio_engine.dart';
 import '../core/audio/infrastructure/studio_audio_hardware_persistence_service.dart';
@@ -15,6 +20,7 @@ import '../core/file_system/data/local_disk_studio_file_system_repository.dart';
 import '../core/file_system/data/platform_file_gateway.dart';
 import '../core/file_system/data/studio_workspace_file_system_service.dart';
 import '../core/file_system/domain/i_platform_file_gateway.dart';
+import '../core/file_system/domain/studio_file_system_repository.dart';
 import '../core/logging/infrastructure/studio_debug_logger.dart';
 import '../core/packaging/infrastructure/tunner_package_codec_service.dart';
 import '../features/tuner_viewmodel.dart';
@@ -46,8 +52,8 @@ class StudioCompositionRoot {
   final IAudioTranscoderPort audioTranscoder;
   final NativeDspFfiBridge nativeDspBridge;
   final StudioMasterDspChain masterDspChain;
-  final StudioAudioEngine audioEngine;
-  final StudioAudioInputEngine audioInputEngine;
+  final IStudioAudioEngine audioEngine;
+  final IStudioAudioInputEngine audioInputEngine;
   final StudioAudioDeviceMatrixService audioMatrixService;
   final AudioSynthesizerService audioSynthesizerService;
   final StudioMasterClockService masterClockService;
@@ -56,6 +62,7 @@ class StudioCompositionRoot {
   final StudioThemeController themeController;
   final StudioThemeCatalogService themeCatalogService;
   final bool _ownsThemeCatalogService;
+  final bool _disablePlatformPlugins;
   bool _isDisposed = false;
 
   StudioCompositionRoot._({
@@ -73,34 +80,57 @@ class StudioCompositionRoot {
     required this.themeController,
     required this.themeCatalogService,
     required bool ownsThemeCatalogService,
-  }) : _ownsThemeCatalogService = ownsThemeCatalogService;
+    required bool disablePlatformPlugins,
+  })  : _ownsThemeCatalogService = ownsThemeCatalogService,
+        _disablePlatformPlugins = disablePlatformPlugins;
 
   /// Construye un grafo completo de dependencias aislado y determinista.
   factory StudioCompositionRoot.create({
     IPlatformFileGateway? platformFileGateway,
+    Directory? workspaceRootOverride,
+    Future<Directory> Function()? rootDirectoryProvider,
+    StudioFileSystemRepository? fileSystemRepository,
+    IStudioAudioEngine? audioEngine,
+    IStudioAudioInputEngine? audioInputEngine,
+    bool disablePlatformPlugins = false,
     bool isolatedServices = true,
   }) {
     final fileGateway = platformFileGateway ??
         const PlatformFileGateway(logger: StudioDebugLogger.instance);
+    final Future<Directory> Function()? effectiveRootDirProvider =
+        rootDirectoryProvider ??
+            (workspaceRootOverride != null ? () async => workspaceRootOverride : null);
     final dspBridge = NativeDspFfiBridge();
     final dspChain = StudioMasterDspChain(bridge: dspBridge);
-    final outEngine = isolatedServices
-        ? StudioAudioEngine.isolated()
-        : StudioAudioEngine();
-    final inEngine = StudioAudioInputEngine();
+    final IStudioAudioEngine outEngine = audioEngine ??
+        (disablePlatformPlugins
+            ? MemoryStudioAudioEngine()
+            : (isolatedServices ? StudioAudioEngine.isolated() : StudioAudioEngine()));
+    final IStudioAudioInputEngine inEngine = audioInputEngine ??
+        (disablePlatformPlugins
+            ? MemoryStudioAudioInputEngine()
+            : StudioAudioInputEngine());
     final matrixService = StudioAudioDeviceMatrixService(
       outputEngine: outEngine,
       inputEngine: inEngine,
-      persistenceService: StudioAudioHardwarePersistenceService(),
+      persistenceService: StudioAudioHardwarePersistenceService(
+        rootDirectoryProvider: effectiveRootDirProvider,
+      ),
     );
-    final synthService = AudioSynthesizerService(audioEngine: outEngine);
+    final synthService = AudioSynthesizerService(
+      audioEngine: outEngine,
+      disablePlatformPlugin: disablePlatformPlugins,
+    );
     final clockService = StudioMasterClockService(initialBpm: 120.0);
-    final diskRepo = LocalDiskStudioFileSystemRepository(
-      seedProvider: const StudioWorkspaceSeedProvider(),
-    );
+    final diskRepo = fileSystemRepository ??
+        LocalDiskStudioFileSystemRepository(
+          customRootPath: workspaceRootOverride?.path,
+          rootDirectoryProvider: rootDirectoryProvider,
+          seedProvider: const StudioWorkspaceSeedProvider(),
+        );
     final fsService = isolatedServices
         ? StudioWorkspaceFileSystemService.isolated(fileSystemRepository: diskRepo)
-        : StudioWorkspaceFileSystemService();
+        : StudioWorkspaceFileSystemService(fileSystemRepository: diskRepo);
     final patchbay = isolatedServices
         ? StudioPatchbayRoutingService.isolated()
         : StudioPatchbayRoutingService();
@@ -124,6 +154,7 @@ class StudioCompositionRoot {
       themeController: themeCtrl,
       themeCatalogService: themeCatalog,
       ownsThemeCatalogService: isolatedServices,
+      disablePlatformPlugins: disablePlatformPlugins,
     );
   }
 
@@ -152,8 +183,14 @@ class StudioCompositionRoot {
       workspaceFileSystem: fileSystemService,
       documentsDirectoryProvider: platformFileGateway.getDocumentsDirectoryPath,
       audioSynthesizerService: audioSynthesizerService,
-      playbackService: AudioPlaybackService(audioEngine: audioEngine),
-      pitchService: PitchDetectorService(inputEngine: audioInputEngine),
+      playbackService: AudioPlaybackService(
+        audioEngine: audioEngine,
+        disablePlatformPlugin: _disablePlatformPlugins,
+      ),
+      pitchService: PitchDetectorService(
+        inputEngine: audioInputEngine,
+        disablePlatformPlugin: _disablePlatformPlugins,
+      ),
       metronomeService: MetronomeService(),
       recorderService: PracticeRecorderService(),
       persistenceService: JsonLocalPersistenceService(

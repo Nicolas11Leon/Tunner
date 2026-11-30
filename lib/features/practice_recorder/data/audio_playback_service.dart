@@ -1,7 +1,5 @@
 import 'dart:async';
-import 'dart:io';
 import 'package:audioplayers/audioplayers.dart';
-import 'package:flutter/foundation.dart';
 import '../../../core/audio/domain/i_studio_audio_channel.dart';
 import '../../../core/audio/domain/i_studio_audio_engine.dart';
 import '../../../core/audio/infrastructure/memory_studio_audio_engine.dart';
@@ -22,22 +20,27 @@ class AudioPlaybackService implements IAudioPlaybackService {
   final StreamController<Duration> _durationController = StreamController<Duration>.broadcast();
   final StreamController<void> _completeController = StreamController<void>.broadcast();
 
-  static bool get _isTestEnvironment =>
-      !kIsWeb && Platform.environment.containsKey('FLUTTER_TEST');
-
   factory AudioPlaybackService({
     IStudioAudioEngine? audioEngine,
     AudioPlayer? player,
+    AudioPlayer Function()? playerFactory,
+    bool disablePlatformPlugin = false,
   }) {
     final ownsEngine = audioEngine == null;
     final resolvedEngine = audioEngine ??
-        (_isTestEnvironment ? MemoryStudioAudioEngine() : StudioAudioEngine());
+        (disablePlatformPlugin ? MemoryStudioAudioEngine() : StudioAudioEngine());
+    final useCustomChannel = player != null || (audioEngine == null && playerFactory != null);
     return AudioPlaybackService._(
       audioEngine: resolvedEngine,
-      channel: player != null
-          ? StudioAudioChannel(channelId: 'practice_take', injectedPlayer: player)
+      channel: useCustomChannel
+          ? StudioAudioChannel(
+              channelId: 'practice_take',
+              injectedPlayer: player,
+              playerFactory: playerFactory,
+              disablePlatformPlugin: disablePlatformPlugin,
+            )
           : resolvedEngine.getChannel('practice_take'),
-      ownsChannel: player != null || ownsEngine,
+      ownsChannel: useCustomChannel || ownsEngine,
       ownsAudioEngine: ownsEngine,
     );
   }

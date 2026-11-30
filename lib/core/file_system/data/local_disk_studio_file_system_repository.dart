@@ -14,6 +14,7 @@ class LocalDiskStudioFileSystemRepository implements StudioFileSystemRepository 
   final Future<Directory> Function()? _rootDirectoryProvider;
   final Future<String> Function()? _rootPathProvider;
   final IWorkspaceSeedProvider? _seedProvider;
+  final Future<bool> Function(String directoryPath)? _systemExplorerLauncher;
   final IStudioLogger _logger;
   String? _resolvedRootPath;
 
@@ -22,11 +23,13 @@ class LocalDiskStudioFileSystemRepository implements StudioFileSystemRepository 
     Future<Directory> Function()? rootDirectoryProvider,
     Future<String> Function()? rootPathProvider,
     IWorkspaceSeedProvider? seedProvider,
+    Future<bool> Function(String directoryPath)? systemExplorerLauncher,
     IStudioLogger logger = const NoOpStudioLogger(),
   })  : _customRootPath = customRootPath,
         _rootDirectoryProvider = rootDirectoryProvider,
         _rootPathProvider = rootPathProvider,
         _seedProvider = seedProvider,
+        _systemExplorerLauncher = systemExplorerLauncher,
         _logger = logger;
 
   /// Obtiene la ruta física absoluta de la carpeta raíz del espacio de trabajo.
@@ -58,13 +61,6 @@ class LocalDiskStudioFileSystemRepository implements StudioFileSystemRepository 
           stackTrace: st,
         );
       }
-    }
-
-    // Entorno de prueba unitaria
-    if (Platform.environment.containsKey('FLUTTER_TEST')) {
-      final tempDir = Directory.systemTemp.createTempSync('tunner_workspace_');
-      _resolvedRootPath = tempDir.path;
-      return _resolvedRootPath!;
     }
 
     final envRoot = Platform.environment['TUNNER_WORKSPACE_ROOT'];
@@ -368,8 +364,8 @@ class LocalDiskStudioFileSystemRepository implements StudioFileSystemRepository 
         targetDirPath = dir.path;
       }
 
-      if (Platform.environment.containsKey('FLUTTER_TEST')) {
-        return true;
+      if (_systemExplorerLauncher != null) {
+        return await _systemExplorerLauncher(targetDirPath);
       }
 
       if (Platform.isLinux) {

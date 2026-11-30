@@ -1,6 +1,5 @@
-import 'dart:io';
+import 'dart:typed_data';
 import 'package:audioplayers/audioplayers.dart';
-import 'package:flutter/foundation.dart';
 import '../../../core/logging/infrastructure/studio_debug_logger.dart';
 import '../../../core/audio/domain/i_studio_audio_channel.dart';
 import '../../../core/audio/domain/i_studio_audio_engine.dart';
@@ -32,37 +31,60 @@ class AudioSynthesizerService implements IAudioSynthesizerService {
   double _activeDiapasonFrequency = 0.0;
   bool _isDroneLoopPlaying = false;
 
-  static bool get _isTestEnvironment =>
-      !kIsWeb && Platform.environment.containsKey('FLUTTER_TEST');
-
   factory AudioSynthesizerService({
     IStudioAudioEngine? audioEngine,
     AudioPlayer? clickPlayer,
     AudioPlayer? diapasonPlayer,
     AudioPlayer? notePlayer,
     AudioPlayer? dronePlayer,
+    AudioPlayer Function()? playerFactory,
+    bool disablePlatformPlugin = false,
   }) {
     final resolvedEngine = audioEngine ??
-        (_isTestEnvironment ? MemoryStudioAudioEngine() : StudioAudioEngine());
+        (disablePlatformPlugin ? MemoryStudioAudioEngine() : StudioAudioEngine());
+    final useCustomClick = clickPlayer != null || (audioEngine == null && playerFactory != null);
+    final useCustomDiapason = diapasonPlayer != null || (audioEngine == null && playerFactory != null);
+    final useCustomNote = notePlayer != null || (audioEngine == null && playerFactory != null);
+    final useCustomDrone = dronePlayer != null || (audioEngine == null && playerFactory != null);
     return AudioSynthesizerService._(
       audioEngine: resolvedEngine,
       ownsEngine: audioEngine == null,
-      clickChannel: clickPlayer != null
-          ? StudioAudioChannel(channelId: 'metronome_click', injectedPlayer: clickPlayer)
+      clickChannel: useCustomClick
+          ? StudioAudioChannel(
+              channelId: 'metronome_click',
+              injectedPlayer: clickPlayer,
+              playerFactory: playerFactory,
+              disablePlatformPlugin: disablePlatformPlugin,
+            )
           : resolvedEngine.getChannel('metronome_click'),
-      ownsClick: clickPlayer != null,
-      diapasonChannel: diapasonPlayer != null
-          ? StudioAudioChannel(channelId: 'tuning_diapason', injectedPlayer: diapasonPlayer)
+      ownsClick: useCustomClick,
+      diapasonChannel: useCustomDiapason
+          ? StudioAudioChannel(
+              channelId: 'tuning_diapason',
+              injectedPlayer: diapasonPlayer,
+              playerFactory: playerFactory,
+              disablePlatformPlugin: disablePlatformPlugin,
+            )
           : resolvedEngine.getChannel('tuning_diapason'),
-      ownsDiapason: diapasonPlayer != null,
-      noteChannel: notePlayer != null
-          ? StudioAudioChannel(channelId: 'instrument_note', injectedPlayer: notePlayer)
+      ownsDiapason: useCustomDiapason,
+      noteChannel: useCustomNote
+          ? StudioAudioChannel(
+              channelId: 'instrument_note',
+              injectedPlayer: notePlayer,
+              playerFactory: playerFactory,
+              disablePlatformPlugin: disablePlatformPlugin,
+            )
           : resolvedEngine.getChannel('instrument_note'),
-      ownsNote: notePlayer != null,
-      droneChannel: dronePlayer != null
-          ? StudioAudioChannel(channelId: 'harmonic_drone', injectedPlayer: dronePlayer)
+      ownsNote: useCustomNote,
+      droneChannel: useCustomDrone
+          ? StudioAudioChannel(
+              channelId: 'harmonic_drone',
+              injectedPlayer: dronePlayer,
+              playerFactory: playerFactory,
+              disablePlatformPlugin: disablePlatformPlugin,
+            )
           : resolvedEngine.getChannel('harmonic_drone'),
-      ownsDrone: dronePlayer != null,
+      ownsDrone: useCustomDrone,
     );
   }
 

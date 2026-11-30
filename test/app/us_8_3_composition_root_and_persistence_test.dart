@@ -90,7 +90,11 @@ void main() {
       final tempDir = await Directory.systemTemp.createTemp('tunner_us83_root_');
       try {
         final gateway = _TestFileGateway(docsPath: tempDir.path);
-        final root = StudioCompositionRoot.create(platformFileGateway: gateway);
+        final root = StudioCompositionRoot.create(
+          platformFileGateway: gateway,
+          rootDirectoryProvider: () async => tempDir,
+          disablePlatformPlugins: true,
+        );
 
         final tunerVm = root.createTunerViewModel(seedDefaults: false);
         final djVm = root.createDjConsoleViewModel();
@@ -126,6 +130,8 @@ void main() {
         final gateway = _TestFileGateway(docsPath: tempDir.path);
         final isolatedRoot = StudioCompositionRoot.create(
           platformFileGateway: gateway,
+          rootDirectoryProvider: () async => tempDir,
+          disablePlatformPlugins: true,
           isolatedServices: true,
         );
 
@@ -147,6 +153,8 @@ void main() {
         // Non-isolated root must NOT dispose the global singleton themeCatalogService
         final sharedRoot = StudioCompositionRoot.create(
           platformFileGateway: gateway,
+          rootDirectoryProvider: () async => tempDir,
+          disablePlatformPlugins: true,
           isolatedServices: false,
         );
         sharedRoot.dispose();
@@ -210,7 +218,11 @@ void main() {
         final gateway = _TestFileGateway(docsPath: tempDir.path);
 
         // Session 1: change studio theme to studio_light and persist
-        final root1 = StudioCompositionRoot.create(platformFileGateway: gateway);
+        final root1 = StudioCompositionRoot.create(
+          platformFileGateway: gateway,
+          rootDirectoryProvider: () async => tempDir,
+          disablePlatformPlugins: true,
+        );
         final vm1 = root1.createTunerViewModel(seedDefaults: false);
         await vm1.isInitialized;
 
@@ -233,7 +245,11 @@ void main() {
         root1.dispose();
 
         // Session 2: cold boot restores activeStudioThemeId into both VM and StudioThemeController
-        final root2 = StudioCompositionRoot.create(platformFileGateway: gateway);
+        final root2 = StudioCompositionRoot.create(
+          platformFileGateway: gateway,
+          rootDirectoryProvider: () async => tempDir,
+          disablePlatformPlugins: true,
+        );
         final vm2 = root2.createTunerViewModel(seedDefaults: false);
         await vm2.isInitialized;
 
