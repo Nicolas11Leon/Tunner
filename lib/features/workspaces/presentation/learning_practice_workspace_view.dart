@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../../core/design_system/studio_design_system.dart';
 import '../../tuner_viewmodel.dart';
+import 'tuner_state_selector.dart';
 import '../../tuner/presentation/strobe_tuner_widget.dart';
 import '../../tuner/presentation/tuner_acoustic_telemetry.dart';
 import '../../pedagogy_profiles/presentation/learner_profile_selector_modal.dart';
@@ -12,6 +13,49 @@ import '../../practice_recorder/presentation/practice_recorder_dock.dart';
 import '../../practice_recorder/presentation/spectral_comparator_modal.dart';
 import '../../guided_lessons/presentation/guided_lessons_modal.dart';
 import '../../vocal_autotune/presentation/vocal_autotune_modal.dart';
+
+/// Estado del ViewModel que consume [LearningPracticeWorkspaceView].
+/// Los campos tienen igualdad estructural; `activeLessonTitle` y
+/// `practiceEvaluationsCount` sustituyen a objetos/colecciones mutables.
+typedef LearningPracticeViewState = ({
+  bool isRecording,
+  Object learnerProfile,
+  double centsTolerance,
+  Object activeInstrument,
+  bool hasTransposition,
+  bool isMetronomeActive,
+  bool isPracticeMode,
+  bool isSmartWaitEnabled,
+  bool isAutoTuneActive,
+  bool isDronePlaying,
+  Object droneConfig,
+  int bpm,
+  bool hasActiveGuidedLesson,
+  String? activeLessonTitle,
+  int practiceEvaluationsCount,
+  Object? lastPedagogicalDiagnostic,
+  Object workspaceConfiguration,
+});
+
+LearningPracticeViewState selectLearningPracticeState(TunerViewModel vm) => (
+  isRecording: vm.isRecording,
+  learnerProfile: vm.learnerProfile,
+  centsTolerance: vm.centsTolerance,
+  activeInstrument: vm.activeInstrument,
+  hasTransposition: vm.hasTransposition,
+  isMetronomeActive: vm.isMetronomeActive,
+  isPracticeMode: vm.isPracticeMode,
+  isSmartWaitEnabled: vm.isSmartWaitEnabled,
+  isAutoTuneActive: vm.isAutoTuneActive,
+  isDronePlaying: vm.isDronePlaying,
+  droneConfig: vm.droneConfig,
+  bpm: vm.bpm,
+  hasActiveGuidedLesson: vm.hasActiveGuidedLesson,
+  activeLessonTitle: vm.activeLessonProgress?.lesson.title,
+  practiceEvaluationsCount: vm.practiceEvaluationsCount,
+  lastPedagogicalDiagnostic: vm.lastPedagogicalDiagnostic,
+  workspaceConfiguration: vm.workspaceConfiguration,
+);
 
 /// Vista especializada para el Modo 1: Práctica & Aprendizaje.
 /// Enfocada 100% en el instrumentista/estudiante: afinador estroboscópico,
@@ -30,6 +74,14 @@ class LearningPracticeWorkspaceView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    return TunerStateSelector<LearningPracticeViewState>(
+      viewModel: viewModel,
+      selector: selectLearningPracticeState,
+      builder: (context, _) => _buildContent(context),
+    );
+  }
+
+  Widget _buildContent(BuildContext context) {
     final tokens = StudioThemeScope.of(context);
     final isListening = viewModel.isRecording;
 
