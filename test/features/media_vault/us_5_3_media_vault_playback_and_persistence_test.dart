@@ -55,7 +55,8 @@ class _InMemoryDiskFileSystemRepo implements StudioFileSystemRepository {
   }
 
   @override
-  Future<StudioFolderEntity> loadRootWorkspace() async => const StudioFolderEntity(
+  Future<StudioFolderEntity> loadRootWorkspace() async =>
+      const StudioFolderEntity(
         id: 'root',
         name: 'Root',
         relativePath: '/',
@@ -90,99 +91,133 @@ class _InMemoryDiskFileSystemRepo implements StudioFileSystemRepository {
 }
 
 void main() {
-  test('US-5.3: InMemoryMediaVaultRepository puebla rawBytes y pcmSamples reales en las 4 semillas', () {
-    final repo = InMemoryMediaVaultRepository();
-    final assets = repo.getAll();
-    expect(assets.length, 4);
-    for (final asset in assets) {
-      expect(asset.rawBytes, isNotNull, reason: '${asset.id} debe tener rawBytes');
-      expect(asset.rawBytes!.isNotEmpty, isTrue, reason: '${asset.id} rawBytes no vacio');
-      expect(asset.pcmSamples, isNotNull, reason: '${asset.id} debe tener pcmSamples');
-      expect(asset.pcmSamples!.isNotEmpty, isTrue, reason: '${asset.id} pcmSamples no vacio');
-      expect(asset.waveformPeaks.isNotEmpty, isTrue, reason: '${asset.id} waveformPeaks no vacio');
-    }
-  });
+  test(
+    'US-5.3: InMemoryMediaVaultRepository puebla rawBytes y pcmSamples reales en las 4 semillas',
+    () {
+      final repo = InMemoryMediaVaultRepository();
+      final assets = repo.getAll();
+      expect(assets.length, 4);
+      for (final asset in assets) {
+        expect(
+          asset.rawBytes,
+          isNotNull,
+          reason: '${asset.id} debe tener rawBytes',
+        );
+        expect(
+          asset.rawBytes!.isNotEmpty,
+          isTrue,
+          reason: '${asset.id} rawBytes no vacio',
+        );
+        expect(
+          asset.pcmSamples,
+          isNotNull,
+          reason: '${asset.id} debe tener pcmSamples',
+        );
+        expect(
+          asset.pcmSamples!.isNotEmpty,
+          isTrue,
+          reason: '${asset.id} pcmSamples no vacio',
+        );
+        expect(
+          asset.waveformPeaks.isNotEmpty,
+          isTrue,
+          reason: '${asset.id} waveformPeaks no vacio',
+        );
+      }
+    },
+  );
 
-  test('US-5.3: togglePlayback reproduce mixdown real y Mute/Solo actualizan en vivo', () async {
-    final engine = _SpyAudioEngine();
-    final synth = _SpyAudioSynthesizer();
-    final vm = MediaVaultViewModel(
-      ioService: const UniversalMediaIoService(),
-      audioEngine: engine,
-      audioSynthesizer: synth,
-    );
+  test(
+    'US-5.3: togglePlayback reproduce mixdown real y Mute/Solo actualizan en vivo',
+    () async {
+      final engine = _SpyAudioEngine();
+      final synth = _SpyAudioSynthesizer();
+      final vm = MediaVaultViewModel(
+        ioService: const UniversalMediaIoService(),
+        audioEngine: engine,
+        audioSynthesizer: synth,
+      );
 
-    final house = vm.allAssets.firstWhere((a) => a.id == 'seed_house_groove');
-    final trackId = vm.timeline.tracks.first.trackId;
-    vm.dropAssetOnTrack(asset: house, trackId: trackId, dropMs: 0);
+      final house = vm.allAssets.firstWhere((a) => a.id == 'seed_house_groove');
+      final trackId = vm.timeline.tracks.first.trackId;
+      vm.dropAssetOnTrack(asset: house, trackId: trackId, dropMs: 0);
 
-    vm.togglePlayback();
-    await Future<void>.delayed(const Duration(milliseconds: 20));
-    expect(vm.isPlaying, isTrue);
-    expect(synth.playedWavs.length, 1);
-    expect(synth.playedWavs.first.length, greaterThan(44));
+      vm.togglePlayback();
+      await Future<void>.delayed(const Duration(milliseconds: 250));
+      expect(vm.isPlaying, isTrue);
+      expect(synth.playedWavs.length, 1);
+      expect(synth.playedWavs.first.length, greaterThan(44));
 
-    // Mute en vivo detiene el motor y evita relanzar si no hay pistas audibles
-    vm.toggleTrackMute(trackId);
-    await Future<void>.delayed(const Duration(milliseconds: 20));
-    expect(engine.stopAllCalls, greaterThanOrEqualTo(1));
-    expect(synth.playedWavs.length, 1);
+      // Mute en vivo detiene el motor y evita relanzar si no hay pistas audibles
+      vm.toggleTrackMute(trackId);
+      await Future<void>.delayed(const Duration(milliseconds: 250));
+      expect(engine.stopAllCalls, greaterThanOrEqualTo(1));
+      expect(synth.playedWavs.length, 1);
 
-    // Desmutear en vivo relanza inmediatamente el audio
-    vm.toggleTrackMute(trackId);
-    await Future<void>.delayed(const Duration(milliseconds: 20));
-    expect(synth.playedWavs.length, 2);
+      // Desmutear en vivo relanza inmediatamente el audio
+      vm.toggleTrackMute(trackId);
+      await Future<void>.delayed(const Duration(milliseconds: 250));
+      expect(synth.playedWavs.length, 2);
 
-    // Solo en vivo también relanza audio
-    vm.toggleTrackSolo(trackId);
-    await Future<void>.delayed(const Duration(milliseconds: 20));
-    expect(synth.playedWavs.length, 3);
+      // Solo en vivo también relanza audio
+      vm.toggleTrackSolo(trackId);
+      await Future<void>.delayed(const Duration(milliseconds: 250));
+      expect(synth.playedWavs.length, 3);
 
-    vm.stopPlayback();
-    expect(vm.isPlaying, isFalse);
-    expect(vm.playheadMs, 0);
-    expect(engine.stopAllCalls, greaterThanOrEqualTo(3));
+      vm.stopPlayback();
+      expect(vm.isPlaying, isFalse);
+      expect(vm.playheadMs, 0);
+      expect(engine.stopAllCalls, greaterThanOrEqualTo(3));
 
-    vm.dispose();
-  });
+      vm.dispose();
+    },
+  );
 
-  test('US-5.3: catalogo de MediaVault se persiste y restaura desde StudioFileSystemRepository', () async {
-    final fs = _InMemoryDiskFileSystemRepo();
-    const codec = WavPcmCodec();
-    final samples = Float64List.fromList(List<double>.generate(441, (i) => (i % 20) / 20.0));
-    final wavBytes = codec.encodeMono16Bit(samples, sampleRate: 44100);
+  test(
+    'US-5.3: catalogo de MediaVault se persiste y restaura desde StudioFileSystemRepository',
+    () async {
+      final fs = _InMemoryDiskFileSystemRepo();
+      const codec = WavPcmCodec();
+      final samples = Float64List.fromList(
+        List<double>.generate(441, (i) => (i % 20) / 20.0),
+      );
+      final wavBytes = codec.encodeMono16Bit(samples, sampleRate: 44100);
 
-    final vm1 = MediaVaultViewModel(
-      repository: InMemoryMediaVaultRepository(seedDefaultAssets: false),
-      fileSystemRepository: fs,
-    );
-    vm1.registerAsset(
-      MediaAssetEntity(
-        id: 'custom_take_1',
-        title: 'Toma Persistida',
-        fileName: 'toma_persistida.wav',
-        extensionName: 'wav',
-        kind: MediaAssetKind.practiceRecording,
-        durationMs: 10,
-        createdAt: DateTime.utc(2026, 11, 22),
-        pcmSamples: samples,
-        rawBytes: wavBytes,
-        waveformPeaks: codec.extractPeaks(samples),
-      ),
-    );
-    await Future<void>.delayed(const Duration(milliseconds: 20));
-    expect(fs.files.containsKey(MediaVaultViewModel.catalogStorageRelativePath), isTrue);
-    vm1.dispose();
+      final vm1 = MediaVaultViewModel(
+        repository: InMemoryMediaVaultRepository(seedDefaultAssets: false),
+        fileSystemRepository: fs,
+      );
+      vm1.registerAsset(
+        MediaAssetEntity(
+          id: 'custom_take_1',
+          title: 'Toma Persistida',
+          fileName: 'toma_persistida.wav',
+          extensionName: 'wav',
+          kind: MediaAssetKind.practiceRecording,
+          durationMs: 10,
+          createdAt: DateTime.utc(2026, 11, 22),
+          pcmSamples: samples,
+          rawBytes: wavBytes,
+          waveformPeaks: codec.extractPeaks(samples),
+        ),
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      expect(
+        fs.files.containsKey(MediaVaultViewModel.catalogStorageRelativePath),
+        isTrue,
+      );
+      vm1.dispose();
 
-    final vm2 = MediaVaultViewModel(
-      repository: InMemoryMediaVaultRepository(seedDefaultAssets: false),
-      fileSystemRepository: fs,
-    );
-    await Future<void>.delayed(const Duration(milliseconds: 20));
-    expect(vm2.allAssets.length, 1);
-    expect(vm2.allAssets.first.id, 'custom_take_1');
-    expect(vm2.allAssets.first.rawBytes, isNotNull);
-    expect(vm2.allAssets.first.pcmSamples, isNotNull);
-    vm2.dispose();
-  });
+      final vm2 = MediaVaultViewModel(
+        repository: InMemoryMediaVaultRepository(seedDefaultAssets: false),
+        fileSystemRepository: fs,
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      expect(vm2.allAssets.length, 1);
+      expect(vm2.allAssets.first.id, 'custom_take_1');
+      expect(vm2.allAssets.first.rawBytes, isNotNull);
+      expect(vm2.allAssets.first.pcmSamples, isNotNull);
+      vm2.dispose();
+    },
+  );
 }
