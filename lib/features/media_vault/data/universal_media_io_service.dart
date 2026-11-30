@@ -1,5 +1,4 @@
 import 'dart:convert';
-import 'dart:math' as math;
 import 'dart:typed_data';
 
 import '../../../core/audio/domain/i_audio_transcoder_port.dart';
@@ -17,6 +16,7 @@ import '../domain/media_asset_entity.dart';
 import '../domain/media_synergy_target.dart';
 import '../domain/timeline_project_entity.dart';
 import '../domain/wav_pcm_codec.dart';
+import 'timeline_mixdown_isolate_helper.dart';
 
 /// Unified 100% offline Import/Export orchestrator for the Multimedia Vault.
 /// Supports WAV PCM, MIDI, MusicXML, MXL, ABC, PDF, CUE sheets, and
@@ -38,10 +38,10 @@ class UniversalMediaIoService implements IMediaIoService {
         const UniversalScoreImporterService(),
     IAudioTranscoderPort audioTranscoder = const NoOpAudioTranscoderPort(),
     IStudioLogger logger = StudioStderrLogger.instance,
-  })  : _wavCodec = wavCodec,
-        _scoreImporter = scoreImporter,
-        _audioTranscoder = audioTranscoder,
-        _logger = logger;
+  }) : _wavCodec = wavCodec,
+       _scoreImporter = scoreImporter,
+       _audioTranscoder = audioTranscoder,
+       _logger = logger;
 
   @override
   Future<MediaImportResult> importBytes({
@@ -84,7 +84,8 @@ class UniversalMediaIoService implements IMediaIoService {
       if (decoded == null) {
         return const MediaImportResult(
           success: false,
-          message: 'Encabezado WAV invalido o formato PCM no soportado (requiere PCM 16-bit).',
+          message:
+              'Encabezado WAV invalido o formato PCM no soportado (requiere PCM 16-bit).',
         );
       }
       final peaks = _wavCodec.extractPeaks(decoded.monoSamples);
@@ -120,7 +121,8 @@ class UniversalMediaIoService implements IMediaIoService {
       return MediaImportResult(
         success: true,
         importedAssets: <MediaAssetEntity>[asset],
-        message: 'Audio ${ext.toUpperCase()} importado (${decoded.durationMs} ms).',
+        message:
+            'Audio ${ext.toUpperCase()} importado (${decoded.durationMs} ms).',
       );
     }
 
@@ -189,7 +191,8 @@ class UniversalMediaIoService implements IMediaIoService {
 
     return MediaImportResult(
       success: false,
-      message: 'Formato ".$ext" no soportado. Usa WAV, MIDI, MusicXML, MXL, ABC, PDF o JSON.',
+      message:
+          'Formato ".$ext" no soportado. Usa WAV, MIDI, MusicXML, MXL, ABC, PDF o JSON.',
     );
   }
 
@@ -207,7 +210,12 @@ class UniversalMediaIoService implements IMediaIoService {
 
     switch (format) {
       case MediaExportFormat.wavMixdown:
-        return _exportWavMixdown(project, assetsById, '$baseName.wav');
+        return TimelineMixdownIsolateHelper.renderWavMixdownAsync(
+          project: project,
+          assetsById: assetsById,
+          fileName: '$baseName.wav',
+          sampleRate: defaultExportSampleRate,
+        );
       case MediaExportFormat.cueSheet:
         return _exportCueSheet(project, assetsById, '$baseName.cue');
       case MediaExportFormat.tunnerBundleJson:
@@ -219,78 +227,6 @@ class UniversalMediaIoService implements IMediaIoService {
       case MediaExportFormat.abcNotation:
         return _exportAbc(project, assetsById, '$baseName.abc');
     }
-  }
-
-  MediaExportResult _exportWavMixdown(
-    TimelineProjectEntity project,
-    Map<String, MediaAssetEntity> assetsById,
-    String fileName,
-  ) {
-    if (project.isEmpty) {
-      return MediaExportResult(
-        success: false,
-        fileName: fileName,
-        bytes: Uint8List(0),
-        message: 'La linea de tiempo esta vacia. Arrastra al menos un clip.',
-      );
-    }
-
-    final totalMs = math.max(1000, project.totalDurationMs);
-    final totalSamples =
-        ((totalMs / 1000.0) * defaultExportSampleRate).ceil();
-    final mixBuffer = Float64List(totalSamples);
-
-    for (final track in project.tracks) {
-      if (!project.isTrackAudible(track)) {
-        continue;
-      }
-      for (final clip in track.clips) {
-        final asset = assetsById[clip.assetId];
-        final startSample =
-            ((clip.startMs / 1000.0) * defaultExportSampleRate).round();
-        final clipGain = (track.volume * clip.gain).clamp(0.0, 1.5);
-
-        if (asset?.pcmSamples != null && asset!.pcmSamples!.isNotEmpty) {
-          final src = asset.pcmSamples!;
-          final maxLen = math.min(src.length, totalSamples - startSample);
-          for (int i = 0; i < maxLen; i++) {
-            final dstIdx = startSample + i;
-            if (dstIdx >= 0 && dstIdx < mixBuffer.length) {
-              mixBuffer[dstIdx] += src[i] * clipGain;
-            }
-          }
-        } else {
-          // Synthesize a soft 440 Hz marker click at clip start for non-PCM score/MIDI clips
-          final clickLen = math.min(
-            (0.05 * defaultExportSampleRate).round(),
-            totalSamples - startSample,
-          );
-          for (int i = 0; i < clickLen; i++) {
-            final env = 1.0 - (i / math.max(1, clickLen));
-            final s = math.sin(2.0 * math.pi * 440.0 * (i / defaultExportSampleRate));
-            mixBuffer[startSample + i] += s * env * 0.25 * clipGain;
-          }
-        }
-      }
-    }
-
-    // Soft-clip limiter to avoid digital clipping on summed tracks
-    for (int i = 0; i < mixBuffer.length; i++) {
-      if (mixBuffer[i].abs() > 1.0) {
-        mixBuffer[i] = mixBuffer[i] > 0 ? 1.0 : -1.0;
-      }
-    }
-
-    final wavBytes = _wavCodec.encodeMono16Bit(
-      mixBuffer,
-      sampleRate: defaultExportSampleRate,
-    );
-    return MediaExportResult(
-      success: true,
-      fileName: fileName,
-      bytes: wavBytes,
-      message: 'Mixdown WAV exportado (${(wavBytes.length / 1024).toStringAsFixed(1)} KB).',
-    );
   }
 
   MediaExportResult _exportCueSheet(
@@ -311,7 +247,8 @@ class UniversalMediaIoService implements IMediaIoService {
         success: false,
         fileName: fileName,
         bytes: Uint8List(0),
-        message: 'No hay clips en la linea de tiempo para generar el archivo CUE.',
+        message:
+            'No hay clips en la linea de tiempo para generar el archivo CUE.',
       );
     }
 
@@ -393,9 +330,22 @@ class UniversalMediaIoService implements IMediaIoService {
 
         // Si el clip es de audio o no tiene partitura parseable, generar nota musical
         // acorde a su clave Camelot y duracion en el timeline.
-        final camelot = DjHarmonicCamelotEngine.findByCode(asset?.camelotKey ?? '8A');
+        final camelot = DjHarmonicCamelotEngine.findByCode(
+          asset?.camelotKey ?? '8A',
+        );
         const noteNames = <String>[
-          'C4', 'C#4', 'D4', 'Eb4', 'E4', 'F4', 'F#4', 'G4', 'Ab4', 'A4', 'Bb4', 'B4',
+          'C4',
+          'C#4',
+          'D4',
+          'Eb4',
+          'E4',
+          'F4',
+          'F#4',
+          'G4',
+          'Ab4',
+          'A4',
+          'Bb4',
+          'B4',
         ];
         final noteName = noteNames[camelot.rootPitchClass % noteNames.length];
         extractedMeasures.add(
@@ -454,7 +404,8 @@ class UniversalMediaIoService implements IMediaIoService {
       success: true,
       fileName: fileName,
       bytes: midiBytes,
-      message: 'Archivo MIDI SMF exportado (${score.totalMeasures} compases, ${project.masterBpm.toStringAsFixed(0)} BPM).',
+      message:
+          'Archivo MIDI SMF exportado (${score.totalMeasures} compases, ${project.masterBpm.toStringAsFixed(0)} BPM).',
     );
   }
 
@@ -472,7 +423,8 @@ class UniversalMediaIoService implements IMediaIoService {
       success: true,
       fileName: fileName,
       bytes: Uint8List.fromList(utf8.encode(xml)),
-      message: 'Partitura MusicXML exportada (${score.totalMeasures} compases).',
+      message:
+          'Partitura MusicXML exportada (${score.totalMeasures} compases).',
     );
   }
 

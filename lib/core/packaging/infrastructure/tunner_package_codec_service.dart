@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:isolate';
 import 'dart:typed_data';
 import 'package:archive/archive.dart';
 import 'package:crypto/crypto.dart';
@@ -361,6 +362,32 @@ class TunnerPackageCodecService implements ITunnerPackageCodec {
       synthPresetJson: synthPresetJson,
       djSessionJson: djSessionJson,
       audioFiles: audioFiles,
+    );
+  }
+
+  static Future<TunnerProjectPackageEntity> _decodePackageInIsolate(
+    Uint8List packageBytes,
+    int maxAllowedDecompressedBytes,
+    bool verifyHashes,
+  ) {
+    return Isolate.run(() {
+      final codec = TunnerPackageCodecService(
+        maxAllowedDecompressedBytes: maxAllowedDecompressedBytes,
+      );
+      return codec.decodePackage(packageBytes, verifyHashes: verifyHashes);
+    });
+  }
+
+  /// Decodifica y verifica la integridad SHA-256 de un flujo binario `.tunner`
+  /// (incluyendo paquetes pesados de hasta 250 MB) en un Isolate secundario.
+  Future<TunnerProjectPackageEntity> decodePackageAsync(
+    Uint8List packageBytes, {
+    bool verifyHashes = true,
+  }) {
+    return _decodePackageInIsolate(
+      packageBytes,
+      maxAllowedDecompressedBytes,
+      verifyHashes,
     );
   }
 

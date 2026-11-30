@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:isolate';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -11,8 +12,17 @@ import 'spectral_comparator_painter.dart';
 /// Modal interactivo de conservatorio para la comparación espectral y de afinación entre tomas.
 class SpectralComparatorModal extends StatefulWidget {
   final TunerViewModel viewModel;
+  final Future<SpectralComparisonResult> Function(
+    PracticeTakeEntity takeA,
+    PracticeTakeEntity takeB,
+  )?
+  compareTakesAsync;
 
-  const SpectralComparatorModal({super.key, required this.viewModel});
+  const SpectralComparatorModal({
+    super.key,
+    required this.viewModel,
+    this.compareTakesAsync,
+  });
 
   static Future<void> show(BuildContext context, TunerViewModel viewModel) {
     final tokens = StudioThemeScope.of(context);
@@ -33,7 +43,13 @@ class SpectralComparatorModal extends StatefulWidget {
 }
 
 class _SpectralComparatorModalState extends State<SpectralComparatorModal> {
-  static const _comparatorService = SpectralComparatorService();
+  final Map<String, SpectralComparisonResult> _comparisonCache =
+      <String, SpectralComparisonResult>{};
+  SpectralComparisonResult _currentComparison = SpectralComparisonResult.empty;
+  String? _activePairKey;
+  String? _inFlightPairKey;
+  int _comparisonGeneration = 0;
+
   String? _selectedTakeAId;
   String? _selectedTakeBId;
   String? _auditioningTakeId;
@@ -44,6 +60,112 @@ class _SpectralComparatorModalState extends State<SpectralComparatorModal> {
     final session = widget.viewModel.multiTrackSession;
     _selectedTakeAId = session.selectedTakeAId ?? session.takeA?.id;
     _selectedTakeBId = session.selectedTakeBId ?? session.takeB?.id;
+    widget.viewModel.addListener(_onViewModelChanged);
+    _scheduleComparisonIfNeeded(fromInitState: true);
+  }
+
+  @override
+  void didUpdateWidget(covariant SpectralComparatorModal oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.viewModel != widget.viewModel) {
+      oldWidget.viewModel.removeListener(_onViewModelChanged);
+      widget.viewModel.addListener(_onViewModelChanged);
+      _scheduleComparisonIfNeeded();
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.viewModel.removeListener(_onViewModelChanged);
+    super.dispose();
+  }
+
+  void _onViewModelChanged() {
+    _scheduleComparisonIfNeeded();
+  }
+
+  static String _pairCacheKey(
+    PracticeTakeEntity takeA,
+    PracticeTakeEntity takeB,
+  ) {
+    return '${takeA.id}:${takeA.pitchTrack.length}:${takeA.spectralTrack.length}:${takeA.duration.inMilliseconds}'
+        '|${takeB.id}:${takeB.pitchTrack.length}:${takeB.spectralTrack.length}:${takeB.duration.inMilliseconds}';
+  }
+
+  static Future<SpectralComparisonResult> _runComparisonInIsolate(
+    PracticeTakeEntity takeA,
+    PracticeTakeEntity takeB,
+  ) {
+    return Isolate.run(
+      () => const SpectralComparatorService().compareTakes(takeA, takeB),
+    );
+  }
+
+  void _scheduleComparisonIfNeeded({bool fromInitState = false}) {
+    final session = widget.viewModel.multiTrackSession;
+    final takeA = _getTake(_selectedTakeAId) ?? session.takeA;
+    final takeB = _getTake(_selectedTakeBId) ?? session.takeB;
+
+    if (takeA == null || takeB == null) {
+      if (_activePairKey != null ||
+          _currentComparison != SpectralComparisonResult.empty) {
+        _activePairKey = null;
+        _inFlightPairKey = null;
+        if (fromInitState) {
+          _currentComparison = SpectralComparisonResult.empty;
+        } else if (mounted) {
+          setState(() {
+            _currentComparison = SpectralComparisonResult.empty;
+          });
+        }
+      }
+      return;
+    }
+
+    final pairKey = _pairCacheKey(takeA, takeB);
+    final cached = _comparisonCache[pairKey];
+    if (cached != null) {
+      if (_activePairKey != pairKey || _currentComparison != cached) {
+        _activePairKey = pairKey;
+        if (fromInitState) {
+          _currentComparison = cached;
+        } else if (mounted) {
+          setState(() {
+            _currentComparison = cached;
+          });
+        }
+      }
+      return;
+    }
+
+    if (_inFlightPairKey == pairKey) {
+      return;
+    }
+
+    _inFlightPairKey = pairKey;
+    final generation = ++_comparisonGeneration;
+    unawaited(_computeAndCacheComparison(takeA, takeB, pairKey, generation));
+  }
+
+  Future<void> _computeAndCacheComparison(
+    PracticeTakeEntity takeA,
+    PracticeTakeEntity takeB,
+    String pairKey,
+    int generation,
+  ) async {
+    final runner = widget.compareTakesAsync ?? _runComparisonInIsolate;
+    final result = await runner(takeA, takeB);
+    _comparisonCache[pairKey] = result;
+    if (_inFlightPairKey == pairKey) {
+      _inFlightPairKey = null;
+    }
+    if (!mounted || generation != _comparisonGeneration) {
+      return;
+    }
+    setState(() {
+      _activePairKey = pairKey;
+      _currentComparison = result;
+    });
   }
 
   PracticeTakeEntity? _getTake(String? id) {
@@ -69,7 +191,8 @@ class _SpectralComparatorModalState extends State<SpectralComparatorModal> {
 
         final SpectralComparisonResult comparison =
             (takeA != null && takeB != null)
-            ? _comparatorService.compareTakes(takeA, takeB)
+            ? (_comparisonCache[_pairCacheKey(takeA, takeB)] ??
+                  _currentComparison)
             : SpectralComparisonResult.empty;
 
         final maxComparisonMs = (takeA != null && takeB != null)
@@ -209,6 +332,7 @@ class _SpectralComparatorModalState extends State<SpectralComparatorModal> {
                                       widget.viewModel.selectComparisonTakes(
                                         takeAId: newId,
                                       );
+                                      _scheduleComparisonIfNeeded();
                                     }
                                   },
                                 ),
@@ -267,6 +391,7 @@ class _SpectralComparatorModalState extends State<SpectralComparatorModal> {
                                       widget.viewModel.selectComparisonTakes(
                                         takeBId: newId,
                                       );
+                                      _scheduleComparisonIfNeeded();
                                     }
                                   },
                                 ),
