@@ -6,17 +6,83 @@ import '../../logging/domain/i_studio_logger.dart';
 import '../domain/i_platform_file_gateway.dart';
 
 /// Implementación concreta de infraestructura para selector nativo de archivos,
-/// exploración local didáctica y rutas de documentos.
+/// exploración local didáctica y rutas de documentos, con topes previos de lectura
+/// verificados mediante `stat()` según categoría/extensión.
 class PlatformFileGateway
     implements IPlatformFileGateway, IStudioDiskBrowserGateway {
+  /// Tope por defecto para archivos de texto, notación y configuración (16 MB).
+  static const int defaultMaxTextReadBytes = 16 * 1024 * 1024;
+
+  /// Tope por defecto para documentos PDF, bancos SF2 y proyectos `.tunner` (64 MB).
+  static const int defaultMaxDocumentOrProjectReadBytes = 64 * 1024 * 1024;
+
+  /// Tope por defecto para pistas y streams de audio (256 MB).
+  static const int defaultMaxAudioReadBytes = 256 * 1024 * 1024;
+
+  static const Set<String> _textExtensions = {
+    'xml',
+    'musicxml',
+    'abc',
+    'json',
+    'dsl',
+    'tdsl',
+    'tunnerdsl',
+    'txt',
+    'md',
+    'midi',
+    'mid',
+    'kar',
+    'csv',
+    'yaml',
+    'yml',
+    'ly',
+  };
+
+  static const Set<String> _audioExtensions = {
+    'wav',
+    'mp3',
+    'flac',
+    'ogg',
+    'aac',
+    'm4a',
+    'aiff',
+    'aif',
+    'opus',
+    'wma',
+    'pcm',
+  };
+
   final IStudioLogger _logger;
+  final int maxTextReadBytes;
+  final int maxDocumentOrProjectReadBytes;
+  final int maxAudioReadBytes;
 
   const PlatformFileGateway({
     IStudioLogger logger = const NoOpStudioLogger(),
+    this.maxTextReadBytes = defaultMaxTextReadBytes,
+    this.maxDocumentOrProjectReadBytes = defaultMaxDocumentOrProjectReadBytes,
+    this.maxAudioReadBytes = defaultMaxAudioReadBytes,
   }) : _logger = logger;
 
+  /// Determina el tope máximo de lectura permitido en bytes según la extensión de [filePath].
+  int maxAllowedReadBytesForPath(String filePath) {
+    final normalized = filePath.replaceAll('\\', '/');
+    final fileName = normalized.split('/').last;
+    final dotIdx = fileName.lastIndexOf('.');
+    final ext = dotIdx >= 0 ? fileName.substring(dotIdx + 1).toLowerCase() : '';
+    if (_textExtensions.contains(ext)) {
+      return maxTextReadBytes;
+    }
+    if (_audioExtensions.contains(ext)) {
+      return maxAudioReadBytes;
+    }
+    return maxDocumentOrProjectReadBytes;
+  }
+
   @override
-  Future<PlatformPickedFile?> pickFile({List<String>? allowedExtensions}) async {
+  Future<PlatformPickedFile?> pickFile({
+    List<String>? allowedExtensions,
+  }) async {
     final lowerExts = allowedExtensions
         ?.map((e) => e.trim().toLowerCase())
         .where((e) => e.isNotEmpty)
@@ -37,9 +103,9 @@ class PlatformFileGateway
       useCustomFilter = lowerExts.length <= 1;
       effectiveExts = useCustomFilter
           ? lowerExts
-              .expand((e) => <String>[e.toLowerCase(), e.toUpperCase()])
-              .toSet()
-              .toList()
+                .expand((e) => <String>[e.toLowerCase(), e.toUpperCase()])
+                .toSet()
+                .toList()
           : null;
     } else {
       useCustomFilter = true;
@@ -53,12 +119,43 @@ class PlatformFileGateway
 
     if (files.isEmpty) return null;
     final picked = files.first;
-    var bytes = await picked.readAsBytes();
-    if (bytes.isEmpty && picked.path != null && picked.path!.isNotEmpty) {
-      final file = File(picked.path!);
-      if (await file.exists()) {
-        bytes = await file.readAsBytes();
+    final targetNameOrPath = (picked.path != null && picked.path!.isNotEmpty)
+        ? picked.path!
+        : picked.name;
+    final maxBytes = maxAllowedReadBytesForPath(targetNameOrPath);
+    final knownSize = picked.lengthSync();
+    if (knownSize != null && knownSize > maxBytes) {
+      throw FileSystemException(
+        'El archivo seleccionado excede el tope máximo de lectura ($knownSize bytes > $maxBytes bytes)',
+        targetNameOrPath,
+      );
+    }
+
+    if (picked.path != null && picked.path!.isNotEmpty) {
+      final bytes = await readFileBytes(picked.path!);
+      if (bytes != null && bytes.isNotEmpty) {
+        return PlatformPickedFile(
+          name: picked.name,
+          path: picked.path,
+          bytes: bytes,
+        );
       }
+    }
+
+    final asyncSize = knownSize ?? await picked.length();
+    if (asyncSize != null && asyncSize > maxBytes) {
+      throw FileSystemException(
+        'El archivo seleccionado excede el tope máximo de lectura ($asyncSize bytes > $maxBytes bytes)',
+        targetNameOrPath,
+      );
+    }
+
+    final bytes = await picked.readAsBytes();
+    if (bytes.length > maxBytes) {
+      throw FileSystemException(
+        'El archivo seleccionado excede el tope máximo de lectura (${bytes.length} bytes > $maxBytes bytes)',
+        targetNameOrPath,
+      );
     }
     return PlatformPickedFile(
       name: picked.name,
@@ -92,7 +189,8 @@ class PlatformFileGateway
   @override
   Future<List<StudioQuickDirectory>> getQuickDirectories() async {
     final results = <StudioQuickDirectory>[];
-    final home = Platform.environment['HOME'] ?? Platform.environment['USERPROFILE'];
+    final home =
+        Platform.environment['HOME'] ?? Platform.environment['USERPROFILE'];
 
     if (home != null && home.isNotEmpty) {
       final candidates = <(String label, List<String> subdirs, String icon)>[
@@ -105,33 +203,35 @@ class PlatformFileGateway
         for (final sub in subdirs) {
           final dir = Directory('$home${Platform.pathSeparator}$sub');
           if (await dir.exists()) {
-            results.add(StudioQuickDirectory(
-              label: label,
-              path: dir.path,
-              iconKey: icon,
-            ));
+            results.add(
+              StudioQuickDirectory(label: label, path: dir.path, iconKey: icon),
+            );
             break;
           }
         }
       }
       final homeDir = Directory(home);
       if (await homeDir.exists()) {
-        results.add(StudioQuickDirectory(
-          label: 'Inicio',
-          path: homeDir.path,
-          iconKey: 'home',
-        ));
+        results.add(
+          StudioQuickDirectory(
+            label: 'Inicio',
+            path: homeDir.path,
+            iconKey: 'home',
+          ),
+        );
       }
     }
 
     try {
       final appDocs = await getDocumentsDirectoryPath();
       if (appDocs.isNotEmpty && results.every((r) => r.path != appDocs)) {
-        results.add(StudioQuickDirectory(
-          label: 'Estudio',
-          path: appDocs,
-          iconKey: 'studio',
-        ));
+        results.add(
+          StudioQuickDirectory(
+            label: 'Estudio',
+            path: appDocs,
+            iconKey: 'studio',
+          ),
+        );
       }
     } catch (_) {
       // Ignorar si no hay path_provider disponible
@@ -158,11 +258,9 @@ class PlatformFileGateway
       if (name.startsWith('.')) continue;
 
       if (entity is Directory) {
-        entries.add(StudioDiskEntry(
-          name: name,
-          path: entity.path,
-          isDirectory: true,
-        ));
+        entries.add(
+          StudioDiskEntry(name: name, path: entity.path, isDirectory: true),
+        );
       } else if (entity is File) {
         final dotIdx = name.lastIndexOf('.');
         final ext = dotIdx >= 0 ? name.substring(dotIdx + 1).toLowerCase() : '';
@@ -182,13 +280,15 @@ class PlatformFileGateway
             stackTrace: st,
           );
         }
-        entries.add(StudioDiskEntry(
-          name: name,
-          path: entity.path,
-          isDirectory: false,
-          sizeBytes: size,
-          extensionName: ext,
-        ));
+        entries.add(
+          StudioDiskEntry(
+            name: name,
+            path: entity.path,
+            isDirectory: false,
+            sizeBytes: size,
+            extensionName: ext,
+          ),
+        );
       }
     }
 
@@ -201,10 +301,38 @@ class PlatformFileGateway
     return entries;
   }
 
+  Future<File?> _statAndValidateFileForRead(String filePath) async {
+    final file = File(filePath);
+    final stat = await file.stat();
+    if (stat.type == FileSystemEntityType.notFound) return null;
+    if (stat.type != FileSystemEntityType.file) {
+      throw FileSystemException(
+        'La ruta no corresponde a un archivo regular',
+        filePath,
+      );
+    }
+    final maxBytes = maxAllowedReadBytesForPath(filePath);
+    if (stat.size > maxBytes) {
+      throw FileSystemException(
+        'El archivo excede el tope máximo de lectura permitido '
+        '(${stat.size} bytes > $maxBytes bytes)',
+        filePath,
+      );
+    }
+    return file;
+  }
+
   @override
   Future<Uint8List?> readFileBytes(String filePath) async {
-    final file = File(filePath);
-    if (!await file.exists()) return null;
+    final file = await _statAndValidateFileForRead(filePath);
+    if (file == null) return null;
     return file.readAsBytes();
+  }
+
+  /// Lee un archivo de texto tras validar con `stat()` que no supera el tope de su categoría.
+  Future<String?> readFileString(String filePath) async {
+    final file = await _statAndValidateFileForRead(filePath);
+    if (file == null) return null;
+    return file.readAsString();
   }
 }

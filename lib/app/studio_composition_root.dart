@@ -18,6 +18,7 @@ import '../core/design_system/data/studio_theme_catalog_service.dart';
 import '../core/design_system/studio_theme_provider.dart';
 import '../core/file_system/data/local_disk_studio_file_system_repository.dart';
 import '../core/file_system/data/platform_file_gateway.dart';
+import '../core/file_system/data/posix_file_gateway.dart';
 import '../core/file_system/data/studio_workspace_file_system_service.dart';
 import '../core/file_system/domain/i_platform_file_gateway.dart';
 import '../core/file_system/domain/studio_file_system_repository.dart';
@@ -61,6 +62,7 @@ class StudioCompositionRoot {
   final StudioPatchbayRoutingService patchbayService;
   final StudioThemeController themeController;
   final StudioThemeCatalogService themeCatalogService;
+  final LocalProjectStorageRepository projectStorageRepository;
   final bool _ownsThemeCatalogService;
   final bool _disablePlatformPlugins;
   bool _isDisposed = false;
@@ -79,10 +81,26 @@ class StudioCompositionRoot {
     required this.patchbayService,
     required this.themeController,
     required this.themeCatalogService,
+    required this.projectStorageRepository,
     required bool ownsThemeCatalogService,
     required bool disablePlatformPlugins,
-  })  : _ownsThemeCatalogService = ownsThemeCatalogService,
-        _disablePlatformPlugins = disablePlatformPlugins;
+  }) : _ownsThemeCatalogService = ownsThemeCatalogService,
+       _disablePlatformPlugins = disablePlatformPlugins;
+
+  static String _resolveDefaultProjectBasePath() {
+    final envRoot = Platform.environment['TUNNER_WORKSPACE_ROOT']?.trim();
+    if (envRoot != null && envRoot.isNotEmpty) {
+      return envRoot;
+    }
+    final home =
+        (Platform.environment['HOME'] ?? Platform.environment['USERPROFILE'])
+            ?.trim();
+    if (home != null && home.isNotEmpty) {
+      final sep = Platform.pathSeparator;
+      return '$home${sep}Documents${sep}TunnerProjects';
+    }
+    return '${Directory.systemTemp.path}${Platform.pathSeparator}TunnerProjects';
+  }
 
   /// Construye un grafo completo de dependencias aislado y determinista.
   factory StudioCompositionRoot.create({
@@ -95,18 +113,25 @@ class StudioCompositionRoot {
     bool disablePlatformPlugins = false,
     bool isolatedServices = true,
   }) {
-    final fileGateway = platformFileGateway ??
+    final fileGateway =
+        platformFileGateway ??
         const PlatformFileGateway(logger: StudioDebugLogger.instance);
     final Future<Directory> Function()? effectiveRootDirProvider =
         rootDirectoryProvider ??
-            (workspaceRootOverride != null ? () async => workspaceRootOverride : null);
+        (workspaceRootOverride != null
+            ? () async => workspaceRootOverride
+            : null);
     final dspBridge = NativeDspFfiBridge();
     final dspChain = StudioMasterDspChain(bridge: dspBridge);
-    final IStudioAudioEngine outEngine = audioEngine ??
+    final IStudioAudioEngine outEngine =
+        audioEngine ??
         (disablePlatformPlugins
             ? MemoryStudioAudioEngine()
-            : (isolatedServices ? StudioAudioEngine.isolated() : StudioAudioEngine()));
-    final IStudioAudioInputEngine inEngine = audioInputEngine ??
+            : (isolatedServices
+                  ? StudioAudioEngine.isolated()
+                  : StudioAudioEngine()));
+    final IStudioAudioInputEngine inEngine =
+        audioInputEngine ??
         (disablePlatformPlugins
             ? MemoryStudioAudioInputEngine()
             : StudioAudioInputEngine());
@@ -122,14 +147,17 @@ class StudioCompositionRoot {
       disablePlatformPlugin: disablePlatformPlugins,
     );
     final clockService = StudioMasterClockService(initialBpm: 120.0);
-    final diskRepo = fileSystemRepository ??
+    final diskRepo =
+        fileSystemRepository ??
         LocalDiskStudioFileSystemRepository(
           customRootPath: workspaceRootOverride?.path,
           rootDirectoryProvider: rootDirectoryProvider,
           seedProvider: const StudioWorkspaceSeedProvider(),
         );
     final fsService = isolatedServices
-        ? StudioWorkspaceFileSystemService.isolated(fileSystemRepository: diskRepo)
+        ? StudioWorkspaceFileSystemService.isolated(
+            fileSystemRepository: diskRepo,
+          )
         : StudioWorkspaceFileSystemService(fileSystemRepository: diskRepo);
     final patchbay = isolatedServices
         ? StudioPatchbayRoutingService.isolated()
@@ -138,6 +166,34 @@ class StudioCompositionRoot {
     final themeCatalog = isolatedServices
         ? StudioThemeCatalogService.isolated(controller: themeCtrl)
         : StudioThemeCatalogService(controller: themeCtrl);
+
+    final String effectiveProjectBaseDir =
+        workspaceRootOverride?.path ??
+        (fileGateway is PosixFileGateway
+            ? fileGateway.rootDirectory.path
+            : _resolveDefaultProjectBasePath());
+    final Future<String> Function()? projectBaseDirProvider;
+    if (workspaceRootOverride != null || fileGateway is PosixFileGateway) {
+      projectBaseDirProvider = null;
+    } else if (effectiveRootDirProvider != null) {
+      projectBaseDirProvider = () async =>
+          (await effectiveRootDirProvider()).path;
+    } else {
+      projectBaseDirProvider = () async {
+        try {
+          final docsPath = await fileGateway.getDocumentsDirectoryPath();
+          if (docsPath.trim().isNotEmpty) return docsPath;
+        } catch (_) {
+          // Fallback determinista al directorio base por defecto
+        }
+        return effectiveProjectBaseDir;
+      };
+    }
+
+    final projectStorage = LocalProjectStorageRepository(
+      baseDirectoryPath: effectiveProjectBaseDir,
+      baseDirectoryProvider: projectBaseDirProvider,
+    );
 
     return StudioCompositionRoot._(
       platformFileGateway: fileGateway,
@@ -153,6 +209,7 @@ class StudioCompositionRoot {
       patchbayService: patchbay,
       themeController: themeCtrl,
       themeCatalogService: themeCatalog,
+      projectStorageRepository: projectStorage,
       ownsThemeCatalogService: isolatedServices,
       disablePlatformPlugins: disablePlatformPlugins,
     );
@@ -167,7 +224,9 @@ class StudioCompositionRoot {
       (s) => s.id.toLowerCase() == normalized,
     );
     if (catalogIndex >= 0) {
-      themeCatalogService.selectSkin(themeCatalogService.availableSkins[catalogIndex].id);
+      themeCatalogService.selectSkin(
+        themeCatalogService.availableSkins[catalogIndex].id,
+      );
     } else {
       themeController.selectById(themeId);
     }
@@ -235,11 +294,13 @@ class StudioCompositionRoot {
   }
 
   /// Crea el ViewModel del Rack Modular con motores centralizados inyectados.
-  ModularRackViewModel createModularRackViewModel({TunerViewModel? tunerViewModel}) {
+  ModularRackViewModel createModularRackViewModel({
+    TunerViewModel? tunerViewModel,
+  }) {
     return ModularRackViewModel(
       audioEngine: audioEngine,
       audioInputEngine: audioInputEngine,
-      storageRepository: LocalProjectStorageRepository(),
+      storageRepository: projectStorageRepository,
       fileGateway: platformFileGateway,
       tunerViewModel: tunerViewModel,
     );
