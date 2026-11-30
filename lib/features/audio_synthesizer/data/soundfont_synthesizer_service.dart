@@ -1,6 +1,6 @@
-import 'dart:isolate';
 import 'dart:math' as math;
 import 'dart:typed_data';
+import '../../../core/concurrency/infrastructure/isolate_heavy_compute_runner.dart';
 import '../domain/pcm_wav_synthesizer.dart';
 import '../domain/sf2/sf2_models.dart';
 import '../domain/sf2/sf2_parser.dart';
@@ -32,6 +32,7 @@ class SoundFontSynthesizerService implements ISoundFontSynthesizerService {
 
   /// Cambia el banco activo parseando un archivo `.sf2` externo.
   @override
+  @Deprecated('Bloquea el hilo llamador; usar loadSoundFontFromBytesAsync.')
   void loadSoundFontFromBytes(Uint8List sf2Bytes) {
     try {
       final parsed = _parser.parse(sf2Bytes);
@@ -44,10 +45,17 @@ class SoundFontSynthesizerService implements ISoundFontSynthesizerService {
   }
 
   static Future<Sf2SoundFont> _parseSoundFontInIsolate(Uint8List sf2Bytes) {
-    return Isolate.run(() => const Sf2Parser().parse(sf2Bytes));
+    return runInBackground(() => const Sf2Parser().parse(sf2Bytes));
   }
 
-  /// Cambia el banco activo parseando un archivo `.sf2` externo fuera del hilo UI mediante [Isolate.run].
+  /// Cambia el banco activo parseando un archivo `.sf2` externo fuera del hilo UI.
+  ///
+  /// El parseo corre en un Isolate secundario (`runInBackground`; en
+  /// Flutter web se ejecuta en el mismo hilo). Los bytes de entrada se copian
+  /// al Isolate: el pico transitorio es 2x el tamano del `.sf2` (ver
+  /// `DOC-PERF-2026-107`, seccion 4.4). Si el parseo falla, el banco activo se
+  /// conserva intacto.
+  @override
   Future<void> loadSoundFontFromBytesAsync(Uint8List sf2Bytes) async {
     final parsed = await _parseSoundFontInIsolate(sf2Bytes);
     _activeSoundFont = parsed;

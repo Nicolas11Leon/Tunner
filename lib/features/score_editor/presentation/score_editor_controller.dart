@@ -1,7 +1,7 @@
 import 'dart:async';
-import 'dart:isolate';
 import 'dart:typed_data';
 
+import '../../../core/concurrency/domain/i_heavy_compute_runner.dart';
 import '../../../core/logging/domain/i_studio_logger.dart';
 import '../../acoustic_lab/domain/harmonic_series_analyzer.dart';
 import '../../practice_evaluator/domain/note_evaluation_entity.dart';
@@ -15,7 +15,6 @@ import '../../metronome/domain/tap_tempo_result.dart';
 import '../../mixer/domain/mixer_track_entity.dart';
 import '../../pedagogy_report/domain/pedagogical_report_models.dart';
 import '../../pedagogy_report/domain/pedagogical_report_pdf_generator.dart';
-import '../../pedagogy_report/presentation/pedagogical_report_pdf_isolate_helper.dart';
 import '../../practice_evaluator/domain/practice_report_entity.dart';
 import '../../practice_recorder/domain/multitrack_session_entity.dart';
 import '../../practice_recorder/domain/practice_recording_entity.dart';
@@ -61,6 +60,7 @@ class ScoreEditorController {
   bool _isPolyphonicTranscriptionActive = false;
   ExportBundleResult? _lastExportBundle;
   bool _isExportingStems = false;
+  final IHeavyComputeRunner _heavyComputeRunner;
 
   ScoreEditorController({
     required IAudioSynthesizerService audioSynthesizer,
@@ -69,7 +69,9 @@ class ScoreEditorController {
     required IStemExportPersistenceService exportPersistenceService,
     required IStudioLogger logger,
     required void Function() onNotify,
-  }) : _audioSynthesizer = audioSynthesizer,
+    IHeavyComputeRunner heavyComputeRunner = const InlineHeavyComputeRunner(),
+  }) : _heavyComputeRunner = heavyComputeRunner,
+       _audioSynthesizer = audioSynthesizer,
        _scoreImporterService = scoreImporterService,
        _stemSynthesizer = stemSynthesizer,
        _exportPersistenceService = exportPersistenceService,
@@ -274,15 +276,34 @@ class ScoreEditorController {
   Uint8List exportActiveScoreToPdf(SongPackage activePackage) =>
       _pdfExporter.exportToPdf(activePackage);
 
-  static Future<Uint8List> _exportScorePdfInIsolate(SongPackage activePackage) {
-    return Isolate.run(
+  // Metodos estaticos: la clausura enviada al Isolate no debe capturar
+  // `this` (el controlador contiene callbacks no enviables).
+  static Future<Uint8List> _exportScorePdfOffThread(
+    IHeavyComputeRunner runner,
+    SongPackage activePackage,
+  ) {
+    return runner.run(
       () => const CanonicalPdfExporter().exportToPdf(activePackage),
     );
   }
 
-  /// Exporta la partitura activa a PDF vectorial fuera del hilo UI mediante [Isolate.run].
+  static Future<Uint8List> _exportPedagogicalPdfOffThread(
+    IHeavyComputeRunner runner,
+    PedagogicalSessionData session,
+    PedagogicalReportConfig config,
+  ) {
+    return runner.run(
+      () => const PedagogicalReportPdfGenerator().generateReportPdf(
+        session: session,
+        config: config,
+      ),
+    );
+  }
+
+  /// Exporta la partitura activa a PDF vectorial fuera del hilo UI mediante el
+  /// [IHeavyComputeRunner] inyectado (Isolate en produccion).
   Future<Uint8List> exportActiveScoreToPdfAsync(SongPackage activePackage) {
-    return _exportScorePdfInIsolate(activePackage);
+    return _exportScorePdfOffThread(_heavyComputeRunner, activePackage);
   }
 
   PedagogicalSessionData buildPedagogicalSessionData({
@@ -489,14 +510,16 @@ class ScoreEditorController {
     );
   }
 
-  /// Compila el reporte pedagogico PDF fuera del hilo UI mediante [Isolate.run].
+  /// Compila el reporte pedagogico PDF fuera del hilo UI mediante el
+  /// [IHeavyComputeRunner] inyectado (Isolate en produccion).
   Future<Uint8List> exportPedagogicalReportPdfAsync({
     required PedagogicalSessionData sessionData,
     required PedagogicalReportConfig config,
   }) {
-    return PedagogicalReportPdfIsolateHelper.generateReportPdfAsync(
-      session: sessionData,
-      config: config,
+    return _exportPedagogicalPdfOffThread(
+      _heavyComputeRunner,
+      sessionData,
+      config,
     );
   }
 

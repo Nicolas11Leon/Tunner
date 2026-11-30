@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:isolate';
-import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -9,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:tunner/core/audio/domain/i_studio_audio_channel.dart';
 import 'package:tunner/core/audio/domain/i_studio_audio_engine.dart';
+import 'package:tunner/core/concurrency/infrastructure/isolate_heavy_compute_runner.dart';
 import 'package:tunner/core/packaging/domain/tunner_project_manifest_entity.dart';
 import 'package:tunner/core/packaging/domain/tunner_project_package_entity.dart';
 import 'package:tunner/core/packaging/infrastructure/tunner_package_codec_service.dart';
@@ -26,7 +26,6 @@ import 'package:tunner/features/media_vault/presentation/media_vault_viewmodel.d
 import 'package:tunner/features/metronome/domain/i_metronome_service.dart';
 import 'package:tunner/features/pedagogy_report/domain/pedagogical_report_models.dart';
 import 'package:tunner/features/pedagogy_report/presentation/pedagogical_report_modal.dart';
-import 'package:tunner/features/pedagogy_report/presentation/pedagogical_report_pdf_isolate_helper.dart';
 import 'package:tunner/features/practice_evaluator/domain/note_evaluation_entity.dart';
 import 'package:tunner/features/practice_evaluator/domain/practice_report_entity.dart';
 import 'package:tunner/features/practice_recorder/domain/multitrack_session_entity.dart';
@@ -36,143 +35,8 @@ import 'package:tunner/features/practice_recorder/presentation/spectral_comparat
 import 'package:tunner/features/tuner/domain/i_pitch_detector_service.dart';
 import 'package:tunner/features/tuner_viewmodel.dart';
 
-Uint8List _buildSyntheticSf2Bytes({
-  required String bankName,
-  required String presetName,
-  required int patch,
-  required Int16List samples,
-}) {
-  void writeFourCC(BytesBuilder b, String tag) {
-    final codes = ascii.encode(tag.padRight(4).substring(0, 4));
-    b.add(codes);
-  }
-
-  void writeUint32(BytesBuilder b, int val) {
-    final d = ByteData(4)..setUint32(0, val, Endian.little);
-    b.add(d.buffer.asUint8List());
-  }
-
-  void writeUint16(BytesBuilder b, int val) {
-    final d = ByteData(2)..setUint16(0, val, Endian.little);
-    b.add(d.buffer.asUint8List());
-  }
-
-  void writeFixed20(BytesBuilder b, String s) {
-    final out = Uint8List(20);
-    final raw = ascii.encode(s);
-    final len = math.min(raw.length, 19);
-    out.setRange(0, len, raw);
-    b.add(out);
-  }
-
-  Uint8List makeChunk(String tag, Uint8List payload) {
-    final b = BytesBuilder(copy: false);
-    writeFourCC(b, tag);
-    writeUint32(b, payload.length);
-    b.add(payload);
-    if (payload.length.isOdd) b.addByte(0);
-    return b.takeBytes();
-  }
-
-  Uint8List makeList(String listType, List<Uint8List> subChunks) {
-    final inner = BytesBuilder(copy: false);
-    writeFourCC(inner, listType);
-    for (final c in subChunks) {
-      inner.add(c);
-    }
-    return makeChunk('LIST', inner.takeBytes());
-  }
-
-  // INFO
-  final nameRaw = Uint8List.fromList([...ascii.encode(bankName), 0]);
-  final infoList = makeList('INFO', [makeChunk('INAM', nameRaw)]);
-
-  // sdta/smpl (little endian 16-bit PCM)
-  final smplBytes = Uint8List(samples.length * 2);
-  final smplData = ByteData.sublistView(smplBytes);
-  for (int i = 0; i < samples.length; i++) {
-    smplData.setInt16(i * 2, samples[i], Endian.little);
-  }
-  final sdtaList = makeList('sdta', [makeChunk('smpl', smplBytes)]);
-
-  // pdta chunks (minimal valid 1 preset -> 1 inst -> 1 sample + EOP/EOI/EOS)
-  final phdr = BytesBuilder();
-  writeFixed20(phdr, presetName);
-  writeUint16(phdr, patch);
-  writeUint16(phdr, 0); // bank
-  writeUint16(phdr, 0); // bagNdx
-  writeUint32(phdr, 0);
-  writeUint32(phdr, 0);
-  writeUint32(phdr, 0);
-  // EOP
-  writeFixed20(phdr, 'EOP');
-  writeUint16(phdr, 0);
-  writeUint16(phdr, 0);
-  writeUint16(phdr, 1);
-  writeUint32(phdr, 0);
-  writeUint32(phdr, 0);
-  writeUint32(phdr, 0);
-
-  final pbag = BytesBuilder();
-  writeUint16(pbag, 0);
-  writeUint16(pbag, 0);
-  writeUint16(pbag, 1);
-  writeUint16(pbag, 0);
-
-  final pgen = BytesBuilder();
-  writeUint16(pgen, 41); // instrument
-  writeUint16(pgen, 0);
-
-  final inst = BytesBuilder();
-  writeFixed20(inst, 'Inst0');
-  writeUint16(inst, 0);
-  writeFixed20(inst, 'EOI');
-  writeUint16(inst, 1);
-
-  final ibag = BytesBuilder();
-  writeUint16(ibag, 0);
-  writeUint16(ibag, 0);
-  writeUint16(ibag, 1);
-  writeUint16(ibag, 0);
-
-  final igen = BytesBuilder();
-  writeUint16(igen, 53); // sampleID
-  writeUint16(igen, 0);
-
-  final shdr = BytesBuilder();
-  writeFixed20(shdr, 'Sample0');
-  writeUint32(shdr, 0);
-  writeUint32(shdr, samples.length);
-  writeUint32(shdr, 0);
-  writeUint32(shdr, samples.length);
-  writeUint32(shdr, 44100);
-  shdr.addByte(60); // originalPitch
-  shdr.addByte(0); // pitchCorrection
-  writeUint16(shdr, 0);
-  writeUint16(shdr, 1);
-  // EOS
-  writeFixed20(shdr, 'EOS');
-  for (int i = 0; i < 26; i++) {
-    shdr.addByte(0);
-  }
-
-  final pdtaList = makeList('pdta', [
-    makeChunk('phdr', phdr.takeBytes()),
-    makeChunk('pbag', pbag.takeBytes()),
-    makeChunk('pgen', pgen.takeBytes()),
-    makeChunk('inst', inst.takeBytes()),
-    makeChunk('ibag', ibag.takeBytes()),
-    makeChunk('igen', igen.takeBytes()),
-    makeChunk('shdr', shdr.takeBytes()),
-  ]);
-
-  final riffBody = BytesBuilder(copy: false);
-  writeFourCC(riffBody, 'sfbk');
-  riffBody.add(infoList);
-  riffBody.add(sdtaList);
-  riffBody.add(pdtaList);
-  return makeChunk('RIFF', riffBody.takeBytes());
-}
+import '../../helpers/event_loop_liveness.dart';
+import '../../helpers/synthetic_sf2_builder.dart';
 
 class _FakePitchService extends IPitchDetectorService {
   @override
@@ -281,7 +145,7 @@ void main() {
           expectedSamples[i] = ((i * 131) % 65536) - 32768;
         }
 
-        final sf2Bytes = _buildSyntheticSf2Bytes(
+        final sf2Bytes = buildSyntheticSf2Bytes(
           bankName: 'Medium Test Bank',
           presetName: 'Test Concert Harp',
           patch: 46,
@@ -316,46 +180,31 @@ void main() {
         expect(oddParsed.sampleData.length, equals(sampleCount));
         expect(oddParsed.sampleData, orderedEquals(expectedSamples));
 
-        // 3. Async loadSoundFontFromBytesAsync in Isolate.run without blocking main event loop
+        // 3. loadSoundFontFromBytesAsync produce el mismo banco que el parseo
+        // sincrono. No se asevera un hueco maximo del event loop: el parseo
+        // `Int16List.view` es O(1) (< 16 ms, ver arriba) y por tanto la
+        // vitalidad del loop no discrimina la ruta; la prueba de que la UI/MCP
+        // usan la ruta async vive en b4_*_async_test.dart.
         await Isolate.run(() => null);
         final synth = SoundFontSynthesizerService();
-        int maxTickGapMs = 0;
-        final loopWatch = Stopwatch()..start();
-        int lastTickMs = 0;
-        final ticker = Timer.periodic(const Duration(milliseconds: 2), (_) {
-          final nowMs = loopWatch.elapsedMilliseconds;
-          final gap = nowMs - lastTickMs;
-          if (lastTickMs > 0 && gap > maxTickGapMs) {
-            maxTickGapMs = gap;
-          }
-          lastTickMs = nowMs;
-        });
-
-        try {
-          await synth.loadSoundFontFromBytesAsync(sf2Bytes);
-        } finally {
-          ticker.cancel();
-        }
+        await synth.loadSoundFontFromBytesAsync(sf2Bytes);
 
         expect(synth.activeSoundFont.soundFontName, equals('Medium Test Bank'));
         expect(synth.activePatch, equals(46));
         expect(synth.activeSoundFont.sampleData.length, equals(sampleCount));
-        expect(maxTickGapMs, lessThan(16));
+        expect(
+          synth.activeSoundFont.sampleData,
+          orderedEquals(expectedSamples),
+        );
       },
     );
 
     test(
-      'SEC-06: TunnerPackageCodecService.decodePackageAsync and TunerViewModel.importProjectFromTunnerBytesAsync offload ZIP + SHA-256 to Isolate.run',
+      'SEC-06: decodePackageAsync y importProjectFromTunnerBytesAsync mantienen vivo el event loop (L >= 0.5)',
       () async {
-        // Warm up Isolate.run so timer measures offload rather than one-time isolate pool spin-up
-        await Isolate.run(() => null);
-
-        // Build a substantial package (~512 KB audio stem) to exercise DEFLATE + SHA-256
-        final audioPayload = Uint8List(512 * 1024);
-        for (int i = 0; i < audioPayload.length; i++) {
-          audioPayload[i] = (i * 37) & 0xFF;
-        }
-
+        // Calentamiento: pool/JIT de Isolates y rutas del codec, para medir
+        // el offload y no el arranque unico.
+        await runInBackground<void>(() {});
         const codec = TunnerPackageCodecService(
           maxAllowedDecompressedBytes: 250 * 1024 * 1024,
         );
@@ -367,16 +216,42 @@ void main() {
           modifiedAt: DateTime.utc(2026, 11, 30),
           bpm: 138.0,
         );
-        final pkg = TunnerProjectPackageEntity(
-          manifest: manifest,
-          synthPresetJson: const <String, dynamic>{
-            'waveform': 'sawtooth',
-            'attack': 0.04,
-            'masterGain': 0.85,
+        Uint8List encodePackageOfSize(int payloadBytes) {
+          final audioPayload = Uint8List(payloadBytes);
+          for (int i = 0; i < audioPayload.length; i++) {
+            audioPayload[i] = (i * 37) & 0xFF;
+          }
+          return codec.encodePackage(
+            TunnerProjectPackageEntity(
+              manifest: manifest,
+              synthPresetJson: const <String, dynamic>{
+                'waveform': 'sawtooth',
+                'attack': 0.04,
+                'masterGain': 0.85,
+              },
+              audioFiles: <String, Uint8List>{'heavy_stem.wav': audioPayload},
+            ),
+          );
+        }
+
+        codec.decodePackage(encodePackageOfSize(256 * 1024)); // JIT warm-up
+
+        // Escala el payload hasta que el decode SINCRONO tarde T_s >= ~400 ms.
+        late Uint8List encoded;
+        final scaled = scaleUntilSyncDuration(
+          initialSize: 4 * 1024 * 1024,
+          maxSize: 128 * 1024 * 1024,
+          buildAndRun: (size) {
+            encoded = encodePackageOfSize(size);
+            return measureSyncDuration(() => codec.decodePackage(encoded));
           },
-          audioFiles: <String, Uint8List>{'heavy_stem.wav': audioPayload},
         );
-        final encoded = codec.encodePackage(pkg);
+        expect(
+          scaled.syncDuration.inMilliseconds,
+          greaterThanOrEqualTo(300),
+          reason:
+              'El payload escalado (${scaled.size} B) debe volver al decode sincrono lo bastante pesado para discriminar un bloqueo real',
+        );
 
         final vm = TunerViewModel(
           pitchService: _FakePitchService(),
@@ -385,64 +260,72 @@ void main() {
         );
         addTearDown(vm.dispose);
 
-        int maxLoopGapMs = 0;
-        final watch = Stopwatch()..start();
-        int lastMs = 0;
-        final timer = Timer.periodic(const Duration(milliseconds: 2), (_) {
-          final now = watch.elapsedMilliseconds;
-          if (lastMs > 0) {
-            final gap = now - lastMs;
-            if (gap > maxLoopGapMs) maxLoopGapMs = gap;
-          }
-          lastMs = now;
+        // Control: la ruta SINCRONA debe dar L ~ 0 (la metrica discrimina).
+        final blocked = await measureEventLoopLiveness(() async {
+          await Future<void>(() => codec.decodePackage(encoded));
         });
+        expect(
+          blocked.ratio,
+          lessThan(0.2),
+          reason: 'Control sincrono: $blocked',
+        );
 
         late TunnerProjectPackageEntity decodedDirect;
-        late TunnerProjectPackageEntity importedViaVm;
-        try {
+        final direct = await measureEventLoopLiveness(() async {
           decodedDirect = await codec.decodePackageAsync(
             encoded,
             verifyHashes: true,
           );
+        });
+
+        late TunnerProjectPackageEntity importedViaVm;
+        final viaVm = await measureEventLoopLiveness(() async {
           importedViaVm = await vm.importProjectFromTunnerBytesAsync(
             encoded,
             verifyHashes: true,
           );
-        } finally {
-          timer.cancel();
-        }
+        });
 
+        printOnFailure(
+          'SEC-06 size=${scaled.size} Ts=${scaled.syncDuration} '
+          'blocked=$blocked direct=$direct viaVm=$viaVm',
+        );
         expect(decodedDirect.manifest.id, equals('isolate_unzip_proj'));
         expect(
           decodedDirect.audioFiles['heavy_stem.wav']?.length,
-          equals(audioPayload.length),
+          equals(scaled.size),
         );
         expect(importedViaVm.manifest.bpm, equals(138.0));
         expect(vm.bpm, equals(138));
-        expect(maxLoopGapMs, lessThan(24));
+        // L >= 0.5: un bloqueo real da L ~ 0-0.1; un jitter aislado de 70 ms
+        // sobre D >= 400 ms cuesta <= 0.18 (DOC-PERF-2026-107, seccion 5.2).
+        expect(
+          direct.ratio,
+          greaterThanOrEqualTo(0.5),
+          reason: 'decodePackageAsync: $direct (T_s=${scaled.syncDuration})',
+        );
+        expect(
+          viaVm.ratio,
+          greaterThanOrEqualTo(0.5),
+          reason:
+              'importProjectFromTunnerBytesAsync: $viaVm (T_s=${scaled.syncDuration})',
+        );
       },
+      timeout: const Timeout(Duration(minutes: 3)),
     );
 
     test(
-      'UI-11: PedagogicalReportPdfIsolateHelper and ViewModel/Controller async PDF generation run in Isolate.run',
+      'UI-11: ViewModel/Controller async PDF generation run via IHeavyComputeRunner (Isolate)',
       () async {
-        final session = PedagogicalSessionData.sample();
         const config = PedagogicalReportConfig(
           studentName: 'Ana Maria',
           includeCertificate: true,
         );
 
-        final pdfDirect =
-            await PedagogicalReportPdfIsolateHelper.generateReportPdfAsync(
-              session: session,
-              config: config,
-            );
-        expect(pdfDirect, isNotEmpty);
-        expect(ascii.decode(pdfDirect.sublist(0, 5)), equals('%PDF-'));
-
         final vm = TunerViewModel(
           pitchService: _FakePitchService(),
           metronomeService: _FakeMetroService(),
+          heavyComputeRunner: const IsolateHeavyComputeRunner(),
         );
         addTearDown(vm.dispose);
 

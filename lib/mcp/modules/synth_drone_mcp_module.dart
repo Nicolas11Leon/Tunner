@@ -829,7 +829,9 @@ class SynthDroneMcpModule implements IMcpFeatureModule {
       }
       final bytes = await file.readAsBytes();
       try {
-        _soundFontService.loadSoundFontFromBytes(bytes);
+        // Parseo fuera del hilo principal: el servidor MCP sigue atendiendo
+        // otras solicitudes durante la carga de bancos de hasta cientos de MB.
+        await _soundFontService.loadSoundFontFromBytesAsync(bytes);
       } catch (e) {
         throw McpException.acousticError('Failed to parse SoundFont2 file: $e');
       }

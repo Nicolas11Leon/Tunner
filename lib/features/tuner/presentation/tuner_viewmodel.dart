@@ -1,9 +1,9 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:isolate';
 import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 
+import '../../../core/concurrency/domain/i_heavy_compute_runner.dart';
 import '../../../core/audio/domain/i_audio_transcoder_port.dart';
 import '../../../core/audio/domain/i_studio_audio_input_engine.dart';
 import '../../../core/logging/domain/i_studio_logger.dart';
@@ -247,6 +247,10 @@ class TunerViewModel extends ChangeNotifier
   // Empaquetador Canónico de Proyectos .tunner
   ITunnerPackageCodec packageCodec;
 
+  /// Ejecutor de computo pesado (Isolate en produccion, en linea en pruebas)
+  /// compartido con controladores y modales que lo requieran.
+  final IHeavyComputeRunner heavyComputeRunner;
+
   // Helper puro de transferencia (export/import) de proyectos .tunner
   static const _packageTransfer = TunnerProjectPackageTransfer();
   final IStudioAudioDeviceMatrixPort? _audioDeviceMatrixService;
@@ -301,6 +305,7 @@ class TunerViewModel extends ChangeNotifier
     PolyphonicVoicePool? polyphonicVoicePool,
     ScorePlaybackCoordinator? scorePlaybackCoordinator,
     ITunnerPackageCodec? packageCodec,
+    IHeavyComputeRunner? heavyComputeRunner,
     IStudioAudioDeviceMatrixPort? audioDeviceMatrixService,
     IPlatformFileGateway? platformFileGateway,
     IAudioTranscoderPort? audioTranscoder,
@@ -335,6 +340,8 @@ class TunerViewModel extends ChangeNotifier
            soundFontSynthesizer ?? const NoOpSoundFontSynthesizerService(),
        _polyphonicVoicePool = polyphonicVoicePool ?? PolyphonicVoicePool(),
        packageCodec = packageCodec ?? const NoOpTunnerPackageCodec(),
+       heavyComputeRunner =
+           heavyComputeRunner ?? const InlineHeavyComputeRunner(),
        _audioDeviceMatrixService = audioDeviceMatrixService,
        _workspaceFileSystem = workspaceFileSystem,
        _logger = logger ?? const NoOpStudioLogger() {
@@ -359,6 +366,7 @@ class TunerViewModel extends ChangeNotifier
           exportPersistenceService ?? const NoOpStemExportPersistenceService(),
       logger: _logger,
       onNotify: notifyListeners,
+      heavyComputeRunner: this.heavyComputeRunner,
     );
     _vocalPedagogyController = VocalPedagogyController(
       guidedLessonEvaluator: guidedLessonEvaluator ?? GuidedLessonEvaluator(),
@@ -906,6 +914,11 @@ class TunerViewModel extends ChangeNotifier
 
   /// Importa un proyecto desde un flujo de bytes `.tunner` y restaura
   /// de forma reactiva el tempo, matriz de hardware y presets del sintetizador.
+  ///
+  /// Bloquea el hilo llamador durante la descompresion y el SHA-256.
+  @Deprecated(
+    'Bloquea el hilo llamador; usar importProjectFromTunnerBytesAsync.',
+  )
   TunnerProjectPackageEntity importProjectFromTunnerBytes(
     Uint8List bytes, {
     bool verifyHashes = true,
@@ -919,26 +932,19 @@ class TunerViewModel extends ChangeNotifier
     return pkg;
   }
 
-  static Future<TunnerProjectPackageEntity> _decodeTunnerPackageInIsolate(
-    ITunnerPackageCodec codec,
-    Uint8List bytes,
-    bool verifyHashes,
-  ) {
-    return Isolate.run(
-      () => codec.decodePackage(bytes, verifyHashes: verifyHashes),
-    );
-  }
-
   /// Importa un proyecto `.tunner` (hasta 250 MB) descomprimiendo y verificando
-  /// firmas SHA-256 fuera del hilo principal mediante [Isolate.run].
+  /// firmas SHA-256 fuera del hilo principal mediante
+  /// [ITunnerPackageCodec.decodePackageAsync].
+  ///
+  /// Es la ruta que debe usar la UI. Si la decodificacion falla, el estado del
+  /// ViewModel no se modifica y la excepcion se propaga al llamador.
   Future<TunnerProjectPackageEntity> importProjectFromTunnerBytesAsync(
     Uint8List bytes, {
     bool verifyHashes = true,
   }) async {
-    final pkg = await _decodeTunnerPackageInIsolate(
-      packageCodec,
+    final pkg = await packageCodec.decodePackageAsync(
       bytes,
-      verifyHashes,
+      verifyHashes: verifyHashes,
     );
     _applyImportedTunnerPackage(pkg);
     return pkg;

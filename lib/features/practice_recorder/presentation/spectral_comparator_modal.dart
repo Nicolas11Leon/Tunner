@@ -1,8 +1,8 @@
 import 'dart:async';
-import 'dart:isolate';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import '../../../core/concurrency/domain/i_heavy_compute_runner.dart';
 import '../../../core/design_system/studio_design_system.dart';
 import '../../tuner_viewmodel.dart';
 import '../domain/multitrack_session_entity.dart';
@@ -92,11 +92,13 @@ class _SpectralComparatorModalState extends State<SpectralComparatorModal> {
         '|${takeB.id}:${takeB.pitchTrack.length}:${takeB.spectralTrack.length}:${takeB.duration.inMilliseconds}';
   }
 
-  static Future<SpectralComparisonResult> _runComparisonInIsolate(
+  // Estatico: la clausura enviada al Isolate no debe capturar el `State`.
+  static Future<SpectralComparisonResult> _runComparisonOffThread(
+    IHeavyComputeRunner runner,
     PracticeTakeEntity takeA,
     PracticeTakeEntity takeB,
   ) {
-    return Isolate.run(
+    return runner.run(
       () => const SpectralComparatorService().compareTakes(takeA, takeB),
     );
   }
@@ -153,8 +155,14 @@ class _SpectralComparatorModalState extends State<SpectralComparatorModal> {
     String pairKey,
     int generation,
   ) async {
-    final runner = widget.compareTakesAsync ?? _runComparisonInIsolate;
-    final result = await runner(takeA, takeB);
+    final override = widget.compareTakesAsync;
+    final result = override != null
+        ? await override(takeA, takeB)
+        : await _runComparisonOffThread(
+            widget.viewModel.heavyComputeRunner,
+            takeA,
+            takeB,
+          );
     _comparisonCache[pairKey] = result;
     if (_inFlightPairKey == pairKey) {
       _inFlightPairKey = null;
