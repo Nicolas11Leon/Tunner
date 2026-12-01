@@ -44,11 +44,14 @@ void main() {
       inputEngine.dispose();
     });
 
-    test('listInputDevices enumerates physical and virtual interfaces', () async {
-      final devices = await inputEngine.listInputDevices();
-      expect(devices.isNotEmpty, isTrue);
-      expect(devices.any((d) => d.id == 'default'), isTrue);
-    });
+    test(
+      'listInputDevices enumerates physical and virtual interfaces',
+      () async {
+        final devices = await inputEngine.listInputDevices();
+        expect(devices.isNotEmpty, isTrue);
+        expect(devices.any((d) => d.id == 'default'), isTrue);
+      },
+    );
 
     test('setInputDevice updates active device model', () async {
       await inputEngine.setInputDevice('mock_scarlett_usb');
@@ -91,13 +94,21 @@ void main() {
   });
 
   group('PitchDetectorService Core Input Integration Tests', () {
-    test('PitchDetectorService lists devices via Core Audio Input Engine', () async {
-      final memoryEngine = MemoryStudioAudioInputEngine();
-      final pitchService = PitchDetectorService(inputEngine: memoryEngine);
+    test(
+      'PitchDetectorService lists devices via Core Audio Input Engine',
+      () async {
+        final memoryEngine = MemoryStudioAudioInputEngine();
+        final pitchService = PitchDetectorService(inputEngine: memoryEngine);
 
-      final devices = await pitchService.listInputDevices();
-      expect(devices.isNotEmpty, isTrue);
-      expect(devices.any((d) => d.contains('Focusrite') || d.contains('Predeterminado')), isTrue);
-    });
+        final devices = await pitchService.listInputDevices();
+        expect(devices.isNotEmpty, isTrue);
+        expect(
+          devices.any(
+            (d) => d.contains('Focusrite') || d.contains('Predeterminado'),
+          ),
+          isTrue,
+        );
+      },
+    );
   });
 }
