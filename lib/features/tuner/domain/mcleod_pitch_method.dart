@@ -50,6 +50,57 @@ class PitchDetectionResult {
   }
 }
 
+/// Buffers de trabajo preasignados y reutilizables para [McleodPitchMethod].
+///
+/// Evita reservar arreglos de tamano $O(N)$ en cada estimacion (a razon de una
+/// estimacion cada hop de $N/4$ muestras, es decir ~43 por segundo):
+///
+/// - `energyPrefix`: longitud $N + 1$ (sumas de prefijo $E[0..N]$).
+/// - `nsdf`: longitud $N$ (el retardo maximo es $\tau_{\max} \le N - 2$, es
+///   decir $N - 1$ valores).
+/// - `ffiInput` / `ffiOutput`: longitud $N$ (espejo `Float32` para el puente
+///   nativo).
+/// - `peakLags` / `peakHeights` / `peakDeltas`: longitud $\lfloor N/2 \rfloor + 2$.
+///   Un lobulo positivo exige al menos una muestra $> 0$ y los lobulos se
+///   separan por al menos una muestra $\le 0$, luego en $N - 1$ valores caben
+///   como maximo $\lceil (N-1)/2 \rceil$ lobulos.
+///
+/// Propiedad: una instancia pertenece a un unico hilo/Isolate y no debe
+/// compartirse. La NSDF devuelta por [McleodPitchMethod.computeNsdf] con
+/// scratch es una vista valida hasta la siguiente llamada.
+class McleodScratch {
+  static const int lanczosGridLength = 11;
+
+  Float64List energyPrefix = Float64List(0);
+  Float64List nsdf = Float64List(0);
+  Float32List ffiInput = Float32List(0);
+  Float32List ffiOutput = Float32List(0);
+  Int32List peakLags = Int32List(0);
+  Float64List peakHeights = Float64List(0);
+  Float64List peakDeltas = Float64List(0);
+  final Float64List lanczosGrid = Float64List(lanczosGridLength);
+
+  int _capacity = 0;
+
+  /// Capacidad actual en muestras de ventana $N$.
+  int get capacity => _capacity;
+
+  /// Garantiza capacidad para ventanas de hasta [windowSamples] muestras.
+  /// Solo reserva memoria cuando la ventana crece (no en regimen estacionario).
+  void ensureCapacity(int windowSamples) {
+    if (windowSamples <= _capacity) return;
+    _capacity = windowSamples;
+    energyPrefix = Float64List(windowSamples + 1);
+    nsdf = Float64List(windowSamples);
+    ffiInput = Float32List(windowSamples);
+    ffiOutput = Float32List(windowSamples);
+    final peakCapacity = (windowSamples >> 1) + 2;
+    peakLags = Int32List(peakCapacity);
+    peakHeights = Float64List(peakCapacity);
+    peakDeltas = Float64List(peakCapacity);
+  }
+}
+
 /// Implementación canónica y en Pure Dart del algoritmo McLeod Pitch Method (MPM)
 /// para la estimación de alta fidelidad de la frecuencia fundamental en tiempo real.
 ///
@@ -102,6 +153,23 @@ class McleodPitchMethod {
     return floats;
   }
 
+  /// Variante sin reserva de memoria de [convertPcm16BytesToFloats]: escribe
+  /// en [target] (que debe tener espacio para `bytes.length ~/ 2` muestras a
+  /// partir de [targetOffset]) y devuelve el numero de muestras escritas.
+  static int convertPcm16BytesToFloatsInto(
+    Uint8List bytes,
+    Float64List target, {
+    int targetOffset = 0,
+  }) {
+    final sampleCount = bytes.length ~/ 2;
+    final byteData = ByteData.sublistView(bytes);
+    for (int i = 0; i < sampleCount; i++) {
+      target[targetOffset + i] =
+          byteData.getInt16(i * 2, Endian.little) / 32768.0;
+    }
+    return sampleCount;
+  }
+
   /// Calcula el valor eficaz acústico (Root Mean Square - RMS) de la señal.
   static double calculateRms(Float64List samples) {
     if (samples.isEmpty) return 0.0;
@@ -126,17 +194,26 @@ class McleodPitchMethod {
     Float64List samples,
     int maxLag, {
     INativeDspBridge? bridge,
+    McleodScratch? scratch,
   }) {
     final n = samples.length;
     final clampedMaxLag = math.min(maxLag, n - 2);
     if (clampedMaxLag <= 0) return Float64List(0);
 
-    final nsdf = Float64List(clampedMaxLag + 1);
+    // Con [scratch] la NSDF es una vista del buffer preasignado (sin reserva
+    // O(N)); sin el, se asigna como en la API original.
+    scratch?.ensureCapacity(n);
+    final nsdf = scratch != null
+        ? Float64List.sublistView(scratch.nsdf, 0, clampedMaxLag + 1)
+        : Float64List(clampedMaxLag + 1);
     nsdf[0] = 1.0; // r'(0) siempre es exactamente 1.0
 
     // Precomputar sumas acumuladas de energía de muestras al cuadrado en O(N)
     // E[k] = sum_{i=0}^{k-1} samples[i]^2, con E[0] = 0.0
-    final energyPrefix = Float64List(n + 1);
+    // (el indice 0 nunca se escribe: queda en 0.0 desde la reserva).
+    final energyPrefix = scratch != null
+        ? scratch.energyPrefix
+        : Float64List(n + 1);
     for (int i = 0; i < n; i++) {
       final s = samples[i];
       energyPrefix[i + 1] = energyPrefix[i] + (s * s);
@@ -146,11 +223,15 @@ class McleodPitchMethod {
     // Opcional: Aceleración FFI C99 para autocorrelación cruzada si el puente nativo está presente
     Float32List? ffiCorrelations;
     if (bridge != null && bridge.isNativeAvailable) {
-      final in32 = Float32List(n);
+      final in32 = scratch != null
+          ? Float32List.sublistView(scratch.ffiInput, 0, n)
+          : Float32List(n);
       for (int i = 0; i < n; i++) {
         in32[i] = samples[i];
       }
-      ffiCorrelations = Float32List(clampedMaxLag + 1);
+      ffiCorrelations = scratch != null
+          ? Float32List.sublistView(scratch.ffiOutput, 0, clampedMaxLag + 1)
+          : Float32List(clampedMaxLag + 1);
       bridge.autoCorrelate(in32, ffiCorrelations);
     }
 
@@ -348,9 +429,14 @@ class McleodPitchMethod {
   }
 
   /// Estima la frecuencia fundamental de un buffer de audio en punto flotante.
+  ///
+  /// [sampleRate] es la frecuencia de muestreo efectiva de [samples]; el retardo
+  /// $\tau$ (muestras) se convierte a Hz como $f = f_s / \tau$. Si se aporta
+  /// [scratch] la estimacion no reserva arreglos de tamano $O(N)$.
   PitchDetectionResult estimatePitch(
     Float64List samples, {
     int sampleRate = 44100,
+    McleodScratch? scratch,
   }) {
     if (samples.length < 64) {
       return const PitchDetectionResult.unpitched();
@@ -371,16 +457,18 @@ class McleodPitchMethod {
       return PitchDetectionResult.unpitched(rms: rms);
     }
 
-    final nsdf = computeNsdf(samples, maxLag, bridge: bridge);
+    final nsdf = computeNsdf(samples, maxLag, bridge: bridge, scratch: scratch);
     if (nsdf.isEmpty) {
       return PitchDetectionResult.unpitched(rms: rms);
     }
 
     // Recolección de keyMaxima en lóbulos positivos posteriores al primer cruce por cero
-    final peakLags = <int>[];
-    final peakHeights = <double>[];
-    final peakDeltas = <double>[];
-    final lanczosGridScratch = Float64List(_lanczosOffsetCount);
+    final work = scratch ?? (McleodScratch()..ensureCapacity(samples.length));
+    final peakLags = work.peakLags;
+    final peakHeights = work.peakHeights;
+    final peakDeltas = work.peakDeltas;
+    final lanczosGridScratch = work.lanczosGrid;
+    int peakCount = 0;
 
     void tryCollectKeyMaximum(int lag) {
       if (lag > 0 &&
@@ -392,9 +480,10 @@ class McleodPitchMethod {
           lag,
           lanczosGridScratch,
         );
-        peakLags.add(lag);
-        peakHeights.add(interpolated.height);
-        peakDeltas.add(interpolated.delta);
+        peakLags[peakCount] = lag;
+        peakHeights[peakCount] = interpolated.height;
+        peakDeltas[peakCount] = interpolated.delta;
+        peakCount++;
       }
     }
 
@@ -441,13 +530,13 @@ class McleodPitchMethod {
       tryCollectKeyMaximum(currentPeakIdx);
     }
 
-    if (peakLags.isEmpty) {
+    if (peakCount == 0) {
       return PitchDetectionResult.unpitched(rms: rms);
     }
 
     // Calcular highestPeak sobre las alturas parabólicamente interpoladas y_peak
     double highestPeak = 0.0;
-    for (int i = 0; i < peakHeights.length; i++) {
+    for (int i = 0; i < peakCount; i++) {
       if (peakHeights[i] > highestPeak) {
         highestPeak = peakHeights[i];
       }
@@ -461,7 +550,7 @@ class McleodPitchMethod {
     // altura interpolada parabólicamente y_peak supere kThreshold * highestPeak.
     final cutoff = highestPeak * kThreshold;
     int selectedIndex = 0;
-    for (int i = 0; i < peakHeights.length; i++) {
+    for (int i = 0; i < peakCount; i++) {
       if (peakHeights[i] >= cutoff) {
         selectedIndex = i;
         break;

@@ -64,6 +64,9 @@ class _FakeAudioInputEngine implements IStudioAudioInputEngine {
   }
 
   @override
+  int get effectiveSampleRate => 44100;
+
+  @override
   bool get isCapturing => _isCapturing;
 
   @override
@@ -135,10 +138,15 @@ void _crashOnTriggerWorkerEntryPoint(SendPort toMainPort) {
   final receivePort = ReceivePort();
   toMainPort.send(receivePort.sendPort);
   receivePort.listen((dynamic message) {
-    if (message is Uint8List && message.isNotEmpty && message[0] == 0xFE) {
+    // Los bloques PCM llegan como TransferableTypedData (US-1.9).
+    final Uint8List? bytes = message is TransferableTypedData
+        ? message.materialize().asUint8List()
+        : (message is Uint8List ? message : null);
+    if (bytes == null) return;
+    if (bytes.isNotEmpty && bytes[0] == 0xFE) {
       throw StateError('Simulated fatal DSP worker crash');
     }
-    if (message is Uint8List && message.length >= 2048) {
+    if (bytes.length >= 2048) {
       toMainPort.send(440.0);
     }
   });
