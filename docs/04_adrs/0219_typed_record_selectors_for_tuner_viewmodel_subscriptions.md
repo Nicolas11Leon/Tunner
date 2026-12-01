@@ -1,4 +1,4 @@
-# ADR 0216: Suscripcion selectiva al TunerViewModel mediante records tipados por vista
+# ADR 0219: Suscripcion selectiva al TunerViewModel mediante records tipados por vista
 
 - **Estado:** Aceptado
 - **Fecha:** 2026-11-30

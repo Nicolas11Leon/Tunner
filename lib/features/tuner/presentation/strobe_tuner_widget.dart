@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:math';
 import 'package:flutter/material.dart';
-import 'package:tunner/core/theme/tunner_theme.dart';
+import '../../../core/theme/tunner_theme.dart';
 
 class StrobeTunerWidget extends StatefulWidget {
   final double cents;
@@ -47,6 +47,8 @@ class _StrobeTunerWidgetState extends State<StrobeTunerWidget>
     final bool hasSound =
         (widget.isRecording || widget.frequency > 0) && widget.noteName != "--";
     if (hasSound) {
+      // El primer dt se mide desde el arranque real de la animación.
+      _lastTick = DateTime.now();
       unawaited(_controller.repeat());
     }
   }
@@ -64,6 +66,8 @@ class _StrobeTunerWidgetState extends State<StrobeTunerWidget>
     } else {
       if (_controller.isAnimating) {
         _controller.stop();
+        // Evita un dt inflado por el tiempo detenido al reanudar.
+        _lastTick = DateTime.now();
       }
     }
   }
