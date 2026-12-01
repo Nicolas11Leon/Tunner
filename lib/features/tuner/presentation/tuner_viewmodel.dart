@@ -749,10 +749,52 @@ class TunerViewModel extends ChangeNotifier
     notifyListeners();
   }
 
+  String? _selectedPartId;
+  String? get selectedPartId => _selectedPartId;
+
+  HierarchicalScore get activeDisplayScore =>
+      _activePackage.resolveScoreForPart(_selectedPartId);
+
+  InstrumentClef get activeScoreClef {
+    final part = _activePackage.findPartById(_selectedPartId);
+    if (part != null) return part.clef;
+    if (_activeInstrument.clef == InstrumentClef.grandStaff) {
+      return InstrumentClef.grandStaff;
+    }
+    bool hasTreble = false;
+    bool hasBass = false;
+    for (final m in activeDisplayScore.measures) {
+      for (final n in m.notes) {
+        if (n.isRest || n.noteName.isEmpty) continue;
+        final freq = NoteEntity.frequencyForNote(n.noteName);
+        if (freq <= 20.0) continue;
+        final midi = NoteEntity.fromFrequency(freq).midiNumber;
+        if (midi >= 60) {
+          hasTreble = true;
+        } else {
+          hasBass = true;
+        }
+        if (hasTreble && hasBass) return InstrumentClef.grandStaff;
+      }
+    }
+    return _activeInstrument.clef;
+  }
+
+  void selectInstrumentPart(String? partId) {
+    if (_selectedPartId == partId) return;
+    _selectedPartId = partId;
+    final maxMeasures = math.max(1, activeDisplayScore.totalMeasures);
+    if (_currentMeasureIndex >= maxMeasures) {
+      _currentMeasureIndex = 0;
+    }
+    _selectedScoreNoteIndex = null;
+    notifyListeners();
+  }
+
   int get currentSubTick => _currentSubTick;
   @override
   int get currentMeasureIndex => _currentMeasureIndex;
-  int get totalMeasures => _activePackage.totalMeasures;
+  int get totalMeasures => activeDisplayScore.totalMeasures;
   int get bpm => _bpm;
   TempoMark get currentTempoMark => TempoMark.fromBpm(_bpm);
   bool get isCountingIn => _isCountingIn;
@@ -768,12 +810,22 @@ class TunerViewModel extends ChangeNotifier
   int get practiceEvaluationsCount => _activeEvaluations.length;
 
   @override
-  List<HierarchicalNote> get currentMeasureNotes =>
-      _activePackage.score.measures[_currentMeasureIndex].notes;
+  List<HierarchicalNote> get currentMeasureNotes {
+    final measures = activeDisplayScore.measures;
+    if (measures.isEmpty) return const [];
+    final safeIdx = _currentMeasureIndex.clamp(0, measures.length - 1);
+    return measures[safeIdx].notes;
+  }
 
-  TimeSignature get currentMeasureTimeSignature =>
-      _customTimeSignatureOverride ??
-      _activePackage.score.measures[_currentMeasureIndex].timeSignature;
+  TimeSignature get currentMeasureTimeSignature {
+    if (_customTimeSignatureOverride != null) {
+      return _customTimeSignatureOverride!;
+    }
+    final measures = activeDisplayScore.measures;
+    if (measures.isEmpty) return TimeSignature.commonTime44;
+    final safeIdx = _currentMeasureIndex.clamp(0, measures.length - 1);
+    return measures[safeIdx].timeSignature;
+  }
 
   // Acceso al Motor de Síntesis Polifónica SMuFL y Reproductor de Partitura
   PolyphonicVoicePool get polyphonicVoicePool => _polyphonicVoicePool;
@@ -2197,6 +2249,7 @@ class TunerViewModel extends ChangeNotifier
 
   void loadSongPackage(SongPackage package) {
     _activePackage = package;
+    _selectedPartId = null;
     _bpm = package.defaultBpm;
     _customTimeSignatureOverride = null;
 

@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
+import '../../song_library/domain/ensemble_decomposition_entities.dart';
 import '../../song_library/domain/song_package_entity.dart';
 import '../../universal_importer/domain/canonical_midi_exporter.dart';
 import 'dj_stem_isolation_entity.dart';
@@ -473,6 +474,120 @@ class DjAudioProcessor {
 
       // Soft-limited composite signal
       buffer[i] = _softLimit(melody + bass + chords + kick + snare + hihat);
+    }
+
+    return buffer;
+  }
+
+  /// Sintetiza una particella instrumental individual ([InstrumentPartEntity]) para la Consola de Beats,
+  /// compensando automaticamente su transposicion escrita a tono de concierto y aplicando
+  /// el perfil timbrico propio de su rol armonico.
+  Float32List synthesizeInstrumentPartTrack(
+    SongPackage song,
+    InstrumentPartEntity part, {
+    required String deckId,
+    int durationMs = 16000,
+    bool includeBeatGroove = true,
+  }) {
+    final numSamples = (sampleRate * (durationMs / 1000.0)).round();
+    final buffer = Float32List(numSamples);
+    final double bpm = song.defaultBpm.toDouble().clamp(40.0, 240.0);
+    final double secondsPerBeat = 60.0 / bpm;
+    final int beatIntervalSamples =
+        (sampleRate * secondsPerBeat).round().clamp(100, sampleRate * 10);
+    final int sixteenthInterval =
+        (beatIntervalSamples / 4).round().clamp(10, sampleRate);
+
+    final concertPackage = SongPackage(
+      id: '${song.id}_${part.partId}',
+      title: part.score.title,
+      composer: song.composer,
+      genre: song.genre,
+      difficulty: song.difficulty,
+      defaultBpm: song.defaultBpm,
+      score: part.score,
+      tracks: song.tracks,
+    );
+    final rawNotes = _extractSongMelodyNotes(concertPackage);
+    final double transposeFactor = part.transpositionSemitones == 0
+        ? 1.0
+        : math.pow(2.0, part.transpositionSemitones / 12.0).toDouble();
+
+    final notes = rawNotes
+        .map(
+          (n) => (
+            startBeat: n.startBeat,
+            durationBeats: n.durationBeats,
+            frequencyHz: n.frequencyHz * transposeFactor,
+          ),
+        )
+        .toList(growable: false);
+
+    final double phraseDurationBeats = notes.isNotEmpty
+        ? notes.map((n) => n.startBeat + n.durationBeats).reduce(math.max)
+        : 16.0;
+    final double loopBeats = math.max(phraseDurationBeats, 8.0);
+    final isWaltz = song.initialTimeSignature.numerator == 3;
+
+    for (int i = 0; i < numSamples; i++) {
+      final double t = i / sampleRate;
+      final double currentBeat = t / secondsPerBeat;
+      final double loopBeat = currentBeat % loopBeats;
+
+      double voiceSignal = 0.0;
+      for (final note in notes) {
+        if (loopBeat >= note.startBeat &&
+            loopBeat < (note.startBeat + note.durationBeats)) {
+          final double noteAgeSeconds =
+              (loopBeat - note.startBeat) * secondsPerBeat;
+          final double noteDurationSeconds = note.durationBeats * secondsPerBeat;
+          const double attackSeconds = 0.008;
+          final double env = noteAgeSeconds < attackSeconds
+              ? (noteAgeSeconds / attackSeconds)
+              : math.exp(-(noteAgeSeconds - attackSeconds) /
+                  math.max(0.05, noteDurationSeconds * 0.85));
+
+          final double f0 = note.frequencyHz;
+          final double wave = switch (part.role) {
+            EnsembleVoiceRole.bassLine =>
+              0.72 * math.sin(2.0 * math.pi * f0 * noteAgeSeconds) +
+                  0.22 * math.sin(4.0 * math.pi * f0 * noteAgeSeconds) +
+                  0.06 * math.sin(6.0 * math.pi * f0 * noteAgeSeconds),
+            EnsembleVoiceRole.sopranoLead =>
+              0.58 * math.sin(2.0 * math.pi * f0 * noteAgeSeconds) +
+                  0.24 * math.sin(4.0 * math.pi * f0 * noteAgeSeconds) +
+                  0.12 * math.sin(6.0 * math.pi * f0 * noteAgeSeconds) +
+                  0.06 * math.sin(8.0 * math.pi * f0 * noteAgeSeconds),
+            _ => 0.65 * math.sin(2.0 * math.pi * f0 * noteAgeSeconds) +
+                0.22 * math.sin(4.0 * math.pi * f0 * noteAgeSeconds) +
+                0.09 * math.sin(6.0 * math.pi * f0 * noteAgeSeconds) +
+                0.04 * math.sin(8.0 * math.pi * f0 * noteAgeSeconds),
+          };
+          voiceSignal += wave * env * 0.55;
+        }
+      }
+
+      double groove = 0.0;
+      if (includeBeatGroove) {
+        final int beatPos = i % beatIntervalSamples;
+        final int beatIdx = (i ~/ beatIntervalSamples) % (isWaltz ? 3 : 4);
+        if (beatIdx == 0 || (!isWaltz && beatIdx == 2)) {
+          final kickEnv = math.exp(-beatPos / (sampleRate * 0.065));
+          final kickFreq = (deckId == 'A' ? 55.0 : 65.4) +
+              120.0 * math.exp(-beatPos / (sampleRate * 0.02));
+          groove += math.sin(2.0 * math.pi * kickFreq * (beatPos / sampleRate)) *
+              kickEnv *
+              0.30;
+        }
+        final int sixteenthPos = i % sixteenthInterval;
+        final hatEnv = math.exp(-sixteenthPos / (sampleRate * 0.018));
+        final hatNoise =
+            (((i * 1664525 + 1013904223) & 0x7FFFFFFF) / 0x7FFFFFFF) * 2.0 -
+                1.0;
+        groove += hatNoise * hatEnv * 0.10;
+      }
+
+      buffer[i] = _softLimit(voiceSignal + groove);
     }
 
     return buffer;

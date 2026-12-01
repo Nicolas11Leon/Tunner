@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
+import '../../instrument/domain/instrument_profile_entity.dart';
 import '../../practice_recorder/domain/multitrack_session_entity.dart';
 import '../../practice_recorder/domain/practice_recording_entity.dart';
 import '../../sheet_music/domain/score_tree.dart';
 import '../../tuner_viewmodel.dart';
+import '../domain/ensemble_decomposition_entities.dart';
 import '../domain/song_decomposer_service.dart';
+import '../domain/song_package_entity.dart';
 import '../../universal_importer/presentation/score_import_tab_view.dart';
 
 /// Modal interactivo de estudio para la creación, importación y descomposición pedagógica
@@ -46,6 +49,10 @@ class _SongDecomposerModalState extends State<SongDecomposerModal> {
   bool _includePiano = true;
   bool _includeBass = true;
   bool _includeRhythm = true;
+
+  String? _selectedEnsemblePresetId;
+  InstrumentFamily? _selectedInstrumentFamilyFilter;
+  final List<InstrumentProfileEntity> _selectedCustomInstruments = [];
 
   int _selectedOctave = 4;
   String _selectedAccidental = '';
@@ -274,17 +281,60 @@ class _SongDecomposerModalState extends State<SongDecomposerModal> {
       _timeSignature,
     );
 
-    final decomposedPackage = await SongDecomposerService.decomposeCustomScoreAsync(
-      title: _titleController.text.trim().isEmpty ? "Obra Descompuesta" : _titleController.text.trim(),
-      composer: _composerController.text.trim().isEmpty ? "Músico Local" : _composerController.text.trim(),
-      bpm: _bpm,
-      timeSignature: _timeSignature,
-      measures: parsedMeasures,
-      includeLead: _includeLead,
-      includePiano: _includePiano,
-      includeBass: _includeBass,
-      includeRhythm: _includeRhythm,
-    );
+    final title = _titleController.text.trim().isEmpty
+        ? "Obra Descompuesta"
+        : _titleController.text.trim();
+    final composer = _composerController.text.trim().isEmpty
+        ? "Músico Local"
+        : _composerController.text.trim();
+
+    final SongPackage decomposedPackage;
+    if (_selectedCustomInstruments.isNotEmpty) {
+      final slots = <EnsembleSlotEntity>[
+        for (int i = 0; i < _selectedCustomInstruments.length; i++)
+          EnsembleSlotEntity(
+            slotId: '${_selectedCustomInstruments[i].id}_$i',
+            instrument: _selectedCustomInstruments[i],
+            role: EnsembleSlotEntity.inferRoleForInstrument(
+              _selectedCustomInstruments[i],
+              index: i,
+            ),
+          ),
+      ];
+      decomposedPackage = SongDecomposerService.decomposeForInstruments(
+        title: title,
+        composer: composer,
+        bpm: _bpm,
+        timeSignature: _timeSignature,
+        measures: parsedMeasures,
+        slots: slots,
+      );
+    } else if (_selectedEnsemblePresetId != null) {
+      final preset = EnsemblePresetEntity.standardPresets.firstWhere(
+        (p) => p.id == _selectedEnsemblePresetId,
+        orElse: () => EnsemblePresetEntity.standardPresets.first,
+      );
+      decomposedPackage = SongDecomposerService.decomposeForInstruments(
+        title: title,
+        composer: composer,
+        bpm: _bpm,
+        timeSignature: _timeSignature,
+        measures: parsedMeasures,
+        slots: preset.slots,
+      );
+    } else {
+      decomposedPackage = await SongDecomposerService.decomposeCustomScoreAsync(
+        title: title,
+        composer: composer,
+        bpm: _bpm,
+        timeSignature: _timeSignature,
+        measures: parsedMeasures,
+        includeLead: _includeLead,
+        includePiano: _includePiano,
+        includeBass: _includeBass,
+        includeRhythm: _includeRhythm,
+      );
+    }
 
     if (!mounted) return;
     widget.viewModel.addSongPackage(decomposedPackage);
@@ -829,6 +879,111 @@ class _SongDecomposerModalState extends State<SongDecomposerModal> {
         // Teclado interactivo de notas y modificadores
         _buildQuickNoteKeypad(palette),
         const SizedBox(height: 14),
+
+        // Selector de Ensamble Multi-Instrumento
+        Text(
+          "Ensamble Multi-Instrumento (Particellas y Claves)",
+          style: TextStyle(color: palette.textColor, fontSize: 12, fontWeight: FontWeight.bold),
+        ),
+        const SizedBox(height: 6),
+        Wrap(
+          spacing: 6,
+          runSpacing: 6,
+          children: [
+            ChoiceChip(
+              key: const Key('ensemble_preset_standard'),
+              label: const Text("Capas Estandar", style: TextStyle(fontSize: 11)),
+              selected: _selectedEnsemblePresetId == null && _selectedCustomInstruments.isEmpty,
+              onSelected: (_) => setState(() {
+                _selectedEnsemblePresetId = null;
+                _selectedCustomInstruments.clear();
+              }),
+            ),
+            for (final preset in EnsemblePresetEntity.standardPresets)
+              ChoiceChip(
+                key: Key('ensemble_preset_${preset.id}'),
+                label: Text(preset.name, style: const TextStyle(fontSize: 11)),
+                selected: _selectedEnsemblePresetId == preset.id && _selectedCustomInstruments.isEmpty,
+                onSelected: (_) => setState(() {
+                  _selectedEnsemblePresetId = preset.id;
+                  _selectedCustomInstruments.clear();
+                }),
+              ),
+          ],
+        ),
+        const SizedBox(height: 10),
+
+        // Biblioteca de Instrumentos por Familia (42 Instrumentos)
+        Text(
+          "Biblioteca de Instrumentos (${_selectedCustomInstruments.length} seleccionados)",
+          style: TextStyle(color: palette.textMutedColor, fontSize: 11, fontWeight: FontWeight.w600),
+        ),
+        const SizedBox(height: 4),
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            children: [
+              ChoiceChip(
+                key: const Key('instrument_family_all'),
+                label: const Text('Todos', style: TextStyle(fontSize: 10)),
+                selected: _selectedInstrumentFamilyFilter == null,
+                visualDensity: VisualDensity.compact,
+                onSelected: (_) => setState(() => _selectedInstrumentFamilyFilter = null),
+              ),
+              for (final family in InstrumentFamily.values) ...[
+                const SizedBox(width: 4),
+                ChoiceChip(
+                  key: Key('instrument_family_${family.name}'),
+                  label: Text(family.displayName, style: const TextStyle(fontSize: 10)),
+                  selected: _selectedInstrumentFamilyFilter == family,
+                  visualDensity: VisualDensity.compact,
+                  onSelected: (_) => setState(() => _selectedInstrumentFamilyFilter = family),
+                ),
+              ],
+            ],
+          ),
+        ),
+        const SizedBox(height: 6),
+        SizedBox(
+          height: 36,
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: [
+                for (final inst in InstrumentProfileEntity.standardInstruments.where(
+                  (i) =>
+                      _selectedInstrumentFamilyFilter == null ||
+                      i.family == _selectedInstrumentFamilyFilter,
+                ))
+                  Padding(
+                    padding: const EdgeInsets.only(right: 6),
+                    child: FilterChip(
+                      key: Key('custom_instrument_${inst.id}'),
+                      label: Text(
+                        '${inst.name} (${inst.clef.symbol})',
+                        style: const TextStyle(fontSize: 10),
+                      ),
+                      selected: _selectedCustomInstruments.any((s) => s.id == inst.id),
+                      visualDensity: VisualDensity.compact,
+                      onSelected: (selected) {
+                        setState(() {
+                          if (selected) {
+                            if (!_selectedCustomInstruments.any((s) => s.id == inst.id)) {
+                              _selectedCustomInstruments.add(inst);
+                            }
+                            _selectedEnsemblePresetId = null;
+                          } else {
+                            _selectedCustomInstruments.removeWhere((s) => s.id == inst.id);
+                          }
+                        });
+                      },
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 10),
 
         // Opciones de descomposición de capas (Stems)
         Text(

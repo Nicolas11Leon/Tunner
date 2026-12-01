@@ -9,7 +9,9 @@ import '../../../core/file_system/domain/studio_file_system_repository.dart';
 import '../../../core/logging/infrastructure/studio_debug_logger.dart';
 import '../../audio_synthesizer/domain/i_audio_synthesizer_service.dart';
 import '../../instrument/domain/procedural_instrument_synthesizer.dart';
+import '../../song_library/domain/ensemble_decomposition_entities.dart';
 import '../../song_library/domain/song_decomposer_service.dart';
+import '../../song_library/domain/song_package_entity.dart';
 import '../domain/dj_audio_processor.dart';
 import '../domain/dj_console_blueprint_entity.dart';
 import '../domain/dj_gamepad_input_service.dart';
@@ -1138,6 +1140,41 @@ class DjConsoleViewModel extends ChangeNotifier {
     _syncAudioVolumes();
     notifyListeners();
     return analysis.bpm;
+  }
+
+  /// Exporta y carga una obra completa o una particella instrumental individual
+  /// ([InstrumentPartEntity]) directamente en el Deck [deckId] de la Consola de Beats.
+  double loadSongPartToDeck(
+    String deckId, {
+    required SongPackage package,
+    InstrumentPartEntity? part,
+    int durationMs = 16000,
+    bool includeBeatGroove = true,
+  }) {
+    final samples = part != null
+        ? _audioProcessor.synthesizeInstrumentPartTrack(
+            package,
+            part,
+            deckId: deckId,
+            durationMs: durationMs,
+            includeBeatGroove: includeBeatGroove,
+          )
+        : _audioProcessor.synthesizeSongPackageTrack(
+            package,
+            deckId: deckId,
+            durationMs: durationMs,
+          );
+
+    final trackTitle = part != null
+        ? '${package.title} — ${part.instrumentName}'
+        : package.title;
+
+    return loadTrackWithBeatTracking(
+      deckId,
+      title: trackTitle,
+      artist: package.composer,
+      audioSamples: samples,
+    );
   }
 
   /// Carga una canción curada de la biblioteca oficial en la pletina especificada,

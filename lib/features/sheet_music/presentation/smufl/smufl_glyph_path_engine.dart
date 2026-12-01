@@ -207,7 +207,7 @@ class SmuflGlyphPathEngine {
     }
   }
 
-  /// Dibuja la Clave de Sol vectorial SMuFL (`gClef`), anclada en la segunda línea del pentagrama.
+  /// Dibuja la Clave de Sol vectorial SMuFL (`gClef`, U+E050), anclada en la segunda línea del pentagrama.
   void drawGClef(
     Canvas canvas, {
     required Offset anchorLine2,
@@ -220,10 +220,16 @@ class SmuflGlyphPathEngine {
     final scale = staffSpace / 10.0;
     canvas.scale(scale, scale);
 
-    final path = Path();
-    final strokePaint = Paint()
+    final mainStrokePaint = Paint()
       ..color = color
-      ..strokeWidth = 2.2
+      ..strokeWidth = 2.05
+      ..style = PaintingStyle.stroke
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+
+    final calligraphicAccentPaint = Paint()
+      ..color = color
+      ..strokeWidth = 2.95
       ..style = PaintingStyle.stroke
       ..strokeCap = StrokeCap.round
       ..strokeJoin = StrokeJoin.round;
@@ -232,26 +238,42 @@ class SmuflGlyphPathEngine {
       ..color = color
       ..style = PaintingStyle.fill;
 
-    // Eje vertical con bucle superior y gancho inferior con gota
-    path.moveTo(0, -32);
-    path.cubicTo(-6, -20, -8, -12, -4, -4);
-    path.cubicTo(0, 4, 8, 4, 9, -2);
-    path.cubicTo(10, -8, 2, -14, -6, -8);
-    path.cubicTo(-14, -2, -12, 10, 0, 16);
-    path.cubicTo(6, 19, 8, 24, 6, 29);
-    path.cubicTo(4, 34, -2, 35, -5, 32);
+    final bodyPath = Path()
+      ..moveTo(-2.5, 3.0)
+      ..cubicTo(-6.0, 1.2, -6.4, -5.8, 0.5, -9.5)
+      ..cubicTo(6.8, -10.2, 10.4, -5.2, 9.5, -1.0)
+      ..cubicTo(8.8, 5.8, 5.2, 10.2, 1.0, 10.0)
+      ..cubicTo(-5.8, 9.8, -10.8, 6.8, -10.5, 3.5)
+      ..cubicTo(-10.8, -2.5, -9.8, -6.5, -9.5, -7.5)
+      ..cubicTo(-8.2, -13.2, -1.2, -15.8, 4.0, -19.5)
+      ..cubicTo(6.4, -24.0, 6.8, -30.0, 5.0, -34.0)
+      ..cubicTo(3.8, -37.8, 1.8, -39.5, 0.5, -39.0)
+      ..cubicTo(-2.4, -37.8, -3.5, -34.2, -3.2, -31.0)
+      ..cubicTo(-2.4, -23.0, -0.6, -10.0, 0.2, 2.0)
+      ..lineTo(1.5, 25.0)
+      ..cubicTo(1.6, 29.2, -0.6, 31.8, -3.5, 31.5)
+      ..cubicTo(-5.6, 31.2, -7.0, 29.6, -6.8, 28.0);
 
-    canvas.drawPath(path, strokePaint);
+    canvas.drawPath(bodyPath, mainStrokePaint);
 
-    // Gota / punto terminal inferior
-    canvas.drawCircle(const Offset(-5, 32), 3.2, fillPaint);
-    // Bucle central con masa
-    canvas.drawCircle(const Offset(1, -2), 3.0, fillPaint);
+    final bellySwash = Path()
+      ..moveTo(0.8, -9.3)
+      ..cubicTo(6.5, -9.8, 9.8, -5.0, 9.1, -0.8)
+      ..cubicTo(8.4, 5.2, 5.0, 9.5, 1.2, 9.8);
+    canvas.drawPath(bellySwash, calligraphicAccentPaint);
+
+    final upperLoopSwash = Path()
+      ..moveTo(3.8, -20.0)
+      ..cubicTo(6.1, -24.5, 6.4, -30.2, 4.7, -34.0)
+      ..cubicTo(3.5, -37.2, 1.7, -38.8, 0.5, -38.6);
+    canvas.drawPath(upperLoopSwash, calligraphicAccentPaint);
+
+    canvas.drawCircle(const Offset(-5.8, 27.5), 2.55, fillPaint);
 
     canvas.restore();
   }
 
-  /// Dibuja la Clave de Fa vectorial SMuFL (`fClef`), centrada en la cuarta línea del pentagrama.
+  /// Dibuja la Clave de Fa vectorial SMuFL (`fClef`, U+E062), centrada en la cuarta línea del pentagrama.
   void drawFClef(
     Canvas canvas, {
     required Offset anchorLine4,
@@ -264,31 +286,90 @@ class SmuflGlyphPathEngine {
     final scale = staffSpace / 10.0;
     canvas.scale(scale, scale);
 
-    final path = Path();
-    final strokePaint = Paint()
-      ..color = color
-      ..strokeWidth = 2.6
-      ..style = PaintingStyle.stroke
-      ..strokeCap = StrokeCap.round;
-
     final fillPaint = Paint()
       ..color = color
       ..style = PaintingStyle.fill;
 
-    // Cabeza inicial en la línea 4
-    canvas.drawCircle(const Offset(-6, 0), 3.8, fillPaint);
+    canvas.drawCircle(const Offset(-6.2, 0.2), 3.6, fillPaint);
 
-    // Curva principal en C descendente
-    path.moveTo(-6, 0);
-    path.cubicTo(-2, -12, 12, -14, 12, -2);
-    path.cubicTo(12, 8, 4, 16, -6, 22);
-    canvas.drawPath(path, strokePaint);
+    final archPath = Path()
+      ..moveTo(-8.2, -0.8)
+      ..cubicTo(-8.4, -7.2, -2.5, -10.2, 3.8, -10.0)
+      ..cubicTo(10.6, -9.8, 13.8, -4.8, 13.4, 1.5)
+      ..cubicTo(12.8, 9.8, 6.2, 17.6, -6.5, 23.0)
+      ..cubicTo(-7.2, 23.3, -7.6, 22.4, -6.9, 21.8)
+      ..cubicTo(3.6, 15.8, 9.4, 8.8, 9.8, 1.2)
+      ..cubicTo(10.1, -4.2, 7.6, -7.8, 3.2, -8.0)
+      ..cubicTo(-1.8, -8.2, -5.6, -5.2, -5.6, -0.6)
+      ..close();
 
-    // Dos puntos canónicos en espacios 3 y 4 (arriba y abajo de la línea 4)
-    canvas.drawCircle(const Offset(18, -5), 2.4, fillPaint);
-    canvas.drawCircle(const Offset(18, 5), 2.4, fillPaint);
+    canvas.drawPath(archPath, fillPaint);
+
+    canvas.drawCircle(const Offset(17.5, -5.0), 2.15, fillPaint);
+    canvas.drawCircle(const Offset(17.5, 5.0), 2.15, fillPaint);
 
     canvas.restore();
+  }
+
+  /// Dibuja la llave curva simétrica SMuFL (`brace`, U+E000) que agrupa el Gran Pentagrama (Piano / Arpa).
+  void drawBrace(
+    Canvas canvas, {
+    required Offset topLeft,
+    required double totalHeight,
+    required double staffSpace,
+    required Color color,
+  }) {
+    if (totalHeight <= 0) return;
+    final double topY = topLeft.dy;
+    final double bottomY = topLeft.dy + totalHeight;
+    final double midY = topY + (totalHeight / 2.0);
+    final double rightX = topLeft.dx;
+    final double braceWidth = (staffSpace * 0.95).clamp(6.0, 16.0);
+    final double tipX = rightX - braceWidth;
+    final double waistThickness = (staffSpace * 0.28).clamp(1.8, 4.5);
+
+    final path = Path()
+      ..moveTo(rightX, topY)
+      ..cubicTo(
+        rightX - braceWidth * 0.85,
+        topY + totalHeight * 0.14,
+        rightX - braceWidth * 0.15,
+        midY - totalHeight * 0.14,
+        tipX,
+        midY,
+      )
+      ..cubicTo(
+        rightX - braceWidth * 0.15,
+        midY + totalHeight * 0.14,
+        rightX - braceWidth * 0.85,
+        bottomY - totalHeight * 0.14,
+        rightX,
+        bottomY,
+      )
+      ..cubicTo(
+        rightX - braceWidth * 0.65,
+        bottomY - totalHeight * 0.15,
+        rightX - braceWidth * 0.02,
+        midY + totalHeight * 0.14,
+        tipX + waistThickness,
+        midY,
+      )
+      ..cubicTo(
+        rightX - braceWidth * 0.02,
+        midY - totalHeight * 0.14,
+        rightX - braceWidth * 0.65,
+        topY + totalHeight * 0.15,
+        rightX,
+        topY,
+      )
+      ..close();
+
+    canvas.drawPath(
+      path,
+      Paint()
+        ..color = color
+        ..style = PaintingStyle.fill,
+    );
   }
 
   /// Dibuja la Clave de Do vectorial SMuFL (`cClef`, U+E05C), centrada en la línea seleccionada.

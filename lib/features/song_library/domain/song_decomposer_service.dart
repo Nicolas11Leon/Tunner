@@ -6,17 +6,43 @@ import '../../sheet_music/domain/score_tree.dart';
 import '../../instrument/domain/instrument_profile_entity.dart';
 import '../../guided_lessons/domain/instrument_pedagogy_adapter_engine.dart';
 import '../../tuner/domain/note_entity.dart';
+import 'ensemble_decomposition_entities.dart';
+import 'fft_polyphonic_instrument_decomposer.dart';
 import 'song_package_entity.dart';
 import 'i_song_decomposer_service.dart';
 
 export 'i_song_decomposer_service.dart';
 
+class _MidiNoteSliceEntry {
+  final int midi;
+  final int durationTicks;
+
+  const _MidiNoteSliceEntry({
+    required this.midi,
+    required this.durationTicks,
+  });
+}
+
 /// Servicio de datos / repositorio para la gestión de la biblioteca de canciones y descomposición de pistas.
 class SongDecomposerService {
   const SongDecomposerService();
 
-  /// Biblioteca canónica de canciones curadas y descompuestas por capas offline.
-  static List<SongPackage> getCuratedLibrary() {
+  static const InstrumentPedagogyAdapterEngine _adapter =
+      InstrumentPedagogyAdapterEngine();
+
+  /// Motor FFT Radix-2 precomputado de forma anticipada (zero lazy computation).
+  static final FftPolyphonicInstrumentDecomposer _eagerFftDecomposer =
+      FftPolyphonicInstrumentDecomposer();
+
+  /// Biblioteca canónica precomputada de forma anticipada en memoria (zero lazy computation).
+  static final List<SongPackage> _precomputedCuratedLibrary =
+      List.unmodifiable(_buildCuratedLibrary());
+
+  /// Retorna una copia mutable en O(1) de la biblioteca precomputada sin reconstrucción perezosa.
+  static List<SongPackage> getCuratedLibrary() =>
+      List<SongPackage>.from(_precomputedCuratedLibrary);
+
+  static List<SongPackage> _buildCuratedLibrary() {
     return [
       SongPackage(
         id: "pachelbel_canon",
@@ -137,7 +163,97 @@ class SongDecomposerService {
           ],
         ),
       ),
+      _buildCuratedPackageFromNotation(
+        id: "bach_minuet_g_major",
+        title: "Minueto en Sol Mayor (BWV Anh. 114)",
+        composer: "Johann Sebastian Bach",
+        genre: MusicGenre.baroque,
+        difficulty: SongDifficulty.intermediate,
+        bpm: 116,
+        timeSignature: TimeSignature.waltzTime34,
+        notation:
+            "Re5:4 Sol4:2 La4:2 Si4:2 Do5:2 & Sol3:8 La3:4 | Re5:4 Sol4:4 Sol4:4 & Si3:12 | Mi5:4 Do5:2 Re5:2 Mi5:2 Fa#5:2 & Do4:8 Do3:4 | Sol5:4 Sol4:4 Sol4:4 & Si2:12",
+        slots: EnsemblePresetEntity.standardPresets[0].slots,
+      ),
+      _buildCuratedPackageFromNotation(
+        id: "beethoven_moonlight_sonata",
+        title: "Sonata Claro de Luna (Op. 27 No. 2)",
+        composer: "Ludwig van Beethoven",
+        genre: MusicGenre.romantic,
+        difficulty: SongDifficulty.advanced,
+        bpm: 56,
+        timeSignature: TimeSignature.commonTime44,
+        notation:
+            "Sol#4:4 Do#5:4 Mi5:4 Sol#4:4 & Do#2:16 | Sol#4:4 Do#5:4 Mi5:4 Sol#4:4 & Si1:16 | La4:4 Re5:4 Fa#5:4 La4:4 & La1:16 | La4:4 Do#5:4 Mi5:4 Sol#4:4 & Sol#1:16",
+        slots: EnsemblePresetEntity.standardPresets[0].slots,
+      ),
+      _buildCuratedPackageFromNotation(
+        id: "satie_gymnopedie_1",
+        title: "Gymnopedie No. 1",
+        composer: "Erik Satie",
+        genre: MusicGenre.contemporary,
+        difficulty: SongDifficulty.intermediate,
+        bpm: 76,
+        timeSignature: TimeSignature.waltzTime34,
+        notation:
+            "[Si3,Re4,Fa#4]:8 _:4 & Sol2:12 | [La3,Do#4,Fa#4]:8 _:4 & Re2:12 | Fa#5:4 La5:4 Sol5:4 & [Sol2,Si3,Re4]:12 | Fa#5:4 Do#5:4 Si4:4 & [Re2,La3,Do#4]:12",
+        slots: EnsemblePresetEntity.standardPresets[1].slots,
+      ),
     ];
+  }
+
+  static SongPackage _buildCuratedPackageFromNotation({
+    required String id,
+    required String title,
+    required String composer,
+    required MusicGenre genre,
+    required SongDifficulty difficulty,
+    required int bpm,
+    required TimeSignature timeSignature,
+    required String notation,
+    required List<EnsembleSlotEntity> slots,
+  }) {
+    final measures = parseMelodyText(notation, timeSignature);
+    final pkg = decomposeForInstruments(
+      title: title,
+      composer: composer,
+      bpm: bpm,
+      timeSignature: timeSignature,
+      measures: measures,
+      slots: slots,
+      genre: genre,
+      difficulty: difficulty,
+    );
+    return pkg.copyWith(id: id);
+  }
+
+  /// Descompone audio PCM polifonico de cualquier instrumento (A0 a C8) usando el motor
+  /// FFT Cooley-Tukey Radix-2 precomputado y reparte las voces en particellas instrumentales.
+  static SongPackage decomposeAudioSamplesWithFft({
+    required String title,
+    required String composer,
+    required List<double> samples,
+    double sampleRate = 44100.0,
+    int bpm = 120,
+    TimeSignature timeSignature = TimeSignature.commonTime44,
+    List<EnsembleSlotEntity> slots = const [],
+    double a4Ref = 440.0,
+  }) {
+    final measures = _eagerFftDecomposer.decomposeSamplesToMeasures(
+      samples: samples,
+      sampleRate: sampleRate,
+      bpm: bpm,
+      timeSignature: timeSignature,
+      a4Ref: a4Ref,
+    );
+    return decomposeForInstruments(
+      title: title,
+      composer: composer,
+      bpm: bpm,
+      timeSignature: timeSignature,
+      measures: measures,
+      slots: slots,
+    );
   }
 
   /// Colección de obras populares y ejercicios listos para descomponer interactivamente.
@@ -283,18 +399,70 @@ class SongDecomposerService {
   /// - Silencios: "_:4" o "Sil:4" o "R:4"
   static List<MeasureEntity> parseMelodyText(String input, TimeSignature timeSignature) {
     final measures = <MeasureEntity>[];
-    final ticksPerMeasure = timeSignature.totalTicks;
-
-    // Si viene separado explícitamente por barras '|'
     final rawMeasureBlocks = input.split('|');
 
-    int currentMeasureIndex = 0;
+    for (final rawBlock in rawMeasureBlocks) {
+      final block = rawBlock.trim();
+      if (block.isEmpty) continue;
+
+      if (block.contains('&')) {
+        // Voces paralelas dentro del mismo compas (ej. mano derecha & mano izquierda)
+        final layers = block.split('&');
+        final combinedNotes = <HierarchicalNote>[];
+        for (final layer in layers) {
+          final layerMeasures = _parseSequentialTokens(layer.trim(), timeSignature);
+          if (layerMeasures.isNotEmpty) {
+            combinedNotes.addAll(layerMeasures.first.notes.where((n) => !n.isRest));
+          }
+        }
+        measures.add(
+          _padUncoveredTicksWithRests(
+            combinedNotes,
+            measures.length,
+            timeSignature,
+          ),
+        );
+      } else {
+        final parsed = _parseSequentialTokens(
+          block,
+          timeSignature,
+          startMeasureIndex: measures.length,
+        );
+        measures.addAll(parsed);
+      }
+    }
+
+    if (measures.isEmpty) {
+      measures.add(
+        MeasureEntity(
+          index: 0,
+          timeSignature: timeSignature,
+          notes: [
+            HierarchicalNote.rest(
+              startTick: 0,
+              durationTicks: timeSignature.totalTicks,
+            ),
+          ],
+        ),
+      );
+    }
+
+    return measures;
+  }
+
+  static List<MeasureEntity> _parseSequentialTokens(
+    String block,
+    TimeSignature timeSignature, {
+    int startMeasureIndex = 0,
+  }) {
+    final measures = <MeasureEntity>[];
+    final ticksPerMeasure = timeSignature.totalTicks;
+    int currentMeasureIndex = startMeasureIndex;
     int currentTickInMeasure = 0;
     var currentMeasureNotes = <HierarchicalNote>[];
 
     void commitCurrentMeasure() {
       if (currentTickInMeasure < ticksPerMeasure) {
-        // Rellenar automáticamente el compás con silencio para cumplir con la métrica
         currentMeasureNotes.add(
           HierarchicalNote.rest(
             startTick: currentTickInMeasure,
@@ -313,32 +481,58 @@ class SongDecomposerService {
       currentMeasureNotes = [];
     }
 
-    // Procesa tokens
-    for (final block in rawMeasureBlocks) {
-      final tokens = block.trim().split(RegExp(r'\s+')).where((t) => t.isNotEmpty);
+    final tokens = block.split(RegExp(r'\s+')).where((t) => t.isNotEmpty);
+    for (final token in tokens) {
+      String notePart = token;
+      int durationTicks = 4;
 
-      for (final token in tokens) {
-        // Extraer nota y duración (ej: "Do4:4" o "Mi5:2")
-        String notePart = token;
-        int durationTicks = 4; // Por defecto: negra = 4 sub-ticks
+      if (token.contains(':')) {
+        final parts = token.split(':');
+        notePart = parts[0];
+        final parsedDuration = int.tryParse(parts[1]);
+        if (parsedDuration != null && parsedDuration > 0) {
+          durationTicks = parsedDuration;
+        }
+      }
 
-        if (token.contains(':')) {
-          final parts = token.split(':');
-          notePart = parts[0];
-          final parsedDuration = int.tryParse(parts[1]);
-          if (parsedDuration != null && parsedDuration > 0) {
-            durationTicks = parsedDuration;
+      if (currentTickInMeasure + durationTicks > ticksPerMeasure) {
+        commitCurrentMeasure();
+      }
+
+      // Acorde simultaneo: [Do4,Mi4,Sol4]:4 o Do4+Mi4+Sol4:4
+      final stripped = notePart.replaceAll('[', '').replaceAll(']', '');
+      final chordParts = stripped
+          .split(RegExp(r'[,+]'))
+          .map((s) => s.trim())
+          .where((s) => s.isNotEmpty)
+          .toList();
+
+      if (chordParts.length > 1) {
+        final validNotes = chordParts
+            .map(normalizeNoteName)
+            .where((n) => n.isNotEmpty)
+            .toList();
+        if (validNotes.isEmpty) {
+          currentMeasureNotes.add(
+            HierarchicalNote.rest(
+              startTick: currentTickInMeasure,
+              durationTicks: durationTicks,
+            ),
+          );
+        } else {
+          for (final n in validNotes) {
+            currentMeasureNotes.add(
+              HierarchicalNote.note(
+                startTick: currentTickInMeasure,
+                durationTicks: durationTicks,
+                noteName: n,
+              ),
+            );
           }
         }
-
+      } else {
         final normalized = normalizeNoteName(notePart);
         final isRest = normalized.isEmpty;
-
-        // Si agregar esta nota excede el compás actual, cerrar el compás
-        if (currentTickInMeasure + durationTicks > ticksPerMeasure) {
-          commitCurrentMeasure();
-        }
-
         currentMeasureNotes.add(
           isRest
               ? HierarchicalNote.rest(
@@ -351,42 +545,62 @@ class SongDecomposerService {
                   noteName: normalized,
                 ),
         );
-
-        currentTickInMeasure += durationTicks;
-
-        if (currentTickInMeasure == ticksPerMeasure) {
-          commitCurrentMeasure();
-        }
       }
 
-      // Si el bloque terminó con una barra explícita '|' y hay notas pendientes
-      if (rawMeasureBlocks.length > 1 && currentMeasureNotes.isNotEmpty) {
+      currentTickInMeasure += durationTicks;
+      if (currentTickInMeasure == ticksPerMeasure) {
         commitCurrentMeasure();
       }
     }
 
-    // Si quedaron notas pendientes en el último compás
     if (currentMeasureNotes.isNotEmpty) {
       commitCurrentMeasure();
     }
 
-    // Si no se pudo generar ningún compás (entrada vacia o invalida), retornar un compás de silencio
-    if (measures.isEmpty) {
-      measures.add(
-        MeasureEntity(
-          index: 0,
-          timeSignature: timeSignature,
-          notes: [
-            HierarchicalNote.rest(
-              startTick: 0,
-              durationTicks: timeSignature.totalTicks,
-            ),
-          ],
-        ),
-      );
+    return measures;
+  }
+
+  static MeasureEntity _padUncoveredTicksWithRests(
+    List<HierarchicalNote> notes,
+    int measureIndex,
+    TimeSignature timeSignature,
+  ) {
+    final ticksPerMeasure = timeSignature.totalTicks;
+    final covered = List<bool>.filled(ticksPerMeasure, false);
+    final sanitized = <HierarchicalNote>[];
+
+    for (final note in notes) {
+      if (note.startTick < 0 || note.startTick >= ticksPerMeasure) continue;
+      final clampedDur = math.min(note.durationTicks, ticksPerMeasure - note.startTick);
+      if (clampedDur <= 0) continue;
+      if (!note.isRest) {
+        sanitized.add(note.copyWith(durationTicks: clampedDur));
+        for (int t = note.startTick; t < note.startTick + clampedDur; t++) {
+          covered[t] = true;
+        }
+      }
     }
 
-    return measures;
+    int cursor = 0;
+    while (cursor < ticksPerMeasure) {
+      if (covered[cursor]) {
+        cursor++;
+        continue;
+      }
+      int gapLen = 0;
+      while (cursor + gapLen < ticksPerMeasure && !covered[cursor + gapLen]) {
+        gapLen++;
+      }
+      sanitized.add(HierarchicalNote.rest(startTick: cursor, durationTicks: gapLen));
+      cursor += gapLen;
+    }
+
+    sanitized.sort((a, b) => a.startTick.compareTo(b.startTick));
+    return MeasureEntity(
+      index: measureIndex,
+      timeSignature: timeSignature,
+      notes: List.unmodifiable(sanitized),
+    );
   }
 
   static String _transposeNoteBySemitones(String noteName, int semitones) {
@@ -638,6 +852,36 @@ class SongDecomposerService {
       const AudioTrack(id: "user_piano", title: "Acompañamiento", instrumentIcon: "piano", volume: 0.75),
     ]);
 
+    final ensembleSlots = <EnsembleSlotEntity>[
+      if (includeLead)
+        const EnsembleSlotEntity(
+          slotId: "lead_stem",
+          instrument: InstrumentProfileEntity.flute,
+          role: EnsembleVoiceRole.sopranoLead,
+        ),
+      if (includePiano)
+        const EnsembleSlotEntity(
+          slotId: "harmony_stem",
+          instrument: InstrumentProfileEntity.grandPiano,
+          role: EnsembleVoiceRole.fullPolyphonic,
+        ),
+      if (includeBass)
+        const EnsembleSlotEntity(
+          slotId: "bass_stem",
+          instrument: InstrumentProfileEntity.cello,
+          role: EnsembleVoiceRole.bassLine,
+        ),
+    ];
+
+    final decomposed = decomposeForInstruments(
+      title: safeTitle,
+      composer: composer,
+      bpm: safeBpm,
+      timeSignature: timeSignature,
+      measures: measures,
+      slots: ensembleSlots,
+    );
+
     return SongPackage(
       id: "custom_${DateTime.now().millisecondsSinceEpoch}",
       title: safeTitle,
@@ -649,9 +893,197 @@ class SongDecomposerService {
       score: HierarchicalScore(
         title: safeTitle,
         baseBpm: safeBpm,
-        measures: measures,
+        measures: decomposed.score.measures,
       ),
       stemScores: stemScores,
+      instrumentParts: decomposed.instrumentParts,
+    );
+  }
+
+  /// Descompone una obra polifonica en [slots] de instrumentos configurados por el usuario,
+  /// repartiendo voces por tesitura y aplicando transposicion escrita exacta (-T).
+  static SongPackage decomposeForInstruments({
+    required String title,
+    required String composer,
+    required int bpm,
+    required TimeSignature timeSignature,
+    required List<MeasureEntity> measures,
+    required List<EnsembleSlotEntity> slots,
+    MusicGenre genre = MusicGenre.contemporary,
+    SongDifficulty difficulty = SongDifficulty.intermediate,
+    bool transposeWrittenParts = true,
+  }) {
+    final safeBpm = bpm.clamp(20, 300);
+    final safeTitle = title.trim().isEmpty ? "Obra Personalizada" : title.trim();
+    final effectiveSlots = slots.isNotEmpty
+        ? slots
+        : EnsemblePresetEntity.standardPresets.first.slots;
+
+    final normalizedMeasures = measures
+        .map((m) => _padUncoveredTicksWithRests(m.notes, m.index, m.timeSignature))
+        .toList(growable: false);
+
+    final tracks = <AudioTrack>[];
+    final stemScores = <String, HierarchicalScore>{};
+    final parts = <InstrumentPartEntity>[];
+
+    int harmonyCounter = 0;
+    for (final slot in effectiveSlots) {
+      final inst = slot.instrument;
+      final isHarmonySlot = slot.role == EnsembleVoiceRole.innerHarmony;
+      final harmonyOrdinal = isHarmonySlot ? harmonyCounter++ : 0;
+
+      final partMeasures = <MeasureEntity>[];
+      for (final measure in normalizedMeasures) {
+        final Map<int, List<_MidiNoteSliceEntry>> slices = {};
+        for (final note in measure.notes) {
+          if (note.isRest || note.noteName.isEmpty) continue;
+          final midi = _adapter.noteNameToMidi(note.noteName);
+          if (midi == null) continue;
+          slices.putIfAbsent(note.startTick, () => []).add(
+                _MidiNoteSliceEntry(midi: midi, durationTicks: note.durationTicks),
+              );
+        }
+
+        final outNotes = <HierarchicalNote>[];
+        final sortedTicks = slices.keys.toList()..sort();
+
+        for (final tick in sortedTicks) {
+          final slice = slices[tick]!..sort((a, b) => a.midi.compareTo(b.midi));
+          final minEntry = slice.first;
+          final maxEntry = slice.last;
+
+          if (slot.role == EnsembleVoiceRole.fullPolyphonic) {
+            for (final entry in slice) {
+              final writtenMidi = transposeWrittenParts
+                  ? entry.midi - inst.transpositionSemitones
+                  : entry.midi;
+              outNotes.add(
+                HierarchicalNote.note(
+                  startTick: tick,
+                  durationTicks: entry.durationTicks,
+                  noteName: _adapter.midiToNoteName(writtenMidi),
+                ),
+              );
+            }
+            if (slice.every((e) => e.midi >= 60) && tick == sortedTicks.first) {
+              int bassMidi = minEntry.midi;
+              while (bassMidi >= 60) {
+                bassMidi -= 12;
+              }
+              while (bassMidi < 36) {
+                bassMidi += 12;
+              }
+              outNotes.add(
+                HierarchicalNote.note(
+                  startTick: tick,
+                  durationTicks: minEntry.durationTicks,
+                  noteName: _adapter.midiToNoteName(bassMidi),
+                ),
+              );
+            }
+          } else if (slot.role == EnsembleVoiceRole.sopranoLead) {
+            final ranged = _adapter.shiftMidiToInstrumentRange(maxEntry.midi, inst);
+            final written = transposeWrittenParts
+                ? ranged - inst.transpositionSemitones
+                : ranged;
+            outNotes.add(
+              HierarchicalNote.note(
+                startTick: tick,
+                durationTicks: maxEntry.durationTicks,
+                noteName: _adapter.midiToNoteName(written),
+              ),
+            );
+          } else if (slot.role == EnsembleVoiceRole.bassLine) {
+            int targetConcertMidi = minEntry.midi;
+            if (slice.length == 1 && targetConcertMidi >= 60) {
+              while (targetConcertMidi >= 60) {
+                targetConcertMidi -= 12;
+              }
+            }
+            final ranged = _adapter.shiftMidiToInstrumentRange(targetConcertMidi, inst);
+            final written = transposeWrittenParts
+                ? ranged - inst.transpositionSemitones
+                : ranged;
+            outNotes.add(
+              HierarchicalNote.note(
+                startTick: tick,
+                durationTicks: minEntry.durationTicks,
+                noteName: _adapter.midiToNoteName(written),
+              ),
+            );
+          } else {
+            int targetConcertMidi;
+            if (slice.length >= 3) {
+              final innerList = slice.sublist(1, slice.length - 1);
+              targetConcertMidi = innerList[harmonyOrdinal % innerList.length].midi;
+            } else if (slice.length == 2) {
+              targetConcertMidi = minEntry.midi;
+            } else {
+              targetConcertMidi = maxEntry.midi - (harmonyOrdinal.isEven ? 4 : 7);
+            }
+            final ranged = _adapter.shiftMidiToInstrumentRange(targetConcertMidi, inst);
+            final written = transposeWrittenParts
+                ? ranged - inst.transpositionSemitones
+                : ranged;
+            outNotes.add(
+              HierarchicalNote.note(
+                startTick: tick,
+                durationTicks: maxEntry.durationTicks,
+                noteName: _adapter.midiToNoteName(written),
+              ),
+            );
+          }
+        }
+
+        partMeasures.add(
+          _padUncoveredTicksWithRests(outNotes, measure.index, measure.timeSignature),
+        );
+      }
+
+      final partScore = HierarchicalScore(
+        title: "$safeTitle - ${inst.name}",
+        baseBpm: safeBpm,
+        measures: partMeasures,
+      );
+
+      tracks.add(
+        AudioTrack(
+          id: slot.slotId,
+          title: inst.name,
+          instrumentIcon: inst.clef == InstrumentClef.grandStaff ? "piano" : "music_note",
+          volume: slot.role == EnsembleVoiceRole.sopranoLead ? 0.90 : 0.78,
+        ),
+      );
+      stemScores[slot.slotId] = partScore;
+      parts.add(
+        InstrumentPartEntity(
+          partId: slot.slotId,
+          instrumentId: inst.id,
+          instrumentName: inst.name,
+          clef: inst.clef,
+          transpositionSemitones: inst.transpositionSemitones,
+          role: slot.role,
+          score: partScore,
+        ),
+      );
+    }
+
+    return SongPackage(
+      id: "ensemble_${DateTime.now().millisecondsSinceEpoch}",
+      title: safeTitle,
+      composer: composer.trim().isEmpty ? "Compositor Local" : composer.trim(),
+      genre: genre,
+      difficulty: difficulty,
+      defaultBpm: safeBpm,
+      tracks: tracks,
+      score: HierarchicalScore(
+        title: safeTitle,
+        baseBpm: safeBpm,
+        measures: normalizedMeasures,
+      ),
+      stemScores: stemScores,
+      instrumentParts: parts,
     );
   }
 

@@ -1,5 +1,6 @@
 import '../../mixer/domain/mixer_track_entity.dart';
 import '../../sheet_music/domain/score_tree.dart';
+import 'ensemble_decomposition_entities.dart';
 
 /// Dificultad pedagógica de la obra musical.
 enum SongDifficulty {
@@ -30,6 +31,7 @@ class SongPackage {
   final HierarchicalScore score;
   final List<AudioTrack> tracks; // Stems de acompañamiento (ej: Piano, Voz, Guitarras, Bajo)
   final Map<String, HierarchicalScore> stemScores;
+  final List<InstrumentPartEntity> instrumentParts;
 
   const SongPackage({
     required this.id,
@@ -41,10 +43,25 @@ class SongPackage {
     required this.score,
     required this.tracks,
     this.stemScores = const {},
+    this.instrumentParts = const [],
   });
 
   int get totalMeasures => score.totalMeasures;
   TimeSignature get initialTimeSignature => score.measures.isNotEmpty ? score.measures.first.timeSignature : TimeSignature.commonTime44;
+
+  /// Busca una particella por su identificador de pista/particella.
+  InstrumentPartEntity? findPartById(String? partId) {
+    if (partId == null) return null;
+    for (final part in instrumentParts) {
+      if (part.partId == partId) return part;
+    }
+    return null;
+  }
+
+  /// Resuelve la partitura a mostrar para [partId], retornando [score] si es null o no existe.
+  HierarchicalScore resolveScoreForPart(String? partId) {
+    return findPartById(partId)?.score ?? score;
+  }
 
   SongPackage copyWith({
     String? id,
@@ -56,6 +73,7 @@ class SongPackage {
     HierarchicalScore? score,
     List<AudioTrack>? tracks,
     Map<String, HierarchicalScore>? stemScores,
+    List<InstrumentPartEntity>? instrumentParts,
   }) {
     return SongPackage(
       id: id ?? this.id,
@@ -67,6 +85,7 @@ class SongPackage {
       score: score ?? this.score,
       tracks: tracks ?? this.tracks,
       stemScores: stemScores ?? this.stemScores,
+      instrumentParts: instrumentParts ?? this.instrumentParts,
     );
   }
 
@@ -82,6 +101,8 @@ class SongPackage {
       'tracks': tracks.map((t) => t.toMap()).toList(),
       if (stemScores.isNotEmpty)
         'stemScores': stemScores.map((k, v) => MapEntry(k, v.toMap())),
+      if (instrumentParts.isNotEmpty)
+        'instrumentParts': instrumentParts.map((p) => p.toMap()).toList(),
     };
   }
 
@@ -100,6 +121,12 @@ class SongPackage {
       }
     });
 
+    final rawParts = map['instrumentParts'] as List<dynamic>? ?? [];
+    final parsedParts = rawParts
+        .whereType<Map<String, dynamic>>()
+        .map((p) => InstrumentPartEntity.fromMap(p))
+        .toList();
+
     return SongPackage(
       id: map['id'] as String? ?? 'pkg_${DateTime.now().millisecondsSinceEpoch}',
       title: map['title'] as String? ?? 'Partitura sin título',
@@ -116,6 +143,7 @@ class SongPackage {
       score: HierarchicalScore.fromMap(map['score'] as Map<String, dynamic>? ?? {}),
       tracks: tracksList,
       stemScores: parsedStemScores,
+      instrumentParts: parsedParts,
     );
   }
 }

@@ -1553,6 +1553,57 @@ class _CompositionNotationWorkspaceViewState
         if (_workflowTaskMode == ScoreWorkflowTaskMode.practice)
           _buildAbMeasureLoopBar(context, tokens),
 
+        // Selector de Particellas por Instrumento / Guion Completo
+        if (viewModel.activePackage.instrumentParts.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 3.0),
+            child: SingleChildScrollView(
+              key: const Key('instrument_parts_selector_bar'),
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [
+                  ChoiceChip(
+                    key: const Key('part_chip_full_score'),
+                    label: const Text('Guion Completo'),
+                    selected: viewModel.selectedPartId == null,
+                    selectedColor: tokens.accentPrimary,
+                    backgroundColor: tokens.inputSurface,
+                    labelStyle: TextStyle(
+                      color: viewModel.selectedPartId == null
+                          ? Colors.black
+                          : tokens.textPrimary,
+                      fontSize: 11,
+                      fontWeight: FontWeight.bold,
+                    ),
+                    visualDensity: VisualDensity.compact,
+                    onSelected: (_) => viewModel.selectInstrumentPart(null),
+                  ),
+                  for (final part in viewModel.activePackage.instrumentParts) ...[
+                    const SizedBox(width: 6),
+                    ChoiceChip(
+                      key: Key('part_chip_${part.partId}'),
+                      label: Text('${part.instrumentName} (${part.clef.displayName})'),
+                      selected: viewModel.selectedPartId == part.partId,
+                      selectedColor: tokens.accentPrimary,
+                      backgroundColor: tokens.inputSurface,
+                      labelStyle: TextStyle(
+                        color: viewModel.selectedPartId == part.partId
+                            ? Colors.black
+                            : tokens.textPrimary,
+                        fontSize: 11,
+                        fontWeight: viewModel.selectedPartId == part.partId
+                            ? FontWeight.bold
+                            : FontWeight.w600,
+                      ),
+                      visualDensity: VisualDensity.compact,
+                      onSelected: (_) => viewModel.selectInstrumentPart(part.partId),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+
         // Lienzo del Pentagrama Tipográfico SMuFL (Edición Directa con Clic y Arrastre Vertical)
         if (viewModel.workspaceConfiguration.showSheetMusicCanvas)
           Expanded(
@@ -1582,7 +1633,7 @@ class _CompositionNotationWorkspaceViewState
                     measureIndex: viewModel.currentMeasureIndex,
                     totalMeasures: viewModel.totalMeasures,
                     palette: palette,
-                    clef: viewModel.activeInstrument.clef,
+                    clef: viewModel.activeScoreClef,
                     selectedNoteIndex: viewModel.selectedScoreNoteIndex,
                     loopStartMeasure: _isAbLoopActive ? (_loopMeasureA - 1) : null,
                     loopEndMeasure: _isAbLoopActive ? (_loopMeasureB - 1) : null,

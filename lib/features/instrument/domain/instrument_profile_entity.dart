@@ -2,7 +2,8 @@
 enum InstrumentClef {
   treble('Clave de Sol', '𝄞'),
   bass('Clave de Fa', '𝄢'),
-  alto('Clave de Do', '𝄡');
+  alto('Clave de Do', '𝄡'),
+  grandStaff('Gran Pentagrama (Sol + Fa)', '𝄞/𝄢');
 
   final String displayName;
   final String symbol;
@@ -311,8 +312,9 @@ class InstrumentProfileEntity {
     id: 'ukulele', name: 'Ukelele', family: InstrumentFamily.strings, key: InstrumentKey.concertC, transpositionSemitones: 0, minFrequencyHz: 261.63, maxFrequencyHz: 880.00,
   );
   static const InstrumentProfileEntity grandPiano = InstrumentProfileEntity(
-    id: 'grand_piano', name: 'Piano de Cola', family: InstrumentFamily.percussion, key: InstrumentKey.concertC, transpositionSemitones: 0, minFrequencyHz: 27.50, maxFrequencyHz: 4186.01,
+    id: 'grand_piano', name: 'Piano de Cola', family: InstrumentFamily.percussion, key: InstrumentKey.concertC, clef: InstrumentClef.grandStaff, transpositionSemitones: 0, minFrequencyHz: 27.50, maxFrequencyHz: 4186.01,
   );
+  static const InstrumentProfileEntity piano = grandPiano;
   static const InstrumentProfileEntity harpsichord = InstrumentProfileEntity(
     id: 'harpsichord', name: 'Clavecín', family: InstrumentFamily.percussion, key: InstrumentKey.concertC, transpositionSemitones: 0, minFrequencyHz: 65.41, maxFrequencyHz: 2093.00,
   );

@@ -147,10 +147,8 @@ class RealSheetMusicPainter extends CustomPainter {
     return palette.musicalSymbolsColor;
   }
 
-  /// Calcula el offset de semiespacio de la nota respecto a la línea 1 del pentagrama.
-  /// Línea 1 = 0, Línea 2 = 2, Línea 3 (centro) = 4, Línea 4 = 6, Línea 5 = 8.
-  int getNoteStep(String note) {
-    if (note.isEmpty || note == "--") return -100;
+  int? _absStepOf(String note) {
+    if (note.isEmpty || note == "--") return null;
     String raw = note
         .replaceAll(_digitsRegExp, '')
         .replaceAll(_accidentalSuffixRegExp, '')
@@ -175,7 +173,14 @@ class RealSheetMusicPainter extends CustomPainter {
       case "si": case "b": diatonic = 6; break;
       default: diatonic = 0;
     }
-    final absStep = (octave * 7) + diatonic;
+    return (octave * 7) + diatonic;
+  }
+
+  /// Calcula el offset de semiespacio de la nota respecto a la línea 1 del pentagrama.
+  /// Línea 1 = 0, Línea 2 = 2, Línea 3 (centro) = 4, Línea 4 = 6, Línea 5 = 8.
+  int getNoteStep(String note) {
+    final absStep = _absStepOf(note);
+    if (absStep == null) return -100;
 
     // En Clave de Sol (treble): Línea 1 es Mi4 (4*7 + 2 = 30)
     // En Clave de Fa (bass): Línea 1 es Sol2 (2*7 + 4 = 18)
@@ -184,11 +189,15 @@ class RealSheetMusicPainter extends CustomPainter {
       InstrumentClef.bass => 18,
       InstrumentClef.alto => 24,
       InstrumentClef.treble => 30,
+      InstrumentClef.grandStaff => absStep >= 28 ? 30 : 18,
     };
     return absStep - refStep;
   }
 
   double _computeStaffSpacing(Size size) {
+    if (clef == InstrumentClef.grandStaff) {
+      return (size.height / 24.0).clamp(5.0, 14.0);
+    }
     return math.min(size.height / 14.0, 16.0);
   }
 
@@ -244,6 +253,7 @@ class RealSheetMusicPainter extends CustomPainter {
       InstrumentClef.bass => 18,
       InstrumentClef.alto => 24,
       InstrumentClef.treble => 30,
+      InstrumentClef.grandStaff => 30,
     };
 
     final int absStep = (refStep + step).clamp(7, 55);
@@ -272,6 +282,10 @@ class RealSheetMusicPainter extends CustomPainter {
     final double staffCenterY = size.height / 2.0;
     final double staffSpacing = _computeStaffSpacing(size);
     final double line1Y = staffCenterY + (staffSpacing * 2.0);
+    final double grandSystemHeight = 11.5 * staffSpacing;
+    final double grandTrebleLine1Y =
+        ((size.height - grandSystemHeight) / 2.0) + (4.0 * staffSpacing);
+    final double grandBassLine1Y = grandTrebleLine1Y + (7.5 * staffSpacing);
 
     final matchingXIndices = <int>[];
     for (int i = 0; i < notes.length; i++) {
@@ -293,9 +307,19 @@ class RealSheetMusicPainter extends CustomPainter {
 
     for (final i in matchingXIndices) {
       final note = notes[i];
-      final noteY = note.isRest
-          ? staffCenterY
-          : line1Y - (getNoteStep(note.noteName) * (staffSpacing / 2.0));
+      double noteY;
+      if (note.isRest) {
+        noteY = clef == InstrumentClef.grandStaff
+            ? grandTrebleLine1Y - (2.0 * staffSpacing)
+            : staffCenterY;
+      } else if (clef == InstrumentClef.grandStaff) {
+        final absStep = _absStepOf(note.noteName) ?? 28;
+        final isTreble = absStep >= 28;
+        final refLine1Y = isTreble ? grandTrebleLine1Y : grandBassLine1Y;
+        noteY = refLine1Y - (getNoteStep(note.noteName) * (staffSpacing / 2.0));
+      } else {
+        noteY = line1Y - (getNoteStep(note.noteName) * (staffSpacing / 2.0));
+      }
       final dy = (localOffset.dy - noteY).abs();
 
       if (dy < minDistance) {
@@ -332,7 +356,365 @@ class RealSheetMusicPainter extends CustomPainter {
     }
   }
 
+  void _paintGrandStaffScore(Canvas canvas, Size size) {
+    final double staffSpacing = _computeStaffSpacing(size);
+    final double leftMargin = _computeLeftMargin() + 7.0;
+    const double rightMargin = 20.0;
+    final double playAreaWidth =
+        math.max(40.0, size.width - leftMargin - rightMargin);
+    final int totalMeasureTicks = math.max(1, timeSignature.totalTicks);
+    final double stepWidth = playAreaWidth / totalMeasureTicks;
+
+    final double systemHeight = 11.5 * staffSpacing;
+    final double trebleTopY = (size.height - systemHeight) / 2.0;
+    final double trebleLine1Y = trebleTopY + (4.0 * staffSpacing);
+    final double bassTopY = trebleLine1Y + (3.5 * staffSpacing);
+    final double bassLine1Y = bassTopY + (4.0 * staffSpacing);
+
+    final linePaint = Paint()
+      ..color = palette.staffLinesColor
+      ..strokeWidth = (staffSpacing * 0.13).clamp(1.1, 2.0);
+    const double staffStartX = 14.0;
+
+    for (int i = 0; i < 5; i++) {
+      canvas.drawLine(
+        Offset(staffStartX, trebleLine1Y - (i * staffSpacing)),
+        Offset(size.width, trebleLine1Y - (i * staffSpacing)),
+        linePaint,
+      );
+      canvas.drawLine(
+        Offset(staffStartX, bassLine1Y - (i * staffSpacing)),
+        Offset(size.width, bassLine1Y - (i * staffSpacing)),
+        linePaint,
+      );
+    }
+
+    final systemBarPaint = Paint()
+      ..color = palette.musicalSymbolsColor
+      ..strokeWidth = math.max(1.5, staffSpacing * 0.16);
+    canvas.drawLine(
+      Offset(staffStartX, trebleTopY),
+      Offset(staffStartX, bassLine1Y),
+      systemBarPaint,
+    );
+
+    _smuflEngine.drawBrace(
+      canvas,
+      topLeft: Offset(staffStartX - 2.0, trebleTopY),
+      totalHeight: bassLine1Y - trebleTopY,
+      staffSpace: staffSpacing,
+      color: palette.musicalSymbolsColor,
+    );
+
+    _smuflEngine.drawGClef(
+      canvas,
+      anchorLine2: Offset(staffStartX + 20.0, trebleLine1Y - staffSpacing),
+      staffSpace: staffSpacing,
+      color: palette.musicalSymbolsColor,
+    );
+    _smuflEngine.drawFClef(
+      canvas,
+      anchorLine4: Offset(staffStartX + 20.0, bassLine1Y - (3.0 * staffSpacing)),
+      staffSpace: staffSpacing,
+      color: palette.musicalSymbolsColor,
+    );
+
+    final double timeSigX =
+        staffStartX + 46.0 + (keySignatureFifths.abs().clamp(0, 7) * 7.5);
+    final double timeFontSize = (staffSpacing * 1.65).clamp(11.0, 22.0);
+    for (final baseLine in [trebleLine1Y, bassLine1Y]) {
+      final centerStaffY = baseLine - (2.0 * staffSpacing);
+      _drawUnicodeText(
+        canvas,
+        "${timeSignature.numerator}",
+        timeSigX,
+        centerStaffY - (staffSpacing * 0.85),
+        timeFontSize,
+        palette.musicalSymbolsColor,
+        weight: FontWeight.w800,
+      );
+      _drawUnicodeText(
+        canvas,
+        "${timeSignature.denominator}",
+        timeSigX,
+        centerStaffY + (staffSpacing * 0.85),
+        timeFontSize,
+        palette.musicalSymbolsColor,
+        weight: FontWeight.w800,
+      );
+    }
+
+    final double barX = size.width - rightMargin;
+    final barPaint = Paint()..color = palette.staffLinesColor;
+    if (measureIndex == totalMeasures - 1) {
+      barPaint.strokeWidth = 2.0;
+      canvas.drawLine(
+        Offset(barX - 6.0, trebleTopY),
+        Offset(barX - 6.0, bassLine1Y),
+        barPaint,
+      );
+      barPaint.strokeWidth = 5.0;
+      canvas.drawLine(
+        Offset(barX, trebleTopY),
+        Offset(barX, bassLine1Y),
+        barPaint,
+      );
+    } else {
+      barPaint.strokeWidth = 3.0;
+      canvas.drawLine(
+        Offset(barX, trebleTopY),
+        Offset(barX, bassLine1Y),
+        barPaint,
+      );
+    }
+
+    _drawUnicodeText(
+      canvas,
+      "${measureIndex + 1}",
+      leftMargin - 14.0,
+      math.max(10.0, trebleTopY - 12.0),
+      13.0,
+      palette.textMutedColor,
+    );
+
+    if (isCountingIn) {
+      final textPainter = TextPainter(
+        text: TextSpan(
+          text: "$countInBeat",
+          style: TextStyle(
+            color: palette.secondaryAccent,
+            fontSize: 110,
+            fontWeight: FontWeight.w900,
+          ),
+        ),
+        textDirection: TextDirection.ltr,
+      )..layout();
+      textPainter.paint(
+        canvas,
+        Offset(
+          (size.width - textPainter.width) / 2.0,
+          (size.height - textPainter.height) / 2.0,
+        ),
+      );
+      return;
+    }
+
+    final trebleEntries = <({int idx, HierarchicalNote note, int step, String? acc})>[];
+    final bassEntries = <({int idx, HierarchicalNote note, int step, String? acc})>[];
+
+    for (int idx = 0; idx < notes.length; idx++) {
+      final note = notes[idx];
+      if (note.isRest) {
+        final double noteCenterX =
+            leftMargin + (note.startTick * stepWidth) + (stepWidth / 2.0);
+        final noteColor = resolveNoteEvaluationColor(
+          isSelected: selectedNoteIndex == idx,
+          isRest: true,
+          noteIndex: idx,
+          totalNotes: math.max(1, notes.length),
+          history: history,
+          palette: palette,
+          enableSemanticColoring: enableSemanticNoteColoring,
+        );
+        _smuflEngine.drawRest(
+          canvas,
+          centerLine3: Offset(noteCenterX, trebleLine1Y - (2.0 * staffSpacing)),
+          staffSpace: staffSpacing,
+          durationTicks: note.durationTicks,
+          color: noteColor,
+        );
+        continue;
+      }
+
+      final absStep = _absStepOf(note.noteName) ?? 28;
+      final isTreble = absStep >= 28;
+      final step = absStep - (isTreble ? 30 : 18);
+      final clean = note.noteName.trim();
+      String? acc;
+      if (clean.contains('#') || clean.contains('♯')) {
+        acc = '#';
+      } else if (clean.contains('♭') || _flatNoteRegExp.hasMatch(clean)) {
+        acc = 'b';
+      } else if (clean.contains('♮') || _naturalNoteRegExp.hasMatch(clean)) {
+        acc = 'n';
+      }
+
+      final entry = (idx: idx, note: note, step: step, acc: acc);
+      if (isTreble) {
+        trebleEntries.add(entry);
+      } else {
+        bassEntries.add(entry);
+      }
+    }
+
+    void paintStaffGroups(
+      List<({int idx, HierarchicalNote note, int step, String? acc})> entries,
+      double baseLine1Y,
+    ) {
+      final Map<(int, int), List<({int idx, HierarchicalNote note, int step, String? acc})>> groups = {};
+      for (final e in entries) {
+        groups.putIfAbsent((e.note.startTick, e.note.durationTicks), () => []).add(e);
+      }
+      final double headShift = staffSpacing * 1.08;
+
+      for (final chord in groups.values) {
+        chord.sort((a, b) => a.step.compareTo(b.step));
+        final first = chord.first.note;
+        final double baseCenterX =
+            leftMargin + (first.startTick * stepWidth) + (stepWidth / 2.0);
+        final int minStep = chord.first.step;
+        final int maxStep = chord.last.step;
+        final int distLow = (4 - minStep).abs();
+        final int distHigh = (maxStep - 4).abs();
+        final bool stemGoesDown =
+            distHigh != distLow ? (distHigh > distLow) : (maxStep >= 4);
+        final bool isUp = !stemGoesDown;
+
+        final displaced = List<bool>.filled(chord.length, false);
+        if (isUp) {
+          for (int i = 1; i < chord.length; i++) {
+            if ((chord[i].step - chord[i - 1].step).abs() == 1 && !displaced[i - 1]) {
+              displaced[i] = true;
+            }
+          }
+        } else {
+          for (int i = chord.length - 2; i >= 0; i--) {
+            if ((chord[i + 1].step - chord[i].step).abs() == 1 && !displaced[i + 1]) {
+              displaced[i] = true;
+            }
+          }
+        }
+
+        final accCols = List<int>.filled(chord.length, 0);
+        final List<List<int>> colSteps = [];
+        for (int i = chord.length - 1; i >= 0; i--) {
+          if (chord[i].acc == null) continue;
+          int col = 0;
+          while (true) {
+            if (col >= colSteps.length) {
+              colSteps.add([chord[i].step]);
+              break;
+            }
+            if (!colSteps[col].any((s) => (s - chord[i].step).abs() < 6)) {
+              colSteps[col].add(chord[i].step);
+              break;
+            }
+            col++;
+          }
+          accCols[i] = col;
+        }
+
+        bool anySelected = false;
+        for (int i = 0; i < chord.length; i++) {
+          final e = chord[i];
+          final isSel = selectedNoteIndex == e.idx;
+          if (isSel) anySelected = true;
+
+          final double noteY = baseLine1Y - (e.step * (staffSpacing / 2.0));
+          final double headX = baseCenterX +
+              (displaced[i] ? (isUp ? headShift : -headShift) : 0.0);
+          final color = resolveNoteEvaluationColor(
+            isSelected: isSel,
+            isRest: false,
+            noteIndex: e.idx,
+            totalNotes: math.max(1, notes.length),
+            history: history,
+            palette: palette,
+            enableSemanticColoring: enableSemanticNoteColoring,
+            noteStartSubTick: e.note.startTick,
+            noteEndSubTick: e.note.endTick,
+            totalMeasureTicks: totalMeasureTicks,
+          );
+
+          if (e.acc != null) {
+            final leftMost =
+                (!isUp && displaced.any((d) => d)) ? (baseCenterX - headShift) : baseCenterX;
+            final accX =
+                leftMost - (staffSpacing * 1.05) - (accCols[i] * staffSpacing * 0.82);
+            _smuflEngine.drawAccidental(
+              canvas,
+              center: Offset(accX, noteY),
+              staffSpace: staffSpacing,
+              accidental: e.acc!,
+              color: color,
+            );
+          }
+
+          _smuflEngine.drawLedgerLines(
+            canvas,
+            noteCenter: Offset(headX, noteY),
+            staffSpace: staffSpacing,
+            stepFromLine1: e.step,
+            color: color,
+          );
+          _smuflEngine.drawNotehead(
+            canvas,
+            center: Offset(headX, noteY),
+            staffSpace: staffSpacing,
+            color: color,
+            isWhole: first.durationTicks >= 16,
+            isHalf: first.durationTicks >= 8 && first.durationTicks < 16,
+          );
+        }
+
+        if (first.durationTicks < 16) {
+          final stemColor =
+              anySelected ? palette.secondaryAccent : palette.musicalSymbolsColor;
+          final double stemThickness = math.max(1.2, staffSpacing * 0.12);
+          final double stemX = isUp
+              ? (baseCenterX + staffSpacing * 0.60 - stemThickness / 2.0)
+              : (baseCenterX - staffSpacing * 0.60 + stemThickness / 2.0);
+          final double bottomY = baseLine1Y - (minStep * (staffSpacing / 2.0));
+          final double topY = baseLine1Y - (maxStep * (staffSpacing / 2.0));
+          final double stemStartY = isUp ? bottomY : topY;
+          final double stemEndY = isUp
+              ? (topY - 3.5 * staffSpacing)
+              : (bottomY + 3.5 * staffSpacing);
+
+          canvas.drawLine(
+            Offset(stemX, stemStartY),
+            Offset(stemX, stemEndY),
+            Paint()
+              ..color = stemColor
+              ..strokeWidth = stemThickness
+              ..style = PaintingStyle.stroke
+              ..strokeCap = StrokeCap.round,
+          );
+
+          if (first.durationTicks <= 2) {
+            _smuflEngine.drawFlag(
+              canvas,
+              stemTip: Offset(stemX, stemEndY),
+              staffSpace: staffSpacing,
+              isUp: isUp,
+              flagCount: first.durationTicks == 1 ? 2 : 1,
+              color: stemColor,
+            );
+          }
+        }
+      }
+    }
+
+    paintStaffGroups(trebleEntries, trebleLine1Y);
+    paintStaffGroups(bassEntries, bassLine1Y);
+
+    if (currentSubTick >= 0 && currentSubTick < totalMeasureTicks) {
+      final double playheadX = leftMargin + (currentSubTick * stepWidth);
+      canvas.drawLine(
+        Offset(playheadX, trebleTopY - staffSpacing),
+        Offset(playheadX, bassLine1Y + staffSpacing),
+        Paint()
+          ..color = palette.primaryAccent.withValues(alpha: 0.75)
+          ..strokeWidth = 2.0,
+      );
+    }
+  }
+
   void _paintScore(Canvas canvas, Size size) {
+    if (clef == InstrumentClef.grandStaff) {
+      _paintGrandStaffScore(canvas, size);
+      return;
+    }
     final linePaint = Paint()..color = palette.staffLinesColor..strokeWidth = 2.0;
 
     final double leftMargin = _computeLeftMargin();
