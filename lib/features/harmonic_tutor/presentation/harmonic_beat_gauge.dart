@@ -131,17 +131,24 @@ class _HarmonicBeatPainter extends CustomPainter {
 
     // 3. Compute Needle Angle
     // Cents offset clamped to [-50, +50] cents mapped across [pi, 2*pi]
-    final clampedCents = centsOffset.clamp(-50.0, 50.0);
+    final safeCents = centsOffset.isFinite ? centsOffset : 0.0;
+    final safeBeatHz = beatHz.isFinite ? beatHz : 0.0;
+    final safeAnimValue = animValue.isFinite ? animValue : 0.0;
+    final clampedCents = safeCents.clamp(-50.0, 50.0);
     var baseAngle = (1.5 * math.pi) + (clampedCents / 50.0) * (math.pi / 2.2);
+    if (!baseAngle.isFinite) baseAngle = 1.5 * math.pi;
 
     // If beating is active and not locked, add wobble proportional to beatHz
     if (status != HarmonicLockStatus.pureConsonance) {
-      final wobbleSpeed = (beatHz.clamp(0.5, 15.0));
+      final wobbleSpeed = (safeBeatHz.clamp(0.5, 15.0));
       final wobbleAmount = (0.04 * (wobbleSpeed / 15.0)).clamp(0.005, 0.05);
       final wobbleOffset =
-          math.sin(animValue * 2.0 * math.pi * wobbleSpeed) * wobbleAmount;
-      baseAngle += wobbleOffset;
+          math.sin(safeAnimValue * 2.0 * math.pi * wobbleSpeed) * wobbleAmount;
+      if (wobbleOffset.isFinite) {
+        baseAngle += wobbleOffset;
+      }
     }
+    if (!baseAngle.isFinite) baseAngle = 1.5 * math.pi;
 
     // Determine status color
     final needleColor = status == HarmonicLockStatus.pureConsonance

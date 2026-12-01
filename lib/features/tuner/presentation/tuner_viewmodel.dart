@@ -872,11 +872,19 @@ class TunerViewModel extends ChangeNotifier
 
   @override
   List<HierarchicalNote> get currentMeasureNotes =>
-      _activePackage.score.measures[_currentMeasureIndex].notes;
+      _activePackage.score.measures.isNotEmpty &&
+              _currentMeasureIndex >= 0 &&
+              _currentMeasureIndex < _activePackage.score.measures.length
+          ? _activePackage.score.measures[_currentMeasureIndex].notes
+          : const [];
 
   TimeSignature get currentMeasureTimeSignature =>
       _customTimeSignatureOverride ??
-      _activePackage.score.measures[_currentMeasureIndex].timeSignature;
+      (_activePackage.score.measures.isNotEmpty &&
+              _currentMeasureIndex >= 0 &&
+              _currentMeasureIndex < _activePackage.score.measures.length
+          ? _activePackage.score.measures[_currentMeasureIndex].timeSignature
+          : const TimeSignature(4, 4));
 
   // Acceso al Motor de Síntesis Polifónica SMuFL y Reproductor de Partitura
   PolyphonicVoicePool get polyphonicVoicePool => _polyphonicVoicePool;

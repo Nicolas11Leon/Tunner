@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import '../studio_theme_provider.dart';
@@ -528,14 +529,23 @@ class StudioDesktopAppShellState extends State<StudioDesktopAppShell> {
 
             // 2. Área Central (Sidebar Ajustable + Viewport con Splitter Interactivo)
             Expanded(
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  // Barra Lateral Izquierda (Ajustable con Splitter)
-                  if (_isSidebarVisible) ...[
-                    SizedBox(
-                      width: _sidebarWidth,
-                      child: Container(
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final maxAllowedSidebarWidth = math
+                      .min(520.0, constraints.maxWidth - 200.0)
+                      .clamp(150.0, 520.0);
+                  final effectiveSidebarWidth = _sidebarWidth.clamp(
+                    150.0,
+                    maxAllowedSidebarWidth,
+                  );
+                  return Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      // Barra Lateral Izquierda (Ajustable con Splitter)
+                      if (_isSidebarVisible) ...[
+                        SizedBox(
+                          width: effectiveSidebarWidth,
+                          child: Container(
                         color: tokens.panelBackground,
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -925,8 +935,10 @@ class StudioDesktopAppShellState extends State<StudioDesktopAppShell> {
                     _buildRightContextualInspectorPanel(tokens),
                   ],
                 ],
-              ),
-            ),
+              );
+            },
+          ),
+        ),
 
             // 3. Barra Inferior de Telemetría (Bottom Status Bar)
             Container(

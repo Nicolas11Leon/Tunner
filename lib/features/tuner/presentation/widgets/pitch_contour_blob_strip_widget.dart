@@ -13,12 +13,14 @@ class PitchBlobSample {
   final double frequency;
   final double cents;
   final DateTime timestamp;
+  final int version;
 
   const PitchBlobSample({
     required this.note,
     required this.frequency,
     required this.cents,
     required this.timestamp,
+    required this.version,
   });
 }
 
@@ -75,16 +77,20 @@ class _PitchContourBlobStripWidgetState
     }
   }
 
+  int _ingestionVersion = 0;
+
   void _ingestCurrentSampleIfNeeded() {
     if (widget.frequency <= 0 || widget.note.isEmpty || widget.note == '--') {
       return;
     }
+    _ingestionVersion++;
     _samples.add(
       PitchBlobSample(
         note: widget.note,
         frequency: widget.frequency,
-        cents: widget.cents.clamp(-50.0, 50.0),
+        cents: widget.cents.isFinite ? widget.cents.clamp(-50.0, 50.0) : 0.0,
         timestamp: DateTime.now(),
+        version: _ingestionVersion,
       ),
     );
     if (_samples.length > _maxSamples) {
@@ -329,6 +335,7 @@ class MelodynePitchBlobPainter extends CustomPainter {
                   frequency: 440.0,
                   cents: activeCents,
                   timestamp: DateTime.fromMillisecondsSinceEpoch(0),
+                  version: 1,
                 ),
               ]
             : const <PitchBlobSample>[]);
