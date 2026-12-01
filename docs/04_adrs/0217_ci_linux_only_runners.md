@@ -1,8 +1,9 @@
-# ADR 0215: CI exclusivamente en runners Linux
+# ADR 0217: CI exclusivamente en runners Linux
 
 - **Estado:** Aceptado
 - **Fecha:** 2026-11-30
-- **Reemplaza parcialmente:** el contrato multiplataforma de A2-US-0.4 (ADR 0211)
+- **Reemplaza parcialmente:** el contrato multiplataforma de A2-US-0.4 (punto 4 de la Decision del [ADR 0211](0211_acoustic_and_musical_truth_corpus_ci_gate.md))
+- **Nota de numeracion:** originalmente publicado como `0215_ci_linux_only_runners.md`; renumerado a 0217 porque el numero 0215 ya correspondia al ADR de descarga de computo pesado a Isolates.
 
 ## Contexto
 

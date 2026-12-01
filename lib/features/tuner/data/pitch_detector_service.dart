@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:isolate';
-import 'dart:math' as math;
 import 'dart:typed_data';
 import 'package:record/record.dart';
 import '../../../core/audio/domain/audio_pcm_frame.dart';
@@ -9,10 +8,9 @@ import '../../../core/audio/domain/i_studio_audio_input_engine.dart';
 import '../../../core/audio/infrastructure/memory_studio_audio_input_engine.dart';
 import '../../../core/audio/infrastructure/studio_audio_input_engine.dart';
 import '../domain/i_pitch_detector_service.dart';
-import '../domain/mcleod_pitch_method.dart';
 import '../domain/instrument_acoustic_filter.dart';
 import '../domain/microphone_calibration_models.dart';
-import '../domain/signal_conditioning_filter.dart';
+import '../domain/pitch_analysis_pipeline.dart';
 
 /// Implementación de infraestructura para la captura de micrófono y procesamiento DSP en Isolate.
 /// Conecta la ingesta física al motor canónico [IStudioAudioInputEngine] en el núcleo de la aplicación,
@@ -45,6 +43,10 @@ class PitchDetectorService implements IPitchDetectorService {
 
   @override
   Object? get lastCaptureError => _lastCaptureError;
+
+  /// Frecuencia de muestreo efectiva (Hz) con la que se alimenta al worker DSP.
+  /// Es la entregada por la plataforma, no necesariamente la solicitada.
+  int get effectiveSampleRate => _activeSampleRate;
 
   @override
   void Function(Object error, StackTrace? stackTrace)? onCaptureError;
@@ -156,6 +158,8 @@ class PitchDetectorService implements IPitchDetectorService {
         _toWorkerPort = message;
         _toWorkerPort!.send(_activeProfile);
         _toWorkerPort!.send(_activeInstrumentFilter);
+        // Tras un reinicio del worker por caida, `_activeSampleRate` ya contiene
+        // la frecuencia efectiva vigente (no la solicitada originalmente).
         _toWorkerPort!.send(_activeSampleRate);
         if (!readyCompleter.isCompleted) {
           readyCompleter.complete();
@@ -170,7 +174,7 @@ class PitchDetectorService implements IPitchDetectorService {
           onClarityDetected!(message['clarity'] as double);
         }
         if (message.containsKey('window') && onAudioWindowCaptured != null) {
-          onAudioWindowCaptured!(List<double>.from(message['window'] as List));
+          onAudioWindowCaptured!(_decodeWindowPayload(message['window']));
         }
         if (message.containsKey('pitch') && onPitchDetected != null) {
           onPitchDetected!(message['pitch'] as double);
@@ -248,164 +252,64 @@ class PitchDetectorService implements IPitchDetectorService {
     );
   }
 
+  /// Convierte la ventana de telemetria recibida del worker en una lista de
+  /// `double`. El camino normal es [TransferableTypedData] (una sola copia, en
+  /// el worker; aqui se materializa sin copiar). Una lista simple se acepta
+  /// por compatibilidad con workers de prueba.
+  static List<double> _decodeWindowPayload(Object? payload) {
+    if (payload is TransferableTypedData) {
+      return payload.materialize().asFloat64List();
+    }
+    return List<double>.from(payload as List);
+  }
+
+  /// Punto de entrada del Isolate DSP: carcasa fina que traduce mensajes a
+  /// llamadas de [PitchAnalysisPipeline] (toda la matematica y los buffers
+  /// preasignados viven alli).
+  ///
+  /// Contrato de mensajes entrantes:
+  /// - [TransferableTypedData]: bloque PCM16 (se materializa una sola vez; el
+  ///   objeto transferido es de un solo uso y no se reutiliza).
+  /// - `int`: frecuencia de muestreo efectiva en Hz.
+  /// - [MicrophoneCalibrationProfile], [InstrumentAcousticFilterConfig].
   static void _dspWorkerEntryPoint(SendPort toMainPort) {
     final workerReceivePort = ReceivePort();
     toMainPort.send(workerReceivePort.sendPort);
 
-    final filter = SignalConditioningFilter();
-    final toneLockTracker = ToneLockTracker();
-    var filterConfig = InstrumentAcousticFilterConfig.universal();
-    McleodPitchMethod mpm = const McleodPitchMethod(minClarity: 0.65);
-    double currentGain = 1.0;
-    bool enableDc = true;
-    int activeSampleRate = 44100;
+    final pipeline = PitchAnalysisPipeline();
 
-    // Ventana deslizante de análisis: 4096 muestras a 16 bits (92.8 ms a 44.1 kHz, 85.3 ms a 48 kHz)
-    // Garantiza longitud de correlación NSDF para detectar el registro más grave hasta La0 = 27.5 Hz
-    const windowSizeSamples = 4096;
-    final slidingFloatBuffer = Float64List(windowSizeSamples);
-    int bufferFilledSamples = 0;
-    int rmsThrottleCounter = 0;
-    Uint8List? leftoverBytes;
+    void handlePcm(Uint8List bytes) {
+      final out = pipeline.processPcm16(bytes);
+      if (out == null) return;
+      final pitch = out.confirmedPitchHz;
+      final window = out.window;
+      if (pitch != null && window != null) {
+        // `fromList` copia la ventana (scratch del pipeline, reutilizable) a
+        // memoria transferible: es la unica copia de la ruta de telemetria.
+        toMainPort.send(<String, dynamic>{
+          'pitch': pitch,
+          'clarity': out.clarity,
+          'window': TransferableTypedData.fromList(<TypedData>[window]),
+          'rms': out.rms,
+        });
+      } else {
+        toMainPort.send(<String, dynamic>{'rms': out.rms, 'clarity': 0.0});
+      }
+    }
 
     workerReceivePort.listen((message) {
-      if (message is int) {
-        activeSampleRate = message;
+      if (message is TransferableTypedData) {
+        handlePcm(message.materialize().asUint8List());
+      } else if (message is int) {
+        pipeline.setSampleRate(message);
       } else if (message is MicrophoneCalibrationProfile) {
-        currentGain = message.digitalGain;
-        enableDc = message.enableDcBlocker;
-        filter.calibratedDcOffset = message.calibratedDcOffset;
-        mpm = McleodPitchMethod(
-          silenceThreshold: message.noiseGateThreshold,
-          minClarity: filterConfig.enabled ? filterConfig.minClarity : 0.65,
-        );
-        filter.reset();
-        toneLockTracker.reset();
+        pipeline.applyCalibrationProfile(message);
       } else if (message is InstrumentAcousticFilterConfig) {
-        filterConfig = message;
-        mpm = McleodPitchMethod(
-          silenceThreshold: mpm.silenceThreshold,
-          minClarity: filterConfig.enabled ? filterConfig.minClarity : 0.65,
-        );
-        toneLockTracker.reset();
-      } else if (message is Uint8List || message is List<int>) {
-        var incoming = message is Uint8List
-            ? message
-            : Uint8List.fromList(message as List<int>);
-        if (incoming.isEmpty) return;
-
-        // Protección contra bytes impares (alineación a 16 bits Little-Endian)
-        if (leftoverBytes != null) {
-          final merged = Uint8List(leftoverBytes!.length + incoming.length);
-          merged.setRange(0, leftoverBytes!.length, leftoverBytes!);
-          merged.setRange(leftoverBytes!.length, merged.length, incoming);
-          incoming = merged;
-          leftoverBytes = null;
-        }
-        if (incoming.length.isOdd) {
-          leftoverBytes = Uint8List.fromList([incoming.last]);
-          incoming = Uint8List.sublistView(incoming, 0, incoming.length - 1);
-        }
-        if (incoming.isEmpty) return;
-
-        // Convertir y acondicionar continuamente (DC-Blocker causal y ganancia) solo las nuevas muestras
-        final rawIncomingFloats = McleodPitchMethod.convertPcm16BytesToFloats(
-          incoming,
-        );
-        final conditionedFloats = filter.conditionSamples(
-          rawIncomingFloats,
-          gain: currentGain,
-          enableDcBlocker: enableDc,
-        );
-
-        // Procesar en saltos (hops) de 1024 muestras para que bloques grandes de SO (parecord / PipeWire)
-        // alimenten múltiples cuadros consecutivos al ToneLockTracker sin perder bloqueo tonal.
-        const int hopSizeSamples = 1024;
-        final int totalIncoming = conditionedFloats.length;
-        int offset = 0;
-        Map<String, dynamic>? latestConfirmedPayload;
-        double latestRms = 0.0;
-
-        while (offset < totalIncoming) {
-          final int chunkLen = math.min(hopSizeSamples, totalIncoming - offset);
-          final chunkSlice = Float64List.sublistView(
-            conditionedFloats,
-            offset,
-            offset + chunkLen,
-          );
-          offset += chunkLen;
-
-          if (chunkLen >= windowSizeSamples) {
-            slidingFloatBuffer.setRange(
-              0,
-              windowSizeSamples,
-              chunkSlice,
-              chunkLen - windowSizeSamples,
-            );
-            bufferFilledSamples = windowSizeSamples;
-          } else if (bufferFilledSamples + chunkLen > windowSizeSamples) {
-            final keep = windowSizeSamples - chunkLen;
-            slidingFloatBuffer.setRange(0, keep, slidingFloatBuffer, chunkLen);
-            slidingFloatBuffer.setRange(keep, windowSizeSamples, chunkSlice);
-            bufferFilledSamples = windowSizeSamples;
-          } else {
-            slidingFloatBuffer.setRange(
-              bufferFilledSamples,
-              bufferFilledSamples + chunkLen,
-              chunkSlice,
-            );
-            bufferFilledSamples += chunkLen;
-          }
-
-          // Ejecutar estimación si se dispone de al menos 2048 muestras (46.4 ms)
-          if (bufferFilledSamples >= 2048) {
-            final activeFloats = Float64List.sublistView(
-              slidingFloatBuffer,
-              0,
-              bufferFilledSamples,
-            );
-            final result = mpm.estimatePitch(
-              activeFloats,
-              sampleRate: activeSampleRate,
-            );
-            latestRms = result.rms;
-
-            if (result.pitched) {
-              final confirmedPitch = toneLockTracker.processFrame(
-                rawPitchHz: result.pitchHz,
-                clarity: result.clarity,
-                config: filterConfig,
-              );
-              if (confirmedPitch != null) {
-                final windowSize = math.min(1024, bufferFilledSamples);
-                final windowSlice = List<double>.from(
-                  Float64List.sublistView(
-                    slidingFloatBuffer,
-                    bufferFilledSamples - windowSize,
-                    bufferFilledSamples,
-                  ),
-                );
-                latestConfirmedPayload = <String, dynamic>{
-                  'pitch': confirmedPitch,
-                  'clarity': result.clarity,
-                  'window': windowSlice,
-                  'rms': result.rms,
-                };
-              }
-            } else {
-              toneLockTracker.reset();
-            }
-          }
-        }
-
-        rmsThrottleCounter++;
-        final shouldSendRms = (rmsThrottleCounter % 2 == 0);
-
-        if (latestConfirmedPayload != null) {
-          toMainPort.send(latestConfirmedPayload);
-        } else if (shouldSendRms && bufferFilledSamples >= 2048) {
-          toMainPort.send({'rms': latestRms, 'clarity': 0.0});
-        }
+        pipeline.applyInstrumentFilter(message);
+      } else if (message is Uint8List) {
+        handlePcm(message);
+      } else if (message is List<int>) {
+        handlePcm(Uint8List.fromList(message));
       }
     });
   }
@@ -477,11 +381,23 @@ class PitchDetectorService implements IPitchDetectorService {
         return;
       }
 
+      // La plataforma pudo negociar una frecuencia distinta de la solicitada:
+      // el worker debe conocerla antes del primer bloque.
+      _syncWorkerSampleRate(_inputEngine.effectiveSampleRate);
+
       _isRecording = true;
 
       _audioSubscription = _inputEngine.pcmFrameStream.listen(
         (frame) {
-          _toWorkerPort?.send(frame.rawBytes);
+          final port = _toWorkerPort;
+          if (port == null) return;
+          _syncWorkerSampleRate(frame.sampleRate);
+          // `fromList` copia los bytes a memoria transferible (unica copia de
+          // la ruta de entrada); el `Uint8List` del cuadro sigue siendo del
+          // llamador. Cada TransferableTypedData es de un solo uso.
+          port.send(
+            TransferableTypedData.fromList(<TypedData>[frame.rawBytes]),
+          );
         },
         onError: (Object error, StackTrace st) {
           _lastCaptureError = error;
@@ -511,6 +427,15 @@ class PitchDetectorService implements IPitchDetectorService {
         _isStarting = false;
       }
     }
+  }
+
+  /// Registra la frecuencia efectiva [rate] y, si cambio, la reenvia al worker
+  /// (el orden de mensajes por SendPort garantiza que llegue antes del bloque
+  /// siguiente).
+  void _syncWorkerSampleRate(int rate) {
+    if (rate <= 0 || rate == _activeSampleRate) return;
+    _activeSampleRate = rate;
+    _toWorkerPort?.send(rate);
   }
 
   /// Libera los recursos de captura y finaliza el Isolate DSP.

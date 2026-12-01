@@ -5,8 +5,8 @@ import 'package:record/record.dart';
 import '../../logging/domain/i_studio_logger.dart';
 import '../domain/audio_device_entity.dart';
 import '../domain/audio_pcm_frame.dart';
-import '../domain/audio_ring_buffer.dart';
 import '../domain/i_studio_audio_input_engine.dart';
+import '../domain/sample_rate_estimator.dart';
 
 /// Implementación de infraestructura para el motor de captura e ingesta de audio de Tunner Studio.
 /// Conecta el hardware físico del host (micrófono o interfaz USB) con el [AudioRingBuffer]
@@ -92,12 +92,15 @@ class StudioAudioInputEngine implements IStudioAudioInputEngine {
     }
   }
 
-  final AudioRingBuffer _ringBuffer;
   StreamSubscription<Uint8List>? _audioSubscription;
   bool _isCapturing = false;
   bool _isDisposed = false;
   int _activeSampleRate = 44100;
+  int _effectiveSampleRate = 44100;
   int _activeBufferSize = 1024;
+  SampleRateEstimator? _rateEstimator;
+  final int? _platformMaxSampleRate;
+  final int Function() _monotonicMicros;
 
   AudioDeviceEntity? _currentDevice;
   String _selectedDeviceId = '';
@@ -113,13 +116,49 @@ class StudioAudioInputEngine implements IStudioAudioInputEngine {
     AudioRecorder? injectedRecorder,
     AudioRecorder Function()? recorderFactory,
     bool disablePlatformPlugin = false,
-    int ringBufferCapacity = 16384,
     IStudioLogger logger = const NoOpStudioLogger(),
+    int? platformMaxSampleRate,
+    int Function()? monotonicMicros,
   }) : _injectedRecorder = injectedRecorder,
        _recorderFactory = recorderFactory,
        _disablePlatformPlugin = disablePlatformPlugin,
        _logger = logger,
-       _ringBuffer = AudioRingBuffer(requestedCapacity: ringBufferCapacity);
+       _platformMaxSampleRate =
+           platformMaxSampleRate ?? _defaultPlatformMaxSampleRate(),
+       _monotonicMicros = monotonicMicros ?? _defaultMonotonicMicros();
+
+  /// Limite superior de frecuencia que el plugin `record` acepta por plataforma.
+  ///
+  /// En iOS y macOS el plugin recorta la frecuencia solicitada a $48000\text{ Hz}$
+  /// (`RecorderFormatExtension.swift`: `sampleRate < 48000 ? sampleRate : 48000`),
+  /// por lo que solicitar mas no entrega mas. En el resto no hay limite conocido.
+  static int? _defaultPlatformMaxSampleRate() {
+    switch (defaultTargetPlatform) {
+      case TargetPlatform.iOS:
+      case TargetPlatform.macOS:
+        return 48000;
+      case TargetPlatform.android:
+      case TargetPlatform.linux:
+      case TargetPlatform.windows:
+      case TargetPlatform.fuchsia:
+        return null;
+    }
+  }
+
+  static int Function() _defaultMonotonicMicros() {
+    final stopwatch = Stopwatch()..start();
+    return () => stopwatch.elapsedMicroseconds;
+  }
+
+  /// Frecuencia que la plataforma puede entregar para la solicitada [requested]:
+  /// la solicitada, acotada por el limite de la plataforma si existe.
+  int negotiateSampleRate(int requested) {
+    final cap = _platformMaxSampleRate;
+    return (cap != null && requested > cap) ? cap : requested;
+  }
+
+  @override
+  int get effectiveSampleRate => _effectiveSampleRate;
 
   @override
   AudioDeviceEntity? get currentDevice => _currentDevice;
@@ -208,7 +247,9 @@ class StudioAudioInputEngine implements IStudioAudioInputEngine {
   }) async {
     if (_isCapturing || _isDisposed) return;
 
-    _activeSampleRate = sampleRate;
+    _activeSampleRate = negotiateSampleRate(sampleRate);
+    _effectiveSampleRate = _activeSampleRate;
+    _rateEstimator = SampleRateEstimator(nominalRate: _activeSampleRate);
     _activeBufferSize = bufferSize > 0 ? bufferSize : 1024;
 
     final recorder = _recorder;
@@ -254,19 +295,31 @@ class StudioAudioInputEngine implements IStudioAudioInputEngine {
       );
 
       final stream = await recorder.startStream(config);
-      _ringBuffer.clear();
       _isCapturing = true;
 
       _audioSubscription = stream.listen(
         (Uint8List chunk) {
           if (chunk.isEmpty) return;
 
+          final estimator = _rateEstimator;
+          if (estimator != null &&
+              estimator.addSamples(
+                sampleCount: chunk.lengthInBytes ~/ 2,
+                nowMicros: _monotonicMicros(),
+              )) {
+            _effectiveSampleRate = estimator.effectiveRate;
+            _logger.warning(
+              'StudioAudioInputEngine',
+              'Frecuencia de muestreo efectiva medida: '
+                  '${estimator.effectiveRate} Hz '
+                  '(solicitada $sampleRate Hz, negociada $_activeSampleRate Hz)',
+            );
+          }
+
           final frame = AudioPcmFrame.fromPcm16Bytes(
             bytes: chunk,
-            sampleRate: sampleRate,
+            sampleRate: _effectiveSampleRate,
           );
-
-          _ringBuffer.write(frame.samples);
 
           if (!_pcmFrameController.isClosed) {
             _pcmFrameController.add(frame);
@@ -337,7 +390,6 @@ class StudioAudioInputEngine implements IStudioAudioInputEngine {
       }
     } finally {
       _isCapturing = false;
-      _ringBuffer.clear();
     }
   }
 

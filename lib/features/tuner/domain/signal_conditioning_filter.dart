@@ -60,8 +60,29 @@ class SignalConditioningFilter {
     bool enableDcBlocker = true,
     double sampleRate = 44100.0,
   }) {
+    final output = Float64List(input.length);
+    conditionInto(
+      input,
+      output,
+      gain: gain,
+      enableDcBlocker: enableDcBlocker,
+      sampleRate: sampleRate,
+    );
+    return output;
+  }
+
+  /// Variante sin reserva de memoria de [conditionSamples]: escribe el resultado
+  /// en [output] (misma longitud o mayor que [input]). [input] y [output]
+  /// pueden ser el mismo buffer (procesamiento in situ), pues cada salida solo
+  /// depende de la muestra de entrada homologa y del estado recursivo.
+  void conditionInto(
+    Float64List input,
+    Float64List output, {
+    double gain = 1.0,
+    bool enableDcBlocker = true,
+    double sampleRate = 44100.0,
+  }) {
     final length = input.length;
-    final output = Float64List(length);
     final pole = computeDynamicPole(sampleRate);
 
     for (int i = 0; i < length; i++) {
@@ -82,8 +103,6 @@ class SignalConditioningFilter {
 
       output[i] = s;
     }
-
-    return output;
   }
 
   /// Analiza un conjunto de frames de audio tomados en silencio ambiental y genera un reporte
