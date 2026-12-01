@@ -45,6 +45,7 @@ class DjConsoleViewModel extends ChangeNotifier {
   final DjAudioProcessor _audioProcessor;
   final IDjDeckAudioPlayer _deckAudioPlayer;
   final IAudioSynthesizerService _audioSynthesizer;
+  final bool _ownsSynthesizer;
   final StudioFileSystemRepository _fileSystemRepository;
   final IPlatformFileGateway _fileGateway;
   final IDjConsoleBlueprintStorageService _blueprintStorageService;
@@ -107,6 +108,7 @@ class DjConsoleViewModel extends ChangeNotifier {
     DjGamepadInputService? inputService,
     IDjDeckAudioPlayer? deckAudioPlayer,
     IAudioSynthesizerService? audioSynthesizer,
+    bool ownsSynthesizer = false,
     StudioFileSystemRepository? fileSystemRepository,
     IPlatformFileGateway? fileGateway,
     IDjConsoleBlueprintStorageService? blueprintStorageService,
@@ -117,6 +119,7 @@ class DjConsoleViewModel extends ChangeNotifier {
        _deckAudioPlayer = deckAudioPlayer ?? MemoryDjDeckAudioPlayer(),
        _audioSynthesizer =
            audioSynthesizer ?? const NoOpAudioSynthesizerService(),
+       _ownsSynthesizer = ownsSynthesizer,
        _fileSystemRepository =
            fileSystemRepository ?? const NoOpStudioFileSystemRepository(),
        _fileGateway = fileGateway ?? const NoOpPlatformFileGateway(),
@@ -171,6 +174,12 @@ class DjConsoleViewModel extends ChangeNotifier {
 
   IDjDeckAudioPlayer get deckAudioPlayer => _deckAudioPlayer;
   IAudioSynthesizerService get audioSynthesizer => _audioSynthesizer;
+
+  /// Indica si este ViewModel es propietario del sintetizador y debe liberarlo
+  /// en [dispose]. Es `false` por defecto: el sintetizador inyectado por el
+  /// composition root es compartido (dron, click y diapasón) y su ciclo de
+  /// vida pertenece a quien lo creó.
+  bool get ownsSynthesizer => _ownsSynthesizer;
   StudioFileSystemRepository get fileSystemRepository => _fileSystemRepository;
   IPlatformFileGateway get fileGateway => _fileGateway;
 
@@ -1684,7 +1693,9 @@ class DjConsoleViewModel extends ChangeNotifier {
     _telemetryNotifier.dispose();
     _inputService.dispose();
     _deckAudioPlayer.dispose();
-    _audioSynthesizer.dispose();
+    if (_ownsSynthesizer) {
+      _audioSynthesizer.dispose();
+    }
     super.dispose();
   }
 }

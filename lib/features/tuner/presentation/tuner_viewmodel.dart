@@ -112,6 +112,7 @@ class TunerViewModel extends ChangeNotifier
   final ILocalPersistenceService _persistenceService;
   final IScoreParserService _scoreImporterService;
   final IAudioSynthesizerService _audioSynthesizer;
+  final bool _ownsSynthesizer;
   final AcousticEchoSuppressor _echoSuppressor;
   final IPlatformFileGateway _platformFileGateway;
   final IAudioTranscoderPort _audioTranscoder;
@@ -307,6 +308,7 @@ class TunerViewModel extends ChangeNotifier
     ITunnerPackageCodec? packageCodec,
     IHeavyComputeRunner? heavyComputeRunner,
     IStudioAudioDeviceMatrixPort? audioDeviceMatrixService,
+    bool ownsSynthesizer = false,
     IPlatformFileGateway? platformFileGateway,
     IAudioTranscoderPort? audioTranscoder,
     IStudioWorkspaceFileSystem? workspaceFileSystem,
@@ -331,6 +333,7 @@ class TunerViewModel extends ChangeNotifier
            scoreImporterService ?? const NoOpScoreParserService(),
        _audioSynthesizer =
            audioSynthesizerService ?? const NoOpAudioSynthesizerService(),
+       _ownsSynthesizer = ownsSynthesizer,
        _echoSuppressor = echoSuppressor ?? AcousticEchoSuppressor(),
        _platformFileGateway =
            platformFileGateway ?? const NoOpPlatformFileGateway(),
@@ -442,6 +445,11 @@ class TunerViewModel extends ChangeNotifier
 
   /// Acceso controlado al sintetizador de audio para modales interactivos.
   IAudioSynthesizerService get audioSynthesizer => _audioSynthesizer;
+
+  /// Indica si este ViewModel es propietario del sintetizador y debe liberarlo
+  /// en [dispose]. Es `false` por defecto: el sintetizador inyectado por el
+  /// composition root es compartido y su ciclo de vida pertenece al root.
+  bool get ownsSynthesizer => _ownsSynthesizer;
 
   /// Selecciona el instrumento acústico SoundFont activo.
   void selectSoundFontPatch(int patch) {
@@ -3584,7 +3592,9 @@ class TunerViewModel extends ChangeNotifier
     _silenceTimer?.cancel();
     unawaited(_pitchService.stopRecording());
     unawaited(_metronomeService.stop());
-    _audioSynthesizer.dispose();
+    if (_ownsSynthesizer) {
+      _audioSynthesizer.dispose();
+    }
     unawaited(_amplitudeSubscription?.cancel());
     unawaited(_positionSubscription?.cancel());
     unawaited(_durationSubscription?.cancel());
