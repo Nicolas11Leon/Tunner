@@ -23,7 +23,7 @@ class _PracticeRecorderDockState extends State<PracticeRecorderDock>
   late AnimationController _pulseController;
   late Animation<double> _pulseAnimation;
 
-  late final TunerViewModel _vm;
+  TunerViewModel? _vm;
 
   @override
   void initState() {
@@ -41,15 +41,18 @@ class _PracticeRecorderDockState extends State<PracticeRecorderDock>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _vm = context.read<TunerViewModel>();
-    _vm.removeListener(_handleRecordingStateChanged);
-    _vm.addListener(_handleRecordingStateChanged);
+    final nextVm = context.read<TunerViewModel>();
+    if (!identical(_vm, nextVm)) {
+      _vm?.removeListener(_handleRecordingStateChanged);
+      _vm = nextVm;
+      _vm?.addListener(_handleRecordingStateChanged);
+    }
     _handleRecordingStateChanged();
   }
 
   void _handleRecordingStateChanged() {
     if (!mounted) return;
-    final isRecording = _vm.isAudioRecording;
+    final isRecording = _vm?.isAudioRecording ?? false;
     if (isRecording) {
       if (!_pulseController.isAnimating) {
         unawaited(_pulseController.repeat(reverse: true));
@@ -64,7 +67,7 @@ class _PracticeRecorderDockState extends State<PracticeRecorderDock>
 
   @override
   void dispose() {
-    _vm.removeListener(_handleRecordingStateChanged);
+    _vm?.removeListener(_handleRecordingStateChanged);
     _pulseController.dispose();
     super.dispose();
   }

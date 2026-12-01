@@ -4,8 +4,6 @@ import 'package:archive/archive.dart';
 import 'package:crypto/crypto.dart';
 
 import '../../concurrency/infrastructure/isolate_heavy_compute_runner.dart';
-import '../../../features/project_format/data/tunner_binary_project_codec.dart';
-import '../../../features/song_library/domain/song_package_entity.dart';
 import '../domain/i_tunner_package_codec.dart';
 import '../domain/tunner_package_exceptions.dart';
 import '../domain/tunner_project_manifest_entity.dart';
@@ -206,26 +204,34 @@ class TunnerPackageCodecService implements ITunnerPackageCodec {
     return Uint8List.fromList(encodedData);
   }
 
+  static bool isZipMagicBytes(Uint8List packageBytes) {
+    return packageBytes.length >= 4 &&
+        packageBytes[0] == 0x50 &&
+        packageBytes[1] == 0x4B &&
+        packageBytes[2] == 0x03 &&
+        packageBytes[3] == 0x04;
+  }
+
+  static bool isTunpMagicBytes(Uint8List packageBytes) {
+    return packageBytes.length >= 4 &&
+        packageBytes[0] == 0x54 &&
+        packageBytes[1] == 0x55 &&
+        packageBytes[2] == 0x4E &&
+        packageBytes[3] == 0x50;
+  }
+
   static void validateMagicBytes(Uint8List packageBytes) {
     if (packageBytes.length < 4) {
       throw const TunnerPackageInvalidFormatException(
         'El archivo .tunner es demasiado pequeño para contener una firma válida.',
       );
     }
-    final isZip =
-        packageBytes[0] == 0x50 &&
-        packageBytes[1] == 0x4B &&
-        packageBytes[2] == 0x03 &&
-        packageBytes[3] == 0x04;
-    final isTunp =
-        packageBytes[0] == 0x54 &&
-        packageBytes[1] == 0x55 &&
-        packageBytes[2] == 0x4E &&
-        packageBytes[3] == 0x50;
+    final isZip = isZipMagicBytes(packageBytes);
+    final isTunp = isTunpMagicBytes(packageBytes);
 
     if (!isZip && !isTunp) {
       throw const TunnerPackageInvalidFormatException(
-        'El archivo .tunner está corrupto o tiene un formato desconocido (magic bytes inválidos: se esperaba PK\x03\x04 o TUNP).',
+        'El archivo .tunner está corrupto o tiene un formato desconocido (magic bytes inválidos: se esperaba PK\\x03\\x04 o TUNP).',
       );
     }
   }
@@ -242,40 +248,10 @@ class TunnerPackageCodecService implements ITunnerPackageCodec {
     }
     validateMagicBytes(packageBytes);
 
-    if (packageBytes[0] == 0x54 &&
-        packageBytes[1] == 0x55 &&
-        packageBytes[2] == 0x4E &&
-        packageBytes[3] == 0x50) {
-      try {
-        final binaryCodec = TunnerBinaryProjectCodec(
-          maxAllowedDecompressedBytes: maxAllowedDecompressedBytes,
-        );
-        final binaryProject = binaryCodec.decodeProject(packageBytes);
-        final manifest = TunnerProjectManifestEntity(
-          id: binaryProject.projectId,
-          title: binaryProject.projectName,
-          author: binaryProject.author,
-          createdAt: DateTime.fromMicrosecondsSinceEpoch(
-            binaryProject.createdAtMicros,
-          ),
-          modifiedAt: DateTime.fromMicrosecondsSinceEpoch(
-            binaryProject.updatedAtMicros,
-          ),
-          bpm: binaryProject.masterBpm,
-        );
-        SongPackage? primarySong;
-        if (binaryProject.songPackages.isNotEmpty) {
-          primarySong = binaryProject.songPackages.first;
-        }
-        return TunnerProjectPackageEntity(
-          manifest: manifest,
-          scoreJson: primarySong?.toMap(),
-        );
-      } catch (e) {
-        throw TunnerPackageInvalidFormatException(
-          'Error al decodificar proyecto binario .tunner (TUNP): $e',
-        );
-      }
+    if (isTunpMagicBytes(packageBytes)) {
+      throw const TunnerPackageInvalidFormatException(
+        'El paquete .tunner usa formato binario TUNP; debe decodificarse mediante el codec binario TUNP.',
+      );
     }
 
     final Archive archive;
@@ -493,32 +469,10 @@ class TunnerPackageCodecService implements ITunnerPackageCodec {
     }
     validateMagicBytes(packageBytes);
 
-    if (packageBytes[0] == 0x54 &&
-        packageBytes[1] == 0x55 &&
-        packageBytes[2] == 0x4E &&
-        packageBytes[3] == 0x50) {
-      try {
-        final binaryCodec = TunnerBinaryProjectCodec(
-          maxAllowedDecompressedBytes: maxAllowedDecompressedBytes,
-        );
-        final binaryProject = binaryCodec.decodeProject(packageBytes);
-        return TunnerProjectManifestEntity(
-          id: binaryProject.projectId,
-          title: binaryProject.projectName,
-          author: binaryProject.author,
-          createdAt: DateTime.fromMicrosecondsSinceEpoch(
-            binaryProject.createdAtMicros,
-          ),
-          modifiedAt: DateTime.fromMicrosecondsSinceEpoch(
-            binaryProject.updatedAtMicros,
-          ),
-          bpm: binaryProject.masterBpm,
-        );
-      } catch (e) {
-        throw TunnerPackageInvalidFormatException(
-          'Error al leer manifiesto binario .tunner (TUNP): $e',
-        );
-      }
+    if (isTunpMagicBytes(packageBytes)) {
+      throw const TunnerPackageInvalidFormatException(
+        'El paquete .tunner usa formato binario TUNP; debe decodificarse mediante el codec binario TUNP.',
+      );
     }
 
     final Archive archive;
