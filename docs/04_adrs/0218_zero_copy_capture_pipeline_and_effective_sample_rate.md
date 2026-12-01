@@ -35,7 +35,7 @@ El PR #402 (A2-US-1.9, issue #318) se integro sin cambios de codigo: describia `
 - Constantes DSP trazables a formulas (`TunerDspConstants`).
 
 ### 3.2 Compromisos y Mitigaciones
-- La correccion por medicion tarda ~4 s (dos puntos de control de 2 s). Hasta entonces se usa la frecuencia negociada. Aceptado: el fallo seguro es no corregir.
+- La correccion por medicion tarda como minimo ~4.5 s (calentamiento de 0.5 s y dos ventanas disjuntas de 2 s). Hasta entonces se usa la frecuencia negociada: si la plataforma entrega 48000 Hz y se negocio 44100 Hz (o a la inversa) hay hasta $\pm 146.7$ cents de error en ese lapso. Aceptado: el fallo seguro es no corregir.
 - Se anade un miembro abstracto a `IStudioAudioInputEngine`: los dobles de prueba que lo implementan deben declarar `effectiveSampleRate` (dos actualizados).
 - Los workers de prueba que inspeccionaban `Uint8List` deben aceptar `TransferableTypedData` (actualizado `a2_us_1_8_...`).
 - La latencia de analisis ($N/f_s$ = 85 a 128 ms) es intrinseca a resolver $A_0$ y no cumple el objetivo sub-10 ms de AGENTS.md 4.1, que aplica a captura y reloj; una ventana adaptativa por registro queda como trabajo futuro.
@@ -44,3 +44,10 @@ El PR #402 (A2-US-1.9, issue #318) se integro sin cambios de codigo: describia `
 
 - `grep -rn "TransferableTypedData\|effectiveSampleRate" lib/` devuelve las implementaciones.
 - `test/core/audio/a2_us_1_9_effective_sample_rate_capture_test.dart` y `test/features/tuner/a2_us_1_9_zero_copy_capture_pipeline_test.dart` en verde; `flutter analyze --no-fatal-infos` limpio.
+
+## 5. Addendum B-1 / I-4 (2026-11-30)
+
+- **Ventanas disjuntas.** La primera version medio cada punto de control desde $t_0$ acumulado: una misma anomalia contaba dos veces y, con un bloque tardio, dos puntos de control se disparaban con la misma medida, fijando una frecuencia erronea de forma permanente (pre-buffer de 250 ms a 44100 Hz corregido a 48000 Hz; atasco unico con perdida corregido a 44100 Hz sobre 48000 Hz real). Ahora cada punto de control mide solo desde el anterior, se descartan 500 ms iniciales, y un bloque con elapsed $\ge 2T$ evalua una sola ventana y reancla.
+- **Reinicio y cambio de dispositivo.** `startCapture` (tambien tras `setInputDevice`) crea un estimador nuevo: un dispositivo distinto puede entregar otra frecuencia, por lo que no se hereda la medida anterior. Durante ~4.5 s se usa la negociada (hasta 146 cents de error si difiere de la real).
+- **AudioRingBuffer eliminado.** Solo lo instanciaba `MemoryStudioAudioInputEngine`, que ademas materializaba un `Float32List` por cuadro. Se retira la clase y su test (las aserciones de `AudioPcmFrame` y del motor se conservan).
+- **96000 Hz.** El spike [005](../spikes/005_pitch_pipeline_cost_per_hop_by_sample_rate.md) mide 137 % de carga por hop a 96000 Hz; se propone diezmado a $f_{ref}$ = 48000 Hz como trabajo futuro con ADR propio.

@@ -58,10 +58,10 @@ Valores en cents por muestra de retardo sin interpolacion: en todo el rango la c
 ### 3.1 Comportamiento del Sistema y Requerimientos
 
 - **REQ-01:** `IStudioAudioInputEngine.effectiveSampleRate` expone en dominio, sin dependencias de plataforma, la frecuencia (Hz) con que se entrega el PCM. Todo `AudioPcmFrame` emitido lleva ese valor en `sampleRate`.
-- **REQ-02:** La frecuencia efectiva se obtiene en dos etapas: (1) **negociacion** previa: la solicitada acotada por el limite conocido del plugin en la plataforma (48000 Hz en iOS/macOS) y esa misma frecuencia se pasa a `RecordConfig`; (2) **medicion** del caudal real con `SampleRateEstimator`, que sustituye a la negociada solo si dos puntos de control consecutivos confirman el mismo valor estandar distinto.
+- **REQ-02:** La frecuencia efectiva se obtiene en dos etapas: (1) **negociacion** previa: la solicitada acotada por el limite conocido del plugin en la plataforma (48000 Hz en iOS/macOS) y esa misma frecuencia se pasa a `RecordConfig`; (2) **medicion** del caudal real con `SampleRateEstimator`, que sustituye a la negociada solo si dos ventanas disjuntas consecutivas confirman el mismo valor estandar distinto.
 - **REQ-03:** `PitchDetectorService` reenvia la frecuencia al worker en el handshake, tras `startCapture` y siempre que cambie `frame.sampleRate` (un unico mensaje `int` por cambio, que llega antes del siguiente bloque por orden de mensajes del `SendPort`). Tras un reinicio por caida (`_handleIsolateCrash`) el handshake del nuevo worker envia la efectiva vigente, no la solicitada original.
 - **REQ-04:** El worker reajusta la ventana, el hop y el umbral de primera estimacion cuando cambia la frecuencia (seccion 4.4) y usa la frecuencia efectiva en el MPM y en el polo del DC-blocker.
-- **REQ-05:** Entre el plugin y el estimador existe **una sola copia obligatoria** por bloque de entrada (`TransferableTypedData.fromList`) y **una sola** por ventana de telemetria. `AudioPcmFrame.samples` es perezoso. El `AudioRingBuffer` sin lectores se elimina del motor de captura.
+- **REQ-05:** Entre el plugin y el estimador existe **una sola copia obligatoria** por bloque de entrada (`TransferableTypedData.fromList`) y **una sola** por ventana de telemetria. `AudioPcmFrame.samples` es perezoso. El `AudioRingBuffer` sin lectores se elimina (clase y motor en memoria incluidos).
 - **REQ-06:** El worker no reserva arreglos de tamano $O(N)$ en regimen estacionario: decodificacion, acondicionamiento (in situ), ventana deslizante, NSDF, energias de prefijo y tablas de picos usan buffers preasignados.
 
 ### 3.2 Casos de Borde y Condiciones de Error
@@ -88,13 +88,14 @@ Valores en cents por muestra de retardo sin interpolacion: en todo el rango la c
 
 ### 4.2 Capa de Infraestructura / Datos (Data Layer)
 
-**Estimador de frecuencia efectiva.** Mide $\hat f_s = \sum n_k / (t_k - t_0)$ con reloj monotono; el primer bloque fija $t_0$ y no se cuenta (sus muestras terminaron en $t_0$). Constantes:
+**Estimador de frecuencia efectiva.** Mide $\hat f_s = \sum n_k / (t_k - t_a)$ sobre **ventanas disjuntas** con reloj monotono: $t_a$ es la llegada del bloque que cerro el punto de control anterior (o el fin del calentamiento) y sus muestras no se cuentan. Cada ventana dura al menos `checkpointMicros`; un bloque con $t - t_a \ge 2T$ evalua una sola ventana y reancla. Constantes:
 
 | Constante | Valor | Derivacion |
 |---|---|---|
+| `warmupMicros` | 500 ms | Pre-buffer en rafaga de hasta ~250 ms (PulseAudio/WASAPI) en la 2a llegada sesgaria +12.5 % la primera ventana; se descarta $2 \times 250$ ms |
 | `checkpointMicros` | 2 s | La irregularidad de entrega esta acotada por un bloque ($B/f_s = 1024/44100 = 23.2$ ms); error $\le 23.2\text{ ms}/2\text{ s} = 1.16\%$ |
 | `snapTolerance` | 4 % | Pares estandar mas cercanos: 44100 y 48000, razon 1.0884; semidistancia geometrica $\sqrt{1.0884}-1 = 4.3\%$. $4\% < 4.3\%$: ninguna medida se ajusta a dos candidatos; $1.16\% \ll 4\%$ |
-| `requiredConsecutiveAgreements` | 2 | Un estancamiento de $s$ segundos sesga $s/T$; exigir dos medidas ajustadas al mismo valor evita corregir por un evento puntual. La correccion llega a los 4 s |
+| `requiredConsecutiveAgreements` | 2 | Un estancamiento de $s$ segundos sesga la ventana que lo contiene; exigir dos ventanas disjuntas ajustadas al mismo valor evita corregir por un evento puntual. La correccion llega a los 4.5 s como minimo (hasta entonces, hasta 146 cents de error si 44100 vs 48000 Hz). Tras `setInputDevice` o reinicio se crea un estimador nuevo y el lapso se repite |
 | `maxCheckpoints` | 4 (8 s) | Acota el trabajo; despues el estimador deja de consumir CPU |
 
 `StudioAudioInputEngine` negocia, mide, reetiqueta los cuadros y registra un aviso al corregir. El limite 48000 Hz de iOS/macOS se inyecta (`platformMaxSampleRate`) a partir de `defaultTargetPlatform`.

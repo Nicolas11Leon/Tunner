@@ -9,8 +9,10 @@ import '../domain/i_studio_audio_input_engine.dart';
 import '../domain/sample_rate_estimator.dart';
 
 /// Implementación de infraestructura para el motor de captura e ingesta de audio de Tunner Studio.
-/// Conecta el hardware físico del host (micrófono o interfaz USB) con el [AudioRingBuffer]
-/// y emite cuadros de audio [AudioPcmFrame] normalizados para procesamiento en tiempo real.
+/// Conecta el hardware físico del host (micrófono o interfaz USB) con el
+/// pipeline DSP y emite cuadros [AudioPcmFrame] para procesamiento en tiempo
+/// real. No retiene copias del PCM: la única copia obligatoria por bloque es
+/// la transferencia al worker (ADR 0218).
 class StudioAudioInputEngine implements IStudioAudioInputEngine {
   AudioRecorder? _recorderInstance;
   final AudioRecorder? _injectedRecorder;
