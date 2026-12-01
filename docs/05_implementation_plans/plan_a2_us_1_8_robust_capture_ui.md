@@ -13,7 +13,7 @@ Garantizar que un fallo de captura (permiso de microfono denegado, error de arra
 1. `StudioAudioInputEngine.startCapture` relanza `MicrophonePermissionDeniedException` y `AudioCaptureStartupException`; el resto de errores se envuelve en `AudioCaptureStartupException`.
 2. `PitchDetectorService`: el arranque del worker espera el handshake con `handshakeTimeout` configurable, ignora eventos de generaciones obsoletas y no consume reintentos por eventos duplicados de `onError`/`onExit`.
 3. `TunerViewModel.toggleRecording` captura el error, deja `isRecording = false` y expone `lastCaptureErrorMessage` y `clearCaptureErrorMessage`.
-4. `EssentialTunerPanel` y `TunerScreen` muestran un banner de error descartable. El banner se suscribe de forma selectiva (`TunerStateSelector`, ADR 0216) porque un error de captura no altera la telemetria acustica y el panel solo se reconstruye con cambios de telemetria.
+4. `EssentialTunerPanel` y `TunerScreen` muestran un banner de error descartable. El banner se suscribe de forma selectiva (`TunerStateSelector`, ADR 0219) porque un error de captura no altera la telemetria acustica y el panel solo se reconstruye con cambios de telemetria.
 
 ## 3. Verificacion
 

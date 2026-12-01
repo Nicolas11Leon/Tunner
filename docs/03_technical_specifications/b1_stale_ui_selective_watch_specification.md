@@ -77,4 +77,4 @@ Sin cambios.
 
 1. Dart language: Records (igualdad estructural).
 2. Flutter: `ChangeNotifier`, `ListenableBuilder`; `package:provider` `context.select`.
-3. [ADR 0216](../04_adrs/0216_typed_record_selectors_for_tuner_viewmodel_subscriptions.md).
+3. [ADR 0219](../04_adrs/0219_typed_record_selectors_for_tuner_viewmodel_subscriptions.md).

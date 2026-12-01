@@ -6,7 +6,7 @@
 - **Titulo de la Implementacion:** Correccion de la regresion de UI obsoleta introducida por la migracion a `context.select` (PR #399)
 - **Fase del Proyecto:** Fase 4
 - **Estado:** En Progreso
-- **ADR Relacionado:** [ADR 0216](../04_adrs/0216_typed_record_selectors_for_tuner_viewmodel_subscriptions.md)
+- **ADR Relacionado:** [ADR 0219](../04_adrs/0219_typed_record_selectors_for_tuner_viewmodel_subscriptions.md)
 - **Documento Funcional Base:** [Especificacion tecnica B1](../03_technical_specifications/b1_stale_ui_selective_watch_specification.md)
 
 ---
