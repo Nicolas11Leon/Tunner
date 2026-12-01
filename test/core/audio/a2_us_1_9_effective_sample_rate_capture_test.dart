@@ -84,9 +84,9 @@ void main() {
         }
         expect(estimator.effectiveRate, 48000);
         expect(changes, hasLength(1));
-        // Dos puntos de control de 2 s: la correccion llega a los ~4 s.
-        expect(changes.single, greaterThanOrEqualTo(4000000));
-        expect(changes.single, lessThan(4200000));
+        // Calentamiento de 0.5 s y dos ventanas disjuntas de 2 s: ~4.5 s.
+        expect(changes.single, greaterThanOrEqualTo(4500000));
+        expect(changes.single, lessThan(4700000));
       },
     );
 
@@ -102,6 +102,125 @@ void main() {
       }
       expect(estimator.effectiveRate, 44100);
     });
+  });
+
+  group('SampleRateEstimator ventanas disjuntas (B-1)', () {
+    int tAt(int block, int rate, [int size = 1024]) =>
+        (block * size * 1000000 / rate).round();
+
+    test('B: pre-buffer de 250 ms en la 2a llegada a 44100 no corrige', () {
+      final e = SampleRateEstimator(nominalRate: 44100);
+      e.addSamples(sampleCount: 1024, nowMicros: 0);
+      e.addSamples(sampleCount: (0.25 * 44100).round(), nowMicros: 23000);
+      for (int i = 1; i < 600; i++) {
+        e.addSamples(sampleCount: 1024, nowMicros: 23220 + tAt(i, 44100));
+      }
+      expect(e.effectiveRate, 44100);
+      expect(e.isSettled, isTrue);
+    });
+
+    // Atasco unico de [stallMicros] con 8 % de muestras perdidas en una
+    // captura legitima a 48000 Hz; devuelve el estimador tras 12 s.
+    SampleRateEstimator stallScenario(
+      int stallMicros, {
+      int requiredAgreementsProbe = 0,
+    }) {
+      final e = SampleRateEstimator(nominalRate: 48000);
+      int t = 0;
+      for (int i = 0; i < 47; i++) {
+        t = tAt(i, 48000);
+        e.addSamples(sampleCount: 1024, nowMicros: t);
+      }
+      t += stallMicros;
+      e.addSamples(
+        sampleCount: (stallMicros * 48000 / 1e6 * 0.92).round(),
+        nowMicros: t,
+      );
+      for (int i = 0; i < 600; i++) {
+        t += tAt(1, 48000);
+        e.addSamples(sampleCount: 1024, nowMicros: t);
+      }
+      return e;
+    }
+
+    test('A/G: un unico atasco de 4.3 s y 5 s con perdida no fija 44100', () {
+      for (final stall in <int>[4300000, 5000000, 2500000]) {
+        final e = stallScenario(stall);
+        expect(e.effectiveRate, 48000, reason: 'atasco $stall us');
+      }
+    });
+
+    test('un bloque con elapsed >= 2 puntos de control evalua uno solo', () {
+      final e = SampleRateEstimator(nominalRate: 48000);
+      e.addSamples(sampleCount: 1024, nowMicros: 0);
+      e.addSamples(sampleCount: 1024, nowMicros: 600000); // fija t_a
+      // Llega tras 5 s con la tasa exacta de 44100: un solo punto de control.
+      e.addSamples(sampleCount: 5 * 44100, nowMicros: 5600000);
+      expect(e.effectiveRate, 48000);
+      expect(e.isSettled, isFalse);
+      // Segunda ventana disjunta con 44100: recien aqui se confirma.
+      var changed = false;
+      for (int i = 1; i <= 100; i++) {
+        changed |= e.addSamples(
+          sampleCount: 1024,
+          nowMicros: 5600000 + tAt(i, 44100),
+        );
+      }
+      expect(changed, isTrue);
+      expect(e.effectiveRate, 44100);
+    });
+
+    test('rafagas de 8 bloques a 16000 y nominal 24000 no se corrigen', () {
+      var e = SampleRateEstimator(nominalRate: 16000);
+      for (int k = 0; k < 60; k++) {
+        e.addSamples(sampleCount: 8192, nowMicros: tAt(k, 16000, 8192));
+      }
+      expect(e.effectiveRate, 16000);
+
+      e = SampleRateEstimator(nominalRate: 24000);
+      for (int i = 0; i < 400; i++) {
+        e.addSamples(sampleCount: 1024, nowMicros: tAt(i, 24000));
+      }
+      expect(e.effectiveRate, 24000);
+    });
+
+    test('44100 con jitter normal de entrega (+-1 bloque) no se corrige', () {
+      final e = SampleRateEstimator(nominalRate: 44100);
+      final rng = math.Random(7);
+      for (int i = 0; i < 800; i++) {
+        final jitter = ((rng.nextDouble() - 0.5) * 2 * 23220).round();
+        e.addSamples(sampleCount: 1024, nowMicros: tAt(i, 44100) + jitter);
+      }
+      expect(e.effectiveRate, 44100);
+    });
+
+    test('estancamiento que cruza el segundo punto de control no corrige', () {
+      // 4 s de captura a 44100 con un estancamiento de 120 ms por segundo
+      // dentro de cada ventana de 2 s no puede producir dos ventanas iguales.
+      final e = SampleRateEstimator(nominalRate: 44100);
+      int t = 0;
+      for (int i = 0; i <= 350; i++) {
+        t = tAt(i, 44100);
+        if (i >= 100) t += 120000;
+        e.addSamples(sampleCount: 1024, nowMicros: t);
+      }
+      expect(e.effectiveRate, 44100);
+    });
+
+    test(
+      'la ventana con atasco ajusta a otro candidato: solo la 2a confirmacion lo evita',
+      () {
+        // Con 2 confirmaciones el atasco no corrige (arriba). Con 1, la medida
+        // aislada del atasco (44160 Hz -> 44100) bastaria para corregir mal.
+        expect(SampleRateEstimator.requiredConsecutiveAgreements, 2);
+        final e = stallScenario(4300000);
+        expect(e.effectiveRate, 48000);
+        // La ventana con el atasco SI ajusta a un candidato distinto: la unica
+        // defensa es la segunda confirmacion.
+        final measured = (4.3 * 48000 * 0.92 + 24000) / 4.8 * 1.0;
+        expect(SampleRateEstimator.snapToStandardRate(measured), 44100);
+      },
+    );
   });
 
   group('StudioAudioInputEngine frecuencia efectiva (A2-US-1.9)', () {
