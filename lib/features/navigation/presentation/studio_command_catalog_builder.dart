@@ -332,9 +332,7 @@ class StudioCommandCatalogBuilder {
           } catch (e) {
             messenger.showSnackBar(
               SnackBar(
-                content: Text(
-                  'Error al guardar espacio de trabajo: $e',
-                ),
+                content: Text('Error al guardar espacio de trabajo: $e'),
                 duration: Duration(seconds: 3),
               ),
             );

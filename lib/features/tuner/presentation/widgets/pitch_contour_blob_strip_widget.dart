@@ -126,8 +126,9 @@ class _PitchContourBlobStripWidgetState
     final centsLabel = hasActiveSignal
         ? '${widget.cents >= 0 ? '+' : ''}${widget.cents.toStringAsFixed(1)} ct'
         : '±0.0 ct';
-    final freqLabel =
-        hasActiveSignal ? '${widget.frequency.toStringAsFixed(1)} Hz' : '-- Hz';
+    final freqLabel = hasActiveSignal
+        ? '${widget.frequency.toStringAsFixed(1)} Hz'
+        : '-- Hz';
     final noteLabel = hasActiveSignal ? widget.note : '--';
 
     return Container(
@@ -174,9 +175,7 @@ class _PitchContourBlobStripWidgetState
                 decoration: BoxDecoration(
                   color: activeColor.withValues(alpha: 0.14),
                   borderRadius: BorderRadius.circular(tokens.radiusSmall),
-                  border: Border.all(
-                    color: activeColor.withValues(alpha: 0.4),
-                  ),
+                  border: Border.all(color: activeColor.withValues(alpha: 0.4)),
                 ),
                 child: Text(
                   '$noteLabel · $freqLabel · $centsLabel',
@@ -205,8 +204,10 @@ class _PitchContourBlobStripWidgetState
                 onTap: _clearSamples,
                 borderRadius: BorderRadius.circular(tokens.radiusSmall),
                 child: Padding(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 5,
+                    vertical: 2,
+                  ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
@@ -329,16 +330,16 @@ class MelodynePitchBlobPainter extends CustomPainter {
     final effectiveSamples = samples.isNotEmpty
         ? samples
         : (hasActiveSignal
-            ? [
-                PitchBlobSample(
-                  note: activeNote,
-                  frequency: 440.0,
-                  cents: activeCents,
-                  timestamp: DateTime.fromMillisecondsSinceEpoch(0),
-                  version: 1,
-                ),
-              ]
-            : const <PitchBlobSample>[]);
+              ? [
+                  PitchBlobSample(
+                    note: activeNote,
+                    frequency: 440.0,
+                    cents: activeCents,
+                    timestamp: DateTime.fromMillisecondsSinceEpoch(0),
+                    version: 1,
+                  ),
+                ]
+              : const <PitchBlobSample>[]);
 
     if (effectiveSamples.isEmpty) {
       return;

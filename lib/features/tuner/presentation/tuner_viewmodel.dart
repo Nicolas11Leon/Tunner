@@ -873,10 +873,10 @@ class TunerViewModel extends ChangeNotifier
   @override
   List<HierarchicalNote> get currentMeasureNotes =>
       _activePackage.score.measures.isNotEmpty &&
-              _currentMeasureIndex >= 0 &&
-              _currentMeasureIndex < _activePackage.score.measures.length
-          ? _activePackage.score.measures[_currentMeasureIndex].notes
-          : const [];
+          _currentMeasureIndex >= 0 &&
+          _currentMeasureIndex < _activePackage.score.measures.length
+      ? _activePackage.score.measures[_currentMeasureIndex].notes
+      : const [];
 
   TimeSignature get currentMeasureTimeSignature =>
       _customTimeSignatureOverride ??

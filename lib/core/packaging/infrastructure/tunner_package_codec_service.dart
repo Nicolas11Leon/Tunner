@@ -212,11 +212,13 @@ class TunnerPackageCodecService implements ITunnerPackageCodec {
         'El archivo .tunner es demasiado pequeño para contener una firma válida.',
       );
     }
-    final isZip = packageBytes[0] == 0x50 &&
+    final isZip =
+        packageBytes[0] == 0x50 &&
         packageBytes[1] == 0x4B &&
         packageBytes[2] == 0x03 &&
         packageBytes[3] == 0x04;
-    final isTunp = packageBytes[0] == 0x54 &&
+    final isTunp =
+        packageBytes[0] == 0x54 &&
         packageBytes[1] == 0x55 &&
         packageBytes[2] == 0x4E &&
         packageBytes[3] == 0x50;
@@ -240,7 +242,10 @@ class TunnerPackageCodecService implements ITunnerPackageCodec {
     }
     validateMagicBytes(packageBytes);
 
-    if (packageBytes[0] == 0x54 && packageBytes[1] == 0x55 && packageBytes[2] == 0x4E && packageBytes[3] == 0x50) {
+    if (packageBytes[0] == 0x54 &&
+        packageBytes[1] == 0x55 &&
+        packageBytes[2] == 0x4E &&
+        packageBytes[3] == 0x50) {
       try {
         final binaryCodec = TunnerBinaryProjectCodec(
           maxAllowedDecompressedBytes: maxAllowedDecompressedBytes,
@@ -250,8 +255,12 @@ class TunnerPackageCodecService implements ITunnerPackageCodec {
           id: binaryProject.projectId,
           title: binaryProject.projectName,
           author: binaryProject.author,
-          createdAt: DateTime.fromMicrosecondsSinceEpoch(binaryProject.createdAtMicros),
-          modifiedAt: DateTime.fromMicrosecondsSinceEpoch(binaryProject.updatedAtMicros),
+          createdAt: DateTime.fromMicrosecondsSinceEpoch(
+            binaryProject.createdAtMicros,
+          ),
+          modifiedAt: DateTime.fromMicrosecondsSinceEpoch(
+            binaryProject.updatedAtMicros,
+          ),
           bpm: binaryProject.masterBpm,
         );
         SongPackage? primarySong;
@@ -484,7 +493,10 @@ class TunnerPackageCodecService implements ITunnerPackageCodec {
     }
     validateMagicBytes(packageBytes);
 
-    if (packageBytes[0] == 0x54 && packageBytes[1] == 0x55 && packageBytes[2] == 0x4E && packageBytes[3] == 0x50) {
+    if (packageBytes[0] == 0x54 &&
+        packageBytes[1] == 0x55 &&
+        packageBytes[2] == 0x4E &&
+        packageBytes[3] == 0x50) {
       try {
         final binaryCodec = TunnerBinaryProjectCodec(
           maxAllowedDecompressedBytes: maxAllowedDecompressedBytes,
@@ -494,8 +506,12 @@ class TunnerPackageCodecService implements ITunnerPackageCodec {
           id: binaryProject.projectId,
           title: binaryProject.projectName,
           author: binaryProject.author,
-          createdAt: DateTime.fromMicrosecondsSinceEpoch(binaryProject.createdAtMicros),
-          modifiedAt: DateTime.fromMicrosecondsSinceEpoch(binaryProject.updatedAtMicros),
+          createdAt: DateTime.fromMicrosecondsSinceEpoch(
+            binaryProject.createdAtMicros,
+          ),
+          modifiedAt: DateTime.fromMicrosecondsSinceEpoch(
+            binaryProject.updatedAtMicros,
+          ),
           bpm: binaryProject.masterBpm,
         );
       } catch (e) {

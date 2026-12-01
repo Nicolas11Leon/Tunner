@@ -29,11 +29,24 @@ void main() {
 
       // Valid ZIP magic bytes (PK\x03\x04)
       final zipBytes = Uint8List.fromList([0x50, 0x4B, 0x03, 0x04, 0x00, 0x00]);
-      expect(() => TunnerPackageCodecService.validateMagicBytes(zipBytes), returnsNormally);
+      expect(
+        () => TunnerPackageCodecService.validateMagicBytes(zipBytes),
+        returnsNormally,
+      );
 
       // Valid TUNP binary codec magic bytes (TUNP)
-      final tunpBytes = Uint8List.fromList([0x54, 0x55, 0x4E, 0x50, 0x01, 0x00]);
-      expect(() => TunnerPackageCodecService.validateMagicBytes(tunpBytes), returnsNormally);
+      final tunpBytes = Uint8List.fromList([
+        0x54,
+        0x55,
+        0x4E,
+        0x50,
+        0x01,
+        0x00,
+      ]);
+      expect(
+        () => TunnerPackageCodecService.validateMagicBytes(tunpBytes),
+        returnsNormally,
+      );
     });
 
     test('HarmonicBeatGauge handles NaN and infinite phase safely', () {
@@ -44,10 +57,7 @@ void main() {
         accentColor: Colors.amber,
       );
 
-      expect(
-        () => find.byWidget(gauge),
-        returnsNormally,
-      );
+      expect(() => find.byWidget(gauge), returnsNormally);
     });
 
     test('PitchBlobSample ingests with timestamp and version counter', () {
@@ -62,22 +72,29 @@ void main() {
       expect(sample.note, 'A4');
     });
 
-    test('AudioDspCommandHandler bench command is bounded and disposes chain', () async {
-      final handler = AudioDspCommandHandler(
-        getOutputEngine: () => null,
-        getInputEngine: () => null,
-        getMatrixService: () => null,
-        getClockService: () => null,
-        getReverbEngine: () => null,
-        getSpatialEngine: () => null,
-        getNativeDspBridge: () => null,
-        getMasterDspChain: () => null,
-      );
+    test(
+      'AudioDspCommandHandler bench command is bounded and disposes chain',
+      () async {
+        final handler = AudioDspCommandHandler(
+          getOutputEngine: () => null,
+          getInputEngine: () => null,
+          getMatrixService: () => null,
+          getClockService: () => null,
+          getReverbEngine: () => null,
+          getSpatialEngine: () => null,
+          getNativeDspBridge: () => null,
+          getMasterDspChain: () => null,
+        );
 
-      // Request massive iterations/blocks to test bounding limits
-      final result = await handler.execute('dsp', ['bench', '99999', '99999'], 'dsp bench 99999 99999');
-      expect(result.isSuccess, true);
-      expect(result.message.contains('BENCHMARK DEL MOTOR DSP'), true);
-    });
+        // Request massive iterations/blocks to test bounding limits
+        final result = await handler.execute('dsp', [
+          'bench',
+          '99999',
+          '99999',
+        ], 'dsp bench 99999 99999');
+        expect(result.isSuccess, true);
+        expect(result.message.contains('BENCHMARK DEL MOTOR DSP'), true);
+      },
+    );
   });
 }
