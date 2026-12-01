@@ -36,6 +36,10 @@ class MemoryStudioAudioInputEngine implements IStudioAudioInputEngine {
       StreamController<double>.broadcast();
 
   Timer? _generatorTimer;
+  int _effectiveSampleRate = 44100;
+
+  @override
+  int get effectiveSampleRate => _effectiveSampleRate;
 
   MemoryStudioAudioInputEngine() {
     _currentDevice = _devices.first;
@@ -76,6 +80,7 @@ class MemoryStudioAudioInputEngine implements IStudioAudioInputEngine {
     int bufferSize = 1024,
   }) async {
     _isCapturing = true;
+    _effectiveSampleRate = sampleRate;
     _generatorTimer?.cancel();
 
     // Generador periódico de prueba: Tono de 440 Hz (La4) a -12 dBFS

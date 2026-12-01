@@ -38,6 +38,15 @@ abstract class IStudioAudioInputEngine {
   /// Inicia la captura continua de audio con la frecuencia de muestreo y tamaño de buffer indicados.
   Future<void> startCapture({int sampleRate = 44100, int bufferSize = 1024});
 
+  /// Frecuencia de muestreo efectiva, en Hz, con la que la plataforma entrega
+  /// el PCM en este momento.
+  ///
+  /// Puede diferir de la solicitada en [startCapture] (limites del sistema,
+  /// renegociacion del servidor de audio). Cada [AudioPcmFrame] emitido lleva
+  /// este mismo valor en `sampleRate`. Antes de iniciar la captura devuelve la
+  /// frecuencia por defecto (44100 Hz).
+  int get effectiveSampleRate;
+
   /// Detiene la captura física de audio.
   Future<void> stopCapture();
 
