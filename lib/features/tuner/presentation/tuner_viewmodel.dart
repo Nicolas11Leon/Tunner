@@ -1596,6 +1596,10 @@ class TunerViewModel extends ChangeNotifier
       _pitchService.setInstrumentAcousticFilter(
         InstrumentAcousticFilterConfig.universal(
           enabled: isolationActive,
+          adaptiveWindowMinFrequencyHz:
+              isolationActive && _activeInstrument.id == 'voice'
+              ? _activeInstrument.minFrequencyHz
+              : null,
         ).copyWith(
           minClarity: _acousticRigorProfile.minClarity,
           minConsecutiveFrames: _acousticRigorProfile.minConsecutiveFrames,

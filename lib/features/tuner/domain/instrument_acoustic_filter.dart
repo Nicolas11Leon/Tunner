@@ -47,6 +47,16 @@ class InstrumentAcousticFilterConfig {
   /// Tolerancia máxima de desviación en cents entre frames consecutivos para Tone Lock.
   final double maxCentsDeviation;
 
+  /// Frecuencia mínima opcional para dimensionar la ventana adaptativa de
+  /// análisis DSP sin restringir el rango universal (e.g. voz cantada >= 65 Hz).
+  final double? adaptiveWindowMinFrequencyHz;
+
+  /// Frecuencia mínima efectiva en Hz para calcular el tamaño de ventana DSP.
+  /// Cuando el aislamiento está desactivado y no hay pista explícita, cubre
+  /// hasta $A_0 = 27.5\text{ Hz}$.
+  double get effectiveWindowMinFrequencyHz =>
+      adaptiveWindowMinFrequencyHz ?? (enabled ? minFrequencyHz : 27.5);
+
   const InstrumentAcousticFilterConfig({
     this.enabled = true,
     this.minFrequencyHz = minUniversalFrequencyHz,
@@ -54,6 +64,7 @@ class InstrumentAcousticFilterConfig {
     this.minClarity = 0.82,
     this.minConsecutiveFrames = 2,
     this.maxCentsDeviation = 35.0,
+    this.adaptiveWindowMinFrequencyHz,
   });
 
   /// Configuración abierta para afinación universal cromática o voz entonada.
@@ -61,7 +72,10 @@ class InstrumentAcousticFilterConfig {
   /// Extiende los extremos del piano ($A_0 = 27.5\text{ Hz}$ y $C_8 = 4186.01\text{ Hz}$)
   /// en $\pm 1$ semitono temperado ($2^{\pm 1/12}$):
   /// $[27.5 \cdot 2^{-1/12},\; 4186.01 \cdot 2^{+1/12}] \approx [25.9565,\; 4434.9231]\text{ Hz}$.
-  factory InstrumentAcousticFilterConfig.universal({bool enabled = false}) {
+  factory InstrumentAcousticFilterConfig.universal({
+    bool enabled = false,
+    double? adaptiveWindowMinFrequencyHz,
+  }) {
     return InstrumentAcousticFilterConfig(
       enabled: enabled,
       minFrequencyHz: minUniversalFrequencyHz,
@@ -69,6 +83,7 @@ class InstrumentAcousticFilterConfig {
       minClarity: 0.70,
       minConsecutiveFrames: 1,
       maxCentsDeviation: 50.0,
+      adaptiveWindowMinFrequencyHz: adaptiveWindowMinFrequencyHz,
     );
   }
 
@@ -97,6 +112,7 @@ class InstrumentAcousticFilterConfig {
       minClarity: minClarity,
       minConsecutiveFrames: 2,
       maxCentsDeviation: 35.0,
+      adaptiveWindowMinFrequencyHz: lowerBound,
     );
   }
 
@@ -112,6 +128,7 @@ class InstrumentAcousticFilterConfig {
     double? minClarity,
     int? minConsecutiveFrames,
     double? maxCentsDeviation,
+    double? adaptiveWindowMinFrequencyHz,
   }) {
     return InstrumentAcousticFilterConfig(
       enabled: enabled ?? this.enabled,
@@ -120,6 +137,8 @@ class InstrumentAcousticFilterConfig {
       minClarity: minClarity ?? this.minClarity,
       minConsecutiveFrames: minConsecutiveFrames ?? this.minConsecutiveFrames,
       maxCentsDeviation: maxCentsDeviation ?? this.maxCentsDeviation,
+      adaptiveWindowMinFrequencyHz:
+          adaptiveWindowMinFrequencyHz ?? this.adaptiveWindowMinFrequencyHz,
     );
   }
 }

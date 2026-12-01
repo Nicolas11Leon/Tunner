@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import '../../../core/audio/domain/ffi/i_native_dsp_bridge.dart';
 import '../../../core/audio/domain/radix2_fft_engine.dart';
 import '../../acoustic_lab/domain/harmonic_series_analyzer.dart';
 import '../../chord_analyzer/domain/chord_entity.dart';
@@ -84,11 +85,11 @@ class PitchAnalysisPipeline {
   );
   final Float64List _chromaMidiScratch = Float64List(128);
 
+  final INativeDspBridge? _bridge;
+
   InstrumentAcousticFilterConfig _filterConfig =
       InstrumentAcousticFilterConfig.universal();
-  McleodPitchMethod _mpm = const McleodPitchMethod(
-    minClarity: TunerDspConstants.workerMinClarity,
-  );
+  late McleodPitchMethod _mpm;
   double _gain = 1.0;
   bool _enableDcBlocker = true;
   double _a4Ref = 440.0;
@@ -105,7 +106,13 @@ class PitchAnalysisPipeline {
   int _filled = 0;
   int _rmsThrottleCounter = 0;
 
-  PitchAnalysisPipeline({int sampleRate = 44100}) : _sampleRate = sampleRate {
+  PitchAnalysisPipeline({int sampleRate = 44100, INativeDspBridge? bridge})
+    : _bridge = bridge,
+      _sampleRate = sampleRate {
+    _mpm = McleodPitchMethod(
+      minClarity: TunerDspConstants.workerMinClarity,
+      bridge: _bridge,
+    );
     _multiToneDetector = PolyphonicMultiToneDetector(
       chordRecognizer: _chordRecognizer,
       chromaCalculator: _chromaCalculator,
@@ -113,8 +120,11 @@ class PitchAnalysisPipeline {
     _fftEngine = Radix2FftEngine(
       TunerDspConstants.spectralWindowSamples(_sampleRate),
     );
-    _applyGeometry();
+    _applyGeometry(resetSliding: true);
   }
+
+  /// Indica si el pipeline delega la NSDF por FFT al puente nativo C FFI.
+  bool get isUsingNativeDsp => _bridge?.isNativeAvailable ?? false;
 
   /// Frecuencia de muestreo efectiva vigente, en Hz.
   int get sampleRate => _sampleRate;
@@ -149,18 +159,40 @@ class PitchAnalysisPipeline {
   /// Identidad de las tablas de coseno precalculadas de la FFT.
   Object get fftCosTableIdentity => _fftEngine.cosTableIdentity;
 
-  void _applyGeometry() {
-    _windowSize = TunerDspConstants.analysisWindowSamples(_sampleRate);
+  void _applyGeometry({required bool resetSliding}) {
+    final newWindowSize = TunerDspConstants.analysisWindowSamples(
+      _sampleRate,
+      minFrequencyHz: _filterConfig.effectiveWindowMinFrequencyHz,
+    );
     _spectralWindowSize = TunerDspConstants.spectralWindowSamples(_sampleRate);
-    _bufferCapacity = math.max(_windowSize, _spectralWindowSize);
-    _hopSize = TunerDspConstants.hopSamples(_windowSize);
-    _firstEstimateSamples = TunerDspConstants.firstEstimateSamples(_windowSize);
-    _sliding = Float64List(_bufferCapacity);
-    _filled = 0;
-    _mpmScratch.ensureCapacity(_windowSize);
+    final newBufferCapacity = math.max(newWindowSize, _spectralWindowSize);
+    final newHopSize = TunerDspConstants.realtimeHopSamples(newWindowSize);
+    _firstEstimateSamples = TunerDspConstants.firstEstimateSamples(
+      newWindowSize,
+    );
+
+    if (newBufferCapacity != _bufferCapacity || newWindowSize != _windowSize) {
+      final previous = _sliding;
+      final prevFilled = _filled;
+      final nextSliding = Float64List(newBufferCapacity);
+      int nextFilled = 0;
+      if (!resetSliding && prevFilled > 0 && previous.isNotEmpty) {
+        final copyCount = math.min(prevFilled, newBufferCapacity);
+        nextSliding.setRange(0, copyCount, previous, prevFilled - copyCount);
+        nextFilled = copyCount;
+      }
+      _windowSize = newWindowSize;
+      _bufferCapacity = newBufferCapacity;
+      _sliding = nextSliding;
+      _filled = nextFilled;
+      _mpmScratch.ensureCapacity(_windowSize);
+    } else if (resetSliding) {
+      _filled = 0;
+    }
     if (_fftEngine.fftSize != _spectralWindowSize) {
       _fftEngine = Radix2FftEngine(_spectralWindowSize);
     }
+    _hopSize = newHopSize;
   }
 
   /// Fija la frecuencia de muestreo efectiva. Si cambia, recalcula la ventana
@@ -168,7 +200,7 @@ class PitchAnalysisPipeline {
   void setSampleRate(int sampleRate) {
     if (sampleRate <= 0 || sampleRate == _sampleRate) return;
     _sampleRate = sampleRate;
-    _applyGeometry();
+    _applyGeometry(resetSliding: true);
     _filter.reset();
     _toneLock.reset();
     _chordRecognizer.reset();
@@ -197,6 +229,7 @@ class PitchAnalysisPipeline {
     _mpm = McleodPitchMethod(
       silenceThreshold: profile.noiseGateThreshold,
       minClarity: _effectiveMinClarity,
+      bridge: _bridge,
     );
     _filter.reset();
     _toneLock.reset();
@@ -207,7 +240,9 @@ class PitchAnalysisPipeline {
     _mpm = McleodPitchMethod(
       silenceThreshold: _mpm.silenceThreshold,
       minClarity: _effectiveMinClarity,
+      bridge: _bridge,
     );
+    _applyGeometry(resetSliding: false);
     _toneLock.reset();
   }
 

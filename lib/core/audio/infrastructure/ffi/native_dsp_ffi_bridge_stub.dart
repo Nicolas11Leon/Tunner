@@ -41,6 +41,9 @@ class NativeDspFfiBridge implements INativeDspBridge {
     _fallback.autoCorrelate(input, output);
   }
 
+  @override
+  bool computeNsdf(Float64List input, Float64List nsdfOut, int maxLag) => false;
+
   void dispose() {
     _isDisposed = true;
   }

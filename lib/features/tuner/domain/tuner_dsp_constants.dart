@@ -12,6 +12,18 @@ abstract final class TunerDspConstants {
   /// Fundamental mas grave que debe resolverse: $A_0 = 27.5\text{ Hz}$.
   static const double lowestFundamentalHz = 27.5;
 
+  /// Umbral de frecuencia minima (Hz) que separa instrumentos sub-graves de
+  /// tesituras medias/agudas ($A_1 = 55.0\text{ Hz}$).
+  ///
+  /// Con $2.25$ periodos a $48000\text{ Hz}$, $55.0\text{ Hz}$ requiere
+  /// $\lceil 2.25 \cdot 48000 / 55.0 \rceil = 1964 \le 2048$ muestras ($42.7\text{ ms}$).
+  /// Instrumentos cuya fundamental minima cae por debajo de $55\text{ Hz}$ (bajo
+  /// electrico $41.2\text{ Hz}$, contrabajo $30.87\text{ Hz}$, tuba $43.65\text{ Hz}$,
+  /// piano $A_0 = 27.5\text{ Hz}$ o modo universal abierto) usan $4096$ muestras
+  /// a $44.1/48\text{ kHz}$; guitarra ($82.41\text{ Hz}$) y voz ($65\text{ Hz}$)
+  /// usan $2048$ muestras.
+  static const double subBassWindowThresholdHz = 55.0;
+
   /// Periodos de [lowestFundamentalHz] que debe contener la ventana de analisis.
   ///
   /// La NSDF en el retardo $\tau$ suma $N - \tau$ productos. En el pico de
@@ -23,20 +35,27 @@ abstract final class TunerDspConstants {
   static const double minPeriodsInWindow = 2.25;
 
   /// Ventana de analisis $N$ en muestras: la menor potencia de dos
-  /// $\ge \lceil 2.25 \cdot f_s / 27.5 \rceil$.
+  /// $\ge \lceil 2.25 \cdot f_s / f_{\text{eff}} \rceil$, donde $f_{\text{eff}}$
+  /// es $27.5\text{ Hz}$ si [minFrequencyHz] $< 55\text{ Hz}$ o $55.0\text{ Hz}$
+  /// en caso contrario.
   ///
-  /// | $f_s$ (Hz) | minimo (muestras) | $N$  | $N/f_s$ (ms) |
-  /// |-----------:|------------------:|-----:|-------------:|
-  /// | 16000      | 1310              | 2048 | 128.0        |
-  /// | 44100      | 3608              | 4096 | 92.9         |
-  /// | 48000      | 3928              | 4096 | 85.3         |
-  /// | 96000      | 7855              | 8192 | 85.3         |
+  /// | $f_s$ (Hz) | $N$ sub-grave ($< 55\text{ Hz}$) | $N$ adaptativa ($\ge 55\text{ Hz}$) |
+  /// |-----------:|---------------------------------:|------------------------------------:|
+  /// | 16000      | 2048 (128.0 ms)                  | 1024 (64.0 ms)                      |
+  /// | 44100      | 4096 (92.9 ms)                   | 2048 (46.4 ms)                      |
+  /// | 48000      | 4096 (85.3 ms)                   | 2048 (42.7 ms)                      |
+  /// | 96000      | 8192 (85.3 ms)                   | 4096 (42.7 ms)                      |
   ///
-  /// La potencia de dos permite indexado por mascara y es el tamano natural de
-  /// los analisis espectrales de telemetria aguas abajo.
-  static int analysisWindowSamples(int sampleRate) {
-    final minimum = (minPeriodsInWindow * sampleRate / lowestFundamentalHz)
-        .ceil();
+  /// La potencia de dos permite FFT radix-2 sin relleno adicional y es el
+  /// tamano natural de los analisis espectrales aguas abajo.
+  static int analysisWindowSamples(
+    int sampleRate, {
+    double minFrequencyHz = lowestFundamentalHz,
+  }) {
+    final effectiveMinHz = minFrequencyHz >= subBassWindowThresholdHz
+        ? subBassWindowThresholdHz
+        : lowestFundamentalHz;
+    final minimum = (minPeriodsInWindow * sampleRate / effectiveMinHz).ceil();
     int size = 64;
     while (size < minimum) {
       size <<= 1;
@@ -44,15 +63,37 @@ abstract final class TunerDspConstants {
     return size;
   }
 
-  /// Salto entre estimaciones: $N/4$ (solapamiento del $75\,\%$).
+  /// Salto nominal entre estimaciones: $N/4$ (solapamiento del $75\,\%$).
   ///
   /// Con $N = 4096$ y $f_s = 44100\text{ Hz}$: $1024$ muestras = $23.2\text{ ms}$,
-  /// es decir ~43 actualizaciones/s, por encima de los 30 fps de la UI y
-  /// suficiente para que el `ToneLockTracker` (2 cuadros) confirme en
-  /// $\approx 46\text{ ms}$. Un hop mayor ($N/2$) duplica la latencia de
-  /// bloqueo; uno menor ($N/8$) duplica el costo $O(N \cdot \tau_{\max})$ por
-  /// segundo sin aportar informacion nueva apreciable.
+  /// es decir ~43 actualizaciones/s.
   static int hopSamples(int analysisWindow) => analysisWindow >> 2;
+
+  /// Cota inferior del salto en tiempo real: $256$ muestras ($5.8\text{ ms}$ a $44.1\text{ kHz}$).
+  static const int minRealtimeHopSamples = 256;
+
+  /// Cota superior del salto en tiempo real: $512$ muestras ($11.6\text{ ms}$ a $44.1\text{ kHz}$).
+  static const int maxRealtimeHopSamples = 512;
+
+  /// Salto en tiempo real acotado a $[256, 512]$ muestras:
+  /// $H = \operatorname{clamp}(N / 4, 256, 512)$.
+  ///
+  /// Mantiene latencia de refresco de $10.7\text{--}11.6\text{ ms}$ ($86\text{--}94\text{ Hz}$)
+  /// a $48/44.1\text{ kHz}$ tanto en ventanas de $2048$ como de $4096$ muestras,
+  /// amortizada por la complejidad $O(N \log N)$ de la NSDF por FFT.
+  static int realtimeHopSamples(int analysisWindow) =>
+      (analysisWindow >> 2).clamp(minRealtimeHopSamples, maxRealtimeHopSamples);
+
+  /// Antiguedad maxima aceptada para un cuadro PCM en cola del worker DSP ($45\text{ ms}$).
+  ///
+  /// Equivale a ~4 hops de $512$ muestras a $44.1\text{ kHz}$ ($4 \cdot 11.6\text{ ms} = 46.4\text{ ms}$)
+  /// o ~2 bloques de entrada de $1024$ muestras. Superar este presupuesto indica
+  /// atraso del worker y dispara el descarte de cuadros obsoletos.
+  static const int maxBacklogFrameAgeMicros = 45000;
+
+  /// Maximo de cuadros en vuelo sin acuse antes de activar descarte preventivo
+  /// en el hilo productor cuando la cola excede [maxBacklogFrameAgeMicros].
+  static const int maxInFlightBacklogFrames = 4;
 
   /// Muestras acumuladas necesarias para la primera estimacion: $N/2$.
   ///

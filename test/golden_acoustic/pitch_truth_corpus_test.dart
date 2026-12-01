@@ -3,21 +3,17 @@ import 'package:tunner/features/tuner/domain/mcleod_pitch_method.dart';
 
 import 'acoustic_signal_generator.dart';
 
-/// Residual known defects on `McleodPitchMethod` after `A2-US-1.10`:
-/// - `DSP-01`: 0 octave-down jumps remain across `27.5–4186.01 Hz` (all 12 `DSP-01` cases reactivated in green).
-/// - `DSP-02`: Residual fine interpolation bias near Nyquist / finite-window -30 dB noise jitter exceeding strict cents limit (zero octave jumps).
+/// Residual known defects on `McleodPitchMethod` after `A2-US-1.12`:
+/// - `DSP-01`: 0 octave-down jumps remain across `27.5–4186.01 Hz`.
+/// - `DSP-02` (> 2 kHz): `48000_harmonicInverseSqrtH_F#7` and `48000_harmonicInverseSqrtH_B7`
+///   resolved and reactivated via spectral Hann refinement above 2 kHz.
+/// - Remaining `DSP-02` (< 2 kHz): finite-window -30 dB white noise jitter exceeding strict 1.0c limit (zero octave jumps).
 const Map<String, String> _knownPitchDefects = <String, String>{
   // 44100 Hz - pureSine with -30 dB white noise
   '44100_pureSineNoise30dB_D#1':
       'Known defect DSP-02: -30 dB white noise jitter (+1.15c > 1.0c) at 4096 samples',
   '44100_pureSineNoise30dB_F1':
       'Known defect DSP-02: -30 dB white noise jitter (+1.20c > 1.0c) at 4096 samples',
-
-  // 48000 Hz - harmonicInverseSqrtH (residual near-Nyquist fine bias, 0 octave jumps)
-  '48000_harmonicInverseSqrtH_F#7':
-      'Known defect DSP-02: residual near-Nyquist harmonic fine bias (+3.97c > 3.0c, no octave jump)',
-  '48000_harmonicInverseSqrtH_B7':
-      'Known defect DSP-02: residual near-Nyquist harmonic fine bias (+4.94c > 3.0c, no octave jump)',
 
   // 48000 Hz - pureSine with -30 dB white noise
   '48000_pureSineNoise30dB_C1':
