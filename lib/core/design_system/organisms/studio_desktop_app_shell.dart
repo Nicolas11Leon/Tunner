@@ -975,7 +975,8 @@ class StudioDesktopAppShellState extends State<StudioDesktopAppShell> {
                         Flexible(
                           child: Text(
                             widget.isAudioEngineActive
-                                ? (widget.bufferLatencyLabel ?? 'MOTOR EN ESPERA')
+                                ? (widget.bufferLatencyLabel ??
+                                      'MOTOR EN ESPERA')
                                 : 'MOTOR DESCONECTADO / SIN HARDWARE',
                             style: TextStyle(
                               color: tokens.textMuted,

@@ -2190,7 +2190,11 @@ class _MainAppShellState extends State<MainAppShell> {
                             viewModel,
                             tokens,
                           ),
-                      isAudioEngineActive: _audioMatrixService.matrix.activeInputDevice.id.isNotEmpty,
+                      isAudioEngineActive: _audioMatrixService
+                          .matrix
+                          .activeInputDevice
+                          .id
+                          .isNotEmpty,
                       bufferLatencyLabel: () {
                         final m = _audioMatrixService.matrix;
                         final latencyMs = (m.bufferSize / m.sampleRate * 1000.0)
