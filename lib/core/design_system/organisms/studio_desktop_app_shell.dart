@@ -946,15 +946,21 @@ class StudioDesktopAppShellState extends State<StudioDesktopAppShell> {
                   Expanded(
                     child: Row(
                       children: [
-                        const StudioStatusLed(
-                          state: StudioLedState.active,
+                        StudioStatusLed(
+                          state: widget.isAudioEngineActive
+                              ? StudioLedState.active
+                              : StudioLedState.off,
                           size: 6.0,
                         ),
                         const SizedBox(width: 6),
                         Text(
-                          'MOTOR DSP EN LÍNEA',
+                          widget.isAudioEngineActive
+                              ? 'MOTOR DSP EN LÍNEA'
+                              : 'MOTOR DSP EN ESPERA',
                           style: TextStyle(
-                            color: tokens.textSecondary,
+                            color: widget.isAudioEngineActive
+                                ? tokens.textSecondary
+                                : tokens.textMuted,
                             fontSize: 9.0,
                             fontWeight: FontWeight.w700,
                             letterSpacing: 0.6,
@@ -968,8 +974,9 @@ class StudioDesktopAppShellState extends State<StudioDesktopAppShell> {
                         const SizedBox(width: 12),
                         Flexible(
                           child: Text(
-                            widget.bufferLatencyLabel ??
-                                'BUFFER: 256 • LATENCIA: 5.3 ms',
+                            widget.isAudioEngineActive
+                                ? (widget.bufferLatencyLabel ?? 'MOTOR EN ESPERA')
+                                : 'MOTOR DESCONECTADO / SIN HARDWARE',
                             style: TextStyle(
                               color: tokens.textMuted,
                               fontSize: 9.0,
@@ -1130,16 +1137,6 @@ class StudioDesktopAppShellState extends State<StudioDesktopAppShell> {
         if (val == 'about') _showAboutTunnerDialog(context, tokens);
         if (val == 'shortcuts') widget.onOpenShortcuts();
         if (val == 'settings') widget.onOpenSettings?.call();
-        if (val == 'updates') {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text(
-                'Tunner v1.0.0 Pro Studio está actualizado con el motor acústico más reciente.',
-              ),
-              duration: Duration(seconds: 2),
-            ),
-          );
-        }
       },
       items: [
         _buildPopupMenuItem(
@@ -1161,13 +1158,6 @@ class StudioDesktopAppShellState extends State<StudioDesktopAppShell> {
           Icons.tune_rounded,
           tokens,
           shortcut: 'Ctrl+,',
-        ),
-        const PopupMenuDivider(height: 8),
-        _buildPopupMenuItem(
-          'updates',
-          'Comprobar Actualizaciones',
-          Icons.system_update_alt_rounded,
-          tokens,
         ),
       ],
     );
