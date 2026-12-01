@@ -300,12 +300,17 @@ class TemperamentEngine {
     ),
   ];
 
+  /// Obtiene un temperamento por su ID o retorna `null` si no existe.
+  static MusicalTemperament? tryGetById(String id) {
+    for (final t in allTemperaments) {
+      if (t.id == id) return t;
+    }
+    return null;
+  }
+
   /// Obtiene un temperamento por su ID, o retorna el Temperamento Igual por defecto.
   static MusicalTemperament getById(String id) {
-    return allTemperaments.firstWhere(
-      (t) => t.id == id,
-      orElse: () => allTemperaments.first,
-    );
+    return tryGetById(id) ?? allTemperaments.first;
   }
 
   /// Instancia canónica del Temperamento Igual (12-EDO).

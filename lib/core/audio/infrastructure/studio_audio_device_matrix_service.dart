@@ -69,6 +69,7 @@ class StudioAudioDeviceMatrixService
 
   Timer? _vuMeterSimulationTimer;
   bool _isDisposed = false;
+  bool _endpointsInitialized = false;
   final StreamController<StudioStereoLevelMeterData> _meterController =
       StreamController<StudioStereoLevelMeterData>.broadcast();
 
@@ -206,6 +207,7 @@ class StudioAudioDeviceMatrixService
         activeInputDevice: activeIn,
         activeOutputDevice: activeOut,
       );
+      _endpointsInitialized = true;
       notifyListeners();
     } catch (e) {
       _logger.warning(
@@ -236,14 +238,18 @@ class StudioAudioDeviceMatrixService
   /// Conmuta el dispositivo físico de captura de audio (Micrófono / Entrada de línea).
   @override
   Future<void> selectInputDevice(String deviceId) async {
-    final dev = _matrix.availableInputs.firstWhere(
-      (d) => d.id == deviceId,
-      orElse: () => AudioDeviceEntity(
-        id: deviceId,
-        label: 'Dispositivo $deviceId',
-        direction: AudioDeviceDirection.input,
-      ),
-    );
+    if (!_endpointsInitialized) {
+      await _initHardwareEndpoints();
+    }
+    final idx = _matrix.availableInputs.indexWhere((d) => d.id == deviceId);
+    if (idx == -1) {
+      throw ArgumentError.value(
+        deviceId,
+        'deviceId',
+        'Audio input device "$deviceId" does not exist in availableInputs.',
+      );
+    }
+    final dev = _matrix.availableInputs[idx];
 
     await _inputEngine.setInputDevice(deviceId);
     _matrix = _matrix.copyWith(activeInputDevice: dev);
@@ -254,14 +260,18 @@ class StudioAudioDeviceMatrixService
   /// Conmuta el dispositivo físico de salida de audio (Monitores / Auriculares / DAC).
   @override
   Future<void> selectOutputDevice(String deviceId) async {
-    final dev = _matrix.availableOutputs.firstWhere(
-      (d) => d.id == deviceId,
-      orElse: () => AudioDeviceEntity(
-        id: deviceId,
-        label: 'Dispositivo $deviceId',
-        direction: AudioDeviceDirection.output,
-      ),
-    );
+    if (!_endpointsInitialized) {
+      await _initHardwareEndpoints();
+    }
+    final idx = _matrix.availableOutputs.indexWhere((d) => d.id == deviceId);
+    if (idx == -1) {
+      throw ArgumentError.value(
+        deviceId,
+        'deviceId',
+        'Audio output device "$deviceId" does not exist in availableOutputs.',
+      );
+    }
+    final dev = _matrix.availableOutputs[idx];
 
     _matrix = _matrix.copyWith(activeOutputDevice: dev);
     _persistState();

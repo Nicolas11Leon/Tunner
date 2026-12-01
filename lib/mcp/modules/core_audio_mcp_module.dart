@@ -7,6 +7,7 @@ import '../../core/audio/domain/i_studio_master_clock_service.dart';
 import '../../core/audio/domain/reverb/ir_convolution_processor.dart';
 import '../../core/audio/domain/reverb/schroeder_reverb_engine.dart';
 import '../../core/audio/domain/spatial/binaural_panner_engine.dart';
+import '../../core/audio/infrastructure/memory_studio_master_capture_service.dart';
 import '../../core/audio/infrastructure/studio_master_dsp_chain.dart';
 import '../../core/channels/domain/studio_channel_bus.dart';
 import '../../core/channels/domain/studio_modular_plug.dart';
@@ -408,9 +409,47 @@ class CoreAudioMcpModule implements IMcpFeatureModule {
           final deviceId = _requireNonEmptyString(args, 'deviceId');
 
           if (direction == 'input') {
-            await _matrixService.selectInputDevice(deviceId);
+            try {
+              await _matrixService.selectInputDevice(deviceId);
+            } on ArgumentError catch (e) {
+              return McpToolResult.error(
+                e.message?.toString() ??
+                    'Audio input device "$deviceId" not found.',
+                details: {
+                  'direction': direction,
+                  'deviceId': deviceId,
+                  'availableDeviceIds': _matrixService.matrix.availableInputs
+                      .map((d) => d.id)
+                      .toList(growable: false),
+                },
+              );
+            } on StateError catch (e) {
+              return McpToolResult.error(
+                e.message,
+                details: {'direction': direction, 'deviceId': deviceId},
+              );
+            }
           } else if (direction == 'output') {
-            await _matrixService.selectOutputDevice(deviceId);
+            try {
+              await _matrixService.selectOutputDevice(deviceId);
+            } on ArgumentError catch (e) {
+              return McpToolResult.error(
+                e.message?.toString() ??
+                    'Audio output device "$deviceId" not found.',
+                details: {
+                  'direction': direction,
+                  'deviceId': deviceId,
+                  'availableDeviceIds': _matrixService.matrix.availableOutputs
+                      .map((d) => d.id)
+                      .toList(growable: false),
+                },
+              );
+            } on StateError catch (e) {
+              return McpToolResult.error(
+                e.message,
+                details: {'direction': direction, 'deviceId': deviceId},
+              );
+            }
           } else {
             throw McpException.invalidParams(
               'Invalid direction "$direction". Expected "input" or "output".',
@@ -520,9 +559,17 @@ class CoreAudioMcpModule implements IMcpFeatureModule {
         },
         handler: (args) async {
           final action = _requireNonEmptyString(args, 'action').toLowerCase();
+          final isHeadlessMemoryCapture =
+              _matrixService.captureService is MemoryStudioMasterCaptureService;
           if (action == 'start') {
             final rawDest = _requireNonEmptyString(args, 'destinationPath');
             final safeDest = facade.pathGuard.resolvePath(rawDest);
+            if (isHeadlessMemoryCapture) {
+              return McpToolResult.error(
+                'Master audio capture is not available in headless mode: no live hardware audio stream or disk capture backend is active.',
+                details: {'headless': true, 'action': action},
+              );
+            }
             await _matrixService.startMasterRecording(safeDest);
             final data = {
               'isMasterRecording': _matrixService.matrix.isMasterRecording,
@@ -531,7 +578,22 @@ class CoreAudioMcpModule implements IMcpFeatureModule {
             facade.emitIpcEvent('audio.matrix.updated', data);
             return McpToolResult.json(data);
           } else if (action == 'stop') {
+            if (isHeadlessMemoryCapture) {
+              return McpToolResult.error(
+                'Master audio capture is not available in headless mode: no live hardware audio stream or disk capture backend is active.',
+                details: {'headless': true, 'action': action},
+              );
+            }
             final filePath = await _matrixService.stopMasterRecording();
+            if (filePath == null || !File(filePath).existsSync()) {
+              return McpToolResult.error(
+                'Master audio capture stopped without producing a WAV file on disk.',
+                details: {
+                  'isMasterRecording': _matrixService.matrix.isMasterRecording,
+                  'action': action,
+                },
+              );
+            }
             final data = {
               'isMasterRecording': _matrixService.matrix.isMasterRecording,
               'filePath': filePath,

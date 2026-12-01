@@ -25,6 +25,15 @@ class BpmBeatTrackerEngine {
     return BpmBeatTrackerEngine(sampleRate: sampleRate).estimate(samples);
   }
 
+  /// Truthful static estimation method returning `null` when tempo cannot be
+  /// reliably determined (buffer too short, silence, or no transients).
+  static double? estimateBpmOrNull({
+    required Float32List samples,
+    int sampleRate = 44100,
+  }) {
+    return BpmBeatTrackerEngine(sampleRate: sampleRate).estimateOrNull(samples);
+  }
+
   /// Estimates BPM off the UI thread using [Isolate.run].
   static Future<double> estimateBpmAsync({
     required Float32List samples,
@@ -39,15 +48,19 @@ class BpmBeatTrackerEngine {
   ///
   /// Returns a value clamped within [60.0, 180.0] BPM. If the buffer is unvoiced or
   /// contains insufficient temporal energy, returns fallback tempo 120.0 BPM.
-  double estimate(Float32List buffer) {
-    if (buffer.length < sampleRate) {
+  double estimate(Float32List buffer) => estimateOrNull(buffer) ?? 120.0;
+
+  /// Estimates the dominant tempo (BPM) or returns `null` when the buffer is
+  /// silent, shorter than 1 second, or lacks perceptible rhythmic transients.
+  double? estimateOrNull(Float32List buffer) {
+    if (sampleRate <= 0 || buffer.length < sampleRate) {
       // Less than 1 second of audio: insufficient for reliable beat estimation
-      return 120.0;
+      return null;
     }
 
     // 1. Compute Windowed Energy Envelope
     final numFrames = (buffer.length - windowSize) ~/ hopSize;
-    if (numFrames < 4) return 120.0;
+    if (numFrames < 4) return null;
 
     final energy = Float64List(numFrames);
     for (int m = 0; m < numFrames; m++) {
@@ -72,7 +85,7 @@ class BpmBeatTrackerEngine {
 
     if (maxOnset < 0.001) {
       // Signal contains no perceptible transients (near-silence or continuous sine)
-      return 120.0;
+      return null;
     }
 
     // 3. Autocorrelation over the plausible tempo range [60, 180] BPM
@@ -81,11 +94,11 @@ class BpmBeatTrackerEngine {
     final maxLag = (frameRate * 60.0 / 60.0).round(); // ~60 BPM
 
     if (maxLag >= numFrames) {
-      return 120.0;
+      return null;
     }
 
     double bestCorrelation = -1.0;
-    int bestLag = (frameRate * 60.0 / 120.0).round();
+    int bestLag = 0;
 
     for (int lag = minLag; lag <= maxLag; lag++) {
       double correlation = 0.0;
@@ -99,7 +112,7 @@ class BpmBeatTrackerEngine {
       }
     }
 
-    if (bestLag <= 0) return 120.0;
+    if (bestLag <= 0 || bestCorrelation <= 0.0) return null;
 
     final estimatedBpm = (frameRate * 60.0) / bestLag;
     return estimatedBpm.clamp(60.0, 180.0);
