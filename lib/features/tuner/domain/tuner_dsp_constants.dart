@@ -63,12 +63,36 @@ abstract final class TunerDspConstants {
   /// ($N/f_s = 92.9\text{ ms}$).
   static int firstEstimateSamples(int analysisWindow) => analysisWindow >> 1;
 
-  /// Ventana de telemetria entregada a la UI (espectro, acordes): $1024$ muestras.
+  /// Ventana minima para analisis espectral, cromagrama y acordes polifonicos.
   ///
-  /// $1024 = 2^{10}$ (tamano de FFT radix-2); resolucion espectral
-  /// $f_s/1024 = 43.07\text{ Hz}$ a $44.1\text{ kHz}$, adecuada para el medidor
-  /// espectral y el reconocimiento de acordes, no para estimar tono (tarea de
-  /// la NSDF). Coincide con un hop a $44.1\text{ kHz}$, $23.2\text{ ms}$.
+  /// Con $N \ge 4096$ a $44.1\text{ kHz}$ la resolucion por bin es
+  /// $\Delta f = 44100/4096 \approx 10.77\text{ Hz}$, suficiente para separar
+  /// semitonos en el registro central ($C_4\text{--}C\#_4 = 15.55\text{ Hz}$);
+  /// con $1024$ muestras ($\Delta f = 43.07\text{ Hz}$) la fuga espectral
+  /// confunde triadas (por ejemplo, Do mayor hacia C#dim).
+  static const int minSpectralWindowSamples = 4096;
+
+  /// Tamano de ventana/FFT para espectro, croma y acordes segun la frecuencia
+  /// de muestreo efectiva $f_s$: $\max(4096, \text{analysisWindowSamples}(f_s))$.
+  ///
+  /// | $f_s$ (Hz) | $N_{\text{FFT}}$ | $\Delta f$ (Hz) |
+  /// |-----------:|-----------------:|----------------:|
+  /// | 16000      | 4096             | 3.91            |
+  /// | 44100      | 4096             | 10.77           |
+  /// | 48000      | 4096             | 11.72           |
+  /// | 96000      | 8192             | 11.72           |
+  static int spectralWindowSamples(int sampleRate) {
+    final pitchWindow = analysisWindowSamples(sampleRate);
+    return pitchWindow >= minSpectralWindowSamples
+        ? pitchWindow
+        : minSpectralWindowSamples;
+  }
+
+  /// Ventana de telemetria de forma de onda entregada para calibracion DC: $1024$ muestras.
+  ///
+  /// El analisis espectral de acordes, croma y armonicos ya no depende de esta
+  /// ventana reducida, sino de [spectralWindowSamples] ($\ge 4096$) dentro del
+  /// Isolate DSP.
   static const int telemetryWindowSamples = 1024;
 
   /// Claridad NSDF minima del worker en modo universal: $0.65$.

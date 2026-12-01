@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import '../../../core/audio/domain/offline_wav_decoder.dart';
+import '../../../core/audio/domain/radix2_fft_engine.dart';
 import '../../tuner/domain/mcleod_pitch_method.dart';
 import '../../tuner/domain/offline_pitch_contour_analyzer.dart';
 
@@ -23,12 +24,12 @@ class HarmonicBarEntity {
   });
 
   Map<String, dynamic> toJson() => {
-        'harmonicNumber': harmonicNumber,
-        'frequencyHz': frequencyHz,
-        'relativeAmplitude': relativeAmplitude,
-        'dbLevel': dbLevel,
-        'intervalLabel': intervalLabel,
-      };
+    'harmonicNumber': harmonicNumber,
+    'frequencyHz': frequencyHz,
+    'relativeAmplitude': relativeAmplitude,
+    'dbLevel': dbLevel,
+    'intervalLabel': intervalLabel,
+  };
 
   factory HarmonicBarEntity.fromJson(Map<String, dynamic> json) {
     final k = (json['harmonicNumber'] as num?)?.toInt() ?? 1;
@@ -90,12 +91,12 @@ class TimbreAnalysisResult {
   );
 
   Map<String, dynamic> toJson() => {
-        'fundamentalHz': fundamentalHz,
-        'harmonics': harmonics.map((h) => h.toJson()).toList(growable: false),
-        'spectralCentroidHz': spectralCentroidHz,
-        'totalHarmonicDistortionPercent': totalHarmonicDistortionPercent,
-        'timbreClassification': timbreClassification,
-      };
+    'fundamentalHz': fundamentalHz,
+    'harmonics': harmonics.map((h) => h.toJson()).toList(growable: false),
+    'spectralCentroidHz': spectralCentroidHz,
+    'totalHarmonicDistortionPercent': totalHarmonicDistortionPercent,
+    'timbreClassification': timbreClassification,
+  };
 
   factory TimbreAnalysisResult.fromJson(Map<String, dynamic> json) {
     final rawHarmonics = json['harmonics'] as List<dynamic>? ?? const [];
@@ -105,7 +106,8 @@ class TimbreAnalysisResult {
           .whereType<Map<String, dynamic>>()
           .map(HarmonicBarEntity.fromJson)
           .toList(growable: false),
-      spectralCentroidHz: (json['spectralCentroidHz'] as num?)?.toDouble() ?? 0.0,
+      spectralCentroidHz:
+          (json['spectralCentroidHz'] as num?)?.toDouble() ?? 0.0,
       totalHarmonicDistortionPercent:
           (json['totalHarmonicDistortionPercent'] as num?)?.toDouble() ?? 0.0,
       timbreClassification:
@@ -156,7 +158,9 @@ class HarmonicSeriesAnalyzer {
     double sampleRate = 44100.0,
   }) {
     final maxH = maxHarmonics;
-    final copiedSamples = samples == null ? null : List<double>.from(samples, growable: false);
+    final copiedSamples = samples == null
+        ? null
+        : List<double>.from(samples, growable: false);
     return Isolate.run(() {
       final analyzer = HarmonicSeriesAnalyzer(maxHarmonics: maxH);
       return analyzer.analyze(
@@ -182,9 +186,10 @@ class HarmonicSeriesAnalyzer {
       return TimbreAnalysisResult.empty;
     }
 
-    final int startSample = ((math.max(0, startTimeMs) / 1000.0) * decoded.sampleRate)
-        .round()
-        .clamp(0, math.max(0, decoded.samples.length - 64));
+    final int startSample =
+        ((math.max(0, startTimeMs) / 1000.0) * decoded.sampleRate)
+            .round()
+            .clamp(0, math.max(0, decoded.samples.length - 64));
     final int effectiveWindow = math.min(
       math.max(64, windowSize),
       decoded.samples.length - startSample,
@@ -205,7 +210,9 @@ class HarmonicSeriesAnalyzer {
       if (directDetection.pitched && directDetection.pitchHz > 20.0) {
         resolvedFundamental = directDetection.pitchHz;
       } else {
-        final contourAnalyzer = OfflinePitchContourAnalyzer(pitchDetector: detector);
+        final contourAnalyzer = OfflinePitchContourAnalyzer(
+          pitchDetector: detector,
+        );
         final contour = contourAnalyzer.analyzeSamples(
           decoded.samples,
           sampleRate: decoded.sampleRate,
@@ -226,6 +233,67 @@ class HarmonicSeriesAnalyzer {
       fundamentalHz: resolvedFundamental,
       samples: windowSamples,
       sampleRate: decoded.sampleRate.toDouble(),
+    );
+  }
+
+  /// Extrae la serie armonica y metricas timbrales directamente desde un espectro
+  /// de magnitudes FFT ya calculado (una sola FFT compartida en el worker DSP).
+  TimbreAnalysisResult analyzeFromMagnitudeSpectrum({
+    required double fundamentalHz,
+    required Float64List magnitudes,
+    required int fftSize,
+    required double sampleRate,
+  }) {
+    final int halfSize = fftSize >> 1;
+    if (fundamentalHz <= 20.0 ||
+        sampleRate <= 0.0 ||
+        magnitudes.length <= halfSize) {
+      return TimbreAnalysisResult.empty;
+    }
+
+    final double hzToBin = fftSize / sampleRate;
+    final amplitudes = <double>[];
+    for (int k = 1; k <= maxHarmonics; k++) {
+      final double targetFreq = fundamentalHz * k;
+      if (targetFreq >= sampleRate / 2.0) {
+        amplitudes.add(0.0);
+        continue;
+      }
+
+      final double exactBin = targetFreq * hzToBin;
+      final int searchStart = math.max(1, exactBin.floor() - 1);
+      final int searchEnd = math.min(halfSize - 1, exactBin.ceil() + 1);
+
+      int bestBin = searchStart;
+      double bestMag = magnitudes[searchStart];
+      for (int b = searchStart + 1; b <= searchEnd; b++) {
+        if (magnitudes[b] > bestMag) {
+          bestMag = magnitudes[b];
+          bestBin = b;
+        }
+      }
+
+      double correctedMag = bestMag;
+      if (bestBin > 0 && bestBin < halfSize) {
+        final double left = magnitudes[bestBin - 1];
+        final double right = magnitudes[bestBin + 1];
+        if (bestMag > left && bestMag >= right && bestMag > 1e-12) {
+          final double denom = left - 2.0 * bestMag + right;
+          if (denom.abs() > 1e-12) {
+            final double delta = (0.5 * (left - right) / denom).clamp(
+              -0.5,
+              0.5,
+            );
+            correctedMag = bestMag / Radix2FftEngine.hannMainLobeGain(delta);
+          }
+        }
+      }
+      amplitudes.add(correctedMag);
+    }
+
+    return _buildTimbreResult(
+      fundamentalHz: fundamentalHz,
+      amplitudes: amplitudes,
     );
   }
 
@@ -272,9 +340,24 @@ class HarmonicSeriesAnalyzer {
       amplitudes.add(mag);
     }
 
+    return _buildTimbreResult(
+      fundamentalHz: fundamentalHz,
+      amplitudes: amplitudes,
+    );
+  }
+
+  TimbreAnalysisResult _buildTimbreResult({
+    required double fundamentalHz,
+    required List<double> amplitudes,
+  }) {
     // Normalización de amplitud respecto a la fundamental
-    final fundamentalAmp = amplitudes.isNotEmpty && amplitudes[0] > 0.00001 ? amplitudes[0] : 1.0;
-    final maxAmp = amplitudes.fold<double>(0.0, (prev, val) => math.max(prev, val));
+    final fundamentalAmp = amplitudes.isNotEmpty && amplitudes[0] > 0.00001
+        ? amplitudes[0]
+        : 1.0;
+    final maxAmp = amplitudes.fold<double>(
+      0.0,
+      (prev, val) => math.max(prev, val),
+    );
     final safeMax = maxAmp > 0.00001 ? maxAmp : 1.0;
 
     final bars = <HarmonicBarEntity>[];
@@ -291,13 +374,15 @@ class HarmonicSeriesAnalyzer {
       final safeNorm = math.max(normalizedAmp, 0.0001);
       final db = 20.0 * (math.log(safeNorm) / math.ln10);
 
-      bars.add(HarmonicBarEntity(
-        harmonicNumber: k,
-        frequencyHz: freq,
-        relativeAmplitude: normalizedAmp,
-        dbLevel: db.clamp(-60.0, 0.0),
-        intervalLabel: HarmonicBarEntity.getLabelForHarmonic(k),
-      ));
+      bars.add(
+        HarmonicBarEntity(
+          harmonicNumber: k,
+          frequencyHz: freq,
+          relativeAmplitude: normalizedAmp,
+          dbLevel: db.clamp(-60.0, 0.0),
+          intervalLabel: HarmonicBarEntity.getLabelForHarmonic(k),
+        ),
+      );
 
       numeratorCentroid += freq * rawAmp;
       sumAmplitudes += rawAmp;
@@ -308,7 +393,9 @@ class HarmonicSeriesAnalyzer {
     }
 
     // Cálculo del Centroide Espectral
-    final centroid = sumAmplitudes > 0.00001 ? numeratorCentroid / sumAmplitudes : fundamentalHz;
+    final centroid = sumAmplitudes > 0.00001
+        ? numeratorCentroid / sumAmplitudes
+        : fundamentalHz;
 
     // Cálculo de la Distorsión Armónica Total (THD %)
     final thdRatio = math.sqrt(sumOvertonesSquared) / fundamentalAmp;

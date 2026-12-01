@@ -8,6 +8,7 @@ import '../../harmonic_tutor/domain/harmonic_tutor_session_entity.dart';
 import '../../harmonic_tutor/presentation/harmonic_tutor_modal.dart';
 import '../../harmonic_tutor/presentation/harmonic_tutor_view_model.dart';
 import '../../media_vault/domain/wav_pcm_codec.dart';
+import '../../tuner/presentation/acoustic_telemetry_bus.dart';
 import '../../tuner_viewmodel.dart';
 import '../domain/chord_entity.dart';
 import 'chord_radar_widget.dart';
@@ -51,8 +52,6 @@ class ChordAnalyzerModal extends StatelessWidget {
   Widget build(BuildContext context) {
     final tokens = StudioThemeScope.of(context);
     final legacyPalette = viewModel.currentPalette;
-    final chord = viewModel.recognizedChord;
-    final chroma = viewModel.activeChromaVector;
 
     return Container(
       height: MediaQuery.of(context).size.height * 0.88,
@@ -170,84 +169,104 @@ class ChordAnalyzerModal extends StatelessWidget {
           Expanded(
             child: SingleChildScrollView(
               padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  // 1. Tarjeta Monumental del Acorde Activo
-                  _buildActiveChordCard(context, tokens),
+              child: ValueListenableBuilder<AcousticChordTelemetry>(
+                valueListenable: viewModel.telemetryBus.chord,
+                builder: (context, chordTelemetry, _) {
+                  final chord = viewModel.isChordRecognitionActive
+                      ? (chordTelemetry.chord.isRecognized
+                            ? chordTelemetry.chord
+                            : viewModel.recognizedChord)
+                      : ChordEntity.none;
+                  final multiTone = chordTelemetry.multiToneResult.hasVoices
+                      ? chordTelemetry.multiToneResult
+                      : viewModel.polyphonicAnalysisResult;
+                  final hasTelemetryChroma = chordTelemetry.chromaVector.any(
+                    (e) => e > 0.0,
+                  );
+                  final chroma = hasTelemetryChroma
+                      ? chordTelemetry.chromaVector
+                      : viewModel.activeChromaVector;
 
-                  const SizedBox(height: 12),
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      // 1. Tarjeta Monumental del Acorde Activo
+                      _buildActiveChordCard(context, tokens, chord: chord),
 
-                  // 2. Descomposición Multitonal en Vivo (Voces, Octavas y Cents)
-                  MultiToneVoicingWidget(
-                    analysisResult: viewModel.polyphonicAnalysisResult,
-                    palette: legacyPalette,
-                  ),
+                      const SizedBox(height: 12),
 
-                  const SizedBox(height: 12),
+                      // 2. Descomposición Multitonal en Vivo (Voces, Octavas y Cents)
+                      MultiToneVoicingWidget(
+                        analysisResult: multiTone,
+                        palette: legacyPalette,
+                      ),
 
-                  // 3. Radar Cromático de 12 Semitonos
-                  Container(
-                    padding: const EdgeInsets.all(14),
-                    decoration: BoxDecoration(
-                      color: tokens.panelBackground,
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(color: tokens.borderHairline),
-                    ),
-                    child: Column(
-                      children: [
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      const SizedBox(height: 12),
+
+                      // 3. Radar Cromático de 12 Semitonos
+                      Container(
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(
+                          color: tokens.panelBackground,
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(color: tokens.borderHairline),
+                        ),
+                        child: Column(
                           children: [
-                            Text(
-                              'Radar Cromático (Pitch Classes)',
-                              style: TextStyle(
-                                color: tokens.textPrimary,
-                                fontSize: 13,
-                                fontWeight: FontWeight.w700,
-                              ),
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Text(
+                                  'Radar Cromático (Pitch Classes)',
+                                  style: TextStyle(
+                                    color: tokens.textPrimary,
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                    vertical: 2,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: tokens.elevatedSurface,
+                                    borderRadius: BorderRadius.circular(6),
+                                    border: Border.all(
+                                      color: tokens.borderHairline,
+                                    ),
+                                  ),
+                                  child: Text(
+                                    '12 Semitonos',
+                                    style: TextStyle(
+                                      color: tokens.accentSecondary,
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ),
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 8,
-                                vertical: 2,
-                              ),
-                              decoration: BoxDecoration(
-                                color: tokens.elevatedSurface,
-                                borderRadius: BorderRadius.circular(6),
-                                border: Border.all(
-                                  color: tokens.borderHairline,
-                                ),
-                              ),
-                              child: Text(
-                                '12 Semitonos',
-                                style: TextStyle(
-                                  color: tokens.accentSecondary,
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.w700,
-                                ),
+                            const SizedBox(height: 10),
+                            Center(
+                              child: ChordRadarWidget(
+                                chromaVector: chroma,
+                                recognizedChord: chord,
+                                palette: legacyPalette,
+                                size: 240,
                               ),
                             ),
                           ],
                         ),
-                        const SizedBox(height: 10),
-                        Center(
-                          child: ChordRadarWidget(
-                            chromaVector: chroma,
-                            recognizedChord: chord,
-                            palette: legacyPalette,
-                            size: 240,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
+                      ),
 
-                  const SizedBox(height: 20),
+                      const SizedBox(height: 20),
 
-                  // 4. Historial de Progresiones Armónicas Recientes
-                  _buildChordHistorySection(context, tokens),
-                ],
+                      // 4. Historial de Progresiones Armónicas Recientes
+                      _buildChordHistorySection(context, tokens),
+                    ],
+                  );
+                },
               ),
             ),
           ),
@@ -258,9 +277,9 @@ class ChordAnalyzerModal extends StatelessWidget {
 
   Widget _buildActiveChordCard(
     BuildContext context,
-    StudioDesignTokens tokens,
-  ) {
-    final chord = viewModel.recognizedChord;
+    StudioDesignTokens tokens, {
+    required ChordEntity chord,
+  }) {
     final bool isRecognized = chord.isRecognized;
 
     return Container(
