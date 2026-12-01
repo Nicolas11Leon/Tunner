@@ -23,7 +23,7 @@ class _FakePitchService extends IPitchDetectorService {
 
 class _FakeMetronomeService implements IMetronomeService {
   @override
-  Function(int)? onSubTick;
+  void Function(int)? onSubTick;
   @override
   Future<void> start(int bpm, {int ticksPerMeasure = 16}) async {}
   @override
@@ -79,6 +79,7 @@ class _FakePersistenceService implements ILocalPersistenceService {
   Future<void> saveSettings(AppUserSettingsEntity settings) async {
     savedSettings = settings;
   }
+
   @override
   Future<void> clearSettings() async {
     savedSettings = null;
@@ -110,37 +111,43 @@ void main() {
   Widget createTestWidget() {
     return ChangeNotifierProvider<TunerViewModel>.value(
       value: viewModel,
-      child: const MaterialApp(
-        home: MainAppShell(),
-      ),
+      child: const MaterialApp(home: MainAppShell()),
     );
   }
 
   group('MainAppShell & Navigation Hub UI Tests', () {
-    testWidgets('Renders Home Dashboard by default with cards and search trigger', (WidgetTester tester) async {
-      await tester.pumpWidget(createTestWidget());
-      await tester.pump();
+    testWidgets(
+      'Renders Home Dashboard by default with cards and search trigger',
+      (WidgetTester tester) async {
+        await tester.pumpWidget(createTestWidget());
+        await tester.pump();
 
-      // Verificar elementos del Pro OLED Hub
-      expect(find.text('ACTIVE INSTRUMENT PROFILE'), findsOneWidget);
-      expect(find.text('WORKBENCH MODULES'), findsOneWidget);
-      expect(find.byKey(const Key('home_search_trigger_bar')), findsOneWidget);
+        // Verificar elementos del Pro OLED Hub
+        expect(find.text('ACTIVE INSTRUMENT PROFILE'), findsOneWidget);
+        expect(find.text('WORKBENCH MODULES'), findsOneWidget);
+        expect(
+          find.byKey(const Key('home_search_trigger_bar')),
+          findsOneWidget,
+        );
 
-      // Verificar tarjetas de acción principales
-      expect(find.byKey(const Key('card_action_tuner')), findsOneWidget);
-      expect(find.byKey(const Key('card_action_lessons')), findsOneWidget);
-      expect(find.byKey(const Key('card_action_recorder')), findsOneWidget);
-      expect(find.byKey(const Key('card_action_library')), findsOneWidget);
+        // Verificar tarjetas de acción principales
+        expect(find.byKey(const Key('card_action_tuner')), findsOneWidget);
+        expect(find.byKey(const Key('card_action_lessons')), findsOneWidget);
+        expect(find.byKey(const Key('card_action_recorder')), findsOneWidget);
+        expect(find.byKey(const Key('card_action_library')), findsOneWidget);
 
-      // Verificar barra de navegación inferior
-      expect(find.byKey(const Key('nav_tab_home')), findsOneWidget);
-      expect(find.byKey(const Key('nav_tab_tuner')), findsOneWidget);
-      expect(find.byKey(const Key('nav_tab_learning')), findsOneWidget);
-      expect(find.byKey(const Key('nav_tab_studio')), findsOneWidget);
-      expect(find.byKey(const Key('nav_tab_library')), findsOneWidget);
-    });
+        // Verificar barra de navegación inferior
+        expect(find.byKey(const Key('nav_tab_home')), findsOneWidget);
+        expect(find.byKey(const Key('nav_tab_tuner')), findsOneWidget);
+        expect(find.byKey(const Key('nav_tab_learning')), findsOneWidget);
+        expect(find.byKey(const Key('nav_tab_studio')), findsOneWidget);
+        expect(find.byKey(const Key('nav_tab_library')), findsOneWidget);
+      },
+    );
 
-    testWidgets('Tapping search trigger opens ToolSearchModal', (WidgetTester tester) async {
+    testWidgets('Tapping search trigger opens ToolSearchModal', (
+      WidgetTester tester,
+    ) async {
       await tester.pumpWidget(createTestWidget());
       await tester.pump();
 
@@ -152,14 +159,22 @@ void main() {
       expect(find.byKey(const Key('universal_search_input')), findsOneWidget);
 
       // Escribir "metronomo" en el buscador
-      await tester.enterText(find.byKey(const Key('universal_search_input')), 'metronomo');
+      await tester.enterText(
+        find.byKey(const Key('universal_search_input')),
+        'metronomo',
+      );
       await tester.pump(const Duration(milliseconds: 300));
 
       // Debe filtrar y encontrar la herramienta del metrónomo
-      expect(find.byKey(const Key('tool_search_item_metronome_tool')), findsOneWidget);
+      expect(
+        find.byKey(const Key('tool_search_item_metronome_tool')),
+        findsOneWidget,
+      );
     });
 
-    testWidgets('Tapping card_action_tuner switches to Tuner tab', (WidgetTester tester) async {
+    testWidgets('Tapping card_action_tuner switches to Tuner tab', (
+      WidgetTester tester,
+    ) async {
       await tester.pumpWidget(createTestWidget());
       await tester.pump();
 
@@ -171,7 +186,9 @@ void main() {
       expect(navBar.selectedIndex, equals(1));
     });
 
-    testWidgets('Tapping card_action_dj switches to DJ Workstation tab', (WidgetTester tester) async {
+    testWidgets('Tapping card_action_dj switches to DJ Workstation tab', (
+      WidgetTester tester,
+    ) async {
       await tester.pumpWidget(createTestWidget());
       await tester.pump();
 
@@ -184,19 +201,30 @@ void main() {
       expect(navBar.selectedIndex, equals(5));
     });
 
-    testWidgets('Tapping home_audition_drone_btn toggles drone reference audition', (WidgetTester tester) async {
-      await tester.pumpWidget(createTestWidget());
-      await tester.pump();
+    testWidgets(
+      'Tapping home_audition_drone_btn toggles drone reference audition',
+      (WidgetTester tester) async {
+        await tester.pumpWidget(createTestWidget());
+        await tester.pump();
 
-      expect(find.byKey(const Key('home_audition_drone_btn')), findsOneWidget);
-      await tester.tap(find.byKey(const Key('home_audition_drone_btn')));
-      await tester.pump(const Duration(milliseconds: 100));
+        expect(
+          find.byKey(const Key('home_audition_drone_btn')),
+          findsOneWidget,
+        );
+        await tester.tap(find.byKey(const Key('home_audition_drone_btn')));
+        await tester.pump(const Duration(milliseconds: 100));
 
-      // El botón de audición está presente e interactivo
-      expect(find.byKey(const Key('home_audition_drone_btn')), findsOneWidget);
-    });
+        // El botón de audición está presente e interactivo
+        expect(
+          find.byKey(const Key('home_audition_drone_btn')),
+          findsOneWidget,
+        );
+      },
+    );
 
-    testWidgets('BottomNavigationBar switches tabs smoothly', (WidgetTester tester) async {
+    testWidgets('BottomNavigationBar switches tabs smoothly', (
+      WidgetTester tester,
+    ) async {
       await tester.pumpWidget(createTestWidget());
       await tester.pump();
 
@@ -222,22 +250,25 @@ void main() {
       expect(navBar.selectedIndex, equals(0));
     });
 
-    testWidgets('Tapping master_meter_mini_pill opens StudioMasterHardwareConsoleWidget modal on Desktop', (WidgetTester tester) async {
-      tester.view.physicalSize = const Size(1280, 800);
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(() {
-        tester.view.resetPhysicalSize();
-        tester.view.resetDevicePixelRatio();
-      });
+    testWidgets(
+      'Tapping master_meter_mini_pill opens StudioMasterHardwareConsoleWidget modal on Desktop',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(1280, 800);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        });
 
-      await tester.pumpWidget(createTestWidget());
-      await tester.pump();
+        await tester.pumpWidget(createTestWidget());
+        await tester.pump();
 
-      expect(find.byKey(const Key('master_meter_mini_pill')), findsOneWidget);
-      await tester.tap(find.byKey(const Key('master_meter_mini_pill')));
-      await tester.pump(const Duration(milliseconds: 300));
+        expect(find.byKey(const Key('master_meter_mini_pill')), findsOneWidget);
+        await tester.tap(find.byKey(const Key('master_meter_mini_pill')));
+        await tester.pump(const Duration(milliseconds: 300));
 
-      expect(find.byType(StudioMasterHardwareConsoleWidget), findsOneWidget);
-    });
+        expect(find.byType(StudioMasterHardwareConsoleWidget), findsOneWidget);
+      },
+    );
   });
 }

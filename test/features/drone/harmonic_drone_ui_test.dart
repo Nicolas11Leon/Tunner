@@ -27,7 +27,7 @@ class _FakePitchService extends IPitchDetectorService {
 
 class _FakeMetroService implements IMetronomeService {
   @override
-  Function(int currentSubTick)? onSubTick;
+  void Function(int currentSubTick)? onSubTick;
 
   @override
   Future<void> start(int bpm, {int ticksPerMeasure = 16}) async {}
@@ -80,81 +80,111 @@ void main() {
   }
 
   group('Harmonic Drone UI Tests', () {
-    testWidgets('HarmonicDroneModal renders controls, note chips, sliders and toggles', (tester) async {
-      tester.view.physicalSize = const Size(1080, 1920);
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(() => tester.view.resetPhysicalSize());
+    testWidgets(
+      'HarmonicDroneModal renders controls, note chips, sliders and toggles',
+      (tester) async {
+        tester.view.physicalSize = const Size(1080, 1920);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() => tester.view.resetPhysicalSize());
 
-      await tester.pumpWidget(buildTestApp(const HarmonicDroneModal()));
-      await tester.pump();
+        await tester.pumpWidget(buildTestApp(const HarmonicDroneModal()));
+        await tester.pump();
 
-      expect(find.text('Estudio de Dron Armónico'), findsOneWidget);
-      expect(find.byKey(const Key('active_drone_note_label')), findsOneWidget);
-      expect(find.text('Do3'), findsOneWidget);
-      expect(find.byKey(const Key('toggle_drone_playback_btn')), findsOneWidget);
-      expect(find.text('ACTIVAR'), findsOneWidget);
+        expect(find.text('Estudio de Dron Armónico'), findsOneWidget);
+        expect(
+          find.byKey(const Key('active_drone_note_label')),
+          findsOneWidget,
+        );
+        expect(find.text('Do3'), findsOneWidget);
+        expect(
+          find.byKey(const Key('toggle_drone_playback_btn')),
+          findsOneWidget,
+        );
+        expect(find.text('ACTIVAR'), findsOneWidget);
 
-      // 12 root note buttons exist
-      expect(find.byKey(const Key('drone_root_note_0')), findsOneWidget); // Do
-      expect(find.byKey(const Key('drone_root_note_2')), findsOneWidget); // Re
-      expect(find.byKey(const Key('drone_root_note_9')), findsOneWidget); // La
+        // 12 root note buttons exist
+        expect(
+          find.byKey(const Key('drone_root_note_0')),
+          findsOneWidget,
+        ); // Do
+        expect(
+          find.byKey(const Key('drone_root_note_2')),
+          findsOneWidget,
+        ); // Re
+        expect(
+          find.byKey(const Key('drone_root_note_9')),
+          findsOneWidget,
+        ); // La
 
-      // Octave selectors
-      expect(find.byKey(const Key('drone_octave_2')), findsOneWidget);
-      expect(find.byKey(const Key('drone_octave_3')), findsOneWidget);
-      expect(find.byKey(const Key('drone_octave_4')), findsOneWidget);
+        // Octave selectors
+        expect(find.byKey(const Key('drone_octave_2')), findsOneWidget);
+        expect(find.byKey(const Key('drone_octave_3')), findsOneWidget);
+        expect(find.byKey(const Key('drone_octave_4')), findsOneWidget);
 
-      // Harmonic switches
-      expect(find.byKey(const Key('drone_toggle_fifth_switch')), findsOneWidget);
-      expect(find.byKey(const Key('drone_toggle_octave_switch')), findsOneWidget);
+        // Harmonic switches
+        expect(
+          find.byKey(const Key('drone_toggle_fifth_switch')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const Key('drone_toggle_octave_switch')),
+          findsOneWidget,
+        );
 
-      // Timbres
-      expect(find.byKey(const Key('drone_timbre_pureSine')), findsOneWidget);
-      expect(find.byKey(const Key('drone_timbre_warmFlute')), findsOneWidget);
-      expect(find.byKey(const Key('drone_timbre_richCello')), findsOneWidget);
-      expect(find.byKey(const Key('drone_timbre_organ')), findsOneWidget);
+        // Timbres
+        expect(find.byKey(const Key('drone_timbre_pureSine')), findsOneWidget);
+        expect(find.byKey(const Key('drone_timbre_warmFlute')), findsOneWidget);
+        expect(find.byKey(const Key('drone_timbre_richCello')), findsOneWidget);
+        expect(find.byKey(const Key('drone_timbre_organ')), findsOneWidget);
 
-      // Sliders
-      expect(find.byKey(const Key('drone_volume_slider')), findsOneWidget);
-      expect(find.byKey(const Key('drone_balance_slider')), findsOneWidget);
-    });
+        // Sliders
+        expect(find.byKey(const Key('drone_volume_slider')), findsOneWidget);
+        expect(find.byKey(const Key('drone_balance_slider')), findsOneWidget);
+      },
+    );
 
-    testWidgets('Tapping root note Re (index 2) updates droneConfig and display to Re3', (tester) async {
-      await tester.pumpWidget(buildTestApp(const HarmonicDroneModal()));
-      await tester.pump();
+    testWidgets(
+      'Tapping root note Re (index 2) updates droneConfig and display to Re3',
+      (tester) async {
+        await tester.pumpWidget(buildTestApp(const HarmonicDroneModal()));
+        await tester.pump();
 
-      // Tap on Re (index 2)
-      await tester.tap(find.byKey(const Key('drone_root_note_2')));
-      await tester.pump();
+        // Tap on Re (index 2)
+        await tester.tap(find.byKey(const Key('drone_root_note_2')));
+        await tester.pump();
 
-      expect(viewModel.droneConfig.rootNoteIndex, equals(2));
-      expect(viewModel.droneConfig.rootDisplayName, equals('Re3'));
-      expect(find.text('Re3'), findsOneWidget);
-    });
+        expect(viewModel.droneConfig.rootNoteIndex, equals(2));
+        expect(viewModel.droneConfig.rootDisplayName, equals('Re3'));
+        expect(find.text('Re3'), findsOneWidget);
+      },
+    );
 
-    testWidgets('Tapping toggle_drone_playback_btn toggles drone playing state', (tester) async {
-      await tester.pumpWidget(buildTestApp(const HarmonicDroneModal()));
-      await tester.pump();
+    testWidgets(
+      'Tapping toggle_drone_playback_btn toggles drone playing state',
+      (tester) async {
+        await tester.pumpWidget(buildTestApp(const HarmonicDroneModal()));
+        await tester.pump();
 
-      expect(viewModel.isDronePlaying, isFalse);
-      expect(fakeAudioSynthesizer.isDroneLoopPlaying, isFalse);
+        expect(viewModel.isDronePlaying, isFalse);
+        expect(fakeAudioSynthesizer.isDroneLoopPlaying, isFalse);
 
-      // Start drone
-      await tester.tap(find.byKey(const Key('toggle_drone_playback_btn')));
-      await tester.pump();
+        // Start drone
+        await tester.tap(find.byKey(const Key('toggle_drone_playback_btn')));
+        await tester.pump();
 
-      expect(viewModel.isDronePlaying, isTrue);
-      expect(fakeAudioSynthesizer.isDroneLoopPlaying, isTrue);
-      expect(find.text('DETENER'), findsOneWidget);
+        expect(viewModel.isDronePlaying, isTrue);
+        expect(fakeAudioSynthesizer.isDroneLoopPlaying, isTrue);
+        expect(find.text('DETENER'), findsOneWidget);
 
-      // Stop drone
-      await tester.tap(find.byKey(const Key('toggle_drone_playback_btn')));
-      await tester.pump();
+        // Stop drone
+        await tester.tap(find.byKey(const Key('toggle_drone_playback_btn')));
+        await tester.pump();
 
-      expect(viewModel.isDronePlaying, isFalse);
-      expect(fakeAudioSynthesizer.isDroneLoopPlaying, isFalse);
-      expect(find.text('ACTIVAR'), findsOneWidget);
-    });
+        expect(viewModel.isDronePlaying, isFalse);
+        expect(fakeAudioSynthesizer.isDroneLoopPlaying, isFalse);
+        expect(find.text('ACTIVAR'), findsOneWidget);
+      },
+    );
 
     testWidgets('Tapping timbre card changes drone timbre', (tester) async {
       tester.view.physicalSize = const Size(1080, 1920);
@@ -170,7 +200,9 @@ void main() {
       expect(viewModel.droneConfig.timbre, equals(DroneTimbre.richCello));
     });
 
-    testWidgets('TunerScreen displays drone chip in Essential and Pro modes', (tester) async {
+    testWidgets('TunerScreen displays drone chip in Essential and Pro modes', (
+      tester,
+    ) async {
       await tester.pumpWidget(
         MaterialApp(
           home: ChangeNotifierProvider<TunerViewModel>.value(
@@ -188,7 +220,10 @@ void main() {
       viewModel.setDisplayMode(AppDisplayMode.essential);
       await tester.pump();
 
-      expect(find.byKey(const Key('essential_drone_modal_btn')), findsOneWidget);
+      expect(
+        find.byKey(const Key('essential_drone_modal_btn')),
+        findsOneWidget,
+      );
 
       // Ensure any pending timer (such as silence debounce) is flushed before tearDown
       await tester.pump(const Duration(milliseconds: 70));

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import '../../design_system/atoms/studio_listenable_builder.dart';
 import '../../design_system/studio_theme_provider.dart';
@@ -65,7 +67,11 @@ class StudioModularPlugWidget extends StatelessWidget {
                       boxShadow: currentPlug.isConnected
                           ? [
                               BoxShadow(
-                                color: (isPulsing ? tokens.textPrimary : plugColor).withValues(alpha: isPulsing ? 0.9 : 0.45),
+                                color:
+                                    (isPulsing ? tokens.textPrimary : plugColor)
+                                        .withValues(
+                                          alpha: isPulsing ? 0.9 : 0.45,
+                                        ),
                                 blurRadius: isPulsing ? 12 : 6,
                                 spreadRadius: isPulsing ? 2 : 0,
                               ),
@@ -79,7 +85,10 @@ class StudioModularPlugWidget extends StatelessWidget {
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
                           color: tokens.canvasBackground,
-                          border: Border.all(color: tokens.borderHairline, width: 1.0),
+                          border: Border.all(
+                            color: tokens.borderHairline,
+                            width: 1.0,
+                          ),
                         ),
                         child: Center(
                           child: Container(
@@ -87,7 +96,9 @@ class StudioModularPlugWidget extends StatelessWidget {
                             height: size * 0.2,
                             decoration: BoxDecoration(
                               shape: BoxShape.circle,
-                              color: currentPlug.isConnected ? plugColor : tokens.textMuted.withValues(alpha: 0.3),
+                              color: currentPlug.isConnected
+                                  ? plugColor
+                                  : tokens.textMuted.withValues(alpha: 0.3),
                             ),
                           ),
                         ),
@@ -104,7 +115,9 @@ class StudioModularPlugWidget extends StatelessWidget {
                         Text(
                           currentPlug.label,
                           style: TextStyle(
-                            color: currentPlug.isConnected ? tokens.textPrimary : tokens.textSecondary,
+                            color: currentPlug.isConnected
+                                ? tokens.textPrimary
+                                : tokens.textSecondary,
                             fontSize: 9.5,
                             fontWeight: FontWeight.bold,
                             letterSpacing: 0.3,
@@ -112,10 +125,15 @@ class StudioModularPlugWidget extends StatelessWidget {
                         ),
                         Text(
                           currentPlug.isConnected
-                              ? (connectedBus?.shortCode ?? currentPlug.connectedChannelId!.replaceAll('_', ' ').toUpperCase())
+                              ? (connectedBus?.shortCode ??
+                                    currentPlug.connectedChannelId!
+                                        .replaceAll('_', ' ')
+                                        .toUpperCase())
                               : 'DESCONECTADO',
                           style: TextStyle(
-                            color: currentPlug.isConnected ? plugColor : tokens.textMuted,
+                            color: currentPlug.isConnected
+                                ? plugColor
+                                : tokens.textMuted,
                             fontSize: 8.0,
                             fontWeight: FontWeight.w600,
                             fontFamily: 'monospace',
@@ -133,193 +151,273 @@ class StudioModularPlugWidget extends StatelessWidget {
     );
   }
 
-  void _showChannelSelectorMenu(BuildContext context, StudioModularPlug targetPlug) {
+  void _showChannelSelectorMenu(
+    BuildContext context,
+    StudioModularPlug targetPlug,
+  ) {
     final tokens = StudioThemeScope.tokensOf(context);
 
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: tokens.panelBackground,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(tokens.borderRadiusLarge)),
-      ),
-      builder: (ctx) {
-        return StudioListenableBuilder(
-          listenable: routingService,
-          builder: (ctx, _) {
-            final channels = routingService.channels;
+    unawaited(
+      showModalBottomSheet<void>(
+        context: context,
+        backgroundColor: tokens.panelBackground,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(
+            top: Radius.circular(tokens.borderRadiusLarge),
+          ),
+        ),
+        builder: (ctx) {
+          return StudioListenableBuilder(
+            listenable: routingService,
+            builder: (ctx, _) {
+              final channels = routingService.channels;
 
-            return SafeArea(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Icon(Icons.cable, color: tokens.accentPrimary, size: 18),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            'CONECTAR PLUG: ${targetPlug.label}',
-                            style: TextStyle(
-                              color: tokens.textPrimary,
-                              fontSize: 13,
-                              fontWeight: FontWeight.bold,
-                              letterSpacing: 0.5,
+              return SafeArea(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 14,
+                  ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Icon(
+                            Icons.cable,
+                            color: tokens.accentPrimary,
+                            size: 18,
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              'CONECTAR PLUG: ${targetPlug.label}',
+                              style: TextStyle(
+                                color: tokens.textPrimary,
+                                fontSize: 13,
+                                fontWeight: FontWeight.bold,
+                                letterSpacing: 0.5,
+                              ),
                             ),
                           ),
-                        ),
-                        ElevatedButton.icon(
-                          icon: const Icon(Icons.add, size: 12),
-                          label: const Text('Crear Canal', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold)),
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: tokens.accentPrimary.withValues(alpha: 0.15),
-                            foregroundColor: tokens.accentPrimary,
-                            side: BorderSide(color: tokens.accentPrimary, width: 1),
-                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-                            minimumSize: Size.zero,
-                          ),
-                          onPressed: () {
-                            StudioCreateChannelModal.show(
-                              context,
-                              routingService: routingService,
-                            );
-                          },
-                        ),
-                        const SizedBox(width: 6),
-                        IconButton(
-                          icon: Icon(Icons.close, color: tokens.textMuted, size: 18),
-                          onPressed: () => Navigator.of(ctx).pop(),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 10),
-                    Text(
-                      'Selecciona el canal con el que deseas enlazar esta herramienta (sincroniza BPM, tono y audio en vivo):',
-                      style: TextStyle(color: tokens.textSecondary, fontSize: 11),
-                    ),
-                    const SizedBox(height: 12),
-
-                    // Lista de Canales Dinámica
-                    ConstrainedBox(
-                      constraints: const BoxConstraints(maxHeight: 280),
-                      child: SingleChildScrollView(
-                        child: Wrap(
-                          spacing: 8,
-                          runSpacing: 8,
-                          children: channels.map((channel) {
-                            final isSelected = targetPlug.connectedChannelId == channel.id;
-                            final chColor = Color(channel.colorHex);
-
-                            return InkWell(
-                              onTap: () {
-                                routingService.connectPlugToChannel(targetPlug.id, channel.id);
-                                Navigator.of(ctx).pop();
-                              },
-                              borderRadius: BorderRadius.circular(tokens.borderRadiusSmall),
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                                decoration: BoxDecoration(
-                                  color: isSelected ? chColor.withValues(alpha: 0.22) : tokens.inputSurface,
-                                  borderRadius: BorderRadius.circular(tokens.borderRadiusSmall),
-                                  border: Border.all(
-                                    color: isSelected ? chColor : tokens.borderHairline,
-                                    width: isSelected ? 2.0 : 1.0,
-                                  ),
+                          ElevatedButton.icon(
+                            icon: const Icon(Icons.add, size: 12),
+                            label: const Text(
+                              'Crear Canal',
+                              style: TextStyle(
+                                fontSize: 10,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: tokens.accentPrimary.withValues(
+                                alpha: 0.15,
+                              ),
+                              foregroundColor: tokens.accentPrimary,
+                              side: BorderSide(
+                                color: tokens.accentPrimary,
+                                width: 1,
+                              ),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 6,
+                              ),
+                              minimumSize: Size.zero,
+                            ),
+                            onPressed: () {
+                              unawaited(
+                                StudioCreateChannelModal.show(
+                                  context,
+                                  routingService: routingService,
                                 ),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Container(
-                                      width: 10,
-                                      height: 10,
-                                      decoration: BoxDecoration(
-                                        shape: BoxShape.circle,
-                                        color: chColor,
-                                        boxShadow: [
-                                          BoxShadow(
-                                            color: chColor.withValues(alpha: 0.6),
-                                            blurRadius: 4,
+                              );
+                            },
+                          ),
+                          const SizedBox(width: 6),
+                          IconButton(
+                            icon: Icon(
+                              Icons.close,
+                              color: tokens.textMuted,
+                              size: 18,
+                            ),
+                            onPressed: () => Navigator.of(ctx).pop(),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 10),
+                      Text(
+                        'Selecciona el canal con el que deseas enlazar esta herramienta (sincroniza BPM, tono y audio en vivo):',
+                        style: TextStyle(
+                          color: tokens.textSecondary,
+                          fontSize: 11,
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+
+                      // Lista de Canales Dinámica
+                      ConstrainedBox(
+                        constraints: const BoxConstraints(maxHeight: 280),
+                        child: SingleChildScrollView(
+                          child: Wrap(
+                            spacing: 8,
+                            runSpacing: 8,
+                            children: channels.map((channel) {
+                              final isSelected =
+                                  targetPlug.connectedChannelId == channel.id;
+                              final chColor = Color(channel.colorHex);
+
+                              return InkWell(
+                                onTap: () {
+                                  routingService.connectPlugToChannel(
+                                    targetPlug.id,
+                                    channel.id,
+                                  );
+                                  Navigator.of(ctx).pop();
+                                },
+                                borderRadius: BorderRadius.circular(
+                                  tokens.borderRadiusSmall,
+                                ),
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 10,
+                                    vertical: 8,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: isSelected
+                                        ? chColor.withValues(alpha: 0.22)
+                                        : tokens.inputSurface,
+                                    borderRadius: BorderRadius.circular(
+                                      tokens.borderRadiusSmall,
+                                    ),
+                                    border: Border.all(
+                                      color: isSelected
+                                          ? chColor
+                                          : tokens.borderHairline,
+                                      width: isSelected ? 2.0 : 1.0,
+                                    ),
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Container(
+                                        width: 10,
+                                        height: 10,
+                                        decoration: BoxDecoration(
+                                          shape: BoxShape.circle,
+                                          color: chColor,
+                                          boxShadow: [
+                                            BoxShadow(
+                                              color: chColor.withValues(
+                                                alpha: 0.6,
+                                              ),
+                                              blurRadius: 4,
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                      const SizedBox(width: 8),
+                                      Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Text(
+                                            channel.name,
+                                            style: TextStyle(
+                                              color: isSelected
+                                                  ? tokens.textPrimary
+                                                  : tokens.textSecondary,
+                                              fontSize: 11,
+                                              fontWeight: isSelected
+                                                  ? FontWeight.bold
+                                                  : FontWeight.w500,
+                                            ),
+                                          ),
+                                          Text(
+                                            '${channel.shortCode} • ${channel.activeBpm.toStringAsFixed(1)} BPM • ${channel.activeCamelotKey}',
+                                            style: TextStyle(
+                                              color: isSelected
+                                                  ? chColor
+                                                  : tokens.textMuted,
+                                              fontSize: 9,
+                                              fontFamily: 'monospace',
+                                            ),
                                           ),
                                         ],
                                       ),
-                                    ),
-                                    const SizedBox(width: 8),
-                                    Column(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        Text(
-                                          channel.name,
-                                          style: TextStyle(
-                                            color: isSelected ? tokens.textPrimary : tokens.textSecondary,
-                                            fontSize: 11,
-                                            fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+                                      if (channel.isPlaying) ...[
+                                        const SizedBox(width: 6),
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 4,
+                                            vertical: 1,
                                           ),
-                                        ),
-                                        Text(
-                                          '${channel.shortCode} • ${channel.activeBpm.toStringAsFixed(1)} BPM • ${channel.activeCamelotKey}',
-                                          style: TextStyle(
-                                            color: isSelected ? chColor : tokens.textMuted,
-                                            fontSize: 9,
-                                            fontFamily: 'monospace',
+                                          decoration: BoxDecoration(
+                                            color: tokens.statusSuccess
+                                                .withValues(alpha: 0.2),
+                                            borderRadius: BorderRadius.circular(
+                                              3,
+                                            ),
+                                            border: Border.all(
+                                              color: tokens.statusSuccess,
+                                              width: 0.8,
+                                            ),
+                                          ),
+                                          child: Text(
+                                            'PLAY',
+                                            style: TextStyle(
+                                              color: tokens.statusSuccess,
+                                              fontSize: 7.5,
+                                              fontWeight: FontWeight.bold,
+                                            ),
                                           ),
                                         ),
                                       ],
-                                    ),
-                                    if (channel.isPlaying) ...[
-                                      const SizedBox(width: 6),
-                                      Container(
-                                        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
-                                        decoration: BoxDecoration(
-                                          color: tokens.statusSuccess.withValues(alpha: 0.2),
-                                          borderRadius: BorderRadius.circular(3),
-                                          border: Border.all(color: tokens.statusSuccess, width: 0.8),
-                                        ),
-                                        child: Text(
-                                          'PLAY',
-                                          style: TextStyle(
-                                            color: tokens.statusSuccess,
-                                            fontSize: 7.5,
-                                            fontWeight: FontWeight.bold,
-                                          ),
-                                        ),
-                                      ),
                                     ],
-                                  ],
+                                  ),
                                 ),
-                              ),
-                            );
-                          }).toList(),
+                              );
+                            }).toList(),
+                          ),
                         ),
                       ),
-                    ),
 
-                    const SizedBox(height: 14),
-                    // Botón Desconectar Plug
-                    OutlinedButton.icon(
-                      icon: Icon(Icons.power_off, size: 14, color: tokens.statusError),
-                      label: Text(
-                        'Desconectar Plug (Suspender Recepción de Parámetros)',
-                        style: TextStyle(fontSize: 11, color: tokens.statusError),
+                      const SizedBox(height: 14),
+                      // Botón Desconectar Plug
+                      OutlinedButton.icon(
+                        icon: Icon(
+                          Icons.power_off,
+                          size: 14,
+                          color: tokens.statusError,
+                        ),
+                        label: Text(
+                          'Desconectar Plug (Suspender Recepción de Parámetros)',
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: tokens.statusError,
+                          ),
+                        ),
+                        style: OutlinedButton.styleFrom(
+                          side: BorderSide(color: tokens.statusError),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 8,
+                          ),
+                        ),
+                        onPressed: () {
+                          routingService.disconnectPlug(targetPlug.id);
+                          Navigator.of(ctx).pop();
+                        },
                       ),
-                      style: OutlinedButton.styleFrom(
-                        side: BorderSide(color: tokens.statusError),
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                      ),
-                      onPressed: () {
-                        routingService.disconnectPlug(targetPlug.id);
-                        Navigator.of(ctx).pop();
-                      },
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
-            );
-          },
-        );
-      },
+              );
+            },
+          );
+        },
+      ),
     );
   }
 }

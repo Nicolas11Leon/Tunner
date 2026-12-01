@@ -6,16 +6,16 @@ import 'instrument_acoustic_filter.dart';
 /// y facilita la migración futura hacia FFI (C/Rust) o simuladores de prueba.
 abstract class IPitchDetectorService {
   /// Callback invocado cuando se detecta una frecuencia fundamental válida (en Hz).
-  Function(double pitchHz)? onPitchDetected;
+  void Function(double pitchHz)? onPitchDetected;
 
   /// Callback invocado cuando se detecta el nivel de claridad armónica [0.0..1.0] (NSDF peak).
-  Function(double clarity)? onClarityDetected;
+  void Function(double clarity)? onClarityDetected;
 
   /// Callback invocado periódicamente con la ventana de audio PCM normalizada [-1.0..1.0] capturada.
-  Function(List<double> audioWindow)? onAudioWindowCaptured;
+  void Function(List<double> audioWindow)? onAudioWindowCaptured;
 
   /// Callback invocado periódicamente con el nivel acústico RMS normalizado [0.0..1.0] para el medidor VU.
-  Function(double rmsLevel)? onRmsLevelChanged;
+  void Function(double rmsLevel)? onRmsLevelChanged;
 
   /// Inicia la captura de audio por micrófono y el análisis en Isolate.
   Future<void> startRecording();
@@ -27,7 +27,9 @@ abstract class IPitchDetectorService {
   void updateCalibrationProfile(MicrophoneCalibrationProfile profile) {}
 
   /// Configura el filtro de aislamiento acústico por instrumento y rechazo de voz hablada.
-  void setInstrumentAcousticFilter(InstrumentAcousticFilterConfig filterConfig) {}
+  void setInstrumentAcousticFilter(
+    InstrumentAcousticFilterConfig filterConfig,
+  ) {}
 
   /// Obtiene la lista de nombres/IDs de dispositivos de captura de audio disponibles.
   Future<List<String>> listInputDevices() async => const [];
@@ -44,4 +46,3 @@ class NoOpPitchDetectorService extends IPitchDetectorService {
   @override
   Future<void> stopRecording() async {}
 }
-

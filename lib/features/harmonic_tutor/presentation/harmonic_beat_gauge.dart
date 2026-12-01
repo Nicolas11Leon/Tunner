@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../domain/just_intonation_calculator.dart';
@@ -21,7 +22,8 @@ class HarmonicBeatGauge extends StatefulWidget {
   State<HarmonicBeatGauge> createState() => _HarmonicBeatGaugeState();
 }
 
-class _HarmonicBeatGaugeState extends State<HarmonicBeatGauge> with SingleTickerProviderStateMixin {
+class _HarmonicBeatGaugeState extends State<HarmonicBeatGauge>
+    with SingleTickerProviderStateMixin {
   late AnimationController _pulseController;
 
   @override
@@ -46,7 +48,7 @@ class _HarmonicBeatGaugeState extends State<HarmonicBeatGauge> with SingleTicker
     if (widget.status == HarmonicLockStatus.pureConsonance) {
       _pulseController.stop();
     } else if (!_pulseController.isAnimating) {
-      _pulseController.repeat();
+      unawaited(_pulseController.repeat());
     }
   }
 
@@ -136,7 +138,8 @@ class _HarmonicBeatPainter extends CustomPainter {
     if (status != HarmonicLockStatus.pureConsonance) {
       final wobbleSpeed = (beatHz.clamp(0.5, 15.0));
       final wobbleAmount = (0.04 * (wobbleSpeed / 15.0)).clamp(0.005, 0.05);
-      final wobbleOffset = math.sin(animValue * 2.0 * math.pi * wobbleSpeed) * wobbleAmount;
+      final wobbleOffset =
+          math.sin(animValue * 2.0 * math.pi * wobbleSpeed) * wobbleAmount;
       baseAngle += wobbleOffset;
     }
 
@@ -144,8 +147,8 @@ class _HarmonicBeatPainter extends CustomPainter {
     final needleColor = status == HarmonicLockStatus.pureConsonance
         ? const Color(0xFF00E676) // Pure green
         : status == HarmonicLockStatus.adjusting
-            ? const Color(0xFFFFB300) // Amber
-            : const Color(0xFFE53935); // Red
+        ? const Color(0xFFFFB300) // Amber
+        : const Color(0xFFE53935); // Red
 
     // 4. Draw Needle
     final needleLength = radius * 0.90;

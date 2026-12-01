@@ -18,7 +18,7 @@ class _MockPitchService extends IPitchDetectorService {
 
 class _MockMetronomeService implements IMetronomeService {
   @override
-  Function(int)? onSubTick;
+  void Function(int)? onSubTick;
   @override
   Future<void> start(int bpm, {int ticksPerMeasure = 16}) async {}
   @override
@@ -91,31 +91,34 @@ void main() {
   });
 
   group('TunerViewModel Audio Synthesizer Integration Tests', () {
-    test('Emits metronome clicks on quarter beat sub-ticks with accent on downbeat', () {
-      expect(memorySynthesizer.clickHistory, isEmpty);
+    test(
+      'Emits metronome clicks on quarter beat sub-ticks with accent on downbeat',
+      () {
+        expect(memorySynthesizer.clickHistory, isEmpty);
 
-      // Simulate measure ticks (4/4 has 16 sub-ticks: 0, 4, 8, 12 are quarter beats)
-      mockMetronome.onSubTick!(0); // Downbeat
-      expect(memorySynthesizer.clickHistory.length, 1);
-      expect(memorySynthesizer.clickHistory.last.isDownbeat, isTrue);
+        // Simulate measure ticks (4/4 has 16 sub-ticks: 0, 4, 8, 12 are quarter beats)
+        mockMetronome.onSubTick!(0); // Downbeat
+        expect(memorySynthesizer.clickHistory.length, 1);
+        expect(memorySynthesizer.clickHistory.last.isDownbeat, isTrue);
 
-      mockMetronome.onSubTick!(1); // Semicorchea (no click)
-      mockMetronome.onSubTick!(2); // Corchea (no click)
-      mockMetronome.onSubTick!(3); // Semicorchea (no click)
-      expect(memorySynthesizer.clickHistory.length, 1);
+        mockMetronome.onSubTick!(1); // Semicorchea (no click)
+        mockMetronome.onSubTick!(2); // Corchea (no click)
+        mockMetronome.onSubTick!(3); // Semicorchea (no click)
+        expect(memorySynthesizer.clickHistory.length, 1);
 
-      mockMetronome.onSubTick!(4); // Beat 2 (off-beat click)
-      expect(memorySynthesizer.clickHistory.length, 2);
-      expect(memorySynthesizer.clickHistory.last.isDownbeat, isFalse);
+        mockMetronome.onSubTick!(4); // Beat 2 (off-beat click)
+        expect(memorySynthesizer.clickHistory.length, 2);
+        expect(memorySynthesizer.clickHistory.last.isDownbeat, isFalse);
 
-      mockMetronome.onSubTick!(8); // Beat 3
-      expect(memorySynthesizer.clickHistory.length, 3);
-      expect(memorySynthesizer.clickHistory.last.isDownbeat, isFalse);
+        mockMetronome.onSubTick!(8); // Beat 3
+        expect(memorySynthesizer.clickHistory.length, 3);
+        expect(memorySynthesizer.clickHistory.last.isDownbeat, isFalse);
 
-      mockMetronome.onSubTick!(12); // Beat 4
-      expect(memorySynthesizer.clickHistory.length, 4);
-      expect(memorySynthesizer.clickHistory.last.isDownbeat, isFalse);
-    });
+        mockMetronome.onSubTick!(12); // Beat 4
+        expect(memorySynthesizer.clickHistory.length, 4);
+        expect(memorySynthesizer.clickHistory.last.isDownbeat, isFalse);
+      },
+    );
 
     test('Muting metronome in mixer suppresses acoustic clicks', () {
       final metroTrack = viewModel.mixerConsole.metronomeTrack;
@@ -135,57 +138,74 @@ void main() {
       expect(memorySynthesizer.clickHistory.last.volume, closeTo(0.45, 0.01));
     });
 
-    test('toggleDiapasonTone starts and stops reference pitch tone at calibrated A4', () async {
-      viewModel.setReferencePitch(442.0);
-      expect(viewModel.isDiapasonPlaying, isFalse);
-      expect(memorySynthesizer.isDiapasonPlaying, isFalse);
+    test(
+      'toggleDiapasonTone starts and stops reference pitch tone at calibrated A4',
+      () async {
+        viewModel.setReferencePitch(442.0);
+        expect(viewModel.isDiapasonPlaying, isFalse);
+        expect(memorySynthesizer.isDiapasonPlaying, isFalse);
 
-      await viewModel.toggleDiapasonTone();
-      expect(viewModel.isDiapasonPlaying, isTrue);
-      expect(memorySynthesizer.isDiapasonPlaying, isTrue);
-      expect(memorySynthesizer.activeDiapasonFrequency, 442.0);
+        await viewModel.toggleDiapasonTone();
+        expect(viewModel.isDiapasonPlaying, isTrue);
+        expect(memorySynthesizer.isDiapasonPlaying, isTrue);
+        expect(memorySynthesizer.activeDiapasonFrequency, 442.0);
 
-      // Changing reference pitch while playing updates tone dynamically
-      viewModel.setReferencePitch(432.0);
-      expect(memorySynthesizer.activeDiapasonFrequency, 432.0);
+        // Changing reference pitch while playing updates tone dynamically
+        viewModel.setReferencePitch(432.0);
+        expect(memorySynthesizer.activeDiapasonFrequency, 432.0);
 
-      await viewModel.toggleDiapasonTone();
-      expect(viewModel.isDiapasonPlaying, isFalse);
-      expect(memorySynthesizer.isDiapasonPlaying, isFalse);
-    });
+        await viewModel.toggleDiapasonTone();
+        expect(viewModel.isDiapasonPlaying, isFalse);
+        expect(memorySynthesizer.isDiapasonPlaying, isFalse);
+      },
+    );
 
-    test('playReferenceTone triggers audible diapason at exact note frequency', () {
-      viewModel.playReferenceTone('Do4'); // C4 ~ 261.63 Hz
-      expect(memorySynthesizer.isDiapasonPlaying, isTrue);
-      expect(memorySynthesizer.activeDiapasonFrequency, closeTo(261.63, 0.1));
-    });
+    test(
+      'playReferenceTone triggers audible diapason at exact note frequency',
+      () {
+        viewModel.playReferenceTone('Do4'); // C4 ~ 261.63 Hz
+        expect(memorySynthesizer.isDiapasonPlaying, isTrue);
+        expect(memorySynthesizer.activeDiapasonFrequency, closeTo(261.63, 0.1));
+      },
+    );
 
-    test('Plays score notes on sub-tick note onsets with duration and frequency', () {
-      expect(viewModel.isScorePlaybackEnabled, isTrue);
-      expect(memorySynthesizer.playedNotes, isEmpty);
+    test(
+      'Plays score notes on sub-tick note onsets with duration and frequency',
+      () {
+        expect(viewModel.isScorePlaybackEnabled, isTrue);
+        expect(memorySynthesizer.playedNotes, isEmpty);
 
-      // On subTick 0, measure 0 has a note starting at tick 0
-      final noteAt0 = viewModel.currentMeasureNotes.firstWhere((n) => n.startTick == 0);
-      mockMetronome.onSubTick!(0);
+        // On subTick 0, measure 0 has a note starting at tick 0
+        final noteAt0 = viewModel.currentMeasureNotes.firstWhere(
+          (n) => n.startTick == 0,
+        );
+        mockMetronome.onSubTick!(0);
 
-      expect(memorySynthesizer.playedNotes, isNotEmpty);
-      final lastPlayed = memorySynthesizer.playedNotes.last;
-      final expectedFreq = NoteEntity.frequencyForNote(noteAt0.noteName, a4Ref: viewModel.referencePitch);
-      expect(lastPlayed.frequency, closeTo(expectedFreq, 0.1));
-      expect(lastPlayed.duration.inMilliseconds, greaterThan(50));
-      final leadTrack = viewModel.mixerConsole.stems.first;
-      expect(lastPlayed.volume, closeTo(leadTrack.volume, 0.05));
-    });
+        expect(memorySynthesizer.playedNotes, isNotEmpty);
+        final lastPlayed = memorySynthesizer.playedNotes.last;
+        final expectedFreq = NoteEntity.frequencyForNote(
+          noteAt0.noteName,
+          a4Ref: viewModel.referencePitch,
+        );
+        expect(lastPlayed.frequency, closeTo(expectedFreq, 0.1));
+        expect(lastPlayed.duration.inMilliseconds, greaterThan(50));
+        final leadTrack = viewModel.mixerConsole.stems.first;
+        expect(lastPlayed.volume, closeTo(leadTrack.volume, 0.05));
+      },
+    );
 
-    test('toggleScorePlayback disables note emission during metronome playback', () {
-      viewModel.toggleScorePlayback();
-      expect(viewModel.isScorePlaybackEnabled, isFalse);
+    test(
+      'toggleScorePlayback disables note emission during metronome playback',
+      () {
+        viewModel.toggleScorePlayback();
+        expect(viewModel.isScorePlaybackEnabled, isFalse);
 
-      memorySynthesizer.playedNotes.clear();
-      mockMetronome.onSubTick!(0);
+        memorySynthesizer.playedNotes.clear();
+        mockMetronome.onSubTick!(0);
 
-      expect(memorySynthesizer.playedNotes, isEmpty);
-    });
+        expect(memorySynthesizer.playedNotes, isEmpty);
+      },
+    );
 
     test('Muting lead stem in mixer suppresses score note synthesis', () {
       final leadTrack = viewModel.mixerConsole.stems.first;

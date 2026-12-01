@@ -70,14 +70,14 @@ class ProductionAcousticLabWorkspaceView extends StatelessWidget {
               final effectiveFreq = telemetry.frequency > 0
                   ? telemetry.frequency
                   : viewModel.frequency;
-              final rawNote = telemetry.noteName.isNotEmpty &&
-                      telemetry.noteName != '--'
+              final rawNote =
+                  telemetry.noteName.isNotEmpty && telemetry.noteName != '--'
                   ? telemetry.noteName
                   : viewModel.noteName;
               final displayNote = viewModel.hasTransposition
                   ? (viewModel.writtenNoteName.isEmpty
-                      ? "--"
-                      : viewModel.writtenNoteName)
+                        ? "--"
+                        : viewModel.writtenNoteName)
                   : (rawNote.isEmpty ? "--" : rawNote);
               final cents = telemetry.frequency > 0
                   ? telemetry.cents
@@ -90,8 +90,7 @@ class ProductionAcousticLabWorkspaceView extends StatelessWidget {
                 padding: const EdgeInsets.all(14.0),
                 decoration: BoxDecoration(
                   color: tokens.panelBackground,
-                  borderRadius:
-                      BorderRadius.circular(tokens.borderRadiusLarge),
+                  borderRadius: BorderRadius.circular(tokens.borderRadiusLarge),
                   border: Border.all(color: tokens.borderHairline),
                 ),
                 child: Column(
@@ -195,8 +194,9 @@ class ProductionAcousticLabWorkspaceView extends StatelessWidget {
                       cents: cents,
                       frequency: effectiveFreq,
                       noteName: displayNote,
-                      soundingNoteName:
-                          viewModel.hasTransposition ? rawNote : null,
+                      soundingNoteName: viewModel.hasTransposition
+                          ? rawNote
+                          : null,
                       isRecording: isListening,
                       onPlayReferenceTone: () =>
                           viewModel.playReferenceTone("La4"),
@@ -247,14 +247,19 @@ class ProductionAcousticLabWorkspaceView extends StatelessWidget {
                     Expanded(
                       child: InkWell(
                         onTap: () => ConcertPitchSelectorModal.show(context),
-                        borderRadius: BorderRadius.circular(tokens.radiusMedium),
+                        borderRadius: BorderRadius.circular(
+                          tokens.radiusMedium,
+                        ),
                         child: Container(
                           padding: const EdgeInsets.all(12),
                           decoration: BoxDecoration(
                             color: tokens.inputSurface,
-                            borderRadius: BorderRadius.circular(tokens.radiusMedium),
+                            borderRadius: BorderRadius.circular(
+                              tokens.radiusMedium,
+                            ),
                             border: Border.all(
-                              color: (viewModel.referencePitch - 440.0).abs() > 0.1
+                              color:
+                                  (viewModel.referencePitch - 440.0).abs() > 0.1
                                   ? tokens.borderFocus
                                   : tokens.borderHairline,
                             ),
@@ -264,7 +269,10 @@ class ProductionAcousticLabWorkspaceView extends StatelessWidget {
                             children: [
                               Text(
                                 "Frecuencia de Cámara A4",
-                                style: TextStyle(color: tokens.textMuted, fontSize: 10),
+                                style: TextStyle(
+                                  color: tokens.textMuted,
+                                  fontSize: 10,
+                                ),
                               ),
                               const SizedBox(height: 4),
                               Text(
@@ -287,12 +295,16 @@ class ProductionAcousticLabWorkspaceView extends StatelessWidget {
                       child: InkWell(
                         key: const Key('pro_temperament_selector_chip'),
                         onTap: () => TemperamentSelectorModal.show(context),
-                        borderRadius: BorderRadius.circular(tokens.radiusMedium),
+                        borderRadius: BorderRadius.circular(
+                          tokens.radiusMedium,
+                        ),
                         child: Container(
                           padding: const EdgeInsets.all(12),
                           decoration: BoxDecoration(
                             color: tokens.inputSurface,
-                            borderRadius: BorderRadius.circular(tokens.radiusMedium),
+                            borderRadius: BorderRadius.circular(
+                              tokens.radiusMedium,
+                            ),
                             border: Border.all(
                               color: viewModel.selectedTemperament.id != 'equal'
                                   ? tokens.borderFocus
@@ -304,7 +316,10 @@ class ProductionAcousticLabWorkspaceView extends StatelessWidget {
                             children: [
                               Text(
                                 "Temperamento Histórico",
-                                style: TextStyle(color: tokens.textMuted, fontSize: 10),
+                                style: TextStyle(
+                                  color: tokens.textMuted,
+                                  fontSize: 10,
+                                ),
                               ),
                               const SizedBox(height: 4),
                               Text(
@@ -370,7 +385,10 @@ class ProductionAcousticLabWorkspaceView extends StatelessWidget {
                         ),
                         Text(
                           "Análisis FFT de armónicos, formantes y timbre en tiempo real",
-                          style: TextStyle(color: tokens.textMuted, fontSize: 11),
+                          style: TextStyle(
+                            color: tokens.textMuted,
+                            fontSize: 11,
+                          ),
                         ),
                       ],
                     ),
@@ -444,7 +462,10 @@ class ProductionAcousticLabWorkspaceView extends StatelessWidget {
                   const SizedBox(height: 10),
                   Container(
                     width: double.infinity,
-                    padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 16),
+                    padding: const EdgeInsets.symmetric(
+                      vertical: 14,
+                      horizontal: 16,
+                    ),
                     decoration: BoxDecoration(
                       color: tokens.inputSurface,
                       borderRadius: BorderRadius.circular(tokens.radiusMedium),
@@ -464,8 +485,8 @@ class ProductionAcousticLabWorkspaceView extends StatelessWidget {
                                     isChordActive && chord.isRecognized
                                         ? chord.symbol
                                         : (isChordActive
-                                            ? "Escuchando armonía..."
-                                            : "Inactivo"),
+                                              ? "Escuchando armonía..."
+                                              : "Inactivo"),
                                     style: TextStyle(
                                       color: isChordActive && chord.isRecognized
                                           ? tokens.accentPrimary
@@ -515,7 +536,8 @@ class ProductionAcousticLabWorkspaceView extends StatelessWidget {
                             ),
                             _buildInlineBridgeButton(
                               buttonKey: const Key(
-                                  'lab_inline_open_harmonic_tutor_btn'),
+                                'lab_inline_open_harmonic_tutor_btn',
+                              ),
                               iconId: StudioIconId.modulePedagogy,
                               iconColor: tokens.accentSecondary,
                               label: 'Tutor Armónico JI',
@@ -569,7 +591,10 @@ class ProductionAcousticLabWorkspaceView extends StatelessWidget {
                         const SizedBox(height: 2),
                         Text(
                           "Tomas A/B",
-                          style: TextStyle(color: tokens.textMuted, fontSize: 10),
+                          style: TextStyle(
+                            color: tokens.textMuted,
+                            fontSize: 10,
+                          ),
                         ),
                       ],
                     ),
@@ -609,7 +634,10 @@ class ProductionAcousticLabWorkspaceView extends StatelessWidget {
                         const SizedBox(height: 2),
                         Text(
                           "Stems de Audio",
-                          style: TextStyle(color: tokens.textMuted, fontSize: 10),
+                          style: TextStyle(
+                            color: tokens.textMuted,
+                            fontSize: 10,
+                          ),
                         ),
                       ],
                     ),
@@ -672,13 +700,20 @@ class ProductionAcousticLabWorkspaceView extends StatelessWidget {
                             ),
                             const SizedBox(width: 8),
                             Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 6,
+                                vertical: 2,
+                              ),
                               decoration: BoxDecoration(
                                 color: viewModel.isAutoTuneActive
                                     ? tokens.accentSuccess
                                     : tokens.inputSurface,
-                                borderRadius: BorderRadius.circular(tokens.radiusSmall),
-                                border: Border.all(color: tokens.borderHairline),
+                                borderRadius: BorderRadius.circular(
+                                  tokens.radiusSmall,
+                                ),
+                                border: Border.all(
+                                  color: tokens.borderHairline,
+                                ),
                               ),
                               child: Text(
                                 viewModel.isAutoTuneActive ? "ACTIVO" : "OFF",
@@ -699,7 +734,10 @@ class ProductionAcousticLabWorkspaceView extends StatelessWidget {
                           viewModel.isAutoTuneActive
                               ? "${viewModel.autoTuneConfig.rootNoteDisplayName} • ${viewModel.autoTuneConfig.scaleType.displayName} • ${viewModel.autoTuneConfig.retuneSpeedMs.toStringAsFixed(0)}ms"
                               : "Corrección en vivo sobre micrófono y afinación de tomas multitrack",
-                          style: TextStyle(color: tokens.textMuted, fontSize: 11),
+                          style: TextStyle(
+                            color: tokens.textMuted,
+                            fontSize: 11,
+                          ),
                           overflow: TextOverflow.ellipsis,
                         ),
                       ],
@@ -823,16 +861,18 @@ class ProductionAcousticLabWorkspaceView extends StatelessWidget {
     }
 
     viewModel.telemetryListenable.addListener(onTelemetry);
-    HarmonicTutorModal.show(
-      context,
-      viewModel: tutorVm,
-      palette: palette,
-      isMicrophoneActive: () => viewModel.isRecording,
-      onToggleMicrophone: viewModel.toggleRecording,
-      microphoneListenable: viewModel,
-    ).whenComplete(() {
-      viewModel.telemetryListenable.removeListener(onTelemetry);
-      tutorVm.dispose();
-    });
+    unawaited(
+      HarmonicTutorModal.show(
+        context,
+        viewModel: tutorVm,
+        palette: palette,
+        isMicrophoneActive: () => viewModel.isRecording,
+        onToggleMicrophone: viewModel.toggleRecording,
+        microphoneListenable: viewModel,
+      ).whenComplete(() {
+        viewModel.telemetryListenable.removeListener(onTelemetry);
+        tutorVm.dispose();
+      }),
+    );
   }
 }

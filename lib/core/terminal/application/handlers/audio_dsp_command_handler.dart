@@ -29,27 +29,27 @@ class AudioDspCommandHandler implements ITerminalCommandHandler {
     required BinauralPannerEngine? Function() getSpatialEngine,
     required INativeDspBridge? Function() getNativeDspBridge,
     required StudioMasterDspChain? Function() getMasterDspChain,
-  })  : _getOutputEngine = getOutputEngine,
-        _getInputEngine = getInputEngine,
-        _getMatrixService = getMatrixService,
-        _getClockService = getClockService,
-        _getReverbEngine = getReverbEngine,
-        _getSpatialEngine = getSpatialEngine,
-        _getNativeDspBridge = getNativeDspBridge,
-        _getMasterDspChain = getMasterDspChain;
+  }) : _getOutputEngine = getOutputEngine,
+       _getInputEngine = getInputEngine,
+       _getMatrixService = getMatrixService,
+       _getClockService = getClockService,
+       _getReverbEngine = getReverbEngine,
+       _getSpatialEngine = getSpatialEngine,
+       _getNativeDspBridge = getNativeDspBridge,
+       _getMasterDspChain = getMasterDspChain;
 
   @override
   Set<String> get supportedDomains => const {
-        'io',
-        'dsp',
-        'master',
-        'eq',
-        'comp',
-        'route',
-        'clock',
-        'reverb',
-        'spatial',
-      };
+    'io',
+    'dsp',
+    'master',
+    'eq',
+    'comp',
+    'route',
+    'clock',
+    'reverb',
+    'spatial',
+  };
 
   @override
   Future<TunnerOsCommandResult> execute(
@@ -77,7 +77,9 @@ class AudioDspCommandHandler implements ITerminalCommandHandler {
       case 'spatial':
         return _handleSpatial(args);
       default:
-        return TunnerOsCommandResult.error("[ERROR] Dominio de audio no soportado: '$domain'.");
+        return TunnerOsCommandResult.error(
+          "[ERROR] Dominio de audio no soportado: '$domain'.",
+        );
     }
   }
 
@@ -103,7 +105,9 @@ class AudioDspCommandHandler implements ITerminalCommandHandler {
       final buf = StringBuffer('INTERFACES DE AUDIO DETECTADAS:\n');
       for (int i = 0; i < devices.length; i++) {
         final d = devices[i];
-        buf.writeln('  [${i + 1}] ID: ${d.id} | ${d.label} ${d.isDefault ? '(ACTIVO)' : ''}');
+        buf.writeln(
+          '  [${i + 1}] ID: ${d.id} | ${d.label} ${d.isDefault ? '(ACTIVO)' : ''}',
+        );
       }
       return TunnerOsCommandResult.success(buf.toString().trim());
     } else if (subCmd == 'set-input') {
@@ -117,7 +121,9 @@ class AudioDspCommandHandler implements ITerminalCommandHandler {
       }
       final devId = args[1];
       await inputEngine.setInputDevice(devId);
-      return TunnerOsCommandResult.success('[OK] Interfaz de entrada cambiada a: $devId');
+      return TunnerOsCommandResult.success(
+        '[OK] Interfaz de entrada cambiada a: $devId',
+      );
     }
 
     return TunnerOsCommandResult.error("Subcomando io desconocido: '$subCmd'");
@@ -137,10 +143,12 @@ class AudioDspCommandHandler implements ITerminalCommandHandler {
         block = int.tryParse(args[2]) ?? 2048;
       }
 
-      final chain = masterDspChain ?? StudioMasterDspChain(bridge: nativeDspBridge);
+      final chain =
+          masterDspChain ?? StudioMasterDspChain(bridge: nativeDspBridge);
       final res = chain.runBenchmark(iterations: iters, blockSize: block);
 
-      final report = '''
+      final report =
+          '''
 BENCHMARK DEL MOTOR DSP (TUNNER STUDIO):
 -------------------------------------------
 Motor Activo          : ${res.engineName}
@@ -176,26 +184,33 @@ Latencia por Bloque   : ${(res.elapsedMicroseconds / res.iterations).toStringAsF
     final bufferText = matrix != null
         ? '${matrix.bufferSize} muestras (${matrix.estimatedBufferLatencyMs.toStringAsFixed(1)} ms latencia)'
         : 'No disponible (matriz no conectada)';
-    final activeInputText = matrix != null ? matrix.activeInputDevice.label : 'No conectado';
-    final activeOutputText = matrix != null ? matrix.activeOutputDevice.label : 'No conectado';
+    final activeInputText = matrix != null
+        ? matrix.activeInputDevice.label
+        : 'No conectado';
+    final activeOutputText = matrix != null
+        ? matrix.activeOutputDevice.label
+        : 'No conectado';
     final channelsText = matrix != null && matrix.channelRoutings.isNotEmpty
         ? matrix.channelRoutings.keys.join(', ')
         : 'Ninguno';
     final eqStateText = matrix != null
         ? (matrix.isEqBypassed
-            ? 'BYPASS'
-            : 'ACTIVO (Low ${matrix.eqLowDb.toStringAsFixed(1)} dB | Mid ${matrix.eqMidDb.toStringAsFixed(1)} dB | High ${matrix.eqHighDb.toStringAsFixed(1)} dB)')
+              ? 'BYPASS'
+              : 'ACTIVO (Low ${matrix.eqLowDb.toStringAsFixed(1)} dB | Mid ${matrix.eqMidDb.toStringAsFixed(1)} dB | High ${matrix.eqHighDb.toStringAsFixed(1)} dB)')
         : 'No disponible';
     final compStateText = matrix != null
         ? (matrix.isCompBypassed
-            ? 'BYPASS'
-            : 'ACTIVO (Thresh ${matrix.compThresholdDb.toStringAsFixed(1)} dB | Ratio ${matrix.compRatio.toStringAsFixed(1)}:1)')
+              ? 'BYPASS'
+              : 'ACTIVO (Thresh ${matrix.compThresholdDb.toStringAsFixed(1)} dB | Ratio ${matrix.compRatio.toStringAsFixed(1)}:1)')
         : 'No disponible';
 
-    final nativeEngine = nativeDspBridge != null ? nativeDspBridge.engineName : 'No Inicializado';
+    final nativeEngine = nativeDspBridge != null
+        ? nativeDspBridge.engineName
+        : 'No Inicializado';
     final isNative = nativeDspBridge?.isNativeAvailable ?? false;
 
-    final report = '''
+    final report =
+        '''
 ESTADO DEL MOTOR DSP CORE (TUNNER STUDIO):
 -------------------------------------------
 Motor de Audio        : $audioEngineState
@@ -211,10 +226,12 @@ Compresor Maestro     : $compStateText
     return TunnerOsCommandResult.success(report.trim());
   }
 
-  TunnerOsCommandResult _handleMaster(List<String> args) {
+  Future<TunnerOsCommandResult> _handleMaster(List<String> args) async {
     final matrixService = _getMatrixService();
     if (matrixService == null) {
-      return TunnerOsCommandResult.error('Matriz de hardware no conectada al kernel.');
+      return TunnerOsCommandResult.error(
+        'Matriz de hardware no conectada al kernel.',
+      );
     }
     if (args.isEmpty) {
       final m = matrixService.matrix;
@@ -226,9 +243,15 @@ Compresor Maestro     : $compStateText
     final action = args[0].toLowerCase();
     switch (action) {
       case 'gain':
-        if (args.length < 2) return TunnerOsCommandResult.error('Sintaxis: master gain <db>');
+        if (args.length < 2) {
+          return TunnerOsCommandResult.error('Sintaxis: master gain <db>');
+        }
         final db = double.tryParse(args[1]);
-        if (db == null) return TunnerOsCommandResult.error('Valor de dB inválido: ${args[1]}');
+        if (db == null) {
+          return TunnerOsCommandResult.error(
+            'Valor de dB inválido: ${args[1]}',
+          );
+        }
         matrixService.setMasterGainDb(db);
         return TunnerOsCommandResult.success(
           '[OK] Ganancia maestra establecida en ${db.toStringAsFixed(1)} dB',
@@ -253,13 +276,18 @@ Compresor Maestro     : $compStateText
         );
 
       case 'rec':
-        final path = 'recordings/master_mix_${DateTime.now().millisecondsSinceEpoch}.wav';
-        matrixService.startMasterRecording(path);
-        return TunnerOsCommandResult.success('[OK] Grabación maestra iniciada en: $path');
+        final path =
+            'recordings/master_mix_${DateTime.now().millisecondsSinceEpoch}.wav';
+        await matrixService.startMasterRecording(path);
+        return TunnerOsCommandResult.success(
+          '[OK] Grabación maestra iniciada en: $path',
+        );
 
       case 'stop-rec':
-        matrixService.stopMasterRecording();
-        return TunnerOsCommandResult.success('[OK] Grabación maestra finalizada y guardada en disco.');
+        await matrixService.stopMasterRecording();
+        return TunnerOsCommandResult.success(
+          '[OK] Grabación maestra finalizada y guardada en disco.',
+        );
 
       default:
         return TunnerOsCommandResult.error(
@@ -271,7 +299,9 @@ Compresor Maestro     : $compStateText
   TunnerOsCommandResult _handleEq(List<String> args) {
     final matrixService = _getMatrixService();
     if (matrixService == null) {
-      return TunnerOsCommandResult.error('Matriz de hardware no conectada al kernel.');
+      return TunnerOsCommandResult.error(
+        'Matriz de hardware no conectada al kernel.',
+      );
     }
     if (args.isEmpty) {
       final m = matrixService.matrix;
@@ -286,29 +316,43 @@ Compresor Maestro     : $compStateText
         "[OK] EQ Bypass: ${matrixService.matrix.isEqBypassed ? 'ACTIVADO' : 'DESACTIVADO'}",
       );
     }
-    if (args.length < 2) return TunnerOsCommandResult.error('Sintaxis: eq [low|mid|high] <db>');
+    if (args.length < 2) {
+      return TunnerOsCommandResult.error('Sintaxis: eq [low|mid|high] <db>');
+    }
     final db = double.tryParse(args[1]);
-    if (db == null) return TunnerOsCommandResult.error('Valor de dB inválido: ${args[1]}');
+    if (db == null) {
+      return TunnerOsCommandResult.error('Valor de dB inválido: ${args[1]}');
+    }
 
     switch (band) {
       case 'low':
         matrixService.setEqLow(db);
-        return TunnerOsCommandResult.success('[OK] EQ Low Shelf (100 Hz): ${db.toStringAsFixed(1)} dB');
+        return TunnerOsCommandResult.success(
+          '[OK] EQ Low Shelf (100 Hz): ${db.toStringAsFixed(1)} dB',
+        );
       case 'mid':
         matrixService.setEqMid(db);
-        return TunnerOsCommandResult.success('[OK] EQ Mid Peaking (1 kHz): ${db.toStringAsFixed(1)} dB');
+        return TunnerOsCommandResult.success(
+          '[OK] EQ Mid Peaking (1 kHz): ${db.toStringAsFixed(1)} dB',
+        );
       case 'high':
         matrixService.setEqHigh(db);
-        return TunnerOsCommandResult.success('[OK] EQ High Shelf (8 kHz): ${db.toStringAsFixed(1)} dB');
+        return TunnerOsCommandResult.success(
+          '[OK] EQ High Shelf (8 kHz): ${db.toStringAsFixed(1)} dB',
+        );
       default:
-        return TunnerOsCommandResult.error('Banda desconocida: $band. Opciones: low, mid, high, bypass');
+        return TunnerOsCommandResult.error(
+          'Banda desconocida: $band. Opciones: low, mid, high, bypass',
+        );
     }
   }
 
   TunnerOsCommandResult _handleComp(List<String> args) {
     final matrixService = _getMatrixService();
     if (matrixService == null) {
-      return TunnerOsCommandResult.error('Matriz de hardware no conectada al kernel.');
+      return TunnerOsCommandResult.error(
+        'Matriz de hardware no conectada al kernel.',
+      );
     }
     if (args.isEmpty) {
       final m = matrixService.matrix;
@@ -320,18 +364,34 @@ Compresor Maestro     : $compStateText
     switch (param) {
       case 'thresh':
       case 'threshold':
-        if (args.length < 2) return TunnerOsCommandResult.error('Sintaxis: comp thresh <db>');
+        if (args.length < 2) {
+          return TunnerOsCommandResult.error('Sintaxis: comp thresh <db>');
+        }
         final db = double.tryParse(args[1]);
-        if (db == null) return TunnerOsCommandResult.error('Valor de umbral inválido: ${args[1]}');
+        if (db == null) {
+          return TunnerOsCommandResult.error(
+            'Valor de umbral inválido: ${args[1]}',
+          );
+        }
         matrixService.setCompThreshold(db);
-        return TunnerOsCommandResult.success('[OK] Compresor Umbral: ${db.toStringAsFixed(1)} dB');
+        return TunnerOsCommandResult.success(
+          '[OK] Compresor Umbral: ${db.toStringAsFixed(1)} dB',
+        );
 
       case 'ratio':
-        if (args.length < 2) return TunnerOsCommandResult.error('Sintaxis: comp ratio <valor>');
+        if (args.length < 2) {
+          return TunnerOsCommandResult.error('Sintaxis: comp ratio <valor>');
+        }
         final ratio = double.tryParse(args[1]);
-        if (ratio == null) return TunnerOsCommandResult.error('Valor de ratio inválido: ${args[1]}');
+        if (ratio == null) {
+          return TunnerOsCommandResult.error(
+            'Valor de ratio inválido: ${args[1]}',
+          );
+        }
         matrixService.setCompRatio(ratio);
-        return TunnerOsCommandResult.success('[OK] Compresor Ratio: ${ratio.toStringAsFixed(1)}:1');
+        return TunnerOsCommandResult.success(
+          '[OK] Compresor Ratio: ${ratio.toStringAsFixed(1)}:1',
+        );
 
       case 'bypass':
         matrixService.toggleCompBypass();
@@ -340,31 +400,43 @@ Compresor Maestro     : $compStateText
         );
 
       default:
-        return TunnerOsCommandResult.error('Parámetro desconocido: $param. Opciones: thresh, ratio, bypass');
+        return TunnerOsCommandResult.error(
+          'Parámetro desconocido: $param. Opciones: thresh, ratio, bypass',
+        );
     }
   }
 
   TunnerOsCommandResult _handleRoute(List<String> args) {
     final matrixService = _getMatrixService();
     if (matrixService == null) {
-      return TunnerOsCommandResult.error('Matriz de hardware no conectada al kernel.');
+      return TunnerOsCommandResult.error(
+        'Matriz de hardware no conectada al kernel.',
+      );
     }
     if (args.length < 2) {
-      return TunnerOsCommandResult.error('Sintaxis: route <canal> <master|cue|mute>');
+      return TunnerOsCommandResult.error(
+        'Sintaxis: route <canal> <master|cue|mute>',
+      );
     }
     final channel = args[0];
     final destination = args[1].toLowerCase();
     if (!['master', 'cue', 'mute'].contains(destination)) {
-      return TunnerOsCommandResult.error('Destino inválido: $destination. Opciones: master, cue, mute');
+      return TunnerOsCommandResult.error(
+        'Destino inválido: $destination. Opciones: master, cue, mute',
+      );
     }
     matrixService.setChannelRouting(channel, destination);
-    return TunnerOsCommandResult.success("[OK] Canal '$channel' enrutado a bus '$destination'");
+    return TunnerOsCommandResult.success(
+      "[OK] Canal '$channel' enrutado a bus '$destination'",
+    );
   }
 
   TunnerOsCommandResult _handleClock(List<String> args) {
     final clockService = _getClockService();
     if (clockService == null) {
-      return TunnerOsCommandResult.error('Reloj maestro no conectado al kernel.');
+      return TunnerOsCommandResult.error(
+        'Reloj maestro no conectado al kernel.',
+      );
     }
     if (args.isEmpty) {
       return TunnerOsCommandResult.success(
@@ -378,21 +450,33 @@ Compresor Maestro     : $compStateText
       case 'play':
       case 'start':
         clockService.startTransport();
-        return TunnerOsCommandResult.success('[OK] Transporte global: PLAY ALL');
+        return TunnerOsCommandResult.success(
+          '[OK] Transporte global: PLAY ALL',
+        );
 
       case 'pause':
         clockService.pauseTransport();
-        return TunnerOsCommandResult.success('[OK] Transporte global: PAUSE ALL');
+        return TunnerOsCommandResult.success(
+          '[OK] Transporte global: PAUSE ALL',
+        );
 
       case 'stop':
         clockService.stopTransport();
-        return TunnerOsCommandResult.success('[OK] Transporte global: STOP ALL');
+        return TunnerOsCommandResult.success(
+          '[OK] Transporte global: STOP ALL',
+        );
 
       case 'bpm':
       case 'tempo':
-        if (args.length < 2) return TunnerOsCommandResult.error('Sintaxis: clock bpm <valor>');
+        if (args.length < 2) {
+          return TunnerOsCommandResult.error('Sintaxis: clock bpm <valor>');
+        }
         final bpmVal = double.tryParse(args[1]);
-        if (bpmVal == null) return TunnerOsCommandResult.error('Valor de BPM inválido: ${args[1]}');
+        if (bpmVal == null) {
+          return TunnerOsCommandResult.error(
+            'Valor de BPM inválido: ${args[1]}',
+          );
+        }
         clockService.setBpm(bpmVal);
         return TunnerOsCommandResult.success(
           '[OK] Tempo del reloj maestro: ${bpmVal.toStringAsFixed(1)} BPM',
@@ -414,46 +498,65 @@ Compresor Maestro     : $compStateText
   TunnerOsCommandResult _handleReverb(List<String> args) {
     final reverbEngine = _getReverbEngine();
     if (reverbEngine == null) {
-      return TunnerOsCommandResult.error('Reverberador no disponible en el kernel.');
+      return TunnerOsCommandResult.error(
+        'Reverberador no disponible en el kernel.',
+      );
     }
     if (args.isEmpty || args[0] == 'status') {
-      return TunnerOsCommandResult.success('''
+      return TunnerOsCommandResult.success(
+        '''
 [ESTADO REVERBERADOR SCHROEDER-MOORER]
 - Room Size: ${(reverbEngine.roomSize * 100).toStringAsFixed(1)}%
 - Damping: ${(reverbEngine.damping * 100).toStringAsFixed(1)}%
 - Wet Mix: ${(reverbEngine.wetMix * 100).toStringAsFixed(1)}%
 - Dry Mix: ${(reverbEngine.dryMix * 100).toStringAsFixed(1)}%
 - Width: ${(reverbEngine.width * 100).toStringAsFixed(1)}%
-'''.trim());
+'''
+            .trim(),
+      );
     }
 
     final param = args[0].toLowerCase();
     if (args.length < 2) {
-      return TunnerOsCommandResult.error('Sintaxis: reverb [room|damp|wet|dry|width] <valor 0.0-1.0>');
+      return TunnerOsCommandResult.error(
+        'Sintaxis: reverb [room|damp|wet|dry|width] <valor 0.0-1.0>',
+      );
     }
     final val = double.tryParse(args[1]);
     if (val == null) {
-      return TunnerOsCommandResult.error('El valor de reverberacion debe ser un numero decimal.');
+      return TunnerOsCommandResult.error(
+        'El valor de reverberacion debe ser un numero decimal.',
+      );
     }
 
     switch (param) {
       case 'room':
       case 'roomsize':
         reverbEngine.roomSize = val;
-        return TunnerOsCommandResult.success('[OK] Reverb Room Size fijado en: ${reverbEngine.roomSize}');
+        return TunnerOsCommandResult.success(
+          '[OK] Reverb Room Size fijado en: ${reverbEngine.roomSize}',
+        );
       case 'damp':
       case 'damping':
         reverbEngine.damping = val;
-        return TunnerOsCommandResult.success('[OK] Reverb Damping fijado en: ${reverbEngine.damping}');
+        return TunnerOsCommandResult.success(
+          '[OK] Reverb Damping fijado en: ${reverbEngine.damping}',
+        );
       case 'wet':
         reverbEngine.wetMix = val;
-        return TunnerOsCommandResult.success('[OK] Reverb Wet Mix fijado en: ${reverbEngine.wetMix}');
+        return TunnerOsCommandResult.success(
+          '[OK] Reverb Wet Mix fijado en: ${reverbEngine.wetMix}',
+        );
       case 'dry':
         reverbEngine.dryMix = val;
-        return TunnerOsCommandResult.success('[OK] Reverb Dry Mix fijado en: ${reverbEngine.dryMix}');
+        return TunnerOsCommandResult.success(
+          '[OK] Reverb Dry Mix fijado en: ${reverbEngine.dryMix}',
+        );
       case 'width':
         reverbEngine.width = val;
-        return TunnerOsCommandResult.success('[OK] Reverb Width fijado en: ${reverbEngine.width}');
+        return TunnerOsCommandResult.success(
+          '[OK] Reverb Width fijado en: ${reverbEngine.width}',
+        );
       default:
         return TunnerOsCommandResult.error(
           'Parametro de reverberacion no valido: $param. Opciones: room, damp, wet, dry, width, status',
@@ -464,12 +567,15 @@ Compresor Maestro     : $compStateText
   TunnerOsCommandResult _handleSpatial(List<String> args) {
     final spatialEngine = _getSpatialEngine();
     if (spatialEngine == null) {
-      return TunnerOsCommandResult.error('Motor de espacializacion binaural 3D no inicializado.');
+      return TunnerOsCommandResult.error(
+        'Motor de espacializacion binaural 3D no inicializado.',
+      );
     }
 
     if (args.isEmpty || args[0].toLowerCase() == 'status') {
       final coords = spatialEngine.coordinates;
-      return TunnerOsCommandResult.success('''
+      return TunnerOsCommandResult.success(
+        '''
 [MATRIZ DE ESPACIALIZACION BINAURAL 3D - HRTF WOODWORTH]
 - Azimut: ${coords.azimuthDegrees.toStringAsFixed(1)}°
 - Elevacion: ${coords.elevationDegrees.toStringAsFixed(1)}°
@@ -478,14 +584,18 @@ Compresor Maestro     : $compStateText
 - Retardo Derecho: ${spatialEngine.rightDelayMs.toStringAsFixed(3)} ms
 - ITD Neto: ${spatialEngine.itdMs.toStringAsFixed(3)} ms
 - Atenuacion por Distancia: ${(spatialEngine.distanceGain * 100).toStringAsFixed(1)}%
-'''.trim());
+'''
+            .trim(),
+      );
     }
 
     final subCmd = args[0].toLowerCase();
     if (subCmd == 'reset') {
       spatialEngine.reset();
       spatialEngine.coordinates = const BinauralPannerEntity();
-      return TunnerOsCommandResult.success('[OK] Coordenadas binaurales y lineas de retardo reiniciadas.');
+      return TunnerOsCommandResult.success(
+        '[OK] Coordenadas binaurales y lineas de retardo reiniciadas.',
+      );
     }
 
     if (args.length < 2) {
@@ -496,7 +606,9 @@ Compresor Maestro     : $compStateText
 
     final val = double.tryParse(args[1]);
     if (val == null) {
-      return TunnerOsCommandResult.error('El parametro espacial debe ser un numero.');
+      return TunnerOsCommandResult.error(
+        'El parametro espacial debe ser un numero.',
+      );
     }
 
     switch (subCmd) {
@@ -516,7 +628,9 @@ Compresor Maestro     : $compStateText
       case 'dist':
       case 'distance':
         if (val <= 0.0) {
-          return TunnerOsCommandResult.error('La distancia debe ser estrictamente positiva (> 0.0).');
+          return TunnerOsCommandResult.error(
+            'La distancia debe ser estrictamente positiva (> 0.0).',
+          );
         }
         spatialEngine.setDistance(val);
         return TunnerOsCommandResult.success(

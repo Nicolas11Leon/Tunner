@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import '../../../../core/design_system/studio_theme_provider.dart';
 import '../../../../core/design_system/studio_design_tokens.dart';
@@ -14,14 +16,17 @@ class StudioCustomizationsModal extends StatefulWidget {
   const StudioCustomizationsModal({super.key, required this.viewModel});
 
   static void show(BuildContext context, TunerViewModel viewModel) {
-    showDialog(
-      context: context,
-      builder: (ctx) => StudioCustomizationsModal(viewModel: viewModel),
+    unawaited(
+      showDialog<void>(
+        context: context,
+        builder: (ctx) => StudioCustomizationsModal(viewModel: viewModel),
+      ),
     );
   }
 
   @override
-  State<StudioCustomizationsModal> createState() => _StudioCustomizationsModalState();
+  State<StudioCustomizationsModal> createState() =>
+      _StudioCustomizationsModalState();
 }
 
 class _StudioCustomizationsModalState extends State<StudioCustomizationsModal> {
@@ -45,7 +50,10 @@ class _StudioCustomizationsModalState extends State<StudioCustomizationsModal> {
       backgroundColor: tokens.panelBackground,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(tokens.radiusMedium),
-        side: BorderSide(color: tokens.borderHairline, width: tokens.borderWidth),
+        side: BorderSide(
+          color: tokens.borderHairline,
+          width: tokens.borderWidth,
+        ),
       ),
       insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
       child: ConstrainedBox(
@@ -64,7 +72,11 @@ class _StudioCustomizationsModalState extends State<StudioCustomizationsModal> {
               ),
               child: Row(
                 children: [
-                  Icon(Icons.tune_rounded, size: 16, color: tokens.accentPrimary),
+                  Icon(
+                    Icons.tune_rounded,
+                    size: 16,
+                    color: tokens.accentPrimary,
+                  ),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Column(
@@ -81,16 +93,26 @@ class _StudioCustomizationsModalState extends State<StudioCustomizationsModal> {
                         ),
                         Text(
                           'Configuración de motores de análisis, renderizado a alta velocidad y visualizadores',
-                          style: TextStyle(color: tokens.textMuted, fontSize: 10),
+                          style: TextStyle(
+                            color: tokens.textMuted,
+                            fontSize: 10,
+                          ),
                         ),
                       ],
                     ),
                   ),
                   IconButton(
-                    icon: Icon(Icons.close_rounded, size: 16, color: tokens.textMuted),
+                    icon: Icon(
+                      Icons.close_rounded,
+                      size: 16,
+                      color: tokens.textMuted,
+                    ),
                     splashRadius: 14,
                     padding: EdgeInsets.zero,
-                    constraints: const BoxConstraints(minWidth: 24, minHeight: 24),
+                    constraints: const BoxConstraints(
+                      minWidth: 24,
+                      minHeight: 24,
+                    ),
                     onPressed: () => Navigator.of(context).pop(),
                   ),
                 ],
@@ -104,11 +126,15 @@ class _StudioCustomizationsModalState extends State<StudioCustomizationsModal> {
                 padding: const EdgeInsets.all(16),
                 children: [
                   // 1. Selector de Motor DSP
-                  _buildSectionHeader('MOTOR DE DETECCIÓN Y ANÁLISIS DSP', tokens),
+                  _buildSectionHeader(
+                    'MOTOR DE DETECCIÓN Y ANÁLISIS DSP',
+                    tokens,
+                  ),
                   const SizedBox(height: 8),
                   _buildRadioOption(
                     title: 'Tartini DSP 2.1 (Recomendado)',
-                    subtitle: 'Algoritmo NSDF/MPM con supresión de sub-armónicos y latencia sub-10ms.',
+                    subtitle:
+                        'Algoritmo NSDF/MPM con supresión de sub-armónicos y latencia sub-10ms.',
                     value: 'Tartini DSP 2.1',
                     groupValue: _selectedEngine,
                     tokens: tokens,
@@ -117,7 +143,8 @@ class _StudioCustomizationsModalState extends State<StudioCustomizationsModal> {
                   const SizedBox(height: 6),
                   _buildRadioOption(
                     title: 'McLeod Pitch Method (MPM)',
-                    subtitle: 'Cálculo de función de autocorrelación normalizada cuadrada para fuentes vocales.',
+                    subtitle:
+                        'Cálculo de función de autocorrelación normalizada cuadrada para fuentes vocales.',
                     value: 'McLeod Pitch Method (MPM)',
                     groupValue: _selectedEngine,
                     tokens: tokens,
@@ -126,7 +153,8 @@ class _StudioCustomizationsModalState extends State<StudioCustomizationsModal> {
                   const SizedBox(height: 6),
                   _buildRadioOption(
                     title: 'YIN Estroboscópico de Alta Precisión',
-                    subtitle: 'Función de diferencia media acumulada con interpolación parabólica para instrumentos graves.',
+                    subtitle:
+                        'Función de diferencia media acumulada con interpolación parabólica para instrumentos graves.',
                     value: 'YIN Estroboscópico',
                     groupValue: _selectedEngine,
                     tokens: tokens,
@@ -138,7 +166,10 @@ class _StudioCustomizationsModalState extends State<StudioCustomizationsModal> {
                   const SizedBox(height: 14),
 
                   // 2. Tasa de Refresco Gráfico (FPS)
-                  _buildSectionHeader('TASA DE REFRESCO DE LIENZO (FPS)', tokens),
+                  _buildSectionHeader(
+                    'TASA DE REFRESCO DE LIENZO (FPS)',
+                    tokens,
+                  ),
                   const SizedBox(height: 8),
                   Row(
                     children: [
@@ -146,7 +177,8 @@ class _StudioCustomizationsModalState extends State<StudioCustomizationsModal> {
                         child: _buildFpsCard(
                           fps: 60,
                           label: '60 FPS Estándar',
-                          description: 'Consumo optimizado de energía y CPU (1-2%).',
+                          description:
+                              'Consumo optimizado de energía y CPU (1-2%).',
                           isSelected: _targetFps == 60,
                           tokens: tokens,
                           onTap: () => setState(() => _targetFps = 60),
@@ -157,7 +189,8 @@ class _StudioCustomizationsModalState extends State<StudioCustomizationsModal> {
                         child: _buildFpsCard(
                           fps: 120,
                           label: '120 FPS Ultra Fluid',
-                          description: 'Soporte para monitores ProMotion y pantallas de alta tasa.',
+                          description:
+                              'Soporte para monitores ProMotion y pantallas de alta tasa.',
                           isSelected: _targetFps == 120,
                           tokens: tokens,
                           onTap: () => setState(() => _targetFps = 120),
@@ -171,14 +204,20 @@ class _StudioCustomizationsModalState extends State<StudioCustomizationsModal> {
                   const SizedBox(height: 14),
 
                   // 3. Tolerancia Centesimal
-                  _buildSectionHeader('TOLERANCIA DE AFINACIÓN CENTESIMAL', tokens),
+                  _buildSectionHeader(
+                    'TOLERANCIA DE AFINACIÓN CENTESIMAL',
+                    tokens,
+                  ),
                   const SizedBox(height: 8),
                   Container(
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
                       color: tokens.inputSurface,
                       borderRadius: BorderRadius.circular(tokens.radiusSmall),
-                      border: Border.all(color: tokens.borderHairline, width: tokens.borderWidth),
+                      border: Border.all(
+                        color: tokens.borderHairline,
+                        width: tokens.borderWidth,
+                      ),
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -195,7 +234,9 @@ class _StudioCustomizationsModalState extends State<StudioCustomizationsModal> {
                               ),
                             ),
                             Text(
-                              _centsPrecision <= 0.2 ? 'Nivel Conservatorio' : 'Nivel Concierto',
+                              _centsPrecision <= 0.2
+                                  ? 'Nivel Conservatorio'
+                                  : 'Nivel Concierto',
                               style: TextStyle(
                                 color: tokens.accentPrimary,
                                 fontSize: 10,
@@ -211,14 +252,17 @@ class _StudioCustomizationsModalState extends State<StudioCustomizationsModal> {
                             inactiveTrackColor: tokens.elevatedSurface,
                             thumbColor: tokens.accentPrimary,
                             trackHeight: 2.0,
-                            thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 6.0),
+                            thumbShape: const RoundSliderThumbShape(
+                              enabledThumbRadius: 6.0,
+                            ),
                           ),
                           child: Slider(
                             value: _centsPrecision,
                             min: 0.1,
                             max: 1.0,
                             divisions: 9,
-                            onChanged: (val) => setState(() => _centsPrecision = val),
+                            onChanged: (val) =>
+                                setState(() => _centsPrecision = val),
                           ),
                         ),
                       ],
@@ -239,7 +283,10 @@ class _StudioCustomizationsModalState extends State<StudioCustomizationsModal> {
                     onPressed: () => Navigator.of(context).pop(),
                     style: TextButton.styleFrom(
                       foregroundColor: tokens.textSecondary,
-                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 8,
+                      ),
                     ),
                     child: const Text('Cerrar', style: TextStyle(fontSize: 11)),
                   ),
@@ -254,7 +301,9 @@ class _StudioCustomizationsModalState extends State<StudioCustomizationsModal> {
                       Navigator.of(context).pop();
                       ScaffoldMessenger.of(context).showSnackBar(
                         SnackBar(
-                          content: Text('Configuración aplicada: $_selectedEngine a $_targetFps FPS con precisión de ±$_centsPrecision cents.'),
+                          content: Text(
+                            'Configuración aplicada: $_selectedEngine a $_targetFps FPS con precisión de ±$_centsPrecision cents.',
+                          ),
                           duration: const Duration(seconds: 2),
                         ),
                       );
@@ -262,14 +311,20 @@ class _StudioCustomizationsModalState extends State<StudioCustomizationsModal> {
                     style: ElevatedButton.styleFrom(
                       backgroundColor: tokens.accentPrimary,
                       foregroundColor: Colors.black,
-                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 8,
+                      ),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(tokens.radiusSmall),
                       ),
                     ),
                     child: const Text(
                       'Aplicar Cambios',
-                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold),
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
                   ),
                 ],
@@ -309,7 +364,9 @@ class _StudioCustomizationsModalState extends State<StudioCustomizationsModal> {
       child: Container(
         padding: const EdgeInsets.all(10),
         decoration: BoxDecoration(
-          color: isSelected ? tokens.accentPrimary.withValues(alpha: 0.08) : tokens.inputSurface,
+          color: isSelected
+              ? tokens.accentPrimary.withValues(alpha: 0.08)
+              : tokens.inputSurface,
           borderRadius: BorderRadius.circular(tokens.radiusSmall),
           border: Border.all(
             color: isSelected ? tokens.accentPrimary : tokens.borderHairline,
@@ -319,7 +376,9 @@ class _StudioCustomizationsModalState extends State<StudioCustomizationsModal> {
         child: Row(
           children: [
             Icon(
-              isSelected ? Icons.radio_button_checked_rounded : Icons.radio_button_off_rounded,
+              isSelected
+                  ? Icons.radio_button_checked_rounded
+                  : Icons.radio_button_off_rounded,
               size: 16,
               color: isSelected ? tokens.accentPrimary : tokens.textMuted,
             ),
@@ -331,9 +390,13 @@ class _StudioCustomizationsModalState extends State<StudioCustomizationsModal> {
                   Text(
                     title,
                     style: TextStyle(
-                      color: isSelected ? tokens.textPrimary : tokens.textSecondary,
+                      color: isSelected
+                          ? tokens.textPrimary
+                          : tokens.textSecondary,
                       fontSize: 11.5,
-                      fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+                      fontWeight: isSelected
+                          ? FontWeight.bold
+                          : FontWeight.w500,
                     ),
                   ),
                   const SizedBox(height: 2),
@@ -364,7 +427,9 @@ class _StudioCustomizationsModalState extends State<StudioCustomizationsModal> {
       child: Container(
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
-          color: isSelected ? tokens.accentPrimary.withValues(alpha: 0.08) : tokens.inputSurface,
+          color: isSelected
+              ? tokens.accentPrimary.withValues(alpha: 0.08)
+              : tokens.inputSurface,
           borderRadius: BorderRadius.circular(tokens.radiusSmall),
           border: Border.all(
             color: isSelected ? tokens.accentPrimary : tokens.borderHairline,

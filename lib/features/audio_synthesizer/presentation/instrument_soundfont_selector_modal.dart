@@ -9,7 +9,7 @@ import '../domain/sf2/i_soundfont_synthesizer_service.dart';
 class InstrumentSoundFontSelectorModal extends StatefulWidget {
   final ISoundFontSynthesizerService synthService;
   final IPlatformFileGateway? fileGateway;
-  final Function(int patch, String name)? onInstrumentSelected;
+  final void Function(int patch, String name)? onInstrumentSelected;
   final void Function(Uint8List wavBytes)? onPlayPreviewWav;
 
   const InstrumentSoundFontSelectorModal({
@@ -24,7 +24,7 @@ class InstrumentSoundFontSelectorModal extends StatefulWidget {
     BuildContext context, {
     required ISoundFontSynthesizerService synthService,
     IPlatformFileGateway? fileGateway,
-    Function(int patch, String name)? onInstrumentSelected,
+    void Function(int patch, String name)? onInstrumentSelected,
     void Function(Uint8List wavBytes)? onPlayPreviewWav,
   }) {
     return showModalBottomSheet(
@@ -182,7 +182,11 @@ class _InstrumentSoundFontSelectorModalState
                       color: Colors.amberAccent.withValues(alpha: 0.15),
                       borderRadius: BorderRadius.circular(12),
                     ),
-                    child: const Icon(Icons.piano, color: Colors.amberAccent, size: 24),
+                    child: const Icon(
+                      Icons.piano,
+                      color: Colors.amberAccent,
+                      size: 24,
+                    ),
                   ),
                   const SizedBox(width: 12),
                   const Column(
@@ -217,20 +221,35 @@ class _InstrumentSoundFontSelectorModalState
             children: [
               const Text(
                 'Instrumentos Disponibles:',
-                style: TextStyle(color: Colors.white70, fontSize: 14, fontWeight: FontWeight.w600),
+                style: TextStyle(
+                  color: Colors.white70,
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
               Row(
                 children: [
                   TextButton.icon(
                     key: const Key('load_external_sf2_btn'),
                     onPressed: _pickAndLoadSoundFont,
-                    icon: const Icon(Icons.file_open, size: 16, color: Colors.amberAccent),
-                    label: const Text('Cargar .SF2', style: TextStyle(color: Colors.amberAccent, fontSize: 12)),
+                    icon: const Icon(
+                      Icons.file_open,
+                      size: 16,
+                      color: Colors.amberAccent,
+                    ),
+                    label: const Text(
+                      'Cargar .SF2',
+                      style: TextStyle(color: Colors.amberAccent, fontSize: 12),
+                    ),
                   ),
                   IconButton(
                     key: const Key('reset_sf2_essentials_btn'),
                     tooltip: 'Restaurar banco base',
-                    icon: const Icon(Icons.refresh, size: 16, color: Colors.white54),
+                    icon: const Icon(
+                      Icons.refresh,
+                      size: 16,
+                      color: Colors.white54,
+                    ),
                     onPressed: () {
                       widget.synthService.resetToEssentialsBank();
                       setState(() {
@@ -295,7 +314,11 @@ class _InstrumentSoundFontSelectorModalState
           const SizedBox(height: 20),
           const Text(
             'Probar Tono con el Instrumento Activo:',
-            style: TextStyle(color: Colors.white70, fontSize: 13, fontWeight: FontWeight.w600),
+            style: TextStyle(
+              color: Colors.white70,
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+            ),
           ),
           const SizedBox(height: 10),
 
@@ -316,31 +339,33 @@ class _InstrumentSoundFontSelectorModalState
                       const SizedBox(width: 8),
                       _buildPitchButton(name: 'Do4', midi: 60),
                     ]
-                  : (_selectedPatch == 24 || _selectedPatch == 25 || _selectedPatch == 27)
-                      ? [
-                          _buildPitchButton(name: 'Mi2 (6ª)', midi: 40),
-                          const SizedBox(width: 6),
-                          _buildPitchButton(name: 'La2 (5ª)', midi: 45),
-                          const SizedBox(width: 6),
-                          _buildPitchButton(name: 'Re3 (4ª)', midi: 50),
-                          const SizedBox(width: 6),
-                          _buildPitchButton(name: 'Sol3 (3ª)', midi: 55),
-                          const SizedBox(width: 6),
-                          _buildPitchButton(name: 'Si3 (2ª)', midi: 59),
-                          const SizedBox(width: 6),
-                          _buildPitchButton(name: 'Mi4 (1ª)', midi: 64),
-                        ]
-                      : [
-                          _buildPitchButton(name: 'Do4', midi: 60),
-                          const SizedBox(width: 8),
-                          _buildPitchButton(name: 'Mi4', midi: 64),
-                          const SizedBox(width: 8),
-                          _buildPitchButton(name: 'Sol4', midi: 67),
-                          const SizedBox(width: 8),
-                          _buildPitchButton(name: 'La4', midi: 69),
-                          const SizedBox(width: 8),
-                          _buildPitchButton(name: 'Do5', midi: 72),
-                        ],
+                  : (_selectedPatch == 24 ||
+                        _selectedPatch == 25 ||
+                        _selectedPatch == 27)
+                  ? [
+                      _buildPitchButton(name: 'Mi2 (6ª)', midi: 40),
+                      const SizedBox(width: 6),
+                      _buildPitchButton(name: 'La2 (5ª)', midi: 45),
+                      const SizedBox(width: 6),
+                      _buildPitchButton(name: 'Re3 (4ª)', midi: 50),
+                      const SizedBox(width: 6),
+                      _buildPitchButton(name: 'Sol3 (3ª)', midi: 55),
+                      const SizedBox(width: 6),
+                      _buildPitchButton(name: 'Si3 (2ª)', midi: 59),
+                      const SizedBox(width: 6),
+                      _buildPitchButton(name: 'Mi4 (1ª)', midi: 64),
+                    ]
+                  : [
+                      _buildPitchButton(name: 'Do4', midi: 60),
+                      const SizedBox(width: 8),
+                      _buildPitchButton(name: 'Mi4', midi: 64),
+                      const SizedBox(width: 8),
+                      _buildPitchButton(name: 'Sol4', midi: 67),
+                      const SizedBox(width: 8),
+                      _buildPitchButton(name: 'La4', midi: 69),
+                      const SizedBox(width: 8),
+                      _buildPitchButton(name: 'Do5', midi: 72),
+                    ],
             ),
           ),
 
@@ -355,13 +380,18 @@ class _InstrumentSoundFontSelectorModalState
 
     return ElevatedButton(
       style: ElevatedButton.styleFrom(
-        backgroundColor: isPlaying ? Colors.amberAccent : const Color(0xFF262638),
+        backgroundColor: isPlaying
+            ? Colors.amberAccent
+            : const Color(0xFF262638),
         foregroundColor: isPlaying ? Colors.black : Colors.white,
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
       ),
       onPressed: () => _previewNote(midi),
-      child: Text(name, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+      child: Text(
+        name,
+        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+      ),
     );
   }
 }

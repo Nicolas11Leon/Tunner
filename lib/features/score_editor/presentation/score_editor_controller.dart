@@ -34,14 +34,19 @@ import '../domain/score_editor_domain.dart';
 class ScoreEditorController {
   final ScoreUndoRedoHistory _scoreHistory = ScoreUndoRedoHistory();
   final ScoreEditorOperations _editorOps = const ScoreEditorOperations();
-  final CanonicalMusicXmlExporter _musicXmlExporter = const CanonicalMusicXmlExporter();
+  final CanonicalMusicXmlExporter _musicXmlExporter =
+      const CanonicalMusicXmlExporter();
   final CanonicalMidiExporter _midiExporter = const CanonicalMidiExporter();
   final CanonicalAbcExporter _abcExporter = const CanonicalAbcExporter();
   final CanonicalPdfExporter _pdfExporter = const CanonicalPdfExporter();
-  final PedagogicalReportPdfGenerator _pedagogicalPdfGenerator = const PedagogicalReportPdfGenerator();
-  final LiveTranscriptionEngine _transcriptionEngine = LiveTranscriptionEngine();
-  final PolyphonicTranscriptionEngine _polyphonicTranscriptionEngine = PolyphonicTranscriptionEngine();
-  final AlgorithmicExerciseGenerator _exerciseGenerator = const AlgorithmicExerciseGenerator();
+  final PedagogicalReportPdfGenerator _pedagogicalPdfGenerator =
+      const PedagogicalReportPdfGenerator();
+  final LiveTranscriptionEngine _transcriptionEngine =
+      LiveTranscriptionEngine();
+  final PolyphonicTranscriptionEngine _polyphonicTranscriptionEngine =
+      PolyphonicTranscriptionEngine();
+  final AlgorithmicExerciseGenerator _exerciseGenerator =
+      const AlgorithmicExerciseGenerator();
 
   final IAudioSynthesizerService _audioSynthesizer;
   final IScoreParserService _scoreImporterService;
@@ -62,12 +67,12 @@ class ScoreEditorController {
     required IStemExportPersistenceService exportPersistenceService,
     required IStudioLogger logger,
     required void Function() onNotify,
-  })  : _audioSynthesizer = audioSynthesizer,
-        _scoreImporterService = scoreImporterService,
-        _stemSynthesizer = stemSynthesizer,
-        _exportPersistenceService = exportPersistenceService,
-        _logger = logger,
-        _onNotify = onNotify;
+  }) : _audioSynthesizer = audioSynthesizer,
+       _scoreImporterService = scoreImporterService,
+       _stemSynthesizer = stemSynthesizer,
+       _exportPersistenceService = exportPersistenceService,
+       _logger = logger,
+       _onNotify = onNotify;
 
   bool get canUndoScoreEdit => _scoreHistory.canUndo;
   bool get canRedoScoreEdit => _scoreHistory.canRedo;
@@ -75,11 +80,13 @@ class ScoreEditorController {
   int get scoreRedoCount => _scoreHistory.redoCount;
   bool get isLiveTranscriptionActive => _isLiveTranscriptionActive;
   bool get isPolyphonicTranscriptionActive => _isPolyphonicTranscriptionActive;
-  int get liveTranscriptionMeasureIndex => _transcriptionEngine.currentMeasureIndex;
+  int get liveTranscriptionMeasureIndex =>
+      _transcriptionEngine.currentMeasureIndex;
   ExportBundleResult? get lastExportBundle => _lastExportBundle;
   bool get isExportingStems => _isExportingStems;
 
-  PolyphonicTranscriptionEngine get polyphonicTranscriptionEngine => _polyphonicTranscriptionEngine;
+  PolyphonicTranscriptionEngine get polyphonicTranscriptionEngine =>
+      _polyphonicTranscriptionEngine;
 
   void recordUndoSnapshot(SongPackage package) {
     _scoreHistory.recordState(package);
@@ -100,8 +107,11 @@ class ScoreEditorController {
   }) {
     if (!_isLiveTranscriptionActive) return null;
     final currentMs = _liveClock.elapsedMicroseconds / 1000.0;
-    final measuredDt = frameDurationMs ??
-        (timestampMs != null ? null : (currentMs - _lastLiveClockMs).clamp(1.0, 2000.0));
+    final measuredDt =
+        frameDurationMs ??
+        (timestampMs != null
+            ? null
+            : (currentMs - _lastLiveClockMs).clamp(1.0, 2000.0));
     _lastLiveClockMs = currentMs;
     final updatedPkg = _transcriptionEngine.processPitchFrame(
       frequencyHz: pitchHz,
@@ -135,14 +145,18 @@ class ScoreEditorController {
       noteName: noteName,
     );
 
-    if (playAudibleFeedback && noteName != '--' && noteName.toLowerCase() != 'rest') {
+    if (playAudibleFeedback &&
+        noteName != '--' &&
+        noteName.toLowerCase() != 'rest') {
       final freq = NoteEntity.frequencyForNote(noteName, a4Ref: referencePitch);
       if (freq > 20.0) {
         final ms = (durationTicks * (60000.0 / bpm / 4.0)).round();
-        _audioSynthesizer.playNoteTone(
-          frequency: freq,
-          duration: Duration(milliseconds: ms),
-          volume: 0.85,
+        unawaited(
+          _audioSynthesizer.playNoteTone(
+            frequency: freq,
+            duration: Duration(milliseconds: ms),
+            volume: 0.85,
+          ),
         );
       }
     }
@@ -172,10 +186,15 @@ class ScoreEditorController {
     if (playAudibleFeedback) {
       final ms = (durationTicks * (60000.0 / bpm / 4.0)).round();
       for (final noteName in noteNames) {
-        if (noteName.isEmpty || noteName == '--' || noteName.toLowerCase() == 'rest') {
+        if (noteName.isEmpty ||
+            noteName == '--' ||
+            noteName.toLowerCase() == 'rest') {
           continue;
         }
-        final freq = NoteEntity.frequencyForNote(noteName, a4Ref: referencePitch);
+        final freq = NoteEntity.frequencyForNote(
+          noteName,
+          a4Ref: referencePitch,
+        );
         if (freq > 20.0) {
           unawaited(
             _audioSynthesizer.playNoteTone(
@@ -204,9 +223,11 @@ class ScoreEditorController {
     );
   }
 
-  SongPackage? undoScoreEdit(SongPackage activePackage) => _scoreHistory.undo(activePackage);
+  SongPackage? undoScoreEdit(SongPackage activePackage) =>
+      _scoreHistory.undo(activePackage);
 
-  SongPackage? redoScoreEdit(SongPackage activePackage) => _scoreHistory.redo(activePackage);
+  SongPackage? redoScoreEdit(SongPackage activePackage) =>
+      _scoreHistory.redo(activePackage);
 
   SongPackage addScoreMeasure(SongPackage activePackage) {
     _scoreHistory.recordState(activePackage);
@@ -262,7 +283,9 @@ class ScoreEditorController {
     List<NoteEvaluationEntity> activeEvaluations = const [],
   }) {
     final lastReport = sessionHistory.isNotEmpty ? sessionHistory.last : null;
-    final lastTake = multiTrackSession.takes.isNotEmpty ? multiTrackSession.takes.last : null;
+    final lastTake = multiTrackSession.takes.isNotEmpty
+        ? multiTrackSession.takes.last
+        : null;
 
     final title = lastReport?.songTitle ?? activePackage.title;
     final int notes;
@@ -294,22 +317,26 @@ class ScoreEditorController {
     final List<TimedCentsSample> samples;
     if (lastTake != null && lastTake.pitchTrack.isNotEmpty) {
       samples = lastTake.pitchTrack
-          .map((s) => TimedCentsSample(
-                timeSec: s.timeMs / 1000.0,
-                cents: s.centsDeviation,
-              ))
+          .map(
+            (s) => TimedCentsSample(
+              timeSec: s.timeMs / 1000.0,
+              cents: s.centsDeviation,
+            ),
+          )
           .toList(growable: false);
     } else {
       samples = const <TimedCentsSample>[];
     }
 
-    final double jitter = lastTapTempoResult != null && lastTapTempoResult.jitterMs > 0
+    final double jitter =
+        lastTapTempoResult != null && lastTapTempoResult.jitterMs > 0
         ? lastTapTempoResult.jitterMs
         : 0.0;
 
     final double stabilityDelta;
     if (samples.length >= 2) {
-      final mean = samples.fold<double>(0.0, (a, b) => a + b.cents) / samples.length;
+      final mean =
+          samples.fold<double>(0.0, (a, b) => a + b.cents) / samples.length;
       double variance = 0.0;
       for (final s in samples) {
         final d = s.cents - mean;
@@ -322,8 +349,11 @@ class ScoreEditorController {
 
     final double centroidHz = timbreAnalysis?.spectralCentroidHz ?? 0.0;
     final double thdPct = timbreAnalysis?.totalHarmonicDistortionPercent ?? 0.0;
-    final List<double> harmonicRatios = timbreAnalysis != null && timbreAnalysis.harmonics.isNotEmpty
-        ? timbreAnalysis.harmonics.map((h) => h.relativeAmplitude).toList(growable: false)
+    final List<double> harmonicRatios =
+        timbreAnalysis != null && timbreAnalysis.harmonics.isNotEmpty
+        ? timbreAnalysis.harmonics
+              .map((h) => h.relativeAmplitude)
+              .toList(growable: false)
         : const <double>[];
 
     final String level;
@@ -417,11 +447,13 @@ class ScoreEditorController {
     }
 
     // 3. Pauta ritmica segun rhythmAccuracy y rhythmJitterMs
-    if ((rhythmAccuracy != null && rhythmAccuracy < 75.0) || rhythmJitterMs > 20.0) {
+    if ((rhythmAccuracy != null && rhythmAccuracy < 75.0) ||
+        rhythmJitterMs > 20.0) {
       recs.add(
         'Pulso ritmico inestable (${rhythmJitterMs.toStringAsFixed(1)} ms jitter): trabajar subdivisiones con metronomo a menor BPM.',
       );
-    } else if ((rhythmAccuracy != null && rhythmAccuracy < 90.0) || rhythmJitterMs > 12.0) {
+    } else if ((rhythmAccuracy != null && rhythmAccuracy < 90.0) ||
+        rhythmJitterMs > 12.0) {
       recs.add(
         'Regularidad de pulso mejorable (${rhythmJitterMs.toStringAsFixed(1)} ms jitter): practicar acentos alternos y ataques sincronizados.',
       );
@@ -454,7 +486,10 @@ class ScoreEditorController {
         fileName: fileName,
       );
     } catch (e) {
-      _logger.warning('ScoreEditorController', 'Error al transcribir audio a partitura: $e');
+      _logger.warning(
+        'ScoreEditorController',
+        'Error al transcribir audio a partitura: $e',
+      );
       return null;
     }
   }
@@ -529,8 +564,11 @@ class ScoreEditorController {
     if (!_isPolyphonicTranscriptionActive) return null;
 
     final currentMs = _polyphonicClock.elapsedMicroseconds / 1000.0;
-    final measuredDt = frameDurationMs ??
-        (timestampMs != null ? null : (currentMs - _lastPolyphonicClockMs).clamp(1.0, 2000.0));
+    final measuredDt =
+        frameDurationMs ??
+        (timestampMs != null
+            ? null
+            : (currentMs - _lastPolyphonicClockMs).clamp(1.0, 2000.0));
     _lastPolyphonicClockMs = currentMs;
     final updatedPkg = _polyphonicTranscriptionEngine.processPolyphonicFrame(
       noteNames: noteNames,

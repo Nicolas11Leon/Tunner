@@ -14,7 +14,8 @@ import 'visual_interface_profile_ui_ext.dart';
 class UniversalMasterKeyboardWidget extends StatefulWidget {
   final InstrumentCustomizationProfile customization;
   final ValueChanged<InstrumentCustomizationProfile>? onCustomizationUpdated;
-  final ValueChanged<double>? onNotePlayed; // Retorna la frecuencia en Hz ejecutada
+  final ValueChanged<double>?
+  onNotePlayed; // Retorna la frecuencia en Hz ejecutada
   final IAudioSynthesizerService? audioSynthesizer;
 
   const UniversalMasterKeyboardWidget({
@@ -31,33 +32,38 @@ class UniversalMasterKeyboardWidget extends StatefulWidget {
     ValueChanged<InstrumentCustomizationProfile>? onUpdated,
     IAudioSynthesizerService? audioSynthesizer,
   }) {
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: const Color(0xFF0F172A),
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      builder: (_) => Padding(
-        padding: const EdgeInsets.only(top: 16),
-        child: UniversalMasterKeyboardWidget(
-          customization: customization,
-          onCustomizationUpdated: onUpdated,
-          audioSynthesizer: audioSynthesizer,
+    unawaited(
+      showModalBottomSheet<void>(
+        context: context,
+        isScrollControlled: true,
+        backgroundColor: const Color(0xFF0F172A),
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        ),
+        builder: (_) => Padding(
+          padding: const EdgeInsets.only(top: 16),
+          child: UniversalMasterKeyboardWidget(
+            customization: customization,
+            onCustomizationUpdated: onUpdated,
+            audioSynthesizer: audioSynthesizer,
+          ),
         ),
       ),
     );
   }
 
   @override
-  State<UniversalMasterKeyboardWidget> createState() => _UniversalMasterKeyboardWidgetState();
+  State<UniversalMasterKeyboardWidget> createState() =>
+      _UniversalMasterKeyboardWidgetState();
 }
 
-class _UniversalMasterKeyboardWidgetState extends State<UniversalMasterKeyboardWidget> {
+class _UniversalMasterKeyboardWidgetState
+    extends State<UniversalMasterKeyboardWidget> {
   late InstrumentCustomizationProfile _profile;
   late final IAudioSynthesizerService _audioService;
   int _octaveShift = 4; // C4 por defecto
-  MusicalPhraseEntity _selectedPhrase = MusicalPhraseEntity.majorConcertArpeggio;
+  MusicalPhraseEntity _selectedPhrase =
+      MusicalPhraseEntity.majorConcertArpeggio;
   bool _isPlayingPhrase = false;
   final Set<int> _activePlayingNotes = <int>{};
   bool _isSustainActive = false;
@@ -67,7 +73,8 @@ class _UniversalMasterKeyboardWidgetState extends State<UniversalMasterKeyboardW
   void initState() {
     super.initState();
     _profile = widget.customization;
-    _audioService = widget.audioSynthesizer ?? const NoOpAudioSynthesizerService();
+    _audioService =
+        widget.audioSynthesizer ?? const NoOpAudioSynthesizerService();
   }
 
   @override
@@ -142,8 +149,10 @@ class _UniversalMasterKeyboardWidgetState extends State<UniversalMasterKeyboardW
     );
 
     // Emitir sonido físico audible en parlantes / auriculares
-    final wavBytes = ProceduralInstrumentSynthesizer.floatBufferToWavBytes(floatSamples);
-    _audioService.playPcmWav(wavBytes, volume: 0.85);
+    final wavBytes = ProceduralInstrumentSynthesizer.floatBufferToWavBytes(
+      floatSamples,
+    );
+    unawaited(_audioService.playPcmWav(wavBytes, volume: 0.85));
 
     setState(() => _activePlayingNotes.add(midiNote));
     final decayMs = _isSustainActive ? 900 : 220;
@@ -186,7 +195,8 @@ class _UniversalMasterKeyboardWidgetState extends State<UniversalMasterKeyboardW
       }
 
       final note = _selectedPhrase.notes[noteIndex];
-      final noteDurationMs = (note.durationTicks * secondsPerTick * 1000).toInt();
+      final noteDurationMs = (note.durationTicks * secondsPerTick * 1000)
+          .toInt();
 
       if (!note.isRest) {
         _playNote(note.midiNote);
@@ -218,232 +228,321 @@ class _UniversalMasterKeyboardWidgetState extends State<UniversalMasterKeyboardW
           borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
         ),
         child: Column(
-        children: [
-          // Barra de cabecera con selector de octava y acceso a personalización
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Row(
-                children: [
-                  Text(instrument.visualProfile.smuflGlyph, style: const TextStyle(fontSize: 20)),
-                  const SizedBox(width: 8),
-                  Text(
-                    'TECLADO MAESTRO • ${instrument.displayName.toUpperCase()}',
-                    style: TextStyle(
-                      color: primaryColor,
-                      fontSize: 12,
-                      fontWeight: FontWeight.bold,
-                      letterSpacing: 1.1,
-                    ),
-                  ),
-                ],
-              ),
-              IconButton(
-                icon: Icon(Icons.tune, color: primaryColor, size: 20),
-                tooltip: 'Personalizar Afinación & Timbre',
-                onPressed: () {
-                  InstrumentCustomizationModal.show(
-                    context,
-                    currentProfile: _profile,
-                    onUpdated: (newProf) {
-                      setState(() => _profile = newProf);
-                      widget.onCustomizationUpdated?.call(newProf);
-                    },
-                  );
-                },
-              ),
-            ],
-          ),
-
-          const SizedBox(height: 8),
-
-          // Selector de Estrofas Musicales / Frases
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-            decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.04),
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: Colors.white12),
-            ),
-            child: Row(
+          children: [
+            // Barra de cabecera con selector de octava y acceso a personalización
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                const Icon(Icons.queue_music, color: Color(0xFF38BDF8), size: 18),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: DropdownButtonHideUnderline(
-                    child: DropdownButton<MusicalPhraseEntity>(
-                      value: _selectedPhrase,
-                      dropdownColor: const Color(0xFF1E293B),
-                      isDense: true,
-                      style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.bold),
-                      items: MusicalPhraseEntity.canonicalPhrases.map((phrase) {
-                        return DropdownMenuItem(
-                          value: phrase,
-                          child: Text(
-                            phrase.title,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(fontSize: 11),
-                          ),
-                        );
-                      }).toList(),
-                      onChanged: (phrase) {
-                        if (phrase != null) {
-                          setState(() => _selectedPhrase = phrase);
-                        }
-                      },
+                Row(
+                  children: [
+                    Text(
+                      instrument.visualProfile.smuflGlyph,
+                      style: const TextStyle(fontSize: 20),
                     ),
-                  ),
+                    const SizedBox(width: 8),
+                    Text(
+                      'TECLADO MAESTRO • ${instrument.displayName.toUpperCase()}',
+                      style: TextStyle(
+                        color: primaryColor,
+                        fontSize: 12,
+                        fontWeight: FontWeight.bold,
+                        letterSpacing: 1.1,
+                      ),
+                    ),
+                  ],
                 ),
-                ElevatedButton.icon(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: _isPlayingPhrase ? const Color(0xFFEF4444) : primaryColor,
-                    foregroundColor: Colors.black,
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                    minimumSize: Size.zero,
-                  ),
-                  icon: Icon(_isPlayingPhrase ? Icons.stop : Icons.play_arrow, size: 16),
-                  label: Text(
-                    _isPlayingPhrase ? 'PARAR' : 'REPRODUCIR ESTROFA',
-                    style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold),
-                  ),
-                  onPressed: _togglePlayPhrase,
+                IconButton(
+                  icon: Icon(Icons.tune, color: primaryColor, size: 20),
+                  tooltip: 'Personalizar Afinación & Timbre',
+                  onPressed: () {
+                    InstrumentCustomizationModal.show(
+                      context,
+                      currentProfile: _profile,
+                      onUpdated: (newProf) {
+                        setState(() => _profile = newProf);
+                        widget.onCustomizationUpdated?.call(newProf);
+                      },
+                    );
+                  },
                 ),
               ],
             ),
-          ),
 
-          const SizedBox(height: 10),
+            const SizedBox(height: 8),
 
-          // Barra de controles de octava (- / +)
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              IconButton(
-                icon: const Icon(Icons.remove_circle_outline, color: Colors.white70, size: 22),
-                tooltip: 'Bajar Octava',
-                onPressed: _octaveShift > 1 ? () => setState(() => _octaveShift--) : null,
+            // Selector de Estrofas Musicales / Frases
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              decoration: BoxDecoration(
+                color: Colors.white.withValues(alpha: 0.04),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: Colors.white12),
               ),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
-                decoration: BoxDecoration(
-                  color: Colors.white12,
-                  borderRadius: BorderRadius.circular(16),
+              child: Row(
+                children: [
+                  const Icon(
+                    Icons.queue_music,
+                    color: Color(0xFF38BDF8),
+                    size: 18,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: DropdownButtonHideUnderline(
+                      child: DropdownButton<MusicalPhraseEntity>(
+                        value: _selectedPhrase,
+                        dropdownColor: const Color(0xFF1E293B),
+                        isDense: true,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 11,
+                          fontWeight: FontWeight.bold,
+                        ),
+                        items: MusicalPhraseEntity.canonicalPhrases.map((
+                          phrase,
+                        ) {
+                          return DropdownMenuItem(
+                            value: phrase,
+                            child: Text(
+                              phrase.title,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(fontSize: 11),
+                            ),
+                          );
+                        }).toList(),
+                        onChanged: (phrase) {
+                          if (phrase != null) {
+                            setState(() => _selectedPhrase = phrase);
+                          }
+                        },
+                      ),
+                    ),
+                  ),
+                  ElevatedButton.icon(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: _isPlayingPhrase
+                          ? const Color(0xFFEF4444)
+                          : primaryColor,
+                      foregroundColor: Colors.black,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 8,
+                      ),
+                      minimumSize: Size.zero,
+                    ),
+                    icon: Icon(
+                      _isPlayingPhrase ? Icons.stop : Icons.play_arrow,
+                      size: 16,
+                    ),
+                    label: Text(
+                      _isPlayingPhrase ? 'PARAR' : 'REPRODUCIR ESTROFA',
+                      style: const TextStyle(
+                        fontSize: 10,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    onPressed: _togglePlayPhrase,
+                  ),
+                ],
+              ),
+            ),
+
+            const SizedBox(height: 10),
+
+            // Barra de controles de octava (- / +)
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                IconButton(
+                  icon: const Icon(
+                    Icons.remove_circle_outline,
+                    color: Colors.white70,
+                    size: 22,
+                  ),
+                  tooltip: 'Bajar Octava',
+                  onPressed: _octaveShift > 1
+                      ? () => setState(() => _octaveShift--)
+                      : null,
                 ),
-                child: Text(
-                  'OCTAVA: C$_octaveShift - B${_octaveShift + 1}',
-                  style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.bold),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: Colors.white12,
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  child: Text(
+                    'OCTAVA: C$_octaveShift - B${_octaveShift + 1}',
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 11,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
                 ),
-              ),
-              IconButton(
-                icon: const Icon(Icons.add_circle_outline, color: Colors.white70, size: 22),
-                tooltip: 'Subir Octava',
-                onPressed: _octaveShift < 7 ? () => setState(() => _octaveShift++) : null,
-              ),
-              const SizedBox(width: 8),
-              IconButton(
-                key: const Key('keyboard_sustain_btn'),
-                icon: Icon(
-                  Icons.surround_sound_rounded,
-                  color: _isSustainActive ? primaryColor : Colors.white54,
-                  size: 22,
+                IconButton(
+                  icon: const Icon(
+                    Icons.add_circle_outline,
+                    color: Colors.white70,
+                    size: 22,
+                  ),
+                  tooltip: 'Subir Octava',
+                  onPressed: _octaveShift < 7
+                      ? () => setState(() => _octaveShift++)
+                      : null,
                 ),
-                tooltip: _isSustainActive ? 'Sostenido: ACTIVO' : 'Sostenido: INACTIVO',
-                onPressed: () => setState(() => _isSustainActive = !_isSustainActive),
-              ),
-            ],
-          ),
+                const SizedBox(width: 8),
+                IconButton(
+                  key: const Key('keyboard_sustain_btn'),
+                  icon: Icon(
+                    Icons.surround_sound_rounded,
+                    color: _isSustainActive ? primaryColor : Colors.white54,
+                    size: 22,
+                  ),
+                  tooltip: _isSustainActive
+                      ? 'Sostenido: ACTIVO'
+                      : 'Sostenido: INACTIVO',
+                  onPressed: () =>
+                      setState(() => _isSustainActive = !_isSustainActive),
+                ),
+              ],
+            ),
 
-          const SizedBox(height: 8),
+            const SizedBox(height: 8),
 
-          // Teclado cromático polifónico interactivo (2 octavas)
-          Expanded(
-            child: LayoutBuilder(
-              builder: (context, constraints) {
-                const totalWhiteKeys = 14;
-                final whiteKeyWidth = constraints.maxWidth / totalWhiteKeys;
-                final blackKeyWidth = whiteKeyWidth * 0.65;
-                final blackKeyHeight = constraints.maxHeight * 0.62;
+            // Teclado cromático polifónico interactivo (2 octavas)
+            Expanded(
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  const totalWhiteKeys = 14;
+                  final whiteKeyWidth = constraints.maxWidth / totalWhiteKeys;
+                  final blackKeyWidth = whiteKeyWidth * 0.65;
+                  final blackKeyHeight = constraints.maxHeight * 0.62;
 
-                final whiteOffsets = [0, 2, 4, 5, 7, 9, 11];
-                final whiteNames = ['Do', 'Re', 'Mi', 'Fa', 'Sol', 'La', 'Si'];
-                final hasBlackKeyAfter = [true, true, false, true, true, true, false];
+                  final whiteOffsets = [0, 2, 4, 5, 7, 9, 11];
+                  final whiteNames = [
+                    'Do',
+                    'Re',
+                    'Mi',
+                    'Fa',
+                    'Sol',
+                    'La',
+                    'Si',
+                  ];
+                  final hasBlackKeyAfter = [
+                    true,
+                    true,
+                    false,
+                    true,
+                    true,
+                    true,
+                    false,
+                  ];
 
-                return Stack(
-                  children: [
-                    // Capa de teclas blancas
-                    Row(
-                      children: List.generate(totalWhiteKeys, (i) {
-                        final octave = i ~/ 7;
-                        final noteIdx = i % 7;
-                        final midiNote = baseMidi + octave * 12 + whiteOffsets[noteIdx];
-                        final isHit = _activePlayingNotes.contains(midiNote);
+                  return Stack(
+                    children: [
+                      // Capa de teclas blancas
+                      Row(
+                        children: List.generate(totalWhiteKeys, (i) {
+                          final octave = i ~/ 7;
+                          final noteIdx = i % 7;
+                          final midiNote =
+                              baseMidi + octave * 12 + whiteOffsets[noteIdx];
+                          final isHit = _activePlayingNotes.contains(midiNote);
 
-                        return Expanded(
-                          child: GestureDetector(
-                            onTapDown: (_) => _playNote(midiNote),
-                            child: AnimatedContainer(
-                              duration: const Duration(milliseconds: 60),
-                              margin: const EdgeInsets.symmetric(horizontal: 1.0),
-                              decoration: BoxDecoration(
-                                color: isHit ? primaryColor : const Color(0xFFF8FAFC),
-                                borderRadius: const BorderRadius.vertical(bottom: Radius.circular(8)),
-                                border: Border.all(color: Colors.black26),
-                              ),
-                              alignment: Alignment.bottomCenter,
-                              padding: const EdgeInsets.only(bottom: 8),
-                              child: Text(
-                                '${whiteNames[noteIdx]}${_octaveShift + octave}',
-                                style: TextStyle(
-                                  color: isHit ? Colors.black : Colors.black87,
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.bold,
+                          return Expanded(
+                            child: GestureDetector(
+                              onTapDown: (_) => _playNote(midiNote),
+                              child: AnimatedContainer(
+                                duration: const Duration(milliseconds: 60),
+                                margin: const EdgeInsets.symmetric(
+                                  horizontal: 1.0,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: isHit
+                                      ? primaryColor
+                                      : const Color(0xFFF8FAFC),
+                                  borderRadius: const BorderRadius.vertical(
+                                    bottom: Radius.circular(8),
+                                  ),
+                                  border: Border.all(color: Colors.black26),
+                                ),
+                                alignment: Alignment.bottomCenter,
+                                padding: const EdgeInsets.only(bottom: 8),
+                                child: Text(
+                                  '${whiteNames[noteIdx]}${_octaveShift + octave}',
+                                  style: TextStyle(
+                                    color: isHit
+                                        ? Colors.black
+                                        : Colors.black87,
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.bold,
+                                  ),
                                 ),
                               ),
                             ),
-                          ),
-                        );
-                      }),
-                    ),
+                          );
+                        }),
+                      ),
 
-                    // Capa de teclas negras
-                    for (int i = 0; i < totalWhiteKeys - 1; i++)
-                      if (hasBlackKeyAfter[i % 7])
-                        Positioned(
-                          left: (i + 1) * whiteKeyWidth - (blackKeyWidth / 2),
-                          top: 0,
-                          width: blackKeyWidth,
-                          height: blackKeyHeight,
-                          child: Builder(
-                            builder: (context) {
-                              final octave = i ~/ 7;
-                              final noteIdx = i % 7;
-                              final midiNote = baseMidi + octave * 12 + whiteOffsets[noteIdx] + 1;
-                              final isHit = _activePlayingNotes.contains(midiNote);
+                      // Capa de teclas negras
+                      for (int i = 0; i < totalWhiteKeys - 1; i++)
+                        if (hasBlackKeyAfter[i % 7])
+                          Positioned(
+                            left: (i + 1) * whiteKeyWidth - (blackKeyWidth / 2),
+                            top: 0,
+                            width: blackKeyWidth,
+                            height: blackKeyHeight,
+                            child: Builder(
+                              builder: (context) {
+                                final octave = i ~/ 7;
+                                final noteIdx = i % 7;
+                                final midiNote =
+                                    baseMidi +
+                                    octave * 12 +
+                                    whiteOffsets[noteIdx] +
+                                    1;
+                                final isHit = _activePlayingNotes.contains(
+                                  midiNote,
+                                );
 
-                              return GestureDetector(
-                                onTapDown: (_) => _playNote(midiNote),
-                                child: AnimatedContainer(
-                                  duration: const Duration(milliseconds: 60),
-                                  decoration: BoxDecoration(
-                                    color: isHit ? primaryColor : const Color(0xFF0F172A),
-                                    borderRadius: const BorderRadius.vertical(bottom: Radius.circular(6)),
-                                    border: Border.all(color: isHit ? primaryColor : Colors.white12),
-                                    boxShadow: const [
-                                      BoxShadow(color: Colors.black54, blurRadius: 4, offset: Offset(0, 2)),
-                                    ],
+                                return GestureDetector(
+                                  onTapDown: (_) => _playNote(midiNote),
+                                  child: AnimatedContainer(
+                                    duration: const Duration(milliseconds: 60),
+                                    decoration: BoxDecoration(
+                                      color: isHit
+                                          ? primaryColor
+                                          : const Color(0xFF0F172A),
+                                      borderRadius: const BorderRadius.vertical(
+                                        bottom: Radius.circular(6),
+                                      ),
+                                      border: Border.all(
+                                        color: isHit
+                                            ? primaryColor
+                                            : Colors.white12,
+                                      ),
+                                      boxShadow: const [
+                                        BoxShadow(
+                                          color: Colors.black54,
+                                          blurRadius: 4,
+                                          offset: Offset(0, 2),
+                                        ),
+                                      ],
+                                    ),
                                   ),
-                                ),
-                              );
-                            },
+                                );
+                              },
+                            ),
                           ),
-                        ),
-                  ],
-                );
-              },
+                    ],
+                  );
+                },
+              ),
             ),
-          ),
-        ],
-      ),
+          ],
+        ),
       ),
     );
   }

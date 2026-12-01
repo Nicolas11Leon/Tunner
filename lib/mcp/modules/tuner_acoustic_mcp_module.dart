@@ -1,4 +1,3 @@
-import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
@@ -428,7 +427,7 @@ class TunerAcousticMcpModule implements IMcpFeatureModule {
 
   Future<McpToolResult> _handleDetectPitchWav(Map<String, dynamic> args) async {
     final wavFilePath = _requireString(args, 'wavFilePath');
-    final file = _resolveWorkspaceFile(wavFilePath);
+    final file = facade.pathGuard.resolveFile(wavFilePath);
     if (!await file.exists()) {
       throw McpException.fileNotFound('WAV file not found: $wavFilePath');
     }
@@ -625,7 +624,7 @@ class TunerAcousticMcpModule implements IMcpFeatureModule {
     Map<String, dynamic> args,
   ) async {
     final wavFilePath = _requireString(args, 'wavFilePath');
-    final file = _resolveWorkspaceFile(wavFilePath);
+    final file = facade.pathGuard.resolveFile(wavFilePath);
     if (!await file.exists()) {
       throw McpException.fileNotFound('WAV file not found: $wavFilePath');
     }
@@ -659,7 +658,7 @@ class TunerAcousticMcpModule implements IMcpFeatureModule {
     Map<String, dynamic> args,
   ) async {
     final wavFilePath = _requireString(args, 'wavFilePath');
-    final file = _resolveWorkspaceFile(wavFilePath);
+    final file = facade.pathGuard.resolveFile(wavFilePath);
     if (!await file.exists()) {
       throw McpException.fileNotFound('WAV file not found: $wavFilePath');
     }
@@ -772,43 +771,6 @@ class TunerAcousticMcpModule implements IMcpFeatureModule {
   // ===========================================================================
   // Security & Argument Helpers
   // ===========================================================================
-
-  File _resolveWorkspaceFile(String rawPath) {
-    final trimmed = rawPath.trim();
-    if (trimmed.isEmpty || trimmed.contains('\x00')) {
-      throw McpException.securityViolation('Invalid or empty file path.');
-    }
-
-    final rootPath = _normalizeAbsolutePath(facade.workspaceDirectory.absolute.path);
-    final candidateRaw = _isAbsolutePath(trimmed)
-        ? trimmed
-        : '$rootPath${Platform.pathSeparator}$trimmed';
-    final resolvedPath = _normalizeAbsolutePath(candidateRaw);
-
-    final prefix = rootPath.endsWith(Platform.pathSeparator)
-        ? rootPath
-        : '$rootPath${Platform.pathSeparator}';
-    if (resolvedPath != rootPath && !resolvedPath.startsWith(prefix)) {
-      throw McpException.securityViolation(
-        'Path traversal violation: "$rawPath" escapes workspace directory.',
-      );
-    }
-    return File(resolvedPath);
-  }
-
-  static bool _isAbsolutePath(String p) {
-    if (p.startsWith('/') || p.startsWith('\\')) return true;
-    return p.length >= 2 && p[1] == ':';
-  }
-
-  static String _normalizeAbsolutePath(String path) {
-    final uri = Uri.file(path, windows: Platform.isWindows).normalizePath();
-    var normalized = uri.toFilePath(windows: Platform.isWindows);
-    if (normalized.length > 1 && normalized.endsWith(Platform.pathSeparator)) {
-      normalized = normalized.substring(0, normalized.length - 1);
-    }
-    return normalized;
-  }
 
   static AcousticRigorPreset _parseRigorPreset(String raw) {
     for (final p in AcousticRigorPreset.values) {

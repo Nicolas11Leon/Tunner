@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../../core/theme/tunner_theme.dart';
@@ -9,11 +11,13 @@ class PracticeRecordingPlayerModal extends StatelessWidget {
   const PracticeRecordingPlayerModal({super.key});
 
   static void show(BuildContext context) {
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: Colors.transparent,
-      isScrollControlled: true,
-      builder: (ctx) => const PracticeRecordingPlayerModal(),
+    unawaited(
+      showModalBottomSheet<void>(
+        context: context,
+        backgroundColor: Colors.transparent,
+        isScrollControlled: true,
+        builder: (ctx) => const PracticeRecordingPlayerModal(),
+      ),
     );
   }
 
@@ -48,14 +52,19 @@ class PracticeRecordingPlayerModal extends StatelessWidget {
     final totalMs = recording.duration.inMilliseconds > 0
         ? recording.duration.inMilliseconds
         : 1;
-    final progress = (vm.playbackPosition.inMilliseconds / totalMs).clamp(0.0, 1.0);
+    final progress = (vm.playbackPosition.inMilliseconds / totalMs).clamp(
+      0.0,
+      1.0,
+    );
 
     return Container(
       padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
       decoration: BoxDecoration(
         color: palette.cardBackground,
         borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-        border: Border.all(color: palette.staffLinesColor.withValues(alpha: 0.35)),
+        border: Border.all(
+          color: palette.staffLinesColor.withValues(alpha: 0.35),
+        ),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.5),
@@ -87,7 +96,11 @@ class PracticeRecordingPlayerModal extends StatelessWidget {
                   color: palette.primaryAccent.withValues(alpha: 0.15),
                   borderRadius: BorderRadius.circular(12),
                 ),
-                child: Icon(Icons.headphones_rounded, color: palette.primaryAccent, size: 24),
+                child: Icon(
+                  Icons.headphones_rounded,
+                  color: palette.primaryAccent,
+                  size: 24,
+                ),
               ),
               const SizedBox(width: 14),
               Expanded(
@@ -116,7 +129,7 @@ class PracticeRecordingPlayerModal extends StatelessWidget {
               IconButton(
                 onPressed: () {
                   if (vm.isPlayingAudio) {
-                    vm.pauseActiveRecording();
+                    unawaited(vm.pauseActiveRecording());
                   }
                   Navigator.of(context).pop();
                 },
@@ -131,14 +144,22 @@ class PracticeRecordingPlayerModal extends StatelessWidget {
             builder: (context, constraints) {
               return GestureDetector(
                 onTapDown: (details) {
-                  final tapRatio = (details.localPosition.dx / constraints.maxWidth).clamp(0.0, 1.0);
+                  final tapRatio =
+                      (details.localPosition.dx / constraints.maxWidth).clamp(
+                        0.0,
+                        1.0,
+                      );
                   final targetMs = (tapRatio * totalMs).round();
-                  vm.seekPlayback(Duration(milliseconds: targetMs));
+                  unawaited(vm.seekPlayback(Duration(milliseconds: targetMs)));
                 },
                 onHorizontalDragUpdate: (details) {
-                  final dragRatio = (details.localPosition.dx / constraints.maxWidth).clamp(0.0, 1.0);
+                  final dragRatio =
+                      (details.localPosition.dx / constraints.maxWidth).clamp(
+                        0.0,
+                        1.0,
+                      );
                   final targetMs = (dragRatio * totalMs).round();
-                  vm.seekPlayback(Duration(milliseconds: targetMs));
+                  unawaited(vm.seekPlayback(Duration(milliseconds: targetMs)));
                 },
                 child: Container(
                   height: 72,
@@ -146,14 +167,18 @@ class PracticeRecordingPlayerModal extends StatelessWidget {
                   decoration: BoxDecoration(
                     color: palette.scaffoldBackground.withValues(alpha: 0.7),
                     borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: palette.staffLinesColor.withValues(alpha: 0.3)),
+                    border: Border.all(
+                      color: palette.staffLinesColor.withValues(alpha: 0.3),
+                    ),
                   ),
                   child: CustomPaint(
                     painter: _WaveformPainter(
                       peaks: recording.waveformPeaks,
                       progress: progress,
                       activeColor: palette.primaryAccent,
-                      inactiveColor: palette.staffLinesColor.withValues(alpha: 0.4),
+                      inactiveColor: palette.staffLinesColor.withValues(
+                        alpha: 0.4,
+                      ),
                       playheadColor: Colors.white,
                     ),
                     child: recording.waveformPeaks.isEmpty
@@ -239,7 +264,10 @@ class PracticeRecordingPlayerModal extends StatelessWidget {
               // Botón Descartar Toma
               IconButton(
                 key: const Key('discard_take_button'),
-                icon: const Icon(Icons.delete_outline_rounded, color: Colors.redAccent),
+                icon: const Icon(
+                  Icons.delete_outline_rounded,
+                  color: Colors.redAccent,
+                ),
                 tooltip: "Descartar toma",
                 onPressed: () {
                   vm.discardActiveRecording();
@@ -264,9 +292,9 @@ class PracticeRecordingPlayerModal extends StatelessWidget {
                     key: const Key('play_pause_take_button'),
                     onTap: () {
                       if (vm.isPlayingAudio) {
-                        vm.pauseActiveRecording();
+                        unawaited(vm.pauseActiveRecording());
                       } else {
-                        vm.playActiveRecording();
+                        unawaited(vm.playActiveRecording());
                       }
                     },
                     child: Container(
@@ -277,7 +305,9 @@ class PracticeRecordingPlayerModal extends StatelessWidget {
                         color: palette.primaryAccent,
                         boxShadow: [
                           BoxShadow(
-                            color: palette.primaryAccent.withValues(alpha: 0.35),
+                            color: palette.primaryAccent.withValues(
+                              alpha: 0.35,
+                            ),
                             blurRadius: 10,
                             spreadRadius: 2,
                           ),
@@ -285,7 +315,9 @@ class PracticeRecordingPlayerModal extends StatelessWidget {
                       ),
                       child: Center(
                         child: Icon(
-                          vm.isPlayingAudio ? Icons.pause_rounded : Icons.play_arrow_rounded,
+                          vm.isPlayingAudio
+                              ? Icons.pause_rounded
+                              : Icons.play_arrow_rounded,
                           color: palette.brightness == Brightness.dark
                               ? Colors.black
                               : Colors.white,
@@ -303,7 +335,10 @@ class PracticeRecordingPlayerModal extends StatelessWidget {
                 children: [
                   IconButton(
                     key: const Key('convert_take_to_score_button'),
-                    icon: Icon(Icons.queue_music_rounded, color: palette.primaryAccent),
+                    icon: Icon(
+                      Icons.queue_music_rounded,
+                      color: palette.primaryAccent,
+                    ),
                     tooltip: "Editar afinación en Pentagrama",
                     onPressed: () {
                       final result = vm.convertActiveRecordingToScorePackage();
@@ -311,7 +346,9 @@ class PracticeRecordingPlayerModal extends StatelessWidget {
                       if (result != null) {
                         ScaffoldMessenger.of(context).showSnackBar(
                           SnackBar(
-                            content: Text('Toma convertida a partitura (${result.totalNotes} notas detectadas).'),
+                            content: Text(
+                              'Toma convertida a partitura (${result.totalNotes} notas detectadas).',
+                            ),
                             duration: const Duration(seconds: 2),
                           ),
                         );
@@ -325,7 +362,9 @@ class PracticeRecordingPlayerModal extends StatelessWidget {
                       foregroundColor: palette.textColor,
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(10),
-                        side: BorderSide(color: palette.staffLinesColor.withValues(alpha: 0.4)),
+                        side: BorderSide(
+                          color: palette.staffLinesColor.withValues(alpha: 0.4),
+                        ),
                       ),
                     ),
                     onPressed: () => Navigator.of(context).pop(),
@@ -361,19 +400,21 @@ class _SpeedPill extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
         decoration: BoxDecoration(
-          color: isSelected
-              ? palette.primaryAccent
-              : palette.cardBackground,
+          color: isSelected ? palette.primaryAccent : palette.cardBackground,
           borderRadius: BorderRadius.circular(8),
           border: Border.all(
-            color: isSelected ? palette.primaryAccent : palette.staffLinesColor.withValues(alpha: 0.35),
+            color: isSelected
+                ? palette.primaryAccent
+                : palette.staffLinesColor.withValues(alpha: 0.35),
           ),
         ),
         child: Text(
           label,
           style: TextStyle(
             color: isSelected
-                ? (palette.brightness == Brightness.dark ? Colors.black : Colors.white)
+                ? (palette.brightness == Brightness.dark
+                      ? Colors.black
+                      : Colors.white)
                 : palette.textMutedColor,
             fontSize: 11,
             fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,

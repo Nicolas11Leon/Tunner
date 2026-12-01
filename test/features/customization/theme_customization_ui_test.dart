@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tunner/core/theme/tunner_theme.dart';
@@ -17,7 +19,7 @@ class FakePitchService extends IPitchDetectorService {
 
 class FakeMetroService implements IMetronomeService {
   @override
-  Function(int currentSubTick)? onSubTick;
+  void Function(int currentSubTick)? onSubTick;
 
   @override
   Future<void> start(int bpm, {int ticksPerMeasure = 16}) async {}
@@ -38,77 +40,83 @@ void main() {
     );
   });
 
-  testWidgets('ThemeCustomizationModal renders presets and allows palette selection', (tester) async {
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: ThemeCustomizationModal(viewModel: viewModel),
+  testWidgets(
+    'ThemeCustomizationModal renders presets and allows palette selection',
+    (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(body: ThemeCustomizationModal(viewModel: viewModel)),
         ),
-      ),
-    );
-    await tester.pumpAndSettle();
+      );
+      await tester.pumpAndSettle();
 
-    expect(find.text("PERSONALIZACIÓN DE ESTUDIO"), findsOneWidget);
-    expect(find.text("Crear Tema"), findsOneWidget);
-    expect(find.text("Obsidian Studio"), findsOneWidget);
+      expect(find.text("PERSONALIZACIÓN DE ESTUDIO"), findsOneWidget);
+      expect(find.text("Crear Tema"), findsOneWidget);
+      expect(find.text("Obsidian Studio"), findsOneWidget);
 
-    // Scroll hasta encontrar Nordic Frost si no está en viewport inmediato
-    final targetFinder = find.text("Nordic Frost (Light)");
-    await tester.scrollUntilVisible(
-      targetFinder,
-      120.0,
-      scrollable: find.byType(Scrollable).first,
-    );
-    await tester.pumpAndSettle();
+      // Scroll hasta encontrar Nordic Frost si no está en viewport inmediato
+      final targetFinder = find.text("Nordic Frost (Light)");
+      await tester.scrollUntilVisible(
+        targetFinder,
+        120.0,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
 
-    expect(targetFinder, findsOneWidget);
+      expect(targetFinder, findsOneWidget);
 
-    // Seleccionar Nordic Frost
-    await tester.tap(targetFinder);
-    await tester.pumpAndSettle();
+      // Seleccionar Nordic Frost
+      await tester.tap(targetFinder);
+      await tester.pumpAndSettle();
 
-    expect(viewModel.currentPalette.id, 'nordic_frost');
-    expect(viewModel.currentPalette.brightness, Brightness.light);
-  });
+      expect(viewModel.currentPalette.id, 'nordic_frost');
+      expect(viewModel.currentPalette.brightness, Brightness.light);
+    },
+  );
 
-  testWidgets('ThemeEditorDialog allows customizing name, base, accents and saves custom palette', (tester) async {
-    TunnerThemePalette? savedPalette;
+  testWidgets(
+    'ThemeEditorDialog allows customizing name, base, accents and saves custom palette',
+    (tester) async {
+      TunnerThemePalette? savedPalette;
 
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: Builder(
-            builder: (ctx) => ElevatedButton(
-              onPressed: () {
-                ThemeEditorDialog.show(
-                  context: ctx,
-                  onSave: (p) => savedPalette = p,
-                );
-              },
-              child: const Text("Abrir Editor"),
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Builder(
+              builder: (ctx) => ElevatedButton(
+                onPressed: () {
+                  unawaited(
+                    ThemeEditorDialog.show(
+                      context: ctx,
+                      onSave: (p) => savedPalette = p,
+                    ),
+                  );
+                },
+                child: const Text("Abrir Editor"),
+              ),
             ),
           ),
         ),
-      ),
-    );
+      );
 
-    await tester.tap(find.text("Abrir Editor"));
-    await tester.pumpAndSettle();
+      await tester.tap(find.text("Abrir Editor"));
+      await tester.pumpAndSettle();
 
-    expect(find.text("CREAR ESTÉTICA"), findsOneWidget);
-    expect(find.text("Nombre del Tema"), findsOneWidget);
-    expect(find.text("Previsualización en Vivo"), findsOneWidget);
+      expect(find.text("CREAR ESTÉTICA"), findsOneWidget);
+      expect(find.text("Nombre del Tema"), findsOneWidget);
+      expect(find.text("Previsualización en Vivo"), findsOneWidget);
 
-    // Escribir un nuevo nombre
-    await tester.enterText(find.byType(TextField), "Mi Conservatorio Mágico");
-    await tester.pumpAndSettle();
+      // Escribir un nuevo nombre
+      await tester.enterText(find.byType(TextField), "Mi Conservatorio Mágico");
+      await tester.pumpAndSettle();
 
-    // Guardar
-    await tester.tap(find.text("Guardar y Aplicar"));
-    await tester.pumpAndSettle();
+      // Guardar
+      await tester.tap(find.text("Guardar y Aplicar"));
+      await tester.pumpAndSettle();
 
-    expect(savedPalette, isNotNull);
-    expect(savedPalette!.displayName, "Mi Conservatorio Mágico");
-    expect(savedPalette!.isCustom, isTrue);
-  });
+      expect(savedPalette, isNotNull);
+      expect(savedPalette!.displayName, "Mi Conservatorio Mágico");
+      expect(savedPalette!.isCustom, isTrue);
+    },
+  );
 }

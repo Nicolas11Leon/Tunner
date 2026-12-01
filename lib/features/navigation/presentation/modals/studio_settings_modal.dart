@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import '../../../../core/design_system/studio_theme_provider.dart';
 import '../../../../core/design_system/studio_design_tokens.dart';
@@ -16,9 +18,11 @@ class StudioSettingsModal extends StatefulWidget {
   const StudioSettingsModal({super.key, required this.viewModel});
 
   static void show(BuildContext context, TunerViewModel viewModel) {
-    showDialog(
-      context: context,
-      builder: (ctx) => StudioSettingsModal(viewModel: viewModel),
+    unawaited(
+      showDialog<void>(
+        context: context,
+        builder: (ctx) => StudioSettingsModal(viewModel: viewModel),
+      ),
     );
   }
 
@@ -45,7 +49,10 @@ class _StudioSettingsModalState extends State<StudioSettingsModal> {
       backgroundColor: tokens.panelBackground,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(tokens.radiusMedium),
-        side: BorderSide(color: tokens.borderHairline, width: tokens.borderWidth),
+        side: BorderSide(
+          color: tokens.borderHairline,
+          width: tokens.borderWidth,
+        ),
       ),
       insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
       child: ConstrainedBox(
@@ -64,7 +71,11 @@ class _StudioSettingsModalState extends State<StudioSettingsModal> {
               ),
               child: Row(
                 children: [
-                  Icon(Icons.settings_outlined, size: 16, color: tokens.accentPrimary),
+                  Icon(
+                    Icons.settings_outlined,
+                    size: 16,
+                    color: tokens.accentPrimary,
+                  ),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Column(
@@ -81,16 +92,26 @@ class _StudioSettingsModalState extends State<StudioSettingsModal> {
                         ),
                         Text(
                           'Calibración acústica base, sistemas de entonación y dispositivos de entrada',
-                          style: TextStyle(color: tokens.textMuted, fontSize: 10),
+                          style: TextStyle(
+                            color: tokens.textMuted,
+                            fontSize: 10,
+                          ),
                         ),
                       ],
                     ),
                   ),
                   IconButton(
-                    icon: Icon(Icons.close_rounded, size: 16, color: tokens.textMuted),
+                    icon: Icon(
+                      Icons.close_rounded,
+                      size: 16,
+                      color: tokens.textMuted,
+                    ),
                     splashRadius: 14,
                     padding: EdgeInsets.zero,
-                    constraints: const BoxConstraints(minWidth: 24, minHeight: 24),
+                    constraints: const BoxConstraints(
+                      minWidth: 24,
+                      minHeight: 24,
+                    ),
                     onPressed: () => Navigator.of(context).pop(),
                   ),
                 ],
@@ -104,14 +125,20 @@ class _StudioSettingsModalState extends State<StudioSettingsModal> {
                 padding: const EdgeInsets.all(16),
                 children: [
                   // 1. Calibración de A4
-                  _buildSectionHeader('FRECUENCIA DE CONCIERTO A4 (HERTZ)', tokens),
+                  _buildSectionHeader(
+                    'FRECUENCIA DE CONCIERTO A4 (HERTZ)',
+                    tokens,
+                  ),
                   const SizedBox(height: 8),
                   Container(
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
                       color: tokens.inputSurface,
                       borderRadius: BorderRadius.circular(tokens.radiusSmall),
-                      border: Border.all(color: tokens.borderHairline, width: tokens.borderWidth),
+                      border: Border.all(
+                        color: tokens.borderHairline,
+                        width: tokens.borderWidth,
+                      ),
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -143,7 +170,9 @@ class _StudioSettingsModalState extends State<StudioSettingsModal> {
                             inactiveTrackColor: tokens.elevatedSurface,
                             thumbColor: tokens.accentPrimary,
                             trackHeight: 2.0,
-                            thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 6.0),
+                            thumbShape: const RoundSliderThumbShape(
+                              enabledThumbRadius: 6.0,
+                            ),
                           ),
                           child: Slider(
                             value: _referencePitch.clamp(400.0, 480.0),
@@ -165,17 +194,45 @@ class _StudioSettingsModalState extends State<StudioSettingsModal> {
                   const SizedBox(height: 14),
 
                   // 2. Sistema de Temperamento Histórico
-                  _buildSectionHeader('SISTEMA DE TEMPERAMENTO HISTÓRICO', tokens),
+                  _buildSectionHeader(
+                    'SISTEMA DE TEMPERAMENTO HISTÓRICO',
+                    tokens,
+                  ),
                   const SizedBox(height: 8),
                   Wrap(
                     spacing: 8,
                     runSpacing: 8,
                     children: [
-                      _buildTemperamentCard('equal', 'Temperamento Igual (12-EDO)', 'Estándar moderno simétrico.', tokens),
-                      _buildTemperamentCard('just_intonation', 'Entonación Justa', 'Intervalos puros basados en la serie armónica.', tokens),
-                      _buildTemperamentCard('pythagorean', 'Pitagórico', 'Basado en cadenas de quintas 3:2 perfectas.', tokens),
-                      _buildTemperamentCard('meantone_quarter', 'Mesotónico (1/4 de coma)', 'Terceras mayores puras renacentistas.', tokens),
-                      _buildTemperamentCard('werckmeister_iii', 'Werckmeister III', 'Buen temperamento para órgano barroco.', tokens),
+                      _buildTemperamentCard(
+                        'equal',
+                        'Temperamento Igual (12-EDO)',
+                        'Estándar moderno simétrico.',
+                        tokens,
+                      ),
+                      _buildTemperamentCard(
+                        'just_intonation',
+                        'Entonación Justa',
+                        'Intervalos puros basados en la serie armónica.',
+                        tokens,
+                      ),
+                      _buildTemperamentCard(
+                        'pythagorean',
+                        'Pitagórico',
+                        'Basado en cadenas de quintas 3:2 perfectas.',
+                        tokens,
+                      ),
+                      _buildTemperamentCard(
+                        'meantone_quarter',
+                        'Mesotónico (1/4 de coma)',
+                        'Terceras mayores puras renacentistas.',
+                        tokens,
+                      ),
+                      _buildTemperamentCard(
+                        'werckmeister_iii',
+                        'Werckmeister III',
+                        'Buen temperamento para órgano barroco.',
+                        tokens,
+                      ),
                     ],
                   ),
 
@@ -190,38 +247,66 @@ class _StudioSettingsModalState extends State<StudioSettingsModal> {
                     children: [
                       Expanded(
                         child: OutlinedButton.icon(
-                          icon: Icon(Icons.mic_external_on_rounded, size: 16, color: tokens.accentPrimary),
-                          label: const Text('Calibrar Micrófono', style: TextStyle(fontSize: 11)),
+                          icon: Icon(
+                            Icons.mic_external_on_rounded,
+                            size: 16,
+                            color: tokens.accentPrimary,
+                          ),
+                          label: const Text(
+                            'Calibrar Micrófono',
+                            style: TextStyle(fontSize: 11),
+                          ),
                           style: OutlinedButton.styleFrom(
                             foregroundColor: tokens.textPrimary,
                             side: BorderSide(color: tokens.borderHairline),
                             padding: const EdgeInsets.symmetric(vertical: 12),
                             shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(tokens.radiusSmall),
+                              borderRadius: BorderRadius.circular(
+                                tokens.radiusSmall,
+                              ),
                             ),
                           ),
                           onPressed: () {
                             Navigator.of(context).pop();
-                            MicrophoneCalibrationModal.show(context, widget.viewModel);
+                            unawaited(
+                              MicrophoneCalibrationModal.show(
+                                context,
+                                widget.viewModel,
+                              ),
+                            );
                           },
                         ),
                       ),
                       const SizedBox(width: 10),
                       Expanded(
                         child: OutlinedButton.icon(
-                          icon: Icon(Icons.music_note_rounded, size: 16, color: tokens.accentPrimary),
-                          label: const Text('Cambiar Instrumento', style: TextStyle(fontSize: 11)),
+                          icon: Icon(
+                            Icons.music_note_rounded,
+                            size: 16,
+                            color: tokens.accentPrimary,
+                          ),
+                          label: const Text(
+                            'Cambiar Instrumento',
+                            style: TextStyle(fontSize: 11),
+                          ),
                           style: OutlinedButton.styleFrom(
                             foregroundColor: tokens.textPrimary,
                             side: BorderSide(color: tokens.borderHairline),
                             padding: const EdgeInsets.symmetric(vertical: 12),
                             shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(tokens.radiusSmall),
+                              borderRadius: BorderRadius.circular(
+                                tokens.radiusSmall,
+                              ),
                             ),
                           ),
                           onPressed: () {
                             Navigator.of(context).pop();
-                            InstrumentSelectorModal.show(context, widget.viewModel);
+                            unawaited(
+                              InstrumentSelectorModal.show(
+                                context,
+                                widget.viewModel,
+                              ),
+                            );
                           },
                         ),
                       ),
@@ -243,12 +328,21 @@ class _StudioSettingsModalState extends State<StudioSettingsModal> {
                     style: ElevatedButton.styleFrom(
                       backgroundColor: tokens.accentPrimary,
                       foregroundColor: Colors.black,
-                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 8,
+                      ),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(tokens.radiusSmall),
                       ),
                     ),
-                    child: const Text('Listo', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
+                    child: const Text(
+                      'Listo',
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
                   ),
                 ],
               ),
@@ -271,7 +365,11 @@ class _StudioSettingsModalState extends State<StudioSettingsModal> {
     );
   }
 
-  Widget _buildPitchChip(double pitch, String label, StudioDesignTokens tokens) {
+  Widget _buildPitchChip(
+    double pitch,
+    String label,
+    StudioDesignTokens tokens,
+  ) {
     final isSelected = (_referencePitch - pitch).abs() < 0.1;
 
     return InkWell(
@@ -302,7 +400,12 @@ class _StudioSettingsModalState extends State<StudioSettingsModal> {
     );
   }
 
-  Widget _buildTemperamentCard(String id, String title, String subtitle, StudioDesignTokens tokens) {
+  Widget _buildTemperamentCard(
+    String id,
+    String title,
+    String subtitle,
+    StudioDesignTokens tokens,
+  ) {
     final isSelected = _temperamentId == id;
 
     return InkWell(
@@ -315,7 +418,9 @@ class _StudioSettingsModalState extends State<StudioSettingsModal> {
         width: 260,
         padding: const EdgeInsets.all(10),
         decoration: BoxDecoration(
-          color: isSelected ? tokens.accentPrimary.withValues(alpha: 0.08) : tokens.inputSurface,
+          color: isSelected
+              ? tokens.accentPrimary.withValues(alpha: 0.08)
+              : tokens.inputSurface,
           borderRadius: BorderRadius.circular(tokens.radiusSmall),
           border: Border.all(
             color: isSelected ? tokens.accentPrimary : tokens.borderHairline,
@@ -328,7 +433,9 @@ class _StudioSettingsModalState extends State<StudioSettingsModal> {
             Row(
               children: [
                 Icon(
-                  isSelected ? Icons.radio_button_checked_rounded : Icons.radio_button_off_rounded,
+                  isSelected
+                      ? Icons.radio_button_checked_rounded
+                      : Icons.radio_button_off_rounded,
                   size: 14,
                   color: isSelected ? tokens.accentPrimary : tokens.textMuted,
                 ),
@@ -337,9 +444,13 @@ class _StudioSettingsModalState extends State<StudioSettingsModal> {
                   child: Text(
                     title,
                     style: TextStyle(
-                      color: isSelected ? tokens.textPrimary : tokens.textSecondary,
+                      color: isSelected
+                          ? tokens.textPrimary
+                          : tokens.textSecondary,
                       fontSize: 11,
-                      fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+                      fontWeight: isSelected
+                          ? FontWeight.bold
+                          : FontWeight.w500,
                     ),
                     overflow: TextOverflow.ellipsis,
                   ),

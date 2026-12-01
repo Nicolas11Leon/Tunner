@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import '../../../core/theme/tunner_theme.dart';
 import '../../instrument/domain/instrument_profile_entity.dart';
 import '../../practice_recorder/domain/multitrack_session_entity.dart';
 import '../../practice_recorder/domain/practice_recording_entity.dart';
@@ -14,20 +17,19 @@ import '../../universal_importer/presentation/score_import_tab_view.dart';
 class SongDecomposerModal extends StatefulWidget {
   final TunerViewModel viewModel;
 
-  const SongDecomposerModal({
-    super.key,
-    required this.viewModel,
-  });
+  const SongDecomposerModal({super.key, required this.viewModel});
 
   static void show(BuildContext context, TunerViewModel viewModel) {
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: viewModel.currentPalette.cardBackground,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+    unawaited(
+      showModalBottomSheet<void>(
+        context: context,
+        isScrollControlled: true,
+        backgroundColor: viewModel.currentPalette.cardBackground,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        ),
+        builder: (_) => SongDecomposerModal(viewModel: viewModel),
       ),
-      builder: (_) => SongDecomposerModal(viewModel: viewModel),
     );
   }
 
@@ -61,10 +63,13 @@ class _SongDecomposerModalState extends State<SongDecomposerModal> {
   @override
   void initState() {
     super.initState();
-    _titleController = TextEditingController(text: "Mi Composición Descompuesta");
+    _titleController = TextEditingController(
+      text: "Mi Composición Descompuesta",
+    );
     _composerController = TextEditingController(text: "Estudiante Tunner");
     _notationController = TextEditingController(
-      text: "Do4:4 Re4:4 Mi4:4 Fa4:4 | Sol4:4 Sol4:4 Fa4:4 Mi4:4 | Re4:4 Re4:4 Do4:8",
+      text:
+          "Do4:4 Re4:4 Mi4:4 Fa4:4 | Sol4:4 Sol4:4 Fa4:4 Mi4:4 | Re4:4 Re4:4 Do4:8",
     );
   }
 
@@ -103,12 +108,14 @@ class _SongDecomposerModalState extends State<SongDecomposerModal> {
     final measureStrings = <String>[];
     for (final measure in score.measures) {
       if (measure.notes.isEmpty) continue;
-      final tokens = measure.notes.map((n) {
-        if (n.isRest || n.noteName == '--' || n.noteName.isEmpty) {
-          return '_:${n.durationTicks}';
-        }
-        return '${n.noteName}:${n.durationTicks}';
-      }).join(' ');
+      final tokens = measure.notes
+          .map((n) {
+            if (n.isRest || n.noteName == '--' || n.noteName.isEmpty) {
+              return '_:${n.durationTicks}';
+            }
+            return '${n.noteName}:${n.durationTicks}';
+          })
+          .join(' ');
       if (tokens.isNotEmpty) {
         measureStrings.add(tokens);
       }
@@ -176,7 +183,8 @@ class _SongDecomposerModalState extends State<SongDecomposerModal> {
 
     for (final take in takes.reversed) {
       if (take.pitchTrack.isNotEmpty &&
-          take.timestamp.difference(recording.recordedAt).inSeconds.abs() <= 5) {
+          take.timestamp.difference(recording.recordedAt).inSeconds.abs() <=
+              5) {
         return take.pitchTrack;
       }
     }
@@ -243,7 +251,8 @@ class _SongDecomposerModalState extends State<SongDecomposerModal> {
     if (baseName == 'R') {
       noteToken = "_:$_selectedDuration";
     } else {
-      noteToken = "$baseName$_selectedAccidental$_selectedOctave:$_selectedDuration";
+      noteToken =
+          "$baseName$_selectedAccidental$_selectedOctave:$_selectedDuration";
     }
 
     final current = _notationController.text.trim();
@@ -348,7 +357,9 @@ class _SongDecomposerModalState extends State<SongDecomposerModal> {
         content: Text(
           "¡Obra '${decomposedPackage.title}' descompuesta con éxito en ${decomposedPackage.tracks.length} capas!",
           style: TextStyle(
-            color: widget.viewModel.currentPalette.brightness == Brightness.dark ? Colors.black : Colors.white,
+            color: widget.viewModel.currentPalette.brightness == Brightness.dark
+                ? Colors.black
+                : Colors.white,
             fontWeight: FontWeight.bold,
           ),
         ),
@@ -362,8 +373,14 @@ class _SongDecomposerModalState extends State<SongDecomposerModal> {
     final palette = widget.viewModel.currentPalette;
     final isDark = palette.brightness == Brightness.dark;
     final bottomInset = MediaQuery.of(context).viewInsets.bottom;
-    final parsedPreview = SongDecomposerService.parseMelodyText(_notationController.text, _timeSignature);
-    final totalNotes = parsedPreview.fold<int>(0, (acc, m) => acc + m.notes.where((n) => !n.isRest).length);
+    final parsedPreview = SongDecomposerService.parseMelodyText(
+      _notationController.text,
+      _timeSignature,
+    );
+    final totalNotes = parsedPreview.fold<int>(
+      0,
+      (acc, m) => acc + m.notes.where((n) => !n.isRest).length,
+    );
 
     return Container(
       constraints: BoxConstraints(
@@ -402,7 +419,11 @@ class _SongDecomposerModalState extends State<SongDecomposerModal> {
                   color: palette.primaryAccent.withValues(alpha: 0.15),
                   shape: BoxShape.circle,
                 ),
-                child: Icon(Icons.auto_awesome, color: palette.primaryAccent, size: 22),
+                child: Icon(
+                  Icons.auto_awesome,
+                  color: palette.primaryAccent,
+                  size: 22,
+                ),
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -419,7 +440,10 @@ class _SongDecomposerModalState extends State<SongDecomposerModal> {
                     ),
                     Text(
                       "Crea o importa melodías y aísla pistas pedagógicas",
-                      style: TextStyle(color: palette.textMutedColor, fontSize: 11),
+                      style: TextStyle(
+                        color: palette.textMutedColor,
+                        fontSize: 11,
+                      ),
                     ),
                   ],
                 ),
@@ -449,7 +473,9 @@ class _SongDecomposerModalState extends State<SongDecomposerModal> {
                     child: Container(
                       padding: const EdgeInsets.symmetric(vertical: 8),
                       decoration: BoxDecoration(
-                        color: _selectedTab == 0 ? palette.primaryAccent : Colors.transparent,
+                        color: _selectedTab == 0
+                            ? palette.primaryAccent
+                            : Colors.transparent,
                         borderRadius: BorderRadius.circular(10),
                       ),
                       alignment: Alignment.center,
@@ -473,7 +499,9 @@ class _SongDecomposerModalState extends State<SongDecomposerModal> {
                     child: Container(
                       padding: const EdgeInsets.symmetric(vertical: 8),
                       decoration: BoxDecoration(
-                        color: _selectedTab == 1 ? palette.primaryAccent : Colors.transparent,
+                        color: _selectedTab == 1
+                            ? palette.primaryAccent
+                            : Colors.transparent,
                         borderRadius: BorderRadius.circular(10),
                       ),
                       alignment: Alignment.center,
@@ -497,7 +525,9 @@ class _SongDecomposerModalState extends State<SongDecomposerModal> {
                     child: Container(
                       padding: const EdgeInsets.symmetric(vertical: 8),
                       decoration: BoxDecoration(
-                        color: _selectedTab == 2 ? palette.primaryAccent : Colors.transparent,
+                        color: _selectedTab == 2
+                            ? palette.primaryAccent
+                            : Colors.transparent,
                         borderRadius: BorderRadius.circular(10),
                       ),
                       alignment: Alignment.center,
@@ -522,7 +552,9 @@ class _SongDecomposerModalState extends State<SongDecomposerModal> {
                     child: Container(
                       padding: const EdgeInsets.symmetric(vertical: 8),
                       decoration: BoxDecoration(
-                        color: _selectedTab == 3 ? palette.primaryAccent : Colors.transparent,
+                        color: _selectedTab == 3
+                            ? palette.primaryAccent
+                            : Colors.transparent,
                         borderRadius: BorderRadius.circular(10),
                       ),
                       alignment: Alignment.center,
@@ -549,12 +581,17 @@ class _SongDecomposerModalState extends State<SongDecomposerModal> {
             child: _selectedTab == 2
                 ? ScoreImportTabView(viewModel: widget.viewModel)
                 : _selectedTab == 3
-                    ? _buildMinusOneTab(palette, isDark)
-                    : SingleChildScrollView(
-                        child: _selectedTab == 0
-                            ? _buildEditorTab(palette, isDark, parsedPreview, totalNotes)
-                            : _buildTemplatesTab(palette, isDark),
-                      ),
+                ? _buildMinusOneTab(palette, isDark)
+                : SingleChildScrollView(
+                    child: _selectedTab == 0
+                        ? _buildEditorTab(
+                            palette,
+                            isDark,
+                            parsedPreview,
+                            totalNotes,
+                          )
+                        : _buildTemplatesTab(palette, isDark),
+                  ),
           ),
 
           if (_selectedTab == 0 || _selectedTab == 1) ...[
@@ -569,13 +606,18 @@ class _SongDecomposerModalState extends State<SongDecomposerModal> {
                 style: ElevatedButton.styleFrom(
                   backgroundColor: palette.primaryAccent,
                   foregroundColor: isDark ? Colors.black : Colors.white,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
                   elevation: 0,
                 ),
                 icon: const Icon(Icons.splitscreen_rounded),
                 label: Text(
                   "Descomponer y Cargar al Estudio (${parsedPreview.length} compases)",
-                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                  style: const TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 13,
+                  ),
                 ),
               ),
             ),
@@ -586,7 +628,7 @@ class _SongDecomposerModalState extends State<SongDecomposerModal> {
   }
 
   Widget _buildEditorTab(
-    dynamic palette,
+    TunnerThemePalette palette,
     bool isDark,
     List<MeasureEntity> parsedPreview,
     int totalNotes,
@@ -602,14 +644,20 @@ class _SongDecomposerModalState extends State<SongDecomposerModal> {
           decoration: BoxDecoration(
             color: palette.scaffoldBackground,
             borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: palette.primaryAccent.withValues(alpha: 0.35)),
+            border: Border.all(
+              color: palette.primaryAccent.withValues(alpha: 0.35),
+            ),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
                 children: [
-                  Icon(Icons.graphic_eq, size: 16, color: palette.primaryAccent),
+                  Icon(
+                    Icons.graphic_eq,
+                    size: 16,
+                    color: palette.primaryAccent,
+                  ),
                   const SizedBox(width: 6),
                   Expanded(
                     child: Text(
@@ -634,12 +682,18 @@ class _SongDecomposerModalState extends State<SongDecomposerModal> {
                     icon: const Icon(Icons.audio_file_outlined, size: 14),
                     label: const Text(
                       "Cargar Audio WAV / MIDI / XML...",
-                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold),
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
                     style: ElevatedButton.styleFrom(
                       backgroundColor: palette.primaryAccent,
                       foregroundColor: isDark ? Colors.black : Colors.white,
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 6,
+                      ),
                       minimumSize: Size.zero,
                       tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                       elevation: 0,
@@ -656,24 +710,39 @@ class _SongDecomposerModalState extends State<SongDecomposerModal> {
                         customBpm: active.score.baseBpm,
                       );
                     },
-                    icon: Icon(Icons.library_music_outlined, size: 14, color: palette.primaryAccent),
+                    icon: Icon(
+                      Icons.library_music_outlined,
+                      size: 14,
+                      color: palette.primaryAccent,
+                    ),
                     label: Text(
                       "Extraer de Obra Actual (${widget.viewModel.activePackage.title})",
                       style: TextStyle(fontSize: 11, color: palette.textColor),
                     ),
                     style: OutlinedButton.styleFrom(
                       side: BorderSide(color: palette.surfaceBorderColor),
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 6,
+                      ),
                       minimumSize: Size.zero,
                       tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                     ),
                   ),
-                  for (final entry in recordings.take(3).toList().asMap().entries)
+                  for (final entry
+                      in recordings.take(3).toList().asMap().entries)
                     ActionChip(
-                      avatar: Icon(Icons.mic, size: 13, color: palette.secondaryAccent),
+                      avatar: Icon(
+                        Icons.mic,
+                        size: 13,
+                        color: palette.secondaryAccent,
+                      ),
                       label: Text(
                         "Toma: ${entry.value.songTitle}",
-                        style: TextStyle(fontSize: 10.5, color: palette.textColor),
+                        style: TextStyle(
+                          fontSize: 10.5,
+                          color: palette.textColor,
+                        ),
                       ),
                       backgroundColor: palette.cardBackground,
                       side: BorderSide(color: palette.surfaceBorderColor),
@@ -686,7 +755,9 @@ class _SongDecomposerModalState extends State<SongDecomposerModal> {
                           entry.key,
                           recordings,
                         );
-                        final notation = _extractNotationFromPitchTrack(pitchTrack);
+                        final notation = _extractNotationFromPitchTrack(
+                          pitchTrack,
+                        );
                         setState(() {
                           _titleController.text = "${rec.songTitle} (Stems)";
                           _bpm = rec.bpm.clamp(40, 220);
@@ -695,22 +766,36 @@ class _SongDecomposerModalState extends State<SongDecomposerModal> {
                       },
                     ),
                   if (recordings.isEmpty)
-                    for (final take in widget.viewModel.multiTrackSession.takes.reversed.take(3))
+                    for (final take
+                        in widget.viewModel.multiTrackSession.takes.reversed
+                            .take(3))
                       ActionChip(
-                        avatar: Icon(Icons.mic, size: 13, color: palette.secondaryAccent),
+                        avatar: Icon(
+                          Icons.mic,
+                          size: 13,
+                          color: palette.secondaryAccent,
+                        ),
                         label: Text(
                           "Toma: ${take.name}",
-                          style: TextStyle(fontSize: 10.5, color: palette.textColor),
+                          style: TextStyle(
+                            fontSize: 10.5,
+                            color: palette.textColor,
+                          ),
                         ),
                         backgroundColor: palette.cardBackground,
                         side: BorderSide(color: palette.surfaceBorderColor),
                         visualDensity: VisualDensity.compact,
                         materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                         onPressed: () {
-                          final notation = _extractNotationFromPitchTrack(take.pitchTrack);
+                          final notation = _extractNotationFromPitchTrack(
+                            take.pitchTrack,
+                          );
                           setState(() {
                             _titleController.text = "${take.name} (Stems)";
-                            _bpm = widget.viewModel.multiTrackSession.bpm.clamp(40, 220);
+                            _bpm = widget.viewModel.multiTrackSession.bpm.clamp(
+                              40,
+                              220,
+                            );
                             _notationController.text = notation;
                           });
                         },
@@ -753,7 +838,10 @@ class _SongDecomposerModalState extends State<SongDecomposerModal> {
           children: [
             Expanded(
               child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 8,
+                ),
                 decoration: BoxDecoration(
                   color: palette.scaffoldBackground,
                   borderRadius: BorderRadius.circular(12),
@@ -765,8 +853,21 @@ class _SongDecomposerModalState extends State<SongDecomposerModal> {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Text("Tempo (BPM)", style: TextStyle(color: palette.textMutedColor, fontSize: 11)),
-                        Text("$_bpm BPM", style: TextStyle(color: palette.textColor, fontSize: 12, fontWeight: FontWeight.bold)),
+                        Text(
+                          "Tempo (BPM)",
+                          style: TextStyle(
+                            color: palette.textMutedColor,
+                            fontSize: 11,
+                          ),
+                        ),
+                        Text(
+                          "$_bpm BPM",
+                          style: TextStyle(
+                            color: palette.textColor,
+                            fontSize: 12,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
                       ],
                     ),
                     SliderTheme(
@@ -775,7 +876,9 @@ class _SongDecomposerModalState extends State<SongDecomposerModal> {
                         activeTrackColor: palette.primaryAccent,
                         thumbColor: palette.primaryAccent,
                         inactiveTrackColor: palette.surfaceBorderColor,
-                        thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 6),
+                        thumbShape: const RoundSliderThumbShape(
+                          enabledThumbRadius: 6,
+                        ),
                       ),
                       child: Slider(
                         value: _bpm.toDouble(),
@@ -792,7 +895,10 @@ class _SongDecomposerModalState extends State<SongDecomposerModal> {
             const SizedBox(width: 10),
             Expanded(
               child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 10,
+                ),
                 decoration: BoxDecoration(
                   color: palette.scaffoldBackground,
                   borderRadius: BorderRadius.circular(12),
@@ -801,34 +907,57 @@ class _SongDecomposerModalState extends State<SongDecomposerModal> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text("Métrica", style: TextStyle(color: palette.textMutedColor, fontSize: 11)),
+                    Text(
+                      "Métrica",
+                      style: TextStyle(
+                        color: palette.textMutedColor,
+                        fontSize: 11,
+                      ),
+                    ),
                     const SizedBox(height: 4),
                     DropdownButtonHideUnderline(
                       child: DropdownButton<TimeSignature>(
                         value: _timeSignature,
                         isDense: true,
                         dropdownColor: palette.cardBackground,
-                        icon: Icon(Icons.arrow_drop_down, color: palette.primaryAccent),
+                        icon: Icon(
+                          Icons.arrow_drop_down,
+                          color: palette.primaryAccent,
+                        ),
                         items: const [
                           DropdownMenuItem(
                             value: TimeSignature.commonTime44,
-                            child: Text("4/4 (Común)", style: TextStyle(fontSize: 12)),
+                            child: Text(
+                              "4/4 (Común)",
+                              style: TextStyle(fontSize: 12),
+                            ),
                           ),
                           DropdownMenuItem(
                             value: TimeSignature.waltzTime34,
-                            child: Text("3/4 (Vals)", style: TextStyle(fontSize: 12)),
+                            child: Text(
+                              "3/4 (Vals)",
+                              style: TextStyle(fontSize: 12),
+                            ),
                           ),
                           DropdownMenuItem(
                             value: TimeSignature(2, 4),
-                            child: Text("2/4 (Binario)", style: TextStyle(fontSize: 12)),
+                            child: Text(
+                              "2/4 (Binario)",
+                              style: TextStyle(fontSize: 12),
+                            ),
                           ),
                           DropdownMenuItem(
                             value: TimeSignature(6, 8),
-                            child: Text("6/8 (Compuesto)", style: TextStyle(fontSize: 12)),
+                            child: Text(
+                              "6/8 (Compuesto)",
+                              style: TextStyle(fontSize: 12),
+                            ),
                           ),
                         ],
                         onChanged: (newVal) {
-                          if (newVal != null) setState(() => _timeSignature = newVal);
+                          if (newVal != null) {
+                            setState(() => _timeSignature = newVal);
+                          }
                         },
                       ),
                     ),
@@ -843,7 +972,11 @@ class _SongDecomposerModalState extends State<SongDecomposerModal> {
         // Campo de Notación Textual
         Text(
           "Notación Melódica (Sintaxis Libre)",
-          style: TextStyle(color: palette.textColor, fontSize: 12, fontWeight: FontWeight.bold),
+          style: TextStyle(
+            color: palette.textColor,
+            fontSize: 12,
+            fontWeight: FontWeight.bold,
+          ),
         ),
         const SizedBox(height: 2),
         Text(
@@ -854,7 +987,11 @@ class _SongDecomposerModalState extends State<SongDecomposerModal> {
         TextField(
           controller: _notationController,
           maxLines: 2,
-          style: TextStyle(color: palette.textColor, fontSize: 12, fontFamily: 'monospace'),
+          style: TextStyle(
+            color: palette.textColor,
+            fontSize: 12,
+            fontFamily: 'monospace',
+          ),
           decoration: InputDecoration(
             filled: true,
             fillColor: palette.scaffoldBackground,
@@ -870,7 +1007,10 @@ class _SongDecomposerModalState extends State<SongDecomposerModal> {
               borderRadius: BorderRadius.circular(12),
               borderSide: BorderSide(color: palette.primaryAccent),
             ),
-            contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: 12,
+              vertical: 10,
+            ),
           ),
           onChanged: (_) => setState(() {}),
         ),
@@ -988,17 +1128,41 @@ class _SongDecomposerModalState extends State<SongDecomposerModal> {
         // Opciones de descomposición de capas (Stems)
         Text(
           "Capas a Generar en la Descomposición",
-          style: TextStyle(color: palette.textColor, fontSize: 12, fontWeight: FontWeight.bold),
+          style: TextStyle(
+            color: palette.textColor,
+            fontSize: 12,
+            fontWeight: FontWeight.bold,
+          ),
         ),
         const SizedBox(height: 6),
         Wrap(
           spacing: 8,
           runSpacing: 8,
           children: [
-            _buildLayerFilterChip("Voz / Lead", _includeLead, (v) => setState(() => _includeLead = v), palette),
-            _buildLayerFilterChip("Armonía / Piano", _includePiano, (v) => setState(() => _includePiano = v), palette),
-            _buildLayerFilterChip("Bajo / Cello", _includeBass, (v) => setState(() => _includeBass = v), palette),
-            _buildLayerFilterChip("Ritmo / Batería", _includeRhythm, (v) => setState(() => _includeRhythm = v), palette),
+            _buildLayerFilterChip(
+              "Voz / Lead",
+              _includeLead,
+              (v) => setState(() => _includeLead = v),
+              palette,
+            ),
+            _buildLayerFilterChip(
+              "Armonía / Piano",
+              _includePiano,
+              (v) => setState(() => _includePiano = v),
+              palette,
+            ),
+            _buildLayerFilterChip(
+              "Bajo / Cello",
+              _includeBass,
+              (v) => setState(() => _includeBass = v),
+              palette,
+            ),
+            _buildLayerFilterChip(
+              "Ritmo / Batería",
+              _includeRhythm,
+              (v) => setState(() => _includeRhythm = v),
+              palette,
+            ),
           ],
         ),
         const SizedBox(height: 8),
@@ -1009,8 +1173,15 @@ class _SongDecomposerModalState extends State<SongDecomposerModal> {
             if (_includeLead)
               ActionChip(
                 key: const Key('decomposer_audition_lead_btn'),
-                avatar: Icon(Icons.volume_up, size: 13, color: palette.primaryAccent),
-                label: Text("Escuchar Lead ($totalNotes notas)", style: TextStyle(fontSize: 10, color: palette.textColor)),
+                avatar: Icon(
+                  Icons.volume_up,
+                  size: 13,
+                  color: palette.primaryAccent,
+                ),
+                label: Text(
+                  "Escuchar Lead ($totalNotes notas)",
+                  style: TextStyle(fontSize: 10, color: palette.textColor),
+                ),
                 backgroundColor: palette.scaffoldBackground,
                 side: BorderSide(color: palette.surfaceBorderColor),
                 visualDensity: VisualDensity.compact,
@@ -1020,8 +1191,15 @@ class _SongDecomposerModalState extends State<SongDecomposerModal> {
             if (_includePiano)
               ActionChip(
                 key: const Key('decomposer_audition_harmony_btn'),
-                avatar: Icon(Icons.volume_up, size: 13, color: palette.primaryAccent),
-                label: Text("Escuchar Armonía", style: TextStyle(fontSize: 10, color: palette.textColor)),
+                avatar: Icon(
+                  Icons.volume_up,
+                  size: 13,
+                  color: palette.primaryAccent,
+                ),
+                label: Text(
+                  "Escuchar Armonía",
+                  style: TextStyle(fontSize: 10, color: palette.textColor),
+                ),
                 backgroundColor: palette.scaffoldBackground,
                 side: BorderSide(color: palette.surfaceBorderColor),
                 visualDensity: VisualDensity.compact,
@@ -1031,8 +1209,15 @@ class _SongDecomposerModalState extends State<SongDecomposerModal> {
             if (_includeBass)
               ActionChip(
                 key: const Key('decomposer_audition_bass_btn'),
-                avatar: Icon(Icons.volume_up, size: 13, color: palette.primaryAccent),
-                label: Text("Escuchar Bajo", style: TextStyle(fontSize: 10, color: palette.textColor)),
+                avatar: Icon(
+                  Icons.volume_up,
+                  size: 13,
+                  color: palette.primaryAccent,
+                ),
+                label: Text(
+                  "Escuchar Bajo",
+                  style: TextStyle(fontSize: 10, color: palette.textColor),
+                ),
                 backgroundColor: palette.scaffoldBackground,
                 side: BorderSide(color: palette.surfaceBorderColor),
                 visualDensity: VisualDensity.compact,
@@ -1042,8 +1227,15 @@ class _SongDecomposerModalState extends State<SongDecomposerModal> {
             if (_includeRhythm)
               ActionChip(
                 key: const Key('decomposer_audition_rhythm_btn'),
-                avatar: Icon(Icons.volume_up, size: 13, color: palette.primaryAccent),
-                label: Text("Escuchar Ritmo", style: TextStyle(fontSize: 10, color: palette.textColor)),
+                avatar: Icon(
+                  Icons.volume_up,
+                  size: 13,
+                  color: palette.primaryAccent,
+                ),
+                label: Text(
+                  "Escuchar Ritmo",
+                  style: TextStyle(fontSize: 10, color: palette.textColor),
+                ),
                 backgroundColor: palette.scaffoldBackground,
                 side: BorderSide(color: palette.surfaceBorderColor),
                 visualDensity: VisualDensity.compact,
@@ -1060,15 +1252,25 @@ class _SongDecomposerModalState extends State<SongDecomposerModal> {
           decoration: BoxDecoration(
             color: palette.primaryAccent.withValues(alpha: 0.08),
             borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: palette.primaryAccent.withValues(alpha: 0.25)),
+            border: Border.all(
+              color: palette.primaryAccent.withValues(alpha: 0.25),
+            ),
           ),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceAround,
             children: [
               _buildStatMetric("Compases", "${parsedPreview.length}", palette),
               _buildStatMetric("Notas Melódicas", "$totalNotes", palette),
-              _buildStatMetric("Capas Activas", "${[_includeLead, _includePiano, _includeBass, _includeRhythm].where((b) => b).length}", palette),
-              _buildStatMetric("Ticks/Compás", "${_timeSignature.totalTicks}", palette),
+              _buildStatMetric(
+                "Capas Activas",
+                "${[_includeLead, _includePiano, _includeBass, _includeRhythm].where((b) => b).length}",
+                palette,
+              ),
+              _buildStatMetric(
+                "Ticks/Compás",
+                "${_timeSignature.totalTicks}",
+                palette,
+              ),
             ],
           ),
         ),
@@ -1076,7 +1278,7 @@ class _SongDecomposerModalState extends State<SongDecomposerModal> {
     );
   }
 
-  Widget _buildTemplatesTab(dynamic palette, bool isDark) {
+  Widget _buildTemplatesTab(TunnerThemePalette palette, bool isDark) {
     final templates = SongDecomposerService.getDecompositionTemplates();
 
     return Column(
@@ -1100,7 +1302,10 @@ class _SongDecomposerModalState extends State<SongDecomposerModal> {
               onTap: () => _applyTemplate(tpl),
               borderRadius: BorderRadius.circular(12),
               child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 12,
+                ),
                 child: Row(
                   children: [
                     Container(
@@ -1109,7 +1314,11 @@ class _SongDecomposerModalState extends State<SongDecomposerModal> {
                         color: palette.primaryAccent.withValues(alpha: 0.15),
                         borderRadius: BorderRadius.circular(10),
                       ),
-                      child: Icon(Icons.music_note, color: palette.primaryAccent, size: 20),
+                      child: Icon(
+                        Icons.music_note,
+                        color: palette.primaryAccent,
+                        size: 20,
+                      ),
                     ),
                     const SizedBox(width: 12),
                     Expanded(
@@ -1126,7 +1335,10 @@ class _SongDecomposerModalState extends State<SongDecomposerModal> {
                           ),
                           Text(
                             "${tpl.composer} • ${tpl.bpm} BPM • ${tpl.timeSignature.numerator}/${tpl.timeSignature.denominator}",
-                            style: TextStyle(color: palette.textMutedColor, fontSize: 11),
+                            style: TextStyle(
+                              color: palette.textMutedColor,
+                              fontSize: 11,
+                            ),
                           ),
                         ],
                       ),
@@ -1136,12 +1348,21 @@ class _SongDecomposerModalState extends State<SongDecomposerModal> {
                       style: ElevatedButton.styleFrom(
                         backgroundColor: palette.primaryAccent,
                         foregroundColor: isDark ? Colors.black : Colors.white,
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 6,
+                        ),
                         minimumSize: Size.zero,
                         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                         elevation: 0,
                       ),
-                      child: const Text("Cargar", style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
+                      child: const Text(
+                        "Cargar",
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
                     ),
                   ],
                 ),
@@ -1153,7 +1374,7 @@ class _SongDecomposerModalState extends State<SongDecomposerModal> {
     );
   }
 
-  Widget _buildQuickNoteKeypad(dynamic palette) {
+  Widget _buildQuickNoteKeypad(TunnerThemePalette palette) {
     final notes = ['Do', 'Re', 'Mi', 'Fa', 'Sol', 'La', 'Si', 'R'];
 
     return Container(
@@ -1170,7 +1391,10 @@ class _SongDecomposerModalState extends State<SongDecomposerModal> {
           Row(
             children: [
               // Octava (rango completo 0..8)
-              Text("Octava:", style: TextStyle(color: palette.textMutedColor, fontSize: 11)),
+              Text(
+                "Octava:",
+                style: TextStyle(color: palette.textMutedColor, fontSize: 11),
+              ),
               const SizedBox(width: 4),
               Expanded(
                 child: SingleChildScrollView(
@@ -1181,12 +1405,17 @@ class _SongDecomposerModalState extends State<SongDecomposerModal> {
                         Padding(
                           padding: const EdgeInsets.only(right: 4),
                           child: ChoiceChip(
-                            label: Text("$oct", style: const TextStyle(fontSize: 10)),
+                            label: Text(
+                              "$oct",
+                              style: const TextStyle(fontSize: 10),
+                            ),
                             selected: _selectedOctave == oct,
-                            onSelected: (_) => setState(() => _selectedOctave = oct),
+                            onSelected: (_) =>
+                                setState(() => _selectedOctave = oct),
                             selectedColor: palette.primaryAccent,
                             visualDensity: VisualDensity.compact,
-                            materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            materialTapTargetSize:
+                                MaterialTapTargetSize.shrinkWrap,
                           ),
                         ),
                     ],
@@ -1199,9 +1428,13 @@ class _SongDecomposerModalState extends State<SongDecomposerModal> {
                 Padding(
                   padding: const EdgeInsets.only(left: 4),
                   child: ChoiceChip(
-                    label: Text(acc.isEmpty ? "Natural" : acc, style: const TextStyle(fontSize: 10)),
+                    label: Text(
+                      acc.isEmpty ? "Natural" : acc,
+                      style: const TextStyle(fontSize: 10),
+                    ),
                     selected: _selectedAccidental == acc,
-                    onSelected: (_) => setState(() => _selectedAccidental = acc),
+                    onSelected: (_) =>
+                        setState(() => _selectedAccidental = acc),
                     selectedColor: palette.primaryAccent,
                     visualDensity: VisualDensity.compact,
                     materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
@@ -1214,7 +1447,10 @@ class _SongDecomposerModalState extends State<SongDecomposerModal> {
           // Duraciones (Figuras)
           Row(
             children: [
-              Text("Figura:", style: TextStyle(color: palette.textMutedColor, fontSize: 11)),
+              Text(
+                "Figura:",
+                style: TextStyle(color: palette.textMutedColor, fontSize: 11),
+              ),
               const SizedBox(width: 4),
               _buildDurationChip("Negra (1/4)", 4, palette),
               const SizedBox(width: 4),
@@ -1240,7 +1476,10 @@ class _SongDecomposerModalState extends State<SongDecomposerModal> {
                         ? palette.surfaceBorderColor
                         : palette.cardBackground,
                     foregroundColor: palette.textColor,
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 8,
+                    ),
                     minimumSize: Size.zero,
                     tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                     elevation: 0,
@@ -1251,7 +1490,9 @@ class _SongDecomposerModalState extends State<SongDecomposerModal> {
                     style: TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.bold,
-                      color: n == 'R' ? palette.textMutedColor : palette.textColor,
+                      color: n == 'R'
+                          ? palette.textMutedColor
+                          : palette.textColor,
                     ),
                   ),
                 ),
@@ -1262,7 +1503,10 @@ class _SongDecomposerModalState extends State<SongDecomposerModal> {
                 style: ElevatedButton.styleFrom(
                   backgroundColor: palette.cardBackground,
                   foregroundColor: palette.primaryAccent,
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 8,
+                  ),
                   minimumSize: Size.zero,
                   tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                   side: BorderSide(color: palette.surfaceBorderColor),
@@ -1270,7 +1514,11 @@ class _SongDecomposerModalState extends State<SongDecomposerModal> {
                 ),
               ),
               IconButton(
-                icon: Icon(Icons.backspace_outlined, size: 16, color: palette.textMutedColor),
+                icon: Icon(
+                  Icons.backspace_outlined,
+                  size: 16,
+                  color: palette.textMutedColor,
+                ),
                 onPressed: _backspaceNote,
                 visualDensity: VisualDensity.compact,
                 padding: EdgeInsets.zero,
@@ -1283,7 +1531,11 @@ class _SongDecomposerModalState extends State<SongDecomposerModal> {
     );
   }
 
-  Widget _buildDurationChip(String label, int ticks, dynamic palette) {
+  Widget _buildDurationChip(
+    String label,
+    int ticks,
+    TunnerThemePalette palette,
+  ) {
     return ChoiceChip(
       label: Text(label, style: const TextStyle(fontSize: 10)),
       selected: _selectedDuration == ticks,
@@ -1294,7 +1546,12 @@ class _SongDecomposerModalState extends State<SongDecomposerModal> {
     );
   }
 
-  Widget _buildLayerFilterChip(String label, bool value, ValueChanged<bool> onChanged, dynamic palette) {
+  Widget _buildLayerFilterChip(
+    String label,
+    bool value,
+    ValueChanged<bool> onChanged,
+    TunnerThemePalette palette,
+  ) {
     return FilterChip(
       label: Text(label, style: const TextStyle(fontSize: 11)),
       selected: value,
@@ -1305,17 +1562,33 @@ class _SongDecomposerModalState extends State<SongDecomposerModal> {
       materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(8),
-        side: BorderSide(color: value ? palette.primaryAccent : palette.surfaceBorderColor),
+        side: BorderSide(
+          color: value ? palette.primaryAccent : palette.surfaceBorderColor,
+        ),
       ),
     );
   }
 
-  Widget _buildStatMetric(String label, String value, dynamic palette) {
+  Widget _buildStatMetric(
+    String label,
+    String value,
+    TunnerThemePalette palette,
+  ) {
     return Column(
       children: [
-        Text(value, style: TextStyle(color: palette.primaryAccent, fontSize: 14, fontWeight: FontWeight.bold)),
+        Text(
+          value,
+          style: TextStyle(
+            color: palette.primaryAccent,
+            fontSize: 14,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
         const SizedBox(height: 2),
-        Text(label, style: TextStyle(color: palette.textMutedColor, fontSize: 10)),
+        Text(
+          label,
+          style: TextStyle(color: palette.textMutedColor, fontSize: 10),
+        ),
       ],
     );
   }
@@ -1324,19 +1597,25 @@ class _SongDecomposerModalState extends State<SongDecomposerModal> {
     required TextEditingController controller,
     required String label,
     required String hint,
-    required dynamic palette,
+    required TunnerThemePalette palette,
   }) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label, style: TextStyle(color: palette.textMutedColor, fontSize: 11)),
+        Text(
+          label,
+          style: TextStyle(color: palette.textMutedColor, fontSize: 11),
+        ),
         const SizedBox(height: 4),
         TextField(
           controller: controller,
           style: TextStyle(color: palette.textColor, fontSize: 12),
           decoration: InputDecoration(
             hintText: hint,
-            hintStyle: TextStyle(color: palette.textMutedColor.withValues(alpha: 0.6), fontSize: 12),
+            hintStyle: TextStyle(
+              color: palette.textMutedColor.withValues(alpha: 0.6),
+              fontSize: 12,
+            ),
             filled: true,
             fillColor: palette.scaffoldBackground,
             border: OutlineInputBorder(
@@ -1351,14 +1630,17 @@ class _SongDecomposerModalState extends State<SongDecomposerModal> {
               borderRadius: BorderRadius.circular(10),
               borderSide: BorderSide(color: palette.primaryAccent),
             ),
-            contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: 10,
+              vertical: 8,
+            ),
           ),
         ),
       ],
     );
   }
 
-  Widget _buildMinusOneTab(dynamic palette, bool isDark) {
+  Widget _buildMinusOneTab(TunnerThemePalette palette, bool isDark) {
     return AnimatedBuilder(
       animation: widget.viewModel,
       builder: (context, _) {
@@ -1366,7 +1648,8 @@ class _SongDecomposerModalState extends State<SongDecomposerModal> {
         final package = vm.activePackage;
         final isMinusOne = vm.isMinusOneActive;
         final session = vm.activeMinusOneSession;
-        final userTrackId = vm.minusOneUserTrackId ??
+        final userTrackId =
+            vm.minusOneUserTrackId ??
             (package.tracks.isNotEmpty ? package.tracks.first.id : '');
         final guideVolume = session?.guideTrackVolume ?? 0.0;
         final isPlaying = vm.isMetronomePlaying;
@@ -1428,7 +1711,10 @@ class _SongDecomposerModalState extends State<SongDecomposerModal> {
 
               // Switch maestro Minus-One
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 8,
+                ),
                 decoration: BoxDecoration(
                   color: palette.scaffoldBackground,
                   borderRadius: BorderRadius.circular(12),
@@ -1453,9 +1739,13 @@ class _SongDecomposerModalState extends State<SongDecomposerModal> {
                           ),
                         ),
                         Text(
-                          isMinusOne ? "Pista de instrumento silenciada" : "Todas las pistas audibles",
+                          isMinusOne
+                              ? "Pista de instrumento silenciada"
+                              : "Todas las pistas audibles",
                           style: TextStyle(
-                            color: isMinusOne ? palette.primaryAccent : palette.textMutedColor,
+                            color: isMinusOne
+                                ? palette.primaryAccent
+                                : palette.textMutedColor,
                             fontSize: 11,
                           ),
                         ),
@@ -1506,7 +1796,9 @@ class _SongDecomposerModalState extends State<SongDecomposerModal> {
                             ? (isDark ? Colors.black : Colors.white)
                             : palette.textColor,
                         fontSize: 11,
-                        fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+                        fontWeight: isSelected
+                            ? FontWeight.bold
+                            : FontWeight.normal,
                       ),
                       onSelected: (_) {
                         vm.setMinusOneUserTrack(track.id);
@@ -1530,10 +1822,7 @@ class _SongDecomposerModalState extends State<SongDecomposerModal> {
                 guideVolume <= 0.0
                     ? "Silencio total (0%): práctica como solista puro."
                     : "Pista atenuada (${(guideVolume * 100).toInt()}%): sirve como referencia auditiva.",
-                style: TextStyle(
-                  color: palette.textMutedColor,
-                  fontSize: 10,
-                ),
+                style: TextStyle(color: palette.textMutedColor, fontSize: 10),
               ),
               Slider(
                 key: const Key('minus_one_guide_volume_slider'),
@@ -1573,9 +1862,14 @@ class _SongDecomposerModalState extends State<SongDecomposerModal> {
                             ),
                           ),
                           Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 2,
+                            ),
                             decoration: BoxDecoration(
-                              color: palette.primaryAccent.withValues(alpha: 0.2),
+                              color: palette.primaryAccent.withValues(
+                                alpha: 0.2,
+                              ),
                               borderRadius: BorderRadius.circular(6),
                             ),
                             child: Text(
@@ -1636,14 +1930,25 @@ class _SongDecomposerModalState extends State<SongDecomposerModal> {
                     vm.toggleMetronome();
                   },
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: isPlaying ? Colors.redAccent : palette.primaryAccent,
+                    backgroundColor: isPlaying
+                        ? Colors.redAccent
+                        : palette.primaryAccent,
                     foregroundColor: isDark ? Colors.black : Colors.white,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
                   ),
-                  icon: Icon(isPlaying ? Icons.stop_rounded : Icons.play_arrow_rounded),
+                  icon: Icon(
+                    isPlaying ? Icons.stop_rounded : Icons.play_arrow_rounded,
+                  ),
                   label: Text(
-                    isPlaying ? "Detener Práctica" : "Iniciar Práctica Minus-One",
-                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                    isPlaying
+                        ? "Detener Práctica"
+                        : "Iniciar Práctica Minus-One",
+                    style: const TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 13,
+                    ),
                   ),
                 ),
               ),
@@ -1655,7 +1960,11 @@ class _SongDecomposerModalState extends State<SongDecomposerModal> {
     );
   }
 
-  Widget _buildMinusOneMetric(String label, String value, dynamic palette) {
+  Widget _buildMinusOneMetric(
+    String label,
+    String value,
+    TunnerThemePalette palette,
+  ) {
     return Column(
       children: [
         Text(
@@ -1669,10 +1978,7 @@ class _SongDecomposerModalState extends State<SongDecomposerModal> {
         const SizedBox(height: 2),
         Text(
           label,
-          style: TextStyle(
-            color: palette.textMutedColor,
-            fontSize: 10,
-          ),
+          style: TextStyle(color: palette.textMutedColor, fontSize: 10),
         ),
       ],
     );

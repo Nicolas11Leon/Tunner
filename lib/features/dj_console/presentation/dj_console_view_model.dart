@@ -51,7 +51,8 @@ class DjConsoleViewModel extends ChangeNotifier {
   final IPlatformFileGateway _fileGateway;
   final IDjConsoleBlueprintStorageService _blueprintStorageService;
 
-  IDjConsoleBlueprintStorageService get blueprintStorageService => _blueprintStorageService;
+  IDjConsoleBlueprintStorageService get blueprintStorageService =>
+      _blueprintStorageService;
   late final DjGamepadInputService _inputService;
 
   Timer? _playbackTicker;
@@ -65,14 +66,18 @@ class DjConsoleViewModel extends ChangeNotifier {
   Uint8List? _lastRecordedWavBytes;
 
   /// Telemetría dedicada de alta frecuencia (30 Hz) para medidores VU y fase de beat.
-  final ValueNotifier<({double vuA, double vuB, double phaseA, double phaseB})> _telemetryNotifier =
-      ValueNotifier<({double vuA, double vuB, double phaseA, double phaseB})>(
-    (vuA: 0.0, vuB: 0.0, phaseA: 0.0, phaseB: 0.0),
-  );
+  final ValueNotifier<({double vuA, double vuB, double phaseA, double phaseB})>
+  _telemetryNotifier =
+      ValueNotifier<({double vuA, double vuB, double phaseA, double phaseB})>((
+        vuA: 0.0,
+        vuB: 0.0,
+        phaseA: 0.0,
+        phaseB: 0.0,
+      ));
 
   /// Notificador reactivo de telemetría (VU RMS y fase normalizada de pulso [0.0, 1.0)) actualizado a 30 Hz.
-  ValueNotifier<({double vuA, double vuB, double phaseA, double phaseB})> get telemetryNotifier =>
-      _telemetryNotifier;
+  ValueNotifier<({double vuA, double vuB, double phaseA, double phaseB})>
+  get telemetryNotifier => _telemetryNotifier;
 
   // Hardware Skins & Gamepad Mapping
   DjHardwareSkinEntity _activeSkin = DjHardwareCatalog.ddjFlx4();
@@ -107,15 +112,21 @@ class DjConsoleViewModel extends ChangeNotifier {
     StudioFileSystemRepository? fileSystemRepository,
     IPlatformFileGateway? fileGateway,
     IDjConsoleBlueprintStorageService? blueprintStorageService,
-  })  : _orchestrator = orchestrator ?? DjPerformanceOrchestrator(),
-        _persistenceService = persistenceService ?? const NoOpDjKeymapPersistenceService(),
-        _audioProcessor = audioProcessor ?? DjAudioProcessor(),
-        _deckAudioPlayer = deckAudioPlayer ?? MemoryDjDeckAudioPlayer(),
-        _audioSynthesizer = audioSynthesizer ?? const NoOpAudioSynthesizerService(),
-        _fileSystemRepository = fileSystemRepository ?? const NoOpStudioFileSystemRepository(),
-        _fileGateway = fileGateway ?? const NoOpPlatformFileGateway(),
-        _blueprintStorageService = blueprintStorageService ?? const _FallbackDjConsoleBlueprintStorageService() {
-    _inputService = inputService ??
+  }) : _orchestrator = orchestrator ?? DjPerformanceOrchestrator(),
+       _persistenceService =
+           persistenceService ?? const NoOpDjKeymapPersistenceService(),
+       _audioProcessor = audioProcessor ?? DjAudioProcessor(),
+       _deckAudioPlayer = deckAudioPlayer ?? MemoryDjDeckAudioPlayer(),
+       _audioSynthesizer =
+           audioSynthesizer ?? const NoOpAudioSynthesizerService(),
+       _fileSystemRepository =
+           fileSystemRepository ?? const NoOpStudioFileSystemRepository(),
+       _fileGateway = fileGateway ?? const NoOpPlatformFileGateway(),
+       _blueprintStorageService =
+           blueprintStorageService ??
+           const _FallbackDjConsoleBlueprintStorageService() {
+    _inputService =
+        inputService ??
         DjGamepadInputService(
           profile: DjControllerProfileEntity.defaultUnified(),
         );
@@ -128,7 +139,7 @@ class DjConsoleViewModel extends ChangeNotifier {
       _handleCapturedInput(inputToken);
     };
 
-    _initPersistenceAndKeyHandler();
+    unawaited(_initPersistenceAndKeyHandler());
     _initAudioEngine();
   }
 
@@ -166,15 +177,15 @@ class DjConsoleViewModel extends ChangeNotifier {
   IPlatformFileGateway get fileGateway => _fileGateway;
 
   void _initAudioEngine() {
-    _deckAudioPlayer.loadDeckTrack('A');
-    _deckAudioPlayer.loadDeckTrack('B');
+    unawaited(_deckAudioPlayer.loadDeckTrack('A'));
+    unawaited(_deckAudioPlayer.loadDeckTrack('B'));
     _syncAudioVolumes();
   }
 
   void _syncAudioVolumes() {
     final gains = _orchestrator.getEffectiveGains();
-    _deckAudioPlayer.setDeckVolume('A', gains.effectiveGainA);
-    _deckAudioPlayer.setDeckVolume('B', gains.effectiveGainB);
+    unawaited(_deckAudioPlayer.setDeckVolume('A', gains.effectiveGainA));
+    unawaited(_deckAudioPlayer.setDeckVolume('B', gains.effectiveGainB));
   }
 
   DjPerformanceOrchestrator get orchestrator => _orchestrator;
@@ -212,7 +223,8 @@ class DjConsoleViewModel extends ChangeNotifier {
     final sampleRate = _audioProcessor.sampleRate;
     final sliceLen = (sampleRate * 0.033).round();
     final maxStart = math.max(1, samples.length - sliceLen);
-    final start = ((deck.currentPositionMs / 1000.0) * sampleRate).round() % maxStart;
+    final start =
+        ((deck.currentPositionMs / 1000.0) * sampleRate).round() % maxStart;
 
     double sumSq = 0.0;
     int count = 0;
@@ -226,12 +238,15 @@ class DjConsoleViewModel extends ChangeNotifier {
     final isAllKilled = deck.isKillLow && deck.isKillMid && deck.isKillHigh;
     final effectiveLevel = isAllKilled
         ? 0.0
-        : (rms * deck.volume * (deck.gainLow * 0.4 + deck.gainMid * 0.4 + deck.gainHigh * 0.2));
+        : (rms *
+              deck.volume *
+              (deck.gainLow * 0.4 + deck.gainMid * 0.4 + deck.gainHigh * 0.2));
     return (effectiveLevel * 1.8).clamp(0.0, 1.2);
   }
 
   // Hardware skins & Pro Workstation getters
-  DjHardwareSkinEntity get activeSkin => _activeSkin.withActiveActions(activeLitActions);
+  DjHardwareSkinEntity get activeSkin =>
+      _activeSkin.withActiveActions(activeLitActions);
   bool get isHardwareViewActive => _isHardwareViewActive;
   bool get isProWorkstationActive => _isProWorkstationActive;
   bool get showKeyBadges => _showKeyBadges;
@@ -242,7 +257,8 @@ class DjConsoleViewModel extends ChangeNotifier {
   DjSamplerBankEntity get sampler => _orchestrator.sampler;
   DjSmartAutomixEngine get automix => _orchestrator.automix;
   DjCueMonitorEntity get cueMonitor => _orchestrator.cueMonitor;
-  CamelotCompatibility get harmonicCompatibility => _orchestrator.harmonicCompatibility;
+  CamelotCompatibility get harmonicCompatibility =>
+      _orchestrator.harmonicCompatibility;
   List<SpectralWaveformBucket> get waveformA => _waveformA;
   List<SpectralWaveformBucket> get waveformB => _waveformB;
   Float32List? get lastSamplerBuffer => _lastSamplerBuffer;
@@ -266,16 +282,18 @@ class DjConsoleViewModel extends ChangeNotifier {
     if (fxA.filterPosition.abs() > 0.05) lit.add(DjAction.deckAFilterReset);
     if (fxB.filterPosition.abs() > 0.05) lit.add(DjAction.deckBFilterReset);
 
-    _collectHotCueLitActions(
-      deckA.hotCues,
-      const [DjAction.deckAHotCue1, DjAction.deckAHotCue2, DjAction.deckAHotCue3, DjAction.deckAHotCue4],
-      lit,
-    );
-    _collectHotCueLitActions(
-      deckB.hotCues,
-      const [DjAction.deckBHotCue1, DjAction.deckBHotCue2, DjAction.deckBHotCue3, DjAction.deckBHotCue4],
-      lit,
-    );
+    _collectHotCueLitActions(deckA.hotCues, const [
+      DjAction.deckAHotCue1,
+      DjAction.deckAHotCue2,
+      DjAction.deckAHotCue3,
+      DjAction.deckAHotCue4,
+    ], lit);
+    _collectHotCueLitActions(deckB.hotCues, const [
+      DjAction.deckBHotCue1,
+      DjAction.deckBHotCue2,
+      DjAction.deckBHotCue3,
+      DjAction.deckBHotCue4,
+    ], lit);
 
     // Momentary action pulse (e.g. CUE hit, pad hit)
     if (_momentaryLitAction != null) {
@@ -291,9 +309,15 @@ class DjConsoleViewModel extends ChangeNotifier {
     Set<DjAction> lit,
   ) {
     if (hotCues[0] != null || hotCues[1] != null) lit.add(actions[0]);
-    if (hotCues[2] != null || (hotCues[1] != null && hotCues[0] != null)) lit.add(actions[1]);
-    if (hotCues[3] != null || (hotCues[2] != null && hotCues[0] != null)) lit.add(actions[2]);
-    if (hotCues[4] != null || (hotCues[3] != null && hotCues[0] != null)) lit.add(actions[3]);
+    if (hotCues[2] != null || (hotCues[1] != null && hotCues[0] != null)) {
+      lit.add(actions[1]);
+    }
+    if (hotCues[3] != null || (hotCues[2] != null && hotCues[0] != null)) {
+      lit.add(actions[2]);
+    }
+    if (hotCues[4] != null || (hotCues[3] != null && hotCues[0] != null)) {
+      lit.add(actions[3]);
+    }
   }
 
   void _triggerMomentaryPulse(DjAction action) {
@@ -323,7 +347,12 @@ class DjConsoleViewModel extends ChangeNotifier {
         _rotationAngleA += (deckA.effectiveBpm / 60.0) * 0.15;
         _orchestrator.advanceDeckPlayback('A', 33);
         if (deckA.isLoopActive && deckA.currentPositionMs < prevPos) {
-          _deckAudioPlayer.seekDeck('A', Duration(milliseconds: deckA.loopStartMs));
+          unawaited(
+            _deckAudioPlayer.seekDeck(
+              'A',
+              Duration(milliseconds: deckA.loopStartMs),
+            ),
+          );
         }
         changed = true;
       }
@@ -332,7 +361,12 @@ class DjConsoleViewModel extends ChangeNotifier {
         _rotationAngleB += (deckB.effectiveBpm / 60.0) * 0.15;
         _orchestrator.advanceDeckPlayback('B', 33);
         if (deckB.isLoopActive && deckB.currentPositionMs < prevPos) {
-          _deckAudioPlayer.seekDeck('B', Duration(milliseconds: deckB.loopStartMs));
+          unawaited(
+            _deckAudioPlayer.seekDeck(
+              'B',
+              Duration(milliseconds: deckB.loopStartMs),
+            ),
+          );
         }
         changed = true;
       }
@@ -357,8 +391,13 @@ class DjConsoleViewModel extends ChangeNotifier {
           );
           final maxStart = math.max(1, samples.length - sliceLength);
           final startSample =
-              ((deckA.currentPositionMs / 1000.0) * sampleRate).round() % maxStart;
-          for (int s = 0; s < sliceLength && (startSample + s) < samples.length; s++) {
+              ((deckA.currentPositionMs / 1000.0) * sampleRate).round() %
+              maxStart;
+          for (
+            int s = 0;
+            s < sliceLength && (startSample + s) < samples.length;
+            s++
+          ) {
             sliceA[s] = samples[startSample + s];
           }
         }
@@ -371,8 +410,13 @@ class DjConsoleViewModel extends ChangeNotifier {
           );
           final maxStart = math.max(1, samples.length - sliceLength);
           final startSample =
-              ((deckB.currentPositionMs / 1000.0) * sampleRate).round() % maxStart;
-          for (int s = 0; s < sliceLength && (startSample + s) < samples.length; s++) {
+              ((deckB.currentPositionMs / 1000.0) * sampleRate).round() %
+              maxStart;
+          for (
+            int s = 0;
+            s < sliceLength && (startSample + s) < samples.length;
+            s++
+          ) {
             sliceB[s] = samples[startSample + s];
           }
         }
@@ -393,16 +437,25 @@ class DjConsoleViewModel extends ChangeNotifier {
           filterA: fxA.filterPosition,
           filterB: fxB.filterPosition,
           delayActiveA: fxA.isDelayActive,
-          delaySamplesA: fxA.calculateDelaySamples(bpm: deckA.effectiveBpm, sampleRate: sampleRate),
+          delaySamplesA: fxA.calculateDelaySamples(
+            bpm: deckA.effectiveBpm,
+            sampleRate: sampleRate,
+          ),
           delayFeedbackA: fxA.delayFeedback,
           delayDryWetA: fxA.delayDryWet,
           delayActiveB: fxB.isDelayActive,
-          delaySamplesB: fxB.calculateDelaySamples(bpm: deckB.effectiveBpm, sampleRate: sampleRate),
+          delaySamplesB: fxB.calculateDelaySamples(
+            bpm: deckB.effectiveBpm,
+            sampleRate: sampleRate,
+          ),
           delayFeedbackB: fxB.delayFeedback,
           delayDryWetB: fxB.delayDryWet,
         );
 
-        _orchestrator.appendRecordingChunk(mixedChunk, DateTime.now().millisecondsSinceEpoch);
+        _orchestrator.appendRecordingChunk(
+          mixedChunk,
+          DateTime.now().millisecondsSinceEpoch,
+        );
         changed = true;
       }
 
@@ -435,7 +488,7 @@ class DjConsoleViewModel extends ChangeNotifier {
 
   void setKeymapProfile(DjKeymapProfileEntity profile) {
     _orchestrator.setKeymapProfile(profile);
-    _persistenceService.saveProfile(profile);
+    unawaited(_persistenceService.saveProfile(profile));
     if (!_isDisposed) notifyListeners();
   }
 
@@ -464,7 +517,8 @@ class DjConsoleViewModel extends ChangeNotifier {
       return true;
     }
 
-    final action = _orchestrator.keymapProfile.resolveAction(keyLabel) ??
+    final action =
+        _orchestrator.keymapProfile.resolveAction(keyLabel) ??
         _orchestrator.keymapProfile.keyBindings[keyLabel];
     if (action != null) {
       executeAction(action);
@@ -527,7 +581,7 @@ class DjConsoleViewModel extends ChangeNotifier {
     final id = _normalizeDeckId(deckId);
     final deck = id == 'A' ? deckA : deckB;
     final rate = deck.effectivePlaybackRate.clamp(0.5, 2.0);
-    _deckAudioPlayer.setDeckPlaybackRate(id, rate);
+    unawaited(_deckAudioPlayer.setDeckPlaybackRate(id, rate));
   }
 
   void setTrim(String deckId, double trim) {
@@ -542,7 +596,12 @@ class DjConsoleViewModel extends ChangeNotifier {
     _orchestrator.toggleLoop(deckId);
     final deck = deckId == 'A' ? deckA : deckB;
     if (wasActive && !deck.isLoopActive && deck.isSlipModeActive) {
-      _deckAudioPlayer.seekDeck(deckId, Duration(milliseconds: deck.currentPositionMs));
+      unawaited(
+        _deckAudioPlayer.seekDeck(
+          deckId,
+          Duration(milliseconds: deck.currentPositionMs),
+        ),
+      );
     }
     if (!_isDisposed) notifyListeners();
   }
@@ -565,7 +624,12 @@ class DjConsoleViewModel extends ChangeNotifier {
   void beatJump(String deckId, double beats) {
     _orchestrator.beatJump(deckId, beats);
     final deck = deckId == 'A' ? deckA : deckB;
-    _deckAudioPlayer.seekDeck(deckId, Duration(milliseconds: deck.currentPositionMs));
+    unawaited(
+      _deckAudioPlayer.seekDeck(
+        deckId,
+        Duration(milliseconds: deck.currentPositionMs),
+      ),
+    );
     if (!_isDisposed) notifyListeners();
   }
 
@@ -588,7 +652,12 @@ class DjConsoleViewModel extends ChangeNotifier {
       audioSamples,
       sampleRate: sampleRate,
     );
-    _audioSynthesizer.playPcmWav(wavBytes, volume: _orchestrator.sampler.masterVolume);
+    unawaited(
+      _audioSynthesizer.playPcmWav(
+        wavBytes,
+        volume: _orchestrator.sampler.masterVolume,
+      ),
+    );
     if (!_isDisposed) notifyListeners();
   }
 
@@ -602,7 +671,7 @@ class DjConsoleViewModel extends ChangeNotifier {
       buffer,
       sampleRate: _audioProcessor.sampleRate,
     );
-    _audioSynthesizer.playPcmWav(wavBytes, volume: 0.85);
+    unawaited(_audioSynthesizer.playPcmWav(wavBytes, volume: 0.85));
   }
 
   void startSmartAutomix(AutomixDirection dir, {int durationBars = 8}) {
@@ -752,7 +821,7 @@ class DjConsoleViewModel extends ChangeNotifier {
   void bindInputToZone(String inputToken, DjSkinZoneEntity zone) {
     _inputService.bindInput(inputToken, zone.action);
     // Also bind in traditional keymap if applicable
-    bindKey(inputToken, zone.action);
+    unawaited(bindKey(inputToken, zone.action));
     if (!_isDisposed) notifyListeners();
   }
 
@@ -766,38 +835,70 @@ class DjConsoleViewModel extends ChangeNotifier {
     _orchestrator.executeAction(action);
     if (action == DjAction.deckAPlayPause) {
       if (deckA.isPlaying) {
-        _deckAudioPlayer.playDeck('A');
+        unawaited(_deckAudioPlayer.playDeck('A'));
       } else {
-        _deckAudioPlayer.pauseDeck('A');
+        unawaited(_deckAudioPlayer.pauseDeck('A'));
       }
     } else if (action == DjAction.deckBPlayPause) {
       if (deckB.isPlaying) {
-        _deckAudioPlayer.playDeck('B');
+        unawaited(_deckAudioPlayer.playDeck('B'));
       } else {
-        _deckAudioPlayer.pauseDeck('B');
+        unawaited(_deckAudioPlayer.pauseDeck('B'));
       }
     } else if (action == DjAction.deckACue) {
-      _deckAudioPlayer.seekDeck('A', Duration(milliseconds: deckA.cuePositionMs));
-      if (!deckA.isPlaying) _deckAudioPlayer.pauseDeck('A');
+      unawaited(
+        _deckAudioPlayer.seekDeck(
+          'A',
+          Duration(milliseconds: deckA.cuePositionMs),
+        ),
+      );
+      if (!deckA.isPlaying) unawaited(_deckAudioPlayer.pauseDeck('A'));
     } else if (action == DjAction.deckBCue) {
-      _deckAudioPlayer.seekDeck('B', Duration(milliseconds: deckB.cuePositionMs));
-      if (!deckB.isPlaying) _deckAudioPlayer.pauseDeck('B');
+      unawaited(
+        _deckAudioPlayer.seekDeck(
+          'B',
+          Duration(milliseconds: deckB.cuePositionMs),
+        ),
+      );
+      if (!deckB.isPlaying) unawaited(_deckAudioPlayer.pauseDeck('B'));
     } else if (action == DjAction.deckAHotCue1 ||
         action == DjAction.deckAHotCue2 ||
         action == DjAction.deckAHotCue3 ||
         action == DjAction.deckAHotCue4) {
-      _deckAudioPlayer.seekDeck('A', Duration(milliseconds: deckA.currentPositionMs));
-      if (deckA.isPlaying) _deckAudioPlayer.playDeck('A');
+      unawaited(
+        _deckAudioPlayer.seekDeck(
+          'A',
+          Duration(milliseconds: deckA.currentPositionMs),
+        ),
+      );
+      if (deckA.isPlaying) unawaited(_deckAudioPlayer.playDeck('A'));
     } else if (action == DjAction.deckBHotCue1 ||
         action == DjAction.deckBHotCue2 ||
         action == DjAction.deckBHotCue3 ||
         action == DjAction.deckBHotCue4) {
-      _deckAudioPlayer.seekDeck('B', Duration(milliseconds: deckB.currentPositionMs));
-      if (deckB.isPlaying) _deckAudioPlayer.playDeck('B');
-    } else if (action == DjAction.deckABeatJumpForward || action == DjAction.deckABeatJumpBack) {
-      _deckAudioPlayer.seekDeck('A', Duration(milliseconds: deckA.currentPositionMs));
-    } else if (action == DjAction.deckBBeatJumpForward || action == DjAction.deckBBeatJumpBack) {
-      _deckAudioPlayer.seekDeck('B', Duration(milliseconds: deckB.currentPositionMs));
+      unawaited(
+        _deckAudioPlayer.seekDeck(
+          'B',
+          Duration(milliseconds: deckB.currentPositionMs),
+        ),
+      );
+      if (deckB.isPlaying) unawaited(_deckAudioPlayer.playDeck('B'));
+    } else if (action == DjAction.deckABeatJumpForward ||
+        action == DjAction.deckABeatJumpBack) {
+      unawaited(
+        _deckAudioPlayer.seekDeck(
+          'A',
+          Duration(milliseconds: deckA.currentPositionMs),
+        ),
+      );
+    } else if (action == DjAction.deckBBeatJumpForward ||
+        action == DjAction.deckBBeatJumpBack) {
+      unawaited(
+        _deckAudioPlayer.seekDeck(
+          'B',
+          Duration(milliseconds: deckB.currentPositionMs),
+        ),
+      );
     } else if (action == DjAction.deckAPitchUp ||
         action == DjAction.deckAPitchDown ||
         action == DjAction.deckASync ||
@@ -851,9 +952,9 @@ class DjConsoleViewModel extends ChangeNotifier {
     _orchestrator.togglePlay(id);
     final isPlaying = id == 'A' ? deckA.isPlaying : deckB.isPlaying;
     if (isPlaying) {
-      _deckAudioPlayer.playDeck(id);
+      unawaited(_deckAudioPlayer.playDeck(id));
     } else {
-      _deckAudioPlayer.pauseDeck(id);
+      unawaited(_deckAudioPlayer.pauseDeck(id));
     }
     _syncAudioVolumes();
     if (!_isDisposed) notifyListeners();
@@ -884,14 +985,21 @@ class DjConsoleViewModel extends ChangeNotifier {
   }
 
   void triggerCue(String deckId) {
-    _triggerMomentaryPulse(deckId == 'A' ? DjAction.deckACue : DjAction.deckBCue);
+    _triggerMomentaryPulse(
+      deckId == 'A' ? DjAction.deckACue : DjAction.deckBCue,
+    );
     _orchestrator.triggerCue(deckId);
     final deck = deckId == 'A' ? deckA : deckB;
-    _deckAudioPlayer.seekDeck(deckId, Duration(milliseconds: deck.cuePositionMs));
+    unawaited(
+      _deckAudioPlayer.seekDeck(
+        deckId,
+        Duration(milliseconds: deck.cuePositionMs),
+      ),
+    );
     if (deck.isPlaying) {
-      _deckAudioPlayer.playDeck(deckId);
+      unawaited(_deckAudioPlayer.playDeck(deckId));
     } else {
-      _deckAudioPlayer.pauseDeck(deckId);
+      unawaited(_deckAudioPlayer.pauseDeck(deckId));
     }
     _syncAudioVolumes();
     if (!_isDisposed) notifyListeners();
@@ -901,7 +1009,7 @@ class DjConsoleViewModel extends ChangeNotifier {
     _orchestrator.syncBpm(deckId);
     final deck = deckId.toUpperCase() == 'A' ? deckA : deckB;
     final rate = deck.pitchMultiplier.clamp(0.5, 2.0);
-    _deckAudioPlayer.setDeckPlaybackRate(deckId, rate);
+    unawaited(_deckAudioPlayer.setDeckPlaybackRate(deckId, rate));
     if (!_isDisposed) notifyListeners();
   }
 
@@ -909,13 +1017,13 @@ class DjConsoleViewModel extends ChangeNotifier {
     _orchestrator.adjustPitch(deckId, delta);
     final deck = deckId == 'A' ? deckA : deckB;
     final rate = deck.pitchMultiplier.clamp(0.5, 2.0);
-    _deckAudioPlayer.setDeckPlaybackRate(deckId, rate);
+    unawaited(_deckAudioPlayer.setDeckPlaybackRate(deckId, rate));
     if (!_isDisposed) notifyListeners();
   }
 
   void resetPitch(String deckId) {
     _orchestrator.resetPitch(deckId);
-    _deckAudioPlayer.setDeckPlaybackRate(deckId, 1.0);
+    unawaited(_deckAudioPlayer.setDeckPlaybackRate(deckId, 1.0));
     if (!_isDisposed) notifyListeners();
   }
 
@@ -926,14 +1034,24 @@ class DjConsoleViewModel extends ChangeNotifier {
     if (deck.bpm <= 0) return;
     final multiplier = (targetBpm / deck.bpm).clamp(0.5, 2.0);
     _orchestrator.setPitchMultiplier(id, multiplier);
-    _deckAudioPlayer.setDeckPlaybackRate(id, multiplier);
+    unawaited(_deckAudioPlayer.setDeckPlaybackRate(id, multiplier));
     if (!_isDisposed) notifyListeners();
   }
 
   void triggerHotCue(String deckId, int index) {
     final actions = deckId == 'A'
-        ? [DjAction.deckAHotCue1, DjAction.deckAHotCue2, DjAction.deckAHotCue3, DjAction.deckAHotCue4]
-        : [DjAction.deckBHotCue1, DjAction.deckBHotCue2, DjAction.deckBHotCue3, DjAction.deckBHotCue4];
+        ? [
+            DjAction.deckAHotCue1,
+            DjAction.deckAHotCue2,
+            DjAction.deckAHotCue3,
+            DjAction.deckAHotCue4,
+          ]
+        : [
+            DjAction.deckBHotCue1,
+            DjAction.deckBHotCue2,
+            DjAction.deckBHotCue3,
+            DjAction.deckBHotCue4,
+          ];
     if (index >= 0 && index < actions.length) {
       _triggerMomentaryPulse(actions[index]);
     }
@@ -942,8 +1060,13 @@ class DjConsoleViewModel extends ChangeNotifier {
     _orchestrator.triggerHotCue(deckId, index);
     final deckAfter = deckId == 'A' ? deckA : deckB;
     if (hadExistingCue) {
-      _deckAudioPlayer.seekDeck(deckId, Duration(milliseconds: deckAfter.currentPositionMs));
-      _deckAudioPlayer.playDeck(deckId);
+      unawaited(
+        _deckAudioPlayer.seekDeck(
+          deckId,
+          Duration(milliseconds: deckAfter.currentPositionMs),
+        ),
+      );
+      unawaited(_deckAudioPlayer.playDeck(deckId));
     }
     if (!_isDisposed) notifyListeners();
   }
@@ -979,8 +1102,16 @@ class DjConsoleViewModel extends ChangeNotifier {
     if (!_isDisposed) notifyListeners();
   }
 
-  void setChannelDelayParams(String deckId, {double? feedback, double? dryWet}) {
-    _orchestrator.setChannelDelayParams(deckId, feedback: feedback, dryWet: dryWet);
+  void setChannelDelayParams(
+    String deckId, {
+    double? feedback,
+    double? dryWet,
+  }) {
+    _orchestrator.setChannelDelayParams(
+      deckId,
+      feedback: feedback,
+      dryWet: dryWet,
+    );
     if (!_isDisposed) notifyListeners();
   }
 
@@ -1018,10 +1149,16 @@ class DjConsoleViewModel extends ChangeNotifier {
     final bytes = _lastRecordedWavBytes ?? stopRecording();
     if (bytes == null || bytes.isEmpty) return false;
     try {
-      await _fileSystemRepository.saveFile(relativePath: filePath, bytes: bytes);
+      await _fileSystemRepository.saveFile(
+        relativePath: filePath,
+        bytes: bytes,
+      );
       return true;
     } catch (e) {
-      StudioDebugLogger.instance.warning('DjConsoleViewModel', 'Error al guardar mezcla WAV en disco: $e');
+      StudioDebugLogger.instance.warning(
+        'DjConsoleViewModel',
+        'Error al guardar mezcla WAV en disco: $e',
+      );
       return false;
     }
   }
@@ -1043,10 +1180,11 @@ class DjConsoleViewModel extends ChangeNotifier {
       audioSamples,
       sampleRate: sampleRate,
     );
-    final spectralSummary = DjTransitionSfxSynthesizer.computeSpectralWaveformSummary(
-      audioSamples,
-      sampleRate: sampleRate,
-    );
+    final spectralSummary =
+        DjTransitionSfxSynthesizer.computeSpectralWaveformSummary(
+          audioSamples,
+          sampleRate: sampleRate,
+        );
     if (deckId == 'A') {
       _deckSamplesA = audioSamples;
       _waveformA = spectralSummary;
@@ -1067,11 +1205,13 @@ class DjConsoleViewModel extends ChangeNotifier {
       audioSamples,
       sampleRate: sampleRate,
     );
-    _deckAudioPlayer.loadDeckTrack(
-      deckId,
-      wavBytes: wavBytes,
-      title: title,
-      bpm: estimatedBpm,
+    unawaited(
+      _deckAudioPlayer.loadDeckTrack(
+        deckId,
+        wavBytes: wavBytes,
+        title: title,
+        bpm: estimatedBpm,
+      ),
     );
     _syncAudioVolumes();
     if (!_isDisposed) notifyListeners();
@@ -1092,15 +1232,16 @@ class DjConsoleViewModel extends ChangeNotifier {
         samples: audioSamples,
         sampleRate: sampleRate,
       );
-      final estimatedKey = DjHarmonicCamelotEngine.estimateCamelotKeyFromSamples(
-        audioSamples,
-        sampleRate: sampleRate,
-      );
+      final estimatedKey =
+          DjHarmonicCamelotEngine.estimateCamelotKeyFromSamples(
+            audioSamples,
+            sampleRate: sampleRate,
+          );
       final spectralSummary =
           DjTransitionSfxSynthesizer.computeSpectralWaveformSummary(
-        audioSamples,
-        sampleRate: sampleRate,
-      );
+            audioSamples,
+            sampleRate: sampleRate,
+          );
       final wavBytes = ProceduralInstrumentSynthesizer.floatBufferToWavBytes(
         audioSamples,
         sampleRate: sampleRate,
@@ -1183,7 +1324,9 @@ class DjConsoleViewModel extends ChangeNotifier {
     final query = songQuery.toLowerCase();
     final curated = SongDecomposerService.getCuratedLibrary();
     final song = curated.firstWhere(
-      (s) => s.id.toLowerCase().contains(query) || s.title.toLowerCase().contains(query),
+      (s) =>
+          s.id.toLowerCase().contains(query) ||
+          s.title.toLowerCase().contains(query),
       orElse: () => curated.first,
     );
     final samples = _audioProcessor.synthesizeSongPackageTrack(
@@ -1222,16 +1365,16 @@ class DjConsoleViewModel extends ChangeNotifier {
       camelotKey: camelotKey,
     );
     if (deckId == 'A') {
-      _waveformA = DjTransitionSfxSynthesizer.generateSyntheticTrackWaveform(bpm: bpm);
-    } else {
-      _waveformB = DjTransitionSfxSynthesizer.generateSyntheticTrackWaveform(bpm: bpm);
-    }
-    if (reloadAudioPlayer) {
-      _deckAudioPlayer.loadDeckTrack(
-        deckId,
-        title: title,
+      _waveformA = DjTransitionSfxSynthesizer.generateSyntheticTrackWaveform(
         bpm: bpm,
       );
+    } else {
+      _waveformB = DjTransitionSfxSynthesizer.generateSyntheticTrackWaveform(
+        bpm: bpm,
+      );
+    }
+    if (reloadAudioPlayer) {
+      unawaited(_deckAudioPlayer.loadDeckTrack(deckId, title: title, bpm: bpm));
     }
     _syncAudioVolumes();
     if (!_isDisposed) notifyListeners();
@@ -1246,7 +1389,9 @@ class DjConsoleViewModel extends ChangeNotifier {
     String? artist,
     double? bpm,
   }) async {
-    final finalTitle = title ?? (filePath != null ? filePath.split('/').last : 'Track $deckId');
+    final finalTitle =
+        title ??
+        (filePath != null ? filePath.split('/').last : 'Track $deckId');
     final finalBpm = bpm ?? 124.0;
     await _deckAudioPlayer.loadDeckTrack(
       deckId,
@@ -1275,7 +1420,9 @@ class DjConsoleViewModel extends ChangeNotifier {
   /// Seeks deck playback to a target position in milliseconds.
   void seekDeck(String deckId, int positionMs) {
     _orchestrator.seekDeckPlayback(deckId, positionMs);
-    _deckAudioPlayer.seekDeck(deckId, Duration(milliseconds: positionMs));
+    unawaited(
+      _deckAudioPlayer.seekDeck(deckId, Duration(milliseconds: positionMs)),
+    );
     if (!_isDisposed) notifyListeners();
   }
 
@@ -1294,34 +1441,53 @@ class DjConsoleViewModel extends ChangeNotifier {
     if (deltaRadians.abs() <= 0.6) {
       _orchestrator.executeAction(
         deltaRadians > 0
-            ? (isDeckA ? DjAction.deckANudgeForward : DjAction.deckBNudgeForward)
-            : (isDeckA ? DjAction.deckANudgeBackward : DjAction.deckBNudgeBackward),
+            ? (isDeckA
+                  ? DjAction.deckANudgeForward
+                  : DjAction.deckBNudgeForward)
+            : (isDeckA
+                  ? DjAction.deckANudgeBackward
+                  : DjAction.deckBNudgeBackward),
       );
     } else {
       final scrubMs = (deltaRadians * 800.0).round();
-      final newPos = (deck.currentPositionMs + scrubMs).clamp(0, deck.durationMs);
+      final newPos = (deck.currentPositionMs + scrubMs).clamp(
+        0,
+        deck.durationMs,
+      );
       _orchestrator.seekDeckPlayback(deckId, newPos);
     }
 
     final updatedDeck = isDeckA ? deckA : deckB;
-    _deckAudioPlayer.seekDeck(deckId, Duration(milliseconds: updatedDeck.currentPositionMs));
+    unawaited(
+      _deckAudioPlayer.seekDeck(
+        deckId,
+        Duration(milliseconds: updatedDeck.currentPositionMs),
+      ),
+    );
 
     // 3. Modulación táctil de velocidad de reproducción (scrub audio)
-    final scrubRate = (deck.pitchMultiplier + (deltaRadians * 2.0)).clamp(0.2, 3.0);
-    _deckAudioPlayer.setDeckPlaybackRate(deckId, scrubRate);
+    final scrubRate = (deck.pitchMultiplier + (deltaRadians * 2.0)).clamp(
+      0.2,
+      3.0,
+    );
+    unawaited(_deckAudioPlayer.setDeckPlaybackRate(deckId, scrubRate));
 
     if (isDeckA) {
       _scratchTimerA?.cancel();
       _scratchTimerA = Timer(const Duration(milliseconds: 140), () {
         if (!_isDisposed) {
-          _deckAudioPlayer.setDeckPlaybackRate('A', deckA.pitchMultiplier);
+          unawaited(
+            _deckAudioPlayer.setDeckPlaybackRate('A', deckA.pitchMultiplier),
+          );
         }
       });
     } else {
       _scratchTimerB?.cancel();
       _scratchTimerB = Timer(const Duration(milliseconds: 140), () {
         if (!_isDisposed) {
-          _deckAudioPlayer.setDeckPlaybackRate('B', deckB.pitchMultiplier);
+          unawaited(
+            _deckAudioPlayer.setDeckPlaybackRate('B', deckB.pitchMultiplier),
+          );
         }
       });
     }
@@ -1332,7 +1498,10 @@ class DjConsoleViewModel extends ChangeNotifier {
   /// Rebobina rápidamente la pista de forma suave e intuitiva (por defecto 5 segundos).
   void rewindDeck(String deckId, {int milliseconds = 5000}) {
     final deck = deckId.toUpperCase() == 'A' ? deckA : deckB;
-    final newPos = (deck.currentPositionMs - milliseconds).clamp(0, deck.durationMs);
+    final newPos = (deck.currentPositionMs - milliseconds).clamp(
+      0,
+      deck.durationMs,
+    );
     seekDeck(deckId, newPos);
     if (deckId.toUpperCase() == 'A') {
       _rotationAngleA -= 1.8;
@@ -1345,7 +1514,10 @@ class DjConsoleViewModel extends ChangeNotifier {
   /// Avanza rápidamente la pista de forma suave e intuitiva (por defecto 5 segundos).
   void fastForwardDeck(String deckId, {int milliseconds = 5000}) {
     final deck = deckId.toUpperCase() == 'A' ? deckA : deckB;
-    final newPos = (deck.currentPositionMs + milliseconds).clamp(0, deck.durationMs);
+    final newPos = (deck.currentPositionMs + milliseconds).clamp(
+      0,
+      deck.durationMs,
+    );
     seekDeck(deckId, newPos);
     if (deckId.toUpperCase() == 'A') {
       _rotationAngleA += 1.8;
@@ -1391,7 +1563,11 @@ class DjConsoleViewModel extends ChangeNotifier {
   double getControlValue(DjSkinZoneEntity zone) {
     final lowerId = zone.id.toLowerCase();
     final deckId = zone.deckId?.toLowerCase();
-    final isDeckB = deckId == 'deckb' || deckId == 'b' || lowerId.contains('_b_') || lowerId.contains('_b');
+    final isDeckB =
+        deckId == 'deckb' ||
+        deckId == 'b' ||
+        lowerId.contains('_b_') ||
+        lowerId.contains('_b');
     final deck = isDeckB ? deckB : deckA;
     final fx = isDeckB ? fxB : fxA;
 
@@ -1401,14 +1577,20 @@ class DjConsoleViewModel extends ChangeNotifier {
         return ((rawAngle % (2.0 * math.pi)) / (2.0 * math.pi)).clamp(0.0, 1.0);
 
       case DjControlType.fader:
-        if (lowerId.contains('crossfader') || zone.action == DjAction.crossfaderCenter) {
+        if (lowerId.contains('crossfader') ||
+            zone.action == DjAction.crossfaderCenter) {
           // Bipolar [-1.0, 1.0] -> [0.0, 1.0]
           return ((crossfader.position + 1.0) / 2.0).clamp(0.0, 1.0);
         }
-        if (lowerId.contains('pitch') || lowerId.contains('tempo') ||
-            zone.action == DjAction.deckAPitchUp || zone.action == DjAction.deckBPitchUp) {
+        if (lowerId.contains('pitch') ||
+            lowerId.contains('tempo') ||
+            zone.action == DjAction.deckAPitchUp ||
+            zone.action == DjAction.deckBPitchUp) {
           // pitchMultiplier [0.84, 1.16], 1.0 -> 0.5
-          return ((deck.pitchMultiplier - 0.84) / (1.16 - 0.84)).clamp(0.0, 1.0);
+          return ((deck.pitchMultiplier - 0.84) / (1.16 - 0.84)).clamp(
+            0.0,
+            1.0,
+          );
         }
         // Channel fader
         return deck.volume.clamp(0.0, 1.0);
@@ -1422,19 +1604,24 @@ class DjConsoleViewModel extends ChangeNotifier {
           // Bipolar filter [-1.0, 1.0] -> [0.0, 1.0]
           return ((fx.filterPosition + 1.0) / 2.0).clamp(0.0, 1.0);
         }
-        if (lowerId.contains('high') || lowerId.contains('_hi') ||
-            zone.action == DjAction.deckAKillHigh || zone.action == DjAction.deckBKillHigh) {
+        if (lowerId.contains('high') ||
+            lowerId.contains('_hi') ||
+            zone.action == DjAction.deckAKillHigh ||
+            zone.action == DjAction.deckBKillHigh) {
           return (deck.effectiveGainHigh / 1.5).clamp(0.0, 1.0);
         }
         if (lowerId.contains('mid') ||
-            zone.action == DjAction.deckAKillMid || zone.action == DjAction.deckBKillMid) {
+            zone.action == DjAction.deckAKillMid ||
+            zone.action == DjAction.deckBKillMid) {
           return (deck.effectiveGainMid / 1.5).clamp(0.0, 1.0);
         }
         if (lowerId.contains('low') ||
-            zone.action == DjAction.deckAKillLow || zone.action == DjAction.deckBKillLow) {
+            zone.action == DjAction.deckAKillLow ||
+            zone.action == DjAction.deckBKillLow) {
           return (deck.effectiveGainLow / 1.5).clamp(0.0, 1.0);
         }
-        if (lowerId.contains('master') || zone.action == DjAction.masterVolumeUp) {
+        if (lowerId.contains('master') ||
+            zone.action == DjAction.masterVolumeUp) {
           return masterVolume.clamp(0.0, 1.0);
         }
         return 0.5;
@@ -1449,7 +1636,11 @@ class DjConsoleViewModel extends ChangeNotifier {
   void updateContinuousControl(DjSkinZoneEntity zone, double delta) {
     final lowerId = zone.id.toLowerCase();
     final deckId = zone.deckId?.toLowerCase();
-    final isDeckB = deckId == 'deckb' || deckId == 'b' || lowerId.contains('_b_') || lowerId.contains('_b');
+    final isDeckB =
+        deckId == 'deckb' ||
+        deckId == 'b' ||
+        lowerId.contains('_b_') ||
+        lowerId.contains('_b');
     final targetDeck = isDeckB ? 'B' : 'A';
     final deck = isDeckB ? deckB : deckA;
     final fx = isDeckB ? fxB : fxA;
@@ -1460,11 +1651,17 @@ class DjConsoleViewModel extends ChangeNotifier {
         break;
 
       case DjControlType.fader:
-        if (lowerId.contains('crossfader') || zone.action == DjAction.crossfaderCenter) {
-          final nextPos = (crossfader.position + (delta * 2.0)).clamp(-1.0, 1.0);
+        if (lowerId.contains('crossfader') ||
+            zone.action == DjAction.crossfaderCenter) {
+          final nextPos = (crossfader.position + (delta * 2.0)).clamp(
+            -1.0,
+            1.0,
+          );
           setCrossfaderPosition(nextPos);
-        } else if (lowerId.contains('pitch') || lowerId.contains('tempo') ||
-            zone.action == DjAction.deckAPitchUp || zone.action == DjAction.deckBPitchUp) {
+        } else if (lowerId.contains('pitch') ||
+            lowerId.contains('tempo') ||
+            zone.action == DjAction.deckAPitchUp ||
+            zone.action == DjAction.deckBPitchUp) {
           adjustPitch(targetDeck, -delta * 0.32);
         } else {
           // Channel fader: subir arrastrando hacia arriba (-delta)
@@ -1479,21 +1676,29 @@ class DjConsoleViewModel extends ChangeNotifier {
             zone.action == DjAction.deckBFilterSweepRight ||
             zone.action == DjAction.deckAFilterReset ||
             zone.action == DjAction.deckBFilterReset) {
-          final nextFilter = (fx.filterPosition - (delta * 2.0)).clamp(-1.0, 1.0);
+          final nextFilter = (fx.filterPosition - (delta * 2.0)).clamp(
+            -1.0,
+            1.0,
+          );
           setChannelFilter(targetDeck, nextFilter);
-        } else if (lowerId.contains('high') || lowerId.contains('_hi') ||
-            zone.action == DjAction.deckAKillHigh || zone.action == DjAction.deckBKillHigh) {
+        } else if (lowerId.contains('high') ||
+            lowerId.contains('_hi') ||
+            zone.action == DjAction.deckAKillHigh ||
+            zone.action == DjAction.deckBKillHigh) {
           final nextGain = (deck.gainHigh - (delta * 1.5)).clamp(0.0, 1.5);
           setEqGains(targetDeck, high: nextGain);
         } else if (lowerId.contains('mid') ||
-            zone.action == DjAction.deckAKillMid || zone.action == DjAction.deckBKillMid) {
+            zone.action == DjAction.deckAKillMid ||
+            zone.action == DjAction.deckBKillMid) {
           final nextGain = (deck.gainMid - (delta * 1.5)).clamp(0.0, 1.5);
           setEqGains(targetDeck, mid: nextGain);
         } else if (lowerId.contains('low') ||
-            zone.action == DjAction.deckAKillLow || zone.action == DjAction.deckBKillLow) {
+            zone.action == DjAction.deckAKillLow ||
+            zone.action == DjAction.deckBKillLow) {
           final nextGain = (deck.gainLow - (delta * 1.5)).clamp(0.0, 1.5);
           setEqGains(targetDeck, low: nextGain);
-        } else if (lowerId.contains('master') || zone.action == DjAction.masterVolumeUp) {
+        } else if (lowerId.contains('master') ||
+            zone.action == DjAction.masterVolumeUp) {
           final nextVol = (masterVolume - delta).clamp(0.0, 1.0);
           setMasterVolume(nextVol);
         }
@@ -1521,7 +1726,8 @@ class DjConsoleViewModel extends ChangeNotifier {
   }
 }
 
-class _FallbackDjConsoleBlueprintStorageService implements IDjConsoleBlueprintStorageService {
+class _FallbackDjConsoleBlueprintStorageService
+    implements IDjConsoleBlueprintStorageService {
   const _FallbackDjConsoleBlueprintStorageService();
 
   @override

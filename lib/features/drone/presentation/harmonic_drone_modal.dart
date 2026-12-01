@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -105,10 +107,7 @@ class HarmonicDroneModal extends StatelessWidget {
                       ),
                       Text(
                         'Tono pedal continuo para entrenamiento de intonación',
-                        style: TextStyle(
-                          color: tokens.textMuted,
-                          fontSize: 11,
-                        ),
+                        style: TextStyle(color: tokens.textMuted, fontSize: 11),
                       ),
                     ],
                   ),
@@ -161,7 +160,9 @@ class HarmonicDroneModal extends StatelessWidget {
                                   config.rootDisplayName,
                                   key: const Key('active_drone_note_label'),
                                   style: TextStyle(
-                                    color: isPlaying ? tokens.accentPrimary : tokens.textPrimary,
+                                    color: isPlaying
+                                        ? tokens.accentPrimary
+                                        : tokens.textPrimary,
                                     fontSize: 28,
                                     fontWeight: FontWeight.w800,
                                   ),
@@ -183,16 +184,27 @@ class HarmonicDroneModal extends StatelessWidget {
                             key: const Key('toggle_drone_playback_btn'),
                             onPressed: () => viewModel.toggleDrone(),
                             icon: StudioIcon(
-                              isPlaying ? StudioIconId.transportStop : StudioIconId.transportPlay,
+                              isPlaying
+                                  ? StudioIconId.transportStop
+                                  : StudioIconId.transportPlay,
                               size: 18,
-                              color: isPlaying ? Colors.white : tokens.textOnAccent,
+                              color: isPlaying
+                                  ? Colors.white
+                                  : tokens.textOnAccent,
                               tintCustomAsset: true,
                             ),
                             label: Text(isPlaying ? 'DETENER' : 'ACTIVAR'),
                             style: ElevatedButton.styleFrom(
-                              backgroundColor: isPlaying ? tokens.accentDanger : tokens.accentPrimary,
-                              foregroundColor: isPlaying ? Colors.white : tokens.textOnAccent,
-                              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+                              backgroundColor: isPlaying
+                                  ? tokens.accentDanger
+                                  : tokens.accentPrimary,
+                              foregroundColor: isPlaying
+                                  ? Colors.white
+                                  : tokens.textOnAccent,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 18,
+                                vertical: 12,
+                              ),
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(12),
                               ),
@@ -219,16 +231,24 @@ class HarmonicDroneModal extends StatelessWidget {
                   spacing: 6,
                   runSpacing: 6,
                   children: List.generate(12, (index) {
-                    final noteName = HarmonicDroneConfig.chromaticNoteNames[index];
+                    final noteName =
+                        HarmonicDroneConfig.chromaticNoteNames[index];
                     final isSelected = config.rootNoteIndex == index;
                     return InkWell(
                       key: Key('drone_root_note_$index'),
                       onTap: () {
-                        viewModel.setDroneConfig(config.copyWith(rootNoteIndex: index));
+                        unawaited(
+                          viewModel.setDroneConfig(
+                            config.copyWith(rootNoteIndex: index),
+                          ),
+                        );
                       },
                       borderRadius: BorderRadius.circular(8),
                       child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 8,
+                        ),
                         decoration: BoxDecoration(
                           color: isSelected
                               ? tokens.accentPrimary
@@ -243,9 +263,13 @@ class HarmonicDroneModal extends StatelessWidget {
                         child: Text(
                           noteName,
                           style: TextStyle(
-                            color: isSelected ? tokens.textOnAccent : tokens.textPrimary,
+                            color: isSelected
+                                ? tokens.textOnAccent
+                                : tokens.textPrimary,
                             fontSize: 12,
-                            fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+                            fontWeight: isSelected
+                                ? FontWeight.bold
+                                : FontWeight.normal,
                           ),
                         ),
                       ),
@@ -275,13 +299,22 @@ class HarmonicDroneModal extends StatelessWidget {
                         child: InkWell(
                           key: Key('drone_octave_$oct'),
                           onTap: () {
-                            viewModel.setDroneConfig(config.copyWith(octave: oct));
+                            unawaited(
+                              viewModel.setDroneConfig(
+                                config.copyWith(octave: oct),
+                              ),
+                            );
                           },
                           borderRadius: BorderRadius.circular(10),
                           child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 10,
+                            ),
                             decoration: BoxDecoration(
-                              color: isSelected ? tokens.accentPrimary : tokens.panelBackground,
+                              color: isSelected
+                                  ? tokens.accentPrimary
+                                  : tokens.panelBackground,
                               borderRadius: BorderRadius.circular(10),
                               border: Border.all(
                                 color: isSelected
@@ -293,9 +326,13 @@ class HarmonicDroneModal extends StatelessWidget {
                               label,
                               textAlign: TextAlign.center,
                               style: TextStyle(
-                                color: isSelected ? tokens.textOnAccent : tokens.textPrimary,
+                                color: isSelected
+                                    ? tokens.textOnAccent
+                                    : tokens.textPrimary,
                                 fontSize: 12,
-                                fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+                                fontWeight: isSelected
+                                    ? FontWeight.bold
+                                    : FontWeight.normal,
                               ),
                             ),
                           ),
@@ -325,7 +362,10 @@ class HarmonicDroneModal extends StatelessWidget {
                   child: Column(
                     children: [
                       Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 8,
+                        ),
                         child: Row(
                           children: [
                             Expanded(
@@ -334,11 +374,17 @@ class HarmonicDroneModal extends StatelessWidget {
                                 children: [
                                   Text(
                                     'Quinta Armónica Superior (${config.fifthDisplayName})',
-                                    style: TextStyle(color: tokens.textPrimary, fontSize: 13),
+                                    style: TextStyle(
+                                      color: tokens.textPrimary,
+                                      fontSize: 13,
+                                    ),
                                   ),
                                   Text(
                                     'Intervalo puro 3:2 o temperado para consonancia acústica',
-                                    style: TextStyle(color: tokens.textMuted, fontSize: 10),
+                                    style: TextStyle(
+                                      color: tokens.textMuted,
+                                      fontSize: 10,
+                                    ),
                                   ),
                                 ],
                               ),
@@ -348,15 +394,26 @@ class HarmonicDroneModal extends StatelessWidget {
                               value: config.includeFifth,
                               activeThumbColor: tokens.accentPrimary,
                               onChanged: (val) {
-                                viewModel.setDroneConfig(config.copyWith(includeFifth: val));
+                                unawaited(
+                                  viewModel.setDroneConfig(
+                                    config.copyWith(includeFifth: val),
+                                  ),
+                                );
                               },
                             ),
                           ],
                         ),
                       ),
-                      Divider(height: 1, thickness: 0.5, color: tokens.borderSubtle),
+                      Divider(
+                        height: 1,
+                        thickness: 0.5,
+                        color: tokens.borderSubtle,
+                      ),
                       Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 8,
+                        ),
                         child: Row(
                           children: [
                             Expanded(
@@ -365,11 +422,17 @@ class HarmonicDroneModal extends StatelessWidget {
                                 children: [
                                   Text(
                                     'Octava Superior (${config.octaveDisplayName})',
-                                    style: TextStyle(color: tokens.textPrimary, fontSize: 13),
+                                    style: TextStyle(
+                                      color: tokens.textPrimary,
+                                      fontSize: 13,
+                                    ),
                                   ),
                                   Text(
                                     'Refuerzo de presencia y brillo armónico',
-                                    style: TextStyle(color: tokens.textMuted, fontSize: 10),
+                                    style: TextStyle(
+                                      color: tokens.textMuted,
+                                      fontSize: 10,
+                                    ),
                                   ),
                                 ],
                               ),
@@ -379,7 +442,11 @@ class HarmonicDroneModal extends StatelessWidget {
                               value: config.includeOctave,
                               activeThumbColor: tokens.accentPrimary,
                               onChanged: (val) {
-                                viewModel.setDroneConfig(config.copyWith(includeOctave: val));
+                                unawaited(
+                                  viewModel.setDroneConfig(
+                                    config.copyWith(includeOctave: val),
+                                  ),
+                                );
                               },
                             ),
                           ],
@@ -421,14 +488,21 @@ class HarmonicDroneModal extends StatelessWidget {
                         title: Text(
                           timbre.displayName,
                           style: TextStyle(
-                            color: isSelected ? tokens.accentPrimary : tokens.textPrimary,
-                            fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+                            color: isSelected
+                                ? tokens.accentPrimary
+                                : tokens.textPrimary,
+                            fontWeight: isSelected
+                                ? FontWeight.bold
+                                : FontWeight.w500,
                             fontSize: 13,
                           ),
                         ),
                         subtitle: Text(
                           timbre.description,
-                          style: TextStyle(color: tokens.textMuted, fontSize: 10),
+                          style: TextStyle(
+                            color: tokens.textMuted,
+                            fontSize: 10,
+                          ),
                         ),
                         trailing: isSelected
                             ? StudioIcon(
@@ -440,7 +514,11 @@ class HarmonicDroneModal extends StatelessWidget {
                               )
                             : null,
                         onTap: () {
-                          viewModel.setDroneConfig(config.copyWith(timbre: timbre));
+                          unawaited(
+                            viewModel.setDroneConfig(
+                              config.copyWith(timbre: timbre),
+                            ),
+                          );
                         },
                       ),
                     ),
@@ -451,7 +529,11 @@ class HarmonicDroneModal extends StatelessWidget {
                 // Sliders de Volumen y Balance
                 Text(
                   'Volumen General (${(config.volume * 100).round()}%)',
-                  style: TextStyle(color: tokens.textPrimary, fontSize: 12, fontWeight: FontWeight.bold),
+                  style: TextStyle(
+                    color: tokens.textPrimary,
+                    fontSize: 12,
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
                 Slider(
                   key: const Key('drone_volume_slider'),
@@ -461,13 +543,19 @@ class HarmonicDroneModal extends StatelessWidget {
                   activeColor: tokens.accentPrimary,
                   inactiveColor: tokens.borderHairline,
                   onChanged: (val) {
-                    viewModel.setDroneConfig(config.copyWith(volume: val));
+                    unawaited(
+                      viewModel.setDroneConfig(config.copyWith(volume: val)),
+                    );
                   },
                 ),
 
                 Text(
                   'Balance Armónico (${(config.harmonicBalance * 100).round()}%)',
-                  style: TextStyle(color: tokens.textPrimary, fontSize: 12, fontWeight: FontWeight.bold),
+                  style: TextStyle(
+                    color: tokens.textPrimary,
+                    fontSize: 12,
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
                 Slider(
                   key: const Key('drone_balance_slider'),
@@ -477,7 +565,11 @@ class HarmonicDroneModal extends StatelessWidget {
                   activeColor: tokens.accentSecondary,
                   inactiveColor: tokens.borderHairline,
                   onChanged: (val) {
-                    viewModel.setDroneConfig(config.copyWith(harmonicBalance: val));
+                    unawaited(
+                      viewModel.setDroneConfig(
+                        config.copyWith(harmonicBalance: val),
+                      ),
+                    );
                   },
                 ),
                 const SizedBox(height: 32),

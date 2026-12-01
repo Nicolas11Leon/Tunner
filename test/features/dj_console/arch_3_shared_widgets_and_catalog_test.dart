@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -38,8 +39,16 @@ void main() {
     testWidgets(
       'StudioCommandCatalogBuilder builds 33+ unique commands and dispatches navigation callbacks',
       (tester) async {
+        final tempDir = Directory.systemTemp.createTempSync('tunner_arch3_a_');
+        addTearDown(() {
+          if (tempDir.existsSync()) {
+            tempDir.deleteSync(recursive: true);
+          }
+        });
         final root = StudioCompositionRoot.create(
           platformFileGateway: const _Arch3FakePlatformFileGateway(),
+          rootDirectoryProvider: () async => tempDir,
+          disablePlatformPlugins: true,
         );
         final tunerVm = root.createTunerViewModel(seedDefaults: false);
         final rackVm = ModularRackViewModel();
@@ -136,8 +145,16 @@ void main() {
     testWidgets(
       'EssentialTunerPanel renders note display, mic button, and switches to Pro mode',
       (tester) async {
+        final tempDir = Directory.systemTemp.createTempSync('tunner_arch3_a_');
+        addTearDown(() {
+          if (tempDir.existsSync()) {
+            tempDir.deleteSync(recursive: true);
+          }
+        });
         final root = StudioCompositionRoot.create(
           platformFileGateway: const _Arch3FakePlatformFileGateway(),
+          rootDirectoryProvider: () async => tempDir,
+          disablePlatformPlugins: true,
         );
         final tunerVm = root.createTunerViewModel(seedDefaults: false);
 

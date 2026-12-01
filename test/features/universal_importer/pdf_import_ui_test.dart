@@ -24,7 +24,7 @@ class _FakePitchService extends IPitchDetectorService {
 
 class _FakeMetroService implements IMetronomeService {
   @override
-  Function(int currentSubTick)? onSubTick;
+  void Function(int currentSubTick)? onSubTick;
 
   @override
   Future<void> start(int bpm, {int ticksPerMeasure = 16}) async {}
@@ -75,29 +75,37 @@ void main() {
   }
 
   group('PDF Sheet Music Ingestion UI Tests', () {
-    testWidgets('ScoreImportTabView renders Pentagrama (PDF) sample button and loads score', (tester) async {
-      tester.view.physicalSize = const Size(1080, 1920);
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(() => tester.view.resetPhysicalSize());
+    testWidgets(
+      'ScoreImportTabView renders Pentagrama (PDF) sample button and loads score',
+      (tester) async {
+        tester.view.physicalSize = const Size(1080, 1920);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() => tester.view.resetPhysicalSize());
 
-      await tester.pumpWidget(buildTestApp(ScoreImportTabView(viewModel: viewModel)));
-      await tester.pump();
+        await tester.pumpWidget(
+          buildTestApp(ScoreImportTabView(viewModel: viewModel)),
+        );
+        await tester.pump();
 
-      // Verificar existencia del botón de muestra PDF
-      final pdfBtn = find.byKey(const Key('load_sample_pdf_btn'));
-      expect(pdfBtn, findsOneWidget);
-      expect(find.text('Pentagrama (PDF)'), findsOneWidget);
+        // Verificar existencia del botón de muestra PDF
+        final pdfBtn = find.byKey(const Key('load_sample_pdf_btn'));
+        expect(pdfBtn, findsOneWidget);
+        expect(find.text('Pentagrama (PDF)'), findsOneWidget);
 
-      // Tocar el botón de muestra PDF
-      await tester.tap(pdfBtn);
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 300));
+        // Tocar el botón de muestra PDF
+        await tester.tap(pdfBtn);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
 
-      // Verificar que el paquete cargado en el ViewModel corresponda al OMR
-      expect(viewModel.activePackage.title, equals('Estudio Pentagrama PDF'));
-      expect(viewModel.activePackage.composer, equals('Transcripción PDF (OMR)'));
-      expect(viewModel.activePackage.score.measures, isNotEmpty);
-      expect(viewModel.activePackage.score.measures.first.notes, isNotEmpty);
-    });
+        // Verificar que el paquete cargado en el ViewModel corresponda al OMR
+        expect(viewModel.activePackage.title, equals('Estudio Pentagrama PDF'));
+        expect(
+          viewModel.activePackage.composer,
+          equals('Transcripción PDF (OMR)'),
+        );
+        expect(viewModel.activePackage.score.measures, isNotEmpty);
+        expect(viewModel.activePackage.score.measures.first.notes, isNotEmpty);
+      },
+    );
   });
 }

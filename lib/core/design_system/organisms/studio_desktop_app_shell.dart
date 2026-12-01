@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import '../studio_theme_provider.dart';
 import '../studio_design_tokens.dart';
@@ -218,7 +220,10 @@ class StudioDesktopAppShellState extends State<StudioDesktopAppShell> {
                       _buildWindowMenu(context, tokens),
 
                       const SizedBox(width: 4),
-                      const StudioHairline(orientation: Axis.vertical, length: 14),
+                      const StudioHairline(
+                        orientation: Axis.vertical,
+                        length: 14,
+                      ),
                       const SizedBox(width: 4),
 
                       // Versión / Badge
@@ -232,7 +237,10 @@ class StudioDesktopAppShellState extends State<StudioDesktopAppShell> {
                       ),
 
                       const SizedBox(width: 4),
-                      const StudioHairline(orientation: Axis.vertical, length: 14),
+                      const StudioHairline(
+                        orientation: Axis.vertical,
+                        length: 14,
+                      ),
                       const SizedBox(width: 4),
 
                       // Breadcrumb del módulo activo
@@ -248,181 +256,275 @@ class StudioDesktopAppShellState extends State<StudioDesktopAppShell> {
                         ),
                       ),
 
-                  // Controles de Gestión de Paneles y Ventanas
-                  StudioHoverInfoTarget(
-                    item: const StudioHoverInfoItem(
-                      title: 'Barra Lateral de Proyectos & Herramientas',
-                      description:
-                          'Conmuta la visibilidad del panel lateral jerárquico para explorar archivos, partituras y herramientas acústicas.',
-                      shortcut: 'Ctrl+B',
-                      category: 'NAVEGACIÓN',
-                    ),
-                    child: IconButton(
-                      icon: Icon(
-                        _isSidebarVisible ? Icons.view_sidebar_rounded : Icons.view_sidebar_outlined,
-                        size: 16,
-                        color: _isSidebarVisible ? tokens.accentPrimary : tokens.textSecondary,
-                      ),
-                      tooltip: _isSidebarVisible ? 'Ocultar Barra Lateral (Ctrl+B)' : 'Mostrar Barra Lateral (Ctrl+B)',
-                      splashRadius: 14,
-                      padding: EdgeInsets.zero,
-                      visualDensity: VisualDensity.compact,
-                      style: IconButton.styleFrom(
-                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                        padding: EdgeInsets.zero,
-                        minimumSize: const Size(24, 24),
-                      ),
-                      constraints: const BoxConstraints(minWidth: 24, minHeight: 24),
-                      onPressed: _toggleSidebar,
-                    ),
-                  ),
-                  if (widget.secondaryView != null) ...[
-                    StudioHoverInfoTarget(
-                      item: const StudioHoverInfoItem(
-                        title: 'Modo Vista Dividida Dual (Split Dual View)',
-                        description:
-                            'Divide el lienzo central en dos estaciones sincronizadas para visualizar el Rack DSP o Espectrograma junto a tu herramienta principal.',
-                        shortcut: 'Ctrl+Shift+D',
-                        category: 'VENTANA',
-                      ),
-                      child: IconButton(
-                        key: const Key('desktop_dual_split_btn'),
-                        icon: Icon(
-                          _isDualSplitActive ? Icons.vertical_split_rounded : Icons.splitscreen_rounded,
-                          size: 16,
-                          color: _isDualSplitActive ? tokens.accentPrimary : tokens.textSecondary,
+                      // Controles de Gestión de Paneles y Ventanas
+                      StudioHoverInfoTarget(
+                        item: const StudioHoverInfoItem(
+                          title: 'Barra Lateral de Proyectos & Herramientas',
+                          description:
+                              'Conmuta la visibilidad del panel lateral jerárquico para explorar archivos, partituras y herramientas acústicas.',
+                          shortcut: 'Ctrl+B',
+                          category: 'NAVEGACIÓN',
                         ),
-                        tooltip: _isDualSplitActive
-                            ? 'Desactivar Vista Dividida Dual (Ctrl+Shift+D)'
-                            : 'Activar Vista Dividida Dual (Ctrl+Shift+D)',
-                        splashRadius: 14,
-                        padding: EdgeInsets.zero,
-                        visualDensity: VisualDensity.compact,
-                        style: IconButton.styleFrom(
-                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        child: IconButton(
+                          icon: Icon(
+                            _isSidebarVisible
+                                ? Icons.view_sidebar_rounded
+                                : Icons.view_sidebar_outlined,
+                            size: 16,
+                            color: _isSidebarVisible
+                                ? tokens.accentPrimary
+                                : tokens.textSecondary,
+                          ),
+                          tooltip: _isSidebarVisible
+                              ? 'Ocultar Barra Lateral (Ctrl+B)'
+                              : 'Mostrar Barra Lateral (Ctrl+B)',
+                          splashRadius: 14,
                           padding: EdgeInsets.zero,
-                          minimumSize: const Size(24, 24),
+                          visualDensity: VisualDensity.compact,
+                          style: IconButton.styleFrom(
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            padding: EdgeInsets.zero,
+                            minimumSize: const Size(24, 24),
+                          ),
+                          constraints: const BoxConstraints(
+                            minWidth: 24,
+                            minHeight: 24,
+                          ),
+                          onPressed: _toggleSidebar,
                         ),
-                        constraints: const BoxConstraints(minWidth: 24, minHeight: 24),
-                        onPressed: _toggleDualSplit,
                       ),
-                    ),
-                  ],
+                      if (widget.secondaryView != null) ...[
+                        StudioHoverInfoTarget(
+                          item: const StudioHoverInfoItem(
+                            title: 'Modo Vista Dividida Dual (Split Dual View)',
+                            description:
+                                'Divide el lienzo central en dos estaciones sincronizadas para visualizar el Rack DSP o Espectrograma junto a tu herramienta principal.',
+                            shortcut: 'Ctrl+Shift+D',
+                            category: 'VENTANA',
+                          ),
+                          child: IconButton(
+                            key: const Key('desktop_dual_split_btn'),
+                            icon: Icon(
+                              _isDualSplitActive
+                                  ? Icons.vertical_split_rounded
+                                  : Icons.splitscreen_rounded,
+                              size: 16,
+                              color: _isDualSplitActive
+                                  ? tokens.accentPrimary
+                                  : tokens.textSecondary,
+                            ),
+                            tooltip: _isDualSplitActive
+                                ? 'Desactivar Vista Dividida Dual (Ctrl+Shift+D)'
+                                : 'Activar Vista Dividida Dual (Ctrl+Shift+D)',
+                            splashRadius: 14,
+                            padding: EdgeInsets.zero,
+                            visualDensity: VisualDensity.compact,
+                            style: IconButton.styleFrom(
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                              padding: EdgeInsets.zero,
+                              minimumSize: const Size(24, 24),
+                            ),
+                            constraints: const BoxConstraints(
+                              minWidth: 24,
+                              minHeight: 24,
+                            ),
+                            onPressed: _toggleDualSplit,
+                          ),
+                        ),
+                      ],
 
-                  const SizedBox(width: 2),
-                  const StudioHairline(orientation: Axis.vertical, length: 14),
-                  const SizedBox(width: 2),
+                      const SizedBox(width: 2),
+                      const StudioHairline(
+                        orientation: Axis.vertical,
+                        length: 14,
+                      ),
+                      const SizedBox(width: 2),
 
-                  // Acciones rápidas (Buscador, Atajos, Tema)
-                  StudioHoverInfoTarget(
-                    item: const StudioHoverInfoItem(
-                      title: 'Omnibox de Búsqueda Rápida & Comandos',
-                      description:
-                          'Abre el buscador instantáneo para saltar a cualquier módulo, temperamento histórico, partitura o preset DSP.',
-                      shortcut: 'Ctrl+K',
-                      category: 'COMANDOS',
-                    ),
-                    child: IconButton(
-                      icon: Icon(Icons.search_rounded, size: 16, color: tokens.textSecondary),
-                      tooltip: 'Búsqueda Rápida (Ctrl+K)',
-                      splashRadius: 14,
-                      padding: EdgeInsets.zero,
-                      visualDensity: VisualDensity.compact,
-                      style: IconButton.styleFrom(
-                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                        padding: EdgeInsets.zero,
-                        minimumSize: const Size(24, 24),
+                      // Acciones rápidas (Buscador, Atajos, Tema)
+                      StudioHoverInfoTarget(
+                        item: const StudioHoverInfoItem(
+                          title: 'Omnibox de Búsqueda Rápida & Comandos',
+                          description:
+                              'Abre el buscador instantáneo para saltar a cualquier módulo, temperamento histórico, partitura o preset DSP.',
+                          shortcut: 'Ctrl+K',
+                          category: 'COMANDOS',
+                        ),
+                        child: IconButton(
+                          icon: Icon(
+                            Icons.search_rounded,
+                            size: 16,
+                            color: tokens.textSecondary,
+                          ),
+                          tooltip: 'Búsqueda Rápida (Ctrl+K)',
+                          splashRadius: 14,
+                          padding: EdgeInsets.zero,
+                          visualDensity: VisualDensity.compact,
+                          style: IconButton.styleFrom(
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            padding: EdgeInsets.zero,
+                            minimumSize: const Size(24, 24),
+                          ),
+                          constraints: const BoxConstraints(
+                            minWidth: 24,
+                            minHeight: 24,
+                          ),
+                          onPressed: widget.onOpenSearch,
+                        ),
                       ),
-                      constraints: const BoxConstraints(minWidth: 24, minHeight: 24),
-                      onPressed: widget.onOpenSearch,
-                    ),
-                  ),
-                  StudioHoverInfoTarget(
-                    item: const StudioHoverInfoItem(
-                      title: 'Mapa de Atajos de Teclado del Estudio',
-                      description:
-                          'Consulta todos los atajos ergonómicos de baja latencia para operar el afinador, metrónomo y transporte sin usar el ratón.',
-                      shortcut: '?',
-                      category: 'AYUDA',
-                    ),
-                    child: IconButton(
-                      icon: Icon(Icons.keyboard_outlined, size: 16, color: tokens.textSecondary),
-                      tooltip: 'Guía de Atajos de Teclado (?)',
-                      splashRadius: 14,
-                      padding: EdgeInsets.zero,
-                      visualDensity: VisualDensity.compact,
-                      style: IconButton.styleFrom(
-                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                        padding: EdgeInsets.zero,
-                        minimumSize: const Size(24, 24),
+                      StudioHoverInfoTarget(
+                        item: const StudioHoverInfoItem(
+                          title: 'Mapa de Atajos de Teclado del Estudio',
+                          description:
+                              'Consulta todos los atajos ergonómicos de baja latencia para operar el afinador, metrónomo y transporte sin usar el ratón.',
+                          shortcut: '?',
+                          category: 'AYUDA',
+                        ),
+                        child: IconButton(
+                          icon: Icon(
+                            Icons.keyboard_outlined,
+                            size: 16,
+                            color: tokens.textSecondary,
+                          ),
+                          tooltip: 'Guía de Atajos de Teclado (?)',
+                          splashRadius: 14,
+                          padding: EdgeInsets.zero,
+                          visualDensity: VisualDensity.compact,
+                          style: IconButton.styleFrom(
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            padding: EdgeInsets.zero,
+                            minimumSize: const Size(24, 24),
+                          ),
+                          constraints: const BoxConstraints(
+                            minWidth: 24,
+                            minHeight: 24,
+                          ),
+                          onPressed: widget.onOpenShortcuts,
+                        ),
                       ),
-                      constraints: const BoxConstraints(minWidth: 24, minHeight: 24),
-                      onPressed: widget.onOpenShortcuts,
-                    ),
-                  ),
-                  StudioHoverInfoTarget(
-                    item: const StudioHoverInfoItem(
-                      title: 'Consola Maestra de E/S & Reloj Acústico',
-                      description:
-                          'Configura el ruteo de entrada de micrófono, calibración A4, tamaño de buffer y telemetría de reloj DSP.',
-                      shortcut: 'Ctrl+Shift+I',
-                      acousticFormula: 'Latency_ms = (BufferSize / SampleRate) * 1000',
-                      category: 'MOTOR DSP',
-                    ),
-                    child: IconButton(
-                      key: const Key('open_master_console_header_btn'),
-                      icon: Icon(Icons.tune_rounded, size: 16, color: tokens.accentPrimary),
-                      tooltip: 'Consola Maestra de E/S & Reloj (Ctrl+Shift+I)',
-                      splashRadius: 14,
-                      padding: EdgeInsets.zero,
-                      visualDensity: VisualDensity.compact,
-                      style: IconButton.styleFrom(
-                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                        padding: EdgeInsets.zero,
-                        minimumSize: const Size(24, 24),
+                      StudioHoverInfoTarget(
+                        item: const StudioHoverInfoItem(
+                          title: 'Consola Maestra de E/S & Reloj Acústico',
+                          description:
+                              'Configura el ruteo de entrada de micrófono, calibración A4, tamaño de buffer y telemetría de reloj DSP.',
+                          shortcut: 'Ctrl+Shift+I',
+                          acousticFormula:
+                              'Latency_ms = (BufferSize / SampleRate) * 1000',
+                          category: 'MOTOR DSP',
+                        ),
+                        child: IconButton(
+                          key: const Key('open_master_console_header_btn'),
+                          icon: Icon(
+                            Icons.tune_rounded,
+                            size: 16,
+                            color: tokens.accentPrimary,
+                          ),
+                          tooltip:
+                              'Consola Maestra de E/S & Reloj (Ctrl+Shift+I)',
+                          splashRadius: 14,
+                          padding: EdgeInsets.zero,
+                          visualDensity: VisualDensity.compact,
+                          style: IconButton.styleFrom(
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            padding: EdgeInsets.zero,
+                            minimumSize: const Size(24, 24),
+                          ),
+                          constraints: const BoxConstraints(
+                            minWidth: 24,
+                            minHeight: 24,
+                          ),
+                          onPressed: widget.onOpenMasterConsole,
+                        ),
                       ),
-                      constraints: const BoxConstraints(minWidth: 24, minHeight: 24),
-                      onPressed: widget.onOpenMasterConsole,
-                    ),
-                  ),
-                  if (constraints.maxWidth > 850) ...[
-                    const SizedBox(width: 4),
-                    const StudioThemeSwitcher(),
-                  ],
-                  const SizedBox(width: 4),
-                  PopupMenuButton<String>(
-                    tooltip: 'Opciones de la Estación',
-                    padding: EdgeInsets.zero,
-                    constraints: const BoxConstraints(minWidth: 24, minHeight: 24),
-                    icon: Icon(Icons.more_vert_rounded, size: 16, color: tokens.textMuted),
-                    color: tokens.panelBackground,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(tokens.radiusSmall),
-                      side: BorderSide(color: tokens.borderHairline, width: tokens.borderWidth),
-                    ),
-                    onSelected: (val) {
-                      if (val == 'master_console') widget.onOpenMasterConsole?.call();
-                      if (val == 'settings') widget.onOpenSettings?.call();
-                      if (val == 'shortcuts') widget.onOpenShortcuts();
-                      if (val == 'automations') widget.onOpenAutomations?.call();
-                      if (val == 'customizations') widget.onOpenCustomizations?.call();
-                      if (val == 'about') _showAboutTunnerDialog(context, tokens);
-                    },
-                    itemBuilder: (ctx) => [
-                      _buildPopupMenuItem('master_console', 'Consola Maestra de E/S', Icons.tune_rounded, tokens, shortcut: 'Ctrl+Shift+I'),
-                      _buildPopupMenuItem('settings', 'Ajustes del Estudio', Icons.settings_outlined, tokens),
-                      _buildPopupMenuItem('shortcuts', 'Atajos de Teclado', Icons.keyboard_outlined, tokens, shortcut: '?'),
-                      _buildPopupMenuItem('automations', 'Automatizaciones', Icons.access_time_rounded, tokens),
-                      _buildPopupMenuItem('customizations', 'Personalización Técnica', Icons.tune_rounded, tokens),
-                      const PopupMenuDivider(height: 8),
-                      _buildPopupMenuItem('about', 'Acerca de Tunner', Icons.info_outline_rounded, tokens),
+                      if (constraints.maxWidth > 850) ...[
+                        const SizedBox(width: 4),
+                        const StudioThemeSwitcher(),
+                      ],
+                      const SizedBox(width: 4),
+                      PopupMenuButton<String>(
+                        tooltip: 'Opciones de la Estación',
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints(
+                          minWidth: 24,
+                          minHeight: 24,
+                        ),
+                        icon: Icon(
+                          Icons.more_vert_rounded,
+                          size: 16,
+                          color: tokens.textMuted,
+                        ),
+                        color: tokens.panelBackground,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(
+                            tokens.radiusSmall,
+                          ),
+                          side: BorderSide(
+                            color: tokens.borderHairline,
+                            width: tokens.borderWidth,
+                          ),
+                        ),
+                        onSelected: (val) {
+                          if (val == 'master_console') {
+                            widget.onOpenMasterConsole?.call();
+                          }
+                          if (val == 'settings') widget.onOpenSettings?.call();
+                          if (val == 'shortcuts') widget.onOpenShortcuts();
+                          if (val == 'automations') {
+                            widget.onOpenAutomations?.call();
+                          }
+                          if (val == 'customizations') {
+                            widget.onOpenCustomizations?.call();
+                          }
+                          if (val == 'about') {
+                            _showAboutTunnerDialog(context, tokens);
+                          }
+                        },
+                        itemBuilder: (ctx) => [
+                          _buildPopupMenuItem(
+                            'master_console',
+                            'Consola Maestra de E/S',
+                            Icons.tune_rounded,
+                            tokens,
+                            shortcut: 'Ctrl+Shift+I',
+                          ),
+                          _buildPopupMenuItem(
+                            'settings',
+                            'Ajustes del Estudio',
+                            Icons.settings_outlined,
+                            tokens,
+                          ),
+                          _buildPopupMenuItem(
+                            'shortcuts',
+                            'Atajos de Teclado',
+                            Icons.keyboard_outlined,
+                            tokens,
+                            shortcut: '?',
+                          ),
+                          _buildPopupMenuItem(
+                            'automations',
+                            'Automatizaciones',
+                            Icons.access_time_rounded,
+                            tokens,
+                          ),
+                          _buildPopupMenuItem(
+                            'customizations',
+                            'Personalización Técnica',
+                            Icons.tune_rounded,
+                            tokens,
+                          ),
+                          const PopupMenuDivider(height: 8),
+                          _buildPopupMenuItem(
+                            'about',
+                            'Acerca de Tunner',
+                            Icons.info_outline_rounded,
+                            tokens,
+                          ),
+                        ],
+                      ),
                     ],
-                  ),
-                ],
-              );
-            },
-          ),
-        ),
+                  );
+                },
+              ),
+            ),
 
             // 2. Área Central (Sidebar Ajustable + Viewport con Splitter Interactivo)
             Expanded(
@@ -440,7 +542,10 @@ class StudioDesktopAppShellState extends State<StudioDesktopAppShell> {
                           children: [
                             // Accesos directos superiores de nivel de sistema
                             Padding(
-                              padding: const EdgeInsets.symmetric(horizontal: 8.0, vertical: 6.0),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8.0,
+                                vertical: 6.0,
+                              ),
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.stretch,
                                 children: [
@@ -465,37 +570,59 @@ class StudioDesktopAppShellState extends State<StudioDesktopAppShell> {
                             // Conmutador de Modo de Barra Lateral (Archivos VS Code / Suite de Herramientas)
                             if (widget.customSidebarExplorer != null) ...[
                               Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 4,
+                                ),
                                 decoration: BoxDecoration(
                                   color: tokens.panelHeaderBackground,
-                                  border: Border(bottom: BorderSide(color: tokens.borderHairline)),
+                                  border: Border(
+                                    bottom: BorderSide(
+                                      color: tokens.borderHairline,
+                                    ),
+                                  ),
                                 ),
                                 child: Row(
                                   children: [
                                     Expanded(
                                       child: InkWell(
-                                        key: const Key('sidebar_mode_explorer_btn'),
-                                        onTap: () => setState(() => _sidebarMode = 'explorer'),
-                                        borderRadius: BorderRadius.circular(tokens.radiusMedium),
+                                        key: const Key(
+                                          'sidebar_mode_explorer_btn',
+                                        ),
+                                        onTap: () => setState(
+                                          () => _sidebarMode = 'explorer',
+                                        ),
+                                        borderRadius: BorderRadius.circular(
+                                          tokens.radiusMedium,
+                                        ),
                                         child: Container(
-                                          padding: const EdgeInsets.symmetric(vertical: 4),
+                                          padding: const EdgeInsets.symmetric(
+                                            vertical: 4,
+                                          ),
                                           decoration: BoxDecoration(
                                             color: _sidebarMode == 'explorer'
                                                 ? tokens.elevatedSurface
                                                 : Colors.transparent,
-                                            borderRadius: BorderRadius.circular(tokens.radiusMedium),
+                                            borderRadius: BorderRadius.circular(
+                                              tokens.radiusMedium,
+                                            ),
                                             border: _sidebarMode == 'explorer'
-                                                ? Border.all(color: tokens.accentPrimary, width: tokens.borderWidth)
+                                                ? Border.all(
+                                                    color: tokens.accentPrimary,
+                                                    width: tokens.borderWidth,
+                                                  )
                                                 : null,
                                           ),
                                           child: Row(
-                                            mainAxisAlignment: MainAxisAlignment.center,
+                                            mainAxisAlignment:
+                                                MainAxisAlignment.center,
                                             mainAxisSize: MainAxisSize.min,
                                             children: [
                                               Icon(
                                                 Icons.folder_outlined,
                                                 size: 12,
-                                                color: _sidebarMode == 'explorer'
+                                                color:
+                                                    _sidebarMode == 'explorer'
                                                     ? tokens.accentPrimary
                                                     : tokens.textSecondary,
                                               ),
@@ -504,14 +631,17 @@ class StudioDesktopAppShellState extends State<StudioDesktopAppShell> {
                                                 child: Text(
                                                   'Archivos',
                                                   style: TextStyle(
-                                                    color: _sidebarMode == 'explorer'
+                                                    color:
+                                                        _sidebarMode ==
+                                                            'explorer'
                                                         ? tokens.textPrimary
                                                         : tokens.textSecondary,
                                                     fontSize: 10,
                                                     fontWeight: FontWeight.bold,
                                                   ),
                                                   maxLines: 1,
-                                                  overflow: TextOverflow.ellipsis,
+                                                  overflow:
+                                                      TextOverflow.ellipsis,
                                                 ),
                                               ),
                                             ],
@@ -522,22 +652,36 @@ class StudioDesktopAppShellState extends State<StudioDesktopAppShell> {
                                     const SizedBox(width: 4),
                                     Expanded(
                                       child: InkWell(
-                                        key: const Key('sidebar_mode_tools_btn'),
-                                        onTap: () => setState(() => _sidebarMode = 'tools'),
-                                        borderRadius: BorderRadius.circular(tokens.radiusMedium),
+                                        key: const Key(
+                                          'sidebar_mode_tools_btn',
+                                        ),
+                                        onTap: () => setState(
+                                          () => _sidebarMode = 'tools',
+                                        ),
+                                        borderRadius: BorderRadius.circular(
+                                          tokens.radiusMedium,
+                                        ),
                                         child: Container(
-                                          padding: const EdgeInsets.symmetric(vertical: 4),
+                                          padding: const EdgeInsets.symmetric(
+                                            vertical: 4,
+                                          ),
                                           decoration: BoxDecoration(
                                             color: _sidebarMode == 'tools'
                                                 ? tokens.elevatedSurface
                                                 : Colors.transparent,
-                                            borderRadius: BorderRadius.circular(tokens.radiusMedium),
+                                            borderRadius: BorderRadius.circular(
+                                              tokens.radiusMedium,
+                                            ),
                                             border: _sidebarMode == 'tools'
-                                                ? Border.all(color: tokens.accentPrimary, width: tokens.borderWidth)
+                                                ? Border.all(
+                                                    color: tokens.accentPrimary,
+                                                    width: tokens.borderWidth,
+                                                  )
                                                 : null,
                                           ),
                                           child: Row(
-                                            mainAxisAlignment: MainAxisAlignment.center,
+                                            mainAxisAlignment:
+                                                MainAxisAlignment.center,
                                             mainAxisSize: MainAxisSize.min,
                                             children: [
                                               Icon(
@@ -552,14 +696,16 @@ class StudioDesktopAppShellState extends State<StudioDesktopAppShell> {
                                                 child: Text(
                                                   'Herramientas',
                                                   style: TextStyle(
-                                                    color: _sidebarMode == 'tools'
+                                                    color:
+                                                        _sidebarMode == 'tools'
                                                         ? tokens.textPrimary
                                                         : tokens.textSecondary,
                                                     fontSize: 10,
                                                     fontWeight: FontWeight.bold,
                                                   ),
                                                   maxLines: 1,
-                                                  overflow: TextOverflow.ellipsis,
+                                                  overflow:
+                                                      TextOverflow.ellipsis,
                                                 ),
                                               ),
                                             ],
@@ -574,7 +720,9 @@ class StudioDesktopAppShellState extends State<StudioDesktopAppShell> {
 
                             // Árbol Jerárquico de Proyectos y Carpetas (VS Code Explorer o Suite de Herramientas)
                             Expanded(
-                              child: (_sidebarMode == 'explorer' && widget.customSidebarExplorer != null)
+                              child:
+                                  (_sidebarMode == 'explorer' &&
+                                      widget.customSidebarExplorer != null)
                                   ? widget.customSidebarExplorer!
                                   : StudioTreeView(
                                       sections: widget.navigationSections,
@@ -584,14 +732,19 @@ class StudioDesktopAppShellState extends State<StudioDesktopAppShell> {
 
                             // Instrumento Activo
                             if (widget.sidebarFooter != null) ...[
-                              const StudioHairline(orientation: Axis.horizontal),
+                              const StudioHairline(
+                                orientation: Axis.horizontal,
+                              ),
                               widget.sidebarFooter!,
                             ],
 
                             // Pie Fijo de la Barra Lateral: Settings
                             const StudioHairline(orientation: Axis.horizontal),
                             Padding(
-                              padding: const EdgeInsets.symmetric(horizontal: 8.0, vertical: 6.0),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8.0,
+                                vertical: 6.0,
+                              ),
                               child: _buildSidebarUtilityItem(
                                 icon: Icons.settings_outlined,
                                 title: 'Settings',
@@ -607,7 +760,8 @@ class StudioDesktopAppShellState extends State<StudioDesktopAppShell> {
                     StudioSplitter(
                       orientation: Axis.horizontal,
                       onDelta: _onResizeSidebar,
-                      onDoubleTapReset: () => setState(() => _sidebarWidth = 260.0),
+                      onDoubleTapReset: () =>
+                          setState(() => _sidebarWidth = 260.0),
                     ),
                   ],
 
@@ -623,7 +777,9 @@ class StudioDesktopAppShellState extends State<StudioDesktopAppShell> {
                               // Barra de Espacios de Trabajo estilo DAW comercial
                               Container(
                                 height: 34.0,
-                                padding: const EdgeInsets.symmetric(horizontal: 10.0),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10.0,
+                                ),
                                 decoration: BoxDecoration(
                                   color: tokens.panelHeaderBackground,
                                   border: Border(
@@ -641,18 +797,31 @@ class StudioDesktopAppShellState extends State<StudioDesktopAppShell> {
                                         Expanded(
                                           child: StudioWorkspaceTabBar(
                                             activeIndex: widget.currentTabIndex,
-                                            onTabSelected: (idx) => widget.onNavigateToTabIndex?.call(idx),
+                                            onTabSelected: (idx) => widget
+                                                .onNavigateToTabIndex
+                                                ?.call(idx),
                                           ),
                                         ),
-                                        if (headerConstraints.maxWidth >= 640) ...[
+                                        if (headerConstraints.maxWidth >=
+                                            640) ...[
                                           const SizedBox(width: 8),
-                                          if (_isDualSplitActive && widget.secondaryView != null) ...[
+                                          if (_isDualSplitActive &&
+                                              widget.secondaryView != null) ...[
                                             Container(
-                                              padding: const EdgeInsets.symmetric(horizontal: 6.0, vertical: 2.0),
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                    horizontal: 6.0,
+                                                    vertical: 2.0,
+                                                  ),
                                               decoration: BoxDecoration(
-                                                color: tokens.accentPrimary.withValues(alpha: 0.15),
-                                                borderRadius: BorderRadius.circular(3.0),
-                                                border: Border.all(color: tokens.accentPrimary.withValues(alpha: 0.3)),
+                                                color: tokens.accentPrimary
+                                                    .withValues(alpha: 0.15),
+                                                borderRadius:
+                                                    BorderRadius.circular(3.0),
+                                                border: Border.all(
+                                                  color: tokens.accentPrimary
+                                                      .withValues(alpha: 0.3),
+                                                ),
                                               ),
                                               child: Text(
                                                 'MODO DUAL SPLIT ACTIVO',
@@ -683,27 +852,42 @@ class StudioDesktopAppShellState extends State<StudioDesktopAppShell> {
 
                               // Viewport central interactivo (Individual o Split Dual)
                               Expanded(
-                                child: (_isDualSplitActive && widget.secondaryView != null)
+                                child:
+                                    (_isDualSplitActive &&
+                                        widget.secondaryView != null)
                                     ? Row(
-                                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.stretch,
                                         children: [
                                           SizedBox(
                                             width: () {
-                                              final minPane = constraints.maxWidth * 0.35 < 200.0
+                                              final minPane =
+                                                  constraints.maxWidth * 0.35 <
+                                                      200.0
                                                   ? constraints.maxWidth * 0.35
                                                   : 200.0;
-                                              final maxPane = (constraints.maxWidth - minPane) > minPane
-                                                  ? (constraints.maxWidth - minPane)
+                                              final maxPane =
+                                                  (constraints.maxWidth -
+                                                          minPane) >
+                                                      minPane
+                                                  ? (constraints.maxWidth -
+                                                        minPane)
                                                   : minPane;
-                                              return (constraints.maxWidth * _dualSplitRatio)
+                                              return (constraints.maxWidth *
+                                                      _dualSplitRatio)
                                                   .clamp(minPane, maxPane);
                                             }(),
                                             child: widget.activeView,
                                           ),
                                           StudioSplitter(
                                             orientation: Axis.horizontal,
-                                            onDelta: (d) => _onResizeSplit(d, constraints.maxWidth),
-                                            onDoubleTapReset: () => setState(() => _dualSplitRatio = 0.50),
+                                            onDelta: (d) => _onResizeSplit(
+                                              d,
+                                              constraints.maxWidth,
+                                            ),
+                                            onDoubleTapReset: () => setState(
+                                              () => _dualSplitRatio = 0.50,
+                                            ),
                                           ),
                                           Expanded(
                                             child: widget.secondaryView!,
@@ -715,11 +899,15 @@ class StudioDesktopAppShellState extends State<StudioDesktopAppShell> {
 
                               // Barra de Comandos / Prompt Acústico estilo Antigravity IDE
                               if (_isCommandPromptVisible) ...[
-                                if (widget.promptSuggestions != null && widget.promptSuggestions!.isNotEmpty)
+                                if (widget.promptSuggestions != null &&
+                                    widget.promptSuggestions!.isNotEmpty)
                                   StudioCommandPromptBar(
                                     suggestions: widget.promptSuggestions!,
-                                    onOpenHelp: widget.onOpenHelp ?? widget.onOpenShortcuts,
-                                    onCommandExecuted: widget.onCommandSubmitted,
+                                    onOpenHelp:
+                                        widget.onOpenHelp ??
+                                        widget.onOpenShortcuts,
+                                    onCommandExecuted:
+                                        widget.onCommandSubmitted,
                                     engineName: widget.engineName,
                                     isRecording: widget.isRecording,
                                     onToggleRecording: widget.onToggleRecording,
@@ -758,7 +946,10 @@ class StudioDesktopAppShellState extends State<StudioDesktopAppShell> {
                   Expanded(
                     child: Row(
                       children: [
-                        const StudioStatusLed(state: StudioLedState.active, size: 6.0),
+                        const StudioStatusLed(
+                          state: StudioLedState.active,
+                          size: 6.0,
+                        ),
                         const SizedBox(width: 6),
                         Text(
                           'MOTOR DSP EN LÍNEA',
@@ -770,11 +961,15 @@ class StudioDesktopAppShellState extends State<StudioDesktopAppShell> {
                           ),
                         ),
                         const SizedBox(width: 12),
-                        const StudioHairline(orientation: Axis.vertical, length: 12),
+                        const StudioHairline(
+                          orientation: Axis.vertical,
+                          length: 12,
+                        ),
                         const SizedBox(width: 12),
                         Flexible(
                           child: Text(
-                            widget.bufferLatencyLabel ?? 'BUFFER: 256 • LATENCIA: 5.3 ms',
+                            widget.bufferLatencyLabel ??
+                                'BUFFER: 256 • LATENCIA: 5.3 ms',
                             style: TextStyle(
                               color: tokens.textMuted,
                               fontSize: 9.0,
@@ -785,10 +980,17 @@ class StudioDesktopAppShellState extends State<StudioDesktopAppShell> {
                         ),
                         const SizedBox(width: 8),
                         if (widget.customStatusItems != null) ...[
-                          for (int i = 0; i < widget.customStatusItems!.length; i++) ...[
+                          for (
+                            int i = 0;
+                            i < widget.customStatusItems!.length;
+                            i++
+                          ) ...[
                             if (i > 0) ...[
                               const SizedBox(width: 8),
-                              const StudioHairline(orientation: Axis.vertical, length: 12),
+                              const StudioHairline(
+                                orientation: Axis.vertical,
+                                length: 12,
+                              ),
                               const SizedBox(width: 8),
                             ],
                             widget.customStatusItems![i],
@@ -931,18 +1133,42 @@ class StudioDesktopAppShellState extends State<StudioDesktopAppShell> {
         if (val == 'updates') {
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
-              content: Text('Tunner v1.0.0 Pro Studio está actualizado con el motor acústico más reciente.'),
+              content: Text(
+                'Tunner v1.0.0 Pro Studio está actualizado con el motor acústico más reciente.',
+              ),
               duration: Duration(seconds: 2),
             ),
           );
         }
       },
       items: [
-        _buildPopupMenuItem('about', 'Acerca de Tunner', Icons.info_outline_rounded, tokens),
-        _buildPopupMenuItem('shortcuts', 'Guía de Atajos de Teclado', Icons.keyboard_outlined, tokens, shortcut: '?'),
-        _buildPopupMenuItem('settings', 'Preferencias del Estudio...', Icons.tune_rounded, tokens, shortcut: 'Ctrl+,'),
+        _buildPopupMenuItem(
+          'about',
+          'Acerca de Tunner',
+          Icons.info_outline_rounded,
+          tokens,
+        ),
+        _buildPopupMenuItem(
+          'shortcuts',
+          'Guía de Atajos de Teclado',
+          Icons.keyboard_outlined,
+          tokens,
+          shortcut: '?',
+        ),
+        _buildPopupMenuItem(
+          'settings',
+          'Preferencias del Estudio...',
+          Icons.tune_rounded,
+          tokens,
+          shortcut: 'Ctrl+,',
+        ),
         const PopupMenuDivider(height: 8),
-        _buildPopupMenuItem('updates', 'Comprobar Actualizaciones', Icons.system_update_alt_rounded, tokens),
+        _buildPopupMenuItem(
+          'updates',
+          'Comprobar Actualizaciones',
+          Icons.system_update_alt_rounded,
+          tokens,
+        ),
       ],
     );
   }
@@ -959,19 +1185,67 @@ class StudioDesktopAppShellState extends State<StudioDesktopAppShell> {
         if (val == 'save_as') widget.onMenuSaveAs?.call();
         if (val == 'import_file') widget.onMenuImportFile?.call();
         if (val == 'export_file') widget.onMenuExport?.call();
-        if (val == 'open_in_explorer') widget.onMenuOpenWorkspaceInExplorer?.call();
+        if (val == 'open_in_explorer') {
+          widget.onMenuOpenWorkspaceInExplorer?.call();
+        }
       },
       items: [
-        _buildPopupMenuItem('new_file', 'Nuevo Archivo / Partitura...', Icons.note_add_outlined, tokens, shortcut: 'Ctrl+N', iconId: StudioIconId.fileNew),
-        _buildPopupMenuItem('open_file', 'Abrir Archivo...', Icons.file_open_outlined, tokens, shortcut: 'Ctrl+O', iconId: StudioIconId.fileOpen),
+        _buildPopupMenuItem(
+          'new_file',
+          'Nuevo Archivo / Partitura...',
+          Icons.note_add_outlined,
+          tokens,
+          shortcut: 'Ctrl+N',
+          iconId: StudioIconId.fileNew,
+        ),
+        _buildPopupMenuItem(
+          'open_file',
+          'Abrir Archivo...',
+          Icons.file_open_outlined,
+          tokens,
+          shortcut: 'Ctrl+O',
+          iconId: StudioIconId.fileOpen,
+        ),
         const PopupMenuDivider(height: 8),
-        _buildPopupMenuItem('save', 'Guardar', Icons.save_outlined, tokens, shortcut: 'Ctrl+S', iconId: StudioIconId.fileSave),
-        _buildPopupMenuItem('save_as', 'Guardar como...', Icons.save_as_outlined, tokens, shortcut: 'Ctrl+Shift+S', iconId: StudioIconId.fileSave),
+        _buildPopupMenuItem(
+          'save',
+          'Guardar',
+          Icons.save_outlined,
+          tokens,
+          shortcut: 'Ctrl+S',
+          iconId: StudioIconId.fileSave,
+        ),
+        _buildPopupMenuItem(
+          'save_as',
+          'Guardar como...',
+          Icons.save_as_outlined,
+          tokens,
+          shortcut: 'Ctrl+Shift+S',
+          iconId: StudioIconId.fileSave,
+        ),
         const PopupMenuDivider(height: 8),
-        _buildPopupMenuItem('import_file', 'Importar (MusicXML / MIDI / Audio / PDF)...', Icons.drive_folder_upload_outlined, tokens, iconId: StudioIconId.fileMusicXmlMidi),
-        _buildPopupMenuItem('export_file', 'Exportar (PDF / MusicXML / MIDI / Stems)...', Icons.ios_share_outlined, tokens, iconId: StudioIconId.fileExportPdf),
+        _buildPopupMenuItem(
+          'import_file',
+          'Importar (MusicXML / MIDI / Audio / PDF)...',
+          Icons.drive_folder_upload_outlined,
+          tokens,
+          iconId: StudioIconId.fileMusicXmlMidi,
+        ),
+        _buildPopupMenuItem(
+          'export_file',
+          'Exportar (PDF / MusicXML / MIDI / Stems)...',
+          Icons.ios_share_outlined,
+          tokens,
+          iconId: StudioIconId.fileExportPdf,
+        ),
         const PopupMenuDivider(height: 8),
-        _buildPopupMenuItem('open_in_explorer', 'Abrir carpeta en explorador del sistema', Icons.folder_open_rounded, tokens, iconId: StudioIconId.fileFolder),
+        _buildPopupMenuItem(
+          'open_in_explorer',
+          'Abrir carpeta en explorador del sistema',
+          Icons.folder_open_rounded,
+          tokens,
+          iconId: StudioIconId.fileFolder,
+        ),
       ],
     );
   }
@@ -989,12 +1263,40 @@ class StudioDesktopAppShellState extends State<StudioDesktopAppShell> {
         if (val == 'reset_workspace') widget.onMenuResetWorkspace?.call();
       },
       items: [
-        _buildPopupMenuItem('new_score', 'Nueva Partitura...', Icons.post_add_rounded, tokens, shortcut: 'Ctrl+N'),
-        _buildPopupMenuItem('import_file', 'Importar Archivo Universal...', Icons.file_open_outlined, tokens, shortcut: 'Ctrl+O'),
-        _buildPopupMenuItem('new_preset', 'Nuevo Preset de Afinación...', Icons.bookmark_add_outlined, tokens),
+        _buildPopupMenuItem(
+          'new_score',
+          'Nueva Partitura...',
+          Icons.post_add_rounded,
+          tokens,
+          shortcut: 'Ctrl+N',
+        ),
+        _buildPopupMenuItem(
+          'import_file',
+          'Importar Archivo Universal...',
+          Icons.file_open_outlined,
+          tokens,
+          shortcut: 'Ctrl+O',
+        ),
+        _buildPopupMenuItem(
+          'new_preset',
+          'Nuevo Preset de Afinación...',
+          Icons.bookmark_add_outlined,
+          tokens,
+        ),
         const PopupMenuDivider(height: 8),
-        _buildPopupMenuItem('save_workspace', 'Guardar Estado de Sesión', Icons.save_outlined, tokens, shortcut: 'Ctrl+S'),
-        _buildPopupMenuItem('reset_workspace', 'Reiniciar Espacio de Trabajo', Icons.refresh_rounded, tokens),
+        _buildPopupMenuItem(
+          'save_workspace',
+          'Guardar Estado de Sesión',
+          Icons.save_outlined,
+          tokens,
+          shortcut: 'Ctrl+S',
+        ),
+        _buildPopupMenuItem(
+          'reset_workspace',
+          'Reiniciar Espacio de Trabajo',
+          Icons.refresh_rounded,
+          tokens,
+        ),
       ],
     );
   }
@@ -1015,22 +1317,63 @@ class StudioDesktopAppShellState extends State<StudioDesktopAppShell> {
         if (val == 'spectrogram') widget.onOpenSpectrogram?.call();
       },
       items: [
-        _buildPopupMenuItem('toggle_sidebar', 'Alternar Barra Lateral', Icons.view_sidebar_rounded, tokens, shortcut: 'Ctrl+B'),
-        _buildPopupMenuItem('toggle_dual_split', 'Alternar Vista Dividida Dual', Icons.vertical_split_rounded, tokens, shortcut: 'Ctrl+Shift+D'),
+        _buildPopupMenuItem(
+          'toggle_sidebar',
+          'Alternar Barra Lateral',
+          Icons.view_sidebar_rounded,
+          tokens,
+          shortcut: 'Ctrl+B',
+        ),
+        _buildPopupMenuItem(
+          'toggle_dual_split',
+          'Alternar Vista Dividida Dual',
+          Icons.vertical_split_rounded,
+          tokens,
+          shortcut: 'Ctrl+Shift+D',
+        ),
         _buildPopupMenuItem(
           'toggle_command_prompt',
-          _isCommandPromptVisible ? 'Ocultar Barra de Comandos CLI' : 'Mostrar Barra de Comandos CLI',
+          _isCommandPromptVisible
+              ? 'Ocultar Barra de Comandos CLI'
+              : 'Mostrar Barra de Comandos CLI',
           Icons.terminal,
           tokens,
           shortcut: 'Ctrl+~',
         ),
         const PopupMenuDivider(height: 8),
-        _buildPopupMenuItem('search', 'Búsqueda Rápida Omnibox', Icons.search_rounded, tokens, shortcut: 'Ctrl+K'),
-        _buildPopupMenuItem('toggle_rack', 'Rack Modular de Estudio', Icons.developer_board_rounded, tokens, shortcut: 'F2'),
-        _buildPopupMenuItem('spectrogram', 'Espectrograma FFT Pantalla Completa', Icons.graphic_eq_rounded, tokens),
+        _buildPopupMenuItem(
+          'search',
+          'Búsqueda Rápida Omnibox',
+          Icons.search_rounded,
+          tokens,
+          shortcut: 'Ctrl+K',
+        ),
+        _buildPopupMenuItem(
+          'toggle_rack',
+          'Rack Modular de Estudio',
+          Icons.developer_board_rounded,
+          tokens,
+          shortcut: 'F2',
+        ),
+        _buildPopupMenuItem(
+          'spectrogram',
+          'Espectrograma FFT Pantalla Completa',
+          Icons.graphic_eq_rounded,
+          tokens,
+        ),
         const PopupMenuDivider(height: 8),
-        _buildPopupMenuItem('automations', 'Panel de Automatizaciones', Icons.access_time_rounded, tokens),
-        _buildPopupMenuItem('customizations', 'Personalización Técnica DSP', Icons.tune_rounded, tokens),
+        _buildPopupMenuItem(
+          'automations',
+          'Panel de Automatizaciones',
+          Icons.access_time_rounded,
+          tokens,
+        ),
+        _buildPopupMenuItem(
+          'customizations',
+          'Personalización Técnica DSP',
+          Icons.tune_rounded,
+          tokens,
+        ),
       ],
     );
   }
@@ -1076,7 +1419,10 @@ class StudioDesktopAppShellState extends State<StudioDesktopAppShell> {
           elevation: 8,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(tokens.radiusSmall),
-            side: BorderSide(color: tokens.borderHairline, width: tokens.borderWidth),
+            side: BorderSide(
+              color: tokens.borderHairline,
+              width: tokens.borderWidth,
+            ),
           ),
         ),
       ),
@@ -1088,7 +1434,10 @@ class StudioDesktopAppShellState extends State<StudioDesktopAppShell> {
         color: tokens.panelBackground,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(tokens.radiusSmall),
-          side: BorderSide(color: tokens.borderHairline, width: tokens.borderWidth),
+          side: BorderSide(
+            color: tokens.borderHairline,
+            width: tokens.borderWidth,
+          ),
         ),
         onSelected: onSelected,
         itemBuilder: (ctx) => items,
@@ -1157,97 +1506,109 @@ class StudioDesktopAppShellState extends State<StudioDesktopAppShell> {
   }
 
   void _showAboutTunnerDialog(BuildContext context, StudioDesignTokens tokens) {
-    showDialog(
-      context: context,
-      builder: (ctx) => Dialog(
-        backgroundColor: tokens.panelBackground,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(tokens.radiusMedium),
-          side: BorderSide(color: tokens.borderHairline, width: tokens.borderWidth),
-        ),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 420),
-          child: Padding(
-            padding: const EdgeInsets.all(20),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Container(
-                      width: 28,
-                      height: 28,
-                      decoration: BoxDecoration(
-                        color: tokens.accentPrimary.withValues(alpha: 0.15),
-                        borderRadius: BorderRadius.circular(tokens.radiusSmall),
-                        border: Border.all(color: tokens.accentPrimary.withValues(alpha: 0.3)),
-                      ),
-                      alignment: Alignment.center,
-                      child: Text(
-                        'T',
-                        style: TextStyle(
-                          color: tokens.accentPrimary,
-                          fontWeight: FontWeight.w900,
-                          fontSize: 14,
+    unawaited(
+      showDialog<void>(
+        context: context,
+        builder: (ctx) => Dialog(
+          backgroundColor: tokens.panelBackground,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(tokens.radiusMedium),
+            side: BorderSide(
+              color: tokens.borderHairline,
+              width: tokens.borderWidth,
+            ),
+          ),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 420),
+            child: Padding(
+              padding: const EdgeInsets.all(20),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Container(
+                        width: 28,
+                        height: 28,
+                        decoration: BoxDecoration(
+                          color: tokens.accentPrimary.withValues(alpha: 0.15),
+                          borderRadius: BorderRadius.circular(
+                            tokens.radiusSmall,
+                          ),
+                          border: Border.all(
+                            color: tokens.accentPrimary.withValues(alpha: 0.3),
+                          ),
                         ),
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Tunner Studio Workstation',
+                        alignment: Alignment.center,
+                        child: Text(
+                          'T',
                           style: TextStyle(
-                            color: tokens.textPrimary,
-                            fontWeight: FontWeight.bold,
+                            color: tokens.accentPrimary,
+                            fontWeight: FontWeight.w900,
                             fontSize: 14,
                           ),
                         ),
-                        Text(
-                          'Version ${widget.appVersion} • Licencia Libre y Abierta',
-                          style: TextStyle(
-                            color: tokens.textMuted,
-                            fontSize: 10,
+                      ),
+                      const SizedBox(width: 10),
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Tunner Studio Workstation',
+                            style: TextStyle(
+                              color: tokens.textPrimary,
+                              fontWeight: FontWeight.bold,
+                              fontSize: 14,
+                            ),
                           ),
+                          Text(
+                            'Version ${widget.appVersion} • Licencia Libre y Abierta',
+                            style: TextStyle(
+                              color: tokens.textMuted,
+                              fontSize: 10,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 14),
+                  const StudioHairline(orientation: Axis.horizontal),
+                  const SizedBox(height: 14),
+                  Text(
+                    'Tunner es una estación de trabajo acústica y pedagógica de alta fidelidad, construida bajo Clean Architecture para educación musical y producción de audio profesional.',
+                    style: TextStyle(
+                      color: tokens.textSecondary,
+                      fontSize: 11.5,
+                      height: 1.4,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  Text(
+                    'Diseñada con rendimiento determinista, sin bucles activos de CPU y operando 100% offline.',
+                    style: TextStyle(
+                      color: tokens.textMuted,
+                      fontSize: 10.5,
+                      fontStyle: FontStyle.italic,
+                    ),
+                  ),
+                  const SizedBox(height: 18),
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: TextButton(
+                      onPressed: () => Navigator.of(ctx).pop(),
+                      child: Text(
+                        'Cerrar',
+                        style: TextStyle(
+                          color: tokens.accentPrimary,
+                          fontSize: 12,
                         ),
-                      ],
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 14),
-                const StudioHairline(orientation: Axis.horizontal),
-                const SizedBox(height: 14),
-                Text(
-                  'Tunner es una estación de trabajo acústica y pedagógica de alta fidelidad, construida bajo Clean Architecture para educación musical y producción de audio profesional.',
-                  style: TextStyle(
-                    color: tokens.textSecondary,
-                    fontSize: 11.5,
-                    height: 1.4,
-                  ),
-                ),
-                const SizedBox(height: 12),
-                Text(
-                  'Diseñada con rendimiento determinista, sin bucles activos de CPU y operando 100% offline.',
-                  style: TextStyle(
-                    color: tokens.textMuted,
-                    fontSize: 10.5,
-                    fontStyle: FontStyle.italic,
-                  ),
-                ),
-                const SizedBox(height: 18),
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: TextButton(
-                    onPressed: () => Navigator.of(ctx).pop(),
-                    child: Text(
-                      'Cerrar',
-                      style: TextStyle(color: tokens.accentPrimary, fontSize: 12),
+                      ),
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
@@ -1295,7 +1656,10 @@ class StudioDesktopAppShellState extends State<StudioDesktopAppShell> {
         decoration: BoxDecoration(
           color: tokens.panelHeaderBackground,
           borderRadius: BorderRadius.circular(tokens.radiusSmall),
-          border: Border.all(color: tokens.borderHairline, width: tokens.borderWidth),
+          border: Border.all(
+            color: tokens.borderHairline,
+            width: tokens.borderWidth,
+          ),
         ),
         child: Row(
           children: [
@@ -1313,7 +1677,10 @@ class StudioDesktopAppShellState extends State<StudioDesktopAppShell> {
               ),
             ),
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 6.0, vertical: 2.0),
+              padding: const EdgeInsets.symmetric(
+                horizontal: 6.0,
+                vertical: 2.0,
+              ),
               decoration: BoxDecoration(
                 color: tokens.canvasBackground,
                 borderRadius: BorderRadius.circular(3.0),
@@ -1331,7 +1698,10 @@ class StudioDesktopAppShellState extends State<StudioDesktopAppShell> {
             ),
             const SizedBox(width: 6),
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 6.0, vertical: 2.0),
+              padding: const EdgeInsets.symmetric(
+                horizontal: 6.0,
+                vertical: 2.0,
+              ),
               decoration: BoxDecoration(
                 color: tokens.canvasBackground,
                 borderRadius: BorderRadius.circular(3.0),
@@ -1355,7 +1725,8 @@ class StudioDesktopAppShellState extends State<StudioDesktopAppShell> {
 
   Widget _buildRightContextualInspectorPanel(StudioDesignTokens tokens) {
     final tabs = StudioWorkspaceTabSpec.canonicalTabs;
-    final activeSpec = (widget.currentTabIndex >= 0 && widget.currentTabIndex < tabs.length)
+    final activeSpec =
+        (widget.currentTabIndex >= 0 && widget.currentTabIndex < tabs.length)
         ? tabs[widget.currentTabIndex]
         : null;
     return Container(
@@ -1387,7 +1758,11 @@ class StudioDesktopAppShellState extends State<StudioDesktopAppShell> {
             ),
             child: Row(
               children: [
-                Icon(Icons.tune_rounded, size: 13.0, color: tokens.accentPrimary),
+                Icon(
+                  Icons.tune_rounded,
+                  size: 13.0,
+                  color: tokens.accentPrimary,
+                ),
                 const SizedBox(width: 6.0),
                 Expanded(
                   child: Text(
@@ -1404,7 +1779,11 @@ class StudioDesktopAppShellState extends State<StudioDesktopAppShell> {
                 InkWell(
                   key: const Key('btn_close_right_inspector'),
                   onTap: toggleInspector,
-                  child: Icon(Icons.close_rounded, size: 14.0, color: tokens.textMuted),
+                  child: Icon(
+                    Icons.close_rounded,
+                    size: 14.0,
+                    color: tokens.textMuted,
+                  ),
                 ),
               ],
             ),
@@ -1442,7 +1821,9 @@ class StudioDesktopAppShellState extends State<StudioDesktopAppShell> {
                         _buildInspectorKeyValueRow(
                           tokens,
                           'Espacio Activo',
-                          widget.activeTabId ?? activeSpec?.windowMenuTitle ?? 'Estudio',
+                          widget.activeTabId ??
+                              activeSpec?.windowMenuTitle ??
+                              'Estudio',
                         ),
                         const SizedBox(height: 5.0),
                         _buildInspectorKeyValueRow(
@@ -1474,12 +1855,16 @@ class StudioDesktopAppShellState extends State<StudioDesktopAppShell> {
                     key: const Key('inspector_level_2_advanced_toggle'),
                     onTap: () {
                       setState(() {
-                        _isInspectorLevel2Expanded = !_isInspectorLevel2Expanded;
+                        _isInspectorLevel2Expanded =
+                            !_isInspectorLevel2Expanded;
                       });
                     },
                     borderRadius: BorderRadius.circular(tokens.radiusSmall),
                     child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10.0, vertical: 8.0),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10.0,
+                        vertical: 8.0,
+                      ),
                       decoration: BoxDecoration(
                         color: tokens.panelHeaderBackground,
                         borderRadius: BorderRadius.circular(tokens.radiusSmall),
@@ -1546,13 +1931,17 @@ class StudioDesktopAppShellState extends State<StudioDesktopAppShell> {
                           _buildInspectorKeyValueRow(
                             tokens,
                             'Estado Audio',
-                            widget.isAudioEngineActive ? 'EN LÍNEA (ACTIVO)' : 'EN ESPERA',
+                            widget.isAudioEngineActive
+                                ? 'EN LÍNEA (ACTIVO)'
+                                : 'EN ESPERA',
                           ),
                           const SizedBox(height: 5.0),
                           _buildInspectorKeyValueRow(
                             tokens,
                             'Vista Dual Split',
-                            _isDualSplitActive ? 'Habilitada' : 'Simple (Canvas-First)',
+                            _isDualSplitActive
+                                ? 'Habilitada'
+                                : 'Simple (Canvas-First)',
                           ),
                         ],
                       ),
@@ -1579,13 +1968,7 @@ class StudioDesktopAppShellState extends State<StudioDesktopAppShell> {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Text(
-          label,
-          style: TextStyle(
-            color: tokens.textMuted,
-            fontSize: 10.0,
-          ),
-        ),
+        Text(label, style: TextStyle(color: tokens.textMuted, fontSize: 10.0)),
         const SizedBox(width: 8.0),
         Flexible(
           child: Text(

@@ -35,10 +35,7 @@ class _PdfMatrix {
   static const _PdfMatrix identity = _PdfMatrix(1.0, 0.0, 0.0, 1.0, 0.0, 0.0);
 
   _PdfPoint transform(double x, double y) {
-    return _PdfPoint(
-      a * x + c * y + e,
-      b * x + d * y + f,
-    );
+    return _PdfPoint(a * x + c * y + e, b * x + d * y + f);
   }
 
   /// Pre-multiplica `this * other` conforme a ISO 32000-1 (`M_new * CTM`).
@@ -68,15 +65,12 @@ class _PdfSubpath {
 
   final List<OmrLine> lineSegments = [];
 
-  _PdfSubpath(
-    this.startPoint, {
-    this.isRect = false,
-    this.isClosed = false,
-  })  : currentPoint = startPoint,
-        minX = startPoint.x,
-        maxX = startPoint.x,
-        minY = startPoint.y,
-        maxY = startPoint.y;
+  _PdfSubpath(this.startPoint, {this.isRect = false, this.isClosed = false})
+    : currentPoint = startPoint,
+      minX = startPoint.x,
+      maxX = startPoint.x,
+      minY = startPoint.y,
+      maxY = startPoint.y;
 
   void includePoint(double x, double y) {
     if (x < minX) minX = x;
@@ -86,7 +80,9 @@ class _PdfSubpath {
   }
 
   void addLineTo(_PdfPoint end) {
-    lineSegments.add(OmrLine(x1: currentPoint.x, y1: currentPoint.y, x2: end.x, y2: end.y));
+    lineSegments.add(
+      OmrLine(x1: currentPoint.x, y1: currentPoint.y, x2: end.x, y2: end.y),
+    );
     includePoint(end.x, end.y);
     currentPoint = end;
   }
@@ -106,9 +102,17 @@ class _PdfSubpath {
   }
 
   void close() {
-    if (!isClosed && !hasCurve && !isRect && currentPoint.distanceTo(startPoint) > 0.01) {
+    if (!isClosed &&
+        !hasCurve &&
+        !isRect &&
+        currentPoint.distanceTo(startPoint) > 0.01) {
       lineSegments.add(
-        OmrLine(x1: currentPoint.x, y1: currentPoint.y, x2: startPoint.x, y2: startPoint.y),
+        OmrLine(
+          x1: currentPoint.x,
+          y1: currentPoint.y,
+          x2: startPoint.x,
+          y2: startPoint.y,
+        ),
       );
     }
     isClosed = true;
@@ -159,16 +163,112 @@ class _PdfSubpath {
   }
 }
 
+/// OutputStream acotado que contabiliza los bytes inflados por chunks
+/// y aborta inmediatamente al superar la cuota por stream o del documento.
+class _BoundedPdfOutputStream extends OutputStream {
+  final int maxStreamBytes;
+  final int maxRemainingDocumentBytes;
+  final OutputMemoryStream _inner = OutputMemoryStream();
+  int _written = 0;
+  String? exceededMessage;
+
+  _BoundedPdfOutputStream({
+    required this.maxStreamBytes,
+    required this.maxRemainingDocumentBytes,
+  }) : super(byteOrder: ByteOrder.littleEndian);
+
+  void _recordBytes(int count) {
+    if (count <= 0) return;
+    _written += count;
+    if (_written > maxStreamBytes) {
+      exceededMessage =
+          'Stream PDF FlateDecode supera la cuota maxima segura por stream ($maxStreamBytes bytes).';
+      throw FormatException(exceededMessage!);
+    }
+    if (_written > maxRemainingDocumentBytes) {
+      exceededMessage =
+          'Presupuesto acumulado de descompresion PDF superado ($maxRemainingDocumentBytes bytes restantes).';
+      throw FormatException(exceededMessage!);
+    }
+  }
+
+  @override
+  int get length => _inner.length;
+
+  @override
+  void open() => _inner.open();
+
+  @override
+  Future<void> close() => _inner.close();
+
+  @override
+  void closeSync() => _inner.closeSync();
+
+  @override
+  bool get isOpen => _inner.isOpen;
+
+  @override
+  void clear() {
+    _written = 0;
+    exceededMessage = null;
+    _inner.clear();
+  }
+
+  @override
+  void flush() => _inner.flush();
+
+  @override
+  void writeByte(int value) {
+    _recordBytes(1);
+    _inner.writeByte(value);
+  }
+
+  @override
+  void writeBytes(List<int> bytes, {int? length}) {
+    _recordBytes(length ?? bytes.length);
+    _inner.writeBytes(bytes, length: length);
+  }
+
+  @override
+  void writeStream(InputStream stream) {
+    _recordBytes(stream.length);
+    _inner.writeStream(stream);
+  }
+
+  @override
+  void writeBackReference(int distance, int count) {
+    _recordBytes(count);
+    _inner.writeBackReference(distance, count);
+  }
+
+  @override
+  Uint8List subset(int start, [int? end]) => _inner.subset(start, end);
+
+  @override
+  Uint8List getBytes() => _inner.getBytes();
+}
+
 /// Decodificador especializado para partituras en formato PDF mediante Reconocimiento Óptico Vectorial (Vector OMR).
 /// 100% Offline, sin dependencias nativas externas.
 /// Extrae flujos de dibujo gráficos vectoriales (q, Q, cm, m, l, re, c, v, y, h, S, s, f, F, B)
-/// de objetos PDF, descomprime flujos FlateDecode (ZLib) y delega a [VectorOmrEngine]
-/// para reconstruir pentagramas, compases y notas musicales en un [HierarchicalScore].
+/// de objetos PDF, descomprime flujos FlateDecode (ZLib) de forma acotada por chunks
+/// y delega a [VectorOmrEngine] para reconstruir pentagramas, compases y notas musicales
+/// en un [HierarchicalScore].
 class PdfScoreParser implements IScoreParserService {
+  /// Tope por defecto por cada flujo `/FlateDecode` individual (16 MB).
+  static const int defaultMaxStreamDecompressedBytes = 16 * 1024 * 1024;
+
+  /// Tope acumulado por defecto para todos los flujos descomprimidos de un PDF (64 MB).
+  static const int defaultMaxTotalDecompressedBytes = 64 * 1024 * 1024;
+
   final VectorOmrEngine _omrEngine;
+  final int maxStreamDecompressedBytes;
+  final int maxTotalDecompressedBytes;
 
   const PdfScoreParser({
     VectorOmrEngine omrEngine = const VectorOmrEngine(),
+    this.maxStreamDecompressedBytes = defaultMaxStreamDecompressedBytes,
+    this.maxTotalDecompressedBytes = defaultMaxTotalDecompressedBytes,
   }) : _omrEngine = omrEngine;
 
   @override
@@ -201,7 +301,9 @@ class PdfScoreParser implements IScoreParserService {
     final headerSlice = bytes.take(1024).toList();
     final headerStr = latin1.decode(headerSlice, allowInvalid: true);
     if (!headerStr.contains('%PDF-')) {
-      throw const FormatException('El archivo no cuenta con una cabecera PDF válida (%PDF-).');
+      throw const FormatException(
+        'El archivo no cuenta con una cabecera PDF válida (%PDF-).',
+      );
     }
 
     final warnings = <String>[];
@@ -308,14 +410,26 @@ class PdfScoreParser implements IScoreParserService {
     return clean.isNotEmpty ? clean : 'Partitura PDF';
   }
 
-  /// Extrae y descomprime todos los flujos de contenido (stream ... endstream) del documento.
+  /// Extrae y descomprime todos los flujos de contenido (stream ... endstream) del documento
+  /// aplicando descompresión por chunks acotada por stream y presupuesto total del PDF.
   List<String> _extractDrawingStreams(Uint8List bytes, List<String> warnings) {
     final streams = <String>[];
     final length = bytes.length;
     int cursor = 0;
+    int totalExtractedBytes = 0;
 
     final streamMarker = [0x73, 0x74, 0x72, 0x65, 0x61, 0x6D]; // "stream"
-    final endStreamMarker = [0x65, 0x6E, 0x64, 0x73, 0x74, 0x72, 0x65, 0x61, 0x6D]; // "endstream"
+    final endStreamMarker = [
+      0x65,
+      0x6E,
+      0x64,
+      0x73,
+      0x74,
+      0x72,
+      0x65,
+      0x61,
+      0x6D,
+    ]; // "endstream"
 
     while (cursor < length - 10) {
       final streamPos = _indexOfBytes(bytes, streamMarker, cursor);
@@ -341,24 +455,67 @@ class PdfScoreParser implements IScoreParserService {
       }
 
       final dictStart = (streamPos > 512) ? streamPos - 512 : 0;
-      final dictText = latin1.decode(bytes.sublist(dictStart, streamPos), allowInvalid: true);
+      final dictText = latin1.decode(
+        Uint8List.sublistView(bytes, dictStart, streamPos),
+        allowInvalid: true,
+      );
       final isFlate = dictText.contains('/FlateDecode');
 
-      final rawStreamBytes = bytes.sublist(dataStart, dataEnd);
+      final rawStreamBytes = Uint8List.sublistView(bytes, dataStart, dataEnd);
 
       if (isFlate) {
+        final remainingDocumentBudget =
+            maxTotalDecompressedBytes - totalExtractedBytes;
+        if (remainingDocumentBudget <= 0) {
+          throw FormatException(
+            'Presupuesto acumulado de descompresion PDF superado ($maxTotalDecompressedBytes bytes).',
+          );
+        }
+        final boundedOutput = _BoundedPdfOutputStream(
+          maxStreamBytes: maxStreamDecompressedBytes,
+          maxRemainingDocumentBytes: remainingDocumentBudget,
+        );
         try {
-          const int maxPdfStreamBytes = 32 * 1024 * 1024;
-          final decompressed = ZLibDecoder().decodeBytes(rawStreamBytes);
-          if (decompressed.length > maxPdfStreamBytes) {
-            throw const FormatException('Stream PDF FlateDecode supera la cuota maxima segura.');
+          final decoded = ZLibDecoder().decodeStream(
+            InputMemoryStream(rawStreamBytes),
+            boundedOutput,
+          );
+          if (!decoded) {
+            if (boundedOutput.exceededMessage != null) {
+              throw FormatException(boundedOutput.exceededMessage!);
+            }
+            totalExtractedBytes += rawStreamBytes.length;
+            if (totalExtractedBytes > maxTotalDecompressedBytes) {
+              throw FormatException(
+                'Presupuesto acumulado de descompresion PDF superado ($maxTotalDecompressedBytes bytes).',
+              );
+            }
+            streams.add(latin1.decode(rawStreamBytes, allowInvalid: true));
+          } else {
+            final decompressed = boundedOutput.getBytes();
+            totalExtractedBytes += decompressed.length;
+            streams.add(latin1.decode(decompressed, allowInvalid: true));
           }
-          streams.add(latin1.decode(decompressed, allowInvalid: true));
         } catch (e) {
+          if (boundedOutput.exceededMessage != null) {
+            throw FormatException(boundedOutput.exceededMessage!);
+          }
           if (e is FormatException) rethrow;
+          totalExtractedBytes += rawStreamBytes.length;
+          if (totalExtractedBytes > maxTotalDecompressedBytes) {
+            throw FormatException(
+              'Presupuesto acumulado de descompresion PDF superado ($maxTotalDecompressedBytes bytes).',
+            );
+          }
           streams.add(latin1.decode(rawStreamBytes, allowInvalid: true));
         }
       } else {
+        totalExtractedBytes += rawStreamBytes.length;
+        if (totalExtractedBytes > maxTotalDecompressedBytes) {
+          throw FormatException(
+            'Presupuesto acumulado de descompresion PDF superado ($maxTotalDecompressedBytes bytes).',
+          );
+        }
         streams.add(latin1.decode(rawStreamBytes, allowInvalid: true));
       }
 
@@ -418,7 +575,9 @@ class PdfScoreParser implements IScoreParserService {
 
       // Comentario PDF (% ... fin de línea)
       if (code == 0x25) {
-        while (i < len && streamText.codeUnitAt(i) != 0x0A && streamText.codeUnitAt(i) != 0x0D) {
+        while (i < len &&
+            streamText.codeUnitAt(i) != 0x0A &&
+            streamText.codeUnitAt(i) != 0x0D) {
           i++;
         }
         continue;
@@ -494,7 +653,11 @@ class PdfScoreParser implements IScoreParserService {
 
   /// Tokeniza e interpreta operadores gráficos vectoriales en el flujo PDF,
   /// manteniendo la pila CTM (q, Q, cm) y el estado de subpaths Bezier cerrados (S/s vs f/F/B).
-  void _parseGraphicOperators(String streamText, List<OmrLine> lines, List<OmrRect> rects) {
+  void _parseGraphicOperators(
+    String streamText,
+    List<OmrLine> lines,
+    List<OmrRect> rects,
+  ) {
     final tokens = _tokenizePdfStream(streamText);
     final numStack = <double>[];
     final matrixStack = <_PdfMatrix>[];
@@ -749,7 +912,8 @@ class PdfScoreParser implements IScoreParserService {
     required bool isFilled,
     required bool closeAll,
   }) {
-    final curveCandidates = <({int index, _PdfSubpath subpath, double w, double h})>[];
+    final curveCandidates =
+        <({int index, _PdfSubpath subpath, double w, double h})>[];
 
     for (int i = 0; i < subpaths.length; i++) {
       final sp = subpaths[i];
@@ -757,7 +921,15 @@ class PdfScoreParser implements IScoreParserService {
       if (sp.isRect) {
         final w = sp.maxX - sp.minX;
         final h = sp.maxY - sp.minY;
-        rects.add(OmrRect(x: sp.minX, y: sp.minY, width: w, height: h, isFilled: isFilled));
+        rects.add(
+          OmrRect(
+            x: sp.minX,
+            y: sp.minY,
+            width: w,
+            height: h,
+            isFilled: isFilled,
+          ),
+        );
 
         if (h <= 3.0 && w >= 40.0) {
           final midY = (sp.minY + sp.maxY) / 2.0;
@@ -779,7 +951,8 @@ class PdfScoreParser implements IScoreParserService {
       lines.addAll(sp.lineSegments);
 
       if (sp.hasCurve) {
-        final isClosedCurve = sp.isClosed ||
+        final isClosedCurve =
+            sp.isClosed ||
             closeAll ||
             isFilled ||
             sp.currentPoint.distanceTo(sp.startPoint) <= 1.5;
@@ -801,7 +974,8 @@ class PdfScoreParser implements IScoreParserService {
       for (final outer in curveCandidates) {
         for (final inner in curveCandidates) {
           if (outer.index == inner.index) continue;
-          final contains = inner.subpath.minX > outer.subpath.minX &&
+          final contains =
+              inner.subpath.minX > outer.subpath.minX &&
               inner.subpath.maxX < outer.subpath.maxX &&
               inner.subpath.minY > outer.subpath.minY &&
               inner.subpath.maxY < outer.subpath.maxY;
@@ -815,7 +989,9 @@ class PdfScoreParser implements IScoreParserService {
 
     for (final c in curveCandidates) {
       if (skippedHoleIndices.contains(c.index)) continue;
-      final effectiveFilled = hollowOverrideIndices.contains(c.index) ? false : isFilled;
+      final effectiveFilled = hollowOverrideIndices.contains(c.index)
+          ? false
+          : isFilled;
       rects.add(
         OmrRect(
           x: c.subpath.minX,

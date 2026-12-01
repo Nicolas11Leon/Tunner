@@ -64,6 +64,7 @@ import '../../media_vault/presentation/media_vault_viewmodel.dart';
 import '../../media_vault/presentation/media_vault_workspace_modal.dart';
 
 export 'studio_keyboard_intents.dart';
+
 /// el Tutor de Aprendizaje, el Estudio de Grabación y la Biblioteca de Canciones,
 /// integrando el Quick Action Dock y el despachador de atajos globales de memoria muscular.
 class MainAppShell extends StatefulWidget {
@@ -99,7 +100,8 @@ class _MainAppShellState extends State<MainAppShell> {
   late final TunnerOsKernel _terminalKernel;
   final List<TunnerOsCommandHistoryItem> _terminalExternalHistory =
       <TunnerOsCommandHistoryItem>[];
-  final GlobalKey<StudioDesktopAppShellState> _desktopShellKey = GlobalKey<StudioDesktopAppShellState>();
+  final GlobalKey<StudioDesktopAppShellState> _desktopShellKey =
+      GlobalKey<StudioDesktopAppShellState>();
 
   @override
   void initState() {
@@ -150,15 +152,12 @@ class _MainAppShellState extends State<MainAppShell> {
           TunerViewModel? tunerVm;
           try {
             tunerVm = context.read<TunerViewModel>();
-          } catch (_) {
+          } on ProviderNotFoundException {
             tunerVm = null;
           }
           if (tunerVm != null && asset.rawBytes != null) {
             unawaited(
-              tunerVm.importScoreFromBytes(
-                asset.rawBytes!,
-                asset.fileName,
-              ),
+              tunerVm.importScoreFromBytes(asset.rawBytes!, asset.fileName),
             );
           }
           break;
@@ -181,15 +180,19 @@ class _MainAppShellState extends State<MainAppShell> {
     } else {
       try {
         injectedFileSystem = context.read<IStudioWorkspaceFileSystem>();
-      } catch (_) {
+      } on ProviderNotFoundException {
         injectedFileSystem = null;
       }
     }
-    _fileSystemService = injectedFileSystem ?? root?.fileSystemService ?? NoOpStudioWorkspaceFileSystem();
-    _platformFileGateway = root?.platformFileGateway ?? const NoOpPlatformFileGateway();
+    _fileSystemService =
+        injectedFileSystem ??
+        root?.fileSystemService ??
+        NoOpStudioWorkspaceFileSystem();
+    _platformFileGateway =
+        root?.platformFileGateway ?? const NoOpPlatformFileGateway();
     _fileSystemService.onOpenFile = _handleOpenFile;
     _fileSystemService.onFileMusicalAction = _handleFileMusicalAction;
-    _fileSystemService.initializeWorkspace();
+    unawaited(_fileSystemService.initializeWorkspace());
 
     TunerViewModel? existingVm;
     try {
@@ -204,9 +207,11 @@ class _MainAppShellState extends State<MainAppShell> {
       existingVm = null;
     }
 
-    _audioTranscoder = widget.audioTranscoder ??
+    _audioTranscoder =
+        widget.audioTranscoder ??
         root?.audioTranscoder ??
-        ((existingVm != null && existingVm.audioTranscoder is! NoOpAudioTranscoderPort)
+        ((existingVm != null &&
+                existingVm.audioTranscoder is! NoOpAudioTranscoderPort)
             ? existingVm.audioTranscoder
             : const FfmpegAudioTranscoderService());
 
@@ -215,8 +220,11 @@ class _MainAppShellState extends State<MainAppShell> {
       _ownsAudioMatrixService = false;
       _masterClockService = root.masterClockService;
       _ownsClockService = false;
-    } else if (existingVm?.audioDeviceMatrixService is StudioAudioDeviceMatrixService) {
-      _audioMatrixService = existingVm!.audioDeviceMatrixService! as StudioAudioDeviceMatrixService;
+    } else if (existingVm?.audioDeviceMatrixService
+        is StudioAudioDeviceMatrixService) {
+      _audioMatrixService =
+          existingVm!.audioDeviceMatrixService!
+              as StudioAudioDeviceMatrixService;
       _ownsAudioMatrixService = false;
       _masterClockService = StudioMasterClockService(initialBpm: 120.0);
       _ownsClockService = true;
@@ -275,7 +283,8 @@ class _MainAppShellState extends State<MainAppShell> {
       onDjTogglePlay: (deckId) => _djConsoleViewModel.togglePlay(deckId),
       onDjPlayDeck: (deckId) => _djConsoleViewModel.playDeck(deckId),
       onDjPauseDeck: (deckId) => _djConsoleViewModel.pauseDeck(deckId),
-      onDjSetCrossfader: (val) => _djConsoleViewModel.setCrossfaderPosition(val),
+      onDjSetCrossfader: (val) =>
+          _djConsoleViewModel.setCrossfaderPosition(val),
       onSetTheme: (themeId) {
         final vm = context.read<TunerViewModel>();
         vm.setPaletteById(themeId);
@@ -291,13 +300,29 @@ class _MainAppShellState extends State<MainAppShell> {
     final vm = context.read<TunerViewModel>();
     _modularRackViewModel.bindTunerViewModel(vm);
     _terminalKernel.synthVoicePool = vm.polyphonicVoicePool;
-    _terminalKernel.scorePlaybackCoordinator = ScorePlaybackTerminalAdapter(vm.scorePlaybackCoordinator);
+    _terminalKernel.scorePlaybackCoordinator = ScorePlaybackTerminalAdapter(
+      vm.scorePlaybackCoordinator,
+    );
     _terminalKernel.projectPort = TunerProjectTerminalAdapter(vm);
-    _terminalKernel.onTriggerSynthNote = (midi, vel) => vm.playMidiNoteTone(midi);
-    _terminalKernel.onReadCapturedFrequencies =
-        () => vm.frequency > 0 ? List<double>.filled(10, vm.frequency) : const <double>[];
-    _terminalKernel.onReadCapturedAmplitudes =
-        () => vm.frequency > 0 ? const <double>[0.85, 0.85, 0.85, 0.85, 0.85, 0.85, 0.85, 0.85, 0.85, 0.85] : const <double>[];
+    _terminalKernel.onTriggerSynthNote = (midi, vel) =>
+        vm.playMidiNoteTone(midi);
+    _terminalKernel.onReadCapturedFrequencies = () => vm.frequency > 0
+        ? List<double>.filled(10, vm.frequency)
+        : const <double>[];
+    _terminalKernel.onReadCapturedAmplitudes = () => vm.frequency > 0
+        ? const <double>[
+            0.85,
+            0.85,
+            0.85,
+            0.85,
+            0.85,
+            0.85,
+            0.85,
+            0.85,
+            0.85,
+            0.85,
+          ]
+        : const <double>[];
   }
 
   Future<Uint8List?> _resolveFileBytes(StudioFileEntity file) async {
@@ -308,13 +333,17 @@ class _MainAppShellState extends State<MainAppShell> {
       resolvedBytes = Uint8List.fromList(utf8.encode(file.payload as String));
     }
 
-    final bool hasStructuredPayload = file.payload is SongPackage ||
+    final bool hasStructuredPayload =
+        file.payload is SongPackage ||
         file.payload is Map<String, dynamic> ||
         file.payload is InstrumentCustomizationProfile;
 
-    if (!hasStructuredPayload && (resolvedBytes == null || resolvedBytes.isEmpty)) {
+    if (!hasStructuredPayload &&
+        (resolvedBytes == null || resolvedBytes.isEmpty)) {
       try {
-        resolvedBytes = await _fileSystemService.fileSystemRepository.readFile(file.relativePath);
+        resolvedBytes = await _fileSystemService.fileSystemRepository.readFile(
+          file.relativePath,
+        );
       } catch (e, st) {
         StudioDebugLogger.instance.warning(
           'MainAppShell',
@@ -327,13 +356,17 @@ class _MainAppShellState extends State<MainAppShell> {
     return resolvedBytes;
   }
 
-  Future<({Uint8List? wavBytes, String wavFileName})> _prepareAudioForDjAndScore(
+  Future<({Uint8List? wavBytes, String wavFileName})>
+  _prepareAudioForDjAndScore(
     StudioFileEntity file,
     Uint8List resolvedBytes,
   ) async {
     final dotIdx = file.name.lastIndexOf('.');
-    final ext = dotIdx >= 0 ? file.name.substring(dotIdx + 1).toLowerCase() : '';
-    final bool hasRiffHeader = resolvedBytes.length >= 12 &&
+    final ext = dotIdx >= 0
+        ? file.name.substring(dotIdx + 1).toLowerCase()
+        : '';
+    final bool hasRiffHeader =
+        resolvedBytes.length >= 12 &&
         resolvedBytes[0] == 0x52 &&
         resolvedBytes[1] == 0x49 &&
         resolvedBytes[2] == 0x46 &&
@@ -341,14 +374,17 @@ class _MainAppShellState extends State<MainAppShell> {
 
     Uint8List? wavBytes = hasRiffHeader ? resolvedBytes : null;
     String wavFileName = file.name;
-    if (!hasRiffHeader && _audioTranscoder.isSupportedCompressedExtension(ext)) {
+    if (!hasRiffHeader &&
+        _audioTranscoder.isSupportedCompressedExtension(ext)) {
       final transcoded = await _audioTranscoder.transcodeToWav16BitPcm(
         resolvedBytes,
         fileExtension: ext,
       );
       if (transcoded != null && transcoded.isNotEmpty) {
         wavBytes = transcoded;
-        final baseName = dotIdx >= 0 ? file.name.substring(0, dotIdx) : file.name;
+        final baseName = dotIdx >= 0
+            ? file.name.substring(0, dotIdx)
+            : file.name;
         wavFileName = '$baseName.wav';
       }
     }
@@ -389,7 +425,9 @@ class _MainAppShellState extends State<MainAppShell> {
         if (!mounted) return;
         messenger.showSnackBar(
           SnackBar(
-            content: Text('Audio transformado a Partitura y 4 Stems: ${file.name}'),
+            content: Text(
+              'Audio transformado a Partitura y 4 Stems: ${file.name}',
+            ),
             backgroundColor: tokens.accentSuccess,
             duration: const Duration(seconds: 2),
           ),
@@ -397,7 +435,9 @@ class _MainAppShellState extends State<MainAppShell> {
         break;
       case StudioFileMusicalAction.loadInDjDeckA:
       case StudioFileMusicalAction.loadInDjDeckB:
-        final deckId = action == StudioFileMusicalAction.loadInDjDeckA ? 'A' : 'B';
+        final deckId = action == StudioFileMusicalAction.loadInDjDeckA
+            ? 'A'
+            : 'B';
         final prepared = await _prepareAudioForDjAndScore(file, resolvedBytes);
         if (!mounted) return;
         _navigateToTab(5);
@@ -411,7 +451,9 @@ class _MainAppShellState extends State<MainAppShell> {
         if (!mounted) return;
         messenger.showSnackBar(
           SnackBar(
-            content: Text('Audio cargado en Deck $deckId de la Consola DJ: ${file.name}'),
+            content: Text(
+              'Audio cargado en Deck $deckId de la Consola DJ: ${file.name}',
+            ),
             backgroundColor: tokens.elevatedSurface,
             duration: const Duration(seconds: 2),
           ),
@@ -439,7 +481,10 @@ class _MainAppShellState extends State<MainAppShell> {
           vm.loadSongPackage(file.payload as SongPackage);
           scoreLoaded = true;
         } else if (resolvedBytes != null && resolvedBytes.isNotEmpty) {
-          final parsed = await vm.importScoreFromBytes(resolvedBytes, file.name);
+          final parsed = await vm.importScoreFromBytes(
+            resolvedBytes,
+            file.name,
+          );
           if (!mounted) return;
           scoreLoaded = parsed != null;
         }
@@ -450,7 +495,9 @@ class _MainAppShellState extends State<MainAppShell> {
                   ? 'Partitura cargada en el Editor: ${file.name}'
                   : 'No se pudo cargar la partitura: ${file.name}',
             ),
-            backgroundColor: scoreLoaded ? tokens.accentSuccess : tokens.accentWarning,
+            backgroundColor: scoreLoaded
+                ? tokens.accentSuccess
+                : tokens.accentWarning,
             duration: const Duration(seconds: 2),
           ),
         );
@@ -459,7 +506,9 @@ class _MainAppShellState extends State<MainAppShell> {
         if (resolvedBytes == null || resolvedBytes.isEmpty) {
           messenger.showSnackBar(
             SnackBar(
-              content: Text('No se pudieron leer los bytes de audio: ${file.name}'),
+              content: Text(
+                'No se pudieron leer los bytes de audio: ${file.name}',
+              ),
               backgroundColor: tokens.accentWarning,
               duration: const Duration(seconds: 2),
             ),
@@ -481,7 +530,10 @@ class _MainAppShellState extends State<MainAppShell> {
         );
         if (!mounted) return;
 
-        await vm.importScoreFromBytes(wavBytesForDj ?? resolvedBytes, scoreImportFileName);
+        await vm.importScoreFromBytes(
+          wavBytesForDj ?? resolvedBytes,
+          scoreImportFileName,
+        );
         if (!mounted) return;
 
         final bool keepNotationTab = _currentIndex == 4 || _currentIndex == 2;
@@ -509,8 +561,8 @@ class _MainAppShellState extends State<MainAppShell> {
           final String? rawJson = file.payload is String
               ? file.payload as String
               : (resolvedBytes != null && resolvedBytes.isNotEmpty
-                  ? utf8.decode(resolvedBytes, allowMalformed: true)
-                  : null);
+                    ? utf8.decode(resolvedBytes, allowMalformed: true)
+                    : null);
           if (rawJson != null && rawJson.trim().isNotEmpty) {
             try {
               final decoded = jsonDecode(rawJson);
@@ -544,7 +596,9 @@ class _MainAppShellState extends State<MainAppShell> {
       case StudioFileType.rackTool:
         _navigateToTab(3);
         if (file.payload is InstrumentCustomizationProfile) {
-          _modularRackViewModel.updateCustomization(file.payload as InstrumentCustomizationProfile);
+          _modularRackViewModel.updateCustomization(
+            file.payload as InstrumentCustomizationProfile,
+          );
         }
         messenger.showSnackBar(
           SnackBar(
@@ -559,8 +613,8 @@ class _MainAppShellState extends State<MainAppShell> {
         final String? rawBlueprint = file.payload is String
             ? file.payload as String
             : (resolvedBytes != null && resolvedBytes.isNotEmpty
-                ? utf8.decode(resolvedBytes, allowMalformed: true)
-                : null);
+                  ? utf8.decode(resolvedBytes, allowMalformed: true)
+                  : null);
         if (rawBlueprint != null && rawBlueprint.trim().isNotEmpty) {
           final trimmed = rawBlueprint.trim();
           String? skinId;
@@ -600,7 +654,9 @@ class _MainAppShellState extends State<MainAppShell> {
         }
         messenger.showSnackBar(
           SnackBar(
-            content: Text('Proyecto Tunner restaurado íntegramente: ${file.name}'),
+            content: Text(
+              'Proyecto Tunner restaurado íntegramente: ${file.name}',
+            ),
             backgroundColor: tokens.accentSuccess,
             duration: const Duration(seconds: 3),
           ),
@@ -609,7 +665,9 @@ class _MainAppShellState extends State<MainAppShell> {
       case StudioFileType.genericFile:
         messenger.showSnackBar(
           SnackBar(
-            content: Text('Archivo cargado: ${file.name} (${file.formattedSize})'),
+            content: Text(
+              'Archivo cargado: ${file.name} (${file.formattedSize})',
+            ),
             duration: const Duration(seconds: 2),
           ),
         );
@@ -670,10 +728,7 @@ class _MainAppShellState extends State<MainAppShell> {
         _terminalExternalHistory.clear();
       } else {
         _terminalExternalHistory.add(
-          TunnerOsCommandHistoryItem(
-            commandLine: trimmed,
-            result: result,
-          ),
+          TunnerOsCommandHistoryItem(commandLine: trimmed, result: result),
         );
       }
     });
@@ -685,13 +740,15 @@ class _MainAppShellState extends State<MainAppShell> {
     final context = focus.context;
     if (context != null) {
       if (context.widget is EditableText) return true;
-      if (context.findAncestorWidgetOfExactType<EditableText>() != null) return true;
+      if (context.findAncestorWidgetOfExactType<EditableText>() != null) {
+        return true;
+      }
     }
     return false;
   }
 
   void _openInstrumentSelector(TunerViewModel viewModel) {
-    InstrumentSelectorModal.show(context, viewModel);
+    unawaited(InstrumentSelectorModal.show(context, viewModel));
   }
 
   void _openCommandPalette(TunerViewModel viewModel) {
@@ -704,22 +761,27 @@ class _MainAppShellState extends State<MainAppShell> {
       onOpenInstrumentSelector: () => _openInstrumentSelector(viewModel),
       onToggleSidebar: () => _desktopShellKey.currentState?.toggleSidebar(),
       onToggleDualSplit: () => _desktopShellKey.currentState?.toggleDualSplit(),
-      onToggleTerminal: () => setState(() => _isTerminalOpen = !_isTerminalOpen),
+      onToggleTerminal: () =>
+          setState(() => _isTerminalOpen = !_isTerminalOpen),
       onOpenShortcutsGuide: () => _openShortcutsGuide(viewModel),
       onOpenMasterConsole: _openMasterConsole,
     );
 
-    ProCommandPaletteModal.show(
-      context: context,
-      palette: viewModel.currentPalette,
-      commands: commands,
+    unawaited(
+      ProCommandPaletteModal.show(
+        context: context,
+        palette: viewModel.currentPalette,
+        commands: commands,
+      ),
     );
   }
 
   void _openShortcutsGuide(TunerViewModel viewModel) {
-    KeyboardShortcutsCheatSheetModal.show(
-      context: context,
-      palette: viewModel.currentPalette,
+    unawaited(
+      KeyboardShortcutsCheatSheetModal.show(
+        context: context,
+        palette: viewModel.currentPalette,
+      ),
     );
   }
 
@@ -752,7 +814,8 @@ class _MainAppShellState extends State<MainAppShell> {
       onNavigateTab: _navigateToTab,
       onParseAndSetBpm: (raw) => _parseAndSetBpm(raw, viewModel),
       onParseAndSetPitch: (raw) => _parseAndSetPitch(raw, viewModel),
-      onToggleTerminal: () => setState(() => _isTerminalOpen = !_isTerminalOpen),
+      onToggleTerminal: () =>
+          setState(() => _isTerminalOpen = !_isTerminalOpen),
       onOpenMasterConsole: _openMasterConsole,
       onOpenInstrumentSelector: () => _openInstrumentSelector(viewModel),
       onMasterTogglePlayPause: _masterClockService.togglePlayPause,
@@ -810,7 +873,10 @@ class _MainAppShellState extends State<MainAppShell> {
                       color: tokens.borderHairline,
                       width: tokens.borderWidth,
                     ),
-                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 6,
+                      vertical: 4,
+                    ),
                     minimumSize: Size.zero,
                     tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                   ),
@@ -831,7 +897,10 @@ class _MainAppShellState extends State<MainAppShell> {
                       color: tokens.borderHairline,
                       width: tokens.borderWidth,
                     ),
-                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 6,
+                      vertical: 4,
+                    ),
                     minimumSize: Size.zero,
                     tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                   ),
@@ -886,80 +955,77 @@ class _MainAppShellState extends State<MainAppShell> {
       builder: (context, _) {
         final (String title, Widget detail) = switch (_currentIndex) {
           0 => (
-              'Contexto: Hub de Estudio',
-              OutlinedButton(
-                key: const Key('inspector_tab0_open_vault_btn'),
-                onPressed: () => MediaVaultWorkspaceModal.show(
-                  context,
-                  viewModel: _mediaVaultViewModel,
-                ),
-                style: _inspectorActionButtonStyle(tokens, tokens.accentPrimary),
-                child: const Text(
-                  'Abrir Bóveda Multimedia',
-                  style: TextStyle(fontSize: 9.5, fontFamily: 'monospace'),
-                ),
+            'Contexto: Hub de Estudio',
+            OutlinedButton(
+              key: const Key('inspector_tab0_open_vault_btn'),
+              onPressed: () => MediaVaultWorkspaceModal.show(
+                context,
+                viewModel: _mediaVaultViewModel,
+              ),
+              style: _inspectorActionButtonStyle(tokens, tokens.accentPrimary),
+              child: const Text(
+                'Abrir Bóveda Multimedia',
+                style: TextStyle(fontSize: 9.5, fontFamily: 'monospace'),
               ),
             ),
+          ),
           1 => (
-              'Contexto: Afinador Estroboscópico',
-              Text(
-                'Temperamento: ${viewModel.selectedTemperament.name}',
-                style: TextStyle(
-                  color: tokens.textSecondary,
-                  fontSize: 9.5,
-                  fontFamily: 'monospace',
-                ),
+            'Contexto: Afinador Estroboscópico',
+            Text(
+              'Temperamento: ${viewModel.selectedTemperament.name}',
+              style: TextStyle(
+                color: tokens.textSecondary,
+                fontSize: 9.5,
+                fontFamily: 'monospace',
               ),
             ),
+          ),
           2 => (
-              'Contexto: Conservatorio & Pedagogía',
-              OutlinedButton(
-                key: const Key('inspector_tab2_open_ear_trainer_btn'),
-                onPressed: () => BlindEarTrainerModal.show(context, viewModel),
-                style: _inspectorActionButtonStyle(tokens, tokens.accentPrimary),
-                child: const Text(
-                  'Entrenador Auditivo Ebbinghaus',
-                  style: TextStyle(fontSize: 9.5, fontFamily: 'monospace'),
-                ),
+            'Contexto: Conservatorio & Pedagogía',
+            OutlinedButton(
+              key: const Key('inspector_tab2_open_ear_trainer_btn'),
+              onPressed: () => BlindEarTrainerModal.show(context, viewModel),
+              style: _inspectorActionButtonStyle(tokens, tokens.accentPrimary),
+              child: const Text(
+                'Entrenador Auditivo Ebbinghaus',
+                style: TextStyle(fontSize: 9.5, fontFamily: 'monospace'),
               ),
             ),
+          ),
           3 => (
-              'Contexto: Rack Modular DSP',
-              Text(
-                'Módulos en Rack: ${_modularRackViewModel.activeModules.length}',
-                style: TextStyle(
-                  color: tokens.textSecondary,
-                  fontSize: 9.5,
-                  fontFamily: 'monospace',
-                ),
+            'Contexto: Rack Modular DSP',
+            Text(
+              'Módulos en Rack: ${_modularRackViewModel.activeModules.length}',
+              style: TextStyle(
+                color: tokens.textSecondary,
+                fontSize: 9.5,
+                fontFamily: 'monospace',
               ),
             ),
+          ),
           4 => (
-              'Contexto: Notación SMuFL',
-              Text(
-                'Compases: ${viewModel.totalMeasures} • ${viewModel.bpm} BPM',
-                style: TextStyle(
-                  color: tokens.textSecondary,
-                  fontSize: 9.5,
-                  fontFamily: 'monospace',
-                ),
+            'Contexto: Notación SMuFL',
+            Text(
+              'Compases: ${viewModel.totalMeasures} • ${viewModel.bpm} BPM',
+              style: TextStyle(
+                color: tokens.textSecondary,
+                fontSize: 9.5,
+                fontFamily: 'monospace',
               ),
             ),
+          ),
           5 => (
-              'Contexto: Estación DJ Dual',
-              Text(
-                'Deck A: ${_djConsoleViewModel.deckA.bpm.toStringAsFixed(1)} BPM | Deck B: ${_djConsoleViewModel.deckB.bpm.toStringAsFixed(1)} BPM',
-                style: TextStyle(
-                  color: tokens.textSecondary,
-                  fontSize: 9.5,
-                  fontFamily: 'monospace',
-                ),
+            'Contexto: Estación DJ Dual',
+            Text(
+              'Deck A: ${_djConsoleViewModel.deckA.bpm.toStringAsFixed(1)} BPM | Deck B: ${_djConsoleViewModel.deckB.bpm.toStringAsFixed(1)} BPM',
+              style: TextStyle(
+                color: tokens.textSecondary,
+                fontSize: 9.5,
+                fontFamily: 'monospace',
               ),
             ),
-          _ => (
-              'Contexto: Hub de Estudio',
-              const SizedBox.shrink(),
-            ),
+          ),
+          _ => ('Contexto: Hub de Estudio', const SizedBox.shrink()),
         };
 
         return Container(
@@ -1001,10 +1067,7 @@ class _MainAppShellState extends State<MainAppShell> {
   ) {
     return OutlinedButton.styleFrom(
       foregroundColor: foregroundColor,
-      side: BorderSide(
-        color: tokens.borderHairline,
-        width: tokens.borderWidth,
-      ),
+      side: BorderSide(color: tokens.borderHairline, width: tokens.borderWidth),
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       minimumSize: Size.zero,
       tapTargetSize: MaterialTapTargetSize.shrinkWrap,
@@ -1034,17 +1097,19 @@ class _MainAppShellState extends State<MainAppShell> {
     }
 
     viewModel.telemetryListenable.addListener(onTelemetry);
-    HarmonicTutorModal.show(
-      context,
-      viewModel: tutorVm,
-      palette: viewModel.currentPalette,
-      isMicrophoneActive: () => viewModel.isRecording,
-      onToggleMicrophone: viewModel.toggleRecording,
-      microphoneListenable: viewModel,
-    ).whenComplete(() {
-      viewModel.telemetryListenable.removeListener(onTelemetry);
-      tutorVm.dispose();
-    });
+    unawaited(
+      HarmonicTutorModal.show(
+        context,
+        viewModel: tutorVm,
+        palette: viewModel.currentPalette,
+        isMicrophoneActive: () => viewModel.isRecording,
+        onToggleMicrophone: viewModel.toggleRecording,
+        microphoneListenable: viewModel,
+      ).whenComplete(() {
+        viewModel.telemetryListenable.removeListener(onTelemetry);
+        tutorVm.dispose();
+      }),
+    );
   }
 
   List<StudioTreeSection> _buildNavigationSections(TunerViewModel viewModel) {
@@ -1058,7 +1123,8 @@ class _MainAppShellState extends State<MainAppShell> {
           // 1. Partituras del Proyecto
           StudioTreeFolder(
             id: 'folder_scores',
-            title: 'Partituras & Notación (${viewModel.workspaceScores.length})',
+            title:
+                'Partituras & Notación (${viewModel.workspaceScores.length})',
             accentColor: palette.primaryAccent,
             headerAction: IconButton(
               icon: Icon(Icons.add, size: 13, color: palette.primaryAccent),
@@ -1113,19 +1179,26 @@ class _MainAppShellState extends State<MainAppShell> {
           // 2. Tomas de Grabación WAV (Solo audios y tomas grabadas)
           StudioTreeFolder(
             id: 'folder_studio',
-            title: 'Tomas de Audio & WAV (${viewModel.recordingHistory.length})',
+            title:
+                'Tomas de Audio & WAV (${viewModel.recordingHistory.length})',
             accentColor: Colors.redAccent,
             headerAction: IconButton(
-              icon: Icon(Icons.fiber_manual_record, size: 12, color: Colors.redAccent),
-              tooltip: viewModel.isRecording ? 'Detener toma' : 'Iniciar nueva toma',
+              icon: Icon(
+                Icons.fiber_manual_record,
+                size: 12,
+                color: Colors.redAccent,
+              ),
+              tooltip: viewModel.isRecording
+                  ? 'Detener toma'
+                  : 'Iniciar nueva toma',
               splashRadius: 10,
               padding: EdgeInsets.zero,
               constraints: const BoxConstraints(minWidth: 18, minHeight: 18),
               onPressed: () {
                 if (viewModel.isRecording) {
-                  viewModel.stopPracticeRecording();
+                  unawaited(viewModel.stopPracticeRecording());
                 } else {
-                  viewModel.startPracticeRecording();
+                  unawaited(viewModel.startPracticeRecording());
                 }
               },
             ),
@@ -1138,16 +1211,22 @@ class _MainAppShellState extends State<MainAppShell> {
                     timestamp: '${rec.duration.inSeconds}s',
                     onSelect: () {
                       _navigateToTab(5);
-                      _djConsoleViewModel.loadDeckTrack(
-                        deckId: 'A',
-                        filePath: rec.filePath,
-                        title: rec.songTitle,
-                        bpm: rec.bpm.toDouble(),
+                      unawaited(
+                        _djConsoleViewModel.loadDeckTrack(
+                          deckId: 'A',
+                          filePath: rec.filePath,
+                          title: rec.songTitle,
+                          bpm: rec.bpm.toDouble(),
+                        ),
                       );
                       ScaffoldMessenger.of(context).showSnackBar(
                         SnackBar(
-                          content: Text('Toma cargada en Deck A de la Consola DJ: ${rec.songTitle}'),
-                          backgroundColor: StudioThemeScope.of(context).elevatedSurface,
+                          content: Text(
+                            'Toma cargada en Deck A de la Consola DJ: ${rec.songTitle}',
+                          ),
+                          backgroundColor: StudioThemeScope.of(
+                            context,
+                          ).elevatedSurface,
                           duration: const Duration(seconds: 2),
                         ),
                       );
@@ -1158,15 +1237,17 @@ class _MainAppShellState extends State<MainAppShell> {
             emptyActions: [
               StudioTreeItem(
                 id: 'act_new_rec',
-                title: viewModel.isRecording ? 'Detener Grabación WAV' : '[+] Iniciar Nueva Toma WAV...',
+                title: viewModel.isRecording
+                    ? 'Detener Grabación WAV'
+                    : '[+] Iniciar Nueva Toma WAV...',
                 icon: Icons.fiber_manual_record_outlined,
                 badge: viewModel.isRecording ? 'REC' : null,
                 badgeColor: Colors.redAccent,
                 onSelect: () {
                   if (viewModel.isRecording) {
-                    viewModel.stopPracticeRecording();
+                    unawaited(viewModel.stopPracticeRecording());
                   } else {
-                    viewModel.startPracticeRecording();
+                    unawaited(viewModel.startPracticeRecording());
                   }
                 },
               ),
@@ -1176,7 +1257,8 @@ class _MainAppShellState extends State<MainAppShell> {
           // 3. Presets de Afinación Personalizados
           StudioTreeFolder(
             id: 'folder_tunings',
-            title: 'Presets de Afinación (${viewModel.customTuningPresets.length})',
+            title:
+                'Presets de Afinación (${viewModel.customTuningPresets.length})',
             accentColor: palette.secondaryAccent,
             headerAction: IconButton(
               icon: Icon(Icons.add, size: 13, color: palette.secondaryAccent),
@@ -1360,116 +1442,235 @@ class _MainAppShellState extends State<MainAppShell> {
         ? <ShortcutActivator, Intent>{
             // En modo DJ Pro, aislamos el teclado para que todas las teclas de mezcla
             // se transmitan al motor DJ sin ser secuestradas por el transporte global.
-            const SingleActivator(LogicalKeyboardKey.keyK, control: true): const OpenCommandPaletteIntent(),
-            const SingleActivator(LogicalKeyboardKey.keyK, meta: true): const OpenCommandPaletteIntent(),
-            const SingleActivator(LogicalKeyboardKey.keyF, control: true): const OpenCommandPaletteIntent(),
-            const SingleActivator(LogicalKeyboardKey.keyF, meta: true): const OpenCommandPaletteIntent(),
-            const SingleActivator(LogicalKeyboardKey.slash, shift: true): const OpenShortcutsGuideIntent(),
-            const SingleActivator(LogicalKeyboardKey.f1): const OpenShortcutsGuideIntent(),
-            const SingleActivator(LogicalKeyboardKey.f12): const ToggleTerminalIntent(),
-            const SingleActivator(LogicalKeyboardKey.backquote, control: true): const ToggleTerminalIntent(),
-            const SingleActivator(LogicalKeyboardKey.keyS, control: true): const SaveSessionIntent(),
-            const SingleActivator(LogicalKeyboardKey.keyS, meta: true): const SaveSessionIntent(),
-            const SingleActivator(LogicalKeyboardKey.keyO, control: true): const OpenFileIntent(),
-            const SingleActivator(LogicalKeyboardKey.keyO, meta: true): const OpenFileIntent(),
-            const SingleActivator(LogicalKeyboardKey.keyB, control: true): const ToggleSidebarIntent(),
-            const SingleActivator(LogicalKeyboardKey.keyB, meta: true): const ToggleSidebarIntent(),
-            const SingleActivator(LogicalKeyboardKey.keyD, control: true, shift: true): const ToggleDualSplitIntent(),
-            const SingleActivator(LogicalKeyboardKey.keyD, meta: true, shift: true): const ToggleDualSplitIntent(),
-            const SingleActivator(LogicalKeyboardKey.digit1, alt: true): const SwitchTabIntent(0),
-            const SingleActivator(LogicalKeyboardKey.digit2, alt: true): const SwitchTabIntent(1),
-            const SingleActivator(LogicalKeyboardKey.digit3, alt: true): const SwitchTabIntent(2),
-            const SingleActivator(LogicalKeyboardKey.digit4, alt: true): const SwitchTabIntent(3),
-            const SingleActivator(LogicalKeyboardKey.digit5, alt: true): const SwitchTabIntent(4),
-            const SingleActivator(LogicalKeyboardKey.digit6, alt: true): const SwitchTabIntent(5),
-            const SingleActivator(LogicalKeyboardKey.f2): const SwitchTabIntent(1),
-            const SingleActivator(LogicalKeyboardKey.f3): const SwitchTabIntent(2),
-            const SingleActivator(LogicalKeyboardKey.f4): const SwitchTabIntent(3),
-            const SingleActivator(LogicalKeyboardKey.f5): const SwitchTabIntent(4),
-            const SingleActivator(LogicalKeyboardKey.f6): const SwitchTabIntent(5),
+            const SingleActivator(LogicalKeyboardKey.keyK, control: true):
+                const OpenCommandPaletteIntent(),
+            const SingleActivator(LogicalKeyboardKey.keyK, meta: true):
+                const OpenCommandPaletteIntent(),
+            const SingleActivator(LogicalKeyboardKey.keyF, control: true):
+                const OpenCommandPaletteIntent(),
+            const SingleActivator(LogicalKeyboardKey.keyF, meta: true):
+                const OpenCommandPaletteIntent(),
+            const SingleActivator(LogicalKeyboardKey.slash, shift: true):
+                const OpenShortcutsGuideIntent(),
+            const SingleActivator(LogicalKeyboardKey.f1):
+                const OpenShortcutsGuideIntent(),
+            const SingleActivator(LogicalKeyboardKey.f12):
+                const ToggleTerminalIntent(),
+            const SingleActivator(LogicalKeyboardKey.backquote, control: true):
+                const ToggleTerminalIntent(),
+            const SingleActivator(LogicalKeyboardKey.keyS, control: true):
+                const SaveSessionIntent(),
+            const SingleActivator(LogicalKeyboardKey.keyS, meta: true):
+                const SaveSessionIntent(),
+            const SingleActivator(LogicalKeyboardKey.keyO, control: true):
+                const OpenFileIntent(),
+            const SingleActivator(LogicalKeyboardKey.keyO, meta: true):
+                const OpenFileIntent(),
+            const SingleActivator(LogicalKeyboardKey.keyB, control: true):
+                const ToggleSidebarIntent(),
+            const SingleActivator(LogicalKeyboardKey.keyB, meta: true):
+                const ToggleSidebarIntent(),
+            const SingleActivator(
+              LogicalKeyboardKey.keyD,
+              control: true,
+              shift: true,
+            ): const ToggleDualSplitIntent(),
+            const SingleActivator(
+              LogicalKeyboardKey.keyD,
+              meta: true,
+              shift: true,
+            ): const ToggleDualSplitIntent(),
+            const SingleActivator(LogicalKeyboardKey.digit1, alt: true):
+                const SwitchTabIntent(0),
+            const SingleActivator(LogicalKeyboardKey.digit2, alt: true):
+                const SwitchTabIntent(1),
+            const SingleActivator(LogicalKeyboardKey.digit3, alt: true):
+                const SwitchTabIntent(2),
+            const SingleActivator(LogicalKeyboardKey.digit4, alt: true):
+                const SwitchTabIntent(3),
+            const SingleActivator(LogicalKeyboardKey.digit5, alt: true):
+                const SwitchTabIntent(4),
+            const SingleActivator(LogicalKeyboardKey.digit6, alt: true):
+                const SwitchTabIntent(5),
+            const SingleActivator(LogicalKeyboardKey.f2): const SwitchTabIntent(
+              1,
+            ),
+            const SingleActivator(LogicalKeyboardKey.f3): const SwitchTabIntent(
+              2,
+            ),
+            const SingleActivator(LogicalKeyboardKey.f4): const SwitchTabIntent(
+              3,
+            ),
+            const SingleActivator(LogicalKeyboardKey.f5): const SwitchTabIntent(
+              4,
+            ),
+            const SingleActivator(LogicalKeyboardKey.f6): const SwitchTabIntent(
+              5,
+            ),
           }
         : <ShortcutActivator, Intent>{
             // Transporte Universal (Ableton / Logic / Pro Tools)
-            const SingleActivator(LogicalKeyboardKey.space): const TogglePlayIntent(),
-            const SingleActivator(LogicalKeyboardKey.enter): const RewindToStartIntent(),
-            const SingleActivator(LogicalKeyboardKey.numpadEnter): const RewindToStartIntent(),
-            const SingleActivator(LogicalKeyboardKey.keyC): const ToggleCycleLoopIntent(),
-            const SingleActivator(LogicalKeyboardKey.comma): const NudgeMeasureBackIntent(),
-            const SingleActivator(LogicalKeyboardKey.period): const NudgeMeasureForwardIntent(),
+            const SingleActivator(LogicalKeyboardKey.space):
+                const TogglePlayIntent(),
+            const SingleActivator(LogicalKeyboardKey.enter):
+                const RewindToStartIntent(),
+            const SingleActivator(LogicalKeyboardKey.numpadEnter):
+                const RewindToStartIntent(),
+            const SingleActivator(LogicalKeyboardKey.keyC):
+                const ToggleCycleLoopIntent(),
+            const SingleActivator(LogicalKeyboardKey.comma):
+                const NudgeMeasureBackIntent(),
+            const SingleActivator(LogicalKeyboardKey.period):
+                const NudgeMeasureForwardIntent(),
 
             // Grabación y Tap Tempo
-            const SingleActivator(LogicalKeyboardKey.keyR): const ToggleRecordIntent(),
-            const SingleActivator(LogicalKeyboardKey.keyT): const TapTempoIntent(),
-            const SingleActivator(LogicalKeyboardKey.keyB): const TapTempoIntent(),
+            const SingleActivator(LogicalKeyboardKey.keyR):
+                const ToggleRecordIntent(),
+            const SingleActivator(LogicalKeyboardKey.keyT):
+                const TapTempoIntent(),
+            const SingleActivator(LogicalKeyboardKey.keyB):
+                const TapTempoIntent(),
 
             // Incremento y decremento fino de tempo
-            const SingleActivator(LogicalKeyboardKey.bracketRight): const IncrementBpmIntent(1),
-            const SingleActivator(LogicalKeyboardKey.bracketLeft): const DecrementBpmIntent(1),
-            const SingleActivator(LogicalKeyboardKey.bracketRight, shift: true): const IncrementBpmIntent(5),
-            const SingleActivator(LogicalKeyboardKey.bracketLeft, shift: true): const DecrementBpmIntent(5),
+            const SingleActivator(LogicalKeyboardKey.bracketRight):
+                const IncrementBpmIntent(1),
+            const SingleActivator(LogicalKeyboardKey.bracketLeft):
+                const DecrementBpmIntent(1),
+            const SingleActivator(LogicalKeyboardKey.bracketRight, shift: true):
+                const IncrementBpmIntent(5),
+            const SingleActivator(LogicalKeyboardKey.bracketLeft, shift: true):
+                const DecrementBpmIntent(5),
 
             // Herramientas directas (Single Key Select)
-            const SingleActivator(LogicalKeyboardKey.keyA): const FocusTunerIntent(),
-            const SingleActivator(LogicalKeyboardKey.keyM): const FocusMetronomeIntent(),
-            const SingleActivator(LogicalKeyboardKey.keyS): const FocusScoreIntent(),
-            const SingleActivator(LogicalKeyboardKey.keyL): const FocusLessonsIntent(),
-            const SingleActivator(LogicalKeyboardKey.digit0): const PanicMuteIntent(),
+            const SingleActivator(LogicalKeyboardKey.keyA):
+                const FocusTunerIntent(),
+            const SingleActivator(LogicalKeyboardKey.keyM):
+                const FocusMetronomeIntent(),
+            const SingleActivator(LogicalKeyboardKey.keyS):
+                const FocusScoreIntent(),
+            const SingleActivator(LogicalKeyboardKey.keyL):
+                const FocusLessonsIntent(),
+            const SingleActivator(LogicalKeyboardKey.digit0):
+                const PanicMuteIntent(),
 
             // Calibración de Hz
-            const SingleActivator(LogicalKeyboardKey.arrowUp, alt: true): const CalibrateReferencePitchIntent(1.0),
-            const SingleActivator(LogicalKeyboardKey.arrowDown, alt: true): const CalibrateReferencePitchIntent(-1.0),
+            const SingleActivator(LogicalKeyboardKey.arrowUp, alt: true):
+                const CalibrateReferencePitchIntent(1.0),
+            const SingleActivator(LogicalKeyboardKey.arrowDown, alt: true):
+                const CalibrateReferencePitchIntent(-1.0),
 
             // Modales de sistema y búsqueda global (Cmd+K y Cmd+F)
-            const SingleActivator(LogicalKeyboardKey.keyK, control: true): const OpenCommandPaletteIntent(),
-            const SingleActivator(LogicalKeyboardKey.keyK, meta: true): const OpenCommandPaletteIntent(),
-            const SingleActivator(LogicalKeyboardKey.keyF, control: true): const OpenCommandPaletteIntent(),
-            const SingleActivator(LogicalKeyboardKey.keyF, meta: true): const OpenCommandPaletteIntent(),
-            const SingleActivator(LogicalKeyboardKey.keyI, control: true): const OpenInstrumentSelectorIntent(),
-            const SingleActivator(LogicalKeyboardKey.keyI, meta: true): const OpenInstrumentSelectorIntent(),
-            const SingleActivator(LogicalKeyboardKey.keyI, control: true, shift: true): const OpenMasterConsoleIntent(),
-            const SingleActivator(LogicalKeyboardKey.keyI, meta: true, shift: true): const OpenMasterConsoleIntent(),
-            const SingleActivator(LogicalKeyboardKey.slash, shift: true): const OpenShortcutsGuideIntent(),
-            const SingleActivator(LogicalKeyboardKey.f1): const OpenShortcutsGuideIntent(),
-            const SingleActivator(LogicalKeyboardKey.f12): const ToggleTerminalIntent(),
-            const SingleActivator(LogicalKeyboardKey.backquote, control: true): const ToggleTerminalIntent(),
-            const SingleActivator(LogicalKeyboardKey.keyE, shift: true): const OpenEarTrainerIntent(),
-            const SingleActivator(LogicalKeyboardKey.keyC, shift: true): const OpenChordAnalyzerIntent(),
-            const SingleActivator(LogicalKeyboardKey.keyJ): const JumpToTaskIntent(),
-            const SingleActivator(LogicalKeyboardKey.keyJ, control: true): const JumpToTaskIntent(),
-            const SingleActivator(LogicalKeyboardKey.keyJ, meta: true): const JumpToTaskIntent(),
+            const SingleActivator(LogicalKeyboardKey.keyK, control: true):
+                const OpenCommandPaletteIntent(),
+            const SingleActivator(LogicalKeyboardKey.keyK, meta: true):
+                const OpenCommandPaletteIntent(),
+            const SingleActivator(LogicalKeyboardKey.keyF, control: true):
+                const OpenCommandPaletteIntent(),
+            const SingleActivator(LogicalKeyboardKey.keyF, meta: true):
+                const OpenCommandPaletteIntent(),
+            const SingleActivator(LogicalKeyboardKey.keyI, control: true):
+                const OpenInstrumentSelectorIntent(),
+            const SingleActivator(LogicalKeyboardKey.keyI, meta: true):
+                const OpenInstrumentSelectorIntent(),
+            const SingleActivator(
+              LogicalKeyboardKey.keyI,
+              control: true,
+              shift: true,
+            ): const OpenMasterConsoleIntent(),
+            const SingleActivator(
+              LogicalKeyboardKey.keyI,
+              meta: true,
+              shift: true,
+            ): const OpenMasterConsoleIntent(),
+            const SingleActivator(LogicalKeyboardKey.slash, shift: true):
+                const OpenShortcutsGuideIntent(),
+            const SingleActivator(LogicalKeyboardKey.f1):
+                const OpenShortcutsGuideIntent(),
+            const SingleActivator(LogicalKeyboardKey.f12):
+                const ToggleTerminalIntent(),
+            const SingleActivator(LogicalKeyboardKey.backquote, control: true):
+                const ToggleTerminalIntent(),
+            const SingleActivator(LogicalKeyboardKey.keyE, shift: true):
+                const OpenEarTrainerIntent(),
+            const SingleActivator(LogicalKeyboardKey.keyC, shift: true):
+                const OpenChordAnalyzerIntent(),
+            const SingleActivator(LogicalKeyboardKey.keyJ):
+                const JumpToTaskIntent(),
+            const SingleActivator(LogicalKeyboardKey.keyJ, control: true):
+                const JumpToTaskIntent(),
+            const SingleActivator(LogicalKeyboardKey.keyJ, meta: true):
+                const JumpToTaskIntent(),
 
             // Atajos de gestión de archivos y DAW
-            const SingleActivator(LogicalKeyboardKey.keyS, control: true): const SaveSessionIntent(),
-            const SingleActivator(LogicalKeyboardKey.keyS, meta: true): const SaveSessionIntent(),
-            const SingleActivator(LogicalKeyboardKey.keyO, control: true): const OpenFileIntent(),
-            const SingleActivator(LogicalKeyboardKey.keyO, meta: true): const OpenFileIntent(),
-            const SingleActivator(LogicalKeyboardKey.keyN, control: true): const NewProjectIntent(),
-            const SingleActivator(LogicalKeyboardKey.keyN, meta: true): const NewProjectIntent(),
-            const SingleActivator(LogicalKeyboardKey.keyB, control: true): const ToggleSidebarIntent(),
-            const SingleActivator(LogicalKeyboardKey.keyB, meta: true): const ToggleSidebarIntent(),
-            const SingleActivator(LogicalKeyboardKey.keyD, control: true, shift: true): const ToggleDualSplitIntent(),
-            const SingleActivator(LogicalKeyboardKey.keyD, meta: true, shift: true): const ToggleDualSplitIntent(),
+            const SingleActivator(LogicalKeyboardKey.keyS, control: true):
+                const SaveSessionIntent(),
+            const SingleActivator(LogicalKeyboardKey.keyS, meta: true):
+                const SaveSessionIntent(),
+            const SingleActivator(LogicalKeyboardKey.keyO, control: true):
+                const OpenFileIntent(),
+            const SingleActivator(LogicalKeyboardKey.keyO, meta: true):
+                const OpenFileIntent(),
+            const SingleActivator(LogicalKeyboardKey.keyN, control: true):
+                const NewProjectIntent(),
+            const SingleActivator(LogicalKeyboardKey.keyN, meta: true):
+                const NewProjectIntent(),
+            const SingleActivator(LogicalKeyboardKey.keyB, control: true):
+                const ToggleSidebarIntent(),
+            const SingleActivator(LogicalKeyboardKey.keyB, meta: true):
+                const ToggleSidebarIntent(),
+            const SingleActivator(
+              LogicalKeyboardKey.keyD,
+              control: true,
+              shift: true,
+            ): const ToggleDualSplitIntent(),
+            const SingleActivator(
+              LogicalKeyboardKey.keyD,
+              meta: true,
+              shift: true,
+            ): const ToggleDualSplitIntent(),
 
             // Pestañas directas
-            const SingleActivator(LogicalKeyboardKey.digit1): const SwitchTabIntent(0),
-            const SingleActivator(LogicalKeyboardKey.digit2): const SwitchTabIntent(1),
-            const SingleActivator(LogicalKeyboardKey.digit3): const SwitchTabIntent(2),
-            const SingleActivator(LogicalKeyboardKey.digit4): const SwitchTabIntent(3),
-            const SingleActivator(LogicalKeyboardKey.digit5): const SwitchTabIntent(4),
-            const SingleActivator(LogicalKeyboardKey.digit6): const SwitchTabIntent(5),
+            const SingleActivator(LogicalKeyboardKey.digit1):
+                const SwitchTabIntent(0),
+            const SingleActivator(LogicalKeyboardKey.digit2):
+                const SwitchTabIntent(1),
+            const SingleActivator(LogicalKeyboardKey.digit3):
+                const SwitchTabIntent(2),
+            const SingleActivator(LogicalKeyboardKey.digit4):
+                const SwitchTabIntent(3),
+            const SingleActivator(LogicalKeyboardKey.digit5):
+                const SwitchTabIntent(4),
+            const SingleActivator(LogicalKeyboardKey.digit6):
+                const SwitchTabIntent(5),
 
             // Pestañas Alt+1..6 y F2..F6
-            const SingleActivator(LogicalKeyboardKey.digit1, alt: true): const SwitchTabIntent(0),
-            const SingleActivator(LogicalKeyboardKey.digit2, alt: true): const SwitchTabIntent(1),
-            const SingleActivator(LogicalKeyboardKey.digit3, alt: true): const SwitchTabIntent(2),
-            const SingleActivator(LogicalKeyboardKey.digit4, alt: true): const SwitchTabIntent(3),
-            const SingleActivator(LogicalKeyboardKey.digit5, alt: true): const SwitchTabIntent(4),
-            const SingleActivator(LogicalKeyboardKey.digit6, alt: true): const SwitchTabIntent(5),
-            const SingleActivator(LogicalKeyboardKey.f2): const SwitchTabIntent(1),
-            const SingleActivator(LogicalKeyboardKey.f3): const SwitchTabIntent(2),
-            const SingleActivator(LogicalKeyboardKey.f4): const SwitchTabIntent(3),
-            const SingleActivator(LogicalKeyboardKey.f5): const SwitchTabIntent(4),
-            const SingleActivator(LogicalKeyboardKey.f6): const SwitchTabIntent(5),
+            const SingleActivator(LogicalKeyboardKey.digit1, alt: true):
+                const SwitchTabIntent(0),
+            const SingleActivator(LogicalKeyboardKey.digit2, alt: true):
+                const SwitchTabIntent(1),
+            const SingleActivator(LogicalKeyboardKey.digit3, alt: true):
+                const SwitchTabIntent(2),
+            const SingleActivator(LogicalKeyboardKey.digit4, alt: true):
+                const SwitchTabIntent(3),
+            const SingleActivator(LogicalKeyboardKey.digit5, alt: true):
+                const SwitchTabIntent(4),
+            const SingleActivator(LogicalKeyboardKey.digit6, alt: true):
+                const SwitchTabIntent(5),
+            const SingleActivator(LogicalKeyboardKey.f2): const SwitchTabIntent(
+              1,
+            ),
+            const SingleActivator(LogicalKeyboardKey.f3): const SwitchTabIntent(
+              2,
+            ),
+            const SingleActivator(LogicalKeyboardKey.f4): const SwitchTabIntent(
+              3,
+            ),
+            const SingleActivator(LogicalKeyboardKey.f5): const SwitchTabIntent(
+              4,
+            ),
+            const SingleActivator(LogicalKeyboardKey.f6): const SwitchTabIntent(
+              5,
+            ),
           };
 
     return Shortcuts(
@@ -1498,27 +1699,29 @@ class _MainAppShellState extends State<MainAppShell> {
               return null;
             },
           ),
-          NudgeMeasureBackIntent: _GuardedShortcutAction<NudgeMeasureBackIntent>(
-            isEnabledCheck: () => !_isTextInputFocused(),
-            onInvokeAction: (_) {
-              viewModel.previousMeasure();
-              return null;
-            },
-          ),
-          NudgeMeasureForwardIntent: _GuardedShortcutAction<NudgeMeasureForwardIntent>(
-            isEnabledCheck: () => !_isTextInputFocused(),
-            onInvokeAction: (_) {
-              viewModel.nextMeasure();
-              return null;
-            },
-          ),
+          NudgeMeasureBackIntent:
+              _GuardedShortcutAction<NudgeMeasureBackIntent>(
+                isEnabledCheck: () => !_isTextInputFocused(),
+                onInvokeAction: (_) {
+                  viewModel.previousMeasure();
+                  return null;
+                },
+              ),
+          NudgeMeasureForwardIntent:
+              _GuardedShortcutAction<NudgeMeasureForwardIntent>(
+                isEnabledCheck: () => !_isTextInputFocused(),
+                onInvokeAction: (_) {
+                  viewModel.nextMeasure();
+                  return null;
+                },
+              ),
           ToggleRecordIntent: _GuardedShortcutAction<ToggleRecordIntent>(
             isEnabledCheck: () => !_isTextInputFocused(),
             onInvokeAction: (_) {
               if (viewModel.isAudioRecording) {
-                viewModel.stopPracticeRecording();
+                unawaited(viewModel.stopPracticeRecording());
               } else {
-                viewModel.startPracticeRecording();
+                unawaited(viewModel.startPracticeRecording());
               }
               return null;
             },
@@ -1544,14 +1747,19 @@ class _MainAppShellState extends State<MainAppShell> {
               return null;
             },
           ),
-          CalibrateReferencePitchIntent: CallbackAction<CalibrateReferencePitchIntent>(
-            onInvoke: (intent) => viewModel.setReferencePitch(viewModel.referencePitch + intent.deltaHz),
-          ),
+          CalibrateReferencePitchIntent:
+              CallbackAction<CalibrateReferencePitchIntent>(
+                onInvoke: (intent) => viewModel.setReferencePitch(
+                  viewModel.referencePitch + intent.deltaHz,
+                ),
+              ),
           PanicMuteIntent: _GuardedShortcutAction<PanicMuteIntent>(
             isEnabledCheck: () => !_isTextInputFocused(),
             onInvokeAction: (_) {
               if (viewModel.isMetronomeActive) viewModel.toggleMetronome();
-              if (viewModel.isRecording) viewModel.stopPracticeRecording();
+              if (viewModel.isRecording) {
+                unawaited(viewModel.stopPracticeRecording());
+              }
               return null;
             },
           ),
@@ -1583,9 +1791,10 @@ class _MainAppShellState extends State<MainAppShell> {
               return null;
             },
           ),
-          OpenInstrumentSelectorIntent: CallbackAction<OpenInstrumentSelectorIntent>(
-            onInvoke: (_) => _openInstrumentSelector(viewModel),
-          ),
+          OpenInstrumentSelectorIntent:
+              CallbackAction<OpenInstrumentSelectorIntent>(
+                onInvoke: (_) => _openInstrumentSelector(viewModel),
+              ),
           OpenMasterConsoleIntent: CallbackAction<OpenMasterConsoleIntent>(
             onInvoke: (_) {
               _openMasterConsole();
@@ -1595,37 +1804,45 @@ class _MainAppShellState extends State<MainAppShell> {
           OpenCommandPaletteIntent: CallbackAction<OpenCommandPaletteIntent>(
             onInvoke: (_) => _openCommandPalette(viewModel),
           ),
-          OpenShortcutsGuideIntent: _GuardedShortcutAction<OpenShortcutsGuideIntent>(
-            isEnabledCheck: () => !_isTextInputFocused(),
-            onInvokeAction: (_) => _openShortcutsGuide(viewModel),
-          ),
+          OpenShortcutsGuideIntent:
+              _GuardedShortcutAction<OpenShortcutsGuideIntent>(
+                isEnabledCheck: () => !_isTextInputFocused(),
+                onInvokeAction: (_) => _openShortcutsGuide(viewModel),
+              ),
           ToggleTerminalIntent: CallbackAction<ToggleTerminalIntent>(
             onInvoke: (_) => setState(() => _isTerminalOpen = !_isTerminalOpen),
           ),
           OpenEarTrainerIntent: _GuardedShortcutAction<OpenEarTrainerIntent>(
             isEnabledCheck: () => !_isTextInputFocused(),
-            onInvokeAction: (_) => BlindEarTrainerModal.show(context, viewModel),
+            onInvokeAction: (_) =>
+                BlindEarTrainerModal.show(context, viewModel),
           ),
-          OpenChordAnalyzerIntent: _GuardedShortcutAction<OpenChordAnalyzerIntent>(
-            isEnabledCheck: () => !_isTextInputFocused(),
-            onInvokeAction: (_) => ChordAnalyzerModal.show(context, viewModel),
-          ),
+          OpenChordAnalyzerIntent:
+              _GuardedShortcutAction<OpenChordAnalyzerIntent>(
+                isEnabledCheck: () => !_isTextInputFocused(),
+                onInvokeAction: (_) =>
+                    ChordAnalyzerModal.show(context, viewModel),
+              ),
           JumpToTaskIntent: _GuardedShortcutAction<JumpToTaskIntent>(
             isEnabledCheck: () => !_isTextInputFocused(),
             onInvokeAction: (_) {
-              TaskQuickJumpModal.show(
-                context: context,
-                palette: viewModel.currentPalette,
-                onTaskSelected: (task) {
-                  viewModel.startPedagogicalTask(task);
-                  _navigateToTab(2);
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text('Tarea iniciada: ${task.code.formatted} - ${task.title}'),
-                      duration: const Duration(seconds: 2),
-                    ),
-                  );
-                },
+              unawaited(
+                TaskQuickJumpModal.show(
+                  context: context,
+                  palette: viewModel.currentPalette,
+                  onTaskSelected: (task) {
+                    viewModel.startPedagogicalTask(task);
+                    _navigateToTab(2);
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text(
+                          'Tarea iniciada: ${task.code.formatted} - ${task.title}',
+                        ),
+                        duration: const Duration(seconds: 2),
+                      ),
+                    );
+                  },
+                ),
               );
               return null;
             },
@@ -1640,10 +1857,12 @@ class _MainAppShellState extends State<MainAppShell> {
           SaveSessionIntent: _GuardedShortcutAction<SaveSessionIntent>(
             isEnabledCheck: () => !_isTextInputFocused(),
             onInvokeAction: (_) {
-              viewModel.savePersistedState();
+              unawaited(viewModel.savePersistedState());
               ScaffoldMessenger.of(context).showSnackBar(
                 const SnackBar(
-                  content: Text('Sesión de trabajo guardada correctamente en almacenamiento local.'),
+                  content: Text(
+                    'Sesión de trabajo guardada correctamente en almacenamiento local.',
+                  ),
                   duration: Duration(seconds: 2),
                 ),
               );
@@ -1653,10 +1872,12 @@ class _MainAppShellState extends State<MainAppShell> {
           OpenFileIntent: _GuardedShortcutAction<OpenFileIntent>(
             isEnabledCheck: () => !_isTextInputFocused(),
             onInvokeAction: (_) {
-              StudioAssetsModals.showImportScoreDialog(
-                context: context,
-                viewModel: viewModel,
-                onNavigateToTab: _navigateToTab,
+              unawaited(
+                StudioAssetsModals.showImportScoreDialog(
+                  context: context,
+                  viewModel: viewModel,
+                  onNavigateToTab: _navigateToTab,
+                ),
               );
               return null;
             },
@@ -1664,10 +1885,12 @@ class _MainAppShellState extends State<MainAppShell> {
           NewProjectIntent: _GuardedShortcutAction<NewProjectIntent>(
             isEnabledCheck: () => !_isTextInputFocused(),
             onInvokeAction: (_) {
-              StudioAssetsModals.showNewScoreDialog(
-                context: context,
-                viewModel: viewModel,
-                onNavigateToTab: _navigateToTab,
+              unawaited(
+                StudioAssetsModals.showNewScoreDialog(
+                  context: context,
+                  viewModel: viewModel,
+                  onNavigateToTab: _navigateToTab,
+                ),
               );
               return null;
             },
@@ -1699,8 +1922,10 @@ class _MainAppShellState extends State<MainAppShell> {
                 children: [
                   HomeDashboardScreen(
                     onNavigateToTab: _navigateToTab,
-                    onOpenTerminal: () => setState(() => _isTerminalOpen = !_isTerminalOpen),
-                    onOpenUniversalCommandPalette: () => _openCommandPalette(viewModel),
+                    onOpenTerminal: () =>
+                        setState(() => _isTerminalOpen = !_isTerminalOpen),
+                    onOpenUniversalCommandPalette: () =>
+                        _openCommandPalette(viewModel),
                     onLoadDjTemplate: (deckId, songKey) {
                       _djConsoleViewModel.loadCuratedSong(deckId, songKey);
                       _djConsoleViewModel.syncDeckToBpm(deckId, 126.0);
@@ -1710,18 +1935,21 @@ class _MainAppShellState extends State<MainAppShell> {
                   LearningPracticeWorkspaceView(
                     viewModel: viewModel,
                     palette: palette,
-                    onOpenInstrumentModal: () => _openInstrumentSelector(viewModel),
+                    onOpenInstrumentModal: () =>
+                        _openInstrumentSelector(viewModel),
                   ),
                   ModularStudioRackView(viewModel: _modularRackViewModel),
                   CompositionNotationWorkspaceView(
                     viewModel: viewModel,
                     palette: palette,
-                    onOpenLibraryModal: () => StudioAssetsModals.showImportScoreDialog(
-                      context: context,
-                      viewModel: viewModel,
-                      onNavigateToTab: _navigateToTab,
-                    ),
-                    onOpenMixerModal: () => StemMixerModal.show(context, viewModel),
+                    onOpenLibraryModal: () =>
+                        StudioAssetsModals.showImportScoreDialog(
+                          context: context,
+                          viewModel: viewModel,
+                          onNavigateToTab: _navigateToTab,
+                        ),
+                    onOpenMixerModal: () =>
+                        StemMixerModal.show(context, viewModel),
                   ),
                   DjStudioWorkstationView(viewModel: _djConsoleViewModel),
                 ],
@@ -1742,14 +1970,16 @@ class _MainAppShellState extends State<MainAppShell> {
                             StudioWorkspaceTabSpec.canonicalTabs.length - 1,
                           )]
                           .windowMenuTitle,
-                      rightInspectorContent: _buildContextualRightInspectorContent(
-                        context,
-                        viewModel,
-                        tokens,
-                      ),
+                      rightInspectorContent:
+                          _buildContextualRightInspectorContent(
+                            context,
+                            viewModel,
+                            tokens,
+                          ),
                       bufferLatencyLabel: () {
                         final m = _audioMatrixService.matrix;
-                        final latencyMs = (m.bufferSize / m.sampleRate * 1000.0).toStringAsFixed(1);
+                        final latencyMs = (m.bufferSize / m.sampleRate * 1000.0)
+                            .toStringAsFixed(1);
                         return 'BUFFER: ${m.bufferSize} • LATENCIA: $latencyMs ms (${(m.sampleRate / 1000).toStringAsFixed(1)} kHz)';
                       }(),
                       navigationSections: _buildNavigationSections(viewModel),
@@ -1771,33 +2001,43 @@ class _MainAppShellState extends State<MainAppShell> {
                       ),
                       secondaryView: _currentIndex == 3
                           ? const TunerScreen()
-                          : ModularStudioRackView(viewModel: _modularRackViewModel),
+                          : ModularStudioRackView(
+                              viewModel: _modularRackViewModel,
+                            ),
                       onOpenSearch: () => _openCommandPalette(viewModel),
                       onOpenShortcuts: () => _openShortcutsGuide(viewModel),
                       onOpenHelp: () => _openShortcutsGuide(viewModel),
-                      onOpenAutomations: () => StudioAutomationsModal.show(context, viewModel),
-                      onOpenCustomizations: () => StudioCustomizationsModal.show(context, viewModel),
-                      onOpenSettings: () => StudioSettingsModal.show(context, viewModel),
+                      onOpenAutomations: () =>
+                          StudioAutomationsModal.show(context, viewModel),
+                      onOpenCustomizations: () =>
+                          StudioCustomizationsModal.show(context, viewModel),
+                      onOpenSettings: () =>
+                          StudioSettingsModal.show(context, viewModel),
                       onOpenMasterConsole: _openMasterConsole,
-                      onMenuNewScore: () => StudioAssetsModals.showNewScoreDialog(
-                        context: context,
-                        viewModel: viewModel,
-                        onNavigateToTab: _navigateToTab,
-                      ),
-                      onMenuImportFile: () => StudioAssetsModals.showImportScoreDialog(
-                        context: context,
-                        viewModel: viewModel,
-                        onNavigateToTab: _navigateToTab,
-                      ),
-                      onMenuNewPreset: () => StudioAssetsModals.showNewTuningPresetDialog(
-                        context: context,
-                        viewModel: viewModel,
-                      ),
+                      onMenuNewScore: () =>
+                          StudioAssetsModals.showNewScoreDialog(
+                            context: context,
+                            viewModel: viewModel,
+                            onNavigateToTab: _navigateToTab,
+                          ),
+                      onMenuImportFile: () =>
+                          StudioAssetsModals.showImportScoreDialog(
+                            context: context,
+                            viewModel: viewModel,
+                            onNavigateToTab: _navigateToTab,
+                          ),
+                      onMenuNewPreset: () =>
+                          StudioAssetsModals.showNewTuningPresetDialog(
+                            context: context,
+                            viewModel: viewModel,
+                          ),
                       onMenuSaveWorkspace: () {
-                        viewModel.savePersistedState();
+                        unawaited(viewModel.savePersistedState());
                         ScaffoldMessenger.of(context).showSnackBar(
                           const SnackBar(
-                            content: Text('Espacio de trabajo guardado correctamente en almacenamiento local.'),
+                            content: Text(
+                              'Espacio de trabajo guardado correctamente en almacenamiento local.',
+                            ),
                             duration: Duration(seconds: 2),
                           ),
                         );
@@ -1812,11 +2052,13 @@ class _MainAppShellState extends State<MainAppShell> {
                         viewModel: viewModel,
                         fileSystemService: _fileSystemService,
                       ),
-                      onMenuOpenWorkspaceInExplorer: () => _fileSystemService.openInSystemExplorer('/'),
+                      onMenuOpenWorkspaceInExplorer: () =>
+                          _fileSystemService.openInSystemExplorer('/'),
                       onMenuResetWorkspace: () => viewModel.resetSongState(),
                       onMenuToggleRack: () => _navigateToTab(3),
                       onNavigateToTabIndex: (idx) => _navigateToTab(idx),
-                      onOpenSpectrogram: () => HarmonicSpectrogramModal.show(context),
+                      onOpenSpectrogram: () =>
+                          HarmonicSpectrogramModal.show(context),
                       promptSuggestions: _buildPromptSuggestions(viewModel),
                       onCommandSubmitted: (cmd) {
                         unawaited(_handlePromptCommandSubmitted(cmd));
@@ -1824,9 +2066,9 @@ class _MainAppShellState extends State<MainAppShell> {
                       isRecording: viewModel.isAudioRecording,
                       onToggleRecording: () {
                         if (viewModel.isAudioRecording) {
-                          viewModel.stopPracticeRecording();
+                          unawaited(viewModel.stopPracticeRecording());
                         } else {
-                          viewModel.startPracticeRecording();
+                          unawaited(viewModel.startPracticeRecording());
                         }
                       },
                       customStatusItems: [
@@ -1863,7 +2105,10 @@ class _MainAppShellState extends State<MainAppShell> {
                         ),
                       ],
                       sidebarFooter: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 8,
+                        ),
                         child: Row(
                           children: [
                             Container(
@@ -1872,7 +2117,9 @@ class _MainAppShellState extends State<MainAppShell> {
                                 color: palette.cardBackground,
                                 borderRadius: BorderRadius.circular(4),
                                 border: Border.all(
-                                  color: palette.primaryAccent.withValues(alpha: 0.3),
+                                  color: palette.primaryAccent.withValues(
+                                    alpha: 0.3,
+                                  ),
                                 ),
                               ),
                               child: Text(
@@ -1911,20 +2158,29 @@ class _MainAppShellState extends State<MainAppShell> {
                               ),
                             ),
                             OutlinedButton(
-                              onPressed: () => _openInstrumentSelector(viewModel),
+                              onPressed: () =>
+                                  _openInstrumentSelector(viewModel),
                               style: OutlinedButton.styleFrom(
                                 foregroundColor: palette.primaryAccent,
                                 side: BorderSide(
-                                  color: palette.primaryAccent.withValues(alpha: 0.3),
+                                  color: palette.primaryAccent.withValues(
+                                    alpha: 0.3,
+                                  ),
                                 ),
-                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 2,
+                                ),
                                 minimumSize: Size.zero,
                                 tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                                 shape: RoundedRectangleBorder(
                                   borderRadius: BorderRadius.circular(4),
                                 ),
                               ),
-                              child: const Text('Cambiar', style: TextStyle(fontSize: 10)),
+                              child: const Text(
+                                'Cambiar',
+                                style: TextStyle(fontSize: 10),
+                              ),
                             ),
                           ],
                         ),
@@ -1941,10 +2197,12 @@ class _MainAppShellState extends State<MainAppShell> {
                         bottom: 0,
                         child: TunnerOsTerminalDrawer(
                           kernel: _terminalKernel,
-                          externalHistory: List<TunnerOsCommandHistoryItem>.unmodifiable(
-                            _terminalExternalHistory,
-                          ),
-                          onClose: () => setState(() => _isTerminalOpen = false),
+                          externalHistory:
+                              List<TunnerOsCommandHistoryItem>.unmodifiable(
+                                _terminalExternalHistory,
+                              ),
+                          onClose: () =>
+                              setState(() => _isTerminalOpen = false),
                         ),
                       ),
                   ],
@@ -1962,8 +2220,10 @@ class _MainAppShellState extends State<MainAppShell> {
                         QuickActionDockWidget(
                           viewModel: viewModel,
                           palette: palette,
-                          onOpenCommandPalette: () => _openCommandPalette(viewModel),
-                          onOpenShortcutsGuide: () => _openShortcutsGuide(viewModel),
+                          onOpenCommandPalette: () =>
+                              _openCommandPalette(viewModel),
+                          onOpenShortcutsGuide: () =>
+                              _openShortcutsGuide(viewModel),
                           onOpenTunerTab: () => _navigateToTab(1),
                         ),
                       ],
@@ -1987,7 +2247,8 @@ class _MainAppShellState extends State<MainAppShell> {
                         backgroundColor: tokens.panelBackground,
                         indicatorColor: tokens.elevatedSurface,
                         elevation: 0,
-                        labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
+                        labelBehavior:
+                            NavigationDestinationLabelBehavior.alwaysShow,
                         destinations: StudioWorkspaceTabSpec.canonicalTabs
                             .map(
                               (spec) => NavigationDestination(
@@ -2018,9 +2279,10 @@ class _MainAppShellState extends State<MainAppShell> {
                       bottom: 0,
                       child: TunnerOsTerminalDrawer(
                         kernel: _terminalKernel,
-                        externalHistory: List<TunnerOsCommandHistoryItem>.unmodifiable(
-                          _terminalExternalHistory,
-                        ),
+                        externalHistory:
+                            List<TunnerOsCommandHistoryItem>.unmodifiable(
+                              _terminalExternalHistory,
+                            ),
                         onClose: () => setState(() => _isTerminalOpen = false),
                       ),
                     ),

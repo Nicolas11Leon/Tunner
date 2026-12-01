@@ -16,7 +16,8 @@ import '../domain/practice_recording_entity.dart';
 class PracticeRecorderController {
   static const int maxWaveformPeaks = 120;
   static const int _maxRawWaveformBuffer = 16384;
-  static const HarmonicSeriesAnalyzer _harmonicAnalyzer = HarmonicSeriesAnalyzer(maxHarmonics: 8);
+  static const HarmonicSeriesAnalyzer _harmonicAnalyzer =
+      HarmonicSeriesAnalyzer(maxHarmonics: 8);
 
   final IPracticeRecorderService _recorderService;
   final IAudioPlaybackService _playbackService;
@@ -59,14 +60,14 @@ class PracticeRecorderController {
     required void Function() onAutoSave,
     Future<String> Function()? recordingPathProvider,
     IStudioLogger logger = const NoOpStudioLogger(),
-  })  : _recorderService = recorderService,
-        _playbackService = playbackService,
-        _persistenceService = persistenceService,
-        _platformFileGateway = platformFileGateway,
-        _recordingPathProvider = recordingPathProvider,
-        _onNotify = onNotify,
-        _onAutoSave = onAutoSave,
-        _logger = logger {
+  }) : _recorderService = recorderService,
+       _playbackService = playbackService,
+       _persistenceService = persistenceService,
+       _platformFileGateway = platformFileGateway,
+       _recordingPathProvider = recordingPathProvider,
+       _onNotify = onNotify,
+       _onAutoSave = onAutoSave,
+       _logger = logger {
     initDefaultMultiTrackSession(title: initialTitle, bpm: initialBpm);
   }
 
@@ -84,12 +85,16 @@ class PracticeRecorderController {
       ..addAll(downsampleWaveformPeaks(_rawWaveformPeaks));
     _waveformPeaksDirty = false;
   }
+
   List<double> get rawWaveformPeaks => List.unmodifiable(_rawWaveformPeaks);
-  List<TimedPitchSample> get currentPitchTrack => List.unmodifiable(_currentPitchTrack);
+  List<TimedPitchSample> get currentPitchTrack =>
+      List.unmodifiable(_currentPitchTrack);
   List<TimedPitchSample> get rawCurrentPitchTrack => _currentPitchTrack;
-  List<TimedSpectralSample> get currentSpectralTrack => List.unmodifiable(_currentSpectralTrack);
+  List<TimedSpectralSample> get currentSpectralTrack =>
+      List.unmodifiable(_currentSpectralTrack);
   PracticeRecordingEntity? get activeRecording => _activeRecording;
-  List<PracticeRecordingEntity> get recordingHistory => List.unmodifiable(_recordingHistory);
+  List<PracticeRecordingEntity> get recordingHistory =>
+      List.unmodifiable(_recordingHistory);
   List<PracticeRecordingEntity> get rawRecordingHistory => _recordingHistory;
   MultiTrackSessionEntity get multiTrackSession => _multiTrackSession;
   bool get isPlayingAudio => _isPlayingAudio;
@@ -141,7 +146,9 @@ class PracticeRecorderController {
       final compacted = <double>[];
       for (int i = 0; i < _rawWaveformPeaks.length; i += 2) {
         final first = _rawWaveformPeaks[i];
-        final second = (i + 1 < _rawWaveformPeaks.length) ? _rawWaveformPeaks[i + 1] : first;
+        final second = (i + 1 < _rawWaveformPeaks.length)
+            ? _rawWaveformPeaks[i + 1]
+            : first;
         compacted.add(math.max(first, second));
       }
       _rawWaveformPeaks
@@ -290,7 +297,9 @@ class PracticeRecorderController {
       );
       _multiTrackSession = _multiTrackSession.copyWith(
         takes: [..._multiTrackSession.takes, take],
-        selectedTakeAId: _multiTrackSession.takes.isNotEmpty ? _multiTrackSession.takes.last.id : take.id,
+        selectedTakeAId: _multiTrackSession.takes.isNotEmpty
+            ? _multiTrackSession.takes.last.id
+            : take.id,
         selectedTakeBId: take.id,
       );
       _onAutoSave();
@@ -372,7 +381,7 @@ class PracticeRecorderController {
 
   void discardActiveRecording() {
     if (_isPlayingAudio) {
-      stopActiveRecordingPlayback();
+      unawaited(stopActiveRecordingPlayback());
     }
     if (_activeRecording != null) {
       _recordingHistory.removeWhere((r) => r.id == _activeRecording!.id);
@@ -385,7 +394,9 @@ class PracticeRecorderController {
   void deletePracticeRecordingById(String id) {
     _recordingHistory.removeWhere((r) => r.id == id);
     if (_activeRecording?.id == id) {
-      _activeRecording = _recordingHistory.isNotEmpty ? _recordingHistory.first : null;
+      _activeRecording = _recordingHistory.isNotEmpty
+          ? _recordingHistory.first
+          : null;
     }
     _onAutoSave();
     _onNotify();
@@ -407,7 +418,8 @@ class PracticeRecorderController {
     final timeMs = _recordingStopwatch.isRunning
         ? _recordingStopwatch.elapsedMilliseconds
         : _recordingDuration.inMilliseconds;
-    if (_currentPitchTrack.isNotEmpty && (timeMs - _currentPitchTrack.last.timeMs).abs() < 20) {
+    if (_currentPitchTrack.isNotEmpty &&
+        (timeMs - _currentPitchTrack.last.timeMs).abs() < 20) {
       return;
     }
 
@@ -472,7 +484,9 @@ class PracticeRecorderController {
   void addPracticeTake(PracticeTakeEntity take) {
     _multiTrackSession = _multiTrackSession.copyWith(
       takes: [..._multiTrackSession.takes, take],
-      selectedTakeAId: _multiTrackSession.takes.isNotEmpty ? _multiTrackSession.takes.last.id : take.id,
+      selectedTakeAId: _multiTrackSession.takes.isNotEmpty
+          ? _multiTrackSession.takes.last.id
+          : take.id,
       selectedTakeBId: take.id,
     );
     _onAutoSave();
@@ -537,7 +551,9 @@ class PracticeRecorderController {
     _onNotify();
   }
 
-  Future<void> loadSettingsInto(void Function(AppUserSettingsEntity settings) applySettings) async {
+  Future<void> loadSettingsInto(
+    void Function(AppUserSettingsEntity settings) applySettings,
+  ) async {
     try {
       final settings = await _persistenceService.loadSettings();
       if (settings.recordingHistory.isNotEmpty) {

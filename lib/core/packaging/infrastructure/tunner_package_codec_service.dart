@@ -8,14 +8,103 @@ import '../domain/tunner_package_exceptions.dart';
 import '../domain/tunner_project_manifest_entity.dart';
 import '../domain/tunner_project_package_entity.dart';
 
+class _ArchiveDecompressionBudget {
+  final int maxAllowedBytes;
+  int totalActualBytes = 0;
+
+  _ArchiveDecompressionBudget(this.maxAllowedBytes);
+}
+
+class _BoundedZipOutputStream extends OutputStream {
+  final _ArchiveDecompressionBudget budget;
+  final String entryName;
+  final OutputMemoryStream _inner = OutputMemoryStream();
+  TunnerPackageSizeLimitExceededException? exceededException;
+
+  _BoundedZipOutputStream({required this.budget, required this.entryName})
+    : super(byteOrder: ByteOrder.littleEndian);
+
+  void _recordBytes(int count) {
+    if (count <= 0) return;
+    budget.totalActualBytes += count;
+    if (budget.totalActualBytes > budget.maxAllowedBytes) {
+      exceededException = TunnerPackageSizeLimitExceededException(
+        maxAllowedBytes: budget.maxAllowedBytes,
+        observedBytes: budget.totalActualBytes,
+        entryName: entryName,
+      );
+      throw exceededException!;
+    }
+  }
+
+  @override
+  int get length => _inner.length;
+
+  @override
+  void open() => _inner.open();
+
+  @override
+  Future<void> close() => _inner.close();
+
+  @override
+  void closeSync() => _inner.closeSync();
+
+  @override
+  bool get isOpen => _inner.isOpen;
+
+  @override
+  void clear() => _inner.clear();
+
+  @override
+  void flush() => _inner.flush();
+
+  @override
+  void writeByte(int value) {
+    _recordBytes(1);
+    _inner.writeByte(value);
+  }
+
+  @override
+  void writeBytes(List<int> bytes, {int? length}) {
+    _recordBytes(length ?? bytes.length);
+    _inner.writeBytes(bytes, length: length);
+  }
+
+  @override
+  void writeStream(InputStream stream) {
+    _recordBytes(stream.length);
+    _inner.writeStream(stream);
+  }
+
+  @override
+  void writeBackReference(int distance, int count) {
+    _recordBytes(count);
+    _inner.writeBackReference(distance, count);
+  }
+
+  @override
+  Uint8List subset(int start, [int? end]) => _inner.subset(start, end);
+
+  @override
+  Uint8List getBytes() => _inner.getBytes();
+}
+
 /// Implementación de infraestructura para la serialización y deserialización
 /// de proyectos musicales canónicos `.tunner` en memoria.
 ///
 /// Utiliza el algoritmo estándar DEFLATE (ZIP) mediante el paquete `archive`
 /// y genera firmas de verificación criptográfica SHA-256 mediante `package:crypto`.
 class TunnerPackageCodecService implements ITunnerPackageCodec {
-  /// Constructor canónico.
-  const TunnerPackageCodecService();
+  /// Límite máximo de descompresión por defecto en memoria (64 MB) para prevenir ataques Zip-Bomb.
+  static const int maxDecompressedSizeBytes = 64 * 1024 * 1024;
+
+  /// Presupuesto máximo configurable de bytes descomprimidos reales por paquete.
+  final int maxAllowedDecompressedBytes;
+
+  /// Constructor canónico con presupuesto configurable de descompresión.
+  const TunnerPackageCodecService({
+    this.maxAllowedDecompressedBytes = maxDecompressedSizeBytes,
+  });
 
   /// Ruta canónica del manifiesto maestro dentro del contenedor.
   static const String manifestFileName = 'manifest.json';
@@ -35,18 +124,18 @@ class TunnerPackageCodecService implements ITunnerPackageCodec {
   /// Prefijo de directorio para archivos y stems de audio PCM.
   static const String audioVaultPrefix = 'audio_vault/stems/';
 
-  /// Limite maximo de descompresion en memoria (250 MB) para prevenir ataques Zip-Bomb.
-  static const int maxDecompressedSizeBytes = 250 * 1024 * 1024;
-
   @override
   Uint8List encodePackage(TunnerProjectPackageEntity package) {
     final archive = Archive();
     final generatedHashes = <String, String>{};
 
     // 1. Matriz de hardware de audio
-    if (package.routingMatrixJson != null && package.routingMatrixJson!.isNotEmpty) {
+    if (package.routingMatrixJson != null &&
+        package.routingMatrixJson!.isNotEmpty) {
       final bytes = Uint8List.fromList(
-        utf8.encode(const JsonEncoder.withIndent('  ').convert(package.routingMatrixJson)),
+        utf8.encode(
+          const JsonEncoder.withIndent('  ').convert(package.routingMatrixJson),
+        ),
       );
       generatedHashes[routingMatrixFileName] = _computeSha256Hex(bytes);
       archive.addFile(ArchiveFile(routingMatrixFileName, bytes.length, bytes));
@@ -55,16 +144,21 @@ class TunnerPackageCodecService implements ITunnerPackageCodec {
     // 2. Partitura musical activa
     if (package.scoreJson != null && package.scoreJson!.isNotEmpty) {
       final bytes = Uint8List.fromList(
-        utf8.encode(const JsonEncoder.withIndent('  ').convert(package.scoreJson)),
+        utf8.encode(
+          const JsonEncoder.withIndent('  ').convert(package.scoreJson),
+        ),
       );
       generatedHashes[scoreFileName] = _computeSha256Hex(bytes);
       archive.addFile(ArchiveFile(scoreFileName, bytes.length, bytes));
     }
 
     // 3. Preset de sintetizador polifónico
-    if (package.synthPresetJson != null && package.synthPresetJson!.isNotEmpty) {
+    if (package.synthPresetJson != null &&
+        package.synthPresetJson!.isNotEmpty) {
       final bytes = Uint8List.fromList(
-        utf8.encode(const JsonEncoder.withIndent('  ').convert(package.synthPresetJson)),
+        utf8.encode(
+          const JsonEncoder.withIndent('  ').convert(package.synthPresetJson),
+        ),
       );
       generatedHashes[synthPresetFileName] = _computeSha256Hex(bytes);
       archive.addFile(ArchiveFile(synthPresetFileName, bytes.length, bytes));
@@ -73,7 +167,9 @@ class TunnerPackageCodecService implements ITunnerPackageCodec {
     // 4. Sesión DJ Pro
     if (package.djSessionJson != null && package.djSessionJson!.isNotEmpty) {
       final bytes = Uint8List.fromList(
-        utf8.encode(const JsonEncoder.withIndent('  ').convert(package.djSessionJson)),
+        utf8.encode(
+          const JsonEncoder.withIndent('  ').convert(package.djSessionJson),
+        ),
       );
       generatedHashes[djSessionFileName] = _computeSha256Hex(bytes);
       archive.addFile(ArchiveFile(djSessionFileName, bytes.length, bytes));
@@ -97,7 +193,9 @@ class TunnerPackageCodecService implements ITunnerPackageCodec {
     final manifestBytes = Uint8List.fromList(
       utf8.encode(updatedManifest.serializeJson(pretty: true)),
     );
-    archive.addFile(ArchiveFile(manifestFileName, manifestBytes.length, manifestBytes));
+    archive.addFile(
+      ArchiveFile(manifestFileName, manifestBytes.length, manifestBytes),
+    );
 
     // 7. Comprimir contenedor ZIP en memoria
     final zipEncoder = ZipEncoder();
@@ -111,7 +209,9 @@ class TunnerPackageCodecService implements ITunnerPackageCodec {
     bool verifyHashes = true,
   }) {
     if (packageBytes.isEmpty) {
-      throw const TunnerPackageInvalidFormatException('El paquete .tunner está vacío.');
+      throw const TunnerPackageInvalidFormatException(
+        'El paquete .tunner está vacío.',
+      );
     }
 
     final Archive archive;
@@ -123,10 +223,12 @@ class TunnerPackageCodecService implements ITunnerPackageCodec {
       );
     }
 
-    // Validar proteccion anti-Zip-Slip y anti-Zip-Bomb
+    // Validar proteccion anti-Zip-Slip y cuota declarada anti-Zip-Bomb
     _validateArchiveEntries(archive);
 
-    // 1. Localizar y deserializar manifest.json
+    final budget = _ArchiveDecompressionBudget(maxAllowedDecompressedBytes);
+
+    // 1. Localizar y deserializar manifest.json con conteo real de bytes
     final manifestFile = archive.findFile(manifestFileName);
     if (manifestFile == null) {
       throw const TunnerPackageInvalidFormatException(
@@ -134,31 +236,28 @@ class TunnerPackageCodecService implements ITunnerPackageCodec {
       );
     }
 
-    final manifestBytes = _extractFileBytes(manifestFile);
-    int actualTotalBytes = manifestBytes.length;
-    if (actualTotalBytes > maxDecompressedSizeBytes) {
-      throw const TunnerPackageInvalidFormatException(
-        'Cuota maxima de descompresion superada (posible Zip Bomb).',
-      );
-    }
-
+    final manifestBytes = _extractFileBytesBounded(manifestFile, budget);
     final manifestContent = utf8.decode(manifestBytes);
     final Map<String, dynamic> manifestMap;
     try {
       manifestMap = jsonDecode(manifestContent) as Map<String, dynamic>;
     } catch (e) {
-      throw TunnerPackageInvalidFormatException('El archivo "manifest.json" no es un JSON válido: $e');
+      throw TunnerPackageInvalidFormatException(
+        'El archivo "manifest.json" no es un JSON válido: $e',
+      );
     }
 
     final manifest = TunnerProjectManifestEntity.fromJson(manifestMap);
 
-    // 2. Verificación criptográfica bidireccional 1:1 de integridad SHA-256
+    // 2. Inventario de entradas y extracción acotada por presupuesto real
     final payloadEntries = <String, ArchiveFile>{};
     for (final file in archive.files) {
       if (!file.isFile) continue;
       if (file.name == manifestFileName) continue;
       payloadEntries[file.name] = file;
     }
+
+    final extractedFiles = <String, Uint8List>{};
 
     if (verifyHashes) {
       if (payloadEntries.isNotEmpty && manifest.fileHashes.isEmpty) {
@@ -184,7 +283,8 @@ class TunnerPackageCodecService implements ITunnerPackageCodec {
         final expectedPath = entry.key;
         final expectedHash = entry.value;
 
-        final file = payloadEntries[expectedPath] ?? archive.findFile(expectedPath);
+        final file =
+            payloadEntries[expectedPath] ?? archive.findFile(expectedPath);
         if (file == null) {
           throw TunnerPackageCorruptedException(
             filePath: expectedPath,
@@ -193,13 +293,9 @@ class TunnerPackageCodecService implements ITunnerPackageCodec {
           );
         }
 
-        final fileBytes = _extractFileBytes(file);
-        actualTotalBytes += fileBytes.length;
-        if (actualTotalBytes > maxDecompressedSizeBytes) {
-          throw const TunnerPackageInvalidFormatException(
-            'Cuota maxima de descompresion superada (posible Zip Bomb).',
-          );
-        }
+        final fileBytes = _extractFileBytesBounded(file, budget);
+        extractedFiles[expectedPath] = fileBytes;
+
         final actualHash = _computeSha256Hex(fileBytes);
         if (actualHash.toLowerCase() != expectedHash.toLowerCase()) {
           throw TunnerPackageCorruptedException(
@@ -209,42 +305,51 @@ class TunnerPackageCodecService implements ITunnerPackageCodec {
           );
         }
       }
+    } else {
+      for (final entry in payloadEntries.entries) {
+        extractedFiles[entry.key] = _extractFileBytesBounded(
+          entry.value,
+          budget,
+        );
+      }
     }
 
-    // 3. Extracción de componentes
+    // 3. Extracción de componentes desde los bytes ya verificados y acotados
     Map<String, dynamic>? routingMatrixJson;
-    final routingFile = archive.findFile(routingMatrixFileName);
-    if (routingFile != null) {
-      routingMatrixJson = jsonDecode(utf8.decode(_extractFileBytes(routingFile))) as Map<String, dynamic>?;
+    final routingBytes = extractedFiles[routingMatrixFileName];
+    if (routingBytes != null) {
+      routingMatrixJson =
+          jsonDecode(utf8.decode(routingBytes)) as Map<String, dynamic>?;
     }
 
     Map<String, dynamic>? scoreJson;
-    final scoreFile = archive.findFile(scoreFileName);
-    if (scoreFile != null) {
-      scoreJson = jsonDecode(utf8.decode(_extractFileBytes(scoreFile))) as Map<String, dynamic>?;
+    final scoreBytes = extractedFiles[scoreFileName];
+    if (scoreBytes != null) {
+      scoreJson = jsonDecode(utf8.decode(scoreBytes)) as Map<String, dynamic>?;
     }
 
     Map<String, dynamic>? synthPresetJson;
-    final synthFile = archive.findFile(synthPresetFileName);
-    if (synthFile != null) {
-      synthPresetJson = jsonDecode(utf8.decode(_extractFileBytes(synthFile))) as Map<String, dynamic>?;
+    final synthBytes = extractedFiles[synthPresetFileName];
+    if (synthBytes != null) {
+      synthPresetJson =
+          jsonDecode(utf8.decode(synthBytes)) as Map<String, dynamic>?;
     }
 
     Map<String, dynamic>? djSessionJson;
-    final djFile = archive.findFile(djSessionFileName);
-    if (djFile != null) {
-      djSessionJson = jsonDecode(utf8.decode(_extractFileBytes(djFile))) as Map<String, dynamic>?;
+    final djBytes = extractedFiles[djSessionFileName];
+    if (djBytes != null) {
+      djSessionJson = jsonDecode(utf8.decode(djBytes)) as Map<String, dynamic>?;
     }
 
     // 4. Extracción de archivos de audio
     final audioFiles = <String, Uint8List>{};
-    for (final file in archive.files) {
-      if (file.name.startsWith('audio_vault/')) {
-        final relativeAudioName = file.name.startsWith(audioVaultPrefix)
-            ? file.name.substring(audioVaultPrefix.length)
-            : file.name.substring('audio_vault/'.length);
+    for (final entry in extractedFiles.entries) {
+      if (entry.key.startsWith('audio_vault/')) {
+        final relativeAudioName = entry.key.startsWith(audioVaultPrefix)
+            ? entry.key.substring(audioVaultPrefix.length)
+            : entry.key.substring('audio_vault/'.length);
         if (relativeAudioName.isNotEmpty) {
-          audioFiles[relativeAudioName] = _extractFileBytes(file);
+          audioFiles[relativeAudioName] = entry.value;
         }
       }
     }
@@ -260,7 +365,7 @@ class TunnerPackageCodecService implements ITunnerPackageCodec {
   }
 
   void _validateArchiveEntries(Archive archive) {
-    int totalDecompressedBytes = 0;
+    int totalDeclaredBytes = 0;
     for (final file in archive.files) {
       final normalized = file.name.replaceAll('\\', '/');
       final segments = normalized.split('/');
@@ -273,10 +378,12 @@ class TunnerPackageCodecService implements ITunnerPackageCodec {
           actualHash: 'ZIP_SLIP_ATTEMPT',
         );
       }
-      totalDecompressedBytes += file.size;
-      if (totalDecompressedBytes > maxDecompressedSizeBytes) {
-        throw const TunnerPackageInvalidFormatException(
-          'Cuota maxima de descompresion superada (posible Zip Bomb).',
+      totalDeclaredBytes += file.size;
+      if (totalDeclaredBytes > maxAllowedDecompressedBytes) {
+        throw TunnerPackageSizeLimitExceededException(
+          maxAllowedBytes: maxAllowedDecompressedBytes,
+          observedBytes: totalDeclaredBytes,
+          entryName: file.name,
         );
       }
     }
@@ -285,7 +392,9 @@ class TunnerPackageCodecService implements ITunnerPackageCodec {
   @override
   TunnerProjectManifestEntity readManifest(Uint8List packageBytes) {
     if (packageBytes.isEmpty) {
-      throw const TunnerPackageInvalidFormatException('El paquete .tunner está vacío.');
+      throw const TunnerPackageInvalidFormatException(
+        'El paquete .tunner está vacío.',
+      );
     }
 
     final Archive archive;
@@ -306,14 +415,17 @@ class TunnerPackageCodecService implements ITunnerPackageCodec {
       );
     }
 
-    final manifestBytes = _extractFileBytes(manifestFile);
-    if (manifestBytes.length > maxDecompressedSizeBytes) {
-      throw const TunnerPackageInvalidFormatException(
-        'Cuota maxima de descompresion superada (posible Zip Bomb).',
+    final budget = _ArchiveDecompressionBudget(maxAllowedDecompressedBytes);
+    final manifestBytes = _extractFileBytesBounded(manifestFile, budget);
+    final manifestContent = utf8.decode(manifestBytes);
+    final Map<String, dynamic> manifestMap;
+    try {
+      manifestMap = jsonDecode(manifestContent) as Map<String, dynamic>;
+    } catch (e) {
+      throw TunnerPackageInvalidFormatException(
+        'El archivo "manifest.json" no es un JSON válido: $e',
       );
     }
-    final manifestContent = utf8.decode(manifestBytes);
-    final manifestMap = jsonDecode(manifestContent) as Map<String, dynamic>;
     return TunnerProjectManifestEntity.fromJson(manifestMap);
   }
 
@@ -323,16 +435,71 @@ class TunnerPackageCodecService implements ITunnerPackageCodec {
     return digest.toString();
   }
 
-  /// Extrae el contenido en bytes de un `ArchiveFile` de forma segura.
-  Uint8List _extractFileBytes(ArchiveFile file) {
-    final dynamic content = file.content;
-    if (content is Uint8List) {
-      return content;
-    } else if (content is List<int>) {
-      return Uint8List.fromList(content);
-    }
-    throw TunnerPackageInvalidFormatException(
-      'Contenido no binario detectado en archivo interno: ${file.name}',
+  /// Extrae y descomprime el contenido de un [ArchiveFile] contabilizando
+  /// sus bytes reales descomprimidos contra [budget] durante el streaming.
+  Uint8List _extractFileBytesBounded(
+    ArchiveFile file,
+    _ArchiveDecompressionBudget budget,
+  ) {
+    final boundedOut = _BoundedZipOutputStream(
+      budget: budget,
+      entryName: file.name,
     );
+
+    try {
+      final rawContent = file.rawContent;
+      if (rawContent is ZipFile) {
+        final rawStream = rawContent.getStream(decompress: false);
+        final savePos = rawStream.position;
+        try {
+          switch (rawContent.compressionMethod) {
+            case CompressionType.deflate:
+              final ok = ZLibDecoder().decodeStream(
+                rawStream,
+                boundedOut,
+                raw: true,
+              );
+              if (!ok) {
+                throw TunnerPackageInvalidFormatException(
+                  'Flujo DEFLATE inválido en entrada "${file.name}".',
+                  path: file.name,
+                );
+              }
+            case CompressionType.none:
+              boundedOut.writeStream(rawStream);
+            case CompressionType.bzip2:
+            case CompressionType.zstd:
+              file.decompress(boundedOut);
+          }
+        } finally {
+          rawStream.setPosition(savePos);
+        }
+      } else {
+        file.decompress(boundedOut);
+      }
+      return boundedOut.getBytes();
+    } catch (e) {
+      if (boundedOut.exceededException != null) {
+        throw boundedOut.exceededException!;
+      }
+      if (e is TunnerPackageException) rethrow;
+      if (e is ArchiveException) {
+        if (e.message.contains('larger than')) {
+          throw TunnerPackageSizeLimitExceededException(
+            maxAllowedBytes: budget.maxAllowedBytes,
+            observedBytes: budget.totalActualBytes,
+            entryName: file.name,
+          );
+        }
+        throw TunnerPackageInvalidFormatException(
+          'Error al descomprimir entrada "${file.name}": $e',
+          path: file.name,
+        );
+      }
+      throw TunnerPackageInvalidFormatException(
+        'Contenido inválido detectado en archivo interno "${file.name}": $e',
+        path: file.name,
+      );
+    }
   }
 }

@@ -1,7 +1,5 @@
 import 'dart:async';
-import 'dart:io';
 import 'package:audioplayers/audioplayers.dart';
-import 'package:flutter/foundation.dart';
 import '../../../core/audio/domain/i_studio_audio_channel.dart';
 import '../../../core/audio/domain/i_studio_audio_engine.dart';
 import '../../../core/audio/infrastructure/memory_studio_audio_engine.dart';
@@ -18,26 +16,38 @@ class AudioPlaybackService implements IAudioPlaybackService {
   final bool _ownsAudioEngine;
   StreamSubscription<dynamic>? _stateSub;
 
-  final StreamController<Duration> _positionController = StreamController<Duration>.broadcast();
-  final StreamController<Duration> _durationController = StreamController<Duration>.broadcast();
-  final StreamController<void> _completeController = StreamController<void>.broadcast();
-
-  static bool get _isTestEnvironment =>
-      !kIsWeb && Platform.environment.containsKey('FLUTTER_TEST');
+  final StreamController<Duration> _positionController =
+      StreamController<Duration>.broadcast();
+  final StreamController<Duration> _durationController =
+      StreamController<Duration>.broadcast();
+  final StreamController<void> _completeController =
+      StreamController<void>.broadcast();
 
   factory AudioPlaybackService({
     IStudioAudioEngine? audioEngine,
     AudioPlayer? player,
+    AudioPlayer Function()? playerFactory,
+    bool disablePlatformPlugin = false,
   }) {
     final ownsEngine = audioEngine == null;
-    final resolvedEngine = audioEngine ??
-        (_isTestEnvironment ? MemoryStudioAudioEngine() : StudioAudioEngine());
+    final resolvedEngine =
+        audioEngine ??
+        (disablePlatformPlugin
+            ? MemoryStudioAudioEngine()
+            : StudioAudioEngine());
+    final useCustomChannel =
+        player != null || (audioEngine == null && playerFactory != null);
     return AudioPlaybackService._(
       audioEngine: resolvedEngine,
-      channel: player != null
-          ? StudioAudioChannel(channelId: 'practice_take', injectedPlayer: player)
+      channel: useCustomChannel
+          ? StudioAudioChannel(
+              channelId: 'practice_take',
+              injectedPlayer: player,
+              playerFactory: playerFactory,
+              disablePlatformPlugin: disablePlatformPlugin,
+            )
           : resolvedEngine.getChannel('practice_take'),
-      ownsChannel: player != null || ownsEngine,
+      ownsChannel: useCustomChannel || ownsEngine,
       ownsAudioEngine: ownsEngine,
     );
   }
@@ -47,10 +57,10 @@ class AudioPlaybackService implements IAudioPlaybackService {
     required IStudioAudioChannel channel,
     required bool ownsChannel,
     required bool ownsAudioEngine,
-  })  : _audioEngine = audioEngine,
-        _channel = channel,
-        _ownsChannel = ownsChannel,
-        _ownsAudioEngine = ownsAudioEngine {
+  }) : _audioEngine = audioEngine,
+       _channel = channel,
+       _ownsChannel = ownsChannel,
+       _ownsAudioEngine = ownsAudioEngine {
     _stateSub = _channel.stateStream.listen((state) {
       _positionController.add(Duration(milliseconds: state.currentPositionMs));
       _durationController.add(Duration(milliseconds: state.durationMs));
@@ -68,7 +78,11 @@ class AudioPlaybackService implements IAudioPlaybackService {
 
   @override
   Future<void> play(String filePath) async {
-    await _channel.loadSource(filePath: filePath, loop: false, title: 'Practice Take');
+    await _channel.loadSource(
+      filePath: filePath,
+      loop: false,
+      title: 'Practice Take',
+    );
     await _channel.play();
   }
 
@@ -103,17 +117,17 @@ class AudioPlaybackService implements IAudioPlaybackService {
 
   @override
   void dispose() {
-    _stateSub?.cancel();
-    _positionController.close();
-    _durationController.close();
-    _completeController.close();
+    unawaited(_stateSub?.cancel());
+    unawaited(_positionController.close());
+    unawaited(_durationController.close());
+    unawaited(_completeController.close());
     if (_ownsChannel) {
-      _channel.dispose();
+      unawaited(_channel.dispose());
     } else {
-      _channel.stop();
+      unawaited(_channel.stop());
     }
     if (_ownsAudioEngine) {
-      _audioEngine.dispose();
+      unawaited(_audioEngine.dispose());
     }
   }
 }

@@ -187,7 +187,10 @@ void main() {
 
     late StudioCompositionRoot root;
     await tester.runAsync(() async {
-      root = StudioCompositionRoot.create();
+      root = StudioCompositionRoot.create(
+        rootDirectoryProvider: () async => tempDir,
+        disablePlatformPlugins: true,
+      );
     });
 
     await tester.pumpWidget(

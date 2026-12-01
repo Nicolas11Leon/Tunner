@@ -18,7 +18,7 @@ class _FakePitchService extends IPitchDetectorService {
 
 class _FakeMetroService implements IMetronomeService {
   @override
-  Function(int currentSubTick)? onSubTick;
+  void Function(int currentSubTick)? onSubTick;
 
   @override
   Future<void> start(int bpm, {int ticksPerMeasure = 16}) async {}
@@ -42,89 +42,107 @@ void main() {
   });
 
   group('Historical Temperaments UI and Integration Tests', () {
-    test('AppUserSettingsEntity serializes and restores temperament configuration', () {
-      final settings = AppUserSettingsEntity(
-        selectedTemperamentId: 'werckmeister_iii',
-        temperamentRootKey: 2,
-      );
-      final map = settings.toMap();
-      expect(map['selectedTemperamentId'], equals('werckmeister_iii'));
-      expect(map['temperamentRootKey'], equals(2));
+    test(
+      'AppUserSettingsEntity serializes and restores temperament configuration',
+      () {
+        final settings = AppUserSettingsEntity(
+          selectedTemperamentId: 'werckmeister_iii',
+          temperamentRootKey: 2,
+        );
+        final map = settings.toMap();
+        expect(map['selectedTemperamentId'], equals('werckmeister_iii'));
+        expect(map['temperamentRootKey'], equals(2));
 
-      final restored = AppUserSettingsEntity.fromMap(map);
-      expect(restored.selectedTemperamentId, equals('werckmeister_iii'));
-      expect(restored.temperamentRootKey, equals(2));
-    });
+        final restored = AppUserSettingsEntity.fromMap(map);
+        expect(restored.selectedTemperamentId, equals('werckmeister_iii'));
+        expect(restored.temperamentRootKey, equals(2));
+      },
+    );
 
-    testWidgets('TemperamentSelectorModal displays list and allows selecting temperament and root note', (tester) async {
-      await tester.pumpWidget(
-        MaterialApp(
-          home: Scaffold(
-            body: ChangeNotifierProvider<TunerViewModel>.value(
-              value: viewModel,
-              child: const TemperamentSelectorModal(),
+    testWidgets(
+      'TemperamentSelectorModal displays list and allows selecting temperament and root note',
+      (tester) async {
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: ChangeNotifierProvider<TunerViewModel>.value(
+                value: viewModel,
+                child: const TemperamentSelectorModal(),
+              ),
             ),
           ),
-        ),
-      );
-      await tester.pump();
+        );
+        await tester.pump();
 
-      expect(find.text("TEMPERAMENTOS HISTÓRICOS"), findsOneWidget);
-      expect(find.text("TÓNICA / NOTA FUNDAMENTAL"), findsOneWidget);
-      expect(find.text("Temperamento Igual (12-EDO)"), findsOneWidget);
-      expect(find.text("Pitagórico (Pythagorean)"), findsOneWidget);
+        expect(find.text("TEMPERAMENTOS HISTÓRICOS"), findsOneWidget);
+        expect(find.text("TÓNICA / NOTA FUNDAMENTAL"), findsOneWidget);
+        expect(find.text("Temperamento Igual (12-EDO)"), findsOneWidget);
+        expect(find.text("Pitagórico (Pythagorean)"), findsOneWidget);
 
-      // Seleccionar Pitagórico
-      await tester.tap(find.byKey(const Key('temperament_card_pythagorean')));
-      await tester.pump();
-      expect(viewModel.selectedTemperament.id, equals('pythagorean'));
+        // Seleccionar Pitagórico
+        await tester.tap(find.byKey(const Key('temperament_card_pythagorean')));
+        await tester.pump();
+        expect(viewModel.selectedTemperament.id, equals('pythagorean'));
 
-      // Desplazar y seleccionar Kirnberger I
-      final kirnbergerCard = find.byKey(const Key('temperament_card_kirnberger_i'));
-      await tester.scrollUntilVisible(
-        kirnbergerCard,
-        100,
-        scrollable: find.byType(Scrollable).last,
-      );
-      await tester.tap(kirnbergerCard);
-      await tester.pump();
-      expect(viewModel.selectedTemperament.id, equals('kirnberger_i'));
+        // Desplazar y seleccionar Kirnberger I
+        final kirnbergerCard = find.byKey(
+          const Key('temperament_card_kirnberger_i'),
+        );
+        await tester.scrollUntilVisible(
+          kirnbergerCard,
+          100,
+          scrollable: find.byType(Scrollable).last,
+        );
+        await tester.tap(kirnbergerCard);
+        await tester.pump();
+        expect(viewModel.selectedTemperament.id, equals('kirnberger_i'));
 
-      // Cambiar tónica a Re
-      await tester.tap(find.text("Re"));
-      await tester.pump();
-      expect(viewModel.temperamentRootKey, equals(2));
-    });
+        // Cambiar tónica a Re
+        await tester.tap(find.text("Re"));
+        await tester.pump();
+        expect(viewModel.temperamentRootKey, equals(2));
+      },
+    );
 
-    testWidgets('TunerScreen displays temperament chip and opens modal upon tap', (tester) async {
-      await tester.pumpWidget(
-        ChangeNotifierProvider<TunerViewModel>.value(
-          value: viewModel,
-          child: const MaterialApp(
-            home: TunerScreen(),
+    testWidgets(
+      'TunerScreen displays temperament chip and opens modal upon tap',
+      (tester) async {
+        await tester.pumpWidget(
+          ChangeNotifierProvider<TunerViewModel>.value(
+            value: viewModel,
+            child: const MaterialApp(home: TunerScreen()),
           ),
-        ),
-      );
-      await tester.pump();
+        );
+        await tester.pump();
 
-      // Chip visible en Modo Conservatorio Pro
-      expect(find.byKey(const Key('pro_temperament_selector_chip')), findsOneWidget);
-      expect(find.text("12-EDO"), findsWidgets);
+        // Chip visible en Modo Conservatorio Pro
+        expect(
+          find.byKey(const Key('pro_temperament_selector_chip')),
+          findsOneWidget,
+        );
+        expect(find.text("12-EDO"), findsWidgets);
 
-      // Tocar chip de temperamento para abrir el modal
-      await tester.tap(find.byKey(const Key('pro_temperament_selector_chip')));
-      await tester.pump(const Duration(milliseconds: 300));
+        // Tocar chip de temperamento para abrir el modal
+        await tester.tap(
+          find.byKey(const Key('pro_temperament_selector_chip')),
+        );
+        await tester.pump(const Duration(milliseconds: 300));
 
-      expect(find.byType(TemperamentSelectorModal), findsOneWidget);
-      expect(find.text("TEMPERAMENTOS HISTÓRICOS"), findsOneWidget);
+        expect(find.byType(TemperamentSelectorModal), findsOneWidget);
+        expect(find.text("TEMPERAMENTOS HISTÓRICOS"), findsOneWidget);
 
-      // Cerrar modal
-      Navigator.of(tester.element(find.byType(TemperamentSelectorModal))).pop();
-      await tester.pump(const Duration(milliseconds: 300));
-      expect(find.byType(TemperamentSelectorModal), findsNothing);
-    });
+        // Cerrar modal
+        Navigator.of(
+          tester.element(find.byType(TemperamentSelectorModal)),
+        ).pop();
+        await tester.pump(const Duration(milliseconds: 300));
+        expect(find.byType(TemperamentSelectorModal), findsNothing);
+      },
+    );
 
-    testWidgets('Tuning evaluation reflects historical microtonal cents target', (tester) async {
+    testWidgets('Tuning evaluation reflects historical microtonal cents target', (
+      tester,
+    ) async {
       // Activar Entonación Justa con tónica Do (0)
       viewModel.setTemperament('just_intonation');
       viewModel.setTemperamentRoot(0);

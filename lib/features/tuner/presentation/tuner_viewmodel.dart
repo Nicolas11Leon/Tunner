@@ -96,7 +96,10 @@ import '../../vocal_autotune/presentation/vocal_pedagogy_controller.dart';
 /// Diseñado bajo Clean Architecture con Inversión de Dependencias (DIP) y composición modular
 /// de controladores cohesivos ([PracticeRecorderController], [ScoreEditorController], [VocalPedagogyController]).
 class TunerViewModel extends ChangeNotifier
-    implements IGuidedLessonSessionPort, IChordAnalyzerSessionPort, IScoreEditorSessionPort {
+    implements
+        IGuidedLessonSessionPort,
+        IChordAnalyzerSessionPort,
+        IScoreEditorSessionPort {
   final IPitchDetectorService _pitchService;
   final IMetronomeService _metronomeService;
   final IPracticeEvaluatorService _evaluatorService;
@@ -139,10 +142,12 @@ class TunerViewModel extends ChangeNotifier
   int _countInBeat = 0;
 
   // Catálogo de canciones descompuestas canónicas
-  final List<SongPackage> _curatedLibrary = SongDecomposerService.getCuratedLibrary();
+  final List<SongPackage> _curatedLibrary =
+      SongDecomposerService.getCuratedLibrary();
   late SongPackage _activePackage;
 
   // Documentos de trabajo de partituras (inicia vacío por defecto)
+  static int _workspaceIdSequence = 0;
   final List<SongPackage> _workspaceScores = [];
 
   // Presets de afinación acústica personalizados (inicia vacío por defecto)
@@ -180,25 +185,31 @@ class TunerViewModel extends ChangeNotifier
 
   // Temperamentos, Dron, Acordes, Tap Tempo y Scaffolding
   final TemperamentEngine _temperamentEngine = const TemperamentEngine();
-  MusicalTemperament _selectedTemperament = TemperamentEngine.allTemperaments.first;
+  MusicalTemperament _selectedTemperament =
+      TemperamentEngine.allTemperaments.first;
   int _temperamentRootKey = 0;
   bool _anchorA4 = false;
-  final HarmonicDroneSynthesizer _droneSynthesizer = const HarmonicDroneSynthesizer();
+  final HarmonicDroneSynthesizer _droneSynthesizer =
+      const HarmonicDroneSynthesizer();
   final TunerCalibrationAndDroneHelper _calibrationAndDroneHelper =
       const TunerCalibrationAndDroneHelper();
   HarmonicDroneConfig _droneConfig = const HarmonicDroneConfig();
-  final PolyphonicChordRecognizer _chordRecognizer = PolyphonicChordRecognizer();
-  final ChromaVectorCalculator _chromaCalculator = const ChromaVectorCalculator();
+  final PolyphonicChordRecognizer _chordRecognizer =
+      PolyphonicChordRecognizer();
+  final ChromaVectorCalculator _chromaCalculator =
+      const ChromaVectorCalculator();
   late final PolyphonicMultiToneDetector _multiToneDetector;
   ChordEntity _recognizedChord = ChordEntity.none;
-  PolyphonicMultiToneAnalysisResult _multiToneResult = PolyphonicMultiToneAnalysisResult.empty;
+  PolyphonicMultiToneAnalysisResult _multiToneResult =
+      PolyphonicMultiToneAnalysisResult.empty;
   bool _isChordRecognitionActive = false;
   List<double> _activeChromaVector = List<double>.filled(12, 0.0);
   List<double>? _latestAudioSamples;
   double _lastClarity = 0.0;
   final List<ChordEntity> _chordHistory = [];
   final TapTempoEngine _tapTempoEngine = TapTempoEngine();
-  final HarmonicSeriesAnalyzer _harmonicAnalyzer = const HarmonicSeriesAnalyzer();
+  final HarmonicSeriesAnalyzer _harmonicAnalyzer =
+      const HarmonicSeriesAnalyzer();
   int _pendingFirstAttackTick = -1;
   int _pendingInTuneTicks = 0;
   double _pendingLastFreq = 0.0;
@@ -206,8 +217,10 @@ class TunerViewModel extends ChangeNotifier
   String _pendingLastNoteName = '--';
   TapTempoResult? _lastTapTempoResult;
   LearnerProfileEntity _learnerProfile = LearnerProfileEntity.adult();
-  final AdaptiveScaffoldingEngine _scaffoldingEngine = const AdaptiveScaffoldingEngine();
-  final EbbinghausSpacedRepetitionEngine ebbinghausEngine = EbbinghausSpacedRepetitionEngine();
+  final AdaptiveScaffoldingEngine _scaffoldingEngine =
+      const AdaptiveScaffoldingEngine();
+  final EbbinghausSpacedRepetitionEngine ebbinghausEngine =
+      EbbinghausSpacedRepetitionEngine();
   final Map<String, String> _taskStatuses = {};
   final List<String> _completedLessonIds = [];
   PedagogicalTaskEntity? _activePedagogicalTask;
@@ -243,7 +256,8 @@ class TunerViewModel extends ChangeNotifier
   bool _isImportingFile = false;
 
   // Calibración y Adaptación Acústica del Micrófono (UC-41)
-  MicrophoneCalibrationProfile _micProfile = const MicrophoneCalibrationProfile();
+  MicrophoneCalibrationProfile _micProfile =
+      const MicrophoneCalibrationProfile();
   double _currentMicRmsLevel = 0.0;
   bool _isCalibratingNoiseFloor = false;
   List<String> _availableAudioDevices = [];
@@ -256,7 +270,8 @@ class TunerViewModel extends ChangeNotifier
   AcousticRigorProfile _acousticRigorProfile = const AcousticRigorProfile();
 
   // Reconocimiento Acústico Inteligente de Instrumentos y Adaptación Tímbrica (UC-59)
-  final SmartInstrumentDetector _smartInstrumentDetector = SmartInstrumentDetector();
+  final SmartInstrumentDetector _smartInstrumentDetector =
+      SmartInstrumentDetector();
   bool _isSmartInstrumentTuningActive = false;
   bool _autoSwitchInstrumentEnabled = false;
   SmartInstrumentMatch? _lastDetectedMatch;
@@ -292,27 +307,34 @@ class TunerViewModel extends ChangeNotifier
     Future<String> Function()? documentsDirectoryProvider,
     Future<String> Function()? recordingPathProvider,
     bool seedDefaults = false,
-  })  : _shouldSeedDefaults = seedDefaults,
-        _onStudioThemeIdChanged = onStudioThemeIdChanged,
-        _pitchService = pitchService ?? NoOpPitchDetectorService(),
-        _metronomeService = metronomeService ?? NoOpMetronomeService(),
-        _evaluatorService = evaluatorService ?? const PracticeEvaluatorService(),
-        _transpositionService = transpositionService ?? const InstrumentTranspositionService(),
-        _recorderService = recorderService ?? const NoOpPracticeRecorderService(),
-        _playbackService = playbackService ?? const NoOpAudioPlaybackService(),
-        _persistenceService = persistenceService ?? InMemoryLocalPersistenceService(),
-        _scoreImporterService = scoreImporterService ?? const NoOpScoreParserService(),
-        _audioSynthesizer = audioSynthesizerService ?? const NoOpAudioSynthesizerService(),
-        _echoSuppressor = echoSuppressor ?? AcousticEchoSuppressor(),
-        _platformFileGateway = platformFileGateway ?? const NoOpPlatformFileGateway(),
-        _audioTranscoder = audioTranscoder ?? const NoOpAudioTranscoderPort(),
-        _multiToneDetector = multiToneDetector ?? PolyphonicMultiToneDetector(),
-        _soundFontSynthesizer = soundFontSynthesizer ?? const NoOpSoundFontSynthesizerService(),
-        _polyphonicVoicePool = polyphonicVoicePool ?? PolyphonicVoicePool(),
-        packageCodec = packageCodec ?? const NoOpTunnerPackageCodec(),
-        _audioDeviceMatrixService = audioDeviceMatrixService,
-        _workspaceFileSystem = workspaceFileSystem,
-        _logger = logger ?? const NoOpStudioLogger() {
+  }) : _shouldSeedDefaults = seedDefaults,
+       _onStudioThemeIdChanged = onStudioThemeIdChanged,
+       _pitchService = pitchService ?? NoOpPitchDetectorService(),
+       _metronomeService = metronomeService ?? NoOpMetronomeService(),
+       _evaluatorService = evaluatorService ?? const PracticeEvaluatorService(),
+       _transpositionService =
+           transpositionService ?? const InstrumentTranspositionService(),
+       _recorderService =
+           recorderService ?? const NoOpPracticeRecorderService(),
+       _playbackService = playbackService ?? const NoOpAudioPlaybackService(),
+       _persistenceService =
+           persistenceService ?? InMemoryLocalPersistenceService(),
+       _scoreImporterService =
+           scoreImporterService ?? const NoOpScoreParserService(),
+       _audioSynthesizer =
+           audioSynthesizerService ?? const NoOpAudioSynthesizerService(),
+       _echoSuppressor = echoSuppressor ?? AcousticEchoSuppressor(),
+       _platformFileGateway =
+           platformFileGateway ?? const NoOpPlatformFileGateway(),
+       _audioTranscoder = audioTranscoder ?? const NoOpAudioTranscoderPort(),
+       _multiToneDetector = multiToneDetector ?? PolyphonicMultiToneDetector(),
+       _soundFontSynthesizer =
+           soundFontSynthesizer ?? const NoOpSoundFontSynthesizerService(),
+       _polyphonicVoicePool = polyphonicVoicePool ?? PolyphonicVoicePool(),
+       packageCodec = packageCodec ?? const NoOpTunnerPackageCodec(),
+       _audioDeviceMatrixService = audioDeviceMatrixService,
+       _workspaceFileSystem = workspaceFileSystem,
+       _logger = logger ?? const NoOpStudioLogger() {
     _activePackage = _curatedLibrary.first;
     _bpm = _activePackage.defaultBpm;
     _recorderController = PracticeRecorderController(
@@ -330,20 +352,23 @@ class TunerViewModel extends ChangeNotifier
       audioSynthesizer: _audioSynthesizer,
       scoreImporterService: _scoreImporterService,
       stemSynthesizer: stemSynthesizer ?? const StemAudioSynthesizer(),
-      exportPersistenceService: exportPersistenceService ?? const NoOpStemExportPersistenceService(),
+      exportPersistenceService:
+          exportPersistenceService ?? const NoOpStemExportPersistenceService(),
       logger: _logger,
       onNotify: notifyListeners,
     );
     _vocalPedagogyController = VocalPedagogyController(
       guidedLessonEvaluator: guidedLessonEvaluator ?? GuidedLessonEvaluator(),
       autoTuneProcessor: autoTuneProcessor ?? VocalAutoTuneProcessor(),
-      vocalTakeFileGateway: vocalTakeFileGateway ?? const NoOpVocalTakeFileGateway(),
+      vocalTakeFileGateway:
+          vocalTakeFileGateway ?? const NoOpVocalTakeFileGateway(),
       logger: _logger,
       onNotify: notifyListeners,
       onAutoSave: _triggerAutoSave,
     );
     _vocalPedagogyController.onLessonCompleted = markLessonCompleted;
-    _scorePlaybackCoordinator = scorePlaybackCoordinator ??
+    _scorePlaybackCoordinator =
+        scorePlaybackCoordinator ??
         ScorePlaybackCoordinator(
           voicePool: _polyphonicVoicePool,
           initialBpm: _bpm.toDouble(),
@@ -357,7 +382,7 @@ class TunerViewModel extends ChangeNotifier
     if (_shouldSeedDefaults) {
       _seedDefaultWorkspaceIfEmpty();
     }
-    loadPersistedState();
+    unawaited(loadPersistedState());
   }
 
   final bool _shouldSeedDefaults;
@@ -368,17 +393,23 @@ class TunerViewModel extends ChangeNotifier
   TunnerThemeMode get themeMode => _themeMode;
   TunnerThemePalette get currentPalette => _currentPalette;
   String get activeStudioThemeId => _activeStudioThemeId;
-  List<TunnerThemePalette> get availablePalettes => [...TunnerThemePalette.allPresets, ..._customPalettes];
-  List<TunnerThemePalette> get customPalettes => List.unmodifiable(_customPalettes);
+  List<TunnerThemePalette> get availablePalettes => [
+    ...TunnerThemePalette.allPresets,
+    ..._customPalettes,
+  ];
+  List<TunnerThemePalette> get customPalettes =>
+      List.unmodifiable(_customPalettes);
   AppDisplayMode get displayMode => _displayMode;
   bool get isEssentialMode => _displayMode == AppDisplayMode.essential;
-  ISoundFontSynthesizerService get soundFontSynthesizer => _soundFontSynthesizer;
+  ISoundFontSynthesizerService get soundFontSynthesizer =>
+      _soundFontSynthesizer;
   IPlatformFileGateway get platformFileGateway => _platformFileGateway;
   IAudioTranscoderPort get audioTranscoder => _audioTranscoder;
   String? get lastImportError => _lastImportError;
   bool get isImportingFile => _isImportingFile;
   int get activeSoundFontPatch => _soundFontSynthesizer.activePatch;
-  List<Sf2Preset> get availableSoundFontPresets => _soundFontSynthesizer.availablePresets;
+  List<Sf2Preset> get availableSoundFontPresets =>
+      _soundFontSynthesizer.availablePresets;
 
   /// Acceso controlado al sintetizador de audio para modales interactivos.
   IAudioSynthesizerService get audioSynthesizer => _audioSynthesizer;
@@ -401,7 +432,7 @@ class TunerViewModel extends ChangeNotifier
       velocity: velocity,
     );
     if (wavBytes.isNotEmpty) {
-      _audioSynthesizer.playPcmWav(wavBytes);
+      unawaited(_audioSynthesizer.playPcmWav(wavBytes));
     }
     return wavBytes;
   }
@@ -415,9 +446,12 @@ class TunerViewModel extends ChangeNotifier
 
     final lower = normalized.toLowerCase();
     final isLightSkin =
-        lower.contains('light') || lower.contains('ivory') || lower.contains('daylight');
-    final targetMode =
-        isLightSkin ? TunnerThemeMode.nordicFrost : TunnerThemeMode.obsidianStudio;
+        lower.contains('light') ||
+        lower.contains('ivory') ||
+        lower.contains('daylight');
+    final targetMode = isLightSkin
+        ? TunnerThemeMode.nordicFrost
+        : TunnerThemeMode.obsidianStudio;
     final targetPalette = TunnerThemePalette.fromMode(targetMode);
 
     if (_activeStudioThemeId == normalized &&
@@ -431,7 +465,7 @@ class TunerViewModel extends ChangeNotifier
     _currentPalette = targetPalette;
     _onStudioThemeIdChanged?.call(normalized);
     notifyListeners();
-    _triggerAutoSave();
+    unawaited(_triggerAutoSave());
   }
 
   /// Cambia el modo de visualización de interfaz (Esencial vs. Conservatorio Pro).
@@ -439,7 +473,7 @@ class TunerViewModel extends ChangeNotifier
     if (_displayMode != mode) {
       _displayMode = mode;
       notifyListeners();
-      _triggerAutoSave();
+      unawaited(_triggerAutoSave());
     }
   }
 
@@ -449,13 +483,15 @@ class TunerViewModel extends ChangeNotifier
         ? AppDisplayMode.conservatoryPro
         : AppDisplayMode.essential;
     notifyListeners();
-    _triggerAutoSave();
+    unawaited(_triggerAutoSave());
   }
+
   // Getters de Calibración de Micrófono
   MicrophoneCalibrationProfile get micProfile => _micProfile;
   double get currentMicRmsLevel => _currentMicRmsLevel;
   bool get isCalibratingNoiseFloor => _isCalibratingNoiseFloor;
-  List<String> get availableAudioDevices => List.unmodifiable(_availableAudioDevices);
+  List<String> get availableAudioDevices =>
+      List.unmodifiable(_availableAudioDevices);
   NoiseProfileReport? get lastNoiseReport => _lastNoiseReport;
 
   /// Actualiza la ganancia de entrada digital del micrófono.
@@ -463,15 +499,17 @@ class TunerViewModel extends ChangeNotifier
     _micProfile = _micProfile.copyWith(digitalGain: gain.clamp(0.2, 5.0));
     _pitchService.updateCalibrationProfile(_micProfile);
     notifyListeners();
-    _triggerAutoSave();
+    unawaited(_triggerAutoSave());
   }
 
   /// Actualiza el umbral de corte del Noise Gate.
   void setNoiseGateThreshold(double threshold) {
-    _micProfile = _micProfile.copyWith(noiseGateThreshold: threshold.clamp(0.001, 0.100));
+    _micProfile = _micProfile.copyWith(
+      noiseGateThreshold: threshold.clamp(0.001, 0.100),
+    );
     _pitchService.updateCalibrationProfile(_micProfile);
     notifyListeners();
-    _triggerAutoSave();
+    unawaited(_triggerAutoSave());
   }
 
   /// Activa o desactiva el filtro eliminador de offset DC (DC-Blocker).
@@ -479,7 +517,7 @@ class TunerViewModel extends ChangeNotifier
     _micProfile = _micProfile.copyWith(enableDcBlocker: enabled);
     _pitchService.updateCalibrationProfile(_micProfile);
     notifyListeners();
-    _triggerAutoSave();
+    unawaited(_triggerAutoSave());
   }
 
   /// Actualiza la lista de dispositivos físicos de captura disponibles.
@@ -506,13 +544,14 @@ class TunerViewModel extends ChangeNotifier
     notifyListeners();
 
     try {
-      final outcome = await _calibrationAndDroneHelper.calibrateAmbientNoiseFloor(
-        pitchService: _pitchService,
-        wasRecording: _isRecording,
-        isDisposed: () => _isDisposed,
-        latestSamplesProvider: () => _latestAudioSamples,
-        calibrationDuration: calibrationDuration,
-      );
+      final outcome = await _calibrationAndDroneHelper
+          .calibrateAmbientNoiseFloor(
+            pitchService: _pitchService,
+            wasRecording: _isRecording,
+            isDisposed: () => _isDisposed,
+            latestSamplesProvider: () => _latestAudioSamples,
+            calibrationDuration: calibrationDuration,
+          );
 
       if (_isDisposed || outcome == null) return;
 
@@ -536,7 +575,8 @@ class TunerViewModel extends ChangeNotifier
   MixerConsoleEntity get mixerConsole => _mixerConsole;
   List<SongPackage> get curatedLibrary => _curatedLibrary;
   List<SongPackage> get workspaceScores => List.unmodifiable(_workspaceScores);
-  List<TuningPresetEntity> get customTuningPresets => List.unmodifiable(_tuningPresets);
+  List<TuningPresetEntity> get customTuningPresets =>
+      List.unmodifiable(_tuningPresets);
   SongPackage get activePackage => _activePackage;
   @override
   InstrumentProfileEntity get activeInstrument => _activeInstrument;
@@ -547,21 +587,27 @@ class TunerViewModel extends ChangeNotifier
   SmartInstrumentMatch? get lastDetectedMatch => _lastDetectedMatch;
 
   // --- Vocal Suite & Melodyne Mode (UC-60) ---
-  SongPackage? get lastConvertedVocalPackage => _vocalPedagogyController.lastConvertedVocalPackage;
+  SongPackage? get lastConvertedVocalPackage =>
+      _vocalPedagogyController.lastConvertedVocalPackage;
   VocalScoreConversionResult? get lastVocalConversionResult =>
       _vocalPedagogyController.lastVocalConversionResult;
 
   // --- Ensamble Virtual Minus-One (UC-61) ---
-  MinusOneSessionEntity? get activeMinusOneSession => _vocalPedagogyController.activeMinusOneSession;
+  MinusOneSessionEntity? get activeMinusOneSession =>
+      _vocalPedagogyController.activeMinusOneSession;
   bool get isMinusOneActive => _vocalPedagogyController.isMinusOneActive;
-  String? get minusOneUserTrackId => _vocalPedagogyController.activeMinusOneSession?.userTrackId;
+  String? get minusOneUserTrackId =>
+      _vocalPedagogyController.activeMinusOneSession?.userTrackId;
 
   // --- Arbitraje de Puertos de Hardware y Seguridad Acústica (UC-62) ---
-  PortPermissionBroker get portPermissionBroker => _vocalPedagogyController.portPermissionBroker;
-  bool get isHeadphonesConnected => _vocalPedagogyController.isHeadphonesConnected;
+  PortPermissionBroker get portPermissionBroker =>
+      _vocalPedagogyController.portPermissionBroker;
+  bool get isHeadphonesConnected =>
+      _vocalPedagogyController.isHeadphonesConnected;
   bool get canActivateLiveMonitoring =>
       _vocalPedagogyController.portPermissionBroker.canAuthorizeLiveMonitoring(
-        isHeadphonesOrInterfaceConnected: _vocalPedagogyController.isHeadphonesConnected,
+        isHeadphonesOrInterfaceConnected:
+            _vocalPedagogyController.isHeadphonesConnected,
       );
   List<HardwareAudioEndpoint> get hardwareAudioEndpoints =>
       _vocalPedagogyController.hardwareAudioEndpoints;
@@ -569,16 +615,21 @@ class TunerViewModel extends ChangeNotifier
   // --- Getters de Grabación & Auto-Escucha (Loopback) ---
   bool get isAudioRecording => _recorderController.isAudioRecording;
   Duration get recordingDuration => _recorderController.recordingDuration;
-  List<double> get currentWaveformPeaks => _recorderController.currentWaveformPeaks;
-  PracticeRecordingEntity? get activeRecording => _recorderController.activeRecording;
-  List<PracticeRecordingEntity> get recordingHistory => _recorderController.recordingHistory;
+  List<double> get currentWaveformPeaks =>
+      _recorderController.currentWaveformPeaks;
+  PracticeRecordingEntity? get activeRecording =>
+      _recorderController.activeRecording;
+  List<PracticeRecordingEntity> get recordingHistory =>
+      _recorderController.recordingHistory;
   bool get isPlayingAudio => _recorderController.isPlayingAudio;
   Duration get playbackPosition => _recorderController.playbackPosition;
   Duration get playbackDuration => _recorderController.playbackDuration;
   double get playbackSpeed => _recorderController.playbackSpeed;
-  MultiTrackSessionEntity get multiTrackSession => _recorderController.multiTrackSession;
+  MultiTrackSessionEntity get multiTrackSession =>
+      _recorderController.multiTrackSession;
   Future<void> get isInitialized => _recorderController.isInitialized;
-  ValueListenable<TunerAcousticTelemetry> get telemetryListenable => _telemetryNotifier;
+  ValueListenable<TunerAcousticTelemetry> get telemetryListenable =>
+      _telemetryNotifier;
 
   @override
   double get frequency => _frequency;
@@ -590,19 +641,22 @@ class TunerViewModel extends ChangeNotifier
     if (!_activeInstrument.isTransposing) return _noteName;
     return _transpositionService.getWrittenNote(_noteName, _activeInstrument);
   }
+
   @override
   double get cents => _cents;
   double get referencePitch => _referencePitch;
   MusicalTemperament get selectedTemperament => _selectedTemperament;
   int get temperamentRootKey => _temperamentRootKey;
-  List<MusicalTemperament> get availableTemperaments => TemperamentEngine.allTemperaments;
+  List<MusicalTemperament> get availableTemperaments =>
+      TemperamentEngine.allTemperaments;
   TemperamentEngine get temperamentEngine => _temperamentEngine;
   HarmonicDroneConfig get droneConfig => _droneConfig;
   bool get isDronePlaying => _audioSynthesizer.isDroneLoopPlaying;
   @override
   ChordEntity get recognizedChord => _recognizedChord;
   @override
-  PolyphonicMultiToneAnalysisResult get polyphonicAnalysisResult => _multiToneResult;
+  PolyphonicMultiToneAnalysisResult get polyphonicAnalysisResult =>
+      _multiToneResult;
   @override
   bool get isChordRecognitionActive => _isChordRecognitionActive;
   @override
@@ -614,13 +668,15 @@ class TunerViewModel extends ChangeNotifier
   LearnerProfileEntity get learnerProfile => _learnerProfile;
   AdaptiveScaffoldingEngine get scaffoldingEngine => _scaffoldingEngine;
   double get centsTolerance => _scaffoldingEngine.computeEffectiveTolerance(
-        profile: _learnerProfile,
-        consecutiveSuccesses: _consecutiveSuccesses,
-      );
-  PedagogicalDiagnosticResult? get lastPedagogicalDiagnostic => _lastPedagogicalDiagnostic;
+    profile: _learnerProfile,
+    consecutiveSuccesses: _consecutiveSuccesses,
+  );
+  PedagogicalDiagnosticResult? get lastPedagogicalDiagnostic =>
+      _lastPedagogicalDiagnostic;
   AcousticEchoSuppressor get echoSuppressor => _echoSuppressor;
   WorkspaceType get activeWorkspace => _activeWorkspace;
-  WorkspaceConfigurationEntity get workspaceConfiguration => _workspaceConfiguration;
+  WorkspaceConfigurationEntity get workspaceConfiguration =>
+      _workspaceConfiguration;
   String get dspEngineName => _dspEngineName;
   int get targetRenderFps => _targetRenderFps;
   double get centsPrecision => _centsPrecision;
@@ -630,10 +686,12 @@ class TunerViewModel extends ChangeNotifier
     if (_activeWorkspace != workspace) {
       _activeWorkspace = workspace;
       if (_workspaceConfiguration.type != workspace) {
-        _workspaceConfiguration = WorkspaceConfigurationEntity.defaultFor(workspace);
+        _workspaceConfiguration = WorkspaceConfigurationEntity.defaultFor(
+          workspace,
+        );
       }
       notifyListeners();
-      _triggerAutoSave();
+      unawaited(_triggerAutoSave());
     }
   }
 
@@ -642,7 +700,7 @@ class TunerViewModel extends ChangeNotifier
     _workspaceConfiguration = config;
     _activeWorkspace = config.type;
     notifyListeners();
-    _triggerAutoSave();
+    unawaited(_triggerAutoSave());
   }
 
   /// Actualiza y persiste la configuración técnica de DSP, FPS y precisión.
@@ -655,7 +713,7 @@ class TunerViewModel extends ChangeNotifier
     _targetRenderFps = targetRenderFps;
     _centsPrecision = centsPrecision;
     notifyListeners();
-    _triggerAutoSave();
+    unawaited(_triggerAutoSave());
   }
 
   /// Modifica el temperamento histórico activo (ej. Werckmeister III, Mesotónico, Justo).
@@ -667,10 +725,10 @@ class TunerViewModel extends ChangeNotifier
         _recalculatePitchForActiveTemperament();
       }
       if (_audioSynthesizer.isDroneLoopPlaying) {
-        _refreshDronePlayback();
+        unawaited(_refreshDronePlayback());
       }
       notifyListeners();
-      _triggerAutoSave();
+      unawaited(_triggerAutoSave());
     }
   }
 
@@ -683,10 +741,10 @@ class TunerViewModel extends ChangeNotifier
         _recalculatePitchForActiveTemperament();
       }
       if (_audioSynthesizer.isDroneLoopPlaying) {
-        _refreshDronePlayback();
+        unawaited(_refreshDronePlayback());
       }
       notifyListeners();
-      _triggerAutoSave();
+      unawaited(_triggerAutoSave());
     }
   }
 
@@ -703,7 +761,10 @@ class TunerViewModel extends ChangeNotifier
   }
 
   void _recalculatePitchForActiveTemperament() {
-    final noteEntity = NoteEntity.fromFrequency(_frequency, a4Ref: _referencePitch);
+    final noteEntity = NoteEntity.fromFrequency(
+      _frequency,
+      a4Ref: _referencePitch,
+    );
     _noteName = noteEntity.name;
     if (_selectedTemperament.id == 'equal') {
       _cents = noteEntity.cents;
@@ -727,19 +788,21 @@ class TunerViewModel extends ChangeNotifier
   bool get isMetronomePlaying => _isMetronomePlaying;
   bool get isMetronomeActive => _isMetronomePlaying;
   bool get isScorePlaybackEnabled => _isScorePlaybackEnabled;
-  bool get isLiveTranscriptionActive => _scoreEditorController.isLiveTranscriptionActive;
-  bool get isPolyphonicTranscriptionActive => _scoreEditorController.isPolyphonicTranscriptionActive;
+  bool get isLiveTranscriptionActive =>
+      _scoreEditorController.isLiveTranscriptionActive;
+  bool get isPolyphonicTranscriptionActive =>
+      _scoreEditorController.isPolyphonicTranscriptionActive;
   PolyphonicTranscriptionEngine get polyphonicTranscriptionEngine =>
       _scoreEditorController.polyphonicTranscriptionEngine;
 
   /// Alterna el metrónomo de práctica.
-  void toggleMetronome() => startSongWithCountIn();
+  void toggleMetronome() => unawaited(startSongWithCountIn());
 
   /// Detiene la reproducción de la partitura si está activa.
   void stopSong() {
     _finalizePendingNoteEvaluation();
     if (_isMetronomePlaying) {
-      startSongWithCountIn();
+      unawaited(startSongWithCountIn());
     }
   }
 
@@ -829,7 +892,8 @@ class TunerViewModel extends ChangeNotifier
 
   // Acceso al Motor de Síntesis Polifónica SMuFL y Reproductor de Partitura
   PolyphonicVoicePool get polyphonicVoicePool => _polyphonicVoicePool;
-  ScorePlaybackCoordinator get scorePlaybackCoordinator => _scorePlaybackCoordinator;
+  ScorePlaybackCoordinator get scorePlaybackCoordinator =>
+      _scorePlaybackCoordinator;
   int? get selectedScoreNoteIndex => _selectedScoreNoteIndex;
 
   /// Selecciona una nota en el pentagrama y reproduce su sonido acústico de inmediato (Tap-to-Listen).
@@ -848,7 +912,8 @@ class TunerViewModel extends ChangeNotifier
   }
 
   // Acceso a servicios de hardware y empaquetado canónico
-  IStudioAudioDeviceMatrixPort? get audioDeviceMatrixService => _audioDeviceMatrixService;
+  IStudioAudioDeviceMatrixPort? get audioDeviceMatrixService =>
+      _audioDeviceMatrixService;
 
   /// Exporta el estado completo de la sesión actual a un paquete canónico binario `.tunner`.
   Uint8List exportCurrentProjectToTunner({
@@ -908,16 +973,22 @@ class TunerViewModel extends ChangeNotifier
     }
 
     if (pkg.routingMatrixJson != null && _audioDeviceMatrixService != null) {
-      final restoredMatrix = AudioDeviceMatrixEntity.fromJson(pkg.routingMatrixJson!);
+      final restoredMatrix = AudioDeviceMatrixEntity.fromJson(
+        pkg.routingMatrixJson!,
+      );
       _audioDeviceMatrixService.restoreMatrix(restoredMatrix);
     }
 
-    if (pkg.scoreJson != null && pkg.scoreJson!['songPackage'] is Map<String, dynamic>) {
+    if (pkg.scoreJson != null &&
+        pkg.scoreJson!['songPackage'] is Map<String, dynamic>) {
       try {
         final pkgMap = pkg.scoreJson!['songPackage'] as Map<String, dynamic>;
         _activePackage = SongPackage.fromMap(pkgMap);
       } catch (e) {
-        _logger.warning('TunerViewModel', 'Error deserializando songPackage en proyecto: $e');
+        _logger.warning(
+          'TunerViewModel',
+          'Error deserializando songPackage en proyecto: $e',
+        );
       }
     }
 
@@ -958,7 +1029,10 @@ class TunerViewModel extends ChangeNotifier
 
       _silenceTimer?.cancel();
       _frequency = pitch;
-      final noteEntity = NoteEntity.fromFrequency(pitch, a4Ref: _referencePitch);
+      final noteEntity = NoteEntity.fromFrequency(
+        pitch,
+        a4Ref: _referencePitch,
+      );
       _noteName = noteEntity.name;
       if (_selectedTemperament.id == 'equal') {
         _cents = noteEntity.cents;
@@ -992,16 +1066,20 @@ class TunerViewModel extends ChangeNotifier
         _consecutiveSuccesses = 0;
       }
 
-      final transcribedPkg = _scoreEditorController.processLiveTranscriptionFrame(
-        activePackage: _activePackage,
-        pitchHz: pitch,
-        clarity: _lastClarity > 0.0 ? _lastClarity : (pitch > 20.0 ? 0.95 : 0.0),
-        noteName: noteEntity.name,
-      );
+      final transcribedPkg = _scoreEditorController
+          .processLiveTranscriptionFrame(
+            activePackage: _activePackage,
+            pitchHz: pitch,
+            clarity: _lastClarity > 0.0
+                ? _lastClarity
+                : (pitch > 20.0 ? 0.95 : 0.0),
+            noteName: noteEntity.name,
+          );
       if (transcribedPkg != null) {
         _activePackage = transcribedPkg;
         if (_activePackage.score.measures.isNotEmpty) {
-          _currentMeasureIndex = _scoreEditorController.liveTranscriptionMeasureIndex
+          _currentMeasureIndex = _scoreEditorController
+              .liveTranscriptionMeasureIndex
               .clamp(0, _activePackage.score.measures.length - 1);
         }
       }
@@ -1016,9 +1094,12 @@ class TunerViewModel extends ChangeNotifier
           cents: _cents,
           noteName: noteEntity.name,
           isAutoTuneEnabled: _vocalPedagogyController.isAutoTuneActive,
-          autoTuneTargetHz: _vocalPedagogyController.lastAutoTuneResult.targetFrequencyHz,
-          autoTuneCentsDev: _vocalPedagogyController.lastAutoTuneResult.centsDeviation,
-          autoTuneTargetNote: _vocalPedagogyController.lastAutoTuneResult.targetNoteName,
+          autoTuneTargetHz:
+              _vocalPedagogyController.lastAutoTuneResult.targetFrequencyHz,
+          autoTuneCentsDev:
+              _vocalPedagogyController.lastAutoTuneResult.centsDeviation,
+          autoTuneTargetNote:
+              _vocalPedagogyController.lastAutoTuneResult.targetNoteName,
           expectedNoteName: _expectedNote?.noteName,
           audioSamples: _latestAudioSamples,
         );
@@ -1065,9 +1146,12 @@ class TunerViewModel extends ChangeNotifier
             cents: 0.0,
             noteName: "--",
             isAutoTuneEnabled: _vocalPedagogyController.isAutoTuneActive,
-            autoTuneTargetHz: _vocalPedagogyController.lastAutoTuneResult.targetFrequencyHz,
-            autoTuneCentsDev: _vocalPedagogyController.lastAutoTuneResult.centsDeviation,
-            autoTuneTargetNote: _vocalPedagogyController.lastAutoTuneResult.targetNoteName,
+            autoTuneTargetHz:
+                _vocalPedagogyController.lastAutoTuneResult.targetFrequencyHz,
+            autoTuneCentsDev:
+                _vocalPedagogyController.lastAutoTuneResult.centsDeviation,
+            autoTuneTargetNote:
+                _vocalPedagogyController.lastAutoTuneResult.targetNoteName,
             expectedNoteName: _expectedNote?.noteName,
             isSilent: true,
           );
@@ -1081,30 +1165,40 @@ class TunerViewModel extends ChangeNotifier
 
     _metronomeService.onSubTick = (subTick) {
       final ts = currentMeasureTimeSignature;
-      final int beatTicks = (ts.denominator == 8 && ts.numerator >= 6 && ts.numerator % 3 == 0)
+      final int beatTicks =
+          (ts.denominator == 8 && ts.numerator >= 6 && ts.numerator % 3 == 0)
           ? 6
           : (ts.denominator == 8 ? 2 : (ts.denominator == 2 ? 8 : 4));
       final int countInBeats = (ts.totalTicks / beatTicks).round().clamp(1, 16);
 
       if (_isCountingIn) {
         if (subTick % beatTicks == 0) {
-          final metroGain = _mixerConsole.getEffectiveGain(_mixerConsole.metronomeTrack.id);
+          final metroGain = _mixerConsole.getEffectiveGain(
+            _mixerConsole.metronomeTrack.id,
+          );
           if (metroGain > 0.001) {
             _echoSuppressor.notifyClickEmitted();
-            _audioSynthesizer.playMetronomeClick(
-              isDownbeat: _countInBeat == 1,
-              volume: metroGain,
+            unawaited(
+              _audioSynthesizer.playMetronomeClick(
+                isDownbeat: _countInBeat == 1,
+                volume: metroGain,
+              ),
             );
           }
           _countInBeat++;
           if (_countInBeat > countInBeats) {
             _isCountingIn = false;
-            final maxMeasures =
-                _activePackage.totalMeasures > 0 ? _activePackage.totalMeasures : 1;
+            final maxMeasures = _activePackage.totalMeasures > 0
+                ? _activePackage.totalMeasures
+                : 1;
             final loopStart =
-                (scorePlaybackCoordinator.loopStartMeasureIndex ?? 0).clamp(0, maxMeasures - 1);
-            _currentMeasureIndex =
-                scorePlaybackCoordinator.isMeasureLoopActive ? loopStart : 0;
+                (scorePlaybackCoordinator.loopStartMeasureIndex ?? 0).clamp(
+                  0,
+                  maxMeasures - 1,
+                );
+            _currentMeasureIndex = scorePlaybackCoordinator.isMeasureLoopActive
+                ? loopStart
+                : 0;
             _currentSubTick = -1;
             _measureHistory.clear();
             _updateExpectedNoteForTick(0);
@@ -1123,15 +1217,23 @@ class TunerViewModel extends ChangeNotifier
         }
 
         if (_currentSubTick != -1 && subTick == 0) {
-          final maxMeasures =
-              _activePackage.totalMeasures > 0 ? _activePackage.totalMeasures : 1;
+          final maxMeasures = _activePackage.totalMeasures > 0
+              ? _activePackage.totalMeasures
+              : 1;
           final loopStart =
-              (scorePlaybackCoordinator.loopStartMeasureIndex ?? 0).clamp(0, maxMeasures - 1);
-          final loopEnd = (scorePlaybackCoordinator.loopEndMeasureIndex ?? (maxMeasures - 1))
-              .clamp(loopStart, maxMeasures - 1);
+              (scorePlaybackCoordinator.loopStartMeasureIndex ?? 0).clamp(
+                0,
+                maxMeasures - 1,
+              );
+          final loopEnd =
+              (scorePlaybackCoordinator.loopEndMeasureIndex ??
+                      (maxMeasures - 1))
+                  .clamp(loopStart, maxMeasures - 1);
           final int nextIndex;
           if (scorePlaybackCoordinator.isMeasureLoopActive) {
-            nextIndex = (_currentMeasureIndex >= loopEnd || _currentMeasureIndex < loopStart)
+            nextIndex =
+                (_currentMeasureIndex >= loopEnd ||
+                    _currentMeasureIndex < loopStart)
                 ? loopStart
                 : _currentMeasureIndex + 1;
           } else {
@@ -1156,7 +1258,9 @@ class TunerViewModel extends ChangeNotifier
         // Disparo sonoro polifónico de las notas musicales de la partitura
         if (_isScorePlaybackEnabled) {
           final msPerTick = 60000.0 / _bpm / 4.0;
-          final activeNotes = currentMeasureNotes.where((n) => !n.isRest && n.startTick == subTick);
+          final activeNotes = currentMeasureNotes.where(
+            (n) => !n.isRest && n.startTick == subTick,
+          );
           final leadTrackId = _activePackage.tracks.isNotEmpty
               ? _activePackage.tracks.first.id
               : "voice";
@@ -1165,14 +1269,21 @@ class TunerViewModel extends ChangeNotifier
           if (voiceGain > 0.001) {
             for (final note in activeNotes) {
               final noteName = note.noteName;
-              if (noteName != "--" && noteName.toLowerCase() != "rest" && noteName.isNotEmpty) {
-                final freq = NoteEntity.frequencyForNote(noteName, a4Ref: _referencePitch);
+              if (noteName != "--" &&
+                  noteName.toLowerCase() != "rest" &&
+                  noteName.isNotEmpty) {
+                final freq = NoteEntity.frequencyForNote(
+                  noteName,
+                  a4Ref: _referencePitch,
+                );
                 if (freq > 20.0) {
                   final durationMs = (note.durationTicks * msPerTick).round();
-                  _audioSynthesizer.playNoteTone(
-                    frequency: freq,
-                    duration: Duration(milliseconds: durationMs),
-                    volume: voiceGain,
+                  unawaited(
+                    _audioSynthesizer.playNoteTone(
+                      frequency: freq,
+                      duration: Duration(milliseconds: durationMs),
+                      volume: voiceGain,
+                    ),
                   );
                 }
               }
@@ -1181,12 +1292,16 @@ class TunerViewModel extends ChangeNotifier
         }
 
         if (subTick % beatTicks == 0) {
-          final metroGain = _mixerConsole.getEffectiveGain(_mixerConsole.metronomeTrack.id);
+          final metroGain = _mixerConsole.getEffectiveGain(
+            _mixerConsole.metronomeTrack.id,
+          );
           if (metroGain > 0.001) {
             _echoSuppressor.notifyClickEmitted();
-            _audioSynthesizer.playMetronomeClick(
-              isDownbeat: subTick == 0,
-              volume: metroGain,
+            unawaited(
+              _audioSynthesizer.playMetronomeClick(
+                isDownbeat: subTick == 0,
+                volume: metroGain,
+              ),
             );
           }
         }
@@ -1230,7 +1345,7 @@ class TunerViewModel extends ChangeNotifier
     );
 
     notifyListeners();
-    _triggerAutoSave();
+    unawaited(_triggerAutoSave());
   }
 
   /// Alterna el modo de reconocimiento acústico inteligente de instrumentos (UC-59).
@@ -1286,7 +1401,8 @@ class TunerViewModel extends ChangeNotifier
 
     if (match != null) {
       _lastDetectedMatch = match;
-      if (_autoSwitchInstrumentEnabled && match.instrument.id != _activeInstrument.id) {
+      if (_autoSwitchInstrumentEnabled &&
+          match.instrument.id != _activeInstrument.id) {
         applyDetectedInstrumentMatch(match);
       } else {
         notifyListeners();
@@ -1309,7 +1425,9 @@ class TunerViewModel extends ChangeNotifier
           .map((h) => h.relativeAmplitude)
           .toList(growable: false),
       clarity: _lastClarity > 0.0 ? _lastClarity.clamp(0.0, 1.0) : 0.85,
-      centroidHz: timbre.spectralCentroidHz > 0 ? timbre.spectralCentroidHz : pitch,
+      centroidHz: timbre.spectralCentroidHz > 0
+          ? timbre.spectralCentroidHz
+          : pitch,
       minimumConfidence: 0.65,
     );
   }
@@ -1322,7 +1440,7 @@ class TunerViewModel extends ChangeNotifier
     );
     _syncInstrumentAcousticFilter();
     notifyListeners();
-    _triggerAutoSave();
+    unawaited(_triggerAutoSave());
   }
 
   /// Establece el modo de aislamiento acústico por tesitura instrumental.
@@ -1334,7 +1452,7 @@ class TunerViewModel extends ChangeNotifier
       );
       _syncInstrumentAcousticFilter();
       notifyListeners();
-      _triggerAutoSave();
+      unawaited(_triggerAutoSave());
     }
   }
 
@@ -1354,11 +1472,12 @@ class TunerViewModel extends ChangeNotifier
       digitalGain: _acousticRigorProfile.digitalGain,
       enableDcBlocker: _acousticRigorProfile.enableDcBlocker,
     );
-    _isInstrumentIsolationActive = _acousticRigorProfile.enableInstrumentIsolation;
+    _isInstrumentIsolationActive =
+        _acousticRigorProfile.enableInstrumentIsolation;
     _pitchService.updateCalibrationProfile(_micProfile);
     _syncInstrumentAcousticFilter();
     notifyListeners();
-    _triggerAutoSave();
+    unawaited(_triggerAutoSave());
   }
 
   /// Permite ajustar parámetros granulares en modo avanzado (para ingenieros y productores).
@@ -1392,7 +1511,7 @@ class TunerViewModel extends ChangeNotifier
     _pitchService.updateCalibrationProfile(_micProfile);
     _syncInstrumentAcousticFilter();
     notifyListeners();
-    _triggerAutoSave();
+    unawaited(_triggerAutoSave());
   }
 
   /// Conmuta entre la vista de presets sencillos y la vista avanzada en el modal de calibración.
@@ -1401,12 +1520,14 @@ class TunerViewModel extends ChangeNotifier
       isAdvancedMode: !_acousticRigorProfile.isAdvancedMode,
     );
     notifyListeners();
-    _triggerAutoSave();
+    unawaited(_triggerAutoSave());
   }
 
   /// Sincroniza la configuración de filtro acústico e histéresis temporal con el detector MPM.
   void _syncInstrumentAcousticFilter() {
-    final isolationActive = _isInstrumentIsolationActive && _acousticRigorProfile.enableInstrumentIsolation;
+    final isolationActive =
+        _isInstrumentIsolationActive &&
+        _acousticRigorProfile.enableInstrumentIsolation;
     if (!isolationActive || _activeInstrument.id == 'voice') {
       _pitchService.setInstrumentAcousticFilter(
         InstrumentAcousticFilterConfig.universal(
@@ -1442,14 +1563,14 @@ class TunerViewModel extends ChangeNotifier
         _recalculatePitchForActiveTemperament();
       }
       if (_audioSynthesizer.isDiapasonPlaying) {
-        _audioSynthesizer.startDiapasonTone(_referencePitch);
+        unawaited(_audioSynthesizer.startDiapasonTone(_referencePitch));
       }
       if (_audioSynthesizer.isDroneLoopPlaying) {
-        _refreshDronePlayback();
+        unawaited(_refreshDronePlayback());
       }
       _validatePerformance();
       notifyListeners();
-      _triggerAutoSave();
+      unawaited(_triggerAutoSave());
     }
   }
 
@@ -1479,7 +1600,10 @@ class TunerViewModel extends ChangeNotifier
     double frequencyHz, {
     Duration duration = const Duration(milliseconds: 600),
   }) async {
-    await _audioSynthesizer.playNoteTone(frequency: frequencyHz, duration: duration);
+    await _audioSynthesizer.playNoteTone(
+      frequency: frequencyHz,
+      duration: duration,
+    );
   }
 
   /// Inicia la emisión de un tono continuo de diapasón a la frecuencia especificada en [frequencyHz].
@@ -1553,12 +1677,14 @@ class TunerViewModel extends ChangeNotifier
         _isSmartWaitEnabled = false;
         break;
       case LearnerProfileType.custom:
-        _learnerProfile = _learnerProfile.copyWith(type: LearnerProfileType.custom);
+        _learnerProfile = _learnerProfile.copyWith(
+          type: LearnerProfileType.custom,
+        );
         break;
     }
     _consecutiveSuccesses = 0;
     _consecutiveErrors = 0;
-    _triggerAutoSave();
+    unawaited(_triggerAutoSave());
     notifyListeners();
   }
 
@@ -1568,7 +1694,7 @@ class TunerViewModel extends ChangeNotifier
     _isSmartWaitEnabled = profile.enableSmartWait;
     _consecutiveSuccesses = 0;
     _consecutiveErrors = 0;
-    _triggerAutoSave();
+    unawaited(_triggerAutoSave());
     notifyListeners();
   }
 
@@ -1599,7 +1725,9 @@ class TunerViewModel extends ChangeNotifier
     for (final s in samples) {
       sumSquares += s * s;
     }
-    _currentMicRmsLevel = samples.isNotEmpty ? math.sqrt(sumSquares / samples.length) : 0.0;
+    _currentMicRmsLevel = samples.isNotEmpty
+        ? math.sqrt(sumSquares / samples.length)
+        : 0.0;
     if (_isChordRecognitionActive) {
       processChordSamples(samples);
     } else {
@@ -1646,7 +1774,8 @@ class TunerViewModel extends ChangeNotifier
     if (transcribedPkg != null) {
       _activePackage = transcribedPkg;
       if (_activePackage.score.measures.isNotEmpty) {
-        _currentMeasureIndex = _scoreEditorController.liveTranscriptionMeasureIndex
+        _currentMeasureIndex = _scoreEditorController
+            .liveTranscriptionMeasureIndex
             .clamp(0, _activePackage.score.measures.length - 1);
       }
     }
@@ -1662,10 +1791,7 @@ class TunerViewModel extends ChangeNotifier
   }
 
   /// Sincroniza el reloj y sub-tick activo desde un ClockTickEvent del SignalBus.
-  void ingestBusClockTick({
-    required int tickIndex,
-    required double bpm,
-  }) {
+  void ingestBusClockTick({required int tickIndex, required double bpm}) {
     if (_isDisposed) return;
     _bpm = bpm.round().clamp(20, 300);
     _scorePlaybackCoordinator.bpm = _bpm.toDouble();
@@ -1725,11 +1851,12 @@ class TunerViewModel extends ChangeNotifier
         rms = _currentMicRmsLevel;
       }
 
-      final updatedPkg = _scoreEditorController.processPolyphonicTranscriptionFrame(
-        activePackage: _activePackage,
-        noteNames: effectiveNotes,
-        energyRms: rms,
-      );
+      final updatedPkg = _scoreEditorController
+          .processPolyphonicTranscriptionFrame(
+            activePackage: _activePackage,
+            noteNames: effectiveNotes,
+            energyRms: rms,
+          );
       if (updatedPkg != null) {
         _activePackage = updatedPkg;
       }
@@ -1782,7 +1909,10 @@ class TunerViewModel extends ChangeNotifier
         ? ((_pendingFirstAttackTick - pending.startTick) * msPerTick).round()
         : 0;
     final sustainRatio =
-        (_pendingInTuneTicks / math.max(1, pending.durationTicks)).clamp(0.0, 1.0);
+        (_pendingInTuneTicks / math.max(1, pending.durationTicks)).clamp(
+          0.0,
+          1.0,
+        );
 
     final soundingExpected = _transpositionService.getSoundingNote(
       pending.noteName,
@@ -1811,7 +1941,8 @@ class TunerViewModel extends ChangeNotifier
     final notes = currentMeasureNotes;
     _expectedNote = notes.firstWhere(
       (n) => tick >= n.startTick && tick < (n.startTick + n.durationTicks),
-      orElse: () => HierarchicalNote(startTick: tick, durationTicks: 1, noteName: "--"),
+      orElse: () =>
+          HierarchicalNote(startTick: tick, durationTicks: 1, noteName: "--"),
     );
 
     if (!_isPracticeMode || _expectedNote == null || _isCountingIn) {
@@ -1855,7 +1986,12 @@ class TunerViewModel extends ChangeNotifier
 
     if (_expectedNote!.isRest) {
       _isNoteCorrect = _noteName == "--" || _frequency < 50;
-      _measureHistory[_currentSubTick] = PlayedRecord("", 0, _isNoteCorrect, isRest: true);
+      _measureHistory[_currentSubTick] = PlayedRecord(
+        "",
+        0,
+        _isNoteCorrect,
+        isRest: true,
+      );
     } else {
       final targetSoundingNote = _transpositionService.getSoundingNote(
         _expectedNote!.noteName,
@@ -1865,13 +2001,22 @@ class TunerViewModel extends ChangeNotifier
       if (_noteName == "--") {
         _isNoteCorrect = false;
       } else {
-        _isNoteCorrect = _noteName.toLowerCase() == targetSoundingNote.toLowerCase();
+        _isNoteCorrect =
+            _noteName.toLowerCase() == targetSoundingNote.toLowerCase();
       }
 
       if (_isNoteCorrect) {
-        _measureHistory[_currentSubTick] = PlayedRecord(_noteName, _cents, true);
+        _measureHistory[_currentSubTick] = PlayedRecord(
+          _noteName,
+          _cents,
+          true,
+        );
       } else if (_noteName != "--") {
-        _measureHistory[_currentSubTick] = PlayedRecord(_noteName, _cents, false);
+        _measureHistory[_currentSubTick] = PlayedRecord(
+          _noteName,
+          _cents,
+          false,
+        );
       }
     }
   }
@@ -1935,7 +2080,7 @@ class TunerViewModel extends ChangeNotifier
   void toggleSmartWait() {
     _isSmartWaitEnabled = !_isSmartWaitEnabled;
     notifyListeners();
-    _triggerAutoSave();
+    unawaited(_triggerAutoSave());
   }
 
   void _generatePracticeReport() {
@@ -1951,7 +2096,7 @@ class TunerViewModel extends ChangeNotifier
     );
     _lastReport = report;
     _sessionHistory.add(report);
-    _triggerAutoSave();
+    unawaited(_triggerAutoSave());
   }
 
   void completeManualPracticeSession() {
@@ -1966,22 +2111,26 @@ class TunerViewModel extends ChangeNotifier
     _scorePlaybackCoordinator.bpm = _bpm.toDouble();
     if (_isMetronomePlaying) {
       final ts = currentMeasureTimeSignature;
-      _metronomeService.stop().then((_) {
-        if (_isMetronomePlaying && !_isDisposed) {
-          final metro = _metronomeService;
-          if (metro is IMeteredMetronomeService) {
-            metro.startWithMeter(
-              _bpm,
-              ticksPerMeasure: ts.totalTicks,
-              meterDenominator: ts.denominator,
-            );
-          } else {
-            metro.start(_bpm, ticksPerMeasure: ts.totalTicks);
+      unawaited(
+        _metronomeService.stop().then((_) {
+          if (_isMetronomePlaying && !_isDisposed) {
+            final metro = _metronomeService;
+            if (metro is IMeteredMetronomeService) {
+              unawaited(
+                metro.startWithMeter(
+                  _bpm,
+                  ticksPerMeasure: ts.totalTicks,
+                  meterDenominator: ts.denominator,
+                ),
+              );
+            } else {
+              unawaited(metro.start(_bpm, ticksPerMeasure: ts.totalTicks));
+            }
           }
-        }
-      });
+        }),
+      );
     }
-    _triggerAutoSave();
+    unawaited(_triggerAutoSave());
     notifyListeners();
   }
 
@@ -2009,7 +2158,10 @@ class TunerViewModel extends ChangeNotifier
   IScoreParserService get scoreImporterService => _scoreImporterService;
 
   /// Importa una partitura externa (MusicXML, MIDI, ABC, PDF) o audio (WAV, MP3, FLAC, OGG, M4A) a partir de su contenido en bytes.
-  Future<ParsedScoreResult?> importScoreFromBytes(Uint8List bytes, String fileName) async {
+  Future<ParsedScoreResult?> importScoreFromBytes(
+    Uint8List bytes,
+    String fileName,
+  ) async {
     _lastImportError = null;
     _isImportingFile = true;
     notifyListeners();
@@ -2018,8 +2170,12 @@ class TunerViewModel extends ChangeNotifier
       Uint8List effectiveBytes = bytes;
       String effectiveFileName = fileName;
       final dotIdx = fileName.lastIndexOf('.');
-      final ext = dotIdx >= 0 ? fileName.substring(dotIdx + 1).toLowerCase() : '';
-      final isCompressedAudio = _audioTranscoder.isSupportedCompressedExtension(ext);
+      final ext = dotIdx >= 0
+          ? fileName.substring(dotIdx + 1).toLowerCase()
+          : '';
+      final isCompressedAudio = _audioTranscoder.isSupportedCompressedExtension(
+        ext,
+      );
       if (isCompressedAudio) {
         final transcodedWav = await _audioTranscoder.transcodeToWav16BitPcm(
           bytes,
@@ -2035,7 +2191,9 @@ class TunerViewModel extends ChangeNotifier
           return null;
         }
         effectiveBytes = transcodedWav;
-        final baseTitle = dotIdx >= 0 ? fileName.substring(0, dotIdx) : fileName;
+        final baseTitle = dotIdx >= 0
+            ? fileName.substring(0, dotIdx)
+            : fileName;
         effectiveFileName = '$baseTitle.wav';
       }
 
@@ -2049,16 +2207,19 @@ class TunerViewModel extends ChangeNotifier
 
       if (_workspaceFileSystem != null) {
         try {
-          final isAudioFile = isCompressedAudio ||
+          final isAudioFile =
+              isCompressedAudio ||
               ext == 'wav' ||
               ext == 'pcm' ||
               ext == 'aif' ||
               ext == 'aiff';
-          final folderName =
-              isAudioFile ? 'Tomas de Audio & WAV' : 'Partituras & Notación';
+          final folderName = isAudioFile
+              ? 'Tomas de Audio & WAV'
+              : 'Partituras & Notación';
           final targetFolder = '/$folderName';
-          final fileType =
-              isAudioFile ? StudioFileType.audioWav : StudioFileType.score;
+          final fileType = isAudioFile
+              ? StudioFileType.audioWav
+              : StudioFileType.score;
 
           String? targetFolderId;
           for (final node in _workspaceFileSystem.rootFolder.children) {
@@ -2129,7 +2290,7 @@ class TunerViewModel extends ChangeNotifier
     );
 
     final pkg = SongPackage(
-      id: 'pkg_${DateTime.now().microsecondsSinceEpoch}',
+      id: 'pkg_${DateTime.now().microsecondsSinceEpoch}_${++_workspaceIdSequence}',
       title: title,
       composer: 'Compositor Tunner',
       genre: MusicGenre.classical,
@@ -2142,7 +2303,7 @@ class TunerViewModel extends ChangeNotifier
     _workspaceScores.removeWhere((s) => s.id == pkg.id);
     _workspaceScores.insert(0, pkg);
     addSongPackage(pkg);
-    _triggerAutoSave();
+    unawaited(_triggerAutoSave());
     notifyListeners();
     return pkg;
   }
@@ -2150,12 +2311,12 @@ class TunerViewModel extends ChangeNotifier
   /// Importa una obra maestra canónica directamente al espacio de trabajo activo.
   SongPackage importPresetToWorkspace(SongPackage preset) {
     final cloned = preset.copyWith(
-      id: 'score_${DateTime.now().microsecondsSinceEpoch}',
+      id: 'score_${DateTime.now().microsecondsSinceEpoch}_${++_workspaceIdSequence}',
     );
     _workspaceScores.removeWhere((s) => s.id == cloned.id);
     _workspaceScores.insert(0, cloned);
     addSongPackage(cloned);
-    _triggerAutoSave();
+    unawaited(_triggerAutoSave());
     notifyListeners();
     return cloned;
   }
@@ -2163,7 +2324,7 @@ class TunerViewModel extends ChangeNotifier
   /// Elimina una partitura del espacio de trabajo del usuario.
   void deleteWorkspaceScore(String id) {
     _workspaceScores.removeWhere((s) => s.id == id);
-    _triggerAutoSave();
+    unawaited(_triggerAutoSave());
     notifyListeners();
   }
 
@@ -2206,7 +2367,10 @@ class TunerViewModel extends ChangeNotifier
       return parsed;
     } catch (e) {
       _lastImportError = 'Error al seleccionar archivo: $e';
-      _logger.warning('TunerViewModel', "Error al seleccionar archivo en FilePicker: $e");
+      _logger.warning(
+        'TunerViewModel',
+        "Error al seleccionar archivo en FilePicker: $e",
+      );
       notifyListeners();
       return null;
     }
@@ -2216,14 +2380,14 @@ class TunerViewModel extends ChangeNotifier
   void saveCustomTuningPreset(TuningPresetEntity preset) {
     _tuningPresets.removeWhere((p) => p.id == preset.id);
     _tuningPresets.insert(0, preset);
-    _triggerAutoSave();
+    unawaited(_triggerAutoSave());
     notifyListeners();
   }
 
   /// Elimina un preset de afinación del usuario.
   void deleteCustomTuningPreset(String id) {
     _tuningPresets.removeWhere((p) => p.id == id);
-    _triggerAutoSave();
+    unawaited(_triggerAutoSave());
     notifyListeners();
   }
 
@@ -2305,14 +2469,14 @@ class TunerViewModel extends ChangeNotifier
     _currentPalette = palette;
     _themeMode = palette.mode;
     notifyListeners();
-    _triggerAutoSave();
+    unawaited(_triggerAutoSave());
   }
 
   void setThemeMode(TunnerThemeMode mode) {
     _themeMode = mode;
     _currentPalette = TunnerThemePalette.fromMode(mode);
     notifyListeners();
-    _triggerAutoSave();
+    unawaited(_triggerAutoSave());
   }
 
   /// Activa una paleta cromática de la aplicación a partir de su ID o nombre descriptivo.
@@ -2333,7 +2497,7 @@ class TunerViewModel extends ChangeNotifier
     _currentPalette = palette;
     _themeMode = palette.mode;
     notifyListeners();
-    _triggerAutoSave();
+    unawaited(_triggerAutoSave());
   }
 
   void updateCustomPalette(TunnerThemePalette palette) {
@@ -2347,7 +2511,7 @@ class TunerViewModel extends ChangeNotifier
       _currentPalette = palette;
     }
     notifyListeners();
-    _triggerAutoSave();
+    unawaited(_triggerAutoSave());
   }
 
   void deleteCustomPalette(String paletteId) {
@@ -2357,7 +2521,7 @@ class TunerViewModel extends ChangeNotifier
       _themeMode = TunnerThemeMode.obsidianStudio;
     }
     notifyListeners();
-    _triggerAutoSave();
+    unawaited(_triggerAutoSave());
   }
 
   bool importPaletteFromJson(String jsonString) {
@@ -2370,7 +2534,12 @@ class TunerViewModel extends ChangeNotifier
       }
       return false;
     } catch (e, st) {
-      _logger.warning('TunerViewModel', 'Error al importar paleta JSON: $e', error: e, stackTrace: st);
+      _logger.warning(
+        'TunerViewModel',
+        'Error al importar paleta JSON: $e',
+        error: e,
+        stackTrace: st,
+      );
       return false;
     }
   }
@@ -2382,20 +2551,24 @@ class TunerViewModel extends ChangeNotifier
     if (wasPlaying) {
       _isMetronomePlaying = true;
       final ts = currentMeasureTimeSignature;
-      _metronomeService.stop().then((_) {
-        if (_isMetronomePlaying && !_isDisposed) {
-          final metro = _metronomeService;
-          if (metro is IMeteredMetronomeService) {
-            metro.startWithMeter(
-              _bpm,
-              ticksPerMeasure: ts.totalTicks,
-              meterDenominator: ts.denominator,
-            );
-          } else {
-            metro.start(_bpm, ticksPerMeasure: ts.totalTicks);
+      unawaited(
+        _metronomeService.stop().then((_) {
+          if (_isMetronomePlaying && !_isDisposed) {
+            final metro = _metronomeService;
+            if (metro is IMeteredMetronomeService) {
+              unawaited(
+                metro.startWithMeter(
+                  _bpm,
+                  ticksPerMeasure: ts.totalTicks,
+                  meterDenominator: ts.denominator,
+                ),
+              );
+            } else {
+              unawaited(metro.start(_bpm, ticksPerMeasure: ts.totalTicks));
+            }
           }
-        }
-      });
+        }),
+      );
     }
     notifyListeners();
   }
@@ -2421,13 +2594,16 @@ class TunerViewModel extends ChangeNotifier
   @override
   void playReferenceTone([String noteName = "La4"]) {
     if (_audioSynthesizer.isDiapasonPlaying) {
-      _audioSynthesizer.stopDiapasonTone();
+      unawaited(_audioSynthesizer.stopDiapasonTone());
       notifyListeners();
       return;
     }
-    final double freq = NoteEntity.frequencyForNote(noteName, a4Ref: _referencePitch);
+    final double freq = NoteEntity.frequencyForNote(
+      noteName,
+      a4Ref: _referencePitch,
+    );
     if (freq > 0) {
-      _audioSynthesizer.startDiapasonTone(freq);
+      unawaited(_audioSynthesizer.startDiapasonTone(freq));
       notifyListeners();
     }
   }
@@ -2443,7 +2619,20 @@ class TunerViewModel extends ChangeNotifier
   int get warmupRemainingSeconds => _warmupRemainingSeconds;
   int _warmupStepIndex = 0;
   int get warmupStepIndex => _warmupStepIndex;
-  static const List<int> _circleOfFifthsKeys = [0, 7, 2, 9, 4, 11, 6, 1, 8, 3, 10, 5];
+  static const List<int> _circleOfFifthsKeys = [
+    0,
+    7,
+    2,
+    9,
+    4,
+    11,
+    6,
+    1,
+    8,
+    3,
+    10,
+    5,
+  ];
 
   static const double autoRecordRmsThreshold = 0.03;
   bool _isAutoRecordArmed = false;
@@ -2474,7 +2663,9 @@ class TunerViewModel extends ChangeNotifier
     void scheduleNextRamp() {
       if (!_isBpmRampActive) return;
       final secondsPerMeasure = (60.0 / math.max(30.0, _bpm.toDouble())) * 4.0;
-      final duration = Duration(milliseconds: (secondsPerMeasure * measuresInterval * 1000).toInt());
+      final duration = Duration(
+        milliseconds: (secondsPerMeasure * measuresInterval * 1000).toInt(),
+      );
       _bpmRampTimer?.cancel();
       _bpmRampTimer = Timer(duration, () {
         if (!_isBpmRampActive) return;
@@ -2482,6 +2673,7 @@ class TunerViewModel extends ChangeNotifier
         scheduleNextRamp();
       });
     }
+
     scheduleNextRamp();
     notifyListeners();
   }
@@ -2508,7 +2700,7 @@ class TunerViewModel extends ChangeNotifier
       unawaited(toggleRecording());
     }
     if (!isDronePlaying) {
-      toggleDrone();
+      unawaited(toggleDrone());
     } else {
       unawaited(_refreshDronePlayback());
     }
@@ -2543,7 +2735,7 @@ class TunerViewModel extends ChangeNotifier
     _isWarmupActive = false;
     _warmupRemainingSeconds = 0;
     if (isDronePlaying) {
-      toggleDrone();
+      unawaited(toggleDrone());
     }
     notifyListeners();
   }
@@ -2573,45 +2765,54 @@ class TunerViewModel extends ChangeNotifier
   }
 
   // --- Delegación hacia PracticeRecorderController ---
-  Future<void> startPracticeRecording() => _recorderController.startPracticeRecording();
+  Future<void> startPracticeRecording() =>
+      _recorderController.startPracticeRecording();
 
-  Future<void> stopPracticeRecording() => _recorderController.stopPracticeRecording(
-        songTitle: _activePackage.title,
-        bpm: _bpm,
-      );
+  Future<void> stopPracticeRecording() => _recorderController
+      .stopPracticeRecording(songTitle: _activePackage.title, bpm: _bpm);
 
-  Future<void> togglePracticeRecording() => _recorderController.togglePracticeRecording(
-        songTitle: _activePackage.title,
-        bpm: _bpm,
-      );
+  Future<void> togglePracticeRecording() => _recorderController
+      .togglePracticeRecording(songTitle: _activePackage.title, bpm: _bpm);
 
-  Future<void> playActiveRecording([PracticeRecordingEntity? targetRecording]) =>
-      _recorderController.playActiveRecording(
-        targetRecording: targetRecording,
-      );
+  Future<void> playActiveRecording([
+    PracticeRecordingEntity? targetRecording,
+  ]) =>
+      _recorderController.playActiveRecording(targetRecording: targetRecording);
 
-  Future<void> pauseActiveRecording() => _recorderController.pauseActiveRecording();
+  Future<void> pauseActiveRecording() =>
+      _recorderController.pauseActiveRecording();
 
-  Future<void> stopActiveRecordingPlayback() => _recorderController.stopActiveRecordingPlayback();
+  Future<void> stopActiveRecordingPlayback() =>
+      _recorderController.stopActiveRecordingPlayback();
 
-  Future<void> seekPlayback(Duration position) => _recorderController.seekPlayback(position);
+  Future<void> seekPlayback(Duration position) =>
+      _recorderController.seekPlayback(position);
 
-  Future<void> setPlaybackSpeed(double speed) => _recorderController.setPlaybackSpeed(speed);
+  Future<void> setPlaybackSpeed(double speed) =>
+      _recorderController.setPlaybackSpeed(speed);
 
   void discardActiveRecording() => _recorderController.discardActiveRecording();
 
   void selectComparisonTakes({String? takeAId, String? takeBId}) =>
-      _recorderController.selectComparisonTakes(takeAId: takeAId, takeBId: takeBId);
+      _recorderController.selectComparisonTakes(
+        takeAId: takeAId,
+        takeBId: takeBId,
+      );
 
-  void addPracticeTake(PracticeTakeEntity take) => _recorderController.addPracticeTake(take);
+  void addPracticeTake(PracticeTakeEntity take) =>
+      _recorderController.addPracticeTake(take);
 
-  void setTakeMute(String takeId, bool isMuted) => _recorderController.setTakeMute(takeId, isMuted);
+  void setTakeMute(String takeId, bool isMuted) =>
+      _recorderController.setTakeMute(takeId, isMuted);
 
-  void setTakeSolo(String takeId, bool isSolo) => _recorderController.setTakeSolo(takeId, isSolo);
+  void setTakeSolo(String takeId, bool isSolo) =>
+      _recorderController.setTakeSolo(takeId, isSolo);
 
-  void setTakeGain(String takeId, double gain) => _recorderController.setTakeGain(takeId, gain);
+  void setTakeGain(String takeId, double gain) =>
+      _recorderController.setTakeGain(takeId, gain);
 
-  Future<void> playTakeAudio(PracticeTakeEntity take) => _recorderController.playTakeAudio(take);
+  Future<void> playTakeAudio(PracticeTakeEntity take) =>
+      _recorderController.playTakeAudio(take);
 
   Future<void> loadPersistedState() async {
     await _recorderController.loadSettingsInto((settings) {
@@ -2642,20 +2843,24 @@ class TunerViewModel extends ChangeNotifier
         _onStudioThemeIdChanged?.call(_activeStudioThemeId);
       }
 
-      final targetInstrument = InstrumentProfileEntity.standardInstruments.firstWhere(
-        (inst) => inst.id == settings.selectedInstrumentId,
-        orElse: () => InstrumentProfileEntity.flute,
-      );
+      final targetInstrument = InstrumentProfileEntity.standardInstruments
+          .firstWhere(
+            (inst) => inst.id == settings.selectedInstrumentId,
+            orElse: () => InstrumentProfileEntity.flute,
+          );
       _activeInstrument = targetInstrument;
       _displayMode = settings.displayMode;
-      _selectedTemperament = TemperamentEngine.getById(settings.selectedTemperamentId);
+      _selectedTemperament = TemperamentEngine.getById(
+        settings.selectedTemperamentId,
+      );
       _temperamentRootKey = settings.temperamentRootKey;
       _learnerProfile = settings.learnerProfile;
       _activeWorkspace = settings.activeWorkspace;
       _dspEngineName = settings.dspEngineName;
       _targetRenderFps = settings.targetRenderFps;
       _centsPrecision = settings.centsPrecision;
-      _workspaceConfiguration = settings.workspaceConfiguration ??
+      _workspaceConfiguration =
+          settings.workspaceConfiguration ??
           WorkspaceConfigurationEntity.defaultFor(_activeWorkspace);
 
       if (settings.sessionHistory.isNotEmpty) {
@@ -2715,7 +2920,8 @@ class TunerViewModel extends ChangeNotifier
 
       _micProfile = settings.micCalibrationProfile;
       _acousticRigorProfile = settings.acousticRigorProfile;
-      _isInstrumentIsolationActive = _acousticRigorProfile.enableInstrumentIsolation;
+      _isInstrumentIsolationActive =
+          _acousticRigorProfile.enableInstrumentIsolation;
       _pitchService.updateCalibrationProfile(_micProfile);
       _syncInstrumentAcousticFilter();
 
@@ -2745,7 +2951,8 @@ class TunerViewModel extends ChangeNotifier
           referencePitchHz: 415.0,
           temperamentId: 'werckmeister_iii',
           rootKey: 0,
-          description: 'Afinación historicista barroca a 415 Hz en Werckmeister III',
+          description:
+              'Afinación historicista barroca a 415 Hz en Werckmeister III',
           createdAt: DateTime.now().subtract(const Duration(days: 2)),
         ),
       ]);
@@ -2796,7 +3003,9 @@ class TunerViewModel extends ChangeNotifier
     MusicalInterval targetInterval,
     EarTrainingAnswerResult result,
   ) {
-    final itemId = TunerCalibrationAndDroneHelper.mapIntervalToEbbinghausId(targetInterval);
+    final itemId = TunerCalibrationAndDroneHelper.mapIntervalToEbbinghausId(
+      targetInterval,
+    );
     if (ebbinghausEngine.getItem(itemId) != null) {
       ebbinghausEngine.submitAnswer(
         itemId,
@@ -2804,7 +3013,7 @@ class TunerViewModel extends ChangeNotifier
         centsError: result.centsDeviation,
         responseTimeSeconds: (result.responseTimeMs / 1000.0).clamp(0.1, 30.0),
       );
-      _triggerAutoSave();
+      unawaited(_triggerAutoSave());
       notifyListeners();
     }
   }
@@ -2820,7 +3029,7 @@ class TunerViewModel extends ChangeNotifier
         toleranceCents: task.steps.first.toleranceCents,
       );
     }
-    _triggerAutoSave();
+    unawaited(_triggerAutoSave());
     notifyListeners();
   }
 
@@ -2832,18 +3041,22 @@ class TunerViewModel extends ChangeNotifier
       _taskStatuses[_activePedagogicalTask!.code.formatted] =
           TaskCompletionStatus.completed.name;
     }
-    _triggerAutoSave();
+    unawaited(_triggerAutoSave());
     notifyListeners();
   }
 
   void _commitActiveScoreMutation() {
-    final workspaceIdx = _workspaceScores.indexWhere((s) => s.id == _activePackage.id);
+    final workspaceIdx = _workspaceScores.indexWhere(
+      (s) => s.id == _activePackage.id,
+    );
     if (workspaceIdx >= 0) {
       _workspaceScores[workspaceIdx] = _activePackage;
     } else {
       _workspaceScores.insert(0, _activePackage);
     }
-    final curatedIdx = _curatedLibrary.indexWhere((s) => s.id == _activePackage.id);
+    final curatedIdx = _curatedLibrary.indexWhere(
+      (s) => s.id == _activePackage.id,
+    );
     if (curatedIdx >= 0) {
       _curatedLibrary[curatedIdx] = _activePackage;
     }
@@ -2857,7 +3070,8 @@ class TunerViewModel extends ChangeNotifier
   bool get canRedoScoreEdit => _scoreEditorController.canRedoScoreEdit;
   int get scoreUndoCount => _scoreEditorController.scoreUndoCount;
   int get scoreRedoCount => _scoreEditorController.scoreRedoCount;
-  ExportBundleResult? get lastExportBundle => _scoreEditorController.lastExportBundle;
+  ExportBundleResult? get lastExportBundle =>
+      _scoreEditorController.lastExportBundle;
   bool get isExportingStems => _scoreEditorController.isExportingStems;
 
   @override
@@ -2907,10 +3121,7 @@ class TunerViewModel extends ChangeNotifier
   }
 
   @override
-  void deleteScoreNote({
-    required int measureIndex,
-    required int startTick,
-  }) {
+  void deleteScoreNote({required int measureIndex, required int startTick}) {
     _activePackage = _scoreEditorController.deleteScoreNote(
       activePackage: _activePackage,
       measureIndex: measureIndex,
@@ -2949,7 +3160,10 @@ class TunerViewModel extends ChangeNotifier
 
   @override
   void removeScoreMeasure(int measureIndex) {
-    _activePackage = _scoreEditorController.removeScoreMeasure(_activePackage, measureIndex);
+    _activePackage = _scoreEditorController.removeScoreMeasure(
+      _activePackage,
+      measureIndex,
+    );
     if (_currentMeasureIndex >= _activePackage.totalMeasures) {
       _currentMeasureIndex = _activePackage.totalMeasures - 1;
     }
@@ -2958,7 +3172,10 @@ class TunerViewModel extends ChangeNotifier
   }
 
   void transposeActiveScore(int semitones) {
-    final transposed = _scoreEditorController.transposeActiveScore(_activePackage, semitones);
+    final transposed = _scoreEditorController.transposeActiveScore(
+      _activePackage,
+      semitones,
+    );
     if (transposed != null) {
       _activePackage = transposed;
       _commitActiveScoreMutation();
@@ -2966,7 +3183,9 @@ class TunerViewModel extends ChangeNotifier
     }
   }
 
-  void transposeActiveScoreForInstrument(InstrumentProfileEntity targetInstrument) {
+  void transposeActiveScoreForInstrument(
+    InstrumentProfileEntity targetInstrument,
+  ) {
     final transposed = _scoreEditorController.transposeActiveScoreForInstrument(
       _activePackage,
       targetInstrument,
@@ -3063,11 +3282,12 @@ class TunerViewModel extends ChangeNotifier
     required List<String> noteNames,
     double energyRms = 0.1,
   }) {
-    final updatedPkg = _scoreEditorController.processPolyphonicTranscriptionFrame(
-      activePackage: _activePackage,
-      noteNames: noteNames,
-      energyRms: energyRms,
-    );
+    final updatedPkg = _scoreEditorController
+        .processPolyphonicTranscriptionFrame(
+          activePackage: _activePackage,
+          noteNames: noteNames,
+          energyRms: energyRms,
+        );
     if (updatedPkg != null) {
       _activePackage = updatedPkg;
       notifyListeners();
@@ -3097,7 +3317,7 @@ class TunerViewModel extends ChangeNotifier
     );
     _workspaceScores.removeWhere((s) => s.id == _activePackage.id);
     _workspaceScores.insert(0, _activePackage);
-    _triggerAutoSave();
+    unawaited(_triggerAutoSave());
     notifyListeners();
   }
 
@@ -3115,36 +3335,47 @@ class TunerViewModel extends ChangeNotifier
 
   // --- Delegación hacia VocalPedagogyController ---
   @override
-  GuidedLessonProgressEntity? get activeLessonProgress => _vocalPedagogyController.activeLessonProgress;
+  GuidedLessonProgressEntity? get activeLessonProgress =>
+      _vocalPedagogyController.activeLessonProgress;
   @override
-  bool get hasActiveGuidedLesson => _vocalPedagogyController.hasActiveGuidedLesson;
+  bool get hasActiveGuidedLesson =>
+      _vocalPedagogyController.hasActiveGuidedLesson;
   List<GuidedLessonEntity> get availableGuidedLessons =>
       _vocalPedagogyController.availableGuidedLessons(_activeInstrument);
 
   @override
-  void startGuidedLesson(GuidedLessonEntity lesson) =>
-      _vocalPedagogyController.startGuidedLesson(lesson, toleranceCents: centsTolerance);
+  void startGuidedLesson(GuidedLessonEntity lesson) => _vocalPedagogyController
+      .startGuidedLesson(lesson, toleranceCents: centsTolerance);
 
   @override
   void cancelGuidedLesson() => _vocalPedagogyController.cancelGuidedLesson();
 
   @override
-  void jumpToLessonStep(int stepIndex) => _vocalPedagogyController.jumpToLessonStep(stepIndex);
+  void jumpToLessonStep(int stepIndex) =>
+      _vocalPedagogyController.jumpToLessonStep(stepIndex);
 
   SongPackage adaptSongPackageToActiveInstrument(SongPackage package) =>
-      _vocalPedagogyController.adaptSongPackageToActiveInstrument(package, _activeInstrument);
+      _vocalPedagogyController.adaptSongPackageToActiveInstrument(
+        package,
+        _activeInstrument,
+      );
 
-  VocalAutoTuneProcessor get autoTuneProcessor => _vocalPedagogyController.autoTuneProcessor;
-  AutoTuneConfigEntity get autoTuneConfig => _vocalPedagogyController.autoTuneConfig;
+  VocalAutoTuneProcessor get autoTuneProcessor =>
+      _vocalPedagogyController.autoTuneProcessor;
+  AutoTuneConfigEntity get autoTuneConfig =>
+      _vocalPedagogyController.autoTuneConfig;
   bool get isAutoTuneActive => _vocalPedagogyController.isAutoTuneActive;
-  ScaleQuantizationResult get lastAutoTuneResult => _vocalPedagogyController.lastAutoTuneResult;
+  ScaleQuantizationResult get lastAutoTuneResult =>
+      _vocalPedagogyController.lastAutoTuneResult;
 
   void toggleAutoTune() => _vocalPedagogyController.toggleAutoTune();
 
   void updateAutoTuneConfig(AutoTuneConfigEntity config) =>
       _vocalPedagogyController.updateAutoTuneConfig(config);
 
-  Future<PracticeTakeEntity?> applyAutoTuneToRecordingTake(String takeId) async {
+  Future<PracticeTakeEntity?> applyAutoTuneToRecordingTake(
+    String takeId,
+  ) async {
     final res = await _vocalPedagogyController.applyAutoTuneToRecordingTake(
       session: _recorderController.multiTrackSession,
       takeId: takeId,
@@ -3161,14 +3392,15 @@ class TunerViewModel extends ChangeNotifier
     bool preferCorrectedPitch = true,
     bool autoLoadAsActivePackage = true,
   }) {
-    final result = _vocalPedagogyController.convertActiveRecordingToScorePackage(
-      session: _recorderController.multiTrackSession,
-      currentPitchTrack: _recorderController.rawCurrentPitchTrack,
-      bpm: _bpm,
-      timeSignature: currentMeasureTimeSignature,
-      takeId: takeId,
-      preferCorrectedPitch: preferCorrectedPitch,
-    );
+    final result = _vocalPedagogyController
+        .convertActiveRecordingToScorePackage(
+          session: _recorderController.multiTrackSession,
+          currentPitchTrack: _recorderController.rawCurrentPitchTrack,
+          bpm: _bpm,
+          timeSignature: currentMeasureTimeSignature,
+          takeId: takeId,
+          preferCorrectedPitch: preferCorrectedPitch,
+        );
     if (result == null) return null;
 
     if (autoLoadAsActivePackage) {
@@ -3183,10 +3415,7 @@ class TunerViewModel extends ChangeNotifier
     return result;
   }
 
-  void snapActiveScoreToScale({
-    int? rootKey,
-    VocalScaleType? scaleType,
-  }) {
+  void snapActiveScoreToScale({int? rootKey, VocalScaleType? scaleType}) {
     _scoreEditorController.recordUndoSnapshot(_activePackage);
     _activePackage = _vocalPedagogyController.snapActiveScoreToScale(
       activePackage: _activePackage,
@@ -3194,7 +3423,7 @@ class TunerViewModel extends ChangeNotifier
       scaleType: scaleType,
     );
     notifyListeners();
-    _triggerAutoSave();
+    unawaited(_triggerAutoSave());
   }
 
   void toggleMinusOneMode({String? targetTrackId}) {
@@ -3230,7 +3459,8 @@ class TunerViewModel extends ChangeNotifier
   void recordMinusOneEvaluation(NoteEvaluationEntity evaluation) =>
       _vocalPedagogyController.recordMinusOneEvaluation(evaluation);
 
-  void resetMinusOneEvaluations() => _vocalPedagogyController.resetMinusOneEvaluations();
+  void resetMinusOneEvaluations() =>
+      _vocalPedagogyController.resetMinusOneEvaluations();
 
   void setHeadphonesConnected(bool connected) =>
       _vocalPedagogyController.setHeadphonesConnected(connected);
@@ -3249,13 +3479,13 @@ class TunerViewModel extends ChangeNotifier
     _bpmRampTimer?.cancel();
     _warmupTimer?.cancel();
     _silenceTimer?.cancel();
-    _pitchService.stopRecording();
-    _metronomeService.stop();
+    unawaited(_pitchService.stopRecording());
+    unawaited(_metronomeService.stop());
     _audioSynthesizer.dispose();
-    _amplitudeSubscription?.cancel();
-    _positionSubscription?.cancel();
-    _durationSubscription?.cancel();
-    _completeSubscription?.cancel();
+    unawaited(_amplitudeSubscription?.cancel());
+    unawaited(_positionSubscription?.cancel());
+    unawaited(_durationSubscription?.cancel());
+    unawaited(_completeSubscription?.cancel());
     _recorderController.dispose();
     _telemetryNotifier.dispose();
     _recorderService.dispose();

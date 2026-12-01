@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import '../../design_system/studio_theme_provider.dart';
 import '../domain/i_studio_workspace_file_system.dart';
@@ -50,7 +52,8 @@ class StudioFileTreeTile extends StatelessWidget {
         service.selectNode(file.id);
         onFileTapped?.call();
       },
-      onSecondaryTapDown: (details) => _showFileContextMenu(context, details.globalPosition),
+      onSecondaryTapDown: (details) =>
+          _showFileContextMenu(context, details.globalPosition),
       borderRadius: BorderRadius.circular(tokens.borderRadiusSmall),
       child: Container(
         padding: EdgeInsets.only(
@@ -60,7 +63,9 @@ class StudioFileTreeTile extends StatelessWidget {
           bottom: 3.5,
         ),
         decoration: BoxDecoration(
-          color: isSelected ? tokens.accentPrimary.withValues(alpha: 0.15) : Colors.transparent,
+          color: isSelected
+              ? tokens.accentPrimary.withValues(alpha: 0.15)
+              : Colors.transparent,
           borderRadius: BorderRadius.circular(tokens.borderRadiusSmall),
           border: isSelected
               ? Border.all(color: tokens.borderFocus, width: 1.0)
@@ -69,11 +74,7 @@ class StudioFileTreeTile extends StatelessWidget {
         child: Row(
           children: [
             // Icono del tipo de archivo con su color distintivo
-            Icon(
-              _iconForType(file.fileType),
-              size: 14,
-              color: fileColor,
-            ),
+            Icon(_iconForType(file.fileType), size: 14, color: fileColor),
             const SizedBox(width: 6),
 
             // Nombre del archivo
@@ -110,7 +111,10 @@ class StudioFileTreeTile extends StatelessWidget {
     );
   }
 
-  Future<void> _showFileContextMenu(BuildContext context, Offset globalPosition) async {
+  Future<void> _showFileContextMenu(
+    BuildContext context,
+    Offset globalPosition,
+  ) async {
     final tokens = StudioThemeScope.tokensOf(context);
     final overlay = Overlay.of(context).context.findRenderObject() as RenderBox;
     final selected = await showMenu<String>(
@@ -134,32 +138,50 @@ class StudioFileTreeTile extends StatelessWidget {
 
   void _handleContextMenuSelection(BuildContext context, String value) {
     if (value == 'action_score_stems') {
-      service.triggerFileMusicalAction(file, StudioFileMusicalAction.transformToScoreAndStems);
+      service.triggerFileMusicalAction(
+        file,
+        StudioFileMusicalAction.transformToScoreAndStems,
+      );
     } else if (value == 'action_dj_deck_a') {
-      service.triggerFileMusicalAction(file, StudioFileMusicalAction.loadInDjDeckA);
+      service.triggerFileMusicalAction(
+        file,
+        StudioFileMusicalAction.loadInDjDeckA,
+      );
     } else if (value == 'action_dj_deck_b') {
-      service.triggerFileMusicalAction(file, StudioFileMusicalAction.loadInDjDeckB);
+      service.triggerFileMusicalAction(
+        file,
+        StudioFileMusicalAction.loadInDjDeckB,
+      );
     } else if (value == 'action_open_score') {
-      service.triggerFileMusicalAction(file, StudioFileMusicalAction.openInScoreEditor);
+      service.triggerFileMusicalAction(
+        file,
+        StudioFileMusicalAction.openInScoreEditor,
+      );
     } else if (value == 'open_in_explorer') {
-      service.openInSystemExplorer(file.relativePath);
+      unawaited(service.openInSystemExplorer(file.relativePath));
     } else if (value == 'rename') {
-      StudioFileSystemModals.showRenameNodeModal(
-        context,
-        service: service,
-        node: file,
+      unawaited(
+        StudioFileSystemModals.showRenameNodeModal(
+          context,
+          service: service,
+          node: file,
+        ),
       );
     } else if (value == 'move') {
-      StudioFileSystemModals.showMoveNodeModal(
-        context,
-        service: service,
-        node: file,
+      unawaited(
+        StudioFileSystemModals.showMoveNodeModal(
+          context,
+          service: service,
+          node: file,
+        ),
       );
     } else if (value == 'delete') {
-      StudioFileSystemModals.showDeleteConfirmDialog(
-        context,
-        service: service,
-        node: file,
+      unawaited(
+        StudioFileSystemModals.showDeleteConfirmDialog(
+          context,
+          service: service,
+          node: file,
+        ),
       );
     }
   }

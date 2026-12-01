@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import '../../../design_system/atoms/studio_icon.dart';
 import '../../../design_system/domain/studio_icon_catalog.dart';
@@ -74,20 +76,29 @@ class HardwareEndpointsPanel extends StatelessWidget {
             ),
             child: DropdownButtonHideUnderline(
               child: DropdownButton<String>(
-                value: matrix.availableInputs.any((d) => d.id == matrix.activeInputDevice.id)
+                value:
+                    matrix.availableInputs.any(
+                      (d) => d.id == matrix.activeInputDevice.id,
+                    )
                     ? matrix.activeInputDevice.id
-                    : (matrix.availableInputs.isNotEmpty ? matrix.availableInputs.first.id : null),
+                    : (matrix.availableInputs.isNotEmpty
+                          ? matrix.availableInputs.first.id
+                          : null),
                 isExpanded: true,
                 dropdownColor: tokens.panelHeaderBackground,
                 style: TextStyle(color: tokens.textPrimary, fontSize: 11),
-                items: matrix.availableInputs.map<DropdownMenuItem<String>>((d) {
+                items: matrix.availableInputs.map<DropdownMenuItem<String>>((
+                  d,
+                ) {
                   return DropdownMenuItem<String>(
                     value: d.id,
                     child: Text('${d.label} (${d.channels} ch)'),
                   );
                 }).toList(),
                 onChanged: (id) {
-                  if (id != null) matrixService.selectInputDevice(id);
+                  if (id != null) {
+                    unawaited(matrixService.selectInputDevice(id));
+                  }
                 },
               ),
             ),
@@ -113,20 +124,29 @@ class HardwareEndpointsPanel extends StatelessWidget {
             ),
             child: DropdownButtonHideUnderline(
               child: DropdownButton<String>(
-                value: matrix.availableOutputs.any((d) => d.id == matrix.activeOutputDevice.id)
+                value:
+                    matrix.availableOutputs.any(
+                      (d) => d.id == matrix.activeOutputDevice.id,
+                    )
                     ? matrix.activeOutputDevice.id
-                    : (matrix.availableOutputs.isNotEmpty ? matrix.availableOutputs.first.id : null),
+                    : (matrix.availableOutputs.isNotEmpty
+                          ? matrix.availableOutputs.first.id
+                          : null),
                 isExpanded: true,
                 dropdownColor: tokens.panelHeaderBackground,
                 style: TextStyle(color: tokens.textPrimary, fontSize: 11),
-                items: matrix.availableOutputs.map<DropdownMenuItem<String>>((d) {
+                items: matrix.availableOutputs.map<DropdownMenuItem<String>>((
+                  d,
+                ) {
                   return DropdownMenuItem<String>(
                     value: d.id,
                     child: Text('${d.label} (${d.channels} ch)'),
                   );
                 }).toList(),
                 onChanged: (id) {
-                  if (id != null) matrixService.selectOutputDevice(id);
+                  if (id != null) {
+                    unawaited(matrixService.selectOutputDevice(id));
+                  }
                 },
               ),
             ),
@@ -169,14 +189,18 @@ class HardwareEndpointsPanel extends StatelessWidget {
                           ? tokens.accentPrimary.withValues(alpha: 0.2)
                           : tokens.panelHeaderBackground,
                       side: BorderSide(
-                        color: isSel ? tokens.accentPrimary : tokens.borderHairline,
+                        color: isSel
+                            ? tokens.accentPrimary
+                            : tokens.borderHairline,
                       ),
                     ),
                     onPressed: () => matrixService.setBufferSize(size),
                     child: Text(
                       '$size',
                       style: TextStyle(
-                        color: isSel ? tokens.accentPrimary : tokens.textSecondary,
+                        color: isSel
+                            ? tokens.accentPrimary
+                            : tokens.textSecondary,
                         fontSize: 10,
                         fontWeight: isSel ? FontWeight.bold : FontWeight.normal,
                       ),

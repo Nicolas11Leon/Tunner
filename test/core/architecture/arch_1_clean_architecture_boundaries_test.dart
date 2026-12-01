@@ -98,7 +98,17 @@ void main() {
     });
 
     test('StudioCompositionRoot wires full production graph and seed provider cleanly', () async {
-      final root = StudioCompositionRoot.create(isolatedServices: true);
+      final tempDir = await Directory.systemTemp.createTemp('tunner_arch1_root_');
+      addTearDown(() async {
+        if (await tempDir.exists()) {
+          await tempDir.delete(recursive: true);
+        }
+      });
+      final root = StudioCompositionRoot.create(
+        isolatedServices: true,
+        rootDirectoryProvider: () async => tempDir,
+        disablePlatformPlugins: true,
+      );
       final tvm = root.createTunerViewModel(seedDefaults: false);
       final dj = root.createDjConsoleViewModel();
       final mv = root.createMediaVaultViewModel();

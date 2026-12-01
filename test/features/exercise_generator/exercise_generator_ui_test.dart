@@ -17,7 +17,7 @@ class _MockPitchService extends IPitchDetectorService {
 
 class _MockMetronomeService implements IMetronomeService {
   @override
-  Function(int)? onSubTick;
+  void Function(int)? onSubTick;
   @override
   Future<void> start(int bpm, {int ticksPerMeasure = 16}) async {}
   @override
@@ -81,38 +81,42 @@ void main() {
       return ChangeNotifierProvider<TunerViewModel>.value(
         value: viewModel,
         child: const MaterialApp(
-          home: Scaffold(
-            body: ExerciseGeneratorModal(),
-          ),
+          home: Scaffold(body: ExerciseGeneratorModal()),
         ),
       );
     }
 
-    testWidgets('Renders options and generates selected exercise into active package', (tester) async {
-      await tester.pumpWidget(createWidgetUnderTest());
-      await tester.pumpAndSettle();
+    testWidgets(
+      'Renders options and generates selected exercise into active package',
+      (tester) async {
+        await tester.pumpWidget(createWidgetUnderTest());
+        await tester.pumpAndSettle();
 
-      // Verify Header
-      expect(find.text('GENERADOR DE EJERCICIOS Y ESCALAS'), findsOneWidget);
+        // Verify Header
+        expect(find.text('GENERADOR DE EJERCICIOS Y ESCALAS'), findsOneWidget);
 
-      // Verify Root Notes and Types
-      expect(find.text('Do'), findsOneWidget);
-      expect(find.text('Escala Mayor'), findsOneWidget);
-      expect(find.text('Arpegio Mayor'), findsOneWidget);
+        // Verify Root Notes and Types
+        expect(find.text('Do'), findsOneWidget);
+        expect(find.text('Escala Mayor'), findsOneWidget);
+        expect(find.text('Arpegio Mayor'), findsOneWidget);
 
-      // Tap "Arpegio Mayor"
-      await tester.tap(find.text('Arpegio Mayor'));
-      await tester.pumpAndSettle();
+        // Tap "Arpegio Mayor"
+        await tester.tap(find.text('Arpegio Mayor'));
+        await tester.pumpAndSettle();
 
-      // Find Generate button and scroll to ensure visible
-      final genBtn = find.text('Generar y Cargar en Atril');
-      await tester.ensureVisible(genBtn);
-      await tester.tap(genBtn);
-      await tester.pumpAndSettle();
+        // Find Generate button and scroll to ensure visible
+        final genBtn = find.text('Generar y Cargar en Atril');
+        await tester.ensureVisible(genBtn);
+        await tester.tap(genBtn);
+        await tester.pumpAndSettle();
 
-      // Verify package in viewModel was updated to generated exercise
-      expect(viewModel.activePackage.title, contains('Arpegio Mayor'));
-      expect(viewModel.activePackage.composer, contains('Tunner Algorithmic Studio'));
-    });
+        // Verify package in viewModel was updated to generated exercise
+        expect(viewModel.activePackage.title, contains('Arpegio Mayor'));
+        expect(
+          viewModel.activePackage.composer,
+          contains('Tunner Algorithmic Studio'),
+        );
+      },
+    );
   });
 }

@@ -20,7 +20,7 @@ class _MockPitchService extends IPitchDetectorService {
 
 class _MockMetronomeService implements IMetronomeService {
   @override
-  Function(int)? onSubTick;
+  void Function(int)? onSubTick;
   @override
   Future<void> start(int bpm, {int ticksPerMeasure = 16}) async {}
   @override
@@ -93,71 +93,70 @@ void main() {
     return ChangeNotifierProvider<TunerViewModel>.value(
       value: viewModel,
       child: MaterialApp(
-        home: Scaffold(
-          body: SingleChildScrollView(
-            child: child,
-          ),
-        ),
+        home: Scaffold(body: SingleChildScrollView(child: child)),
       ),
     );
   }
 
   group('ScoreEditorModal Widget Tests', () {
-    testWidgets('Renders header, duration chips, note selector and export buttons', (tester) async {
-      await tester.pumpWidget(
-        createWidgetUnderTest(
-          const ScoreEditorModal(),
-        ),
-      );
-      await tester.pumpAndSettle();
+    testWidgets(
+      'Renders header, duration chips, note selector and export buttons',
+      (tester) async {
+        await tester.pumpWidget(
+          createWidgetUnderTest(const ScoreEditorModal()),
+        );
+        await tester.pumpAndSettle();
 
-      expect(find.textContaining('ESTUDIO DE EDICIÓN SMuFL'), findsOneWidget);
-      expect(find.text('FIGURA RÍTMICA'), findsOneWidget);
-      expect(find.text('Negra'), findsOneWidget);
-      expect(find.text('Blanca'), findsOneWidget);
-      expect(find.text('Redonda'), findsOneWidget);
-      expect(find.text('MusicXML'), findsOneWidget);
-      expect(find.text('MIDI (SMF)'), findsOneWidget);
-    });
+        expect(find.textContaining('ESTUDIO DE EDICIÓN SMuFL'), findsOneWidget);
+        expect(find.text('FIGURA RÍTMICA'), findsOneWidget);
+        expect(find.text('Negra'), findsOneWidget);
+        expect(find.text('Blanca'), findsOneWidget);
+        expect(find.text('Redonda'), findsOneWidget);
+        expect(find.text('MusicXML'), findsOneWidget);
+        expect(find.text('MIDI (SMF)'), findsOneWidget);
+      },
+    );
 
-    testWidgets('Inserts note into active score and triggers audible synthesis feedback', (tester) async {
-      await tester.pumpWidget(
-        createWidgetUnderTest(
-          const ScoreEditorModal(),
-        ),
-      );
-      await tester.pumpAndSettle();
+    testWidgets(
+      'Inserts note into active score and triggers audible synthesis feedback',
+      (tester) async {
+        await tester.pumpWidget(
+          createWidgetUnderTest(const ScoreEditorModal()),
+        );
+        await tester.pumpAndSettle();
 
-      // Tap note "Sol"
-      await tester.tap(find.text('Sol'));
-      await tester.pumpAndSettle();
+        // Tap note "Sol"
+        await tester.tap(find.text('Sol'));
+        await tester.pumpAndSettle();
 
-      // Tap "Insertar Sol4"
-      final insertBtn = find.textContaining('Insertar Sol4');
-      expect(insertBtn, findsOneWidget);
+        // Tap "Insertar Sol4"
+        final insertBtn = find.textContaining('Insertar Sol4');
+        expect(insertBtn, findsOneWidget);
 
-      await tester.ensureVisible(insertBtn);
-      await tester.tap(insertBtn);
-      await tester.pumpAndSettle();
+        await tester.ensureVisible(insertBtn);
+        await tester.tap(insertBtn);
+        await tester.pumpAndSettle();
 
-      // Verify audible feedback was triggered
-      expect(memorySynthesizer.playedNotes, isNotEmpty);
-      expect(memorySynthesizer.playedNotes.last.frequency, closeTo(392.00, 1.0)); // Sol4 ~ 392 Hz
+        // Verify audible feedback was triggered
+        expect(memorySynthesizer.playedNotes, isNotEmpty);
+        expect(
+          memorySynthesizer.playedNotes.last.frequency,
+          closeTo(392.00, 1.0),
+        ); // Sol4 ~ 392 Hz
 
-      // Verify note was inserted into score
-      final notes = viewModel.activePackage.score.measures.first.notes;
-      expect(notes.any((n) => n.noteName == 'Sol4'), isTrue);
+        // Verify note was inserted into score
+        final notes = viewModel.activePackage.score.measures.first.notes;
+        expect(notes.any((n) => n.noteName == 'Sol4'), isTrue);
 
-      // Verify undo is now enabled
-      expect(viewModel.canUndoScoreEdit, isTrue);
-    });
+        // Verify undo is now enabled
+        expect(viewModel.canUndoScoreEdit, isTrue);
+      },
+    );
 
-    testWidgets('Exports active score to MusicXML and MIDI without errors', (tester) async {
-      await tester.pumpWidget(
-        createWidgetUnderTest(
-          const ScoreEditorModal(),
-        ),
-      );
+    testWidgets('Exports active score to MusicXML and MIDI without errors', (
+      tester,
+    ) async {
+      await tester.pumpWidget(createWidgetUnderTest(const ScoreEditorModal()));
       await tester.pumpAndSettle();
 
       // Tap MusicXML button

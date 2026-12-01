@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tunner/core/file_system/data/memory_studio_file_system_repository.dart';
 import 'package:tunner/core/file_system/data/studio_workspace_file_system_service.dart';
 import 'package:tunner/core/file_system/domain/studio_file_system_node.dart';
 import 'package:tunner/core/file_system/domain/studio_file_type.dart';
@@ -75,7 +76,9 @@ void main() {
     late StudioWorkspaceFileSystemService service;
 
     setUp(() {
-      service = StudioWorkspaceFileSystemService();
+      service = StudioWorkspaceFileSystemService.isolated(
+        fileSystemRepository: MemoryStudioFileSystemRepository(),
+      );
       service.resetToDefaults();
     });
 
@@ -156,7 +159,9 @@ void main() {
       tester.view.devicePixelRatio = 1.0;
       addTearDown(() => tester.view.resetPhysicalSize());
 
-      final service = StudioWorkspaceFileSystemService();
+      final service = StudioWorkspaceFileSystemService.isolated(
+        fileSystemRepository: MemoryStudioFileSystemRepository(),
+      );
       service.resetToDefaults();
 
       await tester.pumpWidget(

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -114,8 +115,10 @@ class _StudioSmartControlsMacroBarState
   }
 
   void _syncStateFromRackVm(ModularRackViewModel rackVm) {
-    _roomReverbPercent =
-        (rackVm.customization.resonanceFactor * 100.0).clamp(0.0, 100.0);
+    _roomReverbPercent = (rackVm.customization.resonanceFactor * 100.0).clamp(
+      0.0,
+      100.0,
+    );
     if (_boundTunerVm == null) {
       _a4Pitch = rackVm.customization.referencePitchA4.clamp(415.0, 466.0);
     }
@@ -140,7 +143,7 @@ class _StudioSmartControlsMacroBarState
   TunerViewModel? _tryReadTunerViewModel(BuildContext context) {
     try {
       return Provider.of<TunerViewModel>(context, listen: false);
-    } catch (_) {
+    } on ProviderNotFoundException {
       return null;
     }
   }
@@ -148,7 +151,7 @@ class _StudioSmartControlsMacroBarState
   ModularRackViewModel? _tryReadRackViewModel(BuildContext context) {
     try {
       return Provider.of<ModularRackViewModel>(context, listen: false);
-    } catch (_) {
+    } on ProviderNotFoundException {
       return null;
     }
   }
@@ -171,7 +174,8 @@ class _StudioSmartControlsMacroBarState
     widget.onA4Changed?.call(clamped);
     _runWithOutboundSyncGuard(() {
       final rackVm = _boundRackVm ?? _tryReadRackViewModel(context);
-      final tunerVm = _boundTunerVm ??
+      final tunerVm =
+          _boundTunerVm ??
           _tryReadTunerViewModel(context) ??
           rackVm?.tunerViewModel;
       tunerVm?.setReferencePitch(clamped);
@@ -192,7 +196,8 @@ class _StudioSmartControlsMacroBarState
     widget.onMasterTempoChanged?.call(clamped);
     _runWithOutboundSyncGuard(() {
       final rackVm = _boundRackVm ?? _tryReadRackViewModel(context);
-      final tunerVm = _boundTunerVm ??
+      final tunerVm =
+          _boundTunerVm ??
           _tryReadTunerViewModel(context) ??
           rackVm?.tunerViewModel;
       tunerVm?.updateBpm(clamped.round());
@@ -209,7 +214,8 @@ class _StudioSmartControlsMacroBarState
     final linearThreshold = _dbToLinearThreshold(clamped);
     _runWithOutboundSyncGuard(() {
       final rackVm = _boundRackVm ?? _tryReadRackViewModel(context);
-      final tunerVm = _boundTunerVm ??
+      final tunerVm =
+          _boundTunerVm ??
           _tryReadTunerViewModel(context) ??
           rackVm?.tunerViewModel;
       tunerVm?.setNoiseGateThreshold(linearThreshold);
@@ -225,13 +231,16 @@ class _StudioSmartControlsMacroBarState
     widget.onDroneMixChanged?.call(clamped);
     _runWithOutboundSyncGuard(() {
       final rackVm = _boundRackVm ?? _tryReadRackViewModel(context);
-      final tunerVm = _boundTunerVm ??
+      final tunerVm =
+          _boundTunerVm ??
           _tryReadTunerViewModel(context) ??
           rackVm?.tunerViewModel;
       if (tunerVm != null) {
-        tunerVm.setDroneConfig(
-          tunerVm.droneConfig.copyWith(
-            volume: (clamped / 100.0).clamp(0.0, 1.0),
+        unawaited(
+          tunerVm.setDroneConfig(
+            tunerVm.droneConfig.copyWith(
+              volume: (clamped / 100.0).clamp(0.0, 1.0),
+            ),
           ),
         );
       }
@@ -247,7 +256,8 @@ class _StudioSmartControlsMacroBarState
     widget.onRetuneSpeedChanged?.call(clamped);
     _runWithOutboundSyncGuard(() {
       final rackVm = _boundRackVm ?? _tryReadRackViewModel(context);
-      final tunerVm = _boundTunerVm ??
+      final tunerVm =
+          _boundTunerVm ??
           _tryReadTunerViewModel(context) ??
           rackVm?.tunerViewModel;
       if (tunerVm != null) {
@@ -268,7 +278,8 @@ class _StudioSmartControlsMacroBarState
     final normalizedResonance = (clamped / 100.0).clamp(0.0, 1.0);
     _runWithOutboundSyncGuard(() {
       final rackVm = _boundRackVm ?? _tryReadRackViewModel(context);
-      final tunerVm = _boundTunerVm ??
+      final tunerVm =
+          _boundTunerVm ??
           _tryReadTunerViewModel(context) ??
           rackVm?.tunerViewModel;
       if (rackVm != null) {
@@ -295,7 +306,10 @@ class _StudioSmartControlsMacroBarState
     final clampedA4 = a4.clamp(415.0, 466.0);
     final clampedGate = gateDb.clamp(-70.0, -10.0);
     final clampedReverb = reverbPercent.clamp(0.0, 100.0);
-    final clampedDrone = (droneMixPercent ?? _droneMixPercent).clamp(0.0, 100.0);
+    final clampedDrone = (droneMixPercent ?? _droneMixPercent).clamp(
+      0.0,
+      100.0,
+    );
     final clampedRetune = (retuneSpeedMs ?? _retuneSpeedMs).clamp(0.0, 100.0);
 
     setState(() {
@@ -318,16 +332,19 @@ class _StudioSmartControlsMacroBarState
 
     _runWithOutboundSyncGuard(() {
       final rackVm = _boundRackVm ?? _tryReadRackViewModel(context);
-      final tunerVm = _boundTunerVm ??
+      final tunerVm =
+          _boundTunerVm ??
           _tryReadTunerViewModel(context) ??
           rackVm?.tunerViewModel;
 
       if (tunerVm != null) {
         tunerVm.setReferencePitch(clampedA4);
         tunerVm.setNoiseGateThreshold(linearThreshold);
-        tunerVm.setDroneConfig(
-          tunerVm.droneConfig.copyWith(
-            volume: (clampedDrone / 100.0).clamp(0.0, 1.0),
+        unawaited(
+          tunerVm.setDroneConfig(
+            tunerVm.droneConfig.copyWith(
+              volume: (clampedDrone / 100.0).clamp(0.0, 1.0),
+            ),
           ),
         );
         tunerVm.updateAutoTuneConfig(
@@ -370,12 +387,13 @@ class _StudioSmartControlsMacroBarState
     widget.onRoomReverbChanged?.call(_defaultRoomReverbPercent);
 
     final defaultLinearGate = _dbToLinearThreshold(_defaultNoiseGateDb);
-    final defaultNormalizedResonance =
-        (_defaultRoomReverbPercent / 100.0).clamp(0.0, 1.0);
+    final defaultNormalizedResonance = (_defaultRoomReverbPercent / 100.0)
+        .clamp(0.0, 1.0);
 
     _runWithOutboundSyncGuard(() {
       final rackVm = _boundRackVm ?? _tryReadRackViewModel(context);
-      final tunerVm = _boundTunerVm ??
+      final tunerVm =
+          _boundTunerVm ??
           _tryReadTunerViewModel(context) ??
           rackVm?.tunerViewModel;
 
@@ -383,9 +401,11 @@ class _StudioSmartControlsMacroBarState
         tunerVm.setReferencePitch(_defaultA4Pitch);
         tunerVm.updateBpm(_defaultMasterTempo.round());
         tunerVm.setNoiseGateThreshold(defaultLinearGate);
-        tunerVm.setDroneConfig(
-          tunerVm.droneConfig.copyWith(
-            volume: (_defaultDroneMixPercent / 100.0).clamp(0.0, 1.0),
+        unawaited(
+          tunerVm.setDroneConfig(
+            tunerVm.droneConfig.copyWith(
+              volume: (_defaultDroneMixPercent / 100.0).clamp(0.0, 1.0),
+            ),
           ),
         );
         tunerVm.updateAutoTuneConfig(
@@ -477,11 +497,7 @@ class _StudioSmartControlsMacroBarState
               Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(
-                    Icons.dialpad,
-                    size: 13,
-                    color: tokens.accentPrimary,
-                  ),
+                  Icon(Icons.dialpad, size: 13, color: tokens.accentPrimary),
                   const SizedBox(width: 6),
                   Text(
                     'SMART CONTROLS · LOGIC PRO MACRO RACK',
@@ -503,43 +519,43 @@ class _StudioSmartControlsMacroBarState
                     presetId: 'studio_clean',
                     label: 'Estudio Limpio',
                     tokens: tokens,
-                      onTap: () => _applyPreset(
-                        presetId: 'studio_clean',
-                        a4: 440.0,
-                        gateDb: -38.0,
-                        reverbPercent: 10.0,
-                        droneMixPercent: 40.0,
-                        retuneSpeedMs: 35.0,
-                      ),
+                    onTap: () => _applyPreset(
+                      presetId: 'studio_clean',
+                      a4: 440.0,
+                      gateDb: -38.0,
+                      reverbPercent: 10.0,
+                      droneMixPercent: 40.0,
+                      retuneSpeedMs: 35.0,
                     ),
-                    _buildPresetChip(
-                      chipKey: const Key('smart_preset_concert_hall'),
+                  ),
+                  _buildPresetChip(
+                    chipKey: const Key('smart_preset_concert_hall'),
+                    presetId: 'concert_hall',
+                    label: 'Sala de Concierto',
+                    tokens: tokens,
+                    onTap: () => _applyPreset(
                       presetId: 'concert_hall',
-                      label: 'Sala de Concierto',
-                      tokens: tokens,
-                      onTap: () => _applyPreset(
-                        presetId: 'concert_hall',
-                        a4: 442.0,
-                        gateDb: -48.0,
-                        reverbPercent: 45.0,
-                        droneMixPercent: 65.0,
-                        retuneSpeedMs: 20.0,
-                      ),
+                      a4: 442.0,
+                      gateDb: -48.0,
+                      reverbPercent: 45.0,
+                      droneMixPercent: 65.0,
+                      retuneSpeedMs: 20.0,
                     ),
-                    _buildPresetChip(
-                      chipKey: const Key('smart_preset_baroque_ensemble'),
+                  ),
+                  _buildPresetChip(
+                    chipKey: const Key('smart_preset_baroque_ensemble'),
+                    presetId: 'baroque_ensemble',
+                    label: 'Barroco 415 Hz',
+                    tokens: tokens,
+                    onTap: () => _applyPreset(
                       presetId: 'baroque_ensemble',
-                      label: 'Barroco 415 Hz',
-                      tokens: tokens,
-                      onTap: () => _applyPreset(
-                        presetId: 'baroque_ensemble',
-                        a4: 415.0,
-                        gateDb: -45.0,
-                        reverbPercent: 30.0,
-                        droneMixPercent: 80.0,
-                        retuneSpeedMs: 15.0,
-                      ),
+                      a4: 415.0,
+                      gateDb: -45.0,
+                      reverbPercent: 30.0,
+                      droneMixPercent: 80.0,
+                      retuneSpeedMs: 15.0,
                     ),
+                  ),
                   InkWell(
                     key: const Key('smart_controls_reset_defaults_btn'),
                     onTap: _resetDefaults,

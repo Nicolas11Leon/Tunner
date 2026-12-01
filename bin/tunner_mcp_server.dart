@@ -4,8 +4,11 @@ import 'dart:io';
 import 'package:tunner/core/logging/infrastructure/studio_stderr_logger.dart';
 import 'package:tunner/mcp/facade/tunner_headless_facade.dart';
 import 'package:tunner/mcp/ipc/tunner_ipc_bridge.dart';
+import 'package:tunner/mcp/protocol/mcp_build_info.dart';
 import 'package:tunner/mcp/protocol/mcp_dispatcher.dart';
+import 'package:tunner/mcp/protocol/mcp_error_codes.dart';
 import 'package:tunner/mcp/protocol/mcp_stdio_transport.dart';
+import 'package:tunner/mcp/security/workspace_path_guard.dart';
 import 'package:tunner/mcp/tunner_mcp_bootstrap.dart';
 
 /// Parsed CLI options for the native Dart Tunner MCP Server.
@@ -21,16 +24,16 @@ class _CliConfig {
   });
 
   factory _CliConfig.parse(List<String> args) {
-    String workspacePath = Directory.current.path;
+    final workspacePath = WorkspacePathGuard.resolveCliWorkspacePath(args);
     int? ipcPort;
     bool headlessOnly = false;
 
-    for (final arg in args) {
+    for (var i = 0; i < args.length; i++) {
+      final arg = args[i];
       if (arg.startsWith('--workspace=')) {
-        final value = arg.substring('--workspace='.length).trim();
-        if (value.isNotEmpty) {
-          workspacePath = value;
-        }
+        continue;
+      } else if (arg == '--workspace') {
+        i++;
       } else if (arg.startsWith('--ipc-port=')) {
         final rawPort = arg.substring('--ipc-port='.length).trim();
         final parsed = int.tryParse(rawPort);
@@ -55,7 +58,13 @@ class _CliConfig {
 }
 
 Future<void> main(List<String> args) async {
-  final config = _CliConfig.parse(args);
+  late final _CliConfig config;
+  try {
+    config = _CliConfig.parse(args);
+  } on McpException catch (e) {
+    stderr.writeln('[ERROR][TunnerMcpCli] ${e.message}');
+    exit(2);
+  }
   const logger = StudioStderrLogger();
 
   final workspaceDir = Directory(config.workspacePath).absolute;
@@ -89,19 +98,20 @@ Future<void> main(List<String> args) async {
     ipcPort: ipcBridge?.connectedPort,
   );
 
+  final buildHash = McpBuildInfo.buildHash;
+
   final dispatcher = McpDispatcher(
     registry: registry,
     logger: logger,
+    buildHash: buildHash,
   );
 
-  final transport = McpStdioTransport(
-    dispatcher: dispatcher,
-    logger: logger,
-  );
+  final transport = McpStdioTransport(dispatcher: dispatcher, logger: logger);
 
   stderr.writeln(
     '[INFO][TunnerMcpServer] Starting tunner-mcp-server '
-    '(workspace=${workspaceDir.path}, headlessOnly=${config.headlessOnly}, '
+    '(buildHash=$buildHash, '
+    'workspace=${workspaceDir.path}, headlessOnly=${config.headlessOnly}, '
     'ipcPort=${ipcBridge?.connectedPort ?? 'disabled'}, '
     'modules=${registry.registeredModules.length}, '
     'resources=${registry.resourceCount}, '

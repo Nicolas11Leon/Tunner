@@ -20,7 +20,8 @@ import 'package:tunner/features/tuner/domain/i_pitch_detector_service.dart';
 import 'package:tunner/features/tuner/presentation/tuner_viewmodel.dart';
 import 'package:tunner/features/universal_importer/data/universal_score_importer_service.dart';
 
-class _SpyMemoryStudioFileSystemRepository extends MemoryStudioFileSystemRepository {
+class _SpyMemoryStudioFileSystemRepository
+    extends MemoryStudioFileSystemRepository {
   final List<String> readPaths = <String>[];
 
   @override
@@ -40,7 +41,7 @@ class _FakePitchService extends IPitchDetectorService {
 
 class _FakeMetronomeService implements IMetronomeService {
   @override
-  Function(int)? onSubTick;
+  void Function(int)? onSubTick;
 
   @override
   Future<void> start(int bpm, {int ticksPerMeasure = 16}) async {}
@@ -147,7 +148,8 @@ class _FakeAudioTranscoder implements IAudioTranscoderPort {
 }
 
 Uint8List _buildMinimalMusicXmlBytes({required String title}) {
-  final xml = '''<?xml version="1.0" encoding="UTF-8"?>
+  final xml =
+      '''<?xml version="1.0" encoding="UTF-8"?>
 <score-partwise version="3.1">
   <work>
     <work-title>$title</work-title>
@@ -229,7 +231,8 @@ Uint8List _buildSineWavBytes({
   buffer.setUint32(40, dataSize, Endian.little);
 
   for (int i = 0; i < numSamples; i++) {
-    final sample = (math.sin(2.0 * math.pi * freqHz * i / sampleRate) * 16000).round();
+    final sample = (math.sin(2.0 * math.pi * freqHz * i / sampleRate) * 16000)
+        .round();
     buffer.setInt16(44 + i * 2, sample.clamp(-32768, 32767), Endian.little);
   }
 
@@ -249,7 +252,10 @@ StudioFileEntity? _findFileByName(StudioFolderEntity folder, String fileName) {
   return null;
 }
 
-Future<void> _openExplorerAndTapFile(WidgetTester tester, String fileName) async {
+Future<void> _openExplorerAndTapFile(
+  WidgetTester tester,
+  String fileName,
+) async {
   final explorerBtn = find.byKey(const Key('sidebar_mode_explorer_btn'));
   expect(explorerBtn, findsOneWidget);
   await tester.tap(explorerBtn);
@@ -274,7 +280,9 @@ void main() {
   setUp(() {
     spyRepo = _SpyMemoryStudioFileSystemRepository();
     fakeTranscoder = _FakeAudioTranscoder(_buildSineWavBytes(freqHz: 523.25));
-    fsService = StudioWorkspaceFileSystemService.isolated(fileSystemRepository: spyRepo);
+    fsService = StudioWorkspaceFileSystemService.isolated(
+      fileSystemRepository: spyRepo,
+    );
     tunerViewModel = TunerViewModel(
       pitchService: _FakePitchService(),
       metronomeService: _FakeMetronomeService(),
@@ -325,7 +333,10 @@ void main() {
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 100));
 
-        final scoreNode = _findFileByName(fsService.rootFolder, 'Oda_A_La_Alegria.musicxml');
+        final scoreNode = _findFileByName(
+          fsService.rootFolder,
+          'Oda_A_La_Alegria.musicxml',
+        );
         expect(scoreNode, isNotNull);
         expect(scoreNode!.payload, isNull);
 
@@ -358,7 +369,10 @@ void main() {
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 100));
 
-        final wavNode = _findFileByName(fsService.rootFolder, 'Flauta_Estudio.wav');
+        final wavNode = _findFileByName(
+          fsService.rootFolder,
+          'Flauta_Estudio.wav',
+        );
         expect(wavNode, isNotNull);
         expect(wavNode!.payload, isNull);
 
@@ -386,14 +400,30 @@ void main() {
         // Bytes simulados sin cabecera RIFF ('ID3'...)
         await spyRepo.saveFile(
           relativePath: mp3Path,
-          bytes: Uint8List.fromList(<int>[0x49, 0x44, 0x33, 0x03, 0x00, 0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06]),
+          bytes: Uint8List.fromList(<int>[
+            0x49,
+            0x44,
+            0x33,
+            0x03,
+            0x00,
+            0x00,
+            0x01,
+            0x02,
+            0x03,
+            0x04,
+            0x05,
+            0x06,
+          ]),
         );
 
         await tester.pumpWidget(createHarness(initialIndex: 4));
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 100));
 
-        final mp3Node = _findFileByName(fsService.rootFolder, 'Solfeggio_Loop.mp3');
+        final mp3Node = _findFileByName(
+          fsService.rootFolder,
+          'Solfeggio_Loop.mp3',
+        );
         expect(mp3Node, isNotNull);
         expect(mp3Node!.fileType, StudioFileType.audioWav);
         expect(mp3Node.payload, isNull);
@@ -429,7 +459,10 @@ void main() {
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 100));
 
-        final presetNode = _findFileByName(fsService.rootFolder, 'Barroco_415.tpreset');
+        final presetNode = _findFileByName(
+          fsService.rootFolder,
+          'Barroco_415.tpreset',
+        );
         expect(presetNode, isNotNull);
         expect(presetNode!.payload, isNull);
 
@@ -464,7 +497,10 @@ void main() {
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 100));
 
-        final bpNode = _findFileByName(fsService.rootFolder, 'Club_Setup.djblueprint');
+        final bpNode = _findFileByName(
+          fsService.rootFolder,
+          'Club_Setup.djblueprint',
+        );
         expect(bpNode, isNotNull);
         expect(bpNode!.payload, isNull);
 

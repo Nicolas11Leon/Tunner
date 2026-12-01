@@ -12,14 +12,25 @@ class MetronomeService implements IMeteredMetronomeService {
   int _generation = 0;
 
   @override
-  Function(int currentSubTick)? onSubTick;
+  void Function(int currentSubTick)? onSubTick;
 
   @override
-  Future<void> startWithMeter(int bpm, {int ticksPerMeasure = 16, int meterDenominator = 4}) =>
-      start(bpm, ticksPerMeasure: ticksPerMeasure, meterDenominator: meterDenominator);
+  Future<void> startWithMeter(
+    int bpm, {
+    int ticksPerMeasure = 16,
+    int meterDenominator = 4,
+  }) => start(
+    bpm,
+    ticksPerMeasure: ticksPerMeasure,
+    meterDenominator: meterDenominator,
+  );
 
   @override
-  Future<void> start(int bpm, {int ticksPerMeasure = 16, int meterDenominator = 4}) async {
+  Future<void> start(
+    int bpm, {
+    int ticksPerMeasure = 16,
+    int meterDenominator = 4,
+  }) async {
     final int opGen = ++_generation;
     if (_isolate != null || _fromIsolatePort != null) {
       await stop();
@@ -71,8 +82,12 @@ class MetronomeService implements IMeteredMetronomeService {
   static void _highResolutionTicksLogic(Map<String, dynamic> args) {
     final SendPort toMainPort = args['port'] as SendPort;
     final int bpm = ((args['bpm'] as int?) ?? 120).clamp(20, 300);
-    final int ticksPerMeasure = ((args['ticksPerMeasure'] as int?) ?? 16).clamp(1, 64);
-    final int meterDenominator = ((args['meterDenominator'] as int?) ?? 4).clamp(1, 16);
+    final int ticksPerMeasure = ((args['ticksPerMeasure'] as int?) ?? 16).clamp(
+      1,
+      64,
+    );
+    final int meterDenominator = ((args['meterDenominator'] as int?) ?? 4)
+        .clamp(1, 16);
 
     final double subTicksPerBeat = computeSubTicksPerBeat(meterDenominator);
     final double intervalMicros = 60000000.0 / (bpm * subTicksPerBeat);
@@ -86,7 +101,10 @@ class MetronomeService implements IMeteredMetronomeService {
 
       final int targetMicros = (totalEmitted * intervalMicros).round();
       final int waitMicros = targetMicros - stopwatch.elapsedMicroseconds;
-      Timer(Duration(microseconds: waitMicros > 0 ? waitMicros : 0), scheduleNext);
+      Timer(
+        Duration(microseconds: waitMicros > 0 ? waitMicros : 0),
+        scheduleNext,
+      );
     }
 
     // Emision inmediata del pulso 1 en t=0 sin espera de polling

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../../core/design_system/studio_design_system.dart';
@@ -8,10 +10,7 @@ import '../domain/tempo_entity.dart';
 class TapTempoModal extends StatefulWidget {
   final TunerViewModel viewModel;
 
-  const TapTempoModal({
-    super.key,
-    required this.viewModel,
-  });
+  const TapTempoModal({super.key, required this.viewModel});
 
   static Future<void> show(BuildContext context, TunerViewModel viewModel) {
     return showModalBottomSheet(
@@ -26,7 +25,8 @@ class TapTempoModal extends StatefulWidget {
   State<TapTempoModal> createState() => _TapTempoModalState();
 }
 
-class _TapTempoModalState extends State<TapTempoModal> with SingleTickerProviderStateMixin {
+class _TapTempoModalState extends State<TapTempoModal>
+    with SingleTickerProviderStateMixin {
   late AnimationController _pulseController;
   late Animation<double> _pulseAnimation;
 
@@ -49,7 +49,9 @@ class _TapTempoModalState extends State<TapTempoModal> with SingleTickerProvider
   }
 
   void _onTap() {
-    _pulseController.forward().then((_) => _pulseController.reverse());
+    unawaited(
+      _pulseController.forward().then((_) => _pulseController.reverse()),
+    );
     widget.viewModel.recordTapTempo();
   }
 
@@ -84,11 +86,10 @@ class _TapTempoModalState extends State<TapTempoModal> with SingleTickerProvider
             height: MediaQuery.of(context).size.height * 0.78,
             decoration: BoxDecoration(
               color: tokens.canvasBackground,
-              borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-              border: Border.all(
-                color: tokens.borderHairline,
-                width: 1.2,
+              borderRadius: const BorderRadius.vertical(
+                top: Radius.circular(24),
               ),
+              border: Border.all(color: tokens.borderHairline, width: 1.2),
             ),
             child: Column(
               children: [
@@ -105,7 +106,10 @@ class _TapTempoModalState extends State<TapTempoModal> with SingleTickerProvider
 
                 // Encabezado del modal
                 Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 20,
+                    vertical: 8,
+                  ),
                   child: Row(
                     children: [
                       StudioIcon(
@@ -167,17 +171,21 @@ class _TapTempoModalState extends State<TapTempoModal> with SingleTickerProvider
 
                 Expanded(
                   child: ListView(
-                    padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 20,
+                      vertical: 16,
+                    ),
                     children: [
                       // 1. Tarjeta Monumental de BPM y Marca Italiana
                       Container(
-                        padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 16),
+                        padding: const EdgeInsets.symmetric(
+                          vertical: 20,
+                          horizontal: 16,
+                        ),
                         decoration: BoxDecoration(
                           color: tokens.panelBackground,
                           borderRadius: BorderRadius.circular(16),
-                          border: Border.all(
-                            color: tokens.borderHairline,
-                          ),
+                          border: Border.all(color: tokens.borderHairline),
                         ),
                         child: Column(
                           children: [
@@ -245,7 +253,9 @@ class _TapTempoModalState extends State<TapTempoModal> with SingleTickerProvider
                                 shape: BoxShape.circle,
                                 gradient: RadialGradient(
                                   colors: [
-                                    tokens.accentPrimary.withValues(alpha: 0.22),
+                                    tokens.accentPrimary.withValues(
+                                      alpha: 0.22,
+                                    ),
                                     tokens.panelBackground,
                                   ],
                                   radius: 0.85,
@@ -256,7 +266,9 @@ class _TapTempoModalState extends State<TapTempoModal> with SingleTickerProvider
                                 ),
                                 boxShadow: [
                                   BoxShadow(
-                                    color: tokens.accentPrimary.withValues(alpha: 0.16),
+                                    color: tokens.accentPrimary.withValues(
+                                      alpha: 0.16,
+                                    ),
                                     blurRadius: 18,
                                     spreadRadius: 2,
                                   ),
@@ -306,9 +318,7 @@ class _TapTempoModalState extends State<TapTempoModal> with SingleTickerProvider
                         decoration: BoxDecoration(
                           color: tokens.panelBackground,
                           borderRadius: BorderRadius.circular(16),
-                          border: Border.all(
-                            color: tokens.borderHairline,
-                          ),
+                          border: Border.all(color: tokens.borderHairline),
                         ),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -325,11 +335,16 @@ class _TapTempoModalState extends State<TapTempoModal> with SingleTickerProvider
                                   ),
                                 ),
                                 Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                    vertical: 3,
+                                  ),
                                   decoration: BoxDecoration(
                                     color: tokens.elevatedSurface,
                                     borderRadius: BorderRadius.circular(6),
-                                    border: Border.all(color: tokens.borderHairline),
+                                    border: Border.all(
+                                      color: tokens.borderHairline,
+                                    ),
                                   ),
                                   child: Text(
                                     tapResult != null && tapResult.isCalibrated
@@ -352,7 +367,8 @@ class _TapTempoModalState extends State<TapTempoModal> with SingleTickerProvider
                                   : 'Pulsa rítmicamente al menos 2 veces para calibrar el tempo.',
                               key: const Key('tap_tempo_stability_description'),
                               style: TextStyle(
-                                color: tapResult != null && tapResult.isCalibrated
+                                color:
+                                    tapResult != null && tapResult.isCalibrated
                                     ? tokens.accentPrimary
                                     : tokens.textMuted,
                                 fontSize: 12,

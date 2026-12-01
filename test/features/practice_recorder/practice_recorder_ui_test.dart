@@ -19,7 +19,7 @@ class MockPitchService extends IPitchDetectorService {
 
 class MockMetronomeService implements IMetronomeService {
   @override
-  Function(int p1)? onSubTick;
+  void Function(int p1)? onSubTick;
   @override
   Future<void> start(int bpm, {int ticksPerMeasure = 16}) async {}
   @override
@@ -30,11 +30,7 @@ Widget createTestApp(TunerViewModel viewModel) {
   return ChangeNotifierProvider<TunerViewModel>.value(
     value: viewModel,
     child: const MaterialApp(
-      home: Scaffold(
-        body: Center(
-          child: PracticeRecorderDock(),
-        ),
-      ),
+      home: Scaffold(body: Center(child: PracticeRecorderDock())),
     ),
   );
 }
@@ -77,7 +73,9 @@ void main() {
       expect(find.byKey(const Key('practice_record_button')), findsOneWidget);
     });
 
-    testWidgets('tapping record button transitions to GRABANDO TOMA', (tester) async {
+    testWidgets('tapping record button transitions to GRABANDO TOMA', (
+      tester,
+    ) async {
       await tester.pumpWidget(createTestApp(viewModel));
       await tester.pump();
 
@@ -93,49 +91,55 @@ void main() {
       await tester.pump();
     });
 
-    testWidgets('stopping recording renders "Escuchar" button and opens player modal', (tester) async {
-      await tester.pumpWidget(createTestApp(viewModel));
-      await tester.pump();
+    testWidgets(
+      'stopping recording renders "Escuchar" button and opens player modal',
+      (tester) async {
+        await tester.pumpWidget(createTestApp(viewModel));
+        await tester.pump();
 
-      // Iniciar
-      await tester.tap(find.byKey(const Key('practice_record_button')));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 100));
+        // Iniciar
+        await tester.tap(find.byKey(const Key('practice_record_button')));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 100));
 
-      // Simular tiempo de grabación (1 segundo para cumplir el umbral de 500ms)
-      await tester.pump(const Duration(milliseconds: 1100));
+        // Simular tiempo de grabación (1 segundo para cumplir el umbral de 500ms)
+        await tester.pump(const Duration(milliseconds: 1100));
 
-      // Detener
-      await tester.tap(find.byKey(const Key('practice_record_button')));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 100));
+        // Detener
+        await tester.tap(find.byKey(const Key('practice_record_button')));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 100));
 
-      expect(viewModel.isAudioRecording, false);
-      expect(viewModel.activeRecording, isNotNull);
-      expect(find.byKey(const Key('open_practice_player_button')), findsOneWidget);
+        expect(viewModel.isAudioRecording, false);
+        expect(viewModel.activeRecording, isNotNull);
+        expect(
+          find.byKey(const Key('open_practice_player_button')),
+          findsOneWidget,
+        );
 
-      // Abrir modal de auto-escucha
-      await tester.tap(find.byKey(const Key('open_practice_player_button')));
-      await tester.pumpAndSettle();
+        // Abrir modal de auto-escucha
+        await tester.tap(find.byKey(const Key('open_practice_player_button')));
+        await tester.pumpAndSettle();
 
-      expect(find.byType(PracticeRecordingPlayerModal), findsOneWidget);
-      expect(find.text("Auto-Escucha de Práctica"), findsOneWidget);
-      expect(find.byKey(const Key('play_pause_take_button')), findsOneWidget);
-      expect(find.text("0.75x"), findsOneWidget);
-      expect(find.text("1.0x"), findsOneWidget);
-      expect(find.text("1.25x"), findsOneWidget);
+        expect(find.byType(PracticeRecordingPlayerModal), findsOneWidget);
+        expect(find.text("Auto-Escucha de Práctica"), findsOneWidget);
+        expect(find.byKey(const Key('play_pause_take_button')), findsOneWidget);
+        expect(find.text("0.75x"), findsOneWidget);
+        expect(find.text("1.0x"), findsOneWidget);
+        expect(find.text("1.25x"), findsOneWidget);
 
-      // Tocar reproducir
-      await tester.tap(find.byKey(const Key('play_pause_take_button')));
-      await tester.pump();
+        // Tocar reproducir
+        await tester.tap(find.byKey(const Key('play_pause_take_button')));
+        await tester.pump();
 
-      expect(viewModel.isPlayingAudio, true);
+        expect(viewModel.isPlayingAudio, true);
 
-      // Tocar descartar
-      await tester.tap(find.byKey(const Key('discard_take_button')));
-      await tester.pumpAndSettle();
+        // Tocar descartar
+        await tester.tap(find.byKey(const Key('discard_take_button')));
+        await tester.pumpAndSettle();
 
-      expect(viewModel.activeRecording, isNull);
-    });
+        expect(viewModel.activeRecording, isNull);
+      },
+    );
   });
 }

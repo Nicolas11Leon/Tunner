@@ -1,7 +1,13 @@
+import 'dart:async';
+import 'dart:io';
 import '../core/audio/domain/ffi/i_native_dsp_bridge.dart';
 import '../core/audio/domain/i_audio_transcoder_port.dart';
+import '../core/audio/domain/i_studio_audio_engine.dart';
+import '../core/audio/domain/i_studio_audio_input_engine.dart';
 import '../core/audio/infrastructure/ffmpeg_audio_transcoder_service.dart';
 import '../core/audio/infrastructure/ffi/native_dsp_ffi_bridge.dart';
+import '../core/audio/infrastructure/memory_studio_audio_engine.dart';
+import '../core/audio/infrastructure/memory_studio_audio_input_engine.dart';
 import '../core/audio/infrastructure/studio_audio_device_matrix_service.dart';
 import '../core/audio/infrastructure/studio_audio_engine.dart';
 import '../core/audio/infrastructure/studio_audio_hardware_persistence_service.dart';
@@ -13,8 +19,10 @@ import '../core/design_system/data/studio_theme_catalog_service.dart';
 import '../core/design_system/studio_theme_provider.dart';
 import '../core/file_system/data/local_disk_studio_file_system_repository.dart';
 import '../core/file_system/data/platform_file_gateway.dart';
+import '../core/file_system/data/posix_file_gateway.dart';
 import '../core/file_system/data/studio_workspace_file_system_service.dart';
 import '../core/file_system/domain/i_platform_file_gateway.dart';
+import '../core/file_system/domain/studio_file_system_repository.dart';
 import '../core/logging/infrastructure/studio_debug_logger.dart';
 import '../core/packaging/infrastructure/tunner_package_codec_service.dart';
 import '../features/tuner_viewmodel.dart';
@@ -46,8 +54,8 @@ class StudioCompositionRoot {
   final IAudioTranscoderPort audioTranscoder;
   final NativeDspFfiBridge nativeDspBridge;
   final StudioMasterDspChain masterDspChain;
-  final StudioAudioEngine audioEngine;
-  final StudioAudioInputEngine audioInputEngine;
+  final IStudioAudioEngine audioEngine;
+  final IStudioAudioInputEngine audioInputEngine;
   final StudioAudioDeviceMatrixService audioMatrixService;
   final AudioSynthesizerService audioSynthesizerService;
   final StudioMasterClockService masterClockService;
@@ -55,7 +63,9 @@ class StudioCompositionRoot {
   final StudioPatchbayRoutingService patchbayService;
   final StudioThemeController themeController;
   final StudioThemeCatalogService themeCatalogService;
+  final LocalProjectStorageRepository projectStorageRepository;
   final bool _ownsThemeCatalogService;
+  final bool _disablePlatformPlugins;
   bool _isDisposed = false;
 
   StudioCompositionRoot._({
@@ -72,35 +82,84 @@ class StudioCompositionRoot {
     required this.patchbayService,
     required this.themeController,
     required this.themeCatalogService,
+    required this.projectStorageRepository,
     required bool ownsThemeCatalogService,
-  }) : _ownsThemeCatalogService = ownsThemeCatalogService;
+    required bool disablePlatformPlugins,
+  }) : _ownsThemeCatalogService = ownsThemeCatalogService,
+       _disablePlatformPlugins = disablePlatformPlugins;
+
+  static String _resolveDefaultProjectBasePath() {
+    final envRoot = Platform.environment['TUNNER_WORKSPACE_ROOT']?.trim();
+    if (envRoot != null && envRoot.isNotEmpty) {
+      return envRoot;
+    }
+    final home =
+        (Platform.environment['HOME'] ?? Platform.environment['USERPROFILE'])
+            ?.trim();
+    if (home != null && home.isNotEmpty) {
+      final sep = Platform.pathSeparator;
+      return '$home${sep}Documents${sep}TunnerProjects';
+    }
+    return '${Directory.systemTemp.path}${Platform.pathSeparator}TunnerProjects';
+  }
 
   /// Construye un grafo completo de dependencias aislado y determinista.
   factory StudioCompositionRoot.create({
     IPlatformFileGateway? platformFileGateway,
+    Directory? workspaceRootOverride,
+    Future<Directory> Function()? rootDirectoryProvider,
+    StudioFileSystemRepository? fileSystemRepository,
+    IStudioAudioEngine? audioEngine,
+    IStudioAudioInputEngine? audioInputEngine,
+    bool disablePlatformPlugins = false,
     bool isolatedServices = true,
   }) {
-    final fileGateway = platformFileGateway ??
+    final fileGateway =
+        platformFileGateway ??
         const PlatformFileGateway(logger: StudioDebugLogger.instance);
+    final Future<Directory> Function()? effectiveRootDirProvider =
+        rootDirectoryProvider ??
+        (workspaceRootOverride != null
+            ? () async => workspaceRootOverride
+            : null);
     final dspBridge = NativeDspFfiBridge();
     final dspChain = StudioMasterDspChain(bridge: dspBridge);
-    final outEngine = isolatedServices
-        ? StudioAudioEngine.isolated()
-        : StudioAudioEngine();
-    final inEngine = StudioAudioInputEngine();
+    final IStudioAudioEngine outEngine =
+        audioEngine ??
+        (disablePlatformPlugins
+            ? MemoryStudioAudioEngine()
+            : (isolatedServices
+                  ? StudioAudioEngine.isolated()
+                  : StudioAudioEngine()));
+    final IStudioAudioInputEngine inEngine =
+        audioInputEngine ??
+        (disablePlatformPlugins
+            ? MemoryStudioAudioInputEngine()
+            : StudioAudioInputEngine());
     final matrixService = StudioAudioDeviceMatrixService(
       outputEngine: outEngine,
       inputEngine: inEngine,
-      persistenceService: StudioAudioHardwarePersistenceService(),
+      persistenceService: StudioAudioHardwarePersistenceService(
+        rootDirectoryProvider: effectiveRootDirProvider,
+      ),
     );
-    final synthService = AudioSynthesizerService(audioEngine: outEngine);
+    final synthService = AudioSynthesizerService(
+      audioEngine: outEngine,
+      disablePlatformPlugin: disablePlatformPlugins,
+    );
     final clockService = StudioMasterClockService(initialBpm: 120.0);
-    final diskRepo = LocalDiskStudioFileSystemRepository(
-      seedProvider: const StudioWorkspaceSeedProvider(),
-    );
+    final diskRepo =
+        fileSystemRepository ??
+        LocalDiskStudioFileSystemRepository(
+          customRootPath: workspaceRootOverride?.path,
+          rootDirectoryProvider: rootDirectoryProvider,
+          seedProvider: const StudioWorkspaceSeedProvider(),
+        );
     final fsService = isolatedServices
-        ? StudioWorkspaceFileSystemService.isolated(fileSystemRepository: diskRepo)
-        : StudioWorkspaceFileSystemService();
+        ? StudioWorkspaceFileSystemService.isolated(
+            fileSystemRepository: diskRepo,
+          )
+        : StudioWorkspaceFileSystemService(fileSystemRepository: diskRepo);
     final patchbay = isolatedServices
         ? StudioPatchbayRoutingService.isolated()
         : StudioPatchbayRoutingService();
@@ -108,6 +167,37 @@ class StudioCompositionRoot {
     final themeCatalog = isolatedServices
         ? StudioThemeCatalogService.isolated(controller: themeCtrl)
         : StudioThemeCatalogService(controller: themeCtrl);
+
+    final String effectiveProjectBaseDir =
+        workspaceRootOverride?.path ??
+        (fileGateway is PosixFileGateway
+            ? fileGateway.rootDirectory.path
+            : _resolveDefaultProjectBasePath());
+    final Future<String> Function()? projectBaseDirProvider;
+    if (workspaceRootOverride != null || fileGateway is PosixFileGateway) {
+      projectBaseDirProvider = null;
+    } else if (effectiveRootDirProvider != null) {
+      projectBaseDirProvider = () async =>
+          (await effectiveRootDirProvider()).path;
+    } else {
+      projectBaseDirProvider = () async {
+        try {
+          final docsPath = await fileGateway.getDocumentsDirectoryPath();
+          if (docsPath.trim().isNotEmpty) return docsPath;
+        } catch (error) {
+          StudioDebugLogger.instance.warning(
+            'StudioCompositionRoot',
+            'Fallback determinista al directorio base por defecto: $error',
+          );
+        }
+        return effectiveProjectBaseDir;
+      };
+    }
+
+    final projectStorage = LocalProjectStorageRepository(
+      baseDirectoryPath: effectiveProjectBaseDir,
+      baseDirectoryProvider: projectBaseDirProvider,
+    );
 
     return StudioCompositionRoot._(
       platformFileGateway: fileGateway,
@@ -123,7 +213,9 @@ class StudioCompositionRoot {
       patchbayService: patchbay,
       themeController: themeCtrl,
       themeCatalogService: themeCatalog,
+      projectStorageRepository: projectStorage,
       ownsThemeCatalogService: isolatedServices,
+      disablePlatformPlugins: disablePlatformPlugins,
     );
   }
 
@@ -136,7 +228,9 @@ class StudioCompositionRoot {
       (s) => s.id.toLowerCase() == normalized,
     );
     if (catalogIndex >= 0) {
-      themeCatalogService.selectSkin(themeCatalogService.availableSkins[catalogIndex].id);
+      themeCatalogService.selectSkin(
+        themeCatalogService.availableSkins[catalogIndex].id,
+      );
     } else {
       themeController.selectById(themeId);
     }
@@ -152,8 +246,14 @@ class StudioCompositionRoot {
       workspaceFileSystem: fileSystemService,
       documentsDirectoryProvider: platformFileGateway.getDocumentsDirectoryPath,
       audioSynthesizerService: audioSynthesizerService,
-      playbackService: AudioPlaybackService(audioEngine: audioEngine),
-      pitchService: PitchDetectorService(inputEngine: audioInputEngine),
+      playbackService: AudioPlaybackService(
+        audioEngine: audioEngine,
+        disablePlatformPlugin: _disablePlatformPlugins,
+      ),
+      pitchService: PitchDetectorService(
+        inputEngine: audioInputEngine,
+        disablePlatformPlugin: _disablePlatformPlugins,
+      ),
       metronomeService: MetronomeService(),
       recorderService: PracticeRecorderService(),
       persistenceService: JsonLocalPersistenceService(
@@ -198,11 +298,13 @@ class StudioCompositionRoot {
   }
 
   /// Crea el ViewModel del Rack Modular con motores centralizados inyectados.
-  ModularRackViewModel createModularRackViewModel({TunerViewModel? tunerViewModel}) {
+  ModularRackViewModel createModularRackViewModel({
+    TunerViewModel? tunerViewModel,
+  }) {
     return ModularRackViewModel(
       audioEngine: audioEngine,
       audioInputEngine: audioInputEngine,
-      storageRepository: LocalProjectStorageRepository(),
+      storageRepository: projectStorageRepository,
       fileGateway: platformFileGateway,
       tunerViewModel: tunerViewModel,
     );
@@ -217,7 +319,7 @@ class StudioCompositionRoot {
     audioMatrixService.dispose();
     audioSynthesizerService.dispose();
     audioInputEngine.dispose();
-    audioEngine.dispose();
+    unawaited(audioEngine.dispose());
     fileSystemService.dispose();
     patchbayService.dispose();
     if (_ownsThemeCatalogService) {

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../../core/theme/tunner_theme.dart';
@@ -171,7 +173,10 @@ class _DjInteractiveKeymapVisualizerModalState
 
               // Interactive QWERTY Keyboard Canvas
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 20,
+                  vertical: 12,
+                ),
                 child: _buildVisualKeyboard(profile),
               ),
 
@@ -183,7 +188,10 @@ class _DjInteractiveKeymapVisualizerModalState
                   padding: const EdgeInsets.all(12),
                   child: Text(
                     'Haz clic en cualquier tecla para ver o modificar su acción asignada',
-                    style: TextStyle(color: palette.textMutedColor, fontSize: 12),
+                    style: TextStyle(
+                      color: palette.textMutedColor,
+                      fontSize: 12,
+                    ),
                   ),
                 ),
               ],
@@ -217,7 +225,11 @@ class _DjInteractiveKeymapVisualizerModalState
               color: const Color(0xFF00E5FF).withValues(alpha: 0.15),
               borderRadius: BorderRadius.circular(8),
             ),
-            child: const Icon(Icons.keyboard, color: Color(0xFF00E5FF), size: 20),
+            child: const Icon(
+              Icons.keyboard,
+              color: Color(0xFF00E5FF),
+              size: 20,
+            ),
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -234,7 +246,10 @@ class _DjInteractiveKeymapVisualizerModalState
                 ),
                 Text(
                   'Perfil Activo: ${profile.name} (${profile.keyBindings.length} atajos asignados)',
-                  style: const TextStyle(color: Color(0xFF8E9BAE), fontSize: 11),
+                  style: const TextStyle(
+                    color: Color(0xFF8E9BAE),
+                    fontSize: 11,
+                  ),
                 ),
               ],
             ),
@@ -245,7 +260,9 @@ class _DjInteractiveKeymapVisualizerModalState
               decoration: BoxDecoration(
                 color: const Color(0xFF00E676).withValues(alpha: 0.15),
                 borderRadius: BorderRadius.circular(6),
-                border: Border.all(color: const Color(0xFF00E676).withValues(alpha: 0.5)),
+                border: Border.all(
+                  color: const Color(0xFF00E676).withValues(alpha: 0.5),
+                ),
               ),
               child: Text(
                 'ÚLTIMA TECLA: $_lastKeyPressed',
@@ -278,7 +295,11 @@ class _DjInteractiveKeymapVisualizerModalState
         children: [
           const Text(
             'Presets Estándar:',
-            style: TextStyle(color: Color(0xFF8E9BAE), fontSize: 12, fontWeight: FontWeight.w600),
+            style: TextStyle(
+              color: Color(0xFF8E9BAE),
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+            ),
           ),
           const SizedBox(width: 8),
           Expanded(
@@ -292,12 +313,21 @@ class _DjInteractiveKeymapVisualizerModalState
                     child: OutlinedButton(
                       key: Key('preset_${preset.id}'),
                       style: OutlinedButton.styleFrom(
-                        backgroundColor: isCurrent ? const Color(0xFF1E283C) : Colors.transparent,
-                        foregroundColor: isCurrent ? const Color(0xFF00E5FF) : const Color(0xFFB0B0C4),
+                        backgroundColor: isCurrent
+                            ? const Color(0xFF1E283C)
+                            : Colors.transparent,
+                        foregroundColor: isCurrent
+                            ? const Color(0xFF00E5FF)
+                            : const Color(0xFFB0B0C4),
                         side: BorderSide(
-                          color: isCurrent ? const Color(0xFF00E5FF) : const Color(0xFF28344A),
+                          color: isCurrent
+                              ? const Color(0xFF00E5FF)
+                              : const Color(0xFF28344A),
                         ),
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 4,
+                        ),
                         minimumSize: Size.zero,
                         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                       ),
@@ -305,7 +335,10 @@ class _DjInteractiveKeymapVisualizerModalState
                         vm.setKeymapProfile(preset);
                         setState(() {});
                       },
-                      child: Text(preset.name, style: const TextStyle(fontSize: 11)),
+                      child: Text(
+                        preset.name,
+                        style: const TextStyle(fontSize: 11),
+                      ),
                     ),
                   );
                 }).toList(),
@@ -419,7 +452,9 @@ class _DjInteractiveKeymapVisualizerModalState
           border: Border.all(
             color: isSelected
                 ? const Color(0xFFFFD700)
-                : (action != null ? textColor.withValues(alpha: 0.6) : const Color(0xFF262E40)),
+                : (action != null
+                      ? textColor.withValues(alpha: 0.6)
+                      : const Color(0xFF262E40)),
             width: isSelected ? 2.0 : 1.0,
           ),
           boxShadow: isSelected
@@ -427,7 +462,7 @@ class _DjInteractiveKeymapVisualizerModalState
                   BoxShadow(
                     color: const Color(0xFFFFD700).withValues(alpha: 0.3),
                     blurRadius: 8,
-                  )
+                  ),
                 ]
               : null,
         ),
@@ -518,7 +553,7 @@ class _DjInteractiveKeymapVisualizerModalState
                 }).toList(),
                 onChanged: (newAction) {
                   if (newAction != null && _selectedKey != null) {
-                    vm.bindKey(_selectedKey!, newAction);
+                    unawaited(vm.bindKey(_selectedKey!, newAction));
                     setState(() {});
                   }
                 },
@@ -533,8 +568,15 @@ class _DjInteractiveKeymapVisualizerModalState
                 vm.setKeymapProfile(updated);
                 setState(() {});
               },
-              icon: const Icon(Icons.delete_outline, color: Color(0xFFFF5252), size: 16),
-              label: const Text('Desvincular', style: TextStyle(color: Color(0xFFFF5252), fontSize: 12)),
+              icon: const Icon(
+                Icons.delete_outline,
+                color: Color(0xFFFF5252),
+                size: 16,
+              ),
+              label: const Text(
+                'Desvincular',
+                style: TextStyle(color: Color(0xFFFF5252), fontSize: 12),
+              ),
             ),
           ],
         ],
@@ -556,11 +598,14 @@ class _DjInteractiveKeymapVisualizerModalState
           OutlinedButton.icon(
             key: const Key('reset_keymap_visualizer_btn'),
             onPressed: () {
-              vm.resetKeymapToDefault();
+              unawaited(vm.resetKeymapToDefault());
               setState(() {});
             },
             icon: const Icon(Icons.restore, size: 16),
-            label: const Text('Restablecer a Valores de Fábrica', style: TextStyle(fontSize: 12)),
+            label: const Text(
+              'Restablecer a Valores de Fábrica',
+              style: TextStyle(fontSize: 12),
+            ),
             style: OutlinedButton.styleFrom(
               foregroundColor: const Color(0xFF8E9BAE),
               side: const BorderSide(color: Color(0xFF28344A)),
