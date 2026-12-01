@@ -61,4 +61,7 @@ class NativeDspBridgeFallback implements INativeDspBridge {
       output[lag] = sum;
     }
   }
+
+  @override
+  bool computeNsdf(Float64List input, Float64List nsdfOut, int maxLag) => false;
 }

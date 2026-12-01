@@ -1,5 +1,6 @@
 import 'dart:ffi';
 import 'dart:io';
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:ffi/ffi.dart';
@@ -11,11 +12,37 @@ import '../../domain/ffi/native_dsp_bridge_fallback.dart';
 typedef _ApplyGainC = Void Function(Pointer<Float>, Int32, Float);
 typedef _ApplyGainDart = void Function(Pointer<Float>, int, double);
 
-typedef _VectorSumC = Void Function(Pointer<Float>, Pointer<Float>, Pointer<Float>, Int32);
-typedef _VectorSumDart = void Function(Pointer<Float>, Pointer<Float>, Pointer<Float>, int);
+typedef _VectorSumC =
+    Void Function(Pointer<Float>, Pointer<Float>, Pointer<Float>, Int32);
+typedef _VectorSumDart =
+    void Function(Pointer<Float>, Pointer<Float>, Pointer<Float>, int);
 
-typedef _AutoCorrelateC = Void Function(Pointer<Float>, Int32, Pointer<Float>, Int32);
-typedef _AutoCorrelateDart = void Function(Pointer<Float>, int, Pointer<Float>, int);
+typedef _AutoCorrelateC =
+    Void Function(Pointer<Float>, Int32, Pointer<Float>, Int32);
+typedef _AutoCorrelateDart =
+    void Function(Pointer<Float>, int, Pointer<Float>, int);
+
+typedef _NsdfFftScratchSizeC = Int32 Function(Int32, Int32);
+typedef _NsdfFftScratchSizeDart = int Function(int, int);
+
+typedef _NsdfFftC =
+    Int32 Function(
+      Pointer<Double>,
+      Int32,
+      Pointer<Double>,
+      Int32,
+      Pointer<Double>,
+      Int32,
+    );
+typedef _NsdfFftDart =
+    int Function(
+      Pointer<Double>,
+      int,
+      Pointer<Double>,
+      int,
+      Pointer<Double>,
+      int,
+    );
 
 class _NativeScratchPool {
   Pointer<Float>? ptrA;
@@ -26,6 +53,15 @@ class _NativeScratchPool {
 
   Pointer<Float>? ptrOut;
   int capOut = 0;
+
+  Pointer<Double>? ptrDoubleIn;
+  int capDoubleIn = 0;
+
+  Pointer<Double>? ptrDoubleOut;
+  int capDoubleOut = 0;
+
+  Pointer<Double>? ptrDoubleScratch;
+  int capDoubleScratch = 0;
 
   void freeAll() {
     if (ptrA != null) {
@@ -43,6 +79,21 @@ class _NativeScratchPool {
       ptrOut = null;
       capOut = 0;
     }
+    if (ptrDoubleIn != null) {
+      calloc.free(ptrDoubleIn!);
+      ptrDoubleIn = null;
+      capDoubleIn = 0;
+    }
+    if (ptrDoubleOut != null) {
+      calloc.free(ptrDoubleOut!);
+      ptrDoubleOut = null;
+      capDoubleOut = 0;
+    }
+    if (ptrDoubleScratch != null) {
+      calloc.free(ptrDoubleScratch!);
+      ptrDoubleScratch = null;
+      capDoubleScratch = 0;
+    }
   }
 }
 
@@ -51,9 +102,8 @@ class _NativeScratchPool {
 /// Reutiliza un pool de memoria nativa preasignado para evitar sobrecarga de `calloc`/`free`
 /// por cada bloque de audio, con liberación determinista vía `dispose()` y respaldo `Finalizer`.
 class NativeDspFfiBridge implements INativeDspBridge {
-  static final Finalizer<_NativeScratchPool> _finalizer = Finalizer<_NativeScratchPool>(
-    (pool) => pool.freeAll(),
-  );
+  static final Finalizer<_NativeScratchPool> _finalizer =
+      Finalizer<_NativeScratchPool>((pool) => pool.freeAll());
 
   final INativeDspBridge _fallback;
   final IStudioLogger _logger;
@@ -66,6 +116,8 @@ class NativeDspFfiBridge implements INativeDspBridge {
   _ApplyGainDart? _applyGainNative;
   _VectorSumDart? _vectorSumNative;
   _AutoCorrelateDart? _autoCorrelateNative;
+  _NsdfFftScratchSizeDart? _nsdfFftScratchSizeNative;
+  _NsdfFftDart? _nsdfFftNative;
 
   /// Acceso opcional a la biblioteca dinámica cargada (para depuración o inspección).
   DynamicLibrary? get dynamicLibrary => _dylib;
@@ -74,8 +126,8 @@ class NativeDspFfiBridge implements INativeDspBridge {
     INativeDspBridge? fallback,
     String? customLibraryPath,
     IStudioLogger logger = const NoOpStudioLogger(),
-  })  : _fallback = fallback ?? const NativeDspBridgeFallback(),
-        _logger = logger {
+  }) : _fallback = fallback ?? const NativeDspBridgeFallback(),
+       _logger = logger {
     _finalizer.attach(this, _pool, detach: this);
     _initDynamicLibrary(customLibraryPath);
   }
@@ -85,7 +137,9 @@ class NativeDspFfiBridge implements INativeDspBridge {
       String? loadedSource;
       if (customLibraryPath != null) {
         final customFile = File(customLibraryPath);
-        if (customLibraryPath.isEmpty || !customFile.isAbsolute || !customFile.existsSync()) {
+        if (customLibraryPath.isEmpty ||
+            !customFile.isAbsolute ||
+            !customFile.existsSync()) {
           throw ArgumentError.value(
             customLibraryPath,
             'customLibraryPath',
@@ -103,7 +157,9 @@ class NativeDspFfiBridge implements INativeDspBridge {
       } else {
         final bundlePath = _resolveBundleLibraryPath();
         if (bundlePath == null) {
-          throw UnsupportedError('Plataforma no soportada para carga nativa DSP.');
+          throw UnsupportedError(
+            'Plataforma no soportada para carga nativa DSP.',
+          );
         }
         final bundleFile = File(bundlePath);
         if (!bundleFile.existsSync()) {
@@ -122,9 +178,20 @@ class NativeDspFfiBridge implements INativeDspBridge {
         _vectorSumNative = _dylib!.lookupFunction<_VectorSumC, _VectorSumDart>(
           'tunner_vector_sum',
         );
-        _autoCorrelateNative = _dylib!.lookupFunction<_AutoCorrelateC, _AutoCorrelateDart>(
-          'tunner_autocorrelate',
-        );
+        _autoCorrelateNative = _dylib!
+            .lookupFunction<_AutoCorrelateC, _AutoCorrelateDart>(
+              'tunner_autocorrelate',
+            );
+        if (_dylib!.providesSymbol('tunner_nsdf_fft_scratch_size') &&
+            _dylib!.providesSymbol('tunner_nsdf_fft')) {
+          _nsdfFftScratchSizeNative = _dylib!
+              .lookupFunction<_NsdfFftScratchSizeC, _NsdfFftScratchSizeDart>(
+                'tunner_nsdf_fft_scratch_size',
+              );
+          _nsdfFftNative = _dylib!.lookupFunction<_NsdfFftC, _NsdfFftDart>(
+            'tunner_nsdf_fft',
+          );
+        }
 
         _isNative = true;
         _activeEngineName = 'Native C/Rust SIMD ($loadedSource)';
@@ -140,6 +207,8 @@ class NativeDspFfiBridge implements INativeDspBridge {
       _applyGainNative = null;
       _vectorSumNative = null;
       _autoCorrelateNative = null;
+      _nsdfFftScratchSizeNative = null;
+      _nsdfFftNative = null;
       _isNative = false;
       _activeEngineName = 'Pure Dart SIMD Fallback (Native dylib not found)';
     }
@@ -187,6 +256,34 @@ class NativeDspFfiBridge implements INativeDspBridge {
       _pool.capOut = requiredLength;
     }
     return _pool.ptrOut!;
+  }
+
+  Pointer<Double> _ensureDoubleIn(int requiredLength) {
+    if (_pool.ptrDoubleIn == null || _pool.capDoubleIn < requiredLength) {
+      if (_pool.ptrDoubleIn != null) calloc.free(_pool.ptrDoubleIn!);
+      _pool.ptrDoubleIn = calloc<Double>(requiredLength);
+      _pool.capDoubleIn = requiredLength;
+    }
+    return _pool.ptrDoubleIn!;
+  }
+
+  Pointer<Double> _ensureDoubleOut(int requiredLength) {
+    if (_pool.ptrDoubleOut == null || _pool.capDoubleOut < requiredLength) {
+      if (_pool.ptrDoubleOut != null) calloc.free(_pool.ptrDoubleOut!);
+      _pool.ptrDoubleOut = calloc<Double>(requiredLength);
+      _pool.capDoubleOut = requiredLength;
+    }
+    return _pool.ptrDoubleOut!;
+  }
+
+  Pointer<Double> _ensureDoubleScratch(int requiredLength) {
+    if (_pool.ptrDoubleScratch == null ||
+        _pool.capDoubleScratch < requiredLength) {
+      if (_pool.ptrDoubleScratch != null) calloc.free(_pool.ptrDoubleScratch!);
+      _pool.ptrDoubleScratch = calloc<Double>(requiredLength);
+      _pool.capDoubleScratch = requiredLength;
+    }
+    return _pool.ptrDoubleScratch!;
   }
 
   @override
@@ -253,7 +350,11 @@ class NativeDspFfiBridge implements INativeDspBridge {
   @override
   void autoCorrelate(Float32List input, Float32List output) {
     final fn = _autoCorrelateNative;
-    if (_isDisposed || !_isNative || fn == null || input.isEmpty || output.isEmpty) {
+    if (_isDisposed ||
+        !_isNative ||
+        fn == null ||
+        input.isEmpty ||
+        output.isEmpty) {
       _fallback.autoCorrelate(input, output);
       return;
     }
@@ -274,6 +375,58 @@ class NativeDspFfiBridge implements INativeDspBridge {
         stackTrace: st,
       );
       _fallback.autoCorrelate(input, output);
+    }
+  }
+
+  @override
+  bool computeNsdf(Float64List input, Float64List nsdfOut, int maxLag) {
+    final fn = _nsdfFftNative;
+    final scratchSizeFn = _nsdfFftScratchSizeNative;
+    if (_isDisposed ||
+        !_isNative ||
+        fn == null ||
+        scratchSizeFn == null ||
+        input.length <= 2 ||
+        maxLag <= 0) {
+      return false;
+    }
+
+    final clampedLag = math.min(maxLag, input.length - 2);
+    if (clampedLag <= 0 || nsdfOut.length < clampedLag + 1) {
+      return false;
+    }
+
+    final requiredScratch = scratchSizeFn(input.length, clampedLag);
+    if (requiredScratch <= 0) {
+      return false;
+    }
+
+    try {
+      final ptrIn = _ensureDoubleIn(input.length);
+      final ptrOut = _ensureDoubleOut(clampedLag + 1);
+      final ptrScratch = _ensureDoubleScratch(requiredScratch);
+      ptrIn.asTypedList(input.length).setAll(0, input);
+      final ok = fn(
+        ptrIn,
+        input.length,
+        ptrOut,
+        clampedLag,
+        ptrScratch,
+        requiredScratch,
+      );
+      if (ok != 1) {
+        return false;
+      }
+      nsdfOut.setRange(0, clampedLag + 1, ptrOut.asTypedList(clampedLag + 1));
+      return true;
+    } catch (e, st) {
+      _logger.warning(
+        'NativeDspFfiBridge',
+        'Fallback computeNsdf a Pure Dart: $e',
+        error: e,
+        stackTrace: st,
+      );
+      return false;
     }
   }
 
