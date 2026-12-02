@@ -35,39 +35,6 @@ class StudioAudioDeviceMatrixService
   late StudioMasterBiquadFilter _filterHigh;
   late StudioMasterDynamicsProcessor _dynamicsProcessor;
 
-  /// Periodo del bucle de balística del vúmetro: 33 ms, es decir
-  /// $f_{tick} = 1 / 0.033 \approx 30.3$ Hz. Cubre medio periodo de refresco de
-  /// una pantalla de 60 Hz sin competir con el ciclo de pintado.
-  static const Duration _meterTickPeriod = Duration(milliseconds: 33);
-
-  /// Factor de caída de la amplitud RMS por tick (release exponencial):
-  /// $\text{RMS}_{n+1} = 0.85\,\text{RMS}_n$. Equivale a
-  /// $20\log_{10}(0.85) \approx -1.41$ dB por tick y, con 30.3 ticks por
-  /// segundo, $0.85^{30.3} \approx 7.3\times10^{-3}$, es decir
-  /// $\approx -42.8$ dB/s (constante de tiempo $\tau = -T / \ln 0.85 \approx
-  /// 0.203$ s). Ver `docs/spikes/004_master_vu_meter_ballistics_and_loop_lifecycle.md`.
-  static const double _meterRmsDecayPerTick = 0.85;
-
-  /// Caída del pico en dB por tick, derivada del mismo factor para que RMS y
-  /// pico desciendan con la misma ley: $-20\log_{10}(0.85) \approx 1.411$ dB.
-  static final double _meterPeakDecayDbPerTick =
-      -20.0 * (math.log(_meterRmsDecayPerTick) / math.ln10);
-
-  /// Umbral de silencio del vúmetro: $10^{-4}$ lineal, es decir
-  /// $20\log_{10}(10^{-4}) = -80$ dBFS. Por debajo de este valor el nivel es
-  /// inaudible frente al ruido de cuantización de 16 bits y el bucle se detiene.
-  static const double _meterSilenceThreshold = 1e-4;
-
-  /// Suelo del pico en dBFS: $-6.02 \cdot 16 \approx -96.3$, rango dinámico
-  /// teórico de 16 bits, redondeado a $-96$ como en
-  /// [StudioMasterAudioMixer.dbFromLinearGain].
-  static const double _meterPeakFloorDb = -96.0;
-
-  /// Frontera bajo la cual el pico se considera ya en el suelo y se fija en
-  /// [_meterPeakFloorDb] sin seguir restando decaimiento.
-  static const double _meterPeakSettledDb = -90.0;
-
-  Timer? _vuMeterSimulationTimer;
   bool _isDisposed = false;
   final StreamController<StudioStereoLevelMeterData> _meterController =
       StreamController<StudioStereoLevelMeterData>.broadcast();
@@ -97,8 +64,7 @@ class StudioAudioDeviceMatrixService
   bool get isHeadless => _headless;
 
   /// Indica si el temporizador del vúmetro está activo procesando balística.
-  bool get isVuMeterActive =>
-      _vuMeterSimulationTimer != null && _vuMeterSimulationTimer!.isActive;
+  bool get isVuMeterActive => false;
 
   @override
   AudioDeviceMatrixEntity get matrix => _matrix;
@@ -558,65 +524,10 @@ class StudioAudioDeviceMatrixService
       _meterController.add(_masterMeterData);
     }
 
-    if ((rmsL > _meterSilenceThreshold || rmsR > _meterSilenceThreshold) &&
-        !isVuMeterActive) {
-      _startMeterLoop();
-    }
-
     // 6. Volcado hacia grabación maestra activa
     if (_matrix.isMasterRecording) {
       _captureService.appendStereoSamples(processedLeft, processedRight);
     }
-  }
-
-  void _startMeterLoop() {
-    if (_headless || isVuMeterActive || _isDisposed) return;
-    // Bucle de balística a ~30 FPS para el release exponencial en reposo.
-    _vuMeterSimulationTimer = Timer.periodic(_meterTickPeriod, (_) {
-      if (_meterController.isClosed || _isDisposed) {
-        _vuMeterSimulationTimer?.cancel();
-        _vuMeterSimulationTimer = null;
-        return;
-      }
-
-      if (_masterMeterData.leftRms <= _meterSilenceThreshold &&
-          _masterMeterData.rightRms <= _meterSilenceThreshold) {
-        if (_masterMeterData != StudioStereoLevelMeterData.zero) {
-          _masterMeterData = StudioStereoLevelMeterData.zero;
-          _meterController.add(_masterMeterData);
-        }
-        _vuMeterSimulationTimer?.cancel();
-        _vuMeterSimulationTimer = null;
-        return;
-      }
-
-      final decayedRmsL = _masterMeterData.leftRms * _meterRmsDecayPerTick;
-      final decayedRmsR = _masterMeterData.rightRms * _meterRmsDecayPerTick;
-      final decayedPeakDbL = _decayPeakDb(_masterMeterData.leftPeakDb);
-      final decayedPeakDbR = _decayPeakDb(_masterMeterData.rightPeakDb);
-
-      final next = StudioStereoLevelMeterData(
-        leftRms: decayedRmsL < _meterSilenceThreshold ? 0.0 : decayedRmsL,
-        rightRms: decayedRmsR < _meterSilenceThreshold ? 0.0 : decayedRmsR,
-        leftPeakDb: decayedPeakDbL,
-        rightPeakDb: decayedPeakDbR,
-        isClipping: false,
-        gainReductionDb: _matrix.isCompBypassed
-            ? 0.0
-            : _dynamicsProcessor.currentGainReductionDb,
-      );
-      // Solo se emite si la lectura cambió: evita ~30 eventos/s idénticos.
-      if (next != _masterMeterData) {
-        _masterMeterData = next;
-        _meterController.add(_masterMeterData);
-      }
-    });
-  }
-
-  double _decayPeakDb(double peakDb) {
-    if (peakDb <= _meterPeakSettledDb) return _meterPeakFloorDb;
-    final decayed = peakDb - _meterPeakDecayDbPerTick;
-    return decayed < _meterPeakFloorDb ? _meterPeakFloorDb : decayed;
   }
 
   @override
@@ -630,8 +541,6 @@ class StudioAudioDeviceMatrixService
   void dispose() {
     if (_isDisposed) return;
     _isDisposed = true;
-    _vuMeterSimulationTimer?.cancel();
-    _vuMeterSimulationTimer = null;
     unawaited(_meterController.close());
     _captureService.dispose();
     super.dispose();

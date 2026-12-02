@@ -77,7 +77,7 @@ class MasteringChainPanel extends StatelessWidget {
                         children: [
                           Expanded(
                             child: Text(
-                              'ECUALIZADOR PARAMÉTRICO',
+                              'ECUALIZADOR PARAMÉTRICO (FASE 4)',
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
                                 color: tokens.textSecondary,
@@ -91,16 +91,23 @@ class MasteringChainPanel extends StatelessWidget {
                             key: const Key('master_eq_bypass_btn'),
                             onTap: matrixService.toggleEqBypass,
                             child: Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 6,
+                                vertical: 2,
+                              ),
                               decoration: BoxDecoration(
                                 color: matrix.isEqBypassed
                                     ? tokens.accentWarning
                                     : tokens.panelBackground,
                                 borderRadius: BorderRadius.circular(3),
-                                border: Border.all(color: tokens.borderHairline),
+                                border: Border.all(
+                                  color: tokens.borderHairline,
+                                ),
                               ),
                               child: Text(
-                                matrix.isEqBypassed ? 'BYPASS ACTIVO' : 'ACTIVO',
+                                matrix.isEqBypassed
+                                    ? 'BYPASS ACTIVO'
+                                    : 'ACTIVO',
                                 style: TextStyle(
                                   color: matrix.isEqBypassed
                                       ? tokens.textOnAccent
@@ -159,7 +166,7 @@ class MasteringChainPanel extends StatelessWidget {
                         children: [
                           Expanded(
                             child: Text(
-                              'COMPRESOR & LIMITADOR',
+                              'COMPRESOR MASTER (FASE 4)',
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
                                 color: tokens.textSecondary,
@@ -173,16 +180,23 @@ class MasteringChainPanel extends StatelessWidget {
                             key: const Key('master_comp_bypass_btn'),
                             onTap: matrixService.toggleCompBypass,
                             child: Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 6,
+                                vertical: 2,
+                              ),
                               decoration: BoxDecoration(
                                 color: matrix.isCompBypassed
                                     ? tokens.accentWarning
                                     : tokens.panelBackground,
                                 borderRadius: BorderRadius.circular(3),
-                                border: Border.all(color: tokens.borderHairline),
+                                border: Border.all(
+                                  color: tokens.borderHairline,
+                                ),
                               ),
                               child: Text(
-                                matrix.isCompBypassed ? 'BYPASS ACTIVO' : 'ACTIVO',
+                                matrix.isCompBypassed
+                                    ? 'BYPASS ACTIVO'
+                                    : 'ACTIVO',
                                 style: TextStyle(
                                   color: matrix.isCompBypassed
                                       ? tokens.textOnAccent
@@ -244,7 +258,11 @@ class MasteringChainPanel extends StatelessWidget {
                               ),
                               alignment: Alignment.centerLeft,
                               child: FractionallySizedBox(
-                                widthFactor: (meter.gainReductionDb.abs() / 15.0).clamp(0.0, 1.0),
+                                widthFactor:
+                                    (meter.gainReductionDb.abs() / 15.0).clamp(
+                                      0.0,
+                                      1.0,
+                                    ),
                                 child: Container(
                                   decoration: BoxDecoration(
                                     color: tokens.accentWarning,
@@ -281,7 +299,10 @@ class MasteringChainPanel extends StatelessWidget {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text(label, style: TextStyle(color: tokens.textSecondary, fontSize: 8.5)),
+            Text(
+              label,
+              style: TextStyle(color: tokens.textSecondary, fontSize: 8.5),
+            ),
             Text(
               unit == 'dB'
                   ? '${value >= 0 ? "+" : ""}${value.toStringAsFixed(1)} dB'
