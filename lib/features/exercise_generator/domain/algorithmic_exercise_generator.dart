@@ -1,7 +1,7 @@
-import '../../sheet_music/domain/score_tree.dart' hide TimeSignature;
+import '../../sheet_music/domain/score_tree.dart';
 import '../../song_library/domain/song_package_entity.dart';
 import '../../universal_importer/domain/canonical_pitch_notation_codec.dart';
-import '../../../core/domain/theory/theory.dart';
+import '../../../core/domain/theory/theory.dart' hide TimeSignature;
 import 'i_exercise_generator.dart';
 
 /// Tipo de estudio técnico o patrón interválico a generar.
@@ -41,13 +41,16 @@ class AlgorithmicExerciseGenerator implements IExerciseGenerator {
   /// Genera un paquete de estudio pedagógico [SongPackage] en función de la tónica, tipo, rítmica y compás.
   @override
   SongPackage generate({
-    required String rootNote, // e.g., "Do4", "Re4", "Mi4", "Fa4", "Sol4", "La4", "Si4"
+    required String
+    rootNote, // e.g., "Do4", "Re4", "Mi4", "Fa4", "Sol4", "La4", "Si4"
     required ExerciseType type,
     ExerciseRhythm rhythm = ExerciseRhythm.quarter,
     int bpm = 80,
     TimeSignature timeSignature = TimeSignature.commonTime44,
   }) {
-    final effectiveRhythm = type == ExerciseType.longTones ? ExerciseRhythm.whole : rhythm;
+    final effectiveRhythm = type == ExerciseType.longTones
+        ? ExerciseRhythm.whole
+        : rhythm;
     final durationTicks = effectiveRhythm.ticks;
 
     final parsedRoot = CanonicalPitchNotationCodec.parseOrDefault(
@@ -72,7 +75,8 @@ class AlgorithmicExerciseGenerator implements IExerciseGenerator {
 
     // Medida de ticks por compás basada en el timeSignature (numerator * (16 / denominator))
     // Para 4/4 son 16 ticks, para 3/4 son 12 ticks, etc.
-    final ticksPerMeasure = (timeSignature.numerator * 16) ~/ timeSignature.denominator;
+    final ticksPerMeasure =
+        (timeSignature.numerator * 16) ~/ timeSignature.denominator;
     final safeTicksPerMeasure = ticksPerMeasure > 0 ? ticksPerMeasure : 16;
 
     // Empaquetar en compases
@@ -82,20 +86,24 @@ class AlgorithmicExerciseGenerator implements IExerciseGenerator {
     int measureIndex = 0;
 
     for (final noteName in generatedNoteNames) {
-      currentMeasureNotes.add(HierarchicalNote(
-        startTick: currentTick,
-        durationTicks: durationTicks,
-        noteName: noteName,
-      ));
+      currentMeasureNotes.add(
+        HierarchicalNote(
+          startTick: currentTick,
+          durationTicks: durationTicks,
+          noteName: noteName,
+        ),
+      );
 
       currentTick += durationTicks;
       if (currentTick >= safeTicksPerMeasure) {
-        measures.add(MeasureEntity(
-          index: measureIndex,
-          timeSignature: timeSignature,
-          fifths: fifths,
-          notes: List.unmodifiable(currentMeasureNotes),
-        ));
+        measures.add(
+          MeasureEntity(
+            index: measureIndex,
+            timeSignature: timeSignature,
+            keySignatureFifths: fifths,
+            notes: List.unmodifiable(currentMeasureNotes),
+          ),
+        );
         measureIndex++;
         currentMeasureNotes = <HierarchicalNote>[];
         currentTick = 0;
@@ -105,30 +113,41 @@ class AlgorithmicExerciseGenerator implements IExerciseGenerator {
     // Si el último compás quedó incompleto, rellenar con silencio
     if (currentTick > 0 && currentTick < safeTicksPerMeasure) {
       final remainingTicks = safeTicksPerMeasure - currentTick;
-      currentMeasureNotes.add(HierarchicalNote(
-        startTick: currentTick,
-        durationTicks: remainingTicks,
-        noteName: "--",
-        isRest: true,
-      ));
-      measures.add(MeasureEntity(
-        index: measureIndex,
-        timeSignature: timeSignature,
-        fifths: fifths,
-        notes: List.unmodifiable(currentMeasureNotes),
-      ));
+      currentMeasureNotes.add(
+        HierarchicalNote(
+          startTick: currentTick,
+          durationTicks: remainingTicks,
+          noteName: "--",
+          isRest: true,
+        ),
+      );
+      measures.add(
+        MeasureEntity(
+          index: measureIndex,
+          timeSignature: timeSignature,
+          keySignatureFifths: fifths,
+          notes: List.unmodifiable(currentMeasureNotes),
+        ),
+      );
     }
 
     // Si no hubo notas, crear al menos un compás vacío
     if (measures.isEmpty) {
-      measures.add(MeasureEntity(
-        index: 0,
-        timeSignature: timeSignature,
-        fifths: fifths,
-        notes: const [
-          HierarchicalNote(startTick: 0, durationTicks: 16, noteName: "--", isRest: true),
-        ],
-      ));
+      measures.add(
+        MeasureEntity(
+          index: 0,
+          timeSignature: timeSignature,
+          keySignatureFifths: fifths,
+          notes: const [
+            HierarchicalNote(
+              startTick: 0,
+              durationTicks: 16,
+              noteName: "--",
+              isRest: true,
+            ),
+          ],
+        ),
+      );
     }
 
     final title = "$rootNote - ${type.displayName}";
@@ -141,11 +160,7 @@ class AlgorithmicExerciseGenerator implements IExerciseGenerator {
       difficulty: _getDifficultyForType(type),
       defaultBpm: bpm,
       tracks: const [],
-      score: HierarchicalScore(
-        title: title,
-        baseBpm: bpm,
-        measures: measures,
-      ),
+      score: HierarchicalScore(title: title, baseBpm: bpm, measures: measures),
     );
   }
 
@@ -170,8 +185,9 @@ class AlgorithmicExerciseGenerator implements IExerciseGenerator {
       }
     }
 
-    final effectiveNotes =
-        normalizedNotes.isEmpty ? fallbackNotes : normalizedNotes;
+    final effectiveNotes = normalizedNotes.isEmpty
+        ? fallbackNotes
+        : normalizedNotes;
     final safeMeasuresCount = measuresCount < 1 ? 1 : measuresCount;
     final safeBpm = bpm.clamp(20, 300);
 
@@ -179,8 +195,7 @@ class AlgorithmicExerciseGenerator implements IExerciseGenerator {
     for (int m = 0; m < safeMeasuresCount; m++) {
       final notes = <HierarchicalNote>[];
       for (int beat = 0; beat < 4; beat++) {
-        final noteName =
-            effectiveNotes[(m * 4 + beat) % effectiveNotes.length];
+        final noteName = effectiveNotes[(m * 4 + beat) % effectiveNotes.length];
         notes.add(
           HierarchicalNote.note(
             startTick: beat * 4,
@@ -193,7 +208,7 @@ class AlgorithmicExerciseGenerator implements IExerciseGenerator {
         MeasureEntity(
           index: m,
           timeSignature: TimeSignature.commonTime44,
-          fifths: 0,
+          keySignatureFifths: 0,
           notes: List.unmodifiable(notes),
         ),
       );
@@ -251,35 +266,35 @@ class AlgorithmicExerciseGenerator implements IExerciseGenerator {
         final up = scale.ascending(octaves: 1, includeOctaveTop: true);
         final down = scale.descending(octaves: 1, includeOctaveTop: false);
         final full = [...up, ...down];
-        return full.map((p) => p.solfegeName).toList();
+        return full.map((p) => p.solfege).toList();
 
       case ExerciseType.pentatonicScale:
         // Grados pentatónicos: 1, 2, 3, 5, 6, 8 (octava) y vuelta
         final degrees = [1, 2, 3, 5, 6, 8, 6, 5, 3, 2, 1];
-        return degrees.map((d) => scale.degree(d).solfegeName).toList();
+        return degrees.map((d) => scale.degree(d).solfege).toList();
 
       case ExerciseType.majorArpeggio:
       case ExerciseType.minorArpeggio:
         // Arpegio: 1, 3, 5, 8, 5, 3, 1
         final degrees = [1, 3, 5, 8, 5, 3, 1];
-        return degrees.map((d) => scale.degree(d).solfegeName).toList();
+        return degrees.map((d) => scale.degree(d).solfege).toList();
 
       case ExerciseType.thirdsIntervals:
         // Terceras diatónicas: 1-3, 2-4, 3-5, etc.
         final seq = <String>[];
         for (int i = 1; i <= 7; i++) {
-          seq.add(scale.degree(i).solfegeName);
-          seq.add(scale.degree(i + 2).solfegeName);
+          seq.add(scale.degree(i).solfege);
+          seq.add(scale.degree(i + 2).solfege);
         }
         for (int i = 8; i >= 2; i--) {
-          seq.add(scale.degree(i).solfegeName);
-          seq.add(scale.degree(i - 2).solfegeName);
+          seq.add(scale.degree(i).solfege);
+          seq.add(scale.degree(i - 2).solfege);
         }
         return seq;
 
       case ExerciseType.longTones:
         final degrees = [1, 3, 5, 8];
-        return degrees.map((d) => scale.degree(d).solfegeName).toList();
+        return degrees.map((d) => scale.degree(d).solfege).toList();
     }
   }
 
