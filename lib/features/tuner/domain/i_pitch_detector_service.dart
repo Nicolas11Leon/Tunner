@@ -1,5 +1,28 @@
-import 'microphone_calibration_models.dart';
+import '../../acoustic_lab/domain/harmonic_series_analyzer.dart';
+import '../../chord_analyzer/domain/chord_entity.dart';
+import '../../chord_analyzer/domain/polyphonic_pitch_entity.dart';
 import 'instrument_acoustic_filter.dart';
+import 'microphone_calibration_models.dart';
+
+/// Resultado inmutable de analisis espectral, cromagrama, acorde y serie armonica
+/// calculado dentro del Isolate DSP con la frecuencia de muestreo efectiva real.
+class DspSpectralAnalysisFrame {
+  final int sampleRate;
+  final double rms;
+  final List<double>? chromaVector;
+  final ChordEntity? recognizedChord;
+  final PolyphonicMultiToneAnalysisResult? polyphonicAnalysis;
+  final TimbreAnalysisResult? timbreAnalysis;
+
+  const DspSpectralAnalysisFrame({
+    required this.sampleRate,
+    required this.rms,
+    this.chromaVector,
+    this.recognizedChord,
+    this.polyphonicAnalysis,
+    this.timbreAnalysis,
+  });
+}
 
 /// Contrato de dominio abstracto para el servicio de captura y detección acústica de tono.
 /// Permite desacoplar totalmente la lógica de negocio de los plugins nativos (Record, PitchDetector)
@@ -17,11 +40,18 @@ abstract class IPitchDetectorService {
   /// Callback invocado periódicamente con el nivel acústico RMS normalizado [0.0..1.0] para el medidor VU.
   void Function(double rmsLevel)? onRmsLevelChanged;
 
+  /// Callback invocado cuando el Isolate DSP entrega resultados precalculados de FFT,
+  /// cromagrama, acorde polifonico y serie armonica H1-H8.
+  void Function(DspSpectralAnalysisFrame frame)? onSpectralAnalysis;
+
   /// Callback opcional invocado cuando ocurre un error de captura o permisos.
   void Function(Object error, StackTrace? stackTrace)? onCaptureError;
 
   /// Último error de captura o DSP registrado.
   Object? get lastCaptureError => null;
+
+  /// Frecuencia de muestreo efectiva vigente (Hz).
+  int get effectiveSampleRate => 44100;
 
   /// Inicia la captura de audio por micrófono y el análisis en Isolate.
   Future<void> startRecording();
@@ -36,6 +66,12 @@ abstract class IPitchDetectorService {
   void setInstrumentAcousticFilter(
     InstrumentAcousticFilterConfig filterConfig,
   ) {}
+
+  /// Habilita o deshabilita el analisis polifonico de acordes y voces dentro del Isolate DSP.
+  void setChordRecognitionEnabled(bool enabled) {}
+
+  /// Actualiza la frecuencia de referencia de camara A4 (Hz) usada por el Isolate DSP.
+  void setReferencePitch(double a4Ref) {}
 
   /// Obtiene la lista de nombres/IDs de dispositivos de captura de audio disponibles.
   Future<List<String>> listInputDevices() async => const [];

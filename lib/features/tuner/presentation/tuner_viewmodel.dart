@@ -207,6 +207,11 @@ class TunerViewModel extends ChangeNotifier
       PolyphonicMultiToneAnalysisResult.empty;
   bool _isChordRecognitionActive = false;
   List<double> _activeChromaVector = List<double>.filled(12, 0.0);
+  TimbreAnalysisResult _activeTimbreAnalysis = TimbreAnalysisResult.empty;
+  double _effectiveSampleRateHz = 44100.0;
+  bool _hasWorkerSpectralTelemetry = false;
+  int _timbreAsyncGeneration = 0;
+  bool _isComputingTimbreAsync = false;
   List<double>? _latestAudioSamples;
   double _lastClarity = 0.0;
   final List<ChordEntity> _chordHistory = [];
@@ -699,6 +704,10 @@ class TunerViewModel extends ChangeNotifier
   bool get isChordRecognitionActive => _isChordRecognitionActive;
   @override
   List<double> get activeChromaVector => _activeChromaVector;
+  TimbreAnalysisResult get activeTimbreAnalysis => _activeTimbreAnalysis;
+  double get effectiveSampleRateHz => _effectiveSampleRateHz > 0.0
+      ? _effectiveSampleRateHz
+      : _pitchService.effectiveSampleRate.toDouble();
   List<double>? get latestAudioSamples => _latestAudioSamples;
   double get lastClarity => _lastClarity;
   List<ChordEntity> get chordHistory => List.unmodifiable(_chordHistory);
@@ -1053,12 +1062,17 @@ class TunerViewModel extends ChangeNotifier
 
     _pitchService.onAudioWindowCaptured = (window) {
       _latestAudioSamples = window;
-      if (_isChordRecognitionActive) {
-        processChordSamples(window);
-      } else {
-        _publishSpectrumTelemetry(window);
-      }
+      // El calculo espectral de acordes, croma y armonicos se ejecuta en el
+      // Isolate DSP (onSpectralAnalysis). Aqui solo se propaga la ventana cruda
+      // para calibracion DC / telemetria sin DFT en el hilo UI.
+      _publishSpectrumTelemetry(
+        window,
+        sampleRateHz: effectiveSampleRateHz,
+        timbreAnalysis: _activeTimbreAnalysis,
+      );
     };
+
+    _pitchService.onSpectralAnalysis = _handleWorkerSpectralAnalysis;
 
     _pitchService.onPitchDetected = (pitch) {
       if (_echoSuppressor.shouldSuppressPitch(pitch)) {
@@ -1122,7 +1136,7 @@ class TunerViewModel extends ChangeNotifier
         }
       }
 
-      if (_isChordRecognitionActive) {
+      if (_isChordRecognitionActive && !_hasWorkerSpectralTelemetry) {
         _updateChordFromPitch(pitch);
       }
 
@@ -1165,6 +1179,7 @@ class TunerViewModel extends ChangeNotifier
         _noteName = "--";
         _cents = 0.0;
         _lastClarity = 0.0;
+        _activeTimbreAnalysis = TimbreAnalysisResult.empty;
         _vocalPedagogyController.resetOnSilence();
 
         final silentPkg = _scoreEditorController.processLiveTranscriptionFrame(
@@ -1179,6 +1194,7 @@ class TunerViewModel extends ChangeNotifier
 
         if (_isChordRecognitionActive) {
           _recognizedChord = ChordEntity.none;
+          _multiToneResult = PolyphonicMultiToneAnalysisResult.empty;
         }
 
         if (_recorderController.isAudioRecording) {
@@ -1201,6 +1217,11 @@ class TunerViewModel extends ChangeNotifier
         _validatePerformance();
         _publishPitchTelemetry();
         _telemetryBus.publishClarity(_lastClarity);
+        _publishSpectrumTelemetry(
+          const <double>[],
+          sampleRateHz: effectiveSampleRateHz,
+          timbreAnalysis: _activeTimbreAnalysis,
+        );
         if (_isChordRecognitionActive) {
           _publishChordTelemetry();
         }
@@ -1460,10 +1481,15 @@ class TunerViewModel extends ChangeNotifier
 
   void _evaluateSmartInstrumentFromPitch(double pitch) {
     if (pitch <= 20.0) return;
-    final timbre = _harmonicAnalyzer.analyze(
-      fundamentalHz: pitch,
-      samples: _latestAudioSamples,
-    );
+    final TimbreAnalysisResult timbre =
+        (_activeTimbreAnalysis.harmonics.isNotEmpty &&
+            (_activeTimbreAnalysis.fundamentalHz - pitch).abs() < 2.0)
+        ? _activeTimbreAnalysis
+        : _harmonicAnalyzer.analyze(
+            fundamentalHz: pitch,
+            samples: _latestAudioSamples,
+            sampleRate: effectiveSampleRateHz,
+          );
     if (timbre.harmonics.isEmpty) return;
     evaluateSmartInstrumentAcoustics(
       freqHz: pitch,
@@ -1609,6 +1635,7 @@ class TunerViewModel extends ChangeNotifier
     final clamped = pitch.clamp(415.0, 466.0);
     if ((_referencePitch - clamped).abs() > 0.01) {
       _referencePitch = clamped;
+      _pitchService.setReferencePitch(_referencePitch);
       if (_frequency > 0) {
         _recalculatePitchForActiveTemperament();
       }
@@ -1752,6 +1779,7 @@ class TunerViewModel extends ChangeNotifier
   @override
   void toggleChordRecognition() {
     _isChordRecognitionActive = !_isChordRecognitionActive;
+    _pitchService.setChordRecognitionEnabled(_isChordRecognitionActive);
     if (!_isChordRecognitionActive) {
       _recognizedChord = ChordEntity.none;
       _multiToneResult = PolyphonicMultiToneAnalysisResult.empty;
@@ -1855,27 +1883,116 @@ class TunerViewModel extends ChangeNotifier
     notifyListeners();
   }
 
+  /// Consume los resultados espectrales y polifonicos ya calculados por el Isolate DSP.
+  /// No ejecuta DFT/FFT ni dispara `notifyListeners()`.
+  void _handleWorkerSpectralAnalysis(DspSpectralAnalysisFrame frame) {
+    if (_isDisposed) return;
+    _hasWorkerSpectralTelemetry = true;
+    if (frame.sampleRate > 0) {
+      _effectiveSampleRateHz = frame.sampleRate.toDouble();
+    }
+    if (frame.chromaVector != null) {
+      _activeChromaVector = frame.chromaVector!;
+    }
+    if (frame.timbreAnalysis != null) {
+      _activeTimbreAnalysis = frame.timbreAnalysis!;
+      _timbreAsyncGeneration++;
+    }
+
+    if (_isChordRecognitionActive) {
+      if (frame.polyphonicAnalysis != null) {
+        _multiToneResult = frame.polyphonicAnalysis!;
+      }
+      final ChordEntity? detected = frame.recognizedChord;
+      if (detected != null) {
+        if (detected.isRecognized &&
+            (_chordHistory.isEmpty || _chordHistory.last != detected)) {
+          _chordHistory.add(detected);
+          if (_chordHistory.length > 20) {
+            _chordHistory.removeAt(0);
+          }
+        }
+        _recognizedChord = detected;
+
+        if (_scoreEditorController.isPolyphonicTranscriptionActive) {
+          final poly = frame.polyphonicAnalysis;
+          final noteNames = poly != null
+              ? poly.voices.map((v) => v.fullNoteName).toList()
+              : const <String>[];
+          final effectiveNotes = noteNames.isNotEmpty
+              ? noteNames
+              : (detected.isRecognized ? detected.notes : <String>[]);
+          final updatedPkg = _scoreEditorController
+              .processPolyphonicTranscriptionFrame(
+                activePackage: _activePackage,
+                noteNames: effectiveNotes,
+                energyRms: frame.rms,
+              );
+          if (updatedPkg != null) {
+            _activePackage = updatedPkg;
+          }
+        }
+      }
+      _publishChordTelemetry();
+    }
+
+    _publishSpectrumTelemetry(
+      _latestAudioSamples ?? const <double>[],
+      sampleRateHz: _effectiveSampleRateHz,
+      timbreAnalysis: _activeTimbreAnalysis,
+    );
+  }
+
+  /// Calcula de forma asincrona (fuera del hilo UI) el analisis timbrico H1-H8
+  /// cuando existen muestras crudas pero aun no llego un resultado del worker DSP.
+  Future<void> ensureTimbreAnalysisAsync({double? fundamentalHz}) async {
+    if (_isDisposed || _isComputingTimbreAsync) return;
+    final double targetF0 = fundamentalHz ?? _frequency;
+    final samples = _latestAudioSamples;
+    if (targetF0 <= 20.0 || samples == null || samples.length < 64) return;
+    if (_activeTimbreAnalysis.harmonics.isNotEmpty &&
+        (_activeTimbreAnalysis.fundamentalHz - targetF0).abs() < 2.0) {
+      return;
+    }
+
+    _isComputingTimbreAsync = true;
+    final int gen = ++_timbreAsyncGeneration;
+    final double sampleRate = effectiveSampleRateHz;
+    try {
+      final result = await _harmonicAnalyzer.analyzeAsync(
+        fundamentalHz: targetF0,
+        samples: samples,
+        sampleRate: sampleRate,
+      );
+      if (_isDisposed || gen != _timbreAsyncGeneration) return;
+      _activeTimbreAnalysis = result;
+      _publishSpectrumTelemetry(
+        samples,
+        sampleRateHz: sampleRate,
+        timbreAnalysis: result,
+      );
+    } finally {
+      if (gen == _timbreAsyncGeneration) {
+        _isComputingTimbreAsync = false;
+      }
+    }
+  }
+
   /// Procesa muestras PCM normalizadas [-1.0, 1.0] para análisis armónico polifónico multitonal.
   void processChordSamples(List<double> samples) {
     _latestAudioSamples = samples;
     if (!_isChordRecognitionActive) return;
 
+    final double sampleRate = effectiveSampleRateHz;
     final multiResult = _multiToneDetector.detectFromSamples(
       samples: samples,
-      sampleRate: 44100.0,
+      sampleRate: sampleRate,
       a4Ref: _referencePitch,
     );
     _multiToneResult = multiResult;
+    _activeChromaVector = multiResult.chromaVector;
 
-    final chroma = _chromaCalculator.calculateFromSamples(
-      samples: samples,
-      a4Ref: _referencePitch,
-    );
-    _activeChromaVector = chroma;
-
-    final detected = multiResult.chord.isRecognized
-        ? multiResult.chord
-        : _chordRecognizer.identifyFromChroma(chroma);
+    final detected = multiResult.chord;
 
     if (detected.isRecognized) {
       if (_chordHistory.isEmpty || _chordHistory.last != detected) {
@@ -1916,7 +2033,11 @@ class TunerViewModel extends ChangeNotifier
     }
 
     _publishChordTelemetry();
-    _publishSpectrumTelemetry(samples);
+    _publishSpectrumTelemetry(
+      samples,
+      sampleRateHz: sampleRate,
+      timbreAnalysis: _activeTimbreAnalysis,
+    );
   }
 
   void _updateChordFromPitch(double pitchHz) {
@@ -2083,10 +2204,22 @@ class TunerViewModel extends ChangeNotifier
       _isRecording = false;
       _frequency = 0.0;
       _noteName = "--";
+      _hasWorkerSpectralTelemetry = false;
+      _activeTimbreAnalysis = TimbreAnalysisResult.empty;
+      _publishSpectrumTelemetry(
+        const <double>[],
+        sampleRateHz: effectiveSampleRateHz,
+        timbreAnalysis: TimbreAnalysisResult.empty,
+        immediate: true,
+      );
     } else {
       _lastCaptureErrorMessage = null;
+      _hasWorkerSpectralTelemetry = false;
       try {
+        _pitchService.setChordRecognitionEnabled(_isChordRecognitionActive);
+        _pitchService.setReferencePitch(_referencePitch);
         await _pitchService.startRecording();
+        _effectiveSampleRateHz = _pitchService.effectiveSampleRate.toDouble();
         _isRecording = true;
       } catch (e, st) {
         _isRecording = false;
@@ -2841,16 +2974,18 @@ class TunerViewModel extends ChangeNotifier
 
   void _publishSpectrumTelemetry(
     List<double> samples, {
+    double? sampleRateHz,
+    TimbreAnalysisResult? timbreAnalysis,
     bool immediate = false,
   }) {
     if (_isDisposed) return;
-    final sampleRate =
-        _audioDeviceMatrixService?.matrix.sampleRate.toDouble() ?? 44100.0;
+    final double resolvedRate = sampleRateHz ?? effectiveSampleRateHz;
     _telemetryBus.publishSpectrum(
       AcousticSpectrumTelemetry(
         audioSamples: samples,
         chromaVector: _activeChromaVector,
-        sampleRateHz: sampleRate,
+        sampleRateHz: resolvedRate,
+        timbreAnalysis: timbreAnalysis ?? _activeTimbreAnalysis,
       ),
       immediate: immediate,
     );
@@ -3036,6 +3171,7 @@ class TunerViewModel extends ChangeNotifier
       _isInstrumentIsolationActive =
           _acousticRigorProfile.enableInstrumentIsolation;
       _pitchService.updateCalibrationProfile(_micProfile);
+      _pitchService.setReferencePitch(_referencePitch);
       _syncInstrumentAcousticFilter();
 
       notifyListeners();
@@ -3328,12 +3464,17 @@ class TunerViewModel extends ChangeNotifier
       _scoreEditorController.exportActiveScoreToPdfAsync(_activePackage);
 
   PedagogicalSessionData get currentPedagogicalSessionData {
-    final timbre = (_frequency > 20.0 && _latestAudioSamples != null)
-        ? _harmonicAnalyzer.analyze(
-            fundamentalHz: _frequency,
-            samples: _latestAudioSamples,
-          )
-        : TimbreAnalysisResult.empty;
+    final TimbreAnalysisResult timbre =
+        (_activeTimbreAnalysis.harmonics.isNotEmpty &&
+            (_activeTimbreAnalysis.fundamentalHz - _frequency).abs() < 2.0)
+        ? _activeTimbreAnalysis
+        : ((_frequency > 20.0 && _latestAudioSamples != null)
+              ? _harmonicAnalyzer.analyze(
+                  fundamentalHz: _frequency,
+                  samples: _latestAudioSamples,
+                  sampleRate: effectiveSampleRateHz,
+                )
+              : TimbreAnalysisResult.empty);
     return _scoreEditorController.buildPedagogicalSessionData(
       activePackage: _activePackage,
       sessionHistory: _sessionHistory,
@@ -3390,6 +3531,7 @@ class TunerViewModel extends ChangeNotifier
       ensureChordRecognitionActive: () {
         if (!_isChordRecognitionActive) {
           _isChordRecognitionActive = true;
+          _pitchService.setChordRecognitionEnabled(true);
         }
       },
     );

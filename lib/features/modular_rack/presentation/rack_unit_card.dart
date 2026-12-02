@@ -12,6 +12,7 @@ import '../../instrument/presentation/visual_interface_profile_ui_ext.dart';
 import '../../instrument/presentation/instrument_emulation_surface_widget.dart';
 import '../../navigation/presentation/contextual_help_sheet.dart';
 import '../../../core/theme/tunner_theme.dart';
+import '../../tuner/presentation/acoustic_telemetry_bus.dart';
 import '../../tuner_viewmodel.dart';
 import '../../metronome/presentation/tap_tempo_modal.dart';
 import '../../vocal_autotune/presentation/vocal_autotune_modal.dart';
@@ -1383,46 +1384,56 @@ class RackUnitCard extends StatelessWidget {
   }
 
   Widget _buildSpectrogramContent(TunerViewModel tuner, BuildContext context) {
-    final hasSignal = tuner.frequency > 20.0;
-    final chroma = tuner.activeChromaVector;
+    return ValueListenableBuilder<AcousticSpectrumTelemetry>(
+      valueListenable: tuner.telemetryBus.spectrum,
+      builder: (context, spectrum, _) {
+        final hasSignal =
+            tuner.frequency > 20.0 ||
+            spectrum.timbreAnalysis.harmonics.isNotEmpty;
+        final hasSpectrumChroma = spectrum.chromaVector.any((e) => e > 0.0);
+        final chroma = hasSpectrumChroma
+            ? spectrum.chromaVector
+            : tuner.activeChromaVector;
 
-    return InkWell(
-      onTap: () => HarmonicSpectrogramModal.show(context),
-      borderRadius: BorderRadius.circular(8),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 4),
-        child: Column(
-          children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: List.generate(12, (i) {
-                final energy = hasSignal && chroma.length > i
-                    ? chroma[i]
-                    : 0.05;
-                final barHeight = (8.0 + (energy * 42.0)).clamp(6.0, 50.0);
-                return Container(
-                  width: 8,
-                  height: barHeight,
-                  decoration: BoxDecoration(
-                    color: hasSignal
-                        ? const Color(0xFF38BDF8).withValues(
-                            alpha: (0.4 + energy * 0.6).clamp(0.2, 1.0),
-                          )
-                        : Colors.white12,
-                    borderRadius: BorderRadius.circular(3),
-                  ),
-                );
-              }),
+        return InkWell(
+          onTap: () => HarmonicSpectrogramModal.show(context),
+          borderRadius: BorderRadius.circular(8),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 4),
+            child: Column(
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: List.generate(12, (i) {
+                    final energy = hasSignal && chroma.length > i
+                        ? chroma[i]
+                        : 0.05;
+                    final barHeight = (8.0 + (energy * 42.0)).clamp(6.0, 50.0);
+                    return Container(
+                      width: 8,
+                      height: barHeight,
+                      decoration: BoxDecoration(
+                        color: hasSignal
+                            ? const Color(0xFF38BDF8).withValues(
+                                alpha: (0.4 + energy * 0.6).clamp(0.2, 1.0),
+                              )
+                            : Colors.white12,
+                        borderRadius: BorderRadius.circular(3),
+                      ),
+                    );
+                  }),
+                ),
+                const SizedBox(height: 6),
+                const Text(
+                  'Toca para abrir Laboratorio Acústico y Análisis de Armónicos',
+                  style: TextStyle(color: Colors.white38, fontSize: 9),
+                ),
+              ],
             ),
-            const SizedBox(height: 6),
-            const Text(
-              'Toca para abrir Laboratorio Acústico y Análisis de Armónicos',
-              style: TextStyle(color: Colors.white38, fontSize: 9),
-            ),
-          ],
-        ),
-      ),
+          ),
+        );
+      },
     );
   }
 
@@ -1430,63 +1441,70 @@ class RackUnitCard extends StatelessWidget {
     TunerViewModel tuner,
     BuildContext context,
   ) {
-    final chord = tuner.recognizedChord;
-    final isActive = tuner.isChordRecognitionActive;
-    final chordName = chord.displayName.isNotEmpty
-        ? chord.displayName
-        : 'Sin acordes detectados';
+    return ValueListenableBuilder<AcousticChordTelemetry>(
+      valueListenable: tuner.telemetryBus.chord,
+      builder: (context, chordTelemetry, _) {
+        final isActive = tuner.isChordRecognitionActive;
+        final chord = isActive && chordTelemetry.chord.isRecognized
+            ? chordTelemetry.chord
+            : tuner.recognizedChord;
+        final chordName = chord.displayName.isNotEmpty
+            ? chord.displayName
+            : 'Sin acordes detectados';
 
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'ACORDE: $chordName',
-                style: const TextStyle(
-                  color: Color(0xFFF59E0B),
-                  fontSize: 13,
-                  fontWeight: FontWeight.bold,
-                ),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-              Text(
-                isActive
-                    ? 'Escuchando polifonía en vivo'
-                    : 'Detector en standby',
-                style: const TextStyle(color: Colors.white38, fontSize: 10),
-              ),
-            ],
-          ),
-        ),
-        Row(
+        return Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            IconButton(
-              tooltip: isActive
-                  ? 'Pausar Reconocimiento'
-                  : 'Activar Reconocimiento',
-              icon: Icon(
-                isActive ? Icons.graphic_eq : Icons.mic_off,
-                color: isActive ? const Color(0xFFF59E0B) : Colors.white38,
-                size: 22,
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'ACORDE: $chordName',
+                    style: const TextStyle(
+                      color: Color(0xFFF59E0B),
+                      fontSize: 13,
+                      fontWeight: FontWeight.bold,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  Text(
+                    isActive
+                        ? 'Escuchando polifonía en vivo'
+                        : 'Detector en standby',
+                    style: const TextStyle(color: Colors.white38, fontSize: 10),
+                  ),
+                ],
               ),
-              onPressed: tuner.toggleChordRecognition,
             ),
-            IconButton(
-              tooltip: 'Abrir Radar y Voicing Polifónico',
-              icon: const Icon(
-                Icons.open_in_new,
-                color: Colors.white70,
-                size: 20,
-              ),
-              onPressed: () => ChordAnalyzerModal.show(context, tuner),
+            Row(
+              children: [
+                IconButton(
+                  tooltip: isActive
+                      ? 'Pausar Reconocimiento'
+                      : 'Activar Reconocimiento',
+                  icon: Icon(
+                    isActive ? Icons.graphic_eq : Icons.mic_off,
+                    color: isActive ? const Color(0xFFF59E0B) : Colors.white38,
+                    size: 22,
+                  ),
+                  onPressed: tuner.toggleChordRecognition,
+                ),
+                IconButton(
+                  tooltip: 'Abrir Radar y Voicing Polifónico',
+                  icon: const Icon(
+                    Icons.open_in_new,
+                    color: Colors.white70,
+                    size: 20,
+                  ),
+                  onPressed: () => ChordAnalyzerModal.show(context, tuner),
+                ),
+              ],
             ),
           ],
-        ),
-      ],
+        );
+      },
     );
   }
 

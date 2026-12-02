@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
+import '../../acoustic_lab/domain/harmonic_series_analyzer.dart';
 import '../../chord_analyzer/domain/chord_entity.dart';
 import '../../chord_analyzer/domain/polyphonic_pitch_entity.dart';
 import 'tuner_acoustic_telemetry.dart';
@@ -102,12 +103,13 @@ class AcousticChordTelemetry {
   );
 }
 
-/// Canal inmutable de telemetria espectral y ventana PCM capturada.
+/// Canal inmutable de telemetria espectral, ventana PCM y analisis timbrico H1-H8.
 @immutable
 class AcousticSpectrumTelemetry {
   final List<double> audioSamples;
   final List<double> chromaVector;
   final double sampleRateHz;
+  final TimbreAnalysisResult timbreAnalysis;
 
   const AcousticSpectrumTelemetry({
     this.audioSamples = const <double>[],
@@ -126,15 +128,41 @@ class AcousticSpectrumTelemetry {
       0.0,
     ],
     this.sampleRateHz = 44100.0,
+    this.timbreAnalysis = TimbreAnalysisResult.empty,
   });
 
   @override
   bool operator ==(Object other) {
     if (identical(this, other)) return true;
-    return other is AcousticSpectrumTelemetry &&
-        listEquals<double>(other.audioSamples, audioSamples) &&
-        listEquals<double>(other.chromaVector, chromaVector) &&
-        _busDoubleEquals(other.sampleRateHz, sampleRateHz);
+    if (other is! AcousticSpectrumTelemetry) return false;
+    if (!listEquals<double>(other.audioSamples, audioSamples) ||
+        !listEquals<double>(other.chromaVector, chromaVector) ||
+        !_busDoubleEquals(other.sampleRateHz, sampleRateHz) ||
+        !_busDoubleEquals(
+          other.timbreAnalysis.fundamentalHz,
+          timbreAnalysis.fundamentalHz,
+        ) ||
+        !_busDoubleEquals(
+          other.timbreAnalysis.spectralCentroidHz,
+          timbreAnalysis.spectralCentroidHz,
+        ) ||
+        !_busDoubleEquals(
+          other.timbreAnalysis.totalHarmonicDistortionPercent,
+          timbreAnalysis.totalHarmonicDistortionPercent,
+        ) ||
+        other.timbreAnalysis.harmonics.length !=
+            timbreAnalysis.harmonics.length) {
+      return false;
+    }
+    for (int i = 0; i < timbreAnalysis.harmonics.length; i++) {
+      if (!_busDoubleEquals(
+        other.timbreAnalysis.harmonics[i].relativeAmplitude,
+        timbreAnalysis.harmonics[i].relativeAmplitude,
+      )) {
+        return false;
+      }
+    }
+    return true;
   }
 
   @override
@@ -142,6 +170,10 @@ class AcousticSpectrumTelemetry {
     Object.hashAll(audioSamples),
     Object.hashAll(chromaVector),
     _busDoubleHash(sampleRateHz),
+    _busDoubleHash(timbreAnalysis.fundamentalHz),
+    _busDoubleHash(timbreAnalysis.spectralCentroidHz),
+    _busDoubleHash(timbreAnalysis.totalHarmonicDistortionPercent),
+    timbreAnalysis.harmonics.length,
   );
 }
 
