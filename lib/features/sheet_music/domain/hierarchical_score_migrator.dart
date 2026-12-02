@@ -82,11 +82,13 @@ class HierarchicalScoreMigrator {
           .toList();
 
       if (keyChanges.isEmpty ||
-          keyChanges.last.fifths != measure.keySignatureFifths) {
+          keyChanges.last.fifths != measure.keySignatureFifths ||
+          keyChanges.last.mode != measure.keyMode) {
         keyChanges.add(
           theory.KeyChange(
             tick: absTick,
             fifths: measure.keySignatureFifths.clamp(-7, 7),
+            mode: measure.keyMode,
           ),
         );
       }
