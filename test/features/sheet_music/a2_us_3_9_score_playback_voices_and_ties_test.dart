@@ -10,17 +10,20 @@ void main() {
       expect(ScorePlaybackCoordinator.noteNameToMidi('B#3'), equals(60));
     });
 
-    test('2. PolyphonicVoicePool reuses voice for same pitch or allocates new', () {
-      final voicePool = PolyphonicVoicePool(maxPolyphony: 8);
+    test(
+      '2. PolyphonicVoicePool reuses voice for same pitch or allocates new',
+      () {
+        final voicePool = PolyphonicVoicePool(maxPolyphony: 8);
 
-      voicePool.noteOn(60, 0.8);
-      // Re-triggering same pitch reuses the active voice
-      voicePool.noteOn(60, 0.8);
+        voicePool.noteOn(60, 0.8);
+        // Re-triggering same pitch reuses the active voice
+        voicePool.noteOn(60, 0.8);
 
-      expect(voicePool.activeVoiceCount, equals(1));
+        expect(voicePool.activeVoiceCount, equals(1));
 
-      voicePool.noteOff(60);
-    });
+        voicePool.noteOff(60);
+      },
+    );
 
     test('3. Dynamic velocity mapping test', () {
       final notePp = HierarchicalNote.note(
