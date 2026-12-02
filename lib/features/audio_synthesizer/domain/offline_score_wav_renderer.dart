@@ -504,7 +504,10 @@ class OfflineScoreWavRenderer {
     int sampleRate,
     double a4Ref,
   ) {
-    final frequency = a4Ref * math.pow(2.0, (event.midiPitch - 69.0) / 12.0);
+    final frequency = PitchConverter.midiToFrequency(
+      event.midiPitch,
+      a4: (a4Ref > 0.0 && a4Ref.isFinite) ? a4Ref : 440.0,
+    );
     final startSample = (event.startSeconds * sampleRate).round();
     final noteTotalSamples = (event.durationSeconds * sampleRate).round();
     final endSample = math.min(buffer.length, startSample + noteTotalSamples);

@@ -1,5 +1,5 @@
-import 'dart:math' as math;
 import 'dart:typed_data';
+import '../../../../core/domain/theory/theory.dart';
 import '../../../../core/dsl/domain/i_synth_voice_pool_port.dart';
 import '../pcm_wav_synthesizer.dart';
 import 'adsr_envelope_generator.dart';
@@ -28,9 +28,9 @@ class PolyphonicVoicePool implements ISynthVoicePoolPort {
     double sustainLevel = 0.65,
     double releaseSeconds = 0.18,
     SynthWaveform defaultWaveform = SynthWaveform.triangle,
-  })  : _sampleRate = sampleRate,
-        _waveform = defaultWaveform,
-        _voices = [] {
+  }) : _sampleRate = sampleRate,
+       _waveform = defaultWaveform,
+       _voices = [] {
     for (int i = 0; i < maxPolyphony; i++) {
       final voice = PolyphonicSynthVoice(id: i, sampleRate: sampleRate);
       voice.envelope.attackSeconds = attackSeconds;
@@ -139,16 +139,17 @@ class PolyphonicVoicePool implements ISynthVoicePoolPort {
     int midiNote, {
     double referencePitchHz = 440.0,
   }) {
-    final safeRef = referencePitchHz > 0.0 ? referencePitchHz : 440.0;
-    return safeRef * math.pow(2.0, (midiNote - 69.0) / 12.0);
+    final safeRef = (referencePitchHz > 0.0 && referencePitchHz.isFinite)
+        ? referencePitchHz
+        : 440.0;
+    return PitchConverter.midiToFrequency(midiNote, a4: safeRef);
   }
 
   /// Alias compatible con [StemAudioSynthesizer.midiPitchToFrequency].
   static double midiPitchToFrequency(
     int midiPitch, {
     double referencePitchHz = 440.0,
-  }) =>
-      midiToFrequency(midiPitch, referencePitchHz: referencePitchHz);
+  }) => midiToFrequency(midiPitch, referencePitchHz: referencePitchHz);
 
   /// Activa una nota musical polifónica.
   /// Si no se especifica [frequency], se calcula automáticamente a partir de [noteNumber].
@@ -213,7 +214,8 @@ class PolyphonicVoicePool implements ISynthVoicePoolPort {
     PolyphonicSynthVoice? releaseCandidate;
     double lowestAmplitude = double.infinity;
     for (final voice in _voices) {
-      if (voice.stage == AdsrStage.release && voice.currentAmplitude < lowestAmplitude) {
+      if (voice.stage == AdsrStage.release &&
+          voice.currentAmplitude < lowestAmplitude) {
         lowestAmplitude = voice.currentAmplitude;
         releaseCandidate = voice;
       }
@@ -235,10 +237,7 @@ class PolyphonicVoicePool implements ISynthVoicePoolPort {
   }
 
   /// Renderiza un bloque de muestras monofónicas sumando todas las voces activas.
-  void renderMonoBlock({
-    required Float64List out,
-    required int numSamples,
-  }) {
+  void renderMonoBlock({required Float64List out, required int numSamples}) {
     for (int i = 0; i < numSamples; i++) {
       double sum = 0.0;
       for (int v = 0; v < _voices.length; v++) {

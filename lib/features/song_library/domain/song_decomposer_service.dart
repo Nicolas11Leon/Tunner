@@ -1,6 +1,7 @@
 import 'dart:isolate';
 import 'dart:math' as math;
 
+import '../../../core/domain/theory/theory.dart' hide TimeSignature;
 import '../../mixer/domain/mixer_track_entity.dart';
 import '../../sheet_music/domain/score_tree.dart';
 import '../../instrument/domain/instrument_profile_entity.dart';
@@ -26,9 +27,24 @@ class SongDecomposerService {
         difficulty: SongDifficulty.intermediate,
         defaultBpm: 68,
         tracks: const [
-          AudioTrack(id: "violins", title: "Violín Principal", instrumentIcon: "music_note", volume: 0.9),
-          AudioTrack(id: "continuo", title: "Bajo Continuo / Cello", instrumentIcon: "piano", volume: 0.75),
-          AudioTrack(id: "harpsichord", title: "Clave / Armonía", instrumentIcon: "piano", volume: 0.70),
+          AudioTrack(
+            id: "violins",
+            title: "Violín Principal",
+            instrumentIcon: "music_note",
+            volume: 0.9,
+          ),
+          AudioTrack(
+            id: "continuo",
+            title: "Bajo Continuo / Cello",
+            instrumentIcon: "piano",
+            volume: 0.75,
+          ),
+          AudioTrack(
+            id: "harpsichord",
+            title: "Clave / Armonía",
+            instrumentIcon: "piano",
+            volume: 0.70,
+          ),
         ],
         score: HierarchicalScore(
           title: "Canon en Re Mayor",
@@ -38,20 +54,52 @@ class SongDecomposerService {
               index: 0,
               timeSignature: TimeSignature.commonTime44,
               notes: [
-                HierarchicalNote.note(startTick: 0, durationTicks: 4, noteName: "Fa#5"), // Negra
-                HierarchicalNote.note(startTick: 4, durationTicks: 4, noteName: "Mi5"),  // Negra
-                HierarchicalNote.note(startTick: 8, durationTicks: 4, noteName: "Re5"),  // Negra
-                HierarchicalNote.note(startTick: 12, durationTicks: 4, noteName: "Do#5"),// Negra
+                HierarchicalNote.note(
+                  startTick: 0,
+                  durationTicks: 4,
+                  noteName: "Fa#5",
+                ), // Negra
+                HierarchicalNote.note(
+                  startTick: 4,
+                  durationTicks: 4,
+                  noteName: "Mi5",
+                ), // Negra
+                HierarchicalNote.note(
+                  startTick: 8,
+                  durationTicks: 4,
+                  noteName: "Re5",
+                ), // Negra
+                HierarchicalNote.note(
+                  startTick: 12,
+                  durationTicks: 4,
+                  noteName: "Do#5",
+                ), // Negra
               ],
             ),
             MeasureEntity(
               index: 1,
               timeSignature: TimeSignature.commonTime44,
               notes: [
-                HierarchicalNote.note(startTick: 0, durationTicks: 4, noteName: "Si4"),  // Negra
-                HierarchicalNote.note(startTick: 4, durationTicks: 4, noteName: "La4"),  // Negra
-                HierarchicalNote.note(startTick: 8, durationTicks: 4, noteName: "Si4"),  // Negra
-                HierarchicalNote.note(startTick: 12, durationTicks: 4, noteName: "Do#5"),// Negra
+                HierarchicalNote.note(
+                  startTick: 0,
+                  durationTicks: 4,
+                  noteName: "Si4",
+                ), // Negra
+                HierarchicalNote.note(
+                  startTick: 4,
+                  durationTicks: 4,
+                  noteName: "La4",
+                ), // Negra
+                HierarchicalNote.note(
+                  startTick: 8,
+                  durationTicks: 4,
+                  noteName: "Si4",
+                ), // Negra
+                HierarchicalNote.note(
+                  startTick: 12,
+                  durationTicks: 4,
+                  noteName: "Do#5",
+                ), // Negra
               ],
             ),
           ],
@@ -65,9 +113,24 @@ class SongDecomposerService {
         difficulty: SongDifficulty.intermediate,
         defaultBpm: 126,
         tracks: const [
-          AudioTrack(id: "melody", title: "Melodía Principal / Solista", instrumentIcon: "music_note", volume: 0.9),
-          AudioTrack(id: "left_hand", title: "Piano Mano Izquierda", instrumentIcon: "piano", volume: 0.8),
-          AudioTrack(id: "strings_pad", title: "Cuerdas de Acompañamiento", instrumentIcon: "piano", volume: 0.65),
+          AudioTrack(
+            id: "melody",
+            title: "Melodía Principal / Solista",
+            instrumentIcon: "music_note",
+            volume: 0.9,
+          ),
+          AudioTrack(
+            id: "left_hand",
+            title: "Piano Mano Izquierda",
+            instrumentIcon: "piano",
+            volume: 0.8,
+          ),
+          AudioTrack(
+            id: "strings_pad",
+            title: "Cuerdas de Acompañamiento",
+            instrumentIcon: "piano",
+            volume: 0.65,
+          ),
         ],
         score: HierarchicalScore(
           title: "Para Elisa (Für Elise)",
@@ -77,22 +140,61 @@ class SongDecomposerService {
               index: 0,
               timeSignature: TimeSignature.waltzTime34,
               notes: [
-                HierarchicalNote.note(startTick: 0, durationTicks: 2, noteName: "Mi5"),  // Corchea
-                HierarchicalNote.note(startTick: 2, durationTicks: 2, noteName: "Re#5"), // Corchea
-                HierarchicalNote.note(startTick: 4, durationTicks: 2, noteName: "Mi5"),  // Corchea
-                HierarchicalNote.note(startTick: 6, durationTicks: 2, noteName: "Re#5"), // Corchea
-                HierarchicalNote.note(startTick: 8, durationTicks: 2, noteName: "Mi5"),  // Corchea
-                HierarchicalNote.note(startTick: 10, durationTicks: 2, noteName: "Si4"), // Corchea
+                HierarchicalNote.note(
+                  startTick: 0,
+                  durationTicks: 2,
+                  noteName: "Mi5",
+                ), // Corchea
+                HierarchicalNote.note(
+                  startTick: 2,
+                  durationTicks: 2,
+                  noteName: "Re#5",
+                ), // Corchea
+                HierarchicalNote.note(
+                  startTick: 4,
+                  durationTicks: 2,
+                  noteName: "Mi5",
+                ), // Corchea
+                HierarchicalNote.note(
+                  startTick: 6,
+                  durationTicks: 2,
+                  noteName: "Re#5",
+                ), // Corchea
+                HierarchicalNote.note(
+                  startTick: 8,
+                  durationTicks: 2,
+                  noteName: "Mi5",
+                ), // Corchea
+                HierarchicalNote.note(
+                  startTick: 10,
+                  durationTicks: 2,
+                  noteName: "Si4",
+                ), // Corchea
               ],
             ),
             MeasureEntity(
               index: 1,
               timeSignature: TimeSignature.waltzTime34,
               notes: [
-                HierarchicalNote.note(startTick: 0, durationTicks: 2, noteName: "Re5"),  // Corchea
-                HierarchicalNote.note(startTick: 2, durationTicks: 2, noteName: "Do5"),  // Corchea
-                HierarchicalNote.note(startTick: 4, durationTicks: 4, noteName: "La4"),  // Negra
-                HierarchicalNote.rest(startTick: 8, durationTicks: 4),                   // Silencio negra
+                HierarchicalNote.note(
+                  startTick: 0,
+                  durationTicks: 2,
+                  noteName: "Re5",
+                ), // Corchea
+                HierarchicalNote.note(
+                  startTick: 2,
+                  durationTicks: 2,
+                  noteName: "Do5",
+                ), // Corchea
+                HierarchicalNote.note(
+                  startTick: 4,
+                  durationTicks: 4,
+                  noteName: "La4",
+                ), // Negra
+                HierarchicalNote.rest(
+                  startTick: 8,
+                  durationTicks: 4,
+                ), // Silencio negra
               ],
             ),
           ],
@@ -106,9 +208,24 @@ class SongDecomposerService {
         difficulty: SongDifficulty.beginner,
         defaultBpm: 112,
         tracks: const [
-          AudioTrack(id: "lead_vocal", title: "Voz Solista", instrumentIcon: "mic", volume: 0.85),
-          AudioTrack(id: "orchestra_brass", title: "Metales & Maderas", instrumentIcon: "music_note", volume: 0.75),
-          AudioTrack(id: "timpani_bass", title: "Bajo & Timbales", instrumentIcon: "piano", volume: 0.70),
+          AudioTrack(
+            id: "lead_vocal",
+            title: "Voz Solista",
+            instrumentIcon: "mic",
+            volume: 0.85,
+          ),
+          AudioTrack(
+            id: "orchestra_brass",
+            title: "Metales & Maderas",
+            instrumentIcon: "music_note",
+            volume: 0.75,
+          ),
+          AudioTrack(
+            id: "timpani_bass",
+            title: "Bajo & Timbales",
+            instrumentIcon: "piano",
+            volume: 0.70,
+          ),
         ],
         score: HierarchicalScore(
           title: "Himno a la Alegría",
@@ -118,20 +235,52 @@ class SongDecomposerService {
               index: 0,
               timeSignature: TimeSignature.commonTime44,
               notes: [
-                HierarchicalNote.note(startTick: 0, durationTicks: 4, noteName: "Si4"), // Negra
-                HierarchicalNote.note(startTick: 4, durationTicks: 4, noteName: "Si4"), // Negra
-                HierarchicalNote.note(startTick: 8, durationTicks: 4, noteName: "Do5"), // Negra
-                HierarchicalNote.note(startTick: 12, durationTicks: 4, noteName: "Re5"),// Negra
+                HierarchicalNote.note(
+                  startTick: 0,
+                  durationTicks: 4,
+                  noteName: "Si4",
+                ), // Negra
+                HierarchicalNote.note(
+                  startTick: 4,
+                  durationTicks: 4,
+                  noteName: "Si4",
+                ), // Negra
+                HierarchicalNote.note(
+                  startTick: 8,
+                  durationTicks: 4,
+                  noteName: "Do5",
+                ), // Negra
+                HierarchicalNote.note(
+                  startTick: 12,
+                  durationTicks: 4,
+                  noteName: "Re5",
+                ), // Negra
               ],
             ),
             MeasureEntity(
               index: 1,
               timeSignature: TimeSignature.commonTime44,
               notes: [
-                HierarchicalNote.note(startTick: 0, durationTicks: 4, noteName: "Re5"), // Negra
-                HierarchicalNote.note(startTick: 4, durationTicks: 4, noteName: "Do5"), // Negra
-                HierarchicalNote.note(startTick: 8, durationTicks: 4, noteName: "Si4"), // Negra
-                HierarchicalNote.note(startTick: 12, durationTicks: 4, noteName: "La4"),// Negra
+                HierarchicalNote.note(
+                  startTick: 0,
+                  durationTicks: 4,
+                  noteName: "Re5",
+                ), // Negra
+                HierarchicalNote.note(
+                  startTick: 4,
+                  durationTicks: 4,
+                  noteName: "Do5",
+                ), // Negra
+                HierarchicalNote.note(
+                  startTick: 8,
+                  durationTicks: 4,
+                  noteName: "Si4",
+                ), // Negra
+                HierarchicalNote.note(
+                  startTick: 12,
+                  durationTicks: 4,
+                  noteName: "La4",
+                ), // Negra
               ],
             ),
           ],
@@ -150,7 +299,8 @@ class SongDecomposerService {
         difficulty: SongDifficulty.beginner,
         bpm: 100,
         timeSignature: TimeSignature.commonTime44,
-        melodyNotation: "Do4:4 Do4:4 Sol4:4 Sol4:4 | La4:4 La4:4 Sol4:8 | Fa4:4 Fa4:4 Mi4:4 Mi4:4 | Re4:4 Re4:4 Do4:8",
+        melodyNotation:
+            "Do4:4 Do4:4 Sol4:4 Sol4:4 | La4:4 La4:4 Sol4:8 | Fa4:4 Fa4:4 Mi4:4 Mi4:4 | Re4:4 Re4:4 Do4:8",
       ),
       SongDecompositionTemplate(
         title: "Greensleeves (Fantasía Tradicional)",
@@ -159,7 +309,8 @@ class SongDecomposerService {
         difficulty: SongDifficulty.intermediate,
         bpm: 96,
         timeSignature: TimeSignature.waltzTime34,
-        melodyNotation: "La4:4 Do5:4 Re5:4 | Mi5:6 Fa5:2 Mi5:4 | Re5:4 Si4:4 Sol4:4 | Mi4:6 Fa#4:2 Sol#4:4",
+        melodyNotation:
+            "La4:4 Do5:4 Re5:4 | Mi5:6 Fa5:2 Mi5:4 | Re5:4 Si4:4 Sol4:4 | Mi4:6 Fa#4:2 Sol#4:4",
       ),
       SongDecompositionTemplate(
         title: "Minuet en Sol Mayor (BWV Anh. 114)",
@@ -168,7 +319,8 @@ class SongDecomposerService {
         difficulty: SongDifficulty.intermediate,
         bpm: 116,
         timeSignature: TimeSignature.waltzTime34,
-        melodyNotation: "Re5:4 Sol4:2 La4:2 Si4:2 Do5:2 | Re5:4 Sol4:4 Sol4:4 | Mi5:4 Do5:2 Re5:2 Mi5:2 Fa#5:2 | Sol5:4 Sol4:4 Sol4:4",
+        melodyNotation:
+            "Re5:4 Sol4:2 La4:2 Si4:2 Do5:2 | Re5:4 Sol4:4 Sol4:4 | Mi5:4 Do5:2 Re5:2 Mi5:2 Fa#5:2 | Sol5:4 Sol4:4 Sol4:4",
       ),
       SongDecompositionTemplate(
         title: "Escala Mayor Didáctica (Do Mayor)",
@@ -177,7 +329,8 @@ class SongDecomposerService {
         difficulty: SongDifficulty.beginner,
         bpm: 80,
         timeSignature: TimeSignature.commonTime44,
-        melodyNotation: "Do4:4 Re4:4 Mi4:4 Fa4:4 | Sol4:4 La4:4 Si4:4 Do5:4 | Do5:4 Si4:4 La4:4 Sol4:4 | Fa4:4 Mi4:4 Re4:4 Do4:4",
+        melodyNotation:
+            "Do4:4 Re4:4 Mi4:4 Fa4:4 | Sol4:4 La4:4 Si4:4 Do5:4 | Do5:4 Si4:4 La4:4 Sol4:4 | Fa4:4 Mi4:4 Re4:4 Do4:4",
       ),
       SongDecompositionTemplate(
         title: "Las Cuatro Estaciones: Otoño",
@@ -186,7 +339,8 @@ class SongDecomposerService {
         difficulty: SongDifficulty.intermediate,
         bpm: 108,
         timeSignature: TimeSignature.commonTime44,
-        melodyNotation: "Fa4:4 Fa4:2 Sol4:2 Fa4:4 Do5:4 | Fa4:4 Fa4:2 Sol4:2 Fa4:4 Do5:4 | Sib4:4 La4:4 Sol4:4 Fa4:4 | Do5:8 Fa4:8",
+        melodyNotation:
+            "Fa4:4 Fa4:2 Sol4:2 Fa4:4 Do5:4 | Fa4:4 Fa4:2 Sol4:2 Fa4:4 Do5:4 | Sib4:4 La4:4 Sol4:4 Fa4:4 | Do5:8 Fa4:8",
       ),
       SongDecompositionTemplate(
         title: "Riff Pentatónico y Blues (Guitarra & Bajo)",
@@ -195,7 +349,8 @@ class SongDecomposerService {
         difficulty: SongDifficulty.beginner,
         bpm: 110,
         timeSignature: TimeSignature.commonTime44,
-        melodyNotation: "Mi3:4 Sol3:4 La3:4 Si3:4 | Re4:4 Si3:4 La3:4 Sol3:4 | Mi3:8 Mi3:8",
+        melodyNotation:
+            "Mi3:4 Sol3:4 La3:4 Si3:4 | Re4:4 Si3:4 La3:4 Sol3:4 | Mi3:8 Mi3:8",
       ),
       SongDecompositionTemplate(
         title: "Fanfarria Clásica (Trompeta & Metales)",
@@ -204,7 +359,8 @@ class SongDecomposerService {
         difficulty: SongDifficulty.intermediate,
         bpm: 120,
         timeSignature: TimeSignature.commonTime44,
-        melodyNotation: "Do4:4 Mi4:4 Sol4:4 Do5:4 | Sol4:4 Mi4:4 Do4:8 | Do4:4 Sol4:4 Do5:8",
+        melodyNotation:
+            "Do4:4 Mi4:4 Sol4:4 Do5:4 | Sol4:4 Mi4:4 Do4:8 | Do4:4 Sol4:4 Do5:8",
       ),
       SongDecompositionTemplate(
         title: "Elegía Grave en Clave de Fa (Cello & Trombón)",
@@ -213,7 +369,8 @@ class SongDecomposerService {
         difficulty: SongDifficulty.intermediate,
         bpm: 76,
         timeSignature: TimeSignature.commonTime44,
-        melodyNotation: "Do3:4 Re3:4 Mi3:4 Fa3:4 | Sol3:6 Fa3:2 Mi3:4 Re3:4 | Do3:8 Sol2:8",
+        melodyNotation:
+            "Do3:4 Re3:4 Mi3:4 Fa3:4 | Sol3:6 Fa3:2 Mi3:4 Re3:4 | Do3:8 Sol2:8",
       ),
     ];
   }
@@ -221,7 +378,10 @@ class SongDecomposerService {
   /// Normaliza nombres de notas internacionales (C, D, E...) o solfeo (Do, Re, Mi...) a formato canónico.
   static String normalizeNoteName(String raw) {
     String clean = raw.trim();
-    if (clean.isEmpty || clean == "_" || clean.toLowerCase() == "r" || clean.toLowerCase() == "sil") {
+    if (clean.isEmpty ||
+        clean == "_" ||
+        clean.toLowerCase() == "r" ||
+        clean.toLowerCase() == "sil") {
       return "";
     }
 
@@ -281,7 +441,10 @@ class SongDecomposerService {
   /// - Sin duraciones (asume negras :4): "Do4 Re4 Mi4 Fa4"
   /// - Con barras de compás: "Do4 Re4 | Mi4 Fa4"
   /// - Silencios: "_:4" o "Sil:4" o "R:4"
-  static List<MeasureEntity> parseMelodyText(String input, TimeSignature timeSignature) {
+  static List<MeasureEntity> parseMelodyText(
+    String input,
+    TimeSignature timeSignature,
+  ) {
     final measures = <MeasureEntity>[];
     final ticksPerMeasure = timeSignature.totalTicks;
 
@@ -315,7 +478,10 @@ class SongDecomposerService {
 
     // Procesa tokens
     for (final block in rawMeasureBlocks) {
-      final tokens = block.trim().split(RegExp(r'\s+')).where((t) => t.isNotEmpty);
+      final tokens = block
+          .trim()
+          .split(RegExp(r'\s+'))
+          .where((t) => t.isNotEmpty);
 
       for (final token in tokens) {
         // Extraer nota y duración (ej: "Do4:4" o "Mi5:2")
@@ -390,24 +556,27 @@ class SongDecomposerService {
   }
 
   static String _transposeNoteBySemitones(String noteName, int semitones) {
-    final baseFreq = NoteEntity.frequencyForNote(noteName);
-    if (baseFreq <= 20.0) return noteName;
-    final targetFreq = baseFreq * math.pow(2.0, semitones / 12.0);
-    return NoteEntity.fromFrequency(targetFreq).name;
+    final parsed = PitchConverter.tryParse(noteName);
+    if (parsed == null) return noteName;
+    final targetMidi = parsed.midi + semitones;
+    if (targetMidi < SpelledPitch.minMidi ||
+        targetMidi > SpelledPitch.maxMidi) {
+      return noteName;
+    }
+    return PitchConverter.midiToSolfege(targetMidi);
   }
 
   static String _toBassRegister(String noteName) {
-    final baseFreq = NoteEntity.frequencyForNote(noteName);
-    if (baseFreq <= 20.0) return 'Do2';
-    int midi = NoteEntity.fromFrequency(baseFreq).midiNumber;
+    final parsed = PitchConverter.tryParse(noteName);
+    if (parsed == null) return 'Do2';
+    int midi = parsed.midi;
     while (midi > 47) {
       midi -= 12;
     }
     while (midi < 36) {
       midi += 12;
     }
-    final bassFreq = 440.0 * math.pow(2.0, (midi - 69) / 12.0);
-    return NoteEntity.fromFrequency(bassFreq).name;
+    return PitchConverter.midiToSolfege(midi);
   }
 
   /// Calcula los intervalos diatónicos (tercera y quinta en semitonos) de la tríada
@@ -423,7 +592,9 @@ class SongDecomposerService {
     const majorIntervals = <int>[0, 2, 4, 5, 7, 9, 11];
     const minorIntervals = <int>[0, 2, 3, 5, 7, 8, 10];
     final scaleOffsets = isMinorMode ? minorIntervals : majorIntervals;
-    final scalePcs = scaleOffsets.map((offset) => (tonicPc + offset) % 12).toList();
+    final scalePcs = scaleOffsets
+        .map((offset) => (tonicPc + offset) % 12)
+        .toList();
 
     final rootPc = ((rootMidi % 12) + 12) % 12;
     final degreeIdx = scalePcs.indexOf(rootPc);
@@ -482,18 +653,29 @@ class SongDecomposerService {
     bool isMinorMode = false,
   }) {
     return leadMeasures.map((m) {
-      final firstPitched = m.notes.where((n) => !n.isRest && n.noteName.isNotEmpty && n.noteName != '--').toList();
+      final firstPitched = m.notes
+          .where(
+            (n) => !n.isRest && n.noteName.isNotEmpty && n.noteName != '--',
+          )
+          .toList();
       if (firstPitched.isEmpty) {
         return MeasureEntity(
           index: m.index,
           timeSignature: m.timeSignature,
           keySignatureFifths: m.keySignatureFifths,
-          notes: [HierarchicalNote.rest(startTick: 0, durationTicks: m.timeSignature.totalTicks)],
+          notes: [
+            HierarchicalNote.rest(
+              startTick: 0,
+              durationTicks: m.timeSignature.totalTicks,
+            ),
+          ],
         );
       }
       final rootNote = firstPitched.first.noteName;
       final rootFreq = NoteEntity.frequencyForNote(rootNote);
-      final rootMidi = rootFreq > 20.0 ? NoteEntity.fromFrequency(rootFreq).midiNumber : 60;
+      final rootMidi = rootFreq > 20.0
+          ? NoteEntity.fromFrequency(rootFreq).midiNumber
+          : 60;
       final (thirdSemitones, fifthSemitones) = _resolveDiatonicTriadIntervals(
         rootMidi: rootMidi,
         keySignatureFifths: m.keySignatureFifths,
@@ -507,22 +689,45 @@ class SongDecomposerService {
         timeSignature: m.timeSignature,
         keySignatureFifths: m.keySignatureFifths,
         notes: [
-          HierarchicalNote.note(startTick: 0, durationTicks: totalTicks, noteName: rootNote),
-          HierarchicalNote.note(startTick: 0, durationTicks: totalTicks, noteName: thirdNote),
-          HierarchicalNote.note(startTick: 0, durationTicks: totalTicks, noteName: fifthNote),
+          HierarchicalNote.note(
+            startTick: 0,
+            durationTicks: totalTicks,
+            noteName: rootNote,
+          ),
+          HierarchicalNote.note(
+            startTick: 0,
+            durationTicks: totalTicks,
+            noteName: thirdNote,
+          ),
+          HierarchicalNote.note(
+            startTick: 0,
+            durationTicks: totalTicks,
+            noteName: fifthNote,
+          ),
         ],
       );
     }).toList();
   }
 
-  static List<MeasureEntity> _buildBassMeasures(List<MeasureEntity> leadMeasures) {
+  static List<MeasureEntity> _buildBassMeasures(
+    List<MeasureEntity> leadMeasures,
+  ) {
     return leadMeasures.map((m) {
-      final firstPitched = m.notes.where((n) => !n.isRest && n.noteName.isNotEmpty && n.noteName != '--').toList();
+      final firstPitched = m.notes
+          .where(
+            (n) => !n.isRest && n.noteName.isNotEmpty && n.noteName != '--',
+          )
+          .toList();
       if (firstPitched.isEmpty) {
         return MeasureEntity(
           index: m.index,
           timeSignature: m.timeSignature,
-          notes: [HierarchicalNote.rest(startTick: 0, durationTicks: m.timeSignature.totalTicks)],
+          notes: [
+            HierarchicalNote.rest(
+              startTick: 0,
+              durationTicks: m.timeSignature.totalTicks,
+            ),
+          ],
         );
       }
       final bassRoot = _toBassRegister(firstPitched.first.noteName);
@@ -531,16 +736,25 @@ class SongDecomposerService {
         index: m.index,
         timeSignature: m.timeSignature,
         notes: [
-          HierarchicalNote.note(startTick: 0, durationTicks: totalTicks, noteName: bassRoot),
+          HierarchicalNote.note(
+            startTick: 0,
+            durationTicks: totalTicks,
+            noteName: bassRoot,
+          ),
         ],
       );
     }).toList();
   }
 
-  static List<MeasureEntity> _buildRhythmMeasures(List<MeasureEntity> leadMeasures) {
+  static List<MeasureEntity> _buildRhythmMeasures(
+    List<MeasureEntity> leadMeasures,
+  ) {
     return leadMeasures.map((m) {
       final totalTicks = m.timeSignature.totalTicks;
-      final beatTicks = (16 ~/ m.timeSignature.denominator).clamp(1, totalTicks);
+      final beatTicks = (16 ~/ m.timeSignature.denominator).clamp(
+        1,
+        totalTicks,
+      );
       final pulseNotes = <HierarchicalNote>[];
       for (int tick = 0; tick < totalTicks; tick += beatTicks) {
         final dur = math.min(beatTicks, totalTicks - tick);
@@ -575,18 +789,23 @@ class SongDecomposerService {
     bool? isMinorMode,
   }) {
     final safeBpm = bpm.clamp(20, 300);
-    final safeTitle = title.trim().isEmpty ? "Obra Personalizada" : title.trim();
-    final resolvedMinorMode = isMinorMode ?? _inferMinorMode(safeTitle, measures);
+    final safeTitle = title.trim().isEmpty
+        ? "Obra Personalizada"
+        : title.trim();
+    final resolvedMinorMode =
+        isMinorMode ?? _inferMinorMode(safeTitle, measures);
     final stems = <AudioTrack>[];
     final stemScores = <String, HierarchicalScore>{};
 
     if (includeLead) {
-      stems.add(const AudioTrack(
-        id: "lead_stem",
-        title: "Pista Melódica Solista",
-        instrumentIcon: "music_note",
-        volume: 0.90,
-      ));
+      stems.add(
+        const AudioTrack(
+          id: "lead_stem",
+          title: "Pista Melódica Solista",
+          instrumentIcon: "music_note",
+          volume: 0.90,
+        ),
+      );
       stemScores["lead_stem"] = HierarchicalScore(
         title: "$safeTitle (Melodia)",
         baseBpm: safeBpm,
@@ -594,25 +813,32 @@ class SongDecomposerService {
       );
     }
     if (includePiano) {
-      stems.add(const AudioTrack(
-        id: "harmony_stem",
-        title: "Acompañamiento Armónico (Piano)",
-        instrumentIcon: "piano",
-        volume: 0.75,
-      ));
+      stems.add(
+        const AudioTrack(
+          id: "harmony_stem",
+          title: "Acompañamiento Armónico (Piano)",
+          instrumentIcon: "piano",
+          volume: 0.75,
+        ),
+      );
       stemScores["harmony_stem"] = HierarchicalScore(
         title: "$safeTitle (Armonia)",
         baseBpm: safeBpm,
-        measures: _buildHarmonyMeasures(measures, isMinorMode: resolvedMinorMode),
+        measures: _buildHarmonyMeasures(
+          measures,
+          isMinorMode: resolvedMinorMode,
+        ),
       );
     }
     if (includeBass) {
-      stems.add(const AudioTrack(
-        id: "bass_stem",
-        title: "Línea de Bajo / Cello",
-        instrumentIcon: "music_note",
-        volume: 0.70,
-      ));
+      stems.add(
+        const AudioTrack(
+          id: "bass_stem",
+          title: "Línea de Bajo / Cello",
+          instrumentIcon: "music_note",
+          volume: 0.70,
+        ),
+      );
       stemScores["bass_stem"] = HierarchicalScore(
         title: "$safeTitle (Bajo)",
         baseBpm: safeBpm,
@@ -620,12 +846,14 @@ class SongDecomposerService {
       );
     }
     if (includeRhythm) {
-      stems.add(const AudioTrack(
-        id: "rhythm_stem",
-        title: "Capa Rítmica & Percusión",
-        instrumentIcon: "music_note",
-        volume: 0.80,
-      ));
+      stems.add(
+        const AudioTrack(
+          id: "rhythm_stem",
+          title: "Capa Rítmica & Percusión",
+          instrumentIcon: "music_note",
+          volume: 0.80,
+        ),
+      );
       stemScores["rhythm_stem"] = HierarchicalScore(
         title: "$safeTitle (Ritmo)",
         baseBpm: safeBpm,
@@ -633,10 +861,24 @@ class SongDecomposerService {
       );
     }
 
-    final finalStems = customTracks ?? (stems.isNotEmpty ? stems : [
-      const AudioTrack(id: "user_lead", title: "Melodía Principal", instrumentIcon: "music_note", volume: 0.9),
-      const AudioTrack(id: "user_piano", title: "Acompañamiento", instrumentIcon: "piano", volume: 0.75),
-    ]);
+    final finalStems =
+        customTracks ??
+        (stems.isNotEmpty
+            ? stems
+            : [
+                const AudioTrack(
+                  id: "user_lead",
+                  title: "Melodía Principal",
+                  instrumentIcon: "music_note",
+                  volume: 0.9,
+                ),
+                const AudioTrack(
+                  id: "user_piano",
+                  title: "Acompañamiento",
+                  instrumentIcon: "piano",
+                  volume: 0.75,
+                ),
+              ]);
 
     return SongPackage(
       id: "custom_${DateTime.now().millisecondsSinceEpoch}",
@@ -664,7 +906,10 @@ class SongDecomposerService {
   ) {
     // 1. Adaptar títulos de pistas solistas
     final adaptedTracks = package.tracks.map((track) {
-      if (track.id == 'melody' || track.id == 'violins' || track.id == 'lead_vocal' || track.id == 'lead_stem') {
+      if (track.id == 'melody' ||
+          track.id == 'violins' ||
+          track.id == 'lead_vocal' ||
+          track.id == 'lead_stem') {
         return AudioTrack(
           id: track.id,
           title: "Melodía de ${instrument.name}",
@@ -681,7 +926,8 @@ class SongDecomposerService {
     // 3. Preservar stemScores (adaptando los stems melódicos solistas a la tesitura objetivo)
     final adaptedStemScores = <String, HierarchicalScore>{};
     package.stemScores.forEach((stemId, stemScore) {
-      final isLeadStem = stemId == 'melody' ||
+      final isLeadStem =
+          stemId == 'melody' ||
           stemId == 'violins' ||
           stemId == 'lead_vocal' ||
           stemId == 'lead_stem';
@@ -719,7 +965,10 @@ class SongDecomposerService {
         final parsedMidi = adapter.noteNameToMidi(note.noteName);
         if (parsedMidi == null) return note;
 
-        final shiftedMidi = adapter.shiftMidiToInstrumentRange(parsedMidi, instrument);
+        final shiftedMidi = adapter.shiftMidiToInstrumentRange(
+          parsedMidi,
+          instrument,
+        );
         final shiftedNoteName = adapter.midiToNoteName(shiftedMidi);
 
         return note.copyWith(noteName: shiftedNoteName);
@@ -776,7 +1025,8 @@ class DefaultSongDecomposerService implements ISongDecomposerService {
   const DefaultSongDecomposerService();
 
   @override
-  List<SongPackage> getCuratedLibrary() => SongDecomposerService.getCuratedLibrary();
+  List<SongPackage> getCuratedLibrary() =>
+      SongDecomposerService.getCuratedLibrary();
 
   @override
   List<SongDecompositionTemplate> getDecompositionTemplates() =>
@@ -794,24 +1044,22 @@ class DefaultSongDecomposerService implements ISongDecomposerService {
     bool includePiano = true,
     bool includeBass = true,
     bool includeRhythm = true,
-  }) =>
-      SongDecomposerService.decomposeCustomScore(
-        title: title,
-        composer: composer,
-        bpm: bpm,
-        timeSignature: timeSignature,
-        measures: measures,
-        customTracks: customTracks,
-        includeLead: includeLead,
-        includePiano: includePiano,
-        includeBass: includeBass,
-        includeRhythm: includeRhythm,
-      );
+  }) => SongDecomposerService.decomposeCustomScore(
+    title: title,
+    composer: composer,
+    bpm: bpm,
+    timeSignature: timeSignature,
+    measures: measures,
+    customTracks: customTracks,
+    includeLead: includeLead,
+    includePiano: includePiano,
+    includeBass: includeBass,
+    includeRhythm: includeRhythm,
+  );
 
   @override
   SongPackage adaptSongPackageToInstrument(
     SongPackage package,
     InstrumentProfileEntity instrument,
-  ) =>
-      SongDecomposerService.adaptSongPackageToInstrument(package, instrument);
+  ) => SongDecomposerService.adaptSongPackageToInstrument(package, instrument);
 }

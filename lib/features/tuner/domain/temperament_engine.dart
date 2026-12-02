@@ -1,14 +1,17 @@
-import 'dart:math' as math;
+import '../../../core/domain/theory/theory.dart';
 
 /// Entidad inmutable que modela un sistema de temperamento musical.
-class MusicalTemperament {
+class MusicalTemperament implements PitchTemperament {
+  @override
   final String id;
+  @override
   final String name;
   final String historicalEra;
   final String description;
 
   /// Lista de 12 desviaciones en cents relativas al Temperamento Igual (12-EDO),
   /// ordenadas cromáticamente a partir de la tónica (índice 0 a 11).
+  @override
   final List<double> centsOffsets;
 
   const MusicalTemperament({
@@ -367,31 +370,14 @@ class TemperamentEngine {
     int rootKey = 0,
     bool anchorA4 = defaultAnchorA4,
   }) {
-    // 1. Frecuencia base en Temperamento Igual 12-EDO:
-    // f_equal = a4Ref * 2^((midiNumber - 69) / 12)
-    final equalFrequency = a4Ref * math.pow(2.0, (midiNumber - 69) / 12.0);
-
-    // 2. Desviación en cents en función de la tónica:
-    final noteIndex = midiNumber % 12;
-    var centsOffset = getCentsOffset(
-      noteIndex: noteIndex,
+    final safeRef = (a4Ref > 0.0 && a4Ref.isFinite) ? a4Ref : 440.0;
+    return PitchConverter.midiToFrequency(
+      midiNumber,
+      a4: safeRef,
       temperament: temperament,
       rootKey: rootKey,
+      anchorA4: anchorA4,
     );
-
-    // Si anchorA4 está activo, se calibra la escala completa para que A4 (grado 9)
-    // coincida exactamente con a4Ref (0 cents de desviación en A4):
-    if (anchorA4) {
-      final a4Offset = getCentsOffset(
-        noteIndex: 9,
-        temperament: temperament,
-        rootKey: rootKey,
-      );
-      centsOffset -= a4Offset;
-    }
-
-    // 3. Modulación por factor cents: f_target = f_equal * 2^(centsOffset / 1200)
-    return equalFrequency * math.pow(2.0, centsOffset / 1200.0);
   }
 
   /// Calcula la desviación en cents de una frecuencia acústica detectada contra
@@ -402,7 +388,12 @@ class TemperamentEngine {
     required double detectedFrequency,
     required double targetFrequency,
   }) {
-    if (detectedFrequency <= 0 || targetFrequency <= 0) return 0.0;
-    return 1200.0 * (math.log(detectedFrequency / targetFrequency) / math.ln2);
+    if (detectedFrequency <= 0 ||
+        targetFrequency <= 0 ||
+        !detectedFrequency.isFinite ||
+        !targetFrequency.isFinite) {
+      return 0.0;
+    }
+    return PitchConverter.centsBetween(detectedFrequency, targetFrequency);
   }
 }

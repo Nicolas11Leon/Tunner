@@ -52,8 +52,10 @@ class StemAudioSynthesizer {
     int midiPitch, {
     double referencePitchHz = 440.0,
   }) {
-    final safeRef = referencePitchHz > 0.0 ? referencePitchHz : 440.0;
-    return safeRef * math.pow(2.0, (midiPitch - 69) / 12.0);
+    final safeRef = (referencePitchHz > 0.0 && referencePitchHz.isFinite)
+        ? referencePitchHz
+        : 440.0;
+    return PitchConverter.midiToFrequency(midiPitch, a4: safeRef);
   }
 
   /// Sintetiza el stem de la melodía de la partitura como arreglo PCM Float64.

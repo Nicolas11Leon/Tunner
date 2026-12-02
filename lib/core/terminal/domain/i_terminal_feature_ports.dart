@@ -1,4 +1,5 @@
 import 'dart:typed_data';
+import '../../domain/theory/theory.dart';
 
 /// Puerto de dominio puro para controlar el reproductor de partituras desde el terminal sin acoplar a `features/`.
 abstract class ITerminalScorePort {
@@ -123,30 +124,9 @@ abstract class ITerminalVocalPedagogyPort {
   });
 }
 
-/// Conversor puro de nombre de nota musical (ej. Do4, C4, Fa#4) a número MIDI [0..127].
+/// Conversor puro de nombre de nota musical (ej. Do4, C4, Fa#4) a numero MIDI [0..127]
+/// delegando en el conversor canonico [PitchConverter].
+/// Retorna `-1` si la cadena es vacia, silencio (`--`) o invalida.
 int terminalNoteNameToMidi(String noteName) {
-  if (noteName.isEmpty || noteName == '--') return -1;
-  final clean = noteName.trim();
-  final octaveMatch = RegExp(r'[-+]?[0-9]+').firstMatch(clean);
-  final octave = octaveMatch != null ? int.tryParse(octaveMatch.group(0)!) ?? 4 : 4;
-  final nameWithoutOctave = clean.replaceAll(RegExp(r'[-+]?[0-9]+'), '').trim().toLowerCase();
-
-  const Map<String, int> semitones = {
-    'do': 0, 'c': 0,
-    'do#': 1, 'reb': 1, 'c#': 1, 'db': 1,
-    're': 2, 'd': 2,
-    're#': 3, 'mib': 3, 'd#': 3, 'eb': 3,
-    'mi': 4, 'e': 4,
-    'fa': 5, 'f': 5,
-    'fa#': 6, 'solb': 6, 'f#': 6, 'gb': 6,
-    'sol': 7, 'g': 7,
-    'sol#': 8, 'lab': 8, 'g#': 8, 'ab': 8,
-    'la': 9, 'a': 9,
-    'la#': 10, 'sib': 10, 'a#': 10, 'bb': 10,
-    'si': 11, 'b': 11,
-  };
-
-  final semitone = semitones[nameWithoutOctave];
-  if (semitone == null) return -1;
-  return (((octave + 1) * 12) + semitone).clamp(0, 127);
+  return PitchConverter.tryNoteNameToMidi(noteName) ?? -1;
 }

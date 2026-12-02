@@ -334,21 +334,6 @@ class VocalScoreConverter {
         .map((i) => (rootKey + i) % 12)
         .toSet();
 
-    final notes = const [
-      "Do",
-      "Do#",
-      "Re",
-      "Re#",
-      "Mi",
-      "Fa",
-      "Fa#",
-      "Sol",
-      "Sol#",
-      "La",
-      "La#",
-      "Si",
-    ];
-
     final updatedMeasures = <MeasureEntity>[];
 
     for (final measure in package.score.measures) {
@@ -392,11 +377,12 @@ class VocalScoreConverter {
         final normalizedDelta = semitoneDelta > 6
             ? semitoneDelta - 12
             : (semitoneDelta < -6 ? semitoneDelta + 12 : semitoneDelta);
-        final newMidi = entity.midiNumber + normalizedDelta;
+        final newMidi = (entity.midiNumber + normalizedDelta).clamp(
+          theory.SpelledPitch.minMidi,
+          theory.SpelledPitch.maxMidi,
+        );
 
-        final newNoteName = notes[newMidi % 12];
-        final newOctave = (newMidi / 12).floor() - 1;
-        final newFullNoteName = '$newNoteName$newOctave';
+        final newFullNoteName = theory.PitchConverter.midiToSolfege(newMidi);
 
         updatedNotes.add(
           HierarchicalNote.note(

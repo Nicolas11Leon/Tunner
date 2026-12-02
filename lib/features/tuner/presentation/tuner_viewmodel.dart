@@ -1702,7 +1702,10 @@ class TunerViewModel extends ChangeNotifier
 
   /// Dispara un tono de referencia para un número de nota MIDI.
   Future<void> playMidiNoteTone(int midiNote) async {
-    final freqHz = _referencePitch * math.pow(2.0, (midiNote - 69) / 12.0);
+    final freqHz = theory.PitchConverter.midiToFrequency(
+      midiNote,
+      a4: _referencePitch,
+    );
     await _audioSynthesizer.startDiapasonTone(freqHz);
   }
 

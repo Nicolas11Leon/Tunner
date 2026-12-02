@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:math' as math;
 import '../../../core/domain/theory/theory.dart';
 import '../../audio_synthesizer/domain/polyphonic/polyphonic_voice_pool.dart';
-import '../../tuner/domain/note_entity.dart';
 import 'score_tree.dart';
 
 /// Coordinador de reproducción y audición acústica entre el árbol jerárquico de partitura
@@ -121,29 +120,11 @@ class ScorePlaybackCoordinator {
     return math.max(minUs, rawUs);
   }
 
-  /// Convierte un nombre de nota musical (en notación silábica o sajona con octava)
-  /// a su número de nota MIDI estándar (0 a 127).
-  ///
-  /// Ejemplos: "Do4" -> 60, "C4" -> 60, "La4" -> 69, "A4" -> 69, "Fa#5" -> 78, "Mib3" -> 51, "B4" -> 71, "Sib4" -> 70.
+  /// Convierte un nombre de nota musical al numero MIDI estandar (0..127)
+  /// delegando en el conversor canonico [PitchConverter].
+  /// Retorna `-1` si la cadena es vacia, representa silencio (`--`) o es invalida.
   static int noteNameToMidi(String noteName) {
-    if (noteName.isEmpty || noteName == '--') return -1;
-
-    final clean = noteName.trim();
-    // Extraer octava
-    final octaveMatch = RegExp(r'[-+]?[0-9]+').firstMatch(clean);
-    final octave = octaveMatch != null
-        ? int.tryParse(octaveMatch.group(0)!) ?? 4
-        : 4;
-
-    // Extraer nombre de la nota sin octava
-    final nameWithoutOctave = clean
-        .replaceAll(RegExp(r'[-+]?[0-9]+'), '')
-        .trim();
-    final semitone = NoteEntity.parseNoteIndex(nameWithoutOctave);
-    if (semitone == null) return -1;
-
-    final midi = ((octave + 1) * 12) + semitone;
-    return midi.clamp(0, 127);
+    return PitchConverter.tryNoteNameToMidi(noteName) ?? -1;
   }
 
   /// Dispara una nota táctil individual para audición inmediata (*Tap-to-Listen*).

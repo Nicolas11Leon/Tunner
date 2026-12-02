@@ -393,24 +393,9 @@ class MidiScoreParser implements IScoreParserService {
   }
 
   static String _midiPitchToNoteName(int pitch) {
-    const noteNames = [
-      "Do",
-      "Do#",
-      "Re",
-      "Re#",
-      "Mi",
-      "Fa",
-      "Fa#",
-      "Sol",
-      "Sol#",
-      "La",
-      "La#",
-      "Si",
-    ];
-    final safePitch = pitch.clamp(0, 127);
-    final name = noteNames[safePitch % 12];
-    final octave = ((safePitch / 12).floor() - 1).clamp(0, 8);
-    return "$name$octave";
+    return theory.PitchConverter.midiToSolfege(
+      pitch.clamp(theory.SpelledPitch.minMidi, theory.SpelledPitch.maxMidi),
+    );
   }
 }
 

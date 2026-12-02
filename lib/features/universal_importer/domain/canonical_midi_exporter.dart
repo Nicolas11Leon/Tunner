@@ -3,7 +3,6 @@ import 'dart:typed_data';
 import '../../../core/domain/theory/theory.dart' as theory;
 import '../../sheet_music/domain/score_tree.dart';
 import '../../song_library/domain/song_package_entity.dart';
-import 'canonical_pitch_notation_codec.dart';
 
 /// Evento interno para la secuenciación de bytes MIDI.
 class _MidiEvent {
@@ -468,8 +467,8 @@ class CanonicalMidiExporter {
   }
 
   /// Convierte un nombre de nota musical (ej: "Do4", "Fa#5", "A4", "Bb3")
-  /// a número de nota MIDI estándar [0..127]. Do4 / C4 = 60, La4 / A4 = 69.
+  /// a numero de nota MIDI estandar [0..127] mediante [theory.PitchConverter].
   static int noteNameToMidiPitch(String rawName) {
-    return CanonicalPitchNotationCodec.parseOrDefault(rawName).midiNumber;
+    return theory.PitchConverter.noteNameToMidi(rawName);
   }
 }

@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import '../../../core/audio/domain/radix2_fft_engine.dart';
+import '../../../core/domain/theory/theory.dart';
 import 'chord_entity.dart';
 import 'chroma_vector_calculator.dart';
 import 'polyphonic_chord_recognizer.dart';
@@ -179,7 +180,6 @@ class PolyphonicMultiToneDetector {
 
     // Ponderaciones decrecientes para los primeros 5 armonicos (1f0, 2f0, 3f0, 4f0, 5f0)
     const harmonicWeights = [1.0, 0.65, 0.40, 0.25, 0.15];
-    final double invLn2 = 1.0 / math.ln2;
 
     double maxInitialSalience = 0.0;
 
@@ -192,14 +192,17 @@ class PolyphonicMultiToneDetector {
         if (cur < 0.008) continue;
 
         double salience = 0.0;
-        final double baseFreq = a4Ref * math.pow(2.0, (candidate - 69) / 12.0);
+        final double baseFreq = PitchConverter.midiToFrequency(
+          candidate,
+          a4: a4Ref,
+        );
 
         for (int h = 1; h <= 5; h++) {
           final double harmonicFreq = baseFreq * h;
           if (harmonicFreq >= sampleRate / 2.0) break;
 
           final double harmonicMidiExact =
-              69.0 + 12.0 * (math.log(harmonicFreq / a4Ref) * invLn2);
+              PitchConverter.frequencyToContinuousMidi(harmonicFreq, a4: a4Ref);
           final int harmonicMidi = harmonicMidiExact.round();
           if (harmonicMidi <= 127) {
             salience += _remainingMags[harmonicMidi] * harmonicWeights[h - 1];
@@ -224,7 +227,10 @@ class PolyphonicMultiToneDetector {
       }
 
       // Voz confirmada: derivar propiedades acusticas usando la frecuencia interpolada de la FFT
-      final double nominalFreq = a4Ref * math.pow(2.0, (bestMidi - 69) / 12.0);
+      final double nominalFreq = PitchConverter.midiToFrequency(
+        bestMidi,
+        a4: a4Ref,
+      );
       final int pitchClass = bestMidi % 12;
       final int octave = (bestMidi ~/ 12) - 1;
 
@@ -232,11 +238,10 @@ class PolyphonicMultiToneDetector {
       final double exactFreq = interpolatedFreq > 0.0
           ? interpolatedFreq
           : nominalFreq;
-      final double centsDev =
-          (1200.0 * math.log(exactFreq / nominalFreq) * invLn2).clamp(
-            -50.0,
-            50.0,
-          );
+      final double centsDev = PitchConverter.centsBetween(
+        exactFreq,
+        nominalFreq,
+      ).clamp(-50.0, 50.0);
 
       final double normalizedSalience = maxInitialSalience > 0
           ? (highestSalience / maxInitialSalience).clamp(0.0, 1.0)
@@ -263,7 +268,7 @@ class PolyphonicMultiToneDetector {
       for (int h = 1; h <= 5; h++) {
         final double harmonicFreq = baseFreq * h;
         final double harmonicMidiExact =
-            69.0 + 12.0 * (math.log(harmonicFreq / a4Ref) * invLn2);
+            PitchConverter.frequencyToContinuousMidi(harmonicFreq, a4: a4Ref);
         final int harmonicMidi = harmonicMidiExact.round();
         if (harmonicMidi <= 127) {
           final double subtractionAmount =
