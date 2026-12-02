@@ -5,6 +5,7 @@ import '../../../core/domain/theory/theory.dart' hide TimeSignature;
 import '../../../core/theme/tunner_theme.dart';
 import '../../instrument/domain/instrument_profile_entity.dart';
 import '../domain/score_tree.dart';
+import 'smufl/bravura_font_loader.dart';
 import 'smufl/smufl_glyph_path_engine.dart';
 
 /// Alias retrocompatible para la paleta cromática del pentagrama.
@@ -169,6 +170,9 @@ class RealSheetMusicPainter extends CustomPainter {
       enableSemanticNoteColoring,
       loopStartMeasure,
       loopEndMeasure,
+      _smuflEngine.fontFamily,
+      BravuraFontLoader.fontLoadEpoch,
+      SmuflMetadataRegistry.isLoadedFromAsset,
     );
   }
 
@@ -484,9 +488,23 @@ class RealSheetMusicPainter extends CustomPainter {
   }
 
   void _paintStaticScore(Canvas canvas, Size size) {
+    final engraving = _smuflEngine.engravingDefaults;
+    final double staffSpacing = _computeStaffSpacing(size);
+    final double staffLineThickness = math.max(
+      1.0,
+      staffSpacing * engraving.staffLineThickness,
+    );
+    final double thinBarlineThickness = math.max(
+      1.0,
+      staffSpacing * engraving.thinBarlineThickness,
+    );
+    final double thickBarlineThickness = math.max(
+      2.5,
+      staffSpacing * engraving.thickBarlineThickness,
+    );
     final linePaint = Paint()
       ..color = palette.staffLinesColor
-      ..strokeWidth = 2.0;
+      ..strokeWidth = staffLineThickness;
 
     final double leftMargin = _computeLeftMargin();
     final double rightMargin = 20.0;
@@ -496,7 +514,6 @@ class RealSheetMusicPainter extends CustomPainter {
     );
     final int totalMeasureTicks = math.max(1, timeSignature.totalTicks);
     final double stepWidth = playAreaWidth / totalMeasureTicks;
-    final double staffSpacing = _computeStaffSpacing(size);
     final double centerY = size.height / 2;
 
     double baseLine1Y = centerY + (staffSpacing * 2);
@@ -527,20 +544,26 @@ class RealSheetMusicPainter extends CustomPainter {
     final double barX = size.width - rightMargin;
     if (measureIndex == totalMeasures - 1) {
       canvas.drawLine(
-        Offset(barX - 6, topStaffY),
-        Offset(barX - 6, baseLine1Y),
-        linePaint..strokeWidth = 2.0,
+        Offset(
+          barX - (staffSpacing * engraving.thinThickBarlineSeparation * 1.1),
+          topStaffY,
+        ),
+        Offset(
+          barX - (staffSpacing * engraving.thinThickBarlineSeparation * 1.1),
+          baseLine1Y,
+        ),
+        linePaint..strokeWidth = thinBarlineThickness,
       );
       canvas.drawLine(
         Offset(barX, topStaffY),
         Offset(barX, baseLine1Y),
-        linePaint..strokeWidth = 5.0,
+        linePaint..strokeWidth = thickBarlineThickness,
       );
     } else {
       canvas.drawLine(
         Offset(barX, topStaffY),
         Offset(barX, baseLine1Y),
-        linePaint..strokeWidth = 3.0,
+        linePaint..strokeWidth = thinBarlineThickness,
       );
     }
 
@@ -584,15 +607,7 @@ class RealSheetMusicPainter extends CustomPainter {
         anchorLine2: Offset(28, line2Y),
         staffSpace: staffSpacing,
         color: palette.musicalSymbolsColor,
-      );
-      _drawUnicodeText(
-        canvas,
-        "8va",
-        28,
-        line2Y - (staffSpacing * 2.2),
-        11,
-        palette.musicalSymbolsColor,
-        weight: FontWeight.w700,
+        is8va: true,
       );
     } else {
       final line2Y = baseLine1Y - (1 * staffSpacing);
@@ -626,7 +641,7 @@ class RealSheetMusicPainter extends CustomPainter {
       }
 
       for (int i = 0; i < count; i++) {
-        final double accX = 38.0 + (i * 7.5);
+        final double accX = 42.0 + (i * 7.5);
         final double accY = baseLine1Y - (steps[i] * (staffSpacing / 2.0));
         _smuflEngine.drawAccidental(
           canvas,
@@ -638,24 +653,20 @@ class RealSheetMusicPainter extends CustomPainter {
       }
     }
 
-    final double timeSigX = 52.0 + (keySignatureFifths.abs().clamp(0, 7) * 7.5);
-    _drawUnicodeText(
+    final double timeSigX = 56.0 + (keySignatureFifths.abs().clamp(0, 7) * 7.5);
+    _smuflEngine.drawTimeSignatureNumber(
       canvas,
-      "${timeSignature.numerator}",
-      timeSigX,
-      centerY - (staffSpacing * 0.8),
-      22,
-      palette.musicalSymbolsColor,
-      weight: FontWeight.w800,
+      number: timeSignature.numerator,
+      center: Offset(timeSigX, centerY - staffSpacing),
+      staffSpace: staffSpacing,
+      color: palette.musicalSymbolsColor,
     );
-    _drawUnicodeText(
+    _smuflEngine.drawTimeSignatureNumber(
       canvas,
-      "${timeSignature.denominator}",
-      timeSigX,
-      centerY + (staffSpacing * 0.8),
-      22,
-      palette.musicalSymbolsColor,
-      weight: FontWeight.w800,
+      number: timeSignature.denominator,
+      center: Offset(timeSigX, centerY + staffSpacing),
+      staffSpace: staffSpacing,
+      color: palette.musicalSymbolsColor,
     );
 
     final beamedGroups = <List<int>>[];
@@ -802,6 +813,9 @@ class RealSheetMusicPainter extends CustomPainter {
           );
         }
 
+        final noteheadGlyphName = isWhole
+            ? 'noteheadWhole'
+            : (isHalf ? 'noteheadHalf' : 'noteheadBlack');
         _smuflEngine.drawNotehead(
           canvas,
           center: Offset(noteCenterX, noteY),
@@ -816,10 +830,16 @@ class RealSheetMusicPainter extends CustomPainter {
             note.durationTicks == 6 ||
             note.durationTicks == 3;
         if (isDotted) {
+          final noteheadWidth =
+              _smuflEngine.resolvedMetadata.bboxFor(noteheadGlyphName)?.width ??
+              (isWhole ? 1.688 : 1.18);
           final dotY = (step % 2 == 0) ? noteY - (staffSpacing * 0.28) : noteY;
           _smuflEngine.drawAugmentationDot(
             canvas,
-            center: Offset(noteCenterX + (staffSpacing * 0.95), dotY),
+            center: Offset(
+              noteCenterX + ((noteheadWidth / 2.0 + 0.35) * staffSpacing),
+              dotY,
+            ),
             staffSpace: staffSpacing,
             color: noteColor,
           );
@@ -832,22 +852,21 @@ class RealSheetMusicPainter extends CustomPainter {
             staffSpace: staffSpacing,
             isUp: !stemGoesDown,
             color: noteColor,
+            noteheadGlyphName: noteheadGlyphName,
           );
 
           if (note.durationTicks <= 2 && !beamedIndices.contains(idx)) {
-            final stemLength = staffSpacing * 3.5;
-            final noteWidth = staffSpacing * 0.60;
-            final stemTipX = !stemGoesDown
-                ? (noteCenterX + noteWidth)
-                : (noteCenterX - noteWidth);
-            final stemTipY = !stemGoesDown
-                ? (noteY - stemLength)
-                : (noteY + stemLength);
+            final stemTip = _smuflEngine.getStemTipOffset(
+              Offset(noteCenterX, noteY),
+              staffSpacing,
+              isUp: !stemGoesDown,
+              noteheadGlyphName: noteheadGlyphName,
+            );
 
             final flagCount = (note.durationTicks == 1) ? 2 : 1;
             _smuflEngine.drawFlag(
               canvas,
-              stemTip: Offset(stemTipX, stemTipY),
+              stemTip: stemTip,
               staffSpace: staffSpacing,
               isUp: !stemGoesDown,
               flagCount: flagCount,
@@ -865,7 +884,10 @@ class RealSheetMusicPainter extends CustomPainter {
 
           final tiePaint = Paint()
             ..color = noteColor
-            ..strokeWidth = 2.0
+            ..strokeWidth = math.max(
+              1.4,
+              staffSpacing * engraving.tieMidpointThickness,
+            )
             ..style = PaintingStyle.stroke
             ..strokeCap = StrokeCap.round;
 
@@ -894,6 +916,7 @@ class RealSheetMusicPainter extends CustomPainter {
           staffSpace: staffSpacing,
           stepFromLine1: step,
           color: noteColor,
+          isWhole: isWhole,
         );
       }
     }
@@ -918,43 +941,33 @@ class RealSheetMusicPainter extends CustomPainter {
           leftMargin + (lastNote.startTick * stepWidth) + (stepWidth / 2);
 
       final firstStemGoesDown = groupStemDown[firstIdx] ?? (firstStep >= 4);
-      final stemLength = staffSpacing * 3.5;
-      final noteWidth = staffSpacing * 0.60;
-
-      final firstStemTipX = !firstStemGoesDown
-          ? (firstCenterX + noteWidth)
-          : (firstCenterX - noteWidth);
-      final firstStemTipY = !firstStemGoesDown
-          ? (firstNoteY - stemLength)
-          : (firstNoteY + stemLength);
-
-      final lastStemTipX = !firstStemGoesDown
-          ? (lastCenterX + noteWidth)
-          : (lastCenterX - noteWidth);
-      final lastStemTipY = !firstStemGoesDown
-          ? (lastNoteY - stemLength)
-          : (lastNoteY + stemLength);
+      final firstStemTip = _smuflEngine.getStemTipOffset(
+        Offset(firstCenterX, firstNoteY),
+        staffSpacing,
+        isUp: !firstStemGoesDown,
+      );
+      final lastStemTip = _smuflEngine.getStemTipOffset(
+        Offset(lastCenterX, lastNoteY),
+        staffSpacing,
+        isUp: !firstStemGoesDown,
+      );
 
       final beamPaint = Paint()
         ..color = palette.musicalSymbolsColor
-        ..strokeWidth = math.max(3.2, staffSpacing * 0.35)
+        ..strokeWidth = math.max(3.0, staffSpacing * engraving.beamThickness)
         ..style = PaintingStyle.stroke
         ..strokeCap = StrokeCap.butt;
 
-      canvas.drawLine(
-        Offset(firstStemTipX, firstStemTipY),
-        Offset(lastStemTipX, lastStemTipY),
-        beamPaint,
-      );
+      canvas.drawLine(firstStemTip, lastStemTip, beamPaint);
 
       final has16th = group.any((i) => notes[i].durationTicks <= 1);
       if (has16th) {
-        final subOffset = !firstStemGoesDown
-            ? (staffSpacing * 0.45)
-            : (-staffSpacing * 0.45);
+        final beamStep =
+            staffSpacing * (engraving.beamThickness + engraving.beamSpacing);
+        final subOffset = !firstStemGoesDown ? beamStep : -beamStep;
         canvas.drawLine(
-          Offset(firstStemTipX, firstStemTipY + subOffset),
-          Offset(lastStemTipX, lastStemTipY + subOffset),
+          Offset(firstStemTip.dx, firstStemTip.dy + subOffset),
+          Offset(lastStemTip.dx, lastStemTip.dy + subOffset),
           beamPaint,
         );
       }
@@ -1138,6 +1151,9 @@ class RealSheetMusicPainter extends CustomPainter {
           );
         }
 
+        final ghostNoteheadName = isWhole
+            ? 'noteheadWhole'
+            : (isHalf ? 'noteheadHalf' : 'noteheadBlack');
         smuflEngine.drawNotehead(
           canvas,
           center: Offset(ghostCenterX, noteY),
@@ -1154,6 +1170,7 @@ class RealSheetMusicPainter extends CustomPainter {
             staffSpace: staffSpacing,
             isUp: !stemGoesDown,
             color: ghostColor,
+            noteheadGlyphName: ghostNoteheadName,
           );
         }
 
@@ -1163,6 +1180,7 @@ class RealSheetMusicPainter extends CustomPainter {
           staffSpace: staffSpacing,
           stepFromLine1: step,
           color: ghostColor,
+          isWhole: isWhole,
         );
       }
 
