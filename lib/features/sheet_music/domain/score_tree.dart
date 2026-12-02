@@ -299,6 +299,7 @@ class MeasureEntity {
   final List<HierarchicalNote> notes;
   final int keySignatureFifths; // Armadura de clave (-7 a +7)
   final theory.KeyMode keyMode; // Modo de tonalidad (major, minor, etc.)
+  final theory.ClefType clef; // Clave asignada al compas
   final int
   ticksPerQuarter; // Resolucion del compas (4 en v1 legacy, 960 en v2 PPQ 960)
 
@@ -308,6 +309,7 @@ class MeasureEntity {
     required this.notes,
     this.keySignatureFifths = 0,
     this.keyMode = theory.KeyMode.major,
+    this.clef = theory.ClefType.treble,
     this.ticksPerQuarter = theory.legacyTicksPerQuarter,
   });
 
@@ -337,6 +339,7 @@ class MeasureEntity {
     List<HierarchicalNote>? notes,
     int? keySignatureFifths,
     theory.KeyMode? keyMode,
+    theory.ClefType? clef,
     int? ticksPerQuarter,
   }) {
     return MeasureEntity(
@@ -345,6 +348,7 @@ class MeasureEntity {
       notes: notes ?? this.notes,
       keySignatureFifths: keySignatureFifths ?? this.keySignatureFifths,
       keyMode: keyMode ?? this.keyMode,
+      clef: clef ?? this.clef,
       ticksPerQuarter: ticksPerQuarter ?? this.ticksPerQuarter,
     );
   }
@@ -355,6 +359,7 @@ class MeasureEntity {
     'notes': notes.map((n) => n.toMap()).toList(),
     'keySignatureFifths': keySignatureFifths,
     if (keyMode != theory.KeyMode.major) 'keyMode': keyMode.name,
+    if (clef != theory.ClefType.treble) 'clef': clef.name,
     'ticksPerQuarter': ticksPerQuarter,
   };
 
@@ -381,6 +386,13 @@ class MeasureEntity {
             (m) => m.name == rawMode,
             orElse: () => theory.KeyMode.major,
           );
+    final rawClef = map['clef'] as String?;
+    final parsedClef = rawClef == null
+        ? theory.ClefType.treble
+        : theory.ClefType.values.firstWhere(
+            (c) => c.name == rawClef,
+            orElse: () => theory.ClefType.treble,
+          );
     return MeasureEntity(
       index: (map['index'] as num?)?.toInt() ?? 0,
       timeSignature: sig,
@@ -389,6 +401,7 @@ class MeasureEntity {
           .toList(),
       keySignatureFifths: (map['keySignatureFifths'] as num?)?.toInt() ?? 0,
       keyMode: keyMode,
+      clef: parsedClef,
       ticksPerQuarter:
           (map['ticksPerQuarter'] as num?)?.toInt() ?? defaultTicksPerQuarter,
     );
@@ -425,6 +438,14 @@ class HierarchicalScore {
   });
 
   int get totalMeasures => measures.length;
+
+  /// Clave primaria declarada en el primer compas de la partitura.
+  theory.ClefType get primaryClef =>
+      measures.isNotEmpty ? measures.first.clef : theory.ClefType.treble;
+
+  /// Armadura primaria declarada en el primer compas de la partitura (`-7..+7`).
+  int get primaryKeySignatureFifths =>
+      measures.isNotEmpty ? measures.first.keySignatureFifths : 0;
 
   /// Factor multiplicativo para proyectar los ticks de esta partitura a PPQ 960.
   int get tickToPpq960Scale =>

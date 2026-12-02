@@ -521,6 +521,13 @@ class ImportersOmrMcpModule implements IMcpFeatureModule {
       'format': result.format,
       'title': score.title,
       'bpm': score.baseBpm,
+      'detectedClef': score.primaryClef.name,
+      'detectedKeySignatureFifths': score.primaryKeySignatureFifths,
+      'detectedTimeSignature':
+          (score.measures.isNotEmpty
+                  ? score.measures.first.timeSignature
+                  : TimeSignature.commonTime44)
+              .toString(),
       'totalMeasures': result.totalMeasures,
       'totalNotes': result.totalNotes,
       'warnings': result.warnings,
@@ -543,9 +550,7 @@ class ImportersOmrMcpModule implements IMcpFeatureModule {
         ? (args['title'] as String).trim()
         : 'Vector OMR Score';
     final bpm = ((args['bpm'] as num?)?.toInt() ?? 120).clamp(20, 300);
-    final ts =
-        _parseTimeSignature(args['timeSignature'] as String?) ??
-        TimeSignature.commonTime44;
+    final tsOverride = _parseTimeSignature(args['timeSignature'] as String?);
     final loadAsActive = args['loadAsActive'] as bool? ?? true;
 
     final lines = <OmrLine>[];
@@ -575,18 +580,19 @@ class ImportersOmrMcpModule implements IMcpFeatureModule {
       );
     }
 
-    HierarchicalScore score;
+    final OmrAnalysisResult analysis;
     try {
-      score = _omrEngine.processGeometricElements(
+      analysis = _omrEngine.analyzeGeometricElements(
         lines: lines,
         rects: rects,
         title: title,
         bpm: bpm,
-        timeSignature: ts,
+        fallbackTimeSignature: tsOverride,
       );
     } on FormatException catch (e) {
       return McpToolResult.error('Vector OMR geometry error: ${e.message}');
     }
+    final score = analysis.score;
 
     if (loadAsActive) {
       facade.setActiveScore(score);
@@ -602,6 +608,9 @@ class ImportersOmrMcpModule implements IMcpFeatureModule {
       'format': 'VectorOMRGeometry',
       'title': score.title,
       'bpm': score.baseBpm,
+      'detectedClef': analysis.detectedClef.name,
+      'detectedKeySignatureFifths': analysis.detectedKeySignatureFifths,
+      'detectedTimeSignature': analysis.detectedTimeSignature.toString(),
       'totalMeasures': score.totalMeasures,
       'totalNotes': totalNotes,
       'warnings': const <String>[],
