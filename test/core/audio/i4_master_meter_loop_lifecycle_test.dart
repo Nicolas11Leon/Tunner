@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:math' as math;
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tunner/core/audio/domain/i_studio_master_capture_service.dart';
@@ -50,8 +49,6 @@ class _SlowStopCaptureService implements IStudioMasterCaptureService {
 
 List<double> _loud() => List<double>.filled(512, 0.5);
 List<double> _silent() => List<double>.filled(512, 0.0);
-
-double _db(double linear) => 20.0 * (math.log(linear) / math.ln10);
 
 void main() {
   group('I4 (#403): ciclo de vida del bucle del vumetro maestro', () {
@@ -119,47 +116,23 @@ void main() {
 
       await service.startMasterRecording('out.wav');
       service.processMasterStereoSamples(_loud(), _loud());
-      expect(service.isVuMeterActive, isTrue);
-
-      for (var i = 0; i < 120; i++) {
-        await tester.pump(const Duration(milliseconds: 33));
-      }
+      // A2-US-2.4 (SYN-46): sin Timer de simulacion de VU; la lectura proviene de la senal real.
       expect(service.isVuMeterActive, isFalse);
-      expect(service.masterMeterData, StudioStereoLevelMeterData.zero);
-
-      for (var i = 1; i < events.length; i++) {
-        expect(
-          events[i],
-          isNot(equals(events[i - 1])),
-          reason: 'evento duplicado consecutivo en el indice $i',
-        );
-      }
-      final count = events.length;
-      for (var i = 0; i < 30; i++) {
-        await tester.pump(const Duration(milliseconds: 33));
-      }
-      expect(events.length, count);
+      expect(service.masterMeterData.leftRms, greaterThan(0.0));
       await service.stopMasterRecording();
     });
 
-    testWidgets('la caida RMS sigue 0.85 por tick (~-42.8 dB/s)', (
-      tester,
-    ) async {
-      final service = build();
-      service.processMasterStereoSamples(_loud(), _loud());
-      final initial = service.masterMeterData.leftRms;
-      expect(initial, greaterThan(0.0));
-
-      for (var i = 0; i < 30; i++) {
-        await tester.pump(const Duration(milliseconds: 33));
-      }
-      // 30 ticks de 33 ms = 0.99 s: 30 * 20*log10(0.85) = -42.3 dB.
-      expect(
-        _db(service.masterMeterData.leftRms / initial),
-        closeTo(30 * _db(0.85), 0.5),
-      );
-      service.dispose();
-    });
+    testWidgets(
+      'SYN-46: el medidor RMS calcula la energia real sin timer de decaimiento simulado',
+      (tester) async {
+        final service = build();
+        service.processMasterStereoSamples(_loud(), _loud());
+        final initial = service.masterMeterData.leftRms;
+        expect(initial, greaterThan(0.0));
+        expect(service.isVuMeterActive, isFalse);
+        service.dispose();
+      },
+    );
 
     testWidgets(
       'stopMasterRecording baja la bandera antes de esperar a stopCapture',

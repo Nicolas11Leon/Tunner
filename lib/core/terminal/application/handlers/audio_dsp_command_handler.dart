@@ -588,7 +588,7 @@ Compresor Maestro     : $compStateText
       final coords = spatialEngine.coordinates;
       return TunnerOsCommandResult.success(
         '''
-[MATRIZ DE ESPACIALIZACION BINAURAL 3D - HRTF WOODWORTH]
+[MATRIZ DE ESPACIALIZACION BINAURAL 3D - PANORAMA BINAURAL SIMPLE]
 - Azimut: ${coords.azimuthDegrees.toStringAsFixed(1)}°
 - Elevacion: ${coords.elevationDegrees.toStringAsFixed(1)}°
 - Distancia: ${coords.distanceMeters.toStringAsFixed(2)} m
