@@ -32,7 +32,7 @@ class TunnerAcousticSoundFontBank {
       required Sf2EnvelopeParams envelope,
     }) {
       final rootFreq = PitchConverter.midiToFrequency(rootPitch);
-      
+
       // Cálculo de N periodos exactos para evitar saltos en bucles
       final targetPeriods = (durationSeconds * rootFreq / sampleRate).round();
       final periods = targetPeriods < 4 ? 4 : targetPeriods;
