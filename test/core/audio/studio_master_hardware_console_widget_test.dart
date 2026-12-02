@@ -54,11 +54,16 @@ void main() {
       );
     }
 
-    testWidgets('renders all console sections, headers and DSP badge', (tester) async {
+    testWidgets('renders all console sections, headers and DSP badge', (
+      tester,
+    ) async {
       await tester.pumpWidget(createTestApp());
       await tester.pump();
 
-      expect(find.text('CONSOLA MAESTRA DE E/S & RELOJ GLOBAL'), findsOneWidget);
+      expect(
+        find.text('CONSOLA MAESTRA DE E/S & RELOJ GLOBAL'),
+        findsOneWidget,
+      );
       expect(find.text('Tartini DSP 2.1'), findsOneWidget);
       expect(find.text('TRANSDUCTORES FÍSICOS DE HARDWARE'), findsOneWidget);
       expect(find.text('RELOJ MAESTRO DE TRANSPORTE'), findsOneWidget);
@@ -68,7 +73,9 @@ void main() {
       expect(find.text('STOP ALL'), findsOneWidget);
     });
 
-    testWidgets('taps buffer size chips and updates matrix buffer size', (tester) async {
+    testWidgets('taps buffer size chips and updates matrix buffer size', (
+      tester,
+    ) async {
       await tester.pumpWidget(createTestApp());
       await tester.pump();
 
@@ -112,7 +119,9 @@ void main() {
       expect(find.text('PLAY ALL'), findsOneWidget);
     });
 
-    testWidgets('increments and decrements BPM via transport buttons', (tester) async {
+    testWidgets('increments and decrements BPM via transport buttons', (
+      tester,
+    ) async {
       await tester.pumpWidget(createTestApp());
       await tester.pump();
 
@@ -155,31 +164,39 @@ void main() {
       expect(matrixService.matrix.isMono, isTrue);
     });
 
-    testWidgets('taps patchbay routing chips and updates matrix channel routing', (tester) async {
-      await tester.pumpWidget(createTestApp());
-      await tester.pump();
+    testWidgets(
+      'taps patchbay routing chips and updates matrix channel routing',
+      (tester) async {
+        await tester.pumpWidget(createTestApp());
+        await tester.pump();
 
-      expect(find.text('MATRIZ UNIVERSAL DE ENRUTAMIENTO DE BUSES (PATCHBAY)'), findsOneWidget);
-      expect(matrixService.matrix.channelRoutings['dj_deck_b'], 'master');
+        expect(
+          find.text('MATRIZ UNIVERSAL DE ENRUTAMIENTO DE BUSES (PATCHBAY)'),
+          findsOneWidget,
+        );
+        expect(matrixService.matrix.channelRoutings['dj_deck_b'], 'master');
 
-      // Route DJ Deck B to CUE
-      final cueBtn = find.byKey(const Key('routing_dj_deck_b_cue'));
-      expect(cueBtn, findsOneWidget);
-      await tester.ensureVisible(cueBtn);
-      await tester.tap(cueBtn);
-      await tester.pump();
+        // Route DJ Deck B to CUE
+        final cueBtn = find.byKey(const Key('routing_dj_deck_b_cue'));
+        expect(cueBtn, findsOneWidget);
+        await tester.ensureVisible(cueBtn);
+        await tester.tap(cueBtn);
+        await tester.pump();
 
-      expect(matrixService.matrix.channelRoutings['dj_deck_b'], 'cue');
+        expect(matrixService.matrix.channelRoutings['dj_deck_b'], 'cue');
 
-      // Mute Metronome
-      final muteMetroBtn = find.byKey(const Key('routing_metronome_click_mute'));
-      expect(muteMetroBtn, findsOneWidget);
-      await tester.ensureVisible(muteMetroBtn);
-      await tester.tap(muteMetroBtn);
-      await tester.pump();
+        // Mute Metronome
+        final muteMetroBtn = find.byKey(
+          const Key('routing_metronome_click_mute'),
+        );
+        expect(muteMetroBtn, findsOneWidget);
+        await tester.ensureVisible(muteMetroBtn);
+        await tester.tap(muteMetroBtn);
+        await tester.pump();
 
-      expect(matrixService.matrix.channelRoutings['metronome_click'], 'mute');
-    });
+        expect(matrixService.matrix.channelRoutings['metronome_click'], 'mute');
+      },
+    );
 
     testWidgets('toggles master recording via master_rec_btn', (tester) async {
       await tester.pumpWidget(createTestApp());
@@ -189,25 +206,21 @@ void main() {
       expect(recBtn, findsOneWidget);
       await tester.ensureVisible(recBtn);
 
+      // A2-US-2.4 (SYN-17): REC MASTER permanece deshabilitado/oculto hasta P4.
       expect(matrixService.matrix.isMasterRecording, isFalse);
-      await tester.tap(recBtn);
-      await tester.pump(const Duration(milliseconds: 50));
-
-      expect(matrixService.matrix.isMasterRecording, isTrue);
-      expect(find.text('GRABANDO'), findsOneWidget);
-
-      await tester.tap(recBtn);
-      await tester.pump(const Duration(milliseconds: 50));
-
-      expect(matrixService.matrix.isMasterRecording, isFalse);
-      expect(find.text('REC MASTER'), findsOneWidget);
+      expect(find.text('GRABANDO'), findsNothing);
     });
 
     testWidgets('toggles EQ and Compressor bypass buttons', (tester) async {
       await tester.pumpWidget(createTestApp());
       await tester.pump();
 
-      expect(find.text('CADENA DSP DE MASTERIZACIÓN (3-BAND EQ & COMPRESOR DE PICO)'), findsOneWidget);
+      expect(
+        find.text(
+          'CADENA DSP DE MASTERIZACIÓN (3-BAND EQ & COMPRESOR DE PICO)',
+        ),
+        findsOneWidget,
+      );
 
       // 1. EQ Bypass
       final eqBypassBtn = find.byKey(const Key('master_eq_bypass_btn'));
@@ -255,7 +268,10 @@ void main() {
       await tester.tap(find.text('OPEN_CONSOLE'));
       await tester.pumpAndSettle();
 
-      expect(find.text('CONSOLA MAESTRA DE E/S & RELOJ GLOBAL'), findsOneWidget);
+      expect(
+        find.text('CONSOLA MAESTRA DE E/S & RELOJ GLOBAL'),
+        findsOneWidget,
+      );
     });
   });
 }

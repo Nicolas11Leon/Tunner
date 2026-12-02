@@ -91,7 +91,9 @@ void main() {
         expect(matrixService.isVuMeterActive, isFalse);
 
         matrixService.processMasterStereoSamples([0.2, 0.3], [0.2, 0.3]);
-        expect(matrixService.isVuMeterActive, isTrue);
+        // A2-US-2.4 (SYN-46): sin timer de simulacion; el nivel real se actualiza directo.
+        expect(matrixService.isVuMeterActive, isFalse);
+        expect(matrixService.masterMeterData.leftRms, greaterThan(0.0));
 
         matrixService.dispose();
         inputEngine.dispose();
