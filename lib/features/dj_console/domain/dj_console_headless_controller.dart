@@ -22,6 +22,9 @@ class DjTrackAnalysisResult {
   final String artist;
   final double bpm;
   final CamelotKey camelotKey;
+  final double? detectedBpm;
+  final CamelotKey? detectedCamelotKey;
+  final bool indeterminate;
   final int durationMs;
   final int sampleRate;
   final int channels;
@@ -33,6 +36,9 @@ class DjTrackAnalysisResult {
     required this.artist,
     required this.bpm,
     required this.camelotKey,
+    this.detectedBpm,
+    this.detectedCamelotKey,
+    this.indeterminate = false,
     required this.durationMs,
     required this.sampleRate,
     required this.channels,
@@ -40,17 +46,18 @@ class DjTrackAnalysisResult {
   });
 
   Map<String, dynamic> toJson() => {
-        'deckId': deckId,
-        'title': title,
-        'artist': artist,
-        'bpm': bpm,
-        'camelotKey': camelotKey.code,
-        'musicalKey': camelotKey.musicalName,
-        'durationMs': durationMs,
-        'sampleRate': sampleRate,
-        'channels': channels,
-        'spectralSummaryBuckets': spectralSummary.length,
-      };
+    'deckId': deckId,
+    'title': title,
+    'artist': artist,
+    'indeterminate': indeterminate,
+    'bpm': detectedBpm,
+    'camelotKey': detectedCamelotKey?.code,
+    'musicalKey': detectedCamelotKey?.musicalName,
+    'durationMs': durationMs,
+    'sampleRate': sampleRate,
+    'channels': channels,
+    'spectralSummaryBuckets': spectralSummary.length,
+  };
 }
 
 /// Immutable result of an offline Automix transition WAV render.
@@ -74,14 +81,14 @@ class DjAutomixRenderResult {
   });
 
   Map<String, dynamic> toJson() => {
-        'bytesWritten': wavBytes.length,
-        'durationMs': durationMs,
-        'sampleRate': sampleRate,
-        'referenceBpm': referenceBpm,
-        'durationBars': durationBars,
-        'direction': direction.name,
-        'bassSwapEnabled': bassSwapEnabled,
-      };
+    'bytesWritten': wavBytes.length,
+    'durationMs': durationMs,
+    'sampleRate': sampleRate,
+    'referenceBpm': referenceBpm,
+    'durationBars': durationBars,
+    'direction': direction.name,
+    'bassSwapEnabled': bassSwapEnabled,
+  };
 }
 
 /// Pure Dart headless controller for the Virtual DJ Console.
@@ -103,8 +110,9 @@ class DjConsoleHeadlessController {
     DjPerformanceOrchestrator? orchestrator,
     DjAudioProcessor? audioProcessor,
     int defaultSampleRate = 44100,
-  })  : _orchestrator = orchestrator ?? DjPerformanceOrchestrator(),
-        _audioProcessor = audioProcessor ?? DjAudioProcessor(sampleRate: defaultSampleRate);
+  }) : _orchestrator = orchestrator ?? DjPerformanceOrchestrator(),
+       _audioProcessor =
+           audioProcessor ?? DjAudioProcessor(sampleRate: defaultSampleRate);
 
   DjPerformanceOrchestrator get orchestrator => _orchestrator;
   DjAudioProcessor get audioProcessor => _audioProcessor;
@@ -116,7 +124,8 @@ class DjConsoleHeadlessController {
   DjChannelFxEntity get fxB => _orchestrator.fxB;
   DjSmartAutomixEngine get automix => _orchestrator.automix;
   double get masterVolume => _orchestrator.masterVolume;
-  CamelotCompatibility get harmonicCompatibility => _orchestrator.harmonicCompatibility;
+  CamelotCompatibility get harmonicCompatibility =>
+      _orchestrator.harmonicCompatibility;
 
   Float32List getDeckSamples(String deckId) =>
       _normalizeDeckId(deckId) == 'A' ? _deckSamplesA : _deckSamplesB;
@@ -168,18 +177,31 @@ class DjConsoleHeadlessController {
   }) {
     final normalizedId = _normalizeDeckId(deckId);
     final safeSampleRate = sampleRate > 0 ? sampleRate : 44100;
-    final durationMs =
-        samples.isEmpty ? 0 : ((samples.length / safeSampleRate) * 1000.0).round();
+    final durationMs = samples.isEmpty
+        ? 0
+        : ((samples.length / safeSampleRate) * 1000.0).round();
 
-    final double bpm = autoAnalyze
-        ? BpmBeatTrackerEngine.estimateBpm(samples: samples, sampleRate: safeSampleRate)
+    final double? detectedBpm = autoAnalyze
+        ? (_isSignalSilent(samples)
+              ? null
+              : BpmBeatTrackerEngine.estimateBpmOrNull(
+                  samples: samples,
+                  sampleRate: safeSampleRate,
+                ))
         : 120.0;
-    final CamelotKey camelot = autoAnalyze
-        ? DjHarmonicCamelotEngine.estimateCamelotKeyFromSamples(
-            samples,
-            sampleRate: safeSampleRate,
-          )
+    final CamelotKey? detectedCamelot = autoAnalyze
+        ? (_isSignalSilent(samples)
+              ? null
+              : DjHarmonicCamelotEngine.estimateCamelotKeyOrNull(
+                  samples,
+                  sampleRate: safeSampleRate,
+                ))
         : DjHarmonicCamelotEngine.findByCode('8A');
+    final double bpm = detectedBpm ?? 120.0;
+    final CamelotKey camelot =
+        detectedCamelot ?? DjHarmonicCamelotEngine.findByCode('8A');
+    final bool isIndeterminate =
+        autoAnalyze && detectedBpm == null && detectedCamelot == null;
     final waveform = DjTransitionSfxSynthesizer.computeSpectralWaveformSummary(
       samples,
       buckets: waveformBuckets,
@@ -212,6 +234,9 @@ class DjConsoleHeadlessController {
       artist: artist,
       bpm: bpm,
       camelotKey: camelot,
+      detectedBpm: detectedBpm,
+      detectedCamelotKey: detectedCamelot,
+      indeterminate: isIndeterminate,
       durationMs: durationMs,
       sampleRate: safeSampleRate,
       channels: channels,
@@ -229,14 +254,21 @@ class DjConsoleHeadlessController {
   }) {
     final decoded = OfflineWavDecoder.decode(wavBytes);
     final float32Samples = _toFloat32List(decoded.samples);
-    final bpm = BpmBeatTrackerEngine.estimateBpm(
-      samples: float32Samples,
-      sampleRate: decoded.sampleRate,
-    );
-    final camelot = DjHarmonicCamelotEngine.estimateCamelotKeyFromSamples(
-      float32Samples,
-      sampleRate: decoded.sampleRate,
-    );
+    final bool isSilent = _isSignalSilent(float32Samples);
+    final double? detectedBpm = isSilent
+        ? null
+        : BpmBeatTrackerEngine.estimateBpmOrNull(
+            samples: float32Samples,
+            sampleRate: decoded.sampleRate,
+          );
+    final CamelotKey? detectedCamelot = isSilent
+        ? null
+        : DjHarmonicCamelotEngine.estimateCamelotKeyOrNull(
+            float32Samples,
+            sampleRate: decoded.sampleRate,
+          );
+    final bool isIndeterminate =
+        isSilent || (detectedBpm == null && detectedCamelot == null);
     final waveform = DjTransitionSfxSynthesizer.computeSpectralWaveformSummary(
       float32Samples,
       buckets: waveformBuckets,
@@ -246,13 +278,27 @@ class DjConsoleHeadlessController {
       deckId: _normalizeDeckId(deckId),
       title: title,
       artist: artist,
-      bpm: bpm,
-      camelotKey: camelot,
+      bpm: detectedBpm ?? 120.0,
+      camelotKey: detectedCamelot ?? DjHarmonicCamelotEngine.wheel[7],
+      detectedBpm: detectedBpm,
+      detectedCamelotKey: detectedCamelot,
+      indeterminate: isIndeterminate,
       durationMs: (decoded.durationSeconds * 1000.0).round(),
       sampleRate: decoded.sampleRate,
       channels: decoded.channels,
       spectralSummary: waveform,
     );
+  }
+
+  /// Silence floor check (-80 dBFS = 1e-4 linear RMS).
+  static bool _isSignalSilent(Float32List samples) {
+    if (samples.isEmpty) return true;
+    double sumSq = 0.0;
+    for (int i = 0; i < samples.length; i++) {
+      final s = samples[i];
+      sumSq += s * s;
+    }
+    return math.sqrt(sumSq / samples.length) < 1e-4;
   }
 
   // --- Mixing, EQ, Trim, FX, Stems, Loops, Sync Controls ---
@@ -291,12 +337,15 @@ class DjConsoleHeadlessController {
   void setChannelDelayDivision(String deckId, DjDelayDivision division) =>
       _orchestrator.setChannelDelayDivision(_normalizeDeckId(deckId), division);
 
-  void setChannelDelayParams(String deckId, {double? feedback, double? dryWet}) =>
-      _orchestrator.setChannelDelayParams(
-        _normalizeDeckId(deckId),
-        feedback: feedback,
-        dryWet: dryWet,
-      );
+  void setChannelDelayParams(
+    String deckId, {
+    double? feedback,
+    double? dryWet,
+  }) => _orchestrator.setChannelDelayParams(
+    _normalizeDeckId(deckId),
+    feedback: feedback,
+    dryWet: dryWet,
+  );
 
   void toggleStem(String deckId, DjStemType type) =>
       _orchestrator.toggleStem(_normalizeDeckId(deckId), type);
@@ -310,9 +359,11 @@ class DjConsoleHeadlessController {
   void toggleLoop(String deckId) =>
       _orchestrator.toggleLoop(_normalizeDeckId(deckId));
 
-  void exitLoop(String deckId) => _orchestrator.exitLoop(_normalizeDeckId(deckId));
+  void exitLoop(String deckId) =>
+      _orchestrator.exitLoop(_normalizeDeckId(deckId));
 
-  void halveLoop(String deckId) => _orchestrator.halveLoop(_normalizeDeckId(deckId));
+  void halveLoop(String deckId) =>
+      _orchestrator.halveLoop(_normalizeDeckId(deckId));
 
   void doubleLoop(String deckId) =>
       _orchestrator.doubleLoop(_normalizeDeckId(deckId));
@@ -335,8 +386,8 @@ class DjConsoleHeadlessController {
   void triggerCue(String deckId) =>
       _orchestrator.triggerCue(_normalizeDeckId(deckId));
 
-  void seekDeckPlayback(String deckId, int targetPositionMs) =>
-      _orchestrator.seekDeckPlayback(_normalizeDeckId(deckId), targetPositionMs);
+  void seekDeckPlayback(String deckId, int targetPositionMs) => _orchestrator
+      .seekDeckPlayback(_normalizeDeckId(deckId), targetPositionMs);
 
   void triggerHotCue(String deckId, int cueIndex) =>
       _orchestrator.triggerHotCue(_normalizeDeckId(deckId), cueIndex);
@@ -414,15 +465,19 @@ class DjConsoleHeadlessController {
       );
     }
 
-    final double effectiveBpm = (referenceBpm ??
-            (direction == AutomixDirection.deckAToDeckB
-                ? _orchestrator.deckA.effectiveBpm
-                : _orchestrator.deckB.effectiveBpm))
-        .clamp(40.0, 240.0);
+    final double effectiveBpm =
+        (referenceBpm ??
+                (direction == AutomixDirection.deckAToDeckB
+                    ? _orchestrator.deckA.effectiveBpm
+                    : _orchestrator.deckB.effectiveBpm))
+            .clamp(40.0, 240.0);
 
     // 1 bar in 4/4 = 4 beats -> durationSeconds = bars * 4 * (60 / bpm)
     final double totalDurationSeconds = safeBars * 4.0 * (60.0 / effectiveBpm);
-    final int totalFrames = math.max(1, (totalDurationSeconds * safeSampleRate).round());
+    final int totalFrames = math.max(
+      1,
+      (totalDurationSeconds * safeSampleRate).round(),
+    );
     final int durationMs = (totalDurationSeconds * 1000.0).round();
 
     final curve = crossfaderCurve ?? _orchestrator.crossfader.curve;
@@ -430,9 +485,11 @@ class DjConsoleHeadlessController {
 
     // Prepare playback rate ratios accounting for source sample rate and deck pitch multiplier
     final double stepA =
-        (rateA / safeSampleRate) * _orchestrator.deckA.pitchMultiplier.clamp(0.5, 2.0);
+        (rateA / safeSampleRate) *
+        _orchestrator.deckA.pitchMultiplier.clamp(0.5, 2.0);
     final double stepB =
-        (rateB / safeSampleRate) * _orchestrator.deckB.pitchMultiplier.clamp(0.5, 2.0);
+        (rateB / safeSampleRate) *
+        _orchestrator.deckB.pitchMultiplier.clamp(0.5, 2.0);
 
     final int delaySamplesA = _computeDelaySamples(
       safeSampleRate,
@@ -472,16 +529,18 @@ class DjConsoleHeadlessController {
         curve: curve,
       ).calculateGains();
 
-      final double gainA = (_orchestrator.deckA.volume *
-              _orchestrator.deckA.trim *
-              xfaderGains.gainA *
-              _orchestrator.masterVolume)
-          .clamp(0.0, 2.0);
-      final double gainB = (_orchestrator.deckB.volume *
-              _orchestrator.deckB.trim *
-              xfaderGains.gainB *
-              _orchestrator.masterVolume)
-          .clamp(0.0, 2.0);
+      final double gainA =
+          (_orchestrator.deckA.volume *
+                  _orchestrator.deckA.trim *
+                  xfaderGains.gainA *
+                  _orchestrator.masterVolume)
+              .clamp(0.0, 2.0);
+      final double gainB =
+          (_orchestrator.deckB.volume *
+                  _orchestrator.deckB.trim *
+                  xfaderGains.gainB *
+                  _orchestrator.masterVolume)
+              .clamp(0.0, 2.0);
 
       final double eqLowA =
           _orchestrator.deckA.effectiveGainLow * automixState.bassSwapGainLowA;
@@ -551,22 +610,30 @@ class DjConsoleHeadlessController {
 
   /// Returns a complete JSON-serializable snapshot of the DJ console state.
   Map<String, dynamic> toJson() => {
-        'masterVolume': _orchestrator.masterVolume,
-        'crossfader': {
-          'position': _orchestrator.crossfader.position,
-          'curve': _orchestrator.crossfader.curve.name,
-        },
-        'harmonicCompatibility': _orchestrator.harmonicCompatibility.label,
-        'deckA': _deckToJson(_orchestrator.deckA, _orchestrator.fxA, _deckSamplesA.length),
-        'deckB': _deckToJson(_orchestrator.deckB, _orchestrator.fxB, _deckSamplesB.length),
-        'automix': {
-          'isActive': _orchestrator.automix.isActive,
-          'direction': _orchestrator.automix.direction.name,
-          'durationBars': _orchestrator.automix.durationBars,
-          'progress': _orchestrator.automix.progress,
-          'enableBassSwap': _orchestrator.automix.enableBassSwap,
-        },
-      };
+    'masterVolume': _orchestrator.masterVolume,
+    'crossfader': {
+      'position': _orchestrator.crossfader.position,
+      'curve': _orchestrator.crossfader.curve.name,
+    },
+    'harmonicCompatibility': _orchestrator.harmonicCompatibility.label,
+    'deckA': _deckToJson(
+      _orchestrator.deckA,
+      _orchestrator.fxA,
+      _deckSamplesA.length,
+    ),
+    'deckB': _deckToJson(
+      _orchestrator.deckB,
+      _orchestrator.fxB,
+      _deckSamplesB.length,
+    ),
+    'automix': {
+      'isActive': _orchestrator.automix.isActive,
+      'direction': _orchestrator.automix.direction.name,
+      'durationBars': _orchestrator.automix.durationBars,
+      'progress': _orchestrator.automix.progress,
+      'enableBassSwap': _orchestrator.automix.enableBassSwap,
+    },
+  };
 
   Map<String, dynamic> _deckToJson(
     DjDeckEntity deck,
@@ -652,8 +719,9 @@ class DjConsoleHeadlessController {
   ) {
     final double safeBpm = bpm > 0 ? bpm : 120.0;
     final double beatSeconds = 60.0 / safeBpm;
-    return (sampleRate * beatSeconds * division.factor)
-        .round()
-        .clamp(1, sampleRate * 2 - 1);
+    return (sampleRate * beatSeconds * division.factor).round().clamp(
+      1,
+      sampleRate * 2 - 1,
+    );
   }
 }

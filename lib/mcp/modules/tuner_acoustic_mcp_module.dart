@@ -20,6 +20,18 @@ import '../protocol/mcp_registry.dart';
 /// harmonic series spectral analysis, ambient noise-floor calibration, and
 /// acoustic echo suppression simulation.
 class TunerAcousticMcpModule implements IMcpFeatureModule {
+  /// Canonical lower pitch bound across orchestral & piano range: A0 = 27.5 Hz.
+  static const double minValidFrequencyHz = 27.5;
+
+  /// Canonical upper pitch bound across orchestral & piano range: C8 ~ 4186.01 Hz.
+  static const double maxValidFrequencyHz = 4186.01;
+
+  /// Minimum supported concert A4 calibration reference in Hz.
+  static const double minValidA4RefHz = 220.0;
+
+  /// Maximum supported concert A4 calibration reference in Hz.
+  static const double maxValidA4RefHz = 880.0;
+
   final TunnerHeadlessFacade facade;
   final TemperamentEngine _temperamentEngine;
 
@@ -231,11 +243,15 @@ class TunerAcousticMcpModule implements IMcpFeatureModule {
           'properties': {
             'frequencyHz': {
               'type': 'number',
-              'minimum': 20.0,
-              'maximum': 20000.0,
+              'minimum': minValidFrequencyHz,
+              'maximum': maxValidFrequencyHz,
             },
             'noteName': {'type': 'string'},
-            'a4Ref': {'type': 'number', 'minimum': 220.0, 'maximum': 880.0},
+            'a4Ref': {
+              'type': 'number',
+              'minimum': minValidA4RefHz,
+              'maximum': maxValidA4RefHz,
+            },
             'temperamentId': {'type': 'string'},
             'rootKey': {'type': 'integer', 'minimum': 0, 'maximum': 11},
             'anchorA4': {'type': 'boolean'},
@@ -277,8 +293,8 @@ class TunerAcousticMcpModule implements IMcpFeatureModule {
             'wavFilePath': {'type': 'string'},
             'fundamentalHz': {
               'type': 'number',
-              'minimum': 20.0,
-              'maximum': 10000.0,
+              'minimum': minValidFrequencyHz,
+              'maximum': maxValidFrequencyHz,
             },
             'startTimeMs': {'type': 'integer', 'minimum': 0},
             'windowSize': {'type': 'integer', 'minimum': 256, 'maximum': 16384},
@@ -443,23 +459,38 @@ class TunerAcousticMcpModule implements IMcpFeatureModule {
       throw McpException.fileNotFound('WAV file not found: $wavFilePath');
     }
 
-    final windowSize = (_optionalInt(args, 'windowSize') ?? 4096).clamp(
+    final windowSize = _requireIntInRange(
+      _optionalInt(args, 'windowSize') ?? 4096,
       256,
       16384,
+      'windowSize',
     );
-    final hopSize = (_optionalInt(args, 'hopSize') ?? 1024).clamp(64, 8192);
-    final a4Ref = _optionalDouble(args, 'a4Ref') ?? 440.0;
+    final hopSize = _requireIntInRange(
+      _optionalInt(args, 'hopSize') ?? 1024,
+      64,
+      8192,
+      'hopSize',
+    );
+    final a4Ref = _requireValidA4Ref(_optionalDouble(args, 'a4Ref') ?? 440.0);
     final temperamentId = _optionalString(args, 'temperamentId');
-    final rootKey = (_optionalInt(args, 'rootKey') ?? 0).clamp(0, 11);
+    final rootKey = _requireIntInRange(
+      _optionalInt(args, 'rootKey') ?? 0,
+      0,
+      11,
+      'rootKey',
+    );
     final anchorA4 = _optionalBool(args, 'anchorA4') ?? true;
     final applyDcBlocker = _optionalBool(args, 'applyDcBlocker') ?? false;
     final rawRigor = _optionalString(args, 'rigorPreset');
     final customMinClarity = _optionalDouble(args, 'minClarity');
     final customSilence = _optionalDouble(args, 'silenceThreshold');
     final maxFrames = _optionalInt(args, 'maxFrames');
+    if (maxFrames != null) {
+      _requireIntInRange(maxFrames, 1, 5000, 'maxFrames');
+    }
 
     final MusicalTemperament? temperament = temperamentId != null
-        ? TemperamentEngine.getById(temperamentId)
+        ? _requireTemperament(temperamentId)
         : null;
 
     OfflinePitchContourAnalyzer analyzer = facade.offlinePitchContourAnalyzer;
@@ -473,10 +504,20 @@ class TunerAcousticMcpModule implements IMcpFeatureModule {
         silenceThreshold = profile.noiseGateThreshold;
       }
       if (customMinClarity != null) {
-        minClarity = customMinClarity.clamp(0.05, 0.99);
+        minClarity = _requireDoubleInRange(
+          customMinClarity,
+          0.05,
+          0.99,
+          'minClarity',
+        );
       }
       if (customSilence != null) {
-        silenceThreshold = customSilence.clamp(0.0001, 0.5);
+        silenceThreshold = _requireDoubleInRange(
+          customSilence,
+          0.0001,
+          0.5,
+          'silenceThreshold',
+        );
       }
       analyzer = OfflinePitchContourAnalyzer(
         pitchDetector: McleodPitchMethod(
@@ -541,29 +582,35 @@ class TunerAcousticMcpModule implements IMcpFeatureModule {
   Future<McpToolResult> _handleFrequencyToNote(
     Map<String, dynamic> args,
   ) async {
-    final a4Ref = _optionalDouble(args, 'a4Ref') ?? 440.0;
+    final a4Ref = _requireValidA4Ref(_optionalDouble(args, 'a4Ref') ?? 440.0);
     final temperamentId = _optionalString(args, 'temperamentId') ?? 'equal';
-    final rootKey = (_optionalInt(args, 'rootKey') ?? 0).clamp(0, 11);
+    final rootKey = _requireIntInRange(
+      _optionalInt(args, 'rootKey') ?? 0,
+      0,
+      11,
+      'rootKey',
+    );
     final anchorA4 = _optionalBool(args, 'anchorA4') ?? true;
 
     double? freq = _optionalDouble(args, 'frequencyHz');
     final noteName = _optionalString(args, 'noteName');
     if (freq == null && noteName != null) {
       freq = NoteEntity.frequencyForNote(noteName, a4Ref: a4Ref);
-      if (freq <= 0.0) {
+      if (freq <= 0.0 || !freq.isFinite) {
         throw McpException.invalidMusicTheory(
           'Unable to parse note name "$noteName".',
         );
       }
     }
-    if (freq == null || freq <= 0.0 || !freq.isFinite) {
+    if (freq == null) {
       throw const McpException.invalidParams(
-        'Provide a positive "frequencyHz" or a valid "noteName".',
+        'Provide a valid "frequencyHz" in [27.5, 4186.01] Hz or a valid "noteName".',
       );
     }
+    _requireValidFrequencyHz(freq, 'frequencyHz');
 
     final note = NoteEntity.fromFrequency(freq, a4Ref: a4Ref);
-    final temperament = TemperamentEngine.getById(temperamentId);
+    final temperament = _requireTemperament(temperamentId);
     final targetHz = _temperamentEngine.getTargetFrequency(
       midiNumber: note.midiNumber,
       temperament: temperament,
@@ -592,12 +639,22 @@ class TunerAcousticMcpModule implements IMcpFeatureModule {
     Map<String, dynamic> args,
   ) async {
     final temperamentId = _requireString(args, 'temperamentId');
-    final rootKey = (_optionalInt(args, 'rootKey') ?? 0).clamp(0, 11);
-    final octave = (_optionalInt(args, 'octave') ?? 4).clamp(0, 8);
-    final a4Ref = _optionalDouble(args, 'a4Ref') ?? 440.0;
+    final rootKey = _requireIntInRange(
+      _optionalInt(args, 'rootKey') ?? 0,
+      0,
+      11,
+      'rootKey',
+    );
+    final octave = _requireIntInRange(
+      _optionalInt(args, 'octave') ?? 4,
+      0,
+      8,
+      'octave',
+    );
+    final a4Ref = _requireValidA4Ref(_optionalDouble(args, 'a4Ref') ?? 440.0);
     final anchorA4 = _optionalBool(args, 'anchorA4') ?? true;
 
-    final temperament = TemperamentEngine.getById(temperamentId);
+    final temperament = _requireTemperament(temperamentId);
     final baseMidi = (octave + 1) * 12;
     final notes = <Map<String, dynamic>>[];
 
@@ -647,15 +704,27 @@ class TunerAcousticMcpModule implements IMcpFeatureModule {
     }
 
     final fundamentalHz = _optionalDouble(args, 'fundamentalHz');
-    final startTimeMs = (_optionalInt(args, 'startTimeMs') ?? 0).clamp(
+    if (fundamentalHz != null) {
+      _requireValidFrequencyHz(fundamentalHz, 'fundamentalHz');
+    }
+    final startTimeMs = _requireIntInRange(
+      _optionalInt(args, 'startTimeMs') ?? 0,
       0,
       1 << 30,
+      'startTimeMs',
     );
-    final windowSize = (_optionalInt(args, 'windowSize') ?? 4096).clamp(
+    final windowSize = _requireIntInRange(
+      _optionalInt(args, 'windowSize') ?? 4096,
       256,
       16384,
+      'windowSize',
     );
-    final maxHarmonics = (_optionalInt(args, 'maxHarmonics') ?? 8).clamp(1, 24);
+    final maxHarmonics = _requireIntInRange(
+      _optionalInt(args, 'maxHarmonics') ?? 8,
+      1,
+      24,
+      'maxHarmonics',
+    );
 
     final wavBytes = await file.readAsBytes();
     final analyzer = HarmonicSeriesAnalyzer(maxHarmonics: maxHarmonics);
@@ -755,6 +824,9 @@ class TunerAcousticMcpModule implements IMcpFeatureModule {
       }
       final timeMs = _requireInt(p, 'timeMs');
       final pitchHz = _requireDouble(p, 'pitchHz');
+      if (pitchHz != 0.0) {
+        _requireValidFrequencyHz(pitchHz, 'pitchHz');
+      }
       timeline.add(
         _EchoSimEvent(timeMs: timeMs, isClick: false, pitchHz: pitchHz),
       );
@@ -798,6 +870,59 @@ class TunerAcousticMcpModule implements IMcpFeatureModule {
   // ===========================================================================
   // Security & Argument Helpers
   // ===========================================================================
+
+  static MusicalTemperament _requireTemperament(String id) {
+    final normalized = id.trim();
+    final found = TemperamentEngine.tryGetById(normalized);
+    if (found != null) return found;
+    final supported = TemperamentEngine.allTemperaments
+        .map((t) => t.id)
+        .join(', ');
+    throw McpException.invalidParams(
+      'Unknown temperamentId "$id". Supported temperaments: $supported.',
+    );
+  }
+
+  static double _requireValidFrequencyHz(double value, String key) {
+    return _requireDoubleInRange(
+      value,
+      minValidFrequencyHz,
+      maxValidFrequencyHz,
+      key,
+    );
+  }
+
+  static double _requireValidA4Ref(double value) {
+    return _requireDoubleInRange(
+      value,
+      minValidA4RefHz,
+      maxValidA4RefHz,
+      'a4Ref',
+    );
+  }
+
+  static double _requireDoubleInRange(
+    double value,
+    double min,
+    double max,
+    String key,
+  ) {
+    if (!value.isFinite || value < min || value > max) {
+      throw McpException.invalidParams(
+        'Parameter "$key" ($value) must be a finite number within [$min, $max].',
+      );
+    }
+    return value;
+  }
+
+  static int _requireIntInRange(int value, int min, int max, String key) {
+    if (value < min || value > max) {
+      throw McpException.invalidParams(
+        'Parameter "$key" ($value) must be within [$min, $max].',
+      );
+    }
+    return value;
+  }
 
   static AcousticRigorPreset _parseRigorPreset(String raw) {
     for (final p in AcousticRigorPreset.values) {
@@ -848,7 +973,13 @@ class TunerAcousticMcpModule implements IMcpFeatureModule {
     if (v is! num) {
       throw McpException.invalidParams('Parameter "$key" must be a number.');
     }
-    return v.toDouble();
+    final d = v.toDouble();
+    if (!d.isFinite) {
+      throw McpException.invalidParams(
+        'Parameter "$key" must be a finite number.',
+      );
+    }
+    return d;
   }
 
   static double? _optionalDouble(Map<String, dynamic> args, String key) {
@@ -857,7 +988,13 @@ class TunerAcousticMcpModule implements IMcpFeatureModule {
     if (v is! num) {
       throw McpException.invalidParams('Parameter "$key" must be a number.');
     }
-    return v.toDouble();
+    final d = v.toDouble();
+    if (!d.isFinite) {
+      throw McpException.invalidParams(
+        'Parameter "$key" must be a finite number.',
+      );
+    }
+    return d;
   }
 
   static bool? _optionalBool(Map<String, dynamic> args, String key) {

@@ -152,13 +152,24 @@ class _StudioCustomizationsModalState extends State<StudioCustomizationsModal> {
                   ),
                   const SizedBox(height: 6),
                   _buildRadioOption(
-                    title: 'YIN Estroboscópico de Alta Precisión',
+                    title:
+                        'YIN Estroboscópico de Alta Precisión (No disponible)',
                     subtitle:
-                        'Función de diferencia media acumulada con interpolación parabólica para instrumentos graves.',
+                        'Funcion no conectada en esta build; utilice Tartini o MPM.',
                     value: 'YIN Estroboscópico',
                     groupValue: _selectedEngine,
                     tokens: tokens,
-                    onChanged: (val) => setState(() => _selectedEngine = val!),
+                    enabled: false,
+                    onChanged: (val) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text(
+                            'El motor YIN no esta disponible y no puede aplicarse.',
+                          ),
+                          duration: Duration(seconds: 2),
+                        ),
+                      );
+                    },
                   ),
 
                   const SizedBox(height: 18),
@@ -355,59 +366,63 @@ class _StudioCustomizationsModalState extends State<StudioCustomizationsModal> {
     required String groupValue,
     required StudioDesignTokens tokens,
     required ValueChanged<String?> onChanged,
+    bool enabled = true,
   }) {
     final isSelected = value == groupValue;
 
-    return InkWell(
-      onTap: () => onChanged(value),
-      borderRadius: BorderRadius.circular(tokens.radiusSmall),
-      child: Container(
-        padding: const EdgeInsets.all(10),
-        decoration: BoxDecoration(
-          color: isSelected
-              ? tokens.accentPrimary.withValues(alpha: 0.08)
-              : tokens.inputSurface,
-          borderRadius: BorderRadius.circular(tokens.radiusSmall),
-          border: Border.all(
-            color: isSelected ? tokens.accentPrimary : tokens.borderHairline,
-            width: tokens.borderWidth,
+    return Opacity(
+      opacity: enabled ? 1.0 : 0.5,
+      child: InkWell(
+        onTap: () => onChanged(value),
+        borderRadius: BorderRadius.circular(tokens.radiusSmall),
+        child: Container(
+          padding: const EdgeInsets.all(10),
+          decoration: BoxDecoration(
+            color: isSelected
+                ? tokens.accentPrimary.withValues(alpha: 0.08)
+                : tokens.inputSurface,
+            borderRadius: BorderRadius.circular(tokens.radiusSmall),
+            border: Border.all(
+              color: isSelected ? tokens.accentPrimary : tokens.borderHairline,
+              width: tokens.borderWidth,
+            ),
           ),
-        ),
-        child: Row(
-          children: [
-            Icon(
-              isSelected
-                  ? Icons.radio_button_checked_rounded
-                  : Icons.radio_button_off_rounded,
-              size: 16,
-              color: isSelected ? tokens.accentPrimary : tokens.textMuted,
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    style: TextStyle(
-                      color: isSelected
-                          ? tokens.textPrimary
-                          : tokens.textSecondary,
-                      fontSize: 11.5,
-                      fontWeight: isSelected
-                          ? FontWeight.bold
-                          : FontWeight.w500,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    subtitle,
-                    style: TextStyle(color: tokens.textMuted, fontSize: 10),
-                  ),
-                ],
+          child: Row(
+            children: [
+              Icon(
+                isSelected
+                    ? Icons.radio_button_checked_rounded
+                    : Icons.radio_button_off_rounded,
+                size: 16,
+                color: isSelected ? tokens.accentPrimary : tokens.textMuted,
               ),
-            ),
-          ],
+              const SizedBox(width: 8),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: TextStyle(
+                        color: isSelected
+                            ? tokens.textPrimary
+                            : tokens.textSecondary,
+                        fontSize: 11.5,
+                        fontWeight: isSelected
+                            ? FontWeight.bold
+                            : FontWeight.w500,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      subtitle,
+                      style: TextStyle(color: tokens.textMuted, fontSize: 10),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

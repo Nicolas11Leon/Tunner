@@ -65,11 +65,15 @@ class MemoryStudioAudioInputEngine implements IStudioAudioInputEngine {
 
   @override
   Future<void> setInputDevice(String deviceId) async {
-    _currentDevice = _devices.firstWhere(
-      (d) => d.id == deviceId,
-      orElse: () =>
-          AudioDeviceEntity(id: deviceId, label: 'Custom Device $deviceId'),
-    );
+    final idx = _devices.indexWhere((d) => d.id == deviceId);
+    if (idx == -1) {
+      throw ArgumentError.value(
+        deviceId,
+        'deviceId',
+        'Audio input device "$deviceId" does not exist.',
+      );
+    }
+    _currentDevice = _devices[idx];
   }
 
   @override

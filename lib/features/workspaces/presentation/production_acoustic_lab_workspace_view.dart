@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../../../core/design_system/studio_design_system.dart';
 import '../../tuner_viewmodel.dart';
 import 'tuner_state_selector.dart';
+import '../../tuner/presentation/acoustic_telemetry_bus.dart';
 import '../../tuner/presentation/concert_pitch_selector_modal.dart';
 import '../../tuner/presentation/strobe_tuner_widget.dart';
 import '../../tuner/presentation/temperament_selector_modal.dart';
@@ -98,7 +99,6 @@ class ProductionAcousticLabWorkspaceView extends StatelessWidget {
 
   Widget _buildContent(BuildContext context) {
     final tokens = StudioThemeScope.of(context);
-    final chord = viewModel.recognizedChord;
     final isChordActive = viewModel.isChordRecognitionActive;
 
     return SingleChildScrollView(
@@ -521,35 +521,49 @@ class ProductionAcousticLabWorkspaceView extends StatelessWidget {
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
                             Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    isChordActive && chord.isRecognized
-                                        ? chord.symbol
-                                        : (isChordActive
-                                              ? "Escuchando armonía..."
-                                              : "Inactivo"),
-                                    style: TextStyle(
-                                      color: isChordActive && chord.isRecognized
-                                          ? tokens.accentPrimary
-                                          : tokens.textMuted,
-                                      fontSize: 22,
-                                      fontWeight: FontWeight.bold,
-                                      fontFamily: 'monospace',
-                                    ),
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                  if (isChordActive && chord.isRecognized)
-                                    Text(
-                                      "${chord.displayName} • Confianza: ${(chord.confidence * 100).toStringAsFixed(0)}%",
-                                      style: TextStyle(
-                                        color: tokens.textSecondary,
-                                        fontSize: 11,
+                              child: ValueListenableBuilder<AcousticChordTelemetry>(
+                                valueListenable: viewModel.telemetryBus.chord,
+                                builder: (context, chordTelemetry, _) {
+                                  final liveChord =
+                                      isChordActive &&
+                                          chordTelemetry.chord.isRecognized
+                                      ? chordTelemetry.chord
+                                      : viewModel.recognizedChord;
+                                  return Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        isChordActive && liveChord.isRecognized
+                                            ? liveChord.symbol
+                                            : (isChordActive
+                                                  ? "Escuchando armonía..."
+                                                  : "Inactivo"),
+                                        style: TextStyle(
+                                          color:
+                                              isChordActive &&
+                                                  liveChord.isRecognized
+                                              ? tokens.accentPrimary
+                                              : tokens.textMuted,
+                                          fontSize: 22,
+                                          fontWeight: FontWeight.bold,
+                                          fontFamily: 'monospace',
+                                        ),
+                                        overflow: TextOverflow.ellipsis,
                                       ),
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                ],
+                                      if (isChordActive &&
+                                          liveChord.isRecognized)
+                                        Text(
+                                          "${liveChord.displayName} • Confianza: ${(liveChord.confidence * 100).toStringAsFixed(0)}%",
+                                          style: TextStyle(
+                                            color: tokens.textSecondary,
+                                            fontSize: 11,
+                                          ),
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
+                                    ],
+                                  );
+                                },
                               ),
                             ),
                             IconButton(

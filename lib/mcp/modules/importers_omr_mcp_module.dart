@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import '../../core/audio/domain/offline_wav_decoder.dart';
 import '../../features/mixer/domain/mixer_track_entity.dart';
 import '../../features/sheet_music/domain/score_tree.dart';
 import '../../features/song_library/domain/song_package_entity.dart';
@@ -427,6 +428,12 @@ class ImportersOmrMcpModule implements IMcpFeatureModule {
     try {
       final isWav =
           fileName.toLowerCase().endsWith('.wav') || _isWavHeader(bytes);
+      if (isWav) {
+        OfflineWavDecoder.validateStrict(
+          bytes,
+          allowExtendedPcmBitDepths: true,
+        );
+      }
       if (isWav && (bpmOverride != null || rawTs != null)) {
         final ts = _parseTimeSignature(rawTs) ?? TimeSignature.commonTime44;
         result = facade.root.scoreImporterService.transcribeAudioToScoreResult(
@@ -617,6 +624,12 @@ class ImportersOmrMcpModule implements IMcpFeatureModule {
       );
     }
 
+    try {
+      OfflineWavDecoder.validateStrict(bytes, allowExtendedPcmBitDepths: true);
+    } on FormatException catch (e) {
+      return McpToolResult.error('Invalid or truncated WAV file: ${e.message}');
+    }
+
     final title = (args['title'] as String?)?.trim().isNotEmpty == true
         ? (args['title'] as String).trim()
         : 'Audio Transcription';
@@ -637,20 +650,36 @@ class ImportersOmrMcpModule implements IMcpFeatureModule {
       minClarity: minClarity,
       silenceRms: silenceRms,
     );
-    final score = engine.transcribeAudioFile(
-      audioBytes: bytes,
-      title: title,
-      bpm: bpm,
-      timeSignature: ts,
-    );
-
-    if (loadAsActive) {
-      facade.setActiveScore(score);
+    final HierarchicalScore score;
+    try {
+      score = engine.transcribeAudioFile(
+        audioBytes: bytes,
+        title: title,
+        bpm: bpm,
+        timeSignature: ts,
+      );
+    } on FormatException catch (e) {
+      return McpToolResult.error('Failed to transcribe WAV file: ${e.message}');
     }
 
     int totalNotes = 0;
     for (final m in score.measures) {
       totalNotes += m.notes.where((n) => !n.isRest).length;
+    }
+
+    if (totalNotes == 0) {
+      return McpToolResult.error(
+        'No pitched musical notes could be transcribed from WAV audio (audio is silent, unpitched, or too short).',
+        details: {
+          'format': 'AudioWAV',
+          'totalMeasures': score.totalMeasures,
+          'totalNotes': 0,
+        },
+      );
+    }
+
+    if (loadAsActive) {
+      facade.setActiveScore(score);
     }
 
     Map<String, dynamic>? pitchContourSummary;

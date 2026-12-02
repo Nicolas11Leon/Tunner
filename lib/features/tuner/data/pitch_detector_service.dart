@@ -9,11 +9,26 @@ import '../../../core/logging/infrastructure/studio_debug_logger.dart';
 import '../../../core/audio/domain/i_studio_audio_input_engine.dart';
 import '../../../core/audio/infrastructure/memory_studio_audio_input_engine.dart';
 import '../../../core/audio/infrastructure/studio_audio_input_engine.dart';
+import '../../acoustic_lab/domain/harmonic_series_analyzer.dart';
+import '../../chord_analyzer/domain/chord_entity.dart';
+import '../../chord_analyzer/domain/polyphonic_pitch_entity.dart';
 import '../domain/i_pitch_detector_service.dart';
 import '../domain/instrument_acoustic_filter.dart';
 import '../domain/microphone_calibration_models.dart';
 import '../domain/pitch_analysis_pipeline.dart';
 import '../domain/tuner_dsp_constants.dart';
+
+/// Mensaje tipado para configurar la deteccion de acordes en el Isolate DSP.
+class _DspChordConfigMessage {
+  final bool enabled;
+  const _DspChordConfigMessage(this.enabled);
+}
+
+/// Mensaje tipado para sincronizar la frecuencia de referencia A4 en el Isolate DSP.
+class _DspReferencePitchMessage {
+  final double a4Ref;
+  const _DspReferencePitchMessage(this.a4Ref);
+}
 
 /// Implementación de infraestructura para la captura de micrófono y procesamiento DSP en Isolate.
 /// Conecta la ingesta física al motor canónico [IStudioAudioInputEngine] en el núcleo de la aplicación,
@@ -58,6 +73,7 @@ class PitchDetectorService implements IPitchDetectorService {
 
   /// Frecuencia de muestreo efectiva (Hz) con la que se alimenta al worker DSP.
   /// Es la entregada por la plataforma, no necesariamente la solicitada.
+  @override
   int get effectiveSampleRate => _activeSampleRate;
 
   /// Total de bloques PCM descartados por politica de backlog en tiempo real.
@@ -73,6 +89,8 @@ class PitchDetectorService implements IPitchDetectorService {
       const MicrophoneCalibrationProfile();
   InstrumentAcousticFilterConfig _activeInstrumentFilter =
       InstrumentAcousticFilterConfig.universal();
+  bool _chordRecognitionEnabled = false;
+  double _referencePitch = 440.0;
   String _selectedDeviceId = '';
 
   PitchDetectorService({
@@ -114,6 +132,9 @@ class PitchDetectorService implements IPitchDetectorService {
 
   @override
   void Function(double)? onRmsLevelChanged;
+
+  @override
+  void Function(DspSpectralAnalysisFrame)? onSpectralAnalysis;
 
   MicrophoneCalibrationProfile get activeProfile => _activeProfile;
   InstrumentAcousticFilterConfig get activeInstrumentFilter =>
@@ -201,6 +222,8 @@ class PitchDetectorService implements IPitchDetectorService {
         // Tras un reinicio del worker por caida, `_activeSampleRate` ya contiene
         // la frecuencia efectiva vigente (no la solicitada originalmente).
         _toWorkerPort!.send(_activeSampleRate);
+        _toWorkerPort!.send(_DspChordConfigMessage(_chordRecognitionEnabled));
+        _toWorkerPort!.send(_DspReferencePitchMessage(_referencePitch));
         if (!readyCompleter.isCompleted) {
           readyCompleter.complete();
         }
@@ -235,6 +258,23 @@ class PitchDetectorService implements IPitchDetectorService {
         }
         if (message.containsKey('window') && onAudioWindowCaptured != null) {
           onAudioWindowCaptured!(_decodeWindowPayload(message['window']));
+        }
+        if (onSpectralAnalysis != null &&
+            (message.containsKey('chroma') ||
+                message.containsKey('chord') ||
+                message.containsKey('polyphonic') ||
+                message.containsKey('timbre'))) {
+          onSpectralAnalysis!(
+            DspSpectralAnalysisFrame(
+              sampleRate: (message['sampleRate'] as int?) ?? _activeSampleRate,
+              rms: (message['rms'] as double?) ?? 0.0,
+              chromaVector: message['chroma'] as List<double>?,
+              recognizedChord: message['chord'] as ChordEntity?,
+              polyphonicAnalysis:
+                  message['polyphonic'] as PolyphonicMultiToneAnalysisResult?,
+              timbreAnalysis: message['timbre'] as TimbreAnalysisResult?,
+            ),
+          );
         }
         if (message.containsKey('pitch') && onPitchDetected != null) {
           onPitchDetected!(message['pitch'] as double);
@@ -361,23 +401,24 @@ class PitchDetectorService implements IPitchDetectorService {
       }
       final pitch = out.confirmedPitchHz;
       final window = out.window;
+      final payload = <String, dynamic>{
+        'rms': out.rms,
+        'clarity': pitch != null ? out.clarity : 0.0,
+        'sampleRate': out.sampleRate,
+        'frameComplete': true,
+        if (out.chromaVector != null) 'chroma': out.chromaVector,
+        if (out.recognizedChord != null) 'chord': out.recognizedChord,
+        if (out.polyphonicAnalysis != null)
+          'polyphonic': out.polyphonicAnalysis,
+        if (out.timbreAnalysis != null) 'timbre': out.timbreAnalysis,
+      };
       if (pitch != null && window != null) {
         // `fromList` copia la ventana (scratch del pipeline, reutilizable) a
         // memoria transferible: es la unica copia de la ruta de telemetria.
-        toMainPort.send(<String, dynamic>{
-          'pitch': pitch,
-          'clarity': out.clarity,
-          'window': TransferableTypedData.fromList(<TypedData>[window]),
-          'rms': out.rms,
-          'frameComplete': true,
-        });
-      } else {
-        toMainPort.send(<String, dynamic>{
-          'rms': out.rms,
-          'clarity': 0.0,
-          'frameComplete': true,
-        });
+        payload['pitch'] = pitch;
+        payload['window'] = TransferableTypedData.fromList(<TypedData>[window]);
       }
+      toMainPort.send(payload);
     }
 
     workerReceivePort.listen((message) {
@@ -403,6 +444,10 @@ class PitchDetectorService implements IPitchDetectorService {
         pipeline.applyCalibrationProfile(message);
       } else if (message is InstrumentAcousticFilterConfig) {
         pipeline.applyInstrumentFilter(message);
+      } else if (message is _DspChordConfigMessage) {
+        pipeline.setChordRecognitionEnabled(message.enabled);
+      } else if (message is _DspReferencePitchMessage) {
+        pipeline.setReferencePitch(message.a4Ref);
       } else if (message is Uint8List) {
         handlePcm(message);
       } else if (message is List<int>) {
@@ -423,6 +468,19 @@ class PitchDetectorService implements IPitchDetectorService {
   ) {
     _activeInstrumentFilter = filterConfig;
     _toWorkerPort?.send(filterConfig);
+  }
+
+  @override
+  void setChordRecognitionEnabled(bool enabled) {
+    _chordRecognitionEnabled = enabled;
+    _toWorkerPort?.send(_DspChordConfigMessage(enabled));
+  }
+
+  @override
+  void setReferencePitch(double a4Ref) {
+    if (!a4Ref.isFinite || a4Ref <= 20.0) return;
+    _referencePitch = a4Ref.clamp(415.0, 466.0);
+    _toWorkerPort?.send(_DspReferencePitchMessage(_referencePitch));
   }
 
   final Map<String, String> _deviceLabelToId = {};

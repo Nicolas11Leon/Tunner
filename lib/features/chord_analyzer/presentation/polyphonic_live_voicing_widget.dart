@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../../core/theme/tunner_theme.dart';
 import '../../acoustic_lab/domain/harmonic_series_analyzer.dart';
 import '../../navigation/presentation/contextual_help_sheet.dart';
+import '../../tuner/presentation/acoustic_telemetry_bus.dart';
 import '../../tuner_viewmodel.dart';
 import '../domain/chord_entity.dart';
 import '../domain/polyphonic_pitch_entity.dart';
@@ -15,6 +18,7 @@ class PolyphonicLiveVoicingWidget extends StatefulWidget {
   final PolyphonicMultiToneAnalysisResult analysisResult;
   final TunnerThemePalette palette;
   final VoidCallback? onToggleLockRoot;
+  final TimbreAnalysisResult? timbreAnalysis;
 
   const PolyphonicLiveVoicingWidget({
     super.key,
@@ -22,13 +26,16 @@ class PolyphonicLiveVoicingWidget extends StatefulWidget {
     required this.analysisResult,
     required this.palette,
     this.onToggleLockRoot,
+    this.timbreAnalysis,
   });
 
   @override
-  State<PolyphonicLiveVoicingWidget> createState() => _PolyphonicLiveVoicingWidgetState();
+  State<PolyphonicLiveVoicingWidget> createState() =>
+      _PolyphonicLiveVoicingWidgetState();
 }
 
-class _PolyphonicLiveVoicingWidgetState extends State<PolyphonicLiveVoicingWidget> {
+class _PolyphonicLiveVoicingWidgetState
+    extends State<PolyphonicLiveVoicingWidget> {
   bool _showHarmonicsBreakdown = true;
 
   @override
@@ -72,7 +79,11 @@ class _PolyphonicLiveVoicingWidgetState extends State<PolyphonicLiveVoicingWidge
                         color: palette.primaryAccent.withValues(alpha: 0.15),
                         borderRadius: BorderRadius.circular(8),
                       ),
-                      child: Icon(Icons.piano, color: palette.primaryAccent, size: 20),
+                      child: Icon(
+                        Icons.piano,
+                        color: palette.primaryAccent,
+                        size: 20,
+                      ),
                     ),
                     const SizedBox(width: 10),
                     Flexible(
@@ -119,7 +130,9 @@ class _PolyphonicLiveVoicingWidgetState extends State<PolyphonicLiveVoicingWidge
                   color: palette.primaryAccent,
                   size: 20,
                 ),
-                tooltip: _showHarmonicsBreakdown ? 'Ver Voces' : 'Ver Armónicos H1-H8',
+                tooltip: _showHarmonicsBreakdown
+                    ? 'Ver Voces'
+                    : 'Ver Armónicos H1-H8',
                 onPressed: () {
                   setState(() {
                     _showHarmonicsBreakdown = !_showHarmonicsBreakdown;
@@ -138,7 +151,11 @@ class _PolyphonicLiveVoicingWidgetState extends State<PolyphonicLiveVoicingWidge
               color: palette.scaffoldBackground.withValues(alpha: 0.6),
               borderRadius: BorderRadius.circular(12),
               border: Border.all(
-                color: (chord != null && chord.isRecognized ? palette.primaryAccent : Colors.white24).withValues(alpha: 0.4),
+                color:
+                    (chord != null && chord.isRecognized
+                            ? palette.primaryAccent
+                            : Colors.white24)
+                        .withValues(alpha: 0.4),
               ),
             ),
             child: Row(
@@ -160,10 +177,14 @@ class _PolyphonicLiveVoicingWidgetState extends State<PolyphonicLiveVoicingWidge
                     Text(
                       chord != null && chord.isRecognized
                           ? chord.symbol
-                          : (hasVoices ? 'Acorde en Análisis...' : 'Esperando señal polifónica...'),
+                          : (hasVoices
+                                ? 'Acorde en Análisis...'
+                                : 'Esperando señal polifónica...'),
                       key: const Key('chord_name_display'),
                       style: TextStyle(
-                        color: chord != null && chord.isRecognized ? palette.primaryAccent : palette.textMutedColor,
+                        color: chord != null && chord.isRecognized
+                            ? palette.primaryAccent
+                            : palette.textMutedColor,
                         fontSize: 18,
                         fontWeight: FontWeight.w900,
                       ),
@@ -172,16 +193,25 @@ class _PolyphonicLiveVoicingWidgetState extends State<PolyphonicLiveVoicingWidge
                 ),
                 if (chord != null && chord.isRecognized)
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 4,
+                    ),
                     decoration: BoxDecoration(
                       color: palette.correctPitchColor.withValues(alpha: 0.15),
                       borderRadius: BorderRadius.circular(20),
-                      border: Border.all(color: palette.correctPitchColor.withValues(alpha: 0.5)),
+                      border: Border.all(
+                        color: palette.correctPitchColor.withValues(alpha: 0.5),
+                      ),
                     ),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(Icons.check_circle_outline, color: palette.correctPitchColor, size: 14),
+                        Icon(
+                          Icons.check_circle_outline,
+                          color: palette.correctPitchColor,
+                          size: 14,
+                        ),
                         const SizedBox(width: 4),
                         Text(
                           '${(chord.confidence * 100).toStringAsFixed(0)}% Confianza',
@@ -248,7 +278,10 @@ class _PolyphonicLiveVoicingWidgetState extends State<PolyphonicLiveVoicingWidge
     );
   }
 
-  Widget _buildVoicesRow(TunnerThemePalette palette, List<DetectedPolyphonicVoice> voices) {
+  Widget _buildVoicesRow(
+    TunnerThemePalette palette,
+    List<DetectedPolyphonicVoice> voices,
+  ) {
     if (voices.isEmpty) {
       return Container(
         height: 70,
@@ -264,9 +297,12 @@ class _PolyphonicLiveVoicingWidgetState extends State<PolyphonicLiveVoicingWidge
       scrollDirection: Axis.horizontal,
       child: Row(
         children: voices.map((voice) {
-          final isRoot = voice.harmonicRole.toLowerCase().contains('fundamental') ||
+          final isRoot =
+              voice.harmonicRole.toLowerCase().contains('fundamental') ||
               voice.harmonicRole.toLowerCase().contains('root');
-          final badgeColor = isRoot ? palette.primaryAccent : const Color(0xFF38BDF8);
+          final badgeColor = isRoot
+              ? palette.primaryAccent
+              : const Color(0xFF38BDF8);
 
           return Container(
             key: Key('voice_badge_${voice.fullNoteNameInternational}'),
@@ -290,10 +326,7 @@ class _PolyphonicLiveVoicingWidgetState extends State<PolyphonicLiveVoicingWidge
                 const SizedBox(height: 2),
                 Text(
                   '${voice.frequencyHz.toStringAsFixed(1)} Hz',
-                  style: TextStyle(
-                    color: palette.textMutedColor,
-                    fontSize: 10,
-                  ),
+                  style: TextStyle(color: palette.textMutedColor, fontSize: 10),
                 ),
                 const SizedBox(height: 2),
                 Text(
@@ -312,22 +345,62 @@ class _PolyphonicLiveVoicingWidgetState extends State<PolyphonicLiveVoicingWidge
     );
   }
 
-  Widget _buildHarmonicSeriesBreakdown(TunnerThemePalette palette, List<DetectedPolyphonicVoice> voices) {
+  Widget _buildHarmonicSeriesBreakdown(
+    TunnerThemePalette palette,
+    List<DetectedPolyphonicVoice> voices,
+  ) {
     // Si hay voces, tomamos la más grave como fundamental f0; si no, 440 Hz
-    final f0 = voices.isNotEmpty
+    final double f0 = voices.isNotEmpty
         ? voices.map((v) => v.frequencyHz).reduce((a, b) => a < b ? a : b)
         : 440.0;
-    List<double>? audioSamples;
-    try {
-      audioSamples = context.watch<TunerViewModel>().latestAudioSamples;
-    } catch (_) {
-      audioSamples = null;
-    }
-    final timbre = const HarmonicSeriesAnalyzer().analyze(
-      fundamentalHz: f0,
-      samples: audioSamples,
-    );
 
+    final TimbreAnalysisResult? directTimbre = widget.timbreAnalysis;
+    if (directTimbre != null) {
+      return _renderHarmonicBarsRow(palette, voices, f0, directTimbre);
+    }
+
+    TunerViewModel? vm;
+    try {
+      vm = context.read<TunerViewModel>();
+    } catch (_) {
+      vm = null;
+    }
+
+    if (vm == null) {
+      return _renderHarmonicBarsRow(
+        palette,
+        voices,
+        f0,
+        TimbreAnalysisResult.empty,
+      );
+    }
+
+    final TunerViewModel activeVm = vm;
+    return ValueListenableBuilder<AcousticSpectrumTelemetry>(
+      valueListenable: activeVm.telemetryBus.spectrum,
+      builder: (context, spectrum, _) {
+        final TimbreAnalysisResult timbre;
+        if (spectrum.timbreAnalysis.harmonics.isNotEmpty) {
+          timbre = spectrum.timbreAnalysis;
+        } else if (activeVm.activeTimbreAnalysis.harmonics.isNotEmpty) {
+          timbre = activeVm.activeTimbreAnalysis;
+        } else {
+          if (voices.isNotEmpty && activeVm.latestAudioSamples != null) {
+            unawaited(activeVm.ensureTimbreAnalysisAsync(fundamentalHz: f0));
+          }
+          timbre = TimbreAnalysisResult.empty;
+        }
+        return _renderHarmonicBarsRow(palette, voices, f0, timbre);
+      },
+    );
+  }
+
+  Widget _renderHarmonicBarsRow(
+    TunnerThemePalette palette,
+    List<DetectedPolyphonicVoice> voices,
+    double f0,
+    TimbreAnalysisResult timbre,
+  ) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -346,20 +419,26 @@ class _PolyphonicLiveVoicingWidgetState extends State<PolyphonicLiveVoicingWidge
             final harmonicIndex = i + 1;
             final harmonicFreq = f0 * harmonicIndex;
             // Verificar si alguna voz detectada o el espectro DFT real coincide con este armónico
-            final matchesVoice = voices.any((v) => (v.frequencyHz - harmonicFreq).abs() < 15.0);
+            final matchesVoice = voices.any(
+              (v) => (v.frequencyHz - harmonicFreq).abs() < 15.0,
+            );
             final measuredAmp = i < timbre.harmonics.length
                 ? timbre.harmonics[i].relativeAmplitude.clamp(0.0, 1.0)
                 : 0.0;
             final isActiveHarmonic = matchesVoice || measuredAmp >= 0.12;
 
-            final barColor = isActiveHarmonic ? palette.primaryAccent : palette.staffLinesColor.withValues(alpha: 0.35);
+            final barColor = isActiveHarmonic
+                ? palette.primaryAccent
+                : palette.staffLinesColor.withValues(alpha: 0.35);
 
             return Expanded(
               child: Container(
                 margin: const EdgeInsets.symmetric(horizontal: 2),
                 padding: const EdgeInsets.symmetric(vertical: 6),
                 decoration: BoxDecoration(
-                  color: barColor.withValues(alpha: isActiveHarmonic ? 0.2 : 0.08),
+                  color: barColor.withValues(
+                    alpha: isActiveHarmonic ? 0.2 : 0.08,
+                  ),
                   borderRadius: BorderRadius.circular(6),
                   border: Border.all(color: barColor.withValues(alpha: 0.5)),
                 ),
@@ -368,7 +447,9 @@ class _PolyphonicLiveVoicingWidgetState extends State<PolyphonicLiveVoicingWidge
                     Text(
                       'H$harmonicIndex',
                       style: TextStyle(
-                        color: isActiveHarmonic ? palette.primaryAccent : palette.textMutedColor,
+                        color: isActiveHarmonic
+                            ? palette.primaryAccent
+                            : palette.textMutedColor,
                         fontSize: 10,
                         fontWeight: FontWeight.bold,
                       ),
@@ -407,10 +488,7 @@ class _PolyphonicLiveVoicingWidgetState extends State<PolyphonicLiveVoicingWidge
 class PolyphonicLiveVoicingModal extends StatelessWidget {
   final TunerViewModel viewModel;
 
-  const PolyphonicLiveVoicingModal({
-    super.key,
-    required this.viewModel,
-  });
+  const PolyphonicLiveVoicingModal({super.key, required this.viewModel});
 
   static Future<void> show(BuildContext context, TunerViewModel viewModel) {
     return showModalBottomSheet(
@@ -427,8 +505,6 @@ class PolyphonicLiveVoicingModal extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = viewModel.currentPalette;
-    final chord = viewModel.recognizedChord.isRecognized ? viewModel.recognizedChord : null;
-    final analysis = viewModel.polyphonicAnalysisResult;
 
     return Container(
       height: MediaQuery.of(context).size.height * 0.85,
@@ -454,10 +530,30 @@ class PolyphonicLiveVoicingModal extends StatelessWidget {
           Expanded(
             child: SingleChildScrollView(
               padding: const EdgeInsets.all(20),
-              child: PolyphonicLiveVoicingWidget(
-                recognizedChord: chord,
-                analysisResult: analysis,
-                palette: palette,
+              child: ValueListenableBuilder<AcousticChordTelemetry>(
+                valueListenable: viewModel.telemetryBus.chord,
+                builder: (context, chordTelemetry, _) {
+                  final effectiveChord = viewModel.isChordRecognitionActive
+                      ? (chordTelemetry.chord.isRecognized
+                            ? chordTelemetry.chord
+                            : (viewModel.recognizedChord.isRecognized
+                                  ? viewModel.recognizedChord
+                                  : null))
+                      : null;
+                  final effectiveAnalysis =
+                      chordTelemetry.multiToneResult.hasVoices
+                      ? chordTelemetry.multiToneResult
+                      : viewModel.polyphonicAnalysisResult;
+                  return PolyphonicLiveVoicingWidget(
+                    recognizedChord: effectiveChord,
+                    analysisResult: effectiveAnalysis,
+                    palette: palette,
+                    timbreAnalysis:
+                        viewModel.activeTimbreAnalysis.harmonics.isNotEmpty
+                        ? viewModel.activeTimbreAnalysis
+                        : null,
+                  );
+                },
               ),
             ),
           ),

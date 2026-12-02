@@ -13,12 +13,14 @@ class PitchBlobSample {
   final double frequency;
   final double cents;
   final DateTime timestamp;
+  final int version;
 
   const PitchBlobSample({
     required this.note,
     required this.frequency,
     required this.cents,
     required this.timestamp,
+    required this.version,
   });
 }
 
@@ -75,16 +77,20 @@ class _PitchContourBlobStripWidgetState
     }
   }
 
+  int _ingestionVersion = 0;
+
   void _ingestCurrentSampleIfNeeded() {
     if (widget.frequency <= 0 || widget.note.isEmpty || widget.note == '--') {
       return;
     }
+    _ingestionVersion++;
     _samples.add(
       PitchBlobSample(
         note: widget.note,
         frequency: widget.frequency,
-        cents: widget.cents.clamp(-50.0, 50.0),
+        cents: widget.cents.isFinite ? widget.cents.clamp(-50.0, 50.0) : 0.0,
         timestamp: DateTime.now(),
+        version: _ingestionVersion,
       ),
     );
     if (_samples.length > _maxSamples) {
@@ -120,8 +126,9 @@ class _PitchContourBlobStripWidgetState
     final centsLabel = hasActiveSignal
         ? '${widget.cents >= 0 ? '+' : ''}${widget.cents.toStringAsFixed(1)} ct'
         : '±0.0 ct';
-    final freqLabel =
-        hasActiveSignal ? '${widget.frequency.toStringAsFixed(1)} Hz' : '-- Hz';
+    final freqLabel = hasActiveSignal
+        ? '${widget.frequency.toStringAsFixed(1)} Hz'
+        : '-- Hz';
     final noteLabel = hasActiveSignal ? widget.note : '--';
 
     return Container(
@@ -168,9 +175,7 @@ class _PitchContourBlobStripWidgetState
                 decoration: BoxDecoration(
                   color: activeColor.withValues(alpha: 0.14),
                   borderRadius: BorderRadius.circular(tokens.radiusSmall),
-                  border: Border.all(
-                    color: activeColor.withValues(alpha: 0.4),
-                  ),
+                  border: Border.all(color: activeColor.withValues(alpha: 0.4)),
                 ),
                 child: Text(
                   '$noteLabel · $freqLabel · $centsLabel',
@@ -199,8 +204,10 @@ class _PitchContourBlobStripWidgetState
                 onTap: _clearSamples,
                 borderRadius: BorderRadius.circular(tokens.radiusSmall),
                 child: Padding(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 5,
+                    vertical: 2,
+                  ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
@@ -323,15 +330,16 @@ class MelodynePitchBlobPainter extends CustomPainter {
     final effectiveSamples = samples.isNotEmpty
         ? samples
         : (hasActiveSignal
-            ? [
-                PitchBlobSample(
-                  note: activeNote,
-                  frequency: 440.0,
-                  cents: activeCents,
-                  timestamp: DateTime.fromMillisecondsSinceEpoch(0),
-                ),
-              ]
-            : const <PitchBlobSample>[]);
+              ? [
+                  PitchBlobSample(
+                    note: activeNote,
+                    frequency: 440.0,
+                    cents: activeCents,
+                    timestamp: DateTime.fromMillisecondsSinceEpoch(0),
+                    version: 1,
+                  ),
+                ]
+              : const <PitchBlobSample>[]);
 
     if (effectiveSamples.isEmpty) {
       return;

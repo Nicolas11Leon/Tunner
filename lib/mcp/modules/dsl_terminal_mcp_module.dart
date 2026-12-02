@@ -273,9 +273,9 @@ class DslTerminalMcpModule implements IMcpFeatureModule {
               _optionalInt(args, 'maxLoopDepth') ??
               TunnerDslInterpreter.defaultMaxLoopDepth;
 
-          if (initialBpm < 20.0 || initialBpm > 300.0) {
+          if (!initialBpm.isFinite || initialBpm < 20.0 || initialBpm > 300.0) {
             throw const McpException.invalidParams(
-              'Parameter "initialBpm" must be within [20.0, 300.0].',
+              'Parameter "initialBpm" must be finite and within [20.0, 300.0].',
             );
           }
           if (maxStatements < 1 || maxStatements > 50000) {
@@ -420,14 +420,14 @@ class DslTerminalMcpModule implements IMcpFeatureModule {
               'Provide at least one of "pitch", "midiNote", or "fraction".',
             );
           }
-          if (refHz < 200.0 || refHz > 1000.0) {
+          if (!refHz.isFinite || refHz < 200.0 || refHz > 1000.0) {
             throw const McpException.invalidParams(
-              'Parameter "referencePitchHz" must be within [200.0, 1000.0].',
+              'Parameter "referencePitchHz" must be finite and within [200.0, 1000.0].',
             );
           }
-          if (bpm < 20.0 || bpm > 300.0) {
+          if (!bpm.isFinite || bpm < 20.0 || bpm > 300.0) {
             throw const McpException.invalidParams(
-              'Parameter "bpm" must be within [20.0, 300.0].',
+              'Parameter "bpm" must be finite and within [20.0, 300.0].',
             );
           }
           if (midiArg != null && (midiArg < 0 || midiArg > 127)) {
@@ -438,7 +438,12 @@ class DslTerminalMcpModule implements IMcpFeatureModule {
 
           int? resolvedMidi = midiArg;
           if (resolvedMidi == null && pitch != null) {
-            resolvedMidi = TunnerDslInterpreter.pitchToMidi(pitch);
+            resolvedMidi = TunnerDslInterpreter.tryPitchToMidi(pitch);
+            if (resolvedMidi == null) {
+              throw McpException.invalidParams(
+                'Invalid pitch "$pitch". Expected scientific or solfege notation (e.g. "C4", "A#4", "Do4").',
+              );
+            }
           }
           final frequencyHz = resolvedMidi != null
               ? TunnerDslInterpreter.midiToFrequency(
@@ -446,9 +451,18 @@ class DslTerminalMcpModule implements IMcpFeatureModule {
                   referencePitchHz: refHz,
                 )
               : null;
-          final durationMs = fraction != null
-              ? TunnerDslInterpreter.calculateDurationMs(fraction, bpm)
-              : null;
+          double? durationMs;
+          if (fraction != null) {
+            durationMs = TunnerDslInterpreter.tryCalculateDurationMs(
+              fraction,
+              bpm,
+            );
+            if (durationMs == null) {
+              throw McpException.invalidParams(
+                'Invalid rhythmic fraction "$fraction". Expected a positive fraction with non-zero denominator (e.g. "1/4").',
+              );
+            }
+          }
 
           return McpToolResult.json({
             'pitch': ?pitch,
@@ -662,7 +676,13 @@ class DslTerminalMcpModule implements IMcpFeatureModule {
     if (v is! num) {
       throw McpException.invalidParams('Parameter "$key" must be a number.');
     }
-    return v.toDouble();
+    final d = v.toDouble();
+    if (!d.isFinite) {
+      throw McpException.invalidParams(
+        'Parameter "$key" must be a finite number.',
+      );
+    }
+    return d;
   }
 
   static int? _optionalInt(Map<String, dynamic> args, String key) {

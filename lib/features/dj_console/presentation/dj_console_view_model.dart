@@ -1399,12 +1399,21 @@ class DjConsoleViewModel extends ChangeNotifier {
     if (bytes != null && bytes.isNotEmpty) {
       final pcm = PcmWavDecoder.decodeWavToFloat32(bytes);
       if (pcm.isNotEmpty) {
-        await loadTrackWithBeatTrackingAsync(
-          deckId,
-          title: finalTitle,
-          artist: artist ?? 'Archivo Local',
-          audioSamples: pcm,
-        );
+        if (pcm.length >= 16384) {
+          await loadTrackWithBeatTrackingAsync(
+            deckId,
+            title: finalTitle,
+            artist: artist ?? 'Archivo Local',
+            audioSamples: pcm,
+          );
+        } else {
+          loadTrackWithBeatTracking(
+            deckId,
+            title: finalTitle,
+            artist: artist ?? 'Archivo Local',
+            audioSamples: pcm,
+          );
+        }
         return;
       }
     }

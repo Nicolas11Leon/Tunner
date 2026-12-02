@@ -23,6 +23,8 @@ class _PracticeRecorderDockState extends State<PracticeRecorderDock>
   late AnimationController _pulseController;
   late Animation<double> _pulseAnimation;
 
+  TunerViewModel? _vm;
+
   @override
   void initState() {
     super.initState();
@@ -37,7 +39,35 @@ class _PracticeRecorderDockState extends State<PracticeRecorderDock>
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final nextVm = context.read<TunerViewModel>();
+    if (!identical(_vm, nextVm)) {
+      _vm?.removeListener(_handleRecordingStateChanged);
+      _vm = nextVm;
+      _vm?.addListener(_handleRecordingStateChanged);
+    }
+    _handleRecordingStateChanged();
+  }
+
+  void _handleRecordingStateChanged() {
+    if (!mounted) return;
+    final isRecording = _vm?.isAudioRecording ?? false;
+    if (isRecording) {
+      if (!_pulseController.isAnimating) {
+        unawaited(_pulseController.repeat(reverse: true));
+      }
+    } else {
+      if (_pulseController.isAnimating) {
+        _pulseController.stop();
+        _pulseController.reset();
+      }
+    }
+  }
+
+  @override
   void dispose() {
+    _vm?.removeListener(_handleRecordingStateChanged);
     _pulseController.dispose();
     super.dispose();
   }
@@ -65,17 +95,6 @@ class _PracticeRecorderDockState extends State<PracticeRecorderDock>
     final hasActiveRecording = data.$2 != null;
     final hasSavedTake =
         hasActiveRecording || data.$3.isNotEmpty || data.$4.isNotEmpty;
-
-    if (isRecording) {
-      if (!_pulseController.isAnimating) {
-        unawaited(_pulseController.repeat(reverse: true));
-      }
-    } else {
-      if (_pulseController.isAnimating) {
-        _pulseController.stop();
-        _pulseController.reset();
-      }
-    }
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),

@@ -1,7 +1,9 @@
+import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
+import '../../acoustic_lab/domain/harmonic_series_analyzer.dart';
 import '../../chord_analyzer/domain/chord_entity.dart';
 import '../../chord_analyzer/domain/polyphonic_pitch_entity.dart';
 import 'tuner_acoustic_telemetry.dart';
@@ -102,12 +104,13 @@ class AcousticChordTelemetry {
   );
 }
 
-/// Canal inmutable de telemetria espectral y ventana PCM capturada.
+/// Canal inmutable de telemetria espectral, ventana PCM y analisis timbrico H1-H8.
 @immutable
 class AcousticSpectrumTelemetry {
   final List<double> audioSamples;
   final List<double> chromaVector;
   final double sampleRateHz;
+  final TimbreAnalysisResult timbreAnalysis;
 
   const AcousticSpectrumTelemetry({
     this.audioSamples = const <double>[],
@@ -126,15 +129,41 @@ class AcousticSpectrumTelemetry {
       0.0,
     ],
     this.sampleRateHz = 44100.0,
+    this.timbreAnalysis = TimbreAnalysisResult.empty,
   });
 
   @override
   bool operator ==(Object other) {
     if (identical(this, other)) return true;
-    return other is AcousticSpectrumTelemetry &&
-        listEquals<double>(other.audioSamples, audioSamples) &&
-        listEquals<double>(other.chromaVector, chromaVector) &&
-        _busDoubleEquals(other.sampleRateHz, sampleRateHz);
+    if (other is! AcousticSpectrumTelemetry) return false;
+    if (!listEquals<double>(other.audioSamples, audioSamples) ||
+        !listEquals<double>(other.chromaVector, chromaVector) ||
+        !_busDoubleEquals(other.sampleRateHz, sampleRateHz) ||
+        !_busDoubleEquals(
+          other.timbreAnalysis.fundamentalHz,
+          timbreAnalysis.fundamentalHz,
+        ) ||
+        !_busDoubleEquals(
+          other.timbreAnalysis.spectralCentroidHz,
+          timbreAnalysis.spectralCentroidHz,
+        ) ||
+        !_busDoubleEquals(
+          other.timbreAnalysis.totalHarmonicDistortionPercent,
+          timbreAnalysis.totalHarmonicDistortionPercent,
+        ) ||
+        other.timbreAnalysis.harmonics.length !=
+            timbreAnalysis.harmonics.length) {
+      return false;
+    }
+    for (int i = 0; i < timbreAnalysis.harmonics.length; i++) {
+      if (!_busDoubleEquals(
+        other.timbreAnalysis.harmonics[i].relativeAmplitude,
+        timbreAnalysis.harmonics[i].relativeAmplitude,
+      )) {
+        return false;
+      }
+    }
+    return true;
   }
 
   @override
@@ -142,6 +171,10 @@ class AcousticSpectrumTelemetry {
     Object.hashAll(audioSamples),
     Object.hashAll(chromaVector),
     _busDoubleHash(sampleRateHz),
+    _busDoubleHash(timbreAnalysis.fundamentalHz),
+    _busDoubleHash(timbreAnalysis.spectralCentroidHz),
+    _busDoubleHash(timbreAnalysis.totalHarmonicDistortionPercent),
+    timbreAnalysis.harmonics.length,
   );
 }
 
@@ -184,6 +217,14 @@ class AcousticTelemetryBus {
 
   int? _scheduledFrameCallbackId;
   bool _isDisposed = false;
+
+  int _targetRenderFps = 60;
+  int get targetRenderFps => _targetRenderFps;
+  void setTargetRenderFps(int fps) {
+    _targetRenderFps = math.max(10, math.min(240, fps));
+  }
+
+  DateTime? _lastFlushTime;
 
   AcousticTelemetryBus({
     bool Function()? canScheduleVsyncFrame,
@@ -305,12 +346,21 @@ class AcousticTelemetryBus {
     if (_scheduledFrameCallbackId != null) {
       return;
     }
+    final minIntervalMs = 1000.0 / _targetRenderFps;
+    if (_lastFlushTime != null) {
+      final elapsed = DateTime.now().difference(_lastFlushTime!).inMilliseconds;
+      if (elapsed < minIntervalMs) {
+        _scheduledFrameCallbackId = _scheduleFrameCallback(_onVsyncFrame);
+        return;
+      }
+    }
     _scheduledFrameCallbackId = _scheduleFrameCallback(_onVsyncFrame);
   }
 
   void _onVsyncFrame(Duration _) {
     _scheduledFrameCallbackId = null;
     if (_isDisposed) return;
+    _lastFlushTime = DateTime.now();
     _flushPending();
   }
 

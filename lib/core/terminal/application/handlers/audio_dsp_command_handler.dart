@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import '../../../audio/domain/ffi/i_native_dsp_bridge.dart';
 import '../../../audio/domain/i_studio_audio_device_matrix_service.dart';
 import '../../../audio/domain/i_studio_audio_engine.dart';
@@ -6,6 +7,7 @@ import '../../../audio/domain/i_studio_master_clock_service.dart';
 import '../../../audio/domain/reverb/schroeder_reverb_engine.dart';
 import '../../../audio/domain/spatial/binaural_panner_engine.dart';
 import '../../../audio/infrastructure/studio_master_dsp_chain.dart';
+import '../../../concurrency/infrastructure/isolate_heavy_compute_runner.dart';
 import '../../domain/i_terminal_command_handler.dart';
 import '../../domain/tunner_os_command_entity.dart';
 
@@ -129,7 +131,7 @@ class AudioDspCommandHandler implements ITerminalCommandHandler {
     return TunnerOsCommandResult.error("Subcomando io desconocido: '$subCmd'");
   }
 
-  TunnerOsCommandResult _handleDsp(List<String> args) {
+  Future<TunnerOsCommandResult> _handleDsp(List<String> args) async {
     final nativeDspBridge = _getNativeDspBridge();
     final masterDspChain = _getMasterDspChain();
 
@@ -143,9 +145,19 @@ class AudioDspCommandHandler implements ITerminalCommandHandler {
         block = int.tryParse(args[2]) ?? 2048;
       }
 
-      final chain =
-          masterDspChain ?? StudioMasterDspChain(bridge: nativeDspBridge);
-      final res = chain.runBenchmark(iterations: iters, blockSize: block);
+      // Bounded limits (SEC-14)
+      iters = math.min(1000, math.max(1, iters));
+      block = math.min(8192, math.max(64, block));
+
+      final res = await runInBackground(() {
+        final chain =
+            masterDspChain ?? StudioMasterDspChain(bridge: nativeDspBridge);
+        try {
+          return chain.runBenchmark(iterations: iters, blockSize: block);
+        } finally {
+          chain.dispose();
+        }
+      });
 
       final report =
           '''
