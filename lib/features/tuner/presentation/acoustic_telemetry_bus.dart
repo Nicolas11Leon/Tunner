@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
@@ -217,6 +218,14 @@ class AcousticTelemetryBus {
   int? _scheduledFrameCallbackId;
   bool _isDisposed = false;
 
+  int _targetRenderFps = 60;
+  int get targetRenderFps => _targetRenderFps;
+  void setTargetRenderFps(int fps) {
+    _targetRenderFps = math.max(10, math.min(240, fps));
+  }
+
+  DateTime? _lastFlushTime;
+
   AcousticTelemetryBus({
     bool Function()? canScheduleVsyncFrame,
     int Function(FrameCallback callback)? scheduleFrameCallback,
@@ -337,12 +346,21 @@ class AcousticTelemetryBus {
     if (_scheduledFrameCallbackId != null) {
       return;
     }
+    final minIntervalMs = 1000.0 / _targetRenderFps;
+    if (_lastFlushTime != null) {
+      final elapsed = DateTime.now().difference(_lastFlushTime!).inMilliseconds;
+      if (elapsed < minIntervalMs) {
+        _scheduledFrameCallbackId = _scheduleFrameCallback(_onVsyncFrame);
+        return;
+      }
+    }
     _scheduledFrameCallbackId = _scheduleFrameCallback(_onVsyncFrame);
   }
 
   void _onVsyncFrame(Duration _) {
     _scheduledFrameCallbackId = null;
     if (_isDisposed) return;
+    _lastFlushTime = DateTime.now();
     _flushPending();
   }
 

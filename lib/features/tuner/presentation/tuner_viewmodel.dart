@@ -759,8 +759,16 @@ class TunerViewModel extends ChangeNotifier
     _dspEngineName = dspEngineName;
     _targetRenderFps = targetRenderFps;
     _centsPrecision = centsPrecision;
+    _telemetryBus.setTargetRenderFps(targetRenderFps);
     notifyListeners();
     unawaited(_triggerAutoSave());
+  }
+
+  /// Formatea los cents según la precisión configurada (_centsPrecision).
+  String formatCents(double cents) {
+    final decimals = _centsPrecision <= 0.15 ? 2 : 1;
+    final sign = cents >= 0 ? '+' : '';
+    return '$sign${cents.toStringAsFixed(decimals)}';
   }
 
   /// Modifica el temperamento histórico activo (ej. Werckmeister III, Mesotónico, Justo).

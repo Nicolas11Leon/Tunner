@@ -230,8 +230,8 @@ class EssentialTunerPanel extends StatelessWidget {
                         child: Text(
                           effectiveFreq > 0
                               ? (isInTune
-                                    ? "AFINADO (${cents >= 0 ? '+' : ''}${cents.toStringAsFixed(1)} cents)"
-                                    : "${cents >= 0 ? '+' : ''}${cents.toStringAsFixed(1)} cents")
+                                    ? "AFINADO (${viewModel.formatCents(cents)} cents)"
+                                    : "${viewModel.formatCents(cents)} cents")
                               : "ESPERANDO AUDIO",
                           style: TextStyle(
                             color: centsColor,
