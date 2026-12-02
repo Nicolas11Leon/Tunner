@@ -128,6 +128,7 @@ struct TunnerAudioEngine {
     float scratch_master_r[TUNNER_ENGINE_MAX_BLOCK_FRAMES];
 
     TunnerEngineMeters meters;
+    TunnerSequencer sequencer;
 
 #if TUNNER_HAS_MINIAUDIO
     ma_device device;
@@ -529,6 +530,16 @@ static void _tunner_pull_track_source(
             }
             break;
         }
+        case TUNNER_SOURCE_METRONOME: {
+            memcpy(out_l, engine->sequencer.metronome_buf_l, frames * sizeof(float));
+            memcpy(out_r, engine->sequencer.metronome_buf_r, frames * sizeof(float));
+            break;
+        }
+        case TUNNER_SOURCE_SEQUENCER: {
+            memcpy(out_l, engine->sequencer.score_buf_l, frames * sizeof(float));
+            memcpy(out_r, engine->sequencer.score_buf_r, frames * sizeof(float));
+            break;
+        }
         case TUNNER_SOURCE_NONE:
         default:
             memset(out_l, 0, frames * sizeof(float));
@@ -555,6 +566,9 @@ static void _tunner_process_chunk(
 ) {
     /* 1. Drenar comandos SPSC acumulados al inicio del bloque */
     _tunner_drain_commands(engine);
+
+    /* 1b. Avanzar secuenciador y metronomo sample-accurate una vez por chunk */
+    tunner_sequencer_process_block(&engine->sequencer, frames);
 
     /* 2. Captura full-duplex -> anillo SPSC sin bloqueos ni malloc */
     if (capture_in != NULL || (cap_l != NULL && cap_r != NULL)) {
@@ -877,6 +891,7 @@ TUNNER_ENGINE_EXPORT TunnerAudioEngine* tunner_engine_create(
     engine->master_mute = 0u;
     _tunner_ramp_init(&engine->master_gain_ramp, 1.0f);
     _tunner_limiter_init(&engine->limiter, engine->sample_rate);
+    tunner_sequencer_init(&engine->sequencer, engine->sample_rate);
     engine->meters.master_peak_db_l = -120.0f;
     engine->meters.master_peak_db_r = -120.0f;
 
@@ -1250,4 +1265,28 @@ TUNNER_ENGINE_EXPORT uint32_t tunner_engine_get_lookahead_samples(
         return 0u;
     }
     return engine->limiter.lookahead_samples;
+}
+
+TUNNER_ENGINE_EXPORT TunnerSequencer* tunner_engine_get_sequencer(
+    TunnerAudioEngine* engine
+) {
+    if (engine == NULL) {
+        return NULL;
+    }
+    return &engine->sequencer;
+}
+
+TUNNER_ENGINE_EXPORT int32_t tunner_engine_set_track_source_type(
+    TunnerAudioEngine* engine,
+    uint32_t track_index,
+    uint32_t source_type
+) {
+    if (engine == NULL || track_index >= TUNNER_ENGINE_MAX_TRACKS ||
+        source_type > TUNNER_SOURCE_SEQUENCER) {
+        return -1;
+    }
+    TunnerTrack* track = &engine->tracks[track_index];
+    track->source_type = source_type;
+    track->active = (source_type != TUNNER_SOURCE_NONE) ? 1u : 0u;
+    return 0;
 }
