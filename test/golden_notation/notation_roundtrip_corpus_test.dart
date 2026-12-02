@@ -98,52 +98,28 @@ const Map<String, String> _midiKnownDefects = {
 };
 
 const Map<String, String> _abcKnownDefects = {
-  'P01':
-      'Known defect TH-28 (A2-US-5.5): AbcScoreParser nunca asigna keySignatureFifths en MeasureEntity',
-  'P02':
-      'Known defect TH-28 (A2-US-5.5): AbcScoreParser nunca asigna keySignatureFifths en MeasureEntity',
-  'P03':
-      'Known defect TH-28 (A2-US-5.5): AbcScoreParser nunca asigna keySignatureFifths en MeasureEntity',
-  'P04':
-      'Known defect TH-28 (A2-US-5.5): AbcScoreParser nunca asigna keySignatureFifths en MeasureEntity',
-  'P05':
-      'Known defect TH-28 (A2-US-5.5): AbcScoreParser nunca asigna keySignatureFifths en MeasureEntity',
-  'P06':
-      'Known defect TH-28 (A2-US-5.5): AbcScoreParser nunca asigna keySignatureFifths en MeasureEntity',
-  'P07':
-      'Known defect TH-28 (A2-US-5.5): AbcScoreParser nunca asigna keySignatureFifths en MeasureEntity',
-  'P08':
-      'Known defect TH-28 (A2-US-5.5): AbcScoreParser nunca asigna keySignatureFifths en MeasureEntity',
-  'P10':
-      'Known defect TH-28 (A2-US-5.5): AbcScoreParser omite keySignatureFifths y persistencia de alteraciones en compas (TH-27) y CanonicalAbcExporter omite becuadro (TH-26)',
   'P11':
-      'Known defect TH-28 (A2-US-5.5): AbcScoreParser ignora ligaduras intra-compas "-" sin marcar isTied',
+      'Known defect TH-28 (A2-US-5.6): AbcScoreParser ignora ligaduras intra-compas "-" sin marcar isTied',
   'P12':
-      'Known defect TH-28 (A2-US-5.5): AbcScoreParser ignora ligaduras inter-compas "-" sin marcar isTied',
+      'Known defect TH-28 (A2-US-5.6): AbcScoreParser ignora ligaduras inter-compas "-" sin marcar isTied',
   'P13':
-      'Known defect TH-28 (A2-US-5.5): AbcScoreParser ignora cadenas de ligaduras "-" sin marcar isTied',
-  'P18':
-      'Known defect TH-28 (A2-US-5.5): AbcScoreParser no soporta grupos irregulares (3 en tresillos de corcheas',
-  'P19':
-      'Known defect TH-28 (A2-US-5.5): AbcScoreParser no soporta grupos irregulares (3 en tresillos de negras',
-  'P20':
-      'Known defect TH-28 (A2-US-5.5): AbcScoreParser no soporta grupos irregulares (5 en cincillos de semicorcheas',
+      'Known defect TH-28 (A2-US-5.6): AbcScoreParser ignora cadenas de ligaduras "-" sin marcar isTied',
   'P21':
-      'Known defect TH-28 (A2-US-5.5): AbcScoreParser concatena bloques [V:...] secuencialmente en lugar de separarlos en voces',
+      'Known defect TH-28 (A2-US-5.6): AbcScoreParser concatena bloques [V:...] secuencialmente en lugar de separarlos en voces',
   'P23':
-      'Known defect TH-28 (A2-US-5.5): AbcScoreParser concatena bloques [V:...] de Grand Staff en un solo pentagrama',
+      'Known defect TH-28 (A2-US-5.6): AbcScoreParser concatena bloques [V:...] de Grand Staff en un solo pentagrama',
   'P24':
-      'Known defect TH-28 (A2-US-5.5): AbcScoreParser ignora transpose= en cabecera K:/V:',
+      'Known defect TH-28 (A2-US-5.6): AbcScoreParser ignora transpose= en cabecera K:/V:',
   'P25':
-      'Known defect TH-28 (A2-US-5.5): AbcScoreParser ignora transpose= en cabecera K:/V:',
+      'Known defect TH-28 (A2-US-5.6): AbcScoreParser ignora transpose= en cabecera K:/V:',
   'P26':
-      'Known defect TH-28 (A2-US-5.5): AbcScoreParser ignora transpose= en cabecera K:/V:',
+      'Known defect TH-28 (A2-US-5.6): AbcScoreParser ignora transpose= en cabecera K:/V:',
   'P27':
-      'Known defect TH-28 (A2-US-5.5): AbcScoreParser descarta cambios de tempo inline [Q:1/4=...]',
+      'Known defect TH-28 (A2-US-5.6): AbcScoreParser descarta cambios de tempo inline [Q:1/4=...]',
   'P28':
-      'Known defect TH-28 (A2-US-5.5): AbcScoreParser elimina decoraciones dinamicas !pp!/!mf!/!ff!',
+      'Known defect TH-28 (A2-US-5.6): AbcScoreParser elimina decoraciones dinamicas !pp!/!mf!/!ff!',
   'P29':
-      'Known defect TH-28 (A2-US-5.5): AbcScoreParser ignora clef=perc y %%MIDI channel 10',
+      'Known defect TH-28 (A2-US-5.6): AbcScoreParser ignora clef=perc y %%MIDI channel 10',
 };
 
 void main() {
@@ -799,14 +775,15 @@ void _assertAbcParsedScore({
         equals(en.staff),
         reason: '${piece.id} [$stage] m$mIdx[$i] staff',
       );
+      final measureTpq = score.measures[mIdx].ticksPerQuarter.toDouble();
       expect(
         an.startTick.toDouble(),
-        closeTo(en.startQuarter * 4.0, 0.01),
+        closeTo(en.startQuarter * measureTpq, 0.01),
         reason: '${piece.id} [$stage] m$mIdx[$i] startTick',
       );
       expect(
         an.durationTicks.toDouble(),
-        closeTo(en.durationQuarters * 4.0, 0.01),
+        closeTo(en.durationQuarters * measureTpq, 0.01),
         reason: '${piece.id} [$stage] m$mIdx[$i] durationTicks',
       );
       if (!en.isRest) {
