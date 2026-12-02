@@ -2,6 +2,7 @@
 #define TUNNER_AUDIO_ENGINE_H
 
 #include <stdint.h>
+#include "tunner_sequencer.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -44,7 +45,9 @@ typedef enum TunnerSourceType {
     TUNNER_SOURCE_SINE = 1,
     TUNNER_SOURCE_PCM_RING = 2,
     TUNNER_SOURCE_CAPTURE_INPUT = 3,
-    TUNNER_SOURCE_CALLBACK = 4
+    TUNNER_SOURCE_CALLBACK = 4,
+    TUNNER_SOURCE_METRONOME = 5,
+    TUNNER_SOURCE_SEQUENCER = 6
 } TunnerSourceType;
 
 typedef enum TunnerEngineCommandType {
@@ -256,6 +259,22 @@ TUNNER_ENGINE_EXPORT uint32_t tunner_engine_get_command_queue_capacity(void);
  */
 TUNNER_ENGINE_EXPORT uint32_t tunner_engine_get_lookahead_samples(
     const TunnerAudioEngine* engine
+);
+
+/**
+ * Retorna el puntero al secuenciador sample-accurate embebido en el motor.
+ */
+TUNNER_ENGINE_EXPORT TunnerSequencer* tunner_engine_get_sequencer(
+    TunnerAudioEngine* engine
+);
+
+/**
+ * Configura el tipo de fuente de una pista (incluyendo TUNNER_SOURCE_METRONOME y TUNNER_SOURCE_SEQUENCER).
+ */
+TUNNER_ENGINE_EXPORT int32_t tunner_engine_set_track_source_type(
+    TunnerAudioEngine* engine,
+    uint32_t track_index,
+    uint32_t source_type
 );
 
 #ifdef __cplusplus

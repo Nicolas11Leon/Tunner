@@ -45,6 +45,7 @@ void main(List<String> args) async {
       assetName: 'features/audio_synthesizer/data/native_audio_engine_ffi.dart',
       sources: const [
         'native/engine/tunner_audio_engine.c',
+        'native/engine/tunner_sequencer.c',
         'native/engine/tunner_sf2_synth.c',
       ],
       includes: const ['native/engine', 'native/engine/third_party'],

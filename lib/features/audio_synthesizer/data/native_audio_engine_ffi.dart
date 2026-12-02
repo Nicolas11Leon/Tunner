@@ -13,6 +13,17 @@ import 'package:ffi/ffi.dart';
 const int kTunnerEngineMaxTracks = 16;
 const int kTunnerEngineMaxBuses = 4;
 
+/// Tipos de fuente de pista sincronizados con `TunnerSourceType`.
+abstract final class TunnerSourceType {
+  static const int none = 0;
+  static const int sine = 1;
+  static const int pcmRing = 2;
+  static const int captureInput = 3;
+  static const int callback = 4;
+  static const int metronome = 5;
+  static const int sequencer = 6;
+}
+
 /// Codigos de comando para la cola SPSC lock-free Dart -> C.
 abstract final class TunnerEngineCommandType {
   static const int nop = 0;
@@ -246,6 +257,20 @@ external int _nativeGetCommandQueueCapacity();
 )
 external int _nativeGetLookaheadSamples(Pointer<Void> engine);
 
+@Native<Pointer<Void> Function(Pointer<Void>)>(
+  symbol: 'tunner_engine_get_sequencer',
+)
+external Pointer<Void> _nativeGetSequencer(Pointer<Void> engine);
+
+@Native<Int32 Function(Pointer<Void>, Uint32, Uint32)>(
+  symbol: 'tunner_engine_set_track_source_type',
+)
+external int _nativeSetTrackSourceType(
+  Pointer<Void> engine,
+  int trackIndex,
+  int sourceType,
+);
+
 typedef _CreateC = Pointer<Void> Function(Uint32, Uint32);
 typedef _CreateDart = Pointer<Void> Function(int, int);
 typedef _DestroyC = Void Function(Pointer<Void>);
@@ -310,6 +335,10 @@ typedef _GetQueueCapC = Uint32 Function();
 typedef _GetQueueCapDart = int Function();
 typedef _GetLookaheadC = Uint32 Function(Pointer<Void>);
 typedef _GetLookaheadDart = int Function(Pointer<Void>);
+typedef _GetSequencerC = Pointer<Void> Function(Pointer<Void>);
+typedef _GetSequencerDart = Pointer<Void> Function(Pointer<Void>);
+typedef _SetTrackSourceTypeC = Int32 Function(Pointer<Void>, Uint32, Uint32);
+typedef _SetTrackSourceTypeDart = int Function(Pointer<Void>, int, int);
 
 class _NativeEngineResources {
   Pointer<Void> enginePtr = nullptr;
@@ -398,6 +427,8 @@ class NativeAudioEngineFfi {
   late final _ReadMetersDart _readMetersFn;
   late final _GetQueueCapDart _getQueueCapFn;
   late final _GetLookaheadDart _getLookaheadFn;
+  late final _GetSequencerDart _getSequencerFn;
+  late final _SetTrackSourceTypeDart _setTrackSourceTypeFn;
 
   NativeAudioEngineFfi({
     this.sampleRate = 48000,
@@ -476,6 +507,14 @@ class NativeAudioEngineFfi {
             .lookupFunction<_GetLookaheadC, _GetLookaheadDart>(
               'tunner_engine_get_lookahead_samples',
             );
+        _getSequencerFn = dylib
+            .lookupFunction<_GetSequencerC, _GetSequencerDart>(
+              'tunner_engine_get_sequencer',
+            );
+        _setTrackSourceTypeFn = dylib
+            .lookupFunction<_SetTrackSourceTypeC, _SetTrackSourceTypeDart>(
+              'tunner_engine_set_track_source_type',
+            );
       } else {
         createFn = _nativeCreate;
         _res.destroyFn = _nativeDestroy;
@@ -492,6 +531,8 @@ class NativeAudioEngineFfi {
         _readMetersFn = _nativeReadMeters;
         _getQueueCapFn = _nativeGetCommandQueueCapacity;
         _getLookaheadFn = _nativeGetLookaheadSamples;
+        _getSequencerFn = _nativeGetSequencer;
+        _setTrackSourceTypeFn = _nativeSetTrackSourceType;
       }
 
       final ptr = createFn(sampleRate, blockSize);
@@ -528,6 +569,18 @@ class NativeAudioEngineFfi {
   Pointer<Void> get sharedMetersAddress {
     if (!isNativeAvailable) return nullptr;
     return _getMetersPtrFn(_res.enginePtr).cast<Void>();
+  }
+
+  Pointer<Void> get sequencerPointer {
+    if (!isNativeAvailable) return nullptr;
+    return _getSequencerFn(_res.enginePtr);
+  }
+
+  int setTrackSourceType(int trackIndex, int sourceType) {
+    if (!isNativeAvailable || trackIndex < 0 || trackIndex >= maxTracks) {
+      return -1;
+    }
+    return _setTrackSourceTypeFn(_res.enginePtr, trackIndex, sourceType);
   }
 
   int startDuplex() {
