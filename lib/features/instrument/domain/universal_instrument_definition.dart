@@ -406,7 +406,7 @@ class UniversalInstrumentDefinition {
     category: HornbostelSachsCategory.chordophone,
     subfamily: InstrumentSubfamily.bowedStrings,
     tuningKey: InstrumentKey.concertC,
-    notationClef: InstrumentClef.treble,
+    notationClef: InstrumentClef.alto,
     transpositionSemitones: 0,
     acousticRange: AcousticRange(
       minFrequencyHz: 130.81, // C3

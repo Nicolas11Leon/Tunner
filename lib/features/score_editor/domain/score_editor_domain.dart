@@ -346,17 +346,62 @@ class ScoreEditorOperations {
     return newNotes;
   }
 
-  static String _transposeNoteName(String noteName, int semitones) {
-    final parsed = PitchConverter.tryParse(noteName);
-    if (parsed == null) return noteName;
-    final targetMidi = parsed.midi + semitones;
-    if (targetMidi < SpelledPitch.minMidi ||
-        targetMidi > SpelledPitch.maxMidi) {
-      return noteName;
+  /// Transpone todas las notas de una partitura utilizando [theory.Interval].
+  SongPackage transposeScore({
+    required SongPackage package,
+    required theory.Interval interval,
+  }) {
+    final updatedMeasures = <MeasureEntity>[];
+    for (final measure in package.score.measures) {
+      final updatedNotes = <HierarchicalNote>[];
+      for (final note in measure.notes) {
+        if (note.isRest || note.noteName.isEmpty || note.noteName == '--') {
+          updatedNotes.add(note);
+          continue;
+        }
+        final sp = theory.SpelledPitch.tryParse(note.noteName);
+        if (sp != null) {
+          final transposedSp = sp.transpose(interval);
+          updatedNotes.add(note.copyWith(noteName: transposedSp.toString()));
+        } else {
+          updatedNotes.add(note);
+        }
+      }
+      updatedMeasures.add(measure.copyWith(notes: updatedNotes));
     }
-    return PitchConverter.midiToSolfege(targetMidi);
+
+    final transposedKey = package.score.keySignature.transpose(interval);
+
+    return package.copyWith(
+      score: package.score.copyWith(
+        measures: updatedMeasures,
+        keySignature: transposedKey,
+      ),
+    );
   }
-}
+
+  /// Divide una nota larga que cruza o excede los límites del compás y asigna ligadura (`isTied = true`).
+  static List<HierarchicalNote> splitNoteAcrossBar(HierarchicalNote note, {int maxDurationTicks = 16}) {
+    if (note.durationTicks <= maxDurationTicks || note.isRest) {
+      return [note];
+    }
+    final splitNotes = <HierarchicalNote>[];
+    int remaining = note.durationTicks;
+    int currentStart = note.startTick;
+    while (remaining > 0) {
+      final chunkDuration = math.min(remaining, maxDurationTicks);
+      splitNotes.add(
+        note.copyWith(
+          startTick: currentStart,
+          durationTicks: chunkDuration,
+          isTied: true,
+        ),
+      );
+      remaining -= chunkDuration;
+      currentStart += chunkDuration;
+    }
+    return splitNotes;
+  }
 
 /// Gestor de transacciones con patrón Memento para Deshacer / Rehacer (Undo / Redo).
 class ScoreUndoRedoHistory {

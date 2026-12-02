@@ -2,7 +2,9 @@
 enum InstrumentClef {
   treble('Clave de Sol', '𝄞'),
   bass('Clave de Fa', '𝄢'),
-  alto('Clave de Do', '𝄡');
+  alto('Clave de Do en 3a (Alto)', '𝄡'),
+  tenor('Clave de Do en 4a (Tenor)', '𝄡'),
+  treble8va('Clave de Sol octavada (Treble 8va)', '𝄞8');
 
   final String displayName;
   final String symbol;
