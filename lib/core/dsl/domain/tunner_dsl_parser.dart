@@ -3,32 +3,20 @@ import 'tunner_dsl_diagnostic.dart';
 import 'tunner_dsl_lexer.dart';
 import 'tunner_dsl_token.dart';
 
-/// Resultado inmutable del análisis sintáctico de un script Tunner DSL.
 class TunnerDslParseResult {
-  /// Árbol de Sintaxis Abstracta generado. `null` si hubo errores fatales de análisis.
   final ProgramNode? program;
-
-  /// Lista de diagnósticos de error y advertencias emitidos durante el análisis.
   final List<TunnerDslDiagnostic> diagnostics;
 
   const TunnerDslParseResult({this.program, required this.diagnostics});
 
-  /// Indica si el análisis sintáctico fue 100% exitoso sin errores.
   bool get isSuccess => diagnostics.isEmpty && program != null;
 }
 
-/// Analizador sintáctico descendente recursivo (Recursive Descent Parser)
-/// para el lenguaje declarativo Tunner DSL.
-///
-/// Convierte un flujo de tokens en una jerarquía inmutable de `TunnerAstNode`,
-/// con recuperación ante errores en modo pánico para recopilar múltiples
-/// diagnósticos didácticos en una sola pasada.
 class TunnerDslParser {
   final List<TunnerDslDiagnostic> _diagnostics = [];
   final List<TunnerDslToken> _tokens = [];
   int _current = 0;
 
-  /// Analiza directamente una cadena de código fuente.
   TunnerDslParseResult parse(String sourceCode) {
     final lexer = TunnerDslLexer();
     final tokens = lexer.tokenize(sourceCode);
@@ -43,7 +31,6 @@ class TunnerDslParser {
     );
   }
 
-  /// Analiza una lista de tokens ya escaneados.
   TunnerDslParseResult parseTokens(List<TunnerDslToken> tokens) {
     _tokens.clear();
     _tokens.addAll(tokens);
@@ -93,22 +80,33 @@ class TunnerDslParser {
         return _parseTransportStatement();
       case TunnerDslTokenType.keywordLoop:
         return _parseLoopStatement();
+      case TunnerDslTokenType.keywordTrack:
+        return _parseTrackStatement();
+      case TunnerDslTokenType.keywordKey:
+        return _parseKeyStatement();
+      case TunnerDslTokenType.keywordMeter:
+        return _parseMeterStatement();
+      case TunnerDslTokenType.keywordVoice:
+        return _parseVoiceStatement();
+      case TunnerDslTokenType.keywordTuplet:
+        return _parseTupletStatement();
+      case TunnerDslTokenType.keywordVel:
+        return _parseVelStatement();
       case TunnerDslTokenType.semicolon:
-        _advance(); // Sentencia vacía redundante (e.g. ';;')
+        _advance();
         return null;
       default:
-        _error(token, 'Instrucción no válida o palabra clave esperada.');
+        _error(token, 'Instruccion no valida o palabra clave esperada.');
         _advance();
         return null;
     }
   }
 
-  /// Parsea: `tempo <bpm>;`
   TunnerStatementNode _parseTempoStatement() {
     _consume(TunnerDslTokenType.keywordTempo, "Se esperaba 'tempo'.");
     final numToken = _consume(
       TunnerDslTokenType.number,
-      'Se esperaba el valor numérico de BPM después de tempo.',
+      'Se esperaba el valor numerico de BPM despues de tempo.',
     );
     _consume(
       TunnerDslTokenType.semicolon,
@@ -121,7 +119,6 @@ class TunnerDslParser {
     return TempoStatementNode(bpm);
   }
 
-  /// Parsea: `channel <nombre>;`
   TunnerStatementNode _parseChannelStatement() {
     _consume(TunnerDslTokenType.keywordChannel, "Se esperaba 'channel'.");
     final idToken = _consume(
@@ -130,71 +127,60 @@ class TunnerDslParser {
     );
     _consume(
       TunnerDslTokenType.semicolon,
-      "Se esperaba ';' al final de la declaración de canal.",
+      "Se esperaba ';' al final de la declaracion de canal.",
     );
     return ChannelDeclNode(idToken.lexeme);
   }
 
-  /// Parsea: `connect @source -> @destination;`
-  TunnerStatementNode _parseConnectStatement() {
-    _consume(TunnerDslTokenType.keywordConnect, "Se esperaba 'connect'.");
-    final sourceToken = _consume(
+  String _parseEndpoint() {
+    final base = _consume(
       TunnerDslTokenType.atIdentifier,
-      "Se esperaba el nodo de origen (ej. '@synth.out').",
+      "Se esperaba el nodo '@target'.",
     );
-    _consume(
-      TunnerDslTokenType.arrow,
-      "Se esperaba el operador de conexión '->'.",
-    );
-    final destToken = _consume(
-      TunnerDslTokenType.atIdentifier,
-      "Se esperaba el nodo de destino (ej. '@master.in').",
-    );
-    _consume(
-      TunnerDslTokenType.semicolon,
-      "Se esperaba ';' al final de la sentencia connect.",
-    );
-
-    return ConnectStatementNode(
-      source: sourceToken.lexeme,
-      destination: destToken.lexeme,
-    );
+    if (_match(TunnerDslTokenType.dot)) {
+      final port = _consume(
+        TunnerDslTokenType.identifier,
+        "Se esperaba el puerto despues de '.'.",
+      );
+      return '${base.lexeme}.${port.lexeme}';
+    }
+    return base.lexeme;
   }
 
-  /// Parsea: `set @target.param = <valor> [unidad];`
+  TunnerStatementNode _parseConnectStatement() {
+    _consume(TunnerDslTokenType.keywordConnect, "Se esperaba 'connect'.");
+    final source = _parseEndpoint();
+    _consume(TunnerDslTokenType.arrow, "Se esperaba el operador '->'.");
+    final destination = _parseEndpoint();
+    _consume(
+      TunnerDslTokenType.semicolon,
+      "Se esperaba ';' al final de connect.",
+    );
+    return ConnectStatementNode(source: source, destination: destination);
+  }
+
   TunnerStatementNode _parseSetStatement() {
     _consume(TunnerDslTokenType.keywordSet, "Se esperaba 'set'.");
-    final atToken = _consume(
+    final targetToken = _consume(
       TunnerDslTokenType.atIdentifier,
-      "Se esperaba el identificador del dispositivo (ej. '@master').",
+      "Se esperaba el objetivo '@target'.",
     );
-
-    String target;
-    String parameter;
-
-    if (_match(TunnerDslTokenType.dot)) {
+    final String target;
+    final String parameter;
+    final dotIdx = targetToken.lexeme.indexOf('.');
+    if (dotIdx > 0 && dotIdx < targetToken.lexeme.length - 1) {
+      target = targetToken.lexeme.substring(0, dotIdx);
+      parameter = targetToken.lexeme.substring(dotIdx + 1);
+    } else {
+      _consume(TunnerDslTokenType.dot, "Se esperaba '.' despues del objetivo.");
       final paramToken = _consume(
         TunnerDslTokenType.identifier,
-        'Se esperaba el nombre del parámetro tras el punto.',
+        'Se esperaba el nombre del parametro.',
       );
-      target = atToken.lexeme;
+      target = targetToken.lexeme;
       parameter = paramToken.lexeme;
-    } else {
-      // El identificador @ ya puede contener un punto (ej. '@master.gain')
-      final dotIndex = atToken.lexeme.indexOf('.');
-      if (dotIndex != -1) {
-        target = atToken.lexeme.substring(0, dotIndex);
-        parameter = atToken.lexeme.substring(dotIndex + 1);
-      } else {
-        target = atToken.lexeme;
-        parameter = '';
-      }
     }
-
-    _consume(
-      TunnerDslTokenType.equals,
-      "Se esperaba '=' para asignar el valor.",
-    );
+    _consume(TunnerDslTokenType.equals, "Se esperaba '=' en sentencia set.");
 
     dynamic value;
     final valToken = _advance();
@@ -205,21 +191,15 @@ class TunnerDslParser {
     } else if (valToken.type == TunnerDslTokenType.identifier) {
       value = valToken.lexeme;
     } else {
-      _error(valToken, 'Valor asignado no válido en sentencia set.');
       value = valToken.lexeme;
     }
 
-    // Unidad opcional (ej. 'dB', 'ms', 's', 'Hz', 'BPM')
     String? unit;
     if (_peek().type == TunnerDslTokenType.identifier) {
       unit = _advance().lexeme;
     }
 
-    _consume(
-      TunnerDslTokenType.semicolon,
-      "Se esperaba ';' al final de la sentencia set.",
-    );
-
+    _consume(TunnerDslTokenType.semicolon, "Se esperaba ';'.");
     return SetParamStatementNode(
       target: target,
       parameter: parameter,
@@ -228,58 +208,54 @@ class TunnerDslParser {
     );
   }
 
-  /// Parsea: `note <pitch> <fraction>;`
   TunnerStatementNode _parseNoteStatement() {
     _consume(TunnerDslTokenType.keywordNote, "Se esperaba 'note'.");
     final pitchToken = _consume(
       TunnerDslTokenType.identifier,
-      "Se esperaba la nota tonal (ej. 'C4', 'A#4', 'Eb5').",
+      'Se esperaba la nota tonal.',
     );
     final durToken = _consumeDurationFraction(
-      "Se esperaba la fracción de duración (ej. '1/4', '1/8').",
+      'Se esperaba la fraccion de duracion.',
     );
-    _consume(
-      TunnerDslTokenType.semicolon,
-      "Se esperaba ';' al final de la sentencia note.",
-    );
+
+    bool tied = false;
+    if (_match(TunnerDslTokenType.tilde)) {
+      tied = true;
+    }
+
+    final articulations = <String>[];
+    while (_peek().type == TunnerDslTokenType.identifier) {
+      articulations.add(_advance().lexeme);
+    }
+
+    _consume(TunnerDslTokenType.semicolon, "Se esperaba ';'.");
 
     return NoteStatementNode(
       pitch: pitchToken.lexeme,
       durationFraction: durToken.lexeme,
+      tied: tied,
+      articulations: articulations,
     );
   }
 
-  /// Parsea: `chord [<pitch>, <pitch>, ...] <fraction>;`
   TunnerStatementNode _parseChordStatement() {
     _consume(TunnerDslTokenType.keywordChord, "Se esperaba 'chord'.");
-    _consume(
-      TunnerDslTokenType.leftBracket,
-      "Se esperaba '[' para iniciar la lista de notas del acorde.",
-    );
+    _consume(TunnerDslTokenType.leftBracket, "Se esperaba '['.");
 
     final pitches = <String>[];
     if (!_check(TunnerDslTokenType.rightBracket)) {
       do {
         final p = _consume(
           TunnerDslTokenType.identifier,
-          'Se esperaba una nota dentro del acorde.',
+          'Se esperaba nota en acorde.',
         );
         pitches.add(p.lexeme);
       } while (_match(TunnerDslTokenType.comma));
     }
 
-    _consume(
-      TunnerDslTokenType.rightBracket,
-      "Se esperaba ']' para cerrar la lista de notas.",
-    );
-
-    final durToken = _consumeDurationFraction(
-      'Se esperaba la fracción de duración tras el acorde.',
-    );
-    _consume(
-      TunnerDslTokenType.semicolon,
-      "Se esperaba ';' al final de la sentencia chord.",
-    );
+    _consume(TunnerDslTokenType.rightBracket, "Se esperaba ']'.");
+    final durToken = _consumeDurationFraction('Se esperaba duracion.');
+    _consume(TunnerDslTokenType.semicolon, "Se esperaba ';'.");
 
     return ChordStatementNode(
       pitches: pitches,
@@ -287,103 +263,148 @@ class TunnerDslParser {
     );
   }
 
-  /// Parsea: `rest <fraction>;`
   TunnerStatementNode _parseRestStatement() {
     _consume(TunnerDslTokenType.keywordRest, "Se esperaba 'rest'.");
     final durToken = _consumeDurationFraction(
-      'Se esperaba la fracción de duración del silencio.',
+      'Se esperaba duracion de silencio.',
     );
-    _consume(
-      TunnerDslTokenType.semicolon,
-      "Se esperaba ';' al final de la sentencia rest.",
-    );
-
+    _consume(TunnerDslTokenType.semicolon, "Se esperaba ';'.");
     return RestStatementNode(durToken.lexeme);
   }
 
-  TunnerDslToken _consumeDurationFraction(String expectedMessage) {
-    final durToken = _advance();
-    if (durToken.type != TunnerDslTokenType.fraction &&
-        durToken.type != TunnerDslTokenType.number) {
-      _error(durToken, expectedMessage);
-      return durToken;
-    }
-    if (!_isValidDurationFraction(durToken.lexeme)) {
-      _error(
-        durToken,
-        'Fracción de duración inválida "${durToken.lexeme}": debe ser positiva y sin división por cero.',
-      );
-    }
-    return durToken;
-  }
-
-  static bool _isValidDurationFraction(String lexeme) {
-    final trimmed = lexeme.trim();
-    if (trimmed.isEmpty) return false;
-    final parts = trimmed.split('/');
-    if (parts.length == 2) {
-      final numVal = double.tryParse(parts[0].trim());
-      final denVal = double.tryParse(parts[1].trim());
-      if (numVal == null ||
-          denVal == null ||
-          !numVal.isFinite ||
-          !denVal.isFinite ||
-          numVal <= 0.0 ||
-          denVal <= 0.0) {
-        return false;
-      }
-      final ratio = numVal / denVal;
-      return ratio.isFinite && ratio > 0.0;
-    }
-    if (parts.length == 1) {
-      final val = double.tryParse(trimmed);
-      return val != null && val.isFinite && val > 0.0;
-    }
-    return false;
-  }
-
-  /// Parsea: `play;`, `pause;`, `stop;`
   TunnerStatementNode _parseTransportStatement() {
     final token = _advance();
-    _consume(
-      TunnerDslTokenType.semicolon,
-      "Se esperaba ';' tras la orden de transporte.",
-    );
-    return TransportStatementNode(token.lexeme.toLowerCase());
+    _consume(TunnerDslTokenType.semicolon, "Se esperaba ';'.");
+    return TransportStatementNode(token.lexeme);
   }
 
-  /// Parsea: `loop <count> { <statements> }`
   TunnerStatementNode _parseLoopStatement() {
     _consume(TunnerDslTokenType.keywordLoop, "Se esperaba 'loop'.");
     final countToken = _consume(
       TunnerDslTokenType.number,
-      'Se esperaba el número de repeticiones del bucle.',
+      'Se esperaba conteo.',
     );
-    _consume(
-      TunnerDslTokenType.leftBrace,
-      "Se esperaba '{' para iniciar el bloque del bucle.",
-    );
+    _consume(TunnerDslTokenType.leftBrace, "Se esperaba '{'.");
 
-    final count = (countToken.literal is num)
-        ? (countToken.literal as num).toInt()
-        : 1;
     final body = <TunnerStatementNode>[];
-
     while (!_check(TunnerDslTokenType.rightBrace) && !_isAtEnd()) {
       final stmt = _parseStatement();
-      if (stmt != null) {
-        body.add(stmt);
-      }
+      if (stmt != null) body.add(stmt);
     }
-
-    _consume(
-      TunnerDslTokenType.rightBrace,
-      "Se esperaba '}' para cerrar el bloque del bucle.",
+    _consume(TunnerDslTokenType.rightBrace, "Se esperaba '}'.");
+    return LoopStatementNode(
+      count: (countToken.literal is num)
+          ? (countToken.literal as num).toInt()
+          : 1,
+      body: body,
     );
-    return LoopStatementNode(count: count, body: body);
   }
 
-  // Métodos auxiliares de parsing
+  TunnerStatementNode _parseTrackStatement() {
+    _consume(TunnerDslTokenType.keywordTrack, "Se esperaba 'track'.");
+    final nameToken = _consume(
+      TunnerDslTokenType.identifier,
+      'Se esperaba nombre de pista.',
+    );
+    _consume(TunnerDslTokenType.leftBrace, "Se esperaba '{'.");
+
+    final body = <TunnerStatementNode>[];
+    while (!_check(TunnerDslTokenType.rightBrace) && !_isAtEnd()) {
+      final stmt = _parseStatement();
+      if (stmt != null) body.add(stmt);
+    }
+    _consume(TunnerDslTokenType.rightBrace, "Se esperaba '}'.");
+    return TrackStatementNode(name: nameToken.lexeme, body: body);
+  }
+
+  TunnerStatementNode _parseKeyStatement() {
+    _consume(TunnerDslTokenType.keywordKey, "Se esperaba 'key'.");
+    final rootToken = _consume(
+      TunnerDslTokenType.identifier,
+      'Se esperaba raiz de tonalidad.',
+    );
+    String mode = '';
+    if (_peek().type == TunnerDslTokenType.identifier) {
+      mode = ' ${_advance().lexeme}';
+    }
+    _consume(TunnerDslTokenType.semicolon, "Se esperaba ';'.");
+    return KeyStatementNode('${rootToken.lexeme}$mode');
+  }
+
+  TunnerStatementNode _parseMeterStatement() {
+    _consume(TunnerDslTokenType.keywordMeter, "Se esperaba 'meter'.");
+    final meterToken = _consumeDurationFraction(
+      'Se esperaba fraccion de compas.',
+    );
+    _consume(TunnerDslTokenType.semicolon, "Se esperaba ';'.");
+    return MeterStatementNode(meterToken.lexeme);
+  }
+
+  TunnerStatementNode _parseVoiceStatement() {
+    _consume(TunnerDslTokenType.keywordVoice, "Se esperaba 'voice'.");
+    final nameToken = _consume(
+      TunnerDslTokenType.identifier,
+      'Se esperaba nombre de voz.',
+    );
+    _consume(TunnerDslTokenType.leftBrace, "Se esperaba '{'.");
+
+    final body = <TunnerStatementNode>[];
+    while (!_check(TunnerDslTokenType.rightBrace) && !_isAtEnd()) {
+      final stmt = _parseStatement();
+      if (stmt != null) body.add(stmt);
+    }
+    _consume(TunnerDslTokenType.rightBrace, "Se esperaba '}'.");
+    return VoiceStatementNode(name: nameToken.lexeme, body: body);
+  }
+
+  TunnerStatementNode _parseTupletStatement() {
+    _consume(TunnerDslTokenType.keywordTuplet, "Se esperaba 'tuplet'.");
+    final ratioToken = _consumeDurationFraction(
+      'Se esperaba fraccion de tresillo/tuplet.',
+    );
+    _consume(TunnerDslTokenType.leftBrace, "Se esperaba '{'.");
+
+    final body = <TunnerStatementNode>[];
+    while (!_check(TunnerDslTokenType.rightBrace) && !_isAtEnd()) {
+      final stmt = _parseStatement();
+      if (stmt != null) body.add(stmt);
+    }
+    _consume(TunnerDslTokenType.rightBrace, "Se esperaba '}'.");
+    return TupletStatementNode(ratio: ratioToken.lexeme, body: body);
+  }
+
+  TunnerStatementNode _parseVelStatement() {
+    _consume(TunnerDslTokenType.keywordVel, "Se esperaba 'vel'.");
+    final numToken = _consume(
+      TunnerDslTokenType.number,
+      'Se esperaba valor numerico de velocidad.',
+    );
+    _consume(TunnerDslTokenType.semicolon, "Se esperaba ';'.");
+    final vel = (numToken.literal is num)
+        ? (numToken.literal as num).toInt()
+        : 80;
+    return VelStatementNode(vel);
+  }
+
+  TunnerDslToken _consume(TunnerDslTokenType type, String message) {
+    if (_check(type)) return _advance();
+    final token = _peek();
+    _error(token, message);
+    throw FormatException(message);
+  }
+
+  TunnerDslToken _consumeDurationFraction(String message) {
+    if (_check(TunnerDslTokenType.fraction)) {
+      return _advance();
+    }
+    if (_check(TunnerDslTokenType.number)) {
+      return _advance();
+    }
+    final token = _peek();
+    _error(token, message);
+    throw FormatException(message);
+  }
+
   bool _match(TunnerDslTokenType type) {
     if (_check(type)) {
       _advance();
@@ -408,12 +429,6 @@ class TunnerDslParser {
 
   TunnerDslToken _previous() => _tokens[_current - 1];
 
-  TunnerDslToken _consume(TunnerDslTokenType type, String message) {
-    if (_check(type)) return _advance();
-    _error(_peek(), message);
-    throw FormatException(message);
-  }
-
   void _error(TunnerDslToken token, String message) {
     _diagnostics.add(
       TunnerDslDiagnostic.error(
@@ -424,25 +439,18 @@ class TunnerDslParser {
     );
   }
 
-  /// Sincronización en modo pánico para recuperar el analizador tras un error de sintaxis
   void _synchronize() {
     _advance();
     while (!_isAtEnd()) {
       if (_previous().type == TunnerDslTokenType.semicolon) return;
-      if (_previous().type == TunnerDslTokenType.rightBrace) return;
-
       switch (_peek().type) {
+        case TunnerDslTokenType.keywordTempo:
         case TunnerDslTokenType.keywordChannel:
-        case TunnerDslTokenType.keywordConnect:
-        case TunnerDslTokenType.keywordSet:
         case TunnerDslTokenType.keywordNote:
         case TunnerDslTokenType.keywordChord:
         case TunnerDslTokenType.keywordRest:
-        case TunnerDslTokenType.keywordTempo:
-        case TunnerDslTokenType.keywordPlay:
-        case TunnerDslTokenType.keywordPause:
-        case TunnerDslTokenType.keywordStop:
-        case TunnerDslTokenType.keywordLoop:
+        case TunnerDslTokenType.keywordTrack:
+        case TunnerDslTokenType.keywordVoice:
           return;
         default:
           _advance();

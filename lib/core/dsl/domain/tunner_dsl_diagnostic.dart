@@ -1,9 +1,5 @@
 /// Severidad del diagnóstico emitido durante el análisis léxico o sintáctico.
-enum TunnerDslDiagnosticSeverity {
-  error,
-  warning,
-  info,
-}
+enum TunnerDslDiagnosticSeverity { error, warning, info }
 
 /// Diagnóstico pedagógico y de depuración emitido por el compilador de Tunner DSL.
 ///
@@ -31,7 +27,11 @@ class TunnerDslDiagnostic {
   });
 
   /// Crea un diagnóstico de nivel de error.
-  factory TunnerDslDiagnostic.error(String message, {required int line, required int column}) {
+  factory TunnerDslDiagnostic.error(
+    String message, {
+    required int line,
+    required int column,
+  }) {
     return TunnerDslDiagnostic(
       message: message,
       line: line,
@@ -41,7 +41,11 @@ class TunnerDslDiagnostic {
   }
 
   /// Crea un diagnóstico de nivel de advertencia.
-  factory TunnerDslDiagnostic.warning(String message, {required int line, required int column}) {
+  factory TunnerDslDiagnostic.warning(
+    String message, {
+    required int line,
+    required int column,
+  }) {
     return TunnerDslDiagnostic(
       message: message,
       line: line,
@@ -60,7 +64,8 @@ class TunnerDslDiagnostic {
   }
 
   factory TunnerDslDiagnostic.fromJson(Map<String, dynamic> json) {
-    final severityName = json['severity'] as String? ?? TunnerDslDiagnosticSeverity.error.name;
+    final severityName =
+        json['severity'] as String? ?? TunnerDslDiagnosticSeverity.error.name;
     final parsedSeverity = TunnerDslDiagnosticSeverity.values.firstWhere(
       (s) => s.name == severityName,
       orElse: () => TunnerDslDiagnosticSeverity.error,

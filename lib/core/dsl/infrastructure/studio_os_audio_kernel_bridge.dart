@@ -60,7 +60,10 @@ class StudioOsAudioKernelBridge {
     matrixService?.setChannelRouting(channel, 'master');
   }
 
-  Future<void> _handleConnectionChanged(String source, String destination) async {
+  Future<void> _handleConnectionChanged(
+    String source,
+    String destination,
+  ) async {
     // Normaliza prefijos '@'
     final cleanSource = source.replaceFirst('@', '');
     final cleanDest = destination.replaceFirst('@', '');
@@ -122,7 +125,11 @@ class StudioOsAudioKernelBridge {
     else if (cleanTarget == 'synth') {
       if (synthVoicePool != null) {
         if (cleanParam == 'waveform' || cleanParam == 'wave') {
-          final waveStr = value.toString().toLowerCase().replaceAll('"', '').replaceAll("'", '');
+          final waveStr = value
+              .toString()
+              .toLowerCase()
+              .replaceAll('"', '')
+              .replaceAll("'", '');
           switch (waveStr) {
             case 'sine':
               synthVoicePool!.setDslWaveform(DslSynthWaveform.sine);
@@ -191,13 +198,14 @@ class StudioOsAudioKernelBridge {
   Future<void> _handleScheduledNoteTriggered(StudioOsNoteEvent event) async {
     if (_isDisposed || synthVoicePool == null) return;
 
-    final effectiveDurationMs = (event.durationMs > 0
-            ? event.durationMs
-            : TunnerDslInterpreter.calculateDurationMs(
-                event.durationFraction,
-                _currentBpm,
-              ).round())
-        .clamp(10, 10000);
+    final effectiveDurationMs =
+        (event.durationMs > 0
+                ? event.durationMs
+                : TunnerDslInterpreter.calculateDurationMs(
+                    event.durationFraction,
+                    _currentBpm,
+                  ).round())
+            .clamp(10, 10000);
     final offsetMs = event.scheduledOffsetMs > 0 ? event.scheduledOffsetMs : 0;
 
     void triggerNote() {
@@ -234,13 +242,14 @@ class StudioOsAudioKernelBridge {
   Future<void> _handleScheduledChordTriggered(StudioOsChordEvent event) async {
     if (_isDisposed || synthVoicePool == null) return;
 
-    final effectiveDurationMs = (event.durationMs > 0
-            ? event.durationMs
-            : TunnerDslInterpreter.calculateDurationMs(
-                event.durationFraction,
-                _currentBpm,
-              ).round())
-        .clamp(10, 10000);
+    final effectiveDurationMs =
+        (event.durationMs > 0
+                ? event.durationMs
+                : TunnerDslInterpreter.calculateDurationMs(
+                    event.durationFraction,
+                    _currentBpm,
+                  ).round())
+            .clamp(10, 10000);
     final offsetMs = event.scheduledOffsetMs > 0 ? event.scheduledOffsetMs : 0;
 
     void triggerChord() {
