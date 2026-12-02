@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import '../../../core/design_system/studio_design_system.dart';
-import '../../../core/domain/theory/theory.dart' hide Key;
+import '../../../core/domain/theory/theory.dart' hide Key, ChordQuality;
 import '../../harmonic_tutor/domain/harmonic_role_entity.dart';
 import '../../harmonic_tutor/domain/harmonic_tutor_session_entity.dart';
 import '../../harmonic_tutor/presentation/harmonic_tutor_modal.dart';
