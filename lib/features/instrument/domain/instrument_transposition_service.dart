@@ -86,6 +86,16 @@ class InstrumentTranspositionService
   }) {
     final sp = SpelledPitch.tryParse(writtenNote);
     if (sp != null) {
+      if (instrument.transpositionSemitones == 0 &&
+          ((sp.step == PitchStep.c && sp.alter == -1) ||
+              (sp.step == PitchStep.b && sp.alter == 1) ||
+              (sp.step == PitchStep.e && sp.alter == 1) ||
+              (sp.step == PitchStep.f && sp.alter == -1))) {
+        return _midiToNoteName(
+          sp.midi,
+          useScientificNotation: useScientificNotation,
+        );
+      }
       final interval = _intervalFromSemitones(
         instrument.transpositionSemitones,
       );
