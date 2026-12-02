@@ -2,12 +2,15 @@
 library;
 
 export 'anacrusis.dart';
+export 'interval.dart';
+export 'key.dart';
 export 'key_map.dart';
 export 'musical_duration.dart';
 export 'pitch_converter.dart';
 export 'pitch_math.dart';
 export 'pitch_step.dart';
 export 'pitch_temperament.dart';
+export 'scale.dart';
 export 'spelled_pitch.dart';
 export 'tempo_map.dart';
 export 'time_signature.dart';
