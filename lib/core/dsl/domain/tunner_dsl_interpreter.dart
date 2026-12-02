@@ -139,12 +139,13 @@ class TunnerDslInterpreter
       final newEvents = isDryRun
           ? const <StudioOsAudioEvent>[]
           : (eventsBefore >= eventsAfter.length && eventsAfter.isNotEmpty)
-              ? eventsAfter.sublist(
-                  (eventsAfter.length - context.executedStatements).clamp(0, eventsAfter.length),
-                )
-              : eventsAfter.sublist(
-                  eventsBefore.clamp(0, eventsAfter.length),
-                );
+          ? eventsAfter.sublist(
+              (eventsAfter.length - context.executedStatements).clamp(
+                0,
+                eventsAfter.length,
+              ),
+            )
+          : eventsAfter.sublist(eventsBefore.clamp(0, eventsAfter.length));
 
       return TunnerDslExecutionReport(
         isSuccess: true,
@@ -173,7 +174,11 @@ class TunnerDslInterpreter
       stopwatch.stop();
       context.warnings.add('Excepción durante evaluación: $e');
       context.diagnostics.add(
-        TunnerDslDiagnostic.error('Excepcion durante evaluacion: $e', line: 1, column: 1),
+        TunnerDslDiagnostic.error(
+          'Excepcion durante evaluacion: $e',
+          line: 1,
+          column: 1,
+        ),
       );
 
       return TunnerDslExecutionReport(
@@ -192,7 +197,8 @@ class TunnerDslInterpreter
     if (context.executedStatements >= context.maxStatements) {
       throw TunnerDslSecurityLimitException(
         code: 'MAX_STATEMENTS_EXCEEDED',
-        message: 'Limite global de seguridad excedido: maximo ${context.maxStatements} sentencias permitidas.',
+        message:
+            'Limite global de seguridad excedido: maximo ${context.maxStatements} sentencias permitidas.',
       );
     }
     context.executedStatements++;
@@ -214,6 +220,9 @@ class TunnerDslInterpreter
     TunnerDslExecutionContext context,
   ) async {
     _consumeStatementBudget(context);
+    if (!node.bpm.isFinite || node.bpm <= 0.0) {
+      throw FormatException('Tempo BPM invalido: ${node.bpm}');
+    }
     context.currentBpm = node.bpm.clamp(20.0, 360.0);
     await context.kernel.dispatchTempo(context.currentBpm);
   }
@@ -256,11 +265,23 @@ class TunnerDslInterpreter
     TunnerDslExecutionContext context,
   ) async {
     _consumeStatementBudget(context);
-    final midi = pitchToMidi(node.pitch);
+    final midi = tryPitchToMidi(node.pitch);
+    if (midi == null) {
+      throw FormatException('Nota musical invalida en DSL: "${node.pitch}"');
+    }
+    final fracVal = tryParseFraction(node.durationFraction);
+    if (fracVal == null) {
+      throw FormatException(
+        'Fraccion ritmica invalida en DSL: "${node.durationFraction}"',
+      );
+    }
     final freq = midiToFrequency(midi);
     final scheduledOffsetMs = context.currentScheduledOffsetMs;
-    final beats = parseFraction(node.durationFraction) * 4.0;
-    final durationMsExact = calculateDurationMs(node.durationFraction, context.currentBpm);
+    final beats = fracVal * 4.0;
+    final durationMsExact = tryCalculateDurationMs(
+      node.durationFraction,
+      context.currentBpm,
+    )!;
     final durationMs = durationMsExact.round();
 
     context.currentBeatOffset += beats;
@@ -283,18 +304,30 @@ class TunnerDslInterpreter
     TunnerDslExecutionContext context,
   ) async {
     _consumeStatementBudget(context);
+    final fracVal = tryParseFraction(node.durationFraction);
+    if (fracVal == null) {
+      throw FormatException(
+        'Fraccion ritmica invalida en acorde DSL: "${node.durationFraction}"',
+      );
+    }
     final midiNotes = <int>[];
     final frequencies = <double>[];
 
     for (final p in node.pitches) {
-      final m = pitchToMidi(p);
+      final m = tryPitchToMidi(p);
+      if (m == null) {
+        throw FormatException('Nota musical invalida en acorde DSL: "$p"');
+      }
       midiNotes.add(m);
       frequencies.add(midiToFrequency(m));
     }
 
     final scheduledOffsetMs = context.currentScheduledOffsetMs;
-    final beats = parseFraction(node.durationFraction) * 4.0;
-    final durationMsExact = calculateDurationMs(node.durationFraction, context.currentBpm);
+    final beats = fracVal * 4.0;
+    final durationMsExact = tryCalculateDurationMs(
+      node.durationFraction,
+      context.currentBpm,
+    )!;
     final durationMs = durationMsExact.round();
 
     context.currentBeatOffset += beats;
@@ -317,9 +350,18 @@ class TunnerDslInterpreter
     TunnerDslExecutionContext context,
   ) async {
     _consumeStatementBudget(context);
+    final fracVal = tryParseFraction(node.durationFraction);
+    if (fracVal == null) {
+      throw FormatException(
+        'Fraccion ritmica invalida en silencio DSL: "${node.durationFraction}"',
+      );
+    }
     final scheduledOffsetMs = context.currentScheduledOffsetMs;
-    final beats = parseFraction(node.durationFraction) * 4.0;
-    final durationMsExact = calculateDurationMs(node.durationFraction, context.currentBpm);
+    final beats = fracVal * 4.0;
+    final durationMsExact = tryCalculateDurationMs(
+      node.durationFraction,
+      context.currentBpm,
+    )!;
     final durationMs = durationMsExact.round();
 
     context.currentBeatOffset += beats;
@@ -353,7 +395,8 @@ class TunnerDslInterpreter
       context.currentLoopDepth--;
       throw TunnerDslSecurityLimitException(
         code: 'MAX_LOOP_DEPTH_EXCEEDED',
-        message: 'Limite de anidamiento de bucles excedido: maximo ${context.maxLoopDepth} niveles permitidos.',
+        message:
+            'Limite de anidamiento de bucles excedido: maximo ${context.maxLoopDepth} niveles permitidos.',
       );
     }
 
@@ -369,11 +412,12 @@ class TunnerDslInterpreter
     }
   }
 
-  /// Convierte una cadena de nota científica o solfeo (ej. 'C4', 'A#4', 'Eb5', 'Do4', 'Sol#4') a número MIDI (0-127).
-  static int pitchToMidi(String pitch) {
-    if (pitch.isEmpty) return 60; // C4 default
-
+  /// Convierte una cadena de nota cientifica o solfeo (ej. 'C4', 'A#4', 'Eb5', 'Do4', 'Sol#4')
+  /// a numero MIDI (0-127), o retorna `null` si la sintaxis es invalida.
+  static int? tryPitchToMidi(String pitch) {
     final trimmed = pitch.trim();
+    if (trimmed.isEmpty) return null;
+
     final upper = trimmed.toUpperCase();
 
     const solfegeMap = {
@@ -388,12 +432,20 @@ class TunnerDslInterpreter
 
     String letter = upper[0];
     int octaveIndex = 1;
+    bool matchedSolfege = false;
     for (final entry in solfegeMap.entries) {
       if (upper.startsWith(entry.key)) {
         letter = entry.value;
         octaveIndex = entry.key.length;
+        matchedSolfege = true;
         break;
       }
+    }
+
+    const noteMap = {'C': 0, 'D': 2, 'E': 4, 'F': 5, 'G': 7, 'A': 9, 'B': 11};
+
+    if (!matchedSolfege && !noteMap.containsKey(letter)) {
+      return null;
     }
 
     var accidental = 0;
@@ -412,40 +464,73 @@ class TunnerDslInterpreter
 
     var octave = 4;
     if (octaveIndex < trimmed.length) {
-      octave = int.tryParse(trimmed.substring(octaveIndex)) ?? 4;
+      final parsedOctave = int.tryParse(trimmed.substring(octaveIndex));
+      if (parsedOctave == null) return null;
+      octave = parsedOctave;
     }
 
-    final noteMap = {
-      'C': 0,
-      'D': 2,
-      'E': 4,
-      'F': 5,
-      'G': 7,
-      'A': 9,
-      'B': 11,
-    };
-
-    final semitone = (noteMap[letter] ?? 0) + accidental;
+    final semitone = noteMap[letter]! + accidental;
     final midi = (octave + 1) * 12 + semitone;
-    return midi.clamp(0, 127);
+    if (midi < 0 || midi > 127) return null;
+    return midi;
   }
+
+  /// Convierte una cadena de nota científica o solfeo (ej. 'C4', 'A#4', 'Eb5', 'Do4', 'Sol#4') a número MIDI (0-127).
+  static int pitchToMidi(String pitch) => tryPitchToMidi(pitch) ?? 60;
 
   /// Calcula la frecuencia en Hz a partir del número de nota MIDI estándar.
   /// Fórmula canónica: f = referencePitchHz * 2^((midi - 69) / 12)
-  static double midiToFrequency(int midiNote, {double referencePitchHz = 440.0}) {
+  static double midiToFrequency(
+    int midiNote, {
+    double referencePitchHz = 440.0,
+  }) {
     final safeRef = referencePitchHz > 0.0 ? referencePitchHz : 440.0;
     return safeRef * math.pow(2.0, (midiNote - 69.0) / 12.0);
   }
 
+  /// Convierte una fraccion textual canonica (ej. '1/4', '1/8', '0.25') a valor
+  /// flotante positivo y finito, o retorna `null` si es invalida o divide por cero.
+  static double? tryParseFraction(String fraction) {
+    final trimmed = fraction.trim();
+    if (trimmed.isEmpty) return null;
+    final parts = trimmed.split('/');
+    if (parts.length == 2) {
+      final numVal = double.tryParse(parts[0].trim());
+      final denVal = double.tryParse(parts[1].trim());
+      if (numVal == null ||
+          denVal == null ||
+          !numVal.isFinite ||
+          !denVal.isFinite ||
+          numVal <= 0.0 ||
+          denVal <= 0.0) {
+        return null;
+      }
+      final ratio = numVal / denVal;
+      return ratio.isFinite && ratio > 0.0 ? ratio : null;
+    }
+    if (parts.length == 1) {
+      final val = double.tryParse(trimmed);
+      if (val == null || !val.isFinite || val <= 0.0) return null;
+      return val;
+    }
+    return null;
+  }
+
   /// Convierte una fracción textual canónica (ej. '1/4', '1/8', '1/2', '1/16') a valor flotante relativo.
   static double parseFraction(String fraction) {
-    final parts = fraction.split('/');
-    if (parts.length == 2) {
-      final num = double.tryParse(parts[0]) ?? 1.0;
-      final den = double.tryParse(parts[1]) ?? 4.0;
-      if (den != 0.0) return num / den;
-    }
-    return double.tryParse(fraction) ?? 0.25;
+    return tryParseFraction(fraction) ?? 0.25;
+  }
+
+  /// Calcula la duracion en milisegundos de una fraccion ritmica validando
+  /// estrictamente que la fraccion y el tempo en BPM sean positivos y finitos.
+  static double? tryCalculateDurationMs(String fraction, double bpm) {
+    if (!bpm.isFinite || bpm <= 0.0) return null;
+    final fracVal = tryParseFraction(fraction);
+    if (fracVal == null) return null;
+    final beats = fracVal * 4.0;
+    final msPerBeat = 60000.0 / bpm;
+    final durationMs = beats * msPerBeat;
+    return durationMs.isFinite ? durationMs : null;
   }
 
   /// Calcula la duración en milisegundos de una fracción rítmica en base al tempo en BPM.

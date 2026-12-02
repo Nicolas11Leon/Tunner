@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import '../core/concurrency/infrastructure/isolate_heavy_compute_runner.dart';
 import '../core/audio/domain/ffi/i_native_dsp_bridge.dart';
 import '../core/audio/domain/i_studio_audio_device_matrix_service.dart';
 import '../core/audio/domain/i_studio_audio_engine.dart';
@@ -133,9 +134,11 @@ class HeadlessCompositionRoot {
     double initialBpm = 120.0,
     void Function()? onScoreEditorNotify,
   }) {
-    final fileGateway = platformFileGateway ??
+    final fileGateway =
+        platformFileGateway ??
         PosixFileGateway(rootDirectory: workspaceDirectory);
-    final localPersistence = persistenceService ??
+    final localPersistence =
+        persistenceService ??
         AtomicJsonFilePersistenceService(
           directory: workspaceDirectory,
           logger: logger,
@@ -147,12 +150,14 @@ class HeadlessCompositionRoot {
 
     final outEngine = audioEngine ?? MemoryStudioAudioEngine();
     final inEngine = audioInputEngine ?? MemoryStudioAudioInputEngine();
-    final matrix = audioMatrixService ??
+    final matrix =
+        audioMatrixService ??
         StudioAudioDeviceMatrixService(
           outputEngine: outEngine,
           inputEngine: inEngine,
           persistenceService:
-              hardwarePersistenceService ?? MemoryAudioHardwarePersistenceService(),
+              hardwarePersistenceService ??
+              MemoryAudioHardwarePersistenceService(),
           captureService:
               masterCaptureService ?? MemoryStudioMasterCaptureService(),
           logger: logger,
@@ -161,7 +166,8 @@ class HeadlessCompositionRoot {
     final clock =
         masterClockService ?? StudioMasterClockService(initialBpm: initialBpm);
 
-    final fsRepo = fileSystemRepository ??
+    final fsRepo =
+        fileSystemRepository ??
         LocalDiskStudioFileSystemRepository(
           customRootPath: workspaceDirectory.path,
           seedProvider: workspaceSeedProvider,
@@ -206,6 +212,7 @@ class HeadlessCompositionRoot {
       exportPersistenceService: stemExportService,
       logger: logger,
       onNotify: onScoreEditorNotify ?? () {},
+      heavyComputeRunner: const IsolateHeavyComputeRunner(),
     );
 
     final projectStorage = LocalProjectStorageRepository();

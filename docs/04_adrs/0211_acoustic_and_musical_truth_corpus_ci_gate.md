@@ -1,6 +1,6 @@
 # ADR 0211: Corpus de Verdad Acustica y Musical como Compuerta de CI (Auditoria v2 - Fase P0)
 
-- **Estado:** Aprobado
+- **Estado:** Aprobado (parcialmente reemplazado: el punto 4 de la Decision, matriz multiplataforma de CI, queda sustituido por [ADR 0217](0217_ci_linux_only_runners.md); el resto sigue vigente)
 - **Fecha:** 2026-11-29
 - **Autor:** Nicolas Leon
 - **Documento Base:** [DOC-AUDIT-2026-002](../05_audits/2026-11-29_auditoria_forense_integral_v2.md) y [PLAN-GLOBAL-AUDIT2-2026-001](../05_implementation_plans/plan_audit_v2_master_stability_truth_and_mcp_composer.md)

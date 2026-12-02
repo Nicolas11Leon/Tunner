@@ -11,7 +11,6 @@ class _ChordCorpusCase {
   final int expectedRootIndex;
   final String expectedSymbol;
   final ChordQuality? expectedQuality;
-  final String? skipReason;
 
   const _ChordCorpusCase({
     required this.id,
@@ -20,7 +19,6 @@ class _ChordCorpusCase {
     required this.expectedRootIndex,
     required this.expectedSymbol,
     required this.expectedQuality,
-    this.skipReason,
   });
 }
 
@@ -99,8 +97,6 @@ void main() {
       expectedRootIndex: 5,
       expectedSymbol: 'Faug',
       expectedQuality: ChordQuality.augmented,
-      skipReason:
-          'Known defect DSP-07 / TH-01 (A2-US-1.5 / A2-US-3.7): Symmetric augmented triad lacks bass-root disambiguation (returns C#aug)',
     ),
     // 9-10: sus2
     _ChordCorpusCase(
@@ -110,8 +106,6 @@ void main() {
       expectedRootIndex: 0,
       expectedSymbol: 'Csus2',
       expectedQuality: ChordQuality.sus2,
-      skipReason:
-          'Known defect DSP-07 / TH-01 (A2-US-1.5 / A2-US-3.7): Pitch-class equivalence sus2/sus4 lacks bass-root disambiguation (returns Gsus4)',
     ),
     _ChordCorpusCase(
       id: '10_Dsus2_root',
@@ -120,8 +114,6 @@ void main() {
       expectedRootIndex: 2,
       expectedSymbol: 'Dsus2',
       expectedQuality: ChordQuality.sus2,
-      skipReason:
-          'Known defect DSP-07 / TH-01 (A2-US-1.5 / A2-US-3.7): Pitch-class equivalence sus2/sus4 lacks bass-root disambiguation (returns Asus4)',
     ),
     // 11-12: sus4
     _ChordCorpusCase(
@@ -131,8 +123,6 @@ void main() {
       expectedRootIndex: 0,
       expectedSymbol: 'Csus4',
       expectedQuality: ChordQuality.sus4,
-      skipReason:
-          'Known defect DSP-07 / TH-01 (A2-US-1.5 / A2-US-3.7): Pitch-class equivalence sus4/sus2 lacks bass-root disambiguation (returns Fsus2)',
     ),
     _ChordCorpusCase(
       id: '12_Gsus4_root',
@@ -141,8 +131,6 @@ void main() {
       expectedRootIndex: 7,
       expectedSymbol: 'Gsus4',
       expectedQuality: ChordQuality.sus4,
-      skipReason:
-          'Known defect DSP-07 / TH-01 (A2-US-1.5 / A2-US-3.7): Pitch-class equivalence sus4/sus2 lacks bass-root disambiguation (returns Csus2)',
     ),
     // 13-14: Dominant 7
     _ChordCorpusCase(
@@ -202,9 +190,7 @@ void main() {
       midiNotes: [59, 62, 65, 68],
       expectedRootIndex: 11,
       expectedSymbol: 'Bdim7',
-      expectedQuality: null,
-      skipReason:
-          'Known defect DSP-07 / TH-01 (A2-US-1.5 / A2-US-3.7): ChordQuality lacks diminished7 (dim7) template (returns Fdim)',
+      expectedQuality: ChordQuality.diminished7,
     ),
     _ChordCorpusCase(
       id: '20_Cdim7_root',
@@ -212,9 +198,7 @@ void main() {
       midiNotes: [60, 63, 66, 69],
       expectedRootIndex: 0,
       expectedSymbol: 'Cdim7',
-      expectedQuality: null,
-      skipReason:
-          'Known defect DSP-07 / TH-01 (A2-US-1.5 / A2-US-3.7): ChordQuality lacks diminished7 (dim7) template (returns Adim)',
+      expectedQuality: ChordQuality.diminished7,
     ),
     // 21-22: Half-diminished 7 (m7b5)
     _ChordCorpusCase(
@@ -223,9 +207,7 @@ void main() {
       midiNotes: [59, 62, 65, 69],
       expectedRootIndex: 11,
       expectedSymbol: 'Bm7b5',
-      expectedQuality: null,
-      skipReason:
-          'Known defect DSP-07 / TH-01 (A2-US-1.5 / A2-US-3.7): ChordQuality lacks half-diminished (m7b5) template (returns Dm)',
+      expectedQuality: ChordQuality.halfDiminished7,
     ),
     _ChordCorpusCase(
       id: '22_Fsharp_m7b5_root',
@@ -233,9 +215,7 @@ void main() {
       midiNotes: [54, 57, 60, 64],
       expectedRootIndex: 6,
       expectedSymbol: 'F#m7b5',
-      expectedQuality: null,
-      skipReason:
-          'Known defect DSP-07 / TH-01 (A2-US-1.5 / A2-US-3.7): ChordQuality lacks half-diminished (m7b5) template (returns Am)',
+      expectedQuality: ChordQuality.halfDiminished7,
     ),
     // 23-24: Inversions (bass note != root)
     _ChordCorpusCase(
@@ -262,41 +242,37 @@ void main() {
     });
 
     for (final testCase in corpus) {
-      test(
-        '${testCase.id}: ${testCase.label}',
-        () {
-          final recognizer = PolyphonicChordRecognizer(stateless: true);
-          final samples = generator.generatePolyphonicChord(
-            midiNotes: testCase.midiNotes,
-            sampleRate: sampleRate,
-            sampleCount: sampleCount,
-            harmonicWeights: const <double>[1.0, 0.35, 0.15],
-          );
+      test('${testCase.id}: ${testCase.label}', () {
+        final recognizer = PolyphonicChordRecognizer(stateless: true);
+        final samples = generator.generatePolyphonicChord(
+          midiNotes: testCase.midiNotes,
+          sampleRate: sampleRate,
+          sampleCount: sampleCount,
+          harmonicWeights: const <double>[1.0, 0.35, 0.15],
+        );
 
-          final recognized = recognizer.identifyFromSamples(
-            samples: samples,
-            sampleRate: sampleRate.toDouble(),
-          );
+        final recognized = recognizer.identifyFromSamples(
+          samples: samples,
+          sampleRate: sampleRate.toDouble(),
+        );
 
-          expect(recognized.isRecognized, isTrue, reason: 'Chord not recognized');
-          expect(
-            recognized.rootNoteIndex,
-            equals(testCase.expectedRootIndex),
-            reason:
-                'Expected root ${testCase.expectedRootIndex}, got ${recognized.rootNoteIndex}',
-          );
-          expect(
-            recognized.symbol,
-            equals(testCase.expectedSymbol),
-            reason:
-                'Expected ${testCase.expectedSymbol}, got ${recognized.symbol} (${recognized.confidence.toStringAsFixed(3)})',
-          );
-          if (testCase.expectedQuality != null) {
-            expect(recognized.quality, equals(testCase.expectedQuality));
-          }
-        },
-        skip: testCase.skipReason,
-      );
+        expect(recognized.isRecognized, isTrue, reason: 'Chord not recognized');
+        expect(
+          recognized.rootNoteIndex,
+          equals(testCase.expectedRootIndex),
+          reason:
+              'Expected root ${testCase.expectedRootIndex}, got ${recognized.rootNoteIndex}',
+        );
+        expect(
+          recognized.symbol,
+          equals(testCase.expectedSymbol),
+          reason:
+              'Expected ${testCase.expectedSymbol}, got ${recognized.symbol} (${recognized.confidence.toStringAsFixed(3)})',
+        );
+        if (testCase.expectedQuality != null) {
+          expect(recognized.quality, equals(testCase.expectedQuality));
+        }
+      });
     }
   });
 }

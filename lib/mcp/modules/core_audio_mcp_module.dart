@@ -7,6 +7,7 @@ import '../../core/audio/domain/i_studio_master_clock_service.dart';
 import '../../core/audio/domain/reverb/ir_convolution_processor.dart';
 import '../../core/audio/domain/reverb/schroeder_reverb_engine.dart';
 import '../../core/audio/domain/spatial/binaural_panner_engine.dart';
+import '../../core/audio/infrastructure/memory_studio_master_capture_service.dart';
 import '../../core/audio/infrastructure/studio_master_dsp_chain.dart';
 import '../../core/channels/domain/studio_channel_bus.dart';
 import '../../core/channels/domain/studio_modular_plug.dart';
@@ -32,12 +33,14 @@ class CoreAudioMcpModule implements IMcpFeatureModule {
   CoreAudioMcpModule(
     this.facade, {
     IStudioPatchbayRoutingService? patchbayService,
-    IrConvolutionProcessor convolutionProcessor = const IrConvolutionProcessor(),
-  })  : patchbayService = patchbayService ??
-            StudioPatchbayRoutingService.isolated(headless: true),
-        _convolutionProcessor = convolutionProcessor,
-        _fallbackReverb = SchroederReverbEngine(),
-        _fallbackBinaural = BinauralPannerEngine();
+    IrConvolutionProcessor convolutionProcessor =
+        const IrConvolutionProcessor(),
+  }) : patchbayService =
+           patchbayService ??
+           StudioPatchbayRoutingService.isolated(headless: true),
+       _convolutionProcessor = convolutionProcessor,
+       _fallbackReverb = SchroederReverbEngine(),
+       _fallbackBinaural = BinauralPannerEngine();
 
   @override
   String get moduleName => 'core_audio';
@@ -45,8 +48,7 @@ class CoreAudioMcpModule implements IMcpFeatureModule {
   IStudioAudioDeviceMatrixService get _matrixService =>
       facade.root.audioMatrixService;
 
-  IStudioMasterClockService get _clockService =>
-      facade.root.masterClockService;
+  IStudioMasterClockService get _clockService => facade.root.masterClockService;
 
   StudioMasterDspChain get _dspChain => facade.root.masterDspChain;
 
@@ -82,8 +84,9 @@ class CoreAudioMcpModule implements IMcpFeatureModule {
             'latencyMs': m.estimatedBufferLatencyMs,
             'effectiveMasterGain': m.effectiveMasterGain,
             'masterGainDb': m.masterGainDb,
-            'availableInputs':
-                m.availableInputs.map((d) => d.toJson()).toList(growable: false),
+            'availableInputs': m.availableInputs
+                .map((d) => d.toJson())
+                .toList(growable: false),
             'availableOutputs': m.availableOutputs
                 .map((d) => d.toJson())
                 .toList(growable: false),
@@ -399,14 +402,54 @@ class CoreAudioMcpModule implements IMcpFeatureModule {
           },
         },
         handler: (args) async {
-          final direction =
-              _requireNonEmptyString(args, 'direction').toLowerCase();
+          final direction = _requireNonEmptyString(
+            args,
+            'direction',
+          ).toLowerCase();
           final deviceId = _requireNonEmptyString(args, 'deviceId');
 
           if (direction == 'input') {
-            await _matrixService.selectInputDevice(deviceId);
+            try {
+              await _matrixService.selectInputDevice(deviceId);
+            } on ArgumentError catch (e) {
+              return McpToolResult.error(
+                e.message?.toString() ??
+                    'Audio input device "$deviceId" not found.',
+                details: {
+                  'direction': direction,
+                  'deviceId': deviceId,
+                  'availableDeviceIds': _matrixService.matrix.availableInputs
+                      .map((d) => d.id)
+                      .toList(growable: false),
+                },
+              );
+            } on StateError catch (e) {
+              return McpToolResult.error(
+                e.message,
+                details: {'direction': direction, 'deviceId': deviceId},
+              );
+            }
           } else if (direction == 'output') {
-            await _matrixService.selectOutputDevice(deviceId);
+            try {
+              await _matrixService.selectOutputDevice(deviceId);
+            } on ArgumentError catch (e) {
+              return McpToolResult.error(
+                e.message?.toString() ??
+                    'Audio output device "$deviceId" not found.',
+                details: {
+                  'direction': direction,
+                  'deviceId': deviceId,
+                  'availableDeviceIds': _matrixService.matrix.availableOutputs
+                      .map((d) => d.id)
+                      .toList(growable: false),
+                },
+              );
+            } on StateError catch (e) {
+              return McpToolResult.error(
+                e.message,
+                details: {'direction': direction, 'deviceId': deviceId},
+              );
+            }
           } else {
             throw McpException.invalidParams(
               'Invalid direction "$direction". Expected "input" or "output".',
@@ -416,10 +459,7 @@ class CoreAudioMcpModule implements IMcpFeatureModule {
           final activeDevice = direction == 'input'
               ? _matrixService.matrix.activeInputDevice.toJson()
               : _matrixService.matrix.activeOutputDevice.toJson();
-          final data = {
-            'direction': direction,
-            'activeDevice': activeDevice,
-          };
+          final data = {'direction': direction, 'activeDevice': activeDevice};
           facade.emitIpcEvent('audio.matrix.updated', data);
           return McpToolResult.json(data);
         },
@@ -480,8 +520,10 @@ class CoreAudioMcpModule implements IMcpFeatureModule {
         },
         handler: (args) async {
           final channelId = _requireNonEmptyString(args, 'channelId');
-          final destinationBus =
-              _requireNonEmptyString(args, 'destinationBus').toLowerCase();
+          final destinationBus = _requireNonEmptyString(
+            args,
+            'destinationBus',
+          ).toLowerCase();
           const allowed = {'master', 'cue', 'mute'};
           if (!allowed.contains(destinationBus)) {
             throw McpException.invalidParams(
@@ -517,9 +559,17 @@ class CoreAudioMcpModule implements IMcpFeatureModule {
         },
         handler: (args) async {
           final action = _requireNonEmptyString(args, 'action').toLowerCase();
+          final isHeadlessMemoryCapture =
+              _matrixService.captureService is MemoryStudioMasterCaptureService;
           if (action == 'start') {
             final rawDest = _requireNonEmptyString(args, 'destinationPath');
             final safeDest = facade.pathGuard.resolvePath(rawDest);
+            if (isHeadlessMemoryCapture) {
+              return McpToolResult.error(
+                'Master audio capture is not available in headless mode: no live hardware audio stream or disk capture backend is active.',
+                details: {'headless': true, 'action': action},
+              );
+            }
             await _matrixService.startMasterRecording(safeDest);
             final data = {
               'isMasterRecording': _matrixService.matrix.isMasterRecording,
@@ -528,7 +578,22 @@ class CoreAudioMcpModule implements IMcpFeatureModule {
             facade.emitIpcEvent('audio.matrix.updated', data);
             return McpToolResult.json(data);
           } else if (action == 'stop') {
+            if (isHeadlessMemoryCapture) {
+              return McpToolResult.error(
+                'Master audio capture is not available in headless mode: no live hardware audio stream or disk capture backend is active.',
+                details: {'headless': true, 'action': action},
+              );
+            }
             final filePath = await _matrixService.stopMasterRecording();
+            if (filePath == null || !File(filePath).existsSync()) {
+              return McpToolResult.error(
+                'Master audio capture stopped without producing a WAV file on disk.',
+                details: {
+                  'isMasterRecording': _matrixService.matrix.isMasterRecording,
+                  'action': action,
+                },
+              );
+            }
             final data = {
               'isMasterRecording': _matrixService.matrix.isMasterRecording,
               'filePath': filePath,
@@ -846,7 +911,9 @@ class CoreAudioMcpModule implements IMcpFeatureModule {
 
           final inputAbs = facade.pathGuard.resolvePath(inputRel);
           final outputAbs = facade.pathGuard.resolvePath(outputRel);
-          final irAbs = irRel != null ? facade.pathGuard.resolvePath(irRel) : null;
+          final irAbs = irRel != null
+              ? facade.pathGuard.resolvePath(irRel)
+              : null;
 
           final inputFile = File(inputAbs);
           if (!await inputFile.exists()) {
@@ -962,8 +1029,9 @@ class CoreAudioMcpModule implements IMcpFeatureModule {
               result = {
                 'action': action,
                 'removedChannelId': channelId,
-                'remainingChannels':
-                    patchbayService.channels.map((c) => c.id).toList(),
+                'remainingChannels': patchbayService.channels
+                    .map((c) => c.id)
+                    .toList(),
               };
             case 'set_gain':
               final channelId = _requireNonEmptyString(args, 'channelId');
@@ -1164,7 +1232,8 @@ class CoreAudioMcpModule implements IMcpFeatureModule {
         arguments: const [
           McpPromptArgument(
             name: 'goal',
-            description: 'Routing objective (e.g., sync_dj_and_score, vocal_monitoring).',
+            description:
+                'Routing objective (e.g., sync_dj_and_score, vocal_monitoring).',
             required: false,
           ),
         ],
@@ -1261,19 +1330,19 @@ class CoreAudioMcpModule implements IMcpFeatureModule {
   }
 
   Map<String, dynamic> _channelToJson(StudioChannelBus c) => {
-        'id': c.id,
-        'name': c.name,
-        'shortCode': c.shortCode,
-        'colorHex': c.colorHex,
-        'gain': c.gain,
-        'isMuted': c.isMuted,
-        'isSolo': c.isSolo,
-        'activeTrackTitle': c.activeTrackTitle,
-        'activeBpm': c.activeBpm,
-        'activeCamelotKey': c.activeCamelotKey,
-        'isPlaying': c.isPlaying,
-        'positionMs': c.positionMs,
-      };
+    'id': c.id,
+    'name': c.name,
+    'shortCode': c.shortCode,
+    'colorHex': c.colorHex,
+    'gain': c.gain,
+    'isMuted': c.isMuted,
+    'isSolo': c.isSolo,
+    'activeTrackTitle': c.activeTrackTitle,
+    'activeBpm': c.activeBpm,
+    'activeCamelotKey': c.activeCamelotKey,
+    'isPlaying': c.isPlaying,
+    'positionMs': c.positionMs,
+  };
 
   void _requireChannelExists(String channelId) {
     if (!patchbayService.matrix.channels.containsKey(channelId)) {

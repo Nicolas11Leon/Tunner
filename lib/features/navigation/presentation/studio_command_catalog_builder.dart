@@ -317,16 +317,26 @@ class StudioCommandCatalogBuilder {
         icon: Icons.save_rounded,
         category: 'Archivo',
         shortcutLabel: 'Ctrl+S',
-        onSelect: () {
-          unawaited(viewModel.savePersistedState());
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text(
-                'Espacio de trabajo guardado correctamente en almacenamiento local.',
+        onSelect: () async {
+          final messenger = ScaffoldMessenger.of(context);
+          try {
+            await viewModel.savePersistedState();
+            messenger.showSnackBar(
+              const SnackBar(
+                content: Text(
+                  'Espacio de trabajo guardado correctamente en almacenamiento local.',
+                ),
+                duration: Duration(seconds: 2),
               ),
-              duration: Duration(seconds: 2),
-            ),
-          );
+            );
+          } catch (e) {
+            messenger.showSnackBar(
+              SnackBar(
+                content: Text('Error al guardar espacio de trabajo: $e'),
+                duration: Duration(seconds: 3),
+              ),
+            );
+          }
         },
       ),
       CommandItem(

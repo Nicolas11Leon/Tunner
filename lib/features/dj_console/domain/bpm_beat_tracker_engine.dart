@@ -13,8 +13,8 @@ class BpmBeatTrackerEngine {
 
   const BpmBeatTrackerEngine({
     this.sampleRate = 44100,
-    this.windowSize = 1024,
-    this.hopSize = 512,
+    this.windowSize = 512,
+    this.hopSize = 128,
   });
 
   /// Convenience static estimation method.
@@ -23,6 +23,15 @@ class BpmBeatTrackerEngine {
     int sampleRate = 44100,
   }) {
     return BpmBeatTrackerEngine(sampleRate: sampleRate).estimate(samples);
+  }
+
+  /// Truthful static estimation method returning `null` when tempo cannot be
+  /// reliably determined (buffer too short, silence, or no transients).
+  static double? estimateBpmOrNull({
+    required Float32List samples,
+    int sampleRate = 44100,
+  }) {
+    return BpmBeatTrackerEngine(sampleRate: sampleRate).estimateOrNull(samples);
   }
 
   /// Estimates BPM off the UI thread using [Isolate.run].
@@ -39,15 +48,19 @@ class BpmBeatTrackerEngine {
   ///
   /// Returns a value clamped within [60.0, 180.0] BPM. If the buffer is unvoiced or
   /// contains insufficient temporal energy, returns fallback tempo 120.0 BPM.
-  double estimate(Float32List buffer) {
-    if (buffer.length < sampleRate) {
+  double estimate(Float32List buffer) => estimateOrNull(buffer) ?? 120.0;
+
+  /// Estimates the dominant tempo (BPM) or returns `null` when the buffer is
+  /// silent, shorter than 1 second, or lacks perceptible rhythmic transients.
+  double? estimateOrNull(Float32List buffer) {
+    if (sampleRate <= 0 || buffer.length < sampleRate) {
       // Less than 1 second of audio: insufficient for reliable beat estimation
-      return 120.0;
+      return null;
     }
 
     // 1. Compute Windowed Energy Envelope
     final numFrames = (buffer.length - windowSize) ~/ hopSize;
-    if (numFrames < 4) return 120.0;
+    if (numFrames < 4) return null;
 
     final energy = Float64List(numFrames);
     for (int m = 0; m < numFrames; m++) {
@@ -72,36 +85,74 @@ class BpmBeatTrackerEngine {
 
     if (maxOnset < 0.001) {
       // Signal contains no perceptible transients (near-silence or continuous sine)
-      return 120.0;
+      return null;
     }
 
-    // 3. Autocorrelation over the plausible tempo range [60, 180] BPM
+    // 3. Autocorrelation over the plausible tempo range [60, 180] BPM with unbiased normalization by (N - lag)
     final frameRate = sampleRate / hopSize; // frames per second
     final minLag = (frameRate * 60.0 / 180.0).round(); // ~180 BPM
     final maxLag = (frameRate * 60.0 / 60.0).round(); // ~60 BPM
 
-    if (maxLag >= numFrames) {
-      return 120.0;
+    if (maxLag >= numFrames || minLag <= 0) {
+      return null;
     }
 
-    double bestCorrelation = -1.0;
+    final corr = Float64List(maxLag + 1);
+    for (int lag = minLag; lag <= maxLag; lag++) {
+      double sum = 0.0;
+      final limit = numFrames - lag;
+      if (limit <= 0) continue;
+      for (int m = 0; m < limit; m++) {
+        sum += onsets[m] * onsets[m + lag];
+      }
+      corr[lag] = sum / limit;
+    }
+
+    // Apply musical tempo prior centered at 120 BPM and octave correction
+    double bestScore = -1.0;
     int bestLag = (frameRate * 60.0 / 120.0).round();
 
     for (int lag = minLag; lag <= maxLag; lag++) {
-      double correlation = 0.0;
-      final limit = numFrames - lag;
-      for (int m = 0; m < limit; m++) {
-        correlation += onsets[m] * onsets[m + lag];
+      final bpm = (frameRate * 60.0) / lag;
+      if (bpm < 60.0 || bpm > 180.0) continue;
+
+      // Gaussian tempo prior centered at 120 BPM
+      final prior = math.exp(-math.pow(bpm - 120.0, 2) / (2.0 * 35.0 * 35.0));
+
+      // Octave error protection: penalize half-tempo subharmonics
+      double octaveBonus = 1.0;
+      final fastLag = lag ~/ 2;
+      if (fastLag >= minLag && corr[fastLag] > corr[lag] * 0.6) {
+        octaveBonus = 0.4;
       }
-      if (correlation > bestCorrelation) {
-        bestCorrelation = correlation;
+
+      final score = corr[lag] * prior * octaveBonus;
+      if (score > bestScore) {
+        bestScore = score;
         bestLag = lag;
       }
     }
 
-    if (bestLag <= 0) return 120.0;
+    if (bestLag <= 0 || bestScore <= 0.0) return null;
 
-    final estimatedBpm = (frameRate * 60.0) / bestLag;
+    // 4. Parabolic interpolation around bestLag for sub-sample precision
+    double exactLag = bestLag.toDouble();
+    if (bestLag > minLag && bestLag < maxLag) {
+      final y1 = corr[bestLag - 1];
+      final y2 = corr[bestLag];
+      final y3 = corr[bestLag + 1];
+      final denom = (y1 - 2.0 * y2 + y3);
+      if (denom != 0.0) {
+        final delta = 0.5 * (y1 - y3) / denom;
+        if (delta.abs() <= 1.0) {
+          exactLag = bestLag + delta;
+        }
+      }
+    }
+
+    if (exactLag <= 0.0) return null;
+
+    final estimatedBpm = (frameRate * 60.0) / exactLag;
     return estimatedBpm.clamp(60.0, 180.0);
   }
 }

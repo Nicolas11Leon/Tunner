@@ -34,13 +34,13 @@ class WorkspaceFsMcpModule implements IMcpFeatureModule {
   WorkspaceFsMcpModule(
     this.facade, {
     TunnerPackageCodecService packageCodec = const TunnerPackageCodecService(),
-  })  : _packageCodec = packageCodec,
-        _availableSkins = List<StudioThemeSkinEntity>.from(
-          StudioThemeSkinEntity.defaultCatalog,
-        ),
-        _activeSkinId = StudioThemeSkinEntity.studioOledMonochrome.id,
-        _dockLayout = StudioDockLayoutEntity.presetClubClassic(),
-        _activeTabId = StudioWorkspaceTabId.home;
+  }) : _packageCodec = packageCodec,
+       _availableSkins = List<StudioThemeSkinEntity>.from(
+         StudioThemeSkinEntity.defaultCatalog,
+       ),
+       _activeSkinId = StudioThemeSkinEntity.studioOledMonochrome.id,
+       _dockLayout = StudioDockLayoutEntity.presetClubClassic(),
+       _activeTabId = StudioWorkspaceTabId.home;
 
   @override
   String get moduleName => 'workspace_fs';
@@ -93,8 +93,9 @@ class WorkspaceFsMcpModule implements IMcpFeatureModule {
             data: {
               'activeSkinId': _activeSkinId,
               'count': _availableSkins.length,
-              'skins':
-                  _availableSkins.map((s) => s.toJson()).toList(growable: false),
+              'skins': _availableSkins
+                  .map((s) => s.toJson())
+                  .toList(growable: false),
             },
           );
         },
@@ -338,7 +339,9 @@ class WorkspaceFsMcpModule implements IMcpFeatureModule {
                 }
                 final segments = cleanPath.split('/');
                 segments[segments.length - 1] = newName;
-                final newRel = facade.pathGuard.resolveRelativePath(segments.join('/'));
+                final newRel = facade.pathGuard.resolveRelativePath(
+                  segments.join('/'),
+                );
                 await _fsRepo.movePath(
                   oldRelativePath: cleanPath,
                   newRelativePath: newRel,
@@ -346,7 +349,9 @@ class WorkspaceFsMcpModule implements IMcpFeatureModule {
                 resultingPath = newRel;
               case 'move':
                 final rawTarget = _requireNonEmptyString(args, 'targetPath');
-                final cleanTarget = facade.pathGuard.resolveRelativePath(rawTarget);
+                final cleanTarget = facade.pathGuard.resolveRelativePath(
+                  rawTarget,
+                );
                 await _fsRepo.movePath(
                   oldRelativePath: cleanPath,
                   newRelativePath: cleanTarget,
@@ -440,12 +445,7 @@ class WorkspaceFsMcpModule implements IMcpFeatureModule {
             'hasAudioFiles': decoded.hasAudioFiles,
             'totalAudioBytes': decoded.totalAudioBytes,
             'audioFiles': decoded.audioFiles.entries
-                .map(
-                  (e) => {
-                    'name': e.key,
-                    'sizeBytes': e.value.lengthInBytes,
-                  },
-                )
+                .map((e) => {'name': e.key, 'sizeBytes': e.value.lengthInBytes})
                 .toList(growable: false),
             if (decoded.hasRoutingMatrix)
               'routingMatrixJson': decoded.routingMatrixJson,
@@ -490,8 +490,7 @@ class WorkspaceFsMcpModule implements IMcpFeatureModule {
           }
 
           final manifest = TunnerProjectManifestEntity.fromJson(rawManifest);
-          final routingMatrixJson =
-              _optionalJsonMap(args, 'routingMatrixJson');
+          final routingMatrixJson = _optionalJsonMap(args, 'routingMatrixJson');
           final scoreJson = _optionalJsonMap(args, 'scoreJson');
           final synthPresetJson = _optionalJsonMap(args, 'synthPresetJson');
           final djSessionJson = _optionalJsonMap(args, 'djSessionJson');
@@ -512,8 +511,9 @@ class WorkspaceFsMcpModule implements IMcpFeatureModule {
               }
               final cleanAudio = facade.pathGuard.resolveRelativePath(item);
               try {
-                audioFiles[cleanAudio.split('/').last] =
-                    await _fsRepo.readFile(cleanAudio);
+                audioFiles[cleanAudio.split('/').last] = await _fsRepo.readFile(
+                  cleanAudio,
+                );
               } on FileSystemException catch (e) {
                 throw McpException.fileNotFound(
                   'Audio file not found for packaging: $cleanAudio (${e.message})',
@@ -714,8 +714,10 @@ class WorkspaceFsMcpModule implements IMcpFeatureModule {
 
           if (movePanel != null) {
             final panelId = _requireNonEmptyString(movePanel, 'panelId');
-            final zoneStr =
-                _requireNonEmptyString(movePanel, 'targetZone').toLowerCase();
+            final zoneStr = _requireNonEmptyString(
+              movePanel,
+              'targetZone',
+            ).toLowerCase();
             final targetZone = _parseDockZone(zoneStr);
             nextLayout = nextLayout.movePanel(panelId, targetZone);
           }
@@ -802,10 +804,9 @@ class WorkspaceFsMcpModule implements IMcpFeatureModule {
         ],
         builder: (args) async {
           final packagePath = args['packagePath']?.trim();
-          final targetText =
-              packagePath != null && packagePath.isNotEmpty
-                  ? 'target archive "$packagePath"'
-                  : 'all .tunner archives found in tunner://workspace/tree';
+          final targetText = packagePath != null && packagePath.isNotEmpty
+              ? 'target archive "$packagePath"'
+              : 'all .tunner archives found in tunner://workspace/tree';
           return McpPromptResult(
             description: 'Cryptographic integrity audit for .tunner packages.',
             messages: [
@@ -908,7 +909,9 @@ class WorkspaceFsMcpModule implements IMcpFeatureModule {
   Map<String, dynamic> _dockLayoutToJson(StudioDockLayoutEntity layout) {
     final zones = <String, List<String>>{};
     for (final zone in StudioDockZone.values) {
-      zones[zone.name] = List<String>.from(layout.zonePanelIds[zone] ?? const []);
+      zones[zone.name] = List<String>.from(
+        layout.zonePanelIds[zone] ?? const [],
+      );
     }
     return {
       'zonePanelIds': zones,

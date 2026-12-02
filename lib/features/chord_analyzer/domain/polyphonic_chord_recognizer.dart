@@ -38,6 +38,12 @@ class PolyphonicChordRecognizer {
     _initTemplates();
   }
 
+  /// Sesgo de desempate cuando la nota mas grave coincide con la fundamental
+  /// del acorde candidato. Resuelve ambiguedades de clase cromatica simetrica
+  /// (`aug`, `dim7`, `sus2`/`sus4`) sin desplazar inversiones reales, cuya
+  /// similitud de coseno difiere en >= 0.13 respecto a la triada/tetrada correcta.
+  static const double _bassRootTieBreakBonus = 0.06;
+
   void _initTemplates() {
     for (int root = 0; root < 12; root++) {
       for (final quality in ChordQuality.values) {
@@ -49,8 +55,10 @@ class PolyphonicChordRecognizer {
           final pitchClass = (root + interval) % 12;
           // Ponderación armónica: Fundamental y tercera tienen peso preponderante
           double weight = 1.0;
+          if (interval == 6) weight = 0.85; // Quinta disminuida
           if (interval == 7) weight = 0.85; // Quinta justa
-          if (interval >= 10) weight = 0.90; // Séptimas
+          if (interval == 8) weight = 0.90; // Quinta aumentada
+          if (interval >= 9) weight = 0.90; // Sextas / Séptimas
 
           rawVector[pitchClass] = weight;
           notes.add(ChordEntity.chromaticNoteNames[pitchClass]);
@@ -58,12 +66,14 @@ class PolyphonicChordRecognizer {
 
         final normalized = ChromaVectorCalculator.normalizeChroma(rawVector);
 
-        _templates.add(_ChordTemplate(
-          rootIndex: root,
-          quality: quality,
-          normalizedVector: normalized,
-          notes: notes,
-        ));
+        _templates.add(
+          _ChordTemplate(
+            rootIndex: root,
+            quality: quality,
+            normalizedVector: normalized,
+            notes: notes,
+          ),
+        );
       }
     }
   }
@@ -76,37 +86,80 @@ class PolyphonicChordRecognizer {
     double noiseGateRms = 0.008,
     bool? stateless,
   }) {
-    final chroma = _calculator.calculateFromSamples(
+    final result = _calculator.calculateWithBassFromSamples(
       samples: samples,
       sampleRate: sampleRate,
       a4Ref: a4Ref,
       noiseGateRms: noiseGateRms,
     );
 
-    return identifyFromChroma(chroma, stateless: stateless);
+    return identifyFromChroma(
+      result.chroma,
+      bassPitchClass: result.bassPitchClass,
+      stateless: stateless,
+    );
   }
 
   /// Identifica el acorde a partir de un espectro de magnitudes MIDI [0..127]
-  /// ya calculado, evitando recalcular la DFT cuando otro detector ya la ejecuto.
+  /// ya calculado, evitando recalcular la FFT/DFT cuando otro detector ya la ejecuto.
   ChordEntity identifyFromMidiMagnitudes(
     List<double> rawMidiMagnitudes, {
     required double rms,
     int? minMidiNote,
     int? maxMidiNote,
+    bool applyNonMaxSuppression = true,
+    int? bassPitchClass,
     bool? stateless,
   }) {
+    final int? resolvedBass =
+        bassPitchClass ??
+        _inferBassPitchClassFromMidiMagnitudes(
+          rawMidiMagnitudes,
+          minMidiNote: minMidiNote ?? _calculator.minMidiNote,
+          maxMidiNote: maxMidiNote ?? _calculator.maxMidiNote,
+        );
     final chroma = _calculator.calculateFromMidiMagnitudes(
       rawMidiMagnitudes,
       rms: rms,
       minMidi: minMidiNote,
       maxMidi: maxMidiNote,
+      applyNonMaxSuppression: applyNonMaxSuppression,
     );
-    return identifyFromChroma(chroma, stateless: stateless);
+    return identifyFromChroma(
+      chroma,
+      bassPitchClass: resolvedBass,
+      stateless: stateless,
+    );
+  }
+
+  static int? _inferBassPitchClassFromMidiMagnitudes(
+    List<double> rawMidiMagnitudes, {
+    required int minMidiNote,
+    required int maxMidiNote,
+  }) {
+    if (rawMidiMagnitudes.length < 128) return null;
+    final int start = minMidiNote.clamp(0, 127);
+    final int end = maxMidiNote.clamp(start, 127);
+    double maxMag = 0.0;
+    for (int m = start; m <= end; m++) {
+      if (rawMidiMagnitudes[m] > maxMag) {
+        maxMag = rawMidiMagnitudes[m];
+      }
+    }
+    if (maxMag <= 0.0) return null;
+    final double bassThreshold = math.max(0.004, maxMag * 0.20);
+    for (int m = start; m <= end; m++) {
+      if (rawMidiMagnitudes[m] >= bassThreshold) {
+        return m % 12;
+      }
+    }
+    return null;
   }
 
   /// Identifica el acorde a partir de un vector de cromagrama normalizado de 12 clases.
   ChordEntity identifyFromChroma(
     List<double> chromaVector, {
+    int? bassPitchClass,
     bool? stateless,
   }) {
     final bool isStateless = stateless ?? this.stateless;
@@ -134,6 +187,7 @@ class PolyphonicChordRecognizer {
 
     _ChordTemplate? bestTemplate;
     double highestSimilarity = -1.0;
+    double highestScore = -1.0;
 
     for (final template in _templates) {
       // Producto escalar entre vectores L2 normalizados (Similitud de Coseno)
@@ -142,7 +196,14 @@ class PolyphonicChordRecognizer {
         dotProduct += chromaVector[i] * template.normalizedVector[i];
       }
 
-      if (dotProduct > highestSimilarity) {
+      final double score =
+          dotProduct +
+          (bassPitchClass != null && template.rootIndex == bassPitchClass
+              ? _bassRootTieBreakBonus
+              : 0.0);
+
+      if (score > highestScore) {
+        highestScore = score;
         highestSimilarity = dotProduct;
         bestTemplate = template;
       }

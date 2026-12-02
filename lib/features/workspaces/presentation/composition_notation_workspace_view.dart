@@ -1672,6 +1672,7 @@ class _CompositionNotationWorkspaceViewState
                             : null,
                         ghostHoverDurationTicks: _selectedDurationTicks,
                         ghostHoverIsRest: _isRestMode,
+                        paintDynamicLayer: false,
                       );
 
                       return MouseRegion(
@@ -1747,9 +1748,55 @@ class _CompositionNotationWorkspaceViewState
                                     canvasSize,
                                   ),
                               onVerticalDragEnd: _handleCanvasVerticalDragEnd,
-                              child: CustomPaint(
-                                painter: painter,
-                                size: canvasSize,
+                              child: RepaintBoundary(
+                                child: CustomPaint(
+                                  painter: painter,
+                                  size: canvasSize,
+                                ),
+                              ),
+                            ),
+                            IgnorePointer(
+                              child: RepaintBoundary(
+                                child: CustomPaint(
+                                  painter: ScoreDynamicOverlayPainter(
+                                    currentSubTick: viewModel.currentSubTick,
+                                    notes: viewModel.currentMeasureNotes,
+                                    history: viewModel.measureHistory,
+                                    liveNote: viewModel.noteName,
+                                    liveCents: viewModel.cents,
+                                    isCountingIn: viewModel.isCountingIn,
+                                    countInBeat: viewModel.countInBeat,
+                                    timeSignature:
+                                        viewModel.currentMeasureTimeSignature,
+                                    measureIndex: viewModel.currentMeasureIndex,
+                                    totalMeasures: viewModel.totalMeasures,
+                                    palette: palette,
+                                    clef: viewModel.activeInstrument.clef,
+                                    selectedNoteIndex:
+                                        viewModel.selectedScoreNoteIndex,
+                                    keySignatureFifths: 0,
+                                    enableSemanticNoteColoring: true,
+                                    enableLivePitchTrail: true,
+                                    loopStartMeasure: _isAbLoopActive
+                                        ? (_loopMeasureA - 1)
+                                        : null,
+                                    loopEndMeasure: _isAbLoopActive
+                                        ? (_loopMeasureB - 1)
+                                        : null,
+                                    ghostHoverTick:
+                                        _editMode == ScoreCanvasEditMode.write
+                                        ? _hoverGhostTick
+                                        : null,
+                                    ghostHoverNoteName:
+                                        _editMode == ScoreCanvasEditMode.write
+                                        ? _hoverGhostNoteName
+                                        : null,
+                                    ghostHoverDurationTicks:
+                                        _selectedDurationTicks,
+                                    ghostHoverIsRest: _isRestMode,
+                                  ),
+                                  size: canvasSize,
+                                ),
                               ),
                             ),
                             if (_hoverGhostNoteName != null &&

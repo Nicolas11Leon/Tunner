@@ -46,13 +46,13 @@ class DecodedWavAudio {
 
   /// Serializa los metadatos del audio decodificado (sin incluir el arreglo crudo de muestras).
   Map<String, dynamic> toJson() => {
-        'sampleRate': sampleRate,
-        'channels': channels,
-        'bitsPerSample': bitsPerSample,
-        'audioFormat': audioFormat,
-        'frameCount': frameCount,
-        'durationSeconds': durationSeconds,
-      };
+    'sampleRate': sampleRate,
+    'channels': channels,
+    'bitsPerSample': bitsPerSample,
+    'audioFormat': audioFormat,
+    'frameCount': frameCount,
+    'durationSeconds': durationSeconds,
+  };
 }
 
 /// Decodificador canonico compartido de archivos RIFF/WAVE en Pure Dart.
@@ -78,6 +78,142 @@ class OfflineWavDecoder {
 
   /// Metodo de instancia delegando a [decode] para inyeccion de dependencias.
   DecodedWavAudio decodeBytes(Uint8List wavBytes) => decode(wavBytes);
+
+  /// Valida estrictamente la integridad estructural del contenedor RIFF/WAVE.
+  ///
+  /// Verifica que existan la cabecera `RIFF`/`WAVE`, un chunk `fmt ` valido y
+  /// un chunk `data` no vacio, y que las longitudes declaradas en `RIFF`, `fmt `
+  /// y `data` esten contenidas dentro del tamano real de [wavBytes] (rechaza
+  /// archivos truncados). Lanza [FormatException] si alguna invariante falla.
+  static void validateStrict(
+    Uint8List wavBytes, {
+    bool allowExtendedPcmBitDepths = false,
+  }) {
+    if (wavBytes.length < 44) {
+      throw const FormatException(
+        'Buffer WAV demasiado corto: se requieren al menos 44 bytes.',
+      );
+    }
+
+    final riffTag = String.fromCharCodes(wavBytes.sublist(0, 4));
+    final waveTag = String.fromCharCodes(wavBytes.sublist(8, 12));
+    if (riffTag != 'RIFF' || waveTag != 'WAVE') {
+      throw FormatException(
+        'Cabecera RIFF/WAVE invalida: "$riffTag" / "$waveTag".',
+      );
+    }
+
+    final view = ByteData.sublistView(wavBytes);
+    final riffSize = view.getUint32(4, Endian.little);
+    if (riffSize < 36 || 8 + riffSize > wavBytes.length) {
+      throw FormatException(
+        'Contenedor RIFF truncado o inconsistente: declara ${8 + riffSize} bytes pero el buffer tiene ${wavBytes.length}.',
+      );
+    }
+
+    int? audioFormat;
+    int? channels;
+    int? sampleRate;
+    int? bitsPerSample;
+    int? dataSize;
+
+    int cursor = 12;
+    while (cursor + 8 <= wavBytes.length) {
+      final chunkId = String.fromCharCodes(
+        wavBytes.sublist(cursor, cursor + 4),
+      );
+      final chunkSize = view.getUint32(cursor + 4, Endian.little);
+      final chunkDataStart = cursor + 8;
+
+      if (chunkDataStart + chunkSize > wavBytes.length) {
+        throw FormatException(
+          'Chunk "$chunkId" truncado: declara $chunkSize bytes pero solo hay ${wavBytes.length - chunkDataStart} disponibles.',
+        );
+      }
+
+      if (chunkId == 'fmt ') {
+        if (chunkSize < 16) {
+          throw const FormatException('Chunk "fmt " truncado (< 16 bytes).');
+        }
+        int parsedFormat = view.getUint16(chunkDataStart, Endian.little);
+        channels = view.getUint16(chunkDataStart + 2, Endian.little);
+        sampleRate = view.getUint32(chunkDataStart + 4, Endian.little);
+        bitsPerSample = view.getUint16(chunkDataStart + 14, Endian.little);
+
+        if (parsedFormat == formatExtensible) {
+          if (chunkSize < 40) {
+            throw const FormatException(
+              'Chunk "fmt " WAVE_FORMAT_EXTENSIBLE truncado (< 40 bytes).',
+            );
+          }
+          parsedFormat = view.getUint16(chunkDataStart + 24, Endian.little);
+        }
+        audioFormat = parsedFormat;
+      } else if (chunkId == 'data') {
+        if (chunkSize <= 0) {
+          throw const FormatException('Chunk "data" vacio (0 bytes de audio).');
+        }
+        dataSize = chunkSize;
+      }
+
+      final paddedSize = chunkSize + (chunkSize & 1);
+      final nextCursor = chunkDataStart + paddedSize;
+      if (nextCursor <= cursor) break;
+      cursor = nextCursor;
+    }
+
+    if (audioFormat == null ||
+        channels == null ||
+        sampleRate == null ||
+        bitsPerSample == null) {
+      throw const FormatException('Chunk "fmt " ausente en archivo WAV.');
+    }
+    if (dataSize == null || dataSize <= 0) {
+      throw const FormatException(
+        'Chunk "data" ausente o vacio en archivo WAV.',
+      );
+    }
+    if (channels <= 0) {
+      throw FormatException('Numero de canales invalido: $channels.');
+    }
+    if (sampleRate <= 0) {
+      throw FormatException('Frecuencia de muestreo invalida: $sampleRate.');
+    }
+
+    final bool validPcm =
+        audioFormat == formatPcm &&
+        (allowExtendedPcmBitDepths
+            ? (bitsPerSample == 8 ||
+                  bitsPerSample == 16 ||
+                  bitsPerSample == 24 ||
+                  bitsPerSample == 32 ||
+                  bitsPerSample == 64)
+            : (bitsPerSample == 16 || bitsPerSample == 24));
+    final bool validFloat =
+        audioFormat == formatIeeeFloat &&
+        (allowExtendedPcmBitDepths
+            ? (bitsPerSample == 32 || bitsPerSample == 64)
+            : bitsPerSample == 32);
+
+    if (!validPcm && !validFloat) {
+      throw FormatException(
+        'Formato WAV no soportado: audioFormat=$audioFormat, bitsPerSample=$bitsPerSample.',
+      );
+    }
+
+    final int frameStride = (bitsPerSample ~/ 8) * channels;
+    if (frameStride <= 0 || dataSize < frameStride) {
+      throw const FormatException(
+        'Chunk "data" no contiene al menos un frame PCM completo.',
+      );
+    }
+  }
+
+  /// Valida estrictamente el contenedor RIFF/WAVE y decodifica a [DecodedWavAudio].
+  static DecodedWavAudio decodeStrict(Uint8List wavBytes) {
+    validateStrict(wavBytes);
+    return decode(wavBytes);
+  }
 
   /// Decodifica un buffer binario RIFF/WAVE completo en [DecodedWavAudio].
   /// Lanza [FormatException] si la cabecera es invalida o el formato no esta soportado.
@@ -107,7 +243,9 @@ class OfflineWavDecoder {
 
     int cursor = 12;
     while (cursor + 8 <= wavBytes.length) {
-      final chunkId = String.fromCharCodes(wavBytes.sublist(cursor, cursor + 4));
+      final chunkId = String.fromCharCodes(
+        wavBytes.sublist(cursor, cursor + 4),
+      );
       final chunkSize = view.getUint32(cursor + 4, Endian.little);
       final chunkDataStart = cursor + 8;
 
@@ -163,7 +301,8 @@ class OfflineWavDecoder {
 
     final bool isPcm16 = audioFormat == formatPcm && bitsPerSample == 16;
     final bool isPcm24 = audioFormat == formatPcm && bitsPerSample == 24;
-    final bool isFloat32 = audioFormat == formatIeeeFloat && bitsPerSample == 32;
+    final bool isFloat32 =
+        audioFormat == formatIeeeFloat && bitsPerSample == 32;
 
     if (!isPcm16 && !isPcm24 && !isFloat32) {
       throw FormatException(

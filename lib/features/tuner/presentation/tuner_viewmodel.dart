@@ -3,7 +3,9 @@ import 'dart:convert';
 import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 
+import '../../../core/concurrency/domain/i_heavy_compute_runner.dart';
 import '../../../core/audio/domain/i_audio_transcoder_port.dart';
+import '../../../core/audio/domain/i_studio_audio_input_engine.dart';
 import '../../../core/logging/domain/i_studio_logger.dart';
 import '../../../core/file_system/domain/i_platform_file_gateway.dart';
 import '../../../core/file_system/domain/i_studio_workspace_file_system.dart';
@@ -86,6 +88,7 @@ import '../../../core/audio/domain/i_studio_audio_device_matrix_port.dart';
 import '../../../core/audio/domain/audio_device_matrix_entity.dart';
 import '../domain/tuner_session_ports.dart';
 import '../domain/tunner_project_package_transfer.dart';
+import 'acoustic_telemetry_bus.dart';
 import 'tuner_acoustic_telemetry.dart';
 import 'controllers/tuner_calibration_and_drone_helper.dart';
 import '../../practice_recorder/presentation/practice_recorder_controller.dart';
@@ -109,6 +112,7 @@ class TunerViewModel extends ChangeNotifier
   final ILocalPersistenceService _persistenceService;
   final IScoreParserService _scoreImporterService;
   final IAudioSynthesizerService _audioSynthesizer;
+  final bool _ownsSynthesizer;
   final AcousticEchoSuppressor _echoSuppressor;
   final IPlatformFileGateway _platformFileGateway;
   final IAudioTranscoderPort _audioTranscoder;
@@ -116,8 +120,7 @@ class TunerViewModel extends ChangeNotifier
   late final ScoreEditorController _scoreEditorController;
   late final VocalPedagogyController _vocalPedagogyController;
 
-  final ValueNotifier<TunerAcousticTelemetry> _telemetryNotifier =
-      ValueNotifier<TunerAcousticTelemetry>(const TunerAcousticTelemetry());
+  final AcousticTelemetryBus _telemetryBus = AcousticTelemetryBus();
 
   StreamSubscription<double>? _amplitudeSubscription;
   StreamSubscription<Duration>? _positionSubscription;
@@ -204,6 +207,11 @@ class TunerViewModel extends ChangeNotifier
       PolyphonicMultiToneAnalysisResult.empty;
   bool _isChordRecognitionActive = false;
   List<double> _activeChromaVector = List<double>.filled(12, 0.0);
+  TimbreAnalysisResult _activeTimbreAnalysis = TimbreAnalysisResult.empty;
+  double _effectiveSampleRateHz = 44100.0;
+  bool _hasWorkerSpectralTelemetry = false;
+  int _timbreAsyncGeneration = 0;
+  bool _isComputingTimbreAsync = false;
   List<double>? _latestAudioSamples;
   double _lastClarity = 0.0;
   final List<ChordEntity> _chordHistory = [];
@@ -245,6 +253,10 @@ class TunerViewModel extends ChangeNotifier
   // Empaquetador Canónico de Proyectos .tunner
   ITunnerPackageCodec packageCodec;
 
+  /// Ejecutor de computo pesado (Isolate en produccion, en linea en pruebas)
+  /// compartido con controladores y modales que lo requieran.
+  final IHeavyComputeRunner heavyComputeRunner;
+
   // Helper puro de transferencia (export/import) de proyectos .tunner
   static const _packageTransfer = TunnerProjectPackageTransfer();
   final IStudioAudioDeviceMatrixPort? _audioDeviceMatrixService;
@@ -254,6 +266,7 @@ class TunerViewModel extends ChangeNotifier
   // Diagnóstico de importación universal (US-FS-03)
   String? _lastImportError;
   bool _isImportingFile = false;
+  String? _lastCaptureErrorMessage;
 
   // Calibración y Adaptación Acústica del Micrófono (UC-41)
   MicrophoneCalibrationProfile _micProfile =
@@ -298,7 +311,9 @@ class TunerViewModel extends ChangeNotifier
     PolyphonicVoicePool? polyphonicVoicePool,
     ScorePlaybackCoordinator? scorePlaybackCoordinator,
     ITunnerPackageCodec? packageCodec,
+    IHeavyComputeRunner? heavyComputeRunner,
     IStudioAudioDeviceMatrixPort? audioDeviceMatrixService,
+    bool ownsSynthesizer = false,
     IPlatformFileGateway? platformFileGateway,
     IAudioTranscoderPort? audioTranscoder,
     IStudioWorkspaceFileSystem? workspaceFileSystem,
@@ -323,6 +338,7 @@ class TunerViewModel extends ChangeNotifier
            scoreImporterService ?? const NoOpScoreParserService(),
        _audioSynthesizer =
            audioSynthesizerService ?? const NoOpAudioSynthesizerService(),
+       _ownsSynthesizer = ownsSynthesizer,
        _echoSuppressor = echoSuppressor ?? AcousticEchoSuppressor(),
        _platformFileGateway =
            platformFileGateway ?? const NoOpPlatformFileGateway(),
@@ -332,6 +348,8 @@ class TunerViewModel extends ChangeNotifier
            soundFontSynthesizer ?? const NoOpSoundFontSynthesizerService(),
        _polyphonicVoicePool = polyphonicVoicePool ?? PolyphonicVoicePool(),
        packageCodec = packageCodec ?? const NoOpTunnerPackageCodec(),
+       heavyComputeRunner =
+           heavyComputeRunner ?? const InlineHeavyComputeRunner(),
        _audioDeviceMatrixService = audioDeviceMatrixService,
        _workspaceFileSystem = workspaceFileSystem,
        _logger = logger ?? const NoOpStudioLogger() {
@@ -356,6 +374,7 @@ class TunerViewModel extends ChangeNotifier
           exportPersistenceService ?? const NoOpStemExportPersistenceService(),
       logger: _logger,
       onNotify: notifyListeners,
+      heavyComputeRunner: this.heavyComputeRunner,
     );
     _vocalPedagogyController = VocalPedagogyController(
       guidedLessonEvaluator: guidedLessonEvaluator ?? GuidedLessonEvaluator(),
@@ -407,12 +426,35 @@ class TunerViewModel extends ChangeNotifier
   IAudioTranscoderPort get audioTranscoder => _audioTranscoder;
   String? get lastImportError => _lastImportError;
   bool get isImportingFile => _isImportingFile;
+  String? get lastCaptureErrorMessage => _lastCaptureErrorMessage;
+
+  void clearCaptureErrorMessage() {
+    if (_lastCaptureErrorMessage == null) return;
+    _lastCaptureErrorMessage = null;
+    notifyListeners();
+  }
+
+  static String _describeCaptureError(Object error) {
+    if (error is MicrophonePermissionDeniedException) {
+      return 'Permiso de microfono denegado. Habilitalo en la configuracion del sistema.';
+    }
+    if (error is TimeoutException) {
+      return 'Tiempo de espera agotado al inicializar el procesador acustico DSP.';
+    }
+    return 'No se pudo iniciar la captura de microfono: $error';
+  }
+
   int get activeSoundFontPatch => _soundFontSynthesizer.activePatch;
   List<Sf2Preset> get availableSoundFontPresets =>
       _soundFontSynthesizer.availablePresets;
 
   /// Acceso controlado al sintetizador de audio para modales interactivos.
   IAudioSynthesizerService get audioSynthesizer => _audioSynthesizer;
+
+  /// Indica si este ViewModel es propietario del sintetizador y debe liberarlo
+  /// en [dispose]. Es `false` por defecto: el sintetizador inyectado por el
+  /// composition root es compartido y su ciclo de vida pertenece al root.
+  bool get ownsSynthesizer => _ownsSynthesizer;
 
   /// Selecciona el instrumento acústico SoundFont activo.
   void selectSoundFontPatch(int patch) {
@@ -628,8 +670,9 @@ class TunerViewModel extends ChangeNotifier
   MultiTrackSessionEntity get multiTrackSession =>
       _recorderController.multiTrackSession;
   Future<void> get isInitialized => _recorderController.isInitialized;
+  AcousticTelemetryBus get telemetryBus => _telemetryBus;
   ValueListenable<TunerAcousticTelemetry> get telemetryListenable =>
-      _telemetryNotifier;
+      _telemetryBus.snapshot;
 
   @override
   double get frequency => _frequency;
@@ -661,6 +704,10 @@ class TunerViewModel extends ChangeNotifier
   bool get isChordRecognitionActive => _isChordRecognitionActive;
   @override
   List<double> get activeChromaVector => _activeChromaVector;
+  TimbreAnalysisResult get activeTimbreAnalysis => _activeTimbreAnalysis;
+  double get effectiveSampleRateHz => _effectiveSampleRateHz > 0.0
+      ? _effectiveSampleRateHz
+      : _pitchService.effectiveSampleRate.toDouble();
   List<double>? get latestAudioSamples => _latestAudioSamples;
   double get lastClarity => _lastClarity;
   List<ChordEntity> get chordHistory => List.unmodifiable(_chordHistory);
@@ -712,8 +759,16 @@ class TunerViewModel extends ChangeNotifier
     _dspEngineName = dspEngineName;
     _targetRenderFps = targetRenderFps;
     _centsPrecision = centsPrecision;
+    _telemetryBus.setTargetRenderFps(targetRenderFps);
     notifyListeners();
     unawaited(_triggerAutoSave());
+  }
+
+  /// Formatea los cents según la precisión configurada (_centsPrecision).
+  String formatCents(double cents) {
+    final decimals = _centsPrecision <= 0.15 ? 2 : 1;
+    final sign = cents >= 0 ? '+' : '';
+    return '$sign${cents.toStringAsFixed(decimals)}';
   }
 
   /// Modifica el temperamento histórico activo (ej. Werckmeister III, Mesotónico, Justo).
@@ -781,6 +836,8 @@ class TunerViewModel extends ChangeNotifier
         targetFrequency: targetFreq,
       );
     }
+    _publishPitchTelemetry(immediate: true);
+    _updateTelemetry(immediate: true);
   }
 
   @override
@@ -832,11 +889,19 @@ class TunerViewModel extends ChangeNotifier
 
   @override
   List<HierarchicalNote> get currentMeasureNotes =>
-      _activePackage.score.measures[_currentMeasureIndex].notes;
+      _activePackage.score.measures.isNotEmpty &&
+          _currentMeasureIndex >= 0 &&
+          _currentMeasureIndex < _activePackage.score.measures.length
+      ? _activePackage.score.measures[_currentMeasureIndex].notes
+      : const [];
 
   TimeSignature get currentMeasureTimeSignature =>
       _customTimeSignatureOverride ??
-      _activePackage.score.measures[_currentMeasureIndex].timeSignature;
+      (_activePackage.score.measures.isNotEmpty &&
+              _currentMeasureIndex >= 0 &&
+              _currentMeasureIndex < _activePackage.score.measures.length
+          ? _activePackage.score.measures[_currentMeasureIndex].timeSignature
+          : const TimeSignature(4, 4));
 
   // Acceso al Motor de Síntesis Polifónica SMuFL y Reproductor de Partitura
   PolyphonicVoicePool get polyphonicVoicePool => _polyphonicVoicePool;
@@ -882,6 +947,11 @@ class TunerViewModel extends ChangeNotifier
 
   /// Importa un proyecto desde un flujo de bytes `.tunner` y restaura
   /// de forma reactiva el tempo, matriz de hardware y presets del sintetizador.
+  ///
+  /// Bloquea el hilo llamador durante la descompresion y el SHA-256.
+  @Deprecated(
+    'Bloquea el hilo llamador; usar importProjectFromTunnerBytesAsync.',
+  )
   TunnerProjectPackageEntity importProjectFromTunnerBytes(
     Uint8List bytes, {
     bool verifyHashes = true,
@@ -891,7 +961,29 @@ class TunerViewModel extends ChangeNotifier
       bytes,
       verifyHashes: verifyHashes,
     );
+    _applyImportedTunnerPackage(pkg);
+    return pkg;
+  }
 
+  /// Importa un proyecto `.tunner` (hasta 250 MB) descomprimiendo y verificando
+  /// firmas SHA-256 fuera del hilo principal mediante
+  /// [ITunnerPackageCodec.decodePackageAsync].
+  ///
+  /// Es la ruta que debe usar la UI. Si la decodificacion falla, el estado del
+  /// ViewModel no se modifica y la excepcion se propaga al llamador.
+  Future<TunnerProjectPackageEntity> importProjectFromTunnerBytesAsync(
+    Uint8List bytes, {
+    bool verifyHashes = true,
+  }) async {
+    final pkg = await packageCodec.decodePackageAsync(
+      bytes,
+      verifyHashes: verifyHashes,
+    );
+    _applyImportedTunnerPackage(pkg);
+    return pkg;
+  }
+
+  void _applyImportedTunnerPackage(TunnerProjectPackageEntity pkg) {
     if (pkg.manifest.bpm > 0) {
       updateBpm(pkg.manifest.bpm.round());
     }
@@ -941,10 +1033,24 @@ class TunerViewModel extends ChangeNotifier
     }
 
     notifyListeners();
-    return pkg;
   }
 
   void _initListeners() {
+    _pitchService.onCaptureError = (error, stackTrace) {
+      if (_isDisposed) return;
+      _lastCaptureErrorMessage = _describeCaptureError(error);
+      if (error is MicrophonePermissionDeniedException ||
+          error is TimeoutException ||
+          error is StateError) {
+        _isRecording = false;
+        _frequency = 0.0;
+        _noteName = '--';
+        _publishPitchTelemetry(immediate: true);
+        _updateTelemetry(immediate: true);
+      }
+      notifyListeners();
+    };
+
     _pitchService.onRmsLevelChanged = (rms) {
       _currentMicRmsLevel = rms;
       if (_isAutoRecordArmed &&
@@ -953,22 +1059,28 @@ class TunerViewModel extends ChangeNotifier
         _isAutoRecordArmed = false;
         unawaited(startPracticeRecording());
       }
+      _telemetryBus.publishRms(rms);
       _updateTelemetry();
-      notifyListeners();
     };
 
     _pitchService.onClarityDetected = (clarity) {
       _lastClarity = clarity;
-      notifyListeners();
+      _telemetryBus.publishClarity(clarity);
     };
 
     _pitchService.onAudioWindowCaptured = (window) {
       _latestAudioSamples = window;
-      if (_isChordRecognitionActive) {
-        processChordSamples(window);
-      }
-      notifyListeners();
+      // El calculo espectral de acordes, croma y armonicos se ejecuta en el
+      // Isolate DSP (onSpectralAnalysis). Aqui solo se propaga la ventana cruda
+      // para calibracion DC / telemetria sin DFT en el hilo UI.
+      _publishSpectrumTelemetry(
+        window,
+        sampleRateHz: effectiveSampleRateHz,
+        timbreAnalysis: _activeTimbreAnalysis,
+      );
     };
+
+    _pitchService.onSpectralAnalysis = _handleWorkerSpectralAnalysis;
 
     _pitchService.onPitchDetected = (pitch) {
       if (_echoSuppressor.shouldSuppressPitch(pitch)) {
@@ -1032,7 +1144,7 @@ class TunerViewModel extends ChangeNotifier
         }
       }
 
-      if (_isChordRecognitionActive) {
+      if (_isChordRecognitionActive && !_hasWorkerSpectralTelemetry) {
         _updateChordFromPitch(pitch);
       }
 
@@ -1064,14 +1176,18 @@ class TunerViewModel extends ChangeNotifier
       }
 
       _validatePerformance();
+      _publishPitchTelemetry();
+      if (_isChordRecognitionActive) {
+        _publishChordTelemetry();
+      }
       _updateTelemetry();
-      notifyListeners();
 
       _silenceTimer = Timer(const Duration(milliseconds: 350), () {
         _frequency = 0.0;
         _noteName = "--";
         _cents = 0.0;
         _lastClarity = 0.0;
+        _activeTimbreAnalysis = TimbreAnalysisResult.empty;
         _vocalPedagogyController.resetOnSilence();
 
         final silentPkg = _scoreEditorController.processLiveTranscriptionFrame(
@@ -1086,6 +1202,7 @@ class TunerViewModel extends ChangeNotifier
 
         if (_isChordRecognitionActive) {
           _recognizedChord = ChordEntity.none;
+          _multiToneResult = PolyphonicMultiToneAnalysisResult.empty;
         }
 
         if (_recorderController.isAudioRecording) {
@@ -1106,8 +1223,17 @@ class TunerViewModel extends ChangeNotifier
         }
 
         _validatePerformance();
+        _publishPitchTelemetry();
+        _telemetryBus.publishClarity(_lastClarity);
+        _publishSpectrumTelemetry(
+          const <double>[],
+          sampleRateHz: effectiveSampleRateHz,
+          timbreAnalysis: _activeTimbreAnalysis,
+        );
+        if (_isChordRecognitionActive) {
+          _publishChordTelemetry();
+        }
         _updateTelemetry();
-        notifyListeners();
       });
     };
 
@@ -1347,12 +1473,13 @@ class TunerViewModel extends ChangeNotifier
       minimumConfidence: minimumConfidence,
     );
 
+    final previousMatchId = _lastDetectedMatch?.instrument.id;
     if (match != null) {
       _lastDetectedMatch = match;
       if (_autoSwitchInstrumentEnabled &&
           match.instrument.id != _activeInstrument.id) {
         applyDetectedInstrumentMatch(match);
-      } else {
+      } else if (previousMatchId != match.instrument.id) {
         notifyListeners();
       }
     }
@@ -1362,10 +1489,15 @@ class TunerViewModel extends ChangeNotifier
 
   void _evaluateSmartInstrumentFromPitch(double pitch) {
     if (pitch <= 20.0) return;
-    final timbre = _harmonicAnalyzer.analyze(
-      fundamentalHz: pitch,
-      samples: _latestAudioSamples,
-    );
+    final TimbreAnalysisResult timbre =
+        (_activeTimbreAnalysis.harmonics.isNotEmpty &&
+            (_activeTimbreAnalysis.fundamentalHz - pitch).abs() < 2.0)
+        ? _activeTimbreAnalysis
+        : _harmonicAnalyzer.analyze(
+            fundamentalHz: pitch,
+            samples: _latestAudioSamples,
+            sampleRate: effectiveSampleRateHz,
+          );
     if (timbre.harmonics.isEmpty) return;
     evaluateSmartInstrumentAcoustics(
       freqHz: pitch,
@@ -1480,6 +1612,10 @@ class TunerViewModel extends ChangeNotifier
       _pitchService.setInstrumentAcousticFilter(
         InstrumentAcousticFilterConfig.universal(
           enabled: isolationActive,
+          adaptiveWindowMinFrequencyHz:
+              isolationActive && _activeInstrument.id == 'voice'
+              ? _activeInstrument.minFrequencyHz
+              : null,
         ).copyWith(
           minClarity: _acousticRigorProfile.minClarity,
           minConsecutiveFrames: _acousticRigorProfile.minConsecutiveFrames,
@@ -1507,6 +1643,7 @@ class TunerViewModel extends ChangeNotifier
     final clamped = pitch.clamp(415.0, 466.0);
     if ((_referencePitch - clamped).abs() > 0.01) {
       _referencePitch = clamped;
+      _pitchService.setReferencePitch(_referencePitch);
       if (_frequency > 0) {
         _recalculatePitchForActiveTemperament();
       }
@@ -1650,11 +1787,13 @@ class TunerViewModel extends ChangeNotifier
   @override
   void toggleChordRecognition() {
     _isChordRecognitionActive = !_isChordRecognitionActive;
+    _pitchService.setChordRecognitionEnabled(_isChordRecognitionActive);
     if (!_isChordRecognitionActive) {
       _recognizedChord = ChordEntity.none;
       _multiToneResult = PolyphonicMultiToneAnalysisResult.empty;
       _chordRecognizer.reset();
       _activeChromaVector = List<double>.filled(12, 0.0);
+      _publishChordTelemetry(immediate: true);
     }
     notifyListeners();
   }
@@ -1676,13 +1815,14 @@ class TunerViewModel extends ChangeNotifier
     _currentMicRmsLevel = samples.isNotEmpty
         ? math.sqrt(sumSquares / samples.length)
         : 0.0;
+    _telemetryBus.publishRms(_currentMicRmsLevel);
     if (_isChordRecognitionActive) {
       processChordSamples(samples);
     } else {
       _latestAudioSamples = samples;
-      _updateTelemetry();
-      notifyListeners();
+      _publishSpectrumTelemetry(samples);
     }
+    _updateTelemetry();
   }
 
   /// Procesa un cuadro de afinacion detectada inyectado desde el SignalBus.
@@ -1698,8 +1838,8 @@ class TunerViewModel extends ChangeNotifier
       _noteName = '--';
       _cents = 0.0;
       _vocalPedagogyController.resetOnSilence();
+      _publishPitchTelemetry();
       _updateTelemetry();
-      notifyListeners();
       return;
     }
 
@@ -1711,6 +1851,7 @@ class TunerViewModel extends ChangeNotifier
     _cents = centsOffset;
     if (clarity > 0.0) {
       _lastClarity = clarity.clamp(0.0, 1.0);
+      _telemetryBus.publishClarity(_lastClarity);
     }
 
     final transcribedPkg = _scoreEditorController.processLiveTranscriptionFrame(
@@ -1734,8 +1875,8 @@ class TunerViewModel extends ChangeNotifier
       noteName: resolvedNote,
     );
 
+    _publishPitchTelemetry();
     _updateTelemetry();
-    notifyListeners();
   }
 
   /// Sincroniza el reloj y sub-tick activo desde un ClockTickEvent del SignalBus.
@@ -1750,27 +1891,116 @@ class TunerViewModel extends ChangeNotifier
     notifyListeners();
   }
 
+  /// Consume los resultados espectrales y polifonicos ya calculados por el Isolate DSP.
+  /// No ejecuta DFT/FFT ni dispara `notifyListeners()`.
+  void _handleWorkerSpectralAnalysis(DspSpectralAnalysisFrame frame) {
+    if (_isDisposed) return;
+    _hasWorkerSpectralTelemetry = true;
+    if (frame.sampleRate > 0) {
+      _effectiveSampleRateHz = frame.sampleRate.toDouble();
+    }
+    if (frame.chromaVector != null) {
+      _activeChromaVector = frame.chromaVector!;
+    }
+    if (frame.timbreAnalysis != null) {
+      _activeTimbreAnalysis = frame.timbreAnalysis!;
+      _timbreAsyncGeneration++;
+    }
+
+    if (_isChordRecognitionActive) {
+      if (frame.polyphonicAnalysis != null) {
+        _multiToneResult = frame.polyphonicAnalysis!;
+      }
+      final ChordEntity? detected = frame.recognizedChord;
+      if (detected != null) {
+        if (detected.isRecognized &&
+            (_chordHistory.isEmpty || _chordHistory.last != detected)) {
+          _chordHistory.add(detected);
+          if (_chordHistory.length > 20) {
+            _chordHistory.removeAt(0);
+          }
+        }
+        _recognizedChord = detected;
+
+        if (_scoreEditorController.isPolyphonicTranscriptionActive) {
+          final poly = frame.polyphonicAnalysis;
+          final noteNames = poly != null
+              ? poly.voices.map((v) => v.fullNoteName).toList()
+              : const <String>[];
+          final effectiveNotes = noteNames.isNotEmpty
+              ? noteNames
+              : (detected.isRecognized ? detected.notes : <String>[]);
+          final updatedPkg = _scoreEditorController
+              .processPolyphonicTranscriptionFrame(
+                activePackage: _activePackage,
+                noteNames: effectiveNotes,
+                energyRms: frame.rms,
+              );
+          if (updatedPkg != null) {
+            _activePackage = updatedPkg;
+          }
+        }
+      }
+      _publishChordTelemetry();
+    }
+
+    _publishSpectrumTelemetry(
+      _latestAudioSamples ?? const <double>[],
+      sampleRateHz: _effectiveSampleRateHz,
+      timbreAnalysis: _activeTimbreAnalysis,
+    );
+  }
+
+  /// Calcula de forma asincrona (fuera del hilo UI) el analisis timbrico H1-H8
+  /// cuando existen muestras crudas pero aun no llego un resultado del worker DSP.
+  Future<void> ensureTimbreAnalysisAsync({double? fundamentalHz}) async {
+    if (_isDisposed || _isComputingTimbreAsync) return;
+    final double targetF0 = fundamentalHz ?? _frequency;
+    final samples = _latestAudioSamples;
+    if (targetF0 <= 20.0 || samples == null || samples.length < 64) return;
+    if (_activeTimbreAnalysis.harmonics.isNotEmpty &&
+        (_activeTimbreAnalysis.fundamentalHz - targetF0).abs() < 2.0) {
+      return;
+    }
+
+    _isComputingTimbreAsync = true;
+    final int gen = ++_timbreAsyncGeneration;
+    final double sampleRate = effectiveSampleRateHz;
+    try {
+      final result = await _harmonicAnalyzer.analyzeAsync(
+        fundamentalHz: targetF0,
+        samples: samples,
+        sampleRate: sampleRate,
+      );
+      if (_isDisposed || gen != _timbreAsyncGeneration) return;
+      _activeTimbreAnalysis = result;
+      _publishSpectrumTelemetry(
+        samples,
+        sampleRateHz: sampleRate,
+        timbreAnalysis: result,
+      );
+    } finally {
+      if (gen == _timbreAsyncGeneration) {
+        _isComputingTimbreAsync = false;
+      }
+    }
+  }
+
   /// Procesa muestras PCM normalizadas [-1.0, 1.0] para análisis armónico polifónico multitonal.
   void processChordSamples(List<double> samples) {
     _latestAudioSamples = samples;
     if (!_isChordRecognitionActive) return;
 
+    final double sampleRate = effectiveSampleRateHz;
     final multiResult = _multiToneDetector.detectFromSamples(
       samples: samples,
-      sampleRate: 44100.0,
+      sampleRate: sampleRate,
       a4Ref: _referencePitch,
     );
     _multiToneResult = multiResult;
+    _activeChromaVector = multiResult.chromaVector;
 
-    final chroma = _chromaCalculator.calculateFromSamples(
-      samples: samples,
-      a4Ref: _referencePitch,
-    );
-    _activeChromaVector = chroma;
-
-    final detected = multiResult.chord.isRecognized
-        ? multiResult.chord
-        : _chordRecognizer.identifyFromChroma(chroma);
+    final detected = multiResult.chord;
 
     if (detected.isRecognized) {
       if (_chordHistory.isEmpty || _chordHistory.last != detected) {
@@ -1810,7 +2040,12 @@ class TunerViewModel extends ChangeNotifier
       }
     }
 
-    notifyListeners();
+    _publishChordTelemetry();
+    _publishSpectrumTelemetry(
+      samples,
+      sampleRateHz: sampleRate,
+      timbreAnalysis: _activeTimbreAnalysis,
+    );
   }
 
   void _updateChordFromPitch(double pitchHz) {
@@ -1977,11 +2212,38 @@ class TunerViewModel extends ChangeNotifier
       _isRecording = false;
       _frequency = 0.0;
       _noteName = "--";
+      _hasWorkerSpectralTelemetry = false;
+      _activeTimbreAnalysis = TimbreAnalysisResult.empty;
+      _publishSpectrumTelemetry(
+        const <double>[],
+        sampleRateHz: effectiveSampleRateHz,
+        timbreAnalysis: TimbreAnalysisResult.empty,
+        immediate: true,
+      );
     } else {
-      await _pitchService.startRecording();
-      _isRecording = true;
+      _lastCaptureErrorMessage = null;
+      _hasWorkerSpectralTelemetry = false;
+      try {
+        _pitchService.setChordRecognitionEnabled(_isChordRecognitionActive);
+        _pitchService.setReferencePitch(_referencePitch);
+        await _pitchService.startRecording();
+        _effectiveSampleRateHz = _pitchService.effectiveSampleRate.toDouble();
+        _isRecording = true;
+      } catch (e, st) {
+        _isRecording = false;
+        _frequency = 0.0;
+        _noteName = "--";
+        _lastCaptureErrorMessage = _describeCaptureError(e);
+        _logger.warning(
+          'TunerViewModel',
+          'Fallo al activar captura de microfono',
+          error: e,
+          stackTrace: st,
+        );
+      }
     }
-    _updateTelemetry();
+    _publishPitchTelemetry(immediate: true);
+    _updateTelemetry(immediate: true);
     notifyListeners();
   }
 
@@ -2694,20 +2956,67 @@ class TunerViewModel extends ChangeNotifier
     }
   }
 
-  void _updateTelemetry() {
+  void _publishPitchTelemetry({bool immediate = false}) {
     if (_isDisposed) return;
-    _telemetryNotifier.value = TunerAcousticTelemetry(
-      frequency: _frequency,
-      cents: _cents,
-      noteName: _noteName,
-      micRmsLevel: _currentMicRmsLevel,
-      isRecording: _isRecording,
+    _telemetryBus.publishPitch(
+      AcousticPitchTelemetry(
+        frequency: _frequency,
+        cents: _cents,
+        noteName: _noteName,
+      ),
+      immediate: immediate,
+    );
+  }
+
+  void _publishChordTelemetry({bool immediate = false}) {
+    if (_isDisposed) return;
+    _telemetryBus.publishChord(
+      AcousticChordTelemetry(
+        chord: _recognizedChord,
+        chromaVector: _activeChromaVector,
+        multiToneResult: _multiToneResult,
+      ),
+      immediate: immediate,
+    );
+  }
+
+  void _publishSpectrumTelemetry(
+    List<double> samples, {
+    double? sampleRateHz,
+    TimbreAnalysisResult? timbreAnalysis,
+    bool immediate = false,
+  }) {
+    if (_isDisposed) return;
+    final double resolvedRate = sampleRateHz ?? effectiveSampleRateHz;
+    _telemetryBus.publishSpectrum(
+      AcousticSpectrumTelemetry(
+        audioSamples: samples,
+        chromaVector: _activeChromaVector,
+        sampleRateHz: resolvedRate,
+        timbreAnalysis: timbreAnalysis ?? _activeTimbreAnalysis,
+      ),
+      immediate: immediate,
+    );
+  }
+
+  void _updateTelemetry({bool immediate = false}) {
+    if (_isDisposed) return;
+    _telemetryBus.publishSnapshot(
+      TunerAcousticTelemetry(
+        frequency: _frequency,
+        cents: _cents,
+        noteName: _noteName,
+        micRmsLevel: _currentMicRmsLevel,
+        isRecording: _isRecording,
+      ),
+      immediate: immediate,
     );
   }
 
   @visibleForTesting
   void emitTelemetryForTesting({required double frequency}) {
     _frequency = frequency;
+    _publishPitchTelemetry();
     _updateTelemetry();
   }
 
@@ -2870,6 +3179,7 @@ class TunerViewModel extends ChangeNotifier
       _isInstrumentIsolationActive =
           _acousticRigorProfile.enableInstrumentIsolation;
       _pitchService.updateCalibrationProfile(_micProfile);
+      _pitchService.setReferencePitch(_referencePitch);
       _syncInstrumentAcousticFilter();
 
       notifyListeners();
@@ -3158,13 +3468,21 @@ class TunerViewModel extends ChangeNotifier
   Uint8List exportActiveScoreToPdf() =>
       _scoreEditorController.exportActiveScoreToPdf(_activePackage);
 
+  Future<Uint8List> exportActiveScoreToPdfAsync() =>
+      _scoreEditorController.exportActiveScoreToPdfAsync(_activePackage);
+
   PedagogicalSessionData get currentPedagogicalSessionData {
-    final timbre = (_frequency > 20.0 && _latestAudioSamples != null)
-        ? _harmonicAnalyzer.analyze(
-            fundamentalHz: _frequency,
-            samples: _latestAudioSamples,
-          )
-        : TimbreAnalysisResult.empty;
+    final TimbreAnalysisResult timbre =
+        (_activeTimbreAnalysis.harmonics.isNotEmpty &&
+            (_activeTimbreAnalysis.fundamentalHz - _frequency).abs() < 2.0)
+        ? _activeTimbreAnalysis
+        : ((_frequency > 20.0 && _latestAudioSamples != null)
+              ? _harmonicAnalyzer.analyze(
+                  fundamentalHz: _frequency,
+                  samples: _latestAudioSamples,
+                  sampleRate: effectiveSampleRateHz,
+                )
+              : TimbreAnalysisResult.empty);
     return _scoreEditorController.buildPedagogicalSessionData(
       activePackage: _activePackage,
       sessionHistory: _sessionHistory,
@@ -3182,6 +3500,13 @@ class TunerViewModel extends ChangeNotifier
         sessionData: currentPedagogicalSessionData,
         config: config,
       );
+
+  Future<Uint8List> exportPedagogicalReportPdfAsync(
+    PedagogicalReportConfig config,
+  ) => _scoreEditorController.exportPedagogicalReportPdfAsync(
+    sessionData: currentPedagogicalSessionData,
+    config: config,
+  );
 
   Future<ParsedScoreResult?> transcribeAudioFileToScore(
     Uint8List audioBytes,
@@ -3214,6 +3539,7 @@ class TunerViewModel extends ChangeNotifier
       ensureChordRecognitionActive: () {
         if (!_isChordRecognitionActive) {
           _isChordRecognitionActive = true;
+          _pitchService.setChordRecognitionEnabled(true);
         }
       },
     );
@@ -3428,13 +3754,15 @@ class TunerViewModel extends ChangeNotifier
     _silenceTimer?.cancel();
     unawaited(_pitchService.stopRecording());
     unawaited(_metronomeService.stop());
-    _audioSynthesizer.dispose();
+    if (_ownsSynthesizer) {
+      _audioSynthesizer.dispose();
+    }
     unawaited(_amplitudeSubscription?.cancel());
     unawaited(_positionSubscription?.cancel());
     unawaited(_durationSubscription?.cancel());
     unawaited(_completeSubscription?.cancel());
     _recorderController.dispose();
-    _telemetryNotifier.dispose();
+    _telemetryBus.dispose();
     _recorderService.dispose();
     _playbackService.dispose();
     super.dispose();

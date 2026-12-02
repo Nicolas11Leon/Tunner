@@ -20,6 +20,29 @@ class StudioStereoLevelMeterData {
 
   /// Instancia en silencio absoluto.
   static const zero = StudioStereoLevelMeterData();
+
+  /// Igualdad por valor: permite al servicio de vúmetro omitir emisiones
+  /// redundantes cuando la lectura no cambió entre ticks.
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is StudioStereoLevelMeterData &&
+          other.leftRms == leftRms &&
+          other.rightRms == rightRms &&
+          other.leftPeakDb == leftPeakDb &&
+          other.rightPeakDb == rightPeakDb &&
+          other.isClipping == isClipping &&
+          other.gainReductionDb == gainReductionDb;
+
+  @override
+  int get hashCode => Object.hash(
+    leftRms,
+    rightRms,
+    leftPeakDb,
+    rightPeakDb,
+    isClipping,
+    gainReductionDb,
+  );
 }
 
 /// Procesador matemático del bus maestro y mezclador de audio de Tunner Studio.
@@ -134,7 +157,8 @@ class StudioMasterAudioMixer {
     final lPeakDb = dbFromLinearGain(lPeak);
     final rPeakDb = dbFromLinearGain(rPeak);
 
-    final isClipping = lPeakDb >= clippingThresholdDb || rPeakDb >= clippingThresholdDb;
+    final isClipping =
+        lPeakDb >= clippingThresholdDb || rPeakDb >= clippingThresholdDb;
 
     return StudioStereoLevelMeterData(
       leftRms: lRms,

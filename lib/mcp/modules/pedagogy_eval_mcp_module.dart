@@ -39,16 +39,15 @@ class PedagogyEvalMcpModule implements IMcpFeatureModule {
     PedagogicalSessionAggregator? sessionAggregator,
     PedagogicalReportPdfGenerator? reportPdfGenerator,
     LearnerProfileEntity? initialProfile,
-  })  : _ebbinghaus =
-            ebbinghausEngine ?? facade.root.earTrainingTerminalAdapter.engine,
-        _scaffoldingEngine =
-            scaffoldingEngine ?? const AdaptiveScaffoldingEngine(),
-        _practiceEvaluator =
-            practiceEvaluator ?? const PracticeEvaluatorService(),
-        _sessionAggregator =
-            sessionAggregator ?? PedagogicalSessionAggregator(),
-        _reportPdfGenerator =
-            reportPdfGenerator ?? const PedagogicalReportPdfGenerator() {
+  }) : _ebbinghaus =
+           ebbinghausEngine ?? facade.root.earTrainingTerminalAdapter.engine,
+       _scaffoldingEngine =
+           scaffoldingEngine ?? const AdaptiveScaffoldingEngine(),
+       _practiceEvaluator =
+           practiceEvaluator ?? const PracticeEvaluatorService(),
+       _sessionAggregator = sessionAggregator ?? PedagogicalSessionAggregator(),
+       _reportPdfGenerator =
+           reportPdfGenerator ?? const PedagogicalReportPdfGenerator() {
     if (initialProfile != null) {
       _activeProfile = initialProfile;
     }
@@ -150,10 +149,7 @@ class PedagogyEvalMcpModule implements IMcpFeatureModule {
           ];
           return McpResourceContent.json(
             uri: 'tunner://pedagogy/profiles/presets',
-            data: {
-              'count': presets.length,
-              'presets': presets,
-            },
+            data: {'count': presets.length, 'presets': presets},
           );
         },
       ),
@@ -337,7 +333,8 @@ class PedagogyEvalMcpModule implements IMcpFeatureModule {
             },
             'toleranceCents': {
               'type': 'number',
-              'description': 'Cents tolerance window (defaults to active learner profile tolerance).',
+              'description':
+                  'Cents tolerance window (defaults to active learner profile tolerance).',
             },
             'notes': {
               'type': 'array',
@@ -366,7 +363,8 @@ class PedagogyEvalMcpModule implements IMcpFeatureModule {
             },
             'previousSession': {
               'type': 'object',
-              'description': 'Optional previous PracticeReportEntity JSON for trend analysis.',
+              'description':
+                  'Optional previous PracticeReportEntity JSON for trend analysis.',
             },
           },
         },
@@ -386,7 +384,8 @@ class PedagogyEvalMcpModule implements IMcpFeatureModule {
             'useLatestPracticeReport': {'type': 'boolean', 'default': true},
             'practiceReport': {
               'type': 'object',
-              'description': 'Optional PracticeReportEntity JSON overriding the latest cached report.',
+              'description':
+                  'Optional PracticeReportEntity JSON overriding the latest cached report.',
             },
             'durationSeconds': {'type': 'integer', 'default': 0},
             'spectralCentroidHz': {'type': 'number', 'default': 0.0},
@@ -420,7 +419,8 @@ class PedagogyEvalMcpModule implements IMcpFeatureModule {
             },
             'outputPath': {
               'type': 'string',
-              'description': 'Workspace-contained destination path for the PDF file.',
+              'description':
+                  'Workspace-contained destination path for the PDF file.',
             },
           },
         },
@@ -448,7 +448,8 @@ class PedagogyEvalMcpModule implements IMcpFeatureModule {
             },
             'outputPath': {
               'type': 'string',
-              'description': 'Workspace-contained destination path for the PDF file.',
+              'description':
+                  'Workspace-contained destination path for the PDF file.',
             },
           },
         },
@@ -483,7 +484,8 @@ class PedagogyEvalMcpModule implements IMcpFeatureModule {
           final studentName = args['studentName'] ?? 'Estudiante';
           final targetHz = args['targetFrequencyHz'] ?? '440.0';
           return McpPromptResult(
-            description: 'Conservatory vocal stability examination and PDF certification workflow.',
+            description:
+                'Conservatory vocal stability examination and PDF certification workflow.',
             messages: [
               McpPromptMessage.user(
                 'Conduct a vocal stability examination for "$studentName" targeting $targetHz Hz:\n'
@@ -519,7 +521,8 @@ class PedagogyEvalMcpModule implements IMcpFeatureModule {
           final songTitle = args['songTitle'] ?? 'Estudio de Practica';
           final studentName = args['studentName'] ?? 'Estudiante';
           return McpPromptResult(
-            description: 'Deliberate practice post-mortem and PDF report workflow.',
+            description:
+                'Deliberate practice post-mortem and PDF report workflow.',
             messages: [
               McpPromptMessage.user(
                 'Perform a deliberate practice post-mortem for "$songTitle" (student: "$studentName"):\n'
@@ -588,9 +591,7 @@ class PedagogyEvalMcpModule implements IMcpFeatureModule {
     }
 
     if (_ebbinghaus.getItem(itemId) == null) {
-      throw McpException.fileNotFound(
-        'Ebbinghaus item not found: "$itemId".',
-      );
+      throw McpException.fileNotFound('Ebbinghaus item not found: "$itemId".');
     }
 
     final result = _ebbinghaus.submitAnswer(
@@ -624,10 +625,7 @@ class PedagogyEvalMcpModule implements IMcpFeatureModule {
     );
     _ebbinghaus.addItem(item);
 
-    return McpToolResult.json({
-      'added': true,
-      'item': item.toJson(),
-    });
+    return McpToolResult.json({'added': true, 'item': item.toJson()});
   }
 
   Future<McpToolResult> _handleSetActiveProfile(
@@ -692,8 +690,8 @@ class PedagogyEvalMcpModule implements IMcpFeatureModule {
     final centsDeviation = _requireDouble(args, 'centsDeviation');
     final consecutiveSuccesses =
         (_optionalInt(args, 'consecutiveSuccesses') ?? 0).clamp(0, 10000);
-    final consecutiveErrors =
-        (_optionalInt(args, 'consecutiveErrors') ?? 0).clamp(0, 10000);
+    final consecutiveErrors = (_optionalInt(args, 'consecutiveErrors') ?? 0)
+        .clamp(0, 10000);
 
     final profileRaw = args['profile'];
     final LearnerProfileEntity profile;
@@ -735,7 +733,8 @@ class PedagogyEvalMcpModule implements IMcpFeatureModule {
     final instrumentName =
         _optionalString(args, 'instrumentName') ?? 'Instrumento Estandar';
     final toleranceCents =
-        _optionalDouble(args, 'toleranceCents') ?? _activeProfile.centsTolerance;
+        _optionalDouble(args, 'toleranceCents') ??
+        _activeProfile.centsTolerance;
 
     final rawNotes = args['notes'];
     if (rawNotes is! List || rawNotes.isEmpty) {
@@ -759,7 +758,10 @@ class PedagogyEvalMcpModule implements IMcpFeatureModule {
         );
       }
       final expectedNoteName = _requireString(entry, 'expectedNoteName');
-      final soundingExpected = _optionalString(entry, 'soundingExpectedNoteName');
+      final soundingExpected = _optionalString(
+        entry,
+        'soundingExpectedNoteName',
+      );
       final isRest = _optionalBool(entry, 'isRest') ?? false;
       final startTick = _optionalInt(entry, 'startTick') ?? (i * 4);
       final durationTicks = _optionalInt(entry, 'durationTicks') ?? 4;
@@ -806,9 +808,12 @@ class PedagogyEvalMcpModule implements IMcpFeatureModule {
   ) async {
     final sessionTitle = _optionalString(args, 'sessionTitle');
     final useLatest = _optionalBool(args, 'useLatestPracticeReport') ?? true;
-    final durationSeconds =
-        (_optionalInt(args, 'durationSeconds') ?? 0).clamp(0, 86400);
-    final spectralCentroidHz = _optionalDouble(args, 'spectralCentroidHz') ?? 0.0;
+    final durationSeconds = (_optionalInt(args, 'durationSeconds') ?? 0).clamp(
+      0,
+      86400,
+    );
+    final spectralCentroidHz =
+        _optionalDouble(args, 'spectralCentroidHz') ?? 0.0;
     final thdPercentage = _optionalDouble(args, 'thdPercentage') ?? 0.0;
     final rhythmMeanBpm = _optionalDouble(args, 'rhythmMeanBpm') ?? 120.0;
     final includeVocal = _optionalBool(args, 'includeVocalEvaluation') ?? true;
@@ -912,7 +917,12 @@ class PedagogyEvalMcpModule implements IMcpFeatureModule {
 
     final PedagogicalSessionData session;
     final sessionRaw = args['session'];
-    if (sessionRaw is Map<String, dynamic>) {
+    if (sessionRaw != null) {
+      if (sessionRaw is! Map<String, dynamic>) {
+        return McpToolResult.error(
+          'Parameter "session" must be a JSON object when provided.',
+        );
+      }
       session = PedagogicalSessionData.fromJson(sessionRaw);
     } else if (_latestPracticeReport != null) {
       session = PedagogicalSessionAggregator.fromPracticeReport(
@@ -920,7 +930,9 @@ class PedagogyEvalMcpModule implements IMcpFeatureModule {
         vocalEvaluation: _latestVocalEvaluation,
       );
     } else {
-      session = PedagogicalSessionData.sample();
+      return McpToolResult.error(
+        'No pedagogical session data available. Provide "session" JSON or execute tunner_practice_evaluate_session first.',
+      );
     }
 
     final configRaw = args['config'];
@@ -976,7 +988,10 @@ class PedagogyEvalMcpModule implements IMcpFeatureModule {
     throw McpException.invalidParams('Unknown EarTrainingCategory: "$raw".');
   }
 
-  static List<double> _requireDoubleList(Map<String, dynamic> args, String key) {
+  static List<double> _requireDoubleList(
+    Map<String, dynamic> args,
+    String key,
+  ) {
     final v = args[key];
     if (v is! List || v.isEmpty) {
       throw McpException.invalidParams(
@@ -1035,7 +1050,9 @@ class PedagogyEvalMcpModule implements IMcpFeatureModule {
   static double _requireDouble(Map<String, dynamic> args, String key) {
     final v = args[key];
     if (v is! num || !v.isFinite) {
-      throw McpException.invalidParams('Parameter "$key" must be a finite number.');
+      throw McpException.invalidParams(
+        'Parameter "$key" must be a finite number.',
+      );
     }
     return v.toDouble();
   }
@@ -1044,7 +1061,9 @@ class PedagogyEvalMcpModule implements IMcpFeatureModule {
     final v = args[key];
     if (v == null) return null;
     if (v is! num || !v.isFinite) {
-      throw McpException.invalidParams('Parameter "$key" must be a finite number.');
+      throw McpException.invalidParams(
+        'Parameter "$key" must be a finite number.',
+      );
     }
     return v.toDouble();
   }

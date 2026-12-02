@@ -64,9 +64,70 @@ class _TunerScreenState extends State<TunerScreen> {
     unawaited(TunerInstrumentModal.show(context, viewModel));
   }
 
+  /// Suscripción selectiva por zonas: cada `select` devuelve un record con
+  /// igualdad estructural, por lo que la pantalla se reconstruye solo cuando
+  /// cambia algún campo de estado que ella (o sus helpers) lee durante el
+  /// build. Acciones y servicios se leen sin suscripción.
+  ///
+  /// La telemetría de alta frecuencia (`frequency`, `noteName`, `cents`,
+  /// `writtenNoteName`) NO se suscribe aquí: el readout la consume mediante
+  /// `ValueListenableBuilder` sobre `telemetryListenable`, de modo que un
+  /// frame de audio no reconstruye la pantalla completa.
+  void _subscribeToTunerState(BuildContext context) {
+    // Zona shell: workspace, modo esencial y paleta.
+    context.select(
+      (TunerViewModel v) => (
+        activeWorkspace: v.activeWorkspace,
+        isEssentialMode: v.isEssentialMode,
+        currentPalette: v.currentPalette,
+      ),
+    );
+    // Zona instrumento: perfil activo, detección inteligente y transposición.
+    context.select(
+      (TunerViewModel v) => (
+        activeInstrument: v.activeInstrument,
+        autoSwitchInstrumentEnabled: v.autoSwitchInstrumentEnabled,
+        isSmartInstrumentTuningActive: v.isSmartInstrumentTuningActive,
+        lastDetectedMatch: v.lastDetectedMatch,
+        isInstrumentIsolationActive: v.isInstrumentIsolationActive,
+        hasTransposition: v.hasTransposition,
+      ),
+    );
+    // Zona afinación: rigor acústico, temperamento, diapasón y tolerancia.
+    context.select(
+      (TunerViewModel v) => (
+        acousticRigorProfile: v.acousticRigorProfile,
+        selectedTemperament: v.selectedTemperament,
+        temperamentRootKey: v.temperamentRootKey,
+        referencePitch: v.referencePitch,
+        centsTolerance: v.centsTolerance,
+      ),
+    );
+    // Zona armonía: dron, reconocimiento de acordes y transcripción.
+    context.select(
+      (TunerViewModel v) => (
+        isDronePlaying: v.isDronePlaying,
+        droneConfig: v.droneConfig,
+        isChordRecognitionActive: v.isChordRecognitionActive,
+        recognizedChord: v.recognizedChord,
+        isLiveTranscriptionActive: v.isLiveTranscriptionActive,
+        isScorePlaybackEnabled: v.isScorePlaybackEnabled,
+      ),
+    );
+    // Zona sesión: grabación y último reporte.
+    context.select(
+      (TunerViewModel v) => (
+        lastReport: v.lastReport,
+        activeRecording: v.activeRecording,
+        isRecording: v.isRecording,
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final viewModel = context.watch<TunerViewModel>();
+    final viewModel = context.read<TunerViewModel>();
+    _subscribeToTunerState(context);
     final tokens = StudioThemeScope.of(context);
     final palette = viewModel.currentPalette;
     final isEssential = viewModel.isEssentialMode;
@@ -811,10 +872,60 @@ class _TunerScreenState extends State<TunerScreen> {
         final centsText = hasSignal
             ? '${cents >= 0 ? '+' : ''}${cents.toStringAsFixed(1)} ct'
             : '-- ct';
+        final captureError = context.select<TunerViewModel, String?>(
+          (vm) => vm.lastCaptureErrorMessage,
+        );
 
         return Column(
           mainAxisSize: MainAxisSize.min,
           children: [
+            if (captureError != null)
+              Container(
+                key: const Key('pro_tuner_capture_error_banner'),
+                width: double.infinity,
+                margin: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 6,
+                ),
+                decoration: BoxDecoration(
+                  color: tokens.accentDanger.withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(tokens.radiusMedium),
+                  border: Border.all(
+                    color: tokens.accentDanger.withValues(alpha: 0.5),
+                    width: tokens.borderWidth,
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    Icon(
+                      Icons.error_outline,
+                      size: 14,
+                      color: tokens.accentDanger,
+                    ),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        captureError,
+                        style: TextStyle(
+                          color: tokens.accentDanger,
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                    InkWell(
+                      key: const Key('pro_tuner_capture_error_dismiss_btn'),
+                      onTap: viewModel.clearCaptureErrorMessage,
+                      child: Icon(
+                        Icons.close,
+                        size: 14,
+                        color: tokens.accentDanger,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             Container(
               key: const Key('pro_persistent_tuner_readout_bar'),
               width: double.infinity,

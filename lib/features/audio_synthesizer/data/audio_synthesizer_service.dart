@@ -301,8 +301,15 @@ class AudioSynthesizerService implements IAudioSynthesizerService {
     }
   }
 
+  /// Indica si el servicio creó su propio motor de audio (no inyectado).
+  bool get ownsEngine => _ownsEngine;
+
   @override
   void dispose() {
+    // Los canales quedan detenidos o liberados: el estado reportado debe
+    // reflejarlo para no anunciar un dron o diapasón inexistente.
+    _isDroneLoopPlaying = false;
+    _isDiapasonPlaying = false;
     if (_ownsClick || _ownsEngine) {
       unawaited(_clickChannel.dispose());
     } else {

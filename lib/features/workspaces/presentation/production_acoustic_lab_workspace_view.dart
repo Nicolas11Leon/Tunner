@@ -4,6 +4,8 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import '../../../core/design_system/studio_design_system.dart';
 import '../../tuner_viewmodel.dart';
+import 'tuner_state_selector.dart';
+import '../../tuner/presentation/acoustic_telemetry_bus.dart';
 import '../../tuner/presentation/concert_pitch_selector_modal.dart';
 import '../../tuner/presentation/strobe_tuner_widget.dart';
 import '../../tuner/presentation/temperament_selector_modal.dart';
@@ -20,6 +22,40 @@ import '../../media_vault/domain/wav_pcm_codec.dart';
 import '../../practice_recorder/presentation/spectral_comparator_modal.dart';
 import '../../vocal_autotune/presentation/vocal_autotune_modal.dart';
 import '../../vocal_autotune/domain/autotune_config_entity.dart';
+
+/// Estado del ViewModel que consume [ProductionAcousticLabWorkspaceView].
+/// Los campos tienen igualdad estructural (primitivos o entidades inmutables).
+typedef ProductionLabViewState = ({
+  Object recognizedChord,
+  bool isChordRecognitionActive,
+  bool isRecording,
+  bool hasTransposition,
+  double centsTolerance,
+  double referencePitch,
+  Object selectedTemperament,
+  int temperamentRootKey,
+  bool isDronePlaying,
+  Object droneConfig,
+  bool isAutoTuneActive,
+  Object autoTuneConfig,
+  Object workspaceConfiguration,
+});
+
+ProductionLabViewState selectProductionLabState(TunerViewModel vm) => (
+  recognizedChord: vm.recognizedChord,
+  isChordRecognitionActive: vm.isChordRecognitionActive,
+  isRecording: vm.isRecording,
+  hasTransposition: vm.hasTransposition,
+  centsTolerance: vm.centsTolerance,
+  referencePitch: vm.referencePitch,
+  selectedTemperament: vm.selectedTemperament,
+  temperamentRootKey: vm.temperamentRootKey,
+  isDronePlaying: vm.isDronePlaying,
+  droneConfig: vm.droneConfig,
+  isAutoTuneActive: vm.isAutoTuneActive,
+  autoTuneConfig: vm.autoTuneConfig,
+  workspaceConfiguration: vm.workspaceConfiguration,
+);
 
 /// Vista especializada para el Modo 3: Laboratorio Acústico & Producción de Audio.
 /// Enfocada en ingenieros de sonido, acústica física, calibración microtonal,
@@ -54,8 +90,15 @@ class ProductionAcousticLabWorkspaceView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    return TunerStateSelector<ProductionLabViewState>(
+      viewModel: viewModel,
+      selector: selectProductionLabState,
+      builder: (context, _) => _buildContent(context),
+    );
+  }
+
+  Widget _buildContent(BuildContext context) {
     final tokens = StudioThemeScope.of(context);
-    final chord = viewModel.recognizedChord;
     final isChordActive = viewModel.isChordRecognitionActive;
 
     return SingleChildScrollView(
@@ -478,35 +521,49 @@ class ProductionAcousticLabWorkspaceView extends StatelessWidget {
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
                             Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    isChordActive && chord.isRecognized
-                                        ? chord.symbol
-                                        : (isChordActive
-                                              ? "Escuchando armonía..."
-                                              : "Inactivo"),
-                                    style: TextStyle(
-                                      color: isChordActive && chord.isRecognized
-                                          ? tokens.accentPrimary
-                                          : tokens.textMuted,
-                                      fontSize: 22,
-                                      fontWeight: FontWeight.bold,
-                                      fontFamily: 'monospace',
-                                    ),
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                  if (isChordActive && chord.isRecognized)
-                                    Text(
-                                      "${chord.displayName} • Confianza: ${(chord.confidence * 100).toStringAsFixed(0)}%",
-                                      style: TextStyle(
-                                        color: tokens.textSecondary,
-                                        fontSize: 11,
+                              child: ValueListenableBuilder<AcousticChordTelemetry>(
+                                valueListenable: viewModel.telemetryBus.chord,
+                                builder: (context, chordTelemetry, _) {
+                                  final liveChord =
+                                      isChordActive &&
+                                          chordTelemetry.chord.isRecognized
+                                      ? chordTelemetry.chord
+                                      : viewModel.recognizedChord;
+                                  return Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        isChordActive && liveChord.isRecognized
+                                            ? liveChord.symbol
+                                            : (isChordActive
+                                                  ? "Escuchando armonía..."
+                                                  : "Inactivo"),
+                                        style: TextStyle(
+                                          color:
+                                              isChordActive &&
+                                                  liveChord.isRecognized
+                                              ? tokens.accentPrimary
+                                              : tokens.textMuted,
+                                          fontSize: 22,
+                                          fontWeight: FontWeight.bold,
+                                          fontFamily: 'monospace',
+                                        ),
+                                        overflow: TextOverflow.ellipsis,
                                       ),
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                ],
+                                      if (isChordActive &&
+                                          liveChord.isRecognized)
+                                        Text(
+                                          "${liveChord.displayName} • Confianza: ${(liveChord.confidence * 100).toStringAsFixed(0)}%",
+                                          style: TextStyle(
+                                            color: tokens.textSecondary,
+                                            fontSize: 11,
+                                          ),
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
+                                    ],
+                                  );
+                                },
                               ),
                             ),
                             IconButton(

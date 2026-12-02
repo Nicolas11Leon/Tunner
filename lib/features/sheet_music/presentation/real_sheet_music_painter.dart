@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import '../../../core/theme/tunner_theme.dart';
 import '../../instrument/domain/instrument_profile_entity.dart';
@@ -7,6 +8,37 @@ import 'smufl/smufl_glyph_path_engine.dart';
 
 /// Alias retrocompatible para la paleta cromática del pentagrama.
 typedef SheetMusicColorPalette = TunnerThemePalette;
+
+class _GlyphCacheKey {
+  final String text;
+  final String fontFamily;
+  final double fontSize;
+  final int colorValue;
+  final FontWeight fontWeight;
+
+  const _GlyphCacheKey(
+    this.text,
+    this.fontFamily,
+    this.fontSize,
+    this.colorValue,
+    this.fontWeight,
+  );
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is _GlyphCacheKey &&
+          runtimeType == other.runtimeType &&
+          text == other.text &&
+          fontFamily == other.fontFamily &&
+          fontSize == other.fontSize &&
+          colorValue == other.colorValue &&
+          fontWeight == other.fontWeight;
+
+  @override
+  int get hashCode =>
+      Object.hash(text, fontFamily, fontSize, colorValue, fontWeight);
+}
 
 /// Registro de ejecución de una nota o silencio por el usuario para coloreado histórico.
 class PlayedRecord {
@@ -68,6 +100,26 @@ class RealSheetMusicPainter extends CustomPainter {
 
   final SmuflGlyphPathEngine _smuflEngine;
 
+  /// Flag para cuando [RealSheetMusicPainter] se monta en una capa estática dedicada
+  /// con un [ScoreDynamicOverlayPainter] encima; omite el overlay dinámico y excluye
+  /// campos dinámicos (`liveNote`, `liveCents`, `currentSubTick`, `ghostHover*`) de [shouldRepaint].
+  final bool paintDynamicLayer;
+
+  static ui.Picture? _sharedCachedStaticPicture;
+  static Size? _sharedCachedPictureSize;
+  static int _sharedLastStaticHash = 0;
+  static int sharedStaticRecordingsCount = 0;
+
+  int get staticRecordingsCount => sharedStaticRecordingsCount;
+
+  static void resetStaticCacheForTesting() {
+    _sharedCachedStaticPicture?.dispose();
+    _sharedCachedStaticPicture = null;
+    _sharedCachedPictureSize = null;
+    _sharedLastStaticHash = 0;
+    sharedStaticRecordingsCount = 0;
+  }
+
   RealSheetMusicPainter({
     required this.currentSubTick,
     required this.notes,
@@ -91,8 +143,73 @@ class RealSheetMusicPainter extends CustomPainter {
     this.ghostHoverNoteName,
     this.ghostHoverDurationTicks = 4,
     this.ghostHoverIsRest = false,
+    this.paintDynamicLayer = true,
     SmuflGlyphPathEngine? smuflEngine,
   }) : _smuflEngine = smuflEngine ?? const SmuflGlyphPathEngine();
+
+  static int _hashHistoryEvaluations(Map<int, Object?> history) {
+    if (history.isEmpty) return 0;
+    var h = history.length;
+    for (final entry in history.entries) {
+      h = Object.hash(h, entry.key, _extractHistoryEvaluation(entry.value));
+    }
+    return h;
+  }
+
+  int _computeStaticHash() {
+    return Object.hash(
+      Object.hashAll(notes),
+      _hashHistoryEvaluations(history),
+      timeSignature,
+      measureIndex,
+      totalMeasures,
+      palette,
+      clef,
+      selectedNoteIndex,
+      keySignatureFifths,
+      enableSemanticNoteColoring,
+      loopStartMeasure,
+      loopEndMeasure,
+    );
+  }
+
+  static final Map<_GlyphCacheKey, TextPainter> _glyphCache = {};
+
+  static TextPainter getCachedGlyphTextPainter(
+    String text,
+    String fontFamily,
+    double size,
+    Color color,
+    FontWeight weight,
+  ) {
+    final key = _GlyphCacheKey(
+      text,
+      fontFamily,
+      size,
+      color.toARGB32(),
+      weight,
+    );
+    var painter = _glyphCache[key];
+    if (painter == null) {
+      painter = TextPainter(
+        text: TextSpan(
+          text: text,
+          style: TextStyle(
+            color: color,
+            fontSize: size,
+            fontWeight: weight,
+            fontFamily: fontFamily,
+          ),
+        ),
+        textDirection: TextDirection.ltr,
+      )..layout();
+      if (_glyphCache.length > 256) {
+        _glyphCache.remove(_glyphCache.keys.first);
+      }
+      _glyphCache[key] = painter;
+    }
+    return painter;
+  }
 
   static bool? _extractHistoryEvaluation(Object? entry) {
     if (entry is bool) return entry;
@@ -119,9 +236,10 @@ class RealSheetMusicPainter extends CustomPainter {
     }
 
     final safeTotalNotes = math.max(1, totalNotes);
-    final startTick = noteStartSubTick ??
-        ((noteIndex * totalMeasureTicks) ~/ safeTotalNotes);
-    final endTick = noteEndSubTick ??
+    final startTick =
+        noteStartSubTick ?? ((noteIndex * totalMeasureTicks) ~/ safeTotalNotes);
+    final endTick =
+        noteEndSubTick ??
         math.max(
           startTick + 1,
           (((noteIndex + 1) * totalMeasureTicks) ~/ safeTotalNotes),
@@ -148,8 +266,7 @@ class RealSheetMusicPainter extends CustomPainter {
   }
 
   /// Calcula el offset de semiespacio de la nota respecto a la línea 1 del pentagrama.
-  /// Línea 1 = 0, Línea 2 = 2, Línea 3 (centro) = 4, Línea 4 = 6, Línea 5 = 8.
-  int getNoteStep(String note) {
+  static int computeNoteStepForClef(String note, InstrumentClef clef) {
     if (note.isEmpty || note == "--") return -100;
     String raw = note
         .replaceAll(_digitsRegExp, '')
@@ -166,20 +283,39 @@ class RealSheetMusicPainter extends CustomPainter {
 
     int diatonic = 0;
     switch (raw) {
-      case "do": case "c": diatonic = 0; break;
-      case "re": case "d": diatonic = 1; break;
-      case "mi": case "e": diatonic = 2; break;
-      case "fa": case "f": diatonic = 3; break;
-      case "sol": case "g": diatonic = 4; break;
-      case "la": case "a": diatonic = 5; break;
-      case "si": case "b": diatonic = 6; break;
-      default: diatonic = 0;
+      case "do":
+      case "c":
+        diatonic = 0;
+        break;
+      case "re":
+      case "d":
+        diatonic = 1;
+        break;
+      case "mi":
+      case "e":
+        diatonic = 2;
+        break;
+      case "fa":
+      case "f":
+        diatonic = 3;
+        break;
+      case "sol":
+      case "g":
+        diatonic = 4;
+        break;
+      case "la":
+      case "a":
+        diatonic = 5;
+        break;
+      case "si":
+      case "b":
+        diatonic = 6;
+        break;
+      default:
+        diatonic = 0;
     }
     final absStep = (octave * 7) + diatonic;
 
-    // En Clave de Sol (treble): Línea 1 es Mi4 (4*7 + 2 = 30)
-    // En Clave de Fa (bass): Línea 1 es Sol2 (2*7 + 4 = 18)
-    // En Clave de Do (alto): Línea 1 es Fa3 (3*7 + 3 = 24)
     final refStep = switch (clef) {
       InstrumentClef.bass => 18,
       InstrumentClef.alto => 24,
@@ -188,28 +324,25 @@ class RealSheetMusicPainter extends CustomPainter {
     return absStep - refStep;
   }
 
-  double _computeStaffSpacing(Size size) {
+  int getNoteStep(String note) => computeNoteStepForClef(note, clef);
+
+  static double computeStaffSpacing(Size size) {
     return math.min(size.height / 14.0, 16.0);
   }
+
+  double _computeStaffSpacing(Size size) => computeStaffSpacing(size);
 
   double _computeLeftMargin() {
     final int keyCount = keySignatureFifths.abs().clamp(0, 7);
     return keyCount == 0 ? 75.0 : 75.0 + (keyCount * 7.5);
   }
 
-  /// Convierte una coordenada horizontal [localOffset] en el sub-tick dentro del compás.
   int resolveSubTickAtOffset(
     Offset localOffset,
     Size size, {
     int quantizeTicks = 1,
-  }) =>
-      resolveTickAtOffset(
-        localOffset,
-        size,
-        quantizeTicks: quantizeTicks,
-      );
+  }) => resolveTickAtOffset(localOffset, size, quantizeTicks: quantizeTicks);
 
-  /// Convierte una coordenada horizontal [localOffset] en el tick cuantizado dentro del compás.
   int resolveTickAtOffset(
     Offset localOffset,
     Size size, {
@@ -217,16 +350,22 @@ class RealSheetMusicPainter extends CustomPainter {
   }) {
     final double leftMargin = _computeLeftMargin();
     final double rightMargin = 20.0;
-    final double playAreaWidth = math.max(1.0, size.width - leftMargin - rightMargin);
+    final double playAreaWidth = math.max(
+      1.0,
+      size.width - leftMargin - rightMargin,
+    );
     final int totalMeasureTicks = math.max(1, timeSignature.totalTicks);
-    final double relativeX = (localOffset.dx - leftMargin).clamp(0.0, playAreaWidth - 0.01);
-    final int rawTick = ((relativeX / playAreaWidth) * totalMeasureTicks).floor();
+    final double relativeX = (localOffset.dx - leftMargin).clamp(
+      0.0,
+      playAreaWidth - 0.01,
+    );
+    final int rawTick = ((relativeX / playAreaWidth) * totalMeasureTicks)
+        .floor();
     final int q = math.max(1, quantizeTicks);
     final int quantized = (rawTick ~/ q) * q;
     return quantized.clamp(0, totalMeasureTicks - 1);
   }
 
-  /// Convierte una coordenada vertical [localOffset] en el nombre canónico de nota (ej. 'Do4', 'Fa#4').
   String resolveNoteNameAtOffset(
     Offset localOffset,
     Size size, {
@@ -254,7 +393,6 @@ class RealSheetMusicPainter extends CustomPainter {
     return '$baseName$accidental$octave';
   }
 
-  /// Retorna el índice de la nota ubicada en las coordenadas [localOffset], o null si no se tocó ninguna.
   int? findNoteIndexAtOffset(Offset localOffset, Size size) {
     if (!size.width.isFinite ||
         !size.height.isFinite ||
@@ -287,7 +425,6 @@ class RealSheetMusicPainter extends CustomPainter {
     if (matchingXIndices.isEmpty) return null;
     if (matchingXIndices.length == 1) return matchingXIndices.first;
 
-    // Desambiguacion 2D vertical cuando existen multiples notas en la misma columna X
     int? closestIndex;
     double minDistance = double.infinity;
 
@@ -306,12 +443,26 @@ class RealSheetMusicPainter extends CustomPainter {
     return closestIndex;
   }
 
-  void _drawUnicodeText(Canvas canvas, String text, double x, double y, double size, Color color, {FontWeight weight = FontWeight.w600}) {
-    final textPainter = TextPainter(
-      text: TextSpan(text: text, style: TextStyle(color: color, fontSize: size, fontWeight: weight, fontFamily: 'monospace')),
-      textDirection: TextDirection.ltr,
-    )..layout();
-    textPainter.paint(canvas, Offset(x - (textPainter.width / 2), y - (textPainter.height / 2)));
+  void _drawUnicodeText(
+    Canvas canvas,
+    String text,
+    double x,
+    double y,
+    double size,
+    Color color, {
+    FontWeight weight = FontWeight.w600,
+  }) {
+    final textPainter = getCachedGlyphTextPainter(
+      text,
+      'monospace',
+      size,
+      color,
+      weight,
+    );
+    textPainter.paint(
+      canvas,
+      Offset(x - (textPainter.width / 2), y - (textPainter.height / 2)),
+    );
   }
 
   @override
@@ -326,36 +477,84 @@ class RealSheetMusicPainter extends CustomPainter {
     canvas.save();
     canvas.clipRect(Offset.zero & size);
     try {
-      _paintScore(canvas, size);
+      final staticHash = _computeStaticHash();
+      if (_sharedCachedStaticPicture == null ||
+          _sharedCachedPictureSize != size ||
+          _sharedLastStaticHash != staticHash) {
+        _sharedCachedStaticPicture?.dispose();
+        final recorder = ui.PictureRecorder();
+        final staticCanvas = Canvas(recorder);
+        _paintStaticScore(staticCanvas, size);
+        _sharedCachedStaticPicture = recorder.endRecording();
+        _sharedCachedPictureSize = size;
+        _sharedLastStaticHash = staticHash;
+        sharedStaticRecordingsCount++;
+      }
+
+      canvas.drawPicture(_sharedCachedStaticPicture!);
+      if (paintDynamicLayer) {
+        paintDynamicOverlay(
+          canvas: canvas,
+          size: size,
+          currentSubTick: currentSubTick,
+          notes: notes,
+          history: history,
+          liveNote: liveNote,
+          liveCents: liveCents,
+          isCountingIn: isCountingIn,
+          countInBeat: countInBeat,
+          timeSignature: timeSignature,
+          measureIndex: measureIndex,
+          totalMeasures: totalMeasures,
+          palette: palette,
+          clef: clef,
+          selectedNoteIndex: selectedNoteIndex,
+          keySignatureFifths: keySignatureFifths,
+          enableSemanticNoteColoring: enableSemanticNoteColoring,
+          enableLivePitchTrail: enableLivePitchTrail,
+          loopStartMeasure: loopStartMeasure,
+          loopEndMeasure: loopEndMeasure,
+          ghostHoverTick: ghostHoverTick,
+          ghostHoverNoteName: ghostHoverNoteName,
+          ghostHoverDurationTicks: ghostHoverDurationTicks,
+          ghostHoverIsRest: ghostHoverIsRest,
+          smuflEngine: _smuflEngine,
+        );
+      }
     } finally {
       canvas.restore();
     }
   }
 
-  void _paintScore(Canvas canvas, Size size) {
-    final linePaint = Paint()..color = palette.staffLinesColor..strokeWidth = 2.0;
+  void _paintStaticScore(Canvas canvas, Size size) {
+    final linePaint = Paint()
+      ..color = palette.staffLinesColor
+      ..strokeWidth = 2.0;
 
     final double leftMargin = _computeLeftMargin();
     final double rightMargin = 20.0;
-    final double playAreaWidth = math.max(1.0, size.width - leftMargin - rightMargin);
+    final double playAreaWidth = math.max(
+      1.0,
+      size.width - leftMargin - rightMargin,
+    );
     final int totalMeasureTicks = math.max(1, timeSignature.totalTicks);
     final double stepWidth = playAreaWidth / totalMeasureTicks;
     final double staffSpacing = _computeStaffSpacing(size);
     final double centerY = size.height / 2;
 
-    // Línea 1 inferior del pentagrama
     double baseLine1Y = centerY + (staffSpacing * 2);
     double topStaffY = baseLine1Y - (4 * staffSpacing);
     double centerLine3Y = baseLine1Y - (2 * staffSpacing);
 
-    // 1. Dibujar el Pentagrama (5 líneas equidistantes)
     for (int i = 0; i < 5; i++) {
       double y = baseLine1Y - (i * staffSpacing);
       canvas.drawLine(Offset(0, y), Offset(size.width, y), linePaint);
     }
 
-    // Guías sutiles de pulso (Beats) para edición interactiva directa en lienzo
-    final int ticksPerBeat = math.max(1, totalMeasureTicks ~/ math.max(1, timeSignature.numerator));
+    final int ticksPerBeat = math.max(
+      1,
+      totalMeasureTicks ~/ math.max(1, timeSignature.numerator),
+    );
     final beatGuidePaint = Paint()
       ..color = palette.staffLinesColor.withValues(alpha: 0.25)
       ..strokeWidth = 1.0;
@@ -368,21 +567,36 @@ class RealSheetMusicPainter extends CustomPainter {
       );
     }
 
-    // Barra divisoria o final de compás (Barline)
     final double barX = size.width - rightMargin;
     if (measureIndex == totalMeasures - 1) {
-      canvas.drawLine(Offset(barX - 6, topStaffY), Offset(barX - 6, baseLine1Y), linePaint..strokeWidth = 2.0);
-      canvas.drawLine(Offset(barX, topStaffY), Offset(barX, baseLine1Y), linePaint..strokeWidth = 5.0);
+      canvas.drawLine(
+        Offset(barX - 6, topStaffY),
+        Offset(barX - 6, baseLine1Y),
+        linePaint..strokeWidth = 2.0,
+      );
+      canvas.drawLine(
+        Offset(barX, topStaffY),
+        Offset(barX, baseLine1Y),
+        linePaint..strokeWidth = 5.0,
+      );
     } else {
-      canvas.drawLine(Offset(barX, topStaffY), Offset(barX, baseLine1Y), linePaint..strokeWidth = 3.0);
+      canvas.drawLine(
+        Offset(barX, topStaffY),
+        Offset(barX, baseLine1Y),
+        linePaint..strokeWidth = 3.0,
+      );
     }
 
-    // Numeración del compás sobre la barra inicial
-    _drawUnicodeText(canvas, "${measureIndex + 1}", leftMargin - 15, topStaffY - 14, 13, palette.textMutedColor);
+    _drawUnicodeText(
+      canvas,
+      "${measureIndex + 1}",
+      leftMargin - 15,
+      topStaffY - 14,
+      13,
+      palette.textMutedColor,
+    );
 
-    // 2. Dibujar la Clave SMuFL Vectorial (Sol, Fa o Do)
     if (clef == InstrumentClef.bass) {
-      // Clave de Fa anclada en la línea 4
       final line4Y = baseLine1Y - (3 * staffSpacing);
       _smuflEngine.drawFClef(
         canvas,
@@ -391,7 +605,6 @@ class RealSheetMusicPainter extends CustomPainter {
         color: palette.musicalSymbolsColor,
       );
     } else if (clef == InstrumentClef.alto) {
-      // Clave de Do anclada en la línea 3
       final line3Y = baseLine1Y - (2 * staffSpacing);
       _smuflEngine.drawCClef(
         canvas,
@@ -400,7 +613,6 @@ class RealSheetMusicPainter extends CustomPainter {
         color: palette.musicalSymbolsColor,
       );
     } else {
-      // Clave de Sol anclada en la línea 2
       final line2Y = baseLine1Y - (1 * staffSpacing);
       _smuflEngine.drawGClef(
         canvas,
@@ -410,15 +622,13 @@ class RealSheetMusicPainter extends CustomPainter {
       );
     }
 
-    // Armadura de clave (Key Signature)
     if (keySignatureFifths != 0) {
       final isSharps = keySignatureFifths > 0;
       final count = keySignatureFifths.abs().clamp(0, 7);
       final accidentalChar = isSharps ? '#' : 'b';
 
-      // Posiciones de semitonos según la clave
-      final trebleSharpSteps = [8, 5, 9, 6, 3, 7, 4]; // F5, C5, G5, D5, A4, E5, B4
-      final trebleFlatSteps = [4, 7, 3, 6, 2, 5, 1]; // B4, E5, A4, D5, G4, C5, F4
+      final trebleSharpSteps = [8, 5, 9, 6, 3, 7, 4];
+      final trebleFlatSteps = [4, 7, 3, 6, 2, 5, 1];
       final bassSharpSteps = [6, 3, 7, 4, 1, 5, 2];
       final bassFlatSteps = [2, 5, 1, 4, 0, 3, -1];
       final altoSharpSteps = [7, 4, 8, 5, 2, 6, 3];
@@ -446,22 +656,26 @@ class RealSheetMusicPainter extends CustomPainter {
       }
     }
 
-    // Indicador numérico de Métrica / Compás (e.g. 4/4, 3/4, 6/8)
     final double timeSigX = 52.0 + (keySignatureFifths.abs().clamp(0, 7) * 7.5);
-    _drawUnicodeText(canvas, "${timeSignature.numerator}", timeSigX, centerY - (staffSpacing * 0.8), 22, palette.musicalSymbolsColor, weight: FontWeight.w800);
-    _drawUnicodeText(canvas, "${timeSignature.denominator}", timeSigX, centerY + (staffSpacing * 0.8), 22, palette.musicalSymbolsColor, weight: FontWeight.w800);
+    _drawUnicodeText(
+      canvas,
+      "${timeSignature.numerator}",
+      timeSigX,
+      centerY - (staffSpacing * 0.8),
+      22,
+      palette.musicalSymbolsColor,
+      weight: FontWeight.w800,
+    );
+    _drawUnicodeText(
+      canvas,
+      "${timeSignature.denominator}",
+      timeSigX,
+      centerY + (staffSpacing * 0.8),
+      22,
+      palette.musicalSymbolsColor,
+      weight: FontWeight.w800,
+    );
 
-    // Conteo de entrada gigante
-    if (isCountingIn) {
-      final textPainter = TextPainter(
-        text: TextSpan(text: "$countInBeat", style: TextStyle(color: palette.secondaryAccent, fontSize: 120, fontWeight: FontWeight.w900)),
-        textDirection: TextDirection.ltr,
-      )..layout();
-      textPainter.paint(canvas, Offset((size.width - textPainter.width) / 2, (size.height - textPainter.height) / 2));
-      return;
-    }
-
-    // Precomputar grupos de unión por barras (Beams) para corcheas y semicorcheas
     final beamedGroups = <List<int>>[];
     final Set<int> beamedIndices = {};
     List<int> currentGroup = [];
@@ -475,7 +689,8 @@ class RealSheetMusicPainter extends CustomPainter {
           final prev = notes[currentGroup.last];
           final prevBeat = prev.startTick ~/ 4;
           final curBeat = n.startTick ~/ 4;
-          if (curBeat == prevBeat && n.startTick == prev.startTick + prev.durationTicks) {
+          if (curBeat == prevBeat &&
+              n.startTick == prev.startTick + prev.durationTicks) {
             currentGroup.add(i);
           } else {
             if (currentGroup.length >= 2) {
@@ -498,7 +713,6 @@ class RealSheetMusicPainter extends CustomPainter {
       beamedIndices.addAll(g);
     }
 
-    // Calcular direccion unificada de plica por grupo beamed
     final Map<int, bool> groupStemDown = {};
     for (final g in beamedGroups) {
       double avgStep = 0;
@@ -512,21 +726,24 @@ class RealSheetMusicPainter extends CustomPainter {
       }
     }
 
-    // 3. Dibujar las Figuras Musicales con SMuFL Vectorial
     for (int idx = 0; idx < notes.length; idx++) {
       final note = notes[idx];
       double startX = leftMargin + (note.startTick * stepWidth);
       double noteCenterX = startX + (stepWidth / 2);
       final isSelected = selectedNoteIndex == idx;
 
-      // Resalte visual si la nota está seleccionada o activa
       if (isSelected) {
         final highlightPaint = Paint()
           ..color = palette.secondaryAccent.withValues(alpha: 0.28)
           ..style = PaintingStyle.fill;
         canvas.drawRRect(
           RRect.fromRectAndRadius(
-            Rect.fromLTWH(startX + 1, topStaffY - staffSpacing, (note.durationTicks * stepWidth) - 2, 6 * staffSpacing),
+            Rect.fromLTWH(
+              startX + 1,
+              topStaffY - staffSpacing,
+              (note.durationTicks * stepWidth) - 2,
+              6 * staffSpacing,
+            ),
             const Radius.circular(6),
           ),
           highlightPaint,
@@ -547,7 +764,6 @@ class RealSheetMusicPainter extends CustomPainter {
       );
 
       if (note.isRest) {
-        // Silencio vectorial SMuFL
         _smuflEngine.drawRest(
           canvas,
           centerLine3: Offset(noteCenterX, centerLine3Y),
@@ -564,12 +780,13 @@ class RealSheetMusicPainter extends CustomPainter {
         bool hasStem = note.durationTicks < 16;
         bool stemGoesDown = groupStemDown[idx] ?? (step >= 4);
 
-        // Extraer alteración (#, b o n) si existe evitando falso positivo con nota en minuscula 'b4'
         final cleanNote = note.noteName.trim();
         final isSharp = cleanNote.contains('#') || cleanNote.contains('♯');
-        final isFlat = !isSharp &&
+        final isFlat =
+            !isSharp &&
             (cleanNote.contains('♭') || _flatNoteRegExp.hasMatch(cleanNote));
-        final isNatural = !isSharp &&
+        final isNatural =
+            !isSharp &&
             !isFlat &&
             (cleanNote.contains('♮') || _naturalNoteRegExp.hasMatch(cleanNote));
 
@@ -603,7 +820,6 @@ class RealSheetMusicPainter extends CustomPainter {
           );
         }
 
-        // Cabeza de la nota SMuFL
         _smuflEngine.drawNotehead(
           canvas,
           center: Offset(noteCenterX, noteY),
@@ -613,8 +829,10 @@ class RealSheetMusicPainter extends CustomPainter {
           isHalf: isHalf,
         );
 
-        // Punto de prolongación (Augmentation dot) para notas con puntillo
-        final isDotted = note.durationTicks == 12 || note.durationTicks == 6 || note.durationTicks == 3;
+        final isDotted =
+            note.durationTicks == 12 ||
+            note.durationTicks == 6 ||
+            note.durationTicks == 3;
         if (isDotted) {
           final dotY = (step % 2 == 0) ? noteY - (staffSpacing * 0.28) : noteY;
           _smuflEngine.drawAugmentationDot(
@@ -625,7 +843,6 @@ class RealSheetMusicPainter extends CustomPainter {
           );
         }
 
-        // Plica (Stem) SMuFL
         if (hasStem) {
           _smuflEngine.drawStem(
             canvas,
@@ -635,12 +852,15 @@ class RealSheetMusicPainter extends CustomPainter {
             color: noteColor,
           );
 
-          // Corchetes (Flags) SMuFL para corcheas y semicorcheas individuales (no unidas por barras)
           if (note.durationTicks <= 2 && !beamedIndices.contains(idx)) {
             final stemLength = staffSpacing * 3.5;
             final noteWidth = staffSpacing * 0.60;
-            final stemTipX = !stemGoesDown ? (noteCenterX + noteWidth) : (noteCenterX - noteWidth);
-            final stemTipY = !stemGoesDown ? (noteY - stemLength) : (noteY + stemLength);
+            final stemTipX = !stemGoesDown
+                ? (noteCenterX + noteWidth)
+                : (noteCenterX - noteWidth);
+            final stemTipY = !stemGoesDown
+                ? (noteY - stemLength)
+                : (noteY + stemLength);
 
             final flagCount = (note.durationTicks == 1) ? 2 : 1;
             _smuflEngine.drawFlag(
@@ -654,7 +874,6 @@ class RealSheetMusicPainter extends CustomPainter {
           }
         }
 
-        // Ligadura de prolongación (Tie) si está enlazada a la siguiente nota
         if (note.isTied && idx + 1 < notes.length) {
           final nextNote = notes[idx + 1];
           final nextStartX = leftMargin + (nextNote.startTick * stepWidth);
@@ -669,16 +888,24 @@ class RealSheetMusicPainter extends CustomPainter {
             ..strokeCap = StrokeCap.round;
 
           final tiePath = Path();
-          final p1 = Offset(noteCenterX + staffSpacing * 0.45, noteY + staffSpacing * 0.4);
-          final p2 = Offset(nextCenterX - staffSpacing * 0.45, nextY + staffSpacing * 0.4);
-          final control = Offset((p1.dx + p2.dx) / 2.0, math.max(p1.dy, p2.dy) + staffSpacing * 0.8);
+          final p1 = Offset(
+            noteCenterX + staffSpacing * 0.45,
+            noteY + staffSpacing * 0.4,
+          );
+          final p2 = Offset(
+            nextCenterX - staffSpacing * 0.45,
+            nextY + staffSpacing * 0.4,
+          );
+          final control = Offset(
+            (p1.dx + p2.dx) / 2.0,
+            math.max(p1.dy, p2.dy) + staffSpacing * 0.8,
+          );
 
           tiePath.moveTo(p1.dx, p1.dy);
           tiePath.quadraticBezierTo(control.dx, control.dy, p2.dx, p2.dy);
           canvas.drawPath(tiePath, tiePaint);
         }
 
-        // Líneas adicionales SMuFL
         _smuflEngine.drawLedgerLines(
           canvas,
           noteCenter: Offset(noteCenterX, noteY),
@@ -689,7 +916,6 @@ class RealSheetMusicPainter extends CustomPainter {
       }
     }
 
-    // Dibujar las barras de unión (Beams) para los grupos de corcheas/semicorcheas
     for (final group in beamedGroups) {
       if (group.isEmpty) continue;
       final firstIdx = group.first;
@@ -704,18 +930,28 @@ class RealSheetMusicPainter extends CustomPainter {
       final firstNoteY = baseLine1Y - (firstStep * (staffSpacing / 2));
       final lastNoteY = baseLine1Y - (lastStep * (staffSpacing / 2));
 
-      final firstCenterX = leftMargin + (firstNote.startTick * stepWidth) + (stepWidth / 2);
-      final lastCenterX = leftMargin + (lastNote.startTick * stepWidth) + (stepWidth / 2);
+      final firstCenterX =
+          leftMargin + (firstNote.startTick * stepWidth) + (stepWidth / 2);
+      final lastCenterX =
+          leftMargin + (lastNote.startTick * stepWidth) + (stepWidth / 2);
 
       final firstStemGoesDown = groupStemDown[firstIdx] ?? (firstStep >= 4);
       final stemLength = staffSpacing * 3.5;
       final noteWidth = staffSpacing * 0.60;
 
-      final firstStemTipX = !firstStemGoesDown ? (firstCenterX + noteWidth) : (firstCenterX - noteWidth);
-      final firstStemTipY = !firstStemGoesDown ? (firstNoteY - stemLength) : (firstNoteY + stemLength);
+      final firstStemTipX = !firstStemGoesDown
+          ? (firstCenterX + noteWidth)
+          : (firstCenterX - noteWidth);
+      final firstStemTipY = !firstStemGoesDown
+          ? (firstNoteY - stemLength)
+          : (firstNoteY + stemLength);
 
-      final lastStemTipX = !firstStemGoesDown ? (lastCenterX + noteWidth) : (lastCenterX - noteWidth);
-      final lastStemTipY = !firstStemGoesDown ? (lastNoteY - stemLength) : (lastNoteY + stemLength);
+      final lastStemTipX = !firstStemGoesDown
+          ? (lastCenterX + noteWidth)
+          : (lastCenterX - noteWidth);
+      final lastStemTipY = !firstStemGoesDown
+          ? (lastNoteY - stemLength)
+          : (lastNoteY + stemLength);
 
       final beamPaint = Paint()
         ..color = palette.musicalSymbolsColor
@@ -723,12 +959,17 @@ class RealSheetMusicPainter extends CustomPainter {
         ..style = PaintingStyle.stroke
         ..strokeCap = StrokeCap.butt;
 
-      canvas.drawLine(Offset(firstStemTipX, firstStemTipY), Offset(lastStemTipX, lastStemTipY), beamPaint);
+      canvas.drawLine(
+        Offset(firstStemTipX, firstStemTipY),
+        Offset(lastStemTipX, lastStemTipY),
+        beamPaint,
+      );
 
-      // Barra secundaria para semicorcheas
       final has16th = group.any((i) => notes[i].durationTicks <= 1);
       if (has16th) {
-        final subOffset = !firstStemGoesDown ? (staffSpacing * 0.45) : (-staffSpacing * 0.45);
+        final subOffset = !firstStemGoesDown
+            ? (staffSpacing * 0.45)
+            : (-staffSpacing * 0.45);
         canvas.drawLine(
           Offset(firstStemTipX, firstStemTipY + subOffset),
           Offset(lastStemTipX, lastStemTipY + subOffset),
@@ -737,240 +978,26 @@ class RealSheetMusicPainter extends CustomPainter {
       }
     }
 
-    // 3b. Previsualización de Nota Fantasma al Pasar el Cursor (US-UX-12: Ghost Note Hover Preview)
-    if (hasGhostHoverPreview) {
-      final int clampedGhostTick = ghostHoverTick!.clamp(0, 15);
-      final double ghostStartX = leftMargin + (clampedGhostTick * stepWidth);
-      final double ghostCenterX = ghostStartX + (stepWidth / 2);
-      final Color ghostColor = palette.primaryAccent.withValues(alpha: 0.38);
-
-      double ghostPillTargetY = centerLine3Y;
-
-      if (ghostHoverIsRest) {
-        _smuflEngine.drawRest(
-          canvas,
-          centerLine3: Offset(ghostCenterX, centerLine3Y),
-          staffSpace: staffSpacing,
-          durationTicks: ghostHoverDurationTicks,
-          color: ghostColor,
-        );
-      } else {
-        final String ghostNote = ghostHoverNoteName!;
-        final int step = getNoteStep(ghostNote);
-        final double noteY = baseLine1Y - (step * (staffSpacing / 2));
-        ghostPillTargetY = noteY;
-
-        final bool isWhole = ghostHoverDurationTicks >= 16;
-        final bool isHalf = ghostHoverDurationTicks >= 8 && ghostHoverDurationTicks < 16;
-        final bool hasStem = ghostHoverDurationTicks < 16;
-        final bool stemGoesDown = step >= 4;
-
-        final cleanNote = ghostNote.trim();
-        final isSharp = cleanNote.contains('#') || cleanNote.contains('♯');
-        final isFlat = !isSharp &&
-            (cleanNote.contains('♭') || _flatNoteRegExp.hasMatch(cleanNote));
-        final isNatural = !isSharp &&
-            !isFlat &&
-            (cleanNote.contains('♮') || _naturalNoteRegExp.hasMatch(cleanNote));
-
-        final double accidentalOffsetX = stemGoesDown
-            ? (staffSpacing * 1.35)
-            : (staffSpacing * 1.15);
-
-        if (isSharp) {
-          _smuflEngine.drawAccidental(
-            canvas,
-            center: Offset(ghostCenterX - accidentalOffsetX, noteY),
-            staffSpace: staffSpacing,
-            accidental: '#',
-            color: ghostColor,
-          );
-        } else if (isFlat) {
-          _smuflEngine.drawAccidental(
-            canvas,
-            center: Offset(ghostCenterX - accidentalOffsetX, noteY),
-            staffSpace: staffSpacing,
-            accidental: 'b',
-            color: ghostColor,
-          );
-        } else if (isNatural) {
-          _smuflEngine.drawAccidental(
-            canvas,
-            center: Offset(ghostCenterX - accidentalOffsetX, noteY),
-            staffSpace: staffSpacing,
-            accidental: 'n',
-            color: ghostColor,
-          );
-        }
-
-        _smuflEngine.drawNotehead(
-          canvas,
-          center: Offset(ghostCenterX, noteY),
-          staffSpace: staffSpacing,
-          color: ghostColor,
-          isWhole: isWhole,
-          isHalf: isHalf,
-        );
-
-        if (hasStem) {
-          _smuflEngine.drawStem(
-            canvas,
-            noteCenter: Offset(ghostCenterX, noteY),
-            staffSpace: staffSpacing,
-            isUp: !stemGoesDown,
-            color: ghostColor,
-          );
-        }
-
-        _smuflEngine.drawLedgerLines(
-          canvas,
-          noteCenter: Offset(ghostCenterX, noteY),
-          staffSpace: staffSpacing,
-          stepFromLine1: step,
-          color: ghostColor,
-        );
-      }
-
-      // Píldora flotante compacta (Ghost Pitch Pill)
-      final String pillLabel =
-          '${ghostHoverIsRest ? "Silencio" : ghostHoverNoteName} • T${ghostHoverTick! + 1}';
-      final pillTextPainter = TextPainter(
-        text: TextSpan(
-          text: pillLabel,
-          style: TextStyle(
-            color: palette.primaryAccent,
-            fontSize: 9.5,
-            fontWeight: FontWeight.w700,
-            fontFamily: 'monospace',
-          ),
-        ),
-        textDirection: TextDirection.ltr,
-      )..layout();
-
-      final double pillW = pillTextPainter.width + 10.0;
-      final double pillH = pillTextPainter.height + 4.0;
-      final double pillX = (ghostCenterX - (pillW / 2.0)).clamp(
-        4.0,
-        math.max(4.0, size.width - pillW - 4.0),
-      );
-      final double pillY = (ghostPillTargetY - staffSpacing * 1.8 - pillH).clamp(
-        4.0,
-        math.max(4.0, size.height - pillH - 4.0),
-      );
-      final pillRect = RRect.fromRectAndRadius(
-        Rect.fromLTWH(pillX, pillY, pillW, pillH),
-        const Radius.circular(5.0),
-      );
-
-      final pillBgPaint = Paint()
-        ..color = palette.primaryAccent.withValues(alpha: 0.16)
-        ..style = PaintingStyle.fill;
-      final pillBorderPaint = Paint()
-        ..color = palette.primaryAccent.withValues(alpha: 0.38)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.0;
-
-      canvas.drawRRect(pillRect, pillBgPaint);
-      canvas.drawRRect(pillRect, pillBorderPaint);
-      pillTextPainter.paint(canvas, Offset(pillX + 5.0, pillY + 2.0));
-    }
-
-    // 4. Cursor de Tiempo Analítico (Playhead con color de la paleta)
-    if (currentSubTick >= 0) {
-      final cursorPaint = Paint()..color = palette.playheadColor.withValues(alpha: 0.2);
-      canvas.drawRect(Rect.fromLTWH(leftMargin + (currentSubTick * stepWidth), 0, stepWidth, size.height), cursorPaint);
-
-      final playheadLinePaint = Paint()..color = palette.playheadColor..strokeWidth = 2.0;
-      canvas.drawLine(
-        Offset(leftMargin + (currentSubTick * stepWidth), 0),
-        Offset(leftMargin + (currentSubTick * stepWidth), size.height),
-        playheadLinePaint,
-      );
-    }
-
-    // 5. Historial Dinámico de Evaluación
-    final List<Offset> pitchTrailPoints = [];
-    final sortedHistoryKeys = history.keys.toList()..sort();
-
-    for (final tick in sortedHistoryKeys) {
-      final entry = history[tick];
-      final bool isCorrect = _extractHistoryEvaluation(entry) ?? false;
-      double startX = leftMargin + (tick * stepWidth);
-      Color feedbackColor = isCorrect
-          ? palette.correctPitchColor.withValues(alpha: 0.45)
-          : palette.errorPitchColor.withValues(alpha: 0.45);
-
-      final histPaint = Paint()..color = feedbackColor;
-      canvas.drawRRect(
-        RRect.fromRectAndRadius(
-          Rect.fromLTWH(startX + 2, topStaffY, stepWidth - 4, baseLine1Y - topStaffY),
-          const Radius.circular(4),
-        ),
-        histPaint,
-      );
-
-      double trailY = centerLine3Y;
-      if (entry is PlayedRecord && !entry.isRest && entry.noteName.isNotEmpty && entry.noteName != '--') {
-        final step = getNoteStep(entry.noteName);
-        final centsOffset = (entry.cents.clamp(-50.0, 50.0) / 100.0) * (staffSpacing / 2.0);
-        trailY = baseLine1Y - (step * (staffSpacing / 2.0)) - centsOffset;
-      } else {
-        // Inferir de la nota activa en este tick o desplazar según acierto/error
-        HierarchicalNote? matchingNote;
-        for (final n in notes) {
-          if (!n.isRest && tick >= n.startTick && tick < n.endTick) {
-            matchingNote = n;
-            break;
-          }
-        }
-        if (matchingNote != null) {
-          final step = getNoteStep(matchingNote.noteName);
-          trailY = baseLine1Y - (step * (staffSpacing / 2.0)) + (isCorrect ? 0.0 : (staffSpacing * 0.35));
-        } else {
-          trailY = isCorrect ? (centerLine3Y - staffSpacing * 0.5) : (centerLine3Y + staffSpacing * 0.5);
-        }
-      }
-      pitchTrailPoints.add(Offset(startX + (stepWidth / 2.0), trailY));
-    }
-
-    // 5b. Rastro Continuo de Entonación (Live Pitch Trail)
-    if (enableLivePitchTrail && pitchTrailPoints.isNotEmpty) {
-      final trailPath = Path()..moveTo(pitchTrailPoints.first.dx, pitchTrailPoints.first.dy);
-      for (int i = 1; i < pitchTrailPoints.length; i++) {
-        trailPath.lineTo(pitchTrailPoints[i].dx, pitchTrailPoints[i].dy);
-      }
-      if (pitchTrailPoints.length == 1) {
-        trailPath.lineTo(pitchTrailPoints.first.dx + (stepWidth * 0.4), pitchTrailPoints.first.dy);
-      }
-      final trailPaint = Paint()
-        ..color = palette.primaryAccent.withValues(alpha: 0.85)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 2.2
-        ..strokeCap = StrokeCap.round
-        ..strokeJoin = StrokeJoin.round;
-      canvas.drawPath(trailPath, trailPaint);
-    }
-
-    // 5c. Insignia Visual de Bucle A-B (LOOP A-B Badge)
     if (loopStartMeasure != null && loopEndMeasure != null) {
-      final badgeText = 'LOOP A-B [${loopStartMeasure! + 1}-${loopEndMeasure! + 1}]';
-      final badgeTextPainter = TextPainter(
-        text: TextSpan(
-          text: badgeText,
-          style: TextStyle(
-            color: palette.primaryAccent,
-            fontSize: 10.5,
-            fontWeight: FontWeight.w800,
-            fontFamily: 'monospace',
-          ),
-        ),
-        textDirection: TextDirection.ltr,
-      )..layout();
+      final badgeText =
+          'LOOP A-B [${loopStartMeasure! + 1}-${loopEndMeasure! + 1}]';
+      final badgeTextPainter = getCachedGlyphTextPainter(
+        badgeText,
+        'monospace',
+        10.5,
+        palette.primaryAccent,
+        FontWeight.w800,
+      );
 
       final badgeWidth = badgeTextPainter.width + 14.0;
       final badgeHeight = badgeTextPainter.height + 6.0;
       final badgeRect = RRect.fromRectAndRadius(
-        Rect.fromLTWH(size.width - rightMargin - badgeWidth - 4.0, 6.0, badgeWidth, badgeHeight),
+        Rect.fromLTWH(
+          size.width - rightMargin - badgeWidth - 4.0,
+          6.0,
+          badgeWidth,
+          badgeHeight,
+        ),
         const Radius.circular(6.0),
       );
 
@@ -989,47 +1016,453 @@ class RealSheetMusicPainter extends CustomPainter {
         Offset(badgeRect.left + 7.0, badgeRect.top + 3.0),
       );
     }
+  }
 
-    // 6. Afinación en Tiempo Real Sobre el Playhead
+  static void paintDynamicOverlay({
+    required Canvas canvas,
+    required Size size,
+    required int currentSubTick,
+    required List<HierarchicalNote> notes,
+    required Map<int, Object?> history,
+    required String liveNote,
+    required double liveCents,
+    required bool isCountingIn,
+    required int countInBeat,
+    required TimeSignature timeSignature,
+    required int measureIndex,
+    required int totalMeasures,
+    required TunnerThemePalette palette,
+    required InstrumentClef clef,
+    required int? selectedNoteIndex,
+    required int keySignatureFifths,
+    required bool enableSemanticNoteColoring,
+    required bool enableLivePitchTrail,
+    required int? loopStartMeasure,
+    required int? loopEndMeasure,
+    required int? ghostHoverTick,
+    required String? ghostHoverNoteName,
+    required int ghostHoverDurationTicks,
+    required bool ghostHoverIsRest,
+    required SmuflGlyphPathEngine smuflEngine,
+  }) {
+    if (!size.width.isFinite ||
+        !size.height.isFinite ||
+        size.width <= 0 ||
+        size.height <= 0) {
+      return;
+    }
+
+    final double leftMargin = (keySignatureFifths.abs().clamp(0, 7) == 0
+        ? 75.0
+        : 75.0 + (keySignatureFifths.abs().clamp(0, 7) * 7.5));
+    final double rightMargin = 20.0;
+    final double playAreaWidth = math.max(
+      1.0,
+      size.width - leftMargin - rightMargin,
+    );
+    final int totalMeasureTicks = math.max(1, timeSignature.totalTicks);
+    final double stepWidth = playAreaWidth / totalMeasureTicks;
+    final double staffSpacing = math.min(size.height / 14.0, 16.0);
+    final double centerY = size.height / 2;
+    double baseLine1Y = centerY + (staffSpacing * 2);
+    double topStaffY = baseLine1Y - (4 * staffSpacing);
+    double centerLine3Y = baseLine1Y - (2 * staffSpacing);
+
+    if (isCountingIn) {
+      final textPainter = getCachedGlyphTextPainter(
+        "$countInBeat",
+        'sans-serif',
+        120,
+        palette.secondaryAccent,
+        FontWeight.w900,
+      );
+      textPainter.paint(
+        canvas,
+        Offset(
+          (size.width - textPainter.width) / 2,
+          (size.height - textPainter.height) / 2,
+        ),
+      );
+      return;
+    }
+
+    if (ghostHoverTick != null &&
+        (ghostHoverIsRest ||
+            (ghostHoverNoteName != null && ghostHoverNoteName.isNotEmpty))) {
+      final int clampedGhostTick = ghostHoverTick.clamp(0, 15);
+      final double ghostStartX = leftMargin + (clampedGhostTick * stepWidth);
+      final double ghostCenterX = ghostStartX + (stepWidth / 2);
+      final Color ghostColor = palette.primaryAccent.withValues(alpha: 0.38);
+
+      double ghostPillTargetY = centerLine3Y;
+
+      if (ghostHoverIsRest) {
+        smuflEngine.drawRest(
+          canvas,
+          centerLine3: Offset(ghostCenterX, centerLine3Y),
+          staffSpace: staffSpacing,
+          durationTicks: ghostHoverDurationTicks,
+          color: ghostColor,
+        );
+      } else {
+        final String ghostNote = ghostHoverNoteName!;
+        final int step = computeNoteStepForClef(ghostNote, clef);
+        final double noteY = baseLine1Y - (step * (staffSpacing / 2));
+        ghostPillTargetY = noteY;
+
+        final bool isWhole = ghostHoverDurationTicks >= 16;
+        final bool isHalf =
+            ghostHoverDurationTicks >= 8 && ghostHoverDurationTicks < 16;
+        final bool hasStem = ghostHoverDurationTicks < 16;
+        final bool stemGoesDown = step >= 4;
+
+        final cleanNote = ghostNote.trim();
+        final isSharp = cleanNote.contains('#') || cleanNote.contains('♯');
+        final isFlat =
+            !isSharp &&
+            (cleanNote.contains('♭') || _flatNoteRegExp.hasMatch(cleanNote));
+        final isNatural =
+            !isSharp &&
+            !isFlat &&
+            (cleanNote.contains('♮') || _naturalNoteRegExp.hasMatch(cleanNote));
+
+        final double accidentalOffsetX = stemGoesDown
+            ? (staffSpacing * 1.35)
+            : (staffSpacing * 1.15);
+
+        if (isSharp) {
+          smuflEngine.drawAccidental(
+            canvas,
+            center: Offset(ghostCenterX - accidentalOffsetX, noteY),
+            staffSpace: staffSpacing,
+            accidental: '#',
+            color: ghostColor,
+          );
+        } else if (isFlat) {
+          smuflEngine.drawAccidental(
+            canvas,
+            center: Offset(ghostCenterX - accidentalOffsetX, noteY),
+            staffSpace: staffSpacing,
+            accidental: 'b',
+            color: ghostColor,
+          );
+        } else if (isNatural) {
+          smuflEngine.drawAccidental(
+            canvas,
+            center: Offset(ghostCenterX - accidentalOffsetX, noteY),
+            staffSpace: staffSpacing,
+            accidental: 'n',
+            color: ghostColor,
+          );
+        }
+
+        smuflEngine.drawNotehead(
+          canvas,
+          center: Offset(ghostCenterX, noteY),
+          staffSpace: staffSpacing,
+          color: ghostColor,
+          isWhole: isWhole,
+          isHalf: isHalf,
+        );
+
+        if (hasStem) {
+          smuflEngine.drawStem(
+            canvas,
+            noteCenter: Offset(ghostCenterX, noteY),
+            staffSpace: staffSpacing,
+            isUp: !stemGoesDown,
+            color: ghostColor,
+          );
+        }
+
+        smuflEngine.drawLedgerLines(
+          canvas,
+          noteCenter: Offset(ghostCenterX, noteY),
+          staffSpace: staffSpacing,
+          stepFromLine1: step,
+          color: ghostColor,
+        );
+      }
+
+      final String pillLabel =
+          '${ghostHoverIsRest ? "Silencio" : ghostHoverNoteName} • T${ghostHoverTick + 1}';
+      final pillTextPainter = getCachedGlyphTextPainter(
+        pillLabel,
+        'monospace',
+        9.5,
+        palette.primaryAccent,
+        FontWeight.w700,
+      );
+
+      final double pillW = pillTextPainter.width + 10.0;
+      final double pillH = pillTextPainter.height + 4.0;
+      final double pillX = (ghostCenterX - (pillW / 2.0)).clamp(
+        4.0,
+        math.max(4.0, size.width - pillW - 4.0),
+      );
+      final double pillY = (ghostPillTargetY - staffSpacing * 1.8 - pillH)
+          .clamp(4.0, math.max(4.0, size.height - pillH - 4.0));
+      final pillRect = RRect.fromRectAndRadius(
+        Rect.fromLTWH(pillX, pillY, pillW, pillH),
+        const Radius.circular(5.0),
+      );
+
+      final pillBgPaint = Paint()
+        ..color = palette.primaryAccent.withValues(alpha: 0.16)
+        ..style = PaintingStyle.fill;
+      final pillBorderPaint = Paint()
+        ..color = palette.primaryAccent.withValues(alpha: 0.38)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.0;
+
+      canvas.drawRRect(pillRect, pillBgPaint);
+      canvas.drawRRect(pillRect, pillBorderPaint);
+      pillTextPainter.paint(canvas, Offset(pillX + 5.0, pillY + 2.0));
+    }
+
+    if (currentSubTick >= 0) {
+      final cursorPaint = Paint()
+        ..color = palette.playheadColor.withValues(alpha: 0.2);
+      canvas.drawRect(
+        Rect.fromLTWH(
+          leftMargin + (currentSubTick * stepWidth),
+          0,
+          stepWidth,
+          size.height,
+        ),
+        cursorPaint,
+      );
+
+      final playheadLinePaint = Paint()
+        ..color = palette.playheadColor
+        ..strokeWidth = 2.0;
+      canvas.drawLine(
+        Offset(leftMargin + (currentSubTick * stepWidth), 0),
+        Offset(leftMargin + (currentSubTick * stepWidth), size.height),
+        playheadLinePaint,
+      );
+    }
+
+    final List<Offset> pitchTrailPoints = [];
+    final sortedHistoryKeys = history.keys.toList()..sort();
+
+    for (final tick in sortedHistoryKeys) {
+      final entry = history[tick];
+      final bool isCorrect = _extractHistoryEvaluation(entry) ?? false;
+      double startX = leftMargin + (tick * stepWidth);
+      Color feedbackColor = isCorrect
+          ? palette.correctPitchColor.withValues(alpha: 0.45)
+          : palette.errorPitchColor.withValues(alpha: 0.45);
+
+      final histPaint = Paint()..color = feedbackColor;
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          Rect.fromLTWH(
+            startX + 2,
+            topStaffY,
+            stepWidth - 4,
+            baseLine1Y - topStaffY,
+          ),
+          const Radius.circular(4),
+        ),
+        histPaint,
+      );
+
+      double trailY = centerLine3Y;
+
+      if (entry is PlayedRecord &&
+          !entry.isRest &&
+          entry.noteName.isNotEmpty &&
+          entry.noteName != '--') {
+        final step = computeNoteStepForClef(entry.noteName, clef);
+        final centsOffset =
+            (entry.cents.clamp(-50.0, 50.0) / 100.0) * (staffSpacing / 2.0);
+        trailY = baseLine1Y - (step * (staffSpacing / 2.0)) - centsOffset;
+      } else {
+        HierarchicalNote? matchingNote;
+        for (final n in notes) {
+          if (!n.isRest && tick >= n.startTick && tick < n.endTick) {
+            matchingNote = n;
+            break;
+          }
+        }
+        if (matchingNote != null) {
+          final step = computeNoteStepForClef(matchingNote.noteName, clef);
+          trailY =
+              baseLine1Y -
+              (step * (staffSpacing / 2.0)) +
+              (isCorrect ? 0.0 : (staffSpacing * 0.35));
+        } else {
+          trailY = isCorrect
+              ? (centerLine3Y - staffSpacing * 0.5)
+              : (centerLine3Y + staffSpacing * 0.5);
+        }
+      }
+      pitchTrailPoints.add(Offset(startX + (stepWidth / 2.0), trailY));
+    }
+
+    if (enableLivePitchTrail && pitchTrailPoints.isNotEmpty) {
+      final trailPath = Path()
+        ..moveTo(pitchTrailPoints.first.dx, pitchTrailPoints.first.dy);
+      for (int i = 1; i < pitchTrailPoints.length; i++) {
+        trailPath.lineTo(pitchTrailPoints[i].dx, pitchTrailPoints[i].dy);
+      }
+      if (pitchTrailPoints.length == 1) {
+        trailPath.lineTo(
+          pitchTrailPoints.first.dx + (stepWidth * 0.4),
+          pitchTrailPoints.first.dy,
+        );
+      }
+      final trailPaint = Paint()
+        ..color = palette.primaryAccent.withValues(alpha: 0.85)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2.2
+        ..strokeCap = StrokeCap.round
+        ..strokeJoin = StrokeJoin.round;
+      canvas.drawPath(trailPath, trailPaint);
+    }
+
     if (currentSubTick >= 0 && liveNote != "--" && liveNote.isNotEmpty) {
-      double currentPlayheadX = leftMargin + (currentSubTick * stepWidth) + (stepWidth / 2);
-      int liveStep = getNoteStep(liveNote);
+      double currentPlayheadX =
+          leftMargin + (currentSubTick * stepWidth) + (stepWidth / 2);
+      int liveStep = computeNoteStepForClef(liveNote, clef);
       double liveY = baseLine1Y - (liveStep * (staffSpacing / 2));
 
-      Color liveColor = liveCents.abs() <= 10.0 ? palette.correctPitchColor : palette.errorPitchColor;
+      Color liveColor = liveCents.abs() <= 10.0
+          ? palette.correctPitchColor
+          : palette.errorPitchColor;
 
-      // Dibujar indicador estroboscópico en miniatura siguiendo la frecuencia
-      final liveCirclePaint = Paint()..color = liveColor..style = PaintingStyle.fill;
+      final liveCirclePaint = Paint()
+        ..color = liveColor
+        ..style = PaintingStyle.fill;
       canvas.drawCircle(Offset(currentPlayheadX, liveY), 7.0, liveCirclePaint);
 
-      final livePulsePaint = Paint()..color = liveColor.withValues(alpha: 0.4)..style = PaintingStyle.stroke..strokeWidth = 3.0;
+      final livePulsePaint = Paint()
+        ..color = liveColor.withValues(alpha: 0.4)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 3.0;
       canvas.drawCircle(Offset(currentPlayheadX, liveY), 12.0, livePulsePaint);
     }
   }
 
   @override
   bool shouldRepaint(covariant RealSheetMusicPainter oldDelegate) {
+    final staticChanged =
+        oldDelegate._computeStaticHash() != _computeStaticHash() ||
+        oldDelegate.paintDynamicLayer != paintDynamicLayer;
+    if (!paintDynamicLayer) {
+      return staticChanged;
+    }
+    return staticChanged ||
+        oldDelegate.currentSubTick != currentSubTick ||
+        oldDelegate.liveNote != liveNote ||
+        oldDelegate.liveCents != liveCents ||
+        oldDelegate.isCountingIn != isCountingIn ||
+        oldDelegate.countInBeat != countInBeat ||
+        oldDelegate.history != history ||
+        oldDelegate.enableLivePitchTrail != enableLivePitchTrail ||
+        oldDelegate.ghostHoverTick != ghostHoverTick ||
+        oldDelegate.ghostHoverNoteName != ghostHoverNoteName ||
+        oldDelegate.ghostHoverDurationTicks != ghostHoverDurationTicks ||
+        oldDelegate.ghostHoverIsRest != ghostHoverIsRest;
+  }
+}
+
+class ScoreDynamicOverlayPainter extends CustomPainter {
+  final int currentSubTick;
+  final List<HierarchicalNote> notes;
+  final Map<int, Object?> history;
+  final String liveNote;
+  final double liveCents;
+  final bool isCountingIn;
+  final int countInBeat;
+  final TimeSignature timeSignature;
+  final int measureIndex;
+  final int totalMeasures;
+  final TunnerThemePalette palette;
+  final InstrumentClef clef;
+  final int? selectedNoteIndex;
+  final int keySignatureFifths;
+  final bool enableSemanticNoteColoring;
+  final bool enableLivePitchTrail;
+  final int? loopStartMeasure;
+  final int? loopEndMeasure;
+  final int? ghostHoverTick;
+  final String? ghostHoverNoteName;
+  final int ghostHoverDurationTicks;
+  final bool ghostHoverIsRest;
+  final SmuflGlyphPathEngine _smuflEngine;
+
+  ScoreDynamicOverlayPainter({
+    required this.currentSubTick,
+    required this.notes,
+    required this.history,
+    required this.liveNote,
+    required this.liveCents,
+    required this.isCountingIn,
+    required this.countInBeat,
+    this.timeSignature = TimeSignature.commonTime44,
+    this.measureIndex = 0,
+    this.totalMeasures = 1,
+    this.palette = TunnerThemePalette.obsidianStudio,
+    this.clef = InstrumentClef.treble,
+    this.selectedNoteIndex,
+    this.keySignatureFifths = 0,
+    this.enableSemanticNoteColoring = true,
+    this.enableLivePitchTrail = true,
+    this.loopStartMeasure,
+    this.loopEndMeasure,
+    this.ghostHoverTick,
+    this.ghostHoverNoteName,
+    this.ghostHoverDurationTicks = 4,
+    this.ghostHoverIsRest = false,
+    SmuflGlyphPathEngine? smuflEngine,
+  }) : _smuflEngine = smuflEngine ?? const SmuflGlyphPathEngine();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    RealSheetMusicPainter.paintDynamicOverlay(
+      canvas: canvas,
+      size: size,
+      currentSubTick: currentSubTick,
+      notes: notes,
+      history: history,
+      liveNote: liveNote,
+      liveCents: liveCents,
+      isCountingIn: isCountingIn,
+      countInBeat: countInBeat,
+      timeSignature: timeSignature,
+      measureIndex: measureIndex,
+      totalMeasures: totalMeasures,
+      palette: palette,
+      clef: clef,
+      selectedNoteIndex: selectedNoteIndex,
+      keySignatureFifths: keySignatureFifths,
+      enableSemanticNoteColoring: enableSemanticNoteColoring,
+      enableLivePitchTrail: enableLivePitchTrail,
+      loopStartMeasure: loopStartMeasure,
+      loopEndMeasure: loopEndMeasure,
+      ghostHoverTick: ghostHoverTick,
+      ghostHoverNoteName: ghostHoverNoteName,
+      ghostHoverDurationTicks: ghostHoverDurationTicks,
+      ghostHoverIsRest: ghostHoverIsRest,
+      smuflEngine: _smuflEngine,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant ScoreDynamicOverlayPainter oldDelegate) {
     return oldDelegate.currentSubTick != currentSubTick ||
         oldDelegate.liveNote != liveNote ||
         oldDelegate.liveCents != liveCents ||
         oldDelegate.isCountingIn != isCountingIn ||
         oldDelegate.countInBeat != countInBeat ||
-        oldDelegate.timeSignature != timeSignature ||
-        oldDelegate.measureIndex != measureIndex ||
-        oldDelegate.totalMeasures != totalMeasures ||
-        oldDelegate.notes != notes ||
-        oldDelegate.history != history ||
-        oldDelegate.palette != palette ||
-        oldDelegate.clef != clef ||
-        oldDelegate.selectedNoteIndex != selectedNoteIndex ||
-        oldDelegate.keySignatureFifths != keySignatureFifths ||
-        oldDelegate.enableSemanticNoteColoring != enableSemanticNoteColoring ||
-        oldDelegate.enableLivePitchTrail != enableLivePitchTrail ||
-        oldDelegate.loopStartMeasure != loopStartMeasure ||
-        oldDelegate.loopEndMeasure != loopEndMeasure ||
         oldDelegate.ghostHoverTick != ghostHoverTick ||
         oldDelegate.ghostHoverNoteName != ghostHoverNoteName ||
-        oldDelegate.ghostHoverDurationTicks != ghostHoverDurationTicks ||
-        oldDelegate.ghostHoverIsRest != ghostHoverIsRest;
+        oldDelegate.history != history ||
+        oldDelegate.notes != notes ||
+        oldDelegate.palette != palette ||
+        oldDelegate.clef != clef ||
+        oldDelegate.selectedNoteIndex != selectedNoteIndex;
   }
 }

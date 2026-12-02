@@ -1,10 +1,16 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../../core/design_system/studio_design_system.dart';
+import '../../tuner/presentation/acoustic_telemetry_bus.dart';
+import '../../tuner/presentation/tuner_acoustic_telemetry.dart';
 import '../../tuner_viewmodel.dart';
 import '../domain/harmonic_series_analyzer.dart';
 
 /// Modal interactivo que renderiza el espectrograma de armónicos, centroide y calidad timbral en tiempo real.
+/// Consume exclusivamente resultados precalculados desde [AcousticTelemetryBus] o via [HarmonicSeriesAnalyzer.analyzeAsync],
+/// sin ejecutar DFT sincrona en el hilo de UI.
 class HarmonicSpectrogramModal extends StatelessWidget {
   const HarmonicSpectrogramModal({super.key});
 
@@ -19,21 +25,66 @@ class HarmonicSpectrogramModal extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final vm = context.watch<TunerViewModel>();
+    final vm = context.read<TunerViewModel>();
     final tokens = StudioThemeScope.of(context);
-    const analyzer = HarmonicSeriesAnalyzer(maxHarmonics: 8);
 
-    final hasSignal = vm.frequency > 20.0;
-    final activeSampleRate =
-        vm.audioDeviceMatrixService?.matrix.sampleRate.toDouble() ?? 44100.0;
-    final analysis = hasSignal
-        ? analyzer.analyze(
-            fundamentalHz: vm.frequency,
-            samples: vm.latestAudioSamples,
-            sampleRate: activeSampleRate,
-          )
-        : TimbreAnalysisResult.empty;
+    return ValueListenableBuilder<TunerAcousticTelemetry>(
+      valueListenable: vm.telemetryListenable,
+      builder: (context, telemetry, _) {
+        final double effectiveFreq = telemetry.frequency > 20.0
+            ? telemetry.frequency
+            : vm.frequency;
+        final String effectiveNote =
+            telemetry.noteName.isNotEmpty && telemetry.noteName != '--'
+            ? telemetry.noteName
+            : vm.noteName;
+        final bool hasSignal = effectiveFreq > 20.0;
 
+        return ValueListenableBuilder<AcousticSpectrumTelemetry>(
+          valueListenable: vm.telemetryBus.spectrum,
+          builder: (context, spectrum, _) {
+            final TimbreAnalysisResult analysis;
+            if (!hasSignal) {
+              analysis = TimbreAnalysisResult.empty;
+            } else if (spectrum.timbreAnalysis.harmonics.isNotEmpty &&
+                (spectrum.timbreAnalysis.fundamentalHz - effectiveFreq).abs() <
+                    2.0) {
+              analysis = spectrum.timbreAnalysis;
+            } else if (vm.activeTimbreAnalysis.harmonics.isNotEmpty &&
+                (vm.activeTimbreAnalysis.fundamentalHz - effectiveFreq).abs() <
+                    2.0) {
+              analysis = vm.activeTimbreAnalysis;
+            } else {
+              if (vm.latestAudioSamples != null) {
+                unawaited(
+                  vm.ensureTimbreAnalysisAsync(fundamentalHz: effectiveFreq),
+                );
+              }
+              analysis = TimbreAnalysisResult.empty;
+            }
+
+            return _buildModalScaffold(
+              context: context,
+              tokens: tokens,
+              hasSignal: hasSignal,
+              effectiveFreq: effectiveFreq,
+              effectiveNote: effectiveNote,
+              analysis: analysis,
+            );
+          },
+        );
+      },
+    );
+  }
+
+  Widget _buildModalScaffold({
+    required BuildContext context,
+    required StudioDesignTokens tokens,
+    required bool hasSignal,
+    required double effectiveFreq,
+    required String effectiveNote,
+    required TimbreAnalysisResult analysis,
+  }) {
     return Container(
       height: MediaQuery.of(context).size.height * 0.72,
       decoration: BoxDecoration(
@@ -85,9 +136,13 @@ class HarmonicSpectrogramModal extends StatelessWidget {
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          hasSignal ? "${vm.noteName} (${vm.frequency.toStringAsFixed(1)} Hz)" : "Esperando señal acústica...",
+                          hasSignal
+                              ? "$effectiveNote (${effectiveFreq.toStringAsFixed(1)} Hz)"
+                              : "Esperando señal acústica...",
                           style: TextStyle(
-                            color: hasSignal ? tokens.accentPrimary : tokens.textPrimary,
+                            color: hasSignal
+                                ? tokens.accentPrimary
+                                : tokens.textPrimary,
                             fontSize: 18,
                             fontWeight: FontWeight.bold,
                           ),
@@ -136,21 +191,29 @@ class HarmonicSpectrogramModal extends StatelessWidget {
                                 8,
                                 (i) => HarmonicBarEntity(
                                   harmonicNumber: i + 1,
-                                  frequencyHz: hasSignal ? vm.frequency * (i + 1) : 0.0,
+                                  frequencyHz: hasSignal
+                                      ? effectiveFreq * (i + 1)
+                                      : 0.0,
                                   relativeAmplitude: 0.0,
                                   dbLevel: -60.0,
-                                  intervalLabel: HarmonicBarEntity.getLabelForHarmonic(i + 1),
+                                  intervalLabel:
+                                      HarmonicBarEntity.getLabelForHarmonic(
+                                        i + 1,
+                                      ),
                                 ),
                               );
                         return bars.map((h) {
-                          final heightFactor = hasSignal && h.relativeAmplitude > 0.0
+                          final heightFactor =
+                              hasSignal && h.relativeAmplitude > 0.0
                               ? h.relativeAmplitude.clamp(0.06, 1.0)
                               : 0.06;
                           final isFund = h.harmonicNumber == 1;
 
                           return Expanded(
                             child: Padding(
-                              padding: const EdgeInsets.symmetric(horizontal: 4),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 4,
+                              ),
                               child: Column(
                                 mainAxisAlignment: MainAxisAlignment.end,
                                 children: [
@@ -179,16 +242,36 @@ class HarmonicSpectrogramModal extends StatelessWidget {
                                             gradient: LinearGradient(
                                               begin: Alignment.bottomCenter,
                                               end: Alignment.topCenter,
-                                              colors: hasSignal && h.relativeAmplitude > 0.0
+                                              colors:
+                                                  hasSignal &&
+                                                      h.relativeAmplitude > 0.0
                                                   ? (isFund
-                                                      ? [tokens.accentPrimary, tokens.accentPrimary.withValues(alpha: 0.7)]
-                                                      : [tokens.accentSecondary, tokens.accentSecondary.withValues(alpha: 0.6)])
+                                                        ? [
+                                                            tokens
+                                                                .accentPrimary,
+                                                            tokens.accentPrimary
+                                                                .withValues(
+                                                                  alpha: 0.7,
+                                                                ),
+                                                          ]
+                                                        : [
+                                                            tokens
+                                                                .accentSecondary,
+                                                            tokens
+                                                                .accentSecondary
+                                                                .withValues(
+                                                                  alpha: 0.6,
+                                                                ),
+                                                          ])
                                                   : [
                                                       tokens.borderHairline,
                                                       tokens.borderSubtle,
                                                     ],
                                             ),
-                                            borderRadius: const BorderRadius.vertical(top: Radius.circular(6)),
+                                            borderRadius:
+                                                const BorderRadius.vertical(
+                                                  top: Radius.circular(6),
+                                                ),
                                           ),
                                         ),
                                       ),
@@ -200,13 +283,17 @@ class HarmonicSpectrogramModal extends StatelessWidget {
                                   Text(
                                     "H${h.harmonicNumber}",
                                     style: TextStyle(
-                                      color: hasSignal && isFund ? tokens.accentPrimary : tokens.textPrimary,
+                                      color: hasSignal && isFund
+                                          ? tokens.accentPrimary
+                                          : tokens.textPrimary,
                                       fontSize: 10,
                                       fontWeight: FontWeight.bold,
                                     ),
                                   ),
                                   Text(
-                                    h.frequencyHz > 0 ? "${h.frequencyHz.round()}Hz" : "--",
+                                    h.frequencyHz > 0
+                                        ? "${h.frequencyHz.round()}Hz"
+                                        : "--",
                                     style: TextStyle(
                                       color: tokens.textMuted,
                                       fontSize: 8,
@@ -242,7 +329,8 @@ class HarmonicSpectrogramModal extends StatelessWidget {
                       Expanded(
                         child: _metricCard(
                           title: "ENERGÍA DE SOBRETONOS",
-                          value: "${analysis.totalHarmonicDistortionPercent.toStringAsFixed(1)}%",
+                          value:
+                              "${analysis.totalHarmonicDistortionPercent.toStringAsFixed(1)}%",
                           subtitle: "Tasa THD armónica",
                           tokens: tokens,
                           iconId: StudioIconId.moduleDrone,
@@ -255,7 +343,10 @@ class HarmonicSpectrogramModal extends StatelessWidget {
 
                   // Diagnóstico de Cualidad Timbral
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 14,
+                    ),
                     decoration: BoxDecoration(
                       color: tokens.canvasBackground,
                       borderRadius: BorderRadius.circular(14),
@@ -359,10 +450,7 @@ class HarmonicSpectrogramModal extends StatelessWidget {
           const SizedBox(height: 2),
           Text(
             subtitle,
-            style: TextStyle(
-              color: tokens.textMuted,
-              fontSize: 10,
-            ),
+            style: TextStyle(color: tokens.textMuted, fontSize: 10),
           ),
         ],
       ),

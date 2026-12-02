@@ -19,8 +19,8 @@ class SpectralComparatorPainter extends CustomPainter {
     Color? colorTakeA,
     Color? colorTakeB,
     this.currentPlaybackPositionNormalized = 0.0,
-  })  : colorTakeA = colorTakeA ?? tokens.accentPrimary,
-        colorTakeB = colorTakeB ?? tokens.accentWarning;
+  }) : colorTakeA = colorTakeA ?? tokens.accentPrimary,
+       colorTakeB = colorTakeB ?? tokens.accentWarning;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -41,7 +41,8 @@ class SpectralComparatorPainter extends CustomPainter {
     _drawPitchCurves(canvas, size.width, pitchHeight);
     _drawSpectralEnvelope(canvas, size.width, spectralTop, spectralHeight);
 
-    if (currentPlaybackPositionNormalized > 0.0 && currentPlaybackPositionNormalized <= 1.0) {
+    if (currentPlaybackPositionNormalized > 0.0 &&
+        currentPlaybackPositionNormalized <= 1.0) {
       _drawPlayhead(canvas, size.width, size.height);
     }
   }
@@ -83,7 +84,9 @@ class SpectralComparatorPainter extends CustomPainter {
       );
 
       // Texto de nivel
-      final label = isCenter ? "0 c" : "${level > 0 ? '+' : ''}${level.toInt()}";
+      final label = isCenter
+          ? "0 c"
+          : "${level > 0 ? '+' : ''}${level.toInt()}";
       _drawText(
         canvas,
         label,
@@ -163,7 +166,12 @@ class SpectralComparatorPainter extends CustomPainter {
     if (pathB != null) canvas.drawPath(pathB, paintB);
   }
 
-  void _drawSpectralEnvelope(Canvas canvas, double width, double top, double height) {
+  void _drawSpectralEnvelope(
+    Canvas canvas,
+    double width,
+    double top,
+    double height,
+  ) {
     final points = comparison.comparisonPoints;
     if (points.isEmpty) return;
 
@@ -172,13 +180,23 @@ class SpectralComparatorPainter extends CustomPainter {
     const maxCentroid = 2500.0;
 
     // Etiqueta lateral
-    _drawText(canvas, "TIMBRE", Offset(4, top + (height / 2) - 5), tokens.textMuted, 8.0);
+    _drawText(
+      canvas,
+      "TIMBRE",
+      Offset(4, top + (height / 2) - 5),
+      tokens.textMuted,
+      8.0,
+    );
 
     final linePaint = Paint()
       ..color = tokens.borderHairline.withValues(alpha: 0.4)
       ..strokeWidth = 1.0;
     canvas.drawLine(Offset(startX, top), Offset(width - 12, top), linePaint);
-    canvas.drawLine(Offset(startX, top + height), Offset(width - 12, top + height), linePaint);
+    canvas.drawLine(
+      Offset(startX, top + height),
+      Offset(width - 12, top + height),
+      linePaint,
+    );
 
     final paintSpecA = Paint()
       ..color = colorTakeA.withValues(alpha: 0.6)
@@ -198,7 +216,10 @@ class SpectralComparatorPainter extends CustomPainter {
       final x = startX + (normX * graphWidth);
 
       if (points[i].centroidA != null && points[i].centroidA! > 0) {
-        final normCentroid = (points[i].centroidA! / maxCentroid).clamp(0.0, 1.0);
+        final normCentroid = (points[i].centroidA! / maxCentroid).clamp(
+          0.0,
+          1.0,
+        );
         final y = top + height - (normCentroid * height);
         if (pathSpecA == null) {
           pathSpecA = Path()..moveTo(x, y);
@@ -213,7 +234,10 @@ class SpectralComparatorPainter extends CustomPainter {
       }
 
       if (points[i].centroidB != null && points[i].centroidB! > 0) {
-        final normCentroid = (points[i].centroidB! / maxCentroid).clamp(0.0, 1.0);
+        final normCentroid = (points[i].centroidB! / maxCentroid).clamp(
+          0.0,
+          1.0,
+        );
         final y = top + height - (normCentroid * height);
         if (pathSpecB == null) {
           pathSpecB = Path()..moveTo(x, y);
@@ -273,6 +297,7 @@ class SpectralComparatorPainter extends CustomPainter {
         oldDelegate.palette != palette ||
         oldDelegate.colorTakeA != colorTakeA ||
         oldDelegate.colorTakeB != colorTakeB ||
-        oldDelegate.currentPlaybackPositionNormalized != currentPlaybackPositionNormalized;
+        oldDelegate.currentPlaybackPositionNormalized !=
+            currentPlaybackPositionNormalized;
   }
 }

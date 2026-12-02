@@ -152,6 +152,9 @@ void main() {
       final exportBtn = find.byKey(const Key('export_pedagogical_pdf_btn'));
       await tester.tap(exportBtn);
       await tester.pump();
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 150)),
+      );
       await tester.pump(const Duration(milliseconds: 300));
 
       expect(
@@ -182,6 +185,9 @@ void main() {
       final exportBtn = find.byKey(const Key('export_pedagogical_pdf_btn'));
       await tester.tap(exportBtn);
       await tester.pump();
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 150)),
+      );
       await tester.pump(const Duration(milliseconds: 300));
 
       expect(find.text('Exportacion cancelada o fallida.'), findsOneWidget);

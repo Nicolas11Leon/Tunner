@@ -4,7 +4,7 @@ import 'sf2_models.dart';
 import 'sf2_wavetable_oscillator.dart';
 
 /// Banco SoundFont esencial integrado en el monolito de Tunner.
-/// 
+///
 /// Genera proceduralmente muestras wavetable de alta fidelidad con características tímbricas
 /// de armónicos y formantes reales para 5 instrumentos acústicos esenciales:
 /// 1. Grand Piano (Acoustic Piano - General MIDI #0)
@@ -65,18 +65,20 @@ class TunnerAcousticSoundFontBank {
       sampleOffset = end;
 
       final sampleId = sampleHeaders.length;
-      sampleHeaders.add(Sf2SampleHeader(
-        name: '${instrumentName}_C',
-        start: start,
-        end: end,
-        startLoop: startLoop,
-        endLoop: endLoop,
-        sampleRate: sampleRate,
-        originalPitch: rootPitch,
-        pitchCorrection: 0,
-        sampleLink: 0,
-        sampleType: 1, // Mono sample
-      ));
+      sampleHeaders.add(
+        Sf2SampleHeader(
+          name: '${instrumentName}_C',
+          start: start,
+          end: end,
+          startLoop: startLoop,
+          endLoop: endLoop,
+          sampleRate: sampleRate,
+          originalPitch: rootPitch,
+          pitchCorrection: 0,
+          sampleLink: 0,
+          sampleType: 1, // Mono sample
+        ),
+      );
 
       final instZone = Sf2Zone(
         keyRange: const Sf2Range(low: 0, high: 127),
@@ -84,38 +86,38 @@ class TunnerAcousticSoundFontBank {
         sampleId: sampleId,
         generators: {
           Sf2GeneratorType.sampleID: sampleId,
-          Sf2GeneratorType.attackVolEnv: (math.log(envelope.attackSeconds) / math.ln2 * 1200).round(),
-          Sf2GeneratorType.decayVolEnv: (math.log(envelope.decaySeconds) / math.ln2 * 1200).round(),
-          Sf2GeneratorType.releaseVolEnv: (math.log(envelope.releaseSeconds) / math.ln2 * 1200).round(),
+          Sf2GeneratorType.attackVolEnv:
+              (math.log(envelope.attackSeconds) / math.ln2 * 1200).round(),
+          Sf2GeneratorType.decayVolEnv:
+              (math.log(envelope.decaySeconds) / math.ln2 * 1200).round(),
+          Sf2GeneratorType.releaseVolEnv:
+              (math.log(envelope.releaseSeconds) / math.ln2 * 1200).round(),
         },
       );
 
       final instrumentId = instruments.length;
-      instruments.add(Sf2Instrument(
-        name: instrumentName,
-        zones: [instZone],
-      ));
+      instruments.add(Sf2Instrument(name: instrumentName, zones: [instZone]));
 
       final presetZone = Sf2Zone(
         keyRange: const Sf2Range(low: 0, high: 127),
         velRange: const Sf2Range(low: 0, high: 127),
         instrumentId: instrumentId,
-        generators: {
-          Sf2GeneratorType.instrument: instrumentId,
-        },
+        generators: {Sf2GeneratorType.instrument: instrumentId},
       );
 
-      presets.add(Sf2Preset(
-        name: instrumentName,
-        patch: patch,
-        bank: 0,
-        zones: [presetZone],
-      ));
+      presets.add(
+        Sf2Preset(
+          name: instrumentName,
+          patch: patch,
+          bank: 0,
+          zones: [presetZone],
+        ),
+      );
     }
 
-    // 1. Grand Piano (Patch 0): C4 (60), percusión de martillo + decaimiento exponencial armónico
+    // 1. Procedural Piano (Patch 0): C4 (60), percusión de martillo + decaimiento exponencial armónico
     addInstrumentSample(
-      instrumentName: 'Grand Piano',
+      instrumentName: 'Procedural Piano',
       patch: 0,
       rootPitch: 60,
       durationSeconds: 1.8,
@@ -136,9 +138,9 @@ class TunnerAcousticSoundFontBank {
       },
     );
 
-    // 2. Concert Flute (Patch 73): C5 (72), soplo de bisel + armónico impar suave y vibrato sutil
+    // 2. Procedural Flute (Patch 73): C5 (72), soplo de bisel + armónico impar suave y vibrato sutil
     addInstrumentSample(
-      instrumentName: 'Concert Flute',
+      instrumentName: 'Procedural Flute',
       patch: 73,
       rootPitch: 72,
       durationSeconds: 1.5,
@@ -158,9 +160,9 @@ class TunnerAcousticSoundFontBank {
       },
     );
 
-    // 3. Orchestral Violin (Patch 40): A4 (69), frotamiento de arco (sawtooth redondeada) + vibrato
+    // 3. Procedural Violin (Patch 40): A4 (69), frotamiento de arco (sawtooth redondeada) + vibrato
     addInstrumentSample(
-      instrumentName: 'Violin',
+      instrumentName: 'Procedural Violin',
       patch: 40,
       rootPitch: 69,
       durationSeconds: 1.6,
@@ -181,9 +183,9 @@ class TunnerAcousticSoundFontBank {
       },
     );
 
-    // 4. Solo Cello (Patch 42): C3 (48), cuerpo resonante cálido y armónicos ricos
+    // 4. Procedural Cello (Patch 42): C3 (48), cuerpo resonante cálido y armónicos ricos
     addInstrumentSample(
-      instrumentName: 'Cello',
+      instrumentName: 'Procedural Cello',
       patch: 42,
       rootPitch: 48,
       durationSeconds: 1.8,
@@ -204,9 +206,9 @@ class TunnerAcousticSoundFontBank {
       },
     );
 
-    // 5. Classical Guitar (Patch 24): E3 (52), ataque de uña/yema con decaimiento percusivo
+    // 5. Procedural Classical Guitar (Patch 24): E3 (52), ataque de uña/yema con decaimiento percusivo
     addInstrumentSample(
-      instrumentName: 'Classical Guitar',
+      instrumentName: 'Procedural Classical Guitar',
       patch: 24,
       rootPitch: 52,
       durationSeconds: 1.5,
@@ -226,9 +228,9 @@ class TunnerAcousticSoundFontBank {
       },
     );
 
-    // 6. Steel String Guitar (Patch 25): E3 (52), brillo armónico de cuerda metálica y ataque de púa
+    // 6. Procedural Steel Guitar (Patch 25): E3 (52), brillo armónico de cuerda metálica y ataque de púa
     addInstrumentSample(
-      instrumentName: 'Steel String Guitar',
+      instrumentName: 'Procedural Steel Guitar',
       patch: 25,
       rootPitch: 52,
       durationSeconds: 1.6,
@@ -249,9 +251,9 @@ class TunnerAcousticSoundFontBank {
       },
     );
 
-    // 7. Electric Guitar Clean (Patch 27): E3 (52), pastilla magnética, sustain cálido y saturación suave tanh
+    // 7. Procedural Electric Guitar (Patch 27): E3 (52), pastilla magnética, sustain cálido y saturación suave tanh
     addInstrumentSample(
-      instrumentName: 'Electric Guitar Clean',
+      instrumentName: 'Procedural Electric Guitar',
       patch: 27,
       rootPitch: 52,
       durationSeconds: 1.8,
@@ -263,7 +265,8 @@ class TunnerAcousticSoundFontBank {
         releaseSeconds: 0.150,
       ),
       waveGenerator: (phase, t) {
-        final rawSignal = 0.75 * math.sin(phase) +
+        final rawSignal =
+            0.75 * math.sin(phase) +
             0.35 * math.sin(2.0 * phase) +
             0.20 * math.sin(3.0 * phase) +
             0.08 * math.sin(4.0 * phase);
@@ -275,9 +278,9 @@ class TunnerAcousticSoundFontBank {
       },
     );
 
-    // 8. Electric Bass Finger (Patch 33): E2 (40), fundamental profunda, segundo armónico cálido y punch
+    // 8. Procedural Electric Bass (Patch 33): E2 (40), fundamental profunda, segundo armónico cálido y punch
     addInstrumentSample(
-      instrumentName: 'Electric Bass (Finger)',
+      instrumentName: 'Procedural Electric Bass',
       patch: 33,
       rootPitch: 40,
       durationSeconds: 1.8,
@@ -301,7 +304,7 @@ class TunnerAcousticSoundFontBank {
     final sampleData = Int16List.view(allBytes.buffer);
 
     return Sf2SoundFont(
-      soundFontName: 'Tunner Acoustic Essentials',
+      soundFontName: 'Tunner Procedural Essentials',
       presets: presets,
       instruments: instruments,
       sampleHeaders: sampleHeaders,

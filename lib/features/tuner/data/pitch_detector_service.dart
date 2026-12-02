@@ -4,15 +4,31 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 import 'package:record/record.dart';
 import '../../../core/audio/domain/audio_pcm_frame.dart';
+import '../../../core/audio/infrastructure/ffi/native_dsp_ffi_bridge.dart';
 import '../../../core/logging/infrastructure/studio_debug_logger.dart';
 import '../../../core/audio/domain/i_studio_audio_input_engine.dart';
 import '../../../core/audio/infrastructure/memory_studio_audio_input_engine.dart';
 import '../../../core/audio/infrastructure/studio_audio_input_engine.dart';
+import '../../acoustic_lab/domain/harmonic_series_analyzer.dart';
+import '../../chord_analyzer/domain/chord_entity.dart';
+import '../../chord_analyzer/domain/polyphonic_pitch_entity.dart';
 import '../domain/i_pitch_detector_service.dart';
-import '../domain/mcleod_pitch_method.dart';
 import '../domain/instrument_acoustic_filter.dart';
 import '../domain/microphone_calibration_models.dart';
-import '../domain/signal_conditioning_filter.dart';
+import '../domain/pitch_analysis_pipeline.dart';
+import '../domain/tuner_dsp_constants.dart';
+
+/// Mensaje tipado para configurar la deteccion de acordes en el Isolate DSP.
+class _DspChordConfigMessage {
+  final bool enabled;
+  const _DspChordConfigMessage(this.enabled);
+}
+
+/// Mensaje tipado para sincronizar la frecuencia de referencia A4 en el Isolate DSP.
+class _DspReferencePitchMessage {
+  final double a4Ref;
+  const _DspReferencePitchMessage(this.a4Ref);
+}
 
 /// Implementación de infraestructura para la captura de micrófono y procesamiento DSP en Isolate.
 /// Conecta la ingesta física al motor canónico [IStudioAudioInputEngine] en el núcleo de la aplicación,
@@ -27,11 +43,54 @@ class PitchDetectorService implements IPitchDetectorService {
   ReceivePort? _fromWorkerPort;
   SendPort? _toWorkerPort;
   Completer<void>? _workerReadyCompleter;
+  ReceivePort? _errorPort;
+  ReceivePort? _exitPort;
+  StreamSubscription<dynamic>? _errorSubscription;
+  StreamSubscription<dynamic>? _exitSubscription;
+
+  Object? _lastCaptureError;
+  int _isolateRestartCount = 0;
+  int _startGeneration = 0;
+  int _activeSampleRate = 44100;
+  bool _isStarting = false;
+  bool _isStopping = false;
+  bool _isRestartingWorker = false;
+  final Duration _handshakeTimeout;
+  final void Function(SendPort)? _workerEntryPointOverride;
+  final String? _nativeLibraryPath;
+  final int _maxBacklogFrameAgeMicros;
+  final int _maxInFlightBacklogFrames;
+  static const int _maxIsolateRestarts = 3;
+  static const String _shutdownCommand = '__tunner_dsp_shutdown__';
+
+  int _inFlightFrames = 0;
+  int _droppedBacklogFrames = 0;
+  bool _workerUsingNativeDsp = false;
+  final Stopwatch _oldestInFlightWatch = Stopwatch();
+
+  @override
+  Object? get lastCaptureError => _lastCaptureError;
+
+  /// Frecuencia de muestreo efectiva (Hz) con la que se alimenta al worker DSP.
+  /// Es la entregada por la plataforma, no necesariamente la solicitada.
+  @override
+  int get effectiveSampleRate => _activeSampleRate;
+
+  /// Total de bloques PCM descartados por politica de backlog en tiempo real.
+  int get droppedBacklogFrames => _droppedBacklogFrames;
+
+  /// Indica si el Isolate DSP activo cargo la libreria nativa C FFI.
+  bool get workerUsingNativeDsp => _workerUsingNativeDsp;
+
+  @override
+  void Function(Object error, StackTrace? stackTrace)? onCaptureError;
 
   MicrophoneCalibrationProfile _activeProfile =
       const MicrophoneCalibrationProfile();
   InstrumentAcousticFilterConfig _activeInstrumentFilter =
       InstrumentAcousticFilterConfig.universal();
+  bool _chordRecognitionEnabled = false;
+  double _referencePitch = 440.0;
   String _selectedDeviceId = '';
 
   PitchDetectorService({
@@ -39,7 +98,19 @@ class PitchDetectorService implements IPitchDetectorService {
     AudioRecorder Function()? recorderFactory,
     IStudioAudioInputEngine? inputEngine,
     bool disablePlatformPlugin = false,
+    Duration handshakeTimeout = const Duration(seconds: 3),
+    void Function(SendPort)? workerEntryPointOverride,
+    String? nativeLibraryPath,
+    Duration maxBacklogFrameAge = const Duration(
+      microseconds: TunerDspConstants.maxBacklogFrameAgeMicros,
+    ),
+    int maxInFlightBacklogFrames = TunerDspConstants.maxInFlightBacklogFrames,
   }) : _ownsInputEngine = inputEngine == null,
+       _handshakeTimeout = handshakeTimeout,
+       _workerEntryPointOverride = workerEntryPointOverride,
+       _nativeLibraryPath = nativeLibraryPath,
+       _maxBacklogFrameAgeMicros = maxBacklogFrameAge.inMicroseconds,
+       _maxInFlightBacklogFrames = math.max(1, maxInFlightBacklogFrames),
        _inputEngine =
            inputEngine ??
            (disablePlatformPlugin
@@ -62,32 +133,123 @@ class PitchDetectorService implements IPitchDetectorService {
   @override
   void Function(double)? onRmsLevelChanged;
 
+  @override
+  void Function(DspSpectralAnalysisFrame)? onSpectralAnalysis;
+
   MicrophoneCalibrationProfile get activeProfile => _activeProfile;
   InstrumentAcousticFilterConfig get activeInstrumentFilter =>
       _activeInstrumentFilter;
   String get selectedDeviceId => _selectedDeviceId;
 
-  Future<void> _startDspWorker() async {
-    _fromWorkerPort = ReceivePort();
-    _workerReadyCompleter = Completer<void>();
+  Future<void> _startDspWorker({required int generation}) async {
+    final fromWorkerPort = ReceivePort();
+    final readyCompleter = Completer<void>();
+    final errorPort = ReceivePort();
+    final exitPort = ReceivePort();
 
-    _dspIsolate = await Isolate.spawn(
-      _dspWorkerEntryPoint,
-      _fromWorkerPort!.sendPort,
-    );
+    _fromWorkerPort = fromWorkerPort;
+    _workerReadyCompleter = readyCompleter;
+    _errorPort = errorPort;
+    _exitPort = exitPort;
 
-    _fromWorkerPort!.listen((message) {
+    try {
+      final override = _workerEntryPointOverride;
+      if (override != null) {
+        _dspIsolate = await Isolate.spawn(
+          override,
+          fromWorkerPort.sendPort,
+          onError: errorPort.sendPort,
+          onExit: exitPort.sendPort,
+        );
+      } else {
+        _dspIsolate = await Isolate.spawn(
+          _dspWorkerEntryPointWithConfig,
+          (
+            toMainPort: fromWorkerPort.sendPort,
+            nativeLibraryPath: _nativeLibraryPath,
+            maxBacklogFrameAgeMicros: _maxBacklogFrameAgeMicros,
+          ),
+          onError: errorPort.sendPort,
+          onExit: exitPort.sendPort,
+        );
+      }
+    } catch (e) {
+      _cleanupWorkerPorts();
+      rethrow;
+    }
+
+    if (generation != _startGeneration) {
+      _cleanupWorkerPorts();
+      _dspIsolate?.kill(priority: Isolate.immediate);
+      _dspIsolate = null;
+      return;
+    }
+
+    _errorSubscription = errorPort.listen((dynamic errorData) {
+      if (_isStopping || generation != _startGeneration) return;
+      final Object err = errorData is List && errorData.isNotEmpty
+          ? (errorData[0] as Object? ?? 'Unknown DSP Isolate error')
+          : (errorData as Object? ?? 'Unknown DSP Isolate error');
+      final StackTrace? st = errorData is List && errorData.length > 1
+          ? StackTrace.fromString(errorData[1].toString())
+          : null;
+      _lastCaptureError = err;
+      onCaptureError?.call(err, st);
+      StudioDebugLogger.instance.warning(
+        'PitchDetectorService',
+        'DSP Isolate reported error: $err',
+        error: err,
+        stackTrace: st,
+      );
+      _handleIsolateCrash(generation: generation);
+    });
+
+    _exitSubscription = exitPort.listen((_) {
+      if (_isStopping || generation != _startGeneration) return;
+      StudioDebugLogger.instance.warning(
+        'PitchDetectorService',
+        'DSP Isolate exited unexpectedly.',
+      );
+      _handleIsolateCrash(generation: generation);
+    });
+
+    fromWorkerPort.listen((message) {
+      if (generation != _startGeneration) return;
       if (message is SendPort) {
         _toWorkerPort = message;
-        // Enviar perfiles de calibración e instrumento inicial
         _toWorkerPort!.send(_activeProfile);
         _toWorkerPort!.send(_activeInstrumentFilter);
-        if (!_workerReadyCompleter!.isCompleted) {
-          _workerReadyCompleter!.complete();
+        // Tras un reinicio del worker por caida, `_activeSampleRate` ya contiene
+        // la frecuencia efectiva vigente (no la solicitada originalmente).
+        _toWorkerPort!.send(_activeSampleRate);
+        _toWorkerPort!.send(_DspChordConfigMessage(_chordRecognitionEnabled));
+        _toWorkerPort!.send(_DspReferencePitchMessage(_referencePitch));
+        if (!readyCompleter.isCompleted) {
+          readyCompleter.complete();
         }
       } else if (message is double) {
         onPitchDetected?.call(message);
       } else if (message is Map<String, dynamic>) {
+        if (message.containsKey('nativeDsp')) {
+          _workerUsingNativeDsp = message['nativeDsp'] == true;
+          return;
+        }
+        if (message['frameComplete'] == true ||
+            message['dropped'] == true ||
+            message['ack'] == true) {
+          if (_inFlightFrames > 0) {
+            _inFlightFrames--;
+            if (_inFlightFrames == 0) {
+              _oldestInFlightWatch
+                ..stop()
+                ..reset();
+            }
+          }
+        }
+        if (message['dropped'] == true) {
+          _droppedBacklogFrames++;
+          return;
+        }
         if (message.containsKey('rms') && onRmsLevelChanged != null) {
           onRmsLevelChanged!(message['rms'] as double);
         }
@@ -95,7 +257,24 @@ class PitchDetectorService implements IPitchDetectorService {
           onClarityDetected!(message['clarity'] as double);
         }
         if (message.containsKey('window') && onAudioWindowCaptured != null) {
-          onAudioWindowCaptured!(List<double>.from(message['window'] as List));
+          onAudioWindowCaptured!(_decodeWindowPayload(message['window']));
+        }
+        if (onSpectralAnalysis != null &&
+            (message.containsKey('chroma') ||
+                message.containsKey('chord') ||
+                message.containsKey('polyphonic') ||
+                message.containsKey('timbre'))) {
+          onSpectralAnalysis!(
+            DspSpectralAnalysisFrame(
+              sampleRate: (message['sampleRate'] as int?) ?? _activeSampleRate,
+              rms: (message['rms'] as double?) ?? 0.0,
+              chromaVector: message['chroma'] as List<double>?,
+              recognizedChord: message['chord'] as ChordEntity?,
+              polyphonicAnalysis:
+                  message['polyphonic'] as PolyphonicMultiToneAnalysisResult?,
+              timbreAnalysis: message['timbre'] as TimbreAnalysisResult?,
+            ),
+          );
         }
         if (message.containsKey('pitch') && onPitchDetected != null) {
           onPitchDetected!(message['pitch'] as double);
@@ -103,167 +282,176 @@ class PitchDetectorService implements IPitchDetectorService {
       }
     });
 
-    await _workerReadyCompleter!.future;
+    await readyCompleter.future.timeout(
+      _handshakeTimeout,
+      onTimeout: () => throw TimeoutException(
+        'DSP Isolate handshake timed out',
+        _handshakeTimeout,
+      ),
+    );
   }
 
-  static void _dspWorkerEntryPoint(SendPort toMainPort) {
+  void _cleanupWorkerPorts() {
+    final pendingCompleter = _workerReadyCompleter;
+    _workerReadyCompleter = null;
+    if (pendingCompleter != null && !pendingCompleter.isCompleted) {
+      pendingCompleter.complete();
+    }
+    unawaited(_errorSubscription?.cancel());
+    _errorSubscription = null;
+    unawaited(_exitSubscription?.cancel());
+    _exitSubscription = null;
+    _errorPort?.close();
+    _errorPort = null;
+    _exitPort?.close();
+    _exitPort = null;
+    _fromWorkerPort?.close();
+    _fromWorkerPort = null;
+    _toWorkerPort = null;
+  }
+
+  void _handleIsolateCrash({required int generation}) {
+    if (_isStopping ||
+        _isRestartingWorker ||
+        !_isRecording ||
+        generation != _startGeneration) {
+      return;
+    }
+    if (_isolateRestartCount >= _maxIsolateRestarts) {
+      final err = StateError(
+        'Max DSP Isolate restart limit ($_maxIsolateRestarts) reached',
+      );
+      _lastCaptureError = err;
+      onCaptureError?.call(err, null);
+      unawaited(stopRecording());
+      return;
+    }
+    _isRestartingWorker = true;
+    _isolateRestartCount++;
+    StudioDebugLogger.instance.warning(
+      'PitchDetectorService',
+      'Restarting crashed DSP Isolate (attempt $_isolateRestartCount)...',
+    );
+
+    _cleanupWorkerPorts();
+    _dspIsolate?.kill(priority: Isolate.immediate);
+    _dspIsolate = null;
+
+    unawaited(
+      _startDspWorker(generation: generation)
+          .then((_) {
+            _isRestartingWorker = false;
+          })
+          .catchError((Object e, StackTrace st) {
+            _isRestartingWorker = false;
+            if (generation != _startGeneration) return;
+            _lastCaptureError = e;
+            onCaptureError?.call(e, st);
+            unawaited(stopRecording());
+          }),
+    );
+  }
+
+  /// Convierte la ventana de telemetria recibida del worker en una lista de
+  /// `double`. El camino normal es [TransferableTypedData] (una sola copia, en
+  /// el worker; aqui se materializa sin copiar). Una lista simple se acepta
+  /// por compatibilidad con workers de prueba.
+  static List<double> _decodeWindowPayload(Object? payload) {
+    if (payload is TransferableTypedData) {
+      return payload.materialize().asFloat64List();
+    }
+    return List<double>.from(payload as List);
+  }
+
+  /// Punto de entrada del Isolate DSP con puente nativo C FFI y politica de
+  /// descarte de backlog por antiguedad.
+  ///
+  /// Contrato de mensajes entrantes:
+  /// - `({TransferableTypedData data, int enqueuedMicros})`: bloque PCM16 con
+  ///   marca temporal monotona; si supera `maxBacklogFrameAgeMicros` se descarta.
+  /// - [TransferableTypedData]: bloque PCM16 sin marca temporal.
+  /// - `int`: frecuencia de muestreo efectiva en Hz.
+  /// - [MicrophoneCalibrationProfile], [InstrumentAcousticFilterConfig].
+  static void _dspWorkerEntryPointWithConfig(
+    ({
+      SendPort toMainPort,
+      String? nativeLibraryPath,
+      int maxBacklogFrameAgeMicros,
+    })
+    init,
+  ) {
+    final toMainPort = init.toMainPort;
     final workerReceivePort = ReceivePort();
+    final bridge = NativeDspFfiBridge(
+      customLibraryPath: init.nativeLibraryPath,
+    );
+    final pipeline = PitchAnalysisPipeline(bridge: bridge);
+
     toMainPort.send(workerReceivePort.sendPort);
+    toMainPort.send(<String, dynamic>{'nativeDsp': bridge.isNativeAvailable});
 
-    final filter = SignalConditioningFilter();
-    final toneLockTracker = ToneLockTracker();
-    var filterConfig = InstrumentAcousticFilterConfig.universal();
-    McleodPitchMethod mpm = const McleodPitchMethod(minClarity: 0.65);
-    double currentGain = 1.0;
-    bool enableDc = true;
-    int activeSampleRate = 44100;
-
-    // Ventana deslizante de análisis: 4096 muestras a 16 bits (92.8 ms a 44.1 kHz, 85.3 ms a 48 kHz)
-    // Garantiza longitud de correlación NSDF para detectar el registro más grave hasta La0 = 27.5 Hz
-    const windowSizeSamples = 4096;
-    final slidingFloatBuffer = Float64List(windowSizeSamples);
-    int bufferFilledSamples = 0;
-    int rmsThrottleCounter = 0;
-    Uint8List? leftoverBytes;
+    void handlePcm(Uint8List bytes) {
+      final out = pipeline.processPcm16(bytes);
+      if (out == null) {
+        toMainPort.send(const <String, dynamic>{
+          'ack': true,
+          'frameComplete': true,
+        });
+        return;
+      }
+      final pitch = out.confirmedPitchHz;
+      final window = out.window;
+      final payload = <String, dynamic>{
+        'rms': out.rms,
+        'clarity': pitch != null ? out.clarity : 0.0,
+        'sampleRate': out.sampleRate,
+        'frameComplete': true,
+        if (out.chromaVector != null) 'chroma': out.chromaVector,
+        if (out.recognizedChord != null) 'chord': out.recognizedChord,
+        if (out.polyphonicAnalysis != null)
+          'polyphonic': out.polyphonicAnalysis,
+        if (out.timbreAnalysis != null) 'timbre': out.timbreAnalysis,
+      };
+      if (pitch != null && window != null) {
+        // `fromList` copia la ventana (scratch del pipeline, reutilizable) a
+        // memoria transferible: es la unica copia de la ruta de telemetria.
+        payload['pitch'] = pitch;
+        payload['window'] = TransferableTypedData.fromList(<TypedData>[window]);
+      }
+      toMainPort.send(payload);
+    }
 
     workerReceivePort.listen((message) {
-      if (message is int) {
-        activeSampleRate = message;
+      if (message == _shutdownCommand) {
+        bridge.dispose();
+        workerReceivePort.close();
+        return;
+      }
+      if (message is ({TransferableTypedData data, int enqueuedMicros})) {
+        final ageMicros =
+            DateTime.now().microsecondsSinceEpoch - message.enqueuedMicros;
+        if (init.maxBacklogFrameAgeMicros > 0 &&
+            ageMicros > init.maxBacklogFrameAgeMicros) {
+          toMainPort.send(const <String, dynamic>{'dropped': true});
+          return;
+        }
+        handlePcm(message.data.materialize().asUint8List());
+      } else if (message is TransferableTypedData) {
+        handlePcm(message.materialize().asUint8List());
+      } else if (message is int) {
+        pipeline.setSampleRate(message);
       } else if (message is MicrophoneCalibrationProfile) {
-        currentGain = message.digitalGain;
-        enableDc = message.enableDcBlocker;
-        filter.calibratedDcOffset = message.calibratedDcOffset;
-        mpm = McleodPitchMethod(
-          silenceThreshold: message.noiseGateThreshold,
-          minClarity: filterConfig.enabled ? filterConfig.minClarity : 0.65,
-        );
-        filter.reset();
-        toneLockTracker.reset();
+        pipeline.applyCalibrationProfile(message);
       } else if (message is InstrumentAcousticFilterConfig) {
-        filterConfig = message;
-        mpm = McleodPitchMethod(
-          silenceThreshold: mpm.silenceThreshold,
-          minClarity: filterConfig.enabled ? filterConfig.minClarity : 0.65,
-        );
-        toneLockTracker.reset();
-      } else if (message is Uint8List || message is List<int>) {
-        var incoming = message is Uint8List
-            ? message
-            : Uint8List.fromList(message as List<int>);
-        if (incoming.isEmpty) return;
-
-        // Protección contra bytes impares (alineación a 16 bits Little-Endian)
-        if (leftoverBytes != null) {
-          final merged = Uint8List(leftoverBytes!.length + incoming.length);
-          merged.setRange(0, leftoverBytes!.length, leftoverBytes!);
-          merged.setRange(leftoverBytes!.length, merged.length, incoming);
-          incoming = merged;
-          leftoverBytes = null;
-        }
-        if (incoming.length.isOdd) {
-          leftoverBytes = Uint8List.fromList([incoming.last]);
-          incoming = Uint8List.sublistView(incoming, 0, incoming.length - 1);
-        }
-        if (incoming.isEmpty) return;
-
-        // Convertir y acondicionar continuamente (DC-Blocker causal y ganancia) solo las nuevas muestras
-        final rawIncomingFloats = McleodPitchMethod.convertPcm16BytesToFloats(
-          incoming,
-        );
-        final conditionedFloats = filter.conditionSamples(
-          rawIncomingFloats,
-          gain: currentGain,
-          enableDcBlocker: enableDc,
-        );
-
-        // Procesar en saltos (hops) de 1024 muestras para que bloques grandes de SO (parecord / PipeWire)
-        // alimenten múltiples cuadros consecutivos al ToneLockTracker sin perder bloqueo tonal.
-        const int hopSizeSamples = 1024;
-        final int totalIncoming = conditionedFloats.length;
-        int offset = 0;
-        Map<String, dynamic>? latestConfirmedPayload;
-        double latestRms = 0.0;
-
-        while (offset < totalIncoming) {
-          final int chunkLen = math.min(hopSizeSamples, totalIncoming - offset);
-          final chunkSlice = Float64List.sublistView(
-            conditionedFloats,
-            offset,
-            offset + chunkLen,
-          );
-          offset += chunkLen;
-
-          if (chunkLen >= windowSizeSamples) {
-            slidingFloatBuffer.setRange(
-              0,
-              windowSizeSamples,
-              chunkSlice,
-              chunkLen - windowSizeSamples,
-            );
-            bufferFilledSamples = windowSizeSamples;
-          } else if (bufferFilledSamples + chunkLen > windowSizeSamples) {
-            final keep = windowSizeSamples - chunkLen;
-            slidingFloatBuffer.setRange(0, keep, slidingFloatBuffer, chunkLen);
-            slidingFloatBuffer.setRange(keep, windowSizeSamples, chunkSlice);
-            bufferFilledSamples = windowSizeSamples;
-          } else {
-            slidingFloatBuffer.setRange(
-              bufferFilledSamples,
-              bufferFilledSamples + chunkLen,
-              chunkSlice,
-            );
-            bufferFilledSamples += chunkLen;
-          }
-
-          // Ejecutar estimación si se dispone de al menos 2048 muestras (46.4 ms)
-          if (bufferFilledSamples >= 2048) {
-            final activeFloats = Float64List.sublistView(
-              slidingFloatBuffer,
-              0,
-              bufferFilledSamples,
-            );
-            final result = mpm.estimatePitch(
-              activeFloats,
-              sampleRate: activeSampleRate,
-            );
-            latestRms = result.rms;
-
-            if (result.pitched) {
-              final confirmedPitch = toneLockTracker.processFrame(
-                rawPitchHz: result.pitchHz,
-                clarity: result.clarity,
-                config: filterConfig,
-              );
-              if (confirmedPitch != null) {
-                final windowSize = math.min(1024, bufferFilledSamples);
-                final windowSlice = List<double>.from(
-                  Float64List.sublistView(
-                    slidingFloatBuffer,
-                    bufferFilledSamples - windowSize,
-                    bufferFilledSamples,
-                  ),
-                );
-                latestConfirmedPayload = <String, dynamic>{
-                  'pitch': confirmedPitch,
-                  'clarity': result.clarity,
-                  'window': windowSlice,
-                  'rms': result.rms,
-                };
-              }
-            } else {
-              toneLockTracker.reset();
-            }
-          }
-        }
-
-        rmsThrottleCounter++;
-        final shouldSendRms = (rmsThrottleCounter % 2 == 0);
-
-        if (latestConfirmedPayload != null) {
-          toMainPort.send(latestConfirmedPayload);
-        } else if (shouldSendRms && bufferFilledSamples >= 2048) {
-          toMainPort.send({'rms': latestRms, 'clarity': 0.0});
-        }
+        pipeline.applyInstrumentFilter(message);
+      } else if (message is _DspChordConfigMessage) {
+        pipeline.setChordRecognitionEnabled(message.enabled);
+      } else if (message is _DspReferencePitchMessage) {
+        pipeline.setReferencePitch(message.a4Ref);
+      } else if (message is Uint8List) {
+        handlePcm(message);
+      } else if (message is List<int>) {
+        handlePcm(Uint8List.fromList(message));
       }
     });
   }
@@ -280,6 +468,19 @@ class PitchDetectorService implements IPitchDetectorService {
   ) {
     _activeInstrumentFilter = filterConfig;
     _toWorkerPort?.send(filterConfig);
+  }
+
+  @override
+  void setChordRecognitionEnabled(bool enabled) {
+    _chordRecognitionEnabled = enabled;
+    _toWorkerPort?.send(_DspChordConfigMessage(enabled));
+  }
+
+  @override
+  void setReferencePitch(double a4Ref) {
+    if (!a4Ref.isFinite || a4Ref <= 20.0) return;
+    _referencePitch = a4Ref.clamp(415.0, 466.0);
+    _toWorkerPort?.send(_DspReferencePitchMessage(_referencePitch));
   }
 
   final Map<String, String> _deviceLabelToId = {};
@@ -315,18 +516,76 @@ class PitchDetectorService implements IPitchDetectorService {
 
   @override
   Future<void> startRecording({int sampleRate = 44100}) async {
-    if (_isRecording) return;
+    if (_isRecording || _isStarting) return;
+    _isStarting = true;
+    _isStopping = false;
+    _activeSampleRate = sampleRate;
+    final generation = ++_startGeneration;
+
     try {
-      await _startDspWorker();
-      _toWorkerPort?.send(sampleRate);
+      _isolateRestartCount = 0;
+      _lastCaptureError = null;
+      _inFlightFrames = 0;
+      _droppedBacklogFrames = 0;
+      _workerUsingNativeDsp = false;
+      _oldestInFlightWatch
+        ..stop()
+        ..reset();
+      await _startDspWorker(generation: generation);
+      if (generation != _startGeneration) {
+        return;
+      }
+
       await _inputEngine.startCapture(sampleRate: sampleRate, bufferSize: 1024);
+      if (generation != _startGeneration) {
+        await _inputEngine.stopCapture();
+        return;
+      }
+
+      // La plataforma pudo negociar una frecuencia distinta de la solicitada:
+      // el worker debe conocerla antes del primer bloque.
+      _syncWorkerSampleRate(_inputEngine.effectiveSampleRate);
+
       _isRecording = true;
 
       _audioSubscription = _inputEngine.pcmFrameStream.listen(
         (frame) {
-          _toWorkerPort?.send(frame.rawBytes);
+          final port = _toWorkerPort;
+          if (port == null) return;
+          _syncWorkerSampleRate(frame.sampleRate);
+          if (_workerEntryPointOverride != null) {
+            port.send(
+              TransferableTypedData.fromList(<TypedData>[frame.rawBytes]),
+            );
+            return;
+          }
+
+          if (_maxBacklogFrameAgeMicros > 0 &&
+              _inFlightFrames >= _maxInFlightBacklogFrames &&
+              _oldestInFlightWatch.elapsedMicroseconds >
+                  _maxBacklogFrameAgeMicros) {
+            _droppedBacklogFrames++;
+            return;
+          }
+
+          _inFlightFrames++;
+          if (_inFlightFrames == 1) {
+            _oldestInFlightWatch
+              ..reset()
+              ..start();
+          }
+
+          // `fromList` copia los bytes a memoria transferible (unica copia de
+          // la ruta de entrada); el `Uint8List` del cuadro sigue siendo del
+          // llamador. Cada TransferableTypedData es de un solo uso.
+          port.send((
+            data: TransferableTypedData.fromList(<TypedData>[frame.rawBytes]),
+            enqueuedMicros: DateTime.now().microsecondsSinceEpoch,
+          ));
         },
         onError: (Object error, StackTrace st) {
+          _lastCaptureError = error;
+          onCaptureError?.call(error, st);
           StudioDebugLogger.instance.warning(
             'PitchDetectorService',
             'Error en el flujo de audio de entrada',
@@ -336,6 +595,8 @@ class PitchDetectorService implements IPitchDetectorService {
         },
       );
     } catch (e, st) {
+      _lastCaptureError = e;
+      onCaptureError?.call(e, st);
       StudioDebugLogger.instance.error(
         'PitchDetectorService',
         'Error al inicializar microfono y DSP Isolate',
@@ -344,7 +605,21 @@ class PitchDetectorService implements IPitchDetectorService {
       );
       _isRecording = false;
       await stopRecording();
+      rethrow;
+    } finally {
+      if (generation == _startGeneration) {
+        _isStarting = false;
+      }
     }
+  }
+
+  /// Registra la frecuencia efectiva [rate] y, si cambio, la reenvia al worker
+  /// (el orden de mensajes por SendPort garantiza que llegue antes del bloque
+  /// siguiente).
+  void _syncWorkerSampleRate(int rate) {
+    if (rate <= 0 || rate == _activeSampleRate) return;
+    _activeSampleRate = rate;
+    _toWorkerPort?.send(rate);
   }
 
   /// Libera los recursos de captura y finaliza el Isolate DSP.
@@ -357,19 +632,28 @@ class PitchDetectorService implements IPitchDetectorService {
 
   @override
   Future<void> stopRecording() async {
+    _isStopping = true;
+    _isStarting = false;
+    _isRestartingWorker = false;
+    _startGeneration++;
+
     await _audioSubscription?.cancel();
     _audioSubscription = null;
 
-    if (_isRecording) {
+    if (_isRecording || _inputEngine.isCapturing) {
       _isRecording = false;
       await _inputEngine.stopCapture();
     }
 
-    _fromWorkerPort?.close();
-    _fromWorkerPort = null;
-    _toWorkerPort = null;
+    _toWorkerPort?.send(_shutdownCommand);
+    _cleanupWorkerPorts();
+    _inFlightFrames = 0;
+    _oldestInFlightWatch
+      ..stop()
+      ..reset();
 
     _dspIsolate?.kill(priority: Isolate.immediate);
     _dspIsolate = null;
+    _isStopping = false;
   }
 }
