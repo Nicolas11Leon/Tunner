@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
+import '../../../core/domain/theory/theory.dart';
 import '../../../core/theme/tunner_theme.dart';
 import '../../instrument/domain/instrument_profile_entity.dart';
 import '../domain/score_tree.dart';
@@ -87,8 +88,6 @@ class RealSheetMusicPainter extends CustomPainter {
       (ghostHoverIsRest ||
           (ghostHoverNoteName != null && ghostHoverNoteName!.isNotEmpty));
 
-  static final RegExp _digitsRegExp = RegExp(r'[-+]?\d+');
-  static final RegExp _accidentalSuffixRegExp = RegExp(r'[#♭♯♮n]+$');
   static final RegExp _flatNoteRegExp = RegExp(
     r'^([A-Ga-g]|Do|Re|Mi|Fa|Sol|La|Si)b',
     caseSensitive: false,
@@ -265,56 +264,12 @@ class RealSheetMusicPainter extends CustomPainter {
     return palette.musicalSymbolsColor;
   }
 
-  /// Calcula el offset de semiespacio de la nota respecto a la línea 1 del pentagrama.
+  /// Calcula el offset de semiespacio de la nota respecto a la linea 1 del pentagrama
+  /// usando [SpelledPitch.diatonicStep] del nucleo canonico.
   static int computeNoteStepForClef(String note, InstrumentClef clef) {
-    if (note.isEmpty || note == "--") return -100;
-    String raw = note
-        .replaceAll(_digitsRegExp, '')
-        .replaceAll(_accidentalSuffixRegExp, '')
-        .toLowerCase();
-    if (raw.length > 1 && raw.endsWith('b')) {
-      raw = raw.substring(0, raw.length - 1);
-    }
-    int octave = 4;
-    final octaveMatch = _digitsRegExp.firstMatch(note);
-    if (octaveMatch != null) {
-      octave = int.tryParse(octaveMatch.group(0)!) ?? 4;
-    }
-
-    int diatonic = 0;
-    switch (raw) {
-      case "do":
-      case "c":
-        diatonic = 0;
-        break;
-      case "re":
-      case "d":
-        diatonic = 1;
-        break;
-      case "mi":
-      case "e":
-        diatonic = 2;
-        break;
-      case "fa":
-      case "f":
-        diatonic = 3;
-        break;
-      case "sol":
-      case "g":
-        diatonic = 4;
-        break;
-      case "la":
-      case "a":
-        diatonic = 5;
-        break;
-      case "si":
-      case "b":
-        diatonic = 6;
-        break;
-      default:
-        diatonic = 0;
-    }
-    final absStep = (octave * 7) + diatonic;
+    if (note.isEmpty || note == '--') return -100;
+    final spelled = PitchConverter.tryParse(note);
+    final int absStep = spelled != null ? spelled.diatonicStep : (4 * 7);
 
     final refStep = switch (clef) {
       InstrumentClef.bass => 18,
@@ -387,9 +342,7 @@ class RealSheetMusicPainter extends CustomPainter {
 
     final int absStep = (refStep + step).clamp(7, 55);
     final int octave = (absStep ~/ 7).clamp(0, 8);
-    final int diatonic = absStep % 7;
-    const solfegeNames = ['Do', 'Re', 'Mi', 'Fa', 'Sol', 'La', 'Si'];
-    final String baseName = solfegeNames[diatonic];
+    final String baseName = PitchStep.fromDiatonicIndex(absStep).solfegeName;
     return '$baseName$accidental$octave';
   }
 

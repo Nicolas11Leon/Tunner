@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import '../../../core/audio/domain/radix2_fft_engine.dart';
+import '../../../core/domain/theory/theory.dart';
 
 /// Motor de extraccion de caracteristicas de cromagrama (Pitch Class Profile / Chroma Vectors).
 /// Mapea la energia acustica continua en un vector normalizado de 12 clases cromaticas (C a B)
@@ -111,10 +112,13 @@ class ChromaVectorCalculator {
 
     final int startMidi = (minMidi ?? minMidiNote).clamp(0, 127);
     final int endMidi = (maxMidi ?? maxMidiNote).clamp(startMidi, 127);
-    final double minFreq = a4Ref * math.pow(2.0, (startMidi - 0.5 - 69) / 12.0);
+    final double minFreq = PitchConverter.continuousMidiToFrequency(
+      startMidi - 0.5,
+      a4: a4Ref,
+    );
     final double maxFreq = math.min(
       sampleRate * 0.49,
-      a4Ref * math.pow(2.0, (endMidi + 0.5 - 69) / 12.0),
+      PitchConverter.continuousMidiToFrequency(endMidi + 0.5, a4: a4Ref),
     );
     if (maxFreq <= minFreq) return null;
 
@@ -137,7 +141,6 @@ class ChromaVectorCalculator {
       math.max(rms * 0.05, maxMag * 0.04),
     );
     final double binToHz = sampleRate / fftSize;
-    final double invLn2 = 1.0 / math.ln2;
 
     for (int k = minBin; k <= maxBin; k++) {
       final double center = magnitudes[k];
@@ -167,8 +170,10 @@ class ChromaVectorCalculator {
 
       final double correctedAmp =
           center / Radix2FftEngine.hannMainLobeGain(delta);
-      final double midiContinuous =
-          69.0 + 12.0 * (math.log(exactFreq / a4Ref) * invLn2);
+      final double midiContinuous = PitchConverter.frequencyToContinuousMidi(
+        exactFreq,
+        a4: a4Ref,
+      );
       final int roundedMidi = midiContinuous.round();
       if (roundedMidi >= startMidi && roundedMidi <= endMidi) {
         final double deviation = (midiContinuous - roundedMidi).abs();
@@ -288,7 +293,10 @@ class ChromaVectorCalculator {
       if (freq <= 20.0 || amp <= 0.0001) continue;
 
       // Calculo del semitono MIDI continuo
-      final double midi = 69.0 + 12.0 * (math.log(freq / a4Ref) / math.ln2);
+      final double midi = PitchConverter.frequencyToContinuousMidi(
+        freq,
+        a4: a4Ref,
+      );
       final int roundedMidi = midi.round();
 
       if (roundedMidi >= 21 && roundedMidi <= 108) {

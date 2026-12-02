@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
+import '../../../../core/domain/theory/theory.dart';
 import 'sf2_models.dart';
 import 'sf2_wavetable_oscillator.dart';
 
@@ -38,7 +39,7 @@ class TunnerAcousticSoundFontBank {
       final totalSamples = (durationSeconds * sampleRate).round();
       final pcm = Int16List(totalSamples);
 
-      final rootFreq = 440.0 * math.pow(2.0, (rootPitch - 69) / 12.0);
+      final rootFreq = PitchConverter.midiToFrequency(rootPitch);
 
       double phase = 0.0;
       final phaseIncrement = (2.0 * math.pi * rootFreq) / sampleRate;

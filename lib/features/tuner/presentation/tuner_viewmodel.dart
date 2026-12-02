@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 
 import '../../../core/concurrency/domain/i_heavy_compute_runner.dart';
+import '../../../core/domain/theory/theory.dart';
 import '../../../core/audio/domain/i_audio_transcoder_port.dart';
 import '../../../core/audio/domain/i_studio_audio_input_engine.dart';
 import '../../../core/logging/domain/i_studio_logger.dart';
@@ -1699,7 +1700,10 @@ class TunerViewModel extends ChangeNotifier
 
   /// Dispara un tono de referencia para un número de nota MIDI.
   Future<void> playMidiNoteTone(int midiNote) async {
-    final freqHz = _referencePitch * math.pow(2.0, (midiNote - 69) / 12.0);
+    final freqHz = PitchConverter.midiToFrequency(
+      midiNote,
+      a4: _referencePitch,
+    );
     await _audioSynthesizer.startDiapasonTone(freqHz);
   }
 

@@ -1,8 +1,8 @@
 import 'dart:convert';
 import 'dart:typed_data';
+import '../../../core/domain/theory/theory.dart';
 import '../../sheet_music/domain/score_tree.dart';
 import '../../song_library/domain/song_package_entity.dart';
-import 'canonical_pitch_notation_codec.dart';
 
 /// Evento interno para la secuenciación de bytes MIDI.
 class _MidiEvent {
@@ -52,7 +52,8 @@ class CanonicalMidiExporter {
     required HierarchicalScore score,
     int bpm = 75,
     String trackName = "Tunner Composition",
-    int programNumber = 0, // General MIDI 0 (Acoustic Grand Piano) por defecto, configurable
+    int programNumber =
+        0, // General MIDI 0 (Acoustic Grand Piano) por defecto, configurable
     int? format,
     Map<int, int>? staffProgramNumbers,
   }) {
@@ -74,7 +75,8 @@ class CanonicalMidiExporter {
         return a.$2.compareTo(b.$2);
       });
 
-    final useFormat1 = (format == 1) ||
+    final useFormat1 =
+        (format == 1) ||
         (format == null && (streams.length > 1 || score.staffCount > 1));
 
     if (useFormat1) {
@@ -105,13 +107,14 @@ class CanonicalMidiExporter {
     final events = <_MidiEvent>[];
 
     // 1. Meta Eventos globales (nombre, métrica, armadura, tempo)
-    events.addAll(_buildGlobalMetaEvents(score: score, bpm: bpm, trackName: trackName));
+    events.addAll(
+      _buildGlobalMetaEvents(score: score, bpm: bpm, trackName: trackName),
+    );
 
     // 2. Program Change configurable en Canal 0
-    events.add(_MidiEvent(
-      absoluteTick: 0,
-      data: [0xC0, programNumber.clamp(0, 127)],
-    ));
+    events.add(
+      _MidiEvent(absoluteTick: 0, data: [0xC0, programNumber.clamp(0, 127)]),
+    );
 
     // 3. Eventos NoteOn y NoteOff para todas las notas
     events.addAll(_buildNoteEvents(score: score, channel: 0));
@@ -131,7 +134,11 @@ class CanonicalMidiExporter {
     final tracks = <Uint8List>[];
 
     // Pista 0: Conductor / Meta Track (Nombre, Tempo, Time Signatures, Key Signatures)
-    final metaEvents = _buildGlobalMetaEvents(score: score, bpm: bpm, trackName: trackName);
+    final metaEvents = _buildGlobalMetaEvents(
+      score: score,
+      bpm: bpm,
+      trackName: trackName,
+    );
     tracks.add(_serializeTrackEvents(metaEvents));
 
     // Pistas 1..N: Una pista MTrk por cada flujo (staff, voice)
@@ -143,26 +150,38 @@ class CanonicalMidiExporter {
       int channel = i % 15;
       if (channel >= 9) channel += 1;
 
-      final streamProgram = (staffProgramNumbers != null && staffProgramNumbers.containsKey(staff))
+      final streamProgram =
+          (staffProgramNumbers != null &&
+              staffProgramNumbers.containsKey(staff))
           ? staffProgramNumbers[staff]!.clamp(0, 127)
           : defaultProgramNumber.clamp(0, 127);
 
       final trackEvents = <_MidiEvent>[];
-      final subTrackName = utf8.encode('$trackName - Staff $staff Voice $voice');
-      trackEvents.add(_MidiEvent(
-        absoluteTick: 0,
-        data: [0xFF, 0x03, ...encodeVlq(subTrackName.length), ...subTrackName],
-      ));
-      trackEvents.add(_MidiEvent(
-        absoluteTick: 0,
-        data: [0xC0 | channel, streamProgram],
-      ));
-      trackEvents.addAll(_buildNoteEvents(
-        score: score,
-        channel: channel,
-        filterStaff: staff,
-        filterVoice: voice,
-      ));
+      final subTrackName = utf8.encode(
+        '$trackName - Staff $staff Voice $voice',
+      );
+      trackEvents.add(
+        _MidiEvent(
+          absoluteTick: 0,
+          data: [
+            0xFF,
+            0x03,
+            ...encodeVlq(subTrackName.length),
+            ...subTrackName,
+          ],
+        ),
+      );
+      trackEvents.add(
+        _MidiEvent(absoluteTick: 0, data: [0xC0 | channel, streamProgram]),
+      );
+      trackEvents.addAll(
+        _buildNoteEvents(
+          score: score,
+          channel: channel,
+          filterStaff: staff,
+          filterVoice: voice,
+        ),
+      );
 
       tracks.add(_serializeTrackEvents(trackEvents));
     }
@@ -179,25 +198,29 @@ class CanonicalMidiExporter {
 
     // Nombre de la pista en tick 0 (UTF-8)
     final nameBytes = utf8.encode(trackName);
-    events.add(_MidiEvent(
-      absoluteTick: 0,
-      data: [0xFF, 0x03, ...encodeVlq(nameBytes.length), ...nameBytes],
-    ));
+    events.add(
+      _MidiEvent(
+        absoluteTick: 0,
+        data: [0xFF, 0x03, ...encodeVlq(nameBytes.length), ...nameBytes],
+      ),
+    );
 
     // Tempo (Microsegundos por negra)
     final safeBpm = bpm.clamp(20, 300);
     final int usPerBeat = (60000000 / safeBpm).round();
-    events.add(_MidiEvent(
-      absoluteTick: 0,
-      data: [
-        0xFF,
-        0x51,
-        0x03,
-        (usPerBeat >> 16) & 0xFF,
-        (usPerBeat >> 8) & 0xFF,
-        usPerBeat & 0xFF,
-      ],
-    ));
+    events.add(
+      _MidiEvent(
+        absoluteTick: 0,
+        data: [
+          0xFF,
+          0x51,
+          0x03,
+          (usPerBeat >> 16) & 0xFF,
+          (usPerBeat >> 8) & 0xFF,
+          usPerBeat & 0xFF,
+        ],
+      ),
+    );
 
     if (score.measures.isEmpty) {
       events.add(_timeSignatureEvent(0, TimeSignature.commonTime44));
@@ -218,7 +241,8 @@ class CanonicalMidiExporter {
         events.add(_keySignatureEvent(measureBaseTick, clampedFifths));
         prevKeyFifths = clampedFifths;
       }
-      measureBaseTick += measure.timeSignature.totalTicks * midiTicksPerTunnerTick;
+      measureBaseTick +=
+          measure.timeSignature.totalTicks * midiTicksPerTunnerTick;
     }
 
     return events;
@@ -255,7 +279,8 @@ class CanonicalMidiExporter {
     int measureBaseTick = 0;
 
     for (final measure in score.measures) {
-      final measureTicksTotal = measure.timeSignature.totalTicks * midiTicksPerTunnerTick;
+      final measureTicksTotal =
+          measure.timeSignature.totalTicks * midiTicksPerTunnerTick;
 
       for (final note in measure.notes) {
         if (_isRestNote(note)) continue;
@@ -263,18 +288,23 @@ class CanonicalMidiExporter {
         if (filterVoice != null && note.voice != filterVoice) continue;
 
         final midiPitch = noteNameToMidiPitch(note.noteName);
-        final startMidiTick = measureBaseTick + (note.startTick * midiTicksPerTunnerTick);
+        final startMidiTick =
+            measureBaseTick + (note.startTick * midiTicksPerTunnerTick);
         final durationMidiTicks = note.durationTicks * midiTicksPerTunnerTick;
         final endMidiTick = startMidiTick + durationMidiTicks;
 
-        events.add(_MidiEvent(
-          absoluteTick: startMidiTick,
-          data: [0x90 | channel, midiPitch, 96],
-        ));
-        events.add(_MidiEvent(
-          absoluteTick: endMidiTick,
-          data: [0x80 | channel, midiPitch, 0],
-        ));
+        events.add(
+          _MidiEvent(
+            absoluteTick: startMidiTick,
+            data: [0x90 | channel, midiPitch, 96],
+          ),
+        );
+        events.add(
+          _MidiEvent(
+            absoluteTick: endMidiTick,
+            data: [0x80 | channel, midiPitch, 0],
+          ),
+        );
       }
 
       measureBaseTick += measureTicksTotal;
@@ -288,21 +318,24 @@ class CanonicalMidiExporter {
     events.sort((a, b) {
       final tickCmp = a.absoluteTick.compareTo(b.absoluteTick);
       if (tickCmp != 0) return tickCmp;
-      final aIsOff = a.data.isNotEmpty &&
+      final aIsOff =
+          a.data.isNotEmpty &&
           ((a.data[0] & 0xF0) == 0x80 ||
-              ((a.data[0] & 0xF0) == 0x90 && a.data.length > 2 && a.data[2] == 0));
-      final bIsOff = b.data.isNotEmpty &&
+              ((a.data[0] & 0xF0) == 0x90 &&
+                  a.data.length > 2 &&
+                  a.data[2] == 0));
+      final bIsOff =
+          b.data.isNotEmpty &&
           ((b.data[0] & 0xF0) == 0x80 ||
-              ((b.data[0] & 0xF0) == 0x90 && b.data.length > 2 && b.data[2] == 0));
+              ((b.data[0] & 0xF0) == 0x90 &&
+                  b.data.length > 2 &&
+                  b.data[2] == 0));
       if (aIsOff != bIsOff) return aIsOff ? -1 : 1;
       return 0;
     });
 
     final int finalTick = events.isNotEmpty ? events.last.absoluteTick : 0;
-    events.add(_MidiEvent(
-      absoluteTick: finalTick,
-      data: [0xFF, 0x2F, 0x00],
-    ));
+    events.add(_MidiEvent(absoluteTick: finalTick, data: [0xFF, 0x2F, 0x00]));
 
     final trackBytes = BytesBuilder(copy: false);
     int previousTick = 0;
@@ -356,10 +389,16 @@ class CanonicalMidiExporter {
   static int _inferGeneralMidiProgram(SongPackage package) {
     final hints = <String>[
       package.title.toLowerCase(),
-      ...package.tracks.map((t) => '${t.title} ${t.instrumentIcon}'.toLowerCase()),
+      ...package.tracks.map(
+        (t) => '${t.title} ${t.instrumentIcon}'.toLowerCase(),
+      ),
     ].join(' ');
 
-    if (hints.contains('piano') || hints.contains('teclado') || hints.contains('clave')) return 0;
+    if (hints.contains('piano') ||
+        hints.contains('teclado') ||
+        hints.contains('clave')) {
+      return 0;
+    }
     if (hints.contains('guitar') || hints.contains('guitarra')) return 24;
     if (hints.contains('bass') || hints.contains('bajo')) return 32;
     if (hints.contains('violin') || hints.contains('violín')) return 40;
@@ -384,8 +423,8 @@ class CanonicalMidiExporter {
   }
 
   /// Convierte un nombre de nota musical (ej: "Do4", "Fa#5", "A4", "Bb3")
-  /// a número de nota MIDI estándar [0..127]. Do4 / C4 = 60, La4 / A4 = 69.
+  /// a numero de nota MIDI estandar [0..127] mediante [PitchConverter].
   static int noteNameToMidiPitch(String rawName) {
-    return CanonicalPitchNotationCodec.parseOrDefault(rawName).midiNumber;
+    return PitchConverter.noteNameToMidi(rawName);
   }
 }

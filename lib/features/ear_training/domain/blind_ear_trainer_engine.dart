@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import '../../../core/domain/theory/theory.dart';
 import 'ear_training_exercise.dart';
 import 'i_ear_trainer_engine.dart';
 import 'musical_interval.dart';
@@ -76,11 +77,9 @@ class BlindEarTrainerEngine implements IEarTrainerEngine {
 
   final List<EarTrainingAnswerResult> _history = [];
 
-  BlindEarTrainerEngine({
-    EarTrainingConfig? config,
-    math.Random? random,
-  })  : config = config ?? const EarTrainingConfig(),
-        _random = random ?? math.Random();
+  BlindEarTrainerEngine({EarTrainingConfig? config, math.Random? random})
+    : config = config ?? const EarTrainingConfig(),
+      _random = random ?? math.Random();
 
   @override
   EarTrainingQuestion? get currentQuestion => _currentQuestion;
@@ -109,7 +108,10 @@ class BlindEarTrainerEngine implements IEarTrainerEngine {
   double get averageCentsDeviation {
     final correctAnswers = _history.where((r) => r.isCorrect).toList();
     if (correctAnswers.isEmpty) return 0.0;
-    final sum = correctAnswers.fold<double>(0.0, (acc, r) => acc + r.centsDeviation.abs());
+    final sum = correctAnswers.fold<double>(
+      0.0,
+      (acc, r) => acc + r.centsDeviation.abs(),
+    );
     return sum / correctAnswers.length;
   }
 
@@ -135,20 +137,24 @@ class BlindEarTrainerEngine implements IEarTrainerEngine {
 
     // Generar frecuencia base dentro del rango configurado (ej: 220Hz a 440Hz, o personalizado en A0=27.5Hz..C8=4186.01Hz)
     // Calculando todas las notas cromáticas 12-EDO dentro de [minBaseFrequencyHz, maxBaseFrequencyHz]
-    final minHz = math.min(config.minBaseFrequencyHz, config.maxBaseFrequencyHz);
-    final maxHz = math.max(config.minBaseFrequencyHz, config.maxBaseFrequencyHz);
+    final minHz = math.min(
+      config.minBaseFrequencyHz,
+      config.maxBaseFrequencyHz,
+    );
+    final maxHz = math.max(
+      config.minBaseFrequencyHz,
+      config.maxBaseFrequencyHz,
+    );
     final candidatePitches = <({double freqHz, String label})>[];
-    const englishNames = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
-    const solfegeNames = ['Do', 'Do#', 'Re', 'Re#', 'Mi', 'Fa', 'Fa#', 'Sol', 'Sol#', 'La', 'La#', 'Si'];
 
     for (int midi = 21; midi <= 108; midi++) {
-      final rawFreq = 440.0 * math.pow(2.0, (midi - 69) / 12.0);
+      final rawFreq = PitchConverter.midiToFrequency(midi);
       final roundedFreq = (rawFreq * 100.0).roundToDouble() / 100.0;
       if (rawFreq >= minHz - 1e-6 && rawFreq <= maxHz + 1e-6) {
-        final semitone = midi % 12;
-        final octave = (midi ~/ 12) - 1;
-        final eng = '${englishNames[semitone]}$octave';
-        final sol = '${solfegeNames[semitone]} $octave';
+        final spelled = SpelledPitch.fromMidi(midi);
+        final eng = spelled.spn;
+        final sol =
+            '${spelled.solfegeBase}${spelled.accidentalSymbol} ${spelled.octave}';
         String suffix = '';
         if (midi == 60) suffix = ' Central';
         if (midi == 69) suffix = ' Diapasón';
@@ -163,18 +169,22 @@ class BlindEarTrainerEngine implements IEarTrainerEngine {
       // Si el rango personalizado es más estrecho que un semitono, usar la nota cromática más cercana al punto medio
       final midHz = (minHz + maxHz) / 2.0;
       final clampedMid = midHz.clamp(27.5, 4186.01);
-      final midi = (69 + 12.0 * (math.log(clampedMid / 440.0) / math.ln2)).round().clamp(21, 108);
-      final rawFreq = 440.0 * math.pow(2.0, (midi - 69) / 12.0);
+      final midi = PitchConverter.frequencyToMidi(
+        clampedMid,
+        clampToMidiRange: true,
+      ).clamp(21, 108);
+      final rawFreq = PitchConverter.midiToFrequency(midi);
       final roundedFreq = (rawFreq * 100.0).roundToDouble() / 100.0;
-      final semitone = midi % 12;
-      final octave = (midi ~/ 12) - 1;
+      final spelled = SpelledPitch.fromMidi(midi);
       candidatePitches.add((
         freqHz: roundedFreq.clamp(minHz, maxHz),
-        label: '${englishNames[semitone]}$octave (${solfegeNames[semitone]} $octave)',
+        label:
+            '${spelled.spn} (${spelled.solfegeBase}${spelled.accidentalSymbol} ${spelled.octave})',
       ));
     }
 
-    final selectedBase = candidatePitches[_random.nextInt(candidatePitches.length)];
+    final selectedBase =
+        candidatePitches[_random.nextInt(candidatePitches.length)];
     final basePitch = selectedBase.freqHz;
     final noteName = selectedBase.label;
 
@@ -186,7 +196,9 @@ class BlindEarTrainerEngine implements IEarTrainerEngine {
     );
 
     // Generar opciones: 1 correcta y 3 distractores
-    final distractors = MusicalInterval.values.where((i) => i != targetInterval).toList();
+    final distractors = MusicalInterval.values
+        .where((i) => i != targetInterval)
+        .toList();
     distractors.shuffle(_random);
 
     final selectedDistractors = distractors.take(3).toList();
@@ -218,7 +230,9 @@ class BlindEarTrainerEngine implements IEarTrainerEngine {
   }) {
     final current = _currentQuestion;
     if (current == null) {
-      throw StateError('No hay una pregunta activa. Llama a generateNextQuestion() primero.');
+      throw StateError(
+        'No hay una pregunta activa. Llama a generateNextQuestion() primero.',
+      );
     }
 
     final result = EarTrainingAnswerResult.evaluate(
@@ -270,7 +284,11 @@ class BlindEarTrainerEngine implements IEarTrainerEngine {
     final isWithinTargetTolerance = centsError.abs() <= 50.0;
     final detectedInterval = isWithinTargetTolerance
         ? current.targetInterval
-        : _findClosestInterval(sungFrequencyHz, current.baseFrequencyHz, current.isAscending);
+        : _findClosestInterval(
+            sungFrequencyHz,
+            current.baseFrequencyHz,
+            current.isAscending,
+          );
 
     return submitIntervalChoice(
       detectedInterval,
@@ -279,7 +297,11 @@ class BlindEarTrainerEngine implements IEarTrainerEngine {
     );
   }
 
-  MusicalInterval _findClosestInterval(double freqHz, double baseHz, bool isAscending) {
+  MusicalInterval _findClosestInterval(
+    double freqHz,
+    double baseHz,
+    bool isAscending,
+  ) {
     MusicalInterval best = MusicalInterval.unison;
     double minDiff = double.infinity;
 
@@ -289,7 +311,10 @@ class BlindEarTrainerEngine implements IEarTrainerEngine {
         ascending: isAscending,
         useJustIntonation: config.useJustIntonation,
       );
-      final diffCents = MusicalInterval.calculateCentsDeviation(freqHz, target).abs();
+      final diffCents = MusicalInterval.calculateCentsDeviation(
+        freqHz,
+        target,
+      ).abs();
       if (diffCents < minDiff) {
         minDiff = diffCents;
         best = interval;

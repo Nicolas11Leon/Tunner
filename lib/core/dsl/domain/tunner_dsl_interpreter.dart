@@ -1,5 +1,5 @@
 import 'dart:async';
-import 'dart:math' as math;
+import '../../domain/theory/theory.dart';
 import 'studio_os_audio_event.dart';
 import 'studio_os_audio_kernel.dart';
 import 'tunner_ast_node.dart';
@@ -412,80 +412,24 @@ class TunnerDslInterpreter
     }
   }
 
-  /// Convierte una cadena de nota cientifica o solfeo (ej. 'C4', 'A#4', 'Eb5', 'Do4', 'Sol#4')
-  /// a numero MIDI (0-127), o retorna `null` si la sintaxis es invalida.
-  static int? tryPitchToMidi(String pitch) {
-    final trimmed = pitch.trim();
-    if (trimmed.isEmpty) return null;
+  /// Convierte una cadena de nota cientifica, solfeo o alemana a numero MIDI (0-127),
+  /// o retorna `null` si la sintaxis es invalida.
+  static int? tryPitchToMidi(String pitch) =>
+      PitchConverter.tryNoteNameToMidi(pitch);
 
-    final upper = trimmed.toUpperCase();
+  /// Convierte una cadena de nota cientifica, solfeo o alemana a numero MIDI (0-127).
+  /// Lanza [InvalidPitchFormatException] ante entrada invalida (nunca cae a C4).
+  static int pitchToMidi(String pitch) => PitchConverter.noteNameToMidi(pitch);
 
-    const solfegeMap = {
-      'SOL': 'G',
-      'DO': 'C',
-      'RE': 'D',
-      'MI': 'E',
-      'FA': 'F',
-      'LA': 'A',
-      'SI': 'B',
-    };
-
-    String letter = upper[0];
-    int octaveIndex = 1;
-    bool matchedSolfege = false;
-    for (final entry in solfegeMap.entries) {
-      if (upper.startsWith(entry.key)) {
-        letter = entry.value;
-        octaveIndex = entry.key.length;
-        matchedSolfege = true;
-        break;
-      }
-    }
-
-    const noteMap = {'C': 0, 'D': 2, 'E': 4, 'F': 5, 'G': 7, 'A': 9, 'B': 11};
-
-    if (!matchedSolfege && !noteMap.containsKey(letter)) {
-      return null;
-    }
-
-    var accidental = 0;
-    while (octaveIndex < trimmed.length) {
-      final ch = trimmed[octaveIndex];
-      if (ch == '#' || ch == '♯') {
-        accidental++;
-        octaveIndex++;
-      } else if (ch == 'b' || ch == '♭' || ch == 'B') {
-        accidental--;
-        octaveIndex++;
-      } else {
-        break;
-      }
-    }
-
-    var octave = 4;
-    if (octaveIndex < trimmed.length) {
-      final parsedOctave = int.tryParse(trimmed.substring(octaveIndex));
-      if (parsedOctave == null) return null;
-      octave = parsedOctave;
-    }
-
-    final semitone = noteMap[letter]! + accidental;
-    final midi = (octave + 1) * 12 + semitone;
-    if (midi < 0 || midi > 127) return null;
-    return midi;
-  }
-
-  /// Convierte una cadena de nota científica o solfeo (ej. 'C4', 'A#4', 'Eb5', 'Do4', 'Sol#4') a número MIDI (0-127).
-  static int pitchToMidi(String pitch) => tryPitchToMidi(pitch) ?? 60;
-
-  /// Calcula la frecuencia en Hz a partir del número de nota MIDI estándar.
-  /// Fórmula canónica: f = referencePitchHz * 2^((midi - 69) / 12)
+  /// Calcula la frecuencia en Hz a partir del numero de nota MIDI estandar.
   static double midiToFrequency(
     int midiNote, {
     double referencePitchHz = 440.0,
   }) {
-    final safeRef = referencePitchHz > 0.0 ? referencePitchHz : 440.0;
-    return safeRef * math.pow(2.0, (midiNote - 69.0) / 12.0);
+    final safeRef = (referencePitchHz > 0.0 && referencePitchHz.isFinite)
+        ? referencePitchHz
+        : 440.0;
+    return PitchConverter.midiToFrequency(midiNote, a4: safeRef);
   }
 
   /// Convierte una fraccion textual canonica (ej. '1/4', '1/8', '0.25') a valor

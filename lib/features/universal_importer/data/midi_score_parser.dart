@@ -1,4 +1,5 @@
 import 'dart:typed_data';
+import '../../../core/domain/theory/theory.dart';
 import '../../sheet_music/domain/score_tree.dart';
 import '../../mixer/domain/mixer_track_entity.dart';
 import '../../song_library/domain/song_package_entity.dart';
@@ -18,7 +19,10 @@ class MidiScoreParser implements IScoreParserService {
     }
     // Detección por firma mágica MIDI: "MThd" (0x4D, 0x54, 0x68, 0x64)
     if (bytes.length >= 4) {
-      return bytes[0] == 0x4D && bytes[1] == 0x54 && bytes[2] == 0x68 && bytes[3] == 0x64;
+      return bytes[0] == 0x4D &&
+          bytes[1] == 0x54 &&
+          bytes[2] == 0x68 &&
+          bytes[3] == 0x64;
     }
     return false;
   }
@@ -29,7 +33,9 @@ class MidiScoreParser implements IScoreParserService {
     required String fileName,
   }) async {
     if (bytes.length < 14) {
-      throw const FormatException('El archivo MIDI es demasiado corto o está corrupto.');
+      throw const FormatException(
+        'El archivo MIDI es demasiado corto o está corrupto.',
+      );
     }
 
     final byteData = ByteData.sublistView(bytes);
@@ -37,7 +43,9 @@ class MidiScoreParser implements IScoreParserService {
     // 1. Validar Cabecera MThd
     final magic = String.fromCharCodes(bytes.sublist(0, 4));
     if (magic != 'MThd') {
-      throw const FormatException('Cabecera MThd no encontrada. Archivo MIDI no válido.');
+      throw const FormatException(
+        'Cabecera MThd no encontrada. Archivo MIDI no válido.',
+      );
     }
 
     final int headerLength = byteData.getUint32(4);
@@ -47,7 +55,9 @@ class MidiScoreParser implements IScoreParserService {
     final int rawDivision = byteData.getUint16(12);
 
     // PPQ (Pulses Per Quarter Note) protegido contra división por cero
-    final int ppq = ((rawDivision & 0x8000) == 0 && rawDivision > 0) ? rawDivision : 480;
+    final int ppq = ((rawDivision & 0x8000) == 0 && rawDivision > 0)
+        ? rawDivision
+        : 480;
 
     int offset = 8 + headerLength;
     int bpm = 120;
@@ -60,7 +70,9 @@ class MidiScoreParser implements IScoreParserService {
 
     // 2. Procesar cada Track Chunk (MTrk)
     for (int t = 0; t < numTracks && offset + 8 <= bytes.length; t++) {
-      final trackMagic = String.fromCharCodes(bytes.sublist(offset, offset + 4));
+      final trackMagic = String.fromCharCodes(
+        bytes.sublist(offset, offset + 4),
+      );
       final trackLength = byteData.getUint32(offset + 4);
       offset += 8;
 
@@ -114,7 +126,8 @@ class MidiScoreParser implements IScoreParserService {
             if (name.isNotEmpty) trackTitle = name;
           } else if (metaType == 0x51 && metaBytes.length >= 3) {
             // Set Tempo
-            final microsecs = (metaBytes[0] << 16) | (metaBytes[1] << 8) | metaBytes[2];
+            final microsecs =
+                (metaBytes[0] << 16) | (metaBytes[1] << 8) | metaBytes[2];
             if (microsecs > 0) {
               bpm = (60000000 / microsecs).round().clamp(20, 300);
             }
@@ -160,35 +173,48 @@ class MidiScoreParser implements IScoreParserService {
           } else {
             final start = activeNotesStart.remove(pitch);
             if (start != null && absoluteTicks > start) {
-              rawNotes.add(_RawMidiNote(
-                pitch: pitch,
-                startTick: start,
-                durationTicks: absoluteTicks - start,
-                trackIndex: t,
-              ));
+              rawNotes.add(
+                _RawMidiNote(
+                  pitch: pitch,
+                  startTick: start,
+                  durationTicks: absoluteTicks - start,
+                  trackIndex: t,
+                ),
+              );
             }
           }
         } else if (eventType == 0xC0 || eventType == 0xD0) {
           // Program Change / Channel Pressure (1 byte dato)
           if (trackCursor < trackEnd) trackCursor++;
-        } else if (eventType == 0xA0 || eventType == 0xB0 || eventType == 0xE0) {
+        } else if (eventType == 0xA0 ||
+            eventType == 0xB0 ||
+            eventType == 0xE0) {
           // Aftertouch / Control Change / Pitch Bend (2 bytes dato)
           if (trackCursor + 1 < trackEnd) trackCursor += 2;
         }
       }
 
-      stemTracks.add(AudioTrack(
-        id: "midi_track_$t",
-        title: trackTitle,
-        instrumentIcon: t == 0 ? "music_note" : (t % 2 == 0 ? "piano" : "equalizer"),
-        volume: 0.85,
-      ));
+      stemTracks.add(
+        AudioTrack(
+          id: "midi_track_$t",
+          title: trackTitle,
+          instrumentIcon: t == 0
+              ? "music_note"
+              : (t % 2 == 0 ? "piano" : "equalizer"),
+          volume: 0.85,
+        ),
+      );
 
       offset = trackEnd;
     }
 
     // 3. Cuantizar notas y estructurar compases
-    final measures = _quantizeToMeasures(rawNotes, ppq, bpm, detectedTimeSignature);
+    final measures = _quantizeToMeasures(
+      rawNotes,
+      ppq,
+      bpm,
+      detectedTimeSignature,
+    );
 
     final score = HierarchicalScore(
       title: songTitle,
@@ -208,7 +234,12 @@ class MidiScoreParser implements IScoreParserService {
       tracks: stemTracks.isNotEmpty
           ? stemTracks
           : const [
-              AudioTrack(id: "main", title: "Pista MIDI", instrumentIcon: "music_note", volume: 0.9),
+              AudioTrack(
+                id: "main",
+                title: "Pista MIDI",
+                instrumentIcon: "music_note",
+                volume: 0.9,
+              ),
             ],
     );
 
@@ -237,15 +268,19 @@ class MidiScoreParser implements IScoreParserService {
     int bpm,
     TimeSignature timeSignature,
   ) {
-    final measureTicks = timeSignature.totalTicks > 0 ? timeSignature.totalTicks : 16;
+    final measureTicks = timeSignature.totalTicks > 0
+        ? timeSignature.totalTicks
+        : 16;
     if (rawNotes.isEmpty) {
       // Compas vacio por defecto
       return [
         MeasureEntity(
           index: 0,
           timeSignature: timeSignature,
-          notes: [HierarchicalNote.rest(startTick: 0, durationTicks: measureTicks)],
-        )
+          notes: [
+            HierarchicalNote.rest(startTick: 0, durationTicks: measureTicks),
+          ],
+        ),
       ];
     }
 
@@ -262,9 +297,11 @@ class MidiScoreParser implements IScoreParserService {
         ((safePpq * 4 * timeSignature.numerator) / timeSignature.denominator)
             .round()
             .clamp(1, 1 << 24);
-    final maxMidiTick =
-        rawNotes.map((n) => n.startTick + n.durationTicks).reduce((a, b) => a > b ? a : b);
-    final totalMeasuresCount = ((maxMidiTick / ticksPerMeasureMidi).ceil()).clamp(1, 4096);
+    final maxMidiTick = rawNotes
+        .map((n) => n.startTick + n.durationTicks)
+        .reduce((a, b) => a > b ? a : b);
+    final totalMeasuresCount = ((maxMidiTick / ticksPerMeasureMidi).ceil())
+        .clamp(1, 4096);
 
     final measures = <MeasureEntity>[];
 
@@ -275,10 +312,12 @@ class MidiScoreParser implements IScoreParserService {
       // Notas que inician dentro de este compas, agrupadas por startTick cuantizado
       final groupedByStartTick = <int, List<_RawMidiNote>>{};
       for (final raw in rawNotes) {
-        if (raw.startTick >= measureStartMidi && raw.startTick < measureEndMidi) {
+        if (raw.startTick >= measureStartMidi &&
+            raw.startTick < measureEndMidi) {
           final localMidiStart = raw.startTick - measureStartMidi;
-          final quantizedStartTick =
-              ((localMidiStart * 4) / safePpq).round().clamp(0, measureTicks - 1);
+          final quantizedStartTick = ((localMidiStart * 4) / safePpq)
+              .round()
+              .clamp(0, measureTicks - 1);
           groupedByStartTick.putIfAbsent(quantizedStartTick, () => []).add(raw);
         }
       }
@@ -290,10 +329,12 @@ class MidiScoreParser implements IScoreParserService {
       for (final groupStartTick in sortedTicks) {
         // Rellenar silencio previo o intermedio si hay hueco temporal sin notas activas
         if (groupStartTick > timelineCursor) {
-          measureNotes.add(HierarchicalNote.rest(
-            startTick: timelineCursor,
-            durationTicks: groupStartTick - timelineCursor,
-          ));
+          measureNotes.add(
+            HierarchicalNote.rest(
+              startTick: timelineCursor,
+              durationTicks: groupStartTick - timelineCursor,
+            ),
+          );
           timelineCursor = groupStartTick;
         }
 
@@ -302,16 +343,19 @@ class MidiScoreParser implements IScoreParserService {
 
         int maxGroupEndTick = groupStartTick;
         for (final raw in chordEvents) {
-          final duration = ((raw.durationTicks * 4) / safePpq)
-              .round()
-              .clamp(1, measureTicks - groupStartTick);
+          final duration = ((raw.durationTicks * 4) / safePpq).round().clamp(
+            1,
+            measureTicks - groupStartTick,
+          );
           final noteName = _midiPitchToNoteName(raw.pitch);
 
-          measureNotes.add(HierarchicalNote.note(
-            startTick: groupStartTick,
-            durationTicks: duration,
-            noteName: noteName,
-          ));
+          measureNotes.add(
+            HierarchicalNote.note(
+              startTick: groupStartTick,
+              durationTicks: duration,
+              noteName: noteName,
+            ),
+          );
 
           final noteEndTick = groupStartTick + duration;
           if (noteEndTick > maxGroupEndTick) {
@@ -326,28 +370,30 @@ class MidiScoreParser implements IScoreParserService {
 
       // Rellenar resto del compas con silencio si no completo measureTicks
       if (timelineCursor < measureTicks) {
-        measureNotes.add(HierarchicalNote.rest(
-          startTick: timelineCursor,
-          durationTicks: measureTicks - timelineCursor,
-        ));
+        measureNotes.add(
+          HierarchicalNote.rest(
+            startTick: timelineCursor,
+            durationTicks: measureTicks - timelineCursor,
+          ),
+        );
       }
 
-      measures.add(MeasureEntity(
-        index: m,
-        timeSignature: timeSignature,
-        notes: measureNotes,
-      ));
+      measures.add(
+        MeasureEntity(
+          index: m,
+          timeSignature: timeSignature,
+          notes: measureNotes,
+        ),
+      );
     }
 
     return measures;
   }
 
   static String _midiPitchToNoteName(int pitch) {
-    const noteNames = ["Do", "Do#", "Re", "Re#", "Mi", "Fa", "Fa#", "Sol", "Sol#", "La", "La#", "Si"];
-    final safePitch = pitch.clamp(0, 127);
-    final name = noteNames[safePitch % 12];
-    final octave = ((safePitch / 12).floor() - 1).clamp(0, 8);
-    return "$name$octave";
+    return PitchConverter.midiToSolfege(
+      pitch.clamp(SpelledPitch.minMidi, SpelledPitch.maxMidi),
+    );
   }
 }
 

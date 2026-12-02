@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import '../../../core/domain/theory/theory.dart';
 import '../../sheet_music/domain/score_tree.dart';
 import '../../song_library/domain/song_package_entity.dart';
 import '../../tuner/domain/note_entity.dart';
@@ -35,7 +36,10 @@ class _VocalSegment {
     double sum = 0.0;
     int count = 0;
     for (final s in samples) {
-      final f = (useCorrected && s.correctedPitchHz != null && s.correctedPitchHz! > 20.0)
+      final f =
+          (useCorrected &&
+              s.correctedPitchHz != null &&
+              s.correctedPitchHz! > 20.0)
           ? s.correctedPitchHz!
           : s.frequencyHz;
       if (f > 20.0) {
@@ -55,7 +59,8 @@ class _VocalSegment {
     return sum / samples.length;
   }
 
-  bool get hasAutoTuneData => samples.any((s) => s.isAutoTuned && s.correctedPitchHz != null);
+  bool get hasAutoTuneData =>
+      samples.any((s) => s.isAutoTuned && s.correctedPitchHz != null);
 }
 
 /// Motor de conversión de tomas vocales a partituras y edición de tono tipo Melodyne.
@@ -85,7 +90,10 @@ class VocalScoreConverter {
             index: 0,
             timeSignature: timeSignature,
             notes: [
-              HierarchicalNote.rest(startTick: 0, durationTicks: ticksPerMeasure),
+              HierarchicalNote.rest(
+                startTick: 0,
+                durationTicks: ticksPerMeasure,
+              ),
             ],
           ),
         ],
@@ -120,7 +128,10 @@ class VocalScoreConverter {
             index: 0,
             timeSignature: timeSignature,
             notes: [
-              HierarchicalNote.rest(startTick: 0, durationTicks: ticksPerMeasure),
+              HierarchicalNote.rest(
+                startTick: 0,
+                durationTicks: ticksPerMeasure,
+              ),
             ],
           ),
         ],
@@ -179,11 +190,13 @@ class VocalScoreConverter {
             remainingRestTicks -= chunkTicks;
           }
           if (currentTickInMeasure >= ticksPerMeasure) {
-            measures.add(MeasureEntity(
-              index: currentMeasureIndex,
-              timeSignature: timeSignature,
-              notes: List.unmodifiable(measureNotes),
-            ));
+            measures.add(
+              MeasureEntity(
+                index: currentMeasureIndex,
+                timeSignature: timeSignature,
+                notes: List.unmodifiable(measureNotes),
+              ),
+            );
             currentMeasureIndex++;
             currentTickInMeasure = 0;
             measureNotes = [];
@@ -200,13 +213,20 @@ class VocalScoreConverter {
         // Completar compas con silencio si quedan ticks
         final remaining = ticksPerMeasure - currentTickInMeasure;
         if (remaining > 0) {
-          measureNotes.add(HierarchicalNote.rest(startTick: currentTickInMeasure, durationTicks: remaining));
+          measureNotes.add(
+            HierarchicalNote.rest(
+              startTick: currentTickInMeasure,
+              durationTicks: remaining,
+            ),
+          );
         }
-        measures.add(MeasureEntity(
-          index: currentMeasureIndex,
-          timeSignature: timeSignature,
-          notes: List.unmodifiable(measureNotes),
-        ));
+        measures.add(
+          MeasureEntity(
+            index: currentMeasureIndex,
+            timeSignature: timeSignature,
+            notes: List.unmodifiable(measureNotes),
+          ),
+        );
         currentMeasureIndex++;
         currentTickInMeasure = 0;
         measureNotes = [];
@@ -222,11 +242,13 @@ class VocalScoreConverter {
 
       currentTickInMeasure += noteTicks;
       if (currentTickInMeasure >= ticksPerMeasure) {
-        measures.add(MeasureEntity(
-          index: currentMeasureIndex,
-          timeSignature: timeSignature,
-          notes: List.unmodifiable(measureNotes),
-        ));
+        measures.add(
+          MeasureEntity(
+            index: currentMeasureIndex,
+            timeSignature: timeSignature,
+            notes: List.unmodifiable(measureNotes),
+          ),
+        );
         currentMeasureIndex++;
         currentTickInMeasure = 0;
         measureNotes = [];
@@ -244,21 +266,32 @@ class VocalScoreConverter {
     if (measureNotes.isNotEmpty) {
       final remaining = ticksPerMeasure - currentTickInMeasure;
       if (remaining > 0) {
-        measureNotes.add(HierarchicalNote.rest(startTick: currentTickInMeasure, durationTicks: remaining));
+        measureNotes.add(
+          HierarchicalNote.rest(
+            startTick: currentTickInMeasure,
+            durationTicks: remaining,
+          ),
+        );
       }
-      measures.add(MeasureEntity(
-        index: currentMeasureIndex,
-        timeSignature: timeSignature,
-        notes: List.unmodifiable(measureNotes),
-      ));
+      measures.add(
+        MeasureEntity(
+          index: currentMeasureIndex,
+          timeSignature: timeSignature,
+          notes: List.unmodifiable(measureNotes),
+        ),
+      );
     }
 
     if (measures.isEmpty) {
-      measures.add(MeasureEntity(
-        index: 0,
-        timeSignature: timeSignature,
-        notes: [HierarchicalNote.rest(startTick: 0, durationTicks: ticksPerMeasure)],
-      ));
+      measures.add(
+        MeasureEntity(
+          index: 0,
+          timeSignature: timeSignature,
+          notes: [
+            HierarchicalNote.rest(startTick: 0, durationTicks: ticksPerMeasure),
+          ],
+        ),
+      );
     }
 
     final score = HierarchicalScore(
@@ -281,7 +314,9 @@ class VocalScoreConverter {
     return VocalScoreConversionResult(
       package: package,
       totalNotes: totalNotesCount,
-      averageCentsError: totalNotesCount > 0 ? (totalCentsSum / totalNotesCount) : 0.0,
+      averageCentsError: totalNotesCount > 0
+          ? (totalCentsSum / totalNotesCount)
+          : 0.0,
       autoTunedNotesCount: autoTunedNotes,
     );
   }
@@ -293,9 +328,9 @@ class VocalScoreConverter {
     required VocalScaleType scaleType,
   }) {
     final scaleIntervals = scaleType.intervals;
-    final inScalePitches = scaleIntervals.map((i) => (rootKey + i) % 12).toSet();
-
-    final notes = const ["Do", "Do#", "Re", "Re#", "Mi", "Fa", "Fa#", "Sol", "Sol#", "La", "La#", "Si"];
+    final inScalePitches = scaleIntervals
+        .map((i) => (rootKey + i) % 12)
+        .toSet();
 
     final updatedMeasures = <MeasureEntity>[];
 
@@ -337,12 +372,15 @@ class VocalScoreConverter {
 
         // Calcular nuevo número MIDI preservando la octava
         final semitoneDelta = (targetPitchClass - currentPitchClass);
-        final normalizedDelta = semitoneDelta > 6 ? semitoneDelta - 12 : (semitoneDelta < -6 ? semitoneDelta + 12 : semitoneDelta);
-        final newMidi = entity.midiNumber + normalizedDelta;
+        final normalizedDelta = semitoneDelta > 6
+            ? semitoneDelta - 12
+            : (semitoneDelta < -6 ? semitoneDelta + 12 : semitoneDelta);
+        final newMidi = (entity.midiNumber + normalizedDelta).clamp(
+          SpelledPitch.minMidi,
+          SpelledPitch.maxMidi,
+        );
 
-        final newNoteName = notes[newMidi % 12];
-        final newOctave = (newMidi / 12).floor() - 1;
-        final newFullNoteName = '$newNoteName$newOctave';
+        final newFullNoteName = PitchConverter.midiToSolfege(newMidi);
 
         updatedNotes.add(
           HierarchicalNote.note(
@@ -382,7 +420,10 @@ class VocalScoreConverter {
     for (final sample in samples) {
       if (sample.isSilent || sample.frequencyHz <= 20.0) {
         if (currentGroup.isNotEmpty) {
-          final duration = math.max(currentGroup.length * 20, currentGroup.last.timeMs - currentGroup.first.timeMs);
+          final duration = math.max(
+            currentGroup.length * 20,
+            currentGroup.last.timeMs - currentGroup.first.timeMs,
+          );
           if (duration >= 50) {
             segments.add(_VocalSegment(List.unmodifiable(currentGroup)));
           }
@@ -401,12 +442,16 @@ class VocalScoreConverter {
         lastTimeMs = t;
       } else {
         // Calcular salto de semitonos entre muestras
-        final semitonesDiff = (12.0 * math.log(f / lastFreq).abs() / math.log(2.0));
+        final semitonesDiff =
+            (12.0 * math.log(f / lastFreq).abs() / math.log(2.0));
         final timeGapMs = lastTimeMs != null ? (t - lastTimeMs) : 0;
 
         // Salto de tono significativo (> 0.8 semitonos) o corte de tiempo (> 120ms) marca un nuevo onset
         if (semitonesDiff >= 0.8 || timeGapMs > 120) {
-          final duration = math.max(currentGroup.length * 20, currentGroup.last.timeMs - currentGroup.first.timeMs);
+          final duration = math.max(
+            currentGroup.length * 20,
+            currentGroup.last.timeMs - currentGroup.first.timeMs,
+          );
           if (duration >= 50) {
             segments.add(_VocalSegment(List.unmodifiable(currentGroup)));
           }
@@ -420,7 +465,10 @@ class VocalScoreConverter {
     }
 
     if (currentGroup.isNotEmpty) {
-      final duration = math.max(currentGroup.length * 20, currentGroup.last.timeMs - currentGroup.first.timeMs);
+      final duration = math.max(
+        currentGroup.length * 20,
+        currentGroup.last.timeMs - currentGroup.first.timeMs,
+      );
       if (duration >= 50) {
         segments.add(_VocalSegment(List.unmodifiable(currentGroup)));
       }

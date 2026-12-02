@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:typed_data';
+import '../../../core/domain/theory/theory.dart';
 import '../../sheet_music/domain/score_tree.dart';
 import '../../song_library/domain/song_package_entity.dart';
 
@@ -42,10 +43,12 @@ class CanonicalPdfExporter {
   }) {
     final measures = score.measures;
     final totalMeasures = measures.isNotEmpty ? measures.length : 1;
-    final totalSystems = (totalMeasures + measuresPerSystem - 1) ~/ measuresPerSystem;
+    final totalSystems =
+        (totalMeasures + measuresPerSystem - 1) ~/ measuresPerSystem;
 
     // Calcular capacidad por página
-    final usableHeight = pageHeight - marginTop - marginBottom - 70.0; // Espacio tras encabezado
+    final usableHeight =
+        pageHeight - marginTop - marginBottom - 70.0; // Espacio tras encabezado
     final systemStep = staffHeight + systemGap; // 97.0 pt
     final systemsPerPage = (usableHeight / systemStep).floor().clamp(1, 6);
 
@@ -59,7 +62,12 @@ class CanonicalPdfExporter {
 
       // 1. Encabezado de página
       if (isFirstPage) {
-        _renderPageHeader(pageBuffer, title: title, composer: composer, bpm: score.baseBpm);
+        _renderPageHeader(
+          pageBuffer,
+          title: title,
+          composer: composer,
+          bpm: score.baseBpm,
+        );
       }
 
       final startSystemIndex = p * systemsPerPage;
@@ -67,11 +75,14 @@ class CanonicalPdfExporter {
           ? (p + 1) * systemsPerPage
           : totalSystems;
 
-      double systemTopY = isFirstPage ? (pageHeight - marginTop - 85.0) : (pageHeight - marginTop - 30.0);
+      double systemTopY = isFirstPage
+          ? (pageHeight - marginTop - 85.0)
+          : (pageHeight - marginTop - 30.0);
 
       for (int s = startSystemIndex; s < endSystemIndex; s++) {
         final startMeasureIdx = s * measuresPerSystem;
-        final endMeasureIdx = (startMeasureIdx + measuresPerSystem < totalMeasures)
+        final endMeasureIdx =
+            (startMeasureIdx + measuresPerSystem < totalMeasures)
             ? startMeasureIdx + measuresPerSystem
             : totalMeasures;
 
@@ -122,7 +133,9 @@ class CanonicalPdfExporter {
     // Compositor / Autor alineado a la derecha
     buf.writeln('BT');
     buf.writeln('/F2 10 Tf');
-    buf.writeln('1 0 0 1 ${pageWidth - marginRight - 140.0} ${pageHeight - marginTop - 38.0} Tm');
+    buf.writeln(
+      '1 0 0 1 ${pageWidth - marginRight - 140.0} ${pageHeight - marginTop - 38.0} Tm',
+    );
     buf.writeln('($cleanComposer) Tj');
     buf.writeln('ET');
 
@@ -161,8 +174,15 @@ class CanonicalPdfExporter {
     buf.writeln('$marginLeft $staffBottomY m $marginLeft $systemTopY l S');
 
     // 3. Clave estilizada SMuFL (Clave de Fa si el sistema está en registro grave, o Clave de Sol)
-    final isBassClef = measures.isNotEmpty &&
-        measures.any((m) => m.notes.any((n) => !n.isRest && (n.noteName.contains('2') || n.noteName.contains('1'))));
+    final isBassClef =
+        measures.isNotEmpty &&
+        measures.any(
+          (m) => m.notes.any(
+            (n) =>
+                !n.isRest &&
+                (n.noteName.contains('2') || n.noteName.contains('1')),
+          ),
+        );
     if (isBassClef) {
       _renderBassClef(buf, x: marginLeft + 8.0, bottomY: staffBottomY);
     } else {
@@ -172,7 +192,9 @@ class CanonicalPdfExporter {
     double currentX = marginLeft + 35.0;
 
     // 3.5. Armadura de clave (keySignatureFifths) en cada sistema
-    final keyFifths = measures.isNotEmpty ? measures.first.keySignatureFifths.clamp(-7, 7) : 0;
+    final keyFifths = measures.isNotEmpty
+        ? measures.first.keySignatureFifths.clamp(-7, 7)
+        : 0;
     if (keyFifths != 0) {
       currentX = _renderKeySignature(
         buf,
@@ -185,13 +207,22 @@ class CanonicalPdfExporter {
 
     // 4. Métrica de Compás real en el primer sistema
     if (isFirstSystem) {
-      final ts = measures.isNotEmpty ? measures.first.timeSignature : TimeSignature.commonTime44;
-      _renderTimeSignature(buf, x: currentX, bottomY: staffBottomY, timeSignature: ts);
+      final ts = measures.isNotEmpty
+          ? measures.first.timeSignature
+          : TimeSignature.commonTime44;
+      _renderTimeSignature(
+        buf,
+        x: currentX,
+        bottomY: staffBottomY,
+        timeSignature: ts,
+      );
       currentX += 28.0;
     }
 
     final remainingWidth = (marginLeft + systemWidth) - currentX;
-    final measureCount = measures.isNotEmpty ? measures.length : measuresPerSystem;
+    final measureCount = measures.isNotEmpty
+        ? measures.length
+        : measuresPerSystem;
     final measureWidth = remainingWidth / measureCount;
 
     // 5. Renderizar compases del sistema
@@ -205,7 +236,11 @@ class CanonicalPdfExporter {
 
       if (notes.isEmpty) {
         // Silencio de redonda por defecto en compás vacío
-        _renderWholeRest(buf, x: measureX + (measureWidth / 2), bottomY: staffBottomY);
+        _renderWholeRest(
+          buf,
+          x: measureX + (measureWidth / 2),
+          bottomY: staffBottomY,
+        );
       } else {
         _renderMeasureNotes(
           buf,
@@ -223,31 +258,53 @@ class CanonicalPdfExporter {
       if (isFinalBar) {
         // Doble barra final (fina + gruesa)
         buf.writeln('0.8 w');
-        buf.writeln('${measureEndX - 4.0} $staffBottomY m ${measureEndX - 4.0} $systemTopY l S');
+        buf.writeln(
+          '${measureEndX - 4.0} $staffBottomY m ${measureEndX - 4.0} $systemTopY l S',
+        );
         buf.writeln('3.0 w');
-        buf.writeln('$measureEndX $staffBottomY m $measureEndX $systemTopY l S');
+        buf.writeln(
+          '$measureEndX $staffBottomY m $measureEndX $systemTopY l S',
+        );
       } else {
         // Barra simple de compás
         buf.writeln('0.8 w');
-        buf.writeln('$measureEndX $staffBottomY m $measureEndX $systemTopY l S');
+        buf.writeln(
+          '$measureEndX $staffBottomY m $measureEndX $systemTopY l S',
+        );
       }
     }
   }
 
   /// Renderiza un glifo vectorial estilizado SMuFL para la Clave de Sol sobre la segunda línea (Sol4).
-  void _renderTrebleClef(StringBuffer buf, {required double x, required double bottomY}) {
+  void _renderTrebleClef(
+    StringBuffer buf, {
+    required double x,
+    required double bottomY,
+  }) {
     buf.writeln('1.1 w');
     final gLineY = bottomY + staffSpace; // Línea 2
     final topY = bottomY + staffHeight + 10.0;
     final botY = bottomY - 6.0;
 
     buf.writeln('$x $botY m');
-    buf.writeln('${x - 4.0} ${botY + 2.0} ${x - 3.0} ${botY + 6.0} ${x + 1.0} ${botY + 6.0} c');
-    buf.writeln('${x + 3.0} ${botY + 6.0} ${x + 3.0} ${botY + 12.0} $x ${gLineY - 4.0} c');
-    buf.writeln('${x - 7.0} $gLineY ${x - 6.0} ${gLineY + 9.0} $x ${gLineY + 9.0} c');
-    buf.writeln('${x + 6.0} ${gLineY + 9.0} ${x + 7.0} $gLineY $x ${gLineY - 2.0} c');
-    buf.writeln('${x - 3.5} ${gLineY - 2.0} ${x - 2.5} ${gLineY + 4.0} $x ${gLineY + 4.0} c');
-    buf.writeln('${x + 3.0} ${gLineY + 12.0} ${x - 2.0} ${topY - 6.0} $x $topY c');
+    buf.writeln(
+      '${x - 4.0} ${botY + 2.0} ${x - 3.0} ${botY + 6.0} ${x + 1.0} ${botY + 6.0} c',
+    );
+    buf.writeln(
+      '${x + 3.0} ${botY + 6.0} ${x + 3.0} ${botY + 12.0} $x ${gLineY - 4.0} c',
+    );
+    buf.writeln(
+      '${x - 7.0} $gLineY ${x - 6.0} ${gLineY + 9.0} $x ${gLineY + 9.0} c',
+    );
+    buf.writeln(
+      '${x + 6.0} ${gLineY + 9.0} ${x + 7.0} $gLineY $x ${gLineY - 2.0} c',
+    );
+    buf.writeln(
+      '${x - 3.5} ${gLineY - 2.0} ${x - 2.5} ${gLineY + 4.0} $x ${gLineY + 4.0} c',
+    );
+    buf.writeln(
+      '${x + 3.0} ${gLineY + 12.0} ${x - 2.0} ${topY - 6.0} $x $topY c',
+    );
     buf.writeln('${x + 2.0} $topY ${x + 3.5} ${topY - 4.0} $x ${topY - 8.0} c');
     buf.writeln('$x $botY l S');
 
@@ -267,12 +324,20 @@ class CanonicalPdfExporter {
   }
 
   /// Renderiza un glifo vectorial estilizado SMuFL para la Clave de Fa sobre la cuarta línea (Fa3).
-  void _renderBassClef(StringBuffer buf, {required double x, required double bottomY}) {
+  void _renderBassClef(
+    StringBuffer buf, {
+    required double x,
+    required double bottomY,
+  }) {
     final fLineY = bottomY + (staffSpace * 3.0); // Línea 4
     buf.writeln('1.4 w');
     buf.writeln('$x $fLineY m');
-    buf.writeln('${x + 2.0} ${fLineY + 7.0} ${x + 11.0} ${fLineY + 5.0} ${x + 11.0} $fLineY c');
-    buf.writeln('${x + 11.0} ${fLineY - 7.0} ${x + 4.0} ${fLineY - 12.0} ${x - 2.0} ${fLineY - 16.0} c S');
+    buf.writeln(
+      '${x + 2.0} ${fLineY + 7.0} ${x + 11.0} ${fLineY + 5.0} ${x + 11.0} $fLineY c',
+    );
+    buf.writeln(
+      '${x + 11.0} ${fLineY - 7.0} ${x + 4.0} ${fLineY - 12.0} ${x - 2.0} ${fLineY - 16.0} c S',
+    );
 
     // Punto principal sobre línea 4
     _writeFilledRectPath(buf, x - 2.0, fLineY - 2.0, 4.0, 4.0);
@@ -283,7 +348,12 @@ class CanonicalPdfExporter {
   }
 
   /// Dibuja una alteracion musical (#, b o n) antes de la cabeza de nota en PDF.
-  void _renderAccidental(StringBuffer buf, {required String accidental, required double x, required double y}) {
+  void _renderAccidental(
+    StringBuffer buf, {
+    required String accidental,
+    required double x,
+    required double y,
+  }) {
     buf.writeln('0.9 w');
     if (accidental == '#' || accidental == '♯') {
       buf.writeln('${x - 2.0} ${y - 8.0} m ${x - 2.0} ${y + 8.0} l S');
@@ -293,7 +363,9 @@ class CanonicalPdfExporter {
       buf.writeln('${x - 4.0} ${y + 3.0} m ${x + 4.0} ${y + 6.0} l S');
     } else if (accidental == 'b' || accidental == '♭' || accidental == 'B') {
       buf.writeln('${x - 2.0} ${y - 4.0} m ${x - 2.0} ${y + 10.0} l S');
-      buf.writeln('${x - 2.0} ${y - 4.0} m ${x + 2.5} ${y - 3.0} ${x + 2.5} ${y + 3.0} ${x - 2.0} ${y + 2.0} c f');
+      buf.writeln(
+        '${x - 2.0} ${y - 4.0} m ${x + 2.5} ${y - 3.0} ${x + 2.5} ${y + 3.0} ${x - 2.0} ${y + 2.0} c f',
+      );
     } else if (accidental == 'n' || accidental == '♮' || accidental == 'N') {
       buf.writeln('${x - 2.0} ${y - 8.0} m ${x - 2.0} ${y + 5.0} l S');
       buf.writeln('${x + 2.0} ${y - 5.0} m ${x + 2.0} ${y + 8.0} l S');
@@ -309,8 +381,12 @@ class CanonicalPdfExporter {
     if (rawName.contains('♭')) return 'b';
     if (rawName.contains('♮')) return 'n';
     final upper = rawName.toUpperCase().trim();
-    if (upper.startsWith('DO') || upper.startsWith('RE') || upper.startsWith('MI') ||
-        upper.startsWith('FA') || upper.startsWith('SOL') || upper.startsWith('LA') ||
+    if (upper.startsWith('DO') ||
+        upper.startsWith('RE') ||
+        upper.startsWith('MI') ||
+        upper.startsWith('FA') ||
+        upper.startsWith('SOL') ||
+        upper.startsWith('LA') ||
         upper.startsWith('SI')) {
       if (upper.contains('#')) return '#';
       if (upper.contains('B')) return 'b';
@@ -402,7 +478,9 @@ class CanonicalPdfExporter {
     bool isBassClef = false,
   }) {
     final safeTotalTicks = totalTicks > 0 ? totalTicks : 16;
-    final usableWidth = measureWidth > 12.0 ? measureWidth - 12.0 : measureWidth;
+    final usableWidth = measureWidth > 12.0
+        ? measureWidth - 12.0
+        : measureWidth;
 
     for (final note in notes) {
       final tickRatio = (note.startTick / safeTotalTicks).clamp(0.0, 0.95);
@@ -420,20 +498,34 @@ class CanonicalPdfExporter {
         continue;
       }
 
-      final diatonicOffset = _diatonicStepsFromLine1(note.noteName, isBassClef: isBassClef);
+      final diatonicOffset = _diatonicStepsFromLine1(
+        note.noteName,
+        isBassClef: isBassClef,
+      );
       final noteCenterY = bottomY + (diatonicOffset * (staffSpace / 2.0));
 
       // 1. Alteracion musical tonal (#, b, n)
       final accidental = _extractAccidental(note.noteName);
       if (accidental != null) {
-        _renderAccidental(buf, accidental: accidental, x: noteX - 8.0, y: noteCenterY);
+        _renderAccidental(
+          buf,
+          accidental: accidental,
+          x: noteX - 8.0,
+          y: noteCenterY,
+        );
       }
 
       // 2. Líneas adicionales (Ledger lines)
-      _renderLedgerLines(buf, diatonicOffset: diatonicOffset, noteX: noteX, bottomY: bottomY);
+      _renderLedgerLines(
+        buf,
+        diatonicOffset: diatonicOffset,
+        noteX: noteX,
+        bottomY: bottomY,
+      );
 
       // 3. Cabeza de la nota (Notehead)
-      final isHollow = (note.durationTicks >= 8); // Blanca (8 ticks) o Redonda (16 ticks)
+      final isHollow =
+          (note.durationTicks >= 8); // Blanca (8 ticks) o Redonda (16 ticks)
       _renderNotehead(buf, x: noteX, y: noteCenterY, isHollow: isHollow);
 
       // 3.5. Puntillo de aumentación (ticks 3, 6, 12, 24)
@@ -448,7 +540,8 @@ class CanonicalPdfExporter {
       // 4. Plica (Stem) y Banderas (Flags)
       if (note.durationTicks < 16) {
         // Redonda no lleva plica
-        final isStemUp = (diatonicOffset < 4); // Notas por debajo de la línea 3 (Si4)
+        final isStemUp =
+            (diatonicOffset < 4); // Notas por debajo de la línea 3 (Si4)
         _renderStemAndFlags(
           buf,
           noteX: noteX,
@@ -461,7 +554,12 @@ class CanonicalPdfExporter {
   }
 
   /// Dibuja la cabeza de nota mediante primitivas vectoriales (óvalo inclinado).
-  void _renderNotehead(StringBuffer buf, {required double x, required double y, required bool isHollow}) {
+  void _renderNotehead(
+    StringBuffer buf, {
+    required double x,
+    required double y,
+    required bool isHollow,
+  }) {
     final rx = 4.8;
     final ry = 3.4;
 
@@ -499,10 +597,14 @@ class CanonicalPdfExporter {
       // Bandera para corchea (2 ticks) o semicorchea (1 tick)
       if (durationTicks <= 2) {
         buf.writeln('0.8 w');
-        buf.writeln('$stemX $stemTopY m ${stemX + 7.0} ${stemTopY - 8.0} l ${stemX + 1.0} ${stemTopY - 14.0} l S');
+        buf.writeln(
+          '$stemX $stemTopY m ${stemX + 7.0} ${stemTopY - 8.0} l ${stemX + 1.0} ${stemTopY - 14.0} l S',
+        );
       }
       if (durationTicks <= 1) {
-        buf.writeln('$stemX ${stemTopY - 5.0} m ${stemX + 7.0} ${stemTopY - 13.0} l ${stemX + 1.0} ${stemTopY - 19.0} l S');
+        buf.writeln(
+          '$stemX ${stemTopY - 5.0} m ${stemX + 7.0} ${stemTopY - 13.0} l ${stemX + 1.0} ${stemTopY - 19.0} l S',
+        );
       }
     } else {
       final stemX = noteX - 4.5;
@@ -511,10 +613,14 @@ class CanonicalPdfExporter {
 
       if (durationTicks <= 2) {
         buf.writeln('0.8 w');
-        buf.writeln('$stemX $stemBottomY m ${stemX + 7.0} ${stemBottomY + 8.0} l ${stemX + 1.0} ${stemBottomY + 14.0} l S');
+        buf.writeln(
+          '$stemX $stemBottomY m ${stemX + 7.0} ${stemBottomY + 8.0} l ${stemX + 1.0} ${stemBottomY + 14.0} l S',
+        );
       }
       if (durationTicks <= 1) {
-        buf.writeln('$stemX ${stemBottomY + 5.0} m ${stemX + 7.0} ${stemBottomY + 13.0} l ${stemX + 1.0} ${stemBottomY + 19.0} l S');
+        buf.writeln(
+          '$stemX ${stemBottomY + 5.0} m ${stemX + 7.0} ${stemBottomY + 13.0} l ${stemX + 1.0} ${stemBottomY + 19.0} l S',
+        );
       }
     }
   }
@@ -544,7 +650,12 @@ class CanonicalPdfExporter {
   }
 
   /// Dibuja silencios vectoriales proporcionales.
-  void _renderRest(StringBuffer buf, {required int ticks, required double x, required double bottomY}) {
+  void _renderRest(
+    StringBuffer buf, {
+    required int ticks,
+    required double x,
+    required double bottomY,
+  }) {
     if (ticks >= 16) {
       _renderWholeRest(buf, x: x, bottomY: bottomY);
     } else if (ticks >= 8) {
@@ -559,26 +670,44 @@ class CanonicalPdfExporter {
   }
 
   /// Silencio de Redonda (colgado bajo la línea 4).
-  void _renderWholeRest(StringBuffer buf, {required double x, required double bottomY}) {
+  void _renderWholeRest(
+    StringBuffer buf, {
+    required double x,
+    required double bottomY,
+  }) {
     final y = bottomY + (staffSpace * 3.0) - 3.5;
     _writeFilledRectPath(buf, x - 5.0, y, 10.0, 3.5);
   }
 
   /// Silencio de Blanca (apoyado sobre la línea 3).
-  void _renderHalfRest(StringBuffer buf, {required double x, required double bottomY}) {
+  void _renderHalfRest(
+    StringBuffer buf, {
+    required double x,
+    required double bottomY,
+  }) {
     final y = bottomY + (staffSpace * 2.0);
     _writeFilledRectPath(buf, x - 5.0, y, 10.0, 3.5);
   }
 
   /// Silencio de Negra en zigzag vertical estilizado.
-  void _renderQuarterRest(StringBuffer buf, {required double x, required double bottomY}) {
+  void _renderQuarterRest(
+    StringBuffer buf, {
+    required double x,
+    required double bottomY,
+  }) {
     final midY = bottomY + (staffSpace * 2.0);
     buf.writeln('1.2 w');
-    buf.writeln('${x - 2.0} ${midY + 10.0} m ${x + 3.0} ${midY + 4.0} l ${x - 3.0} $midY l ${x + 2.0} ${midY - 6.0} l ${x - 1.0} ${midY - 10.0} l S');
+    buf.writeln(
+      '${x - 2.0} ${midY + 10.0} m ${x + 3.0} ${midY + 4.0} l ${x - 3.0} $midY l ${x + 2.0} ${midY - 6.0} l ${x - 1.0} ${midY - 10.0} l S',
+    );
   }
 
   /// Silencio de Corchea (gota y plica oblicua).
-  void _renderEighthRest(StringBuffer buf, {required double x, required double bottomY}) {
+  void _renderEighthRest(
+    StringBuffer buf, {
+    required double x,
+    required double bottomY,
+  }) {
     final y = bottomY + (staffSpace * 2.0);
     buf.writeln('1.0 w');
     buf.writeln('${x + 2.0} ${y + 7.0} m ${x - 3.0} ${y - 7.0} l S');
@@ -586,7 +715,11 @@ class CanonicalPdfExporter {
   }
 
   /// Silencio de Semicorchea (dos gotas y plica oblicua).
-  void _renderSixteenthRest(StringBuffer buf, {required double x, required double bottomY}) {
+  void _renderSixteenthRest(
+    StringBuffer buf, {
+    required double x,
+    required double bottomY,
+  }) {
     final y = bottomY + (staffSpace * 2.0);
     buf.writeln('1.0 w');
     buf.writeln('${x + 2.0} ${y + 10.0} m ${x - 4.0} ${y - 8.0} l S');
@@ -595,7 +728,11 @@ class CanonicalPdfExporter {
   }
 
   /// Pie de página con numeración y marca de agua de software libre.
-  void _renderPageFooter(StringBuffer buf, {required int pageNumber, required int totalPages}) {
+  void _renderPageFooter(
+    StringBuffer buf, {
+    required int pageNumber,
+    required int totalPages,
+  }) {
     buf.writeln('BT');
     buf.writeln('/F2 9 Tf');
     buf.writeln('1 0 0 1 ${pageWidth / 2 - 40.0} $marginBottom Tm');
@@ -607,56 +744,14 @@ class CanonicalPdfExporter {
   /// - Clave de Sol (`isBassClef == false`): referencia Mi4 (`E4`, paso absoluto `30`).
   /// - Clave de Fa (`isBassClef == true`): referencia Sol2 (`G2`, paso absoluto `18`).
   int _diatonicStepsFromLine1(String rawName, {bool isBassClef = false}) {
-    String name = rawName.trim().toUpperCase();
-    if (name.isEmpty) return 0;
-
-    // Normalizar solfeo a clave anglosajona
-    const solfegePrefixes = {
-      'DO': 'C',
-      'RE': 'D',
-      'MI': 'E',
-      'FA': 'F',
-      'SOL': 'G',
-      'LA': 'A',
-      'SI': 'B',
-    };
-
-    String letter = isBassClef ? 'G' : 'E';
-    bool matchedSolfege = false;
-    for (final entry in solfegePrefixes.entries) {
-      if (name.startsWith(entry.key)) {
-        letter = entry.value;
-        name = name.substring(entry.key.length);
-        matchedSolfege = true;
-        break;
-      }
-    }
-    if (!matchedSolfege && name.startsWith(RegExp(r'[A-G]'))) {
-      letter = name[0];
-      name = name.substring(1);
-    }
-
-    // Extraer octava
-    final matchOctave = RegExp(r'\d+').firstMatch(name);
-    final octave = (matchOctave != null) ? int.parse(matchOctave.group(0)!) : (isBassClef ? 2 : 4);
-
-    const diatonicStepMap = {
-      'C': 0,
-      'D': 1,
-      'E': 2,
-      'F': 3,
-      'G': 4,
-      'A': 5,
-      'B': 6,
-    };
-
-    final stepInOctave = diatonicStepMap[letter] ?? (isBassClef ? 4 : 2);
-    // Clave de Sol: Mi4 (E4) es referencia 0 (Línea 1) -> 4 * 7 + 2 = 30
-    // Clave de Fa: Sol2 (G2) es referencia 0 (Línea 1) -> 2 * 7 + 4 = 18
-    final noteAbsStep = (octave * 7) + stepInOctave;
-    final refAbsStep = isBassClef ? 18 : 30;
-
-    return noteAbsStep - refAbsStep;
+    if (rawName.trim().isEmpty) return 0;
+    final parsed = PitchConverter.tryParse(
+      rawName,
+      defaultOctave: isBassClef ? 2 : 4,
+    );
+    final int refAbsStep = isBassClef ? 18 : 30;
+    if (parsed == null) return 0;
+    return parsed.diatonicStep - refAbsStep;
   }
 
   /// Sanitiza cadenas de texto para literales seguros de cadenas en sintaxis PDF (...)
@@ -684,7 +779,10 @@ class CanonicalPdfExporter {
     objects.add('<<\n  /Type /Catalog\n  /Pages 2 0 R\n>>');
 
     // Objeto 2: Pages Dict (Kids) - Las páginas inician en el objeto 4 (4, 6, 8...)
-    final kids = List.generate(pageCount, (i) => '${4 + (i * 2)} 0 R').join(' ');
+    final kids = List.generate(
+      pageCount,
+      (i) => '${4 + (i * 2)} 0 R',
+    ).join(' ');
     objects.add('<<\n  /Type /Pages\n  /Kids [$kids]\n  /Count $pageCount\n>>');
 
     // Objeto 3: Info Dictionary (dentro de los primeros 1024 bytes)

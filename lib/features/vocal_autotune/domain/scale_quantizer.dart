@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import '../../../core/domain/theory/theory.dart';
 import 'autotune_config_entity.dart';
 
 /// Resultado de la cuantización de afinación y cálculo de pitch-shifting.
@@ -7,7 +8,8 @@ class ScaleQuantizationResult {
   final double targetFrequencyHz;
   final String targetNoteName;
   final double pitchShiftRatio; // alpha = target / detected
-  final double centsDeviation; // Desviación en cents con respecto a la nota objetivo
+  final double
+  centsDeviation; // Desviación en cents con respecto a la nota objetivo
   final bool isVoiced;
   final bool isNoteInScale;
 
@@ -34,19 +36,21 @@ class ScaleQuantizationResult {
   }
 
   Map<String, dynamic> toJson() => {
-        'detectedFrequencyHz': detectedFrequencyHz,
-        'targetFrequencyHz': targetFrequencyHz,
-        'targetNoteName': targetNoteName,
-        'pitchShiftRatio': pitchShiftRatio,
-        'centsDeviation': centsDeviation,
-        'isVoiced': isVoiced,
-        'isNoteInScale': isNoteInScale,
-      };
+    'detectedFrequencyHz': detectedFrequencyHz,
+    'targetFrequencyHz': targetFrequencyHz,
+    'targetNoteName': targetNoteName,
+    'pitchShiftRatio': pitchShiftRatio,
+    'centsDeviation': centsDeviation,
+    'isVoiced': isVoiced,
+    'isNoteInScale': isNoteInScale,
+  };
 
   factory ScaleQuantizationResult.fromJson(Map<String, dynamic> json) =>
       ScaleQuantizationResult(
-        detectedFrequencyHz: (json['detectedFrequencyHz'] as num?)?.toDouble() ?? 0.0,
-        targetFrequencyHz: (json['targetFrequencyHz'] as num?)?.toDouble() ?? 0.0,
+        detectedFrequencyHz:
+            (json['detectedFrequencyHz'] as num?)?.toDouble() ?? 0.0,
+        targetFrequencyHz:
+            (json['targetFrequencyHz'] as num?)?.toDouble() ?? 0.0,
         targetNoteName: json['targetNoteName'] as String? ?? '--',
         pitchShiftRatio: (json['pitchShiftRatio'] as num?)?.toDouble() ?? 1.0,
         centsDeviation: (json['centsDeviation'] as num?)?.toDouble() ?? 0.0,
@@ -81,7 +85,10 @@ class ScaleQuantizer {
     final a4 = config.a4Reference > 20.0 ? config.a4Reference : 440.0;
 
     // Conversión a escala continua fraccional de MIDI (69 = A4)
-    final double continuousMidi = 69.0 + 12.0 * (math.log(detectedPitchHz / a4) / math.ln2);
+    final double continuousMidi = PitchConverter.frequencyToContinuousMidi(
+      detectedPitchHz,
+      a4: a4,
+    );
     final int roundedMidi = continuousMidi.round();
     final int detectedPitchClass = (roundedMidi % 12 + 12) % 12;
 
@@ -94,16 +101,20 @@ class ScaleQuantizer {
     );
 
     // Calcular frecuencia objetivo exacta
-    final double targetHz = a4 * math.pow(2.0, (targetMidi - 69.0) / 12.0);
+    final double targetHz = PitchConverter.midiToFrequency(targetMidi, a4: a4);
 
     // Desviación en cents hacia la nota cuantizada
-    final double centsDiff = 1200.0 * (math.log(detectedPitchHz / targetHz) / math.ln2);
+    final double centsDiff = PitchConverter.centsBetween(
+      detectedPitchHz,
+      targetHz,
+    );
 
     // Ratio instantáneo de modificación tonal
     final double rawRatio = targetHz / detectedPitchHz;
 
     // Ponderar por el grado de corrección deseado (0.0 a 1.0)
-    final double targetRatio = 1.0 + (rawRatio - 1.0) * config.correctionAmount.clamp(0.0, 1.0);
+    final double targetRatio =
+        1.0 + (rawRatio - 1.0) * config.correctionAmount.clamp(0.0, 1.0);
 
     // Aplicar filtro de inercia unipolar según retuneSpeedMs
     final double smoothedRatio;
@@ -113,8 +124,12 @@ class ScaleQuantizer {
     } else {
       final double tau = config.retuneSpeedMs / 1000.0;
       final double effectiveDelta = deltaSeconds.clamp(0.001, 0.2);
-      final double alphaCoeff = (1.0 - math.exp(-effectiveDelta / tau)).clamp(0.01, 1.0);
-      smoothedRatio = _lastSmoothedRatio + alphaCoeff * (targetRatio - _lastSmoothedRatio);
+      final double alphaCoeff = (1.0 - math.exp(-effectiveDelta / tau)).clamp(
+        0.01,
+        1.0,
+      );
+      smoothedRatio =
+          _lastSmoothedRatio + alphaCoeff * (targetRatio - _lastSmoothedRatio);
     }
     _lastSmoothedRatio = smoothedRatio;
 
