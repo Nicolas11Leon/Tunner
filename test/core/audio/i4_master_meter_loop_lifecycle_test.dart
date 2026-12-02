@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:math' as math;
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tunner/core/audio/domain/i_studio_master_capture_service.dart';
@@ -50,8 +49,6 @@ class _SlowStopCaptureService implements IStudioMasterCaptureService {
 
 List<double> _loud() => List<double>.filled(512, 0.5);
 List<double> _silent() => List<double>.filled(512, 0.0);
-
-double _db(double linear) => 20.0 * (math.log(linear) / math.ln10);
 
 void main() {
   group('I4 (#403): ciclo de vida del bucle del vumetro maestro', () {
