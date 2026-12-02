@@ -24,6 +24,7 @@ extern "C" {
 #define TUNNER_ENGINE_MAX_BLOCK_FRAMES 4096
 #define TUNNER_ENGINE_CMD_QUEUE_CAPACITY 1024
 #define TUNNER_ENGINE_PCM_RING_FRAMES 8192
+#define TUNNER_ENGINE_MASTER_RING_FRAMES 65536
 #define TUNNER_ENGINE_LIMITER_MAX_LOOKAHEAD 512
 
 /**
@@ -208,6 +209,26 @@ TUNNER_ENGINE_EXPORT int32_t tunner_engine_write_track_pcm(
  * Retorna el numero de tramas leidas.
  */
 TUNNER_ENGINE_EXPORT int32_t tunner_engine_read_capture_pcm(
+    TunnerAudioEngine* engine,
+    float* out_left,
+    float* out_right,
+    uint32_t max_frames
+);
+
+/**
+ * Habilita (1) o deshabilita (0) la captura SPSC lock-free de la salida
+ * final del bus maestro. Al habilitar reinicia los indices del anillo.
+ */
+TUNNER_ENGINE_EXPORT int32_t tunner_engine_set_master_capture_enabled(
+    TunnerAudioEngine* engine,
+    int32_t enabled
+);
+
+/**
+ * Lee tramas estereo renderizadas del bus maestro desde el anillo SPSC
+ * de captura maestra. Retorna el numero de tramas leidas.
+ */
+TUNNER_ENGINE_EXPORT int32_t tunner_engine_read_master_pcm(
     TunnerAudioEngine* engine,
     float* out_left,
     float* out_right,

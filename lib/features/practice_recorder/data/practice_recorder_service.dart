@@ -1,11 +1,14 @@
 import 'dart:async';
+import 'dart:io';
+import 'dart:typed_data';
 import 'package:record/record.dart';
 import '../../../core/logging/infrastructure/studio_debug_logger.dart';
 import '../domain/i_practice_recorder_service.dart';
 
 /// Implementación de infraestructura para la grabación de audio de práctica utilizando el plugin [AudioRecorder].
 /// Inicializa el plugin de forma diferida (lazy) para evitar llamadas tempranas a canales de plataforma.
-class PracticeRecorderService implements IPracticeRecorderService {
+class PracticeRecorderService
+    implements IPracticeRecorderService, IRecordedTakeAudioReader {
   AudioRecorder? _recorderInstance;
   AudioRecorder get _recorder => _recorderInstance ??= AudioRecorder();
 
@@ -89,6 +92,26 @@ class PracticeRecorderService implements IPracticeRecorderService {
   Future<void> resumeRecording() async {
     if (_isRecording) {
       await _recorder.resume();
+    }
+  }
+
+  @override
+  Future<Uint8List?> readRecordedWavBytes(String filePath) async {
+    final trimmed = filePath.trim();
+    if (trimmed.isEmpty) return null;
+    try {
+      final file = File(trimmed);
+      if (!await file.exists()) return null;
+      final bytes = await file.readAsBytes();
+      return bytes.isEmpty ? null : bytes;
+    } catch (e, st) {
+      StudioDebugLogger.instance.warning(
+        'PracticeRecorderService',
+        'Error leyendo bytes WAV de toma grabada: $trimmed',
+        error: e,
+        stackTrace: st,
+      );
+      return null;
     }
   }
 

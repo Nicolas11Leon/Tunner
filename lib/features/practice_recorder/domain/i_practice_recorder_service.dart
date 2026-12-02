@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 /// Contrato de dominio abstracto para el servicio de grabación de audio de práctica.
 /// Desacopla la lógica de negocio de los plugins específicos de hardware o SO.
 abstract class IPracticeRecorderService {
@@ -22,6 +24,11 @@ abstract class IPracticeRecorderService {
 
   /// Libera recursos del hardware de audio.
   void dispose();
+}
+
+/// Capacidad opcional de lectura de bytes WAV grabados de una toma de practica.
+abstract class IRecordedTakeAudioReader {
+  Future<Uint8List?> readRecordedWavBytes(String filePath);
 }
 
 /// Implementación nula / no-op en dominio puro para pruebas y entornos aislados.

@@ -206,9 +206,18 @@ void main() {
       expect(recBtn, findsOneWidget);
       await tester.ensureVisible(recBtn);
 
-      // A2-US-2.4 (SYN-17): REC MASTER permanece deshabilitado/oculto hasta P4.
       expect(matrixService.matrix.isMasterRecording, isFalse);
-      expect(find.text('GRABANDO'), findsNothing);
+      await tester.tap(recBtn);
+      await tester.pump(const Duration(milliseconds: 50));
+
+      expect(matrixService.matrix.isMasterRecording, isTrue);
+      expect(find.text('GRABANDO'), findsOneWidget);
+
+      await tester.tap(recBtn);
+      await tester.pump(const Duration(milliseconds: 50));
+
+      expect(matrixService.matrix.isMasterRecording, isFalse);
+      expect(find.text('REC MASTER'), findsOneWidget);
     });
 
     testWidgets('toggles EQ and Compressor bypass buttons', (tester) async {

@@ -1,10 +1,13 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import '../../../core/audio/domain/audio_resampler.dart';
 import '../../../core/audio/domain/canonical_wav_codec.dart';
 import '../../../core/audio/domain/i_audio_transcoder_port.dart';
 import '../../../core/logging/domain/i_studio_logger.dart';
 import '../../../core/logging/infrastructure/studio_stderr_logger.dart';
+import '../../audio_synthesizer/domain/midi_smf_renderer.dart';
+import '../../audio_synthesizer/domain/sf2/i_soundfont_synthesizer_service.dart';
 import '../../dj_console/domain/bpm_beat_tracker_engine.dart';
 import '../../dj_console/domain/dj_harmonic_camelot_engine.dart';
 import '../../sheet_music/domain/score_tree.dart';
@@ -30,6 +33,8 @@ class UniversalMediaIoService implements IMediaIoService {
   final CanonicalWavCodec _wavCodec;
   final UniversalScoreImporterService _scoreImporter;
   final IAudioTranscoderPort _audioTranscoder;
+  final ISoundFontSynthesizerService? _soundFontService;
+  final ResampleQuality _resampleQuality;
   final IStudioLogger _logger;
 
   const UniversalMediaIoService({
@@ -37,10 +42,14 @@ class UniversalMediaIoService implements IMediaIoService {
     UniversalScoreImporterService scoreImporter =
         const UniversalScoreImporterService(),
     IAudioTranscoderPort audioTranscoder = const NoOpAudioTranscoderPort(),
+    ISoundFontSynthesizerService? soundFontService,
+    ResampleQuality resampleQuality = ResampleQuality.windowedSinc,
     IStudioLogger logger = StudioStderrLogger.instance,
   }) : _wavCodec = wavCodec,
        _scoreImporter = scoreImporter,
        _audioTranscoder = audioTranscoder,
+       _soundFontService = soundFontService,
+       _resampleQuality = resampleQuality,
        _logger = logger;
 
   @override
@@ -136,6 +145,17 @@ class UniversalMediaIoService implements IMediaIoService {
           final kind = (ext == 'mid' || ext == 'midi')
               ? MediaAssetKind.midiSequence
               : MediaAssetKind.sheetMusic;
+          int durationMs = TimelineProjectEntity.defaultNonAudioClipDurationMs;
+          if (kind == MediaAssetKind.midiSequence &&
+              MidiSmfRenderer.isSmfMidiBytes(bytes)) {
+            final extracted = MidiSmfRenderer.extractMidiEvents(bytes);
+            if (extracted.events.isNotEmpty) {
+              durationMs = (extracted.durationSeconds * 1000.0).round().clamp(
+                250,
+                600000,
+              );
+            }
+          }
           final asset = MediaAssetEntity(
             id: 'asset_${now.microsecondsSinceEpoch}',
             title: parsed.package.title.isNotEmpty
@@ -144,7 +164,7 @@ class UniversalMediaIoService implements IMediaIoService {
             fileName: fileName,
             extensionName: ext,
             kind: kind,
-            durationMs: TimelineProjectEntity.defaultNonAudioClipDurationMs,
+            durationMs: durationMs,
             bpm: parsed.package.defaultBpm > 0
                 ? parsed.package.defaultBpm.toDouble()
                 : 120.0,
@@ -215,6 +235,8 @@ class UniversalMediaIoService implements IMediaIoService {
           assetsById: assetsById,
           fileName: '$baseName.wav',
           sampleRate: defaultExportSampleRate,
+          resampleQuality: _resampleQuality,
+          soundFontService: _soundFontService,
         );
       case MediaExportFormat.cueSheet:
         return _exportCueSheet(project, assetsById, '$baseName.cue');

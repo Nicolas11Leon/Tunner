@@ -9,6 +9,7 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:ffi/ffi.dart';
+import '../../../core/audio/domain/i_master_bus_audio_tap.dart';
 
 /// Capacidades estaticas sincronizadas con `native/engine/tunner_audio_engine.h`.
 const int kTunnerEngineMaxTracks = 16;
@@ -214,6 +215,21 @@ external int _nativeReadCapturePcm(
   int maxFrames,
 );
 
+@Native<Int32 Function(Pointer<Void>, Int32)>(
+  symbol: 'tunner_engine_set_master_capture_enabled',
+)
+external int _nativeSetMasterCaptureEnabled(Pointer<Void> engine, int enabled);
+
+@Native<Int32 Function(Pointer<Void>, Pointer<Float>, Pointer<Float>, Uint32)>(
+  symbol: 'tunner_engine_read_master_pcm',
+)
+external int _nativeReadMasterPcm(
+  Pointer<Void> engine,
+  Pointer<Float> outLeft,
+  Pointer<Float> outRight,
+  int maxFrames,
+);
+
 @Native<Void Function(Pointer<Void>, Pointer<Float>, Pointer<Float>, Uint32)>(
   symbol: 'tunner_engine_render_block',
 )
@@ -398,6 +414,12 @@ typedef _ReadCapturePcmC =
     Int32 Function(Pointer<Void>, Pointer<Float>, Pointer<Float>, Uint32);
 typedef _ReadCapturePcmDart =
     int Function(Pointer<Void>, Pointer<Float>, Pointer<Float>, int);
+typedef _SetMasterCapC = Int32 Function(Pointer<Void>, Int32);
+typedef _SetMasterCapDart = int Function(Pointer<Void>, int);
+typedef _ReadMasterPcmC =
+    Int32 Function(Pointer<Void>, Pointer<Float>, Pointer<Float>, Uint32);
+typedef _ReadMasterPcmDart =
+    int Function(Pointer<Void>, Pointer<Float>, Pointer<Float>, int);
 typedef _RenderBlockC =
     Void Function(Pointer<Void>, Pointer<Float>, Pointer<Float>, Uint32);
 typedef _RenderBlockDart =
@@ -542,10 +564,11 @@ class _NativeEngineResources {
 /// Wrapper FFI del motor nativo de audio en tiempo real (`libtunner_audio_engine`).
 /// Administra la vida util del grafo pull en C11, cola SPSC Dart -> C y lectura de medidores
 /// en memoria compartida sin asignaciones en el callback.
-class NativeAudioEngineFfi {
+class NativeAudioEngineFfi implements IMasterBusAudioTap {
   static final Finalizer<_NativeEngineResources> _finalizer =
       Finalizer<_NativeEngineResources>((res) => res.release());
 
+  @override
   final int sampleRate;
   final int blockSize;
   final _NativeEngineResources _res = _NativeEngineResources();
@@ -561,6 +584,8 @@ class NativeAudioEngineFfi {
   late final _EnqueueScalarDart _enqueueScalarFn;
   late final _WriteTrackPcmDart _writeTrackPcmFn;
   late final _ReadCapturePcmDart _readCapturePcmFn;
+  late final _SetMasterCapDart _setMasterCapFn;
+  late final _ReadMasterPcmDart _readMasterPcmFn;
   late final _RenderBlockDart _renderBlockFn;
   late final _RenderBlockPlanarDart _renderBlockPlanarFn;
   late final _GetMetersPtrDart _getMetersPtrFn;
@@ -634,6 +659,14 @@ class NativeAudioEngineFfi {
             .lookupFunction<_ReadCapturePcmC, _ReadCapturePcmDart>(
               'tunner_engine_read_capture_pcm',
             );
+        _setMasterCapFn = dylib
+            .lookupFunction<_SetMasterCapC, _SetMasterCapDart>(
+              'tunner_engine_set_master_capture_enabled',
+            );
+        _readMasterPcmFn = dylib
+            .lookupFunction<_ReadMasterPcmC, _ReadMasterPcmDart>(
+              'tunner_engine_read_master_pcm',
+            );
         _renderBlockFn = dylib.lookupFunction<_RenderBlockC, _RenderBlockDart>(
           'tunner_engine_render_block',
         );
@@ -704,6 +737,8 @@ class NativeAudioEngineFfi {
         _enqueueScalarFn = _nativeEnqueueScalar;
         _writeTrackPcmFn = _nativeWriteTrackPcm;
         _readCapturePcmFn = _nativeReadCapturePcm;
+        _setMasterCapFn = _nativeSetMasterCaptureEnabled;
+        _readMasterPcmFn = _nativeReadMasterPcm;
         _renderBlockFn = _nativeRenderBlock;
         _renderBlockPlanarFn = _nativeRenderBlockPlanar;
         _getMetersPtrFn = _nativeGetMetersPtr;
@@ -739,6 +774,7 @@ class NativeAudioEngineFfi {
   DynamicLibrary? get customDynamicLibrary => _customDylib;
   Pointer<Void> get nativeEnginePointer =>
       isNativeAvailable ? _res.enginePtr : nullptr;
+  @override
   bool get isNativeAvailable => _isNativeAvailable && !_isDisposed;
   int get maxTracks => kTunnerEngineMaxTracks;
   int get maxBuses => kTunnerEngineMaxBuses;
@@ -1203,6 +1239,36 @@ class NativeAudioEngineFfi {
     final ptrL = _ensureScratchLeft(limit);
     final ptrR = _ensureScratchRight(limit);
     final readCount = _readCapturePcmFn(_res.enginePtr, ptrL, ptrR, limit);
+    if (readCount > 0) {
+      leftOut.setRange(0, readCount, ptrL.asTypedList(readCount));
+      rightOut.setRange(0, readCount, ptrR.asTypedList(readCount));
+    }
+    return readCount;
+  }
+
+  @override
+  int setMasterCaptureEnabled(bool enabled) {
+    if (!isNativeAvailable) return -1;
+    return _setMasterCapFn(_res.enginePtr, enabled ? 1 : 0);
+  }
+
+  @override
+  int readMasterCapturePcm(
+    Float32List leftOut,
+    Float32List rightOut,
+    int maxFrames,
+  ) {
+    if (!isNativeAvailable || maxFrames <= 0) return -1;
+    final limit = [
+      maxFrames,
+      leftOut.length,
+      rightOut.length,
+    ].reduce((a, b) => a < b ? a : b);
+    if (limit <= 0) return 0;
+
+    final ptrL = _ensureScratchLeft(limit);
+    final ptrR = _ensureScratchRight(limit);
+    final readCount = _readMasterPcmFn(_res.enginePtr, ptrL, ptrR, limit);
     if (readCount > 0) {
       leftOut.setRange(0, readCount, ptrL.asTypedList(readCount));
       rightOut.setRange(0, readCount, ptrR.asTypedList(readCount));
