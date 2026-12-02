@@ -1,5 +1,5 @@
 import 'dart:math' as math;
-import '../../../core/domain/theory/theory.dart';
+import '../../../core/domain/theory/theory.dart' as theory;
 import '../../sheet_music/domain/score_tree.dart';
 import '../../song_library/domain/song_package_entity.dart';
 import '../../tuner/domain/note_entity.dart';
@@ -76,9 +76,11 @@ class VocalScoreConverter {
     bool preferCorrectedPitch = false,
   }) {
     final validBpm = (bpm > 30 && bpm < 320) ? bpm : 120;
-    final msPerBeat = 60000.0 / validBpm;
     // En resolución de semicorcheas (16 sub-ticks por compás 4/4): 4 sub-ticks por pulso de negra
-    final msPerTick = msPerBeat / 4.0;
+    final msPerTick = theory.ticksToMs(
+      theory.legacyTickToPpq960Factor,
+      theory.TempoMap.constant(validBpm.toDouble()),
+    );
     final ticksPerMeasure = timeSignature.totalTicks;
 
     if (pitchTrack.isEmpty) {
@@ -376,11 +378,11 @@ class VocalScoreConverter {
             ? semitoneDelta - 12
             : (semitoneDelta < -6 ? semitoneDelta + 12 : semitoneDelta);
         final newMidi = (entity.midiNumber + normalizedDelta).clamp(
-          SpelledPitch.minMidi,
-          SpelledPitch.maxMidi,
+          theory.SpelledPitch.minMidi,
+          theory.SpelledPitch.maxMidi,
         );
 
-        final newFullNoteName = PitchConverter.midiToSolfege(newMidi);
+        final newFullNoteName = theory.PitchConverter.midiToSolfege(newMidi);
 
         updatedNotes.add(
           HierarchicalNote.note(

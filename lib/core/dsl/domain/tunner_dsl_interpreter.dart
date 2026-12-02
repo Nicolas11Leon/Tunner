@@ -471,17 +471,16 @@ class TunnerDslInterpreter
     if (!bpm.isFinite || bpm <= 0.0) return null;
     final fracVal = tryParseFraction(fraction);
     if (fracVal == null) return null;
-    final beats = fracVal * 4.0;
-    final msPerBeat = 60000.0 / bpm;
-    final durationMs = beats * msPerBeat;
+    final ticks = (fracVal * 4.0 * ppq).round();
+    final durationMs = ticksToMs(ticks, TempoMap.constant(bpm));
     return durationMs.isFinite ? durationMs : null;
   }
 
   /// Calcula la duración en milisegundos de una fracción rítmica en base al tempo en BPM.
   static double calculateDurationMs(String fraction, double bpm) {
     final fracVal = parseFraction(fraction);
-    final beats = fracVal * 4.0;
-    final msPerBeat = 60000.0 / (bpm > 0 ? bpm : 120.0);
-    return beats * msPerBeat;
+    final safeBpm = bpm > 0 ? bpm : 120.0;
+    final ticks = (fracVal * 4.0 * ppq).round();
+    return ticksToMs(ticks, TempoMap.constant(safeBpm));
   }
 }

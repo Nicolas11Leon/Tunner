@@ -49,14 +49,26 @@ class OfflineScoreWavRenderer {
     required int bpm,
     int velocity = 100,
     int? patch,
+    TempoMap? tempoMap,
   }) {
     if (score.measures.isEmpty) return const [];
     final safeBpm = bpm.clamp(20, 300);
-    final double secondsPerTick = (60.0 / safeBpm) / ticksPerBeat;
+    final effectiveTempoMap =
+        tempoMap ??
+        ((score.tempoMap != null && bpm == score.baseBpm)
+            ? score.tempoMap!
+            : TempoMap.constant(safeBpm.toDouble()));
+    final scale = score.tickToPpq960Scale;
     final events = <OfflineNoteEvent>[];
     int currentMeasureStartTick = 0;
 
     for (final measure in score.measures) {
+      final measureScale = measure.ticksPerQuarter == ppq
+          ? 1
+          : (ppq ~/
+                (measure.ticksPerQuarter > 0
+                    ? measure.ticksPerQuarter
+                    : score.ticksPerQuarter));
       for (final note in measure.notes) {
         final isRest =
             note.isRest ||
@@ -68,9 +80,12 @@ class OfflineScoreWavRenderer {
         final midiPitch = CanonicalMidiExporter.noteNameToMidiPitch(
           note.noteName,
         );
-        final startSec =
-            (currentMeasureStartTick + note.startTick) * secondsPerTick;
-        final durationSec = math.max(0.02, note.durationTicks * secondsPerTick);
+        final absStart960 =
+            (currentMeasureStartTick * scale) + (note.startTick * measureScale);
+        final absEnd960 = absStart960 + (note.durationTicks * measureScale);
+        final startSec = ticksToMs(absStart960, effectiveTempoMap) / 1000.0;
+        final endSec = ticksToMs(absEnd960, effectiveTempoMap) / 1000.0;
+        final durationSec = math.max(0.02, endSec - startSec);
         events.add(
           OfflineNoteEvent(
             startSeconds: startSec,
@@ -81,7 +96,7 @@ class OfflineScoreWavRenderer {
           ),
         );
       }
-      currentMeasureStartTick += measure.timeSignature.totalTicks;
+      currentMeasureStartTick += measure.expectedTotalTicks;
     }
 
     return events;
@@ -91,15 +106,20 @@ class OfflineScoreWavRenderer {
   static double calculateScoreDurationSeconds({
     required HierarchicalScore score,
     required int bpm,
+    TempoMap? tempoMap,
   }) {
     if (score.measures.isEmpty) return 2.0;
     final safeBpm = bpm.clamp(20, 300);
-    final double secondsPerTick = (60.0 / safeBpm) / ticksPerBeat;
-    int totalTicks = 0;
+    final effectiveTempoMap =
+        tempoMap ??
+        ((score.tempoMap != null && bpm == score.baseBpm)
+            ? score.tempoMap!
+            : TempoMap.constant(safeBpm.toDouble()));
+    int totalTicks960 = 0;
     for (final measure in score.measures) {
-      totalTicks += measure.timeSignature.totalTicks;
+      totalTicks960 += measure.timeSignature.totalTicks960;
     }
-    return math.max(1.0, totalTicks * secondsPerTick);
+    return math.max(1.0, ticksToMs(totalTicks960, effectiveTempoMap) / 1000.0);
   }
 
   /// Renderiza una partitura [HierarchicalScore] en muestras Float64 (escala PCM 16-bit).

@@ -31,15 +31,20 @@ class StemAudioSynthesizer {
   double calculateScoreDurationSeconds({
     required HierarchicalScore score,
     required int bpm,
+    TempoMap? tempoMap,
   }) {
     if (score.measures.isEmpty) return 2.0;
     final safeBpm = bpm.clamp(20, 300);
-    final secondsPerTick = (60.0 / safeBpm) / ticksPerBeat;
-    int totalTicks = 0;
+    final effectiveTempoMap =
+        tempoMap ??
+        ((score.tempoMap != null && bpm == score.baseBpm)
+            ? score.tempoMap!
+            : TempoMap.constant(safeBpm.toDouble()));
+    int totalTicks960 = 0;
     for (final m in score.measures) {
-      totalTicks += m.timeSignature.totalTicks;
+      totalTicks960 += m.timeSignature.totalTicks960;
     }
-    return math.max(1.0, totalTicks * secondsPerTick);
+    return math.max(1.0, ticksToMs(totalTicks960, effectiveTempoMap) / 1000.0);
   }
 
   /// Convierte un número de nota MIDI a su frecuencia fundamental $f_0$ en Hz (con referencia A4 configurable, por defecto 440 Hz).
@@ -83,11 +88,19 @@ class StemAudioSynthesizer {
 
     final buffer = Float64List(totalSamples);
     final safeBpm = bpm.clamp(20, 300);
-    final double secondsPerTick = (60.0 / safeBpm) / ticksPerBeat;
+    final effectiveTempoMap = (score.tempoMap != null && bpm == score.baseBpm)
+        ? score.tempoMap!
+        : TempoMap.constant(safeBpm.toDouble());
 
-    int currentMeasureStartTick = 0;
+    int currentMeasureStartTick960 = 0;
 
     for (final measure in score.measures) {
+      final measureScale = measure.ticksPerQuarter == ppq
+          ? 1
+          : (ppq ~/
+                (measure.ticksPerQuarter > 0
+                    ? measure.ticksPerQuarter
+                    : score.ticksPerQuarter));
       for (final note in measure.notes) {
         final isRest =
             note.isRest ||
@@ -104,9 +117,15 @@ class StemAudioSynthesizer {
             referencePitchHz: a4Ref,
           );
 
+          final absStart960 =
+              currentMeasureStartTick960 + (note.startTick * measureScale);
+          final absEnd960 = absStart960 + (note.durationTicks * measureScale);
           final noteStartSeconds =
-              (currentMeasureStartTick + note.startTick) * secondsPerTick;
-          final noteDurationSeconds = note.durationTicks * secondsPerTick;
+              ticksToMs(absStart960, effectiveTempoMap) / 1000.0;
+          final noteDurationSeconds =
+              (ticksToMs(absEnd960, effectiveTempoMap) -
+                  ticksToMs(absStart960, effectiveTempoMap)) /
+              1000.0;
 
           final startSample = (noteStartSeconds * sampleRate).round();
           final noteTotalSamples = (noteDurationSeconds * sampleRate).round();
@@ -156,7 +175,7 @@ class StemAudioSynthesizer {
           }
         }
       }
-      currentMeasureStartTick += measure.timeSignature.totalTicks;
+      currentMeasureStartTick960 += measure.timeSignature.totalTicks960;
     }
 
     return buffer;
@@ -173,19 +192,19 @@ class StemAudioSynthesizer {
     if (score.measures.isEmpty) return buffer;
 
     final safeBpm = bpm.clamp(20, 300);
-    final double secondsPerBeat = 60.0 / safeBpm;
-    final int samplesPerBeat = (secondsPerBeat * sampleRate).round();
+    final effectiveTempoMap = (score.tempoMap != null && bpm == score.baseBpm)
+        ? score.tempoMap!
+        : TempoMap.constant(safeBpm.toDouble());
 
-    int currentMeasureStartTick = 0;
+    int currentMeasureStartTick960 = 0;
 
     for (final measure in score.measures) {
-      final beatsInMeasure = measure.timeSignature.numerator;
-      final measureStartSeconds =
-          (currentMeasureStartTick * (60.0 / safeBpm)) / ticksPerBeat;
-      final measureStartSample = (measureStartSeconds * sampleRate).round();
+      final beatOffsets = measure.timeSignature.toTheory().beatStartTicks;
 
-      for (int b = 0; b < beatsInMeasure; b++) {
-        final beatStartSample = measureStartSample + (b * samplesPerBeat);
+      for (int b = 0; b < beatOffsets.length; b++) {
+        final beatTick960 = currentMeasureStartTick960 + beatOffsets[b];
+        final beatStartSec = ticksToMs(beatTick960, effectiveTempoMap) / 1000.0;
+        final beatStartSample = (beatStartSec * sampleRate).round();
         if (beatStartSample >= totalSamples) break;
 
         final isDownbeat = (b == 0);
@@ -206,7 +225,7 @@ class StemAudioSynthesizer {
         }
       }
 
-      currentMeasureStartTick += measure.timeSignature.totalTicks;
+      currentMeasureStartTick960 += measure.timeSignature.totalTicks960;
     }
 
     return buffer;
@@ -227,16 +246,25 @@ class StemAudioSynthesizer {
     if (score.measures.isEmpty) return buffer;
 
     final safeBpm = bpm.clamp(20, 300);
-    final double secondsPerTick = (60.0 / safeBpm) / ticksPerBeat;
-    int currentMeasureStartTick = 0;
+    final effectiveTempoMap = (score.tempoMap != null && bpm == score.baseBpm)
+        ? score.tempoMap!
+        : TempoMap.constant(safeBpm.toDouble());
+    int currentMeasureStartTick960 = 0;
 
     if (soundFontService != null || polyphonicPool != null) {
       final chordEvents = <OfflineNoteEvent>[];
       for (int mIdx = 0; mIdx < score.measures.length; mIdx++) {
         final measure = score.measures[mIdx];
-        final measureStartSec = currentMeasureStartTick * secondsPerTick;
-        final measureDuration =
-            measure.timeSignature.totalTicks * secondsPerTick;
+        final measureTicks960 = measure.timeSignature.totalTicks960;
+        final measureStartSec =
+            ticksToMs(currentMeasureStartTick960, effectiveTempoMap) / 1000.0;
+        final measureEndSec =
+            ticksToMs(
+              currentMeasureStartTick960 + measureTicks960,
+              effectiveTempoMap,
+            ) /
+            1000.0;
+        final measureDuration = measureEndSec - measureStartSec;
 
         int rootMidi = 48; // C3
         if (measure.notes.isNotEmpty) {
@@ -266,7 +294,7 @@ class StemAudioSynthesizer {
           );
         }
 
-        currentMeasureStartTick += measure.timeSignature.totalTicks;
+        currentMeasureStartTick960 += measureTicks960;
       }
 
       return _scoreRenderer.renderEventsSamples(
@@ -282,9 +310,17 @@ class StemAudioSynthesizer {
 
     for (int mIdx = 0; mIdx < score.measures.length; mIdx++) {
       final measure = score.measures[mIdx];
-      final measureDuration = measure.timeSignature.totalTicks * secondsPerTick;
-      final startSample =
-          (currentMeasureStartTick * secondsPerTick * sampleRate).round();
+      final measureTicks960 = measure.timeSignature.totalTicks960;
+      final measureStartSec =
+          ticksToMs(currentMeasureStartTick960, effectiveTempoMap) / 1000.0;
+      final measureEndSec =
+          ticksToMs(
+            currentMeasureStartTick960 + measureTicks960,
+            effectiveTempoMap,
+          ) /
+          1000.0;
+      final measureDuration = measureEndSec - measureStartSec;
+      final startSample = (measureStartSec * sampleRate).round();
       final measureSamples = (measureDuration * sampleRate).round();
       final endSample = math.min(totalSamples, startSample + measureSamples);
 
@@ -339,7 +375,7 @@ class StemAudioSynthesizer {
         buffer[targetIndex] += signal * envelope * 16000.0;
       }
 
-      currentMeasureStartTick += measure.timeSignature.totalTicks;
+      currentMeasureStartTick960 += measureTicks960;
     }
 
     return buffer;
@@ -378,11 +414,19 @@ class StemAudioSynthesizer {
     }
 
     final safeBpm = bpm.clamp(20, 300);
-    final double secondsPerTick = (60.0 / safeBpm) / ticksPerBeat;
-    int currentMeasureStartTick = 0;
+    final effectiveTempoMap = (score.tempoMap != null && bpm == score.baseBpm)
+        ? score.tempoMap!
+        : TempoMap.constant(safeBpm.toDouble());
+    int currentMeasureStartTick960 = 0;
 
     for (int mIdx = 0; mIdx < score.measures.length; mIdx++) {
       final measure = score.measures[mIdx];
+      final measureScale = measure.ticksPerQuarter == ppq
+          ? 1
+          : (ppq ~/
+                (measure.ticksPerQuarter > 0
+                    ? measure.ticksPerQuarter
+                    : score.ticksPerQuarter));
       for (final note in measure.notes) {
         if (note.isRest || note.noteName.isEmpty || note.noteName == "--") {
           continue;
@@ -395,11 +439,16 @@ class StemAudioSynthesizer {
         if (baseFreq <= 20.0) continue;
         final double noteFreq = (baseFreq * freqMultiplier).clamp(30.0, 4200.0);
 
-        final startTickGlobal = currentMeasureStartTick + note.startTick;
-        final startSample = (startTickGlobal * secondsPerTick * sampleRate)
-            .round();
-        final noteSamples = (note.durationTicks * secondsPerTick * sampleRate)
-            .round();
+        final startTickGlobal960 =
+            currentMeasureStartTick960 + (note.startTick * measureScale);
+        final endTickGlobal960 =
+            startTickGlobal960 + (note.durationTicks * measureScale);
+        final noteStartSec =
+            ticksToMs(startTickGlobal960, effectiveTempoMap) / 1000.0;
+        final noteEndSec =
+            ticksToMs(endTickGlobal960, effectiveTempoMap) / 1000.0;
+        final startSample = (noteStartSec * sampleRate).round();
+        final noteSamples = ((noteEndSec - noteStartSec) * sampleRate).round();
         final endSample = math.min(totalSamples, startSample + noteSamples);
         final activeLength = endSample - startSample;
 
@@ -429,7 +478,7 @@ class StemAudioSynthesizer {
           buffer[targetIndex] += sampleValue;
         }
       }
-      currentMeasureStartTick += measure.timeSignature.totalTicks;
+      currentMeasureStartTick960 += measure.timeSignature.totalTicks960;
     }
 
     return buffer;

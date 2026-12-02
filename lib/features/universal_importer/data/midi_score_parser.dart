@@ -1,5 +1,5 @@
 import 'dart:typed_data';
-import '../../../core/domain/theory/theory.dart';
+import '../../../core/domain/theory/theory.dart' as theory;
 import '../../sheet_music/domain/score_tree.dart';
 import '../../mixer/domain/mixer_track_entity.dart';
 import '../../song_library/domain/song_package_entity.dart';
@@ -129,7 +129,9 @@ class MidiScoreParser implements IScoreParserService {
             final microsecs =
                 (metaBytes[0] << 16) | (metaBytes[1] << 8) | metaBytes[2];
             if (microsecs > 0) {
-              bpm = (60000000 / microsecs).round().clamp(20, 300);
+              bpm = theory.TempoMap.bpmFromMicrosecondsPerQuarter(
+                microsecs,
+              ).round().clamp(20, 300);
             }
           } else if (metaType == 0x58 && metaBytes.length >= 2) {
             // Time Signature (metaBytes[1] representa potencia de 2: 0..4 => 1, 2, 4, 8, 16)
@@ -391,8 +393,8 @@ class MidiScoreParser implements IScoreParserService {
   }
 
   static String _midiPitchToNoteName(int pitch) {
-    return PitchConverter.midiToSolfege(
-      pitch.clamp(SpelledPitch.minMidi, SpelledPitch.maxMidi),
+    return theory.PitchConverter.midiToSolfege(
+      pitch.clamp(theory.SpelledPitch.minMidi, theory.SpelledPitch.maxMidi),
     );
   }
 }

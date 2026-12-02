@@ -30,6 +30,7 @@ class ScorePlaybackCoordinator {
   int _loopIterationCount = 0;
 
   HierarchicalScore? _activeScore;
+  TempoMap? _tempoMapOverride;
   final Map<int, Timer> _activePreviewTimers = {};
 
   // Callbacks de notificación
@@ -37,14 +38,26 @@ class ScorePlaybackCoordinator {
   void Function()? onPlaybackStarted;
   void Function()? onPlaybackStopped;
 
-  ScorePlaybackCoordinator({required this.voicePool, double initialBpm = 120.0})
-    : _bpm = math.max(20.0, initialBpm);
+  ScorePlaybackCoordinator({
+    required this.voicePool,
+    double initialBpm = 120.0,
+    TempoMap? tempoMap,
+  }) : _bpm = math.max(20.0, initialBpm),
+       _tempoMapOverride = tempoMap {
+    _tickIntervalUs = _computeTickIntervalUs(
+      ticksToScale: legacyTickToPpq960Factor,
+      tempoMap: effectiveTempoMap,
+    );
+  }
 
   // Getters
   bool get isPlaying => _isPlaying;
   int get currentMeasureIndex => _currentMeasureIndex;
   int get currentSubTick => _currentSubTick;
   double get bpm => _bpm;
+  int get tickIntervalUs => _tickIntervalUs;
+  TempoMap get effectiveTempoMap =>
+      _tempoMapOverride ?? _activeScore?.tempoMap ?? TempoMap.constant(_bpm);
   HierarchicalScore? get activeScore => _activeScore;
   int? get loopStartMeasureIndex => _loopStartMeasureIndex;
   int? get loopEndMeasureIndex => _loopEndMeasureIndex;
@@ -76,9 +89,35 @@ class ScorePlaybackCoordinator {
 
   set bpm(double newBpm) {
     _bpm = math.max(20.0, newBpm);
+    _tempoMapOverride = null;
+    _tickIntervalUs = _computeTickIntervalUs(
+      ticksToScale: _activeScore?.tickToPpq960Scale ?? legacyTickToPpq960Factor,
+      tempoMap: effectiveTempoMap,
+    );
     if (_isPlaying) {
       _restartTimer();
     }
+  }
+
+  void setTempoMap(TempoMap? tempoMap) {
+    _tempoMapOverride = tempoMap;
+    _tickIntervalUs = _computeTickIntervalUs(
+      ticksToScale: _activeScore?.tickToPpq960Scale ?? legacyTickToPpq960Factor,
+      tempoMap: effectiveTempoMap,
+    );
+    if (_isPlaying) {
+      _restartTimer();
+    }
+  }
+
+  static int _computeTickIntervalUs({
+    required int ticksToScale,
+    required TempoMap tempoMap,
+  }) {
+    final ms = ticksToMs(ticksToScale, tempoMap);
+    final rawUs = (ms * 1000.0).round();
+    final minUs = ticksToScale >= legacyTickToPpq960Factor ? 10000 : 500;
+    return math.max(minUs, rawUs);
   }
 
   /// Convierte un nombre de nota musical al numero MIDI estandar (0..127)
@@ -169,11 +208,11 @@ class ScorePlaybackCoordinator {
   void _restartTimer() {
     _playbackTimer?.cancel();
     _playbackTimer = null;
-    // 1 sub-tick = 1 semicorchea (resolución base 1/16).
-    // Duración de una negra = 60 / BPM segundos.
-    // Duración de 1 sub-tick = (60 / BPM) / 4 = 15 / BPM segundos.
-    final tickDurationUs = ((15.0 / _bpm) * 1000000.0).round();
-    _tickIntervalUs = math.max(10000, tickDurationUs);
+    final scale = _activeScore?.tickToPpq960Scale ?? legacyTickToPpq960Factor;
+    _tickIntervalUs = _computeTickIntervalUs(
+      ticksToScale: scale,
+      tempoMap: effectiveTempoMap,
+    );
     _scheduledTickCount = 0;
     _clockStopwatch
       ..reset()
@@ -214,7 +253,7 @@ class ScorePlaybackCoordinator {
     }
 
     final currentMeasure = _activeScore!.measures[_currentMeasureIndex];
-    final totalTicks = currentMeasure.timeSignature.totalTicks;
+    final totalTicks = currentMeasure.expectedTotalTicks;
 
     _currentSubTick++;
     if (_currentSubTick >= totalTicks) {

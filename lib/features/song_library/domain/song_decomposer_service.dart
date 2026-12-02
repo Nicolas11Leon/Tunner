@@ -1,7 +1,7 @@
 import 'dart:isolate';
 import 'dart:math' as math;
 
-import '../../../core/domain/theory/theory.dart';
+import '../../../core/domain/theory/theory.dart' hide TimeSignature;
 import '../../mixer/domain/mixer_track_entity.dart';
 import '../../sheet_music/domain/score_tree.dart';
 import '../../instrument/domain/instrument_profile_entity.dart';

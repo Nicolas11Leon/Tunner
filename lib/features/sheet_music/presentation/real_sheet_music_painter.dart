@@ -1,7 +1,7 @@
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
-import '../../../core/domain/theory/theory.dart';
+import '../../../core/domain/theory/theory.dart' hide TimeSignature;
 import '../../../core/theme/tunner_theme.dart';
 import '../../instrument/domain/instrument_profile_entity.dart';
 import '../domain/score_tree.dart';

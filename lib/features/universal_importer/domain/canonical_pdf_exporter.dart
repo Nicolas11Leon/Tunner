@@ -1,6 +1,6 @@
 import 'dart:convert';
 import 'dart:typed_data';
-import '../../../core/domain/theory/theory.dart';
+import '../../../core/domain/theory/theory.dart' hide TimeSignature;
 import '../../sheet_music/domain/score_tree.dart';
 import '../../song_library/domain/song_package_entity.dart';
 
