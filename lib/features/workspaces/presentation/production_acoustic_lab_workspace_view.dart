@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import '../../../core/design_system/studio_design_system.dart';
-import '../../../core/domain/theory/theory.dart' hide Key;
+import '../../../core/domain/theory/theory.dart' hide Key, ChordQuality;
 import '../../tuner_viewmodel.dart';
 import 'tuner_state_selector.dart';
 import '../../tuner/presentation/acoustic_telemetry_bus.dart';
