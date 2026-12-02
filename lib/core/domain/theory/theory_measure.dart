@@ -29,17 +29,20 @@ class TheoryMeasure {
   }
 
   Map<String, dynamic> toJson() => {
-        'measureNumber': measureNumber,
-        'timeSignature': timeSignature.toJson(),
-        'voices': voices.map((k, v) => MapEntry(k.toString(), v.map((n) => n.toJson()).toList())),
-      };
+    'measureNumber': measureNumber,
+    'timeSignature': timeSignature.toJson(),
+    'voices': voices.map(
+      (k, v) => MapEntry(k.toString(), v.map((n) => n.toJson()).toList()),
+    ),
+  };
 
   factory TheoryMeasure.fromJson(Map<String, dynamic> json) {
     final voicesMap = <int, List<ExpressiveNote>>{};
     final rawVoices = json['voices'] as Map<String, dynamic>? ?? {};
     rawVoices.forEach((k, v) {
       final voiceId = int.tryParse(k) ?? 1;
-      final notesList = (v as List<dynamic>?)
+      final notesList =
+          (v as List<dynamic>?)
               ?.map((n) => ExpressiveNote.fromJson(n as Map<String, dynamic>))
               .toList() ??
           [];
@@ -48,7 +51,9 @@ class TheoryMeasure {
 
     return TheoryMeasure(
       measureNumber: (json['measureNumber'] as num?)?.toInt() ?? 1,
-      timeSignature: TimeSignature.fromJson(json['timeSignature'] as Map<String, dynamic>),
+      timeSignature: TimeSignature.fromJson(
+        json['timeSignature'] as Map<String, dynamic>,
+      ),
       voices: voicesMap,
     );
   }

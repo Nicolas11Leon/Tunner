@@ -10,11 +10,12 @@ void main() {
         gmProgram: 0,
         bank: 0,
         channel: 0,
-        staves: [
-          StaveConfig(clef: ClefType.treble, lineCount: 5),
-        ],
-        transposition: Interval.perfectUnison,
-        range: Range(minPitch: SpelledPitch.parse('C2'), maxPitch: SpelledPitch.parse('C7')),
+        staves: [StaveConfig(clef: ClefType.treble, lineCount: 5)],
+        transposition: Interval.unison,
+        range: Range(
+          minPitch: SpelledPitch.parse('C2'),
+          maxPitch: SpelledPitch.parse('C7'),
+        ),
       );
 
       expect(part.id, 'p1');
@@ -36,7 +37,7 @@ void main() {
         grace: false,
       );
 
-      expect(note.pitch?.toString(), 'C4');
+      expect(note.pitch?.spn, 'C4');
       expect(note.velocity, 80);
       expect(note.dynamic, 'mf');
       expect(note.lyric, 'Do');
@@ -101,10 +102,7 @@ void main() {
 
     test('ChordTrack and SongMetadata', () {
       final chordTrack = ChordTrack(
-        entries: {
-          1: ChordSymbol.parse('Cmaj7'),
-          5: ChordSymbol.parse('Am7'),
-        },
+        entries: {1: ChordSymbol.parse('Cmaj7'), 5: ChordSymbol.parse('Am7')},
       );
 
       final metadata = SongMetadata(
@@ -136,8 +134,11 @@ void main() {
             bank: 0,
             channel: 0,
             staves: [StaveConfig(clef: ClefType.treble, lineCount: 5)],
-            transposition: Interval.perfectUnison,
-            range: Range(minPitch: SpelledPitch.parse('C2'), maxPitch: SpelledPitch.parse('C7')),
+            transposition: Interval.unison,
+            range: Range(
+              minPitch: SpelledPitch.parse('C2'),
+              maxPitch: SpelledPitch.parse('C7'),
+            ),
           ),
         ],
         measures: [

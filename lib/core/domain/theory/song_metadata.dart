@@ -14,12 +14,12 @@ class SongMetadata {
   });
 
   Map<String, dynamic> toJson() => {
-        'title': title,
-        'composer': composer,
-        'lyricist': lyricist,
-        'copyright': copyright,
-        'initialTempo': initialTempo,
-      };
+    'title': title,
+    'composer': composer,
+    'lyricist': lyricist,
+    'copyright': copyright,
+    'initialTempo': initialTempo,
+  };
 
   factory SongMetadata.fromJson(Map<String, dynamic> json) {
     return SongMetadata(

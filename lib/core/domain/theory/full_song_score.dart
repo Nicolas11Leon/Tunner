@@ -20,23 +20,25 @@ class FullSongScore {
   });
 
   Map<String, dynamic> toJson() => {
-        'metadata': metadata.toJson(),
-        'parts': parts.map((p) => p.toJson()).toList(),
-        'measures': measures.map((m) => m.toJson()).toList(),
-        'form': form.toJson(),
-        'chordTrack': chordTrack.toJson(),
-      };
+    'metadata': metadata.toJson(),
+    'parts': parts.map((p) => p.toJson()).toList(),
+    'measures': measures.map((m) => m.toJson()).toList(),
+    'form': form.toJson(),
+    'chordTrack': chordTrack.toJson(),
+  };
 
   factory FullSongScore.fromJson(Map<String, dynamic> json) {
     return FullSongScore(
       metadata: json['metadata'] != null
           ? SongMetadata.fromJson(json['metadata'] as Map<String, dynamic>)
           : const SongMetadata(),
-      parts: (json['parts'] as List<dynamic>?)
+      parts:
+          (json['parts'] as List<dynamic>?)
               ?.map((p) => Part.fromJson(p as Map<String, dynamic>))
               .toList() ??
           [],
-      measures: (json['measures'] as List<dynamic>?)
+      measures:
+          (json['measures'] as List<dynamic>?)
               ?.map((m) => TheoryMeasure.fromJson(m as Map<String, dynamic>))
               .toList() ??
           [],

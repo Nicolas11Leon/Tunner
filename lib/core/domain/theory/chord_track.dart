@@ -3,13 +3,11 @@ import 'chord_symbol.dart';
 class ChordTrack {
   final Map<int, ChordSymbol> entries; // measureNumber -> ChordSymbol
 
-  const ChordTrack({
-    required this.entries,
-  });
+  const ChordTrack({required this.entries});
 
   Map<String, dynamic> toJson() => {
-        'entries': entries.map((k, v) => MapEntry(k.toString(), v.rawSymbol)),
-      };
+    'entries': entries.map((k, v) => MapEntry(k.toString(), v.rawSymbol)),
+  };
 
   factory ChordTrack.fromJson(Map<String, dynamic> json) {
     final entriesMap = <int, ChordSymbol>{};

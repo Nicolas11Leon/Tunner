@@ -1,11 +1,4 @@
-enum NavigationCommand {
-  none,
-  dalSegno,
-  daCapo,
-  coda,
-  fine,
-  toCoda,
-}
+enum NavigationCommand { none, dalSegno, daCapo, coda, fine, toCoda }
 
 class VoltaRule {
   final List<int> voltaNumbers;
@@ -19,14 +12,18 @@ class VoltaRule {
   });
 
   Map<String, dynamic> toJson() => {
-        'voltaNumbers': voltaNumbers,
-        'startMeasure': startMeasure,
-        'endMeasure': endMeasure,
-      };
+    'voltaNumbers': voltaNumbers,
+    'startMeasure': startMeasure,
+    'endMeasure': endMeasure,
+  };
 
   factory VoltaRule.fromJson(Map<String, dynamic> json) {
     return VoltaRule(
-      voltaNumbers: (json['voltaNumbers'] as List<dynamic>?)?.map((e) => (e as num).toInt()).toList() ?? [],
+      voltaNumbers:
+          (json['voltaNumbers'] as List<dynamic>?)
+              ?.map((e) => (e as num).toInt())
+              .toList() ??
+          [],
       startMeasure: (json['startMeasure'] as num?)?.toInt() ?? 1,
       endMeasure: (json['endMeasure'] as num?)?.toInt() ?? 1,
     );
@@ -49,12 +46,12 @@ class Section {
   });
 
   Map<String, dynamic> toJson() => {
-        'name': name,
-        'startMeasure': startMeasure,
-        'endMeasure': endMeasure,
-        'repetitionCount': repetitionCount,
-        'voltas': voltas.map((v) => v.toJson()).toList(),
-      };
+    'name': name,
+    'startMeasure': startMeasure,
+    'endMeasure': endMeasure,
+    'repetitionCount': repetitionCount,
+    'voltas': voltas.map((v) => v.toJson()).toList(),
+  };
 
   factory Section.fromJson(Map<String, dynamic> json) {
     return Section(
@@ -62,7 +59,8 @@ class Section {
       startMeasure: (json['startMeasure'] as num?)?.toInt() ?? 1,
       endMeasure: (json['endMeasure'] as num?)?.toInt() ?? 1,
       repetitionCount: (json['repetitionCount'] as num?)?.toInt() ?? 1,
-      voltas: (json['voltas'] as List<dynamic>?)
+      voltas:
+          (json['voltas'] as List<dynamic>?)
               ?.map((v) => VoltaRule.fromJson(v as Map<String, dynamic>))
               .toList() ??
           [],
@@ -80,13 +78,14 @@ class SongForm {
   });
 
   Map<String, dynamic> toJson() => {
-        'sections': sections.map((s) => s.toJson()).toList(),
-        'navigationCommand': navigationCommand.name,
-      };
+    'sections': sections.map((s) => s.toJson()).toList(),
+    'navigationCommand': navigationCommand.name,
+  };
 
   factory SongForm.fromJson(Map<String, dynamic> json) {
     return SongForm(
-      sections: (json['sections'] as List<dynamic>?)
+      sections:
+          (json['sections'] as List<dynamic>?)
               ?.map((s) => Section.fromJson(s as Map<String, dynamic>))
               .toList() ??
           [],

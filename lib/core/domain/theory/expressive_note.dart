@@ -5,15 +5,9 @@ class NoteTie {
   final bool start;
   final bool stop;
 
-  const NoteTie({
-    this.start = false,
-    this.stop = false,
-  });
+  const NoteTie({this.start = false, this.stop = false});
 
-  Map<String, dynamic> toJson() => {
-        'start': start,
-        'stop': stop,
-      };
+  Map<String, dynamic> toJson() => {'start': start, 'stop': stop};
 
   factory NoteTie.fromJson(Map<String, dynamic> json) {
     return NoteTie(
@@ -48,30 +42,40 @@ class ExpressiveNote {
     this.grace = false,
   });
 
-  int get ticks => duration.totalTicks;
+  int get ticks => duration.ticks;
 
-  Map<String, dynamic> toJson() => {
-        'pitch': pitch?.toString(),
-        'duration': duration.toJson(),
-        'voice': voice,
-        'tie': tie.toJson(),
-        'velocity': velocity,
-        'dynamic': dynamic,
-        'articulations': articulations,
-        'slur': slur,
-        'lyric': lyric,
-        'grace': grace,
-      };
+  Map<String, Object?> toJson() => {
+    'pitch': pitch?.spn,
+    'duration': duration.toJson(),
+    'voice': voice,
+    'tie': tie.toJson(),
+    'velocity': velocity,
+    'dynamic': dynamic,
+    'articulations': articulations,
+    'slur': slur,
+    'lyric': lyric,
+    'grace': grace,
+  };
 
-  factory ExpressiveNote.fromJson(Map<String, dynamic> json) {
+  factory ExpressiveNote.fromJson(Map<String, Object?> json) {
     return ExpressiveNote(
-      pitch: json['pitch'] != null ? SpelledPitch.parse(json['pitch'] as String) : null,
-      duration: MusicalDuration.fromJson(json['duration'] as Map<String, dynamic>),
+      pitch: json['pitch'] != null
+          ? SpelledPitch.parse(json['pitch'] as String)
+          : null,
+      duration: MusicalDuration.fromJson(
+        json['duration'] as Map<String, Object?>,
+      ),
       voice: (json['voice'] as num?)?.toInt() ?? 1,
-      tie: json['tie'] != null ? NoteTie.fromJson(json['tie'] as Map<String, dynamic>) : const NoteTie(),
+      tie: json['tie'] != null
+          ? NoteTie.fromJson(json['tie'] as Map<String, Object?>)
+          : const NoteTie(),
       velocity: (json['velocity'] as num?)?.toInt() ?? 64,
       dynamic: json['dynamic'] as String?,
-      articulations: (json['articulations'] as List<dynamic>?)?.map((e) => e.toString()).toList() ?? [],
+      articulations:
+          (json['articulations'] as List<Object?>?)
+              ?.map((e) => e.toString())
+              .toList() ??
+          [],
       slur: json['slur'] as bool? ?? false,
       lyric: json['lyric'] as String?,
       grace: json['grace'] as bool? ?? false,
