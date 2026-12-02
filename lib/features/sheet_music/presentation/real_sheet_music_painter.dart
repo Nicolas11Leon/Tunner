@@ -273,8 +273,10 @@ class RealSheetMusicPainter extends CustomPainter {
 
     final refStep = switch (clef) {
       InstrumentClef.bass => 18,
+      InstrumentClef.tenor => 22,
       InstrumentClef.alto => 24,
       InstrumentClef.treble => 30,
+      InstrumentClef.treble8va => 37,
     };
     return absStep - refStep;
   }
@@ -336,8 +338,10 @@ class RealSheetMusicPainter extends CustomPainter {
 
     final int refStep = switch (clef) {
       InstrumentClef.bass => 18,
+      InstrumentClef.tenor => 22,
       InstrumentClef.alto => 24,
       InstrumentClef.treble => 30,
+      InstrumentClef.treble8va => 37,
     };
 
     final int absStep = (refStep + step).clamp(7, 55);
@@ -564,6 +568,31 @@ class RealSheetMusicPainter extends CustomPainter {
         anchorLine: Offset(28, line3Y),
         staffSpace: staffSpacing,
         color: palette.musicalSymbolsColor,
+      );
+    } else if (clef == InstrumentClef.tenor) {
+      final line4Y = baseLine1Y - (3 * staffSpacing);
+      _smuflEngine.drawCClef(
+        canvas,
+        anchorLine: Offset(28, line4Y),
+        staffSpace: staffSpacing,
+        color: palette.musicalSymbolsColor,
+      );
+    } else if (clef == InstrumentClef.treble8va) {
+      final line2Y = baseLine1Y - (1 * staffSpacing);
+      _smuflEngine.drawGClef(
+        canvas,
+        anchorLine2: Offset(28, line2Y),
+        staffSpace: staffSpacing,
+        color: palette.musicalSymbolsColor,
+      );
+      _drawUnicodeText(
+        canvas,
+        "8va",
+        28,
+        line2Y - (staffSpacing * 2.2),
+        11,
+        palette.musicalSymbolsColor,
+        weight: FontWeight.w700,
       );
     } else {
       final line2Y = baseLine1Y - (1 * staffSpacing);
