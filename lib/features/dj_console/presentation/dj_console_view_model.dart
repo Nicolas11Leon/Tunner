@@ -20,6 +20,7 @@ import '../domain/dj_mix_wav_encoder.dart';
 import '../domain/dj_transition_sfx_synthesizer.dart';
 import '../domain/memory_dj_deck_audio_player.dart';
 import '../domain/bpm_beat_tracker_engine.dart';
+import '../domain/pcm_wav_decoder.dart';
 import '../domain/dj_action.dart';
 import '../domain/dj_channel_fx_entity.dart';
 import '../domain/dj_controller_profile_entity.dart';
@@ -95,6 +96,7 @@ class DjConsoleViewModel extends ChangeNotifier {
   Float32List? _lastSamplerBuffer;
   Float32List? _deckSamplesA;
   Float32List? _deckSamplesB;
+  bool _isExplicitDemoMode = true;
 
   // Showcase / Auto-Demo Routine (15s)
   bool _isShowcaseRunning = false;
@@ -215,16 +217,22 @@ class DjConsoleViewModel extends ChangeNotifier {
     final deck = id == 'A' ? deckA : deckB;
     if (!deck.isPlaying) return 0.0;
     final samples = id == 'A'
-        ? (_deckSamplesA ??= _audioProcessor.generateDemoGroove(
-            bpm: deck.effectiveBpm,
-            frequencyHz: 55.0,
-            durationMs: 4000,
-          ))
-        : (_deckSamplesB ??= _audioProcessor.generateDemoGroove(
-            bpm: deck.effectiveBpm,
-            frequencyHz: 65.4,
-            durationMs: 4000,
-          ));
+        ? (_deckSamplesA ??
+              (_isExplicitDemoMode
+                  ? _audioProcessor.generateDemoGroove(
+                      bpm: deck.effectiveBpm,
+                      frequencyHz: 55.0,
+                      durationMs: 4000,
+                    )
+                  : Float32List(0)))
+        : (_deckSamplesB ??
+              (_isExplicitDemoMode
+                  ? _audioProcessor.generateDemoGroove(
+                      bpm: deck.effectiveBpm,
+                      frequencyHz: 65.4,
+                      durationMs: 4000,
+                    )
+                  : Float32List(0)));
     if (samples.isEmpty) return 0.0;
 
     final sampleRate = _audioProcessor.sampleRate;
@@ -391,40 +399,52 @@ class DjConsoleViewModel extends ChangeNotifier {
         final sliceB = Float32List(sliceLength);
 
         if (deckA.isPlaying) {
-          final samples = _deckSamplesA ??= _audioProcessor.generateDemoGroove(
-            bpm: deckA.effectiveBpm,
-            frequencyHz: 55.0,
-            durationMs: 4000,
-          );
-          final maxStart = math.max(1, samples.length - sliceLength);
-          final startSample =
-              ((deckA.currentPositionMs / 1000.0) * sampleRate).round() %
-              maxStart;
-          for (
-            int s = 0;
-            s < sliceLength && (startSample + s) < samples.length;
-            s++
-          ) {
-            sliceA[s] = samples[startSample + s];
+          final samples =
+              _deckSamplesA ??
+              (_isExplicitDemoMode
+                  ? _audioProcessor.generateDemoGroove(
+                      bpm: deckA.effectiveBpm,
+                      frequencyHz: 55.0,
+                      durationMs: 4000,
+                    )
+                  : Float32List(0));
+          if (samples.isNotEmpty) {
+            final maxStart = math.max(1, samples.length - sliceLength);
+            final startSample =
+                ((deckA.currentPositionMs / 1000.0) * sampleRate).round() %
+                maxStart;
+            for (
+              int s = 0;
+              s < sliceLength && (startSample + s) < samples.length;
+              s++
+            ) {
+              sliceA[s] = samples[startSample + s];
+            }
           }
         }
 
         if (deckB.isPlaying) {
-          final samples = _deckSamplesB ??= _audioProcessor.generateDemoGroove(
-            bpm: deckB.effectiveBpm,
-            frequencyHz: 65.4,
-            durationMs: 4000,
-          );
-          final maxStart = math.max(1, samples.length - sliceLength);
-          final startSample =
-              ((deckB.currentPositionMs / 1000.0) * sampleRate).round() %
-              maxStart;
-          for (
-            int s = 0;
-            s < sliceLength && (startSample + s) < samples.length;
-            s++
-          ) {
-            sliceB[s] = samples[startSample + s];
+          final samples =
+              _deckSamplesB ??
+              (_isExplicitDemoMode
+                  ? _audioProcessor.generateDemoGroove(
+                      bpm: deckB.effectiveBpm,
+                      frequencyHz: 65.4,
+                      durationMs: 4000,
+                    )
+                  : Float32List(0));
+          if (samples.isNotEmpty) {
+            final maxStart = math.max(1, samples.length - sliceLength);
+            final startSample =
+                ((deckB.currentPositionMs / 1000.0) * sampleRate).round() %
+                maxStart;
+            for (
+              int s = 0;
+              s < sliceLength && (startSample + s) < samples.length;
+              s++
+            ) {
+              sliceB[s] = samples[startSample + s];
+            }
           }
         }
 
@@ -1179,6 +1199,7 @@ class DjConsoleViewModel extends ChangeNotifier {
     required Float32List audioSamples,
     int sampleRate = 44100,
   }) {
+    _isExplicitDemoMode = false;
     final estimatedBpm = BpmBeatTrackerEngine.estimateBpm(
       samples: audioSamples,
       sampleRate: sampleRate,
@@ -1234,6 +1255,7 @@ class DjConsoleViewModel extends ChangeNotifier {
     required Float32List audioSamples,
     int sampleRate = 44100,
   }) async {
+    _isExplicitDemoMode = false;
     final analysis = await Isolate.run(() {
       final estimatedBpm = BpmBeatTrackerEngine.estimateBpm(
         samples: audioSamples,
@@ -1328,6 +1350,7 @@ class DjConsoleViewModel extends ChangeNotifier {
     String artist = 'Estudio',
     bool reloadAudioPlayer = true,
   }) {
+    _isExplicitDemoMode = false;
     _orchestrator.loadTrack(
       deckId,
       title: title,
@@ -1361,9 +1384,31 @@ class DjConsoleViewModel extends ChangeNotifier {
     String? artist,
     double? bpm,
   }) async {
+    _isExplicitDemoMode = false;
     final finalTitle =
         title ??
         (filePath != null ? filePath.split('/').last : 'Track $deckId');
+
+    Uint8List? bytes = wavBytes;
+    if (bytes == null && filePath != null) {
+      try {
+        bytes = await _fileSystemRepository.readFile(filePath);
+      } catch (_) {}
+    }
+
+    if (bytes != null && bytes.isNotEmpty) {
+      final pcm = PcmWavDecoder.decodeWavToFloat32(bytes);
+      if (pcm.isNotEmpty) {
+        await loadTrackWithBeatTrackingAsync(
+          deckId,
+          title: finalTitle,
+          artist: artist ?? 'Archivo Local',
+          audioSamples: pcm,
+        );
+        return;
+      }
+    }
+
     final finalBpm = bpm ?? 124.0;
     await _deckAudioPlayer.loadDeckTrack(
       deckId,
