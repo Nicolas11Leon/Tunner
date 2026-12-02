@@ -463,6 +463,34 @@ class HierarchicalScore {
     );
   }
 
+  @override
+  bool operator ==(Object other) {
+    if (identical(this, other)) return true;
+    if (other is! HierarchicalScore) return false;
+    if (title != other.title ||
+        baseBpm != other.baseBpm ||
+        staffCount != other.staffCount ||
+        schemaVersion != other.schemaVersion ||
+        ticksPerQuarter != other.ticksPerQuarter ||
+        measures.length != other.measures.length) {
+      return false;
+    }
+    for (int i = 0; i < measures.length; i++) {
+      if (measures[i] != other.measures[i]) return false;
+    }
+    return true;
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    title,
+    baseBpm,
+    staffCount,
+    schemaVersion,
+    ticksPerQuarter,
+    Object.hashAll(measures),
+  );
+
   /// Genera estudios pedagógicos canónicos para validación y práctica interactiva.
   static List<HierarchicalScore> getCanonicalStudies() {
     return [

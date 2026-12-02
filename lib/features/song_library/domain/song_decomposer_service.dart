@@ -671,11 +671,31 @@ class SongDecomposerService {
           ],
         );
       }
-      final rootNote = firstPitched.first.noteName;
-      final rootFreq = NoteEntity.frequencyForNote(rootNote);
-      final rootMidi = rootFreq > 20.0
-          ? NoteEntity.fromFrequency(rootFreq).midiNumber
-          : 60;
+      final melodyName = firstPitched.first.noteName;
+      final melodySp = SpelledPitch.tryParse(melodyName);
+      final key = Key.fromFifths(
+        m.keySignatureFifths,
+        isMinorMode ? KeyMode.minor : KeyMode.major,
+      );
+      final scale = Scale.fromKey(key);
+      // Seleccionar grado diatonico (I, IV, V, vi, ii) cuya triada contenga la nota melodica
+      var rootSp = melodySp ?? key.tonic;
+      if (melodySp != null) {
+        const candidateDegrees = [1, 5, 4, 6, 2, 3];
+        for (final deg in candidateDegrees) {
+          final triadNotes = [
+            scale.degree(deg),
+            scale.degree(deg + 2),
+            scale.degree(deg + 4),
+          ];
+          if (triadNotes.any((t) => t.pitchClass == melodySp.pitchClass)) {
+            rootSp = triadNotes.first;
+            break;
+          }
+        }
+      }
+      final rootNote = rootSp.toSolfege();
+      final rootMidi = rootSp.midi;
       final (thirdSemitones, fifthSemitones) = _resolveDiatonicTriadIntervals(
         rootMidi: rootMidi,
         keySignatureFifths: m.keySignatureFifths,
@@ -949,12 +969,33 @@ class SongDecomposerService {
     );
   }
 
-  /// Adapta una partitura jerárquica a la tesitura natural de un instrumento.
+  /// Adapta una partitura jerárquica a la tesitura natural de un instrumento
+  /// desplazando por frase según la mediana del rango para preservar el contorno melódico.
   static HierarchicalScore adaptScoreToInstrument(
     HierarchicalScore score,
     InstrumentProfileEntity instrument,
   ) {
     const adapter = InstrumentPedagogyAdapterEngine();
+
+    final phraseMidis = <int>[];
+    for (final measure in score.measures) {
+      for (final note in measure.notes) {
+        if (note.isRest || note.noteName.isEmpty) continue;
+        final midi = adapter.noteNameToMidi(note.noteName);
+        if (midi != null) phraseMidis.add(midi);
+      }
+    }
+
+    int phraseShiftSemitones = 0;
+    if (phraseMidis.isNotEmpty) {
+      phraseMidis.sort();
+      final medianMidi = phraseMidis[phraseMidis.length ~/ 2];
+      final targetMedian = adapter.shiftMidiToInstrumentRange(
+        medianMidi,
+        instrument,
+      );
+      phraseShiftSemitones = ((targetMedian - medianMidi) / 12.0).round() * 12;
+    }
 
     final adaptedMeasures = score.measures.map((measure) {
       final adaptedNotes = measure.notes.map((note) {
@@ -965,10 +1006,7 @@ class SongDecomposerService {
         final parsedMidi = adapter.noteNameToMidi(note.noteName);
         if (parsedMidi == null) return note;
 
-        final shiftedMidi = adapter.shiftMidiToInstrumentRange(
-          parsedMidi,
-          instrument,
-        );
+        final shiftedMidi = (parsedMidi + phraseShiftSemitones).clamp(0, 127);
         final shiftedNoteName = adapter.midiToNoteName(shiftedMidi);
 
         return note.copyWith(noteName: shiftedNoteName);
