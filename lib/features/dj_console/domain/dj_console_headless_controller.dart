@@ -1,7 +1,7 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
-import '../../../core/audio/domain/offline_wav_decoder.dart';
+import '../../../core/audio/domain/canonical_wav_codec.dart';
 import 'bpm_beat_tracker_engine.dart';
 import 'dj_action.dart';
 import 'dj_audio_processor.dart';
@@ -13,7 +13,6 @@ import 'dj_performance_orchestrator.dart';
 import 'dj_smart_automix_engine.dart';
 import 'dj_stem_isolation_entity.dart';
 import 'dj_transition_sfx_synthesizer.dart';
-import 'dj_mix_wav_encoder.dart';
 
 /// Immutable acoustic analysis summary for a track loaded into the headless DJ controller.
 class DjTrackAnalysisResult {
@@ -591,7 +590,7 @@ class DjConsoleHeadlessController {
       stereoInterleaved[i * 2 + 1] = s;
     }
 
-    final wavBytes = DjMixWavEncoder.encode(
+    final wavBytes = CanonicalWavCodec.encodeInterleaved(
       samples: stereoInterleaved,
       sampleRate: safeSampleRate,
       numChannels: 2,

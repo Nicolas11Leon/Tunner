@@ -2,11 +2,10 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:tunner/core/audio/domain/offline_wav_decoder.dart';
+import 'package:tunner/core/audio/domain/canonical_wav_codec.dart';
 import 'package:tunner/features/dj_console/domain/dj_console_headless_controller.dart';
 import 'package:tunner/features/dj_console/domain/dj_crossfader_entity.dart';
 import 'package:tunner/features/dj_console/domain/dj_harmonic_camelot_engine.dart';
-import 'package:tunner/features/dj_console/domain/dj_mix_wav_encoder.dart';
 import 'package:tunner/features/dj_console/domain/dj_smart_automix_engine.dart';
 
 Float32List _generateChordSamples({
@@ -30,7 +29,7 @@ Float32List _generateChordSamples({
 }
 
 Uint8List _encodeMonoWav(Float32List samples, {int sampleRate = 44100}) {
-  return DjMixWavEncoder.encode(
+  return CanonicalWavCodec.encodeInterleaved(
     samples: samples,
     sampleRate: sampleRate,
     numChannels: 1,

@@ -1,17 +1,86 @@
 import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
+import '../../../core/audio/domain/canonical_wav_codec.dart';
 import '../../../core/concurrency/infrastructure/isolate_heavy_compute_runner.dart';
 import '../../../core/domain/theory/theory.dart';
-import '../domain/pcm_wav_synthesizer.dart';
+import '../domain/offline_score_wav_renderer.dart';
 import '../domain/sf2/sf2_models.dart';
 import '../domain/sf2/sf2_parser.dart';
 import '../domain/sf2/sf2_wavetable_oscillator.dart';
 import '../domain/sf2/tunner_acoustic_soundfont_bank.dart';
-import '../domain/sf2/i_soundfont_synthesizer_service.dart';
 import 'tiny_soundfont_ffi.dart';
 
 export '../domain/sf2/i_soundfont_synthesizer_service.dart';
+
+/// Sesion offline dedicada respaldada por una instancia aislada de [TinySoundFontFfi].
+class _TinySoundFontOfflineSession implements IOfflineSynthPoolSession {
+  final TinySoundFontFfi _tiny;
+  Float32List _scratchLeft = Float32List(1024);
+  Float32List _scratchRight = Float32List(1024);
+
+  _TinySoundFontOfflineSession(this._tiny);
+
+  @override
+  int get sampleRate => _tiny.sampleRate;
+
+  @override
+  bool hasPreset({required int bank, required int preset}) =>
+      _tiny.hasPreset(bank: bank, preset: preset);
+
+  @override
+  void noteOn({
+    required int bank,
+    required int preset,
+    required int midiKey,
+    required double velocity,
+  }) {
+    _tiny.noteOn(
+      bank: bank,
+      preset: preset,
+      midiKey: midiKey,
+      velocity: velocity,
+    );
+  }
+
+  @override
+  void noteOff({required int bank, required int preset, required int midiKey}) {
+    _tiny.noteOff(bank: bank, preset: preset, midiKey: midiKey);
+  }
+
+  @override
+  void reset() {
+    _tiny.reset();
+  }
+
+  @override
+  void renderStereoBlock({
+    required Float64List leftOut,
+    required Float64List rightOut,
+    required int frameCount,
+  }) {
+    if (frameCount <= 0) return;
+    if (_scratchLeft.length < frameCount) {
+      _scratchLeft = Float32List(frameCount);
+      _scratchRight = Float32List(frameCount);
+    }
+    _tiny.renderPlanarInto(
+      _scratchLeft,
+      _scratchRight,
+      frameCount: frameCount,
+      mixIntoExisting: false,
+    );
+    for (int i = 0; i < frameCount; i++) {
+      leftOut[i] = _scratchLeft[i];
+      rightOut[i] = _scratchRight[i];
+    }
+  }
+
+  @override
+  void dispose() {
+    _tiny.dispose();
+  }
+}
 
 /// Servicio de aplicación e infraestructura para la síntesis de audio SoundFont SF2.
 /// Maneja la carga de bancos, selección de preset y renderizado de notas a buffers WAV canónicos.
@@ -19,7 +88,8 @@ export '../domain/sf2/i_soundfont_synthesizer_service.dart';
 /// Cuando se solicita un archivo `.sf2` real mediante [fromSoundFontFile], [loadSoundFontFileAsync]
 /// o `preferNativeTinySoundFont: true`, delega la sintesis estereo SF2 2.04 a [TinySoundFontFfi]
 /// sin fallback silencioso ante presets inexistentes.
-class SoundFontSynthesizerService implements ISoundFontSynthesizerService {
+class SoundFontSynthesizerService
+    implements IOfflineRenderCapableSoundFontService {
   SoundFontSynthesizerService({
     Sf2SoundFont? initialBank,
     this.preferNativeTinySoundFont = false,
@@ -47,6 +117,36 @@ class SoundFontSynthesizerService implements ISoundFontSynthesizerService {
       ),
       preferNativeTinySoundFont: true,
     );
+    service._sourceFilePath = filePath;
+    service._sourceBytes = null;
+    service._customLibraryPath = customLibraryPath;
+    service._attachNativeSynth(tiny);
+    return service;
+  }
+
+  /// Crea un servicio respaldado por TinySoundFont nativo cargando un buffer `.sf2` en memoria.
+  factory SoundFontSynthesizerService.fromSoundFontBytes(
+    Uint8List sf2Bytes, {
+    int sampleRate = 44100,
+    int maxVoices = 64,
+    String? customLibraryPath,
+  }) {
+    final tiny = TinySoundFontFfi.fromBytes(
+      sf2Bytes,
+      sampleRate: sampleRate,
+      maxVoices: maxVoices,
+      customLibraryPath: customLibraryPath,
+    );
+    final service = SoundFontSynthesizerService(
+      initialBank: _buildMetadataSoundFont(
+        name: 'SoundFont Memory Bank',
+        presets: tiny.listPresets(),
+      ),
+      preferNativeTinySoundFont: true,
+    );
+    service._sourceFilePath = null;
+    service._sourceBytes = Uint8List.fromList(sf2Bytes);
+    service._customLibraryPath = customLibraryPath;
     service._attachNativeSynth(tiny);
     return service;
   }
@@ -56,6 +156,9 @@ class SoundFontSynthesizerService implements ISoundFontSynthesizerService {
   int _activeBank = 0;
   int _activePatch = 0; // Default: Grand Piano (GM #0)
   TinySoundFontFfi? _tinySoundFont;
+  String? _sourceFilePath;
+  Uint8List? _sourceBytes;
+  String? _customLibraryPath;
   final Sf2WavetableOscillator _oscillator = const Sf2WavetableOscillator();
   final Sf2Parser _parser = const Sf2Parser();
 
@@ -68,7 +171,26 @@ class SoundFontSynthesizerService implements ISoundFontSynthesizerService {
   List<Sf2Preset> get availablePresets => _activeSoundFont.presets;
   bool get isUsingNativeTinySoundFont =>
       _tinySoundFont != null && _tinySoundFont!.isLoaded;
+  @override
+  bool get hasNativeSoundFontBackend => isUsingNativeTinySoundFont;
   TinySoundFontFfi? get nativeTinySoundFont => _tinySoundFont;
+  String? get nativeSourceFilePath => _sourceFilePath;
+  Uint8List? get nativeSourceBytes => _sourceBytes;
+  String? get nativeCustomLibraryPath => _customLibraryPath;
+
+  @override
+  IOfflineSynthPoolSession? createDedicatedOfflineSession({
+    required int sampleRate,
+    int maxVoices = 64,
+  }) {
+    final tiny = _tinySoundFont;
+    if (tiny == null || !tiny.isLoaded) return null;
+    final cloned = tiny.cloneForOfflineRender(
+      sampleRate: sampleRate,
+      maxVoices: maxVoices,
+    );
+    return _TinySoundFontOfflineSession(cloned);
+  }
 
   static Sf2SoundFont _buildMetadataSoundFont({
     required String name,
@@ -137,6 +259,9 @@ class SoundFontSynthesizerService implements ISoundFontSynthesizerService {
   Future<void> loadSoundFontFromBytesAsync(Uint8List sf2Bytes) async {
     if (preferNativeTinySoundFont) {
       final tiny = TinySoundFontFfi.fromBytes(sf2Bytes);
+      _sourceFilePath = null;
+      _sourceBytes = Uint8List.fromList(sf2Bytes);
+      _customLibraryPath = null;
       _activeSoundFont = _buildMetadataSoundFont(
         name: 'SoundFont Memory Bank',
         presets: tiny.listPresets(),
@@ -148,6 +273,9 @@ class SoundFontSynthesizerService implements ISoundFontSynthesizerService {
     final parsed = await _parseSoundFontInIsolate(sf2Bytes);
     _tinySoundFont?.dispose();
     _tinySoundFont = null;
+    _sourceFilePath = null;
+    _sourceBytes = null;
+    _customLibraryPath = null;
     _activeSoundFont = parsed;
     _activeBank = parsed.presets.isNotEmpty ? parsed.presets.first.bank : 0;
     _activePatch = parsed.presets.isNotEmpty ? parsed.presets.first.patch : 0;
@@ -174,6 +302,9 @@ class SoundFontSynthesizerService implements ISoundFontSynthesizerService {
       maxVoices: maxVoices,
       customLibraryPath: customLibraryPath,
     );
+    _sourceFilePath = filePath;
+    _sourceBytes = bytes;
+    _customLibraryPath = customLibraryPath;
     _activeSoundFont = _buildMetadataSoundFont(
       name: filePath.split(Platform.pathSeparator).last,
       presets: tiny.listPresets(),
@@ -186,6 +317,9 @@ class SoundFontSynthesizerService implements ISoundFontSynthesizerService {
   void resetToEssentialsBank() {
     _tinySoundFont?.dispose();
     _tinySoundFont = null;
+    _sourceFilePath = null;
+    _sourceBytes = null;
+    _customLibraryPath = null;
     _activeSoundFont =
         TunnerAcousticSoundFontBank.buildAcousticEssentialsBank();
     _activeBank = 0;
@@ -367,24 +501,12 @@ class SoundFontSynthesizerService implements ISoundFontSynthesizerService {
     Float64List samples, {
     int sampleRate = 44100,
   }) {
-    final pcmBytes = Int16List(samples.length);
-    for (int i = 0; i < samples.length; i++) {
-      final s = samples[i].clamp(-32767.0, 32767.0).round();
-      pcmBytes[i] = s;
-    }
-
-    final pcmByteData = pcmBytes.buffer.asUint8List();
-    final header = PcmWavSynthesizer.buildWavHeader(
-      pcmDataBytes: pcmByteData.length,
+    return CanonicalWavCodec.encodeMono(
+      samples,
       sampleRate: sampleRate,
-      channels: 1,
-      bitsPerSample: 16,
+      format: WavSampleFormat.pcm16,
+      inputScale: 32768.0,
     );
-
-    final outBuilder = BytesBuilder(copy: false);
-    outBuilder.add(header);
-    outBuilder.add(pcmByteData);
-    return outBuilder.takeBytes();
   }
 
   static Uint8List _generateFallbackWav({

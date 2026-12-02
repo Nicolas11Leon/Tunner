@@ -1,13 +1,13 @@
 import 'dart:async';
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
+import '../../../core/audio/domain/canonical_wav_codec.dart';
 import '../../../core/design_system/studio_design_system.dart';
 import '../../../core/domain/theory/theory.dart' hide Key, ChordQuality;
 import '../../harmonic_tutor/domain/harmonic_role_entity.dart';
 import '../../harmonic_tutor/domain/harmonic_tutor_session_entity.dart';
 import '../../harmonic_tutor/presentation/harmonic_tutor_modal.dart';
 import '../../harmonic_tutor/presentation/harmonic_tutor_view_model.dart';
-import '../../media_vault/domain/wav_pcm_codec.dart';
 import '../../tuner/presentation/acoustic_telemetry_bus.dart';
 import '../../tuner_viewmodel.dart';
 import '../domain/chord_entity.dart';
@@ -555,7 +555,7 @@ class ChordAnalyzerModal extends StatelessWidget {
         chordType: _mapChordQualityToTutorType(chord),
       ),
       onPlayDroneSamples: (samples, sampleRate) {
-        final wavBytes = const WavPcmCodec().encodeMono16Bit(
+        final wavBytes = const CanonicalWavCodec().encodeMono16Bit(
           Float64List.fromList(samples),
           sampleRate: sampleRate,
         );

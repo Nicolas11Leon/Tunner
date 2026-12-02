@@ -1,6 +1,6 @@
 import 'dart:typed_data';
 
-import '../../core/audio/domain/offline_wav_decoder.dart';
+import '../../core/audio/domain/canonical_wav_codec.dart';
 import '../../features/chord_analyzer/domain/chord_entity.dart';
 import '../../features/chord_analyzer/domain/chroma_vector_calculator.dart';
 import '../../features/chord_analyzer/domain/polyphonic_chord_recognizer.dart';
@@ -9,7 +9,6 @@ import '../../features/harmonic_tutor/domain/harmonic_reference_synth.dart';
 import '../../features/harmonic_tutor/domain/harmonic_role_entity.dart';
 import '../../features/harmonic_tutor/domain/harmonic_tutor_session_entity.dart';
 import '../../features/harmonic_tutor/domain/just_intonation_calculator.dart';
-import '../../features/media_vault/domain/wav_pcm_codec.dart';
 import '../facade/tunner_headless_facade.dart';
 import '../protocol/mcp_error_codes.dart';
 import '../protocol/mcp_primitives.dart';
@@ -20,7 +19,7 @@ import '../protocol/mcp_registry.dart';
 /// diagnostics, and JI reference chord synthesis.
 class HarmonyChordsMcpModule implements IMcpFeatureModule {
   final TunnerHeadlessFacade facade;
-  final WavPcmCodec _wavCodec;
+  final CanonicalWavCodec _wavCodec;
   final PolyphonicChordRecognizer _statefulRecognizer;
 
   HarmonicTutorSessionEntity _session = const HarmonicTutorSessionEntity();
@@ -28,9 +27,9 @@ class HarmonyChordsMcpModule implements IMcpFeatureModule {
 
   HarmonyChordsMcpModule(
     this.facade, {
-    WavPcmCodec? wavCodec,
+    CanonicalWavCodec? wavCodec,
     PolyphonicChordRecognizer? statefulRecognizer,
-  }) : _wavCodec = wavCodec ?? const WavPcmCodec(),
+  }) : _wavCodec = wavCodec ?? const CanonicalWavCodec(),
        _statefulRecognizer =
            statefulRecognizer ?? PolyphonicChordRecognizer(stateless: false);
 

@@ -4,7 +4,7 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:tunner/features/media_vault/domain/wav_pcm_codec.dart';
+import 'package:tunner/core/audio/domain/canonical_wav_codec.dart';
 import 'package:tunner/mcp/facade/tunner_headless_facade.dart';
 import 'package:tunner/mcp/modules/ear_training_mcp_module.dart';
 import 'package:tunner/mcp/modules/harmony_chords_mcp_module.dart';
@@ -73,7 +73,7 @@ void main() {
       }
       samples[i] = s.clamp(-1.0, 1.0);
     }
-    const codec = WavPcmCodec();
+    const codec = CanonicalWavCodec();
     final bytes = codec.encodeMono16Bit(samples, sampleRate: sampleRate);
     final file = File(
       '${tempWorkspace.path}${Platform.pathSeparator}$relativeName',

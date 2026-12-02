@@ -2,9 +2,9 @@ import 'dart:convert';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import '../../../core/audio/domain/canonical_wav_codec.dart';
 import 'i_media_io_port.dart';
 import 'media_asset_entity.dart';
-import 'wav_pcm_codec.dart';
 
 /// In-memory repository for the Multimedia Vault with deterministic seeded
 /// offline demo assets materialized lazily on demand so construction never
@@ -25,7 +25,7 @@ class InMemoryMediaVaultRepository implements IMediaVaultRepository {
   bool _seeded;
 
   InMemoryMediaVaultRepository({bool seedDefaultAssets = true})
-      : _seeded = !seedDefaultAssets;
+    : _seeded = !seedDefaultAssets;
 
   /// Indicates whether default demo seeds have already been materialized.
   bool get isSeeded => _seeded;
@@ -92,7 +92,7 @@ class InMemoryMediaVaultRepository implements IMediaVaultRepository {
   }
 
   MediaAssetEntity _buildSeedAsset(String id) {
-    const codec = WavPcmCodec();
+    const codec = CanonicalWavCodec();
     final now = DateTime.utc(2026, 11, 14);
 
     switch (id) {
@@ -100,10 +100,22 @@ class InMemoryMediaVaultRepository implements IMediaVaultRepository {
         final houseSamples = _generateMusicalSequence(
           44100,
           4000,
-          const <double>[110.0, 110.0, 130.81, 146.83, 164.81, 146.83, 130.81, 110.0],
+          const <double>[
+            110.0,
+            110.0,
+            130.81,
+            146.83,
+            164.81,
+            146.83,
+            130.81,
+            110.0,
+          ],
           amplitude: 0.42,
         );
-        final houseWavBytes = codec.encodeMono16Bit(houseSamples, sampleRate: 44100);
+        final houseWavBytes = codec.encodeMono16Bit(
+          houseSamples,
+          sampleRate: 44100,
+        );
         return MediaAssetEntity(
           id: 'seed_house_groove',
           title: 'Midnight Groove 124',
@@ -123,10 +135,22 @@ class InMemoryMediaVaultRepository implements IMediaVaultRepository {
         final vocalStemSamples = _generateMusicalSequence(
           44100,
           4000,
-          const <double>[440.0, 523.25, 587.33, 659.25, 587.33, 523.25, 493.88, 440.0],
+          const <double>[
+            440.0,
+            523.25,
+            587.33,
+            659.25,
+            587.33,
+            523.25,
+            493.88,
+            440.0,
+          ],
           amplitude: 0.36,
         );
-        final vocalWavBytes = codec.encodeMono16Bit(vocalStemSamples, sampleRate: 44100);
+        final vocalWavBytes = codec.encodeMono16Bit(
+          vocalStemSamples,
+          sampleRate: 44100,
+        );
         return MediaAssetEntity(
           id: 'seed_vocal_stem',
           title: 'Skyline Acapella Stem',
@@ -146,10 +170,21 @@ class InMemoryMediaVaultRepository implements IMediaVaultRepository {
         final fluteSamples = _generateMusicalSequence(
           44100,
           4000,
-          const <double>[440.0, 493.88, 523.25, 587.33, 659.25, 698.46, 783.99, 880.0],
+          const <double>[
+            440.0,
+            493.88,
+            523.25,
+            587.33,
+            659.25,
+            698.46,
+            783.99,
+            880.0,
+          ],
           amplitude: 0.30,
         );
-        final fluteXmlBytes = Uint8List.fromList(utf8.encode(_seedMusicXmlContent()));
+        final fluteXmlBytes = Uint8List.fromList(
+          utf8.encode(_seedMusicXmlContent()),
+        );
         return MediaAssetEntity(
           id: 'seed_flute_score',
           title: 'Estudio Melodico en La Menor',
@@ -212,7 +247,8 @@ class InMemoryMediaVaultRepository implements IMediaVaultRepository {
       final attack = math.min(1.0, localPos / 0.08);
       final release = math.min(1.0, (1.0 - localPos) / 0.15);
       final env = math.min(attack, release);
-      out[i] = (math.sin(2.0 * math.pi * freqHz * t) +
+      out[i] =
+          (math.sin(2.0 * math.pi * freqHz * t) +
               0.25 * math.sin(4.0 * math.pi * freqHz * t)) *
           env *
           amplitude *
@@ -241,13 +277,68 @@ class InMemoryMediaVaultRepository implements IMediaVaultRepository {
   Uint8List _seedMidiSmfBytes() {
     // SMF Type 0 valido (MThd + MTrk con 4 negras A2, C3, E3, G3 a 480 PPQ).
     return Uint8List.fromList(const <int>[
-      0x4D, 0x54, 0x68, 0x64, 0x00, 0x00, 0x00, 0x06, 0x00, 0x00, 0x00, 0x01, 0x01, 0xE0,
-      0x4D, 0x54, 0x72, 0x6B, 0x00, 0x00, 0x00, 0x24,
-      0x00, 0x90, 0x2D, 0x60, 0x83, 0x60, 0x80, 0x2D, 0x00,
-      0x00, 0x90, 0x30, 0x60, 0x83, 0x60, 0x80, 0x30, 0x00,
-      0x00, 0x90, 0x34, 0x60, 0x83, 0x60, 0x80, 0x34, 0x00,
-      0x00, 0x90, 0x37, 0x60, 0x83, 0x60, 0x80, 0x37, 0x00,
-      0x00, 0xFF, 0x2F, 0x00,
+      0x4D,
+      0x54,
+      0x68,
+      0x64,
+      0x00,
+      0x00,
+      0x00,
+      0x06,
+      0x00,
+      0x00,
+      0x00,
+      0x01,
+      0x01,
+      0xE0,
+      0x4D,
+      0x54,
+      0x72,
+      0x6B,
+      0x00,
+      0x00,
+      0x00,
+      0x24,
+      0x00,
+      0x90,
+      0x2D,
+      0x60,
+      0x83,
+      0x60,
+      0x80,
+      0x2D,
+      0x00,
+      0x00,
+      0x90,
+      0x30,
+      0x60,
+      0x83,
+      0x60,
+      0x80,
+      0x30,
+      0x00,
+      0x00,
+      0x90,
+      0x34,
+      0x60,
+      0x83,
+      0x60,
+      0x80,
+      0x34,
+      0x00,
+      0x00,
+      0x90,
+      0x37,
+      0x60,
+      0x83,
+      0x60,
+      0x80,
+      0x37,
+      0x00,
+      0x00,
+      0xFF,
+      0x2F,
+      0x00,
     ]);
   }
 }

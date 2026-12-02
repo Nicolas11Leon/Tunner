@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 import '../../logging/domain/i_studio_logger.dart';
+import '../domain/canonical_wav_codec.dart';
 import '../domain/i_studio_master_capture_service.dart';
 
 /// Implementación en infraestructura de [IStudioMasterCaptureService]
@@ -58,10 +59,11 @@ class StudioMasterCaptureService implements IStudioMasterCaptureService {
     _randomAccessFile = await file.open(mode: FileMode.write);
 
     // Escribir cabecera WAV provisional de 44 bytes con tamaño 0
-    final dummyHeader = _buildWavHeader(
-      dataSizeBytes: 0,
+    final dummyHeader = CanonicalWavCodec.buildHeader(
+      dataBytes: 0,
       sampleRate: _sampleRate,
       channels: _channels,
+      format: WavSampleFormat.pcm16,
     );
     await _randomAccessFile!.writeFrom(dummyHeader);
 
@@ -133,10 +135,11 @@ class StudioMasterCaptureService implements IStudioMasterCaptureService {
       if (_randomAccessFile != null) {
         // Regresar al inicio del archivo y sobreescribir la cabecera WAV con el tamaño exacto
         await _randomAccessFile!.setPosition(0);
-        final finalHeader = _buildWavHeader(
-          dataSizeBytes: _totalAudioBytes,
+        final finalHeader = CanonicalWavCodec.buildHeader(
+          dataBytes: _totalAudioBytes,
           sampleRate: _sampleRate,
           channels: _channels,
+          format: WavSampleFormat.pcm16,
         );
         await _randomAccessFile!.writeFrom(finalHeader);
         await _randomAccessFile!.flush();
@@ -155,71 +158,6 @@ class StudioMasterCaptureService implements IStudioMasterCaptureService {
     final path = _currentFilePath;
     _currentFilePath = null;
     return path;
-  }
-
-  /// Construye una cabecera canónica RIFF WAV estándar de 44 bytes.
-  Uint8List _buildWavHeader({
-    required int dataSizeBytes,
-    required int sampleRate,
-    required int channels,
-  }) {
-    final header = ByteData(44);
-    final byteRate = sampleRate * channels * 2;
-    final blockAlign = channels * 2;
-    final totalChunkSize = 36 + dataSizeBytes;
-
-    // 0..3: "RIFF"
-    header.setUint8(0, 0x52); // 'R'
-    header.setUint8(1, 0x49); // 'I'
-    header.setUint8(2, 0x46); // 'F'
-    header.setUint8(3, 0x46); // 'F'
-
-    // 4..7: ChunkSize
-    header.setUint32(4, totalChunkSize, Endian.little);
-
-    // 8..11: "WAVE"
-    header.setUint8(8, 0x57); // 'W'
-    header.setUint8(9, 0x41); // 'A'
-    header.setUint8(10, 0x56); // 'V'
-    header.setUint8(11, 0x45); // 'E'
-
-    // 12..15: "fmt "
-    header.setUint8(12, 0x66); // 'f'
-    header.setUint8(13, 0x6D); // 'm'
-    header.setUint8(14, 0x74); // 't'
-    header.setUint8(15, 0x20); // ' '
-
-    // 16..19: Subchunk1Size (16 para PCM)
-    header.setUint32(16, 16, Endian.little);
-
-    // 20..21: AudioFormat (1 = PCM lineal sin compresión)
-    header.setUint16(20, 1, Endian.little);
-
-    // 22..23: NumChannels
-    header.setUint16(22, channels, Endian.little);
-
-    // 24..27: SampleRate
-    header.setUint32(24, sampleRate, Endian.little);
-
-    // 28..31: ByteRate
-    header.setUint32(28, byteRate, Endian.little);
-
-    // 32..33: BlockAlign
-    header.setUint16(32, blockAlign, Endian.little);
-
-    // 34..35: BitsPerSample (16 bits)
-    header.setUint16(34, 16, Endian.little);
-
-    // 36..39: "data"
-    header.setUint8(36, 0x64); // 'd'
-    header.setUint8(37, 0x61); // 'a'
-    header.setUint8(38, 0x74); // 't'
-    header.setUint8(39, 0x61); // 'a'
-
-    // 40..43: Subchunk2Size (tamaño de los datos PCM en bytes)
-    header.setUint32(40, dataSizeBytes, Endian.little);
-
-    return header.buffer.asUint8List();
   }
 
   @override

@@ -52,6 +52,7 @@ import '../../../core/terminal/presentation/tunner_os_terminal_drawer.dart';
 import '../../../core/audio/domain/i_audio_transcoder_port.dart';
 import '../../../core/audio/infrastructure/ffmpeg_audio_transcoder_service.dart';
 import '../../../core/audio/infrastructure/studio_master_clock_service.dart';
+import '../../../core/audio/domain/canonical_wav_codec.dart';
 import '../../../core/audio/infrastructure/studio_audio_device_matrix_service.dart';
 import '../../../core/audio/infrastructure/studio_audio_engine.dart';
 import '../../../core/audio/infrastructure/studio_audio_hardware_persistence_service.dart';
@@ -63,7 +64,6 @@ import '../../../app/terminal_feature_adapters.dart';
 import '../../../core/channels/domain/studio_patchbay_routing_service.dart';
 import '../../harmonic_tutor/presentation/harmonic_tutor_modal.dart';
 import '../../harmonic_tutor/presentation/harmonic_tutor_view_model.dart';
-import '../../media_vault/domain/wav_pcm_codec.dart';
 import '../../media_vault/presentation/media_vault_viewmodel.dart';
 import '../../media_vault/presentation/media_vault_workspace_modal.dart';
 
@@ -1435,7 +1435,7 @@ class _MainAppShellState extends State<MainAppShell> {
       initialRootFrequency: viewModel.frequency,
       initialRootNoteName: viewModel.noteName,
       onPlayDroneSamples: (samples, sampleRate) {
-        final wavBytes = const WavPcmCodec().encodeMono16Bit(
+        final wavBytes = const CanonicalWavCodec().encodeMono16Bit(
           Float64List.fromList(samples),
           sampleRate: sampleRate,
         );

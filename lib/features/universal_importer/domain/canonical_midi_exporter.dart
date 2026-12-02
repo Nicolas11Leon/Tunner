@@ -105,6 +105,143 @@ class CanonicalMidiExporter {
     );
   }
 
+  /// Exporta un [theory.FullSongScore] a SMF Format 1 preservando una pista MTrk
+  /// por cada [theory.Part] con su programa GM, banco/canal (canal 9 para percusion)
+  /// y notas reales en resolucion PPQ 960.
+  Uint8List exportFullSong({
+    required theory.FullSongScore score,
+    int? bpm,
+    String? trackName,
+  }) {
+    const int targetPpq = theory.ppq;
+    final int safeBpm = (bpm ?? score.metadata.initialTempo.round()).clamp(
+      20,
+      300,
+    );
+    final String resolvedTitle =
+        (trackName != null && trackName.trim().isNotEmpty)
+        ? trackName.trim()
+        : score.metadata.title;
+
+    final tracks = <Uint8List>[];
+
+    // Pista 0: Conductor (Nombre, Tempo, Time Signatures)
+    final metaEvents = <_MidiEvent>[];
+    final titleBytes = utf8.encode(resolvedTitle);
+    metaEvents.add(
+      _MidiEvent(
+        absoluteTick: 0,
+        data: [0xFF, 0x03, ...encodeVlq(titleBytes.length), ...titleBytes],
+      ),
+    );
+    final int usPerBeat = (60000000.0 / safeBpm).round().clamp(1, 0xFFFFFF);
+    metaEvents.add(
+      _MidiEvent(
+        absoluteTick: 0,
+        data: [
+          0xFF,
+          0x51,
+          0x03,
+          (usPerBeat >> 16) & 0xFF,
+          (usPerBeat >> 8) & 0xFF,
+          usPerBeat & 0xFF,
+        ],
+      ),
+    );
+    final refMeasures = score.parts.isNotEmpty
+        ? score.measuresForPart(score.parts.first)
+        : score.measures;
+    if (refMeasures.isEmpty) {
+      metaEvents.add(_timeSignatureEvent(0, TimeSignature.commonTime44));
+    } else {
+      int measureBaseTick = 0;
+      TimeSignature? prevTs;
+      for (final m in refMeasures) {
+        final ts = TimeSignature.fromTheory(m.timeSignature);
+        if (prevTs == null || ts != prevTs) {
+          metaEvents.add(_timeSignatureEvent(measureBaseTick, ts));
+          prevTs = ts;
+        }
+        measureBaseTick += m.timeSignature.totalTicks;
+      }
+    }
+    tracks.add(_serializeTrackEvents(metaEvents));
+
+    // Pistas 1..N: Una pista por Part
+    int melodicChannelIdx = 0;
+    for (final part in score.parts) {
+      int channel;
+      if (part.isPercussion) {
+        channel = 9;
+      } else {
+        channel = melodicChannelIdx % 15;
+        if (channel >= 9) channel += 1;
+        melodicChannelIdx++;
+      }
+
+      final trackEvents = <_MidiEvent>[];
+      final partNameBytes = utf8.encode(
+        part.id.isNotEmpty ? part.id : part.instrumentId,
+      );
+      trackEvents.add(
+        _MidiEvent(
+          absoluteTick: 0,
+          data: [
+            0xFF,
+            0x03,
+            ...encodeVlq(partNameBytes.length),
+            ...partNameBytes,
+          ],
+        ),
+      );
+      trackEvents.add(
+        _MidiEvent(
+          absoluteTick: 0,
+          data: [0xC0 | channel, part.gmProgram.clamp(0, 127)],
+        ),
+      );
+
+      final measures = score.measuresForPart(part);
+      final int transp = part.isPercussion ? 0 : part.transposition.semitones;
+      int measureStartTick = 0;
+      for (final m in measures) {
+        for (final voiceNotes in m.voices.values) {
+          int cursor = 0;
+          for (final note in voiceNotes) {
+            if (note.grace) continue;
+            final int noteTicks = note.ticks;
+            final int startTick = measureStartTick + cursor;
+            final int endTick = startTick + noteTicks;
+            cursor += noteTicks;
+
+            final int? rawMidi = note.effectiveMidiPitch;
+            if (rawMidi == null) continue;
+            final int midiPitch = (rawMidi + transp).clamp(0, 127);
+            final int vel = note.velocity.clamp(1, 127);
+
+            trackEvents.add(
+              _MidiEvent(
+                absoluteTick: startTick,
+                data: [0x90 | channel, midiPitch, vel],
+              ),
+            );
+            trackEvents.add(
+              _MidiEvent(
+                absoluteTick: endTick,
+                data: [0x80 | channel, midiPitch, 0],
+              ),
+            );
+          }
+        }
+        measureStartTick += m.timeSignature.totalTicks;
+      }
+
+      tracks.add(_serializeTrackEvents(trackEvents));
+    }
+
+    return _assembleMidiFile(format: 1, tracks: tracks, targetPpq: targetPpq);
+  }
+
   Uint8List _exportSmfFormat0({
     required HierarchicalScore score,
     required int bpm,

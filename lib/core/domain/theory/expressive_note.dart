@@ -19,6 +19,7 @@ class NoteTie {
 
 class ExpressiveNote {
   final SpelledPitch? pitch;
+  final int? midiKey;
   final MusicalDuration duration;
   final int voice;
   final NoteTie tie;
@@ -31,6 +32,7 @@ class ExpressiveNote {
 
   const ExpressiveNote({
     this.pitch,
+    this.midiKey,
     required this.duration,
     this.voice = 1,
     this.tie = const NoteTie(),
@@ -44,8 +46,13 @@ class ExpressiveNote {
 
   int get ticks => duration.ticks;
 
+  /// Numero MIDI efectivo (`midiKey` para percusion no afinada, o `pitch.midi`).
+  /// Retorna `null` si representa un silencio musical.
+  int? get effectiveMidiPitch => midiKey ?? pitch?.midi;
+
   Map<String, Object?> toJson() => {
     'pitch': pitch?.spn,
+    if (midiKey != null) 'midiKey': midiKey,
     'duration': duration.toJson(),
     'voice': voice,
     'tie': tie.toJson(),
@@ -62,6 +69,7 @@ class ExpressiveNote {
       pitch: json['pitch'] != null
           ? SpelledPitch.parse(json['pitch'] as String)
           : null,
+      midiKey: (json['midiKey'] as num?)?.toInt(),
       duration: MusicalDuration.fromJson(
         json['duration'] as Map<String, Object?>,
       ),
