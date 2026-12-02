@@ -20,4 +20,11 @@ abstract class INativeDspBridge {
   /// de periodo fundamental o análisis de fase:
   /// r[k] = sum_{n} x[n] * x[n + k]
   void autoCorrelate(Float32List input, Float32List output);
+
+  /// Calcula la Funcion de Diferencia Cuadrada Normalizada (NSDF) para los
+  /// retardos [0..min(maxLag, input.length - 2)] mediante FFT (Wiener-Khinchin).
+  ///
+  /// Retorna `true` si el motor nativo completo el calculo en [nsdfOut], o
+  /// `false` si se debe usar el respaldo en Dart puro.
+  bool computeNsdf(Float64List input, Float64List nsdfOut, int maxLag);
 }

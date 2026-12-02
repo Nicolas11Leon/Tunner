@@ -18,6 +18,7 @@ if(MSVC)
     target_compile_options(tunner_dsp PRIVATE /O2 /W4)
 else()
     target_compile_options(tunner_dsp PRIVATE -O3 -fPIC -Wall -Wextra)
+    target_link_libraries(tunner_dsp PRIVATE m)
 endif()
 
 set_target_properties(tunner_dsp PROPERTIES

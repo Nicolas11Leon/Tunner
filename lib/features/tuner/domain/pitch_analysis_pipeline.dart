@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import '../../../core/audio/domain/ffi/i_native_dsp_bridge.dart';
 import 'instrument_acoustic_filter.dart';
 import 'mcleod_pitch_method.dart';
 import 'microphone_calibration_models.dart';
@@ -47,11 +48,11 @@ class PitchAnalysisPipeline {
     TunerDspConstants.telemetryWindowSamples,
   );
 
+  final INativeDspBridge? _bridge;
+
   InstrumentAcousticFilterConfig _filterConfig =
       InstrumentAcousticFilterConfig.universal();
-  McleodPitchMethod _mpm = const McleodPitchMethod(
-    minClarity: TunerDspConstants.workerMinClarity,
-  );
+  late McleodPitchMethod _mpm;
   double _gain = 1.0;
   bool _enableDcBlocker = true;
 
@@ -63,9 +64,18 @@ class PitchAnalysisPipeline {
   int _filled = 0;
   int _rmsThrottleCounter = 0;
 
-  PitchAnalysisPipeline({int sampleRate = 44100}) : _sampleRate = sampleRate {
-    _applyGeometry();
+  PitchAnalysisPipeline({int sampleRate = 44100, INativeDspBridge? bridge})
+    : _bridge = bridge,
+      _sampleRate = sampleRate {
+    _mpm = McleodPitchMethod(
+      minClarity: TunerDspConstants.workerMinClarity,
+      bridge: _bridge,
+    );
+    _applyGeometry(resetSliding: true);
   }
+
+  /// Indica si el pipeline delega la NSDF por FFT al puente nativo C FFI.
+  bool get isUsingNativeDsp => _bridge?.isNativeAvailable ?? false;
 
   /// Frecuencia de muestreo efectiva vigente, en Hz.
   int get sampleRate => _sampleRate;
@@ -85,13 +95,34 @@ class PitchAnalysisPipeline {
   /// Identidad de los buffers NSDF del MPM.
   Object get mpmScratchIdentity => _mpmScratch.nsdf;
 
-  void _applyGeometry() {
-    _windowSize = TunerDspConstants.analysisWindowSamples(_sampleRate);
-    _hopSize = TunerDspConstants.hopSamples(_windowSize);
-    _firstEstimateSamples = TunerDspConstants.firstEstimateSamples(_windowSize);
-    _sliding = Float64List(_windowSize);
-    _filled = 0;
-    _mpmScratch.ensureCapacity(_windowSize);
+  void _applyGeometry({required bool resetSliding}) {
+    final newWindowSize = TunerDspConstants.analysisWindowSamples(
+      _sampleRate,
+      minFrequencyHz: _filterConfig.effectiveWindowMinFrequencyHz,
+    );
+    final newHopSize = TunerDspConstants.realtimeHopSamples(newWindowSize);
+    _firstEstimateSamples = TunerDspConstants.firstEstimateSamples(
+      newWindowSize,
+    );
+
+    if (newWindowSize != _windowSize) {
+      final previous = _sliding;
+      final prevFilled = _filled;
+      final nextSliding = Float64List(newWindowSize);
+      int nextFilled = 0;
+      if (!resetSliding && prevFilled > 0 && previous.isNotEmpty) {
+        final copyCount = math.min(prevFilled, newWindowSize);
+        nextSliding.setRange(0, copyCount, previous, prevFilled - copyCount);
+        nextFilled = copyCount;
+      }
+      _windowSize = newWindowSize;
+      _sliding = nextSliding;
+      _filled = nextFilled;
+      _mpmScratch.ensureCapacity(_windowSize);
+    } else if (resetSliding) {
+      _filled = 0;
+    }
+    _hopSize = newHopSize;
   }
 
   /// Fija la frecuencia de muestreo efectiva. Si cambia, recalcula la ventana
@@ -100,7 +131,7 @@ class PitchAnalysisPipeline {
   void setSampleRate(int sampleRate) {
     if (sampleRate <= 0 || sampleRate == _sampleRate) return;
     _sampleRate = sampleRate;
-    _applyGeometry();
+    _applyGeometry(resetSliding: true);
     _filter.reset();
     _toneLock.reset();
     _decoder.reset();
@@ -113,6 +144,7 @@ class PitchAnalysisPipeline {
     _mpm = McleodPitchMethod(
       silenceThreshold: profile.noiseGateThreshold,
       minClarity: _effectiveMinClarity,
+      bridge: _bridge,
     );
     _filter.reset();
     _toneLock.reset();
@@ -123,7 +155,9 @@ class PitchAnalysisPipeline {
     _mpm = McleodPitchMethod(
       silenceThreshold: _mpm.silenceThreshold,
       minClarity: _effectiveMinClarity,
+      bridge: _bridge,
     );
+    _applyGeometry(resetSliding: false);
     _toneLock.reset();
   }
 

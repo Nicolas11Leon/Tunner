@@ -1,8 +1,10 @@
 import 'dart:async';
 import 'dart:isolate';
+import 'dart:math' as math;
 import 'dart:typed_data';
 import 'package:record/record.dart';
 import '../../../core/audio/domain/audio_pcm_frame.dart';
+import '../../../core/audio/infrastructure/ffi/native_dsp_ffi_bridge.dart';
 import '../../../core/logging/infrastructure/studio_debug_logger.dart';
 import '../../../core/audio/domain/i_studio_audio_input_engine.dart';
 import '../../../core/audio/infrastructure/memory_studio_audio_input_engine.dart';
@@ -11,6 +13,7 @@ import '../domain/i_pitch_detector_service.dart';
 import '../domain/instrument_acoustic_filter.dart';
 import '../domain/microphone_calibration_models.dart';
 import '../domain/pitch_analysis_pipeline.dart';
+import '../domain/tuner_dsp_constants.dart';
 
 /// Implementación de infraestructura para la captura de micrófono y procesamiento DSP en Isolate.
 /// Conecta la ingesta física al motor canónico [IStudioAudioInputEngine] en el núcleo de la aplicación,
@@ -39,7 +42,16 @@ class PitchDetectorService implements IPitchDetectorService {
   bool _isRestartingWorker = false;
   final Duration _handshakeTimeout;
   final void Function(SendPort)? _workerEntryPointOverride;
+  final String? _nativeLibraryPath;
+  final int _maxBacklogFrameAgeMicros;
+  final int _maxInFlightBacklogFrames;
   static const int _maxIsolateRestarts = 3;
+  static const String _shutdownCommand = '__tunner_dsp_shutdown__';
+
+  int _inFlightFrames = 0;
+  int _droppedBacklogFrames = 0;
+  bool _workerUsingNativeDsp = false;
+  final Stopwatch _oldestInFlightWatch = Stopwatch();
 
   @override
   Object? get lastCaptureError => _lastCaptureError;
@@ -47,6 +59,12 @@ class PitchDetectorService implements IPitchDetectorService {
   /// Frecuencia de muestreo efectiva (Hz) con la que se alimenta al worker DSP.
   /// Es la entregada por la plataforma, no necesariamente la solicitada.
   int get effectiveSampleRate => _activeSampleRate;
+
+  /// Total de bloques PCM descartados por politica de backlog en tiempo real.
+  int get droppedBacklogFrames => _droppedBacklogFrames;
+
+  /// Indica si el Isolate DSP activo cargo la libreria nativa C FFI.
+  bool get workerUsingNativeDsp => _workerUsingNativeDsp;
 
   @override
   void Function(Object error, StackTrace? stackTrace)? onCaptureError;
@@ -64,9 +82,17 @@ class PitchDetectorService implements IPitchDetectorService {
     bool disablePlatformPlugin = false,
     Duration handshakeTimeout = const Duration(seconds: 3),
     void Function(SendPort)? workerEntryPointOverride,
+    String? nativeLibraryPath,
+    Duration maxBacklogFrameAge = const Duration(
+      microseconds: TunerDspConstants.maxBacklogFrameAgeMicros,
+    ),
+    int maxInFlightBacklogFrames = TunerDspConstants.maxInFlightBacklogFrames,
   }) : _ownsInputEngine = inputEngine == null,
        _handshakeTimeout = handshakeTimeout,
        _workerEntryPointOverride = workerEntryPointOverride,
+       _nativeLibraryPath = nativeLibraryPath,
+       _maxBacklogFrameAgeMicros = maxBacklogFrameAge.inMicroseconds,
+       _maxInFlightBacklogFrames = math.max(1, maxInFlightBacklogFrames),
        _inputEngine =
            inputEngine ??
            (disablePlatformPlugin
@@ -106,12 +132,26 @@ class PitchDetectorService implements IPitchDetectorService {
     _exitPort = exitPort;
 
     try {
-      _dspIsolate = await Isolate.spawn(
-        _workerEntryPointOverride ?? _dspWorkerEntryPoint,
-        fromWorkerPort.sendPort,
-        onError: errorPort.sendPort,
-        onExit: exitPort.sendPort,
-      );
+      final override = _workerEntryPointOverride;
+      if (override != null) {
+        _dspIsolate = await Isolate.spawn(
+          override,
+          fromWorkerPort.sendPort,
+          onError: errorPort.sendPort,
+          onExit: exitPort.sendPort,
+        );
+      } else {
+        _dspIsolate = await Isolate.spawn(
+          _dspWorkerEntryPointWithConfig,
+          (
+            toMainPort: fromWorkerPort.sendPort,
+            nativeLibraryPath: _nativeLibraryPath,
+            maxBacklogFrameAgeMicros: _maxBacklogFrameAgeMicros,
+          ),
+          onError: errorPort.sendPort,
+          onExit: exitPort.sendPort,
+        );
+      }
     } catch (e) {
       _cleanupWorkerPorts();
       rethrow;
@@ -167,6 +207,26 @@ class PitchDetectorService implements IPitchDetectorService {
       } else if (message is double) {
         onPitchDetected?.call(message);
       } else if (message is Map<String, dynamic>) {
+        if (message.containsKey('nativeDsp')) {
+          _workerUsingNativeDsp = message['nativeDsp'] == true;
+          return;
+        }
+        if (message['frameComplete'] == true ||
+            message['dropped'] == true ||
+            message['ack'] == true) {
+          if (_inFlightFrames > 0) {
+            _inFlightFrames--;
+            if (_inFlightFrames == 0) {
+              _oldestInFlightWatch
+                ..stop()
+                ..reset();
+            }
+          }
+        }
+        if (message['dropped'] == true) {
+          _droppedBacklogFrames++;
+          return;
+        }
         if (message.containsKey('rms') && onRmsLevelChanged != null) {
           onRmsLevelChanged!(message['rms'] as double);
         }
@@ -263,24 +323,42 @@ class PitchDetectorService implements IPitchDetectorService {
     return List<double>.from(payload as List);
   }
 
-  /// Punto de entrada del Isolate DSP: carcasa fina que traduce mensajes a
-  /// llamadas de [PitchAnalysisPipeline] (toda la matematica y los buffers
-  /// preasignados viven alli).
+  /// Punto de entrada del Isolate DSP con puente nativo C FFI y politica de
+  /// descarte de backlog por antiguedad.
   ///
   /// Contrato de mensajes entrantes:
-  /// - [TransferableTypedData]: bloque PCM16 (se materializa una sola vez; el
-  ///   objeto transferido es de un solo uso y no se reutiliza).
+  /// - `({TransferableTypedData data, int enqueuedMicros})`: bloque PCM16 con
+  ///   marca temporal monotona; si supera `maxBacklogFrameAgeMicros` se descarta.
+  /// - [TransferableTypedData]: bloque PCM16 sin marca temporal.
   /// - `int`: frecuencia de muestreo efectiva en Hz.
   /// - [MicrophoneCalibrationProfile], [InstrumentAcousticFilterConfig].
-  static void _dspWorkerEntryPoint(SendPort toMainPort) {
+  static void _dspWorkerEntryPointWithConfig(
+    ({
+      SendPort toMainPort,
+      String? nativeLibraryPath,
+      int maxBacklogFrameAgeMicros,
+    })
+    init,
+  ) {
+    final toMainPort = init.toMainPort;
     final workerReceivePort = ReceivePort();
-    toMainPort.send(workerReceivePort.sendPort);
+    final bridge = NativeDspFfiBridge(
+      customLibraryPath: init.nativeLibraryPath,
+    );
+    final pipeline = PitchAnalysisPipeline(bridge: bridge);
 
-    final pipeline = PitchAnalysisPipeline();
+    toMainPort.send(workerReceivePort.sendPort);
+    toMainPort.send(<String, dynamic>{'nativeDsp': bridge.isNativeAvailable});
 
     void handlePcm(Uint8List bytes) {
       final out = pipeline.processPcm16(bytes);
-      if (out == null) return;
+      if (out == null) {
+        toMainPort.send(const <String, dynamic>{
+          'ack': true,
+          'frameComplete': true,
+        });
+        return;
+      }
       final pitch = out.confirmedPitchHz;
       final window = out.window;
       if (pitch != null && window != null) {
@@ -291,14 +369,33 @@ class PitchDetectorService implements IPitchDetectorService {
           'clarity': out.clarity,
           'window': TransferableTypedData.fromList(<TypedData>[window]),
           'rms': out.rms,
+          'frameComplete': true,
         });
       } else {
-        toMainPort.send(<String, dynamic>{'rms': out.rms, 'clarity': 0.0});
+        toMainPort.send(<String, dynamic>{
+          'rms': out.rms,
+          'clarity': 0.0,
+          'frameComplete': true,
+        });
       }
     }
 
     workerReceivePort.listen((message) {
-      if (message is TransferableTypedData) {
+      if (message == _shutdownCommand) {
+        bridge.dispose();
+        workerReceivePort.close();
+        return;
+      }
+      if (message is ({TransferableTypedData data, int enqueuedMicros})) {
+        final ageMicros =
+            DateTime.now().microsecondsSinceEpoch - message.enqueuedMicros;
+        if (init.maxBacklogFrameAgeMicros > 0 &&
+            ageMicros > init.maxBacklogFrameAgeMicros) {
+          toMainPort.send(const <String, dynamic>{'dropped': true});
+          return;
+        }
+        handlePcm(message.data.materialize().asUint8List());
+      } else if (message is TransferableTypedData) {
         handlePcm(message.materialize().asUint8List());
       } else if (message is int) {
         pipeline.setSampleRate(message);
@@ -370,6 +467,12 @@ class PitchDetectorService implements IPitchDetectorService {
     try {
       _isolateRestartCount = 0;
       _lastCaptureError = null;
+      _inFlightFrames = 0;
+      _droppedBacklogFrames = 0;
+      _workerUsingNativeDsp = false;
+      _oldestInFlightWatch
+        ..stop()
+        ..reset();
       await _startDspWorker(generation: generation);
       if (generation != _startGeneration) {
         return;
@@ -392,12 +495,35 @@ class PitchDetectorService implements IPitchDetectorService {
           final port = _toWorkerPort;
           if (port == null) return;
           _syncWorkerSampleRate(frame.sampleRate);
+          if (_workerEntryPointOverride != null) {
+            port.send(
+              TransferableTypedData.fromList(<TypedData>[frame.rawBytes]),
+            );
+            return;
+          }
+
+          if (_maxBacklogFrameAgeMicros > 0 &&
+              _inFlightFrames >= _maxInFlightBacklogFrames &&
+              _oldestInFlightWatch.elapsedMicroseconds >
+                  _maxBacklogFrameAgeMicros) {
+            _droppedBacklogFrames++;
+            return;
+          }
+
+          _inFlightFrames++;
+          if (_inFlightFrames == 1) {
+            _oldestInFlightWatch
+              ..reset()
+              ..start();
+          }
+
           // `fromList` copia los bytes a memoria transferible (unica copia de
           // la ruta de entrada); el `Uint8List` del cuadro sigue siendo del
           // llamador. Cada TransferableTypedData es de un solo uso.
-          port.send(
-            TransferableTypedData.fromList(<TypedData>[frame.rawBytes]),
-          );
+          port.send((
+            data: TransferableTypedData.fromList(<TypedData>[frame.rawBytes]),
+            enqueuedMicros: DateTime.now().microsecondsSinceEpoch,
+          ));
         },
         onError: (Object error, StackTrace st) {
           _lastCaptureError = error;
@@ -461,7 +587,12 @@ class PitchDetectorService implements IPitchDetectorService {
       await _inputEngine.stopCapture();
     }
 
+    _toWorkerPort?.send(_shutdownCommand);
     _cleanupWorkerPorts();
+    _inFlightFrames = 0;
+    _oldestInFlightWatch
+      ..stop()
+      ..reset();
 
     _dspIsolate?.kill(priority: Isolate.immediate);
     _dspIsolate = null;

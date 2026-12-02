@@ -75,12 +75,16 @@ class McleodScratch {
   Float64List nsdf = Float64List(0);
   Float32List ffiInput = Float32List(0);
   Float32List ffiOutput = Float32List(0);
+  Float64List fftRe = Float64List(0);
+  Float64List fftIm = Float64List(0);
+  Float64List fftPowerHalf = Float64List(0);
   Int32List peakLags = Int32List(0);
   Float64List peakHeights = Float64List(0);
   Float64List peakDeltas = Float64List(0);
   final Float64List lanczosGrid = Float64List(lanczosGridLength);
 
   int _capacity = 0;
+  int _fftHalfCapacity = 0;
 
   /// Capacidad actual en muestras de ventana $N$.
   int get capacity => _capacity;
@@ -88,16 +92,33 @@ class McleodScratch {
   /// Garantiza capacidad para ventanas de hasta [windowSamples] muestras.
   /// Solo reserva memoria cuando la ventana crece (no en regimen estacionario).
   void ensureCapacity(int windowSamples) {
-    if (windowSamples <= _capacity) return;
-    _capacity = windowSamples;
-    energyPrefix = Float64List(windowSamples + 1);
-    nsdf = Float64List(windowSamples);
-    ffiInput = Float32List(windowSamples);
-    ffiOutput = Float32List(windowSamples);
-    final peakCapacity = (windowSamples >> 1) + 2;
-    peakLags = Int32List(peakCapacity);
-    peakHeights = Float64List(peakCapacity);
-    peakDeltas = Float64List(peakCapacity);
+    if (windowSamples > _capacity) {
+      _capacity = windowSamples;
+      energyPrefix = Float64List(windowSamples + 1);
+      nsdf = Float64List(windowSamples);
+      ffiInput = Float32List(windowSamples);
+      ffiOutput = Float32List(windowSamples);
+      final peakCapacity = (windowSamples >> 1) + 2;
+      peakLags = Int32List(peakCapacity);
+      peakHeights = Float64List(peakCapacity);
+      peakDeltas = Float64List(peakCapacity);
+    }
+
+    final maxNeededFft = _nextPow2AtLeast16((windowSamples * 2) - 2) >> 1;
+    if (maxNeededFft > _fftHalfCapacity) {
+      _fftHalfCapacity = maxNeededFft;
+      fftRe = Float64List(maxNeededFft);
+      fftIm = Float64List(maxNeededFft);
+      fftPowerHalf = Float64List(maxNeededFft + 1);
+    }
+  }
+
+  static int _nextPow2AtLeast16(int minLen) {
+    int size = 16;
+    while (size < minLen) {
+      size <<= 1;
+    }
+    return size;
   }
 }
 
@@ -182,14 +203,13 @@ class McleodPitchMethod {
   }
 
   /// Calcula la Función de Diferencia Cuadrada Normalizada (NSDF) r'(tau)
-  /// para el rango de retardos tau = [0, maxLag].
+  /// para el rango de retardos tau = [0, maxLag] en $O(N \log N)$ mediante el
+  /// teorema de Wiener-Khinchin.
   ///
-  /// Fórmula:
-  /// r'(tau) = (2 * sum(x[j] * x[j+tau])) / sum(x[j]^2 + x[j+tau]^2)
-  ///
-  /// Optimizado algorítmicamente:
-  /// 1. Denominador evaluado en O(1) por retardo tau precalculando sumas de prefijo de energía cuadrática en O(N).
-  /// 2. Numerador evaluado con bucle desenrollado en bloques de 4 para vectorización SIMD / FFI nativo.
+  /// 1. Si [bridge] esta disponible y soporta `computeNsdf` nativo (`libtunner_dsp`),
+  ///    delega la FFT real y normalizacion a C99 en doble precision.
+  /// 2. En caso contrario (fallback Pure Dart), ejecuta el algoritmo equivalente
+  ///    Wiener-Khinchin por FFT real empaquetada usando los buffers de [scratch].
   static Float64List computeNsdf(
     Float64List samples,
     int maxLag, {
@@ -206,11 +226,60 @@ class McleodPitchMethod {
     final nsdf = scratch != null
         ? Float64List.sublistView(scratch.nsdf, 0, clampedMaxLag + 1)
         : Float64List(clampedMaxLag + 1);
-    nsdf[0] = 1.0; // r'(0) siempre es exactamente 1.0
 
-    // Precomputar sumas acumuladas de energía de muestras al cuadrado en O(N)
-    // E[k] = sum_{i=0}^{k-1} samples[i]^2, con E[0] = 0.0
-    // (el indice 0 nunca se escribe: queda en 0.0 desde la reserva).
+    if (bridge != null && bridge.isNativeAvailable) {
+      if (bridge.computeNsdf(samples, nsdf, clampedMaxLag)) {
+        return nsdf;
+      }
+      // Compatibilidad con puentes de prueba que solo implementan autoCorrelate.
+      return _computeNsdfWithAutoCorrelateBridge(
+        samples,
+        clampedMaxLag,
+        nsdf,
+        bridge,
+        scratch,
+      );
+    }
+
+    return _computeNsdfFftPureDart(samples, clampedMaxLag, nsdf, scratch);
+  }
+
+  /// Evaluacion directa $O(N \cdot L)$ de referencia (conservada para
+  /// comparativas de rendimiento en spikes y compatibilidad con `autoCorrelate`).
+  static Float64List computeNsdfDirect(
+    Float64List samples,
+    int maxLag, {
+    INativeDspBridge? bridge,
+    McleodScratch? scratch,
+  }) {
+    final n = samples.length;
+    final clampedMaxLag = math.min(maxLag, n - 2);
+    if (clampedMaxLag <= 0) return Float64List(0);
+
+    scratch?.ensureCapacity(n);
+    final nsdf = scratch != null
+        ? Float64List.sublistView(scratch.nsdf, 0, clampedMaxLag + 1)
+        : Float64List(clampedMaxLag + 1);
+
+    return _computeNsdfWithAutoCorrelateBridge(
+      samples,
+      clampedMaxLag,
+      nsdf,
+      (bridge != null && bridge.isNativeAvailable) ? bridge : null,
+      scratch,
+    );
+  }
+
+  static Float64List _computeNsdfWithAutoCorrelateBridge(
+    Float64List samples,
+    int clampedMaxLag,
+    Float64List nsdf,
+    INativeDspBridge? bridge,
+    McleodScratch? scratch,
+  ) {
+    final n = samples.length;
+    nsdf[0] = 1.0;
+
     final energyPrefix = scratch != null
         ? scratch.energyPrefix
         : Float64List(n + 1);
@@ -220,7 +289,6 @@ class McleodPitchMethod {
     }
     final totalEnergy = energyPrefix[n];
 
-    // Opcional: Aceleración FFI C99 para autocorrelación cruzada si el puente nativo está presente
     Float32List? ffiCorrelations;
     if (bridge != null && bridge.isNativeAvailable) {
       final in32 = scratch != null
@@ -242,7 +310,6 @@ class McleodPitchMethod {
       } else {
         final limit = n - tau;
         int j = 0;
-        // Desenrollado de 4 pasos para vectorización SIMD
         for (; j + 3 < limit; j += 4) {
           crossCorrelation +=
               samples[j] * samples[j + tau] +
@@ -255,10 +322,7 @@ class McleodPitchMethod {
         }
       }
 
-      // Denominador O(1): sum_{j=0}^{n-tau-1} x[j]^2 + sum_{j=0}^{n-tau-1} x[j+tau]^2
-      // = E[n - tau] + (E[n] - E[tau])
       final energySum = energyPrefix[n - tau] + totalEnergy - energyPrefix[tau];
-
       if (energySum > 1e-12) {
         final val = (2.0 * crossCorrelation) / energySum;
         nsdf[tau] = val.clamp(-1.0, 1.0);
@@ -268,6 +332,186 @@ class McleodPitchMethod {
     }
 
     return nsdf;
+  }
+
+  static Float64List _computeNsdfFftPureDart(
+    Float64List samples,
+    int clampedMaxLag,
+    Float64List nsdf,
+    McleodScratch? scratch,
+  ) {
+    final n = samples.length;
+    final m = McleodScratch._nextPow2AtLeast16(n + clampedMaxLag);
+    final halfM = m >> 1;
+
+    final energyPrefix = scratch != null
+        ? scratch.energyPrefix
+        : Float64List(n + 1);
+    energyPrefix[0] = 0.0;
+    for (int i = 0; i < n; i++) {
+      final s = samples[i];
+      energyPrefix[i + 1] = energyPrefix[i] + (s * s);
+    }
+    final totalEnergy = energyPrefix[n];
+
+    final fftRe = scratch != null ? scratch.fftRe : Float64List(halfM);
+    final fftIm = scratch != null ? scratch.fftIm : Float64List(halfM);
+    final powerHalf = scratch != null
+        ? scratch.fftPowerHalf
+        : Float64List(halfM + 1);
+
+    for (int idx = 0; idx < halfM; idx++) {
+      final s0 = idx << 1;
+      final s1 = s0 + 1;
+      fftRe[idx] = s0 < n ? samples[s0] : 0.0;
+      fftIm[idx] = s1 < n ? samples[s1] : 0.0;
+    }
+
+    _fftComplexInPlace(fftRe, fftIm, halfM, inverse: false);
+
+    final dcSum = fftRe[0] + fftIm[0];
+    final nyqDiff = fftRe[0] - fftIm[0];
+    powerHalf[0] = dcSum * dcSum;
+    powerHalf[halfM] = nyqDiff * nyqDiff;
+
+    final thetaStep = (2.0 * math.pi) / m;
+    final stepCos = math.cos(thetaStep);
+    final stepSin = math.sin(thetaStep);
+    double c = stepCos;
+    double s = stepSin;
+
+    final quarterM = halfM >> 1;
+    for (int k = 1; k <= quarterM; k++) {
+      final kp = halfM - k;
+      final ar = fftRe[k];
+      final ai = fftIm[k];
+      final br = fftRe[kp];
+      final bi = -fftIm[kp];
+
+      final er = 0.5 * (ar + br);
+      final ei = 0.5 * (ai + bi);
+      final or_ = 0.5 * (ai - bi);
+      final oi = -0.5 * (ar - br);
+
+      final wOr = (c * or_) + (s * oi);
+      final wOi = (c * oi) - (s * or_);
+
+      final xkRe = er + wOr;
+      final xkIm = ei + wOi;
+      powerHalf[k] = (xkRe * xkRe) + (xkIm * xkIm);
+
+      if (kp != k) {
+        final xkpRe = er - wOr;
+        final xkpIm = ei - wOi;
+        powerHalf[kp] = (xkpRe * xkpRe) + (xkpIm * xkpIm);
+      }
+
+      final nextC = (c * stepCos) - (s * stepSin);
+      s = (c * stepSin) + (s * stepCos);
+      c = nextC;
+    }
+
+    fftRe[0] = 0.5 * (powerHalf[0] + powerHalf[halfM]);
+    fftIm[0] = 0.5 * (powerHalf[0] - powerHalf[halfM]);
+
+    c = stepCos;
+    s = stepSin;
+    for (int k = 1; k <= quarterM; k++) {
+      final kp = halfM - k;
+      final pk = powerHalf[k];
+      final pkp = powerHalf[kp];
+      final a = 0.5 * (pk + pkp);
+      final d = 0.5 * (pk - pkp);
+      final bc = d * c;
+      final bs = d * s;
+
+      fftRe[k] = a - bs;
+      fftIm[k] = bc;
+      if (kp != k) {
+        fftRe[kp] = a + bs;
+        fftIm[kp] = bc;
+      }
+
+      final nextC = (c * stepCos) - (s * stepSin);
+      s = (c * stepSin) + (s * stepCos);
+      c = nextC;
+    }
+
+    _fftComplexInPlace(fftRe, fftIm, halfM, inverse: true);
+
+    nsdf[0] = 1.0;
+    final invK = 1.0 / halfM;
+    for (int tau = 1; tau <= clampedMaxLag; tau++) {
+      final pairIdx = tau >> 1;
+      final rawCorr = (tau & 1) == 0 ? fftRe[pairIdx] : fftIm[pairIdx];
+      final crossCorrelation = rawCorr * invK;
+      final energySum = energyPrefix[n - tau] + totalEnergy - energyPrefix[tau];
+      if (energySum > 1e-12) {
+        final val = (2.0 * crossCorrelation) / energySum;
+        nsdf[tau] = val.clamp(-1.0, 1.0);
+      } else {
+        nsdf[tau] = 0.0;
+      }
+    }
+
+    return nsdf;
+  }
+
+  static void _fftComplexInPlace(
+    Float64List re,
+    Float64List im,
+    int n, {
+    required bool inverse,
+  }) {
+    int j = 0;
+    for (int i = 1; i < n; i++) {
+      int bit = n >> 1;
+      while ((j & bit) != 0) {
+        j ^= bit;
+        bit >>= 1;
+      }
+      j ^= bit;
+      if (i < j) {
+        final tr = re[i];
+        final ti = im[i];
+        re[i] = re[j];
+        im[i] = im[j];
+        re[j] = tr;
+        im[j] = ti;
+      }
+    }
+
+    final dir = inverse ? 1.0 : -1.0;
+    for (int len = 2; len <= n; len <<= 1) {
+      final half = len >> 1;
+      final angle = dir * ((2.0 * math.pi) / len);
+      final wStepRe = math.cos(angle);
+      final wStepIm = math.sin(angle);
+
+      for (int start = 0; start < n; start += len) {
+        double wRe = 1.0;
+        double wIm = 0.0;
+        for (int k = 0; k < half; k++) {
+          final evenIdx = start + k;
+          final oddIdx = evenIdx + half;
+          final oddRe = re[oddIdx];
+          final oddIm = im[oddIdx];
+          final prodRe = (wRe * oddRe) - (wIm * oddIm);
+          final prodIm = (wRe * oddIm) + (wIm * oddRe);
+
+          final evenRe = re[evenIdx];
+          final evenIm = im[evenIdx];
+          re[evenIdx] = evenRe + prodRe;
+          im[evenIdx] = evenIm + prodIm;
+          re[oddIdx] = evenRe - prodRe;
+          im[oddIdx] = evenIm - prodIm;
+
+          final nextWRe = (wRe * wStepRe) - (wIm * wStepIm);
+          wIm = (wRe * wStepIm) + (wIm * wStepRe);
+          wRe = nextWRe;
+        }
+      }
+    }
   }
 
   /// Semiancho del núcleo ventana Lanczos ($a = 8$) para reconstrucción de banda
@@ -562,11 +806,21 @@ class McleodPitchMethod {
       return PitchDetectionResult.unpitched(rms: rms);
     }
 
-    final pitchHz = sampleRate / tauExact;
+    var pitchHz = sampleRate / tauExact;
     final clarity = peakHeights[selectedIndex];
 
     if (pitchHz < minPitchHz || pitchHz > maxPitchHz) {
       return PitchDetectionResult.unpitched(rms: rms);
+    }
+
+    if (pitchHz > _spectralRefinementMinHz) {
+      pitchHz = _refineHighFrequencySpectralPeak(
+        samples: samples,
+        sampleRate: sampleRate,
+        coarseHz: pitchHz,
+        minPitchHz: minPitchHz,
+        maxPitchHz: maxPitchHz,
+      );
     }
 
     return PitchDetectionResult(
@@ -575,6 +829,148 @@ class McleodPitchMethod {
       clarity: clarity,
       rms: rms,
     );
+  }
+
+  /// Frecuencia umbral (Hz) a partir de la cual se activa el refinamiento
+  /// espectral local con ventana de Hann (criterio `DSP-02`, > 2 kHz).
+  static const double _spectralRefinementMinHz = 2000.0;
+
+  /// Semiancho de busqueda espectral alrededor de la estimacion MPM en cents.
+  /// Con $\pm 25\text{ cents}$ cubre la deriva de interpolacion Lanczos cerca
+  /// de Nyquist sin abandonar el lobulo fundamental.
+  static const double _spectralSearchHalfWidthCents = 25.0;
+
+  /// Evalua la energia espectral con ventana de Hann en una frecuencia [freqHz]
+  /// usando el algoritmo de Goertzel y recurrencia de Chebyshev (sin reservas).
+  static double _hannDtftMagnitudeSq(
+    Float64List samples,
+    int sampleRate,
+    double freqHz,
+  ) {
+    final n = samples.length;
+    if (n < 4 || freqHz <= 0.0 || freqHz >= sampleRate * 0.495) {
+      return 0.0;
+    }
+
+    final phi = (2.0 * math.pi) / (n - 1);
+    final twoCosPhi = 2.0 * math.cos(phi);
+    double cosPrev = 1.0;
+    double cosCurr = math.cos(phi);
+
+    final omega = (2.0 * math.pi * freqHz) / sampleRate;
+    final coeff = 2.0 * math.cos(omega);
+
+    double s1 = 0.0;
+    double s2 = 0.0;
+
+    // n = 0 -> w[0] = 0.0, s0 = 0.0
+    // n = 1 -> w[1] = 0.5 * (1 - cos(phi))
+    final w1 = 0.5 * (1.0 - cosCurr);
+    s1 = w1 * samples[1];
+
+    for (int i = 2; i < n; i++) {
+      final cosNext = (twoCosPhi * cosCurr) - cosPrev;
+      cosPrev = cosCurr;
+      cosCurr = cosNext;
+      final w = 0.5 * (1.0 - cosCurr);
+      final s0 = (w * samples[i]) + (coeff * s1) - s2;
+      s2 = s1;
+      s1 = s0;
+    }
+
+    final magSq = (s1 * s1) + (s2 * s2) - (coeff * s1 * s2);
+    return magSq > 0.0 ? magSq : 0.0;
+  }
+
+  /// Refina en el dominio espectral (ventana de Hann) una estimacion MPM > 2 kHz.
+  ///
+  /// Por encima de 2 kHz, el retardo $\tau$ es pequeno ($\le 24$ muestras a
+  /// 48 kHz) y cada muestra equivale a $> 70\text{ cents}$, mientras que la
+  /// distancia al segundo armonico supera $2000\text{ Hz}$ (> 85 bins),
+  /// eliminando el sesgo fino de interpolacion temporal cerca de Nyquist.
+  static double _refineHighFrequencySpectralPeak({
+    required Float64List samples,
+    required int sampleRate,
+    required double coarseHz,
+    required double minPitchHz,
+    required double maxPitchHz,
+  }) {
+    final nyquistGuardHz = sampleRate * 0.49;
+    if (coarseHz >= nyquistGuardHz) return coarseHz;
+
+    const int gridPoints = 11; // -25 .. +25 cents en pasos de 5 cents
+    const double stepCents =
+        (_spectralSearchHalfWidthCents * 2.0) / (gridPoints - 1);
+
+    double bestHz = coarseHz;
+    double bestEnergy = -1.0;
+    int bestIdx = -1;
+    double firstEnergy = 0.0;
+    double lastEnergy = 0.0;
+
+    for (int i = 0; i < gridPoints; i++) {
+      final offsetCents = -_spectralSearchHalfWidthCents + (i * stepCents);
+      final candidateHz =
+          coarseHz * math.pow(2.0, offsetCents / 1200.0).toDouble();
+      final energy = _hannDtftMagnitudeSq(samples, sampleRate, candidateHz);
+      if (i == 0) firstEnergy = energy;
+      if (i == gridPoints - 1) lastEnergy = energy;
+      if (energy > bestEnergy) {
+        bestEnergy = energy;
+        bestHz = candidateHz;
+        bestIdx = i;
+      }
+    }
+
+    final edgeEnergy = math.max(firstEnergy, lastEnergy);
+    if (bestIdx <= 0 ||
+        bestIdx >= gridPoints - 1 ||
+        bestEnergy <= edgeEnergy * 1.05) {
+      return coarseHz;
+    }
+
+    // Tres rondas de zoom parabolico alrededor del maximo espectral local.
+    double stepHz =
+        bestHz * (math.pow(2.0, stepCents / 1200.0).toDouble() - 1.0);
+    double centerHz = bestHz;
+    double centerEnergy = bestEnergy;
+
+    for (int round = 0; round < 3; round++) {
+      final leftHz = centerHz - stepHz;
+      final rightHz = centerHz + stepHz;
+      if (leftHz <= 0.0 || rightHz >= nyquistGuardHz) break;
+
+      final leftEnergy = _hannDtftMagnitudeSq(samples, sampleRate, leftHz);
+      final rightEnergy = _hannDtftMagnitudeSq(samples, sampleRate, rightHz);
+      final denom = leftEnergy - (2.0 * centerEnergy) + rightEnergy;
+      if (denom >= -1e-18) break;
+
+      final deltaRatio = (0.5 * (leftEnergy - rightEnergy) / denom).clamp(
+        -0.5,
+        0.5,
+      );
+      final nextCenterHz = centerHz + (deltaRatio * stepHz);
+      final nextCenterEnergy = _hannDtftMagnitudeSq(
+        samples,
+        sampleRate,
+        nextCenterHz,
+      );
+      if (nextCenterEnergy >= centerEnergy) {
+        centerHz = nextCenterHz;
+        centerEnergy = nextCenterEnergy;
+      }
+      stepHz *= 0.25;
+    }
+
+    final centsShift =
+        1200.0 * (math.log(centerHz / coarseHz) / math.ln2).abs();
+    if (centsShift > _spectralSearchHalfWidthCents ||
+        centerHz < minPitchHz ||
+        centerHz > maxPitchHz) {
+      return coarseHz;
+    }
+
+    return centerHz;
   }
 
   /// Conveniencia: analiza directamente un buffer binario PCM de 16 bits.

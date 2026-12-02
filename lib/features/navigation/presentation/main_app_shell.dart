@@ -447,6 +447,8 @@ class _MainAppShellState extends State<MainAppShell> {
       _masterClockService = StudioMasterClockService(initialBpm: 120.0);
       _ownsClockService = true;
     }
+    _audioMatrixService.addListener(_onAudioMatrixChanged);
+
     _masterClockService.onPlayAll = () {
       final vm = context.read<TunerViewModel>();
       if (!vm.isMetronomeActive) vm.toggleMetronome();
@@ -993,6 +995,7 @@ class _MainAppShellState extends State<MainAppShell> {
 
   @override
   void dispose() {
+    _audioMatrixService.removeListener(_onAudioMatrixChanged);
     _unbindTunerViewModel();
     if (_fileSystemService.onOpenFile == _handleOpenFile) {
       _fileSystemService.onOpenFile = null;
@@ -1030,6 +1033,12 @@ class _MainAppShellState extends State<MainAppShell> {
       matrixService: _audioMatrixService,
       clockService: _masterClockService,
     );
+  }
+
+  void _onAudioMatrixChanged() {
+    if (mounted) {
+      setState(() {});
+    }
   }
 
   void _navigateToTab(int index) {
@@ -2194,6 +2203,11 @@ class _MainAppShellState extends State<MainAppShell> {
                             viewModel,
                             tokens,
                           ),
+                      isAudioEngineActive: _audioMatrixService
+                          .matrix
+                          .activeInputDevice
+                          .id
+                          .isNotEmpty,
                       bufferLatencyLabel: () {
                         final m = _audioMatrixService.matrix;
                         final latencyMs = (m.bufferSize / m.sampleRate * 1000.0)
