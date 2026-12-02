@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import '../../../core/domain/theory/theory.dart';
 import '../../score_editor/domain/score_editor_domain.dart';
 import '../../sheet_music/domain/score_tree.dart';
 import '../../song_library/domain/song_package_entity.dart';
@@ -10,6 +11,28 @@ class RhythmicQuantizer {
   /// incluyendo figuras con puntillo: corchea con puntillo (3), negra con puntillo (6) y blanca con puntillo (12).
   static const List<int> canonicalDurations = [1, 2, 3, 4, 6, 8, 12, 16];
 
+  /// Rejilla canonica PPQ 960 incluyendo fusas (120), tresillos de semicorchea (160),
+  /// semicorcheas (240), tresillos de corchea (320), doble puntillo (420, 840, 1680) y tresillos de negra (640).
+  static const List<int> canonicalDurations960 = [
+    120,
+    160,
+    180,
+    240,
+    320,
+    360,
+    420,
+    480,
+    640,
+    720,
+    840,
+    960,
+    1440,
+    1680,
+    1920,
+    2880,
+    3840,
+  ];
+
   /// Cuantiza una duracion acustica observada en sub-ticks a la figura canonica mas apropiada.
   static int quantizeDuration(int observedTicks) {
     if (observedTicks <= 1) return 1;
@@ -20,6 +43,23 @@ class RhythmicQuantizer {
     if (observedTicks <= 10) return 8;
     if (observedTicks <= 13) return 12;
     return 16;
+  }
+
+  /// Cuantiza una duracion observada en ticks PPQ 960 hacia [canonicalDurations960].
+  static int quantizeDuration960(int observedTicks960) {
+    if (observedTicks960 <= canonicalDurations960.first) {
+      return canonicalDurations960.first;
+    }
+    var best = canonicalDurations960.first;
+    var bestDist = (observedTicks960 - best).abs();
+    for (final candidate in canonicalDurations960) {
+      final dist = (observedTicks960 - candidate).abs();
+      if (dist < bestDist) {
+        best = candidate;
+        bestDist = dist;
+      }
+    }
+    return best;
   }
 }
 
@@ -75,6 +115,15 @@ class LiveTranscriptionEngine {
   int get currentMeasureIndex => _currentMeasureIndex;
   int get currentTickInMeasure => _currentTickInMeasure;
 
+  /// Milisegundos por sub-tick legacy (1/16) calculados mediante la funcion canonica [ticksToMs].
+  static double msPerLegacyTick(int bpm) {
+    final safeBpm = math.max(20, bpm);
+    return ticksToMs(
+      legacyTickToPpq960Factor,
+      TempoMap.constant(safeBpm.toDouble()),
+    );
+  }
+
   /// Inicia una sesion de transcripcion activa sobre una partitura o paquete base.
   void start({
     required SongPackage initialPackage,
@@ -88,7 +137,11 @@ class LiveTranscriptionEngine {
         ? 0
         : startMeasureIndex.clamp(0, initialPackage.score.measures.length - 1);
     final maxTicks = initialPackage.score.measures.isNotEmpty
-        ? initialPackage.score.measures[_currentMeasureIndex].timeSignature.totalTicks
+        ? initialPackage
+              .score
+              .measures[_currentMeasureIndex]
+              .timeSignature
+              .totalTicks
         : 16;
     _currentTickInMeasure = startTick.clamp(0, math.max(0, maxTicks - 1));
     _candidate = null;
@@ -123,9 +176,12 @@ class LiveTranscriptionEngine {
       }
     }
     final bpm = math.max(20, _activeBpm ?? _activePackage!.defaultBpm);
-    final msPerTick = 15000.0 / bpm;
+    final msPerTick = msPerLegacyTick(bpm);
 
-    final isVoiced = clarity >= minClarityThreshold && frequencyHz > 20.0 && noteName != "--";
+    final isVoiced =
+        clarity >= minClarityThreshold &&
+        frequencyHz > 20.0 &&
+        noteName != "--";
 
     if (!isVoiced) {
       SongPackage? updated;
@@ -171,7 +227,10 @@ class LiveTranscriptionEngine {
     if (_candidate!.noteName == noteName) {
       _candidate!.accumulatedMs += dtMs;
       _candidate!.consecutiveFrames++;
-      _candidate!.durationTicks = math.max(1, (_candidate!.accumulatedMs / msPerTick).round());
+      _candidate!.durationTicks = math.max(
+        1,
+        (_candidate!.accumulatedMs / msPerTick).round(),
+      );
       return packageUpdate;
     } else {
       if (_candidate!.consecutiveFrames >= minFramesForOnset) {
@@ -202,7 +261,8 @@ class LiveTranscriptionEngine {
     _isTranscribing = false;
 
     SongPackage? updated = _activePackage;
-    if (_candidate != null && _candidate!.consecutiveFrames >= minFramesForOnset) {
+    if (_candidate != null &&
+        _candidate!.consecutiveFrames >= minFramesForOnset) {
       updated = _finalizeSpan(
         durationMs: _candidate!.accumulatedMs,
         isRest: false,
@@ -210,7 +270,7 @@ class LiveTranscriptionEngine {
       );
     } else if (_activePackage != null) {
       final bpm = math.max(20, _activeBpm ?? _activePackage!.defaultBpm);
-      final msPerTick = 15000.0 / bpm;
+      final msPerTick = msPerLegacyTick(bpm);
       if (_silenceAccumulatedMs >= msPerTick * 0.5) {
         updated = _finalizeSpan(
           durationMs: _silenceAccumulatedMs,
@@ -230,7 +290,7 @@ class LiveTranscriptionEngine {
   }) {
     var package = _activePackage!;
     final bpm = math.max(20, _activeBpm ?? package.defaultBpm);
-    final msPerTick = 15000.0 / bpm;
+    final msPerTick = msPerLegacyTick(bpm);
     final rawTicks = math.max(1, (durationMs / msPerTick).round());
     int remainingTicks = RhythmicQuantizer.quantizeDuration(rawTicks);
 
@@ -241,7 +301,10 @@ class LiveTranscriptionEngine {
 
       final targetMeasure = package.score.measures[_currentMeasureIndex];
       final maxTicksInMeasure = targetMeasure.timeSignature.totalTicks;
-      final spaceInMeasure = math.max(1, maxTicksInMeasure - _currentTickInMeasure);
+      final spaceInMeasure = math.max(
+        1,
+        maxTicksInMeasure - _currentTickInMeasure,
+      );
       final ticksToFit = math.min(remainingTicks, spaceInMeasure);
 
       package = _operations.insertOrUpdateNote(

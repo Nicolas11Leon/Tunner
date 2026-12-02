@@ -21,13 +21,18 @@ class PolyphonicChordCandidate {
     this.consecutiveFrames = 1,
     this.accumulatedMs = 0.0,
   }) : activeNoteNames = List.unmodifiable(
-          activeNoteNames.where((n) => n.isNotEmpty && n != '--').toSet().toList()..sort(),
-        );
+         activeNoteNames
+             .where((n) => n.isNotEmpty && n != '--')
+             .toSet()
+             .toList()
+           ..sort(),
+       );
 
   /// Verifica si otro conjunto de notas coincide con el cluster armonico del candidato.
   bool matchesNoteNames(List<String> otherNotes) {
-    final filteredOther =
-        otherNotes.where((n) => n.isNotEmpty && n != '--').toSet();
+    final filteredOther = otherNotes
+        .where((n) => n.isNotEmpty && n != '--')
+        .toSet();
     if (activeNoteNames.length != filteredOther.length) return false;
     return activeNoteNames.every(filteredOther.contains);
   }
@@ -79,7 +84,11 @@ class PolyphonicTranscriptionEngine {
         ? 0
         : startMeasureIndex.clamp(0, initialPackage.score.measures.length - 1);
     final maxTicks = initialPackage.score.measures.isNotEmpty
-        ? initialPackage.score.measures[_currentMeasureIndex].timeSignature.totalTicks
+        ? initialPackage
+              .score
+              .measures[_currentMeasureIndex]
+              .timeSignature
+              .totalTicks
         : 16;
     _currentTickInMeasure = startTick.clamp(0, math.max(0, maxTicks - 1));
     _candidate = null;
@@ -113,10 +122,11 @@ class PolyphonicTranscriptionEngine {
       }
     }
     final bpm = math.max(20, _activeBpm ?? _activePackage!.defaultBpm);
-    final msPerTick = 15000.0 / bpm;
+    final msPerTick = LiveTranscriptionEngine.msPerLegacyTick(bpm);
 
-    final validNotes =
-        noteNames.where((n) => n.isNotEmpty && n != '--').toList();
+    final validNotes = noteNames
+        .where((n) => n.isNotEmpty && n != '--')
+        .toList();
     final isVoiced = validNotes.isNotEmpty && energyRms > 0.005;
 
     if (!isVoiced) {
@@ -163,7 +173,10 @@ class PolyphonicTranscriptionEngine {
     if (_candidate!.matchesNoteNames(validNotes)) {
       _candidate!.accumulatedMs += dtMs;
       _candidate!.consecutiveFrames++;
-      _candidate!.durationTicks = math.max(1, (_candidate!.accumulatedMs / msPerTick).round());
+      _candidate!.durationTicks = math.max(
+        1,
+        (_candidate!.accumulatedMs / msPerTick).round(),
+      );
       return packageUpdate;
     } else {
       if (_candidate!.consecutiveFrames >= minFramesForOnset) {
@@ -202,7 +215,7 @@ class PolyphonicTranscriptionEngine {
       );
     } else if (_activePackage != null) {
       final bpm = math.max(20, _activeBpm ?? _activePackage!.defaultBpm);
-      final msPerTick = 15000.0 / bpm;
+      final msPerTick = LiveTranscriptionEngine.msPerLegacyTick(bpm);
       if (_silenceAccumulatedMs >= msPerTick * 0.5) {
         updated = _finalizeSpan(
           durationMs: _silenceAccumulatedMs,
@@ -223,7 +236,7 @@ class PolyphonicTranscriptionEngine {
   }) {
     var package = _activePackage!;
     final bpm = math.max(20, _activeBpm ?? package.defaultBpm);
-    final msPerTick = 15000.0 / bpm;
+    final msPerTick = LiveTranscriptionEngine.msPerLegacyTick(bpm);
     final rawTicks = math.max(1, (durationMs / msPerTick).round());
     int remainingTicks = RhythmicQuantizer.quantizeDuration(rawTicks);
 
@@ -234,7 +247,10 @@ class PolyphonicTranscriptionEngine {
 
       final targetMeasure = package.score.measures[_currentMeasureIndex];
       final maxTicksInMeasure = targetMeasure.timeSignature.totalTicks;
-      final spaceInMeasure = math.max(1, maxTicksInMeasure - _currentTickInMeasure);
+      final spaceInMeasure = math.max(
+        1,
+        maxTicksInMeasure - _currentTickInMeasure,
+      );
       final ticksToFit = math.min(remainingTicks, spaceInMeasure);
 
       if (isRest || noteNames.isEmpty) {

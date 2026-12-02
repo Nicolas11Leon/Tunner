@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import '../../../core/domain/theory/theory.dart';
 import '../../audio_synthesizer/domain/pcm_wav_synthesizer.dart';
 import 'tempo_entity.dart';
 
@@ -37,20 +38,20 @@ class OfflineMetronomeTrackResult {
   String get meter => '$numerator/$denominator';
 
   Map<String, dynamic> toJson() => {
-        'bpm': bpm,
-        'meter': meter,
-        'numerator': numerator,
-        'denominator': denominator,
-        'bars': bars,
-        'countInBars': countInBars,
-        'subdivision': subdivision,
-        'sampleRate': sampleRate,
-        'totalBeats': totalBeats,
-        'durationSeconds': durationSeconds,
-        'isCompoundMeter': isCompoundMeter,
-        'sizeBytes': wavBytes.lengthInBytes,
-        'tempoMark': tempoMark.toJson(),
-      };
+    'bpm': bpm,
+    'meter': meter,
+    'numerator': numerator,
+    'denominator': denominator,
+    'bars': bars,
+    'countInBars': countInBars,
+    'subdivision': subdivision,
+    'sampleRate': sampleRate,
+    'totalBeats': totalBeats,
+    'durationSeconds': durationSeconds,
+    'isCompoundMeter': isCompoundMeter,
+    'sizeBytes': wavBytes.lengthInBytes,
+    'tempoMark': tempoMark.toJson(),
+  };
 }
 
 /// Generador offline determinista de pistas de clics de metronomo (click-track WAV PCM 16-bit).
@@ -84,17 +85,26 @@ class OfflineMetronomeTrackGenerator {
     final int safeBars = math.max(1, bars);
     final int safeCountInBars = math.max(0, countInBars);
     final int safeSubdivision = subdivision.clamp(1, 4);
-    final int safeSampleRate = sampleRate >= 8000 ? sampleRate : defaultSampleRate;
+    final int safeSampleRate = sampleRate >= 8000
+        ? sampleRate
+        : defaultSampleRate;
 
     final int totalBars = safeCountInBars + safeBars;
     final int totalBeats = totalBars * safeNumerator;
-    final bool isCompound = isCompoundTimeSignature(safeNumerator, safeDenominator);
+    final bool isCompound = isCompoundTimeSignature(
+      safeNumerator,
+      safeDenominator,
+    );
 
-    // Duracion de cada pulso de denominador: negra (den=4) = 60/bpm, corchea (den=8) = 30/bpm.
-    final double secondsPerDenominatorBeat = (60.0 / safeBpm) * (4.0 / safeDenominator);
-    final double secondsPerSubTick = secondsPerDenominatorBeat / safeSubdivision;
-    final double totalDurationSeconds = totalBeats * secondsPerDenominatorBeat;
-    final int totalSamples = math.max(1, (totalDurationSeconds * safeSampleRate).round());
+    final TempoMap tempoMap = TempoMap.constant(safeBpm.toDouble());
+    final int ticksPerDenominatorBeat = (4 * ppq) ~/ safeDenominator;
+    final int stepTicks = ticksPerDenominatorBeat ~/ safeSubdivision;
+    final double totalDurationSeconds =
+        ticksToMs(totalBeats * ticksPerDenominatorBeat, tempoMap) / 1000.0;
+    final int totalSamples = math.max(
+      1,
+      (totalDurationSeconds * safeSampleRate).round(),
+    );
 
     final Float64List downbeatClick = _extractPcm16FromWav(
       PcmWavSynthesizer.generateMetronomeClickWav(
@@ -119,7 +129,8 @@ class OfflineMetronomeTrackGenerator {
       final int barIndex = beatIndexGlobal ~/ safeNumerator;
       final bool isCountIn = barIndex < safeCountInBars;
 
-      final int sampleOffset = (step * secondsPerSubTick * safeSampleRate).round();
+      final double stepSeconds = ticksToMs(step * stepTicks, tempoMap) / 1000.0;
+      final int sampleOffset = (stepSeconds * safeSampleRate).round();
       if (sampleOffset >= totalSamples) break;
 
       final Float64List clickSource;
@@ -142,7 +153,10 @@ class OfflineMetronomeTrackGenerator {
         gain = 0.38;
       }
 
-      final int writable = math.min(clickSource.length, totalSamples - sampleOffset);
+      final int writable = math.min(
+        clickSource.length,
+        totalSamples - sampleOffset,
+      );
       for (int i = 0; i < writable; i++) {
         mixBuffer[sampleOffset + i] += clickSource[i] * gain;
       }

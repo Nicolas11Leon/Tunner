@@ -1,5 +1,6 @@
 import 'dart:async';
 import '../../domain/i_studio_listenable.dart';
+import '../../domain/theory/theory.dart';
 import '../domain/i_studio_master_clock_service.dart';
 import '../domain/studio_transport_status.dart';
 
@@ -83,17 +84,17 @@ class StudioMasterClockService
   @override
   Stream<bool> get onDownbeat => _downbeatStreamController.stream;
 
-  /// Duración exacta de una negra (quarter note) en milisegundos:
+  /// Duración exacta de una negra (quarter note) en milisegundos via [ticksToMs]:
   ///
-  /// $$t_{\text{negra}} = \frac{60\,000}{\text{BPM}}$$
+  /// $$t_{\text{negra}} = \text{ticksToMs}(\text{PPQ}, \text{TempoMap}(\text{BPM}))$$
   @override
-  double get beatIntervalMs => 60000.0 / _bpm;
+  double get beatIntervalMs => ticksToMs(ppq, TempoMap.constant(_bpm));
 
   void _consolidatePhaseAnchor() {
     final nowMicros = _stopwatch.elapsedMicroseconds;
     final deltaMicros = nowMicros - _anchorElapsedMicros;
     if (deltaMicros > 0) {
-      final microsPerBeat = 60000000.0 / _bpm;
+      final microsPerBeat = ticksToMs(ppq, TempoMap.constant(_bpm)) * 1000.0;
       _accumulatedBeats += deltaMicros / microsPerBeat;
       _anchorElapsedMicros = nowMicros;
     }
@@ -102,7 +103,7 @@ class StudioMasterClockService
   double _currentTotalBeats() {
     final nowMicros = _stopwatch.elapsedMicroseconds;
     final deltaMicros = nowMicros - _anchorElapsedMicros;
-    final microsPerBeat = 60000000.0 / _bpm;
+    final microsPerBeat = ticksToMs(ppq, TempoMap.constant(_bpm)) * 1000.0;
     return _accumulatedBeats + (deltaMicros / microsPerBeat);
   }
 
@@ -236,9 +237,10 @@ class StudioMasterClockService
 
       final double fractionalBeat = _currentTotalBeats();
       final double remainingBeats = (totalBeats + 1.0) - fractionalBeat;
-      final int waitMicros = (remainingBeats * (60000000.0 / _bpm))
-          .round()
-          .clamp(1000, 3000000);
+      final int waitMicros =
+          (remainingBeats * ticksToMs(ppq, TempoMap.constant(_bpm)) * 1000.0)
+              .round()
+              .clamp(1000, 3000000);
       _tickerTimer = Timer(
         Duration(microseconds: waitMicros),
         scheduleNextBeat,
