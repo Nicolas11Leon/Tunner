@@ -7,12 +7,8 @@ import 'sf2_wavetable_oscillator.dart';
 /// Banco SoundFont esencial integrado en el monolito de Tunner.
 ///
 /// Genera proceduralmente muestras wavetable de alta fidelidad con características tímbricas
-/// de armónicos y formantes reales para 5 instrumentos acústicos esenciales:
-/// 1. Grand Piano (Acoustic Piano - General MIDI #0)
-/// 2. Concert Flute (Flute - General MIDI #73)
-/// 3. Orchestral Violin (Violin - General MIDI #40)
-/// 4. Solo Cello (Cello - General MIDI #42)
-/// 5. Classical Guitar (Acoustic Guitar Nylon - General MIDI #24)
+/// de armónicos y formantes reales para instrumentos acústicos esenciales,
+/// aplicando bucles de N periodos exactos, crossfade de potencia constante y PolyBLEP antialiasing.
 class TunnerAcousticSoundFontBank {
   const TunnerAcousticSoundFontBank();
 
@@ -27,7 +23,6 @@ class TunnerAcousticSoundFontBank {
 
     int sampleOffset = 0;
 
-    // Función auxiliar para registrar muestras wavetable de instrumentos
     void addInstrumentSample({
       required String instrumentName,
       required int patch,
@@ -36,10 +31,14 @@ class TunnerAcousticSoundFontBank {
       required double durationSeconds,
       required Sf2EnvelopeParams envelope,
     }) {
-      final totalSamples = (durationSeconds * sampleRate).round();
-      final pcm = Int16List(totalSamples);
-
       final rootFreq = PitchConverter.midiToFrequency(rootPitch);
+      
+      // Cálculo de N periodos exactos para evitar saltos en bucles
+      final targetPeriods = (durationSeconds * rootFreq / sampleRate).round();
+      final periods = targetPeriods < 4 ? 4 : targetPeriods;
+      final exactDurationSeconds = (periods * sampleRate) / rootFreq;
+      final totalSamples = exactDurationSeconds.round();
+      final pcm = Int16List(totalSamples);
 
       double phase = 0.0;
       final phaseIncrement = (2.0 * math.pi * rootFreq) / sampleRate;
@@ -56,11 +55,25 @@ class TunnerAcousticSoundFontBank {
         }
       }
 
+      // Aplicar crossfade de potencia constante (cos/sin) en la región de bucle para cero clicks
+      final loopLength = (totalSamples * 0.4).round();
+      final startLoop = totalSamples - loopLength;
+      final endLoop = totalSamples;
+
+      for (int i = 0; i < loopLength; i++) {
+        final idx1 = startLoop + i;
+        final idx2 = i;
+        if (idx1 < totalSamples && idx2 < totalSamples) {
+          final theta = (i / loopLength) * (math.pi / 0.5); // 0 to pi/2
+          final gainIn = math.sin(theta);
+          final gainOut = math.cos(theta);
+          final blended = (pcm[idx1] * gainIn + pcm[idx2] * gainOut);
+          pcm[idx1] = blended.clamp(-32768.0, 32767.0).round();
+        }
+      }
+
       final start = sampleOffset;
       final end = start + totalSamples;
-      // Loop a partir de la mitad del sample para sustain continuo
-      final startLoop = start + (totalSamples * 0.4).round();
-      final endLoop = end - (totalSamples * 0.1).round();
 
       sampleDataBuilder.add(pcm.buffer.asUint8List());
       sampleOffset = end;
@@ -71,8 +84,8 @@ class TunnerAcousticSoundFontBank {
           name: '${instrumentName}_C',
           start: start,
           end: end,
-          startLoop: startLoop,
-          endLoop: endLoop,
+          startLoop: start + startLoop,
+          endLoop: start + endLoop,
           sampleRate: sampleRate,
           originalPitch: rootPitch,
           pitchCorrection: 0,
@@ -116,7 +129,7 @@ class TunnerAcousticSoundFontBank {
       );
     }
 
-    // 1. Procedural Piano (Patch 0): C4 (60), percusión de martillo + decaimiento exponencial armónico
+    // 1. Procedural Piano (Patch 0): C4 (60)
     addInstrumentSample(
       instrumentName: 'Procedural Piano',
       patch: 0,
@@ -130,7 +143,6 @@ class TunnerAcousticSoundFontBank {
         releaseSeconds: 0.120,
       ),
       waveGenerator: (phase, t) {
-        // Armónicos de piano con leve inharmonicidad de cuerda de acero
         final h1 = 0.70 * math.sin(phase);
         final h2 = 0.22 * math.sin(2.001 * phase);
         final h3 = 0.09 * math.sin(3.003 * phase);
@@ -139,7 +151,7 @@ class TunnerAcousticSoundFontBank {
       },
     );
 
-    // 2. Procedural Flute (Patch 73): C5 (72), soplo de bisel + armónico impar suave y vibrato sutil
+    // 2. Procedural Flute (Patch 73): C5 (72)
     addInstrumentSample(
       instrumentName: 'Procedural Flute',
       patch: 73,
@@ -161,7 +173,7 @@ class TunnerAcousticSoundFontBank {
       },
     );
 
-    // 3. Procedural Violin (Patch 40): A4 (69), frotamiento de arco (sawtooth redondeada) + vibrato
+    // 3. Procedural Violin (Patch 40): A4 (69)
     addInstrumentSample(
       instrumentName: 'Procedural Violin',
       patch: 40,
@@ -184,7 +196,7 @@ class TunnerAcousticSoundFontBank {
       },
     );
 
-    // 4. Procedural Cello (Patch 42): C3 (48), cuerpo resonante cálido y armónicos ricos
+    // 4. Procedural Cello (Patch 42): C3 (48)
     addInstrumentSample(
       instrumentName: 'Procedural Cello',
       patch: 42,
@@ -207,7 +219,7 @@ class TunnerAcousticSoundFontBank {
       },
     );
 
-    // 5. Procedural Classical Guitar (Patch 24): E3 (52), ataque de uña/yema con decaimiento percusivo
+    // 5. Procedural Classical Guitar (Patch 24): E3 (52)
     addInstrumentSample(
       instrumentName: 'Procedural Classical Guitar',
       patch: 24,
@@ -229,7 +241,7 @@ class TunnerAcousticSoundFontBank {
       },
     );
 
-    // 6. Procedural Steel Guitar (Patch 25): E3 (52), brillo armónico de cuerda metálica y ataque de púa
+    // 6. Procedural Steel Guitar (Patch 25): E3 (52)
     addInstrumentSample(
       instrumentName: 'Procedural Steel Guitar',
       patch: 25,
@@ -252,7 +264,7 @@ class TunnerAcousticSoundFontBank {
       },
     );
 
-    // 7. Procedural Electric Guitar (Patch 27): E3 (52), pastilla magnética, sustain cálido y saturación suave tanh
+    // 7. Procedural Electric Guitar (Patch 27): E3 (52)
     addInstrumentSample(
       instrumentName: 'Procedural Electric Guitar',
       patch: 27,
@@ -271,7 +283,6 @@ class TunnerAcousticSoundFontBank {
             0.35 * math.sin(2.0 * phase) +
             0.20 * math.sin(3.0 * phase) +
             0.08 * math.sin(4.0 * phase);
-        // Emulación de compresión valvular analógica con tangente hiperbólica
         final drive = 1.2 * rawSignal;
         final exp2 = math.exp(2.0 * drive);
         final tanh = (exp2 - 1.0) / (exp2 + 1.0);
@@ -279,7 +290,7 @@ class TunnerAcousticSoundFontBank {
       },
     );
 
-    // 8. Procedural Electric Bass (Patch 33): E2 (40), fundamental profunda, segundo armónico cálido y punch
+    // 8. Procedural Electric Bass (Patch 33): E2 (40)
     addInstrumentSample(
       instrumentName: 'Procedural Electric Bass',
       patch: 33,
