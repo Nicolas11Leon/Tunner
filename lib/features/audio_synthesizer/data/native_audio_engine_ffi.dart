@@ -1,0 +1,921 @@
+@DefaultAsset(
+  'package:tunner/features/audio_synthesizer/data/native_audio_engine_ffi.dart',
+)
+library;
+
+import 'dart:ffi';
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:ffi/ffi.dart';
+
+/// Capacidades estaticas sincronizadas con `native/engine/tunner_audio_engine.h`.
+const int kTunnerEngineMaxTracks = 16;
+const int kTunnerEngineMaxBuses = 4;
+
+/// Codigos de comando para la cola SPSC lock-free Dart -> C.
+abstract final class TunnerEngineCommandType {
+  static const int nop = 0;
+  static const int setTrackGainDb = 1;
+  static const int setTrackPan = 2;
+  static const int setTrackMute = 3;
+  static const int setTrackSolo = 4;
+  static const int setTrackRouteBus = 5;
+  static const int setTrackSendDb = 6;
+  static const int setTrackSourceSine = 7;
+  static const int setBusGainDb = 8;
+  static const int setBusPan = 9;
+  static const int setBusMute = 10;
+  static const int setBusSolo = 11;
+  static const int setMasterGainDb = 12;
+  static const int setMasterMute = 13;
+  static const int setMasterLimiter = 14;
+}
+
+/// Representacion ABI de `TunnerEngineMeters` en memoria compartida C -> Dart.
+final class TunnerEngineMetersStruct extends Struct {
+  @Uint64()
+  external int sequence;
+
+  @Uint64()
+  external int processedFrames;
+
+  @Uint64()
+  external int callbackCount;
+
+  @Uint64()
+  external int commandQueueDropped;
+
+  @Uint64()
+  external int captureOverruns;
+
+  @Float()
+  external double masterPeakL;
+
+  @Float()
+  external double masterPeakR;
+
+  @Float()
+  external double masterRmsL;
+
+  @Float()
+  external double masterRmsR;
+
+  @Float()
+  external double masterPeakDbL;
+
+  @Float()
+  external double masterPeakDbR;
+
+  @Float()
+  external double limiterGainReductionDb;
+
+  @Float()
+  external double reservedF;
+
+  @Array(16)
+  external Array<Float> trackPeak;
+
+  @Array(4)
+  external Array<Float> busPeak;
+}
+
+/// Instantanea inmutable de medidores del motor nativo leida sin locks.
+class TunnerEngineMetersSnapshot {
+  final int sequence;
+  final int processedFrames;
+  final int callbackCount;
+  final int commandQueueDropped;
+  final int captureOverruns;
+  final double masterPeakL;
+  final double masterPeakR;
+  final double masterRmsL;
+  final double masterRmsR;
+  final double masterPeakDbL;
+  final double masterPeakDbR;
+  final double limiterGainReductionDb;
+  final List<double> trackPeaks;
+  final List<double> busPeaks;
+
+  const TunnerEngineMetersSnapshot({
+    required this.sequence,
+    required this.processedFrames,
+    required this.callbackCount,
+    required this.commandQueueDropped,
+    required this.captureOverruns,
+    required this.masterPeakL,
+    required this.masterPeakR,
+    required this.masterRmsL,
+    required this.masterRmsR,
+    required this.masterPeakDbL,
+    required this.masterPeakDbR,
+    required this.limiterGainReductionDb,
+    required this.trackPeaks,
+    required this.busPeaks,
+  });
+
+  factory TunnerEngineMetersSnapshot.fromStruct(TunnerEngineMetersStruct s) {
+    return TunnerEngineMetersSnapshot(
+      sequence: s.sequence,
+      processedFrames: s.processedFrames,
+      callbackCount: s.callbackCount,
+      commandQueueDropped: s.commandQueueDropped,
+      captureOverruns: s.captureOverruns,
+      masterPeakL: s.masterPeakL,
+      masterPeakR: s.masterPeakR,
+      masterRmsL: s.masterRmsL,
+      masterRmsR: s.masterRmsR,
+      masterPeakDbL: s.masterPeakDbL,
+      masterPeakDbR: s.masterPeakDbR,
+      limiterGainReductionDb: s.limiterGainReductionDb,
+      trackPeaks: List<double>.generate(
+        kTunnerEngineMaxTracks,
+        (i) => s.trackPeak[i],
+        growable: false,
+      ),
+      busPeaks: List<double>.generate(
+        kTunnerEngineMaxBuses,
+        (i) => s.busPeak[i],
+        growable: false,
+      ),
+    );
+  }
+}
+
+@Native<Pointer<Void> Function(Uint32, Uint32)>(symbol: 'tunner_engine_create')
+external Pointer<Void> _nativeCreate(int sampleRate, int blockSize);
+
+@Native<Void Function(Pointer<Void>)>(symbol: 'tunner_engine_destroy')
+external void _nativeDestroy(Pointer<Void> engine);
+
+@Native<Int32 Function()>(symbol: 'tunner_engine_has_miniaudio')
+external int _nativeHasMiniaudio();
+
+@Native<Int32 Function(Pointer<Void>)>(symbol: 'tunner_engine_start_duplex')
+external int _nativeStartDuplex(Pointer<Void> engine);
+
+@Native<Void Function(Pointer<Void>)>(symbol: 'tunner_engine_stop_duplex')
+external void _nativeStopDuplex(Pointer<Void> engine);
+
+@Native<Int32 Function(Pointer<Void>)>(symbol: 'tunner_engine_is_running')
+external int _nativeIsRunning(Pointer<Void> engine);
+
+@Native<
+  Int32 Function(Pointer<Void>, Uint32, Uint32, Uint32, Uint32, Float, Float)
+>(symbol: 'tunner_engine_enqueue_scalar')
+external int _nativeEnqueueScalar(
+  Pointer<Void> engine,
+  int type,
+  int targetId,
+  int auxId,
+  int valueU1,
+  double valueF1,
+  double valueF2,
+);
+
+@Native<
+  Int32 Function(Pointer<Void>, Uint32, Pointer<Float>, Pointer<Float>, Uint32)
+>(symbol: 'tunner_engine_write_track_pcm')
+external int _nativeWriteTrackPcm(
+  Pointer<Void> engine,
+  int trackIndex,
+  Pointer<Float> left,
+  Pointer<Float> right,
+  int frameCount,
+);
+
+@Native<Int32 Function(Pointer<Void>, Pointer<Float>, Pointer<Float>, Uint32)>(
+  symbol: 'tunner_engine_read_capture_pcm',
+)
+external int _nativeReadCapturePcm(
+  Pointer<Void> engine,
+  Pointer<Float> outLeft,
+  Pointer<Float> outRight,
+  int maxFrames,
+);
+
+@Native<Void Function(Pointer<Void>, Pointer<Float>, Pointer<Float>, Uint32)>(
+  symbol: 'tunner_engine_render_block',
+)
+external void _nativeRenderBlock(
+  Pointer<Void> engine,
+  Pointer<Float> captureIn,
+  Pointer<Float> stereoOut,
+  int frameCount,
+);
+
+@Native<
+  Int32 Function(
+    Pointer<Void>,
+    Pointer<Float>,
+    Pointer<Float>,
+    Pointer<Float>,
+    Pointer<Float>,
+    Uint32,
+  )
+>(symbol: 'tunner_engine_render_block_planar')
+external int _nativeRenderBlockPlanar(
+  Pointer<Void> engine,
+  Pointer<Float> capLeft,
+  Pointer<Float> capRight,
+  Pointer<Float> outLeft,
+  Pointer<Float> outRight,
+  int frameCount,
+);
+
+@Native<Pointer<TunnerEngineMetersStruct> Function(Pointer<Void>)>(
+  symbol: 'tunner_engine_get_meters_ptr',
+)
+external Pointer<TunnerEngineMetersStruct> _nativeGetMetersPtr(
+  Pointer<Void> engine,
+);
+
+@Native<Int32 Function(Pointer<Void>, Pointer<TunnerEngineMetersStruct>)>(
+  symbol: 'tunner_engine_read_meters',
+)
+external int _nativeReadMeters(
+  Pointer<Void> engine,
+  Pointer<TunnerEngineMetersStruct> outMeters,
+);
+
+@Native<Uint32 Function()>(symbol: 'tunner_engine_get_command_queue_capacity')
+external int _nativeGetCommandQueueCapacity();
+
+@Native<Uint32 Function(Pointer<Void>)>(
+  symbol: 'tunner_engine_get_lookahead_samples',
+)
+external int _nativeGetLookaheadSamples(Pointer<Void> engine);
+
+typedef _CreateC = Pointer<Void> Function(Uint32, Uint32);
+typedef _CreateDart = Pointer<Void> Function(int, int);
+typedef _DestroyC = Void Function(Pointer<Void>);
+typedef _DestroyDart = void Function(Pointer<Void>);
+typedef _HasMiniaudioC = Int32 Function();
+typedef _HasMiniaudioDart = int Function();
+typedef _StartDuplexC = Int32 Function(Pointer<Void>);
+typedef _StartDuplexDart = int Function(Pointer<Void>);
+typedef _StopDuplexC = Void Function(Pointer<Void>);
+typedef _StopDuplexDart = void Function(Pointer<Void>);
+typedef _IsRunningC = Int32 Function(Pointer<Void>);
+typedef _IsRunningDart = int Function(Pointer<Void>);
+typedef _EnqueueScalarC =
+    Int32 Function(Pointer<Void>, Uint32, Uint32, Uint32, Uint32, Float, Float);
+typedef _EnqueueScalarDart =
+    int Function(Pointer<Void>, int, int, int, int, double, double);
+typedef _WriteTrackPcmC =
+    Int32 Function(
+      Pointer<Void>,
+      Uint32,
+      Pointer<Float>,
+      Pointer<Float>,
+      Uint32,
+    );
+typedef _WriteTrackPcmDart =
+    int Function(Pointer<Void>, int, Pointer<Float>, Pointer<Float>, int);
+typedef _ReadCapturePcmC =
+    Int32 Function(Pointer<Void>, Pointer<Float>, Pointer<Float>, Uint32);
+typedef _ReadCapturePcmDart =
+    int Function(Pointer<Void>, Pointer<Float>, Pointer<Float>, int);
+typedef _RenderBlockC =
+    Void Function(Pointer<Void>, Pointer<Float>, Pointer<Float>, Uint32);
+typedef _RenderBlockDart =
+    void Function(Pointer<Void>, Pointer<Float>, Pointer<Float>, int);
+typedef _RenderBlockPlanarC =
+    Int32 Function(
+      Pointer<Void>,
+      Pointer<Float>,
+      Pointer<Float>,
+      Pointer<Float>,
+      Pointer<Float>,
+      Uint32,
+    );
+typedef _RenderBlockPlanarDart =
+    int Function(
+      Pointer<Void>,
+      Pointer<Float>,
+      Pointer<Float>,
+      Pointer<Float>,
+      Pointer<Float>,
+      int,
+    );
+typedef _GetMetersPtrC =
+    Pointer<TunnerEngineMetersStruct> Function(Pointer<Void>);
+typedef _GetMetersPtrDart =
+    Pointer<TunnerEngineMetersStruct> Function(Pointer<Void>);
+typedef _ReadMetersC =
+    Int32 Function(Pointer<Void>, Pointer<TunnerEngineMetersStruct>);
+typedef _ReadMetersDart =
+    int Function(Pointer<Void>, Pointer<TunnerEngineMetersStruct>);
+typedef _GetQueueCapC = Uint32 Function();
+typedef _GetQueueCapDart = int Function();
+typedef _GetLookaheadC = Uint32 Function(Pointer<Void>);
+typedef _GetLookaheadDart = int Function(Pointer<Void>);
+
+class _NativeEngineResources {
+  Pointer<Void> enginePtr = nullptr;
+  _DestroyDart? destroyFn;
+  Pointer<TunnerEngineMetersStruct>? metersCopyBuf;
+  Pointer<Float>? scratchLeft;
+  int scratchLeftCap = 0;
+  Pointer<Float>? scratchRight;
+  int scratchRightCap = 0;
+  Pointer<Float>? scratchCapLeft;
+  int scratchCapLeftCap = 0;
+  Pointer<Float>? scratchCapRight;
+  int scratchCapRightCap = 0;
+  Pointer<Float>? scratchInterleavedIn;
+  int scratchInterleavedInCap = 0;
+  Pointer<Float>? scratchInterleavedOut;
+  int scratchInterleavedOutCap = 0;
+
+  void release() {
+    if (enginePtr != nullptr && destroyFn != null) {
+      destroyFn!(enginePtr);
+      enginePtr = nullptr;
+    }
+    if (metersCopyBuf != null) {
+      calloc.free(metersCopyBuf!);
+      metersCopyBuf = null;
+    }
+    if (scratchLeft != null) {
+      calloc.free(scratchLeft!);
+      scratchLeft = null;
+      scratchLeftCap = 0;
+    }
+    if (scratchRight != null) {
+      calloc.free(scratchRight!);
+      scratchRight = null;
+      scratchRightCap = 0;
+    }
+    if (scratchCapLeft != null) {
+      calloc.free(scratchCapLeft!);
+      scratchCapLeft = null;
+      scratchCapLeftCap = 0;
+    }
+    if (scratchCapRight != null) {
+      calloc.free(scratchCapRight!);
+      scratchCapRight = null;
+      scratchCapRightCap = 0;
+    }
+    if (scratchInterleavedIn != null) {
+      calloc.free(scratchInterleavedIn!);
+      scratchInterleavedIn = null;
+      scratchInterleavedInCap = 0;
+    }
+    if (scratchInterleavedOut != null) {
+      calloc.free(scratchInterleavedOut!);
+      scratchInterleavedOut = null;
+      scratchInterleavedOutCap = 0;
+    }
+  }
+}
+
+/// Wrapper FFI del motor nativo de audio en tiempo real (`libtunner_audio_engine`).
+/// Administra la vida util del grafo pull en C11, cola SPSC Dart -> C y lectura de medidores
+/// en memoria compartida sin asignaciones en el callback.
+class NativeAudioEngineFfi {
+  static final Finalizer<_NativeEngineResources> _finalizer =
+      Finalizer<_NativeEngineResources>((res) => res.release());
+
+  final int sampleRate;
+  final int blockSize;
+  final _NativeEngineResources _res = _NativeEngineResources();
+
+  DynamicLibrary? _customDylib;
+  bool _isNativeAvailable = false;
+  bool _isDisposed = false;
+
+  late final _HasMiniaudioDart _hasMiniaudioFn;
+  late final _StartDuplexDart _startDuplexFn;
+  late final _StopDuplexDart _stopDuplexFn;
+  late final _IsRunningDart _isRunningFn;
+  late final _EnqueueScalarDart _enqueueScalarFn;
+  late final _WriteTrackPcmDart _writeTrackPcmFn;
+  late final _ReadCapturePcmDart _readCapturePcmFn;
+  late final _RenderBlockDart _renderBlockFn;
+  late final _RenderBlockPlanarDart _renderBlockPlanarFn;
+  late final _GetMetersPtrDart _getMetersPtrFn;
+  late final _ReadMetersDart _readMetersFn;
+  late final _GetQueueCapDart _getQueueCapFn;
+  late final _GetLookaheadDart _getLookaheadFn;
+
+  NativeAudioEngineFfi({
+    this.sampleRate = 48000,
+    this.blockSize = 128,
+    String? customLibraryPath,
+  }) {
+    _finalizer.attach(this, _res, detach: this);
+    _init(customLibraryPath);
+  }
+
+  void _init(String? customLibraryPath) {
+    try {
+      final _CreateDart createFn;
+      if (customLibraryPath != null) {
+        final file = File(customLibraryPath);
+        if (customLibraryPath.isEmpty ||
+            !file.isAbsolute ||
+            !file.existsSync()) {
+          throw ArgumentError.value(
+            customLibraryPath,
+            'customLibraryPath',
+            'Debe ser una ruta absoluta existente hacia la biblioteca nativa.',
+          );
+        }
+        final dylib = DynamicLibrary.open(file.path);
+        _customDylib = dylib;
+        createFn = dylib.lookupFunction<_CreateC, _CreateDart>(
+          'tunner_engine_create',
+        );
+        _res.destroyFn = dylib.lookupFunction<_DestroyC, _DestroyDart>(
+          'tunner_engine_destroy',
+        );
+        _hasMiniaudioFn = dylib
+            .lookupFunction<_HasMiniaudioC, _HasMiniaudioDart>(
+              'tunner_engine_has_miniaudio',
+            );
+        _startDuplexFn = dylib.lookupFunction<_StartDuplexC, _StartDuplexDart>(
+          'tunner_engine_start_duplex',
+        );
+        _stopDuplexFn = dylib.lookupFunction<_StopDuplexC, _StopDuplexDart>(
+          'tunner_engine_stop_duplex',
+        );
+        _isRunningFn = dylib.lookupFunction<_IsRunningC, _IsRunningDart>(
+          'tunner_engine_is_running',
+        );
+        _enqueueScalarFn = dylib
+            .lookupFunction<_EnqueueScalarC, _EnqueueScalarDart>(
+              'tunner_engine_enqueue_scalar',
+            );
+        _writeTrackPcmFn = dylib
+            .lookupFunction<_WriteTrackPcmC, _WriteTrackPcmDart>(
+              'tunner_engine_write_track_pcm',
+            );
+        _readCapturePcmFn = dylib
+            .lookupFunction<_ReadCapturePcmC, _ReadCapturePcmDart>(
+              'tunner_engine_read_capture_pcm',
+            );
+        _renderBlockFn = dylib.lookupFunction<_RenderBlockC, _RenderBlockDart>(
+          'tunner_engine_render_block',
+        );
+        _renderBlockPlanarFn = dylib
+            .lookupFunction<_RenderBlockPlanarC, _RenderBlockPlanarDart>(
+              'tunner_engine_render_block_planar',
+            );
+        _getMetersPtrFn = dylib
+            .lookupFunction<_GetMetersPtrC, _GetMetersPtrDart>(
+              'tunner_engine_get_meters_ptr',
+            );
+        _readMetersFn = dylib.lookupFunction<_ReadMetersC, _ReadMetersDart>(
+          'tunner_engine_read_meters',
+        );
+        _getQueueCapFn = dylib.lookupFunction<_GetQueueCapC, _GetQueueCapDart>(
+          'tunner_engine_get_command_queue_capacity',
+        );
+        _getLookaheadFn = dylib
+            .lookupFunction<_GetLookaheadC, _GetLookaheadDart>(
+              'tunner_engine_get_lookahead_samples',
+            );
+      } else {
+        createFn = _nativeCreate;
+        _res.destroyFn = _nativeDestroy;
+        _hasMiniaudioFn = _nativeHasMiniaudio;
+        _startDuplexFn = _nativeStartDuplex;
+        _stopDuplexFn = _nativeStopDuplex;
+        _isRunningFn = _nativeIsRunning;
+        _enqueueScalarFn = _nativeEnqueueScalar;
+        _writeTrackPcmFn = _nativeWriteTrackPcm;
+        _readCapturePcmFn = _nativeReadCapturePcm;
+        _renderBlockFn = _nativeRenderBlock;
+        _renderBlockPlanarFn = _nativeRenderBlockPlanar;
+        _getMetersPtrFn = _nativeGetMetersPtr;
+        _readMetersFn = _nativeReadMeters;
+        _getQueueCapFn = _nativeGetCommandQueueCapacity;
+        _getLookaheadFn = _nativeGetLookaheadSamples;
+      }
+
+      final ptr = createFn(sampleRate, blockSize);
+      if (ptr == nullptr) {
+        throw StateError('No se pudo asignar TunnerAudioEngine nativo.');
+      }
+      _res.enginePtr = ptr;
+      _res.metersCopyBuf = calloc<TunnerEngineMetersStruct>();
+      _isNativeAvailable = true;
+    } catch (_) {
+      _customDylib = null;
+      _isNativeAvailable = false;
+      _res.release();
+    }
+  }
+
+  DynamicLibrary? get customDynamicLibrary => _customDylib;
+  bool get isNativeAvailable => _isNativeAvailable && !_isDisposed;
+  int get maxTracks => kTunnerEngineMaxTracks;
+  int get maxBuses => kTunnerEngineMaxBuses;
+
+  bool get hasMiniaudio => isNativeAvailable && _hasMiniaudioFn() == 1;
+
+  bool get isDuplexRunning =>
+      isNativeAvailable && _isRunningFn(_res.enginePtr) == 1;
+
+  int get commandQueueCapacity => isNativeAvailable ? _getQueueCapFn() : 0;
+
+  int get lookaheadSamples =>
+      isNativeAvailable ? _getLookaheadFn(_res.enginePtr) : 0;
+
+  Pointer<Void> get sharedMetersAddress {
+    if (!isNativeAvailable) return nullptr;
+    return _getMetersPtrFn(_res.enginePtr).cast<Void>();
+  }
+
+  int startDuplex() {
+    if (!isNativeAvailable) return -1;
+    return _startDuplexFn(_res.enginePtr);
+  }
+
+  void stopDuplex() {
+    if (!isNativeAvailable) return;
+    _stopDuplexFn(_res.enginePtr);
+  }
+
+  int setTrackGainDb(int trackIndex, double gainDb, {double rampMs = 5.0}) {
+    return _enqueue(
+      TunnerEngineCommandType.setTrackGainDb,
+      trackIndex,
+      0,
+      0,
+      gainDb,
+      rampMs,
+    );
+  }
+
+  int setTrackPan(int trackIndex, double pan, {double rampMs = 5.0}) {
+    return _enqueue(
+      TunnerEngineCommandType.setTrackPan,
+      trackIndex,
+      0,
+      0,
+      pan,
+      rampMs,
+    );
+  }
+
+  int setTrackMute(int trackIndex, bool muted) {
+    return _enqueue(
+      TunnerEngineCommandType.setTrackMute,
+      trackIndex,
+      0,
+      muted ? 1 : 0,
+      0.0,
+      0.0,
+    );
+  }
+
+  int setTrackSolo(int trackIndex, bool solo) {
+    return _enqueue(
+      TunnerEngineCommandType.setTrackSolo,
+      trackIndex,
+      0,
+      solo ? 1 : 0,
+      0.0,
+      0.0,
+    );
+  }
+
+  int setTrackRouteBus(int trackIndex, int busIndex) {
+    final unassign = busIndex < 0 ? 0xFFFFFFFF : 0;
+    return _enqueue(
+      TunnerEngineCommandType.setTrackRouteBus,
+      trackIndex,
+      busIndex < 0 ? 0 : busIndex,
+      unassign,
+      0.0,
+      0.0,
+    );
+  }
+
+  int setTrackSendDb(
+    int trackIndex,
+    int busIndex,
+    double sendDb, {
+    double rampMs = 5.0,
+  }) {
+    return _enqueue(
+      TunnerEngineCommandType.setTrackSendDb,
+      trackIndex,
+      busIndex,
+      0,
+      sendDb,
+      rampMs,
+    );
+  }
+
+  int setTrackSineSource(
+    int trackIndex, {
+    required double frequencyHz,
+    double amplitude = 1.0,
+    bool active = true,
+  }) {
+    return _enqueue(
+      TunnerEngineCommandType.setTrackSourceSine,
+      trackIndex,
+      0,
+      active ? 1 : 0,
+      frequencyHz,
+      amplitude,
+    );
+  }
+
+  int setBusGainDb(int busIndex, double gainDb, {double rampMs = 5.0}) {
+    return _enqueue(
+      TunnerEngineCommandType.setBusGainDb,
+      busIndex,
+      0,
+      0,
+      gainDb,
+      rampMs,
+    );
+  }
+
+  int setBusPan(int busIndex, double pan, {double rampMs = 5.0}) {
+    return _enqueue(
+      TunnerEngineCommandType.setBusPan,
+      busIndex,
+      0,
+      0,
+      pan,
+      rampMs,
+    );
+  }
+
+  int setBusMute(int busIndex, bool muted) {
+    return _enqueue(
+      TunnerEngineCommandType.setBusMute,
+      busIndex,
+      0,
+      muted ? 1 : 0,
+      0.0,
+      0.0,
+    );
+  }
+
+  int setBusSolo(int busIndex, bool solo) {
+    return _enqueue(
+      TunnerEngineCommandType.setBusSolo,
+      busIndex,
+      0,
+      solo ? 1 : 0,
+      0.0,
+      0.0,
+    );
+  }
+
+  int setMasterGainDb(double gainDb, {double rampMs = 5.0}) {
+    return _enqueue(
+      TunnerEngineCommandType.setMasterGainDb,
+      0,
+      0,
+      0,
+      gainDb,
+      rampMs,
+    );
+  }
+
+  int setMasterMute(bool muted) {
+    return _enqueue(
+      TunnerEngineCommandType.setMasterMute,
+      0,
+      0,
+      muted ? 1 : 0,
+      0.0,
+      0.0,
+    );
+  }
+
+  int setMasterLimiter({
+    required bool enabled,
+    double thresholdDb = -0.3,
+    double releaseMs = 50.0,
+  }) {
+    return _enqueue(
+      TunnerEngineCommandType.setMasterLimiter,
+      0,
+      0,
+      enabled ? 1 : 0,
+      thresholdDb,
+      releaseMs,
+    );
+  }
+
+  int writeTrackPcm(int trackIndex, Float32List left, Float32List right) {
+    if (!isNativeAvailable || trackIndex < 0 || trackIndex >= maxTracks) {
+      return -1;
+    }
+    final frames = left.length < right.length ? left.length : right.length;
+    if (frames <= 0) return 0;
+
+    final ptrL = _ensureScratchLeft(frames);
+    final ptrR = _ensureScratchRight(frames);
+    ptrL.asTypedList(frames).setRange(0, frames, left);
+    ptrR.asTypedList(frames).setRange(0, frames, right);
+    return _writeTrackPcmFn(_res.enginePtr, trackIndex, ptrL, ptrR, frames);
+  }
+
+  int readCapturePcm(Float32List leftOut, Float32List rightOut, int maxFrames) {
+    if (!isNativeAvailable || maxFrames <= 0) return -1;
+    final limit = [
+      maxFrames,
+      leftOut.length,
+      rightOut.length,
+    ].reduce((a, b) => a < b ? a : b);
+    if (limit <= 0) return 0;
+
+    final ptrL = _ensureScratchLeft(limit);
+    final ptrR = _ensureScratchRight(limit);
+    final readCount = _readCapturePcmFn(_res.enginePtr, ptrL, ptrR, limit);
+    if (readCount > 0) {
+      leftOut.setRange(0, readCount, ptrL.asTypedList(readCount));
+      rightOut.setRange(0, readCount, ptrR.asTypedList(readCount));
+    }
+    return readCount;
+  }
+
+  int renderBlock({
+    required Float32List leftOut,
+    required Float32List rightOut,
+    Float32List? captureLeftIn,
+    Float32List? captureRightIn,
+    int? frameCount,
+  }) {
+    if (!isNativeAvailable) return -1;
+    final frames =
+        frameCount ??
+        (leftOut.length < rightOut.length ? leftOut.length : rightOut.length);
+    if (frames <= 0 || leftOut.length < frames || rightOut.length < frames) {
+      return -1;
+    }
+
+    final outL = _ensureScratchLeft(frames);
+    final outR = _ensureScratchRight(frames);
+    Pointer<Float> capL = nullptr;
+    Pointer<Float> capR = nullptr;
+    if (captureLeftIn != null &&
+        captureRightIn != null &&
+        captureLeftIn.length >= frames &&
+        captureRightIn.length >= frames) {
+      capL = _ensureScratchCapLeft(frames);
+      capR = _ensureScratchCapRight(frames);
+      capL.asTypedList(frames).setRange(0, frames, captureLeftIn);
+      capR.asTypedList(frames).setRange(0, frames, captureRightIn);
+    }
+
+    final rc = _renderBlockPlanarFn(
+      _res.enginePtr,
+      capL,
+      capR,
+      outL,
+      outR,
+      frames,
+    );
+    if (rc == 0) {
+      leftOut.setRange(0, frames, outL.asTypedList(frames));
+      rightOut.setRange(0, frames, outR.asTypedList(frames));
+    }
+    return rc;
+  }
+
+  int renderBlockInterleaved({
+    required Float32List stereoOut,
+    Float32List? captureIn,
+    required int frameCount,
+  }) {
+    if (!isNativeAvailable ||
+        frameCount <= 0 ||
+        stereoOut.length < frameCount * 2) {
+      return -1;
+    }
+    final outPtr = _ensureScratchInterleavedOut(frameCount * 2);
+    Pointer<Float> capPtr = nullptr;
+    if (captureIn != null && captureIn.length >= frameCount * 2) {
+      capPtr = _ensureScratchInterleavedIn(frameCount * 2);
+      capPtr.asTypedList(frameCount * 2).setRange(0, frameCount * 2, captureIn);
+    }
+    _renderBlockFn(_res.enginePtr, capPtr, outPtr, frameCount);
+    stereoOut.setRange(0, frameCount * 2, outPtr.asTypedList(frameCount * 2));
+    return 0;
+  }
+
+  TunnerEngineMetersSnapshot readMeters() {
+    if (!isNativeAvailable || _res.metersCopyBuf == null) {
+      return TunnerEngineMetersSnapshot(
+        sequence: 0,
+        processedFrames: 0,
+        callbackCount: 0,
+        commandQueueDropped: 0,
+        captureOverruns: 0,
+        masterPeakL: 0.0,
+        masterPeakR: 0.0,
+        masterRmsL: 0.0,
+        masterRmsR: 0.0,
+        masterPeakDbL: -120.0,
+        masterPeakDbR: -120.0,
+        limiterGainReductionDb: 0.0,
+        trackPeaks: List<double>.filled(kTunnerEngineMaxTracks, 0.0),
+        busPeaks: List<double>.filled(kTunnerEngineMaxBuses, 0.0),
+      );
+    }
+    final buf = _res.metersCopyBuf!;
+    _readMetersFn(_res.enginePtr, buf);
+    return TunnerEngineMetersSnapshot.fromStruct(buf.ref);
+  }
+
+  void dispose() {
+    if (_isDisposed) return;
+    _isDisposed = true;
+    _isNativeAvailable = false;
+    _finalizer.detach(this);
+    _res.release();
+  }
+
+  int _enqueue(
+    int type,
+    int targetId,
+    int auxId,
+    int valueU1,
+    double valueF1,
+    double valueF2,
+  ) {
+    if (!isNativeAvailable || targetId < 0 || auxId < 0) {
+      return -1;
+    }
+    return _enqueueScalarFn(
+      _res.enginePtr,
+      type,
+      targetId,
+      auxId,
+      valueU1,
+      valueF1,
+      valueF2,
+    );
+  }
+
+  Pointer<Float> _ensureScratchLeft(int frames) {
+    if (_res.scratchLeft == null || _res.scratchLeftCap < frames) {
+      if (_res.scratchLeft != null) calloc.free(_res.scratchLeft!);
+      _res.scratchLeft = calloc<Float>(frames);
+      _res.scratchLeftCap = frames;
+    }
+    return _res.scratchLeft!;
+  }
+
+  Pointer<Float> _ensureScratchRight(int frames) {
+    if (_res.scratchRight == null || _res.scratchRightCap < frames) {
+      if (_res.scratchRight != null) calloc.free(_res.scratchRight!);
+      _res.scratchRight = calloc<Float>(frames);
+      _res.scratchRightCap = frames;
+    }
+    return _res.scratchRight!;
+  }
+
+  Pointer<Float> _ensureScratchCapLeft(int frames) {
+    if (_res.scratchCapLeft == null || _res.scratchCapLeftCap < frames) {
+      if (_res.scratchCapLeft != null) calloc.free(_res.scratchCapLeft!);
+      _res.scratchCapLeft = calloc<Float>(frames);
+      _res.scratchCapLeftCap = frames;
+    }
+    return _res.scratchCapLeft!;
+  }
+
+  Pointer<Float> _ensureScratchCapRight(int frames) {
+    if (_res.scratchCapRight == null || _res.scratchCapRightCap < frames) {
+      if (_res.scratchCapRight != null) calloc.free(_res.scratchCapRight!);
+      _res.scratchCapRight = calloc<Float>(frames);
+      _res.scratchCapRightCap = frames;
+    }
+    return _res.scratchCapRight!;
+  }
+
+  Pointer<Float> _ensureScratchInterleavedIn(int samples) {
+    if (_res.scratchInterleavedIn == null ||
+        _res.scratchInterleavedInCap < samples) {
+      if (_res.scratchInterleavedIn != null) {
+        calloc.free(_res.scratchInterleavedIn!);
+      }
+      _res.scratchInterleavedIn = calloc<Float>(samples);
+      _res.scratchInterleavedInCap = samples;
+    }
+    return _res.scratchInterleavedIn!;
+  }
+
+  Pointer<Float> _ensureScratchInterleavedOut(int samples) {
+    if (_res.scratchInterleavedOut == null ||
+        _res.scratchInterleavedOutCap < samples) {
+      if (_res.scratchInterleavedOut != null) {
+        calloc.free(_res.scratchInterleavedOut!);
+      }
+      _res.scratchInterleavedOut = calloc<Float>(samples);
+      _res.scratchInterleavedOutCap = samples;
+    }
+    return _res.scratchInterleavedOut!;
+  }
+}
