@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import '../../../core/domain/theory/theory.dart';
+import '../../../core/domain/theory/theory.dart' hide Key;
 import '../../audio_synthesizer/domain/i_audio_synthesizer_service.dart';
 import '../domain/instrument_customization_profile.dart';
 import '../domain/musical_phrase_entity.dart';

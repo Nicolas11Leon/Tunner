@@ -1,15 +1,7 @@
-/// Modos diatonicos y variantes menores canonicas para [KeyChange].
-enum KeyMode {
-  major,
-  minor,
-  dorian,
-  phrygian,
-  lydian,
-  mixolydian,
-  locrian,
-  harmonicMinor,
-  melodicMinor,
-}
+import 'key.dart';
+import 'key_mode.dart';
+
+export 'key_mode.dart';
 
 /// Cambio de armadura de clave y modo en un [tick] absoluto PPQ 960.
 class KeyChange {
@@ -44,53 +36,11 @@ class KeyChange {
     return KeyChange.raw(tick: tick, fifths: fifths, mode: mode);
   }
 
-  static const Map<int, String> _majorTonicsByFifths = <int, String>{
-    -7: 'Cb',
-    -6: 'Gb',
-    -5: 'Db',
-    -4: 'Ab',
-    -3: 'Eb',
-    -2: 'Bb',
-    -1: 'F',
-    0: 'C',
-    1: 'G',
-    2: 'D',
-    3: 'A',
-    4: 'E',
-    5: 'B',
-    6: 'F#',
-    7: 'C#',
-  };
-
-  static const Map<int, String> _minorTonicsByFifths = <int, String>{
-    -7: 'Ab',
-    -6: 'Eb',
-    -5: 'Bb',
-    -4: 'F',
-    -3: 'C',
-    -2: 'G',
-    -1: 'D',
-    0: 'A',
-    1: 'E',
-    2: 'B',
-    3: 'F#',
-    4: 'C#',
-    5: 'G#',
-    6: 'D#',
-    7: 'A#',
-  };
-
   /// Nombre teorico de la tonica segun [fifths] y [mode].
-  String get tonicName {
-    final isMinorLike =
-        mode == KeyMode.minor ||
-        mode == KeyMode.harmonicMinor ||
-        mode == KeyMode.melodicMinor;
-    if (isMinorLike) {
-      return _minorTonicsByFifths[fifths] ?? 'A';
-    }
-    return _majorTonicsByFifths[fifths] ?? 'C';
-  }
+  String get tonicName => Key.fromFifths(fifths, mode).tonicName;
+
+  /// Convierte este cambio de armadura en la [Key] correspondiente.
+  Key toKey() => Key.fromFifths(fifths, mode);
 
   Map<String, dynamic> toJson() => <String, dynamic>{
     'tick': tick,
