@@ -509,6 +509,8 @@ class NativeAudioEngineFfi {
   }
 
   DynamicLibrary? get customDynamicLibrary => _customDylib;
+  Pointer<Void> get nativeEnginePointer =>
+      isNativeAvailable ? _res.enginePtr : nullptr;
   bool get isNativeAvailable => _isNativeAvailable && !_isDisposed;
   int get maxTracks => kTunnerEngineMaxTracks;
   int get maxBuses => kTunnerEngineMaxBuses;

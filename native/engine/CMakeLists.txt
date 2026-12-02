@@ -7,6 +7,8 @@ set(CMAKE_C_STANDARD_REQUIRED ON)
 add_library(tunner_audio_engine SHARED
     tunner_audio_engine.c
     tunner_audio_engine.h
+    tunner_sf2_synth.c
+    tunner_sf2_synth.h
 )
 
 target_include_directories(tunner_audio_engine PUBLIC
@@ -34,6 +36,6 @@ else()
 endif()
 
 set_target_properties(tunner_audio_engine PROPERTIES
-    PUBLIC_HEADER tunner_audio_engine.h
+    PUBLIC_HEADER "tunner_audio_engine.h;tunner_sf2_synth.h"
     OUTPUT_NAME "tunner_audio_engine"
 )

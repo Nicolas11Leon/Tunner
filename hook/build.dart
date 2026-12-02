@@ -43,7 +43,10 @@ void main(List<String> args) async {
     final engineBuilder = CBuilder.library(
       name: 'tunner_audio_engine',
       assetName: 'features/audio_synthesizer/data/native_audio_engine_ffi.dart',
-      sources: const ['native/engine/tunner_audio_engine.c'],
+      sources: const [
+        'native/engine/tunner_audio_engine.c',
+        'native/engine/tunner_sf2_synth.c',
+      ],
       includes: const ['native/engine', 'native/engine/third_party'],
       std: 'c11',
       libraries: engineLibraries,
