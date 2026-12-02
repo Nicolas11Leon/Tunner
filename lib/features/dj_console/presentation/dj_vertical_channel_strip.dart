@@ -26,7 +26,9 @@ class DjVerticalChannelStrip extends StatelessWidget {
   Widget build(BuildContext context) {
     final fx = deckId == 'A' ? viewModel.fxA : viewModel.fxB;
     final isPlaying = deck.isPlaying;
-    final isCueActive = deckId == 'A' ? viewModel.cueMonitor.cueDeckA : viewModel.cueMonitor.cueDeckB;
+    final isCueActive = deckId == 'A'
+        ? viewModel.cueMonitor.cueDeckA
+        : viewModel.cueMonitor.cueDeckB;
 
     // Medición de niveles acústicos dinámicos basada en la energía RMS real de las muestras
     final realVu = viewModel.getVuLevel(deckId);
@@ -40,7 +42,9 @@ class DjVerticalChannelStrip extends StatelessWidget {
         color: const Color(0xFF141720),
         borderRadius: BorderRadius.circular(10),
         border: Border.all(
-          color: isPlaying ? accentColor.withValues(alpha: 0.35) : Colors.white12,
+          color: isPlaying
+              ? accentColor.withValues(alpha: 0.35)
+              : Colors.white12,
           width: 1.0,
         ),
       ),
@@ -49,163 +53,176 @@ class DjVerticalChannelStrip extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-          // Cabecera del canal
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-            decoration: BoxDecoration(
-              color: accentColor.withValues(alpha: 0.18),
-              borderRadius: BorderRadius.circular(4),
-              border: Border.all(color: accentColor.withValues(alpha: 0.5)),
-            ),
-            child: Text(
-              'CH $deckId',
-              style: TextStyle(
-                color: accentColor,
-                fontSize: 10,
-                fontWeight: FontWeight.bold,
-                fontFamily: 'monospace',
-              ),
-            ),
-          ),
-          const SizedBox(height: 8),
-
-          // TRIM / GAIN
-          StudioRotaryKnob(
-            label: 'TRIM',
-            value: deck.trim,
-            min: 0.0,
-            max: 2.0,
-            defaultValue: 1.0,
-            activeColor: Colors.white70,
-            size: 38,
-            onChanged: (val) => viewModel.setTrim(deckId, val),
-            valueFormatter: (v) {
-              final db = deck.trimDb;
-              if (db <= -59.0) return '-inf dB';
-              return '${db >= 0 ? '+' : ''}${db.toStringAsFixed(1)} dB';
-            },
-          ),
-          const SizedBox(height: 8),
-
-          // HIGH EQ + KILL
-          _buildBandSection(
-            label: 'HIGH',
-            gain: deck.gainHigh,
-            isKilled: deck.isKillHigh,
-            color: const Color(0xFF38BDF8),
-            onChanged: (val) => viewModel.setEqGains(deckId, high: val),
-            onKill: () => viewModel.toggleEqKill(deckId, 'high'),
-          ),
-          const SizedBox(height: 8),
-
-          // MID EQ + KILL
-          _buildBandSection(
-            label: 'MID',
-            gain: deck.gainMid,
-            isKilled: deck.isKillMid,
-            color: const Color(0xFF34D399),
-            onChanged: (val) => viewModel.setEqGains(deckId, mid: val),
-            onKill: () => viewModel.toggleEqKill(deckId, 'mid'),
-          ),
-          const SizedBox(height: 8),
-
-          // LOW EQ + KILL
-          _buildBandSection(
-            label: 'LOW',
-            gain: deck.gainLow,
-            isKilled: deck.isKillLow,
-            color: const Color(0xFFF472B6),
-            onChanged: (val) => viewModel.setEqGains(deckId, low: val),
-            onKill: () => viewModel.toggleEqKill(deckId, 'low'),
-          ),
-          const SizedBox(height: 8),
-
-          // COLOR FILTER (LPF / HPF)
-          StudioRotaryKnob(
-            label: 'FILTER',
-            value: fx.filterPosition,
-            min: -1.0,
-            max: 1.0,
-            defaultValue: 0.0,
-            size: 42,
-            activeColor: fx.filterPosition == 0.0
-                ? Colors.white30
-                : (fx.filterPosition < 0 ? const Color(0xFF38BDF8) : const Color(0xFFF97316)),
-            onChanged: (val) => viewModel.setChannelFilter(deckId, val),
-            valueFormatter: (v) => v == 0.0 ? 'FLAT' : (v < 0 ? 'LPF ${(v * -100).toInt()}%' : 'HPF ${(v * 100).toInt()}%'),
-          ),
-          const SizedBox(height: 8),
-
-          // Botón CUE (Auriculares)
-          InkWell(
-            onTap: () => viewModel.toggleCueMonitor(deckId),
-            borderRadius: BorderRadius.circular(4),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+            // Cabecera del canal
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
               decoration: BoxDecoration(
-                color: isCueActive ? const Color(0xFFF59E0B) : Colors.white.withValues(alpha: 0.06),
+                color: accentColor.withValues(alpha: 0.18),
                 borderRadius: BorderRadius.circular(4),
-                border: Border.all(
-                  color: isCueActive ? const Color(0xFFF59E0B) : Colors.white24,
-                  width: 1.0,
+                border: Border.all(color: accentColor.withValues(alpha: 0.5)),
+              ),
+              child: Text(
+                'CH $deckId',
+                style: TextStyle(
+                  color: accentColor,
+                  fontSize: 10,
+                  fontWeight: FontWeight.bold,
+                  fontFamily: 'monospace',
                 ),
               ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(
-                    Icons.headphones,
-                    size: 12,
-                    color: isCueActive ? Colors.black : Colors.white60,
+            ),
+            const SizedBox(height: 8),
+
+            // TRIM / GAIN
+            StudioRotaryKnob(
+              label: 'TRIM',
+              value: deck.trim,
+              min: 0.0,
+              max: 2.0,
+              defaultValue: 1.0,
+              activeColor: Colors.white70,
+              size: 38,
+              onChanged: (val) => viewModel.setTrim(deckId, val),
+              valueFormatter: (v) {
+                final db = deck.trimDb;
+                if (db <= -59.0) return '-inf dB';
+                return '${db >= 0 ? '+' : ''}${db.toStringAsFixed(1)} dB';
+              },
+            ),
+            const SizedBox(height: 8),
+
+            // HIGH EQ + KILL
+            _buildBandSection(
+              label: 'HIGH (Solo grabacion)',
+              gain: deck.gainHigh,
+              isKilled: deck.isKillHigh,
+              color: const Color(0xFF38BDF8),
+              onChanged: (val) => viewModel.setEqGains(deckId, high: val),
+              onKill: () => viewModel.toggleEqKill(deckId, 'high'),
+            ),
+            const SizedBox(height: 8),
+
+            // MID EQ + KILL
+            _buildBandSection(
+              label: 'MID (Solo grabacion)',
+              gain: deck.gainMid,
+              isKilled: deck.isKillMid,
+              color: const Color(0xFF34D399),
+              onChanged: (val) => viewModel.setEqGains(deckId, mid: val),
+              onKill: () => viewModel.toggleEqKill(deckId, 'mid'),
+            ),
+            const SizedBox(height: 8),
+
+            // LOW EQ + KILL
+            _buildBandSection(
+              label: 'LOW (Solo grabacion)',
+              gain: deck.gainLow,
+              isKilled: deck.isKillLow,
+              color: const Color(0xFFF472B6),
+              onChanged: (val) => viewModel.setEqGains(deckId, low: val),
+              onKill: () => viewModel.toggleEqKill(deckId, 'low'),
+            ),
+            const SizedBox(height: 8),
+
+            // COLOR FILTER (LPF / HPF)
+            StudioRotaryKnob(
+              label: 'FILTER (Solo grabacion)',
+              value: fx.filterPosition,
+              min: -1.0,
+              max: 1.0,
+              defaultValue: 0.0,
+              size: 42,
+              activeColor: fx.filterPosition == 0.0
+                  ? Colors.white30
+                  : (fx.filterPosition < 0
+                        ? const Color(0xFF38BDF8)
+                        : const Color(0xFFF97316)),
+              onChanged: (val) => viewModel.setChannelFilter(deckId, val),
+              valueFormatter: (v) => v == 0.0
+                  ? 'FLAT'
+                  : (v < 0
+                        ? 'LPF ${(v * -100).toInt()}%'
+                        : 'HPF ${(v * 100).toInt()}%'),
+            ),
+            const SizedBox(height: 8),
+
+            // Botón CUE (Auriculares)
+            InkWell(
+              onTap: () => viewModel.toggleCueMonitor(deckId),
+              borderRadius: BorderRadius.circular(4),
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 4,
+                ),
+                decoration: BoxDecoration(
+                  color: isCueActive
+                      ? const Color(0xFFF59E0B)
+                      : Colors.white.withValues(alpha: 0.06),
+                  borderRadius: BorderRadius.circular(4),
+                  border: Border.all(
+                    color: isCueActive
+                        ? const Color(0xFFF59E0B)
+                        : Colors.white24,
+                    width: 1.0,
                   ),
-                  const SizedBox(width: 4),
-                  Text(
-                    'CUE',
-                    style: TextStyle(
-                      color: isCueActive ? Colors.black : Colors.white70,
-                      fontSize: 9,
-                      fontWeight: FontWeight.bold,
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.headphones,
+                      size: 12,
+                      color: isCueActive ? Colors.black : Colors.white60,
                     ),
+                    const SizedBox(width: 4),
+                    Text(
+                      'CUE',
+                      style: TextStyle(
+                        color: isCueActive ? Colors.black : Colors.white70,
+                        fontSize: 9,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 10),
+
+            // Sección de Fader Vertical de Canal y VU-Meter
+            SizedBox(
+              height: 110,
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  // VU-Meter Estéreo
+                  StudioStereoVuMeter(
+                    levelLeft: vuLevelL,
+                    levelRight: vuLevelR,
+                    peakLeft: vuLevelL * 1.1,
+                    peakRight: vuLevelR * 1.1,
+                    height: 110,
+                    width: 12,
+                  ),
+                  const SizedBox(width: 8),
+
+                  // Fader vertical de volumen táctil de alta fluidez y respuesta
+                  StudioTactileVerticalFader(
+                    value: deck.volume,
+                    accentColor: accentColor,
+                    height: 110,
+                    width: 36,
+                    onChanged: (val) => viewModel.setDeckVolume(deckId, val),
                   ),
                 ],
               ),
             ),
-          ),
-          const SizedBox(height: 10),
-
-          // Sección de Fader Vertical de Canal y VU-Meter
-          SizedBox(
-            height: 110,
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                // VU-Meter Estéreo
-                StudioStereoVuMeter(
-                  levelLeft: vuLevelL,
-                  levelRight: vuLevelR,
-                  peakLeft: vuLevelL * 1.1,
-                  peakRight: vuLevelR * 1.1,
-                  height: 110,
-                  width: 12,
-                ),
-                const SizedBox(width: 8),
-
-                // Fader vertical de volumen táctil de alta fluidez y respuesta
-                StudioTactileVerticalFader(
-                  value: deck.volume,
-                  accentColor: accentColor,
-                  height: 110,
-                  width: 36,
-                  onChanged: (val) => viewModel.setDeckVolume(deckId, val),
-                ),
-              ],
-            ),
-          ),
-        ],
+          ],
+        ),
       ),
-    ),
-  );
-}
+    );
+  }
 
   Widget _buildBandSection({
     required String label,
@@ -235,7 +252,9 @@ class DjVerticalChannelStrip extends StatelessWidget {
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
             decoration: BoxDecoration(
-              color: isKilled ? const Color(0xFFEF4444) : Colors.white.withValues(alpha: 0.04),
+              color: isKilled
+                  ? const Color(0xFFEF4444)
+                  : Colors.white.withValues(alpha: 0.04),
               borderRadius: BorderRadius.circular(2),
               border: Border.all(
                 color: isKilled ? const Color(0xFFEF4444) : Colors.white24,
@@ -322,7 +341,10 @@ class StudioTactileVerticalFader extends StatelessWidget {
                       onChanged((clampedVal + delta).clamp(0.0, 1.0));
                     },
                     onTapDown: (details) {
-                      final tapY = details.localPosition.dy.clamp(0.0, trackHeight);
+                      final tapY = details.localPosition.dy.clamp(
+                        0.0,
+                        trackHeight,
+                      );
                       final newVol = 1.0 - (tapY / trackHeight);
                       onChanged(newVol.clamp(0.0, 1.0));
                     },
@@ -368,14 +390,20 @@ class StudioTactileVerticalFader extends StatelessWidget {
                           ),
                           // Cabezal / Fader Cap Metálico Pro
                           Positioned(
-                            bottom: (clampedVal * (trackHeight - 16.0)).clamp(0.0, trackHeight - 16.0),
+                            bottom: (clampedVal * (trackHeight - 16.0)).clamp(
+                              0.0,
+                              trackHeight - 16.0,
+                            ),
                             child: Container(
                               width: width - 12,
                               height: 14,
                               decoration: BoxDecoration(
                                 color: const Color(0xFF2C3240),
                                 borderRadius: BorderRadius.circular(2),
-                                border: Border.all(color: Colors.white70, width: 1.0),
+                                border: Border.all(
+                                  color: Colors.white70,
+                                  width: 1.0,
+                                ),
                                 boxShadow: [
                                   BoxShadow(
                                     color: Colors.black.withValues(alpha: 0.7),
@@ -432,7 +460,9 @@ class StudioTactileVerticalFader extends StatelessWidget {
               child: Text(
                 '${(clampedVal * 100).toInt()}%',
                 style: TextStyle(
-                  color: clampedVal > 0.01 ? Colors.white60 : const Color(0xFFEF4444),
+                  color: clampedVal > 0.01
+                      ? Colors.white60
+                      : const Color(0xFFEF4444),
                   fontSize: 8,
                   fontFamily: 'monospace',
                   fontWeight: FontWeight.bold,

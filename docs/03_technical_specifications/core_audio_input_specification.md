@@ -47,5 +47,5 @@ La captura de audio en sistemas de escritorio y móviles sufre de variaciones en
 ### 3.1 Contratos de Dominio (`lib/core/audio/domain/`)
 - `AudioDeviceEntity`: Identificador `id`, nombre descriptivo `label`, bandera `isDefault`, número de canales de entrada `inputChannels` y lista de frecuencias de muestreo soportadas.
 - `AudioPcmFrame`: Contiene `Float32List samples`, `Uint8List rawBytes`, `int sampleRate`, `int channels`, `int timestampMicros`, `double rmsDb` y `double peakDb`.
-- `AudioRingBuffer`: Métodos `write(Float32List data)`, `read(int count)`, `availableRead`, `availableWrite`, `clear()`.
+- `AudioRingBuffer` (RETIRADO, ver ADR 0218 addendum): Métodos `write(Float32List data)`, `read(int count)`, `availableRead`, `availableWrite`, `clear()`.
 - `IStudioAudioInputEngine`: Métodos `listInputDevices()`, `setInputDevice(String id)`, `startCapture()`, `stopCapture()`, `dispose()`, y propiedades reactivas `Stream<AudioPcmFrame> pcmFrameStream`, `Stream<double> rmsDbStream`, `Stream<double> peakDbStream`.

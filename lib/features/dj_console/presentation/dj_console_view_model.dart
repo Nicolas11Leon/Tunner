@@ -22,6 +22,7 @@ import '../domain/dj_mix_wav_encoder.dart';
 import '../domain/dj_transition_sfx_synthesizer.dart';
 import '../domain/memory_dj_deck_audio_player.dart';
 import '../domain/bpm_beat_tracker_engine.dart';
+import '../domain/pcm_wav_decoder.dart';
 import '../domain/dj_action.dart';
 import '../domain/dj_channel_fx_entity.dart';
 import '../domain/dj_controller_profile_entity.dart';
@@ -47,6 +48,7 @@ class DjConsoleViewModel extends ChangeNotifier {
   final DjAudioProcessor _audioProcessor;
   final IDjDeckAudioPlayer _deckAudioPlayer;
   final IAudioSynthesizerService _audioSynthesizer;
+  final bool _ownsSynthesizer;
   final StudioFileSystemRepository _fileSystemRepository;
   final IPlatformFileGateway _fileGateway;
   final IDjConsoleBlueprintStorageService _blueprintStorageService;
@@ -96,6 +98,7 @@ class DjConsoleViewModel extends ChangeNotifier {
   Float32List? _lastSamplerBuffer;
   Float32List? _deckSamplesA;
   Float32List? _deckSamplesB;
+  bool _isExplicitDemoMode = true;
 
   // Showcase / Auto-Demo Routine (15s)
   bool _isShowcaseRunning = false;
@@ -109,6 +112,7 @@ class DjConsoleViewModel extends ChangeNotifier {
     DjGamepadInputService? inputService,
     IDjDeckAudioPlayer? deckAudioPlayer,
     IAudioSynthesizerService? audioSynthesizer,
+    bool ownsSynthesizer = false,
     StudioFileSystemRepository? fileSystemRepository,
     IPlatformFileGateway? fileGateway,
     IDjConsoleBlueprintStorageService? blueprintStorageService,
@@ -119,6 +123,7 @@ class DjConsoleViewModel extends ChangeNotifier {
        _deckAudioPlayer = deckAudioPlayer ?? MemoryDjDeckAudioPlayer(),
        _audioSynthesizer =
            audioSynthesizer ?? const NoOpAudioSynthesizerService(),
+       _ownsSynthesizer = ownsSynthesizer,
        _fileSystemRepository =
            fileSystemRepository ?? const NoOpStudioFileSystemRepository(),
        _fileGateway = fileGateway ?? const NoOpPlatformFileGateway(),
@@ -173,6 +178,12 @@ class DjConsoleViewModel extends ChangeNotifier {
 
   IDjDeckAudioPlayer get deckAudioPlayer => _deckAudioPlayer;
   IAudioSynthesizerService get audioSynthesizer => _audioSynthesizer;
+
+  /// Indica si este ViewModel es propietario del sintetizador y debe liberarlo
+  /// en [dispose]. Es `false` por defecto: el sintetizador inyectado por el
+  /// composition root es compartido (dron, click y diapasón) y su ciclo de
+  /// vida pertenece a quien lo creó.
+  bool get ownsSynthesizer => _ownsSynthesizer;
   StudioFileSystemRepository get fileSystemRepository => _fileSystemRepository;
   IPlatformFileGateway get fileGateway => _fileGateway;
 
@@ -208,16 +219,22 @@ class DjConsoleViewModel extends ChangeNotifier {
     final deck = id == 'A' ? deckA : deckB;
     if (!deck.isPlaying) return 0.0;
     final samples = id == 'A'
-        ? (_deckSamplesA ??= _audioProcessor.generateDemoGroove(
-            bpm: deck.effectiveBpm,
-            frequencyHz: 55.0,
-            durationMs: 4000,
-          ))
-        : (_deckSamplesB ??= _audioProcessor.generateDemoGroove(
-            bpm: deck.effectiveBpm,
-            frequencyHz: 65.4,
-            durationMs: 4000,
-          ));
+        ? (_deckSamplesA ??
+              (_isExplicitDemoMode
+                  ? _audioProcessor.generateDemoGroove(
+                      bpm: deck.effectiveBpm,
+                      frequencyHz: 55.0,
+                      durationMs: 4000,
+                    )
+                  : Float32List(0)))
+        : (_deckSamplesB ??
+              (_isExplicitDemoMode
+                  ? _audioProcessor.generateDemoGroove(
+                      bpm: deck.effectiveBpm,
+                      frequencyHz: 65.4,
+                      durationMs: 4000,
+                    )
+                  : Float32List(0)));
     if (samples.isEmpty) return 0.0;
 
     final sampleRate = _audioProcessor.sampleRate;
@@ -384,40 +401,52 @@ class DjConsoleViewModel extends ChangeNotifier {
         final sliceB = Float32List(sliceLength);
 
         if (deckA.isPlaying) {
-          final samples = _deckSamplesA ??= _audioProcessor.generateDemoGroove(
-            bpm: deckA.effectiveBpm,
-            frequencyHz: 55.0,
-            durationMs: 4000,
-          );
-          final maxStart = math.max(1, samples.length - sliceLength);
-          final startSample =
-              ((deckA.currentPositionMs / 1000.0) * sampleRate).round() %
-              maxStart;
-          for (
-            int s = 0;
-            s < sliceLength && (startSample + s) < samples.length;
-            s++
-          ) {
-            sliceA[s] = samples[startSample + s];
+          final samples =
+              _deckSamplesA ??
+              (_isExplicitDemoMode
+                  ? _audioProcessor.generateDemoGroove(
+                      bpm: deckA.effectiveBpm,
+                      frequencyHz: 55.0,
+                      durationMs: 4000,
+                    )
+                  : Float32List(0));
+          if (samples.isNotEmpty) {
+            final maxStart = math.max(1, samples.length - sliceLength);
+            final startSample =
+                ((deckA.currentPositionMs / 1000.0) * sampleRate).round() %
+                maxStart;
+            for (
+              int s = 0;
+              s < sliceLength && (startSample + s) < samples.length;
+              s++
+            ) {
+              sliceA[s] = samples[startSample + s];
+            }
           }
         }
 
         if (deckB.isPlaying) {
-          final samples = _deckSamplesB ??= _audioProcessor.generateDemoGroove(
-            bpm: deckB.effectiveBpm,
-            frequencyHz: 65.4,
-            durationMs: 4000,
-          );
-          final maxStart = math.max(1, samples.length - sliceLength);
-          final startSample =
-              ((deckB.currentPositionMs / 1000.0) * sampleRate).round() %
-              maxStart;
-          for (
-            int s = 0;
-            s < sliceLength && (startSample + s) < samples.length;
-            s++
-          ) {
-            sliceB[s] = samples[startSample + s];
+          final samples =
+              _deckSamplesB ??
+              (_isExplicitDemoMode
+                  ? _audioProcessor.generateDemoGroove(
+                      bpm: deckB.effectiveBpm,
+                      frequencyHz: 65.4,
+                      durationMs: 4000,
+                    )
+                  : Float32List(0));
+          if (samples.isNotEmpty) {
+            final maxStart = math.max(1, samples.length - sliceLength);
+            final startSample =
+                ((deckB.currentPositionMs / 1000.0) * sampleRate).round() %
+                maxStart;
+            for (
+              int s = 0;
+              s < sliceLength && (startSample + s) < samples.length;
+              s++
+            ) {
+              sliceB[s] = samples[startSample + s];
+            }
           }
         }
 
@@ -1172,6 +1201,7 @@ class DjConsoleViewModel extends ChangeNotifier {
     required Float32List audioSamples,
     int sampleRate = 44100,
   }) {
+    _isExplicitDemoMode = false;
     final estimatedBpm = BpmBeatTrackerEngine.estimateBpm(
       samples: audioSamples,
       sampleRate: sampleRate,
@@ -1227,6 +1257,7 @@ class DjConsoleViewModel extends ChangeNotifier {
     required Float32List audioSamples,
     int sampleRate = 44100,
   }) async {
+    _isExplicitDemoMode = false;
     final analysis = await Isolate.run(() {
       final estimatedBpm = BpmBeatTrackerEngine.estimateBpm(
         samples: audioSamples,
@@ -1356,6 +1387,7 @@ class DjConsoleViewModel extends ChangeNotifier {
     String artist = 'Estudio',
     bool reloadAudioPlayer = true,
   }) {
+    _isExplicitDemoMode = false;
     _orchestrator.loadTrack(
       deckId,
       title: title,
@@ -1389,9 +1421,40 @@ class DjConsoleViewModel extends ChangeNotifier {
     String? artist,
     double? bpm,
   }) async {
+    _isExplicitDemoMode = false;
     final finalTitle =
         title ??
         (filePath != null ? filePath.split('/').last : 'Track $deckId');
+
+    Uint8List? bytes = wavBytes;
+    if (bytes == null && filePath != null) {
+      try {
+        bytes = await _fileSystemRepository.readFile(filePath);
+      } catch (_) {}
+    }
+
+    if (bytes != null && bytes.isNotEmpty) {
+      final pcm = PcmWavDecoder.decodeWavToFloat32(bytes);
+      if (pcm.isNotEmpty) {
+        if (pcm.length >= 16384) {
+          await loadTrackWithBeatTrackingAsync(
+            deckId,
+            title: finalTitle,
+            artist: artist ?? 'Archivo Local',
+            audioSamples: pcm,
+          );
+        } else {
+          loadTrackWithBeatTracking(
+            deckId,
+            title: finalTitle,
+            artist: artist ?? 'Archivo Local',
+            audioSamples: pcm,
+          );
+        }
+        return;
+      }
+    }
+
     final finalBpm = bpm ?? 124.0;
     await _deckAudioPlayer.loadDeckTrack(
       deckId,
@@ -1721,7 +1784,9 @@ class DjConsoleViewModel extends ChangeNotifier {
     _telemetryNotifier.dispose();
     _inputService.dispose();
     _deckAudioPlayer.dispose();
-    _audioSynthesizer.dispose();
+    if (_ownsSynthesizer) {
+      _audioSynthesizer.dispose();
+    }
     super.dispose();
   }
 }

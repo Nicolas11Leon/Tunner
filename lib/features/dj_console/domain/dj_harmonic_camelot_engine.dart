@@ -46,13 +46,13 @@ class CamelotKey {
   String get code => '$number$letter';
 
   Map<String, dynamic> toJson() => {
-        'number': number,
-        'letter': letter,
-        'code': code,
-        'musicalName': musicalName,
-        'rootPitchClass': rootPitchClass,
-        'isMinor': isMinor,
-      };
+    'number': number,
+    'letter': letter,
+    'code': code,
+    'musicalName': musicalName,
+    'rootPitchClass': rootPitchClass,
+    'isMinor': isMinor,
+  };
 }
 
 /// Pure Dart harmonic mixing engine implementing the Camelot Wheel (1A-12B)
@@ -63,40 +63,206 @@ class DjHarmonicCamelotEngine {
   /// Canonical 24-key Camelot Wheel table ordered by Camelot number & mode.
   static const List<CamelotKey> wheel = [
     // Minor keys (Inner wheel - A)
-    CamelotKey(number: 1, letter: 'A', musicalName: 'Abm', rootPitchClass: 8, isMinor: true),
-    CamelotKey(number: 2, letter: 'A', musicalName: 'Ebm', rootPitchClass: 3, isMinor: true),
-    CamelotKey(number: 3, letter: 'A', musicalName: 'Bbm', rootPitchClass: 10, isMinor: true),
-    CamelotKey(number: 4, letter: 'A', musicalName: 'Fm', rootPitchClass: 5, isMinor: true),
-    CamelotKey(number: 5, letter: 'A', musicalName: 'Cm', rootPitchClass: 0, isMinor: true),
-    CamelotKey(number: 6, letter: 'A', musicalName: 'Gm', rootPitchClass: 7, isMinor: true),
-    CamelotKey(number: 7, letter: 'A', musicalName: 'Dm', rootPitchClass: 2, isMinor: true),
-    CamelotKey(number: 8, letter: 'A', musicalName: 'Am', rootPitchClass: 9, isMinor: true),
-    CamelotKey(number: 9, letter: 'A', musicalName: 'Em', rootPitchClass: 4, isMinor: true),
-    CamelotKey(number: 10, letter: 'A', musicalName: 'Bm', rootPitchClass: 11, isMinor: true),
-    CamelotKey(number: 11, letter: 'A', musicalName: 'F#m', rootPitchClass: 6, isMinor: true),
-    CamelotKey(number: 12, letter: 'A', musicalName: 'Dbm', rootPitchClass: 1, isMinor: true),
+    CamelotKey(
+      number: 1,
+      letter: 'A',
+      musicalName: 'Abm',
+      rootPitchClass: 8,
+      isMinor: true,
+    ),
+    CamelotKey(
+      number: 2,
+      letter: 'A',
+      musicalName: 'Ebm',
+      rootPitchClass: 3,
+      isMinor: true,
+    ),
+    CamelotKey(
+      number: 3,
+      letter: 'A',
+      musicalName: 'Bbm',
+      rootPitchClass: 10,
+      isMinor: true,
+    ),
+    CamelotKey(
+      number: 4,
+      letter: 'A',
+      musicalName: 'Fm',
+      rootPitchClass: 5,
+      isMinor: true,
+    ),
+    CamelotKey(
+      number: 5,
+      letter: 'A',
+      musicalName: 'Cm',
+      rootPitchClass: 0,
+      isMinor: true,
+    ),
+    CamelotKey(
+      number: 6,
+      letter: 'A',
+      musicalName: 'Gm',
+      rootPitchClass: 7,
+      isMinor: true,
+    ),
+    CamelotKey(
+      number: 7,
+      letter: 'A',
+      musicalName: 'Dm',
+      rootPitchClass: 2,
+      isMinor: true,
+    ),
+    CamelotKey(
+      number: 8,
+      letter: 'A',
+      musicalName: 'Am',
+      rootPitchClass: 9,
+      isMinor: true,
+    ),
+    CamelotKey(
+      number: 9,
+      letter: 'A',
+      musicalName: 'Em',
+      rootPitchClass: 4,
+      isMinor: true,
+    ),
+    CamelotKey(
+      number: 10,
+      letter: 'A',
+      musicalName: 'Bm',
+      rootPitchClass: 11,
+      isMinor: true,
+    ),
+    CamelotKey(
+      number: 11,
+      letter: 'A',
+      musicalName: 'F#m',
+      rootPitchClass: 6,
+      isMinor: true,
+    ),
+    CamelotKey(
+      number: 12,
+      letter: 'A',
+      musicalName: 'Dbm',
+      rootPitchClass: 1,
+      isMinor: true,
+    ),
 
     // Major keys (Outer wheel - B)
-    CamelotKey(number: 1, letter: 'B', musicalName: 'B', rootPitchClass: 11, isMinor: false),
-    CamelotKey(number: 2, letter: 'B', musicalName: 'F#', rootPitchClass: 6, isMinor: false),
-    CamelotKey(number: 3, letter: 'B', musicalName: 'Db', rootPitchClass: 1, isMinor: false),
-    CamelotKey(number: 4, letter: 'B', musicalName: 'Ab', rootPitchClass: 8, isMinor: false),
-    CamelotKey(number: 5, letter: 'B', musicalName: 'Eb', rootPitchClass: 3, isMinor: false),
-    CamelotKey(number: 6, letter: 'B', musicalName: 'Bb', rootPitchClass: 10, isMinor: false),
-    CamelotKey(number: 7, letter: 'B', musicalName: 'F', rootPitchClass: 5, isMinor: false),
-    CamelotKey(number: 8, letter: 'B', musicalName: 'C', rootPitchClass: 0, isMinor: false),
-    CamelotKey(number: 9, letter: 'B', musicalName: 'G', rootPitchClass: 7, isMinor: false),
-    CamelotKey(number: 10, letter: 'B', musicalName: 'D', rootPitchClass: 2, isMinor: false),
-    CamelotKey(number: 11, letter: 'B', musicalName: 'A', rootPitchClass: 9, isMinor: false),
-    CamelotKey(number: 12, letter: 'B', musicalName: 'E', rootPitchClass: 4, isMinor: false),
+    CamelotKey(
+      number: 1,
+      letter: 'B',
+      musicalName: 'B',
+      rootPitchClass: 11,
+      isMinor: false,
+    ),
+    CamelotKey(
+      number: 2,
+      letter: 'B',
+      musicalName: 'F#',
+      rootPitchClass: 6,
+      isMinor: false,
+    ),
+    CamelotKey(
+      number: 3,
+      letter: 'B',
+      musicalName: 'Db',
+      rootPitchClass: 1,
+      isMinor: false,
+    ),
+    CamelotKey(
+      number: 4,
+      letter: 'B',
+      musicalName: 'Ab',
+      rootPitchClass: 8,
+      isMinor: false,
+    ),
+    CamelotKey(
+      number: 5,
+      letter: 'B',
+      musicalName: 'Eb',
+      rootPitchClass: 3,
+      isMinor: false,
+    ),
+    CamelotKey(
+      number: 6,
+      letter: 'B',
+      musicalName: 'Bb',
+      rootPitchClass: 10,
+      isMinor: false,
+    ),
+    CamelotKey(
+      number: 7,
+      letter: 'B',
+      musicalName: 'F',
+      rootPitchClass: 5,
+      isMinor: false,
+    ),
+    CamelotKey(
+      number: 8,
+      letter: 'B',
+      musicalName: 'C',
+      rootPitchClass: 0,
+      isMinor: false,
+    ),
+    CamelotKey(
+      number: 9,
+      letter: 'B',
+      musicalName: 'G',
+      rootPitchClass: 7,
+      isMinor: false,
+    ),
+    CamelotKey(
+      number: 10,
+      letter: 'B',
+      musicalName: 'D',
+      rootPitchClass: 2,
+      isMinor: false,
+    ),
+    CamelotKey(
+      number: 11,
+      letter: 'B',
+      musicalName: 'A',
+      rootPitchClass: 9,
+      isMinor: false,
+    ),
+    CamelotKey(
+      number: 12,
+      letter: 'B',
+      musicalName: 'E',
+      rootPitchClass: 4,
+      isMinor: false,
+    ),
   ];
 
   // Krumhansl-Kessler tonal pitch-class profiles (12 semitones from tonic)
   static const List<double> _majorProfile = [
-    6.35, 2.23, 3.48, 2.33, 4.38, 4.09, 2.52, 5.19, 2.39, 3.66, 2.29, 2.88
+    6.35,
+    2.23,
+    3.48,
+    2.33,
+    4.38,
+    4.09,
+    2.52,
+    5.19,
+    2.39,
+    3.66,
+    2.29,
+    2.88,
   ];
   static const List<double> _minorProfile = [
-    6.33, 2.68, 3.52, 5.38, 2.60, 3.53, 2.54, 4.75, 3.98, 2.69, 3.34, 3.17
+    6.33,
+    2.68,
+    3.52,
+    5.38,
+    2.60,
+    3.53,
+    2.54,
+    4.75,
+    3.98,
+    2.69,
+    3.34,
+    3.17,
   ];
 
   /// Finds a CamelotKey by code (e.g. '8A', '11B'). Falls back to '8A' (A minor).
@@ -113,7 +279,9 @@ class DjHarmonicCamelotEngine {
   static CamelotKey transpose(String camelotCode, int semitones) {
     final base = findByCode(camelotCode);
     final newPitchClass = (base.rootPitchClass + semitones) % 12;
-    final positivePitchClass = newPitchClass < 0 ? newPitchClass + 12 : newPitchClass;
+    final positivePitchClass = newPitchClass < 0
+        ? newPitchClass + 12
+        : newPitchClass;
 
     for (final k in wheel) {
       if (k.rootPitchClass == positivePitchClass && k.isMinor == base.isMinor) {
@@ -139,12 +307,14 @@ class DjHarmonicCamelotEngine {
     final wheelDiff = (keyB.number - keyA.number) % 12;
     final positiveDiff = wheelDiff < 0 ? wheelDiff + 12 : wheelDiff;
 
-    if (keyA.letter == keyB.letter && (positiveDiff == 1 || positiveDiff == 11)) {
+    if (keyA.letter == keyB.letter &&
+        (positiveDiff == 1 || positiveDiff == 11)) {
       return CamelotCompatibility.harmonicStep;
     }
 
     // Energy boost (+1 semitone = +7 steps, or +2 semitones = +2 steps on Camelot wheel)
-    if (keyA.letter == keyB.letter && (positiveDiff == 2 || positiveDiff == 7)) {
+    if (keyA.letter == keyB.letter &&
+        (positiveDiff == 2 || positiveDiff == 7)) {
       return CamelotCompatibility.energyBoost;
     }
 
@@ -153,7 +323,10 @@ class DjHarmonicCamelotEngine {
 
   /// Computes the minimal semitone shift in [-6, +6] needed to align [sourceCode]
   /// into harmonic compatibility (matching pitch center) with [targetCode].
-  static int calculateOptimalSemitoneShift(String sourceCode, String targetCode) {
+  static int calculateOptimalSemitoneShift(
+    String sourceCode,
+    String targetCode,
+  ) {
     final src = findByCode(sourceCode);
     final dst = findByCode(targetCode);
 
@@ -161,7 +334,11 @@ class DjHarmonicCamelotEngine {
     // If relative modes differ (A vs B), align to the relative major/minor equivalent first.
     final targetRoot = dst.isMinor == src.isMinor
         ? dst.rootPitchClass
-        : wheel.firstWhere((k) => k.number == dst.number && k.isMinor == src.isMinor).rootPitchClass;
+        : wheel
+              .firstWhere(
+                (k) => k.number == dst.number && k.isMinor == src.isMinor,
+              )
+              .rootPitchClass;
 
     int delta = (targetRoot - src.rootPitchClass) % 12;
     if (delta > 6) delta -= 12;
@@ -177,12 +354,36 @@ class DjHarmonicCamelotEngine {
   /// aggregates pitch-class energy to avoid bias from percussive or silent intros.
   /// Short buffers (<= 2 seconds) analyze a single leading window for backward
   /// compatibility.
+  /// Estimates the musical key in Camelot notation from raw PCM samples,
+  /// returning `wheel[7]` (`8A`) as a fallback if the signal is silent or unvoiced.
   static CamelotKey estimateCamelotKeyFromSamples(
     Float32List samples, {
     int sampleRate = 44100,
   }) {
+    return estimateCamelotKeyOrNull(samples, sampleRate: sampleRate) ??
+        wheel[7];
+  }
+
+  /// Truthful key estimation returning `null` when the buffer is silent
+  /// (RMS below $-80\text{ dBFS} = 10^{-4}$), empty, or exhibits zero tonal
+  /// pitch-class correlation against all 24 Krumhansl-Kessler profiles.
+  static CamelotKey? estimateCamelotKeyOrNull(
+    Float32List samples, {
+    int sampleRate = 44100,
+  }) {
     if (samples.isEmpty || sampleRate <= 0) {
-      return wheel[7]; // 8A fallback
+      return null;
+    }
+
+    // Silence threshold: 1e-4 linear (-80 dBFS), matching 16-bit noise floor.
+    double sumSq = 0.0;
+    for (int i = 0; i < samples.length; i++) {
+      final s = samples[i];
+      sumSq += s * s;
+    }
+    final double rms = math.sqrt(sumSq / samples.length);
+    if (rms < 1e-4) {
+      return null;
     }
 
     // 1-second Goertzel analysis window provides 1 Hz frequency resolution
@@ -202,6 +403,7 @@ class DjHarmonicCamelotEngine {
     }
 
     final chroma = List<double>.filled(12, 0.0);
+    double maxChroma = 0.0;
 
     // Compute aggregated energy for each pitch class across octaves 2, 3, and 4 (MIDI 36..71)
     for (int pitchClass = 0; pitchClass < 12; pitchClass++) {
@@ -219,19 +421,33 @@ class DjHarmonicCamelotEngine {
           );
         }
       }
-      chroma[pitchClass] = math.sqrt(classEnergy / windowOffsets.length);
+      final val = math.sqrt(classEnergy / windowOffsets.length);
+      chroma[pitchClass] = val;
+      if (val > maxChroma) maxChroma = val;
+    }
+
+    if (maxChroma <= 1e-6) {
+      return null;
     }
 
     double bestCorrelation = -double.infinity;
-    CamelotKey bestKey = wheel[7];
+    CamelotKey? bestKey;
 
     for (final candidate in wheel) {
       final profile = candidate.isMinor ? _minorProfile : _majorProfile;
-      final corr = _pearsonCorrelation(chroma, profile, candidate.rootPitchClass);
+      final corr = _pearsonCorrelation(
+        chroma,
+        profile,
+        candidate.rootPitchClass,
+      );
       if (corr > bestCorrelation) {
         bestCorrelation = corr;
         bestKey = candidate;
       }
+    }
+
+    if (bestKey == null || bestCorrelation <= 1e-6) {
+      return null;
     }
 
     return bestKey;

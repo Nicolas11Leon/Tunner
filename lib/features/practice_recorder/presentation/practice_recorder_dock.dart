@@ -23,6 +23,8 @@ class _PracticeRecorderDockState extends State<PracticeRecorderDock>
   late AnimationController _pulseController;
   late Animation<double> _pulseAnimation;
 
+  TunerViewModel? _vm;
+
   @override
   void initState() {
     super.initState();
@@ -37,7 +39,35 @@ class _PracticeRecorderDockState extends State<PracticeRecorderDock>
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final nextVm = context.read<TunerViewModel>();
+    if (!identical(_vm, nextVm)) {
+      _vm?.removeListener(_handleRecordingStateChanged);
+      _vm = nextVm;
+      _vm?.addListener(_handleRecordingStateChanged);
+    }
+    _handleRecordingStateChanged();
+  }
+
+  void _handleRecordingStateChanged() {
+    if (!mounted) return;
+    final isRecording = _vm?.isAudioRecording ?? false;
+    if (isRecording) {
+      if (!_pulseController.isAnimating) {
+        unawaited(_pulseController.repeat(reverse: true));
+      }
+    } else {
+      if (_pulseController.isAnimating) {
+        _pulseController.stop();
+        _pulseController.reset();
+      }
+    }
+  }
+
+  @override
   void dispose() {
+    _vm?.removeListener(_handleRecordingStateChanged);
     _pulseController.dispose();
     super.dispose();
   }
@@ -50,25 +80,21 @@ class _PracticeRecorderDockState extends State<PracticeRecorderDock>
 
   @override
   Widget build(BuildContext context) {
-    final vm = context.watch<TunerViewModel>();
+    final vm = context.read<TunerViewModel>();
     final tokens = StudioThemeScope.of(context);
-    final isRecording = vm.isAudioRecording;
-    final hasActiveRecording = vm.activeRecording != null;
+    final data = context
+        .select<TunerViewModel, (bool, dynamic, List<dynamic>, List<dynamic>)>(
+          (v) => (
+            v.isAudioRecording,
+            v.activeRecording,
+            v.recordingHistory,
+            v.multiTrackSession.takes,
+          ),
+        );
+    final isRecording = data.$1;
+    final hasActiveRecording = data.$2 != null;
     final hasSavedTake =
-        hasActiveRecording ||
-        vm.recordingHistory.isNotEmpty ||
-        vm.multiTrackSession.takes.isNotEmpty;
-
-    if (isRecording) {
-      if (!_pulseController.isAnimating) {
-        unawaited(_pulseController.repeat(reverse: true));
-      }
-    } else {
-      if (_pulseController.isAnimating) {
-        _pulseController.stop();
-        _pulseController.reset();
-      }
-    }
+        hasActiveRecording || data.$3.isNotEmpty || data.$4.isNotEmpty;
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),

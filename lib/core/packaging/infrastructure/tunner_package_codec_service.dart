@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:archive/archive.dart';
 import 'package:crypto/crypto.dart';
 
+import '../../concurrency/infrastructure/isolate_heavy_compute_runner.dart';
 import '../domain/i_tunner_package_codec.dart';
 import '../domain/tunner_package_exceptions.dart';
 import '../domain/tunner_project_manifest_entity.dart';
@@ -203,6 +204,38 @@ class TunnerPackageCodecService implements ITunnerPackageCodec {
     return Uint8List.fromList(encodedData);
   }
 
+  static bool isZipMagicBytes(Uint8List packageBytes) {
+    return packageBytes.length >= 4 &&
+        packageBytes[0] == 0x50 &&
+        packageBytes[1] == 0x4B &&
+        packageBytes[2] == 0x03 &&
+        packageBytes[3] == 0x04;
+  }
+
+  static bool isTunpMagicBytes(Uint8List packageBytes) {
+    return packageBytes.length >= 4 &&
+        packageBytes[0] == 0x54 &&
+        packageBytes[1] == 0x55 &&
+        packageBytes[2] == 0x4E &&
+        packageBytes[3] == 0x50;
+  }
+
+  static void validateMagicBytes(Uint8List packageBytes) {
+    if (packageBytes.length < 4) {
+      throw const TunnerPackageInvalidFormatException(
+        'El archivo .tunner es demasiado pequeño para contener una firma válida.',
+      );
+    }
+    final isZip = isZipMagicBytes(packageBytes);
+    final isTunp = isTunpMagicBytes(packageBytes);
+
+    if (!isZip && !isTunp) {
+      throw const TunnerPackageInvalidFormatException(
+        'El archivo .tunner está corrupto o tiene un formato desconocido (magic bytes inválidos: se esperaba PK\\x03\\x04 o TUNP).',
+      );
+    }
+  }
+
   @override
   TunnerProjectPackageEntity decodePackage(
     Uint8List packageBytes, {
@@ -211,6 +244,13 @@ class TunnerPackageCodecService implements ITunnerPackageCodec {
     if (packageBytes.isEmpty) {
       throw const TunnerPackageInvalidFormatException(
         'El paquete .tunner está vacío.',
+      );
+    }
+    validateMagicBytes(packageBytes);
+
+    if (isTunpMagicBytes(packageBytes)) {
+      throw const TunnerPackageInvalidFormatException(
+        'El paquete .tunner usa formato binario TUNP; debe decodificarse mediante el codec binario TUNP.',
       );
     }
 
@@ -364,6 +404,37 @@ class TunnerPackageCodecService implements ITunnerPackageCodec {
     );
   }
 
+  static Future<TunnerProjectPackageEntity> _decodePackageInIsolate(
+    Uint8List packageBytes,
+    int maxAllowedDecompressedBytes,
+    bool verifyHashes,
+  ) {
+    return runInBackground(() {
+      final codec = TunnerPackageCodecService(
+        maxAllowedDecompressedBytes: maxAllowedDecompressedBytes,
+      );
+      return codec.decodePackage(packageBytes, verifyHashes: verifyHashes);
+    });
+  }
+
+  /// Decodifica y verifica la integridad SHA-256 de un flujo binario `.tunner`
+  /// (incluyendo paquetes pesados de hasta 250 MB) en un Isolate secundario.
+  ///
+  /// [packageBytes] se copia al Isolate (pico transitorio 2x, ver
+  /// `DOC-PERF-2026-107`, seccion 4.4); el paquete decodificado regresa sin
+  /// copia mediante `Isolate.exit`. En Flutter web se ejecuta en el mismo hilo.
+  @override
+  Future<TunnerProjectPackageEntity> decodePackageAsync(
+    Uint8List packageBytes, {
+    bool verifyHashes = true,
+  }) {
+    return _decodePackageInIsolate(
+      packageBytes,
+      maxAllowedDecompressedBytes,
+      verifyHashes,
+    );
+  }
+
   void _validateArchiveEntries(Archive archive) {
     int totalDeclaredBytes = 0;
     for (final file in archive.files) {
@@ -394,6 +465,13 @@ class TunnerPackageCodecService implements ITunnerPackageCodec {
     if (packageBytes.isEmpty) {
       throw const TunnerPackageInvalidFormatException(
         'El paquete .tunner está vacío.',
+      );
+    }
+    validateMagicBytes(packageBytes);
+
+    if (isTunpMagicBytes(packageBytes)) {
+      throw const TunnerPackageInvalidFormatException(
+        'El paquete .tunner usa formato binario TUNP; debe decodificarse mediante el codec binario TUNP.',
       );
     }
 

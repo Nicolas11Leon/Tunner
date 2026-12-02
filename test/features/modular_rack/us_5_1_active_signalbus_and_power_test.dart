@@ -33,6 +33,9 @@ class _FakeAudioInputEngine implements IStudioAudioInputEngine {
   int stopCalls = 0;
 
   @override
+  int get effectiveSampleRate => 44100;
+
+  @override
   AudioDeviceEntity? get currentDevice => _device;
 
   @override

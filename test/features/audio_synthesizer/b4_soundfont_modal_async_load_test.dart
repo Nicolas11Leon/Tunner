@@ -1,0 +1,166 @@
+// ignore_for_file: deprecated_member_use_from_same_package
+import 'dart:async';
+import 'dart:typed_data';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:tunner/core/file_system/domain/i_platform_file_gateway.dart';
+import 'package:tunner/features/audio_synthesizer/domain/sf2/i_soundfont_synthesizer_service.dart';
+import 'package:tunner/features/audio_synthesizer/presentation/instrument_soundfont_selector_modal.dart';
+
+class _PickingGateway implements IPlatformFileGateway {
+  _PickingGateway(this.picked);
+
+  final PlatformPickedFile? picked;
+
+  @override
+  Future<PlatformPickedFile?> pickFile({
+    List<String>? allowedExtensions,
+  }) async => picked;
+
+  @override
+  Future<String> getDocumentsDirectoryPath() async => '/tmp';
+
+  @override
+  Future<String> getTemporaryDirectoryPath() async => '/tmp';
+
+  @override
+  Future<String> saveExportedBytes(String fileName, Uint8List bytes) async =>
+      '/tmp/$fileName';
+}
+
+/// Servicio espia: la ruta sincrona falla la prueba y la asincrona queda
+/// retenida hasta que la prueba libere [gate] o la complete con error.
+class _SpySoundFontService extends NoOpSoundFontSynthesizerService {
+  _SpySoundFontService();
+
+  int syncLoadCalls = 0;
+  int asyncLoadCalls = 0;
+  // Se crea de forma perezosa dentro de la zona FakeAsync del testWidgets.
+  Completer<void>? _gate;
+  Completer<void> get gate => _gate ??= Completer<void>();
+
+  @override
+  void loadSoundFontFromBytes(Uint8List sf2Bytes) {
+    syncLoadCalls++;
+    throw StateError('La UI no debe usar la ruta sincrona bloqueante.');
+  }
+
+  @override
+  Future<void> loadSoundFontFromBytesAsync(Uint8List sf2Bytes) async {
+    asyncLoadCalls++;
+    await gate.future;
+  }
+}
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  Future<_SpySoundFontService> pumpModal(WidgetTester tester) async {
+    final spy = _SpySoundFontService();
+    final gateway = _PickingGateway(
+      PlatformPickedFile(
+        name: 'orquesta.sf2',
+        bytes: Uint8List.fromList(<int>[1, 2, 3, 4]),
+      ),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: InstrumentSoundFontSelectorModal(
+              synthService: spy,
+              fileGateway: gateway,
+            ),
+          ),
+        ),
+      ),
+    );
+    return spy;
+  }
+
+  group(
+    'B4: InstrumentSoundFontSelectorModal carga .sf2 por la ruta async',
+    () {
+      testWidgets(
+        'muestra progreso mientras parsea, deshabilita acciones y no usa la '
+        'ruta sincrona',
+        (tester) async {
+          final spy = await pumpModal(tester);
+
+          await tester.tap(find.byKey(const Key('load_external_sf2_btn')));
+          await tester.pump();
+          await tester.pump();
+
+          expect(spy.asyncLoadCalls, 1);
+          expect(spy.syncLoadCalls, 0);
+          expect(find.byKey(const Key('sf2_loading_progress')), findsOneWidget);
+          expect(find.byKey(const Key('sf2_loading_label')), findsOneWidget);
+
+          final loadButton = tester.widget<TextButton>(
+            find.byKey(const Key('load_external_sf2_btn')),
+          );
+          expect(loadButton.onPressed, isNull);
+          final resetButton = tester.widget<IconButton>(
+            find.byKey(const Key('reset_sf2_essentials_btn')),
+          );
+          expect(resetButton.onPressed, isNull);
+
+          spy.gate.complete();
+          await tester.pump();
+          await tester.pump();
+
+          expect(find.byKey(const Key('sf2_loading_progress')), findsNothing);
+          expect(find.textContaining('SoundFont cargado'), findsOneWidget);
+          final reenabled = tester.widget<TextButton>(
+            find.byKey(const Key('load_external_sf2_btn')),
+          );
+          expect(reenabled.onPressed, isNotNull);
+        },
+      );
+
+      testWidgets(
+        'un .sf2 invalido muestra el error y restablece los controles',
+        (tester) async {
+          final spy = await pumpModal(tester);
+
+          await tester.tap(find.byKey(const Key('load_external_sf2_btn')));
+          await tester.pump();
+          await tester.pump();
+          spy.gate.completeError(const FormatException('RIFF corrupto'));
+          await tester.pump();
+          await tester.pump();
+
+          expect(spy.syncLoadCalls, 0);
+          expect(
+            find.textContaining('Error al cargar SoundFont'),
+            findsOneWidget,
+          );
+          expect(find.byKey(const Key('sf2_loading_progress')), findsNothing);
+          final button = tester.widget<TextButton>(
+            find.byKey(const Key('load_external_sf2_btn')),
+          );
+          expect(button.onPressed, isNotNull);
+        },
+      );
+
+      testWidgets(
+        'cerrar el modal durante la carga no provoca setState tras dispose',
+        (tester) async {
+          final spy = await pumpModal(tester);
+
+          await tester.tap(find.byKey(const Key('load_external_sf2_btn')));
+          await tester.pump();
+          await tester.pump();
+
+          await tester.pumpWidget(const MaterialApp(home: SizedBox.shrink()));
+          spy.gate.complete();
+          await tester.pump();
+          await tester.pump();
+
+          expect(tester.takeException(), isNull);
+        },
+      );
+    },
+  );
+}

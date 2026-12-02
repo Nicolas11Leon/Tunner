@@ -2,7 +2,7 @@
 
 [![License: AGPL v3](https://img.shields.io/badge/License-AGPL_v3-blue.svg)](LICENSE)
 [![CI Pipeline](https://github.com/Nicolas11Leon/Tunner/actions/workflows/ci.yml/badge.svg)](https://github.com/Nicolas11Leon/Tunner/actions/workflows/ci.yml)
-[![Tests: 1663/1665 Passing](https://img.shields.io/badge/Tests-1663%2F1665%20Passing-brightgreen.svg)]()
+[![Tests: 1449 Automated Passing](https://img.shields.io/badge/Tests-1449%20Automated-brightgreen.svg)]()
 [![Code Quality: 0 Errors / 0 Warnings](https://img.shields.io/badge/Analyze-0%20Errors%20%2F%200%20Warnings-success.svg)]()
 [![Architecture: Clean Architecture](https://img.shields.io/badge/Architecture-Clean%20Architecture-informational.svg)]()
 [![Privacy: 100% Offline--First](https://img.shields.io/badge/Privacy-100%25%20Offline--First-blueviolet.svg)]()
@@ -10,7 +10,7 @@
 [![Native FFI: C SIMD DSP](https://img.shields.io/badge/Native_FFI-C_SIMD_DSP-critical.svg)](native/dsp/)
 [![MCP Server: 17 Modules](https://img.shields.io/badge/MCP_Server-17_Modules-9cf.svg)](lib/mcp/)
 [![Framework: Flutter](https://img.shields.io/badge/Framework-Flutter-02569B.svg)]()
-[![Platform: Linux | Android | iOS | macOS | Windows](https://img.shields.io/badge/Platform-Linux%20%7C%20Android%20%7C%20iOS%20%7C%20macOS%20%7C%20Windows-lightgrey.svg)]()
+[![Platform: Linux | Android | macOS | Windows](https://img.shields.io/badge/Platform-Linux%20%7C%20Android%20%7C%20iOS%20%7C%20macOS%20%7C%20Windows-lightgrey.svg)]()
 [![Contributing: Welcome](https://img.shields.io/badge/Contributions-Welcome-brightgreen.svg)](CONTRIBUTING.md)
 
 > **Tunner** es una estación de trabajo acústica, DAW modular, motor de notación vectorial SMuFL, consola DJ y suite pedagógica de código abierto de grado conservatorio. Ejecutable **100% offline-first** en un único binario local con aceleración nativa C SIMD (`dart:ffi`) y servidor MCP nativo en Dart, reúne: afinación estroboscópica virtual de ultra precisión ($\pm 0.1\text{ cents}$), algoritmo McLeod Pitch Method (MPM con NSDF), reconocimiento tímbrico multivariado de instrumentos, suite vocal con Auto-Tune TD-PSOLA en tiempo real y modo Melodyne, motor vectorial de partituras SMuFL a 60/120 FPS con previsualización *Ghost Note*, bucle A-B de compases y transcripción polifónica en vivo, sintetizador SoundFont SF2 en memoria, **Rack de Estudio Modular** con *Smart Controls* bidireccionales y enrutamiento matricial (`StudioPatchbayRoutingService` / `SignalBus`), **Bóveda Multimedia** con timeline multipista y scrubbing, **Consola DJ Dual-Deck** con separación de stems y presets de 1 clic, **Tutor de Entonación Justa** (12 fundamentales cromáticas y comparador `12-TET vs. JI`), **Entrenador Auditivo Ebbinghaus**, **Tunner DSL + Terminal REPL**, contenedores de proyecto `.tun` con explorador estilo IDE, importador/exportador universal (MusicXML 3.1, MIDI SMF, ABC, PDF/OMR, WAV/MP3) y sistema de diseño multi-tema (`Obsidian Pro`, `Conservatory Ivory`, `OLED Monochrome`).

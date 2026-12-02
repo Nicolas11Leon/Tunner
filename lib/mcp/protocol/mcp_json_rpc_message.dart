@@ -11,11 +11,7 @@ class McpJsonRpcError {
   final String message;
   final Object? data;
 
-  const McpJsonRpcError({
-    required this.code,
-    required this.message,
-    this.data,
-  });
+  const McpJsonRpcError({required this.code, required this.message, this.data});
 
   factory McpJsonRpcError.fromException(McpException exception) {
     return McpJsonRpcError(
@@ -33,18 +29,14 @@ class McpJsonRpcError {
         'JSON-RPC error object requires integer code and string message.',
       );
     }
-    return McpJsonRpcError(
-      code: code,
-      message: message,
-      data: json['data'],
-    );
+    return McpJsonRpcError(code: code, message: message, data: json['data']);
   }
 
   Map<String, dynamic> toJson() => {
-        'code': code,
-        'message': message,
-        if (data != null) 'data': data,
-      };
+    'code': code,
+    'message': message,
+    if (data != null) 'data': data,
+  };
 }
 
 /// Immutable JSON-RPC 2.0 request or notification message.
@@ -69,11 +61,11 @@ class McpJsonRpcRequest {
   bool get isNotification => id == null;
 
   Map<String, dynamic> toJson() => {
-        'jsonrpc': jsonrpc,
-        if (id != null) 'id': id,
-        'method': method,
-        if (params != null) 'params': params,
-      };
+    'jsonrpc': jsonrpc,
+    if (id != null) 'id': id,
+    'method': method,
+    if (params != null) 'params': params,
+  };
 }
 
 /// Immutable JSON-RPC 2.0 response message.
@@ -85,39 +77,32 @@ class McpJsonRpcResponse {
 
   String get jsonrpc => McpJsonRpcCodec.jsonRpcVersion;
 
-  const McpJsonRpcResponse._({
-    required this.id,
-    this.result,
-    this.error,
-  });
+  const McpJsonRpcResponse._({required this.id, this.result, this.error});
 
   factory McpJsonRpcResponse.success({
     required Object? id,
     required Map<String, dynamic> result,
   }) {
-    return McpJsonRpcResponse._(
-      id: id,
-      result: result,
-    );
+    return McpJsonRpcResponse._(id: id, result: result);
   }
 
   factory McpJsonRpcResponse.failure({
     required Object? id,
     required McpJsonRpcError error,
   }) {
-    return McpJsonRpcResponse._(
-      id: id,
-      error: error,
-    );
+    return McpJsonRpcResponse._(id: id, error: error);
   }
 
   bool get isError => error != null;
 
   Map<String, dynamic> toJson() => {
-        'jsonrpc': jsonrpc,
-        'id': id,
-        if (error != null) 'error': error!.toJson() else 'result': result ?? const {},
-      };
+    'jsonrpc': jsonrpc,
+    'id': id,
+    if (error != null)
+      'error': error!.toJson()
+    else
+      'result': result ?? const {},
+  };
 }
 
 /// Line-delimited JSON-RPC 2.0 codec for MCP `stdio` transport.

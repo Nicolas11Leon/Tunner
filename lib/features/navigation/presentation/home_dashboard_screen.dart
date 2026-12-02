@@ -7,6 +7,7 @@ import '../../../core/design_system/atoms/studio_icon.dart';
 import '../../../core/design_system/domain/studio_icon_catalog.dart';
 import '../../../core/design_system/studio_design_tokens.dart';
 import '../../../core/design_system/studio_theme_provider.dart';
+import '../../instrument/domain/instrument_profile_entity.dart';
 import '../../instrument/presentation/instrument_selector_modal.dart';
 import '../../media_vault/presentation/media_vault_viewmodel.dart';
 import '../../modular_rack/presentation/modular_rack_viewmodel.dart';
@@ -80,9 +81,25 @@ class HomeDashboardScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final viewModel = context.watch<TunerViewModel>();
+    final viewModel = context.read<TunerViewModel>();
     final tokens = StudioThemeScope.of(context);
-    final instrument = viewModel.activeInstrument;
+    // Suscripción selectiva: solo los campos que esta pantalla lee durante el
+    // build (incluidos los helpers que reciben `viewModel`). Se usa `.length`
+    // y `lastReport != null` para no depender de colecciones recreadas.
+    final instrument = context.select<TunerViewModel, InstrumentProfileEntity>(
+      (v) => v.activeInstrument,
+    );
+    context.select(
+      (TunerViewModel v) => (
+        referencePitch: v.referencePitch,
+        acousticRigorProfile: v.acousticRigorProfile,
+        selectedTemperament: v.selectedTemperament,
+        hasReport: v.lastReport != null,
+        isDronePlaying: v.isDronePlaying,
+        guidedLessonsCount: v.availableGuidedLessons.length,
+        deviceMatrix: v.audioDeviceMatrixService?.matrix,
+      ),
+    );
 
     return Scaffold(
       backgroundColor: tokens.canvasBackground,

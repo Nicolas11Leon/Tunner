@@ -1828,7 +1828,7 @@ class _DjStudioWorkstationViewState extends State<DjStudioWorkstationView> {
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  'AISLAMIENTO DE 4-STEMS (CLUB ISOLATOR) EN TIEMPO REAL & BANCO DE SAMPLER (8 PADS)',
+                  'EQ DE BANDAS (Solo grabacion) & BANCO DE SAMPLER (8 PADS)',
                   style: TextStyle(
                     color: tokens.textPrimary,
                     fontSize: 11,

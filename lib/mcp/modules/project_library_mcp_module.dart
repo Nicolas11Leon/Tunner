@@ -35,11 +35,12 @@ class ProjectLibraryMcpModule implements IMcpFeatureModule {
     required this.facade,
     LocalProjectStorageRepository? storageRepository,
     MinusOneOrchestrator minusOneOrchestrator = const MinusOneOrchestrator(),
-  })  : _storage = storageRepository ??
-            LocalProjectStorageRepository(
-              baseDirectoryPath: facade.pathGuard.canonicalRootPath,
-            ),
-        _minusOneOrchestrator = minusOneOrchestrator;
+  }) : _storage =
+           storageRepository ??
+           LocalProjectStorageRepository(
+             baseDirectoryPath: facade.pathGuard.canonicalRootPath,
+           ),
+       _minusOneOrchestrator = minusOneOrchestrator;
 
   @override
   String get moduleName => 'project_library';
@@ -68,18 +69,12 @@ class ProjectLibraryMcpModule implements IMcpFeatureModule {
           if (project == null) {
             return McpResourceContent.json(
               uri: 'tunner://project/active',
-              data: const {
-                'hasActiveProject': false,
-                'project': null,
-              },
+              data: const {'hasActiveProject': false, 'project': null},
             );
           }
           return McpResourceContent.json(
             uri: 'tunner://project/active',
-            data: {
-              'hasActiveProject': true,
-              ...project.toJson(),
-            },
+            data: {'hasActiveProject': true, ...project.toJson()},
           );
         },
       ),
@@ -114,8 +109,10 @@ class ProjectLibraryMcpModule implements IMcpFeatureModule {
           final presets = <Map<String, dynamic>>[];
           final rootDir = Directory(workspaceRoot);
           if (await rootDir.exists()) {
-            await for (final entity
-                in rootDir.list(recursive: true, followLinks: false)) {
+            await for (final entity in rootDir.list(
+              recursive: true,
+              followLinks: false,
+            )) {
               if (entity is File &&
                   entity.path.toLowerCase().endsWith('.tnt')) {
                 final stat = await entity.stat();
@@ -129,8 +126,9 @@ class ProjectLibraryMcpModule implements IMcpFeatureModule {
             }
           }
           presets.sort(
-            (a, b) => (a['relativePath'] as String)
-                .compareTo(b['relativePath'] as String),
+            (a, b) => (a['relativePath'] as String).compareTo(
+              b['relativePath'] as String,
+            ),
           );
 
           return McpResourceContent.json(
@@ -223,10 +221,7 @@ class ProjectLibraryMcpModule implements IMcpFeatureModule {
           if (session == null) {
             return McpResourceContent.json(
               uri: 'tunner://minus-one/session',
-              data: const {
-                'hasActiveSession': false,
-                'session': null,
-              },
+              data: const {'hasActiveSession': false, 'session': null},
             );
           }
           return McpResourceContent.json(
@@ -412,7 +407,11 @@ class ProjectLibraryMcpModule implements IMcpFeatureModule {
           'required': ['userTrackId'],
           'properties': {
             'userTrackId': {'type': 'string'},
-            'standardVolume': {'type': 'number', 'minimum': 0.0, 'maximum': 1.0},
+            'standardVolume': {
+              'type': 'number',
+              'minimum': 0.0,
+              'maximum': 1.0,
+            },
           },
         },
         handler: _handleMinusOneRestore,
@@ -438,7 +437,8 @@ class ProjectLibraryMcpModule implements IMcpFeatureModule {
           ),
           McpPromptArgument(
             name: 'instrumentId',
-            description: 'Target instrument ID (e.g. "flute", "violin", "cello").',
+            description:
+                'Target instrument ID (e.g. "flute", "violin", "cello").',
             required: true,
           ),
           McpPromptArgument(
@@ -495,7 +495,8 @@ class ProjectLibraryMcpModule implements IMcpFeatureModule {
         builder: (args) async {
           final relativePath = args['relativePath']!.trim();
           return McpPromptResult(
-            description: 'Technical audit workflow for a .tunner project archive.',
+            description:
+                'Technical audit workflow for a .tunner project archive.',
             messages: [
               McpPromptMessage.user(
                 'Audit the Tunner project at "$relativePath":\n'
@@ -527,24 +528,28 @@ class ProjectLibraryMcpModule implements IMcpFeatureModule {
     final existing = facade.activeProject;
     final nowMicros = DateTime.now().microsecondsSinceEpoch;
 
-    final projectName = (args['projectName'] as String?)?.trim().isNotEmpty == true
+    final projectName =
+        (args['projectName'] as String?)?.trim().isNotEmpty == true
         ? (args['projectName'] as String).trim()
         : (existing?.projectName ??
-            facade.activeScore?.title ??
-            'Tunner Session Project');
+              facade.activeScore?.title ??
+              'Tunner Session Project');
     final author = (args['author'] as String?)?.trim().isNotEmpty == true
         ? (args['author'] as String).trim()
         : (existing?.author ?? 'Tunner Artist');
-    final masterBpm = ((args['masterBpm'] as num?)?.toDouble() ??
-            existing?.masterBpm ??
-            facade.activeScore?.baseBpm.toDouble() ??
-            120.0)
-        .clamp(20.0, 300.0);
-    final referenceA4Hz = ((args['referenceA4Hz'] as num?)?.toDouble() ??
-            existing?.referenceA4Hz ??
-            440.0)
-        .clamp(350.0, 500.0);
-    final musicalKey = (args['musicalKey'] as String?)?.trim().isNotEmpty == true
+    final masterBpm =
+        ((args['masterBpm'] as num?)?.toDouble() ??
+                existing?.masterBpm ??
+                facade.activeScore?.baseBpm.toDouble() ??
+                120.0)
+            .clamp(20.0, 300.0);
+    final referenceA4Hz =
+        ((args['referenceA4Hz'] as num?)?.toDouble() ??
+                existing?.referenceA4Hz ??
+                440.0)
+            .clamp(350.0, 500.0);
+    final musicalKey =
+        (args['musicalKey'] as String?)?.trim().isNotEmpty == true
         ? (args['musicalKey'] as String).trim()
         : (existing?.musicalKey ?? 'C Major');
     final notes = (args['notes'] as String?) ?? existing?.notes ?? '';
@@ -552,25 +557,25 @@ class ProjectLibraryMcpModule implements IMcpFeatureModule {
     final rackModules = facade.modularRackController.activeModules;
     final tools = rackModules.isNotEmpty
         ? rackModules
-            .map((m) => TunnerToolPreset.fromModule(m))
-            .toList(growable: false)
+              .map((m) => TunnerToolPreset.fromModule(m))
+              .toList(growable: false)
         : (existing?.tools ?? const <TunnerToolPreset>[]);
 
     final rackConns = facade.modularRackController.activeConnections;
     final patchConnections = rackConns.isNotEmpty
         ? rackConns
-            .map(
-              (c) => PatchbayRoutingConnection(
-                connectionId: c.connectionId,
-                sourceModuleId: c.sourcePort.ownerModuleId,
-                sourcePortId: c.sourcePort.id,
-                destinationModuleId: c.destinationPort?.ownerModuleId,
-                destinationPortId: c.destinationPort?.id,
-                signalType: c.signalType,
-                isBroadcast: c.scope == ConnectionScope.broadcast,
-              ),
-            )
-            .toList(growable: false)
+              .map(
+                (c) => PatchbayRoutingConnection(
+                  connectionId: c.connectionId,
+                  sourceModuleId: c.sourcePort.ownerModuleId,
+                  sourcePortId: c.sourcePort.id,
+                  destinationModuleId: c.destinationPort?.ownerModuleId,
+                  destinationPortId: c.destinationPort?.id,
+                  signalType: c.signalType,
+                  isBroadcast: c.scope == ConnectionScope.broadcast,
+                ),
+              )
+              .toList(growable: false)
         : (existing?.patchConnections ?? const <PatchbayRoutingConnection>[]);
 
     final songPackages = <SongPackage>[];
@@ -691,9 +696,7 @@ class ProjectLibraryMcpModule implements IMcpFeatureModule {
     });
   }
 
-  Future<McpToolResult> _handleToolPresetSave(
-    Map<String, dynamic> args,
-  ) async {
+  Future<McpToolResult> _handleToolPresetSave(Map<String, dynamic> args) async {
     final rawRelativePath = (args['relativePath'] as String?)?.trim() ?? '';
     final moduleTypeCode = (args['moduleTypeCode'] as String?)?.trim() ?? '';
     final customTitle = (args['customTitle'] as String?)?.trim() ?? '';
@@ -708,8 +711,8 @@ class ProjectLibraryMcpModule implements IMcpFeatureModule {
 
     final defaultViewMode =
         (args['defaultViewMode'] as String?)?.trim().isNotEmpty == true
-            ? (args['defaultViewMode'] as String).trim()
-            : 'expanded';
+        ? (args['defaultViewMode'] as String).trim()
+        : 'expanded';
     final isPoweredOn = args['isPoweredOn'] as bool? ?? true;
     final rawParams = args['toolParameters'];
     final toolParameters = rawParams is Map<String, dynamic>
@@ -747,9 +750,7 @@ class ProjectLibraryMcpModule implements IMcpFeatureModule {
     });
   }
 
-  Future<McpToolResult> _handleToolPresetLoad(
-    Map<String, dynamic> args,
-  ) async {
+  Future<McpToolResult> _handleToolPresetLoad(Map<String, dynamic> args) async {
     final rawRelativePath = (args['relativePath'] as String?)?.trim() ?? '';
     if (rawRelativePath.isEmpty) {
       return McpToolResult.error(
@@ -779,7 +780,9 @@ class ProjectLibraryMcpModule implements IMcpFeatureModule {
   ) async {
     final songId = (args['songId'] as String?)?.trim() ?? '';
     if (songId.isEmpty) {
-      return McpToolResult.error('Parameter "songId" must be a non-empty string.');
+      return McpToolResult.error(
+        'Parameter "songId" must be a non-empty string.',
+      );
     }
 
     final songs = SongDecomposerService.getCuratedLibrary();
@@ -931,15 +934,16 @@ class ProjectLibraryMcpModule implements IMcpFeatureModule {
     );
 
     int shiftedNotesCount = 0;
-    final minMeasures = sourcePackage.score.measures.length <
-            adapted.score.measures.length
+    final minMeasures =
+        sourcePackage.score.measures.length < adapted.score.measures.length
         ? sourcePackage.score.measures.length
         : adapted.score.measures.length;
     for (int m = 0; m < minMeasures; m++) {
       final origNotes = sourcePackage.score.measures[m].notes;
       final newNotes = adapted.score.measures[m].notes;
-      final count =
-          origNotes.length < newNotes.length ? origNotes.length : newNotes.length;
+      final count = origNotes.length < newNotes.length
+          ? origNotes.length
+          : newNotes.length;
       for (int i = 0; i < count; i++) {
         if (!origNotes[i].isRest &&
             origNotes[i].noteName != newNotes[i].noteName) {
@@ -989,13 +993,17 @@ class ProjectLibraryMcpModule implements IMcpFeatureModule {
     }
 
     final muteUserTrack = args['muteUserTrack'] as bool? ?? true;
-    final guideVolume =
-        ((args['guideVolume'] as num?)?.toDouble() ?? 0.0).clamp(0.0, 1.0);
+    final guideVolume = ((args['guideVolume'] as num?)?.toDouble() ?? 0.0)
+        .clamp(0.0, 1.0);
 
-    final userTrackId =
-        _minusOneOrchestrator.detectUserTrack(pkg, activeInstrumentId);
-    final accompaniment =
-        _minusOneOrchestrator.getAccompanimentStems(pkg, userTrackId);
+    final userTrackId = _minusOneOrchestrator.detectUserTrack(
+      pkg,
+      activeInstrumentId,
+    );
+    final accompaniment = _minusOneOrchestrator.getAccompanimentStems(
+      pkg,
+      userTrackId,
+    );
 
     _activeMixerConsole = MixerConsoleEntity(
       metronomeTrack: _activeMixerConsole.metronomeTrack,
@@ -1020,8 +1028,9 @@ class ProjectLibraryMcpModule implements IMcpFeatureModule {
     return McpToolResult.json({
       'userTrackId': userTrackId,
       'isSingleTrackWork': _minusOneOrchestrator.isSingleTrackWork(pkg),
-      'accompanimentTracks':
-          accompaniment.map((t) => t.toMap()).toList(growable: false),
+      'accompanimentTracks': accompaniment
+          .map((t) => t.toMap())
+          .toList(growable: false),
       'isMinusOneActive': session.isMinusOneActive,
       'session': _serializeMinusOneSession(session),
     });
@@ -1105,7 +1114,11 @@ class ProjectLibraryMcpModule implements IMcpFeatureModule {
     final denVal = int.tryParse(parts[1].trim());
     if (numVal == null || denVal == null) return null;
     if (numVal < 1 || numVal > 32) return null;
-    if (denVal != 1 && denVal != 2 && denVal != 4 && denVal != 8 && denVal != 16) {
+    if (denVal != 1 &&
+        denVal != 2 &&
+        denVal != 4 &&
+        denVal != 8 &&
+        denVal != 16) {
       return null;
     }
     return TimeSignature(numVal, denVal);

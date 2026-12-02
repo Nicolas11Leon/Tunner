@@ -3,7 +3,6 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 import '../domain/audio_device_entity.dart';
 import '../domain/audio_pcm_frame.dart';
-import '../domain/audio_ring_buffer.dart';
 import '../domain/i_studio_audio_input_engine.dart';
 
 /// Implementación en memoria del motor de captura de audio para pruebas unitarias e integración en CI.
@@ -26,7 +25,6 @@ class MemoryStudioAudioInputEngine implements IStudioAudioInputEngine {
 
   AudioDeviceEntity? _currentDevice;
   bool _isCapturing = false;
-  final AudioRingBuffer ringBuffer = AudioRingBuffer(requestedCapacity: 8192);
 
   final StreamController<AudioPcmFrame> _pcmFrameController =
       StreamController<AudioPcmFrame>.broadcast();
@@ -36,6 +34,10 @@ class MemoryStudioAudioInputEngine implements IStudioAudioInputEngine {
       StreamController<double>.broadcast();
 
   Timer? _generatorTimer;
+  int _effectiveSampleRate = 44100;
+
+  @override
+  int get effectiveSampleRate => _effectiveSampleRate;
 
   MemoryStudioAudioInputEngine() {
     _currentDevice = _devices.first;
@@ -63,11 +65,15 @@ class MemoryStudioAudioInputEngine implements IStudioAudioInputEngine {
 
   @override
   Future<void> setInputDevice(String deviceId) async {
-    _currentDevice = _devices.firstWhere(
-      (d) => d.id == deviceId,
-      orElse: () =>
-          AudioDeviceEntity(id: deviceId, label: 'Custom Device $deviceId'),
-    );
+    final idx = _devices.indexWhere((d) => d.id == deviceId);
+    if (idx == -1) {
+      throw ArgumentError.value(
+        deviceId,
+        'deviceId',
+        'Audio input device "$deviceId" does not exist.',
+      );
+    }
+    _currentDevice = _devices[idx];
   }
 
   @override
@@ -76,6 +82,7 @@ class MemoryStudioAudioInputEngine implements IStudioAudioInputEngine {
     int bufferSize = 1024,
   }) async {
     _isCapturing = true;
+    _effectiveSampleRate = sampleRate;
     _generatorTimer?.cancel();
 
     // Generador periódico de prueba: Tono de 440 Hz (La4) a -12 dBFS
@@ -103,8 +110,6 @@ class MemoryStudioAudioInputEngine implements IStudioAudioInputEngine {
         sampleRate: sampleRate,
       );
 
-      ringBuffer.write(frame.samples);
-
       if (!_pcmFrameController.isClosed) _pcmFrameController.add(frame);
       if (!_rmsDbController.isClosed) _rmsDbController.add(frame.rmsDb);
       if (!_peakDbController.isClosed) _peakDbController.add(frame.peakDb);
@@ -116,12 +121,10 @@ class MemoryStudioAudioInputEngine implements IStudioAudioInputEngine {
     _isCapturing = false;
     _generatorTimer?.cancel();
     _generatorTimer = null;
-    ringBuffer.clear();
   }
 
   /// Inyecta un cuadro de audio directamente para aserciones deterministas de test.
   void emitMockFrame(AudioPcmFrame frame) {
-    ringBuffer.write(frame.samples);
     if (!_pcmFrameController.isClosed) _pcmFrameController.add(frame);
     if (!_rmsDbController.isClosed) _rmsDbController.add(frame.rmsDb);
     if (!_peakDbController.isClosed) _peakDbController.add(frame.peakDb);

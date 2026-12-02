@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import '../../core/audio/domain/offline_wav_decoder.dart';
 import '../../features/mixer/domain/mixer_track_entity.dart';
 import '../../features/sheet_music/domain/score_tree.dart';
 import '../../features/song_library/domain/song_package_entity.dart';
@@ -34,8 +35,8 @@ class ImportersOmrMcpModule implements IMcpFeatureModule {
     required this.facade,
     PdfScoreParser pdfParser = const PdfScoreParser(),
     VectorOmrEngine omrEngine = const VectorOmrEngine(),
-  })  : _pdfParser = pdfParser,
-        _omrEngine = omrEngine;
+  }) : _pdfParser = pdfParser,
+       _omrEngine = omrEngine;
 
   @override
   String get moduleName => 'importers_omr';
@@ -102,7 +103,8 @@ class ImportersOmrMcpModule implements IMcpFeatureModule {
         reader: () async {
           return McpResourceContent.json(
             uri: 'tunner://importer/last-result',
-            data: _lastImportResult ??
+            data:
+                _lastImportResult ??
                 const {
                   'hasResult': false,
                   'format': null,
@@ -284,7 +286,11 @@ class ImportersOmrMcpModule implements IMcpFeatureModule {
           'properties': {
             'noteName': {'type': 'string'},
             'midiNumber': {'type': 'integer', 'minimum': 0, 'maximum': 127},
-            'frequencyHz': {'type': 'number', 'minimum': 15.0, 'maximum': 20000.0},
+            'frequencyHz': {
+              'type': 'number',
+              'minimum': 15.0,
+              'maximum': 20000.0,
+            },
             'a4Ref': {'type': 'number', 'minimum': 350.0, 'maximum': 500.0},
             'preferFlats': {'type': 'boolean'},
           },
@@ -398,7 +404,9 @@ class ImportersOmrMcpModule implements IMcpFeatureModule {
   Future<McpToolResult> _handleImportScore(Map<String, dynamic> args) async {
     final fileName = (args['fileName'] as String?)?.trim() ?? '';
     if (fileName.isEmpty) {
-      return McpToolResult.error('Parameter "fileName" must be a non-empty string.');
+      return McpToolResult.error(
+        'Parameter "fileName" must be a non-empty string.',
+      );
     }
 
     final bytes = await _loadInputBytes(
@@ -418,7 +426,14 @@ class ImportersOmrMcpModule implements IMcpFeatureModule {
 
     ParsedScoreResult result;
     try {
-      final isWav = fileName.toLowerCase().endsWith('.wav') || _isWavHeader(bytes);
+      final isWav =
+          fileName.toLowerCase().endsWith('.wav') || _isWavHeader(bytes);
+      if (isWav) {
+        OfflineWavDecoder.validateStrict(
+          bytes,
+          allowExtendedPcmBitDepths: true,
+        );
+      }
       if (isWav && (bpmOverride != null || rawTs != null)) {
         final ts = _parseTimeSignature(rawTs) ?? TimeSignature.commonTime44;
         result = facade.root.scoreImporterService.transcribeAudioToScoreResult(
@@ -459,10 +474,7 @@ class ImportersOmrMcpModule implements IMcpFeatureModule {
     };
     _lastImportResult = summary;
 
-    return McpToolResult.json({
-      ...summary,
-      'score': score.toMap(),
-    });
+    return McpToolResult.json({...summary, 'score': score.toMap()});
   }
 
   Future<McpToolResult> _handleImportPdfOmr(Map<String, dynamic> args) async {
@@ -490,7 +502,9 @@ class ImportersOmrMcpModule implements IMcpFeatureModule {
         fileName: fileName,
       );
     } on FormatException catch (e) {
-      return McpToolResult.error('Vector OMR failed for "$fileName": ${e.message}');
+      return McpToolResult.error(
+        'Vector OMR failed for "$fileName": ${e.message}',
+      );
     }
 
     var score = result.package.score;
@@ -514,10 +528,7 @@ class ImportersOmrMcpModule implements IMcpFeatureModule {
     };
     _lastImportResult = summary;
 
-    return McpToolResult.json({
-      ...summary,
-      'score': score.toMap(),
-    });
+    return McpToolResult.json({...summary, 'score': score.toMap()});
   }
 
   Future<McpToolResult> _handleOmrProcessGeometry(
@@ -534,7 +545,7 @@ class ImportersOmrMcpModule implements IMcpFeatureModule {
     final bpm = ((args['bpm'] as num?)?.toInt() ?? 120).clamp(20, 300);
     final ts =
         _parseTimeSignature(args['timeSignature'] as String?) ??
-            TimeSignature.commonTime44;
+        TimeSignature.commonTime44;
     final loadAsActive = args['loadAsActive'] as bool? ?? true;
 
     final lines = <OmrLine>[];
@@ -598,10 +609,7 @@ class ImportersOmrMcpModule implements IMcpFeatureModule {
     };
     _lastImportResult = summary;
 
-    return McpToolResult.json({
-      ...summary,
-      'score': score.toMap(),
-    });
+    return McpToolResult.json({...summary, 'score': score.toMap()});
   }
 
   Future<McpToolResult> _handleTranscribeWav(Map<String, dynamic> args) async {
@@ -616,17 +624,25 @@ class ImportersOmrMcpModule implements IMcpFeatureModule {
       );
     }
 
+    try {
+      OfflineWavDecoder.validateStrict(bytes, allowExtendedPcmBitDepths: true);
+    } on FormatException catch (e) {
+      return McpToolResult.error('Invalid or truncated WAV file: ${e.message}');
+    }
+
     final title = (args['title'] as String?)?.trim().isNotEmpty == true
         ? (args['title'] as String).trim()
         : 'Audio Transcription';
     final bpm = ((args['bpm'] as num?)?.toInt() ?? 120).clamp(20, 300);
     final ts =
         _parseTimeSignature(args['timeSignature'] as String?) ??
-            TimeSignature.commonTime44;
-    final minClarity =
-        ((args['minClarity'] as num?)?.toDouble() ?? 0.65).clamp(0.1, 1.0);
-    final silenceRms =
-        ((args['silenceRms'] as num?)?.toDouble() ?? 0.005).clamp(0.0, 0.5);
+        TimeSignature.commonTime44;
+    final minClarity = ((args['minClarity'] as num?)?.toDouble() ?? 0.65).clamp(
+      0.1,
+      1.0,
+    );
+    final silenceRms = ((args['silenceRms'] as num?)?.toDouble() ?? 0.005)
+        .clamp(0.0, 0.5);
     final includePitchContour = args['includePitchContour'] as bool? ?? false;
     final loadAsActive = args['loadAsActive'] as bool? ?? true;
 
@@ -634,15 +650,16 @@ class ImportersOmrMcpModule implements IMcpFeatureModule {
       minClarity: minClarity,
       silenceRms: silenceRms,
     );
-    final score = engine.transcribeAudioFile(
-      audioBytes: bytes,
-      title: title,
-      bpm: bpm,
-      timeSignature: ts,
-    );
-
-    if (loadAsActive) {
-      facade.setActiveScore(score);
+    final HierarchicalScore score;
+    try {
+      score = engine.transcribeAudioFile(
+        audioBytes: bytes,
+        title: title,
+        bpm: bpm,
+        timeSignature: ts,
+      );
+    } on FormatException catch (e) {
+      return McpToolResult.error('Failed to transcribe WAV file: ${e.message}');
     }
 
     int totalNotes = 0;
@@ -650,10 +667,27 @@ class ImportersOmrMcpModule implements IMcpFeatureModule {
       totalNotes += m.notes.where((n) => !n.isRest).length;
     }
 
+    if (totalNotes == 0) {
+      return McpToolResult.error(
+        'No pitched musical notes could be transcribed from WAV audio (audio is silent, unpitched, or too short).',
+        details: {
+          'format': 'AudioWAV',
+          'totalMeasures': score.totalMeasures,
+          'totalNotes': 0,
+        },
+      );
+    }
+
+    if (loadAsActive) {
+      facade.setActiveScore(score);
+    }
+
     Map<String, dynamic>? pitchContourSummary;
     if (includePitchContour) {
       try {
-        final contour = facade.offlinePitchContourAnalyzer.analyzeWavBytes(bytes);
+        final contour = facade.offlinePitchContourAnalyzer.analyzeWavBytes(
+          bytes,
+        );
         pitchContourSummary = {
           'sampleRate': contour.sampleRate,
           'durationSeconds': contour.durationSeconds,
@@ -705,7 +739,7 @@ class ImportersOmrMcpModule implements IMcpFeatureModule {
     final bpm = ((args['bpm'] as num?)?.toInt() ?? 120).clamp(20, 300);
     final ts =
         _parseTimeSignature(args['timeSignature'] as String?) ??
-            TimeSignature.commonTime44;
+        TimeSignature.commonTime44;
     final title = (args['title'] as String?)?.trim().isNotEmpty == true
         ? (args['title'] as String).trim()
         : 'Frame Transcription';
@@ -713,7 +747,9 @@ class ImportersOmrMcpModule implements IMcpFeatureModule {
 
     final rawFrames = args['frames'];
     if (rawFrames is! List || rawFrames.isEmpty) {
-      return McpToolResult.error('Parameter "frames" must be a non-empty array.');
+      return McpToolResult.error(
+        'Parameter "frames" must be a non-empty array.',
+      );
     }
 
     final seedPackage = SongPackage(
@@ -752,15 +788,17 @@ class ImportersOmrMcpModule implements IMcpFeatureModule {
       engine.start(initialPackage: seedPackage, bpm: bpm);
       for (final raw in rawFrames) {
         if (raw is! Map<String, dynamic>) continue;
-        final frameDur =
-            ((raw['frameDurationMs'] as num?)?.toDouble() ?? 20.0).clamp(1.0, 2000.0);
+        final frameDur = ((raw['frameDurationMs'] as num?)?.toDouble() ?? 20.0)
+            .clamp(1.0, 2000.0);
         final noteName = (raw['noteName'] as String?)?.trim() ?? '--';
         final clarity = (raw['clarity'] as num?)?.toDouble() ?? 0.95;
-        final freq = (raw['frequencyHz'] as num?)?.toDouble() ??
+        final freq =
+            (raw['frequencyHz'] as num?)?.toDouble() ??
             (noteName != '--'
                 ? CanonicalPitchNotationCodec.midiToFrequency(
-                    CanonicalPitchNotationCodec.parseOrDefault(noteName)
-                        .midiNumber,
+                    CanonicalPitchNotationCodec.parseOrDefault(
+                      noteName,
+                    ).midiNumber,
                   )
                 : 0.0);
         engine.processPitchFrame(
@@ -776,8 +814,8 @@ class ImportersOmrMcpModule implements IMcpFeatureModule {
       engine.start(initialPackage: seedPackage, bpm: bpm);
       for (final raw in rawFrames) {
         if (raw is! Map<String, dynamic>) continue;
-        final frameDur =
-            ((raw['frameDurationMs'] as num?)?.toDouble() ?? 20.0).clamp(1.0, 2000.0);
+        final frameDur = ((raw['frameDurationMs'] as num?)?.toDouble() ?? 20.0)
+            .clamp(1.0, 2000.0);
         final rawNoteNames = raw['noteNames'];
         final noteNames = rawNoteNames is List
             ? rawNoteNames.map((e) => e.toString().trim()).toList()
@@ -814,17 +852,17 @@ class ImportersOmrMcpModule implements IMcpFeatureModule {
     };
     _lastImportResult = summary;
 
-    return McpToolResult.json({
-      ...summary,
-      'score': score.toMap(),
-    });
+    return McpToolResult.json({...summary, 'score': score.toMap()});
   }
 
   Future<McpToolResult> _handlePitchConvert(Map<String, dynamic> args) async {
     final noteName = (args['noteName'] as String?)?.trim();
     final midiInput = (args['midiNumber'] as num?)?.toInt();
     final freqInput = (args['frequencyHz'] as num?)?.toDouble();
-    final a4Ref = ((args['a4Ref'] as num?)?.toDouble() ?? 440.0).clamp(350.0, 500.0);
+    final a4Ref = ((args['a4Ref'] as num?)?.toDouble() ?? 440.0).clamp(
+      350.0,
+      500.0,
+    );
     final preferFlats = args['preferFlats'] as bool? ?? false;
 
     ParsedPitchNotation? parsed;
@@ -847,7 +885,10 @@ class ImportersOmrMcpModule implements IMcpFeatureModule {
       );
       parsed = CanonicalPitchNotationCodec.parse(solfege);
     } else if (freqInput != null) {
-      midi = CanonicalPitchNotationCodec.frequencyToMidi(freqInput, a4Ref: a4Ref);
+      midi = CanonicalPitchNotationCodec.frequencyToMidi(
+        freqInput,
+        a4Ref: a4Ref,
+      );
       if (midi == null) {
         return McpToolResult.error('Invalid frequencyHz: $freqInput.');
       }
@@ -868,10 +909,18 @@ class ImportersOmrMcpModule implements IMcpFeatureModule {
     );
 
     return McpToolResult.json({
-      'solfegeName': parsed?.solfegeName ??
-          CanonicalPitchNotationCodec.midiToSolfege(midi, preferFlats: preferFlats),
-      'englishName': parsed?.englishName ??
-          CanonicalPitchNotationCodec.midiToEnglish(midi, preferFlats: preferFlats),
+      'solfegeName':
+          parsed?.solfegeName ??
+          CanonicalPitchNotationCodec.midiToSolfege(
+            midi,
+            preferFlats: preferFlats,
+          ),
+      'englishName':
+          parsed?.englishName ??
+          CanonicalPitchNotationCodec.midiToEnglish(
+            midi,
+            preferFlats: preferFlats,
+          ),
       'midiNumber': midi,
       'frequencyHz': double.parse(frequencyHz.toStringAsFixed(5)),
       'a4Ref': a4Ref,
@@ -895,7 +944,9 @@ class ImportersOmrMcpModule implements IMcpFeatureModule {
       final resolved = facade.pathGuard.resolvePath(filePath.trim());
       final file = File(resolved);
       if (!await file.exists()) {
-        throw McpException.fileNotFound('File not found in workspace: $filePath');
+        throw McpException.fileNotFound(
+          'File not found in workspace: $filePath',
+        );
       }
       return file.readAsBytes();
     }
@@ -920,7 +971,11 @@ class ImportersOmrMcpModule implements IMcpFeatureModule {
     final denVal = int.tryParse(parts[1].trim());
     if (numVal == null || denVal == null) return null;
     if (numVal < 1 || numVal > 32) return null;
-    if (denVal != 1 && denVal != 2 && denVal != 4 && denVal != 8 && denVal != 16) {
+    if (denVal != 1 &&
+        denVal != 2 &&
+        denVal != 4 &&
+        denVal != 8 &&
+        denVal != 16) {
       return null;
     }
     return TimeSignature(numVal, denVal);

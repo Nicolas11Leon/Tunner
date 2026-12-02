@@ -21,8 +21,14 @@ class ConcertPitchSelectorModal extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final vm = context.watch<TunerViewModel>();
-    final palette = vm.currentPalette;
+    final vm = context.read<TunerViewModel>();
+    final palette = context.select((TunerViewModel v) => v.currentPalette);
+    final referencePitch = context.select(
+      (TunerViewModel v) => v.referencePitch,
+    );
+    final isDiapasonPlaying = context.select(
+      (TunerViewModel v) => v.isDiapasonPlaying,
+    );
 
     final presets = const [
       {'hz': 432.0, 'title': '432 Hz', 'desc': 'Filosófico / Verdi'},
@@ -145,7 +151,7 @@ class ConcertPitchSelectorModal extends StatelessWidget {
                           ),
                         ),
                         Text(
-                          vm.referencePitch.toStringAsFixed(1),
+                          referencePitch.toStringAsFixed(1),
                           style: TextStyle(
                             color: palette.primaryAccent,
                             fontSize: 42,
@@ -175,7 +181,7 @@ class ConcertPitchSelectorModal extends StatelessWidget {
                           label: '-0.5',
                           palette: palette,
                           onPressed: () =>
-                              vm.setReferencePitch(vm.referencePitch - 0.5),
+                              vm.setReferencePitch(referencePitch - 0.5),
                         ),
                         const SizedBox(width: 12),
                         _StepButton(
@@ -190,7 +196,7 @@ class ConcertPitchSelectorModal extends StatelessWidget {
                           label: '+0.5',
                           palette: palette,
                           onPressed: () =>
-                              vm.setReferencePitch(vm.referencePitch + 0.5),
+                              vm.setReferencePitch(referencePitch + 0.5),
                         ),
                       ],
                     ),
@@ -212,7 +218,7 @@ class ConcertPitchSelectorModal extends StatelessWidget {
                   trackHeight: 4,
                 ),
                 child: Slider(
-                  value: vm.referencePitch,
+                  value: referencePitch,
                   min: 415.0,
                   max: 466.0,
                   divisions: 510, // 0.1 Hz por paso
@@ -239,7 +245,7 @@ class ConcertPitchSelectorModal extends StatelessWidget {
                 runSpacing: 8,
                 children: presets.map((p) {
                   final isSelected =
-                      (vm.referencePitch - (p['hz'] as double)).abs() < 0.2;
+                      (referencePitch - (p['hz'] as double)).abs() < 0.2;
                   return Material(
                     color: isSelected
                         ? palette.primaryAccent.withValues(alpha: 0.2)
@@ -296,18 +302,18 @@ class ConcertPitchSelectorModal extends StatelessWidget {
               // Botón de Diapasón Acústico Senoidal
               OutlinedButton.icon(
                 icon: Icon(
-                  vm.isDiapasonPlaying ? Icons.volume_up : Icons.hearing,
-                  color: vm.isDiapasonPlaying
+                  isDiapasonPlaying ? Icons.volume_up : Icons.hearing,
+                  color: isDiapasonPlaying
                       ? palette.primaryAccent
                       : palette.textColor,
                   size: 20,
                 ),
                 label: Text(
-                  vm.isDiapasonPlaying
-                      ? 'Detener Diapasón (${vm.referencePitch.toStringAsFixed(1)} Hz)'
-                      : 'Escuchar Diapasón A4 (${vm.referencePitch.toStringAsFixed(1)} Hz)',
+                  isDiapasonPlaying
+                      ? 'Detener Diapasón (${referencePitch.toStringAsFixed(1)} Hz)'
+                      : 'Escuchar Diapasón A4 (${referencePitch.toStringAsFixed(1)} Hz)',
                   style: TextStyle(
-                    color: vm.isDiapasonPlaying
+                    color: isDiapasonPlaying
                         ? palette.primaryAccent
                         : palette.textColor,
                     fontWeight: FontWeight.bold,
@@ -316,12 +322,12 @@ class ConcertPitchSelectorModal extends StatelessWidget {
                 ),
                 style: OutlinedButton.styleFrom(
                   side: BorderSide(
-                    color: vm.isDiapasonPlaying
+                    color: isDiapasonPlaying
                         ? palette.primaryAccent
                         : palette.surfaceBorderColor,
-                    width: vm.isDiapasonPlaying ? 1.5 : 1.0,
+                    width: isDiapasonPlaying ? 1.5 : 1.0,
                   ),
-                  backgroundColor: vm.isDiapasonPlaying
+                  backgroundColor: isDiapasonPlaying
                       ? palette.primaryAccent.withValues(alpha: 0.15)
                       : Colors.transparent,
                   padding: const EdgeInsets.symmetric(vertical: 12),

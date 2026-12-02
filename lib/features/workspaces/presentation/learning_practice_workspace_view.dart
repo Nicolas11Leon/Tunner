@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import '../../../core/design_system/studio_design_system.dart';
 import '../../tuner_viewmodel.dart';
+import 'tuner_state_selector.dart';
 import '../../tuner/presentation/strobe_tuner_widget.dart';
+import '../../tuner/presentation/tuner_acoustic_telemetry.dart';
 import '../../pedagogy_profiles/presentation/learner_profile_selector_modal.dart';
 import '../../pedagogy_report/presentation/pedagogical_report_modal.dart';
 import '../../exercise_generator/presentation/exercise_generator_modal.dart';
@@ -11,6 +13,49 @@ import '../../practice_recorder/presentation/practice_recorder_dock.dart';
 import '../../practice_recorder/presentation/spectral_comparator_modal.dart';
 import '../../guided_lessons/presentation/guided_lessons_modal.dart';
 import '../../vocal_autotune/presentation/vocal_autotune_modal.dart';
+
+/// Estado del ViewModel que consume [LearningPracticeWorkspaceView].
+/// Los campos tienen igualdad estructural; `activeLessonTitle` y
+/// `practiceEvaluationsCount` sustituyen a objetos/colecciones mutables.
+typedef LearningPracticeViewState = ({
+  bool isRecording,
+  Object learnerProfile,
+  double centsTolerance,
+  Object activeInstrument,
+  bool hasTransposition,
+  bool isMetronomeActive,
+  bool isPracticeMode,
+  bool isSmartWaitEnabled,
+  bool isAutoTuneActive,
+  bool isDronePlaying,
+  Object droneConfig,
+  int bpm,
+  bool hasActiveGuidedLesson,
+  String? activeLessonTitle,
+  int practiceEvaluationsCount,
+  Object? lastPedagogicalDiagnostic,
+  Object workspaceConfiguration,
+});
+
+LearningPracticeViewState selectLearningPracticeState(TunerViewModel vm) => (
+  isRecording: vm.isRecording,
+  learnerProfile: vm.learnerProfile,
+  centsTolerance: vm.centsTolerance,
+  activeInstrument: vm.activeInstrument,
+  hasTransposition: vm.hasTransposition,
+  isMetronomeActive: vm.isMetronomeActive,
+  isPracticeMode: vm.isPracticeMode,
+  isSmartWaitEnabled: vm.isSmartWaitEnabled,
+  isAutoTuneActive: vm.isAutoTuneActive,
+  isDronePlaying: vm.isDronePlaying,
+  droneConfig: vm.droneConfig,
+  bpm: vm.bpm,
+  hasActiveGuidedLesson: vm.hasActiveGuidedLesson,
+  activeLessonTitle: vm.activeLessonProgress?.lesson.title,
+  practiceEvaluationsCount: vm.practiceEvaluationsCount,
+  lastPedagogicalDiagnostic: vm.lastPedagogicalDiagnostic,
+  workspaceConfiguration: vm.workspaceConfiguration,
+);
 
 /// Vista especializada para el Modo 1: Práctica & Aprendizaje.
 /// Enfocada 100% en el instrumentista/estudiante: afinador estroboscópico,
@@ -29,21 +74,16 @@ class LearningPracticeWorkspaceView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final tokens = StudioThemeScope.of(context);
-    final displayNote = viewModel.hasTransposition
-        ? (viewModel.writtenNoteName.isEmpty ? "--" : viewModel.writtenNoteName)
-        : (viewModel.noteName.isEmpty ? "--" : viewModel.noteName);
-    final cents = viewModel.cents;
-    final isListening = viewModel.isRecording;
-    final effectiveTol = viewModel.centsTolerance;
-    final isInTune = cents.abs() <= effectiveTol && viewModel.frequency > 0;
-    final centsColor = isInTune
-        ? tokens.accentSuccess
-        : (cents.abs() <= effectiveTol * 1.5
-            ? tokens.accentWarning
-            : tokens.accentDanger);
+    return TunerStateSelector<LearningPracticeViewState>(
+      viewModel: viewModel,
+      selector: selectLearningPracticeState,
+      builder: (context, _) => _buildContent(context),
+    );
+  }
 
-    final diagnostic = viewModel.lastPedagogicalDiagnostic;
+  Widget _buildContent(BuildContext context) {
+    final tokens = StudioThemeScope.of(context);
+    final isListening = viewModel.isRecording;
 
     return SingleChildScrollView(
       padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0),
@@ -103,8 +143,9 @@ class LearningPracticeWorkspaceView extends StatelessWidget {
                         backgroundColor: isListening
                             ? tokens.accentDanger
                             : tokens.accentPrimary,
-                        foregroundColor:
-                            isListening ? Colors.white : tokens.textOnAccent,
+                        foregroundColor: isListening
+                            ? Colors.white
+                            : tokens.textOnAccent,
                         padding: const EdgeInsets.symmetric(
                           horizontal: 12,
                           vertical: 8,
@@ -112,8 +153,9 @@ class LearningPracticeWorkspaceView extends StatelessWidget {
                         minimumSize: const Size(0, 34),
                         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                         shape: RoundedRectangleBorder(
-                          borderRadius:
-                              BorderRadius.circular(tokens.radiusMedium),
+                          borderRadius: BorderRadius.circular(
+                            tokens.radiusMedium,
+                          ),
                         ),
                       ),
                       icon: StudioIcon(
@@ -176,8 +218,10 @@ class LearningPracticeWorkspaceView extends StatelessWidget {
                         fontWeight: FontWeight.bold,
                       ),
                       side: BorderSide(
-                          color: tokens.borderFocus.withValues(alpha: 0.45)),
-                      onPressed: () => LearnerProfileSelectorModal.show(context),
+                        color: tokens.borderFocus.withValues(alpha: 0.45),
+                      ),
+                      onPressed: () =>
+                          LearnerProfileSelectorModal.show(context),
                     ),
                   ],
                 ),
@@ -195,7 +239,8 @@ class LearningPracticeWorkspaceView extends StatelessWidget {
                 _buildStageBadge(
                   badgeKey: const Key('practice_stage_prepare_badge'),
                   label: '1. PREPARAR (Instrumento & Dron)',
-                  isActive: !isListening &&
+                  isActive:
+                      !isListening &&
                       !viewModel.isMetronomeActive &&
                       !viewModel.isPracticeMode,
                   accentColor: tokens.accentSecondary,
@@ -236,170 +281,236 @@ class LearningPracticeWorkspaceView extends StatelessWidget {
           ),
           const SizedBox(height: 10),
 
-          // Tarjeta Heroica Monumental de la Nota
-          Container(
-            padding: const EdgeInsets.symmetric(vertical: 16.0, horizontal: 16.0),
-            decoration: BoxDecoration(
-              color: tokens.panelBackground,
-              borderRadius: BorderRadius.circular(tokens.borderRadiusLarge),
-              border: Border.all(
-                color: isInTune
-                    ? tokens.accentSuccess.withValues(alpha: 0.7)
-                    : tokens.borderHairline,
-                width: isInTune ? 1.5 : tokens.borderWidth,
-              ),
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  displayNote,
-                  key: const Key('essential_note_display'),
-                  style: TextStyle(
-                    fontSize: 68,
-                    fontWeight: FontWeight.w900,
-                    color: isInTune ? tokens.accentSuccess : tokens.textPrimary,
-                    letterSpacing: -1,
-                    fontFamily: 'monospace',
-                  ),
-                ),
-                if (viewModel.hasTransposition &&
-                    viewModel.frequency > 0 &&
-                    viewModel.noteName.isNotEmpty &&
-                    viewModel.noteName != "--") ...[
-                  const SizedBox(height: 2),
+          ValueListenableBuilder<TunerAcousticTelemetry>(
+            valueListenable: viewModel.telemetryListenable,
+            builder: (context, telemetry, _) {
+              final effectiveFreq = telemetry.frequency > 0
+                  ? telemetry.frequency
+                  : viewModel.frequency;
+              final rawNote =
+                  telemetry.noteName.isNotEmpty && telemetry.noteName != '--'
+                  ? telemetry.noteName
+                  : viewModel.noteName;
+              final displayNote = viewModel.hasTransposition
+                  ? (viewModel.writtenNoteName.isEmpty
+                        ? '--'
+                        : viewModel.writtenNoteName)
+                  : (rawNote.isEmpty ? '--' : rawNote);
+              final cents = telemetry.frequency > 0
+                  ? telemetry.cents
+                  : viewModel.cents;
+              final liveIsListening = telemetry.isRecording || isListening;
+              final effectiveTol = viewModel.centsTolerance;
+              final isInTune = cents.abs() <= effectiveTol && effectiveFreq > 0;
+              final centsColor = isInTune
+                  ? tokens.accentSuccess
+                  : (cents.abs() <= effectiveTol * 1.5
+                        ? tokens.accentWarning
+                        : tokens.accentDanger);
+              final diagnostic = viewModel.lastPedagogicalDiagnostic;
+
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  // Tarjeta Heroica Monumental de la Nota
                   Container(
-                    key: const Key('essential_sounding_badge'),
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
-                    decoration: BoxDecoration(
-                      color: tokens.elevatedSurface,
-                      borderRadius: BorderRadius.circular(tokens.radiusSmall),
-                      border: Border.all(color: tokens.borderHairline),
+                    padding: const EdgeInsets.symmetric(
+                      vertical: 16.0,
+                      horizontal: 16.0,
                     ),
-                    child: Text(
-                      "Sonando: ${viewModel.noteName} (Tono Real)",
-                      style: TextStyle(
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.bold,
-                        color: tokens.accentSecondary,
+                    decoration: BoxDecoration(
+                      color: tokens.panelBackground,
+                      borderRadius: BorderRadius.circular(
+                        tokens.borderRadiusLarge,
+                      ),
+                      border: Border.all(
+                        color: isInTune
+                            ? tokens.accentSuccess.withValues(alpha: 0.7)
+                            : tokens.borderHairline,
+                        width: isInTune ? 1.5 : tokens.borderWidth,
                       ),
                     ),
-                  ),
-                ],
-                const SizedBox(height: 4),
-                Text(
-                  viewModel.frequency > 0
-                      ? "${viewModel.frequency.toStringAsFixed(1)} Hz"
-                      : "-- Hz",
-                  style: TextStyle(
-                    fontSize: 17,
-                    fontWeight: FontWeight.w600,
-                    color: tokens.textMuted,
-                    fontFamily: 'monospace',
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 5),
-                  decoration: BoxDecoration(
-                    color: centsColor.withValues(alpha: 0.14),
-                    borderRadius: BorderRadius.circular(tokens.radiusMedium),
-                    border: Border.all(color: centsColor.withValues(alpha: 0.45)),
-                  ),
-                  child: Text(
-                    viewModel.frequency > 0
-                        ? (isInTune
-                            ? "AFINADO (${cents >= 0 ? '+' : ''}${cents.toStringAsFixed(1)} cents)"
-                            : "${cents >= 0 ? '+' : ''}${cents.toStringAsFixed(1)} cents")
-                        : "ESPERANDO AUDIO",
-                    style: TextStyle(
-                      color: centsColor,
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.bold,
-                      letterSpacing: 0.5,
-                      fontFamily: 'monospace',
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 10),
-
-          // Afinador Estroboscópico de Alta Precisión
-          if (viewModel.workspaceConfiguration.showStrobeTuner) ...[
-            StrobeTunerWidget(
-              cents: viewModel.cents,
-              frequency: viewModel.frequency,
-              noteName: viewModel.hasTransposition ? viewModel.writtenNoteName : viewModel.noteName,
-              soundingNoteName: viewModel.hasTransposition ? viewModel.noteName : null,
-              isRecording: viewModel.isRecording,
-              onPlayReferenceTone: () => viewModel.playReferenceTone("La4"),
-              palette: palette,
-              centsTolerance: viewModel.centsTolerance,
-            ),
-            const SizedBox(height: 10),
-          ],
-
-          // Tarjeta de Diagnóstico Biomecánico Pedagógico en Vivo
-          if (diagnostic != null && viewModel.frequency > 0)
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-              decoration: BoxDecoration(
-                color: diagnostic.isInTune
-                    ? tokens.accentSuccess.withValues(alpha: 0.1)
-                    : tokens.accentWarning.withValues(alpha: 0.1),
-                borderRadius: BorderRadius.circular(tokens.radiusMedium),
-                border: Border.all(
-                  color: diagnostic.isInTune
-                      ? tokens.accentSuccess.withValues(alpha: 0.35)
-                      : tokens.accentWarning.withValues(alpha: 0.35),
-                ),
-              ),
-              child: Row(
-                children: [
-                  Icon(
-                    diagnostic.isInTune ? Icons.check_circle_outline : Icons.lightbulb_outline,
-                    color: diagnostic.isInTune ? tokens.accentSuccess : tokens.accentWarning,
-                    size: 20,
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
                     child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
                       children: [
                         Text(
-                          diagnostic.primaryFeedback,
+                          displayNote,
+                          key: const Key('essential_note_display'),
                           style: TextStyle(
-                            color: diagnostic.isInTune
+                            fontSize: 68,
+                            fontWeight: FontWeight.w900,
+                            color: isInTune
                                 ? tokens.accentSuccess
-                                : tokens.accentWarning,
-                            fontSize: 12,
-                            fontWeight: FontWeight.bold,
+                                : tokens.textPrimary,
+                            letterSpacing: -1,
+                            fontFamily: 'monospace',
                           ),
                         ),
-                        if (diagnostic.biomechanicalCue != null)
-                          Text(
-                            diagnostic.biomechanicalCue!,
-                            style: TextStyle(
-                              color: tokens.textPrimary,
-                              fontSize: 11,
+                        if (viewModel.hasTransposition &&
+                            effectiveFreq > 0 &&
+                            rawNote.isNotEmpty &&
+                            rawNote != '--') ...[
+                          const SizedBox(height: 2),
+                          Container(
+                            key: const Key('essential_sounding_badge'),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 3,
                             ),
-                          )
-                        else
-                          Text(
-                            diagnostic.motivationalCue,
-                            style: TextStyle(
-                              color: tokens.textPrimary,
-                              fontSize: 11,
+                            decoration: BoxDecoration(
+                              color: tokens.elevatedSurface,
+                              borderRadius: BorderRadius.circular(
+                                tokens.radiusSmall,
+                              ),
+                              border: Border.all(color: tokens.borderHairline),
+                            ),
+                            child: Text(
+                              'Sonando: $rawNote (Tono Real)',
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.bold,
+                                color: tokens.accentSecondary,
+                              ),
                             ),
                           ),
+                        ],
+                        const SizedBox(height: 4),
+                        Text(
+                          effectiveFreq > 0
+                              ? '${effectiveFreq.toStringAsFixed(1)} Hz'
+                              : '-- Hz',
+                          style: TextStyle(
+                            fontSize: 17,
+                            fontWeight: FontWeight.w600,
+                            color: tokens.textMuted,
+                            fontFamily: 'monospace',
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 5,
+                          ),
+                          decoration: BoxDecoration(
+                            color: centsColor.withValues(alpha: 0.14),
+                            borderRadius: BorderRadius.circular(
+                              tokens.radiusMedium,
+                            ),
+                            border: Border.all(
+                              color: centsColor.withValues(alpha: 0.45),
+                            ),
+                          ),
+                          child: Text(
+                            effectiveFreq > 0
+                                ? (isInTune
+                                      ? "AFINADO (${cents >= 0 ? '+' : ''}${cents.toStringAsFixed(1)} cents)"
+                                      : "${cents >= 0 ? '+' : ''}${cents.toStringAsFixed(1)} cents")
+                                : 'ESPERANDO AUDIO',
+                            style: TextStyle(
+                              color: centsColor,
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.bold,
+                              letterSpacing: 0.5,
+                              fontFamily: 'monospace',
+                            ),
+                          ),
+                        ),
                       ],
                     ),
                   ),
+                  const SizedBox(height: 10),
+
+                  // Afinador Estroboscopico de Alta Precision
+                  if (viewModel.workspaceConfiguration.showStrobeTuner) ...[
+                    StrobeTunerWidget(
+                      cents: cents,
+                      frequency: effectiveFreq,
+                      noteName: displayNote,
+                      soundingNoteName: viewModel.hasTransposition
+                          ? rawNote
+                          : null,
+                      isRecording: liveIsListening,
+                      onPlayReferenceTone: () =>
+                          viewModel.playReferenceTone('La4'),
+                      palette: palette,
+                      centsTolerance: effectiveTol,
+                    ),
+                    const SizedBox(height: 10),
+                  ],
+
+                  // Tarjeta de Diagnostico Biomecanico Pedagogico en Vivo
+                  if (diagnostic != null && effectiveFreq > 0)
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 10,
+                      ),
+                      decoration: BoxDecoration(
+                        color: diagnostic.isInTune
+                            ? tokens.accentSuccess.withValues(alpha: 0.1)
+                            : tokens.accentWarning.withValues(alpha: 0.1),
+                        borderRadius: BorderRadius.circular(
+                          tokens.radiusMedium,
+                        ),
+                        border: Border.all(
+                          color: diagnostic.isInTune
+                              ? tokens.accentSuccess.withValues(alpha: 0.35)
+                              : tokens.accentWarning.withValues(alpha: 0.35),
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(
+                            diagnostic.isInTune
+                                ? Icons.check_circle_outline
+                                : Icons.lightbulb_outline,
+                            color: diagnostic.isInTune
+                                ? tokens.accentSuccess
+                                : tokens.accentWarning,
+                            size: 20,
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  diagnostic.primaryFeedback,
+                                  style: TextStyle(
+                                    color: diagnostic.isInTune
+                                        ? tokens.accentSuccess
+                                        : tokens.accentWarning,
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                                if (diagnostic.biomechanicalCue != null)
+                                  Text(
+                                    diagnostic.biomechanicalCue!,
+                                    style: TextStyle(
+                                      color: tokens.textPrimary,
+                                      fontSize: 11,
+                                    ),
+                                  )
+                                else
+                                  Text(
+                                    diagnostic.motivationalCue,
+                                    style: TextStyle(
+                                      color: tokens.textPrimary,
+                                      fontSize: 11,
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
                 ],
-              ),
-            ),
+              );
+            },
+          ),
           const SizedBox(height: 10),
 
           // Barra de Metrónomo Compacto (Clean-Tick Anti-Bleed)
@@ -428,7 +539,9 @@ class LearningPracticeWorkspaceView extends StatelessWidget {
                           tintCustomAsset: true,
                         ),
                         onPressed: viewModel.toggleMetronome,
-                        tooltip: viewModel.isMetronomeActive ? "Detener Metrónomo" : "Iniciar Metrónomo",
+                        tooltip: viewModel.isMetronomeActive
+                            ? "Detener Metrónomo"
+                            : "Iniciar Metrónomo",
                       ),
                       const SizedBox(width: 4),
                       Column(
@@ -444,7 +557,8 @@ class LearningPracticeWorkspaceView extends StatelessWidget {
                             ),
                           ),
                           Text(
-                            viewModel.currentTempoMark.italianName.toUpperCase(),
+                            viewModel.currentTempoMark.italianName
+                                .toUpperCase(),
                             style: TextStyle(
                               color: tokens.textSecondary,
                               fontSize: 9.5,
@@ -459,11 +573,19 @@ class LearningPracticeWorkspaceView extends StatelessWidget {
                   Row(
                     children: [
                       IconButton(
-                        icon: Icon(Icons.remove, color: tokens.textSecondary, size: 18),
+                        icon: Icon(
+                          Icons.remove,
+                          color: tokens.textSecondary,
+                          size: 18,
+                        ),
                         onPressed: () => viewModel.decrementBpm(1),
                       ),
                       IconButton(
-                        icon: Icon(Icons.add, color: tokens.textSecondary, size: 18),
+                        icon: Icon(
+                          Icons.add,
+                          color: tokens.textSecondary,
+                          size: 18,
+                        ),
                         onPressed: () => viewModel.incrementBpm(1),
                       ),
                       InkWell(
@@ -471,10 +593,15 @@ class LearningPracticeWorkspaceView extends StatelessWidget {
                         onTap: () => TapTempoModal.show(context, viewModel),
                         borderRadius: BorderRadius.circular(tokens.radiusSmall),
                         child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 6,
+                          ),
                           decoration: BoxDecoration(
                             color: tokens.elevatedSurface,
-                            borderRadius: BorderRadius.circular(tokens.radiusSmall),
+                            borderRadius: BorderRadius.circular(
+                              tokens.radiusSmall,
+                            ),
                             border: Border.all(color: tokens.borderHairline),
                           ),
                           child: Text(
@@ -505,7 +632,9 @@ class LearningPracticeWorkspaceView extends StatelessWidget {
                   avatar: StudioIcon(
                     StudioIconId.modulePedagogy,
                     size: 14,
-                    color: viewModel.isPracticeMode ? tokens.textOnAccent : tokens.accentPrimary,
+                    color: viewModel.isPracticeMode
+                        ? tokens.textOnAccent
+                        : tokens.accentPrimary,
                     tintCustomAsset: true,
                   ),
                   label: Text(
@@ -517,7 +646,9 @@ class LearningPracticeWorkspaceView extends StatelessWidget {
                   selectedColor: tokens.accentPrimary,
                   backgroundColor: tokens.panelBackground,
                   labelStyle: TextStyle(
-                    color: viewModel.isPracticeMode ? tokens.textOnAccent : tokens.textPrimary,
+                    color: viewModel.isPracticeMode
+                        ? tokens.textOnAccent
+                        : tokens.textPrimary,
                     fontWeight: FontWeight.bold,
                     fontSize: 11,
                   ),
@@ -533,7 +664,9 @@ class LearningPracticeWorkspaceView extends StatelessWidget {
                   avatar: StudioIcon(
                     StudioIconId.moduleMetronome,
                     size: 14,
-                    color: viewModel.isSmartWaitEnabled ? tokens.textOnAccent : tokens.accentSecondary,
+                    color: viewModel.isSmartWaitEnabled
+                        ? tokens.textOnAccent
+                        : tokens.accentSecondary,
                     tintCustomAsset: true,
                   ),
                   label: const Text("Smart Wait"),
@@ -541,7 +674,9 @@ class LearningPracticeWorkspaceView extends StatelessWidget {
                   selectedColor: tokens.accentPrimary,
                   backgroundColor: tokens.panelBackground,
                   labelStyle: TextStyle(
-                    color: viewModel.isSmartWaitEnabled ? tokens.textOnAccent : tokens.textPrimary,
+                    color: viewModel.isSmartWaitEnabled
+                        ? tokens.textOnAccent
+                        : tokens.textPrimary,
                     fontWeight: FontWeight.bold,
                     fontSize: 11,
                   ),
@@ -591,7 +726,9 @@ class LearningPracticeWorkspaceView extends StatelessWidget {
                     tintCustomAsset: true,
                   ),
                   label: Text(
-                    viewModel.isAutoTuneActive ? 'AutoTune: ON' : 'Vocal AutoTune',
+                    viewModel.isAutoTuneActive
+                        ? 'AutoTune: ON'
+                        : 'Vocal AutoTune',
                   ),
                   backgroundColor: viewModel.isAutoTuneActive
                       ? tokens.elevatedSurface
@@ -625,7 +762,8 @@ class LearningPracticeWorkspaceView extends StatelessWidget {
                     fontSize: 11,
                   ),
                   side: BorderSide(color: tokens.borderHairline),
-                  onPressed: () => SpectralComparatorModal.show(context, viewModel),
+                  onPressed: () =>
+                      SpectralComparatorModal.show(context, viewModel),
                 ),
                 const SizedBox(width: 8),
                 ActionChip(
@@ -719,7 +857,9 @@ class LearningPracticeWorkspaceView extends StatelessWidget {
                 ),
               ),
               icon: StudioIcon(
-                isListening ? StudioIconId.audioMicOff : StudioIconId.audioMicOn,
+                isListening
+                    ? StudioIconId.audioMicOff
+                    : StudioIconId.audioMicOn,
                 size: 18,
                 color: isListening ? tokens.accentDanger : tokens.textOnAccent,
                 tintCustomAsset: true,
@@ -727,7 +867,9 @@ class LearningPracticeWorkspaceView extends StatelessWidget {
               label: Text(
                 isListening ? "DETENER ESCUCHA" : "INICIAR AFINACIÓN",
                 style: TextStyle(
-                  color: isListening ? tokens.accentDanger : tokens.textOnAccent,
+                  color: isListening
+                      ? tokens.accentDanger
+                      : tokens.textOnAccent,
                   fontWeight: FontWeight.bold,
                   letterSpacing: 1.0,
                 ),

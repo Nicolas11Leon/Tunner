@@ -35,8 +35,8 @@ class StudioAudioDeviceMatrixService
   late StudioMasterBiquadFilter _filterHigh;
   late StudioMasterDynamicsProcessor _dynamicsProcessor;
 
-  Timer? _vuMeterSimulationTimer;
   bool _isDisposed = false;
+  bool _endpointsInitialized = false;
   final StreamController<StudioStereoLevelMeterData> _meterController =
       StreamController<StudioStereoLevelMeterData>.broadcast();
 
@@ -59,13 +59,13 @@ class StudioAudioDeviceMatrixService
            initialMatrix ?? AudioDeviceMatrixEntity.defaultConfiguration() {
     _initDspChain();
     unawaited(_initHardwareEndpoints());
-    if (!_headless) {
-      _startMeterLoop();
-    }
   }
 
   /// Indica si el servicio opera en modo headless sin bucles visuales de vúmetro.
   bool get isHeadless => _headless;
+
+  /// Indica si el temporizador del vúmetro está activo procesando balística.
+  bool get isVuMeterActive => false;
 
   @override
   AudioDeviceMatrixEntity get matrix => _matrix;
@@ -173,6 +173,7 @@ class StudioAudioDeviceMatrixService
         activeInputDevice: activeIn,
         activeOutputDevice: activeOut,
       );
+      _endpointsInitialized = true;
       notifyListeners();
     } catch (e) {
       _logger.warning(
@@ -203,14 +204,18 @@ class StudioAudioDeviceMatrixService
   /// Conmuta el dispositivo físico de captura de audio (Micrófono / Entrada de línea).
   @override
   Future<void> selectInputDevice(String deviceId) async {
-    final dev = _matrix.availableInputs.firstWhere(
-      (d) => d.id == deviceId,
-      orElse: () => AudioDeviceEntity(
-        id: deviceId,
-        label: 'Dispositivo $deviceId',
-        direction: AudioDeviceDirection.input,
-      ),
-    );
+    if (!_endpointsInitialized) {
+      await _initHardwareEndpoints();
+    }
+    final idx = _matrix.availableInputs.indexWhere((d) => d.id == deviceId);
+    if (idx == -1) {
+      throw ArgumentError.value(
+        deviceId,
+        'deviceId',
+        'Audio input device "$deviceId" does not exist in availableInputs.',
+      );
+    }
+    final dev = _matrix.availableInputs[idx];
 
     await _inputEngine.setInputDevice(deviceId);
     _matrix = _matrix.copyWith(activeInputDevice: dev);
@@ -221,14 +226,18 @@ class StudioAudioDeviceMatrixService
   /// Conmuta el dispositivo físico de salida de audio (Monitores / Auriculares / DAC).
   @override
   Future<void> selectOutputDevice(String deviceId) async {
-    final dev = _matrix.availableOutputs.firstWhere(
-      (d) => d.id == deviceId,
-      orElse: () => AudioDeviceEntity(
-        id: deviceId,
-        label: 'Dispositivo $deviceId',
-        direction: AudioDeviceDirection.output,
-      ),
-    );
+    if (!_endpointsInitialized) {
+      await _initHardwareEndpoints();
+    }
+    final idx = _matrix.availableOutputs.indexWhere((d) => d.id == deviceId);
+    if (idx == -1) {
+      throw ArgumentError.value(
+        deviceId,
+        'deviceId',
+        'Audio output device "$deviceId" does not exist in availableOutputs.',
+      );
+    }
+    final dev = _matrix.availableOutputs[idx];
 
     _matrix = _matrix.copyWith(activeOutputDevice: dev);
     _persistState();
@@ -405,6 +414,8 @@ class StudioAudioDeviceMatrixService
       sampleRate: _matrix.sampleRate,
       channels: 2,
     );
+    // La grabación no mantiene vivo el bucle del vúmetro: éste arranca solo
+    // cuando hay señal por encima de [_meterSilenceThreshold].
     _matrix = _matrix.copyWith(isMasterRecording: true);
     notifyListeners();
   }
@@ -412,10 +423,12 @@ class StudioAudioDeviceMatrixService
   /// Detiene la captura maestra en vivo y finaliza el archivo WAV.
   @override
   Future<String?> stopMasterRecording() async {
-    final path = await _captureService.stopCapture();
+    // La bandera se baja ANTES del `await`: de lo contrario
+    // `processMasterStereoSamples` seguiría llamando a `appendStereoSamples`
+    // mientras el servicio de captura finaliza el archivo.
     _matrix = _matrix.copyWith(isMasterRecording: false);
     notifyListeners();
-    return path;
+    return _captureService.stopCapture();
   }
 
   void _applyMasterGainToOutputs() {
@@ -527,48 +540,6 @@ class StudioAudioDeviceMatrixService
     }
   }
 
-  void _startMeterLoop() {
-    _vuMeterSimulationTimer?.cancel();
-    // Bucle de balística a ~30 FPS (33 ms) para atenuación exponencial natural en reposo (Release Decay)
-    _vuMeterSimulationTimer = Timer.periodic(const Duration(milliseconds: 33), (
-      _,
-    ) {
-      if (_meterController.isClosed) return;
-
-      if (_masterMeterData.leftRms <= 0.0001 &&
-          _masterMeterData.rightRms <= 0.0001) {
-        if (_masterMeterData != StudioStereoLevelMeterData.zero) {
-          _masterMeterData = StudioStereoLevelMeterData.zero;
-          _meterController.add(_masterMeterData);
-        }
-        return;
-      }
-
-      // Caída exponencial suave (factor 0.85 por ciclo ~20 dB/s)
-      const decay = 0.85;
-      final decayedRmsL = _masterMeterData.leftRms * decay;
-      final decayedRmsR = _masterMeterData.rightRms * decay;
-      final decayedPeakDbL = _masterMeterData.leftPeakDb <= -90.0
-          ? -96.0
-          : _masterMeterData.leftPeakDb - 1.5;
-      final decayedPeakDbR = _masterMeterData.rightPeakDb <= -90.0
-          ? -96.0
-          : _masterMeterData.rightPeakDb - 1.5;
-
-      _masterMeterData = StudioStereoLevelMeterData(
-        leftRms: decayedRmsL < 0.0001 ? 0.0 : decayedRmsL,
-        rightRms: decayedRmsR < 0.0001 ? 0.0 : decayedRmsR,
-        leftPeakDb: decayedPeakDbL < -96.0 ? -96.0 : decayedPeakDbL,
-        rightPeakDb: decayedPeakDbR < -96.0 ? -96.0 : decayedPeakDbR,
-        isClipping: false,
-        gainReductionDb: _matrix.isCompBypassed
-            ? 0.0
-            : _dynamicsProcessor.currentGainReductionDb,
-      );
-      _meterController.add(_masterMeterData);
-    });
-  }
-
   @override
   void notifyListeners() {
     if (!_isDisposed) {
@@ -580,8 +551,6 @@ class StudioAudioDeviceMatrixService
   void dispose() {
     if (_isDisposed) return;
     _isDisposed = true;
-    _vuMeterSimulationTimer?.cancel();
-    _vuMeterSimulationTimer = null;
     unawaited(_meterController.close());
     _captureService.dispose();
     super.dispose();

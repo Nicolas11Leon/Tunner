@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import '../studio_theme_provider.dart';
@@ -528,403 +529,455 @@ class StudioDesktopAppShellState extends State<StudioDesktopAppShell> {
 
             // 2. Área Central (Sidebar Ajustable + Viewport con Splitter Interactivo)
             Expanded(
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  // Barra Lateral Izquierda (Ajustable con Splitter)
-                  if (_isSidebarVisible) ...[
-                    SizedBox(
-                      width: _sidebarWidth,
-                      child: Container(
-                        color: tokens.panelBackground,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            // Accesos directos superiores de nivel de sistema
-                            Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 8.0,
-                                vertical: 6.0,
-                              ),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.stretch,
-                                children: [
-                                  _buildSidebarUtilityItem(
-                                    icon: Icons.access_time_rounded,
-                                    title: 'Automations',
-                                    tokens: tokens,
-                                    onTap: widget.onOpenAutomations ?? () {},
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final maxAllowedSidebarWidth = math
+                      .min(520.0, constraints.maxWidth - 200.0)
+                      .clamp(150.0, 520.0);
+                  final effectiveSidebarWidth = _sidebarWidth.clamp(
+                    150.0,
+                    maxAllowedSidebarWidth,
+                  );
+                  return Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      // Barra Lateral Izquierda (Ajustable con Splitter)
+                      if (_isSidebarVisible) ...[
+                        SizedBox(
+                          width: effectiveSidebarWidth,
+                          child: Container(
+                            color: tokens.panelBackground,
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                // Accesos directos superiores de nivel de sistema
+                                Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 8.0,
+                                    vertical: 6.0,
                                   ),
-                                  _buildSidebarUtilityItem(
-                                    icon: Icons.tune_rounded,
-                                    title: 'Customizations',
-                                    tokens: tokens,
-                                    onTap: widget.onOpenCustomizations ?? () {},
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.stretch,
+                                    children: [
+                                      _buildSidebarUtilityItem(
+                                        icon: Icons.access_time_rounded,
+                                        title: 'Automations',
+                                        tokens: tokens,
+                                        onTap:
+                                            widget.onOpenAutomations ?? () {},
+                                      ),
+                                      _buildSidebarUtilityItem(
+                                        icon: Icons.tune_rounded,
+                                        title: 'Customizations',
+                                        tokens: tokens,
+                                        onTap:
+                                            widget.onOpenCustomizations ??
+                                            () {},
+                                      ),
+                                    ],
                                   ),
-                                ],
-                              ),
-                            ),
-
-                            const StudioHairline(orientation: Axis.horizontal),
-
-                            // Conmutador de Modo de Barra Lateral (Archivos VS Code / Suite de Herramientas)
-                            if (widget.customSidebarExplorer != null) ...[
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 8,
-                                  vertical: 4,
                                 ),
-                                decoration: BoxDecoration(
-                                  color: tokens.panelHeaderBackground,
-                                  border: Border(
-                                    bottom: BorderSide(
-                                      color: tokens.borderHairline,
+
+                                const StudioHairline(
+                                  orientation: Axis.horizontal,
+                                ),
+
+                                // Conmutador de Modo de Barra Lateral (Archivos VS Code / Suite de Herramientas)
+                                if (widget.customSidebarExplorer != null) ...[
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 8,
+                                      vertical: 4,
                                     ),
-                                  ),
-                                ),
-                                child: Row(
-                                  children: [
-                                    Expanded(
-                                      child: InkWell(
-                                        key: const Key(
-                                          'sidebar_mode_explorer_btn',
+                                    decoration: BoxDecoration(
+                                      color: tokens.panelHeaderBackground,
+                                      border: Border(
+                                        bottom: BorderSide(
+                                          color: tokens.borderHairline,
                                         ),
-                                        onTap: () => setState(
-                                          () => _sidebarMode = 'explorer',
-                                        ),
-                                        borderRadius: BorderRadius.circular(
-                                          tokens.radiusMedium,
-                                        ),
-                                        child: Container(
-                                          padding: const EdgeInsets.symmetric(
-                                            vertical: 4,
-                                          ),
-                                          decoration: BoxDecoration(
-                                            color: _sidebarMode == 'explorer'
-                                                ? tokens.elevatedSurface
-                                                : Colors.transparent,
+                                      ),
+                                    ),
+                                    child: Row(
+                                      children: [
+                                        Expanded(
+                                          child: InkWell(
+                                            key: const Key(
+                                              'sidebar_mode_explorer_btn',
+                                            ),
+                                            onTap: () => setState(
+                                              () => _sidebarMode = 'explorer',
+                                            ),
                                             borderRadius: BorderRadius.circular(
                                               tokens.radiusMedium,
                                             ),
-                                            border: _sidebarMode == 'explorer'
-                                                ? Border.all(
-                                                    color: tokens.accentPrimary,
-                                                    width: tokens.borderWidth,
-                                                  )
-                                                : null,
-                                          ),
-                                          child: Row(
-                                            mainAxisAlignment:
-                                                MainAxisAlignment.center,
-                                            mainAxisSize: MainAxisSize.min,
-                                            children: [
-                                              Icon(
-                                                Icons.folder_outlined,
-                                                size: 12,
+                                            child: Container(
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                    vertical: 4,
+                                                  ),
+                                              decoration: BoxDecoration(
                                                 color:
                                                     _sidebarMode == 'explorer'
-                                                    ? tokens.accentPrimary
-                                                    : tokens.textSecondary,
+                                                    ? tokens.elevatedSurface
+                                                    : Colors.transparent,
+                                                borderRadius:
+                                                    BorderRadius.circular(
+                                                      tokens.radiusMedium,
+                                                    ),
+                                                border:
+                                                    _sidebarMode == 'explorer'
+                                                    ? Border.all(
+                                                        color: tokens
+                                                            .accentPrimary,
+                                                        width:
+                                                            tokens.borderWidth,
+                                                      )
+                                                    : null,
                                               ),
-                                              const SizedBox(width: 4),
-                                              Flexible(
-                                                child: Text(
-                                                  'Archivos',
-                                                  style: TextStyle(
+                                              child: Row(
+                                                mainAxisAlignment:
+                                                    MainAxisAlignment.center,
+                                                mainAxisSize: MainAxisSize.min,
+                                                children: [
+                                                  Icon(
+                                                    Icons.folder_outlined,
+                                                    size: 12,
                                                     color:
                                                         _sidebarMode ==
                                                             'explorer'
-                                                        ? tokens.textPrimary
+                                                        ? tokens.accentPrimary
                                                         : tokens.textSecondary,
-                                                    fontSize: 10,
-                                                    fontWeight: FontWeight.bold,
                                                   ),
-                                                  maxLines: 1,
-                                                  overflow:
-                                                      TextOverflow.ellipsis,
-                                                ),
+                                                  const SizedBox(width: 4),
+                                                  Flexible(
+                                                    child: Text(
+                                                      'Archivos',
+                                                      style: TextStyle(
+                                                        color:
+                                                            _sidebarMode ==
+                                                                'explorer'
+                                                            ? tokens.textPrimary
+                                                            : tokens
+                                                                  .textSecondary,
+                                                        fontSize: 10,
+                                                        fontWeight:
+                                                            FontWeight.bold,
+                                                      ),
+                                                      maxLines: 1,
+                                                      overflow:
+                                                          TextOverflow.ellipsis,
+                                                    ),
+                                                  ),
+                                                ],
                                               ),
-                                            ],
+                                            ),
                                           ),
                                         ),
-                                      ),
-                                    ),
-                                    const SizedBox(width: 4),
-                                    Expanded(
-                                      child: InkWell(
-                                        key: const Key(
-                                          'sidebar_mode_tools_btn',
-                                        ),
-                                        onTap: () => setState(
-                                          () => _sidebarMode = 'tools',
-                                        ),
-                                        borderRadius: BorderRadius.circular(
-                                          tokens.radiusMedium,
-                                        ),
-                                        child: Container(
-                                          padding: const EdgeInsets.symmetric(
-                                            vertical: 4,
-                                          ),
-                                          decoration: BoxDecoration(
-                                            color: _sidebarMode == 'tools'
-                                                ? tokens.elevatedSurface
-                                                : Colors.transparent,
+                                        const SizedBox(width: 4),
+                                        Expanded(
+                                          child: InkWell(
+                                            key: const Key(
+                                              'sidebar_mode_tools_btn',
+                                            ),
+                                            onTap: () => setState(
+                                              () => _sidebarMode = 'tools',
+                                            ),
                                             borderRadius: BorderRadius.circular(
                                               tokens.radiusMedium,
                                             ),
-                                            border: _sidebarMode == 'tools'
-                                                ? Border.all(
-                                                    color: tokens.accentPrimary,
-                                                    width: tokens.borderWidth,
-                                                  )
-                                                : null,
-                                          ),
-                                          child: Row(
-                                            mainAxisAlignment:
-                                                MainAxisAlignment.center,
-                                            mainAxisSize: MainAxisSize.min,
-                                            children: [
-                                              Icon(
-                                                Icons.grid_view_outlined,
-                                                size: 12,
+                                            child: Container(
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                    vertical: 4,
+                                                  ),
+                                              decoration: BoxDecoration(
                                                 color: _sidebarMode == 'tools'
-                                                    ? tokens.accentPrimary
-                                                    : tokens.textSecondary,
+                                                    ? tokens.elevatedSurface
+                                                    : Colors.transparent,
+                                                borderRadius:
+                                                    BorderRadius.circular(
+                                                      tokens.radiusMedium,
+                                                    ),
+                                                border: _sidebarMode == 'tools'
+                                                    ? Border.all(
+                                                        color: tokens
+                                                            .accentPrimary,
+                                                        width:
+                                                            tokens.borderWidth,
+                                                      )
+                                                    : null,
                                               ),
-                                              const SizedBox(width: 4),
-                                              Flexible(
-                                                child: Text(
-                                                  'Herramientas',
-                                                  style: TextStyle(
+                                              child: Row(
+                                                mainAxisAlignment:
+                                                    MainAxisAlignment.center,
+                                                mainAxisSize: MainAxisSize.min,
+                                                children: [
+                                                  Icon(
+                                                    Icons.grid_view_outlined,
+                                                    size: 12,
                                                     color:
                                                         _sidebarMode == 'tools'
-                                                        ? tokens.textPrimary
+                                                        ? tokens.accentPrimary
                                                         : tokens.textSecondary,
-                                                    fontSize: 10,
-                                                    fontWeight: FontWeight.bold,
                                                   ),
-                                                  maxLines: 1,
-                                                  overflow:
-                                                      TextOverflow.ellipsis,
-                                                ),
+                                                  const SizedBox(width: 4),
+                                                  Flexible(
+                                                    child: Text(
+                                                      'Herramientas',
+                                                      style: TextStyle(
+                                                        color:
+                                                            _sidebarMode ==
+                                                                'tools'
+                                                            ? tokens.textPrimary
+                                                            : tokens
+                                                                  .textSecondary,
+                                                        fontSize: 10,
+                                                        fontWeight:
+                                                            FontWeight.bold,
+                                                      ),
+                                                      maxLines: 1,
+                                                      overflow:
+                                                          TextOverflow.ellipsis,
+                                                    ),
+                                                  ),
+                                                ],
                                               ),
-                                            ],
+                                            ),
                                           ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ],
+
+                                // Árbol Jerárquico de Proyectos y Carpetas (VS Code Explorer o Suite de Herramientas)
+                                Expanded(
+                                  child:
+                                      (_sidebarMode == 'explorer' &&
+                                          widget.customSidebarExplorer != null)
+                                      ? widget.customSidebarExplorer!
+                                      : StudioTreeView(
+                                          sections: widget.navigationSections,
+                                          selectedItemId: widget.activeItemId,
+                                        ),
+                                ),
+
+                                // Instrumento Activo
+                                if (widget.sidebarFooter != null) ...[
+                                  const StudioHairline(
+                                    orientation: Axis.horizontal,
+                                  ),
+                                  widget.sidebarFooter!,
+                                ],
+
+                                // Pie Fijo de la Barra Lateral: Settings
+                                const StudioHairline(
+                                  orientation: Axis.horizontal,
+                                ),
+                                Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 8.0,
+                                    vertical: 6.0,
+                                  ),
+                                  child: _buildSidebarUtilityItem(
+                                    icon: Icons.settings_outlined,
+                                    title: 'Settings',
+                                    tokens: tokens,
+                                    onTap: widget.onOpenSettings ?? () {},
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                        // Divisor interactivo de redimensionamiento de sidebar
+                        StudioSplitter(
+                          orientation: Axis.horizontal,
+                          onDelta: _onResizeSidebar,
+                          onDoubleTapReset: () =>
+                              setState(() => _sidebarWidth = 260.0),
+                        ),
+                      ],
+
+                      // Viewport Principal (con soporte para División Dual)
+                      Expanded(
+                        child: LayoutBuilder(
+                          builder: (ctx, constraints) {
+                            return Container(
+                              color: tokens.canvasBackground,
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  // Barra de Espacios de Trabajo estilo DAW comercial
+                                  Container(
+                                    height: 34.0,
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 10.0,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: tokens.panelHeaderBackground,
+                                      border: Border(
+                                        bottom: BorderSide(
+                                          color: tokens.borderHairline,
+                                          width: tokens.borderWidth,
                                         ),
                                       ),
                                     ),
-                                  ],
-                                ),
-                              ),
-                            ],
-
-                            // Árbol Jerárquico de Proyectos y Carpetas (VS Code Explorer o Suite de Herramientas)
-                            Expanded(
-                              child:
-                                  (_sidebarMode == 'explorer' &&
-                                      widget.customSidebarExplorer != null)
-                                  ? widget.customSidebarExplorer!
-                                  : StudioTreeView(
-                                      sections: widget.navigationSections,
-                                      selectedItemId: widget.activeItemId,
-                                    ),
-                            ),
-
-                            // Instrumento Activo
-                            if (widget.sidebarFooter != null) ...[
-                              const StudioHairline(
-                                orientation: Axis.horizontal,
-                              ),
-                              widget.sidebarFooter!,
-                            ],
-
-                            // Pie Fijo de la Barra Lateral: Settings
-                            const StudioHairline(orientation: Axis.horizontal),
-                            Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 8.0,
-                                vertical: 6.0,
-                              ),
-                              child: _buildSidebarUtilityItem(
-                                icon: Icons.settings_outlined,
-                                title: 'Settings',
-                                tokens: tokens,
-                                onTap: widget.onOpenSettings ?? () {},
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                    // Divisor interactivo de redimensionamiento de sidebar
-                    StudioSplitter(
-                      orientation: Axis.horizontal,
-                      onDelta: _onResizeSidebar,
-                      onDoubleTapReset: () =>
-                          setState(() => _sidebarWidth = 260.0),
-                    ),
-                  ],
-
-                  // Viewport Principal (con soporte para División Dual)
-                  Expanded(
-                    child: LayoutBuilder(
-                      builder: (ctx, constraints) {
-                        return Container(
-                          color: tokens.canvasBackground,
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              // Barra de Espacios de Trabajo estilo DAW comercial
-                              Container(
-                                height: 34.0,
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 10.0,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: tokens.panelHeaderBackground,
-                                  border: Border(
-                                    bottom: BorderSide(
-                                      color: tokens.borderHairline,
-                                      width: tokens.borderWidth,
+                                    child: LayoutBuilder(
+                                      builder: (ctx, headerConstraints) {
+                                        return Row(
+                                          children: [
+                                            // Pestañas de Espacios de Trabajo (Workspace Tabs adaptativas)
+                                            Expanded(
+                                              child: StudioWorkspaceTabBar(
+                                                activeIndex:
+                                                    widget.currentTabIndex,
+                                                onTabSelected: (idx) => widget
+                                                    .onNavigateToTabIndex
+                                                    ?.call(idx),
+                                              ),
+                                            ),
+                                            if (headerConstraints.maxWidth >=
+                                                640) ...[
+                                              const SizedBox(width: 8),
+                                              if (_isDualSplitActive &&
+                                                  widget.secondaryView !=
+                                                      null) ...[
+                                                Container(
+                                                  padding:
+                                                      const EdgeInsets.symmetric(
+                                                        horizontal: 6.0,
+                                                        vertical: 2.0,
+                                                      ),
+                                                  decoration: BoxDecoration(
+                                                    color: tokens.accentPrimary
+                                                        .withValues(
+                                                          alpha: 0.15,
+                                                        ),
+                                                    borderRadius:
+                                                        BorderRadius.circular(
+                                                          3.0,
+                                                        ),
+                                                    border: Border.all(
+                                                      color: tokens
+                                                          .accentPrimary
+                                                          .withValues(
+                                                            alpha: 0.3,
+                                                          ),
+                                                    ),
+                                                  ),
+                                                  child: Text(
+                                                    'MODO DUAL SPLIT ACTIVO',
+                                                    style: TextStyle(
+                                                      color:
+                                                          tokens.accentPrimary,
+                                                      fontSize: 9.0,
+                                                      fontWeight:
+                                                          FontWeight.bold,
+                                                      letterSpacing: 0.4,
+                                                    ),
+                                                  ),
+                                                ),
+                                                const SizedBox(width: 8),
+                                              ],
+                                              Text(
+                                                'Workspace: ${widget.currentBreadcrumb.split("/").last.trim()}',
+                                                style: TextStyle(
+                                                  color: tokens.textMuted,
+                                                  fontSize: 10.0,
+                                                  fontFamily: 'monospace',
+                                                ),
+                                              ),
+                                            ],
+                                          ],
+                                        );
+                                      },
                                     ),
                                   ),
-                                ),
-                                child: LayoutBuilder(
-                                  builder: (ctx, headerConstraints) {
-                                    return Row(
-                                      children: [
-                                        // Pestañas de Espacios de Trabajo (Workspace Tabs adaptativas)
-                                        Expanded(
-                                          child: StudioWorkspaceTabBar(
-                                            activeIndex: widget.currentTabIndex,
-                                            onTabSelected: (idx) => widget
-                                                .onNavigateToTabIndex
-                                                ?.call(idx),
-                                          ),
-                                        ),
-                                        if (headerConstraints.maxWidth >=
-                                            640) ...[
-                                          const SizedBox(width: 8),
-                                          if (_isDualSplitActive &&
-                                              widget.secondaryView != null) ...[
-                                            Container(
-                                              padding:
-                                                  const EdgeInsets.symmetric(
-                                                    horizontal: 6.0,
-                                                    vertical: 2.0,
-                                                  ),
-                                              decoration: BoxDecoration(
-                                                color: tokens.accentPrimary
-                                                    .withValues(alpha: 0.15),
-                                                borderRadius:
-                                                    BorderRadius.circular(3.0),
-                                                border: Border.all(
-                                                  color: tokens.accentPrimary
-                                                      .withValues(alpha: 0.3),
-                                                ),
-                                              ),
-                                              child: Text(
-                                                'MODO DUAL SPLIT ACTIVO',
-                                                style: TextStyle(
-                                                  color: tokens.accentPrimary,
-                                                  fontSize: 9.0,
-                                                  fontWeight: FontWeight.bold,
-                                                  letterSpacing: 0.4,
-                                                ),
-                                              ),
-                                            ),
-                                            const SizedBox(width: 8),
-                                          ],
-                                          Text(
-                                            'Workspace: ${widget.currentBreadcrumb.split("/").last.trim()}',
-                                            style: TextStyle(
-                                              color: tokens.textMuted,
-                                              fontSize: 10.0,
-                                              fontFamily: 'monospace',
-                                            ),
-                                          ),
-                                        ],
-                                      ],
-                                    );
-                                  },
-                                ),
-                              ),
 
-                              // Viewport central interactivo (Individual o Split Dual)
-                              Expanded(
-                                child:
-                                    (_isDualSplitActive &&
-                                        widget.secondaryView != null)
-                                    ? Row(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.stretch,
-                                        children: [
-                                          SizedBox(
-                                            width: () {
-                                              final minPane =
-                                                  constraints.maxWidth * 0.35 <
-                                                      200.0
-                                                  ? constraints.maxWidth * 0.35
-                                                  : 200.0;
-                                              final maxPane =
-                                                  (constraints.maxWidth -
-                                                          minPane) >
-                                                      minPane
-                                                  ? (constraints.maxWidth -
-                                                        minPane)
-                                                  : minPane;
-                                              return (constraints.maxWidth *
-                                                      _dualSplitRatio)
-                                                  .clamp(minPane, maxPane);
-                                            }(),
-                                            child: widget.activeView,
-                                          ),
-                                          StudioSplitter(
-                                            orientation: Axis.horizontal,
-                                            onDelta: (d) => _onResizeSplit(
-                                              d,
-                                              constraints.maxWidth,
-                                            ),
-                                            onDoubleTapReset: () => setState(
-                                              () => _dualSplitRatio = 0.50,
-                                            ),
-                                          ),
-                                          Expanded(
-                                            child: widget.secondaryView!,
-                                          ),
-                                        ],
+                                  // Viewport central interactivo (Individual o Split Dual)
+                                  Expanded(
+                                    child:
+                                        (_isDualSplitActive &&
+                                            widget.secondaryView != null)
+                                        ? Row(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.stretch,
+                                            children: [
+                                              SizedBox(
+                                                width: () {
+                                                  final minPane =
+                                                      constraints.maxWidth *
+                                                              0.35 <
+                                                          200.0
+                                                      ? constraints.maxWidth *
+                                                            0.35
+                                                      : 200.0;
+                                                  final maxPane =
+                                                      (constraints.maxWidth -
+                                                              minPane) >
+                                                          minPane
+                                                      ? (constraints.maxWidth -
+                                                            minPane)
+                                                      : minPane;
+                                                  return (constraints.maxWidth *
+                                                          _dualSplitRatio)
+                                                      .clamp(minPane, maxPane);
+                                                }(),
+                                                child: widget.activeView,
+                                              ),
+                                              StudioSplitter(
+                                                orientation: Axis.horizontal,
+                                                onDelta: (d) => _onResizeSplit(
+                                                  d,
+                                                  constraints.maxWidth,
+                                                ),
+                                                onDoubleTapReset: () =>
+                                                    setState(
+                                                      () => _dualSplitRatio =
+                                                          0.50,
+                                                    ),
+                                              ),
+                                              Expanded(
+                                                child: widget.secondaryView!,
+                                              ),
+                                            ],
+                                          )
+                                        : widget.activeView,
+                                  ),
+
+                                  // Barra de Comandos / Prompt Acústico estilo Antigravity IDE
+                                  if (_isCommandPromptVisible) ...[
+                                    if (widget.promptSuggestions != null &&
+                                        widget.promptSuggestions!.isNotEmpty)
+                                      StudioCommandPromptBar(
+                                        suggestions: widget.promptSuggestions!,
+                                        onOpenHelp:
+                                            widget.onOpenHelp ??
+                                            widget.onOpenShortcuts,
+                                        onCommandExecuted:
+                                            widget.onCommandSubmitted,
+                                        engineName: widget.engineName,
+                                        isRecording: widget.isRecording,
+                                        onToggleRecording:
+                                            widget.onToggleRecording,
                                       )
-                                    : widget.activeView,
+                                    else
+                                      _buildStudioPromptBar(tokens),
+                                  ],
+                                ],
                               ),
-
-                              // Barra de Comandos / Prompt Acústico estilo Antigravity IDE
-                              if (_isCommandPromptVisible) ...[
-                                if (widget.promptSuggestions != null &&
-                                    widget.promptSuggestions!.isNotEmpty)
-                                  StudioCommandPromptBar(
-                                    suggestions: widget.promptSuggestions!,
-                                    onOpenHelp:
-                                        widget.onOpenHelp ??
-                                        widget.onOpenShortcuts,
-                                    onCommandExecuted:
-                                        widget.onCommandSubmitted,
-                                    engineName: widget.engineName,
-                                    isRecording: widget.isRecording,
-                                    onToggleRecording: widget.onToggleRecording,
-                                  )
-                                else
-                                  _buildStudioPromptBar(tokens),
-                              ],
-                            ],
-                          ),
-                        );
-                      },
-                    ),
-                  ),
-                  if (_isInspectorVisible) ...[
-                    _buildRightContextualInspectorPanel(tokens),
-                  ],
-                ],
+                            );
+                          },
+                        ),
+                      ),
+                      if (_isInspectorVisible) ...[
+                        _buildRightContextualInspectorPanel(tokens),
+                      ],
+                    ],
+                  );
+                },
               ),
             ),
 
@@ -946,15 +999,21 @@ class StudioDesktopAppShellState extends State<StudioDesktopAppShell> {
                   Expanded(
                     child: Row(
                       children: [
-                        const StudioStatusLed(
-                          state: StudioLedState.active,
+                        StudioStatusLed(
+                          state: widget.isAudioEngineActive
+                              ? StudioLedState.active
+                              : StudioLedState.off,
                           size: 6.0,
                         ),
                         const SizedBox(width: 6),
                         Text(
-                          'MOTOR DSP EN LÍNEA',
+                          widget.isAudioEngineActive
+                              ? 'MOTOR DSP EN LÍNEA'
+                              : 'MOTOR DSP EN ESPERA',
                           style: TextStyle(
-                            color: tokens.textSecondary,
+                            color: widget.isAudioEngineActive
+                                ? tokens.textSecondary
+                                : tokens.textMuted,
                             fontSize: 9.0,
                             fontWeight: FontWeight.w700,
                             letterSpacing: 0.6,
@@ -968,8 +1027,10 @@ class StudioDesktopAppShellState extends State<StudioDesktopAppShell> {
                         const SizedBox(width: 12),
                         Flexible(
                           child: Text(
-                            widget.bufferLatencyLabel ??
-                                'BUFFER: 256 • LATENCIA: 5.3 ms',
+                            widget.isAudioEngineActive
+                                ? (widget.bufferLatencyLabel ??
+                                      'MOTOR EN ESPERA')
+                                : 'MOTOR DESCONECTADO / SIN HARDWARE',
                             style: TextStyle(
                               color: tokens.textMuted,
                               fontSize: 9.0,
@@ -1130,16 +1191,6 @@ class StudioDesktopAppShellState extends State<StudioDesktopAppShell> {
         if (val == 'about') _showAboutTunnerDialog(context, tokens);
         if (val == 'shortcuts') widget.onOpenShortcuts();
         if (val == 'settings') widget.onOpenSettings?.call();
-        if (val == 'updates') {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text(
-                'Tunner v1.0.0 Pro Studio está actualizado con el motor acústico más reciente.',
-              ),
-              duration: Duration(seconds: 2),
-            ),
-          );
-        }
       },
       items: [
         _buildPopupMenuItem(
@@ -1161,13 +1212,6 @@ class StudioDesktopAppShellState extends State<StudioDesktopAppShell> {
           Icons.tune_rounded,
           tokens,
           shortcut: 'Ctrl+,',
-        ),
-        const PopupMenuDivider(height: 8),
-        _buildPopupMenuItem(
-          'updates',
-          'Comprobar Actualizaciones',
-          Icons.system_update_alt_rounded,
-          tokens,
         ),
       ],
     );

@@ -70,6 +70,10 @@ class AudioPlaybackService implements IAudioPlaybackService {
     });
   }
 
+  /// Indica si este servicio creó su propio motor de audio y por tanto lo
+  /// libera en [dispose]. Es `false` cuando el motor fue inyectado.
+  bool get ownsEngine => _ownsAudioEngine;
+
   /// Retorna la instancia del motor de audio central que reproduce las tomas de práctica.
   IStudioAudioEngine get audioEngine => _audioEngine;
 

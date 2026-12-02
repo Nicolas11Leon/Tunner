@@ -184,18 +184,17 @@ end_of_record
     );
 
     test(
-      '.github/workflows/ci.yml cumple el contrato multiplataforma, formato, cobertura y 5 targets',
+      '.github/workflows/ci.yml cumple el contrato Linux-only, formato, cobertura y targets Linux/Android',
       () {
         final workflowFile = File('.github/workflows/ci.yml');
         expect(workflowFile.existsSync(), isTrue);
 
         final content = workflowFile.readAsStringSync();
 
-        // Matriz multiplataforma completa
-        expect(content.contains('matrix:'), isTrue);
+        // CI exclusivamente en Linux: los runners Windows/macOS son lentos y costosos
         expect(content.contains('ubuntu-latest'), isTrue);
-        expect(content.contains('windows-2022'), isTrue);
-        expect(content.contains('macos-latest'), isTrue);
+        expect(content.contains('windows-2022'), isFalse);
+        expect(content.contains('macos-latest'), isFalse);
 
         // Nombre de check compatible y gates de calidad
         expect(content.contains('Flutter Analyze, Test & Coverage'), isTrue);
@@ -210,19 +209,14 @@ end_of_record
 
         // Scripts de compilacion nativa DSP
         expect(content.contains('scripts/build_native_dsp.sh'), isTrue);
-        expect(content.contains('scripts/build_native_dsp.ps1'), isTrue);
         expect(File('scripts/build_native_dsp.sh').existsSync(), isTrue);
-        expect(File('scripts/build_native_dsp.ps1').existsSync(), isTrue);
 
-        // 5 targets de compilacion multiplataforma
+        // Targets de compilacion verificables en runners Linux
         expect(content.contains('flutter build linux'), isTrue);
-        expect(content.contains('flutter build windows'), isTrue);
-        expect(content.contains('flutter build macos'), isTrue);
         expect(content.contains('flutter build apk'), isTrue);
-        expect(
-          RegExp(r'flutter build ios[^\n]*--no-codesign').hasMatch(content),
-          isTrue,
-        );
+        expect(content.contains('flutter build windows'), isFalse);
+        expect(content.contains('flutter build macos'), isFalse);
+        expect(content.contains('flutter build ios'), isFalse);
       },
     );
   });

@@ -53,6 +53,7 @@ class _InstrumentSoundFontSelectorModalState
   late int _selectedPatch;
   int _previewMidiPitch = 60; // C4
   bool _isSynthesizing = false;
+  bool _isLoadingSoundFont = false;
 
   @override
   void initState() {
@@ -104,6 +105,7 @@ class _InstrumentSoundFontSelectorModalState
   }
 
   Future<void> _pickAndLoadSoundFont() async {
+    if (_isLoadingSoundFont) return;
     final gateway = widget.fileGateway;
     if (gateway == null) {
       if (mounted) {
@@ -115,6 +117,7 @@ class _InstrumentSoundFontSelectorModalState
       }
       return;
     }
+    setState(() => _isLoadingSoundFont = true);
     try {
       final picked = await gateway.pickFile(allowedExtensions: const ['sf2']);
       if (picked != null) {
@@ -128,7 +131,9 @@ class _InstrumentSoundFontSelectorModalState
           }
         }
         if (bytes != null && bytes.isNotEmpty) {
-          widget.synthService.loadSoundFontFromBytes(bytes);
+          // Parseo en Isolate secundario: el hilo de UI sigue animando el
+          // indicador de progreso durante la carga de bancos grandes.
+          await widget.synthService.loadSoundFontFromBytesAsync(bytes);
           if (mounted) {
             setState(() {
               _selectedPatch = widget.synthService.activePatch;
@@ -152,6 +157,10 @@ class _InstrumentSoundFontSelectorModalState
             backgroundColor: Colors.redAccent,
           ),
         );
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isLoadingSoundFont = false);
       }
     }
   }
@@ -231,7 +240,9 @@ class _InstrumentSoundFontSelectorModalState
                 children: [
                   TextButton.icon(
                     key: const Key('load_external_sf2_btn'),
-                    onPressed: _pickAndLoadSoundFont,
+                    onPressed: _isLoadingSoundFont
+                        ? null
+                        : _pickAndLoadSoundFont,
                     icon: const Icon(
                       Icons.file_open,
                       size: 16,
@@ -250,17 +261,32 @@ class _InstrumentSoundFontSelectorModalState
                       size: 16,
                       color: Colors.white54,
                     ),
-                    onPressed: () {
-                      widget.synthService.resetToEssentialsBank();
-                      setState(() {
-                        _selectedPatch = widget.synthService.activePatch;
-                      });
-                    },
+                    onPressed: _isLoadingSoundFont
+                        ? null
+                        : () {
+                            widget.synthService.resetToEssentialsBank();
+                            setState(() {
+                              _selectedPatch = widget.synthService.activePatch;
+                            });
+                          },
                   ),
                 ],
               ),
             ],
           ),
+          if (_isLoadingSoundFont) ...[
+            const LinearProgressIndicator(
+              key: Key('sf2_loading_progress'),
+              color: Colors.amberAccent,
+              minHeight: 3,
+            ),
+            const SizedBox(height: 4),
+            const Text(
+              'Procesando SoundFont en segundo plano...',
+              key: Key('sf2_loading_label'),
+              style: TextStyle(color: Colors.white54, fontSize: 11),
+            ),
+          ],
           const SizedBox(height: 12),
 
           ListView.separated(

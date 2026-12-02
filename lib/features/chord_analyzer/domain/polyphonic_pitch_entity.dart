@@ -87,34 +87,55 @@ class DetectedPolyphonicVoice {
 
 /// Resultado consolidado de la descomposición multitonal polifónica en tiempo real.
 class PolyphonicMultiToneAnalysisResult {
+  static const List<double> _emptyChroma = <double>[
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+  ];
+
   final List<DetectedPolyphonicVoice> voices;
   final ChordEntity chord;
   final String voicingName;
   final bool isSilence;
+  final List<double> chromaVector;
 
   const PolyphonicMultiToneAnalysisResult({
     required this.voices,
     required this.chord,
     required this.voicingName,
     this.isSilence = false,
+    this.chromaVector = _emptyChroma,
   });
 
   int get polyphonyCount => voices.length;
 
-  static final PolyphonicMultiToneAnalysisResult empty = PolyphonicMultiToneAnalysisResult(
-    voices: const [],
-    chord: ChordEntity.none,
-    voicingName: 'Silencio',
-    isSilence: true,
-  );
+  static final PolyphonicMultiToneAnalysisResult empty =
+      PolyphonicMultiToneAnalysisResult(
+        voices: const [],
+        chord: ChordEntity.none,
+        voicingName: 'Silencio',
+        isSilence: true,
+        chromaVector: _emptyChroma,
+      );
 
   bool get hasVoices => voices.isNotEmpty;
 
   /// Retorna la nota más grave del acorde (el bajo).
-  DetectedPolyphonicVoice? get bassVoice => voices.isNotEmpty ? voices.first : null;
+  DetectedPolyphonicVoice? get bassVoice =>
+      voices.isNotEmpty ? voices.first : null;
 
   /// Retorna la nota más aguda del acorde (la voz superior).
-  DetectedPolyphonicVoice? get sopranoVoice => voices.isNotEmpty ? voices.last : null;
+  DetectedPolyphonicVoice? get sopranoVoice =>
+      voices.isNotEmpty ? voices.last : null;
 
   Map<String, dynamic> toJson() {
     return {
@@ -128,15 +149,23 @@ class PolyphonicMultiToneAnalysisResult {
     };
   }
 
-  factory PolyphonicMultiToneAnalysisResult.fromJson(Map<String, dynamic> json) {
-    final voicesList = (json['voices'] as List<dynamic>?)
-            ?.map((e) => DetectedPolyphonicVoice.fromJson(e as Map<String, dynamic>))
+  factory PolyphonicMultiToneAnalysisResult.fromJson(
+    Map<String, dynamic> json,
+  ) {
+    final voicesList =
+        (json['voices'] as List<dynamic>?)
+            ?.map(
+              (e) =>
+                  DetectedPolyphonicVoice.fromJson(e as Map<String, dynamic>),
+            )
             .toList() ??
         const <DetectedPolyphonicVoice>[];
     final chordMap = json['chord'] as Map<String, dynamic>?;
     return PolyphonicMultiToneAnalysisResult(
       voices: voicesList,
-      chord: chordMap != null ? ChordEntity.fromJson(chordMap) : ChordEntity.none,
+      chord: chordMap != null
+          ? ChordEntity.fromJson(chordMap)
+          : ChordEntity.none,
       voicingName: json['voicingName'] as String? ?? 'Silencio',
       isSilence: json['isSilence'] as bool? ?? false,
     );
