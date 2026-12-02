@@ -60,6 +60,12 @@ class InstrumentTranspositionService
     InstrumentProfileEntity instrument, {
     bool useScientificNotation = false,
   }) {
+    final sp = SpelledPitch.tryParse(writtenNote);
+    if (sp != null) {
+      final interval = Interval.fromSemitones(instrument.transpositionSemitones);
+      final transposed = sp.transpose(interval);
+      return useScientificNotation ? transposed.toString() : transposed.toSolfege();
+    }
     final midi = _noteNameToMidi(writtenNote);
     if (midi == null) return writtenNote;
 
