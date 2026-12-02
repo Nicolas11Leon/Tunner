@@ -917,7 +917,12 @@ class PedagogyEvalMcpModule implements IMcpFeatureModule {
 
     final PedagogicalSessionData session;
     final sessionRaw = args['session'];
-    if (sessionRaw is Map<String, dynamic>) {
+    if (sessionRaw != null) {
+      if (sessionRaw is! Map<String, dynamic>) {
+        return McpToolResult.error(
+          'Parameter "session" must be a JSON object when provided.',
+        );
+      }
       session = PedagogicalSessionData.fromJson(sessionRaw);
     } else if (_latestPracticeReport != null) {
       session = PedagogicalSessionAggregator.fromPracticeReport(
@@ -925,7 +930,9 @@ class PedagogyEvalMcpModule implements IMcpFeatureModule {
         vocalEvaluation: _latestVocalEvaluation,
       );
     } else {
-      session = PedagogicalSessionData.sample();
+      return McpToolResult.error(
+        'No pedagogical session data available. Provide "session" JSON or execute tunner_practice_evaluate_session first.',
+      );
     }
 
     final configRaw = args['config'];

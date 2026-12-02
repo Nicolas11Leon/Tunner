@@ -39,15 +39,18 @@ void main() {
       expect(peak, closeTo(0.85, 0.001));
     });
 
-    test('applySoftClipper smooths high amplitude signals without hard discontinuity', () {
-      final clipped1 = StudioMasterAudioMixer.applySoftClipper(1.5);
-      final clipped2 = StudioMasterAudioMixer.applySoftClipper(-1.5);
+    test(
+      'applySoftClipper smooths high amplitude signals without hard discontinuity',
+      () {
+        final clipped1 = StudioMasterAudioMixer.applySoftClipper(1.5);
+        final clipped2 = StudioMasterAudioMixer.applySoftClipper(-1.5);
 
-      expect(clipped1, lessThan(1.0));
-      expect(clipped1, greaterThan(0.8));
-      expect(clipped2, greaterThan(-1.0));
-      expect(clipped2, lessThan(-0.8));
-    });
+        expect(clipped1, lessThan(1.0));
+        expect(clipped1, greaterThan(0.8));
+        expect(clipped2, greaterThan(-1.0));
+        expect(clipped2, lessThan(-0.8));
+      },
+    );
 
     test('processStereoFrame handles mono collapse and effective gain', () {
       final (l1, r1) = StudioMasterAudioMixer.processStereoFrame(
@@ -72,19 +75,22 @@ void main() {
       expect(r2, 0.0);
     });
 
-    test('analyzeStereoBuffers calculates stereo metrics and flags clipping', () {
-      final left = [0.99, 1.05];
-      final right = [0.5, 0.6];
+    test(
+      'analyzeStereoBuffers calculates stereo metrics and flags clipping',
+      () {
+        final left = [0.99, 1.05];
+        final right = [0.5, 0.6];
 
-      final metrics = StudioMasterAudioMixer.analyzeStereoBuffers(
-        leftSamples: left,
-        rightSamples: right,
-      );
+        final metrics = StudioMasterAudioMixer.analyzeStereoBuffers(
+          leftSamples: left,
+          rightSamples: right,
+        );
 
-      expect(metrics.isClipping, isTrue);
-      expect(metrics.leftPeakDb, greaterThanOrEqualTo(-0.1));
-      expect(metrics.leftRms, greaterThan(0.0));
-    });
+        expect(metrics.isClipping, isTrue);
+        expect(metrics.leftPeakDb, greaterThanOrEqualTo(-0.1));
+        expect(metrics.leftRms, greaterThan(0.0));
+      },
+    );
   });
 
   group('StudioMasterClockService Tests (UC-103)', () {
@@ -98,15 +104,18 @@ void main() {
       clock.dispose();
     });
 
-    test('initial state defaults to 120 BPM in 4/4 meter and stopped status', () {
-      expect(clock.bpm, 120.0);
-      expect(clock.meterNumerator, 4);
-      expect(clock.meterDenominator, 4);
-      expect(clock.status, StudioTransportStatus.stopped);
-      expect(clock.currentBeat, 1);
-      expect(clock.currentMeasure, 1);
-      expect(clock.isDownbeat, isTrue);
-    });
+    test(
+      'initial state defaults to 120 BPM in 4/4 meter and stopped status',
+      () {
+        expect(clock.bpm, 120.0);
+        expect(clock.meterNumerator, 4);
+        expect(clock.meterDenominator, 4);
+        expect(clock.status, StudioTransportStatus.stopped);
+        expect(clock.currentBeat, 1);
+        expect(clock.currentMeasure, 1);
+        expect(clock.isDownbeat, isTrue);
+      },
+    );
 
     test('setBpm clamps values within [20, 300] BPM range', () {
       clock.setBpm(10.0);
@@ -119,20 +128,23 @@ void main() {
       expect(clock.bpm, 140.0);
     });
 
-    test('startTransport, pauseTransport and stopTransport transition states', () {
-      clock.startTransport();
-      expect(clock.status, StudioTransportStatus.playing);
-      expect(clock.isPlaying, isTrue);
+    test(
+      'startTransport, pauseTransport and stopTransport transition states',
+      () {
+        clock.startTransport();
+        expect(clock.status, StudioTransportStatus.playing);
+        expect(clock.isPlaying, isTrue);
 
-      clock.pauseTransport();
-      expect(clock.status, StudioTransportStatus.paused);
-      expect(clock.isPaused, isTrue);
+        clock.pauseTransport();
+        expect(clock.status, StudioTransportStatus.paused);
+        expect(clock.isPaused, isTrue);
 
-      clock.stopTransport();
-      expect(clock.status, StudioTransportStatus.stopped);
-      expect(clock.isStopped, isTrue);
-      expect(clock.currentBeat, 1);
-    });
+        clock.stopTransport();
+        expect(clock.status, StudioTransportStatus.stopped);
+        expect(clock.isStopped, isTrue);
+        expect(clock.currentBeat, 1);
+      },
+    );
 
     test('registerTap calculates weighted average tempo accurately', () {
       // Registrar 3 taps con delta de 500 ms (120 BPM)
@@ -145,23 +157,26 @@ void main() {
   });
 
   group('AudioDeviceMatrixEntity & StudioAudioDeviceMatrixService Tests', () {
-    test('AudioDeviceMatrixEntity calculates buffer latency and decibel gain', () {
-      final matrix = AudioDeviceMatrixEntity.defaultConfiguration();
+    test(
+      'AudioDeviceMatrixEntity calculates buffer latency and decibel gain',
+      () {
+        final matrix = AudioDeviceMatrixEntity.defaultConfiguration();
 
-      // Latencia para buffer de 512 a 44100 Hz = ~11.6 ms
-      expect(matrix.estimatedBufferLatencyMs, closeTo(11.609, 0.01));
+        // Latencia para buffer de 512 a 44100 Hz = ~11.6 ms
+        expect(matrix.estimatedBufferLatencyMs, closeTo(11.609, 0.01));
 
-      // Ganancia 1.0 = 0 dB
-      expect(matrix.masterGainDb, closeTo(0.0, 0.01));
+        // Ganancia 1.0 = 0 dB
+        expect(matrix.masterGainDb, closeTo(0.0, 0.01));
 
-      // DIM reduce ganancia en factor 0.1 (-20 dB)
-      final dimmed = matrix.copyWith(isDimmed: true);
-      expect(dimmed.effectiveMasterGain, closeTo(0.1, 0.001));
+        // DIM reduce ganancia en factor 0.1 (-20 dB)
+        final dimmed = matrix.copyWith(isDimmed: true);
+        expect(dimmed.effectiveMasterGain, closeTo(0.1, 0.001));
 
-      // MUTE anula la ganancia efectiva
-      final muted = matrix.copyWith(isMuted: true);
-      expect(muted.effectiveMasterGain, 0.0);
-    });
+        // MUTE anula la ganancia efectiva
+        final muted = matrix.copyWith(isMuted: true);
+        expect(muted.effectiveMasterGain, 0.0);
+      },
+    );
 
     test('AudioDeviceMatrixEntity serialization roundtrip preserves state', () {
       final original = AudioDeviceMatrixEntity.defaultConfiguration().copyWith(
@@ -178,42 +193,57 @@ void main() {
       expect(restored.isMono, isTrue);
     });
 
-    test('StudioAudioDeviceMatrixService manages device selection and studio controls', () async {
-      final outEngine = MemoryStudioAudioEngine();
-      final inEngine = MemoryStudioAudioInputEngine();
+    test(
+      'StudioAudioDeviceMatrixService manages device selection and studio controls',
+      () async {
+        final outEngine = MemoryStudioAudioEngine();
+        final inEngine = MemoryStudioAudioInputEngine();
 
-      final service = StudioAudioDeviceMatrixService(
-        outputEngine: outEngine,
-        inputEngine: inEngine,
-      );
+        final service = StudioAudioDeviceMatrixService(
+          outputEngine: outEngine,
+          inputEngine: inEngine,
+        );
 
-      // Verificar que se listan y seleccionan dispositivos
-      await service.selectInputDevice('mic_usb');
-      expect(service.matrix.activeInputDevice.id, 'mic_usb');
+        // Verificar que se listan y seleccionan dispositivos validos y se rechazan inexistentes
+        await service.selectInputDevice('mock_scarlett_usb');
+        expect(service.matrix.activeInputDevice.id, 'mock_scarlett_usb');
 
-      await service.selectOutputDevice('external_dac_usb');
-      expect(service.matrix.activeOutputDevice.id, 'external_dac_usb');
+        await expectLater(
+          service.selectInputDevice('nonexistent_mic_usb'),
+          throwsArgumentError,
+        );
+        expect(service.matrix.activeInputDevice.id, 'mock_scarlett_usb');
 
-      // Modificadores de ganancia
-      service.setMasterGain(0.75);
-      expect(service.matrix.masterGain, 0.75);
+        await service.selectOutputDevice('external_dac_usb');
+        expect(service.matrix.activeOutputDevice.id, 'external_dac_usb');
 
-      service.toggleMute();
-      expect(service.matrix.isMuted, isTrue);
+        await expectLater(
+          service.selectOutputDevice('nonexistent_dac'),
+          throwsArgumentError,
+        );
+        expect(service.matrix.activeOutputDevice.id, 'external_dac_usb');
 
-      service.toggleDim();
-      expect(service.matrix.isDimmed, isTrue);
+        // Modificadores de ganancia
+        service.setMasterGain(0.75);
+        expect(service.matrix.masterGain, 0.75);
 
-      service.toggleMono();
-      expect(service.matrix.isMono, isTrue);
+        service.toggleMute();
+        expect(service.matrix.isMuted, isTrue);
 
-      service.setBufferSize(256);
-      expect(service.matrix.bufferSize, 256);
+        service.toggleDim();
+        expect(service.matrix.isDimmed, isTrue);
 
-      service.setChannelRouting('dj_deck_b', 'cue');
-      expect(service.matrix.channelRoutings['dj_deck_b'], 'cue');
+        service.toggleMono();
+        expect(service.matrix.isMono, isTrue);
 
-      service.dispose();
-    });
+        service.setBufferSize(256);
+        expect(service.matrix.bufferSize, 256);
+
+        service.setChannelRouting('dj_deck_b', 'cue');
+        expect(service.matrix.channelRoutings['dj_deck_b'], 'cue');
+
+        service.dispose();
+      },
+    );
   });
 }
