@@ -1290,9 +1290,11 @@ TUNNER_FX_EXPORT void tunner_fft_convolver_set_bypass(
 }
 
 static void _fx_convolver_step_block(TunnerFftConvolver* c) {
+    if (c == NULL) return;
     uint32_t b = c->partition_size;
     uint32_t fft_n = c->fft_size;
     uint32_t num_p = c->num_partitions;
+    if (b == 0u || fft_n == 0u || num_p == 0u) return;
 
     memset(c->work_re, 0, fft_n * sizeof(float));
     memset(c->work_im, 0, fft_n * sizeof(float));

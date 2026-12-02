@@ -645,13 +645,27 @@ static void _tunner_pull_track_source(
             break;
         }
         case TUNNER_SOURCE_METRONOME: {
-            memcpy(out_l, engine->sequencer.metronome_buf_l, frames * sizeof(float));
-            memcpy(out_r, engine->sequencer.metronome_buf_r, frames * sizeof(float));
+            uint32_t safe_frames = frames <= TUNNER_SEQ_MAX_BLOCK_FRAMES
+                ? frames
+                : TUNNER_SEQ_MAX_BLOCK_FRAMES;
+            memcpy(out_l, engine->sequencer.metronome_buf_l, safe_frames * sizeof(float));
+            memcpy(out_r, engine->sequencer.metronome_buf_r, safe_frames * sizeof(float));
+            if (safe_frames < frames) {
+                memset(out_l + safe_frames, 0, (frames - safe_frames) * sizeof(float));
+                memset(out_r + safe_frames, 0, (frames - safe_frames) * sizeof(float));
+            }
             break;
         }
         case TUNNER_SOURCE_SEQUENCER: {
-            memcpy(out_l, engine->sequencer.score_buf_l, frames * sizeof(float));
-            memcpy(out_r, engine->sequencer.score_buf_r, frames * sizeof(float));
+            uint32_t safe_frames = frames <= TUNNER_SEQ_MAX_BLOCK_FRAMES
+                ? frames
+                : TUNNER_SEQ_MAX_BLOCK_FRAMES;
+            memcpy(out_l, engine->sequencer.score_buf_l, safe_frames * sizeof(float));
+            memcpy(out_r, engine->sequencer.score_buf_r, safe_frames * sizeof(float));
+            if (safe_frames < frames) {
+                memset(out_l + safe_frames, 0, (frames - safe_frames) * sizeof(float));
+                memset(out_r + safe_frames, 0, (frames - safe_frames) * sizeof(float));
+            }
             break;
         }
         case TUNNER_SOURCE_DECK_BUFFER: {
