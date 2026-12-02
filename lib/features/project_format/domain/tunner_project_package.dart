@@ -6,8 +6,13 @@ import 'tunner_tool_preset.dart';
 /// Paquete completo e inmutable que representa un Proyecto de Tunner Studio (.tunner).
 @immutable
 class TunnerProjectPackage {
+  static const int currentSchemaVersion = 2;
+
   /// Versión del formato de proyecto de Tunner.
   final int formatVersion;
+
+  /// Versión de esquema de datos del proyecto (1 = legacy 1/16, 2 = PPQ 960).
+  final int schemaVersion;
 
   /// ID único del proyecto.
   final String projectId;
@@ -47,6 +52,7 @@ class TunnerProjectPackage {
 
   const TunnerProjectPackage({
     this.formatVersion = 1,
+    this.schemaVersion = 1,
     required this.projectId,
     required this.projectName,
     this.author = 'Tunner Artist',
@@ -62,6 +68,7 @@ class TunnerProjectPackage {
   });
 
   TunnerProjectPackage copyWith({
+    int? schemaVersion,
     String? projectName,
     String? author,
     double? masterBpm,
@@ -75,6 +82,7 @@ class TunnerProjectPackage {
   }) {
     return TunnerProjectPackage(
       formatVersion: formatVersion,
+      schemaVersion: schemaVersion ?? this.schemaVersion,
       projectId: projectId,
       projectName: projectName ?? this.projectName,
       author: author ?? this.author,
@@ -92,6 +100,7 @@ class TunnerProjectPackage {
 
   Map<String, dynamic> toJson() => {
     'formatVersion': formatVersion,
+    'schemaVersion': schemaVersion,
     'projectId': projectId,
     'projectName': projectName,
     'author': author,
@@ -109,10 +118,12 @@ class TunnerProjectPackage {
   factory TunnerProjectPackage.fromJson(Map<String, dynamic> json) {
     final rawTools = json['tools'] as List<dynamic>? ?? [];
     final rawConns = json['patchConnections'] as List<dynamic>? ?? [];
-    final rawSongs = (json['songPackages'] ?? json['scores']) as List<dynamic>? ?? [];
+    final rawSongs =
+        (json['songPackages'] ?? json['scores']) as List<dynamic>? ?? [];
 
     return TunnerProjectPackage(
       formatVersion: json['formatVersion'] as int? ?? 1,
+      schemaVersion: (json['schemaVersion'] as num?)?.toInt() ?? 1,
       projectId: json['projectId'] as String,
       projectName: json['projectName'] as String,
       author: json['author'] as String? ?? 'Tunner Artist',
@@ -120,8 +131,15 @@ class TunnerProjectPackage {
       referenceA4Hz: (json['referenceA4Hz'] as num?)?.toDouble() ?? 440.0,
       musicalKey: json['musicalKey'] as String? ?? 'C Major',
       notes: json['notes'] as String? ?? '',
-      tools: rawTools.map((t) => TunnerToolPreset.fromJson(t as Map<String, dynamic>)).toList(),
-      patchConnections: rawConns.map((c) => PatchbayRoutingConnection.fromJson(c as Map<String, dynamic>)).toList(),
+      tools: rawTools
+          .map((t) => TunnerToolPreset.fromJson(t as Map<String, dynamic>))
+          .toList(),
+      patchConnections: rawConns
+          .map(
+            (c) =>
+                PatchbayRoutingConnection.fromJson(c as Map<String, dynamic>),
+          )
+          .toList(),
       songPackages: rawSongs
           .whereType<Map<String, dynamic>>()
           .map((s) => SongPackage.fromMap(s))

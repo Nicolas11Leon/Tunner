@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
+import '../../../core/domain/theory/theory.dart';
 
 /// Harmonic compatibility classification on the Camelot Wheel.
 enum CamelotCompatibility {
@@ -411,7 +412,7 @@ class DjHarmonicCamelotEngine {
       for (final startOffset in windowOffsets) {
         for (int octave = 2; octave <= 4; octave++) {
           final midiNote = (octave + 1) * 12 + pitchClass;
-          final freq = 440.0 * math.pow(2.0, (midiNote - 69) / 12.0);
+          final freq = PitchConverter.midiToFrequency(midiNote);
           classEnergy += _goertzelMagnitudeSquared(
             samples,
             startOffset,

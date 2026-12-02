@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import '../../../core/domain/theory/theory.dart';
 import 'universal_instrument_definition.dart';
 import 'per_note_detuning_profile.dart';
 import '../../tuner/domain/temperament_engine.dart';
@@ -37,7 +38,20 @@ class InstrumentCustomizationProfile {
       name: 'Temperamento Igual (12-EDO)',
       historicalEra: 'Contemporáneo',
       description: '12 semitonos iguales.',
-      centsOffsets: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+      centsOffsets: [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+      ],
     ),
     this.detuningProfile = PerNoteDetuningProfile.standard,
     this.attackMultiplier = 1.0,
@@ -48,7 +62,9 @@ class InstrumentCustomizationProfile {
        assert(attackMultiplier >= 0.1 && attackMultiplier <= 5.0);
 
   /// Crea un perfil por defecto basado en un instrumento universal.
-  factory InstrumentCustomizationProfile.defaultFor(UniversalInstrumentDefinition instrument) {
+  factory InstrumentCustomizationProfile.defaultFor(
+    UniversalInstrumentDefinition instrument,
+  ) {
     return InstrumentCustomizationProfile(
       instrument: instrument,
       referencePitchA4: 440.0,
@@ -64,17 +80,24 @@ class InstrumentCustomizationProfile {
   double calculateFrequencyForMidiNote(int midiNote, {int? stringIndex}) {
     // 1. Tono de concierto en temperamento igual (La4 = MIDI 69)
     final transposedNote = midiNote + instrument.transpositionSemitones;
-    final baseFreq12Edo = referencePitchA4 * math.pow(2.0, (transposedNote - 69) / 12.0);
+    final baseFreq12Edo = PitchConverter.midiToFrequency(
+      transposedNote,
+      a4: referencePitchA4,
+    );
 
     // 2. Desviación del temperamento musical (Do = 0, La = 9, etc.)
     final chromaticClass = transposedNote % 12;
-    final temperamentOffsetCents = (temperament.centsOffsets.length > chromaticClass)
+    final temperamentOffsetCents =
+        (temperament.centsOffsets.length > chromaticClass)
         ? temperament.centsOffsets[chromaticClass]
         : 0.0;
 
     // 3. Desviación por micro-afinación personalizada de tecla o cuerda
-    final customDetuneCents = detuningProfile.getCentsOffsetForNote(midiNote) +
-        (stringIndex != null ? detuningProfile.getCentsOffsetForString(stringIndex) : 0.0);
+    final customDetuneCents =
+        detuningProfile.getCentsOffsetForNote(midiNote) +
+        (stringIndex != null
+            ? detuningProfile.getCentsOffsetForString(stringIndex)
+            : 0.0);
 
     final totalCents = temperamentOffsetCents + customDetuneCents;
 

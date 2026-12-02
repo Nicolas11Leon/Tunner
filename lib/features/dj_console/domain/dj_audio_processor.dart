@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
+import '../../../core/domain/theory/theory.dart';
 import '../../song_library/domain/song_package_entity.dart';
 import '../../universal_importer/domain/canonical_midi_exporter.dart';
 import 'dj_stem_isolation_entity.dart';
@@ -65,8 +66,8 @@ class DjAudioProcessor {
   final StatefulDelayLine _delayLineB;
 
   DjAudioProcessor({this.sampleRate = 44100})
-      : _delayLineA = StatefulDelayLine(maxDelaySamples: sampleRate * 2),
-        _delayLineB = StatefulDelayLine(maxDelaySamples: sampleRate * 2);
+    : _delayLineA = StatefulDelayLine(maxDelaySamples: sampleRate * 2),
+      _delayLineB = StatefulDelayLine(maxDelaySamples: sampleRate * 2);
 
   StatefulDelayLine get delayLineA => _delayLineA;
   StatefulDelayLine get delayLineB => _delayLineB;
@@ -236,7 +237,8 @@ class DjAudioProcessor {
       final midSample = x - lowSample - highSample;
 
       // Recombine with 3-band gain weighting
-      output[i] = (lowSample * eqLow) + (midSample * eqMid) + (highSample * eqHigh);
+      output[i] =
+          (lowSample * eqLow) + (midSample * eqMid) + (highSample * eqHigh);
     }
 
     return output;
@@ -257,7 +259,10 @@ class DjAudioProcessor {
 
     if (clampedPos < 0.0) {
       // Low-pass mode
-      final cutoff = (20000.0 * math.pow(10.0, 2.52 * clampedPos)).clamp(60.0, 20000.0);
+      final cutoff = (20000.0 * math.pow(10.0, 2.52 * clampedPos)).clamp(
+        60.0,
+        20000.0,
+      );
       final dt = 1.0 / sampleRate;
       final rc = 1.0 / (2.0 * math.pi * cutoff);
       final alpha = (dt / (rc + dt)).clamp(0.001, 1.0);
@@ -269,7 +274,10 @@ class DjAudioProcessor {
       }
     } else {
       // High-pass mode
-      final cutoff = (20.0 * math.pow(10.0, 2.78 * clampedPos)).clamp(20.0, 12000.0);
+      final cutoff = (20.0 * math.pow(10.0, 2.78 * clampedPos)).clamp(
+        20.0,
+        12000.0,
+      );
       final dt = 1.0 / sampleRate;
       final rc = 1.0 / (2.0 * math.pi * cutoff);
       final alpha = (rc / (rc + dt)).clamp(0.001, 1.0);
@@ -328,8 +336,14 @@ class DjAudioProcessor {
   }) {
     final numSamples = (sampleRate * (durationMs / 1000.0)).round();
     final buffer = Float32List(numSamples);
-    final beatIntervalSamples = (sampleRate * 60.0 / bpm).round().clamp(100, sampleRate * 10);
-    final sixteenthInterval = (beatIntervalSamples / 4).round().clamp(10, sampleRate);
+    final beatIntervalSamples = (sampleRate * 60.0 / bpm).round().clamp(
+      100,
+      sampleRate * 10,
+    );
+    final sixteenthInterval = (beatIntervalSamples / 4).round().clamp(
+      10,
+      sampleRate,
+    );
 
     final chordOffsets = [1.0, 1.189, 1.498, 1.782]; // Root, m3, 5th, m7
 
@@ -340,30 +354,44 @@ class DjAudioProcessor {
 
       // 1. Kick Drum (Beats 0, 1, 2, 3)
       final kickEnv = math.exp(-beatPos / (sampleRate * 0.08));
-      final kickFreq = frequencyHz + 110.0 * math.exp(-beatPos / (sampleRate * 0.025));
-      final kick = math.sin(2.0 * math.pi * kickFreq * (beatPos / sampleRate)) * kickEnv * 0.55;
+      final kickFreq =
+          frequencyHz + 110.0 * math.exp(-beatPos / (sampleRate * 0.025));
+      final kick =
+          math.sin(2.0 * math.pi * kickFreq * (beatPos / sampleRate)) *
+          kickEnv *
+          0.55;
 
       // 2. Snare / Clap on Beats 1 and 3 (0-indexed)
       double snare = 0.0;
       if (beatIndex == 1 || beatIndex == 3) {
         final snareEnv = math.exp(-beatPos / (sampleRate * 0.12));
-        final noise = (((i * 1103515245 + 12345) & 0x7FFFFFFF) / 0x7FFFFFFF) * 2.0 - 1.0;
-        final snareTone = math.sin(2.0 * math.pi * 210.0 * (beatPos / sampleRate));
+        final noise =
+            (((i * 1103515245 + 12345) & 0x7FFFFFFF) / 0x7FFFFFFF) * 2.0 - 1.0;
+        final snareTone = math.sin(
+          2.0 * math.pi * 210.0 * (beatPos / sampleRate),
+        );
         snare = (noise * 0.6 + snareTone * 0.4) * snareEnv * 0.35;
       }
 
       // 3. Hi-Hat (Every 16th note)
       final sixteenthPos = i % sixteenthInterval;
       final hatEnv = math.exp(-sixteenthPos / (sampleRate * 0.02));
-      final hatNoise = (((i * 1664525 + 1013904223) & 0x7FFFFFFF) / 0x7FFFFFFF) * 2.0 - 1.0;
+      final hatNoise =
+          (((i * 1664525 + 1013904223) & 0x7FFFFFFF) / 0x7FFFFFFF) * 2.0 - 1.0;
       final hihat = hatNoise * hatEnv * 0.18;
 
       // 4. Bassline / Synth Stabs
       final noteIndex = ((i ~/ sixteenthInterval) % 16) ~/ 4;
       final pitchMult = chordOffsets[noteIndex % chordOffsets.length];
       final bassTone = math.sin(2.0 * math.pi * (frequencyHz * pitchMult) * t);
-      final bassEnv = math.exp(-(beatPos % (beatIntervalSamples ~/ 2)) / (sampleRate * 0.18));
-      final bass = (bassTone + 0.3 * math.sin(4.0 * math.pi * frequencyHz * pitchMult * t)) * bassEnv * 0.28;
+      final bassEnv = math.exp(
+        -(beatPos % (beatIntervalSamples ~/ 2)) / (sampleRate * 0.18),
+      );
+      final bass =
+          (bassTone +
+              0.3 * math.sin(4.0 * math.pi * frequencyHz * pitchMult * t)) *
+          bassEnv *
+          0.28;
 
       buffer[i] = (kick + snare + hihat + bass).clamp(-1.0, 1.0);
     }
@@ -385,8 +413,14 @@ class DjAudioProcessor {
     final buffer = Float32List(numSamples);
     final double bpm = song.defaultBpm.toDouble().clamp(40.0, 240.0);
     final double secondsPerBeat = 60.0 / bpm;
-    final int beatIntervalSamples = (sampleRate * secondsPerBeat).round().clamp(100, sampleRate * 10);
-    final int sixteenthInterval = (beatIntervalSamples / 4).round().clamp(10, sampleRate);
+    final int beatIntervalSamples = (sampleRate * secondsPerBeat).round().clamp(
+      100,
+      sampleRate * 10,
+    );
+    final int sixteenthInterval = (beatIntervalSamples / 4).round().clamp(
+      10,
+      sampleRate,
+    );
 
     // 1. Build melody notes sequence from the song score or iconic motifs
     final notes = _extractSongMelodyNotes(song);
@@ -396,7 +430,10 @@ class DjAudioProcessor {
     final double loopBeats = math.max(phraseDurationBeats, 8.0);
 
     final titleLower = song.title.toLowerCase();
-    final isWaltz = song.initialTimeSignature.numerator == 3 || titleLower.contains('elisa') || titleLower.contains('elise');
+    final isWaltz =
+        song.initialTimeSignature.numerator == 3 ||
+        titleLower.contains('elisa') ||
+        titleLower.contains('elise');
 
     for (int i = 0; i < numSamples; i++) {
       final double t = i / sampleRate;
@@ -406,22 +443,28 @@ class DjAudioProcessor {
       // --- MELODY SYNTHESIS (Piano / Lead Harmonics) ---
       double melody = 0.0;
       for (final note in notes) {
-        if (loopBeat >= note.startBeat && loopBeat < (note.startBeat + note.durationBeats)) {
-          final double noteAgeSeconds = (loopBeat - note.startBeat) * secondsPerBeat;
-          final double noteDurationSeconds = note.durationBeats * secondsPerBeat;
-          
+        if (loopBeat >= note.startBeat &&
+            loopBeat < (note.startBeat + note.durationBeats)) {
+          final double noteAgeSeconds =
+              (loopBeat - note.startBeat) * secondsPerBeat;
+          final double noteDurationSeconds =
+              note.durationBeats * secondsPerBeat;
+
           // ADSR envelope: 8ms attack, exponential decay
           final double attackSeconds = 0.008;
           double env = 1.0;
           if (noteAgeSeconds < attackSeconds) {
             env = noteAgeSeconds / attackSeconds;
           } else {
-            env = math.exp(-(noteAgeSeconds - attackSeconds) / (noteDurationSeconds * 0.85));
+            env = math.exp(
+              -(noteAgeSeconds - attackSeconds) / (noteDurationSeconds * 0.85),
+            );
           }
 
           final double f0 = note.frequencyHz;
           // Rich piano/string harmonic series
-          final double wave = 0.65 * math.sin(2.0 * math.pi * f0 * noteAgeSeconds) +
+          final double wave =
+              0.65 * math.sin(2.0 * math.pi * f0 * noteAgeSeconds) +
               0.22 * math.sin(4.0 * math.pi * f0 * noteAgeSeconds) +
               0.09 * math.sin(6.0 * math.pi * f0 * noteAgeSeconds) +
               0.04 * math.sin(8.0 * math.pi * f0 * noteAgeSeconds);
@@ -432,8 +475,11 @@ class DjAudioProcessor {
 
       // --- HARMONIC BASS & ACCOMPANIMENT ---
       final (bassFreq, chordFreqs) = _getHarmonyAtBeat(song, loopBeat);
-      final double bassEnv = math.exp(-((i % beatIntervalSamples) / (sampleRate * 0.35)));
-      final double bass = (math.sin(2.0 * math.pi * bassFreq * t) +
+      final double bassEnv = math.exp(
+        -((i % beatIntervalSamples) / (sampleRate * 0.35)),
+      );
+      final double bass =
+          (math.sin(2.0 * math.pi * bassFreq * t) +
               0.25 * math.sin(4.0 * math.pi * bassFreq * t)) *
           bassEnv *
           0.26;
@@ -442,7 +488,8 @@ class DjAudioProcessor {
       for (final f in chordFreqs) {
         chords += math.sin(2.0 * math.pi * f * t);
       }
-      chords = (chords / (chordFreqs.isNotEmpty ? chordFreqs.length : 1)) * 0.12;
+      chords =
+          (chords / (chordFreqs.isNotEmpty ? chordFreqs.length : 1)) * 0.12;
 
       // --- SYNCHRONIZED DJ CLUB GROOVE (Drums & Transients) ---
       final int beatPos = i % beatIntervalSamples;
@@ -452,15 +499,22 @@ class DjAudioProcessor {
       double kick = 0.0;
       if (beatIdx == 0 || (!isWaltz && beatIdx == 2)) {
         final kickEnv = math.exp(-beatPos / (sampleRate * 0.065));
-        final kickFreq = (deckId == 'A' ? 55.0 : 65.4) + 120.0 * math.exp(-beatPos / (sampleRate * 0.02));
-        kick = math.sin(2.0 * math.pi * kickFreq * (beatPos / sampleRate)) * kickEnv * 0.45;
+        final kickFreq =
+            (deckId == 'A' ? 55.0 : 65.4) +
+            120.0 * math.exp(-beatPos / (sampleRate * 0.02));
+        kick =
+            math.sin(2.0 * math.pi * kickFreq * (beatPos / sampleRate)) *
+            kickEnv *
+            0.45;
       }
 
       // Snare: on beat 1 & 3 (4/4) or beat 1 & 2 (3/4)
       double snare = 0.0;
-      if ((!isWaltz && (beatIdx == 1 || beatIdx == 3)) || (isWaltz && (beatIdx == 1 || beatIdx == 2))) {
+      if ((!isWaltz && (beatIdx == 1 || beatIdx == 3)) ||
+          (isWaltz && (beatIdx == 1 || beatIdx == 2))) {
         final snareEnv = math.exp(-beatPos / (sampleRate * 0.10));
-        final noise = (((i * 1103515245 + 12345) & 0x7FFFFFFF) / 0x7FFFFFFF) * 2.0 - 1.0;
+        final noise =
+            (((i * 1103515245 + 12345) & 0x7FFFFFFF) / 0x7FFFFFFF) * 2.0 - 1.0;
         final tone = math.sin(2.0 * math.pi * 200.0 * (beatPos / sampleRate));
         snare = (noise * 0.65 + tone * 0.35) * snareEnv * 0.22;
       }
@@ -468,7 +522,8 @@ class DjAudioProcessor {
       // Hi-hats: on 16th notes
       final int sixteenthPos = i % sixteenthInterval;
       final hatEnv = math.exp(-sixteenthPos / (sampleRate * 0.018));
-      final hatNoise = (((i * 1664525 + 1013904223) & 0x7FFFFFFF) / 0x7FFFFFFF) * 2.0 - 1.0;
+      final hatNoise =
+          (((i * 1664525 + 1013904223) & 0x7FFFFFFF) / 0x7FFFFFFF) * 2.0 - 1.0;
       final hihat = hatNoise * hatEnv * 0.14;
 
       // Soft-limited composite signal
@@ -490,8 +545,14 @@ class DjAudioProcessor {
     final buffer = Float32List(numSamples);
     final double safeBpm = bpm.clamp(40.0, 240.0);
     final double secondsPerBeat = 60.0 / safeBpm;
-    final int beatIntervalSamples = (sampleRate * secondsPerBeat).round().clamp(100, sampleRate * 10);
-    final int sixteenthInterval = (beatIntervalSamples / 4).round().clamp(10, sampleRate);
+    final int beatIntervalSamples = (sampleRate * secondsPerBeat).round().clamp(
+      100,
+      sampleRate * 10,
+    );
+    final int sixteenthInterval = (beatIntervalSamples / 4).round().clamp(
+      10,
+      sampleRate,
+    );
 
     // 1. MIDNIGHT CYBER SYNTHWAVE (Am, 128 BPM)
     if (titleLower.contains('cyber') || titleLower.contains('synthwave')) {
@@ -504,29 +565,45 @@ class DjAudioProcessor {
 
         // Kick
         final kickEnv = math.exp(-beatPos / (sampleRate * 0.07));
-        final kick = math.sin(2.0 * math.pi * (55.0 + 130.0 * math.exp(-beatPos / (sampleRate * 0.02))) * (beatPos / sampleRate)) * kickEnv * 0.60;
+        final kick =
+            math.sin(
+              2.0 *
+                  math.pi *
+                  (55.0 + 130.0 * math.exp(-beatPos / (sampleRate * 0.02))) *
+                  (beatPos / sampleRate),
+            ) *
+            kickEnv *
+            0.60;
 
         // Snare on 2 and 4
         double snare = 0.0;
         if (beatIdx == 1 || beatIdx == 3) {
           final snareEnv = math.exp(-beatPos / (sampleRate * 0.14));
-          final noise = (((i * 1103515245 + 12345) & 0x7FFFFFFF) / 0x7FFFFFFF) * 2.0 - 1.0;
+          final noise =
+              (((i * 1103515245 + 12345) & 0x7FFFFFFF) / 0x7FFFFFFF) * 2.0 -
+              1.0;
           snare = noise * snareEnv * 0.38;
         }
 
         // Arpeggiator Lead
         final int arpStep = (i ~/ sixteenthInterval) % arpMidi.length;
-        final double fArp = 440.0 * math.pow(2.0, (arpMidi[arpStep] - 69) / 12.0);
+        final double fArp = PitchConverter.midiToFrequency(arpMidi[arpStep]);
         final int stepPos = i % sixteenthInterval;
         final double arpEnv = math.exp(-stepPos / (sampleRate * 0.08));
-        final double sawArp = (2.0 * ((t * fArp) - (t * fArp).floor()) - 1.0) * arpEnv * 0.28;
+        final double sawArp =
+            (2.0 * ((t * fArp) - (t * fArp).floor()) - 1.0) * arpEnv * 0.28;
 
         // Rolling 16th bassline (A1 55Hz)
-        final double bass = math.sin(2.0 * math.pi * 55.0 * t) * math.exp(-stepPos / (sampleRate * 0.06)) * 0.32;
+        final double bass =
+            math.sin(2.0 * math.pi * 55.0 * t) *
+            math.exp(-stepPos / (sampleRate * 0.06)) *
+            0.32;
 
         // Hi-Hat
         final hatEnv = math.exp(-stepPos / (sampleRate * 0.015));
-        final hatNoise = (((i * 1664525 + 1013904223) & 0x7FFFFFFF) / 0x7FFFFFFF) * 2.0 - 1.0;
+        final hatNoise =
+            (((i * 1664525 + 1013904223) & 0x7FFFFFFF) / 0x7FFFFFFF) * 2.0 -
+            1.0;
         final hihat = hatNoise * hatEnv * 0.15;
 
         buffer[i] = _softLimit(kick + snare + sawArp + bass + hihat);
@@ -545,20 +622,33 @@ class DjAudioProcessor {
 
         // 4x4 Round House Kick
         final kickEnv = math.exp(-beatPos / (sampleRate * 0.06));
-        final kick = math.sin(2.0 * math.pi * (50.0 + 90.0 * math.exp(-beatPos / (sampleRate * 0.025))) * (beatPos / sampleRate)) * kickEnv * 0.65;
+        final kick =
+            math.sin(
+              2.0 *
+                  math.pi *
+                  (50.0 + 90.0 * math.exp(-beatPos / (sampleRate * 0.025))) *
+                  (beatPos / sampleRate),
+            ) *
+            kickEnv *
+            0.65;
 
         // 909 Open Hat on the offbeat (8th note)
         double openHat = 0.0;
         if (sixteenthStep % 4 == 2) {
           final hatPos = i % (beatIntervalSamples ~/ 2);
           final hatEnv = math.exp(-hatPos / (sampleRate * 0.08));
-          final noise = (((i * 1664525 + 1013904223) & 0x7FFFFFFF) / 0x7FFFFFFF) * 2.0 - 1.0;
+          final noise =
+              (((i * 1664525 + 1013904223) & 0x7FFFFFFF) / 0x7FFFFFFF) * 2.0 -
+              1.0;
           openHat = noise * hatEnv * 0.22;
         }
 
         // House chord stabs on beats 1.5 and 3.5
         double chords = 0.0;
-        if (sixteenthStep == 2 || sixteenthStep == 6 || sixteenthStep == 10 || sixteenthStep == 14) {
+        if (sixteenthStep == 2 ||
+            sixteenthStep == 6 ||
+            sixteenthStep == 10 ||
+            sixteenthStep == 14) {
           final stepPos = i % (beatIntervalSamples ~/ 2);
           final chordEnv = math.exp(-stepPos / (sampleRate * 0.15));
           for (final f in chordFreqs) {
@@ -569,8 +659,11 @@ class DjAudioProcessor {
 
         // Bouncy sub-bass in E (E2 82.4Hz, G2 98Hz)
         final double bassFreq = (sixteenthStep < 8) ? 82.41 : 98.00;
-        final double bassEnv = math.exp(-(beatPos % (beatIntervalSamples ~/ 2)) / (sampleRate * 0.12));
-        final double bass = math.sin(2.0 * math.pi * bassFreq * t) * bassEnv * 0.35;
+        final double bassEnv = math.exp(
+          -(beatPos % (beatIntervalSamples ~/ 2)) / (sampleRate * 0.12),
+        );
+        final double bass =
+            math.sin(2.0 * math.pi * bassFreq * t) * bassEnv * 0.35;
 
         buffer[i] = _softLimit(kick + openHat + chords + bass);
       }
@@ -589,29 +682,54 @@ class DjAudioProcessor {
 
         // Punchy acoustic kick
         final kickEnv = math.exp(-beatPos / (sampleRate * 0.05));
-        final kick = math.sin(2.0 * math.pi * (65.0 + 100.0 * math.exp(-beatPos / (sampleRate * 0.015))) * (beatPos / sampleRate)) * kickEnv * 0.55;
+        final kick =
+            math.sin(
+              2.0 *
+                  math.pi *
+                  (65.0 + 100.0 * math.exp(-beatPos / (sampleRate * 0.015))) *
+                  (beatPos / sampleRate),
+            ) *
+            kickEnv *
+            0.55;
 
         // Snappy snare on 2 and 4
         double snare = 0.0;
         if (beatIdx == 1 || beatIdx == 3) {
           final snareEnv = math.exp(-beatPos / (sampleRate * 0.09));
-          final noise = (((i * 1103515245 + 12345) & 0x7FFFFFFF) / 0x7FFFFFFF) * 2.0 - 1.0;
-          snare = (noise * 0.7 + math.sin(2.0 * math.pi * 220.0 * (beatPos / sampleRate)) * 0.3) * snareEnv * 0.40;
+          final noise =
+              (((i * 1103515245 + 12345) & 0x7FFFFFFF) / 0x7FFFFFFF) * 2.0 -
+              1.0;
+          snare =
+              (noise * 0.7 +
+                  math.sin(2.0 * math.pi * 220.0 * (beatPos / sampleRate)) *
+                      0.3) *
+              snareEnv *
+              0.40;
         }
 
         // Funky slap bass
         final int bIdx = bassMidi[(sixteenthStep ~/ 4) % bassMidi.length];
-        final double fBass = 440.0 * math.pow(2.0, (bIdx - 69) / 12.0);
+        final double fBass = PitchConverter.midiToFrequency(bIdx);
         final int stepPos = i % sixteenthInterval;
         final double slapEnv = math.exp(-stepPos / (sampleRate * 0.10));
-        final double bass = (math.sin(2.0 * math.pi * fBass * t) + 0.4 * math.sin(4.0 * math.pi * fBass * t)) * slapEnv * 0.34;
+        final double bass =
+            (math.sin(2.0 * math.pi * fBass * t) +
+                0.4 * math.sin(4.0 * math.pi * fBass * t)) *
+            slapEnv *
+            0.34;
 
         // Brass stab on beat 3.5
         double brass = 0.0;
         if (sixteenthStep == 10) {
           final stabPos = i % sixteenthInterval;
           final stabEnv = math.exp(-stabPos / (sampleRate * 0.12));
-          brass = (math.sin(2.0 * math.pi * 293.66 * t) + math.sin(2.0 * math.pi * 349.23 * t) + math.sin(2.0 * math.pi * 440.0 * t)) * 0.33 * stabEnv * 0.30;
+          brass =
+              (math.sin(2.0 * math.pi * 293.66 * t) +
+                  math.sin(2.0 * math.pi * 349.23 * t) +
+                  math.sin(2.0 * math.pi * 440.0 * t)) *
+              0.33 *
+              stabEnv *
+              0.30;
         }
 
         buffer[i] = _softLimit(kick + snare + bass + brass);
@@ -630,11 +748,23 @@ class DjAudioProcessor {
 
         // Organic low drum
         final kickEnv = math.exp(-beatPos / (sampleRate * 0.09));
-        final kick = math.sin(2.0 * math.pi * (52.0 + 80.0 * math.exp(-beatPos / (sampleRate * 0.03))) * (beatPos / sampleRate)) * kickEnv * 0.55;
+        final kick =
+            math.sin(
+              2.0 *
+                  math.pi *
+                  (52.0 + 80.0 * math.exp(-beatPos / (sampleRate * 0.03))) *
+                  (beatPos / sampleRate),
+            ) *
+            kickEnv *
+            0.55;
 
         // Polyrhythmic conga / woodblock on 3-against-2 steps
         double percuss = 0.0;
-        if (sixteenthStep == 0 || sixteenthStep == 3 || sixteenthStep == 6 || sixteenthStep == 10 || sixteenthStep == 12) {
+        if (sixteenthStep == 0 ||
+            sixteenthStep == 3 ||
+            sixteenthStep == 6 ||
+            sixteenthStep == 10 ||
+            sixteenthStep == 12) {
           final pPos = i % (sixteenthInterval * 2);
           final pEnv = math.exp(-pPos / (sampleRate * 0.04));
           final wood = math.sin(2.0 * math.pi * 580.0 * (pPos / sampleRate));
@@ -643,13 +773,20 @@ class DjAudioProcessor {
 
         // Kalimba melody
         final int kNote = kalimbaMidi[sixteenthStep % kalimbaMidi.length];
-        final double fKal = 440.0 * math.pow(2.0, (kNote - 69) / 12.0);
+        final double fKal = PitchConverter.midiToFrequency(kNote);
         final int kPos = i % sixteenthInterval;
         final double kEnv = math.exp(-kPos / (sampleRate * 0.12));
-        final double kalimba = (math.sin(2.0 * math.pi * fKal * t) + 0.15 * math.sin(6.0 * math.pi * fKal * t)) * kEnv * 0.32;
+        final double kalimba =
+            (math.sin(2.0 * math.pi * fKal * t) +
+                0.15 * math.sin(6.0 * math.pi * fKal * t)) *
+            kEnv *
+            0.32;
 
         // Deep Log Drum Bass (F#1 46.25Hz)
-        final double bass = math.sin(2.0 * math.pi * 46.25 * t) * math.exp(-beatPos / (sampleRate * 0.20)) * 0.32;
+        final double bass =
+            math.sin(2.0 * math.pi * 46.25 * t) *
+            math.exp(-beatPos / (sampleRate * 0.20)) *
+            0.32;
 
         buffer[i] = _softLimit(kick + percuss + kalimba + bass);
       }
@@ -657,7 +794,9 @@ class DjAudioProcessor {
     }
 
     // 5. LO-FI CHILLHOP & RAIN PIANO (Fm, 85 BPM)
-    if (titleLower.contains('lo-fi') || titleLower.contains('chill') || titleLower.contains('rain')) {
+    if (titleLower.contains('lo-fi') ||
+        titleLower.contains('chill') ||
+        titleLower.contains('rain')) {
       // Warm Rhodes chords in Fm7: F3 (53), Ab3 (56), C4 (60), Eb4 (63)
       final rhodesMidi = [53, 56, 60, 63];
       for (int i = 0; i < numSamples; i++) {
@@ -667,18 +806,36 @@ class DjAudioProcessor {
 
         // Boombap Kick (Beats 0 and 2.5)
         double kick = 0.0;
-        if (beatIdx == 0 || (beatIdx == 2 && beatPos > beatIntervalSamples ~/ 2)) {
-          final kPos = beatIdx == 0 ? beatPos : (beatPos - beatIntervalSamples ~/ 2);
+        if (beatIdx == 0 ||
+            (beatIdx == 2 && beatPos > beatIntervalSamples ~/ 2)) {
+          final kPos = beatIdx == 0
+              ? beatPos
+              : (beatPos - beatIntervalSamples ~/ 2);
           final kickEnv = math.exp(-kPos / (sampleRate * 0.08));
-          kick = math.sin(2.0 * math.pi * (48.0 + 70.0 * math.exp(-kPos / (sampleRate * 0.03))) * (kPos / sampleRate)) * kickEnv * 0.50;
+          kick =
+              math.sin(
+                2.0 *
+                    math.pi *
+                    (48.0 + 70.0 * math.exp(-kPos / (sampleRate * 0.03))) *
+                    (kPos / sampleRate),
+              ) *
+              kickEnv *
+              0.50;
         }
 
         // Rimshot Snare on Beat 2 (0-indexed, so 2nd beat)
         double rim = 0.0;
         if (beatIdx == 1 || beatIdx == 3) {
           final rimEnv = math.exp(-beatPos / (sampleRate * 0.06));
-          final noise = (((i * 1103515245 + 12345) & 0x7FFFFFFF) / 0x7FFFFFFF) * 2.0 - 1.0;
-          rim = (noise * 0.8 + math.sin(2.0 * math.pi * 320.0 * (beatPos / sampleRate)) * 0.2) * rimEnv * 0.32;
+          final noise =
+              (((i * 1103515245 + 12345) & 0x7FFFFFFF) / 0x7FFFFFFF) * 2.0 -
+              1.0;
+          rim =
+              (noise * 0.8 +
+                  math.sin(2.0 * math.pi * 320.0 * (beatPos / sampleRate)) *
+                      0.2) *
+              rimEnv *
+              0.32;
         }
 
         // Rhodes Chord Pad
@@ -686,16 +843,22 @@ class DjAudioProcessor {
         final double chordEnv = math.exp(-chordPos / (sampleRate * 0.80));
         double rhodes = 0.0;
         for (final m in rhodesMidi) {
-          final double f = 440.0 * math.pow(2.0, (m - 69) / 12.0);
-          rhodes += math.sin(2.0 * math.pi * f * t) + 0.2 * math.sin(4.0 * math.pi * f * t);
+          final double f = PitchConverter.midiToFrequency(m);
+          rhodes +=
+              math.sin(2.0 * math.pi * f * t) +
+              0.2 * math.sin(4.0 * math.pi * f * t);
         }
         rhodes = (rhodes / rhodesMidi.length) * chordEnv * 0.30;
 
         // Vinyl Crackle Noise
-        final vinyl = (((i * 1664525 + 1013904223) & 0x7FFFFFFF) / 0x7FFFFFFF) * 0.035;
+        final vinyl =
+            (((i * 1664525 + 1013904223) & 0x7FFFFFFF) / 0x7FFFFFFF) * 0.035;
 
         // Sub Bass (F1 43.65Hz)
-        final double bass = math.sin(2.0 * math.pi * 43.65 * t) * math.exp(-beatPos / (sampleRate * 0.30)) * 0.26;
+        final double bass =
+            math.sin(2.0 * math.pi * 43.65 * t) *
+            math.exp(-beatPos / (sampleRate * 0.30)) *
+            0.26;
 
         buffer[i] = _softLimit(kick + rim + rhodes + vinyl + bass);
       }
@@ -715,7 +878,9 @@ class DjAudioProcessor {
     final titleLower = song.title.toLowerCase();
 
     // 1. BEETHOVEN: PARA ELISA (Iconic Motif)
-    if (song.id == 'beethoven_fur_elise' || titleLower.contains('elisa') || titleLower.contains('elise')) {
+    if (song.id == 'beethoven_fur_elise' ||
+        titleLower.contains('elisa') ||
+        titleLower.contains('elise')) {
       return const [
         // Measure 0
         _SynthesizedNote('Mi5', 0.0, 0.5, 659.25),
@@ -774,7 +939,9 @@ class DjAudioProcessor {
     }
 
     // 3. BEETHOVEN: HIMNO A LA ALEGRÍA
-    if (song.id == 'ode_to_joy' || titleLower.contains('alegría') || titleLower.contains('joy')) {
+    if (song.id == 'ode_to_joy' ||
+        titleLower.contains('alegría') ||
+        titleLower.contains('joy')) {
       return const [
         _SynthesizedNote('Si4', 0.0, 1.0, 493.88),
         _SynthesizedNote('Si4', 1.0, 1.0, 493.88),
@@ -813,15 +980,19 @@ class DjAudioProcessor {
     for (final measure in song.score.measures) {
       final beatsInMeasure = measure.timeSignature.totalTicks / 4.0;
       for (final n in measure.notes) {
-        if (n.noteName.isNotEmpty && n.noteName != '--' && n.noteName.toLowerCase() != 'rest') {
+        if (n.noteName.isNotEmpty &&
+            n.noteName != '--' &&
+            n.noteName.toLowerCase() != 'rest') {
           final midi = CanonicalMidiExporter.noteNameToMidiPitch(n.noteName);
-          final f0 = 440.0 * math.pow(2.0, (midi - 69) / 12.0);
-          result.add(_SynthesizedNote(
-            n.noteName,
-            currentBeat + (n.startTick / 4.0),
-            n.durationTicks / 4.0,
-            f0,
-          ));
+          final f0 = PitchConverter.midiToFrequency(midi);
+          result.add(
+            _SynthesizedNote(
+              n.noteName,
+              currentBeat + (n.startTick / 4.0),
+              n.durationTicks / 4.0,
+              f0,
+            ),
+          );
         }
       }
       currentBeat += beatsInMeasure;
@@ -831,11 +1002,16 @@ class DjAudioProcessor {
   }
 
   /// Calculates harmonic bass note and chord frequencies at a given beat time.
-  (double bassFreq, List<double> chordFreqs) _getHarmonyAtBeat(SongPackage song, double beat) {
+  (double bassFreq, List<double> chordFreqs) _getHarmonyAtBeat(
+    SongPackage song,
+    double beat,
+  ) {
     final titleLower = song.title.toLowerCase();
 
     // Für Elise: Am (beats 0..3) -> E (beats 3..6) -> Am (beats 6..9)
-    if (song.id == 'beethoven_fur_elise' || titleLower.contains('elisa') || titleLower.contains('elise')) {
+    if (song.id == 'beethoven_fur_elise' ||
+        titleLower.contains('elisa') ||
+        titleLower.contains('elise')) {
       final phraseStep = beat % 6.0;
       if (phraseStep < 3.0) {
         // Am (A2 110Hz, C4 261.63Hz, E4 329.63Hz)
@@ -850,19 +1026,29 @@ class DjAudioProcessor {
     if (song.id == 'pachelbel_canon' || titleLower.contains('canon')) {
       final step = (beat ~/ 2.0) % 8;
       switch (step) {
-        case 0: return (73.42, [293.66, 369.99, 440.0]); // D
-        case 1: return (55.00, [220.00, 277.18, 329.63]); // A
-        case 2: return (61.74, [246.94, 293.66, 369.99]); // Bm
-        case 3: return (46.25, [185.00, 220.00, 277.18]); // F#m
-        case 4: return (49.00, [196.00, 246.94, 293.66]); // G
-        case 5: return (73.42, [293.66, 369.99, 440.0]); // D
-        case 6: return (49.00, [196.00, 246.94, 293.66]); // G
-        default: return (55.00, [220.00, 277.18, 329.63]); // A
+        case 0:
+          return (73.42, [293.66, 369.99, 440.0]); // D
+        case 1:
+          return (55.00, [220.00, 277.18, 329.63]); // A
+        case 2:
+          return (61.74, [246.94, 293.66, 369.99]); // Bm
+        case 3:
+          return (46.25, [185.00, 220.00, 277.18]); // F#m
+        case 4:
+          return (49.00, [196.00, 246.94, 293.66]); // G
+        case 5:
+          return (73.42, [293.66, 369.99, 440.0]); // D
+        case 6:
+          return (49.00, [196.00, 246.94, 293.66]); // G
+        default:
+          return (55.00, [220.00, 277.18, 329.63]); // A
       }
     }
 
     // Ode to Joy: D major / A7 (4 beats each)
-    if (song.id == 'ode_to_joy' || titleLower.contains('alegría') || titleLower.contains('joy')) {
+    if (song.id == 'ode_to_joy' ||
+        titleLower.contains('alegría') ||
+        titleLower.contains('joy')) {
       final step = (beat ~/ 4.0) % 4;
       if (step < 3) {
         return (73.42, [293.66, 369.99, 440.0]); // D
@@ -940,9 +1126,11 @@ class DjAudioProcessor {
       // Vocals: sustained central mid-range formants
       final vocalSignal = midBand * (1.0 - transientRatio) * 0.70;
       // Melody: upper harmonic body + remaining sustained mid
-      final melodySignal = (midBand * (1.0 - transientRatio) * 0.30) + (highBand * 0.35);
+      final melodySignal =
+          (midBand * (1.0 - transientRatio) * 0.30) + (highBand * 0.35);
 
-      final reconstructed = (bassBand * gBass) +
+      final reconstructed =
+          (bassBand * gBass) +
           (drumSignal * gDrums) +
           (vocalSignal * gVocals) +
           (melodySignal * gMelody);
@@ -962,8 +1150,12 @@ class DjAudioProcessor {
     final frames = math.max(masterMono.length, cueMono.length);
     final interleaved = Float32List(frames * 2);
     for (int i = 0; i < frames; i++) {
-      interleaved[i * 2] = i < masterMono.length ? _softLimit(masterMono[i]) : 0.0;
-      interleaved[(i * 2) + 1] = i < cueMono.length ? _softLimit(cueMono[i]) : 0.0;
+      interleaved[i * 2] = i < masterMono.length
+          ? _softLimit(masterMono[i])
+          : 0.0;
+      interleaved[(i * 2) + 1] = i < cueMono.length
+          ? _softLimit(cueMono[i])
+          : 0.0;
     }
     return interleaved;
   }
@@ -972,9 +1164,13 @@ class DjAudioProcessor {
     const double threshold = 0.85;
     final double absX = x.abs();
     if (absX <= threshold) return x;
-    final double excess = ((absX - threshold) / (1.0 - threshold)).clamp(0.0, 20.0);
+    final double excess = ((absX - threshold) / (1.0 - threshold)).clamp(
+      0.0,
+      20.0,
+    );
     final double e2x = math.exp(2.0 * excess);
-    final double shaped = threshold + (1.0 - threshold) * ((e2x - 1.0) / (e2x + 1.0));
+    final double shaped =
+        threshold + (1.0 - threshold) * ((e2x - 1.0) / (e2x + 1.0));
     return x.isNegative ? -shaped : shaped;
   }
 }

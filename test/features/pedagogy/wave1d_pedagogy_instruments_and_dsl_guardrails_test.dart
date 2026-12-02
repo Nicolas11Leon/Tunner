@@ -359,7 +359,7 @@ void main() {
             InstrumentProfileEntity.bbTrumpet,
             useScientificNotation: true,
           ),
-          equals('A#3'),
+          equals('Bb3'),
         );
         expect(
           service.getWrittenNote(

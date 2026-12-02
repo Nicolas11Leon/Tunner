@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import '../../../core/concurrency/domain/i_heavy_compute_runner.dart';
+import '../../../core/domain/theory/theory.dart' as theory;
 import '../../../core/logging/domain/i_studio_logger.dart';
 import '../../acoustic_lab/domain/harmonic_series_analyzer.dart';
 import '../../practice_evaluator/domain/note_evaluation_entity.dart';
@@ -154,7 +155,15 @@ class ScoreEditorController {
         noteName.toLowerCase() != 'rest') {
       final freq = NoteEntity.frequencyForNote(noteName, a4Ref: referencePitch);
       if (freq > 20.0) {
-        final ms = (durationTicks * (60000.0 / bpm / 4.0)).round();
+        final tempoMap = theory.TempoMap.constant(
+          (bpm > 0 ? bpm : 120).toDouble(),
+        );
+        final ms = theory
+            .ticksToMs(
+              durationTicks * activePackage.score.tickToPpq960Scale,
+              tempoMap,
+            )
+            .round();
         unawaited(
           _audioSynthesizer.playNoteTone(
             frequency: freq,
@@ -188,7 +197,15 @@ class ScoreEditorController {
     );
 
     if (playAudibleFeedback) {
-      final ms = (durationTicks * (60000.0 / bpm / 4.0)).round();
+      final tempoMap = theory.TempoMap.constant(
+        (bpm > 0 ? bpm : 120).toDouble(),
+      );
+      final ms = theory
+          .ticksToMs(
+            durationTicks * activePackage.score.tickToPpq960Scale,
+            tempoMap,
+          )
+          .round();
       for (final noteName in noteNames) {
         if (noteName.isEmpty ||
             noteName == '--' ||

@@ -1,6 +1,7 @@
 import '../../sheet_music/domain/score_tree.dart';
 import '../../song_library/domain/song_package_entity.dart';
 import '../../universal_importer/domain/canonical_pitch_notation_codec.dart';
+import '../../../core/domain/theory/theory.dart' hide TimeSignature;
 import 'i_exercise_generator.dart';
 
 /// Tipo de estudio técnico o patrón interválico a generar.
@@ -37,16 +38,19 @@ enum ExerciseRhythm {
 class AlgorithmicExerciseGenerator implements IExerciseGenerator {
   const AlgorithmicExerciseGenerator();
 
-  /// Genera un paquete de estudio pedagógico [SongPackage] en función de la tónica, tipo y rítmica.
+  /// Genera un paquete de estudio pedagógico [SongPackage] en función de la tónica, tipo, rítmica y compás.
   @override
   SongPackage generate({
-    required String rootNote, // e.g., "Do4", "Re4", "Mi4", "Fa4", "Sol4", "La4", "Si4"
+    required String
+    rootNote, // e.g., "Do4", "Re4", "Mi4", "Fa4", "Sol4", "La4", "Si4"
     required ExerciseType type,
     ExerciseRhythm rhythm = ExerciseRhythm.quarter,
     int bpm = 80,
+    TimeSignature timeSignature = TimeSignature.commonTime44,
   }) {
-    final semitonesPattern = _getSemitonePattern(type);
-    final effectiveRhythm = type == ExerciseType.longTones ? ExerciseRhythm.whole : rhythm;
+    final effectiveRhythm = type == ExerciseType.longTones
+        ? ExerciseRhythm.whole
+        : rhythm;
     final durationTicks = effectiveRhythm.ticks;
 
     final parsedRoot = CanonicalPitchNotationCodec.parseOrDefault(
@@ -54,68 +58,96 @@ class AlgorithmicExerciseGenerator implements IExerciseGenerator {
       fallbackStep: 'C',
       fallbackOctave: 4,
     );
-    final preferFlats = _shouldPreferFlats(parsedRoot, type);
 
-    // Generar nombres de notas a partir del patron intervalico con ortografia enarmonica coherente
-    final generatedNoteNames = <String>[];
-    for (final delta in semitonesPattern) {
-      final midi = (parsedRoot.midiNumber + delta).clamp(0, 127);
-      generatedNoteNames.add(
-        CanonicalPitchNotationCodec.midiToSolfege(midi, preferFlats: preferFlats),
-      );
-    }
+    final spelledTonic = SpelledPitch.fromParts(
+      step: parsedRoot.step,
+      alter: parsedRoot.alter,
+      octave: parsedRoot.octave,
+    );
 
-    // Empaquetar en compases de 4/4 (16 ticks)
+    final keyMode = _getKeyModeForExerciseType(type);
+    final scale = Scale.fromTonic(spelledTonic, keyMode);
+    final key = Key(spelledTonic, keyMode);
+    final fifths = key.fifths;
+
+    // Obtener secuencia de notas de la escala o patrón con deletreo diatónico estricto
+    final generatedNoteNames = _getSpelledNotesForType(scale, type);
+
+    // Medida de ticks por compás basada en el timeSignature (numerator * (16 / denominator))
+    // Para 4/4 son 16 ticks, para 3/4 son 12 ticks, etc.
+    final ticksPerMeasure =
+        (timeSignature.numerator * 16) ~/ timeSignature.denominator;
+    final safeTicksPerMeasure = ticksPerMeasure > 0 ? ticksPerMeasure : 16;
+
+    // Empaquetar en compases
     final measures = <MeasureEntity>[];
     var currentMeasureNotes = <HierarchicalNote>[];
     int currentTick = 0;
     int measureIndex = 0;
 
     for (final noteName in generatedNoteNames) {
-      currentMeasureNotes.add(HierarchicalNote(
-        startTick: currentTick,
-        durationTicks: durationTicks,
-        noteName: noteName,
-      ));
+      currentMeasureNotes.add(
+        HierarchicalNote(
+          startTick: currentTick,
+          durationTicks: durationTicks,
+          noteName: noteName,
+        ),
+      );
 
       currentTick += durationTicks;
-      if (currentTick >= 16) {
-        measures.add(MeasureEntity(
-          index: measureIndex,
-          timeSignature: TimeSignature.commonTime44,
-          notes: List.unmodifiable(currentMeasureNotes),
-        ));
+      if (currentTick >= safeTicksPerMeasure) {
+        measures.add(
+          MeasureEntity(
+            index: measureIndex,
+            timeSignature: timeSignature,
+            keySignatureFifths: fifths,
+            notes: List.unmodifiable(currentMeasureNotes),
+          ),
+        );
         measureIndex++;
         currentMeasureNotes = <HierarchicalNote>[];
         currentTick = 0;
       }
     }
 
-    // Si el último compás quedó incompleto, rellenar con silencio para mantener la métrica canónica
-    if (currentTick > 0 && currentTick < 16) {
-      final remainingTicks = 16 - currentTick;
-      currentMeasureNotes.add(HierarchicalNote(
-        startTick: currentTick,
-        durationTicks: remainingTicks,
-        noteName: "--",
-        isRest: true,
-      ));
-      measures.add(MeasureEntity(
-        index: measureIndex,
-        timeSignature: TimeSignature.commonTime44,
-        notes: List.unmodifiable(currentMeasureNotes),
-      ));
+    // Si el último compás quedó incompleto, rellenar con silencio
+    if (currentTick > 0 && currentTick < safeTicksPerMeasure) {
+      final remainingTicks = safeTicksPerMeasure - currentTick;
+      currentMeasureNotes.add(
+        HierarchicalNote(
+          startTick: currentTick,
+          durationTicks: remainingTicks,
+          noteName: "--",
+          isRest: true,
+        ),
+      );
+      measures.add(
+        MeasureEntity(
+          index: measureIndex,
+          timeSignature: timeSignature,
+          keySignatureFifths: fifths,
+          notes: List.unmodifiable(currentMeasureNotes),
+        ),
+      );
     }
 
     // Si no hubo notas, crear al menos un compás vacío
     if (measures.isEmpty) {
-      measures.add(const MeasureEntity(
-        index: 0,
-        timeSignature: TimeSignature.commonTime44,
-        notes: [
-          HierarchicalNote(startTick: 0, durationTicks: 16, noteName: "--", isRest: true),
-        ],
-      ));
+      measures.add(
+        MeasureEntity(
+          index: 0,
+          timeSignature: timeSignature,
+          keySignatureFifths: fifths,
+          notes: const [
+            HierarchicalNote(
+              startTick: 0,
+              durationTicks: 16,
+              noteName: "--",
+              isRest: true,
+            ),
+          ],
+        ),
+      );
     }
 
     final title = "$rootNote - ${type.displayName}";
@@ -128,20 +160,12 @@ class AlgorithmicExerciseGenerator implements IExerciseGenerator {
       difficulty: _getDifficultyForType(type),
       defaultBpm: bpm,
       tracks: const [],
-      score: HierarchicalScore(
-        title: title,
-        baseBpm: bpm,
-        measures: measures,
-      ),
+      score: HierarchicalScore(title: title, baseBpm: bpm, measures: measures),
     );
   }
 
   /// Genera un estudio correctivo determinista de [measuresCount] compases en 4/4
   /// enfocado en las [criticalNotes] que presentaron menor precisión en la sesión.
-  ///
-  /// Si [criticalNotes] está vacía, utiliza la secuencia pedagógica base
-  /// `['La4', 'Si4', 'Do5', 'Re5']`. Cualquier nota sin octava explícita (ej. `'Fa#'`)
-  /// se normaliza a la octava central 4 (`'Fa#4'`).
   static SongPackage generateRemedialDrillFromCriticalNotes({
     required List<String> criticalNotes,
     int bpm = 80,
@@ -161,18 +185,17 @@ class AlgorithmicExerciseGenerator implements IExerciseGenerator {
       }
     }
 
-    final effectiveNotes =
-        normalizedNotes.isEmpty ? fallbackNotes : normalizedNotes;
+    final effectiveNotes = normalizedNotes.isEmpty
+        ? fallbackNotes
+        : normalizedNotes;
     final safeMeasuresCount = measuresCount < 1 ? 1 : measuresCount;
     final safeBpm = bpm.clamp(20, 300);
 
     final measures = <MeasureEntity>[];
     for (int m = 0; m < safeMeasuresCount; m++) {
       final notes = <HierarchicalNote>[];
-      // 4 negras por compás de 4/4 (4 ticks cada una = 16 ticks totales)
       for (int beat = 0; beat < 4; beat++) {
-        final noteName =
-            effectiveNotes[(m * 4 + beat) % effectiveNotes.length];
+        final noteName = effectiveNotes[(m * 4 + beat) % effectiveNotes.length];
         notes.add(
           HierarchicalNote.note(
             startTick: beat * 4,
@@ -185,6 +208,7 @@ class AlgorithmicExerciseGenerator implements IExerciseGenerator {
         MeasureEntity(
           index: m,
           timeSignature: TimeSignature.commonTime44,
+          keySignatureFifths: 0,
           notes: List.unmodifiable(notes),
         ),
       );
@@ -213,42 +237,64 @@ class AlgorithmicExerciseGenerator implements IExerciseGenerator {
     );
   }
 
-  static bool _shouldPreferFlats(ParsedPitchNotation root, ExerciseType type) {
-    if (root.alter < 0) return true;
-    if (root.alter == 0 && root.step == 'F') return true;
-    final isMinorMode = type == ExerciseType.naturalMinorScale ||
-        type == ExerciseType.harmonicMinorScale ||
-        type == ExerciseType.melodicMinorScale ||
-        type == ExerciseType.minorArpeggio;
-    if (isMinorMode && root.alter == 0 && (root.step == 'C' || root.step == 'D' || root.step == 'G')) {
-      return true;
-    }
-    return false;
-  }
-
-  static List<int> _getSemitonePattern(ExerciseType type) {
+  static KeyMode _getKeyModeForExerciseType(ExerciseType type) {
     switch (type) {
       case ExerciseType.majorScale:
-        return const [0, 2, 4, 5, 7, 9, 11, 12, 11, 9, 7, 5, 4, 2, 0];
-      case ExerciseType.naturalMinorScale:
-        return const [0, 2, 3, 5, 7, 8, 10, 12, 10, 8, 7, 5, 3, 2, 0];
-      case ExerciseType.harmonicMinorScale:
-        return const [0, 2, 3, 5, 7, 8, 11, 12, 11, 8, 7, 5, 3, 2, 0];
-      case ExerciseType.melodicMinorScale:
-        return const [0, 2, 3, 5, 7, 9, 11, 12, 10, 8, 7, 5, 3, 2, 0];
-      case ExerciseType.pentatonicScale:
-        return const [0, 2, 4, 7, 9, 12, 9, 7, 4, 2, 0];
       case ExerciseType.majorArpeggio:
-        return const [0, 4, 7, 12, 7, 4, 0];
-      case ExerciseType.minorArpeggio:
-        return const [0, 3, 7, 12, 7, 3, 0];
       case ExerciseType.thirdsIntervals:
-        return const [
-          0, 4, 2, 5, 4, 7, 5, 9, 7, 11, 9, 12,
-          12, 9, 11, 7, 9, 5, 7, 4, 5, 2, 4, 0
-        ];
       case ExerciseType.longTones:
-        return const [0, 4, 7, 12];
+        return KeyMode.major;
+      case ExerciseType.naturalMinorScale:
+      case ExerciseType.minorArpeggio:
+        return KeyMode.minor;
+      case ExerciseType.harmonicMinorScale:
+        return KeyMode.harmonicMinor;
+      case ExerciseType.melodicMinorScale:
+        return KeyMode.melodicMinor;
+      case ExerciseType.pentatonicScale:
+        return KeyMode.major;
+    }
+  }
+
+  static List<String> _getSpelledNotesForType(Scale scale, ExerciseType type) {
+    switch (type) {
+      case ExerciseType.majorScale:
+      case ExerciseType.naturalMinorScale:
+      case ExerciseType.harmonicMinorScale:
+      case ExerciseType.melodicMinorScale:
+        // Ascendente y descendente (7 grados + octava + descendente)
+        final up = scale.ascending(octaves: 1, includeOctaveTop: true);
+        final down = scale.descending(octaves: 1, includeOctaveTop: false);
+        final full = [...up, ...down];
+        return full.map((p) => p.solfege).toList();
+
+      case ExerciseType.pentatonicScale:
+        // Grados pentatónicos: 1, 2, 3, 5, 6, 8 (octava) y vuelta
+        final degrees = [1, 2, 3, 5, 6, 8, 6, 5, 3, 2, 1];
+        return degrees.map((d) => scale.degree(d).solfege).toList();
+
+      case ExerciseType.majorArpeggio:
+      case ExerciseType.minorArpeggio:
+        // Arpegio: 1, 3, 5, 8, 5, 3, 1
+        final degrees = [1, 3, 5, 8, 5, 3, 1];
+        return degrees.map((d) => scale.degree(d).solfege).toList();
+
+      case ExerciseType.thirdsIntervals:
+        // Terceras diatónicas: 1-3, 2-4, 3-5, etc.
+        final seq = <String>[];
+        for (int i = 1; i <= 7; i++) {
+          seq.add(scale.degree(i).solfege);
+          seq.add(scale.degree(i + 2).solfege);
+        }
+        for (int i = 8; i >= 3; i--) {
+          seq.add(scale.degree(i).solfege);
+          seq.add(scale.degree(i - 2).solfege);
+        }
+        return seq;
+
+      case ExerciseType.longTones:
+        final degrees = [1, 3, 5, 8];
+        return degrees.map((d) => scale.degree(d).solfege).toList();
     }
   }
 

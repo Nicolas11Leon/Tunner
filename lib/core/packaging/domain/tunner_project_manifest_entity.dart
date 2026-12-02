@@ -17,6 +17,12 @@ class TunnerProjectManifestEntity {
   /// Nombre del autor, compositor o productor.
   final String author;
 
+  /// Versión de esquema de datos del proyecto (1 = rejilla legacy 1/16, 2 = PPQ 960).
+  static const int currentSchemaVersion = 2;
+
+  /// Versión de esquema de serialización del paquete.
+  final int schemaVersion;
+
   /// Versión de la especificación del formato canónico (ej. '1.0.0').
   final String version;
 
@@ -47,6 +53,7 @@ class TunnerProjectManifestEntity {
     required this.id,
     required this.title,
     this.author = 'Tunner Producer',
+    this.schemaVersion = 1,
     this.version = '1.0.0',
     required this.createdAt,
     required this.modifiedAt,
@@ -62,6 +69,7 @@ class TunnerProjectManifestEntity {
     String? id,
     String? title,
     String? author,
+    int? schemaVersion,
     String? version,
     DateTime? createdAt,
     DateTime? modifiedAt,
@@ -75,13 +83,16 @@ class TunnerProjectManifestEntity {
       id: id ?? this.id,
       title: title ?? this.title,
       author: author ?? this.author,
+      schemaVersion: schemaVersion ?? this.schemaVersion,
       version: version ?? this.version,
       createdAt: createdAt ?? this.createdAt,
       modifiedAt: modifiedAt ?? this.modifiedAt,
       bpm: bpm ?? this.bpm,
       timeSignature: timeSignature ?? this.timeSignature,
       sampleRate: sampleRate ?? this.sampleRate,
-      fileHashes: fileHashes != null ? Map.unmodifiable(fileHashes) : this.fileHashes,
+      fileHashes: fileHashes != null
+          ? Map.unmodifiable(fileHashes)
+          : this.fileHashes,
       metadata: metadata != null ? Map.unmodifiable(metadata) : this.metadata,
     );
   }
@@ -92,6 +103,7 @@ class TunnerProjectManifestEntity {
       'id': id,
       'title': title,
       'author': author,
+      'schemaVersion': schemaVersion,
       'version': version,
       'createdAt': createdAt.toIso8601String(),
       'modifiedAt': modifiedAt.toIso8601String(),
@@ -109,6 +121,7 @@ class TunnerProjectManifestEntity {
       id: json['id'] as String? ?? 'tunner_proj_001',
       title: json['title'] as String? ?? 'Untitled Project',
       author: json['author'] as String? ?? 'Tunner Producer',
+      schemaVersion: (json['schemaVersion'] as num?)?.toInt() ?? 1,
       version: json['version'] as String? ?? '1.0.0',
       createdAt: json['createdAt'] != null
           ? DateTime.tryParse(json['createdAt'] as String) ?? DateTime.now()

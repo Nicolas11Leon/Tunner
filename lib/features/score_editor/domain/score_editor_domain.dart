@@ -1,7 +1,7 @@
 import 'dart:math' as math;
+import '../../../core/domain/theory/theory.dart' hide TimeSignature;
 import '../../sheet_music/domain/score_tree.dart';
 import '../../song_library/domain/song_package_entity.dart';
-import '../../tuner/domain/note_entity.dart';
 
 /// Operaciones puras de edición y mutación inmutable del árbol de partituras (Score Tree).
 /// Pure Dart: Cero dependencias de Flutter UI.
@@ -29,7 +29,10 @@ class ScoreEditorOperations {
     final maxTicks = targetMeasure.timeSignature.totalTicks;
 
     final clampedStartTick = startTick.clamp(0, maxTicks - 1);
-    final clampedDuration = math.min(durationTicks, maxTicks - clampedStartTick);
+    final clampedDuration = math.min(
+      durationTicks,
+      maxTicks - clampedStartTick,
+    );
     if (clampedDuration <= 0) return package;
 
     final newEndTick = clampedStartTick + clampedDuration;
@@ -46,15 +49,17 @@ class ScoreEditorOperations {
     );
 
     // Insertar la nueva nota
-    newNotes.add(HierarchicalNote(
-      startTick: clampedStartTick,
-      durationTicks: clampedDuration,
-      noteName: noteName,
-      isRest: noteName == "--",
-      isTied: noteName == "--" ? false : isTied,
-      voice: effectiveVoice,
-      staff: effectiveStaff,
-    ));
+    newNotes.add(
+      HierarchicalNote(
+        startTick: clampedStartTick,
+        durationTicks: clampedDuration,
+        noteName: noteName,
+        isRest: noteName == "--",
+        isTied: noteName == "--" ? false : isTied,
+        voice: effectiveVoice,
+        staff: effectiveStaff,
+      ),
+    );
 
     // Ordenar cronológicamente por startTick, luego por staff y voice
     newNotes.sort((a, b) {
@@ -71,7 +76,10 @@ class ScoreEditorOperations {
     final updatedMeasures = List<MeasureEntity>.from(package.score.measures);
     updatedMeasures[measureIndex] = updatedMeasure;
 
-    final updatedStaffCount = math.max(package.score.staffCount, effectiveStaff);
+    final updatedStaffCount = math.max(
+      package.score.staffCount,
+      effectiveStaff,
+    );
 
     return package.copyWith(
       score: package.score.copyWith(
@@ -101,7 +109,10 @@ class ScoreEditorOperations {
     final maxTicks = targetMeasure.timeSignature.totalTicks;
 
     final clampedStartTick = startTick.clamp(0, maxTicks - 1);
-    final clampedDuration = math.min(durationTicks, maxTicks - clampedStartTick);
+    final clampedDuration = math.min(
+      durationTicks,
+      maxTicks - clampedStartTick,
+    );
     if (clampedDuration <= 0) return package;
 
     final newEndTick = clampedStartTick + clampedDuration;
@@ -118,27 +129,34 @@ class ScoreEditorOperations {
     );
 
     // Insertar las notas del acorde
-    final filteredNoteNames = noteNames.where((n) => n.isNotEmpty && n != '--').toSet().toList();
+    final filteredNoteNames = noteNames
+        .where((n) => n.isNotEmpty && n != '--')
+        .toSet()
+        .toList();
     if (filteredNoteNames.isEmpty) {
-      newNotes.add(HierarchicalNote(
-        startTick: clampedStartTick,
-        durationTicks: clampedDuration,
-        noteName: "--",
-        isRest: true,
-        voice: effectiveVoice,
-        staff: effectiveStaff,
-      ));
-    } else {
-      for (final noteName in filteredNoteNames) {
-        newNotes.add(HierarchicalNote(
+      newNotes.add(
+        HierarchicalNote(
           startTick: clampedStartTick,
           durationTicks: clampedDuration,
-          noteName: noteName,
-          isRest: false,
-          isTied: isTied,
+          noteName: "--",
+          isRest: true,
           voice: effectiveVoice,
           staff: effectiveStaff,
-        ));
+        ),
+      );
+    } else {
+      for (final noteName in filteredNoteNames) {
+        newNotes.add(
+          HierarchicalNote(
+            startTick: clampedStartTick,
+            durationTicks: clampedDuration,
+            noteName: noteName,
+            isRest: false,
+            isTied: isTied,
+            voice: effectiveVoice,
+            staff: effectiveStaff,
+          ),
+        );
       }
     }
 
@@ -157,7 +175,10 @@ class ScoreEditorOperations {
     final updatedMeasures = List<MeasureEntity>.from(package.score.measures);
     updatedMeasures[measureIndex] = updatedMeasure;
 
-    final updatedStaffCount = math.max(package.score.staffCount, effectiveStaff);
+    final updatedStaffCount = math.max(
+      package.score.staffCount,
+      effectiveStaff,
+    );
 
     return package.copyWith(
       score: package.score.copyWith(
@@ -203,7 +224,8 @@ class ScoreEditorOperations {
     required SongPackage package,
     TimeSignature? timeSignature,
   }) {
-    final ts = timeSignature ??
+    final ts =
+        timeSignature ??
         (package.score.measures.isNotEmpty
             ? package.score.measures.last.timeSignature
             : TimeSignature.commonTime44);
@@ -234,7 +256,9 @@ class ScoreEditorOperations {
     required int measureIndex,
   }) {
     if (package.score.measures.length <= 1) return package;
-    if (measureIndex < 0 || measureIndex >= package.score.measures.length) return package;
+    if (measureIndex < 0 || measureIndex >= package.score.measures.length) {
+      return package;
+    }
 
     final updatedMeasures = List<MeasureEntity>.from(package.score.measures);
     updatedMeasures.removeAt(measureIndex);
@@ -245,17 +269,20 @@ class ScoreEditorOperations {
       reindexed.add(updatedMeasures[i].copyWith(index: i));
     }
 
-    return package.copyWith(
-      score: package.score.copyWith(measures: reindexed),
-    );
+    return package.copyWith(score: package.score.copyWith(measures: reindexed));
   }
 
-  /// Transpone todas las notas melódicas activas de la partitura por una cantidad de semitonos.
+  /// Transpone todas las notas melódicas activas de la partitura usando [Interval] o semitonos.
   SongPackage transposeScore({
     required SongPackage package,
-    required int semitones,
+    int semitones = 0,
+    Interval? interval,
   }) {
-    if (semitones == 0) return package;
+    final effectiveInterval = interval ?? _intervalFromSemitones(semitones);
+    if (effectiveInterval.semitones == 0 &&
+        effectiveInterval.diatonicSteps == 0) {
+      return package;
+    }
 
     final updatedMeasures = package.score.measures.map((measure) {
       final updatedNotes = measure.notes.map((note) {
@@ -265,16 +292,48 @@ class ScoreEditorOperations {
             note.noteName.toLowerCase() == "rest") {
           return note;
         }
-        final transposedName = _transposeNoteName(note.noteName, semitones);
-        return note.copyWith(noteName: transposedName);
+        final sp = SpelledPitch.tryParse(note.noteName);
+        if (sp != null) {
+          final transposed = sp.transpose(effectiveInterval);
+          return note.copyWith(noteName: transposed.toSolfege());
+        }
+        return note;
       }).toList();
 
-      return measure.copyWith(notes: updatedNotes);
+      final currentKey = Key.fromFifths(measure.keySignatureFifths);
+      final transposedKey = currentKey.transpose(effectiveInterval);
+      return measure.copyWith(
+        notes: updatedNotes,
+        keySignatureFifths: transposedKey.fifths,
+      );
     }).toList();
 
     return package.copyWith(
       score: package.score.copyWith(measures: updatedMeasures),
     );
+  }
+
+  static Interval _intervalFromSemitones(int semitones) {
+    if (semitones == 0) return Interval.unison;
+    final sign = semitones < 0 ? -1 : 1;
+    final absSemi = semitones.abs();
+    final octaves = absSemi ~/ 12;
+    final rem = absSemi % 12;
+    const baseSteps = <int, int>{
+      0: 0,
+      1: 1,
+      2: 1,
+      3: 2,
+      4: 2,
+      5: 3,
+      6: 3,
+      7: 4,
+      8: 5,
+      9: 5,
+      10: 6,
+      11: 6,
+    };
+    return Interval(sign * ((octaves * 7) + (baseSteps[rem] ?? 0)), semitones);
   }
 
   /// Recorta notas existentes al insertar un nuevo rango `[clampedStartTick, newEndTick)`
@@ -312,26 +371,42 @@ class ScoreEditorOperations {
       if (existingEnd > newEndTick) {
         final remainingDuration = existingEnd - newEndTick;
         if (remainingDuration > 0) {
-          newNotes.add(existing.copyWith(
-            startTick: newEndTick,
-            durationTicks: remainingDuration,
-          ));
+          newNotes.add(
+            existing.copyWith(
+              startTick: newEndTick,
+              durationTicks: remainingDuration,
+            ),
+          );
         }
       }
     }
     return newNotes;
   }
 
-  static String _transposeNoteName(String noteName, int semitones) {
-    try {
-      final freq = NoteEntity.frequencyForNote(noteName);
-      if (freq <= 0) return noteName;
-      final transposedFreq = freq * math.pow(2.0, semitones / 12.0);
-      final entity = NoteEntity.fromFrequency(transposedFreq);
-      return entity.name;
-    } catch (_) {
-      return noteName;
+  /// Divide una nota larga que cruza o excede los límites del compás y asigna ligadura (`isTied = true`).
+  static List<HierarchicalNote> splitNoteAcrossBar(
+    HierarchicalNote note, {
+    int maxDurationTicks = 16,
+  }) {
+    if (note.durationTicks <= maxDurationTicks || note.isRest) {
+      return [note];
     }
+    final splitNotes = <HierarchicalNote>[];
+    int remaining = note.durationTicks;
+    int currentStart = note.startTick;
+    while (remaining > 0) {
+      final chunkDuration = math.min(remaining, maxDurationTicks);
+      splitNotes.add(
+        note.copyWith(
+          startTick: currentStart,
+          durationTicks: chunkDuration,
+          isTied: true,
+        ),
+      );
+      remaining -= chunkDuration;
+      currentStart += chunkDuration;
+    }
+    return splitNotes;
   }
 }
 

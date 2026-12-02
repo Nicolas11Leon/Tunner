@@ -2,7 +2,9 @@
 enum InstrumentClef {
   treble('Clave de Sol', '𝄞'),
   bass('Clave de Fa', '𝄢'),
-  alto('Clave de Do', '𝄡');
+  alto('Clave de Do en 3a (Alto)', '𝄡'),
+  tenor('Clave de Do en 4a (Tenor)', '𝄡'),
+  treble8va('Clave de Sol octavada (Treble 8va)', '𝄞8');
 
   final String displayName;
   final String symbol;
@@ -74,7 +76,7 @@ class InstrumentProfileEntity {
     clef: InstrumentClef.treble,
     transpositionSemitones: 0,
     minFrequencyHz: 261.63, // Do4
-    maxFrequencyHz: 2093.0,  // Do7
+    maxFrequencyHz: 2093.0, // Do7
   );
 
   static const InstrumentProfileEntity piccolo = InstrumentProfileEntity(
@@ -85,7 +87,7 @@ class InstrumentProfileEntity {
     clef: InstrumentClef.treble,
     transpositionSemitones: 12, // Suena 1 octava más aguda de lo escrito
     minFrequencyHz: 523.25, // Do5
-    maxFrequencyHz: 4186.0,  // Do8
+    maxFrequencyHz: 4186.0, // Do8
   );
 
   static const InstrumentProfileEntity altoFlute = InstrumentProfileEntity(
@@ -95,7 +97,7 @@ class InstrumentProfileEntity {
     key: InstrumentKey.gKey,
     clef: InstrumentClef.treble,
     transpositionSemitones: -5, // Cuarta justa abajo (-5 semitonos)
-    minFrequencyHz: 196.0,  // Sol3
+    minFrequencyHz: 196.0, // Sol3
     maxFrequencyHz: 1568.0, // Sol6
   );
 
@@ -129,7 +131,7 @@ class InstrumentProfileEntity {
     clef: InstrumentClef.treble,
     transpositionSemitones: -2,
     minFrequencyHz: 164.81, // Mi3
-    maxFrequencyHz: 987.77,  // Si5
+    maxFrequencyHz: 987.77, // Si5
   );
 
   static const InstrumentProfileEntity bbClarinet = InstrumentProfileEntity(
@@ -184,7 +186,7 @@ class InstrumentProfileEntity {
     clef: InstrumentClef.treble,
     transpositionSemitones: -9,
     minFrequencyHz: 138.59, // Do#3
-    maxFrequencyHz: 880.0,   // La5
+    maxFrequencyHz: 880.0, // La5
   );
 
   static const InstrumentProfileEntity bbTenorSax = InstrumentProfileEntity(
@@ -195,7 +197,7 @@ class InstrumentProfileEntity {
     clef: InstrumentClef.treble,
     transpositionSemitones: -14, // Novena mayor abajo (-14 semitonos)
     minFrequencyHz: 103.83, // Sol#2
-    maxFrequencyHz: 659.25,  // Mi5
+    maxFrequencyHz: 659.25, // Mi5
   );
 
   static const InstrumentProfileEntity ebBaritoneSax = InstrumentProfileEntity(
@@ -205,8 +207,8 @@ class InstrumentProfileEntity {
     key: InstrumentKey.eFlat,
     clef: InstrumentClef.treble,
     transpositionSemitones: -21, // Octava + sexta mayor abajo (-21 semitonos)
-    minFrequencyHz: 65.41,  // Do2
-    maxFrequencyHz: 440.0,  // La4
+    minFrequencyHz: 65.41, // Do2
+    maxFrequencyHz: 440.0, // La4
   );
 
   static const InstrumentProfileEntity fHorn = InstrumentProfileEntity(
@@ -216,8 +218,8 @@ class InstrumentProfileEntity {
     key: InstrumentKey.fKey,
     clef: InstrumentClef.treble,
     transpositionSemitones: -7,
-    minFrequencyHz: 65.41,  // Do2
-    maxFrequencyHz: 880.0,  // La5
+    minFrequencyHz: 65.41, // Do2
+    maxFrequencyHz: 880.0, // La5
   );
 
   static const InstrumentProfileEntity trombone = InstrumentProfileEntity(
@@ -227,7 +229,7 @@ class InstrumentProfileEntity {
     key: InstrumentKey.concertC,
     clef: InstrumentClef.bass,
     transpositionSemitones: 0,
-    minFrequencyHz: 82.41,  // Mi2
+    minFrequencyHz: 82.41, // Mi2
     maxFrequencyHz: 587.33, // Re5
   );
 
@@ -238,7 +240,7 @@ class InstrumentProfileEntity {
     key: InstrumentKey.concertC,
     clef: InstrumentClef.bass,
     transpositionSemitones: 0,
-    minFrequencyHz: 43.65,  // Fa1
+    minFrequencyHz: 43.65, // Fa1
     maxFrequencyHz: 349.23, // Fa4
   );
 
@@ -249,7 +251,7 @@ class InstrumentProfileEntity {
     key: InstrumentKey.concertC,
     clef: InstrumentClef.treble,
     transpositionSemitones: 0,
-    minFrequencyHz: 196.0,  // Sol3
+    minFrequencyHz: 196.0, // Sol3
     maxFrequencyHz: 3136.0, // Sol7
   );
 
@@ -260,7 +262,7 @@ class InstrumentProfileEntity {
     key: InstrumentKey.bassC,
     clef: InstrumentClef.treble,
     transpositionSemitones: -12, // Suena una octava abajo de lo escrito
-    minFrequencyHz: 82.41,   // Mi2
+    minFrequencyHz: 82.41, // Mi2
     maxFrequencyHz: 1174.66, // Re6
   );
 
@@ -271,7 +273,7 @@ class InstrumentProfileEntity {
     key: InstrumentKey.concertC,
     clef: InstrumentClef.bass,
     transpositionSemitones: 0,
-    minFrequencyHz: 65.41,  // Do2
+    minFrequencyHz: 65.41, // Do2
     maxFrequencyHz: 987.77, // Si5
   );
 
@@ -282,8 +284,8 @@ class InstrumentProfileEntity {
     key: InstrumentKey.bassC,
     clef: InstrumentClef.bass,
     transpositionSemitones: -12, // Suena una octava abajo de lo escrito
-    minFrequencyHz: 30.87,  // Si0
-    maxFrequencyHz: 392.0,  // Sol4
+    minFrequencyHz: 30.87, // Si0
+    maxFrequencyHz: 392.0, // Sol4
   );
 
   static const InstrumentProfileEntity voice = InstrumentProfileEntity(
@@ -299,68 +301,204 @@ class InstrumentProfileEntity {
 
   // Perfiles adicionales sincronizados con UniversalInstrumentDefinition.masterCatalog (40 instrumentos)
   static const InstrumentProfileEntity viola = InstrumentProfileEntity(
-    id: 'viola', name: 'Viola', family: InstrumentFamily.strings, key: InstrumentKey.concertC, transpositionSemitones: 0, minFrequencyHz: 130.81, maxFrequencyHz: 1318.51,
+    id: 'viola',
+    name: 'Viola',
+    family: InstrumentFamily.strings,
+    key: InstrumentKey.concertC,
+    transpositionSemitones: 0,
+    minFrequencyHz: 130.81,
+    maxFrequencyHz: 1318.51,
   );
   static const InstrumentProfileEntity electricGuitar = InstrumentProfileEntity(
-    id: 'electric_guitar', name: 'Guitarra Eléctrica', family: InstrumentFamily.strings, key: InstrumentKey.bassC, transpositionSemitones: -12, minFrequencyHz: 82.41, maxFrequencyHz: 1318.51,
+    id: 'electric_guitar',
+    name: 'Guitarra Eléctrica',
+    family: InstrumentFamily.strings,
+    key: InstrumentKey.bassC,
+    transpositionSemitones: -12,
+    minFrequencyHz: 82.41,
+    maxFrequencyHz: 1318.51,
   );
   static const InstrumentProfileEntity electricBass = InstrumentProfileEntity(
-    id: 'electric_bass', name: 'Bajo Eléctrico', family: InstrumentFamily.strings, key: InstrumentKey.bassC, clef: InstrumentClef.bass, transpositionSemitones: -12, minFrequencyHz: 41.20, maxFrequencyHz: 392.00,
+    id: 'electric_bass',
+    name: 'Bajo Eléctrico',
+    family: InstrumentFamily.strings,
+    key: InstrumentKey.bassC,
+    clef: InstrumentClef.bass,
+    transpositionSemitones: -12,
+    minFrequencyHz: 41.20,
+    maxFrequencyHz: 392.00,
   );
   static const InstrumentProfileEntity ukulele = InstrumentProfileEntity(
-    id: 'ukulele', name: 'Ukelele', family: InstrumentFamily.strings, key: InstrumentKey.concertC, transpositionSemitones: 0, minFrequencyHz: 261.63, maxFrequencyHz: 880.00,
+    id: 'ukulele',
+    name: 'Ukelele',
+    family: InstrumentFamily.strings,
+    key: InstrumentKey.concertC,
+    transpositionSemitones: 0,
+    minFrequencyHz: 261.63,
+    maxFrequencyHz: 880.00,
   );
   static const InstrumentProfileEntity grandPiano = InstrumentProfileEntity(
-    id: 'grand_piano', name: 'Piano de Cola', family: InstrumentFamily.percussion, key: InstrumentKey.concertC, transpositionSemitones: 0, minFrequencyHz: 27.50, maxFrequencyHz: 4186.01,
+    id: 'grand_piano',
+    name: 'Piano de Cola',
+    family: InstrumentFamily.percussion,
+    key: InstrumentKey.concertC,
+    transpositionSemitones: 0,
+    minFrequencyHz: 27.50,
+    maxFrequencyHz: 4186.01,
   );
   static const InstrumentProfileEntity harpsichord = InstrumentProfileEntity(
-    id: 'harpsichord', name: 'Clavecín', family: InstrumentFamily.percussion, key: InstrumentKey.concertC, transpositionSemitones: 0, minFrequencyHz: 65.41, maxFrequencyHz: 2093.00,
+    id: 'harpsichord',
+    name: 'Clavecín',
+    family: InstrumentFamily.percussion,
+    key: InstrumentKey.concertC,
+    transpositionSemitones: 0,
+    minFrequencyHz: 65.41,
+    maxFrequencyHz: 2093.00,
   );
   static const InstrumentProfileEntity concertMarimba = InstrumentProfileEntity(
-    id: 'concert_marimba', name: 'Marimba de Concierto', family: InstrumentFamily.percussion, key: InstrumentKey.concertC, transpositionSemitones: 0, minFrequencyHz: 65.41, maxFrequencyHz: 2093.00,
+    id: 'concert_marimba',
+    name: 'Marimba de Concierto',
+    family: InstrumentFamily.percussion,
+    key: InstrumentKey.concertC,
+    transpositionSemitones: 0,
+    minFrequencyHz: 65.41,
+    maxFrequencyHz: 2093.00,
   );
   static const InstrumentProfileEntity vibraphone = InstrumentProfileEntity(
-    id: 'vibraphone', name: 'Vibráfono', family: InstrumentFamily.percussion, key: InstrumentKey.concertC, transpositionSemitones: 0, minFrequencyHz: 174.61, maxFrequencyHz: 1396.91,
+    id: 'vibraphone',
+    name: 'Vibráfono',
+    family: InstrumentFamily.percussion,
+    key: InstrumentKey.concertC,
+    transpositionSemitones: 0,
+    minFrequencyHz: 174.61,
+    maxFrequencyHz: 1396.91,
   );
   static const InstrumentProfileEntity glockenspiel = InstrumentProfileEntity(
-    id: 'glockenspiel', name: 'Glockenspiel / Lira', family: InstrumentFamily.percussion, key: InstrumentKey.highOctaveC, transpositionSemitones: 24, minFrequencyHz: 783.99, maxFrequencyHz: 4186.01,
+    id: 'glockenspiel',
+    name: 'Glockenspiel / Lira',
+    family: InstrumentFamily.percussion,
+    key: InstrumentKey.highOctaveC,
+    transpositionSemitones: 24,
+    minFrequencyHz: 783.99,
+    maxFrequencyHz: 4186.01,
   );
-  static const InstrumentProfileEntity acousticDrumKit = InstrumentProfileEntity(
-    id: 'acoustic_drum_kit', name: 'Batería Acústica', family: InstrumentFamily.percussion, key: InstrumentKey.concertC, transpositionSemitones: 0, minFrequencyHz: 50.0, maxFrequencyHz: 1000.0,
-  );
-  static const InstrumentProfileEntity snareDrumConcert = InstrumentProfileEntity(
-    id: 'snare_drum', name: 'Caja / Tarola', family: InstrumentFamily.percussion, key: InstrumentKey.concertC, transpositionSemitones: 0, minFrequencyHz: 120.0, maxFrequencyHz: 800.0,
-  );
-  static const InstrumentProfileEntity orchestralTimpani = InstrumentProfileEntity(
-    id: 'orchestral_timpani', name: 'Timbales Sinfónicos', family: InstrumentFamily.percussion, key: InstrumentKey.concertC, clef: InstrumentClef.bass, transpositionSemitones: 0, minFrequencyHz: 65.41, maxFrequencyHz: 220.00,
-  );
-  static const InstrumentProfileEntity congasAfroCuban = InstrumentProfileEntity(
-    id: 'congas', name: 'Congas Afrocubanas', family: InstrumentFamily.percussion, key: InstrumentKey.concertC, transpositionSemitones: 0, minFrequencyHz: 90.0, maxFrequencyHz: 450.0,
-  );
+  static const InstrumentProfileEntity acousticDrumKit =
+      InstrumentProfileEntity(
+        id: 'acoustic_drum_kit',
+        name: 'Batería Acústica',
+        family: InstrumentFamily.percussion,
+        key: InstrumentKey.concertC,
+        transpositionSemitones: 0,
+        minFrequencyHz: 50.0,
+        maxFrequencyHz: 1000.0,
+      );
+  static const InstrumentProfileEntity snareDrumConcert =
+      InstrumentProfileEntity(
+        id: 'snare_drum',
+        name: 'Caja / Tarola',
+        family: InstrumentFamily.percussion,
+        key: InstrumentKey.concertC,
+        transpositionSemitones: 0,
+        minFrequencyHz: 120.0,
+        maxFrequencyHz: 800.0,
+      );
+  static const InstrumentProfileEntity orchestralTimpani =
+      InstrumentProfileEntity(
+        id: 'orchestral_timpani',
+        name: 'Timbales Sinfónicos',
+        family: InstrumentFamily.percussion,
+        key: InstrumentKey.concertC,
+        clef: InstrumentClef.bass,
+        transpositionSemitones: 0,
+        minFrequencyHz: 65.41,
+        maxFrequencyHz: 220.00,
+      );
+  static const InstrumentProfileEntity congasAfroCuban =
+      InstrumentProfileEntity(
+        id: 'congas',
+        name: 'Congas Afrocubanas',
+        family: InstrumentFamily.percussion,
+        key: InstrumentKey.concertC,
+        transpositionSemitones: 0,
+        minFrequencyHz: 90.0,
+        maxFrequencyHz: 450.0,
+      );
   static const InstrumentProfileEntity voiceSoprano = InstrumentProfileEntity(
-    id: 'voice_soprano', name: 'Voz Soprano', family: InstrumentFamily.vocals, key: InstrumentKey.concertC, transpositionSemitones: 0, minFrequencyHz: 261.63, maxFrequencyHz: 1046.50,
+    id: 'voice_soprano',
+    name: 'Voz Soprano',
+    family: InstrumentFamily.vocals,
+    key: InstrumentKey.concertC,
+    transpositionSemitones: 0,
+    minFrequencyHz: 261.63,
+    maxFrequencyHz: 1046.50,
   );
   static const InstrumentProfileEntity voiceBass = InstrumentProfileEntity(
-    id: 'voice_bass', name: 'Voz Bajo', family: InstrumentFamily.vocals, key: InstrumentKey.concertC, clef: InstrumentClef.bass, transpositionSemitones: 0, minFrequencyHz: 82.41, maxFrequencyHz: 329.63,
+    id: 'voice_bass',
+    name: 'Voz Bajo',
+    family: InstrumentFamily.vocals,
+    key: InstrumentKey.concertC,
+    clef: InstrumentClef.bass,
+    transpositionSemitones: 0,
+    minFrequencyHz: 82.41,
+    maxFrequencyHz: 329.63,
   );
   static const InstrumentProfileEntity synthLeadSaw = InstrumentProfileEntity(
-    id: 'synth_lead', name: 'Sintetizador Lead Saw', family: InstrumentFamily.percussion, key: InstrumentKey.concertC, transpositionSemitones: 0, minFrequencyHz: 65.41, maxFrequencyHz: 2093.00,
+    id: 'synth_lead',
+    name: 'Sintetizador Lead Saw',
+    family: InstrumentFamily.percussion,
+    key: InstrumentKey.concertC,
+    transpositionSemitones: 0,
+    minFrequencyHz: 65.41,
+    maxFrequencyHz: 2093.00,
   );
-  static const InstrumentProfileEntity koraWestAfrican = InstrumentProfileEntity(
-    id: 'kora', name: 'Kora Africana (21 Cuerdas)', family: InstrumentFamily.strings, key: InstrumentKey.concertC, transpositionSemitones: 0, minFrequencyHz: 110.00, maxFrequencyHz: 1046.50,
-  );
+  static const InstrumentProfileEntity koraWestAfrican =
+      InstrumentProfileEntity(
+        id: 'kora',
+        name: 'Kora Africana (21 Cuerdas)',
+        family: InstrumentFamily.strings,
+        key: InstrumentKey.concertC,
+        transpositionSemitones: 0,
+        minFrequencyHz: 110.00,
+        maxFrequencyHz: 1046.50,
+      );
   static const InstrumentProfileEntity sitarIndian = InstrumentProfileEntity(
-    id: 'sitar', name: 'Sitar Clásico Hindú', family: InstrumentFamily.strings, key: InstrumentKey.concertC, transpositionSemitones: 0, minFrequencyHz: 130.81, maxFrequencyHz: 1046.50,
+    id: 'sitar',
+    name: 'Sitar Clásico Hindú',
+    family: InstrumentFamily.strings,
+    key: InstrumentKey.concertC,
+    transpositionSemitones: 0,
+    minFrequencyHz: 130.81,
+    maxFrequencyHz: 1046.50,
   );
-  static const InstrumentProfileEntity shakuhachiJapanese = InstrumentProfileEntity(
-    id: 'shakuhachi', name: 'Flauta Shakuhachi Japonesa', family: InstrumentFamily.woodwinds, key: InstrumentKey.concertC, transpositionSemitones: 0, minFrequencyHz: 293.66, maxFrequencyHz: 1174.66,
-  );
+  static const InstrumentProfileEntity shakuhachiJapanese =
+      InstrumentProfileEntity(
+        id: 'shakuhachi',
+        name: 'Flauta Shakuhachi Japonesa',
+        family: InstrumentFamily.woodwinds,
+        key: InstrumentKey.concertC,
+        transpositionSemitones: 0,
+        minFrequencyHz: 293.66,
+        maxFrequencyHz: 1174.66,
+      );
   static const InstrumentProfileEntity charangoAndean = InstrumentProfileEntity(
-    id: 'charango', name: 'Charango Andino', family: InstrumentFamily.strings, key: InstrumentKey.concertC, transpositionSemitones: 0, minFrequencyHz: 329.63, maxFrequencyHz: 1318.51,
+    id: 'charango',
+    name: 'Charango Andino',
+    family: InstrumentFamily.strings,
+    key: InstrumentKey.concertC,
+    transpositionSemitones: 0,
+    minFrequencyHz: 329.63,
+    maxFrequencyHz: 1318.51,
   );
-  static const InstrumentProfileEntity cuatroVenezuelan = InstrumentProfileEntity(
-    id: 'cuatro', name: 'Cuatro Llanero', family: InstrumentFamily.strings, key: InstrumentKey.concertC, transpositionSemitones: 0, minFrequencyHz: 220.00, maxFrequencyHz: 880.00,
-  );
+  static const InstrumentProfileEntity cuatroVenezuelan =
+      InstrumentProfileEntity(
+        id: 'cuatro',
+        name: 'Cuatro Llanero',
+        family: InstrumentFamily.strings,
+        key: InstrumentKey.concertC,
+        transpositionSemitones: 0,
+        minFrequencyHz: 220.00,
+        maxFrequencyHz: 880.00,
+      );
 
   static const List<InstrumentProfileEntity> standardInstruments = [
     flute,

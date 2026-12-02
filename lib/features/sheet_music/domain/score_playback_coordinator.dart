@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
+import '../../../core/domain/theory/theory.dart';
 import '../../audio_synthesizer/domain/polyphonic/polyphonic_voice_pool.dart';
-import '../../tuner/domain/note_entity.dart';
 import 'score_tree.dart';
 
 /// Coordinador de reproducción y audición acústica entre el árbol jerárquico de partitura
@@ -30,6 +30,7 @@ class ScorePlaybackCoordinator {
   int _loopIterationCount = 0;
 
   HierarchicalScore? _activeScore;
+  TempoMap? _tempoMapOverride;
   final Map<int, Timer> _activePreviewTimers = {};
 
   // Callbacks de notificación
@@ -40,17 +41,28 @@ class ScorePlaybackCoordinator {
   ScorePlaybackCoordinator({
     required this.voicePool,
     double initialBpm = 120.0,
-  }) : _bpm = math.max(20.0, initialBpm);
+    TempoMap? tempoMap,
+  }) : _bpm = math.max(20.0, initialBpm),
+       _tempoMapOverride = tempoMap {
+    _tickIntervalUs = _computeTickIntervalUs(
+      ticksToScale: legacyTickToPpq960Factor,
+      tempoMap: effectiveTempoMap,
+    );
+  }
 
   // Getters
   bool get isPlaying => _isPlaying;
   int get currentMeasureIndex => _currentMeasureIndex;
   int get currentSubTick => _currentSubTick;
   double get bpm => _bpm;
+  int get tickIntervalUs => _tickIntervalUs;
+  TempoMap get effectiveTempoMap =>
+      _tempoMapOverride ?? _activeScore?.tempoMap ?? TempoMap.constant(_bpm);
   HierarchicalScore? get activeScore => _activeScore;
   int? get loopStartMeasureIndex => _loopStartMeasureIndex;
   int? get loopEndMeasureIndex => _loopEndMeasureIndex;
-  bool get isMeasureLoopActive => _loopStartMeasureIndex != null && _loopEndMeasureIndex != null;
+  bool get isMeasureLoopActive =>
+      _loopStartMeasureIndex != null && _loopEndMeasureIndex != null;
   bool get waitForNoteMode => _waitForNoteMode;
   int get loopIterationCount => _loopIterationCount;
 
@@ -77,34 +89,50 @@ class ScorePlaybackCoordinator {
 
   set bpm(double newBpm) {
     _bpm = math.max(20.0, newBpm);
+    _tempoMapOverride = null;
+    _tickIntervalUs = _computeTickIntervalUs(
+      ticksToScale: _activeScore?.tickToPpq960Scale ?? legacyTickToPpq960Factor,
+      tempoMap: effectiveTempoMap,
+    );
     if (_isPlaying) {
       _restartTimer();
     }
   }
 
-  /// Convierte un nombre de nota musical (en notación silábica o sajona con octava)
-  /// a su número de nota MIDI estándar (0 a 127).
-  ///
-  /// Ejemplos: "Do4" -> 60, "C4" -> 60, "La4" -> 69, "A4" -> 69, "Fa#5" -> 78, "Mib3" -> 51, "B4" -> 71, "Sib4" -> 70.
+  void setTempoMap(TempoMap? tempoMap) {
+    _tempoMapOverride = tempoMap;
+    _tickIntervalUs = _computeTickIntervalUs(
+      ticksToScale: _activeScore?.tickToPpq960Scale ?? legacyTickToPpq960Factor,
+      tempoMap: effectiveTempoMap,
+    );
+    if (_isPlaying) {
+      _restartTimer();
+    }
+  }
+
+  static int _computeTickIntervalUs({
+    required int ticksToScale,
+    required TempoMap tempoMap,
+  }) {
+    final ms = ticksToMs(ticksToScale, tempoMap);
+    final rawUs = (ms * 1000.0).round();
+    final minUs = ticksToScale >= legacyTickToPpq960Factor ? 10000 : 500;
+    return math.max(minUs, rawUs);
+  }
+
+  /// Convierte un nombre de nota musical al numero MIDI estandar (0..127)
+  /// delegando en el conversor canonico [PitchConverter].
+  /// Retorna `-1` si la cadena es vacia, representa silencio (`--`) o es invalida.
   static int noteNameToMidi(String noteName) {
-    if (noteName.isEmpty || noteName == '--') return -1;
-
-    final clean = noteName.trim();
-    // Extraer octava
-    final octaveMatch = RegExp(r'[-+]?[0-9]+').firstMatch(clean);
-    final octave = octaveMatch != null ? int.tryParse(octaveMatch.group(0)!) ?? 4 : 4;
-
-    // Extraer nombre de la nota sin octava
-    final nameWithoutOctave = clean.replaceAll(RegExp(r'[-+]?[0-9]+'), '').trim();
-    final semitone = NoteEntity.parseNoteIndex(nameWithoutOctave);
-    if (semitone == null) return -1;
-
-    final midi = ((octave + 1) * 12) + semitone;
-    return midi.clamp(0, 127);
+    return PitchConverter.tryNoteNameToMidi(noteName) ?? -1;
   }
 
   /// Dispara una nota táctil individual para audición inmediata (*Tap-to-Listen*).
-  void previewNote(HierarchicalNote note, {double durationSeconds = 0.45, double velocity = 0.8}) {
+  void previewNote(
+    HierarchicalNote note, {
+    double durationSeconds = 0.45,
+    double velocity = 0.8,
+  }) {
     if (note.isRest || note.noteName.isEmpty) return;
 
     final midi = noteNameToMidi(note.noteName);
@@ -116,10 +144,13 @@ class ScorePlaybackCoordinator {
     voicePool.noteOn(midi, velocity);
 
     // Liberar la nota al concluir la duración de pre-escucha
-    _activePreviewTimers[midi] = Timer(Duration(milliseconds: (durationSeconds * 1000).round()), () {
-      voicePool.noteOff(midi);
-      _activePreviewTimers.remove(midi);
-    });
+    _activePreviewTimers[midi] = Timer(
+      Duration(milliseconds: (durationSeconds * 1000).round()),
+      () {
+        voicePool.noteOff(midi);
+        _activePreviewTimers.remove(midi);
+      },
+    );
   }
 
   /// Inicia la reproducción sincronizada de la partitura.
@@ -129,7 +160,10 @@ class ScorePlaybackCoordinator {
     int startSubTick = 0,
   }) {
     _activeScore = score;
-    _currentMeasureIndex = startMeasure.clamp(0, math.max(0, score.measures.length - 1));
+    _currentMeasureIndex = startMeasure.clamp(
+      0,
+      math.max(0, score.measures.length - 1),
+    );
     _currentSubTick = startSubTick;
     _isPlaying = true;
 
@@ -174,11 +208,11 @@ class ScorePlaybackCoordinator {
   void _restartTimer() {
     _playbackTimer?.cancel();
     _playbackTimer = null;
-    // 1 sub-tick = 1 semicorchea (resolución base 1/16).
-    // Duración de una negra = 60 / BPM segundos.
-    // Duración de 1 sub-tick = (60 / BPM) / 4 = 15 / BPM segundos.
-    final tickDurationUs = ((15.0 / _bpm) * 1000000.0).round();
-    _tickIntervalUs = math.max(10000, tickDurationUs);
+    final scale = _activeScore?.tickToPpq960Scale ?? legacyTickToPpq960Factor;
+    _tickIntervalUs = _computeTickIntervalUs(
+      ticksToScale: scale,
+      tempoMap: effectiveTempoMap,
+    );
     _scheduledTickCount = 0;
     _clockStopwatch
       ..reset()
@@ -190,14 +224,18 @@ class ScorePlaybackCoordinator {
   void _scheduleNextClockPulse() {
     if (!_isPlaying) return;
     final nextDeadlineUs = (_scheduledTickCount + 1) * _tickIntervalUs;
-    final remainingUs = math.max(1000, nextDeadlineUs - _clockStopwatch.elapsedMicroseconds);
+    final remainingUs = math.max(
+      1000,
+      nextDeadlineUs - _clockStopwatch.elapsedMicroseconds,
+    );
     _playbackTimer = Timer(Duration(microseconds: remainingUs), _onClockPulse);
   }
 
   void _onClockPulse() {
     if (!_isPlaying) return;
     final elapsedUs = _clockStopwatch.elapsedMicroseconds;
-    while (_isPlaying && elapsedUs >= (_scheduledTickCount + 1) * _tickIntervalUs) {
+    while (_isPlaying &&
+        elapsedUs >= (_scheduledTickCount + 1) * _tickIntervalUs) {
       _scheduledTickCount++;
       _advanceTick();
     }
@@ -215,7 +253,7 @@ class ScorePlaybackCoordinator {
     }
 
     final currentMeasure = _activeScore!.measures[_currentMeasureIndex];
-    final totalTicks = currentMeasure.timeSignature.totalTicks;
+    final totalTicks = currentMeasure.expectedTotalTicks;
 
     _currentSubTick++;
     if (_currentSubTick >= totalTicks) {
@@ -230,9 +268,13 @@ class ScorePlaybackCoordinator {
       }
 
       _currentSubTick = 0;
-      if (isMeasureLoopActive && _currentMeasureIndex >= _loopEndMeasureIndex!) {
+      if (isMeasureLoopActive &&
+          _currentMeasureIndex >= _loopEndMeasureIndex!) {
         final maxMeasureIndex = math.max(0, _activeScore!.measures.length - 1);
-        _currentMeasureIndex = _loopStartMeasureIndex!.clamp(0, maxMeasureIndex);
+        _currentMeasureIndex = _loopStartMeasureIndex!.clamp(
+          0,
+          maxMeasureIndex,
+        );
         _loopIterationCount++;
       } else {
         _currentMeasureIndex++;

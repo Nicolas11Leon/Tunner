@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 import '../../../core/concurrency/infrastructure/isolate_heavy_compute_runner.dart';
+import '../../../core/domain/theory/theory.dart';
 import '../domain/pcm_wav_synthesizer.dart';
 import '../domain/sf2/sf2_models.dart';
 import '../domain/sf2/sf2_parser.dart';
@@ -236,7 +237,7 @@ class SoundFontSynthesizerService implements ISoundFontSynthesizerService {
     required double durationSeconds,
     required int sampleRate,
   }) {
-    final freq = 440.0 * math.pow(2.0, (midiPitch - 69) / 12.0);
+    final freq = PitchConverter.midiToFrequency(midiPitch);
     final totalSamples = (durationSeconds * sampleRate).round();
     final samples = Float64List(totalSamples);
 

@@ -1,10 +1,29 @@
-/// Métrica de compás musical (e.g. 4/4, 3/4, 2/4, 6/8).
+import '../../../core/domain/theory/theory.dart' as theory;
+
+/// Métrica de compás musical (e.g. 4/4, 3/4, 2/4, 6/8, 3+2+2/8).
 /// Modelo de dominio inmutable para la representación jerárquica de partituras.
 class TimeSignature {
-  final int numerator;   // Número de pulsos por compás (e.g. 3, 4, 6)
-  final int denominator; // Unidad de figura del pulso (e.g. 4 para negra, 8 para corchea)
+  final int
+  numerator; // Número de pulsos por compás (e.g. 3, 4, 6, 7 en 3+2+2/8)
+  final int
+  denominator; // Unidad de figura del pulso (e.g. 4 para negra, 8 para corchea)
+  final List<int>?
+  additiveGroups; // Grupos aditivos opcionales (e.g. [3, 2, 2] para 3+2+2/8)
 
-  const TimeSignature(this.numerator, this.denominator);
+  const TimeSignature(this.numerator, this.denominator, {this.additiveGroups});
+
+  factory TimeSignature.parse(String raw) {
+    final parsed = theory.TimeSignature.parse(raw);
+    return TimeSignature.fromTheory(parsed);
+  }
+
+  factory TimeSignature.fromTheory(theory.TimeSignature ts) {
+    return TimeSignature(
+      ts.numerator,
+      ts.denominator,
+      additiveGroups: ts.isAdditive ? ts.numeratorGroups : null,
+    );
+  }
 
   static const TimeSignature commonTime44 = TimeSignature(4, 4);
   static const TimeSignature waltzTime34 = TimeSignature(3, 4);
@@ -24,34 +43,81 @@ class TimeSignature {
     complexTime54,
   ];
 
-  /// Cantidad total de sub-ticks (semicorcheas, resolución base = 1/16) en este compás.
-  /// Fórmula: numerador * (16 / denominador)
-  int get totalTicks => (numerator * (16 ~/ denominator));
+  /// Convierte esta signatura al tipo canonico [theory.TimeSignature] en PPQ 960.
+  theory.TimeSignature toTheory() {
+    final groups = additiveGroups;
+    if (groups != null && groups.length > 1) {
+      return theory.TimeSignature.additive(groups, denominator);
+    }
+    return theory.TimeSignature.validated(numerator, denominator);
+  }
+
+  /// Cantidad total de sub-ticks en la rejilla legacy de semicorcheas (`1/16`, 4 ticks por negra).
+  /// Formula sin truncamiento de `16 ~/ denominator`: `(numerator * 16) ~/ denominator`
+  /// (corrige el colapso `4/32 -> 0` de `numerator * (16 ~/ denominator)`).
+  int get totalTicks => denominator > 0 ? (numerator * 16) ~/ denominator : 0;
+
+  /// Cantidad total de ticks en la rejilla canonica [theory.ppq] = 960.
+  int get totalTicks960 => toTheory().totalTicks;
+
+  /// Cantidad total de ticks para una resolucion [ticksPerQuarter] arbitraria.
+  int totalTicksForPpq(int ticksPerQuarter) {
+    if (denominator <= 0 || ticksPerQuarter <= 0) return 0;
+    if (ticksPerQuarter == theory.ppq) return totalTicks960;
+    return (numerator * 4 * ticksPerQuarter) ~/ denominator;
+  }
 
   @override
-  String toString() => '$numerator/$denominator';
+  String toString() {
+    final groups = additiveGroups;
+    if (groups != null && groups.length > 1) {
+      return '${groups.join('+')}/$denominator';
+    }
+    return '$numerator/$denominator';
+  }
 
   @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is TimeSignature &&
-          runtimeType == other.runtimeType &&
-          numerator == other.numerator &&
-          denominator == other.denominator;
+  bool operator ==(Object other) {
+    if (identical(this, other)) return true;
+    if (other is! TimeSignature || runtimeType != other.runtimeType) {
+      return false;
+    }
+    if (numerator != other.numerator || denominator != other.denominator) {
+      return false;
+    }
+    final a = additiveGroups;
+    final b = other.additiveGroups;
+    if (a == null && b == null) return true;
+    if (a == null || b == null || a.length != b.length) return false;
+    for (int i = 0; i < a.length; i++) {
+      if (a[i] != b[i]) return false;
+    }
+    return true;
+  }
 
   @override
-  int get hashCode => numerator.hashCode ^ denominator.hashCode;
+  int get hashCode => Object.hash(
+    numerator,
+    denominator,
+    additiveGroups == null ? null : Object.hashAll(additiveGroups!),
+  );
 }
 
 /// Figura musical o silencio dentro de un compás jerárquico.
 class HierarchicalNote {
-  final int startTick;     // Sub-tick de inicio dentro del compás (de 0 a totalTicks - 1)
-  final int durationTicks; // Duración en sub-ticks de resolución base (semicorcheas)
-  final String noteName;   // Nombre de la nota con octava (ej: "Do4", "Mi4", "Sol#5"). Vacío si es silencio.
-  final bool isRest;       // True si representa un silencio musical
-  final bool isTied;       // True si la nota está ligada prolongando su duración acústica
-  final int voice;         // Número de voz polifónica (1 = voz principal, 2+ = voces independientes)
-  final int staff;         // Número de pentagrama (1 = superior/Sol, 2 = inferior/Fa en Grand Staff)
+  final int
+  startTick; // Sub-tick de inicio dentro del compás (de 0 a totalTicks - 1)
+  final int
+  durationTicks; // Duración en sub-ticks de resolución base (semicorcheas)
+  final String
+  noteName; // Nombre de la nota con octava (ej: "Do4", "Mi4", "Sol#5"). Vacío si es silencio.
+  final bool isRest; // True si representa un silencio musical
+  final bool
+  isTied; // True si la nota está ligada prolongando su duración acústica
+  final int
+  voice; // Número de voz polifónica (1 = voz principal, 2+ = voces independientes)
+  final int
+  staff; // Número de pentagrama (1 = superior/Sol, 2 = inferior/Fa en Grand Staff)
 
   const HierarchicalNote({
     required this.startTick,
@@ -103,13 +169,23 @@ class HierarchicalNote {
 
   int get endTick => startTick + durationTicks;
 
-  /// True si la duración corresponde a una figura con puntillo de aumentación
-  /// (redonda con puntillo = 24, blanca = 12, negra = 6, corchea = 3 sub-ticks).
+  /// True si la duración corresponde a una figura con puntillo o doble puntillo
+  /// (legacy 1/16: 24, 12, 6, 3; PPQ 960: 2880, 1440, 720, 360, 180, 90, 1680, 840, 420, 210).
   bool get isDotted =>
       durationTicks == 24 ||
       durationTicks == 12 ||
       durationTicks == 6 ||
-      durationTicks == 3;
+      durationTicks == 3 ||
+      durationTicks == 2880 ||
+      durationTicks == 1440 ||
+      durationTicks == 720 ||
+      durationTicks == 360 ||
+      durationTicks == 180 ||
+      durationTicks == 90 ||
+      durationTicks == 1680 ||
+      durationTicks == 840 ||
+      durationTicks == 420 ||
+      durationTicks == 210;
 
   HierarchicalNote copyWith({
     int? startTick,
@@ -132,14 +208,14 @@ class HierarchicalNote {
   }
 
   Map<String, dynamic> toMap() => {
-        'startTick': startTick,
-        'durationTicks': durationTicks,
-        'noteName': noteName,
-        'isRest': isRest,
-        'isTied': isTied,
-        'voice': voice,
-        'staff': staff,
-      };
+    'startTick': startTick,
+    'durationTicks': durationTicks,
+    'noteName': noteName,
+    'isRest': isRest,
+    'isTied': isTied,
+    'voice': voice,
+    'staff': staff,
+  };
 
   factory HierarchicalNote.fromMap(Map<String, dynamic> map) {
     return HierarchicalNote(
@@ -168,14 +244,14 @@ class HierarchicalNote {
 
   @override
   int get hashCode => Object.hash(
-        startTick,
-        durationTicks,
-        noteName,
-        isRest,
-        isTied,
-        voice,
-        staff,
-      );
+    startTick,
+    durationTicks,
+    noteName,
+    isRest,
+    isTied,
+    voice,
+    staff,
+  );
 }
 
 /// Compás individual dentro de la obra musical.
@@ -184,27 +260,35 @@ class MeasureEntity {
   final TimeSignature timeSignature;
   final List<HierarchicalNote> notes;
   final int keySignatureFifths; // Armadura de clave (-7 a +7)
+  final int
+  ticksPerQuarter; // Resolucion del compas (4 en v1 legacy, 960 en v2 PPQ 960)
 
   const MeasureEntity({
     required this.index,
     required this.timeSignature,
     required this.notes,
     this.keySignatureFifths = 0,
+    this.ticksPerQuarter = theory.legacyTicksPerQuarter,
   });
+
+  /// Total de ticks esperados para este compas segun su [ticksPerQuarter].
+  int get expectedTotalTicks => timeSignature.totalTicksForPpq(ticksPerQuarter);
 
   /// Verifica si la suma de duraciones coincide exactamente con la métrica del compás.
   /// Soporta tanto melodías monofónicas como acordes polifónicos con notas simultáneas.
   bool get isValidMeasure {
+    final targetTicks = expectedTotalTicks;
+    if (targetTicks <= 0) return false;
     final Set<int> occupiedTicks = {};
     for (final note in notes) {
-      if (note.startTick < 0 || note.endTick > timeSignature.totalTicks) {
+      if (note.startTick < 0 || note.endTick > targetTicks) {
         return false;
       }
       for (int t = note.startTick; t < note.endTick; t++) {
         occupiedTicks.add(t);
       }
     }
-    return occupiedTicks.length == timeSignature.totalTicks;
+    return occupiedTicks.length == targetTicks;
   }
 
   MeasureEntity copyWith({
@@ -212,88 +296,200 @@ class MeasureEntity {
     TimeSignature? timeSignature,
     List<HierarchicalNote>? notes,
     int? keySignatureFifths,
+    int? ticksPerQuarter,
   }) {
     return MeasureEntity(
       index: index ?? this.index,
       timeSignature: timeSignature ?? this.timeSignature,
       notes: notes ?? this.notes,
       keySignatureFifths: keySignatureFifths ?? this.keySignatureFifths,
+      ticksPerQuarter: ticksPerQuarter ?? this.ticksPerQuarter,
     );
   }
 
   Map<String, dynamic> toMap() => {
-        'index': index,
-        'timeSignature': timeSignature.toString(),
-        'notes': notes.map((n) => n.toMap()).toList(),
-        'keySignatureFifths': keySignatureFifths,
-      };
+    'index': index,
+    'timeSignature': timeSignature.toString(),
+    'notes': notes.map((n) => n.toMap()).toList(),
+    'keySignatureFifths': keySignatureFifths,
+    'ticksPerQuarter': ticksPerQuarter,
+  };
 
-  factory MeasureEntity.fromMap(Map<String, dynamic> map) {
+  factory MeasureEntity.fromMap(
+    Map<String, dynamic> map, {
+    int defaultTicksPerQuarter = theory.legacyTicksPerQuarter,
+  }) {
     final rawNotes = map['notes'] as List<dynamic>? ?? [];
     final sigStr = map['timeSignature'] as String? ?? '4/4';
-    final parts = sigStr.split('/');
-    final sig = TimeSignature(
-      int.tryParse(parts[0]) ?? 4,
-      parts.length > 1 ? (int.tryParse(parts[1]) ?? 4) : 4,
-    );
+    TimeSignature sig;
+    try {
+      sig = TimeSignature.parse(sigStr);
+    } catch (_) {
+      final parts = sigStr.split('/');
+      sig = TimeSignature(
+        int.tryParse(parts[0]) ?? 4,
+        parts.length > 1 ? (int.tryParse(parts[1]) ?? 4) : 4,
+      );
+    }
     return MeasureEntity(
       index: (map['index'] as num?)?.toInt() ?? 0,
       timeSignature: sig,
-      notes: rawNotes.map((n) => HierarchicalNote.fromMap(n as Map<String, dynamic>)).toList(),
+      notes: rawNotes
+          .map((n) => HierarchicalNote.fromMap(n as Map<String, dynamic>))
+          .toList(),
       keySignatureFifths: (map['keySignatureFifths'] as num?)?.toInt() ?? 0,
+      ticksPerQuarter:
+          (map['ticksPerQuarter'] as num?)?.toInt() ?? defaultTicksPerQuarter,
     );
   }
 }
 
 /// Obra musical o estudio pedagógico completo.
 class HierarchicalScore {
+  static const int legacySchemaVersion = 1;
+  static const int currentSchemaVersion = 2;
+
   final String title;
   final int baseBpm;
   final List<MeasureEntity> measures;
-  final int staffCount; // Número de pentagramas (1 = estándar, 2 = Grand Staff de piano)
+  final int
+  staffCount; // Número de pentagramas (1 = estándar, 2 = Grand Staff de piano)
+  final int
+  schemaVersion; // 1 = rejilla legacy 1/16, 2 = rejilla canonica PPQ 960
+  final int ticksPerQuarter; // 4 en v1, 960 en v2
+  final theory.TempoMap? tempoMap;
+  final theory.KeyMap? keyMap;
+  final theory.Anacrusis? anacrusis;
 
   const HierarchicalScore({
     required this.title,
     this.baseBpm = 75,
     required this.measures,
     this.staffCount = 1,
+    this.schemaVersion = legacySchemaVersion,
+    this.ticksPerQuarter = theory.legacyTicksPerQuarter,
+    this.tempoMap,
+    this.keyMap,
+    this.anacrusis,
   });
 
   int get totalMeasures => measures.length;
 
-  bool get isValidScore => measures.isNotEmpty && measures.every((m) => m.isValidMeasure);
+  /// Factor multiplicativo para proyectar los ticks de esta partitura a PPQ 960.
+  int get tickToPpq960Scale =>
+      ticksPerQuarter == theory.ppq ? 1 : (theory.ppq ~/ ticksPerQuarter);
+
+  /// [theory.TempoMap] efectivo de la partitura (usa [tempoMap] si existe o constante [baseBpm]).
+  theory.TempoMap get effectiveTempoMap =>
+      tempoMap ??
+      theory.TempoMap.constant(baseBpm > 0 ? baseBpm.toDouble() : 120.0);
+
+  bool get isValidScore =>
+      measures.isNotEmpty && measures.every((m) => m.isValidMeasure);
 
   HierarchicalScore copyWith({
     String? title,
     int? baseBpm,
     List<MeasureEntity>? measures,
     int? staffCount,
+    int? schemaVersion,
+    int? ticksPerQuarter,
+    theory.TempoMap? tempoMap,
+    theory.KeyMap? keyMap,
+    theory.Anacrusis? anacrusis,
   }) {
     return HierarchicalScore(
       title: title ?? this.title,
       baseBpm: baseBpm ?? this.baseBpm,
       measures: measures ?? this.measures,
       staffCount: staffCount ?? this.staffCount,
+      schemaVersion: schemaVersion ?? this.schemaVersion,
+      ticksPerQuarter: ticksPerQuarter ?? this.ticksPerQuarter,
+      tempoMap: tempoMap ?? this.tempoMap,
+      keyMap: keyMap ?? this.keyMap,
+      anacrusis: anacrusis ?? this.anacrusis,
     );
   }
 
   Map<String, dynamic> toMap() => {
-        'title': title,
-        'baseBpm': baseBpm,
-        'measures': measures.map((m) => m.toMap()).toList(),
-        'staffCount': staffCount,
-      };
+    'schemaVersion': schemaVersion,
+    'ticksPerQuarter': ticksPerQuarter,
+    'title': title,
+    'baseBpm': baseBpm,
+    'measures': measures.map((m) => m.toMap()).toList(),
+    'staffCount': staffCount,
+    if (tempoMap != null) 'tempoMap': tempoMap!.toJson(),
+    if (keyMap != null) 'keyMap': keyMap!.toJson(),
+    if (anacrusis != null) 'anacrusis': anacrusis!.toJson(),
+  };
 
   factory HierarchicalScore.fromMap(Map<String, dynamic> map) {
+    final schemaVersion =
+        (map['schemaVersion'] as num?)?.toInt() ?? legacySchemaVersion;
+    final defaultTpq = schemaVersion >= currentSchemaVersion
+        ? theory.ppq
+        : theory.legacyTicksPerQuarter;
+    final ticksPerQuarter =
+        (map['ticksPerQuarter'] as num?)?.toInt() ?? defaultTpq;
     final rawMeasures = map['measures'] as List<dynamic>? ?? [];
     final rawStaffCount = (map['staffCount'] as num?)?.toInt() ?? 1;
+    final rawTempoMap = map['tempoMap'];
+    final rawKeyMap = map['keyMap'];
+    final rawAnacrusis = map['anacrusis'];
+
     return HierarchicalScore(
       title: map['title'] as String? ?? '',
       baseBpm: (map['baseBpm'] as num?)?.toInt() ?? 120,
-      measures: rawMeasures.map((m) => MeasureEntity.fromMap(m as Map<String, dynamic>)).toList(),
+      measures: rawMeasures
+          .map(
+            (m) => MeasureEntity.fromMap(
+              m as Map<String, dynamic>,
+              defaultTicksPerQuarter: ticksPerQuarter,
+            ),
+          )
+          .toList(),
       staffCount: rawStaffCount < 1 ? 1 : rawStaffCount,
+      schemaVersion: schemaVersion,
+      ticksPerQuarter: ticksPerQuarter,
+      tempoMap: rawTempoMap is Map<String, dynamic>
+          ? theory.TempoMap.fromJson(rawTempoMap)
+          : null,
+      keyMap: rawKeyMap is Map<String, dynamic>
+          ? theory.KeyMap.fromJson(rawKeyMap)
+          : null,
+      anacrusis: rawAnacrusis is Map<String, dynamic>
+          ? theory.Anacrusis.fromJson(rawAnacrusis)
+          : null,
     );
   }
+
+  @override
+  bool operator ==(Object other) {
+    if (identical(this, other)) return true;
+    if (other is! HierarchicalScore) return false;
+    if (title != other.title ||
+        baseBpm != other.baseBpm ||
+        staffCount != other.staffCount ||
+        schemaVersion != other.schemaVersion ||
+        ticksPerQuarter != other.ticksPerQuarter ||
+        measures.length != other.measures.length) {
+      return false;
+    }
+    for (int i = 0; i < measures.length; i++) {
+      if (measures[i] != other.measures[i]) return false;
+    }
+    return true;
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    title,
+    baseBpm,
+    staffCount,
+    schemaVersion,
+    ticksPerQuarter,
+    Object.hashAll(measures),
+  );
 
   /// Genera estudios pedagógicos canónicos para validación y práctica interactiva.
   static List<HierarchicalScore> getCanonicalStudies() {
@@ -306,23 +502,66 @@ class HierarchicalScore {
             index: 0,
             timeSignature: TimeSignature.commonTime44,
             notes: [
-              HierarchicalNote.note(startTick: 0, durationTicks: 4, noteName: "Do4"), // Negra
-              HierarchicalNote.rest(startTick: 4, durationTicks: 4),                   // Silencio negra
-              HierarchicalNote.note(startTick: 8, durationTicks: 2, noteName: "Re4"), // Corchea
-              HierarchicalNote.note(startTick: 10, durationTicks: 2, noteName: "Mi4"),// Corchea
-              HierarchicalNote.note(startTick: 12, durationTicks: 1, noteName: "Fa4"),// Semicorcheas
-              HierarchicalNote.note(startTick: 13, durationTicks: 1, noteName: "Sol4"),
-              HierarchicalNote.note(startTick: 14, durationTicks: 1, noteName: "La4"),
-              HierarchicalNote.note(startTick: 15, durationTicks: 1, noteName: "Si4"),
+              HierarchicalNote.note(
+                startTick: 0,
+                durationTicks: 4,
+                noteName: "Do4",
+              ), // Negra
+              HierarchicalNote.rest(
+                startTick: 4,
+                durationTicks: 4,
+              ), // Silencio negra
+              HierarchicalNote.note(
+                startTick: 8,
+                durationTicks: 2,
+                noteName: "Re4",
+              ), // Corchea
+              HierarchicalNote.note(
+                startTick: 10,
+                durationTicks: 2,
+                noteName: "Mi4",
+              ), // Corchea
+              HierarchicalNote.note(
+                startTick: 12,
+                durationTicks: 1,
+                noteName: "Fa4",
+              ), // Semicorcheas
+              HierarchicalNote.note(
+                startTick: 13,
+                durationTicks: 1,
+                noteName: "Sol4",
+              ),
+              HierarchicalNote.note(
+                startTick: 14,
+                durationTicks: 1,
+                noteName: "La4",
+              ),
+              HierarchicalNote.note(
+                startTick: 15,
+                durationTicks: 1,
+                noteName: "Si4",
+              ),
             ],
           ),
           MeasureEntity(
             index: 1,
             timeSignature: TimeSignature.commonTime44,
             notes: [
-              HierarchicalNote.note(startTick: 0, durationTicks: 8, noteName: "Do5"), // Blanca
-              HierarchicalNote.note(startTick: 8, durationTicks: 4, noteName: "Sol4"),// Negra
-              HierarchicalNote.note(startTick: 12, durationTicks: 4, noteName: "Do4"),// Negra resolutiva
+              HierarchicalNote.note(
+                startTick: 0,
+                durationTicks: 8,
+                noteName: "Do5",
+              ), // Blanca
+              HierarchicalNote.note(
+                startTick: 8,
+                durationTicks: 4,
+                noteName: "Sol4",
+              ), // Negra
+              HierarchicalNote.note(
+                startTick: 12,
+                durationTicks: 4,
+                noteName: "Do4",
+              ), // Negra resolutiva
             ],
           ),
         ],
@@ -335,18 +574,42 @@ class HierarchicalScore {
             index: 0,
             timeSignature: TimeSignature.waltzTime34,
             notes: [
-              HierarchicalNote.note(startTick: 0, durationTicks: 4, noteName: "Sol4"), // Negra
-              HierarchicalNote.note(startTick: 4, durationTicks: 4, noteName: "Mi4"),  // Negra
-              HierarchicalNote.note(startTick: 8, durationTicks: 4, noteName: "Do4"),  // Negra
+              HierarchicalNote.note(
+                startTick: 0,
+                durationTicks: 4,
+                noteName: "Sol4",
+              ), // Negra
+              HierarchicalNote.note(
+                startTick: 4,
+                durationTicks: 4,
+                noteName: "Mi4",
+              ), // Negra
+              HierarchicalNote.note(
+                startTick: 8,
+                durationTicks: 4,
+                noteName: "Do4",
+              ), // Negra
             ],
           ),
           MeasureEntity(
             index: 1,
             timeSignature: TimeSignature.waltzTime34,
             notes: [
-              HierarchicalNote.note(startTick: 0, durationTicks: 4, noteName: "Re4"),  // Negra
-              HierarchicalNote.note(startTick: 4, durationTicks: 4, noteName: "Fa4"),  // Negra
-              HierarchicalNote.note(startTick: 8, durationTicks: 4, noteName: "Mi4"),  // Negra
+              HierarchicalNote.note(
+                startTick: 0,
+                durationTicks: 4,
+                noteName: "Re4",
+              ), // Negra
+              HierarchicalNote.note(
+                startTick: 4,
+                durationTicks: 4,
+                noteName: "Fa4",
+              ), // Negra
+              HierarchicalNote.note(
+                startTick: 8,
+                durationTicks: 4,
+                noteName: "Mi4",
+              ), // Negra
             ],
           ),
         ],
@@ -359,18 +622,41 @@ class HierarchicalScore {
             index: 0,
             timeSignature: TimeSignature.compoundTime68,
             notes: [
-              HierarchicalNote.note(startTick: 0, durationTicks: 6, noteName: "La4"), // Negra con puntillo (6 semicorcheas)
-              HierarchicalNote.note(startTick: 6, durationTicks: 2, noteName: "Sol4"),// Corchea (2 semicorcheas)
-              HierarchicalNote.note(startTick: 8, durationTicks: 2, noteName: "Fa#4"),// Corchea
-              HierarchicalNote.note(startTick: 10, durationTicks: 2, noteName: "Mi4"),// Corchea
+              HierarchicalNote.note(
+                startTick: 0,
+                durationTicks: 6,
+                noteName: "La4",
+              ), // Negra con puntillo (6 semicorcheas)
+              HierarchicalNote.note(
+                startTick: 6,
+                durationTicks: 2,
+                noteName: "Sol4",
+              ), // Corchea (2 semicorcheas)
+              HierarchicalNote.note(
+                startTick: 8,
+                durationTicks: 2,
+                noteName: "Fa#4",
+              ), // Corchea
+              HierarchicalNote.note(
+                startTick: 10,
+                durationTicks: 2,
+                noteName: "Mi4",
+              ), // Corchea
             ],
           ),
           MeasureEntity(
             index: 1,
             timeSignature: TimeSignature.compoundTime68,
             notes: [
-              HierarchicalNote.note(startTick: 0, durationTicks: 6, noteName: "Re4"), // Negra con puntillo
-              HierarchicalNote.rest(startTick: 6, durationTicks: 6),                  // Silencio de negra con puntillo
+              HierarchicalNote.note(
+                startTick: 0,
+                durationTicks: 6,
+                noteName: "Re4",
+              ), // Negra con puntillo
+              HierarchicalNote.rest(
+                startTick: 6,
+                durationTicks: 6,
+              ), // Silencio de negra con puntillo
             ],
           ),
         ],

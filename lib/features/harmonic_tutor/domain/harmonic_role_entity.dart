@@ -22,7 +22,8 @@ enum HarmonicRole {
     tetOffsetCents: 11.73,
     labelEs: 'Segunda Menor',
     symbol: 'm2',
-    description: 'Semitono diatónico justo (16/15). Tocar +12 c más alto que 12-TET.',
+    description:
+        'Semitono diatónico justo (16/15). Tocar +12 c más alto que 12-TET.',
   ),
   majorSecond(
     semitones: 2,
@@ -42,7 +43,8 @@ enum HarmonicRole {
     tetOffsetCents: 15.64,
     labelEs: 'Tercera Menor',
     symbol: 'm3',
-    description: 'Tercera menor pura (6/5). Tocar +16 c más alto que 12-TET para eliminar aspereza.',
+    description:
+        'Tercera menor pura (6/5). Tocar +16 c más alto que 12-TET para eliminar aspereza.',
   ),
   majorThird(
     semitones: 4,
@@ -52,7 +54,8 @@ enum HarmonicRole {
     tetOffsetCents: -13.69,
     labelEs: 'Tercera Mayor',
     symbol: 'M3',
-    description: 'Tercera mayor pura (5/4). Tocar -14 c más bajo que 12-TET para anular el batimiento.',
+    description:
+        'Tercera mayor pura (5/4). Tocar -14 c más bajo que 12-TET para anular el batimiento.',
   ),
   perfectFourth(
     semitones: 5,
@@ -62,7 +65,8 @@ enum HarmonicRole {
     tetOffsetCents: -1.96,
     labelEs: 'Cuarta Justa',
     symbol: '4',
-    description: 'Cuarta justa natural (4/3). Tocar -2 c ligeramente más bajo que 12-TET.',
+    description:
+        'Cuarta justa natural (4/3). Tocar -2 c ligeramente más bajo que 12-TET.',
   ),
   tritone(
     semitones: 6,
@@ -82,7 +86,8 @@ enum HarmonicRole {
     tetOffsetCents: 1.96,
     labelEs: 'Quinta Justa',
     symbol: '5',
-    description: 'Quinta justa pura (3/2). Tocar +2 c sutilmente más alto que 12-TET.',
+    description:
+        'Quinta justa pura (3/2). Tocar +2 c sutilmente más alto que 12-TET.',
   ),
   minorSixth(
     semitones: 8,
@@ -112,7 +117,19 @@ enum HarmonicRole {
     tetOffsetCents: -31.17,
     labelEs: 'Séptima Armónica (Dominante)',
     symbol: '7',
-    description: 'Séptima armónica de límite 7 (7/4). Tocar -31 c notablemente más bajo para acorde dominante puro.',
+    description:
+        'Séptima armónica de límite 7 (7/4). Tocar -31 c notablemente más bajo para acorde dominante puro.',
+  ),
+  diatonicMinorSeventh(
+    semitones: 10,
+    numerator: 9,
+    denominator: 5,
+    justCents: 1017.60,
+    tetOffsetCents: 17.60,
+    labelEs: 'Séptima Menor Diatónica',
+    symbol: 'm7',
+    description:
+        'Séptima menor de límite 5 (9/5). Tocar +18 c más alto en contextos diatónicos/modales no dominantes.',
   ),
   majorSeventh(
     semitones: 11,
@@ -122,7 +139,8 @@ enum HarmonicRole {
     tetOffsetCents: -11.73,
     labelEs: 'Séptima Mayor',
     symbol: 'M7',
-    description: 'Séptima mayor clásica (15/8). Tocar -12 c más bajo que 12-TET.',
+    description:
+        'Séptima mayor clásica (15/8). Tocar -12 c más bajo que 12-TET.',
   );
 
   final int semitones;
@@ -162,19 +180,36 @@ enum HarmonicRole {
 enum HarmonicChordType {
   majorTriad(
     label: 'Tríada Mayor (1 - 3 - 5)',
-    roles: [HarmonicRole.root, HarmonicRole.majorThird, HarmonicRole.perfectFifth],
+    roles: [
+      HarmonicRole.root,
+      HarmonicRole.majorThird,
+      HarmonicRole.perfectFifth,
+    ],
   ),
   minorTriad(
     label: 'Tríada Menor (1 - b3 - 5)',
-    roles: [HarmonicRole.root, HarmonicRole.minorThird, HarmonicRole.perfectFifth],
+    roles: [
+      HarmonicRole.root,
+      HarmonicRole.minorThird,
+      HarmonicRole.perfectFifth,
+    ],
   ),
   dominantSeventh(
     label: 'Séptima Dominante (1 - 3 - 5 - b7)',
-    roles: [HarmonicRole.root, HarmonicRole.majorThird, HarmonicRole.perfectFifth, HarmonicRole.harmonicSeventh],
+    roles: [
+      HarmonicRole.root,
+      HarmonicRole.majorThird,
+      HarmonicRole.perfectFifth,
+      HarmonicRole.harmonicSeventh,
+    ],
   ),
   suspendedFourth(
     label: 'Cuarta Suspendida (1 - 4 - 5)',
-    roles: [HarmonicRole.root, HarmonicRole.perfectFourth, HarmonicRole.perfectFifth],
+    roles: [
+      HarmonicRole.root,
+      HarmonicRole.perfectFourth,
+      HarmonicRole.perfectFifth,
+    ],
   ),
   powerChord(
     label: 'Quinta Pura / Power Chord (1 - 5)',
@@ -182,7 +217,12 @@ enum HarmonicChordType {
   ),
   majorSeventh(
     label: 'Séptima Mayor (1 - 3 - 5 - 7)',
-    roles: [HarmonicRole.root, HarmonicRole.majorThird, HarmonicRole.perfectFifth, HarmonicRole.majorSeventh],
+    roles: [
+      HarmonicRole.root,
+      HarmonicRole.majorThird,
+      HarmonicRole.perfectFifth,
+      HarmonicRole.majorSeventh,
+    ],
   );
 
   final String label;

@@ -1,43 +1,13 @@
-import 'dart:math' as math;
+import '../../../core/domain/theory/theory.dart';
 import '../../instrument/domain/instrument_profile_entity.dart';
 import 'guided_lesson_entity.dart';
 
 /// Motor de Dominio Puro para adaptar el sistema pedagógico (lecciones guiadas,
 /// ejercicios técnicos y canciones) a cualquier instrumento musical.
-/// 
+///
 /// 100% Pure Dart: Sin dependencias de UI, Flutter ni plugins externos.
 class InstrumentPedagogyAdapterEngine {
   const InstrumentPedagogyAdapterEngine();
-
-  static const List<String> _solfegeNoteNames = [
-    'Do',
-    'Do#',
-    'Re',
-    'Re#',
-    'Mi',
-    'Fa',
-    'Fa#',
-    'Sol',
-    'Sol#',
-    'La',
-    'La#',
-    'Si',
-  ];
-
-  static const List<String> _scientificNoteNames = [
-    'C',
-    'C#',
-    'D',
-    'D#',
-    'E',
-    'F',
-    'F#',
-    'G',
-    'G#',
-    'A',
-    'A#',
-    'B',
-  ];
 
   /// Adapta una lista completa de lecciones guiadas al instrumento especificado.
   List<GuidedLessonEntity> adaptLessons(
@@ -59,7 +29,8 @@ class InstrumentPedagogyAdapterEngine {
     return GuidedLessonEntity(
       id: lesson.id,
       title: lesson.title,
-      description: '${lesson.description} Adaptada a la tesitura y biomecánica de ${instrument.name}.',
+      description:
+          '${lesson.description} Adaptada a la tesitura y biomecánica de ${instrument.name}.',
       category: lesson.category,
       difficulty: lesson.difficulty,
       steps: adaptedSteps,
@@ -117,7 +88,10 @@ class InstrumentPedagogyAdapterEngine {
 
   /// Desplaza un valor MIDI por saltos de octava (+/- 12 semitonos) hasta
   /// ubicarlo en la zona ergonómica central de la tesitura del instrumento.
-  int shiftMidiToInstrumentRange(int midiNote, InstrumentProfileEntity instrument) {
+  int shiftMidiToInstrumentRange(
+    int midiNote,
+    InstrumentProfileEntity instrument,
+  ) {
     final minMidi = frequencyToMidi(instrument.minFrequencyHz);
     final maxMidi = frequencyToMidi(instrument.maxFrequencyHz);
 
@@ -149,74 +123,30 @@ class InstrumentPedagogyAdapterEngine {
     return shifted;
   }
 
-  /// Convierte un número de nota MIDI a frecuencia en Hertz (A4 = 69 = 440 Hz).
+  /// Convierte un numero de nota MIDI a frecuencia en Hertz (A4 = 69 = 440 Hz).
   double midiToFrequency(int midiNote) {
-    return 440.0 * math.pow(2.0, (midiNote - 69) / 12.0);
+    return PitchConverter.midiToFrequency(midiNote);
   }
 
-  /// Convierte una frecuencia en Hertz a número de nota MIDI redondeado.
+  /// Convierte una frecuencia en Hertz a numero de nota MIDI redondeado.
   int frequencyToMidi(double frequencyHz) {
-    if (frequencyHz <= 0) return 60; // Do4 por defecto
-    return (69 + 12.0 * (math.log(frequencyHz / 440.0) / math.ln2)).round();
+    return PitchConverter.tryFrequencyToMidi(
+          frequencyHz,
+          clampToMidiRange: true,
+        ) ??
+        60;
   }
 
-  /// Convierte nombre de nota en solfeo o cifrado (ej. "Sol4", "G4", "Do#3") a número MIDI.
+  /// Convierte nombre de nota en solfeo, cifrado o aleman a numero MIDI.
   int? noteNameToMidi(String noteName) {
-    final clean = noteName.trim();
-    if (clean.isEmpty) return null;
-
-    final match = RegExp(r'^([A-Za-z#♭]+)(\d+)$').firstMatch(clean);
-    if (match == null) return null;
-
-    final pitchPart = match.group(1)!;
-    final octave = int.tryParse(match.group(2)!) ?? 4;
-
-    // Normalizar accidental
-    String basePitch = pitchPart;
-    bool isSharp = false;
-    bool isFlat = false;
-
-    if (basePitch.endsWith('#')) {
-      isSharp = true;
-      basePitch = basePitch.substring(0, basePitch.length - 1);
-    } else if (basePitch.length > 1 && (basePitch.endsWith('b') || basePitch.endsWith('♭'))) {
-      isFlat = true;
-      basePitch = basePitch.substring(0, basePitch.length - 1);
-    }
-
-    int semitoneInOctave = -1;
-
-    // Buscar en solfeo
-    for (int i = 0; i < _solfegeNoteNames.length; i++) {
-      if (_solfegeNoteNames[i].toLowerCase() == basePitch.toLowerCase()) {
-        semitoneInOctave = i;
-        break;
-      }
-    }
-
-    // Buscar en notación científica
-    if (semitoneInOctave == -1) {
-      for (int i = 0; i < _scientificNoteNames.length; i++) {
-        if (_scientificNoteNames[i].toLowerCase() == basePitch.toLowerCase()) {
-          semitoneInOctave = i;
-          break;
-        }
-      }
-    }
-
-    if (semitoneInOctave == -1) return null;
-
-    if (isSharp) semitoneInOctave += 1;
-    if (isFlat) semitoneInOctave -= 1;
-
-    return (octave + 1) * 12 + semitoneInOctave;
+    return PitchConverter.tryNoteNameToMidi(noteName);
   }
 
-  /// Convierte un número MIDI a nombre de nota canónico en Solfeo (ej. 60 -> "Do4").
+  /// Convierte un numero MIDI a nombre de nota canonico en Solfeo (ej. 60 -> "Do4").
   String midiToNoteName(int midiNote) {
-    final semitone = ((midiNote % 12) + 12) % 12;
-    final octave = (midiNote ~/ 12) - 1;
-    return '${_solfegeNoteNames[semitone]}$octave';
+    return PitchConverter.midiToSolfege(
+      midiNote.clamp(SpelledPitch.minMidi, SpelledPitch.maxMidi),
+    );
   }
 
   /// Genera un consejo biomecánico según la familia del instrumento y registro.
@@ -228,7 +158,8 @@ class InstrumentPedagogyAdapterEngine {
   }) {
     switch (instrument.family) {
       case InstrumentFamily.strings:
-        if (instrument.id.contains('guitar') || instrument.id.contains('bass')) {
+        if (instrument.id.contains('guitar') ||
+            instrument.id.contains('bass')) {
           if (isHighRegister) {
             return 'En trastes agudos, usa la yema del dedo perpendicular al diapasón justo antes del traste para evitar zumbido (fret buzz).';
           }

@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:isolate';
+import '../../../core/domain/theory/theory.dart';
 import '../domain/i_metronome_service.dart';
 
 /// Implementación de infraestructura para la temporización de alta resolución en Isolate de Dart.
@@ -79,6 +80,15 @@ class MetronomeService implements IMeteredMetronomeService {
     return 16.0 / safeDenominator;
   }
 
+  /// Calcula el intervalo en microsegundos por sub-tick usando la funcion canonica [ticksToMs].
+  static double computeSubTickIntervalMicros(int bpm, int meterDenominator) {
+    final safeBpm = bpm.clamp(20, 300);
+    final safeDenominator = meterDenominator.clamp(1, 16);
+    final beatUnit = MusicalDuration.fromDenominator(safeDenominator);
+    final tempoMap = TempoMap.constant(safeBpm.toDouble(), beatUnit: beatUnit);
+    return ticksToMs(legacyTickToPpq960Factor, tempoMap) * 1000.0;
+  }
+
   static void _highResolutionTicksLogic(Map<String, dynamic> args) {
     final SendPort toMainPort = args['port'] as SendPort;
     final int bpm = ((args['bpm'] as int?) ?? 120).clamp(20, 300);
@@ -89,8 +99,10 @@ class MetronomeService implements IMeteredMetronomeService {
     final int meterDenominator = ((args['meterDenominator'] as int?) ?? 4)
         .clamp(1, 16);
 
-    final double subTicksPerBeat = computeSubTicksPerBeat(meterDenominator);
-    final double intervalMicros = 60000000.0 / (bpm * subTicksPerBeat);
+    final double intervalMicros = computeSubTickIntervalMicros(
+      bpm,
+      meterDenominator,
+    );
     final Stopwatch stopwatch = Stopwatch()..start();
     int totalEmitted = 0;
 

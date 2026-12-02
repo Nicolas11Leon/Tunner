@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import '../../core/domain/theory/theory.dart';
 import '../../features/instrument/domain/instrument_catalog_bridge.dart';
 import '../../features/instrument/domain/instrument_customization_profile.dart';
 import '../../features/instrument/domain/instrument_transposition_service.dart';
@@ -902,7 +903,7 @@ class InstrumentsMcpModule implements IMcpFeatureModule {
             profile,
             a4Ref: a4RefHz,
           )
-        : a4RefHz * math.pow(2.0, (soundingMidi - 69) / 12.0);
+        : PitchConverter.midiToFrequency(soundingMidi, a4: a4RefHz);
 
     return McpToolResult.json({
       'inputNote': note,
@@ -943,11 +944,14 @@ class InstrumentsMcpModule implements IMcpFeatureModule {
       stringIndex: stringIndex,
     );
     final transposedMidiNote = midiNote + universal.transpositionSemitones;
-    final equal12EdoHz =
-        customization.referencePitchA4 *
-        math.pow(2.0, (transposedMidiNote - 69) / 12.0);
-    final totalOffsetCents =
-        1200.0 * (math.log(frequencyHz / equal12EdoHz) / math.ln2);
+    final equal12EdoHz = PitchConverter.midiToFrequency(
+      transposedMidiNote,
+      a4: customization.referencePitchA4,
+    );
+    final totalOffsetCents = PitchConverter.centsBetween(
+      frequencyHz,
+      equal12EdoHz,
+    );
 
     return McpToolResult.json({
       'instrumentId': instrumentId,

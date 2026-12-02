@@ -1,8 +1,8 @@
 import 'dart:async';
-import 'dart:math' as math;
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import '../../../core/design_system/studio_design_system.dart';
+import '../../../core/domain/theory/theory.dart' hide Key, ChordQuality;
 import '../../tuner_viewmodel.dart';
 import 'tuner_state_selector.dart';
 import '../../tuner/presentation/acoustic_telemetry_bus.dart';
@@ -889,8 +889,10 @@ class ProductionAcousticLabWorkspaceView extends StatelessWidget {
     final rootIdx = _resolveRootIndex(chord);
     final rootName = _chromaticNoteNames[rootIdx];
     // Frecuencia base respecto a A4 (MIDI 69) en la octava central (C4 = MIDI 60).
-    final rootFrequency =
-        viewModel.referencePitch * math.pow(2.0, (60 + rootIdx - 69) / 12.0);
+    final rootFrequency = PitchConverter.midiToFrequency(
+      60 + rootIdx,
+      a4: viewModel.referencePitch,
+    );
 
     final tutorVm = HarmonicTutorViewModel(
       initialSession: HarmonicTutorSessionEntity(
