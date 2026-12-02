@@ -115,7 +115,10 @@ class DjTrackLoaderModal extends StatefulWidget {
 class _DjTrackLoaderModalState extends State<DjTrackLoaderModal> with SingleTickerProviderStateMixin {
   late final TabController _tabController;
   final TextEditingController _pathController = TextEditingController();
-  final List<SongPackage> _curatedLibrary = SongDecomposerService.getCuratedLibrary();
+  final List<SongPackage> _curatedLibrary = [
+    ...SongDecomposerService.getCuratedLibrary(),
+    ...SongDecomposerService.getPrerecordedRhythmBassLibrary(),
+  ];
 
   @override
   void initState() {

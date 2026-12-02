@@ -1280,6 +1280,8 @@ class _SongDecomposerModalState extends State<SongDecomposerModal> {
 
   Widget _buildTemplatesTab(TunnerThemePalette palette, bool isDark) {
     final templates = SongDecomposerService.getDecompositionTemplates();
+    final prerecordedRhythms =
+        SongDecomposerService.getPrerecordedRhythmBassLibrary();
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1366,6 +1368,98 @@ class _SongDecomposerModalState extends State<SongDecomposerModal> {
                     ),
                   ],
                 ),
+              ),
+            ),
+          );
+        }),
+        const SizedBox(height: 16),
+        Text(
+          "Partituras Pregrabadas (Beats de Bajo y Ritmos)",
+          style: TextStyle(
+            color: palette.textColor,
+            fontSize: 13,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+        const SizedBox(height: 6),
+        ...prerecordedRhythms.map((pkg) {
+          return Card(
+            margin: const EdgeInsets.only(bottom: 10),
+            color: palette.scaffoldBackground,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+              side: BorderSide(
+                color: palette.primaryAccent.withValues(alpha: 0.35),
+              ),
+            ),
+            elevation: 0,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              child: Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: palette.primaryAccent.withValues(alpha: 0.15),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Icon(
+                      Icons.graphic_eq,
+                      color: palette.primaryAccent,
+                      size: 20,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          pkg.title,
+                          style: TextStyle(
+                            color: palette.textColor,
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        Text(
+                          "${pkg.defaultBpm} BPM • ${pkg.initialTimeSignature} • Bajo en Clave de Fa + Grand Staff",
+                          style: TextStyle(
+                            color: palette.textMutedColor,
+                            fontSize: 10.5,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  ElevatedButton(
+                    key: Key('prerecorded_load_${pkg.id}'),
+                    onPressed: () {
+                      widget.viewModel.addSongPackage(pkg);
+                      widget.viewModel.loadSongPackage(pkg);
+                      Navigator.pop(context);
+                    },
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: palette.primaryAccent,
+                      foregroundColor: isDark ? Colors.black : Colors.white,
+                      elevation: 0,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 8,
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                    ),
+                    child: const Text(
+                      "Usar Beat",
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
           );

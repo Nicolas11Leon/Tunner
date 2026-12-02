@@ -38,9 +38,119 @@ class SongDecomposerService {
   static final List<SongPackage> _precomputedCuratedLibrary =
       List.unmodifiable(_buildCuratedLibrary());
 
+  /// Biblioteca precomputada (zero lazy computation) de Partituras Pregrabadas con beats de bajo por ritmo.
+  static final List<SongPackage> _precomputedRhythmBassLibrary =
+      List.unmodifiable(_buildPrerecordedRhythmBassLibrary());
+
   /// Retorna una copia mutable en O(1) de la biblioteca precomputada sin reconstrucción perezosa.
   static List<SongPackage> getCuratedLibrary() =>
       List<SongPackage>.from(_precomputedCuratedLibrary);
+
+  /// Retorna las Partituras Pregrabadas (beats de bajo y ritmos basicos) precomputadas en O(1).
+  static List<SongPackage> getPrerecordedRhythmBassLibrary() =>
+      List<SongPackage>.from(_precomputedRhythmBassLibrary);
+
+  static List<SongPackage> _buildPrerecordedRhythmBassLibrary() {
+    const rhythmSlots = [
+      EnsembleSlotEntity(
+        slotId: 'bass_groove',
+        instrument: InstrumentProfileEntity.electricBass,
+        role: EnsembleVoiceRole.bassLine,
+      ),
+      EnsembleSlotEntity(
+        slotId: 'piano_comp',
+        instrument: InstrumentProfileEntity.grandPiano,
+        role: EnsembleVoiceRole.fullPolyphonic,
+      ),
+    ];
+
+    return [
+      _buildCuratedPackageFromNotation(
+        id: 'rhythm_rock_pop_8th',
+        title: 'Rock / Pop 4/4 (Driving 8th Bass)',
+        composer: 'Patron Ritmico Tunner',
+        genre: MusicGenre.contemporary,
+        difficulty: SongDifficulty.beginner,
+        bpm: 120,
+        timeSignature: TimeSignature.commonTime44,
+        notation:
+            'Mi2:2 Mi2:2 Mi2:2 Mi2:2 Sol2:2 Sol2:2 La2:2 La2:2 & [Mi4,Sol#4,Si4]:8 [La4,Do#5,Mi5]:8 | Do3:2 Do3:2 Do3:2 Do3:2 Re3:2 Re3:2 Si2:2 Si2:2 & [Do4,Mi4,Sol4]:8 [Re4,Fa#4,La4]:8',
+        slots: rhythmSlots,
+      ),
+      _buildCuratedPackageFromNotation(
+        id: 'rhythm_salsa_tumbao',
+        title: 'Salsa / Tumbao Latino (Bajo Sincopado)',
+        composer: 'Patron Ritmico Tunner',
+        genre: MusicGenre.traditional,
+        difficulty: SongDifficulty.intermediate,
+        bpm: 96,
+        timeSignature: TimeSignature.commonTime44,
+        notation:
+            'Do3:6 Sol2:2 _:4 Sol2:4 & [Do4,Mi4,Sol4]:4 _:2 [Re4,Fa4,La4]:2 _:4 [Sol4,Si4,Re5]:4 | Fa2:6 Do3:2 _:4 Do3:4 & [Fa4,La4,Do5]:4 _:2 [Sol4,Si4,Re5]:2 _:4 [Do4,Mi4,Sol4]:4',
+        slots: rhythmSlots,
+      ),
+      _buildCuratedPackageFromNotation(
+        id: 'rhythm_bossa_nova',
+        title: 'Bossa Nova / Samba (Tónica y Quinta)',
+        composer: 'Patron Ritmico Tunner',
+        genre: MusicGenre.jazz,
+        difficulty: SongDifficulty.intermediate,
+        bpm: 128,
+        timeSignature: TimeSignature.commonTime44,
+        notation:
+            'Do3:6 Sol2:2 Sol2:4 Do3:4 & [Mi4,Sol4,Si4]:6 [Mi4,Sol4,Si4]:4 _:6 | Re3:6 La2:2 Sol2:6 Do3:2 & [Fa4,La4,Do5]:6 [Fa4,Sol4,Si4]:4 _:6',
+        slots: rhythmSlots,
+      ),
+      _buildCuratedPackageFromNotation(
+        id: 'rhythm_reggaeton_dembow',
+        title: 'Reggaeton / Dembow (Beat de Bajo Tresillo)',
+        composer: 'Patron Ritmico Tunner',
+        genre: MusicGenre.contemporary,
+        difficulty: SongDifficulty.beginner,
+        bpm: 94,
+        timeSignature: TimeSignature.commonTime44,
+        notation:
+            'La2:6 Mi2:2 La2:4 Mi2:4 & [La3,Do4,Mi4]:6 [La3,Do4,Mi4]:2 [Mi4,Sol4,Si4]:4 _:4 | Fa2:6 Do2:2 Sol2:4 Re2:4 & [Fa3,La3,Do4]:6 [Sol3,Si3,Re4]:2 [Sol3,Si3,Re4]:4 _:4',
+        slots: rhythmSlots,
+      ),
+      _buildCuratedPackageFromNotation(
+        id: 'rhythm_jazz_walking_bass',
+        title: 'Jazz Walking Bass (II - V - I)',
+        composer: 'Patron Ritmico Tunner',
+        genre: MusicGenre.jazz,
+        difficulty: SongDifficulty.intermediate,
+        bpm: 132,
+        timeSignature: TimeSignature.commonTime44,
+        notation:
+            'Re2:4 Fa2:4 La2:4 Do3:4 & [Fa4,La4,Do5,Mi5]:8 [Fa4,Sol4,Si4,Re5]:8 | Sol2:4 Si2:4 Re3:4 Do3:4 & [Mi4,Sol4,Si4,Re5]:16',
+        slots: rhythmSlots,
+      ),
+      _buildCuratedPackageFromNotation(
+        id: 'rhythm_funk_slap',
+        title: 'Funk / Slap Groove (Octavas en Semicorcheas)',
+        composer: 'Patron Ritmico Tunner',
+        genre: MusicGenre.contemporary,
+        difficulty: SongDifficulty.advanced,
+        bpm: 112,
+        timeSignature: TimeSignature.commonTime44,
+        notation:
+            'Mi2:2 Mi3:2 _:2 Mi2:2 Sol2:4 La2:4 & [Mi4,Sol4,Si4,Re5]:4 _:4 [Mi4,Sol4,Si4,Re5]:2 _:6 | Mi2:2 Mi3:2 _:2 Re3:2 Do3:4 Si2:4 & [Re4,Fa#4,La4]:4 _:4 [Do4,Mi4,Sol4]:4 _:4',
+        slots: rhythmSlots,
+      ),
+      _buildCuratedPackageFromNotation(
+        id: 'rhythm_waltz_34',
+        title: 'Vals Clasico 3/4 (Bajo en Pulso 1)',
+        composer: 'Patron Ritmico Tunner',
+        genre: MusicGenre.classical,
+        difficulty: SongDifficulty.beginner,
+        bpm: 116,
+        timeSignature: TimeSignature.waltzTime34,
+        notation:
+            'Do2:4 [Sol3,Do4,Mi4]:4 [Sol3,Do4,Mi4]:4 | Sol2:4 [Si3,Re4,Fa4]:4 [Si3,Re4,Fa4]:4',
+        slots: rhythmSlots,
+      ),
+    ];
+  }
 
   static List<SongPackage> _buildCuratedLibrary() {
     return [
