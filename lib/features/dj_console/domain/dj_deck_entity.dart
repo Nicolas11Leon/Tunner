@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dj_fader_law.dart';
 import 'dj_harmonic_camelot_engine.dart';
 import 'dj_stem_isolation_entity.dart';
 
@@ -106,7 +107,9 @@ class DjDeckEntity {
 
   /// Effective Camelot key after any semitone shift (or pitch shift when Key-Lock is off).
   CamelotKey get effectiveCamelotKey {
-    final autoPitchSemitones = isKeyLockEnabled ? 0 : (centsOffset / 100.0).round();
+    final autoPitchSemitones = isKeyLockEnabled
+        ? 0
+        : (centsOffset / 100.0).round();
     return DjHarmonicCamelotEngine.transpose(
       camelotKey,
       pitchSemitonesShift + autoPitchSemitones,
@@ -118,14 +121,24 @@ class DjDeckEntity {
 
   /// Effective gain level in decibels: 20 * log10(trim).
   /// 0.0 trim corresponds to -infinity dB (capped at -60 dB for UI display).
-  double get trimDb => trim <= 0.001 ? -60.0 : 20.0 * (math.log(trim) / math.ln10);
+  double get trimDb =>
+      trim <= 0.001 ? -60.0 : 20.0 * (math.log(trim) / math.ln10);
+
+  /// Channel fader level calibrated in decibels via [DjFaderLaw].
+  double get volumeDb => DjFaderLaw.faderPositionToDb(volume);
+
+  /// Linear gain derived from the logarithmic dB fader curve.
+  double get effectiveVolumeGain => DjFaderLaw.faderPositionToLinear(volume);
 
   /// Effective playback rate accounting for pitch multiplier and key shifts when Key-Lock is disabled.
   double get effectivePlaybackRate =>
-      pitchMultiplier * (isKeyLockEnabled ? 1.0 : math.pow(2.0, pitchSemitonesShift / 12.0));
+      pitchMultiplier *
+      (isKeyLockEnabled ? 1.0 : math.pow(2.0, pitchSemitonesShift / 12.0));
 
   /// Pitch offset expressed in cents: 1200 * log2(pitchMultiplier).
-  double get centsOffset => pitchMultiplier > 0 ? (1200.0 * (math.log(pitchMultiplier) / math.ln2)) : 0.0;
+  double get centsOffset => pitchMultiplier > 0
+      ? (1200.0 * (math.log(pitchMultiplier) / math.ln2))
+      : 0.0;
 
   /// Pitch percentage offset relative to original (e.g. +4.5%, -2.0%).
   double get pitchPercentage => (pitchMultiplier - 1.0) * 100.0;
@@ -140,7 +153,8 @@ class DjDeckEntity {
   double get effectiveGainHigh => isKillHigh ? 0.0 : gainHigh;
 
   /// Progress fraction in range [0.0, 1.0].
-  double get progressFraction => durationMs > 0 ? (currentPositionMs / durationMs).clamp(0.0, 1.0) : 0.0;
+  double get progressFraction =>
+      durationMs > 0 ? (currentPositionMs / durationMs).clamp(0.0, 1.0) : 0.0;
 
   DjDeckEntity copyWith({
     String? trackTitle,
@@ -203,7 +217,8 @@ class DjDeckEntity {
       stems: stems ?? this.stems,
       camelotKey: camelotKey ?? this.camelotKey,
       isKeyLockEnabled: isKeyLockEnabled ?? this.isKeyLockEnabled,
-      pitchSemitonesShift: (pitchSemitonesShift ?? this.pitchSemitonesShift).clamp(-6, 6),
+      pitchSemitonesShift: (pitchSemitonesShift ?? this.pitchSemitonesShift)
+          .clamp(-6, 6),
       isSlipModeActive: isSlipModeActive ?? this.isSlipModeActive,
       slipPositionMs: slipPositionMs ?? this.slipPositionMs,
     );

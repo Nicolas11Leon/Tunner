@@ -28,6 +28,7 @@
 #define TUNNER_PCM_RING_MASK (TUNNER_ENGINE_PCM_RING_FRAMES - 1u)
 #define TUNNER_MAX_GAIN_DB 24.0f
 #define TUNNER_MIN_DENOM 1e-12f
+#define TUNNER_ENGINE_DJ_FX_TRACKS 4u
 
 typedef struct TunnerRamp {
     float current;
@@ -61,9 +62,22 @@ typedef struct TunnerTrack {
     int32_t route_bus;
     uint32_t mute;
     uint32_t solo;
+    uint32_t loop_enabled;
+    uint32_t key_lock;
+    float tempo_ratio;
+    float pitch_semitones;
     TunnerRamp gain_ramp;
     TunnerPanRamp pan_ramp;
     TunnerRamp send_ramp[TUNNER_ENGINE_MAX_BUSES];
+    TunnerDjDeckEq eq;
+    TunnerBipolarFilter filter;
+    TunnerStereoDelay* delay;
+    TunnerSincResampler* sinc;
+    TunnerWsolaStretcher* wsola;
+    float* deck_buf_l;
+    float* deck_buf_r;
+    uint32_t deck_buf_frames;
+    uint32_t deck_play_pos;
     float sine_freq_hz;
     float sine_amp;
     double sine_phase;
@@ -78,6 +92,7 @@ typedef struct TunnerBus {
     uint32_t solo;
     TunnerRamp gain_ramp;
     TunnerBusPanRamp pan_ramp;
+    TunnerFreeverb* reverb;
     float buf_l[TUNNER_ENGINE_MAX_BLOCK_FRAMES];
     float buf_r[TUNNER_ENGINE_MAX_BLOCK_FRAMES];
 } TunnerBus;
@@ -124,6 +139,8 @@ struct TunnerAudioEngine {
 
     float scratch_track_l[TUNNER_ENGINE_MAX_BLOCK_FRAMES];
     float scratch_track_r[TUNNER_ENGINE_MAX_BLOCK_FRAMES];
+    float scratch_raw_l[TUNNER_ENGINE_MAX_BLOCK_FRAMES * 2u];
+    float scratch_raw_r[TUNNER_ENGINE_MAX_BLOCK_FRAMES * 2u];
     float scratch_master_l[TUNNER_ENGINE_MAX_BLOCK_FRAMES];
     float scratch_master_r[TUNNER_ENGINE_MAX_BLOCK_FRAMES];
 
@@ -437,6 +454,103 @@ static void _tunner_apply_command(
                 sr
             );
             break;
+        case TUNNER_CMD_SET_TRACK_EQ_BAND:
+            if (cmd->target_id < TUNNER_ENGINE_MAX_TRACKS) {
+                TunnerTrack* t = &engine->tracks[cmd->target_id];
+                t->active = 1u;
+                tunner_dj_eq_set_band(
+                    &t->eq,
+                    cmd->aux_id,
+                    cmd->value_f1,
+                    cmd->value_u1,
+                    cmd->value_f2
+                );
+            }
+            break;
+        case TUNNER_CMD_SET_TRACK_EQ_BYPASS:
+            if (cmd->target_id < TUNNER_ENGINE_MAX_TRACKS) {
+                tunner_dj_eq_set_bypass(
+                    &engine->tracks[cmd->target_id].eq,
+                    cmd->value_u1,
+                    cmd->value_f1
+                );
+            }
+            break;
+        case TUNNER_CMD_SET_TRACK_FILTER:
+            if (cmd->target_id < TUNNER_ENGINE_MAX_TRACKS) {
+                TunnerTrack* t = &engine->tracks[cmd->target_id];
+                t->active = 1u;
+                tunner_bipolar_filter_set(
+                    &t->filter,
+                    cmd->value_f1,
+                    cmd->value_u1,
+                    cmd->value_f2
+                );
+            }
+            break;
+        case TUNNER_CMD_SET_TRACK_DELAY:
+            if (cmd->target_id < TUNNER_ENGINE_MAX_TRACKS &&
+                engine->tracks[cmd->target_id].delay != NULL) {
+                TunnerTrack* t = &engine->tracks[cmd->target_id];
+                t->active = 1u;
+                tunner_stereo_delay_set(
+                    t->delay,
+                    cmd->value_u1,
+                    cmd->aux_id,
+                    cmd->value_f1,
+                    cmd->value_f2,
+                    TUNNER_FX_DEFAULT_BYPASS_RAMP_MS,
+                    sr
+                );
+            }
+            break;
+        case TUNNER_CMD_SET_TRACK_TIME_PITCH:
+            if (cmd->target_id < TUNNER_ENGINE_MAX_TRACKS) {
+                TunnerTrack* t = &engine->tracks[cmd->target_id];
+                t->key_lock = cmd->value_u1 ? 1u : 0u;
+                t->tempo_ratio = _tunner_clamp_f(cmd->value_f1, 0.5f, 2.0f);
+                t->pitch_semitones = _tunner_clamp_f(cmd->value_f2, -12.0f, 12.0f);
+            }
+            break;
+        case TUNNER_CMD_SET_TRACK_LOOP:
+            if (cmd->target_id < TUNNER_ENGINE_MAX_TRACKS) {
+                engine->tracks[cmd->target_id].loop_enabled = cmd->value_u1 ? 1u : 0u;
+            }
+            break;
+        case TUNNER_CMD_SET_BUS_REVERB:
+            if (cmd->target_id < TUNNER_ENGINE_MAX_BUSES &&
+                engine->buses[cmd->target_id].reverb != NULL) {
+                TunnerBus* b = &engine->buses[cmd->target_id];
+                b->active = 1u;
+                tunner_freeverb_set_params(
+                    b->reverb,
+                    cmd->value_f1,
+                    cmd->value_f2,
+                    b->reverb->wet,
+                    b->reverb->dry,
+                    b->reverb->width,
+                    cmd->value_u1 ? 0u : 1u,
+                    TUNNER_FX_DEFAULT_BYPASS_RAMP_MS
+                );
+            }
+            break;
+        case TUNNER_CMD_SET_BUS_REVERB_MIX:
+            if (cmd->target_id < TUNNER_ENGINE_MAX_BUSES &&
+                engine->buses[cmd->target_id].reverb != NULL) {
+                TunnerBus* b = &engine->buses[cmd->target_id];
+                b->active = 1u;
+                tunner_freeverb_set_params(
+                    b->reverb,
+                    b->reverb->room_size,
+                    b->reverb->damping,
+                    cmd->value_f1,
+                    b->reverb->dry,
+                    cmd->value_f2,
+                    cmd->value_u1 ? 1u : 0u,
+                    TUNNER_FX_DEFAULT_BYPASS_RAMP_MS
+                );
+            }
+            break;
         case TUNNER_CMD_NOP:
         default:
             break;
@@ -540,6 +654,32 @@ static void _tunner_pull_track_source(
             memcpy(out_r, engine->sequencer.score_buf_r, frames * sizeof(float));
             break;
         }
+        case TUNNER_SOURCE_DECK_BUFFER: {
+            if (track->deck_buf_l != NULL &&
+                track->deck_buf_r != NULL &&
+                track->deck_buf_frames > 0u) {
+                uint32_t total = track->deck_buf_frames;
+                uint32_t pos = track->deck_play_pos;
+                for (uint32_t i = 0u; i < frames; i++) {
+                    if (pos < total) {
+                        out_l[i] = track->deck_buf_l[pos];
+                        out_r[i] = track->deck_buf_r[pos];
+                        pos++;
+                        if (pos >= total && track->loop_enabled) {
+                            pos = 0u;
+                        }
+                    } else {
+                        out_l[i] = 0.0f;
+                        out_r[i] = 0.0f;
+                    }
+                }
+                track->deck_play_pos = pos;
+            } else {
+                memset(out_l, 0, frames * sizeof(float));
+                memset(out_r, 0, frames * sizeof(float));
+            }
+            break;
+        }
         case TUNNER_SOURCE_NONE:
         default:
             memset(out_l, 0, frames * sizeof(float));
@@ -620,16 +760,92 @@ static void _tunner_process_chunk(
 
         float* src_l = engine->scratch_track_l;
         float* src_r = engine->scratch_track_r;
-        _tunner_pull_track_source(
-            engine,
-            track,
-            capture_in,
-            cap_l,
-            cap_r,
-            src_l,
-            src_r,
-            frames
-        );
+        int needs_time_pitch =
+            (fabsf(track->tempo_ratio - 1.0f) > 0.001f ||
+             fabsf(track->pitch_semitones) > 0.01f) &&
+            (track->source_type == TUNNER_SOURCE_DECK_BUFFER ||
+             track->source_type == TUNNER_SOURCE_PCM_RING);
+
+        if (needs_time_pitch && track->key_lock && track->wsola != NULL &&
+            fabsf(track->tempo_ratio - 1.0f) > 0.001f) {
+            uint32_t raw_req = (uint32_t)ceil((double)frames * (double)track->tempo_ratio) + 64u;
+            if (raw_req > TUNNER_ENGINE_MAX_BLOCK_FRAMES * 2u) {
+                raw_req = TUNNER_ENGINE_MAX_BLOCK_FRAMES * 2u;
+            }
+            _tunner_pull_track_source(
+                engine,
+                track,
+                capture_in,
+                cap_l,
+                cap_r,
+                engine->scratch_raw_l,
+                engine->scratch_raw_r,
+                raw_req
+            );
+            uint32_t got = tunner_wsola_process_stereo(
+                track->wsola,
+                engine->scratch_raw_l,
+                engine->scratch_raw_r,
+                raw_req,
+                src_l,
+                src_r,
+                frames,
+                (double)track->tempo_ratio
+            );
+            for (uint32_t i = got; i < frames; i++) {
+                src_l[i] = 0.0f;
+                src_r[i] = 0.0f;
+            }
+        } else if (needs_time_pitch && !track->key_lock && track->sinc != NULL) {
+            double rate = (double)track->tempo_ratio *
+                          pow(2.0, (double)track->pitch_semitones / 12.0);
+            uint32_t raw_req = (uint32_t)ceil((double)frames * rate) + 32u;
+            if (raw_req > TUNNER_ENGINE_MAX_BLOCK_FRAMES * 2u) {
+                raw_req = TUNNER_ENGINE_MAX_BLOCK_FRAMES * 2u;
+            }
+            _tunner_pull_track_source(
+                engine,
+                track,
+                capture_in,
+                cap_l,
+                cap_r,
+                engine->scratch_raw_l,
+                engine->scratch_raw_r,
+                raw_req
+            );
+            uint32_t got = tunner_sinc_process_stereo(
+                track->sinc,
+                engine->scratch_raw_l,
+                engine->scratch_raw_r,
+                raw_req,
+                src_l,
+                src_r,
+                frames,
+                rate
+            );
+            for (uint32_t i = got; i < frames; i++) {
+                src_l[i] = 0.0f;
+                src_r[i] = 0.0f;
+            }
+        } else {
+            _tunner_pull_track_source(
+                engine,
+                track,
+                capture_in,
+                cap_l,
+                cap_r,
+                src_l,
+                src_r,
+                frames
+            );
+        }
+
+        /* Cadena de efectos por pista con estado persistente y bypass crossfade */
+        tunner_dj_eq_process_stereo(&track->eq, src_l, src_r, frames);
+        tunner_bipolar_filter_process_stereo(&track->filter, src_l, src_r, frames);
+        if (track->delay != NULL) {
+            tunner_stereo_delay_process_stereo(track->delay, src_l, src_r, frames);
+        }
 
         int audible = !track->mute && (!any_track_solo || track->solo);
         float t_peak = 0.0f;
@@ -693,6 +909,16 @@ static void _tunner_process_chunk(
         TunnerBus* bus = &engine->buses[b];
         if (!bus->active) {
             continue;
+        }
+        if (bus->reverb != NULL) {
+            tunner_freeverb_process_stereo(
+                bus->reverb,
+                bus->buf_l,
+                bus->buf_r,
+                bus->buf_l,
+                bus->buf_r,
+                frames
+            );
         }
         int audible = !bus->mute && (!any_bus_solo || bus->solo);
         float b_peak = 0.0f;
@@ -867,10 +1093,24 @@ TUNNER_ENGINE_EXPORT TunnerAudioEngine* tunner_engine_create(
         track->route_bus = 0;
         track->mute = 0u;
         track->solo = 0u;
+        track->loop_enabled = 0u; /* loop: false por defecto */
+        track->key_lock = 1u;
+        track->tempo_ratio = 1.0f;
+        track->pitch_semitones = 0.0f;
         _tunner_ramp_init(&track->gain_ramp, 1.0f);
         _tunner_track_pan_init(&track->pan_ramp, 0.0f);
         for (uint32_t b = 0u; b < TUNNER_ENGINE_MAX_BUSES; b++) {
             _tunner_ramp_init(&track->send_ramp[b], 0.0f);
+        }
+        tunner_dj_eq_init(&track->eq, engine->sample_rate);
+        tunner_bipolar_filter_init(&track->filter, engine->sample_rate);
+        if (t < TUNNER_ENGINE_DJ_FX_TRACKS) {
+            track->delay = (TunnerStereoDelay*)calloc(1, sizeof(TunnerStereoDelay));
+            if (track->delay != NULL) {
+                tunner_stereo_delay_init(track->delay);
+            }
+            track->sinc = tunner_sinc_create();
+            track->wsola = tunner_wsola_create(engine->sample_rate);
         }
         track->sine_freq_hz = 440.0f;
         track->sine_amp = 0.0f;
@@ -886,6 +1126,7 @@ TUNNER_ENGINE_EXPORT TunnerAudioEngine* tunner_engine_create(
         bus->solo = 0u;
         _tunner_ramp_init(&bus->gain_ramp, 1.0f);
         _tunner_bus_pan_init(&bus->pan_ramp, 0.0f);
+        bus->reverb = tunner_freeverb_create(engine->sample_rate);
     }
 
     engine->master_mute = 0u;
@@ -903,6 +1144,17 @@ TUNNER_ENGINE_EXPORT void tunner_engine_destroy(TunnerAudioEngine* engine) {
         return;
     }
     tunner_engine_stop_duplex(engine);
+    for (uint32_t t = 0u; t < TUNNER_ENGINE_MAX_TRACKS; t++) {
+        TunnerTrack* track = &engine->tracks[t];
+        free(track->delay);
+        tunner_sinc_destroy(track->sinc);
+        tunner_wsola_destroy(track->wsola);
+        free(track->deck_buf_l);
+        free(track->deck_buf_r);
+    }
+    for (uint32_t b = 0u; b < TUNNER_ENGINE_MAX_BUSES; b++) {
+        tunner_freeverb_destroy(engine->buses[b].reverb);
+    }
     free(engine);
 }
 
@@ -1077,6 +1329,76 @@ TUNNER_ENGINE_EXPORT int32_t tunner_engine_read_capture_pcm(
     }
     atomic_store_explicit(&cap->read_idx, r + to_read, memory_order_release);
     return (int32_t)to_read;
+}
+
+TUNNER_ENGINE_EXPORT int32_t tunner_engine_get_track_loop(
+    const TunnerAudioEngine* engine,
+    uint32_t track_index
+) {
+    if (engine == NULL || track_index >= TUNNER_ENGINE_MAX_TRACKS) {
+        return -1;
+    }
+    return engine->tracks[track_index].loop_enabled ? 1 : 0;
+}
+
+TUNNER_ENGINE_EXPORT int32_t tunner_engine_load_track_buffer(
+    TunnerAudioEngine* engine,
+    uint32_t track_index,
+    const float* left,
+    const float* right,
+    uint32_t frame_count,
+    uint32_t loop_enabled
+) {
+    if (engine == NULL ||
+        track_index >= TUNNER_ENGINE_MAX_TRACKS ||
+        left == NULL ||
+        frame_count == 0u) {
+        return -1;
+    }
+    TunnerTrack* track = &engine->tracks[track_index];
+    float* new_l = (float*)calloc(frame_count, sizeof(float));
+    float* new_r = (float*)calloc(frame_count, sizeof(float));
+    if (new_l == NULL || new_r == NULL) {
+        free(new_l);
+        free(new_r);
+        return -2;
+    }
+    memcpy(new_l, left, frame_count * sizeof(float));
+    if (right != NULL) {
+        memcpy(new_r, right, frame_count * sizeof(float));
+    } else {
+        memcpy(new_r, left, frame_count * sizeof(float));
+    }
+    free(track->deck_buf_l);
+    free(track->deck_buf_r);
+    track->deck_buf_l = new_l;
+    track->deck_buf_r = new_r;
+    track->deck_buf_frames = frame_count;
+    track->deck_play_pos = 0u;
+    track->loop_enabled = loop_enabled ? 1u : 0u;
+    track->active = 1u;
+    track->source_type = TUNNER_SOURCE_DECK_BUFFER;
+    if (track->sinc != NULL) tunner_sinc_init(track->sinc);
+    if (track->wsola != NULL) tunner_wsola_init(track->wsola, engine->sample_rate);
+    return 0;
+}
+
+TUNNER_ENGINE_EXPORT int32_t tunner_engine_seek_track(
+    TunnerAudioEngine* engine,
+    uint32_t track_index,
+    uint32_t frame_pos
+) {
+    if (engine == NULL || track_index >= TUNNER_ENGINE_MAX_TRACKS) {
+        return -1;
+    }
+    TunnerTrack* track = &engine->tracks[track_index];
+    if (track->deck_buf_frames == 0u) {
+        track->deck_play_pos = 0u;
+    } else {
+        track->deck_play_pos =
+            (frame_pos < track->deck_buf_frames) ? frame_pos : track->deck_buf_frames;
+    }
+    return 0;
 }
 
 /* ============================================================================

@@ -47,6 +47,7 @@ void main(List<String> args) async {
         'native/engine/tunner_audio_engine.c',
         'native/engine/tunner_sequencer.c',
         'native/engine/tunner_sf2_synth.c',
+        'native/engine/tunner_dj_fx.c',
       ],
       includes: const ['native/engine', 'native/engine/third_party'],
       std: 'c11',

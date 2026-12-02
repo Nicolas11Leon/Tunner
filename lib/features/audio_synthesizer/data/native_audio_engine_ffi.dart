@@ -5,6 +5,7 @@ library;
 
 import 'dart:ffi';
 import 'dart:io';
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:ffi/ffi.dart';
@@ -41,6 +42,14 @@ abstract final class TunnerEngineCommandType {
   static const int setMasterGainDb = 12;
   static const int setMasterMute = 13;
   static const int setMasterLimiter = 14;
+  static const int setTrackEqBand = 15;
+  static const int setTrackEqBypass = 16;
+  static const int setTrackFilter = 17;
+  static const int setTrackDelay = 18;
+  static const int setTrackTimePitch = 19;
+  static const int setTrackLoop = 20;
+  static const int setBusReverb = 21;
+  static const int setBusReverbMix = 22;
 }
 
 /// Representacion ABI de `TunnerEngineMeters` en memoria compartida C -> Dart.
@@ -271,6 +280,94 @@ external int _nativeSetTrackSourceType(
   int sourceType,
 );
 
+@Native<Int32 Function(Pointer<Void>, Uint32)>(
+  symbol: 'tunner_engine_get_track_loop',
+)
+external int _nativeGetTrackLoop(Pointer<Void> engine, int trackIndex);
+
+@Native<
+  Int32 Function(
+    Pointer<Void>,
+    Uint32,
+    Pointer<Float>,
+    Pointer<Float>,
+    Uint32,
+    Uint32,
+  )
+>(symbol: 'tunner_engine_load_track_buffer')
+external int _nativeLoadTrackBuffer(
+  Pointer<Void> engine,
+  int trackIndex,
+  Pointer<Float> left,
+  Pointer<Float> right,
+  int frameCount,
+  int loopEnabled,
+);
+
+@Native<Int32 Function(Pointer<Void>, Uint32, Uint32)>(
+  symbol: 'tunner_engine_seek_track',
+)
+external int _nativeSeekTrack(
+  Pointer<Void> engine,
+  int trackIndex,
+  int framePos,
+);
+
+@Native<
+  Uint32 Function(Pointer<Float>, Uint32, Pointer<Float>, Uint32, Double)
+>(symbol: 'tunner_sinc_resample_mono')
+external int _nativeSincResampleMono(
+  Pointer<Float> inSamples,
+  int inFrames,
+  Pointer<Float> outSamples,
+  int maxOutFrames,
+  double rateRatio,
+);
+
+@Native<
+  Uint32 Function(
+    Pointer<Float>,
+    Uint32,
+    Pointer<Float>,
+    Uint32,
+    Double,
+    Uint32,
+  )
+>(symbol: 'tunner_wsola_stretch_mono')
+external int _nativeWsolaStretchMono(
+  Pointer<Float> inSamples,
+  int inFrames,
+  Pointer<Float> outSamples,
+  int maxOutFrames,
+  double tempoRatio,
+  int sampleRate,
+);
+
+@Native<Uint32 Function()>(symbol: 'tunner_freeverb_get_comb_count')
+external int _nativeFreeverbCombCount();
+
+@Native<Uint32 Function()>(symbol: 'tunner_freeverb_get_allpass_count')
+external int _nativeFreeverbAllpassCount();
+
+@Native<
+  Uint32 Function(
+    Pointer<Float>,
+    Uint32,
+    Pointer<Float>,
+    Uint32,
+    Pointer<Float>,
+    Uint32,
+  )
+>(symbol: 'tunner_fft_convolve_mono')
+external int _nativeFftConvolveMono(
+  Pointer<Float> signal,
+  int signalLen,
+  Pointer<Float> ir,
+  int irLen,
+  Pointer<Float> outSamples,
+  int maxOutLen,
+);
+
 typedef _CreateC = Pointer<Void> Function(Uint32, Uint32);
 typedef _CreateDart = Pointer<Void> Function(int, int);
 typedef _DestroyC = Void Function(Pointer<Void>);
@@ -339,6 +436,49 @@ typedef _GetSequencerC = Pointer<Void> Function(Pointer<Void>);
 typedef _GetSequencerDart = Pointer<Void> Function(Pointer<Void>);
 typedef _SetTrackSourceTypeC = Int32 Function(Pointer<Void>, Uint32, Uint32);
 typedef _SetTrackSourceTypeDart = int Function(Pointer<Void>, int, int);
+typedef _GetTrackLoopC = Int32 Function(Pointer<Void>, Uint32);
+typedef _GetTrackLoopDart = int Function(Pointer<Void>, int);
+typedef _LoadTrackBufferC =
+    Int32 Function(
+      Pointer<Void>,
+      Uint32,
+      Pointer<Float>,
+      Pointer<Float>,
+      Uint32,
+      Uint32,
+    );
+typedef _LoadTrackBufferDart =
+    int Function(Pointer<Void>, int, Pointer<Float>, Pointer<Float>, int, int);
+typedef _SeekTrackC = Int32 Function(Pointer<Void>, Uint32, Uint32);
+typedef _SeekTrackDart = int Function(Pointer<Void>, int, int);
+typedef _SincResampleMonoC =
+    Uint32 Function(Pointer<Float>, Uint32, Pointer<Float>, Uint32, Double);
+typedef _SincResampleMonoDart =
+    int Function(Pointer<Float>, int, Pointer<Float>, int, double);
+typedef _WsolaStretchMonoC =
+    Uint32 Function(
+      Pointer<Float>,
+      Uint32,
+      Pointer<Float>,
+      Uint32,
+      Double,
+      Uint32,
+    );
+typedef _WsolaStretchMonoDart =
+    int Function(Pointer<Float>, int, Pointer<Float>, int, double, int);
+typedef _FreeverbCountC = Uint32 Function();
+typedef _FreeverbCountDart = int Function();
+typedef _FftConvolveMonoC =
+    Uint32 Function(
+      Pointer<Float>,
+      Uint32,
+      Pointer<Float>,
+      Uint32,
+      Pointer<Float>,
+      Uint32,
+    );
+typedef _FftConvolveMonoDart =
+    int Function(Pointer<Float>, int, Pointer<Float>, int, Pointer<Float>, int);
 
 class _NativeEngineResources {
   Pointer<Void> enginePtr = nullptr;
@@ -429,6 +569,14 @@ class NativeAudioEngineFfi {
   late final _GetLookaheadDart _getLookaheadFn;
   late final _GetSequencerDart _getSequencerFn;
   late final _SetTrackSourceTypeDart _setTrackSourceTypeFn;
+  late final _GetTrackLoopDart _getTrackLoopFn;
+  late final _LoadTrackBufferDart _loadTrackBufferFn;
+  late final _SeekTrackDart _seekTrackFn;
+  late final _SincResampleMonoDart _sincResampleMonoFn;
+  late final _WsolaStretchMonoDart _wsolaStretchMonoFn;
+  late final _FreeverbCountDart _freeverbCombCountFn;
+  late final _FreeverbCountDart _freeverbAllpassCountFn;
+  late final _FftConvolveMonoDart _fftConvolveMonoFn;
 
   NativeAudioEngineFfi({
     this.sampleRate = 48000,
@@ -515,6 +663,37 @@ class NativeAudioEngineFfi {
             .lookupFunction<_SetTrackSourceTypeC, _SetTrackSourceTypeDart>(
               'tunner_engine_set_track_source_type',
             );
+        _getTrackLoopFn = dylib
+            .lookupFunction<_GetTrackLoopC, _GetTrackLoopDart>(
+              'tunner_engine_get_track_loop',
+            );
+        _loadTrackBufferFn = dylib
+            .lookupFunction<_LoadTrackBufferC, _LoadTrackBufferDart>(
+              'tunner_engine_load_track_buffer',
+            );
+        _seekTrackFn = dylib.lookupFunction<_SeekTrackC, _SeekTrackDart>(
+          'tunner_engine_seek_track',
+        );
+        _sincResampleMonoFn = dylib
+            .lookupFunction<_SincResampleMonoC, _SincResampleMonoDart>(
+              'tunner_sinc_resample_mono',
+            );
+        _wsolaStretchMonoFn = dylib
+            .lookupFunction<_WsolaStretchMonoC, _WsolaStretchMonoDart>(
+              'tunner_wsola_stretch_mono',
+            );
+        _freeverbCombCountFn = dylib
+            .lookupFunction<_FreeverbCountC, _FreeverbCountDart>(
+              'tunner_freeverb_get_comb_count',
+            );
+        _freeverbAllpassCountFn = dylib
+            .lookupFunction<_FreeverbCountC, _FreeverbCountDart>(
+              'tunner_freeverb_get_allpass_count',
+            );
+        _fftConvolveMonoFn = dylib
+            .lookupFunction<_FftConvolveMonoC, _FftConvolveMonoDart>(
+              'tunner_fft_convolve_mono',
+            );
       } else {
         createFn = _nativeCreate;
         _res.destroyFn = _nativeDestroy;
@@ -533,6 +712,14 @@ class NativeAudioEngineFfi {
         _getLookaheadFn = _nativeGetLookaheadSamples;
         _getSequencerFn = _nativeGetSequencer;
         _setTrackSourceTypeFn = _nativeSetTrackSourceType;
+        _getTrackLoopFn = _nativeGetTrackLoop;
+        _loadTrackBufferFn = _nativeLoadTrackBuffer;
+        _seekTrackFn = _nativeSeekTrack;
+        _sincResampleMonoFn = _nativeSincResampleMono;
+        _wsolaStretchMonoFn = _nativeWsolaStretchMono;
+        _freeverbCombCountFn = _nativeFreeverbCombCount;
+        _freeverbAllpassCountFn = _nativeFreeverbAllpassCount;
+        _fftConvolveMonoFn = _nativeFftConvolveMono;
       }
 
       final ptr = createFn(sampleRate, blockSize);
@@ -565,6 +752,18 @@ class NativeAudioEngineFfi {
 
   int get lookaheadSamples =>
       isNativeAvailable ? _getLookaheadFn(_res.enginePtr) : 0;
+
+  int get freeverbCombCount => isNativeAvailable ? _freeverbCombCountFn() : 0;
+
+  int get freeverbAllPassCount =>
+      isNativeAvailable ? _freeverbAllpassCountFn() : 0;
+
+  bool getTrackLoop(int trackIndex) {
+    if (!isNativeAvailable || trackIndex < 0 || trackIndex >= maxTracks) {
+      return false;
+    }
+    return _getTrackLoopFn(_res.enginePtr, trackIndex) == 1;
+  }
 
   Pointer<Void> get sharedMetersAddress {
     if (!isNativeAvailable) return nullptr;
@@ -760,6 +959,222 @@ class NativeAudioEngineFfi {
       thresholdDb,
       releaseMs,
     );
+  }
+
+  int setTrackEqBand(
+    int trackIndex,
+    int band, {
+    required double gainLinear,
+    bool kill = false,
+    double rampMs = 5.0,
+  }) {
+    return _enqueue(
+      TunnerEngineCommandType.setTrackEqBand,
+      trackIndex,
+      band.clamp(0, 2),
+      kill ? 1 : 0,
+      gainLinear,
+      rampMs,
+    );
+  }
+
+  int setTrackEqBypass(int trackIndex, bool bypassed, {double rampMs = 5.0}) {
+    return _enqueue(
+      TunnerEngineCommandType.setTrackEqBypass,
+      trackIndex,
+      0,
+      bypassed ? 1 : 0,
+      rampMs,
+      0.0,
+    );
+  }
+
+  int setTrackFilter(
+    int trackIndex,
+    double position, {
+    bool bypassed = false,
+    double rampMs = 5.0,
+  }) {
+    return _enqueue(
+      TunnerEngineCommandType.setTrackFilter,
+      trackIndex,
+      0,
+      bypassed ? 1 : 0,
+      position,
+      rampMs,
+    );
+  }
+
+  int setTrackDelay(
+    int trackIndex, {
+    required bool active,
+    required int delaySamples,
+    double feedback = 0.4,
+    double dryWet = 0.5,
+  }) {
+    return _enqueue(
+      TunnerEngineCommandType.setTrackDelay,
+      trackIndex,
+      delaySamples.clamp(1, 65535),
+      active ? 1 : 0,
+      feedback,
+      dryWet,
+    );
+  }
+
+  int setTrackTimePitch(
+    int trackIndex, {
+    required bool keyLock,
+    required double tempoRatio,
+    double pitchSemitones = 0.0,
+  }) {
+    return _enqueue(
+      TunnerEngineCommandType.setTrackTimePitch,
+      trackIndex,
+      0,
+      keyLock ? 1 : 0,
+      tempoRatio,
+      pitchSemitones,
+    );
+  }
+
+  int setTrackLoop(int trackIndex, bool loopEnabled) {
+    return _enqueue(
+      TunnerEngineCommandType.setTrackLoop,
+      trackIndex,
+      0,
+      loopEnabled ? 1 : 0,
+      0.0,
+      0.0,
+    );
+  }
+
+  int setBusReverb(
+    int busIndex, {
+    required bool active,
+    double roomSize = 0.5,
+    double damping = 0.5,
+  }) {
+    return _enqueue(
+      TunnerEngineCommandType.setBusReverb,
+      busIndex,
+      0,
+      active ? 1 : 0,
+      roomSize,
+      damping,
+    );
+  }
+
+  int setBusReverbMix(
+    int busIndex, {
+    required double wet,
+    double width = 1.0,
+    bool bypassed = false,
+  }) {
+    return _enqueue(
+      TunnerEngineCommandType.setBusReverbMix,
+      busIndex,
+      0,
+      bypassed ? 1 : 0,
+      wet,
+      width,
+    );
+  }
+
+  int loadTrackBuffer(
+    int trackIndex,
+    Float32List left, {
+    Float32List? right,
+    bool loop = false,
+  }) {
+    if (!isNativeAvailable ||
+        trackIndex < 0 ||
+        trackIndex >= maxTracks ||
+        left.isEmpty) {
+      return -1;
+    }
+    final frames = right == null
+        ? left.length
+        : math.min(left.length, right.length);
+    final ptrL = _ensureScratchLeft(frames);
+    final ptrR = _ensureScratchRight(frames);
+    ptrL.asTypedList(frames).setRange(0, frames, left);
+    ptrR.asTypedList(frames).setRange(0, frames, right ?? left);
+    return _loadTrackBufferFn(
+      _res.enginePtr,
+      trackIndex,
+      ptrL,
+      ptrR,
+      frames,
+      loop ? 1 : 0,
+    );
+  }
+
+  int seekTrack(int trackIndex, int framePos) {
+    if (!isNativeAvailable || trackIndex < 0 || trackIndex >= maxTracks) {
+      return -1;
+    }
+    return _seekTrackFn(_res.enginePtr, trackIndex, math.max(0, framePos));
+  }
+
+  Float32List sincResampleMono(Float32List input, {required double rateRatio}) {
+    if (!isNativeAvailable || input.isEmpty) return Float32List(0);
+    final safeRate = rateRatio.clamp(0.25, 4.0);
+    final maxOut = (input.length / safeRate).ceil() + 64;
+    final inPtr = _ensureScratchLeft(input.length);
+    final outPtr = _ensureScratchRight(maxOut);
+    inPtr.asTypedList(input.length).setRange(0, input.length, input);
+    final produced = _sincResampleMonoFn(
+      inPtr,
+      input.length,
+      outPtr,
+      maxOut,
+      safeRate,
+    );
+    return Float32List.fromList(outPtr.asTypedList(produced));
+  }
+
+  Float32List wsolaStretchMono(
+    Float32List input, {
+    required double tempoRatio,
+    int? sampleRate,
+  }) {
+    if (!isNativeAvailable || input.isEmpty) return Float32List(0);
+    final safeTempo = tempoRatio.clamp(0.5, 2.0);
+    final maxOut = (input.length / safeTempo).ceil() + 2048;
+    final inPtr = _ensureScratchLeft(input.length);
+    final outPtr = _ensureScratchRight(maxOut);
+    inPtr.asTypedList(input.length).setRange(0, input.length, input);
+    final produced = _wsolaStretchMonoFn(
+      inPtr,
+      input.length,
+      outPtr,
+      maxOut,
+      safeTempo,
+      sampleRate ?? this.sampleRate,
+    );
+    return Float32List.fromList(outPtr.asTypedList(produced));
+  }
+
+  Float32List fftConvolveMono(Float32List signal, Float32List ir) {
+    if (!isNativeAvailable || signal.isEmpty || ir.isEmpty) {
+      return Float32List(0);
+    }
+    final maxOut = signal.length + ir.length - 1;
+    final sigPtr = _ensureScratchLeft(signal.length);
+    final irPtr = _ensureScratchCapLeft(ir.length);
+    final outPtr = _ensureScratchRight(maxOut);
+    sigPtr.asTypedList(signal.length).setRange(0, signal.length, signal);
+    irPtr.asTypedList(ir.length).setRange(0, ir.length, ir);
+    final produced = _fftConvolveMonoFn(
+      sigPtr,
+      signal.length,
+      irPtr,
+      ir.length,
+      outPtr,
+      maxOut,
+    );
+    return Float32List.fromList(outPtr.asTypedList(produced));
   }
 
   int writeTrackPcm(int trackIndex, Float32List left, Float32List right) {

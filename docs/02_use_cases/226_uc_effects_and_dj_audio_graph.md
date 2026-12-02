@@ -1,0 +1,90 @@
+# Caso de Uso 226: Efectos DSP y Consola DJ sobre el Grafo de Audio Nativo
+
+- **ID:** `UC-226`
+- **Historia Relacionada:** `A2-US-4.8` (`#348`)
+- **Actor Principal:** Interprete / DJ (`DjConsoleViewModel` / `DjConsoleHeadlessController`)
+- **Actores Secundarios:** Motor Nativo `libtunner_audio_engine` (`tunner_dj_fx.c` / `tunner_audio_engine.c`), `DjDeckAudioService`, `IrConvolutionProcessor`
+
+---
+
+## 1. Diagrama de Casos de Uso
+
+```mermaid
+flowchart LR
+    DJ["Usuario / Controlador DJ"]
+    Callback["Callback Pull-Graph Real-Time (C11)"]
+
+    subgraph DSP["Grafo de Audio y Efectos DJ (A2-US-4.8)"]
+        UC1(("UC-226.1: Cargar Pista con loop=false"))
+        UC2(("UC-226.2: Aplicar EQ Biquad LR4 y Filtro Bipolar"))
+        UC3(("UC-226.3: Modular Tempo WSOLA y Sinc"))
+        UC4(("UC-226.4: Aplicar Reverb 8x4 y Convolucion FFT"))
+        UC5(("UC-226.5: Conmutar Bypass Crossfade y Fader dB"))
+    end
+
+    DJ --> UC1
+    DJ --> UC2
+    DJ --> UC3
+    DJ --> UC4
+    DJ --> UC5
+    Callback --> UC2
+    Callback --> UC3
+    Callback --> UC4
+    Callback --> UC5
+```
+
+---
+
+## 2. Diagrama de Secuencia
+
+```mermaid
+sequenceDiagram
+    participant UI as Consola DJ (ViewModel / Controls)
+    participant Service as DjDeckAudioService / Processor
+    participant FFI as NativeAudioEngineFfi (SPSC)
+    participant Graph as TunnerAudioEngine + tunner_dj_fx (C11)
+
+    UI->>Service: loadDeckTrack(deckId, loop: false)
+    Service->>FFI: setTrackLoop(track, false)
+    UI->>Service: setDeckVolume(deckId, faderPos)
+    Service->>FFI: setTrackGainDb(track, faderPosToDb(pos), rampMs: 5.0)
+    UI->>Service: setEqGains / toggleEqKill / setChannelFilter
+    Service->>FFI: setTrackEqBand / setTrackFilter (con estado biquad persistente)
+    UI->>Service: toggleKeyLock / adjustPitch / setReverbSend
+    Service->>FFI: setTrackTimePitch(WSOLA + Sinc) / setBusReverb(Freeverb 8+4)
+    Graph->>Graph: Pull fuentes -> WSOLA/Sinc -> EQ LR4 -> Filter -> Delay -> Pan dB -> Bus Reverb/FFT -> Limiter
+    Note over Graph: Cero malloc/free en callback; crossfade suave en bypass
+```
+
+---
+
+## 3. Precondiciones y Postcondiciones
+
+### Precondiciones
+- El motor nativo `TunnerAudioEngine` ha sido inicializado con memoria preasignada para pistas, buses y buffers DSP (`EQ`, `Filter`, `Delay`, `Sinc`, `WSOLA`, `Freeverb`, `FFTConvolver`).
+- Las fuentes de audio de Deck A y Deck B han sido cargadas en formato PCM `float32` o archivo local con `loop: false` por defecto.
+
+### Postcondiciones
+- El procesamiento de EQ de 3 bandas y filtro bipolar mantiene continuidad de fase y memoria entre bloques consecutivos sin reinicios ni clics.
+- El ajuste de tempo con Key-Lock activo preserva el tono fundamental mediante WSOLA sin cortes entre tramas, y con Key-Lock desactivado remuestrea mediante nucleo *windowed-sinc* con filtro anti-aliasing.
+- El reverberador Freeverb/Schroeder procesa 8 filtros peine en paralelo y 4 paso-todo en serie; la convolucion por IR opera en dominio frecuencial FFT en $O(N \log M)$.
+- El cambio de estado de bypass aplica un crossfade suave libre de clics y el fader de volumen opera en escala logaritmica dB con piso de silencio en $-96.0\text{ dB}$.
+
+---
+
+## 4. Flujo Principal
+
+1. Al cargar una pista en Deck A o Deck B, `DjDeckAudioService` y el grafo nativo configuran la reproduccion con `loop: false` por defecto.
+2. El usuario ajusta el fader de volumen de canal; el controlador convierte la posicion normalizada a ganancia en decibelios y la envia por la cola SPSC con rampa lineal por muestra.
+3. El usuario ajusta las perillas de EQ (`LOW`, `MID`, `HIGH`), interruptores `KILL` o la perilla `FILTER` bipolar (`LPF`/`HPF`); el motor actualiza los coeficientes biquad y rampas en caliente conservando los retardos internos (`z1`, `z2`) de cada deck.
+4. Si el usuario modifica el tempo (`pitchMultiplier`) con `KEY LOCK` activo, el modulo WSOLA estira o comprime la linea temporal por similitud de forma de onda preservando la frecuencia fundamental; si `KEY LOCK` esta desactivado, el remuestreador *windowed-sinc* escala velocidad y tono conjuntamente sin aliasing.
+5. Si se activa el envio de reverb o convolucion en bus, el motor procesa las reflexiones mediante Freeverb (8 combs + 4 all-pass) o el convolucionador particionado por FFT.
+6. Al activar o desactivar el bypass de un efecto, la senal transiciona mediante un crossfade por muestra entre senal seca y procesada.
+
+---
+
+## 5. Flujos Alternativos y de Error
+
+- **FA-01 (Fin de pista con `loop: false`):** Al alcanzar el final de las muestras cargadas sin loop activo, la pista emite silencio limpio (`0.0`) y detiene el avance sin reiniciar ciclicamente.
+- **FA-02 (Convolucion con IR o senal vacia):** Si la senal de entrada o la respuesta al impulso esta vacia, `IrConvolutionProcessor` y `TunnerFftConvolver` retornan buffer vacio o senal seca sin divisiones por cero ni asignaciones invalidas.
+- **FA-03 (Parametro no finito o fuera de rango):** Valores `NaN`, infinitos o relaciones de tempo extremas se acotan a rangos seguros (`[0.5, 2.0]` para tempo/rate, `[-96.0, 24.0] dB` para ganancia).

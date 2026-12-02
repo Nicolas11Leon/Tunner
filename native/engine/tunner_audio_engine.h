@@ -3,6 +3,7 @@
 
 #include <stdint.h>
 #include "tunner_sequencer.h"
+#include "tunner_dj_fx.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -47,7 +48,8 @@ typedef enum TunnerSourceType {
     TUNNER_SOURCE_CAPTURE_INPUT = 3,
     TUNNER_SOURCE_CALLBACK = 4,
     TUNNER_SOURCE_METRONOME = 5,
-    TUNNER_SOURCE_SEQUENCER = 6
+    TUNNER_SOURCE_SEQUENCER = 6,
+    TUNNER_SOURCE_DECK_BUFFER = 7
 } TunnerSourceType;
 
 typedef enum TunnerEngineCommandType {
@@ -65,7 +67,15 @@ typedef enum TunnerEngineCommandType {
     TUNNER_CMD_SET_BUS_SOLO = 11,
     TUNNER_CMD_SET_MASTER_GAIN_DB = 12,
     TUNNER_CMD_SET_MASTER_MUTE = 13,
-    TUNNER_CMD_SET_MASTER_LIMITER = 14
+    TUNNER_CMD_SET_MASTER_LIMITER = 14,
+    TUNNER_CMD_SET_TRACK_EQ_BAND = 15,
+    TUNNER_CMD_SET_TRACK_EQ_BYPASS = 16,
+    TUNNER_CMD_SET_TRACK_FILTER = 17,
+    TUNNER_CMD_SET_TRACK_DELAY = 18,
+    TUNNER_CMD_SET_TRACK_TIME_PITCH = 19,
+    TUNNER_CMD_SET_TRACK_LOOP = 20,
+    TUNNER_CMD_SET_BUS_REVERB = 21,
+    TUNNER_CMD_SET_BUS_REVERB_MIX = 22
 } TunnerEngineCommandType;
 
 /**
@@ -275,6 +285,36 @@ TUNNER_ENGINE_EXPORT int32_t tunner_engine_set_track_source_type(
     TunnerAudioEngine* engine,
     uint32_t track_index,
     uint32_t source_type
+);
+
+/**
+ * Consulta si una pista tiene el modo loop habilitado (0 por defecto: loop=false).
+ */
+TUNNER_ENGINE_EXPORT int32_t tunner_engine_get_track_loop(
+    const TunnerAudioEngine* engine,
+    uint32_t track_index
+);
+
+/**
+ * Carga un buffer estereo finito en la pista (fuera del callback real-time).
+ * loop_enabled=0 por defecto para reproduccion unica sin bucle.
+ */
+TUNNER_ENGINE_EXPORT int32_t tunner_engine_load_track_buffer(
+    TunnerAudioEngine* engine,
+    uint32_t track_index,
+    const float* left,
+    const float* right,
+    uint32_t frame_count,
+    uint32_t loop_enabled
+);
+
+/**
+ * Desplaza el cabezal de reproduccion de una pista cargada por buffer.
+ */
+TUNNER_ENGINE_EXPORT int32_t tunner_engine_seek_track(
+    TunnerAudioEngine* engine,
+    uint32_t track_index,
+    uint32_t frame_pos
 );
 
 #ifdef __cplusplus

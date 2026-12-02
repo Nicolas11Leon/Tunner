@@ -89,7 +89,7 @@ void main() {
     );
 
     testWidgets(
-      'SYN-20: DJ vertical channel strip labels EQ and filter as Solo grabacion',
+      'SYN-20: DJ vertical channel strip exposes real-time EQ and filter without Solo grabacion label',
       (tester) async {
         final viewModel = DjConsoleViewModel();
 
@@ -106,7 +106,11 @@ void main() {
           ),
         );
 
-        expect(find.textContaining('SOLO GRABACION'), findsWidgets);
+        expect(find.textContaining('SOLO GRABACION'), findsNothing);
+        expect(find.text('HIGH'), findsOneWidget);
+        expect(find.text('MID'), findsOneWidget);
+        expect(find.text('LOW'), findsOneWidget);
+        expect(find.text('FILTER'), findsOneWidget);
 
         viewModel.dispose();
       },
