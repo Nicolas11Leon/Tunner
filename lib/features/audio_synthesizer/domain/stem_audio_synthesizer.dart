@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
+import '../../../core/domain/theory/theory.dart';
 import '../../sheet_music/domain/score_tree.dart';
 import '../../mixer/domain/mixer_track_entity.dart';
 import '../../practice_recorder/domain/practice_recording_entity.dart';
@@ -30,15 +31,20 @@ class StemAudioSynthesizer {
   double calculateScoreDurationSeconds({
     required HierarchicalScore score,
     required int bpm,
+    TempoMap? tempoMap,
   }) {
     if (score.measures.isEmpty) return 2.0;
     final safeBpm = bpm.clamp(20, 300);
-    final secondsPerTick = (60.0 / safeBpm) / ticksPerBeat;
-    int totalTicks = 0;
+    final effectiveTempoMap =
+        tempoMap ??
+        ((score.tempoMap != null && bpm == score.baseBpm)
+            ? score.tempoMap!
+            : TempoMap.constant(safeBpm.toDouble()));
+    int totalTicks960 = 0;
     for (final m in score.measures) {
-      totalTicks += m.timeSignature.totalTicks;
+      totalTicks960 += m.timeSignature.totalTicks960;
     }
-    return math.max(1.0, totalTicks * secondsPerTick);
+    return math.max(1.0, ticksToMs(totalTicks960, effectiveTempoMap) / 1000.0);
   }
 
   /// Convierte un número de nota MIDI a su frecuencia fundamental $f_0$ en Hz (con referencia A4 configurable, por defecto 440 Hz).
@@ -80,34 +86,67 @@ class StemAudioSynthesizer {
 
     final buffer = Float64List(totalSamples);
     final safeBpm = bpm.clamp(20, 300);
-    final double secondsPerTick = (60.0 / safeBpm) / ticksPerBeat;
+    final effectiveTempoMap = (score.tempoMap != null && bpm == score.baseBpm)
+        ? score.tempoMap!
+        : TempoMap.constant(safeBpm.toDouble());
 
-    int currentMeasureStartTick = 0;
+    int currentMeasureStartTick960 = 0;
 
     for (final measure in score.measures) {
+      final measureScale = measure.ticksPerQuarter == ppq
+          ? 1
+          : (ppq ~/
+                (measure.ticksPerQuarter > 0
+                    ? measure.ticksPerQuarter
+                    : score.ticksPerQuarter));
       for (final note in measure.notes) {
-        final isRest = note.isRest ||
+        final isRest =
+            note.isRest ||
             note.noteName == "--" ||
             note.noteName.toLowerCase() == "rest" ||
             note.noteName.isEmpty;
 
         if (!isRest) {
-          final midiPitch = CanonicalMidiExporter.noteNameToMidiPitch(note.noteName);
-          final frequency = midiPitchToFrequency(midiPitch, referencePitchHz: a4Ref);
+          final midiPitch = CanonicalMidiExporter.noteNameToMidiPitch(
+            note.noteName,
+          );
+          final frequency = midiPitchToFrequency(
+            midiPitch,
+            referencePitchHz: a4Ref,
+          );
 
-          final noteStartSeconds = (currentMeasureStartTick + note.startTick) * secondsPerTick;
-          final noteDurationSeconds = note.durationTicks * secondsPerTick;
+          final absStart960 =
+              currentMeasureStartTick960 + (note.startTick * measureScale);
+          final absEnd960 = absStart960 + (note.durationTicks * measureScale);
+          final noteStartSeconds =
+              ticksToMs(absStart960, effectiveTempoMap) / 1000.0;
+          final noteDurationSeconds =
+              (ticksToMs(absEnd960, effectiveTempoMap) -
+                  ticksToMs(absStart960, effectiveTempoMap)) /
+              1000.0;
 
           final startSample = (noteStartSeconds * sampleRate).round();
           final noteTotalSamples = (noteDurationSeconds * sampleRate).round();
-          final endSample = math.min(totalSamples, startSample + noteTotalSamples);
+          final endSample = math.min(
+            totalSamples,
+            startSample + noteTotalSamples,
+          );
 
           if (startSample < totalSamples && endSample > startSample) {
             final activeLength = endSample - startSample;
             // Generar envolvente ADSR suave para evitar clics
-            final attackSamples = math.min((sampleRate * 0.015).round(), (activeLength * 0.15).round());
-            final releaseSamples = math.min((sampleRate * 0.025).round(), (activeLength * 0.20).round());
-            final releaseStartIndex = math.max(0, activeLength - releaseSamples);
+            final attackSamples = math.min(
+              (sampleRate * 0.015).round(),
+              (activeLength * 0.15).round(),
+            );
+            final releaseSamples = math.min(
+              (sampleRate * 0.025).round(),
+              (activeLength * 0.20).round(),
+            );
+            final releaseStartIndex = math.max(
+              0,
+              activeLength - releaseSamples,
+            );
 
             for (int s = 0; s < activeLength; s++) {
               final int sampleIndex = startSample + s;
@@ -119,11 +158,13 @@ class StemAudioSynthesizer {
               if (s < attackSamples && attackSamples > 0) {
                 envelope = s / attackSamples;
               } else if (s >= releaseStartIndex && releaseSamples > 0) {
-                envelope = 0.85 * (1.0 - (s - releaseStartIndex) / releaseSamples);
+                envelope =
+                    0.85 * (1.0 - (s - releaseStartIndex) / releaseSamples);
               }
 
               // Síntesis aditiva (armónicos ricos para timbre de viento/cuerda)
-              final double signal = 0.75 * math.sin(2.0 * math.pi * frequency * t) +
+              final double signal =
+                  0.75 * math.sin(2.0 * math.pi * frequency * t) +
                   0.18 * math.sin(4.0 * math.pi * frequency * t) +
                   0.07 * math.sin(6.0 * math.pi * frequency * t);
 
@@ -132,7 +173,7 @@ class StemAudioSynthesizer {
           }
         }
       }
-      currentMeasureStartTick += measure.timeSignature.totalTicks;
+      currentMeasureStartTick960 += measure.timeSignature.totalTicks960;
     }
 
     return buffer;
@@ -149,18 +190,19 @@ class StemAudioSynthesizer {
     if (score.measures.isEmpty) return buffer;
 
     final safeBpm = bpm.clamp(20, 300);
-    final double secondsPerBeat = 60.0 / safeBpm;
-    final int samplesPerBeat = (secondsPerBeat * sampleRate).round();
+    final effectiveTempoMap = (score.tempoMap != null && bpm == score.baseBpm)
+        ? score.tempoMap!
+        : TempoMap.constant(safeBpm.toDouble());
 
-    int currentMeasureStartTick = 0;
+    int currentMeasureStartTick960 = 0;
 
     for (final measure in score.measures) {
-      final beatsInMeasure = measure.timeSignature.numerator;
-      final measureStartSeconds = (currentMeasureStartTick * (60.0 / safeBpm)) / ticksPerBeat;
-      final measureStartSample = (measureStartSeconds * sampleRate).round();
+      final beatOffsets = measure.timeSignature.toTheory().beatStartTicks;
 
-      for (int b = 0; b < beatsInMeasure; b++) {
-        final beatStartSample = measureStartSample + (b * samplesPerBeat);
+      for (int b = 0; b < beatOffsets.length; b++) {
+        final beatTick960 = currentMeasureStartTick960 + beatOffsets[b];
+        final beatStartSec = ticksToMs(beatTick960, effectiveTempoMap) / 1000.0;
+        final beatStartSample = (beatStartSec * sampleRate).round();
         if (beatStartSample >= totalSamples) break;
 
         final isDownbeat = (b == 0);
@@ -181,7 +223,7 @@ class StemAudioSynthesizer {
         }
       }
 
-      currentMeasureStartTick += measure.timeSignature.totalTicks;
+      currentMeasureStartTick960 += measure.timeSignature.totalTicks960;
     }
 
     return buffer;
@@ -202,15 +244,25 @@ class StemAudioSynthesizer {
     if (score.measures.isEmpty) return buffer;
 
     final safeBpm = bpm.clamp(20, 300);
-    final double secondsPerTick = (60.0 / safeBpm) / ticksPerBeat;
-    int currentMeasureStartTick = 0;
+    final effectiveTempoMap = (score.tempoMap != null && bpm == score.baseBpm)
+        ? score.tempoMap!
+        : TempoMap.constant(safeBpm.toDouble());
+    int currentMeasureStartTick960 = 0;
 
     if (soundFontService != null || polyphonicPool != null) {
       final chordEvents = <OfflineNoteEvent>[];
       for (int mIdx = 0; mIdx < score.measures.length; mIdx++) {
         final measure = score.measures[mIdx];
-        final measureStartSec = currentMeasureStartTick * secondsPerTick;
-        final measureDuration = measure.timeSignature.totalTicks * secondsPerTick;
+        final measureTicks960 = measure.timeSignature.totalTicks960;
+        final measureStartSec =
+            ticksToMs(currentMeasureStartTick960, effectiveTempoMap) / 1000.0;
+        final measureEndSec =
+            ticksToMs(
+              currentMeasureStartTick960 + measureTicks960,
+              effectiveTempoMap,
+            ) /
+            1000.0;
+        final measureDuration = measureEndSec - measureStartSec;
 
         int rootMidi = 48; // C3
         if (measure.notes.isNotEmpty) {
@@ -218,23 +270,29 @@ class StemAudioSynthesizer {
             (n) => !n.isRest && n.noteName != "--" && n.noteName.isNotEmpty,
             orElse: () => measure.notes.first,
           );
-          if (!firstNote.isRest && firstNote.noteName != "--" && firstNote.noteName.isNotEmpty) {
-            rootMidi = CanonicalMidiExporter.noteNameToMidiPitch(firstNote.noteName) - 12;
+          if (!firstNote.isRest &&
+              firstNote.noteName != "--" &&
+              firstNote.noteName.isNotEmpty) {
+            rootMidi =
+                CanonicalMidiExporter.noteNameToMidiPitch(firstNote.noteName) -
+                12;
             if (rootMidi < 36) rootMidi += 12;
           }
         }
 
         for (final interval in const [0, 4, 7]) {
-          chordEvents.add(OfflineNoteEvent(
-            startSeconds: measureStartSec,
-            durationSeconds: measureDuration,
-            midiPitch: (rootMidi + interval).clamp(21, 108),
-            velocity: 72,
-            patch: sf2Patch,
-          ));
+          chordEvents.add(
+            OfflineNoteEvent(
+              startSeconds: measureStartSec,
+              durationSeconds: measureDuration,
+              midiPitch: (rootMidi + interval).clamp(21, 108),
+              velocity: 72,
+              patch: sf2Patch,
+            ),
+          );
         }
 
-        currentMeasureStartTick += measure.timeSignature.totalTicks;
+        currentMeasureStartTick960 += measureTicks960;
       }
 
       return _scoreRenderer.renderEventsSamples(
@@ -250,8 +308,17 @@ class StemAudioSynthesizer {
 
     for (int mIdx = 0; mIdx < score.measures.length; mIdx++) {
       final measure = score.measures[mIdx];
-      final measureDuration = measure.timeSignature.totalTicks * secondsPerTick;
-      final startSample = (currentMeasureStartTick * secondsPerTick * sampleRate).round();
+      final measureTicks960 = measure.timeSignature.totalTicks960;
+      final measureStartSec =
+          ticksToMs(currentMeasureStartTick960, effectiveTempoMap) / 1000.0;
+      final measureEndSec =
+          ticksToMs(
+            currentMeasureStartTick960 + measureTicks960,
+            effectiveTempoMap,
+          ) /
+          1000.0;
+      final measureDuration = measureEndSec - measureStartSec;
+      final startSample = (measureStartSec * sampleRate).round();
       final measureSamples = (measureDuration * sampleRate).round();
       final endSample = math.min(totalSamples, startSample + measureSamples);
 
@@ -263,14 +330,22 @@ class StemAudioSynthesizer {
           orElse: () => measure.notes.first,
         );
         if (firstNote.noteName != "--" && firstNote.noteName.isNotEmpty) {
-          rootMidi = CanonicalMidiExporter.noteNameToMidiPitch(firstNote.noteName) - 12;
+          rootMidi =
+              CanonicalMidiExporter.noteNameToMidiPitch(firstNote.noteName) -
+              12;
           if (rootMidi < 36) rootMidi += 12;
         }
       }
 
       final fRoot = midiPitchToFrequency(rootMidi, referencePitchHz: a4Ref);
-      final fThird = midiPitchToFrequency(rootMidi + 4, referencePitchHz: a4Ref); // Tercera mayor
-      final fFifth = midiPitchToFrequency(rootMidi + 7, referencePitchHz: a4Ref); // Quinta justa
+      final fThird = midiPitchToFrequency(
+        rootMidi + 4,
+        referencePitchHz: a4Ref,
+      ); // Tercera mayor
+      final fFifth = midiPitchToFrequency(
+        rootMidi + 7,
+        referencePitchHz: a4Ref,
+      ); // Quinta justa
 
       final attackSamples = (sampleRate * 0.050).round();
       final releaseSamples = (sampleRate * 0.080).round();
@@ -290,14 +365,15 @@ class StemAudioSynthesizer {
           envelope = 0.60 * (1.0 - (s - releaseStartIndex) / releaseSamples);
         }
 
-        final double signal = 0.50 * math.sin(2.0 * math.pi * fRoot * t) +
+        final double signal =
+            0.50 * math.sin(2.0 * math.pi * fRoot * t) +
             0.30 * math.sin(2.0 * math.pi * fThird * t) +
             0.20 * math.sin(2.0 * math.pi * fFifth * t);
 
         buffer[targetIndex] += signal * envelope * 16000.0;
       }
 
-      currentMeasureStartTick += measure.timeSignature.totalTicks;
+      currentMeasureStartTick960 += measureTicks960;
     }
 
     return buffer;
@@ -322,30 +398,55 @@ class StemAudioSynthesizer {
 
     if (icon == 'bass' || id.contains('bass') || id.contains('bajo')) {
       freqMultiplier = 0.5; // Octava grave
-    } else if (icon == 'flute' || id.contains('flute') || id.contains('flauta')) {
+    } else if (icon == 'flute' ||
+        id.contains('flute') ||
+        id.contains('flauta')) {
       freqMultiplier = 2.0; // Octava aguda
-    } else if (icon == 'guitar' || id.contains('guitar') || id.contains('guitarra')) {
-      freqMultiplier = 1.5; // Quinta justa armonica (neutral entre mayor y menor)
+    } else if (icon == 'guitar' ||
+        id.contains('guitar') ||
+        id.contains('guitarra')) {
+      freqMultiplier =
+          1.5; // Quinta justa armonica (neutral entre mayor y menor)
     } else {
       freqMultiplier = 1.0; // Registro unisono seguro sin disonancias modales
     }
 
     final safeBpm = bpm.clamp(20, 300);
-    final double secondsPerTick = (60.0 / safeBpm) / ticksPerBeat;
-    int currentMeasureStartTick = 0;
+    final effectiveTempoMap = (score.tempoMap != null && bpm == score.baseBpm)
+        ? score.tempoMap!
+        : TempoMap.constant(safeBpm.toDouble());
+    int currentMeasureStartTick960 = 0;
 
     for (int mIdx = 0; mIdx < score.measures.length; mIdx++) {
       final measure = score.measures[mIdx];
+      final measureScale = measure.ticksPerQuarter == ppq
+          ? 1
+          : (ppq ~/
+                (measure.ticksPerQuarter > 0
+                    ? measure.ticksPerQuarter
+                    : score.ticksPerQuarter));
       for (final note in measure.notes) {
-        if (note.isRest || note.noteName.isEmpty || note.noteName == "--") continue;
+        if (note.isRest || note.noteName.isEmpty || note.noteName == "--") {
+          continue;
+        }
 
-        final double baseFreq = NoteEntity.frequencyForNote(note.noteName, a4Ref: a4Ref);
+        final double baseFreq = NoteEntity.frequencyForNote(
+          note.noteName,
+          a4Ref: a4Ref,
+        );
         if (baseFreq <= 20.0) continue;
         final double noteFreq = (baseFreq * freqMultiplier).clamp(30.0, 4200.0);
 
-        final startTickGlobal = currentMeasureStartTick + note.startTick;
-        final startSample = (startTickGlobal * secondsPerTick * sampleRate).round();
-        final noteSamples = (note.durationTicks * secondsPerTick * sampleRate).round();
+        final startTickGlobal960 =
+            currentMeasureStartTick960 + (note.startTick * measureScale);
+        final endTickGlobal960 =
+            startTickGlobal960 + (note.durationTicks * measureScale);
+        final noteStartSec =
+            ticksToMs(startTickGlobal960, effectiveTempoMap) / 1000.0;
+        final noteEndSec =
+            ticksToMs(endTickGlobal960, effectiveTempoMap) / 1000.0;
+        final startSample = (noteStartSec * sampleRate).round();
+        final noteSamples = ((noteEndSec - noteStartSec) * sampleRate).round();
         final endSample = math.min(totalSamples, startSample + noteSamples);
         final activeLength = endSample - startSample;
 
@@ -366,7 +467,8 @@ class StemAudioSynthesizer {
             envelope = 0.85 * (1.0 - (s - releaseStartIndex) / releaseSamples);
           }
 
-          final double sampleValue = (math.sin(2.0 * math.pi * noteFreq * t) +
+          final double sampleValue =
+              (math.sin(2.0 * math.pi * noteFreq * t) +
                   0.35 * math.sin(4.0 * math.pi * noteFreq * t)) *
               envelope *
               22000.0;
@@ -374,7 +476,7 @@ class StemAudioSynthesizer {
           buffer[targetIndex] += sampleValue;
         }
       }
-      currentMeasureStartTick += measure.timeSignature.totalTicks;
+      currentMeasureStartTick960 += measure.timeSignature.totalTicks960;
     }
 
     return buffer;
@@ -399,7 +501,10 @@ class StemAudioSynthesizer {
       // Limitador analógico suave con tangente hiperbólica para prevenir clipping digital
       final double normalized = buffer[i] / 32768.0;
       final double saturated = _tanh(normalized);
-      final int sampleInt16 = (saturated * 32767.0).round().clamp(-32768, 32767);
+      final int sampleInt16 = (saturated * 32767.0).round().clamp(
+        -32768,
+        32767,
+      );
       pcmBytes.setInt16(i * 2, sampleInt16, Endian.little);
     }
 
@@ -470,7 +575,10 @@ class StemAudioSynthesizer {
     final files = <ExportedStemFile>[];
     final sampleRate = config.sampleRate;
 
-    final durationSeconds = calculateScoreDurationSeconds(score: score, bpm: bpm);
+    final durationSeconds = calculateScoreDurationSeconds(
+      score: score,
+      bpm: bpm,
+    );
     final totalSamples = (durationSeconds * sampleRate).round();
     final duration = Duration(milliseconds: (durationSeconds * 1000).round());
 
@@ -587,13 +695,17 @@ class StemAudioSynthesizer {
         rightBuffer: masterRight,
         sampleRate: sampleRate,
       );
-      files.add(ExportedStemFile(
-        fileName: "${trackTitle.toLowerCase().replaceAll(' ', '_')}_master_mixdown.wav",
-        bytes: masterWavBytes,
-        mimeType: "audio/wav",
-        duration: duration,
-        description: "Master Mixdown WAV Estéreo 2 Canales 16-bit 44.1 kHz con balance del mezclador",
-      ));
+      files.add(
+        ExportedStemFile(
+          fileName:
+              "${trackTitle.toLowerCase().replaceAll(' ', '_')}_master_mixdown.wav",
+          bytes: masterWavBytes,
+          mimeType: "audio/wav",
+          duration: duration,
+          description:
+              "Master Mixdown WAV Estéreo 2 Canales 16-bit 44.1 kHz con balance del mezclador",
+        ),
+      );
     }
 
     // 3. Generar Stems individuales si está solicitado
@@ -602,31 +714,47 @@ class StemAudioSynthesizer {
         final track = mixerConsole.stems[i];
         final stemSamples = synthesizedStems[track.id];
         if (stemSamples != null) {
-          final wavBytes = floatBufferToWav(buffer: stemSamples, sampleRate: sampleRate);
+          final wavBytes = floatBufferToWav(
+            buffer: stemSamples,
+            sampleRate: sampleRate,
+          );
           final numStr = (i + 1).toString().padLeft(2, '0');
-          files.add(ExportedStemFile(
-            fileName: "stem_${numStr}_${track.id.toLowerCase().replaceAll(' ', '_')}.wav",
-            bytes: wavBytes,
-            mimeType: "audio/wav",
-            duration: duration,
-            description: "Pista individual de ${track.title} (WAV)",
-          ));
+          files.add(
+            ExportedStemFile(
+              fileName:
+                  "stem_${numStr}_${track.id.toLowerCase().replaceAll(' ', '_')}.wav",
+              bytes: wavBytes,
+              mimeType: "audio/wav",
+              duration: duration,
+              description: "Pista individual de ${track.title} (WAV)",
+            ),
+          );
         }
       }
 
       if (config.includeMetronomeTrack && metronomeSamples != null) {
-        final metroWavBytes = floatBufferToWav(buffer: metronomeSamples, sampleRate: sampleRate);
-        final numStr = (mixerConsole.stems.length + 1).toString().padLeft(2, '0');
-        files.add(ExportedStemFile(
-          fileName: "stem_${numStr}_metronome_click.wav",
-          bytes: metroWavBytes,
-          mimeType: "audio/wav",
-          duration: duration,
-          description: "Pista individual de Metrónomo Percusivo Clic (WAV)",
-        ));
+        final metroWavBytes = floatBufferToWav(
+          buffer: metronomeSamples,
+          sampleRate: sampleRate,
+        );
+        final numStr = (mixerConsole.stems.length + 1).toString().padLeft(
+          2,
+          '0',
+        );
+        files.add(
+          ExportedStemFile(
+            fileName: "stem_${numStr}_metronome_click.wav",
+            bytes: metroWavBytes,
+            mimeType: "audio/wav",
+            duration: duration,
+            description: "Pista individual de Metrónomo Percusivo Clic (WAV)",
+          ),
+        );
       }
 
-      if (config.includeRecordedTake && recordedPcmBytes != null && recordedPcmBytes.isNotEmpty) {
+      if (config.includeRecordedTake &&
+          recordedPcmBytes != null &&
+          recordedPcmBytes.isNotEmpty) {
         final takeHeader = PcmWavSynthesizer.buildWavHeader(
           pcmDataBytes: recordedPcmBytes.lengthInBytes,
           sampleRate: sampleRate,
@@ -638,14 +766,20 @@ class StemAudioSynthesizer {
         takeBuilder.add(recordedPcmBytes);
         final takeWav = takeBuilder.toBytes();
 
-        final numStr = (mixerConsole.stems.length + 2).toString().padLeft(2, '0');
-        files.add(ExportedStemFile(
-          fileName: "stem_${numStr}_user_recorded_take.wav",
-          bytes: takeWav,
-          mimeType: "audio/wav",
-          duration: recordedTake?.duration ?? duration,
-          description: "Toma acústica grabada por el micrófono durante el ensayo",
-        ));
+        final numStr = (mixerConsole.stems.length + 2).toString().padLeft(
+          2,
+          '0',
+        );
+        files.add(
+          ExportedStemFile(
+            fileName: "stem_${numStr}_user_recorded_take.wav",
+            bytes: takeWav,
+            mimeType: "audio/wav",
+            duration: recordedTake?.duration ?? duration,
+            description:
+                "Toma acústica grabada por el micrófono durante el ensayo",
+          ),
+        );
       }
     }
 
@@ -658,18 +792,18 @@ class StemAudioSynthesizer {
         trackName: trackTitle,
       );
 
-      files.add(ExportedStemFile(
-        fileName: "${trackTitle.toLowerCase().replaceAll(' ', '_')}.mid",
-        bytes: midiBytes,
-        mimeType: "audio/midi",
-        duration: duration,
-        description: "Secuencia Standard MIDI File (SMF Formato 0 con 480 PPQN)",
-      ));
+      files.add(
+        ExportedStemFile(
+          fileName: "${trackTitle.toLowerCase().replaceAll(' ', '_')}.mid",
+          bytes: midiBytes,
+          mimeType: "audio/midi",
+          duration: duration,
+          description:
+              "Secuencia Standard MIDI File (SMF Formato 0 con 480 PPQN)",
+        ),
+      );
     }
 
-    return ExportBundleResult(
-      files: files,
-      createdAt: DateTime.now(),
-    );
+    return ExportBundleResult(files: files, createdAt: DateTime.now());
   }
 }

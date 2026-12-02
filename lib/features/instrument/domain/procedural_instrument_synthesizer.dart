@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
+import '../../../core/domain/theory/theory.dart';
 import '../../audio_synthesizer/domain/pcm_wav_synthesizer.dart';
 import 'universal_instrument_definition.dart';
 import 'instrument_customization_profile.dart';
@@ -37,28 +38,43 @@ class ProceduralInstrumentSynthesizer {
     double velocity = 0.8,
     int sampleRate = ProceduralInstrumentSynthesizer.sampleRate,
   }) {
-    final effectiveSampleRate = sampleRate > 0 ? sampleRate : ProceduralInstrumentSynthesizer.sampleRate;
+    final effectiveSampleRate = sampleRate > 0
+        ? sampleRate
+        : ProceduralInstrumentSynthesizer.sampleRate;
     final numSamples = (effectiveSampleRate * durationSeconds).toInt();
     if (numSamples <= 0) return Float32List(0);
 
     final buffer = Float32List(numSamples);
 
     final adsr = customization.instrument.timbralProfile.adsr;
-    final baseHarmonics = customization.instrument.timbralProfile.harmonicOvertoneAmplitudes;
-    final noiseRatio = customization.instrument.timbralProfile.noiseTransientRatio;
+    final baseHarmonics =
+        customization.instrument.timbralProfile.harmonicOvertoneAmplitudes;
+    final noiseRatio =
+        customization.instrument.timbralProfile.noiseTransientRatio;
     final resonance = customization.resonanceFactor.clamp(0.0, 1.0);
 
     // Aplicar multiplicadores de personalización tímbrica y resonancia de caja
     final attackMs = adsr.attackMs * customization.attackMultiplier;
-    final sustainLevel = (adsr.sustainLevel * customization.sustainMultiplier * (0.90 + 0.10 * resonance))
-        .clamp(0.0, 1.0);
+    final sustainLevel =
+        (adsr.sustainLevel *
+                customization.sustainMultiplier *
+                (0.90 + 0.10 * resonance))
+            .clamp(0.0, 1.0);
     final effectiveReleaseMs = adsr.releaseMs * (1.0 + resonance * 0.5);
 
-    final attackSamples = (attackMs * effectiveSampleRate / 1000.0).clamp(1.0, numSamples.toDouble()).toInt();
-    final decaySamples = (adsr.decayMs * effectiveSampleRate / 1000.0).clamp(1.0, numSamples.toDouble()).toInt();
-    final releaseSamples =
-        (effectiveReleaseMs * effectiveSampleRate / 1000.0).clamp(1.0, numSamples.toDouble()).toInt();
-    final sustainSamples = math.max(0, numSamples - attackSamples - decaySamples - releaseSamples);
+    final attackSamples = (attackMs * effectiveSampleRate / 1000.0)
+        .clamp(1.0, numSamples.toDouble())
+        .toInt();
+    final decaySamples = (adsr.decayMs * effectiveSampleRate / 1000.0)
+        .clamp(1.0, numSamples.toDouble())
+        .toInt();
+    final releaseSamples = (effectiveReleaseMs * effectiveSampleRate / 1000.0)
+        .clamp(1.0, numSamples.toDouble())
+        .toInt();
+    final sustainSamples = math.max(
+      0,
+      numSamples - attackSamples - decaySamples - releaseSamples,
+    );
 
     final random = math.Random(42);
     double resonantState = 0.0;
@@ -75,7 +91,9 @@ class ProceduralInstrumentSynthesizer {
       } else if (i < attackSamples + decaySamples + sustainSamples) {
         envelope = sustainLevel;
       } else {
-        final relProgress = (i - (attackSamples + decaySamples + sustainSamples)) / releaseSamples;
+        final relProgress =
+            (i - (attackSamples + decaySamples + sustainSamples)) /
+            releaseSamples;
         envelope = sustainLevel * (1.0 - relProgress.clamp(0.0, 1.0));
       }
 
@@ -87,7 +105,9 @@ class ProceduralInstrumentSynthesizer {
         final harmonicFreq = frequencyHz * (h + 1);
         if (harmonicFreq < effectiveSampleRate / 2.0) {
           // Si h > 0 (sobretonos), se modula con harmonicBrightness
-          final brightnessScale = (h == 0) ? 1.0 : customization.harmonicBrightness;
+          final brightnessScale = (h == 0)
+              ? 1.0
+              : customization.harmonicBrightness;
           final amp = (baseHarmonics[h] * brightnessScale).clamp(0.0, 1.0);
           sampleValue += amp * math.sin(2.0 * math.pi * harmonicFreq * t);
         }
@@ -102,7 +122,9 @@ class ProceduralInstrumentSynthesizer {
       // 4. Resonancia fisica del cuerpo acustico (realimentacion resonante de primer orden)
       if (resonantFeedback > 0.0) {
         resonantState = sampleValue + resonantFeedback * resonantState;
-        sampleValue = sampleValue * (1.0 - resonance * 0.25) + resonantState * (resonance * 0.25);
+        sampleValue =
+            sampleValue * (1.0 - resonance * 0.25) +
+            resonantState * (resonance * 0.25);
       }
 
       // 5. Normalización y escalado
@@ -119,10 +141,13 @@ class ProceduralInstrumentSynthesizer {
     int? bpmOverride,
     int sampleRate = ProceduralInstrumentSynthesizer.sampleRate,
   }) {
-    final effectiveSampleRate = sampleRate > 0 ? sampleRate : ProceduralInstrumentSynthesizer.sampleRate;
+    final effectiveSampleRate = sampleRate > 0
+        ? sampleRate
+        : ProceduralInstrumentSynthesizer.sampleRate;
     final bpm = bpmOverride ?? phrase.defaultBpm;
-    // Un tick (semicorchea) en segundos: 60 / (bpm * 4)
-    final secondsPerTick = 60.0 / (bpm * 4.0);
+    final tempoMap = TempoMap.constant((bpm > 0 ? bpm : 120).toDouble());
+    final secondsPerTick =
+        ticksToMs(legacyTickToPpq960Factor, tempoMap) / 1000.0;
 
     // Calcular tamaño total del buffer
     final totalDurationSeconds = phrase.totalTicks * secondsPerTick;
@@ -137,7 +162,9 @@ class ProceduralInstrumentSynthesizer {
 
       if (!note.isRest) {
         // Calcular frecuencia exacta considerando micro-afinaciones y temperamento
-        final freqHz = customization.calculateFrequencyForMidiNote(note.midiNote);
+        final freqHz = customization.calculateFrequencyForMidiNote(
+          note.midiNote,
+        );
 
         final noteBuffer = synthesizeCustomNote(
           customization: customization,
@@ -148,7 +175,11 @@ class ProceduralInstrumentSynthesizer {
         );
 
         // Copiar muestras al buffer de la estrofa
-        for (int i = 0; i < noteBuffer.length && (writeOffset + i) < totalSamples; i++) {
+        for (
+          int i = 0;
+          i < noteBuffer.length && (writeOffset + i) < totalSamples;
+          i++
+        ) {
           phraseBuffer[writeOffset + i] += noteBuffer[i];
         }
       }
@@ -160,10 +191,15 @@ class ProceduralInstrumentSynthesizer {
   }
 
   /// Convierte un buffer PCM flotante [-1.0, 1.0] a un archivo canónico WAV PCM de 16 bits.
-  static Uint8List floatBufferToWavBytes(Float32List floatSamples, {int sampleRate = sampleRate}) {
+  static Uint8List floatBufferToWavBytes(
+    Float32List floatSamples, {
+    int sampleRate = sampleRate,
+  }) {
     final pcmBytes = ByteData(floatSamples.length * 2);
     for (int i = 0; i < floatSamples.length; i++) {
-      final sample = (floatSamples[i] * 32767.0).clamp(-32768.0, 32767.0).round();
+      final sample = (floatSamples[i] * 32767.0)
+          .clamp(-32768.0, 32767.0)
+          .round();
       pcmBytes.setInt16(i * 2, sample, Endian.little);
     }
     final header = PcmWavSynthesizer.buildWavHeader(
@@ -174,7 +210,11 @@ class ProceduralInstrumentSynthesizer {
     );
     final result = Uint8List(header.length + pcmBytes.lengthInBytes);
     result.setRange(0, header.length, header);
-    result.setRange(header.length, result.length, pcmBytes.buffer.asUint8List());
+    result.setRange(
+      header.length,
+      result.length,
+      pcmBytes.buffer.asUint8List(),
+    );
     return result;
   }
 }

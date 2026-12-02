@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 
 import '../../../core/concurrency/domain/i_heavy_compute_runner.dart';
+import '../../../core/domain/theory/theory.dart' as theory;
 import '../../../core/audio/domain/i_audio_transcoder_port.dart';
 import '../../../core/audio/domain/i_studio_audio_input_engine.dart';
 import '../../../core/logging/domain/i_studio_logger.dart';
@@ -1331,7 +1332,9 @@ class TunerViewModel extends ChangeNotifier
 
         // Disparo sonoro polifónico de las notas musicales de la partitura
         if (_isScorePlaybackEnabled) {
-          final msPerTick = 60000.0 / _bpm / 4.0;
+          final tempoMap = theory.TempoMap.constant(_bpm.toDouble());
+          final scale = _activePackage.score.tickToPpq960Scale;
+          final msPerTick = theory.ticksToMs(scale, tempoMap);
           final activeNotes = currentMeasureNotes.where(
             (n) => !n.isRest && n.startTick == subTick,
           );
@@ -2087,7 +2090,11 @@ class TunerViewModel extends ChangeNotifier
       return;
     }
 
-    final msPerTick = 60000.0 / math.max(20, _bpm) / 4.0;
+    final tempoMap = theory.TempoMap.constant(math.max(20, _bpm).toDouble());
+    final msPerTick = theory.ticksToMs(
+      _activePackage.score.tickToPpq960Scale,
+      tempoMap,
+    );
     final timingDeltaMs = _pendingFirstAttackTick >= 0
         ? ((_pendingFirstAttackTick - pending.startTick) * msPerTick).round()
         : 0;

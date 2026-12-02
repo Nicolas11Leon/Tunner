@@ -85,7 +85,10 @@ class AudioToScoreTranscriptionEngine {
             index: 0,
             timeSignature: timeSignature,
             notes: [
-              HierarchicalNote.rest(startTick: 0, durationTicks: totalMeasureTicks),
+              HierarchicalNote.rest(
+                startTick: 0,
+                durationTicks: totalMeasureTicks,
+              ),
             ],
           ),
         ],
@@ -106,7 +109,10 @@ class AudioToScoreTranscriptionEngine {
             index: 0,
             timeSignature: timeSignature,
             notes: [
-              HierarchicalNote.rest(startTick: 0, durationTicks: totalMeasureTicks),
+              HierarchicalNote.rest(
+                startTick: 0,
+                durationTicks: totalMeasureTicks,
+              ),
             ],
           ),
         ],
@@ -135,18 +141,26 @@ class AudioToScoreTranscriptionEngine {
     // Diezmado anti-aliasing para acelerar MPM O(W^2) preservando el rango A0-C8
     final int maxDecimationBySr = sampleRate ~/ _minDecimatedSampleRate;
     final int maxDecimationByWin = windowSize ~/ _minDecimatedWindowSize;
-    final int decimation = math.max(1, math.min(maxDecimationBySr, maxDecimationByWin));
+    final int decimation = math.max(
+      1,
+      math.min(maxDecimationBySr, maxDecimationByWin),
+    );
     final int decimatedWindowSize = windowSize ~/ decimation;
     final int mpmSampleRate = (sampleRate / decimation).round();
-    final Float64List? decimatedWindow =
-        decimation > 1 ? Float64List(decimatedWindowSize) : null;
+    final Float64List? decimatedWindow = decimation > 1
+        ? Float64List(decimatedWindowSize)
+        : null;
 
     int activeAudioFrames = 0;
     int mpmPitchedFrames = 0;
 
     for (int frameIdx = 0; frameIdx < totalFrames; frameIdx++) {
       final start = frameIdx * effectiveHopSize;
-      final window = Float64List.sublistView(samples, start, start + windowSize);
+      final window = Float64List.sublistView(
+        samples,
+        start,
+        start + windowSize,
+      );
 
       double sumSq = 0.0;
       for (int i = 0; i < window.length; i++) {
@@ -177,24 +191,30 @@ class AudioToScoreTranscriptionEngine {
       }
 
       final result = mpm.estimatePitch(mpmWindow, sampleRate: mpmSampleRate);
-      if (result.pitched && result.clarity >= minClarity && result.pitchHz >= 25.0) {
+      if (result.pitched &&
+          result.clarity >= minClarity &&
+          result.pitchHz >= 25.0) {
         mpmPitchedFrames++;
         final note = NoteEntity.fromFrequency(result.pitchHz);
-        rawEvents.add(_RawPitchFrame(
-          frameIndex: frameIdx,
-          isPitched: true,
-          midiNumber: note.midiNumber,
-          noteName: note.name,
-          pitchHz: result.pitchHz,
-        ));
+        rawEvents.add(
+          _RawPitchFrame(
+            frameIndex: frameIdx,
+            isPitched: true,
+            midiNumber: note.midiNumber,
+            noteName: note.name,
+            pitchHz: result.pitchHz,
+          ),
+        );
       } else {
-        rawEvents.add(_RawPitchFrame(
-          frameIndex: frameIdx,
-          isPitched: false,
-          midiNumber: 0,
-          noteName: '',
-          pitchHz: 0.0,
-        ));
+        rawEvents.add(
+          _RawPitchFrame(
+            frameIndex: frameIdx,
+            isPitched: false,
+            midiNumber: 0,
+            noteName: '',
+            pitchHz: 0.0,
+          ),
+        );
       }
     }
 
@@ -206,7 +226,8 @@ class AudioToScoreTranscriptionEngine {
     // bajo y acordes donde solo algunos frames aislados superan NSDF), combinar o
     // extraer el contorno espectral vía ZCR ponderado por RMS.
     final bool sparseMpmInActiveSong =
-        activeAudioFrames > 0 && (mpmPitchedFrames < (activeAudioFrames * 0.35));
+        activeAudioFrames > 0 &&
+        (mpmPitchedFrames < (activeAudioFrames * 0.35));
     if (hasActiveAudio &&
         (segments.isEmpty ||
             !segments.any((s) => s.isPitched) ||
@@ -225,7 +246,8 @@ class AudioToScoreTranscriptionEngine {
     // 4. Proyección y Cuantización Rítmica al compás configurado
     var measures = _quantizeSegmentsToMeasures(segments, bpm, timeSignature);
 
-    if (hasActiveAudio && measures.every((m) => m.notes.every((n) => n.isRest))) {
+    if (hasActiveAudio &&
+        measures.every((m) => m.notes.every((n) => n.isRest))) {
       final fallbackSegments = _extractFallbackPolyphonicSegments(
         samples,
         sampleRate,
@@ -233,7 +255,11 @@ class AudioToScoreTranscriptionEngine {
         mpmFrames: rawEvents,
       );
       if (fallbackSegments.any((s) => s.isPitched)) {
-        measures = _quantizeSegmentsToMeasures(fallbackSegments, bpm, timeSignature);
+        measures = _quantizeSegmentsToMeasures(
+          fallbackSegments,
+          bpm,
+          timeSignature,
+        );
       }
     }
 
@@ -267,9 +293,12 @@ class AudioToScoreTranscriptionEngine {
                 index: 0,
                 timeSignature: timeSignature,
                 notes: [
-                  HierarchicalNote.rest(startTick: 0, durationTicks: totalMeasureTicks),
+                  HierarchicalNote.rest(
+                    startTick: 0,
+                    durationTicks: totalMeasureTicks,
+                  ),
                 ],
-              )
+              ),
             ],
     );
   }
@@ -292,7 +321,8 @@ class AudioToScoreTranscriptionEngine {
         bytes[8] == 0x57 &&
         bytes[9] == 0x41 &&
         bytes[10] == 0x56 &&
-        bytes[11] == 0x45) { // 'WAVE'
+        bytes[11] == 0x45) {
+      // 'WAVE'
       final byteData = ByteData.sublistView(bytes);
       int offset = 12;
       while (offset + 8 <= bytes.length) {
@@ -305,7 +335,10 @@ class AudioToScoreTranscriptionEngine {
           final parsedBps = byteData.getUint16(offset + 22, Endian.little);
           if (audioFormat == 0xFFFE && offset + 34 <= bytes.length) {
             // WAVEFORMATEXTENSIBLE: SubFormat GUID primeros 2 bytes (1=PCM, 3=IEEE Float)
-            final subFormatCode = byteData.getUint16(offset + 32, Endian.little);
+            final subFormatCode = byteData.getUint16(
+              offset + 32,
+              Endian.little,
+            );
             if (subFormatCode == 1 || subFormatCode == 3) {
               audioFormat = subFormatCode;
             }
@@ -321,7 +354,9 @@ class AudioToScoreTranscriptionEngine {
           }
         } else if (chunkId == 'data') {
           dataOffset = offset + 8;
-          dataLength = math.min(chunkSize, bytes.length - dataOffset).clamp(0, bytes.length);
+          dataLength = math
+              .min(chunkSize, bytes.length - dataOffset)
+              .clamp(0, bytes.length);
           break;
         }
         if (chunkSize == 0) break;
@@ -357,7 +392,8 @@ class AudioToScoreTranscriptionEngine {
         } else if (bitsPerSample == 16) {
           sum += byteData.getInt16(byteIndex, Endian.little) / 32768.0;
         } else if (bitsPerSample == 24) {
-          int val = pcmBytes[byteIndex] |
+          int val =
+              pcmBytes[byteIndex] |
               (pcmBytes[byteIndex + 1] << 8) |
               (pcmBytes[byteIndex + 2] << 16);
           if ((val & 0x800000) != 0) {
@@ -366,15 +402,21 @@ class AudioToScoreTranscriptionEngine {
           sum += val / 8388608.0;
         } else if (bitsPerSample == 32) {
           if (audioFormat == 3) {
-            sum += byteData.getFloat32(byteIndex, Endian.little).clamp(-1.0, 1.0);
+            sum += byteData
+                .getFloat32(byteIndex, Endian.little)
+                .clamp(-1.0, 1.0);
           } else {
             sum += byteData.getInt32(byteIndex, Endian.little) / 2147483648.0;
           }
         } else if (bitsPerSample == 64) {
           if (audioFormat == 3) {
-            sum += byteData.getFloat64(byteIndex, Endian.little).clamp(-1.0, 1.0);
+            sum += byteData
+                .getFloat64(byteIndex, Endian.little)
+                .clamp(-1.0, 1.0);
           } else {
-            sum += byteData.getInt64(byteIndex, Endian.little) / 9223372036854775808.0;
+            sum +=
+                byteData.getInt64(byteIndex, Endian.little) /
+                9223372036854775808.0;
           }
         }
       }
@@ -397,20 +439,23 @@ class AudioToScoreTranscriptionEngine {
 
     for (int i = 1; i < frames.length; i++) {
       final f = frames[i];
-      final sameState = (f.isPitched == currentStart!.isPitched) &&
+      final sameState =
+          (f.isPitched == currentStart!.isPitched) &&
           (!f.isPitched || (f.midiNumber == currentStart.midiNumber));
 
       if (sameState) {
         currentCount++;
       } else {
         final durationSeconds = (currentCount * hopSize) / sampleRate;
-        segments.add(_AudioSegment(
-          isPitched: currentStart.isPitched,
-          midiNumber: currentStart.midiNumber,
-          noteName: currentStart.noteName,
-          pitchHz: currentStart.pitchHz,
-          durationSeconds: durationSeconds,
-        ));
+        segments.add(
+          _AudioSegment(
+            isPitched: currentStart.isPitched,
+            midiNumber: currentStart.midiNumber,
+            noteName: currentStart.noteName,
+            pitchHz: currentStart.pitchHz,
+            durationSeconds: durationSeconds,
+          ),
+        );
         currentStart = f;
         currentCount = 1;
       }
@@ -418,13 +463,15 @@ class AudioToScoreTranscriptionEngine {
 
     if (currentStart != null) {
       final durationSeconds = (currentCount * hopSize) / sampleRate;
-      segments.add(_AudioSegment(
-        isPitched: currentStart.isPitched,
-        midiNumber: currentStart.midiNumber,
-        noteName: currentStart.noteName,
-        pitchHz: currentStart.pitchHz,
-        durationSeconds: durationSeconds,
-      ));
+      segments.add(
+        _AudioSegment(
+          isPitched: currentStart.isPitched,
+          midiNumber: currentStart.midiNumber,
+          noteName: currentStart.noteName,
+          pitchHz: currentStart.pitchHz,
+          durationSeconds: durationSeconds,
+        ),
+      );
     }
 
     return segments;
@@ -443,7 +490,10 @@ class AudioToScoreTranscriptionEngine {
     final availableSpan = samples.length - windowSize;
     if (availableSpan <= 0 || effectiveHopSize <= 0) return const [];
 
-    final int totalFrames = math.min(maxAnalysisFrames, availableSpan ~/ effectiveHopSize);
+    final int totalFrames = math.min(
+      maxAnalysisFrames,
+      availableSpan ~/ effectiveHopSize,
+    );
     if (totalFrames <= 0) return const [];
 
     // Filtro pasa-bajos IIR de primer orden:
@@ -474,7 +524,11 @@ class AudioToScoreTranscriptionEngine {
       }
 
       final start = frameIdx * effectiveHopSize;
-      final window = Float64List.sublistView(samples, start, start + windowSize);
+      final window = Float64List.sublistView(
+        samples,
+        start,
+        start + windowSize,
+      );
 
       double sum = 0.0;
       for (int i = 0; i < windowSize; i++) {
@@ -493,13 +547,15 @@ class AudioToScoreTranscriptionEngine {
 
       final double windowRms = math.sqrt(sumSq / windowSize);
       if (windowRms <= activeThreshold) {
-        rawFrames.add(_RawPitchFrame(
-          frameIndex: frameIdx,
-          isPitched: false,
-          midiNumber: 0,
-          noteName: '',
-          pitchHz: 0.0,
-        ));
+        rawFrames.add(
+          _RawPitchFrame(
+            frameIndex: frameIdx,
+            isPitched: false,
+            midiNumber: 0,
+            noteName: '',
+            pitchHz: 0.0,
+          ),
+        );
         continue;
       }
 
@@ -552,13 +608,15 @@ class AudioToScoreTranscriptionEngine {
       estHz = estHz.clamp(_fallbackMinHz, _fallbackMaxHz);
 
       final note = NoteEntity.fromFrequency(estHz);
-      rawFrames.add(_RawPitchFrame(
-        frameIndex: frameIdx,
-        isPitched: true,
-        midiNumber: note.midiNumber,
-        noteName: note.name,
-        pitchHz: estHz,
-      ));
+      rawFrames.add(
+        _RawPitchFrame(
+          frameIndex: frameIdx,
+          isPitched: true,
+          midiNumber: note.midiNumber,
+          noteName: note.name,
+          pitchHz: estHz,
+        ),
+      );
     }
 
     if (groupSize > 1 && rawFrames.isNotEmpty) {
@@ -578,16 +636,21 @@ class AudioToScoreTranscriptionEngine {
             smoothedFrames.add(rawFrames[j]);
           }
         } else {
-          final avgHz = (hzSum / pitchedCount).clamp(_fallbackMinHz, _fallbackMaxHz);
+          final avgHz = (hzSum / pitchedCount).clamp(
+            _fallbackMinHz,
+            _fallbackMaxHz,
+          );
           final note = NoteEntity.fromFrequency(avgHz);
           for (int j = i; j < end; j++) {
-            smoothedFrames.add(_RawPitchFrame(
-              frameIndex: rawFrames[j].frameIndex,
-              isPitched: true,
-              midiNumber: note.midiNumber,
-              noteName: note.name,
-              pitchHz: avgHz,
-            ));
+            smoothedFrames.add(
+              _RawPitchFrame(
+                frameIndex: rawFrames[j].frameIndex,
+                isPitched: true,
+                midiNumber: note.midiNumber,
+                noteName: note.name,
+                pitchHz: avgHz,
+              ),
+            );
           }
         }
       }
@@ -604,8 +667,8 @@ class AudioToScoreTranscriptionEngine {
   ) {
     final measures = <MeasureEntity>[];
     final totalTicksInMeasure = timeSignature.totalTicks;
-    final secondsPerBeat = 60.0 / bpm;
-    final secondsPerSubTick = secondsPerBeat / 4.0; // 1 semicorchea (16th note)
+    final secondsPerSubTick =
+        LiveTranscriptionEngine.msPerLegacyTick(bpm) / 1000.0;
 
     final parsedNotes = <({String noteName, bool isRest, int durationTicks})>[];
 
@@ -615,7 +678,10 @@ class AudioToScoreTranscriptionEngine {
     void flushPendingPitched() {
       if (pendingPitchedSeconds >= (secondsPerSubTick * 0.50) &&
           pendingPitchedNote.isNotEmpty) {
-        final rawSubTicks = math.max(1, (pendingPitchedSeconds / secondsPerSubTick).round());
+        final rawSubTicks = math.max(
+          1,
+          (pendingPitchedSeconds / secondsPerSubTick).round(),
+        );
         final quantizedTicks = RhythmicQuantizer.quantizeDuration(rawSubTicks);
         parsedNotes.add((
           noteName: pendingPitchedNote,
@@ -675,27 +741,33 @@ class AudioToScoreTranscriptionEngine {
         final ticksToFit = math.min(remainingTicks, spaceInMeasure);
 
         if (note.isRest) {
-          currentMeasureNotes.add(HierarchicalNote.rest(
-            startTick: currentTickInMeasure,
-            durationTicks: ticksToFit,
-          ));
+          currentMeasureNotes.add(
+            HierarchicalNote.rest(
+              startTick: currentTickInMeasure,
+              durationTicks: ticksToFit,
+            ),
+          );
         } else {
-          currentMeasureNotes.add(HierarchicalNote.note(
-            startTick: currentTickInMeasure,
-            durationTicks: ticksToFit,
-            noteName: note.noteName,
-          ));
+          currentMeasureNotes.add(
+            HierarchicalNote.note(
+              startTick: currentTickInMeasure,
+              durationTicks: ticksToFit,
+              noteName: note.noteName,
+            ),
+          );
         }
 
         currentTickInMeasure += ticksToFit;
         remainingTicks -= ticksToFit;
 
         if (currentTickInMeasure >= totalTicksInMeasure) {
-          measures.add(MeasureEntity(
-            index: measureIndex++,
-            timeSignature: timeSignature,
-            notes: List.from(currentMeasureNotes),
-          ));
+          measures.add(
+            MeasureEntity(
+              index: measureIndex++,
+              timeSignature: timeSignature,
+              notes: List.from(currentMeasureNotes),
+            ),
+          );
           currentMeasureNotes.clear();
           currentTickInMeasure = 0;
         }
@@ -705,16 +777,20 @@ class AudioToScoreTranscriptionEngine {
     if (currentMeasureNotes.isNotEmpty) {
       // Rellenar resto del compas con silencio si es necesario
       if (currentTickInMeasure < totalTicksInMeasure) {
-        currentMeasureNotes.add(HierarchicalNote.rest(
-          startTick: currentTickInMeasure,
-          durationTicks: totalTicksInMeasure - currentTickInMeasure,
-        ));
+        currentMeasureNotes.add(
+          HierarchicalNote.rest(
+            startTick: currentTickInMeasure,
+            durationTicks: totalTicksInMeasure - currentTickInMeasure,
+          ),
+        );
       }
-      measures.add(MeasureEntity(
-        index: measureIndex,
-        timeSignature: timeSignature,
-        notes: List.from(currentMeasureNotes),
-      ));
+      measures.add(
+        MeasureEntity(
+          index: measureIndex,
+          timeSignature: timeSignature,
+          notes: List.from(currentMeasureNotes),
+        ),
+      );
     }
 
     return measures;

@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import '../../../core/domain/theory/theory.dart';
 import '../../sheet_music/domain/score_tree.dart';
 import '../../universal_importer/domain/canonical_midi_exporter.dart';
 import 'pcm_wav_synthesizer.dart';
@@ -48,33 +49,54 @@ class OfflineScoreWavRenderer {
     required int bpm,
     int velocity = 100,
     int? patch,
+    TempoMap? tempoMap,
   }) {
     if (score.measures.isEmpty) return const [];
     final safeBpm = bpm.clamp(20, 300);
-    final double secondsPerTick = (60.0 / safeBpm) / ticksPerBeat;
+    final effectiveTempoMap =
+        tempoMap ??
+        ((score.tempoMap != null && bpm == score.baseBpm)
+            ? score.tempoMap!
+            : TempoMap.constant(safeBpm.toDouble()));
+    final scale = score.tickToPpq960Scale;
     final events = <OfflineNoteEvent>[];
     int currentMeasureStartTick = 0;
 
     for (final measure in score.measures) {
+      final measureScale = measure.ticksPerQuarter == ppq
+          ? 1
+          : (ppq ~/
+                (measure.ticksPerQuarter > 0
+                    ? measure.ticksPerQuarter
+                    : score.ticksPerQuarter));
       for (final note in measure.notes) {
-        final isRest = note.isRest ||
+        final isRest =
+            note.isRest ||
             note.noteName == '--' ||
             note.noteName.toLowerCase() == 'rest' ||
             note.noteName.isEmpty;
         if (isRest) continue;
 
-        final midiPitch = CanonicalMidiExporter.noteNameToMidiPitch(note.noteName);
-        final startSec = (currentMeasureStartTick + note.startTick) * secondsPerTick;
-        final durationSec = math.max(0.02, note.durationTicks * secondsPerTick);
-        events.add(OfflineNoteEvent(
-          startSeconds: startSec,
-          durationSeconds: durationSec,
-          midiPitch: midiPitch,
-          velocity: velocity,
-          patch: patch,
-        ));
+        final midiPitch = CanonicalMidiExporter.noteNameToMidiPitch(
+          note.noteName,
+        );
+        final absStart960 =
+            (currentMeasureStartTick * scale) + (note.startTick * measureScale);
+        final absEnd960 = absStart960 + (note.durationTicks * measureScale);
+        final startSec = ticksToMs(absStart960, effectiveTempoMap) / 1000.0;
+        final endSec = ticksToMs(absEnd960, effectiveTempoMap) / 1000.0;
+        final durationSec = math.max(0.02, endSec - startSec);
+        events.add(
+          OfflineNoteEvent(
+            startSeconds: startSec,
+            durationSeconds: durationSec,
+            midiPitch: midiPitch,
+            velocity: velocity,
+            patch: patch,
+          ),
+        );
       }
-      currentMeasureStartTick += measure.timeSignature.totalTicks;
+      currentMeasureStartTick += measure.expectedTotalTicks;
     }
 
     return events;
@@ -84,15 +106,20 @@ class OfflineScoreWavRenderer {
   static double calculateScoreDurationSeconds({
     required HierarchicalScore score,
     required int bpm,
+    TempoMap? tempoMap,
   }) {
     if (score.measures.isEmpty) return 2.0;
     final safeBpm = bpm.clamp(20, 300);
-    final double secondsPerTick = (60.0 / safeBpm) / ticksPerBeat;
-    int totalTicks = 0;
+    final effectiveTempoMap =
+        tempoMap ??
+        ((score.tempoMap != null && bpm == score.baseBpm)
+            ? score.tempoMap!
+            : TempoMap.constant(safeBpm.toDouble()));
+    int totalTicks960 = 0;
     for (final measure in score.measures) {
-      totalTicks += measure.timeSignature.totalTicks;
+      totalTicks960 += measure.timeSignature.totalTicks960;
     }
-    return math.max(1.0, totalTicks * secondsPerTick);
+    return math.max(1.0, ticksToMs(totalTicks960, effectiveTempoMap) / 1000.0);
   }
 
   /// Renderiza una partitura [HierarchicalScore] en muestras Float64 (escala PCM 16-bit).
@@ -106,17 +133,17 @@ class OfflineScoreWavRenderer {
     int? sf2Patch,
     PolyphonicVoicePool? polyphonicPool,
   }) {
-    final durationSeconds = calculateScoreDurationSeconds(score: score, bpm: bpm);
-    final targetSamples = totalSamples ?? (durationSeconds * sampleRate).round();
+    final durationSeconds = calculateScoreDurationSeconds(
+      score: score,
+      bpm: bpm,
+    );
+    final targetSamples =
+        totalSamples ?? (durationSeconds * sampleRate).round();
     if (score.measures.isEmpty || targetSamples <= 0) {
       return Float64List(math.max(0, targetSamples));
     }
 
-    final events = extractScoreEvents(
-      score: score,
-      bpm: bpm,
-      patch: sf2Patch,
-    );
+    final events = extractScoreEvents(score: score, bpm: bpm, patch: sf2Patch);
 
     return renderEventsSamples(
       events: events,
@@ -144,7 +171,8 @@ class OfflineScoreWavRenderer {
 
     final safeA4 = (a4Ref > 20.0 && a4Ref.isFinite) ? a4Ref : 440.0;
 
-    final bool canUseSf2 = soundFontService != null &&
+    final bool canUseSf2 =
+        soundFontService != null &&
         soundFontService.activeSoundFont.sampleHeaders.isNotEmpty &&
         soundFontService.activeSoundFont.presets.isNotEmpty;
 
@@ -212,7 +240,10 @@ class OfflineScoreWavRenderer {
     int? sf2Patch,
     PolyphonicVoicePool? polyphonicPool,
   }) {
-    final totalSamples = math.max(1, (totalDurationSeconds * sampleRate).round());
+    final totalSamples = math.max(
+      1,
+      (totalDurationSeconds * sampleRate).round(),
+    );
     final samples = renderEventsSamples(
       events: events,
       totalSamples: totalSamples,
@@ -234,7 +265,10 @@ class OfflineScoreWavRenderer {
     for (int i = 0; i < buffer.length; i++) {
       final double normalized = buffer[i] / 32768.0;
       final double saturated = _tanh(normalized);
-      final int sampleInt16 = (saturated * 32767.0).round().clamp(-32768, 32767);
+      final int sampleInt16 = (saturated * 32767.0).round().clamp(
+        -32768,
+        32767,
+      );
       pcmBytes.setInt16(i * 2, sampleInt16, Endian.little);
     }
 
@@ -279,7 +313,8 @@ class OfflineScoreWavRenderer {
         }
       }
 
-      final instrumentId = matchingPresetZone?.instrumentId ??
+      final instrumentId =
+          matchingPresetZone?.instrumentId ??
           (preset.zones.isNotEmpty ? preset.zones.first.instrumentId : 0);
 
       Sf2Instrument? inst;
@@ -309,27 +344,43 @@ class OfflineScoreWavRenderer {
 
       final header = soundFont.sampleHeaders[sampleId];
       final combinedGens = <int, int>{};
-      if (matchingPresetZone != null) combinedGens.addAll(matchingPresetZone.generators);
-      if (matchingInstZone != null) combinedGens.addAll(matchingInstZone.generators);
+      if (matchingPresetZone != null) {
+        combinedGens.addAll(matchingPresetZone.generators);
+      }
+      if (matchingInstZone != null) {
+        combinedGens.addAll(matchingInstZone.generators);
+      }
 
       final envelope = Sf2EnvelopeParams(
         delaySeconds: combinedGens.containsKey(Sf2GeneratorType.delayVolEnv)
-            ? Sf2EnvelopeParams.timecentsToSeconds(combinedGens[Sf2GeneratorType.delayVolEnv]!)
+            ? Sf2EnvelopeParams.timecentsToSeconds(
+                combinedGens[Sf2GeneratorType.delayVolEnv]!,
+              )
             : 0.001,
         attackSeconds: combinedGens.containsKey(Sf2GeneratorType.attackVolEnv)
-            ? Sf2EnvelopeParams.timecentsToSeconds(combinedGens[Sf2GeneratorType.attackVolEnv]!)
+            ? Sf2EnvelopeParams.timecentsToSeconds(
+                combinedGens[Sf2GeneratorType.attackVolEnv]!,
+              )
             : 0.015,
         holdSeconds: combinedGens.containsKey(Sf2GeneratorType.holdVolEnv)
-            ? Sf2EnvelopeParams.timecentsToSeconds(combinedGens[Sf2GeneratorType.holdVolEnv]!)
+            ? Sf2EnvelopeParams.timecentsToSeconds(
+                combinedGens[Sf2GeneratorType.holdVolEnv]!,
+              )
             : 0.010,
         decaySeconds: combinedGens.containsKey(Sf2GeneratorType.decayVolEnv)
-            ? Sf2EnvelopeParams.timecentsToSeconds(combinedGens[Sf2GeneratorType.decayVolEnv]!)
+            ? Sf2EnvelopeParams.timecentsToSeconds(
+                combinedGens[Sf2GeneratorType.decayVolEnv]!,
+              )
             : 0.400,
         sustainLevel: combinedGens.containsKey(Sf2GeneratorType.sustainVolEnv)
-            ? Sf2EnvelopeParams.centibelsToGain(combinedGens[Sf2GeneratorType.sustainVolEnv]!)
+            ? Sf2EnvelopeParams.centibelsToGain(
+                combinedGens[Sf2GeneratorType.sustainVolEnv]!,
+              )
             : 0.40,
         releaseSeconds: combinedGens.containsKey(Sf2GeneratorType.releaseVolEnv)
-            ? Sf2EnvelopeParams.timecentsToSeconds(combinedGens[Sf2GeneratorType.releaseVolEnv]!)
+            ? Sf2EnvelopeParams.timecentsToSeconds(
+                combinedGens[Sf2GeneratorType.releaseVolEnv]!,
+              )
             : 0.080,
       );
 
@@ -363,22 +414,29 @@ class OfflineScoreWavRenderer {
 
     final timeline = <_ScheduledVoiceAction>[];
     for (final e in events) {
-      final startSample = (e.startSeconds * sampleRate).round().clamp(0, buffer.length);
+      final startSample = (e.startSeconds * sampleRate).round().clamp(
+        0,
+        buffer.length,
+      );
       final endSample = ((e.startSeconds + e.durationSeconds) * sampleRate)
           .round()
           .clamp(startSample, buffer.length);
-      timeline.add(_ScheduledVoiceAction(
-        sampleIndex: startSample,
-        isNoteOn: true,
-        midiPitch: e.midiPitch,
-        velocity: (e.velocity / 127.0).clamp(0.05, 1.0),
-      ));
-      timeline.add(_ScheduledVoiceAction(
-        sampleIndex: endSample,
-        isNoteOn: false,
-        midiPitch: e.midiPitch,
-        velocity: 0.0,
-      ));
+      timeline.add(
+        _ScheduledVoiceAction(
+          sampleIndex: startSample,
+          isNoteOn: true,
+          midiPitch: e.midiPitch,
+          velocity: (e.velocity / 127.0).clamp(0.05, 1.0),
+        ),
+      );
+      timeline.add(
+        _ScheduledVoiceAction(
+          sampleIndex: endSample,
+          isNoteOn: false,
+          midiPitch: e.midiPitch,
+          velocity: 0.0,
+        ),
+      );
     }
 
     timeline.sort((a, b) {
@@ -394,7 +452,8 @@ class OfflineScoreWavRenderer {
     final tempBlock = Float64List(buffer.length);
 
     while (cursor < buffer.length) {
-      while (actionIdx < timeline.length && timeline[actionIdx].sampleIndex <= cursor) {
+      while (actionIdx < timeline.length &&
+          timeline[actionIdx].sampleIndex <= cursor) {
         final action = timeline[actionIdx++];
         if (action.isNoteOn) {
           final freq = PolyphonicVoicePool.midiToFrequency(
@@ -407,12 +466,17 @@ class OfflineScoreWavRenderer {
         }
       }
 
-      final nextEventSample =
-          actionIdx < timeline.length ? timeline[actionIdx].sampleIndex : buffer.length;
+      final nextEventSample = actionIdx < timeline.length
+          ? timeline[actionIdx].sampleIndex
+          : buffer.length;
       final chunkLen = math.min(nextEventSample, buffer.length) - cursor;
       if (chunkLen <= 0) break;
 
-      final slice = Float64List.sublistView(tempBlock, cursor, cursor + chunkLen);
+      final slice = Float64List.sublistView(
+        tempBlock,
+        cursor,
+        cursor + chunkLen,
+      );
       pool.renderMonoBlock(out: slice, numSamples: chunkLen);
       for (int i = 0; i < chunkLen; i++) {
         buffer[cursor + i] += slice[i] * 24000.0;
@@ -445,15 +509,21 @@ class OfflineScoreWavRenderer {
     final noteTotalSamples = (event.durationSeconds * sampleRate).round();
     final endSample = math.min(buffer.length, startSample + noteTotalSamples);
 
-    if (startSample < 0 || startSample >= buffer.length || endSample <= startSample) {
+    if (startSample < 0 ||
+        startSample >= buffer.length ||
+        endSample <= startSample) {
       return;
     }
 
     final activeLength = endSample - startSample;
-    final attackSamples =
-        math.min((sampleRate * 0.015).round(), (activeLength * 0.15).round());
-    final releaseSamples =
-        math.min((sampleRate * 0.025).round(), (activeLength * 0.20).round());
+    final attackSamples = math.min(
+      (sampleRate * 0.015).round(),
+      (activeLength * 0.15).round(),
+    );
+    final releaseSamples = math.min(
+      (sampleRate * 0.025).round(),
+      (activeLength * 0.20).round(),
+    );
     final releaseStartIndex = math.max(0, activeLength - releaseSamples);
     final velScale = (event.velocity / 127.0).clamp(0.1, 1.0);
 
@@ -468,7 +538,8 @@ class OfflineScoreWavRenderer {
         envelope = 0.85 * (1.0 - (s - releaseStartIndex) / releaseSamples);
       }
 
-      final double signal = 0.75 * math.sin(2.0 * math.pi * frequency * t) +
+      final double signal =
+          0.75 * math.sin(2.0 * math.pi * frequency * t) +
           0.18 * math.sin(4.0 * math.pi * frequency * t) +
           0.07 * math.sin(6.0 * math.pi * frequency * t);
 

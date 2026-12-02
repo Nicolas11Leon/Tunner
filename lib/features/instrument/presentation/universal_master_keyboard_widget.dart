@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import '../../../core/domain/theory/theory.dart';
 import '../../audio_synthesizer/domain/i_audio_synthesizer_service.dart';
 import '../domain/instrument_customization_profile.dart';
 import '../domain/musical_phrase_entity.dart';
@@ -182,7 +183,9 @@ class _UniversalMasterKeyboardWidgetState
     setState(() => _isPlayingPhrase = true);
 
     int noteIndex = 0;
-    final secondsPerTick = 60.0 / (_selectedPhrase.defaultBpm * 4.0);
+    final tempoMap = TempoMap.constant(_selectedPhrase.defaultBpm.toDouble());
+    final secondsPerTick =
+        ticksToMs(legacyTickToPpq960Factor, tempoMap) / 1000.0;
 
     void playNext() {
       if (!mounted || !_isPlayingPhrase) return;
