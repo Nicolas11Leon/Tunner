@@ -83,7 +83,8 @@ typedef enum TunnerSeqCommandType {
     TUNNER_SEQ_CMD_SET_SCORE_ENABLED = 10,
     TUNNER_SEQ_CMD_SET_LOOP = 11,
     TUNNER_SEQ_CMD_SET_METRONOME_GAIN = 12,
-    TUNNER_SEQ_CMD_SET_SCORE_GAIN = 13
+    TUNNER_SEQ_CMD_SET_SCORE_GAIN = 13,
+    TUNNER_SEQ_CMD_TRIGGER_CLICK = 14
 } TunnerSeqCommandType;
 
 typedef struct TunnerSeqTempoEvent {
@@ -350,6 +351,11 @@ TUNNER_SEQ_EXPORT int32_t tunner_sequencer_set_loop(
     uint32_t enabled,
     uint64_t start_tick,
     uint64_t end_tick
+);
+TUNNER_SEQ_EXPORT int32_t tunner_sequencer_trigger_click(
+    TunnerSequencer* seq,
+    uint32_t is_downbeat,
+    double linear_gain
 );
 
 /**

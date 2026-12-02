@@ -24,6 +24,19 @@ abstract final class TunnerSourceType {
   static const int callback = 4;
   static const int metronome = 5;
   static const int sequencer = 6;
+  static const int deckBuffer = 7;
+  static const int synthPoly = 8;
+  static const int pcmClips = 9;
+  static const int droneClip = 10;
+  static const int timelineClip = 11;
+}
+
+/// Categorias de clips PCM en memoria compartida sincronizadas con `TunnerClipCategory`.
+abstract final class TunnerClipCategory {
+  static const int sfxNote = 0;
+  static const int drone = 1;
+  static const int timeline = 2;
+  static const int channel = 3;
 }
 
 /// Codigos de comando para la cola SPSC lock-free Dart -> C.
@@ -51,6 +64,8 @@ abstract final class TunnerEngineCommandType {
   static const int setTrackLoop = 20;
   static const int setBusReverb = 21;
   static const int setBusReverbMix = 22;
+  static const int triggerNote = 23;
+  static const int stopPolyNotes = 24;
 }
 
 /// Representacion ABI de `TunnerEngineMeters` en memoria compartida C -> Dart.
@@ -301,6 +316,19 @@ external int _nativeSetTrackSourceType(
 )
 external int _nativeGetTrackLoop(Pointer<Void> engine, int trackIndex);
 
+@Native<Int32 Function(Pointer<Void>, Float, Uint32, Float)>(
+  symbol: 'tunner_engine_trigger_note',
+)
+external int _nativeTriggerNote(
+  Pointer<Void> engine,
+  double frequencyHz,
+  int durationMs,
+  double gain,
+);
+
+@Native<Int32 Function(Pointer<Void>)>(symbol: 'tunner_engine_stop_poly_notes')
+external int _nativeStopPolyNotes(Pointer<Void> engine);
+
 @Native<
   Int32 Function(
     Pointer<Void>,
@@ -383,6 +411,89 @@ external int _nativeFftConvolveMono(
   Pointer<Float> outSamples,
   int maxOutLen,
 );
+
+@Native<
+  Int32 Function(
+    Pointer<Void>,
+    Uint32,
+    Uint32,
+    Pointer<Float>,
+    Pointer<Float>,
+    Uint32,
+    Uint32,
+    Uint32,
+    Float,
+    Float,
+  )
+>(symbol: 'tunner_engine_play_pcm_clip')
+external int _nativePlayPcmClip(
+  Pointer<Void> engine,
+  int trackIndex,
+  int category,
+  Pointer<Float> left,
+  Pointer<Float> right,
+  int frameCount,
+  int sourceSampleRate,
+  int loop,
+  double gain,
+  double playbackRate,
+);
+
+@Native<Int32 Function(Pointer<Void>, Uint32)>(
+  symbol: 'tunner_engine_stop_clip_slot',
+)
+external int _nativeStopClipSlot(Pointer<Void> engine, int slotId);
+
+@Native<Int32 Function(Pointer<Void>, Uint32)>(
+  symbol: 'tunner_engine_stop_clips_by_category',
+)
+external int _nativeStopClipsByCategory(Pointer<Void> engine, int category);
+
+@Native<Int32 Function(Pointer<Void>)>(symbol: 'tunner_engine_stop_all_clips')
+external int _nativeStopAllClips(Pointer<Void> engine);
+
+@Native<Int32 Function(Pointer<Void>, Uint32, Uint32)>(
+  symbol: 'tunner_engine_pause_clip_slot',
+)
+external int _nativePauseClipSlot(Pointer<Void> engine, int slotId, int paused);
+
+@Native<Int32 Function(Pointer<Void>, Uint32, Float)>(
+  symbol: 'tunner_engine_set_clip_gain',
+)
+external int _nativeSetClipGain(Pointer<Void> engine, int slotId, double gain);
+
+@Native<Int32 Function(Pointer<Void>, Uint32, Float)>(
+  symbol: 'tunner_engine_set_clip_playback_rate',
+)
+external int _nativeSetClipPlaybackRate(
+  Pointer<Void> engine,
+  int slotId,
+  double rate,
+);
+
+@Native<Int32 Function(Pointer<Void>, Uint32, Uint32)>(
+  symbol: 'tunner_engine_seek_clip_slot',
+)
+external int _nativeSeekClipSlot(
+  Pointer<Void> engine,
+  int slotId,
+  int framePos,
+);
+
+@Native<Int32 Function(Pointer<Void>, Uint32)>(
+  symbol: 'tunner_engine_is_clip_slot_active',
+)
+external int _nativeIsClipSlotActive(Pointer<Void> engine, int slotId);
+
+@Native<Int32 Function(Pointer<Void>)>(
+  symbol: 'tunner_engine_get_active_clip_count',
+)
+external int _nativeGetActiveClipCount(Pointer<Void> engine);
+
+@Native<Int32 Function(Pointer<Void>)>(
+  symbol: 'tunner_engine_get_active_synth_voice_count',
+)
+external int _nativeGetActiveSynthVoiceCount(Pointer<Void> engine);
 
 typedef _CreateC = Pointer<Void> Function(Uint32, Uint32);
 typedef _CreateDart = Pointer<Void> Function(int, int);
@@ -501,6 +612,42 @@ typedef _FftConvolveMonoC =
     );
 typedef _FftConvolveMonoDart =
     int Function(Pointer<Float>, int, Pointer<Float>, int, Pointer<Float>, int);
+typedef _TriggerNoteC = Int32 Function(Pointer<Void>, Float, Uint32, Float);
+typedef _TriggerNoteDart = int Function(Pointer<Void>, double, int, double);
+typedef _EngineIntVoidC = Int32 Function(Pointer<Void>);
+typedef _EngineIntVoidDart = int Function(Pointer<Void>);
+typedef _PlayPcmClipC =
+    Int32 Function(
+      Pointer<Void>,
+      Uint32,
+      Uint32,
+      Pointer<Float>,
+      Pointer<Float>,
+      Uint32,
+      Uint32,
+      Uint32,
+      Float,
+      Float,
+    );
+typedef _PlayPcmClipDart =
+    int Function(
+      Pointer<Void>,
+      int,
+      int,
+      Pointer<Float>,
+      Pointer<Float>,
+      int,
+      int,
+      int,
+      double,
+      double,
+    );
+typedef _EngineIntU32C = Int32 Function(Pointer<Void>, Uint32);
+typedef _EngineIntU32Dart = int Function(Pointer<Void>, int);
+typedef _EngineIntU32U32C = Int32 Function(Pointer<Void>, Uint32, Uint32);
+typedef _EngineIntU32U32Dart = int Function(Pointer<Void>, int, int);
+typedef _EngineIntU32FloatC = Int32 Function(Pointer<Void>, Uint32, Float);
+typedef _EngineIntU32FloatDart = int Function(Pointer<Void>, int, double);
 
 class _NativeEngineResources {
   Pointer<Void> enginePtr = nullptr;
@@ -565,6 +712,13 @@ class _NativeEngineResources {
 /// Administra la vida util del grafo pull en C11, cola SPSC Dart -> C y lectura de medidores
 /// en memoria compartida sin asignaciones en el callback.
 class NativeAudioEngineFfi implements IMasterBusAudioTap {
+  static const int trackSequencer = 0;
+  static const int trackMetronome = 1;
+  static const int trackSynthPoly = 2;
+  static const int trackDiapason = 3;
+  static const int trackPcmClips = 4;
+  static const int trackDrone = 5;
+  static const int trackTimeline = 6;
   static final Finalizer<_NativeEngineResources> _finalizer =
       Finalizer<_NativeEngineResources>((res) => res.release());
 
@@ -602,6 +756,19 @@ class NativeAudioEngineFfi implements IMasterBusAudioTap {
   late final _FreeverbCountDart _freeverbCombCountFn;
   late final _FreeverbCountDart _freeverbAllpassCountFn;
   late final _FftConvolveMonoDart _fftConvolveMonoFn;
+  late final _TriggerNoteDart _triggerNoteFn;
+  late final _EngineIntVoidDart _stopPolyNotesFn;
+  late final _PlayPcmClipDart _playPcmClipFn;
+  late final _EngineIntU32Dart _stopClipSlotFn;
+  late final _EngineIntU32Dart _stopClipsByCategoryFn;
+  late final _EngineIntVoidDart _stopAllClipsFn;
+  late final _EngineIntU32U32Dart _pauseClipSlotFn;
+  late final _EngineIntU32FloatDart _setClipGainFn;
+  late final _EngineIntU32FloatDart _setClipPlaybackRateFn;
+  late final _EngineIntU32U32Dart _seekClipSlotFn;
+  late final _EngineIntU32Dart _isClipSlotActiveFn;
+  late final _EngineIntVoidDart _getActiveClipCountFn;
+  late final _EngineIntVoidDart _getActiveSynthVoiceCountFn;
 
   NativeAudioEngineFfi({
     this.sampleRate = 48000,
@@ -727,6 +894,56 @@ class NativeAudioEngineFfi implements IMasterBusAudioTap {
             .lookupFunction<_FftConvolveMonoC, _FftConvolveMonoDart>(
               'tunner_fft_convolve_mono',
             );
+        _triggerNoteFn = dylib.lookupFunction<_TriggerNoteC, _TriggerNoteDart>(
+          'tunner_engine_trigger_note',
+        );
+        _stopPolyNotesFn = dylib
+            .lookupFunction<_EngineIntVoidC, _EngineIntVoidDart>(
+              'tunner_engine_stop_poly_notes',
+            );
+        _playPcmClipFn = dylib.lookupFunction<_PlayPcmClipC, _PlayPcmClipDart>(
+          'tunner_engine_play_pcm_clip',
+        );
+        _stopClipSlotFn = dylib
+            .lookupFunction<_EngineIntU32C, _EngineIntU32Dart>(
+              'tunner_engine_stop_clip_slot',
+            );
+        _stopClipsByCategoryFn = dylib
+            .lookupFunction<_EngineIntU32C, _EngineIntU32Dart>(
+              'tunner_engine_stop_clips_by_category',
+            );
+        _stopAllClipsFn = dylib
+            .lookupFunction<_EngineIntVoidC, _EngineIntVoidDart>(
+              'tunner_engine_stop_all_clips',
+            );
+        _pauseClipSlotFn = dylib
+            .lookupFunction<_EngineIntU32U32C, _EngineIntU32U32Dart>(
+              'tunner_engine_pause_clip_slot',
+            );
+        _setClipGainFn = dylib
+            .lookupFunction<_EngineIntU32FloatC, _EngineIntU32FloatDart>(
+              'tunner_engine_set_clip_gain',
+            );
+        _setClipPlaybackRateFn = dylib
+            .lookupFunction<_EngineIntU32FloatC, _EngineIntU32FloatDart>(
+              'tunner_engine_set_clip_playback_rate',
+            );
+        _seekClipSlotFn = dylib
+            .lookupFunction<_EngineIntU32U32C, _EngineIntU32U32Dart>(
+              'tunner_engine_seek_clip_slot',
+            );
+        _isClipSlotActiveFn = dylib
+            .lookupFunction<_EngineIntU32C, _EngineIntU32Dart>(
+              'tunner_engine_is_clip_slot_active',
+            );
+        _getActiveClipCountFn = dylib
+            .lookupFunction<_EngineIntVoidC, _EngineIntVoidDart>(
+              'tunner_engine_get_active_clip_count',
+            );
+        _getActiveSynthVoiceCountFn = dylib
+            .lookupFunction<_EngineIntVoidC, _EngineIntVoidDart>(
+              'tunner_engine_get_active_synth_voice_count',
+            );
       } else {
         createFn = _nativeCreate;
         _res.destroyFn = _nativeDestroy;
@@ -755,6 +972,19 @@ class NativeAudioEngineFfi implements IMasterBusAudioTap {
         _freeverbCombCountFn = _nativeFreeverbCombCount;
         _freeverbAllpassCountFn = _nativeFreeverbAllpassCount;
         _fftConvolveMonoFn = _nativeFftConvolveMono;
+        _triggerNoteFn = _nativeTriggerNote;
+        _stopPolyNotesFn = _nativeStopPolyNotes;
+        _playPcmClipFn = _nativePlayPcmClip;
+        _stopClipSlotFn = _nativeStopClipSlot;
+        _stopClipsByCategoryFn = _nativeStopClipsByCategory;
+        _stopAllClipsFn = _nativeStopAllClips;
+        _pauseClipSlotFn = _nativePauseClipSlot;
+        _setClipGainFn = _nativeSetClipGain;
+        _setClipPlaybackRateFn = _nativeSetClipPlaybackRate;
+        _seekClipSlotFn = _nativeSeekClipSlot;
+        _isClipSlotActiveFn = _nativeIsClipSlotActive;
+        _getActiveClipCountFn = _nativeGetActiveClipCount;
+        _getActiveSynthVoiceCountFn = _nativeGetActiveSynthVoiceCount;
       }
 
       final ptr = createFn(sampleRate, blockSize);
@@ -816,6 +1046,123 @@ class NativeAudioEngineFfi implements IMasterBusAudioTap {
       return -1;
     }
     return _setTrackSourceTypeFn(_res.enginePtr, trackIndex, sourceType);
+  }
+
+  /// Dispara una nota polifonica armonica en la pista [trackSynthPoly].
+  int triggerNoteTone({
+    required double frequencyHz,
+    required int durationMs,
+    double gain = 0.8,
+  }) {
+    if (!isNativeAvailable) return -1;
+    setTrackSourceType(trackSynthPoly, TunnerSourceType.synthPoly);
+    return _triggerNoteFn(
+      _res.enginePtr,
+      frequencyHz,
+      durationMs.clamp(20, 60000),
+      gain.clamp(0.0, 1.0),
+    );
+  }
+
+  int stopPolyNotes() {
+    if (!isNativeAvailable) return -1;
+    return _stopPolyNotesFn(_res.enginePtr);
+  }
+
+  /// Carga y reproduce en memoria RAM un buffer PCM en un slot nativo libre.
+  int playPcmClip({
+    required Float32List left,
+    Float32List? right,
+    required int sourceSampleRate,
+    double gain = 0.8,
+    bool loop = false,
+    int category = TunnerClipCategory.sfxNote,
+    int trackIndex = trackPcmClips,
+    double playbackRate = 1.0,
+  }) {
+    if (!isNativeAvailable ||
+        left.isEmpty ||
+        sourceSampleRate <= 0 ||
+        trackIndex < 0 ||
+        trackIndex >= maxTracks) {
+      return -1;
+    }
+    final frames = right != null && right.length < left.length
+        ? right.length
+        : left.length;
+    if (frames <= 0) return -1;
+
+    final ptrL = _ensureScratchLeft(frames);
+    final ptrR = _ensureScratchRight(frames);
+    ptrL.asTypedList(frames).setRange(0, frames, left);
+    ptrR.asTypedList(frames).setRange(0, frames, right ?? left);
+
+    return _playPcmClipFn(
+      _res.enginePtr,
+      trackIndex,
+      category,
+      ptrL,
+      ptrR,
+      frames,
+      sourceSampleRate,
+      loop ? 1 : 0,
+      gain.clamp(0.0, 2.0),
+      playbackRate.clamp(0.25, 4.0),
+    );
+  }
+
+  int stopClipSlot(int slotId) {
+    if (!isNativeAvailable || slotId < 0) return -1;
+    return _stopClipSlotFn(_res.enginePtr, slotId);
+  }
+
+  int stopClipsByCategory(int category) {
+    if (!isNativeAvailable || category < 0) return -1;
+    return _stopClipsByCategoryFn(_res.enginePtr, category);
+  }
+
+  int stopAllClips() {
+    if (!isNativeAvailable) return -1;
+    return _stopAllClipsFn(_res.enginePtr);
+  }
+
+  int pauseClipSlot(int slotId, bool paused) {
+    if (!isNativeAvailable || slotId < 0) return -1;
+    return _pauseClipSlotFn(_res.enginePtr, slotId, paused ? 1 : 0);
+  }
+
+  int setClipGain(int slotId, double gain) {
+    if (!isNativeAvailable || slotId < 0) return -1;
+    return _setClipGainFn(_res.enginePtr, slotId, gain.clamp(0.0, 2.0));
+  }
+
+  int setClipPlaybackRate(int slotId, double rate) {
+    if (!isNativeAvailable || slotId < 0) return -1;
+    return _setClipPlaybackRateFn(
+      _res.enginePtr,
+      slotId,
+      rate.clamp(0.25, 4.0),
+    );
+  }
+
+  int seekClipSlot(int slotId, int framePosition) {
+    if (!isNativeAvailable || slotId < 0 || framePosition < 0) return -1;
+    return _seekClipSlotFn(_res.enginePtr, slotId, framePosition);
+  }
+
+  bool isClipSlotActive(int slotId) {
+    if (!isNativeAvailable || slotId < 0) return false;
+    return _isClipSlotActiveFn(_res.enginePtr, slotId) == 1;
+  }
+
+  int getActiveClipCount() {
+    if (!isNativeAvailable) return 0;
+    return _getActiveClipCountFn(_res.enginePtr);
+  }
+
+  int getActiveSynthVoiceCount() {
+    if (!isNativeAvailable) return 0;
+    return _getActiveSynthVoiceCountFn(_res.enginePtr);
   }
 
   int startDuplex() {

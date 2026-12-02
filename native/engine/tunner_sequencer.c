@@ -256,8 +256,13 @@ static void _seq_emit_event(
     atomic_store_explicit(&ring->write_idx, w + 1u, memory_order_release);
 }
 
-static void _seq_trigger_click(TunnerSequencer* seq, uint8_t is_downbeat) {
-    if (!seq->metronome_enabled) return;
+static void _seq_trigger_click_with_gain(
+    TunnerSequencer* seq,
+    uint8_t is_downbeat,
+    float gain_scale,
+    uint8_t force
+) {
+    if (!force && !seq->metronome_enabled) return;
 
     TunnerSeqClickVoice* cv = &seq->click_voices[seq->next_click_voice];
     seq->next_click_voice = (seq->next_click_voice + 1u) % TUNNER_SEQ_MAX_CLICK_VOICES;
@@ -269,6 +274,7 @@ static void _seq_trigger_click(TunnerSequencer* seq, uint8_t is_downbeat) {
     if (total < 4u) total = 4u;
     if (attack < 2u) attack = 2u;
 
+    float safe_scale = _seq_clamp_f(gain_scale, 0.0f, 2.0f);
     cv->active = 1u;
     cv->is_downbeat = is_downbeat ? 1u : 0u;
     cv->sample_age = 0u;
@@ -277,7 +283,11 @@ static void _seq_trigger_click(TunnerSequencer* seq, uint8_t is_downbeat) {
     cv->f_start = is_downbeat ? 3800.0 : 2800.0;
     cv->tau_chirp = is_downbeat ? 0.0012 : 0.0010;
     cv->tau_decay = is_downbeat ? 0.0015 : 0.0012;
-    cv->gain = is_downbeat ? 0.85f : 0.55f;
+    cv->gain = (is_downbeat ? 0.85f : 0.55f) * safe_scale;
+}
+
+static void _seq_trigger_click(TunnerSequencer* seq, uint8_t is_downbeat) {
+    _seq_trigger_click_with_gain(seq, is_downbeat, 1.0f, 0u);
 }
 
 static void _seq_trigger_note_on(
@@ -522,6 +532,14 @@ static void _seq_apply_command(TunnerSequencer* seq, const TunnerSeqCommand* cmd
             break;
         case TUNNER_SEQ_CMD_SET_SCORE_GAIN:
             seq->score_gain = _seq_clamp_f((float)cmd->d1, 0.0f, 2.0f);
+            break;
+        case TUNNER_SEQ_CMD_TRIGGER_CLICK:
+            _seq_trigger_click_with_gain(
+                seq,
+                cmd->u1 ? 1u : 0u,
+                (float)cmd->d1,
+                1u
+            );
             break;
         case TUNNER_SEQ_CMD_NOP:
         default:
@@ -814,6 +832,22 @@ TUNNER_SEQ_EXPORT int32_t tunner_sequencer_set_loop(
     uint64_t end_tick
 ) {
     return _seq_enqueue_simple(seq, TUNNER_SEQ_CMD_SET_LOOP, enabled, 0u, start_tick, end_tick, 0.0);
+}
+
+TUNNER_SEQ_EXPORT int32_t tunner_sequencer_trigger_click(
+    TunnerSequencer* seq,
+    uint32_t is_downbeat,
+    double linear_gain
+) {
+    return _seq_enqueue_simple(
+        seq,
+        TUNNER_SEQ_CMD_TRIGGER_CLICK,
+        is_downbeat ? 1u : 0u,
+        0u,
+        0ull,
+        0ull,
+        linear_gain
+    );
 }
 
 /* ============================================================================

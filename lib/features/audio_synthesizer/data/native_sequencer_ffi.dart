@@ -248,6 +248,15 @@ external int _nativeSeqSetLoop(
   int endTick,
 );
 
+@Native<Int32 Function(Pointer<Void>, Uint32, Double)>(
+  symbol: 'tunner_sequencer_trigger_click',
+)
+external int _nativeSeqTriggerClick(
+  Pointer<Void> seq,
+  int isDownbeat,
+  double linearGain,
+);
+
 @Native<Void Function(Pointer<Void>, Uint32)>(
   symbol: 'tunner_sequencer_process_block',
 )
@@ -299,6 +308,8 @@ typedef _SeqSetMeterC = Int32 Function(Pointer<Void>, Uint32, Uint32);
 typedef _SeqSetMeterDart = int Function(Pointer<Void>, int, int);
 typedef _SeqSetLoopC = Int32 Function(Pointer<Void>, Uint32, Uint64, Uint64);
 typedef _SeqSetLoopDart = int Function(Pointer<Void>, int, int, int);
+typedef _SeqTriggerClickC = Int32 Function(Pointer<Void>, Uint32, Double);
+typedef _SeqTriggerClickDart = int Function(Pointer<Void>, int, double);
 typedef _SeqProcessBlockC = Void Function(Pointer<Void>, Uint32);
 typedef _SeqProcessBlockDart = void Function(Pointer<Void>, int);
 typedef _SeqReadSnapC =
@@ -378,6 +389,7 @@ class NativeSequencerFfi implements ISampleAccurateSequencer {
   late final _SeqDoubleCmdDart _setMetronomeGainFn;
   late final _SeqDoubleCmdDart _setScoreGainFn;
   late final _SeqSetLoopDart _setLoopFn;
+  late final _SeqTriggerClickDart _triggerClickFn;
   late final _SeqProcessBlockDart _processBlockFn;
   late final _SeqReadSnapDart _readSnapshotFn;
   late final _SeqDrainEventsDart _drainEventsFn;
@@ -512,6 +524,10 @@ class NativeSequencerFfi implements ISampleAccurateSequencer {
       _setLoopFn = dylib.lookupFunction<_SeqSetLoopC, _SeqSetLoopDart>(
         'tunner_sequencer_set_loop',
       );
+      _triggerClickFn = dylib
+          .lookupFunction<_SeqTriggerClickC, _SeqTriggerClickDart>(
+            'tunner_sequencer_trigger_click',
+          );
       _processBlockFn = dylib
           .lookupFunction<_SeqProcessBlockC, _SeqProcessBlockDart>(
             'tunner_sequencer_process_block',
@@ -539,6 +555,7 @@ class NativeSequencerFfi implements ISampleAccurateSequencer {
       _setMetronomeGainFn = _nativeSeqSetMetronomeGain;
       _setScoreGainFn = _nativeSeqSetScoreGain;
       _setLoopFn = _nativeSeqSetLoop;
+      _triggerClickFn = _nativeSeqTriggerClick;
       _processBlockFn = _nativeSeqProcessBlock;
       _readSnapshotFn = _nativeSeqReadSnapshot;
       _drainEventsFn = _nativeSeqDrainEvents;
@@ -634,6 +651,17 @@ class NativeSequencerFfi implements ISampleAccurateSequencer {
   int setLoop({required bool enabled, int startTick = 0, int endTick = 0}) {
     if (!isAvailable || startTick < 0 || endTick < 0) return -1;
     return _setLoopFn(_res.seqPtr, enabled ? 1 : 0, startTick, endTick);
+  }
+
+  /// Dispara de forma inmediata un clic woodblock en el grafo nativo sin requerir
+  /// que el transporte del secuenciador este en reproduccion continua.
+  int triggerClick({required bool isDownbeat, double gain = 1.0}) {
+    if (!isAvailable) return -1;
+    return _triggerClickFn(
+      _res.seqPtr,
+      isDownbeat ? 1 : 0,
+      gain.clamp(0.0, 2.0),
+    );
   }
 
   /// Ejecuta un bloque directamente en modo standalone (si no esta acoplado al render del motor).
