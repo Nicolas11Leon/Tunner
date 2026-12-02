@@ -280,7 +280,10 @@ class ChordEntity {
   String get symbol {
     if (rootNoteIndex < 0) return '--';
     final baseSymbol = '$rootNameInternational${quality.symbolSuffix}';
-    if (bassNoteIndex != null && bassNoteIndex! >= 0 && bassNoteIndex! < 12 && bassNoteIndex != rootNoteIndex) {
+    if (bassNoteIndex != null &&
+        bassNoteIndex! >= 0 &&
+        bassNoteIndex! < 12 &&
+        bassNoteIndex != rootNoteIndex) {
       final bassName = internationalNoteNames[bassNoteIndex!];
       return '$baseSymbol/$bassName';
     }
@@ -291,7 +294,10 @@ class ChordEntity {
   String get displayName {
     if (rootNoteIndex < 0) return 'Sin acorde detectado';
     final baseName = '$rootNameSpanish ${quality.nameSpanish}';
-    if (bassNoteIndex != null && bassNoteIndex! >= 0 && bassNoteIndex! < 12 && bassNoteIndex != rootNoteIndex) {
+    if (bassNoteIndex != null &&
+        bassNoteIndex! >= 0 &&
+        bassNoteIndex! < 12 &&
+        bassNoteIndex != rootNoteIndex) {
       final bassNameSpanish = chromaticNoteNames[bassNoteIndex!];
       return '$baseName / $bassNameSpanish';
     }
