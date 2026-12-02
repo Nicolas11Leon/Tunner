@@ -432,16 +432,15 @@ void main() {
 
         await service.startRecording(sampleRate: 48000);
 
-        for (int i = 0; i < 6; i++) {
-          engine.emitTone(
-            frequencyHz: 440.0,
-            rate: 48000,
-            blocks: 12,
-            blockSamples: 512,
-            startSample: i * 12 * 512,
-          );
-          await Future<void>.delayed(const Duration(milliseconds: 8));
-        }
+        // Emitir rafaga continua en un mismo turno sin pausas intermedias para
+        // saturar maxInFlightBacklogFrames (1) de forma determinista incluso en CI rapido.
+        engine.emitTone(
+          frequencyHz: 440.0,
+          rate: 48000,
+          blocks: 24,
+          blockSamples: 512,
+          startSample: 0,
+        );
 
         await Future<void>.delayed(const Duration(milliseconds: 100));
         expect(service.droppedBacklogFrames, greaterThan(0));
