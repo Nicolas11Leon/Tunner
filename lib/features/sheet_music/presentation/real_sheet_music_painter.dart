@@ -273,8 +273,10 @@ class RealSheetMusicPainter extends CustomPainter {
 
     final refStep = switch (clef) {
       InstrumentClef.bass => 18,
+      InstrumentClef.tenor => 22,
       InstrumentClef.alto => 24,
       InstrumentClef.treble => 30,
+      InstrumentClef.treble8va => 37,
     };
     return absStep - refStep;
   }
@@ -336,8 +338,10 @@ class RealSheetMusicPainter extends CustomPainter {
 
     final int refStep = switch (clef) {
       InstrumentClef.bass => 18,
+      InstrumentClef.tenor => 22,
       InstrumentClef.alto => 24,
       InstrumentClef.treble => 30,
+      InstrumentClef.treble8va => 37,
     };
 
     final int absStep = (refStep + step).clamp(7, 55);

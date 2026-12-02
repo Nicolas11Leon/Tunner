@@ -272,12 +272,17 @@ class ScoreEditorOperations {
     return package.copyWith(score: package.score.copyWith(measures: reindexed));
   }
 
-  /// Transpone todas las notas melódicas activas de la partitura por una cantidad de semitonos.
+  /// Transpone todas las notas melódicas activas de la partitura usando [Interval] o semitonos.
   SongPackage transposeScore({
     required SongPackage package,
-    required int semitones,
+    int semitones = 0,
+    Interval? interval,
   }) {
-    if (semitones == 0) return package;
+    final effectiveInterval = interval ?? _intervalFromSemitones(semitones);
+    if (effectiveInterval.semitones == 0 &&
+        effectiveInterval.diatonicSteps == 0) {
+      return package;
+    }
 
     final updatedMeasures = package.score.measures.map((measure) {
       final updatedNotes = measure.notes.map((note) {
@@ -287,16 +292,48 @@ class ScoreEditorOperations {
             note.noteName.toLowerCase() == "rest") {
           return note;
         }
-        final transposedName = _transposeNoteName(note.noteName, semitones);
-        return note.copyWith(noteName: transposedName);
+        final sp = SpelledPitch.tryParse(note.noteName);
+        if (sp != null) {
+          final transposed = sp.transpose(effectiveInterval);
+          return note.copyWith(noteName: transposed.toSolfege());
+        }
+        return note;
       }).toList();
 
-      return measure.copyWith(notes: updatedNotes);
+      final currentKey = Key.fromFifths(measure.keySignatureFifths);
+      final transposedKey = currentKey.transpose(effectiveInterval);
+      return measure.copyWith(
+        notes: updatedNotes,
+        keySignatureFifths: transposedKey.fifths,
+      );
     }).toList();
 
     return package.copyWith(
       score: package.score.copyWith(measures: updatedMeasures),
     );
+  }
+
+  static Interval _intervalFromSemitones(int semitones) {
+    if (semitones == 0) return Interval.unison;
+    final sign = semitones < 0 ? -1 : 1;
+    final absSemi = semitones.abs();
+    final octaves = absSemi ~/ 12;
+    final rem = absSemi % 12;
+    const baseSteps = <int, int>{
+      0: 0,
+      1: 1,
+      2: 1,
+      3: 2,
+      4: 2,
+      5: 3,
+      6: 3,
+      7: 4,
+      8: 5,
+      9: 5,
+      10: 6,
+      11: 6,
+    };
+    return Interval(sign * ((octaves * 7) + (baseSteps[rem] ?? 0)), semitones);
   }
 
   /// Recorta notas existentes al insertar un nuevo rango `[clampedStartTick, newEndTick)`
@@ -346,42 +383,11 @@ class ScoreEditorOperations {
     return newNotes;
   }
 
-  /// Transpone todas las notas de una partitura utilizando [theory.Interval].
-  SongPackage transposeScore({
-    required SongPackage package,
-    required theory.Interval interval,
-  }) {
-    final updatedMeasures = <MeasureEntity>[];
-    for (final measure in package.score.measures) {
-      final updatedNotes = <HierarchicalNote>[];
-      for (final note in measure.notes) {
-        if (note.isRest || note.noteName.isEmpty || note.noteName == '--') {
-          updatedNotes.add(note);
-          continue;
-        }
-        final sp = theory.SpelledPitch.tryParse(note.noteName);
-        if (sp != null) {
-          final transposedSp = sp.transpose(interval);
-          updatedNotes.add(note.copyWith(noteName: transposedSp.toString()));
-        } else {
-          updatedNotes.add(note);
-        }
-      }
-      updatedMeasures.add(measure.copyWith(notes: updatedNotes));
-    }
-
-    final transposedKey = package.score.keySignature.transpose(interval);
-
-    return package.copyWith(
-      score: package.score.copyWith(
-        measures: updatedMeasures,
-        keySignature: transposedKey,
-      ),
-    );
-  }
-
   /// Divide una nota larga que cruza o excede los límites del compás y asigna ligadura (`isTied = true`).
-  static List<HierarchicalNote> splitNoteAcrossBar(HierarchicalNote note, {int maxDurationTicks = 16}) {
+  static List<HierarchicalNote> splitNoteAcrossBar(
+    HierarchicalNote note, {
+    int maxDurationTicks = 16,
+  }) {
     if (note.durationTicks <= maxDurationTicks || note.isRest) {
       return [note];
     }
@@ -402,6 +408,7 @@ class ScoreEditorOperations {
     }
     return splitNotes;
   }
+}
 
 /// Gestor de transacciones con patrón Memento para Deshacer / Rehacer (Undo / Redo).
 class ScoreUndoRedoHistory {
