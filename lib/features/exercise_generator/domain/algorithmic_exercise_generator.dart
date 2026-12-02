@@ -286,7 +286,7 @@ class AlgorithmicExerciseGenerator implements IExerciseGenerator {
           seq.add(scale.degree(i).solfege);
           seq.add(scale.degree(i + 2).solfege);
         }
-        for (int i = 8; i >= 2; i--) {
+        for (int i = 8; i >= 3; i--) {
           seq.add(scale.degree(i).solfege);
           seq.add(scale.degree(i - 2).solfege);
         }
