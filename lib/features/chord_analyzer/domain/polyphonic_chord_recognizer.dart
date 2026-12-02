@@ -196,8 +196,18 @@ class PolyphonicChordRecognizer {
         dotProduct += chromaVector[i] * template.normalizedVector[i];
       }
 
+      double thirdPenalty = 0.0;
+      if (template.quality == ChordQuality.powerChord) {
+        final minor3rd = chromaVector[(template.rootIndex + 3) % 12];
+        final major3rd = chromaVector[(template.rootIndex + 4) % 12];
+        if (math.max(minor3rd, major3rd) >= maxEnergy * 0.25) {
+          thirdPenalty = 0.20;
+        }
+      }
+
       final double score =
-          dotProduct +
+          dotProduct -
+          thirdPenalty +
           (bassPitchClass != null && template.rootIndex == bassPitchClass
               ? _bassRootTieBreakBonus
               : 0.0);

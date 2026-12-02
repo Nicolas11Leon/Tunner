@@ -11,6 +11,14 @@ enum ChordQuality {
   halfDiminished7,
   sus4,
   sus2,
+  minorMajor7,
+  sixth,
+  ninth,
+  eleventh,
+  thirteenth,
+  add9,
+  dominant7sus4,
+  powerChord,
 }
 
 extension ChordQualityExtension on ChordQuality {
@@ -38,6 +46,22 @@ extension ChordQualityExtension on ChordQuality {
         return 'Suspendido de Cuarta';
       case ChordQuality.sus2:
         return 'Suspendido de Segunda';
+      case ChordQuality.minorMajor7:
+        return 'Menor con Séptima Mayor';
+      case ChordQuality.sixth:
+        return 'Sexta';
+      case ChordQuality.ninth:
+        return 'Novena';
+      case ChordQuality.eleventh:
+        return 'Undécima';
+      case ChordQuality.thirteenth:
+        return 'Trecena';
+      case ChordQuality.add9:
+        return 'Añadido con Novena';
+      case ChordQuality.dominant7sus4:
+        return 'Séptima de Dominante Suspendida de Cuarta';
+      case ChordQuality.powerChord:
+        return 'Acorde de Potencia';
     }
   }
 
@@ -65,6 +89,22 @@ extension ChordQualityExtension on ChordQuality {
         return 'sus4';
       case ChordQuality.sus2:
         return 'sus2';
+      case ChordQuality.minorMajor7:
+        return 'mMaj7';
+      case ChordQuality.sixth:
+        return '6';
+      case ChordQuality.ninth:
+        return '9';
+      case ChordQuality.eleventh:
+        return '11';
+      case ChordQuality.thirteenth:
+        return '13';
+      case ChordQuality.add9:
+        return 'add9';
+      case ChordQuality.dominant7sus4:
+        return '7sus4';
+      case ChordQuality.powerChord:
+        return '5';
     }
   }
 
@@ -93,6 +133,22 @@ extension ChordQualityExtension on ChordQuality {
         return const [0, 5, 7];
       case ChordQuality.sus2:
         return const [0, 2, 7];
+      case ChordQuality.minorMajor7:
+        return const [0, 3, 7, 11];
+      case ChordQuality.sixth:
+        return const [0, 4, 7, 9];
+      case ChordQuality.ninth:
+        return const [0, 4, 7, 10, 14];
+      case ChordQuality.eleventh:
+        return const [0, 4, 7, 10, 14, 17];
+      case ChordQuality.thirteenth:
+        return const [0, 4, 7, 10, 14, 21];
+      case ChordQuality.add9:
+        return const [0, 4, 7, 14];
+      case ChordQuality.dominant7sus4:
+        return const [0, 5, 7, 10];
+      case ChordQuality.powerChord:
+        return const [0, 7];
     }
   }
 
@@ -120,6 +176,22 @@ extension ChordQualityExtension on ChordQuality {
         return '1 - 4 - 5';
       case ChordQuality.sus2:
         return '1 - 2 - 5';
+      case ChordQuality.minorMajor7:
+        return '1 - b3 - 5 - 7';
+      case ChordQuality.sixth:
+        return '1 - 3 - 5 - 6';
+      case ChordQuality.ninth:
+        return '1 - 3 - 5 - b7 - 9';
+      case ChordQuality.eleventh:
+        return '1 - 3 - 5 - b7 - 9 - 11';
+      case ChordQuality.thirteenth:
+        return '1 - 3 - 5 - b7 - 9 - 13';
+      case ChordQuality.add9:
+        return '1 - 3 - 5 - 9';
+      case ChordQuality.dominant7sus4:
+        return '1 - 4 - 5 - b7';
+      case ChordQuality.powerChord:
+        return '1 - 5';
     }
   }
 }
@@ -143,16 +215,16 @@ class ChordEntity {
 
   static const List<String> internationalNoteNames = [
     'C',
-    'C#',
+    'Db',
     'D',
-    'D#',
+    'Eb',
     'E',
     'F',
     'F#',
     'G',
-    'G#',
+    'Ab',
     'A',
-    'A#',
+    'Bb',
     'B',
   ];
 
@@ -171,12 +243,16 @@ class ChordEntity {
   /// Lista de notas constitutivas del acorde en notación silábica (ej. ['Do', 'Mi', 'Sol']).
   final List<String> notes;
 
+  /// Índice cromático opcional de la nota de bajo (para inversiones, ej. C/E).
+  final int? bassNoteIndex;
+
   const ChordEntity({
     required this.rootNoteIndex,
     required this.quality,
     required this.confidence,
     required this.chromaVector,
     required this.notes,
+    this.bassNoteIndex,
   });
 
   /// Instancia nula representativa de ausencia de acorde o silencio acústico.
@@ -200,15 +276,33 @@ class ChordEntity {
       ? internationalNoteNames[rootNoteIndex]
       : '--';
 
-  /// Símbolo internacional abreviado del acorde (ej. 'C', 'Am', 'G7', 'F#maj7').
-  String get symbol => rootNoteIndex >= 0
-      ? '$rootNameInternational${quality.symbolSuffix}'
-      : '--';
+  /// Símbolo internacional abreviado del acorde (ej. 'C', 'Am', 'G7', 'C/E').
+  String get symbol {
+    if (rootNoteIndex < 0) return '--';
+    final baseSymbol = '$rootNameInternational${quality.symbolSuffix}';
+    if (bassNoteIndex != null &&
+        bassNoteIndex! >= 0 &&
+        bassNoteIndex! < 12 &&
+        bassNoteIndex != rootNoteIndex) {
+      final bassName = internationalNoteNames[bassNoteIndex!];
+      return '$baseSymbol/$bassName';
+    }
+    return baseSymbol;
+  }
 
-  /// Nombre descriptivo completo en español (ej. 'Do Mayor', 'La Menor 7').
-  String get displayName => rootNoteIndex >= 0
-      ? '$rootNameSpanish ${quality.nameSpanish}'
-      : 'Sin acorde detectado';
+  /// Nombre descriptivo completo en español (ej. 'Do Mayor', 'La Menor 7', 'Do Mayor / Mi').
+  String get displayName {
+    if (rootNoteIndex < 0) return 'Sin acorde detectado';
+    final baseName = '$rootNameSpanish ${quality.nameSpanish}';
+    if (bassNoteIndex != null &&
+        bassNoteIndex! >= 0 &&
+        bassNoteIndex! < 12 &&
+        bassNoteIndex != rootNoteIndex) {
+      final bassNameSpanish = chromaticNoteNames[bassNoteIndex!];
+      return '$baseName / $bassNameSpanish';
+    }
+    return baseName;
+  }
 
   /// Fórmula interválica teórica (ej. '1 - 3 - 5').
   String get formula => rootNoteIndex >= 0 ? quality.formulaLabel : '--';
