@@ -1986,16 +1986,29 @@ class _MainAppShellState extends State<MainAppShell> {
       ),
       SaveSessionIntent: _GuardedShortcutAction<SaveSessionIntent>(
         isEnabledCheck: () => !_isTextInputFocused(),
-        onInvokeAction: (_) {
-          unawaited(context.read<TunerViewModel>().savePersistedState());
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text(
-                'Sesión de trabajo guardada correctamente en almacenamiento local.',
+        onInvokeAction: (_) async {
+          final vm = context.read<TunerViewModel>();
+          final messenger = ScaffoldMessenger.of(context);
+          try {
+            await vm.savePersistedState();
+            messenger.showSnackBar(
+              const SnackBar(
+                content: Text(
+                  'Sesión de trabajo guardada correctamente en almacenamiento local.',
+                ),
+                duration: Duration(seconds: 2),
               ),
-              duration: Duration(seconds: 2),
-            ),
-          );
+            );
+          } catch (e) {
+            messenger.showSnackBar(
+              SnackBar(
+                content: Text(
+                  'Error al guardar sesión en almacenamiento local: $e',
+                ),
+                duration: Duration(seconds: 3),
+              ),
+            );
+          }
           return null;
         },
       ),
@@ -2257,16 +2270,28 @@ class _MainAppShellState extends State<MainAppShell> {
                             context: context,
                             viewModel: viewModel,
                           ),
-                      onMenuSaveWorkspace: () {
-                        unawaited(viewModel.savePersistedState());
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content: Text(
-                              'Espacio de trabajo guardado correctamente en almacenamiento local.',
+                      onMenuSaveWorkspace: () async {
+                        final messenger = ScaffoldMessenger.of(context);
+                        try {
+                          await viewModel.savePersistedState();
+                          messenger.showSnackBar(
+                            const SnackBar(
+                              content: Text(
+                                'Espacio de trabajo guardado correctamente en almacenamiento local.',
+                              ),
+                              duration: Duration(seconds: 2),
                             ),
-                            duration: Duration(seconds: 2),
-                          ),
-                        );
+                          );
+                        } catch (e) {
+                          messenger.showSnackBar(
+                            SnackBar(
+                              content: Text(
+                                'Error al guardar espacio de trabajo: $e',
+                              ),
+                              duration: Duration(seconds: 3),
+                            ),
+                          );
+                        }
                       },
                       onMenuSaveAs: () => StudioAssetsModals.showSaveAsDialog(
                         context: context,

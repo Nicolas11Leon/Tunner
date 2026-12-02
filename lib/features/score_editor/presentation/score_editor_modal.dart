@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -94,7 +95,7 @@ class _ScoreEditorModalState extends State<ScoreEditorModal> {
       );
       setState(() {
         _selectedStartTick = (_selectedStartTick + _selectedDurationTicks)
-            .clamp(0, totalTicks - 1);
+            .clamp(0, math.max(0, totalTicks - 1));
       });
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -116,7 +117,7 @@ class _ScoreEditorModalState extends State<ScoreEditorModal> {
     setState(() {
       _selectedStartTick = (_selectedStartTick + _selectedDurationTicks).clamp(
         0,
-        totalTicks - 1,
+        math.max(0, totalTicks - 1),
       );
     });
     ScaffoldMessenger.of(context).showSnackBar(
@@ -228,7 +229,7 @@ class _ScoreEditorModalState extends State<ScoreEditorModal> {
 
     final safeMeasureIndex = _selectedMeasureIndex.clamp(0, totalMeasures - 1);
     final activeMeasure = vm.activePackage.score.measures[safeMeasureIndex];
-    final totalTicks = activeMeasure.timeSignature.totalTicks;
+    final totalTicks = math.max(1, activeMeasure.timeSignature.totalTicks);
 
     return Focus(
       autofocus: true,
@@ -239,7 +240,7 @@ class _ScoreEditorModalState extends State<ScoreEditorModal> {
           setState(() {
             _selectedStartTick = (_selectedStartTick + 1).clamp(
               0,
-              totalTicks - 1,
+              math.max(0, totalTicks - 1),
             );
           });
           return KeyEventResult.handled;
@@ -247,7 +248,7 @@ class _ScoreEditorModalState extends State<ScoreEditorModal> {
           setState(() {
             _selectedStartTick = (_selectedStartTick - 1).clamp(
               0,
-              totalTicks - 1,
+              math.max(0, totalTicks - 1),
             );
           });
           return KeyEventResult.handled;
@@ -573,11 +574,11 @@ class _ScoreEditorModalState extends State<ScoreEditorModal> {
                         ),
                         child: Slider(
                           value: _selectedStartTick
-                              .clamp(0, totalTicks - 1)
+                              .clamp(0, math.max(0, totalTicks - 1))
                               .toDouble(),
                           min: 0,
-                          max: (totalTicks - 1).toDouble(),
-                          divisions: totalTicks - 1,
+                          max: math.max(0, totalTicks - 1).toDouble(),
+                          divisions: math.max(1, totalTicks - 1),
                           onChanged: (val) =>
                               setState(() => _selectedStartTick = val.round()),
                         ),
