@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 import 'dart:typed_data';
 import 'package:audioplayers/audioplayers.dart';
 import '../../../core/logging/infrastructure/studio_debug_logger.dart';
@@ -9,11 +10,13 @@ import '../../../core/audio/infrastructure/studio_audio_channel.dart';
 import '../../../core/audio/infrastructure/studio_audio_engine.dart';
 import '../domain/i_audio_synthesizer_service.dart';
 import '../domain/pcm_wav_synthesizer.dart';
+import 'soundfont_synthesizer_service.dart';
 
 /// Implementación de infraestructura para la reproducción de clics de metrónomo, diapasón
 /// y notas tonales mediante el motor canónico central [IStudioAudioEngine].
 class AudioSynthesizerService implements IAudioSynthesizerService {
   final IStudioAudioEngine _audioEngine;
+  final ISoundFontSynthesizerService? _soundFontSynthesizer;
   final IStudioAudioChannel _clickChannel;
   final IStudioAudioChannel _diapasonChannel;
   final IStudioAudioChannel _noteChannel;
@@ -34,6 +37,7 @@ class AudioSynthesizerService implements IAudioSynthesizerService {
 
   factory AudioSynthesizerService({
     IStudioAudioEngine? audioEngine,
+    ISoundFontSynthesizerService? soundFontSynthesizer,
     AudioPlayer? clickPlayer,
     AudioPlayer? diapasonPlayer,
     AudioPlayer? notePlayer,
@@ -57,6 +61,7 @@ class AudioSynthesizerService implements IAudioSynthesizerService {
         dronePlayer != null || (audioEngine == null && playerFactory != null);
     return AudioSynthesizerService._(
       audioEngine: resolvedEngine,
+      soundFontSynthesizer: soundFontSynthesizer,
       ownsEngine: audioEngine == null,
       clickChannel: useCustomClick
           ? StudioAudioChannel(
@@ -99,6 +104,7 @@ class AudioSynthesizerService implements IAudioSynthesizerService {
 
   AudioSynthesizerService._({
     required IStudioAudioEngine audioEngine,
+    ISoundFontSynthesizerService? soundFontSynthesizer,
     required bool ownsEngine,
     required IStudioAudioChannel clickChannel,
     required bool ownsClick,
@@ -109,6 +115,7 @@ class AudioSynthesizerService implements IAudioSynthesizerService {
     required IStudioAudioChannel droneChannel,
     required bool ownsDrone,
   }) : _audioEngine = audioEngine,
+       _soundFontSynthesizer = soundFontSynthesizer,
        _ownsEngine = ownsEngine,
        _clickChannel = clickChannel,
        _ownsClick = ownsClick,
@@ -215,6 +222,20 @@ class AudioSynthesizerService implements IAudioSynthesizerService {
     final clampedVolume = volume.clamp(0.0, 1.0);
     if (clampedVolume <= 0.001 || frequency <= 20.0) return;
 
+    final sf2 = _soundFontSynthesizer;
+    if (sf2 != null) {
+      final midiPitch = (69.0 + 12.0 * (math.log(frequency / 440.0) / math.ln2))
+          .round()
+          .clamp(0, 127);
+      final durationSec = math.max(0.05, duration.inMilliseconds / 1000.0);
+      final wavBytes = sf2.synthesizeNoteWav(
+        midiPitch: midiPitch,
+        durationSeconds: durationSec,
+      );
+      await playPcmWav(wavBytes, volume: clampedVolume);
+      return;
+    }
+
     try {
       final wavBytes = PcmWavSynthesizer.generateMusicalNoteWav(
         frequency: frequency,
@@ -235,6 +256,36 @@ class AudioSynthesizerService implements IAudioSynthesizerService {
         stackTrace: st,
       );
     }
+  }
+
+  /// Sintetiza y reproduce una nota MIDI usando el servicio SoundFont inyectado.
+  Future<void> playSoundFontNote({
+    required int midiPitch,
+    int? patch,
+    int bank = 0,
+    Duration duration = const Duration(milliseconds: 800),
+    int velocity = 100,
+    double volume = 0.8,
+  }) async {
+    final sf2 = _soundFontSynthesizer;
+    if (sf2 == null) {
+      throw StateError(
+        'No se inyecto ISoundFontSynthesizerService en AudioSynthesizerService.',
+      );
+    }
+    if (patch != null) {
+      if (sf2 is SoundFontSynthesizerService) {
+        sf2.selectPreset(patch: patch, bank: bank);
+      } else {
+        sf2.selectPatch(patch);
+      }
+    }
+    final wavBytes = sf2.synthesizeNoteWav(
+      midiPitch: midiPitch,
+      durationSeconds: math.max(0.05, duration.inMilliseconds / 1000.0),
+      velocity: velocity,
+    );
+    await playPcmWav(wavBytes, volume: volume);
   }
 
   @override
