@@ -1,4 +1,4 @@
-import 'package:test/test.dart';
+import 'package:flutter_test/flutter_test.dart';
 import 'package:tunner/core/domain/theory/theory.dart';
 
 void main() {
@@ -20,22 +20,22 @@ void main() {
       final c4 = ChordSymbol.parse('CmMaj7');
       expect(c4.root.step, PitchStep.c);
 
-      final c5 = ChordSymbol.parse('7sus4');
-      expect(c5.root.step, PitchStep.c); // default root C if none specified or handled correctly
+      final c5 = ChordSymbol.parse('C7sus4');
+      expect(c5.root.step, PitchStep.c);
 
-      final c6 = ChordSymbol.parse('dim7');
+      final c6 = ChordSymbol.parse('Cdim7');
       expect(c6.root.step, PitchStep.c);
 
-      final c7 = ChordSymbol.parse('add9');
+      final c7 = ChordSymbol.parse('Cadd9');
       expect(c7.root.step, PitchStep.c);
 
-      final c8 = ChordSymbol.parse('5');
+      final c8 = ChordSymbol.parse('C5');
       expect(c8.root.step, PitchStep.c);
     });
 
     test('RomanNumeral parsing and resolution over Key', () {
       final key = Key.parse('C major');
-      
+
       final r1 = RomanNumeral.parse('V7/ii', key: key);
       expect(r1.degree, 5);
       expect(r1.isDominant, isTrue);
@@ -49,7 +49,10 @@ void main() {
 
     test('Invalid chord and roman syntax throws FormatException', () {
       expect(() => ChordSymbol.parse('InvalidChordXYZ'), throwsFormatException);
-      expect(() => RomanNumeral.parse('X7', key: Key.parse('C major')), throwsFormatException);
+      expect(
+        () => RomanNumeral.parse('X7', key: Key.parse('C major')),
+        throwsFormatException,
+      );
     });
   });
 }

@@ -1,6 +1,4 @@
 import 'interval.dart';
-import 'key.dart';
-import 'pitch_step.dart';
 import 'spelled_pitch.dart';
 
 /// Representacion de la calidad o tipo de acorde.
@@ -14,7 +12,7 @@ enum ChordQuality {
   fullyDiminished,
   minorMajor,
   suspended4,
-  power;
+  power,
 }
 
 /// Entidad inmutable que representa un cifrado de acorde con raiz, calidad,
@@ -43,20 +41,24 @@ class ChordSymbol {
       throw FormatException('Empty chord symbol string.', input);
     }
 
-    SpelledPitch root = SpelledPitch.fromParts(step: 'C');
-    String remainder = trimmed;
-
-    // Check for root note at the start
     final rootMatch = RegExp(r'^([A-G][b#]?)').firstMatch(trimmed);
-    if (rootMatch != null) {
-      final rootStr = rootMatch.group(1)!;
-      try {
-        root = SpelledPitch.parse(rootStr);
-        remainder = trimmed.substring(rootStr.length).trim();
-      } catch (_) {
-        // Fallback to default C if parse fails or if it's something like "7sus4" without explicit root
-      }
+    if (rootMatch == null) {
+      throw FormatException(
+        'Missing valid root note in chord "$input".',
+        input,
+      );
     }
+    final rootStr = rootMatch.group(1)!;
+    final SpelledPitch root;
+    try {
+      root = SpelledPitch.parse(rootStr);
+    } catch (_) {
+      throw FormatException(
+        'Invalid root note "$rootStr" in chord "$input".',
+        input,
+      );
+    }
+    String remainder = trimmed.substring(rootStr.length).trim();
 
     SpelledPitch? bass;
     final slashIndex = remainder.indexOf('/');
@@ -120,6 +122,11 @@ class ChordSymbol {
     } else if (norm.startsWith('5')) {
       quality = ChordQuality.power;
       extensions.add(Interval.perfectFifth);
+    } else if (norm.isNotEmpty) {
+      throw FormatException(
+        'Unrecognized chord quality "$remainder" in "$input".',
+        input,
+      );
     }
 
     // Compute spelled notes

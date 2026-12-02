@@ -1,5 +1,4 @@
 import 'key.dart';
-import 'spelled_pitch.dart';
 
 /// Entidad inmutable que representa un numero romano para analisis armonico.
 class RomanNumeral {
@@ -34,6 +33,12 @@ class RomanNumeral {
     if (slashIdx != -1) {
       mainPart = trimmed.substring(0, slashIdx).trim();
       final targetStr = trimmed.substring(slashIdx + 1).trim();
+      if (targetStr.isEmpty) {
+        throw FormatException(
+          'Empty secondary target in roman numeral.',
+          input,
+        );
+      }
       if (key != null) {
         // Resolve secondary key (e.g. ii in C major -> D minor)
         appliedKey = key; // simplified resolution for secondary tonic
@@ -63,7 +68,10 @@ class RomanNumeral {
       'v' => 5,
       'vi' => 6,
       'vii' => 7,
-      _ => throw FormatException('Invalid roman numeral degree in "$input".', input),
+      _ => throw FormatException(
+        'Invalid roman numeral degree in "$input".',
+        input,
+      ),
     };
 
     return RomanNumeral(
