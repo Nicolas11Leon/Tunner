@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
 
+import '../../core/domain/theory/theory.dart' hide TimeSignature;
 import '../../features/score_editor/domain/score_editor_domain.dart';
 import '../../features/sheet_music/domain/score_playback_coordinator.dart';
 import '../../features/sheet_music/domain/score_session.dart';
@@ -783,7 +784,13 @@ class NotationEditorMcpModule implements IMcpFeatureModule {
 
     final requestedScoreId = (args['scoreId'] as String?)?.trim();
     final composer = (args['composer'] as String?)?.trim();
-    final bpm = ((args['bpm'] as num?)?.toInt() ?? 120).clamp(20, 300);
+    final rawBpm = (args['bpm'] as num?)?.toInt() ?? 120;
+    if (rawBpm < 20 || rawBpm > 300) {
+      return McpToolResult.error(
+        'Parameter "bpm" ($rawBpm) must be between 20 and 300 (strict validation: no clamping of 999 or out-of-range values).',
+      );
+    }
+    final bpm = rawBpm;
     final ts = _parseTimeSignature(args['timeSignature'] as String?);
     if (ts == null) {
       return McpToolResult.error(
@@ -915,6 +922,23 @@ class NotationEditorMcpModule implements IMcpFeatureModule {
     if (noteName == null || noteName.isEmpty) {
       return McpToolResult.error(
         'noteName must be a non-empty string (use "--" for rest).',
+      );
+    }
+    if (noteName != '--' && noteName.toLowerCase() != 'rest') {
+      try {
+        SpelledPitch.parse(noteName);
+      } catch (e) {
+        return McpToolResult.error(
+          'Strict validation failed: invalid pitch "$noteName" ($e). No silent fallbacks allowed.',
+        );
+      }
+    }
+
+    final targetMeasure = currentPkg.score.measures[measureIndex];
+    final maxTicks = targetMeasure.timeSignature.totalTicks;
+    if (startTick >= maxTicks || startTick + durationTicks > maxTicks) {
+      return McpToolResult.error(
+        'Strict validation failed: note [startTick: $startTick, duration: $durationTicks] overflows measure bounds [0, $maxTicks). No silent truncation/clipping allowed.',
       );
     }
 
