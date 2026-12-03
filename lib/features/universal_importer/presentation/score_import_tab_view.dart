@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import '../../../core/file_system/domain/i_platform_file_gateway.dart';
-import '../../../core/logging/infrastructure/studio_debug_logger.dart';
+import '../../../core/logging/domain/i_studio_logger.dart';
 import '../../tuner_viewmodel.dart';
 
 /// Callback para seleccionar un archivo local de forma desacoplada y testeable.
@@ -24,6 +24,7 @@ class ScoreImportTabView extends StatefulWidget {
   /// Implementación por defecto que invoca el diálogo de selección nativo del dispositivo.
   static Future<({Uint8List bytes, String fileName})?> defaultNativeFilePicker([
     IPlatformFileGateway? gateway,
+    IStudioLogger logger = const NoOpStudioLogger(),
   ]) async {
     try {
       final effectiveGateway = gateway ?? const NoOpPlatformFileGateway();
@@ -47,7 +48,7 @@ class ScoreImportTabView extends StatefulWidget {
       if (picked == null || picked.bytes == null) return null;
       return (bytes: picked.bytes!, fileName: picked.name);
     } catch (e) {
-      StudioDebugLogger.instance.warning(
+      logger.warning(
         'ScoreImportTabView',
         'Error en defaultNativeFilePicker: $e',
       );

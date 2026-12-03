@@ -3,13 +3,13 @@ import '../../../design_system/atoms/studio_icon.dart';
 import '../../../design_system/domain/studio_icon_catalog.dart';
 import '../../../design_system/studio_design_tokens.dart';
 import '../../domain/audio_device_matrix_entity.dart';
-import '../../infrastructure/studio_audio_device_matrix_service.dart';
+import '../../domain/i_studio_audio_device_matrix_service.dart';
 
 /// Panel de cadena DSP de masterizacion: ecualizador parametrico de 3 bandas y compresor dinamico.
 class MasteringChainPanel extends StatelessWidget {
   final StudioDesignTokens tokens;
   final AudioDeviceMatrixEntity matrix;
-  final StudioAudioDeviceMatrixService matrixService;
+  final IStudioAudioDeviceMatrixService matrixService;
 
   const MasteringChainPanel({
     super.key,

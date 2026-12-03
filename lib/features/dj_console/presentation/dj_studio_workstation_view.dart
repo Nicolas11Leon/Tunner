@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import '../../../core/channels/domain/studio_patchbay_routing_service.dart';
 import '../../../core/channels/presentation/studio_channel_patchbay_bar_widget.dart';
 import '../../../core/design_system/studio_theme_provider.dart';
 import 'dj_console_view_model.dart';
@@ -11,12 +13,14 @@ import 'widgets/dj_workstation_master_header.dart';
 /// Vista de pantalla completa para mezcla profesional, compatible con resolución de escritorio.
 class DjStudioWorkstationView extends StatefulWidget {
   final DjConsoleViewModel? viewModel;
+  final IStudioPatchbayRoutingService? patchbayService;
   final String initialViewMode;
   final VoidCallback? onClose;
 
   const DjStudioWorkstationView({
     super.key,
     this.viewModel,
+    this.patchbayService,
     this.initialViewMode = 'modular',
     this.onClose,
   });
@@ -43,6 +47,8 @@ class _DjStudioWorkstationViewState extends State<DjStudioWorkstationView> {
 
     final patchbayBridge = DjDeckPatchbayBridge(
       viewModel: _viewModel,
+      routingService:
+          widget.patchbayService ?? _tryRead<IStudioPatchbayRoutingService>(),
       scopePrefix: DjDeckPatchbayBridge.nextScopePrefix('dj_workstation'),
       includeMasterOut: true,
     );
@@ -119,6 +125,14 @@ class _DjStudioWorkstationViewState extends State<DjStudioWorkstationView> {
         );
       },
     );
+  }
+
+  T? _tryRead<T>() {
+    try {
+      return Provider.of<T>(context, listen: false);
+    } catch (_) {
+      return null;
+    }
   }
 
   void _updateState(VoidCallback fn) {

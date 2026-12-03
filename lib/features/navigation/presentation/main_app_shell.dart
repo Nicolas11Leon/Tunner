@@ -2,8 +2,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import '../../../app/studio_composition_root.dart';
-import '../../../core/logging/infrastructure/studio_debug_logger.dart';
+import '../../../core/logging/domain/i_studio_logger.dart';
 import '../../dj_console/domain/dj_sampler_bank_entity.dart';
 import '../../media_vault/domain/media_asset_entity.dart';
 import '../../media_vault/domain/media_synergy_target.dart';
@@ -14,17 +13,14 @@ import '../../dj_console/presentation/dj_console_view_model.dart';
 import '../../../core/file_system/domain/i_platform_file_gateway.dart';
 import '../../../core/file_system/domain/i_studio_workspace_file_system.dart';
 import '../../../core/terminal/application/tunner_os_kernel.dart';
+import '../../../core/audio/domain/audio_device_matrix_entity.dart';
 import '../../../core/audio/domain/i_audio_transcoder_port.dart';
-import '../../../core/audio/infrastructure/ffmpeg_audio_transcoder_service.dart';
-import '../../../core/audio/infrastructure/studio_master_clock_service.dart';
-import '../../../core/audio/infrastructure/studio_audio_device_matrix_service.dart';
-import '../../../core/audio/infrastructure/studio_audio_engine.dart';
-import '../../../core/audio/infrastructure/studio_audio_hardware_persistence_service.dart';
-import '../../../core/audio/infrastructure/studio_audio_input_engine.dart';
+import '../../../core/audio/domain/i_studio_audio_device_matrix_service.dart';
+import '../../../core/audio/domain/i_studio_master_clock_service.dart';
 import '../../../core/audio/presentation/studio_master_hardware_console_widget.dart';
 import '../../../core/audio/presentation/studio_master_meter_mini_pill_widget.dart';
 import '../../../app/terminal_feature_adapters.dart';
-import '../../../core/channels/domain/studio_patchbay_routing_service.dart';
+import '../../../core/channels/domain/i_studio_patchbay_routing_service.dart';
 import '../../media_vault/presentation/media_vault_viewmodel.dart';
 import 'controllers/main_shell_context.dart';
 import 'controllers/main_shell_file_actions.dart';
@@ -38,13 +34,29 @@ import 'widgets/main_shell_navigation_tree.dart';
 class MainAppShell extends StatefulWidget {
   final int initialIndex;
   final IStudioWorkspaceFileSystem? fileSystemService;
+  final IPlatformFileGateway? platformFileGateway;
   final IAudioTranscoderPort? audioTranscoder;
+  final IStudioAudioDeviceMatrixService? audioMatrixService;
+  final IStudioMasterClockService? masterClockService;
+  final IStudioPatchbayRoutingService? patchbayService;
+  final IStudioLogger? logger;
+  final ModularRackViewModel? modularRackViewModel;
+  final DjConsoleViewModel? djConsoleViewModel;
+  final MediaVaultViewModel? mediaVaultViewModel;
 
   const MainAppShell({
     super.key,
     this.initialIndex = 0,
     this.fileSystemService,
+    this.platformFileGateway,
     this.audioTranscoder,
+    this.audioMatrixService,
+    this.masterClockService,
+    this.patchbayService,
+    this.logger,
+    this.modularRackViewModel,
+    this.djConsoleViewModel,
+    this.mediaVaultViewModel,
   });
 
   @override
@@ -58,65 +70,105 @@ class _MainAppShellState extends State<MainAppShell> {
   late final MainShellInspector _inspector;
   late final MainShellNavigationTree _navTree;
   late final MainShellBody _body;
-  late final StudioAudioDeviceMatrixService _audioMatrixService;
-  late final StudioMasterClockService _masterClockService;
-  StudioAudioInputEngine? _ownedAudioInput;
-  bool _ownsAudioMatrixService = false;
-  bool _ownsClockService = false;
+  late final IStudioLogger _logger;
+  late final IStudioAudioDeviceMatrixService? _audioMatrixService;
+  late final IStudioMasterClockService? _masterClockService;
+  late final IStudioPatchbayRoutingService? _patchbayService;
+  bool _ownsModularRackVm = false;
+  bool _ownsDjConsoleVm = false;
+  bool _ownsMediaVaultVm = false;
+
+  T? _tryRead<T>() {
+    try {
+      return context.read<T>();
+    } on ProviderNotFoundException {
+      return null;
+    }
+  }
 
   @override
   void initState() {
     super.initState();
+    _logger =
+        widget.logger ?? _tryRead<IStudioLogger>() ?? const NoOpStudioLogger();
+    _audioMatrixService =
+        widget.audioMatrixService ??
+        _tryRead<IStudioAudioDeviceMatrixService>();
+    _masterClockService =
+        widget.masterClockService ?? _tryRead<IStudioMasterClockService>();
+    _patchbayService =
+        widget.patchbayService ?? _tryRead<IStudioPatchbayRoutingService>();
+
     _ctx = MainShellContext(
       getContext: () => context,
       isMounted: () => mounted,
       updateState: _updateState,
-      logger: StudioDebugLogger.instance,
+      logger: _logger,
     );
     _fileActions = MainShellFileActions(_ctx);
     _shortcuts = MainShellShortcuts(_ctx, _fileActions);
     _inspector = MainShellInspector(_ctx);
     _navTree = MainShellNavigationTree(_ctx, _fileActions, _inspector);
     _body = MainShellBody(_ctx, _fileActions, _inspector, _navTree);
-    _ctx.onOpenMasterConsoleModal = () =>
-        StudioMasterHardwareConsoleWidget.show(
-          context,
-          matrixService: _audioMatrixService,
-          clockService: _masterClockService,
-        );
-    _ctx.onMasterTogglePlayPause = () => _masterClockService.togglePlayPause();
-    _ctx.onMasterStop = () => _masterClockService.stopTransport();
-    _ctx.getAudioMatrix = () => _audioMatrixService.matrix;
-    _ctx.buildMasterMeterPill = (onTap) => StudioMasterMeterMiniPillWidget(
-      matrixService: _audioMatrixService,
-      onTap: onTap,
-    );
+    _ctx.onOpenMasterConsoleModal =
+        (_audioMatrixService != null && _masterClockService != null)
+        ? () => StudioMasterHardwareConsoleWidget.show(
+            context,
+            matrixService: _audioMatrixService,
+            clockService: _masterClockService,
+          )
+        : () {};
+    _ctx.onMasterTogglePlayPause = _masterClockService != null
+        ? () => _masterClockService.togglePlayPause()
+        : () {};
+    _ctx.onMasterStop = _masterClockService != null
+        ? () => _masterClockService.stopTransport()
+        : () {};
+    _ctx.getAudioMatrix = _audioMatrixService != null
+        ? () => _audioMatrixService.matrix
+        : () => AudioDeviceMatrixEntity.defaultConfiguration();
+    _ctx.buildMasterMeterPill = _audioMatrixService != null
+        ? (onTap) => StudioMasterMeterMiniPillWidget(
+            matrixService: _audioMatrixService,
+            onTap: onTap,
+            logger: _logger,
+          )
+        : (_) => const SizedBox.shrink();
     _ctx.globalActions = Map<Type, Action<Intent>>.unmodifiable(
       _shortcuts.buildGlobalActions(),
     );
     _ctx.currentIndex = widget.initialIndex;
-    StudioCompositionRoot? root;
-    try {
-      root = context.read<StudioCompositionRoot>();
-    } catch (e, st) {
-      StudioDebugLogger.instance.warning(
-        'MainAppShell',
-        'StudioCompositionRoot opcional no montado en contexto: $e',
-        error: e,
-        stackTrace: st,
+
+    final providedRackVm =
+        widget.modularRackViewModel ?? _tryRead<ModularRackViewModel>();
+    if (providedRackVm != null) {
+      _ctx.modularRackViewModel = providedRackVm;
+    } else {
+      _ctx.modularRackViewModel = ModularRackViewModel(
+        patchbayService: _patchbayService,
+        logger: _logger,
       );
-      root = null;
+      _ownsModularRackVm = true;
     }
 
-    _ctx.modularRackViewModel = root != null
-        ? root.createModularRackViewModel()
-        : ModularRackViewModel();
-    _ctx.djConsoleViewModel = root != null
-        ? root.createDjConsoleViewModel()
-        : DjConsoleViewModel();
-    _ctx.mediaVaultViewModel = root != null
-        ? root.createMediaVaultViewModel()
-        : MediaVaultViewModel();
+    final providedDjVm =
+        widget.djConsoleViewModel ?? _tryRead<DjConsoleViewModel>();
+    if (providedDjVm != null) {
+      _ctx.djConsoleViewModel = providedDjVm;
+    } else {
+      _ctx.djConsoleViewModel = DjConsoleViewModel(logger: _logger);
+      _ownsDjConsoleVm = true;
+    }
+
+    final providedVaultVm =
+        widget.mediaVaultViewModel ?? _tryRead<MediaVaultViewModel>();
+    if (providedVaultVm != null) {
+      _ctx.mediaVaultViewModel = providedVaultVm;
+    } else {
+      _ctx.mediaVaultViewModel = MediaVaultViewModel(logger: _logger);
+      _ownsMediaVaultVm = true;
+    }
+
     _ctx.mediaVaultViewModel.onDispatchToTool = (asset, target) {
       final samples = (asset.pcmSamples != null && asset.pcmSamples!.isNotEmpty)
           ? Float32List.fromList(asset.pcmSamples!)
@@ -139,12 +191,7 @@ class _MainAppShellState extends State<MainAppShell> {
           );
           break;
         case MediaSynergyTarget.scoreEditor:
-          TunerViewModel? tunerVm;
-          try {
-            tunerVm = context.read<TunerViewModel>();
-          } on ProviderNotFoundException {
-            tunerVm = null;
-          }
+          final tunerVm = _tryRead<TunerViewModel>();
           if (tunerVm != null && asset.rawBytes != null) {
             unawaited(
               tunerVm.importScoreFromBytes(asset.rawBytes!, asset.fileName),
@@ -152,7 +199,7 @@ class _MainAppShellState extends State<MainAppShell> {
           }
           break;
         case MediaSynergyTarget.mixerChannel:
-          StudioPatchbayRoutingService().publishChannelParameters(
+          _patchbayService?.publishChannelParameters(
             'canal_c',
             title: asset.title,
             bpm: asset.bpm,
@@ -164,103 +211,58 @@ class _MainAppShellState extends State<MainAppShell> {
       }
     };
 
-    IStudioWorkspaceFileSystem? injectedFileSystem;
-    if (widget.fileSystemService != null) {
-      injectedFileSystem = widget.fileSystemService;
-    } else {
-      try {
-        injectedFileSystem = context.read<IStudioWorkspaceFileSystem>();
-      } on ProviderNotFoundException {
-        injectedFileSystem = null;
-      }
-    }
     _ctx.fileSystemService =
-        injectedFileSystem ??
-        root?.fileSystemService ??
+        widget.fileSystemService ??
+        _tryRead<IStudioWorkspaceFileSystem>() ??
         NoOpStudioWorkspaceFileSystem();
     _ctx.platformFileGateway =
-        root?.platformFileGateway ?? const NoOpPlatformFileGateway();
+        widget.platformFileGateway ??
+        _tryRead<IPlatformFileGateway>() ??
+        const NoOpPlatformFileGateway();
     _ctx.fileSystemService.onOpenFile = _fileActions.handleOpenFile;
     _ctx.fileSystemService.onFileMusicalAction =
         _fileActions.handleFileMusicalAction;
     unawaited(_ctx.fileSystemService.initializeWorkspace());
 
-    TunerViewModel? existingVm;
-    try {
-      existingVm = context.read<TunerViewModel>();
-    } catch (e, st) {
-      StudioDebugLogger.instance.warning(
-        'MainAppShell',
-        'TunerViewModel opcional no montado en contexto: $e',
-        error: e,
-        stackTrace: st,
-      );
-      existingVm = null;
-    }
-
+    final existingVm = _tryRead<TunerViewModel>();
     _ctx.audioTranscoder =
         widget.audioTranscoder ??
-        root?.audioTranscoder ??
+        _tryRead<IAudioTranscoderPort>() ??
         ((existingVm != null &&
                 existingVm.audioTranscoder is! NoOpAudioTranscoderPort)
             ? existingVm.audioTranscoder
-            : const FfmpegAudioTranscoderService());
+            : const NoOpAudioTranscoderPort());
 
-    if (root != null) {
-      _audioMatrixService = root.audioMatrixService;
-      _ownsAudioMatrixService = false;
-      _masterClockService = root.masterClockService;
-      _ownsClockService = false;
-    } else if (existingVm?.audioDeviceMatrixService
-        is StudioAudioDeviceMatrixService) {
-      _audioMatrixService =
-          existingVm!.audioDeviceMatrixService!
-              as StudioAudioDeviceMatrixService;
-      _ownsAudioMatrixService = false;
-      _masterClockService = StudioMasterClockService(initialBpm: 120.0);
-      _ownsClockService = true;
-    } else {
-      final audioEngine = StudioAudioEngine();
-      final audioInput = StudioAudioInputEngine();
-      final audioPersistence = StudioAudioHardwarePersistenceService();
-      _ownedAudioInput = audioInput;
-      _audioMatrixService = StudioAudioDeviceMatrixService(
-        outputEngine: audioEngine,
-        inputEngine: audioInput,
-        persistenceService: audioPersistence,
-      );
-      _ownsAudioMatrixService = true;
-      _masterClockService = StudioMasterClockService(initialBpm: 120.0);
-      _ownsClockService = true;
+    _audioMatrixService?.addListener(_fileActions.onAudioMatrixChanged);
+
+    if (_masterClockService != null) {
+      _masterClockService.onPlayAll = () {
+        final vm = context.read<TunerViewModel>();
+        if (!vm.isMetronomeActive) vm.toggleMetronome();
+        _ctx.djConsoleViewModel.playDeck('A');
+      };
+      _masterClockService.onPauseAll = () {
+        final vm = context.read<TunerViewModel>();
+        if (vm.isMetronomeActive) vm.toggleMetronome();
+        _ctx.djConsoleViewModel.pauseDeck('A');
+      };
+      _masterClockService.onStopAll = () {
+        final vm = context.read<TunerViewModel>();
+        if (vm.isMetronomeActive) vm.toggleMetronome();
+        _ctx.djConsoleViewModel.stopAll();
+      };
+      _masterClockService.onBpmChanged = (bpm) {
+        final vm = context.read<TunerViewModel>();
+        vm.updateBpm(bpm.round());
+        _ctx.djConsoleViewModel.syncDeckToBpm('A', bpm);
+        _ctx.djConsoleViewModel.syncDeckToBpm('B', bpm);
+      };
     }
-    _audioMatrixService.addListener(_fileActions.onAudioMatrixChanged);
-
-    _masterClockService.onPlayAll = () {
-      final vm = context.read<TunerViewModel>();
-      if (!vm.isMetronomeActive) vm.toggleMetronome();
-      _ctx.djConsoleViewModel.playDeck('A');
-    };
-    _masterClockService.onPauseAll = () {
-      final vm = context.read<TunerViewModel>();
-      if (vm.isMetronomeActive) vm.toggleMetronome();
-      _ctx.djConsoleViewModel.pauseDeck('A');
-    };
-    _masterClockService.onStopAll = () {
-      final vm = context.read<TunerViewModel>();
-      if (vm.isMetronomeActive) vm.toggleMetronome();
-      _ctx.djConsoleViewModel.stopAll();
-    };
-    _masterClockService.onBpmChanged = (bpm) {
-      final vm = context.read<TunerViewModel>();
-      vm.updateBpm(bpm.round());
-      _ctx.djConsoleViewModel.syncDeckToBpm('A', bpm);
-      _ctx.djConsoleViewModel.syncDeckToBpm('B', bpm);
-    };
 
     _ctx.terminalKernel = TunnerOsKernel(
       onNavigateTab: _fileActions.navigateToTab,
-      inputEngine: _audioMatrixService.inputEngine,
-      outputEngine: _audioMatrixService.outputEngine,
+      inputEngine: _audioMatrixService?.inputEngine,
+      outputEngine: _audioMatrixService?.outputEngine,
       fileSystemRepository: _ctx.fileSystemService.fileSystemRepository,
       matrixService: _audioMatrixService,
       clockService: _masterClockService,
@@ -386,7 +388,7 @@ class _MainAppShellState extends State<MainAppShell> {
 
   @override
   void dispose() {
-    _audioMatrixService.removeListener(_fileActions.onAudioMatrixChanged);
+    _audioMatrixService?.removeListener(_fileActions.onAudioMatrixChanged);
     _unbindTunerViewModel();
     if (_ctx.fileSystemService.onOpenFile == _fileActions.handleOpenFile) {
       _ctx.fileSystemService.onOpenFile = null;
@@ -395,10 +397,12 @@ class _MainAppShellState extends State<MainAppShell> {
         _fileActions.handleFileMusicalAction) {
       _ctx.fileSystemService.onFileMusicalAction = null;
     }
-    _masterClockService.onPlayAll = null;
-    _masterClockService.onPauseAll = null;
-    _masterClockService.onStopAll = null;
-    _masterClockService.onBpmChanged = null;
+    if (_masterClockService != null) {
+      _masterClockService.onPlayAll = null;
+      _masterClockService.onPauseAll = null;
+      _masterClockService.onStopAll = null;
+      _masterClockService.onBpmChanged = null;
+    }
     _ctx.terminalKernel.onReadCapturedFrequencies = null;
     _ctx.terminalKernel.onReadCapturedAmplitudes = null;
     _ctx.terminalKernel.onTriggerSynthNote = null;
@@ -406,15 +410,14 @@ class _MainAppShellState extends State<MainAppShell> {
     _ctx.terminalKernel.scorePlaybackCoordinator = null;
     _ctx.terminalKernel.synthVoicePool = null;
     _ctx.terminalKernel.dispose();
-    _ctx.modularRackViewModel.dispose();
-    _ctx.djConsoleViewModel.dispose();
-    _ctx.mediaVaultViewModel.dispose();
-    if (_ownsAudioMatrixService) {
-      _audioMatrixService.dispose();
+    if (_ownsModularRackVm) {
+      _ctx.modularRackViewModel.dispose();
     }
-    _ownedAudioInput?.dispose();
-    if (_ownsClockService) {
-      _masterClockService.dispose();
+    if (_ownsDjConsoleVm) {
+      _ctx.djConsoleViewModel.dispose();
+    }
+    if (_ownsMediaVaultVm) {
+      _ctx.mediaVaultViewModel.dispose();
     }
     super.dispose();
   }

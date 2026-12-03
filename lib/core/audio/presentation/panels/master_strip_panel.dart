@@ -6,14 +6,14 @@ import '../../../design_system/atoms/studio_stereo_vu_meter.dart';
 import '../../../design_system/domain/studio_icon_catalog.dart';
 import '../../../design_system/studio_design_tokens.dart';
 import '../../domain/audio_device_matrix_entity.dart';
-import '../../infrastructure/studio_audio_device_matrix_service.dart';
+import '../../domain/i_studio_audio_device_matrix_service.dart';
 
 /// Panel de tira de canal maestro con vumetros estereo L/R, fader de ganancia,
 /// modificadores MUTE/DIM/MONO y grabacion directa del bus maestro.
 class MasterStripPanel extends StatelessWidget {
   final StudioDesignTokens tokens;
   final AudioDeviceMatrixEntity matrix;
-  final StudioAudioDeviceMatrixService matrixService;
+  final IStudioAudioDeviceMatrixService matrixService;
 
   const MasterStripPanel({
     super.key,

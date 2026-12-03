@@ -5,13 +5,11 @@ import 'studio_audio_channel.dart';
 /// Implementación oficial del motor central de salida de audio de Tunner Studio.
 /// Administra un pool unificado de canales de audio nativos con asignación bajo demanda.
 class StudioAudioEngine implements IStudioAudioEngine {
-  static final StudioAudioEngine _instance = StudioAudioEngine._internal();
-  factory StudioAudioEngine() => _instance;
+  /// Crea una instancia aislada del motor de salida de audio.
+  StudioAudioEngine();
 
-  /// Crea una instancia aislada sin estado global compartido para DI y pruebas.
+  /// Alias explícito para entornos de prueba e inyección aislada.
   StudioAudioEngine.isolated();
-
-  StudioAudioEngine._internal();
 
   final Map<String, StudioAudioChannel> _channels = {};
 

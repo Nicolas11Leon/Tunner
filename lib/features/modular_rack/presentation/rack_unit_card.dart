@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../../core/design_system/atoms/studio_text_controller_scope.dart';
-import '../../../core/logging/infrastructure/studio_debug_logger.dart';
+import '../../../core/logging/domain/i_studio_logger.dart';
 import '../domain/rack_module_entity.dart';
 import '../domain/port_id.dart';
 import 'modular_rack_viewmodel.dart';
@@ -37,12 +37,14 @@ class RackUnitCard extends StatelessWidget {
   final RackModuleEntity module;
   final ModularRackViewModel viewModel;
   final int index;
+  final IStudioLogger logger;
 
   const RackUnitCard({
     super.key,
     required this.module,
     required this.viewModel,
     required this.index,
+    this.logger = const NoOpStudioLogger(),
   });
 
   @override
@@ -639,7 +641,7 @@ class RackUnitCard extends StatelessWidget {
       final vm = Provider.of<TunerViewModel>(context, listen: true);
       return vm;
     } catch (e, st) {
-      StudioDebugLogger.instance.warning(
+      logger.warning(
         'RackUnitCard',
         'TunerViewModel no montado en contexto; usando fallback: $e',
         error: e,

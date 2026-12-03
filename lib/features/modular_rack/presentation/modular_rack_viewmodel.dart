@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import '../../../core/audio/domain/audio_pcm_frame.dart';
 import '../../../core/audio/domain/i_studio_audio_engine.dart';
 import '../../../core/audio/domain/i_studio_audio_input_engine.dart';
+import '../../../core/channels/domain/i_studio_patchbay_routing_service.dart';
 import '../../../core/logging/domain/i_studio_logger.dart';
 import '../../instrument/domain/instrument_customization_profile.dart';
 import '../../instrument/domain/universal_instrument_definition.dart';
@@ -202,6 +203,7 @@ class ModularRackViewModel extends ChangeNotifier {
   final IPlatformFileGateway? _fileGateway;
   final IStudioAudioEngine? audioEngine;
   final IStudioAudioInputEngine? audioInputEngine;
+  final IStudioPatchbayRoutingService? patchbayService;
   final IStudioLogger _logger;
   TunerViewModel? _tunerViewModel;
   StreamSubscription<AudioPcmFrame>? _audioInputSubscription;
@@ -219,6 +221,7 @@ class ModularRackViewModel extends ChangeNotifier {
     IPlatformFileGateway? fileGateway,
     this.audioEngine,
     this.audioInputEngine,
+    this.patchbayService,
     TunerViewModel? tunerViewModel,
     IStudioLogger? logger,
   }) : _storageRepo = storageRepository ?? const NoOpProjectStorageRepository(),

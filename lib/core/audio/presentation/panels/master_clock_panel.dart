@@ -2,12 +2,12 @@ import 'package:flutter/material.dart';
 import '../../../design_system/atoms/studio_icon.dart';
 import '../../../design_system/domain/studio_icon_catalog.dart';
 import '../../../design_system/studio_design_tokens.dart';
-import '../../infrastructure/studio_master_clock_service.dart';
+import '../../domain/i_studio_master_clock_service.dart';
 
 /// Panel de reloj maestro de transporte global, ajuste de BPM, Tap Tempo y controles PLAY/STOP.
 class MasterClockPanel extends StatelessWidget {
   final StudioDesignTokens tokens;
-  final StudioMasterClockService clockService;
+  final IStudioMasterClockService clockService;
 
   const MasterClockPanel({
     super.key,
@@ -56,7 +56,10 @@ class MasterClockPanel extends StatelessWidget {
           Row(
             children: [
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 8,
+                ),
                 decoration: BoxDecoration(
                   color: tokens.panelHeaderBackground,
                   borderRadius: BorderRadius.circular(6),
@@ -133,10 +136,14 @@ class MasterClockPanel extends StatelessWidget {
               Expanded(
                 child: ElevatedButton(
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: tokens.accentSecondary.withValues(alpha: 0.15),
+                    backgroundColor: tokens.accentSecondary.withValues(
+                      alpha: 0.15,
+                    ),
                     foregroundColor: tokens.accentSecondary,
                     padding: const EdgeInsets.symmetric(vertical: 12),
-                    side: BorderSide(color: tokens.accentSecondary.withValues(alpha: 0.5)),
+                    side: BorderSide(
+                      color: tokens.accentSecondary.withValues(alpha: 0.5),
+                    ),
                   ),
                   onPressed: clockService.registerTap,
                   child: const Text(
@@ -158,7 +165,9 @@ class MasterClockPanel extends StatelessWidget {
                   'COMPÁS: ${clockService.currentMeasure} | TIEMPO: ${clockService.currentBeat} / ${clockService.meterNumerator}',
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    color: clockService.isDownbeat ? tokens.accentPrimary : tokens.textSecondary,
+                    color: clockService.isDownbeat
+                        ? tokens.accentPrimary
+                        : tokens.textSecondary,
                     fontSize: 10.5,
                     fontWeight: FontWeight.bold,
                     fontFamily: 'monospace',
@@ -172,7 +181,9 @@ class MasterClockPanel extends StatelessWidget {
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
                   color: clockService.isPlaying
-                      ? (clockService.isDownbeat ? tokens.accentPrimary : tokens.accentWarning)
+                      ? (clockService.isDownbeat
+                            ? tokens.accentPrimary
+                            : tokens.accentWarning)
                       : tokens.textMuted,
                 ),
               ),
@@ -186,19 +197,26 @@ class MasterClockPanel extends StatelessWidget {
               Expanded(
                 child: ElevatedButton.icon(
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: clockService.isPlaying ? tokens.accentSuccess : tokens.accentPrimary,
+                    backgroundColor: clockService.isPlaying
+                        ? tokens.accentSuccess
+                        : tokens.accentPrimary,
                     foregroundColor: tokens.textOnAccent,
                     padding: const EdgeInsets.symmetric(vertical: 10),
                   ),
                   icon: StudioIcon(
-                    clockService.isPlaying ? StudioIconId.transportPause : StudioIconId.transportPlay,
+                    clockService.isPlaying
+                        ? StudioIconId.transportPause
+                        : StudioIconId.transportPlay,
                     size: 16,
                     color: tokens.textOnAccent,
                     tintCustomAsset: true,
                   ),
                   label: Text(
                     clockService.isPlaying ? 'PAUSE ALL' : 'PLAY ALL',
-                    style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.bold),
+                    style: const TextStyle(
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
                   onPressed: clockService.togglePlayPause,
                 ),
@@ -208,7 +226,10 @@ class MasterClockPanel extends StatelessWidget {
                 style: OutlinedButton.styleFrom(
                   foregroundColor: tokens.accentDanger,
                   side: BorderSide(color: tokens.accentDanger),
-                  padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 12),
+                  padding: const EdgeInsets.symmetric(
+                    vertical: 10,
+                    horizontal: 12,
+                  ),
                 ),
                 icon: StudioIcon(
                   StudioIconId.transportStop,

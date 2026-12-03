@@ -16,27 +16,8 @@ export '../domain/i_studio_workspace_file_system.dart';
 class StudioWorkspaceFileSystemService
     with StudioPureNotifierMixin
     implements IStudioWorkspaceFileSystem {
-  static final StudioWorkspaceFileSystemService _instance =
-      StudioWorkspaceFileSystemService._internal();
-  factory StudioWorkspaceFileSystemService({
-    Object? repository,
-    StudioFileSystemRepository? fileSystemRepository,
-    IStudioLogger? logger,
-  }) {
-    if (repository != null) {
-      _instance._repository = repository;
-    }
-    if (fileSystemRepository != null) {
-      _instance._fileSystemRepository = fileSystemRepository;
-    }
-    if (logger != null) {
-      _instance._logger = logger;
-    }
-    return _instance;
-  }
-
-  /// Crea una instancia aislada sin estado global compartido para DI y pruebas.
-  StudioWorkspaceFileSystemService.isolated({
+  /// Crea una instancia aislada del servicio de archivos del espacio de trabajo.
+  StudioWorkspaceFileSystemService({
     Object? repository,
     StudioFileSystemRepository? fileSystemRepository,
     IStudioLogger logger = const NoOpStudioLogger(),
@@ -48,13 +29,16 @@ class StudioWorkspaceFileSystemService
     _initializeDefaultTree();
   }
 
-  StudioWorkspaceFileSystemService._internal()
-    : _logger = const NoOpStudioLogger() {
-    _fileSystemRepository = LocalDiskStudioFileSystemRepository(
-      logger: _logger,
-    );
-    _initializeDefaultTree();
-  }
+  /// Alias explícito para DI y entornos de prueba aislados.
+  StudioWorkspaceFileSystemService.isolated({
+    Object? repository,
+    StudioFileSystemRepository? fileSystemRepository,
+    IStudioLogger logger = const NoOpStudioLogger(),
+  }) : this(
+         repository: repository,
+         fileSystemRepository: fileSystemRepository,
+         logger: logger,
+       );
 
   Object? _repository;
   IStudioLogger _logger;

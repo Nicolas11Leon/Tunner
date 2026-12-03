@@ -178,9 +178,7 @@ class StudioCompositionRoot {
                       sequencer: nativeSeq,
                       autoStartDuplex: autoStartNativeDuplex,
                     )
-                  : (isolatedServices
-                        ? StudioAudioEngine.isolated()
-                        : StudioAudioEngine())));
+                  : StudioAudioEngine()));
     final IStudioAudioInputEngine inEngine =
         audioInputEngine ??
         (disablePlatformPlugins
@@ -209,18 +207,13 @@ class StudioCompositionRoot {
           rootDirectoryProvider: rootDirectoryProvider,
           seedProvider: const StudioWorkspaceSeedProvider(),
         );
-    final fsService = isolatedServices
-        ? StudioWorkspaceFileSystemService.isolated(
-            fileSystemRepository: diskRepo,
-          )
-        : StudioWorkspaceFileSystemService(fileSystemRepository: diskRepo);
-    final patchbay = isolatedServices
-        ? StudioPatchbayRoutingService.isolated()
-        : StudioPatchbayRoutingService();
+    final fsService = StudioWorkspaceFileSystemService(
+      fileSystemRepository: diskRepo,
+      logger: StudioDebugLogger.instance,
+    );
+    final patchbay = StudioPatchbayRoutingService();
     final themeCtrl = StudioThemeController();
-    final themeCatalog = isolatedServices
-        ? StudioThemeCatalogService.isolated(controller: themeCtrl)
-        : StudioThemeCatalogService(controller: themeCtrl);
+    final themeCatalog = StudioThemeCatalogService(controller: themeCtrl);
 
     final String effectiveProjectBaseDir =
         workspaceRootOverride?.path ??
@@ -350,6 +343,7 @@ class StudioCompositionRoot {
       persistenceService: DjKeymapPersistenceService(),
       fileGateway: platformFileGateway,
       blueprintStorageService: DjConsoleBlueprintStorageService(),
+      logger: StudioDebugLogger.instance,
     );
   }
 
@@ -361,6 +355,7 @@ class StudioCompositionRoot {
       fileSystemRepository: fileSystemService.fileSystemRepository,
       audioEngine: audioEngine,
       audioSynthesizer: audioSynthesizerService,
+      logger: StudioDebugLogger.instance,
     );
   }
 
@@ -371,12 +366,15 @@ class StudioCompositionRoot {
     return ModularRackViewModel(
       audioEngine: audioEngine,
       audioInputEngine: audioInputEngine,
+      patchbayService: patchbayService,
       storageRepository: projectStorageRepository,
       fileGateway: platformFileGateway,
       tunerViewModel: tunerViewModel,
+      logger: StudioDebugLogger.instance,
     );
   }
 
+  IStudioLogger get logger => StudioDebugLogger.instance;
   INativeDspBridge get dspBridge => nativeDspBridge;
   int? get ipcPort => _ipcBridge?.boundPort;
   String? get ipcAuthToken => _ipcAuthToken;
