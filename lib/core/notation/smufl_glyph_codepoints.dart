@@ -39,6 +39,10 @@ class SmuflGlyphCodepoints {
   static const int flag8thDown = 0xE241;
   static const int flag16thUp = 0xE242;
   static const int flag16thDown = 0xE243;
+  static const int flag32ndUp = 0xE244;
+  static const int flag32ndDown = 0xE245;
+  static const int flag64thUp = 0xE246;
+  static const int flag64thDown = 0xE247;
 
   // Alteraciones (Accidentals)
   static const int accidentalFlat = 0xE260;
@@ -53,6 +57,8 @@ class SmuflGlyphCodepoints {
   static const int restQuarter = 0xE4E5;
   static const int rest8th = 0xE4E6;
   static const int rest16th = 0xE4E7;
+  static const int rest32nd = 0xE4E8;
+  static const int rest64th = 0xE4E9;
 
   /// Mapeo canonico de nombre de glifo SMuFL a su codepoint Unicode.
   static const Map<String, int> nameToCodepoint = {
@@ -81,6 +87,10 @@ class SmuflGlyphCodepoints {
     'flag8thDown': flag8thDown,
     'flag16thUp': flag16thUp,
     'flag16thDown': flag16thDown,
+    'flag32ndUp': flag32ndUp,
+    'flag32ndDown': flag32ndDown,
+    'flag64thUp': flag64thUp,
+    'flag64thDown': flag64thDown,
     'accidentalFlat': accidentalFlat,
     'accidentalNatural': accidentalNatural,
     'accidentalSharp': accidentalSharp,
@@ -91,6 +101,8 @@ class SmuflGlyphCodepoints {
     'restQuarter': restQuarter,
     'rest8th': rest8th,
     'rest16th': rest16th,
+    'rest32nd': rest32nd,
+    'rest64th': rest64th,
   };
 
   /// Mapeo inverso de codepoint Unicode a nombre de glifo SMuFL.

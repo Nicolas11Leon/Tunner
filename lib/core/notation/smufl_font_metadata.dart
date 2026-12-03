@@ -365,6 +365,22 @@ class SmuflFontMetadata {
         bBoxNE: SmuflPoint(1.164, 3.248026),
         bBoxSW: SmuflPoint(0.0, -0.036),
       ),
+      'flag32ndUp': SmuflGlyphBBox(
+        bBoxNE: SmuflPoint(1.044, 0.596),
+        bBoxSW: SmuflPoint(0.0, -3.248),
+      ),
+      'flag32ndDown': SmuflGlyphBBox(
+        bBoxNE: SmuflPoint(1.092, 3.248),
+        bBoxSW: SmuflPoint(0.0, -0.688),
+      ),
+      'flag64thUp': SmuflGlyphBBox(
+        bBoxNE: SmuflPoint(1.044, 1.388),
+        bBoxSW: SmuflPoint(0.0, -3.248),
+      ),
+      'flag64thDown': SmuflGlyphBBox(
+        bBoxNE: SmuflPoint(1.092, 3.248),
+        bBoxSW: SmuflPoint(0.0, -1.504),
+      ),
       'accidentalFlat': SmuflGlyphBBox(
         bBoxNE: SmuflPoint(0.904, 1.756),
         bBoxSW: SmuflPoint(0.0, -0.7),
@@ -405,6 +421,14 @@ class SmuflFontMetadata {
         bBoxNE: SmuflPoint(1.28, 0.716),
         bBoxSW: SmuflPoint(0.0, -2.0),
       ),
+      'rest32nd': SmuflGlyphBBox(
+        bBoxNE: SmuflPoint(1.452, 1.704),
+        bBoxSW: SmuflPoint(0.0, -2.0),
+      ),
+      'rest64th': SmuflGlyphBBox(
+        bBoxNE: SmuflPoint(1.692, 1.72),
+        bBoxSW: SmuflPoint(0.0, -3.012),
+      ),
     },
     glyphAdvanceWidths: {
       'gClef': 2.684,
@@ -420,6 +444,10 @@ class SmuflFontMetadata {
       'flag8thDown': 1.224,
       'flag16thUp': 1.116,
       'flag16thDown': 1.168,
+      'flag32ndUp': 1.048,
+      'flag32ndDown': 1.096,
+      'flag64thUp': 1.048,
+      'flag64thDown': 1.1,
       'accidentalFlat': 0.904,
       'accidentalNatural': 0.672,
       'accidentalSharp': 0.996,
@@ -430,6 +458,8 @@ class SmuflFontMetadata {
       'restQuarter': 1.08,
       'rest8th': 1.0,
       'rest16th': 1.28,
+      'rest32nd': 1.452,
+      'rest64th': 1.696,
     },
     glyphsWithAnchors: {
       'noteheadWhole': SmuflGlyphAnchors(
@@ -452,6 +482,10 @@ class SmuflFontMetadata {
       'flag8thDown': SmuflGlyphAnchors(stemDownSW: SmuflPoint(0.0, 0.132)),
       'flag16thUp': SmuflGlyphAnchors(stemUpNW: SmuflPoint(0.0, -0.088)),
       'flag16thDown': SmuflGlyphAnchors(stemDownSW: SmuflPoint(0.0, 0.128)),
+      'flag32ndUp': SmuflGlyphAnchors(stemUpNW: SmuflPoint(0.0, 0.376)),
+      'flag32ndDown': SmuflGlyphAnchors(stemDownSW: SmuflPoint(0.0, -0.448)),
+      'flag64thUp': SmuflGlyphAnchors(stemUpNW: SmuflPoint(0.0, 1.172)),
+      'flag64thDown': SmuflGlyphAnchors(stemDownSW: SmuflPoint(0.0, -1.244)),
     },
   );
 }

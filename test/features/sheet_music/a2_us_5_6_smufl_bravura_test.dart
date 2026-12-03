@@ -333,7 +333,7 @@ void main() {
               noteName: '',
               isRest: true,
             ),
-            HierarchicalNote(startTick: 8, durationTicks: 6, noteName: 'En5'),
+            HierarchicalNote(startTick: 8, durationTicks: 6, noteName: 'Fn5'),
             HierarchicalNote(startTick: 14, durationTicks: 2, noteName: 'G5'),
           ],
           history: const {},
