@@ -35,13 +35,26 @@ class DjChannelFxEntity {
   /// Delay wet mix amount in range [0.0, 1.0].
   final double delayDryWet;
 
+  /// Stereo reverb aux send amount in range [0.0, 1.0].
+  final double reverbSend;
+
+  /// Soft-crossfaded bypass states for EQ and bipolar filter.
+  final bool isEqBypassed;
+  final bool isFilterBypassed;
+
   const DjChannelFxEntity({
     this.filterPosition = 0.0,
     this.isDelayActive = false,
     this.delayDivision = DjDelayDivision.quarterBeat,
     this.delayFeedback = 0.40,
     this.delayDryWet = 0.35,
-  }) : assert(filterPosition >= -1.0 && filterPosition <= 1.0, 'Filter position must be in [-1.0, 1.0]');
+    this.reverbSend = 0.0,
+    this.isEqBypassed = false,
+    this.isFilterBypassed = false,
+  }) : assert(
+         filterPosition >= -1.0 && filterPosition <= 1.0,
+         'Filter position must be in [-1.0, 1.0]',
+       );
 
   /// Computes the effective cutoff frequency in Hertz according to the bipolar position.
   ///
@@ -86,6 +99,9 @@ class DjChannelFxEntity {
     DjDelayDivision? delayDivision,
     double? delayFeedback,
     double? delayDryWet,
+    double? reverbSend,
+    bool? isEqBypassed,
+    bool? isFilterBypassed,
   }) {
     return DjChannelFxEntity(
       filterPosition: (filterPosition ?? this.filterPosition).clamp(-1.0, 1.0),
@@ -93,6 +109,9 @@ class DjChannelFxEntity {
       delayDivision: delayDivision ?? this.delayDivision,
       delayFeedback: (delayFeedback ?? this.delayFeedback).clamp(0.0, 0.8),
       delayDryWet: (delayDryWet ?? this.delayDryWet).clamp(0.0, 1.0),
+      reverbSend: (reverbSend ?? this.reverbSend).clamp(0.0, 1.0),
+      isEqBypassed: isEqBypassed ?? this.isEqBypassed,
+      isFilterBypassed: isFilterBypassed ?? this.isFilterBypassed,
     );
   }
 }
