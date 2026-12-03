@@ -2,12 +2,7 @@ import 'mixer_track_entity.dart';
 import 'score_tree.dart';
 
 /// Dificultad pedagógica de la obra musical.
-enum SongDifficulty {
-  beginner,
-  intermediate,
-  advanced,
-  virtuoso,
-}
+enum SongDifficulty { beginner, intermediate, advanced, virtuoso }
 
 /// Género musical para organización y filtrado en la biblioteca.
 enum MusicGenre {
@@ -28,7 +23,8 @@ class SongPackage {
   final SongDifficulty difficulty;
   final int defaultBpm;
   final HierarchicalScore score;
-  final List<AudioTrack> tracks; // Stems de acompañamiento (ej: Piano, Voz, Guitarras, Bajo)
+  final List<AudioTrack>
+  tracks; // Stems de acompañamiento (ej: Piano, Voz, Guitarras, Bajo)
   final Map<String, HierarchicalScore> stemScores;
 
   const SongPackage({
@@ -44,7 +40,9 @@ class SongPackage {
   });
 
   int get totalMeasures => score.totalMeasures;
-  TimeSignature get initialTimeSignature => score.measures.isNotEmpty ? score.measures.first.timeSignature : TimeSignature.commonTime44;
+  TimeSignature get initialTimeSignature => score.measures.isNotEmpty
+      ? score.measures.first.timeSignature
+      : TimeSignature.commonTime44;
 
   SongPackage copyWith({
     String? id,
@@ -101,7 +99,9 @@ class SongPackage {
     });
 
     return SongPackage(
-      id: map['id'] as String? ?? 'pkg_${DateTime.now().millisecondsSinceEpoch}',
+      id:
+          map['id'] as String? ??
+          'pkg_${DateTime.now().millisecondsSinceEpoch}',
       title: map['title'] as String? ?? 'Partitura sin título',
       composer: map['composer'] as String? ?? 'Compositor Tunner',
       genre: MusicGenre.values.firstWhere(
@@ -113,7 +113,9 @@ class SongPackage {
         orElse: () => SongDifficulty.beginner,
       ),
       defaultBpm: (map['defaultBpm'] as num?)?.toInt() ?? 120,
-      score: HierarchicalScore.fromMap(map['score'] as Map<String, dynamic>? ?? {}),
+      score: HierarchicalScore.fromMap(
+        map['score'] as Map<String, dynamic>? ?? {},
+      ),
       tracks: tracksList,
       stemScores: parsedStemScores,
     );
