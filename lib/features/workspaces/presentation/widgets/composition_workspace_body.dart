@@ -1,0 +1,569 @@
+import 'dart:async';
+import 'package:flutter/material.dart';
+import '../../../../core/design_system/studio_design_system.dart';
+import '../../../sheet_music/presentation/real_sheet_music_painter.dart';
+import '../../../metronome/presentation/tap_tempo_modal.dart';
+import '../controllers/composition_workspace_controller.dart';
+import 'composition_canvas_toolbar.dart';
+import 'composition_dorico_bars.dart';
+
+class CompositionWorkspaceBody {
+  final CompositionWorkspaceController ctrl;
+  final CompositionCanvasToolbar toolbar;
+  final CompositionDoricoBars doricoBars;
+
+  CompositionWorkspaceBody(this.ctrl)
+    : toolbar = CompositionCanvasToolbar(ctrl),
+      doricoBars = CompositionDoricoBars(ctrl, CompositionCanvasToolbar(ctrl));
+
+  Widget buildWorkspaceBody(BuildContext context) {
+    final tokens = StudioThemeScope.of(context);
+
+    return ListenableBuilder(
+      listenable: ctrl.viewModel,
+      builder: (context, _) {
+        return Column(
+          children: [
+            // Encabezado de la Obra y Navegación de Compases
+            Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: 16.0,
+                vertical: 4.0,
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Flexible(
+                    child: InkWell(
+                      key: const Key('score_workspace_song_picker_btn'),
+                      onTap: () => toolbar.openSongPickerSheet(context, tokens),
+                      borderRadius: BorderRadius.circular(tokens.radiusMedium),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 6,
+                        ),
+                        decoration: BoxDecoration(
+                          color: tokens.panelBackground,
+                          borderRadius: BorderRadius.circular(
+                            tokens.radiusMedium,
+                          ),
+                          border: Border.all(color: tokens.borderHairline),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            StudioIcon(
+                              StudioIconId.moduleScoreSheet,
+                              size: 15,
+                              color: tokens.accentPrimary,
+                              tintCustomAsset: true,
+                            ),
+                            const SizedBox(width: 8),
+                            Flexible(
+                              child: Text(
+                                ctrl.viewModel.activePackage.title,
+                                style: TextStyle(
+                                  color: tokens.textPrimary,
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                            const SizedBox(width: 4),
+                            Icon(
+                              Icons.keyboard_arrow_down,
+                              size: 16,
+                              color: tokens.textMuted,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  // Navegación de compases integrada
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      IconButton(
+                        icon: StudioIcon(
+                          StudioIconId.transportRewind,
+                          color: tokens.textSecondary,
+                          size: 15,
+                          tintCustomAsset: true,
+                        ),
+                        style: IconButton.styleFrom(
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          padding: const EdgeInsets.all(4),
+                          minimumSize: const Size(24, 24),
+                        ),
+                        onPressed: () => ctrl.viewModel.previousMeasure(),
+                        tooltip: "Compás Anterior",
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 4.0),
+                        child: Text(
+                          "Compás ${ctrl.viewModel.currentMeasureIndex + 1} de ${ctrl.viewModel.totalMeasures}  (${ctrl.viewModel.currentMeasureTimeSignature})",
+                          style: TextStyle(
+                            color: tokens.textPrimary,
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w600,
+                            fontFamily: 'monospace',
+                          ),
+                        ),
+                      ),
+                      IconButton(
+                        icon: StudioIcon(
+                          StudioIconId.transportForward,
+                          color: tokens.textSecondary,
+                          size: 15,
+                          tintCustomAsset: true,
+                        ),
+                        style: IconButton.styleFrom(
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          padding: const EdgeInsets.all(4),
+                          minimumSize: const Size(24, 24),
+                        ),
+                        onPressed: () => ctrl.viewModel.nextMeasure(),
+                        tooltip: "Siguiente Compás",
+                      ),
+                    ],
+                  ),
+                  const SizedBox(width: 10),
+                  // Controles de tempo y reproducción
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      IconButton(
+                        icon: StudioIcon(
+                          ctrl.viewModel.isMetronomePlaying
+                              ? StudioIconId.transportStop
+                              : StudioIconId.transportPlay,
+                          color: ctrl.viewModel.isMetronomePlaying
+                              ? tokens.accentDanger
+                              : tokens.accentPrimary,
+                          size: 20,
+                          tintCustomAsset: true,
+                        ),
+                        onPressed: () {
+                          if (ctrl.viewModel.isMetronomePlaying) {
+                            ctrl.viewModel.stopSong();
+                          } else {
+                            unawaited(ctrl.viewModel.startSongWithCountIn());
+                          }
+                        },
+                        tooltip: ctrl.viewModel.isMetronomePlaying
+                            ? "Detener Partitura"
+                            : "Reproducir Obra",
+                      ),
+                      Text(
+                        "${ctrl.viewModel.bpm}",
+                        style: TextStyle(
+                          color: tokens.textPrimary,
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold,
+                          fontFamily: 'monospace',
+                        ),
+                      ),
+                      const SizedBox(width: 2),
+                      Text(
+                        "BPM",
+                        style: TextStyle(
+                          color: tokens.textMuted,
+                          fontSize: 10,
+                          fontFamily: 'monospace',
+                        ),
+                      ),
+                      const SizedBox(width: 4),
+                      InkWell(
+                        key: const Key('tap_tempo_comp_btn'),
+                        onTap: () =>
+                            TapTempoModal.show(context, ctrl.viewModel),
+                        borderRadius: BorderRadius.circular(tokens.radiusSmall),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 6,
+                            vertical: 3,
+                          ),
+                          decoration: BoxDecoration(
+                            color: tokens.elevatedSurface,
+                            borderRadius: BorderRadius.circular(
+                              tokens.radiusSmall,
+                            ),
+                            border: Border.all(color: tokens.borderHairline),
+                          ),
+                          child: Text(
+                            'TAP',
+                            style: TextStyle(
+                              color: tokens.accentPrimary,
+                              fontSize: 9.5,
+                              fontWeight: FontWeight.w800,
+                              fontFamily: 'monospace',
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+
+            // Popover Rápido estilo Dorico (Shift+T / Shift+M)
+            if (ctrl.isDoricoPopoverOpen)
+              doricoBars.buildDoricoQuickPopoverBar(context, tokens),
+
+            // Selector segmentado de Modos de Flujo Musical estilo Steinberg Dorico 5 (US-UX-07)
+            doricoBars.buildDoricoWorkflowModeSelector(context, tokens),
+
+            // Barra Interactiva de Edición Directa sobre el Lienzo del Pentagrama
+            if (ctrl.workflowTaskMode == ScoreWorkflowTaskMode.all ||
+                ctrl.workflowTaskMode == ScoreWorkflowTaskMode.write)
+              toolbar.buildDirectCanvasEditToolbar(context, tokens),
+
+            // Barra Rápida de Bucle de Práctica A-B por Compases (en modo Practicar)
+            if (ctrl.workflowTaskMode == ScoreWorkflowTaskMode.practice)
+              doricoBars.buildAbMeasureLoopBar(context, tokens),
+
+            // Lienzo del Pentagrama Tipográfico SMuFL (Edición Directa con Clic y Arrastre Vertical)
+            if (ctrl.viewModel.workspaceConfiguration.showSheetMusicCanvas)
+              Expanded(
+                child: Container(
+                  margin: const EdgeInsets.symmetric(
+                    horizontal: 16.0,
+                    vertical: 4.0,
+                  ),
+                  decoration: BoxDecoration(
+                    color: tokens.inputSurface,
+                    borderRadius: BorderRadius.circular(
+                      tokens.borderRadiusLarge,
+                    ),
+                    border: Border.all(color: tokens.borderHairline),
+                  ),
+                  clipBehavior: Clip.antiAlias,
+                  child: LayoutBuilder(
+                    builder: (context, constraints) {
+                      final canvasSize = Size(
+                        constraints.maxWidth,
+                        constraints.maxHeight,
+                      );
+                      final painter = RealSheetMusicPainter(
+                        currentSubTick: ctrl.viewModel.currentSubTick,
+                        notes: ctrl.viewModel.currentMeasureNotes,
+                        history: ctrl.viewModel.measureHistory,
+                        liveNote: ctrl.viewModel.noteName,
+                        liveCents: ctrl.viewModel.cents,
+                        isCountingIn: ctrl.viewModel.isCountingIn,
+                        countInBeat: ctrl.viewModel.countInBeat,
+                        timeSignature:
+                            ctrl.viewModel.currentMeasureTimeSignature,
+                        measureIndex: ctrl.viewModel.currentMeasureIndex,
+                        totalMeasures: ctrl.viewModel.totalMeasures,
+                        palette: ctrl.palette,
+                        clef: ctrl.viewModel.activeInstrument.clef,
+                        selectedNoteIndex:
+                            ctrl.viewModel.selectedScoreNoteIndex,
+                        loopStartMeasure: ctrl.isAbLoopActive
+                            ? (ctrl.loopMeasureA - 1)
+                            : null,
+                        loopEndMeasure: ctrl.isAbLoopActive
+                            ? (ctrl.loopMeasureB - 1)
+                            : null,
+                        ghostHoverTick:
+                            ctrl.editMode == ScoreCanvasEditMode.write
+                            ? ctrl.hoverGhostTick
+                            : null,
+                        ghostHoverNoteName:
+                            ctrl.editMode == ScoreCanvasEditMode.write
+                            ? ctrl.hoverGhostNoteName
+                            : null,
+                        ghostHoverDurationTicks: ctrl.selectedDurationTicks,
+                        ghostHoverIsRest: ctrl.isRestMode,
+                        paintDynamicLayer: false,
+                      );
+
+                      return MouseRegion(
+                        cursor: ctrl.editMode == ScoreCanvasEditMode.erase
+                            ? SystemMouseCursors.precise
+                            : SystemMouseCursors.click,
+                        onHover: (event) {
+                          if (ctrl.editMode != ScoreCanvasEditMode.write) {
+                            if (ctrl.hoverGhostTick != null ||
+                                ctrl.hoverGhostNoteName != null) {
+                              ctrl.updateState(() {
+                                ctrl.hoverGhostTick = null;
+                                ctrl.hoverGhostNoteName = null;
+                              });
+                            }
+                            return;
+                          }
+                          final int nextTick = painter.resolveSubTickAtOffset(
+                            event.localPosition,
+                            canvasSize,
+                          );
+                          final String nextNoteName = painter
+                              .resolveNoteNameAtOffset(
+                                event.localPosition,
+                                canvasSize,
+                                accidental: ctrl.selectedAccidental,
+                              );
+                          if (nextTick != ctrl.hoverGhostTick ||
+                              nextNoteName != ctrl.hoverGhostNoteName) {
+                            ctrl.updateState(() {
+                              ctrl.hoverGhostTick = nextTick;
+                              ctrl.hoverGhostNoteName = nextNoteName;
+                            });
+                          }
+                        },
+                        onExit: (_) {
+                          if (ctrl.hoverGhostTick != null ||
+                              ctrl.hoverGhostNoteName != null) {
+                            ctrl.updateState(() {
+                              ctrl.hoverGhostTick = null;
+                              ctrl.hoverGhostNoteName = null;
+                            });
+                          }
+                        },
+                        child: Stack(
+                          fit: StackFit.expand,
+                          children: [
+                            GestureDetector(
+                              key: const Key(
+                                'score_interactive_canvas_gesture',
+                              ),
+                              onTapDown: (details) => ctrl.handleCanvasTapDown(
+                                details,
+                                painter,
+                                canvasSize,
+                              ),
+                              onSecondaryTapDown: (details) =>
+                                  ctrl.handleCanvasSecondaryTapDown(
+                                    details,
+                                    painter,
+                                    canvasSize,
+                                  ),
+                              onVerticalDragStart: (details) =>
+                                  ctrl.handleCanvasVerticalDragStart(
+                                    details,
+                                    painter,
+                                    canvasSize,
+                                  ),
+                              onVerticalDragUpdate: (details) =>
+                                  ctrl.handleCanvasVerticalDragUpdate(
+                                    details,
+                                    painter,
+                                    canvasSize,
+                                  ),
+                              onVerticalDragEnd:
+                                  ctrl.handleCanvasVerticalDragEnd,
+                              child: RepaintBoundary(
+                                child: CustomPaint(
+                                  painter: painter,
+                                  size: canvasSize,
+                                ),
+                              ),
+                            ),
+                            IgnorePointer(
+                              child: RepaintBoundary(
+                                child: CustomPaint(
+                                  painter: ScoreDynamicOverlayPainter(
+                                    currentSubTick:
+                                        ctrl.viewModel.currentSubTick,
+                                    notes: ctrl.viewModel.currentMeasureNotes,
+                                    history: ctrl.viewModel.measureHistory,
+                                    liveNote: ctrl.viewModel.noteName,
+                                    liveCents: ctrl.viewModel.cents,
+                                    isCountingIn: ctrl.viewModel.isCountingIn,
+                                    countInBeat: ctrl.viewModel.countInBeat,
+                                    timeSignature: ctrl
+                                        .viewModel
+                                        .currentMeasureTimeSignature,
+                                    measureIndex:
+                                        ctrl.viewModel.currentMeasureIndex,
+                                    totalMeasures: ctrl.viewModel.totalMeasures,
+                                    palette: ctrl.palette,
+                                    clef: ctrl.viewModel.activeInstrument.clef,
+                                    selectedNoteIndex:
+                                        ctrl.viewModel.selectedScoreNoteIndex,
+                                    keySignatureFifths: 0,
+                                    enableSemanticNoteColoring: true,
+                                    enableLivePitchTrail: true,
+                                    loopStartMeasure: ctrl.isAbLoopActive
+                                        ? (ctrl.loopMeasureA - 1)
+                                        : null,
+                                    loopEndMeasure: ctrl.isAbLoopActive
+                                        ? (ctrl.loopMeasureB - 1)
+                                        : null,
+                                    ghostHoverTick:
+                                        ctrl.editMode ==
+                                            ScoreCanvasEditMode.write
+                                        ? ctrl.hoverGhostTick
+                                        : null,
+                                    ghostHoverNoteName:
+                                        ctrl.editMode ==
+                                            ScoreCanvasEditMode.write
+                                        ? ctrl.hoverGhostNoteName
+                                        : null,
+                                    ghostHoverDurationTicks:
+                                        ctrl.selectedDurationTicks,
+                                    ghostHoverIsRest: ctrl.isRestMode,
+                                  ),
+                                  size: canvasSize,
+                                ),
+                              ),
+                            ),
+                            if (ctrl.hoverGhostNoteName != null &&
+                                ctrl.hoverGhostTick != null &&
+                                ctrl.editMode == ScoreCanvasEditMode.write)
+                              Positioned(
+                                top: 8,
+                                left: 12,
+                                child: IgnorePointer(
+                                  child: Container(
+                                    key: const Key(
+                                      'score_ghost_note_hover_badge',
+                                    ),
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 8,
+                                      vertical: 4,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: tokens.panelBackground.withValues(
+                                        alpha: 0.92,
+                                      ),
+                                      borderRadius: BorderRadius.circular(
+                                        tokens.radiusSmall,
+                                      ),
+                                      border: Border.all(
+                                        color: tokens.accentPrimary.withValues(
+                                          alpha: 0.65,
+                                        ),
+                                      ),
+                                    ),
+                                    child: Text(
+                                      'Previsualización: ${ctrl.isRestMode ? "Silencio" : ctrl.hoverGhostNoteName} (Pulso ${(ctrl.hoverGhostTick! ~/ 4) + 1})',
+                                      style: TextStyle(
+                                        color: tokens.accentPrimary,
+                                        fontSize: 10.5,
+                                        fontWeight: FontWeight.w700,
+                                        fontFamily: 'monospace',
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
+                      );
+                    },
+                  ),
+                ),
+              ),
+
+            // Barra de Transcripción de Audio en Vivo y Transformador de Archivos a Partitura
+            Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: 16.0,
+                vertical: 3.0,
+              ),
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 6,
+                ),
+                decoration: BoxDecoration(
+                  color: tokens.panelBackground,
+                  borderRadius: BorderRadius.circular(tokens.radiusMedium),
+                  border: Border.all(color: tokens.borderHairline),
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Expanded(
+                      child: Row(
+                        children: [
+                          StudioIcon(
+                            ctrl.viewModel.isLiveTranscriptionActive
+                                ? StudioIconId.audioMicOn
+                                : StudioIconId.audioMicOff,
+                            color: ctrl.viewModel.isLiveTranscriptionActive
+                                ? tokens.accentSuccess
+                                : tokens.textMuted,
+                            size: 16,
+                            tintCustomAsset: true,
+                          ),
+                          const SizedBox(width: 8),
+                          Flexible(
+                            child: Text(
+                              ctrl.viewModel.isLiveTranscriptionActive
+                                  ? "Transcripción en vivo activa • ${ctrl.viewModel.noteName} (${ctrl.viewModel.frequency.toStringAsFixed(1)} Hz)"
+                                  : "Transcripción de Audio en Pentagrama",
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: ctrl.viewModel.isLiveTranscriptionActive
+                                    ? tokens.accentPrimary
+                                    : tokens.textPrimary,
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        ActionChip(
+                          key: const Key('transcribe_audio_file_to_score_btn'),
+                          avatar: StudioIcon(
+                            StudioIconId.fileWavAudio,
+                            size: 14,
+                            color: tokens.accentPrimary,
+                            tintCustomAsset: true,
+                          ),
+                          label: const Text('Transformar Archivo (MP3/WAV)'),
+                          backgroundColor: tokens.inputSurface,
+                          labelStyle: TextStyle(
+                            color: tokens.textPrimary,
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w700,
+                          ),
+                          side: BorderSide(
+                            color: tokens.accentPrimary.withValues(alpha: 0.45),
+                          ),
+                          visualDensity: VisualDensity.compact,
+                          materialTapTargetSize:
+                              MaterialTapTargetSize.shrinkWrap,
+                          onPressed: ctrl.onOpenLibraryModal,
+                        ),
+                        const SizedBox(width: 8),
+                        Switch.adaptive(
+                          value: ctrl.viewModel.isLiveTranscriptionActive,
+                          activeTrackColor: tokens.accentPrimary,
+                          onChanged: (_) =>
+                              ctrl.viewModel.toggleLiveTranscription(),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+
+            // Barra Integrada de 4 Stems y Minus-One (US-UX-01)
+            if (ctrl.viewModel.activePackage.tracks.isNotEmpty &&
+                (ctrl.workflowTaskMode == ScoreWorkflowTaskMode.all ||
+                    ctrl.workflowTaskMode == ScoreWorkflowTaskMode.mixStems ||
+                    ctrl.workflowTaskMode == ScoreWorkflowTaskMode.practice))
+              doricoBars.buildInlineStemsAndMinusOneBar(context, tokens),
+
+            toolbar.buildCompositionExportBar(context, tokens),
+          ],
+        );
+      },
+    );
+  }
+}

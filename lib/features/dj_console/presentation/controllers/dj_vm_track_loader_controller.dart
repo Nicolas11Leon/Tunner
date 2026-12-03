@@ -1,0 +1,262 @@
+import 'dart:async';
+import 'dart:isolate';
+import 'package:flutter/foundation.dart';
+import '../../../../core/audio/domain/canonical_wav_codec.dart';
+import '../../../instrument/domain/procedural_instrument_synthesizer.dart';
+import '../../../song_library/domain/song_decomposer_service.dart';
+import '../../domain/dj_transition_sfx_synthesizer.dart';
+import '../../domain/bpm_beat_tracker_engine.dart';
+import '../../domain/dj_harmonic_camelot_engine.dart';
+import 'dj_vm_context.dart';
+
+class DjVmTrackLoaderController {
+  final DjVmContext ctx;
+
+  const DjVmTrackLoaderController(this.ctx);
+
+  double loadTrackWithBeatTracking(
+    String deckId, {
+    required String title,
+    required String artist,
+    required Float32List audioSamples,
+    int sampleRate = 44100,
+  }) {
+    ctx.isExplicitDemoMode = false;
+    final estimatedBpm = BpmBeatTrackerEngine.estimateBpm(
+      samples: audioSamples,
+      sampleRate: sampleRate,
+    );
+    final estimatedKey = DjHarmonicCamelotEngine.estimateCamelotKeyFromSamples(
+      audioSamples,
+      sampleRate: sampleRate,
+    );
+    final spectralSummary =
+        DjTransitionSfxSynthesizer.computeSpectralWaveformSummary(
+          audioSamples,
+          sampleRate: sampleRate,
+        );
+    if (deckId == 'A') {
+      ctx.deckSamplesA = audioSamples;
+      ctx.waveformA = spectralSummary;
+    } else {
+      ctx.deckSamplesB = audioSamples;
+      ctx.waveformB = spectralSummary;
+    }
+    final durationMs = ((audioSamples.length / sampleRate) * 1000.0).round();
+    ctx.orchestrator.loadTrack(
+      deckId,
+      title: title,
+      artist: artist,
+      bpm: estimatedBpm,
+      durationMs: durationMs,
+      camelotKey: estimatedKey.code,
+    );
+    final wavBytes = ProceduralInstrumentSynthesizer.floatBufferToWavBytes(
+      audioSamples,
+      sampleRate: sampleRate,
+    );
+    unawaited(
+      ctx.deckAudioPlayer.loadDeckTrack(
+        deckId,
+        wavBytes: wavBytes,
+        title: title,
+        bpm: estimatedBpm,
+      ),
+    );
+    ctx.syncAudioVolumes();
+    if (!ctx.isDisposed) ctx.notifyListeners();
+    return estimatedBpm;
+  }
+
+  /// Versión asíncrona de [loadTrackWithBeatTracking] que ejecuta estimación de BPM,
+  /// detección armónica Camelot, resumen espectral y codificación WAV en un Isolate secundario.
+  Future<double> loadTrackWithBeatTrackingAsync(
+    String deckId, {
+    required String title,
+    required String artist,
+    required Float32List audioSamples,
+    int sampleRate = 44100,
+  }) async {
+    ctx.isExplicitDemoMode = false;
+    final analysis = await Isolate.run(() {
+      final estimatedBpm = BpmBeatTrackerEngine.estimateBpm(
+        samples: audioSamples,
+        sampleRate: sampleRate,
+      );
+      final estimatedKey =
+          DjHarmonicCamelotEngine.estimateCamelotKeyFromSamples(
+            audioSamples,
+            sampleRate: sampleRate,
+          );
+      final spectralSummary =
+          DjTransitionSfxSynthesizer.computeSpectralWaveformSummary(
+            audioSamples,
+            sampleRate: sampleRate,
+          );
+      final wavBytes = ProceduralInstrumentSynthesizer.floatBufferToWavBytes(
+        audioSamples,
+        sampleRate: sampleRate,
+      );
+      return (
+        bpm: estimatedBpm,
+        camelotCode: estimatedKey.code,
+        spectralSummary: spectralSummary,
+        wavBytes: wavBytes,
+      );
+    });
+
+    if (ctx.isDisposed) return analysis.bpm;
+
+    if (deckId == 'A') {
+      ctx.deckSamplesA = audioSamples;
+      ctx.waveformA = analysis.spectralSummary;
+    } else {
+      ctx.deckSamplesB = audioSamples;
+      ctx.waveformB = analysis.spectralSummary;
+    }
+    final durationMs = ((audioSamples.length / sampleRate) * 1000.0).round();
+    ctx.orchestrator.loadTrack(
+      deckId,
+      title: title,
+      artist: artist,
+      bpm: analysis.bpm,
+      durationMs: durationMs,
+      camelotKey: analysis.camelotCode,
+    );
+    await ctx.deckAudioPlayer.loadDeckTrack(
+      deckId,
+      wavBytes: analysis.wavBytes,
+      title: title,
+      bpm: analysis.bpm,
+    );
+    ctx.syncAudioVolumes();
+    ctx.notifyListeners();
+    return analysis.bpm;
+  }
+
+  /// Carga una canción curada de la biblioteca oficial en la pletina especificada,
+  /// sintetizando su partitura polifónica y extrayendo su cuadrícula de compás rítmico.
+  void loadCuratedSong(String deckId, String songQuery) {
+    final query = songQuery.toLowerCase();
+    final curated = SongDecomposerService.getCuratedLibrary();
+    final song = curated.firstWhere(
+      (s) =>
+          s.id.toLowerCase().contains(query) ||
+          s.title.toLowerCase().contains(query),
+      orElse: () => curated.first,
+    );
+    final samples = ctx.audioProcessor.synthesizeSongPackageTrack(
+      song,
+      deckId: deckId,
+      durationMs: 16000,
+    );
+    loadTrackWithBeatTracking(
+      deckId,
+      title: song.title,
+      artist: song.composer,
+      audioSamples: samples,
+    );
+  }
+
+  /// Carga una pista de preset o canción por nombre o identificador textual.
+  void loadPresetTrack(String deckId, String trackName) {
+    loadCuratedSong(deckId, trackName);
+  }
+
+  /// Carga directa de pista con metadatos de canal (Score, WAV, Mic) y síntesis espectral reactiva.
+  void loadTrackSimple(
+    String deckId, {
+    required String title,
+    required double bpm,
+    String camelotKey = '8B',
+    String artist = 'Estudio',
+    bool reloadAudioPlayer = true,
+  }) {
+    ctx.isExplicitDemoMode = false;
+    ctx.orchestrator.loadTrack(
+      deckId,
+      title: title,
+      artist: artist,
+      bpm: bpm,
+      durationMs: 180000,
+      camelotKey: camelotKey,
+    );
+    if (deckId == 'A') {
+      ctx.waveformA = DjTransitionSfxSynthesizer.generateSyntheticTrackWaveform(
+        bpm: bpm,
+      );
+    } else {
+      ctx.waveformB = DjTransitionSfxSynthesizer.generateSyntheticTrackWaveform(
+        bpm: bpm,
+      );
+    }
+    if (reloadAudioPlayer) {
+      unawaited(
+        ctx.deckAudioPlayer.loadDeckTrack(deckId, title: title, bpm: bpm),
+      );
+    }
+    ctx.syncAudioVolumes();
+    if (!ctx.isDisposed) ctx.notifyListeners();
+  }
+
+  /// Carga explícita de archivo local o buffer WAV en el motor de audio y orquestador.
+  Future<void> loadDeckTrack({
+    required String deckId,
+    String? filePath,
+    Uint8List? wavBytes,
+    String? title,
+    String? artist,
+    double? bpm,
+  }) async {
+    ctx.isExplicitDemoMode = false;
+    final finalTitle =
+        title ??
+        (filePath != null ? filePath.split('/').last : 'Track $deckId');
+
+    Uint8List? bytes = wavBytes;
+    if (bytes == null && filePath != null) {
+      try {
+        bytes = await ctx.fileSystemRepository.readFile(filePath);
+      } catch (_) {}
+    }
+
+    if (bytes != null && bytes.isNotEmpty) {
+      final pcm = CanonicalWavCodec.decodeMonoFloat32OrEmpty(bytes);
+      if (pcm.isNotEmpty) {
+        if (pcm.length >= 16384) {
+          await loadTrackWithBeatTrackingAsync(
+            deckId,
+            title: finalTitle,
+            artist: artist ?? 'Archivo Local',
+            audioSamples: pcm,
+          );
+        } else {
+          loadTrackWithBeatTracking(
+            deckId,
+            title: finalTitle,
+            artist: artist ?? 'Archivo Local',
+            audioSamples: pcm,
+          );
+        }
+        return;
+      }
+    }
+
+    final finalBpm = bpm ?? 124.0;
+    await ctx.deckAudioPlayer.loadDeckTrack(
+      deckId,
+      filePath: filePath,
+      wavBytes: wavBytes,
+      title: finalTitle,
+      bpm: finalBpm,
+    );
+    loadTrackSimple(
+      deckId,
+      title: finalTitle,
+      bpm: finalBpm,
+      artist: artist ?? 'Estudio',
+      reloadAudioPlayer: false,
+    );
+    ctx.syncAudioVolumes();
+  }
+}
