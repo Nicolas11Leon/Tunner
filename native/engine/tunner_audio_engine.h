@@ -26,6 +26,8 @@ extern "C" {
 #define TUNNER_ENGINE_PCM_RING_FRAMES 8192
 #define TUNNER_ENGINE_MASTER_RING_FRAMES 65536
 #define TUNNER_ENGINE_LIMITER_MAX_LOOKAHEAD 512
+#define TUNNER_ENGINE_MAX_POLY_VOICES 32
+#define TUNNER_ENGINE_MAX_CLIP_SLOTS 32
 
 /**
  * Constantes DSP documentadas (AGENTS.md 5.3):
@@ -50,8 +52,19 @@ typedef enum TunnerSourceType {
     TUNNER_SOURCE_CALLBACK = 4,
     TUNNER_SOURCE_METRONOME = 5,
     TUNNER_SOURCE_SEQUENCER = 6,
-    TUNNER_SOURCE_DECK_BUFFER = 7
+    TUNNER_SOURCE_DECK_BUFFER = 7,
+    TUNNER_SOURCE_SYNTH_POLY = 8,
+    TUNNER_SOURCE_PCM_CLIPS = 9,
+    TUNNER_SOURCE_DRONE_CLIP = 10,
+    TUNNER_SOURCE_TIMELINE_CLIP = 11
 } TunnerSourceType;
+
+typedef enum TunnerClipCategory {
+    TUNNER_CLIP_CAT_SFX_NOTE = 0,
+    TUNNER_CLIP_CAT_DRONE = 1,
+    TUNNER_CLIP_CAT_TIMELINE = 2,
+    TUNNER_CLIP_CAT_CHANNEL = 3
+} TunnerClipCategory;
 
 typedef enum TunnerEngineCommandType {
     TUNNER_CMD_NOP = 0,
@@ -76,7 +89,9 @@ typedef enum TunnerEngineCommandType {
     TUNNER_CMD_SET_TRACK_TIME_PITCH = 19,
     TUNNER_CMD_SET_TRACK_LOOP = 20,
     TUNNER_CMD_SET_BUS_REVERB = 21,
-    TUNNER_CMD_SET_BUS_REVERB_MIX = 22
+    TUNNER_CMD_SET_BUS_REVERB_MIX = 22,
+    TUNNER_CMD_TRIGGER_NOTE = 23,
+    TUNNER_CMD_STOP_POLY_NOTES = 24
 } TunnerEngineCommandType;
 
 /**
@@ -300,7 +315,8 @@ TUNNER_ENGINE_EXPORT TunnerSequencer* tunner_engine_get_sequencer(
 );
 
 /**
- * Configura el tipo de fuente de una pista (incluyendo TUNNER_SOURCE_METRONOME y TUNNER_SOURCE_SEQUENCER).
+ * Configura el tipo de fuente de una pista (incluyendo metrónomo, secuenciador,
+ * sintetizador polifonico y clips PCM en RAM).
  */
 TUNNER_ENGINE_EXPORT int32_t tunner_engine_set_track_source_type(
     TunnerAudioEngine* engine,
@@ -338,6 +354,92 @@ TUNNER_ENGINE_EXPORT int32_t tunner_engine_seek_track(
     uint32_t frame_pos
 );
 
+/**
+ * Dispara una nota armonica polifonica de duracion y frecuencia arbitraria sobre
+ * el banco interno de 32 voces (TUNNER_SOURCE_SYNTH_POLY), sin asignaciones en RT.
+ */
+TUNNER_ENGINE_EXPORT int32_t tunner_engine_trigger_note(
+    TunnerAudioEngine* engine,
+    float frequency_hz,
+    uint32_t duration_ms,
+    float gain
+);
+
+/**
+ * Detiene con liberacion suave todas las voces polifonicas activas de TUNNER_SOURCE_SYNTH_POLY.
+ */
+TUNNER_ENGINE_EXPORT int32_t tunner_engine_stop_poly_notes(
+    TunnerAudioEngine* engine
+);
+
+/**
+ * Carga y reproduce un buffer PCM en RAM en un slot libre del pool de clips,
+ * sin archivos temporales y con remuestreo lineal hacia sample_rate del motor.
+ * Retorna el indice de slot [0..31] en exito o codigo negativo en error.
+ */
+TUNNER_ENGINE_EXPORT int32_t tunner_engine_play_pcm_clip(
+    TunnerAudioEngine* engine,
+    uint32_t track_index,
+    uint32_t category,
+    const float* left,
+    const float* right,
+    uint32_t frame_count,
+    uint32_t source_sample_rate,
+    uint32_t loop,
+    float gain,
+    float playback_rate
+);
+
+TUNNER_ENGINE_EXPORT int32_t tunner_engine_stop_clip_slot(
+    TunnerAudioEngine* engine,
+    uint32_t slot_id
+);
+
+TUNNER_ENGINE_EXPORT int32_t tunner_engine_stop_clips_by_category(
+    TunnerAudioEngine* engine,
+    uint32_t category
+);
+
+TUNNER_ENGINE_EXPORT int32_t tunner_engine_stop_all_clips(
+    TunnerAudioEngine* engine
+);
+
+TUNNER_ENGINE_EXPORT int32_t tunner_engine_pause_clip_slot(
+    TunnerAudioEngine* engine,
+    uint32_t slot_id,
+    uint32_t paused
+);
+
+TUNNER_ENGINE_EXPORT int32_t tunner_engine_set_clip_gain(
+    TunnerAudioEngine* engine,
+    uint32_t slot_id,
+    float gain
+);
+
+TUNNER_ENGINE_EXPORT int32_t tunner_engine_set_clip_playback_rate(
+    TunnerAudioEngine* engine,
+    uint32_t slot_id,
+    float rate
+);
+
+TUNNER_ENGINE_EXPORT int32_t tunner_engine_seek_clip_slot(
+    TunnerAudioEngine* engine,
+    uint32_t slot_id,
+    uint32_t frame_pos
+);
+
+TUNNER_ENGINE_EXPORT int32_t tunner_engine_is_clip_slot_active(
+    const TunnerAudioEngine* engine,
+    uint32_t slot_id
+);
+
+TUNNER_ENGINE_EXPORT int32_t tunner_engine_get_active_clip_count(
+    const TunnerAudioEngine* engine
+);
+
+TUNNER_ENGINE_EXPORT int32_t tunner_engine_get_active_synth_voice_count(
+    const TunnerAudioEngine* engine
+);
 #ifdef __cplusplus
 }
 #endif

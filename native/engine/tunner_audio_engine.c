@@ -128,6 +128,48 @@ typedef struct TunnerCommandQueue {
     TunnerEngineCommand slots[TUNNER_ENGINE_CMD_QUEUE_CAPACITY];
 } TunnerCommandQueue;
 
+typedef struct TunnerPolyNoteVoice {
+    uint8_t active;
+    uint8_t stage; /* 0=idle, 1=attack, 2=decay, 3=sustain, 4=release */
+    uint32_t remaining_sustain_samples;
+    uint64_t age_samples;
+    double phase;
+    double phase_inc;
+    float env;
+    float attack_step;
+    float decay_step;
+    float sustain_level;
+    float release_step;
+    float gain;
+} TunnerPolyNoteVoice;
+
+typedef enum TunnerClipState {
+    TUNNER_CLIP_FREE = 0,
+    TUNNER_CLIP_READY = 1,
+    TUNNER_CLIP_PLAYING = 2,
+    TUNNER_CLIP_STOPPING = 3,
+    TUNNER_CLIP_FINISHED = 4
+} TunnerClipState;
+
+typedef struct TunnerPcmClipSlot {
+    atomic_uint_least32_t state;
+    atomic_uint_least32_t paused;
+    atomic_uint_least32_t seek_pending;
+    atomic_uint_least32_t seek_frame;
+    atomic_uint_least32_t gain_bits;
+    atomic_uint_least32_t rate_bits;
+    uint32_t track_index;
+    uint32_t category;
+    uint32_t loop;
+    uint32_t frame_count;
+    uint32_t source_sample_rate;
+    double playhead_pos;
+    float fade_env;
+    float fade_step;
+    float* left;
+    float* right;
+} TunnerPcmClipSlot;
+
 struct TunnerAudioEngine {
     uint32_t sample_rate;
     uint32_t block_size;
@@ -142,6 +184,8 @@ struct TunnerAudioEngine {
     TunnerPcmRing capture_ring;
     atomic_int master_capture_enabled;
     TunnerMasterPcmRing master_capture_ring;
+    TunnerPolyNoteVoice poly_voices[TUNNER_ENGINE_MAX_POLY_VOICES];
+    TunnerPcmClipSlot clip_slots[TUNNER_ENGINE_MAX_CLIP_SLOTS];
 
     uint32_t master_mute;
     TunnerRamp master_gain_ramp;
@@ -168,6 +212,296 @@ static inline float _tunner_clamp_f(float v, float lo, float hi) {
     if (v < lo) return lo;
     if (v > hi) return hi;
     return v;
+}
+
+static inline uint32_t _tunner_float_to_bits(float v) {
+    uint32_t bits = 0u;
+    memcpy(&bits, &v, sizeof(uint32_t));
+    return bits;
+}
+
+static inline float _tunner_bits_to_float(uint32_t bits) {
+    float v = 0.0f;
+    memcpy(&v, &bits, sizeof(float));
+    return v;
+}
+
+static void _tunner_poly_trigger_note(
+    TunnerAudioEngine* engine,
+    float frequency_hz,
+    uint32_t duration_ms,
+    float gain
+) {
+    if (!isfinite(frequency_hz) || frequency_hz <= 20.0f || frequency_hz >= 20000.0f) {
+        return;
+    }
+    float safe_gain = _tunner_clamp_f(gain, 0.0f, 1.0f);
+    if (safe_gain <= 0.001f) {
+        return;
+    }
+
+    int slot_idx = -1;
+    for (uint32_t v = 0u; v < TUNNER_ENGINE_MAX_POLY_VOICES; v++) {
+        if (!engine->poly_voices[v].active) {
+            slot_idx = (int)v;
+            break;
+        }
+    }
+    if (slot_idx < 0) {
+        /* Robo de voz: preferir voces en release o menor amplitud */
+        float min_env = 1e9f;
+        uint64_t max_age = 0ull;
+        for (uint32_t v = 0u; v < TUNNER_ENGINE_MAX_POLY_VOICES; v++) {
+            TunnerPolyNoteVoice* pv = &engine->poly_voices[v];
+            if (pv->stage == 4u && pv->env < min_env) {
+                min_env = pv->env;
+                slot_idx = (int)v;
+            }
+        }
+        if (slot_idx < 0) {
+            slot_idx = 0;
+            for (uint32_t v = 0u; v < TUNNER_ENGINE_MAX_POLY_VOICES; v++) {
+                if (engine->poly_voices[v].age_samples >= max_age) {
+                    max_age = engine->poly_voices[v].age_samples;
+                    slot_idx = (int)v;
+                }
+            }
+        }
+    }
+
+    uint32_t sr = (engine->sample_rate > 0u) ? engine->sample_rate : 48000u;
+    uint32_t safe_dur_ms = (duration_ms < 20u) ? 20u : duration_ms;
+    double dur_sec = (double)safe_dur_ms * 0.001;
+    double atk_sec = (dur_sec * 0.15 < 0.015) ? (dur_sec * 0.15) : 0.015;
+    double dec_sec = (dur_sec * 0.20 < 0.035) ? (dur_sec * 0.20) : 0.035;
+    double rel_sec = (dur_sec * 0.20 < 0.025) ? (dur_sec * 0.20) : 0.025;
+    if (atk_sec < 0.002) atk_sec = 0.002;
+    if (rel_sec < 0.002) rel_sec = 0.002;
+
+    uint32_t atk_samples = (uint32_t)lround(atk_sec * (double)sr);
+    uint32_t dec_samples = (uint32_t)lround(dec_sec * (double)sr);
+    uint32_t rel_samples = (uint32_t)lround(rel_sec * (double)sr);
+    uint32_t total_samples = (uint32_t)lround(dur_sec * (double)sr);
+    if (atk_samples < 1u) atk_samples = 1u;
+    if (dec_samples < 1u) dec_samples = 1u;
+    if (rel_samples < 1u) rel_samples = 1u;
+
+    uint32_t hold_samples = 0u;
+    if (total_samples > atk_samples + dec_samples + rel_samples) {
+        hold_samples = total_samples - atk_samples - dec_samples - rel_samples;
+    }
+
+    TunnerPolyNoteVoice* pv = &engine->poly_voices[slot_idx];
+    pv->active = 1u;
+    pv->stage = 1u;
+    pv->remaining_sustain_samples = hold_samples;
+    pv->age_samples = 0ull;
+    pv->phase = 0.0;
+    pv->phase_inc = ((double)TUNNER_TWO_PI_F * (double)frequency_hz) / (double)sr;
+    pv->env = 0.0f;
+    pv->sustain_level = 0.85f;
+    pv->attack_step = 1.0f / (float)atk_samples;
+    pv->decay_step = (1.0f - pv->sustain_level) / (float)dec_samples;
+    pv->release_step = pv->sustain_level / (float)rel_samples;
+    pv->gain = safe_gain * 0.35f;
+}
+
+static void _tunner_poly_stop_all(TunnerAudioEngine* engine) {
+    uint32_t sr = (engine->sample_rate > 0u) ? engine->sample_rate : 48000u;
+    float panic_samples = 0.002f * (float)sr;
+    if (panic_samples < 1.0f) panic_samples = 1.0f;
+    for (uint32_t v = 0u; v < TUNNER_ENGINE_MAX_POLY_VOICES; v++) {
+        TunnerPolyNoteVoice* pv = &engine->poly_voices[v];
+        if (pv->active) {
+            pv->stage = 4u;
+            pv->release_step = (pv->env > 0.0f) ? (pv->env / panic_samples) : 1.0f;
+        }
+    }
+}
+
+static void _tunner_pull_poly_synth(
+    TunnerAudioEngine* engine,
+    float* out_l,
+    float* out_r,
+    uint32_t frames
+) {
+    memset(out_l, 0, frames * sizeof(float));
+    memset(out_r, 0, frames * sizeof(float));
+
+    for (uint32_t v = 0u; v < TUNNER_ENGINE_MAX_POLY_VOICES; v++) {
+        TunnerPolyNoteVoice* pv = &engine->poly_voices[v];
+        if (!pv->active) continue;
+
+        for (uint32_t i = 0u; i < frames; i++) {
+            if (!pv->active) break;
+
+            switch (pv->stage) {
+                case 1u:
+                    pv->env += pv->attack_step;
+                    if (pv->env >= 1.0f) {
+                        pv->env = 1.0f;
+                        pv->stage = 2u;
+                    }
+                    break;
+                case 2u:
+                    pv->env -= pv->decay_step;
+                    if (pv->env <= pv->sustain_level) {
+                        pv->env = pv->sustain_level;
+                        pv->stage = (pv->remaining_sustain_samples > 0u) ? 3u : 4u;
+                    }
+                    break;
+                case 3u:
+                    if (pv->remaining_sustain_samples > 0u) {
+                        pv->remaining_sustain_samples--;
+                    } else {
+                        pv->stage = 4u;
+                    }
+                    break;
+                case 4u:
+                default:
+                    pv->env -= pv->release_step;
+                    if (pv->env <= 0.0f) {
+                        pv->env = 0.0f;
+                        pv->active = 0u;
+                        pv->stage = 0u;
+                        continue;
+                    }
+                    break;
+            }
+
+            /* Sintesis armonica aditiva coincidente con PcmWavSynthesizer */
+            double ph = pv->phase;
+            float sig = (float)(0.72 * sin(ph) + 0.20 * sin(2.0 * ph) + 0.08 * sin(3.0 * ph));
+            float sample = sig * pv->env * pv->gain;
+            out_l[i] += sample;
+            out_r[i] += sample;
+
+            ph += pv->phase_inc;
+            if (ph >= (double)TUNNER_TWO_PI_F) {
+                ph -= (double)TUNNER_TWO_PI_F;
+            }
+            pv->phase = ph;
+            pv->age_samples++;
+        }
+    }
+}
+
+static void _tunner_pull_pcm_clips(
+    TunnerAudioEngine* engine,
+    uint32_t track_index,
+    float* out_l,
+    float* out_r,
+    uint32_t frames
+) {
+    memset(out_l, 0, frames * sizeof(float));
+    memset(out_r, 0, frames * sizeof(float));
+
+    uint32_t sr = (engine->sample_rate > 0u) ? engine->sample_rate : 48000u;
+
+    for (uint32_t s = 0u; s < TUNNER_ENGINE_MAX_CLIP_SLOTS; s++) {
+        TunnerPcmClipSlot* slot = &engine->clip_slots[s];
+        uint32_t st = atomic_load_explicit(&slot->state, memory_order_acquire);
+        if (st == TUNNER_CLIP_FREE || st == TUNNER_CLIP_FINISHED) {
+            continue;
+        }
+        if (slot->track_index != track_index) {
+            continue;
+        }
+        if (st == TUNNER_CLIP_READY) {
+            uint32_t expected = TUNNER_CLIP_READY;
+            if (atomic_compare_exchange_strong_explicit(
+                    &slot->state,
+                    &expected,
+                    TUNNER_CLIP_PLAYING,
+                    memory_order_acq_rel,
+                    memory_order_acquire)) {
+                st = TUNNER_CLIP_PLAYING;
+            } else {
+                st = expected;
+            }
+        }
+        if (st == TUNNER_CLIP_FREE || st == TUNNER_CLIP_FINISHED) {
+            continue;
+        }
+        if (slot->left == NULL || slot->frame_count == 0u) {
+            atomic_store_explicit(&slot->state, TUNNER_CLIP_FINISHED, memory_order_release);
+            continue;
+        }
+
+        if (atomic_exchange_explicit(&slot->seek_pending, 0u, memory_order_acq_rel) != 0u) {
+            uint32_t target = atomic_load_explicit(&slot->seek_frame, memory_order_acquire);
+            if (target >= slot->frame_count) {
+                target = slot->frame_count - 1u;
+            }
+            slot->playhead_pos = (double)target;
+        }
+
+        if (atomic_load_explicit(&slot->paused, memory_order_acquire) != 0u) {
+            if (st == TUNNER_CLIP_STOPPING) {
+                atomic_store_explicit(&slot->state, TUNNER_CLIP_FINISHED, memory_order_release);
+            }
+            continue;
+        }
+
+        float gain = _tunner_clamp_f(
+            _tunner_bits_to_float(atomic_load_explicit(&slot->gain_bits, memory_order_relaxed)),
+            0.0f,
+            2.0f
+        );
+        float rate = _tunner_clamp_f(
+            _tunner_bits_to_float(atomic_load_explicit(&slot->rate_bits, memory_order_relaxed)),
+            0.25f,
+            4.0f
+        );
+        double src_sr = (slot->source_sample_rate > 0u) ? (double)slot->source_sample_rate : (double)sr;
+        double step = (src_sr / (double)sr) * (double)rate;
+        uint32_t n = slot->frame_count;
+        const float* buf_l = slot->left;
+        const float* buf_r = (slot->right != NULL) ? slot->right : slot->left;
+
+        for (uint32_t i = 0u; i < frames; i++) {
+            if (st == TUNNER_CLIP_STOPPING) {
+                slot->fade_env -= slot->fade_step;
+                if (slot->fade_env <= 0.0f) {
+                    slot->fade_env = 0.0f;
+                    atomic_store_explicit(&slot->state, TUNNER_CLIP_FINISHED, memory_order_release);
+                    st = TUNNER_CLIP_FINISHED;
+                    break;
+                }
+            } else if (slot->fade_env < 1.0f) {
+                slot->fade_env += slot->fade_step;
+                if (slot->fade_env > 1.0f) {
+                    slot->fade_env = 1.0f;
+                }
+            }
+
+            if (slot->playhead_pos >= (double)n) {
+                if (slot->loop) {
+                    slot->playhead_pos = fmod(slot->playhead_pos, (double)n);
+                } else {
+                    atomic_store_explicit(&slot->state, TUNNER_CLIP_FINISHED, memory_order_release);
+                    st = TUNNER_CLIP_FINISHED;
+                    break;
+                }
+            }
+
+            uint32_t idx0 = (uint32_t)slot->playhead_pos;
+            double frac = slot->playhead_pos - (double)idx0;
+            uint32_t idx1 = idx0 + 1u;
+            if (idx1 >= n) {
+                idx1 = slot->loop ? 0u : (n - 1u);
+            }
+
+            float sl = (float)((1.0 - frac) * (double)buf_l[idx0] + frac * (double)buf_l[idx1]);
+            float sr_s = (float)((1.0 - frac) * (double)buf_r[idx0] + frac * (double)buf_r[idx1]);
+            float env_g = gain * slot->fade_env;
+
+            out_l[i] += sl * env_g;
+            out_r[i] += sr_s * env_g;
+
+            slot->playhead_pos += step;
+        }
+    }
 }
 
 static inline float _tunner_db_to_linear(float db) {
@@ -561,6 +895,17 @@ static void _tunner_apply_command(
                 );
             }
             break;
+        case TUNNER_CMD_TRIGGER_NOTE:
+            _tunner_poly_trigger_note(
+                engine,
+                cmd->value_f1,
+                cmd->target_id,
+                cmd->value_f2
+            );
+            break;
+        case TUNNER_CMD_STOP_POLY_NOTES:
+            _tunner_poly_stop_all(engine);
+            break;
         case TUNNER_CMD_NOP:
         default:
             break;
@@ -702,6 +1047,17 @@ static void _tunner_pull_track_source(
                 memset(out_l, 0, frames * sizeof(float));
                 memset(out_r, 0, frames * sizeof(float));
             }
+            break;
+        }
+        case TUNNER_SOURCE_SYNTH_POLY: {
+            _tunner_pull_poly_synth(engine, out_l, out_r, frames);
+            break;
+        }
+        case TUNNER_SOURCE_PCM_CLIPS:
+        case TUNNER_SOURCE_DRONE_CLIP:
+        case TUNNER_SOURCE_TIMELINE_CLIP: {
+            uint32_t track_idx = (uint32_t)(track - engine->tracks);
+            _tunner_pull_pcm_clips(engine, track_idx, out_l, out_r, frames);
             break;
         }
         case TUNNER_SOURCE_NONE:
@@ -1183,6 +1539,16 @@ TUNNER_ENGINE_EXPORT TunnerAudioEngine* tunner_engine_create(
     engine->meters.master_peak_db_l = -120.0f;
     engine->meters.master_peak_db_r = -120.0f;
 
+    for (uint32_t s = 0u; s < TUNNER_ENGINE_MAX_CLIP_SLOTS; s++) {
+        TunnerPcmClipSlot* slot = &engine->clip_slots[s];
+        atomic_init(&slot->state, TUNNER_CLIP_FREE);
+        atomic_init(&slot->paused, 0u);
+        atomic_init(&slot->seek_pending, 0u);
+        atomic_init(&slot->seek_frame, 0u);
+        atomic_init(&slot->gain_bits, _tunner_float_to_bits(1.0f));
+        atomic_init(&slot->rate_bits, _tunner_float_to_bits(1.0f));
+    }
+
     return engine;
 }
 
@@ -1201,6 +1567,17 @@ TUNNER_ENGINE_EXPORT void tunner_engine_destroy(TunnerAudioEngine* engine) {
     }
     for (uint32_t b = 0u; b < TUNNER_ENGINE_MAX_BUSES; b++) {
         tunner_freeverb_destroy(engine->buses[b].reverb);
+    }
+    for (uint32_t s = 0u; s < TUNNER_ENGINE_MAX_CLIP_SLOTS; s++) {
+        TunnerPcmClipSlot* slot = &engine->clip_slots[s];
+        if (slot->left != NULL) {
+            free(slot->left);
+            slot->left = NULL;
+        }
+        if (slot->right != NULL) {
+            free(slot->right);
+            slot->right = NULL;
+        }
     }
     free(engine);
 }
@@ -1466,6 +1843,213 @@ TUNNER_ENGINE_EXPORT int32_t tunner_engine_set_master_capture_enabled(
     return 0;
 }
 
+static void _tunner_reclaim_finished_clips(TunnerAudioEngine* engine) {
+    for (uint32_t s = 0u; s < TUNNER_ENGINE_MAX_CLIP_SLOTS; s++) {
+        TunnerPcmClipSlot* slot = &engine->clip_slots[s];
+        uint32_t st = atomic_load_explicit(&slot->state, memory_order_acquire);
+        if (st == TUNNER_CLIP_FINISHED) {
+            if (slot->left != NULL) {
+                free(slot->left);
+                slot->left = NULL;
+            }
+            if (slot->right != NULL) {
+                free(slot->right);
+                slot->right = NULL;
+            }
+            slot->frame_count = 0u;
+            slot->playhead_pos = 0.0;
+            atomic_store_explicit(&slot->paused, 0u, memory_order_relaxed);
+            atomic_store_explicit(&slot->seek_pending, 0u, memory_order_relaxed);
+            atomic_store_explicit(&slot->state, TUNNER_CLIP_FREE, memory_order_release);
+        }
+    }
+}
+
+static void _tunner_request_stop_slot(TunnerPcmClipSlot* slot) {
+    uint32_t cur = atomic_load_explicit(&slot->state, memory_order_acquire);
+    while (cur == TUNNER_CLIP_READY || cur == TUNNER_CLIP_PLAYING) {
+        if (atomic_compare_exchange_weak_explicit(
+                &slot->state,
+                &cur,
+                TUNNER_CLIP_STOPPING,
+                memory_order_acq_rel,
+                memory_order_acquire)) {
+            break;
+        }
+    }
+}
+
+TUNNER_ENGINE_EXPORT int32_t tunner_engine_trigger_note(
+    TunnerAudioEngine* engine,
+    float frequency_hz,
+    uint32_t duration_ms,
+    float gain
+) {
+    if (engine == NULL) {
+        return -1;
+    }
+    return tunner_engine_enqueue_scalar(
+        engine,
+        TUNNER_CMD_TRIGGER_NOTE,
+        duration_ms,
+        0u,
+        0u,
+        frequency_hz,
+        gain
+    );
+}
+
+TUNNER_ENGINE_EXPORT int32_t tunner_engine_stop_poly_notes(
+    TunnerAudioEngine* engine
+) {
+    if (engine == NULL) {
+        return -1;
+    }
+    return tunner_engine_enqueue_scalar(
+        engine,
+        TUNNER_CMD_STOP_POLY_NOTES,
+        0u,
+        0u,
+        0u,
+        0.0f,
+        0.0f
+    );
+}
+
+TUNNER_ENGINE_EXPORT int32_t tunner_engine_play_pcm_clip(
+    TunnerAudioEngine* engine,
+    uint32_t track_index,
+    uint32_t category,
+    const float* left,
+    const float* right,
+    uint32_t frame_count,
+    uint32_t source_sample_rate,
+    uint32_t loop,
+    float gain,
+    float playback_rate
+) {
+    if (engine == NULL ||
+        track_index >= TUNNER_ENGINE_MAX_TRACKS ||
+        left == NULL ||
+        frame_count == 0u ||
+        source_sample_rate == 0u) {
+        return -1;
+    }
+
+    _tunner_reclaim_finished_clips(engine);
+
+    if (category == TUNNER_CLIP_CAT_DRONE || category == TUNNER_CLIP_CAT_TIMELINE) {
+        for (uint32_t s = 0u; s < TUNNER_ENGINE_MAX_CLIP_SLOTS; s++) {
+            TunnerPcmClipSlot* existing = &engine->clip_slots[s];
+            uint32_t st = atomic_load_explicit(&existing->state, memory_order_acquire);
+            if ((st == TUNNER_CLIP_READY || st == TUNNER_CLIP_PLAYING) &&
+                existing->category == category) {
+                _tunner_request_stop_slot(existing);
+            }
+        }
+    }
+
+    int free_idx = -1;
+    for (uint32_t s = 0u; s < TUNNER_ENGINE_MAX_CLIP_SLOTS; s++) {
+        uint32_t st = atomic_load_explicit(&engine->clip_slots[s].state, memory_order_acquire);
+        if (st == TUNNER_CLIP_FREE) {
+            free_idx = (int)s;
+            break;
+        }
+    }
+    if (free_idx < 0) {
+        return -2;
+    }
+
+    float* buf_l = (float*)malloc((size_t)frame_count * sizeof(float));
+    float* buf_r = (float*)malloc((size_t)frame_count * sizeof(float));
+    if (buf_l == NULL || buf_r == NULL) {
+        free(buf_l);
+        free(buf_r);
+        return -3;
+    }
+    memcpy(buf_l, left, (size_t)frame_count * sizeof(float));
+    if (right != NULL) {
+        memcpy(buf_r, right, (size_t)frame_count * sizeof(float));
+    } else {
+        memcpy(buf_r, left, (size_t)frame_count * sizeof(float));
+    }
+
+    TunnerTrack* track = &engine->tracks[track_index];
+    if (track->source_type != TUNNER_SOURCE_PCM_CLIPS &&
+        track->source_type != TUNNER_SOURCE_DRONE_CLIP &&
+        track->source_type != TUNNER_SOURCE_TIMELINE_CLIP) {
+        if (category == TUNNER_CLIP_CAT_DRONE) {
+            track->source_type = TUNNER_SOURCE_DRONE_CLIP;
+        } else if (category == TUNNER_CLIP_CAT_TIMELINE) {
+            track->source_type = TUNNER_SOURCE_TIMELINE_CLIP;
+        } else {
+            track->source_type = TUNNER_SOURCE_PCM_CLIPS;
+        }
+        track->active = 1u;
+    }
+
+    uint32_t sr = (engine->sample_rate > 0u) ? engine->sample_rate : 48000u;
+    float fade_samples = 0.002f * (float)sr;
+    if (fade_samples < 1.0f) fade_samples = 1.0f;
+
+    TunnerPcmClipSlot* slot = &engine->clip_slots[free_idx];
+    slot->left = buf_l;
+    slot->right = buf_r;
+    slot->frame_count = frame_count;
+    slot->source_sample_rate = source_sample_rate;
+    slot->loop = loop ? 1u : 0u;
+    slot->category = category;
+    slot->track_index = track_index;
+    slot->playhead_pos = 0.0;
+    slot->fade_env = 0.0f;
+    slot->fade_step = 1.0f / fade_samples;
+    atomic_store_explicit(&slot->paused, 0u, memory_order_relaxed);
+    atomic_store_explicit(&slot->seek_pending, 0u, memory_order_relaxed);
+    atomic_store_explicit(&slot->seek_frame, 0u, memory_order_relaxed);
+    atomic_store_explicit(
+        &slot->gain_bits,
+        _tunner_float_to_bits(_tunner_clamp_f(gain, 0.0f, 2.0f)),
+        memory_order_relaxed
+    );
+    atomic_store_explicit(
+        &slot->rate_bits,
+        _tunner_float_to_bits(_tunner_clamp_f(playback_rate, 0.25f, 4.0f)),
+        memory_order_relaxed
+    );
+    atomic_store_explicit(&slot->state, TUNNER_CLIP_READY, memory_order_release);
+    return free_idx;
+}
+
+TUNNER_ENGINE_EXPORT int32_t tunner_engine_stop_clip_slot(
+    TunnerAudioEngine* engine,
+    uint32_t slot_id
+) {
+    if (engine == NULL || slot_id >= TUNNER_ENGINE_MAX_CLIP_SLOTS) {
+        return -1;
+    }
+    _tunner_request_stop_slot(&engine->clip_slots[slot_id]);
+    return 0;
+}
+
+TUNNER_ENGINE_EXPORT int32_t tunner_engine_stop_clips_by_category(
+    TunnerAudioEngine* engine,
+    uint32_t category
+) {
+    if (engine == NULL) {
+        return -1;
+    }
+    for (uint32_t s = 0u; s < TUNNER_ENGINE_MAX_CLIP_SLOTS; s++) {
+        TunnerPcmClipSlot* slot = &engine->clip_slots[s];
+        uint32_t st = atomic_load_explicit(&slot->state, memory_order_acquire);
+        if ((st == TUNNER_CLIP_READY || st == TUNNER_CLIP_PLAYING) &&
+            slot->category == category) {
+            _tunner_request_stop_slot(slot);
+        }
+    }
+    return 0;
+}
+
 TUNNER_ENGINE_EXPORT int32_t tunner_engine_read_master_pcm(
     TunnerAudioEngine* engine,
     float* out_left,
@@ -1490,6 +2074,121 @@ TUNNER_ENGINE_EXPORT int32_t tunner_engine_read_master_pcm(
     return (int32_t)to_read;
 }
 
+TUNNER_ENGINE_EXPORT int32_t tunner_engine_stop_all_clips(
+    TunnerAudioEngine* engine
+) {
+    if (engine == NULL) {
+        return -1;
+    }
+    for (uint32_t s = 0u; s < TUNNER_ENGINE_MAX_CLIP_SLOTS; s++) {
+        _tunner_request_stop_slot(&engine->clip_slots[s]);
+    }
+    return 0;
+}
+
+TUNNER_ENGINE_EXPORT int32_t tunner_engine_pause_clip_slot(
+    TunnerAudioEngine* engine,
+    uint32_t slot_id,
+    uint32_t paused
+) {
+    if (engine == NULL || slot_id >= TUNNER_ENGINE_MAX_CLIP_SLOTS) {
+        return -1;
+    }
+    atomic_store_explicit(
+        &engine->clip_slots[slot_id].paused,
+        paused ? 1u : 0u,
+        memory_order_release
+    );
+    return 0;
+}
+
+TUNNER_ENGINE_EXPORT int32_t tunner_engine_set_clip_gain(
+    TunnerAudioEngine* engine,
+    uint32_t slot_id,
+    float gain
+) {
+    if (engine == NULL || slot_id >= TUNNER_ENGINE_MAX_CLIP_SLOTS) {
+        return -1;
+    }
+    atomic_store_explicit(
+        &engine->clip_slots[slot_id].gain_bits,
+        _tunner_float_to_bits(_tunner_clamp_f(gain, 0.0f, 2.0f)),
+        memory_order_relaxed
+    );
+    return 0;
+}
+
+TUNNER_ENGINE_EXPORT int32_t tunner_engine_set_clip_playback_rate(
+    TunnerAudioEngine* engine,
+    uint32_t slot_id,
+    float rate
+) {
+    if (engine == NULL || slot_id >= TUNNER_ENGINE_MAX_CLIP_SLOTS) {
+        return -1;
+    }
+    atomic_store_explicit(
+        &engine->clip_slots[slot_id].rate_bits,
+        _tunner_float_to_bits(_tunner_clamp_f(rate, 0.25f, 4.0f)),
+        memory_order_relaxed
+    );
+    return 0;
+}
+
+TUNNER_ENGINE_EXPORT int32_t tunner_engine_seek_clip_slot(
+    TunnerAudioEngine* engine,
+    uint32_t slot_id,
+    uint32_t frame_pos
+) {
+    if (engine == NULL || slot_id >= TUNNER_ENGINE_MAX_CLIP_SLOTS) {
+        return -1;
+    }
+    TunnerPcmClipSlot* slot = &engine->clip_slots[slot_id];
+    atomic_store_explicit(&slot->seek_frame, frame_pos, memory_order_release);
+    atomic_store_explicit(&slot->seek_pending, 1u, memory_order_release);
+    return 0;
+}
+
+TUNNER_ENGINE_EXPORT int32_t tunner_engine_is_clip_slot_active(
+    const TunnerAudioEngine* engine,
+    uint32_t slot_id
+) {
+    if (engine == NULL || slot_id >= TUNNER_ENGINE_MAX_CLIP_SLOTS) {
+        return 0;
+    }
+    uint32_t st = atomic_load_explicit(&engine->clip_slots[slot_id].state, memory_order_acquire);
+    return (st == TUNNER_CLIP_READY || st == TUNNER_CLIP_PLAYING || st == TUNNER_CLIP_STOPPING) ? 1 : 0;
+}
+
+TUNNER_ENGINE_EXPORT int32_t tunner_engine_get_active_clip_count(
+    const TunnerAudioEngine* engine
+) {
+    if (engine == NULL) {
+        return 0;
+    }
+    int32_t count = 0;
+    for (uint32_t s = 0u; s < TUNNER_ENGINE_MAX_CLIP_SLOTS; s++) {
+        uint32_t st = atomic_load_explicit(&engine->clip_slots[s].state, memory_order_acquire);
+        if (st == TUNNER_CLIP_READY || st == TUNNER_CLIP_PLAYING) {
+            count++;
+        }
+    }
+    return count;
+}
+
+TUNNER_ENGINE_EXPORT int32_t tunner_engine_get_active_synth_voice_count(
+    const TunnerAudioEngine* engine
+) {
+    if (engine == NULL) {
+        return 0;
+    }
+    int32_t count = 0;
+    for (uint32_t v = 0u; v < TUNNER_ENGINE_MAX_POLY_VOICES; v++) {
+        if (engine->poly_voices[v].active) {
+            count++;
+        }
+    }
+    return count;
+}
 /* ============================================================================
  * Ruta Real-Time (CERO asignaciones dinamicas y CERO bloqueos desde aqui)
  * ========================================================================== */
@@ -1693,7 +2392,7 @@ TUNNER_ENGINE_EXPORT int32_t tunner_engine_set_track_source_type(
     uint32_t source_type
 ) {
     if (engine == NULL || track_index >= TUNNER_ENGINE_MAX_TRACKS ||
-        source_type > TUNNER_SOURCE_SEQUENCER) {
+        source_type > TUNNER_SOURCE_TIMELINE_CLIP) {
         return -1;
     }
     TunnerTrack* track = &engine->tracks[track_index];
