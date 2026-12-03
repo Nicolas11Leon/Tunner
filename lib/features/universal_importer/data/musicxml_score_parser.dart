@@ -2,8 +2,8 @@ import 'dart:convert';
 import 'dart:typed_data';
 import 'package:xml/xml.dart';
 import '../../../core/domain/theory/theory.dart' hide TimeSignature;
-import '../../sheet_music/domain/score_tree.dart';
 import '../../mixer/domain/mixer_track_entity.dart';
+import '../../sheet_music/domain/score_tree.dart';
 import '../../song_library/domain/song_package_entity.dart';
 import '../domain/i_score_parser_service.dart';
 import '../domain/parsed_score_result_entity.dart';
@@ -19,7 +19,6 @@ class MusicXmlScoreParser implements IScoreParserService {
     if (lower.endsWith('.musicxml') || lower.endsWith('.xml')) {
       return true;
     }
-    // Detección por firma en bytes (cabecera XML)
     if (bytes.length >= 5) {
       final header = String.fromCharCodes(bytes.take(200));
       return header.contains('<?xml') || header.contains('<score-partwise');
@@ -35,12 +34,10 @@ class MusicXmlScoreParser implements IScoreParserService {
     final xmlContent = utf8.decode(bytes, allowMalformed: true);
     final document = XmlDocument.parse(xmlContent);
 
-    // 1. Metadatos de la Obra
     String title = _extractTitle(document, fileName);
     String composer = _extractComposer(document);
     int bpm = _extractTempo(document);
 
-    // 2. Extracción de Compases y Notas de TODAS las partes (<part>)
     int totalNotesCount = 0;
     final warnings = <String>[];
 
@@ -58,6 +55,7 @@ class MusicXmlScoreParser implements IScoreParserService {
     final measureNotesByIndex = <int, List<HierarchicalNote>>{};
     final measureTimeSigByIndex = <int, TimeSignature>{};
     final measureKeyFifthsByIndex = <int, int>{};
+    final measureTicksPerQuarterByIndex = <int, int>{};
 
     int staffOffset = 0;
     int maxMeasureCount = 0;
@@ -68,10 +66,36 @@ class MusicXmlScoreParser implements IScoreParserService {
         maxMeasureCount = xmlMeasures.length;
       }
 
-      int divisions = 4; // Divisiones por negra por defecto
+      int divisions = 4;
       TimeSignature currentTimeSignature = TimeSignature.commonTime44;
       int currentKeyFifths = 0;
       int maxLocalStaffInPart = 1;
+      int diatonicTranspose = 0;
+      int chromaticTranspose = 0;
+      int octaveTranspose = 0;
+      if (pIdx < parts.length) {
+        final partTranspose =
+            parts[pIdx].getElement('attributes')?.getElement('transpose') ??
+            parts[pIdx].getElement('transpose');
+        if (partTranspose != null) {
+          diatonicTranspose =
+              int.tryParse(
+                partTranspose.getElement('diatonic')?.innerText.trim() ?? '',
+              ) ??
+              diatonicTranspose;
+          chromaticTranspose =
+              int.tryParse(
+                partTranspose.getElement('chromatic')?.innerText.trim() ?? '',
+              ) ??
+              chromaticTranspose;
+          octaveTranspose =
+              int.tryParse(
+                partTranspose.getElement('octave-change')?.innerText.trim() ??
+                    '',
+              ) ??
+              octaveTranspose;
+        }
+      }
 
       for (
         int measureIndex = 0;
@@ -85,7 +109,6 @@ class MusicXmlScoreParser implements IScoreParserService {
         int lastBaseNoteStartTick = 0;
         bool hasBaseNote = false;
 
-        // Procesar elementos hijos en orden de documento (attributes, backup, forward, note)
         for (final child in measureNode.childElements) {
           final tag = child.name.local;
 
@@ -114,6 +137,31 @@ class MusicXmlScoreParser implements IScoreParserService {
               currentTimeSignature = _parseTimeSignature(timeNode);
             }
 
+            final transposeNode = child.getElement('transpose');
+            if (transposeNode != null) {
+              diatonicTranspose =
+                  int.tryParse(
+                    transposeNode.getElement('diatonic')?.innerText.trim() ??
+                        '',
+                  ) ??
+                  diatonicTranspose;
+              chromaticTranspose =
+                  int.tryParse(
+                    transposeNode.getElement('chromatic')?.innerText.trim() ??
+                        '',
+                  ) ??
+                  chromaticTranspose;
+              octaveTranspose =
+                  int.tryParse(
+                    transposeNode
+                            .getElement('octave-change')
+                            ?.innerText
+                            .trim() ??
+                        '',
+                  ) ??
+                  octaveTranspose;
+            }
+
             final stavesNode = child.getElement('staves');
             if (stavesNode != null) {
               final parsedStaves = int.tryParse(stavesNode.innerText.trim());
@@ -124,17 +172,38 @@ class MusicXmlScoreParser implements IScoreParserService {
             continue;
           }
 
+          // Soporte opcional para transpose fuera de attributes
+          if (tag == 'transpose') {
+            diatonicTranspose =
+                int.tryParse(
+                  child.getElement('diatonic')?.innerText.trim() ?? '',
+                ) ??
+                diatonicTranspose;
+            chromaticTranspose =
+                int.tryParse(
+                  child.getElement('chromatic')?.innerText.trim() ?? '',
+                ) ??
+                chromaticTranspose;
+            octaveTranspose =
+                int.tryParse(
+                  child.getElement('octave-change')?.innerText.trim() ?? '',
+                ) ??
+                octaveTranspose;
+            continue;
+          }
+
           if (tag == 'backup') {
             final durXml =
                 int.tryParse(
                   child.getElement('duration')?.innerText.trim() ?? '',
                 ) ??
                 0;
-            final backupTicks = ((durXml * 4) / divisions).round();
-            currentTick = (currentTick - backupTicks).clamp(
-              0,
-              currentTimeSignature.totalTicks,
-            );
+            final tpq =
+                (divisions > 16 || currentTimeSignature.denominator > 16)
+                ? ppq
+                : legacyTicksPerQuarter;
+            final ticks = ((durXml * tpq) / divisions).round();
+            currentTick = (currentTick - ticks).clamp(0, 999999);
             hasBaseNote = false;
             continue;
           }
@@ -145,183 +214,162 @@ class MusicXmlScoreParser implements IScoreParserService {
                   child.getElement('duration')?.innerText.trim() ?? '',
                 ) ??
                 0;
-            final forwardTicks = ((durXml * 4) / divisions).round();
-            final maxTicks = currentTimeSignature.totalTicks > 0
-                ? currentTimeSignature.totalTicks
-                : 16;
-            currentTick = (currentTick + forwardTicks).clamp(0, maxTicks);
-            if (currentTick > maxTickReached) maxTickReached = currentTick;
-            hasBaseNote = false;
-            continue;
-          }
-
-          if (tag != 'note') {
-            continue;
-          }
-
-          // Ignorar notas de gracia que no consumen tiempo metrico
-          if (child.getElement('grace') != null) {
-            continue;
-          }
-
-          final maxTicks = currentTimeSignature.totalTicks > 0
-              ? currentTimeSignature.totalTicks
-              : 16;
-          final isChord = child.getElement('chord') != null;
-          final isRest = child.getElement('rest') != null;
-          final durationNode = child.getElement('duration');
-          final durationXml =
-              int.tryParse(durationNode?.innerText.trim() ?? '') ?? divisions;
-          final localStaff =
-              (int.tryParse(
-                        child.getElement('staff')?.innerText.trim() ?? '',
-                      ) ??
-                      1)
-                  .clamp(1, 16);
-          if (localStaff > maxLocalStaffInPart) {
-            maxLocalStaffInPart = localStaff;
-          }
-          final effectiveStaff = staffOffset + localStaff;
-          final voice =
-              (int.tryParse(
-                        child.getElement('voice')?.innerText.trim() ?? '',
-                      ) ??
-                      1)
-                  .clamp(1, 32);
-          final isTied = child
-              .findElements('tie')
-              .any(
-                (t) => t.getAttribute('type')?.trim().toLowerCase() == 'start',
-              );
-
-          // Convertir duracion XML a ticks de semicorchea de Tunner (4 ticks por negra)
-          int rawDurationTicks = ((durationXml * 4) / divisions).round();
-          if (rawDurationTicks <= 0) rawDurationTicks = 1;
-
-          if (isChord) {
-            if (!hasBaseNote || isRest || lastBaseNoteStartTick >= maxTicks) {
-              continue;
+            final tpq =
+                (divisions > 16 || currentTimeSignature.denominator > 16)
+                ? ppq
+                : legacyTicksPerQuarter;
+            final ticks = ((durXml * tpq) / divisions).round();
+            currentTick += ticks;
+            if (currentTick > maxTickReached) {
+              maxTickReached = currentTick;
             }
-            final chordDuration = rawDurationTicks.clamp(
-              1,
-              maxTicks - lastBaseNoteStartTick,
-            );
-            final pitchNode = child.getElement('pitch');
-            final noteName = _parsePitch(pitchNode);
-            partMeasureNotes.add(
-              HierarchicalNote.note(
-                startTick: lastBaseNoteStartTick,
-                durationTicks: chordDuration,
-                noteName: noteName,
-                isTied: isTied,
-                voice: voice,
-                staff: effectiveStaff,
-              ),
-            );
-            totalNotesCount++;
-            continue;
-          }
-
-          if (currentTick >= maxTicks) {
             hasBaseNote = false;
             continue;
           }
 
-          final durationTicks = rawDurationTicks.clamp(
-            1,
-            maxTicks - currentTick,
-          );
+          if (tag == 'note') {
+            if (child.findElements('grace').isNotEmpty) continue;
+            final isRest = child.findElements('rest').isNotEmpty;
+            final isChord = child.findElements('chord').isNotEmpty;
+            final durXml =
+                int.tryParse(
+                  child.getElement('duration')?.innerText.trim() ?? '',
+                ) ??
+                divisions;
 
-          if (isRest) {
+            final tpq =
+                (divisions > 16 || currentTimeSignature.denominator > 16)
+                ? ppq
+                : legacyTicksPerQuarter;
+            int baseTicks = ((durXml * tpq) / divisions).round();
+            if (baseTicks <= 0) baseTicks = 1;
+
+            int noteStartTick = currentTick;
+            if (isChord && hasBaseNote) {
+              noteStartTick = lastBaseNoteStartTick;
+            } else {
+              lastBaseNoteStartTick = currentTick;
+              hasBaseNote = true;
+            }
+
+            int voice = 1;
+            final voiceNode = child.getElement('voice');
+            if (voiceNode != null) {
+              voice = int.tryParse(voiceNode.innerText.trim()) ?? 1;
+            }
+
+            int staff = 1;
+            final staffNode = child.getElement('staff');
+            if (staffNode != null) {
+              staff = int.tryParse(staffNode.innerText.trim()) ?? 1;
+            }
+            if (staff > maxLocalStaffInPart) {
+              maxLocalStaffInPart = staff;
+            }
+            staff = (staff + staffOffset).clamp(1, 16);
+
+            final isTied =
+                child
+                    .findElements('tie')
+                    .any(
+                      (t) =>
+                          t.getAttribute('type')?.trim().toLowerCase() ==
+                          'start',
+                    ) ||
+                child
+                    .findElements('tied')
+                    .any(
+                      (t) =>
+                          t.getAttribute('type')?.trim().toLowerCase() ==
+                          'start',
+                    );
+
+            String noteName = '';
+            if (isRest) {
+              noteName = '';
+            } else {
+              final pitchNode = child.getElement('pitch');
+              noteName = _parseSpelledPitch(
+                pitchNode,
+                chromaticTranspose,
+                octaveTranspose,
+              );
+              totalNotesCount++;
+            }
+
             partMeasureNotes.add(
-              HierarchicalNote.rest(
-                startTick: currentTick,
-                durationTicks: durationTicks,
-                voice: voice,
-                staff: effectiveStaff,
-              ),
-            );
-            hasBaseNote = false;
-          } else {
-            final pitchNode = child.getElement('pitch');
-            final noteName = _parsePitch(pitchNode);
-            partMeasureNotes.add(
-              HierarchicalNote.note(
-                startTick: currentTick,
-                durationTicks: durationTicks,
+              HierarchicalNote(
+                startTick: noteStartTick,
+                durationTicks: baseTicks,
                 noteName: noteName,
+                isRest: isRest,
                 isTied: isTied,
-                voice: voice,
-                staff: effectiveStaff,
+                voice: voice.clamp(1, 32),
+                staff: staff,
               ),
             );
-            lastBaseNoteStartTick = currentTick;
-            hasBaseNote = true;
-            totalNotesCount++;
+
+            if (!isChord) {
+              currentTick += baseTicks;
+              if (currentTick > maxTickReached) {
+                maxTickReached = currentTick;
+              }
+            }
           }
-
-          currentTick += durationTicks;
-          if (currentTick > maxTickReached) {
-            maxTickReached = currentTick;
-          }
         }
 
-        final maxTicks = currentTimeSignature.totalTicks > 0
-            ? currentTimeSignature.totalTicks
-            : 16;
+        measureTimeSigByIndex[measureIndex] = currentTimeSignature;
+        measureKeyFifthsByIndex[measureIndex] = currentKeyFifths;
+        measureTicksPerQuarterByIndex[measureIndex] =
+            (divisions > 16 || currentTimeSignature.denominator > 16)
+            ? ppq
+            : legacyTicksPerQuarter;
 
-        // Si el compás de esta parte quedó incompleto, rellenar con silencio canónico
-        if (maxTickReached < maxTicks) {
-          partMeasureNotes.add(
-            HierarchicalNote.rest(
-              startTick: maxTickReached,
-              durationTicks: maxTicks - maxTickReached,
-              voice: 1,
-              staff: staffOffset + 1,
-            ),
-          );
-        }
-
-        if (partMeasureNotes.isEmpty) {
-          partMeasureNotes.add(
-            HierarchicalNote.rest(
-              startTick: 0,
-              durationTicks: maxTicks,
-              voice: 1,
-              staff: staffOffset + 1,
-            ),
-          );
-        }
-
-        measureNotesByIndex
-            .putIfAbsent(measureIndex, () => [])
-            .addAll(partMeasureNotes);
-        measureTimeSigByIndex.putIfAbsent(
+        final existingNotes = measureNotesByIndex.putIfAbsent(
           measureIndex,
-          () => currentTimeSignature,
+          () => [],
         );
-        measureKeyFifthsByIndex.putIfAbsent(
-          measureIndex,
-          () => currentKeyFifths,
-        );
+        existingNotes.addAll(partMeasureNotes);
       }
 
       staffOffset += maxLocalStaffInPart;
     }
 
+    final totalMeasuresCount = maxMeasureCount > 0 ? maxMeasureCount : 1;
     final measures = <MeasureEntity>[];
-    for (int mIdx = 0; mIdx < maxMeasureCount; mIdx++) {
-      final ts = measureTimeSigByIndex[mIdx] ?? TimeSignature.commonTime44;
-      final keyFifths = measureKeyFifthsByIndex[mIdx] ?? 0;
-      final notes =
-          measureNotesByIndex[mIdx] ??
-          [HierarchicalNote.rest(startTick: 0, durationTicks: ts.totalTicks)];
+
+    for (int m = 0; m < totalMeasuresCount; m++) {
+      final timeSig = measureTimeSigByIndex[m] ?? TimeSignature.commonTime44;
+      final tpq = measureTicksPerQuarterByIndex[m] ?? legacyTicksPerQuarter;
+      final notes = measureNotesByIndex[m] ?? [];
+      final maxSubTicks = timeSig.totalTicksForPpq(tpq);
+
+      // Relleno de silencios si el compás está incompleto
+      int currentMeasureMaxTick = 0;
+      for (final n in notes) {
+        final end = n.startTick + n.durationTicks;
+        if (end > currentMeasureMaxTick) {
+          currentMeasureMaxTick = end;
+        }
+      }
+
+      if (maxSubTicks > 0 && currentMeasureMaxTick < maxSubTicks) {
+        final missingTicks = maxSubTicks - currentMeasureMaxTick;
+        notes.add(
+          HierarchicalNote.rest(
+            startTick: currentMeasureMaxTick,
+            durationTicks: missingTicks,
+          ),
+        );
+      }
+
       measures.add(
         MeasureEntity(
-          index: mIdx,
-          timeSignature: ts,
+          index: m,
+          timeSignature: timeSig,
           notes: notes,
-          keySignatureFifths: keyFifths,
+          keySignatureFifths: measureKeyFifthsByIndex[m] ?? 0,
+          ticksPerQuarter: tpq,
         ),
       );
     }
@@ -333,9 +381,8 @@ class MusicXmlScoreParser implements IScoreParserService {
       staffCount: staffOffset < 1 ? 1 : staffOffset,
     );
 
-    final cleanId = "import_${DateTime.now().millisecondsSinceEpoch}";
     final songPackage = SongPackage(
-      id: cleanId,
+      id: 'import_${DateTime.now().millisecondsSinceEpoch}',
       title: title,
       composer: composer,
       genre: MusicGenre.classical,
@@ -344,9 +391,9 @@ class MusicXmlScoreParser implements IScoreParserService {
       score: score,
       tracks: const [
         AudioTrack(
-          id: "melody",
-          title: "Melodía Principal",
-          instrumentIcon: "music_note",
+          id: 'melody',
+          title: 'Melodía Principal',
+          instrumentIcon: 'music_note',
           volume: 0.9,
         ),
       ],
@@ -376,7 +423,6 @@ class MusicXmlScoreParser implements IScoreParserService {
         .trim();
     if (movementTitle != null && movementTitle.isNotEmpty) return movementTitle;
 
-    // Fallback: nombre del archivo sin extensión
     final clean = fallbackFileName.replaceAll(RegExp(r'\.[^.]+$'), '');
     return clean.isEmpty ? 'Partitura Importada' : clean;
   }
@@ -419,7 +465,7 @@ class MusicXmlScoreParser implements IScoreParserService {
       }
     }
 
-    return 100; // Tempo estándar por defecto
+    return 100;
   }
 
   TimeSignature _parseTimeSignature(XmlElement timeNode) {
@@ -447,11 +493,7 @@ class MusicXmlScoreParser implements IScoreParserService {
 
     final rawBeatType =
         int.tryParse(beatTypeNode?.innerText.trim() ?? '4') ?? 4;
-    // Resolucion de Tunner = 16 semicorcheas por redonda: denominadores validos {1, 2, 4, 8, 16}.
-    final beatType =
-        (rawBeatType > 0 && (16 ~/ rawBeatType) > 0 && (16 % rawBeatType) == 0)
-        ? rawBeatType
-        : 4;
+    final beatType = rawBeatType > 0 ? rawBeatType : 4;
 
     if (beats == 4 && beatType == 4) return TimeSignature.commonTime44;
     if (beats == 3 && beatType == 4) return TimeSignature.waltzTime34;
@@ -463,10 +505,14 @@ class MusicXmlScoreParser implements IScoreParserService {
     return TimeSignature(beats, beatType);
   }
 
-  String _parsePitch(XmlElement? pitchNode) {
+  String _parseSpelledPitch(
+    XmlElement? pitchNode,
+    int chromaticTranspose,
+    int octaveTranspose,
+  ) {
     if (pitchNode == null) return 'Do4';
 
-    final step =
+    final stepStr =
         pitchNode.getElement('step')?.innerText.trim().toUpperCase() ?? 'C';
     final alterRaw =
         double.tryParse(
@@ -485,11 +531,20 @@ class MusicXmlScoreParser implements IScoreParserService {
             .clamp(SpelledPitch.minOctave, SpelledPitch.maxOctave);
 
     final pitchStep = PitchStep.values.firstWhere(
-      (s) => s.letter == step,
+      (s) => s.letter == stepStr,
       orElse: () => PitchStep.c,
     );
-    final rawMidi = (octave + 1) * 12 + pitchStep.naturalSemitone + alter;
-    final safeMidi = rawMidi.clamp(SpelledPitch.minMidi, SpelledPitch.maxMidi);
-    return PitchConverter.midiToSolfege(safeMidi);
+
+    final rawSpelled = SpelledPitch(pitchStep, alter, octave);
+    final totalSemitones = chromaticTranspose + (octaveTranspose * 12);
+    if (totalSemitones == 0) {
+      return rawSpelled.solfege;
+    }
+    return rawSpelled
+        .transposeBySemitones(
+          totalSemitones,
+          preferFlats: chromaticTranspose < 0,
+        )
+        .solfege;
   }
 }
