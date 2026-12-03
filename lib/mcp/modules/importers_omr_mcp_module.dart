@@ -665,7 +665,7 @@ class ImportersOmrMcpModule implements IMcpFeatureModule {
     final ts =
         _parseTimeSignature(args['timeSignature'] as String?) ??
         TimeSignature.commonTime44;
-    final minClarity = ((args['minClarity'] as num?)?.toDouble() ?? 0.65).clamp(
+    final minClarity = ((args['minClarity'] as num?)?.toDouble() ?? 0.40).clamp(
       0.1,
       1.0,
     );
@@ -841,6 +841,8 @@ class ImportersOmrMcpModule implements IMcpFeatureModule {
           clarity: clarity,
           noteName: noteName,
           frameDurationMs: frameDur,
+          isOnset: raw['isOnset'] as bool? ?? false,
+          energyRms: (raw['energyRms'] as num?)?.toDouble(),
         );
       }
       resultPackage = engine.stop() ?? seedPackage;
