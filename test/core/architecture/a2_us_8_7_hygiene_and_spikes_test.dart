@@ -40,10 +40,17 @@ void main() {
         final allFiles = Directory('.').listSync(recursive: true);
         for (var entity in allFiles) {
           if (entity is File && entity.path.endsWith('.so')) {
+            final normalized = entity.path.replaceAll('\\', '/');
+            final isAllowedLocation =
+                normalized.contains('/build/') ||
+                normalized.startsWith('build/') ||
+                normalized.contains('/.dart_tool/') ||
+                normalized.startsWith('.dart_tool/');
             expect(
-              entity.path.contains('build/'),
+              isAllowedLocation,
               isTrue,
-              reason: 'Orphaned .so file found outside build/: ${entity.path}',
+              reason:
+                  'Orphaned .so file found outside build/ or .dart_tool/: $normalized',
             );
           }
         }
