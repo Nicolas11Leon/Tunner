@@ -588,7 +588,13 @@ class AutotuneMetronomeMcpModule implements IMcpFeatureModule {
     }
 
     if (setAsActiveScore) {
-      facade.setActiveScore(finalPackage.score);
+      facade.setActiveScore(
+        finalPackage.score,
+        scoreId: finalPackage.id,
+        composer: finalPackage.composer,
+        songPackage: finalPackage,
+        transitionLabel: 'tunner_vocal_wav_to_score',
+      );
     }
 
     return McpToolResult.json({
