@@ -16,6 +16,123 @@ import '../../tuner/domain/note_entity.dart';
 import 'live_transcription_engine.dart';
 import 'onset_detector.dart';
 
+/// Perfil de fuente acústica para ajustar rango de frecuencias, umbrales de
+/// claridad/silencio y tolerancia de confianza sin duplicar lógica en el pipeline.
+enum TranscriptionSourceMode { voice, hum, whistle, instrument }
+
+/// Parámetros acústicos inmutables asociados a un [TranscriptionSourceMode].
+class TranscriptionSourceProfile {
+  final TranscriptionSourceMode mode;
+  final double minFreqHz;
+  final double maxFreqHz;
+  final double minClarity;
+  final double silenceRms;
+  final double minNoteDurationMs;
+  final double confidenceThreshold;
+
+  const TranscriptionSourceProfile({
+    required this.mode,
+    required this.minFreqHz,
+    required this.maxFreqHz,
+    required this.minClarity,
+    required this.silenceRms,
+    required this.minNoteDurationMs,
+    required this.confidenceThreshold,
+  });
+
+  /// Tabla canónica de perfiles por modo de entrada.
+  static const Map<TranscriptionSourceMode, TranscriptionSourceProfile>
+  profiles = {
+    TranscriptionSourceMode.voice: TranscriptionSourceProfile(
+      mode: TranscriptionSourceMode.voice,
+      minFreqHz: 75.0,
+      maxFreqHz: 1300.0,
+      minClarity: 0.42,
+      silenceRms: 0.008,
+      minNoteDurationMs: 60.0,
+      confidenceThreshold: 0.60,
+    ),
+    TranscriptionSourceMode.hum: TranscriptionSourceProfile(
+      mode: TranscriptionSourceMode.hum,
+      minFreqHz: 65.0,
+      maxFreqHz: 750.0,
+      minClarity: 0.35,
+      silenceRms: 0.004,
+      minNoteDurationMs: 65.0,
+      confidenceThreshold: 0.55,
+    ),
+    TranscriptionSourceMode.whistle: TranscriptionSourceProfile(
+      mode: TranscriptionSourceMode.whistle,
+      minFreqHz: 450.0,
+      maxFreqHz: 3800.0,
+      minClarity: 0.50,
+      silenceRms: 0.004,
+      minNoteDurationMs: 50.0,
+      confidenceThreshold: 0.65,
+    ),
+    TranscriptionSourceMode.instrument: TranscriptionSourceProfile(
+      mode: TranscriptionSourceMode.instrument,
+      minFreqHz: 25.0,
+      maxFreqHz: 4500.0,
+      minClarity: 0.40,
+      silenceRms: 0.005,
+      minNoteDurationMs: 50.0,
+      confidenceThreshold: 0.60,
+    ),
+  };
+
+  static TranscriptionSourceProfile of(TranscriptionSourceMode mode) =>
+      profiles[mode]!;
+
+  /// Parsea un modo desde texto (`'voice'`, `'hum'`, `'whistle'`, `'instrument'`).
+  static TranscriptionSourceMode? tryParse(String? raw) {
+    if (raw == null) return null;
+    switch (raw.trim().toLowerCase()) {
+      case 'voice':
+        return TranscriptionSourceMode.voice;
+      case 'hum':
+        return TranscriptionSourceMode.hum;
+      case 'whistle':
+        return TranscriptionSourceMode.whistle;
+      case 'instrument':
+        return TranscriptionSourceMode.instrument;
+      default:
+        return null;
+    }
+  }
+}
+
+/// Tramo de nota con baja confianza que requiere confirmación del usuario o agente.
+class UncertainTranscriptionSpan {
+  final int noteIndex;
+  final String noteName;
+  final int startMs;
+  final int endMs;
+  final double durationMs;
+  final double confidence;
+  final String reason;
+
+  const UncertainTranscriptionSpan({
+    required this.noteIndex,
+    required this.noteName,
+    required this.startMs,
+    required this.endMs,
+    required this.durationMs,
+    required this.confidence,
+    required this.reason,
+  });
+
+  Map<String, dynamic> toMap() => {
+    'noteIndex': noteIndex,
+    'noteName': noteName,
+    'startMs': startMs,
+    'endMs': endMs,
+    'durationMs': durationMs.round(),
+    'confidence': double.parse(confidence.toStringAsFixed(3)),
+    'reason': reason,
+  };
+}
+
 /// Frame de análisis unificado (tono + energía + señal de onset) para
 /// segmentación y cuantización rítmica determinista.
 class UnifiedPitchFrame {
@@ -27,6 +144,7 @@ class UnifiedPitchFrame {
   final double pitchHz;
   final double centsDeviation;
   final double energyRms;
+  final double clarity;
   final bool isOnset;
   final bool isAutoTuned;
 
@@ -39,6 +157,7 @@ class UnifiedPitchFrame {
     required this.pitchHz,
     this.centsDeviation = 0.0,
     this.energyRms = 0.0,
+    this.clarity = 1.0,
     this.isOnset = false,
     this.isAutoTuned = false,
   });
@@ -55,6 +174,9 @@ class UnifiedTranscriptionSegment {
   final double durationMs;
   final double averageAbsCents;
   final bool hasAutoTuneData;
+  final double confidence;
+  final bool isUncertain;
+  final String? uncertaintyReason;
 
   const UnifiedTranscriptionSegment({
     required this.isPitched,
@@ -66,10 +188,14 @@ class UnifiedTranscriptionSegment {
     required this.durationMs,
     this.averageAbsCents = 0.0,
     this.hasAutoTuneData = false,
+    this.confidence = 1.0,
+    this.isUncertain = false,
+    this.uncertaintyReason,
   });
 }
 
-/// Resultado unificado de transcripción con partitura y métricas de afinación.
+/// Resultado unificado de transcripción con partitura, tempo/tonalidad estimados
+/// y métricas de afinación y confianza por nota.
 class UnifiedTranscriptionResult {
   final HierarchicalScore score;
   final List<UnifiedTranscriptionSegment> segments;
@@ -77,6 +203,12 @@ class UnifiedTranscriptionResult {
   final int totalNotes;
   final double averageCentsError;
   final int autoTunedNotesCount;
+  final int estimatedBpm;
+  final String? estimatedKey;
+  final double averageConfidence;
+  final List<UncertainTranscriptionSpan> uncertainSpans;
+  final TranscriptionSourceMode mode;
+  final String summary;
 
   const UnifiedTranscriptionResult({
     required this.score,
@@ -85,6 +217,12 @@ class UnifiedTranscriptionResult {
     required this.totalNotes,
     required this.averageCentsError,
     required this.autoTunedNotesCount,
+    this.estimatedBpm = 120,
+    this.estimatedKey,
+    this.averageConfidence = 1.0,
+    this.uncertainSpans = const [],
+    this.mode = TranscriptionSourceMode.instrument,
+    this.summary = '',
   });
 }
 
@@ -136,19 +274,26 @@ class UnifiedTranscriptionPipeline {
   });
 
   /// Transcribe un buffer WAV completo mediante análisis MPM + detección de onsets.
+  ///
+  /// Si [bpm] se omite (`null`), estima automáticamente el tempo a partir de los
+  /// intervalos inter-onset (IOI). Si [mode] se especifica, aplica los umbrales y
+  /// banda de frecuencias de [TranscriptionSourceProfile].
   UnifiedTranscriptionResult transcribeWavBytes({
     required Uint8List wavBytes,
     String title = 'Transcripción de Audio',
-    int bpm = 120,
+    int? bpm,
     TimeSignature timeSignature = TimeSignature.commonTime44,
     double a4Ref = 440.0,
+    TranscriptionSourceMode? mode,
+    double? confidenceThreshold,
   }) {
-    final safeBpm = bpm.clamp(20, 320);
+    final effectiveMode = mode ?? TranscriptionSourceMode.instrument;
     if (wavBytes.isEmpty) {
       return _emptyResult(
         title: title,
-        bpm: safeBpm,
+        bpm: (bpm ?? 120).clamp(20, 320),
         timeSignature: timeSignature,
+        mode: effectiveMode,
       );
     }
 
@@ -157,9 +302,11 @@ class UnifiedTranscriptionPipeline {
       samples: decoded.samples,
       sampleRate: decoded.sampleRate,
       title: title,
-      bpm: safeBpm,
+      bpm: bpm,
       timeSignature: timeSignature,
       a4Ref: a4Ref,
+      mode: mode,
+      confidenceThreshold: confidenceThreshold,
     );
   }
 
@@ -168,18 +315,33 @@ class UnifiedTranscriptionPipeline {
     required Float64List samples,
     required int sampleRate,
     String title = 'Transcripción de Audio',
-    int bpm = 120,
+    int? bpm,
     TimeSignature timeSignature = TimeSignature.commonTime44,
     double a4Ref = 440.0,
+    TranscriptionSourceMode? mode,
+    double? confidenceThreshold,
   }) {
-    final safeBpm = bpm.clamp(20, 320);
+    final effectiveMode = mode ?? TranscriptionSourceMode.instrument;
+    final profile = TranscriptionSourceProfile.of(effectiveMode);
+    final double effectiveMinClarity = mode != null
+        ? profile.minClarity
+        : minClarity;
+    final double effectiveSilenceRms = mode != null
+        ? profile.silenceRms
+        : silenceRms;
+    final double effectiveMinNoteDurationMs = mode != null
+        ? profile.minNoteDurationMs
+        : minNoteDurationMs;
+    final double effectiveConfidenceThreshold =
+        (confidenceThreshold ?? profile.confidenceThreshold).clamp(0.0, 1.0);
     final safeSr = sampleRate > 0 ? sampleRate : 44100;
 
     if (samples.length < math.min(64, windowSize)) {
       return _emptyResult(
         title: title,
-        bpm: safeBpm,
+        bpm: (bpm ?? 120).clamp(20, 320),
         timeSignature: timeSignature,
+        mode: effectiveMode,
       );
     }
 
@@ -209,7 +371,7 @@ class UnifiedTranscriptionPipeline {
         energyRiseRatio: onsetDetector.config.energyRiseRatio,
         peakDecayFactor: onsetDetector.config.peakDecayFactor,
         minOnsetIntervalMs: onsetDetector.config.minOnsetIntervalMs,
-        silenceRms: silenceRms,
+        silenceRms: effectiveSilenceRms,
       ),
     );
     final onsetResult = effectiveOnsetDetector.detectFromSamples(
@@ -250,8 +412,8 @@ class UnifiedTranscriptionPipeline {
         : null;
 
     final mpm = McleodPitchMethod(
-      minClarity: minClarity,
-      silenceThreshold: silenceRms,
+      minClarity: effectiveMinClarity,
+      silenceThreshold: effectiveSilenceRms,
     );
     final double frameDurationMs = (effectiveHop * 1000.0) / safeSr;
     final double halfHopMs = frameDurationMs * 0.5;
@@ -316,9 +478,10 @@ class UnifiedTranscriptionPipeline {
       var detection = mpm.estimatePitch(mpmWindow, sampleRate: mpmSampleRate);
 
       // Respaldo de ventana larga (4096) para fundamentales graves (< 55 Hz, ej. A0 = 27.5 Hz)
-      if ((!detection.pitched || detection.clarity < minClarity) &&
-          rms > silenceRms * 2.0 &&
-          lowFreqWindow > effectiveWindow) {
+      if ((!detection.pitched || detection.clarity < effectiveMinClarity) &&
+          rms > effectiveSilenceRms * 2.0 &&
+          lowFreqWindow > effectiveWindow &&
+          profile.minFreqHz < 65.0) {
         final int lfStart = (start + (effectiveWindow - lowFreqWindow) ~/ 2)
             .clamp(0, samples.length - lowFreqWindow);
         final lfWin = Float64List.sublistView(
@@ -346,14 +509,18 @@ class UnifiedTranscriptionPipeline {
           sampleRate: lowFreqMpmSr,
         );
         if (lfDetection.pitched &&
-            lfDetection.clarity >= minClarity &&
-            lfDetection.pitchHz >= 25.0) {
+            lfDetection.clarity >= effectiveMinClarity &&
+            lfDetection.pitchHz >= profile.minFreqHz &&
+            lfDetection.pitchHz <= profile.maxFreqHz) {
           detection = lfDetection;
         }
       }
+      final bool inBand =
+          detection.pitchHz >= profile.minFreqHz &&
+          detection.pitchHz <= profile.maxFreqHz;
       if (detection.pitched &&
-          detection.clarity >= minClarity &&
-          detection.pitchHz >= 25.0) {
+          detection.clarity >= effectiveMinClarity &&
+          inBand) {
         final note = NoteEntity.fromFrequency(detection.pitchHz, a4Ref: a4Ref);
         frames.add(
           UnifiedPitchFrame(
@@ -365,6 +532,7 @@ class UnifiedTranscriptionPipeline {
             pitchHz: detection.pitchHz,
             centsDeviation: note.cents,
             energyRms: rms,
+            clarity: detection.clarity,
             isOnset: isOnset,
           ),
         );
@@ -378,6 +546,7 @@ class UnifiedTranscriptionPipeline {
             noteName: '--',
             pitchHz: 0.0,
             energyRms: rms,
+            clarity: detection.clarity,
             isOnset: isOnset,
           ),
         );
@@ -388,8 +557,13 @@ class UnifiedTranscriptionPipeline {
       frames: frames,
       onsetResult: onsetResult,
       title: title,
-      bpm: safeBpm,
+      bpm: bpm,
       timeSignature: timeSignature,
+      a4Ref: a4Ref,
+      mode: effectiveMode,
+      minNoteDurationOverrideMs: effectiveMinNoteDurationMs,
+      silenceRmsOverride: effectiveSilenceRms,
+      confidenceThreshold: effectiveConfidenceThreshold,
     );
   }
 
@@ -397,16 +571,17 @@ class UnifiedTranscriptionPipeline {
   UnifiedTranscriptionResult transcribePitchTrack({
     required List<TimedPitchSample> pitchTrack,
     String title = 'Transcripción de Audio',
-    int bpm = 120,
+    int? bpm,
     TimeSignature timeSignature = TimeSignature.commonTime44,
     bool preferCorrectedPitch = false,
+    TranscriptionSourceMode mode = TranscriptionSourceMode.instrument,
   }) {
-    final safeBpm = bpm.clamp(20, 320);
     if (pitchTrack.isEmpty) {
       return _emptyResult(
         title: title,
-        bpm: safeBpm,
+        bpm: (bpm ?? 120).clamp(20, 320),
         timeSignature: timeSignature,
+        mode: mode,
       );
     }
 
@@ -475,8 +650,9 @@ class UnifiedTranscriptionPipeline {
       frames: frames,
       onsetResult: OnsetDetectionResult.empty,
       title: title,
-      bpm: safeBpm,
+      bpm: bpm,
       timeSignature: timeSignature,
+      mode: mode,
     );
   }
 
@@ -485,29 +661,52 @@ class UnifiedTranscriptionPipeline {
     required List<UnifiedPitchFrame> frames,
     OnsetDetectionResult onsetResult = OnsetDetectionResult.empty,
     String title = 'Transcripción de Audio',
-    int bpm = 120,
+    int? bpm,
     TimeSignature timeSignature = TimeSignature.commonTime44,
+    double a4Ref = 440.0,
+    TranscriptionSourceMode mode = TranscriptionSourceMode.instrument,
+    double minNoteDurationOverrideMs = minNoteDurationMs,
+    double? silenceRmsOverride,
+    double confidenceThreshold = 0.60,
   }) {
-    final safeBpm = bpm.clamp(20, 320);
+    final int? forcedBpm = bpm?.clamp(20, 320);
     if (frames.isEmpty) {
       return _emptyResult(
         title: title,
-        bpm: safeBpm,
+        bpm: forcedBpm ?? 120,
         timeSignature: timeSignature,
+        mode: mode,
       );
     }
 
-    final segments = segmentFrames(frames);
+    final segments = segmentFrames(
+      frames,
+      minNoteDurationOverrideMs: minNoteDurationOverrideMs,
+      silenceRmsOverride: silenceRmsOverride,
+      confidenceThreshold: confidenceThreshold,
+      a4Ref: a4Ref,
+    );
     final pitchedSegments = segments.where((s) => s.isPitched).toList();
 
     if (pitchedSegments.isEmpty) {
       return _emptyResult(
         title: title,
-        bpm: safeBpm,
+        bpm: forcedBpm ?? 120,
         timeSignature: timeSignature,
         onsetResult: onsetResult,
+        mode: mode,
       );
     }
+
+    final int estimatedBpm = estimateTempoBpm(
+      onsetResult: onsetResult,
+      segments: pitchedSegments,
+      fallbackBpm: forcedBpm ?? 120,
+    );
+    final int effectiveBpm = forcedBpm ?? estimatedBpm;
+    final String? estimatedKey = estimateKeyKrumhanslSchmuckler(
+      pitchedSegments,
+    );
 
     final measures = quantizeSegmentsToMeasures960(
       segments: segments
@@ -520,7 +719,7 @@ class UnifiedTranscriptionPipeline {
             ),
           )
           .toList(),
-      bpm: safeBpm,
+      bpm: effectiveBpm,
       timeSignature: timeSignature,
       allowTriplets: allowTriplets,
       ticksPerQuarter: ticksPerQuarter,
@@ -528,17 +727,48 @@ class UnifiedTranscriptionPipeline {
 
     int totalNotes = 0;
     double centsSum = 0.0;
+    double confidenceSum = 0.0;
     int autoTunedCount = 0;
+    final uncertainSpans = <UncertainTranscriptionSpan>[];
+
     for (final seg in pitchedSegments) {
+      final int noteIdx = totalNotes;
       totalNotes++;
       centsSum += seg.averageAbsCents;
+      confidenceSum += seg.confidence;
       if (seg.hasAutoTuneData) autoTunedCount++;
+      if (seg.isUncertain) {
+        uncertainSpans.add(
+          UncertainTranscriptionSpan(
+            noteIndex: noteIdx,
+            noteName: seg.noteName,
+            startMs: seg.startMs,
+            endMs: seg.endMs,
+            durationMs: seg.durationMs,
+            confidence: seg.confidence,
+            reason: seg.uncertaintyReason ?? 'low_confidence',
+          ),
+        );
+      }
     }
+
+    final double avgConfidence = totalNotes > 0
+        ? confidenceSum / totalNotes
+        : 0.0;
+    final String summary = _buildSummary(
+      mode: mode,
+      estimatedBpm: estimatedBpm,
+      effectiveBpm: effectiveBpm,
+      estimatedKey: estimatedKey,
+      totalNotes: totalNotes,
+      averageConfidence: avgConfidence,
+      uncertainCount: uncertainSpans.length,
+    );
 
     return UnifiedTranscriptionResult(
       score: HierarchicalScore(
         title: title,
-        baseBpm: safeBpm,
+        baseBpm: effectiveBpm,
         schemaVersion: ticksPerQuarter == ppq
             ? HierarchicalScore.currentSchemaVersion
             : HierarchicalScore.legacySchemaVersion,
@@ -550,16 +780,28 @@ class UnifiedTranscriptionPipeline {
       totalNotes: totalNotes,
       averageCentsError: totalNotes > 0 ? centsSum / totalNotes : 0.0,
       autoTunedNotesCount: autoTunedCount,
+      estimatedBpm: estimatedBpm,
+      estimatedKey: estimatedKey,
+      averageConfidence: avgConfidence,
+      uncertainSpans: List.unmodifiable(uncertainSpans),
+      mode: mode,
+      summary: summary,
     );
   }
 
   /// Segmenta [frames] dividiendo en cambios de altura, silencios o eventos de
-  /// re-articulación (`isOnset`), absorbiendo transitorios de frontera < 45 ms
-  /// y descartando ráfagas de ruido aisladas < 50 ms.
+  /// re-articulación (`isOnset`), absorbiendo transitorios de frontera y
+  /// descartando ráfagas de ruido aisladas. Calcula la confianza por nota.
   List<UnifiedTranscriptionSegment> segmentFrames(
-    List<UnifiedPitchFrame> frames,
-  ) {
+    List<UnifiedPitchFrame> frames, {
+    double minNoteDurationOverrideMs = minNoteDurationMs,
+    double? silenceRmsOverride,
+    double confidenceThreshold = 0.60,
+    double a4Ref = 440.0,
+  }) {
     if (frames.isEmpty) return const [];
+    final double effectiveMinDur = minNoteDurationOverrideMs;
+    final double effectiveSilence = silenceRmsOverride ?? silenceRms;
 
     // 1. Agrupación inicial por estado (silencio/altura/onset/brecha temporal)
     final rawGroups = <List<UnifiedPitchFrame>>[];
@@ -592,7 +834,7 @@ class UnifiedTranscriptionPipeline {
     }
     rawGroups.add(current);
 
-    // 2. Absorber micro-transitorios de frontera (< minNoteDurationMs) adyacentes
+    // 2. Absorber micro-transitorios de frontera (< effectiveMinDur) adyacentes
     // a notas reales (por ejemplo 1 frame de transición Do#4 entre Do4 y Re4).
     final consolidated = <List<UnifiedPitchFrame>>[];
     for (int i = 0; i < rawGroups.length; i++) {
@@ -600,23 +842,19 @@ class UnifiedTranscriptionPipeline {
       final bool isPitched = group.first.isPitched;
       final double durMs = _groupDurationMs(group);
 
-      if (!isPitched || durMs >= minNoteDurationMs) {
+      if (!isPitched || durMs >= effectiveMinDur) {
         consolidated.add(group);
         continue;
       }
 
-      // Micro-grupo con tono (< 50 ms): si el siguiente grupo también tiene tono
-      // y es válido, absorber la duración en el siguiente grupo (o en el anterior
-      // si hay un onset en el siguiente).
       final bool hasNextPitched =
           i + 1 < rawGroups.length &&
           rawGroups[i + 1].first.isPitched &&
-          _groupDurationMs(rawGroups[i + 1]) >= minNoteDurationMs;
+          _groupDurationMs(rawGroups[i + 1]) >= effectiveMinDur;
       final bool hasPrevPitched =
           consolidated.isNotEmpty && consolidated.last.first.isPitched;
 
       if (hasNextPitched && !rawGroups[i + 1].first.isOnset) {
-        // Extender duración al siguiente grupo sin contaminar su pitch dominante
         final next = rawGroups[i + 1];
         final extraFirst = UnifiedPitchFrame(
           timeMs: group.first.timeMs,
@@ -627,6 +865,7 @@ class UnifiedTranscriptionPipeline {
           pitchHz: next.first.pitchHz,
           centsDeviation: next.first.centsDeviation,
           energyRms: next.first.energyRms,
+          clarity: next.first.clarity,
           isOnset: group.first.isOnset || next.first.isOnset,
           isAutoTuned: next.first.isAutoTuned,
         );
@@ -643,11 +882,11 @@ class UnifiedTranscriptionPipeline {
           pitchHz: last.pitchHz,
           centsDeviation: last.centsDeviation,
           energyRms: last.energyRms,
+          clarity: last.clarity,
           isOnset: last.isOnset,
           isAutoTuned: last.isAutoTuned,
         );
       }
-      // Si está rodeado de silencio (transitorio aislado < 50 ms), se descarta.
     }
 
     // 3. Construir segmentos finales fusionando silencios contiguos resultantes
@@ -688,17 +927,62 @@ class UnifiedTranscriptionPipeline {
         continue;
       }
 
-      // Calcular frecuencia y cents promedio del grupo
+      // Calcular frecuencia, cents promedio, claridad y energía del grupo
       double freqSum = 0.0;
       double absCentsSum = 0.0;
+      double centsSum = 0.0;
+      double claritySum = 0.0;
+      double rmsSum = 0.0;
       bool anyAutoTuned = false;
       for (final f in group) {
         freqSum += f.pitchHz;
         absCentsSum += f.centsDeviation.abs();
+        centsSum += f.centsDeviation;
+        claritySum += f.clarity;
+        rmsSum += f.energyRms;
         if (f.isAutoTuned) anyAutoTuned = true;
       }
-      final double avgHz = freqSum / group.length;
-      final note = NoteEntity.fromFrequency(avgHz);
+      final int n = group.length;
+      final double avgHz = freqSum / n;
+      final double avgAbsCents = absCentsSum / n;
+      final double meanCents = centsSum / n;
+      final double avgClarity = (claritySum / n).clamp(0.0, 1.0);
+      final double avgRms = rmsSum / n;
+
+      double centsVar = 0.0;
+      for (final f in group) {
+        final d = f.centsDeviation - meanCents;
+        centsVar += d * d;
+      }
+      final double centsStdDev = n > 1 ? math.sqrt(centsVar / n) : 0.0;
+
+      final double snrFactor = effectiveSilence > 0 && avgRms > 0
+          ? (avgRms / (effectiveSilence * 4.0)).clamp(0.35, 1.0)
+          : 1.0;
+      final double clarityScore = (avgClarity * (0.75 + 0.25 * snrFactor))
+          .clamp(0.0, 1.0);
+      final double centsPenalty = (avgAbsCents / 45.0).clamp(0.0, 1.0);
+      final double jitterPenalty = (centsStdDev / 35.0).clamp(0.0, 0.5);
+      final double stabilityScore =
+          (1.0 - centsPenalty * 0.85 - jitterPenalty * 0.15).clamp(0.0, 1.0);
+      final double durationScore = (durMs / 150.0).clamp(0.25, 1.0);
+
+      final double confidence =
+          (0.40 * clarityScore + 0.45 * stabilityScore + 0.15 * durationScore)
+              .clamp(0.0, 1.0);
+      final bool isUncertain = confidence < confidenceThreshold;
+      String? uncertaintyReason;
+      if (isUncertain) {
+        if (clarityScore <= stabilityScore && clarityScore <= durationScore) {
+          uncertaintyReason = 'low_clarity';
+        } else if (stabilityScore <= durationScore) {
+          uncertaintyReason = 'unstable_pitch';
+        } else {
+          uncertaintyReason = 'short_duration';
+        }
+      }
+
+      final note = NoteEntity.fromFrequency(avgHz, a4Ref: a4Ref);
 
       segments.add(
         UnifiedTranscriptionSegment(
@@ -709,8 +993,11 @@ class UnifiedTranscriptionPipeline {
           startMs: startMs,
           endMs: endMs,
           durationMs: durMs,
-          averageAbsCents: absCentsSum / group.length,
+          averageAbsCents: avgAbsCents,
           hasAutoTuneData: anyAutoTuned,
+          confidence: confidence,
+          isUncertain: isUncertain,
+          uncertaintyReason: uncertaintyReason,
         ),
       );
     }
@@ -932,11 +1219,223 @@ class UnifiedTranscriptionPipeline {
     return measures;
   }
 
+  /// Estima el tempo en BPM a partir de intervalos inter-onset (IOI) combinados
+  /// de [onsetResult] y los inicios de [segments] con tono.
+  static int estimateTempoBpm({
+    required OnsetDetectionResult onsetResult,
+    required List<UnifiedTranscriptionSegment> segments,
+    int fallbackBpm = 120,
+  }) {
+    final rawTimes = <int>[
+      ...onsetResult.onsetTimesMs,
+      for (final seg in segments)
+        if (seg.isPitched) seg.startMs,
+    ]..sort();
+
+    if (rawTimes.length < 2) return fallbackBpm.clamp(40, 240);
+
+    // Deduplicar eventos dentro de 40 ms para evitar doble conteo onset+segmento
+    final events = <int>[rawTimes.first];
+    for (int i = 1; i < rawTimes.length; i++) {
+      if (rawTimes[i] - events.last >= 40) {
+        events.add(rawTimes[i]);
+      }
+    }
+    if (events.length < 2) return fallbackBpm.clamp(40, 240);
+
+    final candidates = <({double bpm, double weight})>[];
+    for (int i = 1; i < events.length; i++) {
+      final int dtMs = events[i] - events[i - 1];
+      if (dtMs < 120 || dtMs > 2500) continue;
+      double bpm = 60000.0 / dtMs;
+      double weight = 1.0;
+      while (bpm < 60.0) {
+        bpm *= 2.0;
+        weight = 0.85;
+      }
+      while (bpm > 180.0) {
+        bpm *= 0.5;
+        weight = 0.85;
+      }
+      candidates.add((bpm: bpm, weight: weight));
+    }
+    if (candidates.isEmpty) return fallbackBpm.clamp(40, 240);
+
+    // Histograma suavizado triangular (radio 4 BPM) sobre [40, 240]
+    const int minBpm = 40;
+    const int maxBpm = 240;
+    final scores = List<double>.filled(maxBpm - minBpm + 1, 0.0);
+    for (final c in candidates) {
+      final int center = c.bpm.round().clamp(minBpm, maxBpm);
+      for (
+        int b = math.max(minBpm, center - 4);
+        b <= math.min(maxBpm, center + 4);
+        b++
+      ) {
+        final double dist = (b - c.bpm).abs();
+        final double kernel = math.max(0.0, 1.0 - dist / 5.0);
+        scores[b - minBpm] += c.weight * kernel;
+      }
+    }
+
+    int bestBin = 0;
+    double bestScore = -1.0;
+    for (int i = 0; i < scores.length; i++) {
+      if (scores[i] > bestScore) {
+        bestScore = scores[i];
+        bestBin = i;
+      }
+    }
+    final int peakBpm = minBpm + bestBin;
+
+    double num = 0.0;
+    double den = 0.0;
+    for (final c in candidates) {
+      if ((c.bpm - peakBpm).abs() <= 5.0) {
+        num += c.bpm * c.weight;
+        den += c.weight;
+      }
+    }
+    if (den <= 0.0) return peakBpm;
+    return num ~/ den == 0
+        ? peakBpm
+        : (num / den).round().clamp(minBpm, maxBpm);
+  }
+
+  /// Estima la tonalidad musical mediante correlación de Pearson contra los 24
+  /// perfiles tonales de Krumhansl-Schmuckler ponderados por duración y confianza.
+  static String? estimateKeyKrumhanslSchmuckler(
+    List<UnifiedTranscriptionSegment> segments,
+  ) {
+    final chroma = List<double>.filled(12, 0.0);
+    double totalWeight = 0.0;
+    for (final seg in segments) {
+      if (!seg.isPitched) continue;
+      final int pc = ((seg.midiNumber % 12) + 12) % 12;
+      final double w = seg.durationMs * (0.5 + 0.5 * seg.confidence);
+      chroma[pc] += w;
+      totalWeight += w;
+    }
+    if (totalWeight <= 0.0) return null;
+
+    const majorProfile = [
+      6.35,
+      2.23,
+      3.48,
+      2.33,
+      4.38,
+      4.09,
+      2.52,
+      5.19,
+      2.39,
+      3.66,
+      2.29,
+      2.88,
+    ];
+    const minorProfile = [
+      6.33,
+      2.68,
+      3.52,
+      5.38,
+      2.60,
+      3.53,
+      2.54,
+      4.75,
+      3.98,
+      2.69,
+      3.34,
+      3.17,
+    ];
+    const pitchNames = [
+      'C',
+      'C#',
+      'D',
+      'Eb',
+      'E',
+      'F',
+      'F#',
+      'G',
+      'Ab',
+      'A',
+      'Bb',
+      'B',
+    ];
+
+    int bestPc = 0;
+    bool bestIsMinor = false;
+    double bestCorr = double.negativeInfinity;
+
+    for (int tonic = 0; tonic < 12; tonic++) {
+      final majCorr = _pearsonCorrelation(chroma, majorProfile, tonic);
+      if (majCorr > bestCorr) {
+        bestCorr = majCorr;
+        bestPc = tonic;
+        bestIsMinor = false;
+      }
+      final minCorr = _pearsonCorrelation(chroma, minorProfile, tonic);
+      if (minCorr > bestCorr) {
+        bestCorr = minCorr;
+        bestPc = tonic;
+        bestIsMinor = true;
+      }
+    }
+
+    return '${pitchNames[bestPc]} ${bestIsMinor ? 'minor' : 'major'}';
+  }
+
+  static double _pearsonCorrelation(
+    List<double> chroma,
+    List<double> profile,
+    int shift,
+  ) {
+    double sumX = 0.0;
+    double sumY = 0.0;
+    for (int i = 0; i < 12; i++) {
+      sumX += chroma[(i + shift) % 12];
+      sumY += profile[i];
+    }
+    final double meanX = sumX / 12.0;
+    final double meanY = sumY / 12.0;
+
+    double num = 0.0;
+    double denX = 0.0;
+    double denY = 0.0;
+    for (int i = 0; i < 12; i++) {
+      final double dx = chroma[(i + shift) % 12] - meanX;
+      final double dy = profile[i] - meanY;
+      num += dx * dy;
+      denX += dx * dx;
+      denY += dy * dy;
+    }
+    final double den = math.sqrt(denX * denY);
+    return den > 0.0 ? num / den : 0.0;
+  }
+
+  static String _buildSummary({
+    required TranscriptionSourceMode mode,
+    required int estimatedBpm,
+    required int effectiveBpm,
+    required String? estimatedKey,
+    required int totalNotes,
+    required double averageConfidence,
+    required int uncertainCount,
+  }) {
+    final keyPart = estimatedKey ?? 'Unknown';
+    final confPct = (averageConfidence * 100.0).round();
+    final bpmPart = estimatedBpm == effectiveBpm
+        ? '$effectiveBpm BPM'
+        : '$effectiveBpm BPM (estimated $estimatedBpm BPM)';
+    return 'Mode: ${mode.name} | Tempo: $bpmPart | Key: $keyPart | '
+        'Notes: $totalNotes | Avg confidence: $confPct% | '
+        'Uncertain spans: $uncertainCount';
+  }
+
   UnifiedTranscriptionResult _emptyResult({
     required String title,
     required int bpm,
     required TimeSignature timeSignature,
     OnsetDetectionResult onsetResult = OnsetDetectionResult.empty,
+    TranscriptionSourceMode mode = TranscriptionSourceMode.instrument,
   }) {
     return UnifiedTranscriptionResult(
       score: HierarchicalScore(
@@ -965,6 +1464,12 @@ class UnifiedTranscriptionPipeline {
       totalNotes: 0,
       averageCentsError: 0.0,
       autoTunedNotesCount: 0,
+      estimatedBpm: bpm,
+      estimatedKey: null,
+      averageConfidence: 0.0,
+      uncertainSpans: const [],
+      mode: mode,
+      summary: 'Mode: ${mode.name} | No pitched notes detected.',
     );
   }
 }

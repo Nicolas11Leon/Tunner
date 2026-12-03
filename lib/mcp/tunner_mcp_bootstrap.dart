@@ -164,6 +164,9 @@ class TunnerMcpBootstrap {
       ProjectLibraryMcpModule(
         facade: facade,
       ).registerCompositionToolset(registry);
+      ImportersOmrMcpModule(
+        facade: facade,
+      ).registerCompositionToolset(registry);
       return registry;
     }
 
