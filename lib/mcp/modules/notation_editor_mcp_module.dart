@@ -2,9 +2,9 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
 
-import '../../features/mixer/domain/mixer_track_entity.dart';
 import '../../features/score_editor/domain/score_editor_domain.dart';
 import '../../features/sheet_music/domain/score_playback_coordinator.dart';
+import '../../features/sheet_music/domain/score_session.dart';
 import '../../features/sheet_music/domain/score_tree.dart';
 import '../../features/song_library/domain/song_package_entity.dart';
 import '../../features/transcription/domain/live_transcription_engine.dart';
@@ -35,18 +35,18 @@ class NotationEditorMcpModule implements IMcpFeatureModule {
 
   final TunnerHeadlessFacade facade;
   final ScoreEditorOperations _operations;
-  final ScoreUndoRedoHistory _history;
   final CanonicalMusicXmlExporter _musicXmlExporter;
   final CanonicalMidiExporter _midiExporter;
   final CanonicalAbcExporter _abcExporter;
   final CanonicalPdfExporter _pdfExporter;
 
-  String _activeScoreId = 'mcp_score_default';
-  String _activeComposer = 'Tunner MCP Composer';
-
   NotationEditorMcpModule({
     required this.facade,
     ScoreEditorOperations operations = const ScoreEditorOperations(),
+    @Deprecated(
+      'Undo/redo history is now managed centrally by facade.scoreSession.',
+    )
+    // ignore: avoid_unused_constructor_parameters
     ScoreUndoRedoHistory? history,
     CanonicalMusicXmlExporter musicXmlExporter =
         const CanonicalMusicXmlExporter(),
@@ -54,7 +54,6 @@ class NotationEditorMcpModule implements IMcpFeatureModule {
     CanonicalAbcExporter abcExporter = const CanonicalAbcExporter(),
     CanonicalPdfExporter pdfExporter = const CanonicalPdfExporter(),
   }) : _operations = operations,
-       _history = history ?? ScoreUndoRedoHistory(),
        _musicXmlExporter = musicXmlExporter,
        _midiExporter = midiExporter,
        _abcExporter = abcExporter,
@@ -126,16 +125,20 @@ class NotationEditorMcpModule implements IMcpFeatureModule {
         uri: 'tunner://score/history/status',
         name: 'Score Undo/Redo History Status',
         description:
-            'Current state of the Memento Undo/Redo stacks for the active score session.',
+            'Current state of the central multi-score ScoreSession Undo/Redo stacks.',
         mimeType: 'application/json',
         reader: () async {
+          final session = facade.scoreSession;
           return McpResourceContent.json(
             uri: 'tunner://score/history/status',
             data: {
-              'canUndo': _history.canUndo,
-              'canRedo': _history.canRedo,
-              'undoCount': _history.undoCount,
-              'redoCount': _history.redoCount,
+              'activeScoreId': session.activeScoreId,
+              'scoreCount': session.scoreCount,
+              'scoreIds': session.scoreIds,
+              'canUndo': session.canUndo,
+              'canRedo': session.canRedo,
+              'undoCount': session.undoCount,
+              'redoCount': session.redoCount,
             },
           );
         },
@@ -185,6 +188,7 @@ class NotationEditorMcpModule implements IMcpFeatureModule {
           'type': 'object',
           'required': ['title'],
           'properties': {
+            'scoreId': {'type': 'string'},
             'title': {'type': 'string'},
             'composer': {'type': 'string'},
             'bpm': {'type': 'integer', 'minimum': 20, 'maximum': 300},
@@ -754,9 +758,9 @@ class NotationEditorMcpModule implements IMcpFeatureModule {
       uri: 'tunner://score/active',
       data: {
         'hasActiveScore': true,
-        'id': _activeScoreId,
+        'id': facade.activeScoreId ?? 'mcp_score_default',
         'title': score.title,
-        'composer': _activeComposer,
+        'composer': facade.activeComposer,
         'bpm': score.baseBpm,
         'staffCount': score.staffCount,
         'totalMeasures': totalMeasures,
@@ -777,6 +781,7 @@ class NotationEditorMcpModule implements IMcpFeatureModule {
       );
     }
 
+    final requestedScoreId = (args['scoreId'] as String?)?.trim();
     final composer = (args['composer'] as String?)?.trim();
     final bpm = ((args['bpm'] as num?)?.toInt() ?? 120).clamp(20, 300);
     final ts = _parseTimeSignature(args['timeSignature'] as String?);
@@ -796,6 +801,7 @@ class NotationEditorMcpModule implements IMcpFeatureModule {
     final measureCount = rawMeasureCount;
     final staffCount = ((args['staffCount'] as num?)?.toInt() ?? 1).clamp(1, 4);
 
+    // Per-staff voice numbering starts independently at voice 1 for every staff.
     final measures = List<MeasureEntity>.generate(measureCount, (idx) {
       final notes = <HierarchicalNote>[];
       for (int s = 1; s <= staffCount; s++) {
@@ -803,7 +809,7 @@ class NotationEditorMcpModule implements IMcpFeatureModule {
           HierarchicalNote.rest(
             startTick: 0,
             durationTicks: ts.totalTicks,
-            voice: s,
+            voice: 1,
             staff: s,
           ),
         );
@@ -823,17 +829,23 @@ class NotationEditorMcpModule implements IMcpFeatureModule {
       staffCount: staffCount,
     );
 
-    _activeScoreId = 'score_${DateTime.now().microsecondsSinceEpoch}';
-    _activeComposer = (composer != null && composer.isNotEmpty)
+    final newScoreId = (requestedScoreId != null && requestedScoreId.isNotEmpty)
+        ? requestedScoreId
+        : facade.scoreSession.allocateScoreId();
+    final resolvedComposer = (composer != null && composer.isNotEmpty)
         ? composer
-        : 'Tunner MCP Composer';
-    _history.clear();
-    facade.setActiveScore(score);
+        : ScoreSession.defaultComposer;
+    facade.setActiveScore(
+      score,
+      scoreId: newScoreId,
+      composer: resolvedComposer,
+      transitionLabel: 'tunner_score_create',
+    );
 
     return McpToolResult.json({
-      'scoreId': _activeScoreId,
+      'scoreId': facade.activeScoreId,
       'title': score.title,
-      'composer': _activeComposer,
+      'composer': facade.activeComposer,
       'bpm': score.baseBpm,
       'timeSignature': ts.toString(),
       'keySignatureFifths': keyFifths,
@@ -906,7 +918,6 @@ class NotationEditorMcpModule implements IMcpFeatureModule {
       );
     }
 
-    _history.recordState(currentPkg);
     final updated = _operations.insertOrUpdateNote(
       package: currentPkg,
       measureIndex: measureIndex,
@@ -917,7 +928,11 @@ class NotationEditorMcpModule implements IMcpFeatureModule {
       staff: staff,
       isTied: isTied,
     );
-    facade.setActiveScore(updated.score);
+    facade.updateActiveScore(
+      updated.score,
+      songPackage: updated,
+      transitionLabel: 'tunner_score_insert_note',
+    );
 
     final measure = updated.score.measures[measureIndex];
     return McpToolResult.json({
@@ -966,7 +981,6 @@ class NotationEditorMcpModule implements IMcpFeatureModule {
         .where((e) => e.isNotEmpty)
         .toList(growable: false);
 
-    _history.recordState(currentPkg);
     final updated = _operations.insertChordNotes(
       package: currentPkg,
       measureIndex: measureIndex,
@@ -977,7 +991,11 @@ class NotationEditorMcpModule implements IMcpFeatureModule {
       staff: staff,
       isTied: isTied,
     );
-    facade.setActiveScore(updated.score);
+    facade.updateActiveScore(
+      updated.score,
+      songPackage: updated,
+      transitionLabel: 'tunner_score_insert_chord',
+    );
 
     final measure = updated.score.measures[measureIndex];
     return McpToolResult.json({
@@ -1028,7 +1046,6 @@ class NotationEditorMcpModule implements IMcpFeatureModule {
       }
     }
 
-    _history.recordState(currentPkg);
     final updatedMeasures = List<MeasureEntity>.from(currentPkg.score.measures);
     int maxStaff = currentPkg.score.staffCount;
 
@@ -1049,12 +1066,10 @@ class NotationEditorMcpModule implements IMcpFeatureModule {
             index: updatedMeasures.length,
             timeSignature: templateTs,
             keySignatureFifths: templateKey,
-            notes: [
-              HierarchicalNote.rest(
-                startTick: 0,
-                durationTicks: templateTs.totalTicks,
-              ),
-            ],
+            notes: _buildInitialStaffRests(
+              staffCount: maxStaff,
+              durationTicks: templateTs.totalTicks,
+            ),
           ),
         );
       }
@@ -1170,12 +1185,10 @@ class NotationEditorMcpModule implements IMcpFeatureModule {
         keySignatureFifths: keyFifths,
         notes: builtNotes.isNotEmpty
             ? builtNotes
-            : [
-                HierarchicalNote.rest(
-                  startTick: 0,
-                  durationTicks: ts.totalTicks,
-                ),
-              ],
+            : _buildInitialStaffRests(
+                staffCount: maxStaff,
+                durationTicks: ts.totalTicks,
+              ),
       );
     }
 
@@ -1183,7 +1196,10 @@ class NotationEditorMcpModule implements IMcpFeatureModule {
       measures: updatedMeasures,
       staffCount: maxStaff,
     );
-    facade.setActiveScore(updatedScore);
+    facade.updateActiveScore(
+      updatedScore,
+      transitionLabel: 'tunner_score_compose_measures',
+    );
 
     int totalNotes = 0;
     final validationErrors = <Map<String, dynamic>>[];
@@ -1226,7 +1242,6 @@ class NotationEditorMcpModule implements IMcpFeatureModule {
       return McpToolResult.error('startTick must be >= 0.');
     }
 
-    _history.recordState(currentPkg);
     final targetMeasure = currentPkg.score.measures[measureIndex];
     final updatedNotes = <HierarchicalNote>[];
     final restSlotsAdded = <(int, int, int)>{};
@@ -1286,7 +1301,10 @@ class NotationEditorMcpModule implements IMcpFeatureModule {
     final updatedMeasures = List<MeasureEntity>.from(currentPkg.score.measures);
     updatedMeasures[measureIndex] = targetMeasure.copyWith(notes: updatedNotes);
     final updatedScore = currentPkg.score.copyWith(measures: updatedMeasures);
-    facade.setActiveScore(updatedScore);
+    facade.updateActiveScore(
+      updatedScore,
+      transitionLabel: 'tunner_score_delete_note',
+    );
 
     final measure = updatedScore.measures[measureIndex];
     return McpToolResult.json({
@@ -1326,7 +1344,6 @@ class NotationEditorMcpModule implements IMcpFeatureModule {
     }
     final insertAtIndex = (args['insertAtIndex'] as num?)?.toInt();
 
-    _history.recordState(currentPkg);
     final measures = List<MeasureEntity>.from(currentPkg.score.measures);
     final clampedIndex = insertAtIndex == null
         ? measures.length
@@ -1336,9 +1353,10 @@ class NotationEditorMcpModule implements IMcpFeatureModule {
       index: clampedIndex,
       timeSignature: ts,
       keySignatureFifths: keyFifths,
-      notes: [
-        HierarchicalNote.rest(startTick: 0, durationTicks: ts.totalTicks),
-      ],
+      notes: _buildInitialStaffRests(
+        staffCount: currentPkg.score.staffCount,
+        durationTicks: ts.totalTicks,
+      ),
     );
     measures.insert(clampedIndex, newMeasure);
 
@@ -1347,7 +1365,10 @@ class NotationEditorMcpModule implements IMcpFeatureModule {
       (i) => measures[i].copyWith(index: i),
     );
     final updatedScore = currentPkg.score.copyWith(measures: reindexed);
-    facade.setActiveScore(updatedScore);
+    facade.updateActiveScore(
+      updatedScore,
+      transitionLabel: 'tunner_score_add_measure',
+    );
 
     return McpToolResult.json({
       'totalMeasures': updatedScore.totalMeasures,
@@ -1377,12 +1398,15 @@ class NotationEditorMcpModule implements IMcpFeatureModule {
       );
     }
 
-    _history.recordState(currentPkg);
     final updated = _operations.removeMeasure(
       package: currentPkg,
       measureIndex: measureIndex,
     );
-    facade.setActiveScore(updated.score);
+    facade.updateActiveScore(
+      updated.score,
+      songPackage: updated,
+      transitionLabel: 'tunner_score_remove_measure',
+    );
 
     return McpToolResult.json({
       'totalMeasures': updated.score.totalMeasures,
@@ -1414,11 +1438,6 @@ class NotationEditorMcpModule implements IMcpFeatureModule {
       }
     }
 
-    _history.recordState(currentPkg);
-    if (composer != null && composer.isNotEmpty) {
-      _activeComposer = composer;
-    }
-
     final updatedMeasures = List<MeasureEntity>.from(currentPkg.score.measures);
     if (keyFifths != null || parsedTs != null) {
       if (measureIndex != null) {
@@ -1443,6 +1462,10 @@ class NotationEditorMcpModule implements IMcpFeatureModule {
       }
     }
 
+    final resolvedComposer = (composer != null && composer.isNotEmpty)
+        ? composer
+        : facade.activeComposer;
+
     final updatedScore = currentPkg.score.copyWith(
       title: (title != null && title.isNotEmpty)
           ? title
@@ -1453,7 +1476,11 @@ class NotationEditorMcpModule implements IMcpFeatureModule {
           : currentPkg.score.staffCount,
       measures: updatedMeasures,
     );
-    facade.setActiveScore(updatedScore);
+    facade.updateActiveScore(
+      updatedScore,
+      composer: resolvedComposer,
+      transitionLabel: 'tunner_score_set_metadata',
+    );
 
     final sampleMeasure = updatedScore.measures.isNotEmpty
         ? updatedScore.measures[measureIndex ?? 0]
@@ -1461,7 +1488,7 @@ class NotationEditorMcpModule implements IMcpFeatureModule {
 
     return McpToolResult.json({
       'title': updatedScore.title,
-      'composer': _activeComposer,
+      'composer': facade.activeComposer,
       'bpm': updatedScore.baseBpm,
       'staffCount': updatedScore.staffCount,
       'timeSignature': sampleMeasure?.timeSignature.toString(),
@@ -1483,7 +1510,6 @@ class NotationEditorMcpModule implements IMcpFeatureModule {
       return McpToolResult.error('Invalid measureIndex.');
     }
 
-    _history.recordState(currentPkg);
     int quantizedCount = 0;
 
     final updatedMeasures = <MeasureEntity>[];
@@ -1517,7 +1543,10 @@ class NotationEditorMcpModule implements IMcpFeatureModule {
     }
 
     final updatedScore = currentPkg.score.copyWith(measures: updatedMeasures);
-    facade.setActiveScore(updatedScore);
+    facade.updateActiveScore(
+      updatedScore,
+      transitionLabel: 'tunner_score_quantize',
+    );
 
     return McpToolResult.json({
       'quantizedNotesCount': quantizedCount,
@@ -1542,7 +1571,6 @@ class NotationEditorMcpModule implements IMcpFeatureModule {
     }
     final preferFlats = args['preferFlats'] as bool?;
 
-    _history.recordState(currentPkg);
     int transposedCount = 0;
 
     final updatedMeasures = currentPkg.score.measures
@@ -1572,7 +1600,10 @@ class NotationEditorMcpModule implements IMcpFeatureModule {
         .toList(growable: false);
 
     final updatedScore = currentPkg.score.copyWith(measures: updatedMeasures);
-    facade.setActiveScore(updatedScore);
+    facade.updateActiveScore(
+      updatedScore,
+      transitionLabel: 'tunner_score_transpose',
+    );
 
     return McpToolResult.json({
       'semitones': semitones,
@@ -1616,46 +1647,32 @@ class NotationEditorMcpModule implements IMcpFeatureModule {
   }
 
   Future<McpToolResult> _handleUndo(Map<String, dynamic> args) async {
-    final currentPkg = _currentSongPackage();
-    if (currentPkg == null) {
+    final session = facade.scoreSession;
+    if (facade.activeScore == null && !session.canUndo) {
       return McpToolResult.error('No active score in session.');
     }
-    final previous = _history.undo(currentPkg);
-    if (previous == null) {
-      return McpToolResult.json({
-        'applied': false,
-        'undoCount': _history.undoCount,
-        'redoCount': _history.redoCount,
-      });
-    }
-    facade.setActiveScore(previous.score);
+    final applied = facade.undoScore();
     return McpToolResult.json({
-      'applied': true,
-      'undoCount': _history.undoCount,
-      'redoCount': _history.redoCount,
-      'totalMeasures': previous.score.totalMeasures,
+      'applied': applied,
+      'undoCount': session.undoCount,
+      'redoCount': session.redoCount,
+      'activeScoreId': session.activeScoreId,
+      'totalMeasures': facade.activeScore?.totalMeasures ?? 0,
     });
   }
 
   Future<McpToolResult> _handleRedo(Map<String, dynamic> args) async {
-    final currentPkg = _currentSongPackage();
-    if (currentPkg == null) {
+    final session = facade.scoreSession;
+    if (facade.activeScore == null && !session.canRedo) {
       return McpToolResult.error('No active score in session.');
     }
-    final next = _history.redo(currentPkg);
-    if (next == null) {
-      return McpToolResult.json({
-        'applied': false,
-        'undoCount': _history.undoCount,
-        'redoCount': _history.redoCount,
-      });
-    }
-    facade.setActiveScore(next.score);
+    final applied = facade.redoScore();
     return McpToolResult.json({
-      'applied': true,
-      'undoCount': _history.undoCount,
-      'redoCount': _history.redoCount,
-      'totalMeasures': next.score.totalMeasures,
+      'applied': applied,
+      'undoCount': session.undoCount,
+      'redoCount': session.redoCount,
+      'activeScoreId': session.activeScoreId,
+      'totalMeasures': facade.activeScore?.totalMeasures ?? 0,
     });
   }
 
@@ -1706,7 +1723,7 @@ class NotationEditorMcpModule implements IMcpFeatureModule {
       title: (title != null && title.isNotEmpty) ? title : score.title,
       composer: (composer != null && composer.isNotEmpty)
           ? composer
-          : _activeComposer,
+          : facade.activeComposer,
     );
     final bytes = utf8.encode(xml);
 
@@ -1796,7 +1813,7 @@ class NotationEditorMcpModule implements IMcpFeatureModule {
       title: (title != null && title.isNotEmpty) ? title : score.title,
       composer: (composer != null && composer.isNotEmpty)
           ? composer
-          : _activeComposer,
+          : facade.activeComposer,
     );
     final bytes = utf8.encode(abc);
 
@@ -1827,7 +1844,7 @@ class NotationEditorMcpModule implements IMcpFeatureModule {
       title: (title != null && title.isNotEmpty) ? title : score.title,
       composer: (composer != null && composer.isNotEmpty)
           ? composer
-          : _activeComposer,
+          : facade.activeComposer,
     );
 
     final totalMeasures = score.measures.isNotEmpty ? score.measures.length : 1;
@@ -1854,24 +1871,23 @@ class NotationEditorMcpModule implements IMcpFeatureModule {
   // ---------------------------------------------------------------------------
 
   SongPackage? _currentSongPackage() {
-    final score = facade.activeScore;
-    if (score == null) return null;
-    return SongPackage(
-      id: _activeScoreId,
-      title: score.title,
-      composer: _activeComposer,
-      genre: MusicGenre.classical,
-      difficulty: SongDifficulty.intermediate,
-      defaultBpm: score.baseBpm,
-      score: score,
-      tracks: const [
-        AudioTrack(
-          id: 'main_score_track',
-          title: 'Main Score',
-          instrumentIcon: 'piano',
-          volume: 0.9,
-        ),
-      ],
+    return facade.scoreSession.activeSongPackage;
+  }
+
+  static List<HierarchicalNote> _buildInitialStaffRests({
+    required int staffCount,
+    required int durationTicks,
+  }) {
+    final safeStaffCount = staffCount < 1 ? 1 : staffCount;
+    return List<HierarchicalNote>.generate(
+      safeStaffCount,
+      (idx) => HierarchicalNote.rest(
+        startTick: 0,
+        durationTicks: durationTicks,
+        voice: 1,
+        staff: idx + 1,
+      ),
+      growable: false,
     );
   }
 

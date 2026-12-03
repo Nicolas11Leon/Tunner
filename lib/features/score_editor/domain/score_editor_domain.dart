@@ -231,16 +231,20 @@ class ScoreEditorOperations {
             : TimeSignature.commonTime44);
 
     final newIndex = package.score.measures.length;
+    final staffCount = math.max(1, package.score.staffCount);
     final emptyMeasure = MeasureEntity(
       index: newIndex,
       timeSignature: ts,
       notes: [
-        HierarchicalNote(
-          startTick: 0,
-          durationTicks: ts.totalTicks,
-          noteName: "--", // Silencio de compás completo
-          isRest: true,
-        ),
+        for (int s = 1; s <= staffCount; s++)
+          HierarchicalNote(
+            startTick: 0,
+            durationTicks: ts.totalTicks,
+            noteName: "--", // Silencio de compás completo
+            isRest: true,
+            voice: 1,
+            staff: s,
+          ),
       ],
     );
 

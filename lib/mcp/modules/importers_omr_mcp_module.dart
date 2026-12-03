@@ -458,7 +458,14 @@ class ImportersOmrMcpModule implements IMcpFeatureModule {
     }
 
     if (loadAsActive) {
-      facade.setActiveScore(score);
+      final importId = facade.scoreSession.allocateScoreId(prefix: 'import');
+      facade.setActiveScore(
+        score,
+        scoreId: importId,
+        composer: result.package.composer,
+        songPackage: result.package.copyWith(id: importId, score: score),
+        transitionLabel: 'tunner_import_score',
+      );
     }
 
     final summary = {
@@ -513,7 +520,14 @@ class ImportersOmrMcpModule implements IMcpFeatureModule {
     }
 
     if (loadAsActive) {
-      facade.setActiveScore(score);
+      final omrId = facade.scoreSession.allocateScoreId(prefix: 'omr');
+      facade.setActiveScore(
+        score,
+        scoreId: omrId,
+        composer: result.package.composer,
+        songPackage: result.package.copyWith(id: omrId, score: score),
+        transitionLabel: 'tunner_import_pdf_omr',
+      );
     }
 
     final summary = {
@@ -595,7 +609,12 @@ class ImportersOmrMcpModule implements IMcpFeatureModule {
     final score = analysis.score;
 
     if (loadAsActive) {
-      facade.setActiveScore(score);
+      final geomId = facade.scoreSession.allocateScoreId(prefix: 'omr_geom');
+      facade.setActiveScore(
+        score,
+        scoreId: geomId,
+        transitionLabel: 'tunner_omr_process_geometry',
+      );
     }
 
     int totalNotes = 0;
@@ -688,7 +707,14 @@ class ImportersOmrMcpModule implements IMcpFeatureModule {
     }
 
     if (loadAsActive) {
-      facade.setActiveScore(score);
+      final transcribeId = facade.scoreSession.allocateScoreId(
+        prefix: 'transcribe',
+      );
+      facade.setActiveScore(
+        score,
+        scoreId: transcribeId,
+        transitionLabel: 'tunner_transcribe_wav',
+      );
     }
 
     Map<String, dynamic>? pitchContourSummary;
@@ -841,7 +867,14 @@ class ImportersOmrMcpModule implements IMcpFeatureModule {
 
     final score = resultPackage.score;
     if (loadAsActive) {
-      facade.setActiveScore(score);
+      final framesId = facade.scoreSession.allocateScoreId(prefix: 'frames');
+      facade.setActiveScore(
+        score,
+        scoreId: framesId,
+        composer: resultPackage.composer,
+        songPackage: resultPackage.copyWith(id: framesId, score: score),
+        transitionLabel: 'tunner_transcribe_frames',
+      );
     }
 
     int totalNotes = 0;
