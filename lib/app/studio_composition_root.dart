@@ -26,6 +26,7 @@ import '../core/file_system/domain/i_platform_file_gateway.dart';
 import '../core/file_system/domain/studio_file_system_repository.dart';
 import '../core/logging/infrastructure/studio_debug_logger.dart';
 import '../core/packaging/infrastructure/tunner_package_codec_service.dart';
+import '../features/pedagogy_report/infrastructure/pedagogical_report_pdf_generator.dart';
 import '../features/tuner_viewmodel.dart';
 import '../features/tuner/data/pitch_detector_service.dart';
 import '../features/metronome/data/metronome_service.dart';
@@ -322,6 +323,7 @@ class StudioCompositionRoot {
       soundFontSynthesizer: SoundFontSynthesizerService(),
       packageCodec: const TunnerPackageCodecService(),
       heavyComputeRunner: const IsolateHeavyComputeRunner(),
+      pedagogicalPdfGenerator: const PedagogicalReportPdfGenerator(),
       vocalTakeFileGateway: LocalVocalTakeFileGateway(
         platformFileGateway: platformFileGateway,
         logger: StudioDebugLogger.instance,

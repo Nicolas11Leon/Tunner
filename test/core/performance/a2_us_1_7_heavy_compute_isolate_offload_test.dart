@@ -5,6 +5,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tunner/features/pedagogy_report/infrastructure/pedagogical_report_pdf_generator.dart';
 import 'package:provider/provider.dart';
 import 'package:tunner/core/audio/domain/i_studio_audio_channel.dart';
 import 'package:tunner/core/audio/domain/i_studio_audio_engine.dart';
@@ -326,6 +327,7 @@ void main() {
           pitchService: _FakePitchService(),
           metronomeService: _FakeMetroService(),
           heavyComputeRunner: const IsolateHeavyComputeRunner(),
+          pedagogicalPdfGenerator: const PedagogicalReportPdfGenerator(),
         );
         addTearDown(vm.dispose);
 

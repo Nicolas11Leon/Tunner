@@ -283,22 +283,31 @@ class _SongDecomposerModalState extends State<SongDecomposerModal> {
       _timeSignature,
     );
 
-    final decomposedPackage =
-        await SongDecomposerService.decomposeCustomScoreAsync(
-          title: _titleController.text.trim().isEmpty
-              ? "Obra Descompuesta"
-              : _titleController.text.trim(),
-          composer: _composerController.text.trim().isEmpty
-              ? "Músico Local"
-              : _composerController.text.trim(),
-          bpm: _bpm,
-          timeSignature: _timeSignature,
-          measures: parsedMeasures,
-          includeLead: _includeLead,
-          includePiano: _includePiano,
-          includeBass: _includeBass,
-          includeRhythm: _includeRhythm,
-        );
+    final title = _titleController.text.trim().isEmpty
+        ? "Obra Descompuesta"
+        : _titleController.text.trim();
+    final composer = _composerController.text.trim().isEmpty
+        ? "Músico Local"
+        : _composerController.text.trim();
+    final bpm = _bpm;
+    final ts = _timeSignature;
+    final includeLead = _includeLead;
+    final includePiano = _includePiano;
+    final includeBass = _includeBass;
+    final includeRhythm = _includeRhythm;
+    final decomposedPackage = await widget.viewModel.heavyComputeRunner.run(
+      () => SongDecomposerService.decomposeCustomScore(
+        title: title,
+        composer: composer,
+        bpm: bpm,
+        timeSignature: ts,
+        measures: parsedMeasures,
+        includeLead: includeLead,
+        includePiano: includePiano,
+        includeBass: includeBass,
+        includeRhythm: includeRhythm,
+      ),
+    );
 
     if (!mounted) return;
     widget.viewModel.addSongPackage(decomposedPackage);

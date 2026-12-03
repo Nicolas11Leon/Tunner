@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 
 import '../../../core/concurrency/domain/i_heavy_compute_runner.dart';
+import '../../pedagogy_report/domain/i_pedagogical_report_pdf_generator.dart';
 import '../../../core/domain/theory/theory.dart' as theory;
 import '../../../core/audio/domain/i_audio_transcoder_port.dart';
 import '../../../core/audio/domain/i_studio_audio_input_engine.dart';
@@ -320,6 +321,7 @@ class TunerViewModel extends ChangeNotifier
     this.onScoreSessionUpdated,
     ITunnerPackageCodec? packageCodec,
     IHeavyComputeRunner? heavyComputeRunner,
+    IPedagogicalReportPdfGenerator? pedagogicalPdfGenerator,
     IStudioAudioDeviceMatrixPort? audioDeviceMatrixService,
     bool ownsSynthesizer = false,
     IPlatformFileGateway? platformFileGateway,
@@ -384,12 +386,14 @@ class TunerViewModel extends ChangeNotifier
       logger: _logger,
       onNotify: notifyListeners,
       heavyComputeRunner: this.heavyComputeRunner,
+      pedagogicalPdfGenerator: pedagogicalPdfGenerator,
     );
     _vocalPedagogyController = VocalPedagogyController(
       guidedLessonEvaluator: guidedLessonEvaluator ?? GuidedLessonEvaluator(),
       autoTuneProcessor: autoTuneProcessor ?? VocalAutoTuneProcessor(),
       vocalTakeFileGateway:
           vocalTakeFileGateway ?? const NoOpVocalTakeFileGateway(),
+      heavyComputeRunner: this.heavyComputeRunner,
       logger: _logger,
       onNotify: notifyListeners,
       onAutoSave: _triggerAutoSave,
@@ -2081,10 +2085,14 @@ class TunerViewModel extends ChangeNotifier
     final int gen = ++_timbreAsyncGeneration;
     final double sampleRate = effectiveSampleRateHz;
     try {
-      final result = await _harmonicAnalyzer.analyzeAsync(
-        fundamentalHz: targetF0,
-        samples: samples,
-        sampleRate: sampleRate,
+      final maxH = _harmonicAnalyzer.maxHarmonics;
+      final copiedSamples = List<double>.from(samples, growable: false);
+      final result = await heavyComputeRunner.run(
+        () => HarmonicSeriesAnalyzer(maxHarmonics: maxH).analyze(
+          fundamentalHz: targetF0,
+          samples: copiedSamples,
+          sampleRate: sampleRate,
+        ),
       );
       if (_isDisposed || gen != _timbreAsyncGeneration) return;
       _activeTimbreAnalysis = result;

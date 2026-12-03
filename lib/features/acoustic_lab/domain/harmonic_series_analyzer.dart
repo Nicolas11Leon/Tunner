@@ -1,4 +1,3 @@
-import 'dart:isolate';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
@@ -150,26 +149,6 @@ class HarmonicSeriesAnalyzer {
 
   /// Verifica si existe una ventana de Hann en cache para el tamano [n].
   static bool hasCachedHannWindow(int n) => _hannCache.containsKey(n);
-
-  /// Ejecuta [analyze] fuera del hilo de UI mediante [Isolate.run].
-  Future<TimbreAnalysisResult> analyzeAsync({
-    required double fundamentalHz,
-    List<double>? samples,
-    double sampleRate = 44100.0,
-  }) {
-    final maxH = maxHarmonics;
-    final copiedSamples = samples == null
-        ? null
-        : List<double>.from(samples, growable: false);
-    return Isolate.run(() {
-      final analyzer = HarmonicSeriesAnalyzer(maxHarmonics: maxH);
-      return analyzer.analyze(
-        fundamentalHz: fundamentalHz,
-        samples: copiedSamples,
-        sampleRate: sampleRate,
-      );
-    });
-  }
 
   /// Decodifica un archivo WAV (16/24/32-bit float) mediante [OfflineWavDecoder],
   /// auto-detecta la frecuencia fundamental mediante [OfflinePitchContourAnalyzer] / [McleodPitchMethod]

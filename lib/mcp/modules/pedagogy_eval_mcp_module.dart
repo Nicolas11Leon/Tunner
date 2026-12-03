@@ -4,7 +4,7 @@ import '../../features/pedagogy/infrastructure/pedagogical_certificate_pdf_gener
 import '../../features/pedagogy_profiles/domain/adaptive_scaffolding_engine.dart';
 import '../../features/pedagogy_profiles/domain/learner_profile_entity.dart';
 import '../../features/pedagogy_report/domain/pedagogical_report_models.dart';
-import '../../features/pedagogy_report/domain/pedagogical_report_pdf_generator.dart';
+import '../../features/pedagogy_report/infrastructure/pedagogical_report_pdf_generator.dart';
 import '../../features/pedagogy_report/domain/pedagogical_session_aggregator.dart';
 import '../../features/practice_evaluator/domain/note_evaluation_entity.dart';
 import '../../features/practice_evaluator/domain/practice_evaluator_service.dart';

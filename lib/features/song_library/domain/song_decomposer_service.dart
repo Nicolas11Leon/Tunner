@@ -1,4 +1,3 @@
-import 'dart:isolate';
 import 'dart:math' as math;
 
 import '../../../core/domain/theory/theory.dart' hide TimeSignature;
@@ -1102,35 +1101,6 @@ class SongDecomposerService {
       baseBpm: score.baseBpm,
       measures: adaptedMeasures,
       staffCount: score.staffCount,
-    );
-  }
-
-  /// Ejecuta [decomposeCustomScore] en un Isolate secundario para mantener la fluidez de la UI.
-  static Future<SongPackage> decomposeCustomScoreAsync({
-    required String title,
-    required String composer,
-    required int bpm,
-    required TimeSignature timeSignature,
-    required List<MeasureEntity> measures,
-    List<AudioTrack>? customTracks,
-    bool includeLead = true,
-    bool includePiano = true,
-    bool includeBass = true,
-    bool includeRhythm = true,
-  }) {
-    return Isolate.run(
-      () => SongDecomposerService.decomposeCustomScore(
-        title: title,
-        composer: composer,
-        bpm: bpm,
-        timeSignature: timeSignature,
-        measures: measures,
-        customTracks: customTracks,
-        includeLead: includeLead,
-        includePiano: includePiano,
-        includeBass: includeBass,
-        includeRhythm: includeRhythm,
-      ),
     );
   }
 }
