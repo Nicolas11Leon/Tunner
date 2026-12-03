@@ -2,11 +2,16 @@
 class AudioTrack {
   final String id;
   final String title;
-  final String instrumentIcon; // Identificador simbólico (ej: "voice", "piano", "guitar", "flute", "metronome")
-  final double volume;         // Ganancia lineal de 0.0 (silencio) a 1.0 (máximo volumen)
-  final double pan;            // Posición estereofónica de -1.0 (izquierda) a 1.0 (derecha), 0.0 centro
-  final bool isMuted;          // True si el canal está en silencio
-  final bool isSolo;           // True si el canal está en modo Solo exclusivo
+  final String
+  instrumentIcon; // Identificador simbólico (ej: "voice", "piano", "guitar", "flute", "metronome")
+  final double
+  volume; // Ganancia lineal de 0.0 (silencio) a 1.0 (máximo volumen)
+  final double
+  pan; // Posición estereofónica de -1.0 (izquierda) a 1.0 (derecha), 0.0 centro
+  final bool isMuted; // True si el canal está en silencio
+  final bool isSolo; // True si el canal está en modo Solo exclusivo
+  final int? midiChannel; // Canal MIDI explícito (1..16; 10 = percusión GM)
+  final bool isPercussion; // True si la pista es de percusión GM (canal 10)
 
   const AudioTrack({
     required this.id,
@@ -16,6 +21,8 @@ class AudioTrack {
     this.pan = 0.0,
     this.isMuted = false,
     this.isSolo = false,
+    this.midiChannel,
+    this.isPercussion = false,
   });
 
   /// Retorna la ganancia efectiva (de 0.0 a 1.0) teniendo en cuenta si hay algún otro canal en modo solo.
@@ -35,6 +42,8 @@ class AudioTrack {
     double? pan,
     bool? isMuted,
     bool? isSolo,
+    int? midiChannel,
+    bool? isPercussion,
   }) {
     final targetVol = volume ?? this.volume;
     final targetPan = pan ?? this.pan;
@@ -46,6 +55,8 @@ class AudioTrack {
       pan: (targetPan.isFinite ? targetPan : this.pan).clamp(-1.0, 1.0),
       isMuted: isMuted ?? this.isMuted,
       isSolo: isSolo ?? this.isSolo,
+      midiChannel: midiChannel ?? this.midiChannel,
+      isPercussion: isPercussion ?? this.isPercussion,
     );
   }
 
@@ -57,6 +68,8 @@ class AudioTrack {
     'pan': pan,
     'isMuted': isMuted,
     'isSolo': isSolo,
+    if (midiChannel != null) 'midiChannel': midiChannel,
+    if (isPercussion) 'isPercussion': isPercussion,
   };
 
   factory AudioTrack.fromMap(Map<String, dynamic> map) {
@@ -70,6 +83,8 @@ class AudioTrack {
       pan: (rawPan.isFinite ? rawPan : 0.0).clamp(-1.0, 1.0),
       isMuted: map['isMuted'] as bool? ?? false,
       isSolo: map['isSolo'] as bool? ?? false,
+      midiChannel: (map['midiChannel'] as num?)?.toInt(),
+      isPercussion: map['isPercussion'] as bool? ?? false,
     );
   }
 
@@ -83,19 +98,23 @@ class AudioTrack {
         other.volume == volume &&
         other.pan == pan &&
         other.isMuted == isMuted &&
-        other.isSolo == isSolo;
+        other.isSolo == isSolo &&
+        other.midiChannel == midiChannel &&
+        other.isPercussion == isPercussion;
   }
 
   @override
   int get hashCode => Object.hash(
-        id,
-        title,
-        instrumentIcon,
-        volume,
-        pan,
-        isMuted,
-        isSolo,
-      );
+    id,
+    title,
+    instrumentIcon,
+    volume,
+    pan,
+    isMuted,
+    isSolo,
+    midiChannel,
+    isPercussion,
+  );
 }
 
 /// Estado global inmutable de la consola de mezcla multicanal.
@@ -103,10 +122,7 @@ class MixerConsoleEntity {
   final AudioTrack metronomeTrack;
   final List<AudioTrack> stems;
 
-  const MixerConsoleEntity({
-    required this.metronomeTrack,
-    required this.stems,
-  });
+  const MixerConsoleEntity({required this.metronomeTrack, required this.stems});
 
   bool get hasAnySolo => stems.any((t) => t.isSolo) || metronomeTrack.isSolo;
 
@@ -151,7 +167,9 @@ class MixerConsoleEntity {
     }
     return MixerConsoleEntity(
       metronomeTrack: metronomeTrack,
-      stems: stems.map((t) => t.id == trackId ? t.copyWith(volume: newVolume) : t).toList(),
+      stems: stems
+          .map((t) => t.id == trackId ? t.copyWith(volume: newVolume) : t)
+          .toList(),
     );
   }
 
@@ -165,7 +183,9 @@ class MixerConsoleEntity {
     }
     return MixerConsoleEntity(
       metronomeTrack: metronomeTrack,
-      stems: stems.map((t) => t.id == trackId ? t.copyWith(pan: newPan) : t).toList(),
+      stems: stems
+          .map((t) => t.id == trackId ? t.copyWith(pan: newPan) : t)
+          .toList(),
     );
   }
 
@@ -178,7 +198,9 @@ class MixerConsoleEntity {
     }
     return MixerConsoleEntity(
       metronomeTrack: metronomeTrack,
-      stems: stems.map((t) => t.id == trackId ? t.copyWith(isSolo: isSolo) : t).toList(),
+      stems: stems
+          .map((t) => t.id == trackId ? t.copyWith(isSolo: isSolo) : t)
+          .toList(),
     );
   }
 
@@ -207,7 +229,11 @@ class MixerConsoleEntity {
   /// Restaura mute, solo y pan a valores neutros en todas las pistas.
   MixerConsoleEntity resetAll() {
     return MixerConsoleEntity(
-      metronomeTrack: metronomeTrack.copyWith(pan: 0.0, isMuted: false, isSolo: false),
+      metronomeTrack: metronomeTrack.copyWith(
+        pan: 0.0,
+        isMuted: false,
+        isSolo: false,
+      ),
       stems: stems
           .map((t) => t.copyWith(pan: 0.0, isMuted: false, isSolo: false))
           .toList(),
@@ -217,13 +243,17 @@ class MixerConsoleEntity {
   MixerConsoleEntity toggleMute(String trackId) {
     if (trackId == metronomeTrack.id) {
       return MixerConsoleEntity(
-        metronomeTrack: metronomeTrack.copyWith(isMuted: !metronomeTrack.isMuted),
+        metronomeTrack: metronomeTrack.copyWith(
+          isMuted: !metronomeTrack.isMuted,
+        ),
         stems: stems,
       );
     }
     return MixerConsoleEntity(
       metronomeTrack: metronomeTrack,
-      stems: stems.map((t) => t.id == trackId ? t.copyWith(isMuted: !t.isMuted) : t).toList(),
+      stems: stems
+          .map((t) => t.id == trackId ? t.copyWith(isMuted: !t.isMuted) : t)
+          .toList(),
     );
   }
 
@@ -236,7 +266,9 @@ class MixerConsoleEntity {
     }
     return MixerConsoleEntity(
       metronomeTrack: metronomeTrack,
-      stems: stems.map((t) => t.id == trackId ? t.copyWith(isMuted: isMuted) : t).toList(),
+      stems: stems
+          .map((t) => t.id == trackId ? t.copyWith(isMuted: isMuted) : t)
+          .toList(),
     );
   }
 
@@ -249,7 +281,9 @@ class MixerConsoleEntity {
     }
     return MixerConsoleEntity(
       metronomeTrack: metronomeTrack,
-      stems: stems.map((t) => t.id == trackId ? t.copyWith(isSolo: !t.isSolo) : t).toList(),
+      stems: stems
+          .map((t) => t.id == trackId ? t.copyWith(isSolo: !t.isSolo) : t)
+          .toList(),
     );
   }
 
@@ -264,9 +298,9 @@ class MixerConsoleEntity {
   }
 
   Map<String, dynamic> toMap() => {
-        'metronomeTrack': metronomeTrack.toMap(),
-        'stems': stems.map((t) => t.toMap()).toList(),
-      };
+    'metronomeTrack': metronomeTrack.toMap(),
+    'stems': stems.map((t) => t.toMap()).toList(),
+  };
 
   factory MixerConsoleEntity.fromMap(Map<String, dynamic> map) {
     final defaultSetup = MixerConsoleEntity.defaultSetup();
@@ -281,10 +315,7 @@ class MixerConsoleEntity {
         .map(AudioTrack.fromMap)
         .toList();
 
-    return MixerConsoleEntity(
-      metronomeTrack: metronomeTrack,
-      stems: stems,
-    );
+    return MixerConsoleEntity(metronomeTrack: metronomeTrack, stems: stems);
   }
 
   @override

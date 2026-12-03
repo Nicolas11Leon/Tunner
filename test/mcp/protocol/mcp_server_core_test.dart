@@ -234,6 +234,9 @@ void main() {
     );
 
     test('handles resources/list and resources/read', () async {
+      await dispatcher.dispatch(
+        const McpJsonRpcRequest(id: 0, method: 'initialize', params: {}),
+      );
       final listResp = await dispatcher.dispatch(
         const McpJsonRpcRequest(id: 2, method: 'resources/list'),
       );
@@ -263,6 +266,9 @@ void main() {
     test(
       'handles tools/list and tools/call including MCP isError results',
       () async {
+        await dispatcher.dispatch(
+          const McpJsonRpcRequest(id: 0, method: 'initialize', params: {}),
+        );
         final listResp = await dispatcher.dispatch(
           const McpJsonRpcRequest(id: 4, method: 'tools/list'),
         );
@@ -309,6 +315,9 @@ void main() {
     test(
       'handles prompts/list and prompts/get with required argument validation',
       () async {
+        await dispatcher.dispatch(
+          const McpJsonRpcRequest(id: 0, method: 'initialize', params: {}),
+        );
         final listResp = await dispatcher.dispatch(
           const McpJsonRpcRequest(id: 7, method: 'prompts/list'),
         );
@@ -347,6 +356,9 @@ void main() {
     test(
       'returns JSON-RPC error codes -32601, -32602, -32000, -32001',
       () async {
+        await dispatcher.dispatch(
+          const McpJsonRpcRequest(id: 0, method: 'initialize', params: {}),
+        );
         final unknownMethod = await dispatcher.dispatch(
           const McpJsonRpcRequest(id: 10, method: 'unknown/method'),
         );
@@ -429,7 +441,7 @@ void main() {
         expect(first['id'], 1);
         expect(
           (first['result'] as Map<String, dynamic>)['protocolVersion'],
-          '2024-11-05',
+          '2025-03-26',
         );
 
         final second = jsonDecode(outputLines[1]) as Map<String, dynamic>;

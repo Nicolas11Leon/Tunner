@@ -811,7 +811,13 @@ class EarTrainingMcpModule implements IMcpFeatureModule {
     );
 
     if (loadIntoActiveScore) {
-      facade.setActiveScore(songPkg.score);
+      facade.setActiveScore(
+        songPkg.score,
+        scoreId: songPkg.id,
+        composer: songPkg.composer,
+        songPackage: songPkg,
+        transitionLabel: 'tunner_generate_exercise',
+      );
     }
 
     final notes = <Map<String, dynamic>>[];

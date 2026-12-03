@@ -110,8 +110,11 @@ class CanonicalMidiExporter {
     int? programNumber,
     int? format,
     Map<int, int>? staffProgramNumbers,
+    Set<int>? percussionStaves,
   }) {
     final resolvedProgram = programNumber ?? _inferGeneralMidiProgram(package);
+    final resolvedPercussion =
+        percussionStaves ?? _inferPercussionStaves(package);
     return exportScore(
       score: package.score,
       bpm: package.defaultBpm,
@@ -119,7 +122,19 @@ class CanonicalMidiExporter {
       programNumber: resolvedProgram,
       format: format,
       staffProgramNumbers: staffProgramNumbers,
+      percussionStaves: resolvedPercussion,
     );
+  }
+
+  static Set<int> _inferPercussionStaves(SongPackage package) {
+    final result = <int>{};
+    for (int i = 0; i < package.tracks.length; i++) {
+      final track = package.tracks[i];
+      if (track.isPercussion || track.midiChannel == 10) {
+        result.add(i + 1);
+      }
+    }
+    return result;
   }
 
   /// Exporta un [HierarchicalScore] a bytes Standard MIDI File.
@@ -134,6 +149,7 @@ class CanonicalMidiExporter {
     int programNumber = 0,
     int? format,
     Map<int, int>? staffProgramNumbers,
+    Set<int>? percussionStaves,
   }) {
     final streamSet = <(int, int)>{};
     for (final measure in score.measures) {
@@ -176,6 +192,7 @@ class CanonicalMidiExporter {
         trackName: trackName,
         defaultProgramNumber: programNumber,
         staffProgramNumbers: staffProgramNumbers,
+        percussionStaves: percussionStaves,
         streams: streams,
         targetPpq: targetPpq,
         totalScoreMidiTicks: totalScoreMidiTicks,
@@ -544,6 +561,7 @@ class CanonicalMidiExporter {
     required String trackName,
     required int defaultProgramNumber,
     required Map<int, int>? staffProgramNumbers,
+    Set<int>? percussionStaves,
     required List<(int, int)> streams,
     required int targetPpq,
     required int totalScoreMidiTicks,
@@ -568,19 +586,29 @@ class CanonicalMidiExporter {
     );
 
     // Pistas 1..N: Una pista MTrk por cada flujo (staff, voice)
+    int melodicIndex = 0;
     for (int i = 0; i < streams.length; i++) {
       final stream = streams[i];
       final staff = stream.$1;
       final voice = stream.$2;
-      // Evitar canal 9 (percusion GM) en asignacion melodica automatica
-      int channel = i % 15;
-      if (channel >= 9) channel += 1;
+      final isPercussion = percussionStaves?.contains(staff) ?? false;
+      int channel;
+      if (isPercussion) {
+        // Canal MIDI 10 (0-based 9) reservado para percusión General MIDI.
+        channel = 9;
+      } else {
+        // Evitar canal 9 (percusion GM) en asignacion melodica automatica
+        channel = melodicIndex % 15;
+        if (channel >= 9) channel += 1;
+        melodicIndex++;
+      }
 
-      final streamProgram =
-          (staffProgramNumbers != null &&
-              staffProgramNumbers.containsKey(staff))
-          ? staffProgramNumbers[staff]!.clamp(0, 127)
-          : defaultProgramNumber.clamp(0, 127);
+      final streamProgram = isPercussion
+          ? 0
+          : ((staffProgramNumbers != null &&
+                    staffProgramNumbers.containsKey(staff))
+                ? staffProgramNumbers[staff]!.clamp(0, 127)
+                : defaultProgramNumber.clamp(0, 127));
 
       final trackCollector = _TrackEventCollector();
       final subTrackName = utf8.encode(

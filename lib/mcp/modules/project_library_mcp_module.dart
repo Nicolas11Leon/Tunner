@@ -52,6 +52,12 @@ class ProjectLibraryMcpModule implements IMcpFeatureModule {
     _registerPrompts(registry);
   }
 
+  /// Registers only project save/load tools for `--toolset=composition`.
+  void registerCompositionToolset(McpRegistry registry) {
+    registry.registerTool(_buildProjectSaveTool());
+    registry.registerTool(_buildProjectLoadTool());
+  }
+
   // ---------------------------------------------------------------------------
   // Resources
   // ---------------------------------------------------------------------------
@@ -241,48 +247,8 @@ class ProjectLibraryMcpModule implements IMcpFeatureModule {
   // ---------------------------------------------------------------------------
 
   void _registerTools(McpRegistry registry) {
-    registry.registerTool(
-      McpToolDefinition(
-        name: 'tunner_project_save',
-        description:
-            'Saves a binary .tunner project package safely inside the workspace directory, embedding the active score and modular rack configuration.',
-        inputSchema: {
-          'type': 'object',
-          'required': ['relativePath'],
-          'properties': {
-            'relativePath': {'type': 'string'},
-            'projectName': {'type': 'string'},
-            'author': {'type': 'string'},
-            'masterBpm': {'type': 'number', 'minimum': 20.0, 'maximum': 300.0},
-            'referenceA4Hz': {
-              'type': 'number',
-              'minimum': 350.0,
-              'maximum': 500.0,
-            },
-            'musicalKey': {'type': 'string'},
-            'notes': {'type': 'string'},
-          },
-        },
-        handler: _handleProjectSave,
-      ),
-    );
-
-    registry.registerTool(
-      McpToolDefinition(
-        name: 'tunner_project_load',
-        description:
-            'Loads a binary .tunner project package from the workspace directory, updates active project state, and optionally loads its first embedded score.',
-        inputSchema: {
-          'type': 'object',
-          'required': ['relativePath'],
-          'properties': {
-            'relativePath': {'type': 'string'},
-            'loadFirstScore': {'type': 'boolean'},
-          },
-        },
-        handler: _handleProjectLoad,
-      ),
-    );
+    registry.registerTool(_buildProjectSaveTool());
+    registry.registerTool(_buildProjectLoadTool());
 
     registry.registerTool(
       McpToolDefinition(
@@ -356,6 +322,11 @@ class ProjectLibraryMcpModule implements IMcpFeatureModule {
             'includeBass': {'type': 'boolean'},
             'includeRhythm': {'type': 'boolean'},
             'isMinorMode': {'type': 'boolean'},
+            'mergeStems': {
+              'type': 'boolean',
+              'description':
+                  'When true (default), merges all generated stems into ScoreSession as exportable staves/parts.',
+            },
           },
         },
         handler: _handleSongDecompose,
@@ -422,6 +393,41 @@ class ProjectLibraryMcpModule implements IMcpFeatureModule {
   // ---------------------------------------------------------------------------
   // Prompts
   // ---------------------------------------------------------------------------
+
+  McpToolDefinition _buildProjectSaveTool() => McpToolDefinition(
+    name: 'tunner_project_save',
+    description:
+        'Saves a binary .tunner project package safely inside the workspace directory, embedding the active score and modular rack configuration.',
+    inputSchema: {
+      'type': 'object',
+      'required': ['relativePath'],
+      'properties': {
+        'relativePath': {'type': 'string'},
+        'projectName': {'type': 'string'},
+        'author': {'type': 'string'},
+        'masterBpm': {'type': 'number', 'minimum': 20.0, 'maximum': 300.0},
+        'referenceA4Hz': {'type': 'number', 'minimum': 350.0, 'maximum': 500.0},
+        'musicalKey': {'type': 'string'},
+        'notes': {'type': 'string'},
+      },
+    },
+    handler: _handleProjectSave,
+  );
+
+  McpToolDefinition _buildProjectLoadTool() => McpToolDefinition(
+    name: 'tunner_project_load',
+    description:
+        'Loads a binary .tunner project package from the workspace directory, updates active project state, and optionally loads its first embedded score.',
+    inputSchema: {
+      'type': 'object',
+      'required': ['relativePath'],
+      'properties': {
+        'relativePath': {'type': 'string'},
+        'loadFirstScore': {'type': 'boolean'},
+      },
+    },
+    handler: _handleProjectLoad,
+  );
 
   void _registerPrompts(McpRegistry registry) {
     registry.registerPrompt(
@@ -585,11 +591,12 @@ class ProjectLibraryMcpModule implements IMcpFeatureModule {
           _activeSongPackage!.score.title == activeScore.title) {
         songPackages.add(_activeSongPackage!.copyWith(score: activeScore));
       } else {
+        final activeEntry = facade.scoreSession.activeEntry;
         songPackages.add(
           SongPackage(
-            id: 'score_$nowMicros',
+            id: activeEntry?.scoreId ?? 'score_$nowMicros',
             title: activeScore.title,
-            composer: author,
+            composer: activeEntry?.composer ?? author,
             genre: MusicGenre.classical,
             difficulty: SongDifficulty.intermediate,
             defaultBpm: activeScore.baseBpm,
@@ -675,8 +682,15 @@ class ProjectLibraryMcpModule implements IMcpFeatureModule {
 
     facade.setActiveProject(project);
     if (loadFirstScore && project.songPackages.isNotEmpty) {
-      _activeSongPackage = project.songPackages.first;
-      facade.setActiveScore(project.songPackages.first.score);
+      final firstPkg = project.songPackages.first;
+      _activeSongPackage = firstPkg;
+      facade.setActiveScore(
+        firstPkg.score,
+        scoreId: firstPkg.id,
+        composer: firstPkg.composer,
+        songPackage: firstPkg,
+        transitionLabel: 'tunner_project_load',
+      );
     }
 
     return McpToolResult.json({
@@ -804,7 +818,13 @@ class ProjectLibraryMcpModule implements IMcpFeatureModule {
       metronomeTrack: _activeMixerConsole.metronomeTrack,
       stems: found.tracks,
     );
-    facade.setActiveScore(found.score);
+    facade.setActiveScore(
+      found.score,
+      scoreId: found.id,
+      composer: found.composer,
+      songPackage: found,
+      transitionLabel: 'tunner_library_load_song',
+    );
 
     return McpToolResult.json({
       'id': found.id,
@@ -837,9 +857,10 @@ class ProjectLibraryMcpModule implements IMcpFeatureModule {
     final includeBass = args['includeBass'] as bool? ?? true;
     final includeRhythm = args['includeRhythm'] as bool? ?? true;
     final isMinorMode = args['isMinorMode'] as bool?;
+    final mergeStems = args['mergeStems'] as bool? ?? true;
 
     final measures = SongDecomposerService.parseMelodyText(melodyNotation, ts);
-    final package = SongDecomposerService.decomposeCustomScore(
+    var package = SongDecomposerService.decomposeCustomScore(
       title: title,
       composer: composer,
       bpm: bpm,
@@ -852,12 +873,23 @@ class ProjectLibraryMcpModule implements IMcpFeatureModule {
       isMinorMode: isMinorMode,
     );
 
+    if (mergeStems && package.stemScores.isNotEmpty) {
+      final mergedScore = SongDecomposerService.mergeStemsIntoScore(package);
+      package = package.copyWith(score: mergedScore);
+    }
+
     _activeSongPackage = package;
     _activeMixerConsole = MixerConsoleEntity(
       metronomeTrack: _activeMixerConsole.metronomeTrack,
       stems: package.tracks,
     );
-    facade.setActiveScore(package.score);
+    facade.setActiveScore(
+      package.score,
+      scoreId: package.id,
+      composer: package.composer,
+      songPackage: package,
+      transitionLabel: 'tunner_song_decompose',
+    );
 
     return McpToolResult.json({
       'id': package.id,
@@ -865,6 +897,8 @@ class ProjectLibraryMcpModule implements IMcpFeatureModule {
       'composer': package.composer,
       'bpm': package.defaultBpm,
       'totalMeasures': package.totalMeasures,
+      'staffCount': package.score.staffCount,
+      'mergedStems': mergeStems && package.stemScores.isNotEmpty,
       'tracks': package.tracks.map((t) => t.toMap()).toList(growable: false),
       'stemIds': package.stemScores.keys.toList(growable: false),
     });
@@ -957,7 +991,16 @@ class ProjectLibraryMcpModule implements IMcpFeatureModule {
       metronomeTrack: _activeMixerConsole.metronomeTrack,
       stems: adapted.tracks,
     );
-    facade.setActiveScore(adapted.score);
+    final adaptedScoreId = (songId != null && songId.isNotEmpty)
+        ? '${adapted.id}_${instrument.id}'
+        : (facade.activeScoreId ?? adapted.id);
+    facade.setActiveScore(
+      adapted.score,
+      scoreId: adaptedScoreId,
+      composer: adapted.composer,
+      songPackage: adapted,
+      transitionLabel: 'tunner_song_adapt_instrument',
+    );
 
     return McpToolResult.json({
       'id': adapted.id,

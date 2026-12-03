@@ -15,18 +15,27 @@ import 'package:tunner/mcp/tunner_mcp_bootstrap.dart';
 class _CliConfig {
   final String workspacePath;
   final int? ipcPort;
+  final String? ipcToken;
   final bool headlessOnly;
+  final String toolset;
 
   const _CliConfig({
     required this.workspacePath,
     required this.ipcPort,
+    required this.ipcToken,
     required this.headlessOnly,
+    required this.toolset,
   });
 
   factory _CliConfig.parse(List<String> args) {
     final workspacePath = WorkspacePathGuard.resolveCliWorkspacePath(args);
     int? ipcPort;
+    String? ipcToken = Platform.environment['TUNNER_IPC_TOKEN']?.trim();
+    if (ipcToken != null && ipcToken.isEmpty) {
+      ipcToken = null;
+    }
     bool headlessOnly = false;
+    String toolset = TunnerMcpBootstrap.defaultToolset;
 
     for (var i = 0; i < args.length; i++) {
       final arg = args[i];
@@ -44,15 +53,43 @@ class _CliConfig {
             '[WARN][TunnerMcpCli] Ignoring invalid --ipc-port value: $rawPort',
           );
         }
+      } else if (arg == '--ipc-port' && i + 1 < args.length) {
+        final rawPort = args[++i].trim();
+        final parsed = int.tryParse(rawPort);
+        if (parsed != null && parsed > 0 && parsed <= 65535) {
+          ipcPort = parsed;
+        }
+      } else if (arg.startsWith('--ipc-token=')) {
+        final rawToken = arg.substring('--ipc-token='.length).trim();
+        if (rawToken.isNotEmpty) {
+          ipcToken = rawToken;
+        }
+      } else if (arg == '--ipc-token' && i + 1 < args.length) {
+        final rawToken = args[++i].trim();
+        if (rawToken.isNotEmpty) {
+          ipcToken = rawToken;
+        }
       } else if (arg == '--headless-only') {
         headlessOnly = true;
+      } else if (arg.startsWith('--toolset=')) {
+        toolset = arg.substring('--toolset='.length).trim();
+      } else if (arg == '--toolset' && i + 1 < args.length) {
+        toolset = args[++i].trim();
       }
+    }
+
+    try {
+      toolset = TunnerMcpBootstrap.normalizeToolset(toolset);
+    } on ArgumentError catch (e) {
+      throw McpException.invalidParams(e.message.toString());
     }
 
     return _CliConfig(
       workspacePath: workspacePath,
       ipcPort: headlessOnly ? null : ipcPort,
+      ipcToken: headlessOnly ? null : ipcToken,
       headlessOnly: headlessOnly,
+      toolset: toolset,
     );
   }
 }
@@ -80,14 +117,27 @@ Future<void> main(List<String> args) async {
       );
 
       TunnerIpcBridge? ipcBridge;
+      StreamSubscription<TunnerIpcEvent>? ipcEventSub;
       if (!config.headlessOnly && config.ipcPort != null) {
-        final bridge = TunnerIpcBridge(logger: logger);
-        final connected = await bridge.connect(port: config.ipcPort!);
+        final bridge = TunnerIpcBridge(
+          logger: logger,
+          authToken: config.ipcToken,
+        );
+        final connected = await bridge.connect(
+          port: config.ipcPort!,
+          authToken: config.ipcToken,
+        );
         if (connected) {
           ipcBridge = bridge;
           facade.onIpcEvent = bridge.emitEvent;
+          ipcEventSub = bridge.events.listen((event) {
+            if (event.event == 'ui.score.updated') {
+              facade.applyRemoteScoreUpdate(event.payload);
+            }
+          });
           stderr.writeln(
-            '[INFO][TunnerMcpServer] Connected live IPC bridge on 127.0.0.1:${config.ipcPort}',
+            '[INFO][TunnerMcpServer] Connected live IPC bridge on 127.0.0.1:${config.ipcPort} '
+            '(auth=${config.ipcToken != null ? 'enabled' : 'disabled'})',
           );
         } else {
           await bridge.close();
@@ -98,6 +148,7 @@ Future<void> main(List<String> args) async {
         facade: facade,
         headlessOnly: config.headlessOnly,
         ipcPort: ipcBridge?.connectedPort,
+        toolset: config.toolset,
       );
 
       final buildHash = McpBuildInfo.buildHash;
@@ -118,6 +169,7 @@ Future<void> main(List<String> args) async {
         '[INFO][TunnerMcpServer] Starting tunner-mcp-server '
         '(buildHash=$buildHash, '
         'workspace=${workspaceDir.path}, headlessOnly=${config.headlessOnly}, '
+        'toolset=${config.toolset}, '
         'ipcPort=${ipcBridge?.connectedPort ?? 'disabled'}, '
         'modules=${registry.registeredModules.length}, '
         'resources=${registry.resourceCount}, '
@@ -134,6 +186,7 @@ Future<void> main(List<String> args) async {
         );
         await transport.stop();
         facade.onIpcEvent = null;
+        await ipcEventSub?.cancel();
         await ipcBridge?.close();
         facade.dispose();
         exit(0);
@@ -166,6 +219,7 @@ Future<void> main(List<String> args) async {
         await sigintSub?.cancel();
         await sigtermSub?.cancel();
         facade.onIpcEvent = null;
+        await ipcEventSub?.cancel();
         await ipcBridge?.close();
         facade.dispose();
       }

@@ -30,6 +30,32 @@ class TunnerMcpBootstrap {
   /// Total number of domain feature modules bundled with Tunner MCP Server.
   static const int expectedModuleCount = 17;
 
+  /// Default full toolset profile registering all 17 modules.
+  static const String defaultToolset = 'all';
+
+  /// Focused musical composition toolset profile (`--toolset=composition`).
+  static const String compositionToolset = 'composition';
+
+  /// Supported toolset profile identifiers.
+  static const Set<String> supportedToolsets = <String>{
+    'all',
+    'default',
+    'composition',
+  };
+
+  /// Validates and normalizes [toolset], throwing [ArgumentError] on unknown values.
+  static String normalizeToolset(String toolset) {
+    final normalized = toolset.trim().toLowerCase();
+    if (!supportedToolsets.contains(normalized)) {
+      throw ArgumentError.value(
+        toolset,
+        'toolset',
+        'Unsupported MCP toolset "$toolset". Supported: ${supportedToolsets.join(', ')}.',
+      );
+    }
+    return normalized == 'default' ? defaultToolset : normalized;
+  }
+
   /// Instantiates all 17 Tunner MCP domain feature modules bound to [facade].
   static List<IMcpFeatureModule> buildDefaultModules(
     TunnerHeadlessFacade facade,
@@ -113,19 +139,33 @@ class TunnerMcpBootstrap {
     );
   }
 
-  /// Registers baseline server primitives and all 17 feature modules into [registry].
+  /// Registers baseline server primitives and either all 17 feature modules
+  /// (`toolset == 'all'`) or the focused composition profile (`toolset == 'composition'`).
   static McpRegistry registerAll({
     required McpRegistry registry,
     required TunnerHeadlessFacade facade,
     bool headlessOnly = true,
     int? ipcPort,
+    String toolset = defaultToolset,
   }) {
+    final resolvedToolset = normalizeToolset(toolset);
+
     registerCoreServerPrimitives(
       registry: registry,
       facade: facade,
       headlessOnly: headlessOnly,
       ipcPort: ipcPort,
     );
+
+    if (resolvedToolset == compositionToolset) {
+      NotationEditorMcpModule(
+        facade: facade,
+      ).registerCompositionToolset(registry);
+      ProjectLibraryMcpModule(
+        facade: facade,
+      ).registerCompositionToolset(registry);
+      return registry;
+    }
 
     for (final module in buildDefaultModules(facade)) {
       registry.registerModule(module);
@@ -135,18 +175,21 @@ class TunnerMcpBootstrap {
   }
 
   /// Creates and populates a fresh [McpRegistry] with core server primitives
-  /// and all 17 Tunner MCP feature modules.
+  /// and the requested [toolset] profile (`'all'` by default, or `'composition'`).
   static McpRegistry createRegistry({
     required TunnerHeadlessFacade facade,
     bool headlessOnly = true,
     int? ipcPort,
+    String toolset = defaultToolset,
   }) {
+    final resolvedToolset = normalizeToolset(toolset);
     final registry = McpRegistry();
     return registerAll(
       registry: registry,
       facade: facade,
       headlessOnly: headlessOnly,
       ipcPort: ipcPort,
+      toolset: resolvedToolset,
     );
   }
 }
