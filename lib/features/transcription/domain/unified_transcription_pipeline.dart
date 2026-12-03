@@ -419,8 +419,11 @@ class UnifiedTranscriptionPipeline {
     final frames = <UnifiedPitchFrame>[];
     for (int i = 0; i < pitchTrack.length; i++) {
       final s = pitchTrack[i];
-      final double dtMs = (i + 1 < pitchTrack.length)
-          ? (pitchTrack[i + 1].timeMs - s.timeMs).clamp(1.0, 200.0).toDouble()
+      final double rawDiff = (i + 1 < pitchTrack.length)
+          ? (pitchTrack[i + 1].timeMs - s.timeMs).toDouble()
+          : defaultStepMs;
+      final double dtMs = (rawDiff > 0 && rawDiff <= defaultStepMs * 2.5)
+          ? rawDiff
           : defaultStepMs;
 
       final double freq =
@@ -711,33 +714,22 @@ class UnifiedTranscriptionPipeline {
 
     final parsedEvents =
         <({String noteName, bool isRest, int durationTicks})>[];
-    int? lastPitchedEndMs;
+    int lastPitchedEndMs = 0;
 
     for (final seg in segments) {
       if (!seg.isPitched) {
-        if (seg.durationMs >= msPerTick * 0.5) {
-          final rawTicks = math.max(1, (seg.durationMs / msPerTick).round());
-          parsedEvents.add((
-            noteName: '',
-            isRest: true,
-            durationTicks: RhythmicQuantizer.quantizeDuration(rawTicks),
-          ));
-          lastPitchedEndMs = seg.endMs;
-        }
         continue;
       }
 
-      // Insertar silencio explícito si existe una brecha temporal entre notas en pitchTrack
-      if (lastPitchedEndMs != null) {
-        final int gapMs = seg.startMs - lastPitchedEndMs;
-        if (gapMs >= msPerTick * 0.75) {
-          final rawRestTicks = math.max(1, (gapMs / msPerTick).round());
-          parsedEvents.add((
-            noteName: '',
-            isRest: true,
-            durationTicks: RhythmicQuantizer.quantizeDuration(rawRestTicks),
-          ));
-        }
+      // Insertar silencio explícito si existe una brecha temporal desde t=0 o entre notas
+      final int gapMs = seg.startMs - lastPitchedEndMs;
+      if (gapMs >= msPerTick * 0.75) {
+        final rawRestTicks = math.max(1, (gapMs / msPerTick).round());
+        parsedEvents.add((
+          noteName: '',
+          isRest: true,
+          durationTicks: rawRestTicks,
+        ));
       }
 
       final rawTicks = math.max(1, (seg.durationMs / msPerTick).round());
