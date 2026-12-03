@@ -1,18 +1,16 @@
 import 'package:flutter/material.dart';
 
+import '../domain/studio_icon_catalog.dart';
 import '../studio_theme_provider.dart';
+import 'studio_icon.dart';
 
-enum StudioButtonVariant {
-  primary,
-  secondary,
-  ghost,
-  danger,
-}
+enum StudioButtonVariant { primary, secondary, ghost, danger }
 
 /// Crisp, sharp-cornered Tunner Studio style button without Material bloat.
 class StudioButton extends StatelessWidget {
   final String label;
   final IconData? icon;
+  final StudioIconId? studioIconId;
   final VoidCallback? onPressed;
   final StudioButtonVariant variant;
   final bool compact;
@@ -21,6 +19,7 @@ class StudioButton extends StatelessWidget {
     super.key,
     required this.label,
     this.icon,
+    this.studioIconId,
     this.onPressed,
     this.variant = StudioButtonVariant.secondary,
     this.compact = false,
@@ -77,7 +76,15 @@ class StudioButton extends StatelessWidget {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: <Widget>[
-              if (icon != null) ...<Widget>[
+              if (studioIconId != null) ...<Widget>[
+                StudioIcon(
+                  studioIconId!,
+                  size: compact ? 13 : 15,
+                  color: fg,
+                  tintCustomAsset: true,
+                ),
+                const SizedBox(width: 5),
+              ] else if (icon != null) ...<Widget>[
                 Icon(icon, size: compact ? 13 : 15, color: fg),
                 const SizedBox(width: 5),
               ],
@@ -103,6 +110,7 @@ class StudioToggleChip extends StatelessWidget {
   final bool selected;
   final VoidCallback onTap;
   final IconData? icon;
+  final StudioIconId? studioIconId;
 
   const StudioToggleChip({
     super.key,
@@ -110,6 +118,7 @@ class StudioToggleChip extends StatelessWidget {
     required this.selected,
     required this.onTap,
     this.icon,
+    this.studioIconId,
   });
 
   @override
@@ -132,7 +141,15 @@ class StudioToggleChip extends StatelessWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
-            if (icon != null) ...<Widget>[
+            if (studioIconId != null) ...<Widget>[
+              StudioIcon(
+                studioIconId!,
+                size: 13,
+                color: fg,
+                tintCustomAsset: true,
+              ),
+              const SizedBox(width: 5),
+            ] else if (icon != null) ...<Widget>[
               Icon(icon, size: 13, color: fg),
               const SizedBox(width: 5),
             ],

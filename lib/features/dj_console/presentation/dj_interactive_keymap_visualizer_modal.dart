@@ -1,8 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import '../../../core/design_system/studio_design_system.dart';
 import 'package:flutter/services.dart';
-import '../../../core/theme/tunner_theme.dart';
 import '../domain/dj_action.dart';
 import '../domain/dj_keymap_profile_entity.dart';
 import 'dj_console_view_model.dart';
@@ -126,6 +126,7 @@ class _DjInteractiveKeymapVisualizerModalState
 
   @override
   Widget build(BuildContext context) {
+    final tokens = StudioThemeScope.tokensOf(context);
     final palette = widget.palette;
     final vm = widget.viewModel;
     final profile = vm.keymapProfile;
@@ -151,9 +152,9 @@ class _DjInteractiveKeymapVisualizerModalState
         child: Container(
           width: 960,
           decoration: BoxDecoration(
-            color: const Color(0xFF0F121A),
+            color: tokens.panelBackground,
             borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: const Color(0xFF283044), width: 1.5),
+            border: Border.all(color: tokens.borderHairline, width: 1.5),
             boxShadow: [
               BoxShadow(
                 color: Colors.black.withValues(alpha: 0.8),
@@ -210,25 +211,27 @@ class _DjInteractiveKeymapVisualizerModalState
     DjKeymapProfileEntity profile,
     TunnerThemePalette palette,
   ) {
+    final tokens = StudioThemeScope.tokensOf(context);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-      decoration: const BoxDecoration(
-        color: Color(0xFF141924),
+      decoration: BoxDecoration(
+        color: tokens.panelHeaderBackground,
         borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-        border: Border(bottom: BorderSide(color: Color(0xFF222B3D))),
+        border: Border(bottom: BorderSide(color: tokens.borderSubtle)),
       ),
       child: Row(
         children: [
           Container(
             padding: const EdgeInsets.all(8),
             decoration: BoxDecoration(
-              color: const Color(0xFF00E5FF).withValues(alpha: 0.15),
+              color: tokens.accentPrimary.withValues(alpha: 0.15),
               borderRadius: BorderRadius.circular(8),
             ),
-            child: const Icon(
-              Icons.keyboard,
-              color: Color(0xFF00E5FF),
+            child: StudioIcon(
+              StudioIconId.uiSettings,
+              color: tokens.accentPrimary,
               size: 20,
+              tintCustomAsset: true,
             ),
           ),
           const SizedBox(width: 12),
@@ -236,7 +239,7 @@ class _DjInteractiveKeymapVisualizerModalState
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
+                Text(
                   'Configurador Interactivo de Teclado QWERTY',
                   style: TextStyle(
                     color: Colors.white,
@@ -246,10 +249,7 @@ class _DjInteractiveKeymapVisualizerModalState
                 ),
                 Text(
                   'Perfil Activo: ${profile.name} (${profile.keyBindings.length} atajos asignados)',
-                  style: const TextStyle(
-                    color: Color(0xFF8E9BAE),
-                    fontSize: 11,
-                  ),
+                  style: TextStyle(color: tokens.textSecondary, fontSize: 11),
                 ),
               ],
             ),
@@ -258,16 +258,16 @@ class _DjInteractiveKeymapVisualizerModalState
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
               decoration: BoxDecoration(
-                color: const Color(0xFF00E676).withValues(alpha: 0.15),
+                color: tokens.accentSuccess.withValues(alpha: 0.15),
                 borderRadius: BorderRadius.circular(6),
                 border: Border.all(
-                  color: const Color(0xFF00E676).withValues(alpha: 0.5),
+                  color: tokens.accentSuccess.withValues(alpha: 0.5),
                 ),
               ),
               child: Text(
                 'ÚLTIMA TECLA: $_lastKeyPressed',
-                style: const TextStyle(
-                  color: Color(0xFF00E676),
+                style: TextStyle(
+                  color: tokens.accentSuccess,
                   fontSize: 11,
                   fontWeight: FontWeight.bold,
                   fontFamily: 'monospace',
@@ -277,7 +277,12 @@ class _DjInteractiveKeymapVisualizerModalState
             const SizedBox(width: 12),
           ],
           IconButton(
-            icon: const Icon(Icons.close, color: Colors.white70, size: 20),
+            icon: StudioIcon(
+              StudioIconId.uiCloseConfirm,
+              color: tokens.textSecondary,
+              size: 20,
+              tintCustomAsset: true,
+            ),
             onPressed: () => Navigator.of(context).pop(),
           ),
         ],
@@ -286,17 +291,18 @@ class _DjInteractiveKeymapVisualizerModalState
   }
 
   Widget _buildPresetsAndLegendBar(DjConsoleViewModel vm) {
+    final tokens = StudioThemeScope.tokensOf(context);
     final presets = DjKeymapProfileEntity.factoryProfiles();
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
-      color: const Color(0xFF10141E),
+      color: tokens.panelHeaderBackground,
       child: Row(
         children: [
-          const Text(
+          Text(
             'Presets Estándar:',
             style: TextStyle(
-              color: Color(0xFF8E9BAE),
+              color: tokens.textSecondary,
               fontSize: 12,
               fontWeight: FontWeight.w600,
             ),
@@ -314,15 +320,15 @@ class _DjInteractiveKeymapVisualizerModalState
                       key: Key('preset_${preset.id}'),
                       style: OutlinedButton.styleFrom(
                         backgroundColor: isCurrent
-                            ? const Color(0xFF1E283C)
+                            ? tokens.elevatedSurface
                             : Colors.transparent,
                         foregroundColor: isCurrent
-                            ? const Color(0xFF00E5FF)
-                            : const Color(0xFFB0B0C4),
+                            ? tokens.accentPrimary
+                            : tokens.textSecondary,
                         side: BorderSide(
                           color: isCurrent
-                              ? const Color(0xFF00E5FF)
-                              : const Color(0xFF28344A),
+                              ? tokens.accentPrimary
+                              : tokens.borderHairline,
                         ),
                         padding: const EdgeInsets.symmetric(
                           horizontal: 10,
@@ -335,10 +341,7 @@ class _DjInteractiveKeymapVisualizerModalState
                         vm.setKeymapProfile(preset);
                         setState(() {});
                       },
-                      child: Text(
-                        preset.name,
-                        style: const TextStyle(fontSize: 11),
-                      ),
+                      child: Text(preset.name, style: TextStyle(fontSize: 11)),
                     ),
                   );
                 }).toList(),
@@ -346,17 +349,18 @@ class _DjInteractiveKeymapVisualizerModalState
             ),
           ),
           // Legend Color Indicators
-          _buildLegendChip('Deck A', const Color(0xFF00E5FF)),
+          _buildLegendChip('Deck A', tokens.accentPrimary),
           const SizedBox(width: 6),
-          _buildLegendChip('Deck B', const Color(0xFFFFAB00)),
+          _buildLegendChip('Deck B', tokens.accentWarning),
           const SizedBox(width: 6),
-          _buildLegendChip('Crossfader', const Color(0xFF00E676)),
+          _buildLegendChip('Crossfader', tokens.accentSuccess),
         ],
       ),
     );
   }
 
   Widget _buildLegendChip(String label, Color color) {
+    final tokens = StudioThemeScope.tokensOf(context);
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -368,19 +372,20 @@ class _DjInteractiveKeymapVisualizerModalState
         const SizedBox(width: 4),
         Text(
           label,
-          style: const TextStyle(color: Color(0xFF8E9BAE), fontSize: 10),
+          style: TextStyle(color: tokens.textSecondary, fontSize: 10),
         ),
       ],
     );
   }
 
   Widget _buildVisualKeyboard(DjKeymapProfileEntity profile) {
+    final tokens = StudioThemeScope.tokensOf(context);
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: const Color(0xFF090B10),
+        color: tokens.inputSurface,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFF1E2433)),
+        border: Border.all(color: tokens.elevatedSurface),
       ),
       child: Column(
         children: _keyboardRows.map((row) {
@@ -404,6 +409,7 @@ class _DjInteractiveKeymapVisualizerModalState
   }
 
   Widget _buildKeyWidget(_KeyDef keyDef, DjKeymapProfileEntity profile) {
+    final tokens = StudioThemeScope.tokensOf(context);
     final action = profile.resolveAction(keyDef.keyId);
     final isSelected = _selectedKey == keyDef.keyId;
 
@@ -413,26 +419,26 @@ class _DjInteractiveKeymapVisualizerModalState
 
     if (action != null) {
       if (action.name.startsWith('deckA')) {
-        keyColor = const Color(0xFF00E5FF).withValues(alpha: 0.25);
-        textColor = const Color(0xFF00E5FF);
+        keyColor = tokens.accentPrimary.withValues(alpha: 0.25);
+        textColor = tokens.accentPrimary;
         actionLabel = action.displayName.replaceAll('Deck A: ', '');
       } else if (action.name.startsWith('deckB')) {
-        keyColor = const Color(0xFFFFAB00).withValues(alpha: 0.25);
-        textColor = const Color(0xFFFFAB00);
+        keyColor = tokens.accentWarning.withValues(alpha: 0.25);
+        textColor = tokens.accentWarning;
         actionLabel = action.displayName.replaceAll('Deck B: ', '');
       } else {
-        keyColor = const Color(0xFF00E676).withValues(alpha: 0.25);
-        textColor = const Color(0xFF00E676);
+        keyColor = tokens.accentSuccess.withValues(alpha: 0.25);
+        textColor = tokens.accentSuccess;
         actionLabel = action.displayName;
       }
     } else {
-      keyColor = const Color(0xFF161A24);
-      textColor = const Color(0xFF7E8B9E);
+      keyColor = tokens.panelBackground;
+      textColor = tokens.textMuted;
     }
 
     if (isSelected) {
-      keyColor = const Color(0xFFFFD700).withValues(alpha: 0.35);
-      textColor = const Color(0xFFFFD700);
+      keyColor = tokens.accentWarning.withValues(alpha: 0.35);
+      textColor = tokens.accentWarning;
     }
 
     return InkWell(
@@ -451,16 +457,16 @@ class _DjInteractiveKeymapVisualizerModalState
           borderRadius: BorderRadius.circular(6),
           border: Border.all(
             color: isSelected
-                ? const Color(0xFFFFD700)
+                ? tokens.accentWarning
                 : (action != null
                       ? textColor.withValues(alpha: 0.6)
-                      : const Color(0xFF262E40)),
+                      : tokens.borderHairline),
             width: isSelected ? 2.0 : 1.0,
           ),
           boxShadow: isSelected
               ? [
                   BoxShadow(
-                    color: const Color(0xFFFFD700).withValues(alpha: 0.3),
+                    color: tokens.accentWarning.withValues(alpha: 0.3),
                     blurRadius: 8,
                   ),
                 ]
@@ -503,29 +509,30 @@ class _DjInteractiveKeymapVisualizerModalState
     DjKeymapProfileEntity profile,
     DjConsoleViewModel vm,
   ) {
+    final tokens = StudioThemeScope.tokensOf(context);
     final currentAction = profile.resolveAction(_selectedKey!);
 
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 20, vertical: 6),
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: const Color(0xFF141926),
+        color: tokens.panelBackground,
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: const Color(0xFF28344A)),
+        border: Border.all(color: tokens.borderHairline),
       ),
       child: Row(
         children: [
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
             decoration: BoxDecoration(
-              color: const Color(0xFFFFD700).withValues(alpha: 0.2),
+              color: tokens.accentWarning.withValues(alpha: 0.2),
               borderRadius: BorderRadius.circular(6),
-              border: Border.all(color: const Color(0xFFFFD700)),
+              border: Border.all(color: tokens.accentWarning),
             ),
             child: Text(
               'TECLA [$_selectedKey]',
-              style: const TextStyle(
-                color: Color(0xFFFFD700),
+              style: TextStyle(
+                color: tokens.accentWarning,
                 fontWeight: FontWeight.bold,
                 fontSize: 12,
               ),
@@ -536,18 +543,18 @@ class _DjInteractiveKeymapVisualizerModalState
             child: DropdownButtonHideUnderline(
               child: DropdownButton<DjAction>(
                 value: currentAction,
-                hint: const Text(
+                hint: Text(
                   'Seleccionar Acción para asignar a esta tecla...',
-                  style: TextStyle(color: Color(0xFF8E9BAE), fontSize: 12),
+                  style: TextStyle(color: tokens.textSecondary, fontSize: 12),
                 ),
-                dropdownColor: const Color(0xFF181E2E),
+                dropdownColor: tokens.elevatedSurface,
                 isExpanded: true,
                 items: DjAction.values.map((action) {
                   return DropdownMenuItem<DjAction>(
                     value: action,
                     child: Text(
                       '[${action.category}] ${action.displayName}',
-                      style: const TextStyle(color: Colors.white, fontSize: 12),
+                      style: TextStyle(color: Colors.white, fontSize: 12),
                     ),
                   );
                 }).toList(),
@@ -568,14 +575,15 @@ class _DjInteractiveKeymapVisualizerModalState
                 vm.setKeymapProfile(updated);
                 setState(() {});
               },
-              icon: const Icon(
-                Icons.delete_outline,
-                color: Color(0xFFFF5252),
+              icon: StudioIcon(
+                StudioIconId.uiCloseConfirm,
+                color: tokens.accentDanger,
                 size: 16,
+                tintCustomAsset: true,
               ),
-              label: const Text(
+              label: Text(
                 'Desvincular',
-                style: TextStyle(color: Color(0xFFFF5252), fontSize: 12),
+                style: TextStyle(color: tokens.accentDanger, fontSize: 12),
               ),
             ),
           ],
@@ -585,12 +593,13 @@ class _DjInteractiveKeymapVisualizerModalState
   }
 
   Widget _buildFooter(BuildContext context, DjConsoleViewModel vm) {
+    final tokens = StudioThemeScope.tokensOf(context);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-      decoration: const BoxDecoration(
-        color: Color(0xFF121622),
+      decoration: BoxDecoration(
+        color: tokens.panelHeaderBackground,
         borderRadius: BorderRadius.vertical(bottom: Radius.circular(16)),
-        border: Border(top: BorderSide(color: Color(0xFF1E2433))),
+        border: Border(top: BorderSide(color: tokens.borderSubtle)),
       ),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -601,25 +610,29 @@ class _DjInteractiveKeymapVisualizerModalState
               unawaited(vm.resetKeymapToDefault());
               setState(() {});
             },
-            icon: const Icon(Icons.restore, size: 16),
-            label: const Text(
+            icon: StudioIcon(
+              StudioIconId.uiPower,
+              size: 16,
+              tintCustomAsset: true,
+            ),
+            label: Text(
               'Restablecer a Valores de Fábrica',
               style: TextStyle(fontSize: 12),
             ),
             style: OutlinedButton.styleFrom(
-              foregroundColor: const Color(0xFF8E9BAE),
-              side: const BorderSide(color: Color(0xFF28344A)),
+              foregroundColor: tokens.textSecondary,
+              side: BorderSide(color: tokens.borderHairline),
             ),
           ),
           ElevatedButton(
             key: const Key('close_keymap_visualizer_btn'),
             onPressed: () => Navigator.of(context).pop(),
             style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF00E5FF),
+              backgroundColor: tokens.accentPrimary,
               foregroundColor: Colors.black,
               padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
             ),
-            child: const Text(
+            child: Text(
               'Guardar y Cerrar',
               style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
             ),

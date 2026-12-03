@@ -39,7 +39,7 @@ class StudioMasterHardwareConsoleWidget extends StatelessWidget {
       showDialog<void>(
         context: context,
         builder: (ctx) => Dialog(
-          backgroundColor: const Color(0x00000000),
+          backgroundColor: Colors.transparent,
           insetPadding: const EdgeInsets.symmetric(
             horizontal: 24,
             vertical: 24,

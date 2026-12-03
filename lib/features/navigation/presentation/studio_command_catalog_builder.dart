@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
+import '../../../core/design_system/studio_design_system.dart';
 
 import '../../../core/audio/domain/canonical_wav_codec.dart';
 import '../../chord_analyzer/presentation/chord_analyzer_modal.dart';
@@ -45,7 +46,7 @@ class StudioCommandCatalogBuilder {
             ? 'Pausar Metrónomo'
             : 'Iniciar Metrónomo',
         subtitle: 'Alternar pulso rítmico a ${viewModel.bpm.round()} BPM',
-        icon: Icons.access_time,
+        studioIconId: StudioIconId.moduleMetronome,
         category: 'Transporte',
         shortcutLabel: 'Espacio / M',
         onSelect: () => viewModel.toggleMetronome(),
@@ -54,7 +55,7 @@ class StudioCommandCatalogBuilder {
         id: 'rewind_start',
         title: 'Rebobinar al Inicio',
         subtitle: 'Volver al compás 1 de la partitura',
-        icon: Icons.skip_previous,
+        studioIconId: StudioIconId.transportRewind,
         category: 'Transporte',
         shortcutLabel: 'Enter / Return',
         onSelect: () => viewModel.resetSongState(),
@@ -63,7 +64,7 @@ class StudioCommandCatalogBuilder {
         id: 'toggle_loop',
         title: 'Alternar Modo Bucle / Práctica',
         subtitle: 'Repetición cíclica continua de la partitura',
-        icon: Icons.repeat,
+        studioIconId: StudioIconId.transportLoop,
         category: 'Transporte',
         shortcutLabel: 'C',
         onSelect: () => viewModel.togglePracticeMode(),
@@ -72,7 +73,7 @@ class StudioCommandCatalogBuilder {
         id: 'nudge_prev',
         title: 'Retroceder Compás (-1 Compás)',
         subtitle: 'Desplazar el cursor al compás anterior',
-        icon: Icons.arrow_back,
+        studioIconId: StudioIconId.transportRewind,
         category: 'Navegación',
         shortcutLabel: ',',
         onSelect: () => viewModel.previousMeasure(),
@@ -81,7 +82,7 @@ class StudioCommandCatalogBuilder {
         id: 'nudge_next',
         title: 'Avanzar Compás (+1 Compás)',
         subtitle: 'Desplazar el cursor al compás siguiente',
-        icon: Icons.arrow_forward,
+        studioIconId: StudioIconId.transportForward,
         category: 'Navegación',
         shortcutLabel: '.',
         onSelect: () => viewModel.nextMeasure(),
@@ -92,7 +93,7 @@ class StudioCommandCatalogBuilder {
             ? 'Detener Grabación'
             : 'Grabar Toma de Práctica',
         subtitle: 'Capturar audio en vivo para auto-evaluación',
-        icon: Icons.fiber_manual_record,
+        studioIconId: StudioIconId.transportRecord,
         category: 'Grabación',
         shortcutLabel: 'R',
         onSelect: () {
@@ -108,7 +109,7 @@ class StudioCommandCatalogBuilder {
         title: 'Calcular Tap Tempo',
         subtitle:
             'Abrir calibrador interactivo de tempo al compás de la música',
-        icon: Icons.touch_app,
+        studioIconId: StudioIconId.moduleMetronome,
         category: 'Metrónomo',
         shortcutLabel: 'B / T',
         onSelect: () => TapTempoModal.show(context, viewModel),
@@ -117,7 +118,7 @@ class StudioCommandCatalogBuilder {
         id: 'bpm_plus',
         title: 'Aumentar Tempo (+1 BPM)',
         subtitle: 'Acelerar metrónomo un paso',
-        icon: Icons.arrow_upward,
+        studioIconId: StudioIconId.transportForward,
         category: 'Metrónomo',
         shortcutLabel: ']',
         onSelect: () => viewModel.incrementBpm(1),
@@ -126,7 +127,7 @@ class StudioCommandCatalogBuilder {
         id: 'bpm_minus',
         title: 'Disminuir Tempo (-1 BPM)',
         subtitle: 'Desacelerar metrónomo un paso',
-        icon: Icons.arrow_downward,
+        studioIconId: StudioIconId.transportRewind,
         category: 'Metrónomo',
         shortcutLabel: '[',
         onSelect: () => viewModel.decrementBpm(1),
@@ -135,7 +136,7 @@ class StudioCommandCatalogBuilder {
         id: 'tab_home',
         title: 'Abrir Inicio y Dashboard General',
         subtitle: 'Métricas de práctica, tomas de audio y proyectos recientes',
-        icon: Icons.dashboard_rounded,
+        studioIconId: StudioIconId.uiWorkspaceLayout,
         category: 'Navegación',
         shortcutLabel: '1 / F1 / Alt+1',
         onSelect: () => onNavigateToTab(0),
@@ -144,7 +145,7 @@ class StudioCommandCatalogBuilder {
         id: 'tab_tuner',
         title: 'Abrir Afinador Estroboscópico',
         subtitle: 'Afinación de alta precisión de ±0.1 cents',
-        icon: Icons.tune,
+        studioIconId: StudioIconId.moduleTuner,
         category: 'Navegación',
         shortcutLabel: '2 / F2 / Alt+2',
         onSelect: () => onNavigateToTab(1),
@@ -153,7 +154,7 @@ class StudioCommandCatalogBuilder {
         id: 'tab_learning',
         title: 'Abrir Tutor y Lecciones Guiadas',
         subtitle: 'Ejercicios interactivos con evaluación rushing/dragging',
-        icon: Icons.school,
+        studioIconId: StudioIconId.modulePedagogy,
         category: 'Navegación',
         shortcutLabel: '3 / F3 / Alt+3',
         onSelect: () => onNavigateToTab(2),
@@ -162,7 +163,7 @@ class StudioCommandCatalogBuilder {
         id: 'tab_studio',
         title: 'Abrir Rack Modular de Estudio',
         subtitle: 'Estudio multitarea con instrumentos y matriz de conexiones',
-        icon: Icons.view_comfortable,
+        studioIconId: StudioIconId.moduleRack,
         category: 'Navegación',
         shortcutLabel: '4 / F4 / Alt+4',
         onSelect: () => onNavigateToTab(3),
@@ -171,7 +172,7 @@ class StudioCommandCatalogBuilder {
         id: 'tab_library',
         title: 'Abrir Biblioteca de Canciones y Partituras',
         subtitle: 'Gestor y reproductor de partituras SMuFL',
-        icon: Icons.menu_book,
+        studioIconId: StudioIconId.moduleScoreSheet,
         category: 'Navegación',
         shortcutLabel: '5 / F5 / Alt+5',
         onSelect: () => onNavigateToTab(4),
@@ -180,7 +181,7 @@ class StudioCommandCatalogBuilder {
         id: 'tab_dj',
         title: 'Abrir Consola DJ Studio & Mezclador Stems',
         subtitle: 'Controlador de doble plato, ecualización y mezcla 4-stems',
-        icon: Icons.album_rounded,
+        studioIconId: StudioIconId.moduleDjConsole,
         category: 'Navegación',
         shortcutLabel: '6 / F6 / Alt+6',
         onSelect: () => onNavigateToTab(5),
@@ -190,7 +191,7 @@ class StudioCommandCatalogBuilder {
         title: 'Cambiar Instrumento Musical Activo',
         subtitle:
             'Seleccionar entre más de 60 instrumentos orquestales y contemporáneos',
-        icon: Icons.piano,
+        studioIconId: StudioIconId.modulePianoRoll,
         category: 'Instrumento',
         shortcutLabel: 'Cmd+I',
         onSelect: onOpenInstrumentSelector,
@@ -200,7 +201,7 @@ class StudioCommandCatalogBuilder {
         title: 'Abrir Teclado Maestro Universal',
         subtitle:
             'Simulador táctil y polifónico de teclado con afinación tímbrica',
-        icon: Icons.piano_rounded,
+        studioIconId: StudioIconId.modulePianoRoll,
         category: 'Instrumento',
         shortcutLabel: 'K',
         onSelect: () => UniversalMasterKeyboardWidget.show(
@@ -215,7 +216,7 @@ class StudioCommandCatalogBuilder {
         title: 'Abrir Estudio de Edición de Partituras SMuFL',
         subtitle:
             'Editor matricial de compases, notas, silencios y exportación MusicXML',
-        icon: Icons.edit_note_rounded,
+        studioIconId: StudioIconId.moduleScoreEditor,
         category: 'Composición',
         shortcutLabel: 'E',
         onSelect: () => ScoreEditorModal.show(context),
@@ -225,7 +226,7 @@ class StudioCommandCatalogBuilder {
         title: 'Abrir Tutor Armónico (Entonación Justa & Batimentos)',
         subtitle:
             'Afinación Justa (JI), roles armónicos y anulación de batimientos en vivo',
-        icon: Icons.graphic_eq_rounded,
+        studioIconId: StudioIconId.moduleSpectrogram,
         category: 'Pedagogía & Conservatorio',
         onSelect: () {
           final tutorVm = HarmonicTutorViewModel(
@@ -270,7 +271,7 @@ class StudioCommandCatalogBuilder {
         title: 'Entrenador Auditivo a Ciegas (Intervalos)',
         subtitle:
             'Práctica de discriminación auditiva y afinación sin apoyo visual',
-        icon: Icons.hearing,
+        studioIconId: StudioIconId.modulePedagogy,
         category: 'Entrenamiento',
         shortcutLabel: 'Shift+E',
         onSelect: () => BlindEarTrainerModal.show(context, viewModel),
@@ -280,7 +281,7 @@ class StudioCommandCatalogBuilder {
         title: 'Visualizador Polifónico de Acordes y Armónicos',
         subtitle:
             'Descomposición de acordes en tiempo real y serie armónica H1-H8',
-        icon: Icons.piano,
+        studioIconId: StudioIconId.modulePianoRoll,
         category: 'Armonía',
         shortcutLabel: 'Shift+C',
         onSelect: () => ChordAnalyzerModal.show(context, viewModel),
@@ -290,7 +291,7 @@ class StudioCommandCatalogBuilder {
         title: 'Salto Rápido a Tarea (TTC)',
         subtitle:
             'Buscar y saltar al instante a cualquier ejercicio por código o palabra',
-        icon: Icons.flash_on,
+        studioIconId: StudioIconId.uiAutomations,
         category: 'Navegación',
         shortcutLabel: 'J',
         onSelect: () => TaskQuickJumpModal.show(
@@ -314,7 +315,7 @@ class StudioCommandCatalogBuilder {
         id: 'save_session',
         title: 'Guardar Estado de Sesión y Proyecto',
         subtitle: 'Persistir en almacenamiento local todo el estado de trabajo',
-        icon: Icons.save_rounded,
+        studioIconId: StudioIconId.fileSave,
         category: 'Archivo',
         shortcutLabel: 'Ctrl+S',
         onSelect: () async {
@@ -343,7 +344,7 @@ class StudioCommandCatalogBuilder {
         id: 'new_score',
         title: 'Crear Nueva Partitura en Blanco',
         subtitle: 'Iniciar una composición con armadura y métrica limpia',
-        icon: Icons.note_add_rounded,
+        studioIconId: StudioIconId.fileNew,
         category: 'Archivo',
         shortcutLabel: 'Ctrl+N',
         onSelect: () => StudioAssetsModals.showNewScoreDialog(
@@ -356,7 +357,7 @@ class StudioCommandCatalogBuilder {
         id: 'import_file',
         title: 'Importar Archivo o Partitura',
         subtitle: 'Cargar archivos MusicXML, MIDI, .tunner o presets',
-        icon: Icons.folder_open_rounded,
+        studioIconId: StudioIconId.fileOpen,
         category: 'Archivo',
         shortcutLabel: 'Ctrl+O',
         onSelect: () => StudioAssetsModals.showImportScoreDialog(
@@ -369,7 +370,7 @@ class StudioCommandCatalogBuilder {
         id: 'toggle_sidebar',
         title: 'Alternar Barra Lateral y Explorador',
         subtitle: 'Mostrar u ocultar el panel de archivos y herramientas',
-        icon: Icons.view_sidebar_rounded,
+        studioIconId: StudioIconId.uiSidebarToggle,
         category: 'Interfaz',
         shortcutLabel: 'Ctrl+B',
         onSelect: onToggleSidebar,
@@ -379,7 +380,7 @@ class StudioCommandCatalogBuilder {
         title: 'Alternar Vista Dividida Dual',
         subtitle:
             'Trabajar en pantalla compartida con dos herramientas en paralelo',
-        icon: Icons.vertical_split_rounded,
+        studioIconId: StudioIconId.uiWorkspaceLayout,
         category: 'Interfaz',
         shortcutLabel: 'Ctrl+Shift+D',
         onSelect: onToggleDualSplit,
@@ -388,7 +389,7 @@ class StudioCommandCatalogBuilder {
         id: 'toggle_terminal',
         title: 'Alternar Terminal de Comandos OS',
         subtitle: 'Abrir consola Unix de audio DSP y kernel del sistema',
-        icon: Icons.terminal_rounded,
+        studioIconId: StudioIconId.toolTerminal,
         category: 'Sistema',
         shortcutLabel: 'F12 / Ctrl+~',
         onSelect: onToggleTerminal,
@@ -398,7 +399,7 @@ class StudioCommandCatalogBuilder {
         title: 'Mapa de Atajos de Teclado',
         subtitle:
             'Consultar la guía completa de comandos rápidos de producción',
-        icon: Icons.keyboard_rounded,
+        studioIconId: StudioIconId.uiSettings,
         category: 'Ayuda',
         shortcutLabel: '?',
         onSelect: onOpenShortcutsGuide,
@@ -408,7 +409,7 @@ class StudioCommandCatalogBuilder {
         title: 'Personalización Técnica DSP',
         subtitle:
             'Ajustar motor de detección, precisión en cents y tasa de refresco FPS',
-        icon: Icons.tune_rounded,
+        studioIconId: StudioIconId.uiCustomizations,
         category: 'Ajustes',
         onSelect: () => StudioCustomizationsModal.show(context, viewModel),
       ),
@@ -416,7 +417,7 @@ class StudioCommandCatalogBuilder {
         id: 'open_automations',
         title: 'Panel de Automatizaciones de Estudio',
         subtitle: 'Programar rampas de BPM y rutinas de calentamiento',
-        icon: Icons.access_time_rounded,
+        studioIconId: StudioIconId.moduleMetronome,
         category: 'Ajustes',
         onSelect: () => StudioAutomationsModal.show(context, viewModel),
       ),
@@ -424,7 +425,7 @@ class StudioCommandCatalogBuilder {
         id: 'open_matrix',
         title: 'Matriz Universal de Enrutamiento de Audio',
         subtitle: 'Consola maestra con vúmetros dBFS, buffers y reloj maestro',
-        icon: Icons.settings_input_component_rounded,
+        studioIconId: StudioIconId.modulePatchbay,
         category: 'Audio',
         shortcutLabel: 'Ctrl+Shift+I',
         onSelect: onOpenMasterConsole,
@@ -433,7 +434,7 @@ class StudioCommandCatalogBuilder {
         id: 'panic_mute',
         title: 'Silencio Total (Panic Mute)',
         subtitle: 'Detener de inmediato todos los sintetizadores y sonidos',
-        icon: Icons.volume_off,
+        studioIconId: StudioIconId.audioMicOff,
         category: 'Audio',
         shortcutLabel: '0',
         onSelect: () {
@@ -448,7 +449,7 @@ class StudioCommandCatalogBuilder {
         title: 'Bóveda Multimedia (Media Vault)',
         subtitle:
             'Línea de tiempo no lineal DAW, multipista y gestión de assets',
-        icon: Icons.video_library_rounded,
+        studioIconId: StudioIconId.fileFolder,
         category: 'Producción',
         onSelect: () => MediaVaultWorkspaceModal.show(
           context,
@@ -459,7 +460,7 @@ class StudioCommandCatalogBuilder {
         id: 'set_a4_432',
         title: 'Calibrar Referencia A4 = 432 Hz',
         subtitle: 'Ajustar frecuencia maestra del diapasón a 432.0 Hz',
-        icon: Icons.tune,
+        studioIconId: StudioIconId.moduleTuner,
         category: 'Afinación & DSP',
         onSelect: () => viewModel.setReferencePitch(432.0),
       ),
@@ -467,7 +468,7 @@ class StudioCommandCatalogBuilder {
         id: 'set_a4_440',
         title: 'Calibrar Referencia A4 = 440 Hz (Estándar ISO 16)',
         subtitle: 'Restaurar frecuencia de concierto internacional a 440.0 Hz',
-        icon: Icons.tune,
+        studioIconId: StudioIconId.moduleTuner,
         category: 'Afinación & DSP',
         onSelect: () => viewModel.setReferencePitch(440.0),
       ),
@@ -475,7 +476,7 @@ class StudioCommandCatalogBuilder {
         id: 'set_a4_442',
         title: 'Calibrar Referencia A4 = 442 Hz (Orquesta Sinfónica)',
         subtitle: 'Ajustar frecuencia filarmónica europea a 442.0 Hz',
-        icon: Icons.tune,
+        studioIconId: StudioIconId.moduleTuner,
         category: 'Afinación & DSP',
         onSelect: () => viewModel.setReferencePitch(442.0),
       ),
@@ -486,7 +487,7 @@ class StudioCommandCatalogBuilder {
               'Partitura del Proyecto: ${viewModel.workspaceScores[i].title}',
           subtitle:
               'Cargar partitura de ${viewModel.workspaceScores[i].composer} en el atril SMuFL',
-          icon: Icons.library_music_rounded,
+          studioIconId: StudioIconId.fileMusicXmlMidi,
           category: 'Archivos & Partituras',
           onSelect: () {
             viewModel.loadSongPackage(viewModel.workspaceScores[i]);

@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import '../../design_system/studio_theme_provider.dart';
+import '../../design_system/studio_design_system.dart';
 import '../domain/i_studio_workspace_file_system.dart';
 import '../domain/studio_file_system_node.dart';
 import '../domain/studio_file_type.dart';
@@ -44,10 +44,7 @@ class StudioFileSystemModals {
   }) {
     return showDialog<void>(
       context: context,
-      builder: (ctx) => _RenameNodeModalDialog(
-        service: service,
-        node: node,
-      ),
+      builder: (ctx) => _RenameNodeModalDialog(service: service, node: node),
     );
   }
 
@@ -59,10 +56,7 @@ class StudioFileSystemModals {
   }) {
     return showDialog<void>(
       context: context,
-      builder: (ctx) => _MoveNodeModalDialog(
-        service: service,
-        node: node,
-      ),
+      builder: (ctx) => _MoveNodeModalDialog(service: service, node: node),
     );
   }
 
@@ -84,11 +78,20 @@ class StudioFileSystemModals {
         ),
         title: Row(
           children: [
-            Icon(Icons.warning_amber_rounded, color: tokens.statusError, size: 20),
+            StudioIcon(
+              StudioIconId.uiPower,
+              color: tokens.statusError,
+              size: 20,
+              tintCustomAsset: true,
+            ),
             const SizedBox(width: 8),
             Text(
               node.isFolder ? '¿Eliminar Carpeta?' : '¿Eliminar Archivo?',
-              style: TextStyle(color: tokens.textPrimary, fontSize: 14, fontWeight: FontWeight.bold),
+              style: TextStyle(
+                color: tokens.textPrimary,
+                fontSize: 14,
+                fontWeight: FontWeight.bold,
+              ),
             ),
           ],
         ),
@@ -101,7 +104,10 @@ class StudioFileSystemModals {
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(false),
-            child: Text('Cancelar', style: TextStyle(color: tokens.textSecondary)),
+            child: Text(
+              'Cancelar',
+              style: TextStyle(color: tokens.textSecondary),
+            ),
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
@@ -112,7 +118,10 @@ class StudioFileSystemModals {
               service.deleteNode(node.id);
               Navigator.of(ctx).pop(true);
             },
-            child: const Text('Eliminar', style: TextStyle(fontWeight: FontWeight.bold)),
+            child: const Text(
+              'Eliminar',
+              style: TextStyle(fontWeight: FontWeight.bold),
+            ),
           ),
         ],
       ),
@@ -124,10 +133,7 @@ class _CreateFileModalDialog extends StatefulWidget {
   final IStudioWorkspaceFileSystem service;
   final String? targetFolderId;
 
-  const _CreateFileModalDialog({
-    required this.service,
-    this.targetFolderId,
-  });
+  const _CreateFileModalDialog({required this.service, this.targetFolderId});
 
   @override
   State<_CreateFileModalDialog> createState() => _CreateFileModalDialogState();
@@ -169,7 +175,10 @@ class _CreateFileModalDialogState extends State<_CreateFileModalDialog> {
       backgroundColor: tokens.panelBackground,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(tokens.borderRadiusMedium),
-        side: BorderSide(color: tokens.borderHairline, width: tokens.borderWidth),
+        side: BorderSide(
+          color: tokens.borderHairline,
+          width: tokens.borderWidth,
+        ),
       ),
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 420),
@@ -181,7 +190,12 @@ class _CreateFileModalDialogState extends State<_CreateFileModalDialog> {
             children: [
               Row(
                 children: [
-                  Icon(Icons.note_add_outlined, color: tokens.accentPrimary, size: 20),
+                  StudioIcon(
+                    StudioIconId.fileNew,
+                    color: tokens.accentPrimary,
+                    size: 20,
+                    tintCustomAsset: true,
+                  ),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
@@ -195,7 +209,12 @@ class _CreateFileModalDialogState extends State<_CreateFileModalDialog> {
                     ),
                   ),
                   IconButton(
-                    icon: Icon(Icons.close, color: tokens.textMuted, size: 18),
+                    icon: StudioIcon(
+                      StudioIconId.uiCloseConfirm,
+                      color: tokens.textMuted,
+                      size: 18,
+                      tintCustomAsset: true,
+                    ),
                     onPressed: () => Navigator.of(context).pop(),
                   ),
                 ],
@@ -203,7 +222,11 @@ class _CreateFileModalDialogState extends State<_CreateFileModalDialog> {
               const SizedBox(height: 14),
               Text(
                 'Nombre del Documento:',
-                style: TextStyle(color: tokens.textSecondary, fontSize: 11, fontWeight: FontWeight.bold),
+                style: TextStyle(
+                  color: tokens.textSecondary,
+                  fontSize: 11,
+                  fontWeight: FontWeight.bold,
+                ),
               ),
               const SizedBox(height: 6),
               TextField(
@@ -215,11 +238,23 @@ class _CreateFileModalDialogState extends State<_CreateFileModalDialog> {
                   hintStyle: TextStyle(color: tokens.textMuted, fontSize: 11),
                   filled: true,
                   fillColor: tokens.inputSurface,
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(tokens.borderRadiusSmall)),
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 8,
+                  ),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(
+                      tokens.borderRadiusSmall,
+                    ),
+                  ),
                   focusedBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(tokens.borderRadiusSmall),
-                    borderSide: BorderSide(color: tokens.borderFocus, width: 1.5),
+                    borderRadius: BorderRadius.circular(
+                      tokens.borderRadiusSmall,
+                    ),
+                    borderSide: BorderSide(
+                      color: tokens.borderFocus,
+                      width: 1.5,
+                    ),
                   ),
                 ),
                 onSubmitted: (_) => _submit(),
@@ -227,7 +262,11 @@ class _CreateFileModalDialogState extends State<_CreateFileModalDialog> {
               const SizedBox(height: 14),
               Text(
                 'Tipo de Documento:',
-                style: TextStyle(color: tokens.textSecondary, fontSize: 11, fontWeight: FontWeight.bold),
+                style: TextStyle(
+                  color: tokens.textSecondary,
+                  fontSize: 11,
+                  fontWeight: FontWeight.bold,
+                ),
               ),
               const SizedBox(height: 8),
               Wrap(
@@ -239,12 +278,21 @@ class _CreateFileModalDialogState extends State<_CreateFileModalDialog> {
 
                   return InkWell(
                     onTap: () => setState(() => _selectedType = type),
-                    borderRadius: BorderRadius.circular(tokens.borderRadiusSmall),
+                    borderRadius: BorderRadius.circular(
+                      tokens.borderRadiusSmall,
+                    ),
                     child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 5,
+                      ),
                       decoration: BoxDecoration(
-                        color: isSelected ? typeColor.withValues(alpha: 0.22) : tokens.inputSurface,
-                        borderRadius: BorderRadius.circular(tokens.borderRadiusSmall),
+                        color: isSelected
+                            ? typeColor.withValues(alpha: 0.22)
+                            : tokens.inputSurface,
+                        borderRadius: BorderRadius.circular(
+                          tokens.borderRadiusSmall,
+                        ),
                         border: Border.all(
                           color: isSelected ? typeColor : tokens.borderHairline,
                           width: isSelected ? 1.5 : 1.0,
@@ -256,15 +304,22 @@ class _CreateFileModalDialogState extends State<_CreateFileModalDialog> {
                           Container(
                             width: 6,
                             height: 6,
-                            decoration: BoxDecoration(shape: BoxShape.circle, color: typeColor),
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: typeColor,
+                            ),
                           ),
                           const SizedBox(width: 6),
                           Text(
                             type.displayName,
                             style: TextStyle(
-                              color: isSelected ? tokens.textPrimary : tokens.textSecondary,
+                              color: isSelected
+                                  ? tokens.textPrimary
+                                  : tokens.textSecondary,
                               fontSize: 10,
-                              fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+                              fontWeight: isSelected
+                                  ? FontWeight.bold
+                                  : FontWeight.w500,
                             ),
                           ),
                         ],
@@ -279,17 +334,26 @@ class _CreateFileModalDialogState extends State<_CreateFileModalDialog> {
                 children: [
                   TextButton(
                     onPressed: () => Navigator.of(context).pop(),
-                    child: Text('Cancelar', style: TextStyle(color: tokens.textSecondary)),
+                    child: Text(
+                      'Cancelar',
+                      style: TextStyle(color: tokens.textSecondary),
+                    ),
                   ),
                   const SizedBox(width: 8),
                   ElevatedButton(
                     style: ElevatedButton.styleFrom(
                       backgroundColor: tokens.accentPrimary,
                       foregroundColor: Colors.black,
-                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 8,
+                      ),
                     ),
                     onPressed: _submit,
-                    child: const Text('Crear Archivo', style: TextStyle(fontWeight: FontWeight.bold)),
+                    child: const Text(
+                      'Crear Archivo',
+                      style: TextStyle(fontWeight: FontWeight.bold),
+                    ),
                   ),
                 ],
               ),
@@ -305,13 +369,11 @@ class _CreateFolderModalDialog extends StatefulWidget {
   final IStudioWorkspaceFileSystem service;
   final String? targetFolderId;
 
-  const _CreateFolderModalDialog({
-    required this.service,
-    this.targetFolderId,
-  });
+  const _CreateFolderModalDialog({required this.service, this.targetFolderId});
 
   @override
-  State<_CreateFolderModalDialog> createState() => _CreateFolderModalDialogState();
+  State<_CreateFolderModalDialog> createState() =>
+      _CreateFolderModalDialogState();
 }
 
 class _CreateFolderModalDialogState extends State<_CreateFolderModalDialog> {
@@ -348,7 +410,10 @@ class _CreateFolderModalDialogState extends State<_CreateFolderModalDialog> {
       backgroundColor: tokens.panelBackground,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(tokens.borderRadiusMedium),
-        side: BorderSide(color: tokens.borderHairline, width: tokens.borderWidth),
+        side: BorderSide(
+          color: tokens.borderHairline,
+          width: tokens.borderWidth,
+        ),
       ),
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 380),
@@ -360,16 +425,30 @@ class _CreateFolderModalDialogState extends State<_CreateFolderModalDialog> {
             children: [
               Row(
                 children: [
-                  Icon(Icons.create_new_folder_outlined, color: tokens.accentSecondary, size: 20),
+                  StudioIcon(
+                    StudioIconId.fileFolder,
+                    color: tokens.accentSecondary,
+                    size: 20,
+                    tintCustomAsset: true,
+                  ),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
                       'NUEVA CARPETA',
-                      style: TextStyle(color: tokens.textPrimary, fontSize: 13, fontWeight: FontWeight.bold),
+                      style: TextStyle(
+                        color: tokens.textPrimary,
+                        fontSize: 13,
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
                   ),
                   IconButton(
-                    icon: Icon(Icons.close, color: tokens.textMuted, size: 18),
+                    icon: StudioIcon(
+                      StudioIconId.uiCloseConfirm,
+                      color: tokens.textMuted,
+                      size: 18,
+                      tintCustomAsset: true,
+                    ),
                     onPressed: () => Navigator.of(context).pop(),
                   ),
                 ],
@@ -381,14 +460,29 @@ class _CreateFolderModalDialogState extends State<_CreateFolderModalDialog> {
                 style: TextStyle(color: tokens.textPrimary, fontSize: 12),
                 decoration: InputDecoration(
                   labelText: 'Nombre de la carpeta',
-                  labelStyle: TextStyle(color: tokens.textSecondary, fontSize: 11),
+                  labelStyle: TextStyle(
+                    color: tokens.textSecondary,
+                    fontSize: 11,
+                  ),
                   filled: true,
                   fillColor: tokens.inputSurface,
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(tokens.borderRadiusSmall)),
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 8,
+                  ),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(
+                      tokens.borderRadiusSmall,
+                    ),
+                  ),
                   focusedBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(tokens.borderRadiusSmall),
-                    borderSide: BorderSide(color: tokens.accentSecondary, width: 1.5),
+                    borderRadius: BorderRadius.circular(
+                      tokens.borderRadiusSmall,
+                    ),
+                    borderSide: BorderSide(
+                      color: tokens.accentSecondary,
+                      width: 1.5,
+                    ),
                   ),
                 ),
                 onSubmitted: (_) => _submit(),
@@ -399,17 +493,26 @@ class _CreateFolderModalDialogState extends State<_CreateFolderModalDialog> {
                 children: [
                   TextButton(
                     onPressed: () => Navigator.of(context).pop(),
-                    child: Text('Cancelar', style: TextStyle(color: tokens.textSecondary)),
+                    child: Text(
+                      'Cancelar',
+                      style: TextStyle(color: tokens.textSecondary),
+                    ),
                   ),
                   const SizedBox(width: 8),
                   ElevatedButton(
                     style: ElevatedButton.styleFrom(
                       backgroundColor: tokens.accentSecondary,
                       foregroundColor: Colors.black,
-                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 8,
+                      ),
                     ),
                     onPressed: _submit,
-                    child: const Text('Crear Carpeta', style: TextStyle(fontWeight: FontWeight.bold)),
+                    child: const Text(
+                      'Crear Carpeta',
+                      style: TextStyle(fontWeight: FontWeight.bold),
+                    ),
                   ),
                 ],
               ),
@@ -425,10 +528,7 @@ class _RenameNodeModalDialog extends StatefulWidget {
   final IStudioWorkspaceFileSystem service;
   final StudioFileSystemNode node;
 
-  const _RenameNodeModalDialog({
-    required this.service,
-    required this.node,
-  });
+  const _RenameNodeModalDialog({required this.service, required this.node});
 
   @override
   State<_RenameNodeModalDialog> createState() => _RenameNodeModalDialogState();
@@ -465,7 +565,10 @@ class _RenameNodeModalDialogState extends State<_RenameNodeModalDialog> {
       backgroundColor: tokens.panelBackground,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(tokens.borderRadiusMedium),
-        side: BorderSide(color: tokens.borderHairline, width: tokens.borderWidth),
+        side: BorderSide(
+          color: tokens.borderHairline,
+          width: tokens.borderWidth,
+        ),
       ),
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 380),
@@ -477,16 +580,32 @@ class _RenameNodeModalDialogState extends State<_RenameNodeModalDialog> {
             children: [
               Row(
                 children: [
-                  Icon(Icons.edit_outlined, color: tokens.accentPrimary, size: 18),
+                  StudioIcon(
+                    StudioIconId.moduleScoreEditor,
+                    color: tokens.accentPrimary,
+                    size: 18,
+                    tintCustomAsset: true,
+                  ),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      widget.node.isFolder ? 'RENOMBRAR CARPETA' : 'RENOMBRAR ARCHIVO',
-                      style: TextStyle(color: tokens.textPrimary, fontSize: 13, fontWeight: FontWeight.bold),
+                      widget.node.isFolder
+                          ? 'RENOMBRAR CARPETA'
+                          : 'RENOMBRAR ARCHIVO',
+                      style: TextStyle(
+                        color: tokens.textPrimary,
+                        fontSize: 13,
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
                   ),
                   IconButton(
-                    icon: Icon(Icons.close, color: tokens.textMuted, size: 18),
+                    icon: StudioIcon(
+                      StudioIconId.uiCloseConfirm,
+                      color: tokens.textMuted,
+                      size: 18,
+                      tintCustomAsset: true,
+                    ),
                     onPressed: () => Navigator.of(context).pop(),
                   ),
                 ],
@@ -498,11 +617,21 @@ class _RenameNodeModalDialogState extends State<_RenameNodeModalDialog> {
                 style: TextStyle(color: tokens.textPrimary, fontSize: 12),
                 decoration: InputDecoration(
                   labelText: 'Nuevo nombre',
-                  labelStyle: TextStyle(color: tokens.textSecondary, fontSize: 11),
+                  labelStyle: TextStyle(
+                    color: tokens.textSecondary,
+                    fontSize: 11,
+                  ),
                   filled: true,
                   fillColor: tokens.inputSurface,
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(tokens.borderRadiusSmall)),
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 8,
+                  ),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(
+                      tokens.borderRadiusSmall,
+                    ),
+                  ),
                 ),
                 onSubmitted: (_) => _submit(),
               ),
@@ -512,17 +641,26 @@ class _RenameNodeModalDialogState extends State<_RenameNodeModalDialog> {
                 children: [
                   TextButton(
                     onPressed: () => Navigator.of(context).pop(),
-                    child: Text('Cancelar', style: TextStyle(color: tokens.textSecondary)),
+                    child: Text(
+                      'Cancelar',
+                      style: TextStyle(color: tokens.textSecondary),
+                    ),
                   ),
                   const SizedBox(width: 8),
                   ElevatedButton(
                     style: ElevatedButton.styleFrom(
                       backgroundColor: tokens.accentPrimary,
                       foregroundColor: Colors.black,
-                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 8,
+                      ),
                     ),
                     onPressed: _submit,
-                    child: const Text('Guardar', style: TextStyle(fontWeight: FontWeight.bold)),
+                    child: const Text(
+                      'Guardar',
+                      style: TextStyle(fontWeight: FontWeight.bold),
+                    ),
                   ),
                 ],
               ),
@@ -538,10 +676,7 @@ class _MoveNodeModalDialog extends StatefulWidget {
   final IStudioWorkspaceFileSystem service;
   final StudioFileSystemNode node;
 
-  const _MoveNodeModalDialog({
-    required this.service,
-    required this.node,
-  });
+  const _MoveNodeModalDialog({required this.service, required this.node});
 
   @override
   State<_MoveNodeModalDialog> createState() => _MoveNodeModalDialogState();
@@ -550,7 +685,10 @@ class _MoveNodeModalDialog extends StatefulWidget {
 class _MoveNodeModalDialogState extends State<_MoveNodeModalDialog> {
   String? _selectedTargetFolderId;
 
-  List<StudioFolderEntity> _getAvailableFolders(StudioFolderEntity root, String excludeId) {
+  List<StudioFolderEntity> _getAvailableFolders(
+    StudioFolderEntity root,
+    String excludeId,
+  ) {
     final result = <StudioFolderEntity>[];
     void traverse(StudioFolderEntity folder) {
       if (folder.id == excludeId) return;
@@ -561,6 +699,7 @@ class _MoveNodeModalDialogState extends State<_MoveNodeModalDialog> {
         }
       }
     }
+
     traverse(root);
     return result;
   }
@@ -568,7 +707,10 @@ class _MoveNodeModalDialogState extends State<_MoveNodeModalDialog> {
   @override
   void initState() {
     super.initState();
-    final available = _getAvailableFolders(widget.service.rootFolder, widget.node.id);
+    final available = _getAvailableFolders(
+      widget.service.rootFolder,
+      widget.node.id,
+    );
     if (available.isNotEmpty) {
       _selectedTargetFolderId = available.first.id;
     }
@@ -577,7 +719,10 @@ class _MoveNodeModalDialogState extends State<_MoveNodeModalDialog> {
   @override
   Widget build(BuildContext context) {
     final tokens = StudioThemeScope.tokensOf(context);
-    final availableFolders = _getAvailableFolders(widget.service.rootFolder, widget.node.id);
+    final availableFolders = _getAvailableFolders(
+      widget.service.rootFolder,
+      widget.node.id,
+    );
 
     return Dialog(
       backgroundColor: tokens.elevatedSurface,
@@ -595,12 +740,21 @@ class _MoveNodeModalDialogState extends State<_MoveNodeModalDialog> {
             children: [
               Row(
                 children: [
-                  Icon(Icons.drive_file_move_outlined, color: tokens.accentPrimary, size: 18),
+                  StudioIcon(
+                    StudioIconId.fileFolder,
+                    color: tokens.accentPrimary,
+                    size: 18,
+                    tintCustomAsset: true,
+                  ),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
                       'Mover "${widget.node.name}"',
-                      style: TextStyle(color: tokens.textPrimary, fontSize: 13, fontWeight: FontWeight.bold),
+                      style: TextStyle(
+                        color: tokens.textPrimary,
+                        fontSize: 13,
+                        fontWeight: FontWeight.bold,
+                      ),
                       overflow: TextOverflow.ellipsis,
                     ),
                   ),
@@ -616,29 +770,39 @@ class _MoveNodeModalDialogState extends State<_MoveNodeModalDialog> {
                 child: Container(
                   decoration: BoxDecoration(
                     color: tokens.inputSurface,
-                    borderRadius: BorderRadius.circular(tokens.borderRadiusSmall),
+                    borderRadius: BorderRadius.circular(
+                      tokens.borderRadiusSmall,
+                    ),
                     border: Border.all(color: tokens.borderHairline),
                   ),
                   child: ListView.separated(
                     itemCount: availableFolders.length,
-                    separatorBuilder: (context, index) => Divider(height: 1, color: tokens.borderHairline),
+                    separatorBuilder: (context, index) =>
+                        Divider(height: 1, color: tokens.borderHairline),
                     itemBuilder: (ctx, index) {
                       final f = availableFolders[index];
                       final isChosen = f.id == _selectedTargetFolderId;
                       return ListTile(
                         dense: true,
                         visualDensity: VisualDensity.compact,
-                        leading: Icon(
-                          Icons.folder_outlined,
+                        leading: StudioIcon(
+                          StudioIconId.fileFolder,
                           size: 16,
-                          color: isChosen ? tokens.accentPrimary : tokens.textSecondary,
+                          color: isChosen
+                              ? tokens.accentPrimary
+                              : tokens.textSecondary,
+                          tintCustomAsset: true,
                         ),
                         title: Text(
                           f.relativePath.isEmpty ? '/' : f.relativePath,
                           style: TextStyle(
-                            color: isChosen ? tokens.accentPrimary : tokens.textPrimary,
+                            color: isChosen
+                                ? tokens.accentPrimary
+                                : tokens.textPrimary,
                             fontSize: 11,
-                            fontWeight: isChosen ? FontWeight.bold : FontWeight.normal,
+                            fontWeight: isChosen
+                                ? FontWeight.bold
+                                : FontWeight.normal,
                           ),
                         ),
                         selected: isChosen,
@@ -658,22 +822,34 @@ class _MoveNodeModalDialogState extends State<_MoveNodeModalDialog> {
                 children: [
                   TextButton(
                     onPressed: () => Navigator.of(context).pop(),
-                    child: Text('Cancelar', style: TextStyle(color: tokens.textSecondary)),
+                    child: Text(
+                      'Cancelar',
+                      style: TextStyle(color: tokens.textSecondary),
+                    ),
                   ),
                   const SizedBox(width: 8),
                   ElevatedButton(
                     style: ElevatedButton.styleFrom(
                       backgroundColor: tokens.accentPrimary,
                       foregroundColor: Colors.black,
-                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 8,
+                      ),
                     ),
                     onPressed: _selectedTargetFolderId == null
                         ? null
                         : () {
-                            widget.service.moveNode(widget.node.id, _selectedTargetFolderId!);
+                            widget.service.moveNode(
+                              widget.node.id,
+                              _selectedTargetFolderId!,
+                            );
                             Navigator.of(context).pop();
                           },
-                    child: const Text('Mover Aquí', style: TextStyle(fontWeight: FontWeight.bold)),
+                    child: const Text(
+                      'Mover Aquí',
+                      style: TextStyle(fontWeight: FontWeight.bold),
+                    ),
                   ),
                 ],
               ),

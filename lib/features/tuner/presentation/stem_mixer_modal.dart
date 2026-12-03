@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import '../../../core/design_system/studio_design_system.dart';
 import '../../tuner_viewmodel.dart';
 
 /// Modal de consola mezcladora de pistas y stems de acompañamiento (Stems & Metronome Mixer).
@@ -46,10 +47,11 @@ class StemMixerModal {
                       children: [
                         Row(
                           children: [
-                            Icon(
-                              Icons.equalizer,
+                            StudioIcon(
+                              StudioIconId.moduleSpectrogram,
                               color: palette.primaryAccent,
                               size: 22,
+                              tintCustomAsset: true,
                             ),
                             const SizedBox(width: 8),
                             Text(
@@ -64,10 +66,11 @@ class StemMixerModal {
                           ],
                         ),
                         IconButton(
-                          icon: Icon(
-                            Icons.close,
+                          icon: StudioIcon(
+                            StudioIconId.uiCloseConfirm,
                             color: palette.textMutedColor,
                             size: 20,
+                            tintCustomAsset: true,
                           ),
                           onPressed: () => Navigator.pop(context),
                         ),
@@ -87,12 +90,12 @@ class StemMixerModal {
                     ...allTracks.map((track) {
                       final isMetro = track.id == "metronome";
                       final iconData = isMetro
-                          ? Icons.timer_outlined
+                          ? StudioIconId.moduleMetronome
                           : (track.instrumentIcon == "mic"
-                                ? Icons.mic
+                                ? StudioIconId.audioMicOn
                                 : (track.instrumentIcon == "piano"
-                                      ? Icons.piano
-                                      : Icons.music_note));
+                                      ? StudioIconId.modulePianoRoll
+                                      : StudioIconId.fileMusicXmlMidi));
 
                       final effectiveGain = track.getEffectiveGain(
                         hasAnySolo: mixer.hasAnySolo,
@@ -126,12 +129,13 @@ class StemMixerModal {
                               children: [
                                 Row(
                                   children: [
-                                    Icon(
+                                    StudioIcon(
                                       iconData,
                                       color: isMetro
                                           ? palette.primaryAccent
                                           : palette.textColor,
                                       size: 18,
+                                      tintCustomAsset: true,
                                     ),
                                     const SizedBox(width: 8),
                                     Text(

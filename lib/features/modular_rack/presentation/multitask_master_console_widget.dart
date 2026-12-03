@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import '../../../core/design_system/studio_design_system.dart';
 import 'package:provider/provider.dart';
 import '../../../core/design_system/atoms/studio_text_controller_scope.dart';
 import '../../../core/logging/domain/i_studio_logger.dart';
@@ -27,6 +28,7 @@ class MultitaskMasterConsoleWidget extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tokens = StudioThemeScope.tokensOf(context);
     return ListenableBuilder(
       listenable: viewModel,
       builder: (context, _) {
@@ -39,7 +41,7 @@ class MultitaskMasterConsoleWidget extends StatelessWidget {
         return Container(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
           decoration: BoxDecoration(
-            color: const Color(0xFF0F172A),
+            color: tokens.panelHeaderBackground,
             border: Border(
               bottom: BorderSide(
                 color: primaryColor.withValues(alpha: 0.3),
@@ -100,10 +102,11 @@ class MultitaskMasterConsoleWidget extends StatelessWidget {
                               ),
                             ),
                             const SizedBox(width: 4),
-                            Icon(
-                              Icons.arrow_drop_down,
+                            StudioIcon(
+                              StudioIconId.uiAddRemove,
                               color: primaryColor,
-                              size: 16,
+                              size: 14,
+                              tintCustomAsset: true,
                             ),
                           ],
                         ),
@@ -115,10 +118,11 @@ class MultitaskMasterConsoleWidget extends StatelessWidget {
 
                   // Botón Teclado Emulador de Estrofas
                   IconButton(
-                    icon: const Icon(
-                      Icons.piano,
-                      color: Color(0xFF38BDF8),
+                    icon: StudioIcon(
+                      StudioIconId.modulePianoRoll,
+                      color: tokens.accentPrimary,
                       size: 22,
+                      tintCustomAsset: true,
                     ),
                     tooltip: 'Teclado Maestro & Reproductor de Estrofas',
                     onPressed: () {
@@ -145,7 +149,12 @@ class MultitaskMasterConsoleWidget extends StatelessWidget {
 
                   // Botón Personalización Acústica y Desafinación
                   IconButton(
-                    icon: Icon(Icons.tune, color: primaryColor, size: 22),
+                    icon: StudioIcon(
+                      StudioIconId.moduleTuner,
+                      color: primaryColor,
+                      size: 22,
+                      tintCustomAsset: true,
+                    ),
                     tooltip: 'Personalizar Tono, Timbre & Desafinación',
                     onPressed: () {
                       InstrumentCustomizationModal.show(
@@ -170,18 +179,19 @@ class MultitaskMasterConsoleWidget extends StatelessWidget {
                         borderRadius: BorderRadius.circular(8),
                         border: Border.all(
                           color: connectionsCount > 0
-                              ? const Color(0xFF10B981)
+                              ? tokens.accentSuccess
                               : Colors.white24,
                         ),
                       ),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(
-                            Icons.alt_route,
+                          StudioIcon(
+                            StudioIconId.modulePatchbay,
                             size: 14,
+                            tintCustomAsset: true,
                             color: connectionsCount > 0
-                                ? const Color(0xFF10B981)
+                                ? tokens.accentSuccess
                                 : Colors.white60,
                           ),
                           const SizedBox(width: 6),
@@ -189,7 +199,7 @@ class MultitaskMasterConsoleWidget extends StatelessWidget {
                             'PATCHBAY ($connectionsCount)',
                             style: TextStyle(
                               color: connectionsCount > 0
-                                  ? const Color(0xFF10B981)
+                                  ? tokens.accentSuccess
                                   : Colors.white70,
                               fontSize: 11,
                               fontWeight: FontWeight.bold,
@@ -204,12 +214,13 @@ class MultitaskMasterConsoleWidget extends StatelessWidget {
 
                   // Menú de Gestión de Archivos de Proyecto Propietario (.tunner / .tnt)
                   PopupMenuButton<String>(
-                    icon: const Icon(
-                      Icons.folder_open,
-                      color: Color(0xFF38BDF8),
+                    icon: StudioIcon(
+                      StudioIconId.fileFolder,
+                      color: tokens.accentPrimary,
                       size: 20,
+                      tintCustomAsset: true,
                     ),
-                    color: const Color(0xFF1E293B),
+                    color: tokens.elevatedSurface,
                     tooltip: 'Proyectos y Archivos (.tunner)',
                     onSelected: (action) {
                       switch (action) {
@@ -227,15 +238,16 @@ class MultitaskMasterConsoleWidget extends StatelessWidget {
                           break;
                       }
                     },
-                    itemBuilder: (context) => const [
+                    itemBuilder: (context) => [
                       PopupMenuItem(
                         value: 'save_project',
                         child: Row(
                           children: [
-                            Icon(
-                              Icons.save,
+                            StudioIcon(
+                              StudioIconId.fileSave,
                               size: 16,
-                              color: Color(0xFF10B981),
+                              color: tokens.accentSuccess,
+                              tintCustomAsset: true,
                             ),
                             SizedBox(width: 8),
                             Expanded(
@@ -255,10 +267,11 @@ class MultitaskMasterConsoleWidget extends StatelessWidget {
                         value: 'load_project',
                         child: Row(
                           children: [
-                            Icon(
-                              Icons.drive_folder_upload,
+                            StudioIcon(
+                              StudioIconId.fileOpen,
                               size: 16,
-                              color: Color(0xFFF59E0B),
+                              color: tokens.accentWarning,
+                              tintCustomAsset: true,
                             ),
                             SizedBox(width: 8),
                             Expanded(
@@ -278,10 +291,11 @@ class MultitaskMasterConsoleWidget extends StatelessWidget {
                         value: 'import_tool',
                         child: Row(
                           children: [
-                            Icon(
-                              Icons.file_open,
+                            StudioIcon(
+                              StudioIconId.fileOpen,
                               size: 16,
-                              color: Color(0xFF38BDF8),
+                              color: tokens.accentPrimary,
+                              tintCustomAsset: true,
                             ),
                             SizedBox(width: 8),
                             Expanded(
@@ -301,10 +315,11 @@ class MultitaskMasterConsoleWidget extends StatelessWidget {
                         value: 'new_project',
                         child: Row(
                           children: [
-                            Icon(
-                              Icons.refresh,
+                            StudioIcon(
+                              StudioIconId.uiPower,
                               size: 16,
-                              color: Colors.white60,
+                              color: tokens.textSecondary,
+                              tintCustomAsset: true,
                             ),
                             SizedBox(width: 8),
                             Expanded(
@@ -327,15 +342,16 @@ class MultitaskMasterConsoleWidget extends StatelessWidget {
 
                   // Menú rápido de Presets de Estudio
                   PopupMenuButton<String>(
-                    icon: const Icon(
-                      Icons.tune,
-                      color: Colors.white70,
+                    icon: StudioIcon(
+                      StudioIconId.moduleTuner,
+                      color: tokens.textSecondary,
                       size: 20,
+                      tintCustomAsset: true,
                     ),
-                    color: const Color(0xFF1E293B),
+                    color: tokens.elevatedSurface,
                     tooltip: 'Presets de Sesión',
                     onSelected: (preset) => viewModel.loadPreset(preset),
-                    itemBuilder: (context) => const [
+                    itemBuilder: (context) => [
                       PopupMenuItem(
                         value: 'calentamiento',
                         child: Text(
@@ -373,13 +389,11 @@ class MultitaskMasterConsoleWidget extends StatelessWidget {
                     height: 8,
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
-                      color: isRunning
-                          ? const Color(0xFF10B981)
-                          : Colors.white24,
+                      color: isRunning ? tokens.accentSuccess : Colors.white24,
                       boxShadow: isRunning
                           ? [
-                              const BoxShadow(
-                                color: Color(0xFF10B981),
+                              BoxShadow(
+                                color: tokens.accentSuccess,
                                 blurRadius: 8,
                                 spreadRadius: 2,
                               ),
@@ -406,10 +420,11 @@ class MultitaskMasterConsoleWidget extends StatelessWidget {
 
                   // Botón STOP Maestro
                   IconButton(
-                    icon: const Icon(
-                      Icons.stop,
-                      color: Colors.white70,
+                    icon: StudioIcon(
+                      StudioIconId.transportStop,
+                      color: tokens.textSecondary,
                       size: 22,
+                      tintCustomAsset: true,
                     ),
                     tooltip: 'Detener Todo',
                     onPressed: isRunning || isRecording
@@ -435,12 +450,13 @@ class MultitaskMasterConsoleWidget extends StatelessWidget {
 
                   // Botón PLAY / PAUSE Maestro
                   IconButton(
-                    icon: Icon(
+                    icon: StudioIcon(
                       isRunning
-                          ? Icons.pause_circle_filled
-                          : Icons.play_circle_filled,
+                          ? StudioIconId.transportPause
+                          : StudioIconId.transportPlay,
                       color: primaryColor,
-                      size: 32,
+                      size: 28,
+                      tintCustomAsset: true,
                     ),
                     tooltip: isRunning ? 'Pausar Sesión' : 'Iniciar Sesión',
                     onPressed: () {
@@ -459,13 +475,10 @@ class MultitaskMasterConsoleWidget extends StatelessWidget {
 
                   // Botón RECORD Maestro
                   IconButton(
-                    icon: Icon(
-                      isRecording
-                          ? Icons.radio_button_checked
-                          : Icons.fiber_manual_record,
-                      color: isRecording
-                          ? const Color(0xFFEF4444)
-                          : Colors.white60,
+                    icon: StudioIcon(
+                      StudioIconId.transportRecord,
+                      tintCustomAsset: true,
+                      color: isRecording ? tokens.accentDanger : Colors.white60,
                       size: 26,
                     ),
                     tooltip: isRecording
@@ -498,13 +511,14 @@ class MultitaskMasterConsoleWidget extends StatelessWidget {
   }
 
   void _showSaveProjectDialog(BuildContext context) {
+    final tokens = StudioThemeScope.tokensOf(context);
     unawaited(
       showDialog<void>(
         context: context,
         builder: (ctx) => StudioTextControllerScope(
           initialText: 'Mi_Proyecto_Estudio',
           builder: (ctx, controller) => AlertDialog(
-            backgroundColor: const Color(0xFF1E293B),
+            backgroundColor: tokens.elevatedSurface,
             title: const Text(
               'GUARDAR PROYECTO COMPRIMIDO (.TUNNER)',
               style: TextStyle(
@@ -537,7 +551,7 @@ class MultitaskMasterConsoleWidget extends StatelessWidget {
                       borderRadius: BorderRadius.circular(8),
                     ),
                     focusedBorder: OutlineInputBorder(
-                      borderSide: const BorderSide(color: Color(0xFF10B981)),
+                      borderSide: BorderSide(color: tokens.accentSuccess),
                       borderRadius: BorderRadius.circular(8),
                     ),
                   ),
@@ -554,7 +568,7 @@ class MultitaskMasterConsoleWidget extends StatelessWidget {
               ),
               ElevatedButton(
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF10B981),
+                  backgroundColor: tokens.accentSuccess,
                   foregroundColor: Colors.black,
                 ),
                 onPressed: () async {
@@ -570,7 +584,7 @@ class MultitaskMasterConsoleWidget extends StatelessWidget {
                           content: Text(
                             'Proyecto guardado exitosamente en: $path',
                           ),
-                          backgroundColor: const Color(0xFF10B981),
+                          backgroundColor: tokens.accentSuccess,
                         ),
                       );
                     }
@@ -589,6 +603,7 @@ class MultitaskMasterConsoleWidget extends StatelessWidget {
   }
 
   void _showLoadProjectDialog(BuildContext context) {
+    final tokens = StudioThemeScope.tokensOf(context);
     _showFileTransferDialog(
       context: context,
       title: 'CARGAR PROYECTO (.TUNNER)',
@@ -596,7 +611,7 @@ class MultitaskMasterConsoleWidget extends StatelessWidget {
           'Selecciona un archivo de proyecto (.tunner) para restaurar las herramientas, ajustes y el cableado completo del Patchbay.',
       hintLabel: 'Ruta del archivo .tunner',
       actionLabel: 'CARGAR (.TUNNER)',
-      accentColor: const Color(0xFFF59E0B),
+      accentColor: tokens.accentWarning,
       onPickNative: viewModel.pickAndLoadProject,
       onLoadPath: viewModel.loadProjectFromFile,
       successPrefix: 'Proyecto cargado correctamente',
@@ -604,6 +619,7 @@ class MultitaskMasterConsoleWidget extends StatelessWidget {
   }
 
   void _showImportToolDialog(BuildContext context) {
+    final tokens = StudioThemeScope.tokensOf(context);
     _showFileTransferDialog(
       context: context,
       title: 'IMPORTAR HERRAMIENTA PRESET (.TNT)',
@@ -611,7 +627,7 @@ class MultitaskMasterConsoleWidget extends StatelessWidget {
           'Selecciona un archivo preset (.tnt) para montar la herramienta directamente en la sesion actual con su configuracion acustica.',
       hintLabel: 'Ruta del archivo .tnt',
       actionLabel: 'IMPORTAR (.TNT)',
-      accentColor: const Color(0xFF38BDF8),
+      accentColor: tokens.accentPrimary,
       onPickNative: viewModel.pickAndImportToolPreset,
       onLoadPath: viewModel.importToolPresetFromFile,
       successPrefix: 'Herramienta importada correctamente',
@@ -629,13 +645,14 @@ class MultitaskMasterConsoleWidget extends StatelessWidget {
     required Future<void> Function(String path) onLoadPath,
     required String successPrefix,
   }) {
+    final tokens = StudioThemeScope.tokensOf(context);
     unawaited(
       showDialog<void>(
         context: context,
         builder: (ctx) => StudioTextControllerScope(
           initialText: '',
           builder: (ctx, controller) => AlertDialog(
-            backgroundColor: const Color(0xFF1E293B),
+            backgroundColor: tokens.elevatedSurface,
             title: Text(
               title,
               style: const TextStyle(
@@ -657,7 +674,12 @@ class MultitaskMasterConsoleWidget extends StatelessWidget {
                 SizedBox(
                   width: double.infinity,
                   child: OutlinedButton.icon(
-                    icon: Icon(Icons.folder_open, size: 16, color: accentColor),
+                    icon: StudioIcon(
+                      StudioIconId.fileFolder,
+                      size: 16,
+                      color: accentColor,
+                      tintCustomAsset: true,
+                    ),
                     label: Text(
                       'EXPLORAR ARCHIVO',
                       style: TextStyle(color: accentColor, fontSize: 11),
@@ -674,7 +696,7 @@ class MultitaskMasterConsoleWidget extends StatelessWidget {
                           ScaffoldMessenger.of(context).showSnackBar(
                             SnackBar(
                               content: Text('$successPrefix: $pickedName'),
-                              backgroundColor: const Color(0xFF10B981),
+                              backgroundColor: tokens.accentSuccess,
                             ),
                           );
                         }
@@ -736,7 +758,7 @@ class MultitaskMasterConsoleWidget extends StatelessWidget {
                       ScaffoldMessenger.of(context).showSnackBar(
                         SnackBar(
                           content: Text('$successPrefix: $path'),
-                          backgroundColor: const Color(0xFF10B981),
+                          backgroundColor: tokens.accentSuccess,
                         ),
                       );
                     }

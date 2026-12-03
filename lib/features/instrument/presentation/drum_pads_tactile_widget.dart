@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
+import '../../../core/design_system/studio_design_system.dart';
 import '../domain/universal_instrument_definition.dart';
 import 'visual_interface_profile_ui_ext.dart';
 
 /// Cuadrícula táctil interactiva de pads de percusión con animación reactiva al golpe.
 class DrumPadsTactileWidget extends StatefulWidget {
   final UniversalInstrumentDefinition instrument;
-  final ValueChanged<int>? onDrumHit; // Retorna la nota GM (ej: 36 Bombo, 38 Caja)
+  final ValueChanged<int>?
+  onDrumHit; // Retorna la nota GM (ej: 36 Bombo, 38 Caja)
 
   const DrumPadsTactileWidget({
     super.key,
@@ -21,14 +23,62 @@ class _DrumPadsTactileWidgetState extends State<DrumPadsTactileWidget> {
   int? _activeHitIndex;
 
   final List<Map<String, dynamic>> _pads = const [
-    {'name': 'BOMBO', 'gm': 36, 'color': Color(0xFFEF4444), 'iconData': Icons.album_rounded, 'code': 'BD'},
-    {'name': 'CAJA / SNARE', 'gm': 38, 'color': Color(0xFFF59E0B), 'iconData': Icons.radio_button_checked_rounded, 'code': 'SD'},
-    {'name': 'HI-HAT CERRADO', 'gm': 42, 'color': Color(0xFF10B981), 'iconData': Icons.radio_button_unchecked_rounded, 'code': 'CHH'},
-    {'name': 'HI-HAT ABIERTO', 'gm': 46, 'color': Color(0xFF06B6D4), 'iconData': Icons.trip_origin_rounded, 'code': 'OHH'},
-    {'name': 'TOM ALTO', 'gm': 50, 'color': Color(0xFF8B5CF6), 'iconData': Icons.adjust_rounded, 'code': 'T1'},
-    {'name': 'TOM PISO', 'gm': 43, 'color': Color(0xFFEC4899), 'iconData': Icons.adjust_rounded, 'code': 'FT'},
-    {'name': 'CRASH', 'gm': 49, 'color': Color(0xFFEAB308), 'iconData': Icons.blur_circular_rounded, 'code': 'CR'},
-    {'name': 'RIDE', 'gm': 51, 'color': Color(0xFF38BDF8), 'iconData': Icons.circle_outlined, 'code': 'RD'},
+    {
+      'name': 'BOMBO',
+      'gm': 36,
+      'color': Color(0xFFEF4444),
+      'iconData': StudioIconId.moduleDjConsole,
+      'code': 'BD',
+    },
+    {
+      'name': 'CAJA / SNARE',
+      'gm': 38,
+      'color': Color(0xFFF59E0B),
+      'iconData': StudioIconId.transportRecord,
+      'code': 'SD',
+    },
+    {
+      'name': 'HI-HAT CERRADO',
+      'gm': 42,
+      'color': Color(0xFF10B981),
+      'iconData': StudioIconId.uiAddRemove,
+      'code': 'CHH',
+    },
+    {
+      'name': 'HI-HAT ABIERTO',
+      'gm': 46,
+      'color': Color(0xFF06B6D4),
+      'iconData': StudioIconId.moduleSpectrogram,
+      'code': 'OHH',
+    },
+    {
+      'name': 'TOM ALTO',
+      'gm': 50,
+      'color': Color(0xFF8B5CF6),
+      'iconData': StudioIconId.moduleMetronome,
+      'code': 'T1',
+    },
+    {
+      'name': 'TOM PISO',
+      'gm': 43,
+      'color': Color(0xFFEC4899),
+      'iconData': StudioIconId.moduleMetronome,
+      'code': 'FT',
+    },
+    {
+      'name': 'CRASH',
+      'gm': 49,
+      'color': Color(0xFFEAB308),
+      'iconData': StudioIconId.moduleDrone,
+      'code': 'CR',
+    },
+    {
+      'name': 'RIDE',
+      'gm': 51,
+      'color': Color(0xFF38BDF8),
+      'iconData': StudioIconId.uiLock,
+      'code': 'RD',
+    },
   ];
 
   void _triggerPad(int index, int gm) {
@@ -60,7 +110,10 @@ class _DrumPadsTactileWidgetState extends State<DrumPadsTactileWidget> {
               Expanded(
                 child: Row(
                   children: [
-                    Text(widget.instrument.visualProfile.smuflGlyph, style: const TextStyle(fontSize: 18)),
+                    Text(
+                      widget.instrument.visualProfile.smuflGlyph,
+                      style: const TextStyle(fontSize: 18),
+                    ),
                     const SizedBox(width: 8),
                     Flexible(
                       child: Text(
@@ -97,7 +150,10 @@ class _DrumPadsTactileWidgetState extends State<DrumPadsTactileWidget> {
                 final int rows = (_pads.length / 4).ceil().clamp(1, 4);
                 final double rowSpacing = (rows - 1) * 8.0;
                 final double cellExtent =
-                    ((constraints.maxHeight - rowSpacing) / rows).clamp(28.0, 200.0);
+                    ((constraints.maxHeight - rowSpacing) / rows).clamp(
+                      28.0,
+                      200.0,
+                    );
 
                 return GridView.builder(
                   physics: const NeverScrollableScrollPhysics(),
@@ -117,7 +173,10 @@ class _DrumPadsTactileWidgetState extends State<DrumPadsTactileWidget> {
                       onTapDown: (_) => _triggerPad(index, pad['gm'] as int),
                       child: AnimatedContainer(
                         duration: const Duration(milliseconds: 80),
-                        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 4,
+                          vertical: 2,
+                        ),
                         decoration: BoxDecoration(
                           color: isHit
                               ? padColor.withValues(alpha: 0.45)
@@ -133,7 +192,7 @@ class _DrumPadsTactileWidgetState extends State<DrumPadsTactileWidget> {
                                     color: padColor.withValues(alpha: 0.5),
                                     blurRadius: 12,
                                     spreadRadius: 2,
-                                  )
+                                  ),
                                 ]
                               : null,
                         ),
@@ -144,7 +203,12 @@ class _DrumPadsTactileWidgetState extends State<DrumPadsTactileWidget> {
                             mainAxisAlignment: MainAxisAlignment.center,
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              Icon(pad['iconData'] as IconData, size: 14, color: isHit ? Colors.white : padColor),
+                              StudioIcon(
+                                pad['iconData'] as StudioIconId,
+                                size: 14,
+                                color: isHit ? Colors.white : padColor,
+                                tintCustomAsset: true,
+                              ),
                               const SizedBox(height: 2),
                               Text(
                                 pad['name'] as String,

@@ -27,6 +27,7 @@ class StudioPromptSuggestionsBuilder {
     required VoidCallback onMasterTogglePlayPause,
     required VoidCallback onMasterStop,
   }) {
+    final tokens = StudioThemeScope.tokensOf(context);
     return [
       PromptSuggestion(
         id: 'cmd_tuner',
@@ -36,7 +37,7 @@ class StudioPromptSuggestionsBuilder {
         description: 'Afinación en tiempo real con aguja centesimal ±0.1c',
         category: 'Afinación',
         shortcut: 'A',
-        icon: Icons.tune_rounded,
+        studioIconId: StudioIconId.moduleTuner,
         onExecute: (_) => onNavigateTab(1),
       ),
       PromptSuggestion(
@@ -50,7 +51,7 @@ class StudioPromptSuggestionsBuilder {
             'Alternar pulso rítmico acústico a ${viewModel.bpm.round()} BPM',
         category: 'Transporte',
         shortcut: 'Espacio',
-        icon: Icons.access_time_rounded,
+        studioIconId: StudioIconId.moduleMetronome,
         onExecute: (_) => viewModel.toggleMetronome(),
       ),
       PromptSuggestion(
@@ -61,7 +62,7 @@ class StudioPromptSuggestionsBuilder {
         description: 'Establecer tempo del metrónomo (ej. /bpm 120)',
         category: 'Metrónomo',
         shortcut: '[ / ]',
-        icon: Icons.speed_rounded,
+        studioIconId: StudioIconId.moduleMetronome,
         onExecute: (raw) => onParseAndSetBpm(raw),
       ),
       PromptSuggestion(
@@ -72,7 +73,7 @@ class StudioPromptSuggestionsBuilder {
         description: 'Calibrar frecuencia de referencia (ej. /calibrar 442)',
         category: 'Afinación',
         shortcut: 'Alt+↑',
-        icon: Icons.waves_rounded,
+        studioIconId: StudioIconId.moduleDrone,
         onExecute: (raw) => onParseAndSetPitch(raw),
       ),
       PromptSuggestion(
@@ -85,7 +86,7 @@ class StudioPromptSuggestionsBuilder {
         description: 'Capturar audio en vivo para autoevaluación',
         category: 'Grabación',
         shortcut: 'R',
-        icon: Icons.fiber_manual_record_rounded,
+        studioIconId: StudioIconId.transportRecord,
         onExecute: (_) {
           if (viewModel.isRecording) {
             unawaited(viewModel.stopPracticeRecording());
@@ -101,7 +102,7 @@ class StudioPromptSuggestionsBuilder {
         title: 'Espectrograma FFT en Vivo',
         description: 'Distribución armónica y densidad espectral',
         category: 'Laboratorio',
-        icon: Icons.analytics_outlined,
+        studioIconId: StudioIconId.moduleSpectrogram,
         onExecute: (_) => HarmonicSpectrogramModal.show(context),
       ),
       PromptSuggestion(
@@ -111,7 +112,7 @@ class StudioPromptSuggestionsBuilder {
         title: 'Dron Armónico & Temperamentos',
         description: 'Tono sinusoidal continuo para práctica pura',
         category: 'Afinación',
-        icon: Icons.volume_up_outlined,
+        studioIconId: StudioIconId.audioVolumeOn,
         onExecute: (_) => HarmonicDroneModal.show(context, viewModel),
       ),
       PromptSuggestion(
@@ -122,7 +123,7 @@ class StudioPromptSuggestionsBuilder {
         description: 'Detección simultánea de tríadas y extensiones',
         category: 'Laboratorio',
         shortcut: 'Shift+C',
-        icon: Icons.stacked_bar_chart_rounded,
+        studioIconId: StudioIconId.moduleChordAnalyzer,
         onExecute: (_) => ChordAnalyzerModal.show(context, viewModel),
       ),
       PromptSuggestion(
@@ -133,7 +134,7 @@ class StudioPromptSuggestionsBuilder {
         description: 'Discriminación de intervalos armónicos',
         category: 'Conservatorio',
         shortcut: 'Shift+E',
-        icon: Icons.hearing_outlined,
+        studioIconId: StudioIconId.modulePedagogy,
         onExecute: (_) => BlindEarTrainerModal.show(context, viewModel),
       ),
       PromptSuggestion(
@@ -144,7 +145,7 @@ class StudioPromptSuggestionsBuilder {
         description: 'Estudio de efectos encadenados en tiempo real',
         category: 'Estudio',
         shortcut: '4',
-        icon: Icons.view_agenda_outlined,
+        studioIconId: StudioIconId.moduleRack,
         onExecute: (_) => onNavigateTab(3),
       ),
       PromptSuggestion(
@@ -155,7 +156,7 @@ class StudioPromptSuggestionsBuilder {
         description: 'Lector, visor interactivo y stems de obras',
         category: 'Composición',
         shortcut: '5',
-        icon: Icons.menu_book_outlined,
+        studioIconId: StudioIconId.moduleScoreSheet,
         onExecute: (_) => onNavigateTab(4),
       ),
       PromptSuggestion(
@@ -166,7 +167,7 @@ class StudioPromptSuggestionsBuilder {
         description: 'Cambiar familia, clave y transposición',
         category: 'Configuración',
         shortcut: 'Ctrl+I',
-        icon: Icons.music_note_rounded,
+        studioIconId: StudioIconId.fileMusicXmlMidi,
         onExecute: (_) => onOpenInstrumentSelector(),
       ),
       PromptSuggestion(
@@ -177,7 +178,7 @@ class StudioPromptSuggestionsBuilder {
         description: 'Detener metrónomo y grabación de inmediato',
         category: 'Transporte',
         shortcut: '0',
-        icon: Icons.volume_off_rounded,
+        studioIconId: StudioIconId.audioMicOff,
         onExecute: (_) {
           if (viewModel.isMetronomeActive) viewModel.toggleMetronome();
           if (viewModel.isRecording) {
@@ -193,7 +194,7 @@ class StudioPromptSuggestionsBuilder {
         description: 'Matriz de ruteo, vúmetro y masterización DSP',
         category: 'Hardware',
         shortcut: 'Ctrl+Shift+I',
-        icon: Icons.tune_rounded,
+        studioIconId: StudioIconId.moduleTuner,
         onExecute: (_) => onOpenMasterConsole(),
       ),
       PromptSuggestion(
@@ -204,7 +205,7 @@ class StudioPromptSuggestionsBuilder {
         description: 'Sincronizar metrónomo, consola DJ y partituras',
         category: 'Transporte',
         shortcut: 'Shift+Espacio',
-        icon: Icons.play_arrow_rounded,
+        studioIconId: StudioIconId.transportPlay,
         onExecute: (_) => onMasterTogglePlayPause(),
       ),
       PromptSuggestion(
@@ -215,7 +216,7 @@ class StudioPromptSuggestionsBuilder {
         description: 'Detener y reiniciar todos los generadores del estudio',
         category: 'Transporte',
         shortcut: 'Shift+Esc',
-        icon: Icons.stop_rounded,
+        studioIconId: StudioIconId.transportStop,
         onExecute: (_) => onMasterStop(),
       ),
       PromptSuggestion(
@@ -227,7 +228,7 @@ class StudioPromptSuggestionsBuilder {
             'Configurar osciladores, envolvente ADSR y timbres acústicos',
         category: 'Composición',
         shortcut: 'Ctrl+Shift+S',
-        icon: Icons.piano,
+        studioIconId: StudioIconId.modulePianoRoll,
         onExecute: (_) => PolyphonicSynthModal.show(
           context,
           viewModel,
@@ -242,7 +243,7 @@ class StudioPromptSuggestionsBuilder {
         description: 'Alternar lectura métrica y síntesis de la obra actual',
         category: 'Composición',
         shortcut: 'Espacio',
-        icon: Icons.music_note,
+        studioIconId: StudioIconId.fileMusicXmlMidi,
         onExecute: (_) {
           if (viewModel.isMetronomePlaying) {
             viewModel.stopSong();
@@ -260,7 +261,7 @@ class StudioPromptSuggestionsBuilder {
             'Empaquetar sesión, partitura, presets y matriz con firma SHA-256',
         category: 'Proyectos',
         shortcut: 'Ctrl+S',
-        icon: Icons.inventory_2,
+        studioIconId: StudioIconId.fileSave,
         onExecute: (_) {
           final bytes = viewModel.exportCurrentProjectToTunner();
           ScaffoldMessenger.of(context).showSnackBar(
@@ -268,7 +269,7 @@ class StudioPromptSuggestionsBuilder {
               content: Text(
                 'Proyecto exportado a formato canónico .tunner (${bytes.lengthInBytes} bytes)',
               ),
-              backgroundColor: const Color(0xFF10B981),
+              backgroundColor: tokens.accentSuccess,
               duration: const Duration(seconds: 3),
             ),
           );
@@ -282,7 +283,7 @@ class StudioPromptSuggestionsBuilder {
         description: 'Importar archivos MusicXML, MIDI, ABC, PDF o WAV',
         category: 'Archivos',
         shortcut: 'Ctrl+O',
-        icon: Icons.file_open_outlined,
+        studioIconId: StudioIconId.fileOpen,
         onExecute: (_) => StudioAssetsModals.showImportScoreDialog(
           context: context,
           viewModel: viewModel,
@@ -297,7 +298,7 @@ class StudioPromptSuggestionsBuilder {
         description: 'Inicializar partitura en blanco en el espacio de trabajo',
         category: 'Composición',
         shortcut: 'Ctrl+N',
-        icon: Icons.post_add_rounded,
+        studioIconId: StudioIconId.fileNew,
         onExecute: (_) => StudioAssetsModals.showNewScoreDialog(
           context: context,
           viewModel: viewModel,
@@ -311,7 +312,7 @@ class StudioPromptSuggestionsBuilder {
         title: 'Guardar Preset de Afinación',
         description: 'Almacenar afinación actual en biblioteca local',
         category: 'Afinación',
-        icon: Icons.bookmark_add_outlined,
+        studioIconId: StudioIconId.filePreset,
         onExecute: (_) => StudioAssetsModals.showNewTuningPresetDialog(
           context: context,
           viewModel: viewModel,
@@ -326,7 +327,7 @@ class StudioPromptSuggestionsBuilder {
             'Mezclador de 2 Decks, jog scratch, stems isolator y sampler',
         category: 'Producción',
         shortcut: 'Alt+6',
-        icon: Icons.album_rounded,
+        studioIconId: StudioIconId.moduleDjConsole,
         onExecute: (_) => onNavigateTab(5),
       ),
       PromptSuggestion(
@@ -336,7 +337,7 @@ class StudioPromptSuggestionsBuilder {
         title: 'Consola DJ & Mezclador en Vivo',
         description: 'Abrir mesa de mezclas para directo y performance',
         category: 'Producción',
-        icon: Icons.album_rounded,
+        studioIconId: StudioIconId.moduleDjConsole,
         onExecute: (_) => onNavigateTab(5),
       ),
       PromptSuggestion(
@@ -348,7 +349,7 @@ class StudioPromptSuggestionsBuilder {
             'Catálogo exhaustivo de comandos y atajos de memoria muscular',
         category: 'Sistema',
         shortcut: '?',
-        icon: Icons.help_outline_rounded,
+        studioIconId: StudioIconId.uiSettings,
         onExecute: (_) => KeyboardShortcutsCheatSheetModal.show(
           context: context,
           palette: viewModel.currentPalette,
@@ -364,7 +365,7 @@ class StudioPromptSuggestionsBuilder {
         description: 'Navegar al afinador estroboscópico',
         category: 'Módulos',
         shortcut: 'Alt+1',
-        icon: Icons.tune_rounded,
+        studioIconId: StudioIconId.moduleTuner,
         onExecute: (_) => onNavigateTab(1),
       ),
       PromptSuggestion(
@@ -375,7 +376,7 @@ class StudioPromptSuggestionsBuilder {
         description: 'Navegar al panel de control de tempo y pulso',
         category: 'Módulos',
         shortcut: 'Alt+0',
-        icon: Icons.access_time_rounded,
+        studioIconId: StudioIconId.moduleMetronome,
         onExecute: (_) => onNavigateTab(0),
       ),
       PromptSuggestion(
@@ -386,7 +387,7 @@ class StudioPromptSuggestionsBuilder {
         description: 'Navegar a la consola modular de efectos',
         category: 'Módulos',
         shortcut: 'Alt+4',
-        icon: Icons.view_agenda_outlined,
+        studioIconId: StudioIconId.moduleRack,
         onExecute: (_) => onNavigateTab(3),
       ),
       PromptSuggestion(
@@ -397,7 +398,7 @@ class StudioPromptSuggestionsBuilder {
         description: 'Navegar al tutor guiado de compás y entonación',
         category: 'Módulos',
         shortcut: 'Alt+3',
-        icon: Icons.school_outlined,
+        studioIconId: StudioIconId.modulePedagogy,
         onExecute: (_) => onNavigateTab(2),
       ),
       PromptSuggestion(
@@ -408,7 +409,7 @@ class StudioPromptSuggestionsBuilder {
         description: 'Navegar al visor de notación musical',
         category: 'Módulos',
         shortcut: 'Alt+5',
-        icon: Icons.menu_book_outlined,
+        studioIconId: StudioIconId.moduleScoreSheet,
         onExecute: (_) => onNavigateTab(4),
       ),
       PromptSuggestion(
@@ -419,7 +420,7 @@ class StudioPromptSuggestionsBuilder {
         description: 'Navegar al espacio de DJ y mezcla 2-Decks',
         category: 'Módulos',
         shortcut: 'Alt+6',
-        icon: Icons.album_rounded,
+        studioIconId: StudioIconId.moduleDjConsole,
         onExecute: (_) => onNavigateTab(5),
       ),
       PromptSuggestion(
@@ -429,7 +430,7 @@ class StudioPromptSuggestionsBuilder {
         title: 'Espacio de Laboratorio Acústico',
         description: 'Abrir espectrograma FFT armónico',
         category: 'Módulos',
-        icon: Icons.analytics_outlined,
+        studioIconId: StudioIconId.moduleSpectrogram,
         onExecute: (_) => HarmonicSpectrogramModal.show(context),
       ),
       PromptSuggestion(
@@ -439,7 +440,7 @@ class StudioPromptSuggestionsBuilder {
         title: 'Analizador Polifónico de Acordes',
         description: 'Abrir analizador de acordes simultáneos',
         category: 'Módulos',
-        icon: Icons.stacked_bar_chart_rounded,
+        studioIconId: StudioIconId.moduleChordAnalyzer,
         onExecute: (_) => ChordAnalyzerModal.show(context, viewModel),
       ),
     ];

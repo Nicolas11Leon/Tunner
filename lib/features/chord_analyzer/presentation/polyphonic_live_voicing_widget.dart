@@ -1,8 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import '../../../core/design_system/studio_design_system.dart';
 import 'package:provider/provider.dart';
-import '../../../core/theme/tunner_theme.dart';
 import '../../acoustic_lab/domain/harmonic_series_analyzer.dart';
 import '../../navigation/presentation/contextual_help_sheet.dart';
 import '../../tuner/presentation/acoustic_telemetry_bus.dart';
@@ -247,9 +247,9 @@ class _PolyphonicLiveVoicingWidgetState
                   Container(
                     width: 6,
                     height: 6,
-                    decoration: const BoxDecoration(
+                    decoration: BoxDecoration(
                       shape: BoxShape.circle,
-                      color: Color(0xFF10B981),
+                      color: StudioThemeScope.tokensOf(context).accentSuccess,
                     ),
                   ),
                   const SizedBox(width: 6),
@@ -302,7 +302,7 @@ class _PolyphonicLiveVoicingWidgetState
               voice.harmonicRole.toLowerCase().contains('root');
           final badgeColor = isRoot
               ? palette.primaryAccent
-              : const Color(0xFF38BDF8);
+              : StudioThemeScope.tokensOf(context).accentPrimary;
 
           return Container(
             key: Key('voice_badge_${voice.fullNoteNameInternational}'),

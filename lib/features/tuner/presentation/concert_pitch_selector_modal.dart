@@ -1,8 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import '../../../core/design_system/studio_design_system.dart';
 import 'package:provider/provider.dart';
-import '../../../core/theme/tunner_theme.dart';
 import '../../tuner_viewmodel.dart';
 
 /// Modal pro para la calibración acústica de la afinación de concierto del tono A4.
@@ -82,10 +82,11 @@ class ConcertPitchSelectorModal extends StatelessWidget {
                       color: palette.primaryAccent.withValues(alpha: 0.15),
                       borderRadius: BorderRadius.circular(10),
                     ),
-                    child: Icon(
-                      Icons.tune,
+                    child: StudioIcon(
+                      StudioIconId.moduleTuner,
                       color: palette.primaryAccent,
                       size: 22,
+                      tintCustomAsset: true,
                     ),
                   ),
                   const SizedBox(width: 12),
@@ -114,7 +115,11 @@ class ConcertPitchSelectorModal extends StatelessWidget {
                   ),
                   IconButton(
                     onPressed: () => Navigator.of(context).pop(),
-                    icon: Icon(Icons.close, color: palette.textMutedColor),
+                    icon: StudioIcon(
+                      StudioIconId.uiCloseConfirm,
+                      color: palette.textMutedColor,
+                      tintCustomAsset: true,
+                    ),
                     tooltip: 'Cerrar',
                   ),
                 ],
@@ -177,7 +182,7 @@ class ConcertPitchSelectorModal extends StatelessWidget {
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
                         _StepButton(
-                          icon: Icons.remove,
+                          icon: StudioIconId.uiAddRemove,
                           label: '-0.5',
                           palette: palette,
                           onPressed: () =>
@@ -185,14 +190,14 @@ class ConcertPitchSelectorModal extends StatelessWidget {
                         ),
                         const SizedBox(width: 12),
                         _StepButton(
-                          icon: Icons.refresh,
+                          icon: StudioIconId.uiPower,
                           label: '440',
                           palette: palette,
                           onPressed: () => vm.setReferencePitch(440.0),
                         ),
                         const SizedBox(width: 12),
                         _StepButton(
-                          icon: Icons.add,
+                          icon: StudioIconId.uiAddRemove,
                           label: '+0.5',
                           palette: palette,
                           onPressed: () =>
@@ -301,12 +306,15 @@ class ConcertPitchSelectorModal extends StatelessWidget {
 
               // Botón de Diapasón Acústico Senoidal
               OutlinedButton.icon(
-                icon: Icon(
-                  isDiapasonPlaying ? Icons.volume_up : Icons.hearing,
+                icon: StudioIcon(
+                  isDiapasonPlaying
+                      ? StudioIconId.audioVolumeOn
+                      : StudioIconId.moduleDrone,
                   color: isDiapasonPlaying
                       ? palette.primaryAccent
                       : palette.textColor,
                   size: 20,
+                  tintCustomAsset: true,
                 ),
                 label: Text(
                   isDiapasonPlaying
@@ -368,7 +376,7 @@ class ConcertPitchSelectorModal extends StatelessWidget {
 }
 
 class _StepButton extends StatelessWidget {
-  final IconData icon;
+  final StudioIconId icon;
   final String label;
   final TunnerThemePalette palette;
   final VoidCallback onPressed;
@@ -397,7 +405,12 @@ class _StepButton extends StatelessWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: 14, color: palette.textColor),
+            StudioIcon(
+              icon,
+              size: 14,
+              color: palette.textColor,
+              tintCustomAsset: true,
+            ),
             const SizedBox(width: 4),
             Text(
               label,

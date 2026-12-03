@@ -39,7 +39,12 @@ class MainShellNavigationTree {
             title: 'Partituras & Notación (${navLists.workspaceScores.length})',
             accentColor: palette.primaryAccent,
             headerAction: IconButton(
-              icon: Icon(Icons.add, size: 13, color: palette.primaryAccent),
+              icon: StudioIcon(
+                StudioIconId.uiAddRemove,
+                size: 13,
+                color: palette.primaryAccent,
+                tintCustomAsset: true,
+              ),
               tooltip: 'Crear nueva partitura',
               splashRadius: 10,
               padding: EdgeInsets.zero,
@@ -55,7 +60,7 @@ class MainShellNavigationTree {
                   (score) => StudioTreeItem(
                     id: score.id,
                     title: score.title,
-                    icon: Icons.article_outlined,
+                    studioIconId: StudioIconId.moduleScoreSheet,
                     timestamp: '${score.defaultBpm} BPM',
                     onSelect: () {
                       viewModel.loadSongPackage(score);
@@ -68,7 +73,7 @@ class MainShellNavigationTree {
               StudioTreeItem(
                 id: 'act_new_score',
                 title: '[+] Nueva Partitura en Blanco...',
-                icon: Icons.note_add_outlined,
+                studioIconId: StudioIconId.fileNew,
                 onSelect: () => StudioAssetsModals.showNewScoreDialog(
                   context: ctx.context,
                   viewModel: viewModel,
@@ -78,7 +83,7 @@ class MainShellNavigationTree {
               StudioTreeItem(
                 id: 'act_imp_score',
                 title: '[⬇] Importar MusicXML / Archivo...',
-                icon: Icons.file_download_outlined,
+                studioIconId: StudioIconId.fileOpen,
                 onSelect: () => StudioAssetsModals.showImportScoreDialog(
                   context: ctx.context,
                   viewModel: viewModel,
@@ -94,10 +99,11 @@ class MainShellNavigationTree {
             title: 'Tomas de Audio & WAV (${navLists.recordingHistory.length})',
             accentColor: Colors.redAccent,
             headerAction: IconButton(
-              icon: const Icon(
-                Icons.fiber_manual_record,
+              icon: const StudioIcon(
+                StudioIconId.transportRecord,
                 size: 12,
                 color: Colors.redAccent,
+                tintCustomAsset: true,
               ),
               tooltip: isRecording ? 'Detener toma' : 'Iniciar nueva toma',
               splashRadius: 10,
@@ -116,7 +122,7 @@ class MainShellNavigationTree {
                   (rec) => StudioTreeItem(
                     id: rec.id,
                     title: rec.songTitle,
-                    icon: Icons.audio_file_outlined,
+                    studioIconId: StudioIconId.fileWavAudio,
                     timestamp: '${rec.duration.inSeconds}s',
                     onSelect: () {
                       fileActions.navigateToTab(5);
@@ -149,7 +155,7 @@ class MainShellNavigationTree {
                 title: isRecording
                     ? 'Detener Grabación WAV'
                     : '[+] Iniciar Nueva Toma WAV...',
-                icon: Icons.fiber_manual_record_outlined,
+                studioIconId: StudioIconId.transportRecord,
                 badge: isRecording ? 'REC' : null,
                 badgeColor: Colors.redAccent,
                 onSelect: () {
@@ -170,7 +176,12 @@ class MainShellNavigationTree {
                 'Presets de Afinación (${navLists.customTuningPresets.length})',
             accentColor: palette.secondaryAccent,
             headerAction: IconButton(
-              icon: Icon(Icons.add, size: 13, color: palette.secondaryAccent),
+              icon: StudioIcon(
+                StudioIconId.uiAddRemove,
+                size: 13,
+                color: palette.secondaryAccent,
+                tintCustomAsset: true,
+              ),
               tooltip: 'Guardar preset',
               splashRadius: 10,
               padding: EdgeInsets.zero,
@@ -185,7 +196,7 @@ class MainShellNavigationTree {
                   (preset) => StudioTreeItem(
                     id: preset.id,
                     title: preset.name,
-                    icon: Icons.bookmark_outline_rounded,
+                    studioIconId: StudioIconId.filePreset,
                     timestamp: '${preset.referencePitchHz.toInt()} Hz',
                     onSelect: () {
                       viewModel.applyTuningPreset(preset);
@@ -198,7 +209,7 @@ class MainShellNavigationTree {
               StudioTreeItem(
                 id: 'act_new_preset',
                 title: '[+] Guardar Calibración A4 Actual...',
-                icon: Icons.bookmark_add_outlined,
+                studioIconId: StudioIconId.filePreset,
                 onSelect: () => StudioAssetsModals.showNewTuningPresetDialog(
                   context: ctx.context,
                   viewModel: viewModel,
@@ -222,7 +233,7 @@ class MainShellNavigationTree {
               StudioTreeItem(
                 id: 'item_tuner',
                 title: 'Afinador Estroboscópico Pro',
-                icon: Icons.tune_rounded,
+                studioIconId: StudioIconId.moduleTuner,
                 timestamp: '${referencePitch.toInt()} Hz',
                 statusDotColor: Colors.blueAccent,
                 hasDragHandle: ctx.currentIndex == 1,
@@ -231,14 +242,14 @@ class MainShellNavigationTree {
               StudioTreeItem(
                 id: 'item_drone',
                 title: 'Dron Armónico & Temperamentos',
-                icon: Icons.volume_up_outlined,
+                studioIconId: StudioIconId.audioVolumeOn,
                 timestamp: 'Tono puro',
                 onSelect: () => HarmonicDroneModal.show(ctx.context, viewModel),
               ),
               StudioTreeItem(
                 id: 'item_home',
                 title: 'Dashboard de Rendimiento',
-                icon: Icons.dashboard_outlined,
+                studioIconId: StudioIconId.uiWorkspaceLayout,
                 timestamp: 'DSP Ready',
                 hasDragHandle: ctx.currentIndex == 0,
                 onSelect: () => fileActions.navigateToTab(0),
@@ -255,14 +266,14 @@ class MainShellNavigationTree {
               StudioTreeItem(
                 id: 'item_spectrogram',
                 title: 'Espectrograma FFT en Vivo',
-                icon: Icons.analytics_outlined,
+                studioIconId: StudioIconId.moduleSpectrogram,
                 timestamp: '4096 bins',
                 onSelect: () => HarmonicSpectrogramModal.show(ctx.context),
               ),
               StudioTreeItem(
                 id: 'item_chords',
                 title: 'Analizador Polifónico de Acordes',
-                icon: Icons.stacked_bar_chart_rounded,
+                studioIconId: StudioIconId.moduleChordAnalyzer,
                 timestamp: 'Shift+C',
                 onSelect: () => ChordAnalyzerModal.show(ctx.context, viewModel),
               ),
@@ -278,7 +289,7 @@ class MainShellNavigationTree {
               StudioTreeItem(
                 id: 'item_learning',
                 title: 'Tutor de Compás y Rushing',
-                icon: Icons.school_outlined,
+                studioIconId: StudioIconId.modulePedagogy,
                 timestamp: '${bpm.round()} BPM',
                 hasDragHandle: ctx.currentIndex == 2,
                 onSelect: () => fileActions.navigateToTab(2),
@@ -286,7 +297,7 @@ class MainShellNavigationTree {
               StudioTreeItem(
                 id: 'item_ear',
                 title: 'Entrenador Auditivo a Ciegas',
-                icon: Icons.hearing_outlined,
+                studioIconId: StudioIconId.modulePedagogy,
                 timestamp: 'Shift+E',
                 onSelect: () =>
                     BlindEarTrainerModal.show(ctx.context, viewModel),
@@ -294,7 +305,7 @@ class MainShellNavigationTree {
               StudioTreeItem(
                 id: 'tool_harmonic_tutor',
                 title: 'Tutor Armónico (Entonación Justa)',
-                icon: Icons.graphic_eq_rounded,
+                studioIconId: StudioIconId.moduleSpectrogram,
                 timestamp: 'Just Intonation',
                 onSelect: () => inspector.openHarmonicTutor(viewModel),
               ),
@@ -310,7 +321,7 @@ class MainShellNavigationTree {
               StudioTreeItem(
                 id: 'item_rack',
                 title: 'Rack Modular de Pedales DSP',
-                icon: Icons.view_agenda_outlined,
+                studioIconId: StudioIconId.moduleRack,
                 timestamp: 'DSP Rack',
                 statusDotColor: Colors.purpleAccent,
                 hasDragHandle: ctx.currentIndex == 3,
@@ -319,7 +330,7 @@ class MainShellNavigationTree {
               StudioTreeItem(
                 id: 'item_dj',
                 title: 'Consola DJ Pro Studio',
-                icon: Icons.album_rounded,
+                studioIconId: StudioIconId.moduleDjConsole,
                 timestamp: 'Club Mixer',
                 statusDotColor: Colors.cyanAccent,
                 hasDragHandle: ctx.currentIndex == 5,
@@ -328,7 +339,7 @@ class MainShellNavigationTree {
               StudioTreeItem(
                 id: 'tool_media_vault',
                 title: 'Bóveda Multimedia & Timeline',
-                icon: Icons.video_library_rounded,
+                studioIconId: StudioIconId.fileFolder,
                 timestamp: 'DAW Vault',
                 onSelect: () => MediaVaultWorkspaceModal.show(
                   ctx.context,

@@ -1,11 +1,11 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import '../../../core/design_system/studio_design_system.dart';
 import 'package:provider/provider.dart';
 
 import '../../practice_recorder/domain/multitrack_session_entity.dart';
 import '../../tuner_viewmodel.dart';
-import '../../../core/theme/tunner_theme.dart';
 import '../domain/autotune_config_entity.dart';
 import '../domain/scale_quantizer.dart';
 
@@ -163,10 +163,13 @@ class _VocalAutoTuneModalState extends State<VocalAutoTuneModal> {
       width: double.infinity,
       child: ActionChip(
         key: const Key('btn_autotune_ab_bypass_toggle'),
-        avatar: Icon(
-          isOriginal ? Icons.hearing : Icons.auto_fix_high,
+        avatar: StudioIcon(
+          isOriginal
+              ? StudioIconId.modulePedagogy
+              : StudioIconId.moduleAutotune,
           size: 16,
           color: accentColor,
+          tintCustomAsset: true,
         ),
         label: Text(
           isOriginal
@@ -198,10 +201,11 @@ class _VocalAutoTuneModalState extends State<VocalAutoTuneModal> {
               color: palette.secondaryAccent.withValues(alpha: 0.15),
               borderRadius: BorderRadius.circular(10),
             ),
-            child: Icon(
-              Icons.graphic_eq,
+            child: StudioIcon(
+              StudioIconId.moduleSpectrogram,
               color: palette.secondaryAccent,
               size: 22,
+              tintCustomAsset: true,
             ),
           ),
           const SizedBox(width: 12),
@@ -226,7 +230,11 @@ class _VocalAutoTuneModalState extends State<VocalAutoTuneModal> {
           ),
           IconButton(
             key: const Key('close_autotune_modal_btn'),
-            icon: Icon(Icons.close, color: palette.textColor),
+            icon: StudioIcon(
+              StudioIconId.uiCloseConfirm,
+              color: palette.textColor,
+              tintCustomAsset: true,
+            ),
             onPressed: () => Navigator.of(context).pop(),
           ),
         ],
@@ -415,7 +423,7 @@ class _VocalAutoTuneModalState extends State<VocalAutoTuneModal> {
                 chipKey: const Key('preset_natural_studio'),
                 presetId: 'natural',
                 label: 'Estudio Natural',
-                icon: Icons.mic,
+                icon: StudioIconId.audioMicOn,
                 palette: palette,
                 accentColor: palette.secondaryAccent,
                 onTap: () => _selectPreset(
@@ -432,7 +440,7 @@ class _VocalAutoTuneModalState extends State<VocalAutoTuneModal> {
                 chipKey: const Key('preset_smooth_pop'),
                 presetId: 'pop',
                 label: 'Pop Suave',
-                icon: Icons.music_note,
+                icon: StudioIconId.fileMusicXmlMidi,
                 palette: palette,
                 accentColor: palette.secondaryAccent,
                 onTap: () => _selectPreset(
@@ -449,7 +457,7 @@ class _VocalAutoTuneModalState extends State<VocalAutoTuneModal> {
                 chipKey: const Key('preset_hard_tune'),
                 presetId: 'hard_tune',
                 label: 'Hard Tune Urbano',
-                icon: Icons.electric_bolt,
+                icon: StudioIconId.uiAutomations,
                 palette: palette,
                 accentColor: palette.secondaryAccent,
                 onTap: () => _selectPreset(
@@ -466,7 +474,7 @@ class _VocalAutoTuneModalState extends State<VocalAutoTuneModal> {
                 chipKey: const Key('preset_vocal_doubler'),
                 presetId: 'doubler',
                 label: 'Vocal Doubler',
-                icon: Icons.people_outline,
+                icon: StudioIconId.modulePedagogy,
                 palette: palette,
                 accentColor: palette.primaryAccent,
                 onTap: () => _selectPreset(
@@ -489,7 +497,7 @@ class _VocalAutoTuneModalState extends State<VocalAutoTuneModal> {
     required Key chipKey,
     required String presetId,
     required String label,
-    required IconData icon,
+    required StudioIconId icon,
     required TunnerThemePalette palette,
     required Color accentColor,
     required VoidCallback onTap,
@@ -498,10 +506,11 @@ class _VocalAutoTuneModalState extends State<VocalAutoTuneModal> {
     return ActionChip(
       key: chipKey,
       label: Text(label),
-      avatar: Icon(
+      avatar: StudioIcon(
         icon,
         size: 14,
         color: isActive ? accentColor : palette.textColor,
+        tintCustomAsset: true,
       ),
       backgroundColor: isActive
           ? accentColor.withValues(alpha: 0.18)
@@ -894,10 +903,11 @@ class _VocalAutoTuneModalState extends State<VocalAutoTuneModal> {
             children: [
               Row(
                 children: [
-                  Icon(
-                    Icons.multitrack_audio,
+                  StudioIcon(
+                    StudioIconId.fileWavAudio,
                     color: palette.primaryAccent,
                     size: 18,
+                    tintCustomAsset: true,
                   ),
                   const SizedBox(width: 8),
                   Text(
@@ -974,12 +984,13 @@ class _VocalAutoTuneModalState extends State<VocalAutoTuneModal> {
                         ),
                         IconButton(
                           key: Key('play_take_btn_${take.id}'),
-                          icon: Icon(
+                          icon: StudioIcon(
                             viewModel.isPlayingAudio
-                                ? Icons.pause_circle_filled
-                                : Icons.play_circle_filled,
+                                ? StudioIconId.transportPause
+                                : StudioIconId.transportPlay,
                             color: palette.primaryAccent,
                             size: 24,
+                            tintCustomAsset: true,
                           ),
                           tooltip: viewModel.isPlayingAudio
                               ? 'Pausar Audición'
@@ -1012,7 +1023,11 @@ class _VocalAutoTuneModalState extends State<VocalAutoTuneModal> {
                               );
                             }
                           },
-                          icon: const Icon(Icons.auto_fix_high, size: 14),
+                          icon: const StudioIcon(
+                            StudioIconId.moduleAutotune,
+                            size: 14,
+                            tintCustomAsset: true,
+                          ),
                           label: const Text('Afinar'),
                           style: ElevatedButton.styleFrom(
                             backgroundColor: palette.secondaryAccent,
@@ -1048,7 +1063,11 @@ class _VocalAutoTuneModalState extends State<VocalAutoTuneModal> {
                               );
                             }
                           },
-                          icon: const Icon(Icons.queue_music, size: 14),
+                          icon: const StudioIcon(
+                            StudioIconId.moduleScoreSheet,
+                            size: 14,
+                            tintCustomAsset: true,
+                          ),
                           label: const Text('Pentagrama'),
                           style: ElevatedButton.styleFrom(
                             backgroundColor: palette.cardBackground,
@@ -1092,7 +1111,11 @@ class _VocalAutoTuneModalState extends State<VocalAutoTuneModal> {
                 ),
               );
             },
-            icon: const Icon(Icons.tune, size: 16),
+            icon: const StudioIcon(
+              StudioIconId.moduleTuner,
+              size: 16,
+              tintCustomAsset: true,
+            ),
             label: Text(
               'Alinear Partitura a ${config.scaleType.displayName} (Melodyne Snap)',
               style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),

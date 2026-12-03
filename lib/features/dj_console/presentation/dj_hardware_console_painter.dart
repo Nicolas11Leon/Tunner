@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import '../../../core/design_system/studio_design_system.dart';
 import '../domain/dj_action.dart';
 import '../domain/dj_hardware_skin_entity.dart';
 import '../domain/dj_keymap_profile_entity.dart';
@@ -11,6 +12,7 @@ import '../domain/dj_skin_zone_entity.dart';
 /// Pioneer/Club style play & cue buttons, rubber performance pads, rotary potentiometers with graduation ticks,
 /// and overlaid interactive QWERTY key badges.
 class DjHardwareConsolePainter extends CustomPainter {
+  final StudioDesignTokens tokens;
   final DjHardwareSkinEntity skin;
   final DjSkinZoneEntity? selectedZone;
   final bool isLearnModeActive;
@@ -21,6 +23,7 @@ class DjHardwareConsolePainter extends CustomPainter {
   final double Function(DjSkinZoneEntity zone)? getControlValue;
 
   DjHardwareConsolePainter({
+    this.tokens = StudioDesignTokens.studioOledMonochrome,
     required this.skin,
     this.selectedZone,
     this.isLearnModeActive = false,
@@ -41,18 +44,18 @@ class DjHardwareConsolePainter extends CustomPainter {
       ..shader = LinearGradient(
         begin: Alignment.topLeft,
         end: Alignment.bottomRight,
-        colors: [
-          Color(skin.chassisColor),
-          const Color(0xFF070709),
-        ],
+        colors: [Color(skin.chassisColor), tokens.canvasBackground],
       ).createShader(chassisRect);
 
-    final chassisRRect = RRect.fromRectAndRadius(chassisRect, const Radius.circular(12.0));
+    final chassisRRect = RRect.fromRectAndRadius(
+      chassisRect,
+      const Radius.circular(12.0),
+    );
     canvas.drawRRect(chassisRRect, chassisPaint);
 
     // Chassis bevel / outer rim border
     final borderPaint = Paint()
-      ..color = const Color(0xFF282832)
+      ..color = tokens.hoverSurface
       ..style = PaintingStyle.stroke
       ..strokeWidth = 2.0;
     canvas.drawRRect(chassisRRect, borderPaint);
@@ -85,16 +88,20 @@ class DjHardwareConsolePainter extends CustomPainter {
       Offset(size.width - 10, size.height - 10),
     ];
 
-    final screwOuter = Paint()..color = const Color(0xFF1E1E24);
-    final screwInner = Paint()..color = const Color(0xFF383842);
+    final screwOuter = Paint()..color = tokens.panelHeaderBackground;
+    final screwInner = Paint()..color = tokens.borderHairline;
     final screwSlot = Paint()
-      ..color = const Color(0xFF0C0C10)
+      ..color = tokens.inputSurface
       ..strokeWidth = 1.0;
 
     for (final o in screwOffsets) {
       canvas.drawCircle(o, 4.0, screwOuter);
       canvas.drawCircle(o, 3.0, screwInner);
-      canvas.drawLine(Offset(o.dx - 2.0, o.dy), Offset(o.dx + 2.0, o.dy), screwSlot);
+      canvas.drawLine(
+        Offset(o.dx - 2.0, o.dy),
+        Offset(o.dx + 2.0, o.dy),
+        screwSlot,
+      );
     }
   }
 
@@ -103,24 +110,37 @@ class DjHardwareConsolePainter extends CustomPainter {
     final mixerRight = size.width * 0.64;
 
     // Dark brushed steel background for central mixer
-    final mixerRect = Rect.fromLTWH(mixerLeft, 6, mixerRight - mixerLeft, size.height - 12);
+    final mixerRect = Rect.fromLTWH(
+      mixerLeft,
+      6,
+      mixerRight - mixerLeft,
+      size.height - 12,
+    );
     final mixerPaint = Paint()
       ..shader = LinearGradient(
         begin: Alignment.topCenter,
         end: Alignment.bottomCenter,
-        colors: [
-          const Color(0xFF141418),
-          const Color(0xFF0E0E12),
-        ],
+        colors: [tokens.panelBackground, tokens.inputSurface],
       ).createShader(mixerRect);
-    canvas.drawRRect(RRect.fromRectAndRadius(mixerRect, const Radius.circular(6)), mixerPaint);
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(mixerRect, const Radius.circular(6)),
+      mixerPaint,
+    );
 
     // Boundary vertical grooves
     final separatorPaint = Paint()
-      ..color = const Color(0xFF262630)
+      ..color = tokens.elevatedSurface
       ..strokeWidth = 1.5;
-    canvas.drawLine(Offset(mixerLeft, 6), Offset(mixerLeft, size.height - 6), separatorPaint);
-    canvas.drawLine(Offset(mixerRight, 6), Offset(mixerRight, size.height - 6), separatorPaint);
+    canvas.drawLine(
+      Offset(mixerLeft, 6),
+      Offset(mixerLeft, size.height - 6),
+      separatorPaint,
+    );
+    canvas.drawLine(
+      Offset(mixerRight, 6),
+      Offset(mixerRight, size.height - 6),
+      separatorPaint,
+    );
   }
 
   void _paintBrandingPlaque(Canvas canvas, Size size) {
@@ -130,21 +150,27 @@ class DjHardwareConsolePainter extends CustomPainter {
       height: 18,
     );
 
-    final plaquePaint = Paint()..color = const Color(0xFF0A0A0E);
-    canvas.drawRRect(RRect.fromRectAndRadius(plaqueRect, const Radius.circular(4)), plaquePaint);
+    final plaquePaint = Paint()..color = tokens.inputSurface;
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(plaqueRect, const Radius.circular(4)),
+      plaquePaint,
+    );
 
     final border = Paint()
-      ..color = const Color(0xFF2C2C38)
+      ..color = tokens.borderSubtle
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.0;
-    canvas.drawRRect(RRect.fromRectAndRadius(plaqueRect, const Radius.circular(4)), border);
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(plaqueRect, const Radius.circular(4)),
+      border,
+    );
 
     _paintText(
       canvas,
       '${skin.manufacturer.toUpperCase()} | ${skin.name.toUpperCase()}',
       Offset(size.width * 0.5, 14),
       fontSize: 8.5,
-      textColor: const Color(0xFF8E8E9E),
+      textColor: tokens.textSecondary,
       bold: true,
       letterSpacing: 0.8,
     );
@@ -192,44 +218,44 @@ class DjHardwareConsolePainter extends CustomPainter {
     // 1. Outer Aluminum Plinth with knurling dots
     final plinthPaint = Paint()
       ..shader = RadialGradient(
-        colors: [
-          const Color(0xFF2E2E38),
-          const Color(0xFF14141A),
-        ],
+        colors: [tokens.borderSubtle, tokens.panelBackground],
       ).createShader(rect);
     canvas.drawCircle(center, radius, plinthPaint);
 
     // Plinth outer rim stroke
     final rimPaint = Paint()
-      ..color = const Color(0xFF424250)
+      ..color = tokens.borderHairline
       ..style = PaintingStyle.stroke
       ..strokeWidth = 2.0;
     canvas.drawCircle(center, radius, rimPaint);
 
     // Textured Knurled Grip Ring (Pioneer / Traktor grip teeth)
     final gripPaint = Paint()
-      ..color = const Color(0xFF383844)
+      ..color = tokens.borderHairline
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.0;
     for (double a = 0; a < math.pi * 2; a += math.pi / 24) {
-      final p1 = Offset(center.dx + (radius * 0.94) * math.cos(a), center.dy + (radius * 0.94) * math.sin(a));
-      final p2 = Offset(center.dx + (radius * 0.88) * math.cos(a), center.dy + (radius * 0.88) * math.sin(a));
+      final p1 = Offset(
+        center.dx + (radius * 0.94) * math.cos(a),
+        center.dy + (radius * 0.94) * math.sin(a),
+      );
+      final p2 = Offset(
+        center.dx + (radius * 0.88) * math.cos(a),
+        center.dy + (radius * 0.88) * math.sin(a),
+      );
       canvas.drawLine(p1, p2, gripPaint);
     }
 
     // 2. Vinyl Platter (Deep carbon black with subtle circular grooves)
     final platterPaint = Paint()
       ..shader = RadialGradient(
-        colors: [
-          const Color(0xFF1A1A22),
-          const Color(0xFF0E0E12),
-        ],
+        colors: [tokens.panelHeaderBackground, tokens.inputSurface],
       ).createShader(Rect.fromCircle(center: center, radius: radius * 0.88));
     canvas.drawCircle(center, radius * 0.88, platterPaint);
 
     // Platter grooves (Concentric micro-grooves)
     final groovePaint = Paint()
-      ..color = const Color(0xFF24242E)
+      ..color = tokens.elevatedSurface
       ..style = PaintingStyle.stroke
       ..strokeWidth = 0.8;
     for (double r = radius * 0.44; r < radius * 0.86; r += 5.5) {
@@ -240,16 +266,13 @@ class DjHardwareConsolePainter extends CustomPainter {
     final hubRadius = radius * 0.38;
     final hubPaint = Paint()
       ..shader = RadialGradient(
-        colors: [
-          const Color(0xFF282834),
-          const Color(0xFF0A0A0E),
-        ],
+        colors: [tokens.hoverSurface, tokens.inputSurface],
       ).createShader(Rect.fromCircle(center: center, radius: hubRadius));
     canvas.drawCircle(center, hubRadius, hubPaint);
 
     // Outer Hub LED Ring (Red / Cyan / Amber)
     final isDeckB = zone.deckId == 'deckB';
-    final deckColor = isDeckB ? const Color(0xFFFFAB00) : const Color(0xFF00E5FF);
+    final deckColor = isDeckB ? tokens.accentWarning : tokens.accentPrimary;
     final hubBorderPaint = Paint()
       ..color = deckColor.withValues(alpha: 0.85)
       ..style = PaintingStyle.stroke
@@ -283,14 +306,15 @@ class DjHardwareConsolePainter extends CustomPainter {
       'VINYL',
       Offset(center.dx, center.dy + 6.0),
       fontSize: 7.0,
-      textColor: const Color(0xFF88889A),
+      textColor: tokens.textSecondary,
       bold: true,
     );
   }
 
   void _paintButton(Canvas canvas, Rect rect, DjSkinZoneEntity zone) {
     final isLit = zone.isLedLit;
-    final isRoundPioneer = zone.action == DjAction.deckAPlayPause ||
+    final isRoundPioneer =
+        zone.action == DjAction.deckAPlayPause ||
         zone.action == DjAction.deckBPlayPause ||
         zone.action == DjAction.deckACue ||
         zone.action == DjAction.deckBCue;
@@ -304,7 +328,7 @@ class DjHardwareConsolePainter extends CustomPainter {
 
       // Outer bezel ring
       final bezelPaint = Paint()
-        ..color = const Color(0xFF2A2A34)
+        ..color = tokens.hoverSurface
         ..style = PaintingStyle.stroke
         ..strokeWidth = 2.0;
       canvas.drawCircle(center, radius, bezelPaint);
@@ -321,8 +345,8 @@ class DjHardwareConsolePainter extends CustomPainter {
       final bodyPaint = Paint()
         ..shader = RadialGradient(
           colors: [
-            isLit ? baseColor.withValues(alpha: 0.5) : const Color(0xFF22222A),
-            const Color(0xFF101014),
+            isLit ? baseColor.withValues(alpha: 0.5) : tokens.elevatedSurface,
+            tokens.panelBackground,
           ],
         ).createShader(rect);
       canvas.drawCircle(center, radius * 0.88, bodyPaint);
@@ -335,7 +359,8 @@ class DjHardwareConsolePainter extends CustomPainter {
       canvas.drawCircle(center, radius * 0.88, ringPaint);
 
       // Icon / Label
-      if (zone.action == DjAction.deckAPlayPause || zone.action == DjAction.deckBPlayPause) {
+      if (zone.action == DjAction.deckAPlayPause ||
+          zone.action == DjAction.deckBPlayPause) {
         // Draw Triangle Play & Pause bars
         _paintPlayPauseIcon(canvas, center, isLit ? Colors.white : baseColor);
       } else {
@@ -360,12 +385,14 @@ class DjHardwareConsolePainter extends CustomPainter {
       }
 
       final btnPaint = Paint()
-        ..color = isLit ? baseColor.withValues(alpha: 0.3) : const Color(0xFF1C1C24)
+        ..color = isLit
+            ? baseColor.withValues(alpha: 0.3)
+            : tokens.panelHeaderBackground
         ..style = PaintingStyle.fill;
       canvas.drawRRect(btnRRect, btnPaint);
 
       final border = Paint()
-        ..color = isLit ? baseColor : const Color(0xFF343442)
+        ..color = isLit ? baseColor : tokens.borderHairline
         ..style = PaintingStyle.stroke
         ..strokeWidth = 1.2;
       canvas.drawRRect(btnRRect, border);
@@ -375,7 +402,7 @@ class DjHardwareConsolePainter extends CustomPainter {
         zone.label,
         rect.center,
         fontSize: 8.5,
-        textColor: isLit ? Colors.white : const Color(0xFFB0B0C4),
+        textColor: isLit ? Colors.white : tokens.textSecondary,
         bold: true,
       );
     }
@@ -411,7 +438,7 @@ class DjHardwareConsolePainter extends CustomPainter {
 
     // Translucent silicone rubber body
     final padPaint = Paint()
-      ..color = isLit ? padColor : const Color(0xFF22222C)
+      ..color = isLit ? padColor : tokens.elevatedSurface
       ..style = PaintingStyle.fill;
     canvas.drawRRect(padRRect, padPaint);
 
@@ -426,7 +453,7 @@ class DjHardwareConsolePainter extends CustomPainter {
       zone.label,
       rect.center,
       fontSize: 8.0,
-      textColor: isLit ? Colors.black : const Color(0xFFE0E0F0),
+      textColor: isLit ? Colors.black : tokens.textPrimary,
       bold: true,
     );
   }
@@ -437,36 +464,39 @@ class DjHardwareConsolePainter extends CustomPainter {
 
     // Knob Perimeter Graduation Ticks (7 o'clock to 5 o'clock)
     final tickPaint = Paint()
-      ..color = const Color(0xFF3C3C4A)
+      ..color = tokens.borderHairline
       ..strokeWidth = 1.0;
     const startAngle = math.pi * 0.75;
     const sweepAngle = math.pi * 1.5;
     for (int i = 0; i <= 10; i++) {
       final a = startAngle + (sweepAngle * (i / 10.0));
-      final p1 = Offset(center.dx + (radius + 2.0) * math.cos(a), center.dy + (radius + 2.0) * math.sin(a));
-      final p2 = Offset(center.dx + (radius + 4.5) * math.cos(a), center.dy + (radius + 4.5) * math.sin(a));
+      final p1 = Offset(
+        center.dx + (radius + 2.0) * math.cos(a),
+        center.dy + (radius + 2.0) * math.sin(a),
+      );
+      final p2 = Offset(
+        center.dx + (radius + 4.5) * math.cos(a),
+        center.dy + (radius + 4.5) * math.sin(a),
+      );
       canvas.drawLine(p1, p2, tickPaint);
     }
 
     // Outer knob body
     final knobPaint = Paint()
       ..shader = RadialGradient(
-        colors: [
-          const Color(0xFF2C2C36),
-          const Color(0xFF141418),
-        ],
+        colors: [tokens.borderSubtle, tokens.panelBackground],
       ).createShader(rect);
     canvas.drawCircle(center, radius, knobPaint);
 
     final knobBorder = Paint()
-      ..color = const Color(0xFF484858)
+      ..color = tokens.borderHairline
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.2;
     canvas.drawCircle(center, radius, knobBorder);
 
     // Indicator Pip / Needle Notch oriented along real analog rotary dial
     final indicatorPaint = Paint()
-      ..color = zone.isLedLit ? Color(zone.ledColor) : const Color(0xFF00E5FF)
+      ..color = zone.isLedLit ? Color(zone.ledColor) : tokens.accentPrimary
       ..strokeWidth = 2.0
       ..strokeCap = StrokeCap.round;
 
@@ -489,7 +519,7 @@ class DjHardwareConsolePainter extends CustomPainter {
       zone.label,
       Offset(center.dx, center.dy + radius + 6.0),
       fontSize: 7.0,
-      textColor: const Color(0xFF88889A),
+      textColor: tokens.textSecondary,
     );
   }
 
@@ -499,7 +529,7 @@ class DjHardwareConsolePainter extends CustomPainter {
 
     // Track Groove
     final trackPaint = Paint()
-      ..color = const Color(0xFF0A0A0E)
+      ..color = tokens.inputSurface
       ..style = PaintingStyle.fill;
 
     if (isHorizontal) {
@@ -509,14 +539,20 @@ class DjHardwareConsolePainter extends CustomPainter {
         width: rect.width * 0.88,
         height: 6.0,
       );
-      canvas.drawRRect(RRect.fromRectAndRadius(trackRect, const Radius.circular(3)), trackPaint);
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(trackRect, const Radius.circular(3)),
+        trackPaint,
+      );
 
       // Track Border
       final border = Paint()
-        ..color = const Color(0xFF242430)
+        ..color = tokens.elevatedSurface
         ..style = PaintingStyle.stroke
         ..strokeWidth = 1.0;
-      canvas.drawRRect(RRect.fromRectAndRadius(trackRect, const Radius.circular(3)), border);
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(trackRect, const Radius.circular(3)),
+        border,
+      );
 
       // Fader Cap positioned by value [0.0..1.0]
       const capWidth = 14.0;
@@ -537,22 +573,36 @@ class DjHardwareConsolePainter extends CustomPainter {
         width: 6.0,
         height: rect.height * 0.86,
       );
-      canvas.drawRRect(RRect.fromRectAndRadius(trackRect, const Radius.circular(3)), trackPaint);
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(trackRect, const Radius.circular(3)),
+        trackPaint,
+      );
 
       // Track Border
       final border = Paint()
-        ..color = const Color(0xFF242430)
+        ..color = tokens.elevatedSurface
         ..style = PaintingStyle.stroke
         ..strokeWidth = 1.0;
-      canvas.drawRRect(RRect.fromRectAndRadius(trackRect, const Radius.circular(3)), border);
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(trackRect, const Radius.circular(3)),
+        border,
+      );
 
       // dB Level Hash Marks
       final hashPaint = Paint()
-        ..color = const Color(0xFF383848)
+        ..color = tokens.borderHairline
         ..strokeWidth = 1.0;
       for (double y = trackRect.top + 4; y <= trackRect.bottom - 4; y += 12) {
-        canvas.drawLine(Offset(trackRect.left - 4, y), Offset(trackRect.left - 1, y), hashPaint);
-        canvas.drawLine(Offset(trackRect.right + 1, y), Offset(trackRect.right + 4, y), hashPaint);
+        canvas.drawLine(
+          Offset(trackRect.left - 4, y),
+          Offset(trackRect.left - 1, y),
+          hashPaint,
+        );
+        canvas.drawLine(
+          Offset(trackRect.right + 1, y),
+          Offset(trackRect.right + 4, y),
+          hashPaint,
+        );
       }
 
       // Fader Cap positioned by value [0.0..1.0] (1.0 at top, 0.0 at bottom)
@@ -574,7 +624,7 @@ class DjHardwareConsolePainter extends CustomPainter {
       zone.label,
       Offset(rect.center.dx, rect.bottom + 5.0),
       fontSize: 7.0,
-      textColor: const Color(0xFF88889A),
+      textColor: tokens.textSecondary,
     );
   }
 
@@ -583,16 +633,16 @@ class DjHardwareConsolePainter extends CustomPainter {
       ..shader = LinearGradient(
         begin: Alignment.topCenter,
         end: Alignment.bottomCenter,
-        colors: [
-          const Color(0xFFD4D4E0),
-          const Color(0xFF6E6E7A),
-        ],
+        colors: [tokens.textPrimary, tokens.textMuted],
       ).createShader(capRect);
-    canvas.drawRRect(RRect.fromRectAndRadius(capRect, const Radius.circular(2)), capPaint);
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(capRect, const Radius.circular(2)),
+      capPaint,
+    );
 
     // Center white indicator line
     final linePaint = Paint()
-      ..color = const Color(0xFFFFFFFF)
+      ..color = tokens.textPrimary
       ..strokeWidth = 1.5;
     canvas.drawLine(
       Offset(capRect.left, capRect.center.dy),
@@ -601,7 +651,12 @@ class DjHardwareConsolePainter extends CustomPainter {
     );
   }
 
-  void _paintKeyBadge(Canvas canvas, Rect rect, String badge, DjControlType type) {
+  void _paintKeyBadge(
+    Canvas canvas,
+    Rect rect,
+    String badge,
+    DjControlType type,
+  ) {
     // Determine optimal position for the key badge based on control type
     final badgeWidth = math.max(18.0, badge.length * 7.0 + 8.0);
     const badgeHeight = 13.0;
@@ -622,26 +677,36 @@ class DjHardwareConsolePainter extends CustomPainter {
     );
 
     // Pill background
-    final bgPaint = Paint()..color = const Color(0xFF0F172A);
-    canvas.drawRRect(RRect.fromRectAndRadius(badgeRect, const Radius.circular(3)), bgPaint);
+    final bgPaint = Paint()..color = tokens.panelBackground;
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(badgeRect, const Radius.circular(3)),
+      bgPaint,
+    );
 
     final borderPaint = Paint()
-      ..color = const Color(0xFF00E5FF).withValues(alpha: 0.8)
+      ..color = tokens.accentPrimary.withValues(alpha: 0.8)
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.0;
-    canvas.drawRRect(RRect.fromRectAndRadius(badgeRect, const Radius.circular(3)), borderPaint);
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(badgeRect, const Radius.circular(3)),
+      borderPaint,
+    );
 
     _paintText(
       canvas,
       badge,
       badgeCenter,
       fontSize: 7.5,
-      textColor: const Color(0xFF00E5FF),
+      textColor: tokens.accentPrimary,
       bold: true,
     );
   }
 
-  void _paintSelectedZoneHighlight(Canvas canvas, Size size, DjSkinZoneEntity zone) {
+  void _paintSelectedZoneHighlight(
+    Canvas canvas,
+    Size size,
+    DjSkinZoneEntity zone,
+  ) {
     final rect = Rect.fromLTWH(
       zone.normalizedX * size.width - 4,
       zone.normalizedY * size.height - 4,
@@ -650,15 +715,21 @@ class DjHardwareConsolePainter extends CustomPainter {
     );
 
     final haloPaint = Paint()
-      ..color = const Color(0xFFFFD700).withValues(alpha: 0.3)
+      ..color = tokens.accentWarning.withValues(alpha: 0.3)
       ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 10.0);
-    canvas.drawRRect(RRect.fromRectAndRadius(rect, const Radius.circular(8)), haloPaint);
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(rect, const Radius.circular(8)),
+      haloPaint,
+    );
 
     final highlightPaint = Paint()
-      ..color = const Color(0xFFFFD700)
+      ..color = tokens.accentWarning
       ..style = PaintingStyle.stroke
       ..strokeWidth = 2.5;
-    canvas.drawRRect(RRect.fromRectAndRadius(rect, const Radius.circular(8)), highlightPaint);
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(rect, const Radius.circular(8)),
+      highlightPaint,
+    );
 
     // Prompt badge over selected zone
     final bannerRect = Rect.fromCenter(
@@ -666,8 +737,11 @@ class DjHardwareConsolePainter extends CustomPainter {
       width: 100,
       height: 16,
     );
-    final bannerBg = Paint()..color = const Color(0xFFFFD700);
-    canvas.drawRRect(RRect.fromRectAndRadius(bannerRect, const Radius.circular(4)), bannerBg);
+    final bannerBg = Paint()..color = tokens.accentWarning;
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(bannerRect, const Radius.circular(4)),
+      bannerBg,
+    );
 
     _paintText(
       canvas,

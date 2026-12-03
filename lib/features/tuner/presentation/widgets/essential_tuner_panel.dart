@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
+import '../../../../core/design_system/studio_design_system.dart';
 
-import '../../../../core/theme/tunner_theme.dart';
 import '../../../persistence/domain/app_user_settings_entity.dart';
 import '../../../workspaces/presentation/tuner_state_selector.dart';
 import '../strobe_tuner_widget.dart';
@@ -90,10 +90,11 @@ class EssentialTunerPanel extends StatelessWidget {
                               ),
                               child: Row(
                                 children: [
-                                  Icon(
-                                    Icons.error_outline,
+                                  StudioIcon(
+                                    StudioIconId.uiPower,
                                     size: 16,
                                     color: palette.errorPitchColor,
+                                    tintCustomAsset: true,
                                   ),
                                   const SizedBox(width: 8),
                                   Expanded(
@@ -113,10 +114,11 @@ class EssentialTunerPanel extends StatelessWidget {
                                     visualDensity: VisualDensity.compact,
                                     padding: EdgeInsets.zero,
                                     constraints: const BoxConstraints(),
-                                    icon: Icon(
-                                      Icons.close,
+                                    icon: StudioIcon(
+                                      StudioIconId.uiCloseConfirm,
                                       size: 16,
                                       color: palette.errorPitchColor,
+                                      tintCustomAsset: true,
                                     ),
                                     onPressed:
                                         viewModel.clearCaptureErrorMessage,
@@ -275,11 +277,14 @@ class EssentialTunerPanel extends StatelessWidget {
                           ? palette.errorPitchColor.withValues(alpha: 0.2)
                           : palette.primaryAccent,
                       elevation: 3,
-                      icon: Icon(
-                        isListening ? Icons.mic_off : Icons.mic,
+                      icon: StudioIcon(
+                        isListening
+                            ? StudioIconId.audioMicOff
+                            : StudioIconId.audioMicOn,
                         color: isListening
                             ? palette.errorPitchColor
                             : Colors.black,
+                        tintCustomAsset: true,
                       ),
                       label: Text(
                         isListening ? "Pausar Escucha" : "Activar Afinador",
@@ -306,7 +311,11 @@ class EssentialTunerPanel extends StatelessWidget {
                           borderRadius: BorderRadius.circular(14),
                         ),
                       ),
-                      icon: const Icon(Icons.volume_up_outlined, size: 18),
+                      icon: const StudioIcon(
+                        StudioIconId.audioVolumeOn,
+                        size: 18,
+                        tintCustomAsset: true,
+                      ),
                       label: const Text(
                         "Tono La4",
                         style: TextStyle(fontWeight: FontWeight.w600),
@@ -337,10 +346,11 @@ class EssentialTunerPanel extends StatelessWidget {
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Icon(
-                          Icons.school_outlined,
+                        StudioIcon(
+                          StudioIconId.modulePedagogy,
                           size: 18,
                           color: palette.secondaryAccent,
+                          tintCustomAsset: true,
                         ),
                         const SizedBox(width: 8),
                         Flexible(
@@ -355,10 +365,11 @@ class EssentialTunerPanel extends StatelessWidget {
                           ),
                         ),
                         const SizedBox(width: 6),
-                        Icon(
-                          Icons.arrow_forward,
+                        StudioIcon(
+                          StudioIconId.transportForward,
                           size: 14,
                           color: palette.secondaryAccent,
+                          tintCustomAsset: true,
                         ),
                       ],
                     ),

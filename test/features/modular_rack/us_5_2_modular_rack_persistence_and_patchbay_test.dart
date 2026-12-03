@@ -3,9 +3,9 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tunner/core/design_system/studio_design_system.dart';
 import 'package:provider/provider.dart';
 import 'package:tunner/app/studio_composition_root.dart';
-import 'package:tunner/core/design_system/studio_theme_provider.dart';
 import 'package:tunner/core/file_system/domain/i_platform_file_gateway.dart';
 import 'package:tunner/features/modular_rack/domain/port_id.dart';
 import 'package:tunner/features/modular_rack/domain/rack_module_entity.dart';
@@ -128,7 +128,11 @@ void main() {
       );
       await tester.pump(const Duration(milliseconds: 100));
 
-      await tester.tap(find.byIcon(Icons.folder_open));
+      await tester.tap(
+        find.byWidgetPredicate(
+          (w) => w is StudioIcon && w.id == StudioIconId.fileFolder,
+        ),
+      );
       await tester.pumpAndSettle();
 
       expect(find.text('Cargar Proyecto (.tunner)'), findsOneWidget);
@@ -199,7 +203,12 @@ void main() {
         find.textContaining('FOCO ACTIVO: ${focusOut.displayName}'),
         findsOneWidget,
       );
-      expect(find.byIcon(Icons.auto_awesome), findsWidgets);
+      expect(
+        find.byWidgetPredicate(
+          (w) => w is StudioIcon && w.id == StudioIconId.uiAutomations,
+        ),
+        findsWidgets,
+      );
 
       vm.dispose();
     },

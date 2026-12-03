@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
+import '../../../core/design_system/studio_design_system.dart';
 import 'package:provider/provider.dart';
 import '../../../core/audio/domain/canonical_wav_codec.dart';
 import '../../../core/audio/domain/i_audio_transcoder_port.dart';
@@ -142,6 +143,7 @@ class _DjTrackLoaderModalState extends State<DjTrackLoaderModal>
   }
 
   void _loadPreset(BuildContext context, DjStudioPresetTrack track) {
+    final tokens = StudioThemeScope.tokensOf(context);
     final samples = DjAudioProcessor().synthesizePresetTrack(
       track.title,
       bpm: track.bpm,
@@ -162,13 +164,14 @@ class _DjTrackLoaderModalState extends State<DjTrackLoaderModal>
         content: Text(
           'Pista cargada en Deck ${widget.deckId}: "${track.title}" (${detectedBpm.toStringAsFixed(1)} BPM)',
         ),
-        backgroundColor: const Color(0xFF10B981),
+        backgroundColor: tokens.accentSuccess,
         duration: const Duration(seconds: 3),
       ),
     );
   }
 
   void _loadCuratedSong(BuildContext context, SongPackage song) {
+    final tokens = StudioThemeScope.tokensOf(context);
     final samples = DjAudioProcessor().synthesizeSongPackageTrack(
       song,
       deckId: widget.deckId,
@@ -188,13 +191,14 @@ class _DjTrackLoaderModalState extends State<DjTrackLoaderModal>
         content: Text(
           'Obra curada cargada en Deck ${widget.deckId}: "${song.title}" (${detectedBpm.toStringAsFixed(1)} BPM)',
         ),
-        backgroundColor: const Color(0xFF10B981),
+        backgroundColor: tokens.accentSuccess,
         duration: const Duration(seconds: 3),
       ),
     );
   }
 
   Future<void> _importLocalFile(BuildContext context) async {
+    final tokens = StudioThemeScope.tokensOf(context);
     try {
       final file = await widget.fileGateway?.pickFile(
         allowedExtensions: const [
@@ -256,7 +260,7 @@ class _DjTrackLoaderModalState extends State<DjTrackLoaderModal>
                   content: Text(
                     'Pista analizada y cargada en Deck ${widget.deckId}: "$name" (${bpm.toStringAsFixed(1)} BPM)',
                   ),
-                  backgroundColor: const Color(0xFF10B981),
+                  backgroundColor: tokens.accentSuccess,
                 ),
               );
             }
@@ -277,7 +281,7 @@ class _DjTrackLoaderModalState extends State<DjTrackLoaderModal>
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
               content: Text('Pista cargada en Deck ${widget.deckId}: "$name"'),
-              backgroundColor: const Color(0xFF10B981),
+              backgroundColor: tokens.accentSuccess,
             ),
           );
         }
@@ -291,6 +295,7 @@ class _DjTrackLoaderModalState extends State<DjTrackLoaderModal>
   }
 
   Future<void> _loadManualPath(BuildContext context) async {
+    final tokens = StudioThemeScope.tokensOf(context);
     final path = _pathController.text.trim();
     if (path.isEmpty) return;
     try {
@@ -307,7 +312,7 @@ class _DjTrackLoaderModalState extends State<DjTrackLoaderModal>
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text('Audio cargado en Deck ${widget.deckId}: "$name"'),
-            backgroundColor: const Color(0xFF10B981),
+            backgroundColor: tokens.accentSuccess,
           ),
         );
       }
@@ -320,8 +325,8 @@ class _DjTrackLoaderModalState extends State<DjTrackLoaderModal>
   Widget build(BuildContext context) {
     final tokens = StudioThemeScope.tokensOf(context);
     final accentColor = widget.deckId == 'A'
-        ? const Color(0xFF00E5FF)
-        : const Color(0xFFFF4081);
+        ? tokens.accentPrimary
+        : tokens.accentSecondary;
 
     return Container(
       height: MediaQuery.of(context).size.height * 0.78,
@@ -513,8 +518,8 @@ class _DjTrackLoaderModalState extends State<DjTrackLoaderModal>
                             ),
                             child: Text(
                               track.camelotKey,
-                              style: const TextStyle(
-                                color: Color(0xFFA78BFA),
+                              style: TextStyle(
+                                color: tokens.accentSecondary,
                                 fontSize: 10,
                                 fontWeight: FontWeight.bold,
                                 fontFamily: 'monospace',

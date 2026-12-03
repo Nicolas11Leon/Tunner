@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:math';
 import 'package:flutter/material.dart';
-import '../../../core/theme/tunner_theme.dart';
+import '../../../core/design_system/studio_design_system.dart';
 
 class StrobeTunerWidget extends StatefulWidget {
   final double cents;
@@ -115,7 +115,7 @@ class _StrobeTunerWidgetState extends State<StrobeTunerWidget>
         : isFairlyTuned
         ? p.correctPitchColor.withValues(alpha: 0.8)
         : widget.cents < 0
-        ? const Color(0xFF3399FF)
+        ? StudioThemeScope.tokensOf(context).accentPrimary
         : p.warningPitchColor;
 
     return Container(
@@ -363,8 +363,8 @@ class _StrobePainter extends CustomPainter {
 
     final bgPaint = Paint()
       ..color = palette.brightness == Brightness.dark
-          ? const Color(0xFF0A0B10)
-          : const Color(0xFFE2E8F0);
+          ? StudioDesignTokens.studioOledMonochrome.inputSurface
+          : StudioDesignTokens.studioLight.canvasBackground;
     canvas.drawRect(Rect.fromLTWH(0, 0, size.width, size.height), bgPaint);
 
     final double barWidth = 14.0;

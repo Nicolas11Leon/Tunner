@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import '../../../../core/theme/tunner_theme.dart';
+import '../../../../core/design_system/studio_design_system.dart';
 import '../../domain/instrument_profile_entity.dart';
 import '../../domain/smart_instrument_detector.dart';
 
@@ -53,7 +53,11 @@ class SmartInstrumentBadge extends StatelessWidget {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(Icons.auto_awesome_outlined, size: 14, color: palette.textMutedColor),
+              Icon(
+                Icons.auto_awesome_outlined,
+                size: 14,
+                color: palette.textMutedColor,
+              ),
               const SizedBox(width: 5),
               Text(
                 'Afinador Inteligente',
@@ -70,15 +74,20 @@ class SmartInstrumentBadge extends StatelessWidget {
     }
 
     final detectedMatch = match;
-    final isMatchingCurrent = detectedMatch != null &&
+    final isMatchingCurrent =
+        detectedMatch != null &&
         detectedMatch.instrument.id == activeInstrument.id;
 
-    final isDifferentSuggestion = detectedMatch != null &&
+    final isDifferentSuggestion =
+        detectedMatch != null &&
         detectedMatch.instrument.id != activeInstrument.id;
 
     final badgeColor = isDifferentSuggestion
-        ? const Color(0xFFF59E0B) // Ámbar de sugerencia / adaptación
-        : (isMatchingCurrent ? const Color(0xFF10B981) : palette.primaryAccent);
+        ? StudioThemeScope.tokensOf(context)
+              .accentWarning // Ámbar de sugerencia / adaptación
+        : (isMatchingCurrent
+              ? StudioThemeScope.tokensOf(context).accentSuccess
+              : palette.primaryAccent);
 
     return Container(
       key: const Key('smart_instrument_badge_active'),
@@ -86,7 +95,10 @@ class SmartInstrumentBadge extends StatelessWidget {
       decoration: BoxDecoration(
         color: badgeColor.withValues(alpha: 0.12),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: badgeColor.withValues(alpha: 0.4), width: 1.0),
+        border: Border.all(
+          color: badgeColor.withValues(alpha: 0.4),
+          width: 1.0,
+        ),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -141,7 +153,11 @@ class SmartInstrumentBadge extends StatelessWidget {
               InkWell(
                 key: const Key('smart_instrument_dismiss_btn'),
                 onTap: onDismissMatch,
-                child: Icon(Icons.close, size: 14, color: palette.textMutedColor),
+                child: Icon(
+                  Icons.close,
+                  size: 14,
+                  color: palette.textMutedColor,
+                ),
               ),
             ],
           ] else ...[

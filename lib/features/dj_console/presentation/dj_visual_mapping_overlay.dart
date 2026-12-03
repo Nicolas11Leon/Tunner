@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../core/design_system/studio_design_system.dart';
 import '../domain/dj_hardware_catalog.dart';
 import '../domain/dj_action.dart';
 import '../domain/dj_hardware_skin_entity.dart';
@@ -70,6 +71,7 @@ class _DjVisualMappingOverlayState extends State<DjVisualMappingOverlay> {
 
   @override
   Widget build(BuildContext context) {
+    final tokens = StudioThemeScope.tokensOf(context);
     final allSkins = DjHardwareCatalog.allSkins();
 
     return Column(
@@ -80,19 +82,28 @@ class _DjVisualMappingOverlayState extends State<DjVisualMappingOverlay> {
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0),
           decoration: BoxDecoration(
-            color: widget.isLearnModeActive ? const Color(0xFF261C02) : const Color(0xFF141722),
+            color: widget.isLearnModeActive
+                ? tokens.accentWarning.withValues(alpha: 0.18)
+                : tokens.panelBackground,
             borderRadius: const BorderRadius.vertical(top: Radius.circular(8)),
             border: Border.all(
-              color: widget.isLearnModeActive ? const Color(0xFFFFD700) : const Color(0xFF283244),
+              color: widget.isLearnModeActive
+                  ? tokens.accentWarning
+                  : tokens.borderHairline,
               width: 1.5,
             ),
           ),
           child: Row(
             children: [
-              Icon(
-                widget.isLearnModeActive ? Icons.videogame_asset : Icons.album,
-                color: widget.isLearnModeActive ? const Color(0xFFFFD700) : const Color(0xFF00E5FF),
+              StudioIcon(
+                widget.isLearnModeActive
+                    ? StudioIconId.uiAutomations
+                    : StudioIconId.moduleDjConsole,
+                color: widget.isLearnModeActive
+                    ? tokens.accentWarning
+                    : tokens.accentPrimary,
                 size: 20,
+                tintCustomAsset: true,
               ),
               const SizedBox(width: 8.0),
 
@@ -100,8 +111,13 @@ class _DjVisualMappingOverlayState extends State<DjVisualMappingOverlay> {
               DropdownButtonHideUnderline(
                 child: DropdownButton<String>(
                   value: widget.skin.id,
-                  dropdownColor: const Color(0xFF181F2C),
-                  icon: const Icon(Icons.arrow_drop_down, color: Color(0xFF00E5FF), size: 18),
+                  dropdownColor: tokens.elevatedSurface,
+                  icon: StudioIcon(
+                    StudioIconId.uiAddRemove,
+                    color: tokens.accentPrimary,
+                    size: 14,
+                    tintCustomAsset: true,
+                  ),
                   style: const TextStyle(
                     color: Colors.white,
                     fontSize: 12,
@@ -126,11 +142,13 @@ class _DjVisualMappingOverlayState extends State<DjVisualMappingOverlay> {
                 child: Text(
                   widget.isLearnModeActive
                       ? (widget.selectedZone != null
-                          ? 'ASIGNANDO [${widget.selectedZone!.label}]: Presiona cualquier tecla...'
-                          : 'MODO MAPEO: Haz clic en un botón o perilla para asignarle una tecla')
+                            ? 'ASIGNANDO [${widget.selectedZone!.label}]: Presiona cualquier tecla...'
+                            : 'MODO MAPEO: Haz clic en un botón o perilla para asignarle una tecla')
                       : 'Acabado Industrial Fiel | 60 FPS Vector Canvas',
                   style: TextStyle(
-                    color: widget.isLearnModeActive ? const Color(0xFFFFD700) : const Color(0xFF8E9BAE),
+                    color: widget.isLearnModeActive
+                        ? tokens.accentWarning
+                        : tokens.textSecondary,
                     fontSize: 11.5,
                     fontWeight: FontWeight.w600,
                   ),
@@ -139,17 +157,21 @@ class _DjVisualMappingOverlayState extends State<DjVisualMappingOverlay> {
               ),
 
               // Last Captured Input Pill
-              if (widget.lastCapturedInput != null && widget.isLearnModeActive) ...[
+              if (widget.lastCapturedInput != null &&
+                  widget.isLearnModeActive) ...[
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8.0, vertical: 4.0),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8.0,
+                    vertical: 4.0,
+                  ),
                   decoration: BoxDecoration(
-                    color: const Color(0xFF383848),
+                    color: tokens.borderSubtle,
                     borderRadius: BorderRadius.circular(4.0),
                   ),
                   child: Text(
                     widget.lastCapturedInput!,
-                    style: const TextStyle(
-                      color: Color(0xFF00E676),
+                    style: TextStyle(
+                      color: tokens.accentSuccess,
                       fontSize: 11.0,
                       fontWeight: FontWeight.bold,
                       fontFamily: 'monospace',
@@ -161,11 +183,14 @@ class _DjVisualMappingOverlayState extends State<DjVisualMappingOverlay> {
 
               // Toggle Key Badges Switch
               IconButton(
-                tooltip: _showBadges ? 'Ocultar Atajos de Teclas' : 'Mostrar Atajos de Teclas',
-                icon: Icon(
-                  _showBadges ? Icons.visibility : Icons.visibility_off,
+                tooltip: _showBadges
+                    ? 'Ocultar Atajos de Teclas'
+                    : 'Mostrar Atajos de Teclas',
+                icon: StudioIcon(
+                  StudioIconId.uiSearch,
                   size: 18,
-                  color: _showBadges ? const Color(0xFF00E5FF) : const Color(0xFF7E8B9E),
+                  color: _showBadges ? tokens.accentPrimary : tokens.textMuted,
+                  tintCustomAsset: true,
                 ),
                 onPressed: () {
                   setState(() {
@@ -181,14 +206,22 @@ class _DjVisualMappingOverlayState extends State<DjVisualMappingOverlay> {
                 TextButton.icon(
                   key: const Key('open_qwerty_visualizer_btn'),
                   onPressed: widget.onOpenKeymapVisualizer,
-                  icon: const Icon(Icons.keyboard, size: 15, color: Color(0xFF00E5FF)),
-                  label: const Text(
+                  icon: StudioIcon(
+                    StudioIconId.uiSettings,
+                    size: 15,
+                    color: tokens.accentPrimary,
+                    tintCustomAsset: true,
+                  ),
+                  label: Text(
                     'Teclado QWERTY',
-                    style: TextStyle(fontSize: 11, color: Color(0xFF00E5FF)),
+                    style: TextStyle(fontSize: 11, color: tokens.accentPrimary),
                   ),
                   style: TextButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                    backgroundColor: const Color(0xFF1E283C),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 4,
+                    ),
+                    backgroundColor: tokens.elevatedSurface,
                   ),
                 ),
                 const SizedBox(width: 8.0),
@@ -198,21 +231,31 @@ class _DjVisualMappingOverlayState extends State<DjVisualMappingOverlay> {
               TextButton.icon(
                 key: const Key('toggle_learn_mode_btn'),
                 onPressed: widget.onToggleLearnMode,
-                icon: Icon(
-                  widget.isLearnModeActive ? Icons.check_circle : Icons.tune,
+                icon: StudioIcon(
+                  widget.isLearnModeActive
+                      ? StudioIconId.uiLock
+                      : StudioIconId.moduleTuner,
                   size: 16,
-                  color: widget.isLearnModeActive ? const Color(0xFF00E676) : const Color(0xFFB0B0C0),
+                  color: widget.isLearnModeActive
+                      ? tokens.accentSuccess
+                      : tokens.textSecondary,
+                  tintCustomAsset: true,
                 ),
                 label: Text(
                   widget.isLearnModeActive ? 'Terminar' : 'Modo Mapeo',
                   style: TextStyle(
                     fontSize: 12,
-                    color: widget.isLearnModeActive ? const Color(0xFF00E676) : const Color(0xFFB0B0C0),
+                    color: widget.isLearnModeActive
+                        ? tokens.accentSuccess
+                        : tokens.textSecondary,
                   ),
                 ),
                 style: TextButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                  backgroundColor: const Color(0xFF1E1E26),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 4,
+                  ),
+                  backgroundColor: tokens.elevatedSurface,
                 ),
               ),
             ],
@@ -252,7 +295,8 @@ class _DjVisualMappingOverlayState extends State<DjVisualMappingOverlay> {
                     } else {
                       _activeDragZone = hitZone;
                       _lastPanPosition = localPos;
-                      if (hitZone.controlType == DjControlType.button || hitZone.controlType == DjControlType.pad) {
+                      if (hitZone.controlType == DjControlType.button ||
+                          hitZone.controlType == DjControlType.pad) {
                         widget.onActionTriggered?.call(hitZone.action);
                       }
                     }
@@ -261,7 +305,8 @@ class _DjVisualMappingOverlayState extends State<DjVisualMappingOverlay> {
                 onPanUpdate: (details) {
                   final hitZone = _activeDragZone;
                   if (hitZone != null && !widget.isLearnModeActive) {
-                    if (hitZone.controlType == DjControlType.button || hitZone.controlType == DjControlType.pad) {
+                    if (hitZone.controlType == DjControlType.button ||
+                        hitZone.controlType == DjControlType.pad) {
                       return;
                     }
                     final lastPos = _lastPanPosition ?? details.localPosition;
@@ -270,14 +315,23 @@ class _DjVisualMappingOverlayState extends State<DjVisualMappingOverlay> {
 
                     double delta = 0.0;
                     if (hitZone.controlType == DjControlType.fader) {
-                      final isHorizontal = hitZone.normalizedWidth > hitZone.normalizedHeight;
+                      final isHorizontal =
+                          hitZone.normalizedWidth > hitZone.normalizedHeight;
                       delta = isHorizontal
-                          ? (deltaPos.dx / (constraints.maxWidth * hitZone.normalizedWidth))
-                          : (deltaPos.dy / (constraints.maxHeight * hitZone.normalizedHeight));
+                          ? (deltaPos.dx /
+                                (constraints.maxWidth *
+                                    hitZone.normalizedWidth))
+                          : (deltaPos.dy /
+                                (constraints.maxHeight *
+                                    hitZone.normalizedHeight));
                     } else if (hitZone.controlType == DjControlType.knob) {
-                      delta = deltaPos.dy / (constraints.maxHeight * hitZone.normalizedHeight);
+                      delta =
+                          deltaPos.dy /
+                          (constraints.maxHeight * hitZone.normalizedHeight);
                     } else if (hitZone.controlType == DjControlType.jogWheel) {
-                      delta = deltaPos.dx / (constraints.maxWidth * hitZone.normalizedWidth);
+                      delta =
+                          deltaPos.dx /
+                          (constraints.maxWidth * hitZone.normalizedWidth);
                     }
 
                     if (widget.onContinuousControl != null) {

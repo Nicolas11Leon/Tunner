@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import '../../design_system/studio_theme_provider.dart';
+import '../../design_system/studio_design_system.dart';
 import '../domain/i_studio_workspace_file_system.dart';
 import '../domain/studio_file_system_node.dart';
 import '../domain/studio_file_type.dart';
@@ -22,22 +22,22 @@ class StudioFileTreeTile extends StatelessWidget {
     this.onFileTapped,
   });
 
-  IconData _iconForType(StudioFileType type) {
+  StudioIconId _iconForType(StudioFileType type) {
     switch (type) {
       case StudioFileType.project:
-        return Icons.layers_outlined;
+        return StudioIconId.moduleRack;
       case StudioFileType.score:
-        return Icons.music_note_outlined;
+        return StudioIconId.fileMusicXmlMidi;
       case StudioFileType.audioWav:
-        return Icons.graphic_eq_outlined;
+        return StudioIconId.moduleSpectrogram;
       case StudioFileType.rackTool:
-        return Icons.view_agenda_outlined;
+        return StudioIconId.moduleRack;
       case StudioFileType.tuningPreset:
-        return Icons.tune_outlined;
+        return StudioIconId.filePreset;
       case StudioFileType.djBlueprint:
-        return Icons.album_outlined;
+        return StudioIconId.moduleDjConsole;
       case StudioFileType.genericFile:
-        return Icons.insert_drive_file_outlined;
+        return StudioIconId.fileNew;
     }
   }
 
@@ -74,7 +74,12 @@ class StudioFileTreeTile extends StatelessWidget {
         child: Row(
           children: [
             // Icono del tipo de archivo con su color distintivo
-            Icon(_iconForType(file.fileType), size: 14, color: fileColor),
+            StudioIcon(
+              _iconForType(file.fileType),
+              size: 14,
+              color: fileColor,
+              tintCustomAsset: true,
+            ),
             const SizedBox(width: 6),
 
             // Nombre del archivo
@@ -188,7 +193,7 @@ class StudioFileTreeTile extends StatelessWidget {
 
   PopupMenuItem<String> _buildActionMenuItem({
     required String value,
-    required IconData icon,
+    required StudioIconId icon,
     required Color iconColor,
     required String label,
     required Color textColor,
@@ -200,7 +205,7 @@ class StudioFileTreeTile extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 13, color: iconColor),
+          StudioIcon(icon, tintCustomAsset: true, size: 13, color: iconColor),
           const SizedBox(width: 8),
           Flexible(
             child: Text(
@@ -226,7 +231,7 @@ class StudioFileTreeTile extends StatelessWidget {
       if (file.fileType == StudioFileType.audioWav) ...[
         _buildActionMenuItem(
           value: 'action_score_stems',
-          icon: Icons.auto_awesome_outlined,
+          icon: StudioIconId.uiAutomations,
           iconColor: tokens.accentPrimary,
           label: 'Transformar a Partitura y 4 Stems',
           textColor: tokens.textPrimary,
@@ -234,7 +239,7 @@ class StudioFileTreeTile extends StatelessWidget {
         ),
         _buildActionMenuItem(
           value: 'action_dj_deck_a',
-          icon: Icons.album_outlined,
+          icon: StudioIconId.moduleDjConsole,
           iconColor: tokens.accentSecondary,
           label: 'Cargar en Deck A (Consola DJ)',
           textColor: tokens.textPrimary,
@@ -242,7 +247,7 @@ class StudioFileTreeTile extends StatelessWidget {
         ),
         _buildActionMenuItem(
           value: 'action_dj_deck_b',
-          icon: Icons.album_rounded,
+          icon: StudioIconId.moduleDjConsole,
           iconColor: tokens.accentWarning,
           label: 'Cargar en Deck B (Consola DJ)',
           textColor: tokens.textPrimary,
@@ -252,7 +257,7 @@ class StudioFileTreeTile extends StatelessWidget {
       ] else if (file.fileType == StudioFileType.score) ...[
         _buildActionMenuItem(
           value: 'action_open_score',
-          icon: Icons.music_note_outlined,
+          icon: StudioIconId.fileMusicXmlMidi,
           iconColor: tokens.accentSuccess,
           label: 'Abrir en Editor de Partituras',
           textColor: tokens.textPrimary,
@@ -262,28 +267,28 @@ class StudioFileTreeTile extends StatelessWidget {
       ],
       _buildActionMenuItem(
         value: 'open_in_explorer',
-        icon: Icons.folder_open_rounded,
+        icon: StudioIconId.fileFolder,
         iconColor: tokens.accentPrimary,
         label: 'Abrir ubicación en explorador',
         textColor: tokens.textPrimary,
       ),
       _buildActionMenuItem(
         value: 'rename',
-        icon: Icons.edit_outlined,
+        icon: StudioIconId.moduleScoreEditor,
         iconColor: tokens.accentPrimary,
         label: 'Renombrar',
         textColor: tokens.textPrimary,
       ),
       _buildActionMenuItem(
         value: 'move',
-        icon: Icons.drive_file_move_outlined,
+        icon: StudioIconId.fileFolder,
         iconColor: tokens.accentSecondary,
         label: 'Mover a...',
         textColor: tokens.textPrimary,
       ),
       _buildActionMenuItem(
         value: 'delete',
-        icon: Icons.delete_outline,
+        icon: StudioIconId.uiCloseConfirm,
         iconColor: tokens.statusError,
         label: 'Eliminar',
         textColor: tokens.statusError,
@@ -295,7 +300,12 @@ class StudioFileTreeTile extends StatelessWidget {
     final tokens = StudioThemeScope.tokensOf(context);
 
     return PopupMenuButton<String>(
-      icon: Icon(Icons.more_vert, size: 12, color: tokens.textMuted),
+      icon: StudioIcon(
+        StudioIconId.uiSettings,
+        size: 12,
+        color: tokens.textMuted,
+        tintCustomAsset: true,
+      ),
       padding: EdgeInsets.zero,
       constraints: const BoxConstraints(minWidth: 20, minHeight: 20),
       color: tokens.elevatedSurface,

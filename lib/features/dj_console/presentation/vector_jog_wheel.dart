@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import '../../../core/design_system/studio_design_system.dart';
 
 /// Highly responsive, vector-rendered DJ Jog Wheel platter with vinyl grooves,
 /// true polar angle rotation tracking, mouse wheel scrubbing, and linear swipe fallback.
@@ -75,6 +76,7 @@ class _VectorJogWheelState extends State<VectorJogWheel> {
     final size = Size(widget.diameter, widget.diameter);
     final center = Offset(widget.diameter / 2, widget.diameter / 2);
 
+    final tokens = StudioThemeScope.tokensOf(context);
     return Listener(
       onPointerSignal: (pointerSignal) {
         if (pointerSignal is PointerScrollEvent && widget.onScratch != null) {
@@ -99,6 +101,7 @@ class _VectorJogWheelState extends State<VectorJogWheel> {
           child: CustomPaint(
             size: size,
             painter: _JogWheelPainter(
+              tokens: tokens,
               deckLabel: widget.deckLabel,
               accentColor: widget.accentColor,
               rotationAngle: widget.rotationAngle,
@@ -112,12 +115,14 @@ class _VectorJogWheelState extends State<VectorJogWheel> {
 }
 
 class _JogWheelPainter extends CustomPainter {
+  final StudioDesignTokens tokens;
   final String deckLabel;
   final Color accentColor;
   final double rotationAngle;
   final bool isPlaying;
 
   _JogWheelPainter({
+    required this.tokens,
     required this.deckLabel,
     required this.accentColor,
     required this.rotationAngle,
@@ -144,7 +149,7 @@ class _JogWheelPainter extends CustomPainter {
 
     // 1. Platter Outer Ring (Dark metallic rim)
     final rimPaint = Paint()
-      ..color = const Color(0xFF1E1E26)
+      ..color = tokens.elevatedSurface
       ..style = PaintingStyle.fill;
     canvas.drawCircle(center, radius, rimPaint);
 
@@ -167,7 +172,7 @@ class _JogWheelPainter extends CustomPainter {
     // 3. Center Vinyl Label
     final labelRadius = radius * 0.38;
     final labelPaint = Paint()
-      ..color = const Color(0xFF121218)
+      ..color = tokens.panelBackground
       ..style = PaintingStyle.fill;
     canvas.drawCircle(center, labelRadius, labelPaint);
 
@@ -179,7 +184,7 @@ class _JogWheelPainter extends CustomPainter {
 
     // 4. Center Spindle
     final spindlePaint = Paint()
-      ..color = const Color(0xFFE0E0E8)
+      ..color = tokens.textPrimary
       ..style = PaintingStyle.fill;
     canvas.drawCircle(center, radius * 0.08, spindlePaint);
 
@@ -193,7 +198,11 @@ class _JogWheelPainter extends CustomPainter {
     final markerY1 = center.dy + (radius * 0.45) * math.sin(safeAngle);
     final markerX2 = center.dx + (radius * 0.92) * math.cos(safeAngle);
     final markerY2 = center.dy + (radius * 0.92) * math.sin(safeAngle);
-    canvas.drawLine(Offset(markerX1, markerY1), Offset(markerX2, markerY2), markerPaint);
+    canvas.drawLine(
+      Offset(markerX1, markerY1),
+      Offset(markerX2, markerY2),
+      markerPaint,
+    );
 
     // 6. Deck Label Text ('A' or 'B')
     final textSpan = TextSpan(

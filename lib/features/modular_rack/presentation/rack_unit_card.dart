@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../../core/design_system/atoms/studio_text_controller_scope.dart';
+import '../../../core/design_system/studio_design_system.dart';
 import '../../../core/logging/domain/i_studio_logger.dart';
 import '../domain/rack_module_entity.dart';
 import '../domain/port_id.dart';
@@ -11,7 +12,6 @@ import 'studio_patchbay_modal.dart';
 import '../../instrument/presentation/visual_interface_profile_ui_ext.dart';
 import '../../instrument/presentation/instrument_emulation_surface_widget.dart';
 import '../../navigation/presentation/contextual_help_sheet.dart';
-import '../../../core/theme/tunner_theme.dart';
 import '../../tuner/presentation/acoustic_telemetry_bus.dart';
 import '../../tuner_viewmodel.dart';
 import '../../metronome/presentation/tap_tempo_modal.dart';
@@ -49,6 +49,7 @@ class RackUnitCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tokens = StudioThemeScope.tokensOf(context);
     final instrument = viewModel.activeInstrument;
     final primaryColor = instrument.visualProfile.primaryAccentColor;
     final isExpanded = module.viewMode == ModuleViewMode.expanded;
@@ -57,7 +58,7 @@ class RackUnitCard extends StatelessWidget {
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
       decoration: BoxDecoration(
-        color: const Color(0xFF161F30),
+        color: tokens.panelBackground,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
           color: isPowered
@@ -80,7 +81,7 @@ class RackUnitCard extends StatelessWidget {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
             decoration: BoxDecoration(
-              color: const Color(0xFF0F172A),
+              color: tokens.panelHeaderBackground,
               borderRadius: BorderRadius.vertical(
                 top: const Radius.circular(14),
                 bottom: isExpanded ? Radius.zero : const Radius.circular(14),
@@ -91,12 +92,13 @@ class RackUnitCard extends StatelessWidget {
                 // Manija de arrastre (Drag Handle)
                 ReorderableDragStartListener(
                   index: index,
-                  child: const Padding(
-                    padding: EdgeInsets.only(right: 8.0),
-                    child: Icon(
-                      Icons.drag_indicator,
-                      color: Colors.white38,
-                      size: 20,
+                  child: Padding(
+                    padding: const EdgeInsets.only(right: 8.0),
+                    child: StudioIcon(
+                      StudioIconId.uiWorkspaceLayout,
+                      color: tokens.textMuted,
+                      size: 16,
+                      tintCustomAsset: true,
                     ),
                   ),
                 ),
@@ -149,10 +151,11 @@ class RackUnitCard extends StatelessWidget {
                           ),
                         ),
                         const SizedBox(width: 4),
-                        Icon(
-                          Icons.edit_outlined,
-                          color: Colors.white24,
+                        StudioIcon(
+                          StudioIconId.moduleScoreEditor,
+                          color: tokens.textMuted,
                           size: 12,
+                          tintCustomAsset: true,
                         ),
                       ],
                     ),
@@ -161,10 +164,11 @@ class RackUnitCard extends StatelessWidget {
 
                 // Botón Exportar Herramienta (.tnt)
                 IconButton(
-                  icon: const Icon(
-                    Icons.save_alt,
-                    color: Colors.white38,
+                  icon: StudioIcon(
+                    StudioIconId.fileSave,
+                    color: tokens.textMuted,
                     size: 16,
+                    tintCustomAsset: true,
                   ),
                   tooltip: 'Guardar Herramienta como Preset (.tnt)',
                   onPressed: () => _exportToolPreset(context),
@@ -173,10 +177,11 @@ class RackUnitCard extends StatelessWidget {
                 // Botón Desacoplar Módulo en Ventana Flotante Libre
                 IconButton(
                   key: Key('rack_float_module_btn_${module.moduleId}'),
-                  icon: Icon(
-                    Icons.picture_in_picture_alt_outlined,
+                  icon: StudioIcon(
+                    StudioIconId.uiWorkspaceLayout,
                     color: primaryColor,
                     size: 16,
+                    tintCustomAsset: true,
                   ),
                   tooltip: 'Desacoplar en Ventana Flotante Movible',
                   onPressed: () => _showFloatingModuleWindow(context),
@@ -210,12 +215,12 @@ class RackUnitCard extends StatelessWidget {
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
                             color: isPowered
-                                ? const Color(0xFF10B981)
+                                ? tokens.accentSuccess
                                 : Colors.white24,
                             boxShadow: isPowered
                                 ? [
-                                    const BoxShadow(
-                                      color: Color(0xFF10B981),
+                                    BoxShadow(
+                                      color: tokens.accentSuccess,
                                       blurRadius: 6,
                                       spreadRadius: 1,
                                     ),
@@ -228,7 +233,7 @@ class RackUnitCard extends StatelessWidget {
                           isPowered ? 'ON' : 'OFF',
                           style: TextStyle(
                             color: isPowered
-                                ? const Color(0xFF10B981)
+                                ? tokens.accentSuccess
                                 : Colors.white24,
                             fontSize: 9,
                             fontWeight: FontWeight.bold,
@@ -241,12 +246,13 @@ class RackUnitCard extends StatelessWidget {
 
                 // Botón Compactar / Expandir
                 IconButton(
-                  icon: Icon(
+                  icon: StudioIcon(
                     isExpanded
-                        ? Icons.keyboard_arrow_up
-                        : Icons.keyboard_arrow_down,
-                    color: Colors.white54,
-                    size: 20,
+                        ? StudioIconId.uiSidebarToggle
+                        : StudioIconId.uiAddRemove,
+                    color: tokens.textSecondary,
+                    size: 16,
+                    tintCustomAsset: true,
                   ),
                   tooltip: isExpanded ? 'Modo Compacto' : 'Modo Expandido',
                   onPressed: () => viewModel.toggleViewMode(module.moduleId),
@@ -254,10 +260,11 @@ class RackUnitCard extends StatelessWidget {
 
                 // Botón Quitar del Rack
                 IconButton(
-                  icon: const Icon(
-                    Icons.close,
-                    color: Colors.white38,
+                  icon: StudioIcon(
+                    StudioIconId.uiCloseConfirm,
+                    color: tokens.textMuted,
                     size: 18,
+                    tintCustomAsset: true,
                   ),
                   tooltip: 'Quitar del Rack',
                   onPressed: () => viewModel.removeModule(module.moduleId),
@@ -325,6 +332,7 @@ class RackUnitCard extends StatelessWidget {
   }
 
   void _showFloatingModuleWindow(BuildContext context) {
+    final tokens = StudioThemeScope.tokensOf(context);
     Offset windowOffset = const Offset(80, 70);
     Size windowSize = const Size(520, 360);
 
@@ -355,12 +363,12 @@ class RackUnitCard extends StatelessWidget {
                     width: windowSize.width,
                     height: windowSize.height,
                     child: Material(
-                      color: const Color(0xFF161F30),
+                      color: tokens.panelBackground,
                       elevation: 18,
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(14),
-                        side: const BorderSide(
-                          color: Color(0xFF38BDF8),
+                        side: BorderSide(
+                          color: tokens.accentPrimary,
                           width: 1.5,
                         ),
                       ),
@@ -391,13 +399,14 @@ class RackUnitCard extends StatelessWidget {
                                   padding: const EdgeInsets.symmetric(
                                     horizontal: 12,
                                   ),
-                                  color: const Color(0xFF0F172A),
+                                  color: tokens.panelHeaderBackground,
                                   child: Row(
                                     children: [
-                                      const Icon(
-                                        Icons.drag_indicator,
-                                        color: Color(0xFF38BDF8),
+                                      StudioIcon(
+                                        StudioIconId.uiWorkspaceLayout,
+                                        color: tokens.accentPrimary,
                                         size: 16,
+                                        tintCustomAsset: true,
                                       ),
                                       const SizedBox(width: 6),
                                       Expanded(
@@ -413,10 +422,11 @@ class RackUnitCard extends StatelessWidget {
                                         ),
                                       ),
                                       IconButton(
-                                        icon: const Icon(
-                                          Icons.close,
-                                          color: Colors.white70,
+                                        icon: StudioIcon(
+                                          StudioIconId.uiCloseConfirm,
+                                          color: tokens.textSecondary,
                                           size: 16,
+                                          tintCustomAsset: true,
                                         ),
                                         tooltip: 'Acoplar de nuevo al Rack',
                                         padding: EdgeInsets.zero,
@@ -465,10 +475,11 @@ class RackUnitCard extends StatelessWidget {
                                 height: 22,
                                 alignment: Alignment.bottomRight,
                                 padding: const EdgeInsets.all(3),
-                                child: const Icon(
-                                  Icons.south_east,
+                                child: StudioIcon(
+                                  StudioIconId.uiWorkspaceLayout,
                                   size: 14,
-                                  color: Color(0xFF38BDF8),
+                                  color: tokens.accentPrimary,
+                                  tintCustomAsset: true,
                                 ),
                               ),
                             ),
@@ -487,14 +498,15 @@ class RackUnitCard extends StatelessWidget {
   }
 
   void _showRenameDialog(BuildContext context) {
+    final tokens = StudioThemeScope.tokensOf(context);
     unawaited(
       showDialog<void>(
         context: context,
         builder: (ctx) => StudioTextControllerScope(
           initialText: module.title,
           builder: (ctx, controller) => AlertDialog(
-            backgroundColor: const Color(0xFF1E293B),
-            title: const Text(
+            backgroundColor: tokens.elevatedSurface,
+            title: Text(
               'RENOMBRAR HERRAMIENTA',
               style: TextStyle(
                 color: Colors.white,
@@ -518,7 +530,7 @@ class RackUnitCard extends StatelessWidget {
                   borderRadius: BorderRadius.circular(8),
                 ),
                 focusedBorder: OutlineInputBorder(
-                  borderSide: const BorderSide(color: Color(0xFF38BDF8)),
+                  borderSide: BorderSide(color: tokens.accentPrimary),
                   borderRadius: BorderRadius.circular(8),
                 ),
               ),
@@ -526,14 +538,14 @@ class RackUnitCard extends StatelessWidget {
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(ctx),
-                child: const Text(
+                child: Text(
                   'CANCELAR',
                   style: TextStyle(color: Colors.white54, fontSize: 11),
                 ),
               ),
               ElevatedButton(
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF38BDF8),
+                  backgroundColor: tokens.accentPrimary,
                   foregroundColor: Colors.black,
                 ),
                 onPressed: () {
@@ -558,6 +570,7 @@ class RackUnitCard extends StatelessWidget {
   }
 
   void _exportToolPreset(BuildContext context) async {
+    final tokens = StudioThemeScope.tokensOf(context);
     final messenger = ScaffoldMessenger.of(context);
     try {
       await viewModel.exportToolPresetToFile(module.moduleId);
@@ -566,7 +579,7 @@ class RackUnitCard extends StatelessWidget {
           content: Text(
             'Herramienta "${module.title}" exportada como preset (.tnt)',
           ),
-          backgroundColor: const Color(0xFF10B981),
+          backgroundColor: tokens.accentSuccess,
           duration: const Duration(seconds: 2),
         ),
       );
@@ -574,7 +587,7 @@ class RackUnitCard extends StatelessWidget {
       messenger.showSnackBar(
         SnackBar(
           content: Text('Error al exportar: $e'),
-          backgroundColor: const Color(0xFFEF4444),
+          backgroundColor: tokens.accentDanger,
         ),
       );
     }
@@ -585,14 +598,15 @@ class RackUnitCard extends StatelessWidget {
     PortId port, {
     required bool isInput,
   }) {
+    final tokens = StudioThemeScope.tokensOf(context);
     // Verificar si el puerto tiene una conexión activa en el bus
     final hasActiveConn = viewModel.signalBus.activeConnections.any(
       (c) => (isInput ? c.destinationPort == port : c.sourcePort == port),
     );
 
     final badgeColor = hasActiveConn
-        ? const Color(0xFF10B981)
-        : (isInput ? const Color(0xFF38BDF8) : const Color(0xFFA855F7));
+        ? tokens.accentSuccess
+        : (isInput ? tokens.accentPrimary : tokens.accentSecondary);
 
     return InkWell(
       onTap: () =>
@@ -614,7 +628,7 @@ class RackUnitCard extends StatelessWidget {
               height: 5,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: hasActiveConn ? const Color(0xFF10B981) : Colors.white38,
+                color: hasActiveConn ? tokens.accentSuccess : Colors.white38,
               ),
             ),
             const SizedBox(width: 4),
@@ -653,9 +667,10 @@ class RackUnitCard extends StatelessWidget {
 
   Widget _buildModuleContent(BuildContext context) {
     final tunerViewModel = _resolveTunerViewModel(context);
+    final tokens = StudioThemeScope.tokensOf(context);
     switch (module.moduleType) {
       case RackModuleType.strobeTuner:
-        return _buildStrobeTunerContent(tunerViewModel);
+        return _buildStrobeTunerContent(tunerViewModel, tokens);
       case RackModuleType.metronome:
         return _buildMetronomeContent(tunerViewModel, context);
       case RackModuleType.scoreNotation:
@@ -686,6 +701,7 @@ class RackUnitCard extends StatelessWidget {
     RackModuleEntity mod,
     TunerViewModel tunerVm,
   ) {
+    final tokens = StudioThemeScope.tokensOf(context);
     final telemetryText =
         'SYNC TEMPO: ${tunerVm.bpm} BPM • A4: ${tunerVm.referencePitch.toStringAsFixed(1)} Hz';
 
@@ -693,7 +709,7 @@ class RackUnitCard extends StatelessWidget {
       key: const Key('rack_unit_dj_console_live_panel'),
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
-        color: const Color(0xFF0F172A),
+        color: tokens.panelHeaderBackground,
         borderRadius: BorderRadius.circular(10),
         border: Border.all(color: Colors.white12),
       ),
@@ -702,7 +718,12 @@ class RackUnitCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              const Icon(Icons.album, color: Color(0xFF38BDF8), size: 18),
+              StudioIcon(
+                StudioIconId.moduleDjConsole,
+                color: tokens.accentPrimary,
+                size: 18,
+                tintCustomAsset: true,
+              ),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
@@ -729,7 +750,7 @@ class RackUnitCard extends StatelessWidget {
             children: [
               ActionChip(
                 key: const Key('rack_dj_nudge_minus_btn'),
-                label: const Text('-2 BPM'),
+                label: Text('-2 BPM'),
                 labelStyle: const TextStyle(
                   color: Colors.white,
                   fontSize: 10,
@@ -754,7 +775,7 @@ class RackUnitCard extends StatelessWidget {
               ElevatedButton.icon(
                 key: const Key('rack_dj_open_modal_btn'),
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF38BDF8),
+                  backgroundColor: tokens.accentPrimary,
                   foregroundColor: Colors.black,
                   padding: const EdgeInsets.symmetric(
                     horizontal: 12,
@@ -763,7 +784,11 @@ class RackUnitCard extends StatelessWidget {
                   minimumSize: Size.zero,
                   tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 ),
-                icon: const Icon(Icons.open_in_new, size: 14),
+                icon: const StudioIcon(
+                  StudioIconId.uiWorkspaceLayout,
+                  size: 14,
+                  tintCustomAsset: true,
+                ),
                 label: const Text(
                   'ABRIR CONSOLA DJ',
                   style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold),
@@ -791,6 +816,7 @@ class RackUnitCard extends StatelessWidget {
     RackModuleEntity mod,
     TunerViewModel tunerVm,
   ) {
+    final tokens = StudioThemeScope.tokensOf(context);
     final mixer = tunerVm.mixerConsole;
     final tracks = mixer.stems.isNotEmpty
         ? <AudioTrack>[mixer.metronomeTrack, ...mixer.stems]
@@ -804,7 +830,7 @@ class RackUnitCard extends StatelessWidget {
       key: const Key('rack_unit_stem_mixer_live_panel'),
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
-        color: const Color(0xFF0F172A),
+        color: tokens.panelHeaderBackground,
         borderRadius: BorderRadius.circular(10),
         border: Border.all(color: Colors.white12),
       ),
@@ -818,26 +844,27 @@ class RackUnitCard extends StatelessWidget {
               final isMuted = track.isMuted;
               return ActionChip(
                 key: Key('rack_stem_mute_${track.id}'),
-                avatar: Icon(
-                  isMuted ? Icons.volume_off : Icons.volume_up,
+                avatar: StudioIcon(
+                  isMuted
+                      ? StudioIconId.audioMicOff
+                      : StudioIconId.audioVolumeOn,
                   size: 14,
-                  color: isMuted
-                      ? const Color(0xFFEF4444)
-                      : const Color(0xFF10B981),
+                  color: isMuted ? tokens.accentDanger : tokens.accentSuccess,
+                  tintCustomAsset: true,
                 ),
                 label: Text(
                   isMuted ? '${track.title} (M)' : track.title,
                   style: TextStyle(
-                    color: isMuted ? const Color(0xFFEF4444) : Colors.white,
+                    color: isMuted ? tokens.accentDanger : Colors.white,
                     fontSize: 10,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
                 backgroundColor: isMuted
-                    ? const Color(0xFFEF4444).withValues(alpha: 0.16)
+                    ? tokens.accentDanger.withValues(alpha: 0.16)
                     : Colors.white12,
                 side: BorderSide(
-                  color: isMuted ? const Color(0xFFEF4444) : Colors.white24,
+                  color: isMuted ? tokens.accentDanger : Colors.white24,
                 ),
                 onPressed: () => tunerVm.toggleTrackMute(track.id),
               );
@@ -852,19 +879,19 @@ class RackUnitCard extends StatelessWidget {
               FilterChip(
                 key: const Key('rack_stem_minus_one_btn'),
                 selected: isMinusOneActive,
-                label: const Text(
+                label: Text(
                   'Minus-One',
                   style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold),
                 ),
                 labelStyle: TextStyle(
                   color: isMinusOneActive ? Colors.black : Colors.white,
                 ),
-                selectedColor: const Color(0xFF10B981),
+                selectedColor: tokens.accentSuccess,
                 backgroundColor: Colors.white12,
                 checkmarkColor: Colors.black,
                 side: BorderSide(
                   color: isMinusOneActive
-                      ? const Color(0xFF10B981)
+                      ? tokens.accentSuccess
                       : Colors.white24,
                 ),
                 onSelected: (_) => tunerVm.toggleMinusOneMode(),
@@ -872,7 +899,7 @@ class RackUnitCard extends StatelessWidget {
               OutlinedButton.icon(
                 key: const Key('rack_stem_open_mixer_modal_btn'),
                 style: OutlinedButton.styleFrom(
-                  side: const BorderSide(color: Color(0xFFA855F7)),
+                  side: BorderSide(color: tokens.accentSecondary),
                   padding: const EdgeInsets.symmetric(
                     horizontal: 12,
                     vertical: 6,
@@ -880,15 +907,16 @@ class RackUnitCard extends StatelessWidget {
                   minimumSize: Size.zero,
                   tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 ),
-                icon: const Icon(
-                  Icons.equalizer,
+                icon: StudioIcon(
+                  StudioIconId.moduleSpectrogram,
                   size: 14,
-                  color: Color(0xFFA855F7),
+                  color: tokens.accentSecondary,
+                  tintCustomAsset: true,
                 ),
-                label: const Text(
+                label: Text(
                   'MEZCLADOR',
                   style: TextStyle(
-                    color: Color(0xFFA855F7),
+                    color: tokens.accentSecondary,
                     fontSize: 10,
                     fontWeight: FontWeight.bold,
                   ),
@@ -904,7 +932,10 @@ class RackUnitCard extends StatelessWidget {
 
   // --- SUB-VISTAS INTERACTIVAS POR MÓDULO ---
 
-  Widget _buildStrobeTunerContent(TunerViewModel tuner) {
+  Widget _buildStrobeTunerContent(
+    TunerViewModel tuner,
+    StudioDesignTokens tokens,
+  ) {
     final instrument = viewModel.activeInstrument;
     final hasPitch = tuner.frequency > 20.0;
     final displayNote = hasPitch
@@ -919,10 +950,8 @@ class RackUnitCard extends StatelessWidget {
         : 'EN ESPERA DE SEÑAL';
     final deviationColor = hasPitch
         ? (isInTune
-              ? const Color(0xFF10B981)
-              : (cents.abs() < 15
-                    ? const Color(0xFFF59E0B)
-                    : const Color(0xFFEF4444)))
+              ? tokens.accentSuccess
+              : (cents.abs() < 15 ? tokens.accentWarning : tokens.accentDanger))
         : Colors.white38;
 
     return Column(
@@ -1006,6 +1035,7 @@ class RackUnitCard extends StatelessWidget {
   }
 
   Widget _buildMetronomeContent(TunerViewModel tuner, BuildContext context) {
+    final tokens = StudioThemeScope.tokensOf(context);
     final sig = tuner.currentMeasureTimeSignature;
     final isPlaying = tuner.isMetronomePlaying;
 
@@ -1025,7 +1055,7 @@ class RackUnitCard extends StatelessWidget {
             Row(
               children: [
                 ActionChip(
-                  label: const Text('TAP TEMPO'),
+                  label: Text('TAP TEMPO'),
                   labelStyle: const TextStyle(
                     color: Colors.white,
                     fontSize: 10,
@@ -1037,14 +1067,15 @@ class RackUnitCard extends StatelessWidget {
                 const SizedBox(width: 6),
                 IconButton(
                   tooltip: isPlaying ? 'Pausar Metrónomo' : 'Iniciar Metrónomo',
-                  icon: Icon(
+                  icon: StudioIcon(
                     isPlaying
-                        ? Icons.pause_circle_filled
-                        : Icons.play_circle_fill,
+                        ? StudioIconId.transportPause
+                        : StudioIconId.transportPlay,
                     color: isPlaying
-                        ? const Color(0xFFEF4444)
-                        : const Color(0xFF10B981),
-                    size: 28,
+                        ? tokens.accentDanger
+                        : tokens.accentSuccess,
+                    size: 24,
+                    tintCustomAsset: true,
                   ),
                   onPressed: tuner.toggleMetronome,
                 ),
@@ -1062,7 +1093,7 @@ class RackUnitCard extends StatelessWidget {
             value: tuner.bpm.clamp(40, 240).toDouble(),
             min: 40,
             max: 240,
-            activeColor: const Color(0xFF10B981),
+            activeColor: tokens.accentSuccess,
             inactiveColor: Colors.white12,
             onChanged: (val) => tuner.updateBpm(val.round()),
           ),
@@ -1075,13 +1106,14 @@ class RackUnitCard extends StatelessWidget {
     TunerViewModel tuner,
     BuildContext context,
   ) {
+    final tokens = StudioThemeScope.tokensOf(context);
     final title = tuner.activePackage.title;
     final currentMeasure = tuner.currentMeasureIndex + 1;
     final totalMeasures = tuner.totalMeasures;
 
     return Container(
       decoration: BoxDecoration(
-        color: const Color(0xFF0F172A),
+        color: tokens.panelHeaderBackground,
         borderRadius: BorderRadius.circular(10),
         border: Border.all(color: Colors.white12),
       ),
@@ -1091,9 +1123,9 @@ class RackUnitCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              const Text(
+              Text(
                 '𝄞',
-                style: TextStyle(fontSize: 28, color: Color(0xFFF59E0B)),
+                style: TextStyle(fontSize: 28, color: tokens.accentWarning),
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -1122,10 +1154,11 @@ class RackUnitCard extends StatelessWidget {
               ),
               IconButton(
                 tooltip: 'Editar en Editor Canónico SMuFL',
-                icon: const Icon(
-                  Icons.edit_note,
-                  color: Colors.white70,
+                icon: StudioIcon(
+                  StudioIconId.moduleScoreEditor,
+                  color: tokens.textSecondary,
                   size: 20,
+                  tintCustomAsset: true,
                 ),
                 onPressed: () => ScoreEditorModal.show(context),
               ),
@@ -1145,8 +1178,13 @@ class RackUnitCard extends StatelessWidget {
                   minimumSize: Size.zero,
                   tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 ),
-                icon: const Icon(Icons.add, size: 14, color: Colors.white70),
-                label: const Text(
+                icon: StudioIcon(
+                  StudioIconId.uiAddRemove,
+                  size: 14,
+                  color: tokens.textSecondary,
+                  tintCustomAsset: true,
+                ),
+                label: Text(
                   'NUEVA',
                   style: TextStyle(color: Colors.white70, fontSize: 10),
                 ),
@@ -1167,10 +1205,11 @@ class RackUnitCard extends StatelessWidget {
                   minimumSize: Size.zero,
                   tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 ),
-                icon: const Icon(
-                  Icons.file_download,
+                icon: StudioIcon(
+                  StudioIconId.fileOpen,
                   size: 14,
-                  color: Colors.white70,
+                  color: tokens.textSecondary,
+                  tintCustomAsset: true,
                 ),
                 label: const Text(
                   'IMPORTAR',
@@ -1196,6 +1235,7 @@ class RackUnitCard extends StatelessWidget {
   }
 
   Widget _buildRecorderContent(TunerViewModel tuner, BuildContext context) {
+    final tokens = StudioThemeScope.tokensOf(context);
     final isRecording = tuner.isAudioRecording;
     final hasHistory = tuner.recordingHistory.isNotEmpty;
     final lastRecording = hasHistory ? tuner.recordingHistory.last : null;
@@ -1205,12 +1245,13 @@ class RackUnitCard extends StatelessWidget {
       children: [
         Row(
           children: [
-            Icon(
-              isRecording ? Icons.radio_button_checked : Icons.graphic_eq,
-              color: isRecording
-                  ? const Color(0xFFEF4444)
-                  : const Color(0xFF38BDF8),
-              size: 32,
+            StudioIcon(
+              isRecording
+                  ? StudioIconId.transportRecord
+                  : StudioIconId.moduleSpectrogram,
+              color: isRecording ? tokens.accentDanger : tokens.accentPrimary,
+              size: 28,
+              tintCustomAsset: true,
             ),
             const SizedBox(width: 12),
             Column(
@@ -1244,10 +1285,13 @@ class RackUnitCard extends StatelessWidget {
               tooltip: isRecording
                   ? 'Detener Grabación'
                   : 'Iniciar Grabación de Práctica',
-              icon: Icon(
-                isRecording ? Icons.stop_circle : Icons.fiber_manual_record,
-                color: const Color(0xFFEF4444),
-                size: 26,
+              icon: StudioIcon(
+                isRecording
+                    ? StudioIconId.transportStop
+                    : StudioIconId.transportRecord,
+                color: tokens.accentDanger,
+                size: 24,
+                tintCustomAsset: true,
               ),
               onPressed: () {
                 if (isRecording) {
@@ -1261,10 +1305,11 @@ class RackUnitCard extends StatelessWidget {
               tooltip: hasHistory
                   ? 'Abrir Reproductor de Auto-Escucha'
                   : 'Sin grabaciones en sesión',
-              icon: Icon(
-                Icons.play_arrow,
-                color: hasHistory ? Colors.white : Colors.white24,
-                size: 26,
+              icon: StudioIcon(
+                StudioIconId.transportPlay,
+                color: hasHistory ? tokens.textPrimary : tokens.textMuted,
+                size: 24,
+                tintCustomAsset: true,
               ),
               onPressed: hasHistory
                   ? () => PracticeRecordingPlayerModal.show(context)
@@ -1277,6 +1322,7 @@ class RackUnitCard extends StatelessWidget {
   }
 
   Widget _buildAutoTuneContent(TunerViewModel tuner, BuildContext context) {
+    final tokens = StudioThemeScope.tokensOf(context);
     final config = tuner.autoTuneConfig;
     final isActive = tuner.isAutoTuneActive;
 
@@ -1291,8 +1337,8 @@ class RackUnitCard extends StatelessWidget {
             ),
             Text(
               'ESCALA: ${config.scaleType.displayName.toUpperCase()}',
-              style: const TextStyle(
-                color: Color(0xFF38BDF8),
+              style: TextStyle(
+                color: tokens.accentPrimary,
                 fontSize: 11,
                 fontWeight: FontWeight.bold,
               ),
@@ -1305,17 +1351,18 @@ class RackUnitCard extends StatelessWidget {
             Expanded(
               child: OutlinedButton.icon(
                 style: OutlinedButton.styleFrom(
-                  side: const BorderSide(color: Color(0xFF38BDF8)),
+                  side: BorderSide(color: tokens.accentPrimary),
                   padding: const EdgeInsets.symmetric(vertical: 8),
                 ),
-                icon: const Icon(
-                  Icons.tune,
+                icon: StudioIcon(
+                  StudioIconId.moduleAutotune,
                   size: 14,
-                  color: Color(0xFF38BDF8),
+                  color: tokens.accentPrimary,
+                  tintCustomAsset: true,
                 ),
-                label: const Text(
+                label: Text(
                   'CONFIGURAR AUTOTUNE',
-                  style: TextStyle(color: Color(0xFF38BDF8), fontSize: 11),
+                  style: TextStyle(color: tokens.accentPrimary, fontSize: 11),
                 ),
                 onPressed: () => VocalAutoTuneModal.show(context, tuner),
               ),
@@ -1323,7 +1370,7 @@ class RackUnitCard extends StatelessWidget {
             const SizedBox(width: 10),
             Switch(
               value: isActive,
-              activeThumbColor: const Color(0xFF38BDF8),
+              activeThumbColor: tokens.accentPrimary,
               onChanged: (_) => tuner.toggleAutoTune(),
             ),
           ],
@@ -1333,6 +1380,7 @@ class RackUnitCard extends StatelessWidget {
   }
 
   Widget _buildDroneContent(TunerViewModel tuner, BuildContext context) {
+    final tokens = StudioThemeScope.tokensOf(context);
     final cfg = tuner.droneConfig;
     final rootName = HarmonicDroneConfig.chromaticNoteNames[cfg.rootNoteIndex];
     final isPlaying = tuner.isDronePlaying;
@@ -1355,7 +1403,7 @@ class RackUnitCard extends StatelessWidget {
               cfg.includeFifth
                   ? '+ Quinta Justa • Timbre ${cfg.timbre.name}'
                   : 'Tono simple • Timbre ${cfg.timbre.name}',
-              style: const TextStyle(color: Color(0xFFA855F7), fontSize: 10),
+              style: TextStyle(color: tokens.accentSecondary, fontSize: 10),
             ),
           ],
         ),
@@ -1363,20 +1411,24 @@ class RackUnitCard extends StatelessWidget {
           children: [
             IconButton(
               tooltip: isPlaying ? 'Detener Tono Pedal' : 'Activar Tono Pedal',
-              icon: Icon(
+              icon: StudioIcon(
                 isPlaying
-                    ? Icons.pause_circle_filled
-                    : Icons.play_circle_filled,
-                color: isPlaying
-                    ? const Color(0xFFEF4444)
-                    : const Color(0xFFA855F7),
+                    ? StudioIconId.transportPause
+                    : StudioIconId.transportPlay,
+                color: isPlaying ? tokens.accentDanger : tokens.accentSecondary,
                 size: 26,
+                tintCustomAsset: true,
               ),
               onPressed: () => tuner.toggleDrone(),
             ),
             IconButton(
               tooltip: 'Configuración Avanzada de Dron',
-              icon: const Icon(Icons.settings, color: Colors.white70, size: 20),
+              icon: StudioIcon(
+                StudioIconId.uiSettings,
+                color: tokens.textSecondary,
+                size: 20,
+                tintCustomAsset: true,
+              ),
               onPressed: () => HarmonicDroneModal.show(context, tuner),
             ),
           ],
@@ -1386,6 +1438,7 @@ class RackUnitCard extends StatelessWidget {
   }
 
   Widget _buildSpectrogramContent(TunerViewModel tuner, BuildContext context) {
+    final tokens = StudioThemeScope.tokensOf(context);
     return ValueListenableBuilder<AcousticSpectrumTelemetry>(
       valueListenable: tuner.telemetryBus.spectrum,
       builder: (context, spectrum, _) {
@@ -1417,7 +1470,7 @@ class RackUnitCard extends StatelessWidget {
                       height: barHeight,
                       decoration: BoxDecoration(
                         color: hasSignal
-                            ? const Color(0xFF38BDF8).withValues(
+                            ? tokens.accentPrimary.withValues(
                                 alpha: (0.4 + energy * 0.6).clamp(0.2, 1.0),
                               )
                             : Colors.white12,
@@ -1443,6 +1496,7 @@ class RackUnitCard extends StatelessWidget {
     TunerViewModel tuner,
     BuildContext context,
   ) {
+    final tokens = StudioThemeScope.tokensOf(context);
     return ValueListenableBuilder<AcousticChordTelemetry>(
       valueListenable: tuner.telemetryBus.chord,
       builder: (context, chordTelemetry, _) {
@@ -1463,8 +1517,8 @@ class RackUnitCard extends StatelessWidget {
                 children: [
                   Text(
                     'ACORDE: $chordName',
-                    style: const TextStyle(
-                      color: Color(0xFFF59E0B),
+                    style: TextStyle(
+                      color: tokens.accentWarning,
                       fontSize: 13,
                       fontWeight: FontWeight.bold,
                     ),
@@ -1486,19 +1540,23 @@ class RackUnitCard extends StatelessWidget {
                   tooltip: isActive
                       ? 'Pausar Reconocimiento'
                       : 'Activar Reconocimiento',
-                  icon: Icon(
-                    isActive ? Icons.graphic_eq : Icons.mic_off,
-                    color: isActive ? const Color(0xFFF59E0B) : Colors.white38,
+                  icon: StudioIcon(
+                    isActive
+                        ? StudioIconId.moduleSpectrogram
+                        : StudioIconId.audioMicOff,
+                    color: isActive ? tokens.accentWarning : tokens.textMuted,
                     size: 22,
+                    tintCustomAsset: true,
                   ),
                   onPressed: tuner.toggleChordRecognition,
                 ),
                 IconButton(
                   tooltip: 'Abrir Radar y Voicing Polifónico',
-                  icon: const Icon(
-                    Icons.open_in_new,
-                    color: Colors.white70,
+                  icon: StudioIcon(
+                    StudioIconId.uiWorkspaceLayout,
+                    color: tokens.textSecondary,
                     size: 20,
+                    tintCustomAsset: true,
                   ),
                   onPressed: () => ChordAnalyzerModal.show(context, tuner),
                 ),
@@ -1514,6 +1572,7 @@ class RackUnitCard extends StatelessWidget {
     TunerViewModel tuner,
     BuildContext context,
   ) {
+    final tokens = StudioThemeScope.tokensOf(context);
     final hasLesson = tuner.hasActiveGuidedLesson;
     final progress = tuner.activeLessonProgress;
     final lessonTitle = hasLesson && progress != null
@@ -1542,8 +1601,8 @@ class RackUnitCard extends StatelessWidget {
               ),
               Text(
                 'PRECISIÓN ACÚSTICA: $accuracy',
-                style: const TextStyle(
-                  color: Color(0xFF10B981),
+                style: TextStyle(
+                  color: tokens.accentSuccess,
                   fontSize: 10,
                   fontWeight: FontWeight.bold,
                 ),
@@ -1553,16 +1612,21 @@ class RackUnitCard extends StatelessWidget {
         ),
         OutlinedButton.icon(
           style: OutlinedButton.styleFrom(
-            side: const BorderSide(color: Color(0xFF10B981)),
+            side: BorderSide(color: tokens.accentSuccess),
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
             minimumSize: Size.zero,
             tapTargetSize: MaterialTapTargetSize.shrinkWrap,
           ),
-          icon: const Icon(Icons.school, size: 14, color: Color(0xFF10B981)),
+          icon: StudioIcon(
+            StudioIconId.modulePedagogy,
+            size: 14,
+            color: tokens.accentSuccess,
+            tintCustomAsset: true,
+          ),
           label: Text(
             hasLesson ? 'VER GUÍA' : 'ELEGIR',
-            style: const TextStyle(
-              color: Color(0xFF10B981),
+            style: TextStyle(
+              color: tokens.accentSuccess,
               fontSize: 10,
               fontWeight: FontWeight.bold,
             ),
@@ -1574,10 +1638,11 @@ class RackUnitCard extends StatelessWidget {
   }
 
   Widget _buildEarTrainerContent(TunerViewModel tuner, BuildContext context) {
+    final tokens = StudioThemeScope.tokensOf(context);
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        const Column(
+        Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
@@ -1596,13 +1661,17 @@ class RackUnitCard extends StatelessWidget {
         ),
         ElevatedButton.icon(
           style: ElevatedButton.styleFrom(
-            backgroundColor: const Color(0xFF8B5CF6),
+            backgroundColor: tokens.accentSecondary,
             foregroundColor: Colors.white,
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
             minimumSize: Size.zero,
             tapTargetSize: MaterialTapTargetSize.shrinkWrap,
           ),
-          icon: const Icon(Icons.hearing, size: 14),
+          icon: const StudioIcon(
+            StudioIconId.modulePedagogy,
+            size: 14,
+            tintCustomAsset: true,
+          ),
           label: const Text(
             'ENTRENAR',
             style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold),

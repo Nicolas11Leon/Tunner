@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import '../../design_system/studio_theme_provider.dart';
+import '../../design_system/studio_design_system.dart';
 import '../domain/i_studio_workspace_file_system.dart';
 import '../domain/studio_file_system_node.dart';
 import 'studio_file_system_modals.dart';
@@ -57,20 +57,24 @@ class StudioFolderTreeTile extends StatelessWidget {
             child: Row(
               children: [
                 // Flecha chevron rotativa
-                Icon(
-                  folder.isExpanded ? Icons.expand_more : Icons.chevron_right,
+                StudioIcon(
+                  folder.isExpanded
+                      ? StudioIconId.uiSidebarToggle
+                      : StudioIconId.transportForward,
                   size: 14,
                   color: tokens.textSecondary,
+                  tintCustomAsset: true,
                 ),
                 const SizedBox(width: 4),
 
                 // Icono de carpeta (abierta o cerrada)
-                Icon(
-                  folder.isExpanded ? Icons.folder_open : Icons.folder,
+                StudioIcon(
+                  StudioIconId.fileFolder,
                   size: 15,
                   color: folder.isExpanded
                       ? tokens.accentSecondary
                       : tokens.accentSecondary.withValues(alpha: 0.8),
+                  tintCustomAsset: true,
                 ),
                 const SizedBox(width: 6),
 
@@ -171,7 +175,12 @@ class StudioFolderTreeTile extends StatelessWidget {
     final tokens = StudioThemeScope.tokensOf(context);
 
     return PopupMenuButton<String>(
-      icon: Icon(Icons.more_horiz, size: 13, color: tokens.textMuted),
+      icon: StudioIcon(
+        StudioIconId.uiSettings,
+        size: 13,
+        color: tokens.textMuted,
+        tintCustomAsset: true,
+      ),
       padding: EdgeInsets.zero,
       constraints: const BoxConstraints(minWidth: 20, minHeight: 20),
       color: tokens.elevatedSurface,
@@ -230,10 +239,11 @@ class StudioFolderTreeTile extends StatelessWidget {
           height: 32,
           child: Row(
             children: [
-              Icon(
-                Icons.note_add_outlined,
+              StudioIcon(
+                StudioIconId.fileNew,
                 size: 13,
                 color: tokens.accentPrimary,
+                tintCustomAsset: true,
               ),
               const SizedBox(width: 8),
               Text(
@@ -248,10 +258,11 @@ class StudioFolderTreeTile extends StatelessWidget {
           height: 32,
           child: Row(
             children: [
-              Icon(
-                Icons.create_new_folder_outlined,
+              StudioIcon(
+                StudioIconId.fileFolder,
                 size: 13,
                 color: tokens.accentSecondary,
+                tintCustomAsset: true,
               ),
               const SizedBox(width: 8),
               Text(
@@ -266,10 +277,11 @@ class StudioFolderTreeTile extends StatelessWidget {
           height: 32,
           child: Row(
             children: [
-              Icon(
-                Icons.folder_open_rounded,
+              StudioIcon(
+                StudioIconId.fileFolder,
                 size: 13,
                 color: tokens.accentPrimary,
+                tintCustomAsset: true,
               ),
               const SizedBox(width: 8),
               Text(
@@ -285,10 +297,11 @@ class StudioFolderTreeTile extends StatelessWidget {
             height: 32,
             child: Row(
               children: [
-                Icon(
-                  Icons.edit_outlined,
+                StudioIcon(
+                  StudioIconId.moduleScoreEditor,
                   size: 13,
                   color: tokens.textSecondary,
+                  tintCustomAsset: true,
                 ),
                 const SizedBox(width: 8),
                 Text(
@@ -303,10 +316,11 @@ class StudioFolderTreeTile extends StatelessWidget {
             height: 32,
             child: Row(
               children: [
-                Icon(
-                  Icons.drive_file_move_outlined,
+                StudioIcon(
+                  StudioIconId.fileFolder,
                   size: 13,
                   color: tokens.accentSecondary,
+                  tintCustomAsset: true,
                 ),
                 const SizedBox(width: 8),
                 Text(
@@ -321,7 +335,12 @@ class StudioFolderTreeTile extends StatelessWidget {
             height: 32,
             child: Row(
               children: [
-                Icon(Icons.delete_outline, size: 13, color: tokens.statusError),
+                StudioIcon(
+                  StudioIconId.uiCloseConfirm,
+                  size: 13,
+                  color: tokens.statusError,
+                  tintCustomAsset: true,
+                ),
                 const SizedBox(width: 8),
                 Text(
                   'Eliminar Carpeta',

@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import '../../../core/design_system/studio_design_system.dart';
 import '../domain/just_intonation_calculator.dart';
 
 /// Interactive vector gauge visually displaying acoustic beat frequency and cents offset.
@@ -66,6 +67,7 @@ class _HarmonicBeatGaugeState extends State<HarmonicBeatGauge>
         return CustomPaint(
           size: const Size(double.infinity, 140),
           painter: _HarmonicBeatPainter(
+            tokens: StudioThemeScope.tokensOf(context),
             centsOffset: widget.centsOffset,
             beatHz: widget.beatFrequencyHz,
             status: widget.status,
@@ -79,6 +81,7 @@ class _HarmonicBeatGaugeState extends State<HarmonicBeatGauge>
 }
 
 class _HarmonicBeatPainter extends CustomPainter {
+  final StudioDesignTokens tokens;
   final double centsOffset;
   final double beatHz;
   final HarmonicLockStatus status;
@@ -86,6 +89,7 @@ class _HarmonicBeatPainter extends CustomPainter {
   final double animValue;
 
   _HarmonicBeatPainter({
+    this.tokens = StudioDesignTokens.studioOledMonochrome,
     required this.centsOffset,
     required this.beatHz,
     required this.status,
@@ -115,7 +119,7 @@ class _HarmonicBeatPainter extends CustomPainter {
 
     // 2. Draw Consonance Target Zone (±3.0 cents zone around top)
     final lockZonePaint = Paint()
-      ..color = const Color(0xFF00E676).withValues(alpha: 0.3)
+      ..color = tokens.accentSuccess.withValues(alpha: 0.3)
       ..style = PaintingStyle.stroke
       ..strokeWidth = 10.0
       ..strokeCap = StrokeCap.round;
@@ -152,10 +156,12 @@ class _HarmonicBeatPainter extends CustomPainter {
 
     // Determine status color
     final needleColor = status == HarmonicLockStatus.pureConsonance
-        ? const Color(0xFF00E676) // Pure green
+        ? tokens
+              .accentSuccess // Pure green
         : status == HarmonicLockStatus.adjusting
-        ? const Color(0xFFFFB300) // Amber
-        : const Color(0xFFE53935); // Red
+        ? tokens
+              .accentWarning // Amber
+        : tokens.accentDanger; // Red
 
     // 4. Draw Needle
     final needleLength = radius * 0.90;
