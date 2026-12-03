@@ -49,7 +49,10 @@ class AtomicJsonFilePersistenceService implements ILocalPersistenceService {
     if (directoryPathProvider != null) {
       return () async => Directory(await directoryPathProvider());
     }
-    return () async => Directory.systemTemp;
+    throw StateError(
+      'No directory or directory provider supplied to AtomicJsonFilePersistenceService. '
+      'Silent fallback to Directory.systemTemp is prohibited in production.',
+    );
   }
 
   Future<File> _getTargetFile() async {
