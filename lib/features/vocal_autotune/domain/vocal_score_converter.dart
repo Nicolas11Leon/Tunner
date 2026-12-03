@@ -27,8 +27,9 @@ class VocalScoreConverter {
   final UnifiedTranscriptionPipeline _pipeline;
 
   const VocalScoreConverter({
-    UnifiedTranscriptionPipeline pipeline =
-        const UnifiedTranscriptionPipeline(),
+    UnifiedTranscriptionPipeline pipeline = const UnifiedTranscriptionPipeline(
+      ticksPerQuarter: theory.legacyTicksPerQuarter,
+    ),
   }) : _pipeline = pipeline;
 
   /// Convierte un buffer WAV completo a un [SongPackage] usando el pipeline unificado.

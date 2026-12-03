@@ -20,13 +20,14 @@ class ScoreEditorOperations {
     int voice = 1,
     int staff = 1,
     bool isTied = false,
+    bool tieStop = false,
   }) {
     if (measureIndex < 0 || measureIndex >= package.score.measures.length) {
       return package;
     }
 
     final targetMeasure = package.score.measures[measureIndex];
-    final maxTicks = targetMeasure.timeSignature.totalTicks;
+    final maxTicks = targetMeasure.expectedTotalTicks;
 
     final clampedStartTick = startTick.clamp(0, maxTicks - 1);
     final clampedDuration = math.min(
@@ -56,6 +57,7 @@ class ScoreEditorOperations {
         noteName: noteName,
         isRest: noteName == "--",
         isTied: noteName == "--" ? false : isTied,
+        tieStop: noteName == "--" ? false : tieStop,
         voice: effectiveVoice,
         staff: effectiveStaff,
       ),
@@ -106,7 +108,7 @@ class ScoreEditorOperations {
     }
 
     final targetMeasure = package.score.measures[measureIndex];
-    final maxTicks = targetMeasure.timeSignature.totalTicks;
+    final maxTicks = targetMeasure.expectedTotalTicks;
 
     final clampedStartTick = startTick.clamp(0, maxTicks - 1);
     final clampedDuration = math.min(

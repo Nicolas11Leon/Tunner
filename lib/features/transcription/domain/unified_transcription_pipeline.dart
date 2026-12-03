@@ -2,6 +2,13 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import '../../../core/audio/domain/offline_wav_decoder.dart';
+import '../../../core/domain/theory/theory.dart'
+    show
+        TempoMap,
+        legacyTickToPpq960Factor,
+        legacyTicksPerQuarter,
+        msToTicks,
+        ppq;
 import '../../practice_recorder/domain/multitrack_session_entity.dart';
 import '../../sheet_music/domain/score_tree.dart';
 import '../../tuner/domain/mcleod_pitch_method.dart';
@@ -115,6 +122,8 @@ class UnifiedTranscriptionPipeline {
   final double minClarity;
   final double silenceRms;
   final OnsetDetector onsetDetector;
+  final bool allowTriplets;
+  final int ticksPerQuarter;
 
   const UnifiedTranscriptionPipeline({
     this.windowSize = defaultWindowSize,
@@ -122,6 +131,8 @@ class UnifiedTranscriptionPipeline {
     this.minClarity = defaultMinClarity,
     this.silenceRms = 0.005,
     this.onsetDetector = const OnsetDetector(),
+    this.allowTriplets = false,
+    this.ticksPerQuarter = ppq,
   });
 
   /// Transcribe un buffer WAV completo mediante análisis MPM + detección de onsets.
@@ -419,11 +430,12 @@ class UnifiedTranscriptionPipeline {
     final frames = <UnifiedPitchFrame>[];
     for (int i = 0; i < pitchTrack.length; i++) {
       final s = pitchTrack[i];
-      final double rawDiff = (i + 1 < pitchTrack.length)
-          ? (pitchTrack[i + 1].timeMs - s.timeMs).toDouble()
-          : defaultStepMs;
-      final double dtMs = (rawDiff > 0 && rawDiff <= defaultStepMs * 2.5)
-          ? rawDiff
+      final int rawStepMs = (i + 1 < pitchTrack.length)
+          ? (pitchTrack[i + 1].timeMs - s.timeMs)
+          : defaultStepMs.round();
+      final double dtMs =
+          (rawStepMs > 0 && rawStepMs <= (defaultStepMs * 2.5).round())
+          ? rawStepMs.toDouble()
           : defaultStepMs;
 
       final double freq =
@@ -497,10 +509,21 @@ class UnifiedTranscriptionPipeline {
       );
     }
 
-    final measures = _quantizeSegmentsToMeasures(
-      segments: segments,
+    final measures = quantizeSegmentsToMeasures960(
+      segments: segments
+          .map(
+            (s) => (
+              isPitched: s.isPitched,
+              noteName: s.noteName,
+              startMs: s.startMs,
+              endMs: s.endMs,
+            ),
+          )
+          .toList(),
       bpm: safeBpm,
       timeSignature: timeSignature,
+      allowTriplets: allowTriplets,
+      ticksPerQuarter: ticksPerQuarter,
     );
 
     int totalNotes = 0;
@@ -516,6 +539,10 @@ class UnifiedTranscriptionPipeline {
       score: HierarchicalScore(
         title: title,
         baseBpm: safeBpm,
+        schemaVersion: ticksPerQuarter == ppq
+            ? HierarchicalScore.currentSchemaVersion
+            : HierarchicalScore.legacySchemaVersion,
+        ticksPerQuarter: ticksPerQuarter,
         measures: measures,
       ),
       segments: segments,
@@ -704,42 +731,69 @@ class UnifiedTranscriptionPipeline {
     return total;
   }
 
-  List<MeasureEntity> _quantizeSegmentsToMeasures({
-    required List<UnifiedTranscriptionSegment> segments,
+  /// Cuantiza segmentos con marcas temporales absolutas (`startMs`, `endMs`) sobre
+  /// la rejilla canonica `PPQ = 960` sin deriva acumulada, soportando figuras
+  /// mayores a 16 semicorcheas con ligaduras (`isTied` / `tieStop`) y tresillos opcionales.
+  static List<MeasureEntity> quantizeSegmentsToMeasures960({
+    required List<({bool isPitched, String noteName, int startMs, int endMs})>
+    segments,
     required int bpm,
     required TimeSignature timeSignature,
+    bool allowTriplets = false,
+    int ticksPerQuarter = ppq,
   }) {
-    final totalTicksInMeasure = timeSignature.totalTicks;
-    final double msPerTick = LiveTranscriptionEngine.msPerLegacyTick(bpm);
+    final bool isLegacy = ticksPerQuarter == legacyTicksPerQuarter;
+    final int totalTicksInMeasure = timeSignature.totalTicksForPpq(
+      ticksPerQuarter,
+    );
+    final tempoMap = TempoMap.constant(bpm.toDouble());
+    final int minGridStep960 = isLegacy
+        ? legacyTickToPpq960Factor
+        : (allowTriplets ? 160 : 240);
 
     final parsedEvents =
-        <({String noteName, bool isRest, int durationTicks})>[];
-    int lastPitchedEndMs = 0;
+        <({String noteName, bool isRest, int durationTicks960})>[];
+    int timelineCursor960 = 0;
 
     for (final seg in segments) {
       if (!seg.isPitched) {
         continue;
       }
 
-      // Insertar silencio explícito si existe una brecha temporal desde t=0 o entre notas
-      final int gapMs = seg.startMs - lastPitchedEndMs;
-      if (gapMs >= msPerTick * 0.75) {
-        final rawRestTicks = math.max(1, (gapMs / msPerTick).round());
-        parsedEvents.add((
-          noteName: '',
-          isRest: true,
-          durationTicks: rawRestTicks,
-        ));
+      final int rawStart960 = msToTicks(seg.startMs.toDouble(), tempoMap);
+      final int rawEnd960 = msToTicks(seg.endMs.toDouble(), tempoMap);
+      final int qStart960 = RhythmicQuantizer.quantizeAbsoluteTick960(
+        rawStart960,
+        allowTriplets: allowTriplets,
+      );
+      final int qEnd960 = RhythmicQuantizer.quantizeAbsoluteTick960(
+        rawEnd960,
+        allowTriplets: allowTriplets,
+      );
+
+      final int effectiveStart960 = math.max(timelineCursor960, qStart960);
+      if (effectiveStart960 > timelineCursor960) {
+        final int restGap960 = effectiveStart960 - timelineCursor960;
+        if (restGap960 >= minGridStep960) {
+          parsedEvents.add((
+            noteName: '',
+            isRest: true,
+            durationTicks960: restGap960,
+          ));
+          timelineCursor960 = effectiveStart960;
+        }
       }
 
-      final rawTicks = math.max(1, (seg.durationMs / msPerTick).round());
-      final quantizedTicks = RhythmicQuantizer.quantizeDuration(rawTicks);
+      final int noteDur960 = math.max(
+        minGridStep960,
+        qEnd960 - timelineCursor960,
+      );
       parsedEvents.add((
         noteName: seg.noteName,
         isRest: false,
-        durationTicks: quantizedTicks,
+        durationTicks960: noteDur960,
       ));
-      lastPitchedEndMs = seg.endMs;
+      timelineCursor960 += noteDur960;
     }
 
     final measures = <MeasureEntity>[];
@@ -748,10 +802,18 @@ class UnifiedTranscriptionPipeline {
     int currentTickInMeasure = 0;
 
     for (final event in parsedEvents) {
-      int remainingTicks = event.durationTicks;
+      int remainingTicks = isLegacy
+          ? math.max(
+              1,
+              (event.durationTicks960 / legacyTickToPpq960Factor).round(),
+            )
+          : event.durationTicks960;
+      bool continuingTie = false;
+
       while (remainingTicks > 0) {
         final spaceInMeasure = totalTicksInMeasure - currentTickInMeasure;
         final ticksToFit = math.min(remainingTicks, spaceInMeasure);
+        final bool hasMoreAfterThis = (remainingTicks - ticksToFit) > 0;
 
         if (event.isRest) {
           currentMeasureNotes.add(
@@ -760,16 +822,41 @@ class UnifiedTranscriptionPipeline {
               durationTicks: ticksToFit,
             ),
           );
-        } else {
+        } else if (isLegacy) {
           currentMeasureNotes.add(
             HierarchicalNote.note(
               startTick: currentTickInMeasure,
               durationTicks: ticksToFit,
               noteName: event.noteName,
+              isTied: hasMoreAfterThis,
+              tieStop: continuingTie,
             ),
           );
+        } else {
+          final parts = RhythmicQuantizer.decomposeDuration960(
+            ticksToFit,
+            allowTriplets: allowTriplets,
+          );
+          int localCursor = currentTickInMeasure;
+          for (int pIdx = 0; pIdx < parts.length; pIdx++) {
+            final partDur = parts[pIdx];
+            final bool isLastPartInMeasure = pIdx == parts.length - 1;
+            final bool tieStartFlag = !isLastPartInMeasure || hasMoreAfterThis;
+            final bool tieStopFlag = continuingTie || pIdx > 0;
+            currentMeasureNotes.add(
+              HierarchicalNote.note(
+                startTick: localCursor,
+                durationTicks: partDur,
+                noteName: event.noteName,
+                isTied: tieStartFlag,
+                tieStop: tieStopFlag,
+              ),
+            );
+            localCursor += partDur;
+          }
         }
 
+        continuingTie = !event.isRest && hasMoreAfterThis;
         currentTickInMeasure += ticksToFit;
         remainingTicks -= ticksToFit;
 
@@ -778,6 +865,7 @@ class UnifiedTranscriptionPipeline {
             MeasureEntity(
               index: measureIndex++,
               timeSignature: timeSignature,
+              ticksPerQuarter: ticksPerQuarter,
               notes: List.unmodifiable(currentMeasureNotes),
             ),
           );
@@ -800,6 +888,7 @@ class UnifiedTranscriptionPipeline {
         MeasureEntity(
           index: measureIndex,
           timeSignature: timeSignature,
+          ticksPerQuarter: ticksPerQuarter,
           notes: List.unmodifiable(currentMeasureNotes),
         ),
       );
@@ -817,6 +906,7 @@ class UnifiedTranscriptionPipeline {
           measures[i] = MeasureEntity(
             index: i,
             timeSignature: measures[i].timeSignature,
+            ticksPerQuarter: measures[i].ticksPerQuarter,
             notes: measures[i].notes,
           );
         }
@@ -828,6 +918,7 @@ class UnifiedTranscriptionPipeline {
         MeasureEntity(
           index: 0,
           timeSignature: timeSignature,
+          ticksPerQuarter: ticksPerQuarter,
           notes: [
             HierarchicalNote.rest(
               startTick: 0,
@@ -851,14 +942,19 @@ class UnifiedTranscriptionPipeline {
       score: HierarchicalScore(
         title: title,
         baseBpm: bpm,
+        schemaVersion: ticksPerQuarter == ppq
+            ? HierarchicalScore.currentSchemaVersion
+            : HierarchicalScore.legacySchemaVersion,
+        ticksPerQuarter: ticksPerQuarter,
         measures: [
           MeasureEntity(
             index: 0,
             timeSignature: timeSignature,
+            ticksPerQuarter: ticksPerQuarter,
             notes: [
               HierarchicalNote.rest(
                 startTick: 0,
-                durationTicks: timeSignature.totalTicks,
+                durationTicks: timeSignature.totalTicksForPpq(ticksPerQuarter),
               ),
             ],
           ),

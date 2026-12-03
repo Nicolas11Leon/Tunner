@@ -34,6 +34,41 @@ class RhythmicQuantizer {
     3840,
   ];
 
+  /// Rejilla binaria PPQ 960 (sin tresillos).
+  static const List<int> canonicalBinaryDurations960 = [
+    120,
+    180,
+    240,
+    360,
+    420,
+    480,
+    720,
+    840,
+    960,
+    1440,
+    1680,
+    1920,
+    2880,
+    3840,
+  ];
+
+  /// Puntos de rejilla por pulso `[0..960]` en modo binario (paso minimo semicorchea = 240 ticks).
+  static const List<int> _beatGridBinary960 = [0, 240, 480, 720, 960];
+
+  /// Puntos de rejilla por pulso `[0..960]` incluyendo tresillos de corchea (320, 640)
+  /// y tresillos de semicorchea (160, 800).
+  static const List<int> _beatGridTriplet960 = [
+    0,
+    160,
+    240,
+    320,
+    480,
+    640,
+    720,
+    800,
+    960,
+  ];
+
   /// Cuantiza una duracion acustica observada en sub-ticks a la figura canonica mas apropiada.
   static int quantizeDuration(int observedTicks) {
     if (observedTicks <= 1) return 1;
@@ -46,14 +81,31 @@ class RhythmicQuantizer {
     return 16;
   }
 
-  /// Cuantiza una duracion observada en ticks PPQ 960 hacia [canonicalDurations960].
-  static int quantizeDuration960(int observedTicks960) {
-    if (observedTicks960 <= canonicalDurations960.first) {
-      return canonicalDurations960.first;
+  /// Cuantiza una duracion observada en ticks PPQ 960 sin tope superior en 3840.
+  ///
+  /// Cuando [allowTriplets] es `true`, incluye tresillos (160, 320, 640 ticks).
+  static int quantizeDuration960(
+    int observedTicks960, {
+    bool allowTriplets = true,
+  }) {
+    final grid = allowTriplets
+        ? canonicalDurations960
+        : canonicalBinaryDurations960;
+    if (observedTicks960 <= grid.first) {
+      return grid.first;
     }
-    var best = canonicalDurations960.first;
+    if (observedTicks960 > grid.last) {
+      final wholeCount = observedTicks960 ~/ grid.last;
+      final rem = observedTicks960 % grid.last;
+      if (rem < grid.first ~/ 2) {
+        return wholeCount * grid.last;
+      }
+      return wholeCount * grid.last +
+          quantizeDuration960(rem, allowTriplets: allowTriplets);
+    }
+    var best = grid.first;
     var bestDist = (observedTicks960 - best).abs();
-    for (final candidate in canonicalDurations960) {
+    for (final candidate in grid) {
       final dist = (observedTicks960 - candidate).abs();
       if (dist < bestDist) {
         best = candidate;
@@ -61,6 +113,55 @@ class RhythmicQuantizer {
       }
     }
     return best;
+  }
+
+  /// Cuantiza un instante absoluto en ticks PPQ 960 al punto de rejilla mas cercano
+  /// dentro de su pulso, evitando deriva acumulada.
+  static int quantizeAbsoluteTick960(
+    int rawTick960, {
+    bool allowTriplets = false,
+  }) {
+    if (rawTick960 <= 0) return 0;
+    final beatIndex = rawTick960 ~/ ppq;
+    final offsetInBeat = rawTick960 % ppq;
+    final grid = allowTriplets ? _beatGridTriplet960 : _beatGridBinary960;
+
+    var bestOffset = grid.first;
+    var bestDist = (offsetInBeat - bestOffset).abs();
+    for (final g in grid) {
+      final dist = (offsetInBeat - g).abs();
+      if (dist < bestDist) {
+        bestOffset = g;
+        bestDist = dist;
+      }
+    }
+    return beatIndex * ppq + bestOffset;
+  }
+
+  /// Descompone una duracion en ticks PPQ 960 en figuras canonicas encadenables
+  /// mediante ligaduras (soporta figuras mayores a redonda y figuras compuestas).
+  static List<int> decomposeDuration960(
+    int durationTicks960, {
+    bool allowTriplets = false,
+  }) {
+    if (durationTicks960 <= 0) return const [];
+    final grid = allowTriplets
+        ? canonicalDurations960
+        : canonicalBinaryDurations960;
+    final parts = <int>[];
+    int remaining = durationTicks960;
+
+    for (int i = grid.length - 1; i >= 0 && remaining > 0; i--) {
+      final fig = grid[i];
+      while (remaining >= fig) {
+        parts.add(fig);
+        remaining -= fig;
+      }
+    }
+    if (remaining > 0) {
+      parts.add(remaining);
+    }
+    return parts;
   }
 }
 
@@ -90,6 +191,7 @@ class LiveTranscriptionEngine {
   final int minFramesForOnset;
   final double minClarityThreshold;
   final double defaultFrameDurationMs;
+  final bool allowTriplets;
   final int Function()? clockMsProvider;
   final ScoreEditorOperations _operations;
   final StreamingEnergyOnsetTracker _energyOnsetTracker =
@@ -108,6 +210,7 @@ class LiveTranscriptionEngine {
     this.minFramesForOnset = 2,
     this.minClarityThreshold = 0.45,
     this.defaultFrameDurationMs = 20.0,
+    this.allowTriplets = false,
     this.clockMsProvider,
     ScoreEditorOperations? operations,
   }) : _operations = operations ?? const ScoreEditorOperations();
@@ -140,12 +243,8 @@ class LiveTranscriptionEngine {
         ? 0
         : startMeasureIndex.clamp(0, initialPackage.score.measures.length - 1);
     final maxTicks = initialPackage.score.measures.isNotEmpty
-        ? initialPackage
-              .score
-              .measures[_currentMeasureIndex]
-              .timeSignature
-              .totalTicks
-        : 16;
+        ? initialPackage.score.measures[_currentMeasureIndex].expectedTotalTicks
+        : (initialPackage.score.ticksPerQuarter == ppq ? ppq * 4 : 16);
     _currentTickInMeasure = startTick.clamp(0, math.max(0, maxTicks - 1));
     _candidate = null;
     _silenceAccumulatedMs = 0.0;
@@ -170,22 +269,41 @@ class LiveTranscriptionEngine {
   }) {
     if (!_isTranscribing || _activePackage == null) return null;
 
-    double dtMs;
-    if (frameDurationMs != null) {
-      dtMs = math.max(1.0, frameDurationMs);
-    } else {
-      final effectiveTs = timestampMs ?? clockMsProvider?.call().toDouble();
-      if (effectiveTs != null && _lastFrameTimestampMs != null) {
-        dtMs = (effectiveTs - _lastFrameTimestampMs!).clamp(1.0, 2000.0);
-      } else {
-        dtMs = defaultFrameDurationMs;
-      }
-      if (effectiveTs != null) {
-        _lastFrameTimestampMs = effectiveTs;
-      }
-    }
     final bpm = math.max(20, _activeBpm ?? _activePackage!.defaultBpm);
-    final msPerTick = msPerLegacyTick(bpm);
+    final bool isPpq960 = _activePackage!.score.ticksPerQuarter == ppq;
+    final msPerTick = isPpq960
+        ? ticksToMs(1, TempoMap.constant(bpm.toDouble()))
+        : msPerLegacyTick(bpm);
+
+    final bool isTimestampMode =
+        frameDurationMs == null &&
+        (timestampMs != null || clockMsProvider != null);
+    final double dtMs;
+
+    if (isTimestampMode) {
+      final effectiveTs = timestampMs ?? clockMsProvider!.call().toDouble();
+      if (_lastFrameTimestampMs != null) {
+        dtMs = (effectiveTs - _lastFrameTimestampMs!).clamp(0.0, 2000.0);
+        // El intervalo transcurrido entre el frame anterior y el actual pertenece
+        // al estado previo (_candidate o silencio previo), nunca al frame entrante.
+        if (_candidate != null) {
+          _candidate!.accumulatedMs += dtMs;
+          _candidate!.durationTicks = math.max(
+            1,
+            (_candidate!.accumulatedMs / msPerTick).round(),
+          );
+        } else {
+          _silenceAccumulatedMs += dtMs;
+        }
+      } else {
+        dtMs = 0.0;
+      }
+      _lastFrameTimestampMs = effectiveTs;
+    } else {
+      dtMs = frameDurationMs != null
+          ? math.max(1.0, frameDurationMs)
+          : defaultFrameDurationMs;
+    }
 
     final isVoiced =
         clarity >= minClarityThreshold &&
@@ -193,7 +311,10 @@ class LiveTranscriptionEngine {
         noteName != "--";
 
     final bool energyDropOnset = energyRms != null
-        ? _energyOnsetTracker.processFrame(rmsEnergy: energyRms, dtMs: dtMs)
+        ? _energyOnsetTracker.processFrame(
+            rmsEnergy: energyRms,
+            dtMs: dtMs > 0 ? dtMs : defaultFrameDurationMs,
+          )
         : false;
     final bool effectiveOnset = isOnset || energyDropOnset;
 
@@ -209,12 +330,15 @@ class LiveTranscriptionEngine {
         }
         _candidate = null;
       }
-      _silenceAccumulatedMs += dtMs;
+      if (!isTimestampMode) {
+        _silenceAccumulatedMs += dtMs;
+      }
       return updated;
     }
 
     SongPackage? packageUpdate;
-    if (_silenceAccumulatedMs >= msPerTick * 0.5 && _candidate == null) {
+    final minRestMs = isPpq960 ? msPerTick * 120.0 : msPerTick * 0.5;
+    if (_silenceAccumulatedMs >= minRestMs && _candidate == null) {
       packageUpdate = _finalizeSpan(
         durationMs: _silenceAccumulatedMs,
         isRest: true,
@@ -225,7 +349,10 @@ class LiveTranscriptionEngine {
     }
 
     if (_candidate == null) {
-      final initialTicks = math.max(1, (dtMs / msPerTick).round());
+      final initialMs = isTimestampMode ? 0.0 : dtMs;
+      final initialTicks = initialMs > 0
+          ? math.max(1, (initialMs / msPerTick).round())
+          : 1;
       _candidate = TranscriptionCandidate(
         noteName: noteName,
         frequencyHz: frequencyHz,
@@ -233,18 +360,20 @@ class LiveTranscriptionEngine {
         measureIndex: _currentMeasureIndex,
         durationTicks: initialTicks,
         consecutiveFrames: 1,
-        accumulatedMs: dtMs,
+        accumulatedMs: initialMs,
       );
       return packageUpdate;
     }
 
     if (_candidate!.noteName == noteName && !effectiveOnset) {
-      _candidate!.accumulatedMs += dtMs;
+      if (!isTimestampMode) {
+        _candidate!.accumulatedMs += dtMs;
+        _candidate!.durationTicks = math.max(
+          1,
+          (_candidate!.accumulatedMs / msPerTick).round(),
+        );
+      }
       _candidate!.consecutiveFrames++;
-      _candidate!.durationTicks = math.max(
-        1,
-        (_candidate!.accumulatedMs / msPerTick).round(),
-      );
       return packageUpdate;
     } else {
       if (_candidate!.consecutiveFrames >= minFramesForOnset) {
@@ -255,7 +384,10 @@ class LiveTranscriptionEngine {
         );
       }
       _silenceAccumulatedMs = 0.0;
-      final initialTicks = math.max(1, (dtMs / msPerTick).round());
+      final initialMs = isTimestampMode ? 0.0 : dtMs;
+      final initialTicks = initialMs > 0
+          ? math.max(1, (initialMs / msPerTick).round())
+          : 1;
       _candidate = TranscriptionCandidate(
         noteName: noteName,
         frequencyHz: frequencyHz,
@@ -263,7 +395,7 @@ class LiveTranscriptionEngine {
         measureIndex: _currentMeasureIndex,
         durationTicks: initialTicks,
         consecutiveFrames: 1,
-        accumulatedMs: dtMs,
+        accumulatedMs: initialMs,
       );
       return packageUpdate;
     }
@@ -304,22 +436,42 @@ class LiveTranscriptionEngine {
   }) {
     var package = _activePackage!;
     final bpm = math.max(20, _activeBpm ?? package.defaultBpm);
-    final msPerTick = msPerLegacyTick(bpm);
+    final bool isPpq960 = package.score.ticksPerQuarter == ppq;
+    final msPerTick = isPpq960
+        ? ticksToMs(1, TempoMap.constant(bpm.toDouble()))
+        : msPerLegacyTick(bpm);
     final rawTicks = math.max(1, (durationMs / msPerTick).round());
-    int remainingTicks = RhythmicQuantizer.quantizeDuration(rawTicks);
 
+    int remainingTicks;
+    if (isPpq960) {
+      remainingTicks = RhythmicQuantizer.quantizeDuration960(
+        rawTicks,
+        allowTriplets: allowTriplets,
+      );
+    } else if (rawTicks > 16) {
+      final fullWholes = rawTicks ~/ 16;
+      final rem = rawTicks % 16;
+      remainingTicks =
+          fullWholes * 16 +
+          (rem > 0 ? RhythmicQuantizer.quantizeDuration(rem) : 0);
+    } else {
+      remainingTicks = RhythmicQuantizer.quantizeDuration(rawTicks);
+    }
+
+    bool continuingTie = false;
     while (remainingTicks > 0) {
       while (_currentMeasureIndex >= package.score.measures.length) {
         package = _operations.addMeasure(package: package);
       }
 
       final targetMeasure = package.score.measures[_currentMeasureIndex];
-      final maxTicksInMeasure = targetMeasure.timeSignature.totalTicks;
+      final maxTicksInMeasure = targetMeasure.expectedTotalTicks;
       final spaceInMeasure = math.max(
         1,
         maxTicksInMeasure - _currentTickInMeasure,
       );
       final ticksToFit = math.min(remainingTicks, spaceInMeasure);
+      final bool hasMoreAfterThis = (remainingTicks - ticksToFit) > 0;
 
       package = _operations.insertOrUpdateNote(
         package: package,
@@ -327,8 +479,11 @@ class LiveTranscriptionEngine {
         startTick: _currentTickInMeasure,
         durationTicks: ticksToFit,
         noteName: isRest ? '--' : noteName,
+        isTied: !isRest && hasMoreAfterThis,
+        tieStop: !isRest && continuingTie,
       );
 
+      continuingTie = !isRest && hasMoreAfterThis;
       _currentTickInMeasure += ticksToFit;
       remainingTicks -= ticksToFit;
 
