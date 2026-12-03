@@ -17,12 +17,14 @@ class _CliConfig {
   final int? ipcPort;
   final String? ipcToken;
   final bool headlessOnly;
+  final String toolset;
 
   const _CliConfig({
     required this.workspacePath,
     required this.ipcPort,
     required this.ipcToken,
     required this.headlessOnly,
+    required this.toolset,
   });
 
   factory _CliConfig.parse(List<String> args) {
@@ -33,6 +35,7 @@ class _CliConfig {
       ipcToken = null;
     }
     bool headlessOnly = false;
+    String toolset = TunnerMcpBootstrap.defaultToolset;
 
     for (var i = 0; i < args.length; i++) {
       final arg = args[i];
@@ -68,7 +71,17 @@ class _CliConfig {
         }
       } else if (arg == '--headless-only') {
         headlessOnly = true;
+      } else if (arg.startsWith('--toolset=')) {
+        toolset = arg.substring('--toolset='.length).trim();
+      } else if (arg == '--toolset' && i + 1 < args.length) {
+        toolset = args[++i].trim();
       }
+    }
+
+    try {
+      toolset = TunnerMcpBootstrap.normalizeToolset(toolset);
+    } on ArgumentError catch (e) {
+      throw McpException.invalidParams(e.message.toString());
     }
 
     return _CliConfig(
@@ -76,6 +89,7 @@ class _CliConfig {
       ipcPort: headlessOnly ? null : ipcPort,
       ipcToken: headlessOnly ? null : ipcToken,
       headlessOnly: headlessOnly,
+      toolset: toolset,
     );
   }
 }
@@ -134,6 +148,7 @@ Future<void> main(List<String> args) async {
         facade: facade,
         headlessOnly: config.headlessOnly,
         ipcPort: ipcBridge?.connectedPort,
+        toolset: config.toolset,
       );
 
       final buildHash = McpBuildInfo.buildHash;
@@ -154,6 +169,7 @@ Future<void> main(List<String> args) async {
         '[INFO][TunnerMcpServer] Starting tunner-mcp-server '
         '(buildHash=$buildHash, '
         'workspace=${workspaceDir.path}, headlessOnly=${config.headlessOnly}, '
+        'toolset=${config.toolset}, '
         'ipcPort=${ipcBridge?.connectedPort ?? 'disabled'}, '
         'modules=${registry.registeredModules.length}, '
         'resources=${registry.resourceCount}, '

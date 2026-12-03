@@ -95,6 +95,9 @@ void main() {
           headlessOnly: true,
         );
         final dispatcher = McpDispatcher(registry: registry, logger: logger);
+        await dispatcher.dispatch(
+          const McpJsonRpcRequest(id: 0, method: 'initialize', params: {}),
+        );
 
         expect(registry.hasTool('tunner_play'), isTrue);
         expect(registry.hasTool('tunner_stop'), isTrue);
@@ -296,6 +299,9 @@ void main() {
           ipcPort: port,
         );
         final dispatcher = McpDispatcher(registry: registry, logger: logger);
+        await dispatcher.dispatch(
+          const McpJsonRpcRequest(id: 0, method: 'initialize', params: {}),
+        );
 
         // 1) Agent composes a score -> GUI sees it live.
         await _callToolJson(
