@@ -1,11 +1,11 @@
 import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tunner/core/audio/domain/canonical_wav_codec.dart';
 import 'package:tunner/features/dj_console/domain/bpm_beat_tracker_engine.dart';
-import 'package:tunner/features/dj_console/domain/pcm_wav_decoder.dart';
 
 void main() {
   group('A2-US-2.3 DJ Real Decoding and BPM Tracker Tests', () {
-    test('PcmWavDecoder decodes valid RIFF WAVE buffer correctly', () {
+    test('CanonicalWavCodec decodes valid RIFF WAVE buffer correctly', () {
       final sampleRate = 44100;
       final numSamples = 44100; // 1 second
       final dataSize = numSamples * 2;
@@ -38,7 +38,7 @@ void main() {
         bd.setInt16(44 + i * 2, sampleVal, Endian.little);
       }
 
-      final decoded = PcmWavDecoder.decodeWavToFloat32(wavBytes);
+      final decoded = CanonicalWavCodec.decodeMonoFloat32OrEmpty(wavBytes);
       expect(decoded.length, equals(numSamples));
     });
 

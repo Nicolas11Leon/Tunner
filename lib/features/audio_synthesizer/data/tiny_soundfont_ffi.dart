@@ -9,7 +9,7 @@ import 'dart:typed_data';
 
 import 'package:ffi/ffi.dart';
 
-import '../domain/pcm_wav_synthesizer.dart';
+import '../../../core/audio/domain/canonical_wav_codec.dart';
 import 'native_audio_engine_ffi.dart';
 
 /// Codigos de resultado sincronizados con `native/engine/tunner_sf2_synth.h`.
@@ -357,6 +357,10 @@ class TinySoundFontFfi {
   static const int _presetNameBufferBytes = 64;
 
   final _TinySoundFontResources _res = _TinySoundFontResources();
+  final String? _sourceFilePath;
+  final Uint8List? _sourceBytes;
+  final String? _customLibraryPath;
+  final int _defaultMaxVoices;
   bool _isDisposed = false;
 
   late final _GetSampleRateDart _getSampleRateFn;
@@ -399,7 +403,15 @@ class TinySoundFontFfi {
     required _NoteOffDart enqueueNoteOffFn,
     required _AttachToTrackDart attachToTrackFn,
     required _DetachFromTrackDart detachFromTrackFn,
-  }) : _getSampleRateFn = getSampleRateFn,
+    String? sourceFilePath,
+    Uint8List? sourceBytes,
+    String? customLibraryPath,
+    int defaultMaxVoices = 64,
+  }) : _sourceFilePath = sourceFilePath,
+       _sourceBytes = sourceBytes,
+       _customLibraryPath = customLibraryPath,
+       _defaultMaxVoices = defaultMaxVoices,
+       _getSampleRateFn = getSampleRateFn,
        _setSampleRateFn = setSampleRateFn,
        _getPresetCountFn = getPresetCountFn,
        _getPresetIndexFn = getPresetIndexFn,
@@ -467,7 +479,13 @@ class TinySoundFontFfi {
       );
     }
 
-    return _bindInstance(synthPtr, dylib);
+    return _bindInstance(
+      synthPtr,
+      dylib,
+      sourceFilePath: sf2File.path,
+      customLibraryPath: customLibraryPath,
+      defaultMaxVoices: maxVoices,
+    );
   }
 
   /// Carga un banco SoundFont (`.sf2`) desde memoria usando TinySoundFont nativo.
@@ -513,7 +531,42 @@ class TinySoundFontFfi {
       );
     }
 
-    return _bindInstance(synthPtr, dylib);
+    return _bindInstance(
+      synthPtr,
+      dylib,
+      sourceBytes: Uint8List.fromList(sf2Bytes),
+      customLibraryPath: customLibraryPath,
+      defaultMaxVoices: maxVoices,
+    );
+  }
+
+  /// Crea una nueva instancia nativa completamente aislada usando el mismo banco SF2
+  /// para renderizado offline dedicado sin alterar las voces ni frecuencia de esta instancia.
+  TinySoundFontFfi cloneForOfflineRender({int? sampleRate, int? maxVoices}) {
+    _ensureLoaded();
+    final targetSr = sampleRate ?? this.sampleRate;
+    final targetVoices = maxVoices ?? _defaultMaxVoices;
+    final bytes = _sourceBytes;
+    if (bytes != null && bytes.isNotEmpty) {
+      return TinySoundFontFfi.fromBytes(
+        bytes,
+        sampleRate: targetSr,
+        maxVoices: targetVoices,
+        customLibraryPath: _customLibraryPath,
+      );
+    }
+    final path = _sourceFilePath;
+    if (path != null && path.isNotEmpty) {
+      return TinySoundFontFfi.fromFile(
+        path,
+        sampleRate: targetSr,
+        maxVoices: targetVoices,
+        customLibraryPath: _customLibraryPath,
+      );
+    }
+    throw StateError(
+      'Esta instancia TinySoundFontFfi no conserva origen SF2 para clonar offline.',
+    );
   }
 
   static void _validateConfig({
@@ -543,8 +596,12 @@ class TinySoundFontFfi {
 
   static TinySoundFontFfi _bindInstance(
     Pointer<Void> synthPtr,
-    DynamicLibrary? dylib,
-  ) {
+    DynamicLibrary? dylib, {
+    String? sourceFilePath,
+    Uint8List? sourceBytes,
+    String? customLibraryPath,
+    int defaultMaxVoices = 64,
+  }) {
     if (dylib == null) {
       return TinySoundFontFfi._(
         synthPtr: synthPtr,
@@ -567,6 +624,10 @@ class TinySoundFontFfi {
         enqueueNoteOffFn: _nativeEnqueueNoteOff,
         attachToTrackFn: _nativeAttachToEngineTrack,
         detachFromTrackFn: _nativeDetachFromEngineTrack,
+        sourceFilePath: sourceFilePath,
+        sourceBytes: sourceBytes,
+        customLibraryPath: customLibraryPath,
+        defaultMaxVoices: defaultMaxVoices,
       );
     }
     return TinySoundFontFfi._(
@@ -637,6 +698,10 @@ class TinySoundFontFfi {
           .lookupFunction<_DetachFromTrackC, _DetachFromTrackDart>(
             'tunner_sf2_detach_from_engine_track',
           ),
+      sourceFilePath: sourceFilePath,
+      sourceBytes: sourceBytes,
+      customLibraryPath: customLibraryPath,
+      defaultMaxVoices: defaultMaxVoices,
     );
   }
 
@@ -966,7 +1031,7 @@ class TinySoundFontFfi {
     return TinySoundFontStereoBuffer(left: left, right: right, sampleRate: sr);
   }
 
-  /// Sintetiza una nota estereo y la empaqueta como archivo RIFF/WAVE PCM de 16 bits (2 canales).
+  /// Sintetiza una nota estereo y la empaqueta como archivo RIFF/WAVE estereo (2 canales).
   Uint8List renderNoteStereoWav({
     required int bank,
     required int preset,
@@ -974,6 +1039,8 @@ class TinySoundFontFfi {
     int velocity = 100,
     double durationSeconds = 0.5,
     double releaseTailSeconds = 0.15,
+    WavSampleFormat format = WavSampleFormat.pcm16,
+    bool enableTpdfDither = true,
   }) {
     _ensureLoaded();
     final normalizedVel = (velocity.clamp(1, 127)) / 127.0;
@@ -987,25 +1054,20 @@ class TinySoundFontFfi {
     );
 
     final frames = stereo.left.length;
-    final pcm = Int16List(frames * 2);
+    final left64 = Float64List(frames);
+    final right64 = Float64List(frames);
     for (int i = 0; i < frames; i++) {
-      final l = (stereo.left[i] * 32767.0).clamp(-32767.0, 32767.0).round();
-      final r = (stereo.right[i] * 32767.0).clamp(-32767.0, 32767.0).round();
-      pcm[i * 2] = l;
-      pcm[i * 2 + 1] = r;
+      left64[i] = stereo.left[i];
+      right64[i] = stereo.right[i];
     }
 
-    final pcmBytes = pcm.buffer.asUint8List();
-    final header = PcmWavSynthesizer.buildWavHeader(
-      pcmDataBytes: pcmBytes.lengthInBytes,
+    return CanonicalWavCodec.encodeStereo(
+      left: left64,
+      right: right64,
       sampleRate: stereo.sampleRate,
-      channels: 2,
-      bitsPerSample: 16,
+      format: format,
+      enableTpdfDither: enableTpdfDither,
     );
-    final builder = BytesBuilder(copy: false);
-    builder.add(header);
-    builder.add(pcmBytes);
-    return builder.takeBytes();
   }
 
   /// Encola un NoteOn en la cola SPSC lock-free para reproduccion en tiempo real.

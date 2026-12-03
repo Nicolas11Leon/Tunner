@@ -19,6 +19,28 @@ class FullSongScore {
     required this.chordTrack,
   });
 
+  /// Retorna la secuencia de compases asociada a [part].
+  ///
+  /// Prioriza `part.measures` si no esta vacia; en caso contrario proyecta los
+  /// compases compartidos [measures] extrayendo `partVoices[part.id]` o `voices`.
+  List<TheoryMeasure> measuresForPart(Part part) {
+    if (part.measures.isNotEmpty) {
+      return part.measures;
+    }
+    if (measures.isEmpty) {
+      return const [];
+    }
+    return measures
+        .map(
+          (m) => TheoryMeasure(
+            measureNumber: m.measureNumber,
+            timeSignature: m.timeSignature,
+            voices: m.voicesForPart(part.id),
+          ),
+        )
+        .toList(growable: false);
+  }
+
   Map<String, dynamic> toJson() => {
     'metadata': metadata.toJson(),
     'parts': parts.map((p) => p.toJson()).toList(),

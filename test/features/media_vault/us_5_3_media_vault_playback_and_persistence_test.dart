@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tunner/core/audio/domain/canonical_wav_codec.dart';
 import 'package:tunner/core/audio/domain/i_studio_audio_channel.dart';
 import 'package:tunner/core/audio/domain/i_studio_audio_engine.dart';
 import 'package:tunner/core/file_system/domain/studio_file_system_node.dart';
@@ -9,7 +10,6 @@ import 'package:tunner/features/audio_synthesizer/domain/i_audio_synthesizer_ser
 import 'package:tunner/features/media_vault/data/universal_media_io_service.dart';
 import 'package:tunner/features/media_vault/domain/in_memory_media_vault_repository.dart';
 import 'package:tunner/features/media_vault/domain/media_asset_entity.dart';
-import 'package:tunner/features/media_vault/domain/wav_pcm_codec.dart';
 import 'package:tunner/features/media_vault/presentation/media_vault_viewmodel.dart';
 
 class _SpyAudioEngine implements IStudioAudioEngine {
@@ -177,7 +177,7 @@ void main() {
     'US-5.3: catalogo de MediaVault se persiste y restaura desde StudioFileSystemRepository',
     () async {
       final fs = _InMemoryDiskFileSystemRepo();
-      const codec = WavPcmCodec();
+      const codec = CanonicalWavCodec();
       final samples = Float64List.fromList(
         List<double>.generate(441, (i) => (i % 20) / 20.0),
       );

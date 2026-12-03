@@ -1,11 +1,11 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import '../../../core/audio/domain/canonical_wav_codec.dart';
 import '../../../core/concurrency/infrastructure/isolate_heavy_compute_runner.dart';
 import '../domain/media_asset_entity.dart';
 import '../domain/media_synergy_target.dart';
 import '../domain/timeline_project_entity.dart';
-import '../domain/wav_pcm_codec.dart';
 
 /// Helper de capa de datos para renderizar el mixdown WAV del timeline
 /// y recortar segmentos PCM fuera del hilo principal mediante `Isolate.run`
@@ -44,7 +44,7 @@ class TimelineMixdownIsolateHelper {
   static const double maxClipGain = 1.5;
 
   /// Limite de recorte duro: +/-1.0, rango normalizado de coma flotante que
-  /// mapea a +/-32767 al cuantizar a PCM de 16 bits en [WavPcmCodec].
+  /// mapea a +/-32767 al cuantizar a PCM de 16 bits en [CanonicalWavCodec].
   static const double hardClipLimit = 1.0;
 
   const TimelineMixdownIsolateHelper._();
@@ -101,19 +101,19 @@ class TimelineMixdownIsolateHelper {
       return Future<Uint8List>.value(wavBytes);
     }
     return runInBackground(() {
-      const codec = WavPcmCodec();
-      final decoded = codec.decode(wavBytes);
-      if (decoded == null || decoded.monoSamples.isEmpty) {
+      const codec = CanonicalWavCodec();
+      final decoded = codec.tryDecode(wavBytes);
+      if (decoded == null || decoded.samples.isEmpty) {
         return wavBytes;
       }
       final startSample = math.min(
-        decoded.monoSamples.length - 1,
+        decoded.samples.length - 1,
         ((fromMs / 1000.0) * decoded.sampleRate).round().clamp(
           0,
-          decoded.monoSamples.length - 1,
+          decoded.samples.length - 1,
         ),
       );
-      final sliced = Float64List.sublistView(decoded.monoSamples, startSample);
+      final sliced = Float64List.sublistView(decoded.samples, startSample);
       return codec.encodeMono16Bit(sliced, sampleRate: decoded.sampleRate);
     });
   }
@@ -196,7 +196,7 @@ class TimelineMixdownIsolateHelper {
       }
     }
 
-    const codec = WavPcmCodec();
+    const codec = CanonicalWavCodec();
     final wavBytes = codec.encodeMono16Bit(mixBuffer, sampleRate: sampleRate);
     return MediaExportResult(
       success: true,

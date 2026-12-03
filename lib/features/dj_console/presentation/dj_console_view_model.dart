@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
+import '../../../core/audio/domain/canonical_wav_codec.dart';
 import '../../../core/file_system/domain/i_platform_file_gateway.dart';
 import '../../../core/file_system/domain/studio_file_system_repository.dart';
 import '../../../core/logging/infrastructure/studio_debug_logger.dart';
@@ -16,11 +17,9 @@ import '../domain/dj_gamepad_input_service.dart';
 import '../domain/dj_hardware_catalog.dart';
 import '../domain/i_dj_console_blueprint_storage_service.dart';
 import '../domain/i_dj_keymap_persistence_service.dart';
-import '../domain/dj_mix_wav_encoder.dart';
 import '../domain/dj_transition_sfx_synthesizer.dart';
 import '../domain/memory_dj_deck_audio_player.dart';
 import '../domain/bpm_beat_tracker_engine.dart';
-import '../domain/pcm_wav_decoder.dart';
 import '../domain/dj_action.dart';
 import '../domain/dj_channel_fx_entity.dart';
 import '../domain/dj_controller_profile_entity.dart';
@@ -1156,7 +1155,7 @@ class DjConsoleViewModel extends ChangeNotifier {
       if (!_isDisposed) notifyListeners();
       return null;
     }
-    _lastRecordedWavBytes = DjMixWavEncoder.encode(
+    _lastRecordedWavBytes = CanonicalWavCodec.encodeInterleaved(
       samples: consolidated,
       sampleRate: _audioProcessor.sampleRate,
       numChannels: 1,
@@ -1397,7 +1396,7 @@ class DjConsoleViewModel extends ChangeNotifier {
     }
 
     if (bytes != null && bytes.isNotEmpty) {
-      final pcm = PcmWavDecoder.decodeWavToFloat32(bytes);
+      final pcm = CanonicalWavCodec.decodeMonoFloat32OrEmpty(bytes);
       if (pcm.isNotEmpty) {
         if (pcm.length >= 16384) {
           await loadTrackWithBeatTrackingAsync(

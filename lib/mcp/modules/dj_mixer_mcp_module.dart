@@ -1,13 +1,12 @@
 import 'dart:io';
 import 'dart:typed_data';
 
-import '../../core/audio/domain/offline_wav_decoder.dart';
+import '../../core/audio/domain/canonical_wav_codec.dart';
 import '../../features/dj_console/domain/dj_audio_processor.dart';
 import '../../features/dj_console/domain/dj_channel_fx_entity.dart';
 import '../../features/dj_console/domain/dj_crossfader_entity.dart';
 import '../../features/dj_console/domain/dj_hardware_catalog.dart';
 import '../../features/dj_console/domain/dj_harmonic_camelot_engine.dart';
-import '../../features/dj_console/domain/dj_mix_wav_encoder.dart';
 import '../../features/dj_console/domain/dj_smart_automix_engine.dart';
 import '../../features/dj_console/domain/dj_stem_isolation_entity.dart';
 import '../../features/mixer/domain/mixer_track_entity.dart';
@@ -974,7 +973,7 @@ class DjMixerMcpModule implements IMcpFeatureModule {
 
       final processor = DjAudioProcessor(sampleRate: decoded.sampleRate);
       final isolated = processor.applyStemIsolation(float32, stems);
-      final wavBytes = DjMixWavEncoder.encode(
+      final wavBytes = CanonicalWavCodec.encodeInterleaved(
         samples: isolated,
         sampleRate: decoded.sampleRate,
         numChannels: 1,

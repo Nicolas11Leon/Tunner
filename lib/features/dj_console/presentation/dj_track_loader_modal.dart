@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
+import '../../../core/audio/domain/canonical_wav_codec.dart';
 import '../../../core/audio/infrastructure/ffmpeg_audio_transcoder_service.dart';
 import '../../../core/design_system/studio_theme_provider.dart';
 import '../../../core/file_system/domain/i_platform_file_gateway.dart';
@@ -7,7 +8,6 @@ import '../../../core/logging/infrastructure/studio_debug_logger.dart';
 import '../../song_library/domain/song_decomposer_service.dart';
 import '../../song_library/domain/song_package_entity.dart';
 import '../domain/dj_audio_processor.dart';
-import '../domain/pcm_wav_decoder.dart';
 import 'dj_console_view_model.dart';
 
 class DjStudioPresetTrack {
@@ -65,7 +65,8 @@ class DjTrackLoaderModal extends StatefulWidget {
       bpm: 116.0,
       camelotKey: '7A (Dm)',
       genre: 'Funk / Nu-Soul',
-      stemsDescription: 'Live Brass, Electric Guitar, Slap Bass, Acoustic Drums',
+      stemsDescription:
+          'Live Brass, Electric Guitar, Slap Bass, Acoustic Drums',
     ),
     DjStudioPresetTrack(
       title: 'Afrobeat Energy & Poly-Rhythm',
@@ -98,7 +99,10 @@ class DjTrackLoaderModal extends StatefulWidget {
       backgroundColor: tokens.panelBackground,
       shape: RoundedRectangleBorder(
         borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
-        side: BorderSide(color: tokens.borderHairline, width: tokens.borderWidth),
+        side: BorderSide(
+          color: tokens.borderHairline,
+          width: tokens.borderWidth,
+        ),
       ),
       builder: (_) => DjTrackLoaderModal(
         deckId: deckId,
@@ -112,10 +116,12 @@ class DjTrackLoaderModal extends StatefulWidget {
   State<DjTrackLoaderModal> createState() => _DjTrackLoaderModalState();
 }
 
-class _DjTrackLoaderModalState extends State<DjTrackLoaderModal> with SingleTickerProviderStateMixin {
+class _DjTrackLoaderModalState extends State<DjTrackLoaderModal>
+    with SingleTickerProviderStateMixin {
   late final TabController _tabController;
   final TextEditingController _pathController = TextEditingController();
-  final List<SongPackage> _curatedLibrary = SongDecomposerService.getCuratedLibrary();
+  final List<SongPackage> _curatedLibrary =
+      SongDecomposerService.getCuratedLibrary();
 
   @override
   void initState() {
@@ -148,7 +154,9 @@ class _DjTrackLoaderModalState extends State<DjTrackLoaderModal> with SingleTick
     Navigator.pop(context);
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text('Pista cargada en Deck ${widget.deckId}: "${track.title}" (${detectedBpm.toStringAsFixed(1)} BPM)'),
+        content: Text(
+          'Pista cargada en Deck ${widget.deckId}: "${track.title}" (${detectedBpm.toStringAsFixed(1)} BPM)',
+        ),
         backgroundColor: const Color(0xFF10B981),
         duration: const Duration(seconds: 3),
       ),
@@ -172,7 +180,9 @@ class _DjTrackLoaderModalState extends State<DjTrackLoaderModal> with SingleTick
     Navigator.pop(context);
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text('Obra curada cargada en Deck ${widget.deckId}: "${song.title}" (${detectedBpm.toStringAsFixed(1)} BPM)'),
+        content: Text(
+          'Obra curada cargada en Deck ${widget.deckId}: "${song.title}" (${detectedBpm.toStringAsFixed(1)} BPM)',
+        ),
         backgroundColor: const Color(0xFF10B981),
         duration: const Duration(seconds: 3),
       ),
@@ -182,7 +192,15 @@ class _DjTrackLoaderModalState extends State<DjTrackLoaderModal> with SingleTick
   Future<void> _importLocalFile(BuildContext context) async {
     try {
       final file = await widget.fileGateway?.pickFile(
-        allowedExtensions: const ['wav', 'mp3', 'flac', 'ogg', 'm4a', 'aac', 'aiff'],
+        allowedExtensions: const [
+          'wav',
+          'mp3',
+          'flac',
+          'ogg',
+          'm4a',
+          'aac',
+          'aiff',
+        ],
       );
       if (file != null && context.mounted) {
         final path = file.path;
@@ -193,7 +211,9 @@ class _DjTrackLoaderModalState extends State<DjTrackLoaderModal> with SingleTick
         if (bytes != null && bytes.isNotEmpty) {
           Uint8List effectiveWavBytes = bytes;
           final dotIdx = name.lastIndexOf('.');
-          final ext = dotIdx >= 0 ? name.substring(dotIdx + 1).toLowerCase() : '';
+          final ext = dotIdx >= 0
+              ? name.substring(dotIdx + 1).toLowerCase()
+              : '';
           const transcoder = FfmpegAudioTranscoderService();
           if (ext != 'wav' && transcoder.isSupportedCompressedExtension(ext)) {
             final converted = await transcoder.transcodeToWav16BitPcm(
@@ -205,7 +225,9 @@ class _DjTrackLoaderModalState extends State<DjTrackLoaderModal> with SingleTick
             }
           }
 
-          final pcm = PcmWavDecoder.decodeWavToFloat32(effectiveWavBytes);
+          final pcm = CanonicalWavCodec.decodeMonoFloat32OrEmpty(
+            effectiveWavBytes,
+          );
           if (pcm.isNotEmpty) {
             final bpm = await widget.viewModel.loadTrackWithBeatTrackingAsync(
               widget.deckId,
@@ -247,7 +269,10 @@ class _DjTrackLoaderModalState extends State<DjTrackLoaderModal> with SingleTick
         }
       }
     } catch (e) {
-      StudioDebugLogger.instance.warning('DjTrackLoaderModal', 'Error al seleccionar archivo: $e');
+      StudioDebugLogger.instance.warning(
+        'DjTrackLoaderModal',
+        'Error al seleccionar archivo: $e',
+      );
     }
   }
 
@@ -273,14 +298,19 @@ class _DjTrackLoaderModalState extends State<DjTrackLoaderModal> with SingleTick
         );
       }
     } catch (e) {
-      StudioDebugLogger.instance.warning('DjTrackLoaderModal', 'Error al cargar ruta: $e');
+      StudioDebugLogger.instance.warning(
+        'DjTrackLoaderModal',
+        'Error al cargar ruta: $e',
+      );
     }
   }
 
   @override
   Widget build(BuildContext context) {
     final tokens = StudioThemeScope.tokensOf(context);
-    final accentColor = widget.deckId == 'A' ? const Color(0xFF00E5FF) : const Color(0xFFFF4081);
+    final accentColor = widget.deckId == 'A'
+        ? const Color(0xFF00E5FF)
+        : const Color(0xFFFF4081);
 
     return Container(
       height: MediaQuery.of(context).size.height * 0.78,
@@ -382,12 +412,18 @@ class _DjTrackLoaderModalState extends State<DjTrackLoaderModal> with SingleTick
                       decoration: BoxDecoration(
                         color: tokens.elevatedSurface,
                         borderRadius: BorderRadius.circular(tokens.radiusSmall),
-                        border: Border.all(color: tokens.borderHairline, width: tokens.borderWidth),
+                        border: Border.all(
+                          color: tokens.borderHairline,
+                          width: tokens.borderWidth,
+                        ),
                       ),
                       child: Row(
                         children: [
                           Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 6,
+                            ),
                             decoration: BoxDecoration(
                               color: Colors.black26,
                               borderRadius: BorderRadius.circular(4),
@@ -404,7 +440,13 @@ class _DjTrackLoaderModalState extends State<DjTrackLoaderModal> with SingleTick
                                     fontFamily: 'monospace',
                                   ),
                                 ),
-                                const Text('BPM', style: TextStyle(color: Colors.white38, fontSize: 8)),
+                                const Text(
+                                  'BPM',
+                                  style: TextStyle(
+                                    color: Colors.white38,
+                                    fontSize: 8,
+                                  ),
+                                ),
                               ],
                             ),
                           ),
@@ -415,28 +457,48 @@ class _DjTrackLoaderModalState extends State<DjTrackLoaderModal> with SingleTick
                               children: [
                                 Text(
                                   track.title,
-                                  style: TextStyle(color: tokens.textPrimary, fontSize: 12, fontWeight: FontWeight.bold),
+                                  style: TextStyle(
+                                    color: tokens.textPrimary,
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.bold,
+                                  ),
                                 ),
                                 const SizedBox(height: 2),
                                 Text(
                                   '${track.artist} • ${track.genre}',
-                                  style: TextStyle(color: tokens.textMuted, fontSize: 10),
+                                  style: TextStyle(
+                                    color: tokens.textMuted,
+                                    fontSize: 10,
+                                  ),
                                 ),
                                 const SizedBox(height: 4),
                                 Text(
                                   'Stems: ${track.stemsDescription}',
-                                  style: TextStyle(color: tokens.accentSuccess, fontSize: 9.5, fontStyle: FontStyle.italic),
+                                  style: TextStyle(
+                                    color: tokens.accentSuccess,
+                                    fontSize: 9.5,
+                                    fontStyle: FontStyle.italic,
+                                  ),
                                 ),
                               ],
                             ),
                           ),
                           const SizedBox(width: 8),
                           Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 6,
+                              vertical: 3,
+                            ),
                             decoration: BoxDecoration(
-                              color: const Color(0xFF8B5CF6).withValues(alpha: 0.15),
+                              color: const Color(
+                                0xFF8B5CF6,
+                              ).withValues(alpha: 0.15),
                               borderRadius: BorderRadius.circular(4),
-                              border: Border.all(color: const Color(0xFF8B5CF6).withValues(alpha: 0.4)),
+                              border: Border.all(
+                                color: const Color(
+                                  0xFF8B5CF6,
+                                ).withValues(alpha: 0.4),
+                              ),
                             ),
                             child: Text(
                               track.camelotKey,
@@ -453,13 +515,19 @@ class _DjTrackLoaderModalState extends State<DjTrackLoaderModal> with SingleTick
                             style: ElevatedButton.styleFrom(
                               backgroundColor: accentColor,
                               foregroundColor: Colors.black,
-                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 6,
+                              ),
                               minimumSize: Size.zero,
                             ),
                             onPressed: () => _loadPreset(context, track),
                             child: Text(
                               'CARGAR EN ${widget.deckId}',
-                              style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold),
+                              style: const TextStyle(
+                                fontSize: 10,
+                                fontWeight: FontWeight.bold,
+                              ),
                             ),
                           ),
                         ],
@@ -474,19 +542,27 @@ class _DjTrackLoaderModalState extends State<DjTrackLoaderModal> with SingleTick
                   separatorBuilder: (context, _) => const SizedBox(height: 8),
                   itemBuilder: (context, index) {
                     final song = _curatedLibrary[index];
-                    final stemsText = song.tracks.map((t) => t.title).join(', ');
+                    final stemsText = song.tracks
+                        .map((t) => t.title)
+                        .join(', ');
 
                     return Container(
                       padding: const EdgeInsets.all(12),
                       decoration: BoxDecoration(
                         color: tokens.elevatedSurface,
                         borderRadius: BorderRadius.circular(tokens.radiusSmall),
-                        border: Border.all(color: tokens.borderHairline, width: tokens.borderWidth),
+                        border: Border.all(
+                          color: tokens.borderHairline,
+                          width: tokens.borderWidth,
+                        ),
                       ),
                       child: Row(
                         children: [
                           Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 6,
+                            ),
                             decoration: BoxDecoration(
                               color: Colors.black26,
                               borderRadius: BorderRadius.circular(4),
@@ -503,7 +579,13 @@ class _DjTrackLoaderModalState extends State<DjTrackLoaderModal> with SingleTick
                                     fontFamily: 'monospace',
                                   ),
                                 ),
-                                const Text('BPM', style: TextStyle(color: Colors.white38, fontSize: 8)),
+                                const Text(
+                                  'BPM',
+                                  style: TextStyle(
+                                    color: Colors.white38,
+                                    fontSize: 8,
+                                  ),
+                                ),
                               ],
                             ),
                           ),
@@ -514,17 +596,28 @@ class _DjTrackLoaderModalState extends State<DjTrackLoaderModal> with SingleTick
                               children: [
                                 Text(
                                   song.title,
-                                  style: TextStyle(color: tokens.textPrimary, fontSize: 12, fontWeight: FontWeight.bold),
+                                  style: TextStyle(
+                                    color: tokens.textPrimary,
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.bold,
+                                  ),
                                 ),
                                 const SizedBox(height: 2),
                                 Text(
                                   '${song.composer} • ${song.genre.name.toUpperCase()}',
-                                  style: TextStyle(color: tokens.textMuted, fontSize: 10),
+                                  style: TextStyle(
+                                    color: tokens.textMuted,
+                                    fontSize: 10,
+                                  ),
                                 ),
                                 const SizedBox(height: 4),
                                 Text(
                                   'Stems: $stemsText',
-                                  style: TextStyle(color: tokens.accentSuccess, fontSize: 9.5, fontStyle: FontStyle.italic),
+                                  style: TextStyle(
+                                    color: tokens.accentSuccess,
+                                    fontSize: 9.5,
+                                    fontStyle: FontStyle.italic,
+                                  ),
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                 ),
@@ -536,13 +629,19 @@ class _DjTrackLoaderModalState extends State<DjTrackLoaderModal> with SingleTick
                             style: ElevatedButton.styleFrom(
                               backgroundColor: accentColor,
                               foregroundColor: Colors.black,
-                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 6,
+                              ),
                               minimumSize: Size.zero,
                             ),
                             onPressed: () => _loadCuratedSong(context, song),
                             child: Text(
                               'CARGAR EN ${widget.deckId}',
-                              style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold),
+                              style: const TextStyle(
+                                fontSize: 10,
+                                fontWeight: FontWeight.bold,
+                              ),
                             ),
                           ),
                         ],
@@ -561,12 +660,22 @@ class _DjTrackLoaderModalState extends State<DjTrackLoaderModal> with SingleTick
                         margin: const EdgeInsets.only(bottom: 16),
                         child: OutlinedButton.icon(
                           icon: const Icon(Icons.file_open_outlined, size: 16),
-                          label: const Text('EXAMINAR ARCHIVO (.WAV, .MP3, .FLAC, .OGG, .AIFF)'),
+                          label: const Text(
+                            'EXAMINAR ARCHIVO (.WAV, .MP3, .FLAC, .OGG, .AIFF)',
+                          ),
                           style: OutlinedButton.styleFrom(
                             foregroundColor: tokens.accentPrimary,
-                            side: BorderSide(color: tokens.accentPrimary.withValues(alpha: 0.5)),
+                            side: BorderSide(
+                              color: tokens.accentPrimary.withValues(
+                                alpha: 0.5,
+                              ),
+                            ),
                             padding: const EdgeInsets.symmetric(vertical: 14),
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(tokens.radiusSmall)),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(
+                                tokens.radiusSmall,
+                              ),
+                            ),
                           ),
                           onPressed: () => _importLocalFile(context),
                         ),
@@ -581,17 +690,32 @@ class _DjTrackLoaderModalState extends State<DjTrackLoaderModal> with SingleTick
                           Expanded(
                             child: TextField(
                               controller: _pathController,
-                              style: TextStyle(color: tokens.textPrimary, fontSize: 12),
+                              style: TextStyle(
+                                color: tokens.textPrimary,
+                                fontSize: 12,
+                              ),
                               decoration: InputDecoration(
                                 hintText: '/home/usuario/Musica/mi_cancion.wav',
-                                hintStyle: TextStyle(color: tokens.textMuted.withValues(alpha: 0.5), fontSize: 11),
+                                hintStyle: TextStyle(
+                                  color: tokens.textMuted.withValues(
+                                    alpha: 0.5,
+                                  ),
+                                  fontSize: 11,
+                                ),
                                 filled: true,
                                 fillColor: tokens.elevatedSurface,
                                 border: OutlineInputBorder(
-                                  borderRadius: BorderRadius.circular(tokens.radiusSmall),
-                                  borderSide: BorderSide(color: tokens.borderHairline),
+                                  borderRadius: BorderRadius.circular(
+                                    tokens.radiusSmall,
+                                  ),
+                                  borderSide: BorderSide(
+                                    color: tokens.borderHairline,
+                                  ),
                                 ),
-                                contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                                contentPadding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 10,
+                                ),
                               ),
                             ),
                           ),
@@ -602,7 +726,10 @@ class _DjTrackLoaderModalState extends State<DjTrackLoaderModal> with SingleTick
                             style: ElevatedButton.styleFrom(
                               backgroundColor: accentColor,
                               foregroundColor: Colors.black,
-                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 12,
+                              ),
                             ),
                             onPressed: () => _loadManualPath(context),
                           ),
@@ -613,17 +740,26 @@ class _DjTrackLoaderModalState extends State<DjTrackLoaderModal> with SingleTick
                         padding: const EdgeInsets.all(12),
                         decoration: BoxDecoration(
                           color: tokens.elevatedSurface.withValues(alpha: 0.6),
-                          borderRadius: BorderRadius.circular(tokens.radiusSmall),
+                          borderRadius: BorderRadius.circular(
+                            tokens.radiusSmall,
+                          ),
                           border: Border.all(color: tokens.borderHairline),
                         ),
                         child: Row(
                           children: [
-                            Icon(Icons.info_outline, size: 16, color: tokens.accentPrimary),
+                            Icon(
+                              Icons.info_outline,
+                              size: 16,
+                              color: tokens.accentPrimary,
+                            ),
                             const SizedBox(width: 10),
                             Expanded(
                               child: Text(
                                 'Formatos soportados: WAV PCM (16/24-bit), MP3, FLAC, AIFF y OGG. El motor realizará estimación automática de BPM y detección de tonalidad armónica Camelot en tiempo real.',
-                                style: TextStyle(color: tokens.textMuted, fontSize: 10.5),
+                                style: TextStyle(
+                                  color: tokens.textMuted,
+                                  fontSize: 10.5,
+                                ),
                               ),
                             ),
                           ],

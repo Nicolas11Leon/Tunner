@@ -1,10 +1,10 @@
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tunner/core/audio/domain/canonical_wav_codec.dart';
 import 'package:tunner/features/media_vault/data/timeline_mixdown_isolate_helper.dart';
 import 'package:tunner/features/media_vault/domain/media_asset_entity.dart';
 import 'package:tunner/features/media_vault/domain/timeline_project_entity.dart';
-import 'package:tunner/features/media_vault/domain/wav_pcm_codec.dart';
 
 MediaAssetEntity _asset(String id, {Float64List? pcm, Uint8List? raw}) =>
     MediaAssetEntity(
@@ -119,7 +119,7 @@ void main() {
   });
 
   group('B4: constantes del mixdown (DOC-PERF-2026-107, seccion 4.5)', () {
-    DecodedWavPcm render(
+    DecodedWavAudio render(
       List<TimelineClipEntity> clips,
       Map<String, MediaAssetEntity> assets, {
       double trackVolume = 1.0,
@@ -142,7 +142,7 @@ void main() {
         assetsById: assets,
         fileName: 'x.wav',
       );
-      return const WavPcmCodec().decode(result.bytes)!;
+      return CanonicalWavCodec.decode(result.bytes);
     }
 
     test('duracion minima 1000 ms para timelines mas cortos', () {
@@ -151,7 +151,7 @@ void main() {
         {'a': _asset('a', pcm: _constant(10, 0.1))},
       );
       expect(
-        wav.monoSamples.length,
+        wav.samples.length,
         TimelineMixdownIsolateHelper.minMixdownDurationMs * sampleRate ~/ 1000,
       );
     });
@@ -164,14 +164,12 @@ void main() {
       expect(clickLen, 2205);
       var peak = 0.0;
       for (var i = 0; i < clickLen; i++) {
-        peak = peak < wav.monoSamples[i].abs()
-            ? wav.monoSamples[i].abs()
-            : peak;
+        peak = peak < wav.samples[i].abs() ? wav.samples[i].abs() : peak;
       }
       expect(peak, lessThanOrEqualTo(0.25 + 1e-3));
       expect(peak, greaterThan(0.2));
       // Fuera de la ventana del clic no hay senal.
-      expect(wav.monoSamples[clickLen + 10].abs(), lessThan(1e-3));
+      expect(wav.samples[clickLen + 10].abs(), lessThan(1e-3));
     });
 
     test('la ganancia por clip se limita a 1.5 (+3.52 dB)', () {
@@ -180,7 +178,7 @@ void main() {
         {'a': _asset('a', pcm: _constant(4410, 0.5))},
       );
       expect(
-        wav.monoSamples[100],
+        wav.samples[100],
         closeTo(0.5 * TimelineMixdownIsolateHelper.maxClipGain, 1e-3),
       );
     });
@@ -191,9 +189,9 @@ void main() {
         {'a': _asset('a', pcm: _constant(4410, 0.9))},
       );
       for (var i = 0; i < 4410; i += 100) {
-        expect(wav.monoSamples[i].abs(), lessThanOrEqualTo(1.0));
+        expect(wav.samples[i].abs(), lessThanOrEqualTo(1.0));
       }
-      expect(wav.monoSamples[100], greaterThan(0.99));
+      expect(wav.samples[100], greaterThan(0.99));
     });
   });
 }

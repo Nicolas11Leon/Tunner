@@ -5,6 +5,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 
+import '../../../core/audio/domain/canonical_wav_codec.dart';
 import '../../../core/audio/domain/i_studio_audio_engine.dart';
 import '../../../core/file_system/domain/i_platform_file_gateway.dart';
 import '../../../core/file_system/domain/studio_file_system_repository.dart';
@@ -15,7 +16,6 @@ import '../domain/i_media_io_port.dart';
 import '../domain/media_asset_entity.dart';
 import '../domain/media_synergy_target.dart';
 import '../domain/timeline_project_entity.dart';
-import '../domain/wav_pcm_codec.dart';
 
 /// Presentation ViewModel coordinating the Multimedia Vault catalog,
 /// synchronized multi-track timeline, universal import/export, and
@@ -268,7 +268,7 @@ class MediaVaultViewModel extends ChangeNotifier {
           asset.extensionName.toLowerCase() == 'wav') {
         wavBytes = asset.rawBytes;
       } else if (asset.pcmSamples != null && asset.pcmSamples!.isNotEmpty) {
-        const codec = WavPcmCodec();
+        const codec = CanonicalWavCodec();
         wavBytes = codec.encodeMono16Bit(
           asset.pcmSamples!,
           sampleRate: asset.sampleRate > 0 ? asset.sampleRate : 44100,
@@ -383,25 +383,25 @@ class MediaVaultViewModel extends ChangeNotifier {
   static Future<({Float64List samples, int sampleRate, Uint8List slicedWav})?>
   _decodeAndSliceWavInIsolate(Uint8List wavBytes, int fromMs) {
     return Isolate.run(() {
-      const codec = WavPcmCodec();
-      final decoded = codec.decode(wavBytes);
-      if (decoded == null || decoded.monoSamples.isEmpty) {
+      const codec = CanonicalWavCodec();
+      final decoded = codec.tryDecode(wavBytes);
+      if (decoded == null || decoded.samples.isEmpty) {
         return null;
       }
       final startSample = math.min(
-        decoded.monoSamples.length - 1,
+        decoded.samples.length - 1,
         ((fromMs / 1000.0) * decoded.sampleRate).round().clamp(
           0,
-          decoded.monoSamples.length - 1,
+          decoded.samples.length - 1,
         ),
       );
-      final sliced = Float64List.sublistView(decoded.monoSamples, startSample);
+      final sliced = Float64List.sublistView(decoded.samples, startSample);
       final slicedWav = codec.encodeMono16Bit(
         sliced,
         sampleRate: decoded.sampleRate,
       );
       return (
-        samples: decoded.monoSamples,
+        samples: decoded.samples,
         sampleRate: decoded.sampleRate,
         slicedWav: slicedWav,
       );
@@ -419,7 +419,7 @@ class MediaVaultViewModel extends ChangeNotifier {
         ((fromMs / 1000.0) * sampleRate).round().clamp(0, samples.length - 1),
       );
       final sliced = Float64List.sublistView(samples, startSample);
-      return const WavPcmCodec().encodeMono16Bit(
+      return const CanonicalWavCodec().encodeMono16Bit(
         sliced,
         sampleRate: sampleRate,
       );
@@ -536,7 +536,7 @@ class MediaVaultViewModel extends ChangeNotifier {
       if (decoded is! Map<String, dynamic>) return;
       final list = decoded['assets'];
       if (list is! List) return;
-      const codec = WavPcmCodec();
+      const codec = CanonicalWavCodec();
       final restored = <MediaAssetEntity>[];
       for (final item in list) {
         if (item is Map<String, dynamic>) {
@@ -544,12 +544,12 @@ class MediaVaultViewModel extends ChangeNotifier {
           if (entity.pcmSamples == null &&
               entity.rawBytes != null &&
               entity.extensionName.toLowerCase() == 'wav') {
-            final wav = codec.decode(entity.rawBytes!);
+            final wav = codec.tryDecode(entity.rawBytes!);
             if (wav != null) {
               entity = entity.copyWith(
-                pcmSamples: wav.monoSamples,
+                pcmSamples: wav.samples,
                 waveformPeaks: entity.waveformPeaks.isEmpty
-                    ? codec.extractPeaks(wav.monoSamples)
+                    ? codec.extractPeaks(wav.samples)
                     : entity.waveformPeaks,
               );
             }

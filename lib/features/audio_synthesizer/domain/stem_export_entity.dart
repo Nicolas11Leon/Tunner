@@ -1,8 +1,12 @@
 import 'dart:typed_data';
 
+import '../../../core/audio/domain/canonical_wav_codec.dart';
+
 /// Configuración paramétrica para la exportación de stems y secuencias MIDI.
 class StemExportConfig {
   final int sampleRate;
+  final WavSampleFormat sampleFormat;
+  final bool enableTpdfDither;
   final bool includeMasterMixdown;
   final bool includeIndividualStems;
   final bool includeMidiFile;
@@ -13,6 +17,8 @@ class StemExportConfig {
 
   const StemExportConfig({
     this.sampleRate = 44100,
+    this.sampleFormat = WavSampleFormat.pcm16,
+    this.enableTpdfDither = true,
     this.includeMasterMixdown = true,
     this.includeIndividualStems = true,
     this.includeMidiFile = true,
@@ -24,6 +30,8 @@ class StemExportConfig {
 
   StemExportConfig copyWith({
     int? sampleRate,
+    WavSampleFormat? sampleFormat,
+    bool? enableTpdfDither,
     bool? includeMasterMixdown,
     bool? includeIndividualStems,
     bool? includeMidiFile,
@@ -34,35 +42,46 @@ class StemExportConfig {
   }) {
     return StemExportConfig(
       sampleRate: sampleRate ?? this.sampleRate,
+      sampleFormat: sampleFormat ?? this.sampleFormat,
+      enableTpdfDither: enableTpdfDither ?? this.enableTpdfDither,
       includeMasterMixdown: includeMasterMixdown ?? this.includeMasterMixdown,
-      includeIndividualStems: includeIndividualStems ?? this.includeIndividualStems,
+      includeIndividualStems:
+          includeIndividualStems ?? this.includeIndividualStems,
       includeMidiFile: includeMidiFile ?? this.includeMidiFile,
       includeMelodyTrack: includeMelodyTrack ?? this.includeMelodyTrack,
-      includeMetronomeTrack: includeMetronomeTrack ?? this.includeMetronomeTrack,
-      includeAccompanimentTrack: includeAccompanimentTrack ?? this.includeAccompanimentTrack,
+      includeMetronomeTrack:
+          includeMetronomeTrack ?? this.includeMetronomeTrack,
+      includeAccompanimentTrack:
+          includeAccompanimentTrack ?? this.includeAccompanimentTrack,
       includeRecordedTake: includeRecordedTake ?? this.includeRecordedTake,
     );
   }
 
   Map<String, dynamic> toJson() => {
-        'sampleRate': sampleRate,
-        'includeMasterMixdown': includeMasterMixdown,
-        'includeIndividualStems': includeIndividualStems,
-        'includeMidiFile': includeMidiFile,
-        'includeMelodyTrack': includeMelodyTrack,
-        'includeMetronomeTrack': includeMetronomeTrack,
-        'includeAccompanimentTrack': includeAccompanimentTrack,
-        'includeRecordedTake': includeRecordedTake,
-      };
+    'sampleRate': sampleRate,
+    'sampleFormat': sampleFormat.name,
+    'enableTpdfDither': enableTpdfDither,
+    'includeMasterMixdown': includeMasterMixdown,
+    'includeIndividualStems': includeIndividualStems,
+    'includeMidiFile': includeMidiFile,
+    'includeMelodyTrack': includeMelodyTrack,
+    'includeMetronomeTrack': includeMetronomeTrack,
+    'includeAccompanimentTrack': includeAccompanimentTrack,
+    'includeRecordedTake': includeRecordedTake,
+  };
 
-  factory StemExportConfig.fromJson(Map<String, dynamic> json) => StemExportConfig(
+  factory StemExportConfig.fromJson(Map<String, dynamic> json) =>
+      StemExportConfig(
         sampleRate: (json['sampleRate'] as num?)?.toInt() ?? 44100,
+        sampleFormat: WavSampleFormat.parse(json['sampleFormat'] as String?),
+        enableTpdfDither: json['enableTpdfDither'] as bool? ?? true,
         includeMasterMixdown: json['includeMasterMixdown'] as bool? ?? true,
         includeIndividualStems: json['includeIndividualStems'] as bool? ?? true,
         includeMidiFile: json['includeMidiFile'] as bool? ?? true,
         includeMelodyTrack: json['includeMelodyTrack'] as bool? ?? true,
         includeMetronomeTrack: json['includeMetronomeTrack'] as bool? ?? true,
-        includeAccompanimentTrack: json['includeAccompanimentTrack'] as bool? ?? true,
+        includeAccompanimentTrack:
+            json['includeAccompanimentTrack'] as bool? ?? true,
         includeRecordedTake: json['includeRecordedTake'] as bool? ?? false,
       );
 }
@@ -100,12 +119,12 @@ class ExportedStemFile {
 
   /// Serializa metadatos del archivo exportado (sin bytes binarios).
   Map<String, dynamic> toJson() => {
-        'fileName': fileName,
-        'mimeType': mimeType,
-        'sizeBytes': sizeBytes,
-        'durationMs': duration.inMilliseconds,
-        'description': description,
-      };
+    'fileName': fileName,
+    'mimeType': mimeType,
+    'sizeBytes': sizeBytes,
+    'durationMs': duration.inMilliseconds,
+    'description': description,
+  };
 }
 
 /// Paquete consolidado resultante de una exportación de stems y síntesis de audio/MIDI.
@@ -113,10 +132,7 @@ class ExportBundleResult {
   final List<ExportedStemFile> files;
   final DateTime createdAt;
 
-  const ExportBundleResult({
-    required this.files,
-    required this.createdAt,
-  });
+  const ExportBundleResult({required this.files, required this.createdAt});
 
   int get totalBytes => files.fold(0, (acc, f) => acc + f.sizeBytes);
 
