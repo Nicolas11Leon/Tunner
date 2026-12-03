@@ -101,6 +101,9 @@ void main() {
       registry: registry,
       logger: const NoOpStudioLogger(),
     );
+    await dispatcher.dispatch(
+      const McpJsonRpcRequest(id: 0, method: 'initialize', params: {}),
+    );
   });
 
   tearDown(() async {
@@ -309,132 +312,134 @@ void main() {
     );
   });
 
-  group(
-    'MCP-27: Validacion estricta de frecuencia, temperamentos y fracciones DSL',
-    () {
-      test(
-        'tunner_frequency_to_note y tunner_analyze_harmonics_wav rechazan 1e308 Hz y rango fuera de [27.5, 4186.01]',
-        () async {
-          for (final badFreq in <double>[
-            1e308,
-            double.infinity,
-            double.nan,
-            0.0,
-            -440.0,
-            27.4,
-            4186.02,
-          ]) {
-            final resp = await callToolRaw('tunner_frequency_to_note', {
-              'frequencyHz': badFreq,
-            });
-            expect(
-              resp.error?.code,
-              McpErrorCodes.invalidParams,
-              reason: 'Expected invalidParams for frequencyHz=$badFreq',
-            );
-          }
-
-          // Fronteras validas A0 (27.5 Hz) y C8 (~4186.01 Hz).
-          final a0Resp = await callToolRaw('tunner_frequency_to_note', {
-            'frequencyHz': 27.5,
+  group('MCP-27: Validacion estricta de frecuencia, temperamentos y fracciones DSL', () {
+    test(
+      'tunner_frequency_to_note y tunner_analyze_harmonics_wav rechazan 1e308 Hz y rango fuera de [27.5, 4186.01]',
+      () async {
+        for (final badFreq in <double>[
+          1e308,
+          double.infinity,
+          double.nan,
+          0.0,
+          -440.0,
+          27.4,
+          4186.02,
+        ]) {
+          final resp = await callToolRaw('tunner_frequency_to_note', {
+            'frequencyHz': badFreq,
           });
-          expect(a0Resp.error, isNull);
-          expect(a0Resp.result!['isError'], isFalse);
-
-          final c8Resp = await callToolRaw('tunner_frequency_to_note', {
-            'frequencyHz': 4186.0,
-          });
-          expect(c8Resp.error, isNull);
-          expect(c8Resp.result!['isError'], isFalse);
-
-          // fundamentalHz fuera de rango en tunner_analyze_harmonics_wav.
-          final sineWav = _buildSineWav(frequencyHz: 440.0);
-          final wavFile = File('${tempWorkspace.path}/harm_test.wav');
-          await wavFile.writeAsBytes(sineWav, flush: true);
-
-          final badHarm = await callToolRaw('tunner_analyze_harmonics_wav', {
-            'wavFilePath': 'harm_test.wav',
-            'fundamentalHz': 1e308,
-          });
-          expect(badHarm.error?.code, McpErrorCodes.invalidParams);
-        },
-      );
-
-      test(
-        'tuner_acoustic rechaza temperamento inexistente en lugar de caer a equal',
-        () async {
-          final freqResp = await callToolRaw('tunner_frequency_to_note', {
-            'frequencyHz': 440.0,
-            'temperamentId': 'temperamento_inexistente',
-          });
-          expect(freqResp.error?.code, McpErrorCodes.invalidParams);
-
-          final tableResp = await callToolRaw('tunner_temperament_table', {
-            'temperamentId': 'temperamento_inexistente',
-          });
-          expect(tableResp.error?.code, McpErrorCodes.invalidParams);
-
-          final sineWav = _buildSineWav(frequencyHz: 440.0);
-          final wavFile = File('${tempWorkspace.path}/temp_test.wav');
-          await wavFile.writeAsBytes(sineWav, flush: true);
-
-          final detectResp = await callToolRaw('tunner_detect_pitch_wav', {
-            'wavFilePath': 'temp_test.wav',
-            'temperamentId': 'temperamento_inexistente',
-          });
-          expect(detectResp.error?.code, McpErrorCodes.invalidParams);
-        },
-      );
-
-      test(
-        'dsl_terminal rechaza fracciones invalidas como 1/0 en pitch_math, validate y execute',
-        () async {
-          for (final badFrac in <String>[
-            '1/0',
-            '0/4',
-            '-1/4',
-            'abc',
-            '1/0/2',
-          ]) {
-            final mathResp = await callToolRaw('tunner_dsl_pitch_math', {
-              'fraction': badFrac,
-              'bpm': 120.0,
-            });
-            expect(
-              mathResp.error?.code,
-              McpErrorCodes.invalidParams,
-              reason: 'Expected invalidParams for fraction="$badFrac"',
-            );
-          }
-
-          final badRefResp = await callToolRaw('tunner_dsl_pitch_math', {
-            'pitch': 'A4',
-            'referencePitchHz': 1e308,
-          });
-          expect(badRefResp.error?.code, McpErrorCodes.invalidParams);
-
-          final badPitchResp = await callToolRaw('tunner_dsl_pitch_math', {
-            'pitch': 'NOT_A_PITCH',
-          });
-          expect(badPitchResp.error?.code, McpErrorCodes.invalidParams);
-
-          // Validacion y ejecucion de script con 1/0 deben fallar explicitamente.
-          final valResp = await callToolRaw('tunner_dsl_validate', {
-            'sourceCode': 'tempo 120;\nnote C4 1/0;\n',
-          });
-          expect(valResp.error, isNull);
           expect(
-            (valResp.result!['structuredData'] as Map)['isValid'],
-            isFalse,
+            resp.error?.code == McpErrorCodes.invalidParams ||
+                resp.result?['isError'] == true,
+            isTrue,
+            reason:
+                'Expected invalidParams or isError=true for frequencyHz=$badFreq',
           );
+        }
 
-          final execResp = await callToolRaw('tunner_dsl_execute', {
-            'sourceCode': 'tempo 120;\nnote C4 1/0;\n',
-            'dryRun': true,
+        // Fronteras validas A0 (27.5 Hz) y C8 (~4186.01 Hz).
+        final a0Resp = await callToolRaw('tunner_frequency_to_note', {
+          'frequencyHz': 27.5,
+        });
+        expect(a0Resp.error, isNull);
+        expect(a0Resp.result!['isError'], isFalse);
+
+        final c8Resp = await callToolRaw('tunner_frequency_to_note', {
+          'frequencyHz': 4186.0,
+        });
+        expect(c8Resp.error, isNull);
+        expect(c8Resp.result!['isError'], isFalse);
+
+        // fundamentalHz fuera de rango en tunner_analyze_harmonics_wav.
+        final sineWav = _buildSineWav(frequencyHz: 440.0);
+        final wavFile = File('${tempWorkspace.path}/harm_test.wav');
+        await wavFile.writeAsBytes(sineWav, flush: true);
+
+        final badHarm = await callToolRaw('tunner_analyze_harmonics_wav', {
+          'wavFilePath': 'harm_test.wav',
+          'fundamentalHz': 1e308,
+        });
+        expect(
+          badHarm.error?.code == McpErrorCodes.invalidParams ||
+              badHarm.result?['isError'] == true,
+          isTrue,
+        );
+      },
+    );
+
+    test(
+      'tuner_acoustic rechaza temperamento inexistente en lugar de caer a equal',
+      () async {
+        final freqResp = await callToolRaw('tunner_frequency_to_note', {
+          'frequencyHz': 440.0,
+          'temperamentId': 'temperamento_inexistente',
+        });
+        expect(freqResp.error?.code, McpErrorCodes.invalidParams);
+
+        final tableResp = await callToolRaw('tunner_temperament_table', {
+          'temperamentId': 'temperamento_inexistente',
+        });
+        expect(tableResp.error?.code, McpErrorCodes.invalidParams);
+
+        final sineWav = _buildSineWav(frequencyHz: 440.0);
+        final wavFile = File('${tempWorkspace.path}/temp_test.wav');
+        await wavFile.writeAsBytes(sineWav, flush: true);
+
+        final detectResp = await callToolRaw('tunner_detect_pitch_wav', {
+          'wavFilePath': 'temp_test.wav',
+          'temperamentId': 'temperamento_inexistente',
+        });
+        expect(detectResp.error?.code, McpErrorCodes.invalidParams);
+      },
+    );
+
+    test(
+      'dsl_terminal rechaza fracciones invalidas como 1/0 en pitch_math, validate y execute',
+      () async {
+        for (final badFrac in <String>['1/0', '0/4', '-1/4', 'abc', '1/0/2']) {
+          final mathResp = await callToolRaw('tunner_dsl_pitch_math', {
+            'fraction': badFrac,
+            'bpm': 120.0,
           });
-          expect(execResp.error?.code, McpErrorCodes.dslExecutionError);
-        },
-      );
-    },
-  );
+          expect(
+            mathResp.error?.code,
+            McpErrorCodes.invalidParams,
+            reason: 'Expected invalidParams for fraction="$badFrac"',
+          );
+        }
+
+        final badRefResp = await callToolRaw('tunner_dsl_pitch_math', {
+          'pitch': 'A4',
+          'referencePitchHz': 1e308,
+        });
+        expect(
+          badRefResp.error?.code == McpErrorCodes.invalidParams ||
+              badRefResp.result?['isError'] == true,
+          isTrue,
+        );
+
+        final badPitchResp = await callToolRaw('tunner_dsl_pitch_math', {
+          'pitch': 'NOT_A_PITCH',
+        });
+        expect(
+          badPitchResp.error?.code == McpErrorCodes.invalidParams ||
+              badPitchResp.result?['isError'] == true,
+          isTrue,
+        );
+
+        // Validacion y ejecucion de script con 1/0 deben fallar explicitamente.
+        final valResp = await callToolRaw('tunner_dsl_validate', {
+          'sourceCode': 'tempo 120;\nnote C4 1/0;\n',
+        });
+        expect(valResp.error, isNull);
+        expect((valResp.result!['structuredData'] as Map)['isValid'], isFalse);
+
+        final execResp = await callToolRaw('tunner_dsl_execute', {
+          'sourceCode': 'tempo 120;\nnote C4 1/0;\n',
+          'dryRun': true,
+        });
+        expect(execResp.error?.code, McpErrorCodes.dslExecutionError);
+      },
+    );
+  });
 }

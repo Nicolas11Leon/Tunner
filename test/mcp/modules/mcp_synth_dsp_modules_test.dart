@@ -65,6 +65,9 @@ void main() {
     registry.registerModule(TunerAcousticMcpModule(facade));
     registry.registerModule(AutotuneMetronomeMcpModule(facade));
     dispatcher = McpDispatcher(registry: registry);
+    await dispatcher.dispatch(
+      const McpJsonRpcRequest(id: 0, method: 'initialize', params: {}),
+    );
   });
 
   tearDown(() async {

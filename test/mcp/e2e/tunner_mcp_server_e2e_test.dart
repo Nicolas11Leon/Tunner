@@ -161,6 +161,9 @@ void main() {
           headlessOnly: true,
         );
         final dispatcher = McpDispatcher(registry: registry, logger: logger);
+        await dispatcher.dispatch(
+          const McpJsonRpcRequest(id: 0, method: 'initialize', params: {}),
+        );
 
         // 1) Create 3/4 Grand Staff piano score (2 staves, 2 measures)
         final createData = await _callToolJson(
@@ -383,6 +386,9 @@ void main() {
           ipcPort: port,
         );
         final dispatcher = McpDispatcher(registry: registry, logger: logger);
+        await dispatcher.dispatch(
+          const McpJsonRpcRequest(id: 0, method: 'initialize', params: {}),
+        );
         await _callToolJson(
           dispatcher,
           id: 30,

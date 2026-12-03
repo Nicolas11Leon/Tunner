@@ -6,9 +6,14 @@ import 'mcp_primitives.dart';
 import 'mcp_registry.dart';
 
 /// JSON-RPC 2.0 request dispatcher compliant with the Model Context Protocol
-/// specification (`2024-11-05`).
+/// specification (`2025-03-26` / `2025-06-18`).
 class McpDispatcher {
-  static const String protocolVersion = '2024-11-05';
+  static const List<String> supportedProtocolVersions = [
+    '2025-06-18',
+    '2025-03-26',
+    '2024-11-05',
+  ];
+  static const String protocolVersion = '2025-03-26';
   static const String defaultServerName = 'tunner-mcp-server';
   static const String defaultServerVersion = '1.0.0';
 
@@ -20,6 +25,7 @@ class McpDispatcher {
   final void Function(McpJsonRpcRequest notification)? onNotification;
 
   bool _initialized = false;
+  String _negotiatedVersion = protocolVersion;
   Map<String, dynamic>? _clientInfo;
   final Map<Object, CancelToken> _activeTokens = {};
 
@@ -37,18 +43,37 @@ class McpDispatcher {
   /// Whether the MCP `initialize` handshake has completed.
   bool get isInitialized => _initialized;
 
+  /// Negotiated MCP protocol version.
+  String get negotiatedVersion => _negotiatedVersion;
+
   /// Optional client identity reported during `initialize`.
   Map<String, dynamic>? get clientInfo => _clientInfo;
 
-  /// Synchronous fast-path for protocol handshakes, cancellations, and `ping`
-  /// so pipelined frames in a single stdin chunk preserve deterministic order
-  /// while async tool/resource calls execute concurrently.
-  ///
-  /// Returns `(handled: true, response: ...)` when handled synchronously, or
-  /// `(handled: false, response: null)` when async `_dispatchAsync` is needed.
+  /// Synchronous fast-path for protocol handshakes, cancellations, and `ping`.
   ({bool handled, McpJsonRpcResponse? response}) tryDispatchSync(
     McpJsonRpcRequest request,
   ) {
+    // Lifecycle enforcement: Reject ordinary requests/notifications before initialize
+    if (!_initialized &&
+        request.method != 'initialize' &&
+        request.method != 'notifications/initialized' &&
+        request.method != 'ping') {
+      if (request.isNotification) {
+        return (handled: true, response: null);
+      }
+      return (
+        handled: true,
+        response: McpJsonRpcResponse.failure(
+          id: request.id,
+          error: const McpJsonRpcError(
+            code: McpErrorCodes.invalidRequest,
+            message:
+                'Server not initialized. Must call "initialize" prior to other requests.',
+          ),
+        ),
+      );
+    }
+
     switch (request.method) {
       case 'initialize':
         final result = _handleInitialize(request.params);
@@ -139,12 +164,12 @@ class McpDispatcher {
         id: request.id,
         error: McpJsonRpcError(
           code: McpErrorCodes.internalError,
-          message: 'Internal server error: $e',
+          message: 'Internal error: $e',
         ),
       );
     } finally {
       if (request.id != null) {
-        _activeTokens.remove(request.id!);
+        _activeTokens.remove(request.id);
       }
     }
   }
@@ -156,12 +181,6 @@ class McpDispatcher {
     switch (request.method) {
       case 'initialize':
         return _handleInitialize(request.params);
-      case 'notifications/initialized':
-        _initialized = true;
-        return null;
-      case 'notifications/cancelled':
-        _handleCancelled(request.params);
-        return null;
       case 'ping':
         return const {};
       case 'resources/list':
@@ -200,13 +219,23 @@ class McpDispatcher {
 
   Map<String, dynamic> _handleInitialize(Map<String, dynamic>? params) {
     _initialized = true;
+    final clientVersion = params?['protocolVersion'];
+    if (clientVersion is String && clientVersion.trim().isNotEmpty) {
+      if (supportedProtocolVersions.contains(clientVersion.trim())) {
+        _negotiatedVersion = clientVersion.trim();
+      } else {
+        // Fallback to highest common or server default
+        _negotiatedVersion = protocolVersion;
+      }
+    }
+
     final rawClientInfo = params?['clientInfo'];
     if (rawClientInfo is Map<String, dynamic>) {
       _clientInfo = Map<String, dynamic>.unmodifiable(rawClientInfo);
     }
 
     return {
-      'protocolVersion': protocolVersion,
+      'protocolVersion': _negotiatedVersion,
       'capabilities': {
         'resources': {'subscribe': false, 'listChanged': false},
         'tools': {'listChanged': false},

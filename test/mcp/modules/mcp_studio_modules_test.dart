@@ -135,7 +135,7 @@ void main() {
   late McpRegistry registry;
   late McpDispatcher dispatcher;
 
-  setUp(() {
+  setUp(() async {
     tempWorkspace = Directory.systemTemp.createTempSync('tunner_mcp_studio_');
     facade = TunnerHeadlessFacade.create(workspaceDirectory: tempWorkspace);
     registry = McpRegistry();
@@ -143,6 +143,9 @@ void main() {
     registry.registerModule(ModularRackMcpModule(facade));
     registry.registerModule(VaultRecorderMcpModule(facade));
     dispatcher = McpDispatcher(registry: registry);
+    await dispatcher.dispatch(
+      const McpJsonRpcRequest(id: 0, method: 'initialize', params: {}),
+    );
   });
 
   tearDown(() {

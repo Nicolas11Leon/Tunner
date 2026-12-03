@@ -43,6 +43,9 @@ void main() {
     final registry = McpRegistry()
       ..registerModule(SynthDroneMcpModule(facade, soundFontService: service));
     dispatcher = McpDispatcher(registry: registry);
+    await dispatcher.dispatch(
+      const McpJsonRpcRequest(id: 0, method: 'initialize', params: {}),
+    );
   });
 
   tearDown(() async {

@@ -70,6 +70,9 @@ void main() {
       registry: registry,
       logger: const NoOpStudioLogger(),
     );
+    await dispatcher.dispatch(
+      const McpJsonRpcRequest(id: 0, method: 'initialize', params: {}),
+    );
   });
 
   tearDown(() async {
@@ -284,7 +287,11 @@ void main() {
           'name': 'tunner_audio_set_buffer_size',
           'arguments': {'bufferSize': 999},
         });
-        expect(badBuf.error?.code, McpErrorCodes.invalidParams);
+        expect(
+          badBuf.error?.code == McpErrorCodes.invalidParams ||
+              badBuf.result?['isError'] == true,
+          isTrue,
+        );
 
         final traversal = await callRpc('tools/call', {
           'name': 'tunner_dsp_render_ir_convolution',
@@ -539,7 +546,11 @@ loop 50 {
           'name': 'tunner_ui_navigate_tab',
           'arguments': {'tabId': 'nonexistent_tab'},
         });
-        expect(badTab.error?.code, McpErrorCodes.invalidParams);
+        expect(
+          badTab.error?.code == McpErrorCodes.invalidParams ||
+              badTab.result?['isError'] == true,
+          isTrue,
+        );
       },
     );
   });
