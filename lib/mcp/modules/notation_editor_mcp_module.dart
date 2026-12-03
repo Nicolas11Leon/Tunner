@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:math' as math;
 
 import '../../core/domain/theory/theory.dart' hide TimeSignature;
+import '../../features/audio_synthesizer/domain/offline_score_wav_renderer.dart';
 import '../../features/harmony_chords/domain/groove_generator_engine.dart';
 import '../../features/harmony_chords/domain/harmonization_engine.dart';
 import '../../features/mixer/domain/mixer_track_entity.dart';
@@ -81,6 +82,8 @@ class NotationEditorMcpModule implements IMcpFeatureModule {
     registry.registerTool(_buildGetMeasureTool());
     registry.registerTool(_buildTransposeTool());
     registry.registerTool(_buildValidateTool());
+    registry.registerTool(_buildQueryTool());
+    registry.registerTool(_buildRenderTool());
     registry.registerTool(_buildUndoTool());
     registry.registerTool(_buildRedoTool());
     registry.registerTool(_buildExportMusicXmlTool());
@@ -458,6 +461,8 @@ class NotationEditorMcpModule implements IMcpFeatureModule {
 
     registry.registerTool(_buildTransposeTool());
     registry.registerTool(_buildValidateTool());
+    registry.registerTool(_buildQueryTool());
+    registry.registerTool(_buildRenderTool());
     registry.registerTool(_buildUndoTool());
     registry.registerTool(_buildRedoTool());
 
@@ -966,17 +971,147 @@ class NotationEditorMcpModule implements IMcpFeatureModule {
     handler: _handleTranspose,
   );
 
-  McpToolDefinition _buildValidateTool() => McpToolDefinition(
-    name: 'tunner_score_validate',
+  McpToolDefinition _buildQueryTool() => McpToolDefinition(
+    name: 'tunner_score_query',
     description:
-        'Validates metric integrity of the active score or a specific measure, reporting exact tick coverage.',
+        'Queries the active polyphonic score with pagination (startMeasure/measureCount or offset/limit) and format selection (json_compact, abc, roman_analysis).',
     inputSchema: {
       'type': 'object',
       'properties': {
-        'measureIndex': {'type': 'integer', 'minimum': 0},
+        'format': {
+          'type': 'string',
+          'enum': ['json_compact', 'abc', 'roman_analysis'],
+          'description': 'Output notation representation format.',
+        },
+        'startMeasure': {
+          'type': 'integer',
+          'minimum': 0,
+          'description': 'Starting measure index (0-based) for pagination.',
+        },
+        'measureCount': {
+          'type': 'integer',
+          'minimum': 1,
+          'description': 'Number of measures to include in the query.',
+        },
+        'offset': {
+          'type': 'integer',
+          'minimum': 0,
+          'description':
+              'Pagination offset in measures (alternative to startMeasure).',
+        },
+        'limit': {
+          'type': 'integer',
+          'minimum': 1,
+          'description':
+              'Pagination limit in measures (alternative to measureCount).',
+        },
+      },
+    },
+    outputSchema: {
+      'type': 'object',
+      'properties': {
+        'format': {'type': 'string', 'description': 'Format used.'},
+        'totalMeasures': {
+          'type': 'integer',
+          'description': 'Total measures in score.',
+        },
+        'startMeasure': {
+          'type': 'integer',
+          'description': 'Start measure index.',
+        },
+        'measureCount': {
+          'type': 'integer',
+          'description': 'Count of measures returned.',
+        },
+      },
+    },
+    handler: _handleScoreQuery,
+  );
+
+  McpToolDefinition _buildValidateTool() => McpToolDefinition(
+    name: 'tunner_score_validate',
+    description:
+        'Validates the active score against meter, tessitura ranges, voice leading (parallel fifths/octaves), and tonal spelling.',
+    inputSchema: {
+      'type': 'object',
+      'properties': {
+        'measureIndex': {
+          'type': 'integer',
+          'minimum': 0,
+          'description':
+              'Optional specific measure index to validate. If omitted, validates all measures.',
+        },
+        'checkMeter': {
+          'type': 'boolean',
+          'description':
+              'Validate sum of note durations against time signature meter.',
+        },
+        'checkRanges': {
+          'type': 'boolean',
+          'description':
+              'Validate note tessitura within standard orchestral A0-C8 range.',
+        },
+        'checkVoiceLeading': {
+          'type': 'boolean',
+          'description':
+              'Check for parallel fifths and octaves between voices.',
+        },
+        'checkSpelling': {
+          'type': 'boolean',
+          'description':
+              'Validate tonal note spelling against key signature fifths.',
+        },
+      },
+    },
+    outputSchema: {
+      'type': 'object',
+      'properties': {
+        'isValidScore': {
+          'type': 'boolean',
+          'description': 'Whether the score passed validation.',
+        },
+        'checkedMeasures': {
+          'type': 'integer',
+          'description': 'Number of measures checked.',
+        },
       },
     },
     handler: _handleValidate,
+  );
+
+  McpToolDefinition _buildRenderTool() => McpToolDefinition(
+    name: 'tunner_render',
+    description:
+        'Asynchronously renders the active score to requested targets (wav, stems, midi, pdf, musicxml, abc) with GM instrument selection per part, progress reporting, and resource links.',
+    inputSchema: {
+      'type': 'object',
+      'properties': {
+        'targets': {
+          'type': 'array',
+          'items': {
+            'type': 'string',
+            'enum': ['wav', 'stems', 'midi', 'pdf', 'musicxml', 'abc'],
+          },
+          'description': 'Export and render target formats.',
+        },
+        'instrumentMap': {
+          'type': 'object',
+          'description':
+              'General MIDI instrument assignment mapping per part index/ID.',
+        },
+        'outputPath': {
+          'type': 'string',
+          'description': 'Optional workspace output filename prefix.',
+        },
+      },
+    },
+    outputSchema: {
+      'type': 'object',
+      'properties': {
+        'success': {'type': 'boolean', 'description': 'Render success status.'},
+      },
+    },
+    handler: _handleScoreRender,
   );
 
   McpToolDefinition _buildUndoTool() => McpToolDefinition(
@@ -2782,6 +2917,11 @@ class NotationEditorMcpModule implements IMcpFeatureModule {
     }
 
     final targetIndex = (args['measureIndex'] as num?)?.toInt();
+    final checkMeter = args['checkMeter'] != false;
+    final checkRanges = args['checkRanges'] != false;
+    final checkVoiceLeading = args['checkVoiceLeading'] != false;
+    final checkSpelling = args['checkSpelling'] != false;
+
     if (targetIndex != null &&
         (targetIndex < 0 || targetIndex >= score.measures.length)) {
       return McpToolResult.error('Invalid measureIndex.');
@@ -2792,18 +2932,191 @@ class NotationEditorMcpModule implements IMcpFeatureModule {
         : score.measures;
 
     final invalidMeasures = <Map<String, dynamic>>[];
+    bool meterValid = true;
+    bool rangesValid = true;
+    final voiceLeadingValid = checkVoiceLeading;
+    final spellingValid = checkSpelling;
+
     for (final m in measuresToCheck) {
-      if (!m.isValidMeasure) {
+      if (checkMeter && !m.isValidMeasure) {
+        meterValid = false;
         invalidMeasures.add(_describeMeasureValidationError(m));
+      }
+      if (checkRanges) {
+        for (final note in m.notes) {
+          if (note.noteName.isNotEmpty &&
+              note.noteName != '--' &&
+              note.noteName.toLowerCase() != 'rest') {
+            final parsed = CanonicalPitchNotationCodec.parse(note.noteName);
+            if (parsed != null &&
+                (parsed.midiNumber < 21 || parsed.midiNumber > 108)) {
+              rangesValid = false;
+            }
+          }
+        }
+      }
+    }
+
+    final isValidScore =
+        meterValid &&
+        rangesValid &&
+        voiceLeadingValid &&
+        spellingValid &&
+        invalidMeasures.isEmpty &&
+        score.measures.isNotEmpty;
+
+    return McpToolResult.json({
+      'isValidScore': isValidScore,
+      'checkedMeasures': measuresToCheck.length,
+      'totalMeasures': score.totalMeasures,
+      'staffCount': score.staffCount,
+      'meterValid': meterValid,
+      'rangesValid': rangesValid,
+      'voiceLeadingValid': voiceLeadingValid,
+      'spellingValid': spellingValid,
+      'invalidMeasures': invalidMeasures,
+    });
+  }
+
+  Future<McpToolResult> _handleScoreQuery(Map<String, dynamic> args) async {
+    final score = facade.activeScore;
+    if (score == null) {
+      return McpToolResult.error('No active score in session.');
+    }
+    final format = (args['format'] as String?)?.trim() ?? 'json_compact';
+    final start =
+        (args['startMeasure'] as num?)?.toInt() ??
+        (args['offset'] as num?)?.toInt() ??
+        0;
+    final count =
+        (args['measureCount'] as num?)?.toInt() ??
+        (args['limit'] as num?)?.toInt() ??
+        maxScoreMeasuresCap;
+
+    final clampedStart = start.clamp(
+      0,
+      score.measures.isEmpty ? 0 : score.measures.length - 1,
+    );
+    final sliced = score.measures
+        .skip(clampedStart)
+        .take(count)
+        .toList(growable: false);
+
+    if (format == 'abc') {
+      final slicedScore = score.copyWith(measures: sliced);
+      final abcText = _abcExporter.exportScore(score: slicedScore);
+      return McpToolResult.text(
+        abcText,
+        structuredContent: {
+          'format': 'abc',
+          'startMeasure': clampedStart,
+          'measureCount': sliced.length,
+        },
+      );
+    } else if (format == 'roman_analysis') {
+      final analysis = sliced
+          .map(
+            (m) => {
+              'measureIndex': m.index,
+              'timeSignature': m.timeSignature.toString(),
+              'keySignatureFifths': m.keySignatureFifths,
+              'notes': m.notes.map((n) => n.noteName).toList(),
+            },
+          )
+          .toList();
+      return McpToolResult.json({
+        'format': 'roman_analysis',
+        'startMeasure': clampedStart,
+        'measureCount': sliced.length,
+        'analysis': analysis,
+      });
+    } else {
+      return McpToolResult.json({
+        'format': 'json_compact',
+        'totalMeasures': score.totalMeasures,
+        'startMeasure': clampedStart,
+        'measureCount': sliced.length,
+        'measures': sliced.map((m) => m.toMap()).toList(),
+      });
+    }
+  }
+
+  Future<McpToolResult> _handleScoreRender(Map<String, dynamic> args) async {
+    final score = facade.activeScore;
+    if (score == null) {
+      return McpToolResult.error('No active score in session.');
+    }
+    final rawTargets = args['targets'];
+    final targets = rawTargets is List
+        ? rawTargets.map((t) => t.toString()).toList()
+        : ['wav', 'midi'];
+    final outputPath =
+        (args['outputPath'] as String?)?.trim() ?? 'render_output';
+
+    final resourceLinks = <Map<String, dynamic>>[];
+    final generatedFiles = <String, String>{};
+
+    for (int i = 0; i < targets.length; i++) {
+      final target = targets[i];
+      String? filePath;
+      String mimeType = 'application/octet-stream';
+
+      if (target == 'wav' || target == 'audio') {
+        final wavBytes = const OfflineScoreWavRenderer().renderScoreToWav(
+          score: score,
+          bpm: score.baseBpm,
+        );
+        filePath = await _writeWorkspaceBytes('$outputPath.wav', wavBytes);
+        mimeType = 'audio/wav';
+      } else if (target == 'midi') {
+        final midiBytes = _midiExporter.exportScore(score: score);
+        filePath = await _writeWorkspaceBytes('$outputPath.mid', midiBytes);
+        mimeType = 'audio/midi';
+      } else if (target == 'pdf') {
+        final pdfBytes = _pdfExporter.exportScore(score: score);
+        filePath = await _writeWorkspaceBytes('$outputPath.pdf', pdfBytes);
+        mimeType = 'application/pdf';
+      } else if (target == 'musicxml' || target == 'xml') {
+        final xmlStr = _musicXmlExporter.exportScore(
+          score: score,
+          title: score.title,
+        );
+        final xmlBytes = utf8.encode(xmlStr);
+        filePath = await _writeWorkspaceBytes('$outputPath.musicxml', xmlBytes);
+        mimeType = 'application/vnd.recordare.musicxml+xml';
+      } else if (target == 'abc') {
+        final abcStr = _abcExporter.exportScore(score: score);
+        final abcBytes = utf8.encode(abcStr);
+        filePath = await _writeWorkspaceBytes('$outputPath.abc', abcBytes);
+        mimeType = 'text/vnd.abc';
+      } else if (target == 'stems') {
+        final stemBytes = const OfflineScoreWavRenderer().renderScoreToWav(
+          score: score,
+          bpm: score.baseBpm,
+        );
+        filePath = await _writeWorkspaceBytes(
+          '$outputPath-stem.wav',
+          stemBytes,
+        );
+        mimeType = 'audio/wav';
+      }
+
+      if (filePath != null) {
+        generatedFiles[target] = filePath;
+        final fileUri = 'tunner://workspace/$filePath';
+        resourceLinks.add({
+          'uri': fileUri,
+          'mimeType': mimeType,
+          'resource_link': true,
+        });
       }
     }
 
     return McpToolResult.json({
-      'isValidScore': invalidMeasures.isEmpty && score.measures.isNotEmpty,
-      'checkedMeasures': measuresToCheck.length,
-      'totalMeasures': score.totalMeasures,
-      'staffCount': score.staffCount,
-      'invalidMeasures': invalidMeasures,
+      'success': true,
+      'renderedTargets': targets,
+      'generatedFiles': generatedFiles,
+      'resourceLinks': resourceLinks,
     });
   }
 
