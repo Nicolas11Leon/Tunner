@@ -2,12 +2,20 @@ import 'dart:convert';
 import 'dart:math' as math;
 import 'dart:typed_data';
 import 'package:archive/archive.dart';
+import '../../../core/domain/theory/theory.dart' as theory;
 import '../../mixer/domain/mixer_track_entity.dart';
 import '../../sheet_music/domain/score_tree.dart';
 import '../../song_library/domain/song_package_entity.dart';
 import '../domain/i_score_parser_service.dart';
 import '../domain/parsed_score_result_entity.dart';
 import '../domain/vector_omr_engine.dart';
+
+class _PdfToken {
+  final String value;
+  final bool isStringLiteral;
+
+  const _PdfToken(this.value, {this.isStringLiteral = false});
+}
 
 class _PdfPoint {
   final double x;
@@ -317,21 +325,35 @@ class PdfScoreParser implements IScoreParserService {
     int nextMeasureIdx = 0;
     int detectedBpm = 120;
     bool anyPrimitives = false;
+    TimeSignature? carriedTimeSignature;
 
     for (final streamText in drawingStreams) {
       final pageLines = <OmrLine>[];
       final pageRects = <OmrRect>[];
-      _parseGraphicOperators(streamText, pageLines, pageRects);
+      final pageTexts = <OmrTextElement>[];
+      final pageGlyphs = <OmrGlyphPrimitive>[];
+      _parseGraphicOperators(
+        streamText,
+        pageLines,
+        pageRects,
+        texts: pageTexts,
+        glyphs: pageGlyphs,
+      );
       if (pageLines.isEmpty && pageRects.isEmpty) continue;
       anyPrimitives = true;
 
       try {
-        final pageScore = _omrEngine.processGeometricElements(
+        final analysis = _omrEngine.analyzeGeometricElements(
           lines: pageLines,
           rects: pageRects,
+          texts: pageTexts,
+          glyphs: pageGlyphs,
           title: title,
+          fallbackTimeSignature: carriedTimeSignature,
         );
+        final pageScore = analysis.score;
         detectedBpm = pageScore.baseBpm;
+        carriedTimeSignature = analysis.detectedTimeSignature;
         for (final m in pageScore.measures) {
           allMeasures.add(m.copyWith(index: nextMeasureIdx++));
         }
@@ -353,9 +375,25 @@ class PdfScoreParser implements IScoreParserService {
     }
 
     // 3. Consolidar partitura multipágina real
+    final keyChanges = <theory.KeyChange>[];
+    int runningTick = 0;
+    for (final m in allMeasures) {
+      if (keyChanges.isEmpty ||
+          keyChanges.last.fifths != m.keySignatureFifths) {
+        keyChanges.add(
+          theory.KeyChange(tick: runningTick, fifths: m.keySignatureFifths),
+        );
+      }
+      runningTick += m.timeSignature.totalTicks960;
+    }
+
     final score = HierarchicalScore(
       title: title,
       baseBpm: detectedBpm,
+      keyMap: theory.KeyMap.fromChanges(
+        keyChanges,
+        defaultFifths: allMeasures.first.keySignatureFifths,
+      ),
       measures: allMeasures,
     );
 
@@ -546,10 +584,10 @@ class PdfScoreParser implements IScoreParserService {
     return -1;
   }
 
-  /// Tokeniza un flujo de contenido PDF ignorando comentarios, literales de cadena `(...)`
-  /// y bloques de diccionario/hexadecimal para evitar falsos operadores gráficos.
-  List<String> _tokenizePdfStream(String streamText) {
-    final tokens = <String>[];
+  /// Tokeniza un flujo de contenido PDF preservando literales de cadena `(...)` para texto,
+  /// e ignorando comentarios `%` y diccionarios/hexadecimales para evitar falsos operadores gráficos.
+  List<_PdfToken> _tokenizePdfStream(String streamText) {
+    final tokens = <_PdfToken>[];
     final len = streamText.length;
     int i = 0;
 
@@ -585,18 +623,42 @@ class PdfScoreParser implements IScoreParserService {
 
       // Cadena literal (...)
       if (code == 0x28) {
+        final strBuf = StringBuffer();
         int depth = 1;
         i++;
         while (i < len && depth > 0) {
           final c = streamText.codeUnitAt(i);
           if (c == 0x5C) {
-            i += 2; // backslash escape
+            if (i + 1 < len) {
+              final esc = streamText.codeUnitAt(i + 1);
+              switch (esc) {
+                case 0x6E: // \n
+                  strBuf.write('\n');
+                case 0x72: // \r
+                  strBuf.write('\r');
+                case 0x74: // \t
+                  strBuf.write('\t');
+                default:
+                  strBuf.writeCharCode(esc);
+              }
+            }
+            i += 2;
             continue;
           }
-          if (c == 0x28) depth++;
-          if (c == 0x29) depth--;
+          if (c == 0x28) {
+            depth++;
+            strBuf.writeCharCode(c);
+          } else if (c == 0x29) {
+            depth--;
+            if (depth > 0) {
+              strBuf.writeCharCode(c);
+            }
+          } else {
+            strBuf.writeCharCode(c);
+          }
           i++;
         }
+        tokens.add(_PdfToken(strBuf.toString(), isStringLiteral: true));
         continue;
       }
 
@@ -632,7 +694,7 @@ class PdfScoreParser implements IScoreParserService {
 
       // Arreglos [...] o llaves {...}
       if (code == 0x5B || code == 0x5D || code == 0x7B || code == 0x7D) {
-        tokens.add(streamText[i]);
+        tokens.add(_PdfToken(streamText[i]));
         i++;
         continue;
       }
@@ -645,19 +707,22 @@ class PdfScoreParser implements IScoreParserService {
         if (isWhitespace(c) || isDelimiter(c)) break;
         i++;
       }
-      tokens.add(streamText.substring(start, i));
+      tokens.add(_PdfToken(streamText.substring(start, i)));
     }
 
     return tokens;
   }
 
-  /// Tokeniza e interpreta operadores gráficos vectoriales en el flujo PDF,
-  /// manteniendo la pila CTM (q, Q, cm) y el estado de subpaths Bezier cerrados (S/s vs f/F/B).
+  /// Tokeniza e interpreta operadores gráficos vectoriales y de texto en el flujo PDF,
+  /// manteniendo la pila CTM (q, Q, cm), matrices de texto (BT..ET, Tm, Td, Tf, Tj, TJ)
+  /// y el estado de subpaths Bezier cerrados (S/s vs f/F/B).
   void _parseGraphicOperators(
     String streamText,
     List<OmrLine> lines,
-    List<OmrRect> rects,
-  ) {
+    List<OmrRect> rects, {
+    List<OmrTextElement>? texts,
+    List<OmrGlyphPrimitive>? glyphs,
+  }) {
     final tokens = _tokenizePdfStream(streamText);
     final numStack = <double>[];
     final matrixStack = <_PdfMatrix>[];
@@ -666,21 +731,161 @@ class PdfScoreParser implements IScoreParserService {
     final subpaths = <_PdfSubpath>[];
     _PdfSubpath? currentSubpath;
     bool inTextObject = false;
+    _PdfMatrix textMatrix = _PdfMatrix.identity;
+    _PdfMatrix textLineMatrix = _PdfMatrix.identity;
+    double textFontSize = 12.0;
+    double textLeading = 0.0;
+    final textStrings = <String>[];
 
-    for (final token in tokens) {
+    for (final tok in tokens) {
+      if (tok.isStringLiteral) {
+        if (inTextObject) {
+          textStrings.add(tok.value);
+        }
+        continue;
+      }
+
+      final token = tok.value;
       if (token.isEmpty) continue;
 
       if (token == 'BT') {
         inTextObject = true;
+        textMatrix = _PdfMatrix.identity;
+        textLineMatrix = _PdfMatrix.identity;
+        textStrings.clear();
         numStack.clear();
         continue;
       }
       if (token == 'ET') {
         inTextObject = false;
+        textStrings.clear();
         numStack.clear();
         continue;
       }
       if (inTextObject) {
+        final numVal = double.tryParse(token);
+        if (numVal != null) {
+          numStack.add(numVal);
+          continue;
+        }
+        switch (token) {
+          case 'Tf':
+            if (numStack.isNotEmpty) {
+              textFontSize = numStack.removeLast().abs();
+            }
+            numStack.clear();
+          case 'TL':
+            if (numStack.isNotEmpty) {
+              textLeading = numStack.removeLast();
+            }
+            numStack.clear();
+          case 'Tm':
+            if (numStack.length >= 6) {
+              final f = numStack.removeLast();
+              final e = numStack.removeLast();
+              final d = numStack.removeLast();
+              final c = numStack.removeLast();
+              final b = numStack.removeLast();
+              final a = numStack.removeLast();
+              textMatrix = _PdfMatrix(a, b, c, d, e, f);
+              textLineMatrix = textMatrix;
+            }
+            numStack.clear();
+          case 'Td':
+            if (numStack.length >= 2) {
+              final ty = numStack.removeLast();
+              final tx = numStack.removeLast();
+              textLineMatrix = _PdfMatrix(
+                1,
+                0,
+                0,
+                1,
+                tx,
+                ty,
+              ).multiply(textLineMatrix);
+              textMatrix = textLineMatrix;
+            }
+            numStack.clear();
+          case 'TD':
+            if (numStack.length >= 2) {
+              final ty = numStack.removeLast();
+              final tx = numStack.removeLast();
+              textLeading = -ty;
+              textLineMatrix = _PdfMatrix(
+                1,
+                0,
+                0,
+                1,
+                tx,
+                ty,
+              ).multiply(textLineMatrix);
+              textMatrix = textLineMatrix;
+            }
+            numStack.clear();
+          case 'T*':
+            textLineMatrix = _PdfMatrix(
+              1,
+              0,
+              0,
+              1,
+              0,
+              -textLeading,
+            ).multiply(textLineMatrix);
+            textMatrix = textLineMatrix;
+            numStack.clear();
+          case 'Tj':
+          case "'":
+          case '"':
+            if (token != 'Tj') {
+              textLineMatrix = _PdfMatrix(
+                1,
+                0,
+                0,
+                1,
+                0,
+                -textLeading,
+              ).multiply(textLineMatrix);
+              textMatrix = textLineMatrix;
+            }
+            if (textStrings.isNotEmpty) {
+              final str = textStrings.removeLast().trim();
+              if (str.isNotEmpty && texts != null) {
+                final pos = textMatrix.multiply(ctm).transform(0.0, 0.0);
+                texts.add(
+                  OmrTextElement(
+                    text: str,
+                    x: pos.x,
+                    y: pos.y,
+                    fontSize: textFontSize,
+                  ),
+                );
+              }
+            }
+            textStrings.clear();
+            numStack.clear();
+          case '[':
+            textStrings.clear();
+            numStack.clear();
+          case 'TJ':
+            if (textStrings.isNotEmpty) {
+              final joined = textStrings.join().trim();
+              if (joined.isNotEmpty && texts != null) {
+                final pos = textMatrix.multiply(ctm).transform(0.0, 0.0);
+                texts.add(
+                  OmrTextElement(
+                    text: joined,
+                    x: pos.x,
+                    y: pos.y,
+                    fontSize: textFontSize,
+                  ),
+                );
+              }
+            }
+            textStrings.clear();
+            numStack.clear();
+          default:
+            numStack.clear();
+        }
         continue;
       }
 
@@ -831,6 +1036,7 @@ class PdfScoreParser implements IScoreParserService {
             subpaths: subpaths,
             lines: lines,
             rects: rects,
+            glyphs: glyphs,
             isFilled: false,
             closeAll: false,
           );
@@ -843,6 +1049,7 @@ class PdfScoreParser implements IScoreParserService {
             subpaths: subpaths,
             lines: lines,
             rects: rects,
+            glyphs: glyphs,
             isFilled: false,
             closeAll: true,
           );
@@ -859,6 +1066,7 @@ class PdfScoreParser implements IScoreParserService {
             subpaths: subpaths,
             lines: lines,
             rects: rects,
+            glyphs: glyphs,
             isFilled: true,
             closeAll: false,
           );
@@ -872,6 +1080,7 @@ class PdfScoreParser implements IScoreParserService {
             subpaths: subpaths,
             lines: lines,
             rects: rects,
+            glyphs: glyphs,
             isFilled: true,
             closeAll: true,
           );
@@ -898,17 +1107,20 @@ class PdfScoreParser implements IScoreParserService {
         subpaths: subpaths,
         lines: lines,
         rects: rects,
+        glyphs: glyphs,
         isFilled: true,
         closeAll: false,
       );
     }
   }
 
-  /// Emite líneas y cajas delimitadoras [OmrRect] a partir de los subpaths pendientes.
+  /// Emite líneas, cajas delimitadoras [OmrRect] y primitivas de glifo [OmrGlyphPrimitive]
+  /// a partir de los subpaths pendientes.
   void _flushSubpaths({
     required List<_PdfSubpath> subpaths,
     required List<OmrLine> lines,
     required List<OmrRect> rects,
+    List<OmrGlyphPrimitive>? glyphs,
     required bool isFilled,
     required bool closeAll,
   }) {
@@ -950,19 +1162,57 @@ class PdfScoreParser implements IScoreParserService {
 
       lines.addAll(sp.lineSegments);
 
+      if (!sp.hasCurve &&
+          (sp.isClosed || closeAll) &&
+          sp.lineSegments.length >= 3 &&
+          sp.lineSegments.length <= 5) {
+        final w = sp.maxX - sp.minX;
+        final h = sp.maxY - sp.minY;
+        final isAxisAligned = sp.lineSegments.every(
+          (seg) => seg.isHorizontal || seg.isVertical,
+        );
+        if (isAxisAligned && w >= 1.5 && w <= 30.0 && h >= 1.5 && h <= 30.0) {
+          rects.add(
+            OmrRect(
+              x: sp.minX,
+              y: sp.minY,
+              width: w,
+              height: h,
+              isFilled: isFilled,
+            ),
+          );
+        }
+      }
+
       if (sp.hasCurve) {
+        final w = sp.maxX - sp.minX;
+        final h = sp.maxY - sp.minY;
         final isClosedCurve =
             sp.isClosed ||
             closeAll ||
             isFilled ||
             sp.currentPoint.distanceTo(sp.startPoint) <= 1.5;
 
-        if (isClosedCurve) {
-          final w = sp.maxX - sp.minX;
-          final h = sp.maxY - sp.minY;
-          if (w >= 3.0 && w <= 25.0 && h >= 3.0 && h <= 25.0) {
-            curveCandidates.add((index: i, subpath: sp, w: w, h: h));
-          }
+        if (glyphs != null &&
+            w >= 2.0 &&
+            h >= 2.0 &&
+            w <= 120.0 &&
+            h <= 120.0) {
+          glyphs.add(
+            OmrGlyphPrimitive(
+              x: sp.minX,
+              y: sp.minY,
+              width: w,
+              height: h,
+              isFilled: isFilled,
+              isClosed: isClosedCurve,
+              hasCurve: true,
+            ),
+          );
+        }
+
+        if (isClosedCurve && w >= 3.0 && w <= 25.0 && h >= 3.0 && h <= 25.0) {
+          curveCandidates.add((index: i, subpath: sp, w: w, h: h));
         }
       }
     }
