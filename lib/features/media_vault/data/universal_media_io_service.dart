@@ -10,7 +10,7 @@ import '../../audio_synthesizer/domain/midi_smf_renderer.dart';
 import '../../audio_synthesizer/domain/sf2/i_soundfont_synthesizer_service.dart';
 import '../../dj_console/domain/bpm_beat_tracker_engine.dart';
 import '../../dj_console/domain/dj_harmonic_camelot_engine.dart';
-import '../../sheet_music/domain/score_tree.dart';
+import 'package:tunner/core/music_domain/score_tree.dart';
 import '../../universal_importer/data/universal_score_importer_service.dart';
 import '../../universal_importer/domain/canonical_abc_exporter.dart';
 import '../../universal_importer/domain/canonical_midi_exporter.dart';

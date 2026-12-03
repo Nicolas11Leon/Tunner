@@ -3,8 +3,7 @@ import 'dart:typed_data';
 
 import '../../../core/audio/domain/offline_wav_decoder.dart';
 import '../../../core/audio/domain/radix2_fft_engine.dart';
-import '../../tuner/domain/mcleod_pitch_method.dart';
-import '../../tuner/domain/offline_pitch_contour_analyzer.dart';
+import 'package:tunner/core/music_domain/mcleod_pitch_method.dart';
 
 /// Representa una barra armónica individual dentro del espectrograma.
 class HarmonicBarEntity {
@@ -189,17 +188,32 @@ class HarmonicSeriesAnalyzer {
       if (directDetection.pitched && directDetection.pitchHz > 20.0) {
         resolvedFundamental = directDetection.pitchHz;
       } else {
-        final contourAnalyzer = OfflinePitchContourAnalyzer(
-          pitchDetector: detector,
-        );
-        final contour = contourAnalyzer.analyzeSamples(
-          decoded.samples,
-          sampleRate: decoded.sampleRate,
-          windowSize: effectiveWindow,
-          hopSize: math.max(256, effectiveWindow ~/ 4),
-        );
-        if (contour.hasVoicedFrames && contour.medianPitchHz > 20.0) {
-          resolvedFundamental = contour.medianPitchHz;
+        final hopSize = math.max(256, effectiveWindow ~/ 4);
+        final voicedPitches = <double>[];
+        for (
+          int offset = 0;
+          offset + effectiveWindow <= decoded.samples.length;
+          offset += hopSize
+        ) {
+          final frame = Float64List.sublistView(
+            decoded.samples,
+            offset,
+            offset + effectiveWindow,
+          );
+          final frameResult = detector.estimatePitch(
+            frame,
+            sampleRate: decoded.sampleRate,
+          );
+          if (frameResult.pitched && frameResult.pitchHz > 20.0) {
+            voicedPitches.add(frameResult.pitchHz);
+          }
+        }
+        if (voicedPitches.isNotEmpty) {
+          voicedPitches.sort();
+          final mid = voicedPitches.length ~/ 2;
+          resolvedFundamental = voicedPitches.length.isOdd
+              ? voicedPitches[mid]
+              : (voicedPitches[mid - 1] + voicedPitches[mid]) / 2.0;
         }
       }
     }

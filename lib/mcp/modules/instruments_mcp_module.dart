@@ -10,7 +10,7 @@ import '../../features/instrument/domain/procedural_instrument_synthesizer.dart'
 import '../../features/instrument/domain/smart_instrument_detector.dart';
 import '../../features/instrument/domain/universal_instrument_definition.dart';
 import '../../features/instrument/domain/universal_instrument_taxonomy.dart';
-import '../../features/tuner/domain/temperament_engine.dart';
+import 'package:tunner/core/music_domain/temperament_engine.dart';
 import '../facade/tunner_headless_facade.dart';
 import '../protocol/mcp_error_codes.dart';
 import '../protocol/mcp_primitives.dart';

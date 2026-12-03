@@ -1,26 +1,24 @@
-import 'package:tunner/features/sheet_music/domain/score_tree.dart';
+import 'package:tunner/core/music_domain/score_tree.dart';
 
 /// Categorización rítmica del ataque de la nota respecto al pulso esperado.
-enum NoteTimingCategory {
-  onTime,
-  early,
-  late,
-  missed,
-}
+enum NoteTimingCategory { onTime, early, late, missed }
 
 /// Evaluación cuantitativa individual multidimensional de una nota en el pentagrama.
 class NoteEvaluationEntity {
   final HierarchicalNote expectedNote;
-  final String soundingExpectedNoteName; // Nota física esperada tras transposición
+  final String
+  soundingExpectedNoteName; // Nota física esperada tras transposición
   final String detectedNoteName;
   final double detectedFrequency;
   final double centsDeviation;
   final NoteTimingCategory timingCategory;
-  final int timingDeltaMs; // Desfase temporal en ms (negativo: adelantado, positivo: retrasado)
-  final double sustainRatioPercentage; // Porcentaje de duración sostenida (0 a 100%)
+  final int
+  timingDeltaMs; // Desfase temporal en ms (negativo: adelantado, positivo: retrasado)
+  final double
+  sustainRatioPercentage; // Porcentaje de duración sostenida (0 a 100%)
   final bool isPitchAccurate;
-  final double pitchScore;   // 0.0 a 100.0
-  final double rhythmScore;  // 0.0 a 100.0
+  final double pitchScore; // 0.0 a 100.0
+  final double rhythmScore; // 0.0 a 100.0
   final double sustainScore; // 0.0 a 100.0
   final double overallScore; // Ponderado 0.0 a 100.0
 
@@ -40,7 +38,8 @@ class NoteEvaluationEntity {
     required this.overallScore,
   });
 
-  bool get isHit => isPitchAccurate && timingCategory != NoteTimingCategory.missed;
+  bool get isHit =>
+      isPitchAccurate && timingCategory != NoteTimingCategory.missed;
 
   Map<String, dynamic> toMap() => toJson();
 
@@ -86,7 +85,8 @@ class NoteEvaluationEntity {
       staff: (noteMap['staff'] as num?)?.toInt() ?? 1,
     );
 
-    final timingName = json['timingCategory'] as String? ?? NoteTimingCategory.missed.name;
+    final timingName =
+        json['timingCategory'] as String? ?? NoteTimingCategory.missed.name;
     final timingCategory = NoteTimingCategory.values.firstWhere(
       (c) => c.name == timingName,
       orElse: () => NoteTimingCategory.missed,
@@ -94,13 +94,15 @@ class NoteEvaluationEntity {
 
     return NoteEvaluationEntity(
       expectedNote: expectedNote,
-      soundingExpectedNoteName: json['soundingExpectedNoteName'] as String? ?? '',
+      soundingExpectedNoteName:
+          json['soundingExpectedNoteName'] as String? ?? '',
       detectedNoteName: json['detectedNoteName'] as String? ?? '',
       detectedFrequency: (json['detectedFrequency'] as num?)?.toDouble() ?? 0.0,
       centsDeviation: (json['centsDeviation'] as num?)?.toDouble() ?? 0.0,
       timingCategory: timingCategory,
       timingDeltaMs: (json['timingDeltaMs'] as num?)?.toInt() ?? 0,
-      sustainRatioPercentage: (json['sustainRatioPercentage'] as num?)?.toDouble() ?? 0.0,
+      sustainRatioPercentage:
+          (json['sustainRatioPercentage'] as num?)?.toDouble() ?? 0.0,
       isPitchAccurate: json['isPitchAccurate'] as bool? ?? false,
       pitchScore: (json['pitchScore'] as num?)?.toDouble() ?? 0.0,
       rhythmScore: (json['rhythmScore'] as num?)?.toDouble() ?? 0.0,

@@ -13,8 +13,8 @@ import '../../features/practice_recorder/domain/offline_practice_take_analyzer.d
 import '../../features/project_format/data/local_project_storage_repository.dart';
 import '../../features/project_format/domain/tunner_project_package.dart';
 import '../../features/sheet_music/domain/score_session.dart';
-import '../../features/sheet_music/domain/score_tree.dart';
-import '../../features/song_library/domain/song_package_entity.dart';
+import 'package:tunner/core/music_domain/score_tree.dart';
+import 'package:tunner/core/music_domain/song_package_entity.dart';
 import '../../features/tuner/domain/offline_pitch_contour_analyzer.dart';
 import '../security/workspace_path_guard.dart';
 

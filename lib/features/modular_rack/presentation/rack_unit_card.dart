@@ -28,7 +28,7 @@ import '../../practice_recorder/presentation/practice_recording_player_modal.dar
 import '../../song_library/presentation/studio_assets_modals.dart';
 import '../../dj_console/presentation/dj_console_modal.dart';
 import '../../dj_console/presentation/dj_console_view_model.dart';
-import '../../mixer/domain/mixer_track_entity.dart';
+import 'package:tunner/core/music_domain/mixer_track_entity.dart';
 import '../../tuner/presentation/stem_mixer_modal.dart';
 
 /// Tarjeta contenedora de una unidad de módulo montada en el Rack de Estudio.

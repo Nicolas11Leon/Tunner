@@ -3,7 +3,7 @@ import 'dart:typed_data';
 
 import '../../../core/audio/domain/canonical_wav_codec.dart';
 import '../../../core/domain/theory/theory.dart';
-import '../../sheet_music/domain/score_tree.dart';
+import 'package:tunner/core/music_domain/score_tree.dart';
 import '../../universal_importer/domain/canonical_midi_exporter.dart';
 import 'polyphonic/polyphonic_voice_pool.dart';
 import 'sf2/i_soundfont_synthesizer_service.dart';

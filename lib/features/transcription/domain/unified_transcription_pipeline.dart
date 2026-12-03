@@ -10,9 +10,9 @@ import '../../../core/domain/theory/theory.dart'
         msToTicks,
         ppq;
 import '../../practice_recorder/domain/multitrack_session_entity.dart';
-import '../../sheet_music/domain/score_tree.dart';
-import '../../tuner/domain/mcleod_pitch_method.dart';
-import '../../tuner/domain/note_entity.dart';
+import 'package:tunner/core/music_domain/score_tree.dart';
+import 'package:tunner/core/music_domain/mcleod_pitch_method.dart';
+import 'package:tunner/core/music_domain/note_entity.dart';
 import 'live_transcription_engine.dart';
 import 'onset_detector.dart';
 

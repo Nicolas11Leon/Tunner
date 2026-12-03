@@ -1,7 +1,7 @@
-import '../../mixer/domain/mixer_track_entity.dart';
+import 'package:tunner/core/music_domain/mixer_track_entity.dart';
 import '../../practice_evaluator/domain/note_evaluation_entity.dart';
 import 'minus_one_session_entity.dart';
-import 'song_package_entity.dart';
+import 'package:tunner/core/music_domain/song_package_entity.dart';
 
 /// Orquestador y logica de negocio pura para el modo de practica con ensamble virtual "Minus-One".
 class MinusOneOrchestrator {
@@ -37,7 +37,10 @@ class MinusOneOrchestrator {
   }
 
   /// Retorna las pistas constitutivas de acompanamiento excluyendo la pista del usuario.
-  List<AudioTrack> getAccompanimentStems(SongPackage package, String userTrackId) {
+  List<AudioTrack> getAccompanimentStems(
+    SongPackage package,
+    String userTrackId,
+  ) {
     return package.tracks.where((t) => t.id != userTrackId).toList();
   }
 
@@ -98,10 +101,12 @@ class MinusOneOrchestrator {
     MinusOneSessionEntity session,
     NoteEvaluationEntity evaluation,
   ) {
-    final updatedList = List<NoteEvaluationEntity>.from(session.evaluations)..add(evaluation);
+    final updatedList = List<NoteEvaluationEntity>.from(session.evaluations)
+      ..add(evaluation);
     return session.copyWith(evaluations: updatedList);
   }
 
   /// Calcula la calificacion pedagogica formal de la sesion (S, A, B, C, D).
-  String calculateSessionGrade(MinusOneSessionEntity session) => session.sessionGrade;
+  String calculateSessionGrade(MinusOneSessionEntity session) =>
+      session.sessionGrade;
 }

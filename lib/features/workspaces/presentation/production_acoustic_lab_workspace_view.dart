@@ -11,7 +11,7 @@ import '../../tuner/presentation/concert_pitch_selector_modal.dart';
 import '../../tuner/presentation/strobe_tuner_widget.dart';
 import '../../tuner/presentation/temperament_selector_modal.dart';
 import '../../tuner/presentation/tuner_acoustic_telemetry.dart';
-import '../../tuner/domain/temperament_engine.dart';
+import 'package:tunner/core/music_domain/temperament_engine.dart';
 import '../../acoustic_lab/presentation/harmonic_spectrogram_modal.dart';
 import '../../chord_analyzer/domain/chord_entity.dart';
 import '../../chord_analyzer/presentation/chord_analyzer_modal.dart';

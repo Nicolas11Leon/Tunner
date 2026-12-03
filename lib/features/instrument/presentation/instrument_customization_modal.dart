@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import '../domain/instrument_customization_profile.dart';
 import 'visual_interface_profile_ui_ext.dart';
 import '../domain/per_note_detuning_profile.dart';
-import '../../tuner/domain/temperament_engine.dart';
+import 'package:tunner/core/music_domain/temperament_engine.dart';
 
 /// Modal completo de personalización física, tímbrica y microtonal por instrumento.
 class InstrumentCustomizationModal extends StatefulWidget {

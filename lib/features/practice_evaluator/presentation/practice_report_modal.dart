@@ -5,7 +5,7 @@ import 'package:provider/provider.dart';
 import 'package:tunner/core/theme/tunner_theme.dart';
 import '../../exercise_generator/domain/algorithmic_exercise_generator.dart';
 import '../../practice_recorder/presentation/practice_recording_player_modal.dart';
-import '../../song_library/domain/song_package_entity.dart';
+import 'package:tunner/core/music_domain/song_package_entity.dart';
 import '../../tuner/presentation/tuner_viewmodel.dart';
 import '../domain/practice_report_entity.dart';
 

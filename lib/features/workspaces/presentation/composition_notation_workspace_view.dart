@@ -11,7 +11,7 @@ import '../../song_library/presentation/song_decomposer_modal.dart';
 import '../../score_editor/presentation/score_editor_modal.dart';
 import '../../metronome/presentation/tap_tempo_modal.dart';
 import '../../audio_synthesizer/presentation/audio_midi_export_modal.dart';
-import '../../song_library/domain/song_package_entity.dart';
+import 'package:tunner/core/music_domain/song_package_entity.dart';
 
 enum ScoreCanvasEditMode { write, select, erase }
 

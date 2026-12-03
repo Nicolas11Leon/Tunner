@@ -1,6 +1,6 @@
 import '../../../core/domain/theory/theory.dart' as theory;
 import '../../audio_synthesizer/domain/i_sample_accurate_sequencer.dart';
-import 'score_tree.dart';
+import 'package:tunner/core/music_domain/score_tree.dart';
 
 /// Adaptador puro de dominio que proyecta una partitura [HierarchicalScore]
 /// y su [theory.TempoMap] hacia el secuenciador sample-accurate en PPQ 960.

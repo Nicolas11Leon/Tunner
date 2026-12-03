@@ -9,7 +9,7 @@ import '../../features/dj_console/domain/dj_hardware_catalog.dart';
 import '../../features/dj_console/domain/dj_harmonic_camelot_engine.dart';
 import '../../features/dj_console/domain/dj_smart_automix_engine.dart';
 import '../../features/dj_console/domain/dj_stem_isolation_entity.dart';
-import '../../features/mixer/domain/mixer_track_entity.dart';
+import 'package:tunner/core/music_domain/mixer_track_entity.dart';
 import '../facade/tunner_headless_facade.dart';
 import '../protocol/mcp_error_codes.dart';
 import '../protocol/mcp_primitives.dart';

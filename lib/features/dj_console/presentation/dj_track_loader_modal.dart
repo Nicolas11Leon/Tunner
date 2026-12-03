@@ -6,7 +6,7 @@ import '../../../core/design_system/studio_theme_provider.dart';
 import '../../../core/file_system/domain/i_platform_file_gateway.dart';
 import '../../../core/logging/infrastructure/studio_debug_logger.dart';
 import '../../song_library/domain/song_decomposer_service.dart';
-import '../../song_library/domain/song_package_entity.dart';
+import 'package:tunner/core/music_domain/song_package_entity.dart';
 import '../domain/dj_audio_processor.dart';
 import 'dj_console_view_model.dart';
 

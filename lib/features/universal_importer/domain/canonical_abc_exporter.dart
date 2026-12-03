@@ -1,6 +1,6 @@
 import '../../../core/domain/theory/theory.dart' as theory;
-import '../../sheet_music/domain/score_tree.dart';
-import '../../song_library/domain/song_package_entity.dart';
+import 'package:tunner/core/music_domain/score_tree.dart';
+import 'package:tunner/core/music_domain/song_package_entity.dart';
 import 'canonical_pitch_notation_codec.dart';
 
 /// Grupo de notas/silencios/acordes agrupados en un mismo `startTick` dentro de un compas.

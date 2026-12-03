@@ -2,26 +2,7 @@ import 'dart:math' as math;
 import 'i_adaptive_scaffolding_engine.dart';
 import 'learner_profile_entity.dart';
 
-/// Resultado de una evaluación pedagógica adaptativa instantánea.
-class PedagogicalDiagnosticResult {
-  final bool isInTune;
-  final double effectiveToleranceCents;
-  final String primaryFeedback;
-  final String? biomechanicalCue;
-  final String motivationalCue;
-  final int? suggestedBpmAdjustment;
-  final int scaffoldingLevel;
-
-  const PedagogicalDiagnosticResult({
-    required this.isInTune,
-    required this.effectiveToleranceCents,
-    required this.primaryFeedback,
-    this.biomechanicalCue,
-    required this.motivationalCue,
-    this.suggestedBpmAdjustment,
-    required this.scaffoldingLevel,
-  });
-}
+export 'i_adaptive_scaffolding_engine.dart' show PedagogicalDiagnosticResult;
 
 /// Motor de andamiaje dinámico y diagnóstico adaptativo basado en psicología del aprendizaje.
 /// Opera 100% en memoria en Pure Dart con cero latencia y cero dependencias de UI.
@@ -76,7 +57,8 @@ class AdaptiveScaffoldingEngine implements IAdaptiveScaffoldingEngine {
     final isInTune = centsDeviation.abs() <= effectiveTolerance;
     final absDeviation = centsDeviation.abs();
     final effectiveIsSharp = isSharp || centsDeviation > 0;
-    final toleranceLabel = effectiveTolerance == effectiveTolerance.roundToDouble()
+    final toleranceLabel =
+        effectiveTolerance == effectiveTolerance.roundToDouble()
         ? effectiveTolerance.toInt().toString()
         : effectiveTolerance.toStringAsFixed(1);
 
@@ -96,7 +78,8 @@ class AdaptiveScaffoldingEngine implements IAdaptiveScaffoldingEngine {
           primaryFeedback = effectiveIsSharp
               ? 'Un poquito alto. Desciende suavemente la voz.'
               : 'Un poquito bajo. Eleva ligeramente la altura sonora.';
-          motivationalCue = 'Muy cerca de la meta. Escucha el tono de referencia e intenta otra vez.';
+          motivationalCue =
+              'Muy cerca de la meta. Escucha el tono de referencia e intenta otra vez.';
         }
         break;
 
@@ -106,7 +89,8 @@ class AdaptiveScaffoldingEngine implements IAdaptiveScaffoldingEngine {
               'Entonacion precisa (${centsDeviation >= 0 ? "+" : ""}${centsDeviation.toStringAsFixed(1)} cents).';
           motivationalCue =
               'Control motor y apoyo estables. La memoria muscular se esta consolidando.';
-          biomechanicalCue = 'Mantener la relajacion laringea y el soporte costodiafragmatico.';
+          biomechanicalCue =
+              'Mantener la relajacion laringea y el soporte costodiafragmatico.';
         } else {
           primaryFeedback = effectiveIsSharp
               ? 'Desvio positivo (+${absDeviation.toStringAsFixed(1)} cents): Tendencia a sobrepresion.'
@@ -125,7 +109,8 @@ class AdaptiveScaffoldingEngine implements IAdaptiveScaffoldingEngine {
               : 'Ajuste natural de ensayo. Aplica la pauta biomecanica en la siguiente emision.';
 
           if (consecutiveErrors >= 4) {
-            suggestedBpmAdjustment = -5; // Sugiere desacelerar para reducir carga cognitiva
+            suggestedBpmAdjustment =
+                -5; // Sugiere desacelerar para reducir carga cognitiva
           }
         }
         break;
@@ -139,7 +124,8 @@ class AdaptiveScaffoldingEngine implements IAdaptiveScaffoldingEngine {
           primaryFeedback = effectiveIsSharp
               ? 'Desviacion sharp (+${absDeviation.toStringAsFixed(1)} cents).'
               : 'Desviacion flat (-${absDeviation.toStringAsFixed(1)} cents).';
-          motivationalCue = 'Fuera del margen de tolerancia microtonal estricto (+-${toleranceLabel}c).';
+          motivationalCue =
+              'Fuera del margen de tolerancia microtonal estricto (+-${toleranceLabel}c).';
         }
         break;
     }

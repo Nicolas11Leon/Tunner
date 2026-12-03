@@ -1,8 +1,8 @@
 import 'dart:math' as math;
 import '../../../core/domain/theory/theory.dart';
 import '../../score_editor/domain/score_editor_domain.dart';
-import '../../sheet_music/domain/score_tree.dart';
-import '../../song_library/domain/song_package_entity.dart';
+import 'package:tunner/core/music_domain/score_tree.dart';
+import 'package:tunner/core/music_domain/song_package_entity.dart';
 import 'onset_detector.dart';
 
 /// Cuantizador ritmico determinista que mapea duraciones continuas en sub-ticks

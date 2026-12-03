@@ -4,7 +4,7 @@ import 'package:tunner_mcp/tunner_mcp.dart';
 
 import '../features/sheet_music/domain/score_playback_coordinator.dart';
 import '../features/sheet_music/domain/score_session.dart';
-import '../features/sheet_music/domain/score_tree.dart';
+import 'package:tunner/core/music_domain/score_tree.dart';
 
 /// Bidirectional IPC synchronization coordinator linking a server-mode
 /// [TunnerIpcBridge] with the GUI's [ScoreSession] and [ScorePlaybackCoordinator].

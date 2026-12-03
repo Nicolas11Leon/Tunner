@@ -4,7 +4,7 @@ import '../../../drone/domain/harmonic_drone_synthesizer.dart';
 import '../../../ear_training/domain/musical_interval.dart';
 import '../../domain/i_pitch_detector_service.dart';
 import '../../domain/microphone_calibration_models.dart';
-import '../../domain/temperament_engine.dart';
+import 'package:tunner/core/music_domain/temperament_engine.dart';
 
 /// Resultado inmutable de una sesión de calibración de piso de ruido ambiental.
 class NoiseCalibrationOutcome {
@@ -178,10 +178,7 @@ class TunerCalibrationAndDroneHelper {
     HarmonicDroneConfig current,
     int rootNoteIndex,
   ) {
-    return current.copyWith(
-      rootNoteIndex: rootNoteIndex,
-      includeFifth: true,
-    );
+    return current.copyWith(rootNoteIndex: rootNoteIndex, includeFifth: true);
   }
 
   /// Mapea un [MusicalInterval] al identificador canónico de ítem de repetición espaciada Ebbinghaus.
