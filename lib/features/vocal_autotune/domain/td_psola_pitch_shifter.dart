@@ -4,6 +4,8 @@ import 'dart:typed_data';
 /// Motor DSP en Pure Dart para modificacion tonal mediante TD-PSOLA
 /// (Time-Domain Pitch Synchronous Overlap-Add) con preservacion espectral
 /// de formantes por liftering cepstral y soporte de rango 27.5..4186.0 Hz.
+/// Versión endurecida sin subarmónicos (marcas fraccionales e interpolación sub-muestra,
+/// eliminación de mezcla dry cuando shift != 0).
 class TdPsolaPitchShifter {
   /// Limite inferior del rango musical canonicamente soportado: A0 = 27.5 Hz.
   static const double minSupportedPitchHz = 27.5;
@@ -15,12 +17,6 @@ class TdPsolaPitchShifter {
 
   /// Desplaza la afinacion del buffer de audio [inputSamples] segun [pitchShiftRatio]
   /// a la frecuencia fundamental [detectedPitchHz].
-  ///
-  /// Cuando [preserveFormants] es `true`, preserva los granos sin re-escalar
-  /// temporalmente y aplica transferencia de envolvente espectral cepstral
-  /// sobre ventanas STFT para conservar la estructura de formantes del tracto vocal.
-  /// Cuando [preserveFormants] es `false`, aplica re-muestreo directo de cada
-  /// grano mediante interpolacion lineal en dominio temporal.
   Float64List shiftPitch({
     required Float64List inputSamples,
     required double pitchShiftRatio,
@@ -33,15 +29,19 @@ class TdPsolaPitchShifter {
     if (len == 0) return Float64List(0);
     if (len < 48) return Float64List.fromList(inputSamples);
 
+    final bool isShiftActive = (pitchShiftRatio - 1.0).abs() >= 0.005;
+
     // Bypass transparente si no hay tono vocal o el cambio es imperceptible
-    if (detectedPitchHz <= 20.0 || (pitchShiftRatio - 1.0).abs() < 0.005) {
+    if (detectedPitchHz <= 20.0 || !isShiftActive) {
       if ((leadVocalMix - 1.0).abs() < 0.001) {
         return Float64List.fromList(inputSamples);
       }
     }
 
-    final double effectivePitch =
-        detectedPitchHz.clamp(minSupportedPitchHz, maxSupportedPitchHz);
+    final double effectivePitch = detectedPitchHz.clamp(
+      minSupportedPitchHz,
+      maxSupportedPitchHz,
+    );
     final double rawP0 = sampleRate / effectivePitch;
     final int maxPeriod = math.max(4, len ~/ 3);
     final int p0 = rawP0.round().clamp(4, maxPeriod);
@@ -66,7 +66,7 @@ class TdPsolaPitchShifter {
     final Float64List normWeights = Float64List(len);
 
     if (preserveFormants) {
-      _synthesizeFormantPreservedGrains(
+      _synthesizeFormantPreservedGrainsFractional(
         inputSamples: inputSamples,
         analysisMarks: analysisMarks,
         len: len,
@@ -76,7 +76,7 @@ class TdPsolaPitchShifter {
         normWeights: normWeights,
       );
     } else {
-      _synthesizeResampledGrains(
+      _synthesizeResampledGrainsFractional(
         inputSamples: inputSamples,
         analysisMarks: analysisMarks,
         len: len,
@@ -90,19 +90,21 @@ class TdPsolaPitchShifter {
     }
 
     // Normalizacion de energia y reconstruccion de senal sintetizada
+    // Eliminando mezcla con señal seca (dry mix) cuando el shift es distinto de 0.
     final Float64List synthBuffer = Float64List(len);
     for (int i = 0; i < len; i++) {
-      final double weightAlpha = normWeights[i].clamp(0.0, 1.0);
-      final double normalizedSynth = normWeights[i] > 1e-4
-          ? (output[i] / normWeights[i])
+      final double normW = normWeights[i];
+      final double weightAlpha = normW.clamp(0.0, 1.0);
+      final double normalizedSynth = normW > 1e-4
+          ? (output[i] / normW)
           : inputSamples[i];
       synthBuffer[i] =
           normalizedSynth * weightAlpha + inputSamples[i] * (1.0 - weightAlpha);
     }
 
     // Transferencia de envolvente espectral cepstral cuando preserveFormants == true
-    // y el periodo glotico permite separar armonicos del tracto vocal (p0 >= 20).
-    final Float64List formantAdjusted = (preserveFormants && len >= 128 && p0 >= 20)
+    final Float64List formantAdjusted =
+        (preserveFormants && len >= 128 && p0 >= 20)
         ? _preserveSpectralEnvelope(
             inputSamples: inputSamples,
             synthSamples: synthBuffer,
@@ -112,12 +114,17 @@ class TdPsolaPitchShifter {
         : synthBuffer;
 
     // Mezcla Dry/Wet final con proteccion de rango [-1.0, 1.0]
-    final double wet = leadVocalMix.clamp(0.0, 1.0);
-    final double dry = 1.0 - wet;
+    // Cuando el shift está activo, la señal seca se elimina completamente (effectiveDry = 0).
+    final double effectiveWet = isShiftActive
+        ? 1.0
+        : leadVocalMix.clamp(0.0, 1.0);
+    final double effectiveDry = 1.0 - effectiveWet;
 
     final Float64List finalBuffer = Float64List(len);
     for (int i = 0; i < len; i++) {
-      final double mixed = (inputSamples[i] * dry) + (formantAdjusted[i] * wet);
+      final double mixed =
+          (inputSamples[i] * effectiveDry) +
+          (formantAdjusted[i] * effectiveWet);
       finalBuffer[i] = mixed.clamp(-1.0, 1.0);
     }
 
@@ -144,7 +151,8 @@ class TdPsolaPitchShifter {
     return marks;
   }
 
-  int _findNearestMark(List<int> analysisMarks, double targetPos) {
+  double _findNearestAnalysisFloat(List<int> analysisMarks, double targetPos) {
+    if (analysisMarks.isEmpty) return targetPos;
     int nearestAnalysis = analysisMarks.first;
     double minDiff = (targetPos - nearestAnalysis).abs();
     for (int i = 1; i < analysisMarks.length; i++) {
@@ -156,20 +164,11 @@ class TdPsolaPitchShifter {
         break;
       }
     }
-    return nearestAnalysis;
+    return nearestAnalysis.toDouble();
   }
 
-  Float64List _buildHannWindow(int size) {
-    final Float64List window = Float64List(size);
-    for (int i = 0; i < size; i++) {
-      window[i] = 0.5 * (1.0 - math.cos(2.0 * math.pi * i / size));
-    }
-    return window;
-  }
-
-  /// Sintesis TD-PSOLA conservando la escala temporal 1:1 de cada grano para
-  /// mantener intacta la respuesta impulsiva del tracto vocal.
-  void _synthesizeFormantPreservedGrains({
+  /// Sintesis TD-PSOLA con marcas fraccionales e interpolación sub-muestra.
+  void _synthesizeFormantPreservedGrainsFractional({
     required Float64List inputSamples,
     required List<int> analysisMarks,
     required int len,
@@ -178,21 +177,36 @@ class TdPsolaPitchShifter {
     required Float64List output,
     required Float64List normWeights,
   }) {
-    final int halfWin =
-        math.max(p0, (rawPs * 0.55).ceil()).clamp(p0, math.max(p0, len ~/ 2));
+    final int halfWin = math
+        .max(p0, (rawPs * 0.55).ceil())
+        .clamp(p0, math.max(p0, len ~/ 2));
     final Float64List window = _buildHannWindow(halfWin * 2);
 
     double synthMarkFrac = p0.toDouble();
     while (synthMarkFrac < (len - p0).toDouble()) {
-      final int synthMark = synthMarkFrac.round();
-      final int nearestAnalysis = _findNearestMark(analysisMarks, synthMark.toDouble());
+      final int synthMarkCenter = synthMarkFrac.round();
+      final double nearestAnalysis = _findNearestAnalysisFloat(
+        analysisMarks,
+        synthMarkFrac,
+      );
+      final double markOffset = synthMarkCenter - synthMarkFrac;
 
       for (int i = -halfWin; i < halfWin; i++) {
-        final int inIdx = nearestAnalysis + i;
-        final int outIdx = synthMark + i;
-        if (inIdx >= 0 && inIdx < len && outIdx >= 0 && outIdx < len) {
-          final double w = window[i + halfWin];
-          output[outIdx] += inputSamples[inIdx] * w;
+        final int outIdx = synthMarkCenter + i;
+        if (outIdx < 0 || outIdx >= len) continue;
+
+        final double inPos = nearestAnalysis + i + markOffset;
+
+        if (inPos >= 0.0 && inPos < len - 1) {
+          final int idx0 = inPos.floor();
+          final double frac = inPos - idx0;
+          final double interpolated =
+              inputSamples[idx0] * (1.0 - frac) + inputSamples[idx0 + 1] * frac;
+
+          final int winIdx = (i + halfWin).clamp(0, window.length - 1);
+          final double w = window[winIdx];
+
+          output[outIdx] += interpolated * w;
           normWeights[outIdx] += w;
         }
       }
@@ -200,9 +214,8 @@ class TdPsolaPitchShifter {
     }
   }
 
-  /// Re-muestreo directo en dominio temporal sobre cada grano usando interpolacion
-  /// lineal al factor [clampedRatio], desplazando conjuntamente tono y formantes.
-  void _synthesizeResampledGrains({
+  /// Re-muestreo directo en dominio temporal con marcas fraccionales e interpolación sub-muestra.
+  void _synthesizeResampledGrainsFractional({
     required Float64List inputSamples,
     required List<int> analysisMarks,
     required int len,
@@ -218,26 +231,43 @@ class TdPsolaPitchShifter {
 
     double synthMarkFrac = p0.toDouble();
     while (synthMarkFrac < (len - p0).toDouble()) {
-      final int synthMark = synthMarkFrac.round();
-      final int nearestAnalysis = _findNearestMark(analysisMarks, synthMark.toDouble());
+      final int synthMarkCenter = synthMarkFrac.round();
+      final double nearestAnalysis = _findNearestAnalysisFloat(
+        analysisMarks,
+        synthMarkFrac,
+      );
+      final double markOffset = synthMarkCenter - synthMarkFrac;
 
       for (int i = -synthHalfWin; i < synthHalfWin; i++) {
-        final int outIdx = synthMark + i;
+        final int outIdx = synthMarkCenter + i;
         if (outIdx < 0 || outIdx >= len) continue;
 
-        final double srcPos = nearestAnalysis + (i * clampedRatio);
+        final double srcPos =
+            nearestAnalysis + ((i + markOffset) * clampedRatio);
+
         if (srcPos >= 0.0 && srcPos < len - 1) {
           final int idx0 = srcPos.floor();
           final double frac = srcPos - idx0;
           final double interpolated =
               inputSamples[idx0] * (1.0 - frac) + inputSamples[idx0 + 1] * frac;
-          final double w = window[i + synthHalfWin];
+
+          final int winIdx = (i + synthHalfWin).clamp(0, window.length - 1);
+          final double w = window[winIdx];
+
           output[outIdx] += interpolated * w;
           normWeights[outIdx] += w;
         }
       }
       synthMarkFrac += rawPs;
     }
+  }
+
+  Float64List _buildHannWindow(int size) {
+    final Float64List window = Float64List(size);
+    for (int i = 0; i < size; i++) {
+      window[i] = 0.5 * (1.0 - math.cos(2.0 * math.pi * i / size));
+    }
+    return window;
   }
 
   /// Transfiere la envolvente espectral suave (liftering cepstral de baja quefrency)
@@ -280,8 +310,12 @@ class TdPsolaPitchShifter {
       for (int n = 0; n < frameSize; n++) {
         final int idx = offset + n;
         final double w = hann[n];
-        final double xOrig = (idx >= 0 && idx < len) ? inputSamples[idx] * w : 0.0;
-        final double xSynth = (idx >= 0 && idx < len) ? synthSamples[idx] * w : 0.0;
+        final double xOrig = (idx >= 0 && idx < len)
+            ? inputSamples[idx] * w
+            : 0.0;
+        final double xSynth = (idx >= 0 && idx < len)
+            ? synthSamples[idx] * w
+            : 0.0;
         origReal[n] = xOrig;
         origImag[n] = 0.0;
         synthReal[n] = xSynth;
@@ -341,8 +375,10 @@ class TdPsolaPitchShifter {
 
       // Aplicar ganancia diferencial de envolvente acotada a +/-12 dB ([0.25, 4.0])
       for (int k = 0; k < frameSize; k++) {
-        final double deltaLog =
-            (envOrigReal[k] - envSynthReal[k]).clamp(-1.386294, 1.386294);
+        final double deltaLog = (envOrigReal[k] - envSynthReal[k]).clamp(
+          -1.386294,
+          1.386294,
+        );
         final double gain = math.exp(deltaLog);
         synthReal[k] *= gain;
         synthImag[k] *= gain;
@@ -371,7 +407,9 @@ class TdPsolaPitchShifter {
 
     final Float64List result = Float64List(len);
     for (int i = 0; i < len; i++) {
-      result[i] = stftNorm[i] > 1e-6 ? (shapedOut[i] / stftNorm[i]) : synthSamples[i];
+      result[i] = stftNorm[i] > 1e-6
+          ? (shapedOut[i] / stftNorm[i])
+          : synthSamples[i];
     }
     return result;
   }
