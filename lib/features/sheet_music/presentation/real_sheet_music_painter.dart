@@ -555,7 +555,6 @@ class RealSheetMusicPainter extends CustomPainter {
     }
   }
 
-<<<<<<< HEAD
   void _paintGrandStaffScore(Canvas canvas, Size size) {
     final double staffSpacing = _computeStaffSpacing(size);
     final double leftMargin = _computeLeftMargin() + 7.0;

@@ -1,4 +1,5 @@
 import 'facade/tunner_headless_facade.dart';
+import 'modules/alexandria_library_mcp_module.dart';
 import 'modules/autotune_metronome_mcp_module.dart';
 import 'modules/bass_mcp_module.dart';
 import 'modules/core_audio_mcp_module.dart';
@@ -32,9 +33,9 @@ class TunnerMcpBootstrap {
   const TunnerMcpBootstrap._();
 
   /// Total number of domain feature modules bundled with Tunner MCP Server.
-  static const int expectedModuleCount = 21;
+  static const int expectedModuleCount = 22;
 
-  /// Instantiates all 21 Tunner MCP domain feature modules bound to [facade].
+  /// Instantiates all 22 Tunner MCP domain feature modules bound to [facade].
   static List<IMcpFeatureModule> buildDefaultModules(
     TunnerHeadlessFacade facade,
   ) {
@@ -53,6 +54,7 @@ class TunnerMcpBootstrap {
       PianoMcpModule(facade),
       BassMcpModule(facade),
       DrumsMcpModule(facade),
+      AlexandriaLibraryMcpModule(facade),
       EarTrainingMcpModule(facade),
       PedagogyEvalMcpModule(facade),
       VaultRecorderMcpModule(facade),

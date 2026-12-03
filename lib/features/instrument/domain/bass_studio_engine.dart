@@ -94,7 +94,13 @@ class BassStudioEngine {
     String chordName, {
     BassTuning tuning = BassTuning.standard4,
   }) {
-    final pc = rootPitchClasses[chordName];
+    int? pc = rootPitchClasses[chordName];
+    if (pc == null) {
+      final match = RegExp(r'^([A-G][#b]?)(.*)$').firstMatch(chordName.trim());
+      if (match != null) {
+        pc = rootPitchClasses[match.group(1)];
+      }
+    }
     if (pc == null) {
       throw ArgumentError.value(
         chordName,
@@ -110,7 +116,7 @@ class BassStudioEngine {
       rootMidi += 12;
     }
 
-    final isMinor = chordName.endsWith('m');
+    final isMinor = chordName.contains('m') && !chordName.contains('maj');
     final thirdMidi = rootMidi + (isMinor ? 3 : 4);
     final fifthMidi = rootMidi + 7;
     final octaveMidi = rootMidi + 12;

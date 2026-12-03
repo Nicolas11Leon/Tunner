@@ -1,0 +1,97 @@
+{
+  "library": "Tunner Alexandria Sequence Library",
+  "songCount": 8,
+  "totalCompressedBytes": 8091,
+  "totalEquivalentWavBytes": 13084351,
+  "overallCompressionRatio": 1617.1488073167718,
+  "songs": [
+    {
+      "id": "alex_rock_anthem",
+      "title": "Classic Rock Riff I-V-vi-IV",
+      "genre": "Rock",
+      "bpm": 118.0,
+      "file": "alex_rock_anthem.tunner.seq",
+      "compressedBytes": 1184,
+      "equivalentWavBytes": 1435163,
+      "compressionRatio": 1212.130912162162,
+      "uniqueMotifs": 13
+    },
+    {
+      "id": "alex_pop_four_floor",
+      "title": "Pop Dance Progression",
+      "genre": "Pop",
+      "bpm": 124.0,
+      "file": "alex_pop_four_floor.tunner.seq",
+      "compressedBytes": 1054,
+      "equivalentWavBytes": 1365721,
+      "compressionRatio": 1295.7504743833017,
+      "uniqueMotifs": 13
+    },
+    {
+      "id": "alex_funk_pocket",
+      "title": "Funk Syncopated Pocket",
+      "genre": "Funk",
+      "bpm": 104.0,
+      "file": "alex_funk_pocket.tunner.seq",
+      "compressedBytes": 978,
+      "equivalentWavBytes": 1628352,
+      "compressionRatio": 1664.9815950920245,
+      "uniqueMotifs": 10
+    },
+    {
+      "id": "alex_bossa_sunset",
+      "title": "Bossa Nova Sunset",
+      "genre": "Latin / Bossa",
+      "bpm": 132.0,
+      "file": "alex_bossa_sunset.tunner.seq",
+      "compressedBytes": 822,
+      "equivalentWavBytes": 1282953,
+      "compressionRatio": 1560.7700729927008,
+      "uniqueMotifs": 13
+    },
+    {
+      "id": "alex_folk_campfire",
+      "title": "Acoustic Folk Ballad",
+      "genre": "Folk",
+      "bpm": 96.0,
+      "file": "alex_folk_campfire.tunner.seq",
+      "compressedBytes": 1305,
+      "equivalentWavBytes": 1764044,
+      "compressionRatio": 1351.7578544061303,
+      "uniqueMotifs": 13
+    },
+    {
+      "id": "alex_blues_turnaround",
+      "title": "12-Bar Blues Riff in E",
+      "genre": "Blues",
+      "bpm": 100.0,
+      "file": "alex_blues_turnaround.tunner.seq",
+      "compressedBytes": 1006,
+      "equivalentWavBytes": 2540204,
+      "compressionRatio": 2525.0536779324057,
+      "uniqueMotifs": 10
+    },
+    {
+      "id": "alex_jazz_ii_v_i",
+      "title": "Jazz ii-V-I Standard",
+      "genre": "Jazz",
+      "bpm": 138.0,
+      "file": "alex_jazz_ii_v_i.tunner.seq",
+      "compressedBytes": 860,
+      "equivalentWavBytes": 1227174,
+      "compressionRatio": 1426.946511627907,
+      "uniqueMotifs": 15
+    },
+    {
+      "id": "alex_minor_ballad",
+      "title": "Andalusian Minor Cadence",
+      "genre": "Acoustic",
+      "bpm": 92.0,
+      "file": "alex_minor_ballad.tunner.seq",
+      "compressedBytes": 882,
+      "equivalentWavBytes": 1840740,
+      "compressionRatio": 2087.0068027210887,
+      "uniqueMotifs": 13
+    }
+  ]
+}
