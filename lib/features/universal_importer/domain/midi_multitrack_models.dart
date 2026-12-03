@@ -1,5 +1,5 @@
 import '../../../core/domain/theory/theory.dart' as theory;
-import '../../sheet_music/domain/score_tree.dart';
+import 'package:tunner/core/music_domain/score_tree.dart';
 
 /// Nota importada desde MIDI segmentada por barra de compas sobre PPQ 960.
 /// Pure Dart: cero dependencias de Flutter UI.

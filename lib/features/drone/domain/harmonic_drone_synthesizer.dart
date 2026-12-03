@@ -2,7 +2,7 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import '../../audio_synthesizer/domain/pcm_wav_synthesizer.dart';
-import '../../tuner/domain/temperament_engine.dart';
+import 'package:tunner/core/music_domain/temperament_engine.dart';
 import 'drone_timbre.dart';
 import 'harmonic_drone_config.dart';
 
@@ -11,9 +11,8 @@ import 'harmonic_drone_config.dart';
 class HarmonicDroneSynthesizer {
   final TemperamentEngine _temperamentEngine;
 
-  const HarmonicDroneSynthesizer({
-    TemperamentEngine? temperamentEngine,
-  }) : _temperamentEngine = temperamentEngine ?? const TemperamentEngine();
+  const HarmonicDroneSynthesizer({TemperamentEngine? temperamentEngine})
+    : _temperamentEngine = temperamentEngine ?? const TemperamentEngine();
 
   static const int defaultSampleRate = 44100;
   static const double defaultDurationSeconds = 2.0;
@@ -59,11 +58,7 @@ class HarmonicDroneSynthesizer {
           )
         : 0.0;
 
-    return {
-      'fundamental': fundamentalHz,
-      'fifth': fifthHz,
-      'octave': octaveHz,
-    };
+    return {'fundamental': fundamentalHz, 'fifth': fifthHz, 'octave': octaveHz};
   }
 
   /// Sintetiza el valor de una muestra normalizada [-1.0 .. 1.0] para una frecuencia dada
@@ -151,14 +146,18 @@ class HarmonicDroneSynthesizer {
     final double totalWeight = fundWeight + fifthWeight + octaveWeight;
 
     final double normFactor = totalWeight > 0.0 ? 1.0 / totalWeight : 1.0;
-    final double volumeGain = applyConfigVolume ? config.volume.clamp(0.0, 1.0) : 1.0;
-    final double targetMaxAmplitude = 26000.0 * volumeGain; // Rango 16-bit confortable sin clipping
+    final double volumeGain = applyConfigVolume
+        ? config.volume.clamp(0.0, 1.0)
+        : 1.0;
+    final double targetMaxAmplitude =
+        26000.0 * volumeGain; // Rango 16-bit confortable sin clipping
 
     // Generar muestras en punto flotante continuo
     final rawSamples = Float64List(totalGeneratedSamples);
     for (int i = 0; i < totalGeneratedSamples; i++) {
       final double t = i / sampleRate;
-      double sample = fundWeight *
+      double sample =
+          fundWeight *
           synthesizeVoiceSample(
             fFund,
             t,
@@ -167,7 +166,8 @@ class HarmonicDroneSynthesizer {
           );
 
       if (config.includeFifth && fFifth > 0) {
-        sample += fifthWeight *
+        sample +=
+            fifthWeight *
             synthesizeVoiceSample(
               fFifth,
               t,
@@ -176,7 +176,8 @@ class HarmonicDroneSynthesizer {
             );
       }
       if (config.includeOctave && fOct > 0) {
-        sample += octaveWeight *
+        sample +=
+            octaveWeight *
             synthesizeVoiceSample(
               fOct,
               t,
@@ -204,7 +205,9 @@ class HarmonicDroneSynthesizer {
         sampleVal = rawSamples[i];
       }
 
-      final int sampleClamped = (sampleVal * targetMaxAmplitude).clamp(-32768.0, 32767.0).round();
+      final int sampleClamped = (sampleVal * targetMaxAmplitude)
+          .clamp(-32768.0, 32767.0)
+          .round();
       pcmBytes.setInt16(i * 2, sampleClamped, Endian.little);
     }
 

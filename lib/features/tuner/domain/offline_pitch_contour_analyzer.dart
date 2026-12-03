@@ -4,10 +4,10 @@ import 'dart:typed_data';
 import '../../../core/audio/domain/offline_wav_decoder.dart';
 import '../../practice_recorder/domain/multitrack_session_entity.dart';
 import '../../transcription/domain/onset_detector.dart';
-import 'mcleod_pitch_method.dart';
-import 'note_entity.dart';
+import 'package:tunner/core/music_domain/mcleod_pitch_method.dart';
+import 'package:tunner/core/music_domain/note_entity.dart';
 import 'signal_conditioning_filter.dart';
-import 'temperament_engine.dart';
+import 'package:tunner/core/music_domain/temperament_engine.dart';
 
 /// Resultado agregado del analisis de contorno temporal de afinacion (pitch tracking offline).
 class OfflinePitchContourResult {

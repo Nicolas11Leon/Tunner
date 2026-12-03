@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 import '../../../core/domain/theory/theory.dart';
 import '../../audio_synthesizer/domain/polyphonic/polyphonic_voice_pool.dart';
-import 'score_tree.dart';
+import 'package:tunner/core/music_domain/score_tree.dart';
 
 /// Coordinador de reproducción y audición acústica entre el árbol jerárquico de partitura
 /// ([HierarchicalScore]), el grupo de voces de síntesis ([PolyphonicVoicePool]) y el transporte maestro.

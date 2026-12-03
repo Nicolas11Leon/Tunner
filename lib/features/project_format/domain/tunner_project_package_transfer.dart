@@ -1,11 +1,11 @@
 import 'dart:typed_data';
 
 import '../../../core/audio/domain/audio_device_matrix_entity.dart';
+import '../../../core/music_domain/song_package_entity.dart';
 import '../../../core/packaging/domain/i_tunner_package_codec.dart';
 import '../../../core/packaging/domain/tunner_project_manifest_entity.dart';
 import '../../../core/packaging/domain/tunner_project_package_entity.dart';
 import '../../audio_synthesizer/domain/polyphonic/polyphonic_voice_pool.dart';
-import '../../song_library/domain/song_package_entity.dart';
 
 /// Helper puro de dominio para transferir (exportar e importar) proyectos `.tunner`.
 ///

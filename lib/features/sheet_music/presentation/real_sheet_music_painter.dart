@@ -7,7 +7,7 @@ import '../../../core/notation/measure_accidental_resolver.dart';
 import '../../../core/notation/smufl_font_metadata.dart';
 import '../../../core/theme/tunner_theme.dart';
 import '../../instrument/domain/instrument_profile_entity.dart';
-import '../domain/score_tree.dart';
+import 'package:tunner/core/music_domain/score_tree.dart';
 import 'smufl/bravura_font_loader.dart';
 import 'smufl/smufl_glyph_path_engine.dart';
 

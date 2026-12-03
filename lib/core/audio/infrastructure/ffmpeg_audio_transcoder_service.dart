@@ -30,14 +30,21 @@ class FfmpegAudioTranscoderService implements IAudioTranscoderPort {
     int channels = 1,
   }) async {
     if (inputBytes.isEmpty) return null;
-    final cleanExt = fileExtension.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]'), '');
+    final cleanExt = fileExtension.toLowerCase().replaceAll(
+      RegExp(r'[^a-z0-9]'),
+      '',
+    );
     if (cleanExt.isEmpty) return null;
 
     Directory? tempDir;
     try {
       tempDir = await Directory.systemTemp.createTemp('tunner_transcode_');
-      final inFile = File('${tempDir.path}${Platform.pathSeparator}input.$cleanExt');
-      final outFile = File('${tempDir.path}${Platform.pathSeparator}output.wav');
+      final inFile = File(
+        '${tempDir.path}${Platform.pathSeparator}input.$cleanExt',
+      );
+      final outFile = File(
+        '${tempDir.path}${Platform.pathSeparator}output.wav',
+      );
       await inFile.writeAsBytes(inputBytes, flush: true);
 
       final executable = await _resolveExecutable();
@@ -61,7 +68,7 @@ class FfmpegAudioTranscoderService implements IAudioTranscoderPort {
           outFile.path,
         ],
         runInShell: Platform.isWindows && executable == 'ffmpeg',
-      );
+      ).timeout(const Duration(seconds: 30));
 
       if (result.exitCode != 0 || !await outFile.exists()) {
         _logger.warning(

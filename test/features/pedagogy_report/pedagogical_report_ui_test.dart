@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import 'package:tunner/core/file_system/domain/i_platform_file_gateway.dart';
 import 'package:tunner/features/tuner_viewmodel.dart';
 import 'package:tunner/features/tuner_screen.dart';
+import 'package:tunner/features/pedagogy_report/infrastructure/pedagogical_report_pdf_generator.dart';
 import 'package:tunner/features/pedagogy_report/presentation/pedagogical_report_modal.dart';
 import 'package:tunner/features/tuner/domain/i_pitch_detector_service.dart';
 import 'package:tunner/features/metronome/domain/i_metronome_service.dart';
@@ -67,6 +68,7 @@ void main() {
     viewModel = TunerViewModel(
       pitchService: _FakePitchService(),
       metronomeService: _FakeMetroService(),
+      pedagogicalPdfGenerator: const PedagogicalReportPdfGenerator(),
     );
   });
 
@@ -140,6 +142,7 @@ void main() {
       final vmWithPath = TunerViewModel(
         pitchService: _FakePitchService(),
         metronomeService: _FakeMetroService(),
+        pedagogicalPdfGenerator: const PedagogicalReportPdfGenerator(),
         platformFileGateway: const _FakeFileGateway(
           savedPathResult: '/tmp/tunner_report.pdf',
         ),
@@ -175,6 +178,7 @@ void main() {
       final vmCancelled = TunerViewModel(
         pitchService: _FakePitchService(),
         metronomeService: _FakeMetroService(),
+        pedagogicalPdfGenerator: const PedagogicalReportPdfGenerator(),
         platformFileGateway: const _FakeFileGateway(savedPathResult: ''),
       );
 

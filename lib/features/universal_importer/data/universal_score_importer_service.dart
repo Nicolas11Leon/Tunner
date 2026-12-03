@@ -1,8 +1,8 @@
 import 'dart:typed_data';
 import '../../../core/logging/domain/i_studio_logger.dart';
-import '../../sheet_music/domain/score_tree.dart';
+import 'package:tunner/core/music_domain/score_tree.dart';
 import '../../song_library/domain/song_decomposer_service.dart';
-import '../../song_library/domain/song_package_entity.dart';
+import 'package:tunner/core/music_domain/song_package_entity.dart';
 import '../../transcription/domain/audio_to_score_transcription_engine.dart';
 import '../domain/i_score_parser_service.dart';
 import '../domain/parsed_score_result_entity.dart';

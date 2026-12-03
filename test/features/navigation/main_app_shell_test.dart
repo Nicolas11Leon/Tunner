@@ -2,6 +2,12 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
+import 'package:tunner/core/audio/domain/i_studio_audio_device_matrix_service.dart';
+import 'package:tunner/core/audio/domain/i_studio_master_clock_service.dart';
+import 'package:tunner/core/audio/infrastructure/memory_studio_audio_engine.dart';
+import 'package:tunner/core/audio/infrastructure/memory_studio_audio_input_engine.dart';
+import 'package:tunner/core/audio/infrastructure/studio_audio_device_matrix_service.dart';
+import 'package:tunner/core/audio/infrastructure/studio_master_clock_service.dart';
 import 'package:tunner/features/tuner_viewmodel.dart';
 import 'package:tunner/features/tuner/domain/i_pitch_detector_service.dart';
 import 'package:tunner/features/metronome/domain/i_metronome_service.dart';
@@ -90,10 +96,17 @@ void main() {
   late TunerViewModel viewModel;
   late _FakePitchService pitchService;
   late _FakeMetronomeService metronomeService;
+  late StudioAudioDeviceMatrixService audioMatrixService;
+  late StudioMasterClockService masterClockService;
 
   setUp(() {
     pitchService = _FakePitchService();
     metronomeService = _FakeMetronomeService();
+    audioMatrixService = StudioAudioDeviceMatrixService(
+      outputEngine: MemoryStudioAudioEngine(),
+      inputEngine: MemoryStudioAudioInputEngine(),
+    );
+    masterClockService = StudioMasterClockService(initialBpm: 120.0);
 
     viewModel = TunerViewModel(
       pitchService: pitchService,
@@ -106,11 +119,19 @@ void main() {
 
   tearDown(() {
     viewModel.dispose();
+    audioMatrixService.dispose();
+    masterClockService.dispose();
   });
 
   Widget createTestWidget() {
-    return ChangeNotifierProvider<TunerViewModel>.value(
-      value: viewModel,
+    return MultiProvider(
+      providers: [
+        ChangeNotifierProvider<TunerViewModel>.value(value: viewModel),
+        Provider<IStudioAudioDeviceMatrixService>.value(
+          value: audioMatrixService,
+        ),
+        Provider<IStudioMasterClockService>.value(value: masterClockService),
+      ],
       child: const MaterialApp(home: MainAppShell()),
     );
   }

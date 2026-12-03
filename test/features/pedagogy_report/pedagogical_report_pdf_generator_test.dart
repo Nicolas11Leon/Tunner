@@ -1,7 +1,7 @@
 import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tunner/features/pedagogy_report/domain/pedagogical_report_models.dart';
-import 'package:tunner/features/pedagogy_report/domain/pedagogical_report_pdf_generator.dart';
+import 'package:tunner/features/pedagogy_report/infrastructure/pedagogical_report_pdf_generator.dart';
 
 void main() {
   group('PedagogicalReportModels Unit Tests', () {
@@ -32,10 +32,16 @@ void main() {
       final restored = PedagogicalSessionData.fromJson(jsonMap);
 
       expect(restored.sessionTitle, sample.sessionTitle);
-      expect(restored.tuningAccuracyPercentage, sample.tuningAccuracyPercentage);
+      expect(
+        restored.tuningAccuracyPercentage,
+        sample.tuningAccuracyPercentage,
+      );
       expect(restored.averageCentsDeviation, sample.averageCentsDeviation);
       expect(restored.masteryLevel, sample.masteryLevel);
-      expect(restored.timedPitchSamples.length, sample.timedPitchSamples.length);
+      expect(
+        restored.timedPitchSamples.length,
+        sample.timedPitchSamples.length,
+      );
       expect(restored.recommendations.length, sample.recommendations.length);
     });
 
@@ -95,8 +101,16 @@ void main() {
       expect(rawPdf.contains('/Count 2'), true);
 
       // Verificación de metadatos Info
-      expect(rawPdf.contains('/Title (Informe Pedagogico - Carlos Ramirez)'), true);
-      expect(rawPdf.contains('/Producer (Tunner Pedagogical Report Generator ISO 32000-1)'), true);
+      expect(
+        rawPdf.contains('/Title (Informe Pedagogico - Carlos Ramirez)'),
+        true,
+      );
+      expect(
+        rawPdf.contains(
+          '/Producer (Tunner Pedagogical Report Generator ISO 32000-1)',
+        ),
+        true,
+      );
 
       // Verificación de tabla xref y trailer
       expect(rawPdf.contains('xref'), true);
@@ -124,22 +138,25 @@ void main() {
       expect(rawPdf.trim().endsWith('%%EOF'), true);
     });
 
-    test('Sanitizes accents and special characters without corrupting PDF stream', () {
-      final session = PedagogicalSessionData.sample();
-      const config = PedagogicalReportConfig(
-        studentName: 'Andrés Peña (Violín & Flauta)',
-        institution: 'Conservatorio de Música',
-      );
+    test(
+      'Sanitizes accents and special characters without corrupting PDF stream',
+      () {
+        final session = PedagogicalSessionData.sample();
+        const config = PedagogicalReportConfig(
+          studentName: 'Andrés Peña (Violín & Flauta)',
+          institution: 'Conservatorio de Música',
+        );
 
-      final pdfBytes = generator.generateReportPdf(
-        session: session,
-        config: config,
-      );
+        final pdfBytes = generator.generateReportPdf(
+          session: session,
+          config: config,
+        );
 
-      final rawPdf = utf8.decode(pdfBytes, allowMalformed: true);
-      // Las tildes deben haber sido transliteradas de forma segura y los paréntesis escapados
-      expect(rawPdf.contains('Andres Pena \\(Violin & Flauta\\)'), true);
-      expect(rawPdf.contains('Conservatorio de Musica'), true);
-    });
+        final rawPdf = utf8.decode(pdfBytes, allowMalformed: true);
+        // Las tildes deben haber sido transliteradas de forma segura y los paréntesis escapados
+        expect(rawPdf.contains('Andres Pena \\(Violin & Flauta\\)'), true);
+        expect(rawPdf.contains('Conservatorio de Musica'), true);
+      },
+    );
   });
 }

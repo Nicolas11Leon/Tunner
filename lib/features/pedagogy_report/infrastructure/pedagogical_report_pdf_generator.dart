@@ -2,18 +2,21 @@ import 'dart:convert';
 import 'dart:math' as math;
 import 'dart:typed_data';
 import 'package:crypto/crypto.dart';
-import 'pedagogical_report_models.dart';
+import '../domain/i_pedagogical_report_pdf_generator.dart';
+import '../domain/pedagogical_report_models.dart';
 
 /// Compilador en Pure Dart de reportes analíticos y certificados de conservatorio
 /// al estándar internacional PDF (ISO 32000-1 / PDF 1.4).
 /// 100% Offline, sin dependencias externas ni código nativo.
-class PedagogicalReportPdfGenerator {
-  static const double pageWidth = 595.28; // A4 ancho en puntos PostScript (72 pt/pulgada)
+class PedagogicalReportPdfGenerator implements IPedagogicalReportPdfGenerator {
+  static const double pageWidth =
+      595.28; // A4 ancho en puntos PostScript (72 pt/pulgada)
   static const double pageHeight = 841.89; // A4 alto en puntos PostScript
 
   const PedagogicalReportPdfGenerator();
 
   /// Compila el reporte y certificado a un array de bytes binarios PDF válidos.
+  @override
   Uint8List generateReportPdf({
     required PedagogicalSessionData session,
     required PedagogicalReportConfig config,
@@ -64,7 +67,9 @@ class PedagogicalReportPdfGenerator {
     b.writeln('/F1 11 Tf'); // Helvetica 11pt
     b.writeln('0.7 0.85 0.95 rg');
     b.writeln('35 778 Td');
-    b.writeln('(${_sanitize("INFORME ANALITICO DE PROGRESO PEDAGOGICO Y ACUSTICO")}) Tj');
+    b.writeln(
+      '(${_sanitize("INFORME ANALITICO DE PROGRESO PEDAGOGICO Y ACUSTICO")}) Tj',
+    );
     b.writeln('ET');
     b.writeln('Q');
 
@@ -83,7 +88,9 @@ class PedagogicalReportPdfGenerator {
     b.writeln('/F1 9 Tf');
     b.writeln('0.3 0.35 0.4 rg');
     b.writeln('0 -14 Td');
-    b.writeln('(${_sanitize("Instrumento: ${config.instrument}  |  Institucion: ${config.institution}")}) Tj');
+    b.writeln(
+      '(${_sanitize("Instrumento: ${config.instrument}  |  Institucion: ${config.institution}")}) Tj',
+    );
     b.writeln('ET');
 
     // Metadatos columna derecha
@@ -118,7 +125,8 @@ class PedagogicalReportPdfGenerator {
       h: cardH,
       title: 'Afinacion <= 5c',
       value: '${session.tuningAccuracyPercentage.toStringAsFixed(1)}%',
-      subtitle: '${session.inTuneNotesCount}/${session.totalEvaluatedNotes} notas',
+      subtitle:
+          '${session.inTuneNotesCount}/${session.totalEvaluatedNotes} notas',
       accentR: 0.0,
       accentG: 0.75,
       accentB: 0.45,
@@ -133,7 +141,8 @@ class PedagogicalReportPdfGenerator {
       title: 'Desviacion Media',
       value:
           '${session.averageCentsDeviation >= 0 ? "+" : ""}${session.averageCentsDeviation.toStringAsFixed(1)} c',
-      subtitle: 'Estabilidad: ${session.centsStabilityDelta.toStringAsFixed(1)} c',
+      subtitle:
+          'Estabilidad: ${session.centsStabilityDelta.toStringAsFixed(1)} c',
       accentR: 0.05,
       accentG: 0.6,
       accentB: 0.9,
@@ -171,23 +180,47 @@ class PedagogicalReportPdfGenerator {
 
     // 4. Lienzo Vectorial de Micro-Entonacion (y=415 a y=595, alto=180)
     if (config.includeIntonationGraph) {
-      _drawIntonationChart(b, session: session, x: 35.0, y: 415.0, w: 525.28, h: 180.0);
+      _drawIntonationChart(
+        b,
+        session: session,
+        x: 35.0,
+        y: 415.0,
+        w: 525.28,
+        h: 180.0,
+      );
     }
 
     // 5. Histograma de Armonicos Espectrales (y=280 a y=395, alto=115)
     if (config.includeHarmonicsRadar) {
-      _drawHarmonicsHistogram(b, session: session, x: 35.0, y: 280.0, w: 525.28, h: 115.0);
+      _drawHarmonicsHistogram(
+        b,
+        session: session,
+        x: 35.0,
+        y: 280.0,
+        w: 525.28,
+        h: 115.0,
+      );
     }
 
     // 6. Diagnostico Pedagogico y Pautas de Estudio (y=55 a y=260, alto=205)
-    _drawDiagnosticBox(b, session: session, config: config, x: 35.0, y: 55.0, w: 525.28, h: 205.0);
+    _drawDiagnosticBox(
+      b,
+      session: session,
+      config: config,
+      x: 35.0,
+      y: 55.0,
+      w: 525.28,
+      h: 205.0,
+    );
 
     // Pie de pagina analitico
     b.writeln('BT');
     b.writeln('/F1 8 Tf');
     b.writeln('0.5 0.55 0.6 rg');
     b.writeln('35 30 Td');
-    b.writeln('(${_sanitize("Tunner Studio v1.0 | Acreditacion Acustica Digital | Pagina 1 de ${config.includeCertificate ? '2' : '1'}")}) Tj');
+    b.writeln(
+      '(${_sanitize("Tunner Studio v1.0 | Acreditacion Acustica Digital | Pagina 1 de ${config.includeCertificate ? '2' : '1'}")}) Tj',
+    );
     b.writeln('ET');
 
     return b.toString();
@@ -233,7 +266,9 @@ class PedagogicalReportPdfGenerator {
     b.writeln('/F1 10 Tf');
     b.writeln('0.6 0.5 0.2 rg');
     b.writeln('215 722 Td');
-    b.writeln('(${_sanitize("CATEDRA DE ACUSTICA Y ENTRENAMIENTO AUDITIVO")}) Tj');
+    b.writeln(
+      '(${_sanitize("CATEDRA DE ACUSTICA Y ENTRENAMIENTO AUDITIVO")}) Tj',
+    );
     b.writeln('ET');
 
     // Separador ornamental dorado central
@@ -263,11 +298,17 @@ class PedagogicalReportPdfGenerator {
     b.writeln('/F1 11 Tf');
     b.writeln('0.3 0.35 0.4 rg');
     b.writeln('80 575 Td');
-    b.writeln('(${_sanitize("Por cuanto se ha acreditado el riguroso cumplimiento de los estandares de afinacion,")}) Tj');
+    b.writeln(
+      '(${_sanitize("Por cuanto se ha acreditado el riguroso cumplimiento de los estandares de afinacion,")}) Tj',
+    );
     b.writeln('0 -16 Td');
-    b.writeln('(${_sanitize("estabilidad microtonal y regularidad timbrica en sesiones de practica deliberada,")}) Tj');
+    b.writeln(
+      '(${_sanitize("estabilidad microtonal y regularidad timbrica en sesiones de practica deliberada,")}) Tj',
+    );
     b.writeln('0 -16 Td');
-    b.writeln('(${_sanitize("se confiere con distincion formal el presente certificado a:")}) Tj');
+    b.writeln(
+      '(${_sanitize("se confiere con distincion formal el presente certificado a:")}) Tj',
+    );
     b.writeln('ET');
 
     // 6. Nombre del Estudiante (Grande, centrado, destacado)
@@ -289,17 +330,25 @@ class PedagogicalReportPdfGenerator {
     b.writeln('/F1 11 Tf');
     b.writeln('0.25 0.3 0.35 rg');
     b.writeln('80 430 Td');
-    b.writeln('(${_sanitize("En reconocimiento a la maestria demostrada en la disciplina de: ${config.instrument}")}) Tj');
+    b.writeln(
+      '(${_sanitize("En reconocimiento a la maestria demostrada en la disciplina de: ${config.instrument}")}) Tj',
+    );
     b.writeln('0 -20 Td');
     b.writeln('/F2 12 Tf');
     b.writeln('0.05 0.55 0.3 rg'); // Verde nivel
-    b.writeln('(${_sanitize("Nivel Evaluado: ${session.masteryLevel.toUpperCase()}")}) Tj');
+    b.writeln(
+      '(${_sanitize("Nivel Evaluado: ${session.masteryLevel.toUpperCase()}")}) Tj',
+    );
     b.writeln('/F1 10 Tf');
     b.writeln('0.4 0.45 0.5 rg');
     b.writeln('0 -18 Td');
-    b.writeln('(${_sanitize("Precision en Cents: ${session.tuningAccuracyPercentage.toStringAsFixed(1)}%  |  Tolerancia: +-5 cents  |  Desviacion: ${session.averageCentsDeviation.toStringAsFixed(1)} c")}) Tj');
+    b.writeln(
+      '(${_sanitize("Precision en Cents: ${session.tuningAccuracyPercentage.toStringAsFixed(1)}%  |  Tolerancia: +-5 cents  |  Desviacion: ${session.averageCentsDeviation.toStringAsFixed(1)} c")}) Tj',
+    );
     b.writeln('0 -16 Td');
-    b.writeln('(${_sanitize("Estabilidad de Pulso: ${session.rhythmJitterMs.toStringAsFixed(1)} ms jitter  |  Centroide: ${session.spectralCentroidHz.toStringAsFixed(0)} Hz")}) Tj');
+    b.writeln(
+      '(${_sanitize("Estabilidad de Pulso: ${session.rhythmJitterMs.toStringAsFixed(1)} ms jitter  |  Centroide: ${session.spectralCentroidHz.toStringAsFixed(0)} Hz")}) Tj',
+    );
     b.writeln('ET');
 
     // 8. Sello Acústico Ornamental Vectorial (y=160 a y=260, x=100 a x=200)
@@ -342,9 +391,13 @@ class PedagogicalReportPdfGenerator {
     b.writeln('/F1 8 Tf');
     b.writeln('0.5 0.55 0.6 rg');
     b.writeln('70 85 Td');
-    b.writeln('(${_sanitize("Credencial Acustica Digital: $tokenHash   |   Expedido el: $dateStr")}) Tj');
+    b.writeln(
+      '(${_sanitize("Credencial Acustica Digital: $tokenHash   |   Expedido el: $dateStr")}) Tj',
+    );
     b.writeln('0 -12 Td');
-    b.writeln('(${_sanitize("Tunner Open-Source Architecture | Pure Dart Offline Engine | Pagina 2 de 2")}) Tj');
+    b.writeln(
+      '(${_sanitize("Tunner Open-Source Architecture | Pure Dart Offline Engine | Pagina 2 de 2")}) Tj',
+    );
     b.writeln('ET');
 
     return b.toString();
@@ -421,7 +474,9 @@ class PedagogicalReportPdfGenerator {
     b.writeln('/F2 9.5 Tf');
     b.writeln('0.15 0.2 0.3 rg');
     b.writeln('${x + 12} ${y + h - 16} Td');
-    b.writeln('(${_sanitize("ESTABILIDAD DE MICRO-ENTONACION (DESVIACION EN CENTS vs TIEMPO)")}) Tj');
+    b.writeln(
+      '(${_sanitize("ESTABILIDAD DE MICRO-ENTONACION (DESVIACION EN CENTS vs TIEMPO)")}) Tj',
+    );
     b.writeln('ET');
 
     final plotX = x + 35.0;
@@ -440,8 +495,12 @@ class PedagogicalReportPdfGenerator {
     b.writeln('0.98 0.95 0.88 rg'); // Ámbar pálido
     // Solo dibujamos los límites
     b.writeln('0.8 0.7 0.4 RG 0.5 w');
-    b.writeln('$plotX ${midY + (15.0 * centsScale)} m ${plotX + plotW} ${midY + (15.0 * centsScale)} l S');
-    b.writeln('$plotX ${midY - (15.0 * centsScale)} m ${plotX + plotW} ${midY - (15.0 * centsScale)} l S');
+    b.writeln(
+      '$plotX ${midY + (15.0 * centsScale)} m ${plotX + plotW} ${midY + (15.0 * centsScale)} l S',
+    );
+    b.writeln(
+      '$plotX ${midY - (15.0 * centsScale)} m ${plotX + plotW} ${midY - (15.0 * centsScale)} l S',
+    );
 
     // Eje Central 0 cents (Línea discontinua o sólida gris)
     b.writeln('0.4 0.75 0.5 RG 1 w');
@@ -501,7 +560,9 @@ class PedagogicalReportPdfGenerator {
     b.writeln('/F2 9.5 Tf');
     b.writeln('0.15 0.2 0.3 rg');
     b.writeln('${x + 12} ${y + h - 16} Td');
-    b.writeln('(${_sanitize("DISTRIBUCION DE ENERGIA ARMONICA (SERIE DE FOURIER h1 - h8)")}) Tj');
+    b.writeln(
+      '(${_sanitize("DISTRIBUCION DE ENERGIA ARMONICA (SERIE DE FOURIER h1 - h8)")}) Tj',
+    );
     b.writeln('ET');
 
     final ratios = session.harmonicRatios;
@@ -555,11 +616,16 @@ class PedagogicalReportPdfGenerator {
     b.writeln('/F2 10 Tf');
     b.writeln('0.12 0.18 0.28 rg');
     b.writeln('${x + 14} ${y + h - 18} Td');
-    b.writeln('(${_sanitize("DIAGNOSTICO PEDAGOGICO FORMATIVO Y PAUTAS TECNICAS")}) Tj');
+    b.writeln(
+      '(${_sanitize("DIAGNOSTICO PEDAGOGICO FORMATIVO Y PAUTAS TECNICAS")}) Tj',
+    );
     b.writeln('ET');
 
     // Texto de diagnóstico con ajuste de linea (word-wrap a 85 caracteres)
-    final diagnosticLines = _wrapLines(session.pedagogicalDiagnostic, maxChars: 85);
+    final diagnosticLines = _wrapLines(
+      session.pedagogicalDiagnostic,
+      maxChars: 85,
+    );
     double cursorY = y + h - 36;
     const double lineStep = 12.0;
     final double minY = y + 10.0;
@@ -585,8 +651,15 @@ class PedagogicalReportPdfGenerator {
 
     b.writeln('/F1 8 Tf');
     b.writeln('0.3 0.35 0.4 rg');
-    for (int i = 0; i < session.recommendations.length && cursorY >= minY; i++) {
-      final recLines = _wrapLines('- ${session.recommendations[i]}', maxChars: 85);
+    for (
+      int i = 0;
+      i < session.recommendations.length && cursorY >= minY;
+      i++
+    ) {
+      final recLines = _wrapLines(
+        '- ${session.recommendations[i]}',
+        maxChars: 85,
+      );
       for (int j = 0; j < recLines.length && cursorY >= minY; j++) {
         final lineText = j == 0 ? recLines[j] : '  ${recLines[j]}';
         b.writeln('1 0 0 1 ${x + 14} $cursorY Tm');
@@ -728,7 +801,8 @@ class PedagogicalReportPdfGenerator {
     // Objetos de páginas y sus flujos de contenidos
     for (int p = 0; p < totalPages; p++) {
       final streamObjIndex = 6 + (p * 2);
-      final pageObject = '<< /Type /Page /Parent 2 0 R '
+      final pageObject =
+          '<< /Type /Page /Parent 2 0 R '
           '/MediaBox [0 0 $pageWidth $pageHeight] '
           '/Contents $streamObjIndex 0 R '
           '/Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> >>';
@@ -742,7 +816,8 @@ class PedagogicalReportPdfGenerator {
     }
 
     // Objeto Info
-    final infoObject = '<< /Title ($cleanTitle) '
+    final infoObject =
+        '<< /Title ($cleanTitle) '
         '/Author ($cleanAuthor) '
         '/Creator (Tunner Open-Source Platform) '
         '/Producer (Tunner Pedagogical Report Generator ISO 32000-1) >>';
@@ -780,7 +855,8 @@ class PedagogicalReportPdfGenerator {
 
     xrefBuilder.writeln('trailer');
     xrefBuilder.writeln(
-        '<< /Size $totalObjectsCount /Root 1 0 R /Info $infoObjIndex 0 R >>');
+      '<< /Size $totalObjectsCount /Root 1 0 R /Info $infoObjIndex 0 R >>',
+    );
     xrefBuilder.writeln('startxref');
     xrefBuilder.writeln('$startXref');
     xrefBuilder.writeln('%%EOF');

@@ -9,7 +9,7 @@ import '../../../core/audio/domain/canonical_wav_codec.dart';
 import '../../../core/audio/domain/i_studio_audio_engine.dart';
 import '../../../core/file_system/domain/i_platform_file_gateway.dart';
 import '../../../core/file_system/domain/studio_file_system_repository.dart';
-import '../../../core/logging/infrastructure/studio_debug_logger.dart';
+import '../../../core/logging/domain/i_studio_logger.dart';
 import '../../audio_synthesizer/domain/i_audio_synthesizer_service.dart';
 import '../domain/in_memory_media_vault_repository.dart';
 import '../domain/i_media_io_port.dart';
@@ -30,6 +30,7 @@ class MediaVaultViewModel extends ChangeNotifier {
   final StudioFileSystemRepository? _fileSystemRepository;
   final IStudioAudioEngine? _audioEngine;
   final IAudioSynthesizerService? _audioSynthesizer;
+  final IStudioLogger _logger;
   void Function(MediaAssetEntity asset, MediaSynergyTarget target)?
   onDispatchToTool;
 
@@ -62,12 +63,14 @@ class MediaVaultViewModel extends ChangeNotifier {
     IStudioAudioEngine? audioEngine,
     IAudioSynthesizerService? audioSynthesizer,
     TimelineProjectEntity? initialTimeline,
+    IStudioLogger logger = const NoOpStudioLogger(),
     this.onDispatchToTool,
   }) : _repository = repository ?? InMemoryMediaVaultRepository(),
        _ioService = ioService ?? const NoOpMediaIoService(),
        _fileGateway = fileGateway,
        _fileSystemRepository = fileSystemRepository,
        _audioEngine = audioEngine,
+       _logger = logger,
        _audioSynthesizer = audioSynthesizer,
        _timeline = initialTimeline ?? TimelineProjectEntity.defaultWorkspace() {
     if (_fileSystemRepository != null) {
@@ -111,7 +114,7 @@ class MediaVaultViewModel extends ChangeNotifier {
       );
       return result.success;
     } catch (e) {
-      StudioDebugLogger.instance.warning(
+      _logger.warning(
         'MediaVaultViewModel',
         'Error en seleccion de archivo: $e',
       );
@@ -143,7 +146,7 @@ class MediaVaultViewModel extends ChangeNotifier {
       await repo.saveFile(relativePath: relativePath, bytes: result.bytes);
       return relativePath;
     } catch (e) {
-      StudioDebugLogger.instance.warning(
+      _logger.warning(
         'MediaVaultViewModel',
         'Error guardando exportacion en disco: $e',
       );
@@ -281,7 +284,7 @@ class MediaVaultViewModel extends ChangeNotifier {
         await _audioSynthesizer.playPcmWav(wavBytes, volume: 0.85);
       }
     } catch (e) {
-      StudioDebugLogger.instance.warning(
+      _logger.warning(
         'MediaVaultViewModel',
         'Error en pre-escucha de activo ${asset.id}: $e',
       );
@@ -523,7 +526,7 @@ class MediaVaultViewModel extends ChangeNotifier {
         bytes: bytes,
       );
     } catch (e) {
-      StudioDebugLogger.instance.warning(
+      _logger.warning(
         'MediaVaultViewModel',
         'Error persistiendo catalogo en disco: $e',
       );

@@ -1,6 +1,6 @@
 import 'dart:math';
-import 'package:tunner/features/sheet_music/domain/score_tree.dart';
-import '../../tuner/domain/note_entity.dart';
+import 'package:tunner/core/music_domain/score_tree.dart';
+import 'package:tunner/core/music_domain/note_entity.dart';
 import '../../practice_recorder/domain/practice_recording_entity.dart';
 import 'i_practice_evaluator_service.dart';
 import 'note_evaluation_entity.dart';
@@ -26,14 +26,17 @@ class PracticeEvaluatorService implements IPracticeEvaluatorService {
     final double sustainScore = sustainRatioPct;
 
     if (expectedNote.isRest) {
-      final bool isSilent = detectedNoteName == '--' || detectedFrequency <= 0.0;
+      final bool isSilent =
+          detectedNoteName == '--' || detectedFrequency <= 0.0;
       return NoteEvaluationEntity(
         expectedNote: expectedNote,
         soundingExpectedNoteName: '--',
         detectedNoteName: detectedNoteName,
         detectedFrequency: detectedFrequency,
         centsDeviation: detectedCents,
-        timingCategory: isSilent ? NoteTimingCategory.onTime : NoteTimingCategory.early,
+        timingCategory: isSilent
+            ? NoteTimingCategory.onTime
+            : NoteTimingCategory.early,
         timingDeltaMs: timingDeltaMs,
         sustainRatioPercentage: 100.0,
         isPitchAccurate: isSilent,
@@ -44,7 +47,9 @@ class PracticeEvaluatorService implements IPracticeEvaluatorService {
       );
     }
 
-    final String targetSoundingNote = (soundingExpectedNoteName != null && soundingExpectedNoteName.isNotEmpty)
+    final String targetSoundingNote =
+        (soundingExpectedNoteName != null &&
+            soundingExpectedNoteName.isNotEmpty)
         ? soundingExpectedNoteName
         : expectedNote.noteName;
 
@@ -73,7 +78,7 @@ class PracticeEvaluatorService implements IPracticeEvaluatorService {
     final bool noteMatches = (targetFreq > 0 && detectedFreq > 0)
         ? (targetFreq / detectedFreq - 1.0).abs() < 0.01
         : targetSoundingNote.trim().toLowerCase() ==
-            detectedNoteName.trim().toLowerCase();
+              detectedNoteName.trim().toLowerCase();
 
     final double centsAbs = detectedCents.abs();
     final bool isPitchAccurate = noteMatches && centsAbs <= toleranceCents;
@@ -102,7 +107,8 @@ class PracticeEvaluatorService implements IPracticeEvaluatorService {
     }
 
     // Ponderación multidimensional: Afinación 45%, Tempo 30%, Sostenimiento 25%
-    final double overall = (pitchScore * 0.45) + (rhythmScore * 0.30) + (sustainScore * 0.25);
+    final double overall =
+        (pitchScore * 0.45) + (rhythmScore * 0.30) + (sustainScore * 0.25);
 
     return NoteEvaluationEntity(
       expectedNote: expectedNote,
@@ -154,9 +160,15 @@ class PracticeEvaluatorService implements IPracticeEvaluatorService {
       );
     }
 
-    final nonRestEvaluations = evaluations.where((e) => !e.expectedNote.isRest).toList();
-    final int total = nonRestEvaluations.isNotEmpty ? nonRestEvaluations.length : evaluations.length;
-    final activeList = nonRestEvaluations.isNotEmpty ? nonRestEvaluations : evaluations;
+    final nonRestEvaluations = evaluations
+        .where((e) => !e.expectedNote.isRest)
+        .toList();
+    final int total = nonRestEvaluations.isNotEmpty
+        ? nonRestEvaluations.length
+        : evaluations.length;
+    final activeList = nonRestEvaluations.isNotEmpty
+        ? nonRestEvaluations
+        : evaluations;
 
     int hits = 0;
     double sumPitchScore = 0.0;
@@ -191,24 +203,32 @@ class PracticeEvaluatorService implements IPracticeEvaluatorService {
     final double pitchAccPct = total > 0 ? (sumPitchScore / total) : 0.0;
     final double rhythmAccPct = total > 0 ? (sumRhythmScore / total) : 0.0;
     final double sustainAccPct = total > 0 ? (sumSustainScore / total) : 0.0;
-    final double avgCents = centsCount > 0 ? (sumCentsDeviation / centsCount) : 0.0;
-    final double avgTimingDelta = timingCount > 0 ? (sumTimingDeltaMs / timingCount) : 0.0;
-    
+    final double avgCents = centsCount > 0
+        ? (sumCentsDeviation / centsCount)
+        : 0.0;
+    final double avgTimingDelta = timingCount > 0
+        ? (sumTimingDeltaMs / timingCount)
+        : 0.0;
+
     // Ponderación multidimensional global
-    final double overallScore = (pitchAccPct * 0.45) + (rhythmAccPct * 0.30) + (sustainAccPct * 0.25);
+    final double overallScore =
+        (pitchAccPct * 0.45) + (rhythmAccPct * 0.30) + (sustainAccPct * 0.25);
 
     // Determinación de tendencia rítmica (rushing vs dragging)
     RhythmTendency rhythmTendency;
     String rhythmTendencyDesc;
     if (avgTimingDelta < -25.0) {
       rhythmTendency = RhythmTendency.rushing;
-      rhythmTendencyDesc = 'Tendencia a apresurar los ataques (${avgTimingDelta.round()} ms promedio)';
+      rhythmTendencyDesc =
+          'Tendencia a apresurar los ataques (${avgTimingDelta.round()} ms promedio)';
     } else if (avgTimingDelta > 25.0) {
       rhythmTendency = RhythmTendency.dragging;
-      rhythmTendencyDesc = 'Tendencia a retrasar los ataques (+${avgTimingDelta.round()} ms promedio)';
+      rhythmTendencyDesc =
+          'Tendencia a retrasar los ataques (+${avgTimingDelta.round()} ms promedio)';
     } else {
       rhythmTendency = RhythmTendency.stable;
-      rhythmTendencyDesc = 'Pulso rítmico centrado y consistente (${avgTimingDelta.abs().round()} ms de desviación)';
+      rhythmTendencyDesc =
+          'Pulso rítmico centrado y consistente (${avgTimingDelta.abs().round()} ms de desviación)';
     }
 
     // Desglose por nota
@@ -232,13 +252,17 @@ class PracticeEvaluatorService implements IPracticeEvaluatorService {
 
     if (previousSession != null) {
       trendDelta = overallScore - previousSession.overallScore;
-      final String deltaStr = '${trendDelta >= 0 ? '+' : ''}${trendDelta.toStringAsFixed(1)}%';
+      final String deltaStr =
+          '${trendDelta >= 0 ? '+' : ''}${trendDelta.toStringAsFixed(1)}%';
       if (trendDelta > 2.0) {
-        trendText = '▲ Progreso notable ($deltaStr). Mayor solidez de afinación, tempo y duración.';
+        trendText =
+            '▲ Progreso notable ($deltaStr). Mayor solidez de afinación, tempo y duración.';
       } else if (trendDelta < -2.0) {
-        trendText = '▼ Desvío de $deltaStr vs. sesión previa. Se sugiere practicar con Smart Wait a menor BPM.';
+        trendText =
+            '▼ Desvío de $deltaStr vs. sesión previa. Se sugiere practicar con Smart Wait a menor BPM.';
       } else {
-        trendText = '● Rendimiento estable ($deltaStr). Interpretación consistente respecto a la sesión anterior.';
+        trendText =
+            '● Rendimiento estable ($deltaStr). Interpretación consistente respecto a la sesión anterior.';
       }
     }
 

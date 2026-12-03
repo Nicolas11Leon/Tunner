@@ -1,20 +1,21 @@
 import 'package:flutter/foundation.dart';
 
+import '../../../core/concurrency/domain/i_heavy_compute_runner.dart';
 import '../../../core/logging/domain/i_studio_logger.dart';
 import '../../guided_lessons/domain/curated_guided_lessons.dart';
 import '../../guided_lessons/domain/guided_lesson_entity.dart';
 import '../../guided_lessons/domain/guided_lesson_evaluator.dart';
 import '../../guided_lessons/domain/instrument_pedagogy_adapter_engine.dart';
 import '../../instrument/domain/instrument_profile_entity.dart';
-import '../../mixer/domain/mixer_track_entity.dart';
+import 'package:tunner/core/music_domain/mixer_track_entity.dart';
 import '../../modular_rack/domain/port_permission_broker.dart';
 import '../../practice_evaluator/domain/note_evaluation_entity.dart';
 import '../../practice_recorder/domain/multitrack_session_entity.dart';
-import '../../sheet_music/domain/score_tree.dart';
+import 'package:tunner/core/music_domain/score_tree.dart';
 import '../../song_library/domain/minus_one_orchestrator.dart';
 import '../../song_library/domain/minus_one_session_entity.dart';
 import '../../song_library/domain/song_decomposer_service.dart';
-import '../../song_library/domain/song_package_entity.dart';
+import 'package:tunner/core/music_domain/song_package_entity.dart';
 import '../../tuner/domain/hardware_audio_endpoint.dart';
 import '../domain/autotune_config_entity.dart';
 import '../domain/i_vocal_take_file_gateway.dart';
@@ -32,13 +33,15 @@ class VocalPedagogyController {
   final MinusOneOrchestrator _minusOneOrchestrator;
   final PortPermissionBroker _portPermissionBroker;
   final IVocalTakeFileGateway _vocalTakeFileGateway;
+  final IHeavyComputeRunner _heavyComputeRunner;
   final IStudioLogger _logger;
   final VoidCallback _onNotify;
   final VoidCallback _onAutoSave;
 
   DateTime? _lastLessonFrameTime;
   void Function(String lessonId)? onLessonCompleted;
-  ScaleQuantizationResult _lastAutoTuneResult = ScaleQuantizationResult.unvoiced(0.0);
+  ScaleQuantizationResult _lastAutoTuneResult =
+      ScaleQuantizationResult.unvoiced(0.0);
   SongPackage? _lastConvertedVocalPackage;
   VocalScoreConversionResult? _lastVocalConversionResult;
   MinusOneSessionEntity? _activeMinusOneSession;
@@ -50,39 +53,49 @@ class VocalPedagogyController {
     required VocalAutoTuneProcessor autoTuneProcessor,
     required VoidCallback onNotify,
     required VoidCallback onAutoSave,
-    InstrumentPedagogyAdapterEngine pedagogyAdapter = const InstrumentPedagogyAdapterEngine(),
+    InstrumentPedagogyAdapterEngine pedagogyAdapter =
+        const InstrumentPedagogyAdapterEngine(),
     VocalScoreConverter vocalScoreConverter = const VocalScoreConverter(),
     MinusOneOrchestrator minusOneOrchestrator = const MinusOneOrchestrator(),
     PortPermissionBroker portPermissionBroker = const PortPermissionBroker(),
-    IVocalTakeFileGateway vocalTakeFileGateway = const NoOpVocalTakeFileGateway(),
+    IVocalTakeFileGateway vocalTakeFileGateway =
+        const NoOpVocalTakeFileGateway(),
+    IHeavyComputeRunner heavyComputeRunner = const InlineHeavyComputeRunner(),
     IStudioLogger logger = const NoOpStudioLogger(),
-  })  : _guidedLessonEvaluator = guidedLessonEvaluator,
-        _autoTuneProcessor = autoTuneProcessor,
-        _pedagogyAdapter = pedagogyAdapter,
-        _vocalScoreConverter = vocalScoreConverter,
-        _minusOneOrchestrator = minusOneOrchestrator,
-        _portPermissionBroker = portPermissionBroker,
-        _vocalTakeFileGateway = vocalTakeFileGateway,
-        _logger = logger,
-        _onNotify = onNotify,
-        _onAutoSave = onAutoSave;
+  }) : _guidedLessonEvaluator = guidedLessonEvaluator,
+       _autoTuneProcessor = autoTuneProcessor,
+       _pedagogyAdapter = pedagogyAdapter,
+       _vocalScoreConverter = vocalScoreConverter,
+       _minusOneOrchestrator = minusOneOrchestrator,
+       _portPermissionBroker = portPermissionBroker,
+       _vocalTakeFileGateway = vocalTakeFileGateway,
+       _heavyComputeRunner = heavyComputeRunner,
+       _logger = logger,
+       _onNotify = onNotify,
+       _onAutoSave = onAutoSave;
 
-  GuidedLessonProgressEntity? get activeLessonProgress => _guidedLessonEvaluator.activeProgress;
+  GuidedLessonProgressEntity? get activeLessonProgress =>
+      _guidedLessonEvaluator.activeProgress;
   bool get hasActiveGuidedLesson => _guidedLessonEvaluator.hasActiveLesson;
   VocalAutoTuneProcessor get autoTuneProcessor => _autoTuneProcessor;
   AutoTuneConfigEntity get autoTuneConfig => _autoTuneProcessor.config;
   bool get isAutoTuneActive => _autoTuneProcessor.config.isEnabled;
   ScaleQuantizationResult get lastAutoTuneResult => _lastAutoTuneResult;
   SongPackage? get lastConvertedVocalPackage => _lastConvertedVocalPackage;
-  VocalScoreConversionResult? get lastVocalConversionResult => _lastVocalConversionResult;
+  VocalScoreConversionResult? get lastVocalConversionResult =>
+      _lastVocalConversionResult;
   MinusOneSessionEntity? get activeMinusOneSession => _activeMinusOneSession;
-  bool get isMinusOneActive => _activeMinusOneSession?.isMinusOneActive ?? false;
+  bool get isMinusOneActive =>
+      _activeMinusOneSession?.isMinusOneActive ?? false;
   bool get isHeadphonesConnected => _isHeadphonesConnected;
-  List<HardwareAudioEndpoint> get hardwareAudioEndpoints => _hardwareAudioEndpoints;
+  List<HardwareAudioEndpoint> get hardwareAudioEndpoints =>
+      _hardwareAudioEndpoints;
 
   PortPermissionBroker get portPermissionBroker => _portPermissionBroker;
 
-  List<GuidedLessonEntity> availableGuidedLessons(InstrumentProfileEntity activeInstrument) =>
+  List<GuidedLessonEntity> availableGuidedLessons(
+    InstrumentProfileEntity activeInstrument,
+  ) =>
       _pedagogyAdapter.adaptLessons(CuratedGuidedLessons.all, activeInstrument);
 
   void processPitchFrame({
@@ -100,7 +113,8 @@ class VocalPedagogyController {
       final now = DateTime.now();
       final deltaSec = _lastLessonFrameTime == null
           ? 0.05
-          : (now.difference(_lastLessonFrameTime!).inMilliseconds / 1000.0).clamp(0.01, 0.25);
+          : (now.difference(_lastLessonFrameTime!).inMilliseconds / 1000.0)
+                .clamp(0.01, 0.25);
       _lastLessonFrameTime = now;
       final progress = _guidedLessonEvaluator.evaluateSample(
         frequencyHz: pitchHz,
@@ -125,18 +139,25 @@ class VocalPedagogyController {
     InstrumentProfileEntity activeInstrument, {
     required double toleranceCents,
   }) {
-    if (hasActiveGuidedLesson && _guidedLessonEvaluator.activeProgress != null) {
+    if (hasActiveGuidedLesson &&
+        _guidedLessonEvaluator.activeProgress != null) {
       final currentLesson = _guidedLessonEvaluator.activeProgress!.lesson;
       final original = CuratedGuidedLessons.all.firstWhere(
         (l) => currentLesson.id.startsWith(l.id),
         orElse: () => currentLesson,
       );
       final adapted = _pedagogyAdapter.adaptLesson(original, activeInstrument);
-      _guidedLessonEvaluator.startLesson(adapted, customToleranceCents: toleranceCents);
+      _guidedLessonEvaluator.startLesson(
+        adapted,
+        customToleranceCents: toleranceCents,
+      );
     }
   }
 
-  void startGuidedLesson(GuidedLessonEntity lesson, {required double toleranceCents}) {
+  void startGuidedLesson(
+    GuidedLessonEntity lesson, {
+    required double toleranceCents,
+  }) {
     _lastLessonFrameTime = null;
     _guidedLessonEvaluator.startLesson(
       lesson,
@@ -161,7 +182,10 @@ class VocalPedagogyController {
     SongPackage package,
     InstrumentProfileEntity activeInstrument,
   ) {
-    return SongDecomposerService.adaptSongPackageToInstrument(package, activeInstrument);
+    return SongDecomposerService.adaptSongPackageToInstrument(
+      package,
+      activeInstrument,
+    );
   }
 
   void toggleAutoTune() {
@@ -179,7 +203,8 @@ class VocalPedagogyController {
     _onAutoSave();
   }
 
-  Future<({MultiTrackSessionEntity session, PracticeTakeEntity tunedTake})?> applyAutoTuneToRecordingTake({
+  Future<({MultiTrackSessionEntity session, PracticeTakeEntity tunedTake})?>
+  applyAutoTuneToRecordingTake({
     required MultiTrackSessionEntity session,
     required String takeId,
   }) async {
@@ -187,16 +212,30 @@ class VocalPedagogyController {
     if (takeIndex == -1) return null;
 
     final originalTake = session.takes[takeIndex];
-    var tunedTake = await _autoTuneProcessor.processPracticeTakeAsync(take: originalTake);
+    final effectiveConfig = _autoTuneProcessor.config;
+    var tunedTake = await _heavyComputeRunner.run(() {
+      final worker = VocalAutoTuneProcessor(config: effectiveConfig);
+      return worker.processPracticeTake(
+        take: originalTake,
+        customConfig: effectiveConfig,
+      );
+    });
 
     if (originalTake.filePath.isNotEmpty) {
       try {
-        final rawBytes = await _vocalTakeFileGateway.readTakeBytes(originalTake.filePath);
+        final rawBytes = await _vocalTakeFileGateway.readTakeBytes(
+          originalTake.filePath,
+        );
         if (rawBytes != null && rawBytes.isNotEmpty) {
-          final processedWavBytes = await _autoTuneProcessor.processWavBytesAsync(
-            wavBytes: rawBytes,
-            pitchTrack: originalTake.pitchTrack,
-          );
+          final pitchTrack = originalTake.pitchTrack;
+          final processedWavBytes = await _heavyComputeRunner.run(() {
+            final worker = VocalAutoTuneProcessor(config: effectiveConfig);
+            return worker.processWavBytes(
+              wavBytes: rawBytes,
+              pitchTrack: pitchTrack,
+              customConfig: effectiveConfig,
+            );
+          });
           final savedPath = await _vocalTakeFileGateway.saveAutoTunedWavBytes(
             originalFilePath: originalTake.filePath,
             takeId: originalTake.id,
@@ -216,7 +255,8 @@ class VocalPedagogyController {
       }
     }
 
-    final updatedTakes = List<PracticeTakeEntity>.from(session.takes)..add(tunedTake);
+    final updatedTakes = List<PracticeTakeEntity>.from(session.takes)
+      ..add(tunedTake);
     return (
       session: session.copyWith(takes: updatedTakes),
       tunedTake: tunedTake,
@@ -290,16 +330,24 @@ class VocalPedagogyController {
     String? targetTrackId,
   }) {
     MixerConsoleEntity nextMixer;
-    if (_activeMinusOneSession != null && _activeMinusOneSession!.isMinusOneActive) {
+    if (_activeMinusOneSession != null &&
+        _activeMinusOneSession!.isMinusOneActive) {
       final userTrack = _activeMinusOneSession!.userTrackId;
-      nextMixer = _minusOneOrchestrator.restoreFullEnsembleMixer(mixerConsole, userTrack);
+      nextMixer = _minusOneOrchestrator.restoreFullEnsembleMixer(
+        mixerConsole,
+        userTrack,
+      );
       _activeMinusOneSession = _activeMinusOneSession!.copyWith(
         isMinusOneActive: false,
         isMutedUserTrack: false,
       );
     } else {
-      final trackId = targetTrackId ??
-          _minusOneOrchestrator.detectUserTrack(activePackage, activeInstrument.id);
+      final trackId =
+          targetTrackId ??
+          _minusOneOrchestrator.detectUserTrack(
+            activePackage,
+            activeInstrument.id,
+          );
       _activeMinusOneSession = _minusOneOrchestrator.createSession(
         package: activePackage,
         userTrackId: trackId,
@@ -321,7 +369,8 @@ class VocalPedagogyController {
     required String trackId,
   }) {
     var workingMixer = mixerConsole;
-    if (_activeMinusOneSession != null && _activeMinusOneSession!.userTrackId != trackId) {
+    if (_activeMinusOneSession != null &&
+        _activeMinusOneSession!.userTrackId != trackId) {
       workingMixer = _minusOneOrchestrator.restoreFullEnsembleMixer(
         workingMixer,
         _activeMinusOneSession!.userTrackId,
@@ -361,7 +410,10 @@ class VocalPedagogyController {
   }
 
   void recordMinusOneEvaluation(NoteEvaluationEntity evaluation) {
-    if (_activeMinusOneSession == null || !_activeMinusOneSession!.isMinusOneActive) return;
+    if (_activeMinusOneSession == null ||
+        !_activeMinusOneSession!.isMinusOneActive) {
+      return;
+    }
     _activeMinusOneSession = _minusOneOrchestrator.recordEvaluation(
       _activeMinusOneSession!,
       evaluation,
@@ -371,7 +423,9 @@ class VocalPedagogyController {
 
   void resetMinusOneEvaluations() {
     if (_activeMinusOneSession != null) {
-      _activeMinusOneSession = _activeMinusOneSession!.copyWith(evaluations: const []);
+      _activeMinusOneSession = _activeMinusOneSession!.copyWith(
+        evaluations: const [],
+      );
       _onNotify();
     }
   }

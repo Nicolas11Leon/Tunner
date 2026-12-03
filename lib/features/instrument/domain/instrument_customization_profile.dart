@@ -2,7 +2,7 @@ import 'dart:math' as math;
 import '../../../core/domain/theory/theory.dart';
 import 'universal_instrument_definition.dart';
 import 'per_note_detuning_profile.dart';
-import '../../tuner/domain/temperament_engine.dart';
+import 'package:tunner/core/music_domain/temperament_engine.dart';
 
 /// Agregado de personalización física, tímbrica y microtonal para cualquier instrumento.
 class InstrumentCustomizationProfile {

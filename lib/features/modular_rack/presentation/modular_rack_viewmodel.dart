@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import '../../../core/audio/domain/audio_pcm_frame.dart';
 import '../../../core/audio/domain/i_studio_audio_engine.dart';
 import '../../../core/audio/domain/i_studio_audio_input_engine.dart';
+import '../../../core/channels/domain/i_studio_patchbay_routing_service.dart';
 import '../../../core/logging/domain/i_studio_logger.dart';
 import '../../instrument/domain/instrument_customization_profile.dart';
 import '../../instrument/domain/universal_instrument_definition.dart';
@@ -14,7 +15,7 @@ import '../../project_format/domain/project_storage_repository.dart';
 import '../../project_format/domain/tunner_project_package.dart';
 import '../../project_format/domain/tunner_tool_preset.dart';
 import '../../../core/file_system/domain/i_platform_file_gateway.dart';
-import '../../tuner/domain/note_entity.dart';
+import 'package:tunner/core/music_domain/note_entity.dart';
 import '../../tuner/presentation/tuner_viewmodel.dart';
 import '../domain/atomic_signal_event.dart';
 import '../domain/interoperable_module_node.dart';
@@ -59,8 +60,8 @@ class StandardRackNode implements InteroperableModuleNode {
     required this.moduleType,
     required ModularRackViewModel parentVm,
     required Set<SignalType> acceptedTypes,
-  })  : _parentVm = parentVm,
-        _acceptedTypes = acceptedTypes;
+  }) : _parentVm = parentVm,
+       _acceptedTypes = acceptedTypes;
 
   @override
   bool get isProcessingActive {
@@ -202,6 +203,7 @@ class ModularRackViewModel extends ChangeNotifier {
   final IPlatformFileGateway? _fileGateway;
   final IStudioAudioEngine? audioEngine;
   final IStudioAudioInputEngine? audioInputEngine;
+  final IStudioPatchbayRoutingService? patchbayService;
   final IStudioLogger _logger;
   TunerViewModel? _tunerViewModel;
   StreamSubscription<AudioPcmFrame>? _audioInputSubscription;
@@ -219,12 +221,13 @@ class ModularRackViewModel extends ChangeNotifier {
     IPlatformFileGateway? fileGateway,
     this.audioEngine,
     this.audioInputEngine,
+    this.patchbayService,
     TunerViewModel? tunerViewModel,
     IStudioLogger? logger,
-  })  : _storageRepo = storageRepository ?? const NoOpProjectStorageRepository(),
-        _fileGateway = fileGateway,
-        _tunerViewModel = tunerViewModel,
-        _logger = logger ?? const NoOpStudioLogger() {
+  }) : _storageRepo = storageRepository ?? const NoOpProjectStorageRepository(),
+       _fileGateway = fileGateway,
+       _tunerViewModel = tunerViewModel,
+       _logger = logger ?? const NoOpStudioLogger() {
     _initializeDefaultRack();
     _bindAudioInputEngine();
     if (_tunerViewModel != null) {
@@ -304,7 +307,8 @@ class ModularRackViewModel extends ChangeNotifier {
     final nowMicros = DateTime.now().microsecondsSinceEpoch;
 
     if (vm.frequency > 20.0 &&
-        (vm.frequency != _lastForwardedPitchHz || vm.noteName != _lastForwardedNoteName)) {
+        (vm.frequency != _lastForwardedPitchHz ||
+            vm.noteName != _lastForwardedNoteName)) {
       _lastForwardedPitchHz = vm.frequency;
       _lastForwardedNoteName = vm.noteName;
 
@@ -424,68 +428,111 @@ class ModularRackViewModel extends ChangeNotifier {
     });
   }
 
-  void _handleNodeTransportEvent(StandardRackNode node, TransportControlEvent event) {
+  void _handleNodeTransportEvent(
+    StandardRackNode node,
+    TransportControlEvent event,
+  ) {
     node.lastTransportCommand = event.command;
     final vm = _tunerViewModel;
     final cmd = event.command;
 
     switch (node.moduleType) {
       case RackModuleType.metronome:
-        if (cmd == TransportCommand.play && vm != null && !vm.isMetronomePlaying) {
+        if (cmd == TransportCommand.play &&
+            vm != null &&
+            !vm.isMetronomePlaying) {
           _fireAndLog(vm.startSongWithCountIn(), 'startMetronomeFromBus');
-        } else if ((cmd == TransportCommand.pause || cmd == TransportCommand.stop) &&
+        } else if ((cmd == TransportCommand.pause ||
+                cmd == TransportCommand.stop) &&
             vm != null &&
             vm.isMetronomePlaying) {
           vm.stopSong();
         } else if (cmd == TransportCommand.stop) {
-          _fireAndLog(audioEngine?.getChannel('metronome_click').stop(), 'stopMetronomeChannel');
+          _fireAndLog(
+            audioEngine?.getChannel('metronome_click').stop(),
+            'stopMetronomeChannel',
+          );
         }
       case RackModuleType.practiceRecorder:
         if (cmd == TransportCommand.record) {
           if (audioInputEngine != null && !audioInputEngine!.isCapturing) {
-            _fireAndLog(audioInputEngine!.startCapture(), 'startCaptureForRecorder');
+            _fireAndLog(
+              audioInputEngine!.startCapture(),
+              'startCaptureForRecorder',
+            );
           }
           if (vm != null && !vm.isAudioRecording) {
-            _fireAndLog(vm.startPracticeRecording(), 'startPracticeRecordingFromBus');
+            _fireAndLog(
+              vm.startPracticeRecording(),
+              'startPracticeRecordingFromBus',
+            );
           }
         } else if (cmd == TransportCommand.toggleRecord) {
-          _fireAndLog(vm?.togglePracticeRecording(), 'togglePracticeRecordingFromBus');
-        } else if (cmd == TransportCommand.stop || cmd == TransportCommand.pause) {
+          _fireAndLog(
+            vm?.togglePracticeRecording(),
+            'togglePracticeRecordingFromBus',
+          );
+        } else if (cmd == TransportCommand.stop ||
+            cmd == TransportCommand.pause) {
           if (vm != null && vm.isAudioRecording) {
-            _fireAndLog(vm.stopPracticeRecording(), 'stopPracticeRecordingFromBus');
+            _fireAndLog(
+              vm.stopPracticeRecording(),
+              'stopPracticeRecordingFromBus',
+            );
           }
           if (vm != null && vm.isPlayingAudio) {
-            _fireAndLog(vm.stopActiveRecordingPlayback(), 'stopPlaybackFromBus');
+            _fireAndLog(
+              vm.stopActiveRecordingPlayback(),
+              'stopPlaybackFromBus',
+            );
           }
           if (cmd == TransportCommand.stop) {
             if (audioInputEngine != null && audioInputEngine!.isCapturing) {
-              _fireAndLog(audioInputEngine!.stopCapture(), 'stopCaptureFromRecorderBus');
+              _fireAndLog(
+                audioInputEngine!.stopCapture(),
+                'stopCaptureFromRecorderBus',
+              );
             }
-            _fireAndLog(audioEngine?.getChannel('practice_take').stop(), 'stopPracticeChannel');
+            _fireAndLog(
+              audioEngine?.getChannel('practice_take').stop(),
+              'stopPracticeChannel',
+            );
           }
         } else if (cmd == TransportCommand.rewind) {
-          _fireAndLog(vm?.seekPlayback(Duration.zero), 'rewindPracticePlayback');
+          _fireAndLog(
+            vm?.seekPlayback(Duration.zero),
+            'rewindPracticePlayback',
+          );
         }
       case RackModuleType.strobeTuner:
         if (cmd == TransportCommand.play || cmd == TransportCommand.record) {
           if (audioInputEngine != null && !audioInputEngine!.isCapturing) {
-            _fireAndLog(audioInputEngine!.startCapture(), 'startCaptureForTuner');
+            _fireAndLog(
+              audioInputEngine!.startCapture(),
+              'startCaptureForTuner',
+            );
           }
           if (vm != null && !vm.isRecording) {
             _fireAndLog(vm.toggleRecording(), 'startTunerFromBus');
           }
-        } else if (cmd == TransportCommand.stop || cmd == TransportCommand.pause) {
+        } else if (cmd == TransportCommand.stop ||
+            cmd == TransportCommand.pause) {
           if (vm != null && vm.isRecording) {
             _fireAndLog(vm.toggleRecording(), 'stopTunerFromBus');
           }
-          if (cmd == TransportCommand.stop && audioInputEngine != null && audioInputEngine!.isCapturing) {
+          if (cmd == TransportCommand.stop &&
+              audioInputEngine != null &&
+              audioInputEngine!.isCapturing) {
             _fireAndLog(audioInputEngine!.stopCapture(), 'stopCaptureFromBus');
           }
         }
       case RackModuleType.harmonicDrone:
         if (cmd == TransportCommand.stop || cmd == TransportCommand.pause) {
           _fireAndLog(vm?.stopDrone(), 'stopDroneFromBus');
-          _fireAndLog(audioEngine?.getChannel('harmonic_drone').stop(), 'stopDroneChannel');
+          _fireAndLog(
+            audioEngine?.getChannel('harmonic_drone').stop(),
+            'stopDroneChannel',
+          );
         }
       case RackModuleType.scoreNotation:
         if (cmd == TransportCommand.rewind) {
@@ -496,7 +543,10 @@ class ModularRackViewModel extends ChangeNotifier {
       case RackModuleType.earTrainer:
         if (cmd == TransportCommand.stop || cmd == TransportCommand.pause) {
           _fireAndLog(vm?.stopReferenceTone(), 'stopReferenceToneFromBus');
-          _fireAndLog(audioEngine?.getChannel('tuning_diapason').stop(), 'stopDiapasonChannel');
+          _fireAndLog(
+            audioEngine?.getChannel('tuning_diapason').stop(),
+            'stopDiapasonChannel',
+          );
         }
       case RackModuleType.vocalAutoTune:
       case RackModuleType.spectrogram:
@@ -508,7 +558,10 @@ class ModularRackViewModel extends ChangeNotifier {
     }
   }
 
-  void _handleNodeCalibrationEvent(StandardRackNode node, TuningCalibrationEvent event) {
+  void _handleNodeCalibrationEvent(
+    StandardRackNode node,
+    TuningCalibrationEvent event,
+  ) {
     node.lastCalibratedA4Hz = event.referenceA4Hz;
     node.lastTemperamentName = event.temperamentName;
     _lastReferenceA4Hz = event.referenceA4Hz;
@@ -602,7 +655,9 @@ class ModularRackViewModel extends ChangeNotifier {
             node.moduleType == RackModuleType.practiceRecorder ||
             node.moduleType == RackModuleType.earTrainer)) {
       _fireAndLog(
-        engine.getChannel(node.nodeId).setVolume(event.rmsLevel.clamp(0.0, 1.0)),
+        engine
+            .getChannel(node.nodeId)
+            .setVolume(event.rmsLevel.clamp(0.0, 1.0)),
         'syncChannelVolume_${node.nodeId}',
       );
     }
@@ -639,17 +694,27 @@ class ModularRackViewModel extends ChangeNotifier {
     final tuner = RackModuleEntity.standard(RackModuleType.strobeTuner, 0);
     final metronome = RackModuleEntity.standard(RackModuleType.metronome, 1);
     final score = RackModuleEntity.standard(RackModuleType.scoreNotation, 2);
-    final recorder = RackModuleEntity.standard(RackModuleType.practiceRecorder, 3);
+    final recorder = RackModuleEntity.standard(
+      RackModuleType.practiceRecorder,
+      3,
+    );
 
     _activeModules.addAll([tuner, metronome, score, recorder]);
 
-    _registerNodeForModule(tuner, {SignalType.audioPcm, SignalType.tuningCalibration});
+    _registerNodeForModule(tuner, {
+      SignalType.audioPcm,
+      SignalType.tuningCalibration,
+    });
     _registerNodeForModule(metronome, {SignalType.transportControl});
-    _registerNodeForModule(score, {SignalType.temporalClock, SignalType.pitchEvents});
-    _registerNodeForModule(
-      recorder,
-      {SignalType.audioPcm, SignalType.temporalClock, SignalType.transportControl},
-    );
+    _registerNodeForModule(score, {
+      SignalType.temporalClock,
+      SignalType.pitchEvents,
+    });
+    _registerNodeForModule(recorder, {
+      SignalType.audioPcm,
+      SignalType.temporalClock,
+      SignalType.transportControl,
+    });
 
     final metroClock = metronome.outputPorts.firstWhere(
       (p) => p.signalType == SignalType.temporalClock,
@@ -658,7 +723,10 @@ class ModularRackViewModel extends ChangeNotifier {
       (p) => p.signalType == SignalType.temporalClock,
     );
     signalBus.addConnection(
-      ModuleConnection.pointToPoint(source: metroClock, destination: scoreClock),
+      ModuleConnection.pointToPoint(
+        source: metroClock,
+        destination: scoreClock,
+      ),
     );
 
     final tunerPitch = tuner.outputPorts.firstWhere(
@@ -668,11 +736,17 @@ class ModularRackViewModel extends ChangeNotifier {
       (p) => p.signalType == SignalType.pitchEvents,
     );
     signalBus.addConnection(
-      ModuleConnection.pointToPoint(source: tunerPitch, destination: scorePitch),
+      ModuleConnection.pointToPoint(
+        source: tunerPitch,
+        destination: scorePitch,
+      ),
     );
   }
 
-  void _registerNodeForModule(RackModuleEntity module, Set<SignalType> acceptedTypes) {
+  void _registerNodeForModule(
+    RackModuleEntity module,
+    Set<SignalType> acceptedTypes,
+  ) {
     final node = StandardRackNode(
       nodeId: module.moduleId,
       moduleType: module.moduleType,
@@ -685,7 +759,9 @@ class ModularRackViewModel extends ChangeNotifier {
   /// Cambia el instrumento universal activo y actualiza perfiles timbricos/visuales.
   void selectInstrument(UniversalInstrumentDefinition instrument) {
     _activeInstrument = instrument;
-    _activeCustomization = InstrumentCustomizationProfile.defaultFor(instrument);
+    _activeCustomization = InstrumentCustomizationProfile.defaultFor(
+      instrument,
+    );
     updateCustomization(_activeCustomization);
   }
 
@@ -696,23 +772,48 @@ class ModularRackViewModel extends ChangeNotifier {
       case RackModuleType.spectrogram:
         return {SignalType.audioPcm, SignalType.tuningCalibration};
       case RackModuleType.scoreNotation:
-        return {SignalType.temporalClock, SignalType.pitchEvents, SignalType.transportControl};
+        return {
+          SignalType.temporalClock,
+          SignalType.pitchEvents,
+          SignalType.transportControl,
+        };
       case RackModuleType.practiceRecorder:
-        return {SignalType.audioPcm, SignalType.temporalClock, SignalType.transportControl};
+        return {
+          SignalType.audioPcm,
+          SignalType.temporalClock,
+          SignalType.transportControl,
+        };
       case RackModuleType.vocalAutoTune:
-        return {SignalType.audioPcm, SignalType.pitchEvents, SignalType.tuningCalibration};
+        return {
+          SignalType.audioPcm,
+          SignalType.pitchEvents,
+          SignalType.tuningCalibration,
+        };
       case RackModuleType.harmonicDrone:
-        return {SignalType.tuningCalibration, SignalType.pitchEvents, SignalType.transportControl};
+        return {
+          SignalType.tuningCalibration,
+          SignalType.pitchEvents,
+          SignalType.transportControl,
+        };
       case RackModuleType.chordAnalyzer:
         return {SignalType.audioPcm, SignalType.pitchEvents};
       case RackModuleType.guidedLessons:
         return {SignalType.temporalClock, SignalType.pitchEvents};
       case RackModuleType.earTrainer:
-        return {SignalType.pitchEvents, SignalType.audioPcm, SignalType.tuningCalibration, SignalType.transportControl};
+        return {
+          SignalType.pitchEvents,
+          SignalType.audioPcm,
+          SignalType.tuningCalibration,
+          SignalType.transportControl,
+        };
       case RackModuleType.metronome:
         return {SignalType.transportControl};
       case RackModuleType.djConsole:
-        return {SignalType.audioPcm, SignalType.temporalClock, SignalType.transportControl};
+        return {
+          SignalType.audioPcm,
+          SignalType.temporalClock,
+          SignalType.transportControl,
+        };
       case RackModuleType.stemMixer:
         return {SignalType.audioPcm, SignalType.transportControl};
     }
@@ -783,7 +884,10 @@ class ModularRackViewModel extends ChangeNotifier {
 
   void _shutdownSubsystemForModule(RackModuleEntity module) {
     final hasOtherActive = _activeModules.any(
-      (m) => m.moduleId != module.moduleId && m.moduleType == module.moduleType && m.isPoweredOn,
+      (m) =>
+          m.moduleId != module.moduleId &&
+          m.moduleType == module.moduleType &&
+          m.isPoweredOn,
     );
     if (hasOtherActive) return;
 
@@ -809,31 +913,45 @@ class ModularRackViewModel extends ChangeNotifier {
         case RackModuleType.practiceRecorder:
           _isRecording = false;
           if (vm != null && vm.isAudioRecording) {
-            _fireAndLog(vm.stopPracticeRecording(), 'shutdownPracticeRecording');
+            _fireAndLog(
+              vm.stopPracticeRecording(),
+              'shutdownPracticeRecording',
+            );
           }
           if (vm != null && vm.isPlayingAudio) {
-            _fireAndLog(vm.stopActiveRecordingPlayback(), 'shutdownPracticePlayback');
+            _fireAndLog(
+              vm.stopActiveRecordingPlayback(),
+              'shutdownPracticePlayback',
+            );
           }
           _fireAndLog(
             audioEngine?.getChannel('practice_take').stop(),
             'shutdownPracticeTakeChannel',
           );
-          _stopCaptureIfNoActiveAudioConsumers(excludingModuleId: module.moduleId);
+          _stopCaptureIfNoActiveAudioConsumers(
+            excludingModuleId: module.moduleId,
+          );
         case RackModuleType.vocalAutoTune:
           if (vm != null && vm.isAutoTuneActive) {
             vm.toggleAutoTune();
           }
-          _stopCaptureIfNoActiveAudioConsumers(excludingModuleId: module.moduleId);
+          _stopCaptureIfNoActiveAudioConsumers(
+            excludingModuleId: module.moduleId,
+          );
         case RackModuleType.strobeTuner:
           if (vm != null && vm.isRecording) {
             _fireAndLog(vm.toggleRecording(), 'shutdownStrobeTuner');
           }
-          _stopCaptureIfNoActiveAudioConsumers(excludingModuleId: module.moduleId);
+          _stopCaptureIfNoActiveAudioConsumers(
+            excludingModuleId: module.moduleId,
+          );
         case RackModuleType.chordAnalyzer:
           if (vm != null && vm.isChordRecognitionActive) {
             vm.setChordRecognitionActive(false);
           }
-          _stopCaptureIfNoActiveAudioConsumers(excludingModuleId: module.moduleId);
+          _stopCaptureIfNoActiveAudioConsumers(
+            excludingModuleId: module.moduleId,
+          );
         case RackModuleType.scoreNotation:
           if (vm != null) {
             vm.scorePlaybackCoordinator.stopPlayback();
@@ -861,7 +979,9 @@ class ModularRackViewModel extends ChangeNotifier {
             'shutdownInstrumentNoteChannel',
           );
         case RackModuleType.spectrogram:
-          _stopCaptureIfNoActiveAudioConsumers(excludingModuleId: module.moduleId);
+          _stopCaptureIfNoActiveAudioConsumers(
+            excludingModuleId: module.moduleId,
+          );
         case RackModuleType.djConsole:
         case RackModuleType.stemMixer:
           break;
@@ -876,7 +996,9 @@ class ModularRackViewModel extends ChangeNotifier {
     });
   }
 
-  void _stopCaptureIfNoActiveAudioConsumers({required String excludingModuleId}) {
+  void _stopCaptureIfNoActiveAudioConsumers({
+    required String excludingModuleId,
+  }) {
     final input = audioInputEngine;
     if (input == null || !input.isCapturing) return;
     final hasOtherAudioConsumer = _activeModules.any(
@@ -905,7 +1027,11 @@ class ModularRackViewModel extends ChangeNotifier {
   }
 
   /// Conecta dos puertos en modo punto a punto o broadcast.
-  void connectPorts(PortId source, PortId destination, {bool broadcast = false}) {
+  void connectPorts(
+    PortId source,
+    PortId destination, {
+    bool broadcast = false,
+  }) {
     if (broadcast) {
       signalBus.addConnection(ModuleConnection.broadcast(source: source));
     } else {
@@ -939,7 +1065,9 @@ class ModularRackViewModel extends ChangeNotifier {
           direction: PortDirection.output,
         ),
         timestampMicros: DateTime.now().microsecondsSinceEpoch,
-        command: _isSessionRunning ? TransportCommand.play : TransportCommand.pause,
+        command: _isSessionRunning
+            ? TransportCommand.play
+            : TransportCommand.pause,
       ),
     );
 
@@ -1014,8 +1142,12 @@ class ModularRackViewModel extends ChangeNotifier {
         final score = _activeModules[1];
         signalBus.addConnection(
           ModuleConnection.pointToPoint(
-            source: tuner.outputPorts.firstWhere((p) => p.signalType == SignalType.pitchEvents),
-            destination: score.inputPorts.firstWhere((p) => p.signalType == SignalType.pitchEvents),
+            source: tuner.outputPorts.firstWhere(
+              (p) => p.signalType == SignalType.pitchEvents,
+            ),
+            destination: score.inputPorts.firstWhere(
+              (p) => p.signalType == SignalType.pitchEvents,
+            ),
           ),
         );
         break;
@@ -1028,8 +1160,12 @@ class ModularRackViewModel extends ChangeNotifier {
         final rec = _activeModules[1];
         signalBus.addConnection(
           ModuleConnection.pointToPoint(
-            source: tune.outputPorts.firstWhere((p) => p.signalType == SignalType.audioPcm),
-            destination: rec.inputPorts.firstWhere((p) => p.signalType == SignalType.audioPcm),
+            source: tune.outputPorts.firstWhere(
+              (p) => p.signalType == SignalType.audioPcm,
+            ),
+            destination: rec.inputPorts.firstWhere(
+              (p) => p.signalType == SignalType.audioPcm,
+            ),
           ),
         );
         break;
@@ -1088,7 +1224,10 @@ class ModularRackViewModel extends ChangeNotifier {
 
     for (int i = 0; i < package.tools.length; i++) {
       final preset = package.tools[i];
-      final mod = preset.toModuleEntity(i, customId: 'mod_${preset.moduleTypeCode}_$i');
+      final mod = preset.toModuleEntity(
+        i,
+        customId: 'mod_${preset.moduleTypeCode}_$i',
+      );
       _activeModules.add(mod);
       _registerNodeForModule(mod, getAcceptedSignalsForType(mod.moduleType));
     }
@@ -1108,7 +1247,8 @@ class ModularRackViewModel extends ChangeNotifier {
 
       if (conn.isBroadcast) {
         signalBus.addConnection(ModuleConnection.broadcast(source: sourcePort));
-      } else if (conn.destinationModuleId != null && conn.destinationPortId != null) {
+      } else if (conn.destinationModuleId != null &&
+          conn.destinationPortId != null) {
         final destMod = _activeModules.cast<RackModuleEntity?>().firstWhere(
           (m) => m?.moduleId == conn.destinationModuleId,
           orElse: () => null,
@@ -1120,7 +1260,10 @@ class ModularRackViewModel extends ChangeNotifier {
           );
           if (destPort != null) {
             signalBus.addConnection(
-              ModuleConnection.pointToPoint(source: sourcePort, destination: destPort),
+              ModuleConnection.pointToPoint(
+                source: sourcePort,
+                destination: destPort,
+              ),
             );
           }
         }
@@ -1145,25 +1288,39 @@ class ModularRackViewModel extends ChangeNotifier {
     final newOrder = _activeModules.length;
     final module = preset.toModuleEntity(
       newOrder,
-      customId: 'imported_${preset.moduleTypeCode}_${DateTime.now().microsecondsSinceEpoch}',
+      customId:
+          'imported_${preset.moduleTypeCode}_${DateTime.now().microsecondsSinceEpoch}',
     );
     _activeModules.add(module);
-    _registerNodeForModule(module, getAcceptedSignalsForType(module.moduleType));
+    _registerNodeForModule(
+      module,
+      getAcceptedSignalsForType(module.moduleType),
+    );
     notifyListeners();
   }
 
   /// Guarda el proyecto actual en disco con compresion binaria (.tunner).
-  Future<String> saveProjectToFile({String? filePath, String? projectName}) async {
+  Future<String> saveProjectToFile({
+    String? filePath,
+    String? projectName,
+  }) async {
     final package = createProjectPackage(
       projectName: projectName ?? 'Proyecto Tunner',
     );
-    final safeName = projectName?.toLowerCase().replaceAll(RegExp(r'[^a-zA-Z0-9_\-]'), '_') ?? 'proyecto';
+    final safeName =
+        projectName?.toLowerCase().replaceAll(
+          RegExp(r'[^a-zA-Z0-9_\-]'),
+          '_',
+        ) ??
+        'proyecto';
     String target;
     if (filePath != null && filePath.isNotEmpty) {
       target = filePath;
     } else {
       final docsDir = await _fileGateway?.getDocumentsDirectoryPath() ?? '';
-      target = docsDir.isNotEmpty ? '$docsDir/$safeName.tunner' : '$safeName.tunner';
+      target = docsDir.isNotEmpty
+          ? '$docsDir/$safeName.tunner'
+          : '$safeName.tunner';
     }
     await _storageRepo.saveProject(target, package);
     return target;
@@ -1177,7 +1334,9 @@ class ModularRackViewModel extends ChangeNotifier {
 
   /// Abre el selector nativo para cargar un proyecto `.tunner`.
   Future<String?> pickAndLoadProject() async {
-    final picked = await _fileGateway?.pickFile(allowedExtensions: const ['tunner']);
+    final picked = await _fileGateway?.pickFile(
+      allowedExtensions: const ['tunner'],
+    );
     final path = picked?.path;
     if (path == null || path.isEmpty) return null;
     await loadProjectFromFile(path);
@@ -1185,7 +1344,10 @@ class ModularRackViewModel extends ChangeNotifier {
   }
 
   /// Exporta una herramienta a un archivo binario comprimido (.tnt).
-  Future<String> exportToolPresetToFile(String moduleId, [String? filePath]) async {
+  Future<String> exportToolPresetToFile(
+    String moduleId, [
+    String? filePath,
+  ]) async {
     final preset = exportToolPreset(moduleId);
     final target = filePath ?? '${moduleId}_preset.tnt';
     await _storageRepo.saveToolPreset(target, preset);
@@ -1200,7 +1362,9 @@ class ModularRackViewModel extends ChangeNotifier {
 
   /// Abre el selector nativo para importar un preset de herramienta `.tnt`.
   Future<String?> pickAndImportToolPreset() async {
-    final picked = await _fileGateway?.pickFile(allowedExtensions: const ['tnt']);
+    final picked = await _fileGateway?.pickFile(
+      allowedExtensions: const ['tnt'],
+    );
     final path = picked?.path;
     if (path == null || path.isEmpty) return null;
     await importToolPresetFromFile(path);

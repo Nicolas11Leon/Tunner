@@ -2,9 +2,21 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'app/studio_composition_root.dart';
+import 'core/audio/domain/i_audio_transcoder_port.dart';
+import 'core/audio/domain/i_studio_audio_device_matrix_service.dart';
+import 'core/audio/domain/i_studio_audio_engine.dart';
+import 'core/audio/domain/i_studio_audio_input_engine.dart';
+import 'core/audio/domain/i_studio_master_clock_service.dart';
+import 'core/channels/domain/i_studio_patchbay_routing_service.dart';
 import 'core/design_system/studio_theme_provider.dart';
+import 'core/file_system/domain/i_platform_file_gateway.dart';
+import 'core/file_system/domain/i_studio_workspace_file_system.dart';
+import 'core/logging/domain/i_studio_logger.dart';
 import 'core/logging/infrastructure/studio_debug_logger.dart';
 import 'core/theme/tunner_theme.dart';
+import 'features/dj_console/presentation/dj_console_view_model.dart';
+import 'features/media_vault/presentation/media_vault_viewmodel.dart';
+import 'features/modular_rack/presentation/modular_rack_viewmodel.dart';
 import 'features/navigation/presentation/main_app_shell.dart';
 import 'features/tuner_viewmodel.dart';
 
@@ -15,11 +27,43 @@ void main() {
   runApp(
     MultiProvider(
       providers: [
-        Provider<StudioCompositionRoot>.value(value: compositionRoot),
+        Provider<IStudioWorkspaceFileSystem>.value(
+          value: compositionRoot.fileSystemService,
+        ),
+        Provider<IPlatformFileGateway>.value(
+          value: compositionRoot.platformFileGateway,
+        ),
+        Provider<IAudioTranscoderPort>.value(
+          value: compositionRoot.audioTranscoder,
+        ),
+        Provider<IStudioAudioEngine>.value(value: compositionRoot.audioEngine),
+        Provider<IStudioAudioInputEngine>.value(
+          value: compositionRoot.audioInputEngine,
+        ),
+        Provider<IStudioAudioDeviceMatrixService>.value(
+          value: compositionRoot.audioMatrixService,
+        ),
+        Provider<IStudioMasterClockService>.value(
+          value: compositionRoot.masterClockService,
+        ),
+        Provider<IStudioPatchbayRoutingService>.value(
+          value: compositionRoot.patchbayService,
+        ),
+        Provider<IStudioLogger>.value(value: compositionRoot.logger),
         ChangeNotifierProvider(
-          create: (_) => compositionRoot.createTunerViewModel(seedDefaults: true),
+          create: (_) =>
+              compositionRoot.createTunerViewModel(seedDefaults: true),
         ),
         ChangeNotifierProvider.value(value: compositionRoot.themeController),
+        ChangeNotifierProvider<ModularRackViewModel>(
+          create: (_) => compositionRoot.createModularRackViewModel(),
+        ),
+        ChangeNotifierProvider<DjConsoleViewModel>(
+          create: (_) => compositionRoot.createDjConsoleViewModel(),
+        ),
+        ChangeNotifierProvider<MediaVaultViewModel>(
+          create: (_) => compositionRoot.createMediaVaultViewModel(),
+        ),
       ],
       child: TunnerApp(compositionRoot: compositionRoot),
     ),
@@ -45,7 +89,9 @@ class _TunnerAppState extends State<TunnerApp> {
 
   void _attachThemeControllerSync(StudioThemeController controller) {
     if (identical(_observedThemeController, controller)) return;
-    _observedThemeController?.removeListener(_handleStudioThemeControllerChanged);
+    _observedThemeController?.removeListener(
+      _handleStudioThemeControllerChanged,
+    );
     _observedThemeController = controller;
     _observedThemeController?.addListener(_handleStudioThemeControllerChanged);
   }
@@ -66,7 +112,9 @@ class _TunnerAppState extends State<TunnerApp> {
 
   @override
   void dispose() {
-    _observedThemeController?.removeListener(_handleStudioThemeControllerChanged);
+    _observedThemeController?.removeListener(
+      _handleStudioThemeControllerChanged,
+    );
     _fallbackThemeController.dispose();
     widget.compositionRoot?.dispose();
     super.dispose();
@@ -82,7 +130,9 @@ class _TunnerAppState extends State<TunnerApp> {
         statusBarColor: Colors.transparent,
         statusBarIconBrightness: isLight ? Brightness.dark : Brightness.light,
         systemNavigationBarColor: palette.scaffoldBackground,
-        systemNavigationBarIconBrightness: isLight ? Brightness.dark : Brightness.light,
+        systemNavigationBarIconBrightness: isLight
+            ? Brightness.dark
+            : Brightness.light,
       ),
     );
   }

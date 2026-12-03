@@ -1,4 +1,3 @@
-import 'dart:isolate';
 import 'dart:math' as math;
 import 'dart:typed_data';
 import '../../../core/audio/domain/offline_wav_decoder.dart';
@@ -20,9 +19,9 @@ class VocalAutoTuneProcessor {
     AutoTuneConfigEntity? config,
     ScaleQuantizer? quantizer,
     TdPsolaPitchShifter? pitchShifter,
-  })  : _config = config ?? const AutoTuneConfigEntity(),
-        _quantizer = quantizer ?? ScaleQuantizer(),
-        _pitchShifter = pitchShifter ?? const TdPsolaPitchShifter();
+  }) : _config = config ?? const AutoTuneConfigEntity(),
+       _quantizer = quantizer ?? ScaleQuantizer(),
+       _pitchShifter = pitchShifter ?? const TdPsolaPitchShifter();
 
   AutoTuneConfigEntity get config => _config;
 
@@ -100,7 +99,9 @@ class VocalAutoTuneProcessor {
 
       // En la toma afinada, la frecuencia converge hacia la nota objetivo
       // y la desviación en cents se escala por (1.0 - correctionAmount)
-      final double residualCents = quant.centsDeviation * (1.0 - effectiveConfig.correctionAmount.clamp(0.0, 1.0));
+      final double residualCents =
+          quant.centsDeviation *
+          (1.0 - effectiveConfig.correctionAmount.clamp(0.0, 1.0));
 
       tunedPitchTrack.add(
         TimedPitchSample(
@@ -119,42 +120,6 @@ class VocalAutoTuneProcessor {
       name: '${take.name} (AutoTuned)',
       pitchTrack: tunedPitchTrack,
     );
-  }
-
-  /// Ejecuta [processPracticeTake] fuera del hilo de UI mediante [Isolate.run].
-  Future<PracticeTakeEntity> processPracticeTakeAsync({
-    required PracticeTakeEntity take,
-    AutoTuneConfigEntity? customConfig,
-  }) {
-    final effectiveConfig = customConfig ?? _config;
-    return Isolate.run(() {
-      final worker = VocalAutoTuneProcessor(config: effectiveConfig);
-      return worker.processPracticeTake(take: take, customConfig: effectiveConfig);
-    });
-  }
-
-  /// Ejecuta [processWavBytes] fuera del hilo de UI mediante [Isolate.run].
-  /// Si [pitchTrack] se omite, el contorno f0 se extrae automaticamente desde el WAV.
-  Future<Uint8List> processWavBytesAsync({
-    required Uint8List wavBytes,
-    List<TimedPitchSample>? pitchTrack,
-    AutoTuneConfigEntity? customConfig,
-    int windowSize = OfflinePitchContourAnalyzer.defaultWindowSize,
-    int hopSize = OfflinePitchContourAnalyzer.defaultHopSize,
-    double crossfadeMs = 8.0,
-  }) {
-    final effectiveConfig = customConfig ?? _config;
-    return Isolate.run(() {
-      final worker = VocalAutoTuneProcessor(config: effectiveConfig);
-      return worker.processWavBytes(
-        wavBytes: wavBytes,
-        pitchTrack: pitchTrack,
-        customConfig: effectiveConfig,
-        windowSize: windowSize,
-        hopSize: hopSize,
-        crossfadeMs: crossfadeMs,
-      );
-    });
   }
 
   /// Procesa un archivo WAV (PCM 16-bit, PCM 24-bit o IEEE Float 32-bit, mono o estereo)
@@ -184,7 +149,8 @@ class VocalAutoTuneProcessor {
     }
 
     final bool autoExtractedTrack = pitchTrack == null;
-    final List<TimedPitchSample> activePitchTrack = pitchTrack ??
+    final List<TimedPitchSample> activePitchTrack =
+        pitchTrack ??
         const OfflinePitchContourAnalyzer()
             .analyzeSamples(
               monoSamples,
@@ -207,8 +173,10 @@ class VocalAutoTuneProcessor {
     final int maxGapMs = autoExtractedTrack
         ? math.max(80, ((hopSize / sampleRate) * 1000.0 * 2.5).round())
         : 80;
-    final int requestedFadeSamples =
-        math.max(0, ((crossfadeMs.clamp(0.0, 40.0) / 1000.0) * sampleRate).round());
+    final int requestedFadeSamples = math.max(
+      0,
+      ((crossfadeMs.clamp(0.0, 40.0) / 1000.0) * sampleRate).round(),
+    );
 
     // Agrupar muestras sonoras contiguas con afinacion objetivo equivalente
     // para evitar saltos de fase en fronteras de ventanas de 20-50 ms.
@@ -223,7 +191,8 @@ class VocalAutoTuneProcessor {
         tempQuantizer.quantize(
           detectedPitchHz: 0.0,
           config: effectiveConfig,
-          deltaSeconds: (firstNextMs - firstSample.timeMs).clamp(1, 1000) / 1000.0,
+          deltaSeconds:
+              (firstNextMs - firstSample.timeMs).clamp(1, 1000) / 1000.0,
         );
         p++;
         continue;
@@ -232,7 +201,8 @@ class VocalAutoTuneProcessor {
       final firstQuant = tempQuantizer.quantize(
         detectedPitchHz: firstSample.frequencyHz,
         config: effectiveConfig,
-        deltaSeconds: (firstNextMs - firstSample.timeMs).clamp(1, 1000) / 1000.0,
+        deltaSeconds:
+            (firstNextMs - firstSample.timeMs).clamp(1, 1000) / 1000.0,
       );
 
       final int groupStartMs = firstSample.timeMs;
@@ -256,9 +226,11 @@ class VocalAutoTuneProcessor {
           deltaSeconds: (candNextMs - candidate.timeMs).clamp(1, 1000) / 1000.0,
         );
 
-        final bool sameNote = candQuant.targetNoteName == firstQuant.targetNoteName;
+        final bool sameNote =
+            candQuant.targetNoteName == firstQuant.targetNoteName;
         final bool closeRatio =
-            (candQuant.pitchShiftRatio - firstQuant.pitchShiftRatio).abs() < 0.01;
+            (candQuant.pitchShiftRatio - firstQuant.pitchShiftRatio).abs() <
+            0.01;
         if (!sameNote || !closeRatio) break;
 
         groupEndMs = candNextMs;
@@ -274,14 +246,21 @@ class VocalAutoTuneProcessor {
       final double avgRatio = weightedRatioSum / groupCount;
       if (!firstQuant.isVoiced || (avgRatio - 1.0).abs() < 0.005) continue;
 
-      final int startSample =
-          ((groupStartMs / 1000.0) * sampleRate).round().clamp(0, totalFrames);
-      final int endSample =
-          ((groupEndMs / 1000.0) * sampleRate).round().clamp(startSample, totalFrames);
+      final int startSample = ((groupStartMs / 1000.0) * sampleRate)
+          .round()
+          .clamp(0, totalFrames);
+      final int endSample = ((groupEndMs / 1000.0) * sampleRate).round().clamp(
+        startSample,
+        totalFrames,
+      );
       final int segmentLen = endSample - startSample;
       if (segmentLen < 48) continue;
 
-      final segment = Float64List.sublistView(monoSamples, startSample, endSample);
+      final segment = Float64List.sublistView(
+        monoSamples,
+        startSample,
+        endSample,
+      );
       final shifted = _pitchShifter.shiftPitch(
         inputSamples: segment,
         pitchShiftRatio: avgRatio,

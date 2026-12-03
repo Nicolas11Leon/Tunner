@@ -2,7 +2,7 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 import '../../../core/audio/domain/reverb/schroeder_reverb_engine.dart';
 import '../../../core/domain/theory/theory.dart';
-import '../../song_library/domain/song_package_entity.dart';
+import 'package:tunner/core/music_domain/song_package_entity.dart';
 import '../../universal_importer/domain/canonical_midi_exporter.dart';
 import 'dj_stem_isolation_entity.dart';
 

@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../../core/design_system/atoms/studio_text_controller_scope.dart';
 import '../../../core/theme/tunner_theme.dart';
-import '../../sheet_music/domain/score_tree.dart';
+import 'package:tunner/core/music_domain/score_tree.dart';
 import '../../tuner_viewmodel.dart';
 import 'theme_editor_dialog.dart';
 

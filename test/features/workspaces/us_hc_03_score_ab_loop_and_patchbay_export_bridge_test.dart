@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:provider/provider.dart';
 import 'package:tunner/core/channels/domain/studio_patchbay_routing_service.dart';
 import 'package:tunner/core/design_system/studio_theme_provider.dart';
 import 'package:tunner/core/theme/tunner_theme.dart';
@@ -11,16 +12,21 @@ void main() {
   group(
     'US-HC-03: Real Score A-B Loop Coordinator Bridge & 1-Click Patchbay CH A Export',
     () {
+      late StudioPatchbayRoutingService patchbayService;
+
       Widget buildHost(TunerViewModel viewModel) {
-        return StudioThemeScope(
-          controller: StudioThemeController(),
-          child: MaterialApp(
-            home: Scaffold(
-              body: CompositionNotationWorkspaceView(
-                viewModel: viewModel,
-                palette: TunnerThemePalette.obsidianStudio,
-                onOpenLibraryModal: () {},
-                onOpenMixerModal: () {},
+        return Provider<IStudioPatchbayRoutingService>.value(
+          value: patchbayService,
+          child: StudioThemeScope(
+            controller: StudioThemeController(),
+            child: MaterialApp(
+              home: Scaffold(
+                body: CompositionNotationWorkspaceView(
+                  viewModel: viewModel,
+                  palette: TunnerThemePalette.obsidianStudio,
+                  onOpenLibraryModal: () {},
+                  onOpenMixerModal: () {},
+                ),
               ),
             ),
           ),
@@ -28,11 +34,11 @@ void main() {
       }
 
       setUp(() {
-        StudioPatchbayRoutingService().resetToDefaults();
+        patchbayService = StudioPatchbayRoutingService();
       });
 
       tearDown(() {
-        StudioPatchbayRoutingService().resetToDefaults();
+        patchbayService.dispose();
       });
 
       testWidgets(
@@ -49,9 +55,18 @@ void main() {
           await tester.pumpWidget(buildHost(viewModel));
           await tester.pumpAndSettle();
 
-          expect(viewModel.scorePlaybackCoordinator.isMeasureLoopActive, isFalse);
-          expect(viewModel.scorePlaybackCoordinator.loopStartMeasureIndex, isNull);
-          expect(viewModel.scorePlaybackCoordinator.loopEndMeasureIndex, isNull);
+          expect(
+            viewModel.scorePlaybackCoordinator.isMeasureLoopActive,
+            isFalse,
+          );
+          expect(
+            viewModel.scorePlaybackCoordinator.loopStartMeasureIndex,
+            isNull,
+          );
+          expect(
+            viewModel.scorePlaybackCoordinator.loopEndMeasureIndex,
+            isNull,
+          );
 
           final btnA = find.byKey(const Key('btn_set_loop_point_a'));
           await tester.ensureVisible(btnA);
@@ -63,7 +78,10 @@ void main() {
           await tester.tap(btnB);
           await tester.pumpAndSettle();
 
-          expect(viewModel.scorePlaybackCoordinator.isMeasureLoopActive, isTrue);
+          expect(
+            viewModel.scorePlaybackCoordinator.isMeasureLoopActive,
+            isTrue,
+          );
           expect(viewModel.scorePlaybackCoordinator.loopStartMeasureIndex, 0);
           expect(viewModel.scorePlaybackCoordinator.loopEndMeasureIndex, 0);
 
@@ -80,9 +98,18 @@ void main() {
           await tester.tap(btnClear);
           await tester.pumpAndSettle();
 
-          expect(viewModel.scorePlaybackCoordinator.isMeasureLoopActive, isFalse);
-          expect(viewModel.scorePlaybackCoordinator.loopStartMeasureIndex, isNull);
-          expect(viewModel.scorePlaybackCoordinator.loopEndMeasureIndex, isNull);
+          expect(
+            viewModel.scorePlaybackCoordinator.isMeasureLoopActive,
+            isFalse,
+          );
+          expect(
+            viewModel.scorePlaybackCoordinator.loopStartMeasureIndex,
+            isNull,
+          );
+          expect(
+            viewModel.scorePlaybackCoordinator.loopEndMeasureIndex,
+            isNull,
+          );
 
           final clearedPaint = tester.widget<CustomPaint>(activeCanvasFinder);
           final clearedPainter = clearedPaint.painter! as RealSheetMusicPainter;
@@ -98,16 +125,28 @@ void main() {
           await tester.tap(find.byKey(const Key('btn_set_loop_point_b')));
           await tester.pumpAndSettle();
 
-          expect(viewModel.scorePlaybackCoordinator.isMeasureLoopActive, isTrue);
+          expect(
+            viewModel.scorePlaybackCoordinator.isMeasureLoopActive,
+            isTrue,
+          );
           expect(viewModel.scorePlaybackCoordinator.loopStartMeasureIndex, 0);
           expect(viewModel.scorePlaybackCoordinator.loopEndMeasureIndex, 0);
 
           await tester.tap(find.byKey(const Key('btn_clear_ab_loop')));
           await tester.pumpAndSettle();
 
-          expect(viewModel.scorePlaybackCoordinator.isMeasureLoopActive, isFalse);
-          expect(viewModel.scorePlaybackCoordinator.loopStartMeasureIndex, isNull);
-          expect(viewModel.scorePlaybackCoordinator.loopEndMeasureIndex, isNull);
+          expect(
+            viewModel.scorePlaybackCoordinator.isMeasureLoopActive,
+            isFalse,
+          );
+          expect(
+            viewModel.scorePlaybackCoordinator.loopStartMeasureIndex,
+            isNull,
+          );
+          expect(
+            viewModel.scorePlaybackCoordinator.loopEndMeasureIndex,
+            isNull,
+          );
         },
       );
 
@@ -136,7 +175,7 @@ void main() {
           await tester.tap(sendButton);
           await tester.pumpAndSettle();
 
-          final channelA = StudioPatchbayRoutingService().matrix.channels['canal_a'];
+          final channelA = patchbayService.matrix.channels['canal_a'];
           expect(channelA, isNotNull);
           expect(
             channelA!.activeTrackTitle,

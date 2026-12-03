@@ -2,7 +2,7 @@ import '../../chord_analyzer/domain/chord_entity.dart';
 import '../../chord_analyzer/domain/polyphonic_pitch_entity.dart';
 import '../../guided_lessons/domain/guided_lesson_entity.dart';
 import '../../instrument/domain/instrument_profile_entity.dart';
-import '../../sheet_music/domain/score_tree.dart';
+import 'package:tunner/core/music_domain/score_tree.dart';
 
 /// Puerto segregado (ISP) para sesiones de lecciones guiadas.
 abstract class IGuidedLessonSessionPort {
@@ -54,10 +54,7 @@ abstract class IScoreEditorSessionPort {
     required List<String> noteNames,
     bool playAudibleFeedback = true,
   });
-  void deleteScoreNote({
-    required int measureIndex,
-    required int startTick,
-  });
+  void deleteScoreNote({required int measureIndex, required int startTick});
   void undoScoreEdit();
   void redoScoreEdit();
   void addScoreMeasure();

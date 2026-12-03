@@ -3,7 +3,7 @@ import 'dart:io';
 import '../../../core/packaging/infrastructure/tunner_package_codec_service.dart';
 import '../../../core/packaging/infrastructure/tunner_package_file_migrator.dart';
 import '../../sheet_music/domain/hierarchical_score_migrator.dart';
-import '../../sheet_music/domain/score_tree.dart';
+import 'package:tunner/core/music_domain/score_tree.dart';
 import '../domain/tunner_project_package.dart';
 import 'tunner_binary_project_codec.dart';
 

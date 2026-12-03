@@ -9,7 +9,7 @@ import 'package:tunner/features/ear_training/domain/blind_ear_trainer_engine.dar
 import 'package:tunner/features/ear_training/domain/musical_interval.dart';
 import 'package:tunner/features/pedagogy/domain/ebbinghaus_spaced_repetition_engine.dart';
 import 'package:tunner/features/pedagogy_report/domain/pedagogical_report_models.dart';
-import 'package:tunner/features/pedagogy_report/domain/pedagogical_report_pdf_generator.dart';
+import 'package:tunner/features/pedagogy_report/infrastructure/pedagogical_report_pdf_generator.dart';
 import 'package:tunner/features/practice_evaluator/data/practice_evaluator_service.dart';
 import 'package:tunner/features/score_editor/domain/score_editor_domain.dart';
 import 'package:tunner/features/sheet_music/domain/score_tree.dart';

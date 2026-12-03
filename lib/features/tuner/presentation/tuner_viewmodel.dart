@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 
 import '../../../core/concurrency/domain/i_heavy_compute_runner.dart';
+import '../../pedagogy_report/domain/i_pedagogical_report_pdf_generator.dart';
 import '../../../core/domain/theory/theory.dart' as theory;
 import '../../../core/audio/domain/i_audio_transcoder_port.dart';
 import '../../../core/audio/domain/i_studio_audio_input_engine.dart';
@@ -13,14 +14,14 @@ import '../../../core/file_system/domain/i_studio_workspace_file_system.dart';
 import '../../../core/file_system/domain/studio_file_type.dart';
 import '../domain/tuning_preset_entity.dart';
 import '../../../core/theme/tunner_theme.dart';
-import '../domain/note_entity.dart';
+import 'package:tunner/core/music_domain/note_entity.dart';
 import '../domain/i_pitch_detector_service.dart';
 import '../../metronome/domain/tempo_entity.dart';
 import '../../metronome/domain/i_metronome_service.dart';
-import '../../sheet_music/domain/score_tree.dart';
+import 'package:tunner/core/music_domain/score_tree.dart';
 import '../../sheet_music/presentation/real_sheet_music_painter.dart';
-import '../../mixer/domain/mixer_track_entity.dart';
-import '../../song_library/domain/song_package_entity.dart';
+import 'package:tunner/core/music_domain/mixer_track_entity.dart';
+import 'package:tunner/core/music_domain/song_package_entity.dart';
 import '../../song_library/domain/song_decomposer_service.dart';
 import '../../practice_evaluator/domain/i_practice_evaluator_service.dart';
 import '../../practice_evaluator/domain/note_evaluation_entity.dart';
@@ -43,7 +44,7 @@ import '../../sheet_music/domain/score_playback_coordinator.dart';
 import '../../sheet_music/domain/score_session.dart';
 import '../../transcription/domain/polyphonic_transcription_engine.dart';
 import '../../exercise_generator/domain/algorithmic_exercise_generator.dart';
-import '../domain/temperament_engine.dart';
+import 'package:tunner/core/music_domain/temperament_engine.dart';
 import '../domain/acoustic_echo_suppressor.dart';
 import '../domain/microphone_calibration_models.dart';
 import '../domain/instrument_acoustic_filter.dart';
@@ -88,8 +89,8 @@ import '../../../core/packaging/domain/i_tunner_package_codec.dart';
 import '../../../core/packaging/domain/tunner_project_package_entity.dart';
 import '../../../core/audio/domain/i_studio_audio_device_matrix_port.dart';
 import '../../../core/audio/domain/audio_device_matrix_entity.dart';
-import '../domain/tuner_session_ports.dart';
-import '../domain/tunner_project_package_transfer.dart';
+import 'tuner_session_ports.dart';
+import '../../project_format/domain/tunner_project_package_transfer.dart';
 import 'acoustic_telemetry_bus.dart';
 import 'tuner_acoustic_telemetry.dart';
 import 'controllers/tuner_calibration_and_drone_helper.dart';
@@ -320,6 +321,7 @@ class TunerViewModel extends ChangeNotifier
     this.onScoreSessionUpdated,
     ITunnerPackageCodec? packageCodec,
     IHeavyComputeRunner? heavyComputeRunner,
+    IPedagogicalReportPdfGenerator? pedagogicalPdfGenerator,
     IStudioAudioDeviceMatrixPort? audioDeviceMatrixService,
     bool ownsSynthesizer = false,
     IPlatformFileGateway? platformFileGateway,
@@ -384,12 +386,14 @@ class TunerViewModel extends ChangeNotifier
       logger: _logger,
       onNotify: notifyListeners,
       heavyComputeRunner: this.heavyComputeRunner,
+      pedagogicalPdfGenerator: pedagogicalPdfGenerator,
     );
     _vocalPedagogyController = VocalPedagogyController(
       guidedLessonEvaluator: guidedLessonEvaluator ?? GuidedLessonEvaluator(),
       autoTuneProcessor: autoTuneProcessor ?? VocalAutoTuneProcessor(),
       vocalTakeFileGateway:
           vocalTakeFileGateway ?? const NoOpVocalTakeFileGateway(),
+      heavyComputeRunner: this.heavyComputeRunner,
       logger: _logger,
       onNotify: notifyListeners,
       onAutoSave: _triggerAutoSave,
@@ -2081,10 +2085,14 @@ class TunerViewModel extends ChangeNotifier
     final int gen = ++_timbreAsyncGeneration;
     final double sampleRate = effectiveSampleRateHz;
     try {
-      final result = await _harmonicAnalyzer.analyzeAsync(
-        fundamentalHz: targetF0,
-        samples: samples,
-        sampleRate: sampleRate,
+      final maxH = _harmonicAnalyzer.maxHarmonics;
+      final copiedSamples = List<double>.from(samples, growable: false);
+      final result = await heavyComputeRunner.run(
+        () => HarmonicSeriesAnalyzer(maxHarmonics: maxH).analyze(
+          fundamentalHz: targetF0,
+          samples: copiedSamples,
+          sampleRate: sampleRate,
+        ),
       );
       if (_isDisposed || gen != _timbreAsyncGeneration) return;
       _activeTimbreAnalysis = result;

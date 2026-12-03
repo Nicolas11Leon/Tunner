@@ -2,7 +2,11 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import '../../../app/studio_composition_root.dart';
+import '../../../core/audio/domain/i_studio_audio_engine.dart';
+import '../../../core/audio/domain/i_studio_audio_input_engine.dart';
+import '../../../core/channels/domain/i_studio_patchbay_routing_service.dart';
+import '../../../core/file_system/domain/i_platform_file_gateway.dart';
+import '../../../core/logging/domain/i_studio_logger.dart';
 import '../../instrument/presentation/visual_interface_profile_ui_ext.dart';
 import '../../../../core/design_system/studio_theme_provider.dart';
 import 'modular_rack_viewmodel.dart';
@@ -46,15 +50,24 @@ class _ModularStudioRackViewState extends State<ModularStudioRackView> {
     }
     return ChangeNotifierProvider<ModularRackViewModel>(
       create: (ctx) {
-        try {
-          return ctx.read<StudioCompositionRoot>().createModularRackViewModel();
-        } on ProviderNotFoundException {
-          // Fallback para entornos de prueba aislados sin StudioCompositionRoot.
-          return ModularRackViewModel();
-        }
+        return ModularRackViewModel(
+          audioEngine: _tryRead<IStudioAudioEngine>(ctx),
+          audioInputEngine: _tryRead<IStudioAudioInputEngine>(ctx),
+          fileGateway: _tryRead<IPlatformFileGateway>(ctx),
+          patchbayService: _tryRead<IStudioPatchbayRoutingService>(ctx),
+          logger: _tryRead<IStudioLogger>(ctx),
+        );
       },
       child: body,
     );
+  }
+
+  T? _tryRead<T>(BuildContext context) {
+    try {
+      return context.read<T>();
+    } on ProviderNotFoundException {
+      return null;
+    }
   }
 }
 

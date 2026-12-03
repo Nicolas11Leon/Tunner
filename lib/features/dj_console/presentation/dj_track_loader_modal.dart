@@ -1,12 +1,13 @@
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import '../../../core/audio/domain/canonical_wav_codec.dart';
-import '../../../core/audio/infrastructure/ffmpeg_audio_transcoder_service.dart';
+import '../../../core/audio/domain/i_audio_transcoder_port.dart';
 import '../../../core/design_system/studio_theme_provider.dart';
 import '../../../core/file_system/domain/i_platform_file_gateway.dart';
-import '../../../core/logging/infrastructure/studio_debug_logger.dart';
+import '../../../core/logging/domain/i_studio_logger.dart';
 import '../../song_library/domain/song_decomposer_service.dart';
-import '../../song_library/domain/song_package_entity.dart';
+import 'package:tunner/core/music_domain/song_package_entity.dart';
 import '../domain/dj_audio_processor.dart';
 import 'dj_console_view_model.dart';
 
@@ -34,12 +35,16 @@ class DjTrackLoaderModal extends StatefulWidget {
   final String deckId;
   final DjConsoleViewModel viewModel;
   final IPlatformFileGateway? fileGateway;
+  final IAudioTranscoderPort? audioTranscoder;
+  final IStudioLogger logger;
 
   const DjTrackLoaderModal({
     super.key,
     required this.deckId,
     required this.viewModel,
     this.fileGateway,
+    this.audioTranscoder,
+    this.logger = const NoOpStudioLogger(),
   });
 
   static const List<DjStudioPresetTrack> studioLibrary = [
@@ -214,7 +219,16 @@ class _DjTrackLoaderModalState extends State<DjTrackLoaderModal>
           final ext = dotIdx >= 0
               ? name.substring(dotIdx + 1).toLowerCase()
               : '';
-          const transcoder = FfmpegAudioTranscoderService();
+          IAudioTranscoderPort transcoder;
+          if (widget.audioTranscoder != null) {
+            transcoder = widget.audioTranscoder!;
+          } else {
+            try {
+              transcoder = context.read<IAudioTranscoderPort>();
+            } on ProviderNotFoundException {
+              transcoder = const NoOpAudioTranscoderPort();
+            }
+          }
           if (ext != 'wav' && transcoder.isSupportedCompressedExtension(ext)) {
             final converted = await transcoder.transcodeToWav16BitPcm(
               bytes,
@@ -269,7 +283,7 @@ class _DjTrackLoaderModalState extends State<DjTrackLoaderModal>
         }
       }
     } catch (e) {
-      StudioDebugLogger.instance.warning(
+      widget.logger.warning(
         'DjTrackLoaderModal',
         'Error al seleccionar archivo: $e',
       );
@@ -298,10 +312,7 @@ class _DjTrackLoaderModalState extends State<DjTrackLoaderModal>
         );
       }
     } catch (e) {
-      StudioDebugLogger.instance.warning(
-        'DjTrackLoaderModal',
-        'Error al cargar ruta: $e',
-      );
+      widget.logger.warning('DjTrackLoaderModal', 'Error al cargar ruta: $e');
     }
   }
 

@@ -1,0 +1,266 @@
+import 'dart:async';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
+import '../../../../core/audio/domain/canonical_wav_codec.dart';
+import '../../domain/dj_action.dart';
+import '../../domain/dj_channel_fx_entity.dart';
+import '../../domain/dj_crossfader_entity.dart';
+import 'dj_vm_context.dart';
+
+class DjVmMixerFxController {
+  final DjVmContext ctx;
+
+  const DjVmMixerFxController(this.ctx);
+
+  void setCrossfaderPosition(double position) {
+    ctx.orchestrator.setCrossfaderPosition(position);
+    ctx.syncAudioVolumes();
+    if (!ctx.isDisposed) ctx.notifyListeners();
+  }
+
+  void setCrossfaderCurve(CrossfaderCurve curve) {
+    ctx.orchestrator.setCrossfaderCurve(curve);
+    ctx.syncAudioVolumes();
+    if (!ctx.isDisposed) ctx.notifyListeners();
+  }
+
+  void setMasterVolume(double volume) {
+    ctx.orchestrator.setMasterVolume(volume);
+    ctx.syncAudioVolumes();
+    if (!ctx.isDisposed) ctx.notifyListeners();
+  }
+
+  void togglePlay(String deckId) {
+    final id = ctx.normalizeDeckId(deckId);
+    ctx.orchestrator.togglePlay(id);
+    final isPlaying = id == 'A' ? ctx.deckA.isPlaying : ctx.deckB.isPlaying;
+    if (isPlaying) {
+      unawaited(ctx.deckAudioPlayer.playDeck(id));
+    } else {
+      unawaited(ctx.deckAudioPlayer.pauseDeck(id));
+    }
+    ctx.syncAudioVolumes();
+    if (!ctx.isDisposed) ctx.notifyListeners();
+  }
+
+  /// Inicia reproducción explícitamente en [deckId] sin alternar si ya está sonando.
+  void playDeck(String deckId) {
+    final id = ctx.normalizeDeckId(deckId);
+    final isPlaying = id == 'A' ? ctx.deckA.isPlaying : ctx.deckB.isPlaying;
+    if (!isPlaying) {
+      togglePlay(id);
+    }
+  }
+
+  /// Pausa explícitamente [deckId] sin iniciarlo si ya estaba detenido.
+  void pauseDeck(String deckId) {
+    final id = ctx.normalizeDeckId(deckId);
+    final isPlaying = id == 'A' ? ctx.deckA.isPlaying : ctx.deckB.isPlaying;
+    if (isPlaying) {
+      togglePlay(id);
+    }
+  }
+
+  /// Detiene la reproducción en todos los platos activos (Deck A y Deck B).
+  void stopAll() {
+    if (ctx.deckA.isPlaying) togglePlay('A');
+    if (ctx.deckB.isPlaying) togglePlay('B');
+  }
+
+  void triggerCue(String deckId) {
+    ctx.triggerMomentaryPulse(
+      deckId == 'A' ? DjAction.deckACue : DjAction.deckBCue,
+    );
+    ctx.orchestrator.triggerCue(deckId);
+    final deck = deckId == 'A' ? ctx.deckA : ctx.deckB;
+    unawaited(
+      ctx.deckAudioPlayer.seekDeck(
+        deckId,
+        Duration(milliseconds: deck.cuePositionMs),
+      ),
+    );
+    if (deck.isPlaying) {
+      unawaited(ctx.deckAudioPlayer.playDeck(deckId));
+    } else {
+      unawaited(ctx.deckAudioPlayer.pauseDeck(deckId));
+    }
+    ctx.syncAudioVolumes();
+    if (!ctx.isDisposed) ctx.notifyListeners();
+  }
+
+  void syncBpm(String deckId) {
+    ctx.orchestrator.syncBpm(deckId);
+    ctx.syncDeckPlaybackRate(deckId);
+    if (!ctx.isDisposed) ctx.notifyListeners();
+  }
+
+  void adjustPitch(String deckId, double delta) {
+    ctx.orchestrator.adjustPitch(deckId, delta);
+    ctx.syncDeckPlaybackRate(deckId);
+    if (!ctx.isDisposed) ctx.notifyListeners();
+  }
+
+  void resetPitch(String deckId) {
+    ctx.orchestrator.resetPitch(deckId);
+    ctx.syncDeckPlaybackRate(deckId);
+    if (!ctx.isDisposed) ctx.notifyListeners();
+  }
+
+  /// Sincroniza la velocidad de reproducción y BPM del deck con el tempo objetivo del reloj maestro.
+  void syncDeckToBpm(String deckId, double targetBpm) {
+    final id = ctx.normalizeDeckId(deckId);
+    final deck = id == 'A' ? ctx.deckA : ctx.deckB;
+    if (deck.bpm <= 0) return;
+    final multiplier = (targetBpm / deck.bpm).clamp(0.5, 2.0);
+    ctx.orchestrator.setPitchMultiplier(id, multiplier);
+    ctx.syncDeckPlaybackRate(id);
+    if (!ctx.isDisposed) ctx.notifyListeners();
+  }
+
+  void triggerHotCue(String deckId, int index) {
+    final actions = deckId == 'A'
+        ? [
+            DjAction.deckAHotCue1,
+            DjAction.deckAHotCue2,
+            DjAction.deckAHotCue3,
+            DjAction.deckAHotCue4,
+          ]
+        : [
+            DjAction.deckBHotCue1,
+            DjAction.deckBHotCue2,
+            DjAction.deckBHotCue3,
+            DjAction.deckBHotCue4,
+          ];
+    if (index >= 0 && index < actions.length) {
+      ctx.triggerMomentaryPulse(actions[index]);
+    }
+    final deckBefore = deckId == 'A' ? ctx.deckA : ctx.deckB;
+    final hadExistingCue = deckBefore.hotCues.containsKey(index);
+    ctx.orchestrator.triggerHotCue(deckId, index);
+    final deckAfter = deckId == 'A' ? ctx.deckA : ctx.deckB;
+    if (hadExistingCue) {
+      unawaited(
+        ctx.deckAudioPlayer.seekDeck(
+          deckId,
+          Duration(milliseconds: deckAfter.currentPositionMs),
+        ),
+      );
+      unawaited(ctx.deckAudioPlayer.playDeck(deckId));
+    }
+    if (!ctx.isDisposed) ctx.notifyListeners();
+  }
+
+  void clearHotCue(String deckId, int index) {
+    ctx.orchestrator.clearHotCue(deckId, index);
+    if (!ctx.isDisposed) ctx.notifyListeners();
+  }
+
+  void toggleEqKill(String deckId, String band) {
+    ctx.orchestrator.toggleEqKill(deckId, band);
+    ctx.syncDeckEffects(deckId);
+    if (!ctx.isDisposed) ctx.notifyListeners();
+  }
+
+  void setEqGains(String deckId, {double? low, double? mid, double? high}) {
+    ctx.orchestrator.setEqGains(deckId, low: low, mid: mid, high: high);
+    ctx.syncDeckEffects(deckId);
+    if (!ctx.isDisposed) ctx.notifyListeners();
+  }
+
+  void setEqBypass(String deckId, bool bypassed) {
+    ctx.orchestrator.setEqBypass(deckId, bypassed);
+    ctx.syncDeckEffects(deckId);
+    if (!ctx.isDisposed) ctx.notifyListeners();
+  }
+
+  void setChannelFilter(String deckId, double position) {
+    ctx.orchestrator.setChannelFilter(deckId, position);
+    ctx.syncDeckEffects(deckId);
+    if (!ctx.isDisposed) ctx.notifyListeners();
+  }
+
+  void setFilterBypass(String deckId, bool bypassed) {
+    ctx.orchestrator.setFilterBypass(deckId, bypassed);
+    ctx.syncDeckEffects(deckId);
+    if (!ctx.isDisposed) ctx.notifyListeners();
+  }
+
+  void toggleChannelDelay(String deckId) {
+    ctx.orchestrator.toggleChannelDelay(deckId);
+    ctx.syncDeckEffects(deckId);
+    if (!ctx.isDisposed) ctx.notifyListeners();
+  }
+
+  void setChannelDelayDivision(String deckId, DjDelayDivision division) {
+    ctx.orchestrator.setChannelDelayDivision(deckId, division);
+    ctx.syncDeckEffects(deckId);
+    if (!ctx.isDisposed) ctx.notifyListeners();
+  }
+
+  void setChannelDelayParams(
+    String deckId, {
+    double? feedback,
+    double? dryWet,
+  }) {
+    ctx.orchestrator.setChannelDelayParams(
+      deckId,
+      feedback: feedback,
+      dryWet: dryWet,
+    );
+    ctx.syncDeckEffects(deckId);
+    if (!ctx.isDisposed) ctx.notifyListeners();
+  }
+
+  void setDeckReverbSend(String deckId, double sendLevel) {
+    ctx.orchestrator.setDeckReverbSend(deckId, sendLevel);
+    ctx.syncDeckEffects(deckId);
+    if (!ctx.isDisposed) ctx.notifyListeners();
+  }
+
+  void startRecording() {
+    ctx.orchestrator.startRecording(DateTime.now().millisecondsSinceEpoch);
+    if (!ctx.isDisposed) ctx.notifyListeners();
+  }
+
+  Uint8List? stopRecording() {
+    ctx.orchestrator.stopRecording();
+    final consolidated = ctx.orchestrator.consolidateRecordingBuffer();
+    if (consolidated.isEmpty) {
+      ctx.lastRecordedWavBytes = null;
+      if (!ctx.isDisposed) ctx.notifyListeners();
+      return null;
+    }
+    ctx.lastRecordedWavBytes = CanonicalWavCodec.encodeInterleaved(
+      samples: consolidated,
+      sampleRate: ctx.audioProcessor.sampleRate,
+      numChannels: 1,
+    );
+    if (!ctx.isDisposed) ctx.notifyListeners();
+    return ctx.lastRecordedWavBytes;
+  }
+
+  void clearRecording() {
+    ctx.orchestrator.clearRecording();
+    ctx.lastRecordedWavBytes = null;
+    if (!ctx.isDisposed) ctx.notifyListeners();
+  }
+
+  /// Persiste la última sesión de mezcla grabada como un archivo estándar WAV en disco.
+  Future<bool> saveRecordingToDisk(String filePath) async {
+    final bytes = ctx.lastRecordedWavBytes ?? stopRecording();
+    if (bytes == null || bytes.isEmpty) return false;
+    try {
+      await ctx.fileSystemRepository.saveFile(
+        relativePath: filePath,
+        bytes: bytes,
+      );
+      return true;
+    } catch (e) {
+      ctx.logger.warning(
+        'DjConsoleViewModel',
+        'Error al guardar mezcla WAV en disco: $e',
+      );
+      return false;
+    }
+  }
+}

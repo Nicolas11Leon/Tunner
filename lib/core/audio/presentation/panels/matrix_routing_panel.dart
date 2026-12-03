@@ -3,13 +3,13 @@ import '../../../design_system/atoms/studio_icon.dart';
 import '../../../design_system/domain/studio_icon_catalog.dart';
 import '../../../design_system/studio_design_tokens.dart';
 import '../../domain/audio_device_matrix_entity.dart';
-import '../../infrastructure/studio_audio_device_matrix_service.dart';
+import '../../domain/i_studio_audio_device_matrix_service.dart';
 
 /// Panel de matriz universal de enrutamiento de buses (Patchbay) para canales virtuales.
 class MatrixRoutingPanel extends StatelessWidget {
   final StudioDesignTokens tokens;
   final AudioDeviceMatrixEntity matrix;
-  final StudioAudioDeviceMatrixService matrixService;
+  final IStudioAudioDeviceMatrixService matrixService;
 
   const MatrixRoutingPanel({
     super.key,
@@ -22,11 +22,19 @@ class MatrixRoutingPanel extends StatelessWidget {
     ('dj_deck_a', 'DJ Deck A (Plato Principal)', StudioIconId.moduleDjConsole),
     ('dj_deck_b', 'DJ Deck B (Plato Secundario)', StudioIconId.moduleDjConsole),
     ('metronome_click', 'Metrónomo Acústico', StudioIconId.moduleMetronome),
-    ('tuning_diapason', 'Diapasón y Tono de Afinación', StudioIconId.moduleTuner),
+    (
+      'tuning_diapason',
+      'Diapasón y Tono de Afinación',
+      StudioIconId.moduleTuner,
+    ),
     ('instrument_note', 'Teclado y Sintetizador', StudioIconId.modulePianoRoll),
     ('harmonic_drone', 'Bucle de Dron Armónico', StudioIconId.moduleDrone),
     ('practice_take', 'Tomas de Práctica', StudioIconId.moduleRecorder),
-    ('score_synth', 'Sintetizador de Partitura SMuFL', StudioIconId.moduleScoreSheet),
+    (
+      'score_synth',
+      'Sintetizador de Partitura SMuFL',
+      StudioIconId.moduleScoreSheet,
+    ),
   ];
 
   @override
@@ -96,7 +104,8 @@ class MatrixRoutingPanel extends StatelessWidget {
                     label: 'MASTER',
                     isSelected: routing == 'master',
                     activeColor: tokens.accentSuccess,
-                    onTap: () => matrixService.setChannelRouting(ch.$1, 'master'),
+                    onTap: () =>
+                        matrixService.setChannelRouting(ch.$1, 'master'),
                   ),
                   const SizedBox(width: 4),
                   _buildBusSelectorChip(
@@ -137,7 +146,9 @@ class MatrixRoutingPanel extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
         decoration: BoxDecoration(
-          color: isSelected ? activeColor.withValues(alpha: 0.25) : tokens.panelHeaderBackground,
+          color: isSelected
+              ? activeColor.withValues(alpha: 0.25)
+              : tokens.panelHeaderBackground,
           borderRadius: BorderRadius.circular(3),
           border: Border.all(
             color: isSelected ? activeColor : tokens.borderHairline,

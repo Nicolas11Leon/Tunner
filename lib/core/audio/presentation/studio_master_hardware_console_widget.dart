@@ -8,8 +8,8 @@ import '../../design_system/domain/studio_icon_catalog.dart';
 import '../../design_system/studio_design_tokens.dart';
 import '../../design_system/studio_theme_provider.dart';
 import '../domain/audio_device_matrix_entity.dart';
-import '../infrastructure/studio_audio_device_matrix_service.dart';
-import '../infrastructure/studio_master_clock_service.dart';
+import '../domain/i_studio_audio_device_matrix_service.dart';
+import '../domain/i_studio_master_clock_service.dart';
 import 'panels/hardware_endpoints_panel.dart';
 import 'panels/master_clock_panel.dart';
 import 'panels/master_strip_panel.dart';
@@ -20,8 +20,8 @@ import 'panels/matrix_routing_panel.dart';
 /// Orquesta cinco paneles atomicos estrictamente tipados para conmutar transductores fisicos,
 /// ajustar ganancia maestra, calibrar cadena DSP y enrutar canales virtuales.
 class StudioMasterHardwareConsoleWidget extends StatelessWidget {
-  final StudioAudioDeviceMatrixService matrixService;
-  final StudioMasterClockService clockService;
+  final IStudioAudioDeviceMatrixService matrixService;
+  final IStudioMasterClockService clockService;
 
   const StudioMasterHardwareConsoleWidget({
     super.key,
@@ -32,8 +32,8 @@ class StudioMasterHardwareConsoleWidget extends StatelessWidget {
   /// Despliega la consola maestra en un modal de alta fidelidad.
   static void show(
     BuildContext context, {
-    required StudioAudioDeviceMatrixService matrixService,
-    required StudioMasterClockService clockService,
+    required IStudioAudioDeviceMatrixService matrixService,
+    required IStudioMasterClockService clockService,
   }) {
     unawaited(
       showDialog<void>(

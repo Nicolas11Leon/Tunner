@@ -27,6 +27,7 @@ import '../core/file_system/domain/studio_file_system_repository.dart';
 import '../core/logging/domain/i_studio_logger.dart';
 import '../core/logging/infrastructure/studio_stderr_logger.dart';
 import '../core/terminal/application/tunner_os_kernel.dart';
+import '../features/pedagogy_report/infrastructure/pedagogical_report_pdf_generator.dart';
 import '../features/audio_synthesizer/data/memory_audio_synthesizer_service.dart';
 import '../features/audio_synthesizer/data/stem_export_persistence_service.dart';
 import '../features/audio_synthesizer/domain/i_audio_synthesizer_service.dart';
@@ -213,6 +214,7 @@ class HeadlessCompositionRoot {
       logger: logger,
       onNotify: onScoreEditorNotify ?? () {},
       heavyComputeRunner: const IsolateHeavyComputeRunner(),
+      pedagogicalPdfGenerator: const PedagogicalReportPdfGenerator(),
     );
 
     final projectStorage = LocalProjectStorageRepository();

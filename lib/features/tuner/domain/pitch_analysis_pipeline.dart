@@ -10,7 +10,7 @@ import '../../chord_analyzer/domain/polyphonic_chord_recognizer.dart';
 import '../../chord_analyzer/domain/polyphonic_multitone_detector.dart';
 import '../../chord_analyzer/domain/polyphonic_pitch_entity.dart';
 import 'instrument_acoustic_filter.dart';
-import 'mcleod_pitch_method.dart';
+import 'package:tunner/core/music_domain/mcleod_pitch_method.dart';
 import 'microphone_calibration_models.dart';
 import 'pcm16_chunk_decoder.dart';
 import 'signal_conditioning_filter.dart';

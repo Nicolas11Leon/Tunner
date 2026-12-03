@@ -2,21 +2,23 @@ import 'package:flutter/material.dart';
 import '../../design_system/atoms/studio_listenable_builder.dart';
 import '../../design_system/studio_design_tokens.dart';
 import '../../design_system/studio_theme_provider.dart';
-import '../../logging/infrastructure/studio_debug_logger.dart';
+import '../../logging/domain/i_studio_logger.dart';
+import '../domain/i_studio_audio_device_matrix_service.dart';
 import '../domain/studio_master_audio_mixer.dart';
-import '../infrastructure/studio_audio_device_matrix_service.dart';
 
 /// Mini-píldora compacta para la barra de estado inferior (Status Bar)
 /// que proporciona telemetría en tiempo real del bus maestro y acceso
 /// rápido a la Consola Maestra de E/S de Hardware.
 class StudioMasterMeterMiniPillWidget extends StatelessWidget {
-  final StudioAudioDeviceMatrixService matrixService;
+  final IStudioAudioDeviceMatrixService matrixService;
   final VoidCallback onTap;
+  final IStudioLogger logger;
 
   const StudioMasterMeterMiniPillWidget({
     super.key,
     required this.matrixService,
     required this.onTap,
+    this.logger = const NoOpStudioLogger(),
   });
 
   @override
@@ -25,7 +27,7 @@ class StudioMasterMeterMiniPillWidget extends StatelessWidget {
     try {
       tokens = StudioThemeScope.tokensOf(context);
     } catch (e, st) {
-      StudioDebugLogger.instance.warning(
+      logger.warning(
         'StudioMasterMeterMiniPillWidget',
         'StudioThemeScope no encontrado; usando studioDark: $e',
         error: e,
@@ -47,20 +49,23 @@ class StudioMasterMeterMiniPillWidget extends StatelessWidget {
             onTap: onTap,
             borderRadius: BorderRadius.circular(4.0),
             child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 7.0, vertical: 2.0),
+              padding: const EdgeInsets.symmetric(
+                horizontal: 7.0,
+                vertical: 2.0,
+              ),
               decoration: BoxDecoration(
                 color: matrix.isMuted
                     ? tokens.accentDanger.withValues(alpha: 0.15)
                     : matrix.isDimmed
-                        ? tokens.accentWarning.withValues(alpha: 0.15)
-                        : tokens.panelBackground.withValues(alpha: 0.8),
+                    ? tokens.accentWarning.withValues(alpha: 0.15)
+                    : tokens.panelBackground.withValues(alpha: 0.8),
                 borderRadius: BorderRadius.circular(4.0),
                 border: Border.all(
                   color: matrix.isMuted
                       ? tokens.accentDanger.withValues(alpha: 0.5)
                       : matrix.isDimmed
-                          ? tokens.accentWarning.withValues(alpha: 0.5)
-                          : tokens.borderHairline,
+                      ? tokens.accentWarning.withValues(alpha: 0.5)
+                      : tokens.borderHairline,
                   width: tokens.borderWidth,
                 ),
               ),
@@ -76,16 +81,17 @@ class StudioMasterMeterMiniPillWidget extends StatelessWidget {
                       color: matrix.isMuted
                           ? tokens.accentDanger
                           : matrix.isDimmed
-                              ? tokens.accentWarning
-                              : tokens.accentSuccess,
+                          ? tokens.accentWarning
+                          : tokens.accentSuccess,
                       boxShadow: [
                         BoxShadow(
-                          color: (matrix.isMuted
-                                  ? tokens.accentDanger
-                                  : matrix.isDimmed
+                          color:
+                              (matrix.isMuted
+                                      ? tokens.accentDanger
+                                      : matrix.isDimmed
                                       ? tokens.accentWarning
                                       : tokens.accentSuccess)
-                              .withValues(alpha: 0.6),
+                                  .withValues(alpha: 0.6),
                           blurRadius: 3.0,
                         ),
                       ],
@@ -107,7 +113,10 @@ class StudioMasterMeterMiniPillWidget extends StatelessWidget {
 
                   if (matrix.isMasterRecording) ...[
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 1),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 3,
+                        vertical: 1,
+                      ),
                       decoration: BoxDecoration(
                         color: Colors.redAccent,
                         borderRadius: BorderRadius.circular(2),
@@ -166,15 +175,26 @@ class StudioMasterMeterMiniPillWidget extends StatelessWidget {
                       stream: matrixService.masterMeterStream,
                       initialData: matrixService.masterMeterData,
                       builder: (context, snapshot) {
-                        final meter = snapshot.data ?? StudioStereoLevelMeterData.zero;
-                        final leftFraction = ((meter.leftPeakDb + 60.0) / 63.0).clamp(0.0, 1.0);
-                        final rightFraction = ((meter.rightPeakDb + 60.0) / 63.0).clamp(0.0, 1.0);
+                        final meter =
+                            snapshot.data ?? StudioStereoLevelMeterData.zero;
+                        final leftFraction = ((meter.leftPeakDb + 60.0) / 63.0)
+                            .clamp(0.0, 1.0);
+                        final rightFraction =
+                            ((meter.rightPeakDb + 60.0) / 63.0).clamp(0.0, 1.0);
 
                         return Column(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            _buildMicroBar(leftFraction, tokens, meter.isClipping),
-                            _buildMicroBar(rightFraction, tokens, meter.isClipping),
+                            _buildMicroBar(
+                              leftFraction,
+                              tokens,
+                              meter.isClipping,
+                            ),
+                            _buildMicroBar(
+                              rightFraction,
+                              tokens,
+                              meter.isClipping,
+                            ),
                           ],
                         );
                       },
@@ -200,7 +220,11 @@ class StudioMasterMeterMiniPillWidget extends StatelessWidget {
     );
   }
 
-  Widget _buildMicroBar(double fraction, StudioDesignTokens tokens, bool isClipping) {
+  Widget _buildMicroBar(
+    double fraction,
+    StudioDesignTokens tokens,
+    bool isClipping,
+  ) {
     Color barColor;
     if (isClipping) {
       barColor = tokens.accentDanger;

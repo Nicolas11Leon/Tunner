@@ -13,16 +13,16 @@ import '../../audio_synthesizer/domain/stem_export_entity.dart';
 import '../../exercise_generator/domain/algorithmic_exercise_generator.dart';
 import '../../instrument/domain/instrument_profile_entity.dart';
 import '../../metronome/domain/tap_tempo_result.dart';
-import '../../mixer/domain/mixer_track_entity.dart';
+import 'package:tunner/core/music_domain/mixer_track_entity.dart';
+import '../../pedagogy_report/domain/i_pedagogical_report_pdf_generator.dart';
 import '../../pedagogy_report/domain/pedagogical_report_models.dart';
-import '../../pedagogy_report/domain/pedagogical_report_pdf_generator.dart';
 import '../../practice_evaluator/domain/practice_report_entity.dart';
 import '../../practice_recorder/domain/multitrack_session_entity.dart';
 import '../../practice_recorder/domain/practice_recording_entity.dart';
-import '../../song_library/domain/song_package_entity.dart';
+import 'package:tunner/core/music_domain/song_package_entity.dart';
 import '../../transcription/domain/live_transcription_engine.dart';
 import '../../transcription/domain/polyphonic_transcription_engine.dart';
-import '../../tuner/domain/note_entity.dart';
+import 'package:tunner/core/music_domain/note_entity.dart';
 import '../../universal_importer/domain/canonical_abc_exporter.dart';
 import '../../universal_importer/domain/canonical_midi_exporter.dart';
 import '../../universal_importer/domain/canonical_musicxml_exporter.dart';
@@ -41,8 +41,7 @@ class ScoreEditorController {
   final CanonicalMidiExporter _midiExporter = const CanonicalMidiExporter();
   final CanonicalAbcExporter _abcExporter = const CanonicalAbcExporter();
   final CanonicalPdfExporter _pdfExporter = const CanonicalPdfExporter();
-  final PedagogicalReportPdfGenerator _pedagogicalPdfGenerator =
-      const PedagogicalReportPdfGenerator();
+  final IPedagogicalReportPdfGenerator? _pedagogicalPdfGenerator;
   final LiveTranscriptionEngine _transcriptionEngine =
       LiveTranscriptionEngine();
   final PolyphonicTranscriptionEngine _polyphonicTranscriptionEngine =
@@ -71,7 +70,9 @@ class ScoreEditorController {
     required IStudioLogger logger,
     required void Function() onNotify,
     IHeavyComputeRunner heavyComputeRunner = const InlineHeavyComputeRunner(),
+    IPedagogicalReportPdfGenerator? pedagogicalPdfGenerator,
   }) : _heavyComputeRunner = heavyComputeRunner,
+       _pedagogicalPdfGenerator = pedagogicalPdfGenerator,
        _audioSynthesizer = audioSynthesizer,
        _scoreImporterService = scoreImporterService,
        _stemSynthesizer = stemSynthesizer,
@@ -306,14 +307,12 @@ class ScoreEditorController {
 
   static Future<Uint8List> _exportPedagogicalPdfOffThread(
     IHeavyComputeRunner runner,
+    IPedagogicalReportPdfGenerator generator,
     PedagogicalSessionData session,
     PedagogicalReportConfig config,
   ) {
     return runner.run(
-      () => const PedagogicalReportPdfGenerator().generateReportPdf(
-        session: session,
-        config: config,
-      ),
+      () => generator.generateReportPdf(session: session, config: config),
     );
   }
 
@@ -521,10 +520,11 @@ class ScoreEditorController {
     required PedagogicalSessionData sessionData,
     required PedagogicalReportConfig config,
   }) {
-    return _pedagogicalPdfGenerator.generateReportPdf(
-      session: sessionData,
-      config: config,
-    );
+    final generator = _pedagogicalPdfGenerator;
+    if (generator == null) {
+      throw StateError('IPedagogicalReportPdfGenerator no inyectado.');
+    }
+    return generator.generateReportPdf(session: sessionData, config: config);
   }
 
   /// Compila el reporte pedagogico PDF fuera del hilo UI mediante el
@@ -533,8 +533,13 @@ class ScoreEditorController {
     required PedagogicalSessionData sessionData,
     required PedagogicalReportConfig config,
   }) {
+    final generator = _pedagogicalPdfGenerator;
+    if (generator == null) {
+      throw StateError('IPedagogicalReportPdfGenerator no inyectado.');
+    }
     return _exportPedagogicalPdfOffThread(
       _heavyComputeRunner,
+      generator,
       sessionData,
       config,
     );

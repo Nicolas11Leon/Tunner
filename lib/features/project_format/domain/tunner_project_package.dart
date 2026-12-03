@@ -1,5 +1,5 @@
 import 'package:meta/meta.dart';
-import '../../song_library/domain/song_package_entity.dart';
+import 'package:tunner/core/music_domain/song_package_entity.dart';
 import 'patchbay_routing_connection.dart';
 import 'tunner_tool_preset.dart';
 

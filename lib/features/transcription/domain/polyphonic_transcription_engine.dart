@@ -1,7 +1,7 @@
 import 'dart:math' as math;
 import '../../score_editor/domain/score_editor_domain.dart';
-import '../../sheet_music/domain/score_tree.dart';
-import '../../song_library/domain/song_package_entity.dart';
+import 'package:tunner/core/music_domain/score_tree.dart';
+import 'package:tunner/core/music_domain/song_package_entity.dart';
 import 'live_transcription_engine.dart';
 
 /// Candidato acustico que acumula estabilidad, duracion real en ms y energia para un acorde o cluster polifonico.
