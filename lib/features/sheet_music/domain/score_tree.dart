@@ -123,6 +123,8 @@ class HierarchicalNote {
   final int? velocity; // Velocidad MIDI explicita [1..127], opcional
   final String?
   dynamicMarking; // Marcacion dinamica expresiva (pp..ff), opcional
+  final String? articulation; // Articulacion opcional (staccato, accent, etc.)
+  final String? lyric; // Silaba o letra opcional asociada a la nota
 
   const HierarchicalNote({
     required this.startTick,
@@ -135,6 +137,8 @@ class HierarchicalNote {
     this.staff = 1,
     this.velocity,
     this.dynamicMarking,
+    this.articulation,
+    this.lyric,
   });
 
   /// Alias semantico de [isTied] indicando inicio o continuacion de ligadura.
@@ -152,6 +156,8 @@ class HierarchicalNote {
     int staff = 1,
     int? velocity,
     String? dynamicMarking,
+    String? articulation,
+    String? lyric,
   }) {
     return HierarchicalNote(
       startTick: startTick,
@@ -164,6 +170,8 @@ class HierarchicalNote {
       staff: staff,
       velocity: velocity,
       dynamicMarking: dynamicMarking,
+      articulation: articulation,
+      lyric: lyric,
     );
   }
 
@@ -217,6 +225,8 @@ class HierarchicalNote {
     int? staff,
     int? velocity,
     String? dynamicMarking,
+    String? articulation,
+    String? lyric,
   }) {
     return HierarchicalNote(
       startTick: startTick ?? this.startTick,
@@ -229,6 +239,8 @@ class HierarchicalNote {
       staff: staff ?? this.staff,
       velocity: velocity ?? this.velocity,
       dynamicMarking: dynamicMarking ?? this.dynamicMarking,
+      articulation: articulation ?? this.articulation,
+      lyric: lyric ?? this.lyric,
     );
   }
 
@@ -243,6 +255,8 @@ class HierarchicalNote {
     'staff': staff,
     if (velocity != null) 'velocity': velocity,
     if (dynamicMarking != null) 'dynamicMarking': dynamicMarking,
+    if (articulation != null) 'articulation': articulation,
+    if (lyric != null) 'lyric': lyric,
   };
 
   factory HierarchicalNote.fromMap(Map<String, dynamic> map) {
@@ -258,6 +272,8 @@ class HierarchicalNote {
       velocity: (map['velocity'] as num?)?.toInt(),
       dynamicMarking:
           (map['dynamicMarking'] as String?) ?? (map['dynamic'] as String?),
+      articulation: map['articulation'] as String?,
+      lyric: map['lyric'] as String?,
     );
   }
 
@@ -275,7 +291,9 @@ class HierarchicalNote {
           voice == other.voice &&
           staff == other.staff &&
           velocity == other.velocity &&
-          dynamicMarking == other.dynamicMarking;
+          dynamicMarking == other.dynamicMarking &&
+          articulation == other.articulation &&
+          lyric == other.lyric;
 
   @override
   int get hashCode => Object.hash(
@@ -289,6 +307,8 @@ class HierarchicalNote {
     staff,
     velocity,
     dynamicMarking,
+    articulation,
+    lyric,
   );
 }
 
@@ -424,6 +444,7 @@ class HierarchicalScore {
   final theory.TempoMap? tempoMap;
   final theory.KeyMap? keyMap;
   final theory.Anacrusis? anacrusis;
+  final theory.ChordTrack? chordTrack;
 
   const HierarchicalScore({
     required this.title,
@@ -435,6 +456,7 @@ class HierarchicalScore {
     this.tempoMap,
     this.keyMap,
     this.anacrusis,
+    this.chordTrack,
   });
 
   int get totalMeasures => measures.length;
@@ -469,6 +491,7 @@ class HierarchicalScore {
     theory.TempoMap? tempoMap,
     theory.KeyMap? keyMap,
     theory.Anacrusis? anacrusis,
+    theory.ChordTrack? chordTrack,
   }) {
     return HierarchicalScore(
       title: title ?? this.title,
@@ -480,6 +503,7 @@ class HierarchicalScore {
       tempoMap: tempoMap ?? this.tempoMap,
       keyMap: keyMap ?? this.keyMap,
       anacrusis: anacrusis ?? this.anacrusis,
+      chordTrack: chordTrack ?? this.chordTrack,
     );
   }
 
@@ -493,6 +517,7 @@ class HierarchicalScore {
     if (tempoMap != null) 'tempoMap': tempoMap!.toJson(),
     if (keyMap != null) 'keyMap': keyMap!.toJson(),
     if (anacrusis != null) 'anacrusis': anacrusis!.toJson(),
+    if (chordTrack != null) 'chordTrack': chordTrack!.toJson(),
   };
 
   factory HierarchicalScore.fromMap(Map<String, dynamic> map) {
@@ -508,6 +533,7 @@ class HierarchicalScore {
     final rawTempoMap = map['tempoMap'];
     final rawKeyMap = map['keyMap'];
     final rawAnacrusis = map['anacrusis'];
+    final rawChordTrack = map['chordTrack'];
 
     return HierarchicalScore(
       title: map['title'] as String? ?? '',
@@ -532,6 +558,9 @@ class HierarchicalScore {
       anacrusis: rawAnacrusis is Map<String, dynamic>
           ? theory.Anacrusis.fromJson(rawAnacrusis)
           : null,
+      chordTrack: rawChordTrack is Map<String, dynamic>
+          ? theory.ChordTrack.fromJson(rawChordTrack)
+          : null,
     );
   }
 
@@ -549,6 +578,17 @@ class HierarchicalScore {
     }
     for (int i = 0; i < measures.length; i++) {
       if (measures[i] != other.measures[i]) return false;
+    }
+    final aChords = chordTrack?.entries;
+    final bChords = other.chordTrack?.entries;
+    if ((aChords == null) != (bChords == null)) return false;
+    if (aChords != null && bChords != null) {
+      if (aChords.length != bChords.length) return false;
+      for (final entry in aChords.entries) {
+        if (bChords[entry.key]?.rawSymbol != entry.value.rawSymbol) {
+          return false;
+        }
+      }
     }
     return true;
   }

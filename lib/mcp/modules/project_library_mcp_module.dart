@@ -52,6 +52,12 @@ class ProjectLibraryMcpModule implements IMcpFeatureModule {
     _registerPrompts(registry);
   }
 
+  /// Registers only project save/load tools for `--toolset=composition`.
+  void registerCompositionToolset(McpRegistry registry) {
+    registry.registerTool(_buildProjectSaveTool());
+    registry.registerTool(_buildProjectLoadTool());
+  }
+
   // ---------------------------------------------------------------------------
   // Resources
   // ---------------------------------------------------------------------------
@@ -241,48 +247,8 @@ class ProjectLibraryMcpModule implements IMcpFeatureModule {
   // ---------------------------------------------------------------------------
 
   void _registerTools(McpRegistry registry) {
-    registry.registerTool(
-      McpToolDefinition(
-        name: 'tunner_project_save',
-        description:
-            'Saves a binary .tunner project package safely inside the workspace directory, embedding the active score and modular rack configuration.',
-        inputSchema: {
-          'type': 'object',
-          'required': ['relativePath'],
-          'properties': {
-            'relativePath': {'type': 'string'},
-            'projectName': {'type': 'string'},
-            'author': {'type': 'string'},
-            'masterBpm': {'type': 'number', 'minimum': 20.0, 'maximum': 300.0},
-            'referenceA4Hz': {
-              'type': 'number',
-              'minimum': 350.0,
-              'maximum': 500.0,
-            },
-            'musicalKey': {'type': 'string'},
-            'notes': {'type': 'string'},
-          },
-        },
-        handler: _handleProjectSave,
-      ),
-    );
-
-    registry.registerTool(
-      McpToolDefinition(
-        name: 'tunner_project_load',
-        description:
-            'Loads a binary .tunner project package from the workspace directory, updates active project state, and optionally loads its first embedded score.',
-        inputSchema: {
-          'type': 'object',
-          'required': ['relativePath'],
-          'properties': {
-            'relativePath': {'type': 'string'},
-            'loadFirstScore': {'type': 'boolean'},
-          },
-        },
-        handler: _handleProjectLoad,
-      ),
-    );
+    registry.registerTool(_buildProjectSaveTool());
+    registry.registerTool(_buildProjectLoadTool());
 
     registry.registerTool(
       McpToolDefinition(
@@ -422,6 +388,41 @@ class ProjectLibraryMcpModule implements IMcpFeatureModule {
   // ---------------------------------------------------------------------------
   // Prompts
   // ---------------------------------------------------------------------------
+
+  McpToolDefinition _buildProjectSaveTool() => McpToolDefinition(
+    name: 'tunner_project_save',
+    description:
+        'Saves a binary .tunner project package safely inside the workspace directory, embedding the active score and modular rack configuration.',
+    inputSchema: {
+      'type': 'object',
+      'required': ['relativePath'],
+      'properties': {
+        'relativePath': {'type': 'string'},
+        'projectName': {'type': 'string'},
+        'author': {'type': 'string'},
+        'masterBpm': {'type': 'number', 'minimum': 20.0, 'maximum': 300.0},
+        'referenceA4Hz': {'type': 'number', 'minimum': 350.0, 'maximum': 500.0},
+        'musicalKey': {'type': 'string'},
+        'notes': {'type': 'string'},
+      },
+    },
+    handler: _handleProjectSave,
+  );
+
+  McpToolDefinition _buildProjectLoadTool() => McpToolDefinition(
+    name: 'tunner_project_load',
+    description:
+        'Loads a binary .tunner project package from the workspace directory, updates active project state, and optionally loads its first embedded score.',
+    inputSchema: {
+      'type': 'object',
+      'required': ['relativePath'],
+      'properties': {
+        'relativePath': {'type': 'string'},
+        'loadFirstScore': {'type': 'boolean'},
+      },
+    },
+    handler: _handleProjectLoad,
+  );
 
   void _registerPrompts(McpRegistry registry) {
     registry.registerPrompt(

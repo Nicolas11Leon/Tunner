@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:math' as math;
 
 import '../../core/domain/theory/theory.dart' hide TimeSignature;
+import '../../features/mixer/domain/mixer_track_entity.dart';
 import '../../features/score_editor/domain/score_editor_domain.dart';
 import '../../features/sheet_music/domain/score_playback_coordinator.dart';
 import '../../features/sheet_music/domain/score_session.dart';
@@ -70,11 +71,27 @@ class NotationEditorMcpModule implements IMcpFeatureModule {
     _registerPrompts(registry);
   }
 
+  /// Registers only the focused composition resources and tools for
+  /// `--toolset=composition`.
+  void registerCompositionToolset(McpRegistry registry) {
+    _registerCompositionResources(registry);
+    _registerErgonomicCompositionTools(registry);
+    registry.registerTool(_buildGetMeasureTool());
+    registry.registerTool(_buildTransposeTool());
+    registry.registerTool(_buildValidateTool());
+    registry.registerTool(_buildUndoTool());
+    registry.registerTool(_buildRedoTool());
+    registry.registerTool(_buildExportMusicXmlTool());
+    registry.registerTool(_buildExportMidiTool());
+    registry.registerTool(_buildExportAbcTool());
+    registry.registerTool(_buildExportPdfTool());
+  }
+
   // ---------------------------------------------------------------------------
   // Resources
   // ---------------------------------------------------------------------------
 
-  void _registerResources(McpRegistry registry) {
+  void _registerCompositionResources(McpRegistry registry) {
     registry.registerResource(
       McpResourceDefinition(
         uri: 'tunner://score/active',
@@ -85,39 +102,6 @@ class NotationEditorMcpModule implements IMcpFeatureModule {
         reader: () => _readActiveScoreResource(),
         queryReader: ({Map<String, String>? queryParameters}) =>
             _readActiveScoreResource(queryParameters: queryParameters),
-      ),
-    );
-
-    registry.registerResource(
-      McpResourceDefinition(
-        uri: 'tunner://score/studies/canonical',
-        name: 'Canonical Pedagogical Studies',
-        description:
-            'Catalog of built-in pedagogical scores from HierarchicalScore.getCanonicalStudies().',
-        mimeType: 'application/json',
-        reader: () async {
-          final studies = HierarchicalScore.getCanonicalStudies();
-          return McpResourceContent.json(
-            uri: 'tunner://score/studies/canonical',
-            data: {
-              'studies': studies
-                  .map((s) {
-                    final ts = s.measures.isNotEmpty
-                        ? s.measures.first.timeSignature.toString()
-                        : '4/4';
-                    return {
-                      'title': s.title,
-                      'baseBpm': s.baseBpm,
-                      'totalMeasures': s.totalMeasures,
-                      'staffCount': s.staffCount,
-                      'timeSignature': ts,
-                      'isValid': s.isValidScore,
-                    };
-                  })
-                  .toList(growable: false),
-            },
-          );
-        },
       ),
     );
 
@@ -189,11 +173,50 @@ class NotationEditorMcpModule implements IMcpFeatureModule {
     );
   }
 
+  void _registerResources(McpRegistry registry) {
+    _registerCompositionResources(registry);
+
+    registry.registerResource(
+      McpResourceDefinition(
+        uri: 'tunner://score/studies/canonical',
+        name: 'Canonical Pedagogical Studies',
+        description:
+            'Catalog of built-in pedagogical scores from HierarchicalScore.getCanonicalStudies().',
+        mimeType: 'application/json',
+        reader: () async {
+          final studies = HierarchicalScore.getCanonicalStudies();
+          return McpResourceContent.json(
+            uri: 'tunner://score/studies/canonical',
+            data: {
+              'studies': studies
+                  .map((s) {
+                    final ts = s.measures.isNotEmpty
+                        ? s.measures.first.timeSignature.toString()
+                        : '4/4';
+                    return {
+                      'title': s.title,
+                      'baseBpm': s.baseBpm,
+                      'totalMeasures': s.totalMeasures,
+                      'staffCount': s.staffCount,
+                      'timeSignature': ts,
+                      'isValid': s.isValidScore,
+                    };
+                  })
+                  .toList(growable: false),
+            },
+          );
+        },
+      ),
+    );
+  }
+
   // ---------------------------------------------------------------------------
   // Tools
   // ---------------------------------------------------------------------------
 
   void _registerTools(McpRegistry registry) {
+    _registerErgonomicCompositionTools(registry);
+
     registry.registerTool(
       McpToolDefinition(
         name: 'tunner_score_create',
@@ -225,21 +248,7 @@ class NotationEditorMcpModule implements IMcpFeatureModule {
       ),
     );
 
-    registry.registerTool(
-      McpToolDefinition(
-        name: 'tunner_score_get_measure',
-        description:
-            'Returns a focused view of a single measure in the active score with metric validation details.',
-        inputSchema: {
-          'type': 'object',
-          'required': ['measureIndex'],
-          'properties': {
-            'measureIndex': {'type': 'integer', 'minimum': 0},
-          },
-        },
-        handler: _handleGetMeasure,
-      ),
-    );
+    registry.registerTool(_buildGetMeasureTool());
 
     registry.registerTool(
       McpToolDefinition(
@@ -445,56 +454,10 @@ class NotationEditorMcpModule implements IMcpFeatureModule {
       ),
     );
 
-    registry.registerTool(
-      McpToolDefinition(
-        name: 'tunner_score_transpose',
-        description:
-            'Transposes all pitched notes in the active score by semitones (-24..24) using canonical MIDI/enharmonic arithmetic.',
-        inputSchema: {
-          'type': 'object',
-          'required': ['semitones'],
-          'properties': {
-            'semitones': {'type': 'integer', 'minimum': -24, 'maximum': 24},
-            'preferFlats': {'type': 'boolean'},
-          },
-        },
-        handler: _handleTranspose,
-      ),
-    );
-
-    registry.registerTool(
-      McpToolDefinition(
-        name: 'tunner_score_validate',
-        description:
-            'Validates metric integrity of the active score or a specific measure, reporting exact tick coverage.',
-        inputSchema: {
-          'type': 'object',
-          'properties': {
-            'measureIndex': {'type': 'integer', 'minimum': 0},
-          },
-        },
-        handler: _handleValidate,
-      ),
-    );
-
-    registry.registerTool(
-      McpToolDefinition(
-        name: 'tunner_score_undo',
-        description: 'Reverts the most recent edit on the active score.',
-        inputSchema: {'type': 'object', 'properties': <String, Object?>{}},
-        handler: _handleUndo,
-      ),
-    );
-
-    registry.registerTool(
-      McpToolDefinition(
-        name: 'tunner_score_redo',
-        description:
-            'Re-applies the most recently undone edit on the active score.',
-        inputSchema: {'type': 'object', 'properties': <String, Object?>{}},
-        handler: _handleRedo,
-      ),
-    );
+    registry.registerTool(_buildTransposeTool());
+    registry.registerTool(_buildValidateTool());
+    registry.registerTool(_buildUndoTool());
+    registry.registerTool(_buildRedoTool());
 
     registry.registerTool(
       McpToolDefinition(
@@ -567,79 +530,441 @@ class NotationEditorMcpModule implements IMcpFeatureModule {
       ),
     );
 
-    registry.registerTool(
-      McpToolDefinition(
-        name: 'tunner_export_musicxml',
-        description:
-            'Exports the active score to canonical W3C MusicXML 3.1 (preserving Grand Staff, voices, key signatures, and ties) and optionally writes to workspace.',
-        inputSchema: {
-          'type': 'object',
-          'properties': {
-            'outputPath': {'type': 'string'},
-            'title': {'type': 'string'},
-            'composer': {'type': 'string'},
-          },
-        },
-        handler: _handleExportMusicXml,
-      ),
-    );
+    registry.registerTool(_buildExportMusicXmlTool());
+    registry.registerTool(_buildExportMidiTool());
+    registry.registerTool(_buildExportAbcTool());
+    registry.registerTool(_buildExportPdfTool());
+  }
 
+  void _registerErgonomicCompositionTools(McpRegistry registry) {
     registry.registerTool(
       McpToolDefinition(
-        name: 'tunner_export_midi',
+        name: 'tunner_project_new',
         description:
-            'Exports the active score to a Standard MIDI File (auto SMF Format 1 for multi-staff/polyphonic scores, or Format 0) and optionally writes to workspace.',
+            'Creates a new musical composition project in ScoreSession using canonical PPQ=960 resolution, with optional initial parts.',
         inputSchema: {
           'type': 'object',
+          'required': ['title'],
           'properties': {
-            'outputPath': {'type': 'string'},
-            'programNumber': {'type': 'integer', 'minimum': 0, 'maximum': 127},
-            'bpm': {'type': 'integer', 'minimum': 20, 'maximum': 300},
-            'format': {
-              'type': 'integer',
-              'enum': [0, 1],
+            'scoreId': {
+              'type': 'string',
+              'description':
+                  'Optional unique identifier for the new project in ScoreSession.',
             },
-            'staffProgramNumbers': {'type': 'object'},
+            'title': {
+              'type': 'string',
+              'description': 'Title of the musical composition.',
+            },
+            'composer': {
+              'type': 'string',
+              'description': 'Name of the composer or arranger.',
+            },
+            'bpm': {
+              'type': 'integer',
+              'minimum': 20,
+              'maximum': 300,
+              'description': 'Tempo in beats per minute (20 to 300).',
+            },
+            'timeSignature': {
+              'type': 'string',
+              'description':
+                  'Time signature such as "4/4", "3/4", "6/8", or additive "3+2+2/8".',
+            },
+            'keySignatureFifths': {
+              'type': 'integer',
+              'minimum': -7,
+              'maximum': 7,
+              'description':
+                  'Key signature in circle-of-fifths steps from -7 (Cb) to +7 (C#).',
+            },
+            'measureCount': {
+              'type': 'integer',
+              'minimum': 1,
+              'maximum': maxScoreMeasuresCap,
+              'description':
+                  'Initial number of measures to allocate (1 to 512).',
+            },
+            'staffCount': {
+              'type': 'integer',
+              'minimum': 1,
+              'maximum': 16,
+              'description': 'Initial number of staves in the score (1 to 16).',
+            },
+            'genre': {
+              'type': 'string',
+              'enum': MusicGenre.values
+                  .map((e) => e.name)
+                  .toList(growable: false),
+              'description':
+                  'Musical genre classification (classical, baroque, romantic, traditional, jazz, contemporary).',
+            },
+            'difficulty': {
+              'type': 'string',
+              'enum': SongDifficulty.values
+                  .map((e) => e.name)
+                  .toList(growable: false),
+              'description':
+                  'Pedagogical difficulty level (beginner, intermediate, advanced, virtuoso).',
+            },
           },
         },
-        handler: _handleExportMidi,
+        handler: _handleProjectNew,
       ),
     );
 
     registry.registerTool(
       McpToolDefinition(
-        name: 'tunner_export_abc',
+        name: 'tunner_part_add',
         description:
-            'Exports the active score to canonical ABC Notation (preserving key signatures, ties, and multi-voice directives) and optionally writes to workspace.',
+            'Adds an instrumental or vocal part to the active project in ScoreSession and allocates its staff across all measures.',
         inputSchema: {
           'type': 'object',
+          'required': ['name'],
           'properties': {
-            'outputPath': {'type': 'string'},
-            'title': {'type': 'string'},
-            'composer': {'type': 'string'},
+            'partId': {
+              'type': 'string',
+              'description':
+                  'Unique identifier for the part (e.g. "melody", "piano_acc"). Auto-generated if omitted.',
+            },
+            'name': {
+              'type': 'string',
+              'description': 'Display name of the instrumental or vocal part.',
+            },
+            'instrument': {
+              'type': 'string',
+              'description':
+                  'Instrument identifier or icon name (e.g. "piano", "voice", "flute", "guitar").',
+            },
+            'clef': {
+              'type': 'string',
+              'enum': ['treble', 'bass', 'alto', 'tenor', 'percussion'],
+              'description':
+                  'Primary clef for the part (treble, bass, alto, tenor, percussion).',
+            },
+            'volume': {
+              'type': 'number',
+              'minimum': 0.0,
+              'maximum': 1.0,
+              'description': 'Initial mixer volume for the part (0.0 to 1.0).',
+            },
           },
         },
-        handler: _handleExportAbc,
+        handler: _handlePartAdd,
       ),
     );
 
     registry.registerTool(
       McpToolDefinition(
-        name: 'tunner_export_pdf',
+        name: 'tunner_notes_write',
         description:
-            'Exports the active score to a printable vector SMuFL PDF (ISO 32000-1) in Pure Dart and optionally writes to workspace.',
+            'Writes a sequence of notes, chords, or rests into a measure using musical rhythmic figures (no manual tick math required).',
         inputSchema: {
           'type': 'object',
+          'required': ['measureIndex', 'notes'],
           'properties': {
-            'outputPath': {'type': 'string'},
-            'title': {'type': 'string'},
-            'composer': {'type': 'string'},
+            'measureIndex': {
+              'type': 'integer',
+              'minimum': 0,
+              'description': 'Zero-based index of the target measure.',
+            },
+            'partId': {
+              'type': 'string',
+              'description':
+                  'Identifier of a part registered via tunner_part_add. Overrides staff when provided.',
+            },
+            'staff': {
+              'type': 'integer',
+              'minimum': 1,
+              'maximum': 16,
+              'description':
+                  'One-based target staff number (used when partId is omitted).',
+            },
+            'voice': {
+              'type': 'integer',
+              'minimum': 1,
+              'maximum': 16,
+              'description':
+                  'One-based polyphonic voice number within the staff (default 1).',
+            },
+            'fillRests': {
+              'type': 'boolean',
+              'description':
+                  'When true (default), fills any remaining measure duration with a rest.',
+            },
+            'notes': {
+              'type': 'array',
+              'description':
+                  'Ordered sequence of notes, chords, or rests to write from the start of the measure.',
+              'items': {
+                'type': 'object',
+                'required': ['duration'],
+                'properties': {
+                  'pitch': {
+                    'type': 'string',
+                    'description':
+                        'Single pitch with octave (e.g. "C4", "F#5", "Bb3") or "rest"/"--" for a rest.',
+                  },
+                  'pitches': {
+                    'type': 'array',
+                    'description':
+                        'Simultaneous pitches for a chord at this rhythmic position (e.g. ["C3", "G3", "E4"]).',
+                    'items': {
+                      'type': 'string',
+                      'description': 'Pitch with octave (e.g. "C4").',
+                    },
+                  },
+                  'duration': {
+                    'type': 'string',
+                    'enum': [
+                      'whole',
+                      'half',
+                      'quarter',
+                      'eighth',
+                      '16th',
+                      '32nd',
+                      '64th',
+                    ],
+                    'description':
+                        'Rhythmic figure: whole, half, quarter, eighth, 16th, 32nd, or 64th.',
+                  },
+                  'dots': {
+                    'type': 'integer',
+                    'minimum': 0,
+                    'maximum': 2,
+                    'description': 'Number of augmentation dots (0, 1, or 2).',
+                  },
+                  'tuplet': {
+                    'type': 'object',
+                    'description':
+                        'Optional irregular tuplet ratio (e.g. 3 notes in the time of 2).',
+                    'required': ['actualNotes', 'normalNotes'],
+                    'properties': {
+                      'actualNotes': {
+                        'type': 'integer',
+                        'minimum': 1,
+                        'description':
+                            'Number of notes played in the tuplet group.',
+                      },
+                      'normalNotes': {
+                        'type': 'integer',
+                        'minimum': 1,
+                        'description':
+                            'Number of normal notes whose time is occupied.',
+                      },
+                    },
+                  },
+                  'dynamic': {
+                    'type': 'string',
+                    'enum': [
+                      'ppp',
+                      'pp',
+                      'p',
+                      'mp',
+                      'mf',
+                      'f',
+                      'ff',
+                      'fff',
+                      'sfz',
+                      'fp',
+                    ],
+                    'description':
+                        'Optional dynamic marking (ppp, pp, p, mp, mf, f, ff, fff, sfz, fp).',
+                  },
+                  'articulation': {
+                    'type': 'string',
+                    'enum': [
+                      'staccato',
+                      'tenuto',
+                      'accent',
+                      'marcato',
+                      'staccatissimo',
+                      'fermata',
+                      'legato',
+                    ],
+                    'description':
+                        'Optional articulation marking (staccato, tenuto, accent, marcato, staccatissimo, fermata, legato).',
+                  },
+                  'lyric': {
+                    'type': 'string',
+                    'description':
+                        'Optional lyric syllable or word attached to this note.',
+                  },
+                  'tieStart': {
+                    'type': 'boolean',
+                    'description':
+                        'True if this note starts a tie to the next note.',
+                  },
+                  'tieStop': {
+                    'type': 'boolean',
+                    'description':
+                        'True if this note ends a tie from the previous note.',
+                  },
+                },
+              },
+            },
           },
         },
-        handler: _handleExportPdf,
+        handler: _handleNotesWrite,
+      ),
+    );
+
+    registry.registerTool(
+      McpToolDefinition(
+        name: 'tunner_chords_write',
+        description:
+            'Writes harmonic chord symbols (e.g. "Cmaj7", "Dm7", "G7/B") onto the active project chord track.',
+        inputSchema: {
+          'type': 'object',
+          'required': ['chords'],
+          'properties': {
+            'chords': {
+              'type': 'array',
+              'description': 'List of measure-indexed chord symbol entries.',
+              'items': {
+                'type': 'object',
+                'required': ['measureIndex', 'symbol'],
+                'properties': {
+                  'measureIndex': {
+                    'type': 'integer',
+                    'minimum': 0,
+                    'description': 'Zero-based index of the target measure.',
+                  },
+                  'symbol': {
+                    'type': 'string',
+                    'description':
+                        'Chord symbol string (e.g. "Cmaj7", "Am7", "F#m7b5", "G7/B").',
+                  },
+                },
+              },
+            },
+          },
+        },
+        handler: _handleChordsWrite,
       ),
     );
   }
+
+  McpToolDefinition _buildGetMeasureTool() => McpToolDefinition(
+    name: 'tunner_score_get_measure',
+    description:
+        'Returns a focused view of a single measure in the active score with metric validation details.',
+    inputSchema: {
+      'type': 'object',
+      'required': ['measureIndex'],
+      'properties': {
+        'measureIndex': {'type': 'integer', 'minimum': 0},
+      },
+    },
+    handler: _handleGetMeasure,
+  );
+
+  McpToolDefinition _buildTransposeTool() => McpToolDefinition(
+    name: 'tunner_score_transpose',
+    description:
+        'Transposes all pitched notes in the active score by semitones (-24..24) using canonical MIDI/enharmonic arithmetic.',
+    inputSchema: {
+      'type': 'object',
+      'required': ['semitones'],
+      'properties': {
+        'semitones': {'type': 'integer', 'minimum': -24, 'maximum': 24},
+        'preferFlats': {'type': 'boolean'},
+      },
+    },
+    handler: _handleTranspose,
+  );
+
+  McpToolDefinition _buildValidateTool() => McpToolDefinition(
+    name: 'tunner_score_validate',
+    description:
+        'Validates metric integrity of the active score or a specific measure, reporting exact tick coverage.',
+    inputSchema: {
+      'type': 'object',
+      'properties': {
+        'measureIndex': {'type': 'integer', 'minimum': 0},
+      },
+    },
+    handler: _handleValidate,
+  );
+
+  McpToolDefinition _buildUndoTool() => McpToolDefinition(
+    name: 'tunner_score_undo',
+    description: 'Reverts the most recent edit on the active score.',
+    inputSchema: {'type': 'object', 'properties': <String, Object?>{}},
+    handler: _handleUndo,
+  );
+
+  McpToolDefinition _buildRedoTool() => McpToolDefinition(
+    name: 'tunner_score_redo',
+    description:
+        'Re-applies the most recently undone edit on the active score.',
+    inputSchema: {'type': 'object', 'properties': <String, Object?>{}},
+    handler: _handleRedo,
+  );
+
+  McpToolDefinition _buildExportMusicXmlTool() => McpToolDefinition(
+    name: 'tunner_export_musicxml',
+    description:
+        'Exports the active score to canonical W3C MusicXML 3.1 (preserving Grand Staff, voices, key signatures, and ties) and optionally writes to workspace.',
+    inputSchema: {
+      'type': 'object',
+      'properties': {
+        'outputPath': {'type': 'string'},
+        'title': {'type': 'string'},
+        'composer': {'type': 'string'},
+      },
+    },
+    handler: _handleExportMusicXml,
+  );
+
+  McpToolDefinition _buildExportMidiTool() => McpToolDefinition(
+    name: 'tunner_export_midi',
+    description:
+        'Exports the active score to a Standard MIDI File (auto SMF Format 1 for multi-staff/polyphonic scores, or Format 0) and optionally writes to workspace.',
+    inputSchema: {
+      'type': 'object',
+      'properties': {
+        'outputPath': {'type': 'string'},
+        'programNumber': {'type': 'integer', 'minimum': 0, 'maximum': 127},
+        'bpm': {'type': 'integer', 'minimum': 20, 'maximum': 300},
+        'format': {
+          'type': 'integer',
+          'enum': [0, 1],
+        },
+        'staffProgramNumbers': {'type': 'object'},
+      },
+    },
+    handler: _handleExportMidi,
+  );
+
+  McpToolDefinition _buildExportAbcTool() => McpToolDefinition(
+    name: 'tunner_export_abc',
+    description:
+        'Exports the active score to canonical ABC Notation (preserving key signatures, ties, and multi-voice directives) and optionally writes to workspace.',
+    inputSchema: {
+      'type': 'object',
+      'properties': {
+        'outputPath': {'type': 'string'},
+        'title': {'type': 'string'},
+        'composer': {'type': 'string'},
+      },
+    },
+    handler: _handleExportAbc,
+  );
+
+  McpToolDefinition _buildExportPdfTool() => McpToolDefinition(
+    name: 'tunner_export_pdf',
+    description:
+        'Exports the active score to a printable vector SMuFL PDF (ISO 32000-1) in Pure Dart and optionally writes to workspace.',
+    inputSchema: {
+      'type': 'object',
+      'properties': {
+        'outputPath': {'type': 'string'},
+        'title': {'type': 'string'},
+        'composer': {'type': 'string'},
+      },
+    },
+    handler: _handleExportPdf,
+  );
 
   // ---------------------------------------------------------------------------
   // Prompts
@@ -837,6 +1162,661 @@ class NotationEditorMcpModule implements IMcpFeatureModule {
     );
   }
 
+  Future<McpToolResult> _handleProjectNew(Map<String, dynamic> args) async {
+    final title = (args['title'] as String?)?.trim() ?? '';
+    if (title.isEmpty) {
+      return McpToolResult.error(
+        'Parameter "title" must be a non-empty string.',
+      );
+    }
+
+    final requestedScoreId = (args['scoreId'] as String?)?.trim();
+    final composer = (args['composer'] as String?)?.trim();
+    final rawBpm = (args['bpm'] as num?)?.toInt() ?? 120;
+    if (rawBpm < 20 || rawBpm > 300) {
+      return McpToolResult.error(
+        'Strict validation failed: "bpm" ($rawBpm) must be between 20 and 300.',
+      );
+    }
+
+    final rawTimeSig = (args['timeSignature'] as String?)?.trim();
+    final TimeSignature ts;
+    if (rawTimeSig == null || rawTimeSig.isEmpty) {
+      ts = TimeSignature.commonTime44;
+    } else {
+      try {
+        ts = TimeSignature.parse(rawTimeSig);
+      } catch (e) {
+        return McpToolResult.error(
+          'Strict validation failed: invalid "timeSignature" "$rawTimeSig" ($e).',
+        );
+      }
+    }
+
+    final keyFifths = (args['keySignatureFifths'] as num?)?.toInt() ?? 0;
+    if (keyFifths < -7 || keyFifths > 7) {
+      return McpToolResult.error(
+        'Strict validation failed: "keySignatureFifths" ($keyFifths) must be in [-7, 7].',
+      );
+    }
+
+    final measureCount = (args['measureCount'] as num?)?.toInt() ?? 4;
+    if (measureCount < 1 || measureCount > maxScoreMeasuresCap) {
+      return McpToolResult.error(
+        'Strict validation failed: "measureCount" ($measureCount) must be between 1 and $maxScoreMeasuresCap.',
+      );
+    }
+
+    final staffCount = (args['staffCount'] as num?)?.toInt() ?? 1;
+    if (staffCount < 1 || staffCount > 16) {
+      return McpToolResult.error(
+        'Strict validation failed: "staffCount" ($staffCount) must be between 1 and 16.',
+      );
+    }
+
+    final rawGenre = (args['genre'] as String?)?.trim();
+    MusicGenre genre = MusicGenre.contemporary;
+    if (rawGenre != null && rawGenre.isNotEmpty) {
+      final matched = MusicGenre.values.where((g) => g.name == rawGenre);
+      if (matched.isEmpty) {
+        return McpToolResult.error(
+          'Strict validation failed: unknown "genre" "$rawGenre".',
+        );
+      }
+      genre = matched.first;
+    }
+
+    final rawDifficulty = (args['difficulty'] as String?)?.trim();
+    SongDifficulty difficulty = SongDifficulty.intermediate;
+    if (rawDifficulty != null && rawDifficulty.isNotEmpty) {
+      final matched = SongDifficulty.values.where(
+        (d) => d.name == rawDifficulty,
+      );
+      if (matched.isEmpty) {
+        return McpToolResult.error(
+          'Strict validation failed: unknown "difficulty" "$rawDifficulty".',
+        );
+      }
+      difficulty = matched.first;
+    }
+
+    final measures = List<MeasureEntity>.generate(measureCount, (idx) {
+      return MeasureEntity(
+        index: idx,
+        timeSignature: ts,
+        keySignatureFifths: keyFifths,
+        ticksPerQuarter: ppq,
+        notes: _buildInitialStaffRests(
+          staffCount: staffCount,
+          durationTicks: ts.totalTicks960,
+        ),
+      );
+    });
+
+    final score = HierarchicalScore(
+      title: title,
+      baseBpm: rawBpm,
+      measures: measures,
+      staffCount: staffCount,
+      schemaVersion: HierarchicalScore.currentSchemaVersion,
+      ticksPerQuarter: ppq,
+    );
+
+    final newScoreId = (requestedScoreId != null && requestedScoreId.isNotEmpty)
+        ? requestedScoreId
+        : facade.scoreSession.allocateScoreId();
+    final resolvedComposer = (composer != null && composer.isNotEmpty)
+        ? composer
+        : ScoreSession.defaultComposer;
+
+    final package = SongPackage(
+      id: newScoreId,
+      title: title,
+      composer: resolvedComposer,
+      genre: genre,
+      difficulty: difficulty,
+      defaultBpm: rawBpm,
+      score: score,
+      tracks: const <AudioTrack>[],
+    );
+
+    facade.setActiveScore(
+      score,
+      scoreId: newScoreId,
+      composer: resolvedComposer,
+      songPackage: package,
+      transitionLabel: 'tunner_project_new',
+    );
+
+    return McpToolResult.json({
+      'scoreId': facade.activeScoreId,
+      'title': score.title,
+      'composer': facade.activeComposer,
+      'bpm': score.baseBpm,
+      'timeSignature': ts.toString(),
+      'keySignatureFifths': keyFifths,
+      'staffCount': score.staffCount,
+      'totalMeasures': score.totalMeasures,
+      'ticksPerQuarter': score.ticksPerQuarter,
+      'genre': genre.name,
+      'difficulty': difficulty.name,
+      'isValid': score.isValidScore,
+    });
+  }
+
+  Future<McpToolResult> _handlePartAdd(Map<String, dynamic> args) async {
+    final activeEntry = facade.scoreSession.activeEntry;
+    if (activeEntry == null) {
+      return McpToolResult.error(
+        'No active project in session. Call tunner_project_new first.',
+      );
+    }
+
+    final name = (args['name'] as String?)?.trim() ?? '';
+    if (name.isEmpty) {
+      return McpToolResult.error(
+        'Strict validation failed: "name" must be a non-empty string.',
+      );
+    }
+
+    final basePkg = activeEntry.toSongPackage();
+    final existingTracks = List<AudioTrack>.from(basePkg.tracks);
+    final rawPartId = (args['partId'] as String?)?.trim();
+    final partId = (rawPartId != null && rawPartId.isNotEmpty)
+        ? rawPartId
+        : 'part_${existingTracks.length + 1}';
+
+    if (existingTracks.any((t) => t.id == partId)) {
+      return McpToolResult.error(
+        'Strict validation failed: partId "$partId" already exists in active project.',
+      );
+    }
+
+    final instrument =
+        (args['instrument'] as String?)?.trim().isNotEmpty == true
+        ? (args['instrument'] as String).trim()
+        : 'piano';
+
+    final rawClef = (args['clef'] as String?)?.trim().toLowerCase() ?? 'treble';
+    ClefType? resolvedClef;
+    for (final c in ClefType.values) {
+      if (c.name == rawClef) {
+        resolvedClef = c;
+        break;
+      }
+    }
+    if (resolvedClef == null) {
+      return McpToolResult.error(
+        'Strict validation failed: invalid "clef" "$rawClef".',
+      );
+    }
+
+    final volume = (args['volume'] as num?)?.toDouble() ?? 0.85;
+    if (volume < 0.0 || volume > 1.0) {
+      return McpToolResult.error(
+        'Strict validation failed: "volume" ($volume) must be in [0.0, 1.0].',
+      );
+    }
+
+    final assignedStaff = existingTracks.length + 1;
+    if (assignedStaff > 16) {
+      return McpToolResult.error(
+        'Strict validation failed: maximum of 16 parts/staves exceeded.',
+      );
+    }
+
+    final score = activeEntry.score;
+    final newStaffCount = assignedStaff > score.staffCount
+        ? assignedStaff
+        : score.staffCount;
+    final updatedMeasures = score.measures
+        .map((m) {
+          final hasStaffNotes = m.notes.any((n) => n.staff == assignedStaff);
+          final notes = hasStaffNotes
+              ? m.notes
+              : <HierarchicalNote>[
+                  ...m.notes,
+                  HierarchicalNote.rest(
+                    startTick: 0,
+                    durationTicks: m.expectedTotalTicks,
+                    voice: 1,
+                    staff: assignedStaff,
+                  ),
+                ];
+          return m.copyWith(
+            notes: notes,
+            clef: assignedStaff == 1 ? resolvedClef : m.clef,
+          );
+        })
+        .toList(growable: false);
+
+    final updatedScore = score.copyWith(
+      staffCount: newStaffCount,
+      measures: updatedMeasures,
+    );
+    existingTracks.add(
+      AudioTrack(
+        id: partId,
+        title: name,
+        instrumentIcon: instrument,
+        volume: volume,
+      ),
+    );
+    final updatedPkg = basePkg.copyWith(
+      score: updatedScore,
+      tracks: existingTracks,
+    );
+
+    facade.updateActiveScore(
+      updatedScore,
+      songPackage: updatedPkg,
+      transitionLabel: 'tunner_part_add',
+    );
+
+    return McpToolResult.json({
+      'partId': partId,
+      'name': name,
+      'instrument': instrument,
+      'clef': resolvedClef.name,
+      'volume': volume,
+      'staff': assignedStaff,
+      'staffCount': updatedScore.staffCount,
+      'partCount': existingTracks.length,
+    });
+  }
+
+  Future<McpToolResult> _handleNotesWrite(Map<String, dynamic> args) async {
+    final activeEntry = facade.scoreSession.activeEntry;
+    if (activeEntry == null) {
+      return McpToolResult.error(
+        'No active project in session. Call tunner_project_new first.',
+      );
+    }
+
+    final score = activeEntry.score;
+    final measureIndex = (args['measureIndex'] as num?)?.toInt();
+    if (measureIndex == null ||
+        measureIndex < 0 ||
+        measureIndex >= score.measures.length) {
+      return McpToolResult.error(
+        'Strict validation failed: measureIndex ($measureIndex) out of range [0, ${score.measures.length - 1}].',
+      );
+    }
+
+    final package = activeEntry.toSongPackage();
+    final partId = (args['partId'] as String?)?.trim();
+    final int targetStaff;
+    if (partId != null && partId.isNotEmpty) {
+      final trackIdx = package.tracks.indexWhere((t) => t.id == partId);
+      if (trackIdx == -1) {
+        return McpToolResult.error(
+          'Strict validation failed: unknown partId "$partId". Register it with tunner_part_add first.',
+        );
+      }
+      targetStaff = trackIdx + 1;
+    } else {
+      final rawStaff = (args['staff'] as num?)?.toInt() ?? 1;
+      if (rawStaff < 1 || rawStaff > score.staffCount) {
+        return McpToolResult.error(
+          'Strict validation failed: staff ($rawStaff) out of range [1, ${score.staffCount}].',
+        );
+      }
+      targetStaff = rawStaff;
+    }
+
+    final voice = (args['voice'] as num?)?.toInt() ?? 1;
+    if (voice < 1 || voice > 16) {
+      return McpToolResult.error(
+        'Strict validation failed: voice ($voice) must be in [1, 16].',
+      );
+    }
+
+    final fillRests = args['fillRests'] as bool? ?? true;
+    final rawNotes = args['notes'];
+    if (rawNotes is! List || rawNotes.isEmpty) {
+      return McpToolResult.error(
+        'Strict validation failed: "notes" must be a non-empty array.',
+      );
+    }
+
+    final targetMeasure = score.measures[measureIndex];
+    final maxTicks = targetMeasure.expectedTotalTicks;
+    final measureTpq = targetMeasure.ticksPerQuarter;
+    final generatedNotes = <HierarchicalNote>[];
+    int cursor = 0;
+
+    for (var i = 0; i < rawNotes.length; i++) {
+      final rawItem = rawNotes[i];
+      if (rawItem is! Map<String, dynamic>) {
+        return McpToolResult.error(
+          'Strict validation failed: notes[$i] must be an object.',
+        );
+      }
+
+      final durationStr = (rawItem['duration'] as String?)?.trim() ?? '';
+      final durationBase = _parseNoteDurationBase(durationStr);
+      if (durationBase == null) {
+        return McpToolResult.error(
+          'Strict validation failed: invalid duration "$durationStr" at notes[$i].',
+        );
+      }
+
+      final dots = (rawItem['dots'] as num?)?.toInt() ?? 0;
+      if (dots < 0 || dots > MusicalDuration.maxDots) {
+        return McpToolResult.error(
+          'Strict validation failed: dots ($dots) must be in [0, 2] at notes[$i].',
+        );
+      }
+
+      TupletRatio? tuplet;
+      if (rawItem['tuplet'] != null) {
+        tuplet = _parseTupletRatio(rawItem['tuplet']);
+        if (tuplet == null) {
+          return McpToolResult.error(
+            'Strict validation failed: invalid tuplet at notes[$i]. Expected {actualNotes > 0, normalNotes > 0}.',
+          );
+        }
+      }
+
+      final musicalDuration = MusicalDuration(
+        base: durationBase,
+        dots: dots,
+        tuplet: tuplet,
+      );
+      if (!musicalDuration.isExactTicks) {
+        return McpToolResult.error(
+          'Strict validation failed: duration "$durationStr" with dots=$dots and tuplet=$tuplet is not an exact integer tick count at PPQ=$ppq.',
+        );
+      }
+
+      final int noteDurationTicks;
+      if (measureTpq == ppq) {
+        noteDurationTicks = musicalDuration.ticks;
+      } else {
+        if ((musicalDuration.ticks * measureTpq) % ppq != 0) {
+          return McpToolResult.error(
+            'Strict validation failed: duration "$durationStr" at notes[$i] cannot be represented exactly in measure ticksPerQuarter=$measureTpq.',
+          );
+        }
+        noteDurationTicks = (musicalDuration.ticks * measureTpq) ~/ ppq;
+      }
+
+      if (cursor + noteDurationTicks > maxTicks) {
+        return McpToolResult.error(
+          'Strict validation failed: notes[$i] (start=$cursor, duration=$noteDurationTicks) overflows measure $measureIndex bounds [0, $maxTicks). No silent clipping allowed.',
+        );
+      }
+
+      final dynamicMarking = (rawItem['dynamic'] as String?)?.trim();
+      int? velocity;
+      if (dynamicMarking != null && dynamicMarking.isNotEmpty) {
+        velocity = _resolveDynamicVelocity(dynamicMarking);
+        if (velocity == null) {
+          return McpToolResult.error(
+            'Strict validation failed: invalid dynamic "$dynamicMarking" at notes[$i].',
+          );
+        }
+      }
+
+      final articulation = (rawItem['articulation'] as String?)?.trim();
+      if (articulation != null &&
+          articulation.isNotEmpty &&
+          !_supportedArticulations.contains(articulation)) {
+        return McpToolResult.error(
+          'Strict validation failed: invalid articulation "$articulation" at notes[$i].',
+        );
+      }
+
+      final lyric = rawItem['lyric'] as String?;
+      final tieStart = rawItem['tieStart'] as bool? ?? false;
+      final tieStop = rawItem['tieStop'] as bool? ?? false;
+
+      final rawPitches = rawItem['pitches'];
+      final rawPitch = (rawItem['pitch'] as String?)?.trim();
+      if (rawPitches is List && rawPitches.isNotEmpty) {
+        for (final p in rawPitches) {
+          final pitchStr = (p as String?)?.trim() ?? '';
+          if (pitchStr.isEmpty) {
+            return McpToolResult.error(
+              'Strict validation failed: empty pitch in pitches at notes[$i].',
+            );
+          }
+          try {
+            SpelledPitch.parse(pitchStr);
+          } catch (e) {
+            return McpToolResult.error(
+              'Strict validation failed: invalid pitch "$pitchStr" at notes[$i] ($e). No silent fallbacks allowed.',
+            );
+          }
+          generatedNotes.add(
+            HierarchicalNote.note(
+              startTick: cursor,
+              durationTicks: noteDurationTicks,
+              noteName: pitchStr,
+              tieStart: tieStart,
+              tieStop: tieStop,
+              voice: voice,
+              staff: targetStaff,
+              velocity: velocity,
+              dynamicMarking: dynamicMarking,
+              articulation: articulation,
+              lyric: lyric,
+            ),
+          );
+        }
+      } else if (rawPitch != null && rawPitch.isNotEmpty) {
+        final isRest = rawPitch == '--' || rawPitch.toLowerCase() == 'rest';
+        if (isRest) {
+          generatedNotes.add(
+            HierarchicalNote.rest(
+              startTick: cursor,
+              durationTicks: noteDurationTicks,
+              voice: voice,
+              staff: targetStaff,
+            ),
+          );
+        } else {
+          try {
+            SpelledPitch.parse(rawPitch);
+          } catch (e) {
+            return McpToolResult.error(
+              'Strict validation failed: invalid pitch "$rawPitch" at notes[$i] ($e). No silent fallbacks allowed.',
+            );
+          }
+          generatedNotes.add(
+            HierarchicalNote.note(
+              startTick: cursor,
+              durationTicks: noteDurationTicks,
+              noteName: rawPitch,
+              tieStart: tieStart,
+              tieStop: tieStop,
+              voice: voice,
+              staff: targetStaff,
+              velocity: velocity,
+              dynamicMarking: dynamicMarking,
+              articulation: articulation,
+              lyric: lyric,
+            ),
+          );
+        }
+      } else {
+        return McpToolResult.error(
+          'Strict validation failed: notes[$i] must provide either "pitch" or non-empty "pitches".',
+        );
+      }
+
+      cursor += noteDurationTicks;
+    }
+
+    if (fillRests && cursor < maxTicks) {
+      generatedNotes.add(
+        HierarchicalNote.rest(
+          startTick: cursor,
+          durationTicks: maxTicks - cursor,
+          voice: voice,
+          staff: targetStaff,
+        ),
+      );
+    }
+
+    final preservedNotes = targetMeasure.notes
+        .where((n) => !(n.staff == targetStaff && n.voice == voice))
+        .toList();
+    final combinedNotes =
+        <HierarchicalNote>[...preservedNotes, ...generatedNotes]..sort((a, b) {
+          final tickComp = a.startTick.compareTo(b.startTick);
+          if (tickComp != 0) return tickComp;
+          final staffComp = a.staff.compareTo(b.staff);
+          if (staffComp != 0) return staffComp;
+          return a.voice.compareTo(b.voice);
+        });
+
+    final updatedMeasures = List<MeasureEntity>.from(score.measures);
+    updatedMeasures[measureIndex] = targetMeasure.copyWith(
+      notes: combinedNotes,
+    );
+    final updatedScore = score.copyWith(measures: updatedMeasures);
+
+    facade.updateActiveScore(
+      updatedScore,
+      transitionLabel: 'tunner_notes_write',
+    );
+
+    final updatedMeasure = updatedScore.measures[measureIndex];
+    return McpToolResult.json({
+      'measureIndex': measureIndex,
+      'partId': partId,
+      'staff': targetStaff,
+      'voice': voice,
+      'writtenEvents': rawNotes.length,
+      'occupiedTicks': cursor,
+      'expectedTotalTicks': maxTicks,
+      'remainingTicks': maxTicks - cursor,
+      'isValidMeasure': updatedMeasure.isValidMeasure,
+    });
+  }
+
+  Future<McpToolResult> _handleChordsWrite(Map<String, dynamic> args) async {
+    final activeEntry = facade.scoreSession.activeEntry;
+    if (activeEntry == null) {
+      return McpToolResult.error(
+        'No active project in session. Call tunner_project_new first.',
+      );
+    }
+
+    final rawChords = args['chords'];
+    if (rawChords is! List || rawChords.isEmpty) {
+      return McpToolResult.error(
+        'Strict validation failed: "chords" must be a non-empty array.',
+      );
+    }
+
+    final score = activeEntry.score;
+    final entries = Map<int, ChordSymbol>.from(
+      score.chordTrack?.entries ?? const <int, ChordSymbol>{},
+    );
+    final written = <Map<String, dynamic>>[];
+
+    for (var i = 0; i < rawChords.length; i++) {
+      final item = rawChords[i];
+      if (item is! Map<String, dynamic>) {
+        return McpToolResult.error(
+          'Strict validation failed: chords[$i] must be an object.',
+        );
+      }
+      final measureIndex = (item['measureIndex'] as num?)?.toInt();
+      if (measureIndex == null ||
+          measureIndex < 0 ||
+          measureIndex >= score.measures.length) {
+        return McpToolResult.error(
+          'Strict validation failed: chords[$i].measureIndex ($measureIndex) out of range [0, ${score.measures.length - 1}].',
+        );
+      }
+      final rawSymbol = (item['symbol'] as String?)?.trim() ?? '';
+      final ChordSymbol parsed;
+      try {
+        parsed = ChordSymbol.parse(rawSymbol);
+      } catch (e) {
+        return McpToolResult.error(
+          'Strict validation failed: invalid chord symbol "$rawSymbol" at chords[$i] ($e). No silent fallbacks allowed.',
+        );
+      }
+      final measureNumber = measureIndex + 1;
+      entries[measureNumber] = parsed;
+      written.add({
+        'measureIndex': measureIndex,
+        'measureNumber': measureNumber,
+        'symbol': parsed.rawSymbol,
+        'root': parsed.root.spn,
+        'quality': parsed.quality.name,
+        'spelledNotes': parsed.spelledNotes
+            .map((n) => n.spn)
+            .toList(growable: false),
+      });
+    }
+
+    final updatedScore = score.copyWith(
+      chordTrack: ChordTrack(entries: entries),
+    );
+    facade.updateActiveScore(
+      updatedScore,
+      transitionLabel: 'tunner_chords_write',
+    );
+
+    return McpToolResult.json({
+      'writtenCount': written.length,
+      'totalChordEntries': entries.length,
+      'chords': written,
+    });
+  }
+
+  static const Set<String> _supportedArticulations = <String>{
+    'staccato',
+    'tenuto',
+    'accent',
+    'marcato',
+    'staccatissimo',
+    'fermata',
+    'legato',
+  };
+
+  static NoteDurationBase? _parseNoteDurationBase(String raw) {
+    for (final value in NoteDurationBase.values) {
+      if (value.musicXmlType == raw || value.name == raw) {
+        return value;
+      }
+    }
+    return null;
+  }
+
+  static TupletRatio? _parseTupletRatio(dynamic raw) {
+    if (raw is Map<String, dynamic>) {
+      final actual = (raw['actualNotes'] as num?)?.toInt();
+      final normal = (raw['normalNotes'] as num?)?.toInt();
+      if (actual == null || normal == null || actual <= 0 || normal <= 0) {
+        return null;
+      }
+      return TupletRatio(actual, normal);
+    }
+    return null;
+  }
+
+  static int? _resolveDynamicVelocity(String dynamicMarking) {
+    const map = <String, int>{
+      'ppp': 16,
+      'pp': 33,
+      'p': 49,
+      'mp': 64,
+      'mf': 80,
+      'f': 96,
+      'ff': 112,
+      'fff': 127,
+      'sfz': 118,
+      'fp': 96,
+    };
+    return map[dynamicMarking];
+  }
+
   Future<McpToolResult> _handleScoreCreate(Map<String, dynamic> args) async {
     final title = (args['title'] as String?)?.trim() ?? '';
     if (title.isEmpty) {
@@ -947,7 +1927,8 @@ class NotationEditorMcpModule implements IMcpFeatureModule {
     return McpToolResult.json({
       'index': m.index,
       'timeSignature': m.timeSignature.toString(),
-      'totalTicks': m.timeSignature.totalTicks,
+      'totalTicks': m.expectedTotalTicks,
+      'ticksPerQuarter': m.ticksPerQuarter,
       'keySignatureFifths': m.keySignatureFifths,
       'isValidMeasure': m.isValidMeasure,
       'occupiedTicks': occupiedTicks,
@@ -2041,10 +3022,11 @@ class NotationEditorMcpModule implements IMcpFeatureModule {
   }
 
   static int _countOccupiedTicks(MeasureEntity measure) {
+    final targetTicks = measure.expectedTotalTicks;
     final occupied = <int>{};
     for (final note in measure.notes) {
       for (int t = note.startTick; t < note.endTick; t++) {
-        if (t >= 0 && t < measure.timeSignature.totalTicks) {
+        if (t >= 0 && t < targetTicks) {
           occupied.add(t);
         }
       }
@@ -2055,7 +3037,7 @@ class NotationEditorMcpModule implements IMcpFeatureModule {
   static Map<String, dynamic> _describeMeasureValidationError(
     MeasureEntity measure,
   ) {
-    final expected = measure.timeSignature.totalTicks;
+    final expected = measure.expectedTotalTicks;
     final occupied = _countOccupiedTicks(measure);
     bool hasOverflow = false;
     for (final n in measure.notes) {
