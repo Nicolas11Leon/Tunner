@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../../../../core/domain/theory/theory.dart';
 import '../../../../core/notation/smufl_font_metadata.dart';
 import '../../../../core/notation/smufl_glyph_codepoints.dart';
 import 'bravura_font_loader.dart';
@@ -88,6 +89,10 @@ class SmuflGlyphPathEngine {
   static const int codepointFlag8thDown = SmuflGlyphCodepoints.flag8thDown;
   static const int codepointFlag16thUp = SmuflGlyphCodepoints.flag16thUp;
   static const int codepointFlag16thDown = SmuflGlyphCodepoints.flag16thDown;
+  static const int codepointFlag32ndUp = SmuflGlyphCodepoints.flag32ndUp;
+  static const int codepointFlag32ndDown = SmuflGlyphCodepoints.flag32ndDown;
+  static const int codepointFlag64thUp = SmuflGlyphCodepoints.flag64thUp;
+  static const int codepointFlag64thDown = SmuflGlyphCodepoints.flag64thDown;
   static const int codepointAccidentalFlat =
       SmuflGlyphCodepoints.accidentalFlat;
   static const int codepointAccidentalNatural =
@@ -103,6 +108,8 @@ class SmuflGlyphPathEngine {
   static const int codepointRestQuarter = SmuflGlyphCodepoints.restQuarter;
   static const int codepointRest8th = SmuflGlyphCodepoints.rest8th;
   static const int codepointRest16th = SmuflGlyphCodepoints.rest16th;
+  static const int codepointRest32nd = SmuflGlyphCodepoints.rest32nd;
+  static const int codepointRest64th = SmuflGlyphCodepoints.rest64th;
 
   static const int _maxPainterCacheEntries = 512;
   static final Map<_SmuflPainterCacheKey, TextPainter> _glyphPainterCache = {};
@@ -194,6 +201,35 @@ class SmuflGlyphPathEngine {
     return math.max(1.0, engravingDefaults.stemThickness * staffSpace);
   }
 
+  /// Calcula la coordenada X exacta del eje central de la plica para [noteCenter].
+  double computeStemX(
+    Offset noteCenter,
+    double staffSpace, {
+    required bool isUp,
+    String noteheadGlyphName = 'noteheadBlack',
+  }) {
+    final stemThickness = getStemThickness(staffSpace);
+    final anchor = isUp
+        ? getStemUpAnchor(staffSpace, glyphName: noteheadGlyphName)
+        : getStemDownAnchor(staffSpace, glyphName: noteheadGlyphName);
+    return isUp
+        ? (noteCenter.dx + anchor.dx - (stemThickness / 2.0))
+        : (noteCenter.dx + anchor.dx + (stemThickness / 2.0));
+  }
+
+  /// Calcula la coordenada Y exacta de nacimiento de la plica sobre [noteCenter].
+  double computeStemStartY(
+    Offset noteCenter,
+    double staffSpace, {
+    required bool isUp,
+    String noteheadGlyphName = 'noteheadBlack',
+  }) {
+    final anchor = isUp
+        ? getStemUpAnchor(staffSpace, glyphName: noteheadGlyphName)
+        : getStemDownAnchor(staffSpace, glyphName: noteheadGlyphName);
+    return noteCenter.dy + anchor.dy;
+  }
+
   /// Calcula la coordenada exacta de la punta de la plica (eje central del trazo).
   Offset getStemTipOffset(
     Offset noteCenter,
@@ -202,15 +238,13 @@ class SmuflGlyphPathEngine {
     double lengthSpaces = defaultStemLengthSpaces,
     String noteheadGlyphName = 'noteheadBlack',
   }) {
-    final stemThickness = getStemThickness(staffSpace);
     final stemLength = staffSpace * lengthSpaces;
-    final anchor = isUp
-        ? getStemUpAnchor(staffSpace, glyphName: noteheadGlyphName)
-        : getStemDownAnchor(staffSpace, glyphName: noteheadGlyphName);
-
-    final stemX = isUp
-        ? (noteCenter.dx + anchor.dx - (stemThickness / 2.0))
-        : (noteCenter.dx + anchor.dx + (stemThickness / 2.0));
+    final stemX = computeStemX(
+      noteCenter,
+      staffSpace,
+      isUp: isUp,
+      noteheadGlyphName: noteheadGlyphName,
+    );
     final tipY = isUp
         ? (noteCenter.dy - stemLength)
         : (noteCenter.dy + stemLength);
@@ -320,31 +354,18 @@ class SmuflGlyphPathEngine {
     );
   }
 
-  /// Dibuja la plica de una nota anclada exactamente a `stemUpSE` o `stemDownNW` de la cabeza.
-  void drawStem(
+  /// Dibuja un segmento vertical de plica desde [startY] hasta [endY] en [stemX] con grosor SMuFL.
+  void drawStemSegment(
     Canvas canvas, {
-    required Offset noteCenter,
+    required double stemX,
+    required double startY,
+    required double endY,
     required double staffSpace,
-    required bool isUp,
     required Color color,
-    double lengthSpaces = defaultStemLengthSpaces,
-    String noteheadGlyphName = 'noteheadBlack',
   }) {
     if (!staffSpace.isFinite || staffSpace <= 0) return;
 
     final stemThickness = getStemThickness(staffSpace);
-    final anchor = isUp
-        ? getStemUpAnchor(staffSpace, glyphName: noteheadGlyphName)
-        : getStemDownAnchor(staffSpace, glyphName: noteheadGlyphName);
-
-    final stemX = isUp
-        ? (noteCenter.dx + anchor.dx - (stemThickness / 2.0))
-        : (noteCenter.dx + anchor.dx + (stemThickness / 2.0));
-    final startY = noteCenter.dy + anchor.dy;
-    final endY = isUp
-        ? (noteCenter.dy - (staffSpace * lengthSpaces))
-        : (noteCenter.dy + (staffSpace * lengthSpaces));
-
     final paint = Paint()
       ..color = color
       ..strokeWidth = stemThickness
@@ -354,7 +375,48 @@ class SmuflGlyphPathEngine {
     canvas.drawLine(Offset(stemX, startY), Offset(stemX, endY), paint);
   }
 
-  /// Dibuja el corchete SMuFL (`flag8thUp`/`Down` o `flag16thUp`/`Down`) conectado al extremo de la plica.
+  /// Dibuja la plica de una nota anclada exactamente a `stemUpSE` o `stemDownNW` de la cabeza.
+  void drawStem(
+    Canvas canvas, {
+    required Offset noteCenter,
+    required double staffSpace,
+    required bool isUp,
+    required Color color,
+    double lengthSpaces = defaultStemLengthSpaces,
+    String noteheadGlyphName = 'noteheadBlack',
+    double? overrideEndY,
+  }) {
+    if (!staffSpace.isFinite || staffSpace <= 0) return;
+
+    final stemX = computeStemX(
+      noteCenter,
+      staffSpace,
+      isUp: isUp,
+      noteheadGlyphName: noteheadGlyphName,
+    );
+    final startY = computeStemStartY(
+      noteCenter,
+      staffSpace,
+      isUp: isUp,
+      noteheadGlyphName: noteheadGlyphName,
+    );
+    final endY =
+        overrideEndY ??
+        (isUp
+            ? (noteCenter.dy - (staffSpace * lengthSpaces))
+            : (noteCenter.dy + (staffSpace * lengthSpaces)));
+
+    drawStemSegment(
+      canvas,
+      stemX: stemX,
+      startY: startY,
+      endY: endY,
+      staffSpace: staffSpace,
+      color: color,
+    );
+  }
+
+  /// Dibuja el corchete SMuFL (`flag8th`..`flag64th`) conectado al extremo de la plica.
   void drawFlag(
     Canvas canvas, {
     required Offset stemTip,
@@ -365,13 +427,21 @@ class SmuflGlyphPathEngine {
   }) {
     if (flagCount <= 0 || !staffSpace.isFinite || staffSpace <= 0) return;
 
-    final bool is16th = flagCount >= 2;
-    final int codepoint = isUp
-        ? (is16th ? codepointFlag16thUp : codepointFlag8thUp)
-        : (is16th ? codepointFlag16thDown : codepointFlag8thDown);
-    final String glyphName = isUp
-        ? (is16th ? 'flag16thUp' : 'flag8thUp')
-        : (is16th ? 'flag16thDown' : 'flag8thDown');
+    final int codepoint;
+    final String glyphName;
+    if (flagCount >= 4) {
+      codepoint = isUp ? codepointFlag64thUp : codepointFlag64thDown;
+      glyphName = isUp ? 'flag64thUp' : 'flag64thDown';
+    } else if (flagCount == 3) {
+      codepoint = isUp ? codepointFlag32ndUp : codepointFlag32ndDown;
+      glyphName = isUp ? 'flag32ndUp' : 'flag32ndDown';
+    } else if (flagCount == 2) {
+      codepoint = isUp ? codepointFlag16thUp : codepointFlag16thDown;
+      glyphName = isUp ? 'flag16thUp' : 'flag16thDown';
+    } else {
+      codepoint = isUp ? codepointFlag8thUp : codepointFlag8thDown;
+      glyphName = isUp ? 'flag8thUp' : 'flag8thDown';
+    }
 
     final flagAnchor = resolvedMetadata.flagStemAnchorOffset(
       glyphName,
@@ -450,42 +520,75 @@ class SmuflGlyphPathEngine {
     );
   }
 
-  /// Dibuja silencios SMuFL (`restWhole`..`rest16th`) segun su duracion en ticks.
+  /// Dibuja silencios SMuFL (`restWhole`..`rest64th`) segun su figura base o duracion en ticks.
   ///
   /// En SMuFL, `restWhole` (U+E4E3) tiene su origen en la linea 4 (colgando hacia abajo),
-  /// mientras que `restHalf`..`rest16th` tienen su origen en la linea 3 del pentagrama.
+  /// mientras que `restHalf`..`rest64th` tienen su origen en la linea 3 del pentagrama.
   void drawRest(
     Canvas canvas, {
     required Offset centerLine3,
     required double staffSpace,
     required int durationTicks,
     required Color color,
+    NoteDurationBase? durationBase,
+    int ticksPerQuarter = legacyTicksPerQuarter,
   }) {
-    final int codepoint;
-    final String glyphName;
-    final Offset origin;
+    final safeTpq = ticksPerQuarter > 0
+        ? ticksPerQuarter
+        : legacyTicksPerQuarter;
+    final ppqTicks = safeTpq == ppq
+        ? durationTicks
+        : ((durationTicks * ppq) / safeTpq).round();
 
-    if (durationTicks >= 16) {
-      codepoint = codepointRestWhole;
-      glyphName = 'restWhole';
-      origin = Offset(centerLine3.dx, centerLine3.dy - staffSpace);
-    } else if (durationTicks >= 8) {
-      codepoint = codepointRestHalf;
-      glyphName = 'restHalf';
-      origin = centerLine3;
-    } else if (durationTicks >= 4) {
-      codepoint = codepointRestQuarter;
-      glyphName = 'restQuarter';
-      origin = centerLine3;
-    } else if (durationTicks >= 2) {
-      codepoint = codepointRest8th;
-      glyphName = 'rest8th';
-      origin = centerLine3;
+    final NoteDurationBase resolvedBase;
+    if (durationBase != null) {
+      resolvedBase = durationBase;
+    } else if (ppqTicks >= NoteDurationBase.whole.baseTicks) {
+      resolvedBase = NoteDurationBase.whole;
+    } else if (ppqTicks >= NoteDurationBase.half.baseTicks) {
+      resolvedBase = NoteDurationBase.half;
+    } else if (ppqTicks >= NoteDurationBase.quarter.baseTicks) {
+      resolvedBase = NoteDurationBase.quarter;
+    } else if (ppqTicks >= NoteDurationBase.eighth.baseTicks) {
+      resolvedBase = NoteDurationBase.eighth;
+    } else if (ppqTicks >= NoteDurationBase.sixteenth.baseTicks) {
+      resolvedBase = NoteDurationBase.sixteenth;
+    } else if (ppqTicks >= NoteDurationBase.thirtySecond.baseTicks) {
+      resolvedBase = NoteDurationBase.thirtySecond;
     } else {
-      codepoint = codepointRest16th;
-      glyphName = 'rest16th';
-      origin = centerLine3;
+      resolvedBase = NoteDurationBase.sixtyFourth;
     }
+
+    final (
+      int codepoint,
+      String glyphName,
+      Offset origin,
+    ) = switch (resolvedBase) {
+      NoteDurationBase.whole => (
+        codepointRestWhole,
+        'restWhole',
+        Offset(centerLine3.dx, centerLine3.dy - staffSpace),
+      ),
+      NoteDurationBase.half => (codepointRestHalf, 'restHalf', centerLine3),
+      NoteDurationBase.quarter => (
+        codepointRestQuarter,
+        'restQuarter',
+        centerLine3,
+      ),
+      NoteDurationBase.eighth => (codepointRest8th, 'rest8th', centerLine3),
+      NoteDurationBase.sixteenth => (
+        codepointRest16th,
+        'rest16th',
+        centerLine3,
+      ),
+      NoteDurationBase.thirtySecond => (
+        codepointRest32nd,
+        'rest32nd',
+        centerLine3,
+      ),
+      NoteDurationBase.sixtyFourth || NoteDurationBase.oneHundredTwentyEighth =>
+        (codepointRest64th, 'rest64th', centerLine3),
+    };
 
     drawGlyphByCodepoint(
       canvas,
