@@ -186,10 +186,10 @@ play;
 
   /// Retorna la lista inmutable con todas las plantillas canónicas registradas.
   static List<TunnerDslTemplate> get allTemplates => const [
-        ambientChords,
-        acidBassline,
-        vocalWarmupRoutine,
-      ];
+    ambientChords,
+    acidBassline,
+    vocalWarmupRoutine,
+  ];
 
   /// Busca una plantilla por su ID o nombre de archivo (con o sin extensión .tun).
   static TunnerDslTemplate? findById(String query) {

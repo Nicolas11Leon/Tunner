@@ -4,6 +4,7 @@ import '../../core/dsl/domain/tunner_dsl_diagnostic.dart';
 import '../../core/dsl/domain/tunner_dsl_interpreter.dart';
 import '../../core/dsl/domain/tunner_dsl_lexer.dart';
 import '../../core/dsl/domain/tunner_dsl_parser.dart';
+import '../../core/dsl/domain/tunner_dsl_semantic_validator.dart';
 import '../../core/dsl/domain/tunner_dsl_template_catalog.dart';
 import '../../core/terminal/application/tunner_os_kernel.dart';
 import '../facade/tunner_headless_facade.dart';
@@ -205,9 +206,15 @@ class DslTerminalMcpModule implements IMcpFeatureModule {
           final tokens = lexer.tokenize(sourceCode);
           final parser = TunnerDslParser();
           final parseResult = parser.parseTokens(tokens);
+          final semanticDiagnostics = parseResult.program != null
+              ? TunnerDslSemanticValidator()
+                    .validate(parseResult.program!)
+                    .diagnostics
+              : const <TunnerDslDiagnostic>[];
           final allDiagnostics = <TunnerDslDiagnostic>[
             ...lexer.diagnostics,
             ...parseResult.diagnostics,
+            ...semanticDiagnostics,
           ];
           final hasErrors = allDiagnostics.any(
             (d) => d.severity == TunnerDslDiagnosticSeverity.error,

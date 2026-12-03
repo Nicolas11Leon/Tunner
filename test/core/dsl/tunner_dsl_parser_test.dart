@@ -9,10 +9,12 @@ class _AstSummaryVisitor implements TunnerAstVisitor<String, void> {
   }
 
   @override
-  String visitTempo(TempoStatementNode node, void context) => 'TEMPO(${node.bpm})';
+  String visitTempo(TempoStatementNode node, void context) =>
+      'TEMPO(${node.bpm})';
 
   @override
-  String visitChannelDecl(ChannelDeclNode node, void context) => 'CHANNEL(${node.channelName})';
+  String visitChannelDecl(ChannelDeclNode node, void context) =>
+      'CHANNEL(${node.channelName})';
 
   @override
   String visitConnect(ConnectStatementNode node, void context) =>
@@ -43,6 +45,36 @@ class _AstSummaryVisitor implements TunnerAstVisitor<String, void> {
     final bodyStr = node.body.map((s) => s.accept(this, context)).join(', ');
     return 'LOOP(${node.count}: [$bodyStr])';
   }
+
+  @override
+  String visitTrack(TrackStatementNode node, void context) {
+    final bodyStr = node.body.map((s) => s.accept(this, context)).join(', ');
+    return 'TRACK(${node.name}: [$bodyStr])';
+  }
+
+  @override
+  String visitKey(KeyStatementNode node, void context) =>
+      'KEY(${node.keyName})';
+
+  @override
+  String visitMeter(MeterStatementNode node, void context) =>
+      'METER(${node.meterValue})';
+
+  @override
+  String visitVoice(VoiceStatementNode node, void context) {
+    final bodyStr = node.body.map((s) => s.accept(this, context)).join(', ');
+    return 'VOICE(${node.name}: [$bodyStr])';
+  }
+
+  @override
+  String visitTuplet(TupletStatementNode node, void context) {
+    final bodyStr = node.body.map((s) => s.accept(this, context)).join(', ');
+    return 'TUPLET(${node.ratio}: [$bodyStr])';
+  }
+
+  @override
+  String visitVel(VelStatementNode node, void context) =>
+      'VEL(${node.velocity})';
 }
 
 void main() {
@@ -143,9 +175,18 @@ void main() {
       expect(result.isSuccess, isTrue);
       expect(result.program?.statements.length, 3);
 
-      expect((result.program!.statements[0] as TransportStatementNode).action, 'play');
-      expect((result.program!.statements[1] as TransportStatementNode).action, 'pause');
-      expect((result.program!.statements[2] as TransportStatementNode).action, 'stop');
+      expect(
+        (result.program!.statements[0] as TransportStatementNode).action,
+        'play',
+      );
+      expect(
+        (result.program!.statements[1] as TransportStatementNode).action,
+        'pause',
+      );
+      expect(
+        (result.program!.statements[2] as TransportStatementNode).action,
+        'stop',
+      );
     });
 
     test('parses nested loop statement', () {
@@ -188,21 +229,24 @@ void main() {
       );
     });
 
-    test('recovers from syntax errors in panic mode and reports diagnostics', () {
-      const source = '''
+    test(
+      'recovers from syntax errors in panic mode and reports diagnostics',
+      () {
+        const source = '''
         tempo; // Error: falta numero
         channel synth; // Valido
         note; // Error: falta nota y duracion
         play; // Valido
       ''';
-      final result = parser.parse(source);
+        final result = parser.parse(source);
 
-      expect(result.isSuccess, isFalse);
-      expect(result.diagnostics.length, greaterThanOrEqualTo(2));
-      // Deberia haber rescatado channel y play
-      final validStatements = result.program!.statements;
-      expect(validStatements.any((s) => s is ChannelDeclNode), isTrue);
-      expect(validStatements.any((s) => s is TransportStatementNode), isTrue);
-    });
+        expect(result.isSuccess, isFalse);
+        expect(result.diagnostics.length, greaterThanOrEqualTo(2));
+        // Deberia haber rescatado channel y play
+        final validStatements = result.program!.statements;
+        expect(validStatements.any((s) => s is ChannelDeclNode), isTrue);
+        expect(validStatements.any((s) => s is TransportStatementNode), isTrue);
+      },
+    );
   });
 }

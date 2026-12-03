@@ -1,10 +1,5 @@
 /// Formas de onda estándar direccionables desde Tunner DSL.
-enum DslSynthWaveform {
-  sine,
-  sawtooth,
-  pulse,
-  triangle,
-}
+enum DslSynthWaveform { sine, sawtooth, pulse, triangle }
 
 /// Puerto abstracto de dominio para controlar un sintetizador polifónico desde el kernel DSL
 /// sin acoplar `core/` a `features/audio_synthesizer/`.
