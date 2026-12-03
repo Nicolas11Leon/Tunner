@@ -154,7 +154,7 @@ void main() {
 
         // Full profile has 162+ tools; composition profile must be < 25 tools.
         expect(fullTools.length, greaterThanOrEqualTo(162));
-        expect(compTools.length, lessThanOrEqualTo(20));
+        expect(compTools.length, lessThan(25));
 
         final compToolNames = compTools.map((t) => t['name'] as String).toSet();
         expect(
