@@ -73,6 +73,13 @@ flutter:
     - assets/dsl/
     - assets/icons/png/
     - assets/soundfonts/
+    - assets/fonts/bravura_metadata.json
+    - assets/fonts/OFL_Bravura.txt
+
+  fonts:
+    - family: Bravura
+      fonts:
+        - asset: assets/fonts/Bravura.otf
 
   # An image asset can refer to one or more resolution-specific "variants", see
   # https://flutter.dev/to/resolution-aware-images

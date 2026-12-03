@@ -6,6 +6,7 @@ import '../../../core/design_system/studio_design_system.dart';
 import '../../tuner_viewmodel.dart';
 import 'polyphonic_synth_modal.dart';
 import '../../sheet_music/presentation/real_sheet_music_painter.dart';
+import '../../sheet_music/presentation/smufl/bravura_font_loader.dart';
 import '../../song_library/presentation/song_decomposer_modal.dart';
 import '../../score_editor/presentation/score_editor_modal.dart';
 import '../../metronome/presentation/tap_tempo_modal.dart';
@@ -60,6 +61,20 @@ class _CompositionNotationWorkspaceViewState
   bool _isDoricoPopoverOpen = false;
   final TextEditingController _doricoPopoverController =
       TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(
+      BravuraFontLoader.ensureLoaded()
+          .then((_) {
+            if (mounted) {
+              setState(() {});
+            }
+          })
+          .catchError((_) {}),
+    );
+  }
 
   @override
   void dispose() {
