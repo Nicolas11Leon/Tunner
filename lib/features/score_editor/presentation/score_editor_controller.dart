@@ -667,6 +667,7 @@ class ScoreEditorController {
     required MixerConsoleEntity mixerConsole,
     required int bpm,
     required PracticeRecordingEntity? recordedTake,
+    Uint8List? recordedTakeWavBytes,
     StemExportConfig config = const StemExportConfig(),
   }) async {
     _isExportingStems = true;
@@ -680,6 +681,7 @@ class ScoreEditorController {
         trackTitle: activePackage.title,
         config: config,
         recordedTake: recordedTake,
+        recordedPcmBytes: recordedTakeWavBytes,
       );
 
       _lastExportBundle = bundle;

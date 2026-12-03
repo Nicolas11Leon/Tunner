@@ -1,5 +1,8 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
+import '../../../core/audio/domain/audio_resampler.dart';
+import '../../../core/audio/domain/canonical_wav_codec.dart';
+import '../../../core/audio/domain/offline_master_limiter.dart';
 import '../../../core/domain/theory/theory.dart';
 import '../../sheet_music/domain/score_tree.dart';
 import '../../mixer/domain/mixer_track_entity.dart';
@@ -484,79 +487,301 @@ class StemAudioSynthesizer {
     return buffer;
   }
 
-  /// Función de activación tangente hiperbólica analógica para limitar saturación sin clipping.
-  static double _tanh(double x) {
-    if (x > 20.0) return 1.0;
-    if (x < -20.0) return -1.0;
-    final double e2x = math.exp(2.0 * x);
-    return (e2x - 1.0) / (e2x + 1.0);
-  }
-
-  /// Convierte un búfer de muestras en punto flotante a un archivo canónico WAV PCM de 16 bits.
+  /// Convierte un búfer de muestras en punto flotante (escala PCM 16-bit) a un archivo canónico WAV mono.
   Uint8List floatBufferToWav({
     required Float64List buffer,
     int sampleRate = defaultSampleRate,
+    WavSampleFormat format = WavSampleFormat.pcm16,
+    bool enableTpdfDither = true,
   }) {
-    final pcmBytes = ByteData(buffer.length * 2);
-
-    for (int i = 0; i < buffer.length; i++) {
-      // Limitador analógico suave con tangente hiperbólica para prevenir clipping digital
-      final double normalized = buffer[i] / 32768.0;
-      final double saturated = _tanh(normalized);
-      final int sampleInt16 = (saturated * 32767.0).round().clamp(
-        -32768,
-        32767,
-      );
-      pcmBytes.setInt16(i * 2, sampleInt16, Endian.little);
-    }
-
-    final header = PcmWavSynthesizer.buildWavHeader(
-      pcmDataBytes: pcmBytes.lengthInBytes,
+    return CanonicalWavCodec.encodeMono(
+      buffer,
       sampleRate: sampleRate,
-      channels: 1,
-      bitsPerSample: 16,
+      format: format,
+      enableTpdfDither: enableTpdfDither,
+      applySoftLimiter: format != WavSampleFormat.ieeeFloat32,
+      inputScale: 32768.0,
     );
-
-    final builder = BytesBuilder(copy: false);
-    builder.add(header);
-    builder.add(pcmBytes.buffer.asUint8List());
-    return builder.toBytes();
   }
 
-  /// Convierte dos búferes de muestras (Izquierda y Derecha) en punto flotante a un archivo canónico WAV PCM de 16 bits estéreo (2 canales).
+  /// Convierte dos búferes de muestras (Izquierda y Derecha, escala PCM 16-bit) a un archivo canónico WAV estéreo (2 canales).
   Uint8List floatStereoBufferToWav({
     required Float64List leftBuffer,
     required Float64List rightBuffer,
     int sampleRate = defaultSampleRate,
+    WavSampleFormat format = WavSampleFormat.pcm16,
+    bool enableTpdfDither = true,
   }) {
-    final length = math.min(leftBuffer.length, rightBuffer.length);
-    // 2 canales * 2 bytes por muestra = 4 bytes por cuadro
-    final pcmBytes = ByteData(length * 4);
+    return CanonicalWavCodec.encodeStereo(
+      left: leftBuffer,
+      right: rightBuffer,
+      sampleRate: sampleRate,
+      format: format,
+      enableTpdfDither: enableTpdfDither,
+      applySoftLimiter: format != WavSampleFormat.ieeeFloat32,
+      inputScale: 32768.0,
+    );
+  }
 
-    for (int i = 0; i < length; i++) {
-      final double normalizedL = leftBuffer[i] / 32768.0;
-      final double saturatedL = _tanh(normalizedL);
-      final int sampleL = (saturatedL * 32767.0).round().clamp(-32768, 32767);
+  static String _sanitizeFileSlug(String raw, {String fallback = 'track'}) {
+    final slug = raw
+        .trim()
+        .toLowerCase()
+        .replaceAll(RegExp(r'\s+'), '_')
+        .replaceAll(RegExp(r'[^a-z0-9_\-]'), '_');
+    return slug.isEmpty ? fallback : slug;
+  }
 
-      final double normalizedR = rightBuffer[i] / 32768.0;
-      final double saturatedR = _tanh(normalizedR);
-      final int sampleR = (saturatedR * 32767.0).round().clamp(-32768, 32767);
+  static bool _hasRiffWaveHeader(Uint8List bytes) {
+    if (bytes.length < CanonicalWavCodec.standardHeaderBytes) return false;
+    return bytes[0] == 0x52 &&
+        bytes[1] == 0x49 &&
+        bytes[2] == 0x46 &&
+        bytes[3] == 0x46 &&
+        bytes[8] == 0x57 &&
+        bytes[9] == 0x41 &&
+        bytes[10] == 0x56 &&
+        bytes[11] == 0x45;
+  }
 
-      pcmBytes.setInt16((i * 2) * 2, sampleL, Endian.little);
-      pcmBytes.setInt16((i * 2 + 1) * 2, sampleR, Endian.little);
+  static ({Float64List left, Float64List right, int frameCount})?
+  _decodeAndResampleRecordedTake(
+    Uint8List? recordedBytes, {
+    required int targetSampleRate,
+    ResampleQuality quality = ResampleQuality.windowedSinc,
+  }) {
+    if (recordedBytes == null || recordedBytes.isEmpty) return null;
+
+    if (_hasRiffWaveHeader(recordedBytes)) {
+      final decoded = CanonicalWavCodec.decode(recordedBytes);
+      if (decoded.frameCount == 0) return null;
+      final Float64List srcL =
+          decoded.channels >= 2 && decoded.channelSamples.length >= 2
+          ? decoded.channelSamples[0]
+          : decoded.samples;
+      final Float64List srcR =
+          decoded.channels >= 2 && decoded.channelSamples.length >= 2
+          ? decoded.channelSamples[1]
+          : decoded.samples;
+      final resampled = AudioResampler.resampleStereo(
+        left: srcL,
+        right: srcR,
+        sourceRate: decoded.sampleRate,
+        targetRate: targetSampleRate,
+        quality: quality,
+      );
+      final frames = math.min(resampled.left.length, resampled.right.length);
+      if (frames <= 0) return null;
+      return (left: resampled.left, right: resampled.right, frameCount: frames);
     }
 
-    final header = PcmWavSynthesizer.buildWavHeader(
-      pcmDataBytes: pcmBytes.lengthInBytes,
+    // Compatibilidad retroactiva para buffers PCM16 crudos sin cabecera RIFF.
+    final int sampleCount = recordedBytes.lengthInBytes ~/ 2;
+    if (sampleCount <= 0) return null;
+    final view = ByteData.sublistView(recordedBytes);
+    final mono = Float64List(sampleCount);
+    for (int i = 0; i < sampleCount; i++) {
+      mono[i] = view.getInt16(i * 2, Endian.little) / 32768.0;
+    }
+    return (left: mono, right: mono, frameCount: sampleCount);
+  }
+
+  /// Exporta stems estereo independientes por cada [Part] real de un [FullSongScore],
+  /// respetando programa GM real, banco real (incluido banco 128 de percusion) y paneo real,
+  /// ademas del master mixdown estereo, toma del usuario opcional y archivo MIDI Format 1.
+  ExportBundleResult exportFullSongStemsAndMidi({
+    required FullSongScore score,
+    int? bpm,
+    String? trackTitle,
+    MixerConsoleEntity? mixerConsole,
+    StemExportConfig config = const StemExportConfig(),
+    PracticeRecordingEntity? recordedTake,
+    Uint8List? recordedPcmBytes,
+    ResampleQuality resampleQuality = ResampleQuality.windowedSinc,
+    double a4Ref = 440.0,
+    ISoundFontSynthesizerService? soundFontService,
+    PolyphonicVoicePool? polyphonicPool,
+  }) {
+    final files = <ExportedStemFile>[];
+    final int sampleRate = config.sampleRate;
+    final int resolvedBpm = (bpm ?? score.metadata.initialTempo.round()).clamp(
+      20,
+      300,
+    );
+    final String resolvedTitle =
+        (trackTitle != null && trackTitle.trim().isNotEmpty)
+        ? trackTitle.trim()
+        : score.metadata.title;
+    final String titleSlug = _sanitizeFileSlug(resolvedTitle, fallback: 'song');
+
+    final renderResult = _scoreRenderer.renderFullSong(
+      score: score,
+      bpm: resolvedBpm,
       sampleRate: sampleRate,
-      channels: 2,
-      bitsPerSample: 16,
+      a4Ref: a4Ref,
+      soundFontService: soundFontService,
+      polyphonicPool: polyphonicPool,
+      format: config.sampleFormat,
+      enableTpdfDither: config.enableTpdfDither,
     );
 
-    final builder = BytesBuilder(copy: false);
-    builder.add(header);
-    builder.add(pcmBytes.buffer.asUint8List());
-    return builder.toBytes();
+    final decodedTake = config.includeRecordedTake
+        ? _decodeAndResampleRecordedTake(
+            recordedPcmBytes,
+            targetSampleRate: sampleRate,
+            quality: resampleQuality,
+          )
+        : null;
+
+    final duration = Duration(
+      milliseconds: (renderResult.durationSeconds * 1000.0).round(),
+    );
+    final int totalFrames = renderResult.masterStereo.frameCount;
+    final int mixTotalFrames = decodedTake != null
+        ? math.max(totalFrames, decodedTake.frameCount)
+        : totalFrames;
+
+    if (config.includeMasterMixdown) {
+      final Uint8List masterBytes;
+      if (mixerConsole != null || decodedTake != null) {
+        final masterL = Float64List(mixTotalFrames);
+        final masterR = Float64List(mixTotalFrames);
+        if (mixerConsole != null) {
+          for (final stem in renderResult.partStems) {
+            final hasMatch = mixerConsole.stems.any(
+              (t) => t.id == stem.part.id,
+            );
+            final double gain = hasMatch
+                ? mixerConsole.getEffectiveGain(stem.part.id)
+                : 1.0;
+            if (gain <= 0.0) continue;
+            for (int i = 0; i < totalFrames; i++) {
+              masterL[i] += stem.stereo.left[i] * gain;
+              masterR[i] += stem.stereo.right[i] * gain;
+            }
+          }
+        } else {
+          for (int i = 0; i < totalFrames; i++) {
+            masterL[i] = renderResult.masterStereo.left[i];
+            masterR[i] = renderResult.masterStereo.right[i];
+          }
+        }
+        if (decodedTake != null) {
+          final hasTakeTrack =
+              mixerConsole != null &&
+              mixerConsole.stems.any((t) => t.id == 'recorded_take');
+          final double takeGain = hasTakeTrack
+              ? mixerConsole.getEffectiveGain('recorded_take')
+              : 1.0;
+          if (takeGain > 0.0) {
+            for (int i = 0; i < decodedTake.frameCount; i++) {
+              masterL[i] += decodedTake.left[i] * takeGain;
+              masterR[i] += decodedTake.right[i] * takeGain;
+            }
+          }
+          OfflineMasterLimiter.processStereoInPlace(
+            left: masterL,
+            right: masterR,
+            sampleRate: sampleRate,
+          );
+        }
+        masterBytes = CanonicalWavCodec.encodeStereo(
+          left: masterL,
+          right: masterR,
+          sampleRate: sampleRate,
+          format: config.sampleFormat,
+          enableTpdfDither: config.enableTpdfDither,
+          applySoftLimiter: config.sampleFormat != WavSampleFormat.ieeeFloat32,
+        );
+      } else {
+        masterBytes = renderResult.masterWavBytes;
+      }
+
+      files.add(
+        ExportedStemFile(
+          fileName: '${titleSlug}_master_mixdown.wav',
+          bytes: masterBytes,
+          mimeType: 'audio/wav',
+          duration: Duration(
+            milliseconds: ((mixTotalFrames / sampleRate) * 1000.0).round(),
+          ),
+          description:
+              'Master Mixdown WAV Estereo 2 Canales ${config.sampleFormat.label} ${(sampleRate / 1000).toStringAsFixed(1)} kHz',
+        ),
+      );
+    }
+
+    if (config.includeIndividualStems) {
+      for (int i = 0; i < renderResult.partStems.length; i++) {
+        final stem = renderResult.partStems[i];
+        final numStr = (i + 1).toString().padLeft(2, '0');
+        final partSlug = _sanitizeFileSlug(
+          stem.part.id.isNotEmpty ? stem.part.id : stem.part.instrumentId,
+          fallback: 'part_$numStr',
+        );
+        files.add(
+          ExportedStemFile(
+            fileName: 'stem_${numStr}_$partSlug.wav',
+            bytes: stem.wavBytes,
+            mimeType: 'audio/wav',
+            duration: duration,
+            description:
+                'Stem estereo de ${stem.part.instrumentId} (GM ${stem.part.gmProgram}, banco ${stem.part.effectiveBank}, ${config.sampleFormat.label})',
+          ),
+        );
+      }
+
+      if (decodedTake != null) {
+        final takeWav = CanonicalWavCodec.encodeStereo(
+          left: decodedTake.left,
+          right: decodedTake.right,
+          sampleRate: sampleRate,
+          format: config.sampleFormat,
+          enableTpdfDither: config.enableTpdfDither,
+          applySoftLimiter: config.sampleFormat != WavSampleFormat.ieeeFloat32,
+        );
+        final numStr = (renderResult.partStems.length + 1).toString().padLeft(
+          2,
+          '0',
+        );
+        files.add(
+          ExportedStemFile(
+            fileName: 'stem_${numStr}_user_recorded_take.wav',
+            bytes: takeWav,
+            mimeType: 'audio/wav',
+            duration:
+                recordedTake?.duration ??
+                Duration(
+                  milliseconds: ((decodedTake.frameCount / sampleRate) * 1000.0)
+                      .round(),
+                ),
+            description:
+                'Toma acustica grabada por el microfono (${config.sampleFormat.label}, ${(sampleRate / 1000).toStringAsFixed(1)} kHz)',
+          ),
+        );
+      }
+    }
+
+    if (config.includeMidiFile) {
+      const midiExporter = CanonicalMidiExporter();
+      final midiBytes = midiExporter.exportFullSong(
+        score: score,
+        bpm: resolvedBpm,
+        trackName: resolvedTitle,
+      );
+      files.add(
+        ExportedStemFile(
+          fileName: '$titleSlug.mid',
+          bytes: midiBytes,
+          mimeType: 'audio/midi',
+          duration: duration,
+          description:
+              'Secuencia Standard MIDI File multiparte (SMF Format 1, 960 PPQN)',
+        ),
+      );
+    }
+
+    return ExportBundleResult(files: files, createdAt: DateTime.now());
   }
 
   /// Ejecuta la síntesis completa de stems individuales, master mixdown y archivo MIDI.
@@ -568,6 +793,7 @@ class StemAudioSynthesizer {
     StemExportConfig config = const StemExportConfig(),
     PracticeRecordingEntity? recordedTake,
     Uint8List? recordedPcmBytes,
+    ResampleQuality resampleQuality = ResampleQuality.windowedSinc,
     double a4Ref = 440.0,
     ISoundFontSynthesizerService? soundFontService,
     int? melodyPatch,
@@ -583,6 +809,14 @@ class StemAudioSynthesizer {
     );
     final totalSamples = (durationSeconds * sampleRate).round();
     final duration = Duration(milliseconds: (durationSeconds * 1000).round());
+
+    final decodedTake = config.includeRecordedTake
+        ? _decodeAndResampleRecordedTake(
+            recordedPcmBytes,
+            targetSampleRate: sampleRate,
+            quality: resampleQuality,
+          )
+        : null;
 
     // 1. Sintetizar las capas individuales de audio respetando includeMelodyTrack / includeAccompanimentTrack
     final Float64List? melodySamples = config.includeMelodyTrack
@@ -633,6 +867,17 @@ class StemAudioSynthesizer {
         if (accompanimentSamples != null) {
           synthesizedStems[track.id] = accompanimentSamples;
         }
+      } else if (soundFontService != null || polyphonicPool != null) {
+        synthesizedStems[track.id] = _scoreRenderer.renderScoreSamples(
+          score: score,
+          bpm: bpm,
+          sampleRate: sampleRate,
+          totalSamples: totalSamples,
+          a4Ref: a4Ref,
+          soundFontService: soundFontService,
+          sf2Patch: melodyPatch,
+          polyphonicPool: polyphonicPool,
+        );
       } else {
         synthesizedStems[track.id] = synthesizeTrackSamples(
           track: track,
@@ -647,18 +892,24 @@ class StemAudioSynthesizer {
 
     // 2. Generar Master Mixdown Estéreo (2 canales) si está solicitado
     if (config.includeMasterMixdown) {
-      final masterLeft = Float64List(totalSamples);
-      final masterRight = Float64List(totalSamples);
+      final mixTotalSamples = decodedTake != null
+          ? math.max(totalSamples, decodedTake.frameCount)
+          : totalSamples;
+      final masterLeft = Float64List(mixTotalSamples);
+      final masterRight = Float64List(mixTotalSamples);
 
       for (int i = 0; i < mixerConsole.stems.length; i++) {
         final track = mixerConsole.stems[i];
         final stemSamples = synthesizedStems[track.id];
         if (stemSamples == null) continue;
 
-        // Distribución estereofónica (Panning)
-        double panL = 1.0;
-        double panR = 1.0;
-        if (i == 1) {
+        final double panL;
+        final double panR;
+        if (track.pan != 0.0) {
+          final gains = OfflineScoreWavRenderer.equalPowerPanGains(track.pan);
+          panL = gains.leftGain;
+          panR = gains.rightGain;
+        } else if (i == 1) {
           panL = 1.0;
           panR = 0.8;
         } else if (i == 2) {
@@ -672,6 +923,9 @@ class StemAudioSynthesizer {
             panL = 0.65;
             panR = 1.0;
           }
+        } else {
+          panL = 1.0;
+          panR = 1.0;
         }
 
         final stemGain = mixerConsole.getEffectiveGain(track.id);
@@ -692,10 +946,29 @@ class StemAudioSynthesizer {
         }
       }
 
+      if (decodedTake != null) {
+        final hasTakeTrack = mixerConsole.stems.any(
+          (t) => t.id == 'recorded_take',
+        );
+        final double takeGain = hasTakeTrack
+            ? mixerConsole.getEffectiveGain('recorded_take')
+            : 1.0;
+        if (takeGain > 0.0) {
+          const double legacyPcmScale = 32768.0;
+          final double scale = takeGain * legacyPcmScale;
+          for (int s = 0; s < decodedTake.frameCount; s++) {
+            masterLeft[s] += decodedTake.left[s] * scale;
+            masterRight[s] += decodedTake.right[s] * scale;
+          }
+        }
+      }
+
       final masterWavBytes = floatStereoBufferToWav(
         leftBuffer: masterLeft,
         rightBuffer: masterRight,
         sampleRate: sampleRate,
+        format: config.sampleFormat,
+        enableTpdfDither: config.enableTpdfDither,
       );
       files.add(
         ExportedStemFile(
@@ -703,22 +976,34 @@ class StemAudioSynthesizer {
               "${trackTitle.toLowerCase().replaceAll(' ', '_')}_master_mixdown.wav",
           bytes: masterWavBytes,
           mimeType: "audio/wav",
-          duration: duration,
+          duration: Duration(
+            milliseconds: ((mixTotalSamples / sampleRate) * 1000.0).round(),
+          ),
           description:
-              "Master Mixdown WAV Estéreo 2 Canales 16-bit 44.1 kHz con balance del mezclador",
+              "Master Mixdown WAV Estéreo 2 Canales ${config.sampleFormat.label} ${(sampleRate / 1000).toStringAsFixed(1)} kHz con balance del mezclador",
         ),
       );
     }
 
-    // 3. Generar Stems individuales si está solicitado
+    // 3. Generar Stems individuales estéreo si está solicitado
     if (config.includeIndividualStems) {
       for (int i = 0; i < mixerConsole.stems.length; i++) {
         final track = mixerConsole.stems[i];
         final stemSamples = synthesizedStems[track.id];
         if (stemSamples != null) {
-          final wavBytes = floatBufferToWav(
-            buffer: stemSamples,
+          final gains = OfflineScoreWavRenderer.equalPowerPanGains(track.pan);
+          final stemL = Float64List(totalSamples);
+          final stemR = Float64List(totalSamples);
+          for (int s = 0; s < totalSamples; s++) {
+            stemL[s] = stemSamples[s] * gains.leftGain;
+            stemR[s] = stemSamples[s] * gains.rightGain;
+          }
+          final wavBytes = floatStereoBufferToWav(
+            leftBuffer: stemL,
+            rightBuffer: stemR,
             sampleRate: sampleRate,
+            format: config.sampleFormat,
+            enableTpdfDither: config.enableTpdfDither,
           );
           final numStr = (i + 1).toString().padLeft(2, '0');
           files.add(
@@ -728,16 +1013,19 @@ class StemAudioSynthesizer {
               bytes: wavBytes,
               mimeType: "audio/wav",
               duration: duration,
-              description: "Pista individual de ${track.title} (WAV)",
+              description: "Pista individual estéreo de ${track.title} (WAV)",
             ),
           );
         }
       }
 
       if (config.includeMetronomeTrack && metronomeSamples != null) {
-        final metroWavBytes = floatBufferToWav(
-          buffer: metronomeSamples,
+        final metroWavBytes = floatStereoBufferToWav(
+          leftBuffer: metronomeSamples,
+          rightBuffer: metronomeSamples,
           sampleRate: sampleRate,
+          format: config.sampleFormat,
+          enableTpdfDither: config.enableTpdfDither,
         );
         final numStr = (mixerConsole.stems.length + 1).toString().padLeft(
           2,
@@ -749,24 +1037,21 @@ class StemAudioSynthesizer {
             bytes: metroWavBytes,
             mimeType: "audio/wav",
             duration: duration,
-            description: "Pista individual de Metrónomo Percusivo Clic (WAV)",
+            description:
+                "Pista individual estéreo de Metrónomo Percusivo Clic (WAV)",
           ),
         );
       }
 
-      if (config.includeRecordedTake &&
-          recordedPcmBytes != null &&
-          recordedPcmBytes.isNotEmpty) {
-        final takeHeader = PcmWavSynthesizer.buildWavHeader(
-          pcmDataBytes: recordedPcmBytes.lengthInBytes,
+      if (decodedTake != null) {
+        final takeWav = CanonicalWavCodec.encodeStereo(
+          left: decodedTake.left,
+          right: decodedTake.right,
           sampleRate: sampleRate,
-          channels: 1,
-          bitsPerSample: 16,
+          format: config.sampleFormat,
+          enableTpdfDither: config.enableTpdfDither,
+          applySoftLimiter: config.sampleFormat != WavSampleFormat.ieeeFloat32,
         );
-        final takeBuilder = BytesBuilder(copy: false);
-        takeBuilder.add(takeHeader);
-        takeBuilder.add(recordedPcmBytes);
-        final takeWav = takeBuilder.toBytes();
 
         final numStr = (mixerConsole.stems.length + 2).toString().padLeft(
           2,
@@ -777,9 +1062,14 @@ class StemAudioSynthesizer {
             fileName: "stem_${numStr}_user_recorded_take.wav",
             bytes: takeWav,
             mimeType: "audio/wav",
-            duration: recordedTake?.duration ?? duration,
+            duration:
+                recordedTake?.duration ??
+                Duration(
+                  milliseconds: ((decodedTake.frameCount / sampleRate) * 1000.0)
+                      .round(),
+                ),
             description:
-                "Toma acústica grabada por el micrófono durante el ensayo",
+                "Toma acústica grabada por el micrófono durante el ensayo (${config.sampleFormat.label}, ${(sampleRate / 1000).toStringAsFixed(1)} kHz)",
           ),
         );
       }

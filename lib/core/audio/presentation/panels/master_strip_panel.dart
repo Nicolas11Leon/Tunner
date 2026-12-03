@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import '../../../design_system/atoms/studio_icon.dart';
 import '../../../design_system/atoms/studio_stereo_vu_meter.dart';
@@ -235,14 +237,22 @@ class MasterStripPanel extends StatelessWidget {
                               : tokens.accentDanger,
                           tintCustomAsset: true,
                         ),
-                        label: const Text(
-                          'REC MASTER (FASE 4)',
-                          style: TextStyle(
-                            fontSize: 9,
+                        label: Text(
+                          matrix.isMasterRecording ? 'GRABANDO' : 'REC MASTER',
+                          style: const TextStyle(
+                            fontSize: 10,
                             fontWeight: FontWeight.bold,
                           ),
                         ),
-                        onPressed: null,
+                        onPressed: () {
+                          if (matrix.isMasterRecording) {
+                            unawaited(matrixService.stopMasterRecording());
+                          } else {
+                            final path =
+                                'recordings/master_mix_${DateTime.now().millisecondsSinceEpoch}.wav';
+                            unawaited(matrixService.startMasterRecording(path));
+                          }
+                        },
                       ),
                     ),
                   ],

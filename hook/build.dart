@@ -1,0 +1,59 @@
+import 'package:code_assets/code_assets.dart';
+import 'package:hooks/hooks.dart';
+import 'package:native_toolchain_c/native_toolchain_c.dart';
+
+void main(List<String> args) async {
+  await build(args, (input, output) async {
+    if (!input.config.buildCodeAssets) {
+      return;
+    }
+
+    final targetOS = input.config.code.targetOS;
+    final isWindows = targetOS == OS.windows;
+    final isApple = targetOS == OS.macOS || targetOS == OS.iOS;
+    final isAndroid = targetOS == OS.android;
+
+    final dspBuilder = CBuilder.library(
+      name: 'tunner_dsp',
+      assetName:
+          'package:tunner/core/audio/infrastructure/tunner_dsp_native.dart',
+      sources: const ['native/dsp/tunner_dsp.c'],
+      includes: const ['native/dsp'],
+      std: 'c99',
+      libraries: isWindows ? const [] : const ['m'],
+    );
+    await dspBuilder.run(input: input, output: output);
+
+    final List<String> engineLibraries;
+    final List<String> engineFrameworks;
+    if (isWindows) {
+      engineLibraries = const [];
+      engineFrameworks = const [];
+    } else if (isApple) {
+      engineLibraries = const ['m', 'pthread'];
+      engineFrameworks = const ['CoreFoundation', 'CoreAudio', 'AudioToolbox'];
+    } else if (isAndroid) {
+      engineLibraries = const ['m', 'dl'];
+      engineFrameworks = const [];
+    } else {
+      engineLibraries = const ['m', 'pthread', 'dl'];
+      engineFrameworks = const [];
+    }
+
+    final engineBuilder = CBuilder.library(
+      name: 'tunner_audio_engine',
+      assetName: 'features/audio_synthesizer/data/native_audio_engine_ffi.dart',
+      sources: const [
+        'native/engine/tunner_audio_engine.c',
+        'native/engine/tunner_sequencer.c',
+        'native/engine/tunner_sf2_synth.c',
+        'native/engine/tunner_dj_fx.c',
+      ],
+      includes: const ['native/engine', 'native/engine/third_party'],
+      std: 'c11',
+      libraries: engineLibraries,
+      frameworks: engineFrameworks,
+    );
+    await engineBuilder.run(input: input, output: output);
+  });
+}

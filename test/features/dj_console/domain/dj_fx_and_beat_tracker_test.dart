@@ -1,8 +1,8 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tunner/core/audio/domain/canonical_wav_codec.dart';
 import 'package:tunner/features/dj_console/data/dj_audio_processor.dart';
-import 'package:tunner/features/dj_console/data/dj_mix_wav_encoder.dart';
 import 'package:tunner/features/dj_console/domain/bpm_beat_tracker_engine.dart';
 import 'package:tunner/features/dj_console/domain/dj_action.dart';
 import 'package:tunner/features/dj_console/domain/dj_channel_fx_entity.dart';
@@ -69,20 +69,33 @@ void main() {
     });
 
     test('Quantized delay calculates exact samples synchronized to BPM', () {
-      const fxQuarter = DjChannelFxEntity(delayDivision: DjDelayDivision.quarterBeat);
+      const fxQuarter = DjChannelFxEntity(
+        delayDivision: DjDelayDivision.quarterBeat,
+      );
       // At 120 BPM, 1 beat = 0.5s. Quarter note = 0.5 * 0.25 = 0.125s -> 0.125 * 44100 = 5512.5 -> 5512
-      final samples = fxQuarter.calculateDelaySamples(bpm: 120.0, sampleRate: 44100);
+      final samples = fxQuarter.calculateDelaySamples(
+        bpm: 120.0,
+        sampleRate: 44100,
+      );
       expect(samples, 5513);
 
-      const fxEighth = DjChannelFxEntity(delayDivision: DjDelayDivision.eighthBeat);
-      final samplesEighth = fxEighth.calculateDelaySamples(bpm: 120.0, sampleRate: 44100);
+      const fxEighth = DjChannelFxEntity(
+        delayDivision: DjDelayDivision.eighthBeat,
+      );
+      final samplesEighth = fxEighth.calculateDelaySamples(
+        bpm: 120.0,
+        sampleRate: 44100,
+      );
       expect(samplesEighth, 2756);
     });
 
-    test('Clamps feedback to 0.80 to prevent destructive acoustic oscillation', () {
-      final fx = const DjChannelFxEntity().copyWith(delayFeedback: 0.99);
-      expect(fx.delayFeedback, 0.80);
-    });
+    test(
+      'Clamps feedback to 0.80 to prevent destructive acoustic oscillation',
+      () {
+        final fx = const DjChannelFxEntity().copyWith(delayFeedback: 0.99);
+        expect(fx.delayFeedback, 0.80);
+      },
+    );
   });
 
   group('DjLiveMixRecorderEntity Tests', () {
@@ -115,10 +128,14 @@ void main() {
     });
   });
 
-  group('DjMixWavEncoder Serialization Tests', () {
+  group('CanonicalWavCodec Serialization Tests', () {
     test('Encodes audio buffer to standard 16-bit PCM RIFF WAVE header', () {
       final samples = Float32List(100);
-      final bytes = DjMixWavEncoder.encode(samples: samples, sampleRate: 44100, numChannels: 2);
+      final bytes = CanonicalWavCodec.encodeInterleaved(
+        samples: samples,
+        sampleRate: 44100,
+        numChannels: 2,
+      );
 
       // Total header (44 bytes) + data (100 * 2 bytes = 200 bytes) = 244 bytes
       expect(bytes.length, 244);
@@ -138,7 +155,11 @@ void main() {
     final processor = DjAudioProcessor(sampleRate: 44100);
 
     test('applyBipolarFilter runs without numeric exceptions or NaN', () {
-      final input = processor.generateDemoGroove(bpm: 120.0, frequencyHz: 60.0, durationMs: 100);
+      final input = processor.generateDemoGroove(
+        bpm: 120.0,
+        frequencyHz: 60.0,
+        durationMs: 100,
+      );
       final lpf = processor.applyBipolarFilter(input, -0.8);
       expect(lpf.length, input.length);
       expect(lpf.every((s) => !s.isNaN && !s.isInfinite), isTrue);
@@ -149,8 +170,17 @@ void main() {
     });
 
     test('applyDelay blends dry and wet signals deterministically', () {
-      final input = processor.generateDemoGroove(bpm: 120.0, frequencyHz: 60.0, durationMs: 100);
-      final delayed = processor.applyDelay(input, delaySamples: 500, feedback: 0.5, dryWet: 0.5);
+      final input = processor.generateDemoGroove(
+        bpm: 120.0,
+        frequencyHz: 60.0,
+        durationMs: 100,
+      );
+      final delayed = processor.applyDelay(
+        input,
+        delaySamples: 500,
+        feedback: 0.5,
+        dryWet: 0.5,
+      );
       expect(delayed.length, input.length);
       expect(delayed.every((s) => !s.isNaN && !s.isInfinite), isTrue);
     });

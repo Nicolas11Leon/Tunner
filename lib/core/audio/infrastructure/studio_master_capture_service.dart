@@ -2,12 +2,21 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 import '../../logging/domain/i_studio_logger.dart';
+import '../domain/canonical_wav_codec.dart';
+import '../domain/i_master_bus_audio_tap.dart';
 import '../domain/i_studio_master_capture_service.dart';
 
 /// Implementación en infraestructura de [IStudioMasterCaptureService]
-/// que realiza codificación en tiempo real a formato WAV PCM estándar (16-bit little-endian).
+/// que realiza codificación en tiempo real a formato WAV PCM estándar (16-bit little-endian)
+/// y drena opcionalmente tramas reales del bus maestro desde un [IMasterBusAudioTap].
 class StudioMasterCaptureService implements IStudioMasterCaptureService {
+  static const int _tapChunkFrames = 4096;
+  static const int _maxTapDrainIterations = 32;
+
   final IStudioLogger _logger;
+  final Duration _tapPollInterval;
+  IMasterBusAudioTap? _masterBusTap;
+
   String? _currentFilePath;
   RandomAccessFile? _randomAccessFile;
   Future<void> _writeChain = Future<void>.value();
@@ -15,15 +24,33 @@ class StudioMasterCaptureService implements IStudioMasterCaptureService {
   int _sampleRate = 44100;
   int _channels = 2;
   int _totalAudioBytes = 0;
+  int _capturedFrameCount = 0;
   bool _isCapturing = false;
 
   final Stopwatch _stopwatch = Stopwatch();
   Timer? _durationTicker;
+  Timer? _tapDrainTimer;
+  final Float32List _tapLeftScratch = Float32List(_tapChunkFrames);
+  final Float32List _tapRightScratch = Float32List(_tapChunkFrames);
   final StreamController<Duration> _durationController =
       StreamController<Duration>.broadcast();
 
-  StudioMasterCaptureService({IStudioLogger logger = const NoOpStudioLogger()})
-    : _logger = logger;
+  StudioMasterCaptureService({
+    IStudioLogger logger = const NoOpStudioLogger(),
+    IMasterBusAudioTap? masterBusTap,
+    Duration tapPollInterval = const Duration(milliseconds: 20),
+  }) : _logger = logger,
+       _masterBusTap = masterBusTap,
+       _tapPollInterval = tapPollInterval;
+
+  /// Vincula un tap de bus maestro (por ejemplo [NativeAudioEngineFfi]) para
+  /// capturar audio real del grafo nativo sin acoplar `core` a `features`.
+  void attachMasterBusTap(IMasterBusAudioTap? tap) {
+    _masterBusTap = tap;
+  }
+
+  /// Cantidad acumulada de tramas estereo capturadas en la sesion actual o ultima.
+  int get capturedFrameCount => _capturedFrameCount;
 
   @override
   bool get isCapturing => _isCapturing;
@@ -48,6 +75,7 @@ class StudioMasterCaptureService implements IStudioMasterCaptureService {
     _channels = channels;
     _currentFilePath = destinationPath;
     _totalAudioBytes = 0;
+    _capturedFrameCount = 0;
     _writeChain = Future<void>.value();
 
     final file = File(destinationPath);
@@ -58,10 +86,11 @@ class StudioMasterCaptureService implements IStudioMasterCaptureService {
     _randomAccessFile = await file.open(mode: FileMode.write);
 
     // Escribir cabecera WAV provisional de 44 bytes con tamaño 0
-    final dummyHeader = _buildWavHeader(
-      dataSizeBytes: 0,
+    final dummyHeader = CanonicalWavCodec.buildHeader(
+      dataBytes: 0,
       sampleRate: _sampleRate,
       channels: _channels,
+      format: WavSampleFormat.pcm16,
     );
     await _randomAccessFile!.writeFrom(dummyHeader);
 
@@ -75,22 +104,62 @@ class StudioMasterCaptureService implements IStudioMasterCaptureService {
         _durationController.add(_stopwatch.elapsed);
       }
     });
+
+    _tapDrainTimer?.cancel();
+    _tapDrainTimer = null;
+    final tap = _masterBusTap;
+    if (tap != null && tap.isNativeAvailable) {
+      tap.setMasterCaptureEnabled(true);
+      _tapDrainTimer = Timer.periodic(_tapPollInterval, (_) {
+        drainMasterBusTap();
+      });
+    }
+  }
+
+  /// Drena de forma determinista las tramas acumuladas en el anillo SPSC del
+  /// bus maestro nativo y las encola hacia el archivo WAV activo.
+  int drainMasterBusTap() {
+    if (!_isCapturing || _randomAccessFile == null) return 0;
+    final tap = _masterBusTap;
+    if (tap == null || !tap.isNativeAvailable) return 0;
+
+    int totalDrained = 0;
+    for (int iter = 0; iter < _maxTapDrainIterations; iter++) {
+      final readCount = tap.readMasterCapturePcm(
+        _tapLeftScratch,
+        _tapRightScratch,
+        _tapChunkFrames,
+      );
+      if (readCount <= 0) break;
+      _appendStereoBlock(_tapLeftScratch, _tapRightScratch, readCount);
+      totalDrained += readCount;
+      if (readCount < _tapChunkFrames) break;
+    }
+    return totalDrained;
   }
 
   @override
   void appendStereoSamples(List<double> left, List<double> right) {
     if (!_isCapturing || _randomAccessFile == null) return;
-
     final length = left.length < right.length ? left.length : right.length;
     if (length == 0) return;
+    _appendStereoBlock(left, right, length);
+  }
+
+  void _appendStereoBlock(List<double> left, List<double> right, int length) {
+    if (!_isCapturing || _randomAccessFile == null || length <= 0) return;
 
     // Codificación PCM signed 16-bit little-endian: 2 bytes por muestra, 4 bytes por frame estéreo
     final byteData = ByteData(length * 4);
     int byteOffset = 0;
 
     for (int i = 0; i < length; i++) {
-      final sL = (left[i].clamp(-1.0, 1.0) * 32767.0).round();
-      final sR = (right[i].clamp(-1.0, 1.0) * 32767.0).round();
+      final rawL = left[i];
+      final rawR = right[i];
+      final safeL = rawL.isFinite ? rawL.clamp(-1.0, 1.0) : 0.0;
+      final safeR = rawR.isFinite ? rawR.clamp(-1.0, 1.0) : 0.0;
+      final sL = (safeL * 32767.0).round();
+      final sR = (safeR * 32767.0).round();
 
       byteData.setInt16(byteOffset, sL, Endian.little);
       byteOffset += 2;
@@ -100,6 +169,7 @@ class StudioMasterCaptureService implements IStudioMasterCaptureService {
 
     final bytes = Uint8List.fromList(byteData.buffer.asUint8List());
     _totalAudioBytes += bytes.length;
+    _capturedFrameCount += length;
     final raf = _randomAccessFile;
     if (raf != null) {
       _writeChain = _writeChain.then((_) async {
@@ -124,6 +194,14 @@ class StudioMasterCaptureService implements IStudioMasterCaptureService {
   Future<String?> stopCapture() async {
     if (!_isCapturing) return _currentFilePath;
 
+    _tapDrainTimer?.cancel();
+    _tapDrainTimer = null;
+    final tap = _masterBusTap;
+    if (tap != null && tap.isNativeAvailable) {
+      tap.setMasterCaptureEnabled(false);
+      drainMasterBusTap();
+    }
+
     _isCapturing = false;
     _stopwatch.stop();
     _durationTicker?.cancel();
@@ -133,10 +211,11 @@ class StudioMasterCaptureService implements IStudioMasterCaptureService {
       if (_randomAccessFile != null) {
         // Regresar al inicio del archivo y sobreescribir la cabecera WAV con el tamaño exacto
         await _randomAccessFile!.setPosition(0);
-        final finalHeader = _buildWavHeader(
-          dataSizeBytes: _totalAudioBytes,
+        final finalHeader = CanonicalWavCodec.buildHeader(
+          dataBytes: _totalAudioBytes,
           sampleRate: _sampleRate,
           channels: _channels,
+          format: WavSampleFormat.pcm16,
         );
         await _randomAccessFile!.writeFrom(finalHeader);
         await _randomAccessFile!.flush();
@@ -157,73 +236,13 @@ class StudioMasterCaptureService implements IStudioMasterCaptureService {
     return path;
   }
 
-  /// Construye una cabecera canónica RIFF WAV estándar de 44 bytes.
-  Uint8List _buildWavHeader({
-    required int dataSizeBytes,
-    required int sampleRate,
-    required int channels,
-  }) {
-    final header = ByteData(44);
-    final byteRate = sampleRate * channels * 2;
-    final blockAlign = channels * 2;
-    final totalChunkSize = 36 + dataSizeBytes;
-
-    // 0..3: "RIFF"
-    header.setUint8(0, 0x52); // 'R'
-    header.setUint8(1, 0x49); // 'I'
-    header.setUint8(2, 0x46); // 'F'
-    header.setUint8(3, 0x46); // 'F'
-
-    // 4..7: ChunkSize
-    header.setUint32(4, totalChunkSize, Endian.little);
-
-    // 8..11: "WAVE"
-    header.setUint8(8, 0x57); // 'W'
-    header.setUint8(9, 0x41); // 'A'
-    header.setUint8(10, 0x56); // 'V'
-    header.setUint8(11, 0x45); // 'E'
-
-    // 12..15: "fmt "
-    header.setUint8(12, 0x66); // 'f'
-    header.setUint8(13, 0x6D); // 'm'
-    header.setUint8(14, 0x74); // 't'
-    header.setUint8(15, 0x20); // ' '
-
-    // 16..19: Subchunk1Size (16 para PCM)
-    header.setUint32(16, 16, Endian.little);
-
-    // 20..21: AudioFormat (1 = PCM lineal sin compresión)
-    header.setUint16(20, 1, Endian.little);
-
-    // 22..23: NumChannels
-    header.setUint16(22, channels, Endian.little);
-
-    // 24..27: SampleRate
-    header.setUint32(24, sampleRate, Endian.little);
-
-    // 28..31: ByteRate
-    header.setUint32(28, byteRate, Endian.little);
-
-    // 32..33: BlockAlign
-    header.setUint16(32, blockAlign, Endian.little);
-
-    // 34..35: BitsPerSample (16 bits)
-    header.setUint16(34, 16, Endian.little);
-
-    // 36..39: "data"
-    header.setUint8(36, 0x64); // 'd'
-    header.setUint8(37, 0x61); // 'a'
-    header.setUint8(38, 0x74); // 't'
-    header.setUint8(39, 0x61); // 'a'
-
-    // 40..43: Subchunk2Size (tamaño de los datos PCM en bytes)
-    header.setUint32(40, dataSizeBytes, Endian.little);
-
-    return header.buffer.asUint8List();
-  }
-
   @override
   void dispose() {
+    _tapDrainTimer?.cancel();
+    _tapDrainTimer = null;
+    if (_isCapturing) {
+      _masterBusTap?.setMasterCaptureEnabled(false);
+    }
     _durationTicker?.cancel();
     unawaited(_durationController.close());
     if (_randomAccessFile != null) {

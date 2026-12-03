@@ -3,12 +3,7 @@ import 'dart:math' as math;
 import 'media_asset_entity.dart';
 
 /// Semantic role of each lane in the synchronized multi-track timeline.
-enum TimelineTrackKind {
-  deckA,
-  deckB,
-  scoreMidi,
-  samplerSfx,
-}
+enum TimelineTrackKind { deckA, deckB, scoreMidi, samplerSfx }
 
 /// Immutable clip placed on a [TimelineTrackEntity] at a quantized or free offset.
 class TimelineClipEntity {
@@ -18,6 +13,8 @@ class TimelineClipEntity {
   final MediaAssetKind assetKind;
   final int startMs;
   final int durationMs;
+  final int trimStartMs;
+  final int? trimEndMs;
   final double gain;
 
   const TimelineClipEntity({
@@ -27,10 +24,15 @@ class TimelineClipEntity {
     required this.assetKind,
     required this.startMs,
     required this.durationMs,
+    this.trimStartMs = 0,
+    this.trimEndMs,
     this.gain = 1.0,
   });
 
   int get endMs => startMs + durationMs;
+  Duration get trimStart => Duration(milliseconds: trimStartMs);
+  Duration? get trimEnd =>
+      trimEndMs != null ? Duration(milliseconds: trimEndMs!) : null;
 
   TimelineClipEntity copyWith({
     String? clipId,
@@ -39,6 +41,9 @@ class TimelineClipEntity {
     MediaAssetKind? assetKind,
     int? startMs,
     int? durationMs,
+    int? trimStartMs,
+    int? trimEndMs,
+    bool clearTrimEnd = false,
     double? gain,
   }) {
     return TimelineClipEntity(
@@ -48,6 +53,8 @@ class TimelineClipEntity {
       assetKind: assetKind ?? this.assetKind,
       startMs: startMs ?? this.startMs,
       durationMs: durationMs ?? this.durationMs,
+      trimStartMs: trimStartMs ?? this.trimStartMs,
+      trimEndMs: clearTrimEnd ? null : (trimEndMs ?? this.trimEndMs),
       gain: gain ?? this.gain,
     );
   }
@@ -60,12 +67,15 @@ class TimelineClipEntity {
       'assetKind': assetKind.name,
       'startMs': startMs,
       'durationMs': durationMs,
+      if (trimStartMs != 0) 'trimStartMs': trimStartMs,
+      if (trimEndMs != null) 'trimEndMs': trimEndMs,
       'gain': gain,
     };
   }
 
   factory TimelineClipEntity.fromJson(Map<String, dynamic> json) {
-    final kindName = json['assetKind'] as String? ?? MediaAssetKind.audioTrack.name;
+    final kindName =
+        json['assetKind'] as String? ?? MediaAssetKind.audioTrack.name;
     final parsedKind = MediaAssetKind.values.firstWhere(
       (k) => k.name == kindName,
       orElse: () => MediaAssetKind.audioTrack,
@@ -78,6 +88,8 @@ class TimelineClipEntity {
       assetKind: parsedKind,
       startMs: (json['startMs'] as num?)?.toInt() ?? 0,
       durationMs: (json['durationMs'] as num?)?.toInt() ?? 4000,
+      trimStartMs: math.max(0, (json['trimStartMs'] as num?)?.toInt() ?? 0),
+      trimEndMs: (json['trimEndMs'] as num?)?.toInt(),
       gain: (json['gain'] as num?)?.toDouble() ?? 1.0,
     );
   }
@@ -149,7 +161,8 @@ class TimelineTrackEntity {
       isMuted: json['isMuted'] as bool? ?? false,
       isSolo: json['isSolo'] as bool? ?? false,
       volume: (json['volume'] as num?)?.toDouble() ?? 1.0,
-      clips: (json['clips'] as List<dynamic>?)
+      clips:
+          (json['clips'] as List<dynamic>?)
               ?.map(
                 (c) => TimelineClipEntity.fromJson(c as Map<String, dynamic>),
               )
@@ -266,13 +279,15 @@ class TimelineProjectEntity {
     String? ignoreClipId,
   }) {
     int candidate = quantizeMs(desiredStartMs);
-    final sorted = track.clips
-        .where((c) => c.clipId != ignoreClipId)
-        .toList(growable: false)
-      ..sort((a, b) => a.startMs.compareTo(b.startMs));
+    final sorted =
+        track.clips
+            .where((c) => c.clipId != ignoreClipId)
+            .toList(growable: false)
+          ..sort((a, b) => a.startMs.compareTo(b.startMs));
 
     for (final existing in sorted) {
-      final overlaps = candidate < existing.endMs &&
+      final overlaps =
+          candidate < existing.endMs &&
           (candidate + durationMs) > existing.startMs;
       if (overlaps) {
         candidate = snapToBeatgrid
@@ -300,27 +315,29 @@ class TimelineProjectEntity {
         ? asset.durationMs
         : defaultNonAudioClipDurationMs;
 
-    final updatedTracks = tracks.map((track) {
-      if (track.trackId != trackId) {
-        return track;
-      }
-      final resolvedStart = resolveNonOverlappingStartMs(
-        track,
-        rawStartMs,
-        clipDuration,
-      );
-      final newClip = TimelineClipEntity(
-        clipId: clipId,
-        assetId: asset.id,
-        label: asset.title,
-        assetKind: asset.kind,
-        startMs: resolvedStart,
-        durationMs: clipDuration,
-      );
-      final nextClips = <TimelineClipEntity>[...track.clips, newClip]
-        ..sort((a, b) => a.startMs.compareTo(b.startMs));
-      return track.copyWith(clips: nextClips);
-    }).toList(growable: false);
+    final updatedTracks = tracks
+        .map((track) {
+          if (track.trackId != trackId) {
+            return track;
+          }
+          final resolvedStart = resolveNonOverlappingStartMs(
+            track,
+            rawStartMs,
+            clipDuration,
+          );
+          final newClip = TimelineClipEntity(
+            clipId: clipId,
+            assetId: asset.id,
+            label: asset.title,
+            assetKind: asset.kind,
+            startMs: resolvedStart,
+            durationMs: clipDuration,
+          );
+          final nextClips = <TimelineClipEntity>[...track.clips, newClip]
+            ..sort((a, b) => a.startMs.compareTo(b.startMs));
+          return track.copyWith(clips: nextClips);
+        })
+        .toList(growable: false);
 
     return copyWith(tracks: updatedTracks);
   }
@@ -331,29 +348,34 @@ class TimelineProjectEntity {
     required String clipId,
     required int rawStartMs,
   }) {
-    final updatedTracks = tracks.map((track) {
-      if (track.trackId != trackId) {
-        return track;
-      }
-      final idx = track.clips.indexWhere((c) => c.clipId == clipId);
-      if (idx == -1) {
-        return track;
-      }
-      final targetClip = track.clips[idx];
-      final resolvedStart = resolveNonOverlappingStartMs(
-        track,
-        rawStartMs,
-        targetClip.durationMs,
-        ignoreClipId: clipId,
-      );
-      final nextClips = track.clips
-          .map(
-            (c) => c.clipId == clipId ? c.copyWith(startMs: resolvedStart) : c,
-          )
-          .toList(growable: false)
-        ..sort((a, b) => a.startMs.compareTo(b.startMs));
-      return track.copyWith(clips: nextClips);
-    }).toList(growable: false);
+    final updatedTracks = tracks
+        .map((track) {
+          if (track.trackId != trackId) {
+            return track;
+          }
+          final idx = track.clips.indexWhere((c) => c.clipId == clipId);
+          if (idx == -1) {
+            return track;
+          }
+          final targetClip = track.clips[idx];
+          final resolvedStart = resolveNonOverlappingStartMs(
+            track,
+            rawStartMs,
+            targetClip.durationMs,
+            ignoreClipId: clipId,
+          );
+          final nextClips =
+              track.clips
+                  .map(
+                    (c) => c.clipId == clipId
+                        ? c.copyWith(startMs: resolvedStart)
+                        : c,
+                  )
+                  .toList(growable: false)
+                ..sort((a, b) => a.startMs.compareTo(b.startMs));
+          return track.copyWith(clips: nextClips);
+        })
+        .toList(growable: false);
 
     return copyWith(tracks: updatedTracks);
   }
@@ -362,16 +384,59 @@ class TimelineProjectEntity {
     required String trackId,
     required String clipId,
   }) {
-    final updatedTracks = tracks.map((track) {
-      if (track.trackId != trackId) {
-        return track;
-      }
-      return track.copyWith(
-        clips: track.clips
-            .where((c) => c.clipId != clipId)
-            .toList(growable: false),
-      );
-    }).toList(growable: false);
+    final updatedTracks = tracks
+        .map((track) {
+          if (track.trackId != trackId) {
+            return track;
+          }
+          return track.copyWith(
+            clips: track.clips
+                .where((c) => c.clipId != clipId)
+                .toList(growable: false),
+          );
+        })
+        .toList(growable: false);
+
+    return copyWith(tracks: updatedTracks);
+  }
+
+  /// Trims the source window `[trimStartMs, trimEndMs)` of [clipId] inside [trackId].
+  TimelineProjectEntity trimClip({
+    required String trackId,
+    required String clipId,
+    required int trimStartMs,
+    int? trimEndMs,
+  }) {
+    final safeTrimStart = math.max(0, trimStartMs);
+    final int? safeTrimEnd = trimEndMs != null
+        ? math.max(safeTrimStart, trimEndMs)
+        : null;
+
+    final updatedTracks = tracks
+        .map((track) {
+          if (track.trackId != trackId) {
+            return track;
+          }
+          final nextClips = track.clips
+              .map((c) {
+                if (c.clipId != clipId) return c;
+                final nextDuration = safeTrimEnd != null
+                    ? math.max(1, safeTrimEnd - safeTrimStart)
+                    : math.max(
+                        1,
+                        c.durationMs - (safeTrimStart - c.trimStartMs),
+                      );
+                return c.copyWith(
+                  trimStartMs: safeTrimStart,
+                  trimEndMs: safeTrimEnd,
+                  clearTrimEnd: safeTrimEnd == null,
+                  durationMs: nextDuration,
+                );
+              })
+              .toList(growable: false);
+          return track.copyWith(clips: nextClips);
+        })
+        .toList(growable: false);
 
     return copyWith(tracks: updatedTracks);
   }
@@ -389,9 +454,7 @@ class TimelineProjectEntity {
   TimelineProjectEntity toggleTrackSolo(String trackId) {
     return copyWith(
       tracks: tracks
-          .map(
-            (t) => t.trackId == trackId ? t.copyWith(isSolo: !t.isSolo) : t,
-          )
+          .map((t) => t.trackId == trackId ? t.copyWith(isSolo: !t.isSolo) : t)
           .toList(growable: false),
     );
   }
@@ -424,7 +487,8 @@ class TimelineProjectEntity {
       title: json['title'] as String? ?? 'Tunner Live Arrangement',
       masterBpm: (json['masterBpm'] as num?)?.toDouble() ?? 124.0,
       snapToBeatgrid: json['snapToBeatgrid'] as bool? ?? true,
-      tracks: (json['tracks'] as List<dynamic>?)
+      tracks:
+          (json['tracks'] as List<dynamic>?)
               ?.map(
                 (t) => TimelineTrackEntity.fromJson(t as Map<String, dynamic>),
               )

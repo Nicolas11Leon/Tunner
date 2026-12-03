@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
+import '../../../core/audio/domain/canonical_wav_codec.dart';
 import '../../../core/file_system/domain/i_platform_file_gateway.dart';
 import '../../../core/file_system/domain/studio_file_system_repository.dart';
 import '../../../core/logging/infrastructure/studio_debug_logger.dart';
@@ -12,15 +13,15 @@ import '../../instrument/domain/procedural_instrument_synthesizer.dart';
 import '../../song_library/domain/song_decomposer_service.dart';
 import '../domain/dj_audio_processor.dart';
 import '../domain/dj_console_blueprint_entity.dart';
+import '../domain/dj_deck_audio_graph_port.dart';
+import '../domain/dj_fader_law.dart';
 import '../domain/dj_gamepad_input_service.dart';
 import '../domain/dj_hardware_catalog.dart';
 import '../domain/i_dj_console_blueprint_storage_service.dart';
 import '../domain/i_dj_keymap_persistence_service.dart';
-import '../domain/dj_mix_wav_encoder.dart';
 import '../domain/dj_transition_sfx_synthesizer.dart';
 import '../domain/memory_dj_deck_audio_player.dart';
 import '../domain/bpm_beat_tracker_engine.dart';
-import '../domain/pcm_wav_decoder.dart';
 import '../domain/dj_action.dart';
 import '../domain/dj_channel_fx_entity.dart';
 import '../domain/dj_controller_profile_entity.dart';
@@ -195,6 +196,56 @@ class DjConsoleViewModel extends ChangeNotifier {
     final gains = _orchestrator.getEffectiveGains();
     unawaited(_deckAudioPlayer.setDeckVolume('A', gains.effectiveGainA));
     unawaited(_deckAudioPlayer.setDeckVolume('B', gains.effectiveGainB));
+    final player = _deckAudioPlayer;
+    if (player is IDjDeckAudioGraphFx) {
+      unawaited(
+        player.setDeckGainDb('A', _orchestrator.getEffectiveGainDb('A')),
+      );
+      unawaited(
+        player.setDeckGainDb('B', _orchestrator.getEffectiveGainDb('B')),
+      );
+    }
+  }
+
+  void _syncDeckEffects(String deckId) {
+    final player = _deckAudioPlayer;
+    if (player is! IDjDeckAudioGraphFx) return;
+    final id = _normalizeDeckId(deckId);
+    final deck = id == 'A' ? deckA : deckB;
+    final fx = id == 'A' ? fxA : fxB;
+
+    unawaited(
+      player.setDeckEq(
+        id,
+        low: deck.gainLow,
+        mid: deck.gainMid,
+        high: deck.gainHigh,
+        killLow: deck.isKillLow,
+        killMid: deck.isKillMid,
+        killHigh: deck.isKillHigh,
+        bypassed: fx.isEqBypassed,
+      ),
+    );
+    unawaited(
+      player.setDeckFilter(
+        id,
+        fx.filterPosition,
+        bypassed: fx.isFilterBypassed,
+      ),
+    );
+    unawaited(
+      player.setDeckDelay(
+        id,
+        active: fx.isDelayActive,
+        delaySamples: fx.calculateDelaySamples(
+          bpm: deck.effectiveBpm,
+          sampleRate: _audioProcessor.sampleRate,
+        ),
+        feedback: fx.delayFeedback,
+        dryWet: fx.delayDryWet,
+      ),
+    );
+    unawaited(player.setDeckReverbSend(id, sendLevel: fx.reverbSend));
   }
 
   DjPerformanceOrchestrator get orchestrator => _orchestrator;
@@ -477,6 +528,8 @@ class DjConsoleViewModel extends ChangeNotifier {
           ),
           delayFeedbackB: fxB.delayFeedback,
           delayDryWetB: fxB.delayDryWet,
+          reverbSendA: fxA.reverbSend,
+          reverbSendB: fxB.reverbSend,
         );
 
         _orchestrator.appendRecordingChunk(
@@ -609,6 +662,17 @@ class DjConsoleViewModel extends ChangeNotifier {
     final deck = id == 'A' ? deckA : deckB;
     final rate = deck.effectivePlaybackRate.clamp(0.5, 2.0);
     unawaited(_deckAudioPlayer.setDeckPlaybackRate(id, rate));
+    final player = _deckAudioPlayer;
+    if (player is IDjDeckAudioGraphFx) {
+      unawaited(
+        player.setDeckTimePitch(
+          id,
+          keyLock: deck.isKeyLockEnabled,
+          tempoRatio: deck.pitchMultiplier.clamp(0.5, 2.0),
+          pitchSemitones: deck.pitchSemitonesShift,
+        ),
+      );
+    }
   }
 
   void setTrim(String deckId, double trim) {
@@ -944,6 +1008,22 @@ class DjConsoleViewModel extends ChangeNotifier {
       _playSamplerPadSound(DjSamplerPadType.clubAirhorn);
     } else if (action == DjAction.triggerSamplerSiren) {
       _playSamplerPadSound(DjSamplerPadType.laserDubSiren);
+    } else if (action == DjAction.deckAKillLow ||
+        action == DjAction.deckAKillMid ||
+        action == DjAction.deckAKillHigh ||
+        action == DjAction.deckAFilterSweepLeft ||
+        action == DjAction.deckAFilterSweepRight ||
+        action == DjAction.deckAFilterReset ||
+        action == DjAction.deckAToggleDelay) {
+      _syncDeckEffects('A');
+    } else if (action == DjAction.deckBKillLow ||
+        action == DjAction.deckBKillMid ||
+        action == DjAction.deckBKillHigh ||
+        action == DjAction.deckBFilterSweepLeft ||
+        action == DjAction.deckBFilterSweepRight ||
+        action == DjAction.deckBFilterReset ||
+        action == DjAction.deckBToggleDelay) {
+      _syncDeckEffects('B');
     }
     _syncAudioVolumes();
     if (!_isDisposed) notifyListeners();
@@ -1034,23 +1114,19 @@ class DjConsoleViewModel extends ChangeNotifier {
 
   void syncBpm(String deckId) {
     _orchestrator.syncBpm(deckId);
-    final deck = deckId.toUpperCase() == 'A' ? deckA : deckB;
-    final rate = deck.pitchMultiplier.clamp(0.5, 2.0);
-    unawaited(_deckAudioPlayer.setDeckPlaybackRate(deckId, rate));
+    _syncDeckPlaybackRate(deckId);
     if (!_isDisposed) notifyListeners();
   }
 
   void adjustPitch(String deckId, double delta) {
     _orchestrator.adjustPitch(deckId, delta);
-    final deck = deckId == 'A' ? deckA : deckB;
-    final rate = deck.pitchMultiplier.clamp(0.5, 2.0);
-    unawaited(_deckAudioPlayer.setDeckPlaybackRate(deckId, rate));
+    _syncDeckPlaybackRate(deckId);
     if (!_isDisposed) notifyListeners();
   }
 
   void resetPitch(String deckId) {
     _orchestrator.resetPitch(deckId);
-    unawaited(_deckAudioPlayer.setDeckPlaybackRate(deckId, 1.0));
+    _syncDeckPlaybackRate(deckId);
     if (!_isDisposed) notifyListeners();
   }
 
@@ -1061,7 +1137,7 @@ class DjConsoleViewModel extends ChangeNotifier {
     if (deck.bpm <= 0) return;
     final multiplier = (targetBpm / deck.bpm).clamp(0.5, 2.0);
     _orchestrator.setPitchMultiplier(id, multiplier);
-    unawaited(_deckAudioPlayer.setDeckPlaybackRate(id, multiplier));
+    _syncDeckPlaybackRate(id);
     if (!_isDisposed) notifyListeners();
   }
 
@@ -1105,27 +1181,44 @@ class DjConsoleViewModel extends ChangeNotifier {
 
   void toggleEqKill(String deckId, String band) {
     _orchestrator.toggleEqKill(deckId, band);
+    _syncDeckEffects(deckId);
     if (!_isDisposed) notifyListeners();
   }
 
   void setEqGains(String deckId, {double? low, double? mid, double? high}) {
     _orchestrator.setEqGains(deckId, low: low, mid: mid, high: high);
+    _syncDeckEffects(deckId);
     if (!_isDisposed) notifyListeners();
   }
 
-  // FX: Filter & Delay
+  void setEqBypass(String deckId, bool bypassed) {
+    _orchestrator.setEqBypass(deckId, bypassed);
+    _syncDeckEffects(deckId);
+    if (!_isDisposed) notifyListeners();
+  }
+
+  // FX: Filter, Delay & Reverb
   void setChannelFilter(String deckId, double position) {
     _orchestrator.setChannelFilter(deckId, position);
+    _syncDeckEffects(deckId);
+    if (!_isDisposed) notifyListeners();
+  }
+
+  void setFilterBypass(String deckId, bool bypassed) {
+    _orchestrator.setFilterBypass(deckId, bypassed);
+    _syncDeckEffects(deckId);
     if (!_isDisposed) notifyListeners();
   }
 
   void toggleChannelDelay(String deckId) {
     _orchestrator.toggleChannelDelay(deckId);
+    _syncDeckEffects(deckId);
     if (!_isDisposed) notifyListeners();
   }
 
   void setChannelDelayDivision(String deckId, DjDelayDivision division) {
     _orchestrator.setChannelDelayDivision(deckId, division);
+    _syncDeckEffects(deckId);
     if (!_isDisposed) notifyListeners();
   }
 
@@ -1139,6 +1232,13 @@ class DjConsoleViewModel extends ChangeNotifier {
       feedback: feedback,
       dryWet: dryWet,
     );
+    _syncDeckEffects(deckId);
+    if (!_isDisposed) notifyListeners();
+  }
+
+  void setDeckReverbSend(String deckId, double sendLevel) {
+    _orchestrator.setDeckReverbSend(deckId, sendLevel);
+    _syncDeckEffects(deckId);
     if (!_isDisposed) notifyListeners();
   }
 
@@ -1156,7 +1256,7 @@ class DjConsoleViewModel extends ChangeNotifier {
       if (!_isDisposed) notifyListeners();
       return null;
     }
-    _lastRecordedWavBytes = DjMixWavEncoder.encode(
+    _lastRecordedWavBytes = CanonicalWavCodec.encodeInterleaved(
       samples: consolidated,
       sampleRate: _audioProcessor.sampleRate,
       numChannels: 1,
@@ -1397,7 +1497,7 @@ class DjConsoleViewModel extends ChangeNotifier {
     }
 
     if (bytes != null && bytes.isNotEmpty) {
-      final pcm = PcmWavDecoder.decodeWavToFloat32(bytes);
+      final pcm = CanonicalWavCodec.decodeMonoFloat32OrEmpty(bytes);
       if (pcm.isNotEmpty) {
         if (pcm.length >= 16384) {
           await loadTrackWithBeatTrackingAsync(
@@ -1569,6 +1669,12 @@ class DjConsoleViewModel extends ChangeNotifier {
     final deck = deckId.toUpperCase() == 'A' ? deckA : deckB;
     final newVol = (deck.volume + delta).clamp(0.0, 1.0);
     setDeckVolume(deckId, newVol);
+  }
+
+  /// Devuelve el nivel de fader formateado en decibelios para el deck indicado.
+  String formatDeckVolumeDb(String deckId) {
+    final deck = _normalizeDeckId(deckId) == 'A' ? deckA : deckB;
+    return DjFaderLaw.formatDb(deck.volumeDb);
   }
 
   Future<void> bindKey(String keyLabel, DjAction action) async {

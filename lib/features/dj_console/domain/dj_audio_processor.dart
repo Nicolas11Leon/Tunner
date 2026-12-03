@@ -1,9 +1,346 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
+import '../../../core/audio/domain/reverb/schroeder_reverb_engine.dart';
 import '../../../core/domain/theory/theory.dart';
 import '../../song_library/domain/song_package_entity.dart';
 import '../../universal_importer/domain/canonical_midi_exporter.dart';
 import 'dj_stem_isolation_entity.dart';
+
+enum _MonoBiquadKind { lowpass, highpass, allpass }
+
+/// Filtro biquad monoaural Direct Form II Transposed con estado persistente entre bloques.
+class _PersistentMonoBiquad {
+  double b0 = 1.0;
+  double b1 = 0.0;
+  double b2 = 0.0;
+  double a1 = 0.0;
+  double a2 = 0.0;
+  double z1 = 0.0;
+  double z2 = 0.0;
+
+  void setParams({
+    required _MonoBiquadKind kind,
+    required double frequencyHz,
+    required double q,
+    required int sampleRate,
+  }) {
+    final double sr = sampleRate > 0 ? sampleRate.toDouble() : 44100.0;
+    final double fc = frequencyHz.clamp(10.0, sr * 0.495);
+    final double safeQ = q.clamp(0.1, 20.0);
+    final double w0 = 2.0 * math.pi * fc / sr;
+    final double cosW0 = math.cos(w0);
+    final double sinW0 = math.sin(w0);
+    final double alpha = sinW0 / (2.0 * safeQ);
+
+    double nb0 = 1.0;
+    double nb1 = 0.0;
+    double nb2 = 0.0;
+    double na0 = 1.0;
+    double na1 = 0.0;
+    double na2 = 0.0;
+
+    switch (kind) {
+      case _MonoBiquadKind.lowpass:
+        nb0 = (1.0 - cosW0) * 0.5;
+        nb1 = 1.0 - cosW0;
+        nb2 = (1.0 - cosW0) * 0.5;
+        na0 = 1.0 + alpha;
+        na1 = -2.0 * cosW0;
+        na2 = 1.0 - alpha;
+        break;
+      case _MonoBiquadKind.highpass:
+        nb0 = (1.0 + cosW0) * 0.5;
+        nb1 = -(1.0 + cosW0);
+        nb2 = (1.0 + cosW0) * 0.5;
+        na0 = 1.0 + alpha;
+        na1 = -2.0 * cosW0;
+        na2 = 1.0 - alpha;
+        break;
+      case _MonoBiquadKind.allpass:
+        nb0 = 1.0 - alpha;
+        nb1 = -2.0 * cosW0;
+        nb2 = 1.0 + alpha;
+        na0 = 1.0 + alpha;
+        na1 = -2.0 * cosW0;
+        na2 = 1.0 - alpha;
+        break;
+    }
+
+    if (na0.abs() > 1e-12) {
+      final double invA0 = 1.0 / na0;
+      b0 = nb0 * invA0;
+      b1 = nb1 * invA0;
+      b2 = nb2 * invA0;
+      a1 = na1 * invA0;
+      a2 = na2 * invA0;
+    }
+    // Se preserva z1/z2 para garantizar continuidad de fase al actualizar en caliente.
+  }
+
+  double step(double x) {
+    final double cx = x.isFinite ? x : 0.0;
+    final double y = b0 * cx + z1;
+    z1 = b1 * cx - a1 * y + z2;
+    z2 = b2 * cx - a2 * y;
+    return y;
+  }
+
+  void reset() {
+    z1 = 0.0;
+    z2 = 0.0;
+  }
+}
+
+/// Estado persistente de EQ Linkwitz-Riley (LR4) y filtro bipolar por deck.
+class DjDeckBiquadFilterState {
+  static const double _butterworthQ = 0.7071067811865475;
+  static const double _lowCrossHz = 250.0;
+  static const double _highCrossHz = 2500.0;
+
+  final int sampleRate;
+  final _PersistentMonoBiquad _lp1a = _PersistentMonoBiquad();
+  final _PersistentMonoBiquad _lp1b = _PersistentMonoBiquad();
+  final _PersistentMonoBiquad _hp1a = _PersistentMonoBiquad();
+  final _PersistentMonoBiquad _hp1b = _PersistentMonoBiquad();
+  final _PersistentMonoBiquad _lp2a = _PersistentMonoBiquad();
+  final _PersistentMonoBiquad _lp2b = _PersistentMonoBiquad();
+  final _PersistentMonoBiquad _hp2a = _PersistentMonoBiquad();
+  final _PersistentMonoBiquad _hp2b = _PersistentMonoBiquad();
+  final _PersistentMonoBiquad _lowAp2 = _PersistentMonoBiquad();
+  final _PersistentMonoBiquad _bipolar = _PersistentMonoBiquad();
+
+  double _lastFilterPos = 0.0;
+  bool _eqBypassed = false;
+  double _eqMix = 1.0;
+  double _eqTarget = 1.0;
+  double _eqStep = 0.0;
+  int _eqRem = 0;
+
+  bool _filterBypassed = true;
+  double _filterMix = 0.0;
+  double _filterTarget = 0.0;
+  double _filterStep = 0.0;
+  int _filterRem = 0;
+
+  DjDeckBiquadFilterState({required this.sampleRate}) {
+    _lp1a.setParams(
+      kind: _MonoBiquadKind.lowpass,
+      frequencyHz: _lowCrossHz,
+      q: _butterworthQ,
+      sampleRate: sampleRate,
+    );
+    _lp1b.setParams(
+      kind: _MonoBiquadKind.lowpass,
+      frequencyHz: _lowCrossHz,
+      q: _butterworthQ,
+      sampleRate: sampleRate,
+    );
+    _hp1a.setParams(
+      kind: _MonoBiquadKind.highpass,
+      frequencyHz: _lowCrossHz,
+      q: _butterworthQ,
+      sampleRate: sampleRate,
+    );
+    _hp1b.setParams(
+      kind: _MonoBiquadKind.highpass,
+      frequencyHz: _lowCrossHz,
+      q: _butterworthQ,
+      sampleRate: sampleRate,
+    );
+
+    _lp2a.setParams(
+      kind: _MonoBiquadKind.lowpass,
+      frequencyHz: _highCrossHz,
+      q: _butterworthQ,
+      sampleRate: sampleRate,
+    );
+    _lp2b.setParams(
+      kind: _MonoBiquadKind.lowpass,
+      frequencyHz: _highCrossHz,
+      q: _butterworthQ,
+      sampleRate: sampleRate,
+    );
+    _hp2a.setParams(
+      kind: _MonoBiquadKind.highpass,
+      frequencyHz: _highCrossHz,
+      q: _butterworthQ,
+      sampleRate: sampleRate,
+    );
+    _hp2b.setParams(
+      kind: _MonoBiquadKind.highpass,
+      frequencyHz: _highCrossHz,
+      q: _butterworthQ,
+      sampleRate: sampleRate,
+    );
+
+    _lowAp2.setParams(
+      kind: _MonoBiquadKind.allpass,
+      frequencyHz: _highCrossHz,
+      q: _butterworthQ,
+      sampleRate: sampleRate,
+    );
+  }
+
+  void setEqBypass(bool bypassed, {double rampMs = 5.0}) {
+    if (_eqBypassed == bypassed) return;
+    _eqBypassed = bypassed;
+    final double target = bypassed ? 0.0 : 1.0;
+    _eqTarget = target;
+    final int samples = (rampMs * 0.001 * sampleRate).round().clamp(1, 48000);
+    _eqStep = (target - _eqMix) / samples;
+    _eqRem = samples;
+  }
+
+  Float32List process3BandEq(
+    Float32List input, {
+    required double eqLow,
+    required double eqMid,
+    required double eqHigh,
+    bool? bypassed,
+  }) {
+    if (input.isEmpty) return Float32List(0);
+    if (bypassed != null) {
+      setEqBypass(bypassed);
+    }
+
+    final int len = input.length;
+    if (!_eqBypassed &&
+        _eqRem == 0 &&
+        eqLow <= 0.0001 &&
+        eqMid <= 0.0001 &&
+        eqHigh <= 0.0001) {
+      return Float32List(len);
+    }
+
+    final bool isFlat =
+        (eqLow - 1.0).abs() < 0.001 &&
+        (eqMid - 1.0).abs() < 0.001 &&
+        (eqHigh - 1.0).abs() < 0.001;
+    if (isFlat && _eqRem == 0 && !_eqBypassed) {
+      return Float32List.fromList(input);
+    }
+
+    final Float32List output = Float32List(len);
+    for (int i = 0; i < len; i++) {
+      final double x = input[i];
+      final double lowRaw = _lp1b.step(_lp1a.step(x));
+      final double mh = _hp1b.step(_hp1a.step(x));
+      final double low = _lowAp2.step(lowRaw);
+      final double mid = _lp2b.step(_lp2a.step(mh));
+      final double high = _hp2b.step(_hp2a.step(mh));
+
+      final double wet = (low * eqLow) + (mid * eqMid) + (high * eqHigh);
+      if (_eqRem > 0) {
+        _eqMix += _eqStep;
+        _eqRem--;
+        if (_eqRem == 0) _eqMix = _eqTarget;
+      }
+      output[i] = x * (1.0 - _eqMix) + wet * _eqMix;
+    }
+    return output;
+  }
+
+  Float32List processBipolarFilter(
+    Float32List input,
+    double position, {
+    bool bypassed = false,
+    double rampMs = 5.0,
+  }) {
+    if (input.isEmpty) return Float32List(0);
+    final double clampedPos = position.clamp(-1.0, 1.0);
+    final bool shouldBypass = bypassed || clampedPos.abs() <= 0.001;
+
+    if (shouldBypass &&
+        _filterBypassed &&
+        _filterRem == 0 &&
+        _filterMix <= 0.0) {
+      return Float32List.fromList(input);
+    }
+
+    if (!shouldBypass && (clampedPos - _lastFilterPos).abs() > 1e-5) {
+      _lastFilterPos = clampedPos;
+      if (clampedPos < 0.0) {
+        final double cutoff = (20000.0 * math.pow(10.0, 2.52 * clampedPos))
+            .clamp(60.0, 20000.0);
+        _bipolar.setParams(
+          kind: _MonoBiquadKind.lowpass,
+          frequencyHz: cutoff,
+          q: 1.0,
+          sampleRate: sampleRate,
+        );
+      } else {
+        final double cutoff = (20.0 * math.pow(10.0, 2.78 * clampedPos)).clamp(
+          20.0,
+          12000.0,
+        );
+        _bipolar.setParams(
+          kind: _MonoBiquadKind.highpass,
+          frequencyHz: cutoff,
+          q: 1.0,
+          sampleRate: sampleRate,
+        );
+      }
+    }
+
+    if (_filterBypassed != shouldBypass) {
+      _filterBypassed = shouldBypass;
+      final double target = shouldBypass ? 0.0 : 1.0;
+      _filterTarget = target;
+      // Si se inicia directo con filtro sin haber estado activo antes, entra sin fade-in de retardo.
+      if (!shouldBypass &&
+          _lastFilterPos == clampedPos &&
+          _filterMix == 0.0 &&
+          _filterRem == 0 &&
+          rampMs == 0.0) {
+        _filterMix = 1.0;
+      } else if (shouldBypass || _filterMix > 0.0 || _filterRem > 0) {
+        final int samples = (rampMs * 0.001 * sampleRate).round().clamp(
+          1,
+          48000,
+        );
+        _filterStep = (target - _filterMix) / samples;
+        _filterRem = samples;
+      } else {
+        _filterMix = target;
+      }
+    }
+
+    final Float32List output = Float32List(input.length);
+    for (int i = 0; i < input.length; i++) {
+      final double dry = input[i];
+      final double wet = _bipolar.step(dry);
+      if (_filterRem > 0) {
+        _filterMix += _filterStep;
+        _filterRem--;
+        if (_filterRem == 0) _filterMix = _filterTarget;
+      }
+      output[i] = dry * (1.0 - _filterMix) + wet * _filterMix;
+    }
+    return output;
+  }
+
+  void reset() {
+    _lp1a.reset();
+    _lp1b.reset();
+    _hp1a.reset();
+    _hp1b.reset();
+    _lp2a.reset();
+    _lp2b.reset();
+    _hp2a.reset();
+    _hp2b.reset();
+    _lowAp2.reset();
+    _bipolar.reset();
+    _lastFilterPos = 0.0;
+    _eqBypassed = false;
+    _eqMix = 1.0;
+    _eqTarget = 1.0;
+    _eqRem = 0;
+    _filterBypassed = true;
+    _filterMix = 0.0;
+    _filterTarget = 0.0;
+    _filterRem = 0;
+  }
+}
 
 /// Circular delay line with persistent ring buffer and bounded feedback for glitch-free block processing.
 class StatefulDelayLine {
@@ -64,16 +401,37 @@ class DjAudioProcessor {
   final int sampleRate;
   final StatefulDelayLine _delayLineA;
   final StatefulDelayLine _delayLineB;
+  final DjDeckBiquadFilterState _filterStateA;
+  final DjDeckBiquadFilterState _filterStateB;
+  final SchroederReverbEngine _reverbEngine;
 
   DjAudioProcessor({this.sampleRate = 44100})
     : _delayLineA = StatefulDelayLine(maxDelaySamples: sampleRate * 2),
-      _delayLineB = StatefulDelayLine(maxDelaySamples: sampleRate * 2);
+      _delayLineB = StatefulDelayLine(maxDelaySamples: sampleRate * 2),
+      _filterStateA = DjDeckBiquadFilterState(sampleRate: sampleRate),
+      _filterStateB = DjDeckBiquadFilterState(sampleRate: sampleRate),
+      _reverbEngine = SchroederReverbEngine(
+        sampleRate: sampleRate,
+        roomSize: 0.65,
+        damping: 0.35,
+        wetMix: 0.35,
+        dryMix: 1.0,
+      );
 
   StatefulDelayLine get delayLineA => _delayLineA;
   StatefulDelayLine get delayLineB => _delayLineB;
+  SchroederReverbEngine get reverbEngine => _reverbEngine;
+
+  void resetDeckFilterState(String deckId) {
+    if (deckId.toUpperCase() == 'B') {
+      _filterStateB.reset();
+    } else {
+      _filterStateA.reset();
+    }
+  }
 
   /// Processes and blends two stereo input buffers into a unified output buffer
-  /// using the calculated deck gains, EQ coefficients, stems, and soft limiter.
+  /// using the calculated deck gains, persistent biquad EQ/FX, stems, reverb, and soft limiter.
   Float32List mixBuffers({
     required Float32List bufferA,
     required Float32List bufferB,
@@ -97,6 +455,8 @@ class DjAudioProcessor {
     int delaySamplesB = 0,
     double delayFeedbackB = 0.4,
     double delayDryWetB = 0.5,
+    double reverbSendA = 0.0,
+    double reverbSendB = 0.0,
     bool usePersistentDelay = true,
   }) {
     // 1. Apply 4-Stem isolation to Deck A if active
@@ -104,10 +464,8 @@ class DjAudioProcessor {
     if (!stemsA.isBypass) {
       processedA = applyStemIsolation(processedA, stemsA);
     }
-    // 2. Apply channel FX to Deck A if active
-    if (filterA != 0.0) {
-      processedA = applyBipolarFilter(processedA, filterA);
-    }
+    // 2. Apply persistent biquad channel FX to Deck A
+    processedA = applyBipolarFilterForDeck('A', processedA, filterA);
     if (delayActiveA && delaySamplesA > 0) {
       processedA = usePersistentDelay
           ? _delayLineA.process(
@@ -131,10 +489,8 @@ class DjAudioProcessor {
     if (!stemsB.isBypass) {
       processedB = applyStemIsolation(processedB, stemsB);
     }
-    // 2. Apply channel FX to Deck B if active
-    if (filterB != 0.0) {
-      processedB = applyBipolarFilter(processedB, filterB);
-    }
+    // 2. Apply persistent biquad channel FX to Deck B
+    processedB = applyBipolarFilterForDeck('B', processedB, filterB);
     if (delayActiveB && delaySamplesB > 0) {
       processedB = usePersistentDelay
           ? _delayLineB.process(
@@ -153,16 +509,16 @@ class DjAudioProcessor {
       _delayLineB.reset();
     }
 
-    // Apply 3-Band Equalizer crossover filtering to Deck A
-    processedA = apply3BandEq(
+    // Apply persistent 3-Band Linkwitz-Riley Biquad Equalizer to Deck A & Deck B
+    processedA = apply3BandEqForDeck(
+      'A',
       processedA,
       eqLow: eqLowA,
       eqMid: eqMidA,
       eqHigh: eqHighA,
     );
-
-    // Apply 3-Band Equalizer crossover filtering to Deck B
-    processedB = apply3BandEq(
+    processedB = apply3BandEqForDeck(
+      'B',
       processedB,
       eqLow: eqLowB,
       eqMid: eqMidB,
@@ -172,11 +528,37 @@ class DjAudioProcessor {
     final length = math.max(processedA.length, processedB.length);
     final output = Float32List(length);
 
+    final double safeRevA = reverbSendA.clamp(0.0, 1.0);
+    final double safeRevB = reverbSendB.clamp(0.0, 1.0);
+    final bool hasReverb = (safeRevA > 0.001 || safeRevB > 0.001) && length > 0;
+
+    Float32List? revIn;
+    Float32List? revOutL;
+    Float32List? revOutR;
+    if (hasReverb) {
+      revIn = Float32List(length);
+      revOutL = Float32List(length);
+      revOutR = Float32List(length);
+      for (int i = 0; i < length; i++) {
+        final sA = i < processedA.length
+            ? processedA[i] * gainA * safeRevA
+            : 0.0;
+        final sB = i < processedB.length
+            ? processedB[i] * gainB * safeRevB
+            : 0.0;
+        revIn[i] = sA + sB;
+      }
+      _reverbEngine.dryMix = 0.0;
+      _reverbEngine.wetMix = 1.0;
+      _reverbEngine.processStereo(revIn, revIn, revOutL, revOutR, length);
+    }
+
     for (int i = 0; i < length; i++) {
       final sampleA = i < processedA.length ? processedA[i] : 0.0;
       final sampleB = i < processedB.length ? processedB[i] : 0.0;
+      final revSample = hasReverb ? 0.5 * (revOutL![i] + revOutR![i]) : 0.0;
 
-      final combined = (sampleA * gainA) + (sampleB * gainB);
+      final combined = (sampleA * gainA) + (sampleB * gainB) + revSample;
 
       // Soft limiter via hyperbolic tangent to eliminate hard digital clipping
       output[i] = _softLimit(combined);
@@ -185,115 +567,55 @@ class DjAudioProcessor {
     return output;
   }
 
-  /// Applies a true 3-band equalizer (Low Shelf / Crossover at 250 Hz, High Shelf / Crossover at 2500 Hz, Mid Band).
-  ///
-  /// Separates the spectrum into Low, Mid, and High frequency bands using stable
-  /// single-pole crossover filters, scales each by its respective gain multiplier,
-  /// and recombines them. When [eqLow], [eqMid], and [eqHigh] are 1.0, the output
-  /// reconstructs the input with unity gain.
+  /// Applies persistent 3-band Linkwitz-Riley 4th-order biquad EQ for [deckId].
+  Float32List apply3BandEqForDeck(
+    String deckId,
+    Float32List input, {
+    double eqLow = 1.0,
+    double eqMid = 1.0,
+    double eqHigh = 1.0,
+    bool? bypassed,
+  }) {
+    final state = deckId.toUpperCase() == 'B' ? _filterStateB : _filterStateA;
+    return state.process3BandEq(
+      input,
+      eqLow: eqLow,
+      eqMid: eqMid,
+      eqHigh: eqHigh,
+      bypassed: bypassed,
+    );
+  }
+
+  /// Applies a true 3-band equalizer with persistent biquad state.
   Float32List apply3BandEq(
     Float32List input, {
     double eqLow = 1.0,
     double eqMid = 1.0,
     double eqHigh = 1.0,
   }) {
-    if (input.isEmpty) return Float32List(0);
-    final len = input.length;
-    if (eqLow <= 0.0001 && eqMid <= 0.0001 && eqHigh <= 0.0001) {
-      return Float32List(len);
-    }
-    if ((eqLow - 1.0).abs() < 0.001 &&
-        (eqMid - 1.0).abs() < 0.001 &&
-        (eqHigh - 1.0).abs() < 0.001) {
-      return Float32List.fromList(input);
-    }
-    final output = Float32List(len);
-
-    // Filter coefficients for 250 Hz low-crossover and 2500 Hz high-crossover
-    final dt = 1.0 / sampleRate;
-    final rcLow = 1.0 / (2.0 * math.pi * 250.0);
-    final alphaLow = (dt / (rcLow + dt)).clamp(0.0001, 1.0);
-
-    final rcHigh = 1.0 / (2.0 * math.pi * 2500.0);
-    final alphaHigh = (rcHigh / (rcHigh + dt)).clamp(0.0001, 1.0);
-
-    double lpLow = 0.0;
-    double hpHay = 0.0;
-    double prevX = input[0];
-
-    for (int i = 0; i < len; i++) {
-      final x = input[i];
-
-      // Low band: low-pass at 250 Hz
-      lpLow += alphaLow * (x - lpLow);
-      final lowSample = lpLow;
-
-      // High band: high-pass at 2500 Hz
-      hpHay = alphaHigh * (hpHay + x - prevX);
-      prevX = x;
-      final highSample = hpHay;
-
-      // Mid band: remainder
-      final midSample = x - lowSample - highSample;
-
-      // Recombine with 3-band gain weighting
-      output[i] =
-          (lowSample * eqLow) + (midSample * eqMid) + (highSample * eqHigh);
-    }
-
-    return output;
+    return apply3BandEqForDeck(
+      'A',
+      input,
+      eqLow: eqLow,
+      eqMid: eqMid,
+      eqHigh: eqHigh,
+    );
   }
 
-  /// Applies a bipolar sweep filter to an audio buffer.
-  ///
-  /// - Position 0.0: Neutral bypass.
-  /// - Position in [-1.0, 0.0): Low-pass sweep from 20000 Hz down to 60 Hz.
-  /// - Position in (0.0, 1.0]: High-pass sweep from 20 Hz up to 12000 Hz.
+  /// Applies persistent resonant biquad bipolar filter for [deckId].
+  Float32List applyBipolarFilterForDeck(
+    String deckId,
+    Float32List input,
+    double position, {
+    bool bypassed = false,
+  }) {
+    final state = deckId.toUpperCase() == 'B' ? _filterStateB : _filterStateA;
+    return state.processBipolarFilter(input, position, bypassed: bypassed);
+  }
+
+  /// Applies a bipolar sweep filter to an audio buffer using persistent biquad state.
   Float32List applyBipolarFilter(Float32List input, double position) {
-    if (position == 0.0 || input.isEmpty) {
-      return Float32List.fromList(input);
-    }
-
-    final clampedPos = position.clamp(-1.0, 1.0);
-    final output = Float32List(input.length);
-
-    if (clampedPos < 0.0) {
-      // Low-pass mode
-      final cutoff = (20000.0 * math.pow(10.0, 2.52 * clampedPos)).clamp(
-        60.0,
-        20000.0,
-      );
-      final dt = 1.0 / sampleRate;
-      final rc = 1.0 / (2.0 * math.pi * cutoff);
-      final alpha = (dt / (rc + dt)).clamp(0.001, 1.0);
-
-      double prev = 0.0;
-      for (int i = 0; i < input.length; i++) {
-        prev += alpha * (input[i] - prev);
-        output[i] = prev;
-      }
-    } else {
-      // High-pass mode
-      final cutoff = (20.0 * math.pow(10.0, 2.78 * clampedPos)).clamp(
-        20.0,
-        12000.0,
-      );
-      final dt = 1.0 / sampleRate;
-      final rc = 1.0 / (2.0 * math.pi * cutoff);
-      final alpha = (rc / (rc + dt)).clamp(0.001, 1.0);
-
-      double prevY = 0.0;
-      double prevX = input[0];
-      for (int i = 0; i < input.length; i++) {
-        final x = input[i];
-        final y = alpha * (prevY + x - prevX);
-        output[i] = y;
-        prevX = x;
-        prevY = y;
-      }
-    }
-
-    return output;
+    return applyBipolarFilterForDeck('A', input, position);
   }
 
   /// Applies a synchronized delay line with bounded feedback and dry/wet balance.

@@ -9,7 +9,7 @@ import '../domain/i_platform_file_gateway.dart';
 /// `file_picker` ni `package:flutter/`, habilitando ejecucion determinista en CLI,
 /// servidores MCP y pruebas headless, con confinamiento de rutas y topes previos
 /// mediante `stat()` segun extension.
-class PosixFileGateway implements IPlatformFileGateway {
+class PosixFileGateway implements IPlatformFileGateway, IStudioFileBytesReader {
   /// Tope por defecto para archivos de texto, notacion y configuracion (16 MB).
   static const int defaultMaxTextReadBytes = 16 * 1024 * 1024;
 
@@ -91,6 +91,7 @@ class PosixFileGateway implements IPlatformFileGateway {
 
   /// Lee los bytes de [filePath] dentro de [rootDirectory] validando confinamiento
   /// y tope maximo por extension mediante `stat()` previo.
+  @override
   Future<Uint8List?> readFileBytes(String filePath) async {
     final file = await _resolveAndStatFileForRead(filePath);
     if (file == null) return null;

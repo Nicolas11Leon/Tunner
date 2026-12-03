@@ -30,6 +30,9 @@ import '../features/tuner_viewmodel.dart';
 import '../features/tuner/data/pitch_detector_service.dart';
 import '../features/metronome/data/metronome_service.dart';
 import '../features/audio_synthesizer/data/audio_synthesizer_service.dart';
+import '../features/audio_synthesizer/data/native_audio_engine_ffi.dart';
+import '../features/audio_synthesizer/data/native_sequencer_ffi.dart';
+import '../features/audio_synthesizer/data/native_studio_audio_engine.dart';
 import '../features/audio_synthesizer/data/soundfont_synthesizer_service.dart';
 import '../features/audio_synthesizer/data/stem_export_persistence_service.dart';
 import '../features/persistence/data/json_local_persistence_service.dart';
@@ -65,6 +68,9 @@ class StudioCompositionRoot {
   final StudioThemeController themeController;
   final StudioThemeCatalogService themeCatalogService;
   final LocalProjectStorageRepository projectStorageRepository;
+  final bool useNativeAudioEngine;
+  final NativeAudioEngineFfi? nativeAudioEngine;
+  final NativeSequencerFfi? nativeSequencer;
   final bool _ownsThemeCatalogService;
   final bool _disablePlatformPlugins;
   bool _isDisposed = false;
@@ -84,6 +90,9 @@ class StudioCompositionRoot {
     required this.themeController,
     required this.themeCatalogService,
     required this.projectStorageRepository,
+    required this.useNativeAudioEngine,
+    required this.nativeAudioEngine,
+    required this.nativeSequencer,
     required bool ownsThemeCatalogService,
     required bool disablePlatformPlugins,
   }) : _ownsThemeCatalogService = ownsThemeCatalogService,
@@ -114,6 +123,8 @@ class StudioCompositionRoot {
     IStudioAudioInputEngine? audioInputEngine,
     bool disablePlatformPlugins = false,
     bool isolatedServices = true,
+    bool useNativeAudioEngine = true,
+    bool autoStartNativeDuplex = true,
   }) {
     final fileGateway =
         platformFileGateway ??
@@ -125,13 +136,43 @@ class StudioCompositionRoot {
             : null);
     final dspBridge = NativeDspFfiBridge();
     final dspChain = StudioMasterDspChain(bridge: dspBridge);
+
+    NativeAudioEngineFfi? nativeEngine;
+    NativeSequencerFfi? nativeSeq;
+    if (useNativeAudioEngine &&
+        !disablePlatformPlugins &&
+        audioEngine == null) {
+      final candidate = NativeAudioEngineFfi();
+      if (candidate.isNativeAvailable) {
+        nativeEngine = candidate;
+        nativeSeq = NativeSequencerFfi.attach(candidate);
+      } else {
+        candidate.dispose();
+      }
+    } else if (audioEngine is NativeStudioAudioEngine) {
+      nativeEngine = audioEngine.nativeEngine;
+      nativeSeq = audioEngine.sequencer;
+    }
+
+    final bool effectiveUseNative =
+        useNativeAudioEngine &&
+        !disablePlatformPlugins &&
+        nativeEngine != null &&
+        nativeEngine.isNativeAvailable;
+
     final IStudioAudioEngine outEngine =
         audioEngine ??
         (disablePlatformPlugins
             ? MemoryStudioAudioEngine()
-            : (isolatedServices
-                  ? StudioAudioEngine.isolated()
-                  : StudioAudioEngine()));
+            : (effectiveUseNative
+                  ? NativeStudioAudioEngine(
+                      nativeEngine: nativeEngine,
+                      sequencer: nativeSeq,
+                      autoStartDuplex: autoStartNativeDuplex,
+                    )
+                  : (isolatedServices
+                        ? StudioAudioEngine.isolated()
+                        : StudioAudioEngine())));
     final IStudioAudioInputEngine inEngine =
         audioInputEngine ??
         (disablePlatformPlugins
@@ -147,6 +188,10 @@ class StudioCompositionRoot {
     final synthService = AudioSynthesizerService(
       audioEngine: outEngine,
       disablePlatformPlugin: disablePlatformPlugins,
+      useNativeAudioEngine: effectiveUseNative,
+      nativeAudioEngine: nativeEngine,
+      nativeSequencer: nativeSeq,
+      autoStartNativeDuplex: autoStartNativeDuplex,
     );
     final clockService = StudioMasterClockService(initialBpm: 120.0);
     final diskRepo =
@@ -215,6 +260,9 @@ class StudioCompositionRoot {
       themeController: themeCtrl,
       themeCatalogService: themeCatalog,
       projectStorageRepository: projectStorage,
+      useNativeAudioEngine: effectiveUseNative,
+      nativeAudioEngine: nativeEngine,
+      nativeSequencer: nativeSeq,
       ownsThemeCatalogService: isolatedServices,
       disablePlatformPlugins: disablePlatformPlugins,
     );
@@ -322,6 +370,8 @@ class StudioCompositionRoot {
     audioSynthesizerService.dispose();
     audioInputEngine.dispose();
     unawaited(audioEngine.dispose());
+    nativeSequencer?.dispose();
+    nativeAudioEngine?.dispose();
     fileSystemService.dispose();
     patchbayService.dispose();
     if (_ownsThemeCatalogService) {

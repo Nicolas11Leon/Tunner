@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../core/design_system/atoms/studio_rotary_knob.dart';
 import '../../../core/design_system/atoms/studio_stereo_vu_meter.dart';
 import '../domain/dj_deck_entity.dart';
+import '../domain/dj_fader_law.dart';
 import 'dj_console_view_model.dart';
 
 /// Tira de canal vertical de mezclador DJ profesional (Estándar DJM / Xone).
@@ -93,7 +94,7 @@ class DjVerticalChannelStrip extends StatelessWidget {
 
             // HIGH EQ + KILL
             _buildBandSection(
-              label: 'HIGH (Solo grabacion)',
+              label: 'HIGH',
               gain: deck.gainHigh,
               isKilled: deck.isKillHigh,
               color: const Color(0xFF38BDF8),
@@ -104,7 +105,7 @@ class DjVerticalChannelStrip extends StatelessWidget {
 
             // MID EQ + KILL
             _buildBandSection(
-              label: 'MID (Solo grabacion)',
+              label: 'MID',
               gain: deck.gainMid,
               isKilled: deck.isKillMid,
               color: const Color(0xFF34D399),
@@ -115,7 +116,7 @@ class DjVerticalChannelStrip extends StatelessWidget {
 
             // LOW EQ + KILL
             _buildBandSection(
-              label: 'LOW (Solo grabacion)',
+              label: 'LOW',
               gain: deck.gainLow,
               isKilled: deck.isKillLow,
               color: const Color(0xFFF472B6),
@@ -126,7 +127,7 @@ class DjVerticalChannelStrip extends StatelessWidget {
 
             // COLOR FILTER (LPF / HPF)
             StudioRotaryKnob(
-              label: 'FILTER (Solo grabacion)',
+              label: 'FILTER',
               value: fx.filterPosition,
               min: -1.0,
               max: 1.0,
@@ -448,7 +449,7 @@ class StudioTactileVerticalFader extends StatelessWidget {
             ),
             const SizedBox(height: 2),
 
-            // Badge de porcentaje con toggle Mute
+            // Badge de dB calibrado con toggle Mute
             InkWell(
               onTap: () {
                 if (clampedVal > 0.01) {
@@ -457,15 +458,18 @@ class StudioTactileVerticalFader extends StatelessWidget {
                   onChanged(0.85);
                 }
               },
-              child: Text(
-                '${(clampedVal * 100).toInt()}%',
-                style: TextStyle(
-                  color: clampedVal > 0.01
-                      ? Colors.white60
-                      : const Color(0xFFEF4444),
-                  fontSize: 8,
-                  fontFamily: 'monospace',
-                  fontWeight: FontWeight.bold,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  DjFaderLaw.formatDb(DjFaderLaw.faderPositionToDb(clampedVal)),
+                  style: TextStyle(
+                    color: clampedVal > 0.01
+                        ? Colors.white60
+                        : const Color(0xFFEF4444),
+                    fontSize: 8,
+                    fontFamily: 'monospace',
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
               ),
             ),

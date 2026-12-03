@@ -3,7 +3,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import '../../media_vault/domain/wav_pcm_codec.dart';
+import '../../../core/audio/domain/canonical_wav_codec.dart';
 import '../../tuner_viewmodel.dart';
 import '../domain/app_tool_item.dart';
 import 'app_tool_item_ui_ext.dart';
@@ -177,7 +177,7 @@ class _ToolSearchModalState extends State<ToolSearchModal> {
           initialRootFrequency: widget.viewModel.frequency,
           initialRootNoteName: widget.viewModel.noteName,
           onPlayDroneSamples: (samples, sampleRate) {
-            final wavBytes = const WavPcmCodec().encodeMono16Bit(
+            final wavBytes = const CanonicalWavCodec().encodeMono16Bit(
               Float64List.fromList(samples),
               sampleRate: sampleRate,
             );

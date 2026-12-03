@@ -4,7 +4,7 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:tunner/features/dj_console/domain/dj_mix_wav_encoder.dart';
+import 'package:tunner/core/audio/domain/canonical_wav_codec.dart';
 import 'package:tunner/mcp/facade/tunner_headless_facade.dart';
 import 'package:tunner/mcp/modules/dj_mixer_mcp_module.dart';
 import 'package:tunner/mcp/modules/modular_rack_mcp_module.dart';
@@ -39,7 +39,7 @@ Uint8List _synthesizeTestWav({
     );
   }
 
-  return DjMixWavEncoder.encode(
+  return CanonicalWavCodec.encodeInterleaved(
     samples: samples,
     sampleRate: sampleRate,
     numChannels: 1,

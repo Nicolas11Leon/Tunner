@@ -1,7 +1,7 @@
 import 'dart:typed_data';
+import '../../../../core/audio/domain/canonical_wav_codec.dart';
 import '../../../../core/domain/theory/theory.dart';
 import '../../../../core/dsl/domain/i_synth_voice_pool_port.dart';
-import '../pcm_wav_synthesizer.dart';
 import 'adsr_envelope_generator.dart';
 import 'polyphonic_synth_voice.dart';
 
@@ -236,6 +236,24 @@ class PolyphonicVoicePool implements ISynthVoicePoolPort {
     return oldestCandidate;
   }
 
+  /// Crea una copia completamente aislada de este pool con los mismos parametros
+  /// de envolvente, forma de onda y ganancia para renderizado offline sin mutar
+  /// las voces activas del pool en vivo.
+  PolyphonicVoicePool cloneIsolated({double? sampleRate}) {
+    final clone = PolyphonicVoicePool(
+      maxPolyphony: maxPolyphony,
+      sampleRate: sampleRate ?? _sampleRate,
+      attackSeconds: attackSeconds,
+      decaySeconds: decaySeconds,
+      sustainLevel: sustainLevel,
+      releaseSeconds: releaseSeconds,
+      defaultWaveform: _waveform,
+    );
+    clone.pulseWidth = _pulseWidth;
+    clone.masterGain = _masterGain;
+    return clone;
+  }
+
   /// Renderiza un bloque de muestras monofónicas sumando todas las voces activas.
   void renderMonoBlock({required Float64List out, required int numSamples}) {
     for (int i = 0; i < numSamples; i++) {
@@ -278,34 +296,24 @@ class PolyphonicVoicePool implements ISynthVoicePoolPort {
     }
   }
 
-  /// Renderiza la polifonía activa directamente a un arreglo de bytes en formato RIFF/WAVE PCM estándar de 16 bits estéreo.
+  /// Renderiza la polifonía activa directamente a un arreglo de bytes en formato RIFF/WAVE estéreo.
   Uint8List renderWavBlock({
     required double durationSeconds,
     int sampleRate = 44100,
+    WavSampleFormat format = WavSampleFormat.pcm16,
+    bool enableTpdfDither = true,
   }) {
     final numSamples = (sampleRate * durationSeconds).round();
     final leftOut = Float64List(numSamples);
     final rightOut = Float64List(numSamples);
     renderBlock(leftOut: leftOut, rightOut: rightOut, numSamples: numSamples);
 
-    final pcmBytes = ByteData(numSamples * 4);
-    for (int i = 0; i < numSamples; i++) {
-      final sampleL = (leftOut[i] * 32767.0).clamp(-32768.0, 32767.0).round();
-      final sampleR = (rightOut[i] * 32767.0).clamp(-32768.0, 32767.0).round();
-      pcmBytes.setInt16(i * 4, sampleL, Endian.little);
-      pcmBytes.setInt16(i * 4 + 2, sampleR, Endian.little);
-    }
-
-    final header = PcmWavSynthesizer.buildWavHeader(
-      pcmDataBytes: pcmBytes.lengthInBytes,
+    return CanonicalWavCodec.encodeStereo(
+      left: leftOut,
+      right: rightOut,
       sampleRate: sampleRate,
-      channels: 2,
-      bitsPerSample: 16,
+      format: format,
+      enableTpdfDither: enableTpdfDither,
     );
-
-    final wavBuffer = BytesBuilder(copy: false);
-    wavBuffer.add(header);
-    wavBuffer.add(pcmBytes.buffer.asUint8List());
-    return wavBuffer.toBytes();
   }
 }

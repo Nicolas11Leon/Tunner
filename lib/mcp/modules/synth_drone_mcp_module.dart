@@ -3,12 +3,15 @@ import 'dart:isolate';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import '../../core/audio/domain/canonical_wav_codec.dart';
+import '../../core/domain/theory/theory.dart';
 import '../../features/audio_synthesizer/data/soundfont_synthesizer_service.dart';
 import '../../features/audio_synthesizer/data/stem_export_persistence_service.dart';
 import '../../features/audio_synthesizer/domain/offline_score_wav_renderer.dart';
 import '../../features/audio_synthesizer/domain/pcm_wav_synthesizer.dart';
 import '../../features/audio_synthesizer/domain/polyphonic/polyphonic_synth_voice.dart';
 import '../../features/audio_synthesizer/domain/polyphonic/polyphonic_voice_pool.dart';
+import '../../features/audio_synthesizer/domain/sf2/sf2_models.dart';
 import '../../features/audio_synthesizer/domain/stem_audio_synthesizer.dart';
 import '../../features/audio_synthesizer/domain/stem_export_entity.dart';
 import '../../features/drone/domain/drone_timbre.dart';
@@ -231,6 +234,12 @@ class SynthDroneMcpModule implements IMcpFeatureModule {
           'properties': {
             'outputPath': {'type': 'string'},
             'scoreJson': {'type': 'object'},
+            'fullScoreJson': {'type': 'object'},
+            'sampleFormat': {
+              'type': 'string',
+              'enum': ['pcm16', 'pcm24', 'ieeeFloat32'],
+            },
+            'enableTpdfDither': {'type': 'boolean'},
             'notes': {
               'type': 'array',
               'items': {
@@ -373,12 +382,22 @@ class SynthDroneMcpModule implements IMcpFeatureModule {
           'required': ['bpm', 'trackTitle'],
           'properties': {
             'scoreJson': {'type': 'object'},
+            'fullScoreJson': {'type': 'object'},
             'bpm': {'type': 'integer', 'minimum': 20, 'maximum': 300},
             'trackTitle': {'type': 'string'},
             'sampleRate': {
               'type': 'integer',
               'minimum': 8000,
               'maximum': 96000,
+            },
+            'sampleFormat': {
+              'type': 'string',
+              'enum': ['pcm16', 'pcm24', 'ieeeFloat32'],
+            },
+            'enableTpdfDither': {'type': 'boolean'},
+            'engine': {
+              'type': 'string',
+              'enum': ['additive', 'sf2', 'polyphonic'],
             },
             'a4Ref': {'type': 'number', 'minimum': 220.0, 'maximum': 880.0},
             'includeMasterMixdown': {'type': 'boolean'},
@@ -614,8 +633,11 @@ class SynthDroneMcpModule implements IMcpFeatureModule {
       8000,
       96000,
     );
+    final rawFormat = _optionalString(args, 'sampleFormat');
+    final sampleFormat = _parseSampleFormat(rawFormat);
+    final enableTpdfDither = _optionalBool(args, 'enableTpdfDither') ?? true;
     final a4Ref = _optionalDouble(args, 'a4Ref') ?? 440.0;
-    final engine = _optionalString(args, 'engine') ?? 'additive';
+    final rawEngine = _optionalString(args, 'engine');
     final sf2Patch = _optionalInt(args, 'sf2Patch');
 
     if (a4Ref <= 20.0 || !a4Ref.isFinite) {
@@ -624,15 +646,39 @@ class SynthDroneMcpModule implements IMcpFeatureModule {
       );
     }
 
+    final rawNotes = args['notes'];
+    final rawFullScoreJson = args['fullScoreJson'];
+    final rawScoreJson = args['scoreJson'];
+    final bool isScoreJsonFullSong =
+        rawScoreJson is Map<String, dynamic> &&
+        rawScoreJson.containsKey('parts') &&
+        rawScoreJson['parts'] is List;
+    final bool hasFullSong = rawFullScoreJson != null || isScoreJsonFullSong;
+
+    final String engine =
+        rawEngine ??
+        ((hasFullSong && _soundFontService.isUsingNativeTinySoundFont)
+            ? 'sf2'
+            : 'additive');
+
     if (engine != 'additive' && engine != 'sf2' && engine != 'polyphonic') {
       throw McpException.invalidParams(
         'Invalid engine "$engine". Expected additive, sf2, or polyphonic.',
       );
     }
 
-    final rawNotes = args['notes'];
-    final rawScoreJson = args['scoreJson'];
-    final sf2Snapshot = engine == 'sf2'
+    final bool useNativeSf2 =
+        engine == 'sf2' && _soundFontService.isUsingNativeTinySoundFont;
+    final String? nativeSf2Path = useNativeSf2
+        ? _soundFontService.nativeSourceFilePath
+        : null;
+    final Uint8List? nativeSf2Bytes = useNativeSf2
+        ? _soundFontService.nativeSourceBytes
+        : null;
+    final String? nativeSf2CustomLib = useNativeSf2
+        ? _soundFontService.nativeCustomLibraryPath
+        : null;
+    final sf2Snapshot = (engine == 'sf2' && !useNativeSf2)
         ? _soundFontService.activeSoundFont
         : null;
     final activeSf2Patch = _soundFontService.activePatch;
@@ -648,6 +694,7 @@ class SynthDroneMcpModule implements IMcpFeatureModule {
     final int renderedEventCount;
     final double durationSeconds;
     final String sourceMode;
+    int outputChannels = 1;
 
     onProgress?.call(0.0, 2.0);
     if (cancelToken?.isCancelled ?? false) {
@@ -699,30 +746,110 @@ class SynthDroneMcpModule implements IMcpFeatureModule {
       sourceMode = 'note_events';
 
       wavBytes = await Isolate.run(() {
-        final sf2 = sf2Snapshot != null
-            ? (SoundFontSynthesizerService(initialBank: sf2Snapshot)
-                ..selectPatch(activeSf2Patch))
-            : null;
-        PolyphonicVoicePool? pool;
-        if (engine == 'polyphonic') {
-          pool = PolyphonicVoicePool(sampleRate: sampleRate.toDouble())
-            ..waveform = polyWaveform
-            ..pulseWidth = polyPulseWidth
-            ..masterGain = polyMasterGain
-            ..attackSeconds = polyAttack
-            ..decaySeconds = polyDecay
-            ..sustainLevel = polySustain
-            ..releaseSeconds = polyRelease;
-        }
-        return const OfflineScoreWavRenderer().renderEventsToWav(
-          events: events,
-          totalDurationSeconds: durationSeconds,
+        final sf2 = _createIsolatedSoundFontService(
+          nativeFilePath: nativeSf2Path,
+          nativeBytes: nativeSf2Bytes,
+          nativeCustomLib: nativeSf2CustomLib,
+          pureBankSnapshot: sf2Snapshot,
+          activePatch: activeSf2Patch,
           sampleRate: sampleRate,
-          a4Ref: a4Ref,
-          soundFontService: sf2,
-          sf2Patch: sf2Patch,
-          polyphonicPool: pool,
         );
+        try {
+          PolyphonicVoicePool? pool;
+          if (engine == 'polyphonic') {
+            pool = PolyphonicVoicePool(sampleRate: sampleRate.toDouble())
+              ..waveform = polyWaveform
+              ..pulseWidth = polyPulseWidth
+              ..masterGain = polyMasterGain
+              ..attackSeconds = polyAttack
+              ..decaySeconds = polyDecay
+              ..sustainLevel = polySustain
+              ..releaseSeconds = polyRelease;
+          }
+          return const OfflineScoreWavRenderer().renderEventsToWav(
+            events: events,
+            totalDurationSeconds: durationSeconds,
+            sampleRate: sampleRate,
+            a4Ref: a4Ref,
+            soundFontService: sf2,
+            sf2Patch: sf2Patch,
+            polyphonicPool: pool,
+            format: sampleFormat,
+            enableTpdfDither: enableTpdfDither,
+          );
+        } finally {
+          sf2?.dispose();
+        }
+      });
+    } else if (hasFullSong) {
+      final Object? rawFull = rawFullScoreJson ?? rawScoreJson;
+      if (rawFull is! Map<String, dynamic>) {
+        throw const McpException.invalidParams(
+          'Parameter "fullScoreJson" must be a JSON object.',
+        );
+      }
+      final fullScore = FullSongScore.fromJson(rawFull);
+      final int partCount = fullScore.parts.length;
+      if (partCount == 0) {
+        throw const McpException.invalidParams(
+          'FullSongScore must contain at least one Part.',
+        );
+      }
+      final bpm =
+          (_optionalInt(args, 'bpm') ?? fullScore.metadata.initialTempo.round())
+              .clamp(20, 300);
+      durationSeconds =
+          OfflineScoreWavRenderer.calculateFullSongDurationSeconds(
+            score: fullScore,
+            bpm: bpm,
+          );
+      renderedEventCount = fullScore.parts.fold<int>(
+        0,
+        (acc, p) =>
+            acc +
+            OfflineScoreWavRenderer.extractPartEvents(
+              score: fullScore,
+              part: p,
+              bpm: bpm,
+            ).length,
+      );
+      sourceMode = 'full_song_score';
+      outputChannels = 2;
+
+      wavBytes = await Isolate.run(() {
+        final sf2 = _createIsolatedSoundFontService(
+          nativeFilePath: nativeSf2Path,
+          nativeBytes: nativeSf2Bytes,
+          nativeCustomLib: nativeSf2CustomLib,
+          pureBankSnapshot: sf2Snapshot,
+          activePatch: activeSf2Patch,
+          sampleRate: sampleRate,
+        );
+        try {
+          PolyphonicVoicePool? pool;
+          if (engine == 'polyphonic') {
+            pool = PolyphonicVoicePool(sampleRate: sampleRate.toDouble())
+              ..waveform = polyWaveform
+              ..pulseWidth = polyPulseWidth
+              ..masterGain = polyMasterGain
+              ..attackSeconds = polyAttack
+              ..decaySeconds = polyDecay
+              ..sustainLevel = polySustain
+              ..releaseSeconds = polyRelease;
+          }
+          return const OfflineScoreWavRenderer().renderFullSongToWav(
+            score: fullScore,
+            bpm: bpm,
+            sampleRate: sampleRate,
+            a4Ref: a4Ref,
+            soundFontService: sf2,
+            polyphonicPool: pool,
+            format: sampleFormat,
+            enableTpdfDither: enableTpdfDither,
+          );
+        } finally {
+          sf2?.dispose();
+        }
       });
     } else {
       final HierarchicalScore score;
@@ -739,7 +866,7 @@ class SynthDroneMcpModule implements IMcpFeatureModule {
         sourceMode = 'active_score';
       } else {
         throw const McpException.invalidParams(
-          'Provide "notes", "scoreJson", or load an active score in the session.',
+          'Provide "notes", "scoreJson", "fullScoreJson", or load an active score in the session.',
         );
       }
 
@@ -760,30 +887,40 @@ class SynthDroneMcpModule implements IMcpFeatureModule {
       ).length;
 
       wavBytes = await Isolate.run(() {
-        final sf2 = sf2Snapshot != null
-            ? (SoundFontSynthesizerService(initialBank: sf2Snapshot)
-                ..selectPatch(activeSf2Patch))
-            : null;
-        PolyphonicVoicePool? pool;
-        if (engine == 'polyphonic') {
-          pool = PolyphonicVoicePool(sampleRate: sampleRate.toDouble())
-            ..waveform = polyWaveform
-            ..pulseWidth = polyPulseWidth
-            ..masterGain = polyMasterGain
-            ..attackSeconds = polyAttack
-            ..decaySeconds = polyDecay
-            ..sustainLevel = polySustain
-            ..releaseSeconds = polyRelease;
-        }
-        return const OfflineScoreWavRenderer().renderScoreToWav(
-          score: score,
-          bpm: bpm,
+        final sf2 = _createIsolatedSoundFontService(
+          nativeFilePath: nativeSf2Path,
+          nativeBytes: nativeSf2Bytes,
+          nativeCustomLib: nativeSf2CustomLib,
+          pureBankSnapshot: sf2Snapshot,
+          activePatch: activeSf2Patch,
           sampleRate: sampleRate,
-          a4Ref: a4Ref,
-          soundFontService: sf2,
-          sf2Patch: sf2Patch,
-          polyphonicPool: pool,
         );
+        try {
+          PolyphonicVoicePool? pool;
+          if (engine == 'polyphonic') {
+            pool = PolyphonicVoicePool(sampleRate: sampleRate.toDouble())
+              ..waveform = polyWaveform
+              ..pulseWidth = polyPulseWidth
+              ..masterGain = polyMasterGain
+              ..attackSeconds = polyAttack
+              ..decaySeconds = polyDecay
+              ..sustainLevel = polySustain
+              ..releaseSeconds = polyRelease;
+          }
+          return const OfflineScoreWavRenderer().renderScoreToWav(
+            score: score,
+            bpm: bpm,
+            sampleRate: sampleRate,
+            a4Ref: a4Ref,
+            soundFontService: sf2,
+            sf2Patch: sf2Patch,
+            polyphonicPool: pool,
+            format: sampleFormat,
+            enableTpdfDither: enableTpdfDither,
+          );
+        } finally {
+          sf2?.dispose();
+        }
       });
     }
 
@@ -803,8 +940,9 @@ class SynthDroneMcpModule implements IMcpFeatureModule {
       'eventCount': renderedEventCount,
       'durationSeconds': durationSeconds,
       'sampleRate': sampleRate,
-      'channels': 1,
-      'bitsPerSample': 16,
+      'sampleFormat': sampleFormat.name,
+      'channels': outputChannels,
+      'bitsPerSample': sampleFormat.bitsPerSample,
       'sizeBytes': wavBytes.lengthInBytes,
     });
   }
@@ -931,9 +1069,7 @@ class SynthDroneMcpModule implements IMcpFeatureModule {
     );
     final rawWaveform = _optionalString(args, 'waveform');
 
-    final pool = _voicePool;
-    pool.panic();
-    pool.sampleRate = sampleRate.toDouble();
+    final pool = _voicePool.cloneIsolated(sampleRate: sampleRate.toDouble());
 
     if (rawWaveform != null) {
       pool.waveform = _parseWaveform(rawWaveform);
@@ -995,8 +1131,19 @@ class SynthDroneMcpModule implements IMcpFeatureModule {
       8000,
       96000,
     );
+    final sampleFormat = _parseSampleFormat(
+      _optionalString(args, 'sampleFormat'),
+    );
+    final enableTpdfDither = _optionalBool(args, 'enableTpdfDither') ?? true;
+    final engine = _optionalString(args, 'engine') ?? 'sf2';
     final a4Ref = _optionalDouble(args, 'a4Ref') ?? 440.0;
     final outputSubfolder = _optionalString(args, 'outputSubfolder');
+
+    if (engine != 'additive' && engine != 'sf2' && engine != 'polyphonic') {
+      throw McpException.invalidParams(
+        'Invalid engine "$engine". Expected additive, sf2, or polyphonic.',
+      );
+    }
 
     if (outputSubfolder != null) {
       if (outputSubfolder.contains('..') ||
@@ -1010,31 +1157,56 @@ class SynthDroneMcpModule implements IMcpFeatureModule {
       facade.pathGuard.resolveDirectory(outputSubfolder);
     }
 
+    final rawFullScore = args['fullScoreJson'];
     final rawScore = args['scoreJson'];
-    final HierarchicalScore score;
-    if (rawScore != null) {
+    final bool isScoreJsonFullSong =
+        rawScore is Map<String, dynamic> &&
+        rawScore.containsKey('parts') &&
+        rawScore['parts'] is List;
+    final bool hasFullSong = rawFullScore != null || isScoreJsonFullSong;
+
+    FullSongScore? fullScore;
+    HierarchicalScore? hierarchicalScore;
+
+    if (hasFullSong) {
+      final Object? rawFull = rawFullScore ?? rawScore;
+      if (rawFull is! Map<String, dynamic>) {
+        throw const McpException.invalidParams(
+          'Parameter "fullScoreJson" must be a JSON object.',
+        );
+      }
+      fullScore = FullSongScore.fromJson(rawFull);
+      if (fullScore.parts.isEmpty) {
+        throw const McpException.invalidParams(
+          'FullSongScore must contain at least one Part.',
+        );
+      }
+    } else if (rawScore != null) {
       if (rawScore is! Map<String, dynamic>) {
         throw const McpException.invalidParams(
           'Parameter "scoreJson" must be a JSON object.',
         );
       }
-      score = HierarchicalScore.fromMap(rawScore);
+      hierarchicalScore = HierarchicalScore.fromMap(rawScore);
     } else if (facade.activeScore != null) {
-      score = facade.activeScore!;
+      hierarchicalScore = facade.activeScore!;
     } else {
       throw const McpException.invalidParams(
-        'Provide "scoreJson" or load an active score in the session.',
+        'Provide "scoreJson", "fullScoreJson", or load an active score in the session.',
       );
     }
 
-    if (score.measures.length > maxSynthMeasuresCap) {
+    if (hierarchicalScore != null &&
+        hierarchicalScore.measures.length > maxSynthMeasuresCap) {
       throw McpException.invalidParams(
-        'Score contains ${score.measures.length} measures, exceeding maximum cap of $maxSynthMeasuresCap.',
+        'Score contains ${hierarchicalScore.measures.length} measures, exceeding maximum cap of $maxSynthMeasuresCap.',
       );
     }
 
     final config = StemExportConfig(
       sampleRate: sampleRate,
+      sampleFormat: sampleFormat,
+      enableTpdfDither: enableTpdfDither,
       includeMasterMixdown: _optionalBool(args, 'includeMasterMixdown') ?? true,
       includeIndividualStems:
           _optionalBool(args, 'includeIndividualStems') ?? true,
@@ -1046,22 +1218,84 @@ class SynthDroneMcpModule implements IMcpFeatureModule {
           _optionalBool(args, 'includeAccompanimentTrack') ?? true,
     );
 
+    final bool useSf2 = engine == 'sf2';
+    final bool useNativeSf2 =
+        useSf2 && _soundFontService.isUsingNativeTinySoundFont;
+    final String? nativeSf2Path = useNativeSf2
+        ? _soundFontService.nativeSourceFilePath
+        : null;
+    final Uint8List? nativeSf2Bytes = useNativeSf2
+        ? _soundFontService.nativeSourceBytes
+        : null;
+    final String? nativeSf2CustomLib = useNativeSf2
+        ? _soundFontService.nativeCustomLibraryPath
+        : null;
+    final sf2Snapshot = (useSf2 && !useNativeSf2)
+        ? _soundFontService.activeSoundFont
+        : null;
+    final activeSf2Patch = _soundFontService.activePatch;
+
+    final polyWaveform = _voicePool.waveform;
+    final polyPulseWidth = _voicePool.pulseWidth;
+    final polyMasterGain = _voicePool.masterGain;
+    final polyAttack = _voicePool.attackSeconds;
+    final polyDecay = _voicePool.decaySeconds;
+    final polySustain = _voicePool.sustainLevel;
+    final polyRelease = _voicePool.releaseSeconds;
+
     onProgress?.call(0.0, 2.0);
     if (cancelToken?.isCancelled ?? false) {
       throw const McpException.internalError('Task cancelled by client.');
     }
 
     final synth = _stemSynthesizer;
-    final bundle = await Isolate.run(
-      () => synth.exportStemsAndMidi(
-        score: score,
-        mixerConsole: MixerConsoleEntity.defaultSetup(),
-        bpm: bpm,
-        trackTitle: trackTitle,
-        config: config,
-        a4Ref: a4Ref,
-      ),
-    );
+    final bundle = await Isolate.run(() {
+      final sf2 = _createIsolatedSoundFontService(
+        nativeFilePath: nativeSf2Path,
+        nativeBytes: nativeSf2Bytes,
+        nativeCustomLib: nativeSf2CustomLib,
+        pureBankSnapshot: sf2Snapshot,
+        activePatch: activeSf2Patch,
+        sampleRate: sampleRate,
+      );
+      try {
+        PolyphonicVoicePool? pool;
+        if (engine == 'polyphonic') {
+          pool = PolyphonicVoicePool(sampleRate: sampleRate.toDouble())
+            ..waveform = polyWaveform
+            ..pulseWidth = polyPulseWidth
+            ..masterGain = polyMasterGain
+            ..attackSeconds = polyAttack
+            ..decaySeconds = polyDecay
+            ..sustainLevel = polySustain
+            ..releaseSeconds = polyRelease;
+        }
+        if (fullScore != null) {
+          return synth.exportFullSongStemsAndMidi(
+            score: fullScore,
+            bpm: bpm,
+            trackTitle: trackTitle,
+            config: config,
+            a4Ref: a4Ref,
+            soundFontService: sf2,
+            polyphonicPool: pool,
+          );
+        }
+        return synth.exportStemsAndMidi(
+          score: hierarchicalScore!,
+          mixerConsole: MixerConsoleEntity.defaultSetup(),
+          bpm: bpm,
+          trackTitle: trackTitle,
+          config: config,
+          a4Ref: a4Ref,
+          soundFontService: sf2,
+          melodyPatch: sf2?.activePatch,
+          polyphonicPool: pool,
+        );
+      } finally {
+        sf2?.dispose();
+      }
+    });
 
     if (cancelToken?.isCancelled ?? false) {
       throw const McpException.internalError('Task cancelled by client.');
@@ -1080,6 +1314,7 @@ class SynthDroneMcpModule implements IMcpFeatureModule {
     return McpToolResult.json({
       'savedPaths': savedPaths,
       'totalBytes': bundle.totalBytes,
+      'sampleFormat': sampleFormat.name,
       'files': bundle.files.map((f) => f.toJson()).toList(growable: false),
     });
   }
@@ -1186,6 +1421,52 @@ class SynthDroneMcpModule implements IMcpFeatureModule {
       await parent.create(recursive: true);
     }
     await file.writeAsBytes(bytes, flush: true);
+  }
+
+  static SoundFontSynthesizerService? _createIsolatedSoundFontService({
+    required String? nativeFilePath,
+    required Uint8List? nativeBytes,
+    required String? nativeCustomLib,
+    required Sf2SoundFont? pureBankSnapshot,
+    required int activePatch,
+    required int sampleRate,
+  }) {
+    if (nativeBytes != null && nativeBytes.isNotEmpty) {
+      return SoundFontSynthesizerService.fromSoundFontBytes(
+        nativeBytes,
+        sampleRate: sampleRate,
+        customLibraryPath: nativeCustomLib,
+      );
+    }
+    if (nativeFilePath != null && nativeFilePath.isNotEmpty) {
+      return SoundFontSynthesizerService.fromSoundFontFile(
+        nativeFilePath,
+        sampleRate: sampleRate,
+        customLibraryPath: nativeCustomLib,
+      );
+    }
+    if (pureBankSnapshot != null) {
+      return SoundFontSynthesizerService(initialBank: pureBankSnapshot)
+        ..selectPatch(activePatch);
+    }
+    return null;
+  }
+
+  static WavSampleFormat _parseSampleFormat(String? raw) {
+    if (raw == null) return WavSampleFormat.pcm16;
+    switch (raw.trim().toLowerCase()) {
+      case 'pcm16':
+        return WavSampleFormat.pcm16;
+      case 'pcm24':
+        return WavSampleFormat.pcm24;
+      case 'ieeefloat32':
+      case 'float32':
+        return WavSampleFormat.ieeeFloat32;
+      default:
+        throw McpException.invalidParams(
+          'Invalid sampleFormat "$raw". Expected pcm16, pcm24, or ieeeFloat32.',
+        );
+    }
   }
 
   static SynthWaveform _parseWaveform(String raw) {

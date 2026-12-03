@@ -1,9 +1,13 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import '../../../core/audio/domain/audio_resampler.dart';
+import '../../../core/audio/domain/canonical_wav_codec.dart';
 import '../../../core/audio/domain/i_audio_transcoder_port.dart';
 import '../../../core/logging/domain/i_studio_logger.dart';
 import '../../../core/logging/infrastructure/studio_stderr_logger.dart';
+import '../../audio_synthesizer/domain/midi_smf_renderer.dart';
+import '../../audio_synthesizer/domain/sf2/i_soundfont_synthesizer_service.dart';
 import '../../dj_console/domain/bpm_beat_tracker_engine.dart';
 import '../../dj_console/domain/dj_harmonic_camelot_engine.dart';
 import '../../sheet_music/domain/score_tree.dart';
@@ -15,7 +19,6 @@ import '../domain/i_media_io_port.dart';
 import '../domain/media_asset_entity.dart';
 import '../domain/media_synergy_target.dart';
 import '../domain/timeline_project_entity.dart';
-import '../domain/wav_pcm_codec.dart';
 import 'timeline_mixdown_isolate_helper.dart';
 
 /// Unified 100% offline Import/Export orchestrator for the Multimedia Vault.
@@ -27,20 +30,26 @@ class UniversalMediaIoService implements IMediaIoService {
   /// Number of CD/CUE frames per second per CDRWIN CUE specification.
   static const int cueFramesPerSecond = 75;
 
-  final WavPcmCodec _wavCodec;
+  final CanonicalWavCodec _wavCodec;
   final UniversalScoreImporterService _scoreImporter;
   final IAudioTranscoderPort _audioTranscoder;
+  final ISoundFontSynthesizerService? _soundFontService;
+  final ResampleQuality _resampleQuality;
   final IStudioLogger _logger;
 
   const UniversalMediaIoService({
-    WavPcmCodec wavCodec = const WavPcmCodec(),
+    CanonicalWavCodec wavCodec = const CanonicalWavCodec(),
     UniversalScoreImporterService scoreImporter =
         const UniversalScoreImporterService(),
     IAudioTranscoderPort audioTranscoder = const NoOpAudioTranscoderPort(),
+    ISoundFontSynthesizerService? soundFontService,
+    ResampleQuality resampleQuality = ResampleQuality.windowedSinc,
     IStudioLogger logger = StudioStderrLogger.instance,
   }) : _wavCodec = wavCodec,
        _scoreImporter = scoreImporter,
        _audioTranscoder = audioTranscoder,
+       _soundFontService = soundFontService,
+       _resampleQuality = resampleQuality,
        _logger = logger;
 
   @override
@@ -80,23 +89,23 @@ class UniversalMediaIoService implements IMediaIoService {
         wavBytes = transcoded;
       }
 
-      final decoded = _wavCodec.decode(wavBytes);
+      final decoded = _wavCodec.tryDecode(wavBytes);
       if (decoded == null) {
         return const MediaImportResult(
           success: false,
           message:
-              'Encabezado WAV invalido o formato PCM no soportado (requiere PCM 16-bit).',
+              'Encabezado WAV invalido o formato PCM no soportado (requiere PCM 16/24-bit o IEEE Float 32-bit).',
         );
       }
-      final peaks = _wavCodec.extractPeaks(decoded.monoSamples);
-      final float32Samples = Float32List.fromList(decoded.monoSamples);
-      final double estimatedBpm = decoded.monoSamples.length >= 2048
+      final peaks = _wavCodec.extractPeaks(decoded.samples);
+      final float32Samples = Float32List.fromList(decoded.samples);
+      final double estimatedBpm = decoded.samples.length >= 2048
           ? BpmBeatTrackerEngine.estimateBpm(
               samples: float32Samples,
               sampleRate: decoded.sampleRate,
             ).clamp(40.0, 240.0)
           : 120.0;
-      final String estimatedCamelot = decoded.monoSamples.length >= 512
+      final String estimatedCamelot = decoded.samples.length >= 512
           ? DjHarmonicCamelotEngine.estimateCamelotKeyFromSamples(
               float32Samples,
               sampleRate: decoded.sampleRate,
@@ -108,13 +117,13 @@ class UniversalMediaIoService implements IMediaIoService {
         fileName: fileName,
         extensionName: ext,
         kind: MediaAssetKind.audioTrack,
-        durationMs: decoded.durationMs,
+        durationMs: (decoded.durationSeconds * 1000.0).round(),
         bpm: estimatedBpm,
         camelotKey: estimatedCamelot,
         sampleRate: decoded.sampleRate,
         tags: <String>[ext, ext == 'wav' ? 'lossless' : 'audio'],
         createdAt: now,
-        pcmSamples: decoded.monoSamples,
+        pcmSamples: decoded.samples,
         rawBytes: wavBytes,
         waveformPeaks: peaks,
       );
@@ -122,7 +131,7 @@ class UniversalMediaIoService implements IMediaIoService {
         success: true,
         importedAssets: <MediaAssetEntity>[asset],
         message:
-            'Audio ${ext.toUpperCase()} importado (${decoded.durationMs} ms).',
+            'Audio ${ext.toUpperCase()} importado (${(decoded.durationSeconds * 1000.0).round()} ms).',
       );
     }
 
@@ -136,6 +145,17 @@ class UniversalMediaIoService implements IMediaIoService {
           final kind = (ext == 'mid' || ext == 'midi')
               ? MediaAssetKind.midiSequence
               : MediaAssetKind.sheetMusic;
+          int durationMs = TimelineProjectEntity.defaultNonAudioClipDurationMs;
+          if (kind == MediaAssetKind.midiSequence &&
+              MidiSmfRenderer.isSmfMidiBytes(bytes)) {
+            final extracted = MidiSmfRenderer.extractMidiEvents(bytes);
+            if (extracted.events.isNotEmpty) {
+              durationMs = (extracted.durationSeconds * 1000.0).round().clamp(
+                250,
+                600000,
+              );
+            }
+          }
           final asset = MediaAssetEntity(
             id: 'asset_${now.microsecondsSinceEpoch}',
             title: parsed.package.title.isNotEmpty
@@ -144,7 +164,7 @@ class UniversalMediaIoService implements IMediaIoService {
             fileName: fileName,
             extensionName: ext,
             kind: kind,
-            durationMs: TimelineProjectEntity.defaultNonAudioClipDurationMs,
+            durationMs: durationMs,
             bpm: parsed.package.defaultBpm > 0
                 ? parsed.package.defaultBpm.toDouble()
                 : 120.0,
@@ -215,6 +235,8 @@ class UniversalMediaIoService implements IMediaIoService {
           assetsById: assetsById,
           fileName: '$baseName.wav',
           sampleRate: defaultExportSampleRate,
+          resampleQuality: _resampleQuality,
+          soundFontService: _soundFontService,
         );
       case MediaExportFormat.cueSheet:
         return _exportCueSheet(project, assetsById, '$baseName.cue');
@@ -469,12 +491,12 @@ class UniversalMediaIoService implements IMediaIoService {
               if (entity.pcmSamples == null &&
                   entity.rawBytes != null &&
                   entity.extensionName.toLowerCase() == 'wav') {
-                final wav = _wavCodec.decode(entity.rawBytes!);
+                final wav = _wavCodec.tryDecode(entity.rawBytes!);
                 if (wav != null) {
                   entity = entity.copyWith(
-                    pcmSamples: wav.monoSamples,
+                    pcmSamples: wav.samples,
                     waveformPeaks: entity.waveformPeaks.isEmpty
-                        ? _wavCodec.extractPeaks(wav.monoSamples)
+                        ? _wavCodec.extractPeaks(wav.samples)
                         : entity.waveformPeaks,
                   );
                 }

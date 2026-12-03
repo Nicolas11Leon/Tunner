@@ -1,5 +1,6 @@
 import 'interval.dart';
 import 'spelled_pitch.dart';
+import 'theory_measure.dart';
 
 enum ClefType { treble, bass, alto, tenor, percussion, neutral }
 
@@ -47,9 +48,12 @@ class Part {
   final int gmProgram;
   final int bank;
   final int channel;
+  final double pan;
+  final double volume;
   final List<StaveConfig> staves;
   final Interval transposition;
   final Range range;
+  final List<TheoryMeasure> measures;
 
   const Part({
     required this.id,
@@ -57,10 +61,29 @@ class Part {
     required this.gmProgram,
     required this.bank,
     required this.channel,
+    this.pan = 0.0,
+    this.volume = 0.85,
     required this.staves,
     required this.transposition,
     required this.range,
+    this.measures = const [],
   });
+
+  /// True si esta parte corresponde a un kit de percusion General MIDI (banco 128 o canal MIDI 9).
+  bool get isPercussion =>
+      bank == 128 ||
+      channel == 9 ||
+      staves.any((s) => s.clef == ClefType.percussion);
+
+  /// Banco SF2 efectivo para sintesis (`128` para percusion, [bank] en otro caso).
+  int get effectiveBank => isPercussion ? 128 : bank;
+
+  /// Paneo estereo normalizado en `[-1.0, 1.0]`.
+  double get normalizedPan => pan.isFinite ? pan.clamp(-1.0, 1.0) : 0.0;
+
+  /// Volumen lineal normalizado en `[0.0, 1.0]`.
+  double get normalizedVolume =>
+      volume.isFinite ? volume.clamp(0.0, 1.0) : 0.85;
 
   Map<String, dynamic> toJson() => {
     'id': id,
@@ -68,9 +91,13 @@ class Part {
     'gmProgram': gmProgram,
     'bank': bank,
     'channel': channel,
+    'pan': pan,
+    'volume': volume,
     'staves': staves.map((s) => s.toJson()).toList(),
     'transposition': transposition.semitones,
     'range': range.toJson(),
+    if (measures.isNotEmpty)
+      'measures': measures.map((m) => m.toJson()).toList(),
   };
 
   factory Part.fromJson(Map<String, dynamic> json) {
@@ -80,6 +107,8 @@ class Part {
       gmProgram: (json['gmProgram'] as num?)?.toInt() ?? 0,
       bank: (json['bank'] as num?)?.toInt() ?? 0,
       channel: (json['channel'] as num?)?.toInt() ?? 0,
+      pan: ((json['pan'] as num?)?.toDouble() ?? 0.0).clamp(-1.0, 1.0),
+      volume: ((json['volume'] as num?)?.toDouble() ?? 0.85).clamp(0.0, 1.0),
       staves:
           (json['staves'] as List<dynamic>?)
               ?.map((s) => StaveConfig.fromJson(s as Map<String, dynamic>))
@@ -92,6 +121,11 @@ class Part {
               minPitch: SpelledPitch.parse('C2'),
               maxPitch: SpelledPitch.parse('C7'),
             ),
+      measures:
+          (json['measures'] as List<dynamic>?)
+              ?.map((m) => TheoryMeasure.fromJson(m as Map<String, dynamic>))
+              .toList() ??
+          const [],
     );
   }
 }

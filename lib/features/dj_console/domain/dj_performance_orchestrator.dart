@@ -4,6 +4,7 @@ import 'dj_channel_fx_entity.dart';
 import 'dj_crossfader_entity.dart';
 import 'dj_cue_monitor_entity.dart';
 import 'dj_deck_entity.dart';
+import 'dj_fader_law.dart';
 import 'dj_harmonic_camelot_engine.dart';
 import 'dj_keymap_profile_entity.dart';
 import 'dj_live_mix_recorder_entity.dart';
@@ -40,17 +41,32 @@ class DjPerformanceOrchestrator {
     DjSamplerBankEntity? sampler,
     DjSmartAutomixEngine? automix,
     DjCueMonitorEntity? cueMonitor,
-  })  : _deckA = deckA ?? const DjDeckEntity(deckId: 'A', trackTitle: 'Demo Groove A', bpm: 124.0, camelotKey: '8A'),
-        _deckB = deckB ?? const DjDeckEntity(deckId: 'B', trackTitle: 'Demo Synthwave B', bpm: 128.0, camelotKey: '9A'),
-        _crossfader = crossfader ?? const DjCrossfaderEntity(),
-        _keymapProfile = keymapProfile ?? DjKeymapProfileEntity.defaultErgonomic(),
-        _masterVolume = masterVolume.clamp(0.0, 1.0),
-        _fxA = fxA ?? const DjChannelFxEntity(),
-        _fxB = fxB ?? const DjChannelFxEntity(),
-        _recorder = recorder ?? const DjLiveMixRecorderEntity(),
-        _sampler = sampler ?? const DjSamplerBankEntity(),
-        _automix = automix ?? const DjSmartAutomixEngine(),
-        _cueMonitor = cueMonitor ?? const DjCueMonitorEntity();
+  }) : _deckA =
+           deckA ??
+           const DjDeckEntity(
+             deckId: 'A',
+             trackTitle: 'Demo Groove A',
+             bpm: 124.0,
+             camelotKey: '8A',
+           ),
+       _deckB =
+           deckB ??
+           const DjDeckEntity(
+             deckId: 'B',
+             trackTitle: 'Demo Synthwave B',
+             bpm: 128.0,
+             camelotKey: '9A',
+           ),
+       _crossfader = crossfader ?? const DjCrossfaderEntity(),
+       _keymapProfile =
+           keymapProfile ?? DjKeymapProfileEntity.defaultErgonomic(),
+       _masterVolume = masterVolume.clamp(0.0, 1.0),
+       _fxA = fxA ?? const DjChannelFxEntity(),
+       _fxB = fxB ?? const DjChannelFxEntity(),
+       _recorder = recorder ?? const DjLiveMixRecorderEntity(),
+       _sampler = sampler ?? const DjSamplerBankEntity(),
+       _automix = automix ?? const DjSmartAutomixEngine(),
+       _cueMonitor = cueMonitor ?? const DjCueMonitorEntity();
 
   DjDeckEntity get deckA => _deckA;
   DjDeckEntity get deckB => _deckB;
@@ -72,17 +88,40 @@ class DjPerformanceOrchestrator {
     );
   }
 
-  double get deckAGain => (_crossfader.calculateGains().gainA * _deckA.trim).clamp(0.0, 2.0);
-  double get deckBGain => (_crossfader.calculateGains().gainB * _deckB.trim).clamp(0.0, 2.0);
+  double get deckAGain =>
+      (_crossfader.calculateGains().gainA * _deckA.trim).clamp(0.0, 2.0);
+  double get deckBGain =>
+      (_crossfader.calculateGains().gainB * _deckB.trim).clamp(0.0, 2.0);
   Float32List consolidateRecordingBuffer() => _recorder.consolidateBuffer();
 
   /// Returns effective output gains for both decks after factoring channel volume,
   /// trim preamplification, crossfader position, and master volume.
   ({double effectiveGainA, double effectiveGainB}) getEffectiveGains() {
     final xfader = _crossfader.calculateGains();
-    final gA = (_deckA.volume * _deckA.trim * xfader.gainA * _masterVolume).clamp(0.0, 1.0);
-    final gB = (_deckB.volume * _deckB.trim * xfader.gainB * _masterVolume).clamp(0.0, 1.0);
+    final gA = (_deckA.volume * _deckA.trim * xfader.gainA * _masterVolume)
+        .clamp(0.0, 1.0);
+    final gB = (_deckB.volume * _deckB.trim * xfader.gainB * _masterVolume)
+        .clamp(0.0, 1.0);
     return (effectiveGainA: gA, effectiveGainB: gB);
+  }
+
+  /// Effective gain in decibels for a deck combining logarithmic dB fader law,
+  /// trim, crossfader attenuation, and master fader.
+  double getEffectiveGainDb(String deckId) {
+    final isA = deckId.toUpperCase() == 'A';
+    final deck = isA ? _deckA : _deckB;
+    final xfader = _crossfader.calculateGains();
+    final xfaderGain = isA ? xfader.gainA : xfader.gainB;
+    if (deck.volume <= 0.004 ||
+        deck.trim <= 0.001 ||
+        xfaderGain <= 0.0001 ||
+        _masterVolume <= 0.004) {
+      return DjFaderLaw.silenceDb;
+    }
+    final double faderDb = DjFaderLaw.faderPositionToDb(deck.volume);
+    final double masterDb = DjFaderLaw.faderPositionToDb(_masterVolume);
+    final double auxDb = DjFaderLaw.linearToDb(deck.trim * xfaderGain);
+    return (faderDb + masterDb + auxDb).clamp(DjFaderLaw.silenceDb, 24.0);
   }
 
   /// Sets the active keymap profile.
@@ -122,7 +161,9 @@ class DjPerformanceOrchestrator {
       final clampedPos = targetPositionMs.clamp(0, deck.durationMs);
       return deck.copyWith(
         currentPositionMs: clampedPos,
-        slipPositionMs: deck.isSlipModeActive ? deck.slipPositionMs : clampedPos,
+        slipPositionMs: deck.isSlipModeActive
+            ? deck.slipPositionMs
+            : clampedPos,
       );
     });
   }
@@ -195,13 +236,19 @@ class DjPerformanceOrchestrator {
       final targetBpm = _deckB.effectiveBpm;
       if (_deckA.bpm > 0) {
         final multiplier = (targetBpm / _deckA.bpm).clamp(0.5, 2.0);
-        _deckA = _deckA.copyWith(pitchMultiplier: multiplier, isSyncActive: true);
+        _deckA = _deckA.copyWith(
+          pitchMultiplier: multiplier,
+          isSyncActive: true,
+        );
       }
     } else {
       final targetBpm = _deckA.effectiveBpm;
       if (_deckB.bpm > 0) {
         final multiplier = (targetBpm / _deckB.bpm).clamp(0.5, 2.0);
-        _deckB = _deckB.copyWith(pitchMultiplier: multiplier, isSyncActive: true);
+        _deckB = _deckB.copyWith(
+          pitchMultiplier: multiplier,
+          isSyncActive: true,
+        );
       }
     }
   }
@@ -356,11 +403,42 @@ class DjPerformanceOrchestrator {
   }
 
   /// Sets delay feedback and dry/wet balance.
-  void setChannelDelayParams(String deckId, {double? feedback, double? dryWet}) {
+  void setChannelDelayParams(
+    String deckId, {
+    double? feedback,
+    double? dryWet,
+  }) {
     if (deckId == 'A') {
       _fxA = _fxA.copyWith(delayFeedback: feedback, delayDryWet: dryWet);
     } else {
       _fxB = _fxB.copyWith(delayFeedback: feedback, delayDryWet: dryWet);
+    }
+  }
+
+  /// Sets stereo reverb aux send level [0.0, 1.0] for the specified deck.
+  void setDeckReverbSend(String deckId, double sendLevel) {
+    if (deckId == 'A') {
+      _fxA = _fxA.copyWith(reverbSend: sendLevel);
+    } else {
+      _fxB = _fxB.copyWith(reverbSend: sendLevel);
+    }
+  }
+
+  /// Sets soft-crossfaded EQ bypass for the specified deck.
+  void setEqBypass(String deckId, bool bypassed) {
+    if (deckId == 'A') {
+      _fxA = _fxA.copyWith(isEqBypassed: bypassed);
+    } else {
+      _fxB = _fxB.copyWith(isEqBypassed: bypassed);
+    }
+  }
+
+  /// Sets soft-crossfaded bipolar filter bypass for the specified deck.
+  void setFilterBypass(String deckId, bool bypassed) {
+    if (deckId == 'A') {
+      _fxA = _fxA.copyWith(isFilterBypassed: bypassed);
+    } else {
+      _fxB = _fxB.copyWith(isFilterBypassed: bypassed);
     }
   }
 
@@ -410,12 +488,18 @@ class DjPerformanceOrchestrator {
         break;
       case DjAction.deckANudgeForward:
         _deckA = _deckA.copyWith(
-          currentPositionMs: (_deckA.currentPositionMs + 50).clamp(0, _deckA.durationMs),
+          currentPositionMs: (_deckA.currentPositionMs + 50).clamp(
+            0,
+            _deckA.durationMs,
+          ),
         );
         break;
       case DjAction.deckANudgeBackward:
         _deckA = _deckA.copyWith(
-          currentPositionMs: (_deckA.currentPositionMs - 50).clamp(0, _deckA.durationMs),
+          currentPositionMs: (_deckA.currentPositionMs - 50).clamp(
+            0,
+            _deckA.durationMs,
+          ),
         );
         break;
       case DjAction.deckAHotCue1:
@@ -461,12 +545,18 @@ class DjPerformanceOrchestrator {
         break;
       case DjAction.deckBNudgeForward:
         _deckB = _deckB.copyWith(
-          currentPositionMs: (_deckB.currentPositionMs + 50).clamp(0, _deckB.durationMs),
+          currentPositionMs: (_deckB.currentPositionMs + 50).clamp(
+            0,
+            _deckB.durationMs,
+          ),
         );
         break;
       case DjAction.deckBNudgeBackward:
         _deckB = _deckB.copyWith(
-          currentPositionMs: (_deckB.currentPositionMs - 50).clamp(0, _deckB.durationMs),
+          currentPositionMs: (_deckB.currentPositionMs - 50).clamp(
+            0,
+            _deckB.durationMs,
+          ),
         );
         break;
       case DjAction.deckBHotCue1:
@@ -660,7 +750,10 @@ class DjPerformanceOrchestrator {
 
   // --- Pro Workstation Methods ---
 
-  void _updateDeck(String deckId, DjDeckEntity Function(DjDeckEntity deck) transform) {
+  void _updateDeck(
+    String deckId,
+    DjDeckEntity Function(DjDeckEntity deck) transform,
+  ) {
     if (deckId == 'A') {
       _deckA = transform(_deckA);
     } else {
@@ -670,7 +763,10 @@ class DjPerformanceOrchestrator {
 
   /// Toggles mute on one of the 4 real-time stems (Vocals, Drums, Bass, Melody).
   void toggleStem(String deckId, DjStemType type) {
-    _updateDeck(deckId, (deck) => deck.copyWith(stems: deck.stems.toggleMute(type)));
+    _updateDeck(
+      deckId,
+      (deck) => deck.copyWith(stems: deck.stems.toggleMute(type)),
+    );
   }
 
   /// Applies a fast stem performance preset ('acapella', 'instrumental', 'rhythm', 'reset').
@@ -696,14 +792,18 @@ class DjPerformanceOrchestrator {
 
   /// Toggles Master Tempo / Key-Lock on the deck.
   void toggleKeyLock(String deckId) {
-    _updateDeck(deckId, (deck) => deck.copyWith(isKeyLockEnabled: !deck.isKeyLockEnabled));
+    _updateDeck(
+      deckId,
+      (deck) => deck.copyWith(isKeyLockEnabled: !deck.isKeyLockEnabled),
+    );
   }
 
   /// Shifts deck musical key by [delta] semitones within [-6, +6].
   void shiftPitchSemitones(String deckId, int delta) {
     _updateDeck(
       deckId,
-      (deck) => deck.copyWith(pitchSemitonesShift: deck.pitchSemitonesShift + delta),
+      (deck) =>
+          deck.copyWith(pitchSemitonesShift: deck.pitchSemitonesShift + delta),
     );
   }
 
@@ -716,7 +816,10 @@ class DjPerformanceOrchestrator {
       src.camelotKey,
       dst.effectiveCamelotKey.code,
     );
-    _updateDeck(deckId, (deck) => deck.copyWith(pitchSemitonesShift: optimalDelta));
+    _updateDeck(
+      deckId,
+      (deck) => deck.copyWith(pitchSemitonesShift: optimalDelta),
+    );
   }
 
   /// Engages a quantized Auto-Loop of [beats] beats from current position.
@@ -727,7 +830,10 @@ class DjPerformanceOrchestrator {
         beats: beats,
         effectiveBpm: deck.effectiveBpm,
       );
-      final endMs = (startMs + loopDuration).clamp(startMs + 15, deck.durationMs);
+      final endMs = (startMs + loopDuration).clamp(
+        startMs + 15,
+        deck.durationMs,
+      );
       return deck.copyWith(
         isLoopActive: true,
         loopStartMs: startMs,
@@ -750,7 +856,9 @@ class DjPerformanceOrchestrator {
   /// Exits active Auto-Loop; if Slip Mode is enabled, snaps back to phantom timeline.
   void exitLoop(String deckId) {
     _updateDeck(deckId, (deck) {
-      final targetPos = deck.isSlipModeActive ? deck.slipPositionMs : deck.currentPositionMs;
+      final targetPos = deck.isSlipModeActive
+          ? deck.slipPositionMs
+          : deck.currentPositionMs;
       return deck.copyWith(
         isLoopActive: false,
         currentPositionMs: targetPos.clamp(0, deck.durationMs),
@@ -766,11 +874,11 @@ class DjPerformanceOrchestrator {
         beats: nextBeats,
         effectiveBpm: deck.effectiveBpm,
       );
-      final newEnd = (deck.loopStartMs + loopDuration).clamp(deck.loopStartMs + 15, deck.durationMs);
-      return deck.copyWith(
-        loopBeats: nextBeats,
-        loopEndMs: newEnd,
+      final newEnd = (deck.loopStartMs + loopDuration).clamp(
+        deck.loopStartMs + 15,
+        deck.durationMs,
       );
+      return deck.copyWith(loopBeats: nextBeats, loopEndMs: newEnd);
     });
   }
 
@@ -782,11 +890,11 @@ class DjPerformanceOrchestrator {
         beats: nextBeats,
         effectiveBpm: deck.effectiveBpm,
       );
-      final newEnd = (deck.loopStartMs + loopDuration).clamp(deck.loopStartMs + 15, deck.durationMs);
-      return deck.copyWith(
-        loopBeats: nextBeats,
-        loopEndMs: newEnd,
+      final newEnd = (deck.loopStartMs + loopDuration).clamp(
+        deck.loopStartMs + 15,
+        deck.durationMs,
       );
+      return deck.copyWith(loopBeats: nextBeats, loopEndMs: newEnd);
     });
   }
 
@@ -822,8 +930,14 @@ class DjPerformanceOrchestrator {
     _updateDeck(deckId, (deck) {
       if (!deck.isPlaying) return deck;
       final scaledDelta = (elapsedMs * deck.pitchMultiplier).round();
-      var nextPos = (deck.currentPositionMs + scaledDelta).clamp(0, deck.durationMs);
-      final nextSlip = (deck.slipPositionMs + scaledDelta).clamp(0, deck.durationMs);
+      var nextPos = (deck.currentPositionMs + scaledDelta).clamp(
+        0,
+        deck.durationMs,
+      );
+      final nextSlip = (deck.slipPositionMs + scaledDelta).clamp(
+        0,
+        deck.durationMs,
+      );
 
       if (deck.isLoopActive) {
         nextPos = DjLoopAndSlipEngine.wrapLoopPosition(
@@ -888,7 +1002,9 @@ class DjPerformanceOrchestrator {
 
   /// Toggles PFL Headphone Cue monitoring on Deck A or B.
   void toggleCueMonitor(String deckId) {
-    _cueMonitor = deckId == 'A' ? _cueMonitor.toggleCueA() : _cueMonitor.toggleCueB();
+    _cueMonitor = deckId == 'A'
+        ? _cueMonitor.toggleCueA()
+        : _cueMonitor.toggleCueB();
   }
 
   /// Toggles PC Split-Cue Mono mode (Master L / Cue R).

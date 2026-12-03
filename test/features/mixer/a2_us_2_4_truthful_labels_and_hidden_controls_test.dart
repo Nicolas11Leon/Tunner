@@ -43,7 +43,7 @@ void main() {
     );
 
     testWidgets(
-      'SYN-17: Master console shows FASE 4 placeholders for REC, EQ, and Comp',
+      'SYN-17: Master console shows FASE 4 placeholders for EQ and Comp while REC MASTER is reactivated (A2-US-4.9)',
       (tester) async {
         final inputEngine = MemoryStudioAudioInputEngine();
         final outputEngine = MemoryStudioAudioEngine();
@@ -78,7 +78,8 @@ void main() {
           ),
         );
 
-        expect(find.text('REC MASTER (FASE 4)'), findsOneWidget);
+        expect(find.text('REC MASTER'), findsOneWidget);
+        expect(find.text('REC MASTER (FASE 4)'), findsNothing);
         expect(find.text('ECUALIZADOR PARAMÉTRICO (FASE 4)'), findsOneWidget);
         expect(find.text('COMPRESOR MASTER (FASE 4)'), findsOneWidget);
 
@@ -89,7 +90,7 @@ void main() {
     );
 
     testWidgets(
-      'SYN-20: DJ vertical channel strip labels EQ and filter as Solo grabacion',
+      'SYN-20: DJ vertical channel strip exposes real-time EQ and filter without Solo grabacion label',
       (tester) async {
         final viewModel = DjConsoleViewModel();
 
@@ -106,7 +107,11 @@ void main() {
           ),
         );
 
-        expect(find.textContaining('SOLO GRABACION'), findsWidgets);
+        expect(find.textContaining('SOLO GRABACION'), findsNothing);
+        expect(find.text('HIGH'), findsOneWidget);
+        expect(find.text('MID'), findsOneWidget);
+        expect(find.text('LOW'), findsOneWidget);
+        expect(find.text('FILTER'), findsOneWidget);
 
         viewModel.dispose();
       },

@@ -1,0 +1,509 @@
+import 'dart:async';
+import 'dart:io';
+import 'dart:typed_data';
+
+import '../../../core/audio/domain/i_studio_audio_channel.dart';
+import '../../../core/audio/domain/i_studio_audio_engine.dart';
+import '../../../core/audio/domain/offline_wav_decoder.dart';
+import '../../../core/audio/domain/studio_audio_track_state.dart';
+import '../../../core/audio/domain/studio_transport_status.dart';
+import '../../../core/logging/domain/i_studio_logger.dart';
+import 'native_audio_engine_ffi.dart';
+import 'native_sequencer_ffi.dart';
+
+/// Canal de audio respaldado por el grafo pull nativo [NativeAudioEngineFfi].
+///
+/// Reemplaza `audioplayers` y `BytesSource` en tiempo real decodificando buffers
+/// WAV directamente en memoria RAM mediante [OfflineWavDecoder] sin crear archivos
+/// temporales ni depender de canales de plataforma.
+class NativeStudioAudioChannel implements IStudioAudioChannel {
+  @override
+  final String channelId;
+
+  final NativeAudioEngineFfi _nativeEngine;
+  final int _trackIndex;
+  final int _clipCategory;
+  final void Function()? _ensureDuplexStarted;
+  final IStudioLogger _logger;
+
+  StudioTransportStatus _status = StudioTransportStatus.stopped;
+  Duration _currentPosition = Duration.zero;
+  Duration _totalDuration = Duration.zero;
+  double _volume = 1.0;
+  double _playbackRate = 1.0;
+  bool _isLooping = false;
+  String? _sourceTitle;
+  bool _isDisposed = false;
+
+  Float32List? _decodedLeft;
+  Float32List? _decodedRight;
+  int _decodedSampleRate = 48000;
+  int _decodedFrames = 0;
+  int _activeSlotId = -1;
+
+  final StreamController<StudioAudioTrackState> _stateController =
+      StreamController<StudioAudioTrackState>.broadcast();
+
+  NativeStudioAudioChannel({
+    required this.channelId,
+    required NativeAudioEngineFfi nativeEngine,
+    required int trackIndex,
+    required int clipCategory,
+    void Function()? ensureDuplexStarted,
+    IStudioLogger logger = const NoOpStudioLogger(),
+  }) : _nativeEngine = nativeEngine,
+       _trackIndex = trackIndex,
+       _clipCategory = clipCategory,
+       _ensureDuplexStarted = ensureDuplexStarted,
+       _logger = logger;
+
+  void _emitState() {
+    if (_stateController.isClosed) return;
+    _stateController.add(
+      StudioAudioTrackState(
+        channelId: channelId,
+        status: _status,
+        currentPositionMs: _currentPosition.inMilliseconds,
+        durationMs: _totalDuration.inMilliseconds,
+        volume: _volume,
+        playbackRate: _playbackRate,
+        isLooping: _isLooping,
+        sourceTitle: _sourceTitle,
+      ),
+    );
+  }
+
+  /// Sincroniza el estado observable del canal cuando un coordinador nativo
+  /// externo (como [AudioSynthesizerService]) dispara audio en su misma pista.
+  void syncExternalPlayback({
+    required bool playing,
+    bool loop = false,
+    String? title,
+    double? volume,
+    int? activeSlotId,
+  }) {
+    if (_isDisposed) return;
+    if (volume != null) {
+      _volume = volume.clamp(0.0, 1.0);
+    }
+    _isLooping = loop;
+    if (title != null) {
+      _sourceTitle = title;
+    }
+    if (activeSlotId != null) {
+      _activeSlotId = activeSlotId;
+    }
+    _status = playing
+        ? StudioTransportStatus.playing
+        : StudioTransportStatus.stopped;
+    if (!playing) {
+      _currentPosition = Duration.zero;
+      _activeSlotId = -1;
+    }
+    _emitState();
+  }
+
+  @override
+  StudioTransportStatus get status => _status;
+
+  @override
+  bool get isPlaying => _status == StudioTransportStatus.playing;
+
+  @override
+  bool get isPaused => _status == StudioTransportStatus.paused;
+
+  @override
+  bool get isDisposed => _isDisposed;
+
+  @override
+  Duration get currentPosition => _currentPosition;
+
+  @override
+  double get volume => _volume;
+
+  @override
+  double get playbackRate => _playbackRate;
+
+  @override
+  Stream<StudioAudioTrackState> get stateStream => _stateController.stream;
+
+  void _decodeWavIntoRam(Uint8List wavBytes) {
+    _decodedLeft = null;
+    _decodedRight = null;
+    _decodedFrames = 0;
+    _totalDuration = Duration.zero;
+    if (wavBytes.length < 44) return;
+
+    try {
+      final decoded = OfflineWavDecoder.decode(wavBytes);
+      if (decoded.frameCount <= 0) return;
+      _decodedSampleRate = decoded.sampleRate;
+      _decodedFrames = decoded.frameCount;
+      _totalDuration = Duration(
+        milliseconds: (decoded.durationSeconds * 1000.0).round(),
+      );
+
+      final ch0 = decoded.channelSamples.first;
+      final left = Float32List(decoded.frameCount);
+      for (int i = 0; i < decoded.frameCount; i++) {
+        left[i] = ch0[i];
+      }
+      _decodedLeft = left;
+
+      if (decoded.channelSamples.length > 1) {
+        final ch1 = decoded.channelSamples[1];
+        final right = Float32List(decoded.frameCount);
+        for (int i = 0; i < decoded.frameCount; i++) {
+          right[i] = ch1[i];
+        }
+        _decodedRight = right;
+      } else {
+        _decodedRight = left;
+      }
+    } catch (e, st) {
+      _logger.warning(
+        'NativeStudioAudioChannel',
+        '[$channelId] Buffer no decodificable como WAV PCM: $e',
+        error: e,
+        stackTrace: st,
+      );
+    }
+  }
+
+  @override
+  Future<void> loadSource({
+    String? filePath,
+    Uint8List? bytes,
+    bool loop = false,
+    String? title,
+  }) async {
+    if (_isDisposed) return;
+    if (_activeSlotId >= 0) {
+      _nativeEngine.stopClipSlot(_activeSlotId);
+      _activeSlotId = -1;
+    }
+
+    _isLooping = loop;
+    _sourceTitle = title;
+    _status = StudioTransportStatus.stopped;
+    _currentPosition = Duration.zero;
+    _decodedLeft = null;
+    _decodedRight = null;
+    _decodedFrames = 0;
+    _totalDuration = Duration.zero;
+
+    if (bytes != null && bytes.isNotEmpty) {
+      _decodeWavIntoRam(bytes);
+    } else if (filePath != null && filePath.isNotEmpty) {
+      try {
+        final file = File(filePath);
+        if (await file.exists()) {
+          final fileBytes = await file.readAsBytes();
+          _decodeWavIntoRam(fileBytes);
+        }
+      } catch (e, st) {
+        _logger.warning(
+          'NativeStudioAudioChannel',
+          '[$channelId] Error leyendo fuente de archivo "$filePath": $e',
+          error: e,
+          stackTrace: st,
+        );
+      }
+    }
+
+    _emitState();
+  }
+
+  @override
+  Future<void> play() async {
+    if (_isDisposed) return;
+    final wasPaused = _status == StudioTransportStatus.paused;
+    _status = StudioTransportStatus.playing;
+    _emitState();
+
+    _ensureDuplexStarted?.call();
+    if (!_nativeEngine.isNativeAvailable) return;
+
+    if (wasPaused &&
+        _activeSlotId >= 0 &&
+        _nativeEngine.isClipSlotActive(_activeSlotId)) {
+      _nativeEngine.setClipGain(_activeSlotId, _volume);
+      _nativeEngine.setClipPlaybackRate(_activeSlotId, _playbackRate);
+      _nativeEngine.pauseClipSlot(_activeSlotId, false);
+      return;
+    }
+
+    final left = _decodedLeft;
+    final right = _decodedRight;
+    if (left == null || _decodedFrames <= 0) return;
+
+    if (_activeSlotId >= 0) {
+      _nativeEngine.stopClipSlot(_activeSlotId);
+    }
+
+    final slotId = _nativeEngine.playPcmClip(
+      left: left,
+      right: right,
+      sourceSampleRate: _decodedSampleRate,
+      gain: _volume,
+      loop: _isLooping,
+      category: _clipCategory,
+      trackIndex: _trackIndex,
+      playbackRate: _playbackRate,
+    );
+    _activeSlotId = slotId;
+
+    if (slotId >= 0 && _currentPosition > Duration.zero) {
+      final framePos =
+          ((_currentPosition.inMicroseconds / 1000000.0) * _decodedSampleRate)
+              .round()
+              .clamp(0, _decodedFrames - 1);
+      _nativeEngine.seekClipSlot(slotId, framePos);
+    }
+  }
+
+  @override
+  Future<void> pause() async {
+    if (_isDisposed) return;
+    _status = StudioTransportStatus.paused;
+    _emitState();
+
+    if (_activeSlotId >= 0) {
+      _nativeEngine.pauseClipSlot(_activeSlotId, true);
+    }
+  }
+
+  @override
+  Future<void> stop() async {
+    if (_isDisposed) return;
+    _status = StudioTransportStatus.stopped;
+    _currentPosition = Duration.zero;
+    _emitState();
+
+    if (_activeSlotId >= 0) {
+      _nativeEngine.stopClipSlot(_activeSlotId);
+      _activeSlotId = -1;
+    }
+    if (channelId == 'tuning_diapason' && _nativeEngine.isNativeAvailable) {
+      _nativeEngine.setTrackSineSource(
+        NativeAudioEngineFfi.trackDiapason,
+        frequencyHz: 0.0,
+        amplitude: 0.0,
+        active: false,
+      );
+    }
+  }
+
+  @override
+  Future<void> seek(Duration position) async {
+    if (_isDisposed) return;
+    _currentPosition = position < Duration.zero ? Duration.zero : position;
+    _emitState();
+
+    if (_activeSlotId >= 0 && _decodedFrames > 0) {
+      final framePos =
+          ((_currentPosition.inMicroseconds / 1000000.0) * _decodedSampleRate)
+              .round()
+              .clamp(0, _decodedFrames - 1);
+      _nativeEngine.seekClipSlot(_activeSlotId, framePos);
+    }
+  }
+
+  @override
+  Future<void> setVolume(double volume) async {
+    if (_isDisposed) return;
+    _volume = volume.clamp(0.0, 1.0);
+    // Invariante determinista: nunca reanudar reproduccion durante setVolume si esta en pausa.
+    if (_activeSlotId >= 0) {
+      _nativeEngine.setClipGain(_activeSlotId, _volume);
+    }
+    _emitState();
+  }
+
+  @override
+  Future<void> setPlaybackRate(double rate) async {
+    if (_isDisposed) return;
+    _playbackRate = rate.clamp(0.5, 2.0);
+    if (_activeSlotId >= 0) {
+      _nativeEngine.setClipPlaybackRate(_activeSlotId, _playbackRate);
+    }
+    _emitState();
+  }
+
+  @override
+  Future<void> dispose() async {
+    if (_isDisposed) return;
+    await stop();
+    _isDisposed = true;
+    await _stateController.close();
+  }
+}
+
+/// Implementacion nativa de [IStudioAudioEngine] respaldada por [NativeAudioEngineFfi]
+/// y [NativeSequencerFfi] sin uso de `audioplayers` ni `BytesSource`.
+class NativeStudioAudioEngine implements IStudioAudioEngine {
+  final NativeAudioEngineFfi nativeEngine;
+  final NativeSequencerFfi? sequencer;
+  final bool _ownsNativeEngine;
+  final bool _ownsSequencer;
+  final bool autoStartDuplex;
+  final IStudioLogger _logger;
+
+  final Map<String, NativeStudioAudioChannel> _channels = {};
+  bool _duplexAttempted = false;
+  bool _isDisposed = false;
+
+  NativeStudioAudioEngine({
+    NativeAudioEngineFfi? nativeEngine,
+    NativeSequencerFfi? sequencer,
+    this.autoStartDuplex = true,
+    IStudioLogger logger = const NoOpStudioLogger(),
+  }) : nativeEngine = nativeEngine ?? NativeAudioEngineFfi(),
+       _ownsNativeEngine = nativeEngine == null,
+       _ownsSequencer = sequencer == null,
+       _logger = logger,
+       sequencer =
+           sequencer ??
+           (nativeEngine != null
+               ? NativeSequencerFfi.attach(nativeEngine)
+               : null) {
+    _configureDefaultTracks();
+  }
+
+  void _configureDefaultTracks() {
+    if (!nativeEngine.isNativeAvailable) return;
+    nativeEngine.setTrackSourceType(
+      NativeAudioEngineFfi.trackSynthPoly,
+      TunnerSourceType.synthPoly,
+    );
+    nativeEngine.setTrackSourceType(
+      NativeAudioEngineFfi.trackPcmClips,
+      TunnerSourceType.pcmClips,
+    );
+    nativeEngine.setTrackSourceType(
+      NativeAudioEngineFfi.trackDrone,
+      TunnerSourceType.droneClip,
+    );
+    nativeEngine.setTrackSourceType(
+      NativeAudioEngineFfi.trackTimeline,
+      TunnerSourceType.timelineClip,
+    );
+  }
+
+  /// Inicia el dispositivo duplex `miniaudio` una sola vez en produccion si hay hardware.
+  void ensureDuplexStarted() {
+    if (_isDisposed || !autoStartDuplex || _duplexAttempted) return;
+    _duplexAttempted = true;
+    if (!nativeEngine.isNativeAvailable || nativeEngine.isDuplexRunning) return;
+    final rc = nativeEngine.startDuplex();
+    if (rc != 0) {
+      _logger.warning(
+        'NativeStudioAudioEngine',
+        'Dispositivo duplex no disponible en este entorno (rc=$rc); operando en modo grafo headless.',
+      );
+    }
+  }
+
+  int _resolveTrackIndex(String normalizedId) {
+    switch (normalizedId) {
+      case 'score_sequencer':
+        return NativeAudioEngineFfi.trackSequencer;
+      case 'metronome_click':
+        return NativeAudioEngineFfi.trackMetronome;
+      case 'instrument_note':
+        return NativeAudioEngineFfi.trackPcmClips;
+      case 'tuning_diapason':
+        return NativeAudioEngineFfi.trackDiapason;
+      case 'harmonic_drone':
+        return NativeAudioEngineFfi.trackDrone;
+      case 'timeline':
+        return NativeAudioEngineFfi.trackTimeline;
+      case 'dj_deck_a':
+        return 7;
+      case 'dj_deck_b':
+        return 8;
+      case 'practice_take':
+        return 9;
+      default:
+        final hash = normalizedId.codeUnits.fold<int>(
+          0,
+          (acc, c) => (acc * 31 + c) & 0x7fffffff,
+        );
+        return 10 + (hash % (nativeEngine.maxTracks - 10));
+    }
+  }
+
+  int _resolveCategory(String normalizedId) {
+    switch (normalizedId) {
+      case 'harmonic_drone':
+        return TunnerClipCategory.drone;
+      case 'timeline':
+        return TunnerClipCategory.timeline;
+      case 'instrument_note':
+        return TunnerClipCategory.sfxNote;
+      default:
+        return TunnerClipCategory.channel;
+    }
+  }
+
+  @override
+  IStudioAudioChannel getChannel(String channelId) {
+    final normalizedId = channelId.trim().toLowerCase();
+    final existing = _channels[normalizedId];
+    if (existing != null && !existing.isDisposed) {
+      return existing;
+    }
+    final fresh = NativeStudioAudioChannel(
+      channelId: normalizedId,
+      nativeEngine: nativeEngine,
+      trackIndex: _resolveTrackIndex(normalizedId),
+      clipCategory: _resolveCategory(normalizedId),
+      ensureDuplexStarted: ensureDuplexStarted,
+      logger: _logger,
+    );
+    _channels[normalizedId] = fresh;
+    return fresh;
+  }
+
+  @override
+  Future<void> pauseAll() async {
+    for (final channel in _channels.values) {
+      if (channel.isPlaying) {
+        await channel.pause();
+      }
+    }
+  }
+
+  @override
+  Future<void> stopAll() async {
+    for (final channel in _channels.values) {
+      await channel.stop();
+    }
+    if (nativeEngine.isNativeAvailable) {
+      nativeEngine.stopAllClips();
+      nativeEngine.stopPolyNotes();
+      nativeEngine.setTrackSineSource(
+        NativeAudioEngineFfi.trackDiapason,
+        frequencyHz: 0.0,
+        amplitude: 0.0,
+        active: false,
+      );
+    }
+  }
+
+  @override
+  Future<void> dispose() async {
+    if (_isDisposed) return;
+    _isDisposed = true;
+    for (final channel in _channels.values) {
+      await channel.dispose();
+    }
+    _channels.clear();
+    if (_ownsSequencer) {
+      sequencer?.dispose();
+    }
+    if (_ownsNativeEngine) {
+      nativeEngine.dispose();
+    }
+  }
+}

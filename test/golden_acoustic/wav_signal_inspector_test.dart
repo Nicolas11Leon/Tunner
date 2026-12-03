@@ -1,7 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:tunner/features/media_vault/domain/wav_pcm_codec.dart';
+import 'package:tunner/core/audio/domain/canonical_wav_codec.dart';
 
 import 'acoustic_signal_generator.dart';
 import 'wav_signal_inspector.dart';
@@ -9,7 +9,7 @@ import 'wav_signal_inspector.dart';
 void main() {
   const generator = AcousticSignalGenerator();
   const inspector = WavSignalInspector();
-  const wavCodec = WavPcmCodec();
+  const wavCodec = CanonicalWavCodec();
 
   group('WavSignalInspector', () {
     test('approves clean 16-bit PCM sine WAV without clicks, DC, or noise', () {
@@ -87,10 +87,7 @@ void main() {
         biased[i] = sine[i] + syntheticDc;
       }
 
-      final wavBytes = wavCodec.encodeMono16Bit(
-        biased,
-        sampleRate: sampleRate,
-      );
+      final wavBytes = wavCodec.encodeMono16Bit(biased, sampleRate: sampleRate);
       final report = inspector.inspectWavBytes(
         wavBytes,
         fundamentalHz: fundamentalHz,
@@ -142,7 +139,10 @@ void main() {
       expect(centsError(440.0, 440.0), closeTo(0.0, 1e-12));
       expect(centsError(880.0, 440.0), closeTo(1200.0, 1e-12));
       expect(centsError(220.0, 440.0), closeTo(-1200.0, 1e-12));
-      expect(centsError(440.0 * 1.0594630943592953, 440.0), closeTo(100.0, 1e-9));
+      expect(
+        centsError(440.0 * 1.0594630943592953, 440.0),
+        closeTo(100.0, 1e-9),
+      );
     });
 
     test('produces deterministic noise and valid Float32List conversions', () {

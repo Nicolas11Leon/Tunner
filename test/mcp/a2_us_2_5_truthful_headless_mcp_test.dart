@@ -4,11 +4,11 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tunner/core/audio/domain/canonical_wav_codec.dart';
 import 'package:tunner/core/audio/infrastructure/memory_studio_audio_engine.dart';
 import 'package:tunner/core/audio/infrastructure/memory_studio_audio_input_engine.dart';
 import 'package:tunner/core/audio/infrastructure/studio_audio_device_matrix_service.dart';
 import 'package:tunner/core/logging/domain/i_studio_logger.dart';
-import 'package:tunner/features/dj_console/domain/dj_mix_wav_encoder.dart';
 import 'package:tunner/mcp/facade/tunner_headless_facade.dart';
 import 'package:tunner/mcp/protocol/mcp_dispatcher.dart';
 import 'package:tunner/mcp/protocol/mcp_error_codes.dart';
@@ -23,7 +23,7 @@ Uint8List _buildPcm16MonoWav({
   final float32 = Float32List.fromList(
     samples.map((e) => e.toDouble()).toList(growable: false),
   );
-  return DjMixWavEncoder.encode(
+  return CanonicalWavCodec.encodeInterleaved(
     samples: float32,
     sampleRate: sampleRate,
     numChannels: 1,

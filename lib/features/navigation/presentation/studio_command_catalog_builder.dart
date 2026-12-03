@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
 
-import '../../media_vault/domain/wav_pcm_codec.dart';
+import '../../../core/audio/domain/canonical_wav_codec.dart';
 import '../../chord_analyzer/presentation/chord_analyzer_modal.dart';
 import '../../ear_training/presentation/blind_ear_trainer_modal.dart';
 import '../../guided_lessons/presentation/task_quick_jump_modal.dart';
@@ -232,7 +232,7 @@ class StudioCommandCatalogBuilder {
             initialRootFrequency: viewModel.frequency,
             initialRootNoteName: viewModel.noteName,
             onPlayDroneSamples: (samples, sampleRate) {
-              final wavBytes = const WavPcmCodec().encodeMono16Bit(
+              final wavBytes = const CanonicalWavCodec().encodeMono16Bit(
                 Float64List.fromList(samples),
                 sampleRate: sampleRate,
               );
