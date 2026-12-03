@@ -286,6 +286,7 @@ class UnifiedTranscriptionPipeline {
     double a4Ref = 440.0,
     TranscriptionSourceMode? mode,
     double? confidenceThreshold,
+    int? maxAnalysisFrames,
   }) {
     final effectiveMode = mode ?? TranscriptionSourceMode.instrument;
     if (wavBytes.isEmpty) {
@@ -307,6 +308,7 @@ class UnifiedTranscriptionPipeline {
       a4Ref: a4Ref,
       mode: mode,
       confidenceThreshold: confidenceThreshold,
+      maxAnalysisFrames: maxAnalysisFrames,
     );
   }
 
@@ -320,6 +322,7 @@ class UnifiedTranscriptionPipeline {
     double a4Ref = 440.0,
     TranscriptionSourceMode? mode,
     double? confidenceThreshold,
+    int? maxAnalysisFrames,
   }) {
     final effectiveMode = mode ?? TranscriptionSourceMode.instrument;
     final profile = TranscriptionSourceProfile.of(effectiveMode);
@@ -350,8 +353,17 @@ class UnifiedTranscriptionPipeline {
     final rawTotalFrames = availableSpan <= 0
         ? 1
         : (availableSpan ~/ hopSize) + 1;
-    final int effectiveHop = hopSize;
-    final int totalFrames = rawTotalFrames;
+    final int? capFrames = (maxAnalysisFrames != null && maxAnalysisFrames > 0)
+        ? maxAnalysisFrames
+        : null;
+    final int effectiveHop = (capFrames != null && rawTotalFrames > capFrames)
+        ? math.max(hopSize, availableSpan ~/ capFrames)
+        : hopSize;
+    final int totalFrames = availableSpan <= 0
+        ? 1
+        : (capFrames != null && rawTotalFrames > capFrames
+              ? math.min(capFrames, (availableSpan ~/ effectiveHop) + 1)
+              : rawTotalFrames);
 
     // 1. Detección de onsets por Spectral Flux + caída de energía en resolución completa
     final effectiveOnsetDetector = OnsetDetector(
@@ -455,27 +467,23 @@ class UnifiedTranscriptionPipeline {
 
       final Float64List mpmWindow;
       if (decimatedWindow != null) {
-        final filteredWindow = Float64List(window.length);
-        for (int i = 0; i < window.length; i++) {
-          double sum = 0.0;
-          double wSum = 0.0;
-          for (int tap = -2; tap <= 2; tap++) {
-            final idx = i + tap;
-            if (idx >= 0 && idx < window.length) {
-              final w = tap == 0 ? 0.4 : (tap.abs() == 1 ? 0.25 : 0.05);
-              sum += window[idx] * w;
-              wSum += w;
-            }
-          }
-          filteredWindow[i] = wSum > 0 ? sum / wSum : window[i];
-        }
-
         final double invDec = 1.0 / decimation;
         for (int i = 0; i < decimatedWindowSize; i++) {
           final int base = i * decimation;
           double acc = 0.0;
           for (int k = 0; k < decimation; k++) {
-            acc += filteredWindow[base + k];
+            final int pos = base + k;
+            double sum = 0.0;
+            double wSum = 0.0;
+            for (int tap = -2; tap <= 2; tap++) {
+              final idx = pos + tap;
+              if (idx >= 0 && idx < window.length) {
+                final w = tap == 0 ? 0.4 : (tap.abs() == 1 ? 0.25 : 0.05);
+                sum += window[idx] * w;
+                wSum += w;
+              }
+            }
+            acc += wSum > 0 ? sum / wSum : window[pos];
           }
           decimatedWindow[i] = acc * invDec;
         }
