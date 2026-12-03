@@ -47,7 +47,10 @@ import '../features/media_vault/data/universal_media_io_service.dart';
 import '../features/media_vault/presentation/media_vault_viewmodel.dart';
 import '../features/modular_rack/presentation/modular_rack_viewmodel.dart';
 import '../features/project_format/data/local_project_storage_repository.dart';
+import '../features/sheet_music/domain/score_session.dart';
 import '../features/vocal_autotune/data/local_vocal_take_file_gateway.dart';
+import 'package:tunner_mcp/tunner_mcp.dart';
+import 'tunner_ipc_gui_sync.dart';
 import 'studio_workspace_seed_provider.dart';
 
 /// Composition Root único de Tunner Studio.
@@ -71,6 +74,10 @@ class StudioCompositionRoot {
   final bool useNativeAudioEngine;
   final NativeAudioEngineFfi? nativeAudioEngine;
   final NativeSequencerFfi? nativeSequencer;
+  final ScoreSession scoreSession = ScoreSession();
+  TunnerIpcBridge? _ipcBridge;
+  TunnerIpcGuiSync? _ipcGuiSync;
+  String? _ipcAuthToken;
   final bool _ownsThemeCatalogService;
   final bool _disablePlatformPlugins;
   bool _isDisposed = false;
@@ -320,6 +327,14 @@ class StudioCompositionRoot {
         logger: StudioDebugLogger.instance,
       ),
       onStudioThemeIdChanged: _syncStudioTheme,
+      scoreSession: scoreSession,
+      onScoreSessionUpdated: (score, {scoreId, composer}) {
+        _ipcGuiSync?.emitGuiScoreUpdated(
+          score,
+          scoreId: scoreId,
+          composer: composer,
+        );
+      },
       logger: StudioDebugLogger.instance,
     );
   }
@@ -361,10 +376,66 @@ class StudioCompositionRoot {
   }
 
   INativeDspBridge get dspBridge => nativeDspBridge;
+  int? get ipcPort => _ipcBridge?.boundPort;
+  String? get ipcAuthToken => _ipcAuthToken;
+  TunnerIpcBridge? get ipcBridge => _ipcBridge;
+  TunnerIpcGuiSync? get ipcGuiSync => _ipcGuiSync;
+
+  /// Starts the authenticated loopback IPC server for live MCP <-> GUI
+  /// [ScoreSession] and playback synchronization.
+  Future<int> startIpcServer({
+    int port = 0,
+    String? authToken,
+    required TunerViewModel tunerViewModel,
+  }) async {
+    final existingPort = _ipcBridge?.boundPort;
+    if (existingPort != null) {
+      return existingPort;
+    }
+
+    final resolvedToken = (authToken != null && authToken.trim().isNotEmpty)
+        ? authToken.trim()
+        : TunnerIpcBridge.generateAuthToken();
+    _ipcAuthToken = resolvedToken;
+
+    final bridge = TunnerIpcBridge(
+      logger: StudioDebugLogger.instance,
+      authToken: resolvedToken,
+    );
+    final boundPort = await bridge.startServer(
+      port: port,
+      authToken: resolvedToken,
+    );
+    _ipcBridge = bridge;
+
+    final sync = TunnerIpcGuiSync(
+      bridge: bridge,
+      scoreSession: scoreSession,
+      playbackCoordinator: tunerViewModel.scorePlaybackCoordinator,
+      onRemoteScoreUpdated: tunerViewModel.applyRemoteScore,
+      onRemotePlaybackStart:
+          (score, {startMeasure = 0, startSubTick = 0, bpm}) {
+            tunerViewModel.startSyncedScorePlayback(
+              score: score,
+              startMeasure: startMeasure,
+              startSubTick: startSubTick,
+              bpm: bpm,
+            );
+          },
+      onRemotePlaybackStop: ({pause = false}) {
+        tunerViewModel.stopSyncedScorePlayback(pause: pause);
+      },
+    );
+    _ipcGuiSync = sync;
+    tunerViewModel.onScoreSessionUpdated = sync.emitGuiScoreUpdated;
+    return boundPort;
+  }
 
   void dispose() {
     if (_isDisposed) return;
     _isDisposed = true;
+    unawaited(_ipcGuiSync?.dispose());
+    unawaited(_ipcBridge?.close());
     masterClockService.dispose();
     audioMatrixService.dispose();
     audioSynthesizerService.dispose();

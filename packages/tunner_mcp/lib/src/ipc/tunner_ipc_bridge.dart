@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:meta/meta.dart';
@@ -68,26 +69,37 @@ class TunnerIpcEvent {
 }
 
 /// Pure Dart local loopback IPC bridge (`127.0.0.1`) using newline-delimited
-/// JSON frames over `dart:io` TCP sockets.
+/// JSON frames over `dart:io` TCP sockets with optional shared-token handshake.
 ///
-/// Supports two operational roles:
-/// - **Server mode** (`startServer`): used by Tunner Desktop GUI or integration
-///   tests to receive live synchronization events via [events].
+/// Supports bidirectional communication across two operational roles:
+/// - **Server mode** (`startServer`, `broadcastEvent`): used by Tunner Desktop
+///   GUI or integration tests to receive and broadcast live synchronization
+///   events via [events] and [broadcastEvent].
 /// - **Client mode** (`connect`, `emitEvent`): used by the headless MCP server
-///   to notify a running GUI instance. If no GUI is listening on the target
-///   port, connection and emission degrade silently (logging a warning to
-///   [logger] -> `stderr`) while keeping the MCP server 100% operational.
+///   to notify a running GUI instance and receive GUI edits via [events]. If no
+///   GUI is listening on the target port, connection and emission degrade
+///   silently (logging a warning to [logger] -> `stderr`) while keeping the MCP
+///   server 100% operational.
 class TunnerIpcBridge {
   static const String _logTag = 'TunnerIpcBridge';
+  static const String authEventName = 'ipc.auth';
+  static const String authAckEventName = 'ipc.auth.ack';
+  static const String authErrorEventName = 'ipc.auth.error';
   static const Duration defaultConnectTimeout = Duration(milliseconds: 500);
+  static const Duration defaultAuthTimeout = Duration(seconds: 2);
   static const int defaultMaxFrameBytes = 1024 * 1024;
 
   final IStudioLogger logger;
   final int maxFrameBytes;
+  final String? authToken;
+  final Duration authTimeout;
 
   ServerSocket? _serverSocket;
   StreamSubscription<Socket>? _serverSub;
+  String? _activeServerAuthToken;
   final Set<Socket> _acceptedClients = <Socket>{};
+  final Set<Socket> _authenticatedClients = <Socket>{};
+  final Map<Socket, Timer> _pendingAuthTimers = <Socket, Timer>{};
   final List<StreamSubscription<List<int>>> _clientLineSubs =
       <StreamSubscription<List<int>>>[];
   final StreamController<TunnerIpcEvent> _eventsController =
@@ -95,15 +107,40 @@ class TunnerIpcBridge {
 
   Socket? _clientSocket;
   StreamSubscription<List<int>>? _clientDrainSub;
+  Completer<bool>? _clientAuthCompleter;
   int? _connectedPort;
   bool _isClosed = false;
 
   TunnerIpcBridge({
     this.logger = StudioStderrLogger.instance,
     this.maxFrameBytes = defaultMaxFrameBytes,
+    this.authToken,
+    this.authTimeout = defaultAuthTimeout,
   });
 
-  /// Broadcast stream of incoming [TunnerIpcEvent]s received in server mode.
+  /// Generates a cryptographically secure 256-bit hex token for loopback IPC
+  /// session authentication.
+  static String generateAuthToken({int byteLength = 32}) {
+    final rng = Random.secure();
+    final buffer = StringBuffer();
+    for (int i = 0; i < byteLength; i++) {
+      buffer.write(rng.nextInt(256).toRadixString(16).padLeft(2, '0'));
+    }
+    return buffer.toString();
+  }
+
+  static bool _constantTimeEquals(String a, String b) {
+    final aUnits = utf8.encode(a);
+    final bUnits = utf8.encode(b);
+    var diff = aUnits.length ^ bUnits.length;
+    final len = aUnits.length < bUnits.length ? aUnits.length : bUnits.length;
+    for (int i = 0; i < len; i++) {
+      diff |= aUnits[i] ^ bUnits[i];
+    }
+    return diff == 0;
+  }
+
+  /// Broadcast stream of incoming [TunnerIpcEvent]s received in server or client mode.
   Stream<TunnerIpcEvent> get events => _eventsController.stream;
 
   /// Bound local TCP port when running in server mode, or `null` if not listening.
@@ -112,26 +149,36 @@ class TunnerIpcBridge {
   /// Whether the local loopback server socket is currently active.
   bool get isServerRunning => _serverSocket != null;
 
-  /// Whether the client socket is currently connected to a loopback peer.
+  /// Whether the client socket is currently connected (and authenticated if required).
   bool get isConnected => _clientSocket != null;
 
   /// Target port currently connected in client mode, if any.
   int? get connectedPort => _connectedPort;
+
+  /// Number of currently authenticated connected server clients.
+  int get authenticatedClientCount => _authenticatedClients.length;
 
   /// Whether [close] has been invoked on this bridge.
   bool get isClosed => _isClosed;
 
   /// Starts a local loopback IPC server on `127.0.0.1:[port]`.
   ///
-  /// Pass `port: 0` to request an ephemeral OS-assigned port. Returns the
-  /// actual bound port.
-  Future<int> startServer({int port = 0}) async {
+  /// When [authToken] (or the constructor `authToken`) is non-empty, every
+  /// incoming client must complete an `ipc.auth` handshake before any event is
+  /// accepted or broadcast. Pass `port: 0` to request an ephemeral OS-assigned
+  /// port. Returns the actual bound port.
+  Future<int> startServer({int port = 0, String? authToken}) async {
     if (_isClosed) {
       throw StateError('Cannot start IPC server on a closed TunnerIpcBridge.');
     }
     if (_serverSocket != null) {
       return _serverSocket!.port;
     }
+
+    final resolvedToken = (authToken ?? this.authToken)?.trim();
+    _activeServerAuthToken = (resolvedToken != null && resolvedToken.isNotEmpty)
+        ? resolvedToken
+        : null;
 
     final server = await ServerSocket.bind(InternetAddress.loopbackIPv4, port);
     _serverSocket = server;
@@ -158,11 +205,53 @@ class TunnerIpcBridge {
     }
     _acceptedClients.add(socket);
 
+    final requiresAuth = _activeServerAuthToken != null;
+    if (!requiresAuth) {
+      _authenticatedClients.add(socket);
+    } else {
+      _pendingAuthTimers[socket] = Timer(authTimeout, () {
+        if (_isClosed || _authenticatedClients.contains(socket)) return;
+        logger.warning(
+          _logTag,
+          'Closing unauthenticated IPC client after ${authTimeout.inMilliseconds}ms handshake timeout.',
+        );
+        _rejectAndCloseServerClient(socket, sendError: false);
+      });
+    }
+
+    late final StreamSubscription<List<int>> subscription;
+    subscription = _attachLineReader(
+      socket: socket,
+      onLine: (line) => _handleServerJsonLine(socket, line),
+      onError: (Object error, StackTrace stackTrace) {
+        logger.warning(
+          _logTag,
+          'Error reading IPC frame from client socket',
+          error: error,
+          stackTrace: stackTrace,
+        );
+      },
+      onDone: () {
+        _pendingAuthTimers.remove(socket)?.cancel();
+        _authenticatedClients.remove(socket);
+        _acceptedClients.remove(socket);
+        _clientLineSubs.remove(subscription);
+      },
+    );
+    _clientLineSubs.add(subscription);
+  }
+
+  StreamSubscription<List<int>> _attachLineReader({
+    required Socket socket,
+    required void Function(String line) onLine,
+    required void Function(Object error, StackTrace stackTrace) onError,
+    required void Function() onDone,
+    bool cancelOnError = false,
+  }) {
     final buffer = BytesBuilder(copy: false);
     bool oversized = false;
 
-    late final StreamSubscription<List<int>> subscription;
-    subscription = socket.listen(
+    return socket.listen(
       (chunk) {
         for (int i = 0; i < chunk.length; i++) {
           final byte = chunk[i];
@@ -179,7 +268,7 @@ class TunnerIpcBridge {
               try {
                 final trimmed = utf8.decode(raw).trim();
                 if (trimmed.isNotEmpty) {
-                  _decodeAndEmit(trimmed);
+                  onLine(trimmed);
                 }
               } catch (e, st) {
                 logger.warning(
@@ -200,33 +289,20 @@ class TunnerIpcBridge {
           }
         }
       },
-      onError: (Object error, StackTrace stackTrace) {
-        logger.warning(
-          _logTag,
-          'Error reading IPC frame from client socket',
-          error: error,
-          stackTrace: stackTrace,
-        );
-      },
-      onDone: () {
-        _acceptedClients.remove(socket);
-        _clientLineSubs.remove(subscription);
-      },
-      cancelOnError: false,
+      onError: onError,
+      onDone: onDone,
+      cancelOnError: cancelOnError,
     );
-    _clientLineSubs.add(subscription);
   }
 
-  void _decodeAndEmit(String jsonLine) {
-    if (_isClosed || _eventsController.isClosed) return;
+  TunnerIpcEvent? _decodeEvent(String jsonLine) {
     try {
       final decoded = jsonDecode(jsonLine);
       if (decoded is! Map<String, dynamic>) {
         logger.warning(_logTag, 'Ignoring non-object IPC payload frame.');
-        return;
+        return null;
       }
-      final event = TunnerIpcEvent.fromJson(decoded);
-      _eventsController.add(event);
+      return TunnerIpcEvent.fromJson(decoded);
     } catch (e, st) {
       logger.warning(
         _logTag,
@@ -234,16 +310,87 @@ class TunnerIpcBridge {
         error: e,
         stackTrace: st,
       );
+      return null;
     }
+  }
+
+  void _handleServerJsonLine(Socket socket, String jsonLine) {
+    if (_isClosed || _eventsController.isClosed) return;
+    final event = _decodeEvent(jsonLine);
+    if (event == null) return;
+
+    final expectedToken = _activeServerAuthToken;
+    if (expectedToken != null && !_authenticatedClients.contains(socket)) {
+      if (event.event != authEventName) {
+        logger.warning(
+          _logTag,
+          'Rejected unauthenticated IPC event "${event.event}"; closing client.',
+        );
+        _rejectAndCloseServerClient(socket, sendError: true);
+        return;
+      }
+      final presented = event.payload['token'];
+      if (presented is! String ||
+          !_constantTimeEquals(presented, expectedToken)) {
+        logger.warning(
+          _logTag,
+          'Rejected IPC client with invalid authentication token.',
+        );
+        _rejectAndCloseServerClient(socket, sendError: true);
+        return;
+      }
+
+      _pendingAuthTimers.remove(socket)?.cancel();
+      _authenticatedClients.add(socket);
+      _writeEnvelope(
+        socket,
+        TunnerIpcEvent.now(
+          event: authAckEventName,
+          payload: const {'ok': true},
+        ),
+      );
+      return;
+    }
+
+    if (event.event == authEventName) {
+      return;
+    }
+
+    _eventsController.add(event);
+  }
+
+  void _rejectAndCloseServerClient(Socket socket, {required bool sendError}) {
+    _pendingAuthTimers.remove(socket)?.cancel();
+    _authenticatedClients.remove(socket);
+    _acceptedClients.remove(socket);
+    if (sendError) {
+      try {
+        _writeEnvelope(
+          socket,
+          TunnerIpcEvent.now(
+            event: authErrorEventName,
+            payload: const {'ok': false, 'reason': 'unauthorized'},
+          ),
+        );
+      } catch (_) {}
+    }
+    socket.destroy();
+  }
+
+  void _writeEnvelope(Socket socket, TunnerIpcEvent envelope) {
+    final encoded = '${jsonEncode(envelope.toJson())}\n';
+    socket.add(utf8.encode(encoded));
   }
 
   /// Attempts to connect to a local Tunner GUI IPC server on `127.0.0.1:[port]`.
   ///
-  /// Returns `true` if connected. If no server is listening or the connection
-  /// fails/times out, logs a warning to [logger] (`stderr`) and returns `false`
-  /// without throwing so the MCP server can continue operating headlessly.
+  /// When [authToken] (or the constructor `authToken`) is non-empty, performs
+  /// the `ipc.auth` handshake before completing. Returns `true` if connected
+  /// (and authenticated). If no server is listening or authentication fails,
+  /// logs a warning to [logger] (`stderr`) and returns `false` without throwing.
   Future<bool> connect({
     required int port,
+    String? authToken,
     Duration timeout = defaultConnectTimeout,
   }) async {
     if (_isClosed) {
@@ -273,9 +420,15 @@ class TunnerIpcBridge {
       _clientSocket = socket;
       _connectedPort = port;
 
-      // Drain incoming bytes and detect remote disconnect cleanly.
-      _clientDrainSub = socket.listen(
-        (_) {},
+      final resolvedToken = (authToken ?? this.authToken)?.trim();
+      final requiresHandshake =
+          resolvedToken != null && resolvedToken.isNotEmpty;
+      final authCompleter = requiresHandshake ? Completer<bool>() : null;
+      _clientAuthCompleter = authCompleter;
+
+      _clientDrainSub = _attachLineReader(
+        socket: socket,
+        onLine: _handleClientJsonLine,
         onError: (Object error, StackTrace stackTrace) {
           logger.warning(
             _logTag,
@@ -283,13 +436,39 @@ class TunnerIpcBridge {
             error: error,
             stackTrace: stackTrace,
           );
+          _completeClientAuth(false);
           _detachDeadClientSocket();
         },
         onDone: () {
+          _completeClientAuth(false);
           _detachDeadClientSocket();
         },
         cancelOnError: true,
       );
+
+      if (requiresHandshake && authCompleter != null) {
+        _writeEnvelope(
+          socket,
+          TunnerIpcEvent.now(
+            event: authEventName,
+            payload: {'token': resolvedToken},
+          ),
+        );
+        final authed = await authCompleter.future.timeout(
+          timeout,
+          onTimeout: () => false,
+        );
+        _clientAuthCompleter = null;
+        if (!authed) {
+          logger.warning(
+            _logTag,
+            'IPC authentication handshake failed on 127.0.0.1:$port.',
+          );
+          await disconnectClient();
+          return false;
+        }
+      }
+
       return true;
     } catch (e) {
       logger.warning(
@@ -297,13 +476,40 @@ class TunnerIpcBridge {
         'No Tunner GUI IPC listener reachable on 127.0.0.1:$port; '
         'continuing in headless mode ($e).',
       );
+      _clientAuthCompleter = null;
       _clientSocket = null;
       _connectedPort = null;
       return false;
     }
   }
 
-  /// Emits a newline-delimited JSON event to the connected IPC peer.
+  void _handleClientJsonLine(String jsonLine) {
+    if (_isClosed) return;
+    final event = _decodeEvent(jsonLine);
+    if (event == null) return;
+
+    if (event.event == authAckEventName) {
+      _completeClientAuth(event.payload['ok'] == true);
+      return;
+    }
+    if (event.event == authErrorEventName) {
+      _completeClientAuth(false);
+      return;
+    }
+
+    if (!_eventsController.isClosed) {
+      _eventsController.add(event);
+    }
+  }
+
+  void _completeClientAuth(bool ok) {
+    final completer = _clientAuthCompleter;
+    if (completer != null && !completer.isCompleted) {
+      completer.complete(ok);
+    }
+  }
+
+  /// Emits a newline-delimited JSON event to the connected IPC server peer.
   ///
   /// Designed to match `McpIpcEventCallback`. When disconnected or if the peer
   /// closes unexpectedly, degrades silently without throwing.
@@ -312,9 +518,10 @@ class TunnerIpcBridge {
     if (_isClosed || socket == null) return;
 
     try {
-      final envelope = TunnerIpcEvent.now(event: event, payload: payload);
-      final encoded = '${jsonEncode(envelope.toJson())}\n';
-      socket.add(utf8.encode(encoded));
+      _writeEnvelope(
+        socket,
+        TunnerIpcEvent.now(event: event, payload: payload),
+      );
     } catch (e, st) {
       logger.warning(
         _logTag,
@@ -323,6 +530,26 @@ class TunnerIpcBridge {
         stackTrace: st,
       );
       _detachDeadClientSocket();
+    }
+  }
+
+  /// Broadcasts a newline-delimited JSON event from the server to all
+  /// authenticated connected clients.
+  void broadcastEvent(String event, Map<String, dynamic> payload) {
+    if (_isClosed || _authenticatedClients.isEmpty) return;
+    final envelope = TunnerIpcEvent.now(event: event, payload: payload);
+    final dead = <Socket>[];
+    for (final client in List<Socket>.from(_authenticatedClients)) {
+      try {
+        _writeEnvelope(client, envelope);
+      } catch (_) {
+        dead.add(client);
+      }
+    }
+    for (final client in dead) {
+      _authenticatedClients.remove(client);
+      _acceptedClients.remove(client);
+      client.destroy();
     }
   }
 
@@ -343,6 +570,9 @@ class TunnerIpcBridge {
 
   /// Disconnects only the client socket while preserving any active server.
   Future<void> disconnectClient() async {
+    _completeClientAuth(false);
+    _clientAuthCompleter = null;
+
     final sub = _clientDrainSub;
     _clientDrainSub = null;
     await sub?.cancel();
@@ -380,6 +610,12 @@ class TunnerIpcBridge {
   Future<void> close() async {
     if (_isClosed) return;
     _isClosed = true;
+
+    for (final timer in _pendingAuthTimers.values) {
+      timer.cancel();
+    }
+    _pendingAuthTimers.clear();
+    _authenticatedClients.clear();
 
     await _clientDrainSub?.cancel();
     _clientDrainSub = null;

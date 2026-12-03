@@ -7,11 +7,13 @@ import 'package:tunner_mcp/tunner_mcp.dart';
 class _CliConfig {
   final String workspacePath;
   final int? ipcPort;
+  final String? ipcToken;
   final bool headlessOnly;
 
   const _CliConfig({
     required this.workspacePath,
     required this.ipcPort,
+    required this.ipcToken,
     required this.headlessOnly,
   });
 
@@ -20,6 +22,7 @@ class _CliConfig {
     final parser = ArgParser(allowTrailingOptions: true)
       ..addOption('workspace')
       ..addOption('ipc-port')
+      ..addOption('ipc-token')
       ..addFlag('headless-only', negatable: false, defaultsTo: false);
 
     final ArgResults parsed;
@@ -43,9 +46,18 @@ class _CliConfig {
       }
     }
 
+    final rawToken =
+        ((parsed['ipc-token'] as String?) ??
+                Platform.environment['TUNNER_IPC_TOKEN'])
+            ?.trim();
+    final ipcToken = (rawToken != null && rawToken.isNotEmpty)
+        ? rawToken
+        : null;
+
     return _CliConfig(
       workspacePath: workspacePath,
       ipcPort: headlessOnly ? null : ipcPort,
+      ipcToken: headlessOnly ? null : ipcToken,
       headlessOnly: headlessOnly,
     );
   }
@@ -72,12 +84,19 @@ Future<void> main(List<String> args) async {
 
       TunnerIpcBridge? ipcBridge;
       if (!config.headlessOnly && config.ipcPort != null) {
-        final bridge = TunnerIpcBridge(logger: logger);
-        final connected = await bridge.connect(port: config.ipcPort!);
+        final bridge = TunnerIpcBridge(
+          logger: logger,
+          authToken: config.ipcToken,
+        );
+        final connected = await bridge.connect(
+          port: config.ipcPort!,
+          authToken: config.ipcToken,
+        );
         if (connected) {
           ipcBridge = bridge;
           stderr.writeln(
-            '[INFO][TunnerMcpServer] Connected live IPC bridge on 127.0.0.1:${config.ipcPort}',
+            '[INFO][TunnerMcpServer] Connected live IPC bridge on 127.0.0.1:${config.ipcPort} '
+            '(auth=${config.ipcToken != null ? 'enabled' : 'disabled'})',
           );
         } else {
           await bridge.close();
