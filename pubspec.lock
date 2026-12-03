@@ -676,6 +676,20 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "0.7.10"
+  tunner_core:
+    dependency: "direct main"
+    description:
+      path: "packages/tunner_core"
+      relative: true
+    source: path
+    version: "1.0.0"
+  tunner_mcp:
+    dependency: "direct main"
+    description:
+      path: "packages/tunner_mcp"
+      relative: true
+    source: path
+    version: "1.0.0"
   typed_data:
     dependency: transitive
     description:

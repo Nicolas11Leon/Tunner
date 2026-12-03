@@ -16,7 +16,7 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 OUTPUT_DIR="${1:-$ROOT_DIR/build/mcp_cli}"
-BUILD_INFO_FILE="$ROOT_DIR/lib/mcp/protocol/mcp_build_info.dart"
+BUILD_INFO_FILE="$ROOT_DIR/packages/tunner_mcp/lib/src/protocol/mcp_build_info.dart"
 
 if [[ -n "${DART_BIN:-}" ]]; then
   DART_CMD="$DART_BIN"

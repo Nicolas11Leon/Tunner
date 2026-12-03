@@ -44,6 +44,10 @@ dependencies:
   hooks: ^2.0.2
   code_assets: ^1.2.1
   native_toolchain_c: ^0.19.2
+  tunner_core:
+    path: packages/tunner_core
+  tunner_mcp:
+    path: packages/tunner_mcp
 
 dev_dependencies:
   flutter_test:

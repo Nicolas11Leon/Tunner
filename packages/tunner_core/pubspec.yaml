@@ -1,0 +1,12 @@
+name: tunner_core
+description: Pure Dart core musical domain primitives for Tunner.
+version: 1.0.0
+publish_to: none
+environment:
+  sdk: '>=3.11.0 <4.0.0'
+
+dependencies:
+  meta: ^1.11.0
+
+dev_dependencies:
+  test: ^1.24.0

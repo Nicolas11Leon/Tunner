@@ -22,7 +22,7 @@ $RootDir = (Resolve-Path (Join-Path $ScriptDir "..")).Path
 if ([string]::IsNullOrWhiteSpace($OutputDir)) {
   $OutputDir = Join-Path $RootDir "build\mcp_cli"
 }
-$BuildInfoFile = Join-Path $RootDir "lib\mcp\protocol\mcp_build_info.dart"
+$BuildInfoFile = Join-Path $RootDir "packages\tunner_mcp\lib\src\protocol\mcp_build_info.dart"
 
 $DartCmd = $env:DART_BIN
 if ([string]::IsNullOrWhiteSpace($DartCmd)) {
