@@ -29,13 +29,7 @@ const Map<String, String> _musicXmlKnownDefects = {
   'P09':
       'Known defect TH-04 (A2-US-5.1): MusicXmlScoreParser destruye dobles alteraciones al mapear step/alter via escala cromatica',
   'P10':
-      'Known defect TH-04 (A2-US-5.1): MusicXmlScoreParser destruye ortografia de bemoles y CanonicalMusicXmlExporter omite estado de becuadros (TH-11, A2-US-5.2)',
-  'P11':
-      'Known defect TH-05 (A2-US-5.2): CanonicalMusicXmlExporter solo emite <tie type="start"/> y omite <tie type="stop"/>',
-  'P12':
-      'Known defect TH-05 (A2-US-5.2): CanonicalMusicXmlExporter solo emite <tie type="start"/> y omite <tie type="stop"/>',
-  'P13':
-      'Known defect TH-05 (A2-US-5.2): CanonicalMusicXmlExporter solo emite <tie type="start"/> y omite <tie type="stop"/>',
+      'Known defect TH-04 (A2-US-5.1): MusicXmlScoreParser destruye ortografia de bemoles al mapear step/alter via escala cromatica',
   'P18':
       'Known defect TH-07 (A2-US-5.1): MusicXmlScoreParser redondea duraciones a rejilla de semicorcheas (TH-02) sin <time-modification> en tresillos',
   'P19':
@@ -51,27 +45,9 @@ const Map<String, String> _musicXmlKnownDefects = {
   'P27':
       'Known defect TH-14 (A2-US-5.1): MusicXmlScoreParser solo conserva un BPM global y pierde cambios de tempo intra-partitura',
   'P28':
-      'Known defect TH-09 (A2-US-5.2): MusicXmlScoreParser y CanonicalMusicXmlExporter descartan <dynamics> expresivas',
+      'Known defect TH-09 (A2-US-5.1): MusicXmlScoreParser descarta <dynamics> expresivas',
   'P29':
-      'Known defect TH-12 (A2-US-5.2): MusicXmlScoreParser ignora <unpitched> y CanonicalMusicXmlExporter fija clave de Sol sin soporte de percusion',
-};
-
-const String _musicXmlXsdDefectWithDirectionOnly =
-    'Known defect TH-09 (A2-US-5.2): CanonicalMusicXmlExporter emite <direction> sin <direction-type>';
-
-const String _musicXmlXsdDefectWithAccidentalOrder =
-    'Known defect TH-09 (A2-US-5.2): CanonicalMusicXmlExporter emite <direction> sin <direction-type> y <accidental> antes de <duration>';
-
-const Set<String> _piecesExportingAccidentalBeforeDuration = {
-  'P01',
-  'P02',
-  'P03',
-  'P04',
-  'P05',
-  'P06',
-  'P07',
-  'P08',
-  'P10',
+      'Known defect TH-12 (A2-US-5.1): MusicXmlScoreParser ignora <unpitched> y clave de percusion',
 };
 
 const Map<String, String> _midiKnownDefects = {
@@ -227,10 +203,6 @@ void main() {
 
   group('Corpus MusicXML Exportado vs XSD 4.0 Offline (30 piezas)', () {
     for (final piece in NotationCorpusCatalog.pieces) {
-      final skipReason =
-          _piecesExportingAccidentalBeforeDuration.contains(piece.id)
-          ? _musicXmlXsdDefectWithAccidentalOrder
-          : _musicXmlXsdDefectWithDirectionOnly;
       test('${piece.id} ${piece.title} [XSD 4.0]', () async {
         final inputBytes = Uint8List.fromList(utf8.encode(piece.musicXmlInput));
         final parsed = await xmlParser.parseScoreData(
@@ -245,7 +217,7 @@ void main() {
           reason:
               '${piece.id} exported MusicXML failed XSD:\n${xsdResult.formatSummary()}',
         );
-      }, skip: skipReason);
+      });
     }
   });
 

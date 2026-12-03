@@ -307,7 +307,7 @@
   <xs:complexType name="formatted-text">
     <xs:simpleContent>
       <xs:extension base="xs:string">
-        <xs:attribute name="xml:lang" type="xs:token" use="optional"/>
+        <xs:attribute name="lang" type="xs:token" use="optional"/>
       </xs:extension>
     </xs:simpleContent>
   </xs:complexType>
@@ -809,6 +809,116 @@
     <xs:attribute name="print-object" type="yes-no" use="optional"/>
   </xs:complexType>
 
+  <!-- Harmony (MusicXML 4.0 Chord Symbols) -->
+  <xs:simpleType name="kind-value">
+    <xs:restriction base="xs:token">
+      <xs:enumeration value="major"/>
+      <xs:enumeration value="minor"/>
+      <xs:enumeration value="augmented"/>
+      <xs:enumeration value="diminished"/>
+      <xs:enumeration value="dominant"/>
+      <xs:enumeration value="major-seventh"/>
+      <xs:enumeration value="minor-seventh"/>
+      <xs:enumeration value="diminished-seventh"/>
+      <xs:enumeration value="augmented-seventh"/>
+      <xs:enumeration value="half-diminished"/>
+      <xs:enumeration value="major-minor"/>
+      <xs:enumeration value="major-sixth"/>
+      <xs:enumeration value="minor-sixth"/>
+      <xs:enumeration value="dominant-ninth"/>
+      <xs:enumeration value="major-ninth"/>
+      <xs:enumeration value="minor-ninth"/>
+      <xs:enumeration value="dominant-11th"/>
+      <xs:enumeration value="major-11th"/>
+      <xs:enumeration value="minor-11th"/>
+      <xs:enumeration value="dominant-13th"/>
+      <xs:enumeration value="major-13th"/>
+      <xs:enumeration value="minor-13th"/>
+      <xs:enumeration value="suspended-second"/>
+      <xs:enumeration value="suspended-fourth"/>
+      <xs:enumeration value="Neapolitan"/>
+      <xs:enumeration value="Italian"/>
+      <xs:enumeration value="French"/>
+      <xs:enumeration value="German"/>
+      <xs:enumeration value="pedal"/>
+      <xs:enumeration value="power"/>
+      <xs:enumeration value="Tristan"/>
+      <xs:enumeration value="other"/>
+      <xs:enumeration value="none"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <xs:simpleType name="degree-type-value">
+    <xs:restriction base="xs:token">
+      <xs:enumeration value="add"/>
+      <xs:enumeration value="alter"/>
+      <xs:enumeration value="subtract"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <xs:simpleType name="harmony-type">
+    <xs:restriction base="xs:token">
+      <xs:enumeration value="explicit"/>
+      <xs:enumeration value="implied"/>
+      <xs:enumeration value="alternate"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <xs:complexType name="root">
+    <xs:sequence>
+      <xs:element name="root-step" type="step"/>
+      <xs:element name="root-alter" type="xs:decimal" minOccurs="0"/>
+    </xs:sequence>
+  </xs:complexType>
+
+  <xs:complexType name="kind">
+    <xs:simpleContent>
+      <xs:extension base="kind-value">
+        <xs:attribute name="use-symbols" type="yes-no" use="optional"/>
+        <xs:attribute name="text" type="xs:token" use="optional"/>
+        <xs:attribute name="stack-degrees" type="yes-no" use="optional"/>
+        <xs:attribute name="parentheses-degrees" type="yes-no" use="optional"/>
+        <xs:attribute name="bracket-degrees" type="yes-no" use="optional"/>
+      </xs:extension>
+    </xs:simpleContent>
+  </xs:complexType>
+
+  <xs:complexType name="bass">
+    <xs:sequence>
+      <xs:element name="bass-separator" type="xs:string" minOccurs="0"/>
+      <xs:element name="bass-step" type="step"/>
+      <xs:element name="bass-alter" type="xs:decimal" minOccurs="0"/>
+    </xs:sequence>
+  </xs:complexType>
+
+  <xs:complexType name="degree">
+    <xs:sequence>
+      <xs:element name="degree-value" type="xs:positiveInteger"/>
+      <xs:element name="degree-alter" type="xs:decimal"/>
+      <xs:element name="degree-type" type="degree-type-value"/>
+    </xs:sequence>
+    <xs:attribute name="print-object" type="yes-no" use="optional"/>
+  </xs:complexType>
+
+  <xs:complexType name="harmony">
+    <xs:sequence>
+      <xs:sequence maxOccurs="unbounded">
+        <xs:element name="root" type="root"/>
+        <xs:element name="kind" type="kind"/>
+        <xs:element name="inversion" type="xs:nonNegativeInteger" minOccurs="0"/>
+        <xs:element name="bass" type="bass" minOccurs="0"/>
+        <xs:element name="degree" type="degree" minOccurs="0" maxOccurs="unbounded"/>
+      </xs:sequence>
+      <xs:element name="offset" type="xs:decimal" minOccurs="0"/>
+      <xs:group ref="editorial"/>
+      <xs:element name="staff" type="xs:positiveInteger" minOccurs="0"/>
+    </xs:sequence>
+    <xs:attribute name="type" type="harmony-type" use="optional"/>
+    <xs:attribute name="print-object" type="yes-no" use="optional"/>
+    <xs:attribute name="print-frame" type="yes-no" use="optional"/>
+    <xs:attribute name="placement" type="above-below" use="optional"/>
+  </xs:complexType>
+
   <!-- Measure & Part -->
   <xs:complexType name="measure">
     <xs:choice minOccurs="0" maxOccurs="unbounded">
@@ -817,6 +927,7 @@
       <xs:element name="forward" type="forward"/>
       <xs:element name="direction" type="direction"/>
       <xs:element name="attributes" type="attributes"/>
+      <xs:element name="harmony" type="harmony"/>
       <xs:element name="sound" type="sound"/>
       <xs:element name="barline" type="barline"/>
     </xs:choice>
