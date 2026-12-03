@@ -3,6 +3,8 @@ import 'dart:io';
 import 'dart:math' as math;
 
 import '../../core/domain/theory/theory.dart' hide TimeSignature;
+import '../../features/harmony_chords/domain/groove_generator_engine.dart';
+import '../../features/harmony_chords/domain/harmonization_engine.dart';
 import '../../features/mixer/domain/mixer_track_entity.dart';
 import '../../features/score_editor/domain/score_editor_domain.dart';
 import '../../features/sheet_music/domain/score_playback_coordinator.dart';
@@ -840,6 +842,97 @@ class NotationEditorMcpModule implements IMcpFeatureModule {
           },
         },
         handler: _handleChordsWrite,
+      ),
+    );
+
+    registry.registerTool(
+      McpToolDefinition(
+        name: 'tunner_harmonize',
+        description:
+            'Harmonizes the active score melody with voice-leading rules (avoiding parallel 5ths/8ves, resolving leading tones, and enforcing vocal/instrumental ranges) in chorale (SATB), block, alberti, waltz, arpeggio, or bass style.',
+        inputSchema: {
+          'type': 'object',
+          'required': ['style'],
+          'properties': {
+            'style': {
+              'type': 'string',
+              'enum': [
+                'chorale',
+                'block',
+                'alberti',
+                'waltz',
+                'arpeggio',
+                'bass',
+              ],
+              'description':
+                  'Harmonization style: chorale (SATB), block, alberti, waltz, arpeggio, or bass.',
+            },
+            'chords': {
+              'type': 'array',
+              'description':
+                  'Optional explicit chord symbols per measure (e.g. ["C", "F", "G7", "C"]).',
+              'items': {
+                'type': 'string',
+                'description': 'Chord symbol string for a measure.',
+              },
+            },
+            'sourceStaff': {
+              'type': 'integer',
+              'minimum': 1,
+              'maximum': 16,
+              'description':
+                  'One-based source melody staff index (default: 1).',
+            },
+            'isMinorMode': {
+              'type': 'boolean',
+              'description':
+                  'True when harmonizing in minor mode; defaults to false (major).',
+            },
+          },
+          'additionalProperties': false,
+        },
+        handler: _handleHarmonize,
+      ),
+    );
+
+    registry.registerTool(
+      McpToolDefinition(
+        name: 'tunner_groove_generate',
+        description:
+            'Generates an idiomatic bass line and General MIDI drum track (MIDI Channel 10) in root_fifth, walking, rock_8, bossa, or waltz style and adds them as real parts in ScoreSession.',
+        inputSchema: {
+          'type': 'object',
+          'required': ['style'],
+          'properties': {
+            'style': {
+              'type': 'string',
+              'enum': ['root_fifth', 'walking', 'rock_8', 'bossa', 'waltz'],
+              'description':
+                  'Groove style: root_fifth, walking, rock_8, bossa, or waltz.',
+            },
+            'chords': {
+              'type': 'array',
+              'description':
+                  'Optional chord symbols per measure (e.g. ["C", "G7"]).',
+              'items': {
+                'type': 'string',
+                'description': 'Chord symbol string for a measure.',
+              },
+            },
+            'includeBass': {
+              'type': 'boolean',
+              'description':
+                  'Whether to include the bass track (default: true).',
+            },
+            'includeDrums': {
+              'type': 'boolean',
+              'description':
+                  'Whether to include the GM percussion drum track on MIDI Channel 10 (default: true).',
+            },
+          },
+          'additionalProperties': false,
+        },
+        handler: _handleGrooveGenerate,
       ),
     );
   }
@@ -2880,6 +2973,19 @@ class NotationEditorMcpModule implements IMcpFeatureModule {
       }
     }
 
+    final activeTracks = facade.scoreSession.activeEntry
+        ?.toSongPackage()
+        .tracks;
+    final percussionStaves = <int>{};
+    if (activeTracks != null) {
+      for (int i = 0; i < activeTracks.length; i++) {
+        final t = activeTracks[i];
+        if (t.isPercussion || t.midiChannel == 10) {
+          percussionStaves.add(i + 1);
+        }
+      }
+    }
+
     final bytes = _midiExporter.exportScore(
       score: score,
       bpm: bpm,
@@ -2887,6 +2993,7 @@ class NotationEditorMcpModule implements IMcpFeatureModule {
       programNumber: programNumber,
       format: format,
       staffProgramNumbers: staffPrograms,
+      percussionStaves: percussionStaves.isEmpty ? null : percussionStaves,
     );
 
     final actualFormat = bytes.length >= 10
@@ -3055,6 +3162,217 @@ class NotationEditorMcpModule implements IMcpFeatureModule {
       'occupiedTicks': occupied,
       'reason': reason,
     };
+  }
+
+  Future<McpToolResult> _handleHarmonize(Map<String, dynamic> args) async {
+    final activeEntry = facade.scoreSession.activeEntry;
+    if (activeEntry == null) {
+      return McpToolResult.error(
+        'No active score in ScoreSession. Create or load a score before calling tunner_harmonize.',
+      );
+    }
+
+    final rawStyle = (args['style'] as String?)?.trim() ?? '';
+    final style = HarmonizationStyle.tryParse(rawStyle);
+    if (style == null) {
+      return McpToolResult.error(
+        'Strict validation failed: invalid harmonization style "$rawStyle". Allowed: chorale, block, alberti, waltz, arpeggio, bass.',
+      );
+    }
+
+    final sourceStaff = (args['sourceStaff'] as num?)?.toInt() ?? 1;
+    if (sourceStaff < 1 || sourceStaff > 16) {
+      return McpToolResult.error(
+        'Strict validation failed: "sourceStaff" must be between 1 and 16.',
+      );
+    }
+
+    final isMinorMode = args['isMinorMode'] as bool? ?? false;
+    final rawChords = args['chords'] as List<dynamic>?;
+    final explicitChords = rawChords?.map((c) => c.toString().trim()).toList();
+    if (explicitChords != null) {
+      for (final c in explicitChords) {
+        try {
+          ChordSymbol.parse(c);
+        } on FormatException catch (e) {
+          return McpToolResult.error(
+            'Strict validation failed: invalid chord "$c" (${e.message}).',
+          );
+        }
+      }
+    }
+
+    const engine = HarmonizationEngine();
+    final result = engine.harmonize(
+      sourceMeasures: activeEntry.score.measures,
+      style: style,
+      sourceStaff: sourceStaff,
+      explicitChords: explicitChords,
+      isMinorMode: isMinorMode,
+    );
+
+    final newStaffCount = math.max(
+      activeEntry.score.staffCount,
+      result.addedStaffCount,
+    );
+    final updatedScore = activeEntry.score.copyWith(
+      staffCount: newStaffCount,
+      measures: result.measures,
+    );
+
+    final basePkg = activeEntry.toSongPackage();
+    final updatedTracks = List<AudioTrack>.from(basePkg.tracks);
+    while (updatedTracks.length < newStaffCount) {
+      final idx = updatedTracks.length;
+      final partTitle = idx < result.partNames.length
+          ? result.partNames[idx]
+          : 'Part ${idx + 1}';
+      updatedTracks.add(
+        AudioTrack(
+          id: 'harm_part_${idx + 1}',
+          title: partTitle,
+          instrumentIcon: style == HarmonizationStyle.chorale
+              ? 'voice'
+              : (style == HarmonizationStyle.bass ? 'bass' : 'piano'),
+          volume: 0.80,
+        ),
+      );
+    }
+
+    final updatedPkg = basePkg.copyWith(
+      score: updatedScore,
+      tracks: updatedTracks,
+    );
+    facade.updateActiveScore(
+      updatedScore,
+      songPackage: updatedPkg,
+      transitionLabel: 'tunner_harmonize',
+    );
+
+    return McpToolResult.json({
+      'style': style.name,
+      'staffCount': updatedScore.staffCount,
+      'measureCount': updatedScore.measures.length,
+      'chordProgression': result.chordProgression,
+      'partNames': result.partNames,
+      ...result.diagnostics.toJson(),
+    });
+  }
+
+  Future<McpToolResult> _handleGrooveGenerate(Map<String, dynamic> args) async {
+    final activeEntry = facade.scoreSession.activeEntry;
+    if (activeEntry == null) {
+      return McpToolResult.error(
+        'No active score in ScoreSession. Create or load a score before calling tunner_groove_generate.',
+      );
+    }
+
+    final rawStyle = (args['style'] as String?)?.trim() ?? '';
+    final style = GrooveStyle.tryParse(rawStyle);
+    if (style == null) {
+      return McpToolResult.error(
+        'Strict validation failed: invalid groove style "$rawStyle". Allowed: root_fifth, walking, rock_8, bossa, waltz.',
+      );
+    }
+
+    final includeBass = args['includeBass'] as bool? ?? true;
+    final includeDrums = args['includeDrums'] as bool? ?? true;
+    if (!includeBass && !includeDrums) {
+      return McpToolResult.error(
+        'Strict validation failed: at least one of includeBass or includeDrums must be true.',
+      );
+    }
+
+    final rawChords = args['chords'] as List<dynamic>?;
+    final chords = rawChords?.map((c) => c.toString().trim()).toList();
+    if (chords != null) {
+      for (final c in chords) {
+        try {
+          ChordSymbol.parse(c);
+        } on FormatException catch (e) {
+          return McpToolResult.error(
+            'Strict validation failed: invalid chord "$c" (${e.message}).',
+          );
+        }
+      }
+    }
+
+    final basePkg = activeEntry.toSongPackage();
+    final updatedTracks = List<AudioTrack>.from(basePkg.tracks);
+    final score = activeEntry.score;
+
+    final int bassStaff = includeBass ? updatedTracks.length + 1 : -1;
+    if (includeBass) {
+      updatedTracks.add(
+        AudioTrack(
+          id: 'groove_bass_${style.wireName}',
+          title: 'Groove Bass (${style.wireName})',
+          instrumentIcon: 'bass',
+          volume: 0.85,
+        ),
+      );
+    }
+
+    final int drumStaff = includeDrums ? updatedTracks.length + 1 : -1;
+    if (includeDrums) {
+      updatedTracks.add(
+        AudioTrack(
+          id: 'groove_drums_${style.wireName}',
+          title: 'Groove Drums (${style.wireName})',
+          instrumentIcon: 'drums',
+          volume: 0.85,
+          midiChannel: 10,
+          isPercussion: true,
+        ),
+      );
+    }
+
+    const engine = GrooveGeneratorEngine();
+    final result = engine.generate(
+      style: style,
+      templateMeasures: score.measures,
+      chords: chords,
+      bassStaff: includeBass ? bassStaff : 2,
+      drumStaff: includeDrums ? drumStaff : 3,
+    );
+
+    final updatedMeasures = <MeasureEntity>[];
+    for (int i = 0; i < score.measures.length; i++) {
+      final m = score.measures[i];
+      final combined = <HierarchicalNote>[
+        ...m.notes,
+        if (includeBass) ...result.bassMeasures[i].notes,
+        if (includeDrums) ...result.drumMeasures[i].notes,
+      ];
+      updatedMeasures.add(m.copyWith(notes: combined));
+    }
+
+    final newStaffCount = math.max(score.staffCount, updatedTracks.length);
+    final updatedScore = score.copyWith(
+      staffCount: newStaffCount,
+      measures: updatedMeasures,
+    );
+    final updatedPkg = basePkg.copyWith(
+      score: updatedScore,
+      tracks: updatedTracks,
+    );
+
+    facade.updateActiveScore(
+      updatedScore,
+      songPackage: updatedPkg,
+      transitionLabel: 'tunner_groove_generate',
+    );
+
+    return McpToolResult.json({
+      'style': style.wireName,
+      'staffCount': updatedScore.staffCount,
+      'measureCount': updatedScore.measures.length,
+      'chordProgression': result.chordProgression,
+      if (includeBass) 'bassStaff': bassStaff,
+      if (includeDrums) 'drumStaff': drumStaff,
+      'drumMidiChannel': result.drumMidiChannel,
+      'bassMidiProgram': result.bassMidiProgram,
+    });
   }
 
   Future<String> _writeWorkspaceBytes(String rawPath, List<int> bytes) async {

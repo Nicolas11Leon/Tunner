@@ -870,8 +870,10 @@ class SongDecomposerService {
         const AudioTrack(
           id: "rhythm_stem",
           title: "Capa Rítmica & Percusión",
-          instrumentIcon: "music_note",
+          instrumentIcon: "drums",
           volume: 0.80,
+          midiChannel: 10,
+          isPercussion: true,
         ),
       );
       stemScores["rhythm_stem"] = HierarchicalScore(
@@ -914,6 +916,81 @@ class SongDecomposerService {
         measures: measures,
       ),
       stemScores: stemScores,
+    );
+  }
+
+  /// Fusiona los stems de [package.stemScores] en un único [HierarchicalScore]
+  /// multi-pentagrama (`staff = 1..N`) compatible con `ScoreSession` y exportación
+  /// MusicXML / MIDI Format 1 / ABC / PDF.
+  static HierarchicalScore mergeStemsIntoScore(SongPackage package) {
+    if (package.stemScores.isEmpty) {
+      return package.score;
+    }
+
+    final orderedStemIds = <String>[];
+    for (final track in package.tracks) {
+      if (package.stemScores.containsKey(track.id) &&
+          !orderedStemIds.contains(track.id)) {
+        orderedStemIds.add(track.id);
+      }
+    }
+    for (final key in package.stemScores.keys) {
+      if (!orderedStemIds.contains(key)) {
+        orderedStemIds.add(key);
+      }
+    }
+
+    if (orderedStemIds.isEmpty) {
+      return package.score;
+    }
+
+    int maxMeasures = package.score.measures.length;
+    for (final id in orderedStemIds) {
+      final len = package.stemScores[id]!.measures.length;
+      if (len > maxMeasures) maxMeasures = len;
+    }
+    if (maxMeasures == 0) {
+      return package.score.copyWith(staffCount: orderedStemIds.length);
+    }
+
+    final mergedMeasures = <MeasureEntity>[];
+    for (int mIdx = 0; mIdx < maxMeasures; mIdx++) {
+      final baseMeasure = mIdx < package.score.measures.length
+          ? package.score.measures[mIdx]
+          : package.stemScores[orderedStemIds.first]!.measures[mIdx];
+      final combinedNotes = <HierarchicalNote>[];
+
+      for (int sIdx = 0; sIdx < orderedStemIds.length; sIdx++) {
+        final staffNumber = sIdx + 1;
+        final stemScore = package.stemScores[orderedStemIds[sIdx]]!;
+        if (mIdx < stemScore.measures.length) {
+          final stemMeasure = stemScore.measures[mIdx];
+          for (final note in stemMeasure.notes) {
+            combinedNotes.add(note.copyWith(staff: staffNumber));
+          }
+        } else {
+          combinedNotes.add(
+            HierarchicalNote.rest(
+              startTick: 0,
+              durationTicks: baseMeasure.expectedTotalTicks,
+              voice: 1,
+              staff: staffNumber,
+            ),
+          );
+        }
+      }
+
+      mergedMeasures.add(baseMeasure.copyWith(notes: combinedNotes));
+    }
+
+    return HierarchicalScore(
+      title: package.title,
+      baseBpm: package.defaultBpm,
+      measures: mergedMeasures,
+      staffCount: orderedStemIds.length,
+      schemaVersion: package.score.schemaVersion,
+      ticksPerQuarter: package.score.ticksPerQuarter,
+      tempoMap: package.score.tempoMap,
     );
   }
 

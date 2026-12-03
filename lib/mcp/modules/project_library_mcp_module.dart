@@ -322,6 +322,11 @@ class ProjectLibraryMcpModule implements IMcpFeatureModule {
             'includeBass': {'type': 'boolean'},
             'includeRhythm': {'type': 'boolean'},
             'isMinorMode': {'type': 'boolean'},
+            'mergeStems': {
+              'type': 'boolean',
+              'description':
+                  'When true (default), merges all generated stems into ScoreSession as exportable staves/parts.',
+            },
           },
         },
         handler: _handleSongDecompose,
@@ -852,9 +857,10 @@ class ProjectLibraryMcpModule implements IMcpFeatureModule {
     final includeBass = args['includeBass'] as bool? ?? true;
     final includeRhythm = args['includeRhythm'] as bool? ?? true;
     final isMinorMode = args['isMinorMode'] as bool?;
+    final mergeStems = args['mergeStems'] as bool? ?? true;
 
     final measures = SongDecomposerService.parseMelodyText(melodyNotation, ts);
-    final package = SongDecomposerService.decomposeCustomScore(
+    var package = SongDecomposerService.decomposeCustomScore(
       title: title,
       composer: composer,
       bpm: bpm,
@@ -866,6 +872,11 @@ class ProjectLibraryMcpModule implements IMcpFeatureModule {
       includeRhythm: includeRhythm,
       isMinorMode: isMinorMode,
     );
+
+    if (mergeStems && package.stemScores.isNotEmpty) {
+      final mergedScore = SongDecomposerService.mergeStemsIntoScore(package);
+      package = package.copyWith(score: mergedScore);
+    }
 
     _activeSongPackage = package;
     _activeMixerConsole = MixerConsoleEntity(
@@ -886,6 +897,8 @@ class ProjectLibraryMcpModule implements IMcpFeatureModule {
       'composer': package.composer,
       'bpm': package.defaultBpm,
       'totalMeasures': package.totalMeasures,
+      'staffCount': package.score.staffCount,
+      'mergedStems': mergeStems && package.stemScores.isNotEmpty,
       'tracks': package.tracks.map((t) => t.toMap()).toList(growable: false),
       'stemIds': package.stemScores.keys.toList(growable: false),
     });
