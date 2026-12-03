@@ -553,21 +553,14 @@ class AutotuneMetronomeMcpModule implements IMcpFeatureModule {
       1,
       16,
     );
-    final preferCorrected =
-        _optionalBool(args, 'preferCorrectedPitch') ?? false;
     final setAsActiveScore = _optionalBool(args, 'setAsActiveScore') ?? false;
 
     final wavBytes = await inputFile.readAsBytes();
-    final contour = facade.offlinePitchContourAnalyzer.analyzeWavBytes(
-      wavBytes,
-    );
-
-    final conversion = _vocalScoreConverter.convertTrackToScore(
-      pitchTrack: contour.samples,
+    final conversion = _vocalScoreConverter.convertWavBytesToScore(
+      wavBytes: wavBytes,
       title: title,
       bpm: bpm,
       timeSignature: TimeSignature(num, den),
-      preferCorrectedPitch: preferCorrected,
     );
 
     SongPackage finalPackage = conversion.package;

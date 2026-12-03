@@ -3,6 +3,7 @@ import '../../../core/domain/theory/theory.dart';
 import '../../score_editor/domain/score_editor_domain.dart';
 import '../../sheet_music/domain/score_tree.dart';
 import '../../song_library/domain/song_package_entity.dart';
+import 'onset_detector.dart';
 
 /// Cuantizador ritmico determinista que mapea duraciones continuas en sub-ticks
 /// a las figuras canonicas de notacion musical en conservatorio.
@@ -91,6 +92,8 @@ class LiveTranscriptionEngine {
   final double defaultFrameDurationMs;
   final int Function()? clockMsProvider;
   final ScoreEditorOperations _operations;
+  final StreamingEnergyOnsetTracker _energyOnsetTracker =
+      StreamingEnergyOnsetTracker();
 
   bool _isTranscribing = false;
   SongPackage? _activePackage;
@@ -147,17 +150,23 @@ class LiveTranscriptionEngine {
     _candidate = null;
     _silenceAccumulatedMs = 0.0;
     _lastFrameTimestampMs = clockMsProvider?.call().toDouble();
+    _energyOnsetTracker.reset();
     _isTranscribing = true;
   }
 
   /// Procesa un frame de estimacion de tono proveniente del detector acustico (MPM o YIN).
   /// Convierte la duracion acumulada real en milisegundos a sub-ticks segun el BPM activo.
+  ///
+  /// Cuando [isOnset] es `true` o [energyRms] exhibe una caída de energía seguida de
+  /// re-ataque, divide notas repetidas de igual altura sin fusionarlas.
   SongPackage? processPitchFrame({
     required double frequencyHz,
     required double clarity,
     required String noteName,
     double? frameDurationMs,
     double? timestampMs,
+    bool isOnset = false,
+    double? energyRms,
   }) {
     if (!_isTranscribing || _activePackage == null) return null;
 
@@ -182,6 +191,11 @@ class LiveTranscriptionEngine {
         clarity >= minClarityThreshold &&
         frequencyHz > 20.0 &&
         noteName != "--";
+
+    final bool energyDropOnset = energyRms != null
+        ? _energyOnsetTracker.processFrame(rmsEnergy: energyRms, dtMs: dtMs)
+        : false;
+    final bool effectiveOnset = isOnset || energyDropOnset;
 
     if (!isVoiced) {
       SongPackage? updated;
@@ -224,7 +238,7 @@ class LiveTranscriptionEngine {
       return packageUpdate;
     }
 
-    if (_candidate!.noteName == noteName) {
+    if (_candidate!.noteName == noteName && !effectiveOnset) {
       _candidate!.accumulatedMs += dtMs;
       _candidate!.consecutiveFrames++;
       _candidate!.durationTicks = math.max(
