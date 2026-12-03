@@ -137,20 +137,20 @@ void main() {
         registry.registeredModules,
         containsAll(['notation_editor', 'importers_omr', 'project_library']),
       );
-      // Notation: 4R / 19T / 3P | Importers: 2R / 6T / 2P | ProjectLibrary: 5R / 9T / 2P
-      expect(registry.resourceCount, 11);
-      expect(registry.toolCount, 34);
+      // Notation: 5R / 22T / 3P | Importers: 2R / 6T / 2P | ProjectLibrary: 5R / 9T / 2P
+      expect(registry.resourceCount, 12);
+      expect(registry.toolCount, 37);
       expect(registry.promptCount, 7);
 
       final listToolsResp = await dispatcher.dispatch(
         McpJsonRpcRequest(id: nextId++, method: 'tools/list'),
       );
-      expect((listToolsResp!.result!['tools'] as List).length, 34);
+      expect((listToolsResp!.result!['tools'] as List).length, 37);
 
       final listResResp = await dispatcher.dispatch(
         McpJsonRpcRequest(id: nextId++, method: 'resources/list'),
       );
-      expect((listResResp!.result!['resources'] as List).length, 11);
+      expect((listResResp!.result!['resources'] as List).length, 12);
 
       final listPromptsResp = await dispatcher.dispatch(
         McpJsonRpcRequest(id: nextId++, method: 'prompts/list'),

@@ -243,7 +243,115 @@ class TunnerHeadlessFacade {
       'title': score?.title,
       'composer': entry?.composer,
       'measuresCount': score?.measures.length ?? 0,
+      if (score != null) 'score': score.toMap(),
     });
+  }
+
+  /// Applies a remote `ui.score.updated` payload received from the GUI over IPC
+  /// into [scoreSession] without re-emitting an IPC echo event.
+  bool applyRemoteScoreUpdate(Map<String, dynamic> payload) {
+    final rawScore = payload['score'];
+    if (rawScore is! Map) return false;
+
+    final score = HierarchicalScore.fromMap(
+      Map<String, dynamic>.from(rawScore),
+    );
+    final scoreId = payload['scoreId'] as String?;
+    final composer = payload['composer'] as String?;
+
+    if (scoreId != null && scoreId == scoreSession.activeScoreId) {
+      updateActiveScore(
+        score,
+        composer: composer,
+        transitionLabel: 'GUI live score edit',
+        emitEvent: false,
+      );
+    } else {
+      setActiveScore(
+        score,
+        scoreId: scoreId,
+        composer: composer,
+        transitionLabel: 'GUI live score update',
+        emitEvent: false,
+      );
+    }
+    return true;
+  }
+
+  /// Starts real playback on [HeadlessCompositionRoot.scorePlaybackCoordinator]
+  /// for the active score (or [scoreId] when specified) and notifies any
+  /// connected GUI via `ui.playback.started`.
+  ///
+  /// Throws [StateError] if no score is available to play (no silent mocks).
+  Map<String, dynamic> playActiveScore({
+    String? scoreId,
+    int startMeasure = 0,
+    int startSubTick = 0,
+    double? bpm,
+  }) {
+    if (scoreId != null && scoreId.trim().isNotEmpty) {
+      final selected = selectActiveScore(
+        scoreId.trim(),
+        transitionLabel: 'Select score for playback',
+      );
+      if (!selected) {
+        throw StateError('Score "$scoreId" does not exist in ScoreSession.');
+      }
+    }
+
+    final score = activeScore;
+    if (score == null) {
+      throw StateError(
+        'No active score in ScoreSession. Create or load a score before calling tunner_play.',
+      );
+    }
+
+    final coordinator = root.scorePlaybackCoordinator;
+    final effectiveBpm = (bpm != null && bpm >= 20.0)
+        ? bpm
+        : score.baseBpm.toDouble();
+    coordinator.bpm = effectiveBpm;
+    coordinator.startPlayback(
+      score: score,
+      startMeasure: startMeasure,
+      startSubTick: startSubTick,
+    );
+
+    final status = getPlaybackStatus();
+    emitIpcEvent('ui.playback.started', {...status, 'score': score.toMap()});
+    return status;
+  }
+
+  /// Stops (or pauses when [pause] is `true`) real playback on
+  /// [HeadlessCompositionRoot.scorePlaybackCoordinator] and emits
+  /// `ui.playback.stopped` over IPC.
+  Map<String, dynamic> stopPlayback({bool pause = false}) {
+    final coordinator = root.scorePlaybackCoordinator;
+    if (pause) {
+      coordinator.pausePlayback();
+    } else {
+      coordinator.stopPlayback();
+    }
+
+    final status = <String, dynamic>{...getPlaybackStatus(), 'paused': pause};
+    emitIpcEvent('ui.playback.stopped', status);
+    return status;
+  }
+
+  /// Returns a real-time snapshot of [HeadlessCompositionRoot.scorePlaybackCoordinator].
+  Map<String, dynamic> getPlaybackStatus() {
+    final coordinator = root.scorePlaybackCoordinator;
+    final currentScore = coordinator.activeScore ?? activeScore;
+    return {
+      'isPlaying': coordinator.isPlaying,
+      'bpm': coordinator.bpm,
+      'measureIndex': coordinator.currentMeasureIndex,
+      'subTick': coordinator.currentSubTick,
+      'activeScoreId': activeScoreId,
+      'activeScoreTitle': currentScore?.title,
+      'measuresCount': currentScore?.measures.length ?? 0,
+      'ipcAttached': onIpcEvent != null,
+    };
   }
 
   /// Updates [activeProject] and optionally emits a `workspace.project.updated` IPC event.

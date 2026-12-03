@@ -172,6 +172,20 @@ class NotationEditorMcpModule implements IMcpFeatureModule {
         },
       ),
     );
+
+    registry.registerResource(
+      McpResourceDefinition(
+        uri: 'tunner://playback/status',
+        name: 'Score Playback Transport Status',
+        description:
+            'Real-time transport state (isPlaying, bpm, measureIndex, subTick, activeScoreId) of ScorePlaybackCoordinator.',
+        mimeType: 'application/json',
+        reader: () async => McpResourceContent.json(
+          uri: 'tunner://playback/status',
+          data: facade.getPlaybackStatus(),
+        ),
+      ),
+    );
   }
 
   // ---------------------------------------------------------------------------
@@ -500,6 +514,55 @@ class NotationEditorMcpModule implements IMcpFeatureModule {
           },
         },
         handler: _handlePreviewNote,
+      ),
+    );
+
+    registry.registerTool(
+      McpToolDefinition(
+        name: 'tunner_play',
+        description:
+            'Starts real score playback on ScorePlaybackCoordinator (and notifies the live GUI via authenticated IPC if connected).',
+        inputSchema: {
+          'type': 'object',
+          'properties': {
+            'scoreId': {'type': 'string'},
+            'startMeasure': {'type': 'integer', 'minimum': 0},
+            'startSubTick': {'type': 'integer', 'minimum': 0},
+            'bpm': {'type': 'number', 'minimum': 20.0, 'maximum': 300.0},
+          },
+          'additionalProperties': false,
+        },
+        handler: _handlePlay,
+      ),
+    );
+
+    registry.registerTool(
+      McpToolDefinition(
+        name: 'tunner_stop',
+        description:
+            'Stops (or pauses when pause=true) real score playback on ScorePlaybackCoordinator and notifies the live GUI via IPC.',
+        inputSchema: {
+          'type': 'object',
+          'properties': {
+            'pause': {'type': 'boolean'},
+          },
+          'additionalProperties': false,
+        },
+        handler: _handleStop,
+      ),
+    );
+
+    registry.registerTool(
+      McpToolDefinition(
+        name: 'tunner_playback_status',
+        description:
+            'Returns the real-time playback transport state of ScorePlaybackCoordinator.',
+        inputSchema: const {
+          'type': 'object',
+          'properties': <String, dynamic>{},
+          'additionalProperties': false,
+        },
+        handler: _handlePlaybackStatus,
       ),
     );
 
@@ -1706,6 +1769,48 @@ class NotationEditorMcpModule implements IMcpFeatureModule {
       'frequencyHz': double.parse(freq.toStringAsFixed(4)),
       'played': true,
     });
+  }
+
+  Future<McpToolResult> _handlePlay(Map<String, dynamic> args) async {
+    final scoreId = (args['scoreId'] as String?)?.trim();
+    final startMeasure = (args['startMeasure'] as num?)?.toInt() ?? 0;
+    final startSubTick = (args['startSubTick'] as num?)?.toInt() ?? 0;
+    final bpm = (args['bpm'] as num?)?.toDouble();
+
+    try {
+      final status = facade.playActiveScore(
+        scoreId: scoreId,
+        startMeasure: startMeasure,
+        startSubTick: startSubTick,
+        bpm: bpm,
+      );
+      return McpToolResult.json(
+        status,
+        summary:
+            'Playing "${status['activeScoreTitle']}" at ${status['bpm']} BPM (measure ${status['measureIndex']}).',
+      );
+    } on StateError catch (e) {
+      return McpToolResult.error(e.message);
+    }
+  }
+
+  Future<McpToolResult> _handleStop(Map<String, dynamic> args) async {
+    final pause = args['pause'] == true;
+    final status = facade.stopPlayback(pause: pause);
+    return McpToolResult.json(
+      status,
+      summary: pause ? 'Playback paused.' : 'Playback stopped.',
+    );
+  }
+
+  Future<McpToolResult> _handlePlaybackStatus(Map<String, dynamic> args) async {
+    final status = facade.getPlaybackStatus();
+    return McpToolResult.json(
+      status,
+      summary: status['isPlaying'] == true
+          ? 'Playing "${status['activeScoreTitle']}" at ${status['bpm']} BPM.'
+          : 'Playback stopped.',
+    );
   }
 
   Future<McpToolResult> _handleExportMusicXml(Map<String, dynamic> args) async {

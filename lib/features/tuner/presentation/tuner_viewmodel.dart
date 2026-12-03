@@ -40,6 +40,7 @@ import '../../universal_importer/domain/parsed_score_result_entity.dart';
 import '../../audio_synthesizer/domain/i_audio_synthesizer_service.dart';
 import '../../audio_synthesizer/domain/polyphonic/polyphonic_voice_pool.dart';
 import '../../sheet_music/domain/score_playback_coordinator.dart';
+import '../../sheet_music/domain/score_session.dart';
 import '../../transcription/domain/polyphonic_transcription_engine.dart';
 import '../../exercise_generator/domain/algorithmic_exercise_generator.dart';
 import '../domain/temperament_engine.dart';
@@ -249,6 +250,10 @@ class TunerViewModel extends ChangeNotifier
   // Motor de Síntesis Polifónica SMuFL y Coordinador de Partitura
   final PolyphonicVoicePool _polyphonicVoicePool;
   late final ScorePlaybackCoordinator _scorePlaybackCoordinator;
+  final ScoreSession _scoreSession;
+  void Function(HierarchicalScore score, {String? scoreId, String? composer})?
+  onScoreSessionUpdated;
+  bool _isApplyingRemoteScoreSync = false;
   int? _selectedScoreNoteIndex;
 
   // Empaquetador Canónico de Proyectos .tunner
@@ -311,6 +316,8 @@ class TunerViewModel extends ChangeNotifier
     ISoundFontSynthesizerService? soundFontSynthesizer,
     PolyphonicVoicePool? polyphonicVoicePool,
     ScorePlaybackCoordinator? scorePlaybackCoordinator,
+    ScoreSession? scoreSession,
+    this.onScoreSessionUpdated,
     ITunnerPackageCodec? packageCodec,
     IHeavyComputeRunner? heavyComputeRunner,
     IStudioAudioDeviceMatrixPort? audioDeviceMatrixService,
@@ -348,6 +355,7 @@ class TunerViewModel extends ChangeNotifier
        _soundFontSynthesizer =
            soundFontSynthesizer ?? const NoOpSoundFontSynthesizerService(),
        _polyphonicVoicePool = polyphonicVoicePool ?? PolyphonicVoicePool(),
+       _scoreSession = scoreSession ?? ScoreSession(),
        packageCodec = packageCodec ?? const NoOpTunnerPackageCodec(),
        heavyComputeRunner =
            heavyComputeRunner ?? const InlineHeavyComputeRunner(),
@@ -908,6 +916,106 @@ class TunerViewModel extends ChangeNotifier
   PolyphonicVoicePool get polyphonicVoicePool => _polyphonicVoicePool;
   ScorePlaybackCoordinator get scorePlaybackCoordinator =>
       _scorePlaybackCoordinator;
+  ScoreSession get scoreSession => _scoreSession;
+
+  /// Applies a remote score update (from MCP agent via authenticated IPC)
+  /// directly into the live GUI state without triggering an echo broadcast.
+  void applyRemoteScore(
+    HierarchicalScore score, {
+    String? scoreId,
+    String? composer,
+  }) {
+    final prev = _isApplyingRemoteScoreSync;
+    _isApplyingRemoteScoreSync = true;
+    try {
+      final resolvedId = (scoreId != null && scoreId.isNotEmpty)
+          ? scoreId
+          : _activePackage.id;
+      final resolvedComposer = (composer != null && composer.isNotEmpty)
+          ? composer
+          : _activePackage.composer;
+      final existingIdx = _workspaceScores.indexWhere(
+        (s) => s.id == resolvedId,
+      );
+      final basePkg = existingIdx >= 0
+          ? _workspaceScores[existingIdx]
+          : _activePackage;
+      final updatedPkg = basePkg.copyWith(
+        id: resolvedId,
+        title: score.title,
+        composer: resolvedComposer,
+        defaultBpm: score.baseBpm,
+        score: score,
+      );
+
+      final isNewScore = _activePackage.id != updatedPkg.id;
+      _activePackage = updatedPkg;
+      _bpm = score.baseBpm;
+      _scorePlaybackCoordinator.bpm = _bpm.toDouble();
+
+      if (existingIdx >= 0) {
+        _workspaceScores[existingIdx] = updatedPkg;
+      } else {
+        _workspaceScores.insert(0, updatedPkg);
+      }
+
+      if (isNewScore) {
+        resetSongState();
+      }
+      notifyListeners();
+    } finally {
+      _isApplyingRemoteScoreSync = prev;
+    }
+  }
+
+  /// Starts score playback on the GUI [ScorePlaybackCoordinator] from an
+  /// authenticated IPC synchronization command.
+  void startSyncedScorePlayback({
+    HierarchicalScore? score,
+    int startMeasure = 0,
+    int startSubTick = 0,
+    double? bpm,
+  }) {
+    final prev = _isApplyingRemoteScoreSync;
+    _isApplyingRemoteScoreSync = true;
+    try {
+      if (score != null) {
+        applyRemoteScore(score);
+      }
+      if (bpm != null && bpm >= 20.0) {
+        _bpm = bpm.round();
+        _scorePlaybackCoordinator.bpm = bpm;
+      } else {
+        _scorePlaybackCoordinator.bpm = _bpm.toDouble();
+      }
+      _scorePlaybackCoordinator.startPlayback(
+        score: _activePackage.score,
+        startMeasure: startMeasure,
+        startSubTick: startSubTick,
+      );
+      notifyListeners();
+    } finally {
+      _isApplyingRemoteScoreSync = prev;
+    }
+  }
+
+  /// Stops or pauses score playback on the GUI [ScorePlaybackCoordinator]
+  /// from an authenticated IPC synchronization command.
+  void stopSyncedScorePlayback({bool pause = false}) {
+    final prev = _isApplyingRemoteScoreSync;
+    _isApplyingRemoteScoreSync = true;
+    try {
+      if (pause) {
+        _scorePlaybackCoordinator.pausePlayback();
+      } else {
+        _scorePlaybackCoordinator.stopPlayback();
+      }
+      notifyListeners();
+    } finally {
+      _isApplyingRemoteScoreSync = prev;
+    }
+  }
+
   int? get selectedScoreNoteIndex => _selectedScoreNoteIndex;
 
   /// Selecciona una nota en el pentagrama y reproduce su sonido acústico de inmediato (Tap-to-Listen).
@@ -2650,6 +2758,7 @@ class TunerViewModel extends ChangeNotifier
     }
 
     resetSongState();
+    _syncActivePackageToScoreSession();
     notifyListeners();
   }
 
@@ -3328,6 +3437,32 @@ class TunerViewModel extends ChangeNotifier
       _curatedLibrary[curatedIdx] = _activePackage;
     }
     unawaited(_triggerAutoSave());
+    _syncActivePackageToScoreSession();
+  }
+
+  void _syncActivePackageToScoreSession() {
+    if (_isApplyingRemoteScoreSync) return;
+    final callback = onScoreSessionUpdated;
+    if (callback != null) {
+      callback(
+        _activePackage.score,
+        scoreId: _activePackage.id,
+        composer: _activePackage.composer,
+      );
+    } else if (_activePackage.id == _scoreSession.activeScoreId) {
+      _scoreSession.updateActiveScore(
+        _activePackage.score,
+        composer: _activePackage.composer,
+        songPackage: _activePackage,
+      );
+    } else {
+      _scoreSession.setActiveScore(
+        _activePackage.score,
+        scoreId: _activePackage.id,
+        composer: _activePackage.composer,
+        songPackage: _activePackage,
+      );
+    }
   }
 
   // --- Delegación hacia ScoreEditorController ---
