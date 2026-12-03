@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../../core/design_system/atoms/studio_text_controller_scope.dart';
-import '../../../core/logging/infrastructure/studio_debug_logger.dart';
+import '../../../core/logging/domain/i_studio_logger.dart';
 import 'modular_rack_viewmodel.dart';
 import 'studio_patchbay_modal.dart';
 import 'universal_instrument_search_modal.dart';
@@ -17,8 +17,13 @@ import '../../tuner_viewmodel.dart';
 /// botón de Matriz de Conexiones por ID y selector del instrumento activo.
 class MultitaskMasterConsoleWidget extends StatelessWidget {
   final ModularRackViewModel viewModel;
+  final IStudioLogger logger;
 
-  const MultitaskMasterConsoleWidget({super.key, required this.viewModel});
+  const MultitaskMasterConsoleWidget({
+    super.key,
+    required this.viewModel,
+    this.logger = const NoOpStudioLogger(),
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -121,7 +126,7 @@ class MultitaskMasterConsoleWidget extends StatelessWidget {
                       try {
                         tunerVm = context.read<TunerViewModel>();
                       } catch (e, st) {
-                        StudioDebugLogger.instance.warning(
+                        logger.warning(
                           'MultitaskMasterConsoleWidget',
                           'TunerViewModel opcional no montado en contexto: $e',
                           error: e,
@@ -419,7 +424,7 @@ class MultitaskMasterConsoleWidget extends StatelessWidget {
                                 unawaited(tunerVM.stopPracticeRecording());
                               }
                             } catch (e) {
-                              StudioDebugLogger.instance.warning(
+                              logger.warning(
                                 'MultitaskMasterConsoleWidget',
                                 'TunerViewModel ausente: $e',
                               );
@@ -444,7 +449,7 @@ class MultitaskMasterConsoleWidget extends StatelessWidget {
                         final tunerVM = context.read<TunerViewModel>();
                         tunerVM.toggleMetronome();
                       } catch (e) {
-                        StudioDebugLogger.instance.warning(
+                        logger.warning(
                           'MultitaskMasterConsoleWidget',
                           'TunerViewModel ausente: $e',
                         );
@@ -476,7 +481,7 @@ class MultitaskMasterConsoleWidget extends StatelessWidget {
                           unawaited(tunerVM.startPracticeRecording());
                         }
                       } catch (e) {
-                        StudioDebugLogger.instance.warning(
+                        logger.warning(
                           'MultitaskMasterConsoleWidget',
                           'TunerViewModel ausente: $e',
                         );

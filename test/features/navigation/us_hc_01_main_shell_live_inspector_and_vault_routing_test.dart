@@ -114,9 +114,10 @@ void main() {
 
   late TunerViewModel viewModel;
   late MemoryStudioAudioEngine memoryEngine;
+  late StudioPatchbayRoutingService patchbayService;
 
   setUp(() {
-    StudioPatchbayRoutingService().resetToDefaults();
+    patchbayService = StudioPatchbayRoutingService();
     memoryEngine = MemoryStudioAudioEngine();
     viewModel = TunerViewModel(
       pitchService: _FakePitchService(),
@@ -133,7 +134,7 @@ void main() {
 
   tearDown(() {
     viewModel.dispose();
-    StudioPatchbayRoutingService().resetToDefaults();
+    patchbayService.dispose();
   });
 
   group(
@@ -251,15 +252,20 @@ void main() {
           });
 
           await tester.pumpWidget(
-            ChangeNotifierProvider<TunerViewModel>.value(
-              value: viewModel,
+            MultiProvider(
+              providers: [
+                ChangeNotifierProvider<TunerViewModel>.value(value: viewModel),
+                Provider<IStudioPatchbayRoutingService>.value(
+                  value: patchbayService,
+                ),
+              ],
               child: const MaterialApp(home: MainAppShell()),
             ),
           );
           await tester.pump();
 
           // Guardar estado inicial del Canal A / Deck A antes del despacho
-          final patchbay = StudioPatchbayRoutingService();
+          final patchbay = patchbayService;
           final initialCanalATitle =
               patchbay.matrix.channels['canal_a']?.activeTrackTitle;
 

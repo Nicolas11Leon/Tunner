@@ -24,18 +24,17 @@ abstract final class StudioPatchbaySemanticTokens {
 /// Servicio de orquestación y enrutamiento en memoria de la matriz de parcheo.
 /// Provee soporte full-duplex para sincronización reactiva de parámetros de reproducción
 /// (BPM, tonalidad Camelot, título, transporte y buffers PCM) entre herramientas conectadas.
-class StudioPatchbayRoutingService with StudioPureNotifierMixin implements IStudioPatchbayRoutingService {
-  static final StudioPatchbayRoutingService _instance = StudioPatchbayRoutingService._internal();
-  factory StudioPatchbayRoutingService() => _instance;
-
-  /// Crea una instancia aislada sin estado global compartido para DI y pruebas.
-  StudioPatchbayRoutingService.isolated({bool headless = false}) : _headless = headless {
+class StudioPatchbayRoutingService
+    with StudioPureNotifierMixin
+    implements IStudioPatchbayRoutingService {
+  /// Crea una instancia aislada del servicio de enrutamiento de la matriz de parcheo.
+  StudioPatchbayRoutingService({bool headless = false}) : _headless = headless {
     _matrix = StudioPatchbayMatrixEntity.initial();
   }
 
-  StudioPatchbayRoutingService._internal({bool headless = false}) : _headless = headless {
-    _matrix = StudioPatchbayMatrixEntity.initial();
-  }
+  /// Alias explícito para DI y entornos de prueba aislados.
+  StudioPatchbayRoutingService.isolated({bool headless = false})
+    : this(headless: headless);
 
   final bool _headless;
   late StudioPatchbayMatrixEntity _matrix;
@@ -58,7 +57,8 @@ class StudioPatchbayRoutingService with StudioPureNotifierMixin implements IStud
   String? get activePulsePlugId => _activePulsePlugId;
 
   /// Conjunto inmutable de conectores que presentan un pulso de señal activo simultáneamente.
-  Set<String> get activePulsePlugIds => Set<String>.unmodifiable(_plugPulseTimers.keys);
+  Set<String> get activePulsePlugIds =>
+      Set<String>.unmodifiable(_plugPulseTimers.keys);
 
   /// Verifica si un conector específico presenta actividad de pulso en curso.
   bool isPlugPulsing(String plugId) => _plugPulseTimers.containsKey(plugId);
@@ -137,7 +137,9 @@ class StudioPatchbayRoutingService with StudioPureNotifierMixin implements IStud
       id: channelId,
       name: name,
       shortCode: shortCode,
-      colorHex: colorHex ?? StudioPatchbaySemanticTokens.defaultCustomChannelColorToken,
+      colorHex:
+          colorHex ??
+          StudioPatchbaySemanticTokens.defaultCustomChannelColorToken,
     );
     _matrix = _matrix.addChannel(newBus);
     _safeNotify();
@@ -214,13 +216,19 @@ class StudioPatchbayRoutingService with StudioPureNotifierMixin implements IStud
 
   /// Registra una función de escucha ante cualquier cambio de estado del canal.
   @override
-  void registerChannelListener(String channelId, StudioChannelParamCallback callback) {
+  void registerChannelListener(
+    String channelId,
+    StudioChannelParamCallback callback,
+  ) {
     _channelListeners.putIfAbsent(channelId, () => []).add(callback);
   }
 
   /// Remueve una función de escucha previamente registrada.
   @override
-  void unregisterChannelListener(String channelId, StudioChannelParamCallback callback) {
+  void unregisterChannelListener(
+    String channelId,
+    StudioChannelParamCallback callback,
+  ) {
     _channelListeners[channelId]?.remove(callback);
   }
 
@@ -252,7 +260,10 @@ class StudioPatchbayRoutingService with StudioPureNotifierMixin implements IStud
 
   /// Registra un oyente para recibir señales dirigidas a un plug receptor (Sink).
   @override
-  void registerSinkListener(String sinkPlugId, StudioSignalDeliveryCallback callback) {
+  void registerSinkListener(
+    String sinkPlugId,
+    StudioSignalDeliveryCallback callback,
+  ) {
     _sinkListeners[sinkPlugId] = callback;
   }
 
@@ -306,7 +317,12 @@ class StudioPatchbayRoutingService with StudioPureNotifierMixin implements IStud
     final isPlaying = effectivePayload['isPlaying'] as bool?;
     final pcmBuffer = effectivePayload['pcmBuffer'] as Float32List?;
 
-    if (channel != null && (title != null || bpm != null || key != null || isPlaying != null || pcmBuffer != null)) {
+    if (channel != null &&
+        (title != null ||
+            bpm != null ||
+            key != null ||
+            isPlaying != null ||
+            pcmBuffer != null)) {
       _matrix = _matrix.updateChannel(
         channel.copyWith(
           activeTrackTitle: title,
@@ -333,7 +349,9 @@ class StudioPatchbayRoutingService with StudioPureNotifierMixin implements IStud
     _activePulsePlugId = plugId;
     _plugPulseTimers[plugId]?.cancel();
     _plugPulseTimers[plugId] = Timer(
-      const Duration(milliseconds: StudioPatchbaySemanticTokens.signalPulseWindowMs),
+      const Duration(
+        milliseconds: StudioPatchbaySemanticTokens.signalPulseWindowMs,
+      ),
       () {
         _plugPulseTimers.remove(plugId);
         if (_activePulsePlugId == plugId) {
@@ -370,6 +388,7 @@ class StudioPatchbayRoutingService with StudioPureNotifierMixin implements IStud
       return StudioPatchbaySemanticTokens.disconnectedPlugColorToken;
     }
     final ch = _matrix.channels[plug.connectedChannelId];
-    return ch?.colorHex ?? StudioPatchbaySemanticTokens.defaultCustomChannelColorToken;
+    return ch?.colorHex ??
+        StudioPatchbaySemanticTokens.defaultCustomChannelColorToken;
   }
 }

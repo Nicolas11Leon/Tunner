@@ -7,25 +7,18 @@ import '../studio_theme_provider.dart';
 /// Servicio de catálogo y gestión de estéticas / skins descargables de estudio.
 /// Permite conmutar temas en tiempo real, importar paquetes .tntheme y exportar configuraciones.
 class StudioThemeCatalogService extends ChangeNotifier {
-  static final StudioThemeCatalogService _instance = StudioThemeCatalogService._internal();
-  factory StudioThemeCatalogService({StudioThemeController? controller}) {
-    if (controller != null) {
-      _instance._controller = controller;
-    }
-    return _instance;
+  /// Crea una instancia aislada del catálogo de estéticas de estudio.
+  StudioThemeCatalogService({StudioThemeController? controller})
+    : _controller = controller {
+    _skins = List<StudioThemeSkinEntity>.from(
+      StudioThemeSkinEntity.defaultCatalog,
+    );
+    _activeSkin = StudioThemeSkinEntity.studioOledMonochrome;
   }
 
-  /// Crea una instancia aislada sin estado global compartido para DI y pruebas.
+  /// Alias explícito para DI y entornos de prueba aislados.
   StudioThemeCatalogService.isolated({StudioThemeController? controller})
-      : _controller = controller {
-    _skins = List<StudioThemeSkinEntity>.from(StudioThemeSkinEntity.defaultCatalog);
-    _activeSkin = StudioThemeSkinEntity.studioOledMonochrome;
-  }
-
-  StudioThemeCatalogService._internal() {
-    _skins = List<StudioThemeSkinEntity>.from(StudioThemeSkinEntity.defaultCatalog);
-    _activeSkin = StudioThemeSkinEntity.studioOledMonochrome;
-  }
+    : this(controller: controller);
 
   StudioThemeController? _controller;
   late List<StudioThemeSkinEntity> _skins;
@@ -77,13 +70,17 @@ class StudioThemeCatalogService extends ChangeNotifier {
       selectSkin(skin.id);
       return skin;
     } catch (e) {
-      throw FormatException('El archivo de estética no es un paquete .tntheme válido: $e');
+      throw FormatException(
+        'El archivo de estética no es un paquete .tntheme válido: $e',
+      );
     }
   }
 
   /// Reinicia el catálogo a las estéticas canónicas predeterminadas.
   void resetToDefaults() {
-    _skins = List<StudioThemeSkinEntity>.from(StudioThemeSkinEntity.defaultCatalog);
+    _skins = List<StudioThemeSkinEntity>.from(
+      StudioThemeSkinEntity.defaultCatalog,
+    );
     selectSkin(StudioThemeSkinEntity.studioOledMonochrome.id);
   }
 }

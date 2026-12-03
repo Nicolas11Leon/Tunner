@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
-import '../../../../core/channels/domain/studio_patchbay_routing_service.dart';
+import 'package:provider/provider.dart';
+import '../../../../core/channels/domain/i_studio_patchbay_routing_service.dart';
 import '../../../../core/design_system/studio_design_system.dart';
 import '../../../tuner_viewmodel.dart';
 import '../../../sheet_music/presentation/real_sheet_music_painter.dart';
@@ -83,7 +84,13 @@ class CompositionWorkspaceController {
   void sendActiveScoreToPatchbayChannelA(BuildContext context) {
     final title = viewModel.activePackage.title;
     final bpm = viewModel.bpm;
-    StudioPatchbayRoutingService().publishChannelParameters(
+    IStudioPatchbayRoutingService? patchbay;
+    try {
+      patchbay = context.read<IStudioPatchbayRoutingService>();
+    } on ProviderNotFoundException {
+      patchbay = null;
+    }
+    patchbay?.publishChannelParameters(
       'canal_a',
       title: 'Partitura: $title',
       bpm: bpm.toDouble(),
