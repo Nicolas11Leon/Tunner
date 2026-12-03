@@ -685,6 +685,9 @@ void main() {
         );
         module.register(registry);
         final dispatcher = McpDispatcher(registry: registry);
+        await dispatcher.dispatch(
+          const McpJsonRpcRequest(id: 0, method: 'initialize', params: {}),
+        );
 
         Future<Map<String, dynamic>> callTool(
           int id,

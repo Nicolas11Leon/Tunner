@@ -14,7 +14,7 @@ void main() {
     late Directory tempRoot;
     late Directory safeWorkspace;
 
-    setUp(() {
+    setUp(() async {
       final rawTemp = Directory.systemTemp.createTempSync('tunner_guard_root_');
       tempRoot = Directory(rawTemp.resolveSymbolicLinksSync());
       safeWorkspace = Directory('${tempRoot.path}/safe_ws')
@@ -306,7 +306,7 @@ void main() {
     late Link intermediateOutsideDirLink;
     late WorkspacePathGuard guard;
 
-    setUp(() {
+    setUp(() async {
       tempRoot = Directory.systemTemp.createTempSync('tunner_guard_sym_');
       workspaceDir = Directory('${tempRoot.path}/workspace')
         ..createSync(recursive: true);
@@ -452,7 +452,7 @@ void main() {
     late McpDispatcher dispatcher;
     late int nextId;
 
-    setUp(() {
+    setUp(() async {
       tempRoot = Directory.systemTemp.createTempSync('tunner_mcp_sym_e2e_');
       workspaceDir = Directory('${tempRoot.path}/workspace')
         ..createSync(recursive: true);
@@ -479,6 +479,9 @@ void main() {
       dispatcher = McpDispatcher(
         registry: registry,
         logger: const NoOpStudioLogger(),
+      );
+      await dispatcher.dispatch(
+        const McpJsonRpcRequest(id: 0, method: 'initialize', params: {}),
       );
       nextId = 1;
     });

@@ -69,6 +69,9 @@ void main() {
     registry.registerModule(InstrumentsMcpModule(facade));
     registry.registerModule(PersistenceShellMcpModule(facade));
     dispatcher = McpDispatcher(registry: registry);
+    await dispatcher.dispatch(
+      const McpJsonRpcRequest(id: 0, method: 'initialize', params: {}),
+    );
   });
 
   tearDown(() async {

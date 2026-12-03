@@ -106,7 +106,74 @@ class McpRegistry {
         .toList(growable: false);
   }
 
-  /// Executes the Tool identified by [name] with validated [arguments].
+  /// Validates [arguments] against the tool's `inputSchema` (Story #360).
+  /// Returns `null` when valid, or an error message string when invalid.
+  String? validateToolArguments(
+    McpToolDefinition definition,
+    Map<String, dynamic> arguments,
+  ) {
+    final schema = definition.inputSchema;
+    final properties = schema['properties'];
+    final requiredProps = schema['required'];
+
+    if (requiredProps is List) {
+      for (final req in requiredProps) {
+        if (req is String && !arguments.containsKey(req)) {
+          return 'Missing required parameter: "$req"';
+        }
+      }
+    }
+
+    if (properties is Map<String, dynamic>) {
+      for (final entry in arguments.entries) {
+        final key = entry.key;
+        final val = entry.value;
+        final propSchema = properties[key];
+
+        if (propSchema is Map<String, dynamic>) {
+          // Check type
+          final expectedType = propSchema['type'];
+          if (expectedType == 'string' && val is! String) {
+            return 'Parameter "$key" must be of type string.';
+          } else if (expectedType == 'integer' &&
+              val is! int &&
+              val is! double) {
+            return 'Parameter "$key" must be of type integer/number.';
+          } else if (expectedType == 'number' && val is! num) {
+            return 'Parameter "$key" must be of type number.';
+          } else if (expectedType == 'boolean' && val is! bool) {
+            return 'Parameter "$key" must be of type boolean.';
+          } else if (expectedType == 'array' && val is! List) {
+            return 'Parameter "$key" must be of type array.';
+          } else if (expectedType == 'object' && val is! Map) {
+            return 'Parameter "$key" must be of type object.';
+          }
+
+          // Check enum
+          final enumValues = propSchema['enum'];
+          if (enumValues is List && !enumValues.contains(val)) {
+            return 'Parameter "$key" has invalid value "$val". Allowed: $enumValues';
+          }
+
+          // Check minimum / maximum
+          if (val is num) {
+            final min = propSchema['minimum'];
+            if (min is num && val < min) {
+              return 'Parameter "$key" ($val) is less than minimum ($min).';
+            }
+            final max = propSchema['maximum'];
+            if (max is num && val > max) {
+              return 'Parameter "$key" ($val) exceeds maximum ($max).';
+            }
+          }
+        }
+      }
+    }
+
+    return null;
+  }
+
+  /// Executes the Tool identified by [name] with validated [arguments] (Story #360).
   Future<McpToolResult> callTool(
     String name,
     Map<String, dynamic> arguments, {
@@ -117,6 +184,13 @@ class McpRegistry {
     if (definition == null) {
       throw McpException.methodNotFound('MCP tool not found: $name');
     }
+
+    // Validate inputSchema
+    final validationError = validateToolArguments(definition, arguments);
+    if (validationError != null) {
+      return McpToolResult.error(validationError);
+    }
+
     return definition.call(
       arguments,
       cancelToken: cancelToken,

@@ -60,6 +60,14 @@ class McpResourceContent {
     return McpResourceContent(uri: uri, mimeType: mimeType, blob: base64Data);
   }
 
+  /// Creates a resource link content payload with [mimeType] (Story #360).
+  factory McpResourceContent.resourceLink({
+    required String uri,
+    required String mimeType,
+  }) {
+    return McpResourceContent(uri: uri, mimeType: mimeType);
+  }
+
   Map<String, dynamic> toJson() => {
     'uri': uri,
     'mimeType': mimeType,
@@ -108,16 +116,18 @@ class McpResourceDefinition {
   };
 }
 
-/// Result returned by executing an MCP Tool (`tools/call`).
+/// Result returned by executing an MCP Tool (`tools/call`), supporting `structuredContent` (Story #360).
 @immutable
 class McpToolResult {
   final List<Map<String, dynamic>> content;
   final Map<String, dynamic>? structuredData;
+  final Map<String, dynamic>? structuredContent;
   final bool isError;
 
   const McpToolResult({
     required this.content,
     this.structuredData,
+    this.structuredContent,
     this.isError = false,
   });
 
@@ -128,6 +138,7 @@ class McpToolResult {
         {'type': 'text', 'text': summary ?? jsonEncode(data)},
       ],
       structuredData: data,
+      structuredContent: data,
       isError: false,
     );
   }
@@ -136,12 +147,14 @@ class McpToolResult {
   factory McpToolResult.text(
     String text, {
     Map<String, dynamic>? structuredData,
+    Map<String, dynamic>? structuredContent,
   }) {
     return McpToolResult(
       content: [
         {'type': 'text', 'text': text},
       ],
       structuredData: structuredData,
+      structuredContent: structuredContent,
       isError: false,
     );
   }
@@ -153,6 +166,7 @@ class McpToolResult {
         {'type': 'text', 'text': message},
       ],
       structuredData: details,
+      structuredContent: details,
       isError: true,
     );
   }
@@ -160,16 +174,42 @@ class McpToolResult {
   Map<String, dynamic> toJson() => {
     'content': content,
     if (structuredData != null) 'structuredData': structuredData,
+    if (structuredContent != null) 'structuredContent': structuredContent,
     'isError': isError,
   };
 }
 
-/// Registration contract for an executable MCP Tool (`tunner_*`).
+/// Tool execution behavior annotations (Story #360).
+@immutable
+class McpToolAnnotations {
+  final bool readOnlyHint;
+  final bool destructiveHint;
+  final bool idempotentHint;
+  final bool openWorldHint;
+
+  const McpToolAnnotations({
+    this.readOnlyHint = false,
+    this.destructiveHint = false,
+    this.idempotentHint = false,
+    this.openWorldHint = false,
+  });
+
+  Map<String, dynamic> toJson() => {
+    'readOnlyHint': readOnlyHint,
+    'destructiveHint': destructiveHint,
+    'idempotentHint': idempotentHint,
+    'openWorldHint': openWorldHint,
+  };
+}
+
+/// Registration contract for an executable MCP Tool (`tunner_*`) supporting `outputSchema` and `annotations` (Story #360).
 @immutable
 class McpToolDefinition {
   final String name;
   final String description;
   final Map<String, dynamic> inputSchema;
+  final Map<String, dynamic>? outputSchema;
+  final McpToolAnnotations? annotations;
   final Future<McpToolResult> Function(Map<String, dynamic> arguments) handler;
   final Future<McpToolResult> Function(
     Map<String, dynamic> arguments, {
@@ -182,6 +222,8 @@ class McpToolDefinition {
     required this.name,
     required this.description,
     required this.inputSchema,
+    this.outputSchema,
+    this.annotations,
     required this.handler,
     this.advancedHandler,
   });
@@ -206,6 +248,8 @@ class McpToolDefinition {
     'name': name,
     'description': description,
     'inputSchema': inputSchema,
+    if (outputSchema != null) 'outputSchema': outputSchema,
+    if (annotations != null) 'annotations': annotations!.toJson(),
   };
 }
 

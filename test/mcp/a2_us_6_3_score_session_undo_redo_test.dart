@@ -110,6 +110,9 @@ void main() {
       registry: registry,
       logger: const NoOpStudioLogger(),
     );
+    await dispatcher.dispatch(
+      const McpJsonRpcRequest(id: 0, method: 'initialize', params: {}),
+    );
   });
 
   tearDown(() async {

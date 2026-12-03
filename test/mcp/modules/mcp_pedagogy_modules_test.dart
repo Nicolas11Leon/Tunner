@@ -92,6 +92,9 @@ void main() {
     registry.registerModule(EarTrainingMcpModule(facade));
     registry.registerModule(PedagogyEvalMcpModule(facade));
     dispatcher = McpDispatcher(registry: registry);
+    await dispatcher.dispatch(
+      const McpJsonRpcRequest(id: 0, method: 'initialize', params: {}),
+    );
   });
 
   tearDown(() async {
