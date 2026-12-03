@@ -1,9 +1,9 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
+import '../../../core/domain/theory/theory.dart' show ppq;
 import '../../sheet_music/domain/score_tree.dart';
 import '../../tuner/domain/mcleod_pitch_method.dart';
 import '../../tuner/domain/note_entity.dart';
-import 'live_transcription_engine.dart';
 import 'unified_transcription_pipeline.dart';
 
 /// Motor de transcripción de audio digital (WAV/PCM) a partituras vectoriales SMuFL.
@@ -47,12 +47,14 @@ class AudioToScoreTranscriptionEngine {
   final int hopSize;
   final double minClarity;
   final double silenceRms;
+  final bool allowTriplets;
 
   const AudioToScoreTranscriptionEngine({
     this.windowSize = UnifiedTranscriptionPipeline.defaultWindowSize,
     this.hopSize = 512,
     this.minClarity = defaultMinClarity,
     this.silenceRms = 0.005,
+    this.allowTriplets = false,
   });
 
   /// Transcribe un archivo o buffer de audio a un [HierarchicalScore].
@@ -62,19 +64,22 @@ class AudioToScoreTranscriptionEngine {
     int bpm = 120,
     TimeSignature timeSignature = TimeSignature.commonTime44,
   }) {
-    final totalMeasureTicks = timeSignature.totalTicks;
+    final totalMeasureTicks960 = timeSignature.totalTicks960;
     if (audioBytes.isEmpty) {
       return HierarchicalScore(
         title: title,
         baseBpm: bpm,
+        schemaVersion: HierarchicalScore.currentSchemaVersion,
+        ticksPerQuarter: ppq,
         measures: [
           MeasureEntity(
             index: 0,
             timeSignature: timeSignature,
+            ticksPerQuarter: ppq,
             notes: [
               HierarchicalNote.rest(
                 startTick: 0,
-                durationTicks: totalMeasureTicks,
+                durationTicks: totalMeasureTicks960,
               ),
             ],
           ),
@@ -91,14 +96,17 @@ class AudioToScoreTranscriptionEngine {
       return HierarchicalScore(
         title: title,
         baseBpm: bpm,
+        schemaVersion: HierarchicalScore.currentSchemaVersion,
+        ticksPerQuarter: ppq,
         measures: [
           MeasureEntity(
             index: 0,
             timeSignature: timeSignature,
+            ticksPerQuarter: ppq,
             notes: [
               HierarchicalNote.rest(
                 startTick: 0,
-                durationTicks: totalMeasureTicks,
+                durationTicks: totalMeasureTicks960,
               ),
             ],
           ),
@@ -112,6 +120,7 @@ class AudioToScoreTranscriptionEngine {
       hopSize: hopSize,
       minClarity: minClarity,
       silenceRms: silenceRms,
+      allowTriplets: allowTriplets,
     );
     final unifiedResult = pipeline.transcribeSamples(
       samples: samples,
@@ -190,6 +199,7 @@ class AudioToScoreTranscriptionEngine {
           measures[i] = MeasureEntity(
             index: i,
             timeSignature: m.timeSignature,
+            ticksPerQuarter: m.ticksPerQuarter,
             notes: m.notes,
           );
         }
@@ -199,16 +209,19 @@ class AudioToScoreTranscriptionEngine {
     return HierarchicalScore(
       title: title,
       baseBpm: bpm,
+      schemaVersion: HierarchicalScore.currentSchemaVersion,
+      ticksPerQuarter: ppq,
       measures: measures.isNotEmpty
           ? measures
           : [
               MeasureEntity(
                 index: 0,
                 timeSignature: timeSignature,
+                ticksPerQuarter: ppq,
                 notes: [
                   HierarchicalNote.rest(
                     startTick: 0,
-                    durationTicks: totalMeasureTicks,
+                    durationTicks: totalMeasureTicks960,
                   ),
                 ],
               ),
@@ -359,6 +372,13 @@ class AudioToScoreTranscriptionEngine {
       if (sameState) {
         currentCount++;
       } else {
+        final startMs =
+            ((currentStart.frameIndex * hopSize) * 1000.0 / sampleRate).round();
+        final endMs =
+            (((currentStart.frameIndex + currentCount) * hopSize) *
+                    1000.0 /
+                    sampleRate)
+                .round();
         final durationSeconds = (currentCount * hopSize) / sampleRate;
         segments.add(
           _AudioSegment(
@@ -366,6 +386,8 @@ class AudioToScoreTranscriptionEngine {
             midiNumber: currentStart.midiNumber,
             noteName: currentStart.noteName,
             pitchHz: currentStart.pitchHz,
+            startMs: startMs,
+            endMs: endMs,
             durationSeconds: durationSeconds,
           ),
         );
@@ -375,6 +397,13 @@ class AudioToScoreTranscriptionEngine {
     }
 
     if (currentStart != null) {
+      final startMs =
+          ((currentStart.frameIndex * hopSize) * 1000.0 / sampleRate).round();
+      final endMs =
+          (((currentStart.frameIndex + currentCount) * hopSize) *
+                  1000.0 /
+                  sampleRate)
+              .round();
       final durationSeconds = (currentCount * hopSize) / sampleRate;
       segments.add(
         _AudioSegment(
@@ -382,6 +411,8 @@ class AudioToScoreTranscriptionEngine {
           midiNumber: currentStart.midiNumber,
           noteName: currentStart.noteName,
           pitchHz: currentStart.pitchHz,
+          startMs: startMs,
+          endMs: endMs,
           durationSeconds: durationSeconds,
         ),
       );
@@ -578,135 +609,22 @@ class AudioToScoreTranscriptionEngine {
     int bpm,
     TimeSignature timeSignature,
   ) {
-    final measures = <MeasureEntity>[];
-    final totalTicksInMeasure = timeSignature.totalTicks;
-    final secondsPerSubTick =
-        LiveTranscriptionEngine.msPerLegacyTick(bpm) / 1000.0;
-
-    final parsedNotes = <({String noteName, bool isRest, int durationTicks})>[];
-
-    double pendingPitchedSeconds = 0.0;
-    String pendingPitchedNote = '';
-
-    void flushPendingPitched() {
-      if (pendingPitchedSeconds >= (secondsPerSubTick * 0.50) &&
-          pendingPitchedNote.isNotEmpty) {
-        final rawSubTicks = math.max(
-          1,
-          (pendingPitchedSeconds / secondsPerSubTick).round(),
-        );
-        final quantizedTicks = RhythmicQuantizer.quantizeDuration(rawSubTicks);
-        parsedNotes.add((
-          noteName: pendingPitchedNote,
-          isRest: false,
-          durationTicks: quantizedTicks,
-        ));
-      }
-      pendingPitchedSeconds = 0.0;
-      pendingPitchedNote = '';
-    }
-
-    for (final seg in segments) {
-      if (seg.durationSeconds < (secondsPerSubTick * 0.75)) {
-        if (seg.isPitched && seg.noteName.isNotEmpty) {
-          if (pendingPitchedNote.isEmpty) {
-            pendingPitchedNote = seg.noteName;
-          }
-          pendingPitchedSeconds += seg.durationSeconds;
-          if (pendingPitchedSeconds >= secondsPerSubTick) {
-            flushPendingPitched();
-          }
-        }
-        continue; // Acumular micro-segmentos con tono o descartar micro-silencios
-      }
-
-      flushPendingPitched();
-
-      int rawSubTicks = (seg.durationSeconds / secondsPerSubTick).round();
-      int quantizedTicks = RhythmicQuantizer.quantizeDuration(rawSubTicks);
-
-      if (seg.isPitched && seg.noteName.isNotEmpty) {
-        parsedNotes.add((
-          noteName: seg.noteName,
-          isRest: false,
-          durationTicks: quantizedTicks,
-        ));
-      } else {
-        parsedNotes.add((
-          noteName: '',
-          isRest: true,
-          durationTicks: quantizedTicks,
-        ));
-      }
-    }
-    flushPendingPitched();
-
-    // Empaquetar notas secuenciales en compases segun timeSignature
-    int measureIndex = 0;
-    var currentMeasureNotes = <HierarchicalNote>[];
-    int currentTickInMeasure = 0;
-
-    for (final note in parsedNotes) {
-      int remainingTicks = note.durationTicks;
-
-      while (remainingTicks > 0) {
-        final spaceInMeasure = totalTicksInMeasure - currentTickInMeasure;
-        final ticksToFit = math.min(remainingTicks, spaceInMeasure);
-
-        if (note.isRest) {
-          currentMeasureNotes.add(
-            HierarchicalNote.rest(
-              startTick: currentTickInMeasure,
-              durationTicks: ticksToFit,
+    return UnifiedTranscriptionPipeline.quantizeSegmentsToMeasures960(
+      segments: segments
+          .map(
+            (s) => (
+              isPitched: s.isPitched,
+              noteName: s.noteName,
+              startMs: s.startMs,
+              endMs: s.endMs,
             ),
-          );
-        } else {
-          currentMeasureNotes.add(
-            HierarchicalNote.note(
-              startTick: currentTickInMeasure,
-              durationTicks: ticksToFit,
-              noteName: note.noteName,
-            ),
-          );
-        }
-
-        currentTickInMeasure += ticksToFit;
-        remainingTicks -= ticksToFit;
-
-        if (currentTickInMeasure >= totalTicksInMeasure) {
-          measures.add(
-            MeasureEntity(
-              index: measureIndex++,
-              timeSignature: timeSignature,
-              notes: List.from(currentMeasureNotes),
-            ),
-          );
-          currentMeasureNotes.clear();
-          currentTickInMeasure = 0;
-        }
-      }
-    }
-
-    if (currentMeasureNotes.isNotEmpty) {
-      // Rellenar resto del compas con silencio si es necesario
-      if (currentTickInMeasure < totalTicksInMeasure) {
-        currentMeasureNotes.add(
-          HierarchicalNote.rest(
-            startTick: currentTickInMeasure,
-            durationTicks: totalTicksInMeasure - currentTickInMeasure,
-          ),
-        );
-      }
-      measures.add(
-        MeasureEntity(
-          index: measureIndex,
-          timeSignature: timeSignature,
-          notes: List.from(currentMeasureNotes),
-        ),
-      );
-    }
-
-    return measures;
+          )
+          .toList(),
+      bpm: bpm,
+      timeSignature: timeSignature,
+      allowTriplets: allowTriplets,
+      ticksPerQuarter: ppq,
+    );
   }
 }
 
@@ -731,6 +649,8 @@ class _AudioSegment {
   final int midiNumber;
   final String noteName;
   final double pitchHz;
+  final int startMs;
+  final int endMs;
   final double durationSeconds;
 
   const _AudioSegment({
@@ -738,6 +658,8 @@ class _AudioSegment {
     required this.midiNumber,
     required this.noteName,
     required this.pitchHz,
+    required this.startMs,
+    required this.endMs,
     required this.durationSeconds,
   });
 }
