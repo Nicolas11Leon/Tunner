@@ -134,7 +134,7 @@ void main() {
 
         expect(resources.length, equals(72));
         expect(tools.length, equals(173));
-        expect(prompts.length, equals(41));
+        expect(prompts.length, equals(44));
         expect(resources.length, equals(registry.resourceCount));
         expect(tools.length, equals(registry.toolCount));
         expect(prompts.length, equals(registry.promptCount));

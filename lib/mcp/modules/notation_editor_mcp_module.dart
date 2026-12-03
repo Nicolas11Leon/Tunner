@@ -90,6 +90,7 @@ class NotationEditorMcpModule implements IMcpFeatureModule {
     registry.registerTool(_buildExportMidiTool());
     registry.registerTool(_buildExportAbcTool());
     registry.registerTool(_buildExportPdfTool());
+    _registerPrompts(registry);
   }
 
   // ---------------------------------------------------------------------------
@@ -1201,6 +1202,40 @@ class NotationEditorMcpModule implements IMcpFeatureModule {
   void _registerPrompts(McpRegistry registry) {
     registry.registerPrompt(
       McpPromptDefinition(
+        name: 'fix_metric_errors',
+        description:
+            'Audits metric coverage across all measures in the active score and repairs incomplete or overflowing bars.',
+        arguments: const [
+          McpPromptArgument(
+            name: 'targetTimeSignature',
+            description:
+                'Optional expected time signature (e.g. "4/4", "3/4").',
+            required: false,
+          ),
+        ],
+        builder: (args) async {
+          final ts = (args['targetTimeSignature']?.trim().isNotEmpty ?? false)
+              ? args['targetTimeSignature']!.trim()
+              : 'current measure time signature';
+
+          return McpPromptResult(
+            description: 'Metric validation and repair workflow.',
+            messages: [
+              McpPromptMessage.user(
+                'Repair metric errors in the active score (target: $ts):\n'
+                '1. Run `tunner_score_validate` to list all invalid measures.\n'
+                '2. For each invalid measure, call `tunner_score_get_measure` to inspect its notes and occupied ticks.\n'
+                '3. Use `tunner_score_quantize`, `tunner_score_insert_note` (with `"--"` for rests), or `tunner_score_compose_measures` to fill gaps or trim overflows.\n'
+                '4. Re-run `tunner_score_validate` until `isValidScore` is `true`.',
+              ),
+            ],
+          );
+        },
+      ),
+    );
+
+    registry.registerPrompt(
+      McpPromptDefinition(
         name: 'compose_piano_waltz_3_4',
         description:
             'Guides an AI agent to compose a two-hand Grand Staff piano waltz in 3/4, validate metric coverage, and export to MusicXML, MIDI Format 1, and PDF.',
@@ -1306,31 +1341,156 @@ class NotationEditorMcpModule implements IMcpFeatureModule {
 
     registry.registerPrompt(
       McpPromptDefinition(
-        name: 'fix_metric_errors',
+        name: 'tunner_compose_song',
         description:
-            'Audits metric coverage across all measures in the active score and repairs incomplete or overflowing bars.',
+            'Componer canción: Guía un flujo compositivo completo (forma -> progresión -> melodía -> arreglo -> render) usando el toolset de composición.',
         arguments: const [
           McpPromptArgument(
-            name: 'targetTimeSignature',
-            description:
-                'Optional expected time signature (e.g. "4/4", "3/4").',
+            name: 'title',
+            description: 'Título de la canción.',
+            required: false,
+          ),
+          McpPromptArgument(
+            name: 'key',
+            description: 'Tonalidad (ej. "C Major", "A Minor").',
+            required: false,
+          ),
+          McpPromptArgument(
+            name: 'style',
+            description: 'Estilo compositivo o groove.',
+            required: false,
+          ),
+          McpPromptArgument(
+            name: 'measures',
+            description: 'Número de compases.',
+            required: false,
+          ),
+          McpPromptArgument(
+            name: 'bpm',
+            description: 'Tempo en BPM.',
             required: false,
           ),
         ],
         builder: (args) async {
-          final ts = (args['targetTimeSignature']?.trim().isNotEmpty ?? false)
-              ? args['targetTimeSignature']!.trim()
-              : 'current measure time signature';
+          final title = (args['title']?.trim().isNotEmpty ?? false)
+              ? args['title']!.trim()
+              : 'Nueva Canción';
+          final key = (args['key']?.trim().isNotEmpty ?? false)
+              ? args['key']!.trim()
+              : 'C Major';
+          final style = (args['style']?.trim().isNotEmpty ?? false)
+              ? args['style']!.trim()
+              : 'waltz';
+          final measures = (args['measures']?.trim().isNotEmpty ?? false)
+              ? args['measures']!.trim()
+              : '8';
+          final bpm = (args['bpm']?.trim().isNotEmpty ?? false)
+              ? args['bpm']!.trim()
+              : '120';
 
           return McpPromptResult(
-            description: 'Metric validation and repair workflow.',
+            description:
+                'Flujo compositivo completo para componer una canción.',
             messages: [
               McpPromptMessage.user(
-                'Repair metric errors in the active score (target: $ts):\n'
-                '1. Run `tunner_score_validate` to list all invalid measures.\n'
-                '2. For each invalid measure, call `tunner_score_get_measure` to inspect its notes and occupied ticks.\n'
-                '3. Use `tunner_score_quantize`, `tunner_score_insert_note` (with `"--"` for rests), or `tunner_score_compose_measures` to fill gaps or trim overflows.\n'
-                '4. Re-run `tunner_score_validate` until `isValidScore` is `true`.',
+                'Componer canción titulada "$title" en $key ($measures compases, $bpm BPM, estilo $style) usando `--toolset=composition`:\n'
+                '1. Inicializa el proyecto con `tunner_project_new` o `tunner_score_create`.\n'
+                '2. Escribe los acordes con `tunner_chords_write`.\n'
+                '3. Escribe la melodía principal con `tunner_notes_write`.\n'
+                '4. Aplica armonización con `tunner_harmonize` y groove con `tunner_groove_generate`.\n'
+                '5. Valida con `tunner_score_validate` y renderiza o exporta con `tunner_render` / `tunner_export_musicxml`.',
+              ),
+            ],
+          );
+        },
+      ),
+    );
+
+    registry.registerPrompt(
+      McpPromptDefinition(
+        name: 'tunner_harmonize_melody',
+        description:
+            'Armonizar mi melodía: Lee y valida la partitura activa, aplica armonización inteligente, valida y renderiza.',
+        arguments: const [
+          McpPromptArgument(
+            name: 'harmonyStyle',
+            description:
+                'Estilo de armonización (ej. "triads", "bass", "chords").',
+            required: false,
+          ),
+          McpPromptArgument(
+            name: 'targetInstrument',
+            description: 'Instrumento de destino.',
+            required: false,
+          ),
+        ],
+        builder: (args) async {
+          final style = (args['harmonyStyle']?.trim().isNotEmpty ?? false)
+              ? args['harmonyStyle']!.trim()
+              : 'triads';
+          final inst = (args['targetInstrument']?.trim().isNotEmpty ?? false)
+              ? args['targetInstrument']!.trim()
+              : 'grand_piano';
+
+          return McpPromptResult(
+            description: 'Flujo guiado para armonizar una melodía existente.',
+            messages: [
+              McpPromptMessage.user(
+                'Armonizar melodía activa (estilo: $style, instrumento: $inst):\n'
+                '1. Lee `tunner://score/active` para validar las notas existentes.\n'
+                '2. Ejecuta `tunner_harmonize` con `style: "$style"`, añadiendo acompañamiento armónico sin sobrescribir la voz principal.\n'
+                '3. Verifica la integridad métrica con `tunner_score_validate`.\n'
+                '4. Renderiza los cambios.',
+              ),
+            ],
+          );
+        },
+      ),
+    );
+
+    registry.registerPrompt(
+      McpPromptDefinition(
+        name: 'tunner_hum_to_arrangement',
+        description:
+            'De tarareo a arreglo: Transcribe una melodía tarareada, escribe acordes y notas, armoniza y genera groove rítmico.',
+        arguments: const [
+          McpPromptArgument(
+            name: 'grooveStyle',
+            description: 'Estilo de groove (ej. "waltz", "bossa", "rock_8").',
+            required: false,
+          ),
+          McpPromptArgument(
+            name: 'includeBass',
+            description: 'Incluir pista de bajo.',
+            required: false,
+          ),
+          McpPromptArgument(
+            name: 'includeDrums',
+            description: 'Incluir pista de batería.',
+            required: false,
+          ),
+        ],
+        builder: (args) async {
+          final groove = (args['grooveStyle']?.trim().isNotEmpty ?? false)
+              ? args['grooveStyle']!.trim()
+              : 'waltz';
+          final bass = (args['includeBass']?.trim().isNotEmpty ?? false)
+              ? args['includeBass']!.trim()
+              : 'true';
+          final drums = (args['includeDrums']?.trim().isNotEmpty ?? false)
+              ? args['includeDrums']!.trim()
+              : 'true';
+
+          return McpPromptResult(
+            description:
+                'Flujo guiado de tarareo a arreglo instrumental completo.',
+            messages: [
+              McpPromptMessage.user(
+                'Transformar tarareo en arreglo polifónico (groove: $groove, bajo: $bass, batería: $drums):\n'
+                '1. Transcribe o escribe la melodía detectada usando `tunner_notes_write`.\n'
+                '2. Asigna la progresión de acordes con `tunner_chords_write`.\n'
+                '3. Genera acompañamiento rítmico con `tunner_groove_generate` (estilo: $groove, includeBass: $bass, includeDrums: $drums).\n'
+                '4. Valida con `tunner_score_validate` y exporta.',
               ),
             ],
           );
