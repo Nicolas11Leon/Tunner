@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:math' as math;
+import 'dart:typed_data';
 
 import '../../../core/file_system/domain/i_platform_file_gateway.dart';
 import '../../../core/logging/domain/i_studio_logger.dart';
@@ -594,6 +595,42 @@ class PracticeRecorderController {
         stackTrace: st,
       );
     }
+  }
+
+  /// Lee los bytes WAV reales de [target] (o [_activeRecording]) usando el
+  /// gateway de disco o el lector del servicio de grabacion, sin acoplar a `dart:io`.
+  Future<Uint8List?> readRecordingWavBytes([
+    PracticeRecordingEntity? target,
+  ]) async {
+    final recording = target ?? _activeRecording;
+    if (recording == null) return null;
+    final path = recording.filePath.trim();
+    if (path.isEmpty) return null;
+
+    final gateway = _platformFileGateway;
+    if (gateway is IStudioFileBytesReader) {
+      try {
+        final bytes = await (gateway as IStudioFileBytesReader).readFileBytes(
+          path,
+        );
+        if (bytes != null && bytes.isNotEmpty) {
+          return bytes;
+        }
+      } catch (e, st) {
+        _logger.warning(
+          'PracticeRecorderController',
+          'Error leyendo toma grabada via gateway: $e',
+          error: e,
+          stackTrace: st,
+        );
+      }
+    }
+
+    final recorder = _recorderService;
+    if (recorder is IRecordedTakeAudioReader) {
+      return (recorder as IRecordedTakeAudioReader).readRecordedWavBytes(path);
+    }
+    return null;
   }
 
   void dispose() {

@@ -335,6 +335,10 @@ class MediaVaultViewModel extends ChangeNotifier {
             ..write('@')
             ..write(clip.durationMs)
             ..write('@')
+            ..write(clip.trimStartMs)
+            ..write('@')
+            ..write(clip.trimEndMs ?? -1)
+            ..write('@')
             ..write(clip.gain.toStringAsFixed(4))
             ..write('@')
             ..write(asset?.sampleRate ?? 0)
@@ -620,6 +624,25 @@ class MediaVaultViewModel extends ChangeNotifier {
   void removeClip({required String trackId, required String clipId}) {
     _timeline = _timeline.removeClip(trackId: trackId, clipId: clipId);
     _invalidateMixdownCache();
+    notifyListeners();
+  }
+
+  void trimClip({
+    required String trackId,
+    required String clipId,
+    required int trimStartMs,
+    int? trimEndMs,
+  }) {
+    _timeline = _timeline.trimClip(
+      trackId: trackId,
+      clipId: clipId,
+      trimStartMs: trimStartMs,
+      trimEndMs: trimEndMs,
+    );
+    _invalidateMixdownCache();
+    if (_isPlaying) {
+      unawaited(_restartLiveAudioAtPlayhead());
+    }
     notifyListeners();
   }
 

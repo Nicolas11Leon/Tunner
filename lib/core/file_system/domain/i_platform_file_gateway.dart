@@ -6,11 +6,7 @@ class PlatformPickedFile {
   final String? path;
   final Uint8List? bytes;
 
-  const PlatformPickedFile({
-    required this.name,
-    this.path,
-    this.bytes,
-  });
+  const PlatformPickedFile({required this.name, this.path, this.bytes});
 }
 
 /// Entrada de directorio local para el explorador didáctico integrado.
@@ -52,15 +48,19 @@ abstract class IPlatformFileGateway {
   Future<String> saveExportedBytes(String fileName, Uint8List bytes);
 }
 
+/// Capacidad opcional de lectura directa de bytes desde una ruta local.
+abstract class IStudioFileBytesReader {
+  Future<Uint8List?> readFileBytes(String filePath);
+}
+
 /// Capacidad opcional para listar carpetas locales y leer archivos seleccionados
 /// dentro del explorador visual integrado sin depender del selector nativo externo.
-abstract class IStudioDiskBrowserGateway {
+abstract class IStudioDiskBrowserGateway implements IStudioFileBytesReader {
   Future<List<StudioQuickDirectory>> getQuickDirectories();
   Future<List<StudioDiskEntry>> listDirectoryEntries(
     String directoryPath, {
     Set<String>? allowedExtensions,
   });
-  Future<Uint8List?> readFileBytes(String filePath);
 }
 
 /// Implementación en memoria sin dependencias de plataforma para pruebas y fallbacks desacoplados.
@@ -68,7 +68,9 @@ class NoOpPlatformFileGateway implements IPlatformFileGateway {
   const NoOpPlatformFileGateway();
 
   @override
-  Future<PlatformPickedFile?> pickFile({List<String>? allowedExtensions}) async => null;
+  Future<PlatformPickedFile?> pickFile({
+    List<String>? allowedExtensions,
+  }) async => null;
 
   @override
   Future<String> getDocumentsDirectoryPath() async => '';
@@ -77,5 +79,6 @@ class NoOpPlatformFileGateway implements IPlatformFileGateway {
   Future<String> getTemporaryDirectoryPath() async => '';
 
   @override
-  Future<String> saveExportedBytes(String fileName, Uint8List bytes) async => '';
+  Future<String> saveExportedBytes(String fileName, Uint8List bytes) async =>
+      '';
 }

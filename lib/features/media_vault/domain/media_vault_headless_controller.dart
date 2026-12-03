@@ -21,9 +21,9 @@ class MediaVaultHeadlessController {
     IMediaVaultRepository? repository,
     IMediaIoService? mediaIoService,
     TimelineProjectEntity? initialProject,
-  })  : _repository = repository ?? InMemoryMediaVaultRepository(),
-        _mediaIoService = mediaIoService ?? const NoOpMediaIoService(),
-        _project = initialProject ?? TimelineProjectEntity.defaultWorkspace() {
+  }) : _repository = repository ?? InMemoryMediaVaultRepository(),
+       _mediaIoService = mediaIoService ?? const NoOpMediaIoService(),
+       _project = initialProject ?? TimelineProjectEntity.defaultWorkspace() {
     _syncClipCounterFromProject();
   }
 
@@ -71,7 +71,9 @@ class MediaVaultHeadlessController {
   }) {
     return _repository
         .getAll()
-        .where((asset) => asset.matchesFilter(query: query, kindFilter: kindFilter))
+        .where(
+          (asset) => asset.matchesFilter(query: query, kindFilter: kindFilter),
+        )
         .toList(growable: false);
   }
 
@@ -122,11 +124,23 @@ class MediaVaultHeadlessController {
   }
 
   /// Removes a clip from [trackId].
-  void removeClip({
+  void removeClip({required String trackId, required String clipId}) {
+    _project = _project.removeClip(trackId: trackId, clipId: clipId);
+  }
+
+  /// Trims the source window `[trimStartMs, trimEndMs)` of [clipId] on [trackId].
+  void trimClip({
     required String trackId,
     required String clipId,
+    required int trimStartMs,
+    int? trimEndMs,
   }) {
-    _project = _project.removeClip(trackId: trackId, clipId: clipId);
+    _project = _project.trimClip(
+      trackId: trackId,
+      clipId: clipId,
+      trimStartMs: trimStartMs,
+      trimEndMs: trimEndMs,
+    );
   }
 
   /// Toggles mute state for [trackId].
@@ -156,7 +170,9 @@ class MediaVaultHeadlessController {
 
   /// Returns whether [trackId] is currently audible given global mute/solo state.
   bool isTrackAudible(String trackId) {
-    final track = _project.tracks.where((t) => t.trackId == trackId).firstOrNull;
+    final track = _project.tracks
+        .where((t) => t.trackId == trackId)
+        .firstOrNull;
     if (track == null) return false;
     return _project.isTrackAudible(track);
   }

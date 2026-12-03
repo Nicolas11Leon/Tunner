@@ -43,7 +43,7 @@ void main() {
     );
 
     testWidgets(
-      'SYN-17: Master console shows FASE 4 placeholders for REC, EQ, and Comp',
+      'SYN-17: Master console shows FASE 4 placeholders for EQ and Comp while REC MASTER is reactivated (A2-US-4.9)',
       (tester) async {
         final inputEngine = MemoryStudioAudioInputEngine();
         final outputEngine = MemoryStudioAudioEngine();
@@ -78,7 +78,8 @@ void main() {
           ),
         );
 
-        expect(find.text('REC MASTER (FASE 4)'), findsOneWidget);
+        expect(find.text('REC MASTER'), findsOneWidget);
+        expect(find.text('REC MASTER (FASE 4)'), findsNothing);
         expect(find.text('ECUALIZADOR PARAMÉTRICO (FASE 4)'), findsOneWidget);
         expect(find.text('COMPRESOR MASTER (FASE 4)'), findsOneWidget);
 

@@ -26,6 +26,7 @@
 #define TUNNER_TWO_PI_F 6.28318530717958647692f
 #define TUNNER_CMD_QUEUE_MASK (TUNNER_ENGINE_CMD_QUEUE_CAPACITY - 1u)
 #define TUNNER_PCM_RING_MASK (TUNNER_ENGINE_PCM_RING_FRAMES - 1u)
+#define TUNNER_MASTER_RING_MASK (TUNNER_ENGINE_MASTER_RING_FRAMES - 1u)
 #define TUNNER_MAX_GAIN_DB 24.0f
 #define TUNNER_MIN_DENOM 1e-12f
 #define TUNNER_ENGINE_DJ_FX_TRACKS 4u
@@ -55,6 +56,13 @@ typedef struct TunnerPcmRing {
     float left[TUNNER_ENGINE_PCM_RING_FRAMES];
     float right[TUNNER_ENGINE_PCM_RING_FRAMES];
 } TunnerPcmRing;
+
+typedef struct TunnerMasterPcmRing {
+    atomic_uint_least32_t write_idx;
+    atomic_uint_least32_t read_idx;
+    float left[TUNNER_ENGINE_MASTER_RING_FRAMES];
+    float right[TUNNER_ENGINE_MASTER_RING_FRAMES];
+} TunnerMasterPcmRing;
 
 typedef struct TunnerTrack {
     uint32_t active;
@@ -132,6 +140,8 @@ struct TunnerAudioEngine {
     TunnerTrack tracks[TUNNER_ENGINE_MAX_TRACKS];
     TunnerBus buses[TUNNER_ENGINE_MAX_BUSES];
     TunnerPcmRing capture_ring;
+    atomic_int master_capture_enabled;
+    TunnerMasterPcmRing master_capture_ring;
 
     uint32_t master_mute;
     TunnerRamp master_gain_ramp;
@@ -965,6 +975,16 @@ static void _tunner_process_chunk(
     TunnerMasterLimiter* lim = &engine->limiter;
     float ceiling = lim->ceiling_linear;
     uint32_t lookahead = lim->lookahead_samples;
+    int master_cap_on = atomic_load_explicit(&engine->master_capture_enabled, memory_order_acquire);
+    TunnerMasterPcmRing* m_ring = &engine->master_capture_ring;
+    uint32_t m_w = 0u;
+    uint32_t m_avail_write = 0u;
+    uint32_t m_written = 0u;
+    if (master_cap_on) {
+        m_w = atomic_load_explicit(&m_ring->write_idx, memory_order_relaxed);
+        uint32_t m_r = atomic_load_explicit(&m_ring->read_idx, memory_order_acquire);
+        m_avail_write = TUNNER_ENGINE_MASTER_RING_FRAMES - (m_w - m_r);
+    }
 
     for (uint32_t i = 0u; i < frames; i++) {
         float mg = _tunner_ramp_next(&engine->master_gain_ramp);
@@ -1039,6 +1059,12 @@ static void _tunner_process_chunk(
             out_l_planar[i] = out_l;
             out_r_planar[i] = out_r;
         }
+        if (master_cap_on && m_written < m_avail_write) {
+            uint32_t m_idx = (m_w + m_written) & TUNNER_MASTER_RING_MASK;
+            m_ring->left[m_idx] = out_l;
+            m_ring->right[m_idx] = out_r;
+            m_written++;
+        }
 
         float al = fabsf(out_l);
         float ar = fabsf(out_r);
@@ -1046,6 +1072,10 @@ static void _tunner_process_chunk(
         if (ar > *master_peak_r) *master_peak_r = ar;
         *sum_sq_l += (double)out_l * (double)out_l;
         *sum_sq_r += (double)out_r * (double)out_r;
+    }
+
+    if (master_cap_on && m_written > 0u) {
+        atomic_store_explicit(&m_ring->write_idx, m_w + m_written, memory_order_release);
     }
 }
 
@@ -1099,6 +1129,9 @@ TUNNER_ENGINE_EXPORT TunnerAudioEngine* tunner_engine_create(
     atomic_init(&engine->cmd_queue.read_idx, 0u);
     atomic_init(&engine->capture_ring.write_idx, 0u);
     atomic_init(&engine->capture_ring.read_idx, 0u);
+    atomic_init(&engine->master_capture_enabled, 0);
+    atomic_init(&engine->master_capture_ring.write_idx, 0u);
+    atomic_init(&engine->master_capture_ring.read_idx, 0u);
 
     for (uint32_t t = 0u; t < TUNNER_ENGINE_MAX_TRACKS; t++) {
         TunnerTrack* track = &engine->tracks[t];
@@ -1413,6 +1446,48 @@ TUNNER_ENGINE_EXPORT int32_t tunner_engine_seek_track(
             (frame_pos < track->deck_buf_frames) ? frame_pos : track->deck_buf_frames;
     }
     return 0;
+}
+
+TUNNER_ENGINE_EXPORT int32_t tunner_engine_set_master_capture_enabled(
+    TunnerAudioEngine* engine,
+    int32_t enabled
+) {
+    if (engine == NULL) {
+        return -1;
+    }
+    if (enabled != 0) {
+        atomic_store_explicit(&engine->master_capture_enabled, 0, memory_order_release);
+        atomic_store_explicit(&engine->master_capture_ring.read_idx, 0u, memory_order_release);
+        atomic_store_explicit(&engine->master_capture_ring.write_idx, 0u, memory_order_release);
+        atomic_store_explicit(&engine->master_capture_enabled, 1, memory_order_release);
+    } else {
+        atomic_store_explicit(&engine->master_capture_enabled, 0, memory_order_release);
+    }
+    return 0;
+}
+
+TUNNER_ENGINE_EXPORT int32_t tunner_engine_read_master_pcm(
+    TunnerAudioEngine* engine,
+    float* out_left,
+    float* out_right,
+    uint32_t max_frames
+) {
+    if (engine == NULL || out_left == NULL || out_right == NULL) {
+        return -1;
+    }
+    TunnerMasterPcmRing* ring = &engine->master_capture_ring;
+    uint32_t r = atomic_load_explicit(&ring->read_idx, memory_order_relaxed);
+    uint32_t w = atomic_load_explicit(&ring->write_idx, memory_order_acquire);
+    uint32_t avail = w - r;
+    uint32_t to_read = (max_frames < avail) ? max_frames : avail;
+
+    for (uint32_t i = 0u; i < to_read; i++) {
+        uint32_t idx = (r + i) & TUNNER_MASTER_RING_MASK;
+        out_left[i] = ring->left[idx];
+        out_right[i] = ring->right[idx];
+    }
+    atomic_store_explicit(&ring->read_idx, r + to_read, memory_order_release);
+    return (int32_t)to_read;
 }
 
 /* ============================================================================

@@ -3606,12 +3606,20 @@ class TunerViewModel extends ChangeNotifier
 
   Future<ExportBundleResult> exportStemsAndMidi({
     StemExportConfig config = const StemExportConfig(),
-  }) {
+  }) async {
+    final activeTake = _recorderController.activeRecording;
+    Uint8List? takeWavBytes;
+    if (config.includeRecordedTake && activeTake != null) {
+      takeWavBytes = await _recorderController.readRecordingWavBytes(
+        activeTake,
+      );
+    }
     return _scoreEditorController.exportStemsAndMidi(
       activePackage: _activePackage,
       mixerConsole: _mixerConsole,
       bpm: _bpm,
-      recordedTake: _recorderController.activeRecording,
+      recordedTake: activeTake,
+      recordedTakeWavBytes: takeWavBytes,
       config: config,
     );
   }
