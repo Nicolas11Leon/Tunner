@@ -3,9 +3,7 @@ abstract class StudioOsAudioEvent {
   /// Marca temporal en microsegundos cuando se generó el evento.
   final int timestampMicroseconds;
 
-  const StudioOsAudioEvent({
-    required this.timestampMicroseconds,
-  });
+  const StudioOsAudioEvent({required this.timestampMicroseconds});
 
   /// Tipo de evento para propósitos de telemetría y registro legible.
   String get eventType;

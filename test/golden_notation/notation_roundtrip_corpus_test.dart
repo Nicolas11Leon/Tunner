@@ -29,13 +29,7 @@ const Map<String, String> _musicXmlKnownDefects = {
   'P09':
       'Known defect TH-04 (A2-US-5.1): MusicXmlScoreParser destruye dobles alteraciones al mapear step/alter via escala cromatica',
   'P10':
-      'Known defect TH-04 (A2-US-5.1): MusicXmlScoreParser destruye ortografia de bemoles y CanonicalMusicXmlExporter omite estado de becuadros (TH-11, A2-US-5.2)',
-  'P11':
-      'Known defect TH-05 (A2-US-5.2): CanonicalMusicXmlExporter solo emite <tie type="start"/> y omite <tie type="stop"/>',
-  'P12':
-      'Known defect TH-05 (A2-US-5.2): CanonicalMusicXmlExporter solo emite <tie type="start"/> y omite <tie type="stop"/>',
-  'P13':
-      'Known defect TH-05 (A2-US-5.2): CanonicalMusicXmlExporter solo emite <tie type="start"/> y omite <tie type="stop"/>',
+      'Known defect TH-04 (A2-US-5.1): MusicXmlScoreParser destruye ortografia de bemoles al mapear step/alter via escala cromatica',
   'P18':
       'Known defect TH-07 (A2-US-5.1): MusicXmlScoreParser redondea duraciones a rejilla de semicorcheas (TH-02) sin <time-modification> en tresillos',
   'P19':
@@ -51,27 +45,9 @@ const Map<String, String> _musicXmlKnownDefects = {
   'P27':
       'Known defect TH-14 (A2-US-5.1): MusicXmlScoreParser solo conserva un BPM global y pierde cambios de tempo intra-partitura',
   'P28':
-      'Known defect TH-09 (A2-US-5.2): MusicXmlScoreParser y CanonicalMusicXmlExporter descartan <dynamics> expresivas',
+      'Known defect TH-09 (A2-US-5.1): MusicXmlScoreParser descarta <dynamics> expresivas',
   'P29':
-      'Known defect TH-12 (A2-US-5.2): MusicXmlScoreParser ignora <unpitched> y CanonicalMusicXmlExporter fija clave de Sol sin soporte de percusion',
-};
-
-const String _musicXmlXsdDefectWithDirectionOnly =
-    'Known defect TH-09 (A2-US-5.2): CanonicalMusicXmlExporter emite <direction> sin <direction-type>';
-
-const String _musicXmlXsdDefectWithAccidentalOrder =
-    'Known defect TH-09 (A2-US-5.2): CanonicalMusicXmlExporter emite <direction> sin <direction-type> y <accidental> antes de <duration>';
-
-const Set<String> _piecesExportingAccidentalBeforeDuration = {
-  'P01',
-  'P02',
-  'P03',
-  'P04',
-  'P05',
-  'P06',
-  'P07',
-  'P08',
-  'P10',
+      'Known defect TH-12 (A2-US-5.1): MusicXmlScoreParser ignora <unpitched> y clave de percusion',
 };
 
 const Map<String, String> _midiKnownDefects = {
@@ -122,52 +98,28 @@ const Map<String, String> _midiKnownDefects = {
 };
 
 const Map<String, String> _abcKnownDefects = {
-  'P01':
-      'Known defect TH-28 (A2-US-5.5): AbcScoreParser nunca asigna keySignatureFifths en MeasureEntity',
-  'P02':
-      'Known defect TH-28 (A2-US-5.5): AbcScoreParser nunca asigna keySignatureFifths en MeasureEntity',
-  'P03':
-      'Known defect TH-28 (A2-US-5.5): AbcScoreParser nunca asigna keySignatureFifths en MeasureEntity',
-  'P04':
-      'Known defect TH-28 (A2-US-5.5): AbcScoreParser nunca asigna keySignatureFifths en MeasureEntity',
-  'P05':
-      'Known defect TH-28 (A2-US-5.5): AbcScoreParser nunca asigna keySignatureFifths en MeasureEntity',
-  'P06':
-      'Known defect TH-28 (A2-US-5.5): AbcScoreParser nunca asigna keySignatureFifths en MeasureEntity',
-  'P07':
-      'Known defect TH-28 (A2-US-5.5): AbcScoreParser nunca asigna keySignatureFifths en MeasureEntity',
-  'P08':
-      'Known defect TH-28 (A2-US-5.5): AbcScoreParser nunca asigna keySignatureFifths en MeasureEntity',
-  'P10':
-      'Known defect TH-28 (A2-US-5.5): AbcScoreParser omite keySignatureFifths y persistencia de alteraciones en compas (TH-27) y CanonicalAbcExporter omite becuadro (TH-26)',
   'P11':
-      'Known defect TH-28 (A2-US-5.5): AbcScoreParser ignora ligaduras intra-compas "-" sin marcar isTied',
+      'Known defect TH-28 (A2-US-5.6): AbcScoreParser ignora ligaduras intra-compas "-" sin marcar isTied',
   'P12':
-      'Known defect TH-28 (A2-US-5.5): AbcScoreParser ignora ligaduras inter-compas "-" sin marcar isTied',
+      'Known defect TH-28 (A2-US-5.6): AbcScoreParser ignora ligaduras inter-compas "-" sin marcar isTied',
   'P13':
-      'Known defect TH-28 (A2-US-5.5): AbcScoreParser ignora cadenas de ligaduras "-" sin marcar isTied',
-  'P18':
-      'Known defect TH-28 (A2-US-5.5): AbcScoreParser no soporta grupos irregulares (3 en tresillos de corcheas',
-  'P19':
-      'Known defect TH-28 (A2-US-5.5): AbcScoreParser no soporta grupos irregulares (3 en tresillos de negras',
-  'P20':
-      'Known defect TH-28 (A2-US-5.5): AbcScoreParser no soporta grupos irregulares (5 en cincillos de semicorcheas',
+      'Known defect TH-28 (A2-US-5.6): AbcScoreParser ignora cadenas de ligaduras "-" sin marcar isTied',
   'P21':
-      'Known defect TH-28 (A2-US-5.5): AbcScoreParser concatena bloques [V:...] secuencialmente en lugar de separarlos en voces',
+      'Known defect TH-28 (A2-US-5.6): AbcScoreParser concatena bloques [V:...] secuencialmente en lugar de separarlos en voces',
   'P23':
-      'Known defect TH-28 (A2-US-5.5): AbcScoreParser concatena bloques [V:...] de Grand Staff en un solo pentagrama',
+      'Known defect TH-28 (A2-US-5.6): AbcScoreParser concatena bloques [V:...] de Grand Staff en un solo pentagrama',
   'P24':
-      'Known defect TH-28 (A2-US-5.5): AbcScoreParser ignora transpose= en cabecera K:/V:',
+      'Known defect TH-28 (A2-US-5.6): AbcScoreParser ignora transpose= en cabecera K:/V:',
   'P25':
-      'Known defect TH-28 (A2-US-5.5): AbcScoreParser ignora transpose= en cabecera K:/V:',
+      'Known defect TH-28 (A2-US-5.6): AbcScoreParser ignora transpose= en cabecera K:/V:',
   'P26':
-      'Known defect TH-28 (A2-US-5.5): AbcScoreParser ignora transpose= en cabecera K:/V:',
+      'Known defect TH-28 (A2-US-5.6): AbcScoreParser ignora transpose= en cabecera K:/V:',
   'P27':
-      'Known defect TH-28 (A2-US-5.5): AbcScoreParser descarta cambios de tempo inline [Q:1/4=...]',
+      'Known defect TH-28 (A2-US-5.6): AbcScoreParser descarta cambios de tempo inline [Q:1/4=...]',
   'P28':
-      'Known defect TH-28 (A2-US-5.5): AbcScoreParser elimina decoraciones dinamicas !pp!/!mf!/!ff!',
+      'Known defect TH-28 (A2-US-5.6): AbcScoreParser elimina decoraciones dinamicas !pp!/!mf!/!ff!',
   'P29':
-      'Known defect TH-28 (A2-US-5.5): AbcScoreParser ignora clef=perc y %%MIDI channel 10',
+      'Known defect TH-28 (A2-US-5.6): AbcScoreParser ignora clef=perc y %%MIDI channel 10',
 };
 
 void main() {
@@ -227,10 +179,6 @@ void main() {
 
   group('Corpus MusicXML Exportado vs XSD 4.0 Offline (30 piezas)', () {
     for (final piece in NotationCorpusCatalog.pieces) {
-      final skipReason =
-          _piecesExportingAccidentalBeforeDuration.contains(piece.id)
-          ? _musicXmlXsdDefectWithAccidentalOrder
-          : _musicXmlXsdDefectWithDirectionOnly;
       test('${piece.id} ${piece.title} [XSD 4.0]', () async {
         final inputBytes = Uint8List.fromList(utf8.encode(piece.musicXmlInput));
         final parsed = await xmlParser.parseScoreData(
@@ -245,7 +193,7 @@ void main() {
           reason:
               '${piece.id} exported MusicXML failed XSD:\n${xsdResult.formatSummary()}',
         );
-      }, skip: skipReason);
+      });
     }
   });
 
@@ -827,14 +775,15 @@ void _assertAbcParsedScore({
         equals(en.staff),
         reason: '${piece.id} [$stage] m$mIdx[$i] staff',
       );
+      final measureTpq = score.measures[mIdx].ticksPerQuarter.toDouble();
       expect(
         an.startTick.toDouble(),
-        closeTo(en.startQuarter * 4.0, 0.01),
+        closeTo(en.startQuarter * measureTpq, 0.01),
         reason: '${piece.id} [$stage] m$mIdx[$i] startTick',
       );
       expect(
         an.durationTicks.toDouble(),
-        closeTo(en.durationQuarters * 4.0, 0.01),
+        closeTo(en.durationQuarters * measureTpq, 0.01),
         reason: '${piece.id} [$stage] m$mIdx[$i] durationTicks',
       );
       if (!en.isRest) {

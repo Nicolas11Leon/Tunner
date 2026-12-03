@@ -2,9 +2,13 @@ import 'dart:math' as math;
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import '../../../core/domain/theory/theory.dart' hide TimeSignature;
+import '../../../core/notation/engraving_rules.dart';
+import '../../../core/notation/measure_accidental_resolver.dart';
+import '../../../core/notation/smufl_font_metadata.dart';
 import '../../../core/theme/tunner_theme.dart';
 import '../../instrument/domain/instrument_profile_entity.dart';
 import '../domain/score_tree.dart';
+import 'smufl/bravura_font_loader.dart';
 import 'smufl/smufl_glyph_path_engine.dart';
 
 /// Alias retrocompatible para la paleta cromática del pentagrama.
@@ -39,6 +43,164 @@ class _GlyphCacheKey {
   @override
   int get hashCode =>
       Object.hash(text, fontFamily, fontSize, colorValue, fontWeight);
+}
+
+/// Registro geometrico determinista de una nota o silencio grabado en el canvas.
+class EngravedNoteLayout {
+  final int noteIndex;
+  final HierarchicalNote note;
+  final Offset center;
+  final double noteheadDx;
+  final double crossVoiceDx;
+  final String noteheadGlyphName;
+  final EngravingRhythmicFigure figure;
+  final int stepFromLine1;
+  final String? displayedAccidental;
+  final Offset? accidentalCenter;
+  final List<Offset> dotCenters;
+  final bool stemIsUp;
+  final bool isTieReceiver;
+
+  const EngravedNoteLayout({
+    required this.noteIndex,
+    required this.note,
+    required this.center,
+    required this.noteheadDx,
+    required this.crossVoiceDx,
+    required this.noteheadGlyphName,
+    required this.figure,
+    required this.stepFromLine1,
+    required this.displayedAccidental,
+    required this.accidentalCenter,
+    required this.dotCenters,
+    required this.stemIsUp,
+    required this.isTieReceiver,
+  });
+}
+
+/// Geometria exacta de una plica (individual, unificada de acorde o ligada a barra).
+class EngravedStemLayout {
+  final int staff;
+  final int voice;
+  final int startTick;
+  final List<int> noteIndices;
+  final bool isUp;
+  final double stemX;
+  final double startY;
+  final double endY;
+  final int flagCount;
+  final bool isBeamed;
+
+  const EngravedStemLayout({
+    required this.staff,
+    required this.voice,
+    required this.startTick,
+    required this.noteIndices,
+    required this.isUp,
+    required this.stemX,
+    required this.startY,
+    required this.endY,
+    required this.flagCount,
+    required this.isBeamed,
+  });
+}
+
+/// Segmento de barra primaria, secundaria o fraccionada parcial.
+class EngravedBeamSegmentLayout {
+  final int level;
+  final Offset start;
+  final Offset end;
+  final bool isFractionalHook;
+
+  const EngravedBeamSegmentLayout({
+    required this.level,
+    required this.start,
+    required this.end,
+    this.isFractionalHook = false,
+  });
+}
+
+/// Grupo de barras (`beaming`) con ecuacion de recta exacta para verificacion geometrica.
+class EngravedBeamGroupLayout {
+  final int staff;
+  final int voice;
+  final bool stemIsUp;
+  final List<EngravedStemLayout> stems;
+  final List<EngravedBeamSegmentLayout> segments;
+  final Offset primaryStart;
+  final Offset primaryEnd;
+  final double slope;
+
+  const EngravedBeamGroupLayout({
+    required this.staff,
+    required this.voice,
+    required this.stemIsUp,
+    required this.stems,
+    required this.segments,
+    required this.primaryStart,
+    required this.primaryEnd,
+    required this.slope,
+  });
+
+  /// Evalua la coordenada Y exacta de la barra primaria para una coordenada horizontal [x].
+  double beamYAtX(double x) =>
+      primaryStart.dy + (slope * (x - primaryStart.dx));
+}
+
+/// Geometria de una ligadura de prolongacion (`tie`) intra-compas o inter-compas.
+class EngravedTieLayout {
+  final int sourceNoteIndex;
+  final int? targetNoteIndex;
+  final int staff;
+  final int voice;
+  final Offset start;
+  final Offset control;
+  final Offset end;
+  final bool isCrossMeasureOutgoing;
+  final bool isCrossMeasureIncoming;
+
+  const EngravedTieLayout({
+    required this.sourceNoteIndex,
+    required this.targetNoteIndex,
+    required this.staff,
+    required this.voice,
+    required this.start,
+    required this.control,
+    required this.end,
+    required this.isCrossMeasureOutgoing,
+    required this.isCrossMeasureIncoming,
+  });
+}
+
+/// Resultado completo y determinista del motor de grabado para un compas y tamano dados.
+class EngravedMeasureLayout {
+  final double staffSpacing;
+  final double leftMargin;
+  final double barX;
+  final List<EngravedNoteLayout> notes;
+  final List<EngravedStemLayout> stems;
+  final List<EngravedBeamGroupLayout> beamGroups;
+  final List<EngravedTieLayout> ties;
+
+  const EngravedMeasureLayout({
+    required this.staffSpacing,
+    required this.leftMargin,
+    required this.barX,
+    required this.notes,
+    required this.stems,
+    required this.beamGroups,
+    required this.ties,
+  });
+
+  static const EngravedMeasureLayout empty = EngravedMeasureLayout(
+    staffSpacing: 0.0,
+    leftMargin: 0.0,
+    barX: 0.0,
+    notes: [],
+    stems: [],
+    beamGroups: [],
+    ties: [],
+  );
 }
 
 /// Registro de ejecución de una nota o silencio por el usuario para coloreado histórico.
@@ -82,20 +244,14 @@ class RealSheetMusicPainter extends CustomPainter {
   final String? ghostHoverNoteName;
   final int ghostHoverDurationTicks;
   final bool ghostHoverIsRest;
+  final int ticksPerQuarter;
+  final List<HierarchicalNote> previousMeasureNotes;
+  final List<HierarchicalNote> nextMeasureNotes;
 
   bool get hasGhostHoverPreview =>
       ghostHoverTick != null &&
       (ghostHoverIsRest ||
           (ghostHoverNoteName != null && ghostHoverNoteName!.isNotEmpty));
-
-  static final RegExp _flatNoteRegExp = RegExp(
-    r'^([A-Ga-g]|Do|Re|Mi|Fa|Sol|La|Si)b',
-    caseSensitive: false,
-  );
-  static final RegExp _naturalNoteRegExp = RegExp(
-    r'^([A-Ga-g]|Do|Re|Mi|Fa|Sol|La|Si)n',
-    caseSensitive: false,
-  );
 
   final SmuflGlyphPathEngine _smuflEngine;
 
@@ -142,6 +298,9 @@ class RealSheetMusicPainter extends CustomPainter {
     this.ghostHoverNoteName,
     this.ghostHoverDurationTicks = 4,
     this.ghostHoverIsRest = false,
+    this.ticksPerQuarter = legacyTicksPerQuarter,
+    this.previousMeasureNotes = const [],
+    this.nextMeasureNotes = const [],
     this.paintDynamicLayer = true,
     SmuflGlyphPathEngine? smuflEngine,
   }) : _smuflEngine = smuflEngine ?? const SmuflGlyphPathEngine();
@@ -158,8 +317,11 @@ class RealSheetMusicPainter extends CustomPainter {
   int _computeStaticHash() {
     return Object.hash(
       Object.hashAll(notes),
+      Object.hashAll(previousMeasureNotes),
+      Object.hashAll(nextMeasureNotes),
       _hashHistoryEvaluations(history),
       timeSignature,
+      ticksPerQuarter,
       measureIndex,
       totalMeasures,
       palette,
@@ -169,6 +331,9 @@ class RealSheetMusicPainter extends CustomPainter {
       enableSemanticNoteColoring,
       loopStartMeasure,
       loopEndMeasure,
+      _smuflEngine.fontFamily,
+      BravuraFontLoader.fontLoadEpoch,
+      SmuflMetadataRegistry.isLoadedFromAsset,
     );
   }
 
@@ -268,7 +433,7 @@ class RealSheetMusicPainter extends CustomPainter {
   /// usando [SpelledPitch.diatonicStep] del nucleo canonico.
   static int computeNoteStepForClef(String note, InstrumentClef clef) {
     if (note.isEmpty || note == '--') return -100;
-    final spelled = PitchConverter.tryParse(note);
+    final spelled = MeasureAccidentalResolver.tryParsePitch(note);
     final int absStep = spelled != null ? spelled.diatonicStep : (4 * 7);
 
     final refStep = switch (clef) {
@@ -311,7 +476,10 @@ class RealSheetMusicPainter extends CustomPainter {
       1.0,
       size.width - leftMargin - rightMargin,
     );
-    final int totalMeasureTicks = math.max(1, timeSignature.totalTicks);
+    final int totalMeasureTicks = math.max(
+      1,
+      timeSignature.totalTicksForPpq(ticksPerQuarter),
+    );
     final double relativeX = (localOffset.dx - leftMargin).clamp(
       0.0,
       playAreaWidth - 0.01,
@@ -361,7 +529,10 @@ class RealSheetMusicPainter extends CustomPainter {
     final double rightMargin = 20.0;
     final double playAreaWidth = size.width - leftMargin - rightMargin;
     if (playAreaWidth <= 0) return null;
-    final int totalMeasureTicks = math.max(1, timeSignature.totalTicks);
+    final int totalMeasureTicks = math.max(
+      1,
+      timeSignature.totalTicksForPpq(ticksPerQuarter),
+    );
     final double stepWidth = playAreaWidth / totalMeasureTicks;
 
     final double staffCenterY = size.height / 2.0;
@@ -483,20 +654,691 @@ class RealSheetMusicPainter extends CustomPainter {
     }
   }
 
-  void _paintStaticScore(Canvas canvas, Size size) {
-    final linePaint = Paint()
-      ..color = palette.staffLinesColor
-      ..strokeWidth = 2.0;
+  List<EngravingNoteInput> _buildEngravingInputs(
+    List<HierarchicalNote> source,
+  ) {
+    return [
+      for (int i = 0; i < source.length; i++)
+        () {
+          final n = source[i];
+          final parsed = n.isRest
+              ? null
+              : MeasureAccidentalResolver.tryParsePitch(n.noteName);
+          return EngravingNoteInput(
+            index: i,
+            startTick: n.startTick,
+            durationTicks: n.durationTicks,
+            noteName: n.noteName,
+            isRest: n.isRest,
+            isTied: n.isTied,
+            voice: n.voice,
+            staff: n.staff,
+            parsedPitch: parsed,
+            stepFromLine1: n.isRest ? 0 : getNoteStep(n.noteName),
+            figure: EngravingRhythmicFigure.fromDurationTicks(
+              n.durationTicks,
+              ticksPerQuarter: ticksPerQuarter,
+            ),
+          );
+        }(),
+    ];
+  }
 
+  /// Calcula de forma determinista toda la geometria de grabado del compas para [size].
+  EngravedMeasureLayout computeEngravingLayout(Size size) {
+    if (!size.width.isFinite ||
+        !size.height.isFinite ||
+        size.width <= 0 ||
+        size.height <= 0) {
+      return EngravedMeasureLayout.empty;
+    }
+
+    final double staffSpacing = _computeStaffSpacing(size);
+    if (!staffSpacing.isFinite || staffSpacing <= 0) {
+      return EngravedMeasureLayout.empty;
+    }
+
+    final engraving = _smuflEngine.engravingDefaults;
+    final metadata = _smuflEngine.resolvedMetadata;
     final double leftMargin = _computeLeftMargin();
-    final double rightMargin = 20.0;
+    const double rightMargin = 20.0;
     final double playAreaWidth = math.max(
       1.0,
       size.width - leftMargin - rightMargin,
     );
-    final int totalMeasureTicks = math.max(1, timeSignature.totalTicks);
+    final int totalMeasureTicks = math.max(
+      1,
+      timeSignature.totalTicksForPpq(ticksPerQuarter),
+    );
     final double stepWidth = playAreaWidth / totalMeasureTicks;
+    final double barX = size.width - rightMargin;
+    final double centerY = size.height / 2.0;
+    final double baseLine1Y = centerY + (staffSpacing * 2.0);
+    final double centerLine3Y = baseLine1Y - (2.0 * staffSpacing);
+
+    if (notes.isEmpty) {
+      return EngravedMeasureLayout(
+        staffSpacing: staffSpacing,
+        leftMargin: leftMargin,
+        barX: barX,
+        notes: const [],
+        stems: const [],
+        beamGroups: const [],
+        ties: const [],
+      );
+    }
+
+    final currentInputs = _buildEngravingInputs(notes);
+    final prevInputs = previousMeasureNotes.isEmpty
+        ? const <EngravingNoteInput>[]
+        : _buildEngravingInputs(previousMeasureNotes);
+    final nextInputs = nextMeasureNotes.isEmpty
+        ? const <EngravingNoteInput>[]
+        : _buildEngravingInputs(nextMeasureNotes);
+
+    final double defaultHeadWidth =
+        metadata.bboxFor('noteheadBlack')?.width ?? 1.18;
+    final double stemThicknessSpaces = engraving.stemThickness;
+
+    final chordColumns = EngravingRulesPlanner.planChordColumns(
+      items: currentInputs,
+      noteheadWidthSpaces: defaultHeadWidth,
+      stemThicknessSpaces: stemThicknessSpaces,
+    );
+
+    final beamPlans = EngravingRulesPlanner.planBeamGroups(
+      columns: chordColumns,
+      timeSignature: timeSignature.toTheory(),
+      ticksPerQuarter: ticksPerQuarter,
+    );
+
+    final Map<int, bool> stemUpByNoteIndex = {};
+    final Map<int, double> noteheadDxByNoteIndex = {};
+    final Map<int, double> crossVoiceDxByNoteIndex = {};
+    final Map<int, EngravingChordColumn> columnByNoteIndex = {};
+
+    for (final col in chordColumns) {
+      for (final idx in col.noteIndices) {
+        stemUpByNoteIndex[idx] = col.stemIsUp;
+        noteheadDxByNoteIndex[idx] =
+            (col.noteheadDxSpaces[idx] ?? 0.0) * staffSpacing;
+        crossVoiceDxByNoteIndex[idx] = col.crossVoiceDxSpaces * staffSpacing;
+        columnByNoteIndex[idx] = col;
+      }
+    }
+
+    final Set<int> beamedNoteIndices = {};
+    for (final group in beamPlans) {
+      for (final col in group.columns) {
+        for (final idx in col.noteIndices) {
+          stemUpByNoteIndex[idx] = group.stemIsUp;
+          beamedNoteIndices.add(idx);
+        }
+      }
+    }
+
+    final tieResult = EngravingRulesPlanner.resolveTies(
+      currentItems: currentInputs,
+      stemUpByNoteIndex: stemUpByNoteIndex,
+      previousItems: prevInputs,
+      nextItems: nextInputs,
+    );
+
+    // Calcular alteraciones visibles con el algoritmo canonico por compas
+    final accidentalInputs = <MeasureAccidentalInput>[
+      for (final item in currentInputs)
+        MeasureAccidentalInput(
+          id: item.index,
+          startTick: item.startTick,
+          staff: item.staff,
+          voice: item.voice,
+          step: item.parsedPitch?.step.letter ?? 'C',
+          alter: item.parsedPitch?.alter ?? 0,
+          octave: item.parsedPitch?.octave ?? 4,
+          isPitched: !item.isRest && item.parsedPitch != null,
+          isTieReceiver: tieResult.tieReceiverNoteIndices.contains(item.index),
+        ),
+    ];
+
+    final resolvedAccidentals =
+        MeasureAccidentalResolver.resolveMeasureAccidentals(
+          notes: accidentalInputs,
+          keySignatureFifths: keySignatureFifths,
+        );
+
+    // Calcular centros de cabezas, silencios, puntillos y escalonado de alteraciones por columna
+    final noteCenters = List<Offset>.filled(notes.length, Offset.zero);
+    final dotCentersList = List<List<Offset>>.filled(notes.length, const []);
+    final accidentalCenters = List<Offset?>.filled(notes.length, null);
+
+    double noteBaseCenterX(int index) {
+      final n = notes[index];
+      final startX = leftMargin + (n.startTick * stepWidth);
+      return startX + (stepWidth / 2.0);
+    }
+
+    for (final item in currentInputs) {
+      final idx = item.index;
+      final baseCenterX = noteBaseCenterX(idx);
+      if (item.isRest) {
+        final center = Offset(baseCenterX, centerLine3Y);
+        noteCenters[idx] = center;
+        if (item.figure.dots > 0) {
+          final restWidth =
+              metadata.bboxFor(item.figure.restGlyphName)?.width ?? 1.08;
+          final dots = <Offset>[];
+          final firstDotX =
+              center.dx + ((restWidth / 2.0 + 0.35) * staffSpacing);
+          for (int d = 0; d < item.figure.dots; d++) {
+            dots.add(
+              Offset(
+                firstDotX + (d * 0.55 * staffSpacing),
+                centerLine3Y - (staffSpacing * 0.5),
+              ),
+            );
+          }
+          dotCentersList[idx] = dots;
+        }
+      } else {
+        final dx =
+            (noteheadDxByNoteIndex[idx] ?? 0.0) +
+            (crossVoiceDxByNoteIndex[idx] ?? 0.0);
+        final noteY = baseLine1Y - (item.stepFromLine1 * (staffSpacing / 2.0));
+        noteCenters[idx] = Offset(baseCenterX + dx, noteY);
+      }
+    }
+
+    // Puntillos por columna (alineados a la derecha de la cabeza mas desplazada a la derecha)
+    for (final col in chordColumns) {
+      double maxRightEdge = double.negativeInfinity;
+      for (final idx in col.noteIndices) {
+        final item = currentInputs[idx];
+        final w =
+            metadata.bboxFor(item.figure.noteheadGlyphName)?.width ??
+            defaultHeadWidth;
+        final rightEdge = noteCenters[idx].dx + ((w / 2.0) * staffSpacing);
+        if (rightEdge > maxRightEdge) maxRightEdge = rightEdge;
+      }
+
+      for (final idx in col.noteIndices) {
+        final item = currentInputs[idx];
+        if (item.figure.dots <= 0) continue;
+        final noteY = noteCenters[idx].dy;
+        final dotY = (item.stepFromLine1 % 2 == 0)
+            ? noteY - (staffSpacing * 0.28)
+            : noteY;
+        final firstDotX = maxRightEdge + (0.35 * staffSpacing);
+        dotCentersList[idx] = [
+          for (int d = 0; d < item.figure.dots; d++)
+            Offset(firstDotX + (d * 0.55 * staffSpacing), dotY),
+        ];
+      }
+
+      // Escalonamiento de alteraciones multiples en el mismo acorde
+      final accIndices =
+          col.noteIndices
+              .where((idx) => resolvedAccidentals[idx] != null)
+              .toList()
+            ..sort(
+              (a, b) => currentInputs[b].stepFromLine1.compareTo(
+                currentInputs[a].stepFromLine1,
+              ),
+            );
+
+      if (accIndices.isNotEmpty) {
+        double minLeftEdge = double.infinity;
+        for (final idx in col.noteIndices) {
+          final item = currentInputs[idx];
+          final w =
+              metadata.bboxFor(item.figure.noteheadGlyphName)?.width ??
+              defaultHeadWidth;
+          final leftEdge = noteCenters[idx].dx - ((w / 2.0) * staffSpacing);
+          if (leftEdge < minLeftEdge) minLeftEdge = leftEdge;
+        }
+        final double baseAccX = minLeftEdge - (staffSpacing * 0.65);
+        int columnSlot = 0;
+        int? prevStep;
+        for (final idx in accIndices) {
+          final curStep = currentInputs[idx].stepFromLine1;
+          if (prevStep != null && (prevStep - curStep).abs() < 4) {
+            columnSlot++;
+          } else {
+            columnSlot = 0;
+          }
+          prevStep = curStep;
+          accidentalCenters[idx] = Offset(
+            baseAccX - (columnSlot * staffSpacing * 1.05),
+            noteCenters[idx].dy,
+          );
+        }
+      }
+    }
+
+    // Construccion de grupos de barras y calculo exacto de plicas
+    final engravedBeamGroups = <EngravedBeamGroupLayout>[];
+    final allStems = <EngravedStemLayout>[];
+
+    for (final group in beamPlans) {
+      final groupLayout = _buildBeamGroupLayout(
+        group: group,
+        currentInputs: currentInputs,
+        noteCenters: noteCenters,
+        baseLine1Y: baseLine1Y,
+        staffSpacing: staffSpacing,
+        engraving: engraving,
+        noteBaseCenterX: noteBaseCenterX,
+      );
+      engravedBeamGroups.add(groupLayout);
+      allStems.addAll(groupLayout.stems);
+    }
+
+    // Plicas individuales / acordes no agrupados bajo barra
+    for (final col in chordColumns) {
+      if (!col.figure.hasStem) continue;
+      final isBeamed = col.noteIndices.any(beamedNoteIndices.contains);
+      if (isBeamed) continue;
+
+      final stemIsUp = col.stemIsUp;
+      final baseCenterX =
+          noteBaseCenterX(col.noteIndices.first) +
+          (col.crossVoiceDxSpaces * staffSpacing);
+      final glyphName = col.figure.noteheadGlyphName;
+      final double stemX = _smuflEngine.computeStemX(
+        Offset(baseCenterX, 0.0),
+        staffSpacing,
+        isUp: stemIsUp,
+        noteheadGlyphName: glyphName,
+      );
+
+      final anchorNoteIdx = stemIsUp
+          ? col.noteIndices.first
+          : col.noteIndices.last;
+      final tipAnchorNoteIdx = stemIsUp
+          ? col.noteIndices.last
+          : col.noteIndices.first;
+      final double startY = _smuflEngine.computeStemStartY(
+        Offset(baseCenterX, noteCenters[anchorNoteIdx].dy),
+        staffSpacing,
+        isUp: stemIsUp,
+        noteheadGlyphName: glyphName,
+      );
+
+      final extraFlagSpaces = col.figure.flagCount >= 3
+          ? (col.figure.flagCount - 2) * 0.5
+          : 0.0;
+      final stemLen =
+          (SmuflGlyphPathEngine.defaultStemLengthSpaces + extraFlagSpaces) *
+          staffSpacing;
+      final double endY = stemIsUp
+          ? (noteCenters[tipAnchorNoteIdx].dy - stemLen)
+          : (noteCenters[tipAnchorNoteIdx].dy + stemLen);
+
+      allStems.add(
+        EngravedStemLayout(
+          staff: col.staff,
+          voice: col.voice,
+          startTick: col.startTick,
+          noteIndices: col.noteIndices,
+          isUp: stemIsUp,
+          stemX: stemX,
+          startY: startY,
+          endY: endY,
+          flagCount: col.figure.flagCount,
+          isBeamed: false,
+        ),
+      );
+    }
+
+    // Geometria de ligaduras
+    final voicesPerStaff = <int, Set<int>>{};
+    for (final item in currentInputs) {
+      if (!item.isRest) {
+        voicesPerStaff.putIfAbsent(item.staff, () => <int>{}).add(item.voice);
+      }
+    }
+
+    final engravedTies = <EngravedTieLayout>[];
+    for (final tie in tieResult.connections) {
+      final isPolyphonicStaff = (voicesPerStaff[tie.staff]?.length ?? 1) > 1;
+      final double curveDir;
+      if (isPolyphonicStaff) {
+        curveDir = tie.voice.isOdd ? -1.0 : 1.0;
+      } else {
+        curveDir = tie.stemIsUp ? 1.0 : -1.0;
+      }
+
+      if (tie.isCrossMeasureOutgoing) {
+        final srcCenter = noteCenters[tie.sourceNoteIndex];
+        final p1 = Offset(
+          srcCenter.dx + (staffSpacing * 0.55),
+          srcCenter.dy + (curveDir * staffSpacing * 0.25),
+        );
+        final endX = math.max(p1.dx + (staffSpacing * 0.8), barX - 2.0);
+        final p2 = Offset(endX, p1.dy);
+        final control = Offset(
+          (p1.dx + p2.dx) / 2.0,
+          p1.dy + (curveDir * staffSpacing * 0.65),
+        );
+        engravedTies.add(
+          EngravedTieLayout(
+            sourceNoteIndex: tie.sourceNoteIndex,
+            targetNoteIndex: null,
+            staff: tie.staff,
+            voice: tie.voice,
+            start: p1,
+            control: control,
+            end: p2,
+            isCrossMeasureOutgoing: true,
+            isCrossMeasureIncoming: false,
+          ),
+        );
+      } else if (tie.isCrossMeasureIncoming && tie.targetNoteIndex != null) {
+        final dstCenter = noteCenters[tie.targetNoteIndex!];
+        final p2 = Offset(
+          dstCenter.dx - (staffSpacing * 0.55),
+          dstCenter.dy + (curveDir * staffSpacing * 0.25),
+        );
+        final startX = math.max(
+          leftMargin - (staffSpacing * 0.8),
+          p2.dx - (staffSpacing * 1.8),
+        );
+        final p1 = Offset(startX, p2.dy);
+        final control = Offset(
+          (p1.dx + p2.dx) / 2.0,
+          p2.dy + (curveDir * staffSpacing * 0.65),
+        );
+        engravedTies.add(
+          EngravedTieLayout(
+            sourceNoteIndex: tie.sourceNoteIndex,
+            targetNoteIndex: tie.targetNoteIndex,
+            staff: tie.staff,
+            voice: tie.voice,
+            start: p1,
+            control: control,
+            end: p2,
+            isCrossMeasureOutgoing: false,
+            isCrossMeasureIncoming: true,
+          ),
+        );
+      } else if (tie.targetNoteIndex != null) {
+        final srcCenter = noteCenters[tie.sourceNoteIndex];
+        final dstCenter = noteCenters[tie.targetNoteIndex!];
+        final p1 = Offset(
+          srcCenter.dx + (staffSpacing * 0.55),
+          srcCenter.dy + (curveDir * staffSpacing * 0.25),
+        );
+        final p2 = Offset(
+          dstCenter.dx - (staffSpacing * 0.55),
+          dstCenter.dy + (curveDir * staffSpacing * 0.25),
+        );
+        final span = math.max(staffSpacing, p2.dx - p1.dx);
+        final arch = math.min(
+          staffSpacing * 1.15,
+          math.max(staffSpacing * 0.55, span * 0.18),
+        );
+        final control = Offset(
+          (p1.dx + p2.dx) / 2.0,
+          ((p1.dy + p2.dy) / 2.0) + (curveDir * arch),
+        );
+        engravedTies.add(
+          EngravedTieLayout(
+            sourceNoteIndex: tie.sourceNoteIndex,
+            targetNoteIndex: tie.targetNoteIndex,
+            staff: tie.staff,
+            voice: tie.voice,
+            start: p1,
+            control: control,
+            end: p2,
+            isCrossMeasureOutgoing: false,
+            isCrossMeasureIncoming: false,
+          ),
+        );
+      }
+    }
+
+    final engravedNotes = <EngravedNoteLayout>[
+      for (final item in currentInputs)
+        EngravedNoteLayout(
+          noteIndex: item.index,
+          note: notes[item.index],
+          center: noteCenters[item.index],
+          noteheadDx: noteheadDxByNoteIndex[item.index] ?? 0.0,
+          crossVoiceDx: crossVoiceDxByNoteIndex[item.index] ?? 0.0,
+          noteheadGlyphName: item.figure.noteheadGlyphName,
+          figure: item.figure,
+          stepFromLine1: item.stepFromLine1,
+          displayedAccidental: resolvedAccidentals[item.index],
+          accidentalCenter: accidentalCenters[item.index],
+          dotCenters: dotCentersList[item.index],
+          stemIsUp: stemUpByNoteIndex[item.index] ?? true,
+          isTieReceiver: tieResult.tieReceiverNoteIndices.contains(item.index),
+        ),
+    ];
+
+    return EngravedMeasureLayout(
+      staffSpacing: staffSpacing,
+      leftMargin: leftMargin,
+      barX: barX,
+      notes: engravedNotes,
+      stems: allStems,
+      beamGroups: engravedBeamGroups,
+      ties: engravedTies,
+    );
+  }
+
+  EngravedBeamGroupLayout _buildBeamGroupLayout({
+    required BeamGroupPlan group,
+    required List<EngravingNoteInput> currentInputs,
+    required List<Offset> noteCenters,
+    required double baseLine1Y,
+    required double staffSpacing,
+    required SmuflEngravingDefaults engraving,
+    required double Function(int noteIndex) noteBaseCenterX,
+  }) {
+    final cols = group.columns;
+    final stemIsUp = group.stemIsUp;
+    final stemXs = <double>[];
+    final beamSideYs = <double>[];
+    final startYs = <double>[];
+    int maxBeamCount = 1;
+
+    for (final col in cols) {
+      if (col.figure.beamCount > maxBeamCount) {
+        maxBeamCount = col.figure.beamCount;
+      }
+      final baseCenterX =
+          noteBaseCenterX(col.noteIndices.first) +
+          (col.crossVoiceDxSpaces * staffSpacing);
+      final glyphName = col.figure.noteheadGlyphName;
+      final stemX = _smuflEngine.computeStemX(
+        Offset(baseCenterX, 0.0),
+        staffSpacing,
+        isUp: stemIsUp,
+        noteheadGlyphName: glyphName,
+      );
+      stemXs.add(stemX);
+
+      final beamSideIdx = stemIsUp
+          ? col.noteIndices.last
+          : col.noteIndices.first;
+      final awaySideIdx = stemIsUp
+          ? col.noteIndices.first
+          : col.noteIndices.last;
+      beamSideYs.add(noteCenters[beamSideIdx].dy);
+      startYs.add(
+        _smuflEngine.computeStemStartY(
+          Offset(baseCenterX, noteCenters[awaySideIdx].dy),
+          staffSpacing,
+          isUp: stemIsUp,
+          noteheadGlyphName: glyphName,
+        ),
+      );
+    }
+
+    final double firstX = stemXs.first;
+    final double lastX = stemXs.last;
+    final double spanX = lastX - firstX;
+    final double firstY = beamSideYs.first;
+    final double lastY = beamSideYs.last;
+
+    bool isConcave = false;
+    if (cols.length >= 3) {
+      for (int i = 1; i < cols.length - 1; i++) {
+        if (stemIsUp && beamSideYs[i] < math.min(firstY, lastY)) {
+          isConcave = true;
+          break;
+        }
+        if (!stemIsUp && beamSideYs[i] > math.max(firstY, lastY)) {
+          isConcave = true;
+          break;
+        }
+      }
+    }
+
+    double slope = 0.0;
+    if (!isConcave && spanX.abs() > 1e-4 && (lastY - firstY).abs() > 1e-4) {
+      final rawSlope = (lastY - firstY) / spanX;
+      final maxSlopeFromRise = (staffSpacing * 1.5) / spanX;
+      final maxSlope = math.min(0.30, maxSlopeFromRise);
+      slope = rawSlope.clamp(-maxSlope, maxSlope);
+    }
+
+    final double beamStep =
+        staffSpacing * (engraving.beamThickness + engraving.beamSpacing);
+    final double extraBeamClearance = (maxBeamCount - 1) * beamStep * 0.65;
+    final double defaultStemLen =
+        (SmuflGlyphPathEngine.defaultStemLengthSpaces * staffSpacing) +
+        extraBeamClearance;
+    final double minClearance = (2.5 * staffSpacing) + extraBeamClearance;
+
+    double y0 = stemIsUp
+        ? (firstY - defaultStemLen)
+        : (firstY + defaultStemLen);
+
+    if (stemIsUp) {
+      double maxViolation = 0.0;
+      for (int i = 0; i < cols.length; i++) {
+        final lineY = y0 + (slope * (stemXs[i] - firstX));
+        final maxAllowedY = beamSideYs[i] - minClearance;
+        if (lineY > maxAllowedY) {
+          maxViolation = math.max(maxViolation, lineY - maxAllowedY);
+        }
+      }
+      y0 -= maxViolation;
+    } else {
+      double maxViolation = 0.0;
+      for (int i = 0; i < cols.length; i++) {
+        final lineY = y0 + (slope * (stemXs[i] - firstX));
+        final minAllowedY = beamSideYs[i] + minClearance;
+        if (lineY < minAllowedY) {
+          maxViolation = math.max(maxViolation, minAllowedY - lineY);
+        }
+      }
+      y0 += maxViolation;
+    }
+
+    double beamYAt(double x) => y0 + (slope * (x - firstX));
+
+    final stems = <EngravedStemLayout>[
+      for (int i = 0; i < cols.length; i++)
+        EngravedStemLayout(
+          staff: cols[i].staff,
+          voice: cols[i].voice,
+          startTick: cols[i].startTick,
+          noteIndices: cols[i].noteIndices,
+          isUp: stemIsUp,
+          stemX: stemXs[i],
+          startY: startYs[i],
+          endY: beamYAt(stemXs[i]),
+          flagCount: 0,
+          isBeamed: true,
+        ),
+    ];
+
+    final segments = <EngravedBeamSegmentLayout>[];
+    for (final seg in group.segments) {
+      final offsetSign = stemIsUp ? 1.0 : -1.0;
+      final levelOffsetY = (seg.level - 1) * beamStep * offsetSign;
+
+      if (!seg.isFractionalHook) {
+        final sx = stemXs[seg.startColumnIndex];
+        final ex = stemXs[seg.endColumnIndex];
+        segments.add(
+          EngravedBeamSegmentLayout(
+            level: seg.level,
+            start: Offset(sx, beamYAt(sx) + levelOffsetY),
+            end: Offset(ex, beamYAt(ex) + levelOffsetY),
+          ),
+        );
+      } else {
+        final colIdx = seg.startColumnIndex;
+        final sx = stemXs[colIdx];
+        final double neighborDist;
+        if (seg.hookPointsRight && colIdx + 1 < stemXs.length) {
+          neighborDist = (stemXs[colIdx + 1] - sx).abs() * 0.48;
+        } else if (!seg.hookPointsRight && colIdx - 1 >= 0) {
+          neighborDist = (sx - stemXs[colIdx - 1]).abs() * 0.48;
+        } else {
+          neighborDist = staffSpacing * 0.9;
+        }
+        final hookLen = math.min(
+          staffSpacing * 0.95,
+          math.max(4.0, neighborDist),
+        );
+        final ex = seg.hookPointsRight ? (sx + hookLen) : (sx - hookLen);
+        segments.add(
+          EngravedBeamSegmentLayout(
+            level: seg.level,
+            start: Offset(sx, beamYAt(sx) + levelOffsetY),
+            end: Offset(ex, beamYAt(ex) + levelOffsetY),
+            isFractionalHook: true,
+          ),
+        );
+      }
+    }
+
+    return EngravedBeamGroupLayout(
+      staff: group.staff,
+      voice: group.voice,
+      stemIsUp: stemIsUp,
+      stems: stems,
+      segments: segments,
+      primaryStart: Offset(firstX, beamYAt(firstX)),
+      primaryEnd: Offset(lastX, beamYAt(lastX)),
+      slope: slope,
+    );
+  }
+
+  void _paintStaticScore(Canvas canvas, Size size) {
+    final engraving = _smuflEngine.engravingDefaults;
     final double staffSpacing = _computeStaffSpacing(size);
+    final double staffLineThickness = math.max(
+      1.0,
+      staffSpacing * engraving.staffLineThickness,
+    );
+    final double thinBarlineThickness = math.max(
+      1.0,
+      staffSpacing * engraving.thinBarlineThickness,
+    );
+    final double thickBarlineThickness = math.max(
+      2.5,
+      staffSpacing * engraving.thickBarlineThickness,
+    );
+    final linePaint = Paint()
+      ..color = palette.staffLinesColor
+      ..strokeWidth = staffLineThickness;
+
+    final double leftMargin = _computeLeftMargin();
+    const double rightMargin = 20.0;
+    final double playAreaWidth = math.max(
+      1.0,
+      size.width - leftMargin - rightMargin,
+    );
+    final int totalMeasureTicks = math.max(
+      1,
+      timeSignature.totalTicksForPpq(ticksPerQuarter),
+    );
+    final double stepWidth = playAreaWidth / totalMeasureTicks;
     final double centerY = size.height / 2;
 
     double baseLine1Y = centerY + (staffSpacing * 2);
@@ -508,15 +1350,15 @@ class RealSheetMusicPainter extends CustomPainter {
       canvas.drawLine(Offset(0, y), Offset(size.width, y), linePaint);
     }
 
-    final int ticksPerBeat = math.max(
-      1,
-      totalMeasureTicks ~/ math.max(1, timeSignature.numerator),
+    final beatWindows = EngravingTimeContext.beatWindows(
+      timeSignature: timeSignature.toTheory(),
+      ticksPerQuarter: ticksPerQuarter,
     );
     final beatGuidePaint = Paint()
       ..color = palette.staffLinesColor.withValues(alpha: 0.25)
       ..strokeWidth = 1.0;
-    for (int t = 0; t < totalMeasureTicks; t += ticksPerBeat) {
-      final double beatX = leftMargin + (t * stepWidth);
+    for (final window in beatWindows) {
+      final double beatX = leftMargin + (window.$1 * stepWidth);
       canvas.drawLine(
         Offset(beatX, topStaffY - (staffSpacing * 0.6)),
         Offset(beatX, baseLine1Y + (staffSpacing * 0.6)),
@@ -527,20 +1369,26 @@ class RealSheetMusicPainter extends CustomPainter {
     final double barX = size.width - rightMargin;
     if (measureIndex == totalMeasures - 1) {
       canvas.drawLine(
-        Offset(barX - 6, topStaffY),
-        Offset(barX - 6, baseLine1Y),
-        linePaint..strokeWidth = 2.0,
+        Offset(
+          barX - (staffSpacing * engraving.thinThickBarlineSeparation * 1.1),
+          topStaffY,
+        ),
+        Offset(
+          barX - (staffSpacing * engraving.thinThickBarlineSeparation * 1.1),
+          baseLine1Y,
+        ),
+        linePaint..strokeWidth = thinBarlineThickness,
       );
       canvas.drawLine(
         Offset(barX, topStaffY),
         Offset(barX, baseLine1Y),
-        linePaint..strokeWidth = 5.0,
+        linePaint..strokeWidth = thickBarlineThickness,
       );
     } else {
       canvas.drawLine(
         Offset(barX, topStaffY),
         Offset(barX, baseLine1Y),
-        linePaint..strokeWidth = 3.0,
+        linePaint..strokeWidth = thinBarlineThickness,
       );
     }
 
@@ -584,15 +1432,7 @@ class RealSheetMusicPainter extends CustomPainter {
         anchorLine2: Offset(28, line2Y),
         staffSpace: staffSpacing,
         color: palette.musicalSymbolsColor,
-      );
-      _drawUnicodeText(
-        canvas,
-        "8va",
-        28,
-        line2Y - (staffSpacing * 2.2),
-        11,
-        palette.musicalSymbolsColor,
-        weight: FontWeight.w700,
+        is8va: true,
       );
     } else {
       final line2Y = baseLine1Y - (1 * staffSpacing);
@@ -626,7 +1466,7 @@ class RealSheetMusicPainter extends CustomPainter {
       }
 
       for (int i = 0; i < count; i++) {
-        final double accX = 38.0 + (i * 7.5);
+        final double accX = 42.0 + (i * 7.5);
         final double accY = baseLine1Y - (steps[i] * (staffSpacing / 2.0));
         _smuflEngine.drawAccidental(
           canvas,
@@ -638,80 +1478,29 @@ class RealSheetMusicPainter extends CustomPainter {
       }
     }
 
-    final double timeSigX = 52.0 + (keySignatureFifths.abs().clamp(0, 7) * 7.5);
-    _drawUnicodeText(
+    final double timeSigX = 56.0 + (keySignatureFifths.abs().clamp(0, 7) * 7.5);
+    _smuflEngine.drawTimeSignatureNumber(
       canvas,
-      "${timeSignature.numerator}",
-      timeSigX,
-      centerY - (staffSpacing * 0.8),
-      22,
-      palette.musicalSymbolsColor,
-      weight: FontWeight.w800,
+      number: timeSignature.numerator,
+      center: Offset(timeSigX, centerY - staffSpacing),
+      staffSpace: staffSpacing,
+      color: palette.musicalSymbolsColor,
     );
-    _drawUnicodeText(
+    _smuflEngine.drawTimeSignatureNumber(
       canvas,
-      "${timeSignature.denominator}",
-      timeSigX,
-      centerY + (staffSpacing * 0.8),
-      22,
-      palette.musicalSymbolsColor,
-      weight: FontWeight.w800,
+      number: timeSignature.denominator,
+      center: Offset(timeSigX, centerY + staffSpacing),
+      staffSpace: staffSpacing,
+      color: palette.musicalSymbolsColor,
     );
 
-    final beamedGroups = <List<int>>[];
-    final Set<int> beamedIndices = {};
-    List<int> currentGroup = [];
+    final layout = computeEngravingLayout(size);
+    final noteColors = <int, Color>{};
 
-    for (int i = 0; i < notes.length; i++) {
-      final n = notes[i];
-      if (!n.isRest && n.durationTicks <= 2) {
-        if (currentGroup.isEmpty) {
-          currentGroup.add(i);
-        } else {
-          final prev = notes[currentGroup.last];
-          final prevBeat = prev.startTick ~/ 4;
-          final curBeat = n.startTick ~/ 4;
-          if (curBeat == prevBeat &&
-              n.startTick == prev.startTick + prev.durationTicks) {
-            currentGroup.add(i);
-          } else {
-            if (currentGroup.length >= 2) {
-              beamedGroups.add(List.from(currentGroup));
-            }
-            currentGroup = [i];
-          }
-        }
-      } else {
-        if (currentGroup.length >= 2) {
-          beamedGroups.add(List.from(currentGroup));
-        }
-        currentGroup = [];
-      }
-    }
-    if (currentGroup.length >= 2) {
-      beamedGroups.add(List.from(currentGroup));
-    }
-    for (final g in beamedGroups) {
-      beamedIndices.addAll(g);
-    }
-
-    final Map<int, bool> groupStemDown = {};
-    for (final g in beamedGroups) {
-      double avgStep = 0;
-      for (final idx in g) {
-        avgStep += getNoteStep(notes[idx].noteName);
-      }
-      avgStep /= g.length;
-      final bool isDown = avgStep >= 4.0;
-      for (final idx in g) {
-        groupStemDown[idx] = isDown;
-      }
-    }
-
-    for (int idx = 0; idx < notes.length; idx++) {
-      final note = notes[idx];
-      double startX = leftMargin + (note.startTick * stepWidth);
-      double noteCenterX = startX + (stepWidth / 2);
+    for (final noteLayout in layout.notes) {
+      final idx = noteLayout.noteIndex;
+      final note = noteLayout.note;
+      final double startX = leftMargin + (note.startTick * stepWidth);
       final isSelected = selectedNoteIndex == idx;
 
       if (isSelected) {
@@ -744,220 +1533,131 @@ class RealSheetMusicPainter extends CustomPainter {
         noteEndSubTick: note.endTick,
         totalMeasureTicks: totalMeasureTicks,
       );
+      noteColors[idx] = noteColor;
 
       if (note.isRest) {
         _smuflEngine.drawRest(
           canvas,
-          centerLine3: Offset(noteCenterX, centerLine3Y),
+          centerLine3: Offset(noteLayout.center.dx, centerLine3Y),
           staffSpace: staffSpacing,
           durationTicks: note.durationTicks,
+          durationBase: noteLayout.figure.base,
+          ticksPerQuarter: ticksPerQuarter,
           color: noteColor,
         );
+        for (final dotCenter in noteLayout.dotCenters) {
+          _smuflEngine.drawAugmentationDot(
+            canvas,
+            center: dotCenter,
+            staffSpace: staffSpacing,
+            color: noteColor,
+          );
+        }
       } else {
-        int step = getNoteStep(note.noteName);
-        double noteY = baseLine1Y - (step * (staffSpacing / 2));
-
-        bool isWhole = note.durationTicks >= 16;
-        bool isHalf = note.durationTicks >= 8 && note.durationTicks < 16;
-        bool hasStem = note.durationTicks < 16;
-        bool stemGoesDown = groupStemDown[idx] ?? (step >= 4);
-
-        final cleanNote = note.noteName.trim();
-        final isSharp = cleanNote.contains('#') || cleanNote.contains('♯');
-        final isFlat =
-            !isSharp &&
-            (cleanNote.contains('♭') || _flatNoteRegExp.hasMatch(cleanNote));
-        final isNatural =
-            !isSharp &&
-            !isFlat &&
-            (cleanNote.contains('♮') || _naturalNoteRegExp.hasMatch(cleanNote));
-
-        final double accidentalOffsetX = stemGoesDown
-            ? (staffSpacing * 1.35)
-            : (staffSpacing * 1.15);
-
-        if (isSharp) {
+        if (noteLayout.displayedAccidental != null &&
+            noteLayout.accidentalCenter != null) {
           _smuflEngine.drawAccidental(
             canvas,
-            center: Offset(noteCenterX - accidentalOffsetX, noteY),
+            center: noteLayout.accidentalCenter!,
             staffSpace: staffSpacing,
-            accidental: '#',
-            color: noteColor,
-          );
-        } else if (isFlat) {
-          _smuflEngine.drawAccidental(
-            canvas,
-            center: Offset(noteCenterX - accidentalOffsetX, noteY),
-            staffSpace: staffSpacing,
-            accidental: 'b',
-            color: noteColor,
-          );
-        } else if (isNatural) {
-          _smuflEngine.drawAccidental(
-            canvas,
-            center: Offset(noteCenterX - accidentalOffsetX, noteY),
-            staffSpace: staffSpacing,
-            accidental: 'n',
+            accidental: noteLayout.displayedAccidental!,
             color: noteColor,
           );
         }
 
         _smuflEngine.drawNotehead(
           canvas,
-          center: Offset(noteCenterX, noteY),
+          center: noteLayout.center,
           staffSpace: staffSpacing,
           color: noteColor,
-          isWhole: isWhole,
-          isHalf: isHalf,
+          isWhole: noteLayout.figure.isWhole,
+          isHalf: noteLayout.figure.isHalf,
         );
 
-        final isDotted =
-            note.durationTicks == 12 ||
-            note.durationTicks == 6 ||
-            note.durationTicks == 3;
-        if (isDotted) {
-          final dotY = (step % 2 == 0) ? noteY - (staffSpacing * 0.28) : noteY;
+        for (final dotCenter in noteLayout.dotCenters) {
           _smuflEngine.drawAugmentationDot(
             canvas,
-            center: Offset(noteCenterX + (staffSpacing * 0.95), dotY),
+            center: dotCenter,
             staffSpace: staffSpacing,
             color: noteColor,
           );
-        }
-
-        if (hasStem) {
-          _smuflEngine.drawStem(
-            canvas,
-            noteCenter: Offset(noteCenterX, noteY),
-            staffSpace: staffSpacing,
-            isUp: !stemGoesDown,
-            color: noteColor,
-          );
-
-          if (note.durationTicks <= 2 && !beamedIndices.contains(idx)) {
-            final stemLength = staffSpacing * 3.5;
-            final noteWidth = staffSpacing * 0.60;
-            final stemTipX = !stemGoesDown
-                ? (noteCenterX + noteWidth)
-                : (noteCenterX - noteWidth);
-            final stemTipY = !stemGoesDown
-                ? (noteY - stemLength)
-                : (noteY + stemLength);
-
-            final flagCount = (note.durationTicks == 1) ? 2 : 1;
-            _smuflEngine.drawFlag(
-              canvas,
-              stemTip: Offset(stemTipX, stemTipY),
-              staffSpace: staffSpacing,
-              isUp: !stemGoesDown,
-              flagCount: flagCount,
-              color: noteColor,
-            );
-          }
-        }
-
-        if (note.isTied && idx + 1 < notes.length) {
-          final nextNote = notes[idx + 1];
-          final nextStartX = leftMargin + (nextNote.startTick * stepWidth);
-          final nextCenterX = nextStartX + (stepWidth / 2);
-          final nextStep = getNoteStep(nextNote.noteName);
-          final nextY = baseLine1Y - (nextStep * (staffSpacing / 2));
-
-          final tiePaint = Paint()
-            ..color = noteColor
-            ..strokeWidth = 2.0
-            ..style = PaintingStyle.stroke
-            ..strokeCap = StrokeCap.round;
-
-          final tiePath = Path();
-          final p1 = Offset(
-            noteCenterX + staffSpacing * 0.45,
-            noteY + staffSpacing * 0.4,
-          );
-          final p2 = Offset(
-            nextCenterX - staffSpacing * 0.45,
-            nextY + staffSpacing * 0.4,
-          );
-          final control = Offset(
-            (p1.dx + p2.dx) / 2.0,
-            math.max(p1.dy, p2.dy) + staffSpacing * 0.8,
-          );
-
-          tiePath.moveTo(p1.dx, p1.dy);
-          tiePath.quadraticBezierTo(control.dx, control.dy, p2.dx, p2.dy);
-          canvas.drawPath(tiePath, tiePaint);
         }
 
         _smuflEngine.drawLedgerLines(
           canvas,
-          noteCenter: Offset(noteCenterX, noteY),
+          noteCenter: noteLayout.center,
           staffSpace: staffSpacing,
-          stepFromLine1: step,
+          stepFromLine1: noteLayout.stepFromLine1,
           color: noteColor,
+          isWhole: noteLayout.figure.isWhole,
         );
       }
     }
 
-    for (final group in beamedGroups) {
-      if (group.isEmpty) continue;
-      final firstIdx = group.first;
-      final lastIdx = group.last;
+    // Plicas unificadas, individuales y banderillas
+    for (final stem in layout.stems) {
+      final stemColor = stem.noteIndices.length == 1
+          ? (noteColors[stem.noteIndices.first] ?? palette.musicalSymbolsColor)
+          : (stem.noteIndices.any((i) => i == selectedNoteIndex)
+                ? palette.secondaryAccent
+                : palette.musicalSymbolsColor);
 
-      final firstNote = notes[firstIdx];
-      final lastNote = notes[lastIdx];
-
-      final firstStep = getNoteStep(firstNote.noteName);
-      final lastStep = getNoteStep(lastNote.noteName);
-
-      final firstNoteY = baseLine1Y - (firstStep * (staffSpacing / 2));
-      final lastNoteY = baseLine1Y - (lastStep * (staffSpacing / 2));
-
-      final firstCenterX =
-          leftMargin + (firstNote.startTick * stepWidth) + (stepWidth / 2);
-      final lastCenterX =
-          leftMargin + (lastNote.startTick * stepWidth) + (stepWidth / 2);
-
-      final firstStemGoesDown = groupStemDown[firstIdx] ?? (firstStep >= 4);
-      final stemLength = staffSpacing * 3.5;
-      final noteWidth = staffSpacing * 0.60;
-
-      final firstStemTipX = !firstStemGoesDown
-          ? (firstCenterX + noteWidth)
-          : (firstCenterX - noteWidth);
-      final firstStemTipY = !firstStemGoesDown
-          ? (firstNoteY - stemLength)
-          : (firstNoteY + stemLength);
-
-      final lastStemTipX = !firstStemGoesDown
-          ? (lastCenterX + noteWidth)
-          : (lastCenterX - noteWidth);
-      final lastStemTipY = !firstStemGoesDown
-          ? (lastNoteY - stemLength)
-          : (lastNoteY + stemLength);
-
-      final beamPaint = Paint()
-        ..color = palette.musicalSymbolsColor
-        ..strokeWidth = math.max(3.2, staffSpacing * 0.35)
-        ..style = PaintingStyle.stroke
-        ..strokeCap = StrokeCap.butt;
-
-      canvas.drawLine(
-        Offset(firstStemTipX, firstStemTipY),
-        Offset(lastStemTipX, lastStemTipY),
-        beamPaint,
+      _smuflEngine.drawStemSegment(
+        canvas,
+        stemX: stem.stemX,
+        startY: stem.startY,
+        endY: stem.endY,
+        staffSpace: staffSpacing,
+        color: stemColor,
       );
 
-      final has16th = group.any((i) => notes[i].durationTicks <= 1);
-      if (has16th) {
-        final subOffset = !firstStemGoesDown
-            ? (staffSpacing * 0.45)
-            : (-staffSpacing * 0.45);
-        canvas.drawLine(
-          Offset(firstStemTipX, firstStemTipY + subOffset),
-          Offset(lastStemTipX, lastStemTipY + subOffset),
-          beamPaint,
+      if (!stem.isBeamed && stem.flagCount > 0) {
+        _smuflEngine.drawFlag(
+          canvas,
+          stemTip: Offset(stem.stemX, stem.endY),
+          staffSpace: staffSpacing,
+          isUp: stem.isUp,
+          flagCount: stem.flagCount,
+          color: stemColor,
         );
       }
+    }
+
+    // Barras de agrupacion (`beaming`) primarias, secundarias y parciales
+    final beamPaint = Paint()
+      ..color = palette.musicalSymbolsColor
+      ..strokeWidth = math.max(3.0, staffSpacing * engraving.beamThickness)
+      ..style = PaintingStyle.stroke
+      ..strokeCap = StrokeCap.butt;
+
+    for (final group in layout.beamGroups) {
+      for (final seg in group.segments) {
+        canvas.drawLine(seg.start, seg.end, beamPaint);
+      }
+    }
+
+    // Ligaduras de prolongacion (`tie`) intra-compas e inter-compas
+    for (final tie in layout.ties) {
+      final tieColor =
+          noteColors[tie.sourceNoteIndex] ?? palette.musicalSymbolsColor;
+      final tiePaint = Paint()
+        ..color = tieColor
+        ..strokeWidth = math.max(
+          1.4,
+          staffSpacing * engraving.tieMidpointThickness,
+        )
+        ..style = PaintingStyle.stroke
+        ..strokeCap = StrokeCap.round;
+
+      final tiePath = Path()
+        ..moveTo(tie.start.dx, tie.start.dy)
+        ..quadraticBezierTo(
+          tie.control.dx,
+          tie.control.dy,
+          tie.end.dx,
+          tie.end.dy,
+        );
+      canvas.drawPath(tiePath, tiePaint);
     }
 
     if (loopStartMeasure != null && loopEndMeasure != null) {
@@ -1071,10 +1771,16 @@ class RealSheetMusicPainter extends CustomPainter {
     if (ghostHoverTick != null &&
         (ghostHoverIsRest ||
             (ghostHoverNoteName != null && ghostHoverNoteName.isNotEmpty))) {
-      final int clampedGhostTick = ghostHoverTick.clamp(0, 15);
+      final int clampedGhostTick = ghostHoverTick.clamp(
+        0,
+        math.max(0, totalMeasureTicks - 1),
+      );
       final double ghostStartX = leftMargin + (clampedGhostTick * stepWidth);
       final double ghostCenterX = ghostStartX + (stepWidth / 2);
       final Color ghostColor = palette.primaryAccent.withValues(alpha: 0.38);
+      final ghostFigure = EngravingRhythmicFigure.fromDurationTicks(
+        ghostHoverDurationTicks,
+      );
 
       double ghostPillTargetY = centerLine3Y;
 
@@ -1084,6 +1790,7 @@ class RealSheetMusicPainter extends CustomPainter {
           centerLine3: Offset(ghostCenterX, centerLine3Y),
           staffSpace: staffSpacing,
           durationTicks: ghostHoverDurationTicks,
+          durationBase: ghostFigure.base,
           color: ghostColor,
         );
       } else {
@@ -1092,52 +1799,39 @@ class RealSheetMusicPainter extends CustomPainter {
         final double noteY = baseLine1Y - (step * (staffSpacing / 2));
         ghostPillTargetY = noteY;
 
-        final bool isWhole = ghostHoverDurationTicks >= 16;
-        final bool isHalf =
-            ghostHoverDurationTicks >= 8 && ghostHoverDurationTicks < 16;
-        final bool hasStem = ghostHoverDurationTicks < 16;
+        final bool isWhole = ghostFigure.isWhole;
+        final bool isHalf = ghostFigure.isHalf;
+        final bool hasStem = ghostFigure.hasStem;
         final bool stemGoesDown = step >= 4;
 
-        final cleanNote = ghostNote.trim();
-        final isSharp = cleanNote.contains('#') || cleanNote.contains('♯');
-        final isFlat =
-            !isSharp &&
-            (cleanNote.contains('♭') || _flatNoteRegExp.hasMatch(cleanNote));
-        final isNatural =
-            !isSharp &&
-            !isFlat &&
-            (cleanNote.contains('♮') || _naturalNoteRegExp.hasMatch(cleanNote));
+        final parsedGhost = MeasureAccidentalResolver.tryParsePitch(ghostNote);
+        final String? ghostAccidental =
+            (parsedGhost != null && parsedGhost.alter != 0)
+            ? MeasureAccidentalResolver.alterToAccidentalSymbol(
+                parsedGhost.alter,
+              )
+            : (RegExp(
+                    r'^([A-Ga-g]|Do|Re|Mi|Fa|Sol|La|Si)(n|\u266e)',
+                    caseSensitive: false,
+                  ).hasMatch(ghostNote.trim())
+                  ? 'n'
+                  : null);
 
         final double accidentalOffsetX = stemGoesDown
             ? (staffSpacing * 1.35)
             : (staffSpacing * 1.15);
 
-        if (isSharp) {
+        if (ghostAccidental != null) {
           smuflEngine.drawAccidental(
             canvas,
             center: Offset(ghostCenterX - accidentalOffsetX, noteY),
             staffSpace: staffSpacing,
-            accidental: '#',
-            color: ghostColor,
-          );
-        } else if (isFlat) {
-          smuflEngine.drawAccidental(
-            canvas,
-            center: Offset(ghostCenterX - accidentalOffsetX, noteY),
-            staffSpace: staffSpacing,
-            accidental: 'b',
-            color: ghostColor,
-          );
-        } else if (isNatural) {
-          smuflEngine.drawAccidental(
-            canvas,
-            center: Offset(ghostCenterX - accidentalOffsetX, noteY),
-            staffSpace: staffSpacing,
-            accidental: 'n',
+            accidental: ghostAccidental,
             color: ghostColor,
           );
         }
 
+        final ghostNoteheadName = ghostFigure.noteheadGlyphName;
         smuflEngine.drawNotehead(
           canvas,
           center: Offset(ghostCenterX, noteY),
@@ -1154,6 +1848,7 @@ class RealSheetMusicPainter extends CustomPainter {
             staffSpace: staffSpacing,
             isUp: !stemGoesDown,
             color: ghostColor,
+            noteheadGlyphName: ghostNoteheadName,
           );
         }
 
@@ -1163,6 +1858,7 @@ class RealSheetMusicPainter extends CustomPainter {
           staffSpace: staffSpacing,
           stepFromLine1: step,
           color: ghostColor,
+          isWhole: isWhole,
         );
       }
 

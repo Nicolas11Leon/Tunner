@@ -412,6 +412,54 @@ class TunnerDslInterpreter
     }
   }
 
+  @override
+  Future<void> visitTrack(
+    TrackStatementNode node,
+    TunnerDslExecutionContext context,
+  ) async {
+    for (final stmt in node.body) {
+      await stmt.accept(this, context);
+    }
+  }
+
+  @override
+  Future<void> visitKey(
+    KeyStatementNode node,
+    TunnerDslExecutionContext context,
+  ) async {}
+
+  @override
+  Future<void> visitMeter(
+    MeterStatementNode node,
+    TunnerDslExecutionContext context,
+  ) async {}
+
+  @override
+  Future<void> visitVoice(
+    VoiceStatementNode node,
+    TunnerDslExecutionContext context,
+  ) async {
+    for (final stmt in node.body) {
+      await stmt.accept(this, context);
+    }
+  }
+
+  @override
+  Future<void> visitTuplet(
+    TupletStatementNode node,
+    TunnerDslExecutionContext context,
+  ) async {
+    for (final stmt in node.body) {
+      await stmt.accept(this, context);
+    }
+  }
+
+  @override
+  Future<void> visitVel(
+    VelStatementNode node,
+    TunnerDslExecutionContext context,
+  ) async {}
+
   /// Convierte una cadena de nota cientifica, solfeo o alemana a numero MIDI (0-127),
   /// o retorna `null` si la sintaxis es invalida.
   static int? tryPitchToMidi(String pitch) =>

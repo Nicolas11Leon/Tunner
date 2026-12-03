@@ -114,10 +114,15 @@ class HierarchicalNote {
   final bool isRest; // True si representa un silencio musical
   final bool
   isTied; // True si la nota está ligada prolongando su duración acústica
+  final bool
+  tieStop; // True si la nota cierra una ligadura proveniente de la nota previa
   final int
   voice; // Número de voz polifónica (1 = voz principal, 2+ = voces independientes)
   final int
   staff; // Número de pentagrama (1 = superior/Sol, 2 = inferior/Fa en Grand Staff)
+  final int? velocity; // Velocidad MIDI explicita [1..127], opcional
+  final String?
+  dynamicMarking; // Marcacion dinamica expresiva (pp..ff), opcional
 
   const HierarchicalNote({
     required this.startTick,
@@ -125,9 +130,15 @@ class HierarchicalNote {
     required this.noteName,
     this.isRest = false,
     this.isTied = false,
+    this.tieStop = false,
     this.voice = 1,
     this.staff = 1,
+    this.velocity,
+    this.dynamicMarking,
   });
+
+  /// Alias semantico de [isTied] indicando inicio o continuacion de ligadura.
+  bool get tieStart => isTied;
 
   /// Crea una nota afinada regular
   factory HierarchicalNote.note({
@@ -135,17 +146,24 @@ class HierarchicalNote {
     required int durationTicks,
     required String noteName,
     bool isTied = false,
+    bool? tieStart,
+    bool tieStop = false,
     int voice = 1,
     int staff = 1,
+    int? velocity,
+    String? dynamicMarking,
   }) {
     return HierarchicalNote(
       startTick: startTick,
       durationTicks: durationTicks,
       noteName: noteName,
       isRest: false,
-      isTied: isTied,
+      isTied: tieStart ?? isTied,
+      tieStop: tieStop,
       voice: voice,
       staff: staff,
+      velocity: velocity,
+      dynamicMarking: dynamicMarking,
     );
   }
 
@@ -193,17 +211,24 @@ class HierarchicalNote {
     String? noteName,
     bool? isRest,
     bool? isTied,
+    bool? tieStart,
+    bool? tieStop,
     int? voice,
     int? staff,
+    int? velocity,
+    String? dynamicMarking,
   }) {
     return HierarchicalNote(
       startTick: startTick ?? this.startTick,
       durationTicks: durationTicks ?? this.durationTicks,
       noteName: noteName ?? this.noteName,
       isRest: isRest ?? this.isRest,
-      isTied: isTied ?? this.isTied,
+      isTied: tieStart ?? isTied ?? this.isTied,
+      tieStop: tieStop ?? this.tieStop,
       voice: voice ?? this.voice,
       staff: staff ?? this.staff,
+      velocity: velocity ?? this.velocity,
+      dynamicMarking: dynamicMarking ?? this.dynamicMarking,
     );
   }
 
@@ -213,8 +238,11 @@ class HierarchicalNote {
     'noteName': noteName,
     'isRest': isRest,
     'isTied': isTied,
+    if (tieStop) 'tieStop': tieStop,
     'voice': voice,
     'staff': staff,
+    if (velocity != null) 'velocity': velocity,
+    if (dynamicMarking != null) 'dynamicMarking': dynamicMarking,
   };
 
   factory HierarchicalNote.fromMap(Map<String, dynamic> map) {
@@ -223,9 +251,13 @@ class HierarchicalNote {
       durationTicks: (map['durationTicks'] as num?)?.toInt() ?? 4,
       noteName: map['noteName'] as String? ?? '',
       isRest: map['isRest'] as bool? ?? false,
-      isTied: map['isTied'] as bool? ?? false,
+      isTied: (map['tieStart'] as bool?) ?? (map['isTied'] as bool?) ?? false,
+      tieStop: map['tieStop'] as bool? ?? false,
       voice: (map['voice'] as num?)?.toInt() ?? 1,
       staff: (map['staff'] as num?)?.toInt() ?? 1,
+      velocity: (map['velocity'] as num?)?.toInt(),
+      dynamicMarking:
+          (map['dynamicMarking'] as String?) ?? (map['dynamic'] as String?),
     );
   }
 
@@ -239,8 +271,11 @@ class HierarchicalNote {
           noteName == other.noteName &&
           isRest == other.isRest &&
           isTied == other.isTied &&
+          tieStop == other.tieStop &&
           voice == other.voice &&
-          staff == other.staff;
+          staff == other.staff &&
+          velocity == other.velocity &&
+          dynamicMarking == other.dynamicMarking;
 
   @override
   int get hashCode => Object.hash(
@@ -249,8 +284,11 @@ class HierarchicalNote {
     noteName,
     isRest,
     isTied,
+    tieStop,
     voice,
     staff,
+    velocity,
+    dynamicMarking,
   );
 }
 
@@ -260,6 +298,8 @@ class MeasureEntity {
   final TimeSignature timeSignature;
   final List<HierarchicalNote> notes;
   final int keySignatureFifths; // Armadura de clave (-7 a +7)
+  final theory.KeyMode keyMode; // Modo de tonalidad (major, minor, etc.)
+  final theory.ClefType clef; // Clave asignada al compas
   final int
   ticksPerQuarter; // Resolucion del compas (4 en v1 legacy, 960 en v2 PPQ 960)
 
@@ -268,6 +308,8 @@ class MeasureEntity {
     required this.timeSignature,
     required this.notes,
     this.keySignatureFifths = 0,
+    this.keyMode = theory.KeyMode.major,
+    this.clef = theory.ClefType.treble,
     this.ticksPerQuarter = theory.legacyTicksPerQuarter,
   });
 
@@ -296,6 +338,8 @@ class MeasureEntity {
     TimeSignature? timeSignature,
     List<HierarchicalNote>? notes,
     int? keySignatureFifths,
+    theory.KeyMode? keyMode,
+    theory.ClefType? clef,
     int? ticksPerQuarter,
   }) {
     return MeasureEntity(
@@ -303,6 +347,8 @@ class MeasureEntity {
       timeSignature: timeSignature ?? this.timeSignature,
       notes: notes ?? this.notes,
       keySignatureFifths: keySignatureFifths ?? this.keySignatureFifths,
+      keyMode: keyMode ?? this.keyMode,
+      clef: clef ?? this.clef,
       ticksPerQuarter: ticksPerQuarter ?? this.ticksPerQuarter,
     );
   }
@@ -312,6 +358,8 @@ class MeasureEntity {
     'timeSignature': timeSignature.toString(),
     'notes': notes.map((n) => n.toMap()).toList(),
     'keySignatureFifths': keySignatureFifths,
+    if (keyMode != theory.KeyMode.major) 'keyMode': keyMode.name,
+    if (clef != theory.ClefType.treble) 'clef': clef.name,
     'ticksPerQuarter': ticksPerQuarter,
   };
 
@@ -331,6 +379,20 @@ class MeasureEntity {
         parts.length > 1 ? (int.tryParse(parts[1]) ?? 4) : 4,
       );
     }
+    final rawMode = map['keyMode'] as String?;
+    final keyMode = rawMode == null
+        ? theory.KeyMode.major
+        : theory.KeyMode.values.firstWhere(
+            (m) => m.name == rawMode,
+            orElse: () => theory.KeyMode.major,
+          );
+    final rawClef = map['clef'] as String?;
+    final parsedClef = rawClef == null
+        ? theory.ClefType.treble
+        : theory.ClefType.values.firstWhere(
+            (c) => c.name == rawClef,
+            orElse: () => theory.ClefType.treble,
+          );
     return MeasureEntity(
       index: (map['index'] as num?)?.toInt() ?? 0,
       timeSignature: sig,
@@ -338,6 +400,8 @@ class MeasureEntity {
           .map((n) => HierarchicalNote.fromMap(n as Map<String, dynamic>))
           .toList(),
       keySignatureFifths: (map['keySignatureFifths'] as num?)?.toInt() ?? 0,
+      keyMode: keyMode,
+      clef: parsedClef,
       ticksPerQuarter:
           (map['ticksPerQuarter'] as num?)?.toInt() ?? defaultTicksPerQuarter,
     );
@@ -374,6 +438,14 @@ class HierarchicalScore {
   });
 
   int get totalMeasures => measures.length;
+
+  /// Clave primaria declarada en el primer compas de la partitura.
+  theory.ClefType get primaryClef =>
+      measures.isNotEmpty ? measures.first.clef : theory.ClefType.treble;
+
+  /// Armadura primaria declarada en el primer compas de la partitura (`-7..+7`).
+  int get primaryKeySignatureFifths =>
+      measures.isNotEmpty ? measures.first.keySignatureFifths : 0;
 
   /// Factor multiplicativo para proyectar los ticks de esta partitura a PPQ 960.
   int get tickToPpq960Scale =>

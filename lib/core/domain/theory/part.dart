@@ -54,6 +54,7 @@ class Part {
   final Interval transposition;
   final Range range;
   final List<TheoryMeasure> measures;
+  final bool _isPercussionFlag;
 
   const Part({
     required this.id,
@@ -67,10 +68,12 @@ class Part {
     required this.transposition,
     required this.range,
     this.measures = const [],
-  });
+    bool isPercussion = false,
+  }) : _isPercussionFlag = isPercussion;
 
   /// True si esta parte corresponde a un kit de percusion General MIDI (banco 128 o canal MIDI 9).
   bool get isPercussion =>
+      _isPercussionFlag ||
       bank == 128 ||
       channel == 9 ||
       staves.any((s) => s.clef == ClefType.percussion);
@@ -98,22 +101,27 @@ class Part {
     'range': range.toJson(),
     if (measures.isNotEmpty)
       'measures': measures.map((m) => m.toJson()).toList(),
+    'isPercussion': isPercussion,
   };
 
   factory Part.fromJson(Map<String, dynamic> json) {
+    final channel = (json['channel'] as num?)?.toInt() ?? 0;
+    final staves =
+        (json['staves'] as List<dynamic>?)
+            ?.map((s) => StaveConfig.fromJson(s as Map<String, dynamic>))
+            .toList() ??
+        [const StaveConfig(clef: ClefType.treble)];
+    final inferredPercussion =
+        channel == 9 || staves.any((s) => s.clef == ClefType.percussion);
     return Part(
       id: json['id'] as String? ?? '',
       instrumentId: json['instrumentId'] as String? ?? '',
       gmProgram: (json['gmProgram'] as num?)?.toInt() ?? 0,
       bank: (json['bank'] as num?)?.toInt() ?? 0,
-      channel: (json['channel'] as num?)?.toInt() ?? 0,
+      channel: channel,
       pan: ((json['pan'] as num?)?.toDouble() ?? 0.0).clamp(-1.0, 1.0),
       volume: ((json['volume'] as num?)?.toDouble() ?? 0.85).clamp(0.0, 1.0),
-      staves:
-          (json['staves'] as List<dynamic>?)
-              ?.map((s) => StaveConfig.fromJson(s as Map<String, dynamic>))
-              .toList() ??
-          [const StaveConfig(clef: ClefType.treble)],
+      staves: staves,
       transposition: Interval(0, (json['transposition'] as num?)?.toInt() ?? 0),
       range: json['range'] != null
           ? Range.fromJson(json['range'] as Map<String, dynamic>)
@@ -126,6 +134,7 @@ class Part {
               ?.map((m) => TheoryMeasure.fromJson(m as Map<String, dynamic>))
               .toList() ??
           const [],
+      isPercussion: json['isPercussion'] as bool? ?? inferredPercussion,
     );
   }
 }

@@ -1,22 +1,17 @@
-/// Clase base inmutable para todos los nodos del Árbol de Sintaxis Abstracta (AST) de Tunner DSL.
+/// Clase base inmutable para todos los nodos del Arbol de Sintaxis Abstracta (AST) de Tunner DSL.
 abstract class TunnerAstNode {
   const TunnerAstNode();
 
-  /// Despacha la visita del nodo para evaluación o formateo (patrón Visitor).
   R accept<R, C>(TunnerAstVisitor<R, C> visitor, C context);
 }
 
-/// Nodo base para todas las sentencias ejecutables del lenguaje.
 abstract class TunnerStatementNode extends TunnerAstNode {
   const TunnerStatementNode();
 }
 
-/// Nodo raíz del programa que contiene la secuencia de sentencias del script.
 class ProgramNode extends TunnerAstNode {
-  /// Lista de sentencias secuenciales del script.
   final List<TunnerStatementNode> statements;
 
-  /// Constructor inmutable.
   const ProgramNode(this.statements);
 
   @override
@@ -24,9 +19,7 @@ class ProgramNode extends TunnerAstNode {
       visitor.visitProgram(this, context);
 }
 
-/// Sentencia de asignación o sincronización de tempo: `tempo <bpm>;`
 class TempoStatementNode extends TunnerStatementNode {
-  /// Valor del tempo en pulsos por minuto (BPM).
   final double bpm;
 
   const TempoStatementNode(this.bpm);
@@ -36,9 +29,7 @@ class TempoStatementNode extends TunnerStatementNode {
       visitor.visitTempo(this, context);
 }
 
-/// Sentencia de declaración de canal virtual de estudio: `channel <nombre>;`
 class ChannelDeclNode extends TunnerStatementNode {
-  /// Identificador único del canal (e.g. 'synth', 'drums', 'master').
   final String channelName;
 
   const ChannelDeclNode(this.channelName);
@@ -48,36 +39,21 @@ class ChannelDeclNode extends TunnerStatementNode {
       visitor.visitChannelDecl(this, context);
 }
 
-/// Sentencia de enrutamiento o conexión de matriz de parcheo: `connect @source -> @dest;`
 class ConnectStatementNode extends TunnerStatementNode {
-  /// Punto de origen con formato `@nodo.puerto` (e.g. '@synth.out').
   final String source;
-
-  /// Punto de destino con formato `@nodo.puerto` (e.g. '@master.in').
   final String destination;
 
-  const ConnectStatementNode({
-    required this.source,
-    required this.destination,
-  });
+  const ConnectStatementNode({required this.source, required this.destination});
 
   @override
   R accept<R, C>(TunnerAstVisitor<R, C> visitor, C context) =>
       visitor.visitConnect(this, context);
 }
 
-/// Sentencia de modulación o asignación de parámetro: `set @target.param = value [unit];`
 class SetParamStatementNode extends TunnerStatementNode {
-  /// Nodo o dispositivo objetivo (e.g. '@master', '@eq', '@synth').
   final String target;
-
-  /// Nombre del parámetro modificado (e.g. 'gain', 'low', 'waveform', 'attack').
   final String parameter;
-
-  /// Valor asignado (numérico o cadena textual).
   final dynamic value;
-
-  /// Unidad de medida opcional (e.g. 'dB', 'ms', 's', 'Hz').
   final String? unit;
 
   const SetParamStatementNode({
@@ -92,18 +68,17 @@ class SetParamStatementNode extends TunnerStatementNode {
       visitor.visitSetParam(this, context);
 }
 
-/// Sentencia de emisión de nota individual: `note <pitch> <fraction>;`
-/// (e.g. `note C4 1/4;` o `note F#5 1/8;`)
 class NoteStatementNode extends TunnerStatementNode {
-  /// Altura tonal en notación científica o anglosajona (e.g. 'C4', 'A#4', 'Eb5').
   final String pitch;
-
-  /// Fracción de duración métrica (e.g. '1/4', '1/8', '1/2', '1/16').
   final String durationFraction;
+  final bool tied;
+  final List<String> articulations;
 
   const NoteStatementNode({
     required this.pitch,
     required this.durationFraction,
+    this.tied = false,
+    this.articulations = const [],
   });
 
   @override
@@ -111,13 +86,8 @@ class NoteStatementNode extends TunnerStatementNode {
       visitor.visitNote(this, context);
 }
 
-/// Sentencia de emisión de acorde polifónico simultáneo: `chord [<pitches>] <fraction>;`
-/// (e.g. `chord [C4, E4, G4] 1/2;`)
 class ChordStatementNode extends TunnerStatementNode {
-  /// Lista de alturas tonales que componen el acorde.
   final List<String> pitches;
-
-  /// Fracción de duración métrica del acorde simultáneo.
   final String durationFraction;
 
   const ChordStatementNode({
@@ -130,9 +100,7 @@ class ChordStatementNode extends TunnerStatementNode {
       visitor.visitChord(this, context);
 }
 
-/// Sentencia de silencio métrico: `rest <fraction>;` (e.g. `rest 1/4;`)
 class RestStatementNode extends TunnerStatementNode {
-  /// Fracción métrica de duración del silencio.
   final String durationFraction;
 
   const RestStatementNode(this.durationFraction);
@@ -142,9 +110,7 @@ class RestStatementNode extends TunnerStatementNode {
       visitor.visitRest(this, context);
 }
 
-/// Sentencia de control de transporte: `play;`, `pause;`, `stop;`
 class TransportStatementNode extends TunnerStatementNode {
-  /// Acción de transporte: 'play', 'pause' o 'stop'.
   final String action;
 
   const TransportStatementNode(this.action);
@@ -154,25 +120,80 @@ class TransportStatementNode extends TunnerStatementNode {
       visitor.visitTransport(this, context);
 }
 
-/// Sentencia de bucle repetitivo: `loop <count> { <statements> }`
 class LoopStatementNode extends TunnerStatementNode {
-  /// Cantidad de repeticiones del bloque de sentencias.
   final int count;
-
-  /// Bloque de sentencias que se repiten dentro del bucle.
   final List<TunnerStatementNode> body;
 
-  const LoopStatementNode({
-    required this.count,
-    required this.body,
-  });
+  const LoopStatementNode({required this.count, required this.body});
 
   @override
   R accept<R, C>(TunnerAstVisitor<R, C> visitor, C context) =>
       visitor.visitLoop(this, context);
 }
 
-/// Interfaz del patrón Visitor para recorrer y evaluar el Árbol de Sintaxis Abstracta (AST).
+class TrackStatementNode extends TunnerStatementNode {
+  final String name;
+  final List<TunnerStatementNode> body;
+
+  const TrackStatementNode({required this.name, required this.body});
+
+  @override
+  R accept<R, C>(TunnerAstVisitor<R, C> visitor, C context) =>
+      visitor.visitTrack(this, context);
+}
+
+class KeyStatementNode extends TunnerStatementNode {
+  final String keyName;
+
+  const KeyStatementNode(this.keyName);
+
+  @override
+  R accept<R, C>(TunnerAstVisitor<R, C> visitor, C context) =>
+      visitor.visitKey(this, context);
+}
+
+class MeterStatementNode extends TunnerStatementNode {
+  final String meterValue;
+
+  const MeterStatementNode(this.meterValue);
+
+  @override
+  R accept<R, C>(TunnerAstVisitor<R, C> visitor, C context) =>
+      visitor.visitMeter(this, context);
+}
+
+class VoiceStatementNode extends TunnerStatementNode {
+  final String name;
+  final List<TunnerStatementNode> body;
+
+  const VoiceStatementNode({required this.name, required this.body});
+
+  @override
+  R accept<R, C>(TunnerAstVisitor<R, C> visitor, C context) =>
+      visitor.visitVoice(this, context);
+}
+
+class TupletStatementNode extends TunnerStatementNode {
+  final String ratio;
+  final List<TunnerStatementNode> body;
+
+  const TupletStatementNode({required this.ratio, required this.body});
+
+  @override
+  R accept<R, C>(TunnerAstVisitor<R, C> visitor, C context) =>
+      visitor.visitTuplet(this, context);
+}
+
+class VelStatementNode extends TunnerStatementNode {
+  final int velocity;
+
+  const VelStatementNode(this.velocity);
+
+  @override
+  R accept<R, C>(TunnerAstVisitor<R, C> visitor, C context) =>
+      visitor.visitVel(this, context);
+}
+
 abstract class TunnerAstVisitor<R, C> {
   R visitProgram(ProgramNode node, C context);
   R visitTempo(TempoStatementNode node, C context);
@@ -184,4 +205,10 @@ abstract class TunnerAstVisitor<R, C> {
   R visitRest(RestStatementNode node, C context);
   R visitTransport(TransportStatementNode node, C context);
   R visitLoop(LoopStatementNode node, C context);
+  R visitTrack(TrackStatementNode node, C context);
+  R visitKey(KeyStatementNode node, C context);
+  R visitMeter(MeterStatementNode node, C context);
+  R visitVoice(VoiceStatementNode node, C context);
+  R visitTuplet(TupletStatementNode node, C context);
+  R visitVel(VelStatementNode node, C context);
 }
