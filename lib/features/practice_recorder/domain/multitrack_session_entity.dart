@@ -9,6 +9,8 @@ class TimedPitchSample {
   final bool isSilent;
   final double? correctedPitchHz;
   final bool isAutoTuned;
+  final double energyRms;
+  final bool isOnset;
 
   const TimedPitchSample({
     required this.timeMs,
@@ -18,6 +20,8 @@ class TimedPitchSample {
     this.isSilent = false,
     this.correctedPitchHz,
     this.isAutoTuned = false,
+    this.energyRms = 0.0,
+    this.isOnset = false,
   });
 
   Map<String, dynamic> toMap() => {
@@ -28,17 +32,22 @@ class TimedPitchSample {
     'isSilent': isSilent,
     if (correctedPitchHz != null) 'correctedPitchHz': correctedPitchHz,
     'isAutoTuned': isAutoTuned,
+    if (energyRms > 0.0) 'energyRms': energyRms,
+    if (isOnset) 'isOnset': isOnset,
   };
 
-  factory TimedPitchSample.fromMap(Map<String, dynamic> map) => TimedPitchSample(
-    timeMs: (map['timeMs'] as num?)?.toInt() ?? 0,
-    frequencyHz: (map['frequencyHz'] as num?)?.toDouble() ?? 0.0,
-    centsDeviation: (map['centsDeviation'] as num?)?.toDouble() ?? 0.0,
-    targetNoteName: map['targetNoteName'] as String? ?? '--',
-    isSilent: map['isSilent'] as bool? ?? false,
-    correctedPitchHz: (map['correctedPitchHz'] as num?)?.toDouble(),
-    isAutoTuned: map['isAutoTuned'] as bool? ?? false,
-  );
+  factory TimedPitchSample.fromMap(Map<String, dynamic> map) =>
+      TimedPitchSample(
+        timeMs: (map['timeMs'] as num?)?.toInt() ?? 0,
+        frequencyHz: (map['frequencyHz'] as num?)?.toDouble() ?? 0.0,
+        centsDeviation: (map['centsDeviation'] as num?)?.toDouble() ?? 0.0,
+        targetNoteName: map['targetNoteName'] as String? ?? '--',
+        isSilent: map['isSilent'] as bool? ?? false,
+        correctedPitchHz: (map['correctedPitchHz'] as num?)?.toDouble(),
+        isAutoTuned: map['isAutoTuned'] as bool? ?? false,
+        energyRms: (map['energyRms'] as num?)?.toDouble() ?? 0.0,
+        isOnset: map['isOnset'] as bool? ?? false,
+      );
 }
 
 /// Muestra puntual de propiedades acústicas y brillo tímbrico en una marca de tiempo.
@@ -62,12 +71,14 @@ class TimedSpectralSample {
     'rmsEnergy': rmsEnergy,
   };
 
-  factory TimedSpectralSample.fromMap(Map<String, dynamic> map) => TimedSpectralSample(
-    timeMs: (map['timeMs'] as num?)?.toInt() ?? 0,
-    spectralCentroidHz: (map['spectralCentroidHz'] as num?)?.toDouble() ?? 0.0,
-    thdPercent: (map['thdPercent'] as num?)?.toDouble() ?? 0.0,
-    rmsEnergy: (map['rmsEnergy'] as num?)?.toDouble() ?? 0.0,
-  );
+  factory TimedSpectralSample.fromMap(Map<String, dynamic> map) =>
+      TimedSpectralSample(
+        timeMs: (map['timeMs'] as num?)?.toInt() ?? 0,
+        spectralCentroidHz:
+            (map['spectralCentroidHz'] as num?)?.toDouble() ?? 0.0,
+        thdPercent: (map['thdPercent'] as num?)?.toDouble() ?? 0.0,
+        rmsEnergy: (map['rmsEnergy'] as num?)?.toDouble() ?? 0.0,
+      );
 }
 
 /// Representa una toma individual registrada en una sesión de práctica instrumental.
@@ -100,9 +111,14 @@ class PracticeTakeEntity {
 
   /// Promedio absoluto de error en cents a lo largo de las notas no silenciosas.
   double get averagePitchDeviationCents {
-    final activeSamples = pitchTrack.where((s) => !s.isSilent && s.frequencyHz > 20);
+    final activeSamples = pitchTrack.where(
+      (s) => !s.isSilent && s.frequencyHz > 20,
+    );
     if (activeSamples.isEmpty) return 0.0;
-    final totalDev = activeSamples.fold(0.0, (acc, s) => acc + s.centsDeviation.abs());
+    final totalDev = activeSamples.fold(
+      0.0,
+      (acc, s) => acc + s.centsDeviation.abs(),
+    );
     return totalDev / activeSamples.length;
   }
 
@@ -110,7 +126,10 @@ class PracticeTakeEntity {
   double get averageSpectralCentroidHz {
     final activeSamples = spectralTrack.where((s) => s.rmsEnergy > 0.01);
     if (activeSamples.isEmpty) return 0.0;
-    final totalCentroid = activeSamples.fold(0.0, (acc, s) => acc + s.spectralCentroidHz);
+    final totalCentroid = activeSamples.fold(
+      0.0,
+      (acc, s) => acc + s.spectralCentroidHz,
+    );
     return totalCentroid / activeSamples.length;
   }
 
@@ -156,33 +175,39 @@ class PracticeTakeEntity {
     'isSolo': isSolo,
   };
 
-  factory PracticeTakeEntity.fromMap(Map<String, dynamic> map) => PracticeTakeEntity(
-    id: map['id'] as String? ?? '',
-    name: map['name'] as String? ?? 'Toma',
-    timestamp: map['timestamp'] is String
-        ? DateTime.tryParse(map['timestamp'] as String) ?? DateTime.now()
-        : DateTime.now(),
-    duration: Duration(milliseconds: (map['durationMs'] as num?)?.toInt() ?? 0),
-    filePath: map['filePath'] as String? ?? '',
-    waveformPeaks: (map['waveformPeaks'] as List<dynamic>?)
-            ?.whereType<num>()
-            .map((e) => e.toDouble())
-            .toList() ??
-        <double>[],
-    pitchTrack: (map['pitchTrack'] as List<dynamic>?)
-            ?.whereType<Map<String, dynamic>>()
-            .map(TimedPitchSample.fromMap)
-            .toList() ??
-        <TimedPitchSample>[],
-    spectralTrack: (map['spectralTrack'] as List<dynamic>?)
-            ?.whereType<Map<String, dynamic>>()
-            .map(TimedSpectralSample.fromMap)
-            .toList() ??
-        <TimedSpectralSample>[],
-    gain: (map['gain'] as num?)?.toDouble() ?? 1.0,
-    isMuted: map['isMuted'] as bool? ?? false,
-    isSolo: map['isSolo'] as bool? ?? false,
-  );
+  factory PracticeTakeEntity.fromMap(Map<String, dynamic> map) =>
+      PracticeTakeEntity(
+        id: map['id'] as String? ?? '',
+        name: map['name'] as String? ?? 'Toma',
+        timestamp: map['timestamp'] is String
+            ? DateTime.tryParse(map['timestamp'] as String) ?? DateTime.now()
+            : DateTime.now(),
+        duration: Duration(
+          milliseconds: (map['durationMs'] as num?)?.toInt() ?? 0,
+        ),
+        filePath: map['filePath'] as String? ?? '',
+        waveformPeaks:
+            (map['waveformPeaks'] as List<dynamic>?)
+                ?.whereType<num>()
+                .map((e) => e.toDouble())
+                .toList() ??
+            <double>[],
+        pitchTrack:
+            (map['pitchTrack'] as List<dynamic>?)
+                ?.whereType<Map<String, dynamic>>()
+                .map(TimedPitchSample.fromMap)
+                .toList() ??
+            <TimedPitchSample>[],
+        spectralTrack:
+            (map['spectralTrack'] as List<dynamic>?)
+                ?.whereType<Map<String, dynamic>>()
+                .map(TimedSpectralSample.fromMap)
+                .toList() ??
+            <TimedSpectralSample>[],
+        gain: (map['gain'] as num?)?.toDouble() ?? 1.0,
+        isMuted: map['isMuted'] as bool? ?? false,
+        isSolo: map['isSolo'] as bool? ?? false,
+      );
 }
 
 /// Sesión Multi-Pista que agrupa todas las tomas registradas en un ensayo.
@@ -207,7 +232,9 @@ class MultiTrackSessionEntity {
 
   PracticeTakeEntity? get takeA {
     if (selectedTakeAId == null) {
-      return takes.length >= 2 ? takes[takes.length - 2] : (takes.isNotEmpty ? takes.first : null);
+      return takes.length >= 2
+          ? takes[takes.length - 2]
+          : (takes.isNotEmpty ? takes.first : null);
     }
     try {
       return takes.firstWhere((t) => t.id == selectedTakeAId);
@@ -257,24 +284,28 @@ class MultiTrackSessionEntity {
     'selectedTakeBId': selectedTakeBId,
   };
 
-  factory MultiTrackSessionEntity.fromMap(Map<String, dynamic> map) => MultiTrackSessionEntity(
-    id: map['id'] as String? ?? '',
-    title: map['title'] as String? ?? 'Sesión de Práctica',
-    createdAt: map['createdAt'] is String
-        ? DateTime.tryParse(map['createdAt'] as String) ?? DateTime.now()
-        : DateTime.now(),
-    bpm: (map['bpm'] as num?)?.toInt() ?? 120,
-    takes: (map['takes'] as List<dynamic>?)
-            ?.whereType<Map<String, dynamic>>()
-            .map(PracticeTakeEntity.fromMap)
-            .toList() ??
-        <PracticeTakeEntity>[],
-    selectedTakeAId: map['selectedTakeAId'] as String?,
-    selectedTakeBId: map['selectedTakeBId'] as String?,
-  );
+  factory MultiTrackSessionEntity.fromMap(Map<String, dynamic> map) =>
+      MultiTrackSessionEntity(
+        id: map['id'] as String? ?? '',
+        title: map['title'] as String? ?? 'Sesión de Práctica',
+        createdAt: map['createdAt'] is String
+            ? DateTime.tryParse(map['createdAt'] as String) ?? DateTime.now()
+            : DateTime.now(),
+        bpm: (map['bpm'] as num?)?.toInt() ?? 120,
+        takes:
+            (map['takes'] as List<dynamic>?)
+                ?.whereType<Map<String, dynamic>>()
+                .map(PracticeTakeEntity.fromMap)
+                .toList() ??
+            <PracticeTakeEntity>[],
+        selectedTakeAId: map['selectedTakeAId'] as String?,
+        selectedTakeBId: map['selectedTakeBId'] as String?,
+      );
 
   String toJson() => jsonEncode(toMap());
 
   factory MultiTrackSessionEntity.fromJson(String source) =>
-      MultiTrackSessionEntity.fromMap(jsonDecode(source) as Map<String, dynamic>);
+      MultiTrackSessionEntity.fromMap(
+        jsonDecode(source) as Map<String, dynamic>,
+      );
 }

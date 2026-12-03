@@ -35,15 +35,17 @@ class UniversalScoreImporterService implements IScoreParserService {
     MidiScoreParser midiParser = const MidiScoreParser(),
     AbcScoreParser abcParser = const AbcScoreParser(),
     PdfScoreParser pdfParser = const PdfScoreParser(),
-    AudioToScoreTranscriptionEngine audioTranscriber = const AudioToScoreTranscriptionEngine(),
+    AudioToScoreTranscriptionEngine audioTranscriber =
+        const AudioToScoreTranscriptionEngine(),
     IStudioLogger logger = const NoOpStudioLogger(),
-  })  : _musicXmlParser = musicXmlParser,
-        _compressedMusicXmlParser = compressedMusicXmlParser ?? const CompressedMusicXmlParser(),
-        _midiParser = midiParser,
-        _abcParser = abcParser,
-        _pdfParser = pdfParser,
-        _audioTranscriber = audioTranscriber,
-        _logger = logger;
+  }) : _musicXmlParser = musicXmlParser,
+       _compressedMusicXmlParser =
+           compressedMusicXmlParser ?? const CompressedMusicXmlParser(),
+       _midiParser = midiParser,
+       _abcParser = abcParser,
+       _pdfParser = pdfParser,
+       _audioTranscriber = audioTranscriber,
+       _logger = logger;
 
   @override
   bool canParse(String fileName, Uint8List bytes) {
@@ -69,7 +71,10 @@ class UniversalScoreImporterService implements IScoreParserService {
     // 1. Compressed MusicXML (.mxl)
     if (_compressedMusicXmlParser.canParse(fileName, bytes)) {
       try {
-        return await _compressedMusicXmlParser.parseScoreData(bytes: bytes, fileName: fileName);
+        return await _compressedMusicXmlParser.parseScoreData(
+          bytes: bytes,
+          fileName: fileName,
+        );
       } catch (e, st) {
         _logger.warning(
           'UniversalScoreImporterService',
@@ -143,6 +148,7 @@ class UniversalScoreImporterService implements IScoreParserService {
       title: title,
       bpm: bpm,
       timeSignature: timeSignature,
+      maxAnalysisFrames: AudioToScoreTranscriptionEngine.maxAnalysisFrames,
     );
 
     int totalNotes = 0;

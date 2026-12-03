@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import '../../../core/audio/domain/offline_wav_decoder.dart';
 import '../../practice_recorder/domain/multitrack_session_entity.dart';
+import '../../transcription/domain/onset_detector.dart';
 import 'mcleod_pitch_method.dart';
 import 'note_entity.dart';
 import 'signal_conditioning_filter.dart';
@@ -137,6 +138,13 @@ class OfflinePitchContourAnalyzer {
         temperament != null &&
         temperament.id != TemperamentEngine.equalTemperament.id;
 
+    final onsetResult = OnsetDetector(
+      config: OnsetDetectionConfig(silenceRms: pitchDetector.silenceThreshold),
+    ).detectFromSamples(workingSamples, sampleRate: safeSampleRate);
+    final onsetTimes = onsetResult.onsetTimesMs;
+    int onsetCursor = 0;
+    final double halfHopMs = (effectiveHop * 500.0) / safeSampleRate;
+
     final contour = <TimedPitchSample>[];
     final voicedPitches = <double>[];
     double sumPitchHz = 0.0;
@@ -157,6 +165,13 @@ class OfflinePitchContourAnalyzer {
       final double timeSeconds =
           (offset + effectiveWindow / 2.0) / safeSampleRate;
       final int timeMs = (timeSeconds * 1000.0).round();
+
+      bool frameIsOnset = false;
+      while (onsetCursor < onsetTimes.length &&
+          onsetTimes[onsetCursor] <= timeMs + halfHopMs) {
+        frameIsOnset = true;
+        onsetCursor++;
+      }
 
       if (detection.pitched && detection.pitchHz > 20.0) {
         final note = NoteEntity.fromFrequency(detection.pitchHz, a4Ref: a4Ref);
@@ -182,6 +197,8 @@ class OfflinePitchContourAnalyzer {
             centsDeviation: cents,
             targetNoteName: note.name,
             isSilent: false,
+            energyRms: detection.rms,
+            isOnset: frameIsOnset,
           ),
         );
         voicedPitches.add(detection.pitchHz);
@@ -195,6 +212,8 @@ class OfflinePitchContourAnalyzer {
             centsDeviation: 0.0,
             targetNoteName: '--',
             isSilent: true,
+            energyRms: detection.rms,
+            isOnset: frameIsOnset,
           ),
         );
       }

@@ -9,6 +9,7 @@ import '../../features/song_library/domain/song_package_entity.dart';
 import '../../features/transcription/domain/audio_to_score_transcription_engine.dart';
 import '../../features/transcription/domain/live_transcription_engine.dart';
 import '../../features/transcription/domain/polyphonic_transcription_engine.dart';
+import '../../features/transcription/domain/unified_transcription_pipeline.dart';
 import '../../features/universal_importer/data/pdf_score_parser.dart';
 import '../../features/universal_importer/domain/canonical_pitch_notation_codec.dart';
 import '../../features/universal_importer/domain/parsed_score_result_entity.dart';
@@ -46,6 +47,11 @@ class ImportersOmrMcpModule implements IMcpFeatureModule {
     _registerResources(registry);
     _registerTools(registry);
     _registerPrompts(registry);
+  }
+
+  /// Registers focused audio-to-score transcription tools for `--toolset=composition`.
+  void registerCompositionToolset(McpRegistry registry) {
+    registry.registerTool(_buildTranscribeAudioTool());
   }
 
   // ---------------------------------------------------------------------------
@@ -234,6 +240,8 @@ class ImportersOmrMcpModule implements IMcpFeatureModule {
         handler: _handleTranscribeWav,
       ),
     );
+
+    registry.registerTool(_buildTranscribeAudioTool());
 
     registry.registerTool(
       McpToolDefinition(
@@ -665,7 +673,7 @@ class ImportersOmrMcpModule implements IMcpFeatureModule {
     final ts =
         _parseTimeSignature(args['timeSignature'] as String?) ??
         TimeSignature.commonTime44;
-    final minClarity = ((args['minClarity'] as num?)?.toDouble() ?? 0.65).clamp(
+    final minClarity = ((args['minClarity'] as num?)?.toDouble() ?? 0.40).clamp(
       0.1,
       1.0,
     );
@@ -673,6 +681,7 @@ class ImportersOmrMcpModule implements IMcpFeatureModule {
         .clamp(0.0, 0.5);
     final includePitchContour = args['includePitchContour'] as bool? ?? false;
     final loadAsActive = args['loadAsActive'] as bool? ?? true;
+    final a4Ref = (args['a4Ref'] as num?)?.toDouble() ?? 440.0;
 
     final engine = AudioToScoreTranscriptionEngine(
       minClarity: minClarity,
@@ -685,6 +694,7 @@ class ImportersOmrMcpModule implements IMcpFeatureModule {
         title: title,
         bpm: bpm,
         timeSignature: ts,
+        a4Ref: a4Ref,
       );
     } on FormatException catch (e) {
       return McpToolResult.error('Failed to transcribe WAV file: ${e.message}');
@@ -758,6 +768,211 @@ class ImportersOmrMcpModule implements IMcpFeatureModule {
       ...summary,
       'pitchContour': ?pitchContourSummary,
       'score': score.toMap(),
+    });
+  }
+
+  McpToolDefinition _buildTranscribeAudioTool() {
+    return McpToolDefinition(
+      name: 'tunner_transcribe_audio',
+      description:
+          'Transcribes monophonic WAV audio (voice, hum, whistle, or instrument) into a quantized HierarchicalScore (PPQ=960) with automatic tempo (IOI) and key (Krumhansl-Schmuckler) estimation, per-note confidence, and uncertainSpans.',
+      inputSchema: const {
+        'type': 'object',
+        'properties': {
+          'wavPath': {
+            'type': 'string',
+            'description':
+                'Workspace-relative or absolute path to the WAV audio file.',
+          },
+          'wavBase64': {
+            'type': 'string',
+            'description':
+                'Base64-encoded WAV audio bytes (alternative to wavPath).',
+          },
+          'mode': {
+            'type': 'string',
+            'enum': ['voice', 'hum', 'whistle', 'instrument'],
+            'description':
+                'Acoustic source profile: voice, hum, whistle, or instrument (default instrument).',
+          },
+          'bpm': {
+            'type': 'integer',
+            'minimum': 20,
+            'maximum': 320,
+            'description':
+                'Optional manual tempo in BPM. Omit to auto-estimate tempo from inter-onset intervals.',
+          },
+          'a4ReferenceHz': {
+            'type': 'number',
+            'minimum': 350.0,
+            'maximum': 500.0,
+            'description':
+                'Optional A4 tuning reference in Hz (default 440.0).',
+          },
+          'timeSignature': {
+            'type': 'string',
+            'description':
+                'Optional time signature such as 4/4, 3/4, or 6/8 (default 4/4).',
+          },
+          'title': {
+            'type': 'string',
+            'description': 'Optional title for the transcribed score.',
+          },
+          'allowTriplets': {
+            'type': 'boolean',
+            'description':
+                'Whether to enable triplet subdivisions on the PPQ=960 grid.',
+          },
+          'confidenceThreshold': {
+            'type': 'number',
+            'minimum': 0.0,
+            'maximum': 1.0,
+            'description':
+                'Optional confidence threshold below which notes are listed in uncertainSpans.',
+          },
+          'loadAsActive': {
+            'type': 'boolean',
+            'description':
+                'Whether to load the resulting HierarchicalScore into ScoreSession (default true).',
+          },
+        },
+      },
+      handler: _handleTranscribeAudio,
+    );
+  }
+
+  Future<McpToolResult> _handleTranscribeAudio(
+    Map<String, dynamic> args,
+  ) async {
+    final bytes = await _loadInputBytes(
+      filePath: args['wavPath'] as String?,
+      contentBase64: args['wavBase64'] as String?,
+      textContent: null,
+    );
+    if (bytes == null || bytes.isEmpty) {
+      return McpToolResult.error(
+        'Provide WAV audio via "wavPath" or "wavBase64".',
+      );
+    }
+
+    try {
+      OfflineWavDecoder.validateStrict(bytes, allowExtendedPcmBitDepths: true);
+    } on FormatException catch (e) {
+      return McpToolResult.error('Invalid or truncated WAV file: ${e.message}');
+    }
+
+    final rawMode = args['mode'] as String?;
+    final mode = rawMode == null
+        ? TranscriptionSourceMode.instrument
+        : TranscriptionSourceProfile.tryParse(rawMode);
+    if (mode == null) {
+      return McpToolResult.error(
+        'Invalid mode "$rawMode". Expected one of: voice, hum, whistle, instrument.',
+      );
+    }
+
+    final int? forcedBpm = (args['bpm'] as num?)?.toInt().clamp(20, 320);
+    final double a4Ref = ((args['a4ReferenceHz'] as num?)?.toDouble() ?? 440.0)
+        .clamp(350.0, 500.0);
+    final ts =
+        _parseTimeSignature(args['timeSignature'] as String?) ??
+        TimeSignature.commonTime44;
+    final title = (args['title'] as String?)?.trim().isNotEmpty == true
+        ? (args['title'] as String).trim()
+        : 'Audio Transcription (${mode.name})';
+    final allowTriplets = args['allowTriplets'] as bool? ?? false;
+    final confidenceThreshold = (args['confidenceThreshold'] as num?)
+        ?.toDouble()
+        .clamp(0.0, 1.0);
+    final loadAsActive = args['loadAsActive'] as bool? ?? true;
+
+    final pipeline = UnifiedTranscriptionPipeline(allowTriplets: allowTriplets);
+    final UnifiedTranscriptionResult result;
+    try {
+      result = pipeline.transcribeWavBytes(
+        wavBytes: bytes,
+        title: title,
+        bpm: forcedBpm,
+        timeSignature: ts,
+        a4Ref: a4Ref,
+        mode: mode,
+        confidenceThreshold: confidenceThreshold,
+      );
+    } on FormatException catch (e) {
+      return McpToolResult.error('Failed to transcribe WAV file: ${e.message}');
+    }
+
+    if (result.totalNotes == 0) {
+      return McpToolResult.error(
+        'No pitched musical notes could be transcribed in "${mode.name}" mode (audio is silent, unpitched, or outside mode frequency range).',
+        details: {
+          'mode': mode.name,
+          'totalMeasures': result.score.totalMeasures,
+          'totalNotes': 0,
+        },
+      );
+    }
+
+    String? scoreId;
+    if (loadAsActive) {
+      scoreId = facade.scoreSession.allocateScoreId(prefix: 'transcribe');
+      facade.setActiveScore(
+        result.score,
+        scoreId: scoreId,
+        transitionLabel: 'tunner_transcribe_audio',
+      );
+    }
+
+    final notesList = <Map<String, dynamic>>[];
+    int noteIdx = 0;
+    for (final seg in result.segments) {
+      if (!seg.isPitched) continue;
+      notesList.add({
+        'index': noteIdx++,
+        'noteName': seg.noteName,
+        'midiNumber': seg.midiNumber,
+        'pitchHz': double.parse(seg.pitchHz.toStringAsFixed(2)),
+        'startMs': seg.startMs,
+        'endMs': seg.endMs,
+        'durationMs': seg.durationMs.round(),
+        'averageAbsCents': double.parse(seg.averageAbsCents.toStringAsFixed(2)),
+        'confidence': double.parse(seg.confidence.toStringAsFixed(3)),
+        'isUncertain': seg.isUncertain,
+        if (seg.uncertaintyReason != null)
+          'uncertaintyReason': seg.uncertaintyReason,
+      });
+    }
+
+    final uncertainList = result.uncertainSpans
+        .map((span) => span.toMap())
+        .toList(growable: false);
+
+    final summaryPayload = {
+      'hasResult': true,
+      'format': 'AudioWAV',
+      'mode': mode.name,
+      'title': result.score.title,
+      'bpm': result.score.baseBpm,
+      'estimatedBpm': result.estimatedBpm,
+      'bpmWasAutoEstimated': forcedBpm == null,
+      'estimatedKey': result.estimatedKey,
+      'totalMeasures': result.score.totalMeasures,
+      'totalNotes': result.totalNotes,
+      'averageConfidence': double.parse(
+        result.averageConfidence.toStringAsFixed(3),
+      ),
+      'uncertainCount': uncertainList.length,
+      'summary': result.summary,
+      'loadedAsActive': loadAsActive,
+      'scoreId': ?scoreId,
+    };
+    _lastImportResult = summaryPayload;
+
+    return McpToolResult.json({
+      ...summaryPayload,
+      'notes': notesList,
+      'uncertainSpans': uncertainList,
+      'score': result.score.toMap(),
     });
   }
 
@@ -841,6 +1056,8 @@ class ImportersOmrMcpModule implements IMcpFeatureModule {
           clarity: clarity,
           noteName: noteName,
           frameDurationMs: frameDur,
+          isOnset: raw['isOnset'] as bool? ?? false,
+          energyRms: (raw['energyRms'] as num?)?.toDouble(),
         );
       }
       resultPackage = engine.stop() ?? seedPackage;

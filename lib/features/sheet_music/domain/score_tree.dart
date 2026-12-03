@@ -144,6 +144,12 @@ class HierarchicalNote {
   /// Alias semantico de [isTied] indicando inicio o continuacion de ligadura.
   bool get tieStart => isTied;
 
+  /// Alias semantico de [isTied] / [tieStart] indicando ligadura hacia la siguiente nota.
+  bool get isTiedToNext => isTied;
+
+  /// Alias semantico de [tieStop] indicando que la nota continúa una ligadura previa.
+  bool get tiedFromPrevious => tieStop;
+
   /// Crea una nota afinada regular
   factory HierarchicalNote.note({
     required int startTick,
