@@ -681,6 +681,7 @@ class ImportersOmrMcpModule implements IMcpFeatureModule {
         .clamp(0.0, 0.5);
     final includePitchContour = args['includePitchContour'] as bool? ?? false;
     final loadAsActive = args['loadAsActive'] as bool? ?? true;
+    final a4Ref = (args['a4Ref'] as num?)?.toDouble() ?? 440.0;
 
     final engine = AudioToScoreTranscriptionEngine(
       minClarity: minClarity,
@@ -693,6 +694,7 @@ class ImportersOmrMcpModule implements IMcpFeatureModule {
         title: title,
         bpm: bpm,
         timeSignature: ts,
+        a4Ref: a4Ref,
       );
     } on FormatException catch (e) {
       return McpToolResult.error('Failed to transcribe WAV file: ${e.message}');

@@ -63,6 +63,7 @@ class AudioToScoreTranscriptionEngine {
     String title = 'Transcripción de Audio',
     int bpm = 120,
     TimeSignature timeSignature = TimeSignature.commonTime44,
+    double a4Ref = 440.0,
   }) {
     final totalMeasureTicks960 = timeSignature.totalTicks960;
     if (audioBytes.isEmpty) {
@@ -128,19 +129,18 @@ class AudioToScoreTranscriptionEngine {
       title: title,
       bpm: bpm,
       timeSignature: timeSignature,
+      a4Ref: a4Ref,
     );
 
     final double activeRmsThreshold = silenceRms * 2.0;
     bool hasActiveAudio = false;
     int activeAudioFrames = 0;
     final availableSpan = samples.length - windowSize;
-    final rawTotalFrames = availableSpan ~/ hopSize;
-    final int effectiveHopSize = rawTotalFrames > maxAnalysisFrames
-        ? math.max(hopSize, availableSpan ~/ maxAnalysisFrames)
-        : hopSize;
-    final int totalFrames = rawTotalFrames > maxAnalysisFrames
-        ? math.min(maxAnalysisFrames, availableSpan ~/ effectiveHopSize)
-        : rawTotalFrames;
+    final rawTotalFrames = availableSpan <= 0
+        ? 1
+        : (availableSpan ~/ hopSize) + 1;
+    final int effectiveHopSize = hopSize;
+    final int totalFrames = rawTotalFrames;
 
     for (int frameIdx = 0; frameIdx < totalFrames; frameIdx++) {
       final start = frameIdx * effectiveHopSize;

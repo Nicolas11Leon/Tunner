@@ -350,14 +350,8 @@ class UnifiedTranscriptionPipeline {
     final rawTotalFrames = availableSpan <= 0
         ? 1
         : (availableSpan ~/ hopSize) + 1;
-    final int effectiveHop = rawTotalFrames > maxAnalysisFrames
-        ? math.max(hopSize, availableSpan ~/ maxAnalysisFrames)
-        : hopSize;
-    final int totalFrames = availableSpan <= 0
-        ? 1
-        : (rawTotalFrames > maxAnalysisFrames
-              ? math.min(maxAnalysisFrames, (availableSpan ~/ effectiveHop) + 1)
-              : rawTotalFrames);
+    final int effectiveHop = hopSize;
+    final int totalFrames = rawTotalFrames;
 
     // 1. Detección de onsets por Spectral Flux + caída de energía en resolución completa
     final effectiveOnsetDetector = OnsetDetector(
@@ -461,12 +455,27 @@ class UnifiedTranscriptionPipeline {
 
       final Float64List mpmWindow;
       if (decimatedWindow != null) {
+        final filteredWindow = Float64List(window.length);
+        for (int i = 0; i < window.length; i++) {
+          double sum = 0.0;
+          double wSum = 0.0;
+          for (int tap = -2; tap <= 2; tap++) {
+            final idx = i + tap;
+            if (idx >= 0 && idx < window.length) {
+              final w = tap == 0 ? 0.4 : (tap.abs() == 1 ? 0.25 : 0.05);
+              sum += window[idx] * w;
+              wSum += w;
+            }
+          }
+          filteredWindow[i] = wSum > 0 ? sum / wSum : window[i];
+        }
+
         final double invDec = 1.0 / decimation;
         for (int i = 0; i < decimatedWindowSize; i++) {
           final int base = i * decimation;
           double acc = 0.0;
           for (int k = 0; k < decimation; k++) {
-            acc += window[base + k];
+            acc += filteredWindow[base + k];
           }
           decimatedWindow[i] = acc * invDec;
         }
