@@ -1,7 +1,7 @@
-import '../../mixer/domain/mixer_track_entity.dart';
-import '../../sheet_music/domain/score_tree.dart';
+import 'package:tunner/core/music_domain/mixer_track_entity.dart';
+import 'package:tunner/core/music_domain/score_tree.dart';
 import '../../instrument/domain/instrument_profile_entity.dart';
-import 'song_package_entity.dart';
+import 'package:tunner/core/music_domain/song_package_entity.dart';
 
 /// Plantilla preconfigurada para el descompositor musical.
 class SongDecompositionTemplate {

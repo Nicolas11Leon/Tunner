@@ -1,12 +1,12 @@
 import 'dart:math' as math;
 
 import '../../../core/domain/theory/theory.dart' hide TimeSignature;
-import '../../mixer/domain/mixer_track_entity.dart';
-import '../../sheet_music/domain/score_tree.dart';
+import 'package:tunner/core/music_domain/mixer_track_entity.dart';
+import 'package:tunner/core/music_domain/score_tree.dart';
 import '../../instrument/domain/instrument_profile_entity.dart';
 import '../../guided_lessons/domain/instrument_pedagogy_adapter_engine.dart';
-import '../../tuner/domain/note_entity.dart';
-import 'song_package_entity.dart';
+import 'package:tunner/core/music_domain/note_entity.dart';
+import 'package:tunner/core/music_domain/song_package_entity.dart';
 import 'i_song_decomposer_service.dart';
 
 export 'i_song_decomposer_service.dart';

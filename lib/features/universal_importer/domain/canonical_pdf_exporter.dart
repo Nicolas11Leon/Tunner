@@ -1,8 +1,8 @@
 import 'dart:convert';
 import 'dart:typed_data';
 import '../../../core/domain/theory/theory.dart' hide TimeSignature;
-import '../../sheet_music/domain/score_tree.dart';
-import '../../song_library/domain/song_package_entity.dart';
+import 'package:tunner/core/music_domain/score_tree.dart';
+import 'package:tunner/core/music_domain/song_package_entity.dart';
 
 /// Serializador canónico en Pure Dart de partituras al estándar internacional PDF (ISO 32000-1).
 /// 100% Offline, sin dependencias nativas o externas propietarias.

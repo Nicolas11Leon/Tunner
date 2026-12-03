@@ -1,8 +1,8 @@
 import 'dart:math' as math;
 
 import '../../../core/domain/theory/theory.dart' as theory;
-import '../../sheet_music/domain/score_tree.dart';
-import '../../song_library/domain/song_package_entity.dart';
+import 'package:tunner/core/music_domain/score_tree.dart';
+import 'package:tunner/core/music_domain/song_package_entity.dart';
 import 'canonical_pitch_notation_codec.dart';
 import 'musicxml_4_0_notation_engine.dart';
 

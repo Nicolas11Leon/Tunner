@@ -1,9 +1,9 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 import '../../../core/domain/theory/theory.dart' show ppq;
-import '../../sheet_music/domain/score_tree.dart';
-import '../../tuner/domain/mcleod_pitch_method.dart';
-import '../../tuner/domain/note_entity.dart';
+import 'package:tunner/core/music_domain/score_tree.dart';
+import 'package:tunner/core/music_domain/mcleod_pitch_method.dart';
+import 'package:tunner/core/music_domain/note_entity.dart';
 import 'unified_transcription_pipeline.dart';
 
 /// Motor de transcripción de audio digital (WAV/PCM) a partituras vectoriales SMuFL.

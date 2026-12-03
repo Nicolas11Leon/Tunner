@@ -1,6 +1,6 @@
 import 'dart:typed_data';
 
-import 'mcleod_pitch_method.dart';
+import 'package:tunner/core/music_domain/mcleod_pitch_method.dart';
 
 /// Decodificador PCM 16-bit little-endian con signo hacia `Float64` normalizado,
 /// con buffer de trabajo preasignado y reutilizado entre bloques.

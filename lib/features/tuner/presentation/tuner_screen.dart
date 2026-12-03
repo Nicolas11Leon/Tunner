@@ -24,7 +24,7 @@ import '../../workspaces/presentation/composition_notation_workspace_view.dart';
 import '../../workspaces/presentation/learning_practice_workspace_view.dart';
 import '../../workspaces/presentation/production_acoustic_lab_workspace_view.dart';
 import '../../workspaces/presentation/workspace_switch_bar.dart';
-import '../domain/temperament_engine.dart';
+import 'package:tunner/core/music_domain/temperament_engine.dart';
 import 'acoustic_rigor_profile_ui_ext.dart';
 import 'concert_pitch_selector_modal.dart';
 import 'microphone_calibration_modal.dart';

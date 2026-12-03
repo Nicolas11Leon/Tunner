@@ -1,6 +1,6 @@
 import 'dart:convert';
 import '../../../core/theme/domain/theme_palette_data.dart';
-import '../../mixer/domain/mixer_track_entity.dart';
+import 'package:tunner/core/music_domain/mixer_track_entity.dart';
 import '../../practice_evaluator/domain/practice_report_entity.dart';
 import '../../practice_recorder/domain/multitrack_session_entity.dart';
 import '../../practice_recorder/domain/practice_recording_entity.dart';
@@ -9,7 +9,7 @@ import '../../workspaces/domain/workspace_type.dart';
 import '../../tuner/domain/microphone_calibration_models.dart';
 import '../../tuner/domain/acoustic_rigor_profile.dart';
 import '../../tuner/domain/tuning_preset_entity.dart';
-import '../../song_library/domain/song_package_entity.dart';
+import 'package:tunner/core/music_domain/song_package_entity.dart';
 
 /// Modo de experiencia de interfaz de usuario.
 enum AppDisplayMode {

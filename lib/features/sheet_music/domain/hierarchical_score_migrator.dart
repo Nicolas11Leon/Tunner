@@ -1,5 +1,5 @@
 import '../../../core/domain/theory/theory.dart' as theory;
-import 'score_tree.dart';
+import 'package:tunner/core/music_domain/score_tree.dart';
 
 /// Resultado inmutable de una migracion o rollback de [HierarchicalScore].
 class ScoreMigrationResult {

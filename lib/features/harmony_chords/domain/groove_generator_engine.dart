@@ -1,7 +1,7 @@
 import 'dart:math' as math;
 
 import '../../../core/domain/theory/theory.dart' as theory;
-import '../../sheet_music/domain/score_tree.dart';
+import 'package:tunner/core/music_domain/score_tree.dart';
 
 /// Estilos de groove rítmico-armónico soportados por [GrooveGeneratorEngine].
 enum GrooveStyle {

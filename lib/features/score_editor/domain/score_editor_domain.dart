@@ -1,7 +1,7 @@
 import 'dart:math' as math;
 import '../../../core/domain/theory/theory.dart' hide TimeSignature;
-import '../../sheet_music/domain/score_tree.dart';
-import '../../song_library/domain/song_package_entity.dart';
+import 'package:tunner/core/music_domain/score_tree.dart';
+import 'package:tunner/core/music_domain/song_package_entity.dart';
 
 /// Operaciones puras de edición y mutación inmutable del árbol de partituras (Score Tree).
 /// Pure Dart: Cero dependencias de Flutter UI.

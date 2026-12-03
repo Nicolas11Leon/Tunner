@@ -1,37 +1,10 @@
-import '../../sheet_music/domain/score_tree.dart';
-import '../../song_library/domain/song_package_entity.dart';
-import '../../universal_importer/domain/canonical_pitch_notation_codec.dart';
 import '../../../core/domain/theory/theory.dart' hide TimeSignature;
+import '../../../core/music_domain/score_tree.dart';
+import '../../../core/music_domain/song_package_entity.dart';
+import '../../universal_importer/domain/canonical_pitch_notation_codec.dart';
 import 'i_exercise_generator.dart';
 
-/// Tipo de estudio técnico o patrón interválico a generar.
-enum ExerciseType {
-  majorScale("Escala Mayor"),
-  naturalMinorScale("Escala Menor Natural"),
-  harmonicMinorScale("Escala Menor Armónica"),
-  melodicMinorScale("Escala Menor Melódica"),
-  pentatonicScale("Escala Pentatónica"),
-  majorArpeggio("Arpegio Mayor"),
-  minorArpeggio("Arpegio Menor"),
-  thirdsIntervals("Intervalos de Terceras"),
-  longTones("Notas Largas (Afinación)");
-
-  final String displayName;
-  const ExerciseType(this.displayName);
-}
-
-/// Figura rítmica base para el ejercicio.
-enum ExerciseRhythm {
-  quarter("Negras (1 pulso)", 4),
-  eighth("Corcheas (1/2 pulso)", 2),
-  sixteenth("Semicorcheas (1/4 pulso)", 1),
-  half("Blancas (2 pulsos)", 8),
-  whole("Redondas (4 pulsos)", 16);
-
-  final String displayName;
-  final int ticks;
-  const ExerciseRhythm(this.displayName, this.ticks);
-}
+export 'i_exercise_generator.dart' show ExerciseType, ExerciseRhythm;
 
 /// Generador procedural determinista de material de estudio y escalas de conservatorio.
 /// Pure Dart: Cero dependencias de Flutter UI.

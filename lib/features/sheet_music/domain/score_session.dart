@@ -1,6 +1,6 @@
-import '../../mixer/domain/mixer_track_entity.dart';
-import '../../song_library/domain/song_package_entity.dart';
-import 'score_tree.dart';
+import 'package:tunner/core/music_domain/mixer_track_entity.dart';
+import 'package:tunner/core/music_domain/song_package_entity.dart';
+import 'package:tunner/core/music_domain/score_tree.dart';
 
 /// Immutable entry managed by [ScoreSession] for a single score indexed by [scoreId].
 ///

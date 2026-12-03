@@ -2,7 +2,7 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import '../../../core/audio/domain/offline_wav_decoder.dart';
-import 'mixer_track_entity.dart';
+import 'package:tunner/core/music_domain/mixer_track_entity.dart';
 
 /// Resultado inmutable de un renderizado multipista del mezclador.
 class MixerRenderResult {
@@ -38,13 +38,13 @@ class MixerRenderResult {
   });
 
   Map<String, dynamic> toJson() => {
-        'bytesWritten': wavBytes.length,
-        'sampleRate': sampleRate,
-        'frameCount': frameCount,
-        'durationMs': durationMs,
-        'peakAmplitude': peakAmplitude,
-        'peakDbfs': peakDbfs,
-      };
+    'bytesWritten': wavBytes.length,
+    'sampleRate': sampleRate,
+    'frameCount': frameCount,
+    'durationMs': durationMs,
+    'peakAmplitude': peakAmplitude,
+    'peakDbfs': peakDbfs,
+  };
 }
 
 /// Motor Pure Dart de mezcla multipista estereo con ley de paneo de potencia constante.
@@ -68,7 +68,9 @@ class MixerAudioRenderer {
 
   /// Calcula el par de ganancias (izquierda, derecha) bajo ley de potencia constante
   /// para un valor [pan] en `[-1.0, +1.0]`.
-  static ({double left, double right}) computeConstantPowerPanGains(double pan) {
+  static ({double left, double right}) computeConstantPowerPanGains(
+    double pan,
+  ) {
     final double clampedPan = pan.isFinite ? pan.clamp(-1.0, 1.0) : 0.0;
     final double theta = ((clampedPan + 1.0) * 0.5) * (math.pi * 0.5);
     return (left: math.cos(theta), right: math.sin(theta));
@@ -83,10 +85,14 @@ class MixerAudioRenderer {
     double masterGain = 1.0,
   }) {
     final int safeSampleRate = sampleRate > 0 ? sampleRate : 44100;
-    final double safeMasterGain =
-        masterGain.isFinite ? masterGain.clamp(0.0, 2.0) : 1.0;
+    final double safeMasterGain = masterGain.isFinite
+        ? masterGain.clamp(0.0, 2.0)
+        : 1.0;
 
-    final List<AudioTrack> allTracks = [console.metronomeTrack, ...console.stems];
+    final List<AudioTrack> allTracks = [
+      console.metronomeTrack,
+      ...console.stems,
+    ];
     final bool hasAnySolo = console.hasAnySolo;
 
     int maxFrames = 0;
@@ -104,7 +110,9 @@ class MixerAudioRenderer {
       final buf = trackSamples[track.id];
       if (buf == null || buf.isEmpty) continue;
 
-      final double effectiveGain = track.getEffectiveGain(hasAnySolo: hasAnySolo);
+      final double effectiveGain = track.getEffectiveGain(
+        hasAnySolo: hasAnySolo,
+      );
       if (effectiveGain <= 0.0) continue;
 
       final panGains = computeConstantPowerPanGains(track.pan);
@@ -139,10 +147,12 @@ class MixerAudioRenderer {
       sampleRate: safeSampleRate,
     );
 
-    final int durationMs =
-        maxFrames == 0 ? 0 : ((maxFrames / safeSampleRate) * 1000.0).round();
-    final double peakDbfs =
-        peak > 1e-6 ? 20.0 * (math.log(peak) / math.ln10) : -120.0;
+    final int durationMs = maxFrames == 0
+        ? 0
+        : ((maxFrames / safeSampleRate) * 1000.0).round();
+    final double peakDbfs = peak > 1e-6
+        ? 20.0 * (math.log(peak) / math.ln10)
+        : -120.0;
 
     return MixerRenderResult(
       wavBytes: wavBytes,

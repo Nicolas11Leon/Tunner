@@ -9,7 +9,7 @@ import '../../features/pedagogy_report/domain/pedagogical_session_aggregator.dar
 import '../../features/practice_evaluator/domain/note_evaluation_entity.dart';
 import '../../features/practice_evaluator/domain/practice_evaluator_service.dart';
 import '../../features/practice_evaluator/domain/practice_report_entity.dart';
-import '../../features/sheet_music/domain/score_tree.dart';
+import 'package:tunner/core/music_domain/score_tree.dart';
 import '../facade/tunner_headless_facade.dart';
 import '../protocol/mcp_error_codes.dart';
 import '../protocol/mcp_primitives.dart';

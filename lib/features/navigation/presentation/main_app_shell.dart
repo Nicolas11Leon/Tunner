@@ -11,7 +11,7 @@ import '../../dj_console/domain/dj_sampler_bank_entity.dart';
 import '../../media_vault/domain/media_asset_entity.dart';
 import '../../media_vault/domain/media_synergy_target.dart';
 import '../../tuner_viewmodel.dart';
-import '../../song_library/domain/song_package_entity.dart';
+import 'package:tunner/core/music_domain/song_package_entity.dart';
 import '../../instrument/domain/instrument_customization_profile.dart';
 import '../../instrument/domain/instrument_profile_entity.dart';
 import '../../practice_recorder/domain/practice_recording_entity.dart';

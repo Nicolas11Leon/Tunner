@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/theme/tunner_theme.dart';
-import '../../tuner/domain/note_entity.dart';
+import 'package:tunner/core/music_domain/note_entity.dart';
 import '../../tuner_viewmodel.dart';
 import '../domain/guided_lesson_entity.dart';
 

@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../tuner_viewmodel.dart';
-import '../domain/temperament_engine.dart';
+import 'package:tunner/core/music_domain/temperament_engine.dart';
 
 /// Modal de grado conservatorio para la selección e inspección de temperamentos
 /// históricos y microtonales con modulación de nota fundamental / tónica.

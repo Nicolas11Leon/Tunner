@@ -4,9 +4,9 @@ import 'package:flutter/material.dart';
 import '../../../core/design_system/studio_design_system.dart';
 import '../../../core/file_system/domain/i_studio_workspace_file_system.dart';
 import '../../tuner_viewmodel.dart';
-import '../../sheet_music/domain/score_tree.dart';
+import 'package:tunner/core/music_domain/score_tree.dart';
 import '../../tuner/domain/tuning_preset_entity.dart';
-import '../domain/song_package_entity.dart';
+import 'package:tunner/core/music_domain/song_package_entity.dart';
 
 /// Diálogos modales atómicos profesionales para creación e importación de assets musicales.
 class StudioAssetsModals {

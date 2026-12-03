@@ -3,9 +3,9 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import '../../core/audio/domain/offline_wav_decoder.dart';
-import '../../features/mixer/domain/mixer_track_entity.dart';
-import '../../features/sheet_music/domain/score_tree.dart';
-import '../../features/song_library/domain/song_package_entity.dart';
+import 'package:tunner/core/music_domain/mixer_track_entity.dart';
+import 'package:tunner/core/music_domain/score_tree.dart';
+import 'package:tunner/core/music_domain/song_package_entity.dart';
 import '../../features/transcription/domain/audio_to_score_transcription_engine.dart';
 import '../../features/transcription/domain/live_transcription_engine.dart';
 import '../../features/transcription/domain/polyphonic_transcription_engine.dart';

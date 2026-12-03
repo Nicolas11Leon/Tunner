@@ -1,7 +1,7 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 import '../../../core/domain/theory/theory.dart' as theory;
-import '../../sheet_music/domain/score_tree.dart';
+import 'package:tunner/core/music_domain/score_tree.dart';
 
 /// Segmento de linea geometrico en coordenadas bidimensionales de pagina
 /// (origen abajo-izquierda, eje Y creciente hacia arriba).

@@ -185,31 +185,8 @@ const List<ArchitectureDebtEntry> kAllowlistedBoundaryViolations = [
 ];
 
 /// Known file-level SCC cycles (`ARCH-02`).
-const List<ArchitectureDebtEntry> kAllowlistedFileSccs = [
-  ArchitectureDebtEntry(
-    key:
-        'features/ear_training/domain/blind_ear_trainer_engine.dart <-> features/ear_training/domain/i_ear_trainer_engine.dart',
-    auditId: 'ARCH-02',
-    note: 'Interface and concrete engine mutually import each other.',
-  ),
-  ArchitectureDebtEntry(
-    key:
-        'features/exercise_generator/domain/algorithmic_exercise_generator.dart <-> features/exercise_generator/domain/i_exercise_generator.dart',
-    auditId: 'ARCH-02',
-    note: 'Interface and concrete generator mutually import each other.',
-  ),
-  ArchitectureDebtEntry(
-    key:
-        'features/pedagogy_profiles/domain/adaptive_scaffolding_engine.dart <-> features/pedagogy_profiles/domain/i_adaptive_scaffolding_engine.dart',
-    auditId: 'ARCH-02',
-    note: 'Interface and concrete engine mutually import each other.',
-  ),
-  ArchitectureDebtEntry(
-    key: 'mcp/protocol/mcp_primitives.dart <-> mcp/protocol/mcp_registry.dart',
-    auditId: 'ARCH-02',
-    note: 'MCP primitives and registry mutually depend on each other.',
-  ),
-];
+/// All file-level SCCs resolved in A2-US-8.1 (#374).
+const List<ArchitectureDebtEntry> kAllowlistedFileSccs = [];
 
 /// Known feature-level SCC cycles (`ARCH-02`).
 const List<ArchitectureDebtEntry> kAllowlistedFeatureSccs = [
