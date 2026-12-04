@@ -280,7 +280,7 @@ jobs:
             ${{ runner.os }}-pub-
 
       - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c933a # v4
+        uses: gradle/actions/setup-gradle@v4
 
       - name: Install Package Dependencies
         run: flutter pub get --enforce-lockfile
