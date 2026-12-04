@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import '../../../core/design_system/studio_theme_provider.dart';
 
 import '../../sheet_music/domain/score_tree.dart';
 import '../domain/guitar_studio_engine.dart';
@@ -111,7 +112,7 @@ class _GuitarGarageBandStudioWidgetState
     final theme = Theme.of(context);
     return Container(
       decoration: BoxDecoration(
-        color: const Color(0xFF1A1614),
+        color: StudioThemeScope.tokensOf(context).panelBackground,
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: Colors.amber.withValues(alpha: 0.28)),
       ),
@@ -159,7 +160,7 @@ class _GuitarGarageBandStudioWidgetState
             DropdownButton<GuitarTuning>(
               key: const Key('guitar_tuning_dropdown'),
               value: _tuning,
-              dropdownColor: const Color(0xFF28221E),
+              dropdownColor: StudioThemeScope.tokensOf(context).elevatedSurface,
               style: const TextStyle(color: Colors.white, fontSize: 12),
               underline: const SizedBox.shrink(),
               items: GuitarTuning.values
@@ -172,7 +173,7 @@ class _GuitarGarageBandStudioWidgetState
             DropdownButton<int>(
               key: const Key('guitar_capo_dropdown'),
               value: _capo,
-              dropdownColor: const Color(0xFF28221E),
+              dropdownColor: StudioThemeScope.tokensOf(context).elevatedSurface,
               style: const TextStyle(color: Colors.amberAccent, fontSize: 12),
               underline: const SizedBox.shrink(),
               items: List.generate(
@@ -186,7 +187,7 @@ class _GuitarGarageBandStudioWidgetState
             DropdownButton<GuitarStrumPattern>(
               key: const Key('guitar_pattern_dropdown'),
               value: _pattern,
-              dropdownColor: const Color(0xFF28221E),
+              dropdownColor: StudioThemeScope.tokensOf(context).elevatedSurface,
               style: const TextStyle(color: Colors.white70, fontSize: 12),
               underline: const SizedBox.shrink(),
               items: GuitarStrumPattern.values
@@ -258,7 +259,7 @@ class _GuitarGarageBandStudioWidgetState
       height: 220,
       alignment: Alignment.center,
       decoration: BoxDecoration(
-        color: const Color(0xFF2B211B),
+        color: StudioThemeScope.tokensOf(context).elevatedSurface,
         borderRadius: BorderRadius.circular(10),
         border: Border.all(color: Colors.white12),
       ),
@@ -294,7 +295,7 @@ class _GuitarGarageBandStudioWidgetState
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
       decoration: BoxDecoration(
-        color: const Color(0xFF241E1B),
+        color: StudioThemeScope.tokensOf(context).inputSurface,
         borderRadius: BorderRadius.circular(10),
         border: Border.all(color: Colors.white10),
       ),
@@ -371,8 +372,14 @@ class _ChordStripCard extends StatelessWidget {
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
             colors: isSelected
-                ? [const Color(0xFF4A3520), const Color(0xFF2B1F14)]
-                : [const Color(0xFF2C2623), const Color(0xFF1F1B18)],
+                ? [
+                    StudioThemeScope.tokensOf(context).hoverSurface,
+                    StudioThemeScope.tokensOf(context).elevatedSurface,
+                  ]
+                : [
+                    StudioThemeScope.tokensOf(context).elevatedSurface,
+                    StudioThemeScope.tokensOf(context).inputSurface,
+                  ],
           ),
           borderRadius: BorderRadius.circular(10),
           border: Border.all(

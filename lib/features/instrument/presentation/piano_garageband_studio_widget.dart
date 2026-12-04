@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import '../../../core/design_system/studio_theme_provider.dart';
 
 import '../../sheet_music/domain/score_tree.dart';
 import '../domain/piano_studio_engine.dart';
@@ -86,7 +87,7 @@ class _PianoGarageBandStudioWidgetState
     final theme = Theme.of(context);
     return Container(
       decoration: BoxDecoration(
-        color: const Color(0xFF141820),
+        color: StudioThemeScope.tokensOf(context).panelBackground,
         borderRadius: BorderRadius.circular(14),
         border: Border.all(
           color: Colors.lightBlueAccent.withValues(alpha: 0.28),
@@ -157,7 +158,7 @@ class _PianoGarageBandStudioWidgetState
             DropdownButton<PianoChordInversion>(
               key: const Key('piano_inversion_dropdown'),
               value: _inversion,
-              dropdownColor: const Color(0xFF1F2633),
+              dropdownColor: StudioThemeScope.tokensOf(context).elevatedSurface,
               style: const TextStyle(color: Colors.white, fontSize: 12),
               underline: const SizedBox.shrink(),
               items: PianoChordInversion.values
@@ -170,7 +171,7 @@ class _PianoGarageBandStudioWidgetState
             DropdownButton<int>(
               key: const Key('piano_octave_dropdown'),
               value: _baseOctave,
-              dropdownColor: const Color(0xFF1F2633),
+              dropdownColor: StudioThemeScope.tokensOf(context).elevatedSurface,
               style: const TextStyle(
                 color: Colors.lightBlueAccent,
                 fontSize: 12,
@@ -186,7 +187,7 @@ class _PianoGarageBandStudioWidgetState
             DropdownButton<PianoCompPattern>(
               key: const Key('piano_pattern_dropdown'),
               value: _pattern,
-              dropdownColor: const Color(0xFF1F2633),
+              dropdownColor: StudioThemeScope.tokensOf(context).elevatedSurface,
               style: const TextStyle(color: Colors.white70, fontSize: 12),
               underline: const SizedBox.shrink(),
               items: PianoCompPattern.values
@@ -206,7 +207,7 @@ class _PianoGarageBandStudioWidgetState
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
       decoration: BoxDecoration(
-        color: const Color(0xFF1B202B),
+        color: StudioThemeScope.tokensOf(context).inputSurface,
         borderRadius: BorderRadius.circular(10),
         border: Border.all(color: Colors.white10),
       ),
@@ -273,7 +274,9 @@ class _PianoStripCard extends StatelessWidget {
       width: 104,
       child: Container(
         decoration: BoxDecoration(
-          color: isSelected ? const Color(0xFF20324A) : const Color(0xFF1C2330),
+          color: isSelected
+              ? StudioThemeScope.tokensOf(context).hoverSurface
+              : StudioThemeScope.tokensOf(context).inputSurface,
           borderRadius: BorderRadius.circular(10),
           border: Border.all(
             color: isSelected ? Colors.lightBlueAccent : Colors.white12,

@@ -132,8 +132,8 @@ void main() {
         final tools = (toolsResp!.result!['tools'] as List<dynamic>);
         final prompts = (promptsResp!.result!['prompts'] as List<dynamic>);
 
-        expect(resources.length, equals(76));
-        expect(tools.length, equals(186));
+        expect(resources.length, equals(77));
+        expect(tools.length, equals(189));
         expect(prompts.length, equals(44));
         expect(resources.length, equals(registry.resourceCount));
         expect(tools.length, equals(registry.toolCount));
