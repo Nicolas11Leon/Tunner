@@ -794,13 +794,21 @@ class RackUnitCard extends StatelessWidget {
                   style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold),
                 ),
                 onPressed: () {
-                  final djVm = DjConsoleViewModel();
+                  DjConsoleViewModel? providedDjVm;
+                  try {
+                    providedDjVm = context.read<DjConsoleViewModel>();
+                  } on ProviderNotFoundException {
+                    providedDjVm = null;
+                  }
+                  final djVm = providedDjVm ?? DjConsoleViewModel();
                   unawaited(
                     DjConsoleModal.show(
                       context,
                       djVm,
                       tunerVm.currentPalette,
-                    ).whenComplete(djVm.dispose),
+                    ).whenComplete(() {
+                      if (providedDjVm == null) djVm.dispose();
+                    }),
                   );
                 },
               ),

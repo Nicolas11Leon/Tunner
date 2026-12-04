@@ -38,8 +38,9 @@ class _DjStudioWorkstationViewState extends State<DjStudioWorkstationView> {
   @override
   void initState() {
     super.initState();
-    if (widget.viewModel != null) {
-      _viewModel = widget.viewModel!;
+    final providedVm = widget.viewModel ?? _tryRead<DjConsoleViewModel>();
+    if (providedVm != null) {
+      _viewModel = providedVm;
     } else {
       _viewModel = DjConsoleViewModel();
       _internalVm = true;
