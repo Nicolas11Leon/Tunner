@@ -742,4 +742,65 @@ class SmuflGlyphPathEngine {
       }
     }
   }
+
+  /// Dibuja la llave (brace) curva para unir los dos pentagramas del Gran Pentagrama.
+  void drawBrace(
+    Canvas canvas, {
+    required Offset topLeft,
+    required double totalHeight,
+    required double staffSpace,
+    required Color color,
+  }) {
+    if (totalHeight <= 0) return;
+    final double topY = topLeft.dy;
+    final double bottomY = topLeft.dy + totalHeight;
+    final double midY = topY + (totalHeight / 2.0);
+    final double rightX = topLeft.dx;
+    final double braceWidth = (staffSpace * 0.95).clamp(6.0, 16.0);
+    final double tipX = rightX - braceWidth;
+    final double waistThickness = (staffSpace * 0.28).clamp(1.8, 4.5);
+
+    final path = Path()
+      ..moveTo(rightX, topY)
+      ..cubicTo(
+        rightX - braceWidth * 0.85,
+        topY + totalHeight * 0.14,
+        rightX - braceWidth * 0.15,
+        midY - totalHeight * 0.14,
+        tipX,
+        midY,
+      )
+      ..cubicTo(
+        rightX - braceWidth * 0.15,
+        midY + totalHeight * 0.14,
+        rightX - braceWidth * 0.85,
+        bottomY - totalHeight * 0.14,
+        rightX,
+        bottomY,
+      )
+      ..cubicTo(
+        rightX - braceWidth * 0.65,
+        bottomY - totalHeight * 0.15,
+        rightX - braceWidth * 0.02,
+        midY + totalHeight * 0.14,
+        tipX + waistThickness,
+        midY,
+      )
+      ..cubicTo(
+        rightX - braceWidth * 0.02,
+        midY - totalHeight * 0.14,
+        rightX - braceWidth * 0.65,
+        topY + totalHeight * 0.15,
+        rightX,
+        topY,
+      )
+      ..close();
+
+    canvas.drawPath(
+      path,
+      Paint()
+        ..color = color
+        ..style = PaintingStyle.fill,
+    );
+  }
 }

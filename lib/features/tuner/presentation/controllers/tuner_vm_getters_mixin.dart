@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 import 'package:tunner/core/music_domain/mixer_track_entity.dart';
+import 'package:tunner/core/music_domain/note_entity.dart';
 import 'package:tunner/core/music_domain/score_tree.dart';
 import 'package:tunner/core/music_domain/song_package_entity.dart';
 import 'package:tunner/core/music_domain/temperament_engine.dart';
@@ -106,6 +107,34 @@ mixin TunerVmGettersMixin on TunerVmBase {
   List<TuningPresetEntity> get customTuningPresets =>
       List.unmodifiable(vmCtx.tuningPresets);
   SongPackage get activePackage => vmCtx.activePackage;
+  String? get selectedPartId => vmCtx.selectedPartId;
+  HierarchicalScore get activeDisplayScore =>
+      vmCtx.activePackage.resolveScoreForPart(vmCtx.selectedPartId);
+  InstrumentClef get activeScoreClef {
+    final part = vmCtx.activePackage.findPartById(vmCtx.selectedPartId);
+    if (part != null) return part.clef;
+    if (vmCtx.activeInstrument.clef == InstrumentClef.grandStaff) {
+      return InstrumentClef.grandStaff;
+    }
+    bool hasTreble = false;
+    bool hasBass = false;
+    for (final m in activeDisplayScore.measures) {
+      for (final n in m.notes) {
+        if (n.isRest || n.noteName.isEmpty) continue;
+        final freq = NoteEntity.frequencyForNote(n.noteName);
+        if (freq <= 20.0) continue;
+        final midi = NoteEntity.fromFrequency(freq).midiNumber;
+        if (midi >= 60) {
+          hasTreble = true;
+        } else {
+          hasBass = true;
+        }
+        if (hasTreble && hasBass) return InstrumentClef.grandStaff;
+      }
+    }
+    return vmCtx.activeInstrument.clef;
+  }
+
   InstrumentProfileEntity get activeInstrument => vmCtx.activeInstrument;
   bool get isSmartInstrumentTuningActive => vmCtx.isSmartInstrumentTuningActive;
   bool get autoSwitchInstrumentEnabled => vmCtx.autoSwitchInstrumentEnabled;

@@ -1,16 +1,5 @@
-/// Clave de notación del pentagrama para el instrumento.
-enum InstrumentClef {
-  treble('Clave de Sol', '𝄞'),
-  bass('Clave de Fa', '𝄢'),
-  alto('Clave de Do en 3a (Alto)', '𝄡'),
-  tenor('Clave de Do en 4a (Tenor)', '𝄡'),
-  treble8va('Clave de Sol octavada (Treble 8va)', '𝄞8');
-
-  final String displayName;
-  final String symbol;
-
-  const InstrumentClef(this.displayName, this.symbol);
-}
+import 'package:tunner/core/music_domain/instrument_clef.dart';
+export 'package:tunner/core/music_domain/instrument_clef.dart';
 
 /// Clave de afinación del instrumento.
 enum InstrumentKey {
@@ -342,10 +331,12 @@ class InstrumentProfileEntity {
     name: 'Piano de Cola',
     family: InstrumentFamily.percussion,
     key: InstrumentKey.concertC,
+    clef: InstrumentClef.grandStaff,
     transpositionSemitones: 0,
     minFrequencyHz: 27.50,
     maxFrequencyHz: 4186.01,
   );
+  static const InstrumentProfileEntity piano = grandPiano;
   static const InstrumentProfileEntity harpsichord = InstrumentProfileEntity(
     id: 'harpsichord',
     name: 'Clavecín',

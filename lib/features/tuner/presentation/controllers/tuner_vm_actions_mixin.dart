@@ -297,6 +297,11 @@ mixin TunerVmActionsMixin on TunerVmBase {
       scoreWorkspaceCtrl.addSongPackage(package);
   void loadSongPackage(SongPackage package) =>
       scoreWorkspaceCtrl.loadSongPackage(package);
+  void selectInstrumentPart(String? partId) {
+    vmCtx.selectedPartId = partId;
+    notifyListeners();
+  }
+
   void insertOrUpdateScoreNote({
     required int measureIndex,
     required int startTick,
