@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import '../../../core/design_system/studio_theme_provider.dart';
 
 import '../../sheet_music/domain/score_tree.dart';
 import '../domain/bass_studio_engine.dart';
@@ -79,7 +80,7 @@ class _BassGarageBandStudioWidgetState
     final theme = Theme.of(context);
     return Container(
       decoration: BoxDecoration(
-        color: const Color(0xFF151C19),
+        color: StudioThemeScope.tokensOf(context).panelBackground,
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: Colors.tealAccent.withValues(alpha: 0.28)),
       ),
@@ -147,7 +148,7 @@ class _BassGarageBandStudioWidgetState
             DropdownButton<BassTuning>(
               key: const Key('bass_tuning_dropdown'),
               value: _tuning,
-              dropdownColor: const Color(0xFF1D2924),
+              dropdownColor: StudioThemeScope.tokensOf(context).elevatedSurface,
               style: const TextStyle(color: Colors.white, fontSize: 12),
               underline: const SizedBox.shrink(),
               items: BassTuning.values
@@ -160,7 +161,7 @@ class _BassGarageBandStudioWidgetState
             DropdownButton<BassGroovePattern>(
               key: const Key('bass_pattern_dropdown'),
               value: _pattern,
-              dropdownColor: const Color(0xFF1D2924),
+              dropdownColor: StudioThemeScope.tokensOf(context).elevatedSurface,
               style: const TextStyle(color: Colors.tealAccent, fontSize: 12),
               underline: const SizedBox.shrink(),
               items: BassGroovePattern.values
@@ -180,7 +181,7 @@ class _BassGarageBandStudioWidgetState
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
       decoration: BoxDecoration(
-        color: const Color(0xFF1B2420),
+        color: StudioThemeScope.tokensOf(context).inputSurface,
         borderRadius: BorderRadius.circular(10),
         border: Border.all(color: Colors.white10),
       ),
@@ -249,7 +250,9 @@ class _BassStripCard extends StatelessWidget {
       width: 92,
       child: Container(
         decoration: BoxDecoration(
-          color: isSelected ? const Color(0xFF1F3830) : const Color(0xFF1C2723),
+          color: isSelected
+              ? StudioThemeScope.tokensOf(context).hoverSurface
+              : StudioThemeScope.tokensOf(context).inputSurface,
           borderRadius: BorderRadius.circular(10),
           border: Border.all(
             color: isSelected ? Colors.tealAccent : Colors.white12,

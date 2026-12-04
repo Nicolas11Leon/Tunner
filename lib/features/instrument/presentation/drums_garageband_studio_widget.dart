@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import '../../../core/design_system/studio_theme_provider.dart';
 
 import '../../sheet_music/domain/score_tree.dart';
 import '../domain/drums_studio_engine.dart';
@@ -84,7 +85,7 @@ class _DrumsGarageBandStudioWidgetState
     final theme = Theme.of(context);
     return Container(
       decoration: BoxDecoration(
-        color: const Color(0xFF1C161D),
+        color: StudioThemeScope.tokensOf(context).panelBackground,
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: Colors.purpleAccent.withValues(alpha: 0.28)),
       ),
@@ -133,7 +134,7 @@ class _DrumsGarageBandStudioWidgetState
             DropdownButton<DrumGroovePreset>(
               key: const Key('drums_preset_dropdown'),
               value: _preset,
-              dropdownColor: const Color(0xFF281F2A),
+              dropdownColor: StudioThemeScope.tokensOf(context).elevatedSurface,
               style: const TextStyle(color: Colors.white, fontSize: 12),
               underline: const SizedBox.shrink(),
               items: DrumGroovePreset.values
@@ -151,7 +152,7 @@ class _DrumsGarageBandStudioWidgetState
             DropdownButton<double>(
               key: const Key('drums_bpm_dropdown'),
               value: _bpm,
-              dropdownColor: const Color(0xFF281F2A),
+              dropdownColor: StudioThemeScope.tokensOf(context).elevatedSurface,
               style: const TextStyle(color: Colors.purpleAccent, fontSize: 12),
               underline: const SizedBox.shrink(),
               items: const [90.0, 100.0, 110.0, 120.0, 130.0]
