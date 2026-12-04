@@ -215,7 +215,15 @@ class _DjTrackLoaderModalState extends State<DjTrackLoaderModal>
       if (file != null && context.mounted) {
         final path = file.path;
         final name = file.name;
-        final bytes = file.bytes;
+        Uint8List? bytes = file.bytes;
+        if ((bytes == null || bytes.isEmpty) &&
+            path != null &&
+            path.isNotEmpty &&
+            widget.fileGateway is IStudioFileBytesReader) {
+          bytes = await (widget.fileGateway as IStudioFileBytesReader)
+              .readFileBytes(path);
+          if (!context.mounted) return;
+        }
 
         // Si es un archivo de audio comprimido (MP3, FLAC, OGG, M4A, AAC) o WAV, decodificar a PCM
         if (bytes != null && bytes.isNotEmpty) {
