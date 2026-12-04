@@ -1,9 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import '../../../../core/design_system/studio_theme_provider.dart';
-import '../../../../core/design_system/studio_design_tokens.dart';
-import '../../../../core/design_system/atoms/studio_hairline.dart';
+import '../../../../core/design_system/studio_design_system.dart';
 import '../../../tuner_viewmodel.dart';
 import '../../../tuner/presentation/microphone_calibration_modal.dart';
 import '../../../instrument/presentation/instrument_selector_modal.dart';
@@ -71,10 +69,11 @@ class _StudioSettingsModalState extends State<StudioSettingsModal> {
               ),
               child: Row(
                 children: [
-                  Icon(
-                    Icons.settings_outlined,
+                  StudioIcon(
+                    StudioIconId.uiSettings,
                     size: 16,
                     color: tokens.accentPrimary,
+                    tintCustomAsset: true,
                   ),
                   const SizedBox(width: 8),
                   Expanded(
@@ -101,10 +100,11 @@ class _StudioSettingsModalState extends State<StudioSettingsModal> {
                     ),
                   ),
                   IconButton(
-                    icon: Icon(
-                      Icons.close_rounded,
+                    icon: StudioIcon(
+                      StudioIconId.uiCloseConfirm,
                       size: 16,
                       color: tokens.textMuted,
+                      tintCustomAsset: true,
                     ),
                     splashRadius: 14,
                     padding: EdgeInsets.zero,
@@ -247,10 +247,11 @@ class _StudioSettingsModalState extends State<StudioSettingsModal> {
                     children: [
                       Expanded(
                         child: OutlinedButton.icon(
-                          icon: Icon(
-                            Icons.mic_external_on_rounded,
+                          icon: StudioIcon(
+                            StudioIconId.audioMicOn,
                             size: 16,
                             color: tokens.accentPrimary,
+                            tintCustomAsset: true,
                           ),
                           label: const Text(
                             'Calibrar Micrófono',
@@ -280,10 +281,11 @@ class _StudioSettingsModalState extends State<StudioSettingsModal> {
                       const SizedBox(width: 10),
                       Expanded(
                         child: OutlinedButton.icon(
-                          icon: Icon(
-                            Icons.music_note_rounded,
+                          icon: StudioIcon(
+                            StudioIconId.fileMusicXmlMidi,
                             size: 16,
                             color: tokens.accentPrimary,
+                            tintCustomAsset: true,
                           ),
                           label: const Text(
                             'Cambiar Instrumento',
@@ -432,12 +434,11 @@ class _StudioSettingsModalState extends State<StudioSettingsModal> {
           children: [
             Row(
               children: [
-                Icon(
-                  isSelected
-                      ? Icons.radio_button_checked_rounded
-                      : Icons.radio_button_off_rounded,
+                StudioIcon(
+                  isSelected ? StudioIconId.uiLock : StudioIconId.uiAddRemove,
                   size: 14,
                   color: isSelected ? tokens.accentPrimary : tokens.textMuted,
+                  tintCustomAsset: true,
                 ),
                 const SizedBox(width: 6),
                 Expanded(

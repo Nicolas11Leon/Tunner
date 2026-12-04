@@ -37,7 +37,7 @@ class CompositionCanvasToolbar {
             buildToolChip(
               key: const Key('score_tool_write_btn'),
               tokens: tokens,
-              icon: Icons.edit,
+              icon: StudioIconId.moduleScoreEditor,
               label: 'Escribir',
               isSelected: ctrl.editMode == ScoreCanvasEditMode.write,
               onTap: () => ctrl.updateState(
@@ -47,7 +47,7 @@ class CompositionCanvasToolbar {
             buildToolChip(
               key: const Key('score_tool_select_btn'),
               tokens: tokens,
-              icon: Icons.touch_app_outlined,
+              icon: StudioIconId.uiSearch,
               label: 'Seleccionar',
               isSelected: ctrl.editMode == ScoreCanvasEditMode.select,
               onTap: () => ctrl.updateState(
@@ -57,7 +57,7 @@ class CompositionCanvasToolbar {
             buildToolChip(
               key: const Key('score_tool_erase_btn'),
               tokens: tokens,
-              icon: Icons.auto_fix_off,
+              icon: StudioIconId.uiCloseConfirm,
               label: 'Borrador',
               isSelected: ctrl.editMode == ScoreCanvasEditMode.erase,
               activeColor: tokens.accentDanger,
@@ -76,7 +76,7 @@ class CompositionCanvasToolbar {
             buildToolChip(
               key: const Key('score_tool_rest_toggle'),
               tokens: tokens,
-              icon: Icons.pause_circle_outline,
+              icon: StudioIconId.transportPause,
               label: 'Silencio',
               isSelected: ctrl.isRestMode,
               onTap: () => ctrl.updateState(() {
@@ -96,12 +96,13 @@ class CompositionCanvasToolbar {
             IconButton(
               key: const Key('score_canvas_undo_btn'),
               tooltip: 'Deshacer cambio en partitura',
-              icon: Icon(
-                Icons.undo,
+              icon: StudioIcon(
+                StudioIconId.transportRewind,
                 size: 15,
                 color: ctrl.viewModel.canUndoScoreEdit
                     ? tokens.textPrimary
                     : tokens.textMuted,
+                tintCustomAsset: true,
               ),
               style: IconButton.styleFrom(
                 tapTargetSize: MaterialTapTargetSize.shrinkWrap,
@@ -115,12 +116,13 @@ class CompositionCanvasToolbar {
             IconButton(
               key: const Key('score_canvas_redo_btn'),
               tooltip: 'Rehacer cambio en partitura',
-              icon: Icon(
-                Icons.redo,
+              icon: StudioIcon(
+                StudioIconId.transportForward,
                 size: 15,
                 color: ctrl.viewModel.canRedoScoreEdit
                     ? tokens.textPrimary
                     : tokens.textMuted,
+                tintCustomAsset: true,
               ),
               style: IconButton.styleFrom(
                 tapTargetSize: MaterialTapTargetSize.shrinkWrap,
@@ -134,7 +136,7 @@ class CompositionCanvasToolbar {
             buildToolChip(
               key: const Key('score_add_measure_btn'),
               tokens: tokens,
-              icon: Icons.add,
+              icon: StudioIconId.uiAddRemove,
               label: '+ Compás',
               isSelected: false,
               onTap: () {
@@ -146,7 +148,7 @@ class CompositionCanvasToolbar {
               buildToolChip(
                 key: const Key('score_remove_measure_btn'),
                 tokens: tokens,
-                icon: Icons.remove,
+                icon: StudioIconId.uiAddRemove,
                 label: '- Compás',
                 isSelected: false,
                 onTap: () => ctrl.viewModel.removeScoreMeasure(
@@ -171,7 +173,7 @@ class CompositionCanvasToolbar {
   Widget buildToolChip({
     Key? key,
     required StudioDesignTokens tokens,
-    required IconData icon,
+    required StudioIconId icon,
     required String label,
     required bool isSelected,
     required VoidCallback onTap,
@@ -197,10 +199,11 @@ class CompositionCanvasToolbar {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(
+            StudioIcon(
               icon,
               size: 13,
               color: isSelected ? effectiveColor : tokens.textSecondary,
+              tintCustomAsset: true,
             ),
             const SizedBox(width: 4),
             Text(
@@ -363,10 +366,11 @@ class CompositionCanvasToolbar {
                         ),
                         IconButton(
                           tooltip: 'Cerrar selector de obras',
-                          icon: Icon(
-                            Icons.close,
+                          icon: StudioIcon(
+                            StudioIconId.uiCloseConfirm,
                             size: 18,
                             color: tokens.textMuted,
+                            tintCustomAsset: true,
                           ),
                           onPressed: () => Navigator.of(sheetContext).pop(),
                         ),
@@ -414,10 +418,11 @@ class CompositionCanvasToolbar {
                                 ),
                               ),
                             ),
-                            Icon(
-                              Icons.arrow_forward_ios_rounded,
+                            StudioIcon(
+                              StudioIconId.transportForward,
                               size: 13,
                               color: tokens.accentPrimary,
+                              tintCustomAsset: true,
                             ),
                           ],
                         ),
@@ -475,14 +480,15 @@ class CompositionCanvasToolbar {
                               ),
                               child: Row(
                                 children: [
-                                  Icon(
+                                  StudioIcon(
                                     isSelected
-                                        ? Icons.check_circle_rounded
-                                        : Icons.music_note_rounded,
+                                        ? StudioIconId.uiLock
+                                        : StudioIconId.fileMusicXmlMidi,
                                     size: 18,
                                     color: isSelected
                                         ? tokens.accentPrimary
                                         : tokens.textSecondary,
+                                    tintCustomAsset: true,
                                   ),
                                   const SizedBox(width: 10),
                                   Expanded(
@@ -641,10 +647,11 @@ class CompositionCanvasToolbar {
             const SizedBox(width: 8),
             ActionChip(
               key: const Key('btn_send_score_to_patchbay_channel_a'),
-              avatar: Icon(
-                Icons.cable_rounded,
+              avatar: StudioIcon(
+                StudioIconId.modulePatchbay,
                 size: 15,
                 color: tokens.accentPrimary,
+                tintCustomAsset: true,
               ),
               label: const Text('Enviar a Patchbay (CH A)'),
               backgroundColor: tokens.panelBackground,

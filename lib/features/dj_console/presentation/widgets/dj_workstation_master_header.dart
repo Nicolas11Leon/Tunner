@@ -1,13 +1,12 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import '../../../../core/design_system/studio_design_tokens.dart';
+import '../../../../core/design_system/studio_design_system.dart';
 import '../../../media_vault/presentation/media_vault_viewmodel.dart';
 import '../../../media_vault/presentation/media_vault_workspace_modal.dart';
 import '../../../tuner_viewmodel.dart';
 import '../../../../core/channels/domain/studio_modular_plug.dart';
 import '../../../../core/channels/domain/studio_plug_type.dart';
-import '../../../../core/theme/tunner_theme.dart';
 import '../../domain/dj_harmonic_camelot_engine.dart';
 import '../dj_console_model_builder_modal.dart';
 import '../dj_console_view_model.dart';
@@ -39,7 +38,12 @@ class DjWorkstationMasterHeader {
         scrollDirection: Axis.horizontal,
         child: Row(
           children: [
-            Icon(Icons.album_rounded, color: tokens.accentPrimary, size: 20),
+            StudioIcon(
+              StudioIconId.moduleDjConsole,
+              color: tokens.accentPrimary,
+              size: 20,
+              tintCustomAsset: true,
+            ),
             const SizedBox(width: 8),
             Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -66,12 +70,20 @@ class DjWorkstationMasterHeader {
               segments: const [
                 ButtonSegment(
                   value: 'split',
-                  icon: Icon(Icons.vertical_split, size: 13),
+                  icon: StudioIcon(
+                    StudioIconId.uiWorkspaceLayout,
+                    size: 13,
+                    tintCustomAsset: true,
+                  ),
                   label: Text('Split Híbrido', style: TextStyle(fontSize: 10)),
                 ),
                 ButtonSegment(
                   value: 'hardware',
-                  icon: Icon(Icons.album, size: 13),
+                  icon: StudioIcon(
+                    StudioIconId.moduleDjConsole,
+                    size: 13,
+                    tintCustomAsset: true,
+                  ),
                   label: Text(
                     'Consola Hardware',
                     style: TextStyle(fontSize: 10),
@@ -79,12 +91,20 @@ class DjWorkstationMasterHeader {
                 ),
                 ButtonSegment(
                   value: 'modular',
-                  icon: Icon(Icons.view_quilt, size: 13),
+                  icon: StudioIcon(
+                    StudioIconId.moduleRack,
+                    size: 13,
+                    tintCustomAsset: true,
+                  ),
                   label: Text('Modular DAW', style: TextStyle(fontSize: 10)),
                 ),
                 ButtonSegment(
                   value: 'docking',
-                  icon: Icon(Icons.dashboard_customize, size: 13),
+                  icon: StudioIcon(
+                    StudioIconId.uiWorkspaceLayout,
+                    size: 13,
+                    tintCustomAsset: true,
+                  ),
                   label: Text(
                     'Docking DAW (Arrastrar)',
                     style: TextStyle(fontSize: 10),
@@ -103,7 +123,7 @@ class DjWorkstationMasterHeader {
                 selectedBackgroundColor: const Color(
                   0xFF00E5FF,
                 ).withValues(alpha: 0.2),
-                selectedForegroundColor: const Color(0xFF00E5FF),
+                selectedForegroundColor: tokens.accentPrimary,
                 visualDensity: VisualDensity.compact,
               ),
             ),
@@ -113,25 +133,26 @@ class DjWorkstationMasterHeader {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
               decoration: BoxDecoration(
-                color: const Color(0xFF8B5CF6).withValues(alpha: 0.15),
+                color: tokens.accentSecondary.withValues(alpha: 0.15),
                 borderRadius: BorderRadius.circular(tokens.radiusSmall),
                 border: Border.all(
-                  color: const Color(0xFF8B5CF6).withValues(alpha: 0.4),
+                  color: tokens.accentSecondary.withValues(alpha: 0.4),
                 ),
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Icon(
-                    Icons.music_note,
+                  StudioIcon(
+                    StudioIconId.fileMusicXmlMidi,
                     size: 12,
-                    color: Color(0xFFA78BFA),
+                    color: tokens.accentSecondary,
+                    tintCustomAsset: true,
                   ),
                   const SizedBox(width: 4),
                   Text(
                     '${vm.deckA.effectiveCamelotKey.code} vs ${vm.deckB.effectiveCamelotKey.code}: ${vm.harmonicCompatibility.label}',
-                    style: const TextStyle(
-                      color: Color(0xFFA78BFA),
+                    style: TextStyle(
+                      color: tokens.accentSecondary,
                       fontSize: 10,
                       fontWeight: FontWeight.bold,
                       fontFamily: 'monospace',
@@ -144,11 +165,12 @@ class DjWorkstationMasterHeader {
 
             // Botón Grabación WAV
             ElevatedButton.icon(
-              icon: Icon(
+              icon: StudioIcon(
                 vm.recorder.isRecording
-                    ? Icons.stop
-                    : Icons.fiber_manual_record,
+                    ? StudioIconId.transportStop
+                    : StudioIconId.transportRecord,
                 size: 14,
+                tintCustomAsset: true,
                 color: vm.recorder.isRecording
                     ? Colors.white
                     : Colors.redAccent,
@@ -186,7 +208,7 @@ class DjWorkstationMasterHeader {
                       content: Text(
                         'Sesión guardada como $filename ($duration seg, ${bytes?.lengthInBytes ?? 0} bytes WAV)',
                       ),
-                      backgroundColor: const Color(0xFF10B981),
+                      backgroundColor: tokens.accentSuccess,
                     ),
                   );
                 } else {
@@ -199,7 +221,11 @@ class DjWorkstationMasterHeader {
             // Emular Consola (+)
             ElevatedButton.icon(
               key: const Key('open_console_builder_btn'),
-              icon: const Icon(Icons.add_circle_outline, size: 14),
+              icon: StudioIcon(
+                StudioIconId.uiAddRemove,
+                size: 14,
+                tintCustomAsset: true,
+              ),
               label: const Text(
                 'EMULAR CONSOLA (+)',
                 style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold),
@@ -208,8 +234,8 @@ class DjWorkstationMasterHeader {
                 backgroundColor: const Color(
                   0xFF10B981,
                 ).withValues(alpha: 0.18),
-                foregroundColor: const Color(0xFF10B981),
-                side: const BorderSide(color: Color(0xFF10B981)),
+                foregroundColor: tokens.accentSuccess,
+                side: BorderSide(color: tokens.accentSuccess),
                 padding: const EdgeInsets.symmetric(
                   horizontal: 10,
                   vertical: 8,
@@ -228,15 +254,19 @@ class DjWorkstationMasterHeader {
             // Teclado QWERTY Visualizer
             ElevatedButton.icon(
               key: const Key('open_interactive_keymap_btn'),
-              icon: const Icon(Icons.keyboard, size: 14),
+              icon: StudioIcon(
+                StudioIconId.uiSettings,
+                size: 14,
+                tintCustomAsset: true,
+              ),
               label: const Text(
                 'TECLADO QWERTY',
                 style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold),
               ),
               style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF1E283C),
-                foregroundColor: const Color(0xFF00E5FF),
-                side: const BorderSide(color: Color(0xFF00E5FF)),
+                backgroundColor: tokens.elevatedSurface,
+                foregroundColor: tokens.accentPrimary,
+                side: BorderSide(color: tokens.accentPrimary),
                 padding: const EdgeInsets.symmetric(
                   horizontal: 10,
                   vertical: 8,
@@ -254,15 +284,19 @@ class DjWorkstationMasterHeader {
             // Botón Modular Enviar Partitura (Canal A)
             ElevatedButton.icon(
               key: const Key('inject_score_melody_btn'),
-              icon: const Icon(Icons.music_note, size: 14),
+              icon: StudioIcon(
+                StudioIconId.fileMusicXmlMidi,
+                size: 14,
+                tintCustomAsset: true,
+              ),
               label: const Text(
                 'ENVIAR PARTITURA (CH A)',
                 style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold),
               ),
               style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF8B5CF6).withValues(alpha: 0.2),
-                foregroundColor: const Color(0xFFA78BFA),
-                side: const BorderSide(color: Color(0xFF8B5CF6)),
+                backgroundColor: tokens.accentSecondary.withValues(alpha: 0.2),
+                foregroundColor: tokens.accentSecondary,
+                side: BorderSide(color: tokens.accentSecondary),
                 padding: const EdgeInsets.symmetric(
                   horizontal: 10,
                   vertical: 8,
@@ -322,11 +356,11 @@ class DjWorkstationMasterHeader {
                   camelotKey: '8B',
                 );
                 ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text(
+                  SnackBar(
+                    content: const Text(
                       'Partitura enviada por CANAL A y sincronizada en Deck A',
                     ),
-                    backgroundColor: Color(0xFF00E5FF),
+                    backgroundColor: tokens.accentPrimary,
                   ),
                 );
               },
@@ -336,7 +370,11 @@ class DjWorkstationMasterHeader {
             // Botón Directo Bóveda Multimedia / Timeline
             ElevatedButton.icon(
               key: const Key('dj_open_media_vault_header_btn'),
-              icon: const Icon(Icons.video_library_rounded, size: 14),
+              icon: StudioIcon(
+                StudioIconId.fileFolder,
+                size: 14,
+                tintCustomAsset: true,
+              ),
               label: const Text(
                 'BÓVEDA / TIMELINE',
                 style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold),
@@ -345,8 +383,8 @@ class DjWorkstationMasterHeader {
                 backgroundColor: const Color(
                   0xFF38BDF8,
                 ).withValues(alpha: 0.16),
-                foregroundColor: const Color(0xFF38BDF8),
-                side: const BorderSide(color: Color(0xFF38BDF8)),
+                foregroundColor: tokens.accentPrimary,
+                side: BorderSide(color: tokens.accentPrimary),
                 padding: const EdgeInsets.symmetric(
                   horizontal: 10,
                   vertical: 8,
@@ -373,14 +411,15 @@ class DjWorkstationMasterHeader {
             // Botón Showcase Auto (15s)
             ElevatedButton.icon(
               key: const Key('dj_showcase_routine_btn'),
-              icon: Icon(
+              icon: StudioIcon(
                 vm.isShowcaseRunning
-                    ? Icons.stop_circle_outlined
-                    : Icons.play_circle_filled,
+                    ? StudioIconId.transportStop
+                    : StudioIconId.transportPlay,
                 size: 14,
+                tintCustomAsset: true,
                 color: vm.isShowcaseRunning
                     ? Colors.white
-                    : const Color(0xFFF59E0B),
+                    : tokens.accentWarning,
               ),
               label: Text(
                 vm.isShowcaseRunning
@@ -393,12 +432,12 @@ class DjWorkstationMasterHeader {
               ),
               style: ElevatedButton.styleFrom(
                 backgroundColor: vm.isShowcaseRunning
-                    ? const Color(0xFFF59E0B).withValues(alpha: 0.35)
-                    : const Color(0xFFF59E0B).withValues(alpha: 0.15),
+                    ? tokens.accentWarning.withValues(alpha: 0.35)
+                    : tokens.accentWarning.withValues(alpha: 0.15),
                 foregroundColor: vm.isShowcaseRunning
                     ? Colors.white
-                    : const Color(0xFFF59E0B),
-                side: const BorderSide(color: Color(0xFFF59E0B)),
+                    : tokens.accentWarning,
+                side: BorderSide(color: tokens.accentWarning),
                 padding: const EdgeInsets.symmetric(
                   horizontal: 10,
                   vertical: 8,
@@ -412,7 +451,12 @@ class DjWorkstationMasterHeader {
               IconButton(
                 key: const Key('close_dj_studio_workstation_btn'),
                 tooltip: 'Cerrar Estación DJ',
-                icon: const Icon(Icons.close, color: Colors.white70, size: 20),
+                icon: StudioIcon(
+                  StudioIconId.uiCloseConfirm,
+                  color: tokens.textSecondary,
+                  size: 20,
+                  tintCustomAsset: true,
+                ),
                 onPressed: ctrl.onClose,
               ),
             ],

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../../core/design_system/studio_design_system.dart';
 import '../../../song_library/domain/song_decomposer_service.dart';
 import '../../domain/dj_audio_processor.dart';
 import '../../../../core/channels/presentation/studio_modular_plug_widget.dart';
@@ -22,14 +23,14 @@ class DjWorkstationDeckPanel {
     Color accentColor,
     double rotationAngle,
   ) {
+    final tokens = StudioThemeScope.tokensOf(context);
     final isCueActive =
         ctrl.viewModel.momentaryLitAction ==
         (deckId == 'A' ? DjAction.deckACue : DjAction.deckBCue);
-
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: const Color(0xFF12141D),
+        color: tokens.panelBackground,
         borderRadius: BorderRadius.circular(10),
         border: Border.all(
           color: deck.isPlaying
@@ -62,7 +63,6 @@ class DjWorkstationDeckPanel {
                 ),
               ),
               const SizedBox(width: 8),
-
               // Plug Modular Interactivo de Entrada
               StudioModularPlugWidget(
                 plug: deckId == 'A'
@@ -73,7 +73,6 @@ class DjWorkstationDeckPanel {
                 size: 24.0,
               ),
               const SizedBox(width: 8),
-
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -123,13 +122,16 @@ class DjWorkstationDeckPanel {
             ],
           ),
           const SizedBox(height: 8),
-
           // Fila de Carga de Pistas: Modal Completo + Carga Rápida de Géneros (Lightning)
           Row(
             children: [
               Expanded(
                 child: OutlinedButton.icon(
-                  icon: const Icon(Icons.music_note, size: 14),
+                  icon: const StudioIcon(
+                    StudioIconId.fileMusicXmlMidi,
+                    size: 14,
+                    tintCustomAsset: true,
+                  ),
                   label: const Text(
                     'CARGAR PISTA / STEM',
                     style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold),
@@ -159,10 +161,15 @@ class DjWorkstationDeckPanel {
                       color: accentColor.withValues(alpha: 0.5),
                     ),
                   ),
-                  child: Icon(Icons.flash_on, size: 14, color: accentColor),
+                  child: StudioIcon(
+                    StudioIconId.uiAutomations,
+                    size: 14,
+                    color: accentColor,
+                    tintCustomAsset: true,
+                  ),
                 ),
                 padding: EdgeInsets.zero,
-                color: const Color(0xFF1E2433),
+                color: tokens.elevatedSurface,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(8),
                 ),
@@ -183,7 +190,7 @@ class DjWorkstationDeckPanel {
                       content: Text(
                         'Pista rápida en Deck $deckId: "${track.title}" (${track.bpm} BPM)',
                       ),
-                      backgroundColor: const Color(0xFF10B981),
+                      backgroundColor: tokens.accentSuccess,
                       duration: const Duration(seconds: 2),
                     ),
                   );
@@ -220,7 +227,6 @@ class DjWorkstationDeckPanel {
             ],
           ),
           const SizedBox(height: 6),
-
           // Chips rápidos de un solo toque para carga instantánea de repertorio curado
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
@@ -254,7 +260,7 @@ class DjWorkstationDeckPanel {
                         content: Text(
                           'Para Elisa cargada en Deck $deckId (126 BPM)',
                         ),
-                        backgroundColor: const Color(0xFF10B981),
+                        backgroundColor: tokens.accentSuccess,
                         duration: const Duration(seconds: 2),
                       ),
                     );
@@ -289,7 +295,7 @@ class DjWorkstationDeckPanel {
                         content: Text(
                           'Canon en Re cargado en Deck $deckId (68 BPM)',
                         ),
-                        backgroundColor: const Color(0xFF10B981),
+                        backgroundColor: tokens.accentSuccess,
                         duration: const Duration(seconds: 2),
                       ),
                     );
@@ -317,7 +323,7 @@ class DjWorkstationDeckPanel {
                         content: Text(
                           'Deep House cargado en Deck $deckId (124 BPM)',
                         ),
-                        backgroundColor: const Color(0xFF10B981),
+                        backgroundColor: tokens.accentSuccess,
                         duration: const Duration(seconds: 2),
                       ),
                     );
@@ -345,7 +351,7 @@ class DjWorkstationDeckPanel {
                         content: Text(
                           'Cyber Synthwave cargado en Deck $deckId (128 BPM)',
                         ),
-                        backgroundColor: const Color(0xFF10B981),
+                        backgroundColor: tokens.accentSuccess,
                         duration: const Duration(seconds: 2),
                       ),
                     );
@@ -355,7 +361,6 @@ class DjWorkstationDeckPanel {
             ),
           ),
           const SizedBox(height: 8),
-
           // Jog Wheel Vectorial con Física de Scratch y Scroll de Rueda
           Center(
             child: VectorJogWheel(
@@ -373,7 +378,7 @@ class DjWorkstationDeckPanel {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
             decoration: BoxDecoration(
-              color: const Color(0xFF141720),
+              color: tokens.inputSurface,
               borderRadius: BorderRadius.circular(6),
               border: Border.all(color: Colors.white12),
             ),
@@ -384,7 +389,7 @@ class DjWorkstationDeckPanel {
                 children: [
                   DjQuickScrubChip(
                     label: '-10s',
-                    icon: Icons.replay_10,
+                    studioIconId: StudioIconId.transportRewind,
                     tooltip: 'Rebobinar 10 segundos',
                     onTap: () =>
                         ctrl.viewModel.rewindDeck(deckId, milliseconds: 10000),
@@ -392,7 +397,7 @@ class DjWorkstationDeckPanel {
                   const SizedBox(width: 4),
                   DjQuickScrubChip(
                     label: '-5s',
-                    icon: Icons.replay_5,
+                    studioIconId: StudioIconId.transportRewind,
                     tooltip: 'Rebobinar 5 segundos',
                     onTap: () =>
                         ctrl.viewModel.rewindDeck(deckId, milliseconds: 5000),
@@ -400,15 +405,15 @@ class DjWorkstationDeckPanel {
                   const SizedBox(width: 4),
                   DjQuickScrubChip(
                     label: '0:00',
-                    icon: Icons.first_page,
+                    studioIconId: StudioIconId.transportRewind,
                     tooltip: 'Ir al inicio absoluto',
-                    color: const Color(0xFFF59E0B),
+                    color: tokens.accentWarning,
                     onTap: () => ctrl.viewModel.jumpToStart(deckId),
                   ),
                   const SizedBox(width: 4),
                   DjQuickScrubChip(
                     label: '+5s',
-                    icon: Icons.forward_5,
+                    studioIconId: StudioIconId.transportForward,
                     tooltip: 'Avanzar 5 segundos',
                     onTap: () => ctrl.viewModel.fastForwardDeck(
                       deckId,
@@ -418,7 +423,7 @@ class DjWorkstationDeckPanel {
                   const SizedBox(width: 4),
                   DjQuickScrubChip(
                     label: '+10s',
-                    icon: Icons.forward_10,
+                    studioIconId: StudioIconId.transportForward,
                     tooltip: 'Avanzar 10 segundos',
                     onTap: () => ctrl.viewModel.fastForwardDeck(
                       deckId,
@@ -435,7 +440,7 @@ class DjWorkstationDeckPanel {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
             decoration: BoxDecoration(
-              color: const Color(0xFF141720),
+              color: tokens.inputSurface,
               borderRadius: BorderRadius.circular(6),
               border: Border.all(color: Colors.white12),
             ),
@@ -444,12 +449,13 @@ class DjWorkstationDeckPanel {
                 InkWell(
                   onTap: () => ctrl.viewModel.adjustDeckVolume(deckId, -0.05),
                   borderRadius: BorderRadius.circular(3),
-                  child: const Padding(
-                    padding: EdgeInsets.all(2),
-                    child: Icon(
-                      Icons.volume_down,
+                  child: Padding(
+                    padding: const EdgeInsets.all(2),
+                    child: StudioIcon(
+                      StudioIconId.audioVolumeOn,
                       size: 16,
-                      color: Colors.white60,
+                      color: tokens.textSecondary,
+                      tintCustomAsset: true,
                     ),
                   ),
                 ),
@@ -476,12 +482,13 @@ class DjWorkstationDeckPanel {
                 InkWell(
                   onTap: () => ctrl.viewModel.adjustDeckVolume(deckId, 0.05),
                   borderRadius: BorderRadius.circular(3),
-                  child: const Padding(
-                    padding: EdgeInsets.all(2),
-                    child: Icon(
-                      Icons.volume_up,
+                  child: Padding(
+                    padding: const EdgeInsets.all(2),
+                    child: StudioIcon(
+                      StudioIconId.audioVolumeOn,
                       size: 16,
-                      color: Colors.white60,
+                      color: tokens.textSecondary,
+                      tintCustomAsset: true,
                     ),
                   ),
                 ),
@@ -506,7 +513,7 @@ class DjWorkstationDeckPanel {
                       style: TextStyle(
                         color: deck.volume > 0.01
                             ? accentColor
-                            : const Color(0xFFEF4444),
+                            : tokens.accentDanger,
                         fontSize: 10,
                         fontFamily: 'monospace',
                         fontWeight: FontWeight.bold,
@@ -523,7 +530,12 @@ class DjWorkstationDeckPanel {
           Row(
             children: [
               IconButton(
-                icon: const Icon(Icons.remove, size: 14, color: Colors.white60),
+                icon: StudioIcon(
+                  StudioIconId.uiAddRemove,
+                  size: 14,
+                  color: tokens.textSecondary,
+                  tintCustomAsset: true,
+                ),
                 padding: EdgeInsets.zero,
                 constraints: const BoxConstraints(),
                 onPressed: () => ctrl.viewModel.adjustPitch(deckId, -0.005),
@@ -551,7 +563,12 @@ class DjWorkstationDeckPanel {
                 ),
               ),
               IconButton(
-                icon: const Icon(Icons.add, size: 14, color: Colors.white60),
+                icon: StudioIcon(
+                  StudioIconId.uiAddRemove,
+                  size: 14,
+                  color: tokens.textSecondary,
+                  tintCustomAsset: true,
+                ),
                 padding: EdgeInsets.zero,
                 constraints: const BoxConstraints(),
                 onPressed: () => ctrl.viewModel.adjustPitch(deckId, 0.005),
@@ -575,17 +592,17 @@ class DjWorkstationDeckPanel {
                   onPressed: () => ctrl.viewModel.triggerCue(deckId),
                   style: ElevatedButton.styleFrom(
                     backgroundColor: isCueActive
-                        ? const Color(0xFFF59E0B)
-                        : const Color(0xFF78350F),
+                        ? tokens.accentWarning
+                        : tokens.accentWarning.withValues(alpha: 0.45),
                     foregroundColor: Colors.white,
                     side: BorderSide(
                       color: isCueActive
-                          ? const Color(0xFFFCD34D)
-                          : const Color(0xFFD97706),
+                          ? tokens.accentWarning
+                          : tokens.accentWarning,
                       width: isCueActive ? 2.0 : 1.0,
                     ),
                     shadowColor: isCueActive
-                        ? const Color(0xFFF59E0B)
+                        ? tokens.accentWarning
                         : Colors.transparent,
                     elevation: isCueActive ? 6.0 : 1.0,
                     padding: const EdgeInsets.symmetric(vertical: 11),
@@ -608,10 +625,13 @@ class DjWorkstationDeckPanel {
                 flex: 2,
                 child: ElevatedButton.icon(
                   onPressed: () => ctrl.viewModel.togglePlay(deckId),
-                  icon: Icon(
-                    deck.isPlaying ? Icons.pause : Icons.play_arrow,
+                  icon: StudioIcon(
+                    deck.isPlaying
+                        ? StudioIconId.transportPause
+                        : StudioIconId.transportPlay,
                     size: 18,
                     color: deck.isPlaying ? Colors.white : Colors.black,
+                    tintCustomAsset: true,
                   ),
                   label: Text(
                     deck.isPlaying ? 'PAUSE' : 'PLAY',
@@ -624,19 +644,19 @@ class DjWorkstationDeckPanel {
                   ),
                   style: ElevatedButton.styleFrom(
                     backgroundColor: deck.isPlaying
-                        ? const Color(0xFF059669)
+                        ? tokens.accentSuccess
                         : accentColor,
                     foregroundColor: deck.isPlaying
                         ? Colors.white
                         : Colors.black,
                     side: BorderSide(
                       color: deck.isPlaying
-                          ? const Color(0xFF34D399)
+                          ? tokens.accentSuccess
                           : Colors.transparent,
                       width: deck.isPlaying ? 2.0 : 0.0,
                     ),
                     shadowColor: deck.isPlaying
-                        ? const Color(0xFF10B981)
+                        ? tokens.accentSuccess
                         : Colors.transparent,
                     elevation: deck.isPlaying ? 6.0 : 2.0,
                     padding: const EdgeInsets.symmetric(vertical: 11),

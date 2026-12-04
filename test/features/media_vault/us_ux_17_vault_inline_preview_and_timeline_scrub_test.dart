@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tunner/core/design_system/atoms/studio_icon.dart';
+import 'package:tunner/core/design_system/domain/studio_icon_catalog.dart';
 import 'package:tunner/core/design_system/studio_theme_provider.dart';
 import 'package:tunner/features/media_vault/data/universal_media_io_service.dart';
 import 'package:tunner/features/media_vault/presentation/media_vault_viewmodel.dart';
@@ -22,9 +24,7 @@ void main() {
         await tester.pumpWidget(
           StudioThemeScope(
             controller: StudioThemeController(),
-            child: MaterialApp(
-              home: MediaVaultWorkspaceModal(viewModel: vm),
-            ),
+            child: MaterialApp(home: MediaVaultWorkspaceModal(viewModel: vm)),
           ),
         );
         await tester.pumpAndSettle();
@@ -47,7 +47,9 @@ void main() {
         expect(
           find.descendant(
             of: firstBtnFinder,
-            matching: find.byIcon(Icons.play_circle_outline_rounded),
+            matching: find.byWidgetPredicate(
+              (w) => w is StudioIcon && w.id == StudioIconId.transportPlay,
+            ),
           ),
           findsOneWidget,
         );
@@ -59,7 +61,9 @@ void main() {
         expect(
           find.descendant(
             of: firstBtnFinder,
-            matching: find.byIcon(Icons.stop_circle_outlined),
+            matching: find.byWidgetPredicate(
+              (w) => w is StudioIcon && w.id == StudioIconId.transportStop,
+            ),
           ),
           findsOneWidget,
         );
@@ -71,7 +75,9 @@ void main() {
         expect(
           find.descendant(
             of: firstBtnFinder,
-            matching: find.byIcon(Icons.play_circle_outline_rounded),
+            matching: find.byWidgetPredicate(
+              (w) => w is StudioIcon && w.id == StudioIconId.transportPlay,
+            ),
           ),
           findsOneWidget,
         );
@@ -93,9 +99,7 @@ void main() {
         await tester.pumpWidget(
           StudioThemeScope(
             controller: StudioThemeController(),
-            child: MaterialApp(
-              home: MediaVaultWorkspaceModal(viewModel: vm),
-            ),
+            child: MaterialApp(home: MediaVaultWorkspaceModal(viewModel: vm)),
           ),
         );
         await tester.pumpAndSettle();
@@ -103,7 +107,15 @@ void main() {
         final rulerFinder = find.byKey(const Key('vault_timeline_scrub_ruler'));
         expect(rulerFinder, findsOneWidget);
 
-        for (final label in <String>['0s', '5s', '10s', '15s', '20s', '25s', '30s']) {
+        for (final label in <String>[
+          '0s',
+          '5s',
+          '10s',
+          '15s',
+          '20s',
+          '25s',
+          '30s',
+        ]) {
           expect(
             find.descendant(of: rulerFinder, matching: find.text(label)),
             findsOneWidget,

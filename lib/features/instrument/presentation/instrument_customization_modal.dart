@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import '../../../core/design_system/studio_design_system.dart';
 import '../domain/instrument_customization_profile.dart';
 import 'visual_interface_profile_ui_ext.dart';
 import '../domain/per_note_detuning_profile.dart';
@@ -26,7 +27,9 @@ class InstrumentCustomizationModal extends StatefulWidget {
       showModalBottomSheet<void>(
         context: context,
         isScrollControlled: true,
-        backgroundColor: const Color(0xFF0F172A),
+        backgroundColor: StudioThemeScope.tokensOf(
+          context,
+        ).panelHeaderBackground,
         shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
         ),

@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../../../core/design_system/studio_design_system.dart';
 import '../../../core/audio/domain/canonical_wav_codec.dart';
 import '../../tuner_viewmodel.dart';
 import '../domain/app_tool_item.dart';
@@ -395,10 +396,11 @@ class _ToolSearchModalState extends State<ToolSearchModal> {
                                 ),
                                 borderRadius: BorderRadius.circular(10),
                               ),
-                              child: Icon(
-                                tool.icon,
+                              child: StudioIcon(
+                                tool.studioIconId,
                                 color: palette.primaryAccent,
                                 size: 22,
+                                tintCustomAsset: true,
                               ),
                             ),
                             title: Text(

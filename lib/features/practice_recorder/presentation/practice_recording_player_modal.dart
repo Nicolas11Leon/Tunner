@@ -1,8 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import '../../../core/design_system/studio_design_system.dart';
 import 'package:provider/provider.dart';
-import '../../../core/theme/tunner_theme.dart';
 import '../../tuner_viewmodel.dart';
 
 /// Modal de estudio para auto-escucha crítica (*Practice Recording Player Modal*).
@@ -96,10 +96,11 @@ class PracticeRecordingPlayerModal extends StatelessWidget {
                   color: palette.primaryAccent.withValues(alpha: 0.15),
                   borderRadius: BorderRadius.circular(12),
                 ),
-                child: Icon(
-                  Icons.headphones_rounded,
+                child: StudioIcon(
+                  StudioIconId.audioHeadphones,
                   color: palette.primaryAccent,
                   size: 24,
+                  tintCustomAsset: true,
                 ),
               ),
               const SizedBox(width: 14),
@@ -133,7 +134,11 @@ class PracticeRecordingPlayerModal extends StatelessWidget {
                   }
                   Navigator.of(context).pop();
                 },
-                icon: Icon(Icons.close_rounded, color: palette.textMutedColor),
+                icon: StudioIcon(
+                  StudioIconId.uiCloseConfirm,
+                  color: palette.textMutedColor,
+                  tintCustomAsset: true,
+                ),
               ),
             ],
           ),
@@ -264,9 +269,10 @@ class PracticeRecordingPlayerModal extends StatelessWidget {
               // Botón Descartar Toma
               IconButton(
                 key: const Key('discard_take_button'),
-                icon: const Icon(
-                  Icons.delete_outline_rounded,
+                icon: const StudioIcon(
+                  StudioIconId.uiCloseConfirm,
                   color: Colors.redAccent,
+                  tintCustomAsset: true,
                 ),
                 tooltip: "Descartar toma",
                 onPressed: () {
@@ -281,7 +287,11 @@ class PracticeRecordingPlayerModal extends StatelessWidget {
                 children: [
                   // Botón Rebobinar al inicio
                   IconButton(
-                    icon: Icon(Icons.replay_rounded, color: palette.textColor),
+                    icon: StudioIcon(
+                      StudioIconId.transportRewind,
+                      color: palette.textColor,
+                      tintCustomAsset: true,
+                    ),
                     tooltip: "Reiniciar audio",
                     onPressed: () => vm.seekPlayback(Duration.zero),
                   ),
@@ -314,14 +324,15 @@ class PracticeRecordingPlayerModal extends StatelessWidget {
                         ],
                       ),
                       child: Center(
-                        child: Icon(
+                        child: StudioIcon(
                           vm.isPlayingAudio
-                              ? Icons.pause_rounded
-                              : Icons.play_arrow_rounded,
+                              ? StudioIconId.transportPause
+                              : StudioIconId.transportPlay,
                           color: palette.brightness == Brightness.dark
                               ? Colors.black
                               : Colors.white,
                           size: 32,
+                          tintCustomAsset: true,
                         ),
                       ),
                     ),
@@ -335,9 +346,10 @@ class PracticeRecordingPlayerModal extends StatelessWidget {
                 children: [
                   IconButton(
                     key: const Key('convert_take_to_score_button'),
-                    icon: Icon(
-                      Icons.queue_music_rounded,
+                    icon: StudioIcon(
+                      StudioIconId.moduleScoreSheet,
                       color: palette.primaryAccent,
+                      tintCustomAsset: true,
                     ),
                     tooltip: "Editar afinación en Pentagrama",
                     onPressed: () {

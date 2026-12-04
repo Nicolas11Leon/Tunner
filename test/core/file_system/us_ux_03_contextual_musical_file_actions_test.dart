@@ -25,10 +25,7 @@ void main() {
       home: Scaffold(
         body: SizedBox(
           width: 320,
-          child: StudioFileTreeTile(
-            file: file,
-            service: fsService,
-          ),
+          child: StudioFileTreeTile(file: file, service: fsService),
         ),
       ),
     );
@@ -49,7 +46,7 @@ void main() {
         );
 
         await tester.pumpWidget(buildTileHarness(audioFile));
-        await tester.tap(find.byIcon(Icons.more_vert));
+        await tester.tap(find.byType(PopupMenuButton<String>));
         await tester.pumpAndSettle();
 
         expect(find.text('Transformar a Partitura y 4 Stems'), findsOneWidget);
@@ -86,14 +83,17 @@ void main() {
         };
 
         await tester.pumpWidget(buildTileHarness(audioFile));
-        await tester.tap(find.byIcon(Icons.more_vert));
+        await tester.tap(find.byType(PopupMenuButton<String>));
         await tester.pumpAndSettle();
 
         await tester.tap(find.text('Transformar a Partitura y 4 Stems'));
         await tester.pumpAndSettle();
 
         expect(receivedFile?.id, audioFile.id);
-        expect(receivedAction, StudioFileMusicalAction.transformToScoreAndStems);
+        expect(
+          receivedAction,
+          StudioFileMusicalAction.transformToScoreAndStems,
+        );
         expect(openFileCalled, isFalse);
         expect(fsService.selectedNodeId, audioFile.id);
       },
@@ -120,7 +120,7 @@ void main() {
         };
 
         await tester.pumpWidget(buildTileHarness(audioFile));
-        await tester.tap(find.byIcon(Icons.more_vert));
+        await tester.tap(find.byType(PopupMenuButton<String>));
         await tester.pumpAndSettle();
 
         await tester.tap(find.text('Cargar en Deck B (Consola DJ)'));

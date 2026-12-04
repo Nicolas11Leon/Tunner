@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import '../../../core/design_system/atoms/studio_icon.dart';
 import '../../../core/design_system/domain/studio_icon_catalog.dart';
+import '../../../core/design_system/studio_theme_provider.dart';
 import '../../../core/theme/tunner_theme.dart';
 import '../../tuner_viewmodel.dart';
 
@@ -39,6 +40,7 @@ class _QuickActionDockWidgetState extends State<QuickActionDockWidget> {
       builder: (context, _) {
         final vm = widget.viewModel;
         final palette = widget.palette;
+        final tokens = StudioThemeScope.tokensOf(context);
 
         final isMetroActive = vm.isMetronomeActive;
         final isRecording = vm.isAudioRecording;
@@ -61,7 +63,11 @@ class _QuickActionDockWidgetState extends State<QuickActionDockWidget> {
                   ),
                 ),
                 onPressed: () => setState(() => _isCollapsed = false),
-                child: const Icon(Icons.flash_on, size: 20),
+                child: const StudioIcon(
+                  StudioIconId.uiAutomations,
+                  size: 20,
+                  tintCustomAsset: true,
+                ),
               ),
             ),
           );
@@ -93,12 +99,12 @@ class _QuickActionDockWidgetState extends State<QuickActionDockWidget> {
                 // 1. Play / Pause Transporte Maestro
                 _buildDockButton(
                   key: const Key('quick_dock_play_btn'),
-                  icon: isMetroActive
-                      ? Icons.pause_circle_filled
-                      : Icons.play_circle_filled,
+                  studioIconId: isMetroActive
+                      ? StudioIconId.transportPause
+                      : StudioIconId.transportPlay,
                   label: isMetroActive ? 'Pausar' : 'Play',
                   color: isMetroActive
-                      ? const Color(0xFFF59E0B)
+                      ? tokens.accentWarning
                       : palette.primaryAccent,
                   isActive: isMetroActive,
                   onTap: () => vm.toggleMetronome(),
@@ -109,10 +115,10 @@ class _QuickActionDockWidgetState extends State<QuickActionDockWidget> {
                 // 2. Grabar Toma Rápida (Quick Rec)
                 _buildDockButton(
                   key: const Key('quick_dock_rec_btn'),
-                  icon: Icons.fiber_manual_record,
+                  studioIconId: StudioIconId.transportRecord,
                   label: isRecording ? 'Grabando' : 'Grabar',
                   color: isRecording
-                      ? const Color(0xFFEF4444)
+                      ? tokens.accentDanger
                       : palette.textMutedColor,
                   isActive: isRecording,
                   isPulsing: isRecording,
@@ -130,9 +136,9 @@ class _QuickActionDockWidgetState extends State<QuickActionDockWidget> {
                 // 3. Tap Tempo
                 _buildDockButton(
                   key: const Key('quick_dock_tap_btn'),
-                  icon: Icons.touch_app,
+                  studioIconId: StudioIconId.moduleMetronome,
                   label: '${vm.bpm.round()} BPM',
-                  color: const Color(0xFF10B981),
+                  color: tokens.accentSuccess,
                   onTap: () => vm.recordTapTempo(),
                 ),
 
@@ -159,8 +165,8 @@ class _QuickActionDockWidgetState extends State<QuickActionDockWidget> {
                       children: [
                         StudioIcon(
                           StudioIconId.moduleTuner,
-                          fallbackOverride: Icons.tune,
                           color: palette.primaryAccent,
+                          tintCustomAsset: true,
                           size: 16,
                         ),
                         const SizedBox(width: 5),
@@ -185,8 +191,8 @@ class _QuickActionDockWidgetState extends State<QuickActionDockWidget> {
                   tooltip: 'Buscador de Comandos (Cmd+K)',
                   icon: StudioIcon(
                     StudioIconId.uiSearch,
-                    fallbackOverride: Icons.search,
                     color: palette.primaryAccent,
+                    tintCustomAsset: true,
                     size: 20,
                   ),
                   visualDensity: VisualDensity.compact,
@@ -197,10 +203,11 @@ class _QuickActionDockWidgetState extends State<QuickActionDockWidget> {
                 IconButton(
                   key: const Key('quick_dock_shortcuts_btn'),
                   tooltip: 'Atajos de Teclado (?)',
-                  icon: Icon(
-                    Icons.keyboard,
+                  icon: StudioIcon(
+                    StudioIconId.uiSettings,
                     color: palette.textMutedColor,
                     size: 20,
+                    tintCustomAsset: true,
                   ),
                   visualDensity: VisualDensity.compact,
                   onPressed: widget.onOpenShortcutsGuide,
@@ -212,8 +219,8 @@ class _QuickActionDockWidgetState extends State<QuickActionDockWidget> {
                   tooltip: 'Minimizar barra',
                   icon: StudioIcon(
                     StudioIconId.uiCloseConfirm,
-                    fallbackOverride: Icons.close,
                     color: palette.textMutedColor.withValues(alpha: 0.6),
+                    tintCustomAsset: true,
                     size: 16,
                   ),
                   visualDensity: VisualDensity.compact,
@@ -229,7 +236,7 @@ class _QuickActionDockWidgetState extends State<QuickActionDockWidget> {
 
   Widget _buildDockButton({
     required Key key,
-    required IconData icon,
+    required StudioIconId studioIconId,
     required String label,
     required Color color,
     required VoidCallback onTap,
@@ -257,7 +264,12 @@ class _QuickActionDockWidgetState extends State<QuickActionDockWidget> {
         ),
         child: Row(
           children: [
-            Icon(icon, color: color, size: 16),
+            StudioIcon(
+              studioIconId,
+              color: color,
+              size: 16,
+              tintCustomAsset: true,
+            ),
             const SizedBox(width: 5),
             Text(
               label,

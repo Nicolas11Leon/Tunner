@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import '../../../core/design_system/studio_design_system.dart';
 import 'modular_rack_viewmodel.dart';
 import '../../instrument/domain/universal_instrument_definition.dart';
 import '../../instrument/domain/universal_instrument_taxonomy.dart';
@@ -13,11 +14,12 @@ class UniversalInstrumentSearchModal extends StatefulWidget {
   const UniversalInstrumentSearchModal({super.key, required this.viewModel});
 
   static void show(BuildContext context, ModularRackViewModel viewModel) {
+    final tokens = StudioThemeScope.tokensOf(context);
     unawaited(
       showModalBottomSheet<void>(
         context: context,
         isScrollControlled: true,
-        backgroundColor: const Color(0xFF0F172A),
+        backgroundColor: tokens.panelHeaderBackground,
         shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
         ),
@@ -45,6 +47,7 @@ class _UniversalInstrumentSearchModalState
 
   @override
   Widget build(BuildContext context) {
+    final tokens = StudioThemeScope.tokensOf(context);
     final viewModel = widget.viewModel;
 
     // Filtrar catálogo por texto y categoría
@@ -73,14 +76,19 @@ class _UniversalInstrumentSearchModalState
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Row(
+              Row(
                 children: [
-                  Icon(Icons.library_music, color: Color(0xFF38BDF8), size: 22),
-                  SizedBox(width: 8),
+                  StudioIcon(
+                    StudioIconId.fileFolder,
+                    color: tokens.accentPrimary,
+                    size: 22,
+                    tintCustomAsset: true,
+                  ),
+                  const SizedBox(width: 8),
                   Text(
                     'CATÁLOGO UNIVERSAL DE INSTRUMENTOS',
                     style: TextStyle(
-                      color: Color(0xFF38BDF8),
+                      color: tokens.accentPrimary,
                       fontSize: 13,
                       fontWeight: FontWeight.bold,
                       letterSpacing: 1.1,
@@ -89,7 +97,12 @@ class _UniversalInstrumentSearchModalState
                 ],
               ),
               IconButton(
-                icon: const Icon(Icons.close, color: Colors.white54, size: 20),
+                icon: StudioIcon(
+                  StudioIconId.uiCloseConfirm,
+                  color: tokens.textSecondary,
+                  size: 20,
+                  tintCustomAsset: true,
+                ),
                 onPressed: () => Navigator.pop(context),
               ),
             ],
@@ -108,17 +121,22 @@ class _UniversalInstrumentSearchModalState
             decoration: InputDecoration(
               hintText: 'Buscar (ej: saxo, guitarra, marimba, congas, C4)...',
               hintStyle: const TextStyle(color: Colors.white38),
-              prefixIcon: const Icon(
-                Icons.search,
-                color: Colors.white54,
-                size: 20,
+              prefixIcon: Padding(
+                padding: const EdgeInsets.all(12),
+                child: StudioIcon(
+                  StudioIconId.uiSearch,
+                  color: tokens.textSecondary,
+                  size: 18,
+                  tintCustomAsset: true,
+                ),
               ),
               suffixIcon: _searchQuery.isNotEmpty
                   ? IconButton(
-                      icon: const Icon(
-                        Icons.clear,
-                        color: Colors.white54,
+                      icon: StudioIcon(
+                        StudioIconId.uiCloseConfirm,
+                        color: tokens.textSecondary,
                         size: 18,
+                        tintCustomAsset: true,
                       ),
                       onPressed: () {
                         _searchController.clear();
@@ -150,7 +168,7 @@ class _UniversalInstrumentSearchModalState
                   label: const Text('Todos'),
                   selected: _selectedCategory == null,
                   onSelected: (_) => setState(() => _selectedCategory = null),
-                  selectedColor: const Color(0xFF38BDF8),
+                  selectedColor: tokens.accentPrimary,
                   labelStyle: TextStyle(
                     color: _selectedCategory == null
                         ? Colors.black
@@ -169,7 +187,7 @@ class _UniversalInstrumentSearchModalState
                       onSelected: (_) => setState(
                         () => _selectedCategory = isSelected ? null : cat,
                       ),
-                      selectedColor: const Color(0xFF38BDF8),
+                      selectedColor: tokens.accentPrimary,
                       labelStyle: TextStyle(
                         color: isSelected ? Colors.black : Colors.white,
                         fontSize: 11,
@@ -253,16 +271,18 @@ class _UniversalInstrumentSearchModalState
                         ],
                       ),
                       trailing: isCurrent
-                          ? Icon(
-                              Icons.check_circle,
+                          ? StudioIcon(
+                              StudioIconId.uiLock,
                               color: primaryColor,
-                              size: 22,
+                              size: 20,
+                              tintCustomAsset: true,
                             )
                           : IconButton(
-                              icon: const Icon(
-                                Icons.arrow_forward_ios,
-                                color: Colors.white38,
+                              icon: StudioIcon(
+                                StudioIconId.transportForward,
+                                color: tokens.textMuted,
                                 size: 14,
+                                tintCustomAsset: true,
                               ),
                               onPressed: () {
                                 viewModel.selectInstrument(inst);

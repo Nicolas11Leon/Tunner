@@ -1,5 +1,6 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import '../../../core/design_system/studio_design_system.dart';
 import '../../../core/design_system/atoms/studio_rotary_knob.dart';
 import '../../../core/design_system/atoms/studio_stereo_vu_meter.dart';
 import '../domain/dj_deck_entity.dart';
@@ -25,6 +26,7 @@ class DjVerticalChannelStrip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tokens = StudioThemeScope.tokensOf(context);
     final fx = deckId == 'A' ? viewModel.fxA : viewModel.fxB;
     final isPlaying = deck.isPlaying;
     final isCueActive = deckId == 'A'
@@ -40,7 +42,7 @@ class DjVerticalChannelStrip extends StatelessWidget {
       width: 140,
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
       decoration: BoxDecoration(
-        color: const Color(0xFF141720),
+        color: tokens.panelBackground,
         borderRadius: BorderRadius.circular(10),
         border: Border.all(
           color: isPlaying
@@ -94,10 +96,11 @@ class DjVerticalChannelStrip extends StatelessWidget {
 
             // HIGH EQ + KILL
             _buildBandSection(
+              tokens: tokens,
               label: 'HIGH',
               gain: deck.gainHigh,
               isKilled: deck.isKillHigh,
-              color: const Color(0xFF38BDF8),
+              color: tokens.accentPrimary,
               onChanged: (val) => viewModel.setEqGains(deckId, high: val),
               onKill: () => viewModel.toggleEqKill(deckId, 'high'),
             ),
@@ -105,10 +108,11 @@ class DjVerticalChannelStrip extends StatelessWidget {
 
             // MID EQ + KILL
             _buildBandSection(
+              tokens: tokens,
               label: 'MID',
               gain: deck.gainMid,
               isKilled: deck.isKillMid,
-              color: const Color(0xFF34D399),
+              color: tokens.accentSuccess,
               onChanged: (val) => viewModel.setEqGains(deckId, mid: val),
               onKill: () => viewModel.toggleEqKill(deckId, 'mid'),
             ),
@@ -116,10 +120,11 @@ class DjVerticalChannelStrip extends StatelessWidget {
 
             // LOW EQ + KILL
             _buildBandSection(
+              tokens: tokens,
               label: 'LOW',
               gain: deck.gainLow,
               isKilled: deck.isKillLow,
-              color: const Color(0xFFF472B6),
+              color: tokens.accentSecondary,
               onChanged: (val) => viewModel.setEqGains(deckId, low: val),
               onKill: () => viewModel.toggleEqKill(deckId, 'low'),
             ),
@@ -136,8 +141,8 @@ class DjVerticalChannelStrip extends StatelessWidget {
               activeColor: fx.filterPosition == 0.0
                   ? Colors.white30
                   : (fx.filterPosition < 0
-                        ? const Color(0xFF38BDF8)
-                        : const Color(0xFFF97316)),
+                        ? tokens.accentPrimary
+                        : tokens.accentWarning),
               onChanged: (val) => viewModel.setChannelFilter(deckId, val),
               valueFormatter: (v) => v == 0.0
                   ? 'FLAT'
@@ -158,13 +163,11 @@ class DjVerticalChannelStrip extends StatelessWidget {
                 ),
                 decoration: BoxDecoration(
                   color: isCueActive
-                      ? const Color(0xFFF59E0B)
+                      ? tokens.accentWarning
                       : Colors.white.withValues(alpha: 0.06),
                   borderRadius: BorderRadius.circular(4),
                   border: Border.all(
-                    color: isCueActive
-                        ? const Color(0xFFF59E0B)
-                        : Colors.white24,
+                    color: isCueActive ? tokens.accentWarning : Colors.white24,
                     width: 1.0,
                   ),
                 ),
@@ -226,6 +229,7 @@ class DjVerticalChannelStrip extends StatelessWidget {
   }
 
   Widget _buildBandSection({
+    required StudioDesignTokens tokens,
     required String label,
     required double gain,
     required bool isKilled,
@@ -243,7 +247,7 @@ class DjVerticalChannelStrip extends StatelessWidget {
           max: 1.5,
           defaultValue: 1.0,
           size: 40,
-          activeColor: isKilled ? const Color(0xFFEF4444) : color,
+          activeColor: isKilled ? tokens.accentDanger : color,
           onChanged: onChanged,
         ),
         const SizedBox(height: 2),
@@ -254,11 +258,11 @@ class DjVerticalChannelStrip extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
             decoration: BoxDecoration(
               color: isKilled
-                  ? const Color(0xFFEF4444)
+                  ? tokens.accentDanger
                   : Colors.white.withValues(alpha: 0.04),
               borderRadius: BorderRadius.circular(2),
               border: Border.all(
-                color: isKilled ? const Color(0xFFEF4444) : Colors.white24,
+                color: isKilled ? tokens.accentDanger : Colors.white24,
                 width: 0.8,
               ),
             ),
@@ -298,6 +302,7 @@ class StudioTactileVerticalFader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tokens = StudioThemeScope.tokensOf(context);
     final clampedVal = value.clamp(0.0, 1.0);
 
     return Listener(
@@ -352,7 +357,7 @@ class StudioTactileVerticalFader extends StatelessWidget {
                     child: Container(
                       width: width - 8,
                       decoration: BoxDecoration(
-                        color: const Color(0xFF0F1117),
+                        color: tokens.inputSurface,
                         borderRadius: BorderRadius.circular(3),
                         border: Border.all(color: Colors.white12),
                       ),
@@ -399,7 +404,7 @@ class StudioTactileVerticalFader extends StatelessWidget {
                               width: width - 12,
                               height: 14,
                               decoration: BoxDecoration(
-                                color: const Color(0xFF2C3240),
+                                color: tokens.borderHairline,
                                 borderRadius: BorderRadius.circular(2),
                                 border: Border.all(
                                   color: Colors.white70,
@@ -465,7 +470,7 @@ class StudioTactileVerticalFader extends StatelessWidget {
                   style: TextStyle(
                     color: clampedVal > 0.01
                         ? Colors.white60
-                        : const Color(0xFFEF4444),
+                        : tokens.accentDanger,
                     fontSize: 8,
                     fontFamily: 'monospace',
                     fontWeight: FontWeight.bold,

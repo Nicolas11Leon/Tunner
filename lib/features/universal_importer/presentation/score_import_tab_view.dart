@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
+import '../../../core/design_system/studio_design_system.dart';
 import '../../../core/file_system/domain/i_platform_file_gateway.dart';
 import '../../../core/logging/domain/i_studio_logger.dart';
 import '../../tuner_viewmodel.dart';
@@ -301,10 +302,11 @@ startxref
             ),
             child: Row(
               children: [
-                Icon(
-                  Icons.file_open_outlined,
+                StudioIcon(
+                  StudioIconId.fileOpen,
                   color: palette.primaryAccent,
                   size: 28,
+                  tintCustomAsset: true,
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -338,7 +340,11 @@ startxref
 
           // Selector de Archivo Nativo (Navegador del dispositivo)
           ElevatedButton.icon(
-            icon: const Icon(Icons.folder_open, size: 20),
+            icon: const StudioIcon(
+              StudioIconId.fileFolder,
+              size: 20,
+              tintCustomAsset: true,
+            ),
             label: const Text(
               "Seleccionar Archivo Local (.xml / .mid / .abc / .pdf / .wav)",
               style: TextStyle(fontWeight: FontWeight.bold),
@@ -384,10 +390,11 @@ startxref
             children: [
               Expanded(
                 child: OutlinedButton.icon(
-                  icon: Icon(
-                    Icons.description,
+                  icon: StudioIcon(
+                    StudioIconId.fileMusicXmlMidi,
                     size: 16,
                     color: palette.primaryAccent,
+                    tintCustomAsset: true,
                   ),
                   label: Text(
                     "Beethoven (MusicXML)",
@@ -409,10 +416,11 @@ startxref
               const SizedBox(width: 8),
               Expanded(
                 child: OutlinedButton.icon(
-                  icon: Icon(
-                    Icons.piano,
+                  icon: StudioIcon(
+                    StudioIconId.modulePianoRoll,
                     size: 16,
                     color: palette.secondaryAccent,
+                    tintCustomAsset: true,
                   ),
                   label: Text(
                     "Arpegio (MIDI)",
@@ -441,10 +449,11 @@ startxref
               Expanded(
                 child: OutlinedButton.icon(
                   key: const Key('load_sample_abc_btn'),
-                  icon: Icon(
-                    Icons.text_snippet_outlined,
+                  icon: StudioIcon(
+                    StudioIconId.fileMusicXmlMidi,
                     size: 16,
                     color: palette.primaryAccent,
+                    tintCustomAsset: true,
                   ),
                   label: Text(
                     "Greensleeves (ABC)",
@@ -467,10 +476,11 @@ startxref
               Expanded(
                 child: OutlinedButton.icon(
                   key: const Key('load_sample_pdf_btn'),
-                  icon: Icon(
-                    Icons.picture_as_pdf_outlined,
+                  icon: StudioIcon(
+                    StudioIconId.fileExportPdf,
                     size: 16,
                     color: palette.secondaryAccent,
+                    tintCustomAsset: true,
                   ),
                   label: Text(
                     "Pentagrama (PDF)",

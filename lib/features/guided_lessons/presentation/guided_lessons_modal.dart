@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
+import '../../../core/design_system/studio_design_system.dart';
 import 'package:provider/provider.dart';
 
-import '../../../core/theme/tunner_theme.dart';
 import 'package:tunner/core/music_domain/note_entity.dart';
 import '../../tuner_viewmodel.dart';
 import '../domain/guided_lesson_entity.dart';
@@ -78,10 +78,11 @@ class GuidedLessonsModal extends StatelessWidget {
                     color: palette.primaryAccent.withValues(alpha: 0.15),
                     borderRadius: BorderRadius.circular(10),
                   ),
-                  child: Icon(
-                    Icons.auto_stories_outlined,
+                  child: StudioIcon(
+                    StudioIconId.moduleScoreSheet,
                     color: palette.primaryAccent,
                     size: 22,
+                    tintCustomAsset: true,
                   ),
                 ),
                 const SizedBox(width: 12),
@@ -154,17 +155,24 @@ class GuidedLessonsModal extends StatelessWidget {
                   tooltip: viewModel.isRecording
                       ? 'Apagar Micrófono'
                       : 'Activar Micrófono',
-                  icon: Icon(
-                    viewModel.isRecording ? Icons.mic : Icons.mic_off,
+                  icon: StudioIcon(
+                    viewModel.isRecording
+                        ? StudioIconId.audioMicOn
+                        : StudioIconId.audioMicOff,
                     color: viewModel.isRecording
                         ? palette.primaryAccent
                         : palette.textMutedColor,
+                    tintCustomAsset: true,
                   ),
                   onPressed: () => viewModel.toggleRecording(),
                 ),
                 IconButton(
                   key: const Key('close_guided_lessons_btn'),
-                  icon: Icon(Icons.close, color: palette.textColor),
+                  icon: StudioIcon(
+                    StudioIconId.uiCloseConfirm,
+                    color: palette.textColor,
+                    tintCustomAsset: true,
+                  ),
                   onPressed: () => Navigator.of(context).pop(),
                 ),
               ],
@@ -406,10 +414,11 @@ class _ActiveLessonPracticeView extends StatelessWidget {
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                Icon(
-                                  Icons.mic,
+                                StudioIcon(
+                                  StudioIconId.audioMicOn,
                                   size: 14,
                                   color: palette.primaryAccent,
+                                  tintCustomAsset: true,
                                 ),
                                 const SizedBox(width: 4),
                                 Text(
@@ -489,10 +498,11 @@ class _ActiveLessonPracticeView extends StatelessWidget {
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Icon(
-                  Icons.lightbulb_outline,
+                StudioIcon(
+                  StudioIconId.modulePedagogy,
                   color: palette.secondaryAccent,
                   size: 20,
+                  tintCustomAsset: true,
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -533,10 +543,11 @@ class _ActiveLessonPracticeView extends StatelessWidget {
                   onPressed: () {
                     viewModel.playReferenceTone(step.targetNoteName);
                   },
-                  icon: Icon(
-                    Icons.volume_up,
+                  icon: StudioIcon(
+                    StudioIconId.audioVolumeOn,
                     size: 16,
                     color: palette.primaryAccent,
+                    tintCustomAsset: true,
                   ),
                   label: const Text('Escuchar Tono Guía'),
                   style: OutlinedButton.styleFrom(
@@ -555,7 +566,12 @@ class _ActiveLessonPracticeView extends StatelessWidget {
               OutlinedButton.icon(
                 key: const Key('switch_or_cancel_lesson_btn'),
                 onPressed: () => viewModel.cancelGuidedLesson(),
-                icon: Icon(Icons.list, size: 16, color: palette.textColor),
+                icon: StudioIcon(
+                  StudioIconId.moduleScoreSheet,
+                  size: 16,
+                  color: palette.textColor,
+                  tintCustomAsset: true,
+                ),
                 label: const Text('Cambiar Lección'),
                 style: OutlinedButton.styleFrom(
                   foregroundColor: palette.textColor,
@@ -663,7 +679,12 @@ class _LessonCatalogListView extends StatelessWidget {
             ),
             child: Row(
               children: [
-                Icon(Icons.tune, size: 20, color: palette.secondaryAccent),
+                StudioIcon(
+                  StudioIconId.moduleTuner,
+                  size: 20,
+                  color: palette.secondaryAccent,
+                  tintCustomAsset: true,
+                ),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
@@ -784,7 +805,11 @@ class _LessonCatalogListView extends StatelessWidget {
                     onPressed: () {
                       viewModel.startGuidedLesson(lesson);
                     },
-                    icon: const Icon(Icons.play_arrow, size: 16),
+                    icon: const StudioIcon(
+                      StudioIconId.transportPlay,
+                      size: 16,
+                      tintCustomAsset: true,
+                    ),
                     label: const Text('Comenzar Lección'),
                     style: ElevatedButton.styleFrom(
                       backgroundColor: palette.primaryAccent,

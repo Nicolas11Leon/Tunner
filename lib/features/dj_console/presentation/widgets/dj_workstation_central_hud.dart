@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
-import '../../../../core/design_system/studio_design_tokens.dart';
-import '../../../../core/theme/tunner_theme.dart';
+import '../../../../core/design_system/studio_design_system.dart';
 import '../../domain/dj_action.dart';
 import '../../../../core/docking/domain/studio_dock_layout_entity.dart';
 import '../../../../core/docking/domain/studio_dock_zone.dart';
@@ -75,7 +74,7 @@ class DjWorkstationCentralHud {
             height: 90,
             margin: const EdgeInsets.all(8),
             decoration: BoxDecoration(
-              color: const Color(0xFF0C0E14),
+              color: tokens.inputSurface,
               borderRadius: BorderRadius.circular(tokens.radiusSmall),
               border: Border.all(
                 color: tokens.borderHairline,
@@ -174,7 +173,7 @@ class DjWorkstationCentralHud {
               height: 85,
               margin: const EdgeInsets.only(bottom: 8),
               decoration: BoxDecoration(
-                color: const Color(0xFF0C0E14),
+                color: tokens.inputSurface,
                 borderRadius: BorderRadius.circular(tokens.radiusSmall),
                 border: Border.all(
                   color: tokens.borderHairline,
@@ -233,7 +232,7 @@ class DjWorkstationCentralHud {
             height: 90,
             margin: const EdgeInsets.only(bottom: 8),
             decoration: BoxDecoration(
-              color: const Color(0xFF0C0E14),
+              color: tokens.inputSurface,
               borderRadius: BorderRadius.circular(tokens.radiusSmall),
               border: Border.all(
                 color: tokens.borderHairline,
@@ -261,7 +260,7 @@ class DjWorkstationCentralHud {
                   context,
                   vm.deckA,
                   'A',
-                  const Color(0xFF00E5FF),
+                  tokens.accentPrimary,
                   vm.rotationAngleA,
                 ),
               ),
@@ -274,7 +273,7 @@ class DjWorkstationCentralHud {
                   context,
                   vm.deckB,
                   'B',
-                  const Color(0xFFFF4081),
+                  tokens.accentSecondary,
                   vm.rotationAngleB,
                 ),
               ),
@@ -296,7 +295,7 @@ class DjWorkstationCentralHud {
     if (!ctrl.showHudBar) {
       return Container(
         height: 20,
-        color: const Color(0xFF0F131C),
+        color: tokens.panelBackground,
         padding: const EdgeInsets.symmetric(horizontal: 16),
         alignment: Alignment.centerLeft,
         child: InkWell(
@@ -341,18 +340,23 @@ class DjWorkstationCentralHud {
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-      decoration: const BoxDecoration(
-        color: Color(0xFF0F131C),
+      decoration: BoxDecoration(
+        color: tokens.panelBackground,
         border: Border(bottom: BorderSide(color: Colors.white10)),
       ),
       child: Row(
         children: [
-          const Icon(Icons.bolt, size: 14, color: Color(0xFF00E5FF)),
+          StudioIcon(
+            StudioIconId.uiAutomations,
+            size: 14,
+            color: tokens.accentPrimary,
+            tintCustomAsset: true,
+          ),
           const SizedBox(width: 6),
-          const Text(
+          Text(
             'HUD EN VIVO:',
             style: TextStyle(
-              color: Color(0xFF00E5FF),
+              color: tokens.accentPrimary,
               fontSize: 9.5,
               fontWeight: FontWeight.w900,
               letterSpacing: 0.8,
@@ -364,16 +368,20 @@ class DjWorkstationCentralHud {
               scrollDirection: Axis.horizontal,
               child: Row(
                 children: [
-                  buildHudBadge('[$playA]', 'Play/Pause A'),
-                  buildHudBadge('[$playB]', 'Play/Pause B'),
-                  buildHudBadge('[$cueA / $cueB]', 'CUE A / B'),
-                  buildHudBadge('[$syncA / $syncB]', 'SYNC A / B'),
-                  buildHudBadge('[$xfader]', 'X-Fader Centro'),
-                  buildHudBadge('[$pitchA / $pitchB]', 'Pitch Up A / B'),
-                  buildHudBadge('[$hotCueA]', 'Hot Cues A'),
-                  buildHudBadge('[$hotCueB]', 'Hot Cues B'),
-                  buildHudBadge('[PADS 1..8]', 'Sampler Club'),
-                  buildHudBadge('[JOG / RUEDA]', 'Scratch / Nudge'),
+                  buildHudBadge('[$playA]', 'Play/Pause A', tokens),
+                  buildHudBadge('[$playB]', 'Play/Pause B', tokens),
+                  buildHudBadge('[$cueA / $cueB]', 'CUE A / B', tokens),
+                  buildHudBadge('[$syncA / $syncB]', 'SYNC A / B', tokens),
+                  buildHudBadge('[$xfader]', 'X-Fader Centro', tokens),
+                  buildHudBadge(
+                    '[$pitchA / $pitchB]',
+                    'Pitch Up A / B',
+                    tokens,
+                  ),
+                  buildHudBadge('[$hotCueA]', 'Hot Cues A', tokens),
+                  buildHudBadge('[$hotCueB]', 'Hot Cues B', tokens),
+                  buildHudBadge('[PADS 1..8]', 'Sampler Club', tokens),
+                  buildHudBadge('[JOG / RUEDA]', 'Scratch / Nudge', tokens),
                 ],
               ),
             ),
@@ -394,7 +402,7 @@ class DjWorkstationCentralHud {
     );
   }
 
-  Widget buildHudBadge(String keyText, String desc) {
+  Widget buildHudBadge(String keyText, String desc, StudioDesignTokens tokens) {
     return Container(
       margin: const EdgeInsets.only(right: 8),
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
@@ -408,8 +416,8 @@ class DjWorkstationCentralHud {
         children: [
           Text(
             keyText,
-            style: const TextStyle(
-              color: Color(0xFF38BDF8),
+            style: TextStyle(
+              color: tokens.accentPrimary,
               fontSize: 9,
               fontWeight: FontWeight.bold,
               fontFamily: 'monospace',

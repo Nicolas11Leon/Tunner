@@ -1,17 +1,21 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import '../atoms/studio_icon.dart';
+import '../domain/studio_icon_catalog.dart';
 import '../studio_theme_provider.dart';
 
 /// Modelo de una sugerencia o comando autocompletable en el Prompt Bar.
 class PromptSuggestion {
   final String id;
-  final String trigger; // '/' para acciones, '@' para módulos, o vacía para general
+  final String
+  trigger; // '/' para acciones, '@' para módulos, o vacía para general
   final String command; // ej. '/afinar', '/metro', '/bpm', '/help', '@rack'
   final String title;
   final String description;
   final String category;
   final String? shortcut;
-  final IconData icon;
+  final IconData? icon;
+  final StudioIconId? studioIconId;
   final void Function(String rawInput) onExecute;
 
   const PromptSuggestion({
@@ -22,7 +26,8 @@ class PromptSuggestion {
     required this.description,
     required this.category,
     this.shortcut,
-    required this.icon,
+    this.icon,
+    this.studioIconId,
     required this.onExecute,
   });
 }
@@ -116,30 +121,40 @@ class _StudioCommandPromptBarState extends State<StudioCommandPromptBar> {
       _filteredSuggestions = widget.suggestions;
     } else if (query.startsWith('/')) {
       final commandToken = query.split(RegExp(r'\s+')).first;
-      final commandQuery = commandToken.length > 1 ? commandToken.substring(1) : '';
+      final commandQuery = commandToken.length > 1
+          ? commandToken.substring(1)
+          : '';
       _filteredSuggestions = widget.suggestions
-          .where((s) =>
-              s.trigger == '/' &&
-              (s.command.toLowerCase().startsWith(commandToken) ||
-                  s.title.toLowerCase().contains(commandQuery) ||
-                  s.description.toLowerCase().contains(commandQuery)))
+          .where(
+            (s) =>
+                s.trigger == '/' &&
+                (s.command.toLowerCase().startsWith(commandToken) ||
+                    s.title.toLowerCase().contains(commandQuery) ||
+                    s.description.toLowerCase().contains(commandQuery)),
+          )
           .toList();
     } else if (query.startsWith('@')) {
       final moduleToken = query.split(RegExp(r'\s+')).first;
-      final moduleQuery = moduleToken.length > 1 ? moduleToken.substring(1) : '';
+      final moduleQuery = moduleToken.length > 1
+          ? moduleToken.substring(1)
+          : '';
       _filteredSuggestions = widget.suggestions
-          .where((s) =>
-              s.trigger == '@' &&
-              (s.command.toLowerCase().startsWith(moduleToken) ||
-                  s.title.toLowerCase().contains(moduleQuery)))
+          .where(
+            (s) =>
+                s.trigger == '@' &&
+                (s.command.toLowerCase().startsWith(moduleToken) ||
+                    s.title.toLowerCase().contains(moduleQuery)),
+          )
           .toList();
     } else {
       _filteredSuggestions = widget.suggestions
-          .where((s) =>
-              s.command.toLowerCase().contains(query) ||
-              s.title.toLowerCase().contains(query) ||
-              s.description.toLowerCase().contains(query) ||
-              s.category.toLowerCase().contains(query))
+          .where(
+            (s) =>
+                s.command.toLowerCase().contains(query) ||
+                s.title.toLowerCase().contains(query) ||
+                s.description.toLowerCase().contains(query) ||
+                s.category.toLowerCase().contains(query),
+          )
           .toList();
     }
 
@@ -178,8 +193,12 @@ class _StudioCommandPromptBarState extends State<StudioCommandPromptBar> {
           child: CompositedTransformFollower(
             link: _layerLink,
             showWhenUnlinked: false,
-            targetAnchor: openDownward ? Alignment.bottomLeft : Alignment.topLeft,
-            followerAnchor: openDownward ? Alignment.topLeft : Alignment.bottomLeft,
+            targetAnchor: openDownward
+                ? Alignment.bottomLeft
+                : Alignment.topLeft,
+            followerAnchor: openDownward
+                ? Alignment.topLeft
+                : Alignment.bottomLeft,
             offset: Offset(0.0, openDownward ? 8.0 : -8.0),
             child: Material(
               color: Colors.transparent,
@@ -207,7 +226,10 @@ class _StudioCommandPromptBarState extends State<StudioCommandPromptBar> {
                   children: [
                     // Cabecera del popup con ayuda de navegación
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10.0, vertical: 6.0),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10.0,
+                        vertical: 6.0,
+                      ),
                       decoration: BoxDecoration(
                         color: tokens.panelHeaderBackground,
                         border: Border(
@@ -219,7 +241,11 @@ class _StudioCommandPromptBarState extends State<StudioCommandPromptBar> {
                       ),
                       child: Row(
                         children: [
-                          Icon(Icons.bolt_rounded, size: 12, color: tokens.accentPrimary),
+                          Icon(
+                            Icons.bolt_rounded,
+                            size: 12,
+                            color: tokens.accentPrimary,
+                          ),
                           const SizedBox(width: 6),
                           Expanded(
                             child: Text(
@@ -260,7 +286,9 @@ class _StudioCommandPromptBarState extends State<StudioCommandPromptBar> {
                               ),
                             )
                           : ListView.builder(
-                              padding: const EdgeInsets.symmetric(vertical: 4.0),
+                              padding: const EdgeInsets.symmetric(
+                                vertical: 4.0,
+                              ),
                               shrinkWrap: true,
                               itemCount: _filteredSuggestions.length,
                               itemBuilder: (context, index) {
@@ -275,17 +303,29 @@ class _StudioCommandPromptBarState extends State<StudioCommandPromptBar> {
                                       vertical: 6.0,
                                     ),
                                     color: isHovered
-                                        ? tokens.hoverSurface.withValues(alpha: 0.9)
+                                        ? tokens.hoverSurface.withValues(
+                                            alpha: 0.9,
+                                          )
                                         : Colors.transparent,
                                     child: Row(
                                       children: [
-                                        Icon(
-                                          item.icon,
-                                          size: 14,
-                                          color: isHovered
-                                              ? tokens.accentPrimary
-                                              : tokens.textSecondary,
-                                        ),
+                                        if (item.studioIconId != null)
+                                          StudioIcon(
+                                            item.studioIconId!,
+                                            size: 14,
+                                            color: isHovered
+                                                ? tokens.accentPrimary
+                                                : tokens.textSecondary,
+                                            tintCustomAsset: true,
+                                          )
+                                        else
+                                          Icon(
+                                            item.icon ?? Icons.bolt,
+                                            size: 14,
+                                            color: isHovered
+                                                ? tokens.accentPrimary
+                                                : tokens.textSecondary,
+                                          ),
                                         const SizedBox(width: 8),
                                         Text(
                                           item.command,
@@ -319,9 +359,10 @@ class _StudioCommandPromptBarState extends State<StudioCommandPromptBar> {
                                             ),
                                             decoration: BoxDecoration(
                                               color: tokens.elevatedSurface,
-                                              borderRadius: BorderRadius.circular(
-                                                tokens.radiusSmall,
-                                              ),
+                                              borderRadius:
+                                                  BorderRadius.circular(
+                                                    tokens.radiusSmall,
+                                                  ),
                                               border: Border.all(
                                                 color: tokens.borderHairline,
                                                 width: 0.5,
@@ -372,7 +413,8 @@ class _StudioCommandPromptBarState extends State<StudioCommandPromptBar> {
   }
 
   void _autocompleteSelected() {
-    if (_filteredSuggestions.isNotEmpty && _selectedIndex < _filteredSuggestions.length) {
+    if (_filteredSuggestions.isNotEmpty &&
+        _selectedIndex < _filteredSuggestions.length) {
       final selected = _filteredSuggestions[_selectedIndex];
       _controller.text = '${selected.command} ';
       _controller.selection = TextSelection.fromPosition(
@@ -403,10 +445,14 @@ class _StudioCommandPromptBarState extends State<StudioCommandPromptBar> {
         break;
       }
     }
-    matchingSuggestion ??= (_filteredSuggestions.isNotEmpty ? _filteredSuggestions[_selectedIndex] : null);
+    matchingSuggestion ??= (_filteredSuggestions.isNotEmpty
+        ? _filteredSuggestions[_selectedIndex]
+        : null);
 
     if (matchingSuggestion != null &&
-        (text.startsWith('/') || text.startsWith('@') || matchingSuggestion.command.toLowerCase() == commandToken)) {
+        (text.startsWith('/') ||
+            text.startsWith('@') ||
+            matchingSuggestion.command.toLowerCase() == commandToken)) {
       _executeSuggestion(matchingSuggestion);
     } else {
       widget.onCommandExecuted?.call(text);
@@ -440,7 +486,8 @@ class _StudioCommandPromptBarState extends State<StudioCommandPromptBar> {
             if (event.logicalKey == LogicalKeyboardKey.arrowDown) {
               if (_filteredSuggestions.isNotEmpty) {
                 setState(() {
-                  _selectedIndex = (_selectedIndex + 1) % _filteredSuggestions.length;
+                  _selectedIndex =
+                      (_selectedIndex + 1) % _filteredSuggestions.length;
                 });
                 _overlayEntry?.markNeedsBuild();
                 return KeyEventResult.handled;
@@ -448,7 +495,8 @@ class _StudioCommandPromptBarState extends State<StudioCommandPromptBar> {
             } else if (event.logicalKey == LogicalKeyboardKey.arrowUp) {
               if (_filteredSuggestions.isNotEmpty) {
                 setState(() {
-                  _selectedIndex = (_selectedIndex - 1 + _filteredSuggestions.length) %
+                  _selectedIndex =
+                      (_selectedIndex - 1 + _filteredSuggestions.length) %
                       _filteredSuggestions.length;
                 });
                 _overlayEntry?.markNeedsBuild();
@@ -470,12 +518,17 @@ class _StudioCommandPromptBarState extends State<StudioCommandPromptBar> {
             return KeyEventResult.ignored;
           },
           child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10.0, vertical: 4.0),
+            padding: const EdgeInsets.symmetric(
+              horizontal: 10.0,
+              vertical: 4.0,
+            ),
             decoration: BoxDecoration(
               color: tokens.inputSurface,
               borderRadius: BorderRadius.circular(tokens.radiusMedium),
               border: Border.all(
-                color: _focusNode.hasFocus ? tokens.accentPrimary : tokens.borderHairline,
+                color: _focusNode.hasFocus
+                    ? tokens.accentPrimary
+                    : tokens.borderHairline,
                 width: tokens.borderWidth,
               ),
             ),
@@ -484,7 +537,9 @@ class _StudioCommandPromptBarState extends State<StudioCommandPromptBar> {
                 Icon(
                   Icons.terminal_rounded,
                   size: 15,
-                  color: _focusNode.hasFocus ? tokens.accentPrimary : tokens.textMuted,
+                  color: _focusNode.hasFocus
+                      ? tokens.accentPrimary
+                      : tokens.textMuted,
                 ),
                 const SizedBox(width: 8),
 
@@ -500,7 +555,8 @@ class _StudioCommandPromptBarState extends State<StudioCommandPromptBar> {
                       fontFamily: 'monospace',
                     ),
                     decoration: InputDecoration(
-                      hintText: 'Comandos (@ para módulos, / para acciones, /help para ayuda)...',
+                      hintText:
+                          'Comandos (@ para módulos, / para acciones, /help para ayuda)...',
                       hintStyle: TextStyle(
                         color: tokens.textMuted,
                         fontSize: 11.5,
@@ -522,16 +578,26 @@ class _StudioCommandPromptBarState extends State<StudioCommandPromptBar> {
                   onTap: widget.onOpenHelp,
                   borderRadius: BorderRadius.circular(tokens.radiusSmall),
                   child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 6.0, vertical: 3.0),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 6.0,
+                      vertical: 3.0,
+                    ),
                     decoration: BoxDecoration(
                       color: tokens.elevatedSurface,
                       borderRadius: BorderRadius.circular(tokens.radiusSmall),
-                      border: Border.all(color: tokens.borderHairline, width: 0.5),
+                      border: Border.all(
+                        color: tokens.borderHairline,
+                        width: 0.5,
+                      ),
                     ),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(Icons.help_outline_rounded, size: 12, color: tokens.accentPrimary),
+                        Icon(
+                          Icons.help_outline_rounded,
+                          size: 12,
+                          color: tokens.accentPrimary,
+                        ),
                         const SizedBox(width: 4),
                         Text(
                           'Help',
@@ -550,11 +616,17 @@ class _StudioCommandPromptBarState extends State<StudioCommandPromptBar> {
 
                 // Selector de Motor DSP
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 6.0, vertical: 3.0),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 6.0,
+                    vertical: 3.0,
+                  ),
                   decoration: BoxDecoration(
                     color: tokens.elevatedSurface,
                     borderRadius: BorderRadius.circular(tokens.radiusSmall),
-                    border: Border.all(color: tokens.borderHairline, width: 0.5),
+                    border: Border.all(
+                      color: tokens.borderHairline,
+                      width: 0.5,
+                    ),
                   ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
@@ -569,7 +641,11 @@ class _StudioCommandPromptBarState extends State<StudioCommandPromptBar> {
                         ),
                       ),
                       const SizedBox(width: 3),
-                      Icon(Icons.keyboard_arrow_down_rounded, size: 12, color: tokens.textMuted),
+                      Icon(
+                        Icons.keyboard_arrow_down_rounded,
+                        size: 12,
+                        color: tokens.textMuted,
+                      ),
                     ],
                   ),
                 ),
@@ -583,9 +659,13 @@ class _StudioCommandPromptBarState extends State<StudioCommandPromptBar> {
                   child: Padding(
                     padding: const EdgeInsets.all(4.0),
                     child: Icon(
-                      widget.isRecording ? Icons.mic_rounded : Icons.mic_none_rounded,
+                      widget.isRecording
+                          ? Icons.mic_rounded
+                          : Icons.mic_none_rounded,
                       size: 15,
-                      color: widget.isRecording ? Colors.redAccent : tokens.accentPrimary,
+                      color: widget.isRecording
+                          ? Colors.redAccent
+                          : tokens.accentPrimary,
                     ),
                   ),
                 ),

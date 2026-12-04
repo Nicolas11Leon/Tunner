@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import '../../../core/theme/tunner_theme.dart';
+import '../../../core/design_system/studio_design_system.dart';
 import '../domain/dj_action.dart';
 import '../domain/dj_console_blueprint_entity.dart';
 import '../domain/dj_hardware_catalog.dart';
@@ -31,7 +31,8 @@ class DjConsoleModelBuilderModal extends StatefulWidget {
     TunnerThemePalette palette, {
     IDjConsoleBlueprintStorageService? storageService,
   }) {
-    final effectiveStorage = storageService ?? viewModel.blueprintStorageService;
+    final effectiveStorage =
+        storageService ?? viewModel.blueprintStorageService;
     return showDialog(
       context: context,
       barrierDismissible: true,
@@ -167,7 +168,12 @@ class _DjConsoleModelBuilderModalState
     _keyBindings['Key N'] = DjAction.crossfaderCenter;
   }
 
-  void _addControl(DjControlType type, String deckId, DjAction action, String label) {
+  void _addControl(
+    DjControlType type,
+    String deckId,
+    DjAction action,
+    String label,
+  ) {
     setState(() {
       final id = 'custom_${type.name}_${DateTime.now().millisecondsSinceEpoch}';
       final isDeckA = deckId == 'deckA';
@@ -190,13 +196,21 @@ class _DjConsoleModelBuilderModalState
   }
 
   Future<void> _saveAndEmulate() async {
-    final rawId = _nameController.text.toLowerCase().replaceAll(RegExp(r'\s+'), '_');
-    final uniqueId = 'emulated_${rawId}_${DateTime.now().millisecondsSinceEpoch}';
+    final rawId = _nameController.text.toLowerCase().replaceAll(
+      RegExp(r'\s+'),
+      '_',
+    );
+    final uniqueId =
+        'emulated_${rawId}_${DateTime.now().millisecondsSinceEpoch}';
 
     final blueprint = DjConsoleBlueprintEntity(
       id: uniqueId,
-      name: _nameController.text.trim().isEmpty ? 'Consola Emulada' : _nameController.text.trim(),
-      manufacturer: _manufacturerController.text.trim().isEmpty ? 'Custom' : _manufacturerController.text.trim(),
+      name: _nameController.text.trim().isEmpty
+          ? 'Consola Emulada'
+          : _nameController.text.trim(),
+      manufacturer: _manufacturerController.text.trim().isEmpty
+          ? 'Custom'
+          : _manufacturerController.text.trim(),
       aspectRatio: _aspectRatio,
       chassisColor: _chassisColor,
       zones: _zones,
@@ -227,11 +241,14 @@ class _DjConsoleModelBuilderModalState
     widget.viewModel.selectSkin(uniqueId);
 
     if (mounted) {
+      final tokens = StudioThemeScope.tokensOf(context);
       Navigator.of(context).pop();
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Consola "${blueprint.name}" guardada y cargada en el emulador'),
-          backgroundColor: const Color(0xFF10B981),
+          content: Text(
+            'Consola "${blueprint.name}" guardada y cargada en el emulador',
+          ),
+          backgroundColor: tokens.accentSuccess,
         ),
       );
     }
@@ -239,6 +256,7 @@ class _DjConsoleModelBuilderModalState
 
   @override
   Widget build(BuildContext context) {
+    final tokens = StudioThemeScope.tokensOf(context);
     return Dialog(
       backgroundColor: Colors.transparent,
       insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
@@ -246,9 +264,9 @@ class _DjConsoleModelBuilderModalState
         width: 860,
         height: 640,
         decoration: BoxDecoration(
-          color: const Color(0xFF0F121A),
+          color: tokens.panelBackground,
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: const Color(0xFF283044), width: 1.5),
+          border: Border.all(color: tokens.borderHairline, width: 1.5),
           boxShadow: [
             BoxShadow(
               color: Colors.black.withValues(alpha: 0.8),
@@ -262,16 +280,21 @@ class _DjConsoleModelBuilderModalState
             // Header
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-              decoration: const BoxDecoration(
-                color: Color(0xFF141924),
+              decoration: BoxDecoration(
+                color: tokens.panelHeaderBackground,
                 borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-                border: Border(bottom: BorderSide(color: Color(0xFF222B3D))),
+                border: Border(bottom: BorderSide(color: tokens.borderSubtle)),
               ),
               child: Row(
                 children: [
-                  const Icon(Icons.build_circle, color: Color(0xFF00E5FF), size: 22),
+                  StudioIcon(
+                    StudioIconId.uiCustomizations,
+                    color: tokens.accentPrimary,
+                    size: 22,
+                    tintCustomAsset: true,
+                  ),
                   const SizedBox(width: 10),
-                  const Expanded(
+                  Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -285,13 +308,21 @@ class _DjConsoleModelBuilderModalState
                         ),
                         Text(
                           'Emula cualquier controlador de hardware físico y programa sus botones con el teclado',
-                          style: TextStyle(color: Color(0xFF8E9BAE), fontSize: 11),
+                          style: TextStyle(
+                            color: tokens.textSecondary,
+                            fontSize: 11,
+                          ),
                         ),
                       ],
                     ),
                   ),
                   IconButton(
-                    icon: const Icon(Icons.close, color: Colors.white70, size: 20),
+                    icon: StudioIcon(
+                      StudioIconId.uiCloseConfirm,
+                      color: tokens.textSecondary,
+                      size: 20,
+                      tintCustomAsset: true,
+                    ),
                     onPressed: () => Navigator.of(context).pop(),
                   ),
                 ],
@@ -308,11 +339,17 @@ class _DjConsoleModelBuilderModalState
                     child: TextField(
                       controller: _nameController,
                       style: const TextStyle(color: Colors.white, fontSize: 13),
-                      decoration: const InputDecoration(
+                      decoration: InputDecoration(
                         labelText: 'Nombre del Modelo / Consola',
-                        labelStyle: TextStyle(color: Color(0xFF8E9BAE), fontSize: 12),
+                        labelStyle: TextStyle(
+                          color: tokens.textSecondary,
+                          fontSize: 12,
+                        ),
                         border: OutlineInputBorder(),
-                        contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                        contentPadding: EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 8,
+                        ),
                       ),
                     ),
                   ),
@@ -322,11 +359,17 @@ class _DjConsoleModelBuilderModalState
                     child: TextField(
                       controller: _manufacturerController,
                       style: const TextStyle(color: Colors.white, fontSize: 13),
-                      decoration: const InputDecoration(
+                      decoration: InputDecoration(
                         labelText: 'Fabricante',
-                        labelStyle: TextStyle(color: Color(0xFF8E9BAE), fontSize: 12),
+                        labelStyle: TextStyle(
+                          color: tokens.textSecondary,
+                          fontSize: 12,
+                        ),
                         border: OutlineInputBorder(),
-                        contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                        contentPadding: EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 8,
+                        ),
                       ),
                     ),
                   ),
@@ -334,12 +377,21 @@ class _DjConsoleModelBuilderModalState
                   // Color del Chasis
                   DropdownButton<int>(
                     value: _chassisColor,
-                    dropdownColor: const Color(0xFF181F2C),
+                    dropdownColor: tokens.elevatedSurface,
                     style: const TextStyle(color: Colors.white, fontSize: 12),
                     items: const [
-                      DropdownMenuItem(value: 0xFF141722, child: Text('Negro Mate Industrial')),
-                      DropdownMenuItem(value: 0xFF2A2D38, child: Text('Aluminio Cepillado')),
-                      DropdownMenuItem(value: 0xFF1E1428, child: Text('Club Edición Púrpura')),
+                      DropdownMenuItem(
+                        value: 0xFF141722,
+                        child: Text('Negro Mate Industrial'),
+                      ),
+                      DropdownMenuItem(
+                        value: 0xFF2A2D38,
+                        child: Text('Aluminio Cepillado'),
+                      ),
+                      DropdownMenuItem(
+                        value: 0xFF1E1428,
+                        child: Text('Club Edición Púrpura'),
+                      ),
                     ],
                     onChanged: (val) {
                       if (val != null) setState(() => _chassisColor = val);
@@ -352,43 +404,112 @@ class _DjConsoleModelBuilderModalState
             // Toolbar para agregar controles
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-              color: const Color(0xFF141926),
+              color: tokens.inputSurface,
               child: SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
                 child: Row(
                   children: [
-                    const Text(
+                    Text(
                       'Agregar Controles:',
-                      style: TextStyle(color: Color(0xFF8E9BAE), fontSize: 11, fontWeight: FontWeight.bold),
+                      style: TextStyle(
+                        color: tokens.textSecondary,
+                        fontSize: 11,
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
                     const SizedBox(width: 8),
                     Wrap(
                       spacing: 6,
                       children: [
                         ActionChip(
-                          avatar: const Icon(Icons.circle, size: 14, color: Color(0xFF00E5FF)),
-                          label: const Text('Pad Cue A', style: TextStyle(fontSize: 10)),
-                          onPressed: () => _addControl(DjControlType.pad, 'deckA', DjAction.deckAHotCue1, 'HOT CUE 1'),
+                          avatar: StudioIcon(
+                            StudioIconId.moduleDjConsole,
+                            size: 14,
+                            color: tokens.accentPrimary,
+                            tintCustomAsset: true,
+                          ),
+                          label: const Text(
+                            'Pad Cue A',
+                            style: TextStyle(fontSize: 10),
+                          ),
+                          onPressed: () => _addControl(
+                            DjControlType.pad,
+                            'deckA',
+                            DjAction.deckAHotCue1,
+                            'HOT CUE 1',
+                          ),
                         ),
                         ActionChip(
-                          avatar: const Icon(Icons.tune, size: 14, color: Color(0xFF00E5FF)),
-                          label: const Text('Fader Pitch A', style: TextStyle(fontSize: 10)),
-                          onPressed: () => _addControl(DjControlType.fader, 'deckA', DjAction.deckAPitchUp, 'TEMPO A'),
+                          avatar: StudioIcon(
+                            StudioIconId.moduleTuner,
+                            size: 14,
+                            color: tokens.accentPrimary,
+                            tintCustomAsset: true,
+                          ),
+                          label: const Text(
+                            'Fader Pitch A',
+                            style: TextStyle(fontSize: 10),
+                          ),
+                          onPressed: () => _addControl(
+                            DjControlType.fader,
+                            'deckA',
+                            DjAction.deckAPitchUp,
+                            'TEMPO A',
+                          ),
                         ),
                         ActionChip(
-                          avatar: const Icon(Icons.graphic_eq, size: 14, color: Color(0xFF00E5FF)),
-                          label: const Text('EQ Mid A', style: TextStyle(fontSize: 10)),
-                          onPressed: () => _addControl(DjControlType.knob, 'deckA', DjAction.deckAKillMid, 'MID A'),
+                          avatar: StudioIcon(
+                            StudioIconId.moduleSpectrogram,
+                            size: 14,
+                            color: tokens.accentPrimary,
+                            tintCustomAsset: true,
+                          ),
+                          label: const Text(
+                            'EQ Mid A',
+                            style: TextStyle(fontSize: 10),
+                          ),
+                          onPressed: () => _addControl(
+                            DjControlType.knob,
+                            'deckA',
+                            DjAction.deckAKillMid,
+                            'MID A',
+                          ),
                         ),
                         ActionChip(
-                          avatar: const Icon(Icons.circle, size: 14, color: Color(0xFFFFAB00)),
-                          label: const Text('Pad Cue B', style: TextStyle(fontSize: 10)),
-                          onPressed: () => _addControl(DjControlType.pad, 'deckB', DjAction.deckBHotCue1, 'HOT CUE 1'),
+                          avatar: StudioIcon(
+                            StudioIconId.moduleDjConsole,
+                            size: 14,
+                            color: tokens.accentWarning,
+                            tintCustomAsset: true,
+                          ),
+                          label: const Text(
+                            'Pad Cue B',
+                            style: TextStyle(fontSize: 10),
+                          ),
+                          onPressed: () => _addControl(
+                            DjControlType.pad,
+                            'deckB',
+                            DjAction.deckBHotCue1,
+                            'HOT CUE 1',
+                          ),
                         ),
                         ActionChip(
-                          avatar: const Icon(Icons.tune, size: 14, color: Color(0xFFFFAB00)),
-                          label: const Text('Fader Pitch B', style: TextStyle(fontSize: 10)),
-                          onPressed: () => _addControl(DjControlType.fader, 'deckB', DjAction.deckBPitchUp, 'TEMPO B'),
+                          avatar: StudioIcon(
+                            StudioIconId.moduleTuner,
+                            size: 14,
+                            color: tokens.accentWarning,
+                            tintCustomAsset: true,
+                          ),
+                          label: const Text(
+                            'Fader Pitch B',
+                            style: TextStyle(fontSize: 10),
+                          ),
+                          onPressed: () => _addControl(
+                            DjControlType.fader,
+                            'deckB',
+                            DjAction.deckBPitchUp,
+                            'TEMPO B',
+                          ),
                         ),
                       ],
                     ),
@@ -400,26 +521,35 @@ class _DjConsoleModelBuilderModalState
             // Lista de Controles en la Consola
             Expanded(
               child: ListView.separated(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 8,
+                ),
                 itemCount: _zones.length,
                 separatorBuilder: (context, index) => const SizedBox(height: 6),
                 itemBuilder: (context, index) {
                   final zone = _zones[index];
                   return Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 8,
+                    ),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF161C2A),
+                      color: tokens.elevatedSurface,
                       borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: const Color(0xFF263248)),
+                      border: Border.all(color: tokens.borderHairline),
                     ),
                     child: Row(
                       children: [
-                        Icon(
+                        StudioIcon(
                           zone.controlType == DjControlType.jogWheel
-                              ? Icons.album
-                              : (zone.controlType == DjControlType.fader ? Icons.linear_scale : Icons.radio_button_checked),
+                              ? StudioIconId.moduleDjConsole
+                              : (zone.controlType == DjControlType.fader
+                                    ? StudioIconId.moduleTuner
+                                    : StudioIconId.transportRecord),
                           color: Color(zone.ledColor),
                           size: 18,
+                          tintCustomAsset: true,
                         ),
                         const SizedBox(width: 10),
                         Expanded(
@@ -428,17 +558,29 @@ class _DjConsoleModelBuilderModalState
                             children: [
                               Text(
                                 '${zone.label} (${zone.controlType.name.toUpperCase()})',
-                                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12),
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 12,
+                                ),
                               ),
                               Text(
                                 'Acción: ${zone.action.displayName} | Deck: ${zone.deckId ?? "Master"}',
-                                style: const TextStyle(color: Color(0xFF8E9BAE), fontSize: 10),
+                                style: TextStyle(
+                                  color: tokens.textSecondary,
+                                  fontSize: 10,
+                                ),
                               ),
                             ],
                           ),
                         ),
                         IconButton(
-                          icon: const Icon(Icons.delete_outline, color: Color(0xFFFF5252), size: 18),
+                          icon: StudioIcon(
+                            StudioIconId.uiCloseConfirm,
+                            color: tokens.accentDanger,
+                            size: 18,
+                            tintCustomAsset: true,
+                          ),
                           onPressed: () {
                             setState(() {
                               _zones.removeAt(index);
@@ -455,10 +597,12 @@ class _DjConsoleModelBuilderModalState
             // Footer
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-              decoration: const BoxDecoration(
-                color: Color(0xFF141924),
-                borderRadius: BorderRadius.vertical(bottom: Radius.circular(16)),
-                border: Border(top: BorderSide(color: Color(0xFF222B3D))),
+              decoration: BoxDecoration(
+                color: tokens.panelHeaderBackground,
+                borderRadius: BorderRadius.vertical(
+                  bottom: Radius.circular(16),
+                ),
+                border: Border(top: BorderSide(color: tokens.borderSubtle)),
               ),
               child: SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
@@ -467,24 +611,40 @@ class _DjConsoleModelBuilderModalState
                   children: [
                     Text(
                       '${_zones.length} controles configurados',
-                      style: const TextStyle(color: Color(0xFF8E9BAE), fontSize: 11),
+                      style: TextStyle(
+                        color: tokens.textSecondary,
+                        fontSize: 11,
+                      ),
                     ),
                     const SizedBox(width: 24),
                     Row(
                       children: [
                         OutlinedButton(
                           onPressed: () => Navigator.of(context).pop(),
-                          child: const Text('Cancelar', style: TextStyle(color: Colors.white70)),
+                          child: const Text(
+                            'Cancelar',
+                            style: TextStyle(color: Colors.white70),
+                          ),
                         ),
                         const SizedBox(width: 10),
                         ElevatedButton.icon(
                           key: const Key('save_and_emulate_btn'),
-                          icon: const Icon(Icons.play_arrow, size: 16),
-                          label: const Text('Guardar y Emular Consola', style: TextStyle(fontWeight: FontWeight.bold)),
+                          icon: const StudioIcon(
+                            StudioIconId.transportPlay,
+                            size: 16,
+                            tintCustomAsset: true,
+                          ),
+                          label: const Text(
+                            'Guardar y Emular Consola',
+                            style: TextStyle(fontWeight: FontWeight.bold),
+                          ),
                           style: ElevatedButton.styleFrom(
-                            backgroundColor: const Color(0xFF00E5FF),
+                            backgroundColor: tokens.accentPrimary,
                             foregroundColor: Colors.black,
-                            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 16,
+                              vertical: 10,
+                            ),
                           ),
                           onPressed: _saveAndEmulate,
                         ),

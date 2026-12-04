@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import '../../../core/theme/tunner_theme.dart';
+import '../../../core/design_system/studio_design_system.dart';
 import '../../practice_recorder/domain/multitrack_session_entity.dart';
 import '../../practice_recorder/domain/practice_recording_entity.dart';
 import 'package:tunner/core/music_domain/score_tree.dart';
@@ -383,8 +383,9 @@ class _SongDecomposerModalState extends State<SongDecomposerModal> {
                   color: palette.primaryAccent.withValues(alpha: 0.15),
                   shape: BoxShape.circle,
                 ),
-                child: Icon(
-                  Icons.auto_awesome,
+                child: StudioIcon(
+                  StudioIconId.uiAutomations,
+                  tintCustomAsset: true,
                   color: palette.primaryAccent,
                   size: 22,
                 ),
@@ -413,7 +414,11 @@ class _SongDecomposerModalState extends State<SongDecomposerModal> {
                 ),
               ),
               IconButton(
-                icon: Icon(Icons.close, color: palette.textMutedColor),
+                icon: StudioIcon(
+                  StudioIconId.uiCloseConfirm,
+                  color: palette.textMutedColor,
+                  tintCustomAsset: true,
+                ),
                 onPressed: () => Navigator.pop(context),
               ),
             ],
@@ -575,7 +580,10 @@ class _SongDecomposerModalState extends State<SongDecomposerModal> {
                   ),
                   elevation: 0,
                 ),
-                icon: const Icon(Icons.splitscreen_rounded),
+                icon: const StudioIcon(
+                  StudioIconId.uiWorkspaceLayout,
+                  tintCustomAsset: true,
+                ),
                 label: Text(
                   "Descomponer y Cargar al Estudio (${parsedPreview.length} compases)",
                   style: const TextStyle(
@@ -617,8 +625,9 @@ class _SongDecomposerModalState extends State<SongDecomposerModal> {
             children: [
               Row(
                 children: [
-                  Icon(
-                    Icons.graphic_eq,
+                  StudioIcon(
+                    StudioIconId.moduleSpectrogram,
+                    tintCustomAsset: true,
                     size: 16,
                     color: palette.primaryAccent,
                   ),
@@ -643,7 +652,11 @@ class _SongDecomposerModalState extends State<SongDecomposerModal> {
                   ElevatedButton.icon(
                     key: const Key('decomposer_pick_audio_file_btn'),
                     onPressed: _importAudioOrScoreFile,
-                    icon: const Icon(Icons.audio_file_outlined, size: 14),
+                    icon: const StudioIcon(
+                      StudioIconId.fileWavAudio,
+                      size: 14,
+                      tintCustomAsset: true,
+                    ),
                     label: const Text(
                       "Cargar Audio WAV / MIDI / XML...",
                       style: TextStyle(
@@ -674,8 +687,9 @@ class _SongDecomposerModalState extends State<SongDecomposerModal> {
                         customBpm: active.score.baseBpm,
                       );
                     },
-                    icon: Icon(
-                      Icons.library_music_outlined,
+                    icon: StudioIcon(
+                      StudioIconId.fileFolder,
+                      tintCustomAsset: true,
                       size: 14,
                       color: palette.primaryAccent,
                     ),
@@ -696,8 +710,9 @@ class _SongDecomposerModalState extends State<SongDecomposerModal> {
                   for (final entry
                       in recordings.take(3).toList().asMap().entries)
                     ActionChip(
-                      avatar: Icon(
-                        Icons.mic,
+                      avatar: StudioIcon(
+                        StudioIconId.audioMicOn,
+                        tintCustomAsset: true,
                         size: 13,
                         color: palette.secondaryAccent,
                       ),
@@ -734,8 +749,9 @@ class _SongDecomposerModalState extends State<SongDecomposerModal> {
                         in widget.viewModel.multiTrackSession.takes.reversed
                             .take(3))
                       ActionChip(
-                        avatar: Icon(
-                          Icons.mic,
+                        avatar: StudioIcon(
+                          StudioIconId.audioMicOn,
+                          tintCustomAsset: true,
                           size: 13,
                           color: palette.secondaryAccent,
                         ),
@@ -884,8 +900,9 @@ class _SongDecomposerModalState extends State<SongDecomposerModal> {
                         value: _timeSignature,
                         isDense: true,
                         dropdownColor: palette.cardBackground,
-                        icon: Icon(
-                          Icons.arrow_drop_down,
+                        icon: StudioIcon(
+                          StudioIconId.uiAddRemove,
+                          tintCustomAsset: true,
                           color: palette.primaryAccent,
                         ),
                         items: const [
@@ -1032,8 +1049,9 @@ class _SongDecomposerModalState extends State<SongDecomposerModal> {
             if (_includeLead)
               ActionChip(
                 key: const Key('decomposer_audition_lead_btn'),
-                avatar: Icon(
-                  Icons.volume_up,
+                avatar: StudioIcon(
+                  StudioIconId.audioVolumeOn,
+                  tintCustomAsset: true,
                   size: 13,
                   color: palette.primaryAccent,
                 ),
@@ -1050,8 +1068,9 @@ class _SongDecomposerModalState extends State<SongDecomposerModal> {
             if (_includePiano)
               ActionChip(
                 key: const Key('decomposer_audition_harmony_btn'),
-                avatar: Icon(
-                  Icons.volume_up,
+                avatar: StudioIcon(
+                  StudioIconId.audioVolumeOn,
+                  tintCustomAsset: true,
                   size: 13,
                   color: palette.primaryAccent,
                 ),
@@ -1068,8 +1087,9 @@ class _SongDecomposerModalState extends State<SongDecomposerModal> {
             if (_includeBass)
               ActionChip(
                 key: const Key('decomposer_audition_bass_btn'),
-                avatar: Icon(
-                  Icons.volume_up,
+                avatar: StudioIcon(
+                  StudioIconId.audioVolumeOn,
+                  tintCustomAsset: true,
                   size: 13,
                   color: palette.primaryAccent,
                 ),
@@ -1086,8 +1106,9 @@ class _SongDecomposerModalState extends State<SongDecomposerModal> {
             if (_includeRhythm)
               ActionChip(
                 key: const Key('decomposer_audition_rhythm_btn'),
-                avatar: Icon(
-                  Icons.volume_up,
+                avatar: StudioIcon(
+                  StudioIconId.audioVolumeOn,
+                  tintCustomAsset: true,
                   size: 13,
                   color: palette.primaryAccent,
                 ),
@@ -1173,8 +1194,9 @@ class _SongDecomposerModalState extends State<SongDecomposerModal> {
                         color: palette.primaryAccent.withValues(alpha: 0.15),
                         borderRadius: BorderRadius.circular(10),
                       ),
-                      child: Icon(
-                        Icons.music_note,
+                      child: StudioIcon(
+                        StudioIconId.fileMusicXmlMidi,
+                        tintCustomAsset: true,
                         color: palette.primaryAccent,
                         size: 20,
                       ),
@@ -1357,7 +1379,11 @@ class _SongDecomposerModalState extends State<SongDecomposerModal> {
                 ),
               ElevatedButton.icon(
                 onPressed: _appendBar,
-                icon: const Icon(Icons.line_weight, size: 14),
+                icon: const StudioIcon(
+                  StudioIconId.moduleScoreEditor,
+                  size: 14,
+                  tintCustomAsset: true,
+                ),
                 label: const Text("| Compás", style: TextStyle(fontSize: 11)),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: palette.cardBackground,
@@ -1373,8 +1399,9 @@ class _SongDecomposerModalState extends State<SongDecomposerModal> {
                 ),
               ),
               IconButton(
-                icon: Icon(
-                  Icons.backspace_outlined,
+                icon: StudioIcon(
+                  StudioIconId.uiCloseConfirm,
+                  tintCustomAsset: true,
                   size: 16,
                   color: palette.textMutedColor,
                 ),
@@ -1533,8 +1560,9 @@ class _SongDecomposerModalState extends State<SongDecomposerModal> {
                         color: palette.primaryAccent.withValues(alpha: 0.15),
                         borderRadius: BorderRadius.circular(10),
                       ),
-                      child: Icon(
-                        Icons.queue_music_rounded,
+                      child: StudioIcon(
+                        StudioIconId.moduleScoreSheet,
+                        tintCustomAsset: true,
                         color: palette.primaryAccent,
                         size: 24,
                       ),
@@ -1797,8 +1825,11 @@ class _SongDecomposerModalState extends State<SongDecomposerModal> {
                       borderRadius: BorderRadius.circular(12),
                     ),
                   ),
-                  icon: Icon(
-                    isPlaying ? Icons.stop_rounded : Icons.play_arrow_rounded,
+                  icon: StudioIcon(
+                    isPlaying
+                        ? StudioIconId.transportStop
+                        : StudioIconId.transportPlay,
+                    tintCustomAsset: true,
                   ),
                   label: Text(
                     isPlaying

@@ -1,6 +1,6 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
-import '../../design_system/studio_theme_provider.dart';
+import '../../design_system/studio_design_system.dart';
 import '../domain/studio_dock_layout_entity.dart';
 import '../domain/studio_dock_zone.dart';
 import 'studio_dockable_panel_entity.dart';
@@ -50,7 +50,10 @@ class _StudioWorkspaceDockingContainerState
     }
   }
 
-  void _handlePanelDropped(StudioDockablePanelEntity panel, StudioDockZone targetZone) {
+  void _handlePanelDropped(
+    StudioDockablePanelEntity panel,
+    StudioDockZone targetZone,
+  ) {
     setState(() {
       _isDraggingPanel = false;
       _layout = _layout.movePanel(panel.id, targetZone);
@@ -58,7 +61,10 @@ class _StudioWorkspaceDockingContainerState
       if (targetZone == StudioDockZone.floating) {
         if (!_floatingOffsets.containsKey(panel.id)) {
           final index = _floatingOffsets.length;
-          _floatingOffsets[panel.id] = Offset(24.0 + index * 20.0, 44.0 + index * 20.0);
+          _floatingOffsets[panel.id] = Offset(
+            24.0 + index * 20.0,
+            44.0 + index * 20.0,
+          );
         }
         _floatingSizes.putIfAbsent(panel.id, () => const Size(440.0, 320.0));
       }
@@ -69,12 +75,21 @@ class _StudioWorkspaceDockingContainerState
   void _applyPreset(StudioDockLayoutEntity preset) {
     // Asegurar que todos los paneles existentes en widget.panels se preserven
     var updated = preset;
-    final allPresetIds = preset.zonePanelIds.values.expand((list) => list).toSet();
-    final missingIds = widget.panels.map((p) => p.id).where((id) => !allPresetIds.contains(id)).toList();
+    final allPresetIds = preset.zonePanelIds.values
+        .expand((list) => list)
+        .toSet();
+    final missingIds = widget.panels
+        .map((p) => p.id)
+        .where((id) => !allPresetIds.contains(id))
+        .toList();
     if (missingIds.isNotEmpty) {
-      final currentCenter = List<String>.from(updated.zonePanelIds[StudioDockZone.center] ?? []);
+      final currentCenter = List<String>.from(
+        updated.zonePanelIds[StudioDockZone.center] ?? [],
+      );
       currentCenter.addAll(missingIds);
-      final newMap = Map<StudioDockZone, List<String>>.from(updated.zonePanelIds);
+      final newMap = Map<StudioDockZone, List<String>>.from(
+        updated.zonePanelIds,
+      );
       newMap[StudioDockZone.center] = currentCenter;
       updated = StudioDockLayoutEntity(
         zonePanelIds: newMap,
@@ -106,7 +121,12 @@ class _StudioWorkspaceDockingContainerState
         scrollDirection: Axis.horizontal,
         child: Row(
           children: [
-            Icon(Icons.dashboard_customize, size: 14, color: tokens.accentPrimary),
+            StudioIcon(
+              StudioIconId.uiWorkspaceLayout,
+              size: 14,
+              color: tokens.accentPrimary,
+              tintCustomAsset: true,
+            ),
             const SizedBox(width: 6),
             Text(
               'DISPOSICIÓN DAW:',
@@ -118,22 +138,53 @@ class _StudioWorkspaceDockingContainerState
               ),
             ),
             const SizedBox(width: 8),
-            _buildPresetChip(context, 'Club Clásico', Icons.dashboard, () => _applyPreset(StudioDockLayoutEntity.presetClubClassic())),
+            _buildPresetChip(
+              context,
+              'Club Clásico',
+              StudioIconId.uiWorkspaceLayout,
+              () => _applyPreset(StudioDockLayoutEntity.presetClubClassic()),
+            ),
             const SizedBox(width: 6),
-            _buildPresetChip(context, 'Consola Fiel', Icons.album, () => _applyPreset(StudioDockLayoutEntity.presetHardwareFocus())),
+            _buildPresetChip(
+              context,
+              'Consola Fiel',
+              StudioIconId.moduleDjConsole,
+              () => _applyPreset(StudioDockLayoutEntity.presetHardwareFocus()),
+            ),
             const SizedBox(width: 6),
-            _buildPresetChip(context, 'Estudio Stems', Icons.grid_view, () => _applyPreset(StudioDockLayoutEntity.presetStemsStudio())),
+            _buildPresetChip(
+              context,
+              'Estudio Stems',
+              StudioIconId.moduleRack,
+              () => _applyPreset(StudioDockLayoutEntity.presetStemsStudio()),
+            ),
             const SizedBox(width: 6),
-            _buildPresetChip(context, '3 Columnas', Icons.view_column, () => _applyPreset(StudioDockLayoutEntity.presetThreeColumns())),
+            _buildPresetChip(
+              context,
+              '3 Columnas',
+              StudioIconId.moduleRack,
+              () => _applyPreset(StudioDockLayoutEntity.presetThreeColumns()),
+            ),
             const SizedBox(width: 8),
             TextButton.icon(
-              icon: Icon(Icons.refresh, size: 12, color: tokens.textSecondary),
-              label: Text('Restablecer', style: TextStyle(fontSize: 10, color: tokens.textSecondary)),
+              icon: StudioIcon(
+                StudioIconId.uiPower,
+                size: 12,
+                color: tokens.textSecondary,
+                tintCustomAsset: true,
+              ),
+              label: Text(
+                'Restablecer',
+                style: TextStyle(fontSize: 10, color: tokens.textSecondary),
+              ),
               style: TextButton.styleFrom(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                 minimumSize: Size.zero,
               ),
-              onPressed: () => _applyPreset(widget.initialLayout ?? StudioDockLayoutEntity.presetClubClassic()),
+              onPressed: () => _applyPreset(
+                widget.initialLayout ??
+                    StudioDockLayoutEntity.presetClubClassic(),
+              ),
             ),
           ],
         ),
@@ -141,11 +192,19 @@ class _StudioWorkspaceDockingContainerState
     );
   }
 
-  Widget _buildPresetChip(BuildContext context, String label, IconData icon, VoidCallback onTap) {
+  Widget _buildPresetChip(
+    BuildContext context,
+    String label,
+    StudioIconId icon,
+    VoidCallback onTap,
+  ) {
     final tokens = StudioThemeScope.of(context);
     return OutlinedButton.icon(
-      icon: Icon(icon, size: 12),
-      label: Text(label, style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w600)),
+      icon: StudioIcon(icon, tintCustomAsset: true, size: 12),
+      label: Text(
+        label,
+        style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w600),
+      ),
       style: OutlinedButton.styleFrom(
         foregroundColor: tokens.textPrimary,
         backgroundColor: tokens.elevatedSurface,
@@ -180,8 +239,14 @@ class _StudioWorkspaceDockingContainerState
         final totalWidth = constraints.maxWidth;
         final totalHeight = constraints.maxHeight;
         final headerHeight = math.min(34.0, totalHeight);
-        final minAvailableHeight = math.min(100.0, math.max(0.0, totalHeight - 34.0));
-        final availableHeight = (totalHeight - headerHeight).clamp(minAvailableHeight, double.infinity);
+        final minAvailableHeight = math.min(
+          100.0,
+          math.max(0.0, totalHeight - 34.0),
+        );
+        final availableHeight = (totalHeight - headerHeight).clamp(
+          minAvailableHeight,
+          double.infinity,
+        );
 
         final leftPanels = _getPanelsForZone(StudioDockZone.left);
         final rightPanels = _getPanelsForZone(StudioDockZone.right);
@@ -194,23 +259,46 @@ class _StudioWorkspaceDockingContainerState
         final hasBottom = bottomPanels.isNotEmpty || _isDraggingPanel;
 
         // 1. Área Horizontal Superior (Izquierda + Centro + Derecha)
-        final bottomHeight = hasBottom ? availableHeight * _layout.bottomSplitRatio : 0.0;
-        final minTopHeight = math.min(100.0, math.max(0.0, availableHeight - bottomHeight));
-        final topHeight = (availableHeight - bottomHeight).clamp(minTopHeight, double.infinity);
+        final bottomHeight = hasBottom
+            ? availableHeight * _layout.bottomSplitRatio
+            : 0.0;
+        final minTopHeight = math.min(
+          100.0,
+          math.max(0.0, availableHeight - bottomHeight),
+        );
+        final topHeight = (availableHeight - bottomHeight).clamp(
+          minTopHeight,
+          double.infinity,
+        );
 
-        final splitterWidth = (showLeftZone ? 6.0 : 0.0) + (showRightZone ? 6.0 : 0.0);
-        final contentWidth = (totalWidth - splitterWidth).clamp(0.0, double.infinity);
-        double leftWidth = showLeftZone ? contentWidth * _layout.leftSplitRatio : 0.0;
-        double rightWidth = showRightZone ? contentWidth * _layout.rightSplitRatio : 0.0;
+        final splitterWidth =
+            (showLeftZone ? 6.0 : 0.0) + (showRightZone ? 6.0 : 0.0);
+        final contentWidth = (totalWidth - splitterWidth).clamp(
+          0.0,
+          double.infinity,
+        );
+        double leftWidth = showLeftZone
+            ? contentWidth * _layout.leftSplitRatio
+            : 0.0;
+        double rightWidth = showRightZone
+            ? contentWidth * _layout.rightSplitRatio
+            : 0.0;
         final maxSideWidth = contentWidth * 0.85;
-        if (leftWidth + rightWidth > maxSideWidth && (leftWidth + rightWidth) > 0) {
+        if (leftWidth + rightWidth > maxSideWidth &&
+            (leftWidth + rightWidth) > 0) {
           final scale = maxSideWidth / (leftWidth + rightWidth);
           leftWidth *= scale;
           rightWidth *= scale;
         }
 
-        final minBottomBoxHeight = math.min(100.0, math.max(0.0, bottomHeight - 6.0));
-        final bottomBoxHeight = (bottomHeight - 6.0).clamp(minBottomBoxHeight, double.infinity);
+        final minBottomBoxHeight = math.min(
+          100.0,
+          math.max(0.0, bottomHeight - 6.0),
+        );
+        final bottomBoxHeight = (bottomHeight - 6.0).clamp(
+          minBottomBoxHeight,
+          double.infinity,
+        );
 
         return Stack(
           children: [
@@ -230,15 +318,20 @@ class _StudioWorkspaceDockingContainerState
                           width: leftWidth,
                           child: StudioDockDropZoneTarget(
                             zone: StudioDockZone.left,
-                            onPanelDropped: (p) => _handlePanelDropped(p, StudioDockZone.left),
-                            child: _buildZoneContent(leftPanels, StudioDockZone.left),
+                            onPanelDropped: (p) =>
+                                _handlePanelDropped(p, StudioDockZone.left),
+                            child: _buildZoneContent(
+                              leftPanels,
+                              StudioDockZone.left,
+                            ),
                           ),
                         ),
                         StudioSplitterDivider(
                           direction: Axis.horizontal,
                           onDragDelta: (delta) {
                             setState(() {
-                              final newRatio = _layout.leftSplitRatio + (delta / totalWidth);
+                              final newRatio =
+                                  _layout.leftSplitRatio + (delta / totalWidth);
                               _layout = _layout.updateRatio(left: newRatio);
                             });
                             widget.onLayoutChanged?.call(_layout);
@@ -250,8 +343,12 @@ class _StudioWorkspaceDockingContainerState
                       Expanded(
                         child: StudioDockDropZoneTarget(
                           zone: StudioDockZone.center,
-                          onPanelDropped: (p) => _handlePanelDropped(p, StudioDockZone.center),
-                          child: _buildZoneContent(centerPanels, StudioDockZone.center),
+                          onPanelDropped: (p) =>
+                              _handlePanelDropped(p, StudioDockZone.center),
+                          child: _buildZoneContent(
+                            centerPanels,
+                            StudioDockZone.center,
+                          ),
                         ),
                       ),
 
@@ -261,7 +358,9 @@ class _StudioWorkspaceDockingContainerState
                           direction: Axis.horizontal,
                           onDragDelta: (delta) {
                             setState(() {
-                              final newRatio = _layout.rightSplitRatio - (delta / totalWidth);
+                              final newRatio =
+                                  _layout.rightSplitRatio -
+                                  (delta / totalWidth);
                               _layout = _layout.updateRatio(right: newRatio);
                             });
                             widget.onLayoutChanged?.call(_layout);
@@ -271,8 +370,12 @@ class _StudioWorkspaceDockingContainerState
                           width: rightWidth,
                           child: StudioDockDropZoneTarget(
                             zone: StudioDockZone.right,
-                            onPanelDropped: (p) => _handlePanelDropped(p, StudioDockZone.right),
-                            child: _buildZoneContent(rightPanels, StudioDockZone.right),
+                            onPanelDropped: (p) =>
+                                _handlePanelDropped(p, StudioDockZone.right),
+                            child: _buildZoneContent(
+                              rightPanels,
+                              StudioDockZone.right,
+                            ),
                           ),
                         ),
                       ],
@@ -287,7 +390,8 @@ class _StudioWorkspaceDockingContainerState
                       direction: Axis.vertical,
                       onDragDelta: (delta) {
                         setState(() {
-                          final newRatio = _layout.bottomSplitRatio - (delta / totalHeight);
+                          final newRatio =
+                              _layout.bottomSplitRatio - (delta / totalHeight);
                           _layout = _layout.updateRatio(bottom: newRatio);
                         });
                         widget.onLayoutChanged?.call(_layout);
@@ -297,8 +401,12 @@ class _StudioWorkspaceDockingContainerState
                     height: bottomBoxHeight,
                     child: StudioDockDropZoneTarget(
                       zone: StudioDockZone.bottom,
-                      onPanelDropped: (p) => _handlePanelDropped(p, StudioDockZone.bottom),
-                      child: _buildZoneContent(bottomPanels, StudioDockZone.bottom),
+                      onPanelDropped: (p) =>
+                          _handlePanelDropped(p, StudioDockZone.bottom),
+                      child: _buildZoneContent(
+                        bottomPanels,
+                        StudioDockZone.bottom,
+                      ),
                     ),
                   ),
                 ],
@@ -310,11 +418,22 @@ class _StudioWorkspaceDockingContainerState
               ...floatingPanels.asMap().entries.map((entry) {
                 final idx = entry.key;
                 final panel = entry.value;
-                final rawOffset = _floatingOffsets[panel.id] ??
-                    Offset(16.0 + idx * 18.0, math.min(headerHeight + 8.0, math.max(0.0, totalHeight - 40.0)));
-                final desiredSize = _floatingSizes[panel.id] ?? const Size(420.0, 300.0);
+                final rawOffset =
+                    _floatingOffsets[panel.id] ??
+                    Offset(
+                      16.0 + idx * 18.0,
+                      math.min(
+                        headerHeight + 8.0,
+                        math.max(0.0, totalHeight - 40.0),
+                      ),
+                    );
+                final desiredSize =
+                    _floatingSizes[panel.id] ?? const Size(420.0, 300.0);
                 final minW = math.min(240.0, math.max(40.0, totalWidth * 0.4));
-                final minH = math.min(160.0, math.max(40.0, totalHeight * 0.35));
+                final minH = math.min(
+                  160.0,
+                  math.max(40.0, totalHeight * 0.35),
+                );
                 final maxW = math.max(minW, totalWidth * 0.95);
                 final maxH = math.max(minH, totalHeight * 0.92);
                 final floatWidth = desiredSize.width.clamp(minW, maxW);
@@ -350,12 +469,19 @@ class _StudioWorkspaceDockingContainerState
                           Positioned.fill(
                             child: StudioDockableWindowCard(
                               panel: panel,
-                              onMoveToZone: (newZone) => _handlePanelDropped(panel, newZone),
-                              onToggleMaximize: () => setState(() => _maximizedPanelId = panel.id),
-                              onDragStarted: () => setState(() => _isDraggingPanel = true),
-                              onDragCompleted: () => setState(() => _isDraggingPanel = false),
-                              onHeaderPanUpdate: (details) => moveByDelta(details.delta),
-                              child: panel.builder?.call(context) ?? const SizedBox.shrink(),
+                              onMoveToZone: (newZone) =>
+                                  _handlePanelDropped(panel, newZone),
+                              onToggleMaximize: () =>
+                                  setState(() => _maximizedPanelId = panel.id),
+                              onDragStarted: () =>
+                                  setState(() => _isDraggingPanel = true),
+                              onDragCompleted: () =>
+                                  setState(() => _isDraggingPanel = false),
+                              onHeaderPanUpdate: (details) =>
+                                  moveByDelta(details.delta),
+                              child:
+                                  panel.builder?.call(context) ??
+                                  const SizedBox.shrink(),
                             ),
                           ),
                           // Tirador de redimensionamiento libre 2D en esquina inferior derecha
@@ -365,17 +491,27 @@ class _StudioWorkspaceDockingContainerState
                             child: MouseRegion(
                               cursor: SystemMouseCursors.resizeDownRight,
                               child: Listener(
-                                key: ValueKey('floating_resize_handle_${panel.id}'),
+                                key: ValueKey(
+                                  'floating_resize_handle_${panel.id}',
+                                ),
                                 behavior: HitTestBehavior.opaque,
                                 onPointerDown: (_) {
                                   _resizingFloatingPanelId = panel.id;
                                 },
                                 onPointerMove: (event) {
                                   setState(() {
-                                    final cur = _floatingSizes[panel.id] ?? Size(floatWidth, floatHeight);
+                                    final cur =
+                                        _floatingSizes[panel.id] ??
+                                        Size(floatWidth, floatHeight);
                                     _floatingSizes[panel.id] = Size(
-                                      (cur.width + event.delta.dx).clamp(minW, maxW),
-                                      (cur.height + event.delta.dy).clamp(minH, maxH),
+                                      (cur.width + event.delta.dx).clamp(
+                                        minW,
+                                        maxW,
+                                      ),
+                                      (cur.height + event.delta.dy).clamp(
+                                        minH,
+                                        maxH,
+                                      ),
                                     );
                                   });
                                 },
@@ -394,10 +530,13 @@ class _StudioWorkspaceDockingContainerState
                                   height: 26,
                                   alignment: Alignment.bottomRight,
                                   padding: const EdgeInsets.all(3),
-                                  child: Icon(
-                                    Icons.south_east,
+                                  child: StudioIcon(
+                                    StudioIconId.uiWorkspaceLayout,
                                     size: 14,
-                                    color: StudioThemeScope.of(context).accentPrimary,
+                                    color: StudioThemeScope.of(
+                                      context,
+                                    ).accentPrimary,
+                                    tintCustomAsset: true,
                                   ),
                                 ),
                               ),
@@ -468,7 +607,10 @@ class _StudioWorkspaceDockingContainerState
               indicatorColor: tokens.accentPrimary,
               labelColor: tokens.accentPrimary,
               unselectedLabelColor: tokens.textSecondary,
-              labelStyle: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold),
+              labelStyle: const TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.bold,
+              ),
               tabs: zonePanels.map((p) {
                 return Tab(
                   child: Row(
@@ -488,11 +630,15 @@ class _StudioWorkspaceDockingContainerState
               children: zonePanels.map((panel) {
                 return StudioDockableWindowCard(
                   panel: panel,
-                  onMoveToZone: (newZone) => _handlePanelDropped(panel, newZone),
-                  onToggleMaximize: () => setState(() => _maximizedPanelId = panel.id),
+                  onMoveToZone: (newZone) =>
+                      _handlePanelDropped(panel, newZone),
+                  onToggleMaximize: () =>
+                      setState(() => _maximizedPanelId = panel.id),
                   onDragStarted: () => setState(() => _isDraggingPanel = true),
-                  onDragCompleted: () => setState(() => _isDraggingPanel = false),
-                  child: panel.builder?.call(context) ?? const SizedBox.shrink(),
+                  onDragCompleted: () =>
+                      setState(() => _isDraggingPanel = false),
+                  child:
+                      panel.builder?.call(context) ?? const SizedBox.shrink(),
                 );
               }).toList(),
             ),

@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
+import '../../../core/design_system/studio_design_system.dart';
 import '../../../core/file_system/domain/i_platform_file_gateway.dart';
 import '../domain/sf2/i_soundfont_synthesizer_service.dart';
 
@@ -30,7 +31,7 @@ class InstrumentSoundFontSelectorModal extends StatefulWidget {
     return showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: const Color(0xFF14141E),
+      backgroundColor: StudioThemeScope.tokensOf(context).panelBackground,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
@@ -61,25 +62,25 @@ class _InstrumentSoundFontSelectorModalState
     _selectedPatch = widget.synthService.activePatch;
   }
 
-  IconData _iconForPatch(int patch) {
+  StudioIconId _iconForPatch(int patch) {
     switch (patch) {
       case 0:
-        return Icons.piano;
+        return StudioIconId.modulePianoRoll;
       case 73:
-        return Icons.air;
+        return StudioIconId.moduleDrone;
       case 40:
       case 42:
-        return Icons.music_note;
+        return StudioIconId.fileMusicXmlMidi;
       case 24:
-        return Icons.music_note_outlined;
+        return StudioIconId.fileMusicXmlMidi;
       case 25:
-        return Icons.album;
+        return StudioIconId.moduleDjConsole;
       case 27:
-        return Icons.electric_bolt;
+        return StudioIconId.uiAutomations;
       case 33:
-        return Icons.speaker;
+        return StudioIconId.audioVolumeOn;
       default:
-        return Icons.graphic_eq;
+        return StudioIconId.moduleSpectrogram;
     }
   }
 
@@ -191,10 +192,11 @@ class _InstrumentSoundFontSelectorModalState
                       color: Colors.amberAccent.withValues(alpha: 0.15),
                       borderRadius: BorderRadius.circular(12),
                     ),
-                    child: const Icon(
-                      Icons.piano,
+                    child: const StudioIcon(
+                      StudioIconId.modulePianoRoll,
                       color: Colors.amberAccent,
                       size: 24,
+                      tintCustomAsset: true,
                     ),
                   ),
                   const SizedBox(width: 12),
@@ -218,7 +220,11 @@ class _InstrumentSoundFontSelectorModalState
                 ],
               ),
               IconButton(
-                icon: const Icon(Icons.close, color: Colors.white54),
+                icon: const StudioIcon(
+                  StudioIconId.uiCloseConfirm,
+                  color: Colors.white54,
+                  tintCustomAsset: true,
+                ),
                 onPressed: () => Navigator.of(context).pop(),
               ),
             ],
@@ -243,10 +249,11 @@ class _InstrumentSoundFontSelectorModalState
                     onPressed: _isLoadingSoundFont
                         ? null
                         : _pickAndLoadSoundFont,
-                    icon: const Icon(
-                      Icons.file_open,
+                    icon: const StudioIcon(
+                      StudioIconId.fileOpen,
                       size: 16,
                       color: Colors.amberAccent,
+                      tintCustomAsset: true,
                     ),
                     label: const Text(
                       'Cargar .SF2',
@@ -256,10 +263,11 @@ class _InstrumentSoundFontSelectorModalState
                   IconButton(
                     key: const Key('reset_sf2_essentials_btn'),
                     tooltip: 'Restaurar banco base',
-                    icon: const Icon(
-                      Icons.refresh,
+                    icon: const StudioIcon(
+                      StudioIconId.uiPower,
                       size: 16,
                       color: Colors.white54,
+                      tintCustomAsset: true,
                     ),
                     onPressed: _isLoadingSoundFont
                         ? null
@@ -308,10 +316,11 @@ class _InstrumentSoundFontSelectorModalState
                 ),
                 tileColor: isSelected
                     ? Colors.amberAccent.withValues(alpha: 0.08)
-                    : const Color(0xFF1E1E2C),
-                leading: Icon(
+                    : StudioThemeScope.tokensOf(context).elevatedSurface,
+                leading: StudioIcon(
                   _iconForPatch(preset.patch),
                   color: isSelected ? Colors.amberAccent : Colors.white60,
+                  tintCustomAsset: true,
                 ),
                 title: Text(
                   preset.name,
@@ -325,7 +334,11 @@ class _InstrumentSoundFontSelectorModalState
                   style: const TextStyle(color: Colors.white38, fontSize: 11),
                 ),
                 trailing: isSelected
-                    ? const Icon(Icons.check_circle, color: Colors.amberAccent)
+                    ? const StudioIcon(
+                        StudioIconId.uiLock,
+                        color: Colors.amberAccent,
+                        tintCustomAsset: true,
+                      )
                     : null,
                 onTap: () {
                   setState(() => _selectedPatch = preset.patch);
@@ -408,7 +421,7 @@ class _InstrumentSoundFontSelectorModalState
       style: ElevatedButton.styleFrom(
         backgroundColor: isPlaying
             ? Colors.amberAccent
-            : const Color(0xFF262638),
+            : StudioThemeScope.tokensOf(context).borderHairline,
         foregroundColor: isPlaying ? Colors.black : Colors.white,
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),

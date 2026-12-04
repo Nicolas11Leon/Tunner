@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import '../../../../core/design_system/studio_design_tokens.dart';
+import '../../../../core/design_system/studio_design_system.dart';
 import '../../domain/dj_sampler_bank_entity.dart';
 import '../../domain/dj_smart_automix_engine.dart';
 import '../../domain/dj_stem_isolation_entity.dart';
@@ -20,7 +20,7 @@ class DjWorkstationMixerStems {
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: const Color(0xFF0F1118),
+        color: tokens.panelBackground,
         borderRadius: BorderRadius.circular(10),
         border: Border.all(color: Colors.white12, width: 1.0),
       ),
@@ -45,14 +45,14 @@ class DjWorkstationMixerStems {
                 deckId: 'A',
                 deck: vm.deckA,
                 viewModel: vm,
-                accentColor: const Color(0xFF00E5FF),
+                accentColor: tokens.accentPrimary,
               ),
               const SizedBox(width: 8),
               DjVerticalChannelStrip(
                 deckId: 'B',
                 deck: vm.deckB,
                 viewModel: vm,
-                accentColor: const Color(0xFFFF4081),
+                accentColor: tokens.accentSecondary,
               ),
             ],
           ),
@@ -63,13 +63,18 @@ class DjWorkstationMixerStems {
             width: 288,
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
             decoration: BoxDecoration(
-              color: const Color(0xFF141720),
+              color: tokens.inputSurface,
               borderRadius: BorderRadius.circular(8),
               border: Border.all(color: Colors.white12),
             ),
             child: Row(
               children: [
-                const Icon(Icons.volume_up, size: 14, color: Color(0xFF10B981)),
+                StudioIcon(
+                  StudioIconId.audioVolumeOn,
+                  size: 14,
+                  color: tokens.accentSuccess,
+                  tintCustomAsset: true,
+                ),
                 const SizedBox(width: 6),
                 const Text(
                   'MASTER',
@@ -85,12 +90,12 @@ class DjWorkstationMixerStems {
                   child: SliderTheme(
                     data: SliderTheme.of(context).copyWith(
                       trackHeight: 3,
-                      activeTrackColor: const Color(0xFF10B981),
+                      activeTrackColor: tokens.accentSuccess,
                       inactiveTrackColor: Colors.white12,
                       thumbShape: const RoundSliderThumbShape(
                         enabledThumbRadius: 7,
                       ),
-                      thumbColor: const Color(0xFF10B981),
+                      thumbColor: tokens.accentSuccess,
                       overlayShape: SliderComponentShape.noOverlay,
                     ),
                     child: Slider(
@@ -121,7 +126,7 @@ class DjWorkstationMixerStems {
             width: 288,
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
             decoration: BoxDecoration(
-              color: const Color(0xFF141720),
+              color: tokens.inputSurface,
               borderRadius: BorderRadius.circular(8),
               border: Border.all(color: Colors.white12),
             ),
@@ -129,11 +134,11 @@ class DjWorkstationMixerStems {
               children: [
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: const [
+                  children: [
                     Text(
                       'A',
                       style: TextStyle(
-                        color: Color(0xFF00E5FF),
+                        color: tokens.accentPrimary,
                         fontSize: 10,
                         fontWeight: FontWeight.bold,
                       ),
@@ -149,7 +154,7 @@ class DjWorkstationMixerStems {
                     Text(
                       'B',
                       style: TextStyle(
-                        color: Color(0xFFFF4081),
+                        color: tokens.accentSecondary,
                         fontSize: 10,
                         fontWeight: FontWeight.bold,
                       ),
@@ -180,7 +185,7 @@ class DjWorkstationMixerStems {
                       chipKey: const Key('dj_crossfader_snap_a'),
                       label: 'DECK A (-1.0)',
                       isActive: (vm.crossfader.position - (-1.0)).abs() < 0.01,
-                      activeColor: const Color(0xFF00E5FF),
+                      activeColor: tokens.accentPrimary,
                       onTap: () => vm.setCrossfaderPosition(-1.0),
                     ),
                     const SizedBox(width: 4),
@@ -188,7 +193,7 @@ class DjWorkstationMixerStems {
                       chipKey: const Key('dj_crossfader_snap_center'),
                       label: 'CENTRO (0.0)',
                       isActive: vm.crossfader.position.abs() < 0.01,
-                      activeColor: const Color(0xFF38BDF8),
+                      activeColor: tokens.accentPrimary,
                       onTap: () => vm.setCrossfaderPosition(0.0),
                     ),
                     const SizedBox(width: 4),
@@ -196,7 +201,7 @@ class DjWorkstationMixerStems {
                       chipKey: const Key('dj_crossfader_snap_b'),
                       label: 'DECK B (+1.0)',
                       isActive: (vm.crossfader.position - 1.0).abs() < 0.01,
-                      activeColor: const Color(0xFFFF4081),
+                      activeColor: tokens.accentSecondary,
                       onTap: () => vm.setCrossfaderPosition(1.0),
                     ),
                   ],
@@ -217,7 +222,7 @@ class DjWorkstationMixerStems {
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: const Color(0xFF10121A),
+        color: tokens.panelBackground,
         borderRadius: BorderRadius.circular(10),
         border: Border.all(
           color: tokens.borderHairline,
@@ -229,7 +234,12 @@ class DjWorkstationMixerStems {
         children: [
           Row(
             children: [
-              Icon(Icons.grain, color: tokens.accentPrimary, size: 16),
+              StudioIcon(
+                StudioIconId.moduleSpectrogram,
+                color: tokens.accentPrimary,
+                size: 16,
+                tintCustomAsset: true,
+              ),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
@@ -246,10 +256,11 @@ class DjWorkstationMixerStems {
               const SizedBox(width: 8),
               // Smart Automix Button
               ElevatedButton.icon(
-                icon: Icon(
-                  Icons.swap_horiz,
+                icon: StudioIcon(
+                  StudioIconId.modulePatchbay,
                   size: 14,
                   color: vm.automix.isActive ? Colors.black : Colors.white,
+                  tintCustomAsset: true,
                 ),
                 label: Text(
                   vm.automix.isActive
@@ -262,8 +273,8 @@ class DjWorkstationMixerStems {
                 ),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: vm.automix.isActive
-                      ? const Color(0xFF10B981)
-                      : const Color(0xFF2563EB),
+                      ? tokens.accentSuccess
+                      : tokens.accentPrimary,
                   foregroundColor: vm.automix.isActive
                       ? Colors.black
                       : Colors.white,
@@ -293,21 +304,23 @@ class DjWorkstationMixerStems {
             children: [
               Expanded(
                 child: buildStemStrip(
+                  tokens,
                   'DECK A',
                   'A',
                   vm.deckA.stems,
                   vm,
-                  const Color(0xFF00E5FF),
+                  tokens.accentPrimary,
                 ),
               ),
               const SizedBox(width: 12),
               Expanded(
                 child: buildStemStrip(
+                  tokens,
                   'DECK B',
                   'B',
                   vm.deckB.stems,
                   vm,
-                  const Color(0xFFFF4081),
+                  tokens.accentSecondary,
                 ),
               ),
             ],
@@ -331,12 +344,9 @@ class DjWorkstationMixerStems {
                   padding: const EdgeInsets.symmetric(horizontal: 3),
                   child: ElevatedButton(
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF1E2230),
-                      foregroundColor: const Color(0xFF38BDF8),
-                      side: const BorderSide(
-                        color: Color(0xFF38BDF8),
-                        width: 0.5,
-                      ),
+                      backgroundColor: tokens.elevatedSurface,
+                      foregroundColor: tokens.accentPrimary,
+                      side: BorderSide(color: tokens.accentPrimary, width: 0.5),
                       padding: const EdgeInsets.symmetric(vertical: 8),
                       minimumSize: Size.zero,
                     ),
@@ -361,6 +371,7 @@ class DjWorkstationMixerStems {
   }
 
   Widget buildStemStrip(
+    StudioDesignTokens tokens,
     String title,
     String deckId,
     DjStemIsolationEntity stems,
@@ -370,7 +381,7 @@ class DjWorkstationMixerStems {
     return Container(
       padding: const EdgeInsets.all(8),
       decoration: BoxDecoration(
-        color: const Color(0xFF151822),
+        color: tokens.elevatedSurface,
         borderRadius: BorderRadius.circular(6),
         border: Border.all(color: Colors.white10),
       ),
@@ -393,21 +404,25 @@ class DjWorkstationMixerStems {
                 'VOCAL',
                 !stems.isVocalMuted,
                 () => vm.toggleStem(deckId, DjStemType.vocals),
+                tokens,
               ),
               buildStemChip(
                 'MELODY',
                 !stems.isMelodyMuted,
                 () => vm.toggleStem(deckId, DjStemType.melody),
+                tokens,
               ),
               buildStemChip(
                 'BASS',
                 !stems.isBassMuted,
                 () => vm.toggleStem(deckId, DjStemType.bass),
+                tokens,
               ),
               buildStemChip(
                 'DRUMS',
                 !stems.isDrumsMuted,
                 () => vm.toggleStem(deckId, DjStemType.drums),
+                tokens,
               ),
             ],
           ),
@@ -493,7 +508,12 @@ class DjWorkstationMixerStems {
     );
   }
 
-  Widget buildStemChip(String label, bool isActive, VoidCallback onTap) {
+  Widget buildStemChip(
+    String label,
+    bool isActive,
+    VoidCallback onTap,
+    StudioDesignTokens tokens,
+  ) {
     return Expanded(
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 2),
@@ -504,18 +524,18 @@ class DjWorkstationMixerStems {
             padding: const EdgeInsets.symmetric(vertical: 4),
             decoration: BoxDecoration(
               color: isActive
-                  ? const Color(0xFF10B981).withValues(alpha: 0.25)
+                  ? tokens.accentSuccess.withValues(alpha: 0.25)
                   : Colors.white.withValues(alpha: 0.04),
               borderRadius: BorderRadius.circular(4),
               border: Border.all(
-                color: isActive ? const Color(0xFF10B981) : Colors.white12,
+                color: isActive ? tokens.accentSuccess : Colors.white12,
               ),
             ),
             alignment: Alignment.center,
             child: Text(
               label,
               style: TextStyle(
-                color: isActive ? const Color(0xFF10B981) : Colors.white38,
+                color: isActive ? tokens.accentSuccess : Colors.white38,
                 fontSize: 8.5,
                 fontWeight: FontWeight.bold,
               ),

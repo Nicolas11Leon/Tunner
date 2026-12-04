@@ -6,11 +6,10 @@ import '../../../core/audio/domain/i_studio_audio_engine.dart';
 import '../../../core/channels/domain/i_studio_patchbay_routing_service.dart';
 import '../../../core/channels/presentation/studio_channel_patchbay_bar_widget.dart';
 import '../../../core/channels/presentation/studio_modular_plug_widget.dart';
+import '../../../core/design_system/studio_design_system.dart';
 import '../../../core/design_system/atoms/studio_theme_switcher.dart';
-import '../../../core/design_system/studio_theme_provider.dart';
 import '../../../core/file_system/domain/i_platform_file_gateway.dart';
 import '../../../core/logging/domain/i_studio_logger.dart';
-import '../../../core/theme/tunner_theme.dart';
 import '../../media_vault/domain/media_asset_entity.dart';
 import '../../media_vault/domain/media_synergy_target.dart';
 import '../../media_vault/presentation/media_vault_viewmodel.dart';
@@ -234,7 +233,12 @@ class _DjConsoleModalState extends State<DjConsoleModal> {
                   ),
                   child: Row(
                     children: [
-                      Icon(Icons.album, color: tokens.accentPrimary, size: 20),
+                      StudioIcon(
+                        StudioIconId.moduleDjConsole,
+                        color: tokens.accentPrimary,
+                        size: 20,
+                        tintCustomAsset: true,
+                      ),
                       const SizedBox(width: 8),
                       Expanded(
                         flex: 2,
@@ -298,8 +302,8 @@ class _DjConsoleModalState extends State<DjConsoleModal> {
                                       color: tokens.textPrimary,
                                       fontSize: 11,
                                     ),
-                                    icon: Icon(
-                                      Icons.arrow_drop_down,
+                                    icon: StudioIcon(
+                                      StudioIconId.uiAddRemove,
                                       color: tokens.accentPrimary,
                                       size: 16,
                                     ),
@@ -333,10 +337,11 @@ class _DjConsoleModalState extends State<DjConsoleModal> {
                                   context,
                                   viewModel: _mediaVaultViewModel,
                                 ),
-                                icon: Icon(
-                                  Icons.library_music_outlined,
+                                icon: StudioIcon(
+                                  StudioIconId.fileFolder,
                                   size: 16,
                                   color: tokens.accentPrimary,
+                                  tintCustomAsset: true,
                                 ),
                                 label: Text(
                                   'Boveda / I/O',
@@ -362,12 +367,13 @@ class _DjConsoleModalState extends State<DjConsoleModal> {
                               OutlinedButton.icon(
                                 key: const Key('toggle_pro_workstation_btn'),
                                 onPressed: () => vm.toggleProWorkstation(),
-                                icon: Icon(
-                                  Icons.auto_graph,
+                                icon: StudioIcon(
+                                  StudioIconId.moduleSpectrogram,
                                   size: 16,
                                   color: vm.isProWorkstationActive
                                       ? tokens.accentSecondary
                                       : tokens.textSecondary,
+                                  tintCustomAsset: true,
                                 ),
                                 label: Text(
                                   vm.isProWorkstationActive
@@ -399,14 +405,15 @@ class _DjConsoleModalState extends State<DjConsoleModal> {
                               OutlinedButton.icon(
                                 key: const Key('toggle_hardware_view_btn'),
                                 onPressed: () => vm.toggleHardwareView(),
-                                icon: Icon(
+                                icon: StudioIcon(
                                   vm.isHardwareViewActive
-                                      ? Icons.videogame_asset
-                                      : Icons.view_quilt,
+                                      ? StudioIconId.uiAutomations
+                                      : StudioIconId.uiWorkspaceLayout,
                                   size: 16,
                                   color: vm.isHardwareViewActive
                                       ? tokens.accentPrimary
                                       : tokens.textSecondary,
+                                  tintCustomAsset: true,
                                 ),
                                 label: Text(
                                   vm.isHardwareViewActive
@@ -453,14 +460,15 @@ class _DjConsoleModalState extends State<DjConsoleModal> {
                                     vm.startRecording();
                                   }
                                 },
-                                icon: Icon(
+                                icon: StudioIcon(
                                   vm.recorder.isRecording
-                                      ? Icons.stop
-                                      : Icons.fiber_manual_record,
+                                      ? StudioIconId.transportStop
+                                      : StudioIconId.transportRecord,
                                   size: 16,
                                   color: vm.recorder.isRecording
                                       ? Colors.white
                                       : tokens.statusError,
+                                  tintCustomAsset: true,
                                 ),
                                 label: Text(
                                   vm.recorder.isRecording
@@ -495,7 +503,11 @@ class _DjConsoleModalState extends State<DjConsoleModal> {
                                   vm,
                                   palette,
                                 ),
-                                icon: const Icon(Icons.keyboard, size: 16),
+                                icon: const StudioIcon(
+                                  StudioIconId.uiSettings,
+                                  size: 16,
+                                  tintCustomAsset: true,
+                                ),
                                 label: const Text(
                                   'Mapear Teclado',
                                   style: TextStyle(fontSize: 12),
@@ -520,8 +532,8 @@ class _DjConsoleModalState extends State<DjConsoleModal> {
                       ),
                       const SizedBox(width: 4),
                       IconButton(
-                        icon: Icon(
-                          Icons.close,
+                        icon: StudioIcon(
+                          StudioIconId.uiCloseConfirm,
                           color: tokens.textSecondary,
                           size: 18,
                         ),
@@ -667,22 +679,24 @@ class _DjConsoleModalState extends State<DjConsoleModal> {
     DjConsoleViewModel vm,
     TunnerThemePalette palette,
   ) {
+    final tokens = StudioThemeScope.tokensOf(context);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       decoration: BoxDecoration(
-        color: const Color(0xFF141418),
+        color: tokens.panelBackground,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFF2E2E38)),
+        border: Border.all(color: tokens.borderHairline),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              const Icon(
-                Icons.sports_esports,
-                color: Color(0xFF00E5FF),
+              StudioIcon(
+                StudioIconId.uiAutomations,
+                color: tokens.accentPrimary,
                 size: 16,
+                tintCustomAsset: true,
               ),
               const SizedBox(width: 6),
               Text(
@@ -766,6 +780,7 @@ class _DjConsoleModalState extends State<DjConsoleModal> {
     String label,
     Color color,
   ) {
+    final tokens = StudioThemeScope.tokensOf(context);
     return Padding(
       padding: const EdgeInsets.only(right: 6.0),
       child: ActionChip(
@@ -774,7 +789,7 @@ class _DjConsoleModalState extends State<DjConsoleModal> {
           label,
           style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold),
         ),
-        backgroundColor: const Color(0xFF22222A),
+        backgroundColor: tokens.elevatedSurface,
         side: BorderSide(color: color.withAlpha(160)),
         labelStyle: TextStyle(color: color),
         padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
@@ -791,6 +806,7 @@ class _DjConsoleModalState extends State<DjConsoleModal> {
     Color accentColor,
     double rotationAngle,
   ) {
+    final tokens = StudioThemeScope.tokensOf(context);
     final palette = widget.palette;
     final vm = widget.viewModel;
     final fx = deckId == 'A' ? vm.fxA : vm.fxB;
@@ -895,7 +911,11 @@ class _DjConsoleModalState extends State<DjConsoleModal> {
             // Stem & Beat Tracking Ingestion Button
             OutlinedButton.icon(
               key: Key('deck_${deckId}_load_stem_btn'),
-              icon: const Icon(Icons.graphic_eq, size: 14),
+              icon: const StudioIcon(
+                StudioIconId.moduleSpectrogram,
+                size: 14,
+                tintCustomAsset: true,
+              ),
               label: const Text(
                 'Cargar Pista / Stem de Estudio',
                 style: TextStyle(fontSize: 10),
@@ -930,7 +950,12 @@ class _DjConsoleModalState extends State<DjConsoleModal> {
             Row(
               children: [
                 IconButton(
-                  icon: Icon(Icons.remove, size: 16, color: palette.textColor),
+                  icon: StudioIcon(
+                    StudioIconId.uiAddRemove,
+                    size: 16,
+                    color: palette.textColor,
+                    tintCustomAsset: true,
+                  ),
                   onPressed: () => vm.adjustPitch(deckId, -0.005),
                 ),
                 Expanded(
@@ -945,7 +970,12 @@ class _DjConsoleModalState extends State<DjConsoleModal> {
                   ),
                 ),
                 IconButton(
-                  icon: Icon(Icons.add, size: 16, color: palette.textColor),
+                  icon: StudioIcon(
+                    StudioIconId.uiAddRemove,
+                    size: 16,
+                    color: palette.textColor,
+                    tintCustomAsset: true,
+                  ),
                   onPressed: () => vm.adjustPitch(deckId, 0.005),
                 ),
                 TextButton(
@@ -987,7 +1017,12 @@ class _DjConsoleModalState extends State<DjConsoleModal> {
                   child: ElevatedButton.icon(
                     key: Key('deck_${deckId}_play_btn'),
                     onPressed: () => vm.togglePlay(deckId),
-                    icon: Icon(deck.isPlaying ? Icons.pause : Icons.play_arrow),
+                    icon: StudioIcon(
+                      deck.isPlaying
+                          ? StudioIconId.transportPause
+                          : StudioIconId.transportPlay,
+                      tintCustomAsset: true,
+                    ),
                     label: Text(
                       deck.isPlaying ? 'PAUSE' : 'PLAY',
                       style: const TextStyle(fontWeight: FontWeight.bold),
@@ -1106,7 +1141,7 @@ class _DjConsoleModalState extends State<DjConsoleModal> {
                   ),
                   backgroundColor: fx.isDelayActive
                       ? accentColor
-                      : const Color(0xFF22222E),
+                      : tokens.elevatedSurface,
                   labelStyle: TextStyle(
                     color: fx.isDelayActive
                         ? Colors.black
@@ -1218,7 +1253,12 @@ class _DjConsoleModalState extends State<DjConsoleModal> {
             // Master Volume
             Row(
               children: [
-                Icon(Icons.volume_up, size: 16, color: palette.textColor),
+                StudioIcon(
+                  StudioIconId.audioVolumeOn,
+                  size: 16,
+                  color: palette.textColor,
+                  tintCustomAsset: true,
+                ),
                 const SizedBox(width: 8),
                 Expanded(
                   child: SliderTheme(

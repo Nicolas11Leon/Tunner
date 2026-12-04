@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import '../../../core/design_system/studio_design_system.dart';
 import '../../tuner_viewmodel.dart';
 import '../domain/acoustic_rigor_profile.dart';
 import '../domain/microphone_calibration_models.dart';
@@ -82,10 +83,11 @@ class _MicrophoneCalibrationModalState
                             ),
                             borderRadius: BorderRadius.circular(12),
                           ),
-                          child: Icon(
-                            Icons.mic_external_on,
+                          child: StudioIcon(
+                            StudioIconId.audioMicOn,
                             color: palette.primaryAccent,
                             size: 24,
+                            tintCustomAsset: true,
                           ),
                         ),
                         const SizedBox(width: 12),
@@ -114,7 +116,11 @@ class _MicrophoneCalibrationModalState
                       ],
                     ),
                     IconButton(
-                      icon: Icon(Icons.close, color: palette.textMutedColor),
+                      icon: StudioIcon(
+                        StudioIconId.uiCloseConfirm,
+                        color: palette.textMutedColor,
+                        tintCustomAsset: true,
+                      ),
                       onPressed: () => Navigator.of(context).pop(),
                     ),
                   ],
@@ -242,12 +248,13 @@ class _MicrophoneCalibrationModalState
                             child: Row(
                               mainAxisAlignment: MainAxisAlignment.center,
                               children: [
-                                Icon(
-                                  Icons.auto_awesome,
+                                StudioIcon(
+                                  StudioIconId.uiAutomations,
                                   size: 16,
                                   color: !isAdvanced
                                       ? palette.primaryAccent
                                       : palette.textMutedColor,
+                                  tintCustomAsset: true,
                                 ),
                                 const SizedBox(width: 6),
                                 Text(
@@ -286,12 +293,13 @@ class _MicrophoneCalibrationModalState
                             child: Row(
                               mainAxisAlignment: MainAxisAlignment.center,
                               children: [
-                                Icon(
-                                  Icons.tune,
+                                StudioIcon(
+                                  StudioIconId.moduleTuner,
                                   size: 16,
                                   color: isAdvanced
                                       ? palette.secondaryAccent
                                       : palette.textMutedColor,
+                                  tintCustomAsset: true,
                                 ),
                                 const SizedBox(width: 6),
                                 Text(
@@ -364,10 +372,11 @@ class _MicrophoneCalibrationModalState
                     children: [
                       Row(
                         children: [
-                          Icon(
-                            Icons.auto_fix_high,
+                          StudioIcon(
+                            StudioIconId.moduleAutotune,
                             color: palette.secondaryAccent,
                             size: 18,
+                            tintCustomAsset: true,
                           ),
                           const SizedBox(width: 8),
                           Text(
@@ -417,7 +426,11 @@ class _MicrophoneCalibrationModalState
                                     color: Colors.white,
                                   ),
                                 )
-                              : const Icon(Icons.graphic_eq, size: 16),
+                              : const StudioIcon(
+                                  StudioIconId.moduleSpectrogram,
+                                  size: 16,
+                                  tintCustomAsset: true,
+                                ),
                           label: Text(
                             viewModel.isCalibratingNoiseFloor
                                 ? 'Midiendo ruido de sala...'
@@ -595,12 +608,13 @@ class _MicrophoneCalibrationModalState
                   ],
                 ),
               ),
-              Icon(
-                isSelected ? Icons.check_circle : Icons.radio_button_unchecked,
+              StudioIcon(
+                isSelected ? StudioIconId.uiLock : StudioIconId.uiAddRemove,
                 size: 20,
                 color: isSelected
                     ? palette.primaryAccent
                     : palette.textMutedColor,
+                tintCustomAsset: true,
               ),
             ],
           ),

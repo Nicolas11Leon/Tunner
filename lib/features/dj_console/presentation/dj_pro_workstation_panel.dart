@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import '../../../core/theme/tunner_theme.dart';
+import '../../../core/design_system/studio_design_system.dart';
 import '../domain/dj_deck_entity.dart';
 import '../domain/dj_harmonic_camelot_engine.dart';
 import '../domain/dj_loop_and_slip_engine.dart';
@@ -28,15 +28,16 @@ class DjProWorkstationPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tokens = StudioThemeScope.tokensOf(context);
     final vm = viewModel;
     final compatibility = vm.harmonicCompatibility;
 
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: const Color(0xFF101016),
+        color: tokens.panelBackground,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: const Color(0xFF282836)),
+        border: Border.all(color: tokens.borderHairline),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -66,21 +67,34 @@ class DjProWorkstationPanel extends StatelessWidget {
               // Camelot Compatibility Badge
               Container(
                 key: const Key('camelot_compatibility_badge'),
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 5,
+                ),
                 decoration: BoxDecoration(
-                  color: _compatibilityColor(compatibility).withAlpha(35),
+                  color: _compatibilityColor(
+                    compatibility,
+                    tokens,
+                  ).withAlpha(35),
                   borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: _compatibilityColor(compatibility)),
+                  border: Border.all(
+                    color: _compatibilityColor(compatibility, tokens),
+                  ),
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(Icons.music_note, size: 14, color: _compatibilityColor(compatibility)),
+                    StudioIcon(
+                      StudioIconId.fileMusicXmlMidi,
+                      size: 14,
+                      color: _compatibilityColor(compatibility, tokens),
+                      tintCustomAsset: true,
+                    ),
                     const SizedBox(width: 4),
                     Text(
                       '${vm.deckA.effectiveCamelotKey.code} vs ${vm.deckB.effectiveCamelotKey.code}: ${compatibility.label}',
                       style: TextStyle(
-                        color: _compatibilityColor(compatibility),
+                        color: _compatibilityColor(compatibility, tokens),
                         fontSize: 10.5,
                         fontWeight: FontWeight.bold,
                       ),
@@ -102,17 +116,33 @@ class DjProWorkstationPanel extends StatelessWidget {
                     vm.startSmartAutomix(dir);
                   }
                 },
-                icon: Icon(vm.automix.isActive ? Icons.stop : Icons.auto_awesome, size: 14),
+                icon: StudioIcon(
+                  vm.automix.isActive
+                      ? StudioIconId.transportStop
+                      : StudioIconId.uiAutomations,
+                  size: 14,
+                  tintCustomAsset: true,
+                ),
                 label: Text(
                   vm.automix.isActive
                       ? 'AUTOMIX ${(vm.automix.progress * 100).toInt()}%'
                       : 'SMART AUTOMIX (BASS-SWAP)',
-                  style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold),
+                  style: const TextStyle(
+                    fontSize: 10,
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: vm.automix.isActive ? Colors.amber : const Color(0xFF1F2430),
-                  foregroundColor: vm.automix.isActive ? Colors.black : const Color(0xFF00E5FF),
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  backgroundColor: vm.automix.isActive
+                      ? Colors.amber
+                      : tokens.elevatedSurface,
+                  foregroundColor: vm.automix.isActive
+                      ? Colors.black
+                      : tokens.accentPrimary,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 6,
+                  ),
                   minimumSize: const Size(0, 30),
                 ),
               ),
@@ -123,7 +153,13 @@ class DjProWorkstationPanel extends StatelessWidget {
                 children: [
                   FilterChip(
                     key: const Key('pfl_cue_a_chip'),
-                    label: const Text('PFL A', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold)),
+                    label: const Text(
+                      'PFL A',
+                      style: TextStyle(
+                        fontSize: 10,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
                     selected: vm.cueMonitor.cueDeckA,
                     selectedColor: palette.primaryAccent.withAlpha(180),
                     onSelected: (_) => vm.toggleCueMonitor('A'),
@@ -131,7 +167,13 @@ class DjProWorkstationPanel extends StatelessWidget {
                   const SizedBox(width: 4),
                   FilterChip(
                     key: const Key('pfl_cue_b_chip'),
-                    label: const Text('PFL B', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold)),
+                    label: const Text(
+                      'PFL B',
+                      style: TextStyle(
+                        fontSize: 10,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
                     selected: vm.cueMonitor.cueDeckB,
                     selectedColor: palette.secondaryAccent.withAlpha(180),
                     onSelected: (_) => vm.toggleCueMonitor('B'),
@@ -139,7 +181,13 @@ class DjProWorkstationPanel extends StatelessWidget {
                   const SizedBox(width: 4),
                   FilterChip(
                     key: const Key('split_cue_mono_chip'),
-                    label: const Text('SPLIT-CUE (L/R)', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold)),
+                    label: const Text(
+                      'SPLIT-CUE (L/R)',
+                      style: TextStyle(
+                        fontSize: 10,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
                     selected: vm.cueMonitor.isSplitCueActive,
                     selectedColor: Colors.amber,
                     onSelected: (_) => vm.toggleSplitCue(),
@@ -156,18 +204,42 @@ class DjProWorkstationPanel extends StatelessWidget {
               if (constraints.maxWidth < 680) {
                 return Column(
                   children: [
-                    _buildDeckProControls(vm.deckA, 'A', palette.primaryAccent),
+                    _buildDeckProControls(
+                      vm.deckA,
+                      'A',
+                      palette.primaryAccent,
+                      tokens,
+                    ),
                     const SizedBox(height: 8),
-                    _buildDeckProControls(vm.deckB, 'B', palette.secondaryAccent),
+                    _buildDeckProControls(
+                      vm.deckB,
+                      'B',
+                      palette.secondaryAccent,
+                      tokens,
+                    ),
                   ],
                 );
               }
               return Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Expanded(child: _buildDeckProControls(vm.deckA, 'A', palette.primaryAccent)),
+                  Expanded(
+                    child: _buildDeckProControls(
+                      vm.deckA,
+                      'A',
+                      palette.primaryAccent,
+                      tokens,
+                    ),
+                  ),
                   const SizedBox(width: 10),
-                  Expanded(child: _buildDeckProControls(vm.deckB, 'B', palette.secondaryAccent)),
+                  Expanded(
+                    child: _buildDeckProControls(
+                      vm.deckB,
+                      'B',
+                      palette.secondaryAccent,
+                      tokens,
+                    ),
+                  ),
                 ],
               );
             },
@@ -195,16 +267,24 @@ class DjProWorkstationPanel extends StatelessWidget {
                 key: Key('sampler_pad_${pad.name}'),
                 onPressed: () => vm.triggerSamplerPad(pad),
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: isLast ? padColor : const Color(0xFF1E1E28),
+                  backgroundColor: isLast ? padColor : tokens.elevatedSurface,
                   foregroundColor: isLast ? Colors.black : padColor,
                   side: BorderSide(color: padColor.withAlpha(170)),
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 8,
+                  ),
                   minimumSize: const Size(82, 32),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(6),
+                  ),
                 ),
                 child: Text(
                   pad.label,
-                  style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold),
+                  style: const TextStyle(
+                    fontSize: 10,
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
               );
             }).toList(),
@@ -214,14 +294,19 @@ class DjProWorkstationPanel extends StatelessWidget {
     );
   }
 
-  Widget _buildDeckProControls(DjDeckEntity deck, String deckId, Color accentColor) {
+  Widget _buildDeckProControls(
+    DjDeckEntity deck,
+    String deckId,
+    Color accentColor,
+    StudioDesignTokens tokens,
+  ) {
     final vm = viewModel;
     final camelot = deck.effectiveCamelotKey;
 
     return Container(
       padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
-        color: const Color(0xFF16161F),
+        color: tokens.panelHeaderBackground,
         borderRadius: BorderRadius.circular(10),
         border: Border.all(color: accentColor.withAlpha(70)),
       ),
@@ -233,7 +318,11 @@ class DjProWorkstationPanel extends StatelessWidget {
             children: [
               Text(
                 'DECK $deckId PRO',
-                style: TextStyle(color: accentColor, fontSize: 11, fontWeight: FontWeight.bold),
+                style: TextStyle(
+                  color: accentColor,
+                  fontSize: 11,
+                  fontWeight: FontWeight.bold,
+                ),
               ),
               const SizedBox(width: 8),
               Container(
@@ -244,7 +333,11 @@ class DjProWorkstationPanel extends StatelessWidget {
                 ),
                 child: Text(
                   '${camelot.code} (${camelot.musicalName})',
-                  style: TextStyle(color: accentColor, fontSize: 10, fontWeight: FontWeight.bold),
+                  style: TextStyle(
+                    color: accentColor,
+                    fontSize: 10,
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
               ),
               const Spacer(),
@@ -252,9 +345,14 @@ class DjProWorkstationPanel extends StatelessWidget {
                 key: Key('deck_${deckId}_key_lock_btn'),
                 onPressed: () => vm.toggleKeyLock(deckId),
                 style: TextButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 6,
+                    vertical: 2,
+                  ),
                   minimumSize: const Size(0, 24),
-                  backgroundColor: deck.isKeyLockEnabled ? accentColor.withAlpha(45) : Colors.transparent,
+                  backgroundColor: deck.isKeyLockEnabled
+                      ? accentColor.withAlpha(45)
+                      : Colors.transparent,
                 ),
                 child: Text(
                   'KEY LOCK',
@@ -272,10 +370,16 @@ class DjProWorkstationPanel extends StatelessWidget {
                 style: ElevatedButton.styleFrom(
                   backgroundColor: accentColor,
                   foregroundColor: Colors.black,
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 2,
+                  ),
                   minimumSize: const Size(0, 24),
                 ),
-                child: const Text('KEY SYNC', style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.bold)),
+                child: const Text(
+                  'KEY SYNC',
+                  style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.bold),
+                ),
               ),
             ],
           ),
@@ -284,13 +388,41 @@ class DjProWorkstationPanel extends StatelessWidget {
           // 4-Stems Buttons
           Row(
             children: [
-              _buildStemBtn(deck, deckId, DjStemType.vocals, 'VOCAL', const Color(0xFF00E5FF)),
+              _buildStemBtn(
+                deck,
+                deckId,
+                DjStemType.vocals,
+                'VOCAL',
+                tokens.accentPrimary,
+                tokens,
+              ),
               const SizedBox(width: 4),
-              _buildStemBtn(deck, deckId, DjStemType.drums, 'DRUMS', const Color(0xFFFF9100)),
+              _buildStemBtn(
+                deck,
+                deckId,
+                DjStemType.drums,
+                'DRUMS',
+                tokens.accentWarning,
+                tokens,
+              ),
               const SizedBox(width: 4),
-              _buildStemBtn(deck, deckId, DjStemType.bass, 'BASS', const Color(0xFFFF1744)),
+              _buildStemBtn(
+                deck,
+                deckId,
+                DjStemType.bass,
+                'BASS',
+                tokens.accentDanger,
+                tokens,
+              ),
               const SizedBox(width: 4),
-              _buildStemBtn(deck, deckId, DjStemType.melody, 'MELODY', const Color(0xFFD500F9)),
+              _buildStemBtn(
+                deck,
+                deckId,
+                DjStemType.melody,
+                'MELODY',
+                tokens.accentSecondary,
+                tokens,
+              ),
             ],
           ),
           const SizedBox(height: 4),
@@ -305,9 +437,12 @@ class DjProWorkstationPanel extends StatelessWidget {
                   style: OutlinedButton.styleFrom(
                     padding: const EdgeInsets.symmetric(vertical: 2),
                     minimumSize: const Size(0, 24),
-                    side: const BorderSide(color: Color(0xFF383848)),
+                    side: BorderSide(color: tokens.borderSubtle),
                   ),
-                  child: const Text('Acapella', style: TextStyle(fontSize: 9.5, color: Colors.white70)),
+                  child: const Text(
+                    'Acapella',
+                    style: TextStyle(fontSize: 9.5, color: Colors.white70),
+                  ),
                 ),
               ),
               const SizedBox(width: 4),
@@ -318,9 +453,12 @@ class DjProWorkstationPanel extends StatelessWidget {
                   style: OutlinedButton.styleFrom(
                     padding: const EdgeInsets.symmetric(vertical: 2),
                     minimumSize: const Size(0, 24),
-                    side: const BorderSide(color: Color(0xFF383848)),
+                    side: BorderSide(color: tokens.borderSubtle),
                   ),
-                  child: const Text('Instrumental', style: TextStyle(fontSize: 9.5, color: Colors.white70)),
+                  child: const Text(
+                    'Instrumental',
+                    style: TextStyle(fontSize: 9.5, color: Colors.white70),
+                  ),
                 ),
               ),
               const SizedBox(width: 4),
@@ -328,11 +466,17 @@ class DjProWorkstationPanel extends StatelessWidget {
                 key: Key('deck_${deckId}_stems_reset_btn'),
                 onPressed: () => vm.applyStemPreset(deckId, 'reset'),
                 style: OutlinedButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 2,
+                  ),
                   minimumSize: const Size(0, 24),
-                  side: const BorderSide(color: Color(0xFF383848)),
+                  side: BorderSide(color: tokens.borderSubtle),
                 ),
-                child: const Text('All', style: TextStyle(fontSize: 9.5, color: Colors.white70)),
+                child: const Text(
+                  'All',
+                  style: TextStyle(fontSize: 9.5, color: Colors.white70),
+                ),
               ),
             ],
           ),
@@ -348,48 +492,85 @@ class DjProWorkstationPanel extends StatelessWidget {
                 key: Key('deck_${deckId}_loop_halve_btn'),
                 onPressed: () => vm.halveLoop(deckId),
                 style: OutlinedButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 6,
+                    vertical: 2,
+                  ),
                   minimumSize: const Size(0, 26),
                 ),
-                child: const Text('1/2x', style: TextStyle(fontSize: 9.5, color: Colors.white)),
+                child: const Text(
+                  '1/2x',
+                  style: TextStyle(fontSize: 9.5, color: Colors.white),
+                ),
               ),
               ElevatedButton(
                 key: Key('deck_${deckId}_loop_toggle_btn'),
                 onPressed: () => vm.toggleLoop(deckId),
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: deck.isLoopActive ? Colors.amber : const Color(0xFF282834),
-                  foregroundColor: deck.isLoopActive ? Colors.black : Colors.white,
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                  backgroundColor: deck.isLoopActive
+                      ? Colors.amber
+                      : tokens.elevatedSurface,
+                  foregroundColor: deck.isLoopActive
+                      ? Colors.black
+                      : Colors.white,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 2,
+                  ),
                   minimumSize: const Size(0, 26),
                 ),
                 child: Text(
                   'LOOP ${DjLoopAndSlipEngine.formatBeatLabel(deck.loopBeats)}',
-                  style: const TextStyle(fontSize: 9.5, fontWeight: FontWeight.bold),
+                  style: const TextStyle(
+                    fontSize: 9.5,
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
               ),
               OutlinedButton(
                 key: Key('deck_${deckId}_loop_double_btn'),
                 onPressed: () => vm.doubleLoop(deckId),
                 style: OutlinedButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 6,
+                    vertical: 2,
+                  ),
                   minimumSize: const Size(0, 26),
                 ),
-                child: const Text('2x', style: TextStyle(fontSize: 9.5, color: Colors.white)),
+                child: const Text(
+                  '2x',
+                  style: TextStyle(fontSize: 9.5, color: Colors.white),
+                ),
               ),
               ElevatedButton(
                 key: Key('deck_${deckId}_slip_btn'),
                 onPressed: () => vm.toggleSlipMode(deckId),
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: deck.isSlipModeActive ? const Color(0xFFFF9100) : const Color(0xFF282834),
-                  foregroundColor: deck.isSlipModeActive ? Colors.black : Colors.white70,
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                  backgroundColor: deck.isSlipModeActive
+                      ? tokens.accentWarning
+                      : tokens.elevatedSurface,
+                  foregroundColor: deck.isSlipModeActive
+                      ? Colors.black
+                      : Colors.white70,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 2,
+                  ),
                   minimumSize: const Size(0, 26),
                 ),
-                child: const Text('SLIP', style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.bold)),
+                child: const Text(
+                  'SLIP',
+                  style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.bold),
+                ),
               ),
               IconButton(
                 key: Key('deck_${deckId}_jump_back_btn'),
-                icon: const Icon(Icons.fast_rewind, size: 15, color: Colors.white70),
+                icon: const StudioIcon(
+                  StudioIconId.transportRewind,
+                  size: 15,
+                  color: Colors.white70,
+                  tintCustomAsset: true,
+                ),
                 padding: EdgeInsets.zero,
                 constraints: const BoxConstraints(minWidth: 26, minHeight: 26),
                 tooltip: 'Beat Jump -4',
@@ -397,7 +578,12 @@ class DjProWorkstationPanel extends StatelessWidget {
               ),
               IconButton(
                 key: Key('deck_${deckId}_jump_fwd_btn'),
-                icon: const Icon(Icons.fast_forward, size: 15, color: Colors.white70),
+                icon: const StudioIcon(
+                  StudioIconId.transportForward,
+                  size: 15,
+                  color: Colors.white70,
+                  tintCustomAsset: true,
+                ),
                 padding: EdgeInsets.zero,
                 constraints: const BoxConstraints(minWidth: 26, minHeight: 26),
                 tooltip: 'Beat Jump +4',
@@ -416,6 +602,7 @@ class DjProWorkstationPanel extends StatelessWidget {
     DjStemType type,
     String label,
     Color stemColor,
+    StudioDesignTokens tokens,
   ) {
     final isMuted = deck.stems.isMuted(type);
     return Expanded(
@@ -423,30 +610,38 @@ class DjProWorkstationPanel extends StatelessWidget {
         key: Key('deck_${deckId}_stem_${type.name}_btn'),
         onPressed: () => viewModel.toggleStem(deckId, type),
         style: ElevatedButton.styleFrom(
-          backgroundColor: isMuted ? const Color(0xFF1E1E26) : stemColor.withAlpha(210),
+          backgroundColor: isMuted
+              ? tokens.elevatedSurface
+              : stemColor.withAlpha(210),
           foregroundColor: isMuted ? Colors.white38 : Colors.black,
           padding: const EdgeInsets.symmetric(vertical: 4),
           minimumSize: const Size(0, 28),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(5),
-            side: BorderSide(color: isMuted ? const Color(0xFF383848) : stemColor),
+            side: BorderSide(color: isMuted ? tokens.borderSubtle : stemColor),
           ),
         ),
-        child: Text(label, style: const TextStyle(fontSize: 9, fontWeight: FontWeight.bold)),
+        child: Text(
+          label,
+          style: const TextStyle(fontSize: 9, fontWeight: FontWeight.bold),
+        ),
       ),
     );
   }
 
-  Color _compatibilityColor(CamelotCompatibility compat) {
+  Color _compatibilityColor(
+    CamelotCompatibility compat,
+    StudioDesignTokens tokens,
+  ) {
     switch (compat) {
       case CamelotCompatibility.perfectUnison:
       case CamelotCompatibility.relativeSwitch:
-        return const Color(0xFF00E676);
+        return tokens.accentSuccess;
       case CamelotCompatibility.harmonicStep:
       case CamelotCompatibility.energyBoost:
-        return const Color(0xFF00E5FF);
+        return tokens.accentPrimary;
       case CamelotCompatibility.harmonicClash:
-        return const Color(0xFFFF5252);
+        return tokens.accentDanger;
     }
   }
 }
