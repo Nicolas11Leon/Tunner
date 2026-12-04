@@ -1605,6 +1605,27 @@ TUNNER_ENGINE_EXPORT int32_t tunner_engine_start_duplex(TunnerAudioEngine* engin
     config.pUserData = engine;
 
     ma_result res = ma_device_init(NULL, &config, &engine->device);
+    if (res == MA_SUCCESS) {
+        engine->device_initialized = 1;
+        res = ma_device_start(&engine->device);
+        if (res == MA_SUCCESS) {
+            atomic_store_explicit(&engine->is_running, 1, memory_order_release);
+            return 0;
+        }
+        ma_device_uninit(&engine->device);
+        engine->device_initialized = 0;
+    }
+
+    /* Fallback a playback-only si captura+playback simultaneo falla (ej. microfono ocupado) */
+    ma_device_config pb_config = ma_device_config_init(ma_device_type_playback);
+    pb_config.playback.format = ma_format_f32;
+    pb_config.playback.channels = 2;
+    pb_config.sampleRate = engine->sample_rate;
+    pb_config.periodSizeInFrames = engine->block_size;
+    pb_config.dataCallback = _tunner_ma_duplex_callback;
+    pb_config.pUserData = engine;
+
+    res = ma_device_init(NULL, &pb_config, &engine->device);
     if (res != MA_SUCCESS) {
         return (int32_t)res;
     }
