@@ -2,11 +2,13 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
+import '../../../core/audio/domain/i_audio_transcoder_port.dart';
 import '../../../core/audio/domain/i_studio_audio_channel.dart';
 import '../../../core/audio/domain/i_studio_audio_engine.dart';
 import '../../../core/audio/domain/offline_wav_decoder.dart';
 import '../../../core/audio/domain/studio_audio_track_state.dart';
 import '../../../core/audio/domain/studio_transport_status.dart';
+import '../../../core/audio/infrastructure/studio_audio_channel.dart';
 import '../../../core/logging/domain/i_studio_logger.dart';
 import 'native_audio_engine_ffi.dart';
 import 'native_sequencer_ffi.dart';
@@ -24,6 +26,8 @@ class NativeStudioAudioChannel implements IStudioAudioChannel {
   final int _trackIndex;
   final int _clipCategory;
   final void Function()? _ensureDuplexStarted;
+  final IAudioTranscoderPort? _audioTranscoder;
+  final IStudioAudioChannel Function()? _fallbackChannelFactory;
   final IStudioLogger _logger;
 
   StudioTransportStatus _status = StudioTransportStatus.stopped;
@@ -34,6 +38,8 @@ class NativeStudioAudioChannel implements IStudioAudioChannel {
   bool _isLooping = false;
   String? _sourceTitle;
   bool _isDisposed = false;
+  bool _usingFallback = false;
+  IStudioAudioChannel? _fallbackChannel;
 
   Float32List? _decodedLeft;
   Float32List? _decodedRight;
@@ -50,11 +56,15 @@ class NativeStudioAudioChannel implements IStudioAudioChannel {
     required int trackIndex,
     required int clipCategory,
     void Function()? ensureDuplexStarted,
+    IAudioTranscoderPort? audioTranscoder,
+    IStudioAudioChannel Function()? fallbackChannelFactory,
     IStudioLogger logger = const NoOpStudioLogger(),
   }) : _nativeEngine = nativeEngine,
        _trackIndex = trackIndex,
        _clipCategory = clipCategory,
        _ensureDuplexStarted = ensureDuplexStarted,
+       _audioTranscoder = audioTranscoder,
+       _fallbackChannelFactory = fallbackChannelFactory,
        _logger = logger;
 
   void _emitState() {
@@ -170,6 +180,42 @@ class NativeStudioAudioChannel implements IStudioAudioChannel {
     }
   }
 
+  IStudioAudioChannel _ensureFallbackChannel() => _fallbackChannel ??=
+      _fallbackChannelFactory?.call() ??
+      StudioAudioChannel(channelId: channelId, logger: _logger);
+
+  static String? _inferCompressedExtension(
+    String? filePath,
+    String? title,
+    Uint8List? bytes,
+  ) {
+    for (final candidate in [filePath, title]) {
+      if (candidate != null && candidate.contains('.')) {
+        final ext = candidate.split('.').last.trim().toLowerCase();
+        if (ext.isNotEmpty && ext != 'wav') return ext;
+      }
+    }
+    if (bytes != null && bytes.length >= 4) {
+      if ((bytes[0] == 0x49 && bytes[1] == 0x44 && bytes[2] == 0x33) ||
+          (bytes[0] == 0xFF && (bytes[1] & 0xE0) == 0xE0)) {
+        return 'mp3';
+      }
+      if (bytes[0] == 0x66 &&
+          bytes[1] == 0x4C &&
+          bytes[2] == 0x61 &&
+          bytes[3] == 0x43) {
+        return 'flac';
+      }
+      if (bytes[0] == 0x4F &&
+          bytes[1] == 0x67 &&
+          bytes[2] == 0x67 &&
+          bytes[3] == 0x53) {
+        return 'ogg';
+      }
+    }
+    return null;
+  }
+
   @override
   Future<void> loadSource({
     String? filePath,
@@ -182,7 +228,11 @@ class NativeStudioAudioChannel implements IStudioAudioChannel {
       _nativeEngine.stopClipSlot(_activeSlotId);
       _activeSlotId = -1;
     }
+    if (_usingFallback && _fallbackChannel != null) {
+      await _fallbackChannel!.stop();
+    }
 
+    _usingFallback = false;
     _isLooping = loop;
     _sourceTitle = title;
     _status = StudioTransportStatus.stopped;
@@ -192,14 +242,12 @@ class NativeStudioAudioChannel implements IStudioAudioChannel {
     _decodedFrames = 0;
     _totalDuration = Duration.zero;
 
-    if (bytes != null && bytes.isNotEmpty) {
-      _decodeWavIntoRam(bytes);
-    } else if (filePath != null && filePath.isNotEmpty) {
+    Uint8List? rawBytes = (bytes != null && bytes.isNotEmpty) ? bytes : null;
+    if (rawBytes == null && filePath != null && filePath.isNotEmpty) {
       try {
         final file = File(filePath);
         if (await file.exists()) {
-          final fileBytes = await file.readAsBytes();
-          _decodeWavIntoRam(fileBytes);
+          rawBytes = await file.readAsBytes();
         }
       } catch (e, st) {
         _logger.warning(
@@ -211,6 +259,39 @@ class NativeStudioAudioChannel implements IStudioAudioChannel {
       }
     }
 
+    if (rawBytes != null && rawBytes.isNotEmpty) {
+      _decodeWavIntoRam(rawBytes);
+      if (_decodedFrames <= 0 && _audioTranscoder != null) {
+        final ext = _inferCompressedExtension(filePath, title, rawBytes);
+        if (ext != null &&
+            _audioTranscoder.isSupportedCompressedExtension(ext)) {
+          final wavBytes = await _audioTranscoder.transcodeToWav16BitPcm(
+            rawBytes,
+            fileExtension: ext,
+            channels: 2,
+          );
+          if (wavBytes != null && wavBytes.isNotEmpty) {
+            _decodeWavIntoRam(wavBytes);
+          }
+        }
+      }
+    }
+
+    if (_decodedFrames <= 0 &&
+        ((filePath != null && filePath.isNotEmpty) ||
+            (rawBytes != null && rawBytes.isNotEmpty))) {
+      _usingFallback = true;
+      final fb = _ensureFallbackChannel();
+      await fb.loadSource(
+        filePath: filePath,
+        bytes: rawBytes,
+        loop: loop,
+        title: title,
+      );
+      await fb.setVolume(_volume);
+      await fb.setPlaybackRate(_playbackRate);
+    }
+
     _emitState();
   }
 
@@ -220,6 +301,11 @@ class NativeStudioAudioChannel implements IStudioAudioChannel {
     final wasPaused = _status == StudioTransportStatus.paused;
     _status = StudioTransportStatus.playing;
     _emitState();
+
+    if (_usingFallback && _fallbackChannel != null) {
+      await _fallbackChannel!.play();
+      return;
+    }
 
     _ensureDuplexStarted?.call();
     if (!_nativeEngine.isNativeAvailable) return;
@@ -268,6 +354,11 @@ class NativeStudioAudioChannel implements IStudioAudioChannel {
     _status = StudioTransportStatus.paused;
     _emitState();
 
+    if (_usingFallback && _fallbackChannel != null) {
+      await _fallbackChannel!.pause();
+      return;
+    }
+
     if (_activeSlotId >= 0) {
       _nativeEngine.pauseClipSlot(_activeSlotId, true);
     }
@@ -279,6 +370,11 @@ class NativeStudioAudioChannel implements IStudioAudioChannel {
     _status = StudioTransportStatus.stopped;
     _currentPosition = Duration.zero;
     _emitState();
+
+    if (_usingFallback && _fallbackChannel != null) {
+      await _fallbackChannel!.stop();
+      return;
+    }
 
     if (_activeSlotId >= 0) {
       _nativeEngine.stopClipSlot(_activeSlotId);
@@ -300,6 +396,11 @@ class NativeStudioAudioChannel implements IStudioAudioChannel {
     _currentPosition = position < Duration.zero ? Duration.zero : position;
     _emitState();
 
+    if (_usingFallback && _fallbackChannel != null) {
+      await _fallbackChannel!.seek(_currentPosition);
+      return;
+    }
+
     if (_activeSlotId >= 0 && _decodedFrames > 0) {
       final framePos =
           ((_currentPosition.inMicroseconds / 1000000.0) * _decodedSampleRate)
@@ -313,6 +414,11 @@ class NativeStudioAudioChannel implements IStudioAudioChannel {
   Future<void> setVolume(double volume) async {
     if (_isDisposed) return;
     _volume = volume.clamp(0.0, 1.0);
+    if (_usingFallback && _fallbackChannel != null) {
+      await _fallbackChannel!.setVolume(_volume);
+      _emitState();
+      return;
+    }
     // Invariante determinista: nunca reanudar reproduccion durante setVolume si esta en pausa.
     if (_activeSlotId >= 0) {
       _nativeEngine.setClipGain(_activeSlotId, _volume);
@@ -324,6 +430,11 @@ class NativeStudioAudioChannel implements IStudioAudioChannel {
   Future<void> setPlaybackRate(double rate) async {
     if (_isDisposed) return;
     _playbackRate = rate.clamp(0.5, 2.0);
+    if (_usingFallback && _fallbackChannel != null) {
+      await _fallbackChannel!.setPlaybackRate(_playbackRate);
+      _emitState();
+      return;
+    }
     if (_activeSlotId >= 0) {
       _nativeEngine.setClipPlaybackRate(_activeSlotId, _playbackRate);
     }
@@ -335,6 +446,7 @@ class NativeStudioAudioChannel implements IStudioAudioChannel {
     if (_isDisposed) return;
     await stop();
     _isDisposed = true;
+    await _fallbackChannel?.dispose();
     await _stateController.close();
   }
 }
@@ -347,6 +459,7 @@ class NativeStudioAudioEngine implements IStudioAudioEngine {
   final bool _ownsNativeEngine;
   final bool _ownsSequencer;
   final bool autoStartDuplex;
+  final IAudioTranscoderPort? audioTranscoder;
   final IStudioLogger _logger;
 
   final Map<String, NativeStudioAudioChannel> _channels = {};
@@ -357,6 +470,7 @@ class NativeStudioAudioEngine implements IStudioAudioEngine {
     NativeAudioEngineFfi? nativeEngine,
     NativeSequencerFfi? sequencer,
     this.autoStartDuplex = true,
+    this.audioTranscoder,
     IStudioLogger logger = const NoOpStudioLogger(),
   }) : nativeEngine = nativeEngine ?? NativeAudioEngineFfi(),
        _ownsNativeEngine = nativeEngine == null,
@@ -459,6 +573,7 @@ class NativeStudioAudioEngine implements IStudioAudioEngine {
       trackIndex: _resolveTrackIndex(normalizedId),
       clipCategory: _resolveCategory(normalizedId),
       ensureDuplexStarted: ensureDuplexStarted,
+      audioTranscoder: audioTranscoder,
       logger: _logger,
     );
     _channels[normalizedId] = fresh;
