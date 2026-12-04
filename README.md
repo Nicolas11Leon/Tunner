@@ -2,18 +2,18 @@
 
 [![License: AGPL v3](https://img.shields.io/badge/License-AGPL_v3-blue.svg)](LICENSE)
 [![CI Pipeline](https://github.com/Nicolas11Leon/Tunner/actions/workflows/ci.yml/badge.svg)](https://github.com/Nicolas11Leon/Tunner/actions/workflows/ci.yml)
-[![Tests: 1449 Automated Passing](https://img.shields.io/badge/Tests-1449%20Automated-brightgreen.svg)]()
+[![Tests: 3650+ Automated Passing](https://img.shields.io/badge/Tests-3650%2B%20Automated-brightgreen.svg)]()
 [![Code Quality: 0 Errors / 0 Warnings](https://img.shields.io/badge/Analyze-0%20Errors%20%2F%200%20Warnings-success.svg)]()
 [![Architecture: Clean Architecture](https://img.shields.io/badge/Architecture-Clean%20Architecture-informational.svg)]()
 [![Privacy: 100% Offline--First](https://img.shields.io/badge/Privacy-100%25%20Offline--First-blueviolet.svg)]()
 [![Latency: Sub--10ms Target](https://img.shields.io/badge/Latency-Sub--10ms%20Target-orange.svg)]()
 [![Native FFI: C SIMD DSP](https://img.shields.io/badge/Native_FFI-C_SIMD_DSP-critical.svg)](native/dsp/)
-[![MCP Server: 17 Modules](https://img.shields.io/badge/MCP_Server-17_Modules-9cf.svg)](lib/mcp/)
+[![MCP Server: 23 Modules](https://img.shields.io/badge/MCP_Server-23_Modules-9cf.svg)](lib/mcp/)
 [![Framework: Flutter](https://img.shields.io/badge/Framework-Flutter-02569B.svg)]()
 [![Platform: Linux | Android | macOS | Windows](https://img.shields.io/badge/Platform-Linux%20%7C%20Android%20%7C%20iOS%20%7C%20macOS%20%7C%20Windows-lightgrey.svg)]()
 [![Contributing: Welcome](https://img.shields.io/badge/Contributions-Welcome-brightgreen.svg)](CONTRIBUTING.md)
 
-> **Tunner** es una estación de trabajo acústica, DAW modular, motor de notación vectorial SMuFL, consola DJ y suite pedagógica de código abierto de grado conservatorio. Ejecutable **100% offline-first** en un único binario local con aceleración nativa C SIMD (`dart:ffi`) y servidor MCP nativo en Dart, reúne: afinación estroboscópica virtual de ultra precisión ($\pm 0.1\text{ cents}$), algoritmo McLeod Pitch Method (MPM con NSDF), reconocimiento tímbrico multivariado de instrumentos, suite vocal con Auto-Tune TD-PSOLA en tiempo real y modo Melodyne, motor vectorial de partituras SMuFL a 60/120 FPS con previsualización *Ghost Note*, bucle A-B de compases y transcripción polifónica en vivo, sintetizador SoundFont SF2 en memoria, **Rack de Estudio Modular** con *Smart Controls* bidireccionales y enrutamiento matricial (`StudioPatchbayRoutingService` / `SignalBus`), **Bóveda Multimedia** con timeline multipista y scrubbing, **Consola DJ Dual-Deck** con separación de stems y presets de 1 clic, **Tutor de Entonación Justa** (12 fundamentales cromáticas y comparador `12-TET vs. JI`), **Entrenador Auditivo Ebbinghaus**, **Tunner DSL + Terminal REPL**, contenedores de proyecto `.tun` con explorador estilo IDE, importador/exportador universal (MusicXML 3.1, MIDI SMF, ABC, PDF/OMR, WAV/MP3) y sistema de diseño multi-tema (`Obsidian Pro`, `Conservatory Ivory`, `OLED Monochrome`).
+> **Tunner** es una estación de trabajo acústica, DAW modular, motor de notación vectorial SMuFL, consola DJ y suite pedagógica de código abierto de grado conservatorio. Ejecutable **100% offline-first** en un único binario local con aceleración nativa C SIMD (`dart:ffi`) y servidor MCP nativo en Dart (`23` módulos, `78` recursos, `192` herramientas y `44` prompts), reúne: afinación estroboscópica virtual de ultra precisión ($\pm 0.1\text{ cents}$), algoritmo McLeod Pitch Method (MPM con NSDF), reconocimiento tímbrico multivariado de instrumentos, suite vocal con Auto-Tune TD-PSOLA en tiempo real y modo Melodyne, motor vectorial de partituras SMuFL Bravura a 60/120 FPS con **Gran Pentagrama** (`brace` `0xE000`), *Ghost Note*, bucle A-B de compases y **descompositor polifónico FFT Radix-2**, **10 Estudios Simulables clase GarageBand** con Hub unificado (`GarageBandMultiInstrumentHubWidget`), **Alexandria Sequence Library** (`TALX`/`TSEQ` lossless), sintetizador SoundFont SF2 en memoria, **Rack de Estudio Modular** con *Smart Controls* bidireccionales y enrutamiento matricial (`StudioPatchbayRoutingService` / `SignalBus`), **Bóveda Multimedia** con timeline multipista y scrubbing, **Consola DJ Dual-Deck** con separación de stems y exportación por instrumento, **Tutor de Entonación Justa** (12 fundamentales cromáticas y comparador `12-TET vs. JI`), **Entrenador Auditivo Ebbinghaus**, **Tunner DSL + Terminal REPL**, contenedores de proyecto `.tun` con explorador estilo IDE, importador/exportador universal (MusicXML 4.0, MIDI SMF, ABC, PDF/OMR, WAV/MP3) y sistema de diseño multi-tema 100% tokenizado (`Obsidian Pro`, `Conservatory Ivory`, `OLED Monochrome`).
 
 ---
 
@@ -143,8 +143,8 @@ El desarrollo de Tunner se estructura en fases secuenciales e iteraciones de cal
 ```mermaid
 flowchart LR
     Fase1["Fase 1: Motor & Acustica\n(Completada)"] --> Fase2["Fase 2: Suites Sinergeticas & UX\n(Completada - Olas 1 a 7)"]
-    Fase2 --> Fase3["Fase 3: FFI Nativo & Audio HD\n(En Progreso - libtunner_dsp)"]
-    Fase3 --> Fase4["Fase 4: Pedagogia Adaptativa & Release\n(En Progreso)"]
+    Fase2 --> Fase3["Fase 3: FFI Nativo, Studios & Audio HD\n(Completada - P1 a P8)"]
+    Fase3 --> Fase4["Fase 4: Endurecimiento, CI 4x & Release v1.0\n(En Curso - QA Hardware)"]
 ```
 
 ### 4.1 Fase 1: Motor Fundamental y Acústica de Precisión (Completada)
@@ -160,17 +160,18 @@ flowchart LR
 * [x] **Partitura Táctil & Manipulación Directa:** *Ghost Note SMuFL* al pasar el cursor (`US-UX-12`), bucle A-B real de compases conectado a `ScorePlaybackCoordinator` (`US-HC-03`, `US-UX-11`), Popover estilo Dorico y barra inline de 5-Stems.
 * [x] **Rack Modular & Hiperconectividad (`StudioPatchbayRoutingService` / `SignalBus`):** 6 macro-perillas *Smart Controls* con enlace DSP bidireccional (`US-HC-02`), mini-módulos vivos `djConsole` / `stemMixer` y perillas rotatorias tokenizadas (`US-UX-15`).
 * [x] **Bóveda Multimedia (`MediaVault`) & Consola DJ Dual-Deck:** Timeline multipista con preescucha inline `Play/Stop` y scrubbing (`US-UX-17`), enrutamiento `MediaVault <-> DJ / Canal C` (`US-HC-01`), inyección real de `activePackage` (`US-HC-04`), presets 1-clic de Stems (`Acapella / Instrumental / Todos`) y quick-snap de Crossfader (`US-UX-16`).
-* [x] **Tunner DSL, Contenedor `.tun` y Servidor MCP:** Intérprete `Tunner DSL` con Terminal REPL integrado, sistema de archivos estilo VS Code y servidor MCP nativo en Dart (`lib/mcp/`) con 17 módulos.
+* [x] **Tunner DSL, Contenedor `.tun` y Servidor MCP:** Intérprete `Tunner DSL` con Terminal REPL integrado, sistema de archivos estilo VS Code y servidor MCP nativo en Dart (`lib/mcp/`) con 23 módulos (`78` resources, `192` tools, `44` prompts).
 
-### 4.3 Fase 3: Aceleración FFI Nativa y Expansión de Sonidos (En Progreso)
-* [x] **Biblioteca Nativa C SIMD (`native/dsp/`):** `tunner_dsp.c` / `tunner_dsp.h` con `tunner_apply_gain`, `tunner_vector_sum` y `tunner_autocorrelate` integrados vía `dart:ffi`.
+### 4.3 Fase 3: Aceleración FFI Nativa, Estudios Simulables y Expansión Polifónica (Completada)
+* [x] **Biblioteca Nativa C SIMD (`native/dsp/`):** `tunner_dsp.c` / `tunner_dsp.h` (`miniaudio` pull-graph, filtros biquad, autocorrelación, `tinysoundfont`) integrados vía `dart:ffi`.
 * [x] **Reverberación & Audio Espacial 3D:** Reverberación Schroeder-Moorer y paneo binaural HRTF (ITD/ILD).
-* [ ] **Expansión `tunner_dsp_engine` & SFZ:** Migrar filtros biquad completos, TD-PSOLA y soporte multicapa SFZ con *velocity switching* a C++/Rust FFI ($\le 3\text{ ms}$).
+* [x] **10 Estudios Simulables Clase GarageBand & MCP:** `Guitar`, `Piano`, `Bass`, `Drums` y 6 estudios extendidos en `EnsembleInstrumentStudioEngine` (*Smart Strings*, *Brass Section*, *Woodwind Solo*, *Analog Synth Pad*, *World Plucked*, *Latin Percussion*) con `GarageBandMultiInstrumentHubWidget` y 5 módulos MCP dedicados.
+* [x] **Alexandria Sequence Library & Descompositor Polifónico FFT:** Compresión lossless `TALX`/`TSEQ` (`AlexandriaLibraryMcpModule`), descompositor FFT Radix-2 (`FftPolyphonicInstrumentDecomposer`), **Gran Pentagrama SMuFL** (`InstrumentClef.grandStaff` + `brace` `0xE000`) y *Partituras Pregrabadas* de bajo/ritmo exportables a Decks A/B.
 
-### 4.4 Fase 4: Pedagogía Adaptativa, Endurecimiento y Certificación v1.0 (En Progreso)
+### 4.4 Fase 4: Endurecimiento Arquitectónico, CI Ágil y Certificación v1.0 (En Curso)
 * [x] **Bucle Pedagógico Cerrado & Ebbinghaus:** Generación de ejercicios correctivos desde `PracticeReportModal` (`US-HC-06`), acoplamiento adaptativo de `BlindEarTrainerModal` con curva de olvido Ebbinghaus (`US-HC-07`), flujo de 3 etapas y puentes inline Acorde->Dron/Tutor (`US-UX-14`) y 12 fundamentales cromáticas con comparador `12-TET vs. JI` (`US-UX-18`).
 * [x] **Certificación PDF con Integridad SHA-256** y catálogo canónico TTC.
-* [ ] **Cierre de 2 regresiones de prueba y 25 lints `info`:** Resolver `arch_1_clean_architecture_boundaries_test.dart` (`studio_explorer_action_header.dart` -> `data/platform_file_gateway.dart`), ajustar `modular_studio_rack_widget_test.dart` y añadir `@override` faltantes en 3 archivos de dominio.
+* [x] **Auditoría Arquitectónica Completa (P1–P8, US-9, US-10):** Núcleo compartido `lib/core/music_domain/` sin ciclos SCC (`ARCH-07`), dominio 100% puro sin `dart:io` (`ARCH-09`), atomización de `TunerViewModel` en 12 controladores/mixins (`US-10`), migración integral de tokens y `StudioIcon` (`US-9`), `flutter analyze` con **0 issues** y CI con sharding paralelo `4x` + gate de cobertura $\ge 70\%$.
 * [ ] **Pruebas manuales de campo en hardware físico:** Ejecutar los 10 escenarios de [01_v1_0_0_manual_qa_validation_protocol.md](docs/06_qa_and_manual_testing/01_v1_0_0_manual_qa_validation_protocol.md) y actualizar `docs/07_releases/release_notes_v1.0.0.md` + tag oficial `v1.0.0`.
 
 ---
@@ -261,21 +262,22 @@ El proyecto implementa la arquitectura **Monolito Modular Feature-First con Clea
 
 ```
 tunner/
-├── lib/                            # 503 archivos Dart (Clean Architecture modular)
+├── lib/                            # 727 archivos Dart (Clean Architecture modular, cero ciclos SCC)
 │   ├── core/                       # Nucleo transversal del Studio OS
 │   │   ├── audio/                  # Motor maestro I/O, captura, cadena DSP, reverb/binaural
 │   │   ├── channels/               # StudioPatchbayRoutingService y matriz de canales
-│   │   ├── design_system/          # Atomos, moleculas y tokens multi-tema
+│   │   ├── design_system/          # Atomos, moleculas, StudioIcon y tokens multi-tema
 │   │   ├── docking/                # Sistema profesional de ventanas acoplables (DAW docking)
 │   │   ├── domain/                 # Primitivas musicales puras en Dart
 │   │   ├── dsl/                    # Lexer, parser, AST e interprete de Tunner DSL
 │   │   ├── file_system/            # Explorador estilo VS Code y gestion de activos locales
 │   │   ├── logging/                # Telemetria estructurada local
+│   │   ├── music_domain/           # Shared Kernel musical puro (ScoreTree, Clefs, SongPackage)
 │   │   ├── packaging/              # Empaquetado multiplataforma
 │   │   ├── terminal/               # Consola REPL integrada para Tunner DSL
 │   │   └── theme/                  # Obsidian Pro, Conservatory Ivory y OLED Monochrome
-│   ├── mcp/                        # Servidor MCP nativo en Dart (17 modulos, fachada headless)
-│   ├── features/                   # 31 modulos feature-first
+│   ├── mcp/                        # Servidor MCP nativo en Dart (23 modulos, fachada headless)
+│   ├── features/                   # 32 modulos feature-first
 │   │   ├── acoustic_lab/           # Espectrograma de armonicos FFT y centroide timbrico
 │   │   ├── audio_synthesizer/      # Sintetizador SoundFont SF2 y envolventes ADSR
 │   │   ├── chord_analyzer/         # Analizador polifonico y visualizador armonico H1-H8
@@ -309,8 +311,8 @@ tunner/
 │   │   └── workspaces/             # Espacios de trabajo unificados (Aprendizaje, Lab, Partitura)
 │   └── main.dart                   # Punto de entrada de la aplicacion
 ├── native/dsp/                     # Biblioteca nativa C SIMD (tunner_dsp.c / tunner_dsp.h)
-├── test/                           # 300 archivos de prueba (1,665 casos unitarios, widget y E2E)
-├── docs/                           # 218 Casos de Uso, 210 ADRs, 180+ Planes y Especificaciones
+├── test/                           # 406 archivos de prueba (3,650+ casos unitarios, widget, E2E y arquitectura)
+├── docs/                           # 267 Casos de Uso, 281 ADRs, Planes y Especificaciones
 └── CONTRIBUTING.md                 # Guia detallada para colaboradores del proyecto
 ```
 
@@ -372,6 +374,7 @@ Bajo los principios fundamentales de la licencia AGPLv3:
 
 ### 8.2 Autoría y Dirección de Arquitectura
 * **Autor Original y Arquitecto del Sistema:** **Nicolás León** ([@Nicolas11Leon](https://github.com/Nicolas11Leon)).
+* **Colaboración Destacada:** **Mateo** ([@mateolp2309-dotcom](https://github.com/mateolp2309-dotcom)) — Co-autor en la suite de 10 Estudios Simulables clase GarageBand, *Alexandria Sequence Library* (`TALX`/`TSEQ`), descompositor polifónico FFT y Gran Pentagrama.
 * **Constitución de Desarrollo:** Toda la arquitectura, el diseño de clases y la disciplina de latencia sub-10ms se rigen estrictamente bajo los mandatos no negociables de [AGENTS.md](AGENTS.md).
 
 ### 8.3 Agradecimientos y Créditos Científicos y Tecnológicos
