@@ -303,6 +303,36 @@ void main() {
         await channel.dispose();
       },
     );
+
+    test(
+      'NativeStudioAudioChannel falls back to StudioAudioChannel when miniaudio duplex is not running',
+      () async {
+        final wavBytes = const CanonicalWavCodec().encodeMono16Bit(
+          Float64List.fromList([0.25, -0.25, 0.5, -0.5]),
+          sampleRate: 44100,
+        );
+        final fakeEngine = _FakeNativeEngineFfi(duplexRunning: false);
+        final fakeFallback = _SpyAudioPlayer();
+        final channel = NativeStudioAudioChannel(
+          channelId: 'dj_deck_a',
+          nativeEngine: fakeEngine,
+          trackIndex: 7,
+          clipCategory: TunnerClipCategory.channel,
+          isHardwareOutputUnavailable: () => !fakeEngine.isDuplexRunning,
+          fallbackChannelFactory: () => StudioAudioChannel(
+            channelId: 'dj_deck_a',
+            injectedPlayer: fakeFallback,
+          ),
+        );
+
+        await channel.loadSource(bytes: wavBytes, title: 'wav_track.wav');
+        await channel.play();
+
+        expect(fakeEngine.playedClips, 0);
+        expect(fakeFallback.calls, contains('play:BytesSource'));
+        await channel.dispose();
+      },
+    );
   });
 }
 
@@ -324,10 +354,16 @@ class _FixedWavTranscoder implements IAudioTranscoderPort {
 }
 
 class _FakeNativeEngineFfi implements NativeAudioEngineFfi {
+  final bool duplexRunning;
   int playedClips = 0;
+
+  _FakeNativeEngineFfi({this.duplexRunning = true});
 
   @override
   bool get isNativeAvailable => true;
+
+  @override
+  bool get isDuplexRunning => duplexRunning;
 
   @override
   bool isClipSlotActive(int slotId) => false;

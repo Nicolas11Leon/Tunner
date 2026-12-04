@@ -26,6 +26,7 @@ class NativeStudioAudioChannel implements IStudioAudioChannel {
   final int _trackIndex;
   final int _clipCategory;
   final void Function()? _ensureDuplexStarted;
+  final bool Function()? _isHardwareOutputUnavailable;
   final IAudioTranscoderPort? _audioTranscoder;
   final IStudioAudioChannel Function()? _fallbackChannelFactory;
   final IStudioLogger _logger;
@@ -40,6 +41,8 @@ class NativeStudioAudioChannel implements IStudioAudioChannel {
   bool _isDisposed = false;
   bool _usingFallback = false;
   IStudioAudioChannel? _fallbackChannel;
+  String? _lastFilePath;
+  Uint8List? _lastRawBytes;
 
   Float32List? _decodedLeft;
   Float32List? _decodedRight;
@@ -56,6 +59,7 @@ class NativeStudioAudioChannel implements IStudioAudioChannel {
     required int trackIndex,
     required int clipCategory,
     void Function()? ensureDuplexStarted,
+    bool Function()? isHardwareOutputUnavailable,
     IAudioTranscoderPort? audioTranscoder,
     IStudioAudioChannel Function()? fallbackChannelFactory,
     IStudioLogger logger = const NoOpStudioLogger(),
@@ -63,6 +67,7 @@ class NativeStudioAudioChannel implements IStudioAudioChannel {
        _trackIndex = trackIndex,
        _clipCategory = clipCategory,
        _ensureDuplexStarted = ensureDuplexStarted,
+       _isHardwareOutputUnavailable = isHardwareOutputUnavailable,
        _audioTranscoder = audioTranscoder,
        _fallbackChannelFactory = fallbackChannelFactory,
        _logger = logger;
@@ -233,6 +238,8 @@ class NativeStudioAudioChannel implements IStudioAudioChannel {
     }
 
     _usingFallback = false;
+    _lastFilePath = filePath;
+    _lastRawBytes = null;
     _isLooping = loop;
     _sourceTitle = title;
     _status = StudioTransportStatus.stopped;
@@ -260,6 +267,7 @@ class NativeStudioAudioChannel implements IStudioAudioChannel {
     }
 
     if (rawBytes != null && rawBytes.isNotEmpty) {
+      _lastRawBytes = rawBytes;
       _decodeWavIntoRam(rawBytes);
       if (_decodedFrames <= 0 && _audioTranscoder != null) {
         final ext = _inferCompressedExtension(filePath, title, rawBytes);
@@ -308,7 +316,24 @@ class NativeStudioAudioChannel implements IStudioAudioChannel {
     }
 
     _ensureDuplexStarted?.call();
-    if (!_nativeEngine.isNativeAvailable) return;
+    final hardwareUnavailable = _isHardwareOutputUnavailable?.call() ?? false;
+    if (!_nativeEngine.isNativeAvailable || hardwareUnavailable) {
+      if ((_lastFilePath != null && _lastFilePath!.isNotEmpty) ||
+          (_lastRawBytes != null && _lastRawBytes!.isNotEmpty)) {
+        _usingFallback = true;
+        final fb = _ensureFallbackChannel();
+        await fb.loadSource(
+          filePath: _lastFilePath,
+          bytes: _lastRawBytes,
+          loop: _isLooping,
+          title: _sourceTitle,
+        );
+        await fb.setVolume(_volume);
+        await fb.setPlaybackRate(_playbackRate);
+        await fb.play();
+      }
+      return;
+    }
 
     if (wasPaused &&
         _activeSlotId >= 0 &&
@@ -573,6 +598,8 @@ class NativeStudioAudioEngine implements IStudioAudioEngine {
       trackIndex: _resolveTrackIndex(normalizedId),
       clipCategory: _resolveCategory(normalizedId),
       ensureDuplexStarted: ensureDuplexStarted,
+      isHardwareOutputUnavailable: () =>
+          autoStartDuplex && !nativeEngine.isDuplexRunning,
       audioTranscoder: audioTranscoder,
       logger: _logger,
     );
