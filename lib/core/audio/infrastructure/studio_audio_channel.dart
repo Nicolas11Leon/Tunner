@@ -25,7 +25,9 @@ class StudioAudioChannel implements IStudioAudioChannel {
     if (error is MissingPluginException || error is UnimplementedError) {
       return true;
     }
-    if (error is FlutterError || error is AssertionError || error is StateError) {
+    if (error is FlutterError ||
+        error is AssertionError ||
+        error is StateError) {
       final msg = error.toString();
       return msg.contains('Binding') ||
           msg.contains('MissingPluginException') ||
@@ -73,17 +75,17 @@ class StudioAudioChannel implements IStudioAudioChannel {
           created
               .setReleaseMode(_isLooping ? ReleaseMode.loop : ReleaseMode.stop)
               .catchError((Object error, StackTrace stackTrace) {
-            if (_isUnavailablePluginError(error)) {
-              _markPluginUnavailable(error, stackTrace);
-            } else {
-              _logger.warning(
-                'StudioAudioChannel',
-                '[$channelId] Error inicializando AudioPlayer: $error',
-                error: error,
-                stackTrace: stackTrace,
-              );
-            }
-          }),
+                if (_isUnavailablePluginError(error)) {
+                  _markPluginUnavailable(error, stackTrace);
+                } else {
+                  _logger.warning(
+                    'StudioAudioChannel',
+                    '[$channelId] Error inicializando AudioPlayer: $error',
+                    error: error,
+                    stackTrace: stackTrace,
+                  );
+                }
+              }),
         );
       }
       return _playerInstance = created;
@@ -116,7 +118,48 @@ class StudioAudioChannel implements IStudioAudioChannel {
 
   double? _queuedVolume;
   bool _isProcessingVolume = false;
+  bool _isStartingPlayback = false;
   bool _isDisposed = false;
+
+  static String? _detectBytesMimeType(Uint8List bytes, String? title) {
+    if (bytes.length >= 12 &&
+        bytes[0] == 0x52 &&
+        bytes[1] == 0x49 &&
+        bytes[2] == 0x46 &&
+        bytes[3] == 0x46 &&
+        bytes[8] == 0x57 &&
+        bytes[9] == 0x41 &&
+        bytes[10] == 0x56 &&
+        bytes[11] == 0x45) {
+      return 'audio/wav';
+    }
+    if (bytes.length >= 3 &&
+        ((bytes[0] == 0x49 && bytes[1] == 0x44 && bytes[2] == 0x33) ||
+            (bytes[0] == 0xFF && (bytes[1] & 0xE0) == 0xE0))) {
+      return 'audio/mpeg';
+    }
+    if (bytes.length >= 4 &&
+        bytes[0] == 0x66 &&
+        bytes[1] == 0x4C &&
+        bytes[2] == 0x61 &&
+        bytes[3] == 0x43) {
+      return 'audio/flac';
+    }
+    if (bytes.length >= 4 &&
+        bytes[0] == 0x4F &&
+        bytes[1] == 0x67 &&
+        bytes[2] == 0x67 &&
+        bytes[3] == 0x53) {
+      return 'audio/ogg';
+    }
+    final lower = title?.toLowerCase() ?? '';
+    if (lower.endsWith('.wav')) return 'audio/wav';
+    if (lower.endsWith('.mp3')) return 'audio/mpeg';
+    if (lower.endsWith('.flac')) return 'audio/flac';
+    if (lower.endsWith('.ogg')) return 'audio/ogg';
+    if (lower.endsWith('.m4a') || lower.endsWith('.aac')) return 'audio/mp4';
+    return null;
+  }
 
   StudioAudioChannel({
     required this.channelId,
@@ -124,10 +167,10 @@ class StudioAudioChannel implements IStudioAudioChannel {
     AudioPlayer Function()? playerFactory,
     bool disablePlatformPlugin = false,
     IStudioLogger logger = const NoOpStudioLogger(),
-  })  : _injectedPlayer = injectedPlayer,
-        _playerFactory = playerFactory,
-        _disablePlatformPlugin = disablePlatformPlugin,
-        _logger = logger {
+  }) : _injectedPlayer = injectedPlayer,
+       _playerFactory = playerFactory,
+       _disablePlatformPlugin = disablePlatformPlugin,
+       _logger = logger {
     _initPlayerListeners();
   }
 
@@ -250,13 +293,18 @@ class StudioAudioChannel implements IStudioAudioChannel {
       if (filePath != null && filePath.isNotEmpty) {
         await p.setSource(DeviceFileSource(filePath));
       } else if (bytes != null && bytes.isNotEmpty) {
-        await p.setSource(BytesSource(bytes, mimeType: 'audio/wav'));
+        await p.setSource(
+          BytesSource(bytes, mimeType: _detectBytesMimeType(bytes, title)),
+        );
       }
     } catch (e, st) {
       if (_isUnavailablePluginError(e)) {
         _markPluginUnavailable(e, st);
       } else {
-        _logger.warning('StudioAudioChannel', '[$channelId] Error cargando fuente: $e');
+        _logger.warning(
+          'StudioAudioChannel',
+          '[$channelId] Error cargando fuente: $e',
+        );
       }
     }
     _emitState();
@@ -273,6 +321,7 @@ class StudioAudioChannel implements IStudioAudioChannel {
 
     if (p == null) return;
 
+    _isStartingPlayback = true;
     try {
       await p.setReleaseMode(_isLooping ? ReleaseMode.loop : ReleaseMode.stop);
 
@@ -284,7 +333,12 @@ class StudioAudioChannel implements IStudioAudioChannel {
         if (_loadedFilePath != null && _loadedFilePath!.isNotEmpty) {
           await p.play(DeviceFileSource(_loadedFilePath!));
         } else if (_loadedBytes != null && _loadedBytes!.isNotEmpty) {
-          await p.play(BytesSource(_loadedBytes!, mimeType: 'audio/wav'));
+          await p.play(
+            BytesSource(
+              _loadedBytes!,
+              mimeType: _detectBytesMimeType(_loadedBytes!, _sourceTitle),
+            ),
+          );
         } else {
           await p.resume();
         }
@@ -302,6 +356,8 @@ class StudioAudioChannel implements IStudioAudioChannel {
         _status = StudioTransportStatus.error;
         _emitState();
       }
+    } finally {
+      _isStartingPlayback = false;
     }
   }
 
@@ -322,7 +378,10 @@ class StudioAudioChannel implements IStudioAudioChannel {
       if (_isUnavailablePluginError(e)) {
         _markPluginUnavailable(e, st);
       } else {
-        _logger.warning('StudioAudioChannel', '[$channelId] Error en pause: $e');
+        _logger.warning(
+          'StudioAudioChannel',
+          '[$channelId] Error en pause: $e',
+        );
       }
     }
   }
@@ -388,15 +447,18 @@ class StudioAudioChannel implements IStudioAudioChannel {
         // En Linux GStreamer, si está reproduciendo activamente y target es 0,
         // usamos 0.0001 (-80 dBFS) para que no congele el sink.
         // Pero si el estado del canal está en PAUSA o STOPPED, se aplica target directamente.
-        final effectiveVol = (_status == StudioTransportStatus.playing && target <= 0.001)
+        final effectiveVol =
+            (_status == StudioTransportStatus.playing && target <= 0.001)
             ? 0.0001
             : target;
 
         await p.setVolume(effectiveVol.clamp(0.0, 1.0));
 
-        // REGLA CARDINAL: Si el canal está en pausa o detenido, NUNCA ejecutar resume().
-        // Solo si el canal está explícitamente en modo playing se asegura la fluidez acústica continua.
-        if (target > 0.005 && _status == StudioTransportStatus.playing) {
+        // REGLA CARDINAL: Si el canal está en pausa o detenido, o si play() está arrancando
+        // la fuente de audio, NUNCA ejecutar resume() prematuro.
+        if (target > 0.005 &&
+            _status == StudioTransportStatus.playing &&
+            !_isStartingPlayback) {
           final state = p.state;
           if (state != PlayerState.playing) {
             try {
@@ -422,7 +484,10 @@ class StudioAudioChannel implements IStudioAudioChannel {
           _queuedVolume = null;
           break;
         }
-        _logger.warning('StudioAudioChannel', '[$channelId] Error en setVolume: $e');
+        _logger.warning(
+          'StudioAudioChannel',
+          '[$channelId] Error en setVolume: $e',
+        );
       }
     }
 
@@ -443,7 +508,10 @@ class StudioAudioChannel implements IStudioAudioChannel {
       if (_isUnavailablePluginError(e)) {
         _markPluginUnavailable(e, st);
       } else {
-        _logger.warning('StudioAudioChannel', '[$channelId] Error en setPlaybackRate: $e');
+        _logger.warning(
+          'StudioAudioChannel',
+          '[$channelId] Error en setPlaybackRate: $e',
+        );
       }
     }
   }
@@ -469,12 +537,18 @@ class StudioAudioChannel implements IStudioAudioChannel {
           if (_isUnavailablePluginError(e)) {
             _markPluginUnavailable(e, st);
           } else {
-            _logger.warning('StudioAudioChannel', '[$channelId] Error al liberar reproductor: $e');
+            _logger.warning(
+              'StudioAudioChannel',
+              '[$channelId] Error al liberar reproductor: $e',
+            );
           }
         }
       }
     } catch (e) {
-      _logger.warning('StudioAudioChannel', '[$channelId] Error al liberar recursos: $e');
+      _logger.warning(
+        'StudioAudioChannel',
+        '[$channelId] Error al liberar recursos: $e',
+      );
     } finally {
       _playerInstance = null;
       _status = StudioTransportStatus.stopped;
