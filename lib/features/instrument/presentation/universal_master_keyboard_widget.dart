@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import '../../../core/design_system/studio_design_system.dart';
 import 'package:flutter/services.dart';
 import '../../../core/domain/theory/theory.dart' hide Key;
 import '../../audio_synthesizer/domain/i_audio_synthesizer_service.dart';
@@ -37,7 +38,9 @@ class UniversalMasterKeyboardWidget extends StatefulWidget {
       showModalBottomSheet<void>(
         context: context,
         isScrollControlled: true,
-        backgroundColor: const Color(0xFF0F172A),
+        backgroundColor: StudioThemeScope.tokensOf(
+          context,
+        ).panelHeaderBackground,
         shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
         ),
@@ -226,8 +229,8 @@ class _UniversalMasterKeyboardWidgetState
       child: Container(
         height: 480,
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-        decoration: const BoxDecoration(
-          color: Color(0xFF0F172A),
+        decoration: BoxDecoration(
+          color: StudioThemeScope.tokensOf(context).panelHeaderBackground,
           borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
         ),
         child: Column(
@@ -255,7 +258,12 @@ class _UniversalMasterKeyboardWidgetState
                   ],
                 ),
                 IconButton(
-                  icon: Icon(Icons.tune, color: primaryColor, size: 20),
+                  icon: StudioIcon(
+                    StudioIconId.moduleTuner,
+                    color: primaryColor,
+                    size: 20,
+                    tintCustomAsset: true,
+                  ),
                   tooltip: 'Personalizar Afinación & Timbre',
                   onPressed: () {
                     InstrumentCustomizationModal.show(
@@ -283,17 +291,20 @@ class _UniversalMasterKeyboardWidgetState
               ),
               child: Row(
                 children: [
-                  const Icon(
-                    Icons.queue_music,
-                    color: Color(0xFF38BDF8),
+                  StudioIcon(
+                    StudioIconId.moduleScoreSheet,
+                    color: StudioThemeScope.tokensOf(context).accentPrimary,
                     size: 18,
+                    tintCustomAsset: true,
                   ),
                   const SizedBox(width: 8),
                   Expanded(
                     child: DropdownButtonHideUnderline(
                       child: DropdownButton<MusicalPhraseEntity>(
                         value: _selectedPhrase,
-                        dropdownColor: const Color(0xFF1E293B),
+                        dropdownColor: StudioThemeScope.tokensOf(
+                          context,
+                        ).elevatedSurface,
                         isDense: true,
                         style: const TextStyle(
                           color: Colors.white,
@@ -323,7 +334,7 @@ class _UniversalMasterKeyboardWidgetState
                   ElevatedButton.icon(
                     style: ElevatedButton.styleFrom(
                       backgroundColor: _isPlayingPhrase
-                          ? const Color(0xFFEF4444)
+                          ? StudioThemeScope.tokensOf(context).accentDanger
                           : primaryColor,
                       foregroundColor: Colors.black,
                       padding: const EdgeInsets.symmetric(
@@ -356,10 +367,11 @@ class _UniversalMasterKeyboardWidgetState
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 IconButton(
-                  icon: const Icon(
-                    Icons.remove_circle_outline,
+                  icon: const StudioIcon(
+                    StudioIconId.uiAddRemove,
                     color: Colors.white70,
                     size: 22,
+                    tintCustomAsset: true,
                   ),
                   tooltip: 'Bajar Octava',
                   onPressed: _octaveShift > 1
@@ -385,10 +397,11 @@ class _UniversalMasterKeyboardWidgetState
                   ),
                 ),
                 IconButton(
-                  icon: const Icon(
-                    Icons.add_circle_outline,
+                  icon: const StudioIcon(
+                    StudioIconId.uiAddRemove,
                     color: Colors.white70,
                     size: 22,
+                    tintCustomAsset: true,
                   ),
                   tooltip: 'Subir Octava',
                   onPressed: _octaveShift < 7
@@ -465,7 +478,9 @@ class _UniversalMasterKeyboardWidgetState
                                 decoration: BoxDecoration(
                                   color: isHit
                                       ? primaryColor
-                                      : const Color(0xFFF8FAFC),
+                                      : StudioThemeScope.tokensOf(
+                                          context,
+                                        ).textPrimary,
                                   borderRadius: const BorderRadius.vertical(
                                     bottom: Radius.circular(8),
                                   ),
@@ -517,7 +532,9 @@ class _UniversalMasterKeyboardWidgetState
                                     decoration: BoxDecoration(
                                       color: isHit
                                           ? primaryColor
-                                          : const Color(0xFF0F172A),
+                                          : StudioThemeScope.tokensOf(
+                                              context,
+                                            ).panelHeaderBackground,
                                       borderRadius: const BorderRadius.vertical(
                                         bottom: Radius.circular(6),
                                       ),

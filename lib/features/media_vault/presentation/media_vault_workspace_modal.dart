@@ -1,12 +1,7 @@
 import 'package:flutter/material.dart';
+import '../../../core/design_system/studio_design_system.dart';
 
-import '../../../core/design_system/atoms/studio_badge.dart';
-import '../../../core/design_system/atoms/studio_button.dart';
-import '../../../core/design_system/atoms/studio_panel.dart';
 import '../../../core/design_system/atoms/studio_theme_switcher.dart';
-import '../../../core/design_system/atoms/studio_toolbar.dart';
-import '../../../core/design_system/studio_design_tokens.dart';
-import '../../../core/design_system/studio_theme_provider.dart';
 import '../domain/media_asset_entity.dart';
 import '../domain/media_synergy_target.dart';
 import '../domain/timeline_project_entity.dart';
@@ -19,10 +14,7 @@ import 'timeline_arrangement_painter.dart';
 class MediaVaultWorkspaceModal extends StatefulWidget {
   final MediaVaultViewModel viewModel;
 
-  const MediaVaultWorkspaceModal({
-    super.key,
-    required this.viewModel,
-  });
+  const MediaVaultWorkspaceModal({super.key, required this.viewModel});
 
   static Future<void> show(
     BuildContext context, {
@@ -77,7 +69,9 @@ class _MediaVaultWorkspaceModalState extends State<MediaVaultWorkspaceModal> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(result.message),
-          backgroundColor: result.success ? tokens.panelHeaderBackground : tokens.accentDanger,
+          backgroundColor: result.success
+              ? tokens.panelHeaderBackground
+              : tokens.accentDanger,
         ),
       );
     }
@@ -159,7 +153,12 @@ class _MediaVaultWorkspaceModalState extends State<MediaVaultWorkspaceModal> {
     return StudioToolbar(
       height: 40,
       children: <Widget>[
-        Icon(Icons.layers_outlined, size: 16, color: tokens.accentPrimary),
+        StudioIcon(
+          StudioIconId.moduleRack,
+          size: 16,
+          color: tokens.accentPrimary,
+          tintCustomAsset: true,
+        ),
         const SizedBox(width: 8),
         Text(
           'TUNNER STUDIO  |  BOVEDA MULTIMEDIA & LINEA DE TIEMPO',
@@ -176,7 +175,7 @@ class _MediaVaultWorkspaceModalState extends State<MediaVaultWorkspaceModal> {
         StudioButton(
           key: const Key('media_vault_import_btn'),
           label: 'Importar',
-          icon: Icons.file_upload_outlined,
+          studioIconId: StudioIconId.fileOpen,
           variant: StudioButtonVariant.secondary,
           compact: true,
           onPressed: _handleImportFile,
@@ -207,8 +206,9 @@ class _MediaVaultWorkspaceModalState extends State<MediaVaultWorkspaceModal> {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: <Widget>[
-                Icon(
-                  Icons.file_download_outlined,
+                StudioIcon(
+                  StudioIconId.fileSave,
+                  tintCustomAsset: true,
                   size: 14,
                   color: tokens.textOnAccent,
                 ),
@@ -230,7 +230,12 @@ class _MediaVaultWorkspaceModalState extends State<MediaVaultWorkspaceModal> {
           key: const Key('media_vault_close_btn'),
           tooltip: 'Cerrar',
           onPressed: () => Navigator.of(context).maybePop(),
-          icon: Icon(Icons.close, size: 17, color: tokens.textSecondary),
+          icon: StudioIcon(
+            StudioIconId.uiCloseConfirm,
+            size: 17,
+            color: tokens.textSecondary,
+            tintCustomAsset: true,
+          ),
         ),
       ],
     );
@@ -247,7 +252,9 @@ class _MediaVaultWorkspaceModalState extends State<MediaVaultWorkspaceModal> {
         StudioButton(
           key: const Key('timeline_play_btn'),
           label: vm.isPlaying ? 'Pausa' : 'Reproducir',
-          icon: vm.isPlaying ? Icons.pause : Icons.play_arrow,
+          studioIconId: vm.isPlaying
+              ? StudioIconId.transportPause
+              : StudioIconId.transportPlay,
           variant: vm.isPlaying
               ? StudioButtonVariant.primary
               : StudioButtonVariant.secondary,
@@ -258,7 +265,7 @@ class _MediaVaultWorkspaceModalState extends State<MediaVaultWorkspaceModal> {
         StudioButton(
           key: const Key('timeline_stop_btn'),
           label: 'Stop',
-          icon: Icons.stop,
+          studioIconId: StudioIconId.transportStop,
           variant: StudioButtonVariant.secondary,
           compact: true,
           onPressed: vm.stopPlayback,
@@ -275,9 +282,7 @@ class _MediaVaultWorkspaceModalState extends State<MediaVaultWorkspaceModal> {
           onPressed: () => vm.setMasterBpm(timeline.masterBpm - 2.0),
         ),
         const SizedBox(width: 4),
-        StudioBadge(
-          label: '${timeline.masterBpm.toStringAsFixed(0)} BPM',
-        ),
+        StudioBadge(label: '${timeline.masterBpm.toStringAsFixed(0)} BPM'),
         const SizedBox(width: 4),
         StudioButton(
           label: '+',
@@ -288,7 +293,7 @@ class _MediaVaultWorkspaceModalState extends State<MediaVaultWorkspaceModal> {
         StudioToggleChip(
           key: const Key('timeline_snap_chip'),
           label: 'Snap Beatgrid',
-          icon: Icons.grid_on,
+          studioIconId: StudioIconId.uiWorkspaceLayout,
           selected: timeline.snapToBeatgrid,
           onTap: vm.toggleSnapToBeatgrid,
         ),
@@ -327,7 +332,15 @@ class _MediaVaultWorkspaceModalState extends State<MediaVaultWorkspaceModal> {
             decoration: InputDecoration(
               hintText: 'Filtrar por nombre, tipo, BPM o Camelot...',
               hintStyle: TextStyle(color: tokens.textMuted, fontSize: 11),
-              prefixIcon: Icon(Icons.search, color: tokens.textMuted, size: 16),
+              prefixIcon: Padding(
+                padding: const EdgeInsets.all(10),
+                child: StudioIcon(
+                  StudioIconId.uiSearch,
+                  color: tokens.textMuted,
+                  size: 16,
+                  tintCustomAsset: true,
+                ),
+              ),
               filled: true,
               fillColor: tokens.inputSurface,
               isDense: true,
@@ -359,9 +372,8 @@ class _MediaVaultWorkspaceModalState extends State<MediaVaultWorkspaceModal> {
                     child: StudioToggleChip(
                       label: kind.displayName,
                       selected: vm.kindFilter == kind,
-                      onTap: () => vm.setKindFilter(
-                        vm.kindFilter == kind ? null : kind,
-                      ),
+                      onTap: () =>
+                          vm.setKindFilter(vm.kindFilter == kind ? null : kind),
                     ),
                   ),
                 ),
@@ -410,10 +422,11 @@ class _MediaVaultWorkspaceModalState extends State<MediaVaultWorkspaceModal> {
       ),
       child: Row(
         children: <Widget>[
-          Icon(
+          StudioIcon(
             _iconForKind(asset.kind),
             color: tokens.accentSecondary,
             size: 16,
+            tintCustomAsset: true,
           ),
           const SizedBox(width: 8),
           Expanded(
@@ -448,23 +461,27 @@ class _MediaVaultWorkspaceModalState extends State<MediaVaultWorkspaceModal> {
           ),
           IconButton(
             key: Key('vault_asset_preview_btn_${asset.id}'),
-            tooltip: isPreviewing ? 'Detener pre-escucha' : 'Pre-escuchar activo',
+            tooltip: isPreviewing
+                ? 'Detener pre-escucha'
+                : 'Pre-escuchar activo',
             padding: EdgeInsets.zero,
             constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
             visualDensity: VisualDensity.compact,
-            icon: Icon(
+            icon: StudioIcon(
               isPreviewing
-                  ? Icons.stop_circle_outlined
-                  : Icons.play_circle_outline_rounded,
+                  ? StudioIconId.transportStop
+                  : StudioIconId.transportPlay,
               color: isPreviewing ? tokens.accentPrimary : tokens.textSecondary,
               size: 18,
+              tintCustomAsset: true,
             ),
             onPressed: () => vm.togglePreviewAsset(asset.id),
           ),
           PopupMenuButton<String>(
             key: Key('vault_asset_actions_${asset.id}'),
-            icon: Icon(
-              Icons.more_vert,
+            icon: StudioIcon(
+              StudioIconId.uiSettings,
+              tintCustomAsset: true,
               color: tokens.textSecondary,
               size: 16,
             ),
@@ -560,8 +577,8 @@ class _MediaVaultWorkspaceModalState extends State<MediaVaultWorkspaceModal> {
   ) {
     final timelineWidth =
         ((timeline.totalDurationMs > 16000 ? timeline.totalDurationMs : 16000) /
-                1000.0) *
-            vm.pixelsPerSecond;
+            1000.0) *
+        vm.pixelsPerSecond;
 
     return Column(
       children: <Widget>[
@@ -628,8 +645,10 @@ class _MediaVaultWorkspaceModalState extends State<MediaVaultWorkspaceModal> {
           final width = constraints.maxWidth;
           final ratio = (vm.playheadMs / rulerDurationMs).clamp(0.0, 1.0);
           final playheadX = width * ratio;
-          final needleLeft =
-              (playheadX - 1.0).clamp(0.0, width > 2.0 ? width - 2.0 : 0.0);
+          final needleLeft = (playheadX - 1.0).clamp(
+            0.0,
+            width > 2.0 ? width - 2.0 : 0.0,
+          );
 
           return GestureDetector(
             key: const Key('vault_timeline_scrub_ruler'),
@@ -730,191 +749,233 @@ class _MediaVaultWorkspaceModalState extends State<MediaVaultWorkspaceModal> {
             dropMs: dropMs,
           );
         },
-      builder: (context, candidateData, rejectedData) {
-        final isHovered = candidateData.isNotEmpty;
-        return Container(
-          height: 76,
-          decoration: BoxDecoration(
-            color: isHovered
-                ? tokens.accentPrimary.withValues(alpha: 0.18)
-                : tokens.panelBackground.withValues(alpha: 0.92),
-            borderRadius: BorderRadius.circular(tokens.radiusSmall),
-            border: Border.all(
-              color: isHovered ? tokens.borderFocus : tokens.borderHairline,
-              width: tokens.borderWidth,
+        builder: (context, candidateData, rejectedData) {
+          final isHovered = candidateData.isNotEmpty;
+          return Container(
+            height: 76,
+            decoration: BoxDecoration(
+              color: isHovered
+                  ? tokens.accentPrimary.withValues(alpha: 0.18)
+                  : tokens.panelBackground.withValues(alpha: 0.92),
+              borderRadius: BorderRadius.circular(tokens.radiusSmall),
+              border: Border.all(
+                color: isHovered ? tokens.borderFocus : tokens.borderHairline,
+                width: tokens.borderWidth,
+              ),
             ),
-          ),
-          child: Row(
-            children: <Widget>[
-              Container(
-                width: 155,
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-                decoration: BoxDecoration(
-                  color: tokens.panelHeaderBackground,
-                  border: Border(
-                    right: BorderSide(
-                      color: tokens.borderHairline,
-                      width: tokens.borderWidth,
-                    ),
+            child: Row(
+              children: <Widget>[
+                Container(
+                  width: 155,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 6,
                   ),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: <Widget>[
-                    Text(
-                      track.name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: tokens.textPrimary,
-                        fontWeight: FontWeight.w600,
-                        fontSize: 11.5,
+                  decoration: BoxDecoration(
+                    color: tokens.panelHeaderBackground,
+                    border: Border(
+                      right: BorderSide(
+                        color: tokens.borderHairline,
+                        width: tokens.borderWidth,
                       ),
                     ),
-                    const SizedBox(height: 5),
-                    Row(
-                      children: <Widget>[
-                        _buildLaneToggleButton(
-                          label: 'M',
-                          active: track.isMuted,
-                          activeColor: tokens.accentDanger,
-                          tokens: tokens,
-                          onTap: () => vm.toggleTrackMute(track.trackId),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: <Widget>[
+                      Text(
+                        track.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: tokens.textPrimary,
+                          fontWeight: FontWeight.w600,
+                          fontSize: 11.5,
                         ),
-                        const SizedBox(width: 5),
-                        _buildLaneToggleButton(
-                          label: 'S',
-                          active: track.isSolo,
-                          activeColor: tokens.accentWarning,
-                          tokens: tokens,
-                          onTap: () => vm.toggleTrackSolo(track.trackId),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-              Expanded(
-                child: track.clips.isEmpty
-                    ? Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 12),
-                        child: Text(
-                          'Arrastra musica, stems o partituras aqui',
-                          style: TextStyle(
-                            color: tokens.textMuted,
-                            fontSize: 11.5,
+                      ),
+                      const SizedBox(height: 5),
+                      Row(
+                        children: <Widget>[
+                          _buildLaneToggleButton(
+                            label: 'M',
+                            active: track.isMuted,
+                            activeColor: tokens.accentDanger,
+                            tokens: tokens,
+                            onTap: () => vm.toggleTrackMute(track.trackId),
                           ),
-                        ),
-                      )
-                    : Stack(
-                        children: track.clips.map((clip) {
-                          final leftPx =
-                              (clip.startMs / 1000.0) * vm.pixelsPerSecond;
-                          final widthPx =
-                              ((clip.durationMs / 1000.0) * vm.pixelsPerSecond)
-                                  .clamp(92.0, 600.0);
-                          final asset = vm.allAssets
-                              .cast<MediaAssetEntity?>()
-                              .firstWhere(
-                                (a) => a?.id == clip.assetId,
-                                orElse: () => null,
-                              );
-                          var dragDeltaPx = 0.0;
-                          return Positioned(
-                            left: leftPx,
-                            top: 6,
-                            bottom: 6,
-                            width: widthPx,
-                            child: StatefulBuilder(
-                              builder: (context, setClipState) => GestureDetector(
-                                onHorizontalDragUpdate: (details) {
-                                  setClipState(() {
-                                    dragDeltaPx += details.delta.dx;
-                                  });
-                                },
-                                onHorizontalDragEnd: (_) {
-                                  final deltaMs =
-                                      ((dragDeltaPx / vm.pixelsPerSecond) * 1000.0)
-                                          .round();
-                                  final newStartMs =
-                                      (clip.startMs + deltaMs).clamp(0, 600000);
-                                  setClipState(() {
-                                    dragDeltaPx = 0.0;
-                                  });
-                                  vm.moveClip(
-                                    trackId: track.trackId,
-                                    clipId: clip.clipId,
-                                    newStartMs: newStartMs,
-                                  );
-                                },
-                                child: Transform.translate(
-                                  offset: Offset(dragDeltaPx, 0),
-                                  child: Container(
-                                    key: Key('timeline_clip_${clip.clipId}'),
-                                    padding: const EdgeInsets.symmetric(horizontal: 8),
-                                    decoration: BoxDecoration(
-                                      color: tokens.accentPrimary.withValues(alpha: 0.85),
-                                      borderRadius:
-                                          BorderRadius.circular(tokens.radiusSmall),
-                                      border: Border.all(color: tokens.borderFocus),
-                                    ),
-                                    child: Stack(
-                                      children: <Widget>[
-                                        if (asset != null &&
-                                            asset.waveformPeaks.isNotEmpty)
-                                          Positioned.fill(
-                                            child: CustomPaint(
-                                              painter: _ClipWaveformPainter(
-                                                peaks: asset.waveformPeaks,
-                                                color: tokens.textOnAccent
-                                                    .withValues(alpha: 0.28),
+                          const SizedBox(width: 5),
+                          _buildLaneToggleButton(
+                            label: 'S',
+                            active: track.isSolo,
+                            activeColor: tokens.accentWarning,
+                            tokens: tokens,
+                            onTap: () => vm.toggleTrackSolo(track.trackId),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+                Expanded(
+                  child: track.clips.isEmpty
+                      ? Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 12),
+                          child: Text(
+                            'Arrastra musica, stems o partituras aqui',
+                            style: TextStyle(
+                              color: tokens.textMuted,
+                              fontSize: 11.5,
+                            ),
+                          ),
+                        )
+                      : Stack(
+                          children: track.clips
+                              .map((clip) {
+                                final leftPx =
+                                    (clip.startMs / 1000.0) *
+                                    vm.pixelsPerSecond;
+                                final widthPx =
+                                    ((clip.durationMs / 1000.0) *
+                                            vm.pixelsPerSecond)
+                                        .clamp(92.0, 600.0);
+                                final asset = vm.allAssets
+                                    .cast<MediaAssetEntity?>()
+                                    .firstWhere(
+                                      (a) => a?.id == clip.assetId,
+                                      orElse: () => null,
+                                    );
+                                var dragDeltaPx = 0.0;
+                                return Positioned(
+                                  left: leftPx,
+                                  top: 6,
+                                  bottom: 6,
+                                  width: widthPx,
+                                  child: StatefulBuilder(
+                                    builder: (context, setClipState) =>
+                                        GestureDetector(
+                                          onHorizontalDragUpdate: (details) {
+                                            setClipState(() {
+                                              dragDeltaPx += details.delta.dx;
+                                            });
+                                          },
+                                          onHorizontalDragEnd: (_) {
+                                            final deltaMs =
+                                                ((dragDeltaPx /
+                                                            vm.pixelsPerSecond) *
+                                                        1000.0)
+                                                    .round();
+                                            final newStartMs =
+                                                (clip.startMs + deltaMs).clamp(
+                                                  0,
+                                                  600000,
+                                                );
+                                            setClipState(() {
+                                              dragDeltaPx = 0.0;
+                                            });
+                                            vm.moveClip(
+                                              trackId: track.trackId,
+                                              clipId: clip.clipId,
+                                              newStartMs: newStartMs,
+                                            );
+                                          },
+                                          child: Transform.translate(
+                                            offset: Offset(dragDeltaPx, 0),
+                                            child: Container(
+                                              key: Key(
+                                                'timeline_clip_${clip.clipId}',
+                                              ),
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                    horizontal: 8,
+                                                  ),
+                                              decoration: BoxDecoration(
+                                                color: tokens.accentPrimary
+                                                    .withValues(alpha: 0.85),
+                                                borderRadius:
+                                                    BorderRadius.circular(
+                                                      tokens.radiusSmall,
+                                                    ),
+                                                border: Border.all(
+                                                  color: tokens.borderFocus,
+                                                ),
+                                              ),
+                                              child: Stack(
+                                                children: <Widget>[
+                                                  if (asset != null &&
+                                                      asset
+                                                          .waveformPeaks
+                                                          .isNotEmpty)
+                                                    Positioned.fill(
+                                                      child: CustomPaint(
+                                                        painter:
+                                                            _ClipWaveformPainter(
+                                                              peaks: asset
+                                                                  .waveformPeaks,
+                                                              color: tokens
+                                                                  .textOnAccent
+                                                                  .withValues(
+                                                                    alpha: 0.28,
+                                                                  ),
+                                                            ),
+                                                      ),
+                                                    ),
+                                                  Center(
+                                                    child: Row(
+                                                      children: <Widget>[
+                                                        Expanded(
+                                                          child: Text(
+                                                            clip.label,
+                                                            maxLines: 1,
+                                                            overflow:
+                                                                TextOverflow
+                                                                    .ellipsis,
+                                                            style: TextStyle(
+                                                              color: tokens
+                                                                  .textOnAccent,
+                                                              fontSize: 11,
+                                                              fontWeight:
+                                                                  FontWeight
+                                                                      .w600,
+                                                            ),
+                                                          ),
+                                                        ),
+                                                        InkWell(
+                                                          onTap: () =>
+                                                              vm.removeClip(
+                                                                trackId: track
+                                                                    .trackId,
+                                                                clipId:
+                                                                    clip.clipId,
+                                                              ),
+                                                          child: StudioIcon(
+                                                            StudioIconId
+                                                                .uiCloseConfirm,
+                                                            tintCustomAsset:
+                                                                true,
+                                                            size: 13,
+                                                            color: tokens
+                                                                .textOnAccent,
+                                                          ),
+                                                        ),
+                                                      ],
+                                                    ),
+                                                  ),
+                                                ],
                                               ),
                                             ),
                                           ),
-                                        Center(
-                                          child: Row(
-                                            children: <Widget>[
-                                              Expanded(
-                                                child: Text(
-                                                  clip.label,
-                                                  maxLines: 1,
-                                                  overflow: TextOverflow.ellipsis,
-                                                  style: TextStyle(
-                                                    color: tokens.textOnAccent,
-                                                    fontSize: 11,
-                                                    fontWeight: FontWeight.w600,
-                                                  ),
-                                                ),
-                                              ),
-                                              InkWell(
-                                                onTap: () => vm.removeClip(
-                                                  trackId: track.trackId,
-                                                  clipId: clip.clipId,
-                                                ),
-                                                child: Icon(
-                                                  Icons.close,
-                                                  size: 13,
-                                                  color: tokens.textOnAccent,
-                                                ),
-                                              ),
-                                            ],
-                                          ),
                                         ),
-                                      ],
-                                    ),
                                   ),
-                                ),
-                              ),
-                            ),
-                          );
-                        }).toList(growable: false),
-                      ),
-              ),
-            ],
-          ),
-        );
-      },
+                                );
+                              })
+                              .toList(growable: false),
+                        ),
+                ),
+              ],
+            ),
+          );
+        },
       ),
     );
   }
@@ -997,8 +1058,7 @@ class _MediaVaultWorkspaceModalState extends State<MediaVaultWorkspaceModal> {
                         color: active
                             ? tokens.accentPrimary
                             : tokens.elevatedSurface,
-                        borderRadius:
-                            BorderRadius.circular(tokens.radiusSmall),
+                        borderRadius: BorderRadius.circular(tokens.radiusSmall),
                         border: Border.all(
                           color: active
                               ? tokens.borderFocus
@@ -1026,10 +1086,7 @@ class _MediaVaultWorkspaceModalState extends State<MediaVaultWorkspaceModal> {
     );
   }
 
-  Widget _buildStatusFooter(
-    MediaVaultViewModel vm,
-    StudioDesignTokens tokens,
-  ) {
+  Widget _buildStatusFooter(MediaVaultViewModel vm, StudioDesignTokens tokens) {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
@@ -1049,20 +1106,20 @@ class _MediaVaultWorkspaceModalState extends State<MediaVaultWorkspaceModal> {
     );
   }
 
-  IconData _iconForKind(MediaAssetKind kind) {
+  StudioIconId _iconForKind(MediaAssetKind kind) {
     switch (kind) {
       case MediaAssetKind.audioTrack:
-        return Icons.audiotrack;
+        return StudioIconId.fileWavAudio;
       case MediaAssetKind.stem:
-        return Icons.graphic_eq;
+        return StudioIconId.moduleSpectrogram;
       case MediaAssetKind.sheetMusic:
-        return Icons.description_outlined;
+        return StudioIconId.fileMusicXmlMidi;
       case MediaAssetKind.midiSequence:
-        return Icons.piano;
+        return StudioIconId.modulePianoRoll;
       case MediaAssetKind.practiceRecording:
-        return Icons.mic_none;
+        return StudioIconId.audioMicOn;
       case MediaAssetKind.djSessionPreset:
-        return Icons.tune;
+        return StudioIconId.filePreset;
     }
   }
 }
@@ -1071,10 +1128,7 @@ class _ClipWaveformPainter extends CustomPainter {
   final List<double> peaks;
   final Color color;
 
-  const _ClipWaveformPainter({
-    required this.peaks,
-    required this.color,
-  });
+  const _ClipWaveformPainter({required this.peaks, required this.color});
 
   @override
   void paint(Canvas canvas, Size size) {

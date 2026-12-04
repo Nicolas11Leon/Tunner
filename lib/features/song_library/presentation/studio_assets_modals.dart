@@ -195,8 +195,9 @@ class _StudioNewScoreDialogState extends State<_StudioNewScoreDialog> {
           children: [
             Row(
               children: [
-                Icon(
-                  Icons.note_add_outlined,
+                StudioIcon(
+                  StudioIconId.fileNew,
+                  tintCustomAsset: true,
                   size: 18,
                   color: tokens.accentPrimary,
                 ),
@@ -212,7 +213,12 @@ class _StudioNewScoreDialogState extends State<_StudioNewScoreDialog> {
                 ),
                 const Spacer(),
                 IconButton(
-                  icon: Icon(Icons.close, size: 16, color: tokens.textMuted),
+                  icon: StudioIcon(
+                    StudioIconId.uiCloseConfirm,
+                    size: 16,
+                    color: tokens.textMuted,
+                    tintCustomAsset: true,
+                  ),
                   splashRadius: 14,
                   padding: EdgeInsets.zero,
                   constraints: const BoxConstraints(
@@ -355,7 +361,11 @@ class _StudioNewScoreDialogState extends State<_StudioNewScoreDialog> {
                         child: Row(
                           children: [
                             IconButton(
-                              icon: const Icon(Icons.remove, size: 14),
+                              icon: const StudioIcon(
+                                StudioIconId.uiAddRemove,
+                                size: 14,
+                                tintCustomAsset: true,
+                              ),
                               padding: EdgeInsets.zero,
                               constraints: const BoxConstraints(
                                 minWidth: 24,
@@ -385,7 +395,11 @@ class _StudioNewScoreDialogState extends State<_StudioNewScoreDialog> {
                               ),
                             ),
                             IconButton(
-                              icon: const Icon(Icons.add, size: 14),
+                              icon: const StudioIcon(
+                                StudioIconId.uiAddRemove,
+                                size: 14,
+                                tintCustomAsset: true,
+                              ),
                               padding: EdgeInsets.zero,
                               constraints: const BoxConstraints(
                                 minWidth: 24,
@@ -430,7 +444,11 @@ class _StudioNewScoreDialogState extends State<_StudioNewScoreDialog> {
                 const SizedBox(width: 8),
                 ElevatedButton.icon(
                   onPressed: _createAndOpenScore,
-                  icon: const Icon(Icons.add_rounded, size: 14),
+                  icon: const StudioIcon(
+                    StudioIconId.uiAddRemove,
+                    size: 14,
+                    tintCustomAsset: true,
+                  ),
                   label: const Text(
                     'Crear Partitura',
                     style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
@@ -529,7 +547,12 @@ class _StudioNewTuningPresetDialogState
           children: [
             Row(
               children: [
-                Icon(Icons.tune_rounded, size: 18, color: tokens.accentPrimary),
+                StudioIcon(
+                  StudioIconId.filePreset,
+                  size: 18,
+                  color: tokens.accentPrimary,
+                  tintCustomAsset: true,
+                ),
                 const SizedBox(width: 8),
                 Text(
                   'NUEVO PRESET DE AFINACIÓN',
@@ -542,7 +565,12 @@ class _StudioNewTuningPresetDialogState
                 ),
                 const Spacer(),
                 IconButton(
-                  icon: Icon(Icons.close, size: 16, color: tokens.textMuted),
+                  icon: StudioIcon(
+                    StudioIconId.uiCloseConfirm,
+                    size: 16,
+                    color: tokens.textMuted,
+                    tintCustomAsset: true,
+                  ),
                   splashRadius: 14,
                   padding: EdgeInsets.zero,
                   constraints: const BoxConstraints(
@@ -726,8 +754,9 @@ class _StudioSaveAsDialogState extends State<_StudioSaveAsDialog> {
           children: [
             Row(
               children: [
-                Icon(
-                  Icons.save_as_outlined,
+                StudioIcon(
+                  StudioIconId.fileSave,
+                  tintCustomAsset: true,
                   size: 18,
                   color: tokens.accentPrimary,
                 ),
@@ -743,7 +772,12 @@ class _StudioSaveAsDialogState extends State<_StudioSaveAsDialog> {
                 ),
                 const Spacer(),
                 IconButton(
-                  icon: Icon(Icons.close, size: 16, color: tokens.textMuted),
+                  icon: StudioIcon(
+                    StudioIconId.uiCloseConfirm,
+                    size: 16,
+                    color: tokens.textMuted,
+                    tintCustomAsset: true,
+                  ),
                   splashRadius: 14,
                   padding: EdgeInsets.zero,
                   constraints: const BoxConstraints(
@@ -965,8 +999,9 @@ class _StudioExportDialogState extends State<_StudioExportDialog> {
           children: [
             Row(
               children: [
-                Icon(
-                  Icons.ios_share_outlined,
+                StudioIcon(
+                  StudioIconId.fileExportPdf,
+                  tintCustomAsset: true,
                   size: 18,
                   color: tokens.accentPrimary,
                 ),
@@ -982,7 +1017,12 @@ class _StudioExportDialogState extends State<_StudioExportDialog> {
                 ),
                 const Spacer(),
                 IconButton(
-                  icon: Icon(Icons.close, size: 16, color: tokens.textMuted),
+                  icon: StudioIcon(
+                    StudioIconId.uiCloseConfirm,
+                    size: 16,
+                    color: tokens.textMuted,
+                    tintCustomAsset: true,
+                  ),
                   splashRadius: 14,
                   padding: EdgeInsets.zero,
                   constraints: const BoxConstraints(
@@ -1004,7 +1044,7 @@ class _StudioExportDialogState extends State<_StudioExportDialog> {
               title: 'MusicXML (.musicxml)',
               subtitle:
                   'Notación digital estándar abierta W3C compatible con Dorico, Sibelius y MuseScore',
-              icon: Icons.description_outlined,
+              studioIconId: StudioIconId.fileMusicXmlMidi,
               formatId: 'musicxml',
             ),
             _buildExportOption(
@@ -1012,7 +1052,7 @@ class _StudioExportDialogState extends State<_StudioExportDialog> {
               title: 'MIDI Estándar (.mid)',
               subtitle:
                   'Secuencia canónica de notas, eventos de tempo y cambios de métrica',
-              icon: Icons.piano_outlined,
+              studioIconId: StudioIconId.modulePianoRoll,
               formatId: 'midi',
             ),
             _buildExportOption(
@@ -1020,7 +1060,7 @@ class _StudioExportDialogState extends State<_StudioExportDialog> {
               title: 'Documento PDF (.pdf)',
               subtitle:
                   'Partitura vectorial maquetada con tipografía SMuFL lista para impresión',
-              icon: Icons.picture_as_pdf_outlined,
+              studioIconId: StudioIconId.fileExportPdf,
               formatId: 'pdf',
             ),
             _buildExportOption(
@@ -1028,7 +1068,7 @@ class _StudioExportDialogState extends State<_StudioExportDialog> {
               title: 'Paquete de Proyecto (.tunner)',
               subtitle:
                   'Archivo binario comprimido con estado íntegro, pistas y metadatos del estudio',
-              icon: Icons.inventory_2_outlined,
+              studioIconId: StudioIconId.fileSave,
               formatId: 'tunner',
             ),
             _buildExportOption(
@@ -1036,7 +1076,7 @@ class _StudioExportDialogState extends State<_StudioExportDialog> {
               title: 'Pistas Separadas & Stems (.wav / .mid)',
               subtitle:
                   'Exportación multi-pista con mezcla maestro, minus-one y pistas de práctica',
-              icon: Icons.multitrack_audio_outlined,
+              studioIconId: StudioIconId.fileWavAudio,
               formatId: 'stems',
             ),
             const SizedBox(height: 12),
@@ -1069,7 +1109,7 @@ class _StudioExportDialogState extends State<_StudioExportDialog> {
     required StudioDesignTokens tokens,
     required String title,
     required String subtitle,
-    required IconData icon,
+    required StudioIconId studioIconId,
     required String formatId,
   }) {
     return Container(
@@ -1084,7 +1124,12 @@ class _StudioExportDialogState extends State<_StudioExportDialog> {
       ),
       child: ListTile(
         dense: true,
-        leading: Icon(icon, size: 20, color: tokens.accentPrimary),
+        leading: StudioIcon(
+          studioIconId,
+          tintCustomAsset: true,
+          size: 20,
+          color: tokens.accentPrimary,
+        ),
         title: Text(
           title,
           style: TextStyle(
@@ -1097,8 +1142,9 @@ class _StudioExportDialogState extends State<_StudioExportDialog> {
           subtitle,
           style: TextStyle(color: tokens.textSecondary, fontSize: 10),
         ),
-        trailing: Icon(
-          Icons.arrow_forward_ios_rounded,
+        trailing: StudioIcon(
+          StudioIconId.transportForward,
+          tintCustomAsset: true,
           size: 12,
           color: tokens.textMuted,
         ),

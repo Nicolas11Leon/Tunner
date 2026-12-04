@@ -2,14 +2,15 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import '../../../core/theme/tunner_theme.dart';
+import '../../../core/design_system/studio_design_system.dart';
 
 /// Modelo de un elemento o comando ejecutable en la Command Palette.
 class CommandItem {
   final String id;
   final String title;
   final String subtitle;
-  final IconData icon;
+  final IconData? icon;
+  final StudioIconId? studioIconId;
   final String category;
   final String? shortcutLabel;
   final VoidCallback onSelect;
@@ -18,7 +19,8 @@ class CommandItem {
     required this.id,
     required this.title,
     required this.subtitle,
-    required this.icon,
+    this.icon,
+    this.studioIconId,
     required this.category,
     this.shortcutLabel,
     required this.onSelect,
@@ -459,11 +461,18 @@ class _ProCommandPaletteModalState extends State<ProCommandPaletteModal> {
                                             10,
                                           ),
                                         ),
-                                        child: Icon(
-                                          cmd.icon,
-                                          color: palette.primaryAccent,
-                                          size: 20,
-                                        ),
+                                        child: cmd.studioIconId != null
+                                            ? StudioIcon(
+                                                cmd.studioIconId!,
+                                                color: palette.primaryAccent,
+                                                size: 20,
+                                                tintCustomAsset: true,
+                                              )
+                                            : Icon(
+                                                cmd.icon ?? Icons.bolt,
+                                                color: palette.primaryAccent,
+                                                size: 20,
+                                              ),
                                       ),
                                       const SizedBox(width: 14),
                                       Expanded(

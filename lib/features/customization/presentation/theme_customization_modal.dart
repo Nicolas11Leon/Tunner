@@ -1,9 +1,9 @@
 import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
+import '../../../core/design_system/studio_design_system.dart';
 import 'package:flutter/services.dart';
 import '../../../core/design_system/atoms/studio_text_controller_scope.dart';
-import '../../../core/theme/tunner_theme.dart';
 import 'package:tunner/core/music_domain/score_tree.dart';
 import '../../tuner_viewmodel.dart';
 import 'theme_editor_dialog.dart';
@@ -43,7 +43,11 @@ class ThemeCustomizationModal extends StatelessWidget {
           ),
           title: Row(
             children: [
-              Icon(Icons.code, color: palette.primaryAccent),
+              StudioIcon(
+                StudioIconId.toolTerminal,
+                color: palette.primaryAccent,
+                tintCustomAsset: true,
+              ),
               const SizedBox(width: 8),
               Text(
                 "Exportar Tema (JSON)",
@@ -95,7 +99,11 @@ class ThemeCustomizationModal extends StatelessWidget {
                 backgroundColor: palette.primaryAccent,
                 foregroundColor: palette.onPrimaryColor,
               ),
-              icon: const Icon(Icons.copy, size: 16),
+              icon: const StudioIcon(
+                StudioIconId.fileSave,
+                size: 16,
+                tintCustomAsset: true,
+              ),
               label: const Text("Copiar al Portapapeles"),
               onPressed: () {
                 unawaited(Clipboard.setData(ClipboardData(text: jsonStr)));
@@ -131,9 +139,10 @@ class ThemeCustomizationModal extends StatelessWidget {
             ),
             title: Row(
               children: [
-                Icon(
-                  Icons.file_download_outlined,
+                StudioIcon(
+                  StudioIconId.fileOpen,
                   color: palette.primaryAccent,
+                  tintCustomAsset: true,
                 ),
                 const SizedBox(width: 8),
                 Text(
@@ -273,10 +282,11 @@ class ThemeCustomizationModal extends StatelessWidget {
                     children: [
                       Row(
                         children: [
-                          Icon(
-                            Icons.tune,
+                          StudioIcon(
+                            StudioIconId.uiCustomizations,
                             color: palette.primaryAccent,
                             size: 22,
+                            tintCustomAsset: true,
                           ),
                           const SizedBox(width: 8),
                           Text(
@@ -291,10 +301,11 @@ class ThemeCustomizationModal extends StatelessWidget {
                         ],
                       ),
                       IconButton(
-                        icon: Icon(
-                          Icons.close,
+                        icon: StudioIcon(
+                          StudioIconId.uiCloseConfirm,
                           color: palette.textMutedColor,
                           size: 20,
+                          tintCustomAsset: true,
                         ),
                         onPressed: () => Navigator.pop(context),
                       ),
@@ -326,7 +337,11 @@ class ThemeCustomizationModal extends StatelessWidget {
                             ),
                             padding: const EdgeInsets.symmetric(vertical: 11),
                           ),
-                          icon: const Icon(Icons.add_circle_outline, size: 18),
+                          icon: const StudioIcon(
+                            StudioIconId.uiAddRemove,
+                            size: 18,
+                            tintCustomAsset: true,
+                          ),
                           label: const Text(
                             "Crear Tema",
                             style: TextStyle(
@@ -349,10 +364,11 @@ class ThemeCustomizationModal extends StatelessWidget {
                       const SizedBox(width: 8),
                       IconButton.outlined(
                         tooltip: "Importar Tema (JSON)",
-                        icon: Icon(
-                          Icons.file_download_outlined,
+                        icon: StudioIcon(
+                          StudioIconId.fileOpen,
                           color: palette.primaryAccent,
                           size: 20,
+                          tintCustomAsset: true,
                         ),
                         style: OutlinedButton.styleFrom(
                           side: BorderSide(color: palette.surfaceBorderColor),
@@ -366,10 +382,11 @@ class ThemeCustomizationModal extends StatelessWidget {
                       const SizedBox(width: 4),
                       IconButton.outlined(
                         tooltip: "Exportar Tema Activo (JSON)",
-                        icon: Icon(
-                          Icons.share_outlined,
+                        icon: StudioIcon(
+                          StudioIconId.fileExportPdf,
                           color: palette.secondaryAccent,
                           size: 20,
+                          tintCustomAsset: true,
                         ),
                         style: OutlinedButton.styleFrom(
                           side: BorderSide(color: palette.surfaceBorderColor),
@@ -552,10 +569,11 @@ class ThemeCustomizationModal extends StatelessWidget {
                               // Acciones de edición si es custom
                               if (p.isCustom) ...[
                                 IconButton(
-                                  icon: Icon(
-                                    Icons.edit_outlined,
+                                  icon: StudioIcon(
+                                    StudioIconId.moduleScoreEditor,
                                     size: 18,
                                     color: p.primaryAccent,
+                                    tintCustomAsset: true,
                                   ),
                                   tooltip: "Editar Tema",
                                   onPressed: () {
@@ -570,10 +588,11 @@ class ThemeCustomizationModal extends StatelessWidget {
                                   },
                                 ),
                                 IconButton(
-                                  icon: Icon(
-                                    Icons.delete_outline,
+                                  icon: StudioIcon(
+                                    StudioIconId.uiCloseConfirm,
                                     size: 18,
                                     color: p.errorPitchColor,
+                                    tintCustomAsset: true,
                                   ),
                                   tooltip: "Eliminar Tema",
                                   onPressed: () =>
@@ -581,16 +600,18 @@ class ThemeCustomizationModal extends StatelessWidget {
                                 ),
                               ],
                               if (isSelected)
-                                Icon(
-                                  Icons.check_circle,
+                                StudioIcon(
+                                  StudioIconId.uiLock,
                                   color: p.primaryAccent,
                                   size: 20,
+                                  tintCustomAsset: true,
                                 )
                               else
-                                Icon(
-                                  Icons.radio_button_unchecked,
+                                StudioIcon(
+                                  StudioIconId.uiAddRemove,
                                   color: p.textMutedColor,
                                   size: 18,
+                                  tintCustomAsset: true,
                                 ),
                             ],
                           ),
@@ -617,12 +638,13 @@ class ThemeCustomizationModal extends StatelessWidget {
                       final isSelected =
                           viewModel.currentMeasureTimeSignature == sig;
                       return ActionChip(
-                        avatar: Icon(
-                          Icons.timer_outlined,
+                        avatar: StudioIcon(
+                          StudioIconId.moduleMetronome,
                           size: 16,
                           color: isSelected
                               ? palette.primaryAccent
                               : palette.textMutedColor,
+                          tintCustomAsset: true,
                         ),
                         label: Text(sig.toString()),
                         backgroundColor: isSelected

@@ -1,11 +1,13 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import '../../../core/theme/tunner_theme.dart';
+import '../../../core/design_system/studio_design_system.dart';
 import '../../practice_recorder/domain/multitrack_session_entity.dart';
 import '../../practice_recorder/domain/practice_recording_entity.dart';
 import 'package:tunner/core/music_domain/score_tree.dart';
+import '../../instrument/domain/instrument_profile_entity.dart';
 import '../../tuner_viewmodel.dart';
+import '../domain/ensemble_decomposition_entities.dart';
 import '../domain/song_decomposer_service.dart';
 import '../../universal_importer/presentation/score_import_tab_view.dart';
 
@@ -52,6 +54,10 @@ class _SongDecomposerModalState extends State<SongDecomposerModal> {
   int _selectedOctave = 4;
   String _selectedAccidental = '';
   int _selectedDuration = 4; // 16: Redonda, 8: Blanca, 4: Negra, 2: Corchea
+
+  String? _selectedEnsemblePresetId;
+  final List<InstrumentProfileEntity> _selectedCustomInstruments = [];
+  InstrumentFamily? _selectedInstrumentFamilyFilter;
 
   @override
   void initState() {
@@ -295,8 +301,47 @@ class _SongDecomposerModalState extends State<SongDecomposerModal> {
     final includePiano = _includePiano;
     final includeBass = _includeBass;
     final includeRhythm = _includeRhythm;
-    final decomposedPackage = await widget.viewModel.heavyComputeRunner.run(
-      () => SongDecomposerService.decomposeCustomScore(
+    final selectedCustom = List<InstrumentProfileEntity>.from(
+      _selectedCustomInstruments,
+    );
+    final selectedPresetId = _selectedEnsemblePresetId;
+    final decomposedPackage = await widget.viewModel.heavyComputeRunner.run(() {
+      if (selectedCustom.isNotEmpty) {
+        final slots = <EnsembleSlotEntity>[
+          for (int i = 0; i < selectedCustom.length; i++)
+            EnsembleSlotEntity(
+              slotId: '${selectedCustom[i].id}_$i',
+              instrument: selectedCustom[i],
+              role: EnsembleSlotEntity.inferRoleForInstrument(
+                selectedCustom[i],
+                index: i,
+              ),
+            ),
+        ];
+        return SongDecomposerService.decomposeForInstruments(
+          title: title,
+          composer: composer,
+          bpm: bpm,
+          timeSignature: ts,
+          measures: parsedMeasures,
+          slots: slots,
+        );
+      }
+      if (selectedPresetId != null) {
+        final preset = EnsemblePresetEntity.standardPresets.firstWhere(
+          (p) => p.id == selectedPresetId,
+          orElse: () => EnsemblePresetEntity.standardPresets.first,
+        );
+        return SongDecomposerService.decomposeForInstruments(
+          title: title,
+          composer: composer,
+          bpm: bpm,
+          timeSignature: ts,
+          measures: parsedMeasures,
+          slots: preset.slots,
+        );
+      }
+      return SongDecomposerService.decomposeCustomScore(
         title: title,
         composer: composer,
         bpm: bpm,
@@ -306,8 +351,8 @@ class _SongDecomposerModalState extends State<SongDecomposerModal> {
         includePiano: includePiano,
         includeBass: includeBass,
         includeRhythm: includeRhythm,
-      ),
-    );
+      );
+    });
 
     if (!mounted) return;
     widget.viewModel.addSongPackage(decomposedPackage);
@@ -383,8 +428,9 @@ class _SongDecomposerModalState extends State<SongDecomposerModal> {
                   color: palette.primaryAccent.withValues(alpha: 0.15),
                   shape: BoxShape.circle,
                 ),
-                child: Icon(
-                  Icons.auto_awesome,
+                child: StudioIcon(
+                  StudioIconId.uiAutomations,
+                  tintCustomAsset: true,
                   color: palette.primaryAccent,
                   size: 22,
                 ),
@@ -413,7 +459,11 @@ class _SongDecomposerModalState extends State<SongDecomposerModal> {
                 ),
               ),
               IconButton(
-                icon: Icon(Icons.close, color: palette.textMutedColor),
+                icon: StudioIcon(
+                  StudioIconId.uiCloseConfirm,
+                  color: palette.textMutedColor,
+                  tintCustomAsset: true,
+                ),
                 onPressed: () => Navigator.pop(context),
               ),
             ],
@@ -575,7 +625,10 @@ class _SongDecomposerModalState extends State<SongDecomposerModal> {
                   ),
                   elevation: 0,
                 ),
-                icon: const Icon(Icons.splitscreen_rounded),
+                icon: const StudioIcon(
+                  StudioIconId.uiWorkspaceLayout,
+                  tintCustomAsset: true,
+                ),
                 label: Text(
                   "Descomponer y Cargar al Estudio (${parsedPreview.length} compases)",
                   style: const TextStyle(
@@ -617,8 +670,9 @@ class _SongDecomposerModalState extends State<SongDecomposerModal> {
             children: [
               Row(
                 children: [
-                  Icon(
-                    Icons.graphic_eq,
+                  StudioIcon(
+                    StudioIconId.moduleSpectrogram,
+                    tintCustomAsset: true,
                     size: 16,
                     color: palette.primaryAccent,
                   ),
@@ -643,7 +697,11 @@ class _SongDecomposerModalState extends State<SongDecomposerModal> {
                   ElevatedButton.icon(
                     key: const Key('decomposer_pick_audio_file_btn'),
                     onPressed: _importAudioOrScoreFile,
-                    icon: const Icon(Icons.audio_file_outlined, size: 14),
+                    icon: const StudioIcon(
+                      StudioIconId.fileWavAudio,
+                      size: 14,
+                      tintCustomAsset: true,
+                    ),
                     label: const Text(
                       "Cargar Audio WAV / MIDI / XML...",
                       style: TextStyle(
@@ -674,8 +732,9 @@ class _SongDecomposerModalState extends State<SongDecomposerModal> {
                         customBpm: active.score.baseBpm,
                       );
                     },
-                    icon: Icon(
-                      Icons.library_music_outlined,
+                    icon: StudioIcon(
+                      StudioIconId.fileFolder,
+                      tintCustomAsset: true,
                       size: 14,
                       color: palette.primaryAccent,
                     ),
@@ -696,8 +755,9 @@ class _SongDecomposerModalState extends State<SongDecomposerModal> {
                   for (final entry
                       in recordings.take(3).toList().asMap().entries)
                     ActionChip(
-                      avatar: Icon(
-                        Icons.mic,
+                      avatar: StudioIcon(
+                        StudioIconId.audioMicOn,
+                        tintCustomAsset: true,
                         size: 13,
                         color: palette.secondaryAccent,
                       ),
@@ -734,8 +794,9 @@ class _SongDecomposerModalState extends State<SongDecomposerModal> {
                         in widget.viewModel.multiTrackSession.takes.reversed
                             .take(3))
                       ActionChip(
-                        avatar: Icon(
-                          Icons.mic,
+                        avatar: StudioIcon(
+                          StudioIconId.audioMicOn,
+                          tintCustomAsset: true,
                           size: 13,
                           color: palette.secondaryAccent,
                         ),
@@ -884,8 +945,9 @@ class _SongDecomposerModalState extends State<SongDecomposerModal> {
                         value: _timeSignature,
                         isDense: true,
                         dropdownColor: palette.cardBackground,
-                        icon: Icon(
-                          Icons.arrow_drop_down,
+                        icon: StudioIcon(
+                          StudioIconId.uiAddRemove,
+                          tintCustomAsset: true,
                           color: palette.primaryAccent,
                         ),
                         items: const [
@@ -984,6 +1046,136 @@ class _SongDecomposerModalState extends State<SongDecomposerModal> {
         _buildQuickNoteKeypad(palette),
         const SizedBox(height: 14),
 
+        // Selector de Ensamble Multi-Instrumento
+        Text(
+          "Ensamble Multi-Instrumento (Particellas y Claves)",
+          style: TextStyle(
+            color: palette.textColor,
+            fontSize: 12,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+        const SizedBox(height: 6),
+        Wrap(
+          spacing: 6,
+          runSpacing: 6,
+          children: [
+            ChoiceChip(
+              key: const Key('ensemble_preset_standard'),
+              label: const Text(
+                "Capas Estandar",
+                style: TextStyle(fontSize: 11),
+              ),
+              selected:
+                  _selectedEnsemblePresetId == null &&
+                  _selectedCustomInstruments.isEmpty,
+              onSelected: (_) => setState(() {
+                _selectedEnsemblePresetId = null;
+                _selectedCustomInstruments.clear();
+              }),
+            ),
+            for (final preset in EnsemblePresetEntity.standardPresets)
+              ChoiceChip(
+                key: Key('ensemble_preset_${preset.id}'),
+                label: Text(preset.name, style: const TextStyle(fontSize: 11)),
+                selected:
+                    _selectedEnsemblePresetId == preset.id &&
+                    _selectedCustomInstruments.isEmpty,
+                onSelected: (_) => setState(() {
+                  _selectedEnsemblePresetId = preset.id;
+                  _selectedCustomInstruments.clear();
+                }),
+              ),
+          ],
+        ),
+        const SizedBox(height: 10),
+        Text(
+          "Biblioteca de Instrumentos (${_selectedCustomInstruments.length} seleccionados)",
+          style: TextStyle(
+            color: palette.textMutedColor,
+            fontSize: 11,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        const SizedBox(height: 4),
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            children: [
+              ChoiceChip(
+                key: const Key('instrument_family_all'),
+                label: const Text('Todos', style: TextStyle(fontSize: 10)),
+                selected: _selectedInstrumentFamilyFilter == null,
+                visualDensity: VisualDensity.compact,
+                onSelected: (_) =>
+                    setState(() => _selectedInstrumentFamilyFilter = null),
+              ),
+              for (final family in InstrumentFamily.values) ...[
+                const SizedBox(width: 4),
+                ChoiceChip(
+                  key: Key('instrument_family_${family.name}'),
+                  label: Text(
+                    family.displayName,
+                    style: const TextStyle(fontSize: 10),
+                  ),
+                  selected: _selectedInstrumentFamilyFilter == family,
+                  visualDensity: VisualDensity.compact,
+                  onSelected: (_) =>
+                      setState(() => _selectedInstrumentFamilyFilter = family),
+                ),
+              ],
+            ],
+          ),
+        ),
+        const SizedBox(height: 6),
+        SizedBox(
+          height: 36,
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: [
+                for (final inst
+                    in InstrumentProfileEntity.standardInstruments.where(
+                      (i) =>
+                          _selectedInstrumentFamilyFilter == null ||
+                          i.family == _selectedInstrumentFamilyFilter,
+                    ))
+                  Padding(
+                    padding: const EdgeInsets.only(right: 6),
+                    child: FilterChip(
+                      key: Key('custom_instrument_${inst.id}'),
+                      label: Text(
+                        '${inst.name} (${inst.clef.symbol})',
+                        style: const TextStyle(fontSize: 10),
+                      ),
+                      selected: _selectedCustomInstruments.any(
+                        (s) => s.id == inst.id,
+                      ),
+                      visualDensity: VisualDensity.compact,
+                      onSelected: (selected) {
+                        setState(() {
+                          if (selected) {
+                            if (!_selectedCustomInstruments.any(
+                              (s) => s.id == inst.id,
+                            )) {
+                              _selectedCustomInstruments.add(inst);
+                            }
+                            _selectedEnsemblePresetId = null;
+                          } else {
+                            _selectedCustomInstruments.removeWhere(
+                              (s) => s.id == inst.id,
+                            );
+                          }
+                        });
+                      },
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 10),
+
         // Opciones de descomposición de capas (Stems)
         Text(
           "Capas a Generar en la Descomposición",
@@ -1032,8 +1224,9 @@ class _SongDecomposerModalState extends State<SongDecomposerModal> {
             if (_includeLead)
               ActionChip(
                 key: const Key('decomposer_audition_lead_btn'),
-                avatar: Icon(
-                  Icons.volume_up,
+                avatar: StudioIcon(
+                  StudioIconId.audioVolumeOn,
+                  tintCustomAsset: true,
                   size: 13,
                   color: palette.primaryAccent,
                 ),
@@ -1050,8 +1243,9 @@ class _SongDecomposerModalState extends State<SongDecomposerModal> {
             if (_includePiano)
               ActionChip(
                 key: const Key('decomposer_audition_harmony_btn'),
-                avatar: Icon(
-                  Icons.volume_up,
+                avatar: StudioIcon(
+                  StudioIconId.audioVolumeOn,
+                  tintCustomAsset: true,
                   size: 13,
                   color: palette.primaryAccent,
                 ),
@@ -1068,8 +1262,9 @@ class _SongDecomposerModalState extends State<SongDecomposerModal> {
             if (_includeBass)
               ActionChip(
                 key: const Key('decomposer_audition_bass_btn'),
-                avatar: Icon(
-                  Icons.volume_up,
+                avatar: StudioIcon(
+                  StudioIconId.audioVolumeOn,
+                  tintCustomAsset: true,
                   size: 13,
                   color: palette.primaryAccent,
                 ),
@@ -1086,8 +1281,9 @@ class _SongDecomposerModalState extends State<SongDecomposerModal> {
             if (_includeRhythm)
               ActionChip(
                 key: const Key('decomposer_audition_rhythm_btn'),
-                avatar: Icon(
-                  Icons.volume_up,
+                avatar: StudioIcon(
+                  StudioIconId.audioVolumeOn,
+                  tintCustomAsset: true,
                   size: 13,
                   color: palette.primaryAccent,
                 ),
@@ -1173,8 +1369,9 @@ class _SongDecomposerModalState extends State<SongDecomposerModal> {
                         color: palette.primaryAccent.withValues(alpha: 0.15),
                         borderRadius: BorderRadius.circular(10),
                       ),
-                      child: Icon(
-                        Icons.music_note,
+                      child: StudioIcon(
+                        StudioIconId.fileMusicXmlMidi,
+                        tintCustomAsset: true,
                         color: palette.primaryAccent,
                         size: 20,
                       ),
@@ -1225,6 +1422,98 @@ class _SongDecomposerModalState extends State<SongDecomposerModal> {
                     ),
                   ],
                 ),
+              ),
+            ),
+          );
+        }),
+        const SizedBox(height: 16),
+        Text(
+          "Partituras Pregrabadas (Beats de Bajo y Ritmos)",
+          style: TextStyle(
+            color: palette.textColor,
+            fontSize: 13,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+        const SizedBox(height: 6),
+        ...SongDecomposerService.getPrerecordedRhythmBassLibrary().map((pkg) {
+          return Card(
+            margin: const EdgeInsets.only(bottom: 10),
+            color: palette.scaffoldBackground,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+              side: BorderSide(
+                color: palette.primaryAccent.withValues(alpha: 0.35),
+              ),
+            ),
+            elevation: 0,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              child: Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: palette.primaryAccent.withValues(alpha: 0.15),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: StudioIcon(
+                      StudioIconId.moduleSpectrogram,
+                      color: palette.primaryAccent,
+                      size: 20,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          pkg.title,
+                          style: TextStyle(
+                            color: palette.textColor,
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        Text(
+                          "${pkg.defaultBpm} BPM • ${pkg.initialTimeSignature} • Bajo en Clave de Fa + Grand Staff",
+                          style: TextStyle(
+                            color: palette.textMutedColor,
+                            fontSize: 10.5,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  ElevatedButton(
+                    key: Key('prerecorded_load_${pkg.id}'),
+                    onPressed: () {
+                      widget.viewModel.addSongPackage(pkg);
+                      widget.viewModel.loadSongPackage(pkg);
+                      Navigator.pop(context);
+                    },
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: palette.primaryAccent,
+                      foregroundColor: isDark ? Colors.black : Colors.white,
+                      elevation: 0,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 8,
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                    ),
+                    child: const Text(
+                      "Usar Beat",
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
           );
@@ -1357,7 +1646,11 @@ class _SongDecomposerModalState extends State<SongDecomposerModal> {
                 ),
               ElevatedButton.icon(
                 onPressed: _appendBar,
-                icon: const Icon(Icons.line_weight, size: 14),
+                icon: const StudioIcon(
+                  StudioIconId.moduleScoreEditor,
+                  size: 14,
+                  tintCustomAsset: true,
+                ),
                 label: const Text("| Compás", style: TextStyle(fontSize: 11)),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: palette.cardBackground,
@@ -1373,8 +1666,9 @@ class _SongDecomposerModalState extends State<SongDecomposerModal> {
                 ),
               ),
               IconButton(
-                icon: Icon(
-                  Icons.backspace_outlined,
+                icon: StudioIcon(
+                  StudioIconId.uiCloseConfirm,
+                  tintCustomAsset: true,
                   size: 16,
                   color: palette.textMutedColor,
                 ),
@@ -1533,8 +1827,9 @@ class _SongDecomposerModalState extends State<SongDecomposerModal> {
                         color: palette.primaryAccent.withValues(alpha: 0.15),
                         borderRadius: BorderRadius.circular(10),
                       ),
-                      child: Icon(
-                        Icons.queue_music_rounded,
+                      child: StudioIcon(
+                        StudioIconId.moduleScoreSheet,
+                        tintCustomAsset: true,
                         color: palette.primaryAccent,
                         size: 24,
                       ),
@@ -1797,8 +2092,11 @@ class _SongDecomposerModalState extends State<SongDecomposerModal> {
                       borderRadius: BorderRadius.circular(12),
                     ),
                   ),
-                  icon: Icon(
-                    isPlaying ? Icons.stop_rounded : Icons.play_arrow_rounded,
+                  icon: StudioIcon(
+                    isPlaying
+                        ? StudioIconId.transportStop
+                        : StudioIconId.transportPlay,
+                    tintCustomAsset: true,
                   ),
                   label: Text(
                     isPlaying

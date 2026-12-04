@@ -16,7 +16,7 @@ class CompositionDoricoBars {
     Widget buildModeChip({
       required Key key,
       required ScoreWorkflowTaskMode mode,
-      required IconData icon,
+      required StudioIconId icon,
       required String label,
     }) {
       final isSelected = ctrl.workflowTaskMode == mode;
@@ -39,10 +39,11 @@ class CompositionDoricoBars {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(
+              StudioIcon(
                 icon,
                 size: 12,
                 color: isSelected ? tokens.accentPrimary : tokens.textSecondary,
+                tintCustomAsset: true,
               ),
               const SizedBox(width: 4),
               Text(
@@ -86,28 +87,28 @@ class CompositionDoricoBars {
               buildModeChip(
                 key: const Key('dorico_mode_all_chip'),
                 mode: ScoreWorkflowTaskMode.all,
-                icon: Icons.dashboard_customize_outlined,
+                icon: StudioIconId.uiWorkspaceLayout,
                 label: 'Todo',
               ),
               const SizedBox(width: 6),
               buildModeChip(
                 key: const Key('dorico_mode_write_chip'),
                 mode: ScoreWorkflowTaskMode.write,
-                icon: Icons.edit_note_rounded,
+                icon: StudioIconId.moduleScoreEditor,
                 label: 'Escribir (Write)',
               ),
               const SizedBox(width: 6),
               buildModeChip(
                 key: const Key('dorico_mode_mix_chip'),
                 mode: ScoreWorkflowTaskMode.mixStems,
-                icon: Icons.tune_rounded,
+                icon: StudioIconId.moduleTuner,
                 label: 'Mezclar Stems (Mix)',
               ),
               const SizedBox(width: 6),
               buildModeChip(
                 key: const Key('dorico_mode_practice_chip'),
                 mode: ScoreWorkflowTaskMode.practice,
-                icon: Icons.repeat_rounded,
+                icon: StudioIconId.transportLoop,
                 label: 'Practicar (Practice)',
               ),
               const SizedBox(width: 8),
@@ -136,10 +137,11 @@ class CompositionDoricoBars {
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(
-                        Icons.bolt_rounded,
+                      StudioIcon(
+                        StudioIconId.uiAutomations,
                         size: 12,
                         color: tokens.accentPrimary,
+                        tintCustomAsset: true,
                       ),
                       const SizedBox(width: 3),
                       Text(
@@ -161,7 +163,7 @@ class CompositionDoricoBars {
                 toolbar.buildToolChip(
                   key: const Key('btn_set_loop_point_a'),
                   tokens: tokens,
-                  icon: Icons.first_page_rounded,
+                  icon: StudioIconId.transportRewind,
                   label: 'Fijar A',
                   isSelected: ctrl.isAbLoopActive,
                   onTap: ctrl.setLoopPointA,
@@ -170,7 +172,7 @@ class CompositionDoricoBars {
                 toolbar.buildToolChip(
                   key: const Key('btn_set_loop_point_b'),
                   tokens: tokens,
-                  icon: Icons.last_page_rounded,
+                  icon: StudioIconId.transportForward,
                   label: 'Fijar B',
                   isSelected: ctrl.isAbLoopActive,
                   onTap: ctrl.setLoopPointB,
@@ -201,10 +203,11 @@ class CompositionDoricoBars {
                   InkWell(
                     key: const Key('btn_clear_ab_loop'),
                     onTap: ctrl.clearAbLoop,
-                    child: Icon(
-                      Icons.close_rounded,
+                    child: StudioIcon(
+                      StudioIconId.uiCloseConfirm,
                       size: 14,
                       color: tokens.textMuted,
+                      tintCustomAsset: true,
                     ),
                   ),
                 ],
@@ -236,7 +239,12 @@ class CompositionDoricoBars {
         ),
         child: Row(
           children: [
-            Icon(Icons.bolt_rounded, size: 15, color: tokens.accentPrimary),
+            StudioIcon(
+              StudioIconId.uiAutomations,
+              size: 15,
+              color: tokens.accentPrimary,
+              tintCustomAsset: true,
+            ),
             const SizedBox(width: 6),
             Text(
               'Popover Rápido (Tempo/Compás):',
@@ -334,12 +342,13 @@ class CompositionDoricoBars {
           scrollDirection: Axis.horizontal,
           child: Row(
             children: [
-              Icon(
-                Icons.repeat_rounded,
+              StudioIcon(
+                StudioIconId.transportLoop,
                 size: 13,
                 color: ctrl.isAbLoopActive
                     ? tokens.accentSecondary
                     : tokens.textMuted,
+                tintCustomAsset: true,
               ),
               const SizedBox(width: 6),
               Text(
@@ -354,7 +363,7 @@ class CompositionDoricoBars {
               toolbar.buildToolChip(
                 key: const Key('btn_set_loop_point_a'),
                 tokens: tokens,
-                icon: Icons.first_page_rounded,
+                icon: StudioIconId.transportRewind,
                 label: 'Fijar A',
                 isSelected: ctrl.isAbLoopActive,
                 onTap: ctrl.setLoopPointA,
@@ -363,7 +372,7 @@ class CompositionDoricoBars {
               toolbar.buildToolChip(
                 key: const Key('btn_set_loop_point_b'),
                 tokens: tokens,
-                icon: Icons.last_page_rounded,
+                icon: StudioIconId.transportForward,
                 label: 'Fijar B',
                 isSelected: ctrl.isAbLoopActive,
                 onTap: ctrl.setLoopPointB,
@@ -408,10 +417,11 @@ class CompositionDoricoBars {
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(
-                          Icons.close_rounded,
+                        StudioIcon(
+                          StudioIconId.uiCloseConfirm,
                           size: 12,
                           color: tokens.accentDanger,
+                          tintCustomAsset: true,
                         ),
                         const SizedBox(width: 3),
                         Text(
@@ -490,14 +500,15 @@ class CompositionDoricoBars {
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(
+                      StudioIcon(
                         isMinusOne
-                            ? Icons.headset_mic_rounded
-                            : Icons.headset_mic_outlined,
+                            ? StudioIconId.audioHeadphones
+                            : StudioIconId.audioHeadphones,
                         size: 13,
                         color: isMinusOne
                             ? tokens.accentSecondary
                             : tokens.textSecondary,
+                        tintCustomAsset: true,
                       ),
                       const SizedBox(width: 4),
                       Text(
@@ -545,14 +556,15 @@ class CompositionDoricoBars {
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(
+                          StudioIcon(
                             isAudible
-                                ? Icons.volume_up_rounded
-                                : Icons.volume_off_rounded,
+                                ? StudioIconId.audioVolumeOn
+                                : StudioIconId.audioMicOff,
                             size: 13,
                             color: isAudible
                                 ? tokens.accentPrimary
                                 : tokens.accentDanger,
+                            tintCustomAsset: true,
                           ),
                           const SizedBox(width: 4),
                           Text(

@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import '../../design_system/studio_theme_provider.dart';
+import '../../design_system/studio_design_system.dart';
 import '../domain/studio_dock_zone.dart';
 import 'studio_dockable_panel_entity.dart';
 
@@ -50,8 +50,12 @@ class StudioDockableWindowCard extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 8.0),
               decoration: BoxDecoration(
                 color: tokens.panelHeaderBackground,
-                borderRadius: const BorderRadius.vertical(top: Radius.circular(8.0)),
-                border: Border(bottom: BorderSide(color: tokens.borderHairline)),
+                borderRadius: const BorderRadius.vertical(
+                  top: Radius.circular(8.0),
+                ),
+                border: Border(
+                  bottom: BorderSide(color: tokens.borderHairline),
+                ),
               ),
               child: Row(
                 children: [
@@ -69,10 +73,15 @@ class StudioDockableWindowCard extends StatelessWidget {
                         decoration: BoxDecoration(
                           color: tokens.elevatedSurface,
                           borderRadius: BorderRadius.circular(8),
-                          border: Border.all(color: tokens.accentPrimary, width: 1.5),
+                          border: Border.all(
+                            color: tokens.accentPrimary,
+                            width: 1.5,
+                          ),
                           boxShadow: [
                             BoxShadow(
-                              color: tokens.canvasBackground.withValues(alpha: 0.8),
+                              color: tokens.canvasBackground.withValues(
+                                alpha: 0.8,
+                              ),
                               blurRadius: 16,
                               offset: const Offset(0, 6),
                             ),
@@ -80,7 +89,11 @@ class StudioDockableWindowCard extends StatelessWidget {
                         ),
                         child: Row(
                           children: [
-                            Icon(panel.icon, color: tokens.accentPrimary, size: 16),
+                            Icon(
+                              panel.icon,
+                              color: tokens.accentPrimary,
+                              size: 16,
+                            ),
                             const SizedBox(width: 8),
                             Expanded(
                               child: Text(
@@ -93,7 +106,12 @@ class StudioDockableWindowCard extends StatelessWidget {
                                 overflow: TextOverflow.ellipsis,
                               ),
                             ),
-                            Icon(Icons.open_with, color: tokens.accentPrimary, size: 14),
+                            StudioIcon(
+                              StudioIconId.uiWorkspaceLayout,
+                              color: tokens.accentPrimary,
+                              size: 14,
+                              tintCustomAsset: true,
+                            ),
                           ],
                         ),
                       ),
@@ -104,7 +122,12 @@ class StudioDockableWindowCard extends StatelessWidget {
                         cursor: SystemMouseCursors.grab,
                         child: Container(
                           padding: const EdgeInsets.all(4),
-                          child: Icon(Icons.drag_indicator, size: 16, color: tokens.textSecondary),
+                          child: StudioIcon(
+                            StudioIconId.uiWorkspaceLayout,
+                            size: 16,
+                            color: tokens.textSecondary,
+                            tintCustomAsset: true,
+                          ),
                         ),
                       ),
                     ),
@@ -114,7 +137,12 @@ class StudioDockableWindowCard extends StatelessWidget {
                         cursor: SystemMouseCursors.grab,
                         child: Container(
                           padding: const EdgeInsets.all(4),
-                          child: Icon(Icons.drag_indicator, size: 16, color: tokens.textSecondary),
+                          child: StudioIcon(
+                            StudioIconId.uiWorkspaceLayout,
+                            size: 16,
+                            color: tokens.textSecondary,
+                            tintCustomAsset: true,
+                          ),
                         ),
                       ),
                     ),
@@ -140,50 +168,100 @@ class StudioDockableWindowCard extends StatelessWidget {
                     if (panel.currentZone != StudioDockZone.left)
                       IconButton(
                         tooltip: 'Mover al Panel Izquierdo',
-                        icon: Icon(Icons.arrow_back, size: 14, color: tokens.textSecondary),
+                        icon: StudioIcon(
+                          StudioIconId.transportRewind,
+                          size: 14,
+                          color: tokens.textSecondary,
+                          tintCustomAsset: true,
+                        ),
                         padding: EdgeInsets.zero,
-                        constraints: const BoxConstraints(minWidth: 22, minHeight: 22),
-                        onPressed: () => onMoveToZone?.call(StudioDockZone.left),
+                        constraints: const BoxConstraints(
+                          minWidth: 22,
+                          minHeight: 22,
+                        ),
+                        onPressed: () =>
+                            onMoveToZone?.call(StudioDockZone.left),
                       ),
                     if (panel.currentZone != StudioDockZone.center)
                       IconButton(
                         tooltip: 'Mover al Panel Central',
-                        icon: Icon(Icons.center_focus_strong, size: 14, color: tokens.textSecondary),
+                        icon: StudioIcon(
+                          StudioIconId.uiSearch,
+                          size: 14,
+                          color: tokens.textSecondary,
+                          tintCustomAsset: true,
+                        ),
                         padding: EdgeInsets.zero,
-                        constraints: const BoxConstraints(minWidth: 22, minHeight: 22),
-                        onPressed: () => onMoveToZone?.call(StudioDockZone.center),
+                        constraints: const BoxConstraints(
+                          minWidth: 22,
+                          minHeight: 22,
+                        ),
+                        onPressed: () =>
+                            onMoveToZone?.call(StudioDockZone.center),
                       ),
                     if (panel.currentZone != StudioDockZone.right)
                       IconButton(
                         tooltip: 'Mover al Panel Derecho',
-                        icon: Icon(Icons.arrow_forward, size: 14, color: tokens.textSecondary),
+                        icon: StudioIcon(
+                          StudioIconId.transportForward,
+                          size: 14,
+                          color: tokens.textSecondary,
+                          tintCustomAsset: true,
+                        ),
                         padding: EdgeInsets.zero,
-                        constraints: const BoxConstraints(minWidth: 22, minHeight: 22),
-                        onPressed: () => onMoveToZone?.call(StudioDockZone.right),
+                        constraints: const BoxConstraints(
+                          minWidth: 22,
+                          minHeight: 22,
+                        ),
+                        onPressed: () =>
+                            onMoveToZone?.call(StudioDockZone.right),
                       ),
                     if (panel.currentZone != StudioDockZone.bottom)
                       IconButton(
                         tooltip: 'Mover al Panel Inferior',
-                        icon: Icon(Icons.vertical_align_bottom, size: 14, color: tokens.textSecondary),
+                        icon: StudioIcon(
+                          StudioIconId.uiSidebarToggle,
+                          size: 14,
+                          color: tokens.textSecondary,
+                          tintCustomAsset: true,
+                        ),
                         padding: EdgeInsets.zero,
-                        constraints: const BoxConstraints(minWidth: 22, minHeight: 22),
-                        onPressed: () => onMoveToZone?.call(StudioDockZone.bottom),
+                        constraints: const BoxConstraints(
+                          minWidth: 22,
+                          minHeight: 22,
+                        ),
+                        onPressed: () =>
+                            onMoveToZone?.call(StudioDockZone.bottom),
                       ),
                     if (panel.currentZone != StudioDockZone.floating)
                       IconButton(
                         key: Key('float_window_btn_${panel.id}'),
                         tooltip: 'Desacoplar en Ventana Flotante Libre',
-                        icon: Icon(Icons.picture_in_picture_alt_outlined, size: 14, color: tokens.accentPrimary),
+                        icon: StudioIcon(
+                          StudioIconId.uiWorkspaceLayout,
+                          size: 14,
+                          color: tokens.accentPrimary,
+                          tintCustomAsset: true,
+                        ),
                         padding: EdgeInsets.zero,
-                        constraints: const BoxConstraints(minWidth: 22, minHeight: 22),
-                        onPressed: () => onMoveToZone?.call(StudioDockZone.floating),
+                        constraints: const BoxConstraints(
+                          minWidth: 22,
+                          minHeight: 22,
+                        ),
+                        onPressed: () =>
+                            onMoveToZone?.call(StudioDockZone.floating),
                       ),
                   ],
 
                   // Selector rápido de zona de anclaje (Quick Move desplegable)
                   PopupMenuButton<StudioDockZone>(
                     tooltip: 'Menú de zonas',
-                    icon: Icon(Icons.dashboard_customize, size: 15, color: tokens.textSecondary),
+                    icon: StudioIcon(
+                      StudioIconId.uiWorkspaceLayout,
+                      size: 15,
+                      color: tokens.textSecondary,
+                      tintCustomAsset: true,
+                    ),
                     color: tokens.elevatedSurface,
                     padding: EdgeInsets.zero,
                     itemBuilder: (ctx) => StudioDockZone.values.map((zone) {
@@ -192,18 +270,27 @@ class StudioDockableWindowCard extends StatelessWidget {
                         value: zone,
                         child: Row(
                           children: [
-                            Icon(
-                              isCurrent ? Icons.check_circle : Icons.circle_outlined,
+                            StudioIcon(
+                              isCurrent
+                                  ? StudioIconId.uiLock
+                                  : StudioIconId.uiAddRemove,
                               size: 14,
-                              color: isCurrent ? tokens.accentPrimary : tokens.textSecondary,
+                              color: isCurrent
+                                  ? tokens.accentPrimary
+                                  : tokens.textSecondary,
+                              tintCustomAsset: true,
                             ),
                             const SizedBox(width: 8),
                             Text(
                               zone.displayName,
                               style: TextStyle(
-                                color: isCurrent ? tokens.accentPrimary : tokens.textPrimary,
+                                color: isCurrent
+                                    ? tokens.accentPrimary
+                                    : tokens.textPrimary,
                                 fontSize: 12,
-                                fontWeight: isCurrent ? FontWeight.bold : FontWeight.normal,
+                                fontWeight: isCurrent
+                                    ? FontWeight.bold
+                                    : FontWeight.normal,
                               ),
                             ),
                           ],
@@ -216,14 +303,20 @@ class StudioDockableWindowCard extends StatelessWidget {
                   // Botón Maximizar / Restaurar
                   if (onToggleMaximize != null) ...[
                     IconButton(
-                      tooltip: isMaximized ? 'Restaurar' : 'Maximizar (Doble clic en barra)',
-                      icon: Icon(
-                        isMaximized ? Icons.fullscreen_exit : Icons.fullscreen,
+                      tooltip: isMaximized
+                          ? 'Restaurar'
+                          : 'Maximizar (Doble clic en barra)',
+                      icon: StudioIcon(
+                        StudioIconId.uiWorkspaceLayout,
                         size: 16,
                         color: tokens.textSecondary,
+                        tintCustomAsset: true,
                       ),
                       padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints(minWidth: 24, minHeight: 24),
+                      constraints: const BoxConstraints(
+                        minWidth: 24,
+                        minHeight: 24,
+                      ),
                       onPressed: onToggleMaximize,
                     ),
                   ],
@@ -232,9 +325,17 @@ class StudioDockableWindowCard extends StatelessWidget {
                   if (panel.isClosable && onClose != null) ...[
                     IconButton(
                       tooltip: 'Cerrar Panel',
-                      icon: Icon(Icons.close, size: 15, color: tokens.textSecondary),
+                      icon: StudioIcon(
+                        StudioIconId.uiCloseConfirm,
+                        size: 15,
+                        color: tokens.textSecondary,
+                        tintCustomAsset: true,
+                      ),
                       padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints(minWidth: 24, minHeight: 24),
+                      constraints: const BoxConstraints(
+                        minWidth: 24,
+                        minHeight: 24,
+                      ),
                       onPressed: onClose,
                     ),
                   ],

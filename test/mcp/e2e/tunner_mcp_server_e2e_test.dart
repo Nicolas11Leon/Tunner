@@ -132,8 +132,8 @@ void main() {
         final tools = (toolsResp!.result!['tools'] as List<dynamic>);
         final prompts = (promptsResp!.result!['prompts'] as List<dynamic>);
 
-        expect(resources.length, equals(72));
-        expect(tools.length, equals(174));
+        expect(resources.length, equals(77));
+        expect(tools.length, equals(189));
         expect(prompts.length, equals(44));
         expect(resources.length, equals(registry.resourceCount));
         expect(tools.length, equals(registry.toolCount));
@@ -146,7 +146,10 @@ void main() {
           name: 'tunner_server_health',
         );
         final counts = healthData['registeredCounts'] as Map<String, dynamic>;
-        expect(counts['modules'], equals(17));
+        expect(
+          counts['modules'],
+          equals(TunnerMcpBootstrap.expectedModuleCount),
+        );
         expect(counts['resources'], equals(registry.resourceCount));
         expect(counts['tools'], equals(registry.toolCount));
         expect(counts['prompts'], equals(registry.promptCount));

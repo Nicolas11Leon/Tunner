@@ -1,9 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import '../../../../core/design_system/studio_theme_provider.dart';
-import '../../../../core/design_system/studio_design_tokens.dart';
-import '../../../../core/design_system/atoms/studio_hairline.dart';
+import '../../../../core/design_system/studio_design_system.dart';
 import '../../../tuner_viewmodel.dart';
 
 /// Modal de Personalización Técnica y Visual del Estudio (StudioCustomizationsModal).
@@ -72,10 +70,11 @@ class _StudioCustomizationsModalState extends State<StudioCustomizationsModal> {
               ),
               child: Row(
                 children: [
-                  Icon(
-                    Icons.tune_rounded,
+                  StudioIcon(
+                    StudioIconId.uiCustomizations,
                     size: 16,
                     color: tokens.accentPrimary,
+                    tintCustomAsset: true,
                   ),
                   const SizedBox(width: 8),
                   Expanded(
@@ -102,10 +101,11 @@ class _StudioCustomizationsModalState extends State<StudioCustomizationsModal> {
                     ),
                   ),
                   IconButton(
-                    icon: Icon(
-                      Icons.close_rounded,
+                    icon: StudioIcon(
+                      StudioIconId.uiCloseConfirm,
                       size: 16,
                       color: tokens.textMuted,
+                      tintCustomAsset: true,
                     ),
                     splashRadius: 14,
                     padding: EdgeInsets.zero,
@@ -389,12 +389,11 @@ class _StudioCustomizationsModalState extends State<StudioCustomizationsModal> {
           ),
           child: Row(
             children: [
-              Icon(
-                isSelected
-                    ? Icons.radio_button_checked_rounded
-                    : Icons.radio_button_off_rounded,
+              StudioIcon(
+                isSelected ? StudioIconId.uiLock : StudioIconId.uiAddRemove,
                 size: 16,
                 color: isSelected ? tokens.accentPrimary : tokens.textMuted,
+                tintCustomAsset: true,
               ),
               const SizedBox(width: 8),
               Expanded(
@@ -456,10 +455,13 @@ class _StudioCustomizationsModalState extends State<StudioCustomizationsModal> {
           children: [
             Row(
               children: [
-                Icon(
-                  isSelected ? Icons.check_circle_rounded : Icons.speed_rounded,
+                StudioIcon(
+                  isSelected
+                      ? StudioIconId.uiLock
+                      : StudioIconId.moduleMetronome,
                   size: 15,
                   color: isSelected ? tokens.accentPrimary : tokens.textMuted,
+                  tintCustomAsset: true,
                 ),
                 const SizedBox(width: 6),
                 Expanded(

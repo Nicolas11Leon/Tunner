@@ -1,9 +1,13 @@
 import 'facade/tunner_headless_facade.dart';
+import 'modules/alexandria_library_mcp_module.dart';
 import 'modules/autotune_metronome_mcp_module.dart';
+import 'modules/bass_mcp_module.dart';
 import 'modules/core_audio_mcp_module.dart';
 import 'modules/dj_mixer_mcp_module.dart';
+import 'modules/drums_mcp_module.dart';
 import 'modules/dsl_terminal_mcp_module.dart';
 import 'modules/ear_training_mcp_module.dart';
+import 'modules/guitar_mcp_module.dart';
 import 'modules/harmony_chords_mcp_module.dart';
 import 'modules/importers_omr_mcp_module.dart';
 import 'modules/instruments_mcp_module.dart';
@@ -11,6 +15,7 @@ import 'modules/modular_rack_mcp_module.dart';
 import 'modules/notation_editor_mcp_module.dart';
 import 'modules/pedagogy_eval_mcp_module.dart';
 import 'modules/persistence_shell_mcp_module.dart';
+import 'modules/piano_mcp_module.dart';
 import 'modules/project_library_mcp_module.dart';
 import 'modules/synth_drone_mcp_module.dart';
 import 'modules/tuner_acoustic_mcp_module.dart';
@@ -28,7 +33,7 @@ class TunnerMcpBootstrap {
   const TunnerMcpBootstrap._();
 
   /// Total number of domain feature modules bundled with Tunner MCP Server.
-  static const int expectedModuleCount = 17;
+  static const int expectedModuleCount = 22;
 
   /// Default full toolset profile registering all 17 modules.
   static const String defaultToolset = 'all';
@@ -71,6 +76,11 @@ class TunnerMcpBootstrap {
       ImportersOmrMcpModule(facade: facade),
       HarmonyChordsMcpModule(facade),
       InstrumentsMcpModule(facade),
+      GuitarMcpModule(facade),
+      PianoMcpModule(facade),
+      BassMcpModule(facade),
+      DrumsMcpModule(facade),
+      AlexandriaLibraryMcpModule(facade),
       EarTrainingMcpModule(facade),
       PedagogyEvalMcpModule(facade),
       VaultRecorderMcpModule(facade),

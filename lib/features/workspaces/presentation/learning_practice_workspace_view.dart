@@ -248,10 +248,11 @@ class LearningPracticeWorkspaceView extends StatelessWidget {
                 ),
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 4),
-                  child: Icon(
-                    Icons.arrow_forward_ios,
+                  child: StudioIcon(
+                    StudioIconId.transportForward,
                     size: 10,
                     color: tokens.textMuted,
+                    tintCustomAsset: true,
                   ),
                 ),
                 _buildStageBadge(
@@ -263,10 +264,11 @@ class LearningPracticeWorkspaceView extends StatelessWidget {
                 ),
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 4),
-                  child: Icon(
-                    Icons.arrow_forward_ios,
+                  child: StudioIcon(
+                    StudioIconId.transportForward,
                     size: 10,
                     color: tokens.textMuted,
+                    tintCustomAsset: true,
                   ),
                 ),
                 _buildStageBadge(
@@ -461,14 +463,15 @@ class LearningPracticeWorkspaceView extends StatelessWidget {
                       ),
                       child: Row(
                         children: [
-                          Icon(
+                          StudioIcon(
                             diagnostic.isInTune
-                                ? Icons.check_circle_outline
-                                : Icons.lightbulb_outline,
+                                ? StudioIconId.uiLock
+                                : StudioIconId.modulePedagogy,
                             color: diagnostic.isInTune
                                 ? tokens.accentSuccess
                                 : tokens.accentWarning,
                             size: 20,
+                            tintCustomAsset: true,
                           ),
                           const SizedBox(width: 10),
                           Expanded(
@@ -573,18 +576,20 @@ class LearningPracticeWorkspaceView extends StatelessWidget {
                   Row(
                     children: [
                       IconButton(
-                        icon: Icon(
-                          Icons.remove,
+                        icon: StudioIcon(
+                          StudioIconId.uiAddRemove,
                           color: tokens.textSecondary,
                           size: 18,
+                          tintCustomAsset: true,
                         ),
                         onPressed: () => viewModel.decrementBpm(1),
                       ),
                       IconButton(
-                        icon: Icon(
-                          Icons.add,
+                        icon: StudioIcon(
+                          StudioIconId.uiAddRemove,
                           color: tokens.textSecondary,
                           size: 18,
+                          tintCustomAsset: true,
                         ),
                         onPressed: () => viewModel.incrementBpm(1),
                       ),

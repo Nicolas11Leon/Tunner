@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import '../../../../core/theme/tunner_theme.dart';
+import '../../../../core/design_system/studio_design_system.dart';
 import '../../domain/pedagogical_task_contract.dart';
 import '../../domain/task_taxonomy_code.dart';
 
@@ -16,26 +16,27 @@ class TaskCodeBadge extends StatelessWidget {
     this.compact = false,
   });
 
-  Color _getDomainColor(TaskDomain domain) {
+  Color _getDomainColor(TaskDomain domain, StudioDesignTokens tokens) {
     switch (domain) {
       case TaskDomain.ear:
-        return const Color(0xFFA855F7); // Púrpura audición
+        return tokens.accentSecondary; // Púrpura audición
       case TaskDomain.rhythm:
-        return const Color(0xFFF59E0B); // Ámbar ritmo
+        return tokens.accentWarning; // Ámbar ritmo
       case TaskDomain.pitch:
-        return const Color(0xFF38BDF8); // Azul celeste afinación
+        return tokens.accentPrimary; // Azul celeste afinación
       case TaskDomain.sightReading:
-        return const Color(0xFF10B981); // Esmeralda lectura
+        return tokens.accentSuccess; // Esmeralda lectura
       case TaskDomain.harmony:
-        return const Color(0xFFEC4899); // Rosa armonía
+        return tokens.accentSecondary; // Rosa armonía
       case TaskDomain.technique:
-        return const Color(0xFF6366F1); // Índigo técnica
+        return tokens.accentPrimary; // Índigo técnica
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final color = _getDomainColor(code.domain);
+    final tokens = StudioThemeScope.tokensOf(context);
+    final color = _getDomainColor(code.domain, tokens);
 
     return Container(
       key: Key('task_code_badge_${code.formatted}'),
@@ -67,11 +68,7 @@ class TaskLevelPill extends StatelessWidget {
   final TaskLevel level;
   final TunnerThemePalette palette;
 
-  const TaskLevelPill({
-    super.key,
-    required this.level,
-    required this.palette,
-  });
+  const TaskLevelPill({super.key, required this.level, required this.palette});
 
   @override
   Widget build(BuildContext context) {
@@ -81,7 +78,9 @@ class TaskLevelPill extends StatelessWidget {
       decoration: BoxDecoration(
         color: palette.staffLinesColor.withValues(alpha: 0.15),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: palette.staffLinesColor.withValues(alpha: 0.3)),
+        border: Border.all(
+          color: palette.staffLinesColor.withValues(alpha: 0.3),
+        ),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -130,6 +129,7 @@ class TaskGradeStamp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tokens = StudioThemeScope.tokensOf(context);
     if (status == TaskCompletionStatus.notStarted || grade == TaskGrade.none) {
       return Container(
         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
@@ -153,16 +153,16 @@ class TaskGradeStamp extends StatelessWidget {
     Color gradeColor;
     switch (grade) {
       case TaskGrade.s:
-        gradeColor = const Color(0xFF10B981); // Oro / Esmeralda
+        gradeColor = tokens.accentSuccess; // Oro / Esmeralda
         break;
       case TaskGrade.a:
-        gradeColor = const Color(0xFF38BDF8); // Azul
+        gradeColor = tokens.accentPrimary; // Azul
         break;
       case TaskGrade.b:
-        gradeColor = const Color(0xFFA855F7); // Púrpura
+        gradeColor = tokens.accentSecondary; // Púrpura
         break;
       case TaskGrade.c:
-        gradeColor = const Color(0xFFF59E0B); // Ámbar
+        gradeColor = tokens.accentWarning; // Ámbar
         break;
       case TaskGrade.none:
         gradeColor = Colors.white54;
@@ -180,7 +180,12 @@ class TaskGradeStamp extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(Icons.workspace_premium, color: gradeColor, size: 12),
+          StudioIcon(
+            StudioIconId.modulePedagogy,
+            color: gradeColor,
+            size: 12,
+            tintCustomAsset: true,
+          ),
           const SizedBox(width: 3),
           Text(
             'GRADO ${grade.letter}',
@@ -210,33 +215,33 @@ class MultiToolSynergyBadge extends StatelessWidget {
     this.compact = false,
   });
 
-  static IconData getToolIcon(String toolId) {
+  static StudioIconId getToolIcon(String toolId) {
     switch (toolId) {
       case 'strobe_tuner':
-        return Icons.tune;
+        return StudioIconId.moduleTuner;
       case 'metronome':
-        return Icons.access_time;
+        return StudioIconId.moduleMetronome;
       case 'score_notation':
-        return Icons.menu_book;
+        return StudioIconId.moduleScoreSheet;
       case 'practice_recorder':
-        return Icons.fiber_manual_record;
+        return StudioIconId.transportRecord;
       case 'vocal_autotune':
-        return Icons.auto_fix_high;
+        return StudioIconId.moduleAutotune;
       case 'harmonic_drone':
-        return Icons.graphic_eq;
+        return StudioIconId.moduleSpectrogram;
       case 'spectrogram':
-        return Icons.equalizer;
+        return StudioIconId.moduleSpectrogram;
       case 'chord_analyzer':
       case 'master_keyboard':
-        return Icons.piano;
+        return StudioIconId.modulePianoRoll;
       case 'guided_lessons':
-        return Icons.school;
+        return StudioIconId.modulePedagogy;
       case 'ear_trainer':
-        return Icons.hearing;
+        return StudioIconId.modulePedagogy;
       case 'modular_rack':
-        return Icons.view_comfortable;
+        return StudioIconId.moduleRack;
       default:
-        return Icons.widgets;
+        return StudioIconId.uiWorkspaceLayout;
     }
   }
 
@@ -255,15 +260,25 @@ class MultiToolSynergyBadge extends StatelessWidget {
       decoration: BoxDecoration(
         color: accentColor.withValues(alpha: 0.16),
         borderRadius: BorderRadius.circular(6),
-        border: Border.all(color: accentColor.withValues(alpha: 0.5), width: 1.0),
+        border: Border.all(
+          color: accentColor.withValues(alpha: 0.5),
+          width: 1.0,
+        ),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(Icons.hub, color: accentColor, size: compact ? 11 : 13),
+          StudioIcon(
+            StudioIconId.moduleChordAnalyzer,
+            color: accentColor,
+            size: compact ? 11 : 13,
+            tintCustomAsset: true,
+          ),
           const SizedBox(width: 4),
           Text(
-            compact ? '${toolIds.length}X SINERGIA' : 'HIPER-SINERGIA (${toolIds.length} TOOLS)',
+            compact
+                ? '${toolIds.length}X SINERGIA'
+                : 'HIPER-SINERGIA (${toolIds.length} TOOLS)',
             style: TextStyle(
               color: accentColor,
               fontSize: compact ? 9.0 : 10.0,
@@ -273,14 +288,17 @@ class MultiToolSynergyBadge extends StatelessWidget {
           ),
           if (!compact) ...[
             const SizedBox(width: 6),
-            ...toolIds.map((id) => Padding(
-                  padding: const EdgeInsets.only(left: 3),
-                  child: Icon(
-                    getToolIcon(id),
-                    size: 11,
-                    color: accentColor.withValues(alpha: 0.8),
-                  ),
-                )),
+            ...toolIds.map(
+              (id) => Padding(
+                padding: const EdgeInsets.only(left: 3),
+                child: StudioIcon(
+                  getToolIcon(id),
+                  size: 11,
+                  color: accentColor.withValues(alpha: 0.8),
+                  tintCustomAsset: true,
+                ),
+              ),
+            ),
           ],
         ],
       ),

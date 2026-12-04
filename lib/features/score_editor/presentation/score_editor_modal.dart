@@ -2,9 +2,9 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import '../../../core/design_system/studio_design_system.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
-import '../../../core/theme/tunner_theme.dart';
 import 'package:tunner/core/music_domain/note_entity.dart';
 import '../../tuner_viewmodel.dart';
 import '../../universal_importer/domain/canonical_pitch_notation_codec.dart';
@@ -218,7 +218,10 @@ class _ScoreEditorModalState extends State<ScoreEditorModal> {
                   vm.addScoreMeasure();
                   setState(() => _selectedMeasureIndex = 0);
                 },
-                icon: const Icon(Icons.add),
+                icon: const StudioIcon(
+                  StudioIconId.uiAddRemove,
+                  tintCustomAsset: true,
+                ),
                 label: const Text('Anadir primer compas'),
               ),
             ],
@@ -316,10 +319,11 @@ class _ScoreEditorModalState extends State<ScoreEditorModal> {
                       color: palette.primaryAccent.withValues(alpha: 0.15),
                       borderRadius: BorderRadius.circular(10),
                     ),
-                    child: Icon(
-                      Icons.edit_note,
+                    child: StudioIcon(
+                      StudioIconId.moduleScoreEditor,
                       color: palette.primaryAccent,
                       size: 24,
+                      tintCustomAsset: true,
                     ),
                   ),
                   const SizedBox(width: 12),
@@ -348,21 +352,23 @@ class _ScoreEditorModalState extends State<ScoreEditorModal> {
                   ),
                   // Botones Deshacer y Rehacer
                   IconButton(
-                    icon: Icon(
-                      Icons.undo,
+                    icon: StudioIcon(
+                      StudioIconId.transportRewind,
                       color: canUndo
                           ? palette.primaryAccent
                           : palette.textMutedColor.withValues(alpha: 0.3),
+                      tintCustomAsset: true,
                     ),
                     tooltip: "Deshacer (Undo)",
                     onPressed: canUndo ? () => vm.undoScoreEdit() : null,
                   ),
                   IconButton(
-                    icon: Icon(
-                      Icons.redo,
+                    icon: StudioIcon(
+                      StudioIconId.transportForward,
                       color: canRedo
                           ? palette.secondaryAccent
                           : palette.textMutedColor.withValues(alpha: 0.3),
+                      tintCustomAsset: true,
                     ),
                     tooltip: "Rehacer (Redo)",
                     onPressed: canRedo ? () => vm.redoScoreEdit() : null,
@@ -395,7 +401,11 @@ class _ScoreEditorModalState extends State<ScoreEditorModal> {
                         child: Row(
                           children: [
                             IconButton(
-                              icon: const Icon(Icons.arrow_back_ios, size: 16),
+                              icon: const StudioIcon(
+                                StudioIconId.transportRewind,
+                                size: 16,
+                                tintCustomAsset: true,
+                              ),
                               color: safeMeasureIndex > 0
                                   ? palette.primaryAccent
                                   : palette.textMutedColor.withValues(
@@ -420,9 +430,10 @@ class _ScoreEditorModalState extends State<ScoreEditorModal> {
                               ),
                             ),
                             IconButton(
-                              icon: const Icon(
-                                Icons.arrow_forward_ios,
+                              icon: const StudioIcon(
+                                StudioIconId.transportForward,
                                 size: 16,
+                                tintCustomAsset: true,
                               ),
                               color: safeMeasureIndex < totalMeasures - 1
                                   ? palette.primaryAccent
@@ -438,10 +449,11 @@ class _ScoreEditorModalState extends State<ScoreEditorModal> {
                             ),
                             const SizedBox(width: 8),
                             PopupMenuButton<String>(
-                              icon: Icon(
-                                Icons.more_vert,
+                              icon: StudioIcon(
+                                StudioIconId.uiSettings,
                                 color: palette.textColor,
                                 size: 20,
+                                tintCustomAsset: true,
                               ),
                               onSelected: (val) {
                                 if (val == 'add') {
@@ -716,9 +728,10 @@ class _ScoreEditorModalState extends State<ScoreEditorModal> {
                                   key: const Key(
                                     'score_editor_octave_down_btn',
                                   ),
-                                  icon: const Icon(
-                                    Icons.remove_circle_outline,
+                                  icon: const StudioIcon(
+                                    StudioIconId.uiAddRemove,
                                     size: 18,
+                                    tintCustomAsset: true,
                                   ),
                                   color: palette.textColor,
                                   onPressed: _selectedOctave > 0
@@ -734,9 +747,10 @@ class _ScoreEditorModalState extends State<ScoreEditorModal> {
                                 ),
                                 IconButton(
                                   key: const Key('score_editor_octave_up_btn'),
-                                  icon: const Icon(
-                                    Icons.add_circle_outline,
+                                  icon: const StudioIcon(
+                                    StudioIconId.uiAddRemove,
                                     size: 18,
+                                    tintCustomAsset: true,
                                   ),
                                   color: palette.textColor,
                                   onPressed: _selectedOctave < 8
@@ -788,10 +802,11 @@ class _ScoreEditorModalState extends State<ScoreEditorModal> {
                                           setState(() => _chordNotes.add(note));
                                         }
                                       },
-                                      icon: Icon(
-                                        Icons.playlist_add,
+                                      icon: StudioIcon(
+                                        StudioIconId.fileNew,
                                         size: 16,
                                         color: palette.primaryAccent,
+                                        tintCustomAsset: true,
                                       ),
                                       label: Text(
                                         "Añadir $_currentFormattedNoteName",
@@ -872,10 +887,11 @@ class _ScoreEditorModalState extends State<ScoreEditorModal> {
                         ),
                         child: Row(
                           children: [
-                            Icon(
-                              Icons.music_note,
+                            StudioIcon(
+                              StudioIconId.fileMusicXmlMidi,
                               color: palette.primaryAccent,
                               size: 20,
+                              tintCustomAsset: true,
                             ),
                             const SizedBox(width: 8),
                             Expanded(
@@ -927,7 +943,11 @@ class _ScoreEditorModalState extends State<ScoreEditorModal> {
                                   borderRadius: BorderRadius.circular(12),
                                 ),
                               ),
-                              icon: const Icon(Icons.add, size: 18),
+                              icon: const StudioIcon(
+                                StudioIconId.uiAddRemove,
+                                size: 18,
+                                tintCustomAsset: true,
+                              ),
                               label: Text(
                                 _isChordMode && !_isRestMode
                                     ? "Insertar Acorde (${_chordNotes.isEmpty ? _currentFormattedNoteName : _chordNotes.join(', ')})"
@@ -963,7 +983,11 @@ class _ScoreEditorModalState extends State<ScoreEditorModal> {
                                   borderRadius: BorderRadius.circular(12),
                                 ),
                               ),
-                              icon: const Icon(Icons.delete_outline, size: 18),
+                              icon: const StudioIcon(
+                                StudioIconId.uiCloseConfirm,
+                                size: 18,
+                                tintCustomAsset: true,
+                              ),
                               label: const Text(
                                 "Borrar",
                                 style: TextStyle(
@@ -1014,7 +1038,11 @@ class _ScoreEditorModalState extends State<ScoreEditorModal> {
                                   borderRadius: BorderRadius.circular(12),
                                 ),
                               ),
-                              icon: const Icon(Icons.code, size: 18),
+                              icon: const StudioIcon(
+                                StudioIconId.toolTerminal,
+                                size: 18,
+                                tintCustomAsset: true,
+                              ),
                               label: const Text(
                                 "MusicXML",
                                 style: TextStyle(
@@ -1055,7 +1083,11 @@ class _ScoreEditorModalState extends State<ScoreEditorModal> {
                                   borderRadius: BorderRadius.circular(12),
                                 ),
                               ),
-                              icon: const Icon(Icons.piano, size: 18),
+                              icon: const StudioIcon(
+                                StudioIconId.modulePianoRoll,
+                                size: 18,
+                                tintCustomAsset: true,
+                              ),
                               label: const Text(
                                 "MIDI (SMF)",
                                 style: TextStyle(
@@ -1099,9 +1131,10 @@ class _ScoreEditorModalState extends State<ScoreEditorModal> {
                                   borderRadius: BorderRadius.circular(12),
                                 ),
                               ),
-                              icon: const Icon(
-                                Icons.text_snippet_outlined,
+                              icon: const StudioIcon(
+                                StudioIconId.fileMusicXmlMidi,
                                 size: 18,
+                                tintCustomAsset: true,
                               ),
                               label: const Text(
                                 "ABC Notation",
@@ -1143,7 +1176,11 @@ class _ScoreEditorModalState extends State<ScoreEditorModal> {
                                   borderRadius: BorderRadius.circular(12),
                                 ),
                               ),
-                              icon: const Icon(Icons.picture_as_pdf, size: 18),
+                              icon: const StudioIcon(
+                                StudioIconId.fileExportPdf,
+                                size: 18,
+                                tintCustomAsset: true,
+                              ),
                               label: const Text(
                                 "PDF Imprimible",
                                 style: TextStyle(

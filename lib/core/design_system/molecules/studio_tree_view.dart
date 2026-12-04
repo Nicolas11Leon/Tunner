@@ -2,12 +2,15 @@ import 'package:flutter/material.dart';
 import '../studio_theme_provider.dart';
 import '../studio_design_tokens.dart';
 import '../atoms/studio_badge.dart';
+import '../atoms/studio_icon.dart';
+import '../domain/studio_icon_catalog.dart';
 
 /// Modelo de nodo individual dentro del árbol jerárquico de navegación (Sesión / Archivo / Vista).
 class StudioTreeItem {
   final String id;
   final String title;
   final IconData? icon;
+  final StudioIconId? studioIconId;
   final String? subtitle;
   final String? timestamp;
   final Color? statusDotColor;
@@ -21,6 +24,7 @@ class StudioTreeItem {
     required this.id,
     required this.title,
     this.icon,
+    this.studioIconId,
     this.subtitle,
     this.timestamp,
     this.statusDotColor,
@@ -118,7 +122,8 @@ class _StudioTreeViewState extends State<StudioTreeView> {
 
   void _toggleFolder(String folderId) {
     setState(() {
-      _folderExpansionState[folderId] = !(_folderExpansionState[folderId] ?? true);
+      _folderExpansionState[folderId] =
+          !(_folderExpansionState[folderId] ?? true);
     });
   }
 
@@ -144,7 +149,10 @@ class _StudioTreeViewState extends State<StudioTreeView> {
                   onTap: () => _toggleSection(section.title),
                   borderRadius: BorderRadius.circular(tokens.radiusSmall),
                   child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 6.0, vertical: 4.0),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 6.0,
+                      vertical: 4.0,
+                    ),
                     child: Row(
                       children: [
                         Expanded(
@@ -183,10 +191,14 @@ class _StudioTreeViewState extends State<StudioTreeView> {
             // 2. Contenido de la Sección (Carpetas e Items)
             if (isSectionExpanded) ...[
               // Carpetas anidadas (ej. tunner, Pizza, Orion...)
-              ...section.folders.map((folder) => _buildFolderWidget(folder, tokens)),
+              ...section.folders.map(
+                (folder) => _buildFolderWidget(folder, tokens),
+              ),
 
               // Items directos sin carpeta (retrocompatibilidad)
-              ...section.items.map((item) => _buildItemWidget(item, tokens, indentLevel: 0)),
+              ...section.items.map(
+                (item) => _buildItemWidget(item, tokens, indentLevel: 0),
+              ),
             ],
 
             const SizedBox(height: 4),
@@ -196,7 +208,10 @@ class _StudioTreeViewState extends State<StudioTreeView> {
     );
   }
 
-  Widget _buildFolderWidget(StudioTreeFolder folder, StudioDesignTokens tokens) {
+  Widget _buildFolderWidget(
+    StudioTreeFolder folder,
+    StudioDesignTokens tokens,
+  ) {
     final isFolderExpanded = _folderExpansionState[folder.id] ?? true;
 
     return Column(
@@ -252,7 +267,8 @@ class _StudioTreeViewState extends State<StudioTreeView> {
             ...folder.items.map(
               (item) => _buildItemWidget(item, tokens, indentLevel: 1),
             )
-          else if (folder.emptyActions != null && folder.emptyActions!.isNotEmpty)
+          else if (folder.emptyActions != null &&
+              folder.emptyActions!.isNotEmpty)
             ...folder.emptyActions!.map(
               (item) => _buildItemWidget(item, tokens, indentLevel: 1),
             )
@@ -282,7 +298,12 @@ class _StudioTreeViewState extends State<StudioTreeView> {
     final double leftPadding = indentLevel == 0 ? 10.0 : 20.0;
 
     return Padding(
-      padding: EdgeInsets.only(left: leftPadding, right: 4.0, top: 1.0, bottom: 1.0),
+      padding: EdgeInsets.only(
+        left: leftPadding,
+        right: 4.0,
+        top: 1.0,
+        bottom: 1.0,
+      ),
       child: InkWell(
         onTap: item.onSelect,
         borderRadius: BorderRadius.circular(tokens.radiusSmall),
@@ -326,11 +347,23 @@ class _StudioTreeViewState extends State<StudioTreeView> {
                 ),
 
               // Icono de archivo o glifo técnico
-              if (item.icon != null) ...[
+              if (item.studioIconId != null) ...[
+                StudioIcon(
+                  item.studioIconId!,
+                  size: 13,
+                  color: isSelected
+                      ? tokens.accentPrimary
+                      : tokens.textSecondary,
+                  tintCustomAsset: true,
+                ),
+                const SizedBox(width: 7),
+              ] else if (item.icon != null) ...[
                 Icon(
                   item.icon,
                   size: 13,
-                  color: isSelected ? tokens.accentPrimary : tokens.textSecondary,
+                  color: isSelected
+                      ? tokens.accentPrimary
+                      : tokens.textSecondary,
                 ),
                 const SizedBox(width: 7),
               ],
@@ -340,7 +373,9 @@ class _StudioTreeViewState extends State<StudioTreeView> {
                 child: Text(
                   item.title,
                   style: TextStyle(
-                    color: isSelected ? tokens.textPrimary : tokens.textSecondary,
+                    color: isSelected
+                        ? tokens.textPrimary
+                        : tokens.textSecondary,
                     fontSize: 11.5,
                     fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400,
                   ),
@@ -351,10 +386,7 @@ class _StudioTreeViewState extends State<StudioTreeView> {
               // Badge opcional (ej. "Review", "Live")
               if (item.badge != null) ...[
                 const SizedBox(width: 4),
-                StudioBadge(
-                  label: item.badge!,
-                  accentColor: item.badgeColor,
-                ),
+                StudioBadge(label: item.badge!, accentColor: item.badgeColor),
               ],
 
               // Timestamp o indicador relativo (ej. "1h ago", "3d", "440 Hz")

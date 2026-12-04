@@ -1,9 +1,9 @@
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
+import '../../../core/design_system/studio_design_system.dart';
 import 'package:provider/provider.dart';
 import '../../../core/audio/domain/canonical_wav_codec.dart';
 import '../../../core/audio/domain/i_audio_transcoder_port.dart';
-import '../../../core/design_system/studio_theme_provider.dart';
 import '../../../core/file_system/domain/i_platform_file_gateway.dart';
 import '../../../core/logging/domain/i_studio_logger.dart';
 import '../../song_library/domain/song_decomposer_service.dart';
@@ -125,8 +125,10 @@ class _DjTrackLoaderModalState extends State<DjTrackLoaderModal>
     with SingleTickerProviderStateMixin {
   late final TabController _tabController;
   final TextEditingController _pathController = TextEditingController();
-  final List<SongPackage> _curatedLibrary =
-      SongDecomposerService.getCuratedLibrary();
+  final List<SongPackage> _curatedLibrary = [
+    ...SongDecomposerService.getCuratedLibrary(),
+    ...SongDecomposerService.getPrerecordedRhythmBassLibrary(),
+  ];
 
   @override
   void initState() {
@@ -142,6 +144,7 @@ class _DjTrackLoaderModalState extends State<DjTrackLoaderModal>
   }
 
   void _loadPreset(BuildContext context, DjStudioPresetTrack track) {
+    final tokens = StudioThemeScope.tokensOf(context);
     final samples = DjAudioProcessor().synthesizePresetTrack(
       track.title,
       bpm: track.bpm,
@@ -162,13 +165,14 @@ class _DjTrackLoaderModalState extends State<DjTrackLoaderModal>
         content: Text(
           'Pista cargada en Deck ${widget.deckId}: "${track.title}" (${detectedBpm.toStringAsFixed(1)} BPM)',
         ),
-        backgroundColor: const Color(0xFF10B981),
+        backgroundColor: tokens.accentSuccess,
         duration: const Duration(seconds: 3),
       ),
     );
   }
 
   void _loadCuratedSong(BuildContext context, SongPackage song) {
+    final tokens = StudioThemeScope.tokensOf(context);
     final samples = DjAudioProcessor().synthesizeSongPackageTrack(
       song,
       deckId: widget.deckId,
@@ -188,13 +192,14 @@ class _DjTrackLoaderModalState extends State<DjTrackLoaderModal>
         content: Text(
           'Obra curada cargada en Deck ${widget.deckId}: "${song.title}" (${detectedBpm.toStringAsFixed(1)} BPM)',
         ),
-        backgroundColor: const Color(0xFF10B981),
+        backgroundColor: tokens.accentSuccess,
         duration: const Duration(seconds: 3),
       ),
     );
   }
 
   Future<void> _importLocalFile(BuildContext context) async {
+    final tokens = StudioThemeScope.tokensOf(context);
     try {
       final file = await widget.fileGateway?.pickFile(
         allowedExtensions: const [
@@ -256,7 +261,7 @@ class _DjTrackLoaderModalState extends State<DjTrackLoaderModal>
                   content: Text(
                     'Pista analizada y cargada en Deck ${widget.deckId}: "$name" (${bpm.toStringAsFixed(1)} BPM)',
                   ),
-                  backgroundColor: const Color(0xFF10B981),
+                  backgroundColor: tokens.accentSuccess,
                 ),
               );
             }
@@ -277,7 +282,7 @@ class _DjTrackLoaderModalState extends State<DjTrackLoaderModal>
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
               content: Text('Pista cargada en Deck ${widget.deckId}: "$name"'),
-              backgroundColor: const Color(0xFF10B981),
+              backgroundColor: tokens.accentSuccess,
             ),
           );
         }
@@ -291,6 +296,7 @@ class _DjTrackLoaderModalState extends State<DjTrackLoaderModal>
   }
 
   Future<void> _loadManualPath(BuildContext context) async {
+    final tokens = StudioThemeScope.tokensOf(context);
     final path = _pathController.text.trim();
     if (path.isEmpty) return;
     try {
@@ -307,7 +313,7 @@ class _DjTrackLoaderModalState extends State<DjTrackLoaderModal>
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text('Audio cargado en Deck ${widget.deckId}: "$name"'),
-            backgroundColor: const Color(0xFF10B981),
+            backgroundColor: tokens.accentSuccess,
           ),
         );
       }
@@ -320,8 +326,8 @@ class _DjTrackLoaderModalState extends State<DjTrackLoaderModal>
   Widget build(BuildContext context) {
     final tokens = StudioThemeScope.tokensOf(context);
     final accentColor = widget.deckId == 'A'
-        ? const Color(0xFF00E5FF)
-        : const Color(0xFFFF4081);
+        ? tokens.accentPrimary
+        : tokens.accentSecondary;
 
     return Container(
       height: MediaQuery.of(context).size.height * 0.78,
@@ -513,8 +519,8 @@ class _DjTrackLoaderModalState extends State<DjTrackLoaderModal>
                             ),
                             child: Text(
                               track.camelotKey,
-                              style: const TextStyle(
-                                color: Color(0xFFA78BFA),
+                              style: TextStyle(
+                                color: tokens.accentSecondary,
                                 fontSize: 10,
                                 fontWeight: FontWeight.bold,
                                 fontFamily: 'monospace',
@@ -567,94 +573,147 @@ class _DjTrackLoaderModalState extends State<DjTrackLoaderModal>
                           width: tokens.borderWidth,
                         ),
                       ),
-                      child: Row(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 6,
-                            ),
-                            decoration: BoxDecoration(
-                              color: Colors.black26,
-                              borderRadius: BorderRadius.circular(4),
-                              border: Border.all(color: Colors.white12),
-                            ),
-                            child: Column(
-                              children: [
-                                Text(
-                                  song.defaultBpm.toString(),
-                                  style: TextStyle(
-                                    color: tokens.accentPrimary,
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.w900,
-                                    fontFamily: 'monospace',
-                                  ),
+                          Row(
+                            children: [
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 6,
                                 ),
-                                const Text(
-                                  'BPM',
-                                  style: TextStyle(
-                                    color: Colors.white38,
-                                    fontSize: 8,
-                                  ),
+                                decoration: BoxDecoration(
+                                  color: Colors.black26,
+                                  borderRadius: BorderRadius.circular(4),
+                                  border: Border.all(color: Colors.white12),
                                 ),
-                              ],
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  song.title,
-                                  style: TextStyle(
-                                    color: tokens.textPrimary,
-                                    fontSize: 12,
+                                child: Column(
+                                  children: [
+                                    Text(
+                                      song.defaultBpm.toString(),
+                                      style: TextStyle(
+                                        color: tokens.accentPrimary,
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w900,
+                                        fontFamily: 'monospace',
+                                      ),
+                                    ),
+                                    const Text(
+                                      'BPM',
+                                      style: TextStyle(
+                                        color: Colors.white38,
+                                        fontSize: 8,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      song.title,
+                                      style: TextStyle(
+                                        color: tokens.textPrimary,
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      '${song.composer} • ${song.genre.name.toUpperCase()}',
+                                      style: TextStyle(
+                                        color: tokens.textMuted,
+                                        fontSize: 10,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 4),
+                                    Text(
+                                      'Stems: $stemsText',
+                                      style: TextStyle(
+                                        color: tokens.accentSuccess,
+                                        fontSize: 9.5,
+                                        fontStyle: FontStyle.italic,
+                                      ),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              ElevatedButton(
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: accentColor,
+                                  foregroundColor: Colors.black,
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 10,
+                                    vertical: 6,
+                                  ),
+                                  minimumSize: Size.zero,
+                                ),
+                                onPressed: () =>
+                                    _loadCuratedSong(context, song),
+                                child: Text(
+                                  'CARGAR EN ${widget.deckId}',
+                                  style: const TextStyle(
+                                    fontSize: 10,
                                     fontWeight: FontWeight.bold,
                                   ),
                                 ),
-                                const SizedBox(height: 2),
-                                Text(
-                                  '${song.composer} • ${song.genre.name.toUpperCase()}',
-                                  style: TextStyle(
-                                    color: tokens.textMuted,
-                                    fontSize: 10,
+                              ),
+                            ],
+                          ),
+                          if (song.instrumentParts.isNotEmpty) ...[
+                            const SizedBox(height: 8),
+                            Wrap(
+                              spacing: 6,
+                              runSpacing: 4,
+                              children: [
+                                for (final part in song.instrumentParts)
+                                  ActionChip(
+                                    key: Key(
+                                      'beats_export_${song.id}_${part.partId}',
+                                    ),
+                                    avatar: StudioIcon(
+                                      StudioIconId.moduleScoreSheet,
+                                      size: 12,
+                                      color: accentColor,
+                                    ),
+                                    label: Text(
+                                      '${part.instrumentName} -> Deck ${widget.deckId}',
+                                      style: TextStyle(
+                                        color: tokens.textPrimary,
+                                        fontSize: 10,
+                                      ),
+                                    ),
+                                    backgroundColor: tokens.panelBackground,
+                                    visualDensity: VisualDensity.compact,
+                                    onPressed: () {
+                                      widget.viewModel.loadSongPartToDeck(
+                                        widget.deckId,
+                                        package: song,
+                                        part: part,
+                                      );
+                                      Navigator.pop(context);
+                                      ScaffoldMessenger.of(
+                                        context,
+                                      ).showSnackBar(
+                                        SnackBar(
+                                          content: Text(
+                                            'Particella "${part.instrumentName}" exportada a Deck ${widget.deckId}',
+                                          ),
+                                          backgroundColor: accentColor,
+                                        ),
+                                      );
+                                    },
                                   ),
-                                ),
-                                const SizedBox(height: 4),
-                                Text(
-                                  'Stems: $stemsText',
-                                  style: TextStyle(
-                                    color: tokens.accentSuccess,
-                                    fontSize: 9.5,
-                                    fontStyle: FontStyle.italic,
-                                  ),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
                               ],
                             ),
-                          ),
-                          const SizedBox(width: 8),
-                          ElevatedButton(
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: accentColor,
-                              foregroundColor: Colors.black,
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 10,
-                                vertical: 6,
-                              ),
-                              minimumSize: Size.zero,
-                            ),
-                            onPressed: () => _loadCuratedSong(context, song),
-                            child: Text(
-                              'CARGAR EN ${widget.deckId}',
-                              style: const TextStyle(
-                                fontSize: 10,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                          ),
+                          ],
                         ],
                       ),
                     );

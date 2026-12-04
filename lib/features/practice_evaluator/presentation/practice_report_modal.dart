@@ -1,8 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import '../../../core/design_system/studio_design_system.dart';
 import 'package:provider/provider.dart';
-import 'package:tunner/core/theme/tunner_theme.dart';
 import '../../exercise_generator/domain/algorithmic_exercise_generator.dart';
 import '../../practice_recorder/presentation/practice_recording_player_modal.dart';
 import 'package:tunner/core/music_domain/song_package_entity.dart';
@@ -54,24 +54,27 @@ class PracticeReportModal extends StatelessWidget {
     );
   }
 
-  Color _getGradeColor(PerformanceGrade grade) {
+  Color _getGradeColor(PerformanceGrade grade, StudioDesignTokens tokens) {
     switch (grade) {
       case PerformanceGrade.s:
-        return const Color(0xFFFFD700); // Gold
+        return tokens.accentWarning; // Gold
       case PerformanceGrade.a:
-        return const Color(0xFF00E676); // Emerald
+        return tokens.accentSuccess; // Emerald
       case PerformanceGrade.b:
-        return const Color(0xFF00E5FF); // Cyan
+        return tokens.accentPrimary; // Cyan
       case PerformanceGrade.c:
-        return const Color(0xFFFFB300); // Amber
+        return tokens.accentWarning; // Amber
       case PerformanceGrade.d:
-        return const Color(0xFFFF5252); // Red
+        return tokens.accentDanger; // Red
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final gradeColor = _getGradeColor(report.grade);
+    final gradeColor = _getGradeColor(
+      report.grade,
+      StudioThemeScope.tokensOf(context),
+    );
 
     return Dialog(
       backgroundColor: Colors.transparent,
@@ -232,14 +235,15 @@ class PracticeReportModal extends StatelessWidget {
                 ),
                 child: Row(
                   children: [
-                    Icon(
+                    StudioIcon(
                       report.trendDeltaPercentage >= 0
-                          ? Icons.trending_up_rounded
-                          : Icons.trending_down_rounded,
+                          ? StudioIconId.transportForward
+                          : StudioIconId.transportRewind,
                       color: report.trendDeltaPercentage >= 0
                           ? palette.correctPitchColor
                           : palette.warningPitchColor,
                       size: 24,
+                      tintCustomAsset: true,
                     ),
                     const SizedBox(width: 12),
                     Expanded(
@@ -358,16 +362,17 @@ class PracticeReportModal extends StatelessWidget {
                 ),
                 child: Row(
                   children: [
-                    Icon(
+                    StudioIcon(
                       report.rhythmTendency == RhythmTendency.rushing
-                          ? Icons.fast_forward_rounded
+                          ? StudioIconId.transportForward
                           : (report.rhythmTendency == RhythmTendency.dragging
-                                ? Icons.fast_rewind_rounded
-                                : Icons.check_circle_outline_rounded),
+                                ? StudioIconId.transportRewind
+                                : StudioIconId.uiLock),
                       color: report.rhythmTendency == RhythmTendency.stable
                           ? palette.correctPitchColor
                           : palette.warningPitchColor,
                       size: 20,
+                      tintCustomAsset: true,
                     ),
                     const SizedBox(width: 10),
                     Expanded(
@@ -486,7 +491,11 @@ class PracticeReportModal extends StatelessWidget {
                         child: const Row(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
-                            Icon(Icons.auto_fix_high_rounded, size: 18),
+                            StudioIcon(
+                              StudioIconId.moduleAutotune,
+                              size: 18,
+                              tintCustomAsset: true,
+                            ),
                             SizedBox(width: 8),
                             Flexible(
                               child: Text(
@@ -527,10 +536,11 @@ class PracticeReportModal extends StatelessWidget {
                         child: Row(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
-                            Icon(
-                              Icons.graphic_eq_rounded,
+                            StudioIcon(
+                              StudioIconId.moduleSpectrogram,
                               size: 18,
                               color: palette.primaryAccent,
+                              tintCustomAsset: true,
                             ),
                             const SizedBox(width: 8),
                             Flexible(
@@ -575,10 +585,11 @@ class PracticeReportModal extends StatelessWidget {
                           color: palette.primaryAccent.withValues(alpha: 0.15),
                           shape: BoxShape.circle,
                         ),
-                        child: Icon(
-                          Icons.headphones_rounded,
+                        child: StudioIcon(
+                          StudioIconId.audioHeadphones,
                           color: palette.primaryAccent,
                           size: 20,
+                          tintCustomAsset: true,
                         ),
                       ),
                       const SizedBox(width: 12),
@@ -631,9 +642,10 @@ class PracticeReportModal extends StatelessWidget {
                             ),
                           );
                         },
-                        icon: const Icon(
-                          Icons.play_circle_fill_rounded,
+                        icon: const StudioIcon(
+                          StudioIconId.transportPlay,
                           size: 16,
+                          tintCustomAsset: true,
                         ),
                         label: const Text(
                           'Escuchar',
@@ -680,7 +692,11 @@ class PracticeReportModal extends StatelessWidget {
                         elevation: 4,
                       ),
                       onPressed: onRetry,
-                      icon: const Icon(Icons.refresh_rounded, size: 20),
+                      icon: const StudioIcon(
+                        StudioIconId.uiPower,
+                        size: 20,
+                        tintCustomAsset: true,
+                      ),
                       label: const Text(
                         'Repetir Práctica',
                         style: TextStyle(fontWeight: FontWeight.bold),
@@ -766,12 +782,11 @@ class PracticeReportModal extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(
-            isCritical
-                ? Icons.warning_amber_rounded
-                : Icons.check_circle_outline_rounded,
+          StudioIcon(
+            isCritical ? StudioIconId.uiPower : StudioIconId.uiLock,
             color: chipColor,
             size: 14,
+            tintCustomAsset: true,
           ),
           const SizedBox(width: 6),
           Text(

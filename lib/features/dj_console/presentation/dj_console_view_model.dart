@@ -2,6 +2,8 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
+import 'package:tunner/core/music_domain/instrument_part_entity.dart';
+import 'package:tunner/core/music_domain/song_package_entity.dart';
 import '../../../core/file_system/domain/i_platform_file_gateway.dart';
 import '../../../core/file_system/domain/studio_file_system_repository.dart';
 import '../../../core/logging/domain/i_studio_logger.dart';
@@ -159,6 +161,19 @@ class DjConsoleViewModel extends ChangeNotifier {
     artist: artist,
     audioSamples: audioSamples,
     sampleRate: sampleRate,
+  );
+  double loadSongPartToDeck(
+    String deckId, {
+    required SongPackage package,
+    InstrumentPartEntity? part,
+    int durationMs = 16000,
+    bool includeBeatGroove = true,
+  }) => _trackLoader.loadSongPartToDeck(
+    deckId,
+    package: package,
+    part: part,
+    durationMs: durationMs,
+    includeBeatGroove: includeBeatGroove,
   );
   void loadCuratedSong(String deckId, String songQuery) =>
       _trackLoader.loadCuratedSong(deckId, songQuery);

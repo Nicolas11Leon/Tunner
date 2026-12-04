@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import '../../design_system/studio_theme_provider.dart';
+import '../../design_system/studio_design_system.dart';
 import '../domain/i_platform_file_gateway.dart';
 import '../domain/i_studio_workspace_file_system.dart';
 import '../domain/studio_file_type.dart';
@@ -62,10 +62,11 @@ class _StudioExplorerActionHeaderState
         children: [
           Row(
             children: [
-              Icon(
-                Icons.folder_special_outlined,
+              StudioIcon(
+                StudioIconId.fileFolder,
                 size: 14,
                 color: tokens.accentPrimary,
+                tintCustomAsset: true,
               ),
               const SizedBox(width: 6),
               Expanded(
@@ -86,12 +87,13 @@ class _StudioExplorerActionHeaderState
               IconButton(
                 key: const Key('btn_toggle_search'),
                 tooltip: 'Buscar / Filtrar archivos',
-                icon: Icon(
-                  _showSearchBar ? Icons.search_off : Icons.search,
+                icon: StudioIcon(
+                  StudioIconId.uiSearch,
                   size: 13,
                   color: _showSearchBar
                       ? tokens.accentPrimary
                       : tokens.textSecondary,
+                  tintCustomAsset: true,
                 ),
                 padding: EdgeInsets.zero,
                 visualDensity: VisualDensity.compact,
@@ -116,10 +118,11 @@ class _StudioExplorerActionHeaderState
               IconButton(
                 key: const Key('btn_new_file'),
                 tooltip: 'Nuevo Archivo...',
-                icon: Icon(
-                  Icons.note_add_outlined,
+                icon: StudioIcon(
+                  StudioIconId.fileNew,
                   size: 14,
                   color: tokens.accentPrimary,
+                  tintCustomAsset: true,
                 ),
                 padding: EdgeInsets.zero,
                 visualDensity: VisualDensity.compact,
@@ -139,10 +142,11 @@ class _StudioExplorerActionHeaderState
               IconButton(
                 key: const Key('btn_import_external_file'),
                 tooltip: 'Importar Audio o Partitura del Computador...',
-                icon: Icon(
-                  Icons.file_upload_outlined,
+                icon: StudioIcon(
+                  StudioIconId.fileOpen,
                   size: 14,
                   color: tokens.accentPrimary,
+                  tintCustomAsset: true,
                 ),
                 padding: EdgeInsets.zero,
                 visualDensity: VisualDensity.compact,
@@ -200,10 +204,11 @@ class _StudioExplorerActionHeaderState
               IconButton(
                 key: const Key('btn_new_folder'),
                 tooltip: 'Nueva Carpeta...',
-                icon: Icon(
-                  Icons.create_new_folder_outlined,
+                icon: StudioIcon(
+                  StudioIconId.fileFolder,
                   size: 14,
                   color: tokens.accentSecondary,
+                  tintCustomAsset: true,
                 ),
                 padding: EdgeInsets.zero,
                 visualDensity: VisualDensity.compact,
@@ -223,10 +228,11 @@ class _StudioExplorerActionHeaderState
               IconButton(
                 key: const Key('btn_open_in_system_explorer'),
                 tooltip: 'Abrir carpeta del proyecto en explorador',
-                icon: Icon(
-                  Icons.folder_open_rounded,
+                icon: StudioIcon(
+                  StudioIconId.fileFolder,
                   size: 14,
                   color: tokens.textSecondary,
+                  tintCustomAsset: true,
                 ),
                 padding: EdgeInsets.zero,
                 visualDensity: VisualDensity.compact,
@@ -243,10 +249,11 @@ class _StudioExplorerActionHeaderState
               IconButton(
                 key: const Key('btn_refresh_tree'),
                 tooltip: 'Refrescar Explorador',
-                icon: Icon(
-                  Icons.refresh,
+                icon: StudioIcon(
+                  StudioIconId.uiPower,
                   size: 14,
                   color: tokens.textSecondary,
+                  tintCustomAsset: true,
                 ),
                 padding: EdgeInsets.zero,
                 visualDensity: VisualDensity.compact,
@@ -267,10 +274,11 @@ class _StudioExplorerActionHeaderState
               IconButton(
                 key: const Key('btn_collapse_all'),
                 tooltip: 'Colapsar Carpetas',
-                icon: Icon(
-                  Icons.unfold_less,
+                icon: StudioIcon(
+                  StudioIconId.uiSidebarToggle,
                   size: 14,
                   color: tokens.textSecondary,
+                  tintCustomAsset: true,
                 ),
                 padding: EdgeInsets.zero,
                 visualDensity: VisualDensity.compact,
@@ -303,10 +311,11 @@ class _StudioExplorerActionHeaderState
                 decoration: InputDecoration(
                   hintText: 'Filtrar archivos o carpetas...',
                   hintStyle: TextStyle(color: tokens.textMuted, fontSize: 10),
-                  prefixIcon: Icon(
-                    Icons.filter_list,
+                  prefixIcon: StudioIcon(
+                    StudioIconId.uiSearch,
                     size: 12,
                     color: tokens.accentPrimary,
+                    tintCustomAsset: true,
                   ),
                   prefixIconConstraints: const BoxConstraints(
                     minWidth: 24,
@@ -314,10 +323,11 @@ class _StudioExplorerActionHeaderState
                   ),
                   suffixIcon: _searchController.text.isNotEmpty
                       ? IconButton(
-                          icon: Icon(
-                            Icons.clear,
+                          icon: StudioIcon(
+                            StudioIconId.uiCloseConfirm,
                             size: 11,
                             color: tokens.textMuted,
+                            tintCustomAsset: true,
                           ),
                           onPressed: () {
                             _searchController.clear();

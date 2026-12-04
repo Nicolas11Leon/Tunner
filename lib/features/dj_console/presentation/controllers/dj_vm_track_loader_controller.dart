@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:isolate';
 import 'package:flutter/foundation.dart';
+import 'package:tunner/core/music_domain/instrument_part_entity.dart';
+import 'package:tunner/core/music_domain/song_package_entity.dart';
 import '../../../../core/audio/domain/canonical_wav_codec.dart';
 import '../../../instrument/domain/procedural_instrument_synthesizer.dart';
 import '../../../song_library/domain/song_decomposer_service.dart';
@@ -132,6 +134,41 @@ class DjVmTrackLoaderController {
     ctx.syncAudioVolumes();
     ctx.notifyListeners();
     return analysis.bpm;
+  }
+
+  /// Exporta y carga una obra completa o una particella instrumental individual
+  /// ([InstrumentPartEntity]) directamente en el Deck [deckId] de la Consola de Beats.
+  double loadSongPartToDeck(
+    String deckId, {
+    required SongPackage package,
+    InstrumentPartEntity? part,
+    int durationMs = 16000,
+    bool includeBeatGroove = true,
+  }) {
+    final samples = part != null
+        ? ctx.audioProcessor.synthesizeInstrumentPartTrack(
+            package,
+            part,
+            deckId: deckId,
+            durationMs: durationMs,
+            includeBeatGroove: includeBeatGroove,
+          )
+        : ctx.audioProcessor.synthesizeSongPackageTrack(
+            package,
+            deckId: deckId,
+            durationMs: durationMs,
+          );
+
+    final trackTitle = part != null
+        ? '${package.title} — ${part.instrumentName}'
+        : package.title;
+
+    return loadTrackWithBeatTracking(
+      deckId,
+      title: trackTitle,
+      artist: package.composer,
+      audioSamples: samples,
+    );
   }
 
   /// Carga una canción curada de la biblioteca oficial en la pletina especificada,

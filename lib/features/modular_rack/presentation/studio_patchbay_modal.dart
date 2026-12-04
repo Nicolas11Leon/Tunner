@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import '../../../core/design_system/studio_theme_provider.dart';
+import '../../../core/design_system/studio_design_system.dart';
 import '../domain/module_connection.dart';
 import '../domain/port_id.dart';
 import '../domain/rack_module_entity.dart';
@@ -18,7 +18,11 @@ class StudioPatchbayModal extends StatelessWidget {
     this.focusPort,
   });
 
-  static Future<void> show(BuildContext context, ModularRackViewModel viewModel, {PortId? focusPort}) {
+  static Future<void> show(
+    BuildContext context,
+    ModularRackViewModel viewModel, {
+    PortId? focusPort,
+  }) {
     final tokens = StudioThemeScope.tokensOf(context);
     return showModalBottomSheet(
       context: context,
@@ -26,12 +30,13 @@ class StudioPatchbayModal extends StatelessWidget {
       backgroundColor: tokens.panelBackground,
       shape: RoundedRectangleBorder(
         borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
-        side: BorderSide(color: tokens.borderHairline, width: tokens.borderWidth),
+        side: BorderSide(
+          color: tokens.borderHairline,
+          width: tokens.borderWidth,
+        ),
       ),
-      builder: (_) => StudioPatchbayModal(
-        viewModel: viewModel,
-        focusPort: focusPort,
-      ),
+      builder: (_) =>
+          StudioPatchbayModal(viewModel: viewModel, focusPort: focusPort),
     );
   }
 
@@ -52,11 +57,13 @@ class StudioPatchbayModal extends StatelessWidget {
 
     if (focusPort != null) {
       allOutputs.sort((a, b) {
-        final aMatch = a == focusPort ||
+        final aMatch =
+            a == focusPort ||
             (focusPort!.direction == PortDirection.input &&
                 a.signalType == focusPort!.signalType &&
                 a.ownerModuleId != focusPort!.ownerModuleId);
-        final bMatch = b == focusPort ||
+        final bMatch =
+            b == focusPort ||
             (focusPort!.direction == PortDirection.input &&
                 b.signalType == focusPort!.signalType &&
                 b.ownerModuleId != focusPort!.ownerModuleId);
@@ -87,7 +94,12 @@ class StudioPatchbayModal extends StatelessWidget {
           // Título de la matriz de enrutamiento
           Row(
             children: [
-              Icon(Icons.alt_route, color: tokens.accentPrimary, size: 20),
+              StudioIcon(
+                StudioIconId.modulePatchbay,
+                color: tokens.accentPrimary,
+                size: 20,
+                tintCustomAsset: true,
+              ),
               const SizedBox(width: 8),
               Text(
                 'MATRIZ DE CONECTORES Y PATCHBAY VIRTUAL',
@@ -104,7 +116,9 @@ class StudioPatchbayModal extends StatelessWidget {
                 decoration: BoxDecoration(
                   color: tokens.accentSuccess.withValues(alpha: 0.15),
                   borderRadius: BorderRadius.circular(tokens.radiusSmall),
-                  border: Border.all(color: tokens.accentSuccess.withValues(alpha: 0.3)),
+                  border: Border.all(
+                    color: tokens.accentSuccess.withValues(alpha: 0.3),
+                  ),
                 ),
                 child: Text(
                   '${activeConnections.length} RUTAS ACTIVAS',
@@ -130,11 +144,18 @@ class StudioPatchbayModal extends StatelessWidget {
               decoration: BoxDecoration(
                 color: tokens.accentPrimary.withValues(alpha: 0.14),
                 borderRadius: BorderRadius.circular(tokens.radiusSmall),
-                border: Border.all(color: tokens.accentPrimary.withValues(alpha: 0.5)),
+                border: Border.all(
+                  color: tokens.accentPrimary.withValues(alpha: 0.5),
+                ),
               ),
               child: Row(
                 children: [
-                  Icon(Icons.center_focus_strong, size: 14, color: tokens.accentPrimary),
+                  StudioIcon(
+                    StudioIconId.uiSearch,
+                    size: 14,
+                    color: tokens.accentPrimary,
+                    tintCustomAsset: true,
+                  ),
                   const SizedBox(width: 6),
                   Expanded(
                     child: Text(
@@ -171,7 +192,10 @@ class StudioPatchbayModal extends StatelessWidget {
               decoration: BoxDecoration(
                 color: tokens.elevatedSurface,
                 borderRadius: BorderRadius.circular(tokens.radiusSmall),
-                border: Border.all(color: tokens.borderHairline, width: tokens.borderWidth),
+                border: Border.all(
+                  color: tokens.borderHairline,
+                  width: tokens.borderWidth,
+                ),
               ),
               child: Text(
                 'No hay cables conectados. Selecciona una salida y una entrada abajo para enlazar.',
@@ -187,13 +211,17 @@ class StudioPatchbayModal extends StatelessWidget {
                 separatorBuilder: (context, _) => const SizedBox(width: 10),
                 itemBuilder: (context, index) {
                   final conn = activeConnections[index];
-                  final sourceMod = modules.cast<RackModuleEntity?>().firstWhere(
-                    (m) => m?.moduleId == conn.sourcePort.ownerModuleId,
-                    orElse: () => null,
-                  );
+                  final sourceMod = modules
+                      .cast<RackModuleEntity?>()
+                      .firstWhere(
+                        (m) => m?.moduleId == conn.sourcePort.ownerModuleId,
+                        orElse: () => null,
+                      );
                   final destMod = conn.destinationPort != null
                       ? modules.cast<RackModuleEntity?>().firstWhere(
-                          (m) => m?.moduleId == conn.destinationPort!.ownerModuleId,
+                          (m) =>
+                              m?.moduleId ==
+                              conn.destinationPort!.ownerModuleId,
                           orElse: () => null,
                         )
                       : null;
@@ -235,7 +263,11 @@ class StudioPatchbayModal extends StatelessWidget {
                               ),
                             ),
                             IconButton(
-                              icon: const Icon(Icons.close, size: 14),
+                              icon: const StudioIcon(
+                                StudioIconId.uiCloseConfirm,
+                                size: 14,
+                                tintCustomAsset: true,
+                              ),
                               padding: EdgeInsets.zero,
                               constraints: const BoxConstraints(),
                               color: tokens.textMuted,
@@ -248,7 +280,11 @@ class StudioPatchbayModal extends StatelessWidget {
                         const SizedBox(height: 6),
                         Text(
                           '${sourceMod?.title ?? conn.sourcePort.ownerModuleId} → ${conn.sourcePort.id}',
-                          style: TextStyle(color: tokens.textPrimary, fontSize: 11, fontWeight: FontWeight.bold),
+                          style: TextStyle(
+                            color: tokens.textPrimary,
+                            fontSize: 11,
+                            fontWeight: FontWeight.bold,
+                          ),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
@@ -257,7 +293,10 @@ class StudioPatchbayModal extends StatelessWidget {
                           conn.scope == ConnectionScope.broadcast
                               ? '→ Broadcast General'
                               : '→ ${destMod?.title ?? conn.destinationPort?.ownerModuleId} (${conn.destinationPort?.id})',
-                          style: TextStyle(color: tokens.textMuted, fontSize: 10),
+                          style: TextStyle(
+                            color: tokens.textMuted,
+                            fontSize: 10,
+                          ),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
@@ -296,21 +335,29 @@ class StudioPatchbayModal extends StatelessWidget {
                     itemCount: allOutputs.length,
                     itemBuilder: (context, outIndex) {
                       final outPort = allOutputs[outIndex];
-                      final sourceMod = modules.cast<RackModuleEntity?>().firstWhere(
-                        (m) => m?.moduleId == outPort.ownerModuleId,
-                        orElse: () => null,
-                      );
+                      final sourceMod = modules
+                          .cast<RackModuleEntity?>()
+                          .firstWhere(
+                            (m) => m?.moduleId == outPort.ownerModuleId,
+                            orElse: () => null,
+                          );
 
                       // Entradas compatibles con este tipo de señal
-                      final compatibleInputs = allInputs.where(
-                        (inp) => inp.ownerModuleId != outPort.ownerModuleId && inp.signalType == outPort.signalType,
-                      ).toList();
+                      final compatibleInputs = allInputs
+                          .where(
+                            (inp) =>
+                                inp.ownerModuleId != outPort.ownerModuleId &&
+                                inp.signalType == outPort.signalType,
+                          )
+                          .toList();
 
-                      final isFocusedOut = focusPort != null &&
+                      final isFocusedOut =
+                          focusPort != null &&
                           (outPort == focusPort ||
                               (focusPort!.direction == PortDirection.input &&
                                   outPort.signalType == focusPort!.signalType &&
-                                  outPort.ownerModuleId != focusPort!.ownerModuleId));
+                                  outPort.ownerModuleId !=
+                                      focusPort!.ownerModuleId));
 
                       return Container(
                         margin: const EdgeInsets.only(bottom: 8),
@@ -319,9 +366,13 @@ class StudioPatchbayModal extends StatelessWidget {
                           color: isFocusedOut
                               ? tokens.accentPrimary.withValues(alpha: 0.08)
                               : tokens.canvasBackground,
-                          borderRadius: BorderRadius.circular(tokens.radiusSmall),
+                          borderRadius: BorderRadius.circular(
+                            tokens.radiusSmall,
+                          ),
                           border: Border.all(
-                            color: isFocusedOut ? tokens.accentPrimary : tokens.borderHairline,
+                            color: isFocusedOut
+                                ? tokens.accentPrimary
+                                : tokens.borderHairline,
                             width: isFocusedOut ? 1.5 : tokens.borderWidth,
                           ),
                         ),
@@ -331,9 +382,14 @@ class StudioPatchbayModal extends StatelessWidget {
                             Row(
                               children: [
                                 Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 6,
+                                    vertical: 2,
+                                  ),
                                   decoration: BoxDecoration(
-                                    color: tokens.accentPrimary.withValues(alpha: 0.15),
+                                    color: tokens.accentPrimary.withValues(
+                                      alpha: 0.15,
+                                    ),
                                     borderRadius: BorderRadius.circular(3),
                                   ),
                                   child: Text(
@@ -359,7 +415,11 @@ class StudioPatchbayModal extends StatelessWidget {
                                 ),
                                 Text(
                                   outPort.signalType.name,
-                                  style: TextStyle(color: tokens.textMuted, fontSize: 9, fontFamily: 'monospace'),
+                                  style: TextStyle(
+                                    color: tokens.textMuted,
+                                    fontSize: 9,
+                                    fontFamily: 'monospace',
+                                  ),
                                 ),
                               ],
                             ),
@@ -367,7 +427,11 @@ class StudioPatchbayModal extends StatelessWidget {
                             if (compatibleInputs.isEmpty)
                               Text(
                                 'No hay entradas compatibles activas para este tipo de señal.',
-                                style: TextStyle(color: tokens.textMuted, fontSize: 10, fontStyle: FontStyle.italic),
+                                style: TextStyle(
+                                  color: tokens.textMuted,
+                                  fontSize: 10,
+                                  fontStyle: FontStyle.italic,
+                                ),
                               )
                             else
                               Wrap(
@@ -375,54 +439,64 @@ class StudioPatchbayModal extends StatelessWidget {
                                 runSpacing: 6,
                                 children: compatibleInputs.map((inp) {
                                   final isConnected = activeConnections.any(
-                                    (c) => c.sourcePort == outPort && c.destinationPort == inp,
+                                    (c) =>
+                                        c.sourcePort == outPort &&
+                                        c.destinationPort == inp,
                                   );
-                                  final validation = SynergyPolicyEngine.validateConnection(
-                                    sourcePort: outPort,
-                                    destinationPort: inp,
-                                  );
+                                  final validation =
+                                      SynergyPolicyEngine.validateConnection(
+                                        sourcePort: outPort,
+                                        destinationPort: inp,
+                                      );
                                   final isFocusedInput = focusPort == inp;
-                                  final targetMod = modules.cast<RackModuleEntity?>().firstWhere(
-                                    (m) => m?.moduleId == inp.ownerModuleId,
-                                    orElse: () => null,
-                                  );
+                                  final targetMod = modules
+                                      .cast<RackModuleEntity?>()
+                                      .firstWhere(
+                                        (m) => m?.moduleId == inp.ownerModuleId,
+                                        orElse: () => null,
+                                      );
 
                                   final chipBg = !validation.isApproved
                                       ? Colors.redAccent.withValues(alpha: 0.14)
                                       : isConnected
-                                          ? tokens.accentSuccess.withValues(alpha: 0.2)
-                                          : validation.isHyperSynergy
-                                              ? const Color(0xFFF59E0B).withValues(alpha: 0.14)
-                                              : tokens.elevatedSurface;
+                                      ? tokens.accentSuccess.withValues(
+                                          alpha: 0.2,
+                                        )
+                                      : validation.isHyperSynergy
+                                      ? tokens.accentWarning.withValues(
+                                          alpha: 0.14,
+                                        )
+                                      : tokens.elevatedSurface;
 
                                   final chipBorder = !validation.isApproved
                                       ? Colors.redAccent
                                       : isConnected
-                                          ? tokens.accentSuccess
-                                          : isFocusedInput
-                                              ? tokens.accentPrimary
-                                              : validation.isHyperSynergy
-                                                  ? const Color(0xFFF59E0B)
-                                                  : tokens.borderHairline;
+                                      ? tokens.accentSuccess
+                                      : isFocusedInput
+                                      ? tokens.accentPrimary
+                                      : validation.isHyperSynergy
+                                      ? tokens.accentWarning
+                                      : tokens.borderHairline;
 
                                   final chipIcon = !validation.isApproved
-                                      ? Icons.block
+                                      ? StudioIconId.uiCloseConfirm
                                       : isConnected
-                                          ? Icons.check_circle
-                                          : validation.isHyperSynergy
-                                              ? Icons.auto_awesome
-                                              : Icons.add_link;
+                                      ? StudioIconId.uiLock
+                                      : validation.isHyperSynergy
+                                      ? StudioIconId.uiAutomations
+                                      : StudioIconId.modulePatchbay;
 
                                   final chipColor = !validation.isApproved
                                       ? Colors.redAccent
                                       : isConnected
-                                          ? tokens.accentSuccess
-                                          : validation.isHyperSynergy
-                                              ? const Color(0xFFF59E0B)
-                                              : tokens.accentPrimary;
+                                      ? tokens.accentSuccess
+                                      : validation.isHyperSynergy
+                                      ? tokens.accentWarning
+                                      : tokens.accentPrimary;
 
                                   return Tooltip(
-                                    message: validation.rejectionReason ??
+                                    message:
+                                        validation.rejectionReason ??
                                         validation.pedagogicalNote ??
                                         'Conectar ${outPort.displayName} con ${inp.displayName}',
                                     child: ActionChip(
@@ -431,35 +505,51 @@ class StudioPatchbayModal extends StatelessWidget {
                                         color: chipBorder,
                                         width: isFocusedInput ? 1.5 : 0.8,
                                       ),
-                                      avatar: Icon(chipIcon, size: 14, color: chipColor),
+                                      avatar: StudioIcon(
+                                        chipIcon,
+                                        size: 14,
+                                        color: chipColor,
+                                        tintCustomAsset: true,
+                                      ),
                                       label: Text(
                                         '${targetMod?.title ?? inp.ownerModuleId} (${inp.id})',
                                         style: TextStyle(
                                           color: !validation.isApproved
                                               ? Colors.redAccent
                                               : isConnected
-                                                  ? tokens.accentSuccess
-                                                  : tokens.textPrimary,
+                                              ? tokens.accentSuccess
+                                              : tokens.textPrimary,
                                           fontSize: 10,
-                                          fontWeight: (isConnected || isFocusedInput)
+                                          fontWeight:
+                                              (isConnected || isFocusedInput)
                                               ? FontWeight.bold
                                               : FontWeight.normal,
                                         ),
                                       ),
                                       onPressed: () {
                                         if (isConnected) {
-                                          final conn = activeConnections.firstWhere(
-                                            (c) => c.sourcePort == outPort && c.destinationPort == inp,
+                                          final conn = activeConnections
+                                              .firstWhere(
+                                                (c) =>
+                                                    c.sourcePort == outPort &&
+                                                    c.destinationPort == inp,
+                                              );
+                                          viewModel.disconnect(
+                                            conn.connectionId,
                                           );
-                                          viewModel.disconnect(conn.connectionId);
                                           return;
                                         }
                                         if (!validation.isApproved) {
                                           final msg = [
-                                            validation.rejectionReason ?? 'Conexion no permitida.',
-                                            if (validation.pedagogicalNote != null) validation.pedagogicalNote!,
+                                            validation.rejectionReason ??
+                                                'Conexion no permitida.',
+                                            if (validation.pedagogicalNote !=
+                                                null)
+                                              validation.pedagogicalNote!,
                                           ].join(' ');
-                                          ScaffoldMessenger.of(context).showSnackBar(
+                                          ScaffoldMessenger.of(
+                                            context,
+                                          ).showSnackBar(
                                             SnackBar(
                                               content: Text(msg),
                                               backgroundColor: Colors.redAccent,
@@ -468,11 +558,18 @@ class StudioPatchbayModal extends StatelessWidget {
                                           return;
                                         }
                                         viewModel.connectPorts(outPort, inp);
-                                        if (validation.isHyperSynergy && validation.pedagogicalNote != null) {
-                                          ScaffoldMessenger.of(context).showSnackBar(
+                                        if (validation.isHyperSynergy &&
+                                            validation.pedagogicalNote !=
+                                                null) {
+                                          ScaffoldMessenger.of(
+                                            context,
+                                          ).showSnackBar(
                                             SnackBar(
-                                              content: Text('Hiper-Sinergia: ${validation.pedagogicalNote!}'),
-                                              backgroundColor: const Color(0xFF10B981),
+                                              content: Text(
+                                                'Hiper-Sinergia: ${validation.pedagogicalNote!}',
+                                              ),
+                                              backgroundColor:
+                                                  tokens.accentSuccess,
                                             ),
                                           );
                                         }

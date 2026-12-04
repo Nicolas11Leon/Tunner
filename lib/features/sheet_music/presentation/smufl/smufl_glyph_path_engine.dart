@@ -742,4 +742,24 @@ class SmuflGlyphPathEngine {
       }
     }
   }
+
+  /// Dibuja la llave (brace) SMuFL (`0xE000`) para unir los dos pentagramas del Gran Pentagrama.
+  void drawBrace(
+    Canvas canvas, {
+    required Offset topLeft,
+    required double totalHeight,
+    required double staffSpace,
+    required Color color,
+  }) {
+    if (totalHeight <= 0 || !totalHeight.isFinite) return;
+    drawGlyphByCodepoint(
+      canvas,
+      codepoint: 0xE000,
+      origin: Offset(topLeft.dx - (staffSpace * 0.4), topLeft.dy + totalHeight),
+      staffSpace: totalHeight / 4.0,
+      color: color,
+      glyphName: 'brace',
+      centerHorizontally: false,
+    );
+  }
 }
