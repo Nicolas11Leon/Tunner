@@ -177,6 +177,7 @@ class StudioCompositionRoot {
                       nativeEngine: nativeEngine,
                       sequencer: nativeSeq,
                       autoStartDuplex: autoStartNativeDuplex,
+                      audioTranscoder: const FfmpegAudioTranscoderService(),
                     )
                   : StudioAudioEngine()));
     final IStudioAudioInputEngine inEngine =

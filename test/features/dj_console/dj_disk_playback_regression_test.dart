@@ -5,9 +5,13 @@ import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
+import 'package:tunner/core/audio/domain/canonical_wav_codec.dart';
+import 'package:tunner/core/audio/domain/i_audio_transcoder_port.dart';
 import 'package:tunner/core/audio/domain/i_studio_audio_engine.dart';
 import 'package:tunner/core/audio/infrastructure/studio_audio_channel.dart';
 import 'package:tunner/core/channels/domain/studio_patchbay_routing_service.dart';
+import 'package:tunner/features/audio_synthesizer/data/native_audio_engine_ffi.dart';
+import 'package:tunner/features/audio_synthesizer/data/native_studio_audio_engine.dart';
 import 'package:tunner/features/dj_console/data/dj_deck_audio_service.dart';
 import 'package:tunner/features/dj_console/presentation/dj_console_view_model.dart';
 import 'package:tunner/features/dj_console/presentation/dj_studio_workstation_view.dart';
@@ -237,5 +241,115 @@ void main() {
         await tester.pump();
       },
     );
+
+    test(
+      'NativeStudioAudioChannel transcodes compressed MP3 via IAudioTranscoderPort into native PCM',
+      () async {
+        final wavBytes = const CanonicalWavCodec().encodeMono16Bit(
+          Float64List.fromList([0.25, -0.25, 0.5, -0.5]),
+          sampleRate: 44100,
+        );
+        final fakeEngine = _FakeNativeEngineFfi();
+        final fakeFallback = _SpyAudioPlayer();
+        final channel = NativeStudioAudioChannel(
+          channelId: 'dj_deck_a',
+          nativeEngine: fakeEngine,
+          trackIndex: 7,
+          clipCategory: TunnerClipCategory.channel,
+          audioTranscoder: _FixedWavTranscoder(wavBytes),
+          fallbackChannelFactory: () => StudioAudioChannel(
+            channelId: 'dj_deck_a',
+            injectedPlayer: fakeFallback,
+          ),
+        );
+
+        final mp3Bytes = Uint8List.fromList([0x49, 0x44, 0x33, 0x03, 0x00]);
+        await channel.loadSource(bytes: mp3Bytes, title: 'house_set.mp3');
+        await channel.play();
+
+        expect(fakeEngine.playedClips, 1);
+        expect(fakeFallback.calls, isEmpty);
+        await channel.dispose();
+      },
+    );
+
+    test(
+      'NativeStudioAudioChannel falls back to StudioAudioChannel when compressed audio cannot be decoded in RAM',
+      () async {
+        final fakeEngine = _FakeNativeEngineFfi();
+        final fakeFallback = _SpyAudioPlayer();
+        final channel = NativeStudioAudioChannel(
+          channelId: 'dj_deck_a',
+          nativeEngine: fakeEngine,
+          trackIndex: 7,
+          clipCategory: TunnerClipCategory.channel,
+          audioTranscoder: const NoOpAudioTranscoderPort(),
+          fallbackChannelFactory: () => StudioAudioChannel(
+            channelId: 'dj_deck_a',
+            injectedPlayer: fakeFallback,
+          ),
+        );
+
+        final mp3Bytes = Uint8List.fromList([0x49, 0x44, 0x33, 0x03, 0x00]);
+        await channel.loadSource(bytes: mp3Bytes, title: 'club_fallback.mp3');
+        await channel.play();
+        await channel.setVolume(0.75);
+        await channel.pause();
+
+        expect(fakeEngine.playedClips, 0);
+        expect(fakeFallback.calls, contains('play:BytesSource'));
+        expect(fakeFallback.calls, contains('setVolume:0.75'));
+        expect(fakeFallback.calls, contains('pause'));
+        await channel.dispose();
+      },
+    );
   });
+}
+
+class _FixedWavTranscoder implements IAudioTranscoderPort {
+  final Uint8List wavBytes;
+  _FixedWavTranscoder(this.wavBytes);
+
+  @override
+  bool isSupportedCompressedExtension(String extension) =>
+      extension.toLowerCase() == 'mp3';
+
+  @override
+  Future<Uint8List?> transcodeToWav16BitPcm(
+    Uint8List inputBytes, {
+    required String fileExtension,
+    int targetSampleRate = 44100,
+    int channels = 1,
+  }) async => wavBytes;
+}
+
+class _FakeNativeEngineFfi implements NativeAudioEngineFfi {
+  int playedClips = 0;
+
+  @override
+  bool get isNativeAvailable => true;
+
+  @override
+  bool isClipSlotActive(int slotId) => false;
+
+  @override
+  int playPcmClip({
+    required Float32List left,
+    Float32List? right,
+    required int sourceSampleRate,
+    double gain = 0.8,
+    bool loop = false,
+    int category = TunnerClipCategory.sfxNote,
+    int trackIndex = NativeAudioEngineFfi.trackPcmClips,
+    double playbackRate = 1.0,
+  }) {
+    playedClips += 1;
+    return 1;
+  }
+
+  @override
+  int stopClipSlot(int slotId) => 0;
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => null;
 }
