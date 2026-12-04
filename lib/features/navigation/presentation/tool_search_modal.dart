@@ -164,13 +164,21 @@ class _ToolSearchModalState extends State<ToolSearchModal> {
         unawaited(HarmonicDroneModal.show(hostContext, widget.viewModel));
         break;
       case 'open_dj_console':
-        final djVm = DjConsoleViewModel();
+        DjConsoleViewModel? providedDjVm;
+        try {
+          providedDjVm = hostContext.read<DjConsoleViewModel>();
+        } on ProviderNotFoundException {
+          providedDjVm = null;
+        }
+        final djVm = providedDjVm ?? DjConsoleViewModel();
         unawaited(
           DjConsoleModal.show(
             hostContext,
             djVm,
             widget.viewModel.currentPalette,
-          ).whenComplete(djVm.dispose),
+          ).whenComplete(() {
+            if (providedDjVm == null) djVm.dispose();
+          }),
         );
         break;
       case 'open_harmonic_tutor':
