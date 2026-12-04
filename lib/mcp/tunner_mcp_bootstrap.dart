@@ -7,6 +7,7 @@ import 'modules/dj_mixer_mcp_module.dart';
 import 'modules/drums_mcp_module.dart';
 import 'modules/dsl_terminal_mcp_module.dart';
 import 'modules/ear_training_mcp_module.dart';
+import 'modules/ensemble_studios_mcp_module.dart';
 import 'modules/guitar_mcp_module.dart';
 import 'modules/harmony_chords_mcp_module.dart';
 import 'modules/importers_omr_mcp_module.dart';
@@ -33,7 +34,7 @@ class TunnerMcpBootstrap {
   const TunnerMcpBootstrap._();
 
   /// Total number of domain feature modules bundled with Tunner MCP Server.
-  static const int expectedModuleCount = 22;
+  static const int expectedModuleCount = 23;
 
   /// Default full toolset profile registering all 17 modules.
   static const String defaultToolset = 'all';
@@ -80,6 +81,7 @@ class TunnerMcpBootstrap {
       PianoMcpModule(facade),
       BassMcpModule(facade),
       DrumsMcpModule(facade),
+      EnsembleStudiosMcpModule(facade),
       AlexandriaLibraryMcpModule(facade),
       EarTrainingMcpModule(facade),
       PedagogyEvalMcpModule(facade),
