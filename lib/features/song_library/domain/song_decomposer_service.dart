@@ -7,7 +7,10 @@ import '../../instrument/domain/instrument_profile_entity.dart';
 import '../../guided_lessons/domain/instrument_pedagogy_adapter_engine.dart';
 import 'package:tunner/core/music_domain/note_entity.dart';
 import 'package:tunner/core/music_domain/song_package_entity.dart';
+import 'ensemble_decomposition_entities.dart';
+import 'ensemble_decomposition_helper.dart';
 import 'i_song_decomposer_service.dart';
+import 'melody_notation_parser.dart';
 
 export 'i_song_decomposer_service.dart';
 
@@ -15,8 +18,61 @@ export 'i_song_decomposer_service.dart';
 class SongDecomposerService {
   const SongDecomposerService();
 
+  /// Retorna las Partituras Pregrabadas (beats de bajo y ritmos básicos) precomputadas en O(1).
+  static List<SongPackage> getPrerecordedRhythmBassLibrary() =>
+      EnsembleDecompositionHelper.getPrerecordedRhythmBassLibrary();
+
+  /// Descompone audio PCM polifónico de cualquier instrumento (A0 a C8) usando FFT.
+  static SongPackage decomposeAudioSamplesWithFft({
+    required String title,
+    required String composer,
+    required List<double> samples,
+    double sampleRate = 44100.0,
+    int bpm = 120,
+    TimeSignature timeSignature = TimeSignature.commonTime44,
+    List<EnsembleSlotEntity> slots = const [],
+    double a4Ref = 440.0,
+  }) => EnsembleDecompositionHelper.decomposeAudioSamplesWithFft(
+    title: title,
+    composer: composer,
+    samples: samples,
+    sampleRate: sampleRate,
+    bpm: bpm,
+    timeSignature: timeSignature,
+    slots: slots,
+    a4Ref: a4Ref,
+  );
+
+  /// Descompone una obra polifónica en [slots] de instrumentos configurados por el usuario.
+  static SongPackage decomposeForInstruments({
+    required String title,
+    required String composer,
+    required int bpm,
+    required TimeSignature timeSignature,
+    required List<MeasureEntity> measures,
+    required List<EnsembleSlotEntity> slots,
+    MusicGenre genre = MusicGenre.contemporary,
+    SongDifficulty difficulty = SongDifficulty.intermediate,
+    bool transposeWrittenParts = true,
+  }) => EnsembleDecompositionHelper.decomposeForInstruments(
+    title: title,
+    composer: composer,
+    bpm: bpm,
+    timeSignature: timeSignature,
+    measures: measures,
+    slots: slots,
+    genre: genre,
+    difficulty: difficulty,
+    transposeWrittenParts: transposeWrittenParts,
+  );
+
+  static final List<SongPackage> _curatedLibraryCache = _buildCuratedLibrary();
+
   /// Biblioteca canónica de canciones curadas y descompuestas por capas offline.
-  static List<SongPackage> getCuratedLibrary() {
+  static List<SongPackage> getCuratedLibrary() =>
+      List<SongPackage>.from(_curatedLibraryCache);
+
+  static List<SongPackage> _buildCuratedLibrary() {
     return [
       SongPackage(
         id: "pachelbel_canon",
@@ -285,6 +341,42 @@ class SongDecomposerService {
           ],
         ),
       ),
+      EnsembleDecompositionHelper.buildCuratedPackageFromNotation(
+        id: "bach_minuet_g_major",
+        title: "Minueto en Sol Mayor (BWV Anh. 114)",
+        composer: "Johann Sebastian Bach",
+        genre: MusicGenre.baroque,
+        difficulty: SongDifficulty.intermediate,
+        bpm: 116,
+        timeSignature: TimeSignature.waltzTime34,
+        notation:
+            "Re5:4 Sol4:2 La4:2 Si4:2 Do5:2 & Sol3:8 La3:4 | Re5:4 Sol4:4 Sol4:4 & Si3:12 | Mi5:4 Do5:2 Re5:2 Mi5:2 Fa#5:2 & Do4:8 Do3:4 | Sol5:4 Sol4:4 Sol4:4 & Si2:12",
+        slots: EnsemblePresetEntity.standardPresets[0].slots,
+      ),
+      EnsembleDecompositionHelper.buildCuratedPackageFromNotation(
+        id: "beethoven_moonlight_sonata",
+        title: "Sonata Claro de Luna (Op. 27 No. 2)",
+        composer: "Ludwig van Beethoven",
+        genre: MusicGenre.romantic,
+        difficulty: SongDifficulty.advanced,
+        bpm: 56,
+        timeSignature: TimeSignature.commonTime44,
+        notation:
+            "Sol#4:4 Do#5:4 Mi5:4 Sol#4:4 & Do#2:16 | Sol#4:4 Do#5:4 Mi5:4 Sol#4:4 & Si1:16 | La4:4 Re5:4 Fa#5:4 La4:4 & La1:16 | La4:4 Do#5:4 Mi5:4 Sol#4:4 & Sol#1:16",
+        slots: EnsemblePresetEntity.standardPresets[0].slots,
+      ),
+      EnsembleDecompositionHelper.buildCuratedPackageFromNotation(
+        id: "satie_gymnopedie_1",
+        title: "Gymnopedie No. 1",
+        composer: "Erik Satie",
+        genre: MusicGenre.contemporary,
+        difficulty: SongDifficulty.intermediate,
+        bpm: 76,
+        timeSignature: TimeSignature.waltzTime34,
+        notation:
+            "[Si3,Re4,Fa#4]:8 _:4 & Sol2:12 | [La3,Do#4,Fa#4]:8 _:4 & Re2:12 | Fa#5:4 La5:4 Sol5:4 & [Sol2,Si3,Re4]:12 | Fa#5:4 Do#5:4 Si4:4 & [Re2,La3,Do#4]:12",
+        slots: EnsemblePresetEntity.standardPresets[1].slots,
+      ),
     ];
   }
 
@@ -375,184 +467,14 @@ class SongDecomposerService {
   }
 
   /// Normaliza nombres de notas internacionales (C, D, E...) o solfeo (Do, Re, Mi...) a formato canónico.
-  static String normalizeNoteName(String raw) {
-    String clean = raw.trim();
-    if (clean.isEmpty ||
-        clean == "_" ||
-        clean.toLowerCase() == "r" ||
-        clean.toLowerCase() == "sil") {
-      return "";
-    }
-
-    final lower = clean.toLowerCase();
-
-    // 1. Prioridad: Verificar si ya es solfeo estándar (Do, Re, Mi, Fa, Sol, La, Si)
-    const solfege = ['sol', 'do', 're', 'mi', 'fa', 'la', 'si'];
-    for (final s in solfege) {
-      if (lower.startsWith(s)) {
-        final syllable = s[0].toUpperCase() + s.substring(1);
-        final remainder = clean.substring(s.length);
-        return "$syllable$remainder";
-      }
-    }
-
-    // 2. Mapeo inglés internacional (C, D, E, F, G, A, B) -> Solfeo
-    final letterMap = {
-      'c': 'Do',
-      'd': 'Re',
-      'e': 'Mi',
-      'f': 'Fa',
-      'g': 'Sol',
-      'a': 'La',
-      'b': 'Si',
-    };
-
-    final firstChar = lower[0];
-    if (letterMap.containsKey(firstChar)) {
-      String accidental = "";
-      String octave = "4";
-      String rest = clean.substring(1);
-
-      if (rest.startsWith('#')) {
-        accidental = "#";
-        rest = rest.substring(1);
-      } else if (rest.startsWith('b') || rest.startsWith('♭')) {
-        accidental = "b";
-        rest = rest.substring(1);
-      }
-
-      if (rest.isNotEmpty && int.tryParse(rest[0]) != null) {
-        octave = rest[0];
-      }
-
-      return "${letterMap[firstChar]}$accidental$octave";
-    }
-
-    if (clean.length >= 2) {
-      return clean[0].toUpperCase() + clean.substring(1);
-    }
-    return clean;
-  }
+  static String normalizeNoteName(String raw) =>
+      MelodyNotationParser.normalizeNoteName(raw);
 
   /// Parsea una cadena de texto melódico libre y la estructura en compases matemáticamente válidos.
-  /// Formato soportado:
-  /// - Con duraciones explícitas: "Do4:4 Re4:4 Mi4:8"
-  /// - Sin duraciones (asume negras :4): "Do4 Re4 Mi4 Fa4"
-  /// - Con barras de compás: "Do4 Re4 | Mi4 Fa4"
-  /// - Silencios: "_:4" o "Sil:4" o "R:4"
   static List<MeasureEntity> parseMelodyText(
     String input,
     TimeSignature timeSignature,
-  ) {
-    final measures = <MeasureEntity>[];
-    final ticksPerMeasure = timeSignature.totalTicks;
-
-    // Si viene separado explícitamente por barras '|'
-    final rawMeasureBlocks = input.split('|');
-
-    int currentMeasureIndex = 0;
-    int currentTickInMeasure = 0;
-    var currentMeasureNotes = <HierarchicalNote>[];
-
-    void commitCurrentMeasure() {
-      if (currentTickInMeasure < ticksPerMeasure) {
-        // Rellenar automáticamente el compás con silencio para cumplir con la métrica
-        currentMeasureNotes.add(
-          HierarchicalNote.rest(
-            startTick: currentTickInMeasure,
-            durationTicks: ticksPerMeasure - currentTickInMeasure,
-          ),
-        );
-      }
-      measures.add(
-        MeasureEntity(
-          index: currentMeasureIndex++,
-          timeSignature: timeSignature,
-          notes: List.unmodifiable(currentMeasureNotes),
-        ),
-      );
-      currentTickInMeasure = 0;
-      currentMeasureNotes = [];
-    }
-
-    // Procesa tokens
-    for (final block in rawMeasureBlocks) {
-      final tokens = block
-          .trim()
-          .split(RegExp(r'\s+'))
-          .where((t) => t.isNotEmpty);
-
-      for (final token in tokens) {
-        // Extraer nota y duración (ej: "Do4:4" o "Mi5:2")
-        String notePart = token;
-        int durationTicks = 4; // Por defecto: negra = 4 sub-ticks
-
-        if (token.contains(':')) {
-          final parts = token.split(':');
-          notePart = parts[0];
-          final parsedDuration = int.tryParse(parts[1]);
-          if (parsedDuration != null && parsedDuration > 0) {
-            durationTicks = parsedDuration;
-          }
-        }
-
-        final normalized = normalizeNoteName(notePart);
-        final isRest = normalized.isEmpty;
-
-        // Si agregar esta nota excede el compás actual, cerrar el compás
-        if (currentTickInMeasure + durationTicks > ticksPerMeasure) {
-          commitCurrentMeasure();
-        }
-
-        currentMeasureNotes.add(
-          isRest
-              ? HierarchicalNote.rest(
-                  startTick: currentTickInMeasure,
-                  durationTicks: durationTicks,
-                )
-              : HierarchicalNote.note(
-                  startTick: currentTickInMeasure,
-                  durationTicks: durationTicks,
-                  noteName: normalized,
-                ),
-        );
-
-        currentTickInMeasure += durationTicks;
-
-        if (currentTickInMeasure == ticksPerMeasure) {
-          commitCurrentMeasure();
-        }
-      }
-
-      // Si el bloque terminó con una barra explícita '|' y hay notas pendientes
-      if (rawMeasureBlocks.length > 1 && currentMeasureNotes.isNotEmpty) {
-        commitCurrentMeasure();
-      }
-    }
-
-    // Si quedaron notas pendientes en el último compás
-    if (currentMeasureNotes.isNotEmpty) {
-      commitCurrentMeasure();
-    }
-
-    // Si no se pudo generar ningún compás (entrada vacia o invalida), retornar un compás de silencio
-    if (measures.isEmpty) {
-      measures.add(
-        MeasureEntity(
-          index: 0,
-          timeSignature: timeSignature,
-          notes: [
-            HierarchicalNote.rest(
-              startTick: 0,
-              durationTicks: timeSignature.totalTicks,
-            ),
-          ],
-        ),
-      );
-    }
-
-    return measures;
-  }
+  ) => MelodyNotationParser.parseMelodyText(input, timeSignature);
 
   static String _transposeNoteBySemitones(String noteName, int semitones) {
     final parsed = PitchConverter.tryParse(noteName);

@@ -442,17 +442,25 @@ class RealSheetMusicPainter extends CustomPainter {
       InstrumentClef.alto => 24,
       InstrumentClef.treble => 30,
       InstrumentClef.treble8va => 37,
+      InstrumentClef.grandStaff => absStep >= 28 ? 30 : 18,
     };
     return absStep - refStep;
   }
 
   int getNoteStep(String note) => computeNoteStepForClef(note, clef);
 
-  static double computeStaffSpacing(Size size) {
+  static double computeStaffSpacing(
+    Size size, {
+    InstrumentClef clef = InstrumentClef.treble,
+  }) {
+    if (clef == InstrumentClef.grandStaff) {
+      return (size.height / 24.0).clamp(5.0, 14.0);
+    }
     return math.min(size.height / 14.0, 16.0);
   }
 
-  double _computeStaffSpacing(Size size) => computeStaffSpacing(size);
+  double _computeStaffSpacing(Size size) =>
+      computeStaffSpacing(size, clef: clef);
 
   double _computeLeftMargin() {
     final int keyCount = keySignatureFifths.abs().clamp(0, 7);
@@ -510,6 +518,7 @@ class RealSheetMusicPainter extends CustomPainter {
       InstrumentClef.alto => 24,
       InstrumentClef.treble => 30,
       InstrumentClef.treble8va => 37,
+      InstrumentClef.grandStaff => 30,
     };
 
     final int absStep = (refStep + step).clamp(7, 55);
@@ -537,7 +546,13 @@ class RealSheetMusicPainter extends CustomPainter {
 
     final double staffCenterY = size.height / 2.0;
     final double staffSpacing = _computeStaffSpacing(size);
-    final double line1Y = staffCenterY + (staffSpacing * 2.0);
+    final double grandSystemHeight = 11.5 * staffSpacing;
+    final double grandTrebleLine1Y =
+        ((size.height - grandSystemHeight) / 2.0) + (4.0 * staffSpacing);
+    final double grandBassLine1Y = grandTrebleLine1Y + (7.5 * staffSpacing);
+    final double line1Y = clef == InstrumentClef.grandStaff
+        ? grandTrebleLine1Y
+        : staffCenterY + (staffSpacing * 2.0);
 
     final matchingXIndices = <int>[];
     for (int i = 0; i < notes.length; i++) {
@@ -558,9 +573,16 @@ class RealSheetMusicPainter extends CustomPainter {
 
     for (final i in matchingXIndices) {
       final note = notes[i];
+      double effectiveLine1Y = line1Y;
+      if (clef == InstrumentClef.grandStaff && !note.isRest) {
+        final spelled = MeasureAccidentalResolver.tryParsePitch(note.noteName);
+        final absStep = spelled != null ? spelled.diatonicStep : 28;
+        effectiveLine1Y = absStep >= 28 ? grandTrebleLine1Y : grandBassLine1Y;
+      }
       final noteY = note.isRest
           ? staffCenterY
-          : line1Y - (getNoteStep(note.noteName) * (staffSpacing / 2.0));
+          : effectiveLine1Y -
+                (getNoteStep(note.noteName) * (staffSpacing / 2.0));
       final dy = (localOffset.dy - noteY).abs();
 
       if (dy < minDistance) {
@@ -664,6 +686,10 @@ class RealSheetMusicPainter extends CustomPainter {
           final parsed = n.isRest
               ? null
               : MeasureAccidentalResolver.tryParsePitch(n.noteName);
+          final effectiveStaff =
+              clef == InstrumentClef.grandStaff && parsed != null
+              ? (parsed.diatonicStep >= 28 ? 0 : 1)
+              : n.staff;
           return EngravingNoteInput(
             index: i,
             startTick: n.startTick,
@@ -672,7 +698,7 @@ class RealSheetMusicPainter extends CustomPainter {
             isRest: n.isRest,
             isTied: n.isTied,
             voice: n.voice,
-            staff: n.staff,
+            staff: effectiveStaff,
             parsedPitch: parsed,
             stepFromLine1: n.isRest ? 0 : getNoteStep(n.noteName),
             figure: EngravingRhythmicFigure.fromDurationTicks(
@@ -713,7 +739,13 @@ class RealSheetMusicPainter extends CustomPainter {
     final double stepWidth = playAreaWidth / totalMeasureTicks;
     final double barX = size.width - rightMargin;
     final double centerY = size.height / 2.0;
-    final double baseLine1Y = centerY + (staffSpacing * 2.0);
+    final double grandSystemHeight = 11.5 * staffSpacing;
+    final double grandTrebleLine1Y =
+        ((size.height - grandSystemHeight) / 2.0) + (4.0 * staffSpacing);
+    final double grandBassLine1Y = grandTrebleLine1Y + (7.5 * staffSpacing);
+    final double baseLine1Y = clef == InstrumentClef.grandStaff
+        ? grandTrebleLine1Y
+        : centerY + (staffSpacing * 2.0);
     final double centerLine3Y = baseLine1Y - (2.0 * staffSpacing);
 
     if (notes.isEmpty) {
@@ -843,7 +875,12 @@ class RealSheetMusicPainter extends CustomPainter {
         final dx =
             (noteheadDxByNoteIndex[idx] ?? 0.0) +
             (crossVoiceDxByNoteIndex[idx] ?? 0.0);
-        final noteY = baseLine1Y - (item.stepFromLine1 * (staffSpacing / 2.0));
+        final double staffBaseLine1Y =
+            clef == InstrumentClef.grandStaff && item.staff == 1
+            ? grandBassLine1Y
+            : baseLine1Y;
+        final noteY =
+            staffBaseLine1Y - (item.stepFromLine1 * (staffSpacing / 2.0));
         noteCenters[idx] = Offset(baseCenterX + dx, noteY);
       }
     }
@@ -1345,9 +1382,46 @@ class RealSheetMusicPainter extends CustomPainter {
     double topStaffY = baseLine1Y - (4 * staffSpacing);
     double centerLine3Y = baseLine1Y - (2 * staffSpacing);
 
-    for (int i = 0; i < 5; i++) {
-      double y = baseLine1Y - (i * staffSpacing);
-      canvas.drawLine(Offset(0, y), Offset(size.width, y), linePaint);
+    if (clef == InstrumentClef.grandStaff) {
+      final double grandSystemHeight = 11.5 * staffSpacing;
+      final double grandTrebleLine1Y =
+          ((size.height - grandSystemHeight) / 2.0) + (4.0 * staffSpacing);
+      final double grandBassLine1Y = grandTrebleLine1Y + (7.5 * staffSpacing);
+      baseLine1Y = grandTrebleLine1Y;
+      topStaffY = grandTrebleLine1Y - (4.0 * staffSpacing);
+      centerLine3Y = grandTrebleLine1Y - (2.0 * staffSpacing);
+
+      for (int i = 0; i < 5; i++) {
+        final double ty = grandTrebleLine1Y - (i * staffSpacing);
+        final double by = grandBassLine1Y - (i * staffSpacing);
+        canvas.drawLine(Offset(0, ty), Offset(size.width, ty), linePaint);
+        canvas.drawLine(Offset(0, by), Offset(size.width, by), linePaint);
+      }
+
+      _smuflEngine.drawBrace(
+        canvas,
+        topLeft: Offset(16, topStaffY),
+        totalHeight: grandSystemHeight,
+        staffSpace: staffSpacing,
+        color: palette.musicalSymbolsColor,
+      );
+      _smuflEngine.drawGClef(
+        canvas,
+        anchorLine2: Offset(28, grandTrebleLine1Y - staffSpacing),
+        staffSpace: staffSpacing,
+        color: palette.musicalSymbolsColor,
+      );
+      _smuflEngine.drawFClef(
+        canvas,
+        anchorLine4: Offset(28, grandBassLine1Y - (3.0 * staffSpacing)),
+        staffSpace: staffSpacing,
+        color: palette.musicalSymbolsColor,
+      );
+    } else {
+      for (int i = 0; i < 5; i++) {
+        double y = baseLine1Y - (i * staffSpacing);
+        canvas.drawLine(Offset(0, y), Offset(size.width, y), linePaint);
+      }
     }
 
     final beatWindows = EngravingTimeContext.beatWindows(
@@ -1401,7 +1475,9 @@ class RealSheetMusicPainter extends CustomPainter {
       palette.textMutedColor,
     );
 
-    if (clef == InstrumentClef.bass) {
+    if (clef == InstrumentClef.grandStaff) {
+      // Both clefs and brace already drawn above.
+    } else if (clef == InstrumentClef.bass) {
       final line4Y = baseLine1Y - (3 * staffSpacing);
       _smuflEngine.drawFClef(
         canvas,

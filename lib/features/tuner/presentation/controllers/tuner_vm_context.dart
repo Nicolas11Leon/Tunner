@@ -126,6 +126,7 @@ class TunerVmContext {
   final List<SongPackage> curatedLibrary =
       SongDecomposerService.getCuratedLibrary();
   late SongPackage activePackage;
+  String? selectedPartId;
   int workspaceIdSequence = 0;
   final List<SongPackage> workspaceScores = [];
   final List<TuningPresetEntity> tuningPresets = [];
