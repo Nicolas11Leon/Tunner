@@ -4,6 +4,8 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../../core/design_system/studio_design_system.dart';
+import '../../../core/drag_drop/domain/studio_drag_payload.dart';
+import '../../../core/drag_drop/presentation/studio_draggable_card.dart';
 import '../../../core/audio/domain/canonical_wav_codec.dart';
 import '../../tuner_viewmodel.dart';
 import '../domain/app_tool_item.dart';
@@ -377,78 +379,95 @@ class _ToolSearchModalState extends State<ToolSearchModal> {
                     itemCount: _filteredTools.length,
                     itemBuilder: (context, index) {
                       final tool = _filteredTools[index];
+                      final toolPayload = StudioDragPayload(
+                        id: 'tool_search_${tool.id}',
+                        kind: StudioDragPayloadKind.rackTool,
+                        title: tool.title,
+                        subtitle: tool.subtitle,
+                        toolId: tool.id,
+                        metadata: <String, Object?>{
+                          'source': 'tool_search_modal',
+                          'category': tool.category.name,
+                          'targetTabIndex': tool.targetTabIndex,
+                          'actionId': tool.actionId,
+                        },
+                      );
 
                       return Padding(
                         padding: const EdgeInsets.only(bottom: 8),
-                        child: Material(
-                          color: palette.cardBackground,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(14),
-                            side: BorderSide(
-                              color: palette.staffLinesColor.withValues(
-                                alpha: 0.15,
-                              ),
-                            ),
-                          ),
-                          child: ListTile(
-                            key: Key('tool_search_item_${tool.id}'),
-                            contentPadding: const EdgeInsets.symmetric(
-                              horizontal: 16,
-                              vertical: 4,
-                            ),
-                            leading: Container(
-                              padding: const EdgeInsets.all(8),
-                              decoration: BoxDecoration(
-                                color: palette.primaryAccent.withValues(
+                        child: StudioDraggableCard(
+                          key: Key('tool_search_draggable_${tool.id}'),
+                          payload: toolPayload,
+                          child: Material(
+                            color: palette.cardBackground,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(14),
+                              side: BorderSide(
+                                color: palette.staffLinesColor.withValues(
                                   alpha: 0.15,
                                 ),
-                                borderRadius: BorderRadius.circular(10),
-                              ),
-                              child: StudioIcon(
-                                tool.studioIconId,
-                                color: palette.primaryAccent,
-                                size: 22,
-                                tintCustomAsset: true,
                               ),
                             ),
-                            title: Text(
-                              tool.title,
-                              style: TextStyle(
-                                color: palette.textColor,
-                                fontSize: 14,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                            subtitle: Text(
-                              tool.subtitle,
-                              style: TextStyle(
-                                color: palette.textMutedColor,
-                                fontSize: 12,
-                              ),
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                            trailing: Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 8,
+                            child: ListTile(
+                              key: Key('tool_search_item_${tool.id}'),
+                              contentPadding: const EdgeInsets.symmetric(
+                                horizontal: 16,
                                 vertical: 4,
                               ),
-                              decoration: BoxDecoration(
-                                color: palette.staffLinesColor.withValues(
-                                  alpha: 0.12,
+                              leading: Container(
+                                padding: const EdgeInsets.all(8),
+                                decoration: BoxDecoration(
+                                  color: palette.primaryAccent.withValues(
+                                    alpha: 0.15,
+                                  ),
+                                  borderRadius: BorderRadius.circular(10),
                                 ),
-                                borderRadius: BorderRadius.circular(8),
+                                child: StudioIcon(
+                                  tool.studioIconId,
+                                  color: palette.primaryAccent,
+                                  size: 22,
+                                  tintCustomAsset: true,
+                                ),
                               ),
-                              child: Text(
-                                tool.category.displayName.split(' ').first,
+                              title: Text(
+                                tool.title,
                                 style: TextStyle(
-                                  color: palette.secondaryAccent,
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.w600,
+                                  color: palette.textColor,
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.bold,
                                 ),
                               ),
+                              subtitle: Text(
+                                tool.subtitle,
+                                style: TextStyle(
+                                  color: palette.textMutedColor,
+                                  fontSize: 12,
+                                ),
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                              trailing: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 4,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: palette.staffLinesColor.withValues(
+                                    alpha: 0.12,
+                                  ),
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                                child: Text(
+                                  tool.category.displayName.split(' ').first,
+                                  style: TextStyle(
+                                    color: palette.secondaryAccent,
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                              onTap: () => _executeTool(tool),
                             ),
-                            onTap: () => _executeTool(tool),
                           ),
                         ),
                       );

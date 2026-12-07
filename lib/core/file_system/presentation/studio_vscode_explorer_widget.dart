@@ -16,6 +16,8 @@ class StudioVsCodeExplorerWidget extends StatelessWidget {
   final IPlatformFileGateway? fileGateway;
   final VoidCallback? onFileTapped;
   final VoidCallback? onImportExternalFile;
+  final StudioFileTileWrapper? fileTileWrapper;
+  final StudioFolderTileWrapper? folderTileWrapper;
 
   const StudioVsCodeExplorerWidget({
     super.key,
@@ -23,6 +25,8 @@ class StudioVsCodeExplorerWidget extends StatelessWidget {
     this.fileGateway,
     this.onFileTapped,
     this.onImportExternalFile,
+    this.fileTileWrapper,
+    this.folderTileWrapper,
   });
 
   @override
@@ -37,7 +41,12 @@ class StudioVsCodeExplorerWidget extends StatelessWidget {
         return Container(
           decoration: BoxDecoration(
             color: tokens.panelBackground,
-            border: Border(right: BorderSide(color: tokens.borderHairline, width: tokens.borderWidth)),
+            border: Border(
+              right: BorderSide(
+                color: tokens.borderHairline,
+                width: tokens.borderWidth,
+              ),
+            ),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -69,7 +78,10 @@ class StudioVsCodeExplorerWidget extends StatelessWidget {
                         ),
                       )
                     : SingleChildScrollView(
-                        padding: const EdgeInsets.symmetric(vertical: 4.0, horizontal: 2.0),
+                        padding: const EdgeInsets.symmetric(
+                          vertical: 4.0,
+                          horizontal: 2.0,
+                        ),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: filteredRoot.children.map((node) {
@@ -80,6 +92,8 @@ class StudioVsCodeExplorerWidget extends StatelessWidget {
                                 service: service,
                                 depth: 0,
                                 onFileTapped: onFileTapped,
+                                fileTileWrapper: fileTileWrapper,
+                                folderTileWrapper: folderTileWrapper,
                               );
                             } else if (node is StudioFileEntity) {
                               return StudioFileTreeTile(
@@ -88,6 +102,7 @@ class StudioVsCodeExplorerWidget extends StatelessWidget {
                                 service: service,
                                 depth: 0,
                                 onFileTapped: onFileTapped,
+                                fileTileWrapper: fileTileWrapper,
                               );
                             }
                             return const SizedBox.shrink();
@@ -98,14 +113,26 @@ class StudioVsCodeExplorerWidget extends StatelessWidget {
 
               // Barra inferior de estado del Explorador
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 5,
+                ),
                 decoration: BoxDecoration(
                   color: tokens.panelHeaderBackground,
-                  border: Border(top: BorderSide(color: tokens.borderHairline, width: tokens.borderWidth)),
+                  border: Border(
+                    top: BorderSide(
+                      color: tokens.borderHairline,
+                      width: tokens.borderWidth,
+                    ),
+                  ),
                 ),
                 child: Row(
                   children: [
-                    Icon(Icons.data_usage, size: 10, color: tokens.accentPrimary),
+                    Icon(
+                      Icons.data_usage,
+                      size: 10,
+                      color: tokens.accentPrimary,
+                    ),
                     const SizedBox(width: 6),
                     Expanded(
                       child: Text(

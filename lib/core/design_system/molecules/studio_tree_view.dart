@@ -5,6 +5,10 @@ import '../atoms/studio_badge.dart';
 import '../atoms/studio_icon.dart';
 import '../domain/studio_icon_catalog.dart';
 
+/// Función opcional para envolver un nodo del árbol (por ejemplo, con
+/// capacidades Drag & Drop sin acoplar el sistema de diseño a `drag_drop`).
+typedef StudioTreeNodeWrapper = Widget Function(Widget child);
+
 /// Modelo de nodo individual dentro del árbol jerárquico de navegación (Sesión / Archivo / Vista).
 class StudioTreeItem {
   final String id;
@@ -19,6 +23,7 @@ class StudioTreeItem {
   final String? badge;
   final Color? badgeColor;
   final VoidCallback onSelect;
+  final StudioTreeNodeWrapper? itemWrapper;
 
   const StudioTreeItem({
     required this.id,
@@ -33,6 +38,7 @@ class StudioTreeItem {
     this.badge,
     this.badgeColor,
     required this.onSelect,
+    this.itemWrapper,
   });
 }
 
@@ -47,6 +53,7 @@ class StudioTreeFolder {
   final Widget? headerAction;
   final bool initiallyExpanded;
   final Color? accentColor;
+  final StudioTreeNodeWrapper? folderWrapper;
 
   const StudioTreeFolder({
     required this.id,
@@ -58,6 +65,7 @@ class StudioTreeFolder {
     this.headerAction,
     this.initiallyExpanded = true,
     this.accentColor,
+    this.folderWrapper,
   });
 }
 
@@ -214,52 +222,57 @@ class _StudioTreeViewState extends State<StudioTreeView> {
   ) {
     final isFolderExpanded = _folderExpansionState[folder.id] ?? true;
 
+    final Widget folderHeader = InkWell(
+      onTap: () => _toggleFolder(folder.id),
+      borderRadius: BorderRadius.circular(tokens.radiusSmall),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 6.0, vertical: 4.0),
+        child: Row(
+          children: [
+            AnimatedRotation(
+              turns: isFolderExpanded ? 0.25 : 0.0,
+              duration: const Duration(milliseconds: 140),
+              child: Icon(
+                Icons.chevron_right_rounded,
+                size: 13,
+                color: tokens.textMuted,
+              ),
+            ),
+            const SizedBox(width: 4),
+            Icon(
+              isFolderExpanded ? folder.expandedIcon : folder.icon,
+              size: 14,
+              color: folder.accentColor ?? tokens.textSecondary,
+            ),
+            const SizedBox(width: 7),
+            Expanded(
+              child: Text(
+                folder.title,
+                style: TextStyle(
+                  color: tokens.textPrimary,
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w600,
+                ),
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+            if (folder.headerAction != null) ...[
+              const SizedBox(width: 4),
+              folder.headerAction!,
+            ],
+          ],
+        ),
+      ),
+    );
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         // Fila de la Carpeta
-        InkWell(
-          onTap: () => _toggleFolder(folder.id),
-          borderRadius: BorderRadius.circular(tokens.radiusSmall),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 6.0, vertical: 4.0),
-            child: Row(
-              children: [
-                AnimatedRotation(
-                  turns: isFolderExpanded ? 0.25 : 0.0,
-                  duration: const Duration(milliseconds: 140),
-                  child: Icon(
-                    Icons.chevron_right_rounded,
-                    size: 13,
-                    color: tokens.textMuted,
-                  ),
-                ),
-                const SizedBox(width: 4),
-                Icon(
-                  isFolderExpanded ? folder.expandedIcon : folder.icon,
-                  size: 14,
-                  color: folder.accentColor ?? tokens.textSecondary,
-                ),
-                const SizedBox(width: 7),
-                Expanded(
-                  child: Text(
-                    folder.title,
-                    style: TextStyle(
-                      color: tokens.textPrimary,
-                      fontSize: 11.5,
-                      fontWeight: FontWeight.w600,
-                    ),
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-                if (folder.headerAction != null) ...[
-                  const SizedBox(width: 4),
-                  folder.headerAction!,
-                ],
-              ],
-            ),
-          ),
-        ),
+        if (folder.folderWrapper != null)
+          folder.folderWrapper!(folderHeader)
+        else
+          folderHeader,
 
         // Nodos Hijos de la Carpeta (Indentados con sangría técnica)
         if (isFolderExpanded) ...[
@@ -297,7 +310,7 @@ class _StudioTreeViewState extends State<StudioTreeView> {
     final isSelected = item.id == widget.selectedItemId;
     final double leftPadding = indentLevel == 0 ? 10.0 : 20.0;
 
-    return Padding(
+    final Widget itemTile = Padding(
       padding: EdgeInsets.only(
         left: leftPadding,
         right: 4.0,
@@ -419,5 +432,7 @@ class _StudioTreeViewState extends State<StudioTreeView> {
         ),
       ),
     );
+
+    return item.itemWrapper != null ? item.itemWrapper!(itemTile) : itemTile;
   }
 }
