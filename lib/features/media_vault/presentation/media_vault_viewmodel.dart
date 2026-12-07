@@ -571,26 +571,6 @@ class MediaVaultViewModel extends ChangeNotifier {
                       : entity.waveformPeaks,
                 );
               }
-      final decoded = jsonDecode(utf8.decode(bytes));
-      if (decoded is! Map<String, dynamic>) return;
-      final list = decoded['assets'];
-      if (list is! List) return;
-      const codec = CanonicalWavCodec();
-      final restored = <MediaAssetEntity>[];
-      for (final item in list) {
-        if (item is Map<String, dynamic>) {
-          var entity = MediaAssetEntity.fromMetadataJson(item);
-          if (entity.pcmSamples == null &&
-              entity.rawBytes != null &&
-              entity.extensionName.toLowerCase() == 'wav') {
-            final wav = codec.tryDecode(entity.rawBytes!);
-            if (wav != null) {
-              entity = entity.copyWith(
-                pcmSamples: Float32List.fromList(wav.samples),
-                waveformPeaks: entity.waveformPeaks.isEmpty
-                    ? codec.extractPeaks(wav.samples)
-                    : entity.waveformPeaks,
-              );
             }
             results.add(entity.toMetadataJson(includeRawBytes: true));
           }
