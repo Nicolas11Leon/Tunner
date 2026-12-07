@@ -2,12 +2,7 @@ import 'dart:math' as math;
 import 'adsr_envelope_generator.dart';
 
 /// Formas de onda admitidas por el oscilador acústico.
-enum SynthWaveform {
-  sine,
-  sawtooth,
-  pulse,
-  triangle,
-}
+enum SynthWaveform { sine, sawtooth, pulse, triangle }
 
 /// Voz sintetizadora monofónica independiente.
 ///
@@ -26,10 +21,8 @@ class PolyphonicSynthVoice {
   double _phase = 0.0;
   int _ageSamples = 0;
 
-  PolyphonicSynthVoice({
-    required this.id,
-    double sampleRate = 44100.0,
-  }) : envelope = AdsrEnvelopeGenerator(sampleRate: sampleRate);
+  PolyphonicSynthVoice({required this.id, double sampleRate = 44100.0})
+    : envelope = AdsrEnvelopeGenerator(sampleRate: sampleRate);
 
   // Getters
   int get noteNumber => _noteNumber;

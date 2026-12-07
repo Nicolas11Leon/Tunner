@@ -30,17 +30,29 @@ void main() {
     test('Denon DJ Prime 4+ has 4-channel layout and touchscreen zone', () {
       final denon = DjHardwareCatalog.denonPrime4();
       expect(denon.name, contains('Prime 4+'));
-      expect(denon.zones.any((z) => z.label.contains('10.1" HD TOUCHSCREEN')), isTrue);
+      expect(
+        denon.zones.any((z) => z.label.contains('10.1" HD TOUCHSCREEN')),
+        isTrue,
+      );
       expect(denon.zones.any((z) => z.label.contains('SWEEP FX')), isTrue);
       expect(denon.zones.any((z) => z.label.contains('FLEX X-FADER')), isTrue);
     });
 
-    test('Numark Mixtrack Pro FX has dual FX paddles and 100mm pitch sliders', () {
-      final mixtrack = DjHardwareCatalog.mixtrackProFx();
-      expect(mixtrack.name, contains('Mixtrack Pro FX'));
-      expect(mixtrack.zones.any((z) => z.label.contains('PADDLE FX A')), isTrue);
-      expect(mixtrack.zones.any((z) => z.label.contains('TEMPO 100mm')), isTrue);
-    });
+    test(
+      'Numark Mixtrack Pro FX has dual FX paddles and 100mm pitch sliders',
+      () {
+        final mixtrack = DjHardwareCatalog.mixtrackProFx();
+        expect(mixtrack.name, contains('Mixtrack Pro FX'));
+        expect(
+          mixtrack.zones.any((z) => z.label.contains('PADDLE FX A')),
+          isTrue,
+        );
+        expect(
+          mixtrack.zones.any((z) => z.label.contains('TEMPO 100mm')),
+          isTrue,
+        );
+      },
+    );
 
     test('findById returns matching skin and defaults safely to ddjFlx4', () {
       final found = DjHardwareCatalog.findById('denon_prime_4');
@@ -107,7 +119,9 @@ void main() {
   });
 
   group('DjInteractiveKeymapVisualizerModal UI Tests', () {
-    testWidgets('Renders QWERTY keyboard keys and switches presets', (tester) async {
+    testWidgets('Renders QWERTY keyboard keys and switches presets', (
+      tester,
+    ) async {
       tester.view.physicalSize = const Size(1200, 900);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(() => tester.view.resetPhysicalSize());
@@ -127,7 +141,10 @@ void main() {
       await tester.pumpAndSettle();
 
       // Check title and key presence
-      expect(find.text('Configurador Interactivo de Teclado QWERTY'), findsOneWidget);
+      expect(
+        find.text('Configurador Interactivo de Teclado QWERTY'),
+        findsOneWidget,
+      );
       expect(find.byKey(const Key('key_Key W')), findsOneWidget);
       expect(find.byKey(const Key('key_Space')), findsOneWidget);
 
@@ -151,47 +168,64 @@ void main() {
   });
 
   group('DjStudioWorkstationView Hardware Console & Global Keyboard Tests', () {
-    testWidgets('Renders Split view by default and switches to Consola Hardware and Modular DAW', (tester) async {
-      tester.view.physicalSize = const Size(1400, 1000);
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(() => tester.view.resetPhysicalSize());
+    testWidgets(
+      'Renders Split view by default and switches to Consola Hardware and Modular DAW',
+      (tester) async {
+        tester.view.physicalSize = const Size(1400, 1000);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() => tester.view.resetPhysicalSize());
 
-      final vm = DjConsoleViewModel();
+        final vm = DjConsoleViewModel();
 
-      await tester.pumpWidget(
-        MaterialApp(
-          home: DjStudioWorkstationView(
-            viewModel: vm,
-            initialViewMode: 'split',
+        await tester.pumpWidget(
+          MaterialApp(
+            home: DjStudioWorkstationView(
+              viewModel: vm,
+              initialViewMode: 'split',
+            ),
           ),
-        ),
-      );
-      await tester.pumpAndSettle();
+        );
+        await tester.pumpAndSettle();
 
-      // Check title & presence of Split Híbrido segmented button
-      expect(find.text('CONSOLA DJ PRO STUDIO'), findsOneWidget);
-      expect(find.text('Split Híbrido'), findsOneWidget);
-      expect(find.text('Consola Hardware'), findsOneWidget);
-      expect(find.text('Modular DAW'), findsOneWidget);
+        // Check title & presence of Split Híbrido segmented button
+        expect(find.text('CONSOLA DJ PRO STUDIO'), findsOneWidget);
+        expect(find.text('Split Híbrido'), findsOneWidget);
+        expect(find.text('Consola Hardware'), findsOneWidget);
+        expect(find.text('Modular DAW'), findsOneWidget);
 
-      // Verify that DjVisualMappingOverlay is present in Split mode
-      expect(find.byType(DjVisualMappingOverlay), findsOneWidget);
+        // Verify that DjVisualMappingOverlay is present in Split mode
+        expect(find.byType(DjVisualMappingOverlay), findsOneWidget);
 
-      // Switch to 'Consola Hardware' mode
-      await tester.tap(find.text('Consola Hardware'));
-      await tester.pumpAndSettle();
-      expect(find.byType(DjVisualMappingOverlay), findsOneWidget);
+        // Switch to 'Consola Hardware' mode
+        await tester.tap(find.text('Consola Hardware'));
+        await tester.pumpAndSettle();
+        expect(find.byType(DjVisualMappingOverlay), findsOneWidget);
 
-      // Switch to 'Modular DAW' mode
-      await tester.tap(find.text('Modular DAW'));
-      await tester.pumpAndSettle();
-      expect(find.descendant(of: find.byType(DjVerticalChannelStrip), matching: find.text('CH A')), findsOneWidget);
-      expect(find.descendant(of: find.byType(DjVerticalChannelStrip), matching: find.text('CH B')), findsOneWidget);
+        // Switch to 'Modular DAW' mode
+        await tester.tap(find.text('Modular DAW'));
+        await tester.pumpAndSettle();
+        expect(
+          find.descendant(
+            of: find.byType(DjVerticalChannelStrip),
+            matching: find.text('CH A'),
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(
+            of: find.byType(DjVerticalChannelStrip),
+            matching: find.text('CH B'),
+          ),
+          findsOneWidget,
+        );
 
-      vm.dispose();
-    });
+        vm.dispose();
+      },
+    );
 
-    testWidgets('Physical keyboard event via ViewModel toggles Play on Deck A', (tester) async {
+    testWidgets('Physical keyboard event via ViewModel toggles Play on Deck A', (
+      tester,
+    ) async {
       final vm = DjConsoleViewModel();
 
       expect(vm.deckA.isPlaying, isFalse);

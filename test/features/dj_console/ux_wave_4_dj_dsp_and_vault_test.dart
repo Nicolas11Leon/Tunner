@@ -20,100 +20,112 @@ typedef _MockPitchService = StudioFakePitchDetectorService;
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  group('UX Wave 4 - GuidedLessonsModal & ChordAnalyzerModal Direct Mic Toggle Tests', () {
-    testWidgets('GuidedLessonsModal permite encender y apagar el microfono directamente', (tester) async {
-      final vm = TunerViewModel(
-        pitchService: _MockPitchService(),
-        recorderService: MockPracticeRecorderService(),
-        recordingPathProvider: () async => '/tmp/test.wav',
-      );
-      expect(vm.isRecording, isFalse);
+  group(
+    'UX Wave 4 - GuidedLessonsModal & ChordAnalyzerModal Direct Mic Toggle Tests',
+    () {
+      testWidgets(
+        'GuidedLessonsModal permite encender y apagar el microfono directamente',
+        (tester) async {
+          final vm = TunerViewModel(
+            pitchService: _MockPitchService(),
+            recorderService: MockPracticeRecorderService(),
+            recordingPathProvider: () async => '/tmp/test.wav',
+          );
+          expect(vm.isRecording, isFalse);
 
-      await tester.pumpWidget(
-        ChangeNotifierProvider<TunerViewModel>.value(
-          value: vm,
-          child: MaterialApp(
-            home: Scaffold(
-              body: Builder(
-                builder: (ctx) => ElevatedButton(
-                  onPressed: () => GuidedLessonsModal.show(ctx, vm),
-                  child: const Text('Abrir Lecciones'),
+          await tester.pumpWidget(
+            ChangeNotifierProvider<TunerViewModel>.value(
+              value: vm,
+              child: MaterialApp(
+                home: Scaffold(
+                  body: Builder(
+                    builder: (ctx) => ElevatedButton(
+                      onPressed: () => GuidedLessonsModal.show(ctx, vm),
+                      child: const Text('Abrir Lecciones'),
+                    ),
+                  ),
                 ),
               ),
             ),
-          ),
-        ),
+          );
+
+          await tester.tap(find.text('Abrir Lecciones'));
+          await tester.pumpAndSettle();
+
+          final micBtn = find.byKey(const Key('header_toggle_mic_btn'));
+          expect(micBtn, findsOneWidget);
+
+          await tester.tap(micBtn);
+          await tester.pumpAndSettle();
+
+          expect(vm.isRecording, isTrue);
+
+          await tester.tap(micBtn);
+          await tester.pumpAndSettle();
+
+          expect(vm.isRecording, isFalse);
+        },
       );
 
-      await tester.tap(find.text('Abrir Lecciones'));
-      await tester.pumpAndSettle();
+      testWidgets(
+        'ChordAnalyzerModal permite encender y apagar el microfono directamente',
+        (tester) async {
+          final vm = TunerViewModel(
+            pitchService: _MockPitchService(),
+            recorderService: MockPracticeRecorderService(),
+            recordingPathProvider: () async => '/tmp/test.wav',
+          );
+          expect(vm.isRecording, isFalse);
 
-      final micBtn = find.byKey(const Key('header_toggle_mic_btn'));
-      expect(micBtn, findsOneWidget);
-
-      await tester.tap(micBtn);
-      await tester.pumpAndSettle();
-
-      expect(vm.isRecording, isTrue);
-
-      await tester.tap(micBtn);
-      await tester.pumpAndSettle();
-
-      expect(vm.isRecording, isFalse);
-    });
-
-    testWidgets('ChordAnalyzerModal permite encender y apagar el microfono directamente', (tester) async {
-      final vm = TunerViewModel(
-        pitchService: _MockPitchService(),
-        recorderService: MockPracticeRecorderService(),
-        recordingPathProvider: () async => '/tmp/test.wav',
-      );
-      expect(vm.isRecording, isFalse);
-
-      await tester.pumpWidget(
-        ChangeNotifierProvider<TunerViewModel>.value(
-          value: vm,
-          child: MaterialApp(
-            home: Scaffold(
-              body: Builder(
-                builder: (ctx) => ElevatedButton(
-                  onPressed: () => ChordAnalyzerModal.show(ctx, vm),
-                  child: const Text('Abrir Analizador'),
+          await tester.pumpWidget(
+            ChangeNotifierProvider<TunerViewModel>.value(
+              value: vm,
+              child: MaterialApp(
+                home: Scaffold(
+                  body: Builder(
+                    builder: (ctx) => ElevatedButton(
+                      onPressed: () => ChordAnalyzerModal.show(ctx, vm),
+                      child: const Text('Abrir Analizador'),
+                    ),
+                  ),
                 ),
               ),
             ),
-          ),
-        ),
+          );
+
+          await tester.tap(find.text('Abrir Analizador'));
+          await tester.pumpAndSettle();
+
+          final micBtn = find.byKey(const Key('chord_toggle_mic_btn'));
+          expect(micBtn, findsOneWidget);
+
+          await tester.tap(micBtn);
+          await tester.pumpAndSettle();
+
+          expect(vm.isRecording, isTrue);
+        },
       );
-
-      await tester.tap(find.text('Abrir Analizador'));
-      await tester.pumpAndSettle();
-
-      final micBtn = find.byKey(const Key('chord_toggle_mic_btn'));
-      expect(micBtn, findsOneWidget);
-
-      await tester.tap(micBtn);
-      await tester.pumpAndSettle();
-
-      expect(vm.isRecording, isTrue);
-    });
-  });
+    },
+  );
 
   group('UX Wave 4 - DjConsoleViewModel HotCues & Save To Disk Tests', () {
-    test('Hot Cues 0..3 unificados encienden LEDs de acciones correspondientes', () {
-      final vm = DjConsoleViewModel();
-      try {
-        // Asignar Hot Cue en slot 0
-        vm.triggerHotCue('A', 0);
-        expect(vm.activeLitActions.contains(DjAction.deckAHotCue1), isTrue);
+    test(
+      'Hot Cues 0..3 unificados encienden LEDs de acciones correspondientes',
+      () {
+        final vm = DjConsoleViewModel();
+        try {
+          // Asignar Hot Cue en slot 0
+          vm.triggerHotCue('A', 0);
+          expect(vm.activeLitActions.contains(DjAction.deckAHotCue1), isTrue);
 
-        // Asignar Hot Cue en slot 1
-        vm.triggerHotCue('A', 1);
-        expect(vm.activeLitActions.contains(DjAction.deckAHotCue2), isTrue);
-      } finally {
-        vm.dispose();
-      }
-    });
+          // Asignar Hot Cue en slot 1
+          vm.triggerHotCue('A', 1);
+          expect(vm.activeLitActions.contains(DjAction.deckAHotCue2), isTrue);
+        } finally {
+          vm.dispose();
+        }
+      },
+    );
 
     test('saveRecordingToDisk persiste mezcla WAV exitosamente', () async {
       final vm = DjConsoleViewModel();
@@ -134,50 +146,58 @@ void main() {
   });
 
   group('UX Wave 4 - DjVisualMappingOverlay Gestures & Pan Tests', () {
-    testWidgets('Overlay responde a eventos pan y tap sobre zonas de hardware', (tester) async {
-      tester.view.physicalSize = const Size(1400, 900);
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(tester.view.resetPhysicalSize);
+    testWidgets(
+      'Overlay responde a eventos pan y tap sobre zonas de hardware',
+      (tester) async {
+        tester.view.physicalSize = const Size(1400, 900);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
 
-      DjAction? lastTriggered;
+        DjAction? lastTriggered;
 
-      await tester.pumpWidget(
-        MaterialApp(
-          home: Scaffold(
-            body: Center(
-              child: SizedBox(
-                width: 1200,
-                height: 700,
-                child: DjVisualMappingOverlay(
-                  skin: DjHardwareCatalog.ddjFlx4(),
-                  onActionTriggered: (action) => lastTriggered = action,
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: Center(
+                child: SizedBox(
+                  width: 1200,
+                  height: 700,
+                  child: DjVisualMappingOverlay(
+                    skin: DjHardwareCatalog.ddjFlx4(),
+                    onActionTriggered: (action) => lastTriggered = action,
+                  ),
                 ),
               ),
             ),
           ),
-        ),
-      );
+        );
 
-      // Drag / Pan gesture across console (horizontal + vertical pan)
-      await tester.drag(find.byType(DjVisualMappingOverlay), const Offset(-80, -50));
-      await tester.pumpAndSettle();
+        // Drag / Pan gesture across console (horizontal + vertical pan)
+        await tester.drag(
+          find.byType(DjVisualMappingOverlay),
+          const Offset(-80, -50),
+        );
+        await tester.pumpAndSettle();
 
-      expect(find.byType(DjVisualMappingOverlay), findsOneWidget);
-      expect(lastTriggered, isNull);
+        expect(find.byType(DjVisualMappingOverlay), findsOneWidget);
+        expect(lastTriggered, isNull);
 
-      // Verify interactive zone tap still dispatches action after pan gesture
-      final firstZone = DjHardwareCatalog.ddjFlx4().zones.first;
-      final zoneFinder = find.byKey(Key('dj_zone_${firstZone.action.name}'));
-      if (zoneFinder.evaluate().isNotEmpty) {
-        await tester.tap(zoneFinder.first);
-        await tester.pump();
-        expect(lastTriggered, equals(firstZone.action));
-      }
-    });
+        // Verify interactive zone tap still dispatches action after pan gesture
+        final firstZone = DjHardwareCatalog.ddjFlx4().zones.first;
+        final zoneFinder = find.byKey(Key('dj_zone_${firstZone.action.name}'));
+        if (zoneFinder.evaluate().isNotEmpty) {
+          await tester.tap(zoneFinder.first);
+          await tester.pump();
+          expect(lastTriggered, equals(firstZone.action));
+        }
+      },
+    );
   });
 
   group('UX Wave 4 - VocalAutoTuneModal Audition Button Tests', () {
-    testWidgets('Modal muestra boton de audicion para cada toma de practica', (tester) async {
+    testWidgets('Modal muestra boton de audicion para cada toma de practica', (
+      tester,
+    ) async {
       tester.view.physicalSize = const Size(1280, 1000);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.resetPhysicalSize);

@@ -3,17 +3,23 @@ import 'package:tunner/features/tuner/domain/note_entity.dart';
 
 void main() {
   group('NoteEntity Acoustic Math and Boundaries', () {
-    test('Standard Concert Pitch A4 at 440 Hz produces La4 with 0 cents deviation', () {
-      final note = NoteEntity.fromFrequency(440.0);
-      expect(note.name, equals('La4'));
-      expect(note.cents.abs(), lessThan(0.01));
-    });
+    test(
+      'Standard Concert Pitch A4 at 440 Hz produces La4 with 0 cents deviation',
+      () {
+        final note = NoteEntity.fromFrequency(440.0);
+        expect(note.name, equals('La4'));
+        expect(note.cents.abs(), lessThan(0.01));
+      },
+    );
 
-    test('Middle C (C4) at 261.63 Hz produces Do4 with minimal cents deviation', () {
-      final note = NoteEntity.fromFrequency(261.63);
-      expect(note.name, equals('Do4'));
-      expect(note.cents.abs(), lessThan(1.0));
-    });
+    test(
+      'Middle C (C4) at 261.63 Hz produces Do4 with minimal cents deviation',
+      () {
+        final note = NoteEntity.fromFrequency(261.63);
+        expect(note.name, equals('Do4'));
+        expect(note.cents.abs(), lessThan(1.0));
+      },
+    );
 
     test('Deep guitar bass E2 at 82.41 Hz produces Mi2', () {
       final note = NoteEntity.fromFrequency(82.41);
@@ -70,21 +76,27 @@ void main() {
       expect(NoteEntity.frequencyForNote('Invalida'), equals(0.0));
     });
 
-    test('Custom A4 calibration (432 Hz Verdi Pitch) calculates 0 cents for 432 Hz', () {
-      final note = NoteEntity.fromFrequency(432.0, a4Ref: 432.0);
-      expect(note.name, equals('La4'));
-      expect(note.cents.abs(), lessThan(0.01));
-    });
+    test(
+      'Custom A4 calibration (432 Hz Verdi Pitch) calculates 0 cents for 432 Hz',
+      () {
+        final note = NoteEntity.fromFrequency(432.0, a4Ref: 432.0);
+        expect(note.name, equals('La4'));
+        expect(note.cents.abs(), lessThan(0.01));
+      },
+    );
 
-    test('Custom A4 calibration (442 Hz Symphony Pitch) calculates 0 cents for 442 Hz', () {
-      final note = NoteEntity.fromFrequency(442.0, a4Ref: 442.0);
-      expect(note.name, equals('La4'));
-      expect(note.cents.abs(), lessThan(0.01));
+    test(
+      'Custom A4 calibration (442 Hz Symphony Pitch) calculates 0 cents for 442 Hz',
+      () {
+        final note = NoteEntity.fromFrequency(442.0, a4Ref: 442.0);
+        expect(note.name, equals('La4'));
+        expect(note.cents.abs(), lessThan(0.01));
 
-      // Comparado con 440 Hz estándar, 442 Hz en estándar 440 tiene desvío positivo (+7.85 cents)
-      final noteAt440Ref = NoteEntity.fromFrequency(442.0, a4Ref: 440.0);
-      expect(noteAt440Ref.cents, closeTo(7.85, 0.1));
-    });
+        // Comparado con 440 Hz estándar, 442 Hz en estándar 440 tiene desvío positivo (+7.85 cents)
+        final noteAt440Ref = NoteEntity.fromFrequency(442.0, a4Ref: 440.0);
+        expect(noteAt440Ref.cents, closeTo(7.85, 0.1));
+      },
+    );
 
     test('Baroque A4 calibration (415 Hz) calculates 0 cents for 415 Hz', () {
       final note = NoteEntity.fromFrequency(415.0, a4Ref: 415.0);
@@ -93,9 +105,18 @@ void main() {
     });
 
     test('frequencyForNote respects custom a4Ref calibration', () {
-      expect(NoteEntity.frequencyForNote('La4', a4Ref: 432.0), closeTo(432.0, 0.01));
-      expect(NoteEntity.frequencyForNote('La4', a4Ref: 442.0), closeTo(442.0, 0.01));
-      expect(NoteEntity.frequencyForNote('La4', a4Ref: 415.0), closeTo(415.0, 0.01));
+      expect(
+        NoteEntity.frequencyForNote('La4', a4Ref: 432.0),
+        closeTo(432.0, 0.01),
+      );
+      expect(
+        NoteEntity.frequencyForNote('La4', a4Ref: 442.0),
+        closeTo(442.0, 0.01),
+      );
+      expect(
+        NoteEntity.frequencyForNote('La4', a4Ref: 415.0),
+        closeTo(415.0, 0.01),
+      );
     });
   });
 }

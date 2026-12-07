@@ -67,7 +67,9 @@ class TunnerOsKernel {
   ITerminalProjectPort? get projectPort => _projectPort;
   set projectPort(ITerminalProjectPort? value) {
     _projectPort = value;
-    kernelBridge.onBpmUpdate = value != null ? (bpm) => value.updateBpm(bpm.round()) : null;
+    kernelBridge.onBpmUpdate = value != null
+        ? (bpm) => value.updateBpm(bpm.round())
+        : null;
   }
 
   TunnerOsKernel({
@@ -97,22 +99,26 @@ class TunnerOsKernel {
     StudioMasterDspChain? masterDspChain,
     StudioOsAudioKernel? audioKernel,
     List<ITerminalCommandHandler>? customHandlers,
-  })  : _synthVoicePool = synthVoicePool,
-        _projectPort = projectPort,
-        _ownsNativeDspBridge = nativeDspBridge == null && masterDspChain == null,
-        _ownsAudioKernel = audioKernel == null,
-        reverbEngine = reverbEngine ?? SchroederReverbEngine(),
-        spatialEngine = spatialEngine ?? BinauralPannerEngine(),
-        nativeDspBridge = nativeDspBridge ?? (masterDspChain?.bridge ?? NativeDspFfiBridge()),
-        audioKernel = audioKernel ?? StudioOsAudioKernel() {
+  }) : _synthVoicePool = synthVoicePool,
+       _projectPort = projectPort,
+       _ownsNativeDspBridge = nativeDspBridge == null && masterDspChain == null,
+       _ownsAudioKernel = audioKernel == null,
+       reverbEngine = reverbEngine ?? SchroederReverbEngine(),
+       spatialEngine = spatialEngine ?? BinauralPannerEngine(),
+       nativeDspBridge =
+           nativeDspBridge ?? (masterDspChain?.bridge ?? NativeDspFfiBridge()),
+       audioKernel = audioKernel ?? StudioOsAudioKernel() {
     // Asegurar que masterDspChain reutilice exactamente la misma instancia cuando fue creada internamente.
-    this.masterDspChain = masterDspChain ?? StudioMasterDspChain(bridge: this.nativeDspBridge);
+    this.masterDspChain =
+        masterDspChain ?? StudioMasterDspChain(bridge: this.nativeDspBridge);
     kernelBridge = StudioOsAudioKernelBridge(
       kernel: this.audioKernel!,
       matrixService: matrixService,
       synthVoicePool: _synthVoicePool,
       clockService: clockService,
-      onBpmUpdate: _projectPort != null ? (bpm) => _projectPort!.updateBpm(bpm.round()) : null,
+      onBpmUpdate: _projectPort != null
+          ? (bpm) => _projectPort!.updateBpm(bpm.round())
+          : null,
       reverbEngine: this.reverbEngine,
       spatialEngine: this.spatialEngine,
     );

@@ -14,8 +14,8 @@ void main() {
     const codec = CanonicalWavCodec();
     const ioService = UniversalMediaIoService();
 
-    Float64List makeSine(int count, double freq, int sampleRate) {
-      final out = Float64List(count);
+    Float32List makeSine(int count, double freq, int sampleRate) {
+      final out = Float32List(count);
       for (int i = 0; i < count; i++) {
         out[i] = math.sin(2.0 * math.pi * freq * (i / sampleRate)) * 0.5;
       }

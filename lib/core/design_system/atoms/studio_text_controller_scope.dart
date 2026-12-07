@@ -5,7 +5,7 @@ import 'package:flutter/widgets.dart';
 class StudioTextControllerScope extends StatefulWidget {
   final String initialText;
   final Widget Function(BuildContext context, TextEditingController controller)
-      builder;
+  builder;
 
   const StudioTextControllerScope({
     super.key,

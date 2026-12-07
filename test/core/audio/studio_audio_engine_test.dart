@@ -39,39 +39,45 @@ void main() {
       expect(ch.isPaused, isFalse);
     });
 
-    test('pause transitions synchronously to paused and preserves position', () async {
-      final ch = engine.getChannel('test_pause');
-      await ch.play();
-      expect(ch.isPlaying, isTrue);
+    test(
+      'pause transitions synchronously to paused and preserves position',
+      () async {
+        final ch = engine.getChannel('test_pause');
+        await ch.play();
+        expect(ch.isPlaying, isTrue);
 
-      await ch.pause();
-      expect(ch.status, StudioTransportStatus.paused);
-      expect(ch.isPlaying, isFalse);
-      expect(ch.isPaused, isTrue);
-    });
+        await ch.pause();
+        expect(ch.status, StudioTransportStatus.paused);
+        expect(ch.isPlaying, isFalse);
+        expect(ch.isPaused, isTrue);
+      },
+    );
 
-    test('REGRESSION IMMUNITY: setVolume during pause NEVER resumes playback', () async {
-      final ch = engine.getChannel('test_volume_immunity');
-      await ch.play();
-      expect(ch.isPlaying, isTrue);
+    test(
+      'REGRESSION IMMUNITY: setVolume during pause NEVER resumes playback',
+      () async {
+        final ch = engine.getChannel('test_volume_immunity');
+        await ch.play();
+        expect(ch.isPlaying, isTrue);
 
-      await ch.pause();
-      expect(ch.isPaused, isTrue);
-      expect(ch.isPlaying, isFalse);
+        await ch.pause();
+        expect(ch.isPaused, isTrue);
+        expect(ch.isPlaying, isFalse);
 
-      // Rapid fader changes while paused
-      await ch.setVolume(0.0);
-      expect(ch.isPaused, isTrue);
-      expect(ch.isPlaying, isFalse);
+        // Rapid fader changes while paused
+        await ch.setVolume(0.0);
+        expect(ch.isPaused, isTrue);
+        expect(ch.isPlaying, isFalse);
 
-      await ch.setVolume(0.75);
-      expect(ch.isPaused, isTrue);
-      expect(ch.isPlaying, isFalse);
+        await ch.setVolume(0.75);
+        expect(ch.isPaused, isTrue);
+        expect(ch.isPlaying, isFalse);
 
-      await ch.setVolume(1.0);
-      expect(ch.isPaused, isTrue);
-      expect(ch.isPlaying, isFalse);
-    });
+        await ch.setVolume(1.0);
+        expect(ch.isPaused, isTrue);
+        expect(ch.isPlaying, isFalse);
+      },
+    );
 
     test('play after pause resumes without error', () async {
       final ch = engine.getChannel('test_resume');
@@ -132,21 +138,24 @@ void main() {
       expect(djAudioService.isDeckPlaying('A'), isFalse);
     });
 
-    test('Bug fix verification: pauseDeck followed by volume synchronization keeps deck paused', () async {
-      await djAudioService.playDeck('A');
-      expect(djAudioService.isDeckPlaying('A'), isTrue);
+    test(
+      'Bug fix verification: pauseDeck followed by volume synchronization keeps deck paused',
+      () async {
+        await djAudioService.playDeck('A');
+        expect(djAudioService.isDeckPlaying('A'), isTrue);
 
-      // User hits pause button
-      await djAudioService.pauseDeck('A');
-      expect(djAudioService.isDeckPlaying('A'), isFalse);
+        // User hits pause button
+        await djAudioService.pauseDeck('A');
+        expect(djAudioService.isDeckPlaying('A'), isFalse);
 
-      // Simultaneous slider / fader event
-      await djAudioService.setDeckVolume('A', 0.85);
-      await djAudioService.setDeckVolume('A', 0.10);
-      await djAudioService.setDeckVolume('A', 0.95);
+        // Simultaneous slider / fader event
+        await djAudioService.setDeckVolume('A', 0.85);
+        await djAudioService.setDeckVolume('A', 0.10);
+        await djAudioService.setDeckVolume('A', 0.95);
 
-      // Deck MUST remain strictly paused!
-      expect(djAudioService.isDeckPlaying('A'), isFalse);
-    });
+        // Deck MUST remain strictly paused!
+        expect(djAudioService.isDeckPlaying('A'), isFalse);
+      },
+    );
   });
 }

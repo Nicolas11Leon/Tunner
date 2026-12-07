@@ -8,7 +8,9 @@ String _platformNativeLibraryFileName() {
   if (Platform.isLinux) return 'libtunner_dsp.so';
   if (Platform.isMacOS) return 'libtunner_dsp.dylib';
   if (Platform.isWindows) return 'tunner_dsp.dll';
-  throw UnsupportedError('Plataforma no soportada para pruebas FFI de escritorio');
+  throw UnsupportedError(
+    'Plataforma no soportada para pruebas FFI de escritorio',
+  );
 }
 
 String _resolveBuiltNativeLibraryPath() {
@@ -20,7 +22,8 @@ String _resolveBuiltNativeLibraryPath() {
     return direct;
   }
   if (Platform.isWindows) {
-    final releasePath = '$root${sep}build${sep}native${sep}Release$sep$fileName';
+    final releasePath =
+        '$root${sep}build${sep}native${sep}Release$sep$fileName';
     if (File(releasePath).existsSync()) {
       return releasePath;
     }
@@ -46,13 +49,16 @@ String _relativeBuiltNativeLibraryPath() {
 
 void main() {
   group('A2-US-0.8 Safe Bundle Native FFI Loading', () {
-    test('No existe libtunner_dsp.so ni binarios nativos en la raiz del repositorio', () {
-      final root = Directory.current.path;
-      final sep = Platform.pathSeparator;
-      expect(File('$root${sep}libtunner_dsp.so').existsSync(), isFalse);
-      expect(File('$root${sep}libtunner_dsp.dylib').existsSync(), isFalse);
-      expect(File('$root${sep}tunner_dsp.dll').existsSync(), isFalse);
-    });
+    test(
+      'No existe libtunner_dsp.so ni binarios nativos en la raiz del repositorio',
+      () {
+        final root = Directory.current.path;
+        final sep = Platform.pathSeparator;
+        expect(File('$root${sep}libtunner_dsp.so').existsSync(), isFalse);
+        expect(File('$root${sep}libtunner_dsp.dylib').existsSync(), isFalse);
+        expect(File('$root${sep}tunner_dsp.dll').existsSync(), isFalse);
+      },
+    );
 
     test(
       'NativeDspFfiBridge() sin customLibraryPath ignora libreria plantada en CWD y cae a fallback Dart',
@@ -62,11 +68,14 @@ void main() {
         expect(
           builtFile.existsSync(),
           isTrue,
-          reason: 'Se requiere compilar build/native con scripts/build_native_dsp.sh antes del test.',
+          reason:
+              'Se requiere compilar build/native con scripts/build_native_dsp.sh antes del test.',
         );
 
         final fileName = _platformNativeLibraryFileName();
-        final plantedFile = File('${Directory.current.path}${Platform.pathSeparator}$fileName');
+        final plantedFile = File(
+          '${Directory.current.path}${Platform.pathSeparator}$fileName',
+        );
         final alreadyExisted = plantedFile.existsSync();
         if (!alreadyExisted) {
           builtFile.copySync(plantedFile.path);
@@ -95,37 +104,42 @@ void main() {
       },
     );
 
-    test('customLibraryPath relativo o inexistente es rechazado y cae limpiamente a fallback Dart', () {
-      final relativePath = _relativeBuiltNativeLibraryPath();
-      expect(File(relativePath).isAbsolute, isFalse);
-      expect(File(relativePath).existsSync(), isTrue);
+    test(
+      'customLibraryPath relativo o inexistente es rechazado y cae limpiamente a fallback Dart',
+      () {
+        final relativePath = _relativeBuiltNativeLibraryPath();
+        expect(File(relativePath).isAbsolute, isFalse);
+        expect(File(relativePath).existsSync(), isTrue);
 
-      final relativeBridge = NativeDspFfiBridge(customLibraryPath: relativePath);
-      addTearDown(relativeBridge.dispose);
-      expect(relativeBridge.isNativeAvailable, isFalse);
-      expect(relativeBridge.dynamicLibrary, isNull);
-      expect(relativeBridge.engineName, contains('Pure Dart SIMD Fallback'));
+        final relativeBridge = NativeDspFfiBridge(
+          customLibraryPath: relativePath,
+        );
+        addTearDown(relativeBridge.dispose);
+        expect(relativeBridge.isNativeAvailable, isFalse);
+        expect(relativeBridge.dynamicLibrary, isNull);
+        expect(relativeBridge.engineName, contains('Pure Dart SIMD Fallback'));
 
-      final bareNameBridge = NativeDspFfiBridge(
-        customLibraryPath: _platformNativeLibraryFileName(),
-      );
-      addTearDown(bareNameBridge.dispose);
-      expect(bareNameBridge.isNativeAvailable, isFalse);
-      expect(bareNameBridge.dynamicLibrary, isNull);
+        final bareNameBridge = NativeDspFfiBridge(
+          customLibraryPath: _platformNativeLibraryFileName(),
+        );
+        addTearDown(bareNameBridge.dispose);
+        expect(bareNameBridge.isNativeAvailable, isFalse);
+        expect(bareNameBridge.dynamicLibrary, isNull);
 
-      final emptyPathBridge = NativeDspFfiBridge(customLibraryPath: '');
-      addTearDown(emptyPathBridge.dispose);
-      expect(emptyPathBridge.isNativeAvailable, isFalse);
-      expect(emptyPathBridge.dynamicLibrary, isNull);
+        final emptyPathBridge = NativeDspFfiBridge(customLibraryPath: '');
+        addTearDown(emptyPathBridge.dispose);
+        expect(emptyPathBridge.isNativeAvailable, isFalse);
+        expect(emptyPathBridge.dynamicLibrary, isNull);
 
-      final missingAbsoluteBridge = NativeDspFfiBridge(
-        customLibraryPath:
-            '${Directory.current.path}${Platform.pathSeparator}build${Platform.pathSeparator}native${Platform.pathSeparator}missing_libtunner_dsp.so',
-      );
-      addTearDown(missingAbsoluteBridge.dispose);
-      expect(missingAbsoluteBridge.isNativeAvailable, isFalse);
-      expect(missingAbsoluteBridge.dynamicLibrary, isNull);
-    });
+        final missingAbsoluteBridge = NativeDspFfiBridge(
+          customLibraryPath:
+              '${Directory.current.path}${Platform.pathSeparator}build${Platform.pathSeparator}native${Platform.pathSeparator}missing_libtunner_dsp.so',
+        );
+        addTearDown(missingAbsoluteBridge.dispose);
+        expect(missingAbsoluteBridge.isNativeAvailable, isFalse);
+        expect(missingAbsoluteBridge.dynamicLibrary, isNull);
+      },
+    );
 
     test(
       'customLibraryPath absoluto hacia build/native carga la libreria nativa real y ejecuta DSP',

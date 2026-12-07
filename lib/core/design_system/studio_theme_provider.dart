@@ -43,8 +43,8 @@ class StudioThemeScope extends InheritedNotifier<StudioThemeController> {
   }) : super(notifier: controller);
 
   static StudioDesignTokens of(BuildContext context) {
-    final scope =
-        context.dependOnInheritedWidgetOfExactType<StudioThemeScope>();
+    final scope = context
+        .dependOnInheritedWidgetOfExactType<StudioThemeScope>();
     return scope?.notifier?.tokens ?? StudioDesignTokens.studioOledMonochrome;
   }
 

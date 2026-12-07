@@ -61,13 +61,15 @@ void main() {
       'PedagogicalCertificatePdfGenerator reside en infrastructure/ y no en domain/',
       () {
         expect(
-          File('lib/features/pedagogy/domain/pedagogical_certificate_pdf_generator.dart')
-              .existsSync(),
+          File(
+            'lib/features/pedagogy/domain/pedagogical_certificate_pdf_generator.dart',
+          ).existsSync(),
           isFalse,
         );
         expect(
-          File('lib/features/pedagogy/infrastructure/pedagogical_certificate_pdf_generator.dart')
-              .existsSync(),
+          File(
+            'lib/features/pedagogy/infrastructure/pedagogical_certificate_pdf_generator.dart',
+          ).existsSync(),
           isTrue,
         );
       },

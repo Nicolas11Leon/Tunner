@@ -63,7 +63,8 @@ Uint8List _buildFloat32MonoWav({
   view.setUint32(40, dataSize, Endian.little);
 
   for (int i = 0; i < frames; i++) {
-    final double s = amplitude * math.sin(2.0 * math.pi * frequencyHz * i / sampleRate);
+    final double s =
+        amplitude * math.sin(2.0 * math.pi * frequencyHz * i / sampleRate);
     view.setFloat32(44 + i * 4, s, Endian.little);
   }
   return wav;
@@ -94,9 +95,15 @@ void main() {
         durationSeconds: 0.25,
       );
 
-      final peakLoud = _peakAmplitude(OfflineWavDecoder.decode(wavLoud).samples);
-      final peakHalf = _peakAmplitude(OfflineWavDecoder.decode(wavHalf).samples);
-      final peakSilent = _peakAmplitude(OfflineWavDecoder.decode(wavSilent).samples);
+      final peakLoud = _peakAmplitude(
+        OfflineWavDecoder.decode(wavLoud).samples,
+      );
+      final peakHalf = _peakAmplitude(
+        OfflineWavDecoder.decode(wavHalf).samples,
+      );
+      final peakSilent = _peakAmplitude(
+        OfflineWavDecoder.decode(wavSilent).samples,
+      );
 
       expect(peakSilent, equals(0.0));
       expect(peakLoud, greaterThan(0.7));
@@ -120,138 +127,157 @@ void main() {
       ],
     );
 
-    test('OfflineScoreWavRenderer renderiza con SF2, PolyphonicVoicePool y fallback aditivo', () {
-      const renderer = OfflineScoreWavRenderer();
-      final sf2Service = SoundFontSynthesizerService();
-      final voicePool = PolyphonicVoicePool(sampleRate: 44100.0);
+    test(
+      'OfflineScoreWavRenderer renderiza con SF2, PolyphonicVoicePool y fallback aditivo',
+      () {
+        const renderer = OfflineScoreWavRenderer();
+        final sf2Service = SoundFontSynthesizerService();
+        final voicePool = PolyphonicVoicePool(sampleRate: 44100.0);
 
-      final wavSf2 = renderer.renderScoreToWav(
-        score: score,
-        bpm: 120,
-        a4Ref: 442.0,
-        soundFontService: sf2Service,
-        sf2Patch: 0,
-      );
-      final wavPool = renderer.renderScoreToWav(
-        score: score,
-        bpm: 120,
-        a4Ref: 442.0,
-        polyphonicPool: voicePool,
-      );
-      final wavAdditive = renderer.renderScoreToWav(
-        score: score,
-        bpm: 120,
-        a4Ref: 442.0,
-      );
+        final wavSf2 = renderer.renderScoreToWav(
+          score: score,
+          bpm: 120,
+          a4Ref: 442.0,
+          soundFontService: sf2Service,
+          sf2Patch: 0,
+        );
+        final wavPool = renderer.renderScoreToWav(
+          score: score,
+          bpm: 120,
+          a4Ref: 442.0,
+          polyphonicPool: voicePool,
+        );
+        final wavAdditive = renderer.renderScoreToWav(
+          score: score,
+          bpm: 120,
+          a4Ref: 442.0,
+        );
 
-      for (final wav in [wavSf2, wavPool, wavAdditive]) {
-        final decoded = OfflineWavDecoder.decode(wav);
-        expect(decoded.sampleRate, equals(44100));
-        expect(decoded.durationSeconds, closeTo(2.0, 0.05));
-        expect(_peakAmplitude(decoded.samples), greaterThan(0.05));
-      }
-    });
+        for (final wav in [wavSf2, wavPool, wavAdditive]) {
+          final decoded = OfflineWavDecoder.decode(wav);
+          expect(decoded.sampleRate, equals(44100));
+          expect(decoded.durationSeconds, closeTo(2.0, 0.05));
+          expect(_peakAmplitude(decoded.samples), greaterThan(0.05));
+        }
+      },
+    );
 
-    test('StemAudioSynthesizer respeta includeMelodyTrack, includeAccompanimentTrack y a4Ref', () {
-      const synth = StemAudioSynthesizer();
-      final mixer = MixerConsoleEntity.defaultSetup();
+    test(
+      'StemAudioSynthesizer respeta includeMelodyTrack, includeAccompanimentTrack y a4Ref',
+      () {
+        const synth = StemAudioSynthesizer();
+        final mixer = MixerConsoleEntity.defaultSetup();
 
-      final bundleWithoutMelody = synth.exportStemsAndMidi(
-        score: score,
-        mixerConsole: mixer,
-        bpm: 120,
-        trackTitle: 'Sin Melodia',
-        config: const StemExportConfig(
-          includeMasterMixdown: false,
-          includeIndividualStems: true,
-          includeMidiFile: false,
-          includeMelodyTrack: false,
-          includeAccompanimentTrack: false,
-          includeMetronomeTrack: false,
-        ),
-        a4Ref: 415.0,
-      );
+        final bundleWithoutMelody = synth.exportStemsAndMidi(
+          score: score,
+          mixerConsole: mixer,
+          bpm: 120,
+          trackTitle: 'Sin Melodia',
+          config: const StemExportConfig(
+            includeMasterMixdown: false,
+            includeIndividualStems: true,
+            includeMidiFile: false,
+            includeMelodyTrack: false,
+            includeAccompanimentTrack: false,
+            includeMetronomeTrack: false,
+          ),
+          a4Ref: 415.0,
+        );
 
-      // En defaultSetup hay 3 stems: [0]=melody, [1]=accompaniment, [2]=extra track.
-      // Al deshabilitar melody y accompaniment solo debe exportarse el 3er stem.
-      expect(bundleWithoutMelody.files.length, equals(1));
-      expect(bundleWithoutMelody.files.first.fileName, startsWith('stem_03_'));
-    });
+        // En defaultSetup hay 3 stems: [0]=melody, [1]=accompaniment, [2]=extra track.
+        // Al deshabilitar melody y accompaniment solo debe exportarse el 3er stem.
+        expect(bundleWithoutMelody.files.length, equals(1));
+        expect(
+          bundleWithoutMelody.files.first.fileName,
+          startsWith('stem_03_'),
+        );
+      },
+    );
   });
 
-  group('Ola 1B - OfflinePitchContourAnalyzer y HarmonicSeriesAnalyzer.analyzeWavBytes', () {
-    test('OfflinePitchContourAnalyzer detecta 440 Hz en onda senoidal WAV', () {
-      final wav440 = PcmWavSynthesizer.generateSineToneWav(
-        frequency: 440.0,
-        durationSeconds: 0.6,
-        sampleRate: 44100,
-        seamlessLoop: true,
+  group(
+    'Ola 1B - OfflinePitchContourAnalyzer y HarmonicSeriesAnalyzer.analyzeWavBytes',
+    () {
+      test(
+        'OfflinePitchContourAnalyzer detecta 440 Hz en onda senoidal WAV',
+        () {
+          final wav440 = PcmWavSynthesizer.generateSineToneWav(
+            frequency: 440.0,
+            durationSeconds: 0.6,
+            sampleRate: 44100,
+            seamlessLoop: true,
+          );
+
+          const analyzer = OfflinePitchContourAnalyzer();
+          final result = analyzer.analyzeWavBytes(
+            wav440,
+            windowSize: 4096,
+            hopSize: 1024,
+          );
+
+          expect(result.sampleRate, equals(44100));
+          expect(result.hasVoicedFrames, isTrue);
+          expect(result.voicedFrameCount, greaterThan(5));
+          expect(result.medianPitchHz, closeTo(440.0, 1.0));
+          expect(result.meanPitchHz, closeTo(440.0, 1.0));
+          expect(result.dominantNote, isNotNull);
+          expect(result.dominantNote!.toEnglishName(), equals('A4'));
+          expect(result.averageAbsoluteCentsDeviation, lessThan(5.0));
+        },
       );
 
-      const analyzer = OfflinePitchContourAnalyzer();
-      final result = analyzer.analyzeWavBytes(
-        wav440,
-        windowSize: 4096,
-        hopSize: 1024,
+      test(
+        'HarmonicSeriesAnalyzer.analyzeWavBytes auto-detecta fundamentalHz desde WAV',
+        () {
+          final wav440 = PcmWavSynthesizer.generateSineToneWav(
+            frequency: 440.0,
+            durationSeconds: 0.4,
+            sampleRate: 44100,
+            seamlessLoop: true,
+          );
+
+          const harmonicAnalyzer = HarmonicSeriesAnalyzer(maxHarmonics: 6);
+          final timbre = harmonicAnalyzer.analyzeWavBytes(wav440);
+
+          expect(timbre.fundamentalHz, closeTo(440.0, 1.5));
+          expect(timbre.harmonics.length, equals(6));
+          expect(timbre.totalHarmonicDistortionPercent, lessThan(8.0));
+        },
       );
-
-      expect(result.sampleRate, equals(44100));
-      expect(result.hasVoicedFrames, isTrue);
-      expect(result.voicedFrameCount, greaterThan(5));
-      expect(result.medianPitchHz, closeTo(440.0, 1.0));
-      expect(result.meanPitchHz, closeTo(440.0, 1.0));
-      expect(result.dominantNote, isNotNull);
-      expect(result.dominantNote!.toEnglishName(), equals('A4'));
-      expect(result.averageAbsoluteCentsDeviation, lessThan(5.0));
-    });
-
-    test('HarmonicSeriesAnalyzer.analyzeWavBytes auto-detecta fundamentalHz desde WAV', () {
-      final wav440 = PcmWavSynthesizer.generateSineToneWav(
-        frequency: 440.0,
-        durationSeconds: 0.4,
-        sampleRate: 44100,
-        seamlessLoop: true,
-      );
-
-      const harmonicAnalyzer = HarmonicSeriesAnalyzer(maxHarmonics: 6);
-      final timbre = harmonicAnalyzer.analyzeWavBytes(wav440);
-
-      expect(timbre.fundamentalHz, closeTo(440.0, 1.5));
-      expect(timbre.harmonics.length, equals(6));
-      expect(timbre.totalHarmonicDistortionPercent, lessThan(8.0));
-    });
-  });
+    },
+  );
 
   group('Ola 1B - VocalAutoTuneProcessor autonomo (sin pitchTrack)', () {
-    test('processWavBytes corrige afinacion en WAV 32-bit float sin pitchTrack previo', () {
-      final rawFloatWav = _buildFloat32MonoWav(
-        frequencyHz: 430.0, // ~ -39.8 cents respecto a A4 (440 Hz)
-        sampleRate: 44100,
-        durationSeconds: 0.45,
-      );
+    test(
+      'processWavBytes corrige afinacion en WAV 32-bit float sin pitchTrack previo',
+      () {
+        final rawFloatWav = _buildFloat32MonoWav(
+          frequencyHz: 430.0, // ~ -39.8 cents respecto a A4 (440 Hz)
+          sampleRate: 44100,
+          durationSeconds: 0.45,
+        );
 
-      final processor = VocalAutoTuneProcessor(
-        config: const AutoTuneConfigEntity(
-          isEnabled: true,
-          scaleRoot: 0,
-          scaleType: VocalScaleType.chromatic,
-          retuneSpeedMs: 0.0,
-          correctionAmount: 1.0,
-          formantPreservation: true,
-        ),
-      );
+        final processor = VocalAutoTuneProcessor(
+          config: const AutoTuneConfigEntity(
+            isEnabled: true,
+            scaleRoot: 0,
+            scaleType: VocalScaleType.chromatic,
+            retuneSpeedMs: 0.0,
+            correctionAmount: 1.0,
+            formantPreservation: true,
+          ),
+        );
 
-      final tunedWav = processor.processWavBytes(
-        wavBytes: rawFloatWav,
-      );
+        final tunedWav = processor.processWavBytes(wavBytes: rawFloatWav);
 
-      const contourAnalyzer = OfflinePitchContourAnalyzer();
-      final origContour = contourAnalyzer.analyzeWavBytes(rawFloatWav);
-      final tunedContour = contourAnalyzer.analyzeWavBytes(tunedWav);
+        const contourAnalyzer = OfflinePitchContourAnalyzer();
+        final origContour = contourAnalyzer.analyzeWavBytes(rawFloatWav);
+        final tunedContour = contourAnalyzer.analyzeWavBytes(tunedWav);
 
-      expect(origContour.medianPitchHz, closeTo(430.0, 2.0));
-      expect(tunedContour.medianPitchHz, closeTo(440.0, 5.0));
-    });
+        expect(origContour.medianPitchHz, closeTo(430.0, 2.0));
+        expect(tunedContour.medianPitchHz, closeTo(440.0, 5.0));
+      },
+    );
   });
 
   group('Ola 1B - OfflineMetronomeTrackGenerator en 3/4 y 6/8', () {
@@ -282,41 +308,48 @@ void main() {
       expect(_peakAmplitude(decoded.samples), greaterThan(0.5));
     });
 
-    test('Genera pista WAV en 6/8 con acento primario en pulso 1 y secundario en pulso 4', () {
-      // 6/8 a 120 BPM: cada corchea = 0.25s, 1 compas = 1.5s, 2 compases = 3.0s.
-      final result = generator.generateTrack(
-        bpm: 120,
-        numerator: 6,
-        denominator: 8,
-        bars: 2,
-        countInBars: 0,
-        sampleRate: 44100,
-      );
+    test(
+      'Genera pista WAV en 6/8 con acento primario en pulso 1 y secundario en pulso 4',
+      () {
+        // 6/8 a 120 BPM: cada corchea = 0.25s, 1 compas = 1.5s, 2 compases = 3.0s.
+        final result = generator.generateTrack(
+          bpm: 120,
+          numerator: 6,
+          denominator: 8,
+          bars: 2,
+          countInBars: 0,
+          sampleRate: 44100,
+        );
 
-      expect(result.meter, equals('6/8'));
-      expect(result.isCompoundMeter, isTrue);
-      expect(result.totalBeats, equals(12));
-      expect(result.durationSeconds, closeTo(3.0, 0.001));
+        expect(result.meter, equals('6/8'));
+        expect(result.isCompoundMeter, isTrue);
+        expect(result.totalBeats, equals(12));
+        expect(result.durationSeconds, closeTo(3.0, 0.001));
 
-      final decoded = OfflineWavDecoder.decode(result.wavBytes);
-      final int beatSamples = (0.25 * 44100).round();
-      final int clickWindow = (0.03 * 44100).round();
+        final decoded = OfflineWavDecoder.decode(result.wavBytes);
+        final int beatSamples = (0.25 * 44100).round();
+        final int clickWindow = (0.03 * 44100).round();
 
-      final double beat1Peak = _peakAmplitude(decoded.samples, 0, clickWindow);
-      final double beat2Peak = _peakAmplitude(
-        decoded.samples,
-        beatSamples,
-        beatSamples + clickWindow,
-      );
-      final double beat4Peak = _peakAmplitude(
-        decoded.samples,
-        beatSamples * 3,
-        beatSamples * 3 + clickWindow,
-      );
+        final double beat1Peak = _peakAmplitude(
+          decoded.samples,
+          0,
+          clickWindow,
+        );
+        final double beat2Peak = _peakAmplitude(
+          decoded.samples,
+          beatSamples,
+          beatSamples + clickWindow,
+        );
+        final double beat4Peak = _peakAmplitude(
+          decoded.samples,
+          beatSamples * 3,
+          beatSamples * 3 + clickWindow,
+        );
 
-      expect(beat1Peak, greaterThan(beat4Peak));
-      expect(beat4Peak, greaterThan(beat2Peak));
-    });
+        expect(beat1Peak, greaterThan(beat4Peak));
+        expect(beat4Peak, greaterThan(beat2Peak));
+      },
+    );
   });
 
   group('Ola 1B - Serializacion JSON canonica toJson/fromJson', () {

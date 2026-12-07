@@ -9,13 +9,13 @@ abstract class IStemExportPersistenceService {
 }
 
 /// Implementación No-Op en memoria para pruebas aisladas sin escritura en disco.
-class NoOpStemExportPersistenceService implements IStemExportPersistenceService {
+class NoOpStemExportPersistenceService
+    implements IStemExportPersistenceService {
   const NoOpStemExportPersistenceService();
 
   @override
   Future<List<String>> saveExportBundle(
     ExportBundleResult bundle, {
     String? customSubfolder,
-  }) async =>
-      const [];
+  }) async => const [];
 }

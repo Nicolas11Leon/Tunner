@@ -7,11 +7,7 @@ class StudioSegment<T> {
   final String label;
   final IconData? icon;
 
-  const StudioSegment({
-    required this.value,
-    required this.label,
-    this.icon,
-  });
+  const StudioSegment({required this.value, required this.label, this.icon});
 }
 
 /// Molécula de UI: Selector Segmentado Compacto (StudioSegmentedControl).
@@ -70,16 +66,22 @@ class StudioSegmentedControl<T> extends StatelessWidget {
                     Icon(
                       seg.icon,
                       size: 13,
-                      color: isSelected ? tokens.textOnAccent : tokens.textSecondary,
+                      color: isSelected
+                          ? tokens.textOnAccent
+                          : tokens.textSecondary,
                     ),
                     const SizedBox(width: 5),
                   ],
                   Text(
                     seg.label.toUpperCase(),
                     style: TextStyle(
-                      color: isSelected ? tokens.textOnAccent : tokens.textSecondary,
+                      color: isSelected
+                          ? tokens.textOnAccent
+                          : tokens.textSecondary,
                       fontSize: 10.0,
-                      fontWeight: isSelected ? FontWeight.w700 : FontWeight.w600,
+                      fontWeight: isSelected
+                          ? FontWeight.w700
+                          : FontWeight.w600,
                       letterSpacing: 0.8,
                     ),
                   ),

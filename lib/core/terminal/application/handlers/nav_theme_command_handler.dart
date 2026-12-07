@@ -9,16 +9,11 @@ class NavThemeCommandHandler implements ITerminalCommandHandler {
   const NavThemeCommandHandler({
     required void Function(int tabIndex)? Function() getOnNavigateTab,
     required void Function(String themeId)? Function() getOnSetTheme,
-  })  : _getOnNavigateTab = getOnNavigateTab,
-        _getOnSetTheme = getOnSetTheme;
+  }) : _getOnNavigateTab = getOnNavigateTab,
+       _getOnSetTheme = getOnSetTheme;
 
   @override
-  Set<String> get supportedDomains => const {
-        'help',
-        'tuner',
-        'theme',
-        'clear',
-      };
+  Set<String> get supportedDomains => const {'help', 'tuner', 'theme', 'clear'};
 
   @override
   TunnerOsCommandResult execute(
@@ -36,7 +31,9 @@ class NavThemeCommandHandler implements ITerminalCommandHandler {
       case 'clear':
         return TunnerOsCommandResult.success('CLEAR_SCREEN');
       default:
-        return TunnerOsCommandResult.error("[ERROR] Dominio de navegacion no soportado: '$domain'.");
+        return TunnerOsCommandResult.error(
+          "[ERROR] Dominio de navegacion no soportado: '$domain'.",
+        );
     }
   }
 
@@ -93,10 +90,14 @@ clear                    : Limpia el historial de la pantalla de la terminal
 
   TunnerOsCommandResult _handleTuner(List<String> args) {
     if (args.isEmpty || args[0] != 'run') {
-      return TunnerOsCommandResult.error('Sintaxis: tuner run [home|tuner|lessons|rack|library|dj]');
+      return TunnerOsCommandResult.error(
+        'Sintaxis: tuner run [home|tuner|lessons|rack|library|dj]',
+      );
     }
     if (args.length < 2) {
-      return TunnerOsCommandResult.error('Especifica el módulo: home, tuner, lessons, rack, library, dj');
+      return TunnerOsCommandResult.error(
+        'Especifica el módulo: home, tuner, lessons, rack, library, dj',
+      );
     }
 
     final target = args[1].toLowerCase();
@@ -131,7 +132,9 @@ clear                    : Limpia el historial de la pantalla de la terminal
       );
     }
     onNavigateTab(index);
-    return TunnerOsCommandResult.success('[OK] Navegando al módulo: $target (Pestaña $index)');
+    return TunnerOsCommandResult.success(
+      '[OK] Navegando al módulo: $target (Pestaña $index)',
+    );
   }
 
   TunnerOsCommandResult _handleTheme(List<String> args) {

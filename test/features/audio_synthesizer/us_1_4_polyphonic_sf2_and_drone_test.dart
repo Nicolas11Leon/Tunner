@@ -6,49 +6,58 @@ import 'package:tunner/features/drone/domain/harmonic_drone_config.dart';
 
 void main() {
   group('US-1.4 Polyphonic Voice Pool & SF2 & Universal Drone Tests', () {
-    test('PolyphonicVoicePool allocates voices and renders multi-voice WAV block', () {
-      final pool = PolyphonicVoicePool(maxPolyphony: 8);
+    test(
+      'PolyphonicVoicePool allocates voices and renders multi-voice WAV block',
+      () {
+        final pool = PolyphonicVoicePool(maxPolyphony: 8);
 
-      // Play C major triad (C4=60, E4=64, G4=67)
-      pool.noteOn(60, 0.8);
-      pool.noteOn(64, 0.7);
-      pool.noteOn(67, 0.75);
+        // Play C major triad (C4=60, E4=64, G4=67)
+        pool.noteOn(60, 0.8);
+        pool.noteOn(64, 0.7);
+        pool.noteOn(67, 0.75);
 
-      expect(pool.activeVoiceCount, equals(3));
+        expect(pool.activeVoiceCount, equals(3));
 
-      final wavBytes = pool.renderWavBlock(durationSeconds: 0.1, sampleRate: 44100);
-      expect(wavBytes.isNotEmpty, isTrue);
+        final wavBytes = pool.renderWavBlock(
+          durationSeconds: 0.1,
+          sampleRate: 44100,
+        );
+        expect(wavBytes.isNotEmpty, isTrue);
 
-      // Verify RIFF / WAVE header
-      final headerStr = String.fromCharCodes(wavBytes.sublist(0, 4));
-      expect(headerStr, equals('RIFF'));
-      final waveStr = String.fromCharCodes(wavBytes.sublist(8, 12));
-      expect(waveStr, equals('WAVE'));
+        // Verify RIFF / WAVE header
+        final headerStr = String.fromCharCodes(wavBytes.sublist(0, 4));
+        expect(headerStr, equals('RIFF'));
+        final waveStr = String.fromCharCodes(wavBytes.sublist(8, 12));
+        expect(waveStr, equals('WAVE'));
 
-      // Release all voices to release phase, and panic to immediately silence
-      pool.allNotesOff();
-      pool.panic();
-      expect(pool.activeVoiceCount, equals(0));
-    });
+        // Release all voices to release phase, and panic to immediately silence
+        pool.allNotesOff();
+        pool.panic();
+        expect(pool.activeVoiceCount, equals(0));
+      },
+    );
 
-    test('PcmWavSynthesizer generates seamless loop sine tone without clicks', () {
-      final wavSeamless = PcmWavSynthesizer.generateSineToneWav(
-        frequency: 440.0,
-        durationSeconds: 0.2,
-        seamlessLoop: true,
-      );
-      expect(wavSeamless.isNotEmpty, isTrue);
+    test(
+      'PcmWavSynthesizer generates seamless loop sine tone without clicks',
+      () {
+        final wavSeamless = PcmWavSynthesizer.generateSineToneWav(
+          frequency: 440.0,
+          durationSeconds: 0.2,
+          seamlessLoop: true,
+        );
+        expect(wavSeamless.isNotEmpty, isTrue);
 
-      final riff = String.fromCharCodes(wavSeamless.sublist(0, 4));
-      expect(riff, equals('RIFF'));
+        final riff = String.fromCharCodes(wavSeamless.sublist(0, 4));
+        expect(riff, equals('RIFF'));
 
-      final wavNonSeamless = PcmWavSynthesizer.generateSineToneWav(
-        frequency: 440.0,
-        durationSeconds: 0.2,
-        seamlessLoop: false,
-      );
-      expect(wavNonSeamless.isNotEmpty, isTrue);
-    });
+        final wavNonSeamless = PcmWavSynthesizer.generateSineToneWav(
+          frequency: 440.0,
+          durationSeconds: 0.2,
+          seamlessLoop: false,
+        );
+        expect(wavNonSeamless.isNotEmpty, isTrue);
+      },
+    );
 
     test('HarmonicDroneConfig supports universal octaves 0 to 8 (A0 to C8)', () {
       // Octave 0: A0 (index 9 in C chromatic scale: C=0, C#=1, D=2, D#=3, E=4, F=5, F#=6, G=7, G#=8, A=9)
@@ -76,7 +85,8 @@ void main() {
     });
 
     test('SoundFontSynthesizerService exposes preset management and reset', () {
-      final ISoundFontSynthesizerService service = SoundFontSynthesizerService();
+      final ISoundFontSynthesizerService service =
+          SoundFontSynthesizerService();
       expect(service.availablePresets.isNotEmpty, isTrue);
 
       final defaultPresetCount = service.availablePresets.length;

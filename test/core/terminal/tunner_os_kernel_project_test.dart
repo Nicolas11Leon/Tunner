@@ -37,38 +37,69 @@ void main() {
       );
     });
 
-    test('project info returns formatted project telemetry and canonical format status', () async {
-      final res = await kernel.execute('project info');
-      expect(res.isSuccess, isTrue);
-      expect(res.message, contains('PROYECTO ACTIVO EN TUNNER STUDIO:'));
-      expect(res.message, contains('Titulo:'));
-      expect(res.message, contains('BPM'));
-      expect(res.message, contains('Matriz de Hardware: Conectada'));
-      expect(res.message, contains('Sintetizador Polifonico:'));
-      expect(res.message, contains('.tunner v1.0.0 (DEFLATE ZIP con SHA-256)'));
-    });
+    test(
+      'project info returns formatted project telemetry and canonical format status',
+      () async {
+        final res = await kernel.execute('project info');
+        expect(res.isSuccess, isTrue);
+        expect(res.message, contains('PROYECTO ACTIVO EN TUNNER STUDIO:'));
+        expect(res.message, contains('Titulo:'));
+        expect(res.message, contains('BPM'));
+        expect(res.message, contains('Matriz de Hardware: Conectada'));
+        expect(res.message, contains('Sintetizador Polifonico:'));
+        expect(
+          res.message,
+          contains('.tunner v1.0.0 (DEFLATE ZIP con SHA-256)'),
+        );
+      },
+    );
 
-    test('project export generates lossless .tunner package and returns file stats', () async {
-      final res = await kernel.execute('project export "Sinfonia Heroica"');
-      expect(res.isSuccess, isTrue);
-      expect(res.message, contains('[OK] Proyecto exportado exitosamente a formato canonico .tunner:'));
-      expect(res.message, contains('Titulo: Sinfonia Heroica'));
-      expect(res.message, contains('Peso del archivo:'));
-      expect(res.message, contains('Hashes SHA-256 generados y sellados en manifest.json'));
-    });
+    test(
+      'project export generates lossless .tunner package and returns file stats',
+      () async {
+        final res = await kernel.execute('project export "Sinfonia Heroica"');
+        expect(res.isSuccess, isTrue);
+        expect(
+          res.message,
+          contains(
+            '[OK] Proyecto exportado exitosamente a formato canonico .tunner:',
+          ),
+        );
+        expect(res.message, contains('Titulo: Sinfonia Heroica'));
+        expect(res.message, contains('Peso del archivo:'));
+        expect(
+          res.message,
+          contains('Hashes SHA-256 generados y sellados en manifest.json'),
+        );
+      },
+    );
 
-    test('project with invalid subcommand outputs help and valid options', () async {
-      final res = await kernel.execute('project invalid_cmd');
-      expect(res.isSuccess, isFalse);
-      expect(res.message, contains("Subcomando project desconocido: 'invalid_cmd'"));
-      expect(res.message, contains('Opciones validas: info, export'));
-    });
+    test(
+      'project with invalid subcommand outputs help and valid options',
+      () async {
+        final res = await kernel.execute('project invalid_cmd');
+        expect(res.isSuccess, isFalse);
+        expect(
+          res.message,
+          contains("Subcomando project desconocido: 'invalid_cmd'"),
+        );
+        expect(res.message, contains('Opciones validas: info, export'));
+      },
+    );
 
-    test('project export without viewModel reports descriptive error', () async {
-      final headlessKernel = TunnerOsKernel();
-      final res = await headlessKernel.execute('project export');
-      expect(res.isSuccess, isFalse);
-      expect(res.message, contains('No se puede exportar: Puerto de proyecto no enlazado al kernel.'));
-    });
+    test(
+      'project export without viewModel reports descriptive error',
+      () async {
+        final headlessKernel = TunnerOsKernel();
+        final res = await headlessKernel.execute('project export');
+        expect(res.isSuccess, isFalse);
+        expect(
+          res.message,
+          contains(
+            'No se puede exportar: Puerto de proyecto no enlazado al kernel.',
+          ),
+        );
+      },
+    );
   });
 }

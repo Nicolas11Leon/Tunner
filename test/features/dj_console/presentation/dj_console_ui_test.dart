@@ -31,51 +31,65 @@ void main() {
   });
 
   group('DjConsoleModal UI Tests', () {
-    testWidgets('Renders Deck A, Deck B, jog wheels, FX controls, and crossfader', (tester) async {
-      tester.view.physicalSize = const Size(1200, 1000);
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(() => tester.view.resetPhysicalSize());
+    testWidgets(
+      'Renders Deck A, Deck B, jog wheels, FX controls, and crossfader',
+      (tester) async {
+        tester.view.physicalSize = const Size(1200, 1000);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() => tester.view.resetPhysicalSize());
 
-      await tester.pumpWidget(createTestApp(viewModel));
-      await tester.pump();
+        await tester.pumpWidget(createTestApp(viewModel));
+        await tester.pump();
 
-      expect(find.text('CONSOLA DJ STUDIO'), findsOneWidget);
-      expect(find.text('DECK A'), findsWidgets);
-      expect(find.text('DECK B'), findsWidgets);
-      expect(find.byType(VectorJogWheel), findsNWidgets(2));
-      expect(find.byKey(const Key('crossfader_slider')), findsOneWidget);
-      expect(find.byKey(const Key('deck_A_play_btn')), findsOneWidget);
-      expect(find.byKey(const Key('deck_B_play_btn')), findsOneWidget);
-      expect(find.byKey(const Key('toggle_live_recording_btn')), findsOneWidget);
-      expect(find.byKey(const Key('deck_A_filter_slider')), findsOneWidget);
-      expect(find.byKey(const Key('deck_A_delay_toggle_chip')), findsOneWidget);
-      expect(find.byKey(const Key('deck_A_load_stem_btn')), findsOneWidget);
-    });
+        expect(find.text('CONSOLA DJ STUDIO'), findsOneWidget);
+        expect(find.text('DECK A'), findsWidgets);
+        expect(find.text('DECK B'), findsWidgets);
+        expect(find.byType(VectorJogWheel), findsNWidgets(2));
+        expect(find.byKey(const Key('crossfader_slider')), findsOneWidget);
+        expect(find.byKey(const Key('deck_A_play_btn')), findsOneWidget);
+        expect(find.byKey(const Key('deck_B_play_btn')), findsOneWidget);
+        expect(
+          find.byKey(const Key('toggle_live_recording_btn')),
+          findsOneWidget,
+        );
+        expect(find.byKey(const Key('deck_A_filter_slider')), findsOneWidget);
+        expect(
+          find.byKey(const Key('deck_A_delay_toggle_chip')),
+          findsOneWidget,
+        );
+        expect(find.byKey(const Key('deck_A_load_stem_btn')), findsOneWidget);
+      },
+    );
 
-    testWidgets('Tapping Play button on Deck A toggles playback state and changes button label', (tester) async {
-      tester.view.physicalSize = const Size(1200, 1000);
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(() => tester.view.resetPhysicalSize());
+    testWidgets(
+      'Tapping Play button on Deck A toggles playback state and changes button label',
+      (tester) async {
+        tester.view.physicalSize = const Size(1200, 1000);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() => tester.view.resetPhysicalSize());
 
-      await tester.pumpWidget(createTestApp(viewModel));
-      await tester.pump();
+        await tester.pumpWidget(createTestApp(viewModel));
+        await tester.pump();
 
-      expect(viewModel.deckA.isPlaying, isFalse);
-      expect(find.text('PLAY'), findsNWidgets(2)); // Deck A and Deck B
+        expect(viewModel.deckA.isPlaying, isFalse);
+        expect(find.text('PLAY'), findsNWidgets(2)); // Deck A and Deck B
 
-      final playBtnA = find.byKey(const Key('deck_A_play_btn'));
-      await tester.tap(playBtnA);
-      await tester.pump();
+        final playBtnA = find.byKey(const Key('deck_A_play_btn'));
+        await tester.tap(playBtnA);
+        await tester.pump();
 
-      expect(viewModel.deckA.isPlaying, isTrue);
-      expect(find.text('PAUSE'), findsOneWidget);
+        expect(viewModel.deckA.isPlaying, isTrue);
+        expect(find.text('PAUSE'), findsOneWidget);
 
-      await tester.tap(playBtnA);
-      await tester.pump();
-      expect(viewModel.deckA.isPlaying, isFalse);
-    });
+        await tester.tap(playBtnA);
+        await tester.pump();
+        expect(viewModel.deckA.isPlaying, isFalse);
+      },
+    );
 
-    testWidgets('Tapping crossfader buttons updates position accurately', (tester) async {
+    testWidgets('Tapping crossfader buttons updates position accurately', (
+      tester,
+    ) async {
       tester.view.physicalSize = const Size(1200, 1400);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(() => tester.view.resetPhysicalSize());
@@ -102,7 +116,9 @@ void main() {
       expect(viewModel.crossfader.position, closeTo(0.0, 0.001));
     });
 
-    testWidgets('Tapping Sync button matches tempo to opposite deck', (tester) async {
+    testWidgets('Tapping Sync button matches tempo to opposite deck', (
+      tester,
+    ) async {
       tester.view.physicalSize = const Size(1200, 1000);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(() => tester.view.resetPhysicalSize());
@@ -115,7 +131,10 @@ void main() {
       await tester.pump();
 
       expect(viewModel.deckA.isSyncActive, isTrue);
-      expect(viewModel.deckA.effectiveBpm, closeTo(viewModel.deckB.effectiveBpm, 0.001));
+      expect(
+        viewModel.deckA.effectiveBpm,
+        closeTo(viewModel.deckB.effectiveBpm, 0.001),
+      );
     });
 
     testWidgets('Toggles delay and resets filter on Deck A', (tester) async {
@@ -142,27 +161,32 @@ void main() {
       expect(viewModel.fxA.filterPosition, 0.0);
     });
 
-    testWidgets('Tapping load stem triggers algorithmic beat tracking and updates deck', (tester) async {
-      tester.view.physicalSize = const Size(1200, 1000);
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(() => tester.view.resetPhysicalSize());
+    testWidgets(
+      'Tapping load stem triggers algorithmic beat tracking and updates deck',
+      (tester) async {
+        tester.view.physicalSize = const Size(1200, 1000);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() => tester.view.resetPhysicalSize());
 
-      await tester.pumpWidget(createTestApp(viewModel));
-      await tester.pump();
+        await tester.pumpWidget(createTestApp(viewModel));
+        await tester.pump();
 
-      final loadStemBtn = find.byKey(const Key('deck_A_load_stem_btn'));
-      await tester.tap(loadStemBtn);
-      await tester.pumpAndSettle();
+        final loadStemBtn = find.byKey(const Key('deck_A_load_stem_btn'));
+        await tester.tap(loadStemBtn);
+        await tester.pumpAndSettle();
 
-      // Tap CARGAR EN A on first studio track
-      await tester.tap(find.text('CARGAR EN A').first);
-      await tester.pumpAndSettle();
+        // Tap CARGAR EN A on first studio track
+        await tester.tap(find.text('CARGAR EN A').first);
+        await tester.pumpAndSettle();
 
-      expect(viewModel.deckA.trackTitle, 'Midnight Cyber Synthwave');
-      expect(viewModel.deckA.artist, 'Tunner Studio Sessions');
-    });
+        expect(viewModel.deckA.trackTitle, 'Midnight Cyber Synthwave');
+        expect(viewModel.deckA.artist, 'Tunner Studio Sessions');
+      },
+    );
 
-    testWidgets('Tapping REC button starts and stops live recording session', (tester) async {
+    testWidgets('Tapping REC button starts and stops live recording session', (
+      tester,
+    ) async {
       tester.view.physicalSize = const Size(1200, 1000);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(() => tester.view.resetPhysicalSize());
@@ -184,25 +208,28 @@ void main() {
       expect(viewModel.recorder.isRecording, isFalse);
     });
 
-    testWidgets('Tapping open_keymap_editor_btn opens DjKeymapEditorModal with category filters', (tester) async {
-      tester.view.physicalSize = const Size(1200, 1000);
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(() => tester.view.resetPhysicalSize());
+    testWidgets(
+      'Tapping open_keymap_editor_btn opens DjKeymapEditorModal with category filters',
+      (tester) async {
+        tester.view.physicalSize = const Size(1200, 1000);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() => tester.view.resetPhysicalSize());
 
-      await tester.pumpWidget(createTestApp(viewModel));
-      await tester.pump();
+        await tester.pumpWidget(createTestApp(viewModel));
+        await tester.pump();
 
-      final keymapBtn = find.byKey(const Key('open_keymap_editor_btn'));
-      await tester.tap(keymapBtn);
-      await tester.pumpAndSettle();
+        final keymapBtn = find.byKey(const Key('open_keymap_editor_btn'));
+        await tester.tap(keymapBtn);
+        await tester.pumpAndSettle();
 
-      expect(find.text('Mapeo Universal de Teclado QWERTY'), findsOneWidget);
-      expect(find.text('Deck A: Play / Pausa'), findsOneWidget);
-      expect(find.byKey(const Key('reset_keymap_btn')), findsOneWidget);
+        expect(find.text('Mapeo Universal de Teclado QWERTY'), findsOneWidget);
+        expect(find.text('Deck A: Play / Pausa'), findsOneWidget);
+        expect(find.byKey(const Key('reset_keymap_btn')), findsOneWidget);
 
-      // Tap reset
-      await tester.tap(find.byKey(const Key('reset_keymap_btn')));
-      await tester.pump();
-    });
+        // Tap reset
+        await tester.tap(find.byKey(const Key('reset_keymap_btn')));
+        await tester.pump();
+      },
+    );
   });
 }

@@ -83,7 +83,8 @@ class PedagogicalCertificatePdfGenerator {
     }
 
     // 3. Trailer y marcador final EOF
-    final trailer = 'trailer\n<< /Size $totalObjects /Root 1 0 R >>\n'
+    final trailer =
+        'trailer\n<< /Size $totalObjects /Root 1 0 R >>\n'
         'startxref\n$xrefOffset\n%%EOF\n';
     buffer.add(utf8.encode(trailer));
 
@@ -114,9 +115,13 @@ class PedagogicalCertificatePdfGenerator {
     // Texto de Cabecera (Blanco)
     sb.writeln('BT');
     sb.writeln('/F2 18 Tf 1 1 1 rg');
-    sb.writeln('135 770 Td (${escape("CONSERVATORIO DE AUDIO Y MUSICA TUNNER")}) Tj');
+    sb.writeln(
+      '135 770 Td (${escape("CONSERVATORIO DE AUDIO Y MUSICA TUNNER")}) Tj',
+    );
     sb.writeln('/F1 11 Tf 0.85 0.88 0.92 rg');
-    sb.writeln('-40 -20 Td (${escape("CERTIFICADO OFICIAL DE EVALUACION Y ESTABILIDAD VOCAL")}) Tj');
+    sb.writeln(
+      '-40 -20 Td (${escape("CERTIFICADO OFICIAL DE EVALUACION Y ESTABILIDAD VOCAL")}) Tj',
+    );
     sb.writeln('ET');
 
     // 3. Bloque de Datos del Candidato
@@ -139,7 +144,9 @@ class PedagogicalCertificatePdfGenerator {
     sb.writeln('/F2 10 Tf 0.12 0.16 0.22 rg');
     sb.writeln('-110 -22 Td (${escape("FECHA DE EMISION:")}) Tj');
     sb.writeln('/F1 10 Tf');
-    sb.writeln('110 0 Td (${escape(eval.timestamp.toIso8601String().substring(0, 16).replaceAll("T", " "))}) Tj');
+    sb.writeln(
+      '110 0 Td (${escape(eval.timestamp.toIso8601String().substring(0, 16).replaceAll("T", " "))}) Tj',
+    );
     sb.writeln('ET');
 
     // 4. Tabla de Métricas de Desempeño Acústico
@@ -154,13 +161,41 @@ class PedagogicalCertificatePdfGenerator {
     sb.writeln('ET');
 
     final rows = [
-      ['Frecuencia Target', '${eval.targetFrequencyHz.toStringAsFixed(1)} Hz', 'Referencia Nominal'],
-      ['Frecuencia Media Medida', '${eval.measuredMeanFrequencyHz.toStringAsFixed(1)} Hz', 'Registro Vocal'],
-      ['Desviacion de Afinacion', '${eval.centsDeviation.toStringAsFixed(1)} cents', '<= 10.0 cents'],
-      ['Jitter Relativo (Frecuencia)', '${eval.jitterPercent.toStringAsFixed(2)} %', '<= 1.00 % (Voz Sana)'],
-      ['Shimmer de Amplitud (Volumen)', '${eval.shimmerPercent.toStringAsFixed(2)} %', '<= 3.50 % (Emision Pura)'],
-      ['Tasa de Vibrato', '${eval.vibratoRateHz.toStringAsFixed(2)} Hz', '4.5 - 7.0 Hz'],
-      ['Profundidad de Vibrato', '${eval.vibratoDepthCents.toStringAsFixed(1)} cents', '25.0 - 75.0 cents'],
+      [
+        'Frecuencia Target',
+        '${eval.targetFrequencyHz.toStringAsFixed(1)} Hz',
+        'Referencia Nominal',
+      ],
+      [
+        'Frecuencia Media Medida',
+        '${eval.measuredMeanFrequencyHz.toStringAsFixed(1)} Hz',
+        'Registro Vocal',
+      ],
+      [
+        'Desviacion de Afinacion',
+        '${eval.centsDeviation.toStringAsFixed(1)} cents',
+        '<= 10.0 cents',
+      ],
+      [
+        'Jitter Relativo (Frecuencia)',
+        '${eval.jitterPercent.toStringAsFixed(2)} %',
+        '<= 1.00 % (Voz Sana)',
+      ],
+      [
+        'Shimmer de Amplitud (Volumen)',
+        '${eval.shimmerPercent.toStringAsFixed(2)} %',
+        '<= 3.50 % (Emision Pura)',
+      ],
+      [
+        'Tasa de Vibrato',
+        '${eval.vibratoRateHz.toStringAsFixed(2)} Hz',
+        '4.5 - 7.0 Hz',
+      ],
+      [
+        'Profundidad de Vibrato',
+        '${eval.vibratoDepthCents.toStringAsFixed(1)} cents',
+        '25.0 - 75.0 cents',
+      ],
     ];
 
     double currentY = 556.0;
@@ -193,9 +228,13 @@ class PedagogicalCertificatePdfGenerator {
 
     sb.writeln('BT');
     sb.writeln('/F2 13 Tf 0.10 0.25 0.55 rg');
-    sb.writeln('65 ${currentY + 40} Td (${escape("CALIFICACION GLOBAL:")} ${eval.overallScore.toStringAsFixed(1)} / 100) Tj');
+    sb.writeln(
+      '65 ${currentY + 40} Td (${escape("CALIFICACION GLOBAL:")} ${eval.overallScore.toStringAsFixed(1)} / 100) Tj',
+    );
     sb.writeln('/F2 11 Tf 0.15 0.20 0.28 rg');
-    sb.writeln('0 -22 Td (${escape("DICTAMEN:")} ${escape(eval.classificationLabel)}) Tj');
+    sb.writeln(
+      '0 -22 Td (${escape("DICTAMEN:")} ${escape(eval.classificationLabel)}) Tj',
+    );
     sb.writeln('ET');
 
     // 6. Sello Criptográfico Digital SHA-256 (Inmutable)
@@ -207,11 +246,15 @@ class PedagogicalCertificatePdfGenerator {
 
     sb.writeln('BT');
     sb.writeln('/F2 9 Tf 0.20 0.25 0.35 rg');
-    sb.writeln('65 ${currentY + 50} Td (${escape("SELLO DIGITAL CRIPTOGRAFICO SHA-256 (INMUTABLE):")}) Tj');
+    sb.writeln(
+      '65 ${currentY + 50} Td (${escape("SELLO DIGITAL CRIPTOGRAFICO SHA-256 (INMUTABLE):")}) Tj',
+    );
     sb.writeln('/F1 8 Tf 0.30 0.35 0.40 rg');
     sb.writeln('0 -18 Td (${escape(eval.payloadHashSha256)}) Tj');
     sb.writeln('/F1 7.5 Tf 0.45 0.50 0.55 rg');
-    sb.writeln('0 -16 Td (${escape("Verificado y emitido por Tunner Acoustic Lab & Audio Engine (Monolito Local)")}) Tj');
+    sb.writeln(
+      '0 -16 Td (${escape("Verificado y emitido por Tunner Acoustic Lab & Audio Engine (Monolito Local)")}) Tj',
+    );
     sb.writeln('ET');
 
     return sb.toString();

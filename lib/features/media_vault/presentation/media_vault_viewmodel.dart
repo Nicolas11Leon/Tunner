@@ -49,10 +49,10 @@ class MediaVaultViewModel extends ChangeNotifier {
   int _clipSequence = 0;
   final Map<
     String,
-    ({Uint8List wavBytes, Float64List? samples, int sampleRate})
+    ({Uint8List wavBytes, Float32List? samples, int sampleRate})
   >
   _mixdownCacheBySignature =
-      <String, ({Uint8List wavBytes, Float64List? samples, int sampleRate})>{};
+      <String, ({Uint8List wavBytes, Float32List? samples, int sampleRate})>{};
   Future<void>? _inFlightMixdownFuture;
   String? _inFlightMixdownSignature;
 
@@ -389,7 +389,7 @@ class MediaVaultViewModel extends ChangeNotifier {
     );
   }
 
-  static Future<({Float64List samples, int sampleRate, Uint8List slicedWav})?>
+  static Future<({Float32List samples, int sampleRate, Uint8List slicedWav})?>
   _decodeAndSliceWavInIsolate(Uint8List wavBytes, int fromMs) {
     return Isolate.run(() {
       const codec = CanonicalWavCodec();
@@ -404,13 +404,14 @@ class MediaVaultViewModel extends ChangeNotifier {
           decoded.samples.length - 1,
         ),
       );
-      final sliced = Float64List.sublistView(decoded.samples, startSample);
+      final f32Samples = Float32List.fromList(decoded.samples);
+      final sliced = Float32List.sublistView(f32Samples, startSample);
       final slicedWav = codec.encodeMono16Bit(
         sliced,
         sampleRate: decoded.sampleRate,
       );
       return (
-        samples: decoded.samples,
+        samples: f32Samples,
         sampleRate: decoded.sampleRate,
         slicedWav: slicedWav,
       );
@@ -418,7 +419,7 @@ class MediaVaultViewModel extends ChangeNotifier {
   }
 
   static Future<Uint8List> _sliceWavInIsolate(
-    Float64List samples,
+    Float32List samples,
     int sampleRate,
     int fromMs,
   ) {
@@ -427,7 +428,7 @@ class MediaVaultViewModel extends ChangeNotifier {
         samples.length - 1,
         ((fromMs / 1000.0) * sampleRate).round().clamp(0, samples.length - 1),
       );
-      final sliced = Float64List.sublistView(samples, startSample);
+      final sliced = Float32List.sublistView(samples, startSample);
       return const CanonicalWavCodec().encodeMono16Bit(
         sliced,
         sampleRate: sampleRate,
@@ -564,12 +565,32 @@ class MediaVaultViewModel extends ChangeNotifier {
               final wav = codec.tryDecode(entity.rawBytes!);
               if (wav != null) {
                 entity = entity.copyWith(
-                  pcmSamples: wav.samples,
+                  pcmSamples: Float32List.fromList(wav.samples),
                   waveformPeaks: entity.waveformPeaks.isEmpty
                       ? codec.extractPeaks(wav.samples)
                       : entity.waveformPeaks,
                 );
               }
+      final decoded = jsonDecode(utf8.decode(bytes));
+      if (decoded is! Map<String, dynamic>) return;
+      final list = decoded['assets'];
+      if (list is! List) return;
+      const codec = CanonicalWavCodec();
+      final restored = <MediaAssetEntity>[];
+      for (final item in list) {
+        if (item is Map<String, dynamic>) {
+          var entity = MediaAssetEntity.fromMetadataJson(item);
+          if (entity.pcmSamples == null &&
+              entity.rawBytes != null &&
+              entity.extensionName.toLowerCase() == 'wav') {
+            final wav = codec.tryDecode(entity.rawBytes!);
+            if (wav != null) {
+              entity = entity.copyWith(
+                pcmSamples: Float32List.fromList(wav.samples),
+                waveformPeaks: entity.waveformPeaks.isEmpty
+                    ? codec.extractPeaks(wav.samples)
+                    : entity.waveformPeaks,
+              );
             }
             results.add(entity.toMetadataJson(includeRawBytes: true));
           }

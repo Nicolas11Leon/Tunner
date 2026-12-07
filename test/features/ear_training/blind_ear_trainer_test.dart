@@ -34,27 +34,47 @@ void main() {
       final fifth = MusicalInterval.perfectFifth;
 
       // Quinta ascendente temperada desde A4 (440 * 2^(7/12) ≈ 659.255 Hz)
-      final targetET = fifth.calculateTargetFrequency(baseA4, ascending: true, useJustIntonation: false);
+      final targetET = fifth.calculateTargetFrequency(
+        baseA4,
+        ascending: true,
+        useJustIntonation: false,
+      );
       expect(targetET, closeTo(659.255, 0.01));
 
       // Quinta ascendente justa desde A4 (440 * 1.5 = 660.0 Hz)
-      final targetJust = fifth.calculateTargetFrequency(baseA4, ascending: true, useJustIntonation: true);
+      final targetJust = fifth.calculateTargetFrequency(
+        baseA4,
+        ascending: true,
+        useJustIntonation: true,
+      );
       expect(targetJust, closeTo(660.0, 0.01));
 
       // Quinta descendente temperada desde A4 (440 / 2^(7/12) ≈ 293.665 Hz -> D4)
-      final targetDesc = fifth.calculateTargetFrequency(baseA4, ascending: false);
+      final targetDesc = fifth.calculateTargetFrequency(
+        baseA4,
+        ascending: false,
+      );
       expect(targetDesc, closeTo(293.665, 0.01));
     });
 
     test('Calculates cents deviation accurately', () {
       // Misma frecuencia = 0 cents
-      expect(MusicalInterval.calculateCentsDeviation(440.0, 440.0), equals(0.0));
+      expect(
+        MusicalInterval.calculateCentsDeviation(440.0, 440.0),
+        equals(0.0),
+      );
 
       // 1 octava arriba (880 vs 440) = 1200 cents
-      expect(MusicalInterval.calculateCentsDeviation(880.0, 440.0), closeTo(1200.0, 1e-4));
+      expect(
+        MusicalInterval.calculateCentsDeviation(880.0, 440.0),
+        closeTo(1200.0, 1e-4),
+      );
 
       // Pequeña desafinación de 442.5 Hz vs 440.0 Hz ≈ +9.81 cents
-      expect(MusicalInterval.calculateCentsDeviation(442.5, 440.0), closeTo(9.81, 0.1));
+      expect(
+        MusicalInterval.calculateCentsDeviation(442.5, 440.0),
+        closeTo(9.81, 0.1),
+      );
     });
   });
 
@@ -73,43 +93,48 @@ void main() {
       expect(q.baseFrequencyHz, inInclusiveRange(220.0, 440.0));
     });
 
-    test('Evaluates correct and incorrect interval choices, updating streak and score', () {
-      final q1 = engine.generateNextQuestion();
-      final correctResult = engine.submitIntervalChoice(
-        q1.targetInterval,
-        responseTimeMs: 1200,
-        centsDeviation: 2.1,
-      );
+    test(
+      'Evaluates correct and incorrect interval choices, updating streak and score',
+      () {
+        final q1 = engine.generateNextQuestion();
+        final correctResult = engine.submitIntervalChoice(
+          q1.targetInterval,
+          responseTimeMs: 1200,
+          centsDeviation: 2.1,
+        );
 
-      expect(correctResult.isCorrect, isTrue);
-      expect(correctResult.grade, equals(PerformanceGrade.sGrade));
-      expect(engine.currentStreak, equals(1));
-      expect(engine.correctAnswersCount, equals(1));
-      expect(engine.totalScore, greaterThan(0));
+        expect(correctResult.isCorrect, isTrue);
+        expect(correctResult.grade, equals(PerformanceGrade.sGrade));
+        expect(engine.currentStreak, equals(1));
+        expect(engine.correctAnswersCount, equals(1));
+        expect(engine.totalScore, greaterThan(0));
 
-      // Segunda pregunta correcta incrementa racha
-      final q2 = engine.generateNextQuestion();
-      final secondCorrect = engine.submitIntervalChoice(
-        q2.targetInterval,
-        responseTimeMs: 2000,
-        centsDeviation: 4.0,
-      );
-      expect(secondCorrect.isCorrect, isTrue);
-      expect(engine.currentStreak, equals(2));
-      expect(engine.bestStreak, equals(2));
+        // Segunda pregunta correcta incrementa racha
+        final q2 = engine.generateNextQuestion();
+        final secondCorrect = engine.submitIntervalChoice(
+          q2.targetInterval,
+          responseTimeMs: 2000,
+          centsDeviation: 4.0,
+        );
+        expect(secondCorrect.isCorrect, isTrue);
+        expect(engine.currentStreak, equals(2));
+        expect(engine.bestStreak, equals(2));
 
-      // Respuesta incorrecta rompe la racha
-      final q3 = engine.generateNextQuestion();
-      final wrongInterval = MusicalInterval.values.firstWhere((i) => i != q3.targetInterval);
-      final wrongResult = engine.submitIntervalChoice(wrongInterval);
+        // Respuesta incorrecta rompe la racha
+        final q3 = engine.generateNextQuestion();
+        final wrongInterval = MusicalInterval.values.firstWhere(
+          (i) => i != q3.targetInterval,
+        );
+        final wrongResult = engine.submitIntervalChoice(wrongInterval);
 
-      expect(wrongResult.isCorrect, isFalse);
-      expect(wrongResult.grade, equals(PerformanceGrade.fGrade));
-      expect(engine.currentStreak, equals(0));
-      expect(engine.bestStreak, equals(2));
-      expect(engine.totalQuestionsAnswered, equals(3));
-      expect(engine.accuracyPercentage, closeTo(66.66, 0.1));
-    });
+        expect(wrongResult.isCorrect, isFalse);
+        expect(wrongResult.grade, equals(PerformanceGrade.fGrade));
+        expect(engine.currentStreak, equals(0));
+        expect(engine.bestStreak, equals(2));
+        expect(engine.totalQuestionsAnswered, equals(3));
+        expect(engine.accuracyPercentage, closeTo(66.66, 0.1));
+      },
+    );
 
     test('Evaluates sung frequency accurately', () {
       final q = engine.generateNextQuestion();

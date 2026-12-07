@@ -45,7 +45,8 @@ class StudioFileEntity extends StudioFileSystemNode {
   /// Retorna el tamaño legible en KB o MB.
   String get formattedSize {
     if (sizeBytes < 1024) return '$sizeBytes B';
-    if (sizeBytes < 1024 * 1024) return '${(sizeBytes / 1024).toStringAsFixed(1)} KB';
+    if (sizeBytes < 1024 * 1024)
+      return '${(sizeBytes / 1024).toStringAsFixed(1)} KB';
     return '${(sizeBytes / (1024 * 1024)).toStringAsFixed(1)} MB';
   }
 
@@ -135,9 +136,13 @@ class StudioFolderEntity extends StudioFileSystemNode {
   }
 
   /// Inserta un nuevo nodo dentro de la carpeta con targetFolderId de forma inmutable.
-  StudioFolderEntity insertChild(String targetFolderId, StudioFileSystemNode newNode) {
+  StudioFolderEntity insertChild(
+    String targetFolderId,
+    StudioFileSystemNode newNode,
+  ) {
     if (id == targetFolderId) {
-      final updatedList = List<StudioFileSystemNode>.from(children)..add(newNode);
+      final updatedList = List<StudioFileSystemNode>.from(children)
+        ..add(newNode);
       return copyWith(children: updatedList);
     }
 
@@ -207,7 +212,8 @@ class StudioFolderEntity extends StudioFileSystemNode {
     final nodeToMove = findNode(targetNodeId);
     if (nodeToMove == null) return this;
     if (targetNodeId == targetFolderId) return this;
-    if (nodeToMove is StudioFolderEntity && nodeToMove.findNode(targetFolderId) != null) {
+    if (nodeToMove is StudioFolderEntity &&
+        nodeToMove.findNode(targetFolderId) != null) {
       return this;
     }
 
@@ -244,10 +250,7 @@ class StudioFolderEntity extends StudioFileSystemNode {
       }
       return c;
     }).toList();
-    return copyWith(
-      relativePath: newFolderRelPath,
-      children: updatedChildren,
-    );
+    return copyWith(relativePath: newFolderRelPath, children: updatedChildren);
   }
 
   /// Colapsa o expande todas las carpetas del árbol.

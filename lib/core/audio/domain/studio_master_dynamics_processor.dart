@@ -33,7 +33,10 @@ class StudioMasterDynamicsProcessor {
 
   void _calculateCoefficients() {
     final attackSamples = (attackMs * 0.001 * sampleRate).clamp(1.0, 100000.0);
-    final releaseSamples = (releaseMs * 0.001 * sampleRate).clamp(1.0, 100000.0);
+    final releaseSamples = (releaseMs * 0.001 * sampleRate).clamp(
+      1.0,
+      100000.0,
+    );
 
     _alphaAttack = math.exp(-1.0 / attackSamples);
     _alphaRelease = math.exp(-1.0 / releaseSamples);
@@ -63,13 +66,16 @@ class StudioMasterDynamicsProcessor {
       // Diferencia excedente comprimida por el factor de ratio
       final overShootDb = envDb - thresholdDb;
       final compressedOverShootDb = overShootDb / ratio;
-      _currentGainReductionDb = compressedOverShootDb - overShootDb; // Valor <= 0 dB
+      _currentGainReductionDb =
+          compressedOverShootDb - overShootDb; // Valor <= 0 dB
     } else {
       _currentGainReductionDb = 0.0;
     }
 
     // 5. Aplicación de ganancia dinámica y compensación (Make-up Gain)
-    final compLinearGain = StudioMasterAudioMixer.linearGainFromDb(_currentGainReductionDb) * _makeupLinear;
+    final compLinearGain =
+        StudioMasterAudioMixer.linearGainFromDb(_currentGainReductionDb) *
+        _makeupLinear;
 
     return (xL * compLinearGain, xR * compLinearGain);
   }

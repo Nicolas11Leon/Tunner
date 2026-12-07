@@ -13,7 +13,9 @@ void main() {
       viewModel = TunerViewModel();
     });
 
-    testWidgets('renders score interactive canvas and polyphonic synth chip', (tester) async {
+    testWidgets('renders score interactive canvas and polyphonic synth chip', (
+      tester,
+    ) async {
       await tester.pumpWidget(
         MaterialApp(
           home: Scaffold(
@@ -29,7 +31,10 @@ void main() {
       await tester.pump();
 
       // Check canvas gesture detector
-      expect(find.byKey(const Key('score_interactive_canvas_gesture')), findsOneWidget);
+      expect(
+        find.byKey(const Key('score_interactive_canvas_gesture')),
+        findsOneWidget,
+      );
 
       // Check polyphonic synth action chip
       expect(find.byKey(const Key('poly_synth_settings_btn')), findsOneWidget);

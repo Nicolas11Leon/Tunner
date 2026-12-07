@@ -20,46 +20,49 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   group('DjConsoleBlueprintEntity & FileCodec Tests', () {
-    test('Encodes and decodes blueprint preserving format and all attributes', () {
-      const zone = DjSkinZoneEntity(
-        id: 'bp_jog_a',
-        label: 'JOG A',
-        controlType: DjControlType.jogWheel,
-        action: DjAction.deckANudgeForward,
-        normalizedX: 0.1,
-        normalizedY: 0.2,
-        normalizedWidth: 0.3,
-        normalizedHeight: 0.4,
-      );
+    test(
+      'Encodes and decodes blueprint preserving format and all attributes',
+      () {
+        const zone = DjSkinZoneEntity(
+          id: 'bp_jog_a',
+          label: 'JOG A',
+          controlType: DjControlType.jogWheel,
+          action: DjAction.deckANudgeForward,
+          normalizedX: 0.1,
+          normalizedY: 0.2,
+          normalizedWidth: 0.3,
+          normalizedHeight: 0.4,
+        );
 
-      final blueprint = DjConsoleBlueprintEntity(
-        id: 'test_console_blueprint',
-        name: 'Super Controller 2000',
-        manufacturer: 'Acme Audio',
-        zones: const [zone],
-        keyBindings: const {'Key W': DjAction.deckAPlayPause},
-      );
+        final blueprint = DjConsoleBlueprintEntity(
+          id: 'test_console_blueprint',
+          name: 'Super Controller 2000',
+          manufacturer: 'Acme Audio',
+          zones: const [zone],
+          keyBindings: const {'Key W': DjAction.deckAPlayPause},
+        );
 
-      const codec = DjConsoleFileCodec();
-      final jsonStr = codec.encodeToJsonString(blueprint);
-      expect(jsonStr, contains('tunner.djconsole'));
-      expect(jsonStr, contains('Super Controller 2000'));
+        const codec = DjConsoleFileCodec();
+        final jsonStr = codec.encodeToJsonString(blueprint);
+        expect(jsonStr, contains('tunner.djconsole'));
+        expect(jsonStr, contains('Super Controller 2000'));
 
-      final decoded = codec.decodeFromJsonString(jsonStr);
-      expect(decoded.id, 'test_console_blueprint');
-      expect(decoded.name, 'Super Controller 2000');
-      expect(decoded.zones.length, 1);
-      expect(decoded.zones.first.label, 'JOG A');
-      expect(decoded.keyBindings['Key W'], DjAction.deckAPlayPause);
+        final decoded = codec.decodeFromJsonString(jsonStr);
+        expect(decoded.id, 'test_console_blueprint');
+        expect(decoded.name, 'Super Controller 2000');
+        expect(decoded.zones.length, 1);
+        expect(decoded.zones.first.label, 'JOG A');
+        expect(decoded.keyBindings['Key W'], DjAction.deckAPlayPause);
 
-      // Verify conversion to hardware skin and keymap profile
-      final skin = decoded.toHardwareSkin();
-      expect(skin.name, 'Super Controller 2000');
-      expect(skin.zones.length, 1);
+        // Verify conversion to hardware skin and keymap profile
+        final skin = decoded.toHardwareSkin();
+        expect(skin.name, 'Super Controller 2000');
+        expect(skin.zones.length, 1);
 
-      final keymap = decoded.toKeymapProfile();
-      expect(keymap.keyBindings['Key W'], DjAction.deckAPlayPause);
-    });
+        final keymap = decoded.toKeymapProfile();
+        expect(keymap.keyBindings['Key W'], DjAction.deckAPlayPause);
+      },
+    );
 
     test('Encodes to bytes and decodes back accurately', () {
       final blueprint = DjConsoleBlueprintEntity(
@@ -79,26 +82,29 @@ void main() {
   });
 
   group('DjConsoleBlueprintStorageService Tests', () {
-    test('Saves blueprint, registers dynamically in DjHardwareCatalog, and deletes', () async {
-      final storage = DjConsoleBlueprintStorageService();
-      final blueprint = DjConsoleBlueprintEntity(
-        id: 'custom_storage_test',
-        name: 'Hercules Inpulse Emulated',
-        manufacturer: 'Hercules',
-        zones: const [],
-      );
+    test(
+      'Saves blueprint, registers dynamically in DjHardwareCatalog, and deletes',
+      () async {
+        final storage = DjConsoleBlueprintStorageService();
+        final blueprint = DjConsoleBlueprintEntity(
+          id: 'custom_storage_test',
+          name: 'Hercules Inpulse Emulated',
+          manufacturer: 'Hercules',
+          zones: const [],
+        );
 
-      await storage.saveBlueprint(blueprint);
-      expect(storage.currentBlueprints.length, 1);
+        await storage.saveBlueprint(blueprint);
+        expect(storage.currentBlueprints.length, 1);
 
-      // Verify registered in DjHardwareCatalog
-      final found = DjHardwareCatalog.findById('custom_storage_test');
-      expect(found.name, 'Hercules Inpulse Emulated');
+        // Verify registered in DjHardwareCatalog
+        final found = DjHardwareCatalog.findById('custom_storage_test');
+        expect(found.name, 'Hercules Inpulse Emulated');
 
-      // Verify deletion
-      await storage.deleteBlueprint('custom_storage_test');
-      expect(storage.currentBlueprints.isEmpty, isTrue);
-    });
+        // Verify deletion
+        await storage.deleteBlueprint('custom_storage_test');
+        expect(storage.currentBlueprints.isEmpty, isTrue);
+      },
+    );
   });
 
   group('StudioDockLayoutEntity Tests', () {
@@ -126,7 +132,9 @@ void main() {
   });
 
   group('StudioWorkspaceDockingContainer UI Tests', () {
-    testWidgets('Renders multi-panel split view and allows moving panel', (tester) async {
+    testWidgets('Renders multi-panel split view and allows moving panel', (
+      tester,
+    ) async {
       tester.view.physicalSize = const Size(1400, 900);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(() => tester.view.resetPhysicalSize());
@@ -199,37 +207,42 @@ void main() {
   });
 
   group('DjConsoleViewModel Tactile LED Synchronization Tests', () {
-    test('activeLitActions synchronizes Play, Cue momentary pulse, Sync, and Hot Cues', () async {
-      final vm = DjConsoleViewModel();
+    test(
+      'activeLitActions synchronizes Play, Cue momentary pulse, Sync, and Hot Cues',
+      () async {
+        final vm = DjConsoleViewModel();
 
-      // Initially no playback
-      expect(vm.activeLitActions.contains(DjAction.deckAPlayPause), isFalse);
+        // Initially no playback
+        expect(vm.activeLitActions.contains(DjAction.deckAPlayPause), isFalse);
 
-      // Play Deck A -> LED lights up
-      vm.togglePlay('A');
-      expect(vm.deckA.isPlaying, isTrue);
-      expect(vm.activeLitActions.contains(DjAction.deckAPlayPause), isTrue);
+        // Play Deck A -> LED lights up
+        vm.togglePlay('A');
+        expect(vm.deckA.isPlaying, isTrue);
+        expect(vm.activeLitActions.contains(DjAction.deckAPlayPause), isTrue);
 
-      // Trigger Cue -> momentary pulse lights up Cue action
-      vm.triggerCue('A');
-      expect(vm.momentaryLitAction, DjAction.deckACue);
-      expect(vm.activeLitActions.contains(DjAction.deckACue), isTrue);
+        // Trigger Cue -> momentary pulse lights up Cue action
+        vm.triggerCue('A');
+        expect(vm.momentaryLitAction, DjAction.deckACue);
+        expect(vm.activeLitActions.contains(DjAction.deckACue), isTrue);
 
-      // Sync Deck A -> lights up Sync
-      vm.syncBpm('A');
-      expect(vm.deckA.isSyncActive, isTrue);
-      expect(vm.activeLitActions.contains(DjAction.deckASync), isTrue);
+        // Sync Deck A -> lights up Sync
+        vm.syncBpm('A');
+        expect(vm.deckA.isSyncActive, isTrue);
+        expect(vm.activeLitActions.contains(DjAction.deckASync), isTrue);
 
-      // Trigger Hot Cue 1 -> lights up hot cue action
-      vm.triggerHotCue('A', 0);
-      expect(vm.activeLitActions.contains(DjAction.deckAHotCue1), isTrue);
+        // Trigger Hot Cue 1 -> lights up hot cue action
+        vm.triggerHotCue('A', 0);
+        expect(vm.activeLitActions.contains(DjAction.deckAHotCue1), isTrue);
 
-      vm.dispose();
-    });
+        vm.dispose();
+      },
+    );
   });
 
   group('DjConsoleModelBuilderModal UI Tests', () {
-    testWidgets('Renders console builder, adds controls, and saves console', (tester) async {
+    testWidgets('Renders console builder, adds controls, and saves console', (
+      tester,
+    ) async {
       tester.view.physicalSize = const Size(1200, 900);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(() => tester.view.resetPhysicalSize());
@@ -250,7 +263,10 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('Constructor y Emulador Universal de Consolas DJ'), findsOneWidget);
+      expect(
+        find.text('Constructor y Emulador Universal de Consolas DJ'),
+        findsOneWidget,
+      );
       expect(find.text('Mi Consola Emulada'), findsOneWidget);
 
       // Add a Pitch Fader control
@@ -281,7 +297,9 @@ void main() {
   });
 
   group('DjStudioWorkstationView Docking Mode Tests', () {
-    testWidgets('Switches to Docking DAW mode and opens console builder', (tester) async {
+    testWidgets('Switches to Docking DAW mode and opens console builder', (
+      tester,
+    ) async {
       tester.view.physicalSize = const Size(1600, 1000);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(() => tester.view.resetPhysicalSize());
@@ -315,7 +333,10 @@ void main() {
       await tester.tap(builderBtn);
       await tester.pumpAndSettle();
 
-      expect(find.text('Constructor y Emulador Universal de Consolas DJ'), findsOneWidget);
+      expect(
+        find.text('Constructor y Emulador Universal de Consolas DJ'),
+        findsOneWidget,
+      );
 
       vm.dispose();
     });

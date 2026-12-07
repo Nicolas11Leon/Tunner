@@ -24,69 +24,72 @@ void main() {
   });
 
   group('StudioMasterCaptureService Tests (Épica 2 - UC-104)', () {
-    test('creates a standard 44-byte WAV RIFF file with correct PCM samples', () async {
-      final service = StudioMasterCaptureService();
-      final destination = '${tempDir.path}/test_master_mix.wav';
+    test(
+      'creates a standard 44-byte WAV RIFF file with correct PCM samples',
+      () async {
+        final service = StudioMasterCaptureService();
+        final destination = '${tempDir.path}/test_master_mix.wav';
 
-      await service.startCapture(
-        destinationPath: destination,
-        sampleRate: 44100,
-        channels: 2,
-      );
+        await service.startCapture(
+          destinationPath: destination,
+          sampleRate: 44100,
+          channels: 2,
+        );
 
-      expect(service.isCapturing, isTrue);
+        expect(service.isCapturing, isTrue);
 
-      // Escribir 100 muestras estéreo (0.5 a la izquierda, -0.5 a la derecha)
-      final left = List.filled(100, 0.5);
-      final right = List.filled(100, -0.5);
-      service.appendStereoSamples(left, right);
+        // Escribir 100 muestras estéreo (0.5 a la izquierda, -0.5 a la derecha)
+        final left = List.filled(100, 0.5);
+        final right = List.filled(100, -0.5);
+        service.appendStereoSamples(left, right);
 
-      final returnedPath = await service.stopCapture();
-      expect(returnedPath, destination);
-      expect(service.isCapturing, isFalse);
+        final returnedPath = await service.stopCapture();
+        expect(returnedPath, destination);
+        expect(service.isCapturing, isFalse);
 
-      final file = File(destination);
-      expect(await file.exists(), isTrue);
+        final file = File(destination);
+        expect(await file.exists(), isTrue);
 
-      final bytes = await file.readAsBytes();
-      // 44 bytes de cabecera + 100 muestras * 4 bytes (2 canales * 2 bytes/muestra) = 444 bytes
-      expect(bytes.length, 444);
+        final bytes = await file.readAsBytes();
+        // 44 bytes de cabecera + 100 muestras * 4 bytes (2 canales * 2 bytes/muestra) = 444 bytes
+        expect(bytes.length, 444);
 
-      final byteData = ByteData.sublistView(bytes);
+        final byteData = ByteData.sublistView(bytes);
 
-      // Verificar cabecera RIFF
-      expect(String.fromCharCode(byteData.getUint8(0)), 'R');
-      expect(String.fromCharCode(byteData.getUint8(1)), 'I');
-      expect(String.fromCharCode(byteData.getUint8(2)), 'F');
-      expect(String.fromCharCode(byteData.getUint8(3)), 'F');
+        // Verificar cabecera RIFF
+        expect(String.fromCharCode(byteData.getUint8(0)), 'R');
+        expect(String.fromCharCode(byteData.getUint8(1)), 'I');
+        expect(String.fromCharCode(byteData.getUint8(2)), 'F');
+        expect(String.fromCharCode(byteData.getUint8(3)), 'F');
 
-      // ChunkSize = 36 + 400 = 436
-      expect(byteData.getUint32(4, Endian.little), 436);
+        // ChunkSize = 36 + 400 = 436
+        expect(byteData.getUint32(4, Endian.little), 436);
 
-      // "WAVE"
-      expect(String.fromCharCode(byteData.getUint8(8)), 'W');
-      expect(String.fromCharCode(byteData.getUint8(9)), 'A');
-      expect(String.fromCharCode(byteData.getUint8(10)), 'V');
-      expect(String.fromCharCode(byteData.getUint8(11)), 'E');
+        // "WAVE"
+        expect(String.fromCharCode(byteData.getUint8(8)), 'W');
+        expect(String.fromCharCode(byteData.getUint8(9)), 'A');
+        expect(String.fromCharCode(byteData.getUint8(10)), 'V');
+        expect(String.fromCharCode(byteData.getUint8(11)), 'E');
 
-      // AudioFormat = 1 (PCM)
-      expect(byteData.getUint16(20, Endian.little), 1);
-      // Channels = 2
-      expect(byteData.getUint16(22, Endian.little), 2);
-      // SampleRate = 44100
-      expect(byteData.getUint32(24, Endian.little), 44100);
-      // Subchunk2Size (data size) = 400 bytes
-      expect(byteData.getUint32(40, Endian.little), 400);
+        // AudioFormat = 1 (PCM)
+        expect(byteData.getUint16(20, Endian.little), 1);
+        // Channels = 2
+        expect(byteData.getUint16(22, Endian.little), 2);
+        // SampleRate = 44100
+        expect(byteData.getUint32(24, Endian.little), 44100);
+        // Subchunk2Size (data size) = 400 bytes
+        expect(byteData.getUint32(40, Endian.little), 400);
 
-      // Verificar primera muestra PCM en 16-bit signed little-endian
-      // 0.5 * 32767 = 16384 (aprox)
-      final sampleL = byteData.getInt16(44, Endian.little);
-      final sampleR = byteData.getInt16(46, Endian.little);
-      expect(sampleL, closeTo(16384, 5));
-      expect(sampleR, closeTo(-16384, 5));
+        // Verificar primera muestra PCM en 16-bit signed little-endian
+        // 0.5 * 32767 = 16384 (aprox)
+        final sampleL = byteData.getInt16(44, Endian.little);
+        final sampleR = byteData.getInt16(46, Endian.little);
+        expect(sampleL, closeTo(16384, 5));
+        expect(sampleR, closeTo(-16384, 5));
 
-      service.dispose();
-    });
+        service.dispose();
+      },
+    );
   });
 
   group('StudioAudioDeviceMatrixService Mastering & Recording Integration', () {

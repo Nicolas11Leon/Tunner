@@ -28,13 +28,26 @@ class BinauralPannerEntity {
     this.distanceMeters = 1.0,
     this.headRadiusMeters = 0.0875,
     this.speedOfSoundMps = 343.0,
-  })  : assert(azimuthDegrees >= -180.0 && azimuthDegrees <= 180.0,
-            'El azimut debe estar entre -180.0 y 180.0 grados'),
-        assert(elevationDegrees >= -90.0 && elevationDegrees <= 90.0,
-            'La elevacion debe estar entre -90.0 y 90.0 grados'),
-        assert(distanceMeters > 0.0, 'La distancia debe ser estrictamente positiva'),
-        assert(headRadiusMeters > 0.0, 'El radio de la cabeza debe ser positivo'),
-        assert(speedOfSoundMps > 0.0, 'La velocidad del sonido debe ser positiva');
+  }) : assert(
+         azimuthDegrees >= -180.0 && azimuthDegrees <= 180.0,
+         'El azimut debe estar entre -180.0 y 180.0 grados',
+       ),
+       assert(
+         elevationDegrees >= -90.0 && elevationDegrees <= 90.0,
+         'La elevacion debe estar entre -90.0 y 90.0 grados',
+       ),
+       assert(
+         distanceMeters > 0.0,
+         'La distancia debe ser estrictamente positiva',
+       ),
+       assert(
+         headRadiusMeters > 0.0,
+         'El radio de la cabeza debe ser positivo',
+       ),
+       assert(
+         speedOfSoundMps > 0.0,
+         'La velocidad del sonido debe ser positiva',
+       );
 
   /// Devuelve el ángulo azimutal en radianes.
   double get azimuthRadians => azimuthDegrees * (math.pi / 180.0);
@@ -72,12 +85,12 @@ class BinauralPannerEntity {
 
   @override
   int get hashCode => Object.hash(
-        azimuthDegrees,
-        elevationDegrees,
-        distanceMeters,
-        headRadiusMeters,
-        speedOfSoundMps,
-      );
+    azimuthDegrees,
+    elevationDegrees,
+    distanceMeters,
+    headRadiusMeters,
+    speedOfSoundMps,
+  );
 
   @override
   String toString() =>

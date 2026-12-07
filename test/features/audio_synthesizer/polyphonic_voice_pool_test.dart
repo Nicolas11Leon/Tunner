@@ -16,8 +16,8 @@ void main() {
 
     test('progresses through attack, decay, sustain, and release stages', () {
       final adsr = AdsrEnvelopeGenerator(
-        attackSeconds: 0.01,  // 10 samples at 1000 Hz
-        decaySeconds: 0.01,   // 10 samples
+        attackSeconds: 0.01, // 10 samples at 1000 Hz
+        decaySeconds: 0.01, // 10 samples
         sustainLevel: 0.5,
         releaseSeconds: 0.01, // 10 samples
         sampleRate: 1000.0,
@@ -76,7 +76,11 @@ void main() {
 
         for (int i = 0; i < 50; i++) {
           final sample = voice.renderNextSample(1000.0);
-          expect(sample.abs(), lessThanOrEqualTo(1.0), reason: 'Waveform $wf exceeded 1.0');
+          expect(
+            sample.abs(),
+            lessThanOrEqualTo(1.0),
+            reason: 'Waveform $wf exceeded 1.0',
+          );
           expect(sample.isNaN, isFalse);
         }
       }
@@ -126,42 +130,48 @@ void main() {
       expect(pool.activeVoiceCount, 0);
     });
 
-    test('applies voice stealing gracefully when polyphony limit is reached', () {
-      final pool = PolyphonicVoicePool(maxPolyphony: 4);
+    test(
+      'applies voice stealing gracefully when polyphony limit is reached',
+      () {
+        final pool = PolyphonicVoicePool(maxPolyphony: 4);
 
-      // Trigger 4 notes
-      pool.noteOn(60, 0.8);
-      pool.noteOn(62, 0.8);
-      pool.noteOn(64, 0.8);
-      pool.noteOn(65, 0.8);
-      expect(pool.activeVoiceCount, 4);
+        // Trigger 4 notes
+        pool.noteOn(60, 0.8);
+        pool.noteOn(62, 0.8);
+        pool.noteOn(64, 0.8);
+        pool.noteOn(65, 0.8);
+        expect(pool.activeVoiceCount, 4);
 
-      // Put note 60 into release
-      pool.noteOff(60);
+        // Put note 60 into release
+        pool.noteOff(60);
 
-      // Trigger 5th note, stealing the voice in release
-      pool.noteOn(67, 0.8);
-      expect(pool.activeVoiceCount, 4);
-    });
+        // Trigger 5th note, stealing the voice in release
+        pool.noteOn(67, 0.8);
+        expect(pool.activeVoiceCount, 4);
+      },
+    );
 
-    test('renderBlock generates smooth limited stereo audio without clipping or NaN', () {
-      final pool = PolyphonicVoicePool(maxPolyphony: 8);
-      pool.noteOn(60, 1.0);
-      pool.noteOn(64, 1.0);
-      pool.noteOn(67, 1.0);
-      pool.noteOn(71, 1.0); // 4-note chord
+    test(
+      'renderBlock generates smooth limited stereo audio without clipping or NaN',
+      () {
+        final pool = PolyphonicVoicePool(maxPolyphony: 8);
+        pool.noteOn(60, 1.0);
+        pool.noteOn(64, 1.0);
+        pool.noteOn(67, 1.0);
+        pool.noteOn(71, 1.0); // 4-note chord
 
-      final left = Float64List(256);
-      final right = Float64List(256);
+        final left = Float64List(256);
+        final right = Float64List(256);
 
-      pool.renderBlock(leftOut: left, rightOut: right, numSamples: 256);
+        pool.renderBlock(leftOut: left, rightOut: right, numSamples: 256);
 
-      for (int i = 0; i < 256; i++) {
-        expect(left[i].isNaN, isFalse);
-        expect(right[i].isNaN, isFalse);
-        expect(left[i].abs(), lessThan(1.0));
-        expect(right[i].abs(), lessThan(1.0));
-      }
-    });
+        for (int i = 0; i < 256; i++) {
+          expect(left[i].isNaN, isFalse);
+          expect(right[i].isNaN, isFalse);
+          expect(left[i].abs(), lessThan(1.0));
+          expect(right[i].abs(), lessThan(1.0));
+        }
+      },
+    );
   });
 }

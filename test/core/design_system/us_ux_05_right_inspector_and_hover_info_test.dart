@@ -13,10 +13,7 @@ void main() {
         currentBreadcrumb: 'tunner / Afinador / Estudio',
         activeItemId: 'item_tuner',
         navigationSections: const [
-          StudioTreeSection(
-            title: 'Projects',
-            folders: [],
-          ),
+          StudioTreeSection(title: 'Projects', folders: []),
         ],
         activeView: Container(
           key: const Key('test_active_view'),
@@ -101,7 +98,9 @@ void main() {
           findsNothing,
         );
 
-        await tester.tap(find.byKey(const Key('inspector_level_2_advanced_toggle')));
+        await tester.tap(
+          find.byKey(const Key('inspector_level_2_advanced_toggle')),
+        );
         await tester.pumpAndSettle();
 
         expect(

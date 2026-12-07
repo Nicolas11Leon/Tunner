@@ -9,151 +9,205 @@ import 'package:tunner/features/tuner_viewmodel.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  group('RackUnitCard Live DSP & ViewModel Binding Tests (ADR 0070 & UC 80)', () {
-    late ModularRackViewModel rackViewModel;
-    late TunerViewModel tunerViewModel;
+  group(
+    'RackUnitCard Live DSP & ViewModel Binding Tests (ADR 0070 & UC 80)',
+    () {
+      late ModularRackViewModel rackViewModel;
+      late TunerViewModel tunerViewModel;
 
-    setUp(() {
-      rackViewModel = ModularRackViewModel();
-      tunerViewModel = TunerViewModel(seedDefaults: false);
-    });
+      setUp(() {
+        rackViewModel = ModularRackViewModel();
+        tunerViewModel = TunerViewModel(seedDefaults: false);
+      });
 
-    tearDown(() {
-      if (tunerViewModel.isMetronomePlaying) {
-        tunerViewModel.stopSong();
-      }
-      rackViewModel.dispose();
-      tunerViewModel.dispose();
-    });
+      tearDown(() {
+        if (tunerViewModel.isMetronomePlaying) {
+          tunerViewModel.stopSong();
+        }
+        rackViewModel.dispose();
+        tunerViewModel.dispose();
+      });
 
-    Widget createTestHarness(RackModuleEntity module) {
-      return ChangeNotifierProvider<TunerViewModel>.value(
-        value: tunerViewModel,
-        child: MaterialApp(
-          home: Scaffold(
-            body: SingleChildScrollView(
-              child: RackUnitCard(
-                module: module,
-                viewModel: rackViewModel,
-                index: 0,
+      Widget createTestHarness(RackModuleEntity module) {
+        return ChangeNotifierProvider<TunerViewModel>.value(
+          value: tunerViewModel,
+          child: MaterialApp(
+            home: Scaffold(
+              body: SingleChildScrollView(
+                child: RackUnitCard(
+                  module: module,
+                  viewModel: rackViewModel,
+                  index: 0,
+                ),
               ),
             ),
           ),
-        ),
+        );
+      }
+
+      testWidgets(
+        'Strobe Tuner card reflects live note and deviation from TunerViewModel',
+        (tester) async {
+          final module = RackModuleEntity.standard(
+            RackModuleType.strobeTuner,
+            0,
+          );
+
+          await tester.pumpWidget(createTestHarness(module));
+          await tester.pumpAndSettle();
+
+          expect(find.text('NOTA ACTIVA'), findsOneWidget);
+          expect(find.text('DESVIACIÓN EN CENTS'), findsOneWidget);
+          expect(find.text('EN ESPERA DE SEÑAL'), findsOneWidget);
+        },
       );
-    }
 
-    testWidgets('Strobe Tuner card reflects live note and deviation from TunerViewModel', (tester) async {
-      final module = RackModuleEntity.standard(RackModuleType.strobeTuner, 0);
+      testWidgets('Metronome card displays live BPM and interactive controls', (
+        tester,
+      ) async {
+        final module = RackModuleEntity.standard(RackModuleType.metronome, 0);
 
-      await tester.pumpWidget(createTestHarness(module));
-      await tester.pumpAndSettle();
+        await tester.pumpWidget(createTestHarness(module));
+        await tester.pumpAndSettle();
 
-      expect(find.text('NOTA ACTIVA'), findsOneWidget);
-      expect(find.text('DESVIACIÓN EN CENTS'), findsOneWidget);
-      expect(find.text('EN ESPERA DE SEÑAL'), findsOneWidget);
-    });
+        expect(
+          find.textContaining('TEMPO: ${tunerViewModel.bpm} BPM'),
+          findsOneWidget,
+        );
+        expect(find.text('TAP TEMPO'), findsOneWidget);
+        expect(find.byTooltip('Iniciar Metrónomo'), findsOneWidget);
+        expect(find.byType(Slider), findsOneWidget);
+      });
 
-    testWidgets('Metronome card displays live BPM and interactive controls', (tester) async {
-      final module = RackModuleEntity.standard(RackModuleType.metronome, 0);
+      testWidgets(
+        'Score notation card displays active score title and action buttons',
+        (tester) async {
+          final module = RackModuleEntity.standard(
+            RackModuleType.scoreNotation,
+            0,
+          );
 
-      await tester.pumpWidget(createTestHarness(module));
-      await tester.pumpAndSettle();
+          await tester.pumpWidget(createTestHarness(module));
+          await tester.pumpAndSettle();
 
-      expect(find.textContaining('TEMPO: ${tunerViewModel.bpm} BPM'), findsOneWidget);
-      expect(find.text('TAP TEMPO'), findsOneWidget);
-      expect(find.byTooltip('Iniciar Metrónomo'), findsOneWidget);
-      expect(find.byType(Slider), findsOneWidget);
-    });
+          expect(find.text(tunerViewModel.activePackage.title), findsOneWidget);
+          expect(find.text('NUEVA'), findsOneWidget);
+          expect(find.text('IMPORTAR'), findsOneWidget);
+          expect(
+            find.byTooltip('Editar en Editor Canónico SMuFL'),
+            findsOneWidget,
+          );
+        },
+      );
 
-    testWidgets('Score notation card displays active score title and action buttons', (tester) async {
-      final module = RackModuleEntity.standard(RackModuleType.scoreNotation, 0);
+      testWidgets('Recorder card displays standby state and action buttons', (
+        tester,
+      ) async {
+        final module = RackModuleEntity.standard(
+          RackModuleType.practiceRecorder,
+          0,
+        );
 
-      await tester.pumpWidget(createTestHarness(module));
-      await tester.pumpAndSettle();
+        await tester.pumpWidget(createTestHarness(module));
+        await tester.pumpAndSettle();
 
-      expect(find.text(tunerViewModel.activePackage.title), findsOneWidget);
-      expect(find.text('NUEVA'), findsOneWidget);
-      expect(find.text('IMPORTAR'), findsOneWidget);
-      expect(find.byTooltip('Editar en Editor Canónico SMuFL'), findsOneWidget);
-    });
+        expect(find.text('GRABADOR DE ESTUDIO EN ESPERA'), findsOneWidget);
+        expect(find.byTooltip('Iniciar Grabación de Práctica'), findsOneWidget);
+        expect(find.byTooltip('Sin grabaciones en sesión'), findsOneWidget);
+      });
 
-    testWidgets('Recorder card displays standby state and action buttons', (tester) async {
-      final module = RackModuleEntity.standard(RackModuleType.practiceRecorder, 0);
+      testWidgets(
+        'AutoTune card displays retune speed, scale, and toggles active state',
+        (tester) async {
+          final module = RackModuleEntity.standard(
+            RackModuleType.vocalAutoTune,
+            0,
+          );
 
-      await tester.pumpWidget(createTestHarness(module));
-      await tester.pumpAndSettle();
+          await tester.pumpWidget(createTestHarness(module));
+          await tester.pumpAndSettle();
 
-      expect(find.text('GRABADOR DE ESTUDIO EN ESPERA'), findsOneWidget);
-      expect(find.byTooltip('Iniciar Grabación de Práctica'), findsOneWidget);
-      expect(find.byTooltip('Sin grabaciones en sesión'), findsOneWidget);
-    });
+          expect(find.textContaining('VELOCIDAD:'), findsOneWidget);
+          expect(find.textContaining('ESCALA:'), findsOneWidget);
+          expect(find.text('CONFIGURAR AUTOTUNE'), findsOneWidget);
 
-    testWidgets('AutoTune card displays retune speed, scale, and toggles active state', (tester) async {
-      final module = RackModuleEntity.standard(RackModuleType.vocalAutoTune, 0);
+          final switchFinder = find.byType(Switch);
+          expect(switchFinder, findsOneWidget);
 
-      await tester.pumpWidget(createTestHarness(module));
-      await tester.pumpAndSettle();
+          final initialActive = tunerViewModel.isAutoTuneActive;
+          await tester.tap(switchFinder);
+          await tester.pumpAndSettle();
 
-      expect(find.textContaining('VELOCIDAD:'), findsOneWidget);
-      expect(find.textContaining('ESCALA:'), findsOneWidget);
-      expect(find.text('CONFIGURAR AUTOTUNE'), findsOneWidget);
+          expect(tunerViewModel.isAutoTuneActive, equals(!initialActive));
+        },
+      );
 
-      final switchFinder = find.byType(Switch);
-      expect(switchFinder, findsOneWidget);
+      testWidgets(
+        'Harmonic Drone card displays fundamental, fifth info and controls',
+        (tester) async {
+          final module = RackModuleEntity.standard(
+            RackModuleType.harmonicDrone,
+            0,
+          );
 
-      final initialActive = tunerViewModel.isAutoTuneActive;
-      await tester.tap(switchFinder);
-      await tester.pumpAndSettle();
+          await tester.pumpWidget(createTestHarness(module));
+          await tester.pumpAndSettle();
 
-      expect(tunerViewModel.isAutoTuneActive, equals(!initialActive));
-    });
+          expect(find.textContaining('FUNDAMENTAL:'), findsOneWidget);
+          expect(find.byTooltip('Activar Tono Pedal'), findsOneWidget);
+          expect(
+            find.byTooltip('Configuración Avanzada de Dron'),
+            findsOneWidget,
+          );
+        },
+      );
 
-    testWidgets('Harmonic Drone card displays fundamental, fifth info and controls', (tester) async {
-      final module = RackModuleEntity.standard(RackModuleType.harmonicDrone, 0);
+      testWidgets('Chord Analyzer card toggles live polyphonic recognition', (
+        tester,
+      ) async {
+        final module = RackModuleEntity.standard(
+          RackModuleType.chordAnalyzer,
+          0,
+        );
 
-      await tester.pumpWidget(createTestHarness(module));
-      await tester.pumpAndSettle();
+        await tester.pumpWidget(createTestHarness(module));
+        await tester.pumpAndSettle();
 
-      expect(find.textContaining('FUNDAMENTAL:'), findsOneWidget);
-      expect(find.byTooltip('Activar Tono Pedal'), findsOneWidget);
-      expect(find.byTooltip('Configuración Avanzada de Dron'), findsOneWidget);
-    });
+        expect(find.textContaining('ACORDE:'), findsOneWidget);
+        final toggleBtn = find.byTooltip('Activar Reconocimiento');
+        expect(toggleBtn, findsOneWidget);
 
-    testWidgets('Chord Analyzer card toggles live polyphonic recognition', (tester) async {
-      final module = RackModuleEntity.standard(RackModuleType.chordAnalyzer, 0);
+        await tester.tap(toggleBtn);
+        await tester.pumpAndSettle();
 
-      await tester.pumpWidget(createTestHarness(module));
-      await tester.pumpAndSettle();
+        expect(tunerViewModel.isChordRecognitionActive, isTrue);
+      });
 
-      expect(find.textContaining('ACORDE:'), findsOneWidget);
-      final toggleBtn = find.byTooltip('Activar Reconocimiento');
-      expect(toggleBtn, findsOneWidget);
+      testWidgets(
+        'Guided Lessons card renders lesson status and action button',
+        (tester) async {
+          final module = RackModuleEntity.standard(
+            RackModuleType.guidedLessons,
+            0,
+          );
 
-      await tester.tap(toggleBtn);
-      await tester.pumpAndSettle();
+          await tester.pumpWidget(createTestHarness(module));
+          await tester.pumpAndSettle();
 
-      expect(tunerViewModel.isChordRecognitionActive, isTrue);
-    });
+          expect(find.text('SIN LECCIÓN ACTIVA'), findsOneWidget);
+          expect(find.text('ELEGIR'), findsOneWidget);
+        },
+      );
 
-    testWidgets('Guided Lessons card renders lesson status and action button', (tester) async {
-      final module = RackModuleEntity.standard(RackModuleType.guidedLessons, 0);
+      testWidgets('Ear Trainer card renders training button', (tester) async {
+        final module = RackModuleEntity.standard(RackModuleType.earTrainer, 0);
 
-      await tester.pumpWidget(createTestHarness(module));
-      await tester.pumpAndSettle();
+        await tester.pumpWidget(createTestHarness(module));
+        await tester.pumpAndSettle();
 
-      expect(find.text('SIN LECCIÓN ACTIVA'), findsOneWidget);
-      expect(find.text('ELEGIR'), findsOneWidget);
-    });
-
-    testWidgets('Ear Trainer card renders training button', (tester) async {
-      final module = RackModuleEntity.standard(RackModuleType.earTrainer, 0);
-
-      await tester.pumpWidget(createTestHarness(module));
-      await tester.pumpAndSettle();
-
-      expect(find.text('ENTRENAMIENTO A CIEGAS'), findsOneWidget);
-      expect(find.text('ENTRENAR'), findsOneWidget);
-    });
-  });
+        expect(find.text('ENTRENAMIENTO A CIEGAS'), findsOneWidget);
+        expect(find.text('ENTRENAR'), findsOneWidget);
+      });
+    },
+  );
 }

@@ -5,31 +5,34 @@ void main() {
   group('AlgorithmicExerciseGenerator Tests', () {
     const generator = AlgorithmicExerciseGenerator();
 
-    test('Generates valid C Major scale with exact notes and balanced measures', () {
-      final pkg = generator.generate(
-        rootNote: 'Do4',
-        type: ExerciseType.majorScale,
-        rhythm: ExerciseRhythm.quarter,
-        bpm: 100,
-      );
+    test(
+      'Generates valid C Major scale with exact notes and balanced measures',
+      () {
+        final pkg = generator.generate(
+          rootNote: 'Do4',
+          type: ExerciseType.majorScale,
+          rhythm: ExerciseRhythm.quarter,
+          bpm: 100,
+        );
 
-      expect(pkg.title, contains('Do4'));
-      expect(pkg.title, contains('Escala Mayor'));
-      expect(pkg.defaultBpm, equals(100));
+        expect(pkg.title, contains('Do4'));
+        expect(pkg.title, contains('Escala Mayor'));
+        expect(pkg.defaultBpm, equals(100));
 
-      // Verificar que todos los compases sean válidos (sumen 16 ticks)
-      expect(pkg.score.measures.isNotEmpty, isTrue);
-      for (final measure in pkg.score.measures) {
-        expect(measure.isValidMeasure, isTrue);
-      }
+        // Verificar que todos los compases sean válidos (sumen 16 ticks)
+        expect(pkg.score.measures.isNotEmpty, isTrue);
+        for (final measure in pkg.score.measures) {
+          expect(measure.isValidMeasure, isTrue);
+        }
 
-      // Primera nota debe ser Do4
-      expect(pkg.score.measures.first.notes.first.noteName, equals('Do4'));
-      expect(pkg.score.measures.first.notes.first.durationTicks, equals(4));
+        // Primera nota debe ser Do4
+        expect(pkg.score.measures.first.notes.first.noteName, equals('Do4'));
+        expect(pkg.score.measures.first.notes.first.durationTicks, equals(4));
 
-      // Segunda nota debe ser Re4
-      expect(pkg.score.measures.first.notes[1].noteName, equals('Re4'));
-    });
+        // Segunda nota debe ser Re4
+        expect(pkg.score.measures.first.notes[1].noteName, equals('Re4'));
+      },
+    );
 
     test('Generates Major Arpeggio correctly', () {
       final pkg = generator.generate(
@@ -44,15 +47,10 @@ void main() {
           .where((n) => n.noteName != '--')
           .toList();
 
-      expect(allNotes.map((n) => n.noteName).toList(), equals([
-        'Do4',
-        'Mi4',
-        'Sol4',
-        'Do5',
-        'Sol4',
-        'Mi4',
-        'Do4',
-      ]));
+      expect(
+        allNotes.map((n) => n.noteName).toList(),
+        equals(['Do4', 'Mi4', 'Sol4', 'Do5', 'Sol4', 'Mi4', 'Do4']),
+      );
     });
 
     test('Generates Harmonic Minor scale with leading tone', () {

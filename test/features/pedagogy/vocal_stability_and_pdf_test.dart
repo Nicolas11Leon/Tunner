@@ -40,7 +40,10 @@ void main() {
       );
 
       expect(result1.payloadHashSha256, isNotEmpty);
-      expect(result1.payloadHashSha256.length, equals(64)); // SHA-256 hex string
+      expect(
+        result1.payloadHashSha256.length,
+        equals(64),
+      ); // SHA-256 hex string
       expect(result1.payloadHashSha256, equals(result2.payloadHashSha256));
       expect(result1 == result2, isTrue);
     });
@@ -49,96 +52,121 @@ void main() {
   group('VocalStabilityEvaluator Acoustic Analysis Tests', () {
     const evaluator = VocalStabilityEvaluator(analysisFrameRateHz: 50.0);
 
-    test('Tono puro sintetico sin perturbacion produce jitter 0% y shimmer 0%', () {
-      final freqs = List<double>.filled(50, 440.0);
-      final amps = List<double>.filled(50, 0.85);
+    test(
+      'Tono puro sintetico sin perturbacion produce jitter 0% y shimmer 0%',
+      () {
+        final freqs = List<double>.filled(50, 440.0);
+        final amps = List<double>.filled(50, 0.85);
 
-      final eval = evaluator.evaluate(
-        frequenciesHz: freqs,
-        amplitudes: amps,
-        targetFrequencyHz: 440.0,
-      );
+        final eval = evaluator.evaluate(
+          frequenciesHz: freqs,
+          amplitudes: amps,
+          targetFrequencyHz: 440.0,
+        );
 
-      expect(eval.centsDeviation, closeTo(0.0, 1e-4));
-      expect(eval.jitterPercent, equals(0.0));
-      expect(eval.shimmerPercent, equals(0.0));
-      expect(eval.overallScore, greaterThan(85.0));
-    });
+        expect(eval.centsDeviation, closeTo(0.0, 1e-4));
+        expect(eval.jitterPercent, equals(0.0));
+        expect(eval.shimmerPercent, equals(0.0));
+        expect(eval.overallScore, greaterThan(85.0));
+      },
+    );
 
-    test('Perturbacion periodica cuantificada produce calculo preciso de jitter', () {
-      // Alternancia de 440 Hz y 444 Hz (~0.9% de variacion de frecuencia)
-      final freqs = <double>[];
-      final amps = List<double>.filled(50, 0.80);
-      for (int i = 0; i < 50; i++) {
-        freqs.add(i % 2 == 0 ? 440.0 : 444.0);
-      }
+    test(
+      'Perturbacion periodica cuantificada produce calculo preciso de jitter',
+      () {
+        // Alternancia de 440 Hz y 444 Hz (~0.9% de variacion de frecuencia)
+        final freqs = <double>[];
+        final amps = List<double>.filled(50, 0.80);
+        for (int i = 0; i < 50; i++) {
+          freqs.add(i % 2 == 0 ? 440.0 : 444.0);
+        }
 
-      final eval = evaluator.evaluate(
-        frequenciesHz: freqs,
-        amplitudes: amps,
-        targetFrequencyHz: 440.0,
-      );
+        final eval = evaluator.evaluate(
+          frequenciesHz: freqs,
+          amplitudes: amps,
+          targetFrequencyHz: 440.0,
+        );
 
-      expect(eval.jitterPercent, greaterThan(0.5));
-      expect(eval.jitterPercent, lessThan(1.5));
-    });
+        expect(eval.jitterPercent, greaterThan(0.5));
+        expect(eval.jitterPercent, lessThan(1.5));
+      },
+    );
 
-    test('Perturbacion de amplitud cuantificada produce calculo preciso de shimmer', () {
-      final freqs = List<double>.filled(50, 440.0);
-      final amps = <double>[];
-      // Alternancia de 0.80 y 0.84 (~5% de variacion)
-      for (int i = 0; i < 50; i++) {
-        amps.add(i % 2 == 0 ? 0.80 : 0.84);
-      }
+    test(
+      'Perturbacion de amplitud cuantificada produce calculo preciso de shimmer',
+      () {
+        final freqs = List<double>.filled(50, 440.0);
+        final amps = <double>[];
+        // Alternancia de 0.80 y 0.84 (~5% de variacion)
+        for (int i = 0; i < 50; i++) {
+          amps.add(i % 2 == 0 ? 0.80 : 0.84);
+        }
 
-      final eval = evaluator.evaluate(
-        frequenciesHz: freqs,
-        amplitudes: amps,
-        targetFrequencyHz: 440.0,
-      );
+        final eval = evaluator.evaluate(
+          frequenciesHz: freqs,
+          amplitudes: amps,
+          targetFrequencyHz: 440.0,
+        );
 
-      expect(eval.shimmerPercent, greaterThan(3.0));
-      expect(eval.shimmerPercent, lessThan(7.0));
-    });
+        expect(eval.shimmerPercent, greaterThan(3.0));
+        expect(eval.shimmerPercent, lessThan(7.0));
+      },
+    );
 
-    test('Extraccion de vibrato sinusoidal a 5 Hz con profundidad de 50 cents', () {
-      const double frameRate = 50.0;
-      const int numFrames = 100; // 2 segundos
-      final freqs = <double>[];
-      final amps = List<double>.filled(numFrames, 0.85);
+    test(
+      'Extraccion de vibrato sinusoidal a 5 Hz con profundidad de 50 cents',
+      () {
+        const double frameRate = 50.0;
+        const int numFrames = 100; // 2 segundos
+        final freqs = <double>[];
+        final amps = List<double>.filled(numFrames, 0.85);
 
-      for (int i = 0; i < numFrames; i++) {
-        final t = i / frameRate;
-        // Modulación a 5 Hz con excursión de +-50 cents: f = 440 * 2^( (50/1200) * sin(2*pi*5*t) )
-        final centsMod = 50.0 * math.sin(2.0 * math.pi * 5.0 * t);
-        final f = 440.0 * math.pow(2.0, centsMod / 1200.0);
-        freqs.add(f.toDouble());
-      }
+        for (int i = 0; i < numFrames; i++) {
+          final t = i / frameRate;
+          // Modulación a 5 Hz con excursión de +-50 cents: f = 440 * 2^( (50/1200) * sin(2*pi*5*t) )
+          final centsMod = 50.0 * math.sin(2.0 * math.pi * 5.0 * t);
+          final f = 440.0 * math.pow(2.0, centsMod / 1200.0);
+          freqs.add(f.toDouble());
+        }
 
-      final eval = evaluator.evaluate(
-        frequenciesHz: freqs,
-        amplitudes: amps,
-        targetFrequencyHz: 440.0,
-      );
+        final eval = evaluator.evaluate(
+          frequenciesHz: freqs,
+          amplitudes: amps,
+          targetFrequencyHz: 440.0,
+        );
 
-      // Tasa de vibrato esperada cercana a 5 Hz
-      expect(eval.vibratoRateHz, inInclusiveRange(4.0, 6.0));
-      // Profundidad de vibrato esperada cercana a 50 cents
-      expect(eval.vibratoDepthCents, inInclusiveRange(40.0, 60.0));
-    });
+        // Tasa de vibrato esperada cercana a 5 Hz
+        expect(eval.vibratoRateHz, inInclusiveRange(4.0, 6.0));
+        // Profundidad de vibrato esperada cercana a 50 cents
+        expect(eval.vibratoDepthCents, inInclusiveRange(40.0, 60.0));
+      },
+    );
 
-    test('Filtrado automatico de fotogramas silenciosos o fuera de Nyquist', () {
-      final freqs = [0.0, 10.0, 440.0, 440.0, 440.0, 440.0, 440.0, 440.0, 9999.0];
-      final amps = [0.0, 0.0, 0.8, 0.8, 0.8, 0.8, 0.8, 0.8, 0.0001];
+    test(
+      'Filtrado automatico de fotogramas silenciosos o fuera de Nyquist',
+      () {
+        final freqs = [
+          0.0,
+          10.0,
+          440.0,
+          440.0,
+          440.0,
+          440.0,
+          440.0,
+          440.0,
+          9999.0,
+        ];
+        final amps = [0.0, 0.0, 0.8, 0.8, 0.8, 0.8, 0.8, 0.8, 0.0001];
 
-      final eval = evaluator.evaluate(
-        frequenciesHz: freqs,
-        amplitudes: amps,
-        targetFrequencyHz: 440.0,
-      );
+        final eval = evaluator.evaluate(
+          frequenciesHz: freqs,
+          amplitudes: amps,
+          targetFrequencyHz: 440.0,
+        );
 
-      expect(eval.measuredMeanFrequencyHz, closeTo(440.0, 0.1));
-    });
+        expect(eval.measuredMeanFrequencyHz, closeTo(440.0, 0.1));
+      },
+    );
   });
 
   group('PedagogicalCertificatePdfGenerator Vector Binary Tests', () {
@@ -158,10 +186,11 @@ void main() {
         classificationLabel: 'Excelente / Nivel Profesional',
       );
 
-      final pdfBytes = PedagogicalCertificatePdfGenerator.generateCertificatePdf(
-        studentName: 'Cecilia Bartoli',
-        evaluation: eval,
-      );
+      final pdfBytes =
+          PedagogicalCertificatePdfGenerator.generateCertificatePdf(
+            studentName: 'Cecilia Bartoli',
+            evaluation: eval,
+          );
 
       expect(pdfBytes, isNotEmpty);
       expect(pdfBytes.length, greaterThan(1000));
@@ -210,7 +239,10 @@ void main() {
     test('Comando vocal eval genera reporte completo de estabilidad', () async {
       final res = await kernel.execute('vocal eval 440');
       expect(res.isSuccess, isTrue);
-      expect(res.message, contains('[INFORME DE EVALUACION VOCAL Y ESTABILIDAD ACUSTICA]'));
+      expect(
+        res.message,
+        contains('[INFORME DE EVALUACION VOCAL Y ESTABILIDAD ACUSTICA]'),
+      );
       expect(res.message, contains('Frecuencia Target: 440.0 Hz'));
       expect(res.message, contains('Jitter Relativo:'));
       expect(res.message, contains('Shimmer de Amplitud:'));
@@ -220,8 +252,16 @@ void main() {
     test('Comando vocal cert genera y certifica documento PDF', () async {
       final res = await kernel.execute('vocal cert "Luciano Pavarotti" 440');
       expect(res.isSuccess, isTrue);
-      expect(res.message, contains('[CERTIFICADO OFICIAL DE CONSERVATORIO GENERADO EXITOSAMENTE]'));
-      expect(res.message, contains('Formato: Binario Vectorial PDF-1.4 (ISO 32000-1)'));
+      expect(
+        res.message,
+        contains(
+          '[CERTIFICADO OFICIAL DE CONSERVATORIO GENERADO EXITOSAMENTE]',
+        ),
+      );
+      expect(
+        res.message,
+        contains('Formato: Binario Vectorial PDF-1.4 (ISO 32000-1)'),
+      );
       expect(res.message, contains('Candidato: Luciano Pavarotti'));
       expect(res.message, contains('Sello Digital SHA-256 (Inmutable):'));
     });

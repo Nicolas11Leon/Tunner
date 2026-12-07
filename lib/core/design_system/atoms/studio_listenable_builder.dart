@@ -15,7 +15,8 @@ class StudioListenableBuilder extends StatefulWidget {
   });
 
   @override
-  State<StudioListenableBuilder> createState() => _StudioListenableBuilderState();
+  State<StudioListenableBuilder> createState() =>
+      _StudioListenableBuilderState();
 }
 
 class _StudioListenableBuilderState extends State<StudioListenableBuilder> {

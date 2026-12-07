@@ -83,7 +83,8 @@ class TunnerBinaryProjectCodec implements ITunnerBinaryCodec {
     final jsonMap = _decodeFramedJson(
       bytes: bytes,
       expectedMagicBytes: projectMagicBytes,
-      shortFileMessage: 'El archivo de proyecto es demasiado corto o está corrupto.',
+      shortFileMessage:
+          'El archivo de proyecto es demasiado corto o está corrupto.',
       invalidMagicMessage:
           'Firma de archivo inválida. No es un proyecto Tunner (.tunner) reconocido.',
       unsupportedVersionPrefix: 'Versión de formato no soportada',
@@ -106,10 +107,12 @@ class TunnerBinaryProjectCodec implements ITunnerBinaryCodec {
     final jsonMap = _decodeFramedJson(
       bytes: bytes,
       expectedMagicBytes: toolMagicBytes,
-      shortFileMessage: 'El archivo de herramienta es demasiado corto o está corrupto.',
+      shortFileMessage:
+          'El archivo de herramienta es demasiado corto o está corrupto.',
       invalidMagicMessage:
           'Firma de archivo inválida. No es una herramienta Tunner (.tnt) reconocida.',
-      unsupportedVersionPrefix: 'Versión de formato de herramienta no soportada',
+      unsupportedVersionPrefix:
+          'Versión de formato de herramienta no soportada',
     );
     return TunnerToolPreset.fromJson(jsonMap);
   }
@@ -148,7 +151,9 @@ class TunnerBinaryProjectCodec implements ITunnerBinaryCodec {
 
     final version = bytes[4];
     if (version > currentVersion) {
-      throw FormatException('$unsupportedVersionPrefix ($version). Actualice Tunner.');
+      throw FormatException(
+        '$unsupportedVersionPrefix ($version). Actualice Tunner.',
+      );
     }
 
     final compressedPayload = Uint8List.sublistView(bytes, 5);
@@ -163,7 +168,11 @@ class TunnerBinaryProjectCodec implements ITunnerBinaryCodec {
     );
     final inputSink = _zlib.decoder.startChunkedConversion(outputSink);
 
-    for (int offset = 0; offset < compressedPayload.length; offset += _inputChunkSize) {
+    for (
+      int offset = 0;
+      offset < compressedPayload.length;
+      offset += _inputChunkSize
+    ) {
       final end = math.min(offset + _inputChunkSize, compressedPayload.length);
       final isLast = end == compressedPayload.length;
       inputSink.addSlice(compressedPayload, offset, end, isLast);

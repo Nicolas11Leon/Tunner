@@ -39,7 +39,10 @@ void main() {
       expect(reconstructed.id, equals(original.id));
       expect(reconstructed.name, equals(original.name));
       expect(reconstructed.accentPrimaryHex, equals(original.accentPrimaryHex));
-      expect(reconstructed.borderHairlineHex, equals(original.borderHairlineHex));
+      expect(
+        reconstructed.borderHairlineHex,
+        equals(original.borderHairlineHex),
+      );
     });
 
     test('StudioDesignTokens presets include canonical studio skins', () {
@@ -82,18 +85,24 @@ void main() {
       expect(decoded['name'], contains('Cyberpunk'));
     });
 
-    test('importThemeFromJson parses, registers, and activates custom skin', () {
-      final customSkin = StudioThemeSkinEntity.neve88rs;
-      final customMap = customSkin.toJson();
-      customMap['id'] = 'custom_analog_gold';
-      customMap['name'] = 'Custom Analog Gold';
-      final customJsonStr = jsonEncode(customMap);
+    test(
+      'importThemeFromJson parses, registers, and activates custom skin',
+      () {
+        final customSkin = StudioThemeSkinEntity.neve88rs;
+        final customMap = customSkin.toJson();
+        customMap['id'] = 'custom_analog_gold';
+        customMap['name'] = 'Custom Analog Gold';
+        final customJsonStr = jsonEncode(customMap);
 
-      final imported = catalog.importThemeFromJson(customJsonStr);
-      expect(imported, isNotNull);
-      expect(imported.id, equals('custom_analog_gold'));
-      expect(catalog.activeSkin.id, equals('custom_analog_gold'));
-      expect(catalog.availableSkins.any((s) => s.id == 'custom_analog_gold'), isTrue);
-    });
+        final imported = catalog.importThemeFromJson(customJsonStr);
+        expect(imported, isNotNull);
+        expect(imported.id, equals('custom_analog_gold'));
+        expect(catalog.activeSkin.id, equals('custom_analog_gold'));
+        expect(
+          catalog.availableSkins.any((s) => s.id == 'custom_analog_gold'),
+          isTrue,
+        );
+      },
+    );
   });
 }

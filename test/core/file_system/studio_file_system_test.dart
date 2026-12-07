@@ -10,66 +10,84 @@ import 'package:tunner/core/file_system/presentation/studio_vscode_explorer_widg
 void main() {
   group('StudioFileType Domain Tests', () {
     test('Correctly deduces file type from filename extensions', () {
-      expect(StudioFileType.fromFileName('obra.tunner'), StudioFileType.project);
-      expect(StudioFileType.fromFileName('sonata.musicxml'), StudioFileType.score);
+      expect(
+        StudioFileType.fromFileName('obra.tunner'),
+        StudioFileType.project,
+      );
+      expect(
+        StudioFileType.fromFileName('sonata.musicxml'),
+        StudioFileType.score,
+      );
       expect(StudioFileType.fromFileName('score.mxl'), StudioFileType.score);
       expect(StudioFileType.fromFileName('audio.wav'), StudioFileType.audioWav);
       expect(StudioFileType.fromFileName('synth.tnt'), StudioFileType.rackTool);
-      expect(StudioFileType.fromFileName('temperamento.tpreset'), StudioFileType.tuningPreset);
-      expect(StudioFileType.fromFileName('consola.djblueprint'), StudioFileType.djBlueprint);
-      expect(StudioFileType.fromFileName('datos.bin'), StudioFileType.genericFile);
+      expect(
+        StudioFileType.fromFileName('temperamento.tpreset'),
+        StudioFileType.tuningPreset,
+      );
+      expect(
+        StudioFileType.fromFileName('consola.djblueprint'),
+        StudioFileType.djBlueprint,
+      );
+      expect(
+        StudioFileType.fromFileName('datos.bin'),
+        StudioFileType.genericFile,
+      );
     });
   });
 
   group('StudioFileSystemNode Domain Operations Tests', () {
-    test('Performs recursive folder insertion, expansion, and removal cleanly', () {
-      var root = const StudioFolderEntity(
-        id: 'root',
-        name: 'ROOT',
-        relativePath: '/',
-        modifiedAtMicros: 1000,
-        children: [],
-      );
+    test(
+      'Performs recursive folder insertion, expansion, and removal cleanly',
+      () {
+        var root = const StudioFolderEntity(
+          id: 'root',
+          name: 'ROOT',
+          relativePath: '/',
+          modifiedAtMicros: 1000,
+          children: [],
+        );
 
-      // Insert subfolder
-      const subFolder = StudioFolderEntity(
-        id: 'sub_1',
-        name: 'Partituras',
-        relativePath: '/Partituras',
-        modifiedAtMicros: 1000,
-        children: [],
-      );
-      root = root.insertChild('root', subFolder);
-      expect(root.children.length, 1);
+        // Insert subfolder
+        const subFolder = StudioFolderEntity(
+          id: 'sub_1',
+          name: 'Partituras',
+          relativePath: '/Partituras',
+          modifiedAtMicros: 1000,
+          children: [],
+        );
+        root = root.insertChild('root', subFolder);
+        expect(root.children.length, 1);
 
-      // Insert file inside subfolder
-      const scoreFile = StudioFileEntity(
-        id: 'file_1',
-        name: 'Sonata.musicxml',
-        relativePath: '/Partituras/Sonata.musicxml',
-        modifiedAtMicros: 1000,
-        extension: '.musicxml',
-        fileType: StudioFileType.score,
-        sizeBytes: 2048,
-      );
-      root = root.insertChild('sub_1', scoreFile);
-      expect(root.totalFilesCount, 1);
+        // Insert file inside subfolder
+        const scoreFile = StudioFileEntity(
+          id: 'file_1',
+          name: 'Sonata.musicxml',
+          relativePath: '/Partituras/Sonata.musicxml',
+          modifiedAtMicros: 1000,
+          extension: '.musicxml',
+          fileType: StudioFileType.score,
+          sizeBytes: 2048,
+        );
+        root = root.insertChild('sub_1', scoreFile);
+        expect(root.totalFilesCount, 1);
 
-      // Find node
-      final found = root.findNode('file_1');
-      expect(found, isNotNull);
-      expect(found!.name, 'Sonata.musicxml');
-      expect((found as StudioFileEntity).formattedSize, '2.0 KB');
+        // Find node
+        final found = root.findNode('file_1');
+        expect(found, isNotNull);
+        expect(found!.name, 'Sonata.musicxml');
+        expect((found as StudioFileEntity).formattedSize, '2.0 KB');
 
-      // Toggle expansion
-      root = root.toggleFolderExpansion('sub_1');
-      final sub = root.findNode('sub_1') as StudioFolderEntity;
-      expect(sub.isExpanded, isFalse);
+        // Toggle expansion
+        root = root.toggleFolderExpansion('sub_1');
+        final sub = root.findNode('sub_1') as StudioFolderEntity;
+        expect(sub.isExpanded, isFalse);
 
-      // Remove node
-      root = root.removeChild('file_1');
-      expect(root.totalFilesCount, 0);
-    });
+        // Remove node
+        root = root.removeChild('file_1');
+        expect(root.totalFilesCount, 0);
+      },
+    );
   });
 
   group('StudioWorkspaceFileSystemService Operations Tests', () {
@@ -126,20 +144,37 @@ void main() {
     });
 
     test('Filters tree in real time based on search query', () {
-      service.createFile(name: 'Violin_Solo_Take1.wav', parentFolderId: 'folder_recordings');
-      service.createFile(name: 'Guitarra_Ritmo_Take1.wav', parentFolderId: 'folder_recordings');
+      service.createFile(
+        name: 'Violin_Solo_Take1.wav',
+        parentFolderId: 'folder_recordings',
+      );
+      service.createFile(
+        name: 'Guitarra_Ritmo_Take1.wav',
+        parentFolderId: 'folder_recordings',
+      );
 
       // Filter by 'violin'
       service.setSearchQuery('violin');
       final filtered = service.filteredRootFolder;
 
-      final recordingsFolder = filtered.children.firstWhere((c) => c.id == 'folder_recordings') as StudioFolderEntity;
-      expect(recordingsFolder.children.any((c) => c.name.contains('Violin')), isTrue);
-      expect(recordingsFolder.children.any((c) => c.name.contains('Guitarra')), isFalse);
+      final recordingsFolder =
+          filtered.children.firstWhere((c) => c.id == 'folder_recordings')
+              as StudioFolderEntity;
+      expect(
+        recordingsFolder.children.any((c) => c.name.contains('Violin')),
+        isTrue,
+      );
+      expect(
+        recordingsFolder.children.any((c) => c.name.contains('Guitarra')),
+        isFalse,
+      );
 
       // Clear search
       service.setSearchQuery('');
-      expect(service.filteredRootFolder.children.length, service.rootFolder.children.length);
+      expect(
+        service.filteredRootFolder.children.length,
+        service.rootFolder.children.length,
+      );
     });
 
     test('Dispatches onOpenFile callback when selecting a file', () {
@@ -154,7 +189,9 @@ void main() {
   });
 
   group('StudioVsCodeExplorerWidget UI Tests', () {
-    testWidgets('Renders action header, folders, files, and status bar', (tester) async {
+    testWidgets('Renders action header, folders, files, and status bar', (
+      tester,
+    ) async {
       tester.view.physicalSize = const Size(800, 1000);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(() => tester.view.resetPhysicalSize());
@@ -194,10 +231,16 @@ void main() {
       // Tap search toggle
       await tester.tap(find.byKey(const Key('btn_toggle_search')));
       await tester.pumpAndSettle();
-      expect(find.byKey(const Key('file_explorer_search_input')), findsOneWidget);
+      expect(
+        find.byKey(const Key('file_explorer_search_input')),
+        findsOneWidget,
+      );
 
       // Enter search text
-      await tester.enterText(find.byKey(const Key('file_explorer_search_input')), 'Sonata');
+      await tester.enterText(
+        find.byKey(const Key('file_explorer_search_input')),
+        'Sonata',
+      );
       await tester.pumpAndSettle();
 
       expect(find.text('Sonata No. 1 en C Mayor.musicxml'), findsOneWidget);

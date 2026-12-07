@@ -10,7 +10,8 @@ import '../domain/i_studio_audio_hardware_persistence_service.dart';
 ///
 /// Implementa escritura atomica en archivo temporal (.tmp) y renombrado posterior,
 /// previniendo corrupcion de datos ante cierres intempestivos del sistema.
-class StudioAudioHardwarePersistenceService implements IStudioAudioHardwarePersistenceService {
+class StudioAudioHardwarePersistenceService
+    implements IStudioAudioHardwarePersistenceService {
   final Future<String> Function()? _documentsPathProvider;
   final Future<Directory> Function()? _rootDirectoryProvider;
   final IStudioLogger _logger;
@@ -23,10 +24,10 @@ class StudioAudioHardwarePersistenceService implements IStudioAudioHardwarePersi
     Future<Directory> Function()? rootDirectoryProvider,
     IStudioLogger logger = const NoOpStudioLogger(),
     String fileName = 'tunner_audio_hardware_matrix.json',
-  })  : _documentsPathProvider = documentsPathProvider,
-        _rootDirectoryProvider = rootDirectoryProvider,
-        _logger = logger,
-        _fileName = fileName;
+  }) : _documentsPathProvider = documentsPathProvider,
+       _rootDirectoryProvider = rootDirectoryProvider,
+       _logger = logger,
+       _fileName = fileName;
 
   Future<File> _getTargetFile() async {
     String directoryPath;
@@ -46,12 +47,14 @@ class StudioAudioHardwarePersistenceService implements IStudioAudioHardwarePersi
   }
 
   String _resolveDefaultDirectoryPath() {
-    final envConfigDir = Platform.environment['TUNNER_CONFIG_DIR'] ??
+    final envConfigDir =
+        Platform.environment['TUNNER_CONFIG_DIR'] ??
         Platform.environment['TUNNER_WORKSPACE_ROOT'];
     if (envConfigDir != null && envConfigDir.isNotEmpty) {
       return envConfigDir;
     }
-    final home = Platform.environment['HOME'] ?? Platform.environment['USERPROFILE'];
+    final home =
+        Platform.environment['HOME'] ?? Platform.environment['USERPROFILE'];
     if (home != null && home.isNotEmpty) {
       return '$home${Platform.pathSeparator}Documents';
     }
@@ -88,7 +91,10 @@ class StudioAudioHardwarePersistenceService implements IStudioAudioHardwarePersi
       final jsonMap = jsonDecode(content) as Map<String, dynamic>;
       return AudioDeviceMatrixEntity.fromJson(jsonMap);
     } catch (e) {
-      _logger.warning('StudioAudioHardwarePersistenceService', 'Error al cargar la matriz de hardware de audio: $e');
+      _logger.warning(
+        'StudioAudioHardwarePersistenceService',
+        'Error al cargar la matriz de hardware de audio: $e',
+      );
       return AudioDeviceMatrixEntity.defaultConfiguration();
     }
   }
@@ -100,7 +106,9 @@ class StudioAudioHardwarePersistenceService implements IStudioAudioHardwarePersi
 
     try {
       final file = await _getTargetFile();
-      final tempFile = File('${file.path}.${DateTime.now().microsecondsSinceEpoch}.tmp');
+      final tempFile = File(
+        '${file.path}.${DateTime.now().microsecondsSinceEpoch}.tmp',
+      );
 
       final jsonString = jsonEncode(matrix.toJson());
       await tempFile.writeAsString(jsonString, flush: true);
@@ -121,7 +129,10 @@ class StudioAudioHardwarePersistenceService implements IStudioAudioHardwarePersi
       }
       completer.complete();
     } catch (e) {
-      _logger.warning('StudioAudioHardwarePersistenceService', 'Error al guardar la matriz de hardware de audio: $e');
+      _logger.warning(
+        'StudioAudioHardwarePersistenceService',
+        'Error al guardar la matriz de hardware de audio: $e',
+      );
       completer.completeError(e);
     } finally {
       if (_pendingSaveOperation == completer.future) {
@@ -138,7 +149,10 @@ class StudioAudioHardwarePersistenceService implements IStudioAudioHardwarePersi
         await file.delete();
       }
     } catch (e) {
-      _logger.warning('StudioAudioHardwarePersistenceService', 'Error al limpiar la matriz de hardware de audio: $e');
+      _logger.warning(
+        'StudioAudioHardwarePersistenceService',
+        'Error al limpiar la matriz de hardware de audio: $e',
+      );
     }
   }
 }

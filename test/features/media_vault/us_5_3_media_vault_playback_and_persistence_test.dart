@@ -178,7 +178,7 @@ void main() {
     () async {
       final fs = _InMemoryDiskFileSystemRepo();
       const codec = CanonicalWavCodec();
-      final samples = Float64List.fromList(
+      final samples = Float32List.fromList(
         List<double>.generate(441, (i) => (i % 20) / 20.0),
       );
       final wavBytes = codec.encodeMono16Bit(samples, sampleRate: 44100);

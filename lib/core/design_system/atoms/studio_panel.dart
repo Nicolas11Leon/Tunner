@@ -70,10 +70,7 @@ class StudioPanel extends StatelessWidget {
               ),
             ),
           Expanded(
-            child: Padding(
-              padding: padding,
-              child: child,
-            ),
+            child: Padding(padding: padding, child: child),
           ),
         ],
       ),

@@ -193,7 +193,7 @@ class CanonicalWavCodec {
   /// Cuando [format] es `pcm16` o `pcm24` y [enableTpdfDither] es verdadero, aplica
   /// dither TPDF antes del redondeo entero. En `ieeeFloat32` no se aplica dither.
   static Uint8List encodeChannels({
-    required List<Float64List> channels,
+    required List<List<double>> channels,
     int sampleRate = 44100,
     WavSampleFormat format = WavSampleFormat.pcm16,
     bool enableTpdfDither = true,
@@ -287,7 +287,7 @@ class CanonicalWavCodec {
 
   /// Codifica un buffer monoaural [Float64List] a RIFF/WAVE en el [format] indicado.
   static Uint8List encodeMono(
-    Float64List samples, {
+    List<double> samples, {
     int sampleRate = 44100,
     WavSampleFormat format = WavSampleFormat.pcm16,
     bool enableTpdfDither = true,
@@ -296,7 +296,7 @@ class CanonicalWavCodec {
     double inputScale = 1.0,
   }) {
     return encodeChannels(
-      channels: <Float64List>[samples],
+      channels: <List<double>>[samples],
       sampleRate: sampleRate,
       format: format,
       enableTpdfDither: enableTpdfDither,
@@ -308,7 +308,7 @@ class CanonicalWavCodec {
 
   /// Metodo de instancia compatible para codificacion monoaural 16-bit PCM.
   Uint8List encodeMono16Bit(
-    Float64List samples, {
+    List<double> samples, {
     int sampleRate = 44100,
     bool enableTpdfDither = true,
     int ditherSeed = defaultDitherSeed,
@@ -424,7 +424,7 @@ class CanonicalWavCodec {
   }
 
   /// Extrae envolvente de picos normalizados `[0.0, 1.0]` para pintado rapido en UI.
-  List<double> extractPeaks(Float64List samples, {int bucketCount = 64}) {
+  List<double> extractPeaks(List<double> samples, {int bucketCount = 64}) {
     if (samples.isEmpty || bucketCount <= 0) {
       return const <double>[];
     }

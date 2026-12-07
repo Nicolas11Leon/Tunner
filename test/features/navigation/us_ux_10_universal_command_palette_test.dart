@@ -32,7 +32,9 @@ void main() {
     memoryEngine = MemoryStudioAudioEngine();
     viewModel = TunerViewModel(
       pitchService: _FakePitchService(),
-      audioSynthesizerService: AudioSynthesizerService(audioEngine: memoryEngine),
+      audioSynthesizerService: AudioSynthesizerService(
+        audioEngine: memoryEngine,
+      ),
       seedDefaults: true,
     );
     modularRackViewModel = ModularRackViewModel();
@@ -85,8 +87,13 @@ void main() {
         expect(commandIds, contains('set_a4_440'));
         expect(commandIds, contains('set_a4_442'));
 
-        final tutorCmd = commands.firstWhere((c) => c.id == 'open_harmonic_tutor');
-        expect(tutorCmd.title, equals('Abrir Tutor Armónico (Entonación Justa & Batimentos)'));
+        final tutorCmd = commands.firstWhere(
+          (c) => c.id == 'open_harmonic_tutor',
+        );
+        expect(
+          tutorCmd.title,
+          equals('Abrir Tutor Armónico (Entonación Justa & Batimentos)'),
+        );
         expect(tutorCmd.category, equals('Pedagogía & Conservatorio'));
 
         final a432Cmd = commands.firstWhere((c) => c.id == 'set_a4_432');
@@ -96,13 +103,19 @@ void main() {
         expect(viewModel.referencePitch, equals(432.0));
 
         final a440Cmd = commands.firstWhere((c) => c.id == 'set_a4_440');
-        expect(a440Cmd.title, equals('Calibrar Referencia A4 = 440 Hz (Estándar ISO 16)'));
+        expect(
+          a440Cmd.title,
+          equals('Calibrar Referencia A4 = 440 Hz (Estándar ISO 16)'),
+        );
         expect(a440Cmd.category, equals('Afinación & DSP'));
         a440Cmd.onSelect();
         expect(viewModel.referencePitch, equals(440.0));
 
         final a442Cmd = commands.firstWhere((c) => c.id == 'set_a4_442');
-        expect(a442Cmd.title, equals('Calibrar Referencia A4 = 442 Hz (Orquesta Sinfónica)'));
+        expect(
+          a442Cmd.title,
+          equals('Calibrar Referencia A4 = 442 Hz (Orquesta Sinfónica)'),
+        );
         expect(a442Cmd.category, equals('Afinación & DSP'));
         a442Cmd.onSelect();
         expect(viewModel.referencePitch, equals(442.0));
@@ -110,15 +123,25 @@ void main() {
         // Verificar indexación dinámica de workspaceScores
         for (int i = 0; i < viewModel.workspaceScores.length; i++) {
           final score = viewModel.workspaceScores[i];
-          final scoreCmd = commands.firstWhere((c) => c.id == 'open_project_score_$i');
-          expect(scoreCmd.title, equals('Partitura del Proyecto: ${score.title}'));
+          final scoreCmd = commands.firstWhere(
+            (c) => c.id == 'open_project_score_$i',
+          );
+          expect(
+            scoreCmd.title,
+            equals('Partitura del Proyecto: ${score.title}'),
+          );
           expect(scoreCmd.category, equals('Archivos & Partituras'));
         }
 
         // Ejecutar la primera partitura del proyecto y verificar carga + navegación al tab 4
-        final firstScoreCmd = commands.firstWhere((c) => c.id == 'open_project_score_0');
+        final firstScoreCmd = commands.firstWhere(
+          (c) => c.id == 'open_project_score_0',
+        );
         firstScoreCmd.onSelect();
-        expect(viewModel.activePackage.id, equals(viewModel.workspaceScores[0].id));
+        expect(
+          viewModel.activePackage.id,
+          equals(viewModel.workspaceScores[0].id),
+        );
         expect(navigatedTab, equals(4));
 
         // Ejecutar open_harmonic_tutor abre HarmonicTutorModal
@@ -140,26 +163,32 @@ void main() {
           ChangeNotifierProvider<TunerViewModel>.value(
             value: viewModel,
             child: MaterialApp(
-              home: HomeDashboardScreen(
-                onNavigateToTab: (_) {},
-              ),
+              home: HomeDashboardScreen(onNavigateToTab: (_) {}),
             ),
           ),
         );
         await tester.pumpAndSettle();
 
         // Abrir Command Palette Universal desde el trigger CTRL+K en HomeDashboardScreen
-        final universalTrigger = find.byKey(const Key('home_universal_command_palette_trigger'));
+        final universalTrigger = find.byKey(
+          const Key('home_universal_command_palette_trigger'),
+        );
         expect(universalTrigger, findsOneWidget);
         await tester.tap(universalTrigger);
         await tester.pumpAndSettle();
 
         expect(find.byType(ProCommandPaletteModal), findsOneWidget);
-        expect(find.byKey(const Key('command_palette_shortcut_hint_badge')), findsOneWidget);
+        expect(
+          find.byKey(const Key('command_palette_shortcut_hint_badge')),
+          findsOneWidget,
+        );
         expect(find.text('CTRL+K / CTRL+P'), findsOneWidget);
 
         // Verificar barra y píldoras de filtro por categoría
-        expect(find.byKey(const Key('command_palette_category_filter_bar')), findsOneWidget);
+        expect(
+          find.byKey(const Key('command_palette_category_filter_bar')),
+          findsOneWidget,
+        );
         expect(find.byKey(const Key('cmd_filter_all')), findsOneWidget);
         expect(find.byKey(const Key('cmd_filter_navigation')), findsOneWidget);
         expect(find.byKey(const Key('cmd_filter_dsp')), findsOneWidget);
@@ -169,16 +198,25 @@ void main() {
         // Pulsar filtro de Pedagogía y verificar que aparece open_harmonic_tutor y no tab_home
         await tester.tap(find.byKey(const Key('cmd_filter_pedagogy')));
         await tester.pumpAndSettle();
-        expect(find.byKey(const Key('command_item_open_harmonic_tutor')), findsOneWidget);
+        expect(
+          find.byKey(const Key('command_item_open_harmonic_tutor')),
+          findsOneWidget,
+        );
         expect(find.byKey(const Key('command_item_tab_home')), findsNothing);
 
         // Pulsar filtro de Afinación & DSP y verificar filtrado
         await tester.tap(find.byKey(const Key('cmd_filter_dsp')));
         await tester.pumpAndSettle();
-        expect(find.byKey(const Key('command_item_open_harmonic_tutor')), findsNothing);
+        expect(
+          find.byKey(const Key('command_item_open_harmonic_tutor')),
+          findsNothing,
+        );
 
         // Combinar con búsqueda por texto "442" para seleccionar set_a4_442
-        await tester.enterText(find.byKey(const Key('command_palette_search_input')), '442');
+        await tester.enterText(
+          find.byKey(const Key('command_palette_search_input')),
+          '442',
+        );
         await tester.pumpAndSettle();
 
         final a442Item = find.byKey(const Key('command_item_set_a4_442'));

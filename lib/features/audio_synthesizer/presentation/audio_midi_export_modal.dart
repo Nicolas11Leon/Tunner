@@ -102,7 +102,9 @@ class _AudioMidiExportModalState extends State<AudioMidiExportModal> {
       decoration: BoxDecoration(
         color: palette.cardBackground,
         borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-        border: Border.all(color: palette.staffLinesColor.withValues(alpha: 0.3)),
+        border: Border.all(
+          color: palette.staffLinesColor.withValues(alpha: 0.3),
+        ),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.5),
@@ -138,7 +140,11 @@ class _AudioMidiExportModalState extends State<AudioMidiExportModal> {
                     color: palette.primaryAccent.withValues(alpha: 0.15),
                     borderRadius: BorderRadius.circular(10),
                   ),
-                  child: Icon(Icons.album, color: palette.primaryAccent, size: 22),
+                  child: Icon(
+                    Icons.album,
+                    color: palette.primaryAccent,
+                    size: 22,
+                  ),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -188,12 +194,17 @@ class _AudioMidiExportModalState extends State<AudioMidiExportModal> {
               decoration: BoxDecoration(
                 color: palette.staffBackground,
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: palette.staffLinesColor.withValues(alpha: 0.2)),
+                border: Border.all(
+                  color: palette.staffLinesColor.withValues(alpha: 0.2),
+                ),
               ),
               child: Column(
                 children: [
                   Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 8,
+                    ),
                     child: Row(
                       children: [
                         Expanded(
@@ -203,12 +214,19 @@ class _AudioMidiExportModalState extends State<AudioMidiExportModal> {
                             children: [
                               Text(
                                 "Master Mixdown WAV",
-                                style: TextStyle(color: palette.textColor, fontSize: 13, fontWeight: FontWeight.w600),
+                                style: TextStyle(
+                                  color: palette.textColor,
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w600,
+                                ),
                               ),
                               const SizedBox(height: 2),
                               Text(
                                 "Mezcla estéreo balanceada según volúmenes de consola",
-                                style: TextStyle(color: palette.textMutedColor, fontSize: 11),
+                                style: TextStyle(
+                                  color: palette.textMutedColor,
+                                  fontSize: 11,
+                                ),
                               ),
                             ],
                           ),
@@ -217,14 +235,21 @@ class _AudioMidiExportModalState extends State<AudioMidiExportModal> {
                           key: const Key('export_switch_master'),
                           value: _includeMaster,
                           activeTrackColor: palette.primaryAccent,
-                          onChanged: (val) => setState(() => _includeMaster = val),
+                          onChanged: (val) =>
+                              setState(() => _includeMaster = val),
                         ),
                       ],
                     ),
                   ),
-                  Divider(height: 1, color: palette.staffLinesColor.withValues(alpha: 0.2)),
+                  Divider(
+                    height: 1,
+                    color: palette.staffLinesColor.withValues(alpha: 0.2),
+                  ),
                   Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 8,
+                    ),
                     child: Row(
                       children: [
                         Expanded(
@@ -234,12 +259,19 @@ class _AudioMidiExportModalState extends State<AudioMidiExportModal> {
                             children: [
                               Text(
                                 "Stems Separados WAV",
-                                style: TextStyle(color: palette.textColor, fontSize: 13, fontWeight: FontWeight.w600),
+                                style: TextStyle(
+                                  color: palette.textColor,
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w600,
+                                ),
                               ),
                               const SizedBox(height: 2),
                               Text(
                                 "Pistas aisladas de melodía, acompañamiento y metrónomo",
-                                style: TextStyle(color: palette.textMutedColor, fontSize: 11),
+                                style: TextStyle(
+                                  color: palette.textMutedColor,
+                                  fontSize: 11,
+                                ),
                               ),
                             ],
                           ),
@@ -248,14 +280,21 @@ class _AudioMidiExportModalState extends State<AudioMidiExportModal> {
                           key: const Key('export_switch_stems'),
                           value: _includeStems,
                           activeTrackColor: palette.primaryAccent,
-                          onChanged: (val) => setState(() => _includeStems = val),
+                          onChanged: (val) =>
+                              setState(() => _includeStems = val),
                         ),
                       ],
                     ),
                   ),
-                  Divider(height: 1, color: palette.staffLinesColor.withValues(alpha: 0.2)),
+                  Divider(
+                    height: 1,
+                    color: palette.staffLinesColor.withValues(alpha: 0.2),
+                  ),
                   Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 8,
+                    ),
                     child: Row(
                       children: [
                         Expanded(
@@ -265,12 +304,19 @@ class _AudioMidiExportModalState extends State<AudioMidiExportModal> {
                             children: [
                               Text(
                                 "Archivo MIDI Canónico (.mid)",
-                                style: TextStyle(color: palette.textColor, fontSize: 13, fontWeight: FontWeight.w600),
+                                style: TextStyle(
+                                  color: palette.textColor,
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w600,
+                                ),
                               ),
                               const SizedBox(height: 2),
                               Text(
                                 "Secuencia Standard MIDI SMF con métrica y tempo 480 PPQN",
-                                style: TextStyle(color: palette.textMutedColor, fontSize: 11),
+                                style: TextStyle(
+                                  color: palette.textMutedColor,
+                                  fontSize: 11,
+                                ),
                               ),
                             ],
                           ),
@@ -279,15 +325,22 @@ class _AudioMidiExportModalState extends State<AudioMidiExportModal> {
                           key: const Key('export_switch_midi'),
                           value: _includeMidi,
                           activeTrackColor: palette.primaryAccent,
-                          onChanged: (val) => setState(() => _includeMidi = val),
+                          onChanged: (val) =>
+                              setState(() => _includeMidi = val),
                         ),
                       ],
                     ),
                   ),
                   if (widget.viewModel.activeRecording != null) ...[
-                    Divider(height: 1, color: palette.staffLinesColor.withValues(alpha: 0.2)),
+                    Divider(
+                      height: 1,
+                      color: palette.staffLinesColor.withValues(alpha: 0.2),
+                    ),
                     Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 8,
+                      ),
                       child: Row(
                         children: [
                           Expanded(
@@ -297,12 +350,19 @@ class _AudioMidiExportModalState extends State<AudioMidiExportModal> {
                               children: [
                                 Text(
                                   "Toma de Práctica Grabada",
-                                  style: TextStyle(color: palette.textColor, fontSize: 13, fontWeight: FontWeight.w600),
+                                  style: TextStyle(
+                                    color: palette.textColor,
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w600,
+                                  ),
                                 ),
                                 const SizedBox(height: 2),
                                 Text(
                                   "Audio registrado por micrófono en sesión",
-                                  style: TextStyle(color: palette.textMutedColor, fontSize: 11),
+                                  style: TextStyle(
+                                    color: palette.textMutedColor,
+                                    fontSize: 11,
+                                  ),
                                 ),
                               ],
                             ),
@@ -311,7 +371,8 @@ class _AudioMidiExportModalState extends State<AudioMidiExportModal> {
                             key: const Key('export_switch_take'),
                             value: _includeRecordedTake,
                             activeTrackColor: palette.secondaryAccent,
-                            onChanged: (val) => setState(() => _includeRecordedTake = val),
+                            onChanged: (val) =>
+                                setState(() => _includeRecordedTake = val),
                           ),
                         ],
                       ),
@@ -328,7 +389,11 @@ class _AudioMidiExportModalState extends State<AudioMidiExportModal> {
               children: [
                 Text(
                   "Frecuencia de Muestreo:",
-                  style: TextStyle(color: palette.textColor, fontSize: 12, fontWeight: FontWeight.w600),
+                  style: TextStyle(
+                    color: palette.textColor,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
                 const Spacer(),
                 ChoiceChip(
@@ -337,7 +402,9 @@ class _AudioMidiExportModalState extends State<AudioMidiExportModal> {
                   onSelected: (_) => setState(() => _sampleRate = 44100),
                   selectedColor: palette.primaryAccent.withValues(alpha: 0.2),
                   labelStyle: TextStyle(
-                    color: _sampleRate == 44100 ? palette.primaryAccent : palette.textMutedColor,
+                    color: _sampleRate == 44100
+                        ? palette.primaryAccent
+                        : palette.textMutedColor,
                     fontSize: 11,
                     fontWeight: FontWeight.bold,
                   ),
@@ -349,7 +416,9 @@ class _AudioMidiExportModalState extends State<AudioMidiExportModal> {
                   onSelected: (_) => setState(() => _sampleRate = 48000),
                   selectedColor: palette.primaryAccent.withValues(alpha: 0.2),
                   labelStyle: TextStyle(
-                    color: _sampleRate == 48000 ? palette.primaryAccent : palette.textMutedColor,
+                    color: _sampleRate == 48000
+                        ? palette.primaryAccent
+                        : palette.textMutedColor,
                     fontSize: 11,
                     fontWeight: FontWeight.bold,
                   ),
@@ -366,17 +435,27 @@ class _AudioMidiExportModalState extends State<AudioMidiExportModal> {
                   ? const SizedBox(
                       width: 18,
                       height: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2, color: Colors.black),
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: Colors.black,
+                      ),
                     )
                   : const Icon(Icons.save_alt, size: 18, color: Colors.black),
               label: Text(
-                _isProcessing ? "Sintetizando Audio y MIDI..." : "Sintetizar y Guardar Stems",
-                style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.black),
+                _isProcessing
+                    ? "Sintetizando Audio y MIDI..."
+                    : "Sintetizar y Guardar Stems",
+                style: const TextStyle(
+                  fontWeight: FontWeight.bold,
+                  color: Colors.black,
+                ),
               ),
               style: ElevatedButton.styleFrom(
                 backgroundColor: palette.primaryAccent,
                 padding: const EdgeInsets.symmetric(vertical: 14),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
               ),
               onPressed: _isProcessing ? null : _handleExport,
             ),
@@ -398,7 +477,9 @@ class _AudioMidiExportModalState extends State<AudioMidiExportModal> {
                 color: palette.staffBackground,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(12),
-                  side: BorderSide(color: palette.staffLinesColor.withValues(alpha: 0.2)),
+                  side: BorderSide(
+                    color: palette.staffLinesColor.withValues(alpha: 0.2),
+                  ),
                 ),
                 child: ListView.separated(
                   shrinkWrap: true,
@@ -416,7 +497,9 @@ class _AudioMidiExportModalState extends State<AudioMidiExportModal> {
                       dense: true,
                       leading: Icon(
                         isWav ? Icons.graphic_eq : Icons.music_note,
-                        color: isWav ? palette.primaryAccent : palette.secondaryAccent,
+                        color: isWav
+                            ? palette.primaryAccent
+                            : palette.secondaryAccent,
                         size: 20,
                       ),
                       title: Text(
@@ -437,11 +520,18 @@ class _AudioMidiExportModalState extends State<AudioMidiExportModal> {
                         overflow: TextOverflow.ellipsis,
                       ),
                       trailing: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 4,
+                        ),
                         decoration: BoxDecoration(
                           color: palette.cardBackground,
                           borderRadius: BorderRadius.circular(6),
-                          border: Border.all(color: palette.staffLinesColor.withValues(alpha: 0.3)),
+                          border: Border.all(
+                            color: palette.staffLinesColor.withValues(
+                              alpha: 0.3,
+                            ),
+                          ),
                         ),
                         child: Text(
                           f.formattedSize,

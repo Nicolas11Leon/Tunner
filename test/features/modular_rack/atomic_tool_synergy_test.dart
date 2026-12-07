@@ -52,10 +52,13 @@ void main() {
       bus.dispose();
     });
 
-    test('SignalType extensions includes tuningCalibration and spectralData', () {
-      expect(SignalType.tuningCalibration.code, equals('tuning_calibration'));
-      expect(SignalType.spectralData.code, equals('spectral_data'));
-    });
+    test(
+      'SignalType extensions includes tuningCalibration and spectralData',
+      () {
+        expect(SignalType.tuningCalibration.code, equals('tuning_calibration'));
+        expect(SignalType.spectralData.code, equals('spectral_data'));
+      },
+    );
 
     test('Node registration and atomic signal delivery in < 1ms', () async {
       const inputPort = PortId(
@@ -86,7 +89,12 @@ void main() {
       expect(bus.registeredNodes.containsKey('node_score'), isTrue);
 
       // Conectar metrónomo -> partitura
-      bus.addConnection(ModuleConnection.pointToPoint(source: outputPort, destination: inputPort));
+      bus.addConnection(
+        ModuleConnection.pointToPoint(
+          source: outputPort,
+          destination: inputPort,
+        ),
+      );
 
       // Emitir tick de metrónomo
       final tickEvent = ClockTickEvent(
@@ -130,65 +138,79 @@ void main() {
       );
 
       expect(
-        () => bus.addConnection(ModuleConnection.pointToPoint(source: audioPort, destination: clockPort)),
+        () => bus.addConnection(
+          ModuleConnection.pointToPoint(
+            source: audioPort,
+            destination: clockPort,
+          ),
+        ),
         throwsArgumentError,
       );
     });
 
-    test('Global broadcast delivers signal to all compatible active nodes', () async {
-      final tunerNode = MockInstrumentNode(
-        nodeId: 'tuner_1',
-        moduleType: RackModuleType.strobeTuner,
-        declaredInputPorts: [],
-        declaredOutputPorts: [],
-        acceptedSignalTypes: {SignalType.tuningCalibration},
-      );
+    test(
+      'Global broadcast delivers signal to all compatible active nodes',
+      () async {
+        final tunerNode = MockInstrumentNode(
+          nodeId: 'tuner_1',
+          moduleType: RackModuleType.strobeTuner,
+          declaredInputPorts: [],
+          declaredOutputPorts: [],
+          acceptedSignalTypes: {SignalType.tuningCalibration},
+        );
 
-      final droneNode = MockInstrumentNode(
-        nodeId: 'drone_1',
-        moduleType: RackModuleType.harmonicDrone,
-        declaredInputPorts: [],
-        declaredOutputPorts: [],
-        acceptedSignalTypes: {SignalType.tuningCalibration},
-      );
+        final droneNode = MockInstrumentNode(
+          nodeId: 'drone_1',
+          moduleType: RackModuleType.harmonicDrone,
+          declaredInputPorts: [],
+          declaredOutputPorts: [],
+          acceptedSignalTypes: {SignalType.tuningCalibration},
+        );
 
-      final metroNode = MockInstrumentNode(
-        nodeId: 'metro_1',
-        moduleType: RackModuleType.metronome,
-        declaredInputPorts: [],
-        declaredOutputPorts: [],
-        acceptedSignalTypes: {SignalType.transportControl}, // No acepta calibración
-      );
+        final metroNode = MockInstrumentNode(
+          nodeId: 'metro_1',
+          moduleType: RackModuleType.metronome,
+          declaredInputPorts: [],
+          declaredOutputPorts: [],
+          acceptedSignalTypes: {
+            SignalType.transportControl,
+          }, // No acepta calibración
+        );
 
-      bus.registerNode(tunerNode);
-      bus.registerNode(droneNode);
-      bus.registerNode(metroNode);
+        bus.registerNode(tunerNode);
+        bus.registerNode(droneNode);
+        bus.registerNode(metroNode);
 
-      final calibEvent = TuningCalibrationEvent(
-        eventId: 'calib_1',
-        sourcePort: const PortId(
-          id: 'calib_out',
-          displayName: 'Calibración Out',
-          ownerModuleId: 'master',
-          signalType: SignalType.tuningCalibration,
-          direction: PortDirection.output,
-        ),
-        timestampMicros: 2000,
-        referenceA4Hz: 432.0,
-        temperamentName: 'pythagorean',
-      );
+        final calibEvent = TuningCalibrationEvent(
+          eventId: 'calib_1',
+          sourcePort: const PortId(
+            id: 'calib_out',
+            displayName: 'Calibración Out',
+            ownerModuleId: 'master',
+            signalType: SignalType.tuningCalibration,
+            direction: PortDirection.output,
+          ),
+          timestampMicros: 2000,
+          referenceA4Hz: 432.0,
+          temperamentName: 'pythagorean',
+        );
 
-      bus.broadcastGlobalSignal(calibEvent);
+        bus.broadcastGlobalSignal(calibEvent);
 
-      await Future<void>.delayed(const Duration(milliseconds: 5));
+        await Future<void>.delayed(const Duration(milliseconds: 5));
 
-      expect(tunerNode.receivedEvents.length, equals(1));
-      expect(droneNode.receivedEvents.length, equals(1));
-      expect(metroNode.receivedEvents.length, equals(0)); // Ignorado limpiamente
+        expect(tunerNode.receivedEvents.length, equals(1));
+        expect(droneNode.receivedEvents.length, equals(1));
+        expect(
+          metroNode.receivedEvents.length,
+          equals(0),
+        ); // Ignorado limpiamente
 
-      final tunerEv = tunerNode.receivedEvents.first as TuningCalibrationEvent;
-      expect(tunerEv.referenceA4Hz, equals(432.0));
-    });
+        final tunerEv =
+            tunerNode.receivedEvents.first as TuningCalibrationEvent;
+        expect(tunerEv.referenceA4Hz, equals(432.0));
+      },
+    );
 
     test('Powered off node ignores incoming signals gracefully', () async {
       final node = MockInstrumentNode(
@@ -239,37 +261,46 @@ void main() {
       expect(viewModel.activeModules.length, equals(4));
     });
 
-    test('Transport controls dispatch global TransportControlEvent to nodes', () {
-      viewModel.toggleMasterSession();
-      expect(viewModel.isSessionRunning, isTrue);
+    test(
+      'Transport controls dispatch global TransportControlEvent to nodes',
+      () {
+        viewModel.toggleMasterSession();
+        expect(viewModel.isSessionRunning, isTrue);
 
-      viewModel.toggleMasterRecording();
-      expect(viewModel.isRecording, isTrue);
+        viewModel.toggleMasterRecording();
+        expect(viewModel.isRecording, isTrue);
 
-      viewModel.stopMasterSession();
-      expect(viewModel.isSessionRunning, isFalse);
-      expect(viewModel.isRecording, isFalse);
-    });
+        viewModel.stopMasterSession();
+        expect(viewModel.isSessionRunning, isFalse);
+        expect(viewModel.isRecording, isFalse);
+      },
+    );
 
-    test('Customization changes broadcast TuningCalibrationEvent to rack nodes', () {
-      final newCustom = viewModel.customization.copyWith(
-        referencePitchA4: 415.0,
-      );
+    test(
+      'Customization changes broadcast TuningCalibrationEvent to rack nodes',
+      () {
+        final newCustom = viewModel.customization.copyWith(
+          referencePitchA4: 415.0,
+        );
 
-      viewModel.updateCustomization(newCustom);
-      expect(viewModel.customization.referencePitchA4, equals(415.0));
-    });
+        viewModel.updateCustomization(newCustom);
+        expect(viewModel.customization.referencePitchA4, equals(415.0));
+      },
+    );
 
-    test('Adding and removing modules dynamically syncs SignalBus nodes without leaks', () {
-      viewModel.addModule(RackModuleType.vocalAutoTune);
-      expect(viewModel.activeModules.length, equals(5));
-      expect(viewModel.signalBus.registeredNodes.length, equals(5));
+    test(
+      'Adding and removing modules dynamically syncs SignalBus nodes without leaks',
+      () {
+        viewModel.addModule(RackModuleType.vocalAutoTune);
+        expect(viewModel.activeModules.length, equals(5));
+        expect(viewModel.signalBus.registeredNodes.length, equals(5));
 
-      final addedId = viewModel.activeModules.last.moduleId;
-      viewModel.removeModule(addedId);
+        final addedId = viewModel.activeModules.last.moduleId;
+        viewModel.removeModule(addedId);
 
-      expect(viewModel.activeModules.length, equals(4));
-      expect(viewModel.signalBus.registeredNodes.length, equals(4));
-    });
+        expect(viewModel.activeModules.length, equals(4));
+        expect(viewModel.signalBus.registeredNodes.length, equals(4));
+      },
+    );
   });
 }

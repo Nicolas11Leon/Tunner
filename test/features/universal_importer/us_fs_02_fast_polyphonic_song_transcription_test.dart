@@ -76,7 +76,9 @@ Uint8List _buildPolyphonicSongWav({
 
     // Golpe percusivo determinista cada 0.5 s (120 BPM)
     final beatPhase = t % 0.5;
-    final percussion = beatPhase < 0.04 ? (0.25 * (rng.nextDouble() * 2.0 - 1.0)) : 0.0;
+    final percussion = beatPhase < 0.04
+        ? (0.25 * (rng.nextDouble() * 2.0 - 1.0))
+        : 0.0;
 
     samples[i] = lead + chordThird + chordFifth + bass + percussion;
   }
@@ -91,7 +93,10 @@ void main() {
     test(
       'transcribe un WAV polifónico de 60 segundos (2,646,000 muestras) en < 800 ms con notas reales y 4 stems',
       () async {
-        final wavBytes = _buildPolyphonicSongWav(durationSeconds: 60, sampleRate: 44100);
+        final wavBytes = _buildPolyphonicSongWav(
+          durationSeconds: 60,
+          sampleRate: 44100,
+        );
 
         final stopwatch = Stopwatch()..start();
         final result = await importer.parseScoreData(
@@ -103,7 +108,8 @@ void main() {
         expect(
           stopwatch.elapsedMilliseconds,
           lessThan(800),
-          reason: 'La transcripción acotada a <= 480 ventanas debe completarse en < 800 ms '
+          reason:
+              'La transcripción acotada a <= 480 ventanas debe completarse en < 800 ms '
               '(tomó ${stopwatch.elapsedMilliseconds} ms).',
         );
         expect(result.format, equals('AudioWAV'));
@@ -122,9 +128,13 @@ void main() {
       'activa el extractor de respaldo ZCR-RMS cuando MPM rechaza todas las ventanas en mezcla densa',
       () {
         const strictEngine = AudioToScoreTranscriptionEngine(
-          minClarity: 0.99, // Fuerza rechazo en MPM sobre mezcla polifónica + ruido
+          minClarity:
+              0.99, // Fuerza rechazo en MPM sobre mezcla polifónica + ruido
         );
-        final wavBytes = _buildPolyphonicSongWav(durationSeconds: 4, sampleRate: 44100);
+        final wavBytes = _buildPolyphonicSongWav(
+          durationSeconds: 4,
+          sampleRate: 44100,
+        );
 
         final score = strictEngine.transcribeAudioFile(
           audioBytes: wavBytes,
@@ -153,32 +163,35 @@ void main() {
       expect(result.package.tracks.length, equals(4));
     });
 
-    test('mantiene precisión exacta de tono puro (La4 = 440 Hz) con minClarity = 0.32', () {
-      const sampleRate = 44100;
-      final samples = Float64List(sampleRate * 2);
-      for (int i = 0; i < samples.length; i++) {
-        samples[i] = 0.7 * math.sin(2.0 * math.pi * 440.0 * (i / sampleRate));
-      }
-      final toneWav = _encodePcm16MonoWav(samples, sampleRate: sampleRate);
+    test(
+      'mantiene precisión exacta de tono puro (La4 = 440 Hz) con minClarity = 0.32',
+      () {
+        const sampleRate = 44100;
+        final samples = Float64List(sampleRate * 2);
+        for (int i = 0; i < samples.length; i++) {
+          samples[i] = 0.7 * math.sin(2.0 * math.pi * 440.0 * (i / sampleRate));
+        }
+        final toneWav = _encodePcm16MonoWav(samples, sampleRate: sampleRate);
 
-      final result = importer.transcribeAudioToScoreResult(
-        bytes: toneWav,
-        fileName: 'la4_puro.wav',
-        bpm: 128,
-        timeSignature: TimeSignature.commonTime44,
-      );
+        final result = importer.transcribeAudioToScoreResult(
+          bytes: toneWav,
+          fileName: 'la4_puro.wav',
+          bpm: 128,
+          timeSignature: TimeSignature.commonTime44,
+        );
 
-      final pitchedNotes = result.package.score.measures
-          .expand((m) => m.notes)
-          .where((n) => !n.isRest)
-          .toList();
+        final pitchedNotes = result.package.score.measures
+            .expand((m) => m.notes)
+            .where((n) => !n.isRest)
+            .toList();
 
-      expect(pitchedNotes, isNotEmpty);
-      expect(pitchedNotes.first.noteName, equals('La4'));
-      expect(result.package.defaultBpm, equals(128));
-      expect(result.package.score.baseBpm, equals(128));
-      expect(result.package.tracks.length, equals(4));
-      expect(result.package.stemScores.length, equals(4));
-    });
+        expect(pitchedNotes, isNotEmpty);
+        expect(pitchedNotes.first.noteName, equals('La4'));
+        expect(result.package.defaultBpm, equals(128));
+        expect(result.package.score.baseBpm, equals(128));
+        expect(result.package.tracks.length, equals(4));
+        expect(result.package.stemScores.length, equals(4));
+      },
+    );
   });
 }

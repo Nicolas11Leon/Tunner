@@ -14,8 +14,14 @@ void main() {
     });
 
     test('lowShelf with positive gain amplifies low frequency sine wave', () {
-      final flatFilter = StudioMasterBiquadFilter.lowShelf(frequency: 100.0, gainDb: 0.0);
-      final boostFilter = StudioMasterBiquadFilter.lowShelf(frequency: 100.0, gainDb: 6.0);
+      final flatFilter = StudioMasterBiquadFilter.lowShelf(
+        frequency: 100.0,
+        gainDb: 0.0,
+      );
+      final boostFilter = StudioMasterBiquadFilter.lowShelf(
+        frequency: 100.0,
+        gainDb: 6.0,
+      );
 
       const sampleRate = 44100;
       const freq = 60.0; // Frecuencia dentro del rango del Low Shelf
@@ -38,7 +44,11 @@ void main() {
     });
 
     test('peaking bell filter boosts center frequency', () {
-      final boostMid = StudioMasterBiquadFilter.peaking(frequency: 1000.0, gainDb: 6.0, q: 1.0);
+      final boostMid = StudioMasterBiquadFilter.peaking(
+        frequency: 1000.0,
+        gainDb: 6.0,
+        q: 1.0,
+      );
       const sampleRate = 44100;
       const freq = 1000.0;
 
@@ -58,7 +68,10 @@ void main() {
     });
 
     test('highShelf filter attenuates high frequencies on cut', () {
-      final cutHigh = StudioMasterBiquadFilter.highShelf(frequency: 8000.0, gainDb: -6.0);
+      final cutHigh = StudioMasterBiquadFilter.highShelf(
+        frequency: 8000.0,
+        gainDb: -6.0,
+      );
       const sampleRate = 44100;
       const freq = 12000.0; // Frecuencia dentro del rango del High Shelf
 
@@ -78,7 +91,10 @@ void main() {
     });
 
     test('reset clears internal filter memory without NaN or infinity', () {
-      final filter = StudioMasterBiquadFilter.peaking(frequency: 1000.0, gainDb: 6.0);
+      final filter = StudioMasterBiquadFilter.peaking(
+        frequency: 1000.0,
+        gainDb: 6.0,
+      );
       filter.processStereoSample(1.0, 1.0);
       filter.reset();
       final (yL, yR) = filter.processStereoSample(0.0, 0.0);
@@ -161,16 +177,19 @@ void main() {
       expect(restored.isMasterRecording, isTrue);
     });
 
-    test('defaultConfiguration provides 0 dB flat EQ and inactive recording', () {
-      final def = AudioDeviceMatrixEntity.defaultConfiguration();
-      expect(def.eqLowDb, 0.0);
-      expect(def.eqMidDb, 0.0);
-      expect(def.eqHighDb, 0.0);
-      expect(def.isEqBypassed, isFalse);
-      expect(def.compThresholdDb, 0.0);
-      expect(def.compRatio, 2.0);
-      expect(def.isCompBypassed, isFalse);
-      expect(def.isMasterRecording, isFalse);
-    });
+    test(
+      'defaultConfiguration provides 0 dB flat EQ and inactive recording',
+      () {
+        final def = AudioDeviceMatrixEntity.defaultConfiguration();
+        expect(def.eqLowDb, 0.0);
+        expect(def.eqMidDb, 0.0);
+        expect(def.eqHighDb, 0.0);
+        expect(def.isEqBypassed, isFalse);
+        expect(def.compThresholdDb, 0.0);
+        expect(def.compRatio, 2.0);
+        expect(def.isCompBypassed, isFalse);
+        expect(def.isMasterRecording, isFalse);
+      },
+    );
   });
 }

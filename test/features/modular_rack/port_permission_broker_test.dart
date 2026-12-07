@@ -41,9 +41,12 @@ void main() {
       ownerModuleId: 'module_mic',
     );
 
-    test('authorizes valid connection between different modules and matching signal type', () {
-      expect(broker.canAuthorizeConnection(micOut, tunerIn), isTrue);
-    });
+    test(
+      'authorizes valid connection between different modules and matching signal type',
+      () {
+        expect(broker.canAuthorizeConnection(micOut, tunerIn), isTrue);
+      },
+    );
 
     test('rejects connection if signal types do not match', () {
       expect(broker.canAuthorizeConnection(tunerNoteOut, tunerIn), isFalse);
@@ -62,14 +65,33 @@ void main() {
   });
 
   group('PortPermissionBroker - Acoustic Safety & Permissions', () {
-    test('authorizes live monitoring only if headphones or external interface are connected', () {
-      expect(broker.canAuthorizeLiveMonitoring(isHeadphonesOrInterfaceConnected: false), isFalse);
-      expect(broker.canAuthorizeLiveMonitoring(isHeadphonesOrInterfaceConnected: true), isTrue);
-    });
+    test(
+      'authorizes live monitoring only if headphones or external interface are connected',
+      () {
+        expect(
+          broker.canAuthorizeLiveMonitoring(
+            isHeadphonesOrInterfaceConnected: false,
+          ),
+          isFalse,
+        );
+        expect(
+          broker.canAuthorizeLiveMonitoring(
+            isHeadphonesOrInterfaceConnected: true,
+          ),
+          isTrue,
+        );
+      },
+    );
 
     test('blocks audio emission during noise calibration mode', () {
-      expect(broker.canAuthorizeAudioEmission(isCalibrationActive: true), isFalse);
-      expect(broker.canAuthorizeAudioEmission(isCalibrationActive: false), isTrue);
+      expect(
+        broker.canAuthorizeAudioEmission(isCalibrationActive: true),
+        isFalse,
+      );
+      expect(
+        broker.canAuthorizeAudioEmission(isCalibrationActive: false),
+        isTrue,
+      );
     });
 
     test('generates safety warning reason when monitoring is denied', () {

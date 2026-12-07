@@ -24,8 +24,9 @@ class _Arch3FakePlatformFileGateway implements IPlatformFileGateway {
   Future<String> getTemporaryDirectoryPath() async => '/tmp/tunner_arch3_temp';
 
   @override
-  Future<PlatformPickedFile?> pickFile({List<String>? allowedExtensions}) async =>
-      null;
+  Future<PlatformPickedFile?> pickFile({
+    List<String>? allowedExtensions,
+  }) async => null;
 
   @override
   Future<String> saveExportedBytes(String fileName, Uint8List bytes) async =>
@@ -85,8 +86,9 @@ void main() {
         final ids = commands.map((c) => c.id).toSet();
         expect(ids.length, equals(commands.length));
 
-        final toggleSidebarCmd =
-            commands.firstWhere((c) => c.id == 'toggle_sidebar');
+        final toggleSidebarCmd = commands.firstWhere(
+          (c) => c.id == 'toggle_sidebar',
+        );
         toggleSidebarCmd.onSelect();
         expect(sidebarToggled, isTrue);
 
@@ -170,7 +172,10 @@ void main() {
         );
 
         expect(find.byKey(const Key('essential_note_display')), findsOneWidget);
-        expect(find.byKey(const Key('essential_mic_toggle_btn')), findsOneWidget);
+        expect(
+          find.byKey(const Key('essential_mic_toggle_btn')),
+          findsOneWidget,
+        );
         expect(
           find.byKey(const Key('essential_switch_to_pro_card')),
           findsOneWidget,

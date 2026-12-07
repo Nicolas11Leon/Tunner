@@ -228,14 +228,14 @@ class InMemoryMediaVaultRepository implements IMediaVaultRepository {
     }
   }
 
-  Float64List _generateMusicalSequence(
+  Float32List _generateMusicalSequence(
     int sampleRate,
     int durationMs,
     List<double> freqsHz, {
     double amplitude = 0.4,
   }) {
     final length = (sampleRate * durationMs) ~/ 1000;
-    final out = Float64List(length);
+    final out = Float32List(length);
     final stepLen = math.max(1, length ~/ freqsHz.length);
     for (int i = 0; i < length; i++) {
       final stepIdx = math.min(freqsHz.length - 1, i ~/ stepLen);

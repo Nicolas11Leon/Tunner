@@ -104,32 +104,35 @@ void main() {
       }
     });
 
-    test('Decodifica PCM 24-bit estereo con downmix mono y canales separados', () {
-      const int sr = 48000;
-      final left = List<double>.generate(256, (i) => i.isEven ? 0.5 : -0.5);
-      final right = List<double>.generate(256, (i) => i.isEven ? -0.1 : 0.9);
-      final wav = _buildTestWav(
-        audioFormat: 1,
-        bitsPerSample: 24,
-        channels: 2,
-        sampleRate: sr,
-        channelSamples: [left, right],
-        includeJunkChunk: true,
-      );
+    test(
+      'Decodifica PCM 24-bit estereo con downmix mono y canales separados',
+      () {
+        const int sr = 48000;
+        final left = List<double>.generate(256, (i) => i.isEven ? 0.5 : -0.5);
+        final right = List<double>.generate(256, (i) => i.isEven ? -0.1 : 0.9);
+        final wav = _buildTestWav(
+          audioFormat: 1,
+          bitsPerSample: 24,
+          channels: 2,
+          sampleRate: sr,
+          channelSamples: [left, right],
+          includeJunkChunk: true,
+        );
 
-      final decoded = OfflineWavDecoder.decode(wav);
-      expect(decoded.sampleRate, equals(sr));
-      expect(decoded.channels, equals(2));
-      expect(decoded.bitsPerSample, equals(24));
-      expect(decoded.isStereo, isTrue);
-      expect(decoded.channelSamples.length, equals(2));
+        final decoded = OfflineWavDecoder.decode(wav);
+        expect(decoded.sampleRate, equals(sr));
+        expect(decoded.channels, equals(2));
+        expect(decoded.bitsPerSample, equals(24));
+        expect(decoded.isStereo, isTrue);
+        expect(decoded.channelSamples.length, equals(2));
 
-      for (int i = 0; i < 256; i++) {
-        expect(decoded.channelSamples[0][i], closeTo(left[i], 1e-5));
-        expect(decoded.channelSamples[1][i], closeTo(right[i], 1e-5));
-        expect(decoded.samples[i], closeTo((left[i] + right[i]) * 0.5, 1e-5));
-      }
-    });
+        for (int i = 0; i < 256; i++) {
+          expect(decoded.channelSamples[0][i], closeTo(left[i], 1e-5));
+          expect(decoded.channelSamples[1][i], closeTo(right[i], 1e-5));
+          expect(decoded.samples[i], closeTo((left[i] + right[i]) * 0.5, 1e-5));
+        }
+      },
+    );
 
     test('Decodifica IEEE Float 32-bit estereo con alta precision', () {
       const int sr = 44100;
@@ -162,17 +165,20 @@ void main() {
       }
     });
 
-    test('Lanza FormatException ante buffers corruptos o formatos no soportados', () {
-      expect(
-        () => OfflineWavDecoder.decode(Uint8List(16)),
-        throwsA(isA<FormatException>()),
-      );
+    test(
+      'Lanza FormatException ante buffers corruptos o formatos no soportados',
+      () {
+        expect(
+          () => OfflineWavDecoder.decode(Uint8List(16)),
+          throwsA(isA<FormatException>()),
+        );
 
-      final badHeader = Uint8List(64);
-      expect(
-        () => OfflineWavDecoder.decode(badHeader),
-        throwsA(isA<FormatException>()),
-      );
-    });
+        final badHeader = Uint8List(64);
+        expect(
+          () => OfflineWavDecoder.decode(badHeader),
+          throwsA(isA<FormatException>()),
+        );
+      },
+    );
   });
 }

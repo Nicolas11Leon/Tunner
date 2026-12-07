@@ -28,21 +28,24 @@ void main() {
       expect(result.tempoMark.italianName, equals('Allegro'));
     });
 
-    test('Steady taps separated by 1000 ms calculate 60 BPM with near-zero jitter', () {
-      int time = 0;
-      TapTempoResult? lastResult;
+    test(
+      'Steady taps separated by 1000 ms calculate 60 BPM with near-zero jitter',
+      () {
+        int time = 0;
+        TapTempoResult? lastResult;
 
-      for (int i = 0; i < 5; i++) {
-        lastResult = engine.recordTap(time);
-        time += 1000;
-      }
+        for (int i = 0; i < 5; i++) {
+          lastResult = engine.recordTap(time);
+          time += 1000;
+        }
 
-      expect(lastResult, isNotNull);
-      expect(lastResult!.bpm, equals(60));
-      expect(lastResult.jitterMs, lessThan(1.0));
-      expect(lastResult.stabilityDescription, contains('Metronómico'));
-      expect(lastResult.tempoMark.italianName, equals('Adagio'));
-    });
+        expect(lastResult, isNotNull);
+        expect(lastResult!.bpm, equals(60));
+        expect(lastResult.jitterMs, lessThan(1.0));
+        expect(lastResult.stabilityDescription, contains('Metronómico'));
+        expect(lastResult.tempoMark.italianName, equals('Adagio'));
+      },
+    );
 
     test('Fast steady taps separated by 250 ms calculate 240 BPM', () {
       int time = 1000;
@@ -69,16 +72,19 @@ void main() {
       expect(resetResult.isCalibrated, isFalse);
     });
 
-    test('Irregular taps calculate non-zero jitter and appropriate stability label', () {
-      engine.recordTap(0);
-      engine.recordTap(450);  // delta 450
-      engine.recordTap(1000); // delta 550
-      final result = engine.recordTap(1480); // delta 480
+    test(
+      'Irregular taps calculate non-zero jitter and appropriate stability label',
+      () {
+        engine.recordTap(0);
+        engine.recordTap(450); // delta 450
+        engine.recordTap(1000); // delta 550
+        final result = engine.recordTap(1480); // delta 480
 
-      expect(result.tapCount, equals(4));
-      expect(result.jitterMs, greaterThan(15.0));
-      expect(result.jitterPercentage, greaterThan(2.0));
-    });
+        expect(result.tapCount, equals(4));
+        expect(result.jitterMs, greaterThan(15.0));
+        expect(result.jitterPercentage, greaterThan(2.0));
+      },
+    );
 
     test('Clamps BPM strictly between minBpm (20) and maxBpm (300)', () {
       // Very fast (100 ms = 600 BPM)

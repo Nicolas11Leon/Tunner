@@ -14,7 +14,9 @@ void main() {
       );
       expect(rec1.formattedDuration, "00:45");
 
-      final rec2 = rec1.copyWith(duration: const Duration(minutes: 2, seconds: 5));
+      final rec2 = rec1.copyWith(
+        duration: const Duration(minutes: 2, seconds: 5),
+      );
       expect(rec2.formattedDuration, "02:05");
     });
 
@@ -41,10 +43,7 @@ void main() {
         waveformPeaks: const [0.1, 0.4, 0.8],
       );
 
-      final modified = original.copyWith(
-        songTitle: "Escala Menor",
-        bpm: 90,
-      );
+      final modified = original.copyWith(songTitle: "Escala Menor", bpm: 90);
 
       expect(modified.id, "orig");
       expect(modified.filePath, "/path/a.m4a");

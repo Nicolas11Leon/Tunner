@@ -16,16 +16,28 @@ void main() {
 
     test('Throws FormatException on invalid TTC format or values', () {
       // Formato incompleto
-      expect(() => TaskTaxonomyCode.parse('EAR.01.INTV'), throwsFormatException);
+      expect(
+        () => TaskTaxonomyCode.parse('EAR.01.INTV'),
+        throwsFormatException,
+      );
 
       // Dominio inexistente
-      expect(() => TaskTaxonomyCode.parse('XYZ.01.INTV.001'), throwsFormatException);
+      expect(
+        () => TaskTaxonomyCode.parse('XYZ.01.INTV.001'),
+        throwsFormatException,
+      );
 
       // Nivel fuera de rango
-      expect(() => TaskTaxonomyCode.parse('EAR.99.INTV.001'), throwsFormatException);
+      expect(
+        () => TaskTaxonomyCode.parse('EAR.99.INTV.001'),
+        throwsFormatException,
+      );
 
       // Subtipo desconocido
-      expect(() => TaskTaxonomyCode.parse('EAR.01.ABCD.001'), throwsFormatException);
+      expect(
+        () => TaskTaxonomyCode.parse('EAR.01.ABCD.001'),
+        throwsFormatException,
+      );
     });
 
     test('tryParse returns null on invalid input without throwing', () {

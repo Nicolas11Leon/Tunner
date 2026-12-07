@@ -7,11 +7,7 @@ class StudioBadge extends StatelessWidget {
   final String label;
   final Color? accentColor;
 
-  const StudioBadge({
-    super.key,
-    required this.label,
-    this.accentColor,
-  });
+  const StudioBadge({super.key, required this.label, this.accentColor});
 
   @override
   Widget build(BuildContext context) {

@@ -17,12 +17,18 @@ class MemoryAudioSynthesizerService implements IAudioSynthesizerService {
   double get activeDiapasonFrequency => _activeDiapasonFrequency;
 
   @override
-  Future<void> playMetronomeClick({required bool isDownbeat, double volume = 1.0}) async {
+  Future<void> playMetronomeClick({
+    required bool isDownbeat,
+    double volume = 1.0,
+  }) async {
     clickHistory.add((isDownbeat: isDownbeat, volume: volume));
   }
 
   @override
-  Future<void> startDiapasonTone(double frequency, {double volume = 0.8}) async {
+  Future<void> startDiapasonTone(
+    double frequency, {
+    double volume = 0.8,
+  }) async {
     _isDiapasonPlaying = true;
     _activeDiapasonFrequency = frequency;
     lastDiapasonVolume = volume;
@@ -34,7 +40,8 @@ class MemoryAudioSynthesizerService implements IAudioSynthesizerService {
     _activeDiapasonFrequency = 0.0;
   }
 
-  final List<({double frequency, Duration duration, double volume})> playedNotes = [];
+  final List<({double frequency, Duration duration, double volume})>
+  playedNotes = [];
   final List<({Uint8List wavBytes, double volume})> playedPcmWavs = [];
 
   @override

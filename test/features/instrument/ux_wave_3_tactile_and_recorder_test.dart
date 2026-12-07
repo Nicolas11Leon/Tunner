@@ -15,7 +15,9 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   group('UX Wave 3 - UniversalMasterKeyboardWidget Tests', () {
-    testWidgets('Teclado Maestro soporta toggle de sostenido y emite notas', (tester) async {
+    testWidgets('Teclado Maestro soporta toggle de sostenido y emite notas', (
+      tester,
+    ) async {
       final synth = MemoryAudioSynthesizerService();
       double? playedFreq;
 
@@ -26,7 +28,9 @@ void main() {
               width: 800,
               height: 400,
               child: UniversalMasterKeyboardWidget(
-                customization: InstrumentCustomizationProfile.defaultFor(UniversalInstrumentDefinition.grandPiano),
+                customization: InstrumentCustomizationProfile.defaultFor(
+                  UniversalInstrumentDefinition.grandPiano,
+                ),
                 audioSynthesizer: synth,
                 onNotePlayed: (f) => playedFreq = f,
               ),
@@ -55,96 +59,106 @@ void main() {
   });
 
   group('UX Wave 3 - QuickActionDockWidget isAudioRecording Tests', () {
-    testWidgets('Boton REC refleja isAudioRecording y alterna grabacion de practica', (tester) async {
-      final vm = TunerViewModel(
-        recorderService: MockPracticeRecorderService(),
-        recordingPathProvider: () async => '/tmp/test_take.wav',
-      );
+    testWidgets(
+      'Boton REC refleja isAudioRecording y alterna grabacion de practica',
+      (tester) async {
+        final vm = TunerViewModel(
+          recorderService: MockPracticeRecorderService(),
+          recordingPathProvider: () async => '/tmp/test_take.wav',
+        );
 
-      await tester.pumpWidget(
-        MaterialApp(
-          home: Scaffold(
-            body: QuickActionDockWidget(
-              viewModel: vm,
-              palette: vm.currentPalette,
-              onOpenCommandPalette: () {},
-              onOpenShortcutsGuide: () {},
-              onOpenTunerTab: () {},
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: QuickActionDockWidget(
+                viewModel: vm,
+                palette: vm.currentPalette,
+                onOpenCommandPalette: () {},
+                onOpenShortcutsGuide: () {},
+                onOpenTunerTab: () {},
+              ),
             ),
           ),
-        ),
-      );
+        );
 
-      final recBtn = find.byKey(const Key('quick_dock_rec_btn'));
-      expect(recBtn, findsOneWidget);
-      expect(find.text('Grabar'), findsOneWidget);
-      expect(vm.isAudioRecording, isFalse);
+        final recBtn = find.byKey(const Key('quick_dock_rec_btn'));
+        expect(recBtn, findsOneWidget);
+        expect(find.text('Grabar'), findsOneWidget);
+        expect(vm.isAudioRecording, isFalse);
 
-      // Clic para iniciar grabacion de audio de practica
-      await tester.tap(recBtn);
-      await tester.pumpAndSettle();
+        // Clic para iniciar grabacion de audio de practica
+        await tester.tap(recBtn);
+        await tester.pumpAndSettle();
 
-      expect(vm.isAudioRecording, isTrue);
-      expect(find.text('Grabando'), findsOneWidget);
+        expect(vm.isAudioRecording, isTrue);
+        expect(find.text('Grabando'), findsOneWidget);
 
-      // Clic para detener
-      await tester.tap(recBtn);
-      await tester.pumpAndSettle();
+        // Clic para detener
+        await tester.tap(recBtn);
+        await tester.pumpAndSettle();
 
-      expect(vm.isAudioRecording, isFalse);
-      expect(find.text('Grabar'), findsOneWidget);
-    });
+        expect(vm.isAudioRecording, isFalse);
+        expect(find.text('Grabar'), findsOneWidget);
+      },
+    );
   });
 
   group('UX Wave 3 - ScoreEditorModal Auto-Advance & Preview Tests', () {
-    testWidgets('Modal muestra preview de nota y auto-avanza cursor al insertar', (tester) async {
-      tester.view.physicalSize = const Size(1280, 800);
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(tester.view.resetPhysicalSize);
-      addTearDown(tester.view.resetDevicePixelRatio);
+    testWidgets(
+      'Modal muestra preview de nota y auto-avanza cursor al insertar',
+      (tester) async {
+        tester.view.physicalSize = const Size(1280, 800);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
 
-      final vm = TunerViewModel();
+        final vm = TunerViewModel();
 
-      await tester.pumpWidget(
-        ChangeNotifierProvider<TunerViewModel>.value(
-          value: vm,
-          child: MaterialApp(
-            home: Scaffold(
-              body: Builder(
-                builder: (ctx) => ElevatedButton(
-                  onPressed: () => ScoreEditorModal.show(ctx),
-                  child: const Text('Abrir Editor'),
+        await tester.pumpWidget(
+          ChangeNotifierProvider<TunerViewModel>.value(
+            value: vm,
+            child: MaterialApp(
+              home: Scaffold(
+                body: Builder(
+                  builder: (ctx) => ElevatedButton(
+                    onPressed: () => ScoreEditorModal.show(ctx),
+                    child: const Text('Abrir Editor'),
+                  ),
                 ),
               ),
             ),
           ),
-        ),
-      );
+        );
 
-      await tester.tap(find.text('Abrir Editor'));
-      await tester.pumpAndSettle();
+        await tester.tap(find.text('Abrir Editor'));
+        await tester.pumpAndSettle();
 
-      // Verificar que la tarjeta de preview gráfico de nota existe
-      final previewCard = find.byKey(const Key('score_editor_note_preview_card'));
-      expect(previewCard, findsOneWidget);
-      expect(find.textContaining('Vista Previa: Do4'), findsOneWidget);
+        // Verificar que la tarjeta de preview gráfico de nota existe
+        final previewCard = find.byKey(
+          const Key('score_editor_note_preview_card'),
+        );
+        expect(previewCard, findsOneWidget);
+        expect(find.textContaining('Vista Previa: Do4'), findsOneWidget);
 
-      // Insertar nota
-      final insertBtn = find.text('Insertar Do4');
-      expect(insertBtn, findsOneWidget);
-      await tester.ensureVisible(insertBtn);
-      await tester.tap(insertBtn);
-      await tester.pumpAndSettle();
+        // Insertar nota
+        final insertBtn = find.text('Insertar Do4');
+        expect(insertBtn, findsOneWidget);
+        await tester.ensureVisible(insertBtn);
+        await tester.tap(insertBtn);
+        await tester.pumpAndSettle();
 
-      // Tick inicial era 0 y duracion negra es 4 ticks -> Tick debe haber avanzado a 4
-      expect(find.text('Tick 4 / 16'), findsOneWidget);
+        // Tick inicial era 0 y duracion negra es 4 ticks -> Tick debe haber avanzado a 4
+        expect(find.text('Tick 4 / 16'), findsOneWidget);
 
-      await tester.pump(const Duration(seconds: 2));
-    });
+        await tester.pump(const Duration(seconds: 2));
+      },
+    );
   });
 
   group('UX Wave 3 - TunerViewModel Reference Tone & Note Preview Tests', () {
-    testWidgets('playReferenceTone realiza toggle limpio y no falsea pitch', (tester) async {
+    testWidgets('playReferenceTone realiza toggle limpio y no falsea pitch', (
+      tester,
+    ) async {
       final vm = TunerViewModel(
         audioSynthesizerService: MemoryAudioSynthesizerService(),
       );
@@ -159,7 +173,9 @@ void main() {
       expect(vm.isDiapasonPlaying, isFalse);
     });
 
-    testWidgets('selectAndPreviewScoreNote reproduce sonido de inmediato', (tester) async {
+    testWidgets('selectAndPreviewScoreNote reproduce sonido de inmediato', (
+      tester,
+    ) async {
       final vm = TunerViewModel();
       expect(vm.currentMeasureNotes.isNotEmpty, isTrue);
 
@@ -171,7 +187,9 @@ void main() {
   });
 
   group('UX Wave 3 - StemMixerModal Tests', () {
-    testWidgets('StemMixerModal se abre con controles de volumen y stems', (tester) async {
+    testWidgets('StemMixerModal se abre con controles de volumen y stems', (
+      tester,
+    ) async {
       final vm = TunerViewModel();
 
       await tester.pumpWidget(

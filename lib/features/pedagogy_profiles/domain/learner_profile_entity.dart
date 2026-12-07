@@ -54,45 +54,45 @@ class LearnerProfileEntity {
 
   /// Preset para niños y primera infancia: exploración lúdica, alta tolerancia y andamiaje visual.
   factory LearnerProfileEntity.child() => const LearnerProfileEntity(
-        type: LearnerProfileType.childPlayful,
-        title: 'Modo Infantil y Lúdico',
-        description:
-            'Exploración sonora sin frustración. Tolerancia amplia de afinación (+-25c), '
-            'metáforas amables y andamiaje progresivo para el desarrollo de la audiación.',
-        centsTolerance: 25.0,
-        feedbackStyle: FeedbackStyle.playfulEncouraging,
-        visualDensity: VisualDensityLevel.minimalPlayful,
-        enableSmartWait: true,
-        enableScaffoldingFadeOut: true,
-      );
+    type: LearnerProfileType.childPlayful,
+    title: 'Modo Infantil y Lúdico',
+    description:
+        'Exploración sonora sin frustración. Tolerancia amplia de afinación (+-25c), '
+        'metáforas amables y andamiaje progresivo para el desarrollo de la audiación.',
+    centsTolerance: 25.0,
+    feedbackStyle: FeedbackStyle.playfulEncouraging,
+    visualDensity: VisualDensityLevel.minimalPlayful,
+    enableSmartWait: true,
+    enableScaffoldingFadeOut: true,
+  );
 
   /// Preset andragógico para adultos autodidactas: práctica deliberada, baja carga cognitiva y pautas biomecánicas.
   factory LearnerProfileEntity.adult() => const LearnerProfileEntity(
-        type: LearnerProfileType.adultDeliberate,
-        title: 'Modo Adulto (Práctica Deliberada)',
-        description:
-            'Diseño andragógico centrado en la resolución de problemas. Carga cognitiva reducida, '
-            'tolerancia moderada (+-10c) y diagnósticos constructivos de apoyo diafragmático.',
-        centsTolerance: 10.0,
-        feedbackStyle: FeedbackStyle.constructiveBiomechanical,
-        visualDensity: VisualDensityLevel.focusedAndragogic,
-        enableSmartWait: true,
-        enableScaffoldingFadeOut: false,
-      );
+    type: LearnerProfileType.adultDeliberate,
+    title: 'Modo Adulto (Práctica Deliberada)',
+    description:
+        'Diseño andragógico centrado en la resolución de problemas. Carga cognitiva reducida, '
+        'tolerancia moderada (+-10c) y diagnósticos constructivos de apoyo diafragmático.',
+    centsTolerance: 10.0,
+    feedbackStyle: FeedbackStyle.constructiveBiomechanical,
+    visualDensity: VisualDensityLevel.focusedAndragogic,
+    enableSmartWait: true,
+    enableScaffoldingFadeOut: false,
+  );
 
   /// Preset de conservatorio y concierto: máximo rigor acústico microtonal.
   factory LearnerProfileEntity.conservatory() => const LearnerProfileEntity(
-        type: LearnerProfileType.conservatoryMastery,
-        title: 'Modo Conservatorio y Maestría',
-        description:
-            'Estación acústica profesional con tolerancia estricta de conservatorio (+-5c), '
-            'análisis de 8 armónicos FFT, centroide espectral y métricas de jitter en tiempo real.',
-        centsTolerance: 5.0,
-        feedbackStyle: FeedbackStyle.strictMicrotonal,
-        visualDensity: VisualDensityLevel.fullObservatory,
-        enableSmartWait: false,
-        enableScaffoldingFadeOut: false,
-      );
+    type: LearnerProfileType.conservatoryMastery,
+    title: 'Modo Conservatorio y Maestría',
+    description:
+        'Estación acústica profesional con tolerancia estricta de conservatorio (+-5c), '
+        'análisis de 8 armónicos FFT, centroide espectral y métricas de jitter en tiempo real.',
+    centsTolerance: 5.0,
+    feedbackStyle: FeedbackStyle.strictMicrotonal,
+    visualDensity: VisualDensityLevel.fullObservatory,
+    enableSmartWait: false,
+    enableScaffoldingFadeOut: false,
+  );
 
   LearnerProfileEntity copyWith({
     LearnerProfileType? type,
@@ -118,15 +118,15 @@ class LearnerProfileEntity {
   }
 
   Map<String, dynamic> toJson() => {
-        'type': type.name,
-        'title': title,
-        'description': description,
-        'centsTolerance': centsTolerance,
-        'feedbackStyle': feedbackStyle.name,
-        'visualDensity': visualDensity.name,
-        'enableSmartWait': enableSmartWait,
-        'enableScaffoldingFadeOut': enableScaffoldingFadeOut,
-      };
+    'type': type.name,
+    'title': title,
+    'description': description,
+    'centsTolerance': centsTolerance,
+    'feedbackStyle': feedbackStyle.name,
+    'visualDensity': visualDensity.name,
+    'enableSmartWait': enableSmartWait,
+    'enableScaffoldingFadeOut': enableScaffoldingFadeOut,
+  };
 
   factory LearnerProfileEntity.fromJson(Map<String, dynamic> json) {
     final typeName = json['type'] as String? ?? 'adultDeliberate';
@@ -135,7 +135,8 @@ class LearnerProfileEntity {
       orElse: () => LearnerProfileType.adultDeliberate,
     );
 
-    final feedbackName = json['feedbackStyle'] as String? ?? 'constructiveBiomechanical';
+    final feedbackName =
+        json['feedbackStyle'] as String? ?? 'constructiveBiomechanical';
     final style = FeedbackStyle.values.firstWhere(
       (e) => e.name == feedbackName,
       orElse: () => FeedbackStyle.constructiveBiomechanical,
@@ -155,7 +156,8 @@ class LearnerProfileEntity {
       feedbackStyle: style,
       visualDensity: density,
       enableSmartWait: json['enableSmartWait'] as bool? ?? true,
-      enableScaffoldingFadeOut: json['enableScaffoldingFadeOut'] as bool? ?? false,
+      enableScaffoldingFadeOut:
+          json['enableScaffoldingFadeOut'] as bool? ?? false,
     );
   }
 }
