@@ -138,9 +138,11 @@ class MainShellBody {
                   ),
                   TickerMode(
                     enabled: 3 == ctx.currentIndex,
-                    child: ModularStudioRackView(
-                      viewModel: ctx.modularRackViewModel,
-                    ),
+                    child: ctx.modularRackViewModelOrNull == null
+                        ? const SizedBox.shrink()
+                        : ModularStudioRackView(
+                            viewModel: ctx.modularRackViewModel,
+                          ),
                   ),
                   TickerMode(
                     enabled: 4 == ctx.currentIndex,
@@ -169,9 +171,11 @@ class MainShellBody {
                   ),
                   TickerMode(
                     enabled: 5 == ctx.currentIndex,
-                    child: DjStudioWorkstationView(
-                      viewModel: ctx.djConsoleViewModel,
-                    ),
+                    child: ctx.djConsoleViewModelOrNull == null
+                        ? const SizedBox.shrink()
+                        : DjStudioWorkstationView(
+                            viewModel: ctx.djConsoleViewModel,
+                          ),
                   ),
                 ],
               );
@@ -238,9 +242,11 @@ class MainShellBody {
                             )
                           : ctx.currentIndex == 3
                           ? const TunerScreen()
-                          : ModularStudioRackView(
-                              viewModel: ctx.modularRackViewModel,
-                            ),
+                          : (ctx.modularRackViewModelOrNull == null
+                                ? const SizedBox.shrink()
+                                : ModularStudioRackView(
+                                    viewModel: ctx.modularRackViewModel,
+                                  )),
                       onOpenSearch: () =>
                           fileActions.openCommandPalette(viewModel),
                       onOpenShortcuts: () =>

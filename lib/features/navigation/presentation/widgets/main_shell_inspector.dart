@@ -159,8 +159,9 @@ class MainShellInspector {
   ) {
     return ListenableBuilder(
       listenable: Listenable.merge([
-        ctx.modularRackViewModel,
-        ctx.djConsoleViewModel,
+        if (ctx.modularRackViewModelOrNull != null)
+          ctx.modularRackViewModelOrNull!,
+        if (ctx.djConsoleViewModelOrNull != null) ctx.djConsoleViewModelOrNull!,
       ]),
       builder: (context, _) {
         final (String title, Widget detail) = switch (ctx.currentIndex) {
@@ -205,7 +206,7 @@ class MainShellInspector {
           3 => (
             'Contexto: Rack Modular DSP',
             Text(
-              'Módulos en Rack: ${ctx.modularRackViewModel.activeModules.length}',
+              'Módulos en Rack: ${ctx.modularRackViewModelOrNull?.activeModules.length ?? 0}',
               style: TextStyle(
                 color: tokens.textSecondary,
                 fontSize: 9.5,
@@ -227,7 +228,7 @@ class MainShellInspector {
           5 => (
             'Contexto: Estación DJ Dual',
             Text(
-              'Deck A: ${ctx.djConsoleViewModel.deckA.bpm.toStringAsFixed(1)} BPM | Deck B: ${ctx.djConsoleViewModel.deckB.bpm.toStringAsFixed(1)} BPM',
+              'Deck A: ${ctx.djConsoleViewModelOrNull?.deckA.bpm.toStringAsFixed(1) ?? '0.0'} BPM | Deck B: ${ctx.djConsoleViewModelOrNull?.deckB.bpm.toStringAsFixed(1) ?? '0.0'} BPM',
               style: TextStyle(
                 color: tokens.textSecondary,
                 fontSize: 9.5,

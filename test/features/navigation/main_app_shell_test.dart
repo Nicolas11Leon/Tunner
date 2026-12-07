@@ -16,6 +16,7 @@ import 'package:tunner/features/practice_recorder/domain/i_audio_playback_servic
 import 'package:tunner/features/persistence/domain/i_local_persistence_service.dart';
 import 'package:tunner/features/persistence/domain/app_user_settings_entity.dart';
 import 'package:tunner/features/navigation/presentation/main_app_shell.dart';
+import 'package:tunner/features/navigation/presentation/controllers/main_shell_context.dart';
 import 'package:tunner/features/navigation/presentation/tool_search_modal.dart';
 import 'package:tunner/core/audio/presentation/studio_master_hardware_console_widget.dart';
 
@@ -289,6 +290,44 @@ void main() {
         await tester.pump(const Duration(milliseconds: 300));
 
         expect(find.byType(StudioMasterHardwareConsoleWidget), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'Does not eagerly instantiate DjConsoleViewModel, ModularRackViewModel, or MediaVaultViewModel on initial boot if not visited',
+      (WidgetTester tester) async {
+        MainShellContext? capturedCtx;
+        await tester.pumpWidget(
+          MultiProvider(
+            providers: [
+              ChangeNotifierProvider<TunerViewModel>.value(value: viewModel),
+              Provider<IStudioAudioDeviceMatrixService>.value(
+                value: audioMatrixService,
+              ),
+              Provider<IStudioMasterClockService>.value(
+                value: masterClockService,
+              ),
+            ],
+            child: MaterialApp(
+              home: MainAppShell(
+                onContextCreated: (ctx) {
+                  capturedCtx = ctx;
+                },
+              ),
+            ),
+          ),
+        );
+        await tester.pump();
+
+        expect(capturedCtx, isNotNull);
+        final ctx = capturedCtx!;
+        expect(ctx.testModularRackViewModel, isNull);
+        expect(ctx.testDjConsoleViewModel, isNull);
+        expect(ctx.testMediaVaultViewModel, isNull);
+
+        final rackVm = ctx.modularRackViewModel;
+        expect(rackVm, isNotNull);
+        expect(ctx.testModularRackViewModel, isNotNull);
       },
     );
   });
