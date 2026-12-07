@@ -244,24 +244,8 @@ class DjVmContext {
     final id = normalizeDeckId(deckId);
     final deck = id == 'A' ? deckA : deckB;
     if (!deck.isPlaying) return 0.0;
-    final samples = id == 'A'
-        ? (deckSamplesA ??
-              (isExplicitDemoMode
-                  ? audioProcessor.generateDemoGroove(
-                      bpm: deck.effectiveBpm,
-                      frequencyHz: 55.0,
-                      durationMs: 4000,
-                    )
-                  : Float32List(0)))
-        : (deckSamplesB ??
-              (isExplicitDemoMode
-                  ? audioProcessor.generateDemoGroove(
-                      bpm: deck.effectiveBpm,
-                      frequencyHz: 65.4,
-                      durationMs: 4000,
-                    )
-                  : Float32List(0)));
-    if (samples.isEmpty) return 0.0;
+    final samples = id == 'A' ? deckSamplesA : deckSamplesB;
+    if (samples == null || samples.isEmpty) return 0.0;
 
     final sampleRate = audioProcessor.sampleRate;
     final sliceLen = (sampleRate * 0.033).round();

@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:isolate';
 import 'dart:typed_data';
 
 import '../../../core/audio/domain/i_audio_transcoder_port.dart';
@@ -142,7 +143,11 @@ class NativeStudioAudioChannel implements IStudioAudioChannel {
   @override
   Stream<StudioAudioTrackState> get stateStream => _stateController.stream;
 
-  void _decodeWavIntoRam(Uint8List wavBytes) {
+  /// Bandera estática inyectable para pruebas unitarias y de widgets (FakeAsync),
+  /// donde `Isolate.run` no progresa. Nunca usar FLUTTER_TEST en lib/.
+  static bool runInIsolate = true;
+
+  Future<void> _decodeWavIntoRam(Uint8List wavBytes) async {
     _decodedLeft = null;
     _decodedRight = null;
     _decodedFrames = 0;
@@ -150,7 +155,12 @@ class NativeStudioAudioChannel implements IStudioAudioChannel {
     if (wavBytes.length < 44) return;
 
     try {
-      final decoded = OfflineWavDecoder.decode(wavBytes);
+      final DecodedWavAudio decoded;
+      if (runInIsolate) {
+        decoded = await Isolate.run(() => OfflineWavDecoder.decode(wavBytes));
+      } else {
+        decoded = OfflineWavDecoder.decode(wavBytes);
+      }
       if (decoded.frameCount <= 0) return;
       _decodedSampleRate = decoded.sampleRate;
       _decodedFrames = decoded.frameCount;
@@ -268,7 +278,7 @@ class NativeStudioAudioChannel implements IStudioAudioChannel {
 
     if (rawBytes != null && rawBytes.isNotEmpty) {
       _lastRawBytes = rawBytes;
-      _decodeWavIntoRam(rawBytes);
+      await _decodeWavIntoRam(rawBytes);
       if (_decodedFrames <= 0 && _audioTranscoder != null) {
         final ext = _inferCompressedExtension(filePath, title, rawBytes);
         if (ext != null &&
@@ -279,7 +289,7 @@ class NativeStudioAudioChannel implements IStudioAudioChannel {
             channels: 2,
           );
           if (wavBytes != null && wavBytes.isNotEmpty) {
-            _decodeWavIntoRam(wavBytes);
+            await _decodeWavIntoRam(wavBytes);
           }
         }
       }
