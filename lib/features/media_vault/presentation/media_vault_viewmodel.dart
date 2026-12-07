@@ -31,6 +31,7 @@ class MediaVaultViewModel extends ChangeNotifier {
   final IStudioAudioEngine? _audioEngine;
   final IAudioSynthesizerService? _audioSynthesizer;
   final IStudioLogger _logger;
+  final bool runInIsolate;
   void Function(MediaAssetEntity asset, MediaSynergyTarget target)?
   onDispatchToTool;
 
@@ -65,6 +66,7 @@ class MediaVaultViewModel extends ChangeNotifier {
     TimelineProjectEntity? initialTimeline,
     IStudioLogger logger = const NoOpStudioLogger(),
     this.onDispatchToTool,
+    this.runInIsolate = true,
   }) : _repository = repository ?? InMemoryMediaVaultRepository(),
        _ioService = ioService ?? const NoOpMediaIoService(),
        _fileGateway = fileGateway,
@@ -513,14 +515,20 @@ class MediaVaultViewModel extends ChangeNotifier {
     final repo = _fileSystemRepository;
     if (repo == null) return;
     try {
-      final payload = <String, dynamic>{
-        'version': 1,
-        'assets': _repository
-            .getAll()
-            .map((a) => a.toMetadataJson(includeRawBytes: true))
-            .toList(growable: false),
-      };
-      final bytes = Uint8List.fromList(utf8.encode(jsonEncode(payload)));
+      final assets = _repository
+          .getAll()
+          .map((a) => a.toMetadataJson(includeRawBytes: true))
+          .toList(growable: false);
+
+      Uint8List computePayload() {
+        final payload = <String, dynamic>{'version': 1, 'assets': assets};
+        return Uint8List.fromList(utf8.encode(jsonEncode(payload)));
+      }
+
+      final bytes = runInIsolate
+          ? await Isolate.run(computePayload)
+          : computePayload();
+
       await repo.saveFile(
         relativePath: catalogStorageRelativePath,
         bytes: bytes,
@@ -539,31 +547,45 @@ class MediaVaultViewModel extends ChangeNotifier {
     try {
       final bytes = await repo.readFile(catalogStorageRelativePath);
       if (bytes.isEmpty || _isDisposed) return;
-      final decoded = jsonDecode(utf8.decode(bytes));
-      if (decoded is! Map<String, dynamic>) return;
-      final list = decoded['assets'];
-      if (list is! List) return;
-      const codec = CanonicalWavCodec();
-      final restored = <MediaAssetEntity>[];
-      for (final item in list) {
-        if (item is Map<String, dynamic>) {
-          var entity = MediaAssetEntity.fromMetadataJson(item);
-          if (entity.pcmSamples == null &&
-              entity.rawBytes != null &&
-              entity.extensionName.toLowerCase() == 'wav') {
-            final wav = codec.tryDecode(entity.rawBytes!);
-            if (wav != null) {
-              entity = entity.copyWith(
-                pcmSamples: wav.samples,
-                waveformPeaks: entity.waveformPeaks.isEmpty
-                    ? codec.extractPeaks(wav.samples)
-                    : entity.waveformPeaks,
-              );
+
+      List<Map<String, dynamic>> computeRestored() {
+        final decoded = jsonDecode(utf8.decode(bytes));
+        if (decoded is! Map<String, dynamic>) return const [];
+        final list = decoded['assets'];
+        if (list is! List) return const [];
+        const codec = CanonicalWavCodec();
+        final results = <Map<String, dynamic>>[];
+        for (final item in list) {
+          if (item is Map<String, dynamic>) {
+            var entity = MediaAssetEntity.fromMetadataJson(item);
+            if (entity.pcmSamples == null &&
+                entity.rawBytes != null &&
+                entity.extensionName.toLowerCase() == 'wav') {
+              final wav = codec.tryDecode(entity.rawBytes!);
+              if (wav != null) {
+                entity = entity.copyWith(
+                  pcmSamples: wav.samples,
+                  waveformPeaks: entity.waveformPeaks.isEmpty
+                      ? codec.extractPeaks(wav.samples)
+                      : entity.waveformPeaks,
+                );
+              }
             }
+            results.add(entity.toMetadataJson(includeRawBytes: true));
           }
-          restored.add(entity);
         }
+        return results;
       }
+
+      final restoredJsonList = runInIsolate
+          ? await Isolate.run(computeRestored)
+          : computeRestored();
+
+      if (_isDisposed) return;
+      final restored = restoredJsonList
+          .map((jsonMap) => MediaAssetEntity.fromMetadataJson(jsonMap))
+          .toList(growable: false);
+
       if (restored.isNotEmpty && !_isDisposed) {
         _repository.upsertAll(restored);
         notifyListeners();

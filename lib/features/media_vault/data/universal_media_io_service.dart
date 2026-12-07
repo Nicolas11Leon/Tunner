@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:isolate';
 import 'dart:typed_data';
 
 import '../../../core/audio/domain/audio_resampler.dart';
@@ -36,6 +37,7 @@ class UniversalMediaIoService implements IMediaIoService {
   final ISoundFontSynthesizerService? _soundFontService;
   final ResampleQuality _resampleQuality;
   final IStudioLogger _logger;
+  final bool runInIsolate;
 
   const UniversalMediaIoService({
     CanonicalWavCodec wavCodec = const CanonicalWavCodec(),
@@ -45,6 +47,7 @@ class UniversalMediaIoService implements IMediaIoService {
     ISoundFontSynthesizerService? soundFontService,
     ResampleQuality resampleQuality = ResampleQuality.windowedSinc,
     IStudioLogger logger = StudioStderrLogger.instance,
+    this.runInIsolate = true,
   }) : _wavCodec = wavCodec,
        _scoreImporter = scoreImporter,
        _audioTranscoder = audioTranscoder,
@@ -89,49 +92,72 @@ class UniversalMediaIoService implements IMediaIoService {
         wavBytes = transcoded;
       }
 
-      final decoded = _wavCodec.tryDecode(wavBytes);
-      if (decoded == null) {
-        return const MediaImportResult(
+      Map<String, dynamic> computeImport() {
+        final decoded = _wavCodec.tryDecode(wavBytes);
+        if (decoded == null) {
+          return <String, dynamic>{
+            'success': false,
+            'message':
+                'Encabezado WAV invalido o formato PCM no soportado (requiere PCM 16/24-bit o IEEE Float 32-bit).',
+          };
+        }
+        final peaks = _wavCodec.extractPeaks(decoded.samples);
+        final float32Samples = Float32List.fromList(decoded.samples);
+        final double estimatedBpm = decoded.samples.length >= 2048
+            ? BpmBeatTrackerEngine.estimateBpm(
+                samples: float32Samples,
+                sampleRate: decoded.sampleRate,
+              ).clamp(40.0, 240.0)
+            : 120.0;
+        final String estimatedCamelot = decoded.samples.length >= 512
+            ? DjHarmonicCamelotEngine.estimateCamelotKeyFromSamples(
+                float32Samples,
+                sampleRate: decoded.sampleRate,
+              ).code
+            : '8A';
+        final asset = MediaAssetEntity(
+          id: 'asset_${now.microsecondsSinceEpoch}',
+          title: baseTitle,
+          fileName: fileName,
+          extensionName: ext,
+          kind: MediaAssetKind.audioTrack,
+          durationMs: (decoded.durationSeconds * 1000.0).round(),
+          bpm: estimatedBpm,
+          camelotKey: estimatedCamelot,
+          sampleRate: decoded.sampleRate,
+          tags: <String>[ext, ext == 'wav' ? 'lossless' : 'audio'],
+          createdAt: now,
+          pcmSamples: decoded.samples,
+          rawBytes: wavBytes,
+          waveformPeaks: peaks,
+        );
+        return <String, dynamic>{
+          'success': true,
+          'assetJson': asset.toMetadataJson(includeRawBytes: true),
+          'durationMs': (decoded.durationSeconds * 1000.0).round(),
+        };
+      }
+
+      final importMap = runInIsolate
+          ? await Isolate.run(computeImport)
+          : computeImport();
+
+      if (importMap['success'] != true) {
+        return MediaImportResult(
           success: false,
-          message:
-              'Encabezado WAV invalido o formato PCM no soportado (requiere PCM 16/24-bit o IEEE Float 32-bit).',
+          message: importMap['message'] as String? ?? 'Error importando audio.',
         );
       }
-      final peaks = _wavCodec.extractPeaks(decoded.samples);
-      final float32Samples = Float32List.fromList(decoded.samples);
-      final double estimatedBpm = decoded.samples.length >= 2048
-          ? BpmBeatTrackerEngine.estimateBpm(
-              samples: float32Samples,
-              sampleRate: decoded.sampleRate,
-            ).clamp(40.0, 240.0)
-          : 120.0;
-      final String estimatedCamelot = decoded.samples.length >= 512
-          ? DjHarmonicCamelotEngine.estimateCamelotKeyFromSamples(
-              float32Samples,
-              sampleRate: decoded.sampleRate,
-            ).code
-          : '8A';
-      final asset = MediaAssetEntity(
-        id: 'asset_${now.microsecondsSinceEpoch}',
-        title: baseTitle,
-        fileName: fileName,
-        extensionName: ext,
-        kind: MediaAssetKind.audioTrack,
-        durationMs: (decoded.durationSeconds * 1000.0).round(),
-        bpm: estimatedBpm,
-        camelotKey: estimatedCamelot,
-        sampleRate: decoded.sampleRate,
-        tags: <String>[ext, ext == 'wav' ? 'lossless' : 'audio'],
-        createdAt: now,
-        pcmSamples: decoded.samples,
-        rawBytes: wavBytes,
-        waveformPeaks: peaks,
+
+      final asset = MediaAssetEntity.fromMetadataJson(
+        importMap['assetJson'] as Map<String, dynamic>,
       );
+      final durationMs = importMap['durationMs'] as int;
+
       return MediaImportResult(
         success: true,
         importedAssets: <MediaAssetEntity>[asset],
-        message:
-            'Audio ${ext.toUpperCase()} importado (${(decoded.durationSeconds * 1000.0).round()} ms).',
+        message: 'Audio ${ext.toUpperCase()} importado ($durationMs ms).',
       );
     }
 
