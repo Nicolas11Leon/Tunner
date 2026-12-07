@@ -9,6 +9,7 @@ import 'package:tunner/core/design_system/data/studio_theme_catalog_service.dart
 import 'package:tunner/core/design_system/domain/studio_theme_skin_entity.dart';
 import 'package:tunner/core/file_system/data/studio_workspace_file_system_service.dart';
 import 'package:tunner/core/file_system/domain/i_platform_file_gateway.dart';
+import 'package:tunner/features/dj_console/data/dj_deck_audio_service.dart';
 
 class _FakePlatformFileGateway implements IPlatformFileGateway {
   final PlatformPickedFile? fileToReturn;
@@ -135,6 +136,30 @@ void main() {
         vm.dispose();
         root.dispose();
         await Future<void>.delayed(const Duration(milliseconds: 50));
+      },
+    );
+
+    test(
+      'StudioCompositionRoot and createDjConsoleViewModel share the same native audio engine instance',
+      () {
+        final tempDir = Directory.systemTemp.createTempSync(
+          'tunner_comp_root_dj_',
+        );
+        addTearDown(() => _deleteDirectoryWithRetry(tempDir));
+        final root = StudioCompositionRoot.create(
+          rootDirectoryProvider: () async => tempDir,
+          disablePlatformPlugins: false,
+          useNativeAudioEngine: true,
+        );
+        final djVm = root.createDjConsoleViewModel();
+
+        final deckAudio = djVm.deckAudioPlayer;
+        if (deckAudio is DjDeckAudioService) {
+          expect(deckAudio.graphEngine, same(root.nativeAudioEngine));
+        }
+
+        djVm.dispose();
+        root.dispose();
       },
     );
   });
