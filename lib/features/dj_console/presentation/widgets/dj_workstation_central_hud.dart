@@ -89,12 +89,17 @@ class DjWorkstationCentralHud {
             ),
             child: ClipRRect(
               borderRadius: BorderRadius.circular(tokens.radiusSmall),
-              child: CustomPaint(
-                painter: DjParallelWaveformPainter(
-                  deckA: vm.deckA,
-                  deckB: vm.deckB,
-                  waveformA: vm.waveformA,
-                  waveformB: vm.waveformB,
+              child: RepaintBoundary(
+                child: ValueListenableBuilder(
+                  valueListenable: vm.telemetryNotifier,
+                  builder: (_, _, _) => CustomPaint(
+                    painter: DjParallelWaveformPainter(
+                      deckA: vm.deckA,
+                      deckB: vm.deckB,
+                      waveformA: vm.waveformA,
+                      waveformB: vm.waveformB,
+                    ),
+                  ),
                 ),
               ),
             ),
@@ -259,12 +264,17 @@ class DjWorkstationCentralHud {
             ),
             child: ClipRRect(
               borderRadius: BorderRadius.circular(tokens.radiusSmall),
-              child: CustomPaint(
-                painter: DjParallelWaveformPainter(
-                  deckA: vm.deckA,
-                  deckB: vm.deckB,
-                  waveformA: vm.waveformA,
-                  waveformB: vm.waveformB,
+              child: RepaintBoundary(
+                child: ValueListenableBuilder(
+                  valueListenable: vm.telemetryNotifier,
+                  builder: (_, _, _) => CustomPaint(
+                    painter: DjParallelWaveformPainter(
+                      deckA: vm.deckA,
+                      deckB: vm.deckB,
+                      waveformA: vm.waveformA,
+                      waveformB: vm.waveformB,
+                    ),
+                  ),
                 ),
               ),
             ),
