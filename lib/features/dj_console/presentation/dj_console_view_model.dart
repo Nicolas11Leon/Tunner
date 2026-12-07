@@ -106,6 +106,10 @@ class DjConsoleViewModel extends ChangeNotifier {
   DjPerformanceOrchestrator get orchestrator => _ctx.orchestrator;
   DjDeckEntity get deckA => _ctx.deckA;
   DjDeckEntity get deckB => _ctx.deckB;
+  Float32List? get deckSamplesA => _ctx.deckSamplesA;
+  set deckSamplesA(Float32List? value) => _ctx.deckSamplesA = value;
+  Float32List? get deckSamplesB => _ctx.deckSamplesB;
+  set deckSamplesB(Float32List? value) => _ctx.deckSamplesB = value;
   DjCrossfaderEntity get crossfader => _ctx.crossfader;
   DjKeymapProfileEntity get keymapProfile => _ctx.keymapProfile;
   DjChannelFxEntity get fxA => _ctx.fxA;
