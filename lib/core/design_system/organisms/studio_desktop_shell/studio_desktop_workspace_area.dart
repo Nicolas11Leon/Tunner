@@ -297,6 +297,7 @@ class StudioDesktopWorkspaceArea {
                                         onTabSelected: (idx) => props
                                             .onNavigateToTabIndex
                                             ?.call(idx),
+                                        tabWrapper: props.workspaceTabWrapper,
                                       ),
                                     ),
                                     if (headerConstraints.maxWidth >= 640) ...[

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../molecules/studio_tree_view.dart';
 import '../../molecules/studio_command_prompt_bar.dart';
+import '../../molecules/studio_workspace_tab_bar.dart';
 
 class StudioDesktopShellProps {
   final String appTitle;
@@ -48,6 +49,7 @@ class StudioDesktopShellProps {
   final String? activeTabId;
   final String? audioStatusLabel;
   final bool isAudioEngineActive;
+  final StudioWorkspaceTabWrapper? workspaceTabWrapper;
 
   const StudioDesktopShellProps({
     required this.appTitle,
@@ -95,6 +97,7 @@ class StudioDesktopShellProps {
     required this.activeTabId,
     required this.audioStatusLabel,
     required this.isAudioEngineActive,
+    this.workspaceTabWrapper,
   });
 }
 
