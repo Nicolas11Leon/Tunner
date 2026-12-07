@@ -1,3 +1,4 @@
+import 'dart:isolate';
 import 'package:flutter/services.dart';
 
 import '../../../../core/notation/smufl_font_metadata.dart';
@@ -75,10 +76,18 @@ class BravuraFontLoader {
   }
 
   static Future<SmuflFontMetadata> _loadMetadataInternal(
-    AssetBundle bundle,
-  ) async {
+    AssetBundle bundle, {
+    bool runInIsolate = true,
+  }) async {
     final jsonStr = await bundle.loadString(metadataAssetPath);
-    final metadata = SmuflFontMetadata.fromJsonString(jsonStr);
+    final SmuflFontMetadata metadata;
+    if (runInIsolate) {
+      metadata = await Isolate.run(
+        () => SmuflFontMetadata.fromJsonString(jsonStr),
+      );
+    } else {
+      metadata = SmuflFontMetadata.fromJsonString(jsonStr);
+    }
     SmuflMetadataRegistry.setMetadata(metadata, fromAsset: true);
     return metadata;
   }

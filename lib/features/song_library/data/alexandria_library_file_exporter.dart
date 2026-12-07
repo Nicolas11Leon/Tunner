@@ -9,7 +9,9 @@ class AlexandriaLibraryFileExporter {
   const AlexandriaLibraryFileExporter._();
 
   /// Exports all presets as `.tunner.seq` files plus `manifest.json` into [targetDir].
-  static Map<String, dynamic> exportCatalogToDirectory(Directory targetDir) {
+  static Future<Map<String, dynamic>> exportCatalogToDirectory(
+    Directory targetDir,
+  ) async {
     if (!targetDir.existsSync()) {
       targetDir.createSync(recursive: true);
     }
@@ -23,7 +25,7 @@ class AlexandriaLibraryFileExporter {
       final encoded = SymbolicSequenceCodec.encodeSong(doc);
       final fileName = '${preset.id}.tunner.seq';
       final file = File('${targetDir.path}${Platform.pathSeparator}$fileName');
-      file.writeAsBytesSync(encoded.bytes, flush: true);
+      await file.writeAsBytes(encoded.bytes, flush: true);
 
       totalCompressedBytes += encoded.stats.compressedBytes;
       totalEquivalentWavBytes += encoded.stats.originalBytes;
@@ -55,7 +57,7 @@ class AlexandriaLibraryFileExporter {
     final manifestFile = File(
       '${targetDir.path}${Platform.pathSeparator}manifest.json',
     );
-    manifestFile.writeAsStringSync(
+    await manifestFile.writeAsString(
       const JsonEncoder.withIndent('  ').convert(manifest),
       flush: true,
     );
