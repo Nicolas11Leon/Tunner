@@ -48,8 +48,24 @@ class HomeDashboardScreen extends StatelessWidget {
       onOpenUniversalCommandPalette!();
       return;
     }
-    final rackVm = ModularRackViewModel();
-    final vaultVm = MediaVaultViewModel();
+    ModularRackViewModel? rackVm;
+    bool ownsRackVm = false;
+    try {
+      rackVm = context.read<ModularRackViewModel>();
+    } on ProviderNotFoundException {
+      rackVm = ModularRackViewModel();
+      ownsRackVm = true;
+    }
+
+    MediaVaultViewModel? vaultVm;
+    bool ownsVaultVm = false;
+    try {
+      vaultVm = context.read<MediaVaultViewModel>();
+    } on ProviderNotFoundException {
+      vaultVm = MediaVaultViewModel();
+      ownsVaultVm = true;
+    }
+
     final commands = StudioCommandCatalogBuilder.build(
       context: context,
       viewModel: viewModel,
@@ -73,8 +89,12 @@ class HomeDashboardScreen extends StatelessWidget {
         palette: viewModel.currentPalette,
         commands: commands,
       ).whenComplete(() {
-        rackVm.dispose();
-        vaultVm.dispose();
+        if (ownsRackVm) {
+          rackVm?.dispose();
+        }
+        if (ownsVaultVm) {
+          vaultVm?.dispose();
+        }
       }),
     );
   }
