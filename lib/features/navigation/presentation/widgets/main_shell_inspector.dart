@@ -157,12 +157,14 @@ class MainShellInspector {
     RightInspectorSnapshot inspector,
     StudioDesignTokens tokens,
   ) {
+    final rackVm = ctx.currentIndex == 3
+        ? ctx.modularRackViewModel
+        : ctx.modularRackViewModelOrNull;
+    final djVm = ctx.currentIndex == 5
+        ? ctx.djConsoleViewModel
+        : ctx.djConsoleViewModelOrNull;
     return ListenableBuilder(
-      listenable: Listenable.merge([
-        if (ctx.modularRackViewModelOrNull != null)
-          ctx.modularRackViewModelOrNull!,
-        if (ctx.djConsoleViewModelOrNull != null) ctx.djConsoleViewModelOrNull!,
-      ]),
+      listenable: Listenable.merge([?rackVm, ?djVm]),
       builder: (context, _) {
         final (String title, Widget detail) = switch (ctx.currentIndex) {
           0 => (

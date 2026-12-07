@@ -549,13 +549,13 @@ class MediaVaultViewModel extends ChangeNotifier {
       final bytes = await repo.readFile(catalogStorageRelativePath);
       if (bytes.isEmpty || _isDisposed) return;
 
-      List<Map<String, dynamic>> computeRestored() {
+      List<MediaAssetEntity> computeRestored() {
         final decoded = jsonDecode(utf8.decode(bytes));
         if (decoded is! Map<String, dynamic>) return const [];
         final list = decoded['assets'];
         if (list is! List) return const [];
         const codec = CanonicalWavCodec();
-        final results = <Map<String, dynamic>>[];
+        final results = <MediaAssetEntity>[];
         for (final item in list) {
           if (item is Map<String, dynamic>) {
             var entity = MediaAssetEntity.fromMetadataJson(item);
@@ -572,20 +572,17 @@ class MediaVaultViewModel extends ChangeNotifier {
                 );
               }
             }
-            results.add(entity.toMetadataJson(includeRawBytes: true));
+            results.add(entity);
           }
         }
         return results;
       }
 
-      final restoredJsonList = runInIsolate
+      final restored = runInIsolate
           ? await Isolate.run(computeRestored)
           : computeRestored();
 
       if (_isDisposed) return;
-      final restored = restoredJsonList
-          .map((jsonMap) => MediaAssetEntity.fromMetadataJson(jsonMap))
-          .toList(growable: false);
 
       if (restored.isNotEmpty && !_isDisposed) {
         _repository.upsertAll(restored);

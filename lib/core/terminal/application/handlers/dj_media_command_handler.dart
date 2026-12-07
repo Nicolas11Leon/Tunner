@@ -325,11 +325,13 @@ class DjMediaCommandHandler implements ITerminalCommandHandler {
 
       case 'bpm':
       case 'tempo':
-        if (args.length < 2)
+        if (args.length < 2) {
           return TunnerOsCommandResult.error('Sintaxis: score bpm <valor>');
+        }
         final bpmVal = double.tryParse(args[1]);
-        if (bpmVal == null)
+        if (bpmVal == null) {
           return TunnerOsCommandResult.error('BPM inválido: ${args[1]}');
+        }
         scorePlaybackCoordinator.bpm = bpmVal;
         return TunnerOsCommandResult.success(
           '[OK] Tempo de partitura ajustado a: ${bpmVal.toStringAsFixed(1)} BPM',

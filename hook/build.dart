@@ -22,7 +22,13 @@ void main(List<String> args) async {
       std: 'c99',
       libraries: isWindows ? const [] : const ['m'],
       optimizationLevel: OptimizationLevel.o3,
-      flags: isWindows ? const [] : const ['-ffast-math', '-fomit-frame-pointer'],
+      flags: isWindows
+          ? const []
+          : const [
+              '-ffast-math',
+              '-fno-finite-math-only',
+              '-fomit-frame-pointer',
+            ],
     );
     await dspBuilder.run(input: input, output: output);
 
@@ -56,7 +62,13 @@ void main(List<String> args) async {
       libraries: engineLibraries,
       frameworks: engineFrameworks,
       optimizationLevel: OptimizationLevel.o3,
-      flags: isWindows ? const [] : const ['-ffast-math', '-fomit-frame-pointer'],
+      flags: isWindows
+          ? const []
+          : const [
+              '-ffast-math',
+              '-fno-finite-math-only',
+              '-fomit-frame-pointer',
+            ],
     );
     await engineBuilder.run(input: input, output: output);
   });

@@ -96,7 +96,7 @@ void main() {
     testWidgets(
       'dragging a file node onto a folder moves it while single tap selects cleanly',
       (tester) async {
-        tester.view.physicalSize = const Size(1280, 1600);
+        tester.view.physicalSize = const Size(1280, 2200);
         tester.view.devicePixelRatio = 1.0;
         addTearDown(() => tester.view.resetPhysicalSize());
 
@@ -127,7 +127,7 @@ void main() {
               child: Scaffold(
                 body: SizedBox(
                   width: 320,
-                  height: 1500,
+                  height: 2100,
                   child: StudioVsCodeExplorerWidget(
                     service: fsService,
                     onFileTapped: () => tapCount++,

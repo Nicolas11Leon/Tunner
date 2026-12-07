@@ -9,6 +9,7 @@ import '../../../metronome/presentation/tap_tempo_modal.dart';
 import '../controllers/composition_workspace_controller.dart';
 import 'composition_canvas_toolbar.dart';
 import 'composition_dorico_bars.dart';
+import 'composition_live_transcription_bar.dart';
 
 class CompositionWorkspaceBody {
   final CompositionWorkspaceController ctrl;
@@ -567,127 +568,7 @@ class CompositionWorkspaceBody {
               ),
 
             // Barra de Transcripción de Audio en Vivo y Transformador de Archivos a Partitura
-            Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: 16.0,
-                vertical: 3.0,
-              ),
-              child: StudioDropZoneOverlay(
-                key: const Key('sheet_music_transcription_fft_drop_zone'),
-                borderRadius: BorderRadius.circular(tokens.radiusMedium),
-                descriptor: StudioDropTargetDescriptor(
-                  targetId: 'sheet_music_transcription_fft',
-                  zone: StudioDropTargetZone.transcriptionFft,
-                  label: 'Transcripción Audio FFT',
-                  acceptedKinds: const <StudioDragPayloadKind>{
-                    StudioDragPayloadKind.audioFile,
-                    StudioDragPayloadKind.mediaClip,
-                    StudioDragPayloadKind.alexandriaSong,
-                  },
-                ),
-                onDrop: (payload, action, modifier) async {
-                  final result = await ctrl.viewModel
-                      .handleAudioTranscriptionDrop(payload, action, modifier);
-                  if (context.mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: Text(result.message),
-                        duration: const Duration(seconds: 2),
-                      ),
-                    );
-                  }
-                  return result;
-                },
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 6,
-                  ),
-                  decoration: BoxDecoration(
-                    color: tokens.panelBackground,
-                    borderRadius: BorderRadius.circular(tokens.radiusMedium),
-                    border: Border.all(color: tokens.borderHairline),
-                  ),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Expanded(
-                        child: Row(
-                          children: [
-                            StudioIcon(
-                              ctrl.viewModel.isLiveTranscriptionActive
-                                  ? StudioIconId.audioMicOn
-                                  : StudioIconId.audioMicOff,
-                              color: ctrl.viewModel.isLiveTranscriptionActive
-                                  ? tokens.accentSuccess
-                                  : tokens.textMuted,
-                              size: 16,
-                              tintCustomAsset: true,
-                            ),
-                            const SizedBox(width: 8),
-                            Flexible(
-                              child: Text(
-                                ctrl.viewModel.isLiveTranscriptionActive
-                                    ? "Transcripción en vivo activa • ${ctrl.viewModel.noteName} (${ctrl.viewModel.frequency.toStringAsFixed(1)} Hz)"
-                                    : "Transcripción de Audio en Pentagrama",
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  color:
-                                      ctrl.viewModel.isLiveTranscriptionActive
-                                      ? tokens.accentPrimary
-                                      : tokens.textPrimary,
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          ActionChip(
-                            key: const Key(
-                              'transcribe_audio_file_to_score_btn',
-                            ),
-                            avatar: StudioIcon(
-                              StudioIconId.fileWavAudio,
-                              size: 14,
-                              color: tokens.accentPrimary,
-                              tintCustomAsset: true,
-                            ),
-                            label: const Text('Transformar Archivo (MP3/WAV)'),
-                            backgroundColor: tokens.inputSurface,
-                            labelStyle: TextStyle(
-                              color: tokens.textPrimary,
-                              fontSize: 10.5,
-                              fontWeight: FontWeight.w700,
-                            ),
-                            side: BorderSide(
-                              color: tokens.accentPrimary.withValues(
-                                alpha: 0.45,
-                              ),
-                            ),
-                            visualDensity: VisualDensity.compact,
-                            materialTapTargetSize:
-                                MaterialTapTargetSize.shrinkWrap,
-                            onPressed: ctrl.onOpenLibraryModal,
-                          ),
-                          const SizedBox(width: 8),
-                          Switch.adaptive(
-                            value: ctrl.viewModel.isLiveTranscriptionActive,
-                            activeTrackColor: tokens.accentPrimary,
-                            onChanged: (_) =>
-                                ctrl.viewModel.toggleLiveTranscription(),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
+            CompositionLiveTranscriptionBar(ctrl: ctrl, tokens: tokens),
 
             // Barra Integrada de 4 Stems y Minus-One (US-UX-01)
             if (ctrl.viewModel.activePackage.tracks.isNotEmpty &&

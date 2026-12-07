@@ -285,9 +285,10 @@ class _ModularStudioRackBody extends StatelessWidget {
     final primaryColor = context.select<ModularRackViewModel, Color>(
       (vm) => vm.activeInstrument.visualProfile.primaryAccentColor,
     );
-    final modules = context.select<ModularRackViewModel, List<dynamic>>(
-      (vm) => vm.activeModules,
-    );
+    final modules = context
+        .select<ModularRackViewModel, List<RackModuleEntity>>(
+          (vm) => vm.activeModules,
+        );
     final tokens = StudioThemeScope.tokensOf(context);
 
     return Scaffold(

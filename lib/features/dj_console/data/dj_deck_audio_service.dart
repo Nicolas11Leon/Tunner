@@ -37,6 +37,8 @@ class DjDeckAudioService implements IDjDeckAudioPlayer, IDjDeckAudioGraphFx {
 
   Uint8List? _demoGrooveABytes;
   Uint8List? _demoGrooveBBytes;
+  Future<void>? _pendingLoadA;
+  Future<void>? _pendingLoadB;
   bool _loopA = false;
   bool _loopB = false;
   int _sampleRateA = 44100;
@@ -134,41 +136,44 @@ class DjDeckAudioService implements IDjDeckAudioPlayer, IDjDeckAudioGraphFx {
       deckId.toUpperCase() == 'B' ? _trackDeckB : _trackDeckA;
 
   /// Bandera estática inyectable para pruebas unitarias y de widgets (FakeAsync),
-  /// donde `Isolate.run` no progresa. Nunca usar entornos de prueba en lib/.
+  /// donde `Isolate.run` no progresa. Evitar variables de entorno de test en lib/.
   static bool runInIsolate = true;
 
-  Future<void> _ensureDemoGroovesLoaded() async {
-    if (_demoGrooveABytes != null && _demoGrooveBBytes != null) return;
-    if (runInIsolate) {
-      _demoGrooveABytes ??= await Isolate.run(
-        () => _generateAudibleRhythmWav(
-          bpm: 124.0,
-          bassFreqHz: 55.0,
-          durationSeconds: 7.74,
-          accentLead: true,
-        ),
-      );
-      _demoGrooveBBytes ??= await Isolate.run(
-        () => _generateAudibleRhythmWav(
-          bpm: 128.0,
-          bassFreqHz: 65.4,
-          durationSeconds: 7.50,
-          accentLead: false,
-        ),
-      );
+  Future<void> _ensureDemoGrooveLoaded(bool isDeckA) async {
+    if (isDeckA) {
+      if (_demoGrooveABytes != null) return;
+      _demoGrooveABytes ??= runInIsolate
+          ? await Isolate.run(
+              () => _generateAudibleRhythmWav(
+                bpm: 124.0,
+                bassFreqHz: 55.0,
+                durationSeconds: 7.74,
+                accentLead: true,
+              ),
+            )
+          : _generateAudibleRhythmWav(
+              bpm: 124.0,
+              bassFreqHz: 55.0,
+              durationSeconds: 7.74,
+              accentLead: true,
+            );
     } else {
-      _demoGrooveABytes ??= _generateAudibleRhythmWav(
-        bpm: 124.0,
-        bassFreqHz: 55.0,
-        durationSeconds: 7.74,
-        accentLead: true,
-      );
-      _demoGrooveBBytes ??= _generateAudibleRhythmWav(
-        bpm: 128.0,
-        bassFreqHz: 65.4,
-        durationSeconds: 7.50,
-        accentLead: false,
-      );
+      if (_demoGrooveBBytes != null) return;
+      _demoGrooveBBytes ??= runInIsolate
+          ? await Isolate.run(
+              () => _generateAudibleRhythmWav(
+                bpm: 128.0,
+                bassFreqHz: 65.4,
+                durationSeconds: 7.50,
+                accentLead: false,
+              ),
+            )
+          : _generateAudibleRhythmWav(
+              bpm: 128.0,
+              bassFreqHz: 65.4,
+              durationSeconds: 7.50,
+              accentLead: false,
+            );
     }
   }
 
@@ -192,6 +197,37 @@ class DjDeckAudioService implements IDjDeckAudioPlayer, IDjDeckAudioGraphFx {
     String? title,
     double? bpm,
     bool loop = false,
+  }) {
+    final isDeckA = deckId.toUpperCase() == 'A';
+    final future = _loadDeckTrackInternal(
+      deckId,
+      filePath: filePath,
+      wavBytes: wavBytes,
+      title: title,
+      bpm: bpm,
+      loop: loop,
+    );
+    if (isDeckA) {
+      _pendingLoadA = future;
+    } else {
+      _pendingLoadB = future;
+    }
+    return future.whenComplete(() {
+      if (isDeckA && identical(_pendingLoadA, future)) {
+        _pendingLoadA = null;
+      } else if (!isDeckA && identical(_pendingLoadB, future)) {
+        _pendingLoadB = null;
+      }
+    });
+  }
+
+  Future<void> _loadDeckTrackInternal(
+    String deckId, {
+    String? filePath,
+    Uint8List? wavBytes,
+    String? title,
+    double? bpm,
+    bool loop = false,
   }) async {
     final isDeckA = deckId.toUpperCase() == 'A';
     final channel = isDeckA ? _channelA : _channelB;
@@ -209,7 +245,7 @@ class DjDeckAudioService implements IDjDeckAudioPlayer, IDjDeckAudioGraphFx {
     } else if (wavBytes != null && wavBytes.isNotEmpty) {
       await channel.loadSource(bytes: wavBytes, loop: loop, title: title);
     } else {
-      await _ensureDemoGroovesLoaded();
+      await _ensureDemoGrooveLoaded(isDeckA);
       final defaultBytes = isDeckA ? _demoGrooveABytes : _demoGrooveBBytes;
       bytesForGraph = defaultBytes;
       if (defaultBytes != null) {
@@ -251,6 +287,10 @@ class DjDeckAudioService implements IDjDeckAudioPlayer, IDjDeckAudioGraphFx {
   @override
   Future<void> playDeck(String deckId) async {
     final isDeckA = deckId.toUpperCase() == 'A';
+    final pendingLoad = isDeckA ? _pendingLoadA : _pendingLoadB;
+    if (pendingLoad != null) {
+      await pendingLoad;
+    }
     final channel = isDeckA ? _channelA : _channelB;
     final g = _graphEngine;
     if (g != null && g.isNativeAvailable) {

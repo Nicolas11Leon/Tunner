@@ -154,8 +154,9 @@ class GuidedLessonEvaluator {
   /// Permite navegar manualmente a un paso específico de la lección.
   GuidedLessonProgressEntity? jumpToStep(int stepIndex) {
     if (_progress == null) return null;
-    if (stepIndex < 0 || stepIndex >= _progress!.lesson.totalSteps)
+    if (stepIndex < 0 || stepIndex >= _progress!.lesson.totalSteps) {
       return _progress;
+    }
 
     _progress = _progress!.copyWith(
       currentStepIndex: stepIndex,
