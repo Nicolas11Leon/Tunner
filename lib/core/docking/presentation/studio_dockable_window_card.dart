@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import '../../design_system/studio_design_system.dart';
+import '../../drag_drop/application/studio_drag_session_controller.dart';
+import '../../drag_drop/domain/studio_drag_payload.dart';
 import '../domain/studio_dock_zone.dart';
 import 'studio_dockable_panel_entity.dart';
 
@@ -27,6 +30,49 @@ class StudioDockableWindowCard extends StatelessWidget {
     this.onHeaderPanUpdate,
     this.isMaximized = false,
   });
+
+  StudioDragSessionController? _maybeDragSession(BuildContext context) {
+    try {
+      return Provider.of<StudioDragSessionController>(context, listen: false);
+    } on ProviderNotFoundException {
+      return null;
+    }
+  }
+
+  StudioDragPayload _buildDockDragPayload() {
+    final safeTitle = panel.title.trim().isEmpty ? panel.id : panel.title;
+    return StudioDragPayload(
+      id: 'dock_panel_${panel.id}',
+      kind: StudioDragPayloadKind.dockPanel,
+      title: safeTitle,
+      subtitle: panel.subtitle.trim().isEmpty
+          ? panel.currentZone.displayName
+          : panel.subtitle,
+      panelId: panel.id,
+      metadata: <String, Object?>{'currentZone': panel.currentZone.name},
+    );
+  }
+
+  void _handleDragStarted(BuildContext context) {
+    _maybeDragSession(context)?.startDrag(_buildDockDragPayload());
+    onDragStarted?.call();
+  }
+
+  void _handleDragEnded(BuildContext context, {required bool wasAccepted}) {
+    final session = _maybeDragSession(context);
+    if (session != null &&
+        session.state.isActive &&
+        session.state.phase != StudioDragSessionPhase.resolving) {
+      if (!wasAccepted) {
+        session.cancelDrag();
+      } else {
+        // Si el destino no resolvió commitDrop, cerrar la sesión sin quedar bloqueada.
+        session.cancelDrag();
+        session.clearFeedback();
+      }
+    }
+    onDragCompleted?.call();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -61,10 +107,15 @@ class StudioDockableWindowCard extends StatelessWidget {
                 children: [
                   // Agarrador de Arrastre (Draggable Grip)
                   Draggable<StudioDockablePanelEntity>(
+                    key: ValueKey('dock_drag_handle_${panel.id}'),
                     data: panel,
-                    onDragStarted: onDragStarted,
-                    onDragEnd: (_) => onDragCompleted?.call(),
-                    onDraggableCanceled: (_, _) => onDragCompleted?.call(),
+                    onDragStarted: () => _handleDragStarted(context),
+                    onDragEnd: (details) => _handleDragEnded(
+                      context,
+                      wasAccepted: details.wasAccepted,
+                    ),
+                    onDraggableCanceled: (_, _) =>
+                        _handleDragEnded(context, wasAccepted: false),
                     feedback: Material(
                       color: Colors.transparent,
                       child: Container(
@@ -175,9 +226,10 @@ class StudioDockableWindowCard extends StatelessWidget {
                           tintCustomAsset: true,
                         ),
                         padding: EdgeInsets.zero,
+                        visualDensity: VisualDensity.compact,
                         constraints: const BoxConstraints(
-                          minWidth: 22,
-                          minHeight: 22,
+                          minWidth: 20,
+                          minHeight: 20,
                         ),
                         onPressed: () =>
                             onMoveToZone?.call(StudioDockZone.left),
@@ -192,9 +244,10 @@ class StudioDockableWindowCard extends StatelessWidget {
                           tintCustomAsset: true,
                         ),
                         padding: EdgeInsets.zero,
+                        visualDensity: VisualDensity.compact,
                         constraints: const BoxConstraints(
-                          minWidth: 22,
-                          minHeight: 22,
+                          minWidth: 20,
+                          minHeight: 20,
                         ),
                         onPressed: () =>
                             onMoveToZone?.call(StudioDockZone.center),
@@ -209,9 +262,10 @@ class StudioDockableWindowCard extends StatelessWidget {
                           tintCustomAsset: true,
                         ),
                         padding: EdgeInsets.zero,
+                        visualDensity: VisualDensity.compact,
                         constraints: const BoxConstraints(
-                          minWidth: 22,
-                          minHeight: 22,
+                          minWidth: 20,
+                          minHeight: 20,
                         ),
                         onPressed: () =>
                             onMoveToZone?.call(StudioDockZone.right),
@@ -226,9 +280,10 @@ class StudioDockableWindowCard extends StatelessWidget {
                           tintCustomAsset: true,
                         ),
                         padding: EdgeInsets.zero,
+                        visualDensity: VisualDensity.compact,
                         constraints: const BoxConstraints(
-                          minWidth: 22,
-                          minHeight: 22,
+                          minWidth: 20,
+                          minHeight: 20,
                         ),
                         onPressed: () =>
                             onMoveToZone?.call(StudioDockZone.bottom),
@@ -244,9 +299,10 @@ class StudioDockableWindowCard extends StatelessWidget {
                           tintCustomAsset: true,
                         ),
                         padding: EdgeInsets.zero,
+                        visualDensity: VisualDensity.compact,
                         constraints: const BoxConstraints(
-                          minWidth: 22,
-                          minHeight: 22,
+                          minWidth: 20,
+                          minHeight: 20,
                         ),
                         onPressed: () =>
                             onMoveToZone?.call(StudioDockZone.floating),
@@ -261,6 +317,11 @@ class StudioDockableWindowCard extends StatelessWidget {
                       size: 15,
                       color: tokens.textSecondary,
                       tintCustomAsset: true,
+                    ),
+                    style: IconButton.styleFrom(
+                      padding: EdgeInsets.zero,
+                      minimumSize: const Size(22, 22),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                     ),
                     color: tokens.elevatedSurface,
                     padding: EdgeInsets.zero,

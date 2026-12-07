@@ -94,7 +94,13 @@ class StudioDockLayoutEntity {
   }
 
   /// Mueve un panel de su zona actual a una nueva zona de destino.
-  StudioDockLayoutEntity movePanel(String panelId, StudioDockZone targetZone) {
+  /// Si [targetIndex] se especifica, inserta el panel en esa posición dentro
+  /// de la zona destino (soportando reordenamiento intra-zona y entre zonas).
+  StudioDockLayoutEntity movePanel(
+    String panelId,
+    StudioDockZone targetZone, {
+    int? targetIndex,
+  }) {
     final updated = <StudioDockZone, List<String>>{};
     for (final zone in StudioDockZone.values) {
       final list = List<String>.from(zonePanelIds[zone] ?? []);
@@ -105,9 +111,41 @@ class StudioDockLayoutEntity {
     // Agregar a la zona destino
     final targetList = updated[targetZone] ?? [];
     if (!targetList.contains(panelId)) {
-      targetList.add(panelId);
+      if (targetIndex != null) {
+        final clampedIndex = targetIndex.clamp(0, targetList.length);
+        targetList.insert(clampedIndex, panelId);
+      } else {
+        targetList.add(panelId);
+      }
     }
     updated[targetZone] = targetList;
+
+    return StudioDockLayoutEntity(
+      zonePanelIds: updated,
+      leftSplitRatio: leftSplitRatio,
+      rightSplitRatio: rightSplitRatio,
+      bottomSplitRatio: bottomSplitRatio,
+    );
+  }
+
+  /// Reordena un panel dentro de su misma zona moviéndolo a [newIndex].
+  StudioDockLayoutEntity reorderPanelInZone(
+    StudioDockZone zone,
+    String panelId,
+    int newIndex,
+  ) {
+    final currentList = List<String>.from(zonePanelIds[zone] ?? []);
+    if (!currentList.contains(panelId)) return this;
+    currentList.remove(panelId);
+    final clampedIndex = newIndex.clamp(0, currentList.length);
+    currentList.insert(clampedIndex, panelId);
+
+    final updated = <StudioDockZone, List<String>>{};
+    for (final z in StudioDockZone.values) {
+      updated[z] = z == zone
+          ? currentList
+          : List<String>.from(zonePanelIds[z] ?? []);
+    }
 
     return StudioDockLayoutEntity(
       zonePanelIds: updated,
