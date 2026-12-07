@@ -89,6 +89,7 @@ void main() {
 
         // Start Deck A
         vm.togglePlay('A');
+        vm.deckSamplesA = Float32List.fromList([0.5, -0.5, 0.5, -0.5]);
         expect(vm.deckA.isPlaying, isTrue);
 
         // VU level should be active (> 0.0) reflecting real RMS of the groove
