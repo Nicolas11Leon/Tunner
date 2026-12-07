@@ -126,6 +126,19 @@ void main() {
       expect(recorder.totalChunks, 0);
       expect(recorder.totalRecordedSamples, 0);
     });
+
+    test('Verifies appending 10,000 chunks is efficient and correct', () {
+      var recorder = const DjLiveMixRecorderEntity().start(0);
+      final sampleChunk = Float32List(100);
+      final stopwatch = Stopwatch()..start();
+      for (int i = 0; i < 10000; i++) {
+        recorder = recorder.appendChunk(sampleChunk, i * 10);
+      }
+      stopwatch.stop();
+      expect(recorder.totalChunks, 10000);
+      expect(recorder.totalRecordedSamples, 1000000);
+      expect(stopwatch.elapsedMilliseconds, lessThan(1000));
+    });
   });
 
   group('CanonicalWavCodec Serialization Tests', () {

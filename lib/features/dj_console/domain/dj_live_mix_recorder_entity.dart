@@ -5,17 +5,20 @@ class DjLiveMixRecorderEntity {
   final bool isRecording;
   final int startTimeMs;
   final int durationMs;
-  final List<Float32List> recordedChunks;
+  final List<Float32List> _chunks;
 
   const DjLiveMixRecorderEntity({
     this.isRecording = false,
     this.startTimeMs = 0,
     this.durationMs = 0,
-    this.recordedChunks = const [],
-  });
+    List<Float32List> recordedChunks = const [],
+  }) : _chunks = recordedChunks;
+
+  /// Unmodifiable view of recorded chunks.
+  List<Float32List> get recordedChunks => List.unmodifiable(_chunks);
 
   /// Total number of recorded chunks.
-  int get totalChunks => recordedChunks.length;
+  int get totalChunks => _chunks.length;
 
   /// Total duration in seconds.
   int get durationSeconds => durationMs ~/ 1000;
@@ -23,7 +26,7 @@ class DjLiveMixRecorderEntity {
   /// Total number of accumulated audio samples across all chunks.
   int get totalRecordedSamples {
     int total = 0;
-    for (final chunk in recordedChunks) {
+    for (final chunk in _chunks) {
       total += chunk.length;
     }
     return total;
@@ -37,7 +40,7 @@ class DjLiveMixRecorderEntity {
     final total = totalRecordedSamples;
     final consolidated = Float32List(total);
     int offset = 0;
-    for (final chunk in recordedChunks) {
+    for (final chunk in _chunks) {
       consolidated.setRange(offset, offset + chunk.length, chunk);
       offset += chunk.length;
     }
@@ -52,19 +55,24 @@ class DjLiveMixRecorderEntity {
       isRecording: true,
       startTimeMs: nowMs,
       durationMs: 0,
-      recordedChunks: [],
+      recordedChunks: <Float32List>[],
     );
   }
 
   DjLiveMixRecorderEntity appendChunk(Float32List chunk, int nowMs) {
     if (!isRecording) return this;
-    final updated = List<Float32List>.from(recordedChunks)..add(chunk);
+    final targetChunks = (_chunks is List<Float32List> && _chunks.isEmpty)
+        ? <Float32List>[]
+        : (_chunks is List<Float32List>
+              ? _chunks
+              : List<Float32List>.of(_chunks, growable: true));
+    targetChunks.add(chunk);
     final elapsed = nowMs > startTimeMs ? nowMs - startTimeMs : 0;
     return DjLiveMixRecorderEntity(
       isRecording: true,
       startTimeMs: startTimeMs,
       durationMs: elapsed,
-      recordedChunks: updated,
+      recordedChunks: targetChunks,
     );
   }
 
@@ -73,7 +81,7 @@ class DjLiveMixRecorderEntity {
       isRecording: false,
       startTimeMs: startTimeMs,
       durationMs: durationMs,
-      recordedChunks: recordedChunks,
+      recordedChunks: _chunks,
     );
   }
 

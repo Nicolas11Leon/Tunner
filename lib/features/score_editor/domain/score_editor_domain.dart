@@ -444,6 +444,9 @@ class ScoreUndoRedoHistory {
     if (_undoStack.isEmpty) return null;
     final previousState = _undoStack.removeLast();
     _redoStack.add(currentState);
+    if (_redoStack.length > maxHistoryLength) {
+      _redoStack.removeAt(0);
+    }
     return previousState;
   }
 

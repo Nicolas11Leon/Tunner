@@ -35,8 +35,17 @@ class MainShellContext {
   late final Widget Function(VoidCallback onTap) buildMasterMeterPill;
   bool isTerminalOpen = false;
   late final TunnerOsKernel terminalKernel;
+  static const int maxTerminalHistoryEntries = 500;
   final List<TunnerOsCommandHistoryItem> terminalExternalHistory =
       <TunnerOsCommandHistoryItem>[];
+
+  void addTerminalHistory(TunnerOsCommandHistoryItem item) {
+    terminalExternalHistory.add(item);
+    if (terminalExternalHistory.length > maxTerminalHistoryEntries) {
+      terminalExternalHistory.removeAt(0);
+    }
+  }
+
   final GlobalKey<StudioDesktopAppShellState> desktopShellKey =
       GlobalKey<StudioDesktopAppShellState>();
   TunerViewModel? boundViewModel;
