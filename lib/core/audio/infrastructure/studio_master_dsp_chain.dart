@@ -1,36 +1,16 @@
 import 'dart:typed_data';
 
 import '../domain/ffi/i_native_dsp_bridge.dart';
+import '../domain/i_studio_master_dsp_chain.dart';
 import 'ffi/native_dsp_ffi_bridge.dart';
 
-/// Resultado cuantitativo de la ejecución del benchmark determinista del motor DSP.
-class DspBenchmarkResult {
-  final String engineName;
-  final bool isNative;
-  final int iterations;
-  final int blockSize;
-  final int elapsedMicroseconds;
-  final double throughputMegaSamplesPerSec;
-
-  const DspBenchmarkResult({
-    required this.engineName,
-    required this.isNative,
-    required this.iterations,
-    required this.blockSize,
-    required this.elapsedMicroseconds,
-    required this.throughputMegaSamplesPerSec,
-  });
-
-  @override
-  String toString() {
-    return 'DspBenchmarkResult(engine: $engineName, native: $isNative, time: ${elapsedMicroseconds}us, throughput: ${throughputMegaSamplesPerSec.toStringAsFixed(2)} MSamples/s)';
-  }
-}
+export '../domain/i_studio_master_dsp_chain.dart'
+    show DspBenchmarkResult, IStudioMasterDspChain;
 
 /// Orquestador de la cadena de masterización de audio y mezcla multicanal de Tunner Studio.
 /// Integra el puente acelerador nativo FFI para ejecutar sumas vectoriales, atenuaciones
 /// balísticas y cálculo de autocorrelación en tiempo real.
-class StudioMasterDspChain {
+class StudioMasterDspChain implements IStudioMasterDspChain {
   final INativeDspBridge _bridge;
   Float32List _scratchBuffer = Float32List(0);
 
@@ -38,6 +18,7 @@ class StudioMasterDspChain {
     : _bridge = bridge ?? NativeDspFfiBridge();
 
   /// Acceso al puente DSP subyacente (nativo o fallback).
+  @override
   INativeDspBridge get bridge => _bridge;
 
   Float32List _getScratchView(int length) {
@@ -49,6 +30,7 @@ class StudioMasterDspChain {
 
   /// Procesa un bloque de audio estéreo aplicando volumen maestro, mute, atenuación (dim)
   /// y colapso de fase monoaural mediante primitivas vectoriales aceleradas.
+  @override
   void processMasterBlock(
     Float32List left,
     Float32List right, {
@@ -93,6 +75,7 @@ class StudioMasterDspChain {
 
   /// Suma linealmente un conjunto de canales de audio con sus respectivas ganancias ponderadas.
   /// Ideal para mezcla de stems, reproducción simultánea de metrónomo y pistas de audio.
+  @override
   void mixChannels(
     List<Float32List> channels,
     List<double> gains,
@@ -125,6 +108,7 @@ class StudioMasterDspChain {
   }
 
   /// Ejecuta autocorrelación directa en el dominio temporal para estimación de pitch fundamental.
+  @override
   void computeCorrelations(Float32List input, Float32List output) {
     if (input.isEmpty || output.isEmpty) return;
     _bridge.autoCorrelate(input, output);
@@ -132,6 +116,7 @@ class StudioMasterDspChain {
 
   /// Ejecuta una prueba de rendimiento estandarizada para evaluar el rendimiento del motor
   /// en microsegundos y mega-muestras procesadas por segundo.
+  @override
   DspBenchmarkResult runBenchmark({
     int iterations = 100,
     int blockSize = 2048,
@@ -171,6 +156,7 @@ class StudioMasterDspChain {
   }
 
   /// Libera los buffers temporales scratch asignados por la cadena de masterización.
+  @override
   void dispose() {
     _scratchBuffer = Float32List(0);
   }

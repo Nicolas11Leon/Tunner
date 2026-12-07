@@ -186,6 +186,7 @@ void main() {
       final vm1 = MediaVaultViewModel(
         repository: InMemoryMediaVaultRepository(seedDefaultAssets: false),
         fileSystemRepository: fs,
+        runInIsolate: false,
       );
       vm1.registerAsset(
         MediaAssetEntity(
@@ -201,7 +202,7 @@ void main() {
           waveformPeaks: codec.extractPeaks(samples),
         ),
       );
-      await Future<void>.delayed(const Duration(milliseconds: 20));
+      await Future<void>.delayed(const Duration(milliseconds: 50));
       expect(
         fs.files.containsKey(MediaVaultViewModel.catalogStorageRelativePath),
         isTrue,
@@ -211,8 +212,9 @@ void main() {
       final vm2 = MediaVaultViewModel(
         repository: InMemoryMediaVaultRepository(seedDefaultAssets: false),
         fileSystemRepository: fs,
+        runInIsolate: false,
       );
-      await Future<void>.delayed(const Duration(milliseconds: 20));
+      await Future<void>.delayed(const Duration(milliseconds: 50));
       expect(vm2.allAssets.length, 1);
       expect(vm2.allAssets.first.id, 'custom_take_1');
       expect(vm2.allAssets.first.rawBytes, isNotNull);

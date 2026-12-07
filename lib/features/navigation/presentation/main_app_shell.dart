@@ -12,6 +12,7 @@ import '../../../core/terminal/application/tunner_os_kernel.dart';
 import '../../../core/audio/domain/audio_device_matrix_entity.dart';
 import '../../../core/audio/domain/i_audio_transcoder_port.dart';
 import '../../../core/audio/domain/ffi/i_native_dsp_bridge.dart';
+import '../../../core/audio/domain/i_studio_master_dsp_chain.dart';
 import '../../../core/audio/domain/i_studio_audio_device_matrix_service.dart';
 import '../../../core/audio/domain/i_studio_master_clock_service.dart';
 import '../../../core/audio/presentation/studio_master_hardware_console_widget.dart';
@@ -41,7 +42,7 @@ class MainAppShell extends StatefulWidget {
   final DjConsoleViewModel? djConsoleViewModel;
   final MediaVaultViewModel? mediaVaultViewModel;
   final INativeDspBridge? nativeDspBridge;
-  final Object? masterDspChain;
+  final IStudioMasterDspChain? masterDspChain;
   final void Function(MainShellContext)? onContextCreated;
 
   const MainAppShell({
@@ -202,7 +203,8 @@ class _MainAppShellState extends State<MainAppShell> {
       earTrainingEngine: EbbinghausTerminalAdapter(),
       vocalEvaluator: const VocalPedagogyTerminalAdapter(),
       nativeDspBridge: widget.nativeDspBridge ?? _tryRead<INativeDspBridge>(),
-      masterDspChain: widget.masterDspChain ?? _tryRead<StudioMasterDspChain>(),
+      masterDspChain:
+          widget.masterDspChain ?? _tryRead<IStudioMasterDspChain>(),
       onDjLoadTrack: (deckId, track) {
         if (track.toLowerCase().contains('elisa')) {
           _ctx.djConsoleViewModel.loadCuratedSong(deckId, 'elisa');

@@ -682,11 +682,14 @@ class ScoreEditorController {
     _onNotify();
 
     try {
-      ExportBundleResult computeExport() => _stemSynthesizer.exportStemsAndMidi(
-        score: activePackage.score,
+      final stemSynthesizer = _stemSynthesizer;
+      final score = activePackage.score;
+      final trackTitle = activePackage.title;
+      ExportBundleResult computeExport() => stemSynthesizer.exportStemsAndMidi(
+        score: score,
         mixerConsole: mixerConsole,
         bpm: bpm,
-        trackTitle: activePackage.title,
+        trackTitle: trackTitle,
         config: config,
         recordedTake: recordedTake,
         recordedPcmBytes: recordedTakeWavBytes,

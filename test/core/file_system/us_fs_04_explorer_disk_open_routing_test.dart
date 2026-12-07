@@ -10,6 +10,9 @@ import 'package:tunner/core/file_system/data/memory_studio_file_system_repositor
 import 'package:tunner/core/file_system/data/studio_workspace_file_system_service.dart';
 import 'package:tunner/core/file_system/domain/studio_file_system_node.dart';
 import 'package:tunner/core/file_system/domain/studio_file_type.dart';
+import 'package:tunner/features/audio_synthesizer/data/native_studio_audio_engine.dart';
+import 'package:tunner/features/dj_console/data/dj_deck_audio_service.dart';
+import 'package:tunner/features/dj_console/presentation/controllers/dj_vm_track_loader_controller.dart';
 import 'package:tunner/features/metronome/domain/i_metronome_service.dart';
 import 'package:tunner/features/navigation/presentation/main_app_shell.dart';
 import 'package:tunner/features/persistence/domain/app_user_settings_entity.dart';
@@ -278,6 +281,9 @@ void main() {
   late _FakeAudioTranscoder fakeTranscoder;
 
   setUp(() {
+    DjVmTrackLoaderController.runAnalysisInIsolate = false;
+    DjDeckAudioService.runInIsolate = false;
+    NativeStudioAudioChannel.runInIsolate = false;
     spyRepo = _SpyMemoryStudioFileSystemRepository();
     fakeTranscoder = _FakeAudioTranscoder(_buildSineWavBytes(freqHz: 523.25));
     fsService = StudioWorkspaceFileSystemService.isolated(
@@ -289,12 +295,17 @@ void main() {
       recorderService: _FakeRecorderService(),
       playbackService: _FakePlaybackService(),
       persistenceService: _FakePersistenceService(),
-      scoreImporterService: const UniversalScoreImporterService(),
+      scoreImporterService: const UniversalScoreImporterService(
+        runInIsolate: false,
+      ),
       audioTranscoder: fakeTranscoder,
     );
   });
 
   tearDown(() {
+    DjVmTrackLoaderController.runAnalysisInIsolate = true;
+    DjDeckAudioService.runInIsolate = true;
+    NativeStudioAudioChannel.runInIsolate = true;
     fsService.dispose();
     tunerViewModel.dispose();
   });

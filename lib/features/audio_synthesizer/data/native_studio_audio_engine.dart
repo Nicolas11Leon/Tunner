@@ -3,10 +3,10 @@ import 'dart:io';
 import 'dart:isolate';
 import 'dart:typed_data';
 
+import '../../../core/audio/domain/canonical_wav_codec.dart';
 import '../../../core/audio/domain/i_audio_transcoder_port.dart';
 import '../../../core/audio/domain/i_studio_audio_channel.dart';
 import '../../../core/audio/domain/i_studio_audio_engine.dart';
-import '../../../core/audio/domain/offline_wav_decoder.dart';
 import '../../../core/audio/domain/studio_audio_track_state.dart';
 import '../../../core/audio/domain/studio_transport_status.dart';
 import '../../../core/audio/infrastructure/studio_audio_channel.dart';
@@ -144,7 +144,7 @@ class NativeStudioAudioChannel implements IStudioAudioChannel {
   Stream<StudioAudioTrackState> get stateStream => _stateController.stream;
 
   /// Bandera estática inyectable para pruebas unitarias y de widgets (FakeAsync),
-  /// donde `Isolate.run` no progresa. Nunca usar entornos de prueba en lib/.
+  /// donde `Isolate.run` no progresa. Evitar variables de entorno de test en lib/.
   static bool runInIsolate = true;
 
   Future<void> _decodeWavIntoRam(Uint8List wavBytes) async {
@@ -331,13 +331,29 @@ class NativeStudioAudioChannel implements IStudioAudioChannel {
     _ensureDuplexStarted?.call();
     final hardwareUnavailable = _isHardwareOutputUnavailable?.call() ?? false;
     if (!_nativeEngine.isNativeAvailable || hardwareUnavailable) {
+      Uint8List? fallbackBytes = _lastRawBytes;
+      if ((_lastFilePath == null || _lastFilePath!.isEmpty) &&
+          (fallbackBytes == null || fallbackBytes.isEmpty) &&
+          _decodedLeft != null &&
+          _decodedFrames > 0) {
+        final left = _decodedLeft!;
+        final right = _decodedRight;
+        final channels = (right == null || identical(left, right))
+            ? <Float32List>[left]
+            : <Float32List>[left, right];
+        fallbackBytes = CanonicalWavCodec.encodeChannels(
+          channels: channels,
+          sampleRate: _decodedSampleRate,
+          enableTpdfDither: false,
+        );
+      }
       if ((_lastFilePath != null && _lastFilePath!.isNotEmpty) ||
-          (_lastRawBytes != null && _lastRawBytes!.isNotEmpty)) {
+          (fallbackBytes != null && fallbackBytes.isNotEmpty)) {
         _usingFallback = true;
         final fb = _ensureFallbackChannel();
         await fb.loadSource(
           filePath: _lastFilePath,
-          bytes: _lastRawBytes,
+          bytes: fallbackBytes,
           loop: _isLooping,
           title: _sourceTitle,
         );

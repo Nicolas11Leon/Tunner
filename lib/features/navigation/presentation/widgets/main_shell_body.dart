@@ -138,11 +138,13 @@ class MainShellBody {
                   ),
                   TickerMode(
                     enabled: 3 == ctx.currentIndex,
-                    child: ctx.modularRackViewModelOrNull == null
-                        ? const SizedBox.shrink()
-                        : ModularStudioRackView(
+                    child:
+                        (ctx.currentIndex == 3 ||
+                            ctx.modularRackViewModelOrNull != null)
+                        ? ModularStudioRackView(
                             viewModel: ctx.modularRackViewModel,
-                          ),
+                          )
+                        : const SizedBox.shrink(),
                   ),
                   TickerMode(
                     enabled: 4 == ctx.currentIndex,
@@ -171,11 +173,13 @@ class MainShellBody {
                   ),
                   TickerMode(
                     enabled: 5 == ctx.currentIndex,
-                    child: ctx.djConsoleViewModelOrNull == null
-                        ? const SizedBox.shrink()
-                        : DjStudioWorkstationView(
+                    child:
+                        (ctx.currentIndex == 5 ||
+                            ctx.djConsoleViewModelOrNull != null)
+                        ? DjStudioWorkstationView(
                             viewModel: ctx.djConsoleViewModel,
-                          ),
+                          )
+                        : const SizedBox.shrink(),
                   ),
                 ],
               );

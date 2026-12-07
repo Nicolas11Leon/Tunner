@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'app/studio_composition_root.dart';
 import 'core/audio/domain/ffi/i_native_dsp_bridge.dart';
+import 'core/audio/domain/i_audio_transcoder_port.dart';
 import 'core/audio/infrastructure/studio_master_dsp_chain.dart';
 import 'core/audio/domain/i_studio_audio_device_matrix_service.dart';
 import 'core/audio/domain/i_studio_audio_engine.dart';
@@ -65,6 +66,9 @@ void main() {
         Provider<IStudioLogger>.value(value: compositionRoot.logger),
         Provider<INativeDspBridge>.value(
           value: compositionRoot.nativeDspBridge,
+        ),
+        Provider<IStudioMasterDspChain>.value(
+          value: compositionRoot.masterDspChain,
         ),
         Provider<StudioMasterDspChain>.value(
           value: compositionRoot.masterDspChain,

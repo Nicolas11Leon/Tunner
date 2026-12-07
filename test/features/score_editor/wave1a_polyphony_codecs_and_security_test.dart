@@ -343,11 +343,13 @@ void main() {
           bool hasProgCh1Cello = false;
           bool hasHardcodedFlute = false;
           for (int i = 0; i < bytes.length - 1; i++) {
-            if (bytes[i] == 0xC0 && bytes[i + 1] == 0x00)
+            if (bytes[i] == 0xC0 && bytes[i + 1] == 0x00) {
               hasProgCh0Piano = true;
+            }
             if (bytes[i] == 0xC1 && bytes[i + 1] == 42) hasProgCh1Cello = true;
-            if ((bytes[i] & 0xF0) == 0xC0 && bytes[i + 1] == 73)
+            if ((bytes[i] & 0xF0) == 0xC0 && bytes[i + 1] == 73) {
               hasHardcodedFlute = true;
+            }
           }
           expect(hasProgCh0Piano, isTrue);
           expect(hasProgCh1Cello, isTrue);

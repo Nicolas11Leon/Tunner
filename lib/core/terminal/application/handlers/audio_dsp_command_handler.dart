@@ -20,7 +20,7 @@ class AudioDspCommandHandler implements ITerminalCommandHandler {
   final SchroederReverbEngine? Function() _getReverbEngine;
   final BinauralPannerEngine? Function() _getSpatialEngine;
   final INativeDspBridge? Function() _getNativeDspBridge;
-  final StudioMasterDspChain? Function() _getMasterDspChain;
+  final IStudioMasterDspChain? Function() _getMasterDspChain;
 
   const AudioDspCommandHandler({
     required IStudioAudioEngine? Function() getOutputEngine,
@@ -30,7 +30,7 @@ class AudioDspCommandHandler implements ITerminalCommandHandler {
     required SchroederReverbEngine? Function() getReverbEngine,
     required BinauralPannerEngine? Function() getSpatialEngine,
     required INativeDspBridge? Function() getNativeDspBridge,
-    required StudioMasterDspChain? Function() getMasterDspChain,
+    required IStudioMasterDspChain? Function() getMasterDspChain,
   }) : _getOutputEngine = getOutputEngine,
        _getInputEngine = getInputEngine,
        _getMatrixService = getMatrixService,
