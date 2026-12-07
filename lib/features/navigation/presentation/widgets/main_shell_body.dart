@@ -27,6 +27,7 @@ import '../controllers/main_shell_shortcuts.dart';
 import '../controllers/main_shell_snapshots.dart';
 import 'main_shell_inspector.dart';
 import 'main_shell_navigation_tree.dart';
+import 'lazy_indexed_stack.dart';
 
 class MainShellBody {
   final MainShellContext ctx;
@@ -97,7 +98,7 @@ class MainShellBody {
               final isDesktop = constraints.maxWidth >= 900;
               final tokens = StudioThemeScope.of(context);
 
-              final viewportContent = IndexedStack(
+              final viewportContent = LazyIndexedStack(
                 index: ctx.currentIndex,
                 children: [
                   TickerMode(
@@ -231,7 +232,11 @@ class MainShellBody {
                           );
                         },
                       ),
-                      secondaryView: ctx.currentIndex == 3
+                      secondaryView: ctx.currentIndex == 1
+                          ? ModularStudioRackView(
+                              viewModel: ctx.modularRackViewModel,
+                            )
+                          : ctx.currentIndex == 3
                           ? const TunerScreen()
                           : ModularStudioRackView(
                               viewModel: ctx.modularRackViewModel,
