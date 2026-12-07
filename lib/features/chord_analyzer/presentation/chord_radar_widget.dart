@@ -113,7 +113,9 @@ class _ChordRadarPainter extends CustomPainter {
         style: TextStyle(
           color: isChordNote
               ? palette.primaryAccent
-              : (energy > 0.35 ? palette.secondaryAccent : palette.textMutedColor),
+              : (energy > 0.35
+                    ? palette.secondaryAccent
+                    : palette.textMutedColor),
           fontSize: isChordNote ? 12 : 10,
           fontWeight: isChordNote ? FontWeight.w900 : FontWeight.w600,
         ),
@@ -157,9 +159,7 @@ class _ChordRadarPainter extends CustomPainter {
       final point = energyPoints[i];
 
       final nodePaint = Paint()
-        ..color = isChordNote
-            ? palette.primaryAccent
-            : palette.cardBackground
+        ..color = isChordNote ? palette.primaryAccent : palette.cardBackground
         ..style = PaintingStyle.fill;
 
       canvas.drawCircle(point, isChordNote ? 5.5 : 3.0, nodePaint);

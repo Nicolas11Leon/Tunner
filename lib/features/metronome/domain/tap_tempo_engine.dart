@@ -66,7 +66,10 @@ class TapTempoEngine {
     }
 
     final meanIntervalMs = weightedSum / totalWeight;
-    final exactBpm = (60000.0 / meanIntervalMs).clamp(minBpm.toDouble(), maxBpm.toDouble());
+    final exactBpm = (60000.0 / meanIntervalMs).clamp(
+      minBpm.toDouble(),
+      maxBpm.toDouble(),
+    );
     final clampedBpm = exactBpm.round().clamp(minBpm, maxBpm);
 
     // 3. Cálculo de la desviación estándar muestral (Jitter en milisegundos)

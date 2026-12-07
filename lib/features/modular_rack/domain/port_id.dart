@@ -47,12 +47,12 @@ class PortId {
   }
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'displayName': displayName,
-        'signalType': signalType.code,
-        'direction': direction.code,
-        'ownerModuleId': ownerModuleId,
-      };
+    'id': id,
+    'displayName': displayName,
+    'signalType': signalType.code,
+    'direction': direction.code,
+    'ownerModuleId': ownerModuleId,
+  };
 
   factory PortId.fromJson(Map<String, dynamic> json) {
     final rawSignal = json['signalType'] as String? ?? SignalType.audioPcm.code;
@@ -86,5 +86,6 @@ class PortId {
   int get hashCode => id.hashCode ^ ownerModuleId.hashCode;
 
   @override
-  String toString() => 'PortId($id, $direction, type: $signalType, module: $ownerModuleId)';
+  String toString() =>
+      'PortId($id, $direction, type: $signalType, module: $ownerModuleId)';
 }

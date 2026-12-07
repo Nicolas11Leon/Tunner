@@ -12,10 +12,7 @@ import '../tuner_viewmodel.dart';
 class TunerInstrumentModal extends StatelessWidget {
   final TunerViewModel viewModel;
 
-  const TunerInstrumentModal({
-    super.key,
-    required this.viewModel,
-  });
+  const TunerInstrumentModal({super.key, required this.viewModel});
 
   static Future<void> show(BuildContext context, TunerViewModel viewModel) {
     final tokens = StudioThemeScope.of(context);
@@ -170,8 +167,10 @@ class TunerInstrumentModal extends StatelessWidget {
                         children: [
                           Expanded(
                             child: SmartInstrumentBadge(
-                              isSmartTuningActive: viewModel.isSmartInstrumentTuningActive,
-                              autoSwitchEnabled: viewModel.autoSwitchInstrumentEnabled,
+                              isSmartTuningActive:
+                                  viewModel.isSmartInstrumentTuningActive,
+                              autoSwitchEnabled:
+                                  viewModel.autoSwitchInstrumentEnabled,
                               match: viewModel.lastDetectedMatch,
                               activeInstrument: viewModel.activeInstrument,
                               palette: palette,
@@ -203,7 +202,9 @@ class TunerInstrumentModal extends StatelessWidget {
                                 ),
                               ),
                               Checkbox(
-                                key: const Key('auto_switch_instrument_checkbox'),
+                                key: const Key(
+                                  'auto_switch_instrument_checkbox',
+                                ),
                                 value: viewModel.autoSwitchInstrumentEnabled,
                                 activeColor: tokens.accentPrimary,
                                 onChanged: (_) {
@@ -226,91 +227,112 @@ class TunerInstrumentModal extends StatelessWidget {
                   ),
                   child: ListView.builder(
                     shrinkWrap: true,
-                    itemCount: InstrumentProfileEntity.standardInstruments.length,
+                    itemCount:
+                        InstrumentProfileEntity.standardInstruments.length,
                     itemBuilder: (context, index) {
-                    final inst = InstrumentProfileEntity.standardInstruments[index];
-                    final isSelected = viewModel.activeInstrument.id == inst.id;
+                      final inst =
+                          InstrumentProfileEntity.standardInstruments[index];
+                      final isSelected =
+                          viewModel.activeInstrument.id == inst.id;
 
-                    return Container(
-                      margin: const EdgeInsets.only(bottom: 8),
-                      child: Material(
-                        color: isSelected
-                            ? tokens.accentPrimary.withValues(alpha: 0.14)
-                            : tokens.elevatedSurface,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                          side: BorderSide(
-                            color: isSelected ? tokens.accentPrimary : tokens.borderSubtle,
-                            width: isSelected ? 1.5 : 1.0,
-                          ),
-                        ),
-                        child: ListTile(
-                          onTap: () {
-                            viewModel.setInstrumentProfile(inst);
-                            Navigator.pop(modalContext);
-                          },
-                          leading: CircleAvatar(
-                            backgroundColor:
-                                isSelected ? tokens.accentPrimary : tokens.panelBackground,
-                            child: StudioIcon(
-                              _iconForFamily(inst.family),
-                              color: isSelected ? tokens.textOnAccent : tokens.accentPrimary,
-                              size: 18,
-                              tintCustomAsset: true,
+                      return Container(
+                        margin: const EdgeInsets.only(bottom: 8),
+                        child: Material(
+                          color: isSelected
+                              ? tokens.accentPrimary.withValues(alpha: 0.14)
+                              : tokens.elevatedSurface,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                            side: BorderSide(
+                              color: isSelected
+                                  ? tokens.accentPrimary
+                                  : tokens.borderSubtle,
+                              width: isSelected ? 1.5 : 1.0,
                             ),
                           ),
-                          title: Text(
-                            inst.name,
-                            style: TextStyle(
-                              color: tokens.textPrimary,
-                              fontWeight: isSelected ? FontWeight.bold : FontWeight.w600,
-                              fontSize: 14,
+                          child: ListTile(
+                            onTap: () {
+                              viewModel.setInstrumentProfile(inst);
+                              Navigator.pop(modalContext);
+                            },
+                            leading: CircleAvatar(
+                              backgroundColor: isSelected
+                                  ? tokens.accentPrimary
+                                  : tokens.panelBackground,
+                              child: StudioIcon(
+                                _iconForFamily(inst.family),
+                                color: isSelected
+                                    ? tokens.textOnAccent
+                                    : tokens.accentPrimary,
+                                size: 18,
+                                tintCustomAsset: true,
+                              ),
                             ),
-                          ),
-                          subtitle: Text(
-                            '${inst.family.displayName} • ${inst.key.displayName} • ${inst.clef.displayName} (${inst.transpositionSemitones >= 0 ? '+' : ''}${inst.transpositionSemitones} st)',
-                            style: TextStyle(color: tokens.textMuted, fontSize: 11),
-                          ),
-                          trailing: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              if (inst.isTransposing)
-                                IconButton(
-                                  key: Key('transpose_score_btn_${inst.id}'),
-                                  icon: StudioIcon(
-                                    StudioIconId.uiAutomations,
-                                    size: 18,
-                                    color: tokens.accentSecondary,
-                                    tintCustomAsset: true,
-                                    fallbackOverride: Icons.transform,
+                            title: Text(
+                              inst.name,
+                              style: TextStyle(
+                                color: tokens.textPrimary,
+                                fontWeight: isSelected
+                                    ? FontWeight.bold
+                                    : FontWeight.w600,
+                                fontSize: 14,
+                              ),
+                            ),
+                            subtitle: Text(
+                              '${inst.family.displayName} • ${inst.key.displayName} • ${inst.clef.displayName} (${inst.transpositionSemitones >= 0 ? '+' : ''}${inst.transpositionSemitones} st)',
+                              style: TextStyle(
+                                color: tokens.textMuted,
+                                fontSize: 11,
+                              ),
+                            ),
+                            trailing: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                if (inst.isTransposing)
+                                  IconButton(
+                                    key: Key('transpose_score_btn_${inst.id}'),
+                                    icon: StudioIcon(
+                                      StudioIconId.uiAutomations,
+                                      size: 18,
+                                      color: tokens.accentSecondary,
+                                      tintCustomAsset: true,
+                                      fallbackOverride: Icons.transform,
+                                    ),
+                                    tooltip:
+                                        'Transponer partitura a ${inst.name}',
+                                    onPressed: () {
+                                      viewModel
+                                          .transposeActiveScoreForInstrument(
+                                            inst,
+                                          );
+                                      ScaffoldMessenger.of(
+                                        context,
+                                      ).showSnackBar(
+                                        SnackBar(
+                                          content: Text(
+                                            'Partitura transpuesta para ${inst.name}',
+                                          ),
+                                          duration: const Duration(seconds: 2),
+                                        ),
+                                      );
+                                    },
                                   ),
-                                  tooltip: 'Transponer partitura a ${inst.name}',
-                                  onPressed: () {
-                                    viewModel.transposeActiveScoreForInstrument(inst);
-                                    ScaffoldMessenger.of(context).showSnackBar(
-                                      SnackBar(
-                                        content: Text('Partitura transpuesta para ${inst.name}'),
-                                        duration: const Duration(seconds: 2),
-                                      ),
-                                    );
-                                  },
-                                ),
-                              if (isSelected)
-                                StudioIcon(
-                                  StudioIconId.uiCloseConfirm,
-                                  size: 18,
-                                  color: tokens.accentPrimary,
-                                  tintCustomAsset: true,
-                                  fallbackOverride: Icons.check_circle,
-                                ),
-                            ],
+                                if (isSelected)
+                                  StudioIcon(
+                                    StudioIconId.uiCloseConfirm,
+                                    size: 18,
+                                    color: tokens.accentPrimary,
+                                    tintCustomAsset: true,
+                                    fallbackOverride: Icons.check_circle,
+                                  ),
+                              ],
+                            ),
                           ),
                         ),
-                      ),
-                    );
-                  },
+                      );
+                    },
+                  ),
                 ),
-              ),
               ),
               const SizedBox(height: 16),
             ],

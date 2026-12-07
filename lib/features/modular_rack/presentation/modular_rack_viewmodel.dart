@@ -7,6 +7,8 @@ import '../../../core/audio/domain/audio_pcm_frame.dart';
 import '../../../core/audio/domain/i_studio_audio_engine.dart';
 import '../../../core/audio/domain/i_studio_audio_input_engine.dart';
 import '../../../core/channels/domain/i_studio_patchbay_routing_service.dart';
+import '../../../core/channels/domain/studio_modular_plug.dart';
+import '../../../core/channels/domain/studio_plug_type.dart';
 import '../../../core/logging/domain/i_studio_logger.dart';
 import '../../instrument/domain/instrument_customization_profile.dart';
 import '../../instrument/domain/universal_instrument_definition.dart';
@@ -827,6 +829,104 @@ class ModularRackViewModel extends ChangeNotifier {
 
     _registerNodeForModule(module, getAcceptedSignalsForType(type));
     notifyListeners();
+  }
+
+  /// Resuelve un [RackModuleType] a partir de un identificador de herramienta o codigo.
+  static RackModuleType resolveModuleType(String? rawToolId) {
+    if (rawToolId == null || rawToolId.trim().isEmpty) {
+      return RackModuleType.strobeTuner;
+    }
+    final normalized = rawToolId.trim().toLowerCase();
+    for (final type in RackModuleType.values) {
+      if (type.code.toLowerCase() == normalized ||
+          type.name.toLowerCase() == normalized ||
+          type.icon.toLowerCase() == normalized) {
+        return type;
+      }
+    }
+    if (normalized.contains('drone')) return RackModuleType.harmonicDrone;
+    if (normalized.contains('metro') || normalized.contains('clock')) {
+      return RackModuleType.metronome;
+    }
+    if (normalized.contains('chord')) return RackModuleType.chordAnalyzer;
+    if (normalized.contains('spectro') || normalized.contains('acoustic')) {
+      return RackModuleType.spectrogram;
+    }
+    if (normalized.contains('score') || normalized.contains('sheet')) {
+      return RackModuleType.scoreNotation;
+    }
+    if (normalized.contains('auto') || normalized.contains('vocal')) {
+      return RackModuleType.vocalAutoTune;
+    }
+    if (normalized.contains('dj')) return RackModuleType.djConsole;
+    if (normalized.contains('mix') || normalized.contains('stem')) {
+      return RackModuleType.stemMixer;
+    }
+    if (normalized.contains('rec') || normalized.contains('audio')) {
+      return RackModuleType.practiceRecorder;
+    }
+    if (normalized.contains('lesson')) return RackModuleType.guidedLessons;
+    if (normalized.contains('ear')) return RackModuleType.earTrainer;
+    return RackModuleType.strobeTuner;
+  }
+
+  /// Inserta un nuevo modulo en [targetIndex], lo registra en el [SignalBus]
+  /// y lo auto-registra/conecta en [patchbayService] si esta disponible.
+  RackModuleEntity insertModuleAt(
+    RackModuleType type,
+    int targetIndex, {
+    String? customTitle,
+    bool autoConnectPatchbay = true,
+  }) {
+    final safeIndex = targetIndex.clamp(0, _activeModules.length);
+    var suffix = _activeModules.length;
+    var candidateId = 'mod_${type.code}_$suffix';
+    while (_activeModules.any((m) => m.moduleId == candidateId)) {
+      suffix++;
+      candidateId = 'mod_${type.code}_$suffix';
+    }
+
+    var module = RackModuleEntity.standard(
+      type,
+      safeIndex,
+      customId: candidateId,
+    );
+    if (customTitle != null && customTitle.trim().isNotEmpty) {
+      module = module.copyWith(title: customTitle.trim());
+    }
+
+    _activeModules.insert(safeIndex, module);
+    _reindexModules();
+    _registerNodeForModule(module, getAcceptedSignalsForType(type));
+
+    if (autoConnectPatchbay && patchbayService != null) {
+      _autoRegisterInPatchbay(module);
+    }
+
+    notifyListeners();
+    return _activeModules[safeIndex];
+  }
+
+  void _autoRegisterInPatchbay(RackModuleEntity module) {
+    final patchbay = patchbayService;
+    if (patchbay == null) return;
+
+    final plugType = module.outputPorts.isNotEmpty
+        ? StudioPlugType.audioOutput
+        : StudioPlugType.audioInput;
+    final plugId = '${module.moduleId}_${plugType.isOutput ? 'out' : 'in'}';
+
+    final plug = StudioModularPlug(
+      id: plugId,
+      label: module.title,
+      toolId: module.moduleId,
+      type: plugType,
+    );
+    patchbay.registerPlug(plug);
+
+    if (patchbay.channels.isNotEmpty) {
+      patchbay.connectPlugToChannel(plugId, patchbay.channels.first.id);
+    }
   }
 
   /// Elimina un modulo del rack, detiene su subsistema activo y desregistra

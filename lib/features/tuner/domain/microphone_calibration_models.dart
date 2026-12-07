@@ -40,28 +40,32 @@ class MicrophoneCalibrationProfile {
       noiseGateThreshold: noiseGateThreshold ?? this.noiseGateThreshold,
       enableDcBlocker: enableDcBlocker ?? this.enableDcBlocker,
       deviceId: deviceId ?? this.deviceId,
-      measuredNoiseFloorRms: measuredNoiseFloorRms ?? this.measuredNoiseFloorRms,
+      measuredNoiseFloorRms:
+          measuredNoiseFloorRms ?? this.measuredNoiseFloorRms,
       calibratedDcOffset: calibratedDcOffset ?? this.calibratedDcOffset,
     );
   }
 
   Map<String, dynamic> toJson() => {
-        'digitalGain': digitalGain,
-        'noiseGateThreshold': noiseGateThreshold,
-        'enableDcBlocker': enableDcBlocker,
-        'deviceId': deviceId,
-        'measuredNoiseFloorRms': measuredNoiseFloorRms,
-        'calibratedDcOffset': calibratedDcOffset,
-      };
+    'digitalGain': digitalGain,
+    'noiseGateThreshold': noiseGateThreshold,
+    'enableDcBlocker': enableDcBlocker,
+    'deviceId': deviceId,
+    'measuredNoiseFloorRms': measuredNoiseFloorRms,
+    'calibratedDcOffset': calibratedDcOffset,
+  };
 
   factory MicrophoneCalibrationProfile.fromJson(Map<String, dynamic> json) {
     return MicrophoneCalibrationProfile(
       digitalGain: (json['digitalGain'] as num?)?.toDouble() ?? 1.0,
-      noiseGateThreshold: (json['noiseGateThreshold'] as num?)?.toDouble() ?? 0.005,
+      noiseGateThreshold:
+          (json['noiseGateThreshold'] as num?)?.toDouble() ?? 0.005,
       enableDcBlocker: json['enableDcBlocker'] as bool? ?? true,
       deviceId: json['deviceId'] as String? ?? '',
-      measuredNoiseFloorRms: (json['measuredNoiseFloorRms'] as num?)?.toDouble() ?? 0.002,
-      calibratedDcOffset: (json['calibratedDcOffset'] as num?)?.toDouble() ?? 0.0,
+      measuredNoiseFloorRms:
+          (json['measuredNoiseFloorRms'] as num?)?.toDouble() ?? 0.002,
+      calibratedDcOffset:
+          (json['calibratedDcOffset'] as num?)?.toDouble() ?? 0.0,
     );
   }
 }

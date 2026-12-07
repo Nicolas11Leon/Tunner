@@ -59,7 +59,9 @@ class TuningPresetEntity {
   /// Deserialización segura desde mapa estructurado con valores de respaldo canónicos.
   factory TuningPresetEntity.fromMap(Map<String, dynamic> map) {
     return TuningPresetEntity(
-      id: map['id'] as String? ?? 'preset_${DateTime.now().millisecondsSinceEpoch}',
+      id:
+          map['id'] as String? ??
+          'preset_${DateTime.now().millisecondsSinceEpoch}',
       name: map['name'] as String? ?? 'Preset de Afinación',
       referencePitchHz: (map['referencePitchHz'] as num?)?.toDouble() ?? 440.0,
       temperamentId: map['temperamentId'] as String? ?? 'equal',

@@ -10,10 +10,7 @@ import '../tuner_viewmodel.dart';
 class TunerMixerModal extends StatelessWidget {
   final TunerViewModel viewModel;
 
-  const TunerMixerModal({
-    super.key,
-    required this.viewModel,
-  });
+  const TunerMixerModal({super.key, required this.viewModel});
 
   static Future<void> show(BuildContext context, TunerViewModel viewModel) {
     final tokens = StudioThemeScope.of(context);
@@ -28,7 +25,10 @@ class TunerMixerModal extends StatelessWidget {
     );
   }
 
-  StudioIconId _iconForTrack({required bool isMetro, required String instrumentIcon}) {
+  StudioIconId _iconForTrack({
+    required bool isMetro,
+    required String instrumentIcon,
+  }) {
     if (isMetro) return StudioIconId.moduleMetronome;
     if (instrumentIcon == 'mic') return StudioIconId.audioMicOn;
     if (instrumentIcon == 'piano') return StudioIconId.modulePianoRoll;
@@ -110,12 +110,18 @@ class TunerMixerModal extends StatelessWidget {
                   isMetro: isMetro,
                   instrumentIcon: track.instrumentIcon,
                 );
-                final effectiveGain = track.getEffectiveGain(hasAnySolo: mixer.hasAnySolo);
-                final isEffectivelySilenced = effectiveGain == 0.0 && track.volume > 0;
+                final effectiveGain = track.getEffectiveGain(
+                  hasAnySolo: mixer.hasAnySolo,
+                );
+                final isEffectivelySilenced =
+                    effectiveGain == 0.0 && track.volume > 0;
 
                 return Container(
                   margin: const EdgeInsets.only(bottom: 12),
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 8,
+                  ),
                   decoration: BoxDecoration(
                     color: tokens.elevatedSurface,
                     borderRadius: BorderRadius.circular(12),
@@ -123,8 +129,8 @@ class TunerMixerModal extends StatelessWidget {
                       color: track.isSolo
                           ? tokens.accentSecondary
                           : (track.isMuted
-                              ? tokens.accentDanger.withValues(alpha: 0.5)
-                              : tokens.borderSubtle),
+                                ? tokens.accentDanger.withValues(alpha: 0.5)
+                                : tokens.borderSubtle),
                     ),
                   ),
                   child: Column(
@@ -136,7 +142,9 @@ class TunerMixerModal extends StatelessWidget {
                             children: [
                               StudioIcon(
                                 iconId,
-                                color: isMetro ? tokens.accentPrimary : tokens.textPrimary,
+                                color: isMetro
+                                    ? tokens.accentPrimary
+                                    : tokens.textPrimary,
                                 size: 18,
                                 tintCustomAsset: true,
                               ),
@@ -166,7 +174,10 @@ class TunerMixerModal extends StatelessWidget {
                                   setModalState(() {});
                                 },
                                 child: Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 7,
+                                    vertical: 3,
+                                  ),
                                   decoration: BoxDecoration(
                                     color: track.isMuted
                                         ? tokens.accentDanger
@@ -195,7 +206,10 @@ class TunerMixerModal extends StatelessWidget {
                                   setModalState(() {});
                                 },
                                 child: Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 7,
+                                    vertical: 3,
+                                  ),
                                   decoration: BoxDecoration(
                                     color: track.isSolo
                                         ? tokens.accentSecondary
@@ -221,7 +235,9 @@ class TunerMixerModal extends StatelessWidget {
                                   '${(track.volume * 100).round()}%',
                                   textAlign: TextAlign.end,
                                   style: TextStyle(
-                                    color: isMetro ? tokens.accentPrimary : tokens.textPrimary,
+                                    color: isMetro
+                                        ? tokens.accentPrimary
+                                        : tokens.textPrimary,
                                     fontSize: 12,
                                     fontWeight: FontWeight.bold,
                                   ),
@@ -234,16 +250,21 @@ class TunerMixerModal extends StatelessWidget {
                       SliderTheme(
                         data: const SliderThemeData(
                           trackHeight: 3,
-                          thumbShape: RoundSliderThumbShape(enabledThumbRadius: 6),
-                          overlayShape: RoundSliderOverlayShape(overlayRadius: 12),
+                          thumbShape: RoundSliderThumbShape(
+                            enabledThumbRadius: 6,
+                          ),
+                          overlayShape: RoundSliderOverlayShape(
+                            overlayRadius: 12,
+                          ),
                         ),
                         child: Slider(
                           key: Key('mixer_volume_slider_${track.id}'),
                           value: track.volume,
                           min: 0.0,
                           max: 1.0,
-                          activeColor:
-                              isMetro ? tokens.accentPrimary : tokens.accentSecondary,
+                          activeColor: isMetro
+                              ? tokens.accentPrimary
+                              : tokens.accentSecondary,
                           inactiveColor: tokens.borderSubtle,
                           onChanged: (val) {
                             viewModel.setTrackVolume(track.id, val);
