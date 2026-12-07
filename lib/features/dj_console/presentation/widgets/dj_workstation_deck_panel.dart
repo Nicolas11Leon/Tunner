@@ -383,13 +383,25 @@ class DjWorkstationDeckPanel {
             const SizedBox(height: 8),
             // Jog Wheel Vectorial con Física de Scratch y Scroll de Rueda
             Center(
-              child: VectorJogWheel(
-                deckLabel: deckId,
-                accentColor: accentColor,
-                isPlaying: deck.isPlaying,
-                rotationAngle: rotationAngle,
-                onScratch: (delta) => ctrl.viewModel.scratchDeck(deckId, delta),
-                onTap: () => ctrl.viewModel.togglePlay(deckId),
+              child: ValueListenableBuilder(
+                valueListenable: ctrl.viewModel.telemetryNotifier,
+                builder: (_, snapshot, _) {
+                  final liveDeck = deckId == 'A'
+                      ? ctrl.viewModel.deckA
+                      : ctrl.viewModel.deckB;
+                  final liveAngle =
+                      (deckId == 'A' ? snapshot.phaseA : snapshot.phaseB) *
+                      6.283185307179586;
+                  return VectorJogWheel(
+                    deckLabel: deckId,
+                    accentColor: accentColor,
+                    isPlaying: liveDeck.isPlaying,
+                    rotationAngle: liveAngle,
+                    onScratch: (delta) =>
+                        ctrl.viewModel.scratchDeck(deckId, delta),
+                    onTap: () => ctrl.viewModel.togglePlay(deckId),
+                  );
+                },
               ),
             ),
             const SizedBox(height: 8),
