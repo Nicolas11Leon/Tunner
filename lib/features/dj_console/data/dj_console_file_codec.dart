@@ -22,11 +22,15 @@ class DjConsoleFileCodec {
   DjConsoleBlueprintEntity decodeFromJsonString(String jsonString) {
     final decoded = json.decode(jsonString);
     if (decoded is! Map<String, dynamic>) {
-      throw const FormatException('El archivo .djconsole no contiene un objeto JSON válido');
+      throw const FormatException(
+        'El archivo .djconsole no contiene un objeto JSON válido',
+      );
     }
 
     if (decoded['format'] != null && decoded['format'] != 'tunner.djconsole') {
-      throw const FormatException('El archivo no corresponde al formato canónico tunner.djconsole');
+      throw const FormatException(
+        'El archivo no corresponde al formato canónico tunner.djconsole',
+      );
     }
 
     return DjConsoleBlueprintEntity.fromJson(decoded);

@@ -2,9 +2,15 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import '../../../core/design_system/studio_theme_provider.dart';
+import '../../../core/drag_drop/application/studio_drag_drop_router.dart';
+import '../../../core/drag_drop/application/studio_drag_session_controller.dart';
+import '../../../core/drag_drop/domain/studio_drag_payload.dart';
+import '../../../core/drag_drop/domain/studio_drop_action.dart';
+import '../../../core/drag_drop/presentation/studio_drop_zone_overlay.dart';
 
 import '../../sheet_music/domain/score_tree.dart';
 import '../domain/bass_studio_engine.dart';
+import 'ensemble_studio_drop_helper.dart';
 
 /// Interactive GarageBand-style Smart Bass studio widget.
 ///
@@ -12,9 +18,14 @@ import '../domain/bass_studio_engine.dart';
 /// 4-string / Drop D / 5-string tuning selector, groove pattern selector,
 /// offline bass PCM generation, and bass-clef [MeasureEntity] export.
 class BassGarageBandStudioWidget extends StatefulWidget {
+  static const String studioId = 'bass';
+
   final ValueChanged<double>? onFrequencyTriggered;
   final ValueChanged<Float32List>? onGroovePcmGenerated;
   final ValueChanged<List<MeasureEntity>>? onExportProgressionToScore;
+  final ValueChanged<EnsembleStudioDropState>? onWorkDropped;
+  final StudioDragDropRouter? dropRouter;
+  final StudioDragSessionController? dragSessionController;
   final List<String> initialChordPalette;
 
   const BassGarageBandStudioWidget({
@@ -22,6 +33,9 @@ class BassGarageBandStudioWidget extends StatefulWidget {
     this.onFrequencyTriggered,
     this.onGroovePcmGenerated,
     this.onExportProgressionToScore,
+    this.onWorkDropped,
+    this.dropRouter,
+    this.dragSessionController,
     this.initialChordPalette = const [
       'C',
       'G',
@@ -45,6 +59,38 @@ class _BassGarageBandStudioWidgetState
   BassGroovePattern _pattern = BassGroovePattern.rootEighths;
   String? _activeChord;
   final List<String> _progression = ['C', 'G', 'Am', 'F'];
+  EnsembleStudioDropState? _dropState;
+
+  Future<StudioDropExecutionResult> _handleDrop(
+    StudioDragPayload payload,
+    StudioDropAction action,
+    StudioDropModifier modifier,
+  ) async {
+    final nextState = EnsembleStudioDropHelper.parsePayload(
+      studioId: BassGarageBandStudioWidget.studioId,
+      payload: payload,
+      fallbackBpm: _dropState?.bpm ?? 110.0,
+      fallbackMeter: _dropState?.meter ?? '4/4',
+    );
+    setState(() {
+      _dropState = nextState;
+      if (!nextState.isBackingTrack && nextState.chords.isNotEmpty) {
+        if (action.actionId == 'append_ensemble_part') {
+          _progression.addAll(nextState.chords);
+        } else {
+          _progression
+            ..clear()
+            ..addAll(nextState.chords);
+        }
+      }
+    });
+    widget.onWorkDropped?.call(nextState);
+    return EnsembleStudioDropHelper.buildExecutionResult(
+      studioLabel: 'Smart Bass Studio',
+      state: nextState,
+      action: action,
+    );
+  }
 
   void _triggerNote(String chordName, int noteIndex) {
     setState(() => _activeChord = chordName);
@@ -78,44 +124,58 @@ class _BassGarageBandStudioWidgetState
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Container(
-      decoration: BoxDecoration(
-        color: StudioThemeScope.tokensOf(context).panelBackground,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: Colors.tealAccent.withValues(alpha: 0.28)),
+    return StudioDropZoneOverlay(
+      descriptor: EnsembleStudioDropHelper.descriptorFor(
+        studioId: BassGarageBandStudioWidget.studioId,
+        studioLabel: 'Smart Bass Studio',
       ),
-      padding: const EdgeInsets.all(14),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          _buildHeaderBar(theme),
-          const SizedBox(height: 12),
-          SizedBox(
-            height: 200,
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              itemCount: widget.initialChordPalette.length,
-              separatorBuilder: (_, _) => const SizedBox(width: 8),
-              itemBuilder: (context, idx) {
-                final chord = widget.initialChordPalette[idx];
-                final isSelected = _activeChord == chord;
-                return _BassStripCard(
-                  key: Key('bass_strip_$chord'),
-                  chordName: chord,
-                  isSelected: isSelected,
-                  onTapRoot: () => _triggerNote(chord, 0),
-                  onTapFifth: () => _triggerNote(chord, 2),
-                  onTapOctave: () => _triggerNote(chord, 3),
-                  onAddToProgression: () =>
-                      setState(() => _progression.add(chord)),
-                );
-              },
+      router: widget.dropRouter,
+      sessionController: widget.dragSessionController,
+      borderRadius: BorderRadius.circular(14),
+      onDrop: _handleDrop,
+      child: Container(
+        decoration: BoxDecoration(
+          color: StudioThemeScope.tokensOf(context).panelBackground,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: Colors.tealAccent.withValues(alpha: 0.28)),
+        ),
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            _buildHeaderBar(theme),
+            if (_dropState != null) ...[
+              const SizedBox(height: 8),
+              EnsembleStudioDropBanner(state: _dropState!),
+            ],
+            const SizedBox(height: 12),
+            SizedBox(
+              height: 200,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                itemCount: widget.initialChordPalette.length,
+                separatorBuilder: (_, _) => const SizedBox(width: 8),
+                itemBuilder: (context, idx) {
+                  final chord = widget.initialChordPalette[idx];
+                  final isSelected = _activeChord == chord;
+                  return _BassStripCard(
+                    key: Key('bass_strip_$chord'),
+                    chordName: chord,
+                    isSelected: isSelected,
+                    onTapRoot: () => _triggerNote(chord, 0),
+                    onTapFifth: () => _triggerNote(chord, 2),
+                    onTapOctave: () => _triggerNote(chord, 3),
+                    onAddToProgression: () =>
+                        setState(() => _progression.add(chord)),
+                  );
+                },
+              ),
             ),
-          ),
-          const SizedBox(height: 12),
-          _buildProgressionBar(),
-        ],
+            const SizedBox(height: 12),
+            _buildProgressionBar(),
+          ],
+        ),
       ),
     );
   }

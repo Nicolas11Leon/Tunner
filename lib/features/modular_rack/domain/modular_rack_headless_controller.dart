@@ -21,7 +21,8 @@ class HeadlessRackNode implements InteroperableModuleNode {
 
   final RackModuleEntity? Function(String moduleId) _moduleResolver;
   final Set<SignalType> _acceptedTypes;
-  final void Function(HeadlessRackNode node, AtomicSignalEvent event)? _onSignal;
+  final void Function(HeadlessRackNode node, AtomicSignalEvent event)?
+  _onSignal;
 
   /// Telemetria verificable del ultimo evento recibido.
   AtomicSignalEvent? lastReceivedEvent;
@@ -33,9 +34,9 @@ class HeadlessRackNode implements InteroperableModuleNode {
     required RackModuleEntity? Function(String moduleId) moduleResolver,
     required Set<SignalType> acceptedTypes,
     void Function(HeadlessRackNode node, AtomicSignalEvent event)? onSignal,
-  })  : _moduleResolver = moduleResolver,
-        _acceptedTypes = acceptedTypes,
-        _onSignal = onSignal;
+  }) : _moduleResolver = moduleResolver,
+       _acceptedTypes = acceptedTypes,
+       _onSignal = onSignal;
 
   RackModuleEntity _resolveModule() {
     return _moduleResolver(nodeId) ??
@@ -63,12 +64,12 @@ class HeadlessRackNode implements InteroperableModuleNode {
   }
 
   Map<String, dynamic> toTelemetryJson() => {
-        'nodeId': nodeId,
-        'moduleType': moduleType.code,
-        'isProcessingActive': isProcessingActive,
-        'processedEventsCount': processedEventsCount,
-        'lastSignalType': lastReceivedEvent?.signalType.code,
-      };
+    'nodeId': nodeId,
+    'moduleType': moduleType.code,
+    'isProcessingActive': isProcessingActive,
+    'processedEventsCount': processedEventsCount,
+    'lastSignalType': lastReceivedEvent?.signalType.code,
+  };
 }
 
 /// Controlador Pure Dart headless del Rack Modular de Estudio.
@@ -81,7 +82,8 @@ class ModularRackHeadlessController {
   final PortPermissionBroker permissionBroker;
   final List<RackModuleEntity> _activeModules = [];
   final Map<String, HeadlessRackNode> _nodes = {};
-  final void Function(HeadlessRackNode node, AtomicSignalEvent event)? _onNodeSignal;
+  final void Function(HeadlessRackNode node, AtomicSignalEvent event)?
+  _onNodeSignal;
 
   bool _isSessionRunning = false;
   bool _isRecording = false;
@@ -91,8 +93,8 @@ class ModularRackHeadlessController {
     this.permissionBroker = const PortPermissionBroker(),
     bool initializeDefaultRack = false,
     void Function(HeadlessRackNode node, AtomicSignalEvent event)? onNodeSignal,
-  })  : signalBus = signalBus ?? SignalBus(permissionBroker: permissionBroker),
-        _onNodeSignal = onNodeSignal {
+  }) : signalBus = signalBus ?? SignalBus(permissionBroker: permissionBroker),
+       _onNodeSignal = onNodeSignal {
     if (initializeDefaultRack) {
       loadPreset('default');
     }
@@ -166,12 +168,14 @@ class ModularRackHeadlessController {
     bool isPoweredOn = true,
   }) {
     final int orderIndex = _activeModules.length;
-    final String resolvedId = customId ?? _generateUniqueModuleId(type, orderIndex);
-    final standard = RackModuleEntity.standard(type, orderIndex, customId: resolvedId);
-    final module = standard.copyWith(
-      title: title,
-      isPoweredOn: isPoweredOn,
+    final String resolvedId =
+        customId ?? _generateUniqueModuleId(type, orderIndex);
+    final standard = RackModuleEntity.standard(
+      type,
+      orderIndex,
+      customId: resolvedId,
     );
+    final module = standard.copyWith(title: title, isPoweredOn: isPoweredOn);
 
     _activeModules.add(module);
     _registerNodeForModule(module);
@@ -336,14 +340,18 @@ class ModularRackHeadlessController {
   void setSessionRunning(bool running) {
     _isSessionRunning = running;
     if (!running) _isRecording = false;
-    _broadcastTransport(running ? TransportCommand.play : TransportCommand.pause);
+    _broadcastTransport(
+      running ? TransportCommand.play : TransportCommand.pause,
+    );
   }
 
   /// Inicia o detiene la grabacion maestra.
   void setRecording(bool recording) {
     _isRecording = recording;
     if (recording) _isSessionRunning = true;
-    _broadcastTransport(recording ? TransportCommand.record : TransportCommand.stop);
+    _broadcastTransport(
+      recording ? TransportCommand.record : TransportCommand.stop,
+    );
   }
 
   /// Carga un preset canonico limpiando modulos y rutas previas.
@@ -364,8 +372,12 @@ class ModularRackHeadlessController {
         final score = addModule(RackModuleType.scoreNotation);
         addModule(RackModuleType.metronome);
         connectPorts(
-          tuner.outputPorts.firstWhere((p) => p.signalType == SignalType.pitchEvents),
-          score.inputPorts.firstWhere((p) => p.signalType == SignalType.pitchEvents),
+          tuner.outputPorts.firstWhere(
+            (p) => p.signalType == SignalType.pitchEvents,
+          ),
+          score.inputPorts.firstWhere(
+            (p) => p.signalType == SignalType.pitchEvents,
+          ),
         );
         break;
 
@@ -374,7 +386,9 @@ class ModularRackHeadlessController {
         final rec = addModule(RackModuleType.practiceRecorder);
         addModule(RackModuleType.spectrogram);
         connectPorts(
-          tune.outputPorts.firstWhere((p) => p.signalType == SignalType.audioPcm),
+          tune.outputPorts.firstWhere(
+            (p) => p.signalType == SignalType.audioPcm,
+          ),
           rec.inputPorts.firstWhere((p) => p.signalType == SignalType.audioPcm),
         );
         break;
@@ -385,11 +399,17 @@ class ModularRackHeadlessController {
         final spec = addModule(RackModuleType.spectrogram);
         connectPorts(
           dj.outputPorts.firstWhere((p) => p.signalType == SignalType.audioPcm),
-          mixer.inputPorts.firstWhere((p) => p.signalType == SignalType.audioPcm),
+          mixer.inputPorts.firstWhere(
+            (p) => p.signalType == SignalType.audioPcm,
+          ),
         );
         connectPorts(
-          mixer.outputPorts.firstWhere((p) => p.signalType == SignalType.audioPcm),
-          spec.inputPorts.firstWhere((p) => p.signalType == SignalType.audioPcm),
+          mixer.outputPorts.firstWhere(
+            (p) => p.signalType == SignalType.audioPcm,
+          ),
+          spec.inputPorts.firstWhere(
+            (p) => p.signalType == SignalType.audioPcm,
+          ),
         );
         break;
 
@@ -403,11 +423,11 @@ class ModularRackHeadlessController {
 
   /// Serializa la topologia completa del rack (modulos, conexiones y estado de sesion).
   Map<String, dynamic> toJson() => {
-        'isSessionRunning': _isSessionRunning,
-        'isRecording': _isRecording,
-        'modules': _activeModules.map((m) => m.toJson()).toList(growable: false),
-        'signalBus': signalBus.toJson(),
-      };
+    'isSessionRunning': _isSessionRunning,
+    'isRecording': _isRecording,
+    'modules': _activeModules.map((m) => m.toJson()).toList(growable: false),
+    'signalBus': signalBus.toJson(),
+  };
 
   String toJsonString() => jsonEncode(toJson());
 
@@ -434,7 +454,9 @@ class ModularRackHeadlessController {
     if (busJson is Map<String, dynamic>) {
       signalBus.restoreConnectionsFromJson(busJson);
     } else if (json['connections'] is List<dynamic>) {
-      signalBus.restoreConnectionsFromJson({'connections': json['connections']});
+      signalBus.restoreConnectionsFromJson({
+        'connections': json['connections'],
+      });
     }
   }
 

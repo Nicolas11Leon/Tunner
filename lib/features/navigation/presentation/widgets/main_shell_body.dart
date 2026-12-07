@@ -449,6 +449,8 @@ class MainShellBody {
                       customSidebarExplorer: StudioVsCodeExplorerWidget(
                         service: ctx.fileSystemService,
                         fileGateway: ctx.platformFileGateway,
+                        fileTileWrapper: navTree.wrapExplorerFileTile,
+                        folderTileWrapper: navTree.wrapExplorerFolderTile,
                       ),
                     ),
                     if (ctx.isTerminalOpen)

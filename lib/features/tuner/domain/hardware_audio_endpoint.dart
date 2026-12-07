@@ -13,7 +13,11 @@ enum AudioEndpointType {
   builtInMic('Microfono Integrado', EndpointDirection.input, false),
 
   /// Interfaz de audio USB externa profesional (e.g. Focusrite, Behringer, MOTU).
-  usbAudioInterfaceInput('Interfaz USB (Entrada)', EndpointDirection.input, true),
+  usbAudioInterfaceInput(
+    'Interfaz USB (Entrada)',
+    EndpointDirection.input,
+    true,
+  ),
 
   /// Microfono inalambrico Bluetooth (con compresion HSP/HFP).
   bluetoothInput('Microfono Bluetooth', EndpointDirection.input, false),
@@ -25,7 +29,11 @@ enum AudioEndpointType {
   wiredHeadphones('Auriculares Cableados', EndpointDirection.output, true),
 
   /// Salida balanceada de monitores en interfaz USB externa.
-  usbAudioInterfaceOutput('Interfaz USB (Salida)', EndpointDirection.output, true),
+  usbAudioInterfaceOutput(
+    'Interfaz USB (Salida)',
+    EndpointDirection.output,
+    true,
+  ),
 
   /// Auriculares inalambricos Bluetooth (perfil A2DP).
   bluetoothOutput('Auriculares Bluetooth', EndpointDirection.output, false);
@@ -37,7 +45,11 @@ enum AudioEndpointType {
   /// permitiendo monitoreo en vivo sin riesgo de retroalimentacion (acople).
   final bool isFeedbackSafe;
 
-  const AudioEndpointType(this.displayName, this.direction, this.isFeedbackSafe);
+  const AudioEndpointType(
+    this.displayName,
+    this.direction,
+    this.isFeedbackSafe,
+  );
 }
 
 /// Entidad inmutable de dominio que representa un puerto o transductor fisico de audio.
@@ -92,5 +104,6 @@ class HardwareAudioEndpoint {
   int get hashCode => id.hashCode;
 
   @override
-  String toString() => 'HardwareAudioEndpoint($id, $name, $type, $sampleRate Hz)';
+  String toString() =>
+      'HardwareAudioEndpoint($id, $name, $type, $sampleRate Hz)';
 }

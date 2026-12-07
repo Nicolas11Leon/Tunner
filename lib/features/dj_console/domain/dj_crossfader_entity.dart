@@ -25,7 +25,10 @@ class DjCrossfaderEntity {
   const DjCrossfaderEntity({
     this.position = 0.0,
     this.curve = CrossfaderCurve.equalPower,
-  }) : assert(position >= -1.0 && position <= 1.0, 'Position must be in [-1.0, 1.0]');
+  }) : assert(
+         position >= -1.0 && position <= 1.0,
+         'Position must be in [-1.0, 1.0]',
+       );
 
   /// Computes the relative acoustic gains `(gainA, gainB)` for the current position and curve.
   /// Both gains are normalized within [0.0, 1.0].
@@ -62,10 +65,7 @@ class DjCrossfaderEntity {
     }
   }
 
-  DjCrossfaderEntity copyWith({
-    double? position,
-    CrossfaderCurve? curve,
-  }) {
+  DjCrossfaderEntity copyWith({double? position, CrossfaderCurve? curve}) {
     return DjCrossfaderEntity(
       position: (position ?? this.position).clamp(-1.0, 1.0),
       curve: curve ?? this.curve,

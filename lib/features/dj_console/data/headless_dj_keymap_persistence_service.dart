@@ -11,7 +11,8 @@ export '../domain/i_dj_keymap_persistence_service.dart';
 ///
 /// Opera offline-first con cache en memoria y almacenamiento local en disco `dart:io`,
 /// sin dependencias de `package:flutter/` ni `path_provider`.
-class HeadlessDjKeymapPersistenceService implements IDjKeymapPersistenceService {
+class HeadlessDjKeymapPersistenceService
+    implements IDjKeymapPersistenceService {
   final Future<String?> Function()? _documentsPathProvider;
   final String _fileName;
   final IStudioLogger _logger;
@@ -23,12 +24,12 @@ class HeadlessDjKeymapPersistenceService implements IDjKeymapPersistenceService 
     String fileName = 'tunner_dj_keymap.json',
     String? initialJson,
     IStudioLogger logger = const NoOpStudioLogger(),
-  })  : _documentsPathProvider = rootDirectory != null
-            ? (() async => rootDirectory.path)
-            : documentsPathProvider,
-        _fileName = fileName,
-        _cachedJson = initialJson,
-        _logger = logger;
+  }) : _documentsPathProvider = rootDirectory != null
+           ? (() async => rootDirectory.path)
+           : documentsPathProvider,
+       _fileName = fileName,
+       _cachedJson = initialJson,
+       _logger = logger;
 
   Future<File?> _getTargetFile() async {
     final provider = _documentsPathProvider;

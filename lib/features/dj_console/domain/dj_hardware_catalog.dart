@@ -1419,22 +1419,19 @@ class DjHardwareCatalog {
 
   /// Returns all built-in and user-custom hardware skins available.
   static List<DjHardwareSkinEntity> allSkins() => [
-        ddjFlx4(),
-        cdj3000(),
-        traktorKontrolS4(),
-        denonPrime4(),
-        mixtrackProFx(),
-        ..._customSkins.values,
-      ];
+    ddjFlx4(),
+    cdj3000(),
+    traktorKontrolS4(),
+    denonPrime4(),
+    mixtrackProFx(),
+    ..._customSkins.values,
+  ];
 
   /// Finds skin by identifier with fallback to DDJ-FLX4.
   static DjHardwareSkinEntity findById(String id) {
     if (_customSkins.containsKey(id)) {
       return _customSkins[id]!;
     }
-    return allSkins().firstWhere(
-      (s) => s.id == id,
-      orElse: () => ddjFlx4(),
-    );
+    return allSkins().firstWhere((s) => s.id == id, orElse: () => ddjFlx4());
   }
 }

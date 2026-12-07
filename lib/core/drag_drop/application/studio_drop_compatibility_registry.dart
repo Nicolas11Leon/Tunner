@@ -234,6 +234,7 @@ class StudioDropCompatibilityRegistry {
         return _ZoneRule(
           supportedKinds: const <StudioDragPayloadKind>{
             StudioDragPayloadKind.audioFile,
+            StudioDragPayloadKind.scoreFile,
             StudioDragPayloadKind.mediaClip,
             StudioDragPayloadKind.alexandriaSong,
           },
@@ -264,6 +265,7 @@ class StudioDropCompatibilityRegistry {
         return _ZoneRule(
           supportedKinds: const <StudioDragPayloadKind>{
             StudioDragPayloadKind.audioFile,
+            StudioDragPayloadKind.scoreFile,
             StudioDragPayloadKind.mediaClip,
             StudioDragPayloadKind.alexandriaSong,
           },

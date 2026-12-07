@@ -39,7 +39,8 @@ class BlindEarHeadlessSessionController {
 
   EarTrainingQuestion? get currentQuestion => engine.currentQuestion;
   EarTrainingAnswerResult? get lastResult => _lastResult;
-  EarTrainingEvaluationResult? get lastEbbinghausEvaluation => _lastEbbinghausEvaluation;
+  EarTrainingEvaluationResult? get lastEbbinghausEvaluation =>
+      _lastEbbinghausEvaluation;
   int get consecutiveStableSampleCount => _consecutiveSungSamples.length;
   double get lastDetectedFrequencyHz => _lastDetectedFrequencyHz;
 
@@ -76,7 +77,9 @@ class BlindEarHeadlessSessionController {
   }
 
   /// Resuelve el `MusicalInterval` correspondiente a un item de categoria `interval`.
-  static MusicalInterval? intervalFromEbbinghausItem(EarTrainingItemEntity item) {
+  static MusicalInterval? intervalFromEbbinghausItem(
+    EarTrainingItemEntity item,
+  ) {
     if (item.category != EarTrainingCategory.interval) return null;
     final roundedSemitones = item.semitones.round();
     if ((item.semitones - roundedSemitones).abs() > 0.01) return null;
@@ -111,7 +114,9 @@ class BlindEarHeadlessSessionController {
     final dueIntervals = <MusicalInterval>[];
     for (final item in dueItems) {
       final interval = intervalFromEbbinghausItem(item);
-      if (interval != null && activeSet.contains(interval) && !dueIntervals.contains(interval)) {
+      if (interval != null &&
+          activeSet.contains(interval) &&
+          !dueIntervals.contains(interval)) {
         dueIntervals.add(interval);
       }
     }
@@ -159,7 +164,10 @@ class BlindEarHeadlessSessionController {
 
     if (_consecutiveSungSamples.isNotEmpty) {
       final prevFreq = _consecutiveSungSamples.last;
-      final deltaCents = MusicalInterval.calculateCentsDeviation(frequencyHz, prevFreq).abs();
+      final deltaCents = MusicalInterval.calculateCentsDeviation(
+        frequencyHz,
+        prevFreq,
+      ).abs();
       if (deltaCents >= maxDriftCents) {
         _consecutiveSungSamples.clear();
       }
@@ -171,7 +179,8 @@ class BlindEarHeadlessSessionController {
       return null;
     }
 
-    final avgFreq = _consecutiveSungSamples.reduce((a, b) => a + b) /
+    final avgFreq =
+        _consecutiveSungSamples.reduce((a, b) => a + b) /
         _consecutiveSungSamples.length;
     _consecutiveSungSamples.clear();
 
@@ -263,7 +272,9 @@ class BlindEarHeadlessSessionController {
       'consecutiveStableSampleCount': _consecutiveSungSamples.length,
       'stabilityWindowSize': stabilityWindowSize,
       'lastDetectedFrequencyHz': _lastDetectedFrequencyHz,
-      'currentQuestion': currentQuestion?.toJson(hideCorrectOption: hideCorrectOption),
+      'currentQuestion': currentQuestion?.toJson(
+        hideCorrectOption: hideCorrectOption,
+      ),
       'lastResult': _lastResult?.toJson(),
       'lastEbbinghausEvaluation': _lastEbbinghausEvaluation?.toJson(),
     };

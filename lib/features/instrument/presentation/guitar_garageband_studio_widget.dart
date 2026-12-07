@@ -2,10 +2,16 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import '../../../core/design_system/studio_theme_provider.dart';
+import '../../../core/drag_drop/application/studio_drag_drop_router.dart';
+import '../../../core/drag_drop/application/studio_drag_session_controller.dart';
+import '../../../core/drag_drop/domain/studio_drag_payload.dart';
+import '../../../core/drag_drop/domain/studio_drop_action.dart';
+import '../../../core/drag_drop/presentation/studio_drop_zone_overlay.dart';
 
 import '../../sheet_music/domain/score_tree.dart';
 import '../domain/guitar_studio_engine.dart';
 import '../domain/universal_instrument_definition.dart';
+import 'ensemble_studio_drop_helper.dart';
 import 'fretboard_tactile_widget.dart';
 
 /// Interactive GarageBand-style "My Guitar" studio widget.
@@ -15,10 +21,15 @@ import 'fretboard_tactile_widget.dart';
 /// pattern selection, toggle to [FretboardTactileWidget], and one-tap export
 /// of chord progressions to Tunner's [MeasureEntity] score tree.
 class GuitarGarageBandStudioWidget extends StatefulWidget {
+  static const String studioId = 'guitar';
+
   final UniversalInstrumentDefinition? fretboardInstrument;
   final ValueChanged<double>? onFrequencyTriggered;
   final ValueChanged<Float32List>? onStrumPcmGenerated;
   final ValueChanged<List<MeasureEntity>>? onExportProgressionToScore;
+  final ValueChanged<EnsembleStudioDropState>? onWorkDropped;
+  final StudioDragDropRouter? dropRouter;
+  final StudioDragSessionController? dragSessionController;
   final List<String> initialChordPalette;
 
   const GuitarGarageBandStudioWidget({
@@ -27,6 +38,9 @@ class GuitarGarageBandStudioWidget extends StatefulWidget {
     this.onFrequencyTriggered,
     this.onStrumPcmGenerated,
     this.onExportProgressionToScore,
+    this.onWorkDropped,
+    this.dropRouter,
+    this.dragSessionController,
     this.initialChordPalette = const [
       'C',
       'G',
@@ -53,6 +67,38 @@ class _GuitarGarageBandStudioWidgetState
   String? _activeChord;
   int? _activeBandIndex;
   final List<String> _progression = ['C', 'G', 'Am', 'F'];
+  EnsembleStudioDropState? _dropState;
+
+  Future<StudioDropExecutionResult> _handleDrop(
+    StudioDragPayload payload,
+    StudioDropAction action,
+    StudioDropModifier modifier,
+  ) async {
+    final nextState = EnsembleStudioDropHelper.parsePayload(
+      studioId: GuitarGarageBandStudioWidget.studioId,
+      payload: payload,
+      fallbackBpm: _dropState?.bpm ?? 110.0,
+      fallbackMeter: _dropState?.meter ?? '4/4',
+    );
+    setState(() {
+      _dropState = nextState;
+      if (!nextState.isBackingTrack && nextState.chords.isNotEmpty) {
+        if (action.actionId == 'append_ensemble_part') {
+          _progression.addAll(nextState.chords);
+        } else {
+          _progression
+            ..clear()
+            ..addAll(nextState.chords);
+        }
+      }
+    });
+    widget.onWorkDropped?.call(nextState);
+    return EnsembleStudioDropHelper.buildExecutionResult(
+      studioLabel: 'My Guitar Studio',
+      state: nextState,
+      action: action,
+    );
+  }
 
   void _triggerFullStrum(String chordName, {bool upstroke = false}) {
     setState(() {
@@ -110,23 +156,37 @@ class _GuitarGarageBandStudioWidgetState
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Container(
-      decoration: BoxDecoration(
-        color: StudioThemeScope.tokensOf(context).panelBackground,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: Colors.amber.withValues(alpha: 0.28)),
+    return StudioDropZoneOverlay(
+      descriptor: EnsembleStudioDropHelper.descriptorFor(
+        studioId: GuitarGarageBandStudioWidget.studioId,
+        studioLabel: 'My Guitar Studio',
       ),
-      padding: const EdgeInsets.all(14),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          _buildHeaderBar(theme),
-          const SizedBox(height: 12),
-          if (_showFretboard) _buildFretboardView() else _buildChordStrips(),
-          const SizedBox(height: 12),
-          _buildProgressionBar(),
-        ],
+      router: widget.dropRouter,
+      sessionController: widget.dragSessionController,
+      borderRadius: BorderRadius.circular(14),
+      onDrop: _handleDrop,
+      child: Container(
+        decoration: BoxDecoration(
+          color: StudioThemeScope.tokensOf(context).panelBackground,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: Colors.amber.withValues(alpha: 0.28)),
+        ),
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            _buildHeaderBar(theme),
+            if (_dropState != null) ...[
+              const SizedBox(height: 8),
+              EnsembleStudioDropBanner(state: _dropState!),
+            ],
+            const SizedBox(height: 12),
+            if (_showFretboard) _buildFretboardView() else _buildChordStrips(),
+            const SizedBox(height: 12),
+            _buildProgressionBar(),
+          ],
+        ),
       ),
     );
   }

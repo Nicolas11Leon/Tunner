@@ -104,19 +104,19 @@ class DjConsoleBlueprintEntity {
   }
 
   Map<String, dynamic> toJson() => {
-        'format': 'tunner.djconsole',
-        'formatVersion': '1.0.0',
-        'id': id,
-        'name': name,
-        'manufacturer': manufacturer,
-        'version': version,
-        'description': description,
-        'aspectRatio': aspectRatio,
-        'chassisColor': chassisColor,
-        'accentColor': accentColor,
-        'zones': zones.map((z) => z.toJson()).toList(),
-        'keyBindings': keyBindings.map((key, action) => MapEntry(key, action.name)),
-      };
+    'format': 'tunner.djconsole',
+    'formatVersion': '1.0.0',
+    'id': id,
+    'name': name,
+    'manufacturer': manufacturer,
+    'version': version,
+    'description': description,
+    'aspectRatio': aspectRatio,
+    'chassisColor': chassisColor,
+    'accentColor': accentColor,
+    'zones': zones.map((z) => z.toJson()).toList(),
+    'keyBindings': keyBindings.map((key, action) => MapEntry(key, action.name)),
+  };
 
   factory DjConsoleBlueprintEntity.fromJson(Map<String, dynamic> json) {
     final rawZones = (json['zones'] as List<dynamic>?) ?? [];

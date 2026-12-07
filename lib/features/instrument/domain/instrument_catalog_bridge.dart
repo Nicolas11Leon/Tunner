@@ -92,7 +92,9 @@ class InstrumentCatalogBridge {
 
   /// Convierte un `UniversalInstrumentDefinition` en su `InstrumentProfileEntity`
   /// equivalente (retornando la instancia canonica si existe o sintetizando una compatible).
-  static InstrumentProfileEntity toProfile(UniversalInstrumentDefinition definition) {
+  static InstrumentProfileEntity toProfile(
+    UniversalInstrumentDefinition definition,
+  ) {
     final legacyId = _universalToLegacyId[definition.universalId];
     if (legacyId != null) {
       for (final profile in InstrumentProfileEntity.standardInstruments) {
@@ -114,7 +116,9 @@ class InstrumentCatalogBridge {
 
   /// Convierte un `InstrumentProfileEntity` a su `UniversalInstrumentDefinition`
   /// canonico cuando exista correspondencia directa en `masterCatalog`.
-  static UniversalInstrumentDefinition? toUniversal(InstrumentProfileEntity profile) {
+  static UniversalInstrumentDefinition? toUniversal(
+    InstrumentProfileEntity profile,
+  ) {
     return findUniversalByAnyId(profile.id);
   }
 
@@ -139,7 +143,9 @@ class InstrumentCatalogBridge {
   }
 
   /// Serializa un `UniversalInstrumentDefinition` en JSON canonico MCP.
-  static Map<String, dynamic> universalToJson(UniversalInstrumentDefinition def) {
+  static Map<String, dynamic> universalToJson(
+    UniversalInstrumentDefinition def,
+  ) {
     return {
       'universalId': def.universalId,
       'legacyProfileId': legacyIdForUniversalId(def.universalId),
@@ -160,8 +166,12 @@ class InstrumentCatalogBridge {
         'maxFrequencyHz': def.acousticRange.maxFrequencyHz,
         'minMidiNote': def.acousticRange.minMidiNote,
         'maxMidiNote': def.acousticRange.maxMidiNote,
-        'standardTuningFrequencies': List<double>.from(def.acousticRange.standardTuningFrequencies),
-        'standardTuningNoteNames': List<String>.from(def.acousticRange.standardTuningNoteNames),
+        'standardTuningFrequencies': List<double>.from(
+          def.acousticRange.standardTuningFrequencies,
+        ),
+        'standardTuningNoteNames': List<String>.from(
+          def.acousticRange.standardTuningNoteNames,
+        ),
       },
       'timbralProfile': {
         'adsr': {
@@ -170,7 +180,9 @@ class InstrumentCatalogBridge {
           'sustainLevel': def.timbralProfile.adsr.sustainLevel,
           'releaseMs': def.timbralProfile.adsr.releaseMs,
         },
-        'harmonicOvertoneAmplitudes': List<double>.from(def.timbralProfile.harmonicOvertoneAmplitudes),
+        'harmonicOvertoneAmplitudes': List<double>.from(
+          def.timbralProfile.harmonicOvertoneAmplitudes,
+        ),
         'noiseTransientRatio': def.timbralProfile.noiseTransientRatio,
         'resonanceFactor': def.timbralProfile.resonanceFactor,
       },

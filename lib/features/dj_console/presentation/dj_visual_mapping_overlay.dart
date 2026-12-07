@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 import '../../../core/design_system/studio_design_system.dart';
+import '../../../core/drag_drop/domain/studio_drop_action.dart';
+import '../../../core/drag_drop/domain/studio_drop_target_descriptor.dart';
+import '../../../core/drag_drop/presentation/studio_drop_zone_overlay.dart';
 import '../domain/dj_hardware_catalog.dart';
 import '../domain/dj_action.dart';
 import '../domain/dj_hardware_skin_entity.dart';
@@ -25,6 +28,10 @@ class DjVisualMappingOverlay extends StatefulWidget {
   final VoidCallback? onOpenKeymapVisualizer;
   final double Function(DjSkinZoneEntity zone)? getControlValue;
   final void Function(DjSkinZoneEntity zone, double delta)? onContinuousControl;
+  final StudioDropTargetDescriptor? deckADropDescriptor;
+  final StudioDropTargetDescriptor? deckBDropDescriptor;
+  final StudioDropHandler? onDeckADrop;
+  final StudioDropHandler? onDeckBDrop;
 
   const DjVisualMappingOverlay({
     super.key,
@@ -44,6 +51,10 @@ class DjVisualMappingOverlay extends StatefulWidget {
     this.onOpenKeymapVisualizer,
     this.getControlValue,
     this.onContinuousControl,
+    this.deckADropDescriptor,
+    this.deckBDropDescriptor,
+    this.onDeckADrop,
+    this.onDeckBDrop,
   });
 
   @override
@@ -267,7 +278,7 @@ class _DjVisualMappingOverlayState extends State<DjVisualMappingOverlay> {
           aspectRatio: widget.skin.aspectRatio,
           child: LayoutBuilder(
             builder: (context, constraints) {
-              return GestureDetector(
+              final interactiveCanvas = GestureDetector(
                 behavior: HitTestBehavior.opaque,
                 onTapUp: (details) {
                   final localPos = details.localPosition;
@@ -364,6 +375,52 @@ class _DjVisualMappingOverlayState extends State<DjVisualMappingOverlay> {
                     ),
                   ),
                 ),
+              );
+
+              final hasDeckDrops =
+                  (widget.deckADropDescriptor != null &&
+                      widget.onDeckADrop != null) ||
+                  (widget.deckBDropDescriptor != null &&
+                      widget.onDeckBDrop != null);
+              if (!hasDeckDrops) {
+                return interactiveCanvas;
+              }
+
+              return Stack(
+                fit: StackFit.expand,
+                children: <Widget>[
+                  interactiveCanvas,
+                  Positioned.fill(
+                    child: Row(
+                      children: <Widget>[
+                        Expanded(
+                          child:
+                              widget.deckADropDescriptor != null &&
+                                  widget.onDeckADrop != null
+                              ? StudioDropZoneOverlay(
+                                  key: const Key('dj_deck_a_drop_zone'),
+                                  descriptor: widget.deckADropDescriptor!,
+                                  onDrop: widget.onDeckADrop!,
+                                  child: const SizedBox.expand(),
+                                )
+                              : const SizedBox.expand(),
+                        ),
+                        Expanded(
+                          child:
+                              widget.deckBDropDescriptor != null &&
+                                  widget.onDeckBDrop != null
+                              ? StudioDropZoneOverlay(
+                                  key: const Key('dj_deck_b_drop_zone'),
+                                  descriptor: widget.deckBDropDescriptor!,
+                                  onDrop: widget.onDeckBDrop!,
+                                  child: const SizedBox.expand(),
+                                )
+                              : const SizedBox.expand(),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
               );
             },
           ),

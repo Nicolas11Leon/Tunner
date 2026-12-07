@@ -29,7 +29,9 @@ class TimelineArrangementPainter extends CustomPainter {
     final beatSeconds = 60.0 / masterBpm.clamp(40.0, 240.0);
     final beatPixels = beatSeconds * pixelsPerSecond;
     final minorGridPaint = Paint()
-      ..color = snapToBeatgrid ? tokens.borderSubtle : tokens.borderSubtle.withValues(alpha: 0.45)
+      ..color = snapToBeatgrid
+          ? tokens.borderSubtle
+          : tokens.borderSubtle.withValues(alpha: 0.45)
       ..strokeWidth = 1.0;
     final barGridPaint = Paint()
       ..color = tokens.borderHairline

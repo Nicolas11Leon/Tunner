@@ -31,12 +31,12 @@ class HeadlessDjConsoleBlueprintStorageService
     Future<String?> Function()? documentsPathProvider,
     String fileName = 'tunner_dj_blueprints.json',
     IStudioLogger logger = const NoOpStudioLogger(),
-  })  : _codec = codec,
-        _documentsPathProvider = rootDirectory != null
-            ? (() async => rootDirectory.path)
-            : documentsPathProvider,
-        _fileName = fileName,
-        _logger = logger {
+  }) : _codec = codec,
+       _documentsPathProvider = rootDirectory != null
+           ? (() async => rootDirectory.path)
+           : documentsPathProvider,
+       _fileName = fileName,
+       _logger = logger {
     if (initialStorage != null) {
       _storageMap.addAll(initialStorage);
     }

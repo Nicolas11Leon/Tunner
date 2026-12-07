@@ -1,13 +1,7 @@
 import 'dj_action.dart';
 
 /// Control category on physical DJ hardware.
-enum DjControlType {
-  button,
-  pad,
-  knob,
-  fader,
-  jogWheel,
-}
+enum DjControlType { button, pad, knob, fader, jogWheel }
 
 /// Normalized interactive zone on a physical DJ console skin.
 ///
@@ -77,17 +71,17 @@ class DjSkinZoneEntity {
   }
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'label': label,
-        'deckId': deckId,
-        'controlType': controlType.name,
-        'action': action.name,
-        'normalizedX': normalizedX,
-        'normalizedY': normalizedY,
-        'normalizedWidth': normalizedWidth,
-        'normalizedHeight': normalizedHeight,
-        'ledColor': ledColor,
-      };
+    'id': id,
+    'label': label,
+    'deckId': deckId,
+    'controlType': controlType.name,
+    'action': action.name,
+    'normalizedX': normalizedX,
+    'normalizedY': normalizedY,
+    'normalizedWidth': normalizedWidth,
+    'normalizedHeight': normalizedHeight,
+    'ledColor': ledColor,
+  };
 
   factory DjSkinZoneEntity.fromJson(Map<String, dynamic> json) {
     return DjSkinZoneEntity(

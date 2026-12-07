@@ -68,7 +68,8 @@ class JustIntonationCalculator {
     }
 
     // 1. Identify modular interval distance in semitones relative to root
-    final semitonesRaw = 12.0 * (math.log(userFrequency / rootFrequency) / math.ln2);
+    final semitonesRaw =
+        12.0 * (math.log(userFrequency / rootFrequency) / math.ln2);
     final nearestSemitoneDiff = semitonesRaw.round();
     final modularSemitones = ((nearestSemitoneDiff % 12) + 12) % 12;
 
@@ -76,15 +77,19 @@ class JustIntonationCalculator {
 
     // 2. Calculate octave offset to bring target frequency into user's octave register
     final baseTargetInRootOctave = rootFrequency * role.ratio;
-    final octaveK = (math.log(userFrequency / baseTargetInRootOctave) / math.ln2).round();
+    final octaveK =
+        (math.log(userFrequency / baseTargetInRootOctave) / math.ln2).round();
     final targetFrequencyJi = baseTargetInRootOctave * math.pow(2.0, octaveK);
 
     // 3. Compute cents deviation from Pure JI target
-    final centsOffsetFromJi = 1200.0 * (math.log(userFrequency / targetFrequencyJi) / math.ln2);
+    final centsOffsetFromJi =
+        1200.0 * (math.log(userFrequency / targetFrequencyJi) / math.ln2);
 
     // 4. Compute cents deviation from standard 12-TET nominal pitch
-    final nominal12TetFreq = rootFrequency * math.pow(2.0, nearestSemitoneDiff / 12.0);
-    final centsOffsetFrom12Tet = 1200.0 * (math.log(userFrequency / nominal12TetFreq) / math.ln2);
+    final nominal12TetFreq =
+        rootFrequency * math.pow(2.0, nearestSemitoneDiff / 12.0);
+    final centsOffsetFrom12Tet =
+        1200.0 * (math.log(userFrequency / nominal12TetFreq) / math.ln2);
 
     // 5. Calculate physical acoustic beat frequency (f_beat = |p * f_root_oct - q * f_user|)
     final rootOctaveFreq = rootFrequency * math.pow(2.0, octaveK);
@@ -103,16 +108,20 @@ class JustIntonationCalculator {
     } else if (absOffsetJi <= 12.0) {
       status = HarmonicLockStatus.adjusting;
       if (centsOffsetFromJi > 0) {
-        advice = 'Baja tu tono ligeramente (${centsOffsetFromJi.toStringAsFixed(1)} c) para anclar el acorde.';
+        advice =
+            'Baja tu tono ligeramente (${centsOffsetFromJi.toStringAsFixed(1)} c) para anclar el acorde.';
       } else {
-        advice = 'Sube tu tono ligeramente (${centsOffsetFromJi.abs().toStringAsFixed(1)} c) para anclar el acorde.';
+        advice =
+            'Sube tu tono ligeramente (${centsOffsetFromJi.abs().toStringAsFixed(1)} c) para anclar el acorde.';
       }
     } else {
       status = HarmonicLockStatus.roughness;
       if (centsOffsetFromJi > 0) {
-        advice = 'Tono alto (+${centsOffsetFromJi.toStringAsFixed(1)} c). Ajusta hacia abajo.';
+        advice =
+            'Tono alto (+${centsOffsetFromJi.toStringAsFixed(1)} c). Ajusta hacia abajo.';
       } else {
-        advice = 'Tono bajo (-${centsOffsetFromJi.abs().toStringAsFixed(1)} c). Ajusta hacia arriba.';
+        advice =
+            'Tono bajo (-${centsOffsetFromJi.abs().toStringAsFixed(1)} c). Ajusta hacia arriba.';
       }
     }
 
