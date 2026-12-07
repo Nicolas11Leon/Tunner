@@ -304,7 +304,8 @@ class DjVmTrackLoaderController {
     }
 
     final finalBpm = bpm ?? 124.0;
-    if (filePath == null || filePath.isEmpty) {
+    if ((filePath == null || filePath.isEmpty) &&
+        (bytes == null || bytes.isEmpty)) {
       final fallbackSamples = DjAudioProcessor().synthesizePresetTrack(
         finalTitle,
         bpm: finalBpm,
