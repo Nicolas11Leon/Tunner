@@ -1,6 +1,9 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import '../../../../core/design_system/studio_design_system.dart';
+import '../../../../core/drag_drop/domain/studio_drag_payload.dart';
+import '../../../../core/drag_drop/domain/studio_drop_target_descriptor.dart';
+import '../../../../core/drag_drop/presentation/studio_drop_zone_overlay.dart';
 import '../../../sheet_music/presentation/real_sheet_music_painter.dart';
 import '../../../metronome/presentation/tap_tempo_modal.dart';
 import '../controllers/composition_workspace_controller.dart';
@@ -291,234 +294,274 @@ class CompositionWorkspaceBody {
             // Lienzo del Pentagrama Tipográfico SMuFL (Edición Directa con Clic y Arrastre Vertical)
             if (ctrl.viewModel.workspaceConfiguration.showSheetMusicCanvas)
               Expanded(
-                child: Container(
-                  margin: const EdgeInsets.symmetric(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
                     horizontal: 16.0,
                     vertical: 4.0,
                   ),
-                  decoration: BoxDecoration(
-                    color: tokens.inputSurface,
+                  child: StudioDropZoneOverlay(
+                    key: const Key('sheet_music_viewer_drop_zone'),
                     borderRadius: BorderRadius.circular(
                       tokens.borderRadiusLarge,
                     ),
-                    border: Border.all(color: tokens.borderHairline),
-                  ),
-                  clipBehavior: Clip.antiAlias,
-                  child: LayoutBuilder(
-                    builder: (context, constraints) {
-                      final canvasSize = Size(
-                        constraints.maxWidth,
-                        constraints.maxHeight,
+                    descriptor: StudioDropTargetDescriptor(
+                      targetId: 'sheet_music_viewer',
+                      zone: StudioDropTargetZone.sheetMusicViewer,
+                      label: 'Visor de Partituras SMuFL',
+                      acceptedKinds: const <StudioDragPayloadKind>{
+                        StudioDragPayloadKind.scoreFile,
+                        StudioDragPayloadKind.alexandriaSong,
+                      },
+                    ),
+                    onDrop: (payload, action, modifier) async {
+                      final result = await ctrl.viewModel.handleNotationDrop(
+                        payload,
+                        action,
+                        modifier,
                       );
-                      final painter = RealSheetMusicPainter(
-                        currentSubTick: ctrl.viewModel.currentSubTick,
-                        notes: ctrl.viewModel.currentMeasureNotes,
-                        history: ctrl.viewModel.measureHistory,
-                        liveNote: ctrl.viewModel.noteName,
-                        liveCents: ctrl.viewModel.cents,
-                        isCountingIn: ctrl.viewModel.isCountingIn,
-                        countInBeat: ctrl.viewModel.countInBeat,
-                        timeSignature:
-                            ctrl.viewModel.currentMeasureTimeSignature,
-                        measureIndex: ctrl.viewModel.currentMeasureIndex,
-                        totalMeasures: ctrl.viewModel.totalMeasures,
-                        palette: ctrl.palette,
-                        clef: ctrl.viewModel.activeScoreClef,
-                        selectedNoteIndex:
-                            ctrl.viewModel.selectedScoreNoteIndex,
-                        loopStartMeasure: ctrl.isAbLoopActive
-                            ? (ctrl.loopMeasureA - 1)
-                            : null,
-                        loopEndMeasure: ctrl.isAbLoopActive
-                            ? (ctrl.loopMeasureB - 1)
-                            : null,
-                        ghostHoverTick:
-                            ctrl.editMode == ScoreCanvasEditMode.write
-                            ? ctrl.hoverGhostTick
-                            : null,
-                        ghostHoverNoteName:
-                            ctrl.editMode == ScoreCanvasEditMode.write
-                            ? ctrl.hoverGhostNoteName
-                            : null,
-                        ghostHoverDurationTicks: ctrl.selectedDurationTicks,
-                        ghostHoverIsRest: ctrl.isRestMode,
-                        paintDynamicLayer: false,
-                      );
-
-                      return MouseRegion(
-                        cursor: ctrl.editMode == ScoreCanvasEditMode.erase
-                            ? SystemMouseCursors.precise
-                            : SystemMouseCursors.click,
-                        onHover: (event) {
-                          if (ctrl.editMode != ScoreCanvasEditMode.write) {
-                            if (ctrl.hoverGhostTick != null ||
-                                ctrl.hoverGhostNoteName != null) {
-                              ctrl.updateState(() {
-                                ctrl.hoverGhostTick = null;
-                                ctrl.hoverGhostNoteName = null;
-                              });
-                            }
-                            return;
-                          }
-                          final int nextTick = painter.resolveSubTickAtOffset(
-                            event.localPosition,
-                            canvasSize,
+                      if (context.mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text(result.message),
+                            duration: const Duration(seconds: 2),
+                          ),
+                        );
+                      }
+                      return result;
+                    },
+                    child: Container(
+                      decoration: BoxDecoration(
+                        color: tokens.inputSurface,
+                        borderRadius: BorderRadius.circular(
+                          tokens.borderRadiusLarge,
+                        ),
+                        border: Border.all(color: tokens.borderHairline),
+                      ),
+                      clipBehavior: Clip.antiAlias,
+                      child: LayoutBuilder(
+                        builder: (context, constraints) {
+                          final canvasSize = Size(
+                            constraints.maxWidth,
+                            constraints.maxHeight,
                           );
-                          final String nextNoteName = painter
-                              .resolveNoteNameAtOffset(
-                                event.localPosition,
-                                canvasSize,
-                                accidental: ctrl.selectedAccidental,
-                              );
-                          if (nextTick != ctrl.hoverGhostTick ||
-                              nextNoteName != ctrl.hoverGhostNoteName) {
-                            ctrl.updateState(() {
-                              ctrl.hoverGhostTick = nextTick;
-                              ctrl.hoverGhostNoteName = nextNoteName;
-                            });
-                          }
-                        },
-                        onExit: (_) {
-                          if (ctrl.hoverGhostTick != null ||
-                              ctrl.hoverGhostNoteName != null) {
-                            ctrl.updateState(() {
-                              ctrl.hoverGhostTick = null;
-                              ctrl.hoverGhostNoteName = null;
-                            });
-                          }
-                        },
-                        child: Stack(
-                          fit: StackFit.expand,
-                          children: [
-                            GestureDetector(
-                              key: const Key(
-                                'score_interactive_canvas_gesture',
-                              ),
-                              onTapDown: (details) => ctrl.handleCanvasTapDown(
-                                details,
-                                painter,
-                                canvasSize,
-                              ),
-                              onSecondaryTapDown: (details) =>
-                                  ctrl.handleCanvasSecondaryTapDown(
-                                    details,
-                                    painter,
+                          final painter = RealSheetMusicPainter(
+                            currentSubTick: ctrl.viewModel.currentSubTick,
+                            notes: ctrl.viewModel.currentMeasureNotes,
+                            history: ctrl.viewModel.measureHistory,
+                            liveNote: ctrl.viewModel.noteName,
+                            liveCents: ctrl.viewModel.cents,
+                            isCountingIn: ctrl.viewModel.isCountingIn,
+                            countInBeat: ctrl.viewModel.countInBeat,
+                            timeSignature:
+                                ctrl.viewModel.currentMeasureTimeSignature,
+                            measureIndex: ctrl.viewModel.currentMeasureIndex,
+                            totalMeasures: ctrl.viewModel.totalMeasures,
+                            palette: ctrl.palette,
+                            clef: ctrl.viewModel.activeScoreClef,
+                            selectedNoteIndex:
+                                ctrl.viewModel.selectedScoreNoteIndex,
+                            loopStartMeasure: ctrl.isAbLoopActive
+                                ? (ctrl.loopMeasureA - 1)
+                                : null,
+                            loopEndMeasure: ctrl.isAbLoopActive
+                                ? (ctrl.loopMeasureB - 1)
+                                : null,
+                            ghostHoverTick:
+                                ctrl.editMode == ScoreCanvasEditMode.write
+                                ? ctrl.hoverGhostTick
+                                : null,
+                            ghostHoverNoteName:
+                                ctrl.editMode == ScoreCanvasEditMode.write
+                                ? ctrl.hoverGhostNoteName
+                                : null,
+                            ghostHoverDurationTicks: ctrl.selectedDurationTicks,
+                            ghostHoverIsRest: ctrl.isRestMode,
+                            paintDynamicLayer: false,
+                          );
+
+                          return MouseRegion(
+                            cursor: ctrl.editMode == ScoreCanvasEditMode.erase
+                                ? SystemMouseCursors.precise
+                                : SystemMouseCursors.click,
+                            onHover: (event) {
+                              if (ctrl.editMode != ScoreCanvasEditMode.write) {
+                                if (ctrl.hoverGhostTick != null ||
+                                    ctrl.hoverGhostNoteName != null) {
+                                  ctrl.updateState(() {
+                                    ctrl.hoverGhostTick = null;
+                                    ctrl.hoverGhostNoteName = null;
+                                  });
+                                }
+                                return;
+                              }
+                              final int nextTick = painter
+                                  .resolveSubTickAtOffset(
+                                    event.localPosition,
                                     canvasSize,
-                                  ),
-                              onVerticalDragStart: (details) =>
-                                  ctrl.handleCanvasVerticalDragStart(
-                                    details,
-                                    painter,
+                                  );
+                              final String nextNoteName = painter
+                                  .resolveNoteNameAtOffset(
+                                    event.localPosition,
                                     canvasSize,
+                                    accidental: ctrl.selectedAccidental,
+                                  );
+                              if (nextTick != ctrl.hoverGhostTick ||
+                                  nextNoteName != ctrl.hoverGhostNoteName) {
+                                ctrl.updateState(() {
+                                  ctrl.hoverGhostTick = nextTick;
+                                  ctrl.hoverGhostNoteName = nextNoteName;
+                                });
+                              }
+                            },
+                            onExit: (_) {
+                              if (ctrl.hoverGhostTick != null ||
+                                  ctrl.hoverGhostNoteName != null) {
+                                ctrl.updateState(() {
+                                  ctrl.hoverGhostTick = null;
+                                  ctrl.hoverGhostNoteName = null;
+                                });
+                              }
+                            },
+                            child: Stack(
+                              fit: StackFit.expand,
+                              children: [
+                                GestureDetector(
+                                  key: const Key(
+                                    'score_interactive_canvas_gesture',
                                   ),
-                              onVerticalDragUpdate: (details) =>
-                                  ctrl.handleCanvasVerticalDragUpdate(
-                                    details,
-                                    painter,
-                                    canvasSize,
-                                  ),
-                              onVerticalDragEnd:
-                                  ctrl.handleCanvasVerticalDragEnd,
-                              child: RepaintBoundary(
-                                child: CustomPaint(
-                                  painter: painter,
-                                  size: canvasSize,
-                                ),
-                              ),
-                            ),
-                            IgnorePointer(
-                              child: RepaintBoundary(
-                                child: CustomPaint(
-                                  painter: ScoreDynamicOverlayPainter(
-                                    currentSubTick:
-                                        ctrl.viewModel.currentSubTick,
-                                    notes: ctrl.viewModel.currentMeasureNotes,
-                                    history: ctrl.viewModel.measureHistory,
-                                    liveNote: ctrl.viewModel.noteName,
-                                    liveCents: ctrl.viewModel.cents,
-                                    isCountingIn: ctrl.viewModel.isCountingIn,
-                                    countInBeat: ctrl.viewModel.countInBeat,
-                                    timeSignature: ctrl
-                                        .viewModel
-                                        .currentMeasureTimeSignature,
-                                    measureIndex:
-                                        ctrl.viewModel.currentMeasureIndex,
-                                    totalMeasures: ctrl.viewModel.totalMeasures,
-                                    palette: ctrl.palette,
-                                    clef: ctrl.viewModel.activeInstrument.clef,
-                                    selectedNoteIndex:
-                                        ctrl.viewModel.selectedScoreNoteIndex,
-                                    keySignatureFifths: 0,
-                                    enableSemanticNoteColoring: true,
-                                    enableLivePitchTrail: true,
-                                    loopStartMeasure: ctrl.isAbLoopActive
-                                        ? (ctrl.loopMeasureA - 1)
-                                        : null,
-                                    loopEndMeasure: ctrl.isAbLoopActive
-                                        ? (ctrl.loopMeasureB - 1)
-                                        : null,
-                                    ghostHoverTick:
-                                        ctrl.editMode ==
-                                            ScoreCanvasEditMode.write
-                                        ? ctrl.hoverGhostTick
-                                        : null,
-                                    ghostHoverNoteName:
-                                        ctrl.editMode ==
-                                            ScoreCanvasEditMode.write
-                                        ? ctrl.hoverGhostNoteName
-                                        : null,
-                                    ghostHoverDurationTicks:
-                                        ctrl.selectedDurationTicks,
-                                    ghostHoverIsRest: ctrl.isRestMode,
-                                  ),
-                                  size: canvasSize,
-                                ),
-                              ),
-                            ),
-                            if (ctrl.hoverGhostNoteName != null &&
-                                ctrl.hoverGhostTick != null &&
-                                ctrl.editMode == ScoreCanvasEditMode.write)
-                              Positioned(
-                                top: 8,
-                                left: 12,
-                                child: IgnorePointer(
-                                  child: Container(
-                                    key: const Key(
-                                      'score_ghost_note_hover_badge',
-                                    ),
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 8,
-                                      vertical: 4,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: tokens.panelBackground.withValues(
-                                        alpha: 0.92,
+                                  onTapDown: (details) =>
+                                      ctrl.handleCanvasTapDown(
+                                        details,
+                                        painter,
+                                        canvasSize,
                                       ),
-                                      borderRadius: BorderRadius.circular(
-                                        tokens.radiusSmall,
+                                  onSecondaryTapDown: (details) =>
+                                      ctrl.handleCanvasSecondaryTapDown(
+                                        details,
+                                        painter,
+                                        canvasSize,
                                       ),
-                                      border: Border.all(
-                                        color: tokens.accentPrimary.withValues(
-                                          alpha: 0.65,
+                                  onVerticalDragStart: (details) =>
+                                      ctrl.handleCanvasVerticalDragStart(
+                                        details,
+                                        painter,
+                                        canvasSize,
+                                      ),
+                                  onVerticalDragUpdate: (details) =>
+                                      ctrl.handleCanvasVerticalDragUpdate(
+                                        details,
+                                        painter,
+                                        canvasSize,
+                                      ),
+                                  onVerticalDragEnd:
+                                      ctrl.handleCanvasVerticalDragEnd,
+                                  child: RepaintBoundary(
+                                    child: CustomPaint(
+                                      painter: painter,
+                                      size: canvasSize,
+                                    ),
+                                  ),
+                                ),
+                                IgnorePointer(
+                                  child: RepaintBoundary(
+                                    child: CustomPaint(
+                                      painter: ScoreDynamicOverlayPainter(
+                                        currentSubTick:
+                                            ctrl.viewModel.currentSubTick,
+                                        notes:
+                                            ctrl.viewModel.currentMeasureNotes,
+                                        history: ctrl.viewModel.measureHistory,
+                                        liveNote: ctrl.viewModel.noteName,
+                                        liveCents: ctrl.viewModel.cents,
+                                        isCountingIn:
+                                            ctrl.viewModel.isCountingIn,
+                                        countInBeat: ctrl.viewModel.countInBeat,
+                                        timeSignature: ctrl
+                                            .viewModel
+                                            .currentMeasureTimeSignature,
+                                        measureIndex:
+                                            ctrl.viewModel.currentMeasureIndex,
+                                        totalMeasures:
+                                            ctrl.viewModel.totalMeasures,
+                                        palette: ctrl.palette,
+                                        clef: ctrl
+                                            .viewModel
+                                            .activeInstrument
+                                            .clef,
+                                        selectedNoteIndex: ctrl
+                                            .viewModel
+                                            .selectedScoreNoteIndex,
+                                        keySignatureFifths: 0,
+                                        enableSemanticNoteColoring: true,
+                                        enableLivePitchTrail: true,
+                                        loopStartMeasure: ctrl.isAbLoopActive
+                                            ? (ctrl.loopMeasureA - 1)
+                                            : null,
+                                        loopEndMeasure: ctrl.isAbLoopActive
+                                            ? (ctrl.loopMeasureB - 1)
+                                            : null,
+                                        ghostHoverTick:
+                                            ctrl.editMode ==
+                                                ScoreCanvasEditMode.write
+                                            ? ctrl.hoverGhostTick
+                                            : null,
+                                        ghostHoverNoteName:
+                                            ctrl.editMode ==
+                                                ScoreCanvasEditMode.write
+                                            ? ctrl.hoverGhostNoteName
+                                            : null,
+                                        ghostHoverDurationTicks:
+                                            ctrl.selectedDurationTicks,
+                                        ghostHoverIsRest: ctrl.isRestMode,
+                                      ),
+                                      size: canvasSize,
+                                    ),
+                                  ),
+                                ),
+                                if (ctrl.hoverGhostNoteName != null &&
+                                    ctrl.hoverGhostTick != null &&
+                                    ctrl.editMode == ScoreCanvasEditMode.write)
+                                  Positioned(
+                                    top: 8,
+                                    left: 12,
+                                    child: IgnorePointer(
+                                      child: Container(
+                                        key: const Key(
+                                          'score_ghost_note_hover_badge',
+                                        ),
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 8,
+                                          vertical: 4,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: tokens.panelBackground
+                                              .withValues(alpha: 0.92),
+                                          borderRadius: BorderRadius.circular(
+                                            tokens.radiusSmall,
+                                          ),
+                                          border: Border.all(
+                                            color: tokens.accentPrimary
+                                                .withValues(alpha: 0.65),
+                                          ),
+                                        ),
+                                        child: Text(
+                                          'Previsualización: ${ctrl.isRestMode ? "Silencio" : ctrl.hoverGhostNoteName} (Pulso ${(ctrl.hoverGhostTick! ~/ 4) + 1})',
+                                          style: TextStyle(
+                                            color: tokens.accentPrimary,
+                                            fontSize: 10.5,
+                                            fontWeight: FontWeight.w700,
+                                            fontFamily: 'monospace',
+                                          ),
                                         ),
                                       ),
                                     ),
-                                    child: Text(
-                                      'Previsualización: ${ctrl.isRestMode ? "Silencio" : ctrl.hoverGhostNoteName} (Pulso ${(ctrl.hoverGhostTick! ~/ 4) + 1})',
-                                      style: TextStyle(
-                                        color: tokens.accentPrimary,
-                                        fontSize: 10.5,
-                                        fontWeight: FontWeight.w700,
-                                        fontFamily: 'monospace',
-                                      ),
-                                    ),
                                   ),
-                                ),
-                              ),
-                          ],
-                        ),
-                      );
-                    },
+                              ],
+                            ),
+                          );
+                        },
+                      ),
+                    ),
                   ),
                 ),
               ),
@@ -529,87 +572,119 @@ class CompositionWorkspaceBody {
                 horizontal: 16.0,
                 vertical: 3.0,
               ),
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 6,
+              child: StudioDropZoneOverlay(
+                key: const Key('sheet_music_transcription_fft_drop_zone'),
+                borderRadius: BorderRadius.circular(tokens.radiusMedium),
+                descriptor: StudioDropTargetDescriptor(
+                  targetId: 'sheet_music_transcription_fft',
+                  zone: StudioDropTargetZone.transcriptionFft,
+                  label: 'Transcripción Audio FFT',
+                  acceptedKinds: const <StudioDragPayloadKind>{
+                    StudioDragPayloadKind.audioFile,
+                    StudioDragPayloadKind.mediaClip,
+                    StudioDragPayloadKind.alexandriaSong,
+                  },
                 ),
-                decoration: BoxDecoration(
-                  color: tokens.panelBackground,
-                  borderRadius: BorderRadius.circular(tokens.radiusMedium),
-                  border: Border.all(color: tokens.borderHairline),
-                ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Expanded(
-                      child: Row(
-                        children: [
-                          StudioIcon(
-                            ctrl.viewModel.isLiveTranscriptionActive
-                                ? StudioIconId.audioMicOn
-                                : StudioIconId.audioMicOff,
-                            color: ctrl.viewModel.isLiveTranscriptionActive
-                                ? tokens.accentSuccess
-                                : tokens.textMuted,
-                            size: 16,
-                            tintCustomAsset: true,
-                          ),
-                          const SizedBox(width: 8),
-                          Flexible(
-                            child: Text(
+                onDrop: (payload, action, modifier) async {
+                  final result = await ctrl.viewModel
+                      .handleAudioTranscriptionDrop(payload, action, modifier);
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text(result.message),
+                        duration: const Duration(seconds: 2),
+                      ),
+                    );
+                  }
+                  return result;
+                },
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 6,
+                  ),
+                  decoration: BoxDecoration(
+                    color: tokens.panelBackground,
+                    borderRadius: BorderRadius.circular(tokens.radiusMedium),
+                    border: Border.all(color: tokens.borderHairline),
+                  ),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Expanded(
+                        child: Row(
+                          children: [
+                            StudioIcon(
                               ctrl.viewModel.isLiveTranscriptionActive
-                                  ? "Transcripción en vivo activa • ${ctrl.viewModel.noteName} (${ctrl.viewModel.frequency.toStringAsFixed(1)} Hz)"
-                                  : "Transcripción de Audio en Pentagrama",
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                color: ctrl.viewModel.isLiveTranscriptionActive
-                                    ? tokens.accentPrimary
-                                    : tokens.textPrimary,
-                                fontSize: 12,
-                                fontWeight: FontWeight.w600,
+                                  ? StudioIconId.audioMicOn
+                                  : StudioIconId.audioMicOff,
+                              color: ctrl.viewModel.isLiveTranscriptionActive
+                                  ? tokens.accentSuccess
+                                  : tokens.textMuted,
+                              size: 16,
+                              tintCustomAsset: true,
+                            ),
+                            const SizedBox(width: 8),
+                            Flexible(
+                              child: Text(
+                                ctrl.viewModel.isLiveTranscriptionActive
+                                    ? "Transcripción en vivo activa • ${ctrl.viewModel.noteName} (${ctrl.viewModel.frequency.toStringAsFixed(1)} Hz)"
+                                    : "Transcripción de Audio en Pentagrama",
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  color:
+                                      ctrl.viewModel.isLiveTranscriptionActive
+                                      ? tokens.accentPrimary
+                                      : tokens.textPrimary,
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                ),
                               ),
                             ),
+                          ],
+                        ),
+                      ),
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          ActionChip(
+                            key: const Key(
+                              'transcribe_audio_file_to_score_btn',
+                            ),
+                            avatar: StudioIcon(
+                              StudioIconId.fileWavAudio,
+                              size: 14,
+                              color: tokens.accentPrimary,
+                              tintCustomAsset: true,
+                            ),
+                            label: const Text('Transformar Archivo (MP3/WAV)'),
+                            backgroundColor: tokens.inputSurface,
+                            labelStyle: TextStyle(
+                              color: tokens.textPrimary,
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w700,
+                            ),
+                            side: BorderSide(
+                              color: tokens.accentPrimary.withValues(
+                                alpha: 0.45,
+                              ),
+                            ),
+                            visualDensity: VisualDensity.compact,
+                            materialTapTargetSize:
+                                MaterialTapTargetSize.shrinkWrap,
+                            onPressed: ctrl.onOpenLibraryModal,
+                          ),
+                          const SizedBox(width: 8),
+                          Switch.adaptive(
+                            value: ctrl.viewModel.isLiveTranscriptionActive,
+                            activeTrackColor: tokens.accentPrimary,
+                            onChanged: (_) =>
+                                ctrl.viewModel.toggleLiveTranscription(),
                           ),
                         ],
                       ),
-                    ),
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        ActionChip(
-                          key: const Key('transcribe_audio_file_to_score_btn'),
-                          avatar: StudioIcon(
-                            StudioIconId.fileWavAudio,
-                            size: 14,
-                            color: tokens.accentPrimary,
-                            tintCustomAsset: true,
-                          ),
-                          label: const Text('Transformar Archivo (MP3/WAV)'),
-                          backgroundColor: tokens.inputSurface,
-                          labelStyle: TextStyle(
-                            color: tokens.textPrimary,
-                            fontSize: 10.5,
-                            fontWeight: FontWeight.w700,
-                          ),
-                          side: BorderSide(
-                            color: tokens.accentPrimary.withValues(alpha: 0.45),
-                          ),
-                          visualDensity: VisualDensity.compact,
-                          materialTapTargetSize:
-                              MaterialTapTargetSize.shrinkWrap,
-                          onPressed: ctrl.onOpenLibraryModal,
-                        ),
-                        const SizedBox(width: 8),
-                        Switch.adaptive(
-                          value: ctrl.viewModel.isLiveTranscriptionActive,
-                          activeTrackColor: tokens.accentPrimary,
-                          onChanged: (_) =>
-                              ctrl.viewModel.toggleLiveTranscription(),
-                        ),
-                      ],
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ),

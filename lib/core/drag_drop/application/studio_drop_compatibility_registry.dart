@@ -531,6 +531,7 @@ class StudioDropCompatibilityRegistry {
             StudioDragPayloadKind.scoreFile,
             StudioDragPayloadKind.alexandriaSong,
             StudioDragPayloadKind.audioFile,
+            StudioDragPayloadKind.mediaClip,
           },
           primaryForKind: (_) => const _ActionSpec(
             actionId: 'load_practice_evaluator',

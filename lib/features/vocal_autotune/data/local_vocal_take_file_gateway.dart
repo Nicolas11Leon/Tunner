@@ -14,8 +14,8 @@ class LocalVocalTakeFileGateway implements IVocalTakeFileGateway {
   const LocalVocalTakeFileGateway({
     IPlatformFileGateway? platformFileGateway,
     IStudioLogger logger = const NoOpStudioLogger(),
-  })  : _platformFileGateway = platformFileGateway,
-        _logger = logger;
+  }) : _platformFileGateway = platformFileGateway,
+       _logger = logger;
 
   @override
   Future<Uint8List?> readTakeBytes(String filePath) async {
@@ -52,10 +52,14 @@ class LocalVocalTakeFileGateway implements IVocalTakeFileGateway {
     if (trimmed.isNotEmpty) {
       final originalFile = File(trimmed);
       final parentPath = originalFile.parent.path;
-      final segments = originalFile.uri.pathSegments.where((s) => s.isNotEmpty).toList();
+      final segments = originalFile.uri.pathSegments
+          .where((s) => s.isNotEmpty)
+          .toList();
       final rawFileName = segments.isNotEmpty ? segments.last : '$takeId.wav';
       final dotIndex = rawFileName.lastIndexOf('.');
-      final stem = dotIndex > 0 ? rawFileName.substring(0, dotIndex) : rawFileName;
+      final stem = dotIndex > 0
+          ? rawFileName.substring(0, dotIndex)
+          : rawFileName;
       final safeStem = stem.replaceAll(RegExp(r'[^a-zA-Z0-9._-]'), '_');
       final outName = safeStem.endsWith('_autotuned')
           ? '$safeStem.wav'

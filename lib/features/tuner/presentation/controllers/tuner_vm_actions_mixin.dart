@@ -1,6 +1,8 @@
 import 'package:flutter/foundation.dart';
 import 'package:tunner/core/music_domain/score_tree.dart';
 import 'package:tunner/core/music_domain/song_package_entity.dart';
+import '../../../../core/drag_drop/domain/studio_drag_payload.dart';
+import '../../../../core/drag_drop/domain/studio_drop_action.dart';
 import '../../../../core/packaging/domain/tunner_project_package_entity.dart';
 import '../../../../core/theme/tunner_theme.dart';
 import '../../../audio_synthesizer/domain/stem_export_entity.dart';
@@ -16,6 +18,7 @@ import '../../../pedagogy_profiles/domain/learner_profile_entity.dart';
 import '../../../pedagogy_report/domain/pedagogical_report_models.dart';
 import '../../../persistence/domain/app_user_settings_entity.dart';
 import '../../../practice_evaluator/domain/note_evaluation_entity.dart';
+import '../../../practice_evaluator/domain/practice_report_entity.dart';
 import '../../../practice_recorder/domain/multitrack_session_entity.dart';
 import '../../../practice_recorder/domain/practice_recording_entity.dart';
 import '../../../universal_importer/domain/parsed_score_result_entity.dart';
@@ -528,6 +531,49 @@ mixin TunerVmActionsMixin on TunerVmBase {
       pedagogySessionCtrl.setMinusOneGuideVolume(volume);
   void recordMinusOneEvaluation(NoteEvaluationEntity evaluation) =>
       vmCtx.vocalPedagogyController.recordMinusOneEvaluation(evaluation);
+
+  // --- Drag & Drop (Epic 5: Notación, Transcripción FFT, Vocal AutoTune & Práctica) ---
+  int appendMeasuresFromScore(HierarchicalScore incomingScore) =>
+      scoreWorkspaceCtrl.appendMeasuresFromScore(incomingScore);
+  Future<ParsedScoreResult?> parseAndAppendScoreFromBytes(
+    Uint8List bytes,
+    String fileName,
+  ) => scoreWorkspaceCtrl.parseAndAppendScoreFromBytes(bytes, fileName);
+  Future<StudioDropExecutionResult> handleNotationDrop(
+    StudioDragPayload payload,
+    StudioDropAction action,
+    StudioDropModifier modifier, {
+    bool forceAppend = false,
+  }) => scoreWorkspaceCtrl.handleNotationDrop(
+    payload,
+    action,
+    modifier,
+    forceAppend: forceAppend,
+  );
+  Future<StudioDropExecutionResult> handleAudioTranscriptionDrop(
+    StudioDragPayload payload,
+    StudioDropAction action,
+    StudioDropModifier modifier,
+  ) => scoreWorkspaceCtrl.handleAudioTranscriptionDrop(
+    payload,
+    action,
+    modifier,
+  );
+  Future<StudioDropExecutionResult> handleVocalAutotuneDrop(
+    StudioDragPayload payload,
+    StudioDropAction action,
+    StudioDropModifier modifier,
+  ) => pedagogySessionCtrl.handleVocalAutotuneDrop(payload, action, modifier);
+  Future<({PracticeReportEntity? report, StudioDropExecutionResult result})>
+  handlePracticeEvaluatorDrop(
+    StudioDragPayload payload,
+    StudioDropAction action,
+    StudioDropModifier modifier,
+  ) => pedagogySessionCtrl.handlePracticeEvaluatorDrop(
+    payload,
+    action,
+    modifier,
+  );
   void resetMinusOneEvaluations() =>
       vmCtx.vocalPedagogyController.resetMinusOneEvaluations();
   void setHeadphonesConnected(bool connected) =>
