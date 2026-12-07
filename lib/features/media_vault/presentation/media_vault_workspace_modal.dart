@@ -681,92 +681,97 @@ class _MediaVaultWorkspaceModalState extends State<MediaVaultWorkspaceModal> {
     const rulerDurationMs = 30000;
     const secondMarks = <int>[0, 5, 10, 15, 20, 25, 30];
 
-    return SizedBox(
-      height: 24,
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final width = constraints.maxWidth;
-          final ratio = (vm.playheadMs / rulerDurationMs).clamp(0.0, 1.0);
-          final playheadX = width * ratio;
-          final needleLeft = (playheadX - 1.0).clamp(
-            0.0,
-            width > 2.0 ? width - 2.0 : 0.0,
-          );
+    return ValueListenableBuilder<int>(
+      valueListenable: vm.playheadMsNotifier,
+      builder: (context, playheadMs, child) {
+        return SizedBox(
+          height: 24,
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final width = constraints.maxWidth;
+              final ratio = (playheadMs / rulerDurationMs).clamp(0.0, 1.0);
+              final playheadX = width * ratio;
+              final needleLeft = (playheadX - 1.0).clamp(
+                0.0,
+                width > 2.0 ? width - 2.0 : 0.0,
+              );
 
-          return GestureDetector(
-            key: const Key('vault_timeline_scrub_ruler'),
-            behavior: HitTestBehavior.opaque,
-            onTapDown: (details) =>
-                _seekFromRulerDx(vm, details.localPosition.dx, width),
-            onHorizontalDragUpdate: (details) =>
-                _seekFromRulerDx(vm, details.localPosition.dx, width),
-            child: Container(
-              decoration: BoxDecoration(
-                color: tokens.panelHeaderBackground,
-                border: Border(
-                  bottom: BorderSide(
-                    color: tokens.borderHairline,
-                    width: tokens.borderWidth,
-                  ),
-                ),
-              ),
-              child: Stack(
-                fit: StackFit.expand,
-                children: <Widget>[
-                  if (playheadX > 0)
-                    Positioned(
-                      left: 0,
-                      top: 0,
-                      bottom: 0,
-                      width: playheadX,
-                      child: ColoredBox(
-                        color: tokens.accentPrimary.withValues(alpha: 0.14),
+              return GestureDetector(
+                key: const Key('vault_timeline_scrub_ruler'),
+                behavior: HitTestBehavior.opaque,
+                onTapDown: (details) =>
+                    _seekFromRulerDx(vm, details.localPosition.dx, width),
+                onHorizontalDragUpdate: (details) =>
+                    _seekFromRulerDx(vm, details.localPosition.dx, width),
+                child: Container(
+                  decoration: BoxDecoration(
+                    color: tokens.panelHeaderBackground,
+                    border: Border(
+                      bottom: BorderSide(
+                        color: tokens.borderHairline,
+                        width: tokens.borderWidth,
                       ),
                     ),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 6),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: secondMarks
-                          .map(
-                            (sec) => Column(
-                              mainAxisAlignment: MainAxisAlignment.end,
-                              children: <Widget>[
-                                Text(
-                                  '${sec}s',
-                                  style: TextStyle(
-                                    color: tokens.textMuted,
-                                    fontSize: 9.5,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                                Container(
-                                  width: 1,
-                                  height: 4,
-                                  color: tokens.borderHairline,
-                                ),
-                              ],
-                            ),
-                          )
-                          .toList(growable: false),
-                    ),
                   ),
-                  Positioned(
-                    left: needleLeft,
-                    top: 0,
-                    bottom: 0,
-                    child: Container(
-                      key: const Key('vault_timeline_scrub_playhead'),
-                      width: 2,
-                      color: tokens.accentPrimary,
-                    ),
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: <Widget>[
+                      if (playheadX > 0)
+                        Positioned(
+                          left: 0,
+                          top: 0,
+                          bottom: 0,
+                          width: playheadX,
+                          child: ColoredBox(
+                            color: tokens.accentPrimary.withValues(alpha: 0.14),
+                          ),
+                        ),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 6),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: secondMarks
+                              .map(
+                                (sec) => Column(
+                                  mainAxisAlignment: MainAxisAlignment.end,
+                                  children: <Widget>[
+                                    Text(
+                                      '${sec}s',
+                                      style: TextStyle(
+                                        color: tokens.textMuted,
+                                        fontSize: 9.5,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                    Container(
+                                      width: 1,
+                                      height: 4,
+                                      color: tokens.borderHairline,
+                                    ),
+                                  ],
+                                ),
+                              )
+                              .toList(growable: false),
+                        ),
+                      ),
+                      Positioned(
+                        left: needleLeft,
+                        top: 0,
+                        bottom: 0,
+                        child: Container(
+                          key: const Key('vault_timeline_scrub_playhead'),
+                          width: 2,
+                          color: tokens.accentPrimary,
+                        ),
+                      ),
+                    ],
                   ),
-                ],
-              ),
-            ),
-          );
-        },
-      ),
+                ),
+              );
+            },
+          ),
+        );
+      },
     );
   }
 

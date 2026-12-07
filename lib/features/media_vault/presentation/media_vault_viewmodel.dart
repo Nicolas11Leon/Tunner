@@ -39,7 +39,7 @@ class MediaVaultViewModel extends ChangeNotifier {
   String _searchQuery = '';
   MediaAssetKind? _kindFilter;
   double _pixelsPerSecond = 80.0;
-  int _playheadMs = 0;
+  final ValueNotifier<int> playheadMsNotifier = ValueNotifier<int>(0);
   bool _isPlaying = false;
   String? _previewingAssetId;
   Timer? _playTimer;
@@ -170,7 +170,7 @@ class MediaVaultViewModel extends ChangeNotifier {
   String get searchQuery => _searchQuery;
   MediaAssetKind? get kindFilter => _kindFilter;
   double get pixelsPerSecond => _pixelsPerSecond;
-  int get playheadMs => _playheadMs;
+  int get playheadMs => playheadMsNotifier.value;
   bool get isPlaying => _isPlaying;
   String? get previewingAssetId => _previewingAssetId;
   String get statusMessage => _statusMessage;
@@ -207,19 +207,19 @@ class MediaVaultViewModel extends ChangeNotifier {
       unawaited(_audioEngine?.stopAll());
     } else {
       _isPlaying = true;
-      unawaited(_syncLiveAudioPlayback(fromMs: _playheadMs));
+      unawaited(_syncLiveAudioPlayback(fromMs: playheadMs));
       // 30 FPS playhead step (~33 ms); zero busy-waiting.
       _playTimer = Timer.periodic(const Duration(milliseconds: 33), (_) {
         final maxMs = _timeline.totalDurationMs > 0
             ? _timeline.totalDurationMs
             : 16000;
-        final nextMs = (_playheadMs + 33) % maxMs;
-        final looped = nextMs < _playheadMs;
-        _playheadMs = nextMs;
+        final currentMs = playheadMs;
+        final nextMs = (currentMs + 33) % maxMs;
+        final looped = nextMs < currentMs;
+        playheadMsNotifier.value = nextMs;
         if (looped && _isPlaying) {
           unawaited(_syncLiveAudioPlayback(fromMs: 0));
         }
-        notifyListeners();
       });
     }
     notifyListeners();
@@ -227,14 +227,14 @@ class MediaVaultViewModel extends ChangeNotifier {
 
   void stopPlayback() {
     _stopTimer();
-    _playheadMs = 0;
+    playheadMsNotifier.value = 0;
     unawaited(_audioEngine?.stopAll());
     notifyListeners();
   }
 
   /// Moves the timeline playhead immediately to [targetMs] (clamped to [0, 600000]).
   void seekPlayheadMs(int targetMs) {
-    _playheadMs = targetMs.clamp(0, 600000);
+    playheadMsNotifier.value = targetMs.clamp(0, 600000);
     if (_isPlaying) {
       unawaited(_restartLiveAudioAtPlayhead());
     }
@@ -302,7 +302,7 @@ class MediaVaultViewModel extends ChangeNotifier {
   Future<void> _restartLiveAudioAtPlayhead() async {
     await _audioEngine?.stopAll();
     if (_isPlaying && !_isDisposed) {
-      await _syncLiveAudioPlayback(fromMs: _playheadMs);
+      await _syncLiveAudioPlayback(fromMs: playheadMs);
     }
   }
 
@@ -620,7 +620,7 @@ class MediaVaultViewModel extends ChangeNotifier {
     int? dropMs,
   }) {
     _clipSequence++;
-    final targetMs = dropMs ?? _playheadMs;
+    final targetMs = dropMs ?? playheadMs;
     _timeline = _timeline.placeAssetOnTrack(
       asset: asset,
       trackId: trackId,
