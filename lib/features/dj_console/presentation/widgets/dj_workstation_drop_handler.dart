@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter/widgets.dart';
@@ -11,6 +12,8 @@ import '../../../../core/drag_drop/application/studio_drop_undo_stack.dart';
 import '../../../../core/drag_drop/domain/studio_drag_payload.dart';
 import '../../../../core/drag_drop/domain/studio_drop_action.dart';
 import '../../../../core/drag_drop/domain/studio_drop_target_descriptor.dart';
+import '../../../song_library/domain/alexandria_library_catalog.dart';
+import '../../../song_library/domain/song_decomposer_service.dart';
 import '../../domain/dj_audio_processor.dart';
 import '../../domain/dj_console_blueprint_entity.dart';
 import '../../domain/dj_hardware_catalog.dart';
@@ -161,9 +164,14 @@ class DjWorkstationDropHandler {
     final prevWasPlaying = prevDeck.isPlaying;
     final prevPositionMs = prevDeck.currentPositionMs;
 
+    if (prevWasPlaying) {
+      _vm.pauseDeck(normalized);
+    }
+
     await _loadPayloadIntoDeck(normalized, payload);
 
-    final shouldAutoPlay = modifier == StudioDropModifier.altSecondary;
+    final shouldAutoPlay =
+        prevWasPlaying || modifier == StudioDropModifier.altSecondary;
     if (shouldAutoPlay) {
       _vm.playDeck(normalized);
     }
@@ -500,52 +508,153 @@ class DjWorkstationDropHandler {
   ) async {
     switch (payload.kind) {
       case StudioDragPayloadKind.alexandriaSong:
-        final query =
+        final rawQuery =
+            (payload.metadata['presetId'] as String?) ??
             (payload.metadata['songId'] as String?) ??
             (payload.metadata['songQuery'] as String?) ??
-            payload.title;
-        _vm.loadCuratedSong(deckId, query);
+            payload.id;
+        final normalizedQuery = rawQuery.trim().toLowerCase();
+        final titleQuery = payload.title.trim().toLowerCase();
+        final curated = SongDecomposerService.getCuratedLibrary();
+        SongPackage? matchedCurated;
+        for (final song in curated) {
+          final idLower = song.id.toLowerCase();
+          final titleLower = song.title.toLowerCase();
+          if (idLower == normalizedQuery ||
+              titleLower == titleQuery ||
+              (normalizedQuery.isNotEmpty &&
+                  idLower.contains(normalizedQuery)) ||
+              (titleQuery.isNotEmpty && titleLower.contains(titleQuery))) {
+            matchedCurated = song;
+            break;
+          }
+        }
+        if (matchedCurated != null) {
+          final samples = DjAudioProcessor().synthesizeSongPackageTrack(
+            matchedCurated,
+            deckId: deckId,
+            durationMs: 16000,
+          );
+          await _vm.loadTrackWithBeatTrackingAsync(
+            deckId,
+            title: matchedCurated.title,
+            artist: matchedCurated.composer,
+            audioSamples: samples,
+            explicitBpm: matchedCurated.defaultBpm.toDouble(),
+          );
+          return;
+        }
+
+        AlexandriaSongPreset? alexPreset;
+        for (final p in AlexandriaLibraryCatalog.presets) {
+          if (p.id.toLowerCase() == normalizedQuery ||
+              p.title.toLowerCase() == titleQuery) {
+            alexPreset = p;
+            break;
+          }
+        }
+        final targetTitle = alexPreset?.title ?? payload.title;
+        final targetBpm = alexPreset?.bpm ?? payload.bpm ?? 124.0;
+        final targetArtist =
+            alexPreset?.genre ?? payload.subtitle ?? 'Alexandria';
+        final samples = DjAudioProcessor().synthesizePresetTrack(
+          targetTitle,
+          bpm: targetBpm,
+          deckId: deckId,
+          durationMs: 16000,
+        );
+        await _vm.loadTrackWithBeatTrackingAsync(
+          deckId,
+          title: targetTitle,
+          artist: targetArtist,
+          audioSamples: samples,
+          explicitBpm: targetBpm,
+        );
         return;
 
       case StudioDragPayloadKind.scoreFile:
-        final songPackage = payload.metadata['songPackage'];
-        if (songPackage is SongPackage) {
-          _vm.loadSongPartToDeck(deckId, package: songPackage);
+        SongPackage? songPackage =
+            payload.metadata['songPackage'] is SongPackage
+            ? payload.metadata['songPackage'] as SongPackage
+            : null;
+        if (songPackage == null) {
+          final scoreId = (payload.metadata['scoreId'] as String?)
+              ?.toLowerCase();
+          final titleLower = payload.title.trim().toLowerCase();
+          for (final song in SongDecomposerService.getCuratedLibrary()) {
+            if ((scoreId != null && song.id.toLowerCase() == scoreId) ||
+                song.title.toLowerCase() == titleLower) {
+              songPackage = song;
+              break;
+            }
+          }
+        }
+        if (songPackage != null) {
+          final samples = DjAudioProcessor().synthesizeSongPackageTrack(
+            songPackage,
+            deckId: deckId,
+            durationMs: 16000,
+          );
+          await _vm.loadTrackWithBeatTrackingAsync(
+            deckId,
+            title: songPackage.title,
+            artist: songPackage.composer,
+            audioSamples: samples,
+            explicitBpm: songPackage.defaultBpm.toDouble(),
+          );
           return;
         }
         final samples = DjAudioProcessor().synthesizePresetTrack(
           payload.title,
           bpm: payload.bpm ?? 120.0,
           deckId: deckId,
-          durationMs: 4000,
+          durationMs: 8000,
         );
-        _vm.loadTrackWithBeatTracking(
+        await _vm.loadTrackWithBeatTrackingAsync(
           deckId,
           title: payload.title,
           artist: payload.subtitle ?? 'Partitura',
           audioSamples: samples,
+          explicitBpm: payload.bpm,
         );
         return;
 
       case StudioDragPayloadKind.audioFile:
       case StudioDragPayloadKind.mediaClip:
         if (payload.hasBinaryContent || payload.hasFilePath) {
+          Uint8List? resolvedBytes = payload.bytes;
+          if ((resolvedBytes == null || resolvedBytes.isEmpty) &&
+              payload.hasFilePath) {
+            final path = payload.filePath!;
+            try {
+              final diskFile = File(path);
+              if (await diskFile.exists()) {
+                resolvedBytes = await diskFile.readAsBytes();
+              }
+            } catch (_) {}
+          }
           await _vm.loadDeckTrack(
             deckId: deckId,
             filePath: payload.filePath,
-            wavBytes: payload.bytes,
+            wavBytes: resolvedBytes,
             title: payload.title,
             artist: payload.subtitle,
             bpm: payload.bpm,
           );
           return;
         }
-        _vm.loadTrackSimple(
+        final synthSamples = DjAudioProcessor().synthesizePresetTrack(
+          payload.title,
+          bpm: payload.bpm ?? 124.0,
+          deckId: deckId,
+          durationMs: 8000,
+        );
+        await _vm.loadTrackWithBeatTrackingAsync(
           deckId,
           title: payload.title,
-          bpm: payload.bpm ?? 124.0,
-          camelotKey: payload.musicalKey ?? '8B',
           artist: payload.subtitle ?? 'Estudio',
+          audioSamples: synthSamples,
+          explicitBpm: payload.bpm,
         );
         return;
 

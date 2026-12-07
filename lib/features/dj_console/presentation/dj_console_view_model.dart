@@ -155,12 +155,14 @@ class DjConsoleViewModel extends ChangeNotifier {
     required String artist,
     required Float32List audioSamples,
     int sampleRate = 44100,
+    double? explicitBpm,
   }) => _trackLoader.loadTrackWithBeatTrackingAsync(
     deckId,
     title: title,
     artist: artist,
     audioSamples: audioSamples,
     sampleRate: sampleRate,
+    explicitBpm: explicitBpm,
   );
   double loadSongPartToDeck(
     String deckId, {

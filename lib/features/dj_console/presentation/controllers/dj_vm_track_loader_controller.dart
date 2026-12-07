@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 import 'dart:isolate';
 import 'package:flutter/foundation.dart';
 import 'package:tunner/core/music_domain/instrument_part_entity.dart';
@@ -6,6 +7,7 @@ import 'package:tunner/core/music_domain/song_package_entity.dart';
 import '../../../../core/audio/domain/canonical_wav_codec.dart';
 import '../../../instrument/domain/procedural_instrument_synthesizer.dart';
 import '../../../song_library/domain/song_decomposer_service.dart';
+import '../../domain/dj_audio_processor.dart';
 import '../../domain/dj_transition_sfx_synthesizer.dart';
 import '../../domain/bpm_beat_tracker_engine.dart';
 import '../../domain/dj_harmonic_camelot_engine.dart';
@@ -78,9 +80,16 @@ class DjVmTrackLoaderController {
     required String artist,
     required Float32List audioSamples,
     int sampleRate = 44100,
+    double? explicitBpm,
   }) async {
     ctx.isExplicitDemoMode = false;
-    final analysis = await Isolate.run(() {
+    ({
+      double bpm,
+      String camelotCode,
+      List<SpectralWaveformBucket> spectralSummary,
+      Uint8List wavBytes,
+    })
+    analyze() {
       final estimatedBpm = BpmBeatTrackerEngine.estimateBpm(
         samples: audioSamples,
         sampleRate: sampleRate,
@@ -105,9 +114,18 @@ class DjVmTrackLoaderController {
         spectralSummary: spectralSummary,
         wavBytes: wavBytes,
       );
-    });
+    }
+
+    // En testWidgets (FakeAsync), Isolate.run queda bloqueado si el test no usa runAsync.
+    final analysis = Platform.environment['FLUTTER_TEST'] == 'true'
+        ? analyze()
+        : await Isolate.run(analyze);
 
     if (ctx.isDisposed) return analysis.bpm;
+
+    final resolvedBpm = (explicitBpm != null && explicitBpm > 0)
+        ? explicitBpm
+        : analysis.bpm;
 
     if (deckId == 'A') {
       ctx.deckSamplesA = audioSamples;
@@ -121,7 +139,7 @@ class DjVmTrackLoaderController {
       deckId,
       title: title,
       artist: artist,
-      bpm: analysis.bpm,
+      bpm: resolvedBpm,
       durationMs: durationMs,
       camelotKey: analysis.camelotCode,
     );
@@ -129,11 +147,11 @@ class DjVmTrackLoaderController {
       deckId,
       wavBytes: analysis.wavBytes,
       title: title,
-      bpm: analysis.bpm,
+      bpm: resolvedBpm,
     );
     ctx.syncAudioVolumes();
     ctx.notifyListeners();
-    return analysis.bpm;
+    return resolvedBpm;
   }
 
   /// Exporta y carga una obra completa o una particella instrumental individual
@@ -251,39 +269,59 @@ class DjVmTrackLoaderController {
         (filePath != null ? filePath.split('/').last : 'Track $deckId');
 
     Uint8List? bytes = wavBytes;
-    if (bytes == null && filePath != null) {
+    if ((bytes == null || bytes.isEmpty) && filePath != null) {
       try {
-        bytes = await ctx.fileSystemRepository.readFile(filePath);
+        final normalizedRel = filePath.startsWith('/')
+            ? filePath.substring(1)
+            : filePath;
+        bytes = await ctx.fileSystemRepository.readFile(normalizedRel);
       } catch (_) {}
+      if (bytes == null || bytes.isEmpty) {
+        try {
+          final diskFile = File(filePath);
+          if (await diskFile.exists()) {
+            bytes = await diskFile.readAsBytes();
+          }
+        } catch (_) {}
+      }
     }
 
     if (bytes != null && bytes.isNotEmpty) {
       final pcm = CanonicalWavCodec.decodeMonoFloat32OrEmpty(bytes);
       if (pcm.isNotEmpty) {
-        if (pcm.length >= 16384) {
-          await loadTrackWithBeatTrackingAsync(
-            deckId,
-            title: finalTitle,
-            artist: artist ?? 'Archivo Local',
-            audioSamples: pcm,
-          );
-        } else {
-          loadTrackWithBeatTracking(
-            deckId,
-            title: finalTitle,
-            artist: artist ?? 'Archivo Local',
-            audioSamples: pcm,
-          );
-        }
+        await loadTrackWithBeatTrackingAsync(
+          deckId,
+          title: finalTitle,
+          artist: artist ?? 'Archivo Local',
+          audioSamples: pcm,
+          explicitBpm: bpm,
+        );
         return;
       }
     }
 
     final finalBpm = bpm ?? 124.0;
+    if (filePath == null || filePath.isEmpty) {
+      final fallbackSamples = DjAudioProcessor().synthesizePresetTrack(
+        finalTitle,
+        bpm: finalBpm,
+        deckId: deckId,
+        durationMs: 8000,
+      );
+      await loadTrackWithBeatTrackingAsync(
+        deckId,
+        title: finalTitle,
+        artist: artist ?? 'Estudio',
+        audioSamples: fallbackSamples,
+        explicitBpm: finalBpm,
+      );
+      return;
+    }
+
     await ctx.deckAudioPlayer.loadDeckTrack(
       deckId,
       filePath: filePath,
-      wavBytes: wavBytes,
+      wavBytes: bytes,
       title: finalTitle,
       bpm: finalBpm,
     );
