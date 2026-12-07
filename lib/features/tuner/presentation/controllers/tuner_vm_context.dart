@@ -113,6 +113,7 @@ class TunerVmContext {
   double cents = 0.0;
   bool isRecording = false;
   Timer? silenceTimer;
+  int consecutiveSilenceChecks = 0;
   bool isDisposed = false;
 
   bool isMetronomePlaying = false;
