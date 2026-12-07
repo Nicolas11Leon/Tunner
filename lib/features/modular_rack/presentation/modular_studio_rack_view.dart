@@ -281,10 +281,13 @@ class _ModularStudioRackBody extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final viewModel = context.watch<ModularRackViewModel>();
-    final modules = viewModel.activeModules;
-    final instrument = viewModel.activeInstrument;
-    final primaryColor = instrument.visualProfile.primaryAccentColor;
+    final viewModel = context.read<ModularRackViewModel>();
+    final primaryColor = context.select<ModularRackViewModel, Color>(
+      (vm) => vm.activeInstrument.visualProfile.primaryAccentColor,
+    );
+    final modules = context.select<ModularRackViewModel, List<dynamic>>(
+      (vm) => vm.activeModules,
+    );
     final tokens = StudioThemeScope.tokensOf(context);
 
     return Scaffold(
