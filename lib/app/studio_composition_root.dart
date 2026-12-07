@@ -323,7 +323,10 @@ class StudioCompositionRoot {
         disablePlatformPlugin: _disablePlatformPlugins,
       ),
       metronomeService: MetronomeService(),
-      recorderService: PracticeRecorderService(),
+      recorderService: PracticeRecorderService(
+        disablePlatformPlugin: _disablePlatformPlugins,
+        isUsingNativeEngine: audioSynthesizerService.isUsingNativeEngine,
+      ),
       persistenceService: JsonLocalPersistenceService(
         documentsPathProvider: platformFileGateway.getDocumentsDirectoryPath,
       ),

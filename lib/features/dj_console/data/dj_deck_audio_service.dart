@@ -9,6 +9,7 @@ import '../../../core/audio/domain/offline_wav_decoder.dart';
 import '../../../core/audio/infrastructure/studio_audio_channel.dart';
 import '../../../core/audio/infrastructure/studio_audio_engine.dart';
 import '../../audio_synthesizer/data/native_audio_engine_ffi.dart';
+import '../../audio_synthesizer/data/native_studio_audio_engine.dart';
 import '../../audio_synthesizer/domain/pcm_wav_synthesizer.dart';
 import '../domain/dj_deck_audio_graph_port.dart';
 import '../domain/dj_fader_law.dart';
@@ -49,9 +50,18 @@ class DjDeckAudioService implements IDjDeckAudioPlayer, IDjDeckAudioGraphFx {
     bool enableNativeGraph = true,
     bool allowDuplexHardware = false,
   }) {
-    final resolvedEngine = audioEngine ?? StudioAudioEngine();
     final NativeAudioEngineFfi? resolvedGraph =
         graphEngine ?? (enableNativeGraph ? _createSafeGraphEngine() : null);
+    if (resolvedGraph != null && (playerA != null || playerB != null)) {
+      throw StateError(
+        'DjDeckAudioService: audioplayers (playerA/playerB) cannot be instantiated or bound while native graph engine is active.',
+      );
+    }
+    final resolvedEngine =
+        audioEngine ??
+        (resolvedGraph != null
+            ? NativeStudioAudioEngine(nativeEngine: resolvedGraph)
+            : StudioAudioEngine());
     return DjDeckAudioService._(
       audioEngine: resolvedEngine,
       channelA: playerA != null
