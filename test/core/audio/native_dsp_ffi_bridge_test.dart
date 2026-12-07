@@ -55,18 +55,23 @@ void main() {
   });
 
   group('NativeDspFfiBridge Resilient Lifecycle Tests', () {
-    test('Inicializacion segura sin biblioteca binaria conmuta a fallback sin excepciones', () {
-      final bridge = NativeDspFfiBridge(customLibraryPath: 'non_existent_library.so');
+    test(
+      'Inicializacion segura sin biblioteca binaria conmuta a fallback sin excepciones',
+      () {
+        final bridge = NativeDspFfiBridge(
+          customLibraryPath: 'non_existent_library.so',
+        );
 
-      expect(bridge.isNativeAvailable, isFalse);
-      expect(bridge.engineName, contains('Pure Dart SIMD Fallback'));
+        expect(bridge.isNativeAvailable, isFalse);
+        expect(bridge.engineName, contains('Pure Dart SIMD Fallback'));
 
-      final buffer = Float32List.fromList([1.0, 2.0, 3.0]);
-      bridge.applyGain(buffer, 2.0);
-      expect(buffer[0], equals(2.0));
-      expect(buffer[1], equals(4.0));
-      expect(buffer[2], equals(6.0));
-    });
+        final buffer = Float32List.fromList([1.0, 2.0, 3.0]);
+        bridge.applyGain(buffer, 2.0);
+        expect(buffer[0], equals(2.0));
+        expect(buffer[1], equals(4.0));
+        expect(buffer[2], equals(6.0));
+      },
+    );
   });
 
   group('TunnerOsKernel DSP CLI Integration Tests', () {
@@ -75,11 +80,15 @@ void main() {
       final res = await kernel.execute('dsp status');
 
       expect(res.isSuccess, isTrue);
-      expect(res.message, contains('ESTADO DEL MOTOR DSP CORE (TUNNER STUDIO):'));
+      expect(
+        res.message,
+        contains('ESTADO DEL MOTOR DSP CORE (TUNNER STUDIO):'),
+      );
       expect(res.message, contains('Acelerador Nativo FFI'));
       expect(res.message, contains('Nativo Activo:'));
       expect(
-        res.message.contains('Pure Dart SIMD Fallback') || res.message.contains('Native C/Rust SIMD'),
+        res.message.contains('Pure Dart SIMD Fallback') ||
+            res.message.contains('Native C/Rust SIMD'),
         isTrue,
       );
     });

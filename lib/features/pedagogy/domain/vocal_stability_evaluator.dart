@@ -9,9 +9,7 @@ class VocalStabilityEvaluator {
   /// Frecuencia de muestreo o tasa de fotogramas de análisis en Hertz (por defecto 50 Hz = 20 ms por frame).
   final double analysisFrameRateHz;
 
-  const VocalStabilityEvaluator({
-    this.analysisFrameRateHz = 50.0,
-  });
+  const VocalStabilityEvaluator({this.analysisFrameRateHz = 50.0});
 
   /// Evalúa una secuencia fonatoria continua frente a una frecuencia nominal [targetFrequencyHz].
   VocalEvaluationResult evaluate({
@@ -22,13 +20,19 @@ class VocalStabilityEvaluator {
     DateTime? timestamp,
   }) {
     if (frequenciesHz.isEmpty || amplitudes.isEmpty) {
-      throw ArgumentError('Las secuencias de frecuencia y amplitud no pueden estar vacias');
+      throw ArgumentError(
+        'Las secuencias de frecuencia y amplitud no pueden estar vacias',
+      );
     }
     if (frequenciesHz.length != amplitudes.length) {
-      throw ArgumentError('Las listas de frecuencias y amplitudes deben tener la misma longitud');
+      throw ArgumentError(
+        'Las listas de frecuencias y amplitudes deben tener la misma longitud',
+      );
     }
     if (targetFrequencyHz <= 0.0) {
-      throw ArgumentError('La frecuencia target debe ser estrictamente positiva');
+      throw ArgumentError(
+        'La frecuencia target debe ser estrictamente positiva',
+      );
     }
 
     final validFrequencies = <double>[];
@@ -68,7 +72,8 @@ class VocalStabilityEvaluator {
       sumFreq += f;
     }
     final meanFreq = sumFreq / validFrequencies.length;
-    final centsDeviation = 1200.0 * (math.log(meanFreq / targetFrequencyHz) / math.ln2);
+    final centsDeviation =
+        1200.0 * (math.log(meanFreq / targetFrequencyHz) / math.ln2);
 
     // 2. Cálculo de Jitter relativo (%)
     final jitterPercent = _computeJitter(validFrequencies);
@@ -229,20 +234,32 @@ class VocalStabilityEvaluator {
     final tuningScore = (100.0 - centsDeviation.abs() * 2.0).clamp(0.0, 100.0);
 
     // Jitter (25%): 0.5% = 100, 3.0% = 0
-    final jitterScore = (100.0 - (jitterPercent - 0.5).clamp(0.0, 50.0) * 40.0).clamp(0.0, 100.0);
+    final jitterScore = (100.0 - (jitterPercent - 0.5).clamp(0.0, 50.0) * 40.0)
+        .clamp(0.0, 100.0);
 
     // Shimmer (20%): 1.0% = 100, 6.0% = 0
-    final shimmerScore = (100.0 - (shimmerPercent - 1.0).clamp(0.0, 50.0) * 20.0).clamp(0.0, 100.0);
+    final shimmerScore =
+        (100.0 - (shimmerPercent - 1.0).clamp(0.0, 50.0) * 20.0).clamp(
+          0.0,
+          100.0,
+        );
 
     // Vibrato (15%):
     double vibratoScore = 80.0; // Straight tone bien ejecutado recibe 80
-    if (vibratoRateHz >= 4.5 && vibratoRateHz <= 7.0 && vibratoDepthCents >= 25.0 && vibratoDepthCents <= 75.0) {
+    if (vibratoRateHz >= 4.5 &&
+        vibratoRateHz <= 7.0 &&
+        vibratoDepthCents >= 25.0 &&
+        vibratoDepthCents <= 75.0) {
       vibratoScore = 100.0; // Vibrato óptimo de conservatorio
     } else if (vibratoRateHz > 0.0) {
       vibratoScore = 85.0;
     }
 
-    final total = 0.40 * tuningScore + 0.25 * jitterScore + 0.20 * shimmerScore + 0.15 * vibratoScore;
+    final total =
+        0.40 * tuningScore +
+        0.25 * jitterScore +
+        0.20 * shimmerScore +
+        0.15 * vibratoScore;
     return total.clamp(0.0, 100.0);
   }
 }

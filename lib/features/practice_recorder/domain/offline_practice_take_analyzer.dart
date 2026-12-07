@@ -23,19 +23,19 @@ class OfflineTakeAnalysisReport {
   });
 
   Map<String, dynamic> toJson() => {
-        'takeId': take.id,
-        'takeName': take.name,
-        'filePath': take.filePath,
-        'sampleRate': sampleRate,
-        'channels': channels,
-        'durationMs': durationMs,
-        'rms': rms,
-        'peak': peak,
-        'averagePitchDeviationCents': take.averagePitchDeviationCents,
-        'averageSpectralCentroidHz': take.averageSpectralCentroidHz,
-        'pitchSamplesCount': take.pitchTrack.length,
-        'spectralSamplesCount': take.spectralTrack.length,
-      };
+    'takeId': take.id,
+    'takeName': take.name,
+    'filePath': take.filePath,
+    'sampleRate': sampleRate,
+    'channels': channels,
+    'durationMs': durationMs,
+    'rms': rms,
+    'peak': peak,
+    'averagePitchDeviationCents': take.averagePitchDeviationCents,
+    'averageSpectralCentroidHz': take.averageSpectralCentroidHz,
+    'pitchSamplesCount': take.pitchTrack.length,
+    'spectralSamplesCount': take.spectralTrack.length,
+  };
 }
 
 /// Analizador Pure Dart offline que decodifica bytes WAV mediante [OfflineWavDecoder]
@@ -44,7 +44,18 @@ class OfflineTakeAnalysisReport {
 /// sin requerir microfono ni dependencias de Flutter.
 class OfflinePracticeTakeAnalyzer {
   static const List<String> _noteNames = [
-    'C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B',
+    'C',
+    'C#',
+    'D',
+    'D#',
+    'E',
+    'F',
+    'F#',
+    'G',
+    'G#',
+    'A',
+    'A#',
+    'B',
   ];
 
   /// Ventana de analisis NSDF de 2048 muestras (~46.4 ms a 44.1 kHz, permite resolver hasta ~50 Hz).
@@ -118,8 +129,9 @@ class OfflinePracticeTakeAnalyzer {
       final double absS = s.abs();
       if (absS > peak) peak = absS;
     }
-    final double globalRms =
-        samples.isNotEmpty ? math.sqrt(sumSquares / samples.length) : 0.0;
+    final double globalRms = samples.isNotEmpty
+        ? math.sqrt(sumSquares / samples.length)
+        : 0.0;
 
     // 2. Forma de onda submuestreada
     final List<double> peaks = _computeWaveformPeaks(samples, waveformBuckets);
@@ -130,12 +142,22 @@ class OfflinePracticeTakeAnalyzer {
 
     if (samples.isNotEmpty) {
       final int effectiveWindow = math.min(windowSize, samples.length);
-      final int hopSamples =
-          math.max(1, ((sampleRate * timeStepMs) / 1000.0).round());
+      final int hopSamples = math.max(
+        1,
+        ((sampleRate * timeStepMs) / 1000.0).round(),
+      );
 
-      for (int start = 0; start + effectiveWindow <= samples.length; start += hopSamples) {
+      for (
+        int start = 0;
+        start + effectiveWindow <= samples.length;
+        start += hopSamples
+      ) {
         final int timeMs = ((start / sampleRate) * 1000.0).round();
-        final double winRms = _computeWindowRms(samples, start, effectiveWindow);
+        final double winRms = _computeWindowRms(
+          samples,
+          start,
+          effectiveWindow,
+        );
 
         if (winRms < silenceThresholdRms) {
           pitchTrack.add(
@@ -165,7 +187,9 @@ class OfflinePracticeTakeAnalyzer {
           sampleRate,
         );
 
-        if (detectedHz != null && detectedHz >= minFrequencyHz && detectedHz <= maxFrequencyHz) {
+        if (detectedHz != null &&
+            detectedHz >= minFrequencyHz &&
+            detectedHz <= maxFrequencyHz) {
           final double midiFloat =
               69.0 + 12.0 * (math.log(detectedHz / a4ReferenceHz) / math.ln2);
           final int nearestMidi = midiFloat.round();
@@ -248,7 +272,10 @@ class OfflinePracticeTakeAnalyzer {
     int sampleRate,
   ) {
     final int minLag = math.max(2, (sampleRate / maxFrequencyHz).floor());
-    final int maxLag = math.min(length ~/ 2, (sampleRate / minFrequencyHz).ceil());
+    final int maxLag = math.min(
+      length ~/ 2,
+      (sampleRate / minFrequencyHz).ceil(),
+    );
     if (maxLag <= minLag) return null;
 
     final nsdf = Float64List(maxLag + 1);

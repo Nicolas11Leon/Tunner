@@ -36,7 +36,10 @@ class TunnerToolPreset {
   });
 
   /// Crea un preset a partir de una entidad de módulo activa.
-  factory TunnerToolPreset.fromModule(RackModuleEntity module, {Map<String, dynamic> parameters = const {}}) {
+  factory TunnerToolPreset.fromModule(
+    RackModuleEntity module, {
+    Map<String, dynamic> parameters = const {},
+  }) {
     return TunnerToolPreset(
       schemaVersion: 1,
       moduleTypeCode: module.moduleType.code,
@@ -54,10 +57,16 @@ class TunnerToolPreset {
       (t) => t.code == moduleTypeCode,
       orElse: () => RackModuleType.strobeTuner,
     );
-    final standard = RackModuleEntity.standard(type, orderIndex, customId: customId);
+    final standard = RackModuleEntity.standard(
+      type,
+      orderIndex,
+      customId: customId,
+    );
     return standard.copyWith(
       title: customTitle,
-      viewMode: defaultViewMode == 'compact' ? ModuleViewMode.compact : ModuleViewMode.expanded,
+      viewMode: defaultViewMode == 'compact'
+          ? ModuleViewMode.compact
+          : ModuleViewMode.expanded,
       isPoweredOn: isPoweredOn,
     );
   }
@@ -79,7 +88,8 @@ class TunnerToolPreset {
       customTitle: json['customTitle'] as String,
       defaultViewMode: json['defaultViewMode'] as String? ?? 'expanded',
       isPoweredOn: json['isPoweredOn'] as bool? ?? true,
-      toolParameters: (json['toolParameters'] as Map<String, dynamic>?) ?? const {},
+      toolParameters:
+          (json['toolParameters'] as Map<String, dynamic>?) ?? const {},
       savedAtMicros: json['savedAtMicros'] as int? ?? 0,
     );
   }

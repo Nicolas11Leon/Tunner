@@ -99,7 +99,12 @@ void main() {
               HierarchicalNote(noteName: 'A4', startTick: 0, durationTicks: 4),
               HierarchicalNote(noteName: 'C5', startTick: 4, durationTicks: 4),
               HierarchicalNote(noteName: 'E5', startTick: 8, durationTicks: 4),
-              HierarchicalNote(noteName: '--', startTick: 12, durationTicks: 4, isRest: true), // Silencio
+              HierarchicalNote(
+                noteName: '--',
+                startTick: 12,
+                durationTicks: 4,
+                isRest: true,
+              ), // Silencio
             ],
           ),
           MeasureEntity(
@@ -116,36 +121,48 @@ void main() {
       mixer = MixerConsoleEntity.defaultSetup();
     });
 
-    test('calculateScoreDurationSeconds computes accurate duration based on ticks and bpm', () {
-      // 2 compases 4/4 = 32 ticks totales. A 120 BPM: 1 beat = 0.5s = 4 ticks.
-      // 32 ticks / 4 ticks/beat = 8 beats -> 8 beats * 0.5s = 4.0 segundos.
-      final duration = synthesizer.calculateScoreDurationSeconds(score: score, bpm: 120);
-      expect(duration, closeTo(4.0, 0.001));
-    });
+    test(
+      'calculateScoreDurationSeconds computes accurate duration based on ticks and bpm',
+      () {
+        // 2 compases 4/4 = 32 ticks totales. A 120 BPM: 1 beat = 0.5s = 4 ticks.
+        // 32 ticks / 4 ticks/beat = 8 beats -> 8 beats * 0.5s = 4.0 segundos.
+        final duration = synthesizer.calculateScoreDurationSeconds(
+          score: score,
+          bpm: 120,
+        );
+        expect(duration, closeTo(4.0, 0.001));
+      },
+    );
 
-    test('midiPitchToFrequency calculates Concert Pitch A4 and C4 correctly', () {
-      final fA4 = StemAudioSynthesizer.midiPitchToFrequency(69); // A4
-      expect(fA4, closeTo(440.0, 0.01));
+    test(
+      'midiPitchToFrequency calculates Concert Pitch A4 and C4 correctly',
+      () {
+        final fA4 = StemAudioSynthesizer.midiPitchToFrequency(69); // A4
+        expect(fA4, closeTo(440.0, 0.01));
 
-      final fC4 = StemAudioSynthesizer.midiPitchToFrequency(60); // C4
-      expect(fC4, closeTo(261.63, 0.1));
-    });
+        final fC4 = StemAudioSynthesizer.midiPitchToFrequency(60); // C4
+        expect(fC4, closeTo(261.63, 0.1));
+      },
+    );
 
-    test('synthesizeMelodySamples generates non-zero signal for active notes', () {
-      const sampleRate = 44100;
-      final totalSamples = (4.0 * sampleRate).round();
+    test(
+      'synthesizeMelodySamples generates non-zero signal for active notes',
+      () {
+        const sampleRate = 44100;
+        final totalSamples = (4.0 * sampleRate).round();
 
-      final melodyBuffer = synthesizer.synthesizeMelodySamples(
-        score: score,
-        bpm: 120,
-        sampleRate: sampleRate,
-        totalSamples: totalSamples,
-      );
+        final melodyBuffer = synthesizer.synthesizeMelodySamples(
+          score: score,
+          bpm: 120,
+          sampleRate: sampleRate,
+          totalSamples: totalSamples,
+        );
 
-      expect(melodyBuffer.length, totalSamples);
-      final hasSignal = melodyBuffer.any((s) => s.abs() > 100.0);
-      expect(hasSignal, isTrue);
-    });
+        expect(melodyBuffer.length, totalSamples);
+        final hasSignal = melodyBuffer.any((s) => s.abs() > 100.0);
+        expect(hasSignal, isTrue);
+      },
+    );
 
     test('synthesizeMetronomeSamples creates percussive woodblock peaks', () {
       const sampleRate = 44100;
@@ -159,60 +176,81 @@ void main() {
       );
 
       expect(metroBuffer.length, totalSamples);
-      final maxSample = metroBuffer.fold(0.0, (acc, s) => s.abs() > acc ? s.abs() : acc);
+      final maxSample = metroBuffer.fold(
+        0.0,
+        (acc, s) => s.abs() > acc ? s.abs() : acc,
+      );
       expect(maxSample, greaterThan(1000.0));
     });
 
-    test('floatBufferToWav generates valid RIFF WAVE header and PCM samples', () {
-      const sampleRate = 44100;
-      final buffer = Float64List(4410); // 100 ms
+    test(
+      'floatBufferToWav generates valid RIFF WAVE header and PCM samples',
+      () {
+        const sampleRate = 44100;
+        final buffer = Float64List(4410); // 100 ms
 
-      // Onda senoidal de prueba
-      for (int i = 0; i < buffer.length; i++) {
-        buffer[i] = 16000.0;
-      }
+        // Onda senoidal de prueba
+        for (int i = 0; i < buffer.length; i++) {
+          buffer[i] = 16000.0;
+        }
 
-      final wavBytes = synthesizer.floatBufferToWav(buffer: buffer, sampleRate: sampleRate);
+        final wavBytes = synthesizer.floatBufferToWav(
+          buffer: buffer,
+          sampleRate: sampleRate,
+        );
 
-      expect(wavBytes.length, 44 + buffer.length * 2);
+        expect(wavBytes.length, 44 + buffer.length * 2);
 
-      // Comprobar "RIFF"
-      expect(String.fromCharCodes(wavBytes.sublist(0, 4)), 'RIFF');
-      // Comprobar "WAVE"
-      expect(String.fromCharCodes(wavBytes.sublist(8, 12)), 'WAVE');
-      // Comprobar "fmt "
-      expect(String.fromCharCodes(wavBytes.sublist(12, 16)), 'fmt ');
-      // Comprobar "data"
-      expect(String.fromCharCodes(wavBytes.sublist(36, 40)), 'data');
-    });
+        // Comprobar "RIFF"
+        expect(String.fromCharCodes(wavBytes.sublist(0, 4)), 'RIFF');
+        // Comprobar "WAVE"
+        expect(String.fromCharCodes(wavBytes.sublist(8, 12)), 'WAVE');
+        // Comprobar "fmt "
+        expect(String.fromCharCodes(wavBytes.sublist(12, 16)), 'fmt ');
+        // Comprobar "data"
+        expect(String.fromCharCodes(wavBytes.sublist(36, 40)), 'data');
+      },
+    );
 
-    test('exportStemsAndMidi produces master mixdown, stem files and MIDI file', () {
-      final bundle = synthesizer.exportStemsAndMidi(
-        score: score,
-        mixerConsole: mixer,
-        bpm: 120,
-        trackTitle: 'Oda a la Alegria',
-        config: const StemExportConfig(
-          includeMasterMixdown: true,
-          includeIndividualStems: true,
-          includeMidiFile: true,
-          includeRecordedTake: true,
-        ),
-        recordedPcmBytes: Uint8List(1000), // Simulación de toma grabada
-      );
+    test(
+      'exportStemsAndMidi produces master mixdown, stem files and MIDI file',
+      () {
+        final bundle = synthesizer.exportStemsAndMidi(
+          score: score,
+          mixerConsole: mixer,
+          bpm: 120,
+          trackTitle: 'Oda a la Alegria',
+          config: const StemExportConfig(
+            includeMasterMixdown: true,
+            includeIndividualStems: true,
+            includeMidiFile: true,
+            includeRecordedTake: true,
+          ),
+          recordedPcmBytes: Uint8List(1000), // Simulación de toma grabada
+        );
 
-      // Master + 3 stems de consola (voice, piano, guitar) + Metronome + RecordedTake + MIDI = 7
-      expect(bundle.files.length, 7);
-      // Revisar nombres
-      final fileNames = bundle.files.map((f) => f.fileName).toList();
-      expect(fileNames.any((name) => name.contains('master_mixdown.wav')), isTrue);
-      expect(fileNames.any((name) => name.startsWith('stem_01_')), isTrue);
-      expect(fileNames.any((name) => name.startsWith('stem_02_')), isTrue);
-      expect(fileNames.any((name) => name.startsWith('stem_03_')), isTrue);
-      expect(fileNames.any((name) => name.contains('metronome_click.wav')), isTrue);
-      expect(fileNames.any((name) => name.contains('user_recorded_take.wav')), isTrue);
-      expect(fileNames.any((name) => name.endsWith('.mid')), isTrue);
-    });
+        // Master + 3 stems de consola (voice, piano, guitar) + Metronome + RecordedTake + MIDI = 7
+        expect(bundle.files.length, 7);
+        // Revisar nombres
+        final fileNames = bundle.files.map((f) => f.fileName).toList();
+        expect(
+          fileNames.any((name) => name.contains('master_mixdown.wav')),
+          isTrue,
+        );
+        expect(fileNames.any((name) => name.startsWith('stem_01_')), isTrue);
+        expect(fileNames.any((name) => name.startsWith('stem_02_')), isTrue);
+        expect(fileNames.any((name) => name.startsWith('stem_03_')), isTrue);
+        expect(
+          fileNames.any((name) => name.contains('metronome_click.wav')),
+          isTrue,
+        );
+        expect(
+          fileNames.any((name) => name.contains('user_recorded_take.wav')),
+          isTrue,
+        );
+        expect(fileNames.any((name) => name.endsWith('.mid')), isTrue);
+      },
+    );
 
     test('exportStemsAndMidi respects selective config options', () {
       final bundle = synthesizer.exportStemsAndMidi(

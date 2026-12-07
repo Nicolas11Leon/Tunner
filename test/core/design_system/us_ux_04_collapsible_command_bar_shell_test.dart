@@ -25,10 +25,7 @@ void main() {
         currentBreadcrumb: 'tunner / Partituras / Ensayo',
         activeItemId: 'item_score',
         navigationSections: const [
-          StudioTreeSection(
-            title: 'Projects',
-            folders: [],
-          ),
+          StudioTreeSection(title: 'Projects', folders: []),
         ],
         activeView: Container(
           key: const Key('test_active_view'),
@@ -56,10 +53,7 @@ void main() {
         );
         expect(find.text('CLI'), findsOneWidget);
         expect(find.byIcon(Icons.terminal), findsOneWidget);
-        expect(
-          find.byTooltip('Ocultar Barra de Comandos CLI'),
-          findsOneWidget,
-        );
+        expect(find.byTooltip('Ocultar Barra de Comandos CLI'), findsOneWidget);
         expect(find.byType(StudioCommandPromptBar), findsOneWidget);
         expect(find.text('Tartini DSP 2.1'), findsOneWidget);
       },
@@ -72,34 +66,35 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.byType(StudioCommandPromptBar), findsOneWidget);
-        final initialHeight =
-            tester.getSize(find.byKey(const Key('test_active_view'))).height;
+        final initialHeight = tester
+            .getSize(find.byKey(const Key('test_active_view')))
+            .height;
 
         // Colapsar barra CLI
-        await tester.tap(find.byKey(const Key('btn_toggle_command_prompt_bar')));
+        await tester.tap(
+          find.byKey(const Key('btn_toggle_command_prompt_bar')),
+        );
         await tester.pumpAndSettle();
 
         expect(find.byType(StudioCommandPromptBar), findsNothing);
-        expect(
-          find.byTooltip('Mostrar Barra de Comandos CLI'),
-          findsOneWidget,
-        );
-        final expandedHeight =
-            tester.getSize(find.byKey(const Key('test_active_view'))).height;
+        expect(find.byTooltip('Mostrar Barra de Comandos CLI'), findsOneWidget);
+        final expandedHeight = tester
+            .getSize(find.byKey(const Key('test_active_view')))
+            .height;
         expect(expandedHeight, greaterThan(initialHeight));
         expect(expandedHeight - initialHeight, greaterThanOrEqualTo(44.0));
 
         // Volver a desplegar barra CLI
-        await tester.tap(find.byKey(const Key('btn_toggle_command_prompt_bar')));
+        await tester.tap(
+          find.byKey(const Key('btn_toggle_command_prompt_bar')),
+        );
         await tester.pumpAndSettle();
 
         expect(find.byType(StudioCommandPromptBar), findsOneWidget);
-        expect(
-          find.byTooltip('Ocultar Barra de Comandos CLI'),
-          findsOneWidget,
-        );
-        final restoredHeight =
-            tester.getSize(find.byKey(const Key('test_active_view'))).height;
+        expect(find.byTooltip('Ocultar Barra de Comandos CLI'), findsOneWidget);
+        final restoredHeight = tester
+            .getSize(find.byKey(const Key('test_active_view')))
+            .height;
         expect(restoredHeight, equals(initialHeight));
       },
     );
@@ -116,10 +111,7 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.byType(StudioCommandPromptBar), findsNothing);
-        expect(
-          find.byTooltip('Mostrar Barra de Comandos CLI'),
-          findsOneWidget,
-        );
+        expect(find.byTooltip('Mostrar Barra de Comandos CLI'), findsOneWidget);
 
         final shellState = tester.state<StudioDesktopAppShellState>(
           find.byType(StudioDesktopAppShell),
@@ -127,40 +119,38 @@ void main() {
         expect(shellState.isCommandPromptVisible, isFalse);
 
         // Desplegar tocando el chip CLI en la barra de estado
-        await tester.tap(find.byKey(const Key('btn_toggle_command_prompt_bar')));
+        await tester.tap(
+          find.byKey(const Key('btn_toggle_command_prompt_bar')),
+        );
         await tester.pumpAndSettle();
 
         expect(shellState.isCommandPromptVisible, isTrue);
         expect(find.byType(StudioCommandPromptBar), findsOneWidget);
-        expect(
-          find.byTooltip('Ocultar Barra de Comandos CLI'),
-          findsOneWidget,
-        );
+        expect(find.byTooltip('Ocultar Barra de Comandos CLI'), findsOneWidget);
       },
     );
 
-    testWidgets(
-      'View menu item toggles the command prompt bar visibility',
-      (tester) async {
-        await tester.pumpWidget(buildShell(promptSuggestions: testSuggestions));
-        await tester.pumpAndSettle();
+    testWidgets('View menu item toggles the command prompt bar visibility', (
+      tester,
+    ) async {
+      await tester.pumpWidget(buildShell(promptSuggestions: testSuggestions));
+      await tester.pumpAndSettle();
 
-        expect(find.byType(StudioCommandPromptBar), findsOneWidget);
+      expect(find.byType(StudioCommandPromptBar), findsOneWidget);
 
-        await tester.tap(find.text('View'));
-        await tester.pumpAndSettle();
-        await tester.tap(find.text('Ocultar Barra de Comandos CLI'));
-        await tester.pumpAndSettle();
+      await tester.tap(find.text('View'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Ocultar Barra de Comandos CLI'));
+      await tester.pumpAndSettle();
 
-        expect(find.byType(StudioCommandPromptBar), findsNothing);
+      expect(find.byType(StudioCommandPromptBar), findsNothing);
 
-        await tester.tap(find.text('View'));
-        await tester.pumpAndSettle();
-        await tester.tap(find.text('Mostrar Barra de Comandos CLI'));
-        await tester.pumpAndSettle();
+      await tester.tap(find.text('View'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Mostrar Barra de Comandos CLI'));
+      await tester.pumpAndSettle();
 
-        expect(find.byType(StudioCommandPromptBar), findsOneWidget);
-      },
-    );
+      expect(find.byType(StudioCommandPromptBar), findsOneWidget);
+    });
   });
 }

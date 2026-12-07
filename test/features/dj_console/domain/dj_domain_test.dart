@@ -8,52 +8,77 @@ import 'package:tunner/features/dj_console/domain/dj_performance_orchestrator.da
 
 void main() {
   group('DjCrossfaderEntity Mathematical Tests', () {
-    test('Equal-Power curve preserves acoustic RMS energy at center and extremes', () {
-      const xfaderCenter = DjCrossfaderEntity(position: 0.0, curve: CrossfaderCurve.equalPower);
-      final gainsCenter = xfaderCenter.calculateGains();
-      // At position 0, cos(pi/4) = sin(pi/4) = sqrt(2)/2 ≈ 0.7071
-      expect(gainsCenter.gainA, closeTo(math.sqrt(2) / 2, 0.001));
-      expect(gainsCenter.gainB, closeTo(math.sqrt(2) / 2, 0.001));
-      final rmsSum = math.pow(gainsCenter.gainA, 2) + math.pow(gainsCenter.gainB, 2);
-      expect(rmsSum, closeTo(1.0, 0.001));
+    test(
+      'Equal-Power curve preserves acoustic RMS energy at center and extremes',
+      () {
+        const xfaderCenter = DjCrossfaderEntity(
+          position: 0.0,
+          curve: CrossfaderCurve.equalPower,
+        );
+        final gainsCenter = xfaderCenter.calculateGains();
+        // At position 0, cos(pi/4) = sin(pi/4) = sqrt(2)/2 ≈ 0.7071
+        expect(gainsCenter.gainA, closeTo(math.sqrt(2) / 2, 0.001));
+        expect(gainsCenter.gainB, closeTo(math.sqrt(2) / 2, 0.001));
+        final rmsSum =
+            math.pow(gainsCenter.gainA, 2) + math.pow(gainsCenter.gainB, 2);
+        expect(rmsSum, closeTo(1.0, 0.001));
 
-      const xfaderLeft = DjCrossfaderEntity(position: -1.0, curve: CrossfaderCurve.equalPower);
-      final gainsLeft = xfaderLeft.calculateGains();
-      expect(gainsLeft.gainA, closeTo(1.0, 0.001));
-      expect(gainsLeft.gainB, closeTo(0.0, 0.001));
+        const xfaderLeft = DjCrossfaderEntity(
+          position: -1.0,
+          curve: CrossfaderCurve.equalPower,
+        );
+        final gainsLeft = xfaderLeft.calculateGains();
+        expect(gainsLeft.gainA, closeTo(1.0, 0.001));
+        expect(gainsLeft.gainB, closeTo(0.0, 0.001));
 
-      const xfaderRight = DjCrossfaderEntity(position: 1.0, curve: CrossfaderCurve.equalPower);
-      final gainsRight = xfaderRight.calculateGains();
-      expect(gainsRight.gainA, closeTo(0.0, 0.001));
-      expect(gainsRight.gainB, closeTo(1.0, 0.001));
-    });
+        const xfaderRight = DjCrossfaderEntity(
+          position: 1.0,
+          curve: CrossfaderCurve.equalPower,
+        );
+        final gainsRight = xfaderRight.calculateGains();
+        expect(gainsRight.gainA, closeTo(0.0, 0.001));
+        expect(gainsRight.gainB, closeTo(1.0, 0.001));
+      },
+    );
 
     test('Linear curve provides symmetrical linear crossfade', () {
-      const xfader = DjCrossfaderEntity(position: 0.0, curve: CrossfaderCurve.linear);
+      const xfader = DjCrossfaderEntity(
+        position: 0.0,
+        curve: CrossfaderCurve.linear,
+      );
       final gains = xfader.calculateGains();
       expect(gains.gainA, closeTo(0.5, 0.001));
       expect(gains.gainB, closeTo(0.5, 0.001));
     });
 
-    test('FastCut curve maintains full volume across central zone for scratching', () {
-      const xfader = DjCrossfaderEntity(position: 0.0, curve: CrossfaderCurve.fastCut);
-      final gains = xfader.calculateGains();
-      expect(gains.gainA, closeTo(1.0, 0.001));
-      expect(gains.gainB, closeTo(1.0, 0.001));
-    });
+    test(
+      'FastCut curve maintains full volume across central zone for scratching',
+      () {
+        const xfader = DjCrossfaderEntity(
+          position: 0.0,
+          curve: CrossfaderCurve.fastCut,
+        );
+        final gains = xfader.calculateGains();
+        expect(gains.gainA, closeTo(1.0, 0.001));
+        expect(gains.gainB, closeTo(1.0, 0.001));
+      },
+    );
   });
 
   group('DjDeckEntity Acoustic & State Tests', () {
-    test('Calculates effective BPM, pitch percentages and cents accurately', () {
-      const deck = DjDeckEntity(
-        deckId: 'A',
-        bpm: 120.0,
-        pitchMultiplier: 1.05, // +5%
-      );
-      expect(deck.effectiveBpm, closeTo(126.0, 0.001));
-      expect(deck.pitchPercentage, closeTo(5.0, 0.001));
-      expect(deck.centsOffset, closeTo(84.46, 0.1));
-    });
+    test(
+      'Calculates effective BPM, pitch percentages and cents accurately',
+      () {
+        const deck = DjDeckEntity(
+          deckId: 'A',
+          bpm: 120.0,
+          pitchMultiplier: 1.05, // +5%
+        );
+        expect(deck.effectiveBpm, closeTo(126.0, 0.001));
+        expect(deck.pitchPercentage, closeTo(5.0, 0.001));
+        expect(deck.centsOffset, closeTo(84.46, 0.1));
+      },
+    );
 
     test('Effective band gains respect kill switches', () {
       const deck = DjDeckEntity(
@@ -121,20 +146,35 @@ void main() {
       expect(orchestrator.deckA.isPlaying, isFalse);
     });
 
-    test('triggerCue pauses and seeks to cue if playing, or records cue if paused', () {
-      orchestrator.executeAction(DjAction.deckAPlayPause);
-      orchestrator.executeAction(DjAction.deckANudgeForward);
-      expect(orchestrator.deckA.currentPositionMs, 50);
+    test(
+      'triggerCue pauses and seeks to cue if playing, or records cue if paused',
+      () {
+        orchestrator.executeAction(DjAction.deckAPlayPause);
+        orchestrator.executeAction(DjAction.deckANudgeForward);
+        expect(orchestrator.deckA.currentPositionMs, 50);
 
-      // Auditioning Cue while playing pauses and jumps back
-      orchestrator.executeAction(DjAction.deckACue);
-      expect(orchestrator.deckA.isPlaying, isFalse);
-      expect(orchestrator.deckA.currentPositionMs, 0);
-    });
+        // Auditioning Cue while playing pauses and jumps back
+        orchestrator.executeAction(DjAction.deckACue);
+        expect(orchestrator.deckA.isPlaying, isFalse);
+        expect(orchestrator.deckA.currentPositionMs, 0);
+      },
+    );
 
     test('SyncBpm matches target deck effective BPM to opposite deck', () {
-      orchestrator.loadTrack('A', title: 'Track A', artist: 'Art A', bpm: 120.0, durationMs: 180000);
-      orchestrator.loadTrack('B', title: 'Track B', artist: 'Art B', bpm: 126.0, durationMs: 180000);
+      orchestrator.loadTrack(
+        'A',
+        title: 'Track A',
+        artist: 'Art A',
+        bpm: 120.0,
+        durationMs: 180000,
+      );
+      orchestrator.loadTrack(
+        'B',
+        title: 'Track B',
+        artist: 'Art B',
+        bpm: 126.0,
+        durationMs: 180000,
+      );
 
       orchestrator.executeAction(DjAction.deckASync);
       expect(orchestrator.deckA.effectiveBpm, closeTo(126.0, 0.001));
@@ -149,24 +189,27 @@ void main() {
       expect(orchestrator.deckA.pitchMultiplier, closeTo(1.0, 0.0001));
     });
 
-    test('Hot Cue registers current position on first hit and jumps on subsequent hits', () {
-      orchestrator.executeAction(DjAction.deckANudgeForward);
-      orchestrator.executeAction(DjAction.deckANudgeForward);
-      expect(orchestrator.deckA.currentPositionMs, 100);
+    test(
+      'Hot Cue registers current position on first hit and jumps on subsequent hits',
+      () {
+        orchestrator.executeAction(DjAction.deckANudgeForward);
+        orchestrator.executeAction(DjAction.deckANudgeForward);
+        expect(orchestrator.deckA.currentPositionMs, 100);
 
-      // Hit Hot Cue 1 to register
-      orchestrator.executeAction(DjAction.deckAHotCue1);
-      expect(orchestrator.deckA.hotCues[1], 100);
+        // Hit Hot Cue 1 to register
+        orchestrator.executeAction(DjAction.deckAHotCue1);
+        expect(orchestrator.deckA.hotCues[1], 100);
 
-      // Move forward further
-      orchestrator.executeAction(DjAction.deckANudgeForward);
-      expect(orchestrator.deckA.currentPositionMs, 150);
+        // Move forward further
+        orchestrator.executeAction(DjAction.deckANudgeForward);
+        expect(orchestrator.deckA.currentPositionMs, 150);
 
-      // Trigger Hot Cue 1 again to jump back
-      orchestrator.executeAction(DjAction.deckAHotCue1);
-      expect(orchestrator.deckA.currentPositionMs, 100);
-      expect(orchestrator.deckA.isPlaying, isTrue);
-    });
+        // Trigger Hot Cue 1 again to jump back
+        orchestrator.executeAction(DjAction.deckAHotCue1);
+        expect(orchestrator.deckA.currentPositionMs, 100);
+        expect(orchestrator.deckA.isPlaying, isTrue);
+      },
+    );
 
     test('Crossfader shifts and hard cuts alter position accurately', () {
       orchestrator.executeAction(DjAction.crossfaderShiftRight);

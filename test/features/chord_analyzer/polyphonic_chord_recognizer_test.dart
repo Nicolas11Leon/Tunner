@@ -62,7 +62,10 @@ void main() {
     test('Chord qualities define accurate semitone intervals and formulas', () {
       expect(ChordQuality.major.intervalsInSemitones, equals([0, 4, 7]));
       expect(ChordQuality.minor.intervalsInSemitones, equals([0, 3, 7]));
-      expect(ChordQuality.dominant7.intervalsInSemitones, equals([0, 4, 7, 10]));
+      expect(
+        ChordQuality.dominant7.intervalsInSemitones,
+        equals([0, 4, 7, 10]),
+      );
       expect(ChordQuality.major7.intervalsInSemitones, equals([0, 4, 7, 11]));
       expect(ChordQuality.minor7.intervalsInSemitones, equals([0, 3, 7, 10]));
       expect(ChordQuality.diminished.intervalsInSemitones, equals([0, 3, 6]));
@@ -85,23 +88,26 @@ void main() {
       }
     });
 
-    test('Identifies pitch classes for synthetic C Major triad (C4, E4, G4)', () {
-      // C4 = 261.63 Hz, E4 = 329.63 Hz, G4 = 392.00 Hz
-      final samples = generatePolyphonicTone(
-        frequencies: [261.63, 329.63, 392.00],
-      );
+    test(
+      'Identifies pitch classes for synthetic C Major triad (C4, E4, G4)',
+      () {
+        // C4 = 261.63 Hz, E4 = 329.63 Hz, G4 = 392.00 Hz
+        final samples = generatePolyphonicTone(
+          frequencies: [261.63, 329.63, 392.00],
+        );
 
-      final chroma = calculator.calculateFromSamples(samples: samples);
+        final chroma = calculator.calculateFromSamples(samples: samples);
 
-      // C = 0, E = 4, G = 7
-      expect(chroma[0], greaterThan(0.2));
-      expect(chroma[4], greaterThan(0.2));
-      expect(chroma[7], greaterThan(0.2));
+        // C = 0, E = 4, G = 7
+        expect(chroma[0], greaterThan(0.2));
+        expect(chroma[4], greaterThan(0.2));
+        expect(chroma[7], greaterThan(0.2));
 
-      // D (2), F (5), B (11) should be lower
-      expect(chroma[0], greaterThan(chroma[2]));
-      expect(chroma[4], greaterThan(chroma[5]));
-    });
+        // D (2), F (5), B (11) should be lower
+        expect(chroma[0], greaterThan(chroma[2]));
+        expect(chroma[4], greaterThan(chroma[5]));
+      },
+    );
 
     test('calculateFromFrequencies projects harmonic peaks directly', () {
       // Map with A4 (440 Hz) and E5 (659.25 Hz)
@@ -177,7 +183,10 @@ void main() {
 
     test('reset clears internal detection history', () {
       recognizer.reset();
-      expect(recognizer.identifyFromChroma(List.filled(12, 0.0)), equals(ChordEntity.none));
+      expect(
+        recognizer.identifyFromChroma(List.filled(12, 0.0)),
+        equals(ChordEntity.none),
+      );
     });
   });
 }

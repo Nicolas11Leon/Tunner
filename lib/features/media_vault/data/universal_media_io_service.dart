@@ -127,7 +127,7 @@ class UniversalMediaIoService implements IMediaIoService {
           sampleRate: decoded.sampleRate,
           tags: <String>[ext, ext == 'wav' ? 'lossless' : 'audio'],
           createdAt: now,
-          pcmSamples: decoded.samples,
+          pcmSamples: Float32List.fromList(decoded.samples),
           rawBytes: wavBytes,
           waveformPeaks: peaks,
         );
@@ -148,7 +148,6 @@ class UniversalMediaIoService implements IMediaIoService {
           message: importMap['message'] as String? ?? 'Error importando audio.',
         );
       }
-
       final asset = MediaAssetEntity.fromMetadataJson(
         importMap['assetJson'] as Map<String, dynamic>,
       );
@@ -520,7 +519,7 @@ class UniversalMediaIoService implements IMediaIoService {
                 final wav = _wavCodec.tryDecode(entity.rawBytes!);
                 if (wav != null) {
                   entity = entity.copyWith(
-                    pcmSamples: wav.samples,
+                    pcmSamples: Float32List.fromList(wav.samples),
                     waveformPeaks: entity.waveformPeaks.isEmpty
                         ? _wavCodec.extractPeaks(wav.samples)
                         : entity.waveformPeaks,

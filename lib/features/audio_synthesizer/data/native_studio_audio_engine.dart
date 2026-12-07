@@ -293,6 +293,9 @@ class NativeStudioAudioChannel implements IStudioAudioChannel {
           }
         }
       }
+      if (_decodedFrames > 0) {
+        _lastRawBytes = null;
+      }
     }
 
     if (_decodedFrames <= 0 &&

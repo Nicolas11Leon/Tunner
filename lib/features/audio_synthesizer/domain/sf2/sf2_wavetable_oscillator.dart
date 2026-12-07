@@ -47,7 +47,13 @@ class Sf2WavetableOscillator {
   /// $c_2 = y_0 - 2.5 \cdot y_1 + 2.0 \cdot y_2 - 0.5 \cdot y_3$
   /// $c_3 = 0.5 \cdot (y_3 - y_0) + 1.5 \cdot (y_1 - y_2)$
   /// $y(t) = ((c_3 \cdot t + c_2) \cdot t + c_1) \cdot t + c_0$
-  static double interpolateHermite4(double y0, double y1, double y2, double y3, double t) {
+  static double interpolateHermite4(
+    double y0,
+    double y1,
+    double y2,
+    double y3,
+    double t,
+  ) {
     final c0 = y1;
     final c1 = 0.5 * (y2 - y0);
     final c2 = y0 - 2.5 * y1 + 2.0 * y2 - 0.5 * y3;
@@ -56,7 +62,11 @@ class Sf2WavetableOscillator {
   }
 
   /// Evalúa el multiplicador de amplitud de la envolvente VolEG en el tiempo $t$ (segundos).
-  static double evaluateVolEg(double t, double noteDurationSeconds, Sf2EnvelopeParams env) {
+  static double evaluateVolEg(
+    double t,
+    double noteDurationSeconds,
+    Sf2EnvelopeParams env,
+  ) {
     if (t < 0.0) return 0.0;
 
     // Fase 1: Delay
@@ -80,7 +90,10 @@ class Sf2WavetableOscillator {
     if (t >= noteDurationSeconds) {
       final releaseTime = t - noteDurationSeconds;
       if (releaseTime >= env.releaseSeconds) return 0.0;
-      final releaseRatio = (1.0 - (releaseTime / env.releaseSeconds)).clamp(0.0, 1.0);
+      final releaseRatio = (1.0 - (releaseTime / env.releaseSeconds)).clamp(
+        0.0,
+        1.0,
+      );
       return env.sustainLevel * releaseRatio;
     }
 
@@ -113,12 +126,17 @@ class Sf2WavetableOscillator {
     final out = Float64List(totalSamples);
 
     final safeA4 = (a4Ref > 20.0 && a4Ref.isFinite) ? a4Ref : 440.0;
-    final a4SemitoneOffset =
-        safeA4 == 440.0 ? 0.0 : 12.0 * (math.log(safeA4 / 440.0) / math.ln2);
+    final a4SemitoneOffset = safeA4 == 440.0
+        ? 0.0
+        : 12.0 * (math.log(safeA4 / 440.0) / math.ln2);
     final rootPitch = header.originalPitch > 0 ? header.originalPitch : 60;
     final semitoneDiff =
-        (targetMidiPitch - rootPitch) + (header.pitchCorrection / 100.0) + a4SemitoneOffset;
-    final pitchRatio = math.pow(2.0, semitoneDiff / 12.0) * (header.sampleRate / outputSampleRate);
+        (targetMidiPitch - rootPitch) +
+        (header.pitchCorrection / 100.0) +
+        a4SemitoneOffset;
+    final pitchRatio =
+        math.pow(2.0, semitoneDiff / 12.0) *
+        (header.sampleRate / outputSampleRate);
 
     final startIdx = header.start;
     final endIdx = header.end;
@@ -138,10 +156,42 @@ class Sf2WavetableOscillator {
       final double frac = samplePos - intPos;
 
       // Obtener 4 muestras para interpolación Hermite
-      final y0 = _getSample(sampleData, intPos - 1, startIdx, endIdx, hasLoop, loopStart, loopEnd);
-      final y1 = _getSample(sampleData, intPos, startIdx, endIdx, hasLoop, loopStart, loopEnd);
-      final y2 = _getSample(sampleData, intPos + 1, startIdx, endIdx, hasLoop, loopStart, loopEnd);
-      final y3 = _getSample(sampleData, intPos + 2, startIdx, endIdx, hasLoop, loopStart, loopEnd);
+      final y0 = _getSample(
+        sampleData,
+        intPos - 1,
+        startIdx,
+        endIdx,
+        hasLoop,
+        loopStart,
+        loopEnd,
+      );
+      final y1 = _getSample(
+        sampleData,
+        intPos,
+        startIdx,
+        endIdx,
+        hasLoop,
+        loopStart,
+        loopEnd,
+      );
+      final y2 = _getSample(
+        sampleData,
+        intPos + 1,
+        startIdx,
+        endIdx,
+        hasLoop,
+        loopStart,
+        loopEnd,
+      );
+      final y3 = _getSample(
+        sampleData,
+        intPos + 2,
+        startIdx,
+        endIdx,
+        hasLoop,
+        loopStart,
+        loopEnd,
+      );
 
       final val = interpolateHermite4(y0, y1, y2, y3, frac);
       out[i] = val * env * velGain;

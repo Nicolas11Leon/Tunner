@@ -53,41 +53,44 @@ void main() {
       );
     });
 
-    test('Curva de Ebbinghaus R(t) = exp(-t / S) calcula el decaimiento exacto', () {
-      final reviewDate = DateTime(2026, 11, 1, 12, 0);
-      final item = EarTrainingItemEntity(
-        id: 'test_p4',
-        name: 'Cuarta Justa',
-        category: EarTrainingCategory.interval,
-        semitones: 5.0,
-        centsDeviation: 500.0,
-        stabilityDays: 2.0, // S = 2 dias
-        lastReviewDate: reviewDate,
-        nextReviewDate: reviewDate.add(const Duration(days: 2)),
-      );
+    test(
+      'Curva de Ebbinghaus R(t) = exp(-t / S) calcula el decaimiento exacto',
+      () {
+        final reviewDate = DateTime(2026, 11, 1, 12, 0);
+        final item = EarTrainingItemEntity(
+          id: 'test_p4',
+          name: 'Cuarta Justa',
+          category: EarTrainingCategory.interval,
+          semitones: 5.0,
+          centsDeviation: 500.0,
+          stabilityDays: 2.0, // S = 2 dias
+          lastReviewDate: reviewDate,
+          nextReviewDate: reviewDate.add(const Duration(days: 2)),
+        );
 
-      // En el momento exacto del repaso (t = 0), retencion = 1.0 (100%)
-      expect(item.retentionAt(reviewDate), closeTo(1.0, 1e-6));
+        // En el momento exacto del repaso (t = 0), retencion = 1.0 (100%)
+        expect(item.retentionAt(reviewDate), closeTo(1.0, 1e-6));
 
-      // Pasados 2 dias (t = S), R(2) = e^(-2 / 2) = e^(-1) ~= 0.367879
-      final twoDaysLater = reviewDate.add(const Duration(days: 2));
-      expect(item.retentionAt(twoDaysLater), closeTo(0.367879, 1e-4));
+        // Pasados 2 dias (t = S), R(2) = e^(-2 / 2) = e^(-1) ~= 0.367879
+        final twoDaysLater = reviewDate.add(const Duration(days: 2));
+        expect(item.retentionAt(twoDaysLater), closeTo(0.367879, 1e-4));
 
-      // Pasado 1 dia (t = S / 2), R(1) = e^(-0.5) ~= 0.60653
-      final oneDayLater = reviewDate.add(const Duration(days: 1));
-      expect(item.retentionAt(oneDayLater), closeTo(0.60653, 1e-4));
+        // Pasado 1 dia (t = S / 2), R(1) = e^(-0.5) ~= 0.60653
+        final oneDayLater = reviewDate.add(const Duration(days: 1));
+        expect(item.retentionAt(oneDayLater), closeTo(0.60653, 1e-4));
 
-      // Si nunca fue revisado, retencion es forzada a 0.10
-      final virginItem = EarTrainingItemEntity(
-        id: 'test_p4_virgin',
-        name: 'Cuarta Justa',
-        category: EarTrainingCategory.interval,
-        semitones: 5.0,
-        centsDeviation: 500.0,
-        nextReviewDate: reviewDate,
-      );
-      expect(virginItem.retentionAt(reviewDate), equals(0.10));
-    });
+        // Si nunca fue revisado, retencion es forzada a 0.10
+        final virginItem = EarTrainingItemEntity(
+          id: 'test_p4_virgin',
+          name: 'Cuarta Justa',
+          category: EarTrainingCategory.interval,
+          semitones: 5.0,
+          centsDeviation: 500.0,
+          nextReviewDate: reviewDate,
+        );
+        expect(virginItem.retentionAt(reviewDate), equals(0.10));
+      },
+    );
 
     test('isDue determina correctamente cuando un item requiere repaso', () {
       final reviewDate = DateTime(2026, 11, 1, 12, 0);
@@ -128,98 +131,143 @@ void main() {
       engine = EbbinghausSpacedRepetitionEngine();
     });
 
-    test('Catalogo canonico contiene intervalos, microtonos y acordes fundamentales', () {
-      final items = engine.allItems;
-      expect(items, isNotEmpty);
-      expect(items.any((i) => i.id == 'interval_m2'), isTrue);
-      expect(items.any((i) => i.id == 'interval_P5'), isTrue);
-      expect(items.any((i) => i.id == 'microtone_quarter_tone'), isTrue);
-      expect(items.any((i) => i.id == 'chord_triad_major'), isTrue);
-    });
+    test(
+      'Catalogo canonico contiene intervalos, microtonos y acordes fundamentales',
+      () {
+        final items = engine.allItems;
+        expect(items, isNotEmpty);
+        expect(items.any((i) => i.id == 'interval_m2'), isTrue);
+        expect(items.any((i) => i.id == 'interval_P5'), isTrue);
+        expect(items.any((i) => i.id == 'microtone_quarter_tone'), isTrue);
+        expect(items.any((i) => i.id == 'chord_triad_major'), isTrue);
+      },
+    );
 
-    test('calculateQualityGrade clasifica con rigor acustico en microcents y tiempo', () {
-      // 1. Perfecto: correcto, <= 5 cents, <= 2.0s -> 5
-      expect(
-        engine.calculateQualityGrade(isCorrect: true, centsError: 2.0, responseTimeSeconds: 1.2),
-        equals(5),
-      );
+    test(
+      'calculateQualityGrade clasifica con rigor acustico en microcents y tiempo',
+      () {
+        // 1. Perfecto: correcto, <= 5 cents, <= 2.0s -> 5
+        expect(
+          engine.calculateQualityGrade(
+            isCorrect: true,
+            centsError: 2.0,
+            responseTimeSeconds: 1.2,
+          ),
+          equals(5),
+        );
 
-      // 2. Notable: correcto, <= 15 cents, <= 4.0s -> 4
-      expect(
-        engine.calculateQualityGrade(isCorrect: true, centsError: 12.0, responseTimeSeconds: 3.5),
-        equals(4),
-      );
+        // 2. Notable: correcto, <= 15 cents, <= 4.0s -> 4
+        expect(
+          engine.calculateQualityGrade(
+            isCorrect: true,
+            centsError: 12.0,
+            responseTimeSeconds: 3.5,
+          ),
+          equals(4),
+        );
 
-      // 3. Aceptable con vacilacion: correcto, > 15 cents o > 4.0s -> 3
-      expect(
-        engine.calculateQualityGrade(isCorrect: true, centsError: 25.0, responseTimeSeconds: 5.0),
-        equals(3),
-      );
+        // 3. Aceptable con vacilacion: correcto, > 15 cents o > 4.0s -> 3
+        expect(
+          engine.calculateQualityGrade(
+            isCorrect: true,
+            centsError: 25.0,
+            responseTimeSeconds: 5.0,
+          ),
+          equals(3),
+        );
 
-      // 4. Incorrecto pero cercano (semitono / 100 cents) -> 2
-      expect(
-        engine.calculateQualityGrade(isCorrect: false, centsError: 90.0, responseTimeSeconds: 3.0),
-        equals(2),
-      );
+        // 4. Incorrecto pero cercano (semitono / 100 cents) -> 2
+        expect(
+          engine.calculateQualityGrade(
+            isCorrect: false,
+            centsError: 90.0,
+            responseTimeSeconds: 3.0,
+          ),
+          equals(2),
+        );
 
-      // 5. Incorrecto moderado (200 cents) -> 1
-      expect(
-        engine.calculateQualityGrade(isCorrect: false, centsError: 180.0, responseTimeSeconds: 4.0),
-        equals(1),
-      );
+        // 5. Incorrecto moderado (200 cents) -> 1
+        expect(
+          engine.calculateQualityGrade(
+            isCorrect: false,
+            centsError: 180.0,
+            responseTimeSeconds: 4.0,
+          ),
+          equals(1),
+        );
 
-      // 6. Confunsion total (> 200 cents) -> 0
-      expect(
-        engine.calculateQualityGrade(isCorrect: false, centsError: 450.0, responseTimeSeconds: 6.0),
-        equals(0),
-      );
-    });
+        // 6. Confunsion total (> 200 cents) -> 0
+        expect(
+          engine.calculateQualityGrade(
+            isCorrect: false,
+            centsError: 450.0,
+            responseTimeSeconds: 6.0,
+          ),
+          equals(0),
+        );
+      },
+    );
 
-    test('Secuencia de aciertos consecutivos incrementa estabilidad exponencialmente', () {
-      final baseDate = DateTime(2026, 11, 10, 10, 0);
+    test(
+      'Secuencia de aciertos consecutivos incrementa estabilidad exponencialmente',
+      () {
+        final baseDate = DateTime(2026, 11, 10, 10, 0);
 
-      // Repaso 1: Perfecto (q = 5)
-      final r1 = engine.submitAnswer(
-        'interval_P5',
-        isCorrect: true,
-        centsError: 1.5,
-        responseTimeSeconds: 1.0,
-        timestamp: baseDate,
-      );
-      expect(r1.qualityGrade, equals(5));
-      expect(r1.updatedItem.repetitions, equals(1));
-      expect(r1.updatedItem.stabilityDays, equals(1.0));
-      expect(r1.updatedItem.easeFactor, greaterThan(2.50));
+        // Repaso 1: Perfecto (q = 5)
+        final r1 = engine.submitAnswer(
+          'interval_P5',
+          isCorrect: true,
+          centsError: 1.5,
+          responseTimeSeconds: 1.0,
+          timestamp: baseDate,
+        );
+        expect(r1.qualityGrade, equals(5));
+        expect(r1.updatedItem.repetitions, equals(1));
+        expect(r1.updatedItem.stabilityDays, equals(1.0));
+        expect(r1.updatedItem.easeFactor, greaterThan(2.50));
 
-      // Repaso 2: Perfecto
-      final r2 = engine.submitAnswer(
-        'interval_P5',
-        isCorrect: true,
-        centsError: 2.0,
-        responseTimeSeconds: 1.2,
-        timestamp: baseDate.add(const Duration(days: 1)),
-      );
-      expect(r2.updatedItem.repetitions, equals(2));
-      expect(r2.updatedItem.stabilityDays, equals(3.0));
+        // Repaso 2: Perfecto
+        final r2 = engine.submitAnswer(
+          'interval_P5',
+          isCorrect: true,
+          centsError: 2.0,
+          responseTimeSeconds: 1.2,
+          timestamp: baseDate.add(const Duration(days: 1)),
+        );
+        expect(r2.updatedItem.repetitions, equals(2));
+        expect(r2.updatedItem.stabilityDays, equals(3.0));
 
-      // Repaso 3: Perfecto -> estabilidad = 3.0 * EF
-      final r3 = engine.submitAnswer(
-        'interval_P5',
-        isCorrect: true,
-        centsError: 1.0,
-        responseTimeSeconds: 0.9,
-        timestamp: baseDate.add(const Duration(days: 4)),
-      );
-      expect(r3.updatedItem.repetitions, equals(3));
-      expect(r3.updatedItem.stabilityDays, greaterThan(7.0));
-    });
+        // Repaso 3: Perfecto -> estabilidad = 3.0 * EF
+        final r3 = engine.submitAnswer(
+          'interval_P5',
+          isCorrect: true,
+          centsError: 1.0,
+          responseTimeSeconds: 0.9,
+          timestamp: baseDate.add(const Duration(days: 4)),
+        );
+        expect(r3.updatedItem.repetitions, equals(3));
+        expect(r3.updatedItem.stabilityDays, greaterThan(7.0));
+      },
+    );
 
     test('Fallo penaliza estabilidad y resetea repeticiones consecutivas', () {
       final baseDate = DateTime(2026, 11, 10, 10, 0);
 
       // Primero consolidamos 2 aciertos
-      engine.submitAnswer('interval_m2', isCorrect: true, centsError: 2.0, responseTimeSeconds: 1.0, timestamp: baseDate);
-      engine.submitAnswer('interval_m2', isCorrect: true, centsError: 2.0, responseTimeSeconds: 1.0, timestamp: baseDate.add(const Duration(days: 1)));
+      engine.submitAnswer(
+        'interval_m2',
+        isCorrect: true,
+        centsError: 2.0,
+        responseTimeSeconds: 1.0,
+        timestamp: baseDate,
+      );
+      engine.submitAnswer(
+        'interval_m2',
+        isCorrect: true,
+        centsError: 2.0,
+        responseTimeSeconds: 1.0,
+        timestamp: baseDate.add(const Duration(days: 1)),
+      );
 
       final beforeFail = engine.getItem('interval_m2')!;
       expect(beforeFail.repetitions, equals(2));
@@ -237,26 +285,41 @@ void main() {
       expect(failResult.qualityGrade, lessThan(3));
       expect(failResult.updatedItem.repetitions, equals(0));
       expect(failResult.updatedItem.lapses, equals(1));
-      expect(failResult.updatedItem.stabilityDays, lessThan(beforeFail.stabilityDays));
+      expect(
+        failResult.updatedItem.stabilityDays,
+        lessThan(beforeFail.stabilityDays),
+      );
     });
 
-    test('getDueItems prioriza los ejercicios con menor retencion cognitiva', () {
-      final now = DateTime.now();
-      final due = engine.getDueItems(now: now);
-      expect(due, isNotEmpty);
+    test(
+      'getDueItems prioriza los ejercicios con menor retencion cognitiva',
+      () {
+        final now = DateTime.now();
+        final due = engine.getDueItems(now: now);
+        expect(due, isNotEmpty);
 
-      // Verificar orden ascendente de retencion
-      for (int i = 0; i < due.length - 1; i++) {
-        expect(due[i].retentionAt(now), lessThanOrEqualTo(due[i + 1].retentionAt(now)));
-      }
-    });
+        // Verificar orden ascendente de retencion
+        for (int i = 0; i < due.length - 1; i++) {
+          expect(
+            due[i].retentionAt(now),
+            lessThanOrEqualTo(due[i + 1].retentionAt(now)),
+          );
+        }
+      },
+    );
 
     test('overallRetentionAverage y reset', () {
       final now = DateTime.now();
       final initialAvg = engine.overallRetentionAverage(now);
       expect(initialAvg, greaterThan(0.0));
 
-      engine.submitAnswer('interval_P8', isCorrect: true, centsError: 0.5, responseTimeSeconds: 1.0, timestamp: now);
+      engine.submitAnswer(
+        'interval_P8',
+        isCorrect: true,
+        centsError: 0.5,
+        responseTimeSeconds: 1.0,
+        timestamp: now,
+      );
       expect(engine.getItem('interval_P8')!.repetitions, equals(1));
 
       engine.reset();
@@ -268,9 +331,7 @@ void main() {
     late TunnerOsKernel kernel;
 
     setUp(() {
-      kernel = TunnerOsKernel(
-        earTrainingEngine: EbbinghausTerminalAdapter(),
-      );
+      kernel = TunnerOsKernel(earTrainingEngine: EbbinghausTerminalAdapter());
     });
 
     test('train status muestra el resumen pedagogico', () async {
@@ -302,7 +363,10 @@ void main() {
       expect(res.message, contains('Nueva Estabilidad: 1.00 dias'));
 
       // Verificar que el item cambio en el motor
-      final p5 = kernel.earTrainingEngine!.getItem('interval_P5', DateTime.now())!;
+      final p5 = kernel.earTrainingEngine!.getItem(
+        'interval_P5',
+        DateTime.now(),
+      )!;
       expect(p5.repetitions, equals(1));
     });
 
@@ -310,8 +374,16 @@ void main() {
       await kernel.execute('train answer interval_P5 2.5 1.4 1');
       final res = await kernel.execute('train reset');
       expect(res.isSuccess, isTrue);
-      expect(res.message, contains('[OK] Catalogo de entrenamiento auditivo reiniciado'));
-      expect(kernel.earTrainingEngine!.getItem('interval_P5', DateTime.now())!.repetitions, equals(0));
+      expect(
+        res.message,
+        contains('[OK] Catalogo de entrenamiento auditivo reiniciado'),
+      );
+      expect(
+        kernel.earTrainingEngine!
+            .getItem('interval_P5', DateTime.now())!
+            .repetitions,
+        equals(0),
+      );
     });
   });
 }

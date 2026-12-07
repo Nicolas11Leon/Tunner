@@ -7,7 +7,10 @@ Uint8List _generateWavPcm16({
   required List<({double freqHz, double durationSec})> tones,
   int sampleRate = 44100,
 }) {
-  final totalSamples = tones.fold<int>(0, (sum, t) => sum + (t.durationSec * sampleRate).round());
+  final totalSamples = tones.fold<int>(
+    0,
+    (sum, t) => sum + (t.durationSec * sampleRate).round(),
+  );
   final dataSize = totalSamples * 2; // 16-bit mono = 2 bytes per sample
   final totalFileSize = 36 + dataSize;
 
@@ -39,9 +42,15 @@ Uint8List _generateWavPcm16({
     final angularFreq = 2.0 * math.pi * tone.freqHz / sampleRate;
 
     for (int i = 0; i < toneSamples; i++) {
-      final sampleFloat = (tone.freqHz > 0) ? math.sin(angularFreq * i) * 0.75 : 0.0;
+      final sampleFloat = (tone.freqHz > 0)
+          ? math.sin(angularFreq * i) * 0.75
+          : 0.0;
       final sampleInt16 = (sampleFloat * 32767).clamp(-32768, 32767).toInt();
-      byteData.setInt16(44 + (sampleOffset + i) * 2, sampleInt16, Endian.little);
+      byteData.setInt16(
+        44 + (sampleOffset + i) * 2,
+        sampleInt16,
+        Endian.little,
+      );
     }
     sampleOffset += toneSamples;
   }
@@ -58,32 +67,37 @@ void main() {
       silenceRms: 0.005,
     );
 
-    test('Transcribes pure A4 (440 Hz) and C5 (523.25 Hz) tones into structured score', () {
-      // 0.6 seconds of A4 (440 Hz), then 0.6 seconds of C5 (523.25 Hz) at 120 BPM
-      final wavData = _generateWavPcm16(tones: [
-        (freqHz: 440.0, durationSec: 0.6),
-        (freqHz: 523.25, durationSec: 0.6),
-      ]);
+    test(
+      'Transcribes pure A4 (440 Hz) and C5 (523.25 Hz) tones into structured score',
+      () {
+        // 0.6 seconds of A4 (440 Hz), then 0.6 seconds of C5 (523.25 Hz) at 120 BPM
+        final wavData = _generateWavPcm16(
+          tones: [
+            (freqHz: 440.0, durationSec: 0.6),
+            (freqHz: 523.25, durationSec: 0.6),
+          ],
+        );
 
-      final score = engine.transcribeAudioFile(
-        audioBytes: wavData,
-        title: 'Grabación de Estudio',
-        bpm: 120,
-      );
+        final score = engine.transcribeAudioFile(
+          audioBytes: wavData,
+          title: 'Grabación de Estudio',
+          bpm: 120,
+        );
 
-      expect(score.title, equals('Grabación de Estudio'));
-      expect(score.measures, isNotEmpty);
+        expect(score.title, equals('Grabación de Estudio'));
+        expect(score.measures, isNotEmpty);
 
-      // Verify that pitched notes were detected
-      final allNotes = score.measures.expand((m) => m.notes).toList();
-      final pitchedNotes = allNotes.where((n) => !n.isRest).toList();
+        // Verify that pitched notes were detected
+        final allNotes = score.measures.expand((m) => m.notes).toList();
+        final pitchedNotes = allNotes.where((n) => !n.isRest).toList();
 
-      expect(pitchedNotes.length, greaterThanOrEqualTo(2));
-      // First detected pitch should be La4 (A4)
-      expect(pitchedNotes.first.noteName, contains('La4'));
-      // Second distinct pitch should be Do5 (C5)
-      expect(pitchedNotes.any((n) => n.noteName.contains('Do5')), isTrue);
-    });
+        expect(pitchedNotes.length, greaterThanOrEqualTo(2));
+        // First detected pitch should be La4 (A4)
+        expect(pitchedNotes.first.noteName, contains('La4'));
+        // Second distinct pitch should be Do5 (C5)
+        expect(pitchedNotes.any((n) => n.noteName.contains('Do5')), isTrue);
+      },
+    );
 
     test('Empty audio buffer returns single empty measure', () {
       final score = engine.transcribeAudioFile(
@@ -96,9 +110,9 @@ void main() {
     });
 
     test('Complete silence generates rest notes', () {
-      final wavData = _generateWavPcm16(tones: [
-        (freqHz: 0.0, durationSec: 0.5),
-      ]);
+      final wavData = _generateWavPcm16(
+        tones: [(freqHz: 0.0, durationSec: 0.5)],
+      );
 
       final score = engine.transcribeAudioFile(
         audioBytes: wavData,

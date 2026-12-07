@@ -49,6 +49,5 @@ class NoOpAudioTranscoderPort implements IAudioTranscoderPort {
     required String fileExtension,
     int targetSampleRate = 44100,
     int channels = 1,
-  }) async =>
-      null;
+  }) async => null;
 }

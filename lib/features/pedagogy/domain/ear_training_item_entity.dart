@@ -62,11 +62,14 @@ class EarTrainingItemEntity {
     this.averageCentsError = 0.0,
     this.lastReviewDate,
     required this.nextReviewDate,
-  })  : assert(stabilityDays > 0.0, 'La estabilidad debe ser un valor positivo'),
-        assert(easeFactor >= 1.30, 'El factor de facilidad no debe ser menor a 1.30'),
-        assert(repetitions >= 0, 'Las repeticiones deben ser no negativas'),
-        assert(lapses >= 0, 'Los fallos deben ser no negativos'),
-        assert(totalAttempts >= 0, 'El total de intentos debe ser no negativo');
+  }) : assert(stabilityDays > 0.0, 'La estabilidad debe ser un valor positivo'),
+       assert(
+         easeFactor >= 1.30,
+         'El factor de facilidad no debe ser menor a 1.30',
+       ),
+       assert(repetitions >= 0, 'Las repeticiones deben ser no negativas'),
+       assert(lapses >= 0, 'Los fallos deben ser no negativos'),
+       assert(totalAttempts >= 0, 'El total de intentos debe ser no negativo');
 
   /// Calcula la probabilidad de retención cognitiva R(t) = exp(-t / S)
   /// en un momento temporal dado [now]. Retorna un valor en el rango (0.0, 1.0].
@@ -77,7 +80,8 @@ class EarTrainingItemEntity {
     }
 
     final durationSinceLastReview = now.difference(lastReviewDate!);
-    final elapsedDays = durationSinceLastReview.inMicroseconds / (1000000.0 * 3600.0 * 24.0);
+    final elapsedDays =
+        durationSinceLastReview.inMicroseconds / (1000000.0 * 3600.0 * 24.0);
 
     if (elapsedDays <= 0.0) {
       return 1.0;
@@ -148,20 +152,20 @@ class EarTrainingItemEntity {
 
   @override
   int get hashCode => Object.hash(
-        id,
-        name,
-        category,
-        semitones,
-        centsDeviation,
-        stabilityDays,
-        easeFactor,
-        repetitions,
-        lapses,
-        totalAttempts,
-        averageCentsError,
-        lastReviewDate,
-        nextReviewDate,
-      );
+    id,
+    name,
+    category,
+    semitones,
+    centsDeviation,
+    stabilityDays,
+    easeFactor,
+    repetitions,
+    lapses,
+    totalAttempts,
+    averageCentsError,
+    lastReviewDate,
+    nextReviewDate,
+  );
 
   @override
   String toString() =>
@@ -187,7 +191,8 @@ class EarTrainingItemEntity {
   }
 
   factory EarTrainingItemEntity.fromJson(Map<String, dynamic> json) {
-    final categoryName = json['category'] as String? ?? EarTrainingCategory.interval.name;
+    final categoryName =
+        json['category'] as String? ?? EarTrainingCategory.interval.name;
     final parsedCategory = EarTrainingCategory.values.firstWhere(
       (c) => c.name == categoryName,
       orElse: () => EarTrainingCategory.interval,
@@ -207,7 +212,8 @@ class EarTrainingItemEntity {
       lastReviewDate: json['lastReviewDate'] != null
           ? DateTime.tryParse(json['lastReviewDate'] as String)
           : null,
-      nextReviewDate: DateTime.tryParse(json['nextReviewDate'] as String? ?? '') ??
+      nextReviewDate:
+          DateTime.tryParse(json['nextReviewDate'] as String? ?? '') ??
           DateTime.now(),
     );
   }

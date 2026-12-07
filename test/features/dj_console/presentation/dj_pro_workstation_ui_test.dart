@@ -32,86 +32,98 @@ void main() {
   });
 
   group('DjProWorkstation UI Tests', () {
-    testWidgets('Toggling Pro Studio opens DjProWorkstationPanel with RGB Waveforms & Controls', (tester) async {
-      tester.view.physicalSize = const Size(1280, 1200);
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(() => tester.view.resetPhysicalSize());
+    testWidgets(
+      'Toggling Pro Studio opens DjProWorkstationPanel with RGB Waveforms & Controls',
+      (tester) async {
+        tester.view.physicalSize = const Size(1280, 1200);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() => tester.view.resetPhysicalSize());
 
-      await tester.pumpWidget(createTestApp(viewModel));
-      await tester.pump();
+        await tester.pumpWidget(createTestApp(viewModel));
+        await tester.pump();
 
-      expect(find.byType(DjProWorkstationPanel), findsNothing);
+        expect(find.byType(DjProWorkstationPanel), findsNothing);
 
-      await tester.tap(find.byKey(const Key('toggle_pro_workstation_btn')));
-      await tester.pump();
+        await tester.tap(find.byKey(const Key('toggle_pro_workstation_btn')));
+        await tester.pump();
 
-      expect(viewModel.isProWorkstationActive, isTrue);
-      expect(find.byType(DjProWorkstationPanel), findsOneWidget);
-      expect(find.byKey(const Key('parallel_rgb_waveform_canvas')), findsOneWidget);
-      expect(find.byKey(const Key('camelot_compatibility_badge')), findsOneWidget);
-    });
+        expect(viewModel.isProWorkstationActive, isTrue);
+        expect(find.byType(DjProWorkstationPanel), findsOneWidget);
+        expect(
+          find.byKey(const Key('parallel_rgb_waveform_canvas')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const Key('camelot_compatibility_badge')),
+          findsOneWidget,
+        );
+      },
+    );
 
-    testWidgets('Interacting with 4-Stems, Key-Sync, Auto-Loop, Slip Mode, Sampler & Split-Cue', (tester) async {
-      tester.view.physicalSize = const Size(1280, 1200);
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(() => tester.view.resetPhysicalSize());
+    testWidgets(
+      'Interacting with 4-Stems, Key-Sync, Auto-Loop, Slip Mode, Sampler & Split-Cue',
+      (tester) async {
+        tester.view.physicalSize = const Size(1280, 1200);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() => tester.view.resetPhysicalSize());
 
-      viewModel.toggleProWorkstation();
-      await tester.pumpWidget(createTestApp(viewModel));
-      await tester.pump();
+        viewModel.toggleProWorkstation();
+        await tester.pumpWidget(createTestApp(viewModel));
+        await tester.pump();
 
-      // 1. Toggle Vocal Stem on Deck A
-      await tester.tap(find.byKey(const Key('deck_A_stem_vocals_btn')));
-      await tester.pump();
-      expect(viewModel.deckA.stems.isVocalMuted, isTrue);
+        // 1. Toggle Vocal Stem on Deck A
+        await tester.tap(find.byKey(const Key('deck_A_stem_vocals_btn')));
+        await tester.pump();
+        expect(viewModel.deckA.stems.isVocalMuted, isTrue);
 
-      // Instant Acapella preset
-      await tester.tap(find.byKey(const Key('deck_A_acapella_btn')));
-      await tester.pump();
-      expect(viewModel.deckA.stems.isVocalMuted, isFalse);
-      expect(viewModel.deckA.stems.isBassMuted, isTrue);
+        // Instant Acapella preset
+        await tester.tap(find.byKey(const Key('deck_A_acapella_btn')));
+        await tester.pump();
+        expect(viewModel.deckA.stems.isVocalMuted, isFalse);
+        expect(viewModel.deckA.stems.isBassMuted, isTrue);
 
-      // 2. Harmonic Key Sync on Deck B
-      await tester.tap(find.byKey(const Key('deck_B_key_sync_btn')));
-      await tester.pump();
-      expect(
-        viewModel.harmonicCompatibility,
-        equals(CamelotCompatibility.perfectUnison),
-      );
+        // 2. Harmonic Key Sync on Deck B
+        await tester.tap(find.byKey(const Key('deck_B_key_sync_btn')));
+        await tester.pump();
+        expect(
+          viewModel.harmonicCompatibility,
+          equals(CamelotCompatibility.perfectUnison),
+        );
 
-      // 3. Auto-Loop + Halve + Slip Mode on Deck A
-      await tester.tap(find.byKey(const Key('deck_A_loop_toggle_btn')));
-      await tester.pump();
-      expect(viewModel.deckA.isLoopActive, isTrue);
+        // 3. Auto-Loop + Halve + Slip Mode on Deck A
+        await tester.tap(find.byKey(const Key('deck_A_loop_toggle_btn')));
+        await tester.pump();
+        expect(viewModel.deckA.isLoopActive, isTrue);
 
-      await tester.tap(find.byKey(const Key('deck_A_loop_halve_btn')));
-      await tester.pump();
-      expect(viewModel.deckA.loopBeats, equals(2.0));
+        await tester.tap(find.byKey(const Key('deck_A_loop_halve_btn')));
+        await tester.pump();
+        expect(viewModel.deckA.loopBeats, equals(2.0));
 
-      await tester.tap(find.byKey(const Key('deck_A_slip_btn')));
-      await tester.pump();
-      expect(viewModel.deckA.isSlipModeActive, isTrue);
+        await tester.tap(find.byKey(const Key('deck_A_slip_btn')));
+        await tester.pump();
+        expect(viewModel.deckA.isSlipModeActive, isTrue);
 
-      // 4. Trigger Sampler Pad & Split-Cue
-      await tester.tap(find.byKey(const Key('sampler_pad_whiteNoiseRiser')));
-      await tester.pump();
-      expect(viewModel.sampler.triggerSequence, equals(1));
-      expect(viewModel.lastSamplerBuffer, isNotNull);
+        // 4. Trigger Sampler Pad & Split-Cue
+        await tester.tap(find.byKey(const Key('sampler_pad_whiteNoiseRiser')));
+        await tester.pump();
+        expect(viewModel.sampler.triggerSequence, equals(1));
+        expect(viewModel.lastSamplerBuffer, isNotNull);
 
-      await tester.tap(find.byKey(const Key('split_cue_mono_chip')));
-      await tester.pump();
-      expect(viewModel.cueMonitor.isSplitCueActive, isTrue);
+        await tester.tap(find.byKey(const Key('split_cue_mono_chip')));
+        await tester.pump();
+        expect(viewModel.cueMonitor.isSplitCueActive, isTrue);
 
-      // 5. Smart Automix
-      await tester.tap(find.byKey(const Key('smart_automix_btn')));
-      await tester.pump();
-      expect(viewModel.automix.isActive, isTrue);
+        // 5. Smart Automix
+        await tester.tap(find.byKey(const Key('smart_automix_btn')));
+        await tester.pump();
+        expect(viewModel.automix.isActive, isTrue);
 
-      viewModel.cancelSmartAutomix();
-      if (viewModel.deckA.isPlaying) viewModel.togglePlay('A');
-      if (viewModel.deckB.isPlaying) viewModel.togglePlay('B');
-      await tester.pump();
-      expect(viewModel.automix.isActive, isFalse);
-    });
+        viewModel.cancelSmartAutomix();
+        if (viewModel.deckA.isPlaying) viewModel.togglePlay('A');
+        if (viewModel.deckB.isPlaying) viewModel.togglePlay('B');
+        await tester.pump();
+        expect(viewModel.automix.isActive, isFalse);
+      },
+    );
   });
 }

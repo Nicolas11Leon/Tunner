@@ -34,12 +34,14 @@ class StudioCreateChannelModal extends StatefulWidget {
   }) {
     return showDialog<StudioChannelBus>(
       context: context,
-      builder: (ctx) => StudioCreateChannelModal(routingService: routingService),
+      builder: (ctx) =>
+          StudioCreateChannelModal(routingService: routingService),
     );
   }
 
   @override
-  State<StudioCreateChannelModal> createState() => _StudioCreateChannelModalState();
+  State<StudioCreateChannelModal> createState() =>
+      _StudioCreateChannelModalState();
 }
 
 class _StudioCreateChannelModalState extends State<StudioCreateChannelModal> {
@@ -80,7 +82,10 @@ class _StudioCreateChannelModalState extends State<StudioCreateChannelModal> {
       backgroundColor: tokens.panelBackground,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(tokens.borderRadiusLarge),
-        side: BorderSide(color: tokens.borderHairline, width: tokens.borderWidth),
+        side: BorderSide(
+          color: tokens.borderHairline,
+          width: tokens.borderWidth,
+        ),
       ),
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 420),
@@ -98,7 +103,10 @@ class _StudioCreateChannelModalState extends State<StudioCreateChannelModal> {
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
                       color: selectedChannelColor.withValues(alpha: 0.16),
-                      border: Border.all(color: selectedChannelColor, width: 1.5),
+                      border: Border.all(
+                        color: selectedChannelColor,
+                        width: 1.5,
+                      ),
                     ),
                     child: Center(
                       child: StudioIcon(
@@ -151,7 +159,10 @@ class _StudioCreateChannelModalState extends State<StudioCreateChannelModal> {
                   hintStyle: TextStyle(color: tokens.textMuted, fontSize: 12),
                   filled: true,
                   fillColor: tokens.inputSurface,
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 10,
+                  ),
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(tokens.radiusMedium),
                     borderSide: BorderSide(color: tokens.borderHairline),
@@ -162,7 +173,10 @@ class _StudioCreateChannelModalState extends State<StudioCreateChannelModal> {
                   ),
                   focusedBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(tokens.radiusMedium),
-                    borderSide: BorderSide(color: tokens.borderFocus, width: 1.2),
+                    borderSide: BorderSide(
+                      color: tokens.borderFocus,
+                      width: 1.2,
+                    ),
                   ),
                 ),
                 onSubmitted: (_) => _submit(),
@@ -192,12 +206,18 @@ class _StudioCreateChannelModalState extends State<StudioCreateChannelModal> {
                         shape: BoxShape.circle,
                         color: Color(colorHex),
                         border: Border.all(
-                          color: isSelected ? tokens.borderFocus : tokens.borderHairline,
+                          color: isSelected
+                              ? tokens.borderFocus
+                              : tokens.borderHairline,
                           width: isSelected ? 2.0 : 1.0,
                         ),
                       ),
                       child: isSelected
-                          ? Icon(Icons.check, size: 14, color: tokens.textOnAccent)
+                          ? Icon(
+                              Icons.check,
+                              size: 14,
+                              color: tokens.textOnAccent,
+                            )
                           : null,
                     ),
                   );
@@ -213,10 +233,17 @@ class _StudioCreateChannelModalState extends State<StudioCreateChannelModal> {
                   children: [
                     TextButton(
                       onPressed: () => Navigator.of(context).pop(),
-                      child: Text('Cancelar', style: TextStyle(color: tokens.textSecondary)),
+                      child: Text(
+                        'Cancelar',
+                        style: TextStyle(color: tokens.textSecondary),
+                      ),
                     ),
                     ElevatedButton.icon(
-                      icon: Icon(Icons.check, size: 14, color: tokens.textOnAccent),
+                      icon: Icon(
+                        Icons.check,
+                        size: 14,
+                        color: tokens.textOnAccent,
+                      ),
                       label: Text(
                         'Crear Canal',
                         style: TextStyle(
@@ -227,9 +254,14 @@ class _StudioCreateChannelModalState extends State<StudioCreateChannelModal> {
                       style: ElevatedButton.styleFrom(
                         backgroundColor: tokens.accentPrimary,
                         foregroundColor: tokens.textOnAccent,
-                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 10,
+                        ),
                         shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(tokens.radiusMedium),
+                          borderRadius: BorderRadius.circular(
+                            tokens.radiusMedium,
+                          ),
                         ),
                       ),
                       onPressed: _submit,
@@ -271,7 +303,8 @@ class StudioRenameChannelModal extends StatefulWidget {
   }
 
   @override
-  State<StudioRenameChannelModal> createState() => _StudioRenameChannelModalState();
+  State<StudioRenameChannelModal> createState() =>
+      _StudioRenameChannelModalState();
 }
 
 class _StudioRenameChannelModalState extends State<StudioRenameChannelModal> {
@@ -306,14 +339,21 @@ class _StudioRenameChannelModalState extends State<StudioRenameChannelModal> {
     );
     final chColor = Color(liveChannel.colorHex);
     final allPlugs = widget.routingService.plugs.values.toList();
-    final connectedSources = widget.routingService.matrix.findSourcesForChannel(liveChannel.id);
-    final connectedSinks = widget.routingService.matrix.findSinksForChannel(liveChannel.id);
+    final connectedSources = widget.routingService.matrix.findSourcesForChannel(
+      liveChannel.id,
+    );
+    final connectedSinks = widget.routingService.matrix.findSinksForChannel(
+      liveChannel.id,
+    );
 
     return Dialog(
       backgroundColor: tokens.panelBackground,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(tokens.borderRadiusLarge),
-        side: BorderSide(color: tokens.borderHairline, width: tokens.borderWidth),
+        side: BorderSide(
+          color: tokens.borderHairline,
+          width: tokens.borderWidth,
+        ),
       ),
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 460),
@@ -358,7 +398,10 @@ class _StudioRenameChannelModalState extends State<StudioRenameChannelModal> {
                         ),
                         Text(
                           'Inspector de Mezcla, Fader y Matriz de Ruteo (${liveChannel.shortCode})',
-                          style: TextStyle(color: tokens.textMuted, fontSize: 10),
+                          style: TextStyle(
+                            color: tokens.textMuted,
+                            fontSize: 10,
+                          ),
                         ),
                       ],
                     ),
@@ -381,10 +424,16 @@ class _StudioRenameChannelModalState extends State<StudioRenameChannelModal> {
                 style: TextStyle(color: tokens.textPrimary, fontSize: 13),
                 decoration: InputDecoration(
                   labelText: 'Nuevo nombre del canal',
-                  labelStyle: TextStyle(color: tokens.textSecondary, fontSize: 12),
+                  labelStyle: TextStyle(
+                    color: tokens.textSecondary,
+                    fontSize: 12,
+                  ),
                   filled: true,
                   fillColor: tokens.inputSurface,
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 10,
+                  ),
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(tokens.radiusMedium),
                     borderSide: BorderSide(color: tokens.borderHairline),
@@ -395,7 +444,10 @@ class _StudioRenameChannelModalState extends State<StudioRenameChannelModal> {
                   ),
                   focusedBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(tokens.radiusMedium),
-                    borderSide: BorderSide(color: tokens.borderFocus, width: 1.2),
+                    borderSide: BorderSide(
+                      color: tokens.borderFocus,
+                      width: 1.2,
+                    ),
                   ),
                 ),
                 onSubmitted: (_) => _submit(),
@@ -433,25 +485,36 @@ class _StudioRenameChannelModalState extends State<StudioRenameChannelModal> {
                             InkWell(
                               key: const Key('channel_inspector_mute_btn'),
                               onTap: () {
-                                widget.routingService.toggleChannelMute(liveChannel.id);
+                                widget.routingService.toggleChannelMute(
+                                  liveChannel.id,
+                                );
                                 setState(() {});
                               },
                               borderRadius: BorderRadius.circular(4),
                               child: Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 3,
+                                ),
                                 decoration: BoxDecoration(
                                   color: liveChannel.isMuted
-                                      ? tokens.statusError.withValues(alpha: 0.2)
+                                      ? tokens.statusError.withValues(
+                                          alpha: 0.2,
+                                        )
                                       : tokens.elevatedSurface,
                                   borderRadius: BorderRadius.circular(4),
                                   border: Border.all(
-                                    color: liveChannel.isMuted ? tokens.statusError : tokens.borderHairline,
+                                    color: liveChannel.isMuted
+                                        ? tokens.statusError
+                                        : tokens.borderHairline,
                                   ),
                                 ),
                                 child: Text(
                                   liveChannel.isMuted ? 'MUTEADO' : 'ACTIVO',
                                   style: TextStyle(
-                                    color: liveChannel.isMuted ? tokens.statusError : tokens.statusSuccess,
+                                    color: liveChannel.isMuted
+                                        ? tokens.statusError
+                                        : tokens.statusSuccess,
                                     fontSize: 9.5,
                                     fontWeight: FontWeight.bold,
                                   ),
@@ -460,7 +523,9 @@ class _StudioRenameChannelModalState extends State<StudioRenameChannelModal> {
                             ),
                             const SizedBox(width: 6),
                             InkWell(
-                              key: const Key('channel_inspector_toggle_play_btn'),
+                              key: const Key(
+                                'channel_inspector_toggle_play_btn',
+                              ),
                               onTap: () {
                                 widget.routingService.publishChannelParameters(
                                   liveChannel.id,
@@ -470,20 +535,29 @@ class _StudioRenameChannelModalState extends State<StudioRenameChannelModal> {
                               },
                               borderRadius: BorderRadius.circular(4),
                               child: Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 3,
+                                ),
                                 decoration: BoxDecoration(
                                   color: liveChannel.isPlaying
                                       ? chColor.withValues(alpha: 0.2)
                                       : tokens.elevatedSurface,
                                   borderRadius: BorderRadius.circular(4),
                                   border: Border.all(
-                                    color: liveChannel.isPlaying ? chColor : tokens.borderHairline,
+                                    color: liveChannel.isPlaying
+                                        ? chColor
+                                        : tokens.borderHairline,
                                   ),
                                 ),
                                 child: Text(
-                                  liveChannel.isPlaying ? 'STOP BUS' : 'PLAY BUS',
+                                  liveChannel.isPlaying
+                                      ? 'STOP BUS'
+                                      : 'PLAY BUS',
                                   style: TextStyle(
-                                    color: liveChannel.isPlaying ? chColor : tokens.textSecondary,
+                                    color: liveChannel.isPlaying
+                                        ? chColor
+                                        : tokens.textSecondary,
                                     fontSize: 9.5,
                                     fontWeight: FontWeight.bold,
                                   ),
@@ -501,7 +575,10 @@ class _StudioRenameChannelModalState extends State<StudioRenameChannelModal> {
                       divisions: 40,
                       activeColor: chColor,
                       onChanged: (val) {
-                        widget.routingService.setChannelGain(liveChannel.id, val);
+                        widget.routingService.setChannelGain(
+                          liveChannel.id,
+                          val,
+                        );
                         setState(() {});
                       },
                     ),
@@ -528,7 +605,9 @@ class _StudioRenameChannelModalState extends State<StudioRenameChannelModal> {
                               plug.label,
                               style: TextStyle(
                                 fontSize: 10,
-                                color: isConnected ? tokens.textPrimary : tokens.textSecondary,
+                                color: isConnected
+                                    ? tokens.textPrimary
+                                    : tokens.textSecondary,
                               ),
                             ),
                             selected: isConnected,
@@ -536,10 +615,14 @@ class _StudioRenameChannelModalState extends State<StudioRenameChannelModal> {
                             backgroundColor: tokens.elevatedSurface,
                             checkmarkColor: chColor,
                             visualDensity: VisualDensity.compact,
-                            materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            materialTapTargetSize:
+                                MaterialTapTargetSize.shrinkWrap,
                             onSelected: (selected) {
                               if (selected) {
-                                widget.routingService.connectPlugToChannel(plug.id, liveChannel.id);
+                                widget.routingService.connectPlugToChannel(
+                                  plug.id,
+                                  liveChannel.id,
+                                );
                               } else {
                                 widget.routingService.disconnectPlug(plug.id);
                               }
@@ -562,15 +645,23 @@ class _StudioRenameChannelModalState extends State<StudioRenameChannelModal> {
                   children: [
                     TextButton(
                       onPressed: () => Navigator.of(context).pop(),
-                      child: Text('Cancelar', style: TextStyle(color: tokens.textSecondary)),
+                      child: Text(
+                        'Cancelar',
+                        style: TextStyle(color: tokens.textSecondary),
+                      ),
                     ),
                     ElevatedButton(
                       style: ElevatedButton.styleFrom(
                         backgroundColor: tokens.accentPrimary,
                         foregroundColor: tokens.textOnAccent,
-                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 10,
+                        ),
                         shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(tokens.radiusMedium),
+                          borderRadius: BorderRadius.circular(
+                            tokens.radiusMedium,
+                          ),
                         ),
                       ),
                       onPressed: _submit,

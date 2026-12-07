@@ -32,55 +32,63 @@ void main() {
   });
 
   group('DjHardwareConsoleUI Tests', () {
-    testWidgets('Toggling hardware view switches between Modular and Hardware overlay', (tester) async {
-      tester.view.physicalSize = const Size(1200, 1000);
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(() => tester.view.resetPhysicalSize());
+    testWidgets(
+      'Toggling hardware view switches between Modular and Hardware overlay',
+      (tester) async {
+        tester.view.physicalSize = const Size(1200, 1000);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() => tester.view.resetPhysicalSize());
 
-      await tester.pumpWidget(createTestApp(viewModel));
-      await tester.pump();
+        await tester.pumpWidget(createTestApp(viewModel));
+        await tester.pump();
 
-      // Initially hardware view is OFF
-      expect(viewModel.isHardwareViewActive, isFalse);
-      expect(find.byType(DjVisualMappingOverlay), findsNothing);
+        // Initially hardware view is OFF
+        expect(viewModel.isHardwareViewActive, isFalse);
+        expect(find.byType(DjVisualMappingOverlay), findsNothing);
 
-      // Tap toggle hardware view button
-      await tester.tap(find.byKey(const Key('toggle_hardware_view_btn')));
-      await tester.pump();
+        // Tap toggle hardware view button
+        await tester.tap(find.byKey(const Key('toggle_hardware_view_btn')));
+        await tester.pump();
 
-      expect(viewModel.isHardwareViewActive, isTrue);
-      expect(find.byType(DjVisualMappingOverlay), findsOneWidget);
-      expect(find.byKey(const Key('gamepad_chip_Xbox_A')), findsOneWidget);
-    });
+        expect(viewModel.isHardwareViewActive, isTrue);
+        expect(find.byType(DjVisualMappingOverlay), findsOneWidget);
+        expect(find.byKey(const Key('gamepad_chip_Xbox_A')), findsOneWidget);
+      },
+    );
 
-    testWidgets('Switching skins via dropdown updates active skin in ViewModel', (tester) async {
-      tester.view.physicalSize = const Size(1200, 1000);
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(() => tester.view.resetPhysicalSize());
+    testWidgets(
+      'Switching skins via dropdown updates active skin in ViewModel',
+      (tester) async {
+        tester.view.physicalSize = const Size(1200, 1000);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() => tester.view.resetPhysicalSize());
 
-      // Start with hardware view active
-      viewModel.toggleHardwareView();
+        // Start with hardware view active
+        viewModel.toggleHardwareView();
 
-      await tester.pumpWidget(createTestApp(viewModel));
-      await tester.pump();
+        await tester.pumpWidget(createTestApp(viewModel));
+        await tester.pump();
 
-      expect(viewModel.activeSkin.id, equals('pioneer_ddj_flx4'));
+        expect(viewModel.activeSkin.id, equals('pioneer_ddj_flx4'));
 
-      // Change skin directly via ViewModel
-      viewModel.selectSkin('pioneer_cdj_3000');
-      await tester.pump();
+        // Change skin directly via ViewModel
+        viewModel.selectSkin('pioneer_cdj_3000');
+        await tester.pump();
 
-      expect(viewModel.activeSkin.id, equals('pioneer_cdj_3000'));
-      expect(viewModel.activeSkin.name, contains('CDJ-3000'));
+        expect(viewModel.activeSkin.id, equals('pioneer_cdj_3000'));
+        expect(viewModel.activeSkin.name, contains('CDJ-3000'));
 
-      viewModel.selectSkin('traktor_kontrol_s4');
-      await tester.pump();
+        viewModel.selectSkin('traktor_kontrol_s4');
+        await tester.pump();
 
-      expect(viewModel.activeSkin.id, equals('traktor_kontrol_s4'));
-      expect(viewModel.activeSkin.name, contains('Traktor'));
-    });
+        expect(viewModel.activeSkin.id, equals('traktor_kontrol_s4'));
+        expect(viewModel.activeSkin.name, contains('Traktor'));
+      },
+    );
 
-    testWidgets('Tapping Xbox Gamepad simulator chips triggers DJ actions', (tester) async {
+    testWidgets('Tapping Xbox Gamepad simulator chips triggers DJ actions', (
+      tester,
+    ) async {
       tester.view.physicalSize = const Size(1200, 1000);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(() => tester.view.resetPhysicalSize());
@@ -119,7 +127,9 @@ void main() {
       expect(viewModel.crossfader.position, closeTo(1.0, 1e-4));
 
       // Scroll and Tap Xbox_Select -> Crossfader center
-      await tester.ensureVisible(find.byKey(const Key('gamepad_chip_Xbox_Select')));
+      await tester.ensureVisible(
+        find.byKey(const Key('gamepad_chip_Xbox_Select')),
+      );
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('gamepad_chip_Xbox_Select')));
       await tester.pump(const Duration(milliseconds: 200));
@@ -131,39 +141,44 @@ void main() {
       await tester.pump();
     });
 
-    testWidgets('Toggling Learn Mode updates mode banner and allows zone selection', (tester) async {
-      tester.view.physicalSize = const Size(1200, 1000);
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(() => tester.view.resetPhysicalSize());
+    testWidgets(
+      'Toggling Learn Mode updates mode banner and allows zone selection',
+      (tester) async {
+        tester.view.physicalSize = const Size(1200, 1000);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() => tester.view.resetPhysicalSize());
 
-      viewModel.toggleHardwareView();
+        viewModel.toggleHardwareView();
 
-      await tester.pumpWidget(createTestApp(viewModel));
-      await tester.pump();
+        await tester.pumpWidget(createTestApp(viewModel));
+        await tester.pump();
 
-      expect(viewModel.isLearnModeActive, isFalse);
+        expect(viewModel.isLearnModeActive, isFalse);
 
-      // Tap Learn Mode button in overlay
-      await tester.tap(find.byKey(const Key('toggle_learn_mode_btn')));
-      await tester.pump();
+        // Tap Learn Mode button in overlay
+        await tester.tap(find.byKey(const Key('toggle_learn_mode_btn')));
+        await tester.pump();
 
-      expect(viewModel.isLearnModeActive, isTrue);
-      expect(find.textContaining('MODO MAPEO'), findsOneWidget);
+        expect(viewModel.isLearnModeActive, isTrue);
+        expect(find.textContaining('MODO MAPEO'), findsOneWidget);
 
-      // Select a zone for mapping
-      final playZone = viewModel.activeSkin.findZonesByAction(DjAction.deckAPlayPause).first;
-      viewModel.selectZoneForMapping(playZone);
-      await tester.pump();
+        // Select a zone for mapping
+        final playZone = viewModel.activeSkin
+            .findZonesByAction(DjAction.deckAPlayPause)
+            .first;
+        viewModel.selectZoneForMapping(playZone);
+        await tester.pump();
 
-      expect(viewModel.selectedZoneForMapping?.id, equals(playZone.id));
-      expect(find.textContaining('ASIGNANDO'), findsOneWidget);
+        expect(viewModel.selectedZoneForMapping?.id, equals(playZone.id));
+        expect(find.textContaining('ASIGNANDO'), findsOneWidget);
 
-      // Exit learn mode
-      await tester.tap(find.byKey(const Key('toggle_learn_mode_btn')));
-      await tester.pump();
+        // Exit learn mode
+        await tester.tap(find.byKey(const Key('toggle_learn_mode_btn')));
+        await tester.pump();
 
-      expect(viewModel.isLearnModeActive, isFalse);
-      expect(viewModel.selectedZoneForMapping, isNull);
-    });
+        expect(viewModel.isLearnModeActive, isFalse);
+        expect(viewModel.selectedZoneForMapping, isNull);
+      },
+    );
   });
 }

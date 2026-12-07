@@ -37,27 +37,27 @@ class FsWorkspaceCommandHandler implements ITerminalCommandHandler {
     required StudioOsAudioKernel? Function() getAudioKernel,
     required TunnerDslParser Function() getDslParser,
     required TunnerDslInterpreter Function() getDslInterpreter,
-  })  : _getFileSystemRepository = getFileSystemRepository,
-        _getProjectPort = getProjectPort,
-        _getMatrixService = getMatrixService,
-        _getSynthVoicePool = getSynthVoicePool,
-        _getEarTrainingEngine = getEarTrainingEngine,
-        _getVocalEvaluator = getVocalEvaluator,
-        _getOnReadCapturedFrequencies = getOnReadCapturedFrequencies,
-        _getOnReadCapturedAmplitudes = getOnReadCapturedAmplitudes,
-        _getAudioKernel = getAudioKernel,
-        _getDslParser = getDslParser,
-        _getDslInterpreter = getDslInterpreter;
+  }) : _getFileSystemRepository = getFileSystemRepository,
+       _getProjectPort = getProjectPort,
+       _getMatrixService = getMatrixService,
+       _getSynthVoicePool = getSynthVoicePool,
+       _getEarTrainingEngine = getEarTrainingEngine,
+       _getVocalEvaluator = getVocalEvaluator,
+       _getOnReadCapturedFrequencies = getOnReadCapturedFrequencies,
+       _getOnReadCapturedAmplitudes = getOnReadCapturedAmplitudes,
+       _getAudioKernel = getAudioKernel,
+       _getDslParser = getDslParser,
+       _getDslInterpreter = getDslInterpreter;
 
   @override
   Set<String> get supportedDomains => const {
-        'fs',
-        'project',
-        'train',
-        'vocal',
-        'dsl',
-        'eval',
-      };
+    'fs',
+    'project',
+    'train',
+    'vocal',
+    'dsl',
+    'eval',
+  };
 
   @override
   Future<TunnerOsCommandResult> execute(
@@ -78,7 +78,9 @@ class FsWorkspaceCommandHandler implements ITerminalCommandHandler {
       case 'eval':
         return _handleDsl(rawCommandLine);
       default:
-        return TunnerOsCommandResult.error("[ERROR] Dominio de espacio de trabajo no soportado: '$domain'.");
+        return TunnerOsCommandResult.error(
+          "[ERROR] Dominio de espacio de trabajo no soportado: '$domain'.",
+        );
     }
   }
 
@@ -97,7 +99,9 @@ class FsWorkspaceCommandHandler implements ITerminalCommandHandler {
       } else {
         void printNode(StudioFileSystemNode node, String prefix) {
           if (node is StudioFileEntity) {
-            buf.writeln('  $prefix• ${node.name} [${node.fileType.name.toUpperCase()}] (${node.sizeBytes} B)');
+            buf.writeln(
+              '  $prefix• ${node.name} [${node.fileType.name.toUpperCase()}] (${node.sizeBytes} B)',
+            );
           } else if (node is StudioFolderEntity) {
             buf.writeln('  $prefix[DIR] ${node.name}/');
             for (final child in node.children) {
@@ -134,7 +138,8 @@ class FsWorkspaceCommandHandler implements ITerminalCommandHandler {
         final synthInfo = synthVoicePool != null
             ? '${synthVoicePool.dslWaveformName} (Voces activas: ${synthVoicePool.activeVoiceCount})'
             : 'No inicializado';
-        return TunnerOsCommandResult.success('''
+        return TunnerOsCommandResult.success(
+          '''
 PROYECTO ACTIVO EN TUNNER STUDIO:
 - Titulo: $title
 - Compositor / Autor: $composer
@@ -142,7 +147,9 @@ PROYECTO ACTIVO EN TUNNER STUDIO:
 - Matriz de Hardware: $matrixInfo
 - Sintetizador Polifonico: $synthInfo
 - Contenedor Canonico: .tunner v1.0.0 (DEFLATE ZIP con SHA-256)
-'''.trim());
+'''
+              .trim(),
+        );
 
       case 'export':
         if (projectPort == null) {
@@ -150,11 +157,18 @@ PROYECTO ACTIVO EN TUNNER STUDIO:
             'No se puede exportar: Puerto de proyecto no enlazado al kernel.',
           );
         }
-        final customTitle = args.length > 1 ? args.sublist(1).join(' ').replaceAll('"', '') : null;
+        final customTitle = args.length > 1
+            ? args.sublist(1).join(' ').replaceAll('"', '')
+            : null;
         try {
-          final bytes = projectPort.exportCurrentProjectToTunner(projectTitle: customTitle);
+          final bytes = projectPort.exportCurrentProjectToTunner(
+            projectTitle: customTitle,
+          );
           final resolvedTitle = customTitle ?? projectPort.activeTitle;
-          final safeSlug = resolvedTitle.replaceAll(RegExp(r'[^a-zA-Z0-9_-]'), '_');
+          final safeSlug = resolvedTitle.replaceAll(
+            RegExp(r'[^a-zA-Z0-9_-]'),
+            '_',
+          );
           final exportPath = 'exports/$safeSlug.tunner';
           String diskStatus = 'Memoria (sin FileSystem conectado)';
           if (fileSystemRepository != null) {
@@ -164,15 +178,20 @@ PROYECTO ACTIVO EN TUNNER STUDIO:
             );
             diskStatus = exportPath;
           }
-          return TunnerOsCommandResult.success('''
+          return TunnerOsCommandResult.success(
+            '''
 [OK] Proyecto exportado exitosamente a formato canonico .tunner:
 - Titulo: $resolvedTitle
 - Peso del archivo: ${bytes.lengthInBytes} bytes
 - Destino: $diskStatus
 - Integridad: Hashes SHA-256 generados y sellados en manifest.json
-'''.trim());
+'''
+                .trim(),
+          );
         } catch (e) {
-          return TunnerOsCommandResult.error('Fallo al exportar el proyecto .tunner: $e');
+          return TunnerOsCommandResult.error(
+            'Fallo al exportar el proyecto .tunner: $e',
+          );
         }
 
       default:
@@ -185,7 +204,9 @@ PROYECTO ACTIVO EN TUNNER STUDIO:
   TunnerOsCommandResult _handleTrain(List<String> args) {
     final earTrainingEngine = _getEarTrainingEngine();
     if (earTrainingEngine == null) {
-      return TunnerOsCommandResult.error('Motor de entrenamiento auditivo no inicializado.');
+      return TunnerOsCommandResult.error(
+        'Motor de entrenamiento auditivo no inicializado.',
+      );
     }
 
     final now = DateTime.now();
@@ -193,16 +214,20 @@ PROYECTO ACTIVO EN TUNNER STUDIO:
     if (args.isEmpty || args[0].toLowerCase() == 'status') {
       final all = earTrainingEngine.getAllItems(now);
       final due = earTrainingEngine.getDueItems(now);
-      final avgRetention = earTrainingEngine.overallRetentionAverage(now) * 100.0;
+      final avgRetention =
+          earTrainingEngine.overallRetentionAverage(now) * 100.0;
       final mastered = all.where((i) => i.repetitions >= 3).length;
 
-      return TunnerOsCommandResult.success('''
+      return TunnerOsCommandResult.success(
+        '''
 [ESTADO DE ENTRENAMIENTO AUDITIVO - REPETICION ESPACIADA EBBINGHAUS]
 - Total de Ejercicios en Catalogo: ${all.length}
 - Ejercicios Pendientes de Repaso: ${due.length}
 - Retencion Cognitiva Promedio: ${avgRetention.toStringAsFixed(1)}%
 - Intervalos Dominados (>= 3 repasos): $mastered / ${all.length}
-'''.trim());
+'''
+            .trim(),
+      );
     }
 
     final subCmd = args[0].toLowerCase();
@@ -215,7 +240,9 @@ PROYECTO ACTIVO EN TUNNER STUDIO:
             '[OK] No hay ejercicios pendientes de repaso. Retencion auditiva por encima del 90%.',
           );
         }
-        final buffer = StringBuffer('EJERCICIOS PENDIENTES DE REPASO:\n-------------------------------\n');
+        final buffer = StringBuffer(
+          'EJERCICIOS PENDIENTES DE REPASO:\n-------------------------------\n',
+        );
         for (final item in due) {
           final ret = item.retentionPercent.toStringAsFixed(1);
           buffer.writeln(
@@ -226,7 +253,9 @@ PROYECTO ACTIVO EN TUNNER STUDIO:
 
       case 'list':
         final all = earTrainingEngine.getAllItems(now);
-        final buffer = StringBuffer('CATALOGO DE ENTRENAMIENTO AUDITIVO:\n----------------------------------\n');
+        final buffer = StringBuffer(
+          'CATALOGO DE ENTRENAMIENTO AUDITIVO:\n----------------------------------\n',
+        );
         for (final item in all) {
           final ret = item.retentionPercent.toStringAsFixed(1);
           buffer.writeln(
@@ -245,7 +274,9 @@ PROYECTO ACTIVO EN TUNNER STUDIO:
         final itemId = args[1];
         final cents = double.tryParse(args[2]);
         if (cents == null) {
-          return TunnerOsCommandResult.error('El error en cents debe ser un numero decimal.');
+          return TunnerOsCommandResult.error(
+            'El error en cents debe ser un numero decimal.',
+          );
         }
 
         final time = args.length >= 4 ? (double.tryParse(args[3]) ?? 2.0) : 2.0;
@@ -261,7 +292,8 @@ PROYECTO ACTIVO EN TUNNER STUDIO:
             responseTimeSeconds: time,
             timestamp: now,
           );
-          return TunnerOsCommandResult.success('''
+          return TunnerOsCommandResult.success(
+            '''
 [EVALUACION PEDAGOGICA EBBINGHAUS]
 - Ejercicio: ${result.updatedItem.name} (${result.updatedItem.id})
 - Calificacion de Calidad: ${result.qualityGrade}/5
@@ -270,14 +302,20 @@ PROYECTO ACTIVO EN TUNNER STUDIO:
 - Nueva Estabilidad: ${result.updatedItem.stabilityDays.toStringAsFixed(2)} dias
 - Proximo Repaso: ${result.updatedItem.nextReviewDate.toIso8601String().substring(0, 16)}
 - Diagnostico: ${result.cognitiveFeedback}
-'''.trim());
+'''
+                .trim(),
+          );
         } catch (e) {
-          return TunnerOsCommandResult.error('Error al evaluar ejercicio: ${e.toString()}');
+          return TunnerOsCommandResult.error(
+            'Error al evaluar ejercicio: ${e.toString()}',
+          );
         }
 
       case 'reset':
         earTrainingEngine.reset();
-        return TunnerOsCommandResult.success('[OK] Catalogo de entrenamiento auditivo reiniciado al estado base.');
+        return TunnerOsCommandResult.success(
+          '[OK] Catalogo de entrenamiento auditivo reiniciado al estado base.',
+        );
 
       default:
         return TunnerOsCommandResult.error(
@@ -289,7 +327,9 @@ PROYECTO ACTIVO EN TUNNER STUDIO:
   Future<TunnerOsCommandResult> _handleVocal(List<String> args) async {
     final vocalEvaluator = _getVocalEvaluator();
     if (vocalEvaluator == null) {
-      return TunnerOsCommandResult.error('[ERROR] Evaluador de estabilidad vocal no inicializado.');
+      return TunnerOsCommandResult.error(
+        '[ERROR] Evaluador de estabilidad vocal no inicializado.',
+      );
     }
 
     final onReadCapturedFrequencies = _getOnReadCapturedFrequencies();
@@ -297,12 +337,17 @@ PROYECTO ACTIVO EN TUNNER STUDIO:
     final fileSystemRepository = _getFileSystemRepository();
 
     if (args.isEmpty || args[0].toLowerCase() == 'eval') {
-      final targetHz = args.length >= 2 ? (double.tryParse(args[1]) ?? 440.0) : 440.0;
+      final targetHz = args.length >= 2
+          ? (double.tryParse(args[1]) ?? 440.0)
+          : 440.0;
       if (targetHz <= 0.0) {
-        return TunnerOsCommandResult.error('La frecuencia target debe ser positiva.');
+        return TunnerOsCommandResult.error(
+          'La frecuencia target debe ser positiva.',
+        );
       }
 
-      final capturedFreqs = onReadCapturedFrequencies?.call() ?? const <double>[];
+      final capturedFreqs =
+          onReadCapturedFrequencies?.call() ?? const <double>[];
       final capturedAmps = onReadCapturedAmplitudes?.call() ?? const <double>[];
       if (capturedFreqs.isEmpty) {
         return TunnerOsCommandResult.error(
@@ -321,7 +366,8 @@ PROYECTO ACTIVO EN TUNNER STUDIO:
         targetFrequencyHz: targetHz,
       );
 
-      return TunnerOsCommandResult.success('''
+      return TunnerOsCommandResult.success(
+        '''
 [INFORME DE EVALUACION VOCAL Y ESTABILIDAD ACUSTICA]
 - ID Evaluacion: ${eval.evaluationId}
 - Frecuencia Target: ${eval.targetFrequencyHz.toStringAsFixed(1)} Hz | Media: ${eval.measuredMeanFrequencyHz.toStringAsFixed(1)} Hz
@@ -332,19 +378,26 @@ PROYECTO ACTIVO EN TUNNER STUDIO:
 - Calificacion Global: ${eval.overallScore.toStringAsFixed(1)} / 100
 - Dictamen: ${eval.classificationLabel}
 - Sello SHA-256: ${eval.payloadHashSha256}
-'''.trim());
+'''
+            .trim(),
+      );
     }
 
     final subCmd = args[0].toLowerCase();
     if (subCmd == 'cert' || subCmd == 'certificate') {
       if (args.length < 2) {
-        return TunnerOsCommandResult.error('Sintaxis: vocal cert <nombre_estudiante> [target_hz]');
+        return TunnerOsCommandResult.error(
+          'Sintaxis: vocal cert <nombre_estudiante> [target_hz]',
+        );
       }
 
       final studentName = args[1].replaceAll('"', '');
-      final targetHz = args.length >= 3 ? (double.tryParse(args[2]) ?? 440.0) : 440.0;
+      final targetHz = args.length >= 3
+          ? (double.tryParse(args[2]) ?? 440.0)
+          : 440.0;
 
-      final capturedFreqs = onReadCapturedFrequencies?.call() ?? const <double>[];
+      final capturedFreqs =
+          onReadCapturedFrequencies?.call() ?? const <double>[];
       final capturedAmps = onReadCapturedAmplitudes?.call() ?? const <double>[];
       if (capturedFreqs.isEmpty) {
         return TunnerOsCommandResult.error(
@@ -370,7 +423,10 @@ PROYECTO ACTIVO EN TUNNER STUDIO:
         targetFrequencyHz: targetHz,
       );
 
-      final safeStudent = studentName.replaceAll(RegExp(r'[^a-zA-Z0-9_-]'), '_');
+      final safeStudent = studentName.replaceAll(
+        RegExp(r'[^a-zA-Z0-9_-]'),
+        '_',
+      );
       final certPath = 'certificates/${safeStudent}_vocal_cert.pdf';
       String savedCertStatus = 'Memoria';
       if (fileSystemRepository != null) {
@@ -381,7 +437,8 @@ PROYECTO ACTIVO EN TUNNER STUDIO:
         savedCertStatus = certPath;
       }
 
-      return TunnerOsCommandResult.success('''
+      return TunnerOsCommandResult.success(
+        '''
 [CERTIFICADO OFICIAL DE CONSERVATORIO GENERADO EXITOSAMENTE]
 - Formato: Binario Vectorial PDF-1.4 (ISO 32000-1)
 - Tamano del Documento: ${pdfBytes.length} bytes
@@ -390,7 +447,9 @@ PROYECTO ACTIVO EN TUNNER STUDIO:
 - Calificacion: ${eval.overallScore.toStringAsFixed(1)} / 100 (${eval.classificationLabel})
 - Sello Digital SHA-256 (Inmutable):
   ${eval.payloadHashSha256}
-'''.trim());
+'''
+            .trim(),
+      );
     }
 
     return TunnerOsCommandResult.error(
@@ -429,14 +488,18 @@ PROYECTO ACTIVO EN TUNNER STUDIO:
         buffer.writeln('Comando    : dsl load ${t.id}');
         buffer.writeln();
       }
-      buffer.write("Escribe 'dsl load <id>' para compilar y ejecutar una plantilla.");
+      buffer.write(
+        "Escribe 'dsl load <id>' para compilar y ejecutar una plantilla.",
+      );
       return TunnerOsCommandResult.success(buffer.toString().trim());
     }
 
     if (lowerScript.startsWith('load ') || lowerScript == 'load') {
       final parts = script.split(RegExp(r'\s+'));
       if (parts.length < 2 || parts[1].trim().isEmpty) {
-        final available = TunnerDslTemplateCatalog.allTemplates.map((t) => t.id).join(', ');
+        final available = TunnerDslTemplateCatalog.allTemplates
+            .map((t) => t.id)
+            .join(', ');
         return TunnerOsCommandResult.error(
           'Sintaxis: dsl load <plantilla_id>. Plantillas disponibles: $available',
         );
@@ -444,7 +507,9 @@ PROYECTO ACTIVO EN TUNNER STUDIO:
       final templateId = parts[1].trim();
       final template = TunnerDslTemplateCatalog.findById(templateId);
       if (template == null) {
-        final available = TunnerDslTemplateCatalog.allTemplates.map((t) => t.id).join(', ');
+        final available = TunnerDslTemplateCatalog.allTemplates
+            .map((t) => t.id)
+            .join(', ');
         return TunnerOsCommandResult.error(
           "Plantilla '$templateId' no encontrada en el catalogo canónico. Disponibles: $available",
         );
@@ -484,14 +549,19 @@ PROYECTO ACTIVO EN TUNNER STUDIO:
       );
     }
 
-    final eventSummary = report.generatedEvents.map((e) => '  - ${e.toString()}').join('\n');
+    final eventSummary = report.generatedEvents
+        .map((e) => '  - ${e.toString()}')
+        .join('\n');
     final header = headerPrefix != null ? '$headerPrefix\n' : '';
-    return TunnerOsCommandResult.success('''
+    return TunnerOsCommandResult.success(
+      '''
 $header[TUNNER DSL EXECUTION REPORT]
 - Sentencias procesadas: ${report.totalStatementsExecuted}
 - Tiempo de evaluacion: ${report.executionTimeMicroseconds} us
 - Eventos de audio despachados: ${report.generatedEvents.length}
 ${eventSummary.isNotEmpty ? 'Eventos despachados:\n$eventSummary' : ''}
-'''.trim());
+'''
+          .trim(),
+    );
   }
 }

@@ -136,7 +136,9 @@ void main() {
           findsNothing,
         );
 
-        await tester.tap(find.byKey(const Key('btn_open_dorico_quick_popover')));
+        await tester.tap(
+          find.byKey(const Key('btn_open_dorico_quick_popover')),
+        );
         await tester.pumpAndSettle();
 
         expect(

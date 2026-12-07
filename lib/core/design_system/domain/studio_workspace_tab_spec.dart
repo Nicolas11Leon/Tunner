@@ -50,8 +50,8 @@ class StudioWorkspaceTabSpec {
   String get id => tabId.id;
 
   /// Catálogo canónico ordenado de las 6 pestañas DAW de Tunner Studio.
-  static const List<StudioWorkspaceTabSpec> canonicalTabs =
-      <StudioWorkspaceTabSpec>[
+  static const List<StudioWorkspaceTabSpec>
+  canonicalTabs = <StudioWorkspaceTabSpec>[
     StudioWorkspaceTabSpec(
       tabId: StudioWorkspaceTabId.home,
       index: 0,
@@ -87,7 +87,8 @@ class StudioWorkspaceTabSpec {
       windowMenuTitle: '3. Conservatorio & Pedagogía',
       desktopShortcut: 'F3',
       windowShortcut: 'Alt+3',
-      breadcrumb: 'tunner / Conservatorio / Tutor de Compás & Detección Rushing',
+      breadcrumb:
+          'tunner / Conservatorio / Tutor de Compás & Detección Rushing',
       activeItemId: 'item_learning',
       iconId: StudioIconId.modulePedagogy,
     ),

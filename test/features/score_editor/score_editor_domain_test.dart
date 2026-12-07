@@ -26,10 +26,26 @@ void main() {
               index: 0,
               timeSignature: TimeSignature.commonTime44,
               notes: [
-                HierarchicalNote.note(startTick: 0, durationTicks: 4, noteName: 'Do4'),
-                HierarchicalNote.note(startTick: 4, durationTicks: 4, noteName: 'Re4'),
-                HierarchicalNote.note(startTick: 8, durationTicks: 4, noteName: 'Mi4'),
-                HierarchicalNote.note(startTick: 12, durationTicks: 4, noteName: 'Fa4'),
+                HierarchicalNote.note(
+                  startTick: 0,
+                  durationTicks: 4,
+                  noteName: 'Do4',
+                ),
+                HierarchicalNote.note(
+                  startTick: 4,
+                  durationTicks: 4,
+                  noteName: 'Re4',
+                ),
+                HierarchicalNote.note(
+                  startTick: 8,
+                  durationTicks: 4,
+                  noteName: 'Mi4',
+                ),
+                HierarchicalNote.note(
+                  startTick: 12,
+                  durationTicks: 4,
+                  noteName: 'Fa4',
+                ),
               ],
             ),
           ],
@@ -92,24 +108,36 @@ void main() {
       expect(notes[2].startTick, 8);
     });
 
-    test('addMeasure and removeMeasure manipulate score measures count correctly', () {
-      expect(initialPackage.score.measures.length, 1);
+    test(
+      'addMeasure and removeMeasure manipulate score measures count correctly',
+      () {
+        expect(initialPackage.score.measures.length, 1);
 
-      final added = ops.addMeasure(package: initialPackage);
-      expect(added.score.measures.length, 2);
-      expect(added.score.measures.last.index, 1);
-      expect(added.score.measures.last.notes.first.noteName, '--'); // Empty rest
+        final added = ops.addMeasure(package: initialPackage);
+        expect(added.score.measures.length, 2);
+        expect(added.score.measures.last.index, 1);
+        expect(
+          added.score.measures.last.notes.first.noteName,
+          '--',
+        ); // Empty rest
 
-      final removed = ops.removeMeasure(package: added, measureIndex: 1);
-      expect(removed.score.measures.length, 1);
+        final removed = ops.removeMeasure(package: added, measureIndex: 1);
+        expect(removed.score.measures.length, 1);
 
-      // Cannot remove the only remaining measure
-      final cantRemoveLast = ops.removeMeasure(package: removed, measureIndex: 0);
-      expect(cantRemoveLast.score.measures.length, 1);
-    });
+        // Cannot remove the only remaining measure
+        final cantRemoveLast = ops.removeMeasure(
+          package: removed,
+          measureIndex: 0,
+        );
+        expect(cantRemoveLast.score.measures.length, 1);
+      },
+    );
 
     test('transposeScore shifts all melodic notes by given semitones', () {
-      final transposed = ops.transposeScore(package: initialPackage, semitones: 2);
+      final transposed = ops.transposeScore(
+        package: initialPackage,
+        semitones: 2,
+      );
       final notes = transposed.score.measures.first.notes;
 
       // Do4 + 2 semitones -> Re4

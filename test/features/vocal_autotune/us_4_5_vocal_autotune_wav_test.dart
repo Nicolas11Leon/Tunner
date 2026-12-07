@@ -67,7 +67,10 @@ double _estimateDominantFreqByZeroCrossings(
   int? endOffset,
 }) {
   final int start = startOffset.clamp(0, samples.length);
-  final int end = (endOffset ?? samples.length - 200).clamp(start, samples.length);
+  final int end = (endOffset ?? samples.length - 200).clamp(
+    start,
+    samples.length,
+  );
   int crossings = 0;
   for (int i = start + 1; i < end; i++) {
     if (samples[i - 1] <= 0.0 && samples[i] > 0.0) {
@@ -231,16 +234,26 @@ void main() {
 
         final Uint8List tunedWavBytes = tunedFile.readAsBytesSync();
         expect(tunedWavBytes.length, equals(rawWav.length));
-        expect(String.fromCharCodes(tunedWavBytes.sublist(0, 4)), equals('RIFF'));
-        expect(String.fromCharCodes(tunedWavBytes.sublist(8, 12)), equals('WAVE'));
+        expect(
+          String.fromCharCodes(tunedWavBytes.sublist(0, 4)),
+          equals('RIFF'),
+        );
+        expect(
+          String.fromCharCodes(tunedWavBytes.sublist(8, 12)),
+          equals('WAVE'),
+        );
         expect(tunedWavBytes, isNot(equals(rawWav)));
 
         final Float64List decodedOrig = _decodeMonoWavSamples(rawWav);
         final Float64List decodedTuned = _decodeMonoWavSamples(tunedWavBytes);
-        final double origFreq =
-            _estimateDominantFreqByZeroCrossings(decodedOrig, sampleRate);
-        final double tunedFreq =
-            _estimateDominantFreqByZeroCrossings(decodedTuned, sampleRate);
+        final double origFreq = _estimateDominantFreqByZeroCrossings(
+          decodedOrig,
+          sampleRate,
+        );
+        final double tunedFreq = _estimateDominantFreqByZeroCrossings(
+          decodedTuned,
+          sampleRate,
+        );
 
         expect(origFreq, closeTo(430.0, 5.0));
         expect(tunedFreq, closeTo(440.0, 6.0));
@@ -302,7 +315,10 @@ void main() {
           disablePlatformPlugins: true,
         );
         final rootVm = root.createTunerViewModel(seedDefaults: false);
-        expect(rootVm.applyAutoTuneToRecordingTake('non_existent'), completion(isNull));
+        expect(
+          rootVm.applyAutoTuneToRecordingTake('non_existent'),
+          completion(isNull),
+        );
         rootVm.dispose();
         root.dispose();
       },
@@ -354,10 +370,14 @@ void main() {
         expect(meanAbsDiff, greaterThan(0.01));
 
         final double centroidOrig = _computeSpectralCentroid(vowel, sampleRate);
-        final double centroidPreserved =
-            _computeSpectralCentroid(withFormants, sampleRate);
-        final double centroidResampled =
-            _computeSpectralCentroid(withoutFormants, sampleRate);
+        final double centroidPreserved = _computeSpectralCentroid(
+          withFormants,
+          sampleRate,
+        );
+        final double centroidResampled = _computeSpectralCentroid(
+          withoutFormants,
+          sampleRate,
+        );
 
         // El re-muestreo directo desplaza los formantes hacia arriba aumentando el centroide
         expect(centroidResampled, greaterThan(centroidOrig + 150.0));
@@ -369,208 +389,221 @@ void main() {
       },
     );
 
-    test('Soporta extremo grave A0 (27.5 Hz) sin clamping artificial a 50 Hz', () {
-      const int len = 8192;
-      final Float64List lowTone = Float64List(len);
-      for (int i = 0; i < len; i++) {
-        lowTone[i] = 0.65 * math.sin(2.0 * math.pi * 27.5 * (i / sampleRate));
-      }
+    test(
+      'Soporta extremo grave A0 (27.5 Hz) sin clamping artificial a 50 Hz',
+      () {
+        const int len = 8192;
+        final Float64List lowTone = Float64List(len);
+        for (int i = 0; i < len; i++) {
+          lowTone[i] = 0.65 * math.sin(2.0 * math.pi * 27.5 * (i / sampleRate));
+        }
 
-      final Float64List shiftedA0 = shifter.shiftPitch(
-        inputSamples: lowTone,
-        pitchShiftRatio: 1.12,
-        detectedPitchHz: 27.5,
-        sampleRate: sampleRate,
-        preserveFormants: true,
-      );
+        final Float64List shiftedA0 = shifter.shiftPitch(
+          inputSamples: lowTone,
+          pitchShiftRatio: 1.12,
+          detectedPitchHz: 27.5,
+          sampleRate: sampleRate,
+          preserveFormants: true,
+        );
 
-      final Float64List shiftedClamped50 = shifter.shiftPitch(
-        inputSamples: lowTone,
-        pitchShiftRatio: 1.12,
-        detectedPitchHz: 50.0,
-        sampleRate: sampleRate,
-        preserveFormants: true,
-      );
+        final Float64List shiftedClamped50 = shifter.shiftPitch(
+          inputSamples: lowTone,
+          pitchShiftRatio: 1.12,
+          detectedPitchHz: 50.0,
+          sampleRate: sampleRate,
+          preserveFormants: true,
+        );
 
-      expect(shiftedA0.length, equals(len));
-      double diffFromInput = 0.0;
-      double diffFrom50Hz = 0.0;
-      for (int i = 0; i < len; i++) {
-        expect(shiftedA0[i].isNaN, isFalse);
-        expect(shiftedA0[i], inInclusiveRange(-1.0, 1.0));
-        diffFromInput += (shiftedA0[i] - lowTone[i]).abs();
-        diffFrom50Hz += (shiftedA0[i] - shiftedClamped50[i]).abs();
-      }
-      expect(diffFromInput / len, greaterThan(0.005));
-      expect(diffFrom50Hz / len, greaterThan(0.005));
-    });
+        expect(shiftedA0.length, equals(len));
+        double diffFromInput = 0.0;
+        double diffFrom50Hz = 0.0;
+        for (int i = 0; i < len; i++) {
+          expect(shiftedA0[i].isNaN, isFalse);
+          expect(shiftedA0[i], inInclusiveRange(-1.0, 1.0));
+          diffFromInput += (shiftedA0[i] - lowTone[i]).abs();
+          diffFrom50Hz += (shiftedA0[i] - shiftedClamped50[i]).abs();
+        }
+        expect(diffFromInput / len, greaterThan(0.005));
+        expect(diffFrom50Hz / len, greaterThan(0.005));
+      },
+    );
 
-    test('Soporta extremo agudo C8 (4186.0 Hz) sin clamping artificial a 1500 Hz', () {
-      const int len = 2048;
-      final Float64List highTone = Float64List(len);
-      for (int i = 0; i < len; i++) {
-        highTone[i] = 0.65 * math.sin(2.0 * math.pi * 4186.0 * (i / sampleRate));
-      }
+    test(
+      'Soporta extremo agudo C8 (4186.0 Hz) sin clamping artificial a 1500 Hz',
+      () {
+        const int len = 2048;
+        final Float64List highTone = Float64List(len);
+        for (int i = 0; i < len; i++) {
+          highTone[i] =
+              0.65 * math.sin(2.0 * math.pi * 4186.0 * (i / sampleRate));
+        }
 
-      final Float64List shiftedC8 = shifter.shiftPitch(
-        inputSamples: highTone,
-        pitchShiftRatio: 0.90,
-        detectedPitchHz: 4186.0,
-        sampleRate: sampleRate,
-        preserveFormants: false,
-      );
+        final Float64List shiftedC8 = shifter.shiftPitch(
+          inputSamples: highTone,
+          pitchShiftRatio: 0.90,
+          detectedPitchHz: 4186.0,
+          sampleRate: sampleRate,
+          preserveFormants: false,
+        );
 
-      final Float64List shifted1500 = shifter.shiftPitch(
-        inputSamples: highTone,
-        pitchShiftRatio: 0.90,
-        detectedPitchHz: 1500.0,
-        sampleRate: sampleRate,
-        preserveFormants: false,
-      );
+        final Float64List shifted1500 = shifter.shiftPitch(
+          inputSamples: highTone,
+          pitchShiftRatio: 0.90,
+          detectedPitchHz: 1500.0,
+          sampleRate: sampleRate,
+          preserveFormants: false,
+        );
 
-      expect(shiftedC8.length, equals(len));
-      double diffFromInput = 0.0;
-      double diffFrom1500Hz = 0.0;
-      for (int i = 0; i < len; i++) {
-        expect(shiftedC8[i].isNaN, isFalse);
-        expect(shiftedC8[i], inInclusiveRange(-1.0, 1.0));
-        diffFromInput += (shiftedC8[i] - highTone[i]).abs();
-        diffFrom1500Hz += (shiftedC8[i] - shifted1500[i]).abs();
-      }
-      expect(diffFromInput / len, greaterThan(0.05));
-      expect(diffFrom1500Hz / len, greaterThan(0.01));
-    });
+        expect(shiftedC8.length, equals(len));
+        double diffFromInput = 0.0;
+        double diffFrom1500Hz = 0.0;
+        for (int i = 0; i < len; i++) {
+          expect(shiftedC8[i].isNaN, isFalse);
+          expect(shiftedC8[i], inInclusiveRange(-1.0, 1.0));
+          diffFromInput += (shiftedC8[i] - highTone[i]).abs();
+          diffFrom1500Hz += (shiftedC8[i] - shifted1500[i]).abs();
+        }
+        expect(diffFromInput / len, greaterThan(0.05));
+        expect(diffFrom1500Hz / len, greaterThan(0.01));
+      },
+    );
   });
 
   group('US-4.5 VocalScoreConverter Insercion de Silencios Cuantizados', () {
     const VocalScoreConverter converter = VocalScoreConverter();
 
-    test('Inserta silencios cuantizados HierarchicalNote.rest para brechas iniciales e intermedias', () {
-      // A 120 BPM: 1 beat = 500 ms, 1 tick (semicorchea) = 125 ms
-      final List<TimedPitchSample> samples = [
-        // Silencio inicial de 500 ms (4 ticks)
-        const TimedPitchSample(
-          timeMs: 0,
-          frequencyHz: 0.0,
-          centsDeviation: 0.0,
-          targetNoteName: '--',
-          isSilent: true,
-        ),
-        // Nota 1: Do4 de 500 ms a 740 ms (~240 ms -> 2 ticks)
-        ...List.generate(
-          13,
-          (i) => TimedPitchSample(
-            timeMs: 500 + (i * 20),
-            frequencyHz: 261.63,
+    test(
+      'Inserta silencios cuantizados HierarchicalNote.rest para brechas iniciales e intermedias',
+      () {
+        // A 120 BPM: 1 beat = 500 ms, 1 tick (semicorchea) = 125 ms
+        final List<TimedPitchSample> samples = [
+          // Silencio inicial de 500 ms (4 ticks)
+          const TimedPitchSample(
+            timeMs: 0,
+            frequencyHz: 0.0,
             centsDeviation: 0.0,
-            targetNoteName: 'Do4',
+            targetNoteName: '--',
+            isSilent: true,
           ),
-        ),
-        // Brecha intermedia de 500 ms (740 ms a 1240 ms -> 4 ticks)
-        const TimedPitchSample(
-          timeMs: 900,
-          frequencyHz: 0.0,
-          centsDeviation: 0.0,
-          targetNoteName: '--',
-          isSilent: true,
-        ),
-        // Nota 2: Sol4 de 1240 ms a 1480 ms (~240 ms -> 2 ticks)
-        ...List.generate(
-          13,
-          (i) => TimedPitchSample(
-            timeMs: 1240 + (i * 20),
-            frequencyHz: 392.00,
+          // Nota 1: Do4 de 500 ms a 740 ms (~240 ms -> 2 ticks)
+          ...List.generate(
+            13,
+            (i) => TimedPitchSample(
+              timeMs: 500 + (i * 20),
+              frequencyHz: 261.63,
+              centsDeviation: 0.0,
+              targetNoteName: 'Do4',
+            ),
+          ),
+          // Brecha intermedia de 500 ms (740 ms a 1240 ms -> 4 ticks)
+          const TimedPitchSample(
+            timeMs: 900,
+            frequencyHz: 0.0,
             centsDeviation: 0.0,
-            targetNoteName: 'Sol4',
+            targetNoteName: '--',
+            isSilent: true,
           ),
-        ),
-      ];
-
-      final result = converter.convertTrackToScore(
-        pitchTrack: samples,
-        bpm: 120,
-        timeSignature: TimeSignature.commonTime44,
-      );
-
-      expect(result.totalNotes, equals(2));
-      expect(result.package.score.isValidScore, isTrue);
-
-      final notes = result.package.score.measures.first.notes;
-      expect(notes.length, equals(5));
-      expect(notes[0].isRest, isTrue);
-      expect(notes[0].startTick, equals(0));
-      expect(notes[0].durationTicks, equals(4));
-
-      expect(notes[1].isRest, isFalse);
-      expect(notes[1].noteName, equals('Do4'));
-      expect(notes[1].startTick, equals(4));
-      expect(notes[1].durationTicks, equals(2));
-
-      expect(notes[2].isRest, isTrue);
-      expect(notes[2].startTick, equals(6));
-      expect(notes[2].durationTicks, equals(4));
-
-      expect(notes[3].isRest, isFalse);
-      expect(notes[3].noteName, equals('Sol4'));
-      expect(notes[3].startTick, equals(10));
-      expect(notes[3].durationTicks, equals(2));
-
-      expect(notes[4].isRest, isTrue);
-      expect(notes[4].startTick, equals(12));
-      expect(notes[4].durationTicks, equals(4));
-    });
-
-    test('Divide silencios extensos a traves de limites de compas manteniendo validez metrica', () {
-      // A 120 BPM: msPerTick = 125 ms.
-      // Nota 1: 0..240 ms (2 ticks).
-      // Brecha: 240..2740 ms = 2500 ms = 20 ticks (cruza del compas 0 al compas 1).
-      // Nota 2: 2740..2980 ms (2 ticks).
-      final List<TimedPitchSample> samples = [
-        ...List.generate(
-          13,
-          (i) => TimedPitchSample(
-            timeMs: i * 20,
-            frequencyHz: 440.0,
-            centsDeviation: 0.0,
-            targetNoteName: 'La4',
+          // Nota 2: Sol4 de 1240 ms a 1480 ms (~240 ms -> 2 ticks)
+          ...List.generate(
+            13,
+            (i) => TimedPitchSample(
+              timeMs: 1240 + (i * 20),
+              frequencyHz: 392.00,
+              centsDeviation: 0.0,
+              targetNoteName: 'Sol4',
+            ),
           ),
-        ),
-        ...List.generate(
-          13,
-          (i) => TimedPitchSample(
-            timeMs: 2740 + (i * 20),
-            frequencyHz: 493.88,
-            centsDeviation: 0.0,
-            targetNoteName: 'Si4',
+        ];
+
+        final result = converter.convertTrackToScore(
+          pitchTrack: samples,
+          bpm: 120,
+          timeSignature: TimeSignature.commonTime44,
+        );
+
+        expect(result.totalNotes, equals(2));
+        expect(result.package.score.isValidScore, isTrue);
+
+        final notes = result.package.score.measures.first.notes;
+        expect(notes.length, equals(5));
+        expect(notes[0].isRest, isTrue);
+        expect(notes[0].startTick, equals(0));
+        expect(notes[0].durationTicks, equals(4));
+
+        expect(notes[1].isRest, isFalse);
+        expect(notes[1].noteName, equals('Do4'));
+        expect(notes[1].startTick, equals(4));
+        expect(notes[1].durationTicks, equals(2));
+
+        expect(notes[2].isRest, isTrue);
+        expect(notes[2].startTick, equals(6));
+        expect(notes[2].durationTicks, equals(4));
+
+        expect(notes[3].isRest, isFalse);
+        expect(notes[3].noteName, equals('Sol4'));
+        expect(notes[3].startTick, equals(10));
+        expect(notes[3].durationTicks, equals(2));
+
+        expect(notes[4].isRest, isTrue);
+        expect(notes[4].startTick, equals(12));
+        expect(notes[4].durationTicks, equals(4));
+      },
+    );
+
+    test(
+      'Divide silencios extensos a traves de limites de compas manteniendo validez metrica',
+      () {
+        // A 120 BPM: msPerTick = 125 ms.
+        // Nota 1: 0..240 ms (2 ticks).
+        // Brecha: 240..2740 ms = 2500 ms = 20 ticks (cruza del compas 0 al compas 1).
+        // Nota 2: 2740..2980 ms (2 ticks).
+        final List<TimedPitchSample> samples = [
+          ...List.generate(
+            13,
+            (i) => TimedPitchSample(
+              timeMs: i * 20,
+              frequencyHz: 440.0,
+              centsDeviation: 0.0,
+              targetNoteName: 'La4',
+            ),
           ),
-        ),
-      ];
+          ...List.generate(
+            13,
+            (i) => TimedPitchSample(
+              timeMs: 2740 + (i * 20),
+              frequencyHz: 493.88,
+              centsDeviation: 0.0,
+              targetNoteName: 'Si4',
+            ),
+          ),
+        ];
 
-      final result = converter.convertTrackToScore(
-        pitchTrack: samples,
-        bpm: 120,
-        timeSignature: TimeSignature.commonTime44,
-      );
+        final result = converter.convertTrackToScore(
+          pitchTrack: samples,
+          bpm: 120,
+          timeSignature: TimeSignature.commonTime44,
+        );
 
-      expect(result.totalNotes, equals(2));
-      expect(result.package.score.measures.length, equals(2));
-      expect(result.package.score.isValidScore, isTrue);
+        expect(result.totalNotes, equals(2));
+        expect(result.package.score.measures.length, equals(2));
+        expect(result.package.score.isValidScore, isTrue);
 
-      final m0Notes = result.package.score.measures[0].notes;
-      expect(m0Notes[0].noteName, equals('La4'));
-      expect(m0Notes[0].startTick, equals(0));
-      expect(m0Notes[0].durationTicks, equals(2));
-      expect(m0Notes[1].isRest, isTrue);
-      expect(m0Notes[1].startTick, equals(2));
-      expect(m0Notes[1].durationTicks, equals(14));
+        final m0Notes = result.package.score.measures[0].notes;
+        expect(m0Notes[0].noteName, equals('La4'));
+        expect(m0Notes[0].startTick, equals(0));
+        expect(m0Notes[0].durationTicks, equals(2));
+        expect(m0Notes[1].isRest, isTrue);
+        expect(m0Notes[1].startTick, equals(2));
+        expect(m0Notes[1].durationTicks, equals(14));
 
-      final m1Notes = result.package.score.measures[1].notes;
-      expect(m1Notes[0].isRest, isTrue);
-      expect(m1Notes[0].startTick, equals(0));
-      expect(m1Notes[0].durationTicks, equals(6));
-      expect(m1Notes[1].noteName, equals('Si4'));
-      expect(m1Notes[1].startTick, equals(6));
-      expect(m1Notes[1].durationTicks, equals(2));
-    });
+        final m1Notes = result.package.score.measures[1].notes;
+        expect(m1Notes[0].isRest, isTrue);
+        expect(m1Notes[0].startTick, equals(0));
+        expect(m1Notes[0].durationTicks, equals(6));
+        expect(m1Notes[1].noteName, equals('Si4'));
+        expect(m1Notes[1].startTick, equals(6));
+        expect(m1Notes[1].durationTicks, equals(2));
+      },
+    );
   });
 }

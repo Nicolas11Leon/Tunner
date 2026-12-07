@@ -19,10 +19,11 @@ void main() {
     late StudioMasterClockService clockService;
 
     setUp(() {
-      final initialMatrix = AudioDeviceMatrixEntity.defaultConfiguration().copyWith(
-        availableInputs: [AudioDeviceEntity.systemDefault()],
-        availableOutputs: [AudioDeviceEntity.defaultOutput()],
-      );
+      final initialMatrix = AudioDeviceMatrixEntity.defaultConfiguration()
+          .copyWith(
+            availableInputs: [AudioDeviceEntity.systemDefault()],
+            availableOutputs: [AudioDeviceEntity.defaultOutput()],
+          );
 
       matrixService = StudioAudioDeviceMatrixService(
         outputEngine: StudioAudioEngine(),
@@ -58,9 +59,7 @@ void main() {
           body: SizedBox(
             height: 600,
             width: 800,
-            child: StudioDslTerminalPanelWidget(
-              kernel: kernel,
-            ),
+            child: StudioDslTerminalPanelWidget(kernel: kernel),
           ),
         ),
       );
@@ -94,25 +93,33 @@ void main() {
       expect(find.textContaining('tempo 128;'), findsOneWidget);
     });
 
-    testWidgets('executing script updates output log and adjusts audio parameters', (tester) async {
-      await tester.pumpWidget(createTestWidget());
-      await tester.pumpAndSettle();
+    testWidgets(
+      'executing script updates output log and adjusts audio parameters',
+      (tester) async {
+        await tester.pumpWidget(createTestWidget());
+        await tester.pumpAndSettle();
 
-      // Ejecutar Quick Jam que esta precargado
-      await tester.tap(find.text('Ejecutar (Ctrl+Enter)'));
-      await tester.pumpAndSettle();
+        // Ejecutar Quick Jam que esta precargado
+        await tester.tap(find.text('Ejecutar (Ctrl+Enter)'));
+        await tester.pumpAndSettle();
 
-      expect(find.textContaining('EVALUACION'), findsOneWidget);
-      expect(find.textContaining('[TUNNER DSL EXECUTION REPORT]'), findsOneWidget);
-      expect(clockService.bpm, 128.0);
+        expect(find.textContaining('EVALUACION'), findsOneWidget);
+        expect(
+          find.textContaining('[TUNNER DSL EXECUTION REPORT]'),
+          findsOneWidget,
+        );
+        expect(clockService.bpm, 128.0);
 
-      // Despejar timers de liberacion acustica y detener el reloj
-      await tester.pump(const Duration(seconds: 2));
-      clockService.stopTransport();
-      await tester.pumpAndSettle();
-    });
+        // Despejar timers de liberacion acustica y detener el reloj
+        await tester.pump(const Duration(seconds: 2));
+        clockService.stopTransport();
+        await tester.pumpAndSettle();
+      },
+    );
 
-    testWidgets('clearing output removes previous evaluation logs', (tester) async {
+    testWidgets('clearing output removes previous evaluation logs', (
+      tester,
+    ) async {
       await tester.pumpWidget(createTestWidget());
       await tester.pumpAndSettle();
 
@@ -123,7 +130,9 @@ void main() {
       expect(find.textContaining('[TUNNER STUDIO REPL READY]'), findsNothing);
     });
 
-    testWidgets('executing syntax error displays error diagnosis in red text', (tester) async {
+    testWidgets('executing syntax error displays error diagnosis in red text', (
+      tester,
+    ) async {
       await tester.pumpWidget(createTestWidget());
       await tester.pumpAndSettle();
 
@@ -134,7 +143,10 @@ void main() {
       await tester.tap(find.text('Ejecutar (Ctrl+Enter)'));
       await tester.pumpAndSettle();
 
-      expect(find.textContaining('Error de sintaxis en script Tunner DSL'), findsOneWidget);
+      expect(
+        find.textContaining('Error de sintaxis en script Tunner DSL'),
+        findsOneWidget,
+      );
     });
   });
 }

@@ -6,7 +6,8 @@ class StudioModularPlug {
   final String label;
   final String toolId;
   final StudioPlugType type;
-  final String? connectedChannelId; // p. ej. 'canal_a', 'canal_b', 'canal_c', 'canal_d'
+  final String?
+  connectedChannelId; // p. ej. 'canal_a', 'canal_b', 'canal_c', 'canal_d'
   final bool isCarryingSignal;
 
   const StudioModularPlug({
@@ -18,7 +19,8 @@ class StudioModularPlug {
     this.isCarryingSignal = false,
   });
 
-  bool get isConnected => connectedChannelId != null && connectedChannelId!.isNotEmpty;
+  bool get isConnected =>
+      connectedChannelId != null && connectedChannelId!.isNotEmpty;
   bool get isInput => type.isInput;
   bool get isOutput => type.isOutput;
 
@@ -36,7 +38,9 @@ class StudioModularPlug {
       label: label ?? this.label,
       toolId: toolId ?? this.toolId,
       type: type ?? this.type,
-      connectedChannelId: clearConnection ? null : (connectedChannelId ?? this.connectedChannelId),
+      connectedChannelId: clearConnection
+          ? null
+          : (connectedChannelId ?? this.connectedChannelId),
       isCarryingSignal: isCarryingSignal ?? this.isCarryingSignal,
     );
   }
@@ -54,5 +58,12 @@ class StudioModularPlug {
   }
 
   @override
-  int get hashCode => Object.hash(id, label, toolId, type, connectedChannelId, isCarryingSignal);
+  int get hashCode => Object.hash(
+    id,
+    label,
+    toolId,
+    type,
+    connectedChannelId,
+    isCarryingSignal,
+  );
 }

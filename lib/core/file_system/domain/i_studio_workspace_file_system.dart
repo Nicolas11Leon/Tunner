@@ -17,10 +17,8 @@ enum StudioFileMusicalAction {
 typedef StudioOpenFileCallback = void Function(StudioFileEntity file);
 
 /// Callback para ejecutar una acción musical explícita sobre un archivo.
-typedef StudioFileMusicalActionCallback = void Function(
-  StudioFileEntity file,
-  StudioFileMusicalAction action,
-);
+typedef StudioFileMusicalActionCallback =
+    void Function(StudioFileEntity file, StudioFileMusicalAction action);
 
 /// Puerto abstracto de dominio para la orquestación reactiva del espacio de trabajo de archivos.
 abstract class IStudioWorkspaceFileSystem implements IStudioListenable {
@@ -37,7 +35,10 @@ abstract class IStudioWorkspaceFileSystem implements IStudioListenable {
   Future<void> refreshFromDisk();
   void resetToDefaults();
   void selectNode(String nodeId);
-  void triggerFileMusicalAction(StudioFileEntity file, StudioFileMusicalAction action);
+  void triggerFileMusicalAction(
+    StudioFileEntity file,
+    StudioFileMusicalAction action,
+  );
   void toggleFolder(String folderId);
   void collapseAll();
   void expandAll();
@@ -64,17 +65,19 @@ abstract class IStudioWorkspaceFileSystem implements IStudioListenable {
 }
 
 /// Implementación en memoria sin dependencias de I/O para pruebas y UI desacoplada.
-class NoOpStudioWorkspaceFileSystem with StudioPureNotifierMixin implements IStudioWorkspaceFileSystem {
-  NoOpStudioWorkspaceFileSystem({
-    StudioFolderEntity? rootFolder,
-  }) : _rootFolder = rootFolder ??
-            const StudioFolderEntity(
-              id: 'root',
-              name: 'Root',
-              relativePath: '/',
-              modifiedAtMicros: 0,
-              isExpanded: true,
-            );
+class NoOpStudioWorkspaceFileSystem
+    with StudioPureNotifierMixin
+    implements IStudioWorkspaceFileSystem {
+  NoOpStudioWorkspaceFileSystem({StudioFolderEntity? rootFolder})
+    : _rootFolder =
+          rootFolder ??
+          const StudioFolderEntity(
+            id: 'root',
+            name: 'Root',
+            relativePath: '/',
+            modifiedAtMicros: 0,
+            isExpanded: true,
+          );
 
   final StudioFolderEntity _rootFolder;
 
@@ -94,7 +97,8 @@ class NoOpStudioWorkspaceFileSystem with StudioPureNotifierMixin implements IStu
   String get searchQuery => '';
 
   @override
-  StudioFileSystemRepository get fileSystemRepository => const NoOpStudioFileSystemRepository();
+  StudioFileSystemRepository get fileSystemRepository =>
+      const NoOpStudioFileSystemRepository();
 
   @override
   StudioOpenFileCallback? onOpenFile;

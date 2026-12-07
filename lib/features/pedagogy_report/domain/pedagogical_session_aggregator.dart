@@ -9,14 +9,24 @@ import 'pedagogical_report_models.dart';
 class PedagogicalSessionAggregator {
   final List<TimedCentsSample> _centsSamples = [];
   final List<NoteEvaluationEntity> _noteEvaluations = [];
-  List<double> _harmonicRatios = const [1.0, 0.5, 0.25, 0.12, 0.08, 0.04, 0.02, 0.01];
+  List<double> _harmonicRatios = const [
+    1.0,
+    0.5,
+    0.25,
+    0.12,
+    0.08,
+    0.04,
+    0.02,
+    0.01,
+  ];
   double _spectralCentroidHz = 0.0;
   double _thdPercentage = 0.0;
   double _rhythmMeanBpm = 120.0;
   VocalEvaluationResult? _vocalEvaluation;
 
   List<TimedCentsSample> get centsSamples => List.unmodifiable(_centsSamples);
-  List<NoteEvaluationEntity> get noteEvaluations => List.unmodifiable(_noteEvaluations);
+  List<NoteEvaluationEntity> get noteEvaluations =>
+      List.unmodifiable(_noteEvaluations);
 
   void addCentsSample(double timeSec, double cents) {
     if (!timeSec.isFinite || !cents.isFinite) return;
@@ -75,9 +85,13 @@ class PedagogicalSessionAggregator {
         : _centsSamples.length;
     final inTuneCount = _noteEvaluations.isNotEmpty
         ? _noteEvaluations.where((e) => e.isPitchAccurate).length
-        : _centsSamples.where((s) => s.cents.abs() <= inTuneThresholdCents).length;
+        : _centsSamples
+              .where((s) => s.cents.abs() <= inTuneThresholdCents)
+              .length;
 
-    final accuracyPct = totalNotes > 0 ? (inTuneCount / totalNotes) * 100.0 : 0.0;
+    final accuracyPct = totalNotes > 0
+        ? (inTuneCount / totalNotes) * 100.0
+        : 0.0;
 
     final centsValues = _noteEvaluations.isNotEmpty
         ? _noteEvaluations.map((e) => e.centsDeviation).toList()
@@ -86,16 +100,22 @@ class PedagogicalSessionAggregator {
     final avgCents = _meanAbs(centsValues);
     final stabilityDelta = _stdDev(centsValues);
 
-    final timingDeltas = _noteEvaluations.map((e) => e.timingDeltaMs.toDouble()).toList();
-    final rhythmJitterMs = timingDeltas.isNotEmpty ? _stdDev(timingDeltas) : 0.0;
+    final timingDeltas = _noteEvaluations
+        .map((e) => e.timingDeltaMs.toDouble())
+        .toList();
+    final rhythmJitterMs = timingDeltas.isNotEmpty
+        ? _stdDev(timingDeltas)
+        : 0.0;
 
-    final resolvedDuration = duration ??
+    final resolvedDuration =
+        duration ??
         (_centsSamples.length >= 2
             ? Duration(
-                milliseconds: ((_centsSamples.last.timeSec - _centsSamples.first.timeSec)
-                        .clamp(0.0, 86400.0) *
-                    1000)
-                    .round(),
+                milliseconds:
+                    ((_centsSamples.last.timeSec - _centsSamples.first.timeSec)
+                                .clamp(0.0, 86400.0) *
+                            1000)
+                        .round(),
               )
             : Duration.zero);
 
@@ -141,13 +161,23 @@ class PedagogicalSessionAggregator {
     Duration duration = Duration.zero,
     double spectralCentroidHz = 0.0,
     double thdPercentage = 0.0,
-    List<double> harmonicRatios = const [1.0, 0.5, 0.25, 0.12, 0.08, 0.04, 0.02, 0.01],
+    List<double> harmonicRatios = const [
+      1.0,
+      0.5,
+      0.25,
+      0.12,
+      0.08,
+      0.04,
+      0.02,
+      0.01,
+    ],
     double rhythmMeanBpm = 120.0,
     List<TimedCentsSample>? timedPitchSamples,
     VocalEvaluationResult? vocalEvaluation,
     String? sessionTitle,
   }) {
-    final samples = timedPitchSamples ??
+    final samples =
+        timedPitchSamples ??
         List<TimedCentsSample>.generate(
           report.evaluations.length,
           (index) => TimedCentsSample(
@@ -159,14 +189,21 @@ class PedagogicalSessionAggregator {
     final centsValues = report.evaluations.isNotEmpty
         ? report.evaluations.map((e) => e.centsDeviation).toList()
         : samples.map((s) => s.cents).toList();
-    final stabilityDelta = centsValues.isNotEmpty ? _stdDev(centsValues) : report.averageCentsDeviation;
+    final stabilityDelta = centsValues.isNotEmpty
+        ? _stdDev(centsValues)
+        : report.averageCentsDeviation;
 
-    final timingDeltas = report.evaluations.map((e) => e.timingDeltaMs.toDouble()).toList();
+    final timingDeltas = report.evaluations
+        .map((e) => e.timingDeltaMs.toDouble())
+        .toList();
     final rhythmJitterMs = timingDeltas.isNotEmpty
         ? _stdDev(timingDeltas)
         : report.averageTimingDeltaMs.abs();
 
-    final mastery = _classifyMastery(report.pitchAccuracyPercentage, rhythmJitterMs);
+    final mastery = _classifyMastery(
+      report.pitchAccuracyPercentage,
+      rhythmJitterMs,
+    );
     final diagnostic = _buildDiagnostic(
       accuracyPct: report.pitchAccuracyPercentage,
       avgCents: report.averageCentsDeviation,
@@ -274,21 +311,33 @@ class PedagogicalSessionAggregator {
   }) {
     final recs = <String>[];
     if (avgCents > 10.0 || accuracyPct < 85.0) {
-      recs.add('Practicar notas tenidas con dron armonico para estabilizar el centro tonal.');
+      recs.add(
+        'Practicar notas tenidas con dron armonico para estabilizar el centro tonal.',
+      );
     }
     if (rhythmJitterMs > 20.0 || rhythmTendency == RhythmTendency.rushing) {
-      recs.add('Reducir el tempo en 10 BPM y trabajar subdivisiones con metronomo.');
+      recs.add(
+        'Reducir el tempo en 10 BPM y trabajar subdivisiones con metronomo.',
+      );
     } else if (rhythmTendency == RhythmTendency.dragging) {
-      recs.add('Anticipar la preparacion del ataque y practicar con clics en contratiempo.');
+      recs.add(
+        'Anticipar la preparacion del ataque y practicar con clics en contratiempo.',
+      );
     }
     if (criticalNotes.isNotEmpty) {
-      recs.add('Aislar en bucle lento las notas criticas: ${criticalNotes.join(', ')}.');
+      recs.add(
+        'Aislar en bucle lento las notas criticas: ${criticalNotes.join(', ')}.',
+      );
     }
     if (vocalEvaluation != null && vocalEvaluation.jitterPercent > 1.0) {
-      recs.add('Estabilizar el flujo de aire diafragmatico para reducir el jitter de frecuencia.');
+      recs.add(
+        'Estabilizar el flujo de aire diafragmatico para reducir el jitter de frecuencia.',
+      );
     }
     if (recs.isEmpty) {
-      recs.add('Mantener la rutina actual e incrementar progresivamente la complejidad del repertorio.');
+      recs.add(
+        'Mantener la rutina actual e incrementar progresivamente la complejidad del repertorio.',
+      );
     }
     return List<String>.unmodifiable(recs);
   }

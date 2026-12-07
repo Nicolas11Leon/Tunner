@@ -64,9 +64,15 @@ class TunnerThemePalette implements ThemePaletteData {
   // --- Tokens Semánticos Derivados para Consistencia de Contraste ---
   Color get surfaceBorderColor => staffLinesColor.withValues(alpha: 0.35);
   Color get surfaceHighlightColor => primaryAccent.withValues(alpha: 0.15);
-  Color get onPrimaryColor => brightness == Brightness.dark ? const Color(0xFF000000) : const Color(0xFFFFFFFF);
-  Color get dividerColor => brightness == Brightness.dark ? const Color(0x26FFFFFF) : const Color(0x1F000000);
-  Color get subtleTextColor => brightness == Brightness.dark ? const Color(0x99FFFFFF) : const Color(0x99000000);
+  Color get onPrimaryColor => brightness == Brightness.dark
+      ? const Color(0xFF000000)
+      : const Color(0xFFFFFFFF);
+  Color get dividerColor => brightness == Brightness.dark
+      ? const Color(0x26FFFFFF)
+      : const Color(0x1F000000);
+  Color get subtleTextColor => brightness == Brightness.dark
+      ? const Color(0x99FFFFFF)
+      : const Color(0x99000000);
   Color get cardBorderColor => staffLinesColor.withValues(alpha: 0.25);
 
   // --- 1. Obsidian Studio: Dark mode profesional de estudio acústico ---
@@ -510,7 +516,10 @@ class TunnerThemePalette implements ThemePaletteData {
       if (val is int) return Color(val);
       if (val is String) {
         final clean = val.replaceFirst('#', '');
-        final intVal = int.tryParse(clean.length <= 6 ? 'FF$clean' : clean, radix: 16);
+        final intVal = int.tryParse(
+          clean.length <= 6 ? 'FF$clean' : clean,
+          radix: 16,
+        );
         if (intVal != null) return Color(intVal);
       }
       return fallback;
@@ -519,22 +528,51 @@ class TunnerThemePalette implements ThemePaletteData {
     final isLight = json["brightness"] == "light";
 
     return TunnerThemePalette(
-      id: json["id"] as String? ?? "custom_${DateTime.now().millisecondsSinceEpoch}",
+      id:
+          json["id"] as String? ??
+          "custom_${DateTime.now().millisecondsSinceEpoch}",
       mode: TunnerThemeMode.custom,
       displayName: json["displayName"] as String? ?? "Tema Personalizado",
       isCustom: true,
       brightness: isLight ? Brightness.light : Brightness.dark,
-      scaffoldBackground: parseColor(json["scaffoldBackground"], const Color(0xFF0D0D12)),
-      cardBackground: parseColor(json["cardBackground"], const Color(0xFF16161F)),
-      staffBackground: parseColor(json["staffBackground"], const Color(0xFF13131A)),
-      staffLinesColor: parseColor(json["staffLinesColor"], const Color(0xFF4A4A5A)),
-      musicalSymbolsColor: parseColor(json["musicalSymbolsColor"], Colors.white),
+      scaffoldBackground: parseColor(
+        json["scaffoldBackground"],
+        const Color(0xFF0D0D12),
+      ),
+      cardBackground: parseColor(
+        json["cardBackground"],
+        const Color(0xFF16161F),
+      ),
+      staffBackground: parseColor(
+        json["staffBackground"],
+        const Color(0xFF13131A),
+      ),
+      staffLinesColor: parseColor(
+        json["staffLinesColor"],
+        const Color(0xFF4A4A5A),
+      ),
+      musicalSymbolsColor: parseColor(
+        json["musicalSymbolsColor"],
+        Colors.white,
+      ),
       primaryAccent: parseColor(json["primaryAccent"], const Color(0xFF00E676)),
-      secondaryAccent: parseColor(json["secondaryAccent"], const Color(0xFFFFD54F)),
+      secondaryAccent: parseColor(
+        json["secondaryAccent"],
+        const Color(0xFFFFD54F),
+      ),
       playheadColor: parseColor(json["playheadColor"], const Color(0xFF00E676)),
-      correctPitchColor: parseColor(json["correctPitchColor"], const Color(0xFF00E676)),
-      warningPitchColor: parseColor(json["warningPitchColor"], const Color(0xFFFFD54F)),
-      errorPitchColor: parseColor(json["errorPitchColor"], const Color(0xFFFF5252)),
+      correctPitchColor: parseColor(
+        json["correctPitchColor"],
+        const Color(0xFF00E676),
+      ),
+      warningPitchColor: parseColor(
+        json["warningPitchColor"],
+        const Color(0xFFFFD54F),
+      ),
+      errorPitchColor: parseColor(
+        json["errorPitchColor"],
+        const Color(0xFFFF5252),
+      ),
       textColor: parseColor(json["textColor"], Colors.white),
       textMutedColor: parseColor(json["textMutedColor"], Colors.white54),
     );

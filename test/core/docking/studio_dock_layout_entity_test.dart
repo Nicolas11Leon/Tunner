@@ -22,8 +22,14 @@ void main() {
 
       final moved = layout.movePanel('panel_club_mixer', StudioDockZone.left);
       expect(moved.findZoneOfPanel('panel_club_mixer'), StudioDockZone.left);
-      expect(moved.zonePanelIds[StudioDockZone.right], isNot(contains('panel_club_mixer')));
-      expect(moved.zonePanelIds[StudioDockZone.left], contains('panel_club_mixer'));
+      expect(
+        moved.zonePanelIds[StudioDockZone.right],
+        isNot(contains('panel_club_mixer')),
+      );
+      expect(
+        moved.zonePanelIds[StudioDockZone.left],
+        contains('panel_club_mixer'),
+      );
     });
 
     test('updateRatio clamps split ratios to [0.15, 0.60]', () {
@@ -34,24 +40,33 @@ void main() {
       expect(updated.bottomSplitRatio, 0.40);
     });
 
-    test('presets configure expected dock zones and StudioPanelDescriptor holds pure metadata', () {
-      final focus = StudioDockLayoutEntity.presetHardwareFocus();
-      expect(focus.bottomSplitRatio, 0.20);
-      expect(focus.findZoneOfPanel('panel_hardware_console'), StudioDockZone.center);
+    test(
+      'presets configure expected dock zones and StudioPanelDescriptor holds pure metadata',
+      () {
+        final focus = StudioDockLayoutEntity.presetHardwareFocus();
+        expect(focus.bottomSplitRatio, 0.20);
+        expect(
+          focus.findZoneOfPanel('panel_hardware_console'),
+          StudioDockZone.center,
+        );
 
-      final stems = StudioDockLayoutEntity.presetStemsStudio();
-      expect(stems.findZoneOfPanel('panel_club_mixer'), StudioDockZone.left);
+        final stems = StudioDockLayoutEntity.presetStemsStudio();
+        expect(stems.findZoneOfPanel('panel_club_mixer'), StudioDockZone.left);
 
-      final threeCols = StudioDockLayoutEntity.presetThreeColumns();
-      expect(threeCols.findZoneOfPanel('panel_stems_sampler'), StudioDockZone.left);
+        final threeCols = StudioDockLayoutEntity.presetThreeColumns();
+        expect(
+          threeCols.findZoneOfPanel('panel_stems_sampler'),
+          StudioDockZone.left,
+        );
 
-      const descriptor = StudioPanelDescriptor(
-        id: 'panel_hardware_console',
-        title: 'Hardware Console',
-        isClosable: false,
-      );
-      expect(descriptor.id, 'panel_hardware_console');
-      expect(descriptor.isClosable, isFalse);
-    });
+        const descriptor = StudioPanelDescriptor(
+          id: 'panel_hardware_console',
+          title: 'Hardware Console',
+          isClosable: false,
+        );
+        expect(descriptor.id, 'panel_hardware_console');
+        expect(descriptor.isClosable, isFalse);
+      },
+    );
   });
 }

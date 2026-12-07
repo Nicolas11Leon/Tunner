@@ -84,13 +84,13 @@ class AudioDeviceEntity {
   }
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'label': label,
-        'isDefault': isDefault,
-        'channels': channels,
-        'direction': direction.name,
-        'supportedSampleRates': supportedSampleRates,
-      };
+    'id': id,
+    'label': label,
+    'isDefault': isDefault,
+    'channels': channels,
+    'direction': direction.name,
+    'supportedSampleRates': supportedSampleRates,
+  };
 
   factory AudioDeviceEntity.fromJson(Map<String, dynamic> json) {
     return AudioDeviceEntity(
@@ -101,7 +101,8 @@ class AudioDeviceEntity {
       direction: json['direction'] == 'output'
           ? AudioDeviceDirection.output
           : AudioDeviceDirection.input,
-      supportedSampleRates: (json['supportedSampleRates'] as List<dynamic>?)
+      supportedSampleRates:
+          (json['supportedSampleRates'] as List<dynamic>?)
               ?.map((e) => e as int)
               .toList() ??
           const [44100, 48000],

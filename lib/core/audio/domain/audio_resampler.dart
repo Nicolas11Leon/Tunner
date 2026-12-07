@@ -23,7 +23,7 @@ class AudioResampler {
 
   /// Remuestrea un arreglo monoaural [input] desde [sourceRate] hacia [targetRate].
   static Float64List resample(
-    Float64List input, {
+    List<double> input, {
     required int sourceRate,
     required int targetRate,
     ResampleQuality quality = ResampleQuality.windowedSinc,
@@ -32,7 +32,7 @@ class AudioResampler {
       return Float64List(0);
     }
     if (sourceRate == targetRate) {
-      return input;
+      return input is Float64List ? input : Float64List.fromList(input);
     }
 
     final double ratio = sourceRate / targetRate;
@@ -101,8 +101,8 @@ class AudioResampler {
   /// Remuestrea canales estereo planares ([left], [right]) desde [sourceRate]
   /// hacia [targetRate].
   static ({Float64List left, Float64List right}) resampleStereo({
-    required Float64List left,
-    required Float64List right,
+    required List<double> left,
+    required List<double> right,
     required int sourceRate,
     required int targetRate,
     ResampleQuality quality = ResampleQuality.windowedSinc,

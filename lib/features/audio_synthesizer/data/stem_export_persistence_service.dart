@@ -19,7 +19,9 @@ class StemExportPersistenceService implements IStemExportPersistenceService {
     }
 
     final rawFolderName = customSubfolder ?? "tunner_exports";
-    final folderName = rawFolderName.replaceAll(RegExp(r'[\\/:\*\?"<>\|\x00]'), '_').replaceAll('..', '_');
+    final folderName = rawFolderName
+        .replaceAll(RegExp(r'[\\/:\*\?"<>\|\x00]'), '_')
+        .replaceAll('..', '_');
     final targetDir = Directory('$basePath/exports/$folderName');
     if (!await targetDir.exists()) {
       await targetDir.create(recursive: true);
@@ -36,11 +38,15 @@ class StemExportPersistenceService implements IStemExportPersistenceService {
   }) async {
     if (bundle.isEmpty) return [];
 
-    final targetDir = await getExportsDirectory(customSubfolder: customSubfolder);
+    final targetDir = await getExportsDirectory(
+      customSubfolder: customSubfolder,
+    );
     final savedPaths = <String>[];
 
     for (final file in bundle.files) {
-      final safeFileName = file.fileName.replaceAll(RegExp(r'[\\/:\*\?"<>\|\x00]'), '_').replaceAll('..', '_');
+      final safeFileName = file.fileName
+          .replaceAll(RegExp(r'[\\/:\*\?"<>\|\x00]'), '_')
+          .replaceAll('..', '_');
       final filePath = '${targetDir.path}/$safeFileName';
       final ioFile = File(filePath);
       await ioFile.writeAsBytes(file.bytes, flush: true);

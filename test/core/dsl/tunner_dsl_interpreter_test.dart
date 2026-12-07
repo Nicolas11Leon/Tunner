@@ -31,7 +31,10 @@ void main() {
       expect(TunnerDslInterpreter.midiToFrequency(69), 440.0);
       expect(TunnerDslInterpreter.midiToFrequency(57), 220.0); // A3
       expect(TunnerDslInterpreter.midiToFrequency(81), 880.0); // A5
-      expect(TunnerDslInterpreter.midiToFrequency(60), closeTo(261.63, 0.01)); // C4
+      expect(
+        TunnerDslInterpreter.midiToFrequency(60),
+        closeTo(261.63, 0.01),
+      ); // C4
 
       // Fracciones y duraciones
       expect(TunnerDslInterpreter.parseFraction('1/4'), 0.25);
@@ -59,7 +62,10 @@ void main() {
       final parseResult = parser.parse(source);
       expect(parseResult.isSuccess, isTrue);
 
-      final report = await interpreter.interpret(parseResult.program!, kernel: kernel);
+      final report = await interpreter.interpret(
+        parseResult.program!,
+        kernel: kernel,
+      );
 
       expect(report.isSuccess, isTrue);
       expect(report.totalStatementsExecuted, 8);
@@ -70,7 +76,10 @@ void main() {
       expect((report.generatedEvents[0] as StudioOsTempoEvent).bpm, 130.0);
 
       expect(report.generatedEvents[1], isA<StudioOsChannelDeclaredEvent>());
-      expect((report.generatedEvents[1] as StudioOsChannelDeclaredEvent).channelName, 'synth');
+      expect(
+        (report.generatedEvents[1] as StudioOsChannelDeclaredEvent).channelName,
+        'synth',
+      );
 
       expect(report.generatedEvents[2], isA<StudioOsConnectionEvent>());
       expect(report.generatedEvents[3], isA<StudioOsParameterEvent>());
@@ -87,7 +96,10 @@ void main() {
 
       expect(report.generatedEvents[6], isA<StudioOsRestEvent>());
       expect(report.generatedEvents[7], isA<StudioOsTransportEvent>());
-      expect((report.generatedEvents[7] as StudioOsTransportEvent).action, 'play');
+      expect(
+        (report.generatedEvents[7] as StudioOsTransportEvent).action,
+        'play',
+      );
     });
 
     test('evaluates nested loops deterministically', () async {
@@ -99,7 +111,10 @@ void main() {
       ''';
 
       final parseResult = parser.parse(source);
-      final report = await interpreter.interpret(parseResult.program!, kernel: kernel);
+      final report = await interpreter.interpret(
+        parseResult.program!,
+        kernel: kernel,
+      );
 
       expect(report.isSuccess, isTrue);
       // 3 repeticiones x 2 sentencias = 6 ejecuciones
@@ -112,18 +127,27 @@ void main() {
       }
     });
 
-    test('handles exceptions during evaluation and captures warnings', () async {
-      kernel.onTempoChanged = (bpm) async {
-        throw StateError('Fallo simulado en hardware clock');
-      };
+    test(
+      'handles exceptions during evaluation and captures warnings',
+      () async {
+        kernel.onTempoChanged = (bpm) async {
+          throw StateError('Fallo simulado en hardware clock');
+        };
 
-      const source = 'tempo 140;';
-      final parseResult = parser.parse(source);
-      final report = await interpreter.interpret(parseResult.program!, kernel: kernel);
+        const source = 'tempo 140;';
+        final parseResult = parser.parse(source);
+        final report = await interpreter.interpret(
+          parseResult.program!,
+          kernel: kernel,
+        );
 
-      expect(report.isSuccess, isFalse);
-      expect(report.warnings.length, 1);
-      expect(report.warnings.first, contains('Fallo simulado en hardware clock'));
-    });
+        expect(report.isSuccess, isFalse);
+        expect(report.warnings.length, 1);
+        expect(
+          report.warnings.first,
+          contains('Fallo simulado en hardware clock'),
+        );
+      },
+    );
   });
 }

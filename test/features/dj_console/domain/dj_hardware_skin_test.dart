@@ -161,15 +161,27 @@ void main() {
       expect(profile.findAction('Xbox_B'), equals(DjAction.deckBPlayPause));
       expect(profile.findAction('Xbox_LB'), equals(DjAction.deckASync));
       expect(profile.findAction('Xbox_RB'), equals(DjAction.deckBSync));
-      expect(profile.findAction('Xbox_LT'), equals(DjAction.deckAFilterSweepLeft));
-      expect(profile.findAction('Xbox_RT'), equals(DjAction.deckBFilterSweepRight));
+      expect(
+        profile.findAction('Xbox_LT'),
+        equals(DjAction.deckAFilterSweepLeft),
+      );
+      expect(
+        profile.findAction('Xbox_RT'),
+        equals(DjAction.deckBFilterSweepRight),
+      );
     });
 
     test('bindInput and unbindInput modify profile immutably', () {
       final initial = DjControllerProfileEntity.defaultXboxGamepad();
-      final updated = initial.bindInput('Custom_Button', DjAction.crossfaderHardLeft);
+      final updated = initial.bindInput(
+        'Custom_Button',
+        DjAction.crossfaderHardLeft,
+      );
 
-      expect(updated.findAction('Custom_Button'), equals(DjAction.crossfaderHardLeft));
+      expect(
+        updated.findAction('Custom_Button'),
+        equals(DjAction.crossfaderHardLeft),
+      );
       expect(initial.findAction('Custom_Button'), isNull);
 
       final unbinded = updated.unbindInput('Custom_Button');

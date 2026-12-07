@@ -13,7 +13,9 @@ void main() {
     late JsonLocalPersistenceService persistenceService;
 
     setUp(() async {
-      tempDir = await Directory.systemTemp.createTemp('tunner_test_persistence_');
+      tempDir = await Directory.systemTemp.createTemp(
+        'tunner_test_persistence_',
+      );
       persistenceService = JsonLocalPersistenceService(
         documentsPathProvider: () async => tempDir.path,
         fileName: 'test_tunner_settings.json',
@@ -92,22 +94,31 @@ void main() {
       expect(loadedSettings.bpm, equals(72));
       expect(loadedSettings.isSmartWaitEnabled, isTrue);
       expect(loadedSettings.customPalettes.length, equals(1));
-      expect(loadedSettings.customPalettes.first.displayName, equals('Neon Wave Test'));
+      expect(
+        loadedSettings.customPalettes.first.displayName,
+        equals('Neon Wave Test'),
+      );
       expect(loadedSettings.sessionHistory.length, equals(1));
       expect(loadedSettings.sessionHistory.first.overallScore, equals(92.5));
-      expect(loadedSettings.sessionHistory.first.recording?.id, equals('rec_101'));
+      expect(
+        loadedSettings.sessionHistory.first.recording?.id,
+        equals('rec_101'),
+      );
       expect(loadedSettings.recordingHistory.length, equals(1));
       expect(loadedSettings.recordingHistory.first.id, equals('rec_101'));
     });
 
-    test('Gracefully returns default settings when JSON is corrupted', () async {
-      final file = File('${tempDir.path}/test_tunner_settings.json');
-      await file.writeAsString('{ corrupted json syntax [[[ }}}');
+    test(
+      'Gracefully returns default settings when JSON is corrupted',
+      () async {
+        final file = File('${tempDir.path}/test_tunner_settings.json');
+        await file.writeAsString('{ corrupted json syntax [[[ }}}');
 
-      final settings = await persistenceService.loadSettings();
-      expect(settings.referencePitch, equals(440.0));
-      expect(settings.selectedThemeId, equals('obsidian_studio'));
-    });
+        final settings = await persistenceService.loadSettings();
+        expect(settings.referencePitch, equals(440.0));
+        expect(settings.selectedThemeId, equals('obsidian_studio'));
+      },
+    );
 
     test('clearSettings deletes the storage file cleanly', () async {
       final settings = const AppUserSettingsEntity(referencePitch: 432.0);

@@ -107,10 +107,7 @@ class StudioThemeSkinEntity {
         'textMuted': textMutedHex,
         'textOnAccent': textOnAccentHex,
       },
-      'geometry': {
-        'radiusSmall': radiusSmall,
-        'radiusMedium': radiusMedium,
-      },
+      'geometry': {'radiusSmall': radiusSmall, 'radiusMedium': radiusMedium},
     };
   }
 
@@ -157,10 +154,12 @@ class StudioThemeSkinEntity {
   // =========================================================================
 
   /// 0. OLED Monochrome Pro-DAW (Default v1.0: True Black + Silver/White).
-  static const StudioThemeSkinEntity studioOledMonochrome = StudioThemeSkinEntity(
+  static const StudioThemeSkinEntity
+  studioOledMonochrome = StudioThemeSkinEntity(
     id: 'studio_oled_monochrome',
     name: 'OLED Monochrome',
-    description: 'Estética Pro-DAW en Negro OLED puro con acentos monocromáticos plata.',
+    description:
+        'Estética Pro-DAW en Negro OLED puro con acentos monocromáticos plata.',
     author: 'Tunner Acoustic Labs',
     isDark: true,
     canvasBackgroundHex: 0xFF000000,
@@ -190,7 +189,8 @@ class StudioThemeSkinEntity {
   static const StudioThemeSkinEntity obsidianPro = StudioThemeSkinEntity(
     id: 'skin_obsidian_pro',
     name: 'Obsidian Pro DAW',
-    description: 'Estética de grado mastering en negro mate profundo con acentos cian láser.',
+    description:
+        'Estética de grado mastering en negro mate profundo con acentos cian láser.',
     author: 'Tunner Acoustic Labs',
     isDark: true,
     canvasBackgroundHex: 0xFF0D0E12,
@@ -219,7 +219,8 @@ class StudioThemeSkinEntity {
   static const StudioThemeSkinEntity neve88rs = StudioThemeSkinEntity(
     id: 'skin_neve_88rs',
     name: 'Neve 88RS Vintage Console',
-    description: 'Calidez analógica inspirada en las legendarias consolas de estudio británicas.',
+    description:
+        'Calidez analógica inspirada en las legendarias consolas de estudio británicas.',
     author: 'British Console Classics',
     isDark: true,
     canvasBackgroundHex: 0xFF161718,
@@ -248,7 +249,8 @@ class StudioThemeSkinEntity {
   static const StudioThemeSkinEntity cyberpunkSynth = StudioThemeSkinEntity(
     id: 'skin_cyberpunk_synth',
     name: 'Tokyo Cyberpunk Synthwave',
-    description: 'Club nocturno y producción electrónica con brillo neón violeta y cian.',
+    description:
+        'Club nocturno y producción electrónica con brillo neón violeta y cian.',
     author: 'Synthwave Soundworks',
     isDark: true,
     canvasBackgroundHex: 0xFF0F0B18,
@@ -277,7 +279,8 @@ class StudioThemeSkinEntity {
   static const StudioThemeSkinEntity nordCrimson = StudioThemeSkinEntity(
     id: 'skin_nord_crimson',
     name: 'Nord Electro Crimson',
-    description: 'Minimalismo nórdico industrial en gris mate con detalles en rojo carmesí.',
+    description:
+        'Minimalismo nórdico industrial en gris mate con detalles en rojo carmesí.',
     author: 'Nordic Hardware Aesthetics',
     isDark: true,
     canvasBackgroundHex: 0xFF18191B,
@@ -306,7 +309,8 @@ class StudioThemeSkinEntity {
   static const StudioThemeSkinEntity conservatoryIvory = StudioThemeSkinEntity(
     id: 'skin_conservatory_ivory',
     name: 'Conservatory Ivory Paper',
-    description: 'Lectura diurna de partituras inspirada en papel pergamino y tinta sepia.',
+    description:
+        'Lectura diurna de partituras inspirada en papel pergamino y tinta sepia.',
     author: 'Royal Conservatory Edition',
     isDark: false,
     canvasBackgroundHex: 0xFFF4F0E6,
@@ -374,31 +378,31 @@ class StudioThemeSkinEntity {
 
   @override
   int get hashCode => Object.hashAll([
-        id,
-        name,
-        description,
-        author,
-        isDark,
-        canvasBackgroundHex,
-        panelBackgroundHex,
-        panelHeaderBackgroundHex,
-        elevatedSurfaceHex,
-        inputSurfaceHex,
-        hoverSurfaceHex,
-        borderHairlineHex,
-        borderSubtleHex,
-        borderFocusHex,
-        accentPrimaryHex,
-        accentSecondaryHex,
-        accentSuccessHex,
-        accentWarningHex,
-        accentDangerHex,
-        textPrimaryHex,
-        textSecondaryHex,
-        textMutedHex,
-        textOnAccentHex,
-        radiusSmall,
-        radiusMedium,
-        borderWidth,
-      ]);
+    id,
+    name,
+    description,
+    author,
+    isDark,
+    canvasBackgroundHex,
+    panelBackgroundHex,
+    panelHeaderBackgroundHex,
+    elevatedSurfaceHex,
+    inputSurfaceHex,
+    hoverSurfaceHex,
+    borderHairlineHex,
+    borderSubtleHex,
+    borderFocusHex,
+    accentPrimaryHex,
+    accentSecondaryHex,
+    accentSuccessHex,
+    accentWarningHex,
+    accentDangerHex,
+    textPrimaryHex,
+    textSecondaryHex,
+    textMutedHex,
+    textOnAccentHex,
+    radiusSmall,
+    radiusMedium,
+    borderWidth,
+  ]);
 }

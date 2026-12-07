@@ -89,10 +89,7 @@ class Sf2Instrument {
   final String name;
   final List<Sf2Zone> zones;
 
-  const Sf2Instrument({
-    required this.name,
-    required this.zones,
-  });
+  const Sf2Instrument({required this.name, required this.zones});
 }
 
 /// Preset accesible vía número de programa MIDI y banco.
@@ -110,11 +107,11 @@ class Sf2Preset {
   });
 
   Map<String, dynamic> toJson() => {
-        'name': name,
-        'patch': patch,
-        'bank': bank,
-        'zoneCount': zones.length,
-      };
+    'name': name,
+    'patch': patch,
+    'bank': bank,
+    'zoneCount': zones.length,
+  };
 }
 
 /// Contenedor completo de un banco SoundFont decodificado en memoria.

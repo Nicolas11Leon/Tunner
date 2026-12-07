@@ -86,7 +86,10 @@ class ThemePaletteData {
       if (val is int) return val;
       if (val is String) {
         final clean = val.replaceFirst('#', '');
-        final intVal = int.tryParse(clean.length <= 6 ? 'FF$clean' : clean, radix: 16);
+        final intVal = int.tryParse(
+          clean.length <= 6 ? 'FF$clean' : clean,
+          radix: 16,
+        );
         if (intVal != null) return intVal;
       }
       return fallback;
@@ -95,7 +98,9 @@ class ThemePaletteData {
     final isLight = json['brightness'] == 'light';
 
     return ThemePaletteData(
-      id: json['id'] as String? ?? 'custom_${DateTime.now().millisecondsSinceEpoch}',
+      id:
+          json['id'] as String? ??
+          'custom_${DateTime.now().millisecondsSinceEpoch}',
       mode: TunnerThemeMode.custom,
       displayName: json['displayName'] as String? ?? 'Tema Personalizado',
       isCustom: json['isCustom'] as bool? ?? true,
@@ -104,7 +109,10 @@ class ThemePaletteData {
       cardBackgroundArgb: parseArgb(json['cardBackground'], 0xFF16161F),
       staffBackgroundArgb: parseArgb(json['staffBackground'], 0xFF13131A),
       staffLinesColorArgb: parseArgb(json['staffLinesColor'], 0xFF4A4A5A),
-      musicalSymbolsColorArgb: parseArgb(json['musicalSymbolsColor'], 0xFFFFFFFF),
+      musicalSymbolsColorArgb: parseArgb(
+        json['musicalSymbolsColor'],
+        0xFFFFFFFF,
+      ),
       primaryAccentArgb: parseArgb(json['primaryAccent'], 0xFF00E676),
       secondaryAccentArgb: parseArgb(json['secondaryAccent'], 0xFFFFD54F),
       playheadColorArgb: parseArgb(json['playheadColor'], 0xFF00E676),

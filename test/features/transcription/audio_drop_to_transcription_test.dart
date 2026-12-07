@@ -89,9 +89,7 @@ void main() {
         providers: [
           ChangeNotifierProvider<TunerViewModel>.value(value: viewModel),
           Provider<StudioDragDropRouter>.value(value: router),
-          Provider<StudioDragSessionController>.value(
-            value: sessionController,
-          ),
+          Provider<StudioDragSessionController>.value(value: sessionController),
         ],
         child: MaterialApp(
           home: StudioThemeScope(

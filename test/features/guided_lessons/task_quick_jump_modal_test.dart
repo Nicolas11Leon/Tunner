@@ -13,7 +13,9 @@ void main() {
       catalogIndex = TaskCatalogIndex();
     });
 
-    testWidgets('Renders search input, TTC badges, and task list', (tester) async {
+    testWidgets('Renders search input, TTC badges, and task list', (
+      tester,
+    ) async {
       await tester.binding.setSurfaceSize(const Size(800, 1000));
 
       await tester.pumpWidget(
@@ -56,13 +58,18 @@ void main() {
 
       // Debe mostrar tareas de oído
       expect(find.textContaining('Unísono vs. Quinta Justa'), findsOneWidget);
-      expect(find.textContaining('Tercera Mayor vs. Tercera Menor'), findsOneWidget);
+      expect(
+        find.textContaining('Tercera Mayor vs. Tercera Menor'),
+        findsOneWidget,
+      );
 
       // No debe mostrar tareas de ritmo
       expect(find.textContaining('Polirritmia 3 contra 4'), findsNothing);
     });
 
-    testWidgets('Selecting a task via tap triggers callback and closes modal', (tester) async {
+    testWidgets('Selecting a task via tap triggers callback and closes modal', (
+      tester,
+    ) async {
       await tester.binding.setSurfaceSize(const Size(800, 1000));
 
       PedagogicalTaskEntity? selectedTask;
@@ -98,27 +105,33 @@ void main() {
       expect(selectedTask!.code.formatted, startsWith('EAR.01'));
     });
 
-    testWidgets('Displays MultiToolSynergyBadge when multi-tool task is listed', (tester) async {
-      await tester.binding.setSurfaceSize(const Size(800, 1000));
+    testWidgets(
+      'Displays MultiToolSynergyBadge when multi-tool task is listed',
+      (tester) async {
+        await tester.binding.setSurfaceSize(const Size(800, 1000));
 
-      await tester.pumpWidget(
-        MaterialApp(
-          home: Scaffold(
-            body: TaskQuickJumpModal(
-              palette: TunnerThemePalette.obsidianStudio,
-              catalogIndex: catalogIndex,
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: TaskQuickJumpModal(
+                palette: TunnerThemePalette.obsidianStudio,
+                catalogIndex: catalogIndex,
+              ),
             ),
           ),
-        ),
-      );
+        );
 
-      final input = find.byKey(const Key('task_quick_jump_input'));
-      await tester.enterText(input, 'sinergia');
-      await tester.pumpAndSettle();
+        final input = find.byKey(const Key('task_quick_jump_input'));
+        await tester.enterText(input, 'sinergia');
+        await tester.pumpAndSettle();
 
-      // Debe encontrar insignias de hiper-sinergia
-      expect(find.byKey(const Key('multi_tool_synergy_badge_4')), findsWidgets);
-      expect(find.textContaining('SINERGIA'), findsWidgets);
-    });
+        // Debe encontrar insignias de hiper-sinergia
+        expect(
+          find.byKey(const Key('multi_tool_synergy_badge_4')),
+          findsWidgets,
+        );
+        expect(find.textContaining('SINERGIA'), findsWidgets);
+      },
+    );
   });
 }

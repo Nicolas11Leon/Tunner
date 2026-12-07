@@ -63,17 +63,38 @@ void main() {
             index: 0,
             timeSignature: const TimeSignature(4, 4),
             notes: const [
-              HierarchicalNote(startTick: 0, durationTicks: 8, noteName: 'G4'), // Blanca (hollow)
-              HierarchicalNote(startTick: 8, durationTicks: 4, noteName: 'C4'), // Negra con ledger line
-              HierarchicalNote(startTick: 12, durationTicks: 2, noteName: 'A5'), // Corchea con ledger line y flag
-              HierarchicalNote(startTick: 14, durationTicks: 2, noteName: 'REST', isRest: true), // Silencio
+              HierarchicalNote(
+                startTick: 0,
+                durationTicks: 8,
+                noteName: 'G4',
+              ), // Blanca (hollow)
+              HierarchicalNote(
+                startTick: 8,
+                durationTicks: 4,
+                noteName: 'C4',
+              ), // Negra con ledger line
+              HierarchicalNote(
+                startTick: 12,
+                durationTicks: 2,
+                noteName: 'A5',
+              ), // Corchea con ledger line y flag
+              HierarchicalNote(
+                startTick: 14,
+                durationTicks: 2,
+                noteName: 'REST',
+                isRest: true,
+              ), // Silencio
             ],
           ),
           MeasureEntity(
             index: 1,
             timeSignature: const TimeSignature(4, 4),
             notes: const [
-              HierarchicalNote(startTick: 0, durationTicks: 16, noteName: 'C5'), // Redonda (whole note)
+              HierarchicalNote(
+                startTick: 0,
+                durationTicks: 16,
+                noteName: 'C5',
+              ), // Redonda (whole note)
             ],
           ),
         ],
@@ -108,82 +129,115 @@ void main() {
       expect(pdfString.contains('7.0 6.0 re f'), isFalse);
     });
 
-    test('supports multi-page pagination when score contains many measures', () {
-      final measures = List.generate(
-        32,
-        (i) => MeasureEntity(
-          index: i,
-          timeSignature: const TimeSignature(4, 4),
-          notes: const [
-            HierarchicalNote(startTick: 0, durationTicks: 4, noteName: 'C4'),
-            HierarchicalNote(startTick: 4, durationTicks: 4, noteName: 'E4'),
-            HierarchicalNote(startTick: 8, durationTicks: 4, noteName: 'G4'),
-            HierarchicalNote(startTick: 12, durationTicks: 4, noteName: 'C5'),
+    test(
+      'supports multi-page pagination when score contains many measures',
+      () {
+        final measures = List.generate(
+          32,
+          (i) => MeasureEntity(
+            index: i,
+            timeSignature: const TimeSignature(4, 4),
+            notes: const [
+              HierarchicalNote(startTick: 0, durationTicks: 4, noteName: 'C4'),
+              HierarchicalNote(startTick: 4, durationTicks: 4, noteName: 'E4'),
+              HierarchicalNote(startTick: 8, durationTicks: 4, noteName: 'G4'),
+              HierarchicalNote(startTick: 12, durationTicks: 4, noteName: 'C5'),
+            ],
+          ),
+        );
+
+        final score = HierarchicalScore(
+          title: 'Sinfonía Extensa',
+          baseBpm: 120,
+          measures: measures,
+        );
+
+        final pdfBytes = exporter.exportScore(
+          score: score,
+          title: 'Sinfonía Extensa',
+        );
+        final pdfString = latin1.decode(pdfBytes, allowInvalid: true);
+
+        // Con 32 compases a 4 compases por sistema = 8 sistemas.
+        // Más de 6 sistemas generan al menos 2 páginas A4 en el árbol /Pages
+        expect(pdfString.contains('/Count 2'), isTrue);
+        expect(pdfString.contains('Pagina 1 de 2'), isTrue);
+        expect(pdfString.contains('Pagina 2 de 2'), isTrue);
+      },
+    );
+
+    test(
+      'round-trip compatibility: exported PDF is recognized and parsed by PdfScoreParser',
+      () async {
+        final score = HierarchicalScore(
+          title: 'Vals de Prueba',
+          baseBpm: 100,
+          measures: [
+            MeasureEntity(
+              index: 0,
+              timeSignature: const TimeSignature(4, 4),
+              notes: const [
+                HierarchicalNote(
+                  startTick: 0,
+                  durationTicks: 4,
+                  noteName: 'E4',
+                ),
+                HierarchicalNote(
+                  startTick: 4,
+                  durationTicks: 4,
+                  noteName: 'G4',
+                ),
+                HierarchicalNote(
+                  startTick: 8,
+                  durationTicks: 4,
+                  noteName: 'B4',
+                ),
+                HierarchicalNote(
+                  startTick: 12,
+                  durationTicks: 4,
+                  noteName: 'D5',
+                ),
+              ],
+            ),
+            MeasureEntity(
+              index: 1,
+              timeSignature: const TimeSignature(4, 4),
+              notes: const [
+                HierarchicalNote(
+                  startTick: 0,
+                  durationTicks: 8,
+                  noteName: 'F4',
+                ),
+                HierarchicalNote(
+                  startTick: 8,
+                  durationTicks: 8,
+                  noteName: 'A4',
+                ),
+              ],
+            ),
           ],
-        ),
-      );
+        );
 
-      final score = HierarchicalScore(
-        title: 'Sinfonía Extensa',
-        baseBpm: 120,
-        measures: measures,
-      );
+        final pdfBytes = exporter.exportScore(
+          score: score,
+          title: 'Vals de Prueba',
+          composer: 'Chopin',
+        );
 
-      final pdfBytes = exporter.exportScore(score: score, title: 'Sinfonía Extensa');
-      final pdfString = latin1.decode(pdfBytes, allowInvalid: true);
+        final parser = PdfScoreParser();
 
-      // Con 32 compases a 4 compases por sistema = 8 sistemas.
-      // Más de 6 sistemas generan al menos 2 páginas A4 en el árbol /Pages
-      expect(pdfString.contains('/Count 2'), isTrue);
-      expect(pdfString.contains('Pagina 1 de 2'), isTrue);
-      expect(pdfString.contains('Pagina 2 de 2'), isTrue);
-    });
+        // Verificar que canParse reconozca el archivo generado por su firma y extensión
+        expect(parser.canParse('partitura_exportada.pdf', pdfBytes), isTrue);
 
-    test('round-trip compatibility: exported PDF is recognized and parsed by PdfScoreParser', () async {
-      final score = HierarchicalScore(
-        title: 'Vals de Prueba',
-        baseBpm: 100,
-        measures: [
-          MeasureEntity(
-            index: 0,
-            timeSignature: const TimeSignature(4, 4),
-            notes: const [
-              HierarchicalNote(startTick: 0, durationTicks: 4, noteName: 'E4'),
-              HierarchicalNote(startTick: 4, durationTicks: 4, noteName: 'G4'),
-              HierarchicalNote(startTick: 8, durationTicks: 4, noteName: 'B4'),
-              HierarchicalNote(startTick: 12, durationTicks: 4, noteName: 'D5'),
-            ],
-          ),
-          MeasureEntity(
-            index: 1,
-            timeSignature: const TimeSignature(4, 4),
-            notes: const [
-              HierarchicalNote(startTick: 0, durationTicks: 8, noteName: 'F4'),
-              HierarchicalNote(startTick: 8, durationTicks: 8, noteName: 'A4'),
-            ],
-          ),
-        ],
-      );
+        final parsedResult = await parser.parseScoreData(
+          bytes: pdfBytes,
+          fileName: 'partitura_exportada.pdf',
+        );
 
-      final pdfBytes = exporter.exportScore(
-        score: score,
-        title: 'Vals de Prueba',
-        composer: 'Chopin',
-      );
-
-      final parser = PdfScoreParser();
-
-      // Verificar que canParse reconozca el archivo generado por su firma y extensión
-      expect(parser.canParse('partitura_exportada.pdf', pdfBytes), isTrue);
-
-      final parsedResult = await parser.parseScoreData(
-        bytes: pdfBytes,
-        fileName: 'partitura_exportada.pdf',
-      );
-
-      expect(parsedResult.package.title, equals('Vals de Prueba'));
-      expect(parsedResult.package.score.measures, isNotEmpty);
-      expect(parsedResult.totalNotes, greaterThan(0));
-    });
+        expect(parsedResult.package.title, equals('Vals de Prueba'));
+        expect(parsedResult.package.score.measures, isNotEmpty);
+        expect(parsedResult.totalNotes, greaterThan(0));
+      },
+    );
   });
 }

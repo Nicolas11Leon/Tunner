@@ -54,10 +54,10 @@ class StudioMasterBiquadFilter {
     required double gainDb,
     double q = 0.70710678, // Butterworth Q
     int sampleRate = 44100,
-  })  : _frequency = frequency,
-        _gainDb = gainDb,
-        _q = q,
-        _sampleRate = sampleRate {
+  }) : _frequency = frequency,
+       _gainDb = gainDb,
+       _q = q,
+       _sampleRate = sampleRate {
     _calculateCoefficients();
   }
 

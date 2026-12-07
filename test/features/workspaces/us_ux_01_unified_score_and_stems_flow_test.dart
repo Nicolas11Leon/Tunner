@@ -126,13 +126,21 @@ void main() {
         await tester.pumpAndSettle();
 
         // Open song picker sheet from header
-        expect(find.byKey(const Key('score_workspace_song_picker_btn')), findsOneWidget);
-        await tester.tap(find.byKey(const Key('score_workspace_song_picker_btn')));
+        expect(
+          find.byKey(const Key('score_workspace_song_picker_btn')),
+          findsOneWidget,
+        );
+        await tester.tap(
+          find.byKey(const Key('score_workspace_song_picker_btn')),
+        );
         await tester.pumpAndSettle();
 
         // Sheet displays title, disk import button, and available works without duplicate IDs
         expect(find.text('Repertorio & Obras del Proyecto'), findsOneWidget);
-        expect(find.byKey(const Key('song_picker_import_from_disk_btn')), findsOneWidget);
+        expect(
+          find.byKey(const Key('song_picker_import_from_disk_btn')),
+          findsOneWidget,
+        );
         expect(
           find.text('Importar Audio (MP3/WAV) o Partitura del Computador...'),
           findsOneWidget,
@@ -147,7 +155,9 @@ void main() {
         );
 
         // Select the project song in 1 tap
-        await tester.tap(find.byKey(Key('song_picker_item_${importedFromPreset.id}')));
+        await tester.tap(
+          find.byKey(Key('song_picker_item_${importedFromPreset.id}')),
+        );
         await tester.pumpAndSettle();
 
         expect(vm.activePackage.id, equals(importedFromPreset.id));
@@ -155,14 +165,21 @@ void main() {
         expect(openLibraryCount, equals(0));
 
         // Re-open song picker and tap disk import button
-        await tester.tap(find.byKey(const Key('score_workspace_song_picker_btn')));
+        await tester.tap(
+          find.byKey(const Key('score_workspace_song_picker_btn')),
+        );
         await tester.pumpAndSettle();
 
-        await tester.tap(find.byKey(const Key('song_picker_import_from_disk_btn')));
+        await tester.tap(
+          find.byKey(const Key('song_picker_import_from_disk_btn')),
+        );
         await tester.pumpAndSettle();
 
         expect(openLibraryCount, equals(1));
-        expect(find.byKey(const Key('song_picker_import_from_disk_btn')), findsNothing);
+        expect(
+          find.byKey(const Key('song_picker_import_from_disk_btn')),
+          findsNothing,
+        );
       },
     );
 
@@ -181,20 +198,35 @@ void main() {
         vm.addSongPackage(fourStemPkg);
 
         await tester.pumpWidget(
-          buildWorkspaceHost(
-            viewModel: vm,
-            onOpenLibraryModal: () {},
-          ),
+          buildWorkspaceHost(viewModel: vm, onOpenLibraryModal: () {}),
         );
         await tester.pumpAndSettle();
 
         // Inline bar and all 4 stem chips + Minus-One chip are visible
-        expect(find.byKey(const Key('inline_stems_minus_one_bar')), findsOneWidget);
-        expect(find.byKey(const Key('inline_minus_one_toggle_chip')), findsOneWidget);
-        expect(find.byKey(const Key('inline_stem_toggle_lead')), findsOneWidget);
-        expect(find.byKey(const Key('inline_stem_toggle_harmony')), findsOneWidget);
-        expect(find.byKey(const Key('inline_stem_toggle_bass')), findsOneWidget);
-        expect(find.byKey(const Key('inline_stem_toggle_rhythm')), findsOneWidget);
+        expect(
+          find.byKey(const Key('inline_stems_minus_one_bar')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const Key('inline_minus_one_toggle_chip')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const Key('inline_stem_toggle_lead')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const Key('inline_stem_toggle_harmony')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const Key('inline_stem_toggle_bass')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const Key('inline_stem_toggle_rhythm')),
+          findsOneWidget,
+        );
 
         expect(find.text('Minus-One'), findsOneWidget);
         expect(find.text('Lead'), findsOneWidget);

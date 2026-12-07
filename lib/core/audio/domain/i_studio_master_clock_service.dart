@@ -4,7 +4,8 @@ import 'i_studio_master_clock.dart';
 /// Contrato de dominio puro para el servicio completo del Reloj Maestro de Transporte.
 /// Extiende [IStudioMasterClock] con observación reactiva ([IStudioListenable]) y
 /// hooks de orquestación global sin depender de Flutter UI.
-abstract class IStudioMasterClockService implements IStudioMasterClock, IStudioListenable {
+abstract class IStudioMasterClockService
+    implements IStudioMasterClock, IStudioListenable {
   StudioVoidCallback? get onPlayAll;
   set onPlayAll(StudioVoidCallback? callback);
 

@@ -36,7 +36,10 @@ void main() {
 
     test('copyWith updates specified properties while preserving others', () {
       const profile = MicrophoneCalibrationProfile();
-      final updated = profile.copyWith(digitalGain: 1.8, noiseGateThreshold: 0.015);
+      final updated = profile.copyWith(
+        digitalGain: 1.8,
+        noiseGateThreshold: 0.015,
+      );
 
       expect(updated.digitalGain, equals(1.8));
       expect(updated.noiseGateThreshold, equals(0.015));
@@ -133,7 +136,8 @@ void main() {
       for (int f = 0; f < 10; f++) {
         final frame = Float64List(256);
         for (int i = 0; i < 256; i++) {
-          frame[i] = (rng.nextDouble() - 0.5) * 0.015; // Rango [-0.0075..0.0075]
+          frame[i] =
+              (rng.nextDouble() - 0.5) * 0.015; // Rango [-0.0075..0.0075]
         }
         frames.add(frame);
       }

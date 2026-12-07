@@ -6,39 +6,48 @@ import 'package:tunner/core/terminal/application/tunner_os_kernel.dart';
 
 void main() {
   group('BinauralPannerEntity Tests', () {
-    test('Valores por defecto son conformes con el modelo acustico estandar', () {
-      const entity = BinauralPannerEntity();
-      expect(entity.azimuthDegrees, equals(0.0));
-      expect(entity.elevationDegrees, equals(0.0));
-      expect(entity.distanceMeters, equals(1.0));
-      expect(entity.headRadiusMeters, equals(0.0875));
-      expect(entity.speedOfSoundMps, equals(343.0));
-      expect(entity.azimuthRadians, equals(0.0));
-      expect(entity.elevationRadians, equals(0.0));
-    });
+    test(
+      'Valores por defecto son conformes con el modelo acustico estandar',
+      () {
+        const entity = BinauralPannerEntity();
+        expect(entity.azimuthDegrees, equals(0.0));
+        expect(entity.elevationDegrees, equals(0.0));
+        expect(entity.distanceMeters, equals(1.0));
+        expect(entity.headRadiusMeters, equals(0.0875));
+        expect(entity.speedOfSoundMps, equals(343.0));
+        expect(entity.azimuthRadians, equals(0.0));
+        expect(entity.elevationRadians, equals(0.0));
+      },
+    );
 
-    test('Validacion de rangos dispara aserciones en valores fuera de limites', () {
-      expect(
-        () => BinauralPannerEntity(azimuthDegrees: 181.0),
-        throwsA(isA<AssertionError>()),
-      );
-      expect(
-        () => BinauralPannerEntity(azimuthDegrees: -181.0),
-        throwsA(isA<AssertionError>()),
-      );
-      expect(
-        () => BinauralPannerEntity(elevationDegrees: 91.0),
-        throwsA(isA<AssertionError>()),
-      );
-      expect(
-        () => BinauralPannerEntity(distanceMeters: 0.0),
-        throwsA(isA<AssertionError>()),
-      );
-    });
+    test(
+      'Validacion de rangos dispara aserciones en valores fuera de limites',
+      () {
+        expect(
+          () => BinauralPannerEntity(azimuthDegrees: 181.0),
+          throwsA(isA<AssertionError>()),
+        );
+        expect(
+          () => BinauralPannerEntity(azimuthDegrees: -181.0),
+          throwsA(isA<AssertionError>()),
+        );
+        expect(
+          () => BinauralPannerEntity(elevationDegrees: 91.0),
+          throwsA(isA<AssertionError>()),
+        );
+        expect(
+          () => BinauralPannerEntity(distanceMeters: 0.0),
+          throwsA(isA<AssertionError>()),
+        );
+      },
+    );
 
     test('Inmutabilidad y copyWith operan correctamente', () {
       const entity = BinauralPannerEntity();
-      final modified = entity.copyWith(azimuthDegrees: 45.0, distanceMeters: 2.5);
+      final modified = entity.copyWith(
+        azimuthDegrees: 45.0,
+        distanceMeters: 2.5,
+      );
 
       expect(modified.azimuthDegrees, equals(45.0));
       expect(modified.elevationDegrees, equals(0.0));
@@ -55,39 +64,51 @@ void main() {
       engine = BinauralPannerEngine(sampleRate: 44100.0);
     });
 
-    test('Centro exacto (azimut 0) produce retardo cero y simetria bilateral', () {
-      engine.setAzimuth(0.0);
+    test(
+      'Centro exacto (azimut 0) produce retardo cero y simetria bilateral',
+      () {
+        engine.setAzimuth(0.0);
 
-      expect(engine.leftDelayMs, equals(0.0));
-      expect(engine.rightDelayMs, equals(0.0));
-      expect(engine.itdMs, equals(0.0));
+        expect(engine.leftDelayMs, equals(0.0));
+        expect(engine.rightDelayMs, equals(0.0));
+        expect(engine.itdMs, equals(0.0));
 
-      final out = Float32List(2);
-      engine.processSample(1.0, out);
-      expect(out[0], closeTo(out[1], 1e-5));
-    });
+        final out = Float32List(2);
+        engine.processSample(1.0, out);
+        expect(out[0], closeTo(out[1], 1e-5));
+      },
+    );
 
-    test('Azimut a +90 grados produce retardo Woodworth acustico maximo en oido contralateral (izquierdo)', () {
-      engine.setAzimuth(90.0);
+    test(
+      'Azimut a +90 grados produce retardo Woodworth acustico maximo en oido contralateral (izquierdo)',
+      () {
+        engine.setAzimuth(90.0);
 
-      // En +90 grados, oido derecho no tiene retardo
-      expect(engine.rightDelayMs, equals(0.0));
+        // En +90 grados, oido derecho no tiene retardo
+        expect(engine.rightDelayMs, equals(0.0));
 
-      // Oido izquierdo se retrasa segun modelo de Woodworth:
-      // deltaT = (r / c) * (sin(pi/2) + pi/2) = (0.0875 / 343) * (1 + 1.5708) ~= 0.6558 ms
-      expect(engine.leftDelayMs, greaterThan(0.6));
-      expect(engine.leftDelayMs, lessThan(0.7)); // Conforme con limite fisiologico < 0.7 ms
-      expect(engine.itdMs, closeTo(engine.leftDelayMs, 1e-4));
-    });
+        // Oido izquierdo se retrasa segun modelo de Woodworth:
+        // deltaT = (r / c) * (sin(pi/2) + pi/2) = (0.0875 / 343) * (1 + 1.5708) ~= 0.6558 ms
+        expect(engine.leftDelayMs, greaterThan(0.6));
+        expect(
+          engine.leftDelayMs,
+          lessThan(0.7),
+        ); // Conforme con limite fisiologico < 0.7 ms
+        expect(engine.itdMs, closeTo(engine.leftDelayMs, 1e-4));
+      },
+    );
 
-    test('Azimut a -90 grados produce retardo Woodworth maximo en oido derecho', () {
-      engine.setAzimuth(-90.0);
+    test(
+      'Azimut a -90 grados produce retardo Woodworth maximo en oido derecho',
+      () {
+        engine.setAzimuth(-90.0);
 
-      expect(engine.leftDelayMs, equals(0.0));
-      expect(engine.rightDelayMs, greaterThan(0.6));
-      expect(engine.rightDelayMs, lessThan(0.7));
-      expect(engine.itdMs, closeTo(-engine.rightDelayMs, 1e-4));
-    });
+        expect(engine.leftDelayMs, equals(0.0));
+        expect(engine.rightDelayMs, greaterThan(0.6));
+        expect(engine.rightDelayMs, lessThan(0.7));
+        expect(engine.itdMs, closeTo(-engine.rightDelayMs, 1e-4));
+      },
+    );
 
     test('Atenuacion por distancia obedece la ley inversa', () {
       engine.setDistance(1.0);
@@ -196,7 +217,9 @@ void main() {
     });
 
     test('Integracion Tunner DSL con target @spatial', () async {
-      final res = await kernel.execute('dsl set @spatial.azimuth = -45; set @spatial.distance = 3.0;');
+      final res = await kernel.execute(
+        'dsl set @spatial.azimuth = -45; set @spatial.distance = 3.0;',
+      );
       expect(res.isSuccess, isTrue);
       expect(kernel.spatialEngine!.coordinates.azimuthDegrees, equals(-45.0));
       expect(kernel.spatialEngine!.coordinates.distanceMeters, equals(3.0));

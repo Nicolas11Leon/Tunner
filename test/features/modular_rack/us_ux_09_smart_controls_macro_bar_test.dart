@@ -12,9 +12,7 @@ void main() {
         addTearDown(() => tester.binding.setSurfaceSize(null));
 
         await tester.pumpWidget(
-          const MaterialApp(
-            home: ModularStudioRackView(),
-          ),
+          const MaterialApp(home: ModularStudioRackView()),
         );
         await tester.pumpAndSettle();
 
@@ -50,9 +48,7 @@ void main() {
         addTearDown(() => tester.binding.setSurfaceSize(null));
 
         await tester.pumpWidget(
-          const MaterialApp(
-            home: ModularStudioRackView(),
-          ),
+          const MaterialApp(home: ModularStudioRackView()),
         );
         await tester.pumpAndSettle();
 
@@ -85,9 +81,7 @@ void main() {
         addTearDown(() => tester.binding.setSurfaceSize(null));
 
         await tester.pumpWidget(
-          const MaterialApp(
-            home: ModularStudioRackView(),
-          ),
+          const MaterialApp(home: ModularStudioRackView()),
         );
         await tester.pumpAndSettle();
 

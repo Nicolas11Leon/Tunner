@@ -9,17 +9,15 @@ import 'package:tunner/features/modular_rack/presentation/rack_unit_card.dart';
 
 void main() {
   group('ModularStudioRack & Multitask Console Widget Tests', () {
-    testWidgets('renders master console and initial rack units', (tester) async {
+    testWidgets('renders master console and initial rack units', (
+      tester,
+    ) async {
       // El rack por defecto declara 4 unidades expandidas. Se usa un viewport
       // alto para que ReorderableListView.builder (lazy) monte las 4 tarjetas
       // y la asercion `findsNWidgets(4)` sea verificable sin depender del scroll.
       await tester.binding.setSurfaceSize(const Size(800, 2400));
 
-      await tester.pumpWidget(
-        const MaterialApp(
-          home: ModularStudioRackView(),
-        ),
-      );
+      await tester.pumpWidget(const MaterialApp(home: ModularStudioRackView()));
       await tester.pumpAndSettle();
 
       // Verificar que la consola multitarea esté presente
@@ -28,58 +26,72 @@ void main() {
 
       // Verificar que los módulos por defecto estén montados
       expect(find.byType(RackUnitCard), findsNWidgets(4));
-      expect(find.textContaining('AFINADOR ESTROBOSCÓPICO PRO'), findsOneWidget);
+      expect(
+        find.textContaining('AFINADOR ESTROBOSCÓPICO PRO'),
+        findsOneWidget,
+      );
       expect(find.textContaining('METRÓNOMO DETERMINISTA'), findsOneWidget);
-      expect(find.textContaining('PENTAGRAMA EN VIVO & PARTITURA'), findsOneWidget);
-      expect(find.textContaining('GRABADOR DE AUDIO & AUTO-ESCUCHA'), findsOneWidget);
+      expect(
+        find.textContaining('PENTAGRAMA EN VIVO & PARTITURA'),
+        findsOneWidget,
+      );
+      expect(
+        find.textContaining('GRABADOR DE AUDIO & AUTO-ESCUCHA'),
+        findsOneWidget,
+      );
     });
 
-    testWidgets('transport controls toggle master session running and recording states', (tester) async {
-      await tester.binding.setSurfaceSize(const Size(800, 1200));
+    testWidgets(
+      'transport controls toggle master session running and recording states',
+      (tester) async {
+        await tester.binding.setSurfaceSize(const Size(800, 1200));
 
-      final viewModel = ModularRackViewModel();
+        final viewModel = ModularRackViewModel();
 
-      await tester.pumpWidget(
-        MaterialApp(
-          home: ChangeNotifierProvider.value(
-            value: viewModel,
-            child: Scaffold(
-              body: MultitaskMasterConsoleWidget(viewModel: viewModel),
+        await tester.pumpWidget(
+          MaterialApp(
+            home: ChangeNotifierProvider.value(
+              value: viewModel,
+              child: Scaffold(
+                body: MultitaskMasterConsoleWidget(viewModel: viewModel),
+              ),
             ),
           ),
-        ),
-      );
-      await tester.pumpAndSettle();
+        );
+        await tester.pumpAndSettle();
 
-      expect(viewModel.isSessionRunning, isFalse);
+        expect(viewModel.isSessionRunning, isFalse);
 
-      // Pulsar botón Play Maestro
-      final playBtn = find.byTooltip('Iniciar Sesión');
-      expect(playBtn, findsOneWidget);
-      await tester.tap(playBtn);
-      await tester.pumpAndSettle();
+        // Pulsar botón Play Maestro
+        final playBtn = find.byTooltip('Iniciar Sesión');
+        expect(playBtn, findsOneWidget);
+        await tester.tap(playBtn);
+        await tester.pumpAndSettle();
 
-      expect(viewModel.isSessionRunning, isTrue);
+        expect(viewModel.isSessionRunning, isTrue);
 
-      // Pulsar botón Grabar Maestro
-      final recBtn = find.byTooltip('Grabar Sesión');
-      expect(recBtn, findsOneWidget);
-      await tester.tap(recBtn);
-      await tester.pumpAndSettle();
+        // Pulsar botón Grabar Maestro
+        final recBtn = find.byTooltip('Grabar Sesión');
+        expect(recBtn, findsOneWidget);
+        await tester.tap(recBtn);
+        await tester.pumpAndSettle();
 
-      expect(viewModel.isRecording, isTrue);
+        expect(viewModel.isRecording, isTrue);
 
-      // Pulsar botón Stop Maestro
-      final stopBtn = find.byTooltip('Detener Todo');
-      expect(stopBtn, findsOneWidget);
-      await tester.tap(stopBtn);
-      await tester.pumpAndSettle();
+        // Pulsar botón Stop Maestro
+        final stopBtn = find.byTooltip('Detener Todo');
+        expect(stopBtn, findsOneWidget);
+        await tester.tap(stopBtn);
+        await tester.pumpAndSettle();
 
-      expect(viewModel.isSessionRunning, isFalse);
-      expect(viewModel.isRecording, isFalse);
-    });
+        expect(viewModel.isSessionRunning, isFalse);
+        expect(viewModel.isRecording, isFalse);
+      },
+    );
 
-    testWidgets('can toggle module power and compact view mode', (tester) async {
+    testWidgets('can toggle module power and compact view mode', (
+      tester,
+    ) async {
       await tester.binding.setSurfaceSize(const Size(800, 1200));
 
       final viewModel = ModularRackViewModel();
@@ -114,14 +126,12 @@ void main() {
       expect(viewModel.activeModules.first.viewMode, ModuleViewMode.compact);
     });
 
-    testWidgets('floating action button opens module library sheet', (tester) async {
+    testWidgets('floating action button opens module library sheet', (
+      tester,
+    ) async {
       await tester.binding.setSurfaceSize(const Size(800, 1200));
 
-      await tester.pumpWidget(
-        const MaterialApp(
-          home: ModularStudioRackView(),
-        ),
-      );
+      await tester.pumpWidget(const MaterialApp(home: ModularStudioRackView()));
       await tester.pumpAndSettle();
 
       final fab = find.text('AGREGAR MÓDULO');

@@ -55,14 +55,20 @@ void main() {
         await tester.pumpWidget(createRackCardHarness(module));
         await tester.pumpAndSettle();
 
-        expect(find.byKey(const Key('rack_unit_dj_console_live_panel')), findsOneWidget);
+        expect(
+          find.byKey(const Key('rack_unit_dj_console_live_panel')),
+          findsOneWidget,
+        );
         expect(
           find.text(
             'SYNC TEMPO: $initialBpm BPM • A4: ${tunerViewModel.referencePitch.toStringAsFixed(1)} Hz',
           ),
           findsOneWidget,
         );
-        expect(find.byKey(const Key('rack_dj_nudge_minus_btn')), findsOneWidget);
+        expect(
+          find.byKey(const Key('rack_dj_nudge_minus_btn')),
+          findsOneWidget,
+        );
         expect(find.byKey(const Key('rack_dj_nudge_plus_btn')), findsOneWidget);
         expect(find.byKey(const Key('rack_dj_open_modal_btn')), findsOneWidget);
 
@@ -94,12 +100,21 @@ void main() {
         await tester.pumpWidget(createRackCardHarness(module));
         await tester.pumpAndSettle();
 
-        expect(find.byKey(const Key('rack_unit_stem_mixer_live_panel')), findsOneWidget);
+        expect(
+          find.byKey(const Key('rack_unit_stem_mixer_live_panel')),
+          findsOneWidget,
+        );
         for (final track in expectedTracks) {
           expect(find.byKey(Key('rack_stem_mute_${track.id}')), findsOneWidget);
         }
-        expect(find.byKey(const Key('rack_stem_minus_one_btn')), findsOneWidget);
-        expect(find.byKey(const Key('rack_stem_open_mixer_modal_btn')), findsOneWidget);
+        expect(
+          find.byKey(const Key('rack_stem_minus_one_btn')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const Key('rack_stem_open_mixer_modal_btn')),
+          findsOneWidget,
+        );
 
         // Verificar toggle mute de un canal específico
         final targetTrack = expectedTracks.first;
@@ -110,7 +125,9 @@ void main() {
           tunerViewModel.mixerConsole.metronomeTrack,
           ...tunerViewModel.mixerConsole.stems,
         ];
-        final updatedTarget = updatedTracks.firstWhere((t) => t.id == targetTrack.id);
+        final updatedTarget = updatedTracks.firstWhere(
+          (t) => t.id == targetTrack.id,
+        );
         expect(updatedTarget.isMuted, equals(!initialMuted));
 
         // Verificar activación de Minus-One

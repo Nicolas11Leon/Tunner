@@ -38,8 +38,9 @@ class StudioFakePlatformFileGateway implements IPlatformFileGateway {
   Future<String> getTemporaryDirectoryPath() async => tempPath;
 
   @override
-  Future<PlatformPickedFile?> pickFile({List<String>? allowedExtensions}) async =>
-      fileToReturn;
+  Future<PlatformPickedFile?> pickFile({
+    List<String>? allowedExtensions,
+  }) async => fileToReturn;
 
   @override
   Future<String> saveExportedBytes(String fileName, Uint8List bytes) async =>

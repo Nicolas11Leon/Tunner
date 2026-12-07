@@ -5,20 +5,15 @@ class TimedCentsSample {
   final double timeSec;
   final double cents;
 
-  const TimedCentsSample({
-    required this.timeSec,
-    required this.cents,
-  });
+  const TimedCentsSample({required this.timeSec, required this.cents});
 
-  Map<String, dynamic> toJson() => {
-    'timeSec': timeSec,
-    'cents': cents,
-  };
+  Map<String, dynamic> toJson() => {'timeSec': timeSec, 'cents': cents};
 
-  factory TimedCentsSample.fromJson(Map<String, dynamic> json) => TimedCentsSample(
-    timeSec: (json['timeSec'] as num).toDouble(),
-    cents: (json['cents'] as num).toDouble(),
-  );
+  factory TimedCentsSample.fromJson(Map<String, dynamic> json) =>
+      TimedCentsSample(
+        timeSec: (json['timeSec'] as num).toDouble(),
+        cents: (json['cents'] as num).toDouble(),
+      );
 }
 
 /// Métricas acústicas y pedagógicas consolidadas de una sesión de práctica.
@@ -137,41 +132,44 @@ class PedagogicalSessionData {
     'recommendations': recommendations,
   };
 
-  factory PedagogicalSessionData.fromJson(Map<String, dynamic> json) =>
-      PedagogicalSessionData(
-        sessionTitle: json['sessionTitle'] as String? ?? 'Sesión de Práctica',
-        sessionDate: DateTime.tryParse(json['sessionDate'] as String? ?? '') ??
-            DateTime.now(),
-        duration: Duration(seconds: json['durationSeconds'] as int? ?? 0),
-        totalEvaluatedNotes: json['totalEvaluatedNotes'] as int? ?? 0,
-        inTuneNotesCount: json['inTuneNotesCount'] as int? ?? 0,
-        tuningAccuracyPercentage:
-            (json['tuningAccuracyPercentage'] as num?)?.toDouble() ?? 0.0,
-        averageCentsDeviation:
-            (json['averageCentsDeviation'] as num?)?.toDouble() ?? 0.0,
-        centsStabilityDelta:
-            (json['centsStabilityDelta'] as num?)?.toDouble() ?? 0.0,
-        spectralCentroidHz:
-            (json['spectralCentroidHz'] as num?)?.toDouble() ?? 0.0,
-        thdPercentage: (json['thdPercentage'] as num?)?.toDouble() ?? 0.0,
-        harmonicRatios: (json['harmonicRatios'] as List<dynamic>?)
-                ?.map((e) => (e as num).toDouble())
-                .toList() ??
-            const [1.0, 0.5, 0.3],
-        rhythmMeanBpm: (json['rhythmMeanBpm'] as num?)?.toDouble() ?? 120.0,
-        rhythmJitterMs: (json['rhythmJitterMs'] as num?)?.toDouble() ?? 0.0,
-        timedPitchSamples: (json['timedPitchSamples'] as List<dynamic>?)
-                ?.map((e) =>
-                    TimedCentsSample.fromJson(e as Map<String, dynamic>))
-                .toList() ??
-            const [],
-        masteryLevel: json['masteryLevel'] as String? ?? 'Intermedio',
-        pedagogicalDiagnostic: json['pedagogicalDiagnostic'] as String? ?? '',
-        recommendations: (json['recommendations'] as List<dynamic>?)
-                ?.map((e) => e.toString())
-                .toList() ??
-            const [],
-      );
+  factory PedagogicalSessionData.fromJson(
+    Map<String, dynamic> json,
+  ) => PedagogicalSessionData(
+    sessionTitle: json['sessionTitle'] as String? ?? 'Sesión de Práctica',
+    sessionDate:
+        DateTime.tryParse(json['sessionDate'] as String? ?? '') ??
+        DateTime.now(),
+    duration: Duration(seconds: json['durationSeconds'] as int? ?? 0),
+    totalEvaluatedNotes: json['totalEvaluatedNotes'] as int? ?? 0,
+    inTuneNotesCount: json['inTuneNotesCount'] as int? ?? 0,
+    tuningAccuracyPercentage:
+        (json['tuningAccuracyPercentage'] as num?)?.toDouble() ?? 0.0,
+    averageCentsDeviation:
+        (json['averageCentsDeviation'] as num?)?.toDouble() ?? 0.0,
+    centsStabilityDelta:
+        (json['centsStabilityDelta'] as num?)?.toDouble() ?? 0.0,
+    spectralCentroidHz: (json['spectralCentroidHz'] as num?)?.toDouble() ?? 0.0,
+    thdPercentage: (json['thdPercentage'] as num?)?.toDouble() ?? 0.0,
+    harmonicRatios:
+        (json['harmonicRatios'] as List<dynamic>?)
+            ?.map((e) => (e as num).toDouble())
+            .toList() ??
+        const [1.0, 0.5, 0.3],
+    rhythmMeanBpm: (json['rhythmMeanBpm'] as num?)?.toDouble() ?? 120.0,
+    rhythmJitterMs: (json['rhythmJitterMs'] as num?)?.toDouble() ?? 0.0,
+    timedPitchSamples:
+        (json['timedPitchSamples'] as List<dynamic>?)
+            ?.map((e) => TimedCentsSample.fromJson(e as Map<String, dynamic>))
+            .toList() ??
+        const [],
+    masteryLevel: json['masteryLevel'] as String? ?? 'Intermedio',
+    pedagogicalDiagnostic: json['pedagogicalDiagnostic'] as String? ?? '',
+    recommendations:
+        (json['recommendations'] as List<dynamic>?)
+            ?.map((e) => e.toString())
+            .toList() ??
+        const [],
+  );
 }
 
 /// Parámetros de configuración para la emisión del reporte y certificado PDF.
@@ -231,18 +229,17 @@ class PedagogicalReportConfig {
     'includeCertificate': includeCertificate,
   };
 
-  factory PedagogicalReportConfig.fromJson(Map<String, dynamic> json) =>
-      PedagogicalReportConfig(
-        studentName: json['studentName'] as String? ?? 'Estudiante Conservatorio',
-        instrument: json['instrument'] as String? ?? 'Flauta Traversa / Voz',
-        institution:
-            json['institution'] as String? ?? 'Tunner Acoustic Academy',
-        teacherName:
-            json['teacherName'] as String? ?? 'Cátedra de Instrumento y Acústica',
-        includeIntonationGraph:
-            json['includeIntonationGraph'] as bool? ?? true,
-        includeHarmonicsRadar: json['includeHarmonicsRadar'] as bool? ?? true,
-        includeRhythmJitter: json['includeRhythmJitter'] as bool? ?? true,
-        includeCertificate: json['includeCertificate'] as bool? ?? true,
-      );
+  factory PedagogicalReportConfig.fromJson(
+    Map<String, dynamic> json,
+  ) => PedagogicalReportConfig(
+    studentName: json['studentName'] as String? ?? 'Estudiante Conservatorio',
+    instrument: json['instrument'] as String? ?? 'Flauta Traversa / Voz',
+    institution: json['institution'] as String? ?? 'Tunner Acoustic Academy',
+    teacherName:
+        json['teacherName'] as String? ?? 'Cátedra de Instrumento y Acústica',
+    includeIntonationGraph: json['includeIntonationGraph'] as bool? ?? true,
+    includeHarmonicsRadar: json['includeHarmonicsRadar'] as bool? ?? true,
+    includeRhythmJitter: json['includeRhythmJitter'] as bool? ?? true,
+    includeCertificate: json['includeCertificate'] as bool? ?? true,
+  );
 }

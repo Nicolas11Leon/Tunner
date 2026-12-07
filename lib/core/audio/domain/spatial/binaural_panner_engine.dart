@@ -59,7 +59,8 @@ class BinauralPannerEngine {
   double get rightDelayMs => (_rightDelaySamples / sampleRate) * 1000.0;
 
   /// Diferencia interaural temporal ITD neta (en milisegundos).
-  double get itdMs => ((_leftDelaySamples - _rightDelaySamples) / sampleRate) * 1000.0;
+  double get itdMs =>
+      ((_leftDelaySamples - _rightDelaySamples) / sampleRate) * 1000.0;
 
   /// Ganancia de distancia aplicada actualmente.
   double get distanceGain => _distanceGain;
@@ -100,7 +101,8 @@ class BinauralPannerEngine {
       effectiveAngle = math.pi - absTheta;
     }
 
-    final double maxDelaySeconds = (r / c) * (math.sin(effectiveAngle) + effectiveAngle);
+    final double maxDelaySeconds =
+        (r / c) * (math.sin(effectiveAngle) + effectiveAngle);
     final double maxDelaySamples = maxDelaySeconds * sampleRate;
 
     // Si absTheta es prácticamente pi (directamente detrás de la cabeza en el plano medio):
@@ -125,13 +127,17 @@ class BinauralPannerEngine {
     // El oído contralateral sufre atenuación paso-bajo y pérdida de amplitud
     const double fMin = 1500.0;
     const double fMax = 18000.0;
-    final double cutoffFrequency = fMin + (fMax - fMin) * ((1.0 + math.cos(absTheta)) / 2.0);
+    final double cutoffFrequency =
+        fMin + (fMax - fMin) * ((1.0 + math.cos(absTheta)) / 2.0);
 
     // alpha = exp(-2 * pi * fc / fs)
-    final double shadowAlpha = math.exp(-2.0 * math.pi * cutoffFrequency / sampleRate);
+    final double shadowAlpha = math.exp(
+      -2.0 * math.pi * cutoffFrequency / sampleRate,
+    );
 
     // Elevación: elevación positiva mantiene brillo, elevación negativa incrementa sombra
-    final double elevationFactor = 1.0 + 0.15 * math.sin(_coordinates.elevationRadians);
+    final double elevationFactor =
+        1.0 + 0.15 * math.sin(_coordinates.elevationRadians);
 
     if (isDirectlyBehind) {
       _leftFilterAlpha = shadowAlpha;
@@ -189,16 +195,26 @@ class BinauralPannerEngine {
     _writeIndex = (_writeIndex + 1) & _delayBufferMask;
 
     // Leer con ITD fraccionario
-    double leftDelayed = _readFractionalDelay(_leftDelayBuffer, _leftDelaySamples);
-    double rightDelayed = _readFractionalDelay(_rightDelayBuffer, _rightDelaySamples);
+    double leftDelayed = _readFractionalDelay(
+      _leftDelayBuffer,
+      _leftDelaySamples,
+    );
+    double rightDelayed = _readFractionalDelay(
+      _rightDelayBuffer,
+      _rightDelaySamples,
+    );
 
     // Aplicar filtro de sombra craneal ILD (1-pole IIR low-pass)
     if (_leftFilterAlpha > 0.0) {
-      _leftFilterState = (1.0 - _leftFilterAlpha) * leftDelayed + _leftFilterAlpha * _leftFilterState;
+      _leftFilterState =
+          (1.0 - _leftFilterAlpha) * leftDelayed +
+          _leftFilterAlpha * _leftFilterState;
       leftDelayed = _leftFilterState;
     }
     if (_rightFilterAlpha > 0.0) {
-      _rightFilterState = (1.0 - _rightFilterAlpha) * rightDelayed + _rightFilterAlpha * _rightFilterState;
+      _rightFilterState =
+          (1.0 - _rightFilterAlpha) * rightDelayed +
+          _rightFilterAlpha * _rightFilterState;
       rightDelayed = _rightFilterState;
     }
 

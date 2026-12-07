@@ -17,7 +17,9 @@ void main() {
   late Directory tempDir;
 
   setUp(() async {
-    tempDir = await Directory.systemTemp.createTemp('tunner_audio_persist_test_');
+    tempDir = await Directory.systemTemp.createTemp(
+      'tunner_audio_persist_test_',
+    );
   });
 
   tearDown(() async {
@@ -45,14 +47,15 @@ void main() {
         fileName: 'test_matrix.json',
       );
 
-      final modifiedMatrix = AudioDeviceMatrixEntity.defaultConfiguration().copyWith(
-        bufferSize: 256,
-        masterGain: 0.75,
-        isMuted: true,
-        isDimmed: true,
-        isMono: true,
-        channelRoutings: {'dj_deck_a': 'cue', 'metronome_click': 'mute'},
-      );
+      final modifiedMatrix = AudioDeviceMatrixEntity.defaultConfiguration()
+          .copyWith(
+            bufferSize: 256,
+            masterGain: 0.75,
+            isMuted: true,
+            isDimmed: true,
+            isMono: true,
+            channelRoutings: {'dj_deck_a': 'cue', 'metronome_click': 'mute'},
+          );
 
       await service.saveMatrix(modifiedMatrix);
 
@@ -80,25 +83,30 @@ void main() {
       expect(await file.exists(), isFalse);
     });
 
-    test('returns defaultConfiguration when persisted file is corrupted', () async {
-      final file = File('${tempDir.path}/corrupt_matrix.json');
-      await file.writeAsString('{ invalid_json_syntax: 123 }');
+    test(
+      'returns defaultConfiguration when persisted file is corrupted',
+      () async {
+        final file = File('${tempDir.path}/corrupt_matrix.json');
+        await file.writeAsString('{ invalid_json_syntax: 123 }');
 
-      final service = StudioAudioHardwarePersistenceService(
-        documentsPathProvider: () async => tempDir.path,
-        fileName: 'corrupt_matrix.json',
-      );
+        final service = StudioAudioHardwarePersistenceService(
+          documentsPathProvider: () async => tempDir.path,
+          fileName: 'corrupt_matrix.json',
+        );
 
-      final loaded = await service.loadMatrix();
-      expect(loaded.bufferSize, 512);
-      expect(loaded.masterGain, 1.0);
-    });
+        final loaded = await service.loadMatrix();
+        expect(loaded.bufferSize, 512);
+        expect(loaded.masterGain, 1.0);
+      },
+    );
   });
 
   group('MemoryAudioHardwarePersistenceService Tests', () {
     test('saves and loads in memory without disk IO', () async {
       final memService = MemoryAudioHardwarePersistenceService();
-      final matrix = AudioDeviceMatrixEntity.defaultConfiguration().copyWith(bufferSize: 128);
+      final matrix = AudioDeviceMatrixEntity.defaultConfiguration().copyWith(
+        bufferSize: 128,
+      );
 
       await memService.saveMatrix(matrix);
       final loaded = await memService.loadMatrix();
@@ -112,11 +120,8 @@ void main() {
 
   group('StudioAudioDeviceMatrixService Persistence Integration', () {
     test('loads saved settings from persistence on initialization', () async {
-      final savedMatrix = AudioDeviceMatrixEntity.defaultConfiguration().copyWith(
-        bufferSize: 1024,
-        masterGain: 0.5,
-        isMuted: true,
-      );
+      final savedMatrix = AudioDeviceMatrixEntity.defaultConfiguration()
+          .copyWith(bufferSize: 1024, masterGain: 0.5, isMuted: true);
       final persistence = MemoryAudioHardwarePersistenceService(savedMatrix);
 
       final matrixService = StudioAudioDeviceMatrixService(
@@ -152,7 +157,10 @@ void main() {
       expect((await persistence.loadMatrix()).isMuted, isTrue);
 
       matrixService.setChannelRouting('dj_deck_a', 'cue');
-      expect((await persistence.loadMatrix()).channelRoutings['dj_deck_a'], 'cue');
+      expect(
+        (await persistence.loadMatrix()).channelRoutings['dj_deck_a'],
+        'cue',
+      );
 
       matrixService.dispose();
     });
@@ -180,14 +188,14 @@ void main() {
       return MaterialApp(
         home: StudioThemeScope(
           controller: themeController,
-          child: Scaffold(
-            body: Center(child: child),
-          ),
+          child: Scaffold(body: Center(child: child)),
         ),
       );
     }
 
-    testWidgets('renders initial normal state with dB and latency', (tester) async {
+    testWidgets('renders initial normal state with dB and latency', (
+      tester,
+    ) async {
       await tester.pumpWidget(
         createTestApp(
           StudioMasterMeterMiniPillWidget(
@@ -237,7 +245,9 @@ void main() {
       expect(find.text('DIM -20dB'), findsOneWidget);
     });
 
-    testWidgets('renders REC badge when isMasterRecording is active', (tester) async {
+    testWidgets('renders REC badge when isMasterRecording is active', (
+      tester,
+    ) async {
       await tester.pumpWidget(
         createTestApp(
           StudioMasterMeterMiniPillWidget(

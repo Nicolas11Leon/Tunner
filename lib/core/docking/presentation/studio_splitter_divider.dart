@@ -47,13 +47,17 @@ class _StudioSplitterDividerState extends State<StudioSplitterDivider> {
           height: isVertical ? 6.0 : double.infinity,
           color: _isDragging
               ? tokens.accentPrimary
-              : (_isHovered ? tokens.accentPrimary.withValues(alpha: 0.5) : tokens.borderHairline),
+              : (_isHovered
+                    ? tokens.accentPrimary.withValues(alpha: 0.5)
+                    : tokens.borderHairline),
           child: Center(
             child: Container(
               width: isVertical ? 24.0 : 2.0,
               height: isVertical ? 2.0 : 24.0,
               decoration: BoxDecoration(
-                color: _isDragging || _isHovered ? tokens.textPrimary : tokens.textMuted,
+                color: _isDragging || _isHovered
+                    ? tokens.textPrimary
+                    : tokens.textMuted,
                 borderRadius: BorderRadius.circular(1.0),
               ),
             ),

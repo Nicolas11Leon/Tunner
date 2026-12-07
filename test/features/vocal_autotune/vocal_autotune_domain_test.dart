@@ -58,7 +58,10 @@ void main() {
     });
 
     test('Lossless JSON serialization and deserialization', () {
-      final original = AutoTuneConfigEntity.smoothPop(scaleRoot: 2, scaleType: VocalScaleType.blues);
+      final original = AutoTuneConfigEntity.smoothPop(
+        scaleRoot: 2,
+        scaleType: VocalScaleType.blues,
+      );
       final json = original.toJson();
       final restored = AutoTuneConfigEntity.fromJson(json);
 
@@ -84,19 +87,22 @@ void main() {
       expect(res.pitchShiftRatio, equals(1.0));
     });
 
-    test('Corrects slightly sharp A4 (445 Hz) to 440.0 Hz in chromatic scale', () {
-      const config = AutoTuneConfigEntity(
-        isEnabled: true,
-        scaleType: VocalScaleType.chromatic,
-        retuneSpeedMs: 0.0, // Instantáneo
-      );
+    test(
+      'Corrects slightly sharp A4 (445 Hz) to 440.0 Hz in chromatic scale',
+      () {
+        const config = AutoTuneConfigEntity(
+          isEnabled: true,
+          scaleType: VocalScaleType.chromatic,
+          retuneSpeedMs: 0.0, // Instantáneo
+        );
 
-      final res = quantizer.quantize(detectedPitchHz: 445.0, config: config);
-      expect(res.isVoiced, isTrue);
-      expect(res.targetFrequencyHz, closeTo(440.0, 0.5));
-      expect(res.pitchShiftRatio, closeTo(440.0 / 445.0, 0.001));
-      expect(res.targetNoteName, contains('La'));
-    });
+        final res = quantizer.quantize(detectedPitchHz: 445.0, config: config);
+        expect(res.isVoiced, isTrue);
+        expect(res.targetFrequencyHz, closeTo(440.0, 0.5));
+        expect(res.pitchShiftRatio, closeTo(440.0 / 445.0, 0.001));
+        expect(res.targetNoteName, contains('La'));
+      },
+    );
 
     test('Snaps out-of-scale note to closest scale note in C Major', () {
       // D#4 (aprox 311.13 Hz) no está en C Mayor; debe cuantizar a D4 (293.66 Hz) o E4 (329.63 Hz)
@@ -109,30 +115,46 @@ void main() {
 
       final res = quantizer.quantize(detectedPitchHz: 311.13, config: config);
       expect(res.isVoiced, isTrue);
-      final isE4orD4 = (res.targetFrequencyHz - 329.63).abs() < 5.0 || (res.targetFrequencyHz - 293.66).abs() < 5.0;
+      final isE4orD4 =
+          (res.targetFrequencyHz - 329.63).abs() < 5.0 ||
+          (res.targetFrequencyHz - 293.66).abs() < 5.0;
       expect(isE4orD4, isTrue);
     });
 
-    test('Inertia smoothing transitions pitch ratio progressively when retuneSpeed > 0', () {
-      const config = AutoTuneConfigEntity(
-        isEnabled: true,
-        scaleType: VocalScaleType.chromatic,
-        retuneSpeedMs: 50.0, // Inercia moderada
-      );
+    test(
+      'Inertia smoothing transitions pitch ratio progressively when retuneSpeed > 0',
+      () {
+        const config = AutoTuneConfigEntity(
+          isEnabled: true,
+          scaleType: VocalScaleType.chromatic,
+          retuneSpeedMs: 50.0, // Inercia moderada
+        );
 
-      // Frame 1: Salto brusco de afinación (446 Hz se desvía de A4 440 Hz)
-      final res1 = quantizer.quantize(detectedPitchHz: 446.0, config: config, deltaSeconds: 0.01);
-      final ratio1 = res1.pitchShiftRatio;
+        // Frame 1: Salto brusco de afinación (446 Hz se desvía de A4 440 Hz)
+        final res1 = quantizer.quantize(
+          detectedPitchHz: 446.0,
+          config: config,
+          deltaSeconds: 0.01,
+        );
+        final ratio1 = res1.pitchShiftRatio;
 
-      // Frame 2: Mismo tono emitido, inercia avanza hacia el objetivo
-      final res2 = quantizer.quantize(detectedPitchHz: 446.0, config: config, deltaSeconds: 0.01);
-      final ratio2 = res2.pitchShiftRatio;
+        // Frame 2: Mismo tono emitido, inercia avanza hacia el objetivo
+        final res2 = quantizer.quantize(
+          detectedPitchHz: 446.0,
+          config: config,
+          deltaSeconds: 0.01,
+        );
+        final ratio2 = res2.pitchShiftRatio;
 
-      // El ratio objetivo exacto es 440/446
-      // Con inercia, ratio2 debe estar más cerca del objetivo que ratio1
-      final targetRatio = 440.0 / 446.0;
-      expect((ratio2 - targetRatio).abs(), lessThan((ratio1 - targetRatio).abs()));
-    });
+        // El ratio objetivo exacto es 440/446
+        // Con inercia, ratio2 debe estar más cerca del objetivo que ratio1
+        final targetRatio = 440.0 / 446.0;
+        expect(
+          (ratio2 - targetRatio).abs(),
+          lessThan((ratio1 - targetRatio).abs()),
+        );
+      },
+    );
   });
 
   group('TdPsolaPitchShifter DSP Tests', () {
@@ -160,33 +182,36 @@ void main() {
       expect(res[1], closeTo(0.2, 1e-4));
     });
 
-    test('Applies pitch shift to synthetic audio buffer without NaN or out-of-bounds', () {
-      const sampleRate = 44100;
-      const numSamples = 2048;
-      final input = Float64List(numSamples);
+    test(
+      'Applies pitch shift to synthetic audio buffer without NaN or out-of-bounds',
+      () {
+        const sampleRate = 44100;
+        const numSamples = 2048;
+        final input = Float64List(numSamples);
 
-      // Generar tono sinusoidal de 440 Hz
-      for (int i = 0; i < numSamples; i++) {
-        input[i] = math.sin(2.0 * math.pi * 440.0 * i / sampleRate) * 0.8;
-      }
+        // Generar tono sinusoidal de 440 Hz
+        for (int i = 0; i < numSamples; i++) {
+          input[i] = math.sin(2.0 * math.pi * 440.0 * i / sampleRate) * 0.8;
+        }
 
-      // Desplazar tono hacia arriba (ratio 1.06 aprox +1 semitono)
-      final output = shifter.shiftPitch(
-        inputSamples: input,
-        pitchShiftRatio: 1.05946,
-        detectedPitchHz: 440.0,
-        sampleRate: sampleRate,
-        preserveFormants: true,
-        leadVocalMix: 1.0,
-      );
+        // Desplazar tono hacia arriba (ratio 1.06 aprox +1 semitono)
+        final output = shifter.shiftPitch(
+          inputSamples: input,
+          pitchShiftRatio: 1.05946,
+          detectedPitchHz: 440.0,
+          sampleRate: sampleRate,
+          preserveFormants: true,
+          leadVocalMix: 1.0,
+        );
 
-      expect(output.length, equals(input.length));
-      for (final s in output) {
-        expect(s.isNaN, isFalse);
-        expect(s.isInfinite, isFalse);
-        expect(s, inInclusiveRange(-1.0, 1.0));
-      }
-    });
+        expect(output.length, equals(input.length));
+        for (final s in output) {
+          expect(s.isNaN, isFalse);
+          expect(s.isInfinite, isFalse);
+          expect(s, inInclusiveRange(-1.0, 1.0));
+        }
+      },
+    );
   });
 
   group('VocalAutoTuneProcessor Integration Tests', () {
@@ -218,16 +243,37 @@ void main() {
         duration: const Duration(seconds: 4),
         filePath: '/tmp/test.wav',
         pitchTrack: const [
-          TimedPitchSample(timeMs: 0, frequencyHz: 0.0, centsDeviation: 0.0, targetNoteName: '--', isSilent: true),
-          TimedPitchSample(timeMs: 50, frequencyHz: 446.0, centsDeviation: 23.4, targetNoteName: 'La4', isSilent: false),
-          TimedPitchSample(timeMs: 100, frequencyHz: 445.0, centsDeviation: 19.5, targetNoteName: 'La4', isSilent: false),
+          TimedPitchSample(
+            timeMs: 0,
+            frequencyHz: 0.0,
+            centsDeviation: 0.0,
+            targetNoteName: '--',
+            isSilent: true,
+          ),
+          TimedPitchSample(
+            timeMs: 50,
+            frequencyHz: 446.0,
+            centsDeviation: 23.4,
+            targetNoteName: 'La4',
+            isSilent: false,
+          ),
+          TimedPitchSample(
+            timeMs: 100,
+            frequencyHz: 445.0,
+            centsDeviation: 19.5,
+            targetNoteName: 'La4',
+            isSilent: false,
+          ),
         ],
       );
 
       final tunedTake = processor.processPracticeTake(take: originalTake);
 
       expect(tunedTake.name, equals('Voz Principal Toma 1 (AutoTuned)'));
-      expect(tunedTake.pitchTrack.length, equals(originalTake.pitchTrack.length));
+      expect(
+        tunedTake.pitchTrack.length,
+        equals(originalTake.pitchTrack.length),
+      );
       expect(tunedTake.pitchTrack.first.isSilent, isTrue);
 
       // En la muestra afinada, la frecuencia se ha alineado a A4 (440 Hz) y los cents residuales son 0 (Hard Tune)

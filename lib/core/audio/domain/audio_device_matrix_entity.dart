@@ -9,7 +9,7 @@ class AudioDeviceMatrixEntity {
   final AudioDeviceEntity? cueOutputDevice;
   final List<AudioDeviceEntity> availableInputs;
   final List<AudioDeviceEntity> availableOutputs;
-  
+
   /// Tamaño de búfer en muestras de audio (128, 256, 512, 1024).
   final int bufferSize;
 
@@ -177,36 +177,42 @@ class AudioDeviceMatrixEntity {
   }
 
   Map<String, dynamic> toJson() => {
-        'activeInputDevice': activeInputDevice.toJson(),
-        'activeOutputDevice': activeOutputDevice.toJson(),
-        'cueOutputDevice': cueOutputDevice?.toJson(),
-        'bufferSize': bufferSize,
-        'sampleRate': sampleRate,
-        'masterGain': masterGain,
-        'isMuted': isMuted,
-        'isDimmed': isDimmed,
-        'isMono': isMono,
-        'channelRoutings': channelRoutings,
-        'eqLowDb': eqLowDb,
-        'eqMidDb': eqMidDb,
-        'eqHighDb': eqHighDb,
-        'isEqBypassed': isEqBypassed,
-        'compThresholdDb': compThresholdDb,
-        'compRatio': compRatio,
-        'isCompBypassed': isCompBypassed,
-        'isMasterRecording': isMasterRecording,
-      };
+    'activeInputDevice': activeInputDevice.toJson(),
+    'activeOutputDevice': activeOutputDevice.toJson(),
+    'cueOutputDevice': cueOutputDevice?.toJson(),
+    'bufferSize': bufferSize,
+    'sampleRate': sampleRate,
+    'masterGain': masterGain,
+    'isMuted': isMuted,
+    'isDimmed': isDimmed,
+    'isMono': isMono,
+    'channelRoutings': channelRoutings,
+    'eqLowDb': eqLowDb,
+    'eqMidDb': eqMidDb,
+    'eqHighDb': eqHighDb,
+    'isEqBypassed': isEqBypassed,
+    'compThresholdDb': compThresholdDb,
+    'compRatio': compRatio,
+    'isCompBypassed': isCompBypassed,
+    'isMasterRecording': isMasterRecording,
+  };
 
   factory AudioDeviceMatrixEntity.fromJson(Map<String, dynamic> json) {
     return AudioDeviceMatrixEntity(
       activeInputDevice: json['activeInputDevice'] != null
-          ? AudioDeviceEntity.fromJson(json['activeInputDevice'] as Map<String, dynamic>)
+          ? AudioDeviceEntity.fromJson(
+              json['activeInputDevice'] as Map<String, dynamic>,
+            )
           : AudioDeviceEntity.systemDefault(),
       activeOutputDevice: json['activeOutputDevice'] != null
-          ? AudioDeviceEntity.fromJson(json['activeOutputDevice'] as Map<String, dynamic>)
+          ? AudioDeviceEntity.fromJson(
+              json['activeOutputDevice'] as Map<String, dynamic>,
+            )
           : AudioDeviceEntity.defaultOutput(),
       cueOutputDevice: json['cueOutputDevice'] != null
-          ? AudioDeviceEntity.fromJson(json['cueOutputDevice'] as Map<String, dynamic>)
+          ? AudioDeviceEntity.fromJson(
+              json['cueOutputDevice'] as Map<String, dynamic>,
+            )
           : null,
       bufferSize: json['bufferSize'] as int? ?? 512,
       sampleRate: json['sampleRate'] as int? ?? 44100,
@@ -214,7 +220,8 @@ class AudioDeviceMatrixEntity {
       isMuted: json['isMuted'] as bool? ?? false,
       isDimmed: json['isDimmed'] as bool? ?? false,
       isMono: json['isMono'] as bool? ?? false,
-      channelRoutings: (json['channelRoutings'] as Map<String, dynamic>?)?.map(
+      channelRoutings:
+          (json['channelRoutings'] as Map<String, dynamic>?)?.map(
             (k, v) => MapEntry(k, v.toString()),
           ) ??
           const {

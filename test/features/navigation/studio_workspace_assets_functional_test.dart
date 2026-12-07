@@ -18,26 +18,35 @@ void main() {
       viewModel.dispose();
     });
 
-    test('initial state has empty workspaceScores and customTuningPresets by default', () {
-      expect(viewModel.workspaceScores, isEmpty);
-      expect(viewModel.customTuningPresets, isEmpty);
-    });
+    test(
+      'initial state has empty workspaceScores and customTuningPresets by default',
+      () {
+        expect(viewModel.workspaceScores, isEmpty);
+        expect(viewModel.customTuningPresets, isEmpty);
+      },
+    );
 
-    test('createWorkspaceScore creates new score, updates workspaceScores and activePackage', () {
-      final newScore = viewModel.createWorkspaceScore(
-        title: 'Sonata en Re Menor',
-        bpm: 112,
-        timeSignature: TimeSignature.waltzTime34,
-        initialMeasures: 6,
-      );
+    test(
+      'createWorkspaceScore creates new score, updates workspaceScores and activePackage',
+      () {
+        final newScore = viewModel.createWorkspaceScore(
+          title: 'Sonata en Re Menor',
+          bpm: 112,
+          timeSignature: TimeSignature.waltzTime34,
+          initialMeasures: 6,
+        );
 
-      expect(viewModel.workspaceScores.length, equals(1));
-      expect(viewModel.workspaceScores.first.id, equals(newScore.id));
-      expect(viewModel.workspaceScores.first.title, equals('Sonata en Re Menor'));
-      expect(viewModel.workspaceScores.first.defaultBpm, equals(112));
-      expect(viewModel.activePackage.id, equals(newScore.id));
-      expect(viewModel.bpm, equals(112));
-    });
+        expect(viewModel.workspaceScores.length, equals(1));
+        expect(viewModel.workspaceScores.first.id, equals(newScore.id));
+        expect(
+          viewModel.workspaceScores.first.title,
+          equals('Sonata en Re Menor'),
+        );
+        expect(viewModel.workspaceScores.first.defaultBpm, equals(112));
+        expect(viewModel.activePackage.id, equals(newScore.id));
+        expect(viewModel.bpm, equals(112));
+      },
+    );
 
     test('deleteWorkspaceScore removes target score from workspace', () {
       final scoreA = viewModel.createWorkspaceScore(
@@ -59,28 +68,34 @@ void main() {
       expect(viewModel.workspaceScores.first.id, equals(scoreB.id));
     });
 
-    test('saveCustomTuningPreset stores entity and applyTuningPreset updates engine state', () {
-      final preset = TuningPresetEntity(
-        id: 'preset_berlin_443',
-        name: 'Filarmónica de Berlín',
-        referencePitchHz: 443.0,
-        temperamentId: 'pythagorean',
-        rootKey: 2, // Re
-        createdAt: DateTime.now(),
-      );
+    test(
+      'saveCustomTuningPreset stores entity and applyTuningPreset updates engine state',
+      () {
+        final preset = TuningPresetEntity(
+          id: 'preset_berlin_443',
+          name: 'Filarmónica de Berlín',
+          referencePitchHz: 443.0,
+          temperamentId: 'pythagorean',
+          rootKey: 2, // Re
+          createdAt: DateTime.now(),
+        );
 
-      viewModel.saveCustomTuningPreset(preset);
+        viewModel.saveCustomTuningPreset(preset);
 
-      expect(viewModel.customTuningPresets.length, equals(1));
-      expect(viewModel.customTuningPresets.first.id, equals('preset_berlin_443'));
+        expect(viewModel.customTuningPresets.length, equals(1));
+        expect(
+          viewModel.customTuningPresets.first.id,
+          equals('preset_berlin_443'),
+        );
 
-      // Aplica el preset
-      viewModel.applyTuningPreset(preset);
+        // Aplica el preset
+        viewModel.applyTuningPreset(preset);
 
-      expect(viewModel.referencePitch, equals(443.0));
-      expect(viewModel.selectedTemperament.id, equals('pythagorean'));
-      expect(viewModel.temperamentRootKey, equals(2));
-    });
+        expect(viewModel.referencePitch, equals(443.0));
+        expect(viewModel.selectedTemperament.id, equals('pythagorean'));
+        expect(viewModel.temperamentRootKey, equals(2));
+      },
+    );
 
     test('deleteCustomTuningPreset removes preset cleanly', () {
       final preset = TuningPresetEntity(
@@ -97,15 +112,18 @@ void main() {
       expect(viewModel.customTuningPresets, isEmpty);
     });
 
-    test('importPresetToWorkspace clones canonical piece into user workspace', () {
-      final curated = SongDecomposerService.getCuratedLibrary().first;
+    test(
+      'importPresetToWorkspace clones canonical piece into user workspace',
+      () {
+        final curated = SongDecomposerService.getCuratedLibrary().first;
 
-      final imported = viewModel.importPresetToWorkspace(curated);
+        final imported = viewModel.importPresetToWorkspace(curated);
 
-      expect(viewModel.workspaceScores.length, equals(1));
-      expect(viewModel.workspaceScores.first.title, equals(curated.title));
-      expect(viewModel.workspaceScores.first.id, equals(imported.id));
-      expect(viewModel.activePackage.title, equals(curated.title));
-    });
+        expect(viewModel.workspaceScores.length, equals(1));
+        expect(viewModel.workspaceScores.first.title, equals(curated.title));
+        expect(viewModel.workspaceScores.first.id, equals(imported.id));
+        expect(viewModel.activePackage.title, equals(curated.title));
+      },
+    );
   });
 }

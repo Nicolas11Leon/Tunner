@@ -87,7 +87,11 @@ class StudioChannelBus {
     String? shortCode,
     int? colorHex,
   }) {
-    final code = shortCode ?? (name.length > 4 ? name.substring(0, 4).toUpperCase() : name.toUpperCase());
+    final code =
+        shortCode ??
+        (name.length > 4
+            ? name.substring(0, 4).toUpperCase()
+            : name.toUpperCase());
     return StudioChannelBus(
       id: id,
       name: name,
@@ -151,7 +155,9 @@ class StudioChannelBus {
 
   /// Actualiza el nombre y código corto visible del canal.
   StudioChannelBus withName(String newName) {
-    final code = newName.length > 4 ? newName.substring(0, 4).toUpperCase() : newName.toUpperCase();
+    final code = newName.length > 4
+        ? newName.substring(0, 4).toUpperCase()
+        : newName.toUpperCase();
     return copyWith(name: newName, shortCode: code);
   }
 }
