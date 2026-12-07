@@ -47,16 +47,16 @@ class EarTrainingQuestion {
       );
     }
 
-    final parsedOptions = (json['options'] as List<dynamic>?)
-            ?.map(parseInterval)
-            .toList() ??
+    final parsedOptions =
+        (json['options'] as List<dynamic>?)?.map(parseInterval).toList() ??
         const [MusicalInterval.unison];
 
     return EarTrainingQuestion(
       id: json['id'] as String? ?? '',
       baseNoteName: json['baseNoteName'] as String? ?? '',
       baseFrequencyHz: (json['baseFrequencyHz'] as num?)?.toDouble() ?? 440.0,
-      targetFrequencyHz: (json['targetFrequencyHz'] as num?)?.toDouble() ?? 440.0,
+      targetFrequencyHz:
+          (json['targetFrequencyHz'] as num?)?.toDouble() ?? 440.0,
       targetInterval: parseInterval(json['targetInterval']),
       isAscending: json['isAscending'] as bool? ?? true,
       options: parsedOptions,
@@ -161,8 +161,8 @@ class EarTrainingAnswerResult {
     final feedback = !hasAcousticCents
         ? '¡Correcto! ${target.displayName} identificado en ${(responseTimeMs / 1000).toStringAsFixed(2)}s.'
         : absCents < 5.0
-            ? '¡Perfecto! Desvío imperceptible (${centsDeviation.toStringAsFixed(1)} cents) en ${(responseTimeMs / 1000).toStringAsFixed(2)}s.'
-            : '¡Correcto! ${target.displayName}. Desvío de ${centsDeviation.toStringAsFixed(1)} cents.';
+        ? '¡Perfecto! Desvío imperceptible (${centsDeviation.toStringAsFixed(1)} cents) en ${(responseTimeMs / 1000).toStringAsFixed(2)}s.'
+        : '¡Correcto! ${target.displayName}. Desvío de ${centsDeviation.toStringAsFixed(1)} cents.';
 
     return EarTrainingAnswerResult(
       isCorrect: true,

@@ -2,9 +2,15 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import '../../../core/design_system/studio_theme_provider.dart';
+import '../../../core/drag_drop/application/studio_drag_drop_router.dart';
+import '../../../core/drag_drop/application/studio_drag_session_controller.dart';
+import '../../../core/drag_drop/domain/studio_drag_payload.dart';
+import '../../../core/drag_drop/domain/studio_drop_action.dart';
+import '../../../core/drag_drop/presentation/studio_drop_zone_overlay.dart';
 
 import '../../sheet_music/domain/score_tree.dart';
 import '../domain/drums_studio_engine.dart';
+import 'ensemble_studio_drop_helper.dart';
 
 /// Interactive GarageBand-style Beat Sequencer & Drum Pads studio widget.
 ///
@@ -12,15 +18,23 @@ import '../domain/drums_studio_engine.dart';
 /// groove preset loader, BPM selector, offline mixdown preview, and rhythmic
 /// [MeasureEntity] score export.
 class DrumsGarageBandStudioWidget extends StatefulWidget {
+  static const String studioId = 'drums';
+
   final void Function(DrumPiece piece, Float32List pcm)? onPieceTriggered;
   final ValueChanged<Float32List>? onPatternPcmGenerated;
   final ValueChanged<List<MeasureEntity>>? onExportPatternToScore;
+  final ValueChanged<EnsembleStudioDropState>? onWorkDropped;
+  final StudioDragDropRouter? dropRouter;
+  final StudioDragSessionController? dragSessionController;
 
   const DrumsGarageBandStudioWidget({
     super.key,
     this.onPieceTriggered,
     this.onPatternPcmGenerated,
     this.onExportPatternToScore,
+    this.onWorkDropped,
+    this.dropRouter,
+    this.dragSessionController,
   });
 
   @override
@@ -33,6 +47,30 @@ class _DrumsGarageBandStudioWidgetState
   DrumGroovePreset _preset = DrumGroovePreset.rockBasic;
   double _bpm = 110.0;
   late Map<DrumPiece, Set<int>> _grid;
+  EnsembleStudioDropState? _dropState;
+
+  Future<StudioDropExecutionResult> _handleDrop(
+    StudioDragPayload payload,
+    StudioDropAction action,
+    StudioDropModifier modifier,
+  ) async {
+    final nextState = EnsembleStudioDropHelper.parsePayload(
+      studioId: DrumsGarageBandStudioWidget.studioId,
+      payload: payload,
+      fallbackBpm: _bpm,
+      fallbackMeter: _dropState?.meter ?? '4/4',
+    );
+    setState(() {
+      _bpm = nextState.bpm;
+      _dropState = nextState;
+    });
+    widget.onWorkDropped?.call(nextState);
+    return EnsembleStudioDropHelper.buildExecutionResult(
+      studioLabel: 'Beat Sequencer Drums',
+      state: nextState,
+      action: action,
+    );
+  }
 
   @override
   void initState() {
@@ -83,25 +121,41 @@ class _DrumsGarageBandStudioWidgetState
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Container(
-      decoration: BoxDecoration(
-        color: StudioThemeScope.tokensOf(context).panelBackground,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: Colors.purpleAccent.withValues(alpha: 0.28)),
+    return StudioDropZoneOverlay(
+      descriptor: EnsembleStudioDropHelper.descriptorFor(
+        studioId: DrumsGarageBandStudioWidget.studioId,
+        studioLabel: 'Beat Sequencer Drums',
       ),
-      padding: const EdgeInsets.all(14),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          _buildHeaderBar(theme),
-          const SizedBox(height: 10),
-          _buildPadsRow(),
-          const SizedBox(height: 12),
-          _buildSequencerGrid(),
-          const SizedBox(height: 12),
-          _buildFooterActions(),
-        ],
+      router: widget.dropRouter,
+      sessionController: widget.dragSessionController,
+      borderRadius: BorderRadius.circular(14),
+      onDrop: _handleDrop,
+      child: Container(
+        decoration: BoxDecoration(
+          color: StudioThemeScope.tokensOf(context).panelBackground,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(
+            color: Colors.purpleAccent.withValues(alpha: 0.28),
+          ),
+        ),
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            _buildHeaderBar(theme),
+            if (_dropState != null) ...[
+              const SizedBox(height: 8),
+              EnsembleStudioDropBanner(state: _dropState!),
+            ],
+            const SizedBox(height: 10),
+            _buildPadsRow(),
+            const SizedBox(height: 12),
+            _buildSequencerGrid(),
+            const SizedBox(height: 12),
+            _buildFooterActions(),
+          ],
+        ),
       ),
     );
   }
@@ -155,14 +209,16 @@ class _DrumsGarageBandStudioWidgetState
               dropdownColor: StudioThemeScope.tokensOf(context).elevatedSurface,
               style: const TextStyle(color: Colors.purpleAccent, fontSize: 12),
               underline: const SizedBox.shrink(),
-              items: const [90.0, 100.0, 110.0, 120.0, 130.0]
-                  .map(
-                    (b) => DropdownMenuItem(
-                      value: b,
-                      child: Text('${b.round()} BPM'),
-                    ),
-                  )
-                  .toList(),
+              items:
+                  (<double>{90.0, 100.0, 110.0, 120.0, 130.0, _bpm}.toList()
+                        ..sort())
+                      .map(
+                        (b) => DropdownMenuItem(
+                          value: b,
+                          child: Text('${b.round()} BPM'),
+                        ),
+                      )
+                      .toList(),
               onChanged: (val) {
                 if (val != null) setState(() => _bpm = val);
               },

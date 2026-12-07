@@ -41,7 +41,10 @@ class HarmonicReferenceSynth implements IHarmonicReferenceSynth {
     final voiceFrequencies = roles.map((r) => rootFrequency * r.ratio).toList();
 
     // 20ms anti-pop ramp
-    final rampSamples = math.min(totalSamples ~/ 4, (sampleRate * 0.02).round());
+    final rampSamples = math.min(
+      totalSamples ~/ 4,
+      (sampleRate * 0.02).round(),
+    );
 
     for (int i = 0; i < totalSamples; i++) {
       final t = i / sampleRate;
@@ -73,9 +76,13 @@ class HarmonicReferenceSynth implements IHarmonicReferenceSynth {
     const double threshold = 0.85;
     final double absX = x.abs();
     if (absX <= threshold) return x;
-    final double excess = ((absX - threshold) / (1.0 - threshold)).clamp(0.0, 20.0);
+    final double excess = ((absX - threshold) / (1.0 - threshold)).clamp(
+      0.0,
+      20.0,
+    );
     final double e2x = math.exp(2.0 * excess);
-    final double shaped = threshold + (1.0 - threshold) * ((e2x - 1.0) / (e2x + 1.0));
+    final double shaped =
+        threshold + (1.0 - threshold) * ((e2x - 1.0) / (e2x + 1.0));
     return x.isNegative ? -shaped : shaped;
   }
 }

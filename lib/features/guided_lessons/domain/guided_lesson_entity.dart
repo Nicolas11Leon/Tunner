@@ -61,7 +61,8 @@ class GuidedLessonStepEntity {
       instruction: instruction ?? this.instruction,
       targetNoteName: targetNoteName ?? this.targetNoteName,
       targetFrequencyHz: targetFrequencyHz ?? this.targetFrequencyHz,
-      targetDurationSeconds: targetDurationSeconds ?? this.targetDurationSeconds,
+      targetDurationSeconds:
+          targetDurationSeconds ?? this.targetDurationSeconds,
       toleranceCents: toleranceCents ?? this.toleranceCents,
       feedbackTip: feedbackTip ?? this.feedbackTip,
       writtenNoteName: writtenNoteName ?? this.writtenNoteName,
@@ -86,8 +87,10 @@ class GuidedLessonStepEntity {
       stepIndex: (json['stepIndex'] as num?)?.toInt() ?? 0,
       instruction: json['instruction'] as String? ?? '',
       targetNoteName: json['targetNoteName'] as String? ?? '--',
-      targetFrequencyHz: (json['targetFrequencyHz'] as num?)?.toDouble() ?? 440.0,
-      targetDurationSeconds: (json['targetDurationSeconds'] as num?)?.toDouble() ?? 2.0,
+      targetFrequencyHz:
+          (json['targetFrequencyHz'] as num?)?.toDouble() ?? 440.0,
+      targetDurationSeconds:
+          (json['targetDurationSeconds'] as num?)?.toDouble() ?? 2.0,
       toleranceCents: (json['toleranceCents'] as num?)?.toDouble() ?? 10.0,
       feedbackTip: json['feedbackTip'] as String? ?? '',
       writtenNoteName: json['writtenNoteName'] as String?,
@@ -115,15 +118,16 @@ class GuidedLessonEntity {
 
   int get totalSteps => steps.length;
 
-  GuidedLessonStepEntity get initialStep =>
-      steps.isNotEmpty ? steps.first : const GuidedLessonStepEntity(
-        stepIndex: 0,
-        instruction: 'Sin pasos definidos',
-        targetNoteName: '--',
-        targetFrequencyHz: 440.0,
-        targetDurationSeconds: 2.0,
-        feedbackTip: '',
-      );
+  GuidedLessonStepEntity get initialStep => steps.isNotEmpty
+      ? steps.first
+      : const GuidedLessonStepEntity(
+          stepIndex: 0,
+          instruction: 'Sin pasos definidos',
+          targetNoteName: '--',
+          targetFrequencyHz: 440.0,
+          targetDurationSeconds: 2.0,
+          feedbackTip: '',
+        );
 
   Map<String, dynamic> toJson() {
     return {
@@ -138,12 +142,14 @@ class GuidedLessonEntity {
   }
 
   factory GuidedLessonEntity.fromJson(Map<String, dynamic> json) {
-    final categoryName = json['category'] as String? ?? GuidedLessonCategory.fundamentals.name;
+    final categoryName =
+        json['category'] as String? ?? GuidedLessonCategory.fundamentals.name;
     final parsedCategory = GuidedLessonCategory.values.firstWhere(
       (c) => c.name == categoryName,
       orElse: () => GuidedLessonCategory.fundamentals,
     );
-    final parsedSteps = (json['steps'] as List<dynamic>?)
+    final parsedSteps =
+        (json['steps'] as List<dynamic>?)
             ?.whereType<Map<String, dynamic>>()
             .map(GuidedLessonStepEntity.fromJson)
             .toList() ??
@@ -189,13 +195,17 @@ class GuidedLessonProgressEntity {
   /// Progreso de sostenimiento del paso actual de 0.0 a 1.0.
   double get stepProgressRatio {
     if (currentStep.targetDurationSeconds <= 0) return 1.0;
-    return (sustainedSeconds / currentStep.targetDurationSeconds).clamp(0.0, 1.0);
+    return (sustainedSeconds / currentStep.targetDurationSeconds).clamp(
+      0.0,
+      1.0,
+    );
   }
 
   /// Progreso general de la lección completa de 0.0 a 1.0.
   double get overallLessonProgressRatio {
     if (lesson.totalSteps == 0) return 1.0;
-    final completedSteps = currentStepIndex + (isStepComplete ? 1 : stepProgressRatio);
+    final completedSteps =
+        currentStepIndex + (isStepComplete ? 1 : stepProgressRatio);
     return (completedSteps / lesson.totalSteps).clamp(0.0, 1.0);
   }
 
@@ -214,7 +224,8 @@ class GuidedLessonProgressEntity {
       sustainedSeconds: sustainedSeconds ?? this.sustainedSeconds,
       isStepComplete: isStepComplete ?? this.isStepComplete,
       isLessonComplete: isLessonComplete ?? this.isLessonComplete,
-      totalAccumulatedAccuracy: totalAccumulatedAccuracy ?? this.totalAccumulatedAccuracy,
+      totalAccumulatedAccuracy:
+          totalAccumulatedAccuracy ?? this.totalAccumulatedAccuracy,
       successfulNotesCount: successfulNotesCount ?? this.successfulNotesCount,
     );
   }

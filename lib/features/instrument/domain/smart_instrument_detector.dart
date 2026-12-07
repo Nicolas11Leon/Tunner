@@ -193,7 +193,10 @@ class SmartInstrumentDetector {
         final freqRatio = signature.fundamentalFrequencyHz < inst.minFrequencyHz
             ? inst.minFrequencyHz / signature.fundamentalFrequencyHz
             : signature.fundamentalFrequencyHz / inst.maxFrequencyHz;
-        rangeScore = math.max(0.0, 1.0 - (math.log(freqRatio) / math.ln2) * 0.5);
+        rangeScore = math.max(
+          0.0,
+          1.0 - (math.log(freqRatio) / math.ln2) * 0.5,
+        );
       }
 
       // Si está totalmente fuera de rango acústico, descartar
@@ -206,16 +209,19 @@ class SmartInstrumentDetector {
       );
 
       // 3. Similitud de Fracción Armónica Impar
-      final oddDiff = (signature.oddHarmonicEnergyFraction - ref.expectedOddFraction).abs();
+      final oddDiff =
+          (signature.oddHarmonicEnergyFraction - ref.expectedOddFraction).abs();
       final oddScore = math.max(0.0, 1.0 - (oddDiff * 1.5));
 
       // 4. Similitud de Centroide Espectral (Brillo tímbrico)
-      final centroidDiff = (signature.spectralCentroidHz - ref.expectedCentroidHz).abs();
+      final centroidDiff =
+          (signature.spectralCentroidHz - ref.expectedCentroidHz).abs();
       final centroidScore = math.max(0.0, 1.0 - (centroidDiff / 1500.0));
 
       // 5. Ponderación Multivariada Consolidada
       // 35% Rango + 35% Similitud de Sobretonos + 15% Fracción Impar + 15% Centroide
-      final compositeScore = (rangeScore * 0.35) +
+      final compositeScore =
+          (rangeScore * 0.35) +
           (overtoneSimilarity * 0.35) +
           (oddScore * 0.15) +
           (centroidScore * 0.15);
@@ -224,12 +230,18 @@ class SmartInstrumentDetector {
 
       // Generar razón descriptiva pedagógica
       String reason;
-      if (ref.instrument.id == 'bb_clarinet' && signature.oddHarmonicEnergyFraction > 0.80) {
-        reason = 'Sobretonos impares prominentes (H3/H5) característicos de caña cilíndrica';
-      } else if (ref.instrument.id == 'flute' && signature.highFrequencyHarmonicRatio < 0.15) {
-        reason = 'Predominio casi puro de fundamental con mínima distorsión armónica';
-      } else if (ref.instrument.id == 'bb_trumpet' && signature.spectralCentroidHz > 1200) {
-        reason = 'Timbre brillante y espectro metálico de alta energía en H2..H6';
+      if (ref.instrument.id == 'bb_clarinet' &&
+          signature.oddHarmonicEnergyFraction > 0.80) {
+        reason =
+            'Sobretonos impares prominentes (H3/H5) característicos de caña cilíndrica';
+      } else if (ref.instrument.id == 'flute' &&
+          signature.highFrequencyHarmonicRatio < 0.15) {
+        reason =
+            'Predominio casi puro de fundamental con mínima distorsión armónica';
+      } else if (ref.instrument.id == 'bb_trumpet' &&
+          signature.spectralCentroidHz > 1200) {
+        reason =
+            'Timbre brillante y espectro metálico de alta energía en H2..H6';
       } else {
         reason = 'Firma acústica y rango armónico concordante con ${inst.name}';
       }

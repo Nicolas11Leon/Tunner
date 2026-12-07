@@ -2,9 +2,15 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import '../../../core/design_system/studio_theme_provider.dart';
+import '../../../core/drag_drop/application/studio_drag_drop_router.dart';
+import '../../../core/drag_drop/application/studio_drag_session_controller.dart';
+import '../../../core/drag_drop/domain/studio_drag_payload.dart';
+import '../../../core/drag_drop/domain/studio_drop_action.dart';
+import '../../../core/drag_drop/presentation/studio_drop_zone_overlay.dart';
 
 import '../../sheet_music/domain/score_tree.dart';
 import '../domain/piano_studio_engine.dart';
+import 'ensemble_studio_drop_helper.dart';
 
 /// Interactive GarageBand-style Smart Piano studio widget.
 ///
@@ -12,9 +18,14 @@ import '../domain/piano_studio_engine.dart';
 /// chord inversion selector, octave selector (`2..6`), accompaniment pattern
 /// selector, progression queue, and Grand Staff [MeasureEntity] export.
 class PianoGarageBandStudioWidget extends StatefulWidget {
+  static const String studioId = 'piano';
+
   final ValueChanged<double>? onFrequencyTriggered;
   final ValueChanged<Float32List>? onChordPcmGenerated;
   final ValueChanged<List<MeasureEntity>>? onExportProgressionToScore;
+  final ValueChanged<EnsembleStudioDropState>? onWorkDropped;
+  final StudioDragDropRouter? dropRouter;
+  final StudioDragSessionController? dragSessionController;
   final List<String> initialChordPalette;
 
   const PianoGarageBandStudioWidget({
@@ -22,6 +33,9 @@ class PianoGarageBandStudioWidget extends StatefulWidget {
     this.onFrequencyTriggered,
     this.onChordPcmGenerated,
     this.onExportProgressionToScore,
+    this.onWorkDropped,
+    this.dropRouter,
+    this.dragSessionController,
     this.initialChordPalette = const [
       'C',
       'G',
@@ -46,6 +60,38 @@ class _PianoGarageBandStudioWidgetState
   int _baseOctave = 4;
   String? _activeChord;
   final List<String> _progression = ['C', 'G', 'Am', 'F'];
+  EnsembleStudioDropState? _dropState;
+
+  Future<StudioDropExecutionResult> _handleDrop(
+    StudioDragPayload payload,
+    StudioDropAction action,
+    StudioDropModifier modifier,
+  ) async {
+    final nextState = EnsembleStudioDropHelper.parsePayload(
+      studioId: PianoGarageBandStudioWidget.studioId,
+      payload: payload,
+      fallbackBpm: _dropState?.bpm ?? 110.0,
+      fallbackMeter: _dropState?.meter ?? '4/4',
+    );
+    setState(() {
+      _dropState = nextState;
+      if (!nextState.isBackingTrack && nextState.chords.isNotEmpty) {
+        if (action.actionId == 'append_ensemble_part') {
+          _progression.addAll(nextState.chords);
+        } else {
+          _progression
+            ..clear()
+            ..addAll(nextState.chords);
+        }
+      }
+    });
+    widget.onWorkDropped?.call(nextState);
+    return EnsembleStudioDropHelper.buildExecutionResult(
+      studioLabel: 'Smart Piano Studio',
+      state: nextState,
+      action: action,
+    );
+  }
 
   void _playChord(String chordName, {bool includeBassHand = true}) {
     setState(() => _activeChord = chordName);
@@ -85,46 +131,60 @@ class _PianoGarageBandStudioWidgetState
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Container(
-      decoration: BoxDecoration(
-        color: StudioThemeScope.tokensOf(context).panelBackground,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(
-          color: Colors.lightBlueAccent.withValues(alpha: 0.28),
-        ),
+    return StudioDropZoneOverlay(
+      descriptor: EnsembleStudioDropHelper.descriptorFor(
+        studioId: PianoGarageBandStudioWidget.studioId,
+        studioLabel: 'Smart Piano Studio',
       ),
-      padding: const EdgeInsets.all(14),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          _buildHeaderBar(theme),
-          const SizedBox(height: 12),
-          SizedBox(
-            height: 200,
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              itemCount: widget.initialChordPalette.length,
-              separatorBuilder: (_, _) => const SizedBox(width: 8),
-              itemBuilder: (context, idx) {
-                final chord = widget.initialChordPalette[idx];
-                final isSelected = _activeChord == chord;
-                return _PianoStripCard(
-                  key: Key('piano_strip_$chord'),
-                  chordName: chord,
-                  isSelected: isSelected,
-                  onTapFull: () => _playChord(chord, includeBassHand: true),
-                  onTapTrebleOnly: () =>
-                      _playChord(chord, includeBassHand: false),
-                  onAddToProgression: () =>
-                      setState(() => _progression.add(chord)),
-                );
-              },
-            ),
+      router: widget.dropRouter,
+      sessionController: widget.dragSessionController,
+      borderRadius: BorderRadius.circular(14),
+      onDrop: _handleDrop,
+      child: Container(
+        decoration: BoxDecoration(
+          color: StudioThemeScope.tokensOf(context).panelBackground,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(
+            color: Colors.lightBlueAccent.withValues(alpha: 0.28),
           ),
-          const SizedBox(height: 12),
-          _buildProgressionBar(),
-        ],
+        ),
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            _buildHeaderBar(theme),
+            if (_dropState != null) ...[
+              const SizedBox(height: 8),
+              EnsembleStudioDropBanner(state: _dropState!),
+            ],
+            const SizedBox(height: 12),
+            SizedBox(
+              height: 200,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                itemCount: widget.initialChordPalette.length,
+                separatorBuilder: (_, _) => const SizedBox(width: 8),
+                itemBuilder: (context, idx) {
+                  final chord = widget.initialChordPalette[idx];
+                  final isSelected = _activeChord == chord;
+                  return _PianoStripCard(
+                    key: Key('piano_strip_$chord'),
+                    chordName: chord,
+                    isSelected: isSelected,
+                    onTapFull: () => _playChord(chord, includeBassHand: true),
+                    onTapTrebleOnly: () =>
+                        _playChord(chord, includeBassHand: false),
+                    onAddToProgression: () =>
+                        setState(() => _progression.add(chord)),
+                  );
+                },
+              ),
+            ),
+            const SizedBox(height: 12),
+            _buildProgressionBar(),
+          ],
+        ),
       ),
     );
   }

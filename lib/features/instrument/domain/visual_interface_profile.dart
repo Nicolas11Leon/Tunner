@@ -112,7 +112,15 @@ class VisualInterfaceProfile {
     secondaryAccentHex: 0xFF059669,
     surfaceHex: 0xFF0B1713,
     smuflGlyph: 'WND',
-    tactileLabels: ['Llave C', 'Llave D', 'Llave E', 'Llave F', 'Llave G', 'Llave A', 'Llave B'],
+    tactileLabels: [
+      'Llave C',
+      'Llave D',
+      'Llave E',
+      'Llave F',
+      'Llave G',
+      'Llave A',
+      'Llave B',
+    ],
   );
 
   /// Preset visual para Piano de Cola (marfil, ébano y elegancia de conservatorio).
@@ -145,7 +153,16 @@ class VisualInterfaceProfile {
     secondaryAccentHex: 0xFF059669,
     surfaceHex: 0xFF0B1A14,
     smuflGlyph: 'DRM',
-    tactileLabels: ['Bombo', 'Caja', 'Hi-Hat', 'Tom 1', 'Tom 2', 'Tom Piso', 'Crash', 'Ride'],
+    tactileLabels: [
+      'Bombo',
+      'Caja',
+      'Hi-Hat',
+      'Tom 1',
+      'Tom 2',
+      'Tom Piso',
+      'Crash',
+      'Ride',
+    ],
   );
 
   /// Preset visual para Voz Humana (cian vocal, espectro de formantes y curva tonal).
@@ -156,7 +173,12 @@ class VisualInterfaceProfile {
     secondaryAccentHex: 0xFF0891B2,
     surfaceHex: 0xFF09171C,
     smuflGlyph: 'VOX',
-    tactileLabels: ['Formante F1', 'Formante F2', 'Vibrato Rate', 'Autotune Speed'],
+    tactileLabels: [
+      'Formante F1',
+      'Formante F2',
+      'Vibrato Rate',
+      'Autotune Speed',
+    ],
   );
 
   /// Preset visual para Sintetizadores y Teclados Electrónicos.
@@ -178,7 +200,19 @@ class VisualInterfaceProfile {
     secondaryAccentHex: 0xFFCA8A04,
     surfaceHex: 0xFF26180E,
     smuflGlyph: 'KRA',
-    tactileLabels: ['F2', 'C3', 'D3', 'E3', 'F3', 'G3', 'A3', 'Bb3', 'C4', 'D4', 'E4'],
+    tactileLabels: [
+      'F2',
+      'C3',
+      'D3',
+      'E3',
+      'F3',
+      'G3',
+      'A3',
+      'Bb3',
+      'C4',
+      'D4',
+      'E4',
+    ],
   );
 
   /// Preset visual para Sitar de la India.

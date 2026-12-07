@@ -40,13 +40,19 @@ class KeybedTactileWidget extends StatelessWidget {
       child: Column(
         children: [
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0),
+            padding: const EdgeInsets.symmetric(
+              horizontal: 16.0,
+              vertical: 8.0,
+            ),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Row(
                   children: [
-                    Text(instrument.visualProfile.smuflGlyph, style: const TextStyle(fontSize: 18)),
+                    Text(
+                      instrument.visualProfile.smuflGlyph,
+                      style: const TextStyle(fontSize: 18),
+                    ),
                     const SizedBox(width: 8),
                     Text(
                       instrument.displayName.toUpperCase(),
@@ -81,12 +87,28 @@ class KeybedTactileWidget extends StatelessWidget {
                 final blackKeyHeight = constraints.maxHeight * 0.62;
 
                 // Mapeo diatónico de notas blancas desde startMidiNote
-                final whiteNoteOffsets = [0, 2, 4, 5, 7, 9, 11]; // C, D, E, F, G, A, B
+                final whiteNoteOffsets = [
+                  0,
+                  2,
+                  4,
+                  5,
+                  7,
+                  9,
+                  11,
+                ]; // C, D, E, F, G, A, B
                 final whiteNames = ['Do', 'Re', 'Mi', 'Fa', 'Sol', 'La', 'Si'];
 
                 // Posiciones de las teclas negras relativas a las blancas
                 // Negras en C# (0), D# (1), F# (3), G# (4), A# (5)
-                final hasBlackKeyAfter = [true, true, false, true, true, true, false];
+                final hasBlackKeyAfter = [
+                  true,
+                  true,
+                  false,
+                  true,
+                  true,
+                  true,
+                  false,
+                ];
 
                 return Stack(
                   children: [
@@ -95,17 +117,25 @@ class KeybedTactileWidget extends StatelessWidget {
                       children: List.generate(totalWhiteKeys, (i) {
                         final octave = i ~/ 7;
                         final noteIndex = i % 7;
-                        final midiNote = startMidiNote + octave * 12 + whiteNoteOffsets[noteIndex];
-                        final freqHz = 440.0 * math.pow(2.0, (midiNote - 69) / 12.0);
+                        final midiNote =
+                            startMidiNote +
+                            octave * 12 +
+                            whiteNoteOffsets[noteIndex];
+                        final freqHz =
+                            440.0 * math.pow(2.0, (midiNote - 69) / 12.0);
 
                         return Expanded(
                           child: InkWell(
                             onTap: () => onNoteTriggered?.call(freqHz),
                             child: Container(
-                              margin: const EdgeInsets.symmetric(horizontal: 1.0),
+                              margin: const EdgeInsets.symmetric(
+                                horizontal: 1.0,
+                              ),
                               decoration: BoxDecoration(
                                 color: const Color(0xFFF8FAFC),
-                                borderRadius: const BorderRadius.vertical(bottom: Radius.circular(6)),
+                                borderRadius: const BorderRadius.vertical(
+                                  bottom: Radius.circular(6),
+                                ),
                                 border: Border.all(color: Colors.black26),
                               ),
                               alignment: Alignment.bottomCenter,
@@ -136,14 +166,21 @@ class KeybedTactileWidget extends StatelessWidget {
                             onTap: () {
                               final octave = i ~/ 7;
                               final noteIndex = i % 7;
-                              final midiNote = startMidiNote + octave * 12 + whiteNoteOffsets[noteIndex] + 1;
-                              final freqHz = 440.0 * math.pow(2.0, (midiNote - 69) / 12.0);
+                              final midiNote =
+                                  startMidiNote +
+                                  octave * 12 +
+                                  whiteNoteOffsets[noteIndex] +
+                                  1;
+                              final freqHz =
+                                  440.0 * math.pow(2.0, (midiNote - 69) / 12.0);
                               onNoteTriggered?.call(freqHz);
                             },
                             child: Container(
                               decoration: BoxDecoration(
                                 color: const Color(0xFF0F172A),
-                                borderRadius: const BorderRadius.vertical(bottom: Radius.circular(4)),
+                                borderRadius: const BorderRadius.vertical(
+                                  bottom: Radius.circular(4),
+                                ),
                                 border: Border.all(color: Colors.white12),
                                 boxShadow: const [
                                   BoxShadow(

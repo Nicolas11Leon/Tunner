@@ -35,7 +35,8 @@ class AcousticRange {
 
   /// Verifica si una frecuencia en Hz se encuentra dentro del registro físico del instrumento.
   bool containsFrequency(double freqHz) {
-    return freqHz >= (minFrequencyHz * 0.95) && freqHz <= (maxFrequencyHz * 1.05);
+    return freqHz >= (minFrequencyHz * 0.95) &&
+        freqHz <= (maxFrequencyHz * 1.05);
   }
 
   /// Verifica si una nota MIDI se encuentra dentro de la tesitura del instrumento.
