@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tunner/features/dj_console/presentation/controllers/dj_vm_track_loader_controller.dart';
 import 'package:provider/provider.dart';
 import 'package:tunner/core/channels/domain/studio_patchbay_routing_service.dart';
 import 'package:tunner/core/design_system/studio_design_system.dart';
@@ -75,6 +76,7 @@ void main() {
     late StudioDropUndoStack undoStack;
 
     setUp(() {
+      DjVmTrackLoaderController.runAnalysisInIsolate = false;
       viewModel = DjConsoleViewModel();
       patchbay = StudioPatchbayRoutingService();
       router = StudioDragDropRouter();

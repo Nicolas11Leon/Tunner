@@ -74,6 +74,10 @@ class DjVmTrackLoaderController {
 
   /// Versión asíncrona de [loadTrackWithBeatTracking] que ejecuta estimación de BPM,
   /// detección armónica Camelot, resumen espectral y codificación WAV en un Isolate secundario.
+  /// Si es `false`, el analisis se ejecuta en el isolate principal. Util en
+  /// pruebas de widgets (FakeAsync), donde `Isolate.run` no progresa.
+  static bool runAnalysisInIsolate = true;
+
   Future<double> loadTrackWithBeatTrackingAsync(
     String deckId, {
     required String title,
@@ -116,10 +120,9 @@ class DjVmTrackLoaderController {
       );
     }
 
-    // En testWidgets (FakeAsync), Isolate.run queda bloqueado si el test no usa runAsync.
-    final analysis = Platform.environment['FLUTTER_TEST'] == 'true'
-        ? analyze()
-        : await Isolate.run(analyze);
+    final analysis = runAnalysisInIsolate
+        ? await Isolate.run(analyze)
+        : analyze();
 
     if (ctx.isDisposed) return analysis.bpm;
 

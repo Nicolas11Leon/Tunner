@@ -1,10 +1,8 @@
 import 'dart:convert';
-import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter/widgets.dart';
 import 'package:provider/provider.dart';
-import 'package:tunner/core/music_domain/song_package_entity.dart';
 
 import '../../../../core/audio/domain/canonical_wav_codec.dart';
 import '../../../../core/channels/domain/studio_channel_bus.dart';
@@ -12,9 +10,6 @@ import '../../../../core/drag_drop/application/studio_drop_undo_stack.dart';
 import '../../../../core/drag_drop/domain/studio_drag_payload.dart';
 import '../../../../core/drag_drop/domain/studio_drop_action.dart';
 import '../../../../core/drag_drop/domain/studio_drop_target_descriptor.dart';
-import '../../../song_library/domain/alexandria_library_catalog.dart';
-import '../../../song_library/domain/song_decomposer_service.dart';
-import '../../domain/dj_audio_processor.dart';
 import '../../domain/dj_console_blueprint_entity.dart';
 import '../../domain/dj_hardware_catalog.dart';
 import '../../domain/dj_keymap_profile_entity.dart';
@@ -22,6 +17,7 @@ import '../../domain/dj_sampler_bank_entity.dart';
 import '../../domain/dj_transition_sfx_synthesizer.dart';
 import '../dj_console_view_model.dart';
 import '../dj_deck_patchbay_bridge.dart';
+import 'dj_deck_payload_loader.dart';
 
 /// Contrato minimo de acceso al controlador de la estacion DJ para evitar
 /// ciclos de importacion entre [DjWorkstationController] y [DjWorkstationDropHandler].
@@ -168,7 +164,7 @@ class DjWorkstationDropHandler {
       _vm.pauseDeck(normalized);
     }
 
-    await _loadPayloadIntoDeck(normalized, payload);
+    await loadPayloadIntoDjDeck(_vm, normalized, payload);
 
     final shouldAutoPlay =
         prevWasPlaying || modifier == StudioDropModifier.altSecondary;
@@ -202,7 +198,7 @@ class DjWorkstationDropHandler {
           }
         },
         onRedo: () async {
-          await _loadPayloadIntoDeck(normalized, payload);
+          await loadPayloadIntoDjDeck(_vm, normalized, payload);
           if (shouldAutoPlay) {
             _vm.playDeck(normalized);
           }
@@ -369,7 +365,7 @@ class DjWorkstationDropHandler {
     }
 
     if (mappedDeckId != null) {
-      await _loadPayloadIntoDeck(mappedDeckId, payload);
+      await loadPayloadIntoDjDeck(_vm, mappedDeckId, payload);
       if (modifier == StudioDropModifier.altSecondary) {
         _vm.playDeck(mappedDeckId);
       }
@@ -421,7 +417,7 @@ class DjWorkstationDropHandler {
     final prevBpm = prevDeck.bpm;
     final prevCamelotKey = prevDeck.camelotKey;
 
-    await _loadPayloadIntoDeck(normalized, payload);
+    await loadPayloadIntoDjDeck(_vm, normalized, payload);
 
     final isInstrumental =
         modifier == StudioDropModifier.altSecondary ||
@@ -446,7 +442,7 @@ class DjWorkstationDropHandler {
           _vm.applyStemPreset(normalized, 'all');
         },
         onRedo: () async {
-          await _loadPayloadIntoDeck(normalized, payload);
+          await loadPayloadIntoDjDeck(_vm, normalized, payload);
           _vm.applyStemPreset(normalized, targetPreset);
         },
       ),
@@ -500,167 +496,6 @@ class DjWorkstationDropHandler {
       applied.message,
       undoLabel: 'Restaurar configuracion de consola',
     );
-  }
-
-  Future<void> _loadPayloadIntoDeck(
-    String deckId,
-    StudioDragPayload payload,
-  ) async {
-    switch (payload.kind) {
-      case StudioDragPayloadKind.alexandriaSong:
-        final rawQuery =
-            (payload.metadata['presetId'] as String?) ??
-            (payload.metadata['songId'] as String?) ??
-            (payload.metadata['songQuery'] as String?) ??
-            payload.id;
-        final normalizedQuery = rawQuery.trim().toLowerCase();
-        final titleQuery = payload.title.trim().toLowerCase();
-        final curated = SongDecomposerService.getCuratedLibrary();
-        SongPackage? matchedCurated;
-        for (final song in curated) {
-          final idLower = song.id.toLowerCase();
-          final titleLower = song.title.toLowerCase();
-          if (idLower == normalizedQuery ||
-              titleLower == titleQuery ||
-              (normalizedQuery.isNotEmpty &&
-                  idLower.contains(normalizedQuery)) ||
-              (titleQuery.isNotEmpty && titleLower.contains(titleQuery))) {
-            matchedCurated = song;
-            break;
-          }
-        }
-        if (matchedCurated != null) {
-          final samples = DjAudioProcessor().synthesizeSongPackageTrack(
-            matchedCurated,
-            deckId: deckId,
-            durationMs: 16000,
-          );
-          await _vm.loadTrackWithBeatTrackingAsync(
-            deckId,
-            title: matchedCurated.title,
-            artist: matchedCurated.composer,
-            audioSamples: samples,
-            explicitBpm: matchedCurated.defaultBpm.toDouble(),
-          );
-          return;
-        }
-
-        AlexandriaSongPreset? alexPreset;
-        for (final p in AlexandriaLibraryCatalog.presets) {
-          if (p.id.toLowerCase() == normalizedQuery ||
-              p.title.toLowerCase() == titleQuery) {
-            alexPreset = p;
-            break;
-          }
-        }
-        final targetTitle = alexPreset?.title ?? payload.title;
-        final targetBpm = alexPreset?.bpm ?? payload.bpm ?? 124.0;
-        final targetArtist =
-            alexPreset?.genre ?? payload.subtitle ?? 'Alexandria';
-        final samples = DjAudioProcessor().synthesizePresetTrack(
-          targetTitle,
-          bpm: targetBpm,
-          deckId: deckId,
-          durationMs: 16000,
-        );
-        await _vm.loadTrackWithBeatTrackingAsync(
-          deckId,
-          title: targetTitle,
-          artist: targetArtist,
-          audioSamples: samples,
-          explicitBpm: targetBpm,
-        );
-        return;
-
-      case StudioDragPayloadKind.scoreFile:
-        SongPackage? songPackage =
-            payload.metadata['songPackage'] is SongPackage
-            ? payload.metadata['songPackage'] as SongPackage
-            : null;
-        if (songPackage == null) {
-          final scoreId = (payload.metadata['scoreId'] as String?)
-              ?.toLowerCase();
-          final titleLower = payload.title.trim().toLowerCase();
-          for (final song in SongDecomposerService.getCuratedLibrary()) {
-            if ((scoreId != null && song.id.toLowerCase() == scoreId) ||
-                song.title.toLowerCase() == titleLower) {
-              songPackage = song;
-              break;
-            }
-          }
-        }
-        if (songPackage != null) {
-          final samples = DjAudioProcessor().synthesizeSongPackageTrack(
-            songPackage,
-            deckId: deckId,
-            durationMs: 16000,
-          );
-          await _vm.loadTrackWithBeatTrackingAsync(
-            deckId,
-            title: songPackage.title,
-            artist: songPackage.composer,
-            audioSamples: samples,
-            explicitBpm: songPackage.defaultBpm.toDouble(),
-          );
-          return;
-        }
-        final samples = DjAudioProcessor().synthesizePresetTrack(
-          payload.title,
-          bpm: payload.bpm ?? 120.0,
-          deckId: deckId,
-          durationMs: 8000,
-        );
-        await _vm.loadTrackWithBeatTrackingAsync(
-          deckId,
-          title: payload.title,
-          artist: payload.subtitle ?? 'Partitura',
-          audioSamples: samples,
-          explicitBpm: payload.bpm,
-        );
-        return;
-
-      case StudioDragPayloadKind.audioFile:
-      case StudioDragPayloadKind.mediaClip:
-        if (payload.hasBinaryContent || payload.hasFilePath) {
-          Uint8List? resolvedBytes = payload.bytes;
-          if ((resolvedBytes == null || resolvedBytes.isEmpty) &&
-              payload.hasFilePath) {
-            final path = payload.filePath!;
-            try {
-              final diskFile = File(path);
-              if (await diskFile.exists()) {
-                resolvedBytes = await diskFile.readAsBytes();
-              }
-            } catch (_) {}
-          }
-          await _vm.loadDeckTrack(
-            deckId: deckId,
-            filePath: payload.filePath,
-            wavBytes: resolvedBytes,
-            title: payload.title,
-            artist: payload.subtitle,
-            bpm: payload.bpm,
-          );
-          return;
-        }
-        final synthSamples = DjAudioProcessor().synthesizePresetTrack(
-          payload.title,
-          bpm: payload.bpm ?? 124.0,
-          deckId: deckId,
-          durationMs: 8000,
-        );
-        await _vm.loadTrackWithBeatTrackingAsync(
-          deckId,
-          title: payload.title,
-          artist: payload.subtitle ?? 'Estudio',
-          audioSamples: synthSamples,
-          explicitBpm: payload.bpm,
-        );
-        return;
-
-      default:
-        return;
-    }
   }
 
   Future<Float32List> _resolveSamplerPcm(
