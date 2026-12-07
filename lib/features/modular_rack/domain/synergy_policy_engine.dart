@@ -10,14 +10,14 @@ class SynergyValidationResult {
   const SynergyValidationResult.approved({
     this.isHyperSynergy = false,
     this.pedagogicalNote,
-  })  : isApproved = true,
-        rejectionReason = null;
+  }) : isApproved = true,
+       rejectionReason = null;
 
   const SynergyValidationResult.rejected({
     required this.rejectionReason,
     this.pedagogicalNote,
-  })  : isApproved = false,
-        isHyperSynergy = false;
+  }) : isApproved = false,
+       isHyperSynergy = false;
 
   @override
   String toString() => isApproved
@@ -73,7 +73,8 @@ class SynergyPolicyEngine {
     }
 
     // Regla 2: Bloquear audio polifónico directo sobre el afinador estroboscópico monofónico MPM sin split
-    if (srcModule.contains('chord_analyzer') && destModule.contains('strobe_tuner')) {
+    if (srcModule.contains('chord_analyzer') &&
+        destModule.contains('strobe_tuner')) {
       return const SynergyValidationResult.rejected(
         rejectionReason:
             'Conflicto acústico: El afinador estroboscópico MPM requiere fuentes monofónicas. Un acorde multitonal genera distorsión de fase NSDF.',
@@ -83,7 +84,8 @@ class SynergyPolicyEngine {
     }
 
     // Regla 3: Evitar retroalimentación directa entre el transcriptor y la partitura maestra
-    if (srcModule.contains('transcription') && destModule.contains('song_library')) {
+    if (srcModule.contains('transcription') &&
+        destModule.contains('song_library')) {
       return const SynergyValidationResult.rejected(
         rejectionReason:
             'Conflicto de notación: La transcripción en vivo debe renderizarse en un pentagrama esclavo, no sobrescribir la biblioteca de canciones.',
@@ -106,7 +108,8 @@ class SynergyPolicyEngine {
     // Hiper-Sinergia 2: Suite Vocal Autotune & Grabación Editada
     if ((srcModule.contains('autotune') && destModule.contains('recorder')) ||
         (srcModule.contains('recorder') && destModule.contains('mixer')) ||
-        (srcModule.contains('recorder') && destModule.contains('score_editor'))) {
+        (srcModule.contains('recorder') &&
+            destModule.contains('score_editor'))) {
       return const SynergyValidationResult.approved(
         isHyperSynergy: true,
         pedagogicalNote:
@@ -115,9 +118,11 @@ class SynergyPolicyEngine {
     }
 
     // Hiper-Sinergia 3: Afinador Inteligente con Reconocimiento Tímbrico
-    if ((srcModule.contains('acoustic_lab') && destModule.contains('instrument')) ||
+    if ((srcModule.contains('acoustic_lab') &&
+            destModule.contains('instrument')) ||
         (srcModule.contains('instrument') && destModule.contains('tuner')) ||
-        (srcModule.contains('instrument') && destModule.contains('synthesizer'))) {
+        (srcModule.contains('instrument') &&
+            destModule.contains('synthesizer'))) {
       return const SynergyValidationResult.approved(
         isHyperSynergy: true,
         pedagogicalNote:

@@ -107,10 +107,7 @@ class MediaAssetEntity {
   }
 
   /// Checks whether this asset matches a free-text query and optional kind filter.
-  bool matchesFilter({
-    String query = '',
-    MediaAssetKind? kindFilter,
-  }) {
+  bool matchesFilter({String query = '', MediaAssetKind? kindFilter}) {
     if (kindFilter != null && kind != kindFilter) {
       return false;
     }
@@ -138,7 +135,8 @@ class MediaAssetEntity {
       'tags': tags,
       'createdAt': createdAt.toIso8601String(),
       'waveformPeaks': waveformPeaks,
-      if (includeRawBytes && rawBytes != null) 'rawBytesBase64': base64Encode(rawBytes!),
+      if (includeRawBytes && rawBytes != null)
+        'rawBytesBase64': base64Encode(rawBytes!),
     };
   }
 
@@ -163,14 +161,17 @@ class MediaAssetEntity {
       bpm: (json['bpm'] as num?)?.toDouble() ?? 120.0,
       camelotKey: json['camelotKey'] as String? ?? '8A',
       sampleRate: (json['sampleRate'] as num?)?.toInt() ?? 44100,
-      tags: (json['tags'] as List<dynamic>?)
+      tags:
+          (json['tags'] as List<dynamic>?)
               ?.map((e) => e.toString())
               .toList(growable: false) ??
           const <String>[],
-      createdAt: DateTime.tryParse(json['createdAt'] as String? ?? '') ??
+      createdAt:
+          DateTime.tryParse(json['createdAt'] as String? ?? '') ??
           DateTime.fromMillisecondsSinceEpoch(0, isUtc: true),
       rawBytes: decodedRawBytes,
-      waveformPeaks: (json['waveformPeaks'] as List<dynamic>?)
+      waveformPeaks:
+          (json['waveformPeaks'] as List<dynamic>?)
               ?.map((e) => (e as num).toDouble())
               .toList(growable: false) ??
           const <double>[],

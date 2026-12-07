@@ -59,10 +59,13 @@ class ModuleConnection {
     bool isMuted = false,
   }) {
     if (!source.canConnectTo(destination)) {
-      throw ArgumentError('Incompatibilidad de puertos: $source no puede conectar con $destination');
+      throw ArgumentError(
+        'Incompatibilidad de puertos: $source no puede conectar con $destination',
+      );
     }
     return ModuleConnection(
-      connectionId: '${source.ownerModuleId}.${source.id}->${destination.ownerModuleId}.${destination.id}',
+      connectionId:
+          '${source.ownerModuleId}.${source.id}->${destination.ownerModuleId}.${destination.id}',
       sourcePort: source,
       destinationPort: destination,
       scope: ConnectionScope.pointToPoint,
@@ -79,7 +82,9 @@ class ModuleConnection {
     bool isMuted = false,
   }) {
     if (source.direction != PortDirection.output) {
-      throw ArgumentError('Solo puertos de salida pueden emitir en modo broadcast: $source');
+      throw ArgumentError(
+        'Solo puertos de salida pueden emitir en modo broadcast: $source',
+      );
     }
     return ModuleConnection(
       connectionId: '${source.ownerModuleId}.${source.id}->BROADCAST',
@@ -92,11 +97,7 @@ class ModuleConnection {
     );
   }
 
-  ModuleConnection copyWith({
-    bool? isEnabled,
-    double? gain,
-    bool? isMuted,
-  }) {
+  ModuleConnection copyWith({bool? isEnabled, double? gain, bool? isMuted}) {
     return ModuleConnection(
       connectionId: connectionId,
       sourcePort: sourcePort,
@@ -109,18 +110,19 @@ class ModuleConnection {
   }
 
   Map<String, dynamic> toJson() => {
-        'connectionId': connectionId,
-        'sourcePort': sourcePort.toJson(),
-        'destinationPort': destinationPort?.toJson(),
-        'scope': scope.code,
-        'signalType': signalType.code,
-        'isEnabled': isEnabled,
-        'gain': gain,
-        'isMuted': isMuted,
-      };
+    'connectionId': connectionId,
+    'sourcePort': sourcePort.toJson(),
+    'destinationPort': destinationPort?.toJson(),
+    'scope': scope.code,
+    'signalType': signalType.code,
+    'isEnabled': isEnabled,
+    'gain': gain,
+    'isMuted': isMuted,
+  };
 
   factory ModuleConnection.fromJson(Map<String, dynamic> json) {
-    final rawScope = json['scope'] as String? ?? ConnectionScope.pointToPoint.code;
+    final rawScope =
+        json['scope'] as String? ?? ConnectionScope.pointToPoint.code;
     final scope = ConnectionScope.values.firstWhere(
       (s) => s.code == rawScope || s.name == rawScope,
       orElse: () => ConnectionScope.pointToPoint,
@@ -151,5 +153,6 @@ class ModuleConnection {
   int get hashCode => connectionId.hashCode;
 
   @override
-  String toString() => 'ModuleConnection($connectionId, scope: $scope, active: $isEnabled)';
+  String toString() =>
+      'ModuleConnection($connectionId, scope: $scope, active: $isEnabled)';
 }

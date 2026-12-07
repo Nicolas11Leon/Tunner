@@ -7,6 +7,9 @@ import '../../../core/design_system/atoms/studio_icon.dart';
 import '../../../core/design_system/domain/studio_icon_catalog.dart';
 import '../../../core/design_system/studio_design_tokens.dart';
 import '../../../core/design_system/studio_theme_provider.dart';
+import '../../../core/drag_drop/domain/studio_drag_payload.dart';
+import '../../../core/drag_drop/domain/studio_drop_target_descriptor.dart';
+import '../../../core/drag_drop/presentation/studio_drop_zone_overlay.dart';
 import '../../../core/theme/tunner_theme.dart';
 import '../../acoustic_lab/presentation/harmonic_spectrogram_modal.dart';
 import '../../audio_synthesizer/presentation/instrument_soundfont_selector_modal.dart';
@@ -33,6 +36,7 @@ import 'modals/tuner_library_modal.dart';
 import 'modals/tuner_mixer_modal.dart';
 import 'temperament_selector_modal.dart';
 import 'tuner_acoustic_telemetry.dart';
+import 'tuner_preset_drop_helper.dart';
 import 'tuner_viewmodel.dart';
 import 'widgets/essential_tuner_panel.dart';
 import 'widgets/pitch_contour_blob_strip_widget.dart';
@@ -184,16 +188,32 @@ class _TunerScreenState extends State<TunerScreen> {
                 ),
               ),
       ),
-      body: isEssential
-          ? EssentialTunerPanel(viewModel: viewModel, palette: palette)
-          : Column(
-              children: [
-                _buildPersistentTunerReadoutBar(context, viewModel, tokens),
-                Expanded(
-                  child: _buildWorkspaceBody(context, viewModel, palette),
-                ),
-              ],
+      body: StudioDropZoneOverlay(
+        descriptor: StudioDropTargetDescriptor(
+          targetId: 'tuner_reference',
+          zone: StudioDropTargetZone.tunerReference,
+          label: 'Afinador (Referencia A4)',
+          acceptedKinds: const <StudioDragPayloadKind>{
+            StudioDragPayloadKind.tuningPreset,
+          },
+        ),
+        onDrop: (payload, action, modifier) =>
+            TunerPresetDropHelper.applyTuningPreset(
+              viewModel: viewModel,
+              payload: payload,
+              action: action,
             ),
+        child: isEssential
+            ? EssentialTunerPanel(viewModel: viewModel, palette: palette)
+            : Column(
+                children: [
+                  _buildPersistentTunerReadoutBar(context, viewModel, tokens),
+                  Expanded(
+                    child: _buildWorkspaceBody(context, viewModel, palette),
+                  ),
+                ],
+              ),
+      ),
     );
   }
 

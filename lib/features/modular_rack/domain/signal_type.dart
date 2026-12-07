@@ -19,7 +19,10 @@ enum SignalType {
   transportControl('transport_control', 'Control de Transporte Global'),
 
   /// Parámetros de afinación maestra ($A_4$, temperamentos históricos y microdesafinación).
-  tuningCalibration('tuning_calibration', 'Calibración de Afinación y Temperamento'),
+  tuningCalibration(
+    'tuning_calibration',
+    'Calibración de Afinación y Temperamento',
+  ),
 
   /// Distribución de magnitudes espectrales FFT para análisis acústico simultáneo.
   spectralData('spectral_data', 'Espectro de Magnitudes FFT');
