@@ -31,24 +31,31 @@ class StudioWorkspaceTabItem {
   }
 }
 
+/// Función opcional para envolver cada botón de pestaña (por ejemplo, con un
+/// objetivo Drag & Drop spring-loaded sin acoplar el sistema de diseño a `drag_drop`).
+typedef StudioWorkspaceTabWrapper =
+    Widget Function(StudioWorkspaceTabItem tab, Widget child);
+
 /// Barra de pestañas de espacios de trabajo estilo DAW comercial (StudioWorkspaceTabBar).
 /// Deriva sus 6 pestañas canónicas desde [StudioWorkspaceTabSpec.canonicalTabs].
 class StudioWorkspaceTabBar extends StatelessWidget {
   final int activeIndex;
   final ValueChanged<int> onTabSelected;
   final List<StudioWorkspaceTabItem>? tabs;
+  final StudioWorkspaceTabWrapper? tabWrapper;
 
   const StudioWorkspaceTabBar({
     super.key,
     required this.activeIndex,
     required this.onTabSelected,
     this.tabs,
+    this.tabWrapper,
   });
 
-  static List<StudioWorkspaceTabItem> get defaultTabs =>
-      StudioWorkspaceTabSpec.canonicalTabs
-          .map(StudioWorkspaceTabItem.fromSpec)
-          .toList(growable: false);
+  static List<StudioWorkspaceTabItem> get defaultTabs => StudioWorkspaceTabSpec
+      .canonicalTabs
+      .map(StudioWorkspaceTabItem.fromSpec)
+      .toList(growable: false);
 
   @override
   Widget build(BuildContext context) {
@@ -60,7 +67,10 @@ class StudioWorkspaceTabBar extends StatelessWidget {
       decoration: BoxDecoration(
         color: tokens.panelBackground.withValues(alpha: 0.6),
         borderRadius: BorderRadius.circular(6.0),
-        border: Border.all(color: tokens.borderHairline, width: tokens.borderWidth),
+        border: Border.all(
+          color: tokens.borderHairline,
+          width: tokens.borderWidth,
+        ),
       ),
       padding: const EdgeInsets.all(2.0),
       child: SingleChildScrollView(
@@ -68,67 +78,83 @@ class StudioWorkspaceTabBar extends StatelessWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: effectiveTabs.map((tab) {
-          final isSelected = activeIndex == tab.index;
+            final isSelected = activeIndex == tab.index;
 
-          return Tooltip(
-            message: '${tab.label} (${tab.shortcut})',
-            waitDuration: const Duration(milliseconds: 400),
-            child: InkWell(
-              onTap: () => onTabSelected(tab.index),
-              borderRadius: BorderRadius.circular(4.0),
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 150),
-                padding: const EdgeInsets.symmetric(horizontal: 6.0, vertical: 3.0),
-                decoration: BoxDecoration(
-                  color: isSelected
-                      ? tokens.panelHeaderBackground
-                      : Colors.transparent,
-                  borderRadius: BorderRadius.circular(4.0),
-                  border: isSelected
-                      ? Border.all(color: tokens.borderHairline, width: tokens.borderWidth)
-                      : null,
-                  boxShadow: isSelected
-                      ? [
-                          BoxShadow(
-                            color: Colors.black.withValues(alpha: 0.25),
-                            blurRadius: 3,
-                            offset: const Offset(0, 1),
-                          ),
-                        ]
-                      : null,
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (tab.iconId != null)
-                      StudioIcon(
-                        tab.iconId!,
-                        size: 13.0,
-                        color: isSelected ? tokens.accentPrimary : tokens.textMuted,
-                        tintCustomAsset: true,
-                      )
-                    else
-                      Icon(
-                        tab.icon,
-                        size: 13.0,
-                        color: isSelected ? tokens.accentPrimary : tokens.textMuted,
+            final tabButton = Tooltip(
+              message: '${tab.label} (${tab.shortcut})',
+              waitDuration: const Duration(milliseconds: 400),
+              child: InkWell(
+                onTap: () => onTabSelected(tab.index),
+                borderRadius: BorderRadius.circular(4.0),
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 150),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 6.0,
+                    vertical: 3.0,
+                  ),
+                  decoration: BoxDecoration(
+                    color: isSelected
+                        ? tokens.panelHeaderBackground
+                        : Colors.transparent,
+                    borderRadius: BorderRadius.circular(4.0),
+                    border: isSelected
+                        ? Border.all(
+                            color: tokens.borderHairline,
+                            width: tokens.borderWidth,
+                          )
+                        : null,
+                    boxShadow: isSelected
+                        ? [
+                            BoxShadow(
+                              color: Colors.black.withValues(alpha: 0.25),
+                              blurRadius: 3,
+                              offset: const Offset(0, 1),
+                            ),
+                          ]
+                        : null,
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (tab.iconId != null)
+                        StudioIcon(
+                          tab.iconId!,
+                          size: 13.0,
+                          color: isSelected
+                              ? tokens.accentPrimary
+                              : tokens.textMuted,
+                          tintCustomAsset: true,
+                        )
+                      else
+                        Icon(
+                          tab.icon,
+                          size: 13.0,
+                          color: isSelected
+                              ? tokens.accentPrimary
+                              : tokens.textMuted,
+                        ),
+                      const SizedBox(width: 4.0),
+                      Text(
+                        tab.label,
+                        style: TextStyle(
+                          color: isSelected
+                              ? tokens.textPrimary
+                              : tokens.textSecondary,
+                          fontSize: 11.0,
+                          fontWeight: isSelected
+                              ? FontWeight.w600
+                              : FontWeight.w400,
+                          letterSpacing: 0.2,
+                        ),
                       ),
-                    const SizedBox(width: 4.0),
-                    Text(
-                      tab.label,
-                      style: TextStyle(
-                        color: isSelected ? tokens.textPrimary : tokens.textSecondary,
-                        fontSize: 11.0,
-                        fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400,
-                        letterSpacing: 0.2,
-                      ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
-            ),
-          );
-        }).toList(),
+            );
+
+            return tabWrapper != null ? tabWrapper!(tab, tabButton) : tabButton;
+          }).toList(),
         ),
       ),
     );

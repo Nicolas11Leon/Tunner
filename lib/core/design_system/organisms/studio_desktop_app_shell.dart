@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../studio_theme_provider.dart';
 import '../molecules/studio_tree_view.dart';
 import '../molecules/studio_command_prompt_bar.dart';
+import '../molecules/studio_workspace_tab_bar.dart';
 import 'studio_desktop_shell/studio_desktop_shell_controller.dart';
 import 'studio_desktop_shell/studio_desktop_top_bar.dart';
 import 'studio_desktop_shell/studio_desktop_workspace_area.dart';
@@ -52,6 +53,7 @@ class StudioDesktopAppShell extends StatefulWidget {
   final String? activeTabId;
   final String? audioStatusLabel;
   final bool isAudioEngineActive;
+  final StudioWorkspaceTabWrapper? workspaceTabWrapper;
 
   const StudioDesktopAppShell({
     super.key,
@@ -100,6 +102,7 @@ class StudioDesktopAppShell extends StatefulWidget {
     this.activeTabId,
     this.audioStatusLabel,
     this.isAudioEngineActive = true,
+    this.workspaceTabWrapper,
   });
 
   @override
@@ -180,6 +183,7 @@ class StudioDesktopAppShellState extends State<StudioDesktopAppShell> {
     activeTabId: widget.activeTabId,
     audioStatusLabel: widget.audioStatusLabel,
     isAudioEngineActive: widget.isAudioEngineActive,
+    workspaceTabWrapper: widget.workspaceTabWrapper,
   );
 
   @override
