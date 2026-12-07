@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:isolate';
 import 'dart:math' as math;
 import 'dart:typed_data';
 import 'package:audioplayers/audioplayers.dart';
@@ -98,7 +99,6 @@ class DjDeckAudioService implements IDjDeckAudioPlayer, IDjDeckAudioGraphFx {
        _ownsGraphEngine = ownsGraphEngine,
        _allowDuplexHardware = allowDuplexHardware {
     _configureGraphDefaults();
-    _initializeDemoGrooves();
   }
 
   void _configureGraphDefaults() {
@@ -123,22 +123,43 @@ class DjDeckAudioService implements IDjDeckAudioPlayer, IDjDeckAudioGraphFx {
   int _trackIndexFor(String deckId) =>
       deckId.toUpperCase() == 'B' ? _trackDeckB : _trackDeckA;
 
-  void _initializeDemoGrooves() {
-    // Generar bucle ritmico audible para Deck A (124 BPM, 4 compases)
-    _demoGrooveABytes = _generateAudibleRhythmWav(
-      bpm: 124.0,
-      bassFreqHz: 55.0,
-      durationSeconds: 7.74,
-      accentLead: true,
-    );
+  /// Bandera estática inyectable para pruebas unitarias y de widgets (FakeAsync),
+  /// donde `Isolate.run` no progresa. Nunca usar FLUTTER_TEST en lib/.
+  static bool runInIsolate = true;
 
-    // Generar bucle ritmico audible para Deck B (128 BPM, 4 compases)
-    _demoGrooveBBytes = _generateAudibleRhythmWav(
-      bpm: 128.0,
-      bassFreqHz: 65.4,
-      durationSeconds: 7.50,
-      accentLead: false,
-    );
+  Future<void> _ensureDemoGroovesLoaded() async {
+    if (_demoGrooveABytes != null && _demoGrooveBBytes != null) return;
+    if (runInIsolate) {
+      _demoGrooveABytes ??= await Isolate.run(
+        () => _generateAudibleRhythmWav(
+          bpm: 124.0,
+          bassFreqHz: 55.0,
+          durationSeconds: 7.74,
+          accentLead: true,
+        ),
+      );
+      _demoGrooveBBytes ??= await Isolate.run(
+        () => _generateAudibleRhythmWav(
+          bpm: 128.0,
+          bassFreqHz: 65.4,
+          durationSeconds: 7.50,
+          accentLead: false,
+        ),
+      );
+    } else {
+      _demoGrooveABytes ??= _generateAudibleRhythmWav(
+        bpm: 124.0,
+        bassFreqHz: 55.0,
+        durationSeconds: 7.74,
+        accentLead: true,
+      );
+      _demoGrooveBBytes ??= _generateAudibleRhythmWav(
+        bpm: 128.0,
+        bassFreqHz: 65.4,
+        durationSeconds: 7.50,
+        accentLead: false,
+      );
+    }
   }
 
   @override
@@ -178,6 +199,7 @@ class DjDeckAudioService implements IDjDeckAudioPlayer, IDjDeckAudioGraphFx {
     } else if (wavBytes != null && wavBytes.isNotEmpty) {
       await channel.loadSource(bytes: wavBytes, loop: loop, title: title);
     } else {
+      await _ensureDemoGroovesLoaded();
       final defaultBytes = isDeckA ? _demoGrooveABytes : _demoGrooveBBytes;
       bytesForGraph = defaultBytes;
       if (defaultBytes != null) {
