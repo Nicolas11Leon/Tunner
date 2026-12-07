@@ -183,11 +183,11 @@ class DjKeymapProfileEntity {
 
   /// All factory built-in industry keymap profiles.
   static List<DjKeymapProfileEntity> factoryProfiles() => [
-        DjKeymapProfileEntity.defaultErgonomic(),
-        DjKeymapProfileEntity.virtualDjStandard(),
-        DjKeymapProfileEntity.seratoDjStandard(),
-        DjKeymapProfileEntity.traktorProStandard(),
-      ];
+    DjKeymapProfileEntity.defaultErgonomic(),
+    DjKeymapProfileEntity.virtualDjStandard(),
+    DjKeymapProfileEntity.seratoDjStandard(),
+    DjKeymapProfileEntity.traktorProStandard(),
+  ];
 
   /// Cleans a raw key label (e.g. 'Key W' -> 'W', 'Digit 1' -> '1', 'Space' -> 'SPACE').
   static String cleanKeyLabel(String key) {
@@ -246,29 +246,23 @@ class DjKeymapProfileEntity {
   DjKeymapProfileEntity bindKey(String keyLabel, DjAction action) {
     final updated = Map<String, DjAction>.from(keyBindings);
     updated[keyLabel] = action;
-    return DjKeymapProfileEntity(
-      id: id,
-      name: name,
-      keyBindings: updated,
-    );
+    return DjKeymapProfileEntity(id: id, name: name, keyBindings: updated);
   }
 
   /// Removes an existing key binding.
   DjKeymapProfileEntity unbindKey(String keyLabel) {
     final updated = Map<String, DjAction>.from(keyBindings);
     updated.remove(keyLabel);
-    return DjKeymapProfileEntity(
-      id: id,
-      name: name,
-      keyBindings: updated,
-    );
+    return DjKeymapProfileEntity(id: id, name: name, keyBindings: updated);
   }
 
   Map<String, dynamic> toJson() {
     return {
       'id': id,
       'name': name,
-      'keyBindings': keyBindings.map((key, action) => MapEntry(key, action.name)),
+      'keyBindings': keyBindings.map(
+        (key, action) => MapEntry(key, action.name),
+      ),
     };
   }
 

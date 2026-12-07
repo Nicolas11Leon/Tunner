@@ -193,16 +193,16 @@ class DjControllerProfileEntity {
   }
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'name': name,
-        'deviceType': deviceType.name,
-        'inputBindings':
-            inputBindings.map((key, action) => MapEntry(key, action.name)),
-      };
+    'id': id,
+    'name': name,
+    'deviceType': deviceType.name,
+    'inputBindings': inputBindings.map(
+      (key, action) => MapEntry(key, action.name),
+    ),
+  };
 
   factory DjControllerProfileEntity.fromJson(Map<String, dynamic> json) {
-    final rawBindings =
-        json['inputBindings'] as Map<String, dynamic>? ?? {};
+    final rawBindings = json['inputBindings'] as Map<String, dynamic>? ?? {};
     final bindings = <String, DjAction>{};
     for (final entry in rawBindings.entries) {
       final action = DjAction.values.firstWhere(

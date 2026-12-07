@@ -1,15 +1,15 @@
 /// Quantized beat fractions supported by the Pro DJ Auto-Loop engine.
 const List<double> kSupportedLoopBeatFractions = [
   0.03125, // 1/32 beat
-  0.0625,  // 1/16 beat
-  0.125,   // 1/8 beat
-  0.25,    // 1/4 beat
-  0.5,     // 1/2 beat
-  1.0,     // 1 beat
-  2.0,     // 2 beats
-  4.0,     // 4 beats (1 bar)
-  8.0,     // 8 beats (2 bars)
-  16.0,    // 16 beats (4 bars)
+  0.0625, // 1/16 beat
+  0.125, // 1/8 beat
+  0.25, // 1/4 beat
+  0.5, // 1/2 beat
+  1.0, // 1 beat
+  2.0, // 2 beats
+  4.0, // 4 beats (1 bar)
+  8.0, // 8 beats (2 bars)
+  16.0, // 16 beats (4 bars)
 ];
 
 /// Pure Dart quantized Auto-Loop, Beat Jump, and Slip Mode timeline engine.

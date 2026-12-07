@@ -20,7 +20,8 @@ class DjCueMonitorEntity {
 
   DjCueMonitorEntity toggleCueA() => copyWith(cueDeckA: !cueDeckA);
   DjCueMonitorEntity toggleCueB() => copyWith(cueDeckB: !cueDeckB);
-  DjCueMonitorEntity toggleSplitCue() => copyWith(isSplitCueActive: !isSplitCueActive);
+  DjCueMonitorEntity toggleSplitCue() =>
+      copyWith(isSplitCueActive: !isSplitCueActive);
 
   DjCueMonitorEntity copyWith({
     bool? cueDeckA,
