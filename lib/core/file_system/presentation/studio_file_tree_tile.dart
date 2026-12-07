@@ -7,12 +7,18 @@ import '../domain/studio_file_system_node.dart';
 import '../domain/studio_file_type.dart';
 import 'studio_file_system_modals.dart';
 
+/// Función opcional para envolver cada tile de archivo (por ejemplo, con
+/// capacidades Drag & Drop sin acoplar `core/file_system` a `core/drag_drop`).
+typedef StudioFileTileWrapper =
+    Widget Function(StudioFileEntity file, Widget child);
+
 /// Tile atomizado para renderizar un archivo en el explorador estilo VS Code.
 class StudioFileTreeTile extends StatelessWidget {
   final StudioFileEntity file;
   final IStudioWorkspaceFileSystem service;
   final int depth;
   final VoidCallback? onFileTapped;
+  final StudioFileTileWrapper? fileTileWrapper;
 
   const StudioFileTreeTile({
     super.key,
@@ -20,6 +26,7 @@ class StudioFileTreeTile extends StatelessWidget {
     required this.service,
     this.depth = 1,
     this.onFileTapped,
+    this.fileTileWrapper,
   });
 
   StudioIconId _iconForType(StudioFileType type) {
@@ -47,7 +54,7 @@ class StudioFileTreeTile extends StatelessWidget {
     final isSelected = service.selectedNodeId == file.id;
     final fileColor = Color(file.fileType.colorHex);
 
-    return InkWell(
+    final Widget tile = InkWell(
       onTap: () {
         service.selectNode(file.id);
         onFileTapped?.call();
@@ -114,6 +121,8 @@ class StudioFileTreeTile extends StatelessWidget {
         ),
       ),
     );
+
+    return fileTileWrapper != null ? fileTileWrapper!(file, tile) : tile;
   }
 
   Future<void> _showFileContextMenu(
