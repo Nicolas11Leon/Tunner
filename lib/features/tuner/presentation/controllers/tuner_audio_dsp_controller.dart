@@ -84,8 +84,14 @@ class TunerAudioDspController {
         return;
       }
 
-      _ctx.silenceTimer?.cancel();
+      _ctx.consecutiveSilenceChecks = 0;
       _ctx.frequency = pitch;
+      if (_ctx.silenceTimer == null || !_ctx.silenceTimer!.isActive) {
+        _ctx.silenceTimer = Timer(
+          const Duration(milliseconds: 50),
+          _onSilenceTimeout,
+        );
+      }
       final noteEntity = NoteEntity.fromFrequency(
         pitch,
         a4Ref: _ctx.referencePitch,
@@ -178,63 +184,6 @@ class TunerAudioDspController {
         publishChordTelemetry();
       }
       updateTelemetry();
-
-      _ctx.silenceTimer = Timer(const Duration(milliseconds: 350), () {
-        _ctx.frequency = 0.0;
-        _ctx.noteName = '--';
-        _ctx.cents = 0.0;
-        _ctx.lastClarity = 0.0;
-        _ctx.activeTimbreAnalysis = TimbreAnalysisResult.empty;
-        _ctx.vocalPedagogyController.resetOnSilence();
-
-        final silentPkg = _ctx.scoreEditorController
-            .processLiveTranscriptionFrame(
-              activePackage: _ctx.activePackage,
-              pitchHz: 0.0,
-              clarity: 0.0,
-              noteName: '--',
-            );
-        if (silentPkg != null) {
-          _ctx.activePackage = silentPkg;
-        }
-
-        if (_ctx.isChordRecognitionActive) {
-          _ctx.recognizedChord = ChordEntity.none;
-          _ctx.multiToneResult = PolyphonicMultiToneAnalysisResult.empty;
-        }
-
-        if (_ctx.recorderController.isAudioRecording) {
-          _ctx.recorderController.recordSampleForMultiTrack(
-            pitch: 0.0,
-            cents: 0.0,
-            noteName: '--',
-            isAutoTuneEnabled: _ctx.vocalPedagogyController.isAutoTuneActive,
-            autoTuneTargetHz: _ctx
-                .vocalPedagogyController
-                .lastAutoTuneResult
-                .targetFrequencyHz,
-            autoTuneCentsDev:
-                _ctx.vocalPedagogyController.lastAutoTuneResult.centsDeviation,
-            autoTuneTargetNote:
-                _ctx.vocalPedagogyController.lastAutoTuneResult.targetNoteName,
-            expectedNoteName: _ctx.expectedNote?.noteName,
-            isSilent: true,
-          );
-        }
-
-        _ctx.onValidatePerformance?.call();
-        publishPitchTelemetry();
-        _ctx.telemetryBus.publishClarity(_ctx.lastClarity);
-        publishSpectrumTelemetry(
-          const <double>[],
-          sampleRateHz: _ctx.effectiveSampleRateHzValue,
-          timbreAnalysis: _ctx.activeTimbreAnalysis,
-        );
-        if (_ctx.isChordRecognitionActive) {
-          publishChordTelemetry();
-        }
-        updateTelemetry();
-      });
     };
 
     _ctx.metronomeService.onSubTick = (subTick) {
@@ -356,10 +305,80 @@ class TunerAudioDspController {
     }
   }
 
+  void _onSilenceTimeout() {
+    if (_ctx.isDisposed || !_ctx.isRecording) {
+      _ctx.silenceTimer = null;
+      return;
+    }
+    _ctx.consecutiveSilenceChecks++;
+    if (_ctx.consecutiveSilenceChecks >= 7) {
+      _ctx.frequency = 0.0;
+      _ctx.noteName = '--';
+      _ctx.cents = 0.0;
+      _ctx.lastClarity = 0.0;
+      _ctx.activeTimbreAnalysis = TimbreAnalysisResult.empty;
+      _ctx.vocalPedagogyController.resetOnSilence();
+
+      final silentPkg = _ctx.scoreEditorController
+          .processLiveTranscriptionFrame(
+            activePackage: _ctx.activePackage,
+            pitchHz: 0.0,
+            clarity: 0.0,
+            noteName: '--',
+          );
+      if (silentPkg != null) {
+        _ctx.activePackage = silentPkg;
+      }
+
+      if (_ctx.isChordRecognitionActive) {
+        _ctx.recognizedChord = ChordEntity.none;
+        _ctx.multiToneResult = PolyphonicMultiToneAnalysisResult.empty;
+      }
+
+      if (_ctx.recorderController.isAudioRecording) {
+        _ctx.recorderController.recordSampleForMultiTrack(
+          pitch: 0.0,
+          cents: 0.0,
+          noteName: '--',
+          isAutoTuneEnabled: _ctx.vocalPedagogyController.isAutoTuneActive,
+          autoTuneTargetHz:
+              _ctx.vocalPedagogyController.lastAutoTuneResult.targetFrequencyHz,
+          autoTuneCentsDev:
+              _ctx.vocalPedagogyController.lastAutoTuneResult.centsDeviation,
+          autoTuneTargetNote:
+              _ctx.vocalPedagogyController.lastAutoTuneResult.targetNoteName,
+          expectedNoteName: _ctx.expectedNote?.noteName,
+          isSilent: true,
+        );
+      }
+
+      _ctx.onValidatePerformance?.call();
+      publishPitchTelemetry();
+      _ctx.telemetryBus.publishClarity(_ctx.lastClarity);
+      publishSpectrumTelemetry(
+        const <double>[],
+        sampleRateHz: _ctx.effectiveSampleRateHzValue,
+        timbreAnalysis: TimbreAnalysisResult.empty,
+      );
+      if (_ctx.isChordRecognitionActive) {
+        _ctx.recognizedChord = ChordEntity.none;
+        publishChordTelemetry();
+      }
+      updateTelemetry();
+      _ctx.silenceTimer = null;
+    } else {
+      _ctx.silenceTimer = Timer(
+        const Duration(milliseconds: 50),
+        _onSilenceTimeout,
+      );
+    }
+  }
+
   Future<void> toggleRecording() async {
     if (_ctx.isRecording) {
       await _ctx.pitchService.stopRecording();
       _ctx.silenceTimer?.cancel();
+      _ctx.silenceTimer = null;
       _ctx.isRecording = false;
       _ctx.frequency = 0.0;
       _ctx.noteName = '--';
@@ -383,6 +402,7 @@ class TunerAudioDspController {
         _ctx.effectiveSampleRateHz = _ctx.pitchService.effectiveSampleRate
             .toDouble();
         _ctx.isRecording = true;
+        _ctx.consecutiveSilenceChecks = 0;
       } catch (e, st) {
         _ctx.isRecording = false;
         _ctx.frequency = 0.0;
