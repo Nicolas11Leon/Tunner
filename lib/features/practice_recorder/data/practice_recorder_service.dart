@@ -1,6 +1,6 @@
 import 'dart:async';
 import 'dart:io';
-import 'dart:typed_data';
+import 'package:flutter/services.dart';
 import 'package:record/record.dart';
 import '../../../core/logging/infrastructure/studio_debug_logger.dart';
 import '../domain/i_practice_recorder_service.dart';
@@ -10,15 +10,52 @@ import '../domain/i_practice_recorder_service.dart';
 class PracticeRecorderService
     implements IPracticeRecorderService, IRecordedTakeAudioReader {
   AudioRecorder? _recorderInstance;
-  AudioRecorder get _recorder => _recorderInstance ??= AudioRecorder();
+  final AudioRecorder? _injectedRecorder;
+  final AudioRecorder Function()? _recorderFactory;
+  final bool _disablePlatformPlugin;
+  final bool _isUsingNativeEngine;
+
+  AudioRecorder get _recorder {
+    final injected = _injectedRecorder;
+    if (injected != null) return injected;
+    if (_disablePlatformPlugin || _isUsingNativeEngine) {
+      throw StateError(
+        'PracticeRecorderService: AudioRecorder (plugin record) cannot be instantiated or bound while isUsingNativeEngine == true or disablePlatformPlugin == true.',
+      );
+    }
+    final existing = _recorderInstance;
+    if (existing != null) return existing;
+    final factory = _recorderFactory;
+    if (!_hasServicesBinding() && factory == null) {
+      throw StateError('ServicesBinding has not yet been initialized');
+    }
+    return _recorderInstance = factory != null ? factory() : AudioRecorder();
+  }
+
+  bool _hasServicesBinding() {
+    try {
+      ServicesBinding.instance;
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
 
   bool _isRecording = false;
   final StreamController<double> _amplitudeController =
       StreamController<double>.broadcast();
   Timer? _amplitudeTimer;
 
-  PracticeRecorderService({AudioRecorder? recorder})
-    : _recorderInstance = recorder;
+  PracticeRecorderService({
+    AudioRecorder? recorder,
+    AudioRecorder Function()? recorderFactory,
+    bool disablePlatformPlugin = false,
+    bool isUsingNativeEngine = false,
+  }) : _injectedRecorder = recorder,
+       _recorderFactory = recorderFactory,
+       _disablePlatformPlugin = disablePlatformPlugin,
+       _isUsingNativeEngine = isUsingNativeEngine,
+       _recorderInstance = recorder;
 
   @override
   bool get isRecording => _isRecording;
