@@ -76,14 +76,14 @@ class DjHardwareSkinEntity {
   }
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'name': name,
-        'manufacturer': manufacturer,
-        'aspectRatio': aspectRatio,
-        'chassisColor': chassisColor,
-        'accentColor': accentColor,
-        'zones': zones.map((z) => z.toJson()).toList(),
-      };
+    'id': id,
+    'name': name,
+    'manufacturer': manufacturer,
+    'aspectRatio': aspectRatio,
+    'chassisColor': chassisColor,
+    'accentColor': accentColor,
+    'zones': zones.map((z) => z.toJson()).toList(),
+  };
 
   factory DjHardwareSkinEntity.fromJson(Map<String, dynamic> json) {
     final rawZones = json['zones'] as List<dynamic>? ?? [];

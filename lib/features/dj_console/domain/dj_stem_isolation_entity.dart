@@ -1,10 +1,5 @@
 /// Discrete audio stem channels for real-time DJ performance isolation.
-enum DjStemType {
-  vocals,
-  drums,
-  bass,
-  melody,
-}
+enum DjStemType { vocals, drums, bass, melody }
 
 /// Immutable state representing 4-Stem real-time isolation and gains for a DJ deck.
 ///
@@ -32,16 +27,19 @@ class DjStemIsolationEntity {
   });
 
   /// Effective linear gain for vocals after mute state.
-  double get effectiveVocalGain => isVocalMuted ? 0.0 : vocalGain.clamp(0.0, 1.0);
+  double get effectiveVocalGain =>
+      isVocalMuted ? 0.0 : vocalGain.clamp(0.0, 1.0);
 
   /// Effective linear gain for drums after mute state.
-  double get effectiveDrumsGain => isDrumsMuted ? 0.0 : drumsGain.clamp(0.0, 1.0);
+  double get effectiveDrumsGain =>
+      isDrumsMuted ? 0.0 : drumsGain.clamp(0.0, 1.0);
 
   /// Effective linear gain for bass after mute state.
   double get effectiveBassGain => isBassMuted ? 0.0 : bassGain.clamp(0.0, 1.0);
 
   /// Effective linear gain for melody/harmony after mute state.
-  double get effectiveMelodyGain => isMelodyMuted ? 0.0 : melodyGain.clamp(0.0, 1.0);
+  double get effectiveMelodyGain =>
+      isMelodyMuted ? 0.0 : melodyGain.clamp(0.0, 1.0);
 
   /// Returns true if all 4 stems are unmuted and at full unity gain.
   bool get isBypass =>

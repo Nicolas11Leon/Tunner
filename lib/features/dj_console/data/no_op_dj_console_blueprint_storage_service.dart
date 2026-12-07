@@ -2,7 +2,8 @@ import '../domain/dj_console_blueprint_entity.dart';
 import '../domain/i_dj_console_blueprint_storage_service.dart';
 
 /// Implementación No-Op en memoria para pruebas y ejecución desacoplada.
-class NoOpDjConsoleBlueprintStorageService implements IDjConsoleBlueprintStorageService {
+class NoOpDjConsoleBlueprintStorageService
+    implements IDjConsoleBlueprintStorageService {
   const NoOpDjConsoleBlueprintStorageService();
 
   @override

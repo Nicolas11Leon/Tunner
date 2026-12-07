@@ -56,6 +56,12 @@ class DjWorkstationCentralHud {
               getControlValue: (zone) => vm.getControlValue(zone),
               onContinuousControl: (zone, delta) =>
                   vm.updateContinuousControl(zone, delta),
+              deckADropDescriptor: ctrl.dropHandler.deckDescriptor('A'),
+              deckBDropDescriptor: ctrl.dropHandler.deckDescriptor('B'),
+              onDeckADrop: (payload, action, modifier) => ctrl.dropHandler
+                  .handleDeckDrop(ctx, 'A', payload, action, modifier),
+              onDeckBDrop: (payload, action, modifier) => ctrl.dropHandler
+                  .handleDeckDrop(ctx, 'B', payload, action, modifier),
               onOpenKeymapVisualizer: () =>
                   DjInteractiveKeymapVisualizerModal.show(
                     ctx,
@@ -153,6 +159,12 @@ class DjWorkstationCentralHud {
           getControlValue: (zone) => vm.getControlValue(zone),
           onContinuousControl: (zone, delta) =>
               vm.updateContinuousControl(zone, delta),
+          deckADropDescriptor: ctrl.dropHandler.deckDescriptor('A'),
+          deckBDropDescriptor: ctrl.dropHandler.deckDescriptor('B'),
+          onDeckADrop: (payload, action, modifier) => ctrl.dropHandler
+              .handleDeckDrop(context, 'A', payload, action, modifier),
+          onDeckBDrop: (payload, action, modifier) => ctrl.dropHandler
+              .handleDeckDrop(context, 'B', payload, action, modifier),
           onOpenKeymapVisualizer: () => DjInteractiveKeymapVisualizerModal.show(
             context,
             vm,
@@ -210,6 +222,12 @@ class DjWorkstationCentralHud {
               getControlValue: (zone) => vm.getControlValue(zone),
               onContinuousControl: (zone, delta) =>
                   vm.updateContinuousControl(zone, delta),
+              deckADropDescriptor: ctrl.dropHandler.deckDescriptor('A'),
+              deckBDropDescriptor: ctrl.dropHandler.deckDescriptor('B'),
+              onDeckADrop: (payload, action, modifier) => ctrl.dropHandler
+                  .handleDeckDrop(context, 'A', payload, action, modifier),
+              onDeckBDrop: (payload, action, modifier) => ctrl.dropHandler
+                  .handleDeckDrop(context, 'B', payload, action, modifier),
               onOpenKeymapVisualizer: () =>
                   DjInteractiveKeymapVisualizerModal.show(
                     context,

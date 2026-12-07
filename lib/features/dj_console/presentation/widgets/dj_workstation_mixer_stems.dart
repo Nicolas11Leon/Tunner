@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../../../core/design_system/studio_design_system.dart';
+import '../../../../core/drag_drop/presentation/studio_drop_zone_overlay.dart';
 import '../../domain/dj_sampler_bank_entity.dart';
 import '../../domain/dj_smart_automix_engine.dart';
 import '../../domain/dj_stem_isolation_entity.dart';
@@ -41,18 +42,50 @@ class DjWorkstationMixerStems {
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              DjVerticalChannelStrip(
-                deckId: 'A',
-                deck: vm.deckA,
-                viewModel: vm,
-                accentColor: tokens.accentPrimary,
+              StudioDropZoneOverlay(
+                key: const Key('dj_mixer_channel_a_drop_zone'),
+                descriptor: ctrl.dropHandler.patchbayChannelDescriptor(
+                  'mixer_ch_a',
+                  'CH A',
+                ),
+                onDrop: (payload, action, modifier) =>
+                    ctrl.dropHandler.handlePatchbayChannelDrop(
+                      context,
+                      'canal_a',
+                      'CH A',
+                      payload,
+                      action,
+                      modifier,
+                    ),
+                child: DjVerticalChannelStrip(
+                  deckId: 'A',
+                  deck: vm.deckA,
+                  viewModel: vm,
+                  accentColor: tokens.accentPrimary,
+                ),
               ),
               const SizedBox(width: 8),
-              DjVerticalChannelStrip(
-                deckId: 'B',
-                deck: vm.deckB,
-                viewModel: vm,
-                accentColor: tokens.accentSecondary,
+              StudioDropZoneOverlay(
+                key: const Key('dj_mixer_channel_b_drop_zone'),
+                descriptor: ctrl.dropHandler.patchbayChannelDescriptor(
+                  'mixer_ch_b',
+                  'CH B',
+                ),
+                onDrop: (payload, action, modifier) =>
+                    ctrl.dropHandler.handlePatchbayChannelDrop(
+                      context,
+                      'canal_b',
+                      'CH B',
+                      payload,
+                      action,
+                      modifier,
+                    ),
+                child: DjVerticalChannelStrip(
+                  deckId: 'B',
+                  deck: vm.deckB,
+                  viewModel: vm,
+                  accentColor: tokens.accentSecondary,
+                ),
               ),
             ],
           ),
@@ -304,6 +337,7 @@ class DjWorkstationMixerStems {
             children: [
               Expanded(
                 child: buildStemStrip(
+                  context,
                   tokens,
                   'DECK A',
                   'A',
@@ -315,6 +349,7 @@ class DjWorkstationMixerStems {
               const SizedBox(width: 12),
               Expanded(
                 child: buildStemStrip(
+                  context,
                   tokens,
                   'DECK B',
                   'B',
@@ -342,23 +377,38 @@ class DjWorkstationMixerStems {
               return Expanded(
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 3),
-                  child: ElevatedButton(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: tokens.elevatedSurface,
-                      foregroundColor: tokens.accentPrimary,
-                      side: BorderSide(color: tokens.accentPrimary, width: 0.5),
-                      padding: const EdgeInsets.symmetric(vertical: 8),
-                      minimumSize: Size.zero,
-                    ),
-                    onPressed: () => vm.triggerSamplerPad(pad),
-                    child: Text(
-                      pad.label.toUpperCase(),
-                      style: const TextStyle(
-                        fontSize: 8.5,
-                        fontWeight: FontWeight.bold,
+                  child: StudioDropZoneOverlay(
+                    key: Key('dj_sampler_pad_drop_${pad.name}'),
+                    descriptor: ctrl.dropHandler.samplerPadDescriptor(pad),
+                    onDrop: (payload, action, modifier) =>
+                        ctrl.dropHandler.handleSamplerPadDrop(
+                          context,
+                          pad,
+                          payload,
+                          action,
+                          modifier,
+                        ),
+                    child: ElevatedButton(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: tokens.elevatedSurface,
+                        foregroundColor: tokens.accentPrimary,
+                        side: BorderSide(
+                          color: tokens.accentPrimary,
+                          width: 0.5,
+                        ),
+                        padding: const EdgeInsets.symmetric(vertical: 8),
+                        minimumSize: Size.zero,
                       ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
+                      onPressed: () => vm.triggerSamplerPad(pad),
+                      child: Text(
+                        pad.label.toUpperCase(),
+                        style: const TextStyle(
+                          fontSize: 8.5,
+                          fontWeight: FontWeight.bold,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
                     ),
                   ),
                 ),
@@ -371,6 +421,7 @@ class DjWorkstationMixerStems {
   }
 
   Widget buildStemStrip(
+    BuildContext context,
     StudioDesignTokens tokens,
     String title,
     String deckId,
@@ -378,95 +429,101 @@ class DjWorkstationMixerStems {
     DjConsoleViewModel vm,
     Color accentColor,
   ) {
-    return Container(
-      padding: const EdgeInsets.all(8),
-      decoration: BoxDecoration(
-        color: tokens.elevatedSurface,
-        borderRadius: BorderRadius.circular(6),
-        border: Border.all(color: Colors.white10),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            title,
-            style: TextStyle(
-              color: accentColor,
-              fontSize: 9.5,
-              fontWeight: FontWeight.bold,
-              fontFamily: 'monospace',
+    return StudioDropZoneOverlay(
+      key: Key('dj_stems_splitter_drop_${deckId.toLowerCase()}'),
+      descriptor: ctrl.dropHandler.stemsSplitterDescriptor(deckId),
+      onDrop: (payload, action, modifier) => ctrl.dropHandler
+          .handleStemsSplitterDrop(context, deckId, payload, action, modifier),
+      child: Container(
+        padding: const EdgeInsets.all(8),
+        decoration: BoxDecoration(
+          color: tokens.elevatedSurface,
+          borderRadius: BorderRadius.circular(6),
+          border: Border.all(color: Colors.white10),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              title,
+              style: TextStyle(
+                color: accentColor,
+                fontSize: 9.5,
+                fontWeight: FontWeight.bold,
+                fontFamily: 'monospace',
+              ),
             ),
-          ),
-          const SizedBox(height: 6),
-          Row(
-            children: [
-              buildStemChip(
-                'VOCAL',
-                !stems.isVocalMuted,
-                () => vm.toggleStem(deckId, DjStemType.vocals),
-                tokens,
-              ),
-              buildStemChip(
-                'MELODY',
-                !stems.isMelodyMuted,
-                () => vm.toggleStem(deckId, DjStemType.melody),
-                tokens,
-              ),
-              buildStemChip(
-                'BASS',
-                !stems.isBassMuted,
-                () => vm.toggleStem(deckId, DjStemType.bass),
-                tokens,
-              ),
-              buildStemChip(
-                'DRUMS',
-                !stems.isDrumsMuted,
-                () => vm.toggleStem(deckId, DjStemType.drums),
-                tokens,
-              ),
-            ],
-          ),
-          const SizedBox(height: 6),
-          Row(
-            children: [
-              buildCompactActionChip(
-                chipKey: Key('dj_stem_preset_acapella_$deckId'),
-                label: 'Acapella',
-                isActive:
-                    !stems.isVocalMuted &&
-                    stems.isDrumsMuted &&
-                    stems.isBassMuted &&
-                    stems.isMelodyMuted,
-                activeColor: accentColor,
-                onTap: () => vm.applyStemPreset(deckId, 'acapella'),
-              ),
-              const SizedBox(width: 4),
-              buildCompactActionChip(
-                chipKey: Key('dj_stem_preset_instrumental_$deckId'),
-                label: 'Instrumental',
-                isActive:
-                    stems.isVocalMuted &&
-                    !stems.isDrumsMuted &&
-                    !stems.isBassMuted &&
-                    !stems.isMelodyMuted,
-                activeColor: accentColor,
-                onTap: () => vm.applyStemPreset(deckId, 'instrumental'),
-              ),
-              const SizedBox(width: 4),
-              buildCompactActionChip(
-                chipKey: Key('dj_stem_preset_all_$deckId'),
-                label: 'Todos',
-                isActive:
-                    !stems.isVocalMuted &&
-                    !stems.isDrumsMuted &&
-                    !stems.isBassMuted &&
-                    !stems.isMelodyMuted,
-                activeColor: accentColor,
-                onTap: () => vm.applyStemPreset(deckId, 'all'),
-              ),
-            ],
-          ),
-        ],
+            const SizedBox(height: 6),
+            Row(
+              children: [
+                buildStemChip(
+                  'VOCAL',
+                  !stems.isVocalMuted,
+                  () => vm.toggleStem(deckId, DjStemType.vocals),
+                  tokens,
+                ),
+                buildStemChip(
+                  'MELODY',
+                  !stems.isMelodyMuted,
+                  () => vm.toggleStem(deckId, DjStemType.melody),
+                  tokens,
+                ),
+                buildStemChip(
+                  'BASS',
+                  !stems.isBassMuted,
+                  () => vm.toggleStem(deckId, DjStemType.bass),
+                  tokens,
+                ),
+                buildStemChip(
+                  'DRUMS',
+                  !stems.isDrumsMuted,
+                  () => vm.toggleStem(deckId, DjStemType.drums),
+                  tokens,
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            Row(
+              children: [
+                buildCompactActionChip(
+                  chipKey: Key('dj_stem_preset_acapella_$deckId'),
+                  label: 'Acapella',
+                  isActive:
+                      !stems.isVocalMuted &&
+                      stems.isDrumsMuted &&
+                      stems.isBassMuted &&
+                      stems.isMelodyMuted,
+                  activeColor: accentColor,
+                  onTap: () => vm.applyStemPreset(deckId, 'acapella'),
+                ),
+                const SizedBox(width: 4),
+                buildCompactActionChip(
+                  chipKey: Key('dj_stem_preset_instrumental_$deckId'),
+                  label: 'Instrumental',
+                  isActive:
+                      stems.isVocalMuted &&
+                      !stems.isDrumsMuted &&
+                      !stems.isBassMuted &&
+                      !stems.isMelodyMuted,
+                  activeColor: accentColor,
+                  onTap: () => vm.applyStemPreset(deckId, 'instrumental'),
+                ),
+                const SizedBox(width: 4),
+                buildCompactActionChip(
+                  chipKey: Key('dj_stem_preset_all_$deckId'),
+                  label: 'Todos',
+                  isActive:
+                      !stems.isVocalMuted &&
+                      !stems.isDrumsMuted &&
+                      !stems.isBassMuted &&
+                      !stems.isMelodyMuted,
+                  activeColor: accentColor,
+                  onTap: () => vm.applyStemPreset(deckId, 'all'),
+                ),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }

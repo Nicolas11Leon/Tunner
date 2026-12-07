@@ -19,10 +19,13 @@ class DjKeymapPersistenceService extends HeadlessDjKeymapPersistenceService {
     super.initialJson,
     IStudioLogger? logger,
   }) : super(
-          documentsPathProvider:
-              documentsPathProvider ?? () => _defaultFlutterDocumentsPath(logger ?? StudioDebugLogger.instance),
-          logger: logger ?? StudioDebugLogger.instance,
-        );
+         documentsPathProvider:
+             documentsPathProvider ??
+             () => _defaultFlutterDocumentsPath(
+               logger ?? StudioDebugLogger.instance,
+             ),
+         logger: logger ?? StudioDebugLogger.instance,
+       );
 
   static Future<String?> _defaultFlutterDocumentsPath(
     IStudioLogger logger,

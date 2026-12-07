@@ -1,19 +1,34 @@
 import 'package:flutter/material.dart';
 import '../../design_system/studio_design_system.dart';
 import '../../design_system/atoms/studio_listenable_builder.dart';
+import '../../drag_drop/domain/studio_drag_payload.dart';
+import '../../drag_drop/domain/studio_drop_action.dart';
+import '../../drag_drop/domain/studio_drop_target_descriptor.dart';
+import '../../drag_drop/presentation/studio_drop_zone_overlay.dart';
 import '../domain/i_studio_patchbay_routing_service.dart';
 import '../domain/studio_channel_bus.dart';
 import 'studio_channel_modals.dart';
+
+/// Manejador opcional de soltado Drag & Drop sobre un canal del Patchbay.
+typedef StudioPatchbayChannelDropHandler =
+    Future<StudioDropExecutionResult> Function(
+      StudioChannelBus channel,
+      StudioDragPayload payload,
+      StudioDropAction action,
+      StudioDropModifier modifier,
+    );
 
 /// Barra de parcheo y control de Canales de Grado Profesional.
 /// Soporta canales troncales y personalizados nombrables con monitorización
 /// reactiva en tiempo real de BPM, tonalidad armónica y estado de transporte.
 class StudioChannelPatchbayBarWidget extends StatelessWidget {
   final IStudioPatchbayRoutingService routingService;
+  final StudioPatchbayChannelDropHandler? onChannelDrop;
 
   const StudioChannelPatchbayBarWidget({
     super.key,
     required this.routingService,
+    this.onChannelDrop,
   });
 
   @override
@@ -94,9 +109,35 @@ class StudioChannelPatchbayBarWidget extends StatelessWidget {
 
                 // Lista de Canales (Troncales y Personalizados)
                 ...channels.map((channel) {
+                  final pill = _buildChannelPill(context, channel);
                   return Padding(
                     padding: const EdgeInsets.only(right: 8.0),
-                    child: _buildChannelPill(context, channel),
+                    child: onChannelDrop == null
+                        ? pill
+                        : StudioDropZoneOverlay(
+                            key: Key('dj_patchbay_drop_${channel.id}'),
+                            descriptor: StudioDropTargetDescriptor(
+                              targetId: 'dj_patchbay_${channel.id}',
+                              zone: StudioDropTargetZone.djPatchbayChannel,
+                              label: channel.name,
+                              acceptedKinds: const <StudioDragPayloadKind>{
+                                StudioDragPayloadKind.audioFile,
+                                StudioDragPayloadKind.mediaClip,
+                                StudioDragPayloadKind.rackTool,
+                              },
+                              metadata: <String, Object?>{
+                                'channelId': channel.id,
+                              },
+                            ),
+                            onDrop: (payload, action, modifier) =>
+                                onChannelDrop!(
+                                  channel,
+                                  payload,
+                                  action,
+                                  modifier,
+                                ),
+                            child: pill,
+                          ),
                   );
                 }),
               ],
