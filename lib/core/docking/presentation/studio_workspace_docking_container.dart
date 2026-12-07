@@ -16,12 +16,14 @@ class StudioWorkspaceDockingContainer extends StatefulWidget {
   final List<StudioDockablePanelEntity> panels;
   final StudioDockLayoutEntity? initialLayout;
   final ValueChanged<StudioDockLayoutEntity>? onLayoutChanged;
+  final VoidCallback? onResetLayout;
 
   const StudioWorkspaceDockingContainer({
     super.key,
     required this.panels,
     this.initialLayout,
     this.onLayoutChanged,
+    this.onResetLayout,
   });
 
   @override
@@ -52,11 +54,16 @@ class _StudioWorkspaceDockingContainerState
 
   void _handlePanelDropped(
     StudioDockablePanelEntity panel,
-    StudioDockZone targetZone,
-  ) {
+    StudioDockZone targetZone, {
+    int? targetIndex,
+  }) {
     setState(() {
       _isDraggingPanel = false;
-      _layout = _layout.movePanel(panel.id, targetZone);
+      _layout = _layout.movePanel(
+        panel.id,
+        targetZone,
+        targetIndex: targetIndex,
+      );
       _maximizedPanelId = null; // Restaurar si estaba maximizado
       if (targetZone == StudioDockZone.floating) {
         if (!_floatingOffsets.containsKey(panel.id)) {
@@ -70,6 +77,47 @@ class _StudioWorkspaceDockingContainerState
       }
     });
     widget.onLayoutChanged?.call(_layout);
+  }
+
+  void _handleDirectionalDrop(
+    StudioDockablePanelEntity panel,
+    StudioDockZone dropZone,
+    StudioDockDropDirection direction,
+  ) {
+    final resolvedZone = dropZone == StudioDockZone.center
+        ? direction.resolveTargetZone(StudioDockZone.center)
+        : dropZone;
+    final targetIndex = direction == StudioDockDropDirection.top ? 0 : null;
+    _handlePanelDropped(panel, resolvedZone, targetIndex: targetIndex);
+  }
+
+  void _handleTabDropOnIndex(
+    StudioDockablePanelEntity panel,
+    StudioDockZone zone,
+    int targetIndex,
+  ) {
+    final currentZone = _layout.findZoneOfPanel(panel.id);
+    if (currentZone == zone) {
+      setState(() {
+        _isDraggingPanel = false;
+        _layout = _layout.reorderPanelInZone(zone, panel.id, targetIndex);
+      });
+      widget.onLayoutChanged?.call(_layout);
+    } else {
+      _handlePanelDropped(panel, zone, targetIndex: targetIndex);
+    }
+  }
+
+  void _handleResetLayout() {
+    final defaultLayout =
+        widget.initialLayout ??
+        StudioDockLayoutEntity.defaultLayout(
+          centerPanelIds: widget.panels.map((p) => p.id).toList(),
+        );
+    _floatingOffsets.clear();
+    _floatingSizes.clear();
+    _applyPreset(defaultLayout);
+    widget.onResetLayout?.call();
   }
 
   void _applyPreset(StudioDockLayoutEntity preset) {
@@ -167,6 +215,7 @@ class _StudioWorkspaceDockingContainerState
             ),
             const SizedBox(width: 8),
             TextButton.icon(
+              key: const ValueKey('dock_reset_layout_btn'),
               icon: StudioIcon(
                 StudioIconId.uiPower,
                 size: 12,
@@ -181,10 +230,7 @@ class _StudioWorkspaceDockingContainerState
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                 minimumSize: Size.zero,
               ),
-              onPressed: () => _applyPreset(
-                widget.initialLayout ??
-                    StudioDockLayoutEntity.presetClubClassic(),
-              ),
+              onPressed: _handleResetLayout,
             ),
           ],
         ),
@@ -320,6 +366,12 @@ class _StudioWorkspaceDockingContainerState
                             zone: StudioDockZone.left,
                             onPanelDropped: (p) =>
                                 _handlePanelDropped(p, StudioDockZone.left),
+                            onPanelDroppedWithDirection: (p, dir) =>
+                                _handleDirectionalDrop(
+                                  p,
+                                  StudioDockZone.left,
+                                  dir,
+                                ),
                             child: _buildZoneContent(
                               leftPanels,
                               StudioDockZone.left,
@@ -343,8 +395,15 @@ class _StudioWorkspaceDockingContainerState
                       Expanded(
                         child: StudioDockDropZoneTarget(
                           zone: StudioDockZone.center,
+                          allowSameZoneDrop: true,
                           onPanelDropped: (p) =>
                               _handlePanelDropped(p, StudioDockZone.center),
+                          onPanelDroppedWithDirection: (p, dir) =>
+                              _handleDirectionalDrop(
+                                p,
+                                StudioDockZone.center,
+                                dir,
+                              ),
                           child: _buildZoneContent(
                             centerPanels,
                             StudioDockZone.center,
@@ -372,6 +431,12 @@ class _StudioWorkspaceDockingContainerState
                             zone: StudioDockZone.right,
                             onPanelDropped: (p) =>
                                 _handlePanelDropped(p, StudioDockZone.right),
+                            onPanelDroppedWithDirection: (p, dir) =>
+                                _handleDirectionalDrop(
+                                  p,
+                                  StudioDockZone.right,
+                                  dir,
+                                ),
                             child: _buildZoneContent(
                               rightPanels,
                               StudioDockZone.right,
@@ -403,6 +468,8 @@ class _StudioWorkspaceDockingContainerState
                       zone: StudioDockZone.bottom,
                       onPanelDropped: (p) =>
                           _handlePanelDropped(p, StudioDockZone.bottom),
+                      onPanelDroppedWithDirection: (p, dir) =>
+                          _handleDirectionalDrop(p, StudioDockZone.bottom, dir),
                       child: _buildZoneContent(
                         bottomPanels,
                         StudioDockZone.bottom,
@@ -611,15 +678,90 @@ class _StudioWorkspaceDockingContainerState
                 fontSize: 11,
                 fontWeight: FontWeight.bold,
               ),
-              tabs: zonePanels.map((p) {
+              tabs: zonePanels.asMap().entries.map((entry) {
+                final tabIndex = entry.key;
+                final p = entry.value;
                 return Tab(
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(p.icon, size: 13),
-                      const SizedBox(width: 6),
-                      Text(p.title),
-                    ],
+                  child: DragTarget<StudioDockablePanelEntity>(
+                    onWillAcceptWithDetails: (details) =>
+                        details.data.id != p.id,
+                    onAcceptWithDetails: (details) =>
+                        _handleTabDropOnIndex(details.data, zone, tabIndex),
+                    builder: (context, candidateData, rejectedData) {
+                      final isTabHovered = candidateData.isNotEmpty;
+                      return Draggable<StudioDockablePanelEntity>(
+                        key: ValueKey('dock_tab_drag_${zone.name}_${p.id}'),
+                        data: p,
+                        onDragStarted: () =>
+                            setState(() => _isDraggingPanel = true),
+                        onDragEnd: (_) =>
+                            setState(() => _isDraggingPanel = false),
+                        onDraggableCanceled: (_, _) =>
+                            setState(() => _isDraggingPanel = false),
+                        feedback: Material(
+                          color: Colors.transparent,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 6,
+                            ),
+                            decoration: BoxDecoration(
+                              color: tokens.elevatedSurface,
+                              borderRadius: BorderRadius.circular(6),
+                              border: Border.all(
+                                color: tokens.accentPrimary,
+                                width: 1.5,
+                              ),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  p.icon,
+                                  size: 13,
+                                  color: tokens.accentPrimary,
+                                ),
+                                const SizedBox(width: 6),
+                                Text(
+                                  p.title,
+                                  style: TextStyle(
+                                    color: tokens.textPrimary,
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 140),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 4,
+                            vertical: 2,
+                          ),
+                          decoration: isTabHovered
+                              ? BoxDecoration(
+                                  color: tokens.accentPrimary.withValues(
+                                    alpha: 0.16,
+                                  ),
+                                  borderRadius: BorderRadius.circular(4),
+                                  border: Border.all(
+                                    color: tokens.accentPrimary,
+                                  ),
+                                )
+                              : null,
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(p.icon, size: 13),
+                              const SizedBox(width: 6),
+                              Text(p.title),
+                            ],
+                          ),
+                        ),
+                      );
+                    },
                   ),
                 );
               }).toList(),

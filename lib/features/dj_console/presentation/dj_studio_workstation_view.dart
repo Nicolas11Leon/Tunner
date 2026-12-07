@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import '../../../core/channels/domain/studio_patchbay_routing_service.dart';
 import '../../../core/channels/presentation/studio_channel_patchbay_bar_widget.dart';
 import '../../../core/design_system/studio_theme_provider.dart';
+import '../../../core/drag_drop/presentation/studio_drop_zone_overlay.dart';
 import 'dj_console_view_model.dart';
 import 'dj_deck_patchbay_bridge.dart';
 import 'widgets/dj_workstation_central_hud.dart';
@@ -105,20 +106,34 @@ class _DjStudioWorkstationViewState extends State<DjStudioWorkstationView> {
                 _ctrl.focusNode.requestFocus();
               }
             },
-            child: Scaffold(
-              backgroundColor: tokens.canvasBackground,
-              body: SafeArea(
-                child: Column(
-                  children: [
-                    masterHeader.buildMasterHeader(context, vm, tokens),
-                    hud.buildShortcutsHud(context, tokens, vm),
-                    StudioChannelPatchbayBarWidget(
-                      routingService: _ctrl.patchbayBridge.routingService,
-                    ),
-                    Expanded(
-                      child: hud.buildCentralContent(context, vm, tokens),
-                    ),
-                  ],
+            child: StudioDropZoneOverlay(
+              key: const Key('dj_console_blueprint_drop_zone'),
+              descriptor: _ctrl.dropHandler.blueprintDescriptor(),
+              onDrop: (payload, action, modifier) => _ctrl.dropHandler
+                  .handleBlueprintDrop(context, payload, action, modifier),
+              child: Scaffold(
+                backgroundColor: tokens.canvasBackground,
+                body: SafeArea(
+                  child: Column(
+                    children: [
+                      masterHeader.buildMasterHeader(context, vm, tokens),
+                      hud.buildShortcutsHud(context, tokens, vm),
+                      StudioChannelPatchbayBarWidget(
+                        routingService: _ctrl.patchbayBridge.routingService,
+                        onChannelDrop: (channel, payload, action, modifier) =>
+                            _ctrl.dropHandler.handlePatchbayBusDrop(
+                              context,
+                              channel,
+                              payload,
+                              action,
+                              modifier,
+                            ),
+                      ),
+                      Expanded(
+                        child: hud.buildCentralContent(context, vm, tokens),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),

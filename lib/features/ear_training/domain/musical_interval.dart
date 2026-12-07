@@ -155,7 +155,8 @@ enum MusicalInterval {
   /// Ratio de frecuencia en afinación temperada igual (12-EDO):
   ///
   /// $$r = 2^{\frac{n}{12}}$$
-  double get equalTemperamentRatio => math.pow(2.0, semitones / 12.0).toDouble();
+  double get equalTemperamentRatio =>
+      math.pow(2.0, semitones / 12.0).toDouble();
 
   /// Ratio exacto en afinación justa (Just Intonation):
   ///

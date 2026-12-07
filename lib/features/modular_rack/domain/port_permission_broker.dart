@@ -11,7 +11,8 @@ class PortPermissionBroker {
   /// Valida si dos puertos logicos pueden conectarse respetando las reglas de senal y direccion.
   bool canAuthorizeConnection(PortId source, PortId destination) {
     // 1. La fuente debe ser salida y el destino debe ser entrada
-    if (source.direction != PortDirection.output || destination.direction != PortDirection.input) {
+    if (source.direction != PortDirection.output ||
+        destination.direction != PortDirection.input) {
       return false;
     }
 
@@ -31,7 +32,9 @@ class PortPermissionBroker {
   /// Evalua si se concede el permiso para activar el monitoreo vocal/acustico en tiempo real.
   /// Para proteger el oido del estudiante y evitar realimentacion acustica destructiva (acople),
   /// el monitoreo en vivo requiere obligatoriamente transductores desacoplados (auriculares o interfaz externa).
-  bool canAuthorizeLiveMonitoring({required bool isHeadphonesOrInterfaceConnected}) {
+  bool canAuthorizeLiveMonitoring({
+    required bool isHeadphonesOrInterfaceConnected,
+  }) {
     return isHeadphonesOrInterfaceConnected;
   }
 

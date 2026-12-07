@@ -1,8 +1,5 @@
 /// Direction of an automated DJ crossfade transition.
-enum AutomixDirection {
-  deckAToDeckB,
-  deckBToDeckA,
-}
+enum AutomixDirection { deckAToDeckB, deckBToDeckA }
 
 /// Pure Dart immutable state and DSP curve calculator for Smart Automix
 /// featuring automatic Bass-Swap (prevents sub-bass phase collision).

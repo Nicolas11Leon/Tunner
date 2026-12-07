@@ -1,3 +1,4 @@
+import 'dart:isolate';
 import 'dart:typed_data';
 import '../../../core/logging/domain/i_studio_logger.dart';
 import 'package:tunner/core/music_domain/score_tree.dart';
@@ -105,9 +106,9 @@ class UniversalScoreImporterService implements IScoreParserService {
       return _musicXmlParser.parseScoreData(bytes: bytes, fileName: fileName);
     }
 
-    // 6. Audio Digital (WAV) para Transcripción Offline
+    // 6. Audio Digital (WAV) para Transcripción Offline (aislado fuera del hilo UI)
     if (fileName.toLowerCase().endsWith('.wav') || _isWavHeader(bytes)) {
-      return transcribeAudioToScoreResult(bytes: bytes, fileName: fileName);
+      return _transcribeAudioOffMainThread(bytes: bytes, fileName: fileName);
     }
 
     // Autodetección heurística por contenido
@@ -134,16 +135,37 @@ class UniversalScoreImporterService implements IScoreParserService {
     );
   }
 
-  /// Transcribe un archivo de audio directamente a un [ParsedScoreResult] con
-  /// descomposición automática en 4 stems (Melodía, Armonía/Piano, Bajo y Ritmo).
-  ParsedScoreResult transcribeAudioToScoreResult({
+  /// Ejecuta la transcripción FFT/MPM de audio WAV en un Isolate dedicado para
+  /// evitar bloqueos en el hilo principal de renderizado (60/120 FPS).
+  Future<ParsedScoreResult> _transcribeAudioOffMainThread({
     required Uint8List bytes,
     required String fileName,
-    int bpm = 120,
-    TimeSignature timeSignature = TimeSignature.commonTime44,
+  }) async {
+    final transcriber = _audioTranscriber;
+    try {
+      return await Isolate.run(
+        () => _runAudioTranscriptionTask(
+          transcriber: transcriber,
+          bytes: bytes,
+          fileName: fileName,
+          bpm: 120,
+          timeSignature: TimeSignature.commonTime44,
+        ),
+      );
+    } catch (_) {
+      return transcribeAudioToScoreResult(bytes: bytes, fileName: fileName);
+    }
+  }
+
+  static ParsedScoreResult _runAudioTranscriptionTask({
+    required AudioToScoreTranscriptionEngine transcriber,
+    required Uint8List bytes,
+    required String fileName,
+    required int bpm,
+    required TimeSignature timeSignature,
   }) {
     final title = fileName.replaceAll(RegExp(r'\.[a-zA-Z0-9]+$'), '');
-    final score = _audioTranscriber.transcribeAudioFile(
+    final score = transcriber.transcribeAudioFile(
       audioBytes: bytes,
       title: title,
       bpm: bpm,
@@ -176,6 +198,23 @@ class UniversalScoreImporterService implements IScoreParserService {
       warnings: const [
         'Partitura transcrita automáticamente desde audio offline con 4 stems (MPM).',
       ],
+    );
+  }
+
+  /// Transcribe un archivo de audio directamente a un [ParsedScoreResult] con
+  /// descomposición automática en 4 stems (Melodía, Armonía/Piano, Bajo y Ritmo).
+  ParsedScoreResult transcribeAudioToScoreResult({
+    required Uint8List bytes,
+    required String fileName,
+    int bpm = 120,
+    TimeSignature timeSignature = TimeSignature.commonTime44,
+  }) {
+    return _runAudioTranscriptionTask(
+      transcriber: _audioTranscriber,
+      bytes: bytes,
+      fileName: fileName,
+      bpm: bpm,
+      timeSignature: timeSignature,
     );
   }
 

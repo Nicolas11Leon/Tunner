@@ -20,9 +20,12 @@ class FretboardTactileWidget extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final tuningFrequencies = instrument.acousticRange.standardTuningFrequencies;
+    final tuningFrequencies =
+        instrument.acousticRange.standardTuningFrequencies;
     final noteNames = instrument.acousticRange.standardTuningNoteNames;
-    final stringsCount = tuningFrequencies.isNotEmpty ? tuningFrequencies.length : 6;
+    final stringsCount = tuningFrequencies.isNotEmpty
+        ? tuningFrequencies.length
+        : 6;
     final primaryColor = instrument.visualProfile.primaryAccentColor;
 
     return Container(
@@ -43,14 +46,20 @@ class FretboardTactileWidget extends StatelessWidget {
         children: [
           // Encabezado del diapasón
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0),
+            padding: const EdgeInsets.symmetric(
+              horizontal: 16.0,
+              vertical: 8.0,
+            ),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Expanded(
                   child: Row(
                     children: [
-                      Text(instrument.visualProfile.smuflGlyph, style: const TextStyle(fontSize: 18)),
+                      Text(
+                        instrument.visualProfile.smuflGlyph,
+                        style: const TextStyle(fontSize: 18),
+                      ),
                       const SizedBox(width: 8),
                       Flexible(
                         child: Text(
@@ -98,7 +107,8 @@ class FretboardTactileWidget extends StatelessWidget {
                         bottom: 0,
                         child: Container(
                           width: (f == 12) ? 3.0 : 1.5,
-                          color: (f == 3 || f == 5 || f == 7 || f == 9 || f == 12)
+                          color:
+                              (f == 3 || f == 5 || f == 7 || f == 9 || f == 12)
                               ? primaryColor.withValues(alpha: 0.7)
                               : Colors.white24,
                         ),
@@ -168,7 +178,9 @@ class FretboardTactileWidget extends StatelessWidget {
                                   borderRadius: BorderRadius.circular(4),
                                 ),
                                 child: Text(
-                                  s < noteNames.length ? noteNames[s] : 'S${s + 1}',
+                                  s < noteNames.length
+                                      ? noteNames[s]
+                                      : 'S${s + 1}',
                                   style: TextStyle(
                                     color: primaryColor,
                                     fontSize: 10,
@@ -188,16 +200,24 @@ class FretboardTactileWidget extends StatelessWidget {
                                   ),
                                   Row(
                                     children: [
-                                      for (int fret = 1; fret <= totalFrets; fret++)
+                                      for (
+                                        int fret = 1;
+                                        fret <= totalFrets;
+                                        fret++
+                                      )
                                         Expanded(
                                           child: InkWell(
                                             key: Key('fret_cell_${s}_$fret'),
                                             onTap: () {
-                                              if (s < tuningFrequencies.length) {
+                                              if (s <
+                                                  tuningFrequencies.length) {
                                                 // f = f_open * 2^(fret / 12)
-                                                final freq = tuningFrequencies[s] *
+                                                final freq =
+                                                    tuningFrequencies[s] *
                                                     math.pow(2.0, fret / 12.0);
-                                                onNoteTriggered?.call(freq.toDouble());
+                                                onNoteTriggered?.call(
+                                                  freq.toDouble(),
+                                                );
                                               }
                                             },
                                             child: const SizedBox(height: 24),

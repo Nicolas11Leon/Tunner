@@ -9,6 +9,9 @@ import 'core/audio/domain/i_studio_audio_input_engine.dart';
 import 'core/audio/domain/i_studio_master_clock_service.dart';
 import 'core/channels/domain/i_studio_patchbay_routing_service.dart';
 import 'core/design_system/studio_theme_provider.dart';
+import 'core/drag_drop/application/studio_drag_drop_router.dart';
+import 'core/drag_drop/application/studio_drag_session_controller.dart';
+import 'core/drag_drop/application/studio_drop_undo_stack.dart';
 import 'core/file_system/domain/i_platform_file_gateway.dart';
 import 'core/file_system/domain/i_studio_workspace_file_system.dart';
 import 'core/logging/domain/i_studio_logger.dart';
@@ -48,6 +51,15 @@ void main() {
         ),
         Provider<IStudioPatchbayRoutingService>.value(
           value: compositionRoot.patchbayService,
+        ),
+        Provider<StudioDragDropRouter>.value(
+          value: compositionRoot.dragDropRouter,
+        ),
+        Provider<StudioDragSessionController>.value(
+          value: compositionRoot.dragSessionController,
+        ),
+        Provider<StudioDropUndoStack>.value(
+          value: compositionRoot.dropUndoStack,
         ),
         Provider<IStudioLogger>.value(value: compositionRoot.logger),
         ChangeNotifierProvider(

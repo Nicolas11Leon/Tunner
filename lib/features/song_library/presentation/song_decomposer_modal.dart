@@ -2,14 +2,21 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import '../../../core/design_system/studio_design_system.dart';
+import '../../../core/drag_drop/domain/studio_drag_payload.dart';
+import '../../../core/drag_drop/domain/studio_drop_target_descriptor.dart';
+import '../../../core/drag_drop/presentation/studio_draggable_card.dart';
+import '../../../core/drag_drop/presentation/studio_drop_zone_overlay.dart';
 import '../../practice_recorder/domain/multitrack_session_entity.dart';
 import '../../practice_recorder/domain/practice_recording_entity.dart';
 import 'package:tunner/core/music_domain/score_tree.dart';
+import 'package:tunner/core/music_domain/song_package_entity.dart';
 import '../../instrument/domain/instrument_profile_entity.dart';
 import '../../tuner_viewmodel.dart';
+import '../domain/alexandria_library_catalog.dart';
 import '../domain/ensemble_decomposition_entities.dart';
 import '../domain/song_decomposer_service.dart';
 import '../../universal_importer/presentation/score_import_tab_view.dart';
+import 'alexandria_song_catalog_list.dart';
 
 /// Modal interactivo de estudio para la creación, importación y descomposición pedagógica
 /// de canciones en pistas aisladas (stems).
@@ -58,6 +65,8 @@ class _SongDecomposerModalState extends State<SongDecomposerModal> {
   String? _selectedEnsemblePresetId;
   final List<InstrumentProfileEntity> _selectedCustomInstruments = [];
   InstrumentFamily? _selectedInstrumentFamilyFilter;
+  final Set<String> _selectedTemplateTitles = <String>{};
+  final Set<String> _selectedPrerecordedIds = <String>{};
 
   @override
   void initState() {
@@ -391,255 +400,297 @@ class _SongDecomposerModalState extends State<SongDecomposerModal> {
       (acc, m) => acc + m.notes.where((n) => !n.isRest).length,
     );
 
-    return Container(
-      constraints: BoxConstraints(
-        maxHeight: MediaQuery.of(context).size.height * 0.90,
+    return StudioDropZoneOverlay(
+      key: const Key('song_decomposer_transcription_drop_zone'),
+      borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+      descriptor: StudioDropTargetDescriptor(
+        targetId: 'song_decomposer_transcription_fft',
+        zone: StudioDropTargetZone.transcriptionFft,
+        label: 'Transcripción FFT & Descomposición',
+        acceptedKinds: const <StudioDragPayloadKind>{
+          StudioDragPayloadKind.audioFile,
+          StudioDragPayloadKind.mediaClip,
+          StudioDragPayloadKind.alexandriaSong,
+        },
       ),
-      padding: EdgeInsets.only(
-        left: 20,
-        right: 20,
-        top: 20,
-        bottom: bottomInset + 20,
-      ),
-      decoration: BoxDecoration(
-        color: palette.cardBackground,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // Drag handle & Header
-          Center(
-            child: Container(
-              width: 44,
-              height: 4,
-              margin: const EdgeInsets.only(bottom: 16),
-              decoration: BoxDecoration(
-                color: palette.surfaceBorderColor,
-                borderRadius: BorderRadius.circular(2),
-              ),
+      onDrop: (payload, action, modifier) async {
+        final result = await widget.viewModel.handleAudioTranscriptionDrop(
+          payload,
+          action,
+          modifier,
+        );
+        if (mounted && result.success) {
+          final pkg = widget.viewModel.activePackage;
+          _loadFromHierarchicalScore(
+            pkg.score,
+            customTitle: pkg.title,
+            customComposer: pkg.composer,
+            customBpm: pkg.score.baseBpm,
+          );
+        }
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(result.message),
+              duration: const Duration(seconds: 2),
             ),
-          ),
-          Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(8),
+          );
+        }
+        return result;
+      },
+      child: Container(
+        constraints: BoxConstraints(
+          maxHeight: MediaQuery.of(context).size.height * 0.90,
+        ),
+        padding: EdgeInsets.only(
+          left: 20,
+          right: 20,
+          top: 20,
+          bottom: bottomInset + 20,
+        ),
+        decoration: BoxDecoration(
+          color: palette.cardBackground,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // Drag handle & Header
+            Center(
+              child: Container(
+                width: 44,
+                height: 4,
+                margin: const EdgeInsets.only(bottom: 16),
                 decoration: BoxDecoration(
-                  color: palette.primaryAccent.withValues(alpha: 0.15),
-                  shape: BoxShape.circle,
-                ),
-                child: StudioIcon(
-                  StudioIconId.uiAutomations,
-                  tintCustomAsset: true,
-                  color: palette.primaryAccent,
-                  size: 22,
+                  color: palette.surfaceBorderColor,
+                  borderRadius: BorderRadius.circular(2),
                 ),
               ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      "Estudio de Descomposición",
-                      style: TextStyle(
-                        color: palette.textColor,
-                        fontSize: 18,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    Text(
-                      "Crea o importa melodías y aísla pistas pedagógicas",
-                      style: TextStyle(
-                        color: palette.textMutedColor,
-                        fontSize: 11,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              IconButton(
-                icon: StudioIcon(
-                  StudioIconId.uiCloseConfirm,
-                  color: palette.textMutedColor,
-                  tintCustomAsset: true,
-                ),
-                onPressed: () => Navigator.pop(context),
-              ),
-            ],
-          ),
-          const SizedBox(height: 14),
-
-          // Selector de modo / tabs
-          Container(
-            padding: const EdgeInsets.all(3),
-            decoration: BoxDecoration(
-              color: palette.scaffoldBackground,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: palette.surfaceBorderColor),
             ),
-            child: Row(
+            Row(
               children: [
-                Expanded(
-                  child: InkWell(
-                    onTap: () => setState(() => _selectedTab = 0),
-                    borderRadius: BorderRadius.circular(10),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(vertical: 8),
-                      decoration: BoxDecoration(
-                        color: _selectedTab == 0
-                            ? palette.primaryAccent
-                            : Colors.transparent,
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      alignment: Alignment.center,
-                      child: Text(
-                        "Editor",
-                        style: TextStyle(
-                          color: _selectedTab == 0
-                              ? (isDark ? Colors.black : Colors.white)
-                              : palette.textMutedColor,
-                          fontWeight: FontWeight.bold,
-                          fontSize: 12,
-                        ),
-                      ),
-                    ),
+                Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: palette.primaryAccent.withValues(alpha: 0.15),
+                    shape: BoxShape.circle,
+                  ),
+                  child: StudioIcon(
+                    StudioIconId.uiAutomations,
+                    tintCustomAsset: true,
+                    color: palette.primaryAccent,
+                    size: 22,
                   ),
                 ),
+                const SizedBox(width: 12),
                 Expanded(
-                  child: InkWell(
-                    onTap: () => setState(() => _selectedTab = 1),
-                    borderRadius: BorderRadius.circular(10),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(vertical: 8),
-                      decoration: BoxDecoration(
-                        color: _selectedTab == 1
-                            ? palette.primaryAccent
-                            : Colors.transparent,
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      alignment: Alignment.center,
-                      child: Text(
-                        "Plantillas",
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        "Estudio de Descomposición",
                         style: TextStyle(
-                          color: _selectedTab == 1
-                              ? (isDark ? Colors.black : Colors.white)
-                              : palette.textMutedColor,
+                          color: palette.textColor,
+                          fontSize: 18,
                           fontWeight: FontWeight.bold,
-                          fontSize: 12,
                         ),
                       ),
-                    ),
-                  ),
-                ),
-                Expanded(
-                  child: InkWell(
-                    onTap: () => setState(() => _selectedTab = 2),
-                    borderRadius: BorderRadius.circular(10),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(vertical: 8),
-                      decoration: BoxDecoration(
-                        color: _selectedTab == 2
-                            ? palette.primaryAccent
-                            : Colors.transparent,
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      alignment: Alignment.center,
-                      child: Text(
-                        "Importar (.xml / .mid)",
+                      Text(
+                        "Crea o importa melodías y aísla pistas pedagógicas",
                         style: TextStyle(
-                          color: _selectedTab == 2
-                              ? (isDark ? Colors.black : Colors.white)
-                              : palette.textMutedColor,
-                          fontWeight: FontWeight.bold,
+                          color: palette.textMutedColor,
                           fontSize: 11,
                         ),
                       ),
-                    ),
+                    ],
                   ),
                 ),
-                Expanded(
-                  child: InkWell(
-                    key: const Key('minus_one_tab_btn'),
-                    onTap: () => setState(() => _selectedTab = 3),
-                    borderRadius: BorderRadius.circular(10),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(vertical: 8),
-                      decoration: BoxDecoration(
-                        color: _selectedTab == 3
-                            ? palette.primaryAccent
-                            : Colors.transparent,
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      alignment: Alignment.center,
-                      child: Text(
-                        "Minus-One",
-                        style: TextStyle(
-                          color: _selectedTab == 3
-                              ? (isDark ? Colors.black : Colors.white)
-                              : palette.textMutedColor,
-                          fontWeight: FontWeight.bold,
-                          fontSize: 11,
-                        ),
-                      ),
-                    ),
+                IconButton(
+                  icon: StudioIcon(
+                    StudioIconId.uiCloseConfirm,
+                    color: palette.textMutedColor,
+                    tintCustomAsset: true,
                   ),
+                  onPressed: () => Navigator.pop(context),
                 ),
               ],
             ),
-          ),
-          const SizedBox(height: 14),
+            const SizedBox(height: 14),
 
-          // Contenido principal scrolleable
-          Expanded(
-            child: _selectedTab == 2
-                ? ScoreImportTabView(viewModel: widget.viewModel)
-                : _selectedTab == 3
-                ? _buildMinusOneTab(palette, isDark)
-                : SingleChildScrollView(
-                    child: _selectedTab == 0
-                        ? _buildEditorTab(
-                            palette,
-                            isDark,
-                            parsedPreview,
-                            totalNotes,
-                          )
-                        : _buildTemplatesTab(palette, isDark),
+            // Selector de modo / tabs
+            Container(
+              padding: const EdgeInsets.all(3),
+              decoration: BoxDecoration(
+                color: palette.scaffoldBackground,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: palette.surfaceBorderColor),
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: InkWell(
+                      onTap: () => setState(() => _selectedTab = 0),
+                      borderRadius: BorderRadius.circular(10),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(vertical: 8),
+                        decoration: BoxDecoration(
+                          color: _selectedTab == 0
+                              ? palette.primaryAccent
+                              : Colors.transparent,
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        alignment: Alignment.center,
+                        child: Text(
+                          "Editor",
+                          style: TextStyle(
+                            color: _selectedTab == 0
+                                ? (isDark ? Colors.black : Colors.white)
+                                : palette.textMutedColor,
+                            fontWeight: FontWeight.bold,
+                            fontSize: 12,
+                          ),
+                        ),
+                      ),
+                    ),
                   ),
-          ),
-
-          if (_selectedTab == 0 || _selectedTab == 1) ...[
-            const SizedBox(height: 12),
-
-            // Botón de descomposición
-            SizedBox(
-              width: double.infinity,
-              height: 48,
-              child: ElevatedButton.icon(
-                onPressed: _executeDecomposition,
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: palette.primaryAccent,
-                  foregroundColor: isDark ? Colors.black : Colors.white,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
+                  Expanded(
+                    child: InkWell(
+                      onTap: () => setState(() => _selectedTab = 1),
+                      borderRadius: BorderRadius.circular(10),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(vertical: 8),
+                        decoration: BoxDecoration(
+                          color: _selectedTab == 1
+                              ? palette.primaryAccent
+                              : Colors.transparent,
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        alignment: Alignment.center,
+                        child: Text(
+                          "Plantillas",
+                          style: TextStyle(
+                            color: _selectedTab == 1
+                                ? (isDark ? Colors.black : Colors.white)
+                                : palette.textMutedColor,
+                            fontWeight: FontWeight.bold,
+                            fontSize: 12,
+                          ),
+                        ),
+                      ),
+                    ),
                   ),
-                  elevation: 0,
-                ),
-                icon: const StudioIcon(
-                  StudioIconId.uiWorkspaceLayout,
-                  tintCustomAsset: true,
-                ),
-                label: Text(
-                  "Descomponer y Cargar al Estudio (${parsedPreview.length} compases)",
-                  style: const TextStyle(
-                    fontWeight: FontWeight.bold,
-                    fontSize: 13,
+                  Expanded(
+                    child: InkWell(
+                      onTap: () => setState(() => _selectedTab = 2),
+                      borderRadius: BorderRadius.circular(10),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(vertical: 8),
+                        decoration: BoxDecoration(
+                          color: _selectedTab == 2
+                              ? palette.primaryAccent
+                              : Colors.transparent,
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        alignment: Alignment.center,
+                        child: Text(
+                          "Importar (.xml / .mid)",
+                          style: TextStyle(
+                            color: _selectedTab == 2
+                                ? (isDark ? Colors.black : Colors.white)
+                                : palette.textMutedColor,
+                            fontWeight: FontWeight.bold,
+                            fontSize: 11,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                  Expanded(
+                    child: InkWell(
+                      key: const Key('minus_one_tab_btn'),
+                      onTap: () => setState(() => _selectedTab = 3),
+                      borderRadius: BorderRadius.circular(10),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(vertical: 8),
+                        decoration: BoxDecoration(
+                          color: _selectedTab == 3
+                              ? palette.primaryAccent
+                              : Colors.transparent,
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        alignment: Alignment.center,
+                        child: Text(
+                          "Minus-One",
+                          style: TextStyle(
+                            color: _selectedTab == 3
+                                ? (isDark ? Colors.black : Colors.white)
+                                : palette.textMutedColor,
+                            fontWeight: FontWeight.bold,
+                            fontSize: 11,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 14),
+
+            // Contenido principal scrolleable
+            Expanded(
+              child: _selectedTab == 2
+                  ? ScoreImportTabView(
+                      viewModel: widget.viewModel,
+                      enableDropOverlay: false,
+                    )
+                  : _selectedTab == 3
+                  ? _buildMinusOneTab(palette, isDark)
+                  : SingleChildScrollView(
+                      child: _selectedTab == 0
+                          ? _buildEditorTab(
+                              palette,
+                              isDark,
+                              parsedPreview,
+                              totalNotes,
+                            )
+                          : _buildTemplatesTab(palette, isDark),
+                    ),
+            ),
+
+            if (_selectedTab == 0 || _selectedTab == 1) ...[
+              const SizedBox(height: 12),
+
+              // Botón de descomposición
+              SizedBox(
+                width: double.infinity,
+                height: 48,
+                child: ElevatedButton.icon(
+                  onPressed: _executeDecomposition,
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: palette.primaryAccent,
+                    foregroundColor: isDark ? Colors.black : Colors.white,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    elevation: 0,
+                  ),
+                  icon: const StudioIcon(
+                    StudioIconId.uiWorkspaceLayout,
+                    tintCustomAsset: true,
+                  ),
+                  label: Text(
+                    "Descomponer y Cargar al Estudio (${parsedPreview.length} compases)",
+                    style: const TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 13,
+                    ),
                   ),
                 ),
               ),
-            ),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }
@@ -1333,8 +1384,91 @@ class _SongDecomposerModalState extends State<SongDecomposerModal> {
     );
   }
 
+  StudioDragPayload _buildTemplatePayload(SongDecompositionTemplate tpl) {
+    final normalizedId = tpl.title.toLowerCase().replaceAll(
+      RegExp(r'[^a-z0-9]+'),
+      '_',
+    );
+    return StudioDragPayload(
+      id: 'template_$normalizedId',
+      kind: StudioDragPayloadKind.alexandriaSong,
+      title: tpl.title,
+      subtitle:
+          '${tpl.composer} • ${tpl.bpm} BPM • ${tpl.timeSignature.numerator}/${tpl.timeSignature.denominator}',
+      extension: 'tunner.seq',
+      bpm: tpl.bpm > 0 ? tpl.bpm.toDouble() : null,
+      metadata: <String, Object?>{
+        'source': 'song_decomposer_templates',
+        'composer': tpl.composer,
+        'bpm': tpl.bpm,
+      },
+    );
+  }
+
+  StudioDragPayload _resolveTemplateDragPayload(
+    SongDecompositionTemplate tpl,
+    List<SongDecompositionTemplate> templates,
+  ) {
+    if (_selectedTemplateTitles.contains(tpl.title) &&
+        _selectedTemplateTitles.length > 1) {
+      final batchItems = templates
+          .where((item) => _selectedTemplateTitles.contains(item.title))
+          .map(_buildTemplatePayload)
+          .toList(growable: false);
+      if (batchItems.length > 1) {
+        return StudioDragPayload.batch(
+          id: 'song_templates_batch_${batchItems.length}',
+          items: batchItems,
+          title: '${batchItems.length} obras seleccionadas',
+          subtitle: 'Plantillas de Alejandría',
+        );
+      }
+    }
+    return _buildTemplatePayload(tpl);
+  }
+
+  StudioDragPayload _buildPrerecordedPayload(SongPackage pkg) {
+    return StudioDragPayload(
+      id: pkg.id,
+      kind: StudioDragPayloadKind.scoreFile,
+      title: pkg.title,
+      subtitle: '${pkg.defaultBpm} BPM • ${pkg.initialTimeSignature}',
+      filePath: '/library/${pkg.id}.musicxml',
+      extension: 'musicxml',
+      bpm: pkg.defaultBpm > 0 ? pkg.defaultBpm.toDouble() : null,
+      metadata: <String, Object?>{
+        'source': 'prerecorded_rhythm_bass',
+        'packageId': pkg.id,
+        'bpm': pkg.defaultBpm,
+      },
+    );
+  }
+
+  StudioDragPayload _resolvePrerecordedDragPayload(
+    SongPackage pkg,
+    List<SongPackage> packages,
+  ) {
+    if (_selectedPrerecordedIds.contains(pkg.id) &&
+        _selectedPrerecordedIds.length > 1) {
+      final batchItems = packages
+          .where((item) => _selectedPrerecordedIds.contains(item.id))
+          .map(_buildPrerecordedPayload)
+          .toList(growable: false);
+      if (batchItems.length > 1) {
+        return StudioDragPayload.batch(
+          id: 'prerecorded_batch_${batchItems.length}',
+          items: batchItems,
+          title: '${batchItems.length} partituras seleccionadas',
+          subtitle: 'Beats de Bajo y Ritmos',
+        );
+      }
+    }
+    return _buildPrerecordedPayload(pkg);
+  }
+
   Widget _buildTemplatesTab(TunnerThemePalette palette, bool isDark) {
     final templates = SongDecomposerService.getDecompositionTemplates();
+    final prerecorded = SongDecomposerService.getPrerecordedRhythmBassLibrary();
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1345,82 +1479,133 @@ class _SongDecomposerModalState extends State<SongDecomposerModal> {
         ),
         const SizedBox(height: 12),
         ...templates.map((tpl) {
-          return Card(
-            margin: const EdgeInsets.only(bottom: 10),
-            color: palette.scaffoldBackground,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
-              side: BorderSide(color: palette.surfaceBorderColor),
-            ),
-            elevation: 0,
-            child: InkWell(
-              onTap: () => _applyTemplate(tpl),
-              borderRadius: BorderRadius.circular(12),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 12,
+          final isSelected = _selectedTemplateTitles.contains(tpl.title);
+          final dragPayload = _resolveTemplateDragPayload(tpl, templates);
+          return StudioDraggableCard(
+            key: ValueKey<String>('template_draggable_${tpl.title}'),
+            payload: dragPayload,
+            child: Card(
+              margin: const EdgeInsets.only(bottom: 10),
+              color: palette.scaffoldBackground,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+                side: BorderSide(
+                  color: isSelected
+                      ? palette.primaryAccent
+                      : palette.surfaceBorderColor,
+                  width: isSelected ? 1.5 : 1.0,
                 ),
-                child: Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(10),
-                      decoration: BoxDecoration(
-                        color: palette.primaryAccent.withValues(alpha: 0.15),
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: StudioIcon(
-                        StudioIconId.fileMusicXmlMidi,
-                        tintCustomAsset: true,
-                        color: palette.primaryAccent,
-                        size: 20,
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            tpl.title,
-                            style: TextStyle(
-                              color: palette.textColor,
-                              fontSize: 13,
-                              fontWeight: FontWeight.bold,
+              ),
+              elevation: 0,
+              child: InkWell(
+                onTap: () => _applyTemplate(tpl),
+                borderRadius: BorderRadius.circular(12),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 12,
+                  ),
+                  child: Row(
+                    children: [
+                      InkWell(
+                        key: ValueKey<String>(
+                          'template_select_toggle_${tpl.title}',
+                        ),
+                        onTap: () {
+                          setState(() {
+                            if (isSelected) {
+                              _selectedTemplateTitles.remove(tpl.title);
+                            } else {
+                              _selectedTemplateTitles.add(tpl.title);
+                            }
+                          });
+                        },
+                        borderRadius: BorderRadius.circular(6),
+                        child: Container(
+                          width: 20,
+                          height: 20,
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            color: isSelected
+                                ? palette.primaryAccent
+                                : palette.cardBackground,
+                            borderRadius: BorderRadius.circular(6),
+                            border: Border.all(
+                              color: isSelected
+                                  ? palette.primaryAccent
+                                  : palette.surfaceBorderColor,
                             ),
                           ),
-                          Text(
-                            "${tpl.composer} • ${tpl.bpm} BPM • ${tpl.timeSignature.numerator}/${tpl.timeSignature.denominator}",
-                            style: TextStyle(
-                              color: palette.textMutedColor,
-                              fontSize: 11,
+                          child: isSelected
+                              ? StudioIcon(
+                                  StudioIconId.uiCloseConfirm,
+                                  size: 13,
+                                  color: isDark ? Colors.black : Colors.white,
+                                  tintCustomAsset: true,
+                                )
+                              : null,
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Container(
+                        padding: const EdgeInsets.all(10),
+                        decoration: BoxDecoration(
+                          color: palette.primaryAccent.withValues(alpha: 0.15),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: StudioIcon(
+                          StudioIconId.fileMusicXmlMidi,
+                          tintCustomAsset: true,
+                          color: palette.primaryAccent,
+                          size: 20,
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              tpl.title,
+                              style: TextStyle(
+                                color: palette.textColor,
+                                fontSize: 13,
+                                fontWeight: FontWeight.bold,
+                              ),
                             ),
+                            Text(
+                              "${tpl.composer} • ${tpl.bpm} BPM • ${tpl.timeSignature.numerator}/${tpl.timeSignature.denominator}",
+                              style: TextStyle(
+                                color: palette.textMutedColor,
+                                fontSize: 11,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      ElevatedButton(
+                        onPressed: () => _applyTemplate(tpl),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: palette.primaryAccent,
+                          foregroundColor: isDark ? Colors.black : Colors.white,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 6,
                           ),
-                        ],
-                      ),
-                    ),
-                    ElevatedButton(
-                      onPressed: () => _applyTemplate(tpl),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: palette.primaryAccent,
-                        foregroundColor: isDark ? Colors.black : Colors.white,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 6,
+                          minimumSize: Size.zero,
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          elevation: 0,
                         ),
-                        minimumSize: Size.zero,
-                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                        elevation: 0,
-                      ),
-                      child: const Text(
-                        "Cargar",
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.bold,
+                        child: const Text(
+                          "Cargar",
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.bold,
+                          ),
                         ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -1436,88 +1621,161 @@ class _SongDecomposerModalState extends State<SongDecomposerModal> {
           ),
         ),
         const SizedBox(height: 6),
-        ...SongDecomposerService.getPrerecordedRhythmBassLibrary().map((pkg) {
-          return Card(
-            margin: const EdgeInsets.only(bottom: 10),
-            color: palette.scaffoldBackground,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
-              side: BorderSide(
-                color: palette.primaryAccent.withValues(alpha: 0.35),
+        ...prerecorded.map((pkg) {
+          final isSelected = _selectedPrerecordedIds.contains(pkg.id);
+          final dragPayload = _resolvePrerecordedDragPayload(pkg, prerecorded);
+          return StudioDraggableCard(
+            key: ValueKey<String>('prerecorded_draggable_${pkg.id}'),
+            payload: dragPayload,
+            child: Card(
+              margin: const EdgeInsets.only(bottom: 10),
+              color: palette.scaffoldBackground,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+                side: BorderSide(
+                  color: isSelected
+                      ? palette.primaryAccent
+                      : palette.primaryAccent.withValues(alpha: 0.35),
+                  width: isSelected ? 1.5 : 1.0,
+                ),
               ),
-            ),
-            elevation: 0,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-              child: Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(10),
-                    decoration: BoxDecoration(
-                      color: palette.primaryAccent.withValues(alpha: 0.15),
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: StudioIcon(
-                      StudioIconId.moduleSpectrogram,
-                      color: palette.primaryAccent,
-                      size: 20,
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          pkg.title,
-                          style: TextStyle(
-                            color: palette.textColor,
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.bold,
+              elevation: 0,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 10,
+                ),
+                child: Row(
+                  children: [
+                    InkWell(
+                      key: ValueKey<String>(
+                        'prerecorded_select_toggle_${pkg.id}',
+                      ),
+                      onTap: () {
+                        setState(() {
+                          if (isSelected) {
+                            _selectedPrerecordedIds.remove(pkg.id);
+                          } else {
+                            _selectedPrerecordedIds.add(pkg.id);
+                          }
+                        });
+                      },
+                      borderRadius: BorderRadius.circular(6),
+                      child: Container(
+                        width: 20,
+                        height: 20,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: isSelected
+                              ? palette.primaryAccent
+                              : palette.cardBackground,
+                          borderRadius: BorderRadius.circular(6),
+                          border: Border.all(
+                            color: isSelected
+                                ? palette.primaryAccent
+                                : palette.surfaceBorderColor,
                           ),
                         ),
-                        Text(
-                          "${pkg.defaultBpm} BPM • ${pkg.initialTimeSignature} • Bajo en Clave de Fa + Grand Staff",
-                          style: TextStyle(
-                            color: palette.textMutedColor,
-                            fontSize: 10.5,
+                        child: isSelected
+                            ? StudioIcon(
+                                StudioIconId.uiCloseConfirm,
+                                size: 13,
+                                color: isDark ? Colors.black : Colors.white,
+                                tintCustomAsset: true,
+                              )
+                            : null,
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Container(
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: palette.primaryAccent.withValues(alpha: 0.15),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: StudioIcon(
+                        StudioIconId.moduleSpectrogram,
+                        color: palette.primaryAccent,
+                        size: 20,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            pkg.title,
+                            style: TextStyle(
+                              color: palette.textColor,
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.bold,
+                            ),
                           ),
+                          Text(
+                            "${pkg.defaultBpm} BPM • ${pkg.initialTimeSignature} • Bajo en Clave de Fa + Grand Staff",
+                            style: TextStyle(
+                              color: palette.textMutedColor,
+                              fontSize: 10.5,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    ElevatedButton(
+                      key: Key('prerecorded_load_${pkg.id}'),
+                      onPressed: () {
+                        widget.viewModel.addSongPackage(pkg);
+                        widget.viewModel.loadSongPackage(pkg);
+                        Navigator.pop(context);
+                      },
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: palette.primaryAccent,
+                        foregroundColor: isDark ? Colors.black : Colors.white,
+                        elevation: 0,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 8,
                         ),
-                      ],
-                    ),
-                  ),
-                  ElevatedButton(
-                    key: Key('prerecorded_load_${pkg.id}'),
-                    onPressed: () {
-                      widget.viewModel.addSongPackage(pkg);
-                      widget.viewModel.loadSongPackage(pkg);
-                      Navigator.pop(context);
-                    },
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: palette.primaryAccent,
-                      foregroundColor: isDark ? Colors.black : Colors.white,
-                      elevation: 0,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 8,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8),
+                        ),
                       ),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(8),
+                      child: const Text(
+                        "Usar Beat",
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.bold,
+                        ),
                       ),
                     ),
-                    child: const Text(
-                      "Usar Beat",
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           );
         }),
+        const SizedBox(height: 16),
+        Text(
+          "Catálogo Alejandría (Arrastrable y Selección en Lote)",
+          style: TextStyle(
+            color: palette.textColor,
+            fontSize: 13,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+        const SizedBox(height: 8),
+        AlexandriaSongCatalogList(
+          presets: AlexandriaLibraryCatalog.presets,
+          onSelectPreset: (preset) {
+            setState(() {
+              _titleController.text = preset.title;
+              _composerController.text = 'Alejandría • ${preset.genre}';
+              _bpm = preset.bpm.round().clamp(40, 220);
+              _selectedTab = 0;
+            });
+          },
+        ),
       ],
     );
   }

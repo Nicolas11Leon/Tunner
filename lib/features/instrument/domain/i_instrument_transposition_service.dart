@@ -10,7 +10,11 @@ abstract class IInstrumentTranspositionService {
   });
 
   /// Obtiene la frecuencia física teórica exacta (Hz) que debe captar el micrófono.
-  double getSoundingFrequency(String writtenNote, InstrumentProfileEntity instrument, {double a4Ref = 440.0});
+  double getSoundingFrequency(
+    String writtenNote,
+    InstrumentProfileEntity instrument, {
+    double a4Ref = 440.0,
+  });
 
   /// Transpone una nota detectada acústicamente de vuelta a la notación escrita para el instrumento.
   String getWrittenNote(

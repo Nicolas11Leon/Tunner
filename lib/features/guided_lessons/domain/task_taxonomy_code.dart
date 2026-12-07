@@ -1,11 +1,35 @@
 /// Dominios principales de aprendizaje y práctica musical en Tunner.
 enum TaskDomain {
-  ear('EAR', 'Entrenamiento Auditivo', 'Discriminación de intervalos, acordes y tonos'),
-  rhythm('RHY', 'Ritmo & Metrónomo', 'Compases, polirritmias, síncopas y tempo'),
-  pitch('PCH', 'Afinación & Tono', 'Notas largas, estabilidad estroboscópica y cents'),
-  sightReading('SGT', 'Lectura & Partitura', 'Lectura a primera vista en pentagrama SMuFL'),
-  harmony('HRM', 'Armonía & Acordes', 'Voicing, inversiones y progresiones armónicas'),
-  technique('TEC', 'Técnica Instrumental', 'Digitación, arpegios y escalas virtuosas');
+  ear(
+    'EAR',
+    'Entrenamiento Auditivo',
+    'Discriminación de intervalos, acordes y tonos',
+  ),
+  rhythm(
+    'RHY',
+    'Ritmo & Metrónomo',
+    'Compases, polirritmias, síncopas y tempo',
+  ),
+  pitch(
+    'PCH',
+    'Afinación & Tono',
+    'Notas largas, estabilidad estroboscópica y cents',
+  ),
+  sightReading(
+    'SGT',
+    'Lectura & Partitura',
+    'Lectura a primera vista en pentagrama SMuFL',
+  ),
+  harmony(
+    'HRM',
+    'Armonía & Acordes',
+    'Voicing, inversiones y progresiones armónicas',
+  ),
+  technique(
+    'TEC',
+    'Técnica Instrumental',
+    'Digitación, arpegios y escalas virtuosas',
+  );
 
   final String code;
   final String displayName;
@@ -35,7 +59,12 @@ enum TaskLevel {
   final String displayName;
   final String description;
 
-  const TaskLevel(this.numericValue, this.code, this.displayName, this.description);
+  const TaskLevel(
+    this.numericValue,
+    this.code,
+    this.displayName,
+    this.description,
+  );
 
   static TaskLevel? fromNumeric(int value) {
     for (final l in TaskLevel.values) {
@@ -86,7 +115,9 @@ enum TaskSubtype {
 /// Estructura formal: `[DOMINIO].[NIVEL].[SUBTIPO].[SECUENCIAL]` (ej: `EAR.01.INTV.001`).
 /// Implementa [Comparable] para permitir ordenamiento natural determinista en tiempo logarítmico.
 class TaskTaxonomyCode implements Comparable<TaskTaxonomyCode> {
-  static final RegExp _codeRegex = RegExp(r'^([A-Z]{3})\.([0-9]{2})\.([A-Z]{4})\.([0-9]{3})$');
+  static final RegExp _codeRegex = RegExp(
+    r'^([A-Z]{3})\.([0-9]{2})\.([A-Z]{4})\.([0-9]{3})$',
+  );
 
   final TaskDomain domain;
   final TaskLevel level;
@@ -98,7 +129,10 @@ class TaskTaxonomyCode implements Comparable<TaskTaxonomyCode> {
     required this.level,
     required this.subtype,
     required this.sequence,
-  }) : assert(sequence >= 1 && sequence <= 999, 'La secuencia debe estar comprendida entre 1 y 999');
+  }) : assert(
+         sequence >= 1 && sequence <= 999,
+         'La secuencia debe estar comprendida entre 1 y 999',
+       );
 
   /// Representación canónica en cadena (ej: 'EAR.01.INTV.001').
   String get formatted =>
@@ -127,17 +161,23 @@ class TaskTaxonomyCode implements Comparable<TaskTaxonomyCode> {
 
     final domain = TaskDomain.fromCode(domainStr);
     if (domain == null) {
-      throw FormatException('Dominio desconocido: "$domainStr" en código "$input"');
+      throw FormatException(
+        'Dominio desconocido: "$domainStr" en código "$input"',
+      );
     }
 
     final level = TaskLevel.fromCode(levelStr);
     if (level == null) {
-      throw FormatException('Nivel desconocido: "$levelStr" en código "$input"');
+      throw FormatException(
+        'Nivel desconocido: "$levelStr" en código "$input"',
+      );
     }
 
     final subtype = TaskSubtype.fromCode(subtypeStr);
     if (subtype == null) {
-      throw FormatException('Subtipo desconocido: "$subtypeStr" en código "$input"');
+      throw FormatException(
+        'Subtipo desconocido: "$subtypeStr" en código "$input"',
+      );
     }
 
     final sequence = int.parse(seqStr);

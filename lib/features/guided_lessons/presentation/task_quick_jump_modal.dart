@@ -92,12 +92,16 @@ class _TaskQuickJumpModalState extends State<TaskQuickJumpModal> {
     } else if (key == LogicalKeyboardKey.arrowUp) {
       if (_results.isNotEmpty) {
         setState(() {
-          _selectedIndex = (_selectedIndex - 1 + _results.length) % _results.length;
+          _selectedIndex =
+              (_selectedIndex - 1 + _results.length) % _results.length;
         });
         return KeyEventResult.handled;
       }
-    } else if (key == LogicalKeyboardKey.enter || key == LogicalKeyboardKey.numpadEnter) {
-      if (_results.isNotEmpty && _selectedIndex >= 0 && _selectedIndex < _results.length) {
+    } else if (key == LogicalKeyboardKey.enter ||
+        key == LogicalKeyboardKey.numpadEnter) {
+      if (_results.isNotEmpty &&
+          _selectedIndex >= 0 &&
+          _selectedIndex < _results.length) {
         _confirmSelection(_results[_selectedIndex]);
         return KeyEventResult.handled;
       }
@@ -151,10 +155,16 @@ class _TaskQuickJumpModalState extends State<TaskQuickJumpModal> {
                         Container(
                           padding: const EdgeInsets.all(8),
                           decoration: BoxDecoration(
-                            color: palette.primaryAccent.withValues(alpha: 0.15),
+                            color: palette.primaryAccent.withValues(
+                              alpha: 0.15,
+                            ),
                             borderRadius: BorderRadius.circular(10),
                           ),
-                          child: Icon(Icons.flash_on, color: palette.primaryAccent, size: 20),
+                          child: Icon(
+                            Icons.flash_on,
+                            color: palette.primaryAccent,
+                            size: 20,
+                          ),
                         ),
                         const SizedBox(width: 12),
                         Expanded(
@@ -168,7 +178,8 @@ class _TaskQuickJumpModalState extends State<TaskQuickJumpModal> {
                               fontWeight: FontWeight.w600,
                             ),
                             decoration: InputDecoration(
-                              hintText: 'Saltar a tarea (ej: EAR.01, 001, síncopa)...',
+                              hintText:
+                                  'Saltar a tarea (ej: EAR.01, 001, síncopa)...',
                               hintStyle: TextStyle(
                                 color: palette.textColor.withValues(alpha: 0.4),
                                 fontSize: 13,
@@ -180,11 +191,20 @@ class _TaskQuickJumpModalState extends State<TaskQuickJumpModal> {
                           ),
                         ),
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 4,
+                          ),
                           decoration: BoxDecoration(
-                            color: palette.staffLinesColor.withValues(alpha: 0.2),
+                            color: palette.staffLinesColor.withValues(
+                              alpha: 0.2,
+                            ),
                             borderRadius: BorderRadius.circular(6),
-                            border: Border.all(color: palette.staffLinesColor.withValues(alpha: 0.3)),
+                            border: Border.all(
+                              color: palette.staffLinesColor.withValues(
+                                alpha: 0.3,
+                              ),
+                            ),
                           ),
                           child: const Text(
                             'JUMP [J]',
@@ -200,11 +220,17 @@ class _TaskQuickJumpModalState extends State<TaskQuickJumpModal> {
                     ),
                   ),
 
-                  Divider(height: 1, color: palette.staffLinesColor.withValues(alpha: 0.2)),
+                  Divider(
+                    height: 1,
+                    color: palette.staffLinesColor.withValues(alpha: 0.2),
+                  ),
 
                   // Contador de resultados en tiempo real
                   Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 8,
+                    ),
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
@@ -238,20 +264,35 @@ class _TaskQuickJumpModalState extends State<TaskQuickJumpModal> {
                             child: Column(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                Icon(Icons.search_off, size: 36, color: palette.textColor.withValues(alpha: 0.3)),
+                                Icon(
+                                  Icons.search_off,
+                                  size: 36,
+                                  color: palette.textColor.withValues(
+                                    alpha: 0.3,
+                                  ),
+                                ),
                                 const SizedBox(height: 10),
                                 Text(
                                   'No se encontraron tareas con "${_searchCtrl.text}"',
-                                  style: TextStyle(color: palette.textColor.withValues(alpha: 0.6), fontSize: 13),
+                                  style: TextStyle(
+                                    color: palette.textColor.withValues(
+                                      alpha: 0.6,
+                                    ),
+                                    fontSize: 13,
+                                  ),
                                 ),
                               ],
                             ),
                           )
                         : ListView.separated(
                             shrinkWrap: true,
-                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 4,
+                            ),
                             itemCount: _results.length,
-                            separatorBuilder: (ctx, _) => const SizedBox(height: 4),
+                            separatorBuilder: (ctx, _) =>
+                                const SizedBox(height: 4),
                             itemBuilder: (ctx, index) {
                               final task = _results[index];
                               final isSelected = index == _selectedIndex;
@@ -261,15 +302,22 @@ class _TaskQuickJumpModalState extends State<TaskQuickJumpModal> {
                                 onTap: () => _confirmSelection(task),
                                 borderRadius: BorderRadius.circular(10),
                                 child: Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 12,
+                                    vertical: 10,
+                                  ),
                                   decoration: BoxDecoration(
                                     color: isSelected
-                                        ? palette.primaryAccent.withValues(alpha: 0.15)
+                                        ? palette.primaryAccent.withValues(
+                                            alpha: 0.15,
+                                          )
                                         : Colors.transparent,
                                     borderRadius: BorderRadius.circular(10),
                                     border: Border.all(
                                       color: isSelected
-                                          ? palette.primaryAccent.withValues(alpha: 0.6)
+                                          ? palette.primaryAccent.withValues(
+                                              alpha: 0.6,
+                                            )
                                           : Colors.transparent,
                                     ),
                                   ),
@@ -283,14 +331,17 @@ class _TaskQuickJumpModalState extends State<TaskQuickJumpModal> {
                                       const SizedBox(width: 10),
                                       Expanded(
                                         child: Column(
-                                          crossAxisAlignment: CrossAxisAlignment.start,
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
                                           children: [
                                             Text(
                                               task.title,
                                               style: TextStyle(
                                                 color: palette.textColor,
                                                 fontSize: 13,
-                                                fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
+                                                fontWeight: isSelected
+                                                    ? FontWeight.w800
+                                                    : FontWeight.w600,
                                               ),
                                               maxLines: 1,
                                               overflow: TextOverflow.ellipsis,
@@ -298,7 +349,8 @@ class _TaskQuickJumpModalState extends State<TaskQuickJumpModal> {
                                             Text(
                                               task.description,
                                               style: TextStyle(
-                                                color: palette.textColor.withValues(alpha: 0.55),
+                                                color: palette.textColor
+                                                    .withValues(alpha: 0.55),
                                                 fontSize: 10,
                                               ),
                                               maxLines: 1,
@@ -316,7 +368,10 @@ class _TaskQuickJumpModalState extends State<TaskQuickJumpModal> {
                                         ),
                                       ],
                                       const SizedBox(width: 8),
-                                      TaskLevelPill(level: task.code.level, palette: palette),
+                                      TaskLevelPill(
+                                        level: task.code.level,
+                                        palette: palette,
+                                      ),
                                       const SizedBox(width: 6),
                                       TaskGradeStamp(
                                         grade: task.bestGrade,

@@ -90,7 +90,8 @@ class AutoTuneConfigEntity {
   final double correctionAmount; // 0.0 (bypass) a 1.0 (100% afinado)
   final bool formantPreservation; // Preservación espectral del tracto vocal
   final double leadVocalMix; // 0.0 (seco/dry) a 1.0 (procesado/wet)
-  final double a4Reference; // Frecuencia de concierto A4 calibrada (default 440.0 Hz)
+  final double
+  a4Reference; // Frecuencia de concierto A4 calibrada (default 440.0 Hz)
 
   const AutoTuneConfigEntity({
     this.isEnabled = false,
@@ -125,7 +126,10 @@ class AutoTuneConfigEntity {
   }
 
   /// Preset: Afinación Transparente de Estudio (Natural).
-  factory AutoTuneConfigEntity.naturalStudio({int scaleRoot = 0, VocalScaleType scaleType = VocalScaleType.major}) {
+  factory AutoTuneConfigEntity.naturalStudio({
+    int scaleRoot = 0,
+    VocalScaleType scaleType = VocalScaleType.major,
+  }) {
     return AutoTuneConfigEntity(
       isEnabled: true,
       scaleRoot: scaleRoot,
@@ -138,7 +142,10 @@ class AutoTuneConfigEntity {
   }
 
   /// Preset: Pop Suave y Pulido (Transición rápida con formantes naturales).
-  factory AutoTuneConfigEntity.smoothPop({int scaleRoot = 0, VocalScaleType scaleType = VocalScaleType.major}) {
+  factory AutoTuneConfigEntity.smoothPop({
+    int scaleRoot = 0,
+    VocalScaleType scaleType = VocalScaleType.major,
+  }) {
     return AutoTuneConfigEntity(
       isEnabled: true,
       scaleRoot: scaleRoot,
@@ -151,7 +158,10 @@ class AutoTuneConfigEntity {
   }
 
   /// Preset: Hard Tune Urbano (Salto instantáneo sin inercia estilo música urbana).
-  factory AutoTuneConfigEntity.hardTuneUrban({int scaleRoot = 0, VocalScaleType scaleType = VocalScaleType.naturalMinor}) {
+  factory AutoTuneConfigEntity.hardTuneUrban({
+    int scaleRoot = 0,
+    VocalScaleType scaleType = VocalScaleType.naturalMinor,
+  }) {
     return AutoTuneConfigEntity(
       isEnabled: true,
       scaleRoot: scaleRoot,
@@ -164,7 +174,10 @@ class AutoTuneConfigEntity {
   }
 
   /// Preset: Armonizador / Vocal Doubler (Mezcla 50/50 seco y afinado).
-  factory AutoTuneConfigEntity.vocalDoubler({int scaleRoot = 0, VocalScaleType scaleType = VocalScaleType.chromatic}) {
+  factory AutoTuneConfigEntity.vocalDoubler({
+    int scaleRoot = 0,
+    VocalScaleType scaleType = VocalScaleType.chromatic,
+  }) {
     return AutoTuneConfigEntity(
       isEnabled: true,
       scaleRoot: scaleRoot,

@@ -4,8 +4,8 @@ import 'dj_sampler_bank_entity.dart';
 
 /// Represents 3-band spectral energy (Low=Red, Mid=Green, High=Blue) for a waveform slice.
 class SpectralWaveformBucket {
-  final double lowEnergy;  // [0.0, 1.0] -> Red channel
-  final double midEnergy;  // [0.0, 1.0] -> Green channel
+  final double lowEnergy; // [0.0, 1.0] -> Red channel
+  final double midEnergy; // [0.0, 1.0] -> Green channel
   final double highEnergy; // [0.0, 1.0] -> Blue/Cyan channel
 
   const SpectralWaveformBucket({
@@ -14,7 +14,8 @@ class SpectralWaveformBucket {
     required this.highEnergy,
   });
 
-  double get peakAmplitude => math.max(lowEnergy, math.max(midEnergy, highEnergy));
+  double get peakAmplitude =>
+      math.max(lowEnergy, math.max(midEnergy, highEnergy));
 }
 
 /// Procedural 100% offline synthesizer for the 8-Pad Club Sampler and
@@ -37,11 +38,26 @@ class DjTransitionSfxSynthesizer {
       case DjSamplerPadType.laserDubSiren:
         return _synthesizeLaserSiren(sampleRate);
       case DjSamplerPadType.vinylBrake:
-        return _synthesizePitchDropSweep(sampleRate, startHz: 440.0, endHz: 35.0, durationMs: 650);
+        return _synthesizePitchDropSweep(
+          sampleRate,
+          startHz: 440.0,
+          endHz: 35.0,
+          durationMs: 650,
+        );
       case DjSamplerPadType.backspin:
-        return _synthesizePitchDropSweep(sampleRate, startHz: 180.0, endHz: 1200.0, durationMs: 450);
+        return _synthesizePitchDropSweep(
+          sampleRate,
+          startHz: 180.0,
+          endHz: 1200.0,
+          durationMs: 450,
+        );
       case DjSamplerPadType.stadiumImpact:
-        return _synthesizeSubBassDrop(sampleRate, startHz: 140.0, endHz: 32.0, durationMs: 900);
+        return _synthesizeSubBassDrop(
+          sampleRate,
+          startHz: 140.0,
+          endHz: 32.0,
+          durationMs: 900,
+        );
       case DjSamplerPadType.vocalStutter:
         return _synthesizeVocalStutter(sampleRate);
     }
@@ -57,7 +73,11 @@ class DjTransitionSfxSynthesizer {
     if (samples.isEmpty || buckets <= 0) {
       return List<SpectralWaveformBucket>.generate(
         math.max(1, buckets),
-        (_) => const SpectralWaveformBucket(lowEnergy: 0.1, midEnergy: 0.1, highEnergy: 0.1),
+        (_) => const SpectralWaveformBucket(
+          lowEnergy: 0.1,
+          midEnergy: 0.1,
+          highEnergy: 0.1,
+        ),
       );
     }
 
@@ -65,8 +85,14 @@ class DjTransitionSfxSynthesizer {
     final step = math.max(1, samples.length ~/ buckets);
 
     final dt = 1.0 / sampleRate;
-    final alphaLow = (dt / ((1.0 / (2.0 * math.pi * 220.0)) + dt)).clamp(0.001, 1.0);
-    final alphaHigh = (dt / ((1.0 / (2.0 * math.pi * 3800.0)) + dt)).clamp(0.001, 1.0);
+    final alphaLow = (dt / ((1.0 / (2.0 * math.pi * 220.0)) + dt)).clamp(
+      0.001,
+      1.0,
+    );
+    final alphaHigh = (dt / ((1.0 / (2.0 * math.pi * 3800.0)) + dt)).clamp(
+      0.001,
+      1.0,
+    );
 
     double lpLow = 0.0;
     double lpHigh = 0.0;
@@ -75,7 +101,13 @@ class DjTransitionSfxSynthesizer {
       final start = b * step;
       final end = math.min(samples.length, start + step);
       if (start >= samples.length) {
-        result.add(const SpectralWaveformBucket(lowEnergy: 0.0, midEnergy: 0.0, highEnergy: 0.0));
+        result.add(
+          const SpectralWaveformBucket(
+            lowEnergy: 0.0,
+            midEnergy: 0.0,
+            highEnergy: 0.0,
+          ),
+        );
         continue;
       }
 
@@ -117,7 +149,9 @@ class DjTransitionSfxSynthesizer {
     return List<SpectralWaveformBucket>.generate(buckets, (i) {
       final phase = (i / buckets) * 16.0; // 4 bars
       final isDownbeat = (i % 6 == 0);
-      final low = isDownbeat ? 0.92 : (0.30 + 0.25 * math.sin(phase * math.pi).abs());
+      final low = isDownbeat
+          ? 0.92
+          : (0.30 + 0.25 * math.sin(phase * math.pi).abs());
       final mid = 0.35 + 0.45 * math.cos(phase * 0.75 * math.pi).abs();
       final high = (i % 3 == 0) ? 0.78 : 0.22;
       return SpectralWaveformBucket(
@@ -174,7 +208,9 @@ class DjTransitionSfxSynthesizer {
       final s1 = math.sin(2.0 * math.pi * f1 * t);
       final s2 = math.sin(2.0 * math.pi * f2 * t);
       final s3 = math.sin(2.0 * math.pi * f3 * t);
-      final env = i > len * 0.85 ? (1.0 - ((i - len * 0.85) / (len * 0.15))) : 1.0;
+      final env = i > len * 0.85
+          ? (1.0 - ((i - len * 0.85) / (len * 0.15)))
+          : 1.0;
       out[i] = (((s1 + s2 + s3) / 3.0) * env * 0.85).clamp(-1.0, 1.0);
     }
     return out;
@@ -221,7 +257,8 @@ class DjTransitionSfxSynthesizer {
     for (int i = 0; i < len; i++) {
       final t = i / sampleRate;
       final gate = (i % gatePeriod) < (gatePeriod * 0.55) ? 1.0 : 0.05;
-      final osc = math.sin(2.0 * math.pi * 523.25 * t) * 0.6 +
+      final osc =
+          math.sin(2.0 * math.pi * 523.25 * t) * 0.6 +
           math.sin(2.0 * math.pi * 1046.5 * t) * 0.4;
       out[i] = (osc * gate * 0.8).clamp(-1.0, 1.0);
     }

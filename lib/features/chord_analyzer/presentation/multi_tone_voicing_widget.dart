@@ -39,7 +39,11 @@ class MultiToneVoicingWidget extends StatelessWidget {
               Expanded(
                 child: Row(
                   children: [
-                    Icon(Icons.graphic_eq, color: palette.primaryAccent, size: 20),
+                    Icon(
+                      Icons.graphic_eq,
+                      color: palette.primaryAccent,
+                      size: 20,
+                    ),
                     const SizedBox(width: 8),
                     Flexible(
                       child: Text(
@@ -58,7 +62,10 @@ class MultiToneVoicingWidget extends StatelessWidget {
               const SizedBox(width: 8),
               Container(
                 key: const Key('multitone_voicing_badge'),
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 3,
+                ),
                 decoration: BoxDecoration(
                   color: hasVoices
                       ? palette.primaryAccent.withValues(alpha: 0.18)
@@ -73,7 +80,9 @@ class MultiToneVoicingWidget extends StatelessWidget {
                 child: Text(
                   analysisResult.voicingName,
                   style: TextStyle(
-                    color: hasVoices ? palette.primaryAccent : palette.textMutedColor,
+                    color: hasVoices
+                        ? palette.primaryAccent
+                        : palette.textMutedColor,
                     fontSize: 11,
                     fontWeight: FontWeight.w700,
                   ),
@@ -128,7 +137,11 @@ class MultiToneVoicingWidget extends StatelessWidget {
     );
   }
 
-  Widget _buildVoiceCard(BuildContext context, DetectedPolyphonicVoice voice, int index) {
+  Widget _buildVoiceCard(
+    BuildContext context,
+    DetectedPolyphonicVoice voice,
+    int index,
+  ) {
     Color centsColor = palette.secondaryAccent;
     final absCents = voice.centsDeviation.abs();
     if (absCents <= 5.0) {
@@ -146,9 +159,7 @@ class MultiToneVoicingWidget extends StatelessWidget {
       decoration: BoxDecoration(
         color: palette.staffBackground,
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(
-          color: palette.primaryAccent.withValues(alpha: 0.3),
-        ),
+        border: Border.all(color: palette.primaryAccent.withValues(alpha: 0.3)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -168,10 +179,7 @@ class MultiToneVoicingWidget extends StatelessWidget {
               const SizedBox(width: 4),
               Text(
                 '(${voice.fullNoteName})',
-                style: TextStyle(
-                  color: palette.textMutedColor,
-                  fontSize: 10,
-                ),
+                style: TextStyle(color: palette.textMutedColor, fontSize: 10),
               ),
             ],
           ),
@@ -190,10 +198,7 @@ class MultiToneVoicingWidget extends StatelessWidget {
             children: [
               Text(
                 voice.formattedFrequency,
-                style: TextStyle(
-                  color: palette.textMutedColor,
-                  fontSize: 10,
-                ),
+                style: TextStyle(color: palette.textMutedColor, fontSize: 10),
               ),
               const SizedBox(width: 6),
               Container(
@@ -218,8 +223,24 @@ class MultiToneVoicingWidget extends StatelessWidget {
     );
   }
 
-  Widget _buildChromaticPitchStrip(BuildContext context, List<DetectedPolyphonicVoice> voices) {
-    const noteLabels = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+  Widget _buildChromaticPitchStrip(
+    BuildContext context,
+    List<DetectedPolyphonicVoice> voices,
+  ) {
+    const noteLabels = [
+      'C',
+      'C#',
+      'D',
+      'D#',
+      'E',
+      'F',
+      'F#',
+      'G',
+      'G#',
+      'A',
+      'A#',
+      'B',
+    ];
     final activeClasses = voices.map((v) => v.pitchClassIndex).toSet();
 
     return Container(
@@ -227,7 +248,9 @@ class MultiToneVoicingWidget extends StatelessWidget {
       decoration: BoxDecoration(
         color: palette.staffBackground,
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: palette.staffLinesColor.withValues(alpha: 0.2)),
+        border: Border.all(
+          color: palette.staffLinesColor.withValues(alpha: 0.2),
+        ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -242,32 +265,35 @@ class MultiToneVoicingWidget extends StatelessWidget {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceEvenly,
               children: List.generate(12, (i) {
-              final isActive = activeClasses.contains(i);
-              return Container(
-                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
-                decoration: BoxDecoration(
-                  color: isActive
-                      ? palette.primaryAccent
-                      : palette.cardBackground.withValues(alpha: 0.5),
-                  borderRadius: BorderRadius.circular(4),
-                  border: Border.all(
+                final isActive = activeClasses.contains(i);
+                return Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 4,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
                     color: isActive
                         ? palette.primaryAccent
-                        : palette.staffLinesColor.withValues(alpha: 0.3),
+                        : palette.cardBackground.withValues(alpha: 0.5),
+                    borderRadius: BorderRadius.circular(4),
+                    border: Border.all(
+                      color: isActive
+                          ? palette.primaryAccent
+                          : palette.staffLinesColor.withValues(alpha: 0.3),
+                    ),
                   ),
-                ),
-                child: Text(
-                  noteLabels[i],
-                  style: TextStyle(
-                    color: isActive ? Colors.black : palette.textMutedColor,
-                    fontSize: 9.5,
-                    fontWeight: isActive ? FontWeight.w900 : FontWeight.w500,
+                  child: Text(
+                    noteLabels[i],
+                    style: TextStyle(
+                      color: isActive ? Colors.black : palette.textMutedColor,
+                      fontSize: 9.5,
+                      fontWeight: isActive ? FontWeight.w900 : FontWeight.w500,
+                    ),
                   ),
-                ),
-              );
-            }),
+                );
+              }),
+            ),
           ),
-        ),
         ],
       ),
     );

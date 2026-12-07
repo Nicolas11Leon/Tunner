@@ -9,6 +9,8 @@ import '../../../modular_rack/presentation/modular_studio_rack_view.dart';
 import '../../../workspaces/presentation/composition_notation_workspace_view.dart';
 import '../quick_action_dock_widget.dart';
 import '../../../../core/design_system/studio_design_system.dart';
+import '../../../../core/drag_drop/application/studio_drag_session_controller.dart';
+import '../../../../core/drag_drop/presentation/spring_loaded_tab_target.dart';
 import '../../../acoustic_lab/presentation/harmonic_spectrogram_modal.dart';
 import '../../../song_library/presentation/studio_assets_modals.dart';
 import '../../../dj_console/presentation/dj_studio_workstation_view.dart';
@@ -34,8 +36,20 @@ class MainShellBody {
 
   const MainShellBody(this.ctx, this.fileActions, this.inspector, this.navTree);
 
+  StudioDragSessionController? _tryReadDragSessionController(
+    BuildContext context,
+  ) {
+    try {
+      return context.read<StudioDragSessionController>();
+    } on ProviderNotFoundException {
+      return null;
+    }
+  }
+
   Widget buildShellBody(BuildContext context) {
     final TunerViewModel viewModel = context.read<TunerViewModel>();
+    final StudioDragSessionController? dragSessionController =
+        _tryReadDragSessionController(context);
     final TunnerThemePalette palette = context
         .select<TunerViewModel, TunnerThemePalette>(
           (TunerViewModel vm) => vm.currentPalette,
@@ -291,6 +305,18 @@ class MainShellBody {
                       onMenuToggleRack: () => fileActions.navigateToTab(3),
                       onNavigateToTabIndex: (idx) =>
                           fileActions.navigateToTab(idx),
+                      workspaceTabWrapper: (tab, child) =>
+                          SpringLoadedTabTarget(
+                            key: Key(
+                              'spring_loaded_workspace_tab_${tab.index}',
+                            ),
+                            tabIndex: tab.index,
+                            isActive: tab.index == ctx.currentIndex,
+                            sessionController: dragSessionController,
+                            onActivateTab: () =>
+                                fileActions.navigateToTab(tab.index),
+                            child: child,
+                          ),
                       onOpenSpectrogram: () =>
                           HarmonicSpectrogramModal.show(context),
                       promptSuggestions: fileActions.buildPromptSuggestions(
@@ -423,6 +449,8 @@ class MainShellBody {
                       customSidebarExplorer: StudioVsCodeExplorerWidget(
                         service: ctx.fileSystemService,
                         fileGateway: ctx.platformFileGateway,
+                        fileTileWrapper: navTree.wrapExplorerFileTile,
+                        folderTileWrapper: navTree.wrapExplorerFolderTile,
                       ),
                     ),
                     if (ctx.isTerminalOpen)
@@ -488,11 +516,18 @@ class MainShellBody {
                             .map(
                               (spec) => NavigationDestination(
                                 key: Key(spec.navKey),
-                                icon: StudioIcon(
-                                  spec.iconId,
-                                  size: 20,
-                                  color: tokens.textMuted,
-                                  tintCustomAsset: true,
+                                icon: SpringLoadedTabTarget(
+                                  tabIndex: spec.index,
+                                  isActive: spec.index == ctx.currentIndex,
+                                  sessionController: dragSessionController,
+                                  onActivateTab: () =>
+                                      fileActions.navigateToTab(spec.index),
+                                  child: StudioIcon(
+                                    spec.iconId,
+                                    size: 20,
+                                    color: tokens.textMuted,
+                                    tintCustomAsset: true,
+                                  ),
                                 ),
                                 selectedIcon: StudioIcon(
                                   spec.iconId,

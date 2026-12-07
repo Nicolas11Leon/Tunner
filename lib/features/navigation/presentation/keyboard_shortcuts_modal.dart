@@ -5,10 +5,7 @@ import '../../../core/theme/tunner_theme.dart';
 class KeyboardShortcutsCheatSheetModal extends StatelessWidget {
   final TunnerThemePalette palette;
 
-  const KeyboardShortcutsCheatSheetModal({
-    super.key,
-    required this.palette,
-  });
+  const KeyboardShortcutsCheatSheetModal({super.key, required this.palette});
 
   static Future<void> show({
     required BuildContext context,
@@ -56,7 +53,11 @@ class KeyboardShortcutsCheatSheetModal extends StatelessWidget {
                   children: [
                     Row(
                       children: [
-                        Icon(Icons.keyboard, color: palette.primaryAccent, size: 24),
+                        Icon(
+                          Icons.keyboard,
+                          color: palette.primaryAccent,
+                          size: 24,
+                        ),
                         const SizedBox(width: 10),
                         Text(
                           'Matriz de Atajos de Grado Profesional',
@@ -83,59 +84,164 @@ class KeyboardShortcutsCheatSheetModal extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 16),
-                Divider(height: 1, color: palette.staffLinesColor.withValues(alpha: 0.2)),
+                Divider(
+                  height: 1,
+                  color: palette.staffLinesColor.withValues(alpha: 0.2),
+                ),
                 const SizedBox(height: 16),
 
                 // Lista de Atajos por Categorías
                 Expanded(
                   child: ListView(
                     children: [
-                      _buildSection('Transporte y Navegación de Línea de Tiempo (DAW)', [
-                        _buildRow('Espacio (Space)', 'Play / Stop universal de transporte'),
-                        _buildRow('Enter / Return', 'Rebobinar al inicio (Compás 1) - Estándar Pro Tools/Logic'),
-                        _buildRow('C', 'Alternar modo Bucle / Ciclo continuo - Estándar Logic/Ableton'),
-                        _buildRow(', (Coma) / . (Punto)', 'Nudge de Compás: Retroceder / Avanzar 1 compás'),
-                        _buildRow('R', 'Grabar Toma de Práctica / Detener Grabación'),
-                        _buildRow('B / T', 'Tap Tempo interactivo con el pulso musical'),
-                        _buildRow('] / [', 'Incrementar / Disminuir tempo en ±1 BPM'),
-                        _buildRow('Shift + ] / [', 'Aumentar / Reducir tempo en ±5 BPM'),
-                      ]),
+                      _buildSection(
+                        'Transporte y Navegación de Línea de Tiempo (DAW)',
+                        [
+                          _buildRow(
+                            'Espacio (Space)',
+                            'Play / Stop universal de transporte',
+                          ),
+                          _buildRow(
+                            'Enter / Return',
+                            'Rebobinar al inicio (Compás 1) - Estándar Pro Tools/Logic',
+                          ),
+                          _buildRow(
+                            'C',
+                            'Alternar modo Bucle / Ciclo continuo - Estándar Logic/Ableton',
+                          ),
+                          _buildRow(
+                            ', (Coma) / . (Punto)',
+                            'Nudge de Compás: Retroceder / Avanzar 1 compás',
+                          ),
+                          _buildRow(
+                            'R',
+                            'Grabar Toma de Práctica / Detener Grabación',
+                          ),
+                          _buildRow(
+                            'B / T',
+                            'Tap Tempo interactivo con el pulso musical',
+                          ),
+                          _buildRow(
+                            '] / [',
+                            'Incrementar / Disminuir tempo en ±1 BPM',
+                          ),
+                          _buildRow(
+                            'Shift + ] / [',
+                            'Aumentar / Reducir tempo en ±5 BPM',
+                          ),
+                        ],
+                      ),
                       const SizedBox(height: 16),
                       _buildSection('Herramientas Primarias (Single-Key Tool Focus)', [
-                        _buildRow('A / T', 'Afinador Estroboscópico de Ultra Precisión (±0.1 cents)'),
-                        _buildRow('M', 'Alternar Metrónomo Determinista en Isolate'),
-                        _buildRow('S', 'Pentagrama Interactivo SMuFL & Transcripción en Vivo'),
+                        _buildRow(
+                          'A / T',
+                          'Afinador Estroboscópico de Ultra Precisión (±0.1 cents)',
+                        ),
+                        _buildRow(
+                          'M',
+                          'Alternar Metrónomo Determinista en Isolate',
+                        ),
+                        _buildRow(
+                          'S',
+                          'Pentagrama Interactivo SMuFL & Transcripción en Vivo',
+                        ),
                         _buildRow('L', 'Tutor de Lecciones & Rushing/Dragging'),
-                        _buildRow('Shift + E', 'Entrenador Auditivo a Ciegas (Intervalos de Oído)'),
-                        _buildRow('Shift + C', 'Visualizador Polifónico de Acordes & Armónicos H1-H8'),
-                        _buildRow('0', 'Silencio Total / Panic Mute (detener todo el sonido)'),
+                        _buildRow(
+                          'Shift + E',
+                          'Entrenador Auditivo a Ciegas (Intervalos de Oído)',
+                        ),
+                        _buildRow(
+                          'Shift + C',
+                          'Visualizador Polifónico de Acordes & Armónicos H1-H8',
+                        ),
+                        _buildRow(
+                          '0',
+                          'Silencio Total / Panic Mute (detener todo el sonido)',
+                        ),
                       ]),
                       const SizedBox(height: 16),
                       _buildSection('Afinación, Tono y Búsqueda Global', [
-                        _buildRow('Alt + ↑ / ↓', 'Calibrar tono de concierto A4 (±1 Hz)'),
-                        _buildRow('Cmd / Ctrl + I', 'Abrir Selector Universal de Instrumentos (60+)'),
-                        _buildRow('Cmd / Ctrl + K (o F)', 'Command Palette Spotlight (Buscador Global)'),
-                        _buildRow('J (o Cmd / Ctrl + J)', 'Salto Rápido a Tareas Pedagógicas (TTC)'),
-                        _buildRow('F12 / Ctrl + ~', 'Alternar Terminal de Comandos del Sistema'),
-                        _buildRow('? (o F1)', 'Abrir este mapa completo de atajos'),
+                        _buildRow(
+                          'Alt + ↑ / ↓',
+                          'Calibrar tono de concierto A4 (±1 Hz)',
+                        ),
+                        _buildRow(
+                          'Cmd / Ctrl + I',
+                          'Abrir Selector Universal de Instrumentos (60+)',
+                        ),
+                        _buildRow(
+                          'Cmd / Ctrl + K (o F)',
+                          'Command Palette Spotlight (Buscador Global)',
+                        ),
+                        _buildRow(
+                          'J (o Cmd / Ctrl + J)',
+                          'Salto Rápido a Tareas Pedagógicas (TTC)',
+                        ),
+                        _buildRow(
+                          'F12 / Ctrl + ~',
+                          'Alternar Terminal de Comandos del Sistema',
+                        ),
+                        _buildRow(
+                          '? (o F1)',
+                          'Abrir este mapa completo de atajos',
+                        ),
                       ]),
                       const SizedBox(height: 16),
-                      _buildSection('Gestión de Archivos y Entorno de Trabajo', [
-                        _buildRow('Cmd / Ctrl + S', 'Guardar estado de sesión y proyecto activo'),
-                        _buildRow('Cmd / Ctrl + O', 'Abrir archivo o proyecto (.tunner, .tndj, etc.)'),
-                        _buildRow('Cmd / Ctrl + N', 'Nuevo proyecto / partitura en blanco'),
-                        _buildRow('Cmd / Ctrl + B', 'Mostrar / ocultar barra lateral y explorador'),
-                        _buildRow('Cmd / Ctrl + Shift + D', 'Alternar vista dividida dual (Dual Split)'),
-                      ]),
+                      _buildSection(
+                        'Gestión de Archivos y Entorno de Trabajo',
+                        [
+                          _buildRow(
+                            'Cmd / Ctrl + S',
+                            'Guardar estado de sesión y proyecto activo',
+                          ),
+                          _buildRow(
+                            'Cmd / Ctrl + O',
+                            'Abrir archivo o proyecto (.tunner, .tndj, etc.)',
+                          ),
+                          _buildRow(
+                            'Cmd / Ctrl + N',
+                            'Nuevo proyecto / partitura en blanco',
+                          ),
+                          _buildRow(
+                            'Cmd / Ctrl + B',
+                            'Mostrar / ocultar barra lateral y explorador',
+                          ),
+                          _buildRow(
+                            'Cmd / Ctrl + Shift + D',
+                            'Alternar vista dividida dual (Dual Split)',
+                          ),
+                        ],
+                      ),
                       const SizedBox(height: 16),
-                      _buildSection('Navegación Inmediata de Pestañas (F1..F6 / Alt+1..6)', [
-                        _buildRow('1 / F1 / Alt + 1', 'Pestaña 1: Inicio y Dashboard General'),
-                        _buildRow('2 / F2 / Alt + 2', 'Pestaña 2: Afinador Estroboscópico de Precisión'),
-                        _buildRow('3 / F3 / Alt + 3', 'Pestaña 3: Tutor de Aprendizaje y Compás'),
-                        _buildRow('4 / F4 / Alt + 4', 'Pestaña 4: Rack de Estudio Modular'),
-                        _buildRow('5 / F5 / Alt + 5', 'Pestaña 5: Canciones y Partituras SMuFL'),
-                        _buildRow('6 / F6 / Alt + 6', 'Pestaña 6: Consola DJ Studio & Mezclador'),
-                      ]),
+                      _buildSection(
+                        'Navegación Inmediata de Pestañas (F1..F6 / Alt+1..6)',
+                        [
+                          _buildRow(
+                            '1 / F1 / Alt + 1',
+                            'Pestaña 1: Inicio y Dashboard General',
+                          ),
+                          _buildRow(
+                            '2 / F2 / Alt + 2',
+                            'Pestaña 2: Afinador Estroboscópico de Precisión',
+                          ),
+                          _buildRow(
+                            '3 / F3 / Alt + 3',
+                            'Pestaña 3: Tutor de Aprendizaje y Compás',
+                          ),
+                          _buildRow(
+                            '4 / F4 / Alt + 4',
+                            'Pestaña 4: Rack de Estudio Modular',
+                          ),
+                          _buildRow(
+                            '5 / F5 / Alt + 5',
+                            'Pestaña 5: Canciones y Partituras SMuFL',
+                          ),
+                          _buildRow(
+                            '6 / F6 / Alt + 6',
+                            'Pestaña 6: Consola DJ Studio & Mezclador',
+                          ),
+                        ],
+                      ),
                     ],
                   ),
                 ),
@@ -196,10 +302,7 @@ class KeyboardShortcutsCheatSheetModal extends StatelessWidget {
             child: Text(
               description,
               textAlign: TextAlign.end,
-              style: TextStyle(
-                color: palette.textMutedColor,
-                fontSize: 12.5,
-              ),
+              style: TextStyle(color: palette.textMutedColor, fontSize: 12.5),
             ),
           ),
         ],

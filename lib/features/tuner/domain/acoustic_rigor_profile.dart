@@ -186,21 +186,22 @@ class AcousticRigorProfile {
       noiseGateThreshold: noiseGateThreshold ?? this.noiseGateThreshold,
       digitalGain: digitalGain ?? this.digitalGain,
       enableDcBlocker: enableDcBlocker ?? this.enableDcBlocker,
-      enableInstrumentIsolation: enableInstrumentIsolation ?? this.enableInstrumentIsolation,
+      enableInstrumentIsolation:
+          enableInstrumentIsolation ?? this.enableInstrumentIsolation,
     );
   }
 
   Map<String, dynamic> toJson() => {
-        'preset': preset.name,
-        'isAdvancedMode': isAdvancedMode,
-        'minClarity': minClarity,
-        'minConsecutiveFrames': minConsecutiveFrames,
-        'maxCentsDeviation': maxCentsDeviation,
-        'noiseGateThreshold': noiseGateThreshold,
-        'digitalGain': digitalGain,
-        'enableDcBlocker': enableDcBlocker,
-        'enableInstrumentIsolation': enableInstrumentIsolation,
-      };
+    'preset': preset.name,
+    'isAdvancedMode': isAdvancedMode,
+    'minClarity': minClarity,
+    'minConsecutiveFrames': minConsecutiveFrames,
+    'maxCentsDeviation': maxCentsDeviation,
+    'noiseGateThreshold': noiseGateThreshold,
+    'digitalGain': digitalGain,
+    'enableDcBlocker': enableDcBlocker,
+    'enableInstrumentIsolation': enableInstrumentIsolation,
+  };
 
   factory AcousticRigorProfile.fromJson(Map<String, dynamic> json) {
     final presetName = json['preset'] as String? ?? 'balancedRehearsal';
@@ -213,12 +214,16 @@ class AcousticRigorProfile {
       preset: matchedPreset,
       isAdvancedMode: json['isAdvancedMode'] as bool? ?? false,
       minClarity: (json['minClarity'] as num?)?.toDouble() ?? 0.82,
-      minConsecutiveFrames: (json['minConsecutiveFrames'] as num?)?.toInt() ?? 2,
-      maxCentsDeviation: (json['maxCentsDeviation'] as num?)?.toDouble() ?? 35.0,
-      noiseGateThreshold: (json['noiseGateThreshold'] as num?)?.toDouble() ?? 0.005,
+      minConsecutiveFrames:
+          (json['minConsecutiveFrames'] as num?)?.toInt() ?? 2,
+      maxCentsDeviation:
+          (json['maxCentsDeviation'] as num?)?.toDouble() ?? 35.0,
+      noiseGateThreshold:
+          (json['noiseGateThreshold'] as num?)?.toDouble() ?? 0.005,
       digitalGain: (json['digitalGain'] as num?)?.toDouble() ?? 1.0,
       enableDcBlocker: json['enableDcBlocker'] as bool? ?? true,
-      enableInstrumentIsolation: json['enableInstrumentIsolation'] as bool? ?? true,
+      enableInstrumentIsolation:
+          json['enableInstrumentIsolation'] as bool? ?? true,
     );
   }
 }

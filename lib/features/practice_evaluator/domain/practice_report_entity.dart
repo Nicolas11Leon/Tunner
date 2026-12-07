@@ -4,8 +4,14 @@ import '../../practice_recorder/domain/practice_recording_entity.dart';
 /// Tendencia temporal general de la interpretación del músico.
 enum RhythmTendency {
   stable('Estable', 'Pulso rítmico centrado y consistente'),
-  rushing('Apresurado (Rushing)', 'Tendencia a anticipar el ataque de las figuras'),
-  dragging('Retrasado (Dragging)', 'Tendencia a demorar el ataque de las figuras');
+  rushing(
+    'Apresurado (Rushing)',
+    'Tendencia a anticipar el ataque de las figuras',
+  ),
+  dragging(
+    'Retrasado (Dragging)',
+    'Tendencia a demorar el ataque de las figuras',
+  );
 
   final String title;
   final String description;
@@ -17,8 +23,16 @@ enum RhythmTendency {
 enum PerformanceGrade {
   s('S', 'Virtuoso', 'Dominio magistral de afinación, tempo y sostenimiento'),
   a('A', 'Excelente', 'Gran precisión tonal y musicalidad'),
-  b('B', 'Competente', 'Buen ritmo con detalles menores en afinación o duración'),
-  c('C', 'En Desarrollo', 'Comprensión correcta, requiere estabilizar embocadura y pulso'),
+  b(
+    'B',
+    'Competente',
+    'Buen ritmo con detalles menores en afinación o duración',
+  ),
+  c(
+    'C',
+    'En Desarrollo',
+    'Comprensión correcta, requiere estabilizar embocadura y pulso',
+  ),
   d('D', 'Reintentar', 'Se recomienda practicar con Smart Wait a menor BPM');
 
   final String letter;
@@ -43,14 +57,15 @@ class PracticeReportEntity {
   final DateTime timestamp;
   final int totalNotes;
   final int hitNotes;
-  
+
   // 1. Afinación (Pitch)
-  final double pitchAccuracyPercentage;  // e.g. 96.4%
-  final double averageCentsDeviation;    // e.g. 2.4 cents
-  
+  final double pitchAccuracyPercentage; // e.g. 96.4%
+  final double averageCentsDeviation; // e.g. 2.4 cents
+
   // 2. Tempo & Pulso (Timing)
   final double rhythmAccuracyPercentage; // e.g. 89.1%
-  final double averageTimingDeltaMs;     // e.g. -14.2 ms (rushing) o +18.0 ms (dragging)
+  final double
+  averageTimingDeltaMs; // e.g. -14.2 ms (rushing) o +18.0 ms (dragging)
   final RhythmTendency rhythmTendency;
   final String rhythmTendencyDescription;
 
@@ -61,13 +76,13 @@ class PracticeReportEntity {
   final double overallScore; // 0.0 - 100.0
   final PerformanceGrade grade;
   final List<NoteEvaluationEntity> evaluations;
-  
+
   /// Desglose de precisión por nota (ej: {"Do4": 98.0, "Mi4": 74.5})
   final Map<String, double> noteAccuracyMap;
-  
+
   /// Notas con menor precisión detectada que ameritan repaso
   final List<String> criticalNotes;
-  
+
   /// Notas ejecutadas con máxima solidez
   final List<String> masteredNotes;
 
@@ -146,41 +161,64 @@ class PracticeReportEntity {
       orElse: () => RhythmTendency.stable,
     );
 
-    final rawAccuracyMap = map['noteAccuracyMap'] as Map<String, dynamic>? ?? {};
-    final noteAccuracyMap = rawAccuracyMap.map((k, v) => MapEntry(k, (v as num).toDouble()));
+    final rawAccuracyMap =
+        map['noteAccuracyMap'] as Map<String, dynamic>? ?? {};
+    final noteAccuracyMap = rawAccuracyMap.map(
+      (k, v) => MapEntry(k, (v as num).toDouble()),
+    );
 
     final rawEvaluations = map['evaluations'] as List<dynamic>?;
     final parsedEvaluations = rawEvaluations != null
         ? rawEvaluations
-            .whereType<Map<String, dynamic>>()
-            .map(NoteEvaluationEntity.fromJson)
-            .toList()
+              .whereType<Map<String, dynamic>>()
+              .map(NoteEvaluationEntity.fromJson)
+              .toList()
         : const <NoteEvaluationEntity>[];
 
     return PracticeReportEntity(
       songTitle: map['songTitle'] as String? ?? 'Obra',
-      instrumentName: map['instrumentName'] as String? ?? 'Instrumento Estándar',
+      instrumentName:
+          map['instrumentName'] as String? ?? 'Instrumento Estándar',
       timestamp: map['timestamp'] != null
           ? DateTime.tryParse(map['timestamp'] as String) ?? DateTime.now()
           : DateTime.now(),
       totalNotes: map['totalNotes'] as int? ?? 0,
       hitNotes: map['hitNotes'] as int? ?? 0,
-      pitchAccuracyPercentage: (map['pitchAccuracyPercentage'] as num?)?.toDouble() ?? 0.0,
-      averageCentsDeviation: (map['averageCentsDeviation'] as num?)?.toDouble() ?? 0.0,
-      rhythmAccuracyPercentage: (map['rhythmAccuracyPercentage'] as num?)?.toDouble() ?? 0.0,
-      averageTimingDeltaMs: (map['averageTimingDeltaMs'] as num?)?.toDouble() ?? 0.0,
+      pitchAccuracyPercentage:
+          (map['pitchAccuracyPercentage'] as num?)?.toDouble() ?? 0.0,
+      averageCentsDeviation:
+          (map['averageCentsDeviation'] as num?)?.toDouble() ?? 0.0,
+      rhythmAccuracyPercentage:
+          (map['rhythmAccuracyPercentage'] as num?)?.toDouble() ?? 0.0,
+      averageTimingDeltaMs:
+          (map['averageTimingDeltaMs'] as num?)?.toDouble() ?? 0.0,
       rhythmTendency: rhythm,
-      rhythmTendencyDescription: map['rhythmTendencyDescription'] as String? ?? '',
-      sustainAccuracyPercentage: (map['sustainAccuracyPercentage'] as num?)?.toDouble() ?? 100.0,
+      rhythmTendencyDescription:
+          map['rhythmTendencyDescription'] as String? ?? '',
+      sustainAccuracyPercentage:
+          (map['sustainAccuracyPercentage'] as num?)?.toDouble() ?? 100.0,
       overallScore: (map['overallScore'] as num?)?.toDouble() ?? 0.0,
       grade: grade,
       evaluations: parsedEvaluations,
       noteAccuracyMap: noteAccuracyMap,
-      criticalNotes: (map['criticalNotes'] as List<dynamic>?)?.map((e) => e.toString()).toList() ?? const [],
-      masteredNotes: (map['masteredNotes'] as List<dynamic>?)?.map((e) => e.toString()).toList() ?? const [],
-      trendDeltaPercentage: (map['trendDeltaPercentage'] as num?)?.toDouble() ?? 0.0,
+      criticalNotes:
+          (map['criticalNotes'] as List<dynamic>?)
+              ?.map((e) => e.toString())
+              .toList() ??
+          const [],
+      masteredNotes:
+          (map['masteredNotes'] as List<dynamic>?)
+              ?.map((e) => e.toString())
+              .toList() ??
+          const [],
+      trendDeltaPercentage:
+          (map['trendDeltaPercentage'] as num?)?.toDouble() ?? 0.0,
       trendAnalysisText: map['trendAnalysisText'] as String? ?? '',
-      recording: map['recording'] != null ? PracticeRecordingEntity.fromMap(map['recording'] as Map<String, dynamic>) : null,
+      recording: map['recording'] != null
+          ? PracticeRecordingEntity.fromMap(
+              map['recording'] as Map<String, dynamic>,
+            )
+          : null,
     );
   }
 }

@@ -3,6 +3,9 @@ import 'dart:convert';
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import '../../../core/design_system/studio_design_system.dart';
+import '../../../core/drag_drop/domain/studio_drag_payload.dart';
+import '../../../core/drag_drop/domain/studio_drop_target_descriptor.dart';
+import '../../../core/drag_drop/presentation/studio_drop_zone_overlay.dart';
 import '../../../core/file_system/domain/i_platform_file_gateway.dart';
 import '../../../core/logging/domain/i_studio_logger.dart';
 import '../../tuner_viewmodel.dart';
@@ -15,11 +18,13 @@ typedef FilePickerCallback =
 class ScoreImportTabView extends StatefulWidget {
   final TunerViewModel viewModel;
   final FilePickerCallback? filePicker;
+  final bool enableDropOverlay;
 
   const ScoreImportTabView({
     super.key,
     required this.viewModel,
     this.filePicker,
+    this.enableDropOverlay = true,
   });
 
   /// Implementación por defecto que invoca el diálogo de selección nativo del dispositivo.
@@ -287,8 +292,9 @@ startxref
   @override
   Widget build(BuildContext context) {
     final palette = widget.viewModel.currentPalette;
+    final tokens = StudioThemeScope.tokensOf(context);
 
-    return SingleChildScrollView(
+    final content = SingleChildScrollView(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -612,6 +618,46 @@ startxref
           ],
         ],
       ),
+    );
+
+    if (!widget.enableDropOverlay) {
+      return content;
+    }
+
+    return StudioDropZoneOverlay(
+      key: const Key('score_import_transcription_drop_zone'),
+      borderRadius: BorderRadius.circular(tokens.radiusMedium),
+      descriptor: StudioDropTargetDescriptor(
+        targetId: 'score_import_transcription_fft',
+        zone: StudioDropTargetZone.transcriptionFft,
+        label: 'Transcribir Audio / Importar Partitura',
+        acceptedKinds: const <StudioDragPayloadKind>{
+          StudioDragPayloadKind.audioFile,
+          StudioDragPayloadKind.mediaClip,
+          StudioDragPayloadKind.alexandriaSong,
+        },
+      ),
+      onDrop: (payload, action, modifier) async {
+        setState(() {
+          _isProcessing = true;
+          _statusMessage = null;
+          _isError = false;
+        });
+        final result = await widget.viewModel.handleAudioTranscriptionDrop(
+          payload,
+          action,
+          modifier,
+        );
+        if (mounted) {
+          setState(() {
+            _isProcessing = false;
+            _statusMessage = result.message;
+            _isError = !result.success;
+          });
+        }
+        return result;
+      },
+      child: content,
     );
   }
 }

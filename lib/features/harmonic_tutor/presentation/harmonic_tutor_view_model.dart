@@ -24,12 +24,12 @@ class HarmonicTutorViewModel extends ChangeNotifier {
     String? initialRootNoteName,
     this.onPlayDroneSamples,
     this.onStopDrone,
-  })  : _synth = synth ?? HarmonicReferenceSynth(),
-        _session = _resolveInitialSession(
-          initialSession: initialSession,
-          initialRootFrequency: initialRootFrequency,
-          initialRootNoteName: initialRootNoteName,
-        );
+  }) : _synth = synth ?? HarmonicReferenceSynth(),
+       _session = _resolveInitialSession(
+         initialSession: initialSession,
+         initialRootFrequency: initialRootFrequency,
+         initialRootNoteName: initialRootNoteName,
+       );
 
   HarmonicTutorSessionEntity get session => _session;
   HarmonicRole? get forcedRole => _forcedRole;
@@ -139,10 +139,7 @@ class HarmonicTutorViewModel extends ChangeNotifier {
       rootFrequency: _session.rootFrequency,
       forcedRole: _forcedRole,
     );
-    _session = _session.copyWith(
-      activeAnalysis: analysis,
-      isListening: true,
-    );
+    _session = _session.copyWith(activeAnalysis: analysis, isListening: true);
   }
 
   void _recomputeActivePitch() {

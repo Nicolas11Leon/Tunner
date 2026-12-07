@@ -3,8 +3,12 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../../core/design_system/studio_design_system.dart';
+import '../../../core/drag_drop/domain/studio_drag_payload.dart';
+import '../../../core/drag_drop/domain/studio_drop_target_descriptor.dart';
+import '../../../core/drag_drop/presentation/studio_drop_zone_overlay.dart';
 import '../../tuner/presentation/acoustic_telemetry_bus.dart';
 import '../../tuner/presentation/tuner_acoustic_telemetry.dart';
+import '../../tuner/presentation/tuner_preset_drop_helper.dart';
 import '../../tuner_viewmodel.dart';
 import '../domain/harmonic_series_analyzer.dart';
 
@@ -63,13 +67,32 @@ class HarmonicSpectrogramModal extends StatelessWidget {
               analysis = TimbreAnalysisResult.empty;
             }
 
-            return _buildModalScaffold(
-              context: context,
-              tokens: tokens,
-              hasSignal: hasSignal,
-              effectiveFreq: effectiveFreq,
-              effectiveNote: effectiveNote,
-              analysis: analysis,
+            return StudioDropZoneOverlay(
+              descriptor: StudioDropTargetDescriptor(
+                targetId: 'acoustic_lab',
+                zone: StudioDropTargetZone.acousticLab,
+                label: 'Laboratorio Acústico',
+                acceptedKinds: const <StudioDragPayloadKind>{
+                  StudioDragPayloadKind.tuningPreset,
+                },
+              ),
+              borderRadius: const BorderRadius.vertical(
+                top: Radius.circular(24),
+              ),
+              onDrop: (payload, action, modifier) =>
+                  TunerPresetDropHelper.applyTuningPreset(
+                    viewModel: vm,
+                    payload: payload,
+                    action: action,
+                  ),
+              child: _buildModalScaffold(
+                context: context,
+                tokens: tokens,
+                hasSignal: hasSignal,
+                effectiveFreq: effectiveFreq,
+                effectiveNote: effectiveNote,
+                analysis: analysis,
+              ),
             );
           },
         );
