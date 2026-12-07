@@ -61,11 +61,7 @@ class DjLiveMixRecorderEntity {
 
   DjLiveMixRecorderEntity appendChunk(Float32List chunk, int nowMs) {
     if (!isRecording) return this;
-    final targetChunks = (_chunks is List<Float32List> && _chunks.isEmpty)
-        ? <Float32List>[]
-        : (_chunks is List<Float32List>
-              ? _chunks
-              : List<Float32List>.of(_chunks, growable: true));
+    final targetChunks = _chunks.isEmpty ? <Float32List>[] : _chunks;
     targetChunks.add(chunk);
     final elapsed = nowMs > startTimeMs ? nowMs - startTimeMs : 0;
     return DjLiveMixRecorderEntity(
