@@ -2,7 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'app/studio_composition_root.dart';
-import 'core/audio/domain/i_audio_transcoder_port.dart';
+import 'core/audio/domain/ffi/i_native_dsp_bridge.dart';
+import 'core/audio/infrastructure/studio_master_dsp_chain.dart';
 import 'core/audio/domain/i_studio_audio_device_matrix_service.dart';
 import 'core/audio/domain/i_studio_audio_engine.dart';
 import 'core/audio/domain/i_studio_audio_input_engine.dart';
@@ -62,6 +63,12 @@ void main() {
           value: compositionRoot.dropUndoStack,
         ),
         Provider<IStudioLogger>.value(value: compositionRoot.logger),
+        Provider<INativeDspBridge>.value(
+          value: compositionRoot.nativeDspBridge,
+        ),
+        Provider<StudioMasterDspChain>.value(
+          value: compositionRoot.masterDspChain,
+        ),
         ChangeNotifierProvider(
           create: (_) =>
               compositionRoot.createTunerViewModel(seedDefaults: true),
@@ -187,7 +194,10 @@ class _TunnerAppState extends State<TunnerApp> {
             surface: palette.cardBackground,
           ),
         ),
-        home: const MainAppShell(),
+        home: MainAppShell(
+          nativeDspBridge: widget.compositionRoot?.nativeDspBridge,
+          masterDspChain: widget.compositionRoot?.masterDspChain,
+        ),
       ),
     );
   }
