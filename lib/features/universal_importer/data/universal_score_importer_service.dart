@@ -29,6 +29,7 @@ class UniversalScoreImporterService implements IScoreParserService {
   final PdfScoreParser _pdfParser;
   final AudioToScoreTranscriptionEngine _audioTranscriber;
   final IStudioLogger _logger;
+  final bool runInIsolate;
 
   const UniversalScoreImporterService({
     MusicXmlScoreParser musicXmlParser = const MusicXmlScoreParser(),
@@ -39,6 +40,7 @@ class UniversalScoreImporterService implements IScoreParserService {
     AudioToScoreTranscriptionEngine audioTranscriber =
         const AudioToScoreTranscriptionEngine(),
     IStudioLogger logger = const NoOpStudioLogger(),
+    this.runInIsolate = true,
   }) : _musicXmlParser = musicXmlParser,
        _compressedMusicXmlParser =
            compressedMusicXmlParser ?? const CompressedMusicXmlParser(),
@@ -141,6 +143,9 @@ class UniversalScoreImporterService implements IScoreParserService {
     required Uint8List bytes,
     required String fileName,
   }) async {
+    if (!runInIsolate) {
+      return transcribeAudioToScoreResult(bytes: bytes, fileName: fileName);
+    }
     final transcriber = _audioTranscriber;
     try {
       return await Isolate.run(

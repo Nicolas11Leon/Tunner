@@ -7,6 +7,7 @@ import '../../../../core/channels/presentation/studio_modular_plug_widget.dart';
 import '../../domain/dj_action.dart';
 import '../../domain/dj_deck_entity.dart';
 import '../dj_track_loader_modal.dart';
+import 'dj_deck_transport_row.dart';
 import 'dj_hot_cue_pad_grid.dart';
 import '../vector_jog_wheel.dart';
 import 'dj_workstation_controller.dart';
@@ -606,88 +607,12 @@ class DjWorkstationDeckPanel {
             const SizedBox(height: 8),
 
             // Botones de Transporte Táctiles de Alta Respuesta (CUE y PLAY/PAUSE)
-            Row(
-              children: [
-                Expanded(
-                  child: ElevatedButton(
-                    onPressed: () => ctrl.viewModel.triggerCue(deckId),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: isCueActive
-                          ? tokens.accentWarning
-                          : tokens.accentWarning.withValues(alpha: 0.45),
-                      foregroundColor: Colors.white,
-                      side: BorderSide(
-                        color: isCueActive
-                            ? tokens.accentWarning
-                            : tokens.accentWarning,
-                        width: isCueActive ? 2.0 : 1.0,
-                      ),
-                      shadowColor: isCueActive
-                          ? tokens.accentWarning
-                          : Colors.transparent,
-                      elevation: isCueActive ? 6.0 : 1.0,
-                      padding: const EdgeInsets.symmetric(vertical: 11),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(6),
-                      ),
-                    ),
-                    child: const Text(
-                      'CUE',
-                      style: TextStyle(
-                        fontWeight: FontWeight.bold,
-                        fontSize: 13,
-                        letterSpacing: 1.0,
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  flex: 2,
-                  child: ElevatedButton.icon(
-                    onPressed: () => ctrl.viewModel.togglePlay(deckId),
-                    icon: StudioIcon(
-                      deck.isPlaying
-                          ? StudioIconId.transportPause
-                          : StudioIconId.transportPlay,
-                      size: 18,
-                      color: deck.isPlaying ? Colors.white : Colors.black,
-                      tintCustomAsset: true,
-                    ),
-                    label: Text(
-                      deck.isPlaying ? 'PAUSE' : 'PLAY',
-                      style: TextStyle(
-                        fontWeight: FontWeight.bold,
-                        fontSize: 13,
-                        letterSpacing: 1.0,
-                        color: deck.isPlaying ? Colors.white : Colors.black,
-                      ),
-                    ),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: deck.isPlaying
-                          ? tokens.accentSuccess
-                          : accentColor,
-                      foregroundColor: deck.isPlaying
-                          ? Colors.white
-                          : Colors.black,
-                      side: BorderSide(
-                        color: deck.isPlaying
-                            ? tokens.accentSuccess
-                            : Colors.transparent,
-                        width: deck.isPlaying ? 2.0 : 0.0,
-                      ),
-                      shadowColor: deck.isPlaying
-                          ? tokens.accentSuccess
-                          : Colors.transparent,
-                      elevation: deck.isPlaying ? 6.0 : 2.0,
-                      padding: const EdgeInsets.symmetric(vertical: 11),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(6),
-                      ),
-                    ),
-                  ),
-                ),
-              ],
+            DjDeckTransportRow(
+              deck: deck,
+              accentColor: accentColor,
+              isCueActive: isCueActive,
+              onCue: () => ctrl.viewModel.triggerCue(deckId),
+              onTogglePlay: () => ctrl.viewModel.togglePlay(deckId),
             ),
             const SizedBox(height: 10),
 

@@ -198,6 +198,8 @@ void main() {
     testWidgets(
       'DjStudioWorkstationView reuses Provider<DjConsoleViewModel> instead of creating a silent orphan',
       (tester) async {
+        DjDeckAudioService.runInIsolate = false;
+        addTearDown(() => DjDeckAudioService.runInIsolate = true);
         final playerA = _SpyAudioPlayer();
         final playerB = _SpyAudioPlayer();
         final service = DjDeckAudioService(

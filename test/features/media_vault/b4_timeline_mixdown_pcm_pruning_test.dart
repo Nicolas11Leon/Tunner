@@ -6,7 +6,7 @@ import 'package:tunner/features/media_vault/data/timeline_mixdown_isolate_helper
 import 'package:tunner/features/media_vault/domain/media_asset_entity.dart';
 import 'package:tunner/features/media_vault/domain/timeline_project_entity.dart';
 
-MediaAssetEntity _asset(String id, {Float64List? pcm, Uint8List? raw}) =>
+MediaAssetEntity _asset(String id, {Float32List? pcm, Uint8List? raw}) =>
     MediaAssetEntity(
       id: id,
       title: id,

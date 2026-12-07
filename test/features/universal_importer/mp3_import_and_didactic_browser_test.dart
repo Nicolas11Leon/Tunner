@@ -245,6 +245,7 @@ class _StubPlaybackService implements IAudioPlaybackService {
 TunerViewModel _createTestViewModel({
   required IAudioTranscoderPort transcoder,
   IPlatformFileGateway? fileGateway,
+  bool runScoreImporterInIsolate = true,
 }) {
   return TunerViewModel(
     pitchService: _StubPitchService(),
@@ -252,7 +253,9 @@ TunerViewModel _createTestViewModel({
     recorderService: _StubRecorderService(),
     playbackService: _StubPlaybackService(),
     persistenceService: MemoryPersistenceService(),
-    scoreImporterService: const UniversalScoreImporterService(),
+    scoreImporterService: UniversalScoreImporterService(
+      runInIsolate: runScoreImporterInIsolate,
+    ),
     audioTranscoder: transcoder,
     platformFileGateway: fileGateway,
   );
@@ -326,6 +329,7 @@ void main() {
         final vm = _createTestViewModel(
           transcoder: fakeTranscoder,
           fileGateway: fakeGateway,
+          runScoreImporterInIsolate: false,
         );
         addTearDown(vm.dispose);
 

@@ -92,16 +92,17 @@ class UniversalMediaIoService implements IMediaIoService {
         wavBytes = transcoded;
       }
 
-      Map<String, dynamic> computeImport() {
-        final decoded = _wavCodec.tryDecode(wavBytes);
+      final wavCodec = _wavCodec;
+      MediaImportResult computeImport() {
+        final decoded = wavCodec.tryDecode(wavBytes);
         if (decoded == null) {
-          return <String, dynamic>{
-            'success': false,
-            'message':
+          return const MediaImportResult(
+            success: false,
+            message:
                 'Encabezado WAV invalido o formato PCM no soportado (requiere PCM 16/24-bit o IEEE Float 32-bit).',
-          };
+          );
         }
-        final peaks = _wavCodec.extractPeaks(decoded.samples);
+        final peaks = wavCodec.extractPeaks(decoded.samples);
         final float32Samples = Float32List.fromList(decoded.samples);
         final double estimatedBpm = decoded.samples.length >= 2048
             ? BpmBeatTrackerEngine.estimateBpm(
@@ -127,37 +128,19 @@ class UniversalMediaIoService implements IMediaIoService {
           sampleRate: decoded.sampleRate,
           tags: <String>[ext, ext == 'wav' ? 'lossless' : 'audio'],
           createdAt: now,
-          pcmSamples: Float32List.fromList(decoded.samples),
+          pcmSamples: float32Samples,
           rawBytes: wavBytes,
           waveformPeaks: peaks,
         );
-        return <String, dynamic>{
-          'success': true,
-          'assetJson': asset.toMetadataJson(includeRawBytes: true),
-          'durationMs': (decoded.durationSeconds * 1000.0).round(),
-        };
-      }
-
-      final importMap = runInIsolate
-          ? await Isolate.run(computeImport)
-          : computeImport();
-
-      if (importMap['success'] != true) {
+        final durationMs = (decoded.durationSeconds * 1000.0).round();
         return MediaImportResult(
-          success: false,
-          message: importMap['message'] as String? ?? 'Error importando audio.',
+          success: true,
+          importedAssets: <MediaAssetEntity>[asset],
+          message: 'Audio ${ext.toUpperCase()} importado ($durationMs ms).',
         );
       }
-      final asset = MediaAssetEntity.fromMetadataJson(
-        importMap['assetJson'] as Map<String, dynamic>,
-      );
-      final durationMs = importMap['durationMs'] as int;
 
-      return MediaImportResult(
-        success: true,
-        importedAssets: <MediaAssetEntity>[asset],
-        message: 'Audio ${ext.toUpperCase()} importado ($durationMs ms).',
-      );
+      return runInIsolate ? await Isolate.run(computeImport) : computeImport();
     }
 
     if (_isScoreOrMidiExtension(ext)) {

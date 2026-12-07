@@ -126,7 +126,10 @@ void main() {
         await tester.pumpAndSettle();
 
         // Tap note "Sol"
-        await tester.tap(find.text('Sol'));
+        final solChip = find.text('Sol');
+        await tester.ensureVisible(solChip);
+        await tester.pumpAndSettle();
+        await tester.tap(solChip);
         await tester.pumpAndSettle();
 
         // Tap "Insertar Sol4"

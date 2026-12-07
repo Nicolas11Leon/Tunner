@@ -84,7 +84,7 @@ Float64List _buildSine(
   int frameCount, {
   double amplitude = 0.5,
 }) {
-  final out = Float32List(frameCount);
+  final out = Float64List(frameCount);
   for (int i = 0; i < frameCount; i++) {
     out[i] = amplitude * math.sin(2.0 * math.pi * freqHz * (i / sampleRate));
   }
@@ -583,7 +583,7 @@ void main() {
         () async {
           // Pista A a 22050 Hz: primeros 500 ms silencio, 500..1500 ms tono 440 Hz, 1500..2000 ms silencio
           const srA = 22050;
-          final pcmA = Float32List(srA * 2);
+          final pcmA = Float64List(srA * 2);
           final toneA = _buildSine(440.0, srA, srA, amplitude: 0.75);
           pcmA.setRange(srA ~/ 2, (srA * 3) ~/ 2, toneA);
 
@@ -600,7 +600,7 @@ void main() {
             durationMs: 2000,
             sampleRate: srA,
             createdAt: DateTime.utc(2026, 12, 2),
-            pcmSamples: pcmA,
+            pcmSamples: Float32List.fromList(pcmA),
           );
           final assetB = MediaAssetEntity(
             id: 'asset_b_48k',
@@ -611,7 +611,7 @@ void main() {
             durationMs: 1000,
             sampleRate: srB,
             createdAt: DateTime.utc(2026, 12, 2),
-            pcmSamples: pcmB,
+            pcmSamples: Float32List.fromList(pcmB),
           );
 
           final controller = MediaVaultHeadlessController(

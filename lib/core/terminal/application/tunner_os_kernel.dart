@@ -49,7 +49,7 @@ class TunnerOsKernel {
   ITerminalEarTrainingPort? earTrainingEngine;
   ITerminalVocalPedagogyPort? vocalEvaluator;
   INativeDspBridge? nativeDspBridge;
-  StudioMasterDspChain? masterDspChain;
+  IStudioMasterDspChain? masterDspChain;
   StudioOsAudioKernel? audioKernel;
   final bool _ownsNativeDspBridge;
   final bool _ownsAudioKernel;
@@ -96,7 +96,7 @@ class TunnerOsKernel {
     this.earTrainingEngine,
     this.vocalEvaluator,
     INativeDspBridge? nativeDspBridge,
-    StudioMasterDspChain? masterDspChain,
+    IStudioMasterDspChain? masterDspChain,
     StudioOsAudioKernel? audioKernel,
     List<ITerminalCommandHandler>? customHandlers,
   }) : _synthVoicePool = synthVoicePool,
