@@ -229,6 +229,7 @@ class MainShellNavigationTree {
                           'source': 'navigation_tree',
                           'scoreId': score.id,
                           'bpm': score.defaultBpm,
+                          'songPackage': score,
                         },
                       ),
                     ),

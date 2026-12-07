@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tunner/features/dj_console/presentation/controllers/dj_vm_track_loader_controller.dart';
 import 'package:provider/provider.dart';
 import 'package:tunner/core/channels/domain/studio_patchbay_routing_service.dart';
 import 'package:tunner/core/design_system/studio_design_system.dart';
@@ -75,6 +76,7 @@ void main() {
     late StudioDropUndoStack undoStack;
 
     setUp(() {
+      DjVmTrackLoaderController.runAnalysisInIsolate = false;
       viewModel = DjConsoleViewModel();
       router = StudioDragDropRouter();
       sessionController = StudioDragSessionController(router: router);
@@ -270,6 +272,87 @@ void main() {
 
         viewModel.stopAll();
         await tester.pump();
+      },
+    );
+
+    testWidgets(
+      'Dropping a new song onto a playing deck replaces audio samples and resumes playback',
+      (tester) async {
+        await _pumpWorkstation(
+          tester,
+          viewModel: viewModel,
+          router: router,
+          sessionController: sessionController,
+          undoStack: undoStack,
+          initialViewMode: 'modular',
+        );
+
+        final firstPayload = StudioDragPayload(
+          id: 'playing-first',
+          kind: StudioDragPayloadKind.audioFile,
+          title: 'FirstSong.wav',
+          extension: 'wav',
+          bpm: 120.0,
+          bytes: _buildTestWavBytes(),
+        );
+        final res1 = await router.dispatch(
+          firstPayload,
+          'dj_deck_a',
+          modifier: StudioDropModifier.altSecondary,
+        );
+        await tester.pump();
+        expect(res1.success, isTrue);
+        expect(viewModel.deckA.isPlaying, isTrue);
+        final firstWaveformRef = viewModel.waveformA;
+
+        final secondPayload = StudioDragPayload(
+          id: 'playing-second',
+          kind: StudioDragPayloadKind.scoreFile,
+          title: 'SecondSong.musicxml',
+          extension: 'musicxml',
+          bpm: 134.0,
+        );
+        final res2 = await router.dispatch(secondPayload, 'dj_deck_a');
+        await tester.pump();
+        expect(res2.success, isTrue);
+        expect(viewModel.deckA.trackTitle, 'SecondSong.musicxml');
+        expect(viewModel.deckA.bpm, closeTo(134.0, 0.01));
+        expect(viewModel.deckA.isPlaying, isTrue);
+        expect(identical(viewModel.waveformA, firstWaveformRef), isFalse);
+        expect(viewModel.waveformA.isNotEmpty, isTrue);
+
+        viewModel.stopAll();
+        await tester.pump();
+      },
+    );
+
+    testWidgets(
+      'Dropping alexandriaSong with presetId loads matching preset instead of curated.first',
+      (tester) async {
+        await _pumpWorkstation(
+          tester,
+          viewModel: viewModel,
+          router: router,
+          sessionController: sessionController,
+          undoStack: undoStack,
+          initialViewMode: 'modular',
+        );
+
+        final presetPayload = StudioDragPayload(
+          id: 'alex-preset-drop',
+          kind: StudioDragPayloadKind.alexandriaSong,
+          title: 'Midnight Jazz Fusion',
+          metadata: const <String, Object?>{'presetId': 'jazz_fusion'},
+          bpm: 112.0,
+        );
+
+        final res = await router.dispatch(presetPayload, 'dj_deck_b');
+        await tester.pump();
+
+        expect(res.success, isTrue);
+        expect(viewModel.deckB.trackTitle, 'Midnight Jazz Fusion');
+        expect(viewModel.deckB.bpm, closeTo(112.0, 0.01));
+        expect(viewModel.waveformB.isNotEmpty, isTrue);
       },
     );
   });
