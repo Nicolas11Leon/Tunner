@@ -134,7 +134,7 @@ class DjDeckAudioService implements IDjDeckAudioPlayer, IDjDeckAudioGraphFx {
       deckId.toUpperCase() == 'B' ? _trackDeckB : _trackDeckA;
 
   /// Bandera estática inyectable para pruebas unitarias y de widgets (FakeAsync),
-  /// donde `Isolate.run` no progresa. Nunca usar FLUTTER_TEST en lib/.
+  /// donde `Isolate.run` no progresa. Nunca usar entornos de prueba en lib/.
   static bool runInIsolate = true;
 
   Future<void> _ensureDemoGroovesLoaded() async {

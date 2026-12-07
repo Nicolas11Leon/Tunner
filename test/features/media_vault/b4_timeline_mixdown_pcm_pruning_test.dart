@@ -35,8 +35,8 @@ TimelineClipEntity _clip(
   gain: gain,
 );
 
-Float64List _constant(int length, double value) =>
-    Float64List(length)..fillRange(0, length, value);
+Float32List _constant(int length, double value) =>
+    Float32List(length)..fillRange(0, length, value);
 
 void main() {
   const sampleRate = TimelineMixdownIsolateHelper.defaultExportSampleRate;

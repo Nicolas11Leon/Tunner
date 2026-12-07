@@ -388,11 +388,13 @@ class TimelineMixdownIsolateHelper {
 
       // 2. PCM ya presente en memoria -> remuestrear desde input.sampleRate -> targetRate
       if (input.pcmSamples != null && input.pcmSamples!.isNotEmpty) {
-        final resampled = AudioResampler.resample(
-          input.pcmSamples!,
-          sourceRate: input.sampleRate,
-          targetRate: targetRate,
-          quality: resampleQuality,
+        final resampled = Float32List.fromList(
+          AudioResampler.resample(
+            input.pcmSamples!,
+            sourceRate: input.sampleRate,
+            targetRate: targetRate,
+            quality: resampleQuality,
+          ),
         );
         resampledCache[assetId] = resampled;
         return resampled;
@@ -402,11 +404,13 @@ class TimelineMixdownIsolateHelper {
       if (input.rawBytes != null && input.rawBytes!.length >= 44) {
         final decoded = codec.tryDecode(input.rawBytes!);
         if (decoded != null && decoded.samples.isNotEmpty) {
-          final resampled = AudioResampler.resample(
-            decoded.samples,
-            sourceRate: decoded.sampleRate,
-            targetRate: targetRate,
-            quality: resampleQuality,
+          final resampled = Float32List.fromList(
+            AudioResampler.resample(
+              decoded.samples,
+              sourceRate: decoded.sampleRate,
+              targetRate: targetRate,
+              quality: resampleQuality,
+            ),
           );
           resampledCache[assetId] = resampled;
           return resampled;

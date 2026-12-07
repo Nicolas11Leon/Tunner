@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tunner/features/navigation/presentation/widgets/lazy_indexed_stack.dart';
 import 'package:provider/provider.dart';
 
 import 'package:tunner/features/navigation/presentation/main_app_shell.dart';
