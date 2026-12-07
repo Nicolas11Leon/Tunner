@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:isolate';
 import 'dart:typed_data';
 
 import '../../../core/concurrency/domain/i_heavy_compute_runner.dart';
@@ -61,6 +62,7 @@ class ScoreEditorController {
   ExportBundleResult? _lastExportBundle;
   bool _isExportingStems = false;
   final IHeavyComputeRunner _heavyComputeRunner;
+  final bool runInIsolate;
 
   ScoreEditorController({
     required IAudioSynthesizerService audioSynthesizer,
@@ -71,6 +73,7 @@ class ScoreEditorController {
     required void Function() onNotify,
     IHeavyComputeRunner heavyComputeRunner = const InlineHeavyComputeRunner(),
     IPedagogicalReportPdfGenerator? pedagogicalPdfGenerator,
+    this.runInIsolate = true,
   }) : _heavyComputeRunner = heavyComputeRunner,
        _pedagogicalPdfGenerator = pedagogicalPdfGenerator,
        _audioSynthesizer = audioSynthesizer,
@@ -679,7 +682,7 @@ class ScoreEditorController {
     _onNotify();
 
     try {
-      final bundle = _stemSynthesizer.exportStemsAndMidi(
+      ExportBundleResult computeExport() => _stemSynthesizer.exportStemsAndMidi(
         score: activePackage.score,
         mixerConsole: mixerConsole,
         bpm: bpm,
@@ -688,6 +691,10 @@ class ScoreEditorController {
         recordedTake: recordedTake,
         recordedPcmBytes: recordedTakeWavBytes,
       );
+
+      final bundle = runInIsolate
+          ? await Isolate.run(computeExport)
+          : computeExport();
 
       _lastExportBundle = bundle;
       await _exportPersistenceService.saveExportBundle(
