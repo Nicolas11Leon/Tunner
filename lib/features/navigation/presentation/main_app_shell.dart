@@ -1,11 +1,7 @@
 import 'dart:async';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../../core/logging/domain/i_studio_logger.dart';
-import '../../dj_console/domain/dj_sampler_bank_entity.dart';
-import '../../media_vault/domain/media_asset_entity.dart';
-import '../../media_vault/domain/media_synergy_target.dart';
 import '../../tuner_viewmodel.dart';
 import '../../../core/design_system/studio_design_system.dart';
 import '../../modular_rack/presentation/modular_rack_viewmodel.dart';
@@ -41,11 +37,9 @@ class MainAppShell extends StatefulWidget {
   final IStudioMasterClockService? masterClockService;
   final IStudioPatchbayRoutingService? patchbayService;
   final IStudioLogger? logger;
-  final ModularRackViewModel? modularRackViewModel;
-  final DjConsoleViewModel? djConsoleViewModel;
-  final MediaVaultViewModel? mediaVaultViewModel;
   final INativeDspBridge? nativeDspBridge;
   final StudioMasterDspChain? masterDspChain;
+  final void Function(MainShellContext)? onContextCreated;
 
   const MainAppShell({
     super.key,
@@ -62,6 +56,7 @@ class MainAppShell extends StatefulWidget {
     this.mediaVaultViewModel,
     this.nativeDspBridge,
     this.masterDspChain,
+    this.onContextCreated,
   });
 
   @override
@@ -79,9 +74,6 @@ class _MainAppShellState extends State<MainAppShell> {
   late final IStudioAudioDeviceMatrixService? _audioMatrixService;
   late final IStudioMasterClockService? _masterClockService;
   late final IStudioPatchbayRoutingService? _patchbayService;
-  bool _ownsModularRackVm = false;
-  bool _ownsDjConsoleVm = false;
-  bool _ownsMediaVaultVm = false;
 
   T? _tryRead<T>() {
     try {
@@ -109,7 +101,12 @@ class _MainAppShellState extends State<MainAppShell> {
       isMounted: () => mounted,
       updateState: _updateState,
       logger: _logger,
+      widgetModularRackViewModel: widget.modularRackViewModel,
+      widgetDjConsoleViewModel: widget.djConsoleViewModel,
+      widgetMediaVaultViewModel: widget.mediaVaultViewModel,
+      patchbayService: _patchbayService,
     );
+    widget.onContextCreated?.call(_ctx);
     _fileActions = MainShellFileActions(_ctx);
     _shortcuts = MainShellShortcuts(_ctx, _fileActions);
     _inspector = MainShellInspector(_ctx);
@@ -143,78 +140,6 @@ class _MainAppShellState extends State<MainAppShell> {
       _shortcuts.buildGlobalActions(),
     );
     _ctx.currentIndex = widget.initialIndex;
-
-    final providedRackVm =
-        widget.modularRackViewModel ?? _tryRead<ModularRackViewModel>();
-    if (providedRackVm != null) {
-      _ctx.modularRackViewModel = providedRackVm;
-    } else {
-      _ctx.modularRackViewModel = ModularRackViewModel(
-        patchbayService: _patchbayService,
-        logger: _logger,
-      );
-      _ownsModularRackVm = true;
-    }
-
-    final providedDjVm =
-        widget.djConsoleViewModel ?? _tryRead<DjConsoleViewModel>();
-    if (providedDjVm != null) {
-      _ctx.djConsoleViewModel = providedDjVm;
-    } else {
-      _ctx.djConsoleViewModel = DjConsoleViewModel(logger: _logger);
-      _ownsDjConsoleVm = true;
-    }
-
-    final providedVaultVm =
-        widget.mediaVaultViewModel ?? _tryRead<MediaVaultViewModel>();
-    if (providedVaultVm != null) {
-      _ctx.mediaVaultViewModel = providedVaultVm;
-    } else {
-      _ctx.mediaVaultViewModel = MediaVaultViewModel(logger: _logger);
-      _ownsMediaVaultVm = true;
-    }
-
-    _ctx.mediaVaultViewModel.onDispatchToTool = (asset, target) {
-      final samples = (asset.pcmSamples != null && asset.pcmSamples!.isNotEmpty)
-          ? Float32List.fromList(asset.pcmSamples!)
-          : Float32List(4410);
-      switch (target) {
-        case MediaSynergyTarget.djDeckA:
-        case MediaSynergyTarget.djDeckB:
-          final deckId = target == MediaSynergyTarget.djDeckA ? 'A' : 'B';
-          _ctx.djConsoleViewModel.loadTrackWithBeatTracking(
-            deckId,
-            title: asset.title,
-            artist: asset.kind.displayName,
-            audioSamples: samples,
-            sampleRate: asset.sampleRate,
-          );
-          break;
-        case MediaSynergyTarget.djSamplerPad:
-          _ctx.djConsoleViewModel.triggerSamplerPad(
-            DjSamplerPadType.values.first,
-          );
-          break;
-        case MediaSynergyTarget.scoreEditor:
-          final tunerVm = _tryRead<TunerViewModel>();
-          if (tunerVm != null && asset.rawBytes != null) {
-            unawaited(
-              tunerVm.importScoreFromBytes(asset.rawBytes!, asset.fileName),
-            );
-          }
-          break;
-        case MediaSynergyTarget.mixerChannel:
-          _patchbayService?.publishChannelParameters(
-            'canal_c',
-            title: asset.title,
-            bpm: asset.bpm,
-            key: asset.camelotKey,
-            isPlaying: true,
-            pcmBuffer: samples,
-          );
-          break;
-      }
-    };
 
     _ctx.fileSystemService =
         widget.fileSystemService ??
@@ -307,7 +232,7 @@ class _MainAppShellState extends State<MainAppShell> {
   void _bindTunerViewModel(TunerViewModel vm) {
     _unbindTunerViewModel();
     _ctx.boundViewModel = vm;
-    _ctx.modularRackViewModel.bindTunerViewModel(vm);
+    _ctx.testModularRackViewModel?.bindTunerViewModel(vm);
     _ctx.terminalKernel.synthVoicePool = vm.polyphonicVoicePool;
     _ctx.terminalKernel.scorePlaybackCoordinator = ScorePlaybackTerminalAdapter(
       vm.scorePlaybackCoordinator,
@@ -417,15 +342,7 @@ class _MainAppShellState extends State<MainAppShell> {
     _ctx.terminalKernel.scorePlaybackCoordinator = null;
     _ctx.terminalKernel.synthVoicePool = null;
     _ctx.terminalKernel.dispose();
-    if (_ownsModularRackVm) {
-      _ctx.modularRackViewModel.dispose();
-    }
-    if (_ownsDjConsoleVm) {
-      _ctx.djConsoleViewModel.dispose();
-    }
-    if (_ownsMediaVaultVm) {
-      _ctx.mediaVaultViewModel.dispose();
-    }
+    _ctx.disposeViewModels();
     super.dispose();
   }
 
