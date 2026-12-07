@@ -43,8 +43,8 @@ class AudioSynthesizerService implements IAudioSynthesizerService {
   final bool _ownsDrone;
 
   // Buffers PCM pre-calculados en memoria RAM para el fallback legacy.
-  late final Uint8List _downbeatBytes;
-  late final Uint8List _offbeatBytes;
+  Uint8List? _downbeatBytes;
+  Uint8List? _offbeatBytes;
 
   bool _isDiapasonPlaying = false;
   double _activeDiapasonFrequency = 0.0;
@@ -244,12 +244,14 @@ class AudioSynthesizerService implements IAudioSynthesizerService {
        _ownsNote = ownsNote,
        _droneChannel = droneChannel,
        _ownsDrone = ownsDrone {
-    _downbeatBytes = PcmWavSynthesizer.generateMetronomeClickWav(
-      isDownbeat: true,
-    );
-    _offbeatBytes = PcmWavSynthesizer.generateMetronomeClickWav(
-      isDownbeat: false,
-    );
+    if (!isUsingNativeEngine) {
+      _downbeatBytes = PcmWavSynthesizer.generateMetronomeClickWav(
+        isDownbeat: true,
+      );
+      _offbeatBytes = PcmWavSynthesizer.generateMetronomeClickWav(
+        isDownbeat: false,
+      );
+    }
   }
 
   /// Indica si el feature flag [useNativeAudioEngine] fue habilitado.
@@ -322,7 +324,13 @@ class AudioSynthesizerService implements IAudioSynthesizerService {
       return;
     }
 
-    final bytes = isDownbeat ? _downbeatBytes : _offbeatBytes;
+    final bytes = isDownbeat
+        ? (_downbeatBytes ??= PcmWavSynthesizer.generateMetronomeClickWav(
+            isDownbeat: true,
+          ))
+        : (_offbeatBytes ??= PcmWavSynthesizer.generateMetronomeClickWav(
+            isDownbeat: false,
+          ));
     try {
       await _clickChannel.setVolume(clampedVolume);
       await _clickChannel.loadSource(bytes: bytes, loop: false, title: 'Click');
