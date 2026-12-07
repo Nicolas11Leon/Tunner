@@ -7,11 +7,7 @@ class StudioToolbar extends StatelessWidget {
   final List<Widget> children;
   final double? height;
 
-  const StudioToolbar({
-    super.key,
-    required this.children,
-    this.height,
-  });
+  const StudioToolbar({super.key, required this.children, this.height});
 
   @override
   Widget build(BuildContext context) {
@@ -32,9 +28,7 @@ class StudioToolbar extends StatelessWidget {
       ),
       child: SingleChildScrollView(
         scrollDirection: Axis.horizontal,
-        child: Row(
-          children: children,
-        ),
+        child: Row(children: children),
       ),
     );
   }

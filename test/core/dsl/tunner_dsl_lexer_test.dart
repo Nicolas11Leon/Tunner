@@ -12,7 +12,8 @@ void main() {
     });
 
     test('tokens for keywords', () {
-      const source = 'tempo channel connect set note chord rest play pause stop loop';
+      const source =
+          'tempo channel connect set note chord rest play pause stop loop';
       final tokens = lexer.tokenize(source);
 
       expect(lexer.diagnostics, isEmpty);
@@ -138,8 +139,14 @@ void main() {
       final tokens = lexer.tokenize(source);
 
       expect(lexer.diagnostics.length, 1);
-      expect(lexer.diagnostics.first.severity, TunnerDslDiagnosticSeverity.error);
-      expect(lexer.diagnostics.first.message, contains('Cadena de texto sin cerrar'));
+      expect(
+        lexer.diagnostics.first.severity,
+        TunnerDslDiagnosticSeverity.error,
+      );
+      expect(
+        lexer.diagnostics.first.message,
+        contains('Cadena de texto sin cerrar'),
+      );
       expect(tokens.last.type, TunnerDslTokenType.eof);
     });
 
@@ -148,8 +155,14 @@ void main() {
       lexer.tokenize(source);
 
       expect(lexer.diagnostics.length, 2);
-      expect(lexer.diagnostics[0].message, contains("Carácter no reconocido en código fuente: '?'"));
-      expect(lexer.diagnostics[1].message, contains("Carácter no reconocido en código fuente: '%'"));
+      expect(
+        lexer.diagnostics[0].message,
+        contains("Carácter no reconocido en código fuente: '?'"),
+      );
+      expect(
+        lexer.diagnostics[1].message,
+        contains("Carácter no reconocido en código fuente: '%'"),
+      );
     });
 
     test('tracks accurate line and column coordinates', () {

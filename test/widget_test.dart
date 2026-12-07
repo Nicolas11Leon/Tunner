@@ -12,8 +12,12 @@ import 'package:tunner/app/studio_composition_root.dart';
 import 'package:tunner/main.dart';
 
 void main() {
-  testWidgets('App smoke test initializes FluteTunerApp', (WidgetTester tester) async {
-    final tempWorkspaceDir = Directory.systemTemp.createTempSync('tunner_widget_test_');
+  testWidgets('App smoke test initializes FluteTunerApp', (
+    WidgetTester tester,
+  ) async {
+    final tempWorkspaceDir = Directory.systemTemp.createTempSync(
+      'tunner_widget_test_',
+    );
     // Replica el mismo árbol de providers que `lib/main.dart` en `runApp`,
     // de forma determinista: Composition Root + TunerViewModel + StudioThemeController.
     final compositionRoot = StudioCompositionRoot.create(
@@ -32,7 +36,8 @@ void main() {
         providers: [
           Provider<StudioCompositionRoot>.value(value: compositionRoot),
           ChangeNotifierProvider(
-            create: (_) => compositionRoot.createTunerViewModel(seedDefaults: true),
+            create: (_) =>
+                compositionRoot.createTunerViewModel(seedDefaults: true),
           ),
           ChangeNotifierProvider.value(value: compositionRoot.themeController),
         ],

@@ -27,6 +27,7 @@ import '../controllers/main_shell_shortcuts.dart';
 import '../controllers/main_shell_snapshots.dart';
 import 'main_shell_inspector.dart';
 import 'main_shell_navigation_tree.dart';
+import 'lazy_indexed_stack.dart';
 
 class MainShellBody {
   final MainShellContext ctx;
@@ -97,7 +98,7 @@ class MainShellBody {
               final isDesktop = constraints.maxWidth >= 900;
               final tokens = StudioThemeScope.of(context);
 
-              final viewportContent = IndexedStack(
+              final viewportContent = LazyIndexedStack(
                 index: ctx.currentIndex,
                 children: [
                   TickerMode(
@@ -137,9 +138,11 @@ class MainShellBody {
                   ),
                   TickerMode(
                     enabled: 3 == ctx.currentIndex,
-                    child: ModularStudioRackView(
-                      viewModel: ctx.modularRackViewModel,
-                    ),
+                    child: ctx.modularRackViewModelOrNull == null
+                        ? const SizedBox.shrink()
+                        : ModularStudioRackView(
+                            viewModel: ctx.modularRackViewModel,
+                          ),
                   ),
                   TickerMode(
                     enabled: 4 == ctx.currentIndex,
@@ -168,9 +171,11 @@ class MainShellBody {
                   ),
                   TickerMode(
                     enabled: 5 == ctx.currentIndex,
-                    child: DjStudioWorkstationView(
-                      viewModel: ctx.djConsoleViewModel,
-                    ),
+                    child: ctx.djConsoleViewModelOrNull == null
+                        ? const SizedBox.shrink()
+                        : DjStudioWorkstationView(
+                            viewModel: ctx.djConsoleViewModel,
+                          ),
                   ),
                 ],
               );
@@ -231,11 +236,17 @@ class MainShellBody {
                           );
                         },
                       ),
-                      secondaryView: ctx.currentIndex == 3
-                          ? const TunerScreen()
-                          : ModularStudioRackView(
+                      secondaryView: ctx.currentIndex == 1
+                          ? ModularStudioRackView(
                               viewModel: ctx.modularRackViewModel,
-                            ),
+                            )
+                          : ctx.currentIndex == 3
+                          ? const TunerScreen()
+                          : (ctx.modularRackViewModelOrNull == null
+                                ? const SizedBox.shrink()
+                                : ModularStudioRackView(
+                                    viewModel: ctx.modularRackViewModel,
+                                  )),
                       onOpenSearch: () =>
                           fileActions.openCommandPalette(viewModel),
                       onOpenShortcuts: () =>

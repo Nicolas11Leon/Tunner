@@ -44,47 +44,60 @@ void main() {
       expect(bd.getUint32(40, Endian.little), pcmBytesCount);
     });
 
-    test('generateMetronomeClickWav differentiates downbeat and off-beat durations', () {
-      final downbeatWav = PcmWavSynthesizer.generateMetronomeClickWav(isDownbeat: true);
-      final offbeatWav = PcmWavSynthesizer.generateMetronomeClickWav(isDownbeat: false);
+    test(
+      'generateMetronomeClickWav differentiates downbeat and off-beat durations',
+      () {
+        final downbeatWav = PcmWavSynthesizer.generateMetronomeClickWav(
+          isDownbeat: true,
+        );
+        final offbeatWav = PcmWavSynthesizer.generateMetronomeClickWav(
+          isDownbeat: false,
+        );
 
-      expect(downbeatWav.length, greaterThan(44));
-      expect(offbeatWav.length, greaterThan(44));
+        expect(downbeatWav.length, greaterThan(44));
+        expect(offbeatWav.length, greaterThan(44));
 
-      // Downbeat is 25ms, offbeat is 18ms -> downbeat buffer must be strictly larger
-      expect(downbeatWav.length, greaterThan(offbeatWav.length));
+        // Downbeat is 25ms, offbeat is 18ms -> downbeat buffer must be strictly larger
+        expect(downbeatWav.length, greaterThan(offbeatWav.length));
 
-      // 44100 * 0.025 = 1102.5 -> 1103 samples * 2 bytes = 2206 bytes + 44 = 2250 bytes
-      expect(downbeatWav.length, 44 + (44100 * 0.025).round() * 2);
-      // 44100 * 0.018 = 793.8 -> 794 samples * 2 bytes = 1588 bytes + 44 = 1632 bytes
-      expect(offbeatWav.length, 44 + (44100 * 0.018).round() * 2);
-    });
+        // 44100 * 0.025 = 1102.5 -> 1103 samples * 2 bytes = 2206 bytes + 44 = 2250 bytes
+        expect(downbeatWav.length, 44 + (44100 * 0.025).round() * 2);
+        // 44100 * 0.018 = 793.8 -> 794 samples * 2 bytes = 1588 bytes + 44 = 1632 bytes
+        expect(offbeatWav.length, 44 + (44100 * 0.018).round() * 2);
+      },
+    );
 
-    test('generateSineToneWav synthesizes valid sine wave without clipping', () {
-      final toneWav = PcmWavSynthesizer.generateSineToneWav(
-        frequency: 440.0,
-        durationSeconds: 0.1, // 100 ms
-        sampleRate: 44100,
-      );
+    test(
+      'generateSineToneWav synthesizes valid sine wave without clipping',
+      () {
+        final toneWav = PcmWavSynthesizer.generateSineToneWav(
+          frequency: 440.0,
+          durationSeconds: 0.1, // 100 ms
+          sampleRate: 44100,
+        );
 
-      final expectedSamples = (44100 * 0.1).round();
-      expect(toneWav.length, 44 + expectedSamples * 2);
+        final expectedSamples = (44100 * 0.1).round();
+        expect(toneWav.length, 44 + expectedSamples * 2);
 
-      // Verify samples are non-zero and within 16-bit range
-      final bd = ByteData.sublistView(toneWav, 44);
-      int nonZeroCount = 0;
-      for (int i = 0; i < expectedSamples; i++) {
-        final sample = bd.getInt16(i * 2, Endian.little);
-        expect(sample, inInclusiveRange(-32768, 32767));
-        if (sample.abs() > 100) nonZeroCount++;
-      }
-      expect(nonZeroCount, greaterThan(expectedSamples ~/ 2));
-    });
+        // Verify samples are non-zero and within 16-bit range
+        final bd = ByteData.sublistView(toneWav, 44);
+        int nonZeroCount = 0;
+        for (int i = 0; i < expectedSamples; i++) {
+          final sample = bd.getInt16(i * 2, Endian.little);
+          expect(sample, inInclusiveRange(-32768, 32767));
+          if (sample.abs() > 100) nonZeroCount++;
+        }
+        expect(nonZeroCount, greaterThan(expectedSamples ~/ 2));
+      },
+    );
 
     test('generateSineToneWav supports all historical tuning frequencies', () {
       final freqs = [415.0, 432.0, 440.0, 442.0, 444.0, 466.0];
       for (final f in freqs) {
-        final wav = PcmWavSynthesizer.generateSineToneWav(frequency: f, durationSeconds: 0.05);
+        final wav = PcmWavSynthesizer.generateSineToneWav(
+          frequency: f,
+          durationSeconds: 0.05,
+        );
         expect(wav.length, greaterThan(44));
         expect(String.fromCharCodes(wav.sublist(0, 4)), 'RIFF');
       }

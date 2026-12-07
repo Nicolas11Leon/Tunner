@@ -17,7 +17,7 @@ import '../domain/timeline_project_entity.dart';
 
 /// Carga minima por activo referenciado enviada al Isolate de mixdown.
 class MixdownAssetInput {
-  final Float64List? pcmSamples;
+  final Float32List? pcmSamples;
   final int sampleRate;
   final MediaAssetKind kind;
   final Uint8List? rawBytes;
@@ -123,11 +123,11 @@ class TimelineMixdownIsolateHelper {
   /// Los [Float64List] se referencian sin copiar en el hilo llamador; la unica
   /// copia ocurre al cruzar la frontera del Isolate y es proporcional al PCM
   /// realmente mezclado.
-  static Map<String, Float64List> collectReferencedPcm(
+  static Map<String, Float32List> collectReferencedPcm(
     TimelineProjectEntity project,
     Map<String, MediaAssetEntity> assetsById,
   ) {
-    final pcm = <String, Float64List>{};
+    final pcm = <String, Float32List>{};
     for (final track in project.tracks) {
       if (!project.isTrackAudible(track)) continue;
       for (final clip in track.clips) {
@@ -221,7 +221,7 @@ class TimelineMixdownIsolateHelper {
   /// Nucleo puro del mezclador: opera solo sobre PCM por identificador de activo.
   static MediaExportResult renderWavMixdownFromPcm({
     required TimelineProjectEntity project,
-    required Map<String, Float64List> pcmByAssetId,
+    required Map<String, Float32List> pcmByAssetId,
     required String fileName,
     int sampleRate = defaultExportSampleRate,
     ResampleQuality resampleQuality = ResampleQuality.windowedSinc,
@@ -357,9 +357,9 @@ class TimelineMixdownIsolateHelper {
 
     const codec = CanonicalWavCodec();
     const midiRenderer = MidiSmfRenderer();
-    final resampledCache = <String, Float64List>{};
+    final resampledCache = <String, Float32List>{};
 
-    Float64List? resolveAssetAudioAtTargetRate(String assetId) {
+    Float32List? resolveAssetAudioAtTargetRate(String assetId) {
       if (resampledCache.containsKey(assetId)) {
         return resampledCache[assetId];
       }
@@ -378,7 +378,7 @@ class TimelineMixdownIsolateHelper {
           polyphonicPool: polyphonicPool,
         );
         final int frames = midiStereo.frameCount;
-        final mono = Float64List(frames);
+        final mono = Float32List(frames);
         for (int i = 0; i < frames; i++) {
           mono[i] = 0.5 * (midiStereo.left[i] + midiStereo.right[i]);
         }
@@ -388,11 +388,13 @@ class TimelineMixdownIsolateHelper {
 
       // 2. PCM ya presente en memoria -> remuestrear desde input.sampleRate -> targetRate
       if (input.pcmSamples != null && input.pcmSamples!.isNotEmpty) {
-        final resampled = AudioResampler.resample(
-          input.pcmSamples!,
-          sourceRate: input.sampleRate,
-          targetRate: targetRate,
-          quality: resampleQuality,
+        final resampled = Float32List.fromList(
+          AudioResampler.resample(
+            input.pcmSamples!,
+            sourceRate: input.sampleRate,
+            targetRate: targetRate,
+            quality: resampleQuality,
+          ),
         );
         resampledCache[assetId] = resampled;
         return resampled;
@@ -402,11 +404,13 @@ class TimelineMixdownIsolateHelper {
       if (input.rawBytes != null && input.rawBytes!.length >= 44) {
         final decoded = codec.tryDecode(input.rawBytes!);
         if (decoded != null && decoded.samples.isNotEmpty) {
-          final resampled = AudioResampler.resample(
-            decoded.samples,
-            sourceRate: decoded.sampleRate,
-            targetRate: targetRate,
-            quality: resampleQuality,
+          final resampled = Float32List.fromList(
+            AudioResampler.resample(
+              decoded.samples,
+              sourceRate: decoded.sampleRate,
+              targetRate: targetRate,
+              quality: resampleQuality,
+            ),
           );
           resampledCache[assetId] = resampled;
           return resampled;

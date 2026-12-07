@@ -16,7 +16,9 @@ class StudioDebugLogger implements IStudioLogger {
     Object? error,
     StackTrace? stackTrace,
   }) {
-    debugPrint('[WARN][$tag] $message${error != null ? ' | error: $error' : ''}');
+    debugPrint(
+      '[WARN][$tag] $message${error != null ? ' | error: $error' : ''}',
+    );
     if (stackTrace != null && kDebugMode) {
       debugPrint(stackTrace.toString());
     }
@@ -29,7 +31,9 @@ class StudioDebugLogger implements IStudioLogger {
     Object? error,
     StackTrace? stackTrace,
   }) {
-    debugPrint('[ERROR][$tag] $message${error != null ? ' | error: $error' : ''}');
+    debugPrint(
+      '[ERROR][$tag] $message${error != null ? ' | error: $error' : ''}',
+    );
     if (stackTrace != null && kDebugMode) {
       debugPrint(stackTrace.toString());
     }

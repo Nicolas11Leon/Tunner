@@ -110,19 +110,25 @@ void main() {
       expect(xfaderVal, closeTo(-0.45, 1e-4));
     });
 
-    test('dsp status reports real full-duplex audio telemetry from matrix', () async {
-      final res = await kernel.execute('dsp status');
-      expect(res.isSuccess, isTrue);
-      expect(res.message, contains('FULL-DUPLEX'));
-      expect(res.message, contains('44.1 kHz (44100 Hz)'));
-      expect(res.message, contains('512 muestras'));
-    });
+    test(
+      'dsp status reports real full-duplex audio telemetry from matrix',
+      () async {
+        final res = await kernel.execute('dsp status');
+        expect(res.isSuccess, isTrue);
+        expect(res.message, contains('FULL-DUPLEX'));
+        expect(res.message, contains('44.1 kHz (44100 Hz)'));
+        expect(res.message, contains('512 muestras'));
+      },
+    );
 
-    test('fs ls reports real project files from fileSystemRepository', () async {
-      final res = await kernel.execute('fs ls');
-      expect(res.isSuccess, isTrue);
-      expect(res.message, contains('real_session.tunner'));
-    });
+    test(
+      'fs ls reports real project files from fileSystemRepository',
+      () async {
+        final res = await kernel.execute('fs ls');
+        expect(res.isSuccess, isTrue);
+        expect(res.message, contains('real_session.tunner'));
+      },
+    );
 
     test('theme set dispatches theme change', () async {
       final res = await kernel.execute('theme set "Tokyo Cyberpunk"');
@@ -221,12 +227,15 @@ void main() {
       expect(resTap.isSuccess, isTrue);
     });
 
-    test('registerHandler dispatches custom ITerminalCommandHandler in O(1)', () async {
-      kernel.registerHandler(_EchoTestHandler());
-      final res = await kernel.execute('echo_custom hello world');
-      expect(res.isSuccess, isTrue);
-      expect(res.message, 'echo_custom:hello,world');
-    });
+    test(
+      'registerHandler dispatches custom ITerminalCommandHandler in O(1)',
+      () async {
+        kernel.registerHandler(_EchoTestHandler());
+        final res = await kernel.execute('echo_custom hello world');
+        expect(res.isSuccess, isTrue);
+        expect(res.message, 'echo_custom:hello,world');
+      },
+    );
   });
 }
 

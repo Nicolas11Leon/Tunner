@@ -323,7 +323,10 @@ class StudioCompositionRoot {
         disablePlatformPlugin: _disablePlatformPlugins,
       ),
       metronomeService: MetronomeService(),
-      recorderService: PracticeRecorderService(),
+      recorderService: PracticeRecorderService(
+        disablePlatformPlugin: _disablePlatformPlugins,
+        isUsingNativeEngine: audioSynthesizerService.isUsingNativeEngine,
+      ),
       persistenceService: JsonLocalPersistenceService(
         documentsPathProvider: platformFileGateway.getDocumentsDirectoryPath,
       ),
@@ -355,7 +358,10 @@ class StudioCompositionRoot {
   /// Crea el ViewModel de la Consola DJ con motor de audio unificado inyectado.
   DjConsoleViewModel createDjConsoleViewModel() {
     return DjConsoleViewModel(
-      deckAudioPlayer: DjDeckAudioService(audioEngine: audioEngine),
+      deckAudioPlayer: DjDeckAudioService(
+        audioEngine: audioEngine,
+        graphEngine: nativeAudioEngine,
+      ),
       audioSynthesizer: audioSynthesizerService,
       fileSystemRepository: fileSystemService.fileSystemRepository,
       persistenceService: DjKeymapPersistenceService(),

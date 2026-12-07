@@ -5,17 +5,20 @@ import 'package:tunner/features/guided_lessons/domain/guided_lesson_evaluator.da
 
 void main() {
   group('GuidedLessonEntity & CuratedLessons Domain Tests', () {
-    test('CuratedGuidedLessons contains all 4 canonical lessons with valid steps', () {
-      final lessons = CuratedGuidedLessons.all;
-      expect(lessons.length, 4);
+    test(
+      'CuratedGuidedLessons contains all 4 canonical lessons with valid steps',
+      () {
+        final lessons = CuratedGuidedLessons.all;
+        expect(lessons.length, 4);
 
-      for (final lesson in lessons) {
-        expect(lesson.id, isNotEmpty);
-        expect(lesson.title, isNotEmpty);
-        expect(lesson.steps, isNotEmpty);
-        expect(lesson.totalSteps, greaterThanOrEqualTo(3));
-      }
-    });
+        for (final lesson in lessons) {
+          expect(lesson.id, isNotEmpty);
+          expect(lesson.title, isNotEmpty);
+          expect(lesson.steps, isNotEmpty);
+          expect(lesson.totalSteps, greaterThanOrEqualTo(3));
+        }
+      },
+    );
 
     test('GuidedLessonProgressEntity calculates progress ratios correctly', () {
       final lesson = CuratedGuidedLessons.all.first;
@@ -72,14 +75,17 @@ void main() {
       );
     });
 
-    test('startLesson initializes session at step 0 with 0 sustained seconds', () {
-      final progress = evaluator.startLesson(testLesson);
-      expect(progress.currentStepIndex, 0);
-      expect(progress.sustainedSeconds, 0.0);
-      expect(progress.isStepComplete, isFalse);
-      expect(progress.isLessonComplete, isFalse);
-      expect(evaluator.hasActiveLesson, isTrue);
-    });
+    test(
+      'startLesson initializes session at step 0 with 0 sustained seconds',
+      () {
+        final progress = evaluator.startLesson(testLesson);
+        expect(progress.currentStepIndex, 0);
+        expect(progress.sustainedSeconds, 0.0);
+        expect(progress.isStepComplete, isFalse);
+        expect(progress.isLessonComplete, isFalse);
+        expect(evaluator.hasActiveLesson, isTrue);
+      },
+    );
 
     test('evaluateSample ignores silence and invalid pitch', () {
       evaluator.startLesson(testLesson);
@@ -122,54 +128,60 @@ void main() {
       expect(p?.sustainedSeconds, 0.0);
     });
 
-    test('evaluateSample accumulates sustained time for target note in tune', () {
-      evaluator.startLesson(testLesson);
+    test(
+      'evaluateSample accumulates sustained time for target note in tune',
+      () {
+        evaluator.startLesson(testLesson);
 
-      // La4 in tune (cents: +2.0)
-      final p1 = evaluator.evaluateSample(
-        frequencyHz: 440.5,
-        cents: 2.0,
-        detectedNoteName: 'La4',
-        deltaSeconds: 0.4,
-      );
+        // La4 in tune (cents: +2.0)
+        final p1 = evaluator.evaluateSample(
+          frequencyHz: 440.5,
+          cents: 2.0,
+          detectedNoteName: 'La4',
+          deltaSeconds: 0.4,
+        );
 
-      expect(p1?.sustainedSeconds, closeTo(0.4, 0.001));
-      expect(p1?.isStepComplete, isFalse);
+        expect(p1?.sustainedSeconds, closeTo(0.4, 0.001));
+        expect(p1?.isStepComplete, isFalse);
 
-      final p2 = evaluator.evaluateSample(
-        frequencyHz: 440.2,
-        cents: 1.0,
-        detectedNoteName: 'A4', // Equivalencia Solfege / Cifrado
-        deltaSeconds: 0.4,
-      );
+        final p2 = evaluator.evaluateSample(
+          frequencyHz: 440.2,
+          cents: 1.0,
+          detectedNoteName: 'A4', // Equivalencia Solfege / Cifrado
+          deltaSeconds: 0.4,
+        );
 
-      expect(p2?.sustainedSeconds, closeTo(0.8, 0.001));
-    });
+        expect(p2?.sustainedSeconds, closeTo(0.8, 0.001));
+      },
+    );
 
-    test('Completes step and advances to step 1 when target duration reached', () {
-      evaluator.startLesson(testLesson);
+    test(
+      'Completes step and advances to step 1 when target duration reached',
+      () {
+        evaluator.startLesson(testLesson);
 
-      // Target duration is 1.0s. Send 1.1s total.
-      evaluator.evaluateSample(
-        frequencyHz: 440.0,
-        cents: 0.0,
-        detectedNoteName: 'La4',
-        deltaSeconds: 0.6,
-      );
+        // Target duration is 1.0s. Send 1.1s total.
+        evaluator.evaluateSample(
+          frequencyHz: 440.0,
+          cents: 0.0,
+          detectedNoteName: 'La4',
+          deltaSeconds: 0.6,
+        );
 
-      final p = evaluator.evaluateSample(
-        frequencyHz: 440.0,
-        cents: 0.0,
-        detectedNoteName: 'La4',
-        deltaSeconds: 0.5,
-      );
+        final p = evaluator.evaluateSample(
+          frequencyHz: 440.0,
+          cents: 0.0,
+          detectedNoteName: 'La4',
+          deltaSeconds: 0.5,
+        );
 
-      // Paso 0 completado -> avanza a paso 1
-      expect(p?.currentStepIndex, 1);
-      expect(p?.sustainedSeconds, 0.0);
-      expect(p?.isStepComplete, isTrue);
-      expect(p?.isLessonComplete, isFalse);
-    });
+        // Paso 0 completado -> avanza a paso 1
+        expect(p?.currentStepIndex, 1);
+        expect(p?.sustainedSeconds, 0.0);
+        expect(p?.isStepComplete, isTrue);
+        expect(p?.isLessonComplete, isFalse);
+      },
+    );
 
     test('Completes lesson when final step is fulfilled', () {
       evaluator.startLesson(testLesson);

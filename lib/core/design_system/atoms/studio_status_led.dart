@@ -2,13 +2,7 @@ import 'package:flutter/material.dart';
 import '../studio_theme_provider.dart';
 
 /// Estado operativo reflejado por el micro-LED de estudio.
-enum StudioLedState {
-  off,
-  active,
-  success,
-  warning,
-  danger,
-}
+enum StudioLedState { off, active, success, warning, danger }
 
 /// Átomo de UI: Micro-indicador LED de Estado de Estudio (StudioStatusLed).
 ///

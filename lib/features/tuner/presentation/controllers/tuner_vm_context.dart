@@ -113,6 +113,7 @@ class TunerVmContext {
   double cents = 0.0;
   bool isRecording = false;
   Timer? silenceTimer;
+  int consecutiveSilenceChecks = 0;
   bool isDisposed = false;
 
   bool isMetronomePlaying = false;
@@ -134,7 +135,19 @@ class TunerVmContext {
   HierarchicalNote? expectedNote;
   HierarchicalNote? lastEvaluatedNote;
   bool isNoteCorrect = false;
+  static const int maxMeasureHistoryEntries = 256;
+  static const int maxSessionHistoryEntries = 50;
+
   final Map<int, PlayedRecord> measureHistory = {};
+
+  /// Añade un registro de compás limitando el tamaño máximo a [maxMeasureHistoryEntries].
+  void addMeasureRecord(int key, PlayedRecord record) {
+    measureHistory[key] = record;
+    if (measureHistory.length > maxMeasureHistoryEntries) {
+      final oldestKey = measureHistory.keys.first;
+      measureHistory.remove(oldestKey);
+    }
+  }
 
   InstrumentProfileEntity activeInstrument = InstrumentProfileEntity.flute;
 
@@ -143,6 +156,14 @@ class TunerVmContext {
   final List<NoteEvaluationEntity> activeEvaluations = [];
   PracticeReportEntity? lastReport;
   final List<PracticeReportEntity> sessionHistory = [];
+
+  /// Añade un reporte de sesión limitando el tamaño máximo a [maxSessionHistoryEntries].
+  void addSessionReport(PracticeReportEntity report) {
+    sessionHistory.add(report);
+    if (sessionHistory.length > maxSessionHistoryEntries) {
+      sessionHistory.removeAt(0);
+    }
+  }
 
   TunnerThemeMode themeMode = TunnerThemeMode.obsidianStudio;
   TunnerThemePalette currentPalette = TunnerThemePalette.obsidianStudio;

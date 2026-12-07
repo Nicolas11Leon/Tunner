@@ -6,23 +6,26 @@ void main() {
   group('HarmonicReferenceSynth Procedural Audio Tests', () {
     final synth = HarmonicReferenceSynth(sampleRate: 44100);
 
-    test('Synthesizes pure reference chord buffer with correct length and sample bounds', () {
-      final buffer = synth.generateChordBuffer(
-        rootFrequency: 261.63,
-        roles: [HarmonicRole.root, HarmonicRole.perfectFifth],
-        durationMs: 500,
-        volume: 0.5,
-      );
+    test(
+      'Synthesizes pure reference chord buffer with correct length and sample bounds',
+      () {
+        final buffer = synth.generateChordBuffer(
+          rootFrequency: 261.63,
+          roles: [HarmonicRole.root, HarmonicRole.perfectFifth],
+          durationMs: 500,
+          volume: 0.5,
+        );
 
-      // 44100 * 0.5 = 22050 samples
-      expect(buffer.length, 22050);
+        // 44100 * 0.5 = 22050 samples
+        expect(buffer.length, 22050);
 
-      // Verify no NaN or infinite values
-      expect(buffer.every((s) => !s.isNaN && !s.isInfinite), isTrue);
+        // Verify no NaN or infinite values
+        expect(buffer.every((s) => !s.isNaN && !s.isInfinite), isTrue);
 
-      // Verify bounded by [-1.0, 1.0]
-      expect(buffer.every((s) => s >= -1.0 && s <= 1.0), isTrue);
-    });
+        // Verify bounded by [-1.0, 1.0]
+        expect(buffer.every((s) => s >= -1.0 && s <= 1.0), isTrue);
+      },
+    );
 
     test('Returns empty buffer when parameters are invalid', () {
       final emptyRoot = synth.generateChordBuffer(

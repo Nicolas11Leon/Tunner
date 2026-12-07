@@ -22,19 +22,22 @@ void main() {
       return buffer;
     }
 
-    test('Converts PCM 16-bit little-endian bytes to normalized floats accurately', () {
-      final bytes = Uint8List(4);
-      final byteData = ByteData.sublistView(bytes);
-      // Sample 0: +16384 (0.5)
-      byteData.setInt16(0, 16384, Endian.little);
-      // Sample 1: -32768 (-1.0)
-      byteData.setInt16(2, -32768, Endian.little);
+    test(
+      'Converts PCM 16-bit little-endian bytes to normalized floats accurately',
+      () {
+        final bytes = Uint8List(4);
+        final byteData = ByteData.sublistView(bytes);
+        // Sample 0: +16384 (0.5)
+        byteData.setInt16(0, 16384, Endian.little);
+        // Sample 1: -32768 (-1.0)
+        byteData.setInt16(2, -32768, Endian.little);
 
-      final floats = McleodPitchMethod.convertPcm16BytesToFloats(bytes);
-      expect(floats.length, equals(2));
-      expect(floats[0], closeTo(0.5, 0.001));
-      expect(floats[1], closeTo(-1.0, 0.001));
-    });
+        final floats = McleodPitchMethod.convertPcm16BytesToFloats(bytes);
+        expect(floats.length, equals(2));
+        expect(floats[0], closeTo(0.5, 0.001));
+        expect(floats[1], closeTo(-1.0, 0.001));
+      },
+    );
 
     test('Rejects silence below the RMS noise gate threshold', () {
       final silenceBuffer = Float64List(2048); // All zeros
@@ -46,21 +49,24 @@ void main() {
       expect(result.rms, equals(0.0));
     });
 
-    test('Accurately estimates Concert Pitch A4 (440.0 Hz) with sub-cent precision', () {
-      final buffer = generateSineWave(
-        frequency: 440.0,
-        length: 2048,
-        amplitude: 0.75,
-        sampleRate: sampleRate,
-      );
+    test(
+      'Accurately estimates Concert Pitch A4 (440.0 Hz) with sub-cent precision',
+      () {
+        final buffer = generateSineWave(
+          frequency: 440.0,
+          length: 2048,
+          amplitude: 0.75,
+          sampleRate: sampleRate,
+        );
 
-      final result = mpm.estimatePitch(buffer, sampleRate: sampleRate);
+        final result = mpm.estimatePitch(buffer, sampleRate: sampleRate);
 
-      expect(result.pitched, isTrue);
-      expect(result.pitchHz, closeTo(440.0, 0.5));
-      expect(result.clarity, greaterThan(0.95));
-      expect(result.rms, greaterThan(0.4));
-    });
+        expect(result.pitched, isTrue);
+        expect(result.pitchHz, closeTo(440.0, 0.5));
+        expect(result.clarity, greaterThan(0.95));
+        expect(result.rms, greaterThan(0.4));
+      },
+    );
 
     test('Accurately estimates Middle C (C4, 261.63 Hz)', () {
       final buffer = generateSineWave(
@@ -104,11 +110,17 @@ void main() {
 
       final omega = 2.0 * math.pi * freq / sampleRate;
       for (int i = 0; i < length; i++) {
-        final sampleVal = (0.8 * math.sin(omega * i) * 32767.0).round().clamp(-32768, 32767);
+        final sampleVal = (0.8 * math.sin(omega * i) * 32767.0).round().clamp(
+          -32768,
+          32767,
+        );
         byteData.setInt16(i * 2, sampleVal, Endian.little);
       }
 
-      final result = mpm.estimatePitchFromPcm16(pcmBytes, sampleRate: sampleRate);
+      final result = mpm.estimatePitchFromPcm16(
+        pcmBytes,
+        sampleRate: sampleRate,
+      );
 
       expect(result.pitched, isTrue);
       expect(result.pitchHz, closeTo(440.0, 0.5));

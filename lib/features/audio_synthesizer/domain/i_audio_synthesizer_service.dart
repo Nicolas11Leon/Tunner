@@ -7,7 +7,10 @@ abstract class IAudioSynthesizerService {
   ///
   /// * [isDownbeat]: True si es el primer pulso del compás (acento agudo).
   /// * [volume]: Ganancia normalizada entre 0.0 y 1.0.
-  Future<void> playMetronomeClick({required bool isDownbeat, double volume = 1.0});
+  Future<void> playMetronomeClick({
+    required bool isDownbeat,
+    double volume = 1.0,
+  });
 
   /// Inicia el tono continuo de diapasón a la frecuencia especificada en [frequency] (Hz).
   Future<void> startDiapasonTone(double frequency, {double volume = 0.8});
@@ -62,10 +65,16 @@ class NoOpAudioSynthesizerService implements IAudioSynthesizerService {
   bool get isDroneLoopPlaying => false;
 
   @override
-  Future<void> playMetronomeClick({required bool isDownbeat, double volume = 1.0}) async {}
+  Future<void> playMetronomeClick({
+    required bool isDownbeat,
+    double volume = 1.0,
+  }) async {}
 
   @override
-  Future<void> startDiapasonTone(double frequency, {double volume = 0.8}) async {}
+  Future<void> startDiapasonTone(
+    double frequency, {
+    double volume = 0.8,
+  }) async {}
 
   @override
   Future<void> stopDiapasonTone() async {}
@@ -78,7 +87,10 @@ class NoOpAudioSynthesizerService implements IAudioSynthesizerService {
   }) async {}
 
   @override
-  Future<void> startDroneLoop(Uint8List wavBytes, {double volume = 0.7}) async {}
+  Future<void> startDroneLoop(
+    Uint8List wavBytes, {
+    double volume = 0.7,
+  }) async {}
 
   @override
   Future<void> playPcmWav(Uint8List wavBytes, {double volume = 0.8}) async {}

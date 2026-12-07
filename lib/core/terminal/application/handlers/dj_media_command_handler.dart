@@ -6,39 +6,39 @@ import '../../domain/tunner_os_command_entity.dart';
 
 /// Manejador modular de comandos de DJ, sintetizador polifonico y reproduccion de partitura.
 class DjMediaCommandHandler implements ITerminalCommandHandler {
-  final void Function(String deckId, String trackTitle)? Function() _getOnDjLoadTrack;
+  final void Function(String deckId, String trackTitle)? Function()
+  _getOnDjLoadTrack;
   final void Function(String deckId)? Function() _getOnDjTogglePlay;
   final void Function(String deckId)? Function() _getOnDjPlayDeck;
   final void Function(String deckId)? Function() _getOnDjPauseDeck;
   final void Function(double val)? Function() _getOnDjSetCrossfader;
   final ISynthVoicePoolPort? Function() _getSynthVoicePool;
-  final Future<void> Function(int midiNote, double velocity)? Function() _getOnTriggerSynthNote;
+  final Future<void> Function(int midiNote, double velocity)? Function()
+  _getOnTriggerSynthNote;
   final ITerminalScorePort? Function() _getScorePlaybackCoordinator;
 
   const DjMediaCommandHandler({
-    required void Function(String deckId, String trackTitle)? Function() getOnDjLoadTrack,
+    required void Function(String deckId, String trackTitle)? Function()
+    getOnDjLoadTrack,
     required void Function(String deckId)? Function() getOnDjTogglePlay,
     required void Function(String deckId)? Function() getOnDjPlayDeck,
     required void Function(String deckId)? Function() getOnDjPauseDeck,
     required void Function(double val)? Function() getOnDjSetCrossfader,
     required ISynthVoicePoolPort? Function() getSynthVoicePool,
-    required Future<void> Function(int midiNote, double velocity)? Function() getOnTriggerSynthNote,
+    required Future<void> Function(int midiNote, double velocity)? Function()
+    getOnTriggerSynthNote,
     required ITerminalScorePort? Function() getScorePlaybackCoordinator,
-  })  : _getOnDjLoadTrack = getOnDjLoadTrack,
-        _getOnDjTogglePlay = getOnDjTogglePlay,
-        _getOnDjPlayDeck = getOnDjPlayDeck,
-        _getOnDjPauseDeck = getOnDjPauseDeck,
-        _getOnDjSetCrossfader = getOnDjSetCrossfader,
-        _getSynthVoicePool = getSynthVoicePool,
-        _getOnTriggerSynthNote = getOnTriggerSynthNote,
-        _getScorePlaybackCoordinator = getScorePlaybackCoordinator;
+  }) : _getOnDjLoadTrack = getOnDjLoadTrack,
+       _getOnDjTogglePlay = getOnDjTogglePlay,
+       _getOnDjPlayDeck = getOnDjPlayDeck,
+       _getOnDjPauseDeck = getOnDjPauseDeck,
+       _getOnDjSetCrossfader = getOnDjSetCrossfader,
+       _getSynthVoicePool = getSynthVoicePool,
+       _getOnTriggerSynthNote = getOnTriggerSynthNote,
+       _getScorePlaybackCoordinator = getScorePlaybackCoordinator;
 
   @override
-  Set<String> get supportedDomains => const {
-        'dj',
-        'synth',
-        'score',
-      };
+  Set<String> get supportedDomains => const {'dj', 'synth', 'score'};
 
   @override
   TunnerOsCommandResult execute(
@@ -54,20 +54,26 @@ class DjMediaCommandHandler implements ITerminalCommandHandler {
       case 'score':
         return _handleScore(args);
       default:
-        return TunnerOsCommandResult.error("[ERROR] Dominio multimedia no soportado: '$domain'.");
+        return TunnerOsCommandResult.error(
+          "[ERROR] Dominio multimedia no soportado: '$domain'.",
+        );
     }
   }
 
   TunnerOsCommandResult _handleDj(List<String> args) {
     if (args.isEmpty) {
-      return TunnerOsCommandResult.error('Sintaxis: dj [load|play|pause|xfader] ...');
+      return TunnerOsCommandResult.error(
+        'Sintaxis: dj [load|play|pause|xfader] ...',
+      );
     }
 
     final action = args[0].toLowerCase();
     switch (action) {
       case 'load':
         if (args.length < 3) {
-          return TunnerOsCommandResult.error('Sintaxis: dj load <A|B> "<nombre_o_sintesis>"');
+          return TunnerOsCommandResult.error(
+            'Sintaxis: dj load <A|B> "<nombre_o_sintesis>"',
+          );
         }
         final onDjLoadTrack = _getOnDjLoadTrack();
         if (onDjLoadTrack == null) {
@@ -78,7 +84,9 @@ class DjMediaCommandHandler implements ITerminalCommandHandler {
         final deck = args[1].toUpperCase();
         final track = args.sublist(2).join(' ');
         onDjLoadTrack(deck, track);
-        return TunnerOsCommandResult.success("[OK] Deck $deck: Pista '$track' cargada.");
+        return TunnerOsCommandResult.success(
+          "[OK] Deck $deck: Pista '$track' cargada.",
+        );
 
       case 'play':
         if (args.length < 2) {
@@ -97,7 +105,9 @@ class DjMediaCommandHandler implements ITerminalCommandHandler {
         } else {
           onDjTogglePlay!(deck);
         }
-        return TunnerOsCommandResult.success('[OK] Deck $deck: Reproduccion iniciada.');
+        return TunnerOsCommandResult.success(
+          '[OK] Deck $deck: Reproduccion iniciada.',
+        );
 
       case 'pause':
         if (args.length < 2) {
@@ -116,16 +126,22 @@ class DjMediaCommandHandler implements ITerminalCommandHandler {
         } else {
           onDjTogglePlay!(deck);
         }
-        return TunnerOsCommandResult.success('[OK] Deck $deck: Reproduccion pausada.');
+        return TunnerOsCommandResult.success(
+          '[OK] Deck $deck: Reproduccion pausada.',
+        );
 
       case 'xfader':
       case 'crossfader':
         if (args.length < 2) {
-          return TunnerOsCommandResult.error('Sintaxis: dj xfader <valor de -1.0 a 1.0>');
+          return TunnerOsCommandResult.error(
+            'Sintaxis: dj xfader <valor de -1.0 a 1.0>',
+          );
         }
         final val = double.tryParse(args[1]);
         if (val == null) {
-          return TunnerOsCommandResult.error('Valor numérico inválido para crossfader.');
+          return TunnerOsCommandResult.error(
+            'Valor numérico inválido para crossfader.',
+          );
         }
         final onDjSetCrossfader = _getOnDjSetCrossfader();
         if (onDjSetCrossfader == null) {
@@ -134,17 +150,23 @@ class DjMediaCommandHandler implements ITerminalCommandHandler {
           );
         }
         onDjSetCrossfader(val.clamp(-1.0, 1.0));
-        return TunnerOsCommandResult.success('[OK] Crossfader ajustado a ${val.toStringAsFixed(2)}.');
+        return TunnerOsCommandResult.success(
+          '[OK] Crossfader ajustado a ${val.toStringAsFixed(2)}.',
+        );
 
       default:
-        return TunnerOsCommandResult.error("Acción DJ desconocida: '$action'. Usa 'help' para detalles.");
+        return TunnerOsCommandResult.error(
+          "Acción DJ desconocida: '$action'. Usa 'help' para detalles.",
+        );
     }
   }
 
   TunnerOsCommandResult _handleSynth(List<String> args) {
     final synthVoicePool = _getSynthVoicePool();
     if (synthVoicePool == null) {
-      return TunnerOsCommandResult.error('Sintetizador polifónico no conectado al kernel.');
+      return TunnerOsCommandResult.error(
+        'Sintetizador polifónico no conectado al kernel.',
+      );
     }
     if (args.isEmpty || args[0] == 'status') {
       return TunnerOsCommandResult.success(
@@ -164,7 +186,9 @@ class DjMediaCommandHandler implements ITerminalCommandHandler {
       case 'wave':
       case 'waveform':
         if (args.length < 2) {
-          return TunnerOsCommandResult.error('Sintaxis: synth wave <sine|sawtooth|pulse|triangle>');
+          return TunnerOsCommandResult.error(
+            'Sintaxis: synth wave <sine|sawtooth|pulse|triangle>',
+          );
         }
         final rawWave = args[1].toLowerCase();
         switch (rawWave) {
@@ -207,7 +231,9 @@ class DjMediaCommandHandler implements ITerminalCommandHandler {
         final s = double.tryParse(args[3]);
         final r = double.tryParse(args[4]);
         if (a == null || d == null || s == null || r == null) {
-          return TunnerOsCommandResult.error('Valores numéricos de ADSR inválidos.');
+          return TunnerOsCommandResult.error(
+            'Valores numéricos de ADSR inválidos.',
+          );
         }
         synthVoicePool.attackSeconds = a / 1000.0;
         synthVoicePool.decaySeconds = d / 1000.0;
@@ -219,7 +245,9 @@ class DjMediaCommandHandler implements ITerminalCommandHandler {
 
       case 'note':
         if (args.length < 2) {
-          return TunnerOsCommandResult.error('Sintaxis: synth note <nombre_nota> [velocidad_0_1]');
+          return TunnerOsCommandResult.error(
+            'Sintaxis: synth note <nombre_nota> [velocidad_0_1]',
+          );
         }
         final noteName = args[1];
         final vel = args.length >= 3 ? double.tryParse(args[2]) ?? 0.8 : 0.8;
@@ -241,7 +269,9 @@ class DjMediaCommandHandler implements ITerminalCommandHandler {
       case 'panic':
       case 'silence':
         synthVoicePool.panic();
-        return TunnerOsCommandResult.success('[OK] Silenciadas todas las voces del sintetizador (PANIC)');
+        return TunnerOsCommandResult.success(
+          '[OK] Silenciadas todas las voces del sintetizador (PANIC)',
+        );
 
       default:
         return TunnerOsCommandResult.error(
@@ -253,7 +283,9 @@ class DjMediaCommandHandler implements ITerminalCommandHandler {
   TunnerOsCommandResult _handleScore(List<String> args) {
     final scorePlaybackCoordinator = _getScorePlaybackCoordinator();
     if (scorePlaybackCoordinator == null) {
-      return TunnerOsCommandResult.error('Coordinador de partitura no conectado al kernel.');
+      return TunnerOsCommandResult.error(
+        'Coordinador de partitura no conectado al kernel.',
+      );
     }
     if (args.isEmpty) {
       return TunnerOsCommandResult.success(
@@ -270,24 +302,34 @@ class DjMediaCommandHandler implements ITerminalCommandHandler {
       case 'play':
       case 'start':
         if (!scorePlaybackCoordinator.hasActiveScore) {
-          return TunnerOsCommandResult.error('No hay una partitura activa para reproducir.');
+          return TunnerOsCommandResult.error(
+            'No hay una partitura activa para reproducir.',
+          );
         }
         scorePlaybackCoordinator.startActiveScore();
-        return TunnerOsCommandResult.success('[OK] Reproducción de partitura iniciada');
+        return TunnerOsCommandResult.success(
+          '[OK] Reproducción de partitura iniciada',
+        );
 
       case 'pause':
         scorePlaybackCoordinator.pausePlayback();
-        return TunnerOsCommandResult.success('[OK] Reproducción de partitura pausada');
+        return TunnerOsCommandResult.success(
+          '[OK] Reproducción de partitura pausada',
+        );
 
       case 'stop':
         scorePlaybackCoordinator.stopPlayback();
-        return TunnerOsCommandResult.success('[OK] Reproducción de partitura detenida y rebobinada');
+        return TunnerOsCommandResult.success(
+          '[OK] Reproducción de partitura detenida y rebobinada',
+        );
 
       case 'bpm':
       case 'tempo':
-        if (args.length < 2) return TunnerOsCommandResult.error('Sintaxis: score bpm <valor>');
+        if (args.length < 2)
+          return TunnerOsCommandResult.error('Sintaxis: score bpm <valor>');
         final bpmVal = double.tryParse(args[1]);
-        if (bpmVal == null) return TunnerOsCommandResult.error('BPM inválido: ${args[1]}');
+        if (bpmVal == null)
+          return TunnerOsCommandResult.error('BPM inválido: ${args[1]}');
         scorePlaybackCoordinator.bpm = bpmVal;
         return TunnerOsCommandResult.success(
           '[OK] Tempo de partitura ajustado a: ${bpmVal.toStringAsFixed(1)} BPM',

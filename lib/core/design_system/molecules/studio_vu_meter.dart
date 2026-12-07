@@ -50,14 +50,18 @@ class StudioVuMeter extends StatelessWidget {
       ),
       child: LayoutBuilder(
         builder: (context, constraints) {
-          final maxDimension = isHorizontal ? constraints.maxWidth : constraints.maxHeight;
+          final maxDimension = isHorizontal
+              ? constraints.maxWidth
+              : constraints.maxHeight;
           final fillDimension = maxDimension * clampedLevel;
 
           return Stack(
             children: [
               // Barra de relleno activo
               Align(
-                alignment: isHorizontal ? Alignment.centerLeft : Alignment.bottomCenter,
+                alignment: isHorizontal
+                    ? Alignment.centerLeft
+                    : Alignment.bottomCenter,
                 child: Container(
                   width: isHorizontal ? fillDimension : constraints.maxWidth,
                   height: isHorizontal ? constraints.maxHeight : fillDimension,

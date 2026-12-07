@@ -47,7 +47,10 @@ class NoOpStudioFileSystemRepository implements StudioFileSystemRepository {
       );
 
   @override
-  Future<void> saveFile({required String relativePath, required Uint8List bytes}) async {}
+  Future<void> saveFile({
+    required String relativePath,
+    required Uint8List bytes,
+  }) async {}
 
   @override
   Future<Uint8List> readFile(String relativePath) async => Uint8List(0);

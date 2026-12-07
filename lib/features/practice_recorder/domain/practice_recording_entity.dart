@@ -80,7 +80,8 @@ class PracticeRecordingEntity {
       duration: Duration(milliseconds: map['durationMs'] as int? ?? 0),
       songTitle: map['songTitle'] as String? ?? 'Práctica Libre',
       bpm: map['bpm'] as int? ?? 100,
-      waveformPeaks: (map['waveformPeaks'] as List<dynamic>?)
+      waveformPeaks:
+          (map['waveformPeaks'] as List<dynamic>?)
               ?.map((e) => (e as num).toDouble())
               .toList() ??
           const [],
@@ -90,5 +91,7 @@ class PracticeRecordingEntity {
   String toJson() => jsonEncode(toMap());
 
   factory PracticeRecordingEntity.fromJson(String source) =>
-      PracticeRecordingEntity.fromMap(jsonDecode(source) as Map<String, dynamic>);
+      PracticeRecordingEntity.fromMap(
+        jsonDecode(source) as Map<String, dynamic>,
+      );
 }

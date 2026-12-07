@@ -27,7 +27,10 @@ void main() {
       // Harmonic Seventh: 7/4 = 1.75, 968.83 cents (-31.17 cents relative to 1000 cents)
       expect(HarmonicRole.harmonicSeventh.ratio, 1.75);
       expect(HarmonicRole.harmonicSeventh.justCents, closeTo(968.83, 0.01));
-      expect(HarmonicRole.harmonicSeventh.tetOffsetCents, closeTo(-31.17, 0.01));
+      expect(
+        HarmonicRole.harmonicSeventh.tetOffsetCents,
+        closeTo(-31.17, 0.01),
+      );
     });
 
     test('Maps modular semitones to correct harmonic role', () {
@@ -35,7 +38,10 @@ void main() {
       expect(HarmonicRole.fromSemitones(4), HarmonicRole.majorThird);
       expect(HarmonicRole.fromSemitones(7), HarmonicRole.perfectFifth);
       expect(HarmonicRole.fromSemitones(10), HarmonicRole.harmonicSeventh);
-      expect(HarmonicRole.fromSemitones(16), HarmonicRole.majorThird); // 16 % 12 = 4
+      expect(
+        HarmonicRole.fromSemitones(16),
+        HarmonicRole.majorThird,
+      ); // 16 % 12 = 4
     });
   });
 
@@ -91,12 +97,21 @@ void main() {
       expect(result.status, HarmonicLockStatus.pureConsonance);
     });
 
-    test('Handles zero or negative frequencies gracefully without throwing', () {
-      final resultZero = JustIntonationCalculator.analyze(userFrequency: 0.0, rootFrequency: rootC4);
-      expect(resultZero.status, HarmonicLockStatus.pureConsonance);
+    test(
+      'Handles zero or negative frequencies gracefully without throwing',
+      () {
+        final resultZero = JustIntonationCalculator.analyze(
+          userFrequency: 0.0,
+          rootFrequency: rootC4,
+        );
+        expect(resultZero.status, HarmonicLockStatus.pureConsonance);
 
-      final resultNeg = JustIntonationCalculator.analyze(userFrequency: -100.0, rootFrequency: rootC4);
-      expect(resultNeg.status, HarmonicLockStatus.pureConsonance);
-    });
+        final resultNeg = JustIntonationCalculator.analyze(
+          userFrequency: -100.0,
+          rootFrequency: rootC4,
+        );
+        expect(resultNeg.status, HarmonicLockStatus.pureConsonance);
+      },
+    );
   });
 }

@@ -10,7 +10,9 @@ void main() {
   group('CombFilter Tests', () {
     test('delays impulse by exact buffer size and decays exponentially', () {
       const bufferSize = 10;
-      final comb = CombFilter(bufferSize)..feedback = 0.5..damp = 0.0;
+      final comb = CombFilter(bufferSize)
+        ..feedback = 0.5
+        ..damp = 0.0;
 
       // Impulso unitario en n=0
       final out0 = comb.process(1.0);
@@ -102,62 +104,68 @@ void main() {
       expect(engine.width, 0.8);
     });
 
-    test('processStereo processes audio blocks deterministically without NaN or explosion', () {
-      const numSamples = 512;
-      final leftIn = Float32List(numSamples);
-      final rightIn = Float32List(numSamples);
-      final leftOut = Float32List(numSamples);
-      final rightOut = Float32List(numSamples);
+    test(
+      'processStereo processes audio blocks deterministically without NaN or explosion',
+      () {
+        const numSamples = 512;
+        final leftIn = Float32List(numSamples);
+        final rightIn = Float32List(numSamples);
+        final leftOut = Float32List(numSamples);
+        final rightOut = Float32List(numSamples);
 
-      // Impulso en la primera muestra
-      leftIn[0] = 1.0;
-      rightIn[0] = 1.0;
+        // Impulso en la primera muestra
+        leftIn[0] = 1.0;
+        rightIn[0] = 1.0;
 
-      engine.processStereo(leftIn, rightIn, leftOut, rightOut, numSamples);
-
-      for (var i = 0; i < numSamples; i++) {
-        expect(leftOut[i].isNaN, isFalse);
-        expect(rightOut[i].isNaN, isFalse);
-        expect(leftOut[i].isInfinite, isFalse);
-        expect(rightOut[i].isInfinite, isFalse);
-      }
-
-      // Procesar varios bloques para comprobar decaimiento estable de la cola
-      for (var b = 0; b < 10; b++) {
-        leftIn.fillRange(0, numSamples, 0.0);
-        rightIn.fillRange(0, numSamples, 0.0);
         engine.processStereo(leftIn, rightIn, leftOut, rightOut, numSamples);
 
         for (var i = 0; i < numSamples; i++) {
-          expect(leftOut[i].abs(), lessThanOrEqualTo(2.0));
+          expect(leftOut[i].isNaN, isFalse);
+          expect(rightOut[i].isNaN, isFalse);
+          expect(leftOut[i].isInfinite, isFalse);
+          expect(rightOut[i].isInfinite, isFalse);
         }
-      }
-    });
 
-    test('decorrelates left and right channels to produce spacious stereo image', () {
-      const numSamples = 2048;
-      final leftIn = Float32List(numSamples);
-      final rightIn = Float32List(numSamples);
-      final leftOut = Float32List(numSamples);
-      final rightOut = Float32List(numSamples);
+        // Procesar varios bloques para comprobar decaimiento estable de la cola
+        for (var b = 0; b < 10; b++) {
+          leftIn.fillRange(0, numSamples, 0.0);
+          rightIn.fillRange(0, numSamples, 0.0);
+          engine.processStereo(leftIn, rightIn, leftOut, rightOut, numSamples);
 
-      // Impulso monoaural identico en ambos canales
-      leftIn[0] = 1.0;
-      rightIn[0] = 1.0;
-
-      engine.processStereo(leftIn, rightIn, leftOut, rightOut, numSamples);
-
-      // Despues de las primeras reflexiones (> 50 muestras), Left y Right deben ser diferentes debido al stereo spread
-      var differenceFound = false;
-      for (var i = 50; i < numSamples; i++) {
-        if ((leftOut[i] - rightOut[i]).abs() > 0.001) {
-          differenceFound = true;
-          break;
+          for (var i = 0; i < numSamples; i++) {
+            expect(leftOut[i].abs(), lessThanOrEqualTo(2.0));
+          }
         }
-      }
+      },
+    );
 
-      expect(differenceFound, isTrue);
-    });
+    test(
+      'decorrelates left and right channels to produce spacious stereo image',
+      () {
+        const numSamples = 2048;
+        final leftIn = Float32List(numSamples);
+        final rightIn = Float32List(numSamples);
+        final leftOut = Float32List(numSamples);
+        final rightOut = Float32List(numSamples);
+
+        // Impulso monoaural identico en ambos canales
+        leftIn[0] = 1.0;
+        rightIn[0] = 1.0;
+
+        engine.processStereo(leftIn, rightIn, leftOut, rightOut, numSamples);
+
+        // Despues de las primeras reflexiones (> 50 muestras), Left y Right deben ser diferentes debido al stereo spread
+        var differenceFound = false;
+        for (var i = 50; i < numSamples; i++) {
+          if ((leftOut[i] - rightOut[i]).abs() > 0.001) {
+            differenceFound = true;
+            break;
+          }
+        }
+
+        expect(differenceFound, isTrue);
+      },
+    );
 
     test('mute clears echo tail completely', () {
       const numSamples = 256;
@@ -184,17 +192,20 @@ void main() {
   group('IrConvolutionProcessor Tests', () {
     const processor = IrConvolutionProcessor();
 
-    test('convolving with Dirac delta impulse preserves original signal perfectly', () {
-      final signal = Float32List.fromList([0.1, 0.5, -0.3, 0.8, -0.2]);
-      final dirac = Float32List.fromList([1.0, 0.0, 0.0]);
+    test(
+      'convolving with Dirac delta impulse preserves original signal perfectly',
+      () {
+        final signal = Float32List.fromList([0.1, 0.5, -0.3, 0.8, -0.2]);
+        final dirac = Float32List.fromList([1.0, 0.0, 0.0]);
 
-      final result = processor.convolve(signal, dirac, normalize: false);
+        final result = processor.convolve(signal, dirac, normalize: false);
 
-      expect(result.length, signal.length + dirac.length - 1);
-      for (var i = 0; i < signal.length; i++) {
-        expect(result[i], closeTo(signal[i], 0.0001));
-      }
-    });
+        expect(result.length, signal.length + dirac.length - 1);
+        for (var i = 0; i < signal.length; i++) {
+          expect(result[i], closeTo(signal[i], 0.0001));
+        }
+      },
+    );
 
     test('calculates exact algebraic discrete convolution', () {
       final x = Float32List.fromList([1.0, 2.0, 3.0]);
@@ -213,15 +224,18 @@ void main() {
       expect(y[3], closeTo(1.5, 0.0001));
     });
 
-    test('generateSyntheticIr generates decaying impulse response of requested duration', () {
-      final ir = IrConvolutionProcessor.generateSyntheticIr(
-        rt60Seconds: 0.1,
-        sampleRate: 44100.0,
-      );
+    test(
+      'generateSyntheticIr generates decaying impulse response of requested duration',
+      () {
+        final ir = IrConvolutionProcessor.generateSyntheticIr(
+          rt60Seconds: 0.1,
+          sampleRate: 44100.0,
+        );
 
-      expect(ir.length, 4410); // 0.1 * 44100
-      expect(ir.any((sample) => sample != 0.0), isTrue);
-    });
+        expect(ir.length, 4410); // 0.1 * 44100
+        expect(ir.any((sample) => sample != 0.0), isTrue);
+      },
+    );
   });
 
   group('TunnerOsKernel Reverb Integration Tests', () {
@@ -261,7 +275,9 @@ void main() {
     });
 
     test('dsl command modulates @reverb target parameters', () async {
-      final res = await kernel.execute('dsl set @reverb.room = 0.92; set @reverb.wet = 0.38;');
+      final res = await kernel.execute(
+        'dsl set @reverb.room = 0.92; set @reverb.wet = 0.38;',
+      );
 
       expect(res.isSuccess, isTrue);
       expect(reverbEngine.roomSize, 0.92);

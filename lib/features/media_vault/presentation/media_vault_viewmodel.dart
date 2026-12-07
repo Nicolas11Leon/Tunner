@@ -31,6 +31,7 @@ class MediaVaultViewModel extends ChangeNotifier {
   final IStudioAudioEngine? _audioEngine;
   final IAudioSynthesizerService? _audioSynthesizer;
   final IStudioLogger _logger;
+  final bool runInIsolate;
   void Function(MediaAssetEntity asset, MediaSynergyTarget target)?
   onDispatchToTool;
 
@@ -38,7 +39,7 @@ class MediaVaultViewModel extends ChangeNotifier {
   String _searchQuery = '';
   MediaAssetKind? _kindFilter;
   double _pixelsPerSecond = 80.0;
-  int _playheadMs = 0;
+  final ValueNotifier<int> playheadMsNotifier = ValueNotifier<int>(0);
   bool _isPlaying = false;
   String? _previewingAssetId;
   Timer? _playTimer;
@@ -48,10 +49,10 @@ class MediaVaultViewModel extends ChangeNotifier {
   int _clipSequence = 0;
   final Map<
     String,
-    ({Uint8List wavBytes, Float64List? samples, int sampleRate})
+    ({Uint8List wavBytes, Float32List? samples, int sampleRate})
   >
   _mixdownCacheBySignature =
-      <String, ({Uint8List wavBytes, Float64List? samples, int sampleRate})>{};
+      <String, ({Uint8List wavBytes, Float32List? samples, int sampleRate})>{};
   Future<void>? _inFlightMixdownFuture;
   String? _inFlightMixdownSignature;
 
@@ -65,6 +66,7 @@ class MediaVaultViewModel extends ChangeNotifier {
     TimelineProjectEntity? initialTimeline,
     IStudioLogger logger = const NoOpStudioLogger(),
     this.onDispatchToTool,
+    this.runInIsolate = true,
   }) : _repository = repository ?? InMemoryMediaVaultRepository(),
        _ioService = ioService ?? const NoOpMediaIoService(),
        _fileGateway = fileGateway,
@@ -168,7 +170,7 @@ class MediaVaultViewModel extends ChangeNotifier {
   String get searchQuery => _searchQuery;
   MediaAssetKind? get kindFilter => _kindFilter;
   double get pixelsPerSecond => _pixelsPerSecond;
-  int get playheadMs => _playheadMs;
+  int get playheadMs => playheadMsNotifier.value;
   bool get isPlaying => _isPlaying;
   String? get previewingAssetId => _previewingAssetId;
   String get statusMessage => _statusMessage;
@@ -205,19 +207,19 @@ class MediaVaultViewModel extends ChangeNotifier {
       unawaited(_audioEngine?.stopAll());
     } else {
       _isPlaying = true;
-      unawaited(_syncLiveAudioPlayback(fromMs: _playheadMs));
+      unawaited(_syncLiveAudioPlayback(fromMs: playheadMs));
       // 30 FPS playhead step (~33 ms); zero busy-waiting.
       _playTimer = Timer.periodic(const Duration(milliseconds: 33), (_) {
         final maxMs = _timeline.totalDurationMs > 0
             ? _timeline.totalDurationMs
             : 16000;
-        final nextMs = (_playheadMs + 33) % maxMs;
-        final looped = nextMs < _playheadMs;
-        _playheadMs = nextMs;
+        final currentMs = playheadMs;
+        final nextMs = (currentMs + 33) % maxMs;
+        final looped = nextMs < currentMs;
+        playheadMsNotifier.value = nextMs;
         if (looped && _isPlaying) {
           unawaited(_syncLiveAudioPlayback(fromMs: 0));
         }
-        notifyListeners();
       });
     }
     notifyListeners();
@@ -225,14 +227,14 @@ class MediaVaultViewModel extends ChangeNotifier {
 
   void stopPlayback() {
     _stopTimer();
-    _playheadMs = 0;
+    playheadMsNotifier.value = 0;
     unawaited(_audioEngine?.stopAll());
     notifyListeners();
   }
 
   /// Moves the timeline playhead immediately to [targetMs] (clamped to [0, 600000]).
   void seekPlayheadMs(int targetMs) {
-    _playheadMs = targetMs.clamp(0, 600000);
+    playheadMsNotifier.value = targetMs.clamp(0, 600000);
     if (_isPlaying) {
       unawaited(_restartLiveAudioAtPlayhead());
     }
@@ -300,7 +302,7 @@ class MediaVaultViewModel extends ChangeNotifier {
   Future<void> _restartLiveAudioAtPlayhead() async {
     await _audioEngine?.stopAll();
     if (_isPlaying && !_isDisposed) {
-      await _syncLiveAudioPlayback(fromMs: _playheadMs);
+      await _syncLiveAudioPlayback(fromMs: playheadMs);
     }
   }
 
@@ -387,7 +389,7 @@ class MediaVaultViewModel extends ChangeNotifier {
     );
   }
 
-  static Future<({Float64List samples, int sampleRate, Uint8List slicedWav})?>
+  static Future<({Float32List samples, int sampleRate, Uint8List slicedWav})?>
   _decodeAndSliceWavInIsolate(Uint8List wavBytes, int fromMs) {
     return Isolate.run(() {
       const codec = CanonicalWavCodec();
@@ -402,13 +404,14 @@ class MediaVaultViewModel extends ChangeNotifier {
           decoded.samples.length - 1,
         ),
       );
-      final sliced = Float64List.sublistView(decoded.samples, startSample);
+      final f32Samples = Float32List.fromList(decoded.samples);
+      final sliced = Float32List.sublistView(f32Samples, startSample);
       final slicedWav = codec.encodeMono16Bit(
         sliced,
         sampleRate: decoded.sampleRate,
       );
       return (
-        samples: decoded.samples,
+        samples: f32Samples,
         sampleRate: decoded.sampleRate,
         slicedWav: slicedWav,
       );
@@ -416,7 +419,7 @@ class MediaVaultViewModel extends ChangeNotifier {
   }
 
   static Future<Uint8List> _sliceWavInIsolate(
-    Float64List samples,
+    Float32List samples,
     int sampleRate,
     int fromMs,
   ) {
@@ -425,7 +428,7 @@ class MediaVaultViewModel extends ChangeNotifier {
         samples.length - 1,
         ((fromMs / 1000.0) * sampleRate).round().clamp(0, samples.length - 1),
       );
-      final sliced = Float64List.sublistView(samples, startSample);
+      final sliced = Float32List.sublistView(samples, startSample);
       return const CanonicalWavCodec().encodeMono16Bit(
         sliced,
         sampleRate: sampleRate,
@@ -513,14 +516,20 @@ class MediaVaultViewModel extends ChangeNotifier {
     final repo = _fileSystemRepository;
     if (repo == null) return;
     try {
-      final payload = <String, dynamic>{
-        'version': 1,
-        'assets': _repository
-            .getAll()
-            .map((a) => a.toMetadataJson(includeRawBytes: true))
-            .toList(growable: false),
-      };
-      final bytes = Uint8List.fromList(utf8.encode(jsonEncode(payload)));
+      final assets = _repository
+          .getAll()
+          .map((a) => a.toMetadataJson(includeRawBytes: true))
+          .toList(growable: false);
+
+      Uint8List computePayload() {
+        final payload = <String, dynamic>{'version': 1, 'assets': assets};
+        return Uint8List.fromList(utf8.encode(jsonEncode(payload)));
+      }
+
+      final bytes = runInIsolate
+          ? await Isolate.run(computePayload)
+          : computePayload();
+
       await repo.saveFile(
         relativePath: catalogStorageRelativePath,
         bytes: bytes,
@@ -539,31 +548,45 @@ class MediaVaultViewModel extends ChangeNotifier {
     try {
       final bytes = await repo.readFile(catalogStorageRelativePath);
       if (bytes.isEmpty || _isDisposed) return;
-      final decoded = jsonDecode(utf8.decode(bytes));
-      if (decoded is! Map<String, dynamic>) return;
-      final list = decoded['assets'];
-      if (list is! List) return;
-      const codec = CanonicalWavCodec();
-      final restored = <MediaAssetEntity>[];
-      for (final item in list) {
-        if (item is Map<String, dynamic>) {
-          var entity = MediaAssetEntity.fromMetadataJson(item);
-          if (entity.pcmSamples == null &&
-              entity.rawBytes != null &&
-              entity.extensionName.toLowerCase() == 'wav') {
-            final wav = codec.tryDecode(entity.rawBytes!);
-            if (wav != null) {
-              entity = entity.copyWith(
-                pcmSamples: wav.samples,
-                waveformPeaks: entity.waveformPeaks.isEmpty
-                    ? codec.extractPeaks(wav.samples)
-                    : entity.waveformPeaks,
-              );
+
+      List<Map<String, dynamic>> computeRestored() {
+        final decoded = jsonDecode(utf8.decode(bytes));
+        if (decoded is! Map<String, dynamic>) return const [];
+        final list = decoded['assets'];
+        if (list is! List) return const [];
+        const codec = CanonicalWavCodec();
+        final results = <Map<String, dynamic>>[];
+        for (final item in list) {
+          if (item is Map<String, dynamic>) {
+            var entity = MediaAssetEntity.fromMetadataJson(item);
+            if (entity.pcmSamples == null &&
+                entity.rawBytes != null &&
+                entity.extensionName.toLowerCase() == 'wav') {
+              final wav = codec.tryDecode(entity.rawBytes!);
+              if (wav != null) {
+                entity = entity.copyWith(
+                  pcmSamples: Float32List.fromList(wav.samples),
+                  waveformPeaks: entity.waveformPeaks.isEmpty
+                      ? codec.extractPeaks(wav.samples)
+                      : entity.waveformPeaks,
+                );
+              }
             }
+            results.add(entity.toMetadataJson(includeRawBytes: true));
           }
-          restored.add(entity);
         }
+        return results;
       }
+
+      final restoredJsonList = runInIsolate
+          ? await Isolate.run(computeRestored)
+          : computeRestored();
+
+      if (_isDisposed) return;
+      final restored = restoredJsonList
+          .map((jsonMap) => MediaAssetEntity.fromMetadataJson(jsonMap))
+          .toList(growable: false);
+
       if (restored.isNotEmpty && !_isDisposed) {
         _repository.upsertAll(restored);
         notifyListeners();
@@ -598,7 +621,7 @@ class MediaVaultViewModel extends ChangeNotifier {
     int? dropMs,
   }) {
     _clipSequence++;
-    final targetMs = dropMs ?? _playheadMs;
+    final targetMs = dropMs ?? playheadMs;
     _timeline = _timeline.placeAssetOnTrack(
       asset: asset,
       trackId: trackId,

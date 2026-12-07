@@ -14,21 +14,24 @@ void main() {
       expect(RhythmicQuantizer.quantizeDuration(2), equals(2));
     });
 
-    test('Quantizes dotted eighth (3), quarter (4-5), dotted quarter (6), half (7-10), dotted half (11-13) and whole (14+)', () {
-      expect(RhythmicQuantizer.quantizeDuration(3), equals(3));
-      expect(RhythmicQuantizer.quantizeDuration(4), equals(4));
-      expect(RhythmicQuantizer.quantizeDuration(5), equals(4));
-      expect(RhythmicQuantizer.quantizeDuration(6), equals(6));
-      expect(RhythmicQuantizer.quantizeDuration(7), equals(8));
-      expect(RhythmicQuantizer.quantizeDuration(8), equals(8));
-      expect(RhythmicQuantizer.quantizeDuration(10), equals(8));
-      expect(RhythmicQuantizer.quantizeDuration(11), equals(12));
-      expect(RhythmicQuantizer.quantizeDuration(12), equals(12));
-      expect(RhythmicQuantizer.quantizeDuration(13), equals(12));
-      expect(RhythmicQuantizer.quantizeDuration(14), equals(16));
-      expect(RhythmicQuantizer.quantizeDuration(16), equals(16));
-      expect(RhythmicQuantizer.quantizeDuration(20), equals(16));
-    });
+    test(
+      'Quantizes dotted eighth (3), quarter (4-5), dotted quarter (6), half (7-10), dotted half (11-13) and whole (14+)',
+      () {
+        expect(RhythmicQuantizer.quantizeDuration(3), equals(3));
+        expect(RhythmicQuantizer.quantizeDuration(4), equals(4));
+        expect(RhythmicQuantizer.quantizeDuration(5), equals(4));
+        expect(RhythmicQuantizer.quantizeDuration(6), equals(6));
+        expect(RhythmicQuantizer.quantizeDuration(7), equals(8));
+        expect(RhythmicQuantizer.quantizeDuration(8), equals(8));
+        expect(RhythmicQuantizer.quantizeDuration(10), equals(8));
+        expect(RhythmicQuantizer.quantizeDuration(11), equals(12));
+        expect(RhythmicQuantizer.quantizeDuration(12), equals(12));
+        expect(RhythmicQuantizer.quantizeDuration(13), equals(12));
+        expect(RhythmicQuantizer.quantizeDuration(14), equals(16));
+        expect(RhythmicQuantizer.quantizeDuration(16), equals(16));
+        expect(RhythmicQuantizer.quantizeDuration(20), equals(16));
+      },
+    );
   });
 
   group('LiveTranscriptionEngine Tests', () {
@@ -145,7 +148,10 @@ void main() {
       // First note (Mi4) must have been committed
       expect(transitionResult, isNotNull);
       expect(transitionResult!.score.measures.first.notes.length, equals(1));
-      expect(transitionResult.score.measures.first.notes.first.noteName, equals('Mi4'));
+      expect(
+        transitionResult.score.measures.first.notes.first.noteName,
+        equals('Mi4'),
+      );
 
       // 2 more frames of Sol4
       for (int i = 0; i < 2; i++) {
@@ -199,8 +205,14 @@ void main() {
       }
       final finalPackage = engine.stop();
       expect(finalPackage!.score.measures.length, greaterThanOrEqualTo(2));
-      expect(finalPackage.score.measures[0].notes.first.noteName, equals('La4'));
-      expect(finalPackage.score.measures[1].notes.any((n) => n.noteName == 'Si4'), isTrue);
+      expect(
+        finalPackage.score.measures[0].notes.first.noteName,
+        equals('La4'),
+      );
+      expect(
+        finalPackage.score.measures[1].notes.any((n) => n.noteName == 'Si4'),
+        isTrue,
+      );
     });
   });
 }

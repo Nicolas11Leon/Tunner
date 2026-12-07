@@ -11,7 +11,8 @@ class AllPassFilter {
 
   double feedback = 0.5;
 
-  AllPassFilter(this.bufferSize, {this.feedback = 0.5}) : _buffer = Float32List(bufferSize);
+  AllPassFilter(this.bufferSize, {this.feedback = 0.5})
+    : _buffer = Float32List(bufferSize);
 
   /// Procesa una muestra de audio flotante según la forma canónica Direct Form II de Schroeder:
   /// $v[n] = x[n] + g \cdot w[n-D]$

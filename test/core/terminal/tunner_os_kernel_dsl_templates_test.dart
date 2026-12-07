@@ -19,10 +19,11 @@ void main() {
     late StudioMasterClockService clockService;
 
     setUp(() {
-      final initialMatrix = AudioDeviceMatrixEntity.defaultConfiguration().copyWith(
-        availableInputs: [AudioDeviceEntity.systemDefault()],
-        availableOutputs: [AudioDeviceEntity.defaultOutput()],
-      );
+      final initialMatrix = AudioDeviceMatrixEntity.defaultConfiguration()
+          .copyWith(
+            availableInputs: [AudioDeviceEntity.systemDefault()],
+            availableOutputs: [AudioDeviceEntity.defaultOutput()],
+          );
 
       matrixService = StudioAudioDeviceMatrixService(
         outputEngine: StudioAudioEngine(),
@@ -54,7 +55,10 @@ void main() {
       final result = await kernel.execute('dsl list');
 
       expect(result.isSuccess, isTrue);
-      expect(result.message, contains('[BIBLIOTECA CANONICA DE PLANTILLAS TUNNER DSL]'));
+      expect(
+        result.message,
+        contains('[BIBLIOTECA CANONICA DE PLANTILLAS TUNNER DSL]'),
+      );
       expect(result.message, contains('ambient_chords'));
       expect(result.message, contains('acid_bassline'));
       expect(result.message, contains('vocal_warmup_routine'));
@@ -65,44 +69,73 @@ void main() {
       final result = await kernel.execute('dsl templates');
 
       expect(result.isSuccess, isTrue);
-      expect(result.message, contains('[BIBLIOTECA CANONICA DE PLANTILLAS TUNNER DSL]'));
+      expect(
+        result.message,
+        contains('[BIBLIOTECA CANONICA DE PLANTILLAS TUNNER DSL]'),
+      );
       expect(result.message, contains('acid_bassline'));
     });
 
-    test('dsl load ambient_chords compiles and updates tempo to 72 BPM', () async {
-      final result = await kernel.execute('dsl load ambient_chords');
+    test(
+      'dsl load ambient_chords compiles and updates tempo to 72 BPM',
+      () async {
+        final result = await kernel.execute('dsl load ambient_chords');
 
-      expect(result.isSuccess, isTrue);
-      expect(result.message, contains('[PLANTILLA CARGADA: Ambient Modal Chords & Spatial Reverb]'));
-      expect(result.message, contains('[TUNNER DSL EXECUTION REPORT]'));
-      expect(clockService.bpm, 72.0);
-    });
+        expect(result.isSuccess, isTrue);
+        expect(
+          result.message,
+          contains(
+            '[PLANTILLA CARGADA: Ambient Modal Chords & Spatial Reverb]',
+          ),
+        );
+        expect(result.message, contains('[TUNNER DSL EXECUTION REPORT]'));
+        expect(clockService.bpm, 72.0);
+      },
+    );
 
-    test('dsl load acid_bassline compiles and updates tempo to 135 BPM and synth to sawtooth', () async {
-      final result = await kernel.execute('dsl load acid_bassline');
+    test(
+      'dsl load acid_bassline compiles and updates tempo to 135 BPM and synth to sawtooth',
+      () async {
+        final result = await kernel.execute('dsl load acid_bassline');
 
-      expect(result.isSuccess, isTrue);
-      expect(result.message, contains('[PLANTILLA CARGADA: Acid Bassline 135 BPM]'));
-      expect(clockService.bpm, 135.0);
-      expect(synthVoicePool.waveform, SynthWaveform.sawtooth);
-    });
+        expect(result.isSuccess, isTrue);
+        expect(
+          result.message,
+          contains('[PLANTILLA CARGADA: Acid Bassline 135 BPM]'),
+        );
+        expect(clockService.bpm, 135.0);
+        expect(synthVoicePool.waveform, SynthWaveform.sawtooth);
+      },
+    );
 
-    test('dsl load vocal_warmup_routine compiles and updates tempo to 96 BPM', () async {
-      final result = await kernel.execute('dsl load vocal_warmup_routine');
+    test(
+      'dsl load vocal_warmup_routine compiles and updates tempo to 96 BPM',
+      () async {
+        final result = await kernel.execute('dsl load vocal_warmup_routine');
 
-      expect(result.isSuccess, isTrue);
-      expect(result.message, contains('[PLANTILLA CARGADA: Vocal Diatonic Warmup Routine]'));
-      expect(clockService.bpm, 96.0);
-      expect(synthVoicePool.waveform, SynthWaveform.sine);
-    });
+        expect(result.isSuccess, isTrue);
+        expect(
+          result.message,
+          contains('[PLANTILLA CARGADA: Vocal Diatonic Warmup Routine]'),
+        );
+        expect(clockService.bpm, 96.0);
+        expect(synthVoicePool.waveform, SynthWaveform.sine);
+      },
+    );
 
-    test('dsl load unknown_template reports descriptive error with available options', () async {
-      final result = await kernel.execute('dsl load non_existent_template');
+    test(
+      'dsl load unknown_template reports descriptive error with available options',
+      () async {
+        final result = await kernel.execute('dsl load non_existent_template');
 
-      expect(result.isSuccess, isFalse);
-      expect(result.message, contains("Plantilla 'non_existent_template' no encontrada"));
-      expect(result.message, contains('ambient_chords'));
-    });
+        expect(result.isSuccess, isFalse);
+        expect(
+          result.message,
+          contains("Plantilla 'non_existent_template' no encontrada"),
+        );
+        expect(result.message, contains('ambient_chords'));
+      },
+    );
 
     test('dsl load without template id reports syntax error', () async {
       final result = await kernel.execute('dsl load');

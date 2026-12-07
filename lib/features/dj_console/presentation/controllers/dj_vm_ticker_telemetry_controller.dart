@@ -153,7 +153,6 @@ class DjVmTickerTelemetryController {
 
       if (changed && !ctx.isDisposed) {
         publishTelemetrySnapshot();
-        ctx.notifyListeners();
       }
     });
   }

@@ -4,7 +4,9 @@ import 'package:tunner/core/design_system/studio_design_system.dart';
 
 void main() {
   group('Studio Dynamic Assets and Empty State Tests', () {
-    testWidgets('empty folder displays emptyActions and header action button', (tester) async {
+    testWidgets('empty folder displays emptyActions and header action button', (
+      tester,
+    ) async {
       bool actionNewClicked = false;
       bool actionImportClicked = false;
       bool headerActionClicked = false;
@@ -40,10 +42,7 @@ void main() {
             body: StudioTreeView(
               selectedItemId: '',
               sections: [
-                StudioTreeSection(
-                  title: 'Assets',
-                  folders: [emptyFolder],
-                ),
+                StudioTreeSection(title: 'Assets', folders: [emptyFolder]),
               ],
             ),
           ),
@@ -74,7 +73,9 @@ void main() {
       expect(headerActionClicked, isTrue);
     });
 
-    testWidgets('folder with items renders its items and hides emptyActions', (tester) async {
+    testWidgets('folder with items renders its items and hides emptyActions', (
+      tester,
+    ) async {
       final populatedFolder = StudioTreeFolder(
         id: 'folder_scores',
         title: 'Partituras (1)',
@@ -103,10 +104,7 @@ void main() {
             body: StudioTreeView(
               selectedItemId: 'doc_1',
               sections: [
-                StudioTreeSection(
-                  title: 'Assets',
-                  folders: [populatedFolder],
-                ),
+                StudioTreeSection(title: 'Assets', folders: [populatedFolder]),
               ],
             ),
           ),

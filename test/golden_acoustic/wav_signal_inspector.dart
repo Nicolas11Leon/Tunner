@@ -124,14 +124,14 @@ class WavSignalInspector {
 
     final double? nonHarmonicRatio =
         (fundamentalHz != null && fundamentalHz > 0.0 && sampleRate > 0)
-            ? _computeNonHarmonicEnergyRatio(
-                samples,
-                totalEnergy: sumSq,
-                sampleRate: sampleRate,
-                fundamentalHz: fundamentalHz,
-                maxHarmonics: maxHarmonics,
-              )
-            : null;
+        ? _computeNonHarmonicEnergyRatio(
+            samples,
+            totalEnergy: sumSq,
+            sampleRate: sampleRate,
+            fundamentalHz: fundamentalHz,
+            maxHarmonics: maxHarmonics,
+          )
+        : null;
 
     final hasExcessiveDc = dcOffset.abs() > maxDcOffset;
     final hasExcessiveNonHarmonic =
@@ -185,10 +185,7 @@ class WavSignalInspector {
           clickIndices.add(i + 1);
         }
       }
-      return _ClickDetectionResult(
-        sigmaDiff: sigmaDiff,
-        indices: clickIndices,
-      );
+      return _ClickDetectionResult(sigmaDiff: sigmaDiff, indices: clickIndices);
     }
 
     final threshold = sigmaMultiplier * sigmaDiff;
@@ -198,10 +195,7 @@ class WavSignalInspector {
       }
     }
 
-    return _ClickDetectionResult(
-      sigmaDiff: sigmaDiff,
-      indices: clickIndices,
-    );
+    return _ClickDetectionResult(sigmaDiff: sigmaDiff, indices: clickIndices);
   }
 
   /// Projects [samples] onto the harmonic DFT basis `{cos(2*pi*k*f0*t), sin(2*pi*k*f0*t)}`
@@ -286,8 +280,5 @@ class _ClickDetectionResult {
   final double sigmaDiff;
   final List<int> indices;
 
-  const _ClickDetectionResult({
-    required this.sigmaDiff,
-    required this.indices,
-  });
+  const _ClickDetectionResult({required this.sigmaDiff, required this.indices});
 }

@@ -14,13 +14,20 @@ void main() {
 
     setUp(() {
       voicePool = PolyphonicVoicePool(maxPolyphony: 8);
-      scoreCoordinator = ScorePlaybackCoordinator(voicePool: voicePool, initialBpm: 120.0);
+      scoreCoordinator = ScorePlaybackCoordinator(
+        voicePool: voicePool,
+        initialBpm: 120.0,
+      );
 
       final measure = MeasureEntity(
         index: 0,
         timeSignature: TimeSignature.commonTime44,
         notes: [
-          HierarchicalNote.note(startTick: 0, durationTicks: 4, noteName: 'Do4'),
+          HierarchicalNote.note(
+            startTick: 0,
+            durationTicks: 4,
+            noteName: 'Do4',
+          ),
         ],
       );
       scoreCoordinator.startPlayback(
@@ -30,7 +37,9 @@ void main() {
 
       kernel = TunnerOsKernel(
         synthVoicePool: voicePool,
-        scorePlaybackCoordinator: ScorePlaybackTerminalAdapter(scoreCoordinator),
+        scorePlaybackCoordinator: ScorePlaybackTerminalAdapter(
+          scoreCoordinator,
+        ),
       );
     });
 
@@ -38,13 +47,16 @@ void main() {
       scoreCoordinator.dispose();
     });
 
-    test('synth status returns report with active voices and ADSR parameters', () async {
-      final res = await kernel.execute('synth status');
-      expect(res.isSuccess, isTrue);
-      expect(res.message, contains('SINTETIZADOR POLIFÓNICO SMuFL'));
-      expect(res.message, contains('Forma de Onda'));
-      expect(res.message, contains('Ataque (A)'));
-    });
+    test(
+      'synth status returns report with active voices and ADSR parameters',
+      () async {
+        final res = await kernel.execute('synth status');
+        expect(res.isSuccess, isTrue);
+        expect(res.message, contains('SINTETIZADOR POLIFÓNICO SMuFL'));
+        expect(res.message, contains('Forma de Onda'));
+        expect(res.message, contains('Ataque (A)'));
+      },
+    );
 
     test('synth wave switches waveform dynamically', () async {
       var res = await kernel.execute('synth wave saw');

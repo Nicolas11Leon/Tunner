@@ -16,7 +16,8 @@ String _resolveBuiltNativeLibraryPath() {
     return '$root${sep}build${sep}native${sep}libtunner_dsp.dylib';
   }
   if (Platform.isWindows) {
-    final releasePath = '$root${sep}build${sep}native${sep}Release${sep}tunner_dsp.dll';
+    final releasePath =
+        '$root${sep}build${sep}native${sep}Release${sep}tunner_dsp.dll';
     if (File(releasePath).existsSync()) {
       return releasePath;
     }
@@ -65,7 +66,8 @@ void main() {
           expect(
             bufferNative[i],
             closeTo(bufferFallback[i], 1e-5),
-            reason: 'Divergencia en applyGain en indice $i con longitud $length',
+            reason:
+                'Divergencia en applyGain en indice $i con longitud $length',
           );
         }
       }
@@ -91,7 +93,8 @@ void main() {
           expect(
             outNative[i],
             closeTo(outFallback[i], 1e-5),
-            reason: 'Divergencia en vectorSum en indice $i con longitud $length',
+            reason:
+                'Divergencia en vectorSum en indice $i con longitud $length',
           );
         }
       }
@@ -100,7 +103,9 @@ void main() {
     test('Paridad numerica estricta en autoCorrelate (Tolerancia < 1e-5)', () {
       final inputSamples = List<double>.generate(
         128,
-        (i) => math.sin(2 * math.pi * 440.0 * i / 44100.0) + 0.3 * math.cos(2 * math.pi * 880.0 * i / 44100.0),
+        (i) =>
+            math.sin(2 * math.pi * 440.0 * i / 44100.0) +
+            0.3 * math.cos(2 * math.pi * 880.0 * i / 44100.0),
       );
 
       final inNative = Float32List.fromList(inputSamples);
@@ -121,30 +126,36 @@ void main() {
       }
     });
 
-    test('autoCorrelate con salida mas larga que entrada no genera desbordamientos', () {
-      final inNative = Float32List.fromList([1.0, 2.0, 3.0]);
-      final outNative = Float32List(6);
+    test(
+      'autoCorrelate con salida mas larga que entrada no genera desbordamientos',
+      () {
+        final inNative = Float32List.fromList([1.0, 2.0, 3.0]);
+        final outNative = Float32List(6);
 
-      final inFallback = Float32List.fromList([1.0, 2.0, 3.0]);
-      final outFallback = Float32List(6);
+        final inFallback = Float32List.fromList([1.0, 2.0, 3.0]);
+        final outFallback = Float32List(6);
 
-      nativeBridge.autoCorrelate(inNative, outNative);
-      fallbackBridge.autoCorrelate(inFallback, outFallback);
+        nativeBridge.autoCorrelate(inNative, outNative);
+        fallbackBridge.autoCorrelate(inFallback, outFallback);
 
-      for (int lag = 0; lag < 6; lag++) {
+        for (int lag = 0; lag < 6; lag++) {
+          expect(outNative[lag], closeTo(outFallback[lag], 1e-5));
+        }
+      },
+    );
+
+    test(
+      'Resiliencia ante buferes vacios sin excepciones ni caidas de memoria',
+      () {
+        final empty = Float32List(0);
+        expect(() => nativeBridge.applyGain(empty, 1.5), returnsNormally);
         expect(
-          outNative[lag],
-          closeTo(outFallback[lag], 1e-5),
+          () => nativeBridge.vectorSum(empty, empty, empty),
+          returnsNormally,
         );
-      }
-    });
-
-    test('Resiliencia ante buferes vacios sin excepciones ni caidas de memoria', () {
-      final empty = Float32List(0);
-      expect(() => nativeBridge.applyGain(empty, 1.5), returnsNormally);
-      expect(() => nativeBridge.vectorSum(empty, empty, empty), returnsNormally);
-      expect(() => nativeBridge.autoCorrelate(empty, empty), returnsNormally);
-    });
+        expect(() => nativeBridge.autoCorrelate(empty, empty), returnsNormally);
+      },
+    );
 
     test('Resiliencia ante desalineacion de tamano en vectorSum', () {
       final a = Float32List(4);

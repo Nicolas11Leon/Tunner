@@ -56,8 +56,14 @@ void main() {
 
     setUp(() async {
       final tempDir = Directory.systemTemp.createTempSync('sheet_dnd_');
-      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(const MethodChannel('plugins.flutter.io/path_provider'), (call) async => tempDir.path);
-      addTearDown(() { if (tempDir.existsSync()) tempDir.deleteSync(recursive: true); });
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(
+            const MethodChannel('plugins.flutter.io/path_provider'),
+            (call) async => tempDir.path,
+          );
+      addTearDown(() {
+        if (tempDir.existsSync()) tempDir.deleteSync(recursive: true);
+      });
       root = StudioCompositionRoot.create(
         disablePlatformPlugins: true,
         workspaceRootOverride: tempDir,
@@ -83,9 +89,7 @@ void main() {
         providers: [
           ChangeNotifierProvider<TunerViewModel>.value(value: viewModel),
           Provider<StudioDragDropRouter>.value(value: router),
-          Provider<StudioDragSessionController>.value(
-            value: sessionController,
-          ),
+          Provider<StudioDragSessionController>.value(value: sessionController),
         ],
         child: MaterialApp(
           home: StudioThemeScope(
@@ -269,17 +273,15 @@ void main() {
         );
 
         // 1. Shift+Drop on main ScoreEditor canvas appends measures instead of replacing
-        final shiftResult = await tester.runAsync(
-          () async {
-            final r = await router.dispatch(
-              scorePayload,
-              'score_editor_canvas',
-              modifier: StudioDropModifier.shiftAppend,
-            );
-            await Future<void>.delayed(const Duration(milliseconds: 20));
-            return r;
-          },
-        );
+        final shiftResult = await tester.runAsync(() async {
+          final r = await router.dispatch(
+            scorePayload,
+            'score_editor_canvas',
+            modifier: StudioDropModifier.shiftAppend,
+          );
+          await Future<void>.delayed(const Duration(milliseconds: 20));
+          return r;
+        });
         await tester.pump(const Duration(milliseconds: 50));
 
         expect(shiftResult!.success, isTrue);
@@ -287,13 +289,11 @@ void main() {
         expect(viewModel.activePackage.totalMeasures, equals(4));
 
         // 2. Drop on dedicated scoreEditorAppend zone also appends measures
-        final appendZoneResult = await tester.runAsync(
-          () async {
-            final r = await router.dispatch(scorePayload, 'score_editor_append');
-            await Future<void>.delayed(const Duration(milliseconds: 20));
-            return r;
-          },
-        );
+        final appendZoneResult = await tester.runAsync(() async {
+          final r = await router.dispatch(scorePayload, 'score_editor_append');
+          await Future<void>.delayed(const Duration(milliseconds: 20));
+          return r;
+        });
         await tester.pump(const Duration(milliseconds: 50));
 
         expect(appendZoneResult!.success, isTrue);
@@ -301,48 +301,42 @@ void main() {
       },
     );
 
-    testWidgets(
-      'ScoreEditor normal drop on canvas replaces active score',
-      (tester) async {
-        tester.view.physicalSize = const Size(1280, 960);
-        tester.view.devicePixelRatio = 1.0;
-        addTearDown(() => tester.view.resetPhysicalSize());
+    testWidgets('ScoreEditor normal drop on canvas replaces active score', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(1280, 960);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() => tester.view.resetPhysicalSize());
 
-        await tester.runAsync(() async {
-          viewModel.createWorkspaceScore(
-            title: 'Obra Base',
-            bpm: 110,
-            timeSignature: TimeSignature.commonTime44,
-            initialMeasures: 2,
-          );
-          await Future<void>.delayed(const Duration(milliseconds: 30));
-        });
-
-        await tester.pumpWidget(
-          wrapWithStudio(child: const ScoreEditorModal()),
+      await tester.runAsync(() async {
+        viewModel.createWorkspaceScore(
+          title: 'Obra Base',
+          bpm: 110,
+          timeSignature: TimeSignature.commonTime44,
+          initialMeasures: 2,
         );
-        await tester.pump(const Duration(milliseconds: 50));
+        await Future<void>.delayed(const Duration(milliseconds: 30));
+      });
 
-        final scorePayload = StudioDragPayload(
-          id: 'xml-replace-1',
-          kind: StudioDragPayloadKind.scoreFile,
-          title: 'Estudio Drop MusicXML',
-          extension: 'musicxml',
-          bytes: Uint8List.fromList(utf8.encode(_sampleMusicXml)),
-        );
+      await tester.pumpWidget(wrapWithStudio(child: const ScoreEditorModal()));
+      await tester.pump(const Duration(milliseconds: 50));
 
-        final replaceResult = await tester.runAsync(
-          () => router.dispatch(scorePayload, 'score_editor_canvas'),
-        );
-        await tester.pump(const Duration(milliseconds: 50));
+      final scorePayload = StudioDragPayload(
+        id: 'xml-replace-1',
+        kind: StudioDragPayloadKind.scoreFile,
+        title: 'Estudio Drop MusicXML',
+        extension: 'musicxml',
+        bytes: Uint8List.fromList(utf8.encode(_sampleMusicXml)),
+      );
 
-        expect(replaceResult!.success, isTrue);
-        expect(
-          viewModel.activePackage.title,
-          contains('Estudio Drop MusicXML'),
-        );
-        expect(viewModel.activePackage.totalMeasures, equals(2));
-      },
-    );
+      final replaceResult = await tester.runAsync(
+        () => router.dispatch(scorePayload, 'score_editor_canvas'),
+      );
+      await tester.pump(const Duration(milliseconds: 50));
+
+      expect(replaceResult!.success, isTrue);
+      expect(viewModel.activePackage.title, contains('Estudio Drop MusicXML'));
+      expect(viewModel.activePackage.totalMeasures, equals(2));
+    });
   });
 }

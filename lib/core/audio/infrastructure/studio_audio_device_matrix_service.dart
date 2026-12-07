@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:math' as math;
+import 'dart:typed_data';
 import '../../domain/i_studio_listenable.dart';
 import '../../logging/domain/i_studio_logger.dart';
 import '../domain/audio_device_entity.dart';
@@ -28,6 +29,10 @@ class StudioAudioDeviceMatrixService
 
   AudioDeviceMatrixEntity _matrix;
   StudioStereoLevelMeterData _masterMeterData = StudioStereoLevelMeterData.zero;
+
+  Float32List _scratchLeft = Float32List(0);
+  Float32List _scratchRight = Float32List(0);
+  int _lastMeterEmissionTime = 0;
 
   // Cadena DSP de Masterización
   late StudioMasterBiquadFilter _filterLow;
@@ -451,8 +456,20 @@ class StudioAudioDeviceMatrixService
     if (left.isEmpty && right.isEmpty) return;
 
     final length = left.length > right.length ? left.length : right.length;
-    final processedLeft = List<double>.filled(length, 0.0);
-    final processedRight = List<double>.filled(length, 0.0);
+    if (_scratchLeft.length < length) {
+      _scratchLeft = Float32List(length);
+      _scratchRight = Float32List(length);
+    }
+    final processedLeft = Float32List.view(
+      _scratchLeft.buffer,
+      _scratchLeft.offsetInBytes,
+      length,
+    );
+    final processedRight = Float32List.view(
+      _scratchRight.buffer,
+      _scratchRight.offsetInBytes,
+      length,
+    );
 
     final isMuted = _matrix.isMuted;
     final isMono = _matrix.isMono;
@@ -530,8 +547,12 @@ class StudioAudioDeviceMatrixService
       gainReductionDb: grDb,
     );
 
-    if (!_meterController.isClosed) {
-      _meterController.add(_masterMeterData);
+    if (!_meterController.isClosed && _meterController.hasListener) {
+      final now = DateTime.now().millisecondsSinceEpoch;
+      if (now - _lastMeterEmissionTime >= 35) {
+        _lastMeterEmissionTime = now;
+        _meterController.add(_masterMeterData);
+      }
     }
 
     // 6. Volcado hacia grabación maestra activa

@@ -63,7 +63,14 @@ class _StereoVuMeterPainter extends CustomPainter {
     _drawChannel(canvas, 0, channelWidth, segmentHeight, levelL, peakL);
 
     // Dibujar canal derecho (R)
-    _drawChannel(canvas, channelWidth + 2, channelWidth, segmentHeight, levelR, peakR);
+    _drawChannel(
+      canvas,
+      channelWidth + 2,
+      channelWidth,
+      segmentHeight,
+      levelR,
+      peakR,
+    );
   }
 
   void _drawChannel(
@@ -74,8 +81,14 @@ class _StereoVuMeterPainter extends CustomPainter {
     double level,
     double peak,
   ) {
-    final activeSegments = (level * segmentCount).round().clamp(0, segmentCount);
-    final peakSegment = (peak * segmentCount).round().clamp(0, segmentCount - 1);
+    final activeSegments = (level * segmentCount).round().clamp(
+      0,
+      segmentCount,
+    );
+    final peakSegment = (peak * segmentCount).round().clamp(
+      0,
+      segmentCount - 1,
+    );
 
     for (int i = 0; i < segmentCount; i++) {
       // Invertir para que 0 sea abajo y segmentCount arriba

@@ -19,10 +19,11 @@ void main() {
     late StudioMasterClockService clockService;
 
     setUp(() {
-      final initialMatrix = AudioDeviceMatrixEntity.defaultConfiguration().copyWith(
-        availableInputs: [AudioDeviceEntity.systemDefault()],
-        availableOutputs: [AudioDeviceEntity.defaultOutput()],
-      );
+      final initialMatrix = AudioDeviceMatrixEntity.defaultConfiguration()
+          .copyWith(
+            availableInputs: [AudioDeviceEntity.systemDefault()],
+            availableOutputs: [AudioDeviceEntity.defaultOutput()],
+          );
 
       matrixService = StudioAudioDeviceMatrixService(
         outputEngine: StudioAudioEngine(),
@@ -59,24 +60,31 @@ void main() {
       expect(clockService.bpm, 142.0);
     });
 
-    test('eval command sets master gain, EQ and synth parameters in hardware services', () async {
-      // 1. Modula ganancia maestra
-      final res1 = await kernel.execute('eval set @master.gain = -6.0 dB;');
-      expect(res1.isSuccess, isTrue);
-      expect(matrixService.matrix.masterGain, closeTo(0.501, 0.05));
+    test(
+      'eval command sets master gain, EQ and synth parameters in hardware services',
+      () async {
+        // 1. Modula ganancia maestra
+        final res1 = await kernel.execute('eval set @master.gain = -6.0 dB;');
+        expect(res1.isSuccess, isTrue);
+        expect(matrixService.matrix.masterGain, closeTo(0.501, 0.05));
 
-      // 2. Modula ecualizador
-      final res2 = await kernel.execute('dsl set @eq.low = 4.5 dB; set @eq.mid = -2.0 dB;');
-      expect(res2.isSuccess, isTrue);
-      expect(matrixService.matrix.eqLowDb, 4.5);
-      expect(matrixService.matrix.eqMidDb, -2.0);
+        // 2. Modula ecualizador
+        final res2 = await kernel.execute(
+          'dsl set @eq.low = 4.5 dB; set @eq.mid = -2.0 dB;',
+        );
+        expect(res2.isSuccess, isTrue);
+        expect(matrixService.matrix.eqLowDb, 4.5);
+        expect(matrixService.matrix.eqMidDb, -2.0);
 
-      // 3. Modula sintetizador
-      final res3 = await kernel.execute('dsl set @synth.waveform = "saw"; set @synth.attack = 40 ms;');
-      expect(res3.isSuccess, isTrue);
-      expect(synthVoicePool.waveform, SynthWaveform.sawtooth);
-      expect(synthVoicePool.attackSeconds, closeTo(0.04, 0.001));
-    });
+        // 3. Modula sintetizador
+        final res3 = await kernel.execute(
+          'dsl set @synth.waveform = "saw"; set @synth.attack = 40 ms;',
+        );
+        expect(res3.isSuccess, isTrue);
+        expect(synthVoicePool.waveform, SynthWaveform.sawtooth);
+        expect(synthVoicePool.attackSeconds, closeTo(0.04, 0.001));
+      },
+    );
 
     test('dsl note command triggers synth voice in voice pool', () async {
       expect(synthVoicePool.activeVoiceCount, 0);
@@ -96,18 +104,24 @@ void main() {
       expect(matrixService.matrix.channelRoutings['mic.in'], 'cue.out');
     });
 
-    test('dsl command with syntax errors reports descriptive diagnostics without crashing', () async {
-      final res = await kernel.execute('dsl tempo;'); // Falta valor numerico
+    test(
+      'dsl command with syntax errors reports descriptive diagnostics without crashing',
+      () async {
+        final res = await kernel.execute('dsl tempo;'); // Falta valor numerico
 
-      expect(res.isSuccess, isFalse);
-      expect(res.message, contains('Error de sintaxis en script Tunner DSL'));
-    });
+        expect(res.isSuccess, isFalse);
+        expect(res.message, contains('Error de sintaxis en script Tunner DSL'));
+      },
+    );
 
-    test('dsl command without arguments shows helpful usage instructions', () async {
-      final res = await kernel.execute('dsl');
+    test(
+      'dsl command without arguments shows helpful usage instructions',
+      () async {
+        final res = await kernel.execute('dsl');
 
-      expect(res.isSuccess, isFalse);
-      expect(res.message, contains('Sintaxis: dsl <script> o eval <script>'));
-    });
+        expect(res.isSuccess, isFalse);
+        expect(res.message, contains('Sintaxis: dsl <script> o eval <script>'));
+      },
+    );
   });
 }

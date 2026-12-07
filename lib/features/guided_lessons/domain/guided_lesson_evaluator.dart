@@ -74,7 +74,9 @@ class GuidedLessonEvaluator {
     final effectiveTolerance = step.toleranceCents;
 
     // Verificar si hay silencio o sonido no tonal
-    if (frequencyHz <= 20.0 || detectedNoteName.isEmpty || detectedNoteName == '--') {
+    if (frequencyHz <= 20.0 ||
+        detectedNoteName.isEmpty ||
+        detectedNoteName == '--') {
       return _progress;
     }
 
@@ -98,7 +100,8 @@ class GuidedLessonEvaluator {
     }
     _evaluatedSamplesCount++;
     _accumulatedAccuracySum += sampleAccuracy;
-    final double updatedAccuracy = _accumulatedAccuracySum / _evaluatedSamplesCount;
+    final double updatedAccuracy =
+        _accumulatedAccuracySum / _evaluatedSamplesCount;
 
     if (noteMatches && inTune) {
       // Acumular tiempo de sostenimiento exitoso
@@ -106,7 +109,8 @@ class GuidedLessonEvaluator {
 
       if (newSustained >= step.targetDurationSeconds) {
         // Paso completado con éxito
-        final bool isLast = _progress!.currentStepIndex + 1 >= _progress!.lesson.totalSteps;
+        final bool isLast =
+            _progress!.currentStepIndex + 1 >= _progress!.lesson.totalSteps;
 
         if (isLast) {
           _progress = _progress!.copyWith(
@@ -150,7 +154,8 @@ class GuidedLessonEvaluator {
   /// Permite navegar manualmente a un paso específico de la lección.
   GuidedLessonProgressEntity? jumpToStep(int stepIndex) {
     if (_progress == null) return null;
-    if (stepIndex < 0 || stepIndex >= _progress!.lesson.totalSteps) return _progress;
+    if (stepIndex < 0 || stepIndex >= _progress!.lesson.totalSteps)
+      return _progress;
 
     _progress = _progress!.copyWith(
       currentStepIndex: stepIndex,

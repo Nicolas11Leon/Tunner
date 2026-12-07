@@ -182,10 +182,13 @@ void main() {
       // En Clave de Sol (Mi4 es Línea 1 -> step = 0)
       expect(painterTreble.getNoteStep('Mi4'), 0);
       expect(painterTreble.getNoteStep('Sol4'), 2); // Línea 2
-      expect(painterTreble.getNoteStep('Si4'), 4);  // Línea 3 (centro)
-      expect(painterTreble.getNoteStep('Re5'), 6);  // Línea 4
-      expect(painterTreble.getNoteStep('Fa5'), 8);  // Línea 5
-      expect(painterTreble.getNoteStep('Do4'), -2); // Línea adicional inferior (Do central)
+      expect(painterTreble.getNoteStep('Si4'), 4); // Línea 3 (centro)
+      expect(painterTreble.getNoteStep('Re5'), 6); // Línea 4
+      expect(painterTreble.getNoteStep('Fa5'), 8); // Línea 5
+      expect(
+        painterTreble.getNoteStep('Do4'),
+        -2,
+      ); // Línea adicional inferior (Do central)
 
       final painterBass = RealSheetMusicPainter(
         currentSubTick: 0,
@@ -229,7 +232,10 @@ void main() {
       expect(painter.findNoteIndexAtOffset(const Offset(100, 100), size), 0);
       expect(painter.findNoteIndexAtOffset(const Offset(300, 100), size), 1);
       expect(painter.findNoteIndexAtOffset(const Offset(500, 100), size), 2);
-      expect(painter.findNoteIndexAtOffset(const Offset(20, 100), size), isNull);
+      expect(
+        painter.findNoteIndexAtOffset(const Offset(20, 100), size),
+        isNull,
+      );
     });
 
     test('paint executes smoothly with SMuFL vector elements', () {
@@ -240,7 +246,11 @@ void main() {
         HierarchicalNote.note(startTick: 0, durationTicks: 4, noteName: 'Do#4'),
         HierarchicalNote.note(startTick: 4, durationTicks: 4, noteName: 'Mib4'),
         HierarchicalNote.rest(startTick: 8, durationTicks: 4),
-        HierarchicalNote.note(startTick: 12, durationTicks: 2, noteName: 'Sol4'),
+        HierarchicalNote.note(
+          startTick: 12,
+          durationTicks: 2,
+          noteName: 'Sol4',
+        ),
         HierarchicalNote.note(startTick: 14, durationTicks: 2, noteName: 'Si4'),
       ];
 
@@ -256,7 +266,10 @@ void main() {
         selectedNoteIndex: 1,
       );
 
-      expect(() => painter.paint(canvas, const Size(800, 240)), returnsNormally);
+      expect(
+        () => painter.paint(canvas, const Size(800, 240)),
+        returnsNormally,
+      );
     });
 
     test('shouldRepaint responds to property updates', () {

@@ -38,7 +38,9 @@ class TunnerProjectPackageEntity {
     this.synthPresetJson,
     this.djSessionJson,
     Map<String, Uint8List>? audioFiles,
-  }) : audioFiles = audioFiles != null ? Map.unmodifiable(audioFiles) : const {};
+  }) : audioFiles = audioFiles != null
+           ? Map.unmodifiable(audioFiles)
+           : const {};
 
   /// Crea una copia de la entidad modificando selectivamente los campos indicados.
   TunnerProjectPackageEntity copyWith({
@@ -63,10 +65,12 @@ class TunnerProjectPackageEntity {
   bool get hasScore => scoreJson != null && scoreJson!.isNotEmpty;
 
   /// Retorna si el paquete contiene configuración de matriz de audio de estudio.
-  bool get hasRoutingMatrix => routingMatrixJson != null && routingMatrixJson!.isNotEmpty;
+  bool get hasRoutingMatrix =>
+      routingMatrixJson != null && routingMatrixJson!.isNotEmpty;
 
   /// Retorna si el paquete contiene presets del sintetizador polifónico.
-  bool get hasSynthPreset => synthPresetJson != null && synthPresetJson!.isNotEmpty;
+  bool get hasSynthPreset =>
+      synthPresetJson != null && synthPresetJson!.isNotEmpty;
 
   /// Retorna si el paquete contiene sesión activa de estación DJ.
   bool get hasDjSession => djSessionJson != null && djSessionJson!.isNotEmpty;

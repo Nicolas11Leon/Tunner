@@ -50,9 +50,12 @@ class EbbinghausTerminalAdapter implements ITerminalEarTrainingPort {
   final EbbinghausSpacedRepetitionEngine engine;
 
   EbbinghausTerminalAdapter({EbbinghausSpacedRepetitionEngine? engine})
-      : engine = engine ?? EbbinghausSpacedRepetitionEngine();
+    : engine = engine ?? EbbinghausSpacedRepetitionEngine();
 
-  TerminalEarTrainingItemSnapshot _mapItem(EarTrainingItemEntity item, DateTime now) {
+  TerminalEarTrainingItemSnapshot _mapItem(
+    EarTrainingItemEntity item,
+    DateTime now,
+  ) {
     return TerminalEarTrainingItemSnapshot(
       id: item.id,
       name: item.name,
@@ -71,7 +74,10 @@ class EbbinghausTerminalAdapter implements ITerminalEarTrainingPort {
 
   @override
   List<TerminalEarTrainingItemSnapshot> getDueItems(DateTime now) {
-    return engine.getDueItems(now: now).map((e) => _mapItem(e, now)).toList(growable: false);
+    return engine
+        .getDueItems(now: now)
+        .map((e) => _mapItem(e, now))
+        .toList(growable: false);
   }
 
   @override
@@ -81,7 +87,8 @@ class EbbinghausTerminalAdapter implements ITerminalEarTrainingPort {
   }
 
   @override
-  double overallRetentionAverage(DateTime now) => engine.overallRetentionAverage(now);
+  double overallRetentionAverage(DateTime now) =>
+      engine.overallRetentionAverage(now);
 
   @override
   TerminalEarTrainingSubmitSnapshot submitAnswer(

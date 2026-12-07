@@ -30,7 +30,8 @@ class StudioDspInstruction {
   });
 
   @override
-  String toString() => '${opcode.name}($sourceId -> $targetId, param: $parameter)';
+  String toString() =>
+      '${opcode.name}($sourceId -> $targetId, param: $parameter)';
 }
 
 /// Matriz global inmutable de parcheo modular entre plugs y canales nombrables.
@@ -48,10 +49,7 @@ class StudioPatchbayMatrixEntity {
     for (final ch in StudioChannelBus.defaultTrunkChannels()) {
       channelMap[ch.id] = ch;
     }
-    return StudioPatchbayMatrixEntity(
-      channels: channelMap,
-      plugs: const {},
-    );
+    return StudioPatchbayMatrixEntity(channels: channelMap, plugs: const {});
   }
 
   /// Retorna todos los plugs que emiten señal hacia un canal dado.
@@ -76,10 +74,7 @@ class StudioPatchbayMatrixEntity {
     final updatedPlugs = Map<String, StudioModularPlug>.from(plugs);
     updatedPlugs[plugId] = existingPlug.copyWith(connectedChannelId: channelId);
 
-    return StudioPatchbayMatrixEntity(
-      channels: channels,
-      plugs: updatedPlugs,
-    );
+    return StudioPatchbayMatrixEntity(channels: channels, plugs: updatedPlugs);
   }
 
   /// Desconecta un plug de cualquier canal.
@@ -90,10 +85,7 @@ class StudioPatchbayMatrixEntity {
     final updatedPlugs = Map<String, StudioModularPlug>.from(plugs);
     updatedPlugs[plugId] = existingPlug.copyWith(clearConnection: true);
 
-    return StudioPatchbayMatrixEntity(
-      channels: channels,
-      plugs: updatedPlugs,
-    );
+    return StudioPatchbayMatrixEntity(channels: channels, plugs: updatedPlugs);
   }
 
   /// Registra o actualiza un plug modular.
@@ -101,10 +93,7 @@ class StudioPatchbayMatrixEntity {
     final updatedPlugs = Map<String, StudioModularPlug>.from(plugs);
     updatedPlugs[plug.id] = plug;
 
-    return StudioPatchbayMatrixEntity(
-      channels: channels,
-      plugs: updatedPlugs,
-    );
+    return StudioPatchbayMatrixEntity(channels: channels, plugs: updatedPlugs);
   }
 
   /// Agrega un nuevo canal personalizado a la matriz.
@@ -112,17 +101,15 @@ class StudioPatchbayMatrixEntity {
     final updatedChannels = Map<String, StudioChannelBus>.from(channels);
     updatedChannels[channel.id] = channel;
 
-    return StudioPatchbayMatrixEntity(
-      channels: updatedChannels,
-      plugs: plugs,
-    );
+    return StudioPatchbayMatrixEntity(channels: updatedChannels, plugs: plugs);
   }
 
   /// Elimina un canal personalizado desconectando automáticamente los plugs que estuvieran enlazados a él.
   StudioPatchbayMatrixEntity removeChannel(String channelId) {
     if (!channels.containsKey(channelId)) return this;
 
-    final updatedChannels = Map<String, StudioChannelBus>.from(channels)..remove(channelId);
+    final updatedChannels = Map<String, StudioChannelBus>.from(channels)
+      ..remove(channelId);
     final updatedPlugs = <String, StudioModularPlug>{};
     for (final entry in plugs.entries) {
       if (entry.value.connectedChannelId == channelId) {
@@ -146,10 +133,7 @@ class StudioPatchbayMatrixEntity {
     final updatedChannels = Map<String, StudioChannelBus>.from(channels);
     updatedChannels[channelId] = existing.withName(newName);
 
-    return StudioPatchbayMatrixEntity(
-      channels: updatedChannels,
-      plugs: plugs,
-    );
+    return StudioPatchbayMatrixEntity(channels: updatedChannels, plugs: plugs);
   }
 
   /// Actualiza la ganancia, silenciamiento o estado de un canal.
@@ -157,10 +141,7 @@ class StudioPatchbayMatrixEntity {
     final updatedChannels = Map<String, StudioChannelBus>.from(channels);
     updatedChannels[channel.id] = channel;
 
-    return StudioPatchbayMatrixEntity(
-      channels: updatedChannels,
-      plugs: plugs,
-    );
+    return StudioPatchbayMatrixEntity(channels: updatedChannels, plugs: plugs);
   }
 
   /// Compila la topología actual a una secuencia lineal de instrucciones DSP de bajo nivel.

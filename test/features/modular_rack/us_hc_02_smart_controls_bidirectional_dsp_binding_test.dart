@@ -35,9 +35,7 @@ void main() {
                 ),
               ],
               child: const MaterialApp(
-                home: Scaffold(
-                  body: StudioSmartControlsMacroBar(),
-                ),
+                home: Scaffold(body: StudioSmartControlsMacroBar()),
               ),
             ),
           );

@@ -37,7 +37,10 @@ class NoOpProjectStorageRepository implements ProjectStorageRepository {
   const NoOpProjectStorageRepository();
 
   @override
-  Future<void> saveProject(String filePath, TunnerProjectPackage project) async {}
+  Future<void> saveProject(
+    String filePath,
+    TunnerProjectPackage project,
+  ) async {}
 
   @override
   Future<TunnerProjectPackage> loadProject(String filePath) async {

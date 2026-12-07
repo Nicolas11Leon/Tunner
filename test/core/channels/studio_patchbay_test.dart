@@ -101,9 +101,15 @@ void main() {
       final instructions = matrix.toDspInstructionSequence();
       expect(instructions.isNotEmpty, isTrue);
 
-      final hasSetGain = instructions.any((i) => i.opcode == StudioDspOpcode.setBusGain);
-      final hasConnectSrc = instructions.any((i) => i.opcode == StudioDspOpcode.connectSourceToBus);
-      final hasConnectSink = instructions.any((i) => i.opcode == StudioDspOpcode.connectBusToSink);
+      final hasSetGain = instructions.any(
+        (i) => i.opcode == StudioDspOpcode.setBusGain,
+      );
+      final hasConnectSrc = instructions.any(
+        (i) => i.opcode == StudioDspOpcode.connectSourceToBus,
+      );
+      final hasConnectSink = instructions.any(
+        (i) => i.opcode == StudioDspOpcode.connectBusToSink,
+      );
 
       expect(hasSetGain, isTrue);
       expect(hasConnectSrc, isTrue);
@@ -119,91 +125,99 @@ void main() {
       service.resetToDefaults();
     });
 
-    test('Routes audio signal from source plug to sink listener on same channel', () {
-      const sourcePlug = StudioModularPlug(
-        id: 'score_out_test',
-        label: 'SCORE OUT',
-        toolId: 'score',
-        type: StudioPlugType.audioOutput,
-      );
+    test(
+      'Routes audio signal from source plug to sink listener on same channel',
+      () {
+        const sourcePlug = StudioModularPlug(
+          id: 'score_out_test',
+          label: 'SCORE OUT',
+          toolId: 'score',
+          type: StudioPlugType.audioOutput,
+        );
 
-      const sinkPlug = StudioModularPlug(
-        id: 'deck_in_test',
-        label: 'DECK IN',
-        toolId: 'dj',
-        type: StudioPlugType.audioInput,
-      );
+        const sinkPlug = StudioModularPlug(
+          id: 'deck_in_test',
+          label: 'DECK IN',
+          toolId: 'dj',
+          type: StudioPlugType.audioInput,
+        );
 
-      service.registerPlug(sourcePlug);
-      service.registerPlug(sinkPlug);
+        service.registerPlug(sourcePlug);
+        service.registerPlug(sinkPlug);
 
-      service.connectPlugToChannel('score_out_test', 'canal_a');
-      service.connectPlugToChannel('deck_in_test', 'canal_a');
+        service.connectPlugToChannel('score_out_test', 'canal_a');
+        service.connectPlugToChannel('deck_in_test', 'canal_a');
 
-      Map<String, dynamic>? receivedPayload;
-      service.registerSinkListener('deck_in_test', (src, channel, payload) {
-        receivedPayload = payload;
-      });
+        Map<String, dynamic>? receivedPayload;
+        service.registerSinkListener('deck_in_test', (src, channel, payload) {
+          receivedPayload = payload;
+        });
 
-      // Dispatch signal
-      service.dispatchSignalFromPlug(
-        sourcePlugId: 'score_out_test',
-        payload: {'bpm': 128.0, 'title': 'Test Score'},
-      );
+        // Dispatch signal
+        service.dispatchSignalFromPlug(
+          sourcePlugId: 'score_out_test',
+          payload: {'bpm': 128.0, 'title': 'Test Score'},
+        );
 
-      expect(receivedPayload, isNotNull);
-      expect(receivedPayload!['bpm'], 128.0);
-      expect(receivedPayload!['title'], 'Test Score');
+        expect(receivedPayload, isNotNull);
+        expect(receivedPayload!['bpm'], 128.0);
+        expect(receivedPayload!['title'], 'Test Score');
 
-      service.unregisterSinkListener('deck_in_test');
-    });
+        service.unregisterSinkListener('deck_in_test');
+      },
+    );
 
-    test('Creates custom channels and supports bidirectional parameter synchronization', () {
-      final customBus = service.createCustomChannel(
-        name: 'Voz Principal',
-        colorHex: 0xFF10B981,
-      );
+    test(
+      'Creates custom channels and supports bidirectional parameter synchronization',
+      () {
+        final customBus = service.createCustomChannel(
+          name: 'Voz Principal',
+          colorHex: 0xFF10B981,
+        );
 
-      expect(service.channels.any((c) => c.name == 'Voz Principal'), isTrue);
+        expect(service.channels.any((c) => c.name == 'Voz Principal'), isTrue);
 
-      const sinkPlug = StudioModularPlug(
-        id: 'voc_sink',
-        label: 'VOC IN',
-        toolId: 'vocoder',
-        type: StudioPlugType.audioInput,
-      );
-      service.registerPlug(sinkPlug);
+        const sinkPlug = StudioModularPlug(
+          id: 'voc_sink',
+          label: 'VOC IN',
+          toolId: 'vocoder',
+          type: StudioPlugType.audioInput,
+        );
+        service.registerPlug(sinkPlug);
 
-      Map<String, dynamic>? receivedParams;
-      service.registerSinkListener('voc_sink', (src, channel, payload) {
-        receivedParams = payload;
-      });
+        Map<String, dynamic>? receivedParams;
+        service.registerSinkListener('voc_sink', (src, channel, payload) {
+          receivedParams = payload;
+        });
 
-      // Connecting plug immediately receives existing channel parameters
-      service.connectPlugToChannel('voc_sink', customBus.id);
-      expect(receivedParams, isNotNull);
+        // Connecting plug immediately receives existing channel parameters
+        service.connectPlugToChannel('voc_sink', customBus.id);
+        expect(receivedParams, isNotNull);
 
-      // Publishing new parameters updates channel and propagates to sink
-      service.publishChannelParameters(
-        customBus.id,
-        title: 'Toma 1 Acapella',
-        bpm: 130.0,
-        key: '5A',
-        isPlaying: true,
-      );
+        // Publishing new parameters updates channel and propagates to sink
+        service.publishChannelParameters(
+          customBus.id,
+          title: 'Toma 1 Acapella',
+          bpm: 130.0,
+          key: '5A',
+          isPlaying: true,
+        );
 
-      expect(receivedParams!['title'], 'Toma 1 Acapella');
-      expect(receivedParams!['bpm'], 130.0);
-      expect(receivedParams!['key'], '5A');
-      expect(receivedParams!['isPlaying'], isTrue);
+        expect(receivedParams!['title'], 'Toma 1 Acapella');
+        expect(receivedParams!['bpm'], 130.0);
+        expect(receivedParams!['key'], '5A');
+        expect(receivedParams!['isPlaying'], isTrue);
 
-      // Renaming channel updates metadata
-      service.renameChannel(customBus.id, 'Voz Líder Procesada');
-      final updated = service.channels.firstWhere((c) => c.id == customBus.id);
-      expect(updated.name, 'Voz Líder Procesada');
+        // Renaming channel updates metadata
+        service.renameChannel(customBus.id, 'Voz Líder Procesada');
+        final updated = service.channels.firstWhere(
+          (c) => c.id == customBus.id,
+        );
+        expect(updated.name, 'Voz Líder Procesada');
 
-      service.unregisterSinkListener('voc_sink');
-    });
+        service.unregisterSinkListener('voc_sink');
+      },
+    );
 
     test('Toggles mute and gain on channel buses', () {
       final initialMute = service.matrix.channels['canal_a']!.isMuted;
@@ -217,84 +231,107 @@ void main() {
   });
 
   group('Studio Modular Plugs and Workstation UI Integration Tests', () {
-    testWidgets('Renders patchbay bar and connects score melody to Deck A in workstation', (tester) async {
-      tester.view.physicalSize = const Size(1600, 1000);
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(() => tester.view.resetPhysicalSize());
+    testWidgets(
+      'Renders patchbay bar and connects score melody to Deck A in workstation',
+      (tester) async {
+        tester.view.physicalSize = const Size(1600, 1000);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() => tester.view.resetPhysicalSize());
 
-      final vm = DjConsoleViewModel();
+        final vm = DjConsoleViewModel();
 
-      await tester.pumpWidget(
-        MaterialApp(
-          home: DjStudioWorkstationView(
-            viewModel: vm,
-            initialViewMode: 'modular',
+        await tester.pumpWidget(
+          MaterialApp(
+            home: DjStudioWorkstationView(
+              viewModel: vm,
+              initialViewMode: 'modular',
+            ),
           ),
-        ),
-      );
-      await tester.pumpAndSettle();
+        );
+        await tester.pumpAndSettle();
 
-      // Verify Patchbay Bar is displayed
-      expect(find.byType(StudioChannelPatchbayBarWidget), findsOneWidget);
-      expect(find.text('MATRIZ PATCHBAY:'), findsOneWidget);
-      expect(find.descendant(of: find.byType(StudioChannelPatchbayBarWidget), matching: find.text('CH A')), findsOneWidget);
-      expect(find.descendant(of: find.byType(StudioChannelPatchbayBarWidget), matching: find.text('CH B')), findsOneWidget);
-
-      // Verify Plugs rendered on decks
-      expect(find.byType(StudioModularPlugWidget), findsNWidgets(2));
-
-      // Tap ENVIAR PARTITURA (CH A) button
-      final injectBtn = find.byKey(const Key('inject_score_melody_btn'));
-      expect(injectBtn, findsOneWidget);
-      await tester.ensureVisible(injectBtn);
-      await tester.tap(injectBtn);
-      await tester.pumpAndSettle();
-
-      // Verify Deck A title updated to the sent score
-      expect(vm.deckA.trackTitle, contains('Partitura: Sonata'));
-      expect(vm.deckA.bpm, 120.0);
-
-      vm.dispose();
-    });
-
-    testWidgets('Opens modal to create a new custom channel from patchbay bar', (tester) async {
-      tester.view.physicalSize = const Size(1200, 900);
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(() => tester.view.resetPhysicalSize());
-
-      final service = StudioPatchbayRoutingService();
-      service.resetToDefaults();
-
-      await tester.pumpWidget(
-        MaterialApp(
-          home: Scaffold(
-            body: StudioChannelPatchbayBarWidget(routingService: service),
+        // Verify Patchbay Bar is displayed
+        expect(find.byType(StudioChannelPatchbayBarWidget), findsOneWidget);
+        expect(find.text('MATRIZ PATCHBAY:'), findsOneWidget);
+        expect(
+          find.descendant(
+            of: find.byType(StudioChannelPatchbayBarWidget),
+            matching: find.text('CH A'),
           ),
-        ),
-      );
-      await tester.pumpAndSettle();
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(
+            of: find.byType(StudioChannelPatchbayBarWidget),
+            matching: find.text('CH B'),
+          ),
+          findsOneWidget,
+        );
 
-      // Tap [NUEVO CANAL] button
-      final newChannelBtn = find.byKey(const Key('create_custom_channel_btn'));
-      expect(newChannelBtn, findsOneWidget);
-      await tester.tap(newChannelBtn);
-      await tester.pumpAndSettle();
+        // Verify Plugs rendered on decks
+        expect(find.byType(StudioModularPlugWidget), findsNWidgets(2));
 
-      // Verify modal is open
-      expect(find.byType(StudioCreateChannelModal), findsOneWidget);
-      expect(find.text('CREAR NUEVO CANAL'), findsOneWidget);
+        // Tap ENVIAR PARTITURA (CH A) button
+        final injectBtn = find.byKey(const Key('inject_score_melody_btn'));
+        expect(injectBtn, findsOneWidget);
+        await tester.ensureVisible(injectBtn);
+        await tester.tap(injectBtn);
+        await tester.pumpAndSettle();
 
-      // Enter channel name
-      await tester.enterText(find.byType(TextField), 'Sintetizador Modular');
-      await tester.pumpAndSettle();
+        // Verify Deck A title updated to the sent score
+        expect(vm.deckA.trackTitle, contains('Partitura: Sonata'));
+        expect(vm.deckA.bpm, 120.0);
 
-      // Tap 'Crear Canal'
-      await tester.tap(find.text('Crear Canal'));
-      await tester.pumpAndSettle();
+        vm.dispose();
+      },
+    );
 
-      // Verify new channel pill appears in bar
-      expect(service.channels.any((c) => c.name == 'Sintetizador Modular'), isTrue);
-      expect(find.text('Sintetizador Modular'), findsOneWidget);
-    });
+    testWidgets(
+      'Opens modal to create a new custom channel from patchbay bar',
+      (tester) async {
+        tester.view.physicalSize = const Size(1200, 900);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() => tester.view.resetPhysicalSize());
+
+        final service = StudioPatchbayRoutingService();
+        service.resetToDefaults();
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: StudioChannelPatchbayBarWidget(routingService: service),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // Tap [NUEVO CANAL] button
+        final newChannelBtn = find.byKey(
+          const Key('create_custom_channel_btn'),
+        );
+        expect(newChannelBtn, findsOneWidget);
+        await tester.tap(newChannelBtn);
+        await tester.pumpAndSettle();
+
+        // Verify modal is open
+        expect(find.byType(StudioCreateChannelModal), findsOneWidget);
+        expect(find.text('CREAR NUEVO CANAL'), findsOneWidget);
+
+        // Enter channel name
+        await tester.enterText(find.byType(TextField), 'Sintetizador Modular');
+        await tester.pumpAndSettle();
+
+        // Tap 'Crear Canal'
+        await tester.tap(find.text('Crear Canal'));
+        await tester.pumpAndSettle();
+
+        // Verify new channel pill appears in bar
+        expect(
+          service.channels.any((c) => c.name == 'Sintetizador Modular'),
+          isTrue,
+        );
+        expect(find.text('Sintetizador Modular'), findsOneWidget);
+      },
+    );
   });
 }

@@ -7,7 +7,7 @@ class MemoryPersistenceService implements ILocalPersistenceService {
   AppUserSettingsEntity _settings;
 
   MemoryPersistenceService([AppUserSettingsEntity? initialSettings])
-      : _settings = initialSettings ?? AppUserSettingsEntity.defaultSettings;
+    : _settings = initialSettings ?? AppUserSettingsEntity.defaultSettings;
 
   @override
   Future<AppUserSettingsEntity> loadSettings() async => _settings;

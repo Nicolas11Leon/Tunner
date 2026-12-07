@@ -47,7 +47,10 @@ class _StudioRotaryKnobState extends State<StudioRotaryKnob> {
     final deltaY = _dragStartY - details.globalPosition.dy;
     final range = widget.max - widget.min;
     final sensitivity = range / 160.0;
-    final newValue = (_dragStartValue + deltaY * sensitivity).clamp(widget.min, widget.max);
+    final newValue = (_dragStartValue + deltaY * sensitivity).clamp(
+      widget.min,
+      widget.max,
+    );
     widget.onChanged(newValue);
   }
 
@@ -55,7 +58,8 @@ class _StudioRotaryKnobState extends State<StudioRotaryKnob> {
   Widget build(BuildContext context) {
     final tokens = StudioThemeScope.controllerOf(context)?.tokens;
     final effectiveAccent =
-        widget.activeColor ?? (tokens?.accentPrimary ?? const Color(0xFF00E5FF));
+        widget.activeColor ??
+        (tokens?.accentPrimary ?? const Color(0xFF00E5FF));
     final labelColor = tokens?.textSecondary ?? Colors.white70;
     final isDefault = widget.value == widget.defaultValue;
     final valueColor = tokens != null
@@ -65,21 +69,21 @@ class _StudioRotaryKnobState extends State<StudioRotaryKnob> {
     final isLight = tokens?.brightness == Brightness.light;
     final trackColor = tokens != null
         ? (isLight
-            ? tokens.borderHairline
-            : tokens.borderHairline.withValues(alpha: 0.9))
+              ? tokens.borderHairline
+              : tokens.borderHairline.withValues(alpha: 0.9))
         : Colors.white12;
     final dialColors = tokens != null
         ? (isLight
-            ? <Color>[
-                tokens.panelBackground,
-                tokens.elevatedSurface,
-                tokens.borderHairline,
-              ]
-            : <Color>[
-                tokens.elevatedSurface,
-                tokens.panelHeaderBackground,
-                tokens.panelBackground,
-              ])
+              ? <Color>[
+                  tokens.panelBackground,
+                  tokens.elevatedSurface,
+                  tokens.borderHairline,
+                ]
+              : <Color>[
+                  tokens.elevatedSurface,
+                  tokens.panelHeaderBackground,
+                  tokens.panelBackground,
+                ])
         : const <Color>[
             Color(0xFF2E3440),
             Color(0xFF1E222A),
@@ -92,17 +96,18 @@ class _StudioRotaryKnobState extends State<StudioRotaryKnob> {
         ? tokens.textSecondary.withValues(alpha: 0.65)
         : Colors.white30;
 
-    final normalized = ((widget.value - widget.min) / (widget.max - widget.min)).clamp(0.0, 1.0);
+    final normalized = ((widget.value - widget.min) / (widget.max - widget.min))
+        .clamp(0.0, 1.0);
     // Rango de ángulo: -135° a +135° (270° de rotación total)
     final angle = (-135.0 + normalized * 270.0) * (math.pi / 180.0);
 
     final formattedValue = widget.valueFormatter != null
         ? widget.valueFormatter!(widget.value)
         : (widget.value == 1.0
-            ? '0 dB'
-            : (widget.value > 1.0
-                ? '+${((widget.value - 1.0) * 12).toStringAsFixed(1)} dB'
-                : '-${((1.0 - widget.value) * 26).toStringAsFixed(1)} dB'));
+              ? '0 dB'
+              : (widget.value > 1.0
+                    ? '+${((widget.value - 1.0) * 12).toStringAsFixed(1)} dB'
+                    : '-${((1.0 - widget.value) * 26).toStringAsFixed(1)} dB'));
 
     return GestureDetector(
       onVerticalDragStart: _onVerticalDragStart,

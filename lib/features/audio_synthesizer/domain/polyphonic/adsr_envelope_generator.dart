@@ -1,13 +1,7 @@
 import 'dart:math' as math;
 
 /// Estados del ciclo de vida de la envolvente acústica ADSR.
-enum AdsrStage {
-  idle,
-  attack,
-  decay,
-  sustain,
-  release,
-}
+enum AdsrStage { idle, attack, decay, sustain, release }
 
 /// Generador de envolvente de cuatro etapas: Attack, Decay, Sustain y Release (ADSR).
 ///
@@ -43,11 +37,11 @@ class AdsrEnvelopeGenerator {
     double sustainLevel = 0.7,
     double releaseSeconds = 0.15,
     double sampleRate = 44100.0,
-  })  : _attackSeconds = math.max(0.001, attackSeconds),
-        _decaySeconds = math.max(0.001, decaySeconds),
-        _sustainLevel = sustainLevel.clamp(0.0, 1.0),
-        _releaseSeconds = math.max(0.001, releaseSeconds),
-        _sampleRate = math.max(1000.0, sampleRate) {
+  }) : _attackSeconds = math.max(0.001, attackSeconds),
+       _decaySeconds = math.max(0.001, decaySeconds),
+       _sustainLevel = sustainLevel.clamp(0.0, 1.0),
+       _releaseSeconds = math.max(0.001, releaseSeconds),
+       _sampleRate = math.max(1000.0, sampleRate) {
     _recalculateStageSamples();
   }
 
@@ -130,7 +124,9 @@ class AdsrEnvelopeGenerator {
           _stageSampleCounter = 0;
         } else {
           final progress = _stageSampleCounter / _attackSamples;
-          _currentAmplitude = _startAmplitudeOnNoteOn + (1.0 - _startAmplitudeOnNoteOn) * progress;
+          _currentAmplitude =
+              _startAmplitudeOnNoteOn +
+              (1.0 - _startAmplitudeOnNoteOn) * progress;
           _stageSampleCounter++;
           if (_stageSampleCounter >= _attackSamples) {
             _currentAmplitude = 1.0;
@@ -170,7 +166,8 @@ class AdsrEnvelopeGenerator {
           final progress = _stageSampleCounter / _releaseSamples;
           _currentAmplitude = _releaseStartAmplitude * (1.0 - progress);
           _stageSampleCounter++;
-          if (_stageSampleCounter >= _releaseSamples || _currentAmplitude <= 0.0001) {
+          if (_stageSampleCounter >= _releaseSamples ||
+              _currentAmplitude <= 0.0001) {
             _currentAmplitude = 0.0;
             _stage = AdsrStage.idle;
             _stageSampleCounter = 0;

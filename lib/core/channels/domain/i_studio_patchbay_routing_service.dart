@@ -5,11 +5,12 @@ import 'studio_modular_plug.dart';
 import 'studio_patchbay_matrix_entity.dart';
 
 /// Callback para entrega de señales de audio y eventos entre plugs conectados.
-typedef StudioSignalDeliveryCallback = void Function(
-  String sourcePlugId,
-  String channelId,
-  Map<String, dynamic> payload,
-);
+typedef StudioSignalDeliveryCallback =
+    void Function(
+      String sourcePlugId,
+      String channelId,
+      Map<String, dynamic> payload,
+    );
 
 /// Callback para notificación reactiva de cambios en los parámetros del canal.
 typedef StudioChannelParamCallback = void Function(StudioChannelBus bus);
@@ -46,13 +47,22 @@ abstract class IStudioPatchbayRoutingService implements IStudioListenable {
     String? initiatorPlugId,
   });
 
-  void registerChannelListener(String channelId, StudioChannelParamCallback callback);
-  void unregisterChannelListener(String channelId, StudioChannelParamCallback callback);
+  void registerChannelListener(
+    String channelId,
+    StudioChannelParamCallback callback,
+  );
+  void unregisterChannelListener(
+    String channelId,
+    StudioChannelParamCallback callback,
+  );
 
   void setChannelGain(String channelId, double gain);
   void toggleChannelMute(String channelId);
 
-  void registerSinkListener(String sinkPlugId, StudioSignalDeliveryCallback callback);
+  void registerSinkListener(
+    String sinkPlugId,
+    StudioSignalDeliveryCallback callback,
+  );
   void unregisterSinkListener(String sinkPlugId);
 
   void dispatchSignalFromPlug({

@@ -14,7 +14,9 @@ class _FakePlatformFileGateway extends NoOpPlatformFileGateway {
   PlatformPickedFile? nextPickedFile;
 
   @override
-  Future<PlatformPickedFile?> pickFile({List<String>? allowedExtensions}) async {
+  Future<PlatformPickedFile?> pickFile({
+    List<String>? allowedExtensions,
+  }) async {
     return nextPickedFile;
   }
 }
@@ -73,7 +75,10 @@ class _FakeAudioTranscoder extends NoOpAudioTranscoderPort {
   }
 }
 
-StudioFileEntity? _findFileInFolder(StudioFolderEntity folder, String expectedPath) {
+StudioFileEntity? _findFileInFolder(
+  StudioFolderEntity folder,
+  String expectedPath,
+) {
   for (final child in folder.children) {
     if (child is StudioFileEntity && child.relativePath == expectedPath) {
       return child;
@@ -104,117 +109,138 @@ const _sampleMusicXml = '''<?xml version="1.0" encoding="UTF-8"?>
 
 void main() {
   group('US-FS-03 Copy-on-Import y Diagnóstico de Importación', () {
-    test('Persiste automáticamente una partitura MusicXML en /Partituras & Notación/', () async {
-      final repo = MemoryStudioFileSystemRepository();
-      final workspaceFs = StudioWorkspaceFileSystemService.isolated(
-        fileSystemRepository: repo,
-      );
-      await workspaceFs.initializeWorkspace();
+    test(
+      'Persiste automáticamente una partitura MusicXML en /Partituras & Notación/',
+      () async {
+        final repo = MemoryStudioFileSystemRepository();
+        final workspaceFs = StudioWorkspaceFileSystemService.isolated(
+          fileSystemRepository: repo,
+        );
+        await workspaceFs.initializeWorkspace();
 
-      final vm = TunerViewModel(
-        scoreImporterService: const UniversalScoreImporterService(),
-        workspaceFileSystem: workspaceFs,
-      );
-      addTearDown(vm.dispose);
+        final vm = TunerViewModel(
+          scoreImporterService: const UniversalScoreImporterService(),
+          workspaceFileSystem: workspaceFs,
+        );
+        addTearDown(vm.dispose);
 
-      final importingStates = <bool>[];
-      vm.addListener(() {
-        importingStates.add(vm.isImportingFile);
-      });
+        final importingStates = <bool>[];
+        vm.addListener(() {
+          importingStates.add(vm.isImportingFile);
+        });
 
-      final xmlBytes = Uint8List.fromList(utf8.encode(_sampleMusicXml));
-      final result = await vm.importScoreFromBytes(xmlBytes, 'obra_prueba.musicxml');
+        final xmlBytes = Uint8List.fromList(utf8.encode(_sampleMusicXml));
+        final result = await vm.importScoreFromBytes(
+          xmlBytes,
+          'obra_prueba.musicxml',
+        );
 
-      expect(result, isNotNull);
-      expect(vm.lastImportError, isNull);
-      expect(vm.isImportingFile, isFalse);
-      expect(importingStates, contains(true));
-      expect(importingStates.last, isFalse);
+        expect(result, isNotNull);
+        expect(vm.lastImportError, isNull);
+        expect(vm.isImportingFile, isFalse);
+        expect(importingStates, contains(true));
+        expect(importingStates.last, isFalse);
 
-      await workspaceFs.refreshFromDisk();
-      final persistedFile = _findFileInFolder(
-        workspaceFs.rootFolder,
-        '/Partituras & Notación/obra_prueba.musicxml',
-      );
-      expect(persistedFile, isNotNull);
-      expect(persistedFile!.name, 'obra_prueba.musicxml');
-      expect(persistedFile.sizeBytes, xmlBytes.length);
-    });
+        await workspaceFs.refreshFromDisk();
+        final persistedFile = _findFileInFolder(
+          workspaceFs.rootFolder,
+          '/Partituras & Notación/obra_prueba.musicxml',
+        );
+        expect(persistedFile, isNotNull);
+        expect(persistedFile!.name, 'obra_prueba.musicxml');
+        expect(persistedFile.sizeBytes, xmlBytes.length);
+      },
+    );
 
-    test('Persiste automáticamente un audio importado en /Tomas de Audio & WAV/', () async {
-      final repo = MemoryStudioFileSystemRepository();
-      final workspaceFs = StudioWorkspaceFileSystemService.isolated(
-        fileSystemRepository: repo,
-      );
-      await workspaceFs.initializeWorkspace();
+    test(
+      'Persiste automáticamente un audio importado en /Tomas de Audio & WAV/',
+      () async {
+        final repo = MemoryStudioFileSystemRepository();
+        final workspaceFs = StudioWorkspaceFileSystemService.isolated(
+          fileSystemRepository: repo,
+        );
+        await workspaceFs.initializeWorkspace();
 
-      final vm = TunerViewModel(
-        scoreImporterService: const UniversalScoreImporterService(),
-        audioTranscoder: _FakeAudioTranscoder(),
-        workspaceFileSystem: workspaceFs,
-      );
-      addTearDown(vm.dispose);
+        final vm = TunerViewModel(
+          scoreImporterService: const UniversalScoreImporterService(),
+          audioTranscoder: _FakeAudioTranscoder(),
+          workspaceFileSystem: workspaceFs,
+        );
+        addTearDown(vm.dispose);
 
-      final mp3DummyBytes = Uint8List.fromList([0x49, 0x44, 0x33, 0x03, 0x00]);
-      final result = await vm.importScoreFromBytes(mp3DummyBytes, 'pista_ensayo.mp3');
+        final mp3DummyBytes = Uint8List.fromList([
+          0x49,
+          0x44,
+          0x33,
+          0x03,
+          0x00,
+        ]);
+        final result = await vm.importScoreFromBytes(
+          mp3DummyBytes,
+          'pista_ensayo.mp3',
+        );
 
-      expect(result, isNotNull);
-      expect(vm.lastImportError, isNull);
-      expect(vm.isImportingFile, isFalse);
+        expect(result, isNotNull);
+        expect(vm.lastImportError, isNull);
+        expect(vm.isImportingFile, isFalse);
 
-      await workspaceFs.refreshFromDisk();
-      final persistedAudio = _findFileInFolder(
-        workspaceFs.rootFolder,
-        '/Tomas de Audio & WAV/pista_ensayo.wav',
-      );
-      expect(persistedAudio, isNotNull);
-      expect(persistedAudio!.name, 'pista_ensayo.wav');
-    });
+        await workspaceFs.refreshFromDisk();
+        final persistedAudio = _findFileInFolder(
+          workspaceFs.rootFolder,
+          '/Tomas de Audio & WAV/pista_ensayo.wav',
+        );
+        expect(persistedAudio, isNotNull);
+        expect(persistedAudio!.name, 'pista_ensayo.wav');
+      },
+    );
 
-    test('Registra mensaje diagnóstico en lastImportError cuando falla la importación y permanece null al cancelar pickFile', () async {
-      final gateway = _FakePlatformFileGateway();
-      final vm = TunerViewModel(
-        scoreImporterService: const UniversalScoreImporterService(),
-        audioTranscoder: _FakeAudioTranscoder(shouldFail: true),
-        platformFileGateway: gateway,
-      );
-      addTearDown(vm.dispose);
+    test(
+      'Registra mensaje diagnóstico en lastImportError cuando falla la importación y permanece null al cancelar pickFile',
+      () async {
+        final gateway = _FakePlatformFileGateway();
+        final vm = TunerViewModel(
+          scoreImporterService: const UniversalScoreImporterService(),
+          audioTranscoder: _FakeAudioTranscoder(shouldFail: true),
+          platformFileGateway: gateway,
+        );
+        addTearDown(vm.dispose);
 
-      // 1) Fallo de decodificación de audio comprimido
-      final failAudioResult = await vm.importScoreFromBytes(
-        Uint8List.fromList([1, 2, 3]),
-        'corrupto.mp3',
-      );
-      expect(failAudioResult, isNull);
-      expect(vm.lastImportError, isNotNull);
-      expect(vm.lastImportError, contains('corrupto.mp3'));
-      expect(vm.isImportingFile, isFalse);
+        // 1) Fallo de decodificación de audio comprimido
+        final failAudioResult = await vm.importScoreFromBytes(
+          Uint8List.fromList([1, 2, 3]),
+          'corrupto.mp3',
+        );
+        expect(failAudioResult, isNull);
+        expect(vm.lastImportError, isNotNull);
+        expect(vm.lastImportError, contains('corrupto.mp3'));
+        expect(vm.isImportingFile, isFalse);
 
-      // 2) Cancelación de pickFile (retorna null) limpia/deja lastImportError en null
-      gateway.nextPickedFile = null;
-      final cancelledResult = await vm.importScoreFromFilePicker();
-      expect(cancelledResult, isNull);
-      expect(vm.lastImportError, isNull);
+        // 2) Cancelación de pickFile (retorna null) limpia/deja lastImportError en null
+        gateway.nextPickedFile = null;
+        final cancelledResult = await vm.importScoreFromFilePicker();
+        expect(cancelledResult, isNull);
+        expect(vm.lastImportError, isNull);
 
-      // 3) Archivo seleccionado con bytes vacíos reporta error diagnóstico
-      gateway.nextPickedFile = PlatformPickedFile(
-        name: 'vacio.musicxml',
-        bytes: Uint8List(0),
-      );
-      final emptyResult = await vm.importScoreFromFilePicker();
-      expect(emptyResult, isNull);
-      expect(vm.lastImportError, isNotNull);
-      expect(vm.lastImportError, contains('vacio.musicxml'));
+        // 3) Archivo seleccionado con bytes vacíos reporta error diagnóstico
+        gateway.nextPickedFile = PlatformPickedFile(
+          name: 'vacio.musicxml',
+          bytes: Uint8List(0),
+        );
+        final emptyResult = await vm.importScoreFromFilePicker();
+        expect(emptyResult, isNull);
+        expect(vm.lastImportError, isNotNull);
+        expect(vm.lastImportError, contains('vacio.musicxml'));
 
-      // 4) Archivo inválido que falla en parseScoreData reporta error en lastImportError
-      final invalidResult = await vm.importScoreFromBytes(
-        Uint8List.fromList(utf8.encode('not valid musicxml')),
-        'roto.musicxml',
-      );
-      expect(invalidResult, isNull);
-      expect(vm.lastImportError, isNotNull);
-      expect(vm.lastImportError, contains('roto.musicxml'));
-      expect(vm.isImportingFile, isFalse);
-    });
+        // 4) Archivo inválido que falla en parseScoreData reporta error en lastImportError
+        final invalidResult = await vm.importScoreFromBytes(
+          Uint8List.fromList(utf8.encode('not valid musicxml')),
+          'roto.musicxml',
+        );
+        expect(invalidResult, isNull);
+        expect(vm.lastImportError, isNotNull);
+        expect(vm.lastImportError, contains('roto.musicxml'));
+        expect(vm.isImportingFile, isFalse);
+      },
+    );
   });
 }

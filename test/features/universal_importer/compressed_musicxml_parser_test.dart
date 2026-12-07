@@ -43,58 +43,90 @@ void main() {
     test('canParse identifies .mxl extensions and PK zip header bytes', () {
       expect(parser.canParse('bach_minuet.mxl', Uint8List(0)), isTrue);
       expect(parser.canParse('bach_minuet.MXL', Uint8List(0)), isTrue);
-      expect(parser.canParse('file.bin', Uint8List.fromList([0x50, 0x4B, 0x03, 0x04])), isTrue);
-      expect(parser.canParse('file.xml', Uint8List.fromList([0x3C, 0x3F, 0x78])), isFalse);
-    });
-
-    test('parseScoreData uncompresses in-memory zip and extracts score via container.xml', () async {
-      final archive = Archive();
-      final containerBytes = utf8.encode(containerXml);
-      final scoreBytes = utf8.encode(sampleMusicXml);
-
-      archive.addFile(ArchiveFile('META-INF/container.xml', containerBytes.length, containerBytes));
-      archive.addFile(ArchiveFile('music/score.xml', scoreBytes.length, scoreBytes));
-
-      final zipData = Uint8List.fromList(ZipEncoder().encode(archive));
-
-      final result = await parser.parseScoreData(
-        bytes: zipData,
-        fileName: 'bach_minuet.mxl',
-      );
-
-      expect(result.package.title, equals('Minueto en Sol'));
-      expect(result.package.composer, equals('J. S. Bach'));
-      expect(result.package.defaultBpm, equals(126));
-      expect(result.totalMeasures, equals(1));
-      expect(result.totalNotes, equals(3));
-    });
-
-    test('parseScoreData falls back to finding .xml inside zip if container.xml is absent', () async {
-      final archive = Archive();
-      final scoreBytes = utf8.encode(sampleMusicXml);
-      archive.addFile(ArchiveFile('my_score.musicxml', scoreBytes.length, scoreBytes));
-
-      final zipData = Uint8List.fromList(ZipEncoder().encode(archive));
-
-      final result = await parser.parseScoreData(
-        bytes: zipData,
-        fileName: 'standalone.mxl',
-      );
-
-      expect(result.package.title, equals('Minueto en Sol'));
-      expect(result.totalNotes, equals(3));
-    });
-
-    test('parseScoreData throws FormatException on empty or corrupted zip', () async {
       expect(
-        () => parser.parseScoreData(bytes: Uint8List(0), fileName: 'empty.mxl'),
-        throwsA(isA<FormatException>()),
+        parser.canParse(
+          'file.bin',
+          Uint8List.fromList([0x50, 0x4B, 0x03, 0x04]),
+        ),
+        isTrue,
       );
-
       expect(
-        () => parser.parseScoreData(bytes: Uint8List.fromList([1, 2, 3, 4]), fileName: 'corrupt.mxl'),
-        throwsA(isA<FormatException>()),
+        parser.canParse('file.xml', Uint8List.fromList([0x3C, 0x3F, 0x78])),
+        isFalse,
       );
     });
+
+    test(
+      'parseScoreData uncompresses in-memory zip and extracts score via container.xml',
+      () async {
+        final archive = Archive();
+        final containerBytes = utf8.encode(containerXml);
+        final scoreBytes = utf8.encode(sampleMusicXml);
+
+        archive.addFile(
+          ArchiveFile(
+            'META-INF/container.xml',
+            containerBytes.length,
+            containerBytes,
+          ),
+        );
+        archive.addFile(
+          ArchiveFile('music/score.xml', scoreBytes.length, scoreBytes),
+        );
+
+        final zipData = Uint8List.fromList(ZipEncoder().encode(archive));
+
+        final result = await parser.parseScoreData(
+          bytes: zipData,
+          fileName: 'bach_minuet.mxl',
+        );
+
+        expect(result.package.title, equals('Minueto en Sol'));
+        expect(result.package.composer, equals('J. S. Bach'));
+        expect(result.package.defaultBpm, equals(126));
+        expect(result.totalMeasures, equals(1));
+        expect(result.totalNotes, equals(3));
+      },
+    );
+
+    test(
+      'parseScoreData falls back to finding .xml inside zip if container.xml is absent',
+      () async {
+        final archive = Archive();
+        final scoreBytes = utf8.encode(sampleMusicXml);
+        archive.addFile(
+          ArchiveFile('my_score.musicxml', scoreBytes.length, scoreBytes),
+        );
+
+        final zipData = Uint8List.fromList(ZipEncoder().encode(archive));
+
+        final result = await parser.parseScoreData(
+          bytes: zipData,
+          fileName: 'standalone.mxl',
+        );
+
+        expect(result.package.title, equals('Minueto en Sol'));
+        expect(result.totalNotes, equals(3));
+      },
+    );
+
+    test(
+      'parseScoreData throws FormatException on empty or corrupted zip',
+      () async {
+        expect(
+          () =>
+              parser.parseScoreData(bytes: Uint8List(0), fileName: 'empty.mxl'),
+          throwsA(isA<FormatException>()),
+        );
+
+        expect(
+          () => parser.parseScoreData(
+            bytes: Uint8List.fromList([1, 2, 3, 4]),
+            fileName: 'corrupt.mxl',
+          ),
+          throwsA(isA<FormatException>()),
+        );
+      },
+    );
   });
 }

@@ -24,7 +24,9 @@ void main() {
     memoryEngine = MemoryStudioAudioEngine();
     viewModel = TunerViewModel(
       pitchService: _FakePitchService(),
-      audioSynthesizerService: AudioSynthesizerService(audioEngine: memoryEngine),
+      audioSynthesizerService: AudioSynthesizerService(
+        audioEngine: memoryEngine,
+      ),
       seedDefaults: true,
     );
   });
@@ -50,7 +52,9 @@ void main() {
   }
 
   group('HomeDashboardScreen Pro Studio Hub UI Tests', () {
-    testWidgets('Renders Core Audio Telemetry HUD with terminal button', (tester) async {
+    testWidgets('Renders Core Audio Telemetry HUD with terminal button', (
+      tester,
+    ) async {
       tester.view.physicalSize = const Size(1200, 900);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.resetPhysicalSize);
@@ -79,17 +83,14 @@ void main() {
       expect(terminalOpened, isTrue);
     });
 
-    testWidgets('Renders 5 main module cards including DJ Console', (tester) async {
+    testWidgets('Renders 5 main module cards including DJ Console', (
+      tester,
+    ) async {
       tester.view.physicalSize = const Size(1200, 900);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.resetPhysicalSize);
 
-      await tester.pumpWidget(
-        buildWidget(
-          onNavigate: (_) {},
-          width: 1200,
-        ),
-      );
+      await tester.pumpWidget(buildWidget(onNavigate: (_) {}, width: 1200));
       await tester.pumpAndSettle();
 
       expect(find.byKey(const Key('card_action_tuner')), findsOneWidget);
@@ -107,17 +108,17 @@ void main() {
       int? navigatedTab;
 
       await tester.pumpWidget(
-        buildWidget(
-          onNavigate: (tab) => navigatedTab = tab,
-          width: 1200,
-        ),
+        buildWidget(onNavigate: (tab) => navigatedTab = tab, width: 1200),
       );
       await tester.pumpAndSettle();
 
       expect(find.byKey(const Key('template_score_bach')), findsOneWidget);
       expect(find.byKey(const Key('template_dj_elisa')), findsOneWidget);
       expect(find.byKey(const Key('template_take_acoustic')), findsOneWidget);
-      expect(find.byKey(const Key('template_preset_philharmonic')), findsOneWidget);
+      expect(
+        find.byKey(const Key('template_preset_philharmonic')),
+        findsOneWidget,
+      );
 
       // Tapping DJ template navigates to DJ Console tab 5
       await tester.ensureVisible(find.byKey(const Key('template_dj_elisa')));
@@ -126,10 +127,13 @@ void main() {
       expect(navigatedTab, 5);
     });
 
-    testWidgets('Workspace defaults seed scores and presets without fake recordings', (tester) async {
-      expect(viewModel.workspaceScores.isNotEmpty, isTrue);
-      expect(viewModel.recordingHistory, isEmpty);
-      expect(viewModel.customTuningPresets.isNotEmpty, isTrue);
-    });
+    testWidgets(
+      'Workspace defaults seed scores and presets without fake recordings',
+      (tester) async {
+        expect(viewModel.workspaceScores.isNotEmpty, isTrue);
+        expect(viewModel.recordingHistory, isEmpty);
+        expect(viewModel.customTuningPresets.isNotEmpty, isTrue);
+      },
+    );
   });
 }

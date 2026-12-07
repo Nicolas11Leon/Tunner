@@ -5,12 +5,13 @@ import '../domain/studio_icon_catalog.dart';
 
 /// Adaptador opcional para renderizar SVG cuando la aplicación integre
 /// assets vectoriales en `assets/icons/svg/`.
-typedef StudioSvgBuilder = Widget Function(
-  BuildContext context,
-  String svgAssetPath,
-  double size,
-  Color? tintColor,
-);
+typedef StudioSvgBuilder =
+    Widget Function(
+      BuildContext context,
+      String svgAssetPath,
+      double size,
+      Color? tintColor,
+    );
 
 /// Átomo de iconografía progresiva de Tunner Studio.
 ///
@@ -72,8 +73,9 @@ class StudioIcon extends StatelessWidget {
     'assets/icons/png/ui_workspace_layout.png',
   };
 
-  static Set<String> _availablePngAssets =
-      Set<String>.from(defaultBundledPngAssetPaths);
+  static Set<String> _availablePngAssets = Set<String>.from(
+    defaultBundledPngAssetPaths,
+  );
 
   /// Verifica en O(1) si el PNG para [pngAssetPath] está disponible en el bundle.
   static bool hasBundledPng(String pngAssetPath) =>
@@ -87,8 +89,9 @@ class StudioIcon extends StatelessWidget {
   /// para sincronizar los iconos PNG presentes en tiempo de ejecución.
   static Future<void> preloadManifest([AssetBundle? bundle]) async {
     try {
-      final manifest =
-          await AssetManifest.loadFromAssetBundle(bundle ?? rootBundle);
+      final manifest = await AssetManifest.loadFromAssetBundle(
+        bundle ?? rootBundle,
+      );
       final pngAssets = manifest
           .listAssets()
           .where(
@@ -107,10 +110,7 @@ class StudioIcon extends StatelessWidget {
 
   /// Registra rutas PNG adicionales en la caché (útil para tests o carga dinámica).
   static void registerAvailablePngAssets(Iterable<String> assetPaths) {
-    _availablePngAssets = <String>{
-      ..._availablePngAssets,
-      ...assetPaths,
-    };
+    _availablePngAssets = <String>{..._availablePngAssets, ...assetPaths};
   }
 
   /// Restaura la caché de assets PNG al conjunto canónico por defecto.
@@ -244,11 +244,7 @@ class StudioIcon extends StatelessWidget {
     }
 
     if (!hasBundledPng(spec.pngAssetPath)) {
-      return SizedBox(
-        width: size,
-        height: size,
-        child: fallback,
-      );
+      return SizedBox(width: size, height: size, child: fallback);
     }
 
     final dpr = MediaQuery.maybeDevicePixelRatioOf(context) ?? 1.0;

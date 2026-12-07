@@ -47,7 +47,7 @@ class MediaAssetEntity {
 
   /// Optional mono/interleaved normalized PCM samples for instant waveform
   /// preview, timeline mixdown, or direct deck loading.
-  final Float64List? pcmSamples;
+  final Float32List? pcmSamples;
 
   /// Optional raw source bytes (e.g. MusicXML, ABC, MIDI, PDF, JSON).
   final Uint8List? rawBytes;
@@ -84,7 +84,7 @@ class MediaAssetEntity {
     int? sampleRate,
     List<String>? tags,
     DateTime? createdAt,
-    Float64List? pcmSamples,
+    Float32List? pcmSamples,
     Uint8List? rawBytes,
     List<double>? waveformPeaks,
   }) {

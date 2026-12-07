@@ -40,50 +40,57 @@ void main() {
       expect(voiceB.fullNoteName, 'Sol4');
     });
 
-    test('PolyphonicMultiToneAnalysisResult identifies bass and soprano voices', () {
-      const bass = DetectedPolyphonicVoice(
-        noteName: 'Mi',
-        noteNameInternational: 'E',
-        octave: 2,
-        pitchClassIndex: 4,
-        frequencyHz: 82.4,
-        midiNumber: 40,
-        centsDeviation: 0.0,
-        salience: 1.0,
-        harmonicRole: 'Fundamental (Raíz)',
-      );
+    test(
+      'PolyphonicMultiToneAnalysisResult identifies bass and soprano voices',
+      () {
+        const bass = DetectedPolyphonicVoice(
+          noteName: 'Mi',
+          noteNameInternational: 'E',
+          octave: 2,
+          pitchClassIndex: 4,
+          frequencyHz: 82.4,
+          midiNumber: 40,
+          centsDeviation: 0.0,
+          salience: 1.0,
+          harmonicRole: 'Fundamental (Raíz)',
+        );
 
-      const soprano = DetectedPolyphonicVoice(
-        noteName: 'Mi',
-        noteNameInternational: 'E',
-        octave: 4,
-        pitchClassIndex: 4,
-        frequencyHz: 329.6,
-        midiNumber: 64,
-        centsDeviation: 1.0,
-        salience: 0.7,
-        harmonicRole: 'Fundamental (Raíz)',
-      );
+        const soprano = DetectedPolyphonicVoice(
+          noteName: 'Mi',
+          noteNameInternational: 'E',
+          octave: 4,
+          pitchClassIndex: 4,
+          frequencyHz: 329.6,
+          midiNumber: 64,
+          centsDeviation: 1.0,
+          salience: 0.7,
+          harmonicRole: 'Fundamental (Raíz)',
+        );
 
-      final result = PolyphonicMultiToneAnalysisResult(
-        voices: [bass, soprano],
-        chord: ChordEntity.none,
-        voicingName: 'Octavas Abiertas',
-        isSilence: false,
-      );
+        final result = PolyphonicMultiToneAnalysisResult(
+          voices: [bass, soprano],
+          chord: ChordEntity.none,
+          voicingName: 'Octavas Abiertas',
+          isSilence: false,
+        );
 
-      expect(result.polyphonyCount, 2);
-      expect(result.hasVoices, isTrue);
-      expect(result.bassVoice?.fullNoteNameInternational, 'E2');
-      expect(result.sopranoVoice?.fullNoteNameInternational, 'E4');
-    });
+        expect(result.polyphonyCount, 2);
+        expect(result.hasVoices, isTrue);
+        expect(result.bassVoice?.fullNoteNameInternational, 'E2');
+        expect(result.sopranoVoice?.fullNoteNameInternational, 'E4');
+      },
+    );
   });
 
   group('PolyphonicMultiToneDetector DSP Tests', () {
     final detector = PolyphonicMultiToneDetector();
     const sampleRate = 44100.0;
 
-    List<double> generateTone(double freq, int numSamples, {double amplitude = 0.5}) {
+    List<double> generateTone(
+      double freq,
+      int numSamples, {
+      double amplitude = 0.5,
+    }) {
       return List<double>.generate(numSamples, (i) {
         final t = i / sampleRate;
         return amplitude * math.sin(2.0 * math.pi * freq * t);
@@ -97,18 +104,21 @@ void main() {
       expect(result.polyphonyCount, 0);
     });
 
-    test('detectFromSamples accurately identifies single monophonic A4 note', () {
-      // 440 Hz = A4 (MIDI 69)
-      final samples = generateTone(440.0, 2048, amplitude: 0.6);
-      final result = detector.detectFromSamples(samples: samples);
+    test(
+      'detectFromSamples accurately identifies single monophonic A4 note',
+      () {
+        // 440 Hz = A4 (MIDI 69)
+        final samples = generateTone(440.0, 2048, amplitude: 0.6);
+        final result = detector.detectFromSamples(samples: samples);
 
-      expect(result.isSilence, isFalse);
-      expect(result.polyphonyCount, greaterThanOrEqualTo(1));
-      final voice = result.voices.firstWhere((v) => v.midiNumber == 69);
-      expect(voice.noteNameInternational, 'A');
-      expect(voice.octave, 4);
-      expect(voice.frequencyHz, closeTo(440.0, 3.0));
-    });
+        expect(result.isSilence, isFalse);
+        expect(result.polyphonyCount, greaterThanOrEqualTo(1));
+        final voice = result.voices.firstWhere((v) => v.midiNumber == 69);
+        expect(voice.noteNameInternational, 'A');
+        expect(voice.octave, 4);
+        expect(voice.frequencyHz, closeTo(440.0, 3.0));
+      },
+    );
 
     test('detectFromSamples decomposes simultaneous C4-E4-G4 triad chord', () {
       // C4 = 261.63 Hz, E4 = 329.63 Hz, G4 = 392.00 Hz
@@ -130,8 +140,16 @@ void main() {
 
       // Verificar que C4 (MIDI 60) y G4 (MIDI 67) están entre las voces detectadas
       final midiNumbers = result.voices.map((v) => v.midiNumber).toList();
-      expect(midiNumbers.contains(60), isTrue, reason: 'Debe contener C4 (MIDI 60)');
-      expect(midiNumbers.contains(67), isTrue, reason: 'Debe contener G4 (MIDI 67)');
+      expect(
+        midiNumbers.contains(60),
+        isTrue,
+        reason: 'Debe contener C4 (MIDI 60)',
+      );
+      expect(
+        midiNumbers.contains(67),
+        isTrue,
+        reason: 'Debe contener G4 (MIDI 67)',
+      );
     });
   });
 }

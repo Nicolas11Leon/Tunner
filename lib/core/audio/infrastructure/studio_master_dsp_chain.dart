@@ -34,9 +34,8 @@ class StudioMasterDspChain {
   final INativeDspBridge _bridge;
   Float32List _scratchBuffer = Float32List(0);
 
-  StudioMasterDspChain({
-    INativeDspBridge? bridge,
-  }) : _bridge = bridge ?? NativeDspFfiBridge();
+  StudioMasterDspChain({INativeDspBridge? bridge})
+    : _bridge = bridge ?? NativeDspFfiBridge();
 
   /// Acceso al puente DSP subyacente (nativo o fallback).
   INativeDspBridge get bridge => _bridge;
@@ -71,8 +70,12 @@ class StudioMasterDspChain {
     if (isMono) {
       // Colapso monoaural: Out = 0.5 * (Left + Right) sobre la longitud mínima común
       final length = left.length < right.length ? left.length : right.length;
-      final leftView = left.length == length ? left : Float32List.sublistView(left, 0, length);
-      final rightView = right.length == length ? right : Float32List.sublistView(right, 0, length);
+      final leftView = left.length == length
+          ? left
+          : Float32List.sublistView(left, 0, length);
+      final rightView = right.length == length
+          ? right
+          : Float32List.sublistView(right, 0, length);
       final tempSum = _getScratchView(length);
 
       _bridge.vectorSum(leftView, rightView, tempSum);
@@ -150,9 +153,12 @@ class StudioMasterDspChain {
     }
 
     stopwatch.stop();
-    final elapsedMicros = stopwatch.elapsedMicroseconds > 0 ? stopwatch.elapsedMicroseconds : 1;
+    final elapsedMicros = stopwatch.elapsedMicroseconds > 0
+        ? stopwatch.elapsedMicroseconds
+        : 1;
     final totalSamples = iterations * blockSize * 2;
-    final throughput = totalSamples / elapsedMicros; // Samples / us = MSamples / s
+    final throughput =
+        totalSamples / elapsedMicros; // Samples / us = MSamples / s
 
     return DspBenchmarkResult(
       engineName: _bridge.engineName,

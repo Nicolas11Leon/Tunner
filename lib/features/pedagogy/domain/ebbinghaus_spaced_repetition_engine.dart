@@ -48,7 +48,9 @@ class EbbinghausSpacedRepetitionEngine {
 
   /// Inicializa el motor con un banco opcional de ejercicios. Si no se provee,
   /// se precarga el catálogo canónico estándar de conservatorio.
-  EbbinghausSpacedRepetitionEngine({List<EarTrainingItemEntity>? initialItems}) {
+  EbbinghausSpacedRepetitionEngine({
+    List<EarTrainingItemEntity>? initialItems,
+  }) {
     if (initialItems != null) {
       for (final item in initialItems) {
         _items[item.id] = item;
@@ -243,9 +245,16 @@ class EbbinghausSpacedRepetitionEngine {
     double targetRetention = 0.90,
   }) {
     final referenceTime = now ?? DateTime.now();
-    final due = _items.values.where((item) => item.isDue(referenceTime, targetRetention: targetRetention)).toList();
+    final due = _items.values
+        .where(
+          (item) => item.isDue(referenceTime, targetRetention: targetRetention),
+        )
+        .toList();
 
-    due.sort((a, b) => a.retentionAt(referenceTime).compareTo(b.retentionAt(referenceTime)));
+    due.sort(
+      (a, b) =>
+          a.retentionAt(referenceTime).compareTo(b.retentionAt(referenceTime)),
+    );
     return due;
   }
 
@@ -290,7 +299,9 @@ class EbbinghausSpacedRepetitionEngine {
   }) {
     final item = _items[itemId];
     if (item == null) {
-      throw ArgumentError('No existe ningun ejercicio registrado con el ID: $itemId');
+      throw ArgumentError(
+        'No existe ningun ejercicio registrado con el ID: $itemId',
+      );
     }
 
     final now = timestamp ?? DateTime.now();
@@ -329,14 +340,19 @@ class EbbinghausSpacedRepetitionEngine {
 
       // Intervalo óptimo de retención al 90%: t = -S * ln(0.90) ~= S * 0.10536 días
       final optimalDays = -newStabilityDays * math.log(0.90);
-      nextReview = now.add(Duration(microseconds: (optimalDays * 86400 * 1000000).round()));
+      nextReview = now.add(
+        Duration(microseconds: (optimalDays * 86400 * 1000000).round()),
+      );
 
       if (q == 5) {
-        feedback = 'Consolidacion perfecta: afinacion pura y reflejo instantaneo.';
+        feedback =
+            'Consolidacion perfecta: afinacion pura y reflejo instantaneo.';
       } else if (q == 4) {
-        feedback = 'Respuesta correcta y estable. Curva de memoria fortalecida.';
+        feedback =
+            'Respuesta correcta y estable. Curva de memoria fortalecida.';
       } else {
-        feedback = 'Acierto con vacilacion. Se reforzara en la siguiente sesion.';
+        feedback =
+            'Acierto con vacilacion. Se reforzara en la siguiente sesion.';
       }
     } else {
       // Fallo pedagógico
@@ -346,12 +362,17 @@ class EbbinghausSpacedRepetitionEngine {
       newStabilityDays = math.max(0.15, item.stabilityDays * 0.35);
       // Repaso inmediato en minutos u horas (ej. 4 horas)
       final reviewHours = math.max(1.0, newStabilityDays * 24.0 * 0.25);
-      nextReview = now.add(Duration(microseconds: (reviewHours * 3600 * 1000000).round()));
-      feedback = 'Fallo en la identificacion. Reprogramado para refuerzo inmediato.';
+      nextReview = now.add(
+        Duration(microseconds: (reviewHours * 3600 * 1000000).round()),
+      );
+      feedback =
+          'Fallo en la identificacion. Reprogramado para refuerzo inmediato.';
     }
 
     final newAttempts = item.totalAttempts + 1;
-    final newAverageCents = (item.averageCentsError * item.totalAttempts + centsError.abs()) / newAttempts;
+    final newAverageCents =
+        (item.averageCentsError * item.totalAttempts + centsError.abs()) /
+        newAttempts;
 
     final updated = item.copyWith(
       stabilityDays: newStabilityDays,

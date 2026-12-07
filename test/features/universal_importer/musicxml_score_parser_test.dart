@@ -13,12 +13,16 @@ void main() {
       expect(parser.canParse('score.xml', Uint8List(0)), isTrue);
       expect(parser.canParse('song.mid', Uint8List(0)), isFalse);
 
-      final xmlBytes = Uint8List.fromList(utf8.encode('<?xml version="1.0"?><score-partwise/>'));
+      final xmlBytes = Uint8List.fromList(
+        utf8.encode('<?xml version="1.0"?><score-partwise/>'),
+      );
       expect(parser.canParse('unknown_file', xmlBytes), isTrue);
     });
 
-    test('Parses valid MusicXML into HierarchicalScore with notes and rests', () async {
-      const xmlString = '''<?xml version="1.0" encoding="UTF-8"?>
+    test(
+      'Parses valid MusicXML into HierarchicalScore with notes and rests',
+      () async {
+        const xmlString = '''<?xml version="1.0" encoding="UTF-8"?>
 <score-partwise version="3.1">
   <work><work-title>Minuet de Prueba</work-title></work>
   <identification><creator type="composer">J. S. Bach</creator></identification>
@@ -53,41 +57,48 @@ void main() {
   </part>
 </score-partwise>''';
 
-      final bytes = Uint8List.fromList(utf8.encode(xmlString));
-      final result = await parser.parseScoreData(bytes: bytes, fileName: 'minuet.musicxml');
+        final bytes = Uint8List.fromList(utf8.encode(xmlString));
+        final result = await parser.parseScoreData(
+          bytes: bytes,
+          fileName: 'minuet.musicxml',
+        );
 
-      expect(result.format, equals('MusicXML'));
-      expect(result.package.title, equals('Minuet de Prueba'));
-      expect(result.package.composer, equals('J. S. Bach'));
-      expect(result.package.defaultBpm, equals(108));
-      expect(result.totalMeasures, equals(1));
-      expect(result.totalNotes, equals(3)); // 3 notas con pitch (el silencio no suma a totalNotes)
+        expect(result.format, equals('MusicXML'));
+        expect(result.package.title, equals('Minuet de Prueba'));
+        expect(result.package.composer, equals('J. S. Bach'));
+        expect(result.package.defaultBpm, equals(108));
+        expect(result.totalMeasures, equals(1));
+        expect(
+          result.totalNotes,
+          equals(3),
+        ); // 3 notas con pitch (el silencio no suma a totalNotes)
 
-      final measure = result.package.score.measures.first;
-      expect(measure.timeSignature, equals(TimeSignature.commonTime44));
-      expect(measure.notes.length, equals(4));
+        final measure = result.package.score.measures.first;
+        expect(measure.timeSignature, equals(TimeSignature.commonTime44));
+        expect(measure.notes.length, equals(4));
 
-      // Verificar Nota 1: Do4 (negra, startTick 0, duration 4)
-      expect(measure.notes[0].noteName, equals('Do4'));
-      expect(measure.notes[0].startTick, equals(0));
-      expect(measure.notes[0].durationTicks, equals(4));
-      expect(measure.notes[0].isRest, isFalse);
+        // Verificar Nota 1: Do4 (negra, startTick 0, duration 4)
+        expect(measure.notes[0].noteName, equals('Do4'));
+        expect(measure.notes[0].startTick, equals(0));
+        expect(measure.notes[0].durationTicks, equals(4));
+        expect(measure.notes[0].isRest, isFalse);
 
-      // Verificar Nota 2: Mi4 (negra, startTick 4, duration 4)
-      expect(measure.notes[1].noteName, equals('Mi4'));
-      expect(measure.notes[1].startTick, equals(4));
-      expect(measure.notes[1].durationTicks, equals(4));
+        // Verificar Nota 2: Mi4 (negra, startTick 4, duration 4)
+        expect(measure.notes[1].noteName, equals('Mi4'));
+        expect(measure.notes[1].startTick, equals(4));
+        expect(measure.notes[1].durationTicks, equals(4));
 
-      // Verificar Nota 3: Silencio (startTick 8, duration 4)
-      expect(measure.notes[2].isRest, isTrue);
-      expect(measure.notes[2].startTick, equals(8));
-      expect(measure.notes[2].durationTicks, equals(4));
+        // Verificar Nota 3: Silencio (startTick 8, duration 4)
+        expect(measure.notes[2].isRest, isTrue);
+        expect(measure.notes[2].startTick, equals(8));
+        expect(measure.notes[2].durationTicks, equals(4));
 
-      // Verificar Nota 4: Sol4 (negra, startTick 12, duration 4)
-      expect(measure.notes[3].noteName, equals('Sol4'));
-      expect(measure.notes[3].startTick, equals(12));
-      expect(measure.notes[3].durationTicks, equals(4));
-    });
+        // Verificar Nota 4: Sol4 (negra, startTick 12, duration 4)
+        expect(measure.notes[3].noteName, equals('Sol4'));
+        expect(measure.notes[3].startTick, equals(12));
+        expect(measure.notes[3].durationTicks, equals(4));
+      },
+    );
 
     test('Parses accidentals (sharps and flats) correctly', () async {
       const xmlString = '''<?xml version="1.0" encoding="UTF-8"?>
@@ -113,7 +124,10 @@ void main() {
 </score-partwise>''';
 
       final bytes = Uint8List.fromList(utf8.encode(xmlString));
-      final result = await parser.parseScoreData(bytes: bytes, fileName: 'accidentals.xml');
+      final result = await parser.parseScoreData(
+        bytes: bytes,
+        fileName: 'accidentals.xml',
+      );
 
       final measure = result.package.score.measures.first;
       expect(measure.notes[0].noteName, equals('Fa#5'));
@@ -141,7 +155,10 @@ void main() {
 </score-partwise>''';
 
       final bytes = Uint8List.fromList(utf8.encode(xmlString));
-      final result = await parser.parseScoreData(bytes: bytes, fileName: 'incomplete.xml');
+      final result = await parser.parseScoreData(
+        bytes: bytes,
+        fileName: 'incomplete.xml',
+      );
 
       final measure = result.package.score.measures.first;
       expect(measure.notes.length, equals(2));
