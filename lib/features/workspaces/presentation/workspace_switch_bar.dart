@@ -44,16 +44,17 @@ class WorkspaceSwitchBar extends StatelessWidget {
               child: AnimatedContainer(
                 duration: const Duration(milliseconds: 180),
                 curve: Curves.easeInOut,
-                padding: const EdgeInsets.symmetric(vertical: 8.0, horizontal: 4.0),
+                padding: const EdgeInsets.symmetric(
+                  vertical: 8.0,
+                  horizontal: 4.0,
+                ),
                 decoration: BoxDecoration(
                   color: isSelected
                       ? tokens.elevatedSurface
                       : Colors.transparent,
                   borderRadius: BorderRadius.circular(tokens.radiusMedium),
                   border: Border.all(
-                    color: isSelected
-                        ? tokens.borderFocus
-                        : Colors.transparent,
+                    color: isSelected ? tokens.borderFocus : Colors.transparent,
                     width: tokens.borderWidth,
                   ),
                 ),
@@ -63,7 +64,9 @@ class WorkspaceSwitchBar extends StatelessWidget {
                     StudioIcon(
                       _iconIdForWorkspace(workspace),
                       size: 15,
-                      color: isSelected ? tokens.accentPrimary : tokens.textMuted,
+                      color: isSelected
+                          ? tokens.accentPrimary
+                          : tokens.textMuted,
                       tintCustomAsset: true,
                     ),
                     const SizedBox(width: 6),
@@ -72,9 +75,13 @@ class WorkspaceSwitchBar extends StatelessWidget {
                         workspace.displayName,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
-                          color: isSelected ? tokens.textPrimary : tokens.textSecondary,
+                          color: isSelected
+                              ? tokens.textPrimary
+                              : tokens.textSecondary,
                           fontSize: 12,
-                          fontWeight: isSelected ? FontWeight.bold : FontWeight.w600,
+                          fontWeight: isSelected
+                              ? FontWeight.bold
+                              : FontWeight.w600,
                           letterSpacing: 0.4,
                         ),
                       ),

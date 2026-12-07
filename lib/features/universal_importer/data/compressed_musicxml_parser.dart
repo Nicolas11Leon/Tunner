@@ -54,7 +54,9 @@ class CompressedMusicXmlParser implements IScoreParserService {
       _validateSafeArchiveEntryPath(file.name);
       totalDecompressedBytes += file.size;
       if (totalDecompressedBytes > maxDecompressedMxlBytes) {
-        throw const FormatException('Cuota maxima de descompresion superada en archivo .mxl.');
+        throw const FormatException(
+          'Cuota maxima de descompresion superada en archivo .mxl.',
+        );
       }
     }
 
@@ -65,7 +67,9 @@ class CompressedMusicXmlParser implements IScoreParserService {
       try {
         final containerBytes = containerFile.content as List<int>;
         if (containerBytes.length > maxDecompressedMxlBytes) {
-          throw const FormatException('Manifiesto .mxl excede el limite de tamaño.');
+          throw const FormatException(
+            'Manifiesto .mxl excede el limite de tamaño.',
+          );
         }
         final containerContent = utf8.decode(containerBytes);
         final doc = XmlDocument.parse(containerContent);
@@ -112,7 +116,9 @@ class CompressedMusicXmlParser implements IScoreParserService {
 
     final scoreRawBytes = targetScoreFile.content as List<int>;
     if (scoreRawBytes.length > maxDecompressedMxlBytes) {
-      throw const FormatException('La partitura .mxl supera la cuota maxima de descompresion.');
+      throw const FormatException(
+        'La partitura .mxl supera la cuota maxima de descompresion.',
+      );
     }
     final scoreBytes = Uint8List.fromList(scoreRawBytes);
     return _musicXmlParser.parseScoreData(
@@ -123,12 +129,17 @@ class CompressedMusicXmlParser implements IScoreParserService {
 
   void _validateSafeArchiveEntryPath(String entryPath) {
     final normalized = entryPath.replaceAll('\\', '/');
-    if (normalized.startsWith('/') || RegExp(r'^[A-Za-z]:').hasMatch(normalized)) {
-      throw FormatException('Intento de Path Traversal (Zip Slip) detectado en .mxl: $entryPath');
+    if (normalized.startsWith('/') ||
+        RegExp(r'^[A-Za-z]:').hasMatch(normalized)) {
+      throw FormatException(
+        'Intento de Path Traversal (Zip Slip) detectado en .mxl: $entryPath',
+      );
     }
     final segments = normalized.split('/');
     if (segments.any((s) => s == '..' || s.contains('\x00'))) {
-      throw FormatException('Intento de Path Traversal (Zip Slip) detectado en .mxl: $entryPath');
+      throw FormatException(
+        'Intento de Path Traversal (Zip Slip) detectado en .mxl: $entryPath',
+      );
     }
   }
 }

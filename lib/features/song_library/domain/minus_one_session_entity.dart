@@ -44,21 +44,27 @@ class MinusOneSessionEntity {
   /// Desviacion media absoluta en cents de la afinacion.
   double get averageCentsDeviation {
     if (evaluations.isEmpty) return 0.0;
-    final sum = evaluations.fold<double>(0.0, (acc, e) => acc + e.centsDeviation.abs());
+    final sum = evaluations.fold<double>(
+      0.0,
+      (acc, e) => acc + e.centsDeviation.abs(),
+    );
     return sum / evaluations.length;
   }
 
   /// Cantidad de ataques adelantados (Rushing).
-  int get rushingCount =>
-      evaluations.where((e) => e.timingCategory == NoteTimingCategory.early).length;
+  int get rushingCount => evaluations
+      .where((e) => e.timingCategory == NoteTimingCategory.early)
+      .length;
 
   /// Cantidad de ataques retrasados (Dragging).
-  int get draggingCount =>
-      evaluations.where((e) => e.timingCategory == NoteTimingCategory.late).length;
+  int get draggingCount => evaluations
+      .where((e) => e.timingCategory == NoteTimingCategory.late)
+      .length;
 
   /// Cantidad de ataques exactos (In-Pocket / On-Time).
-  int get onTimeCount =>
-      evaluations.where((e) => e.timingCategory == NoteTimingCategory.onTime).length;
+  int get onTimeCount => evaluations
+      .where((e) => e.timingCategory == NoteTimingCategory.onTime)
+      .length;
 
   /// Puntaje consolidado ponderado (0.0 a 100.0).
   double get overallScore {
@@ -90,7 +96,10 @@ class MinusOneSessionEntity {
       userTrackId: userTrackId ?? this.userTrackId,
       isMinusOneActive: isMinusOneActive ?? this.isMinusOneActive,
       isMutedUserTrack: isMutedUserTrack ?? this.isMutedUserTrack,
-      guideTrackVolume: (guideTrackVolume ?? this.guideTrackVolume).clamp(0.0, 1.0),
+      guideTrackVolume: (guideTrackVolume ?? this.guideTrackVolume).clamp(
+        0.0,
+        1.0,
+      ),
       evaluations: evaluations ?? this.evaluations,
     );
   }

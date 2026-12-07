@@ -149,7 +149,8 @@ class WorkspaceConfigurationEntity {
       showMetronome: showMetronome ?? this.showMetronome,
       showStrobeTuner: showStrobeTuner ?? this.showStrobeTuner,
       showSheetMusicCanvas: showSheetMusicCanvas ?? this.showSheetMusicCanvas,
-      showAcousticSpectrogram: showAcousticSpectrogram ?? this.showAcousticSpectrogram,
+      showAcousticSpectrogram:
+          showAcousticSpectrogram ?? this.showAcousticSpectrogram,
       showChordAnalyzer: showChordAnalyzer ?? this.showChordAnalyzer,
     );
   }

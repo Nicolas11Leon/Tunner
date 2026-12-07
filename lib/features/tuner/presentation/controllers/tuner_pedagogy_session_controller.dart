@@ -1,11 +1,21 @@
 import 'dart:async';
+import 'dart:isolate';
+import 'dart:typed_data';
 
+import 'package:tunner/core/music_domain/score_tree.dart';
+
+import '../../../../core/drag_drop/domain/studio_drag_payload.dart';
+import '../../../../core/drag_drop/domain/studio_drop_action.dart';
+import '../../../../core/file_system/domain/i_platform_file_gateway.dart';
 import '../../../ear_training/domain/ear_training_exercise.dart';
 import '../../../ear_training/domain/musical_interval.dart';
 import '../../../guided_lessons/domain/pedagogical_task_contract.dart';
 import '../../../guided_lessons/domain/task_taxonomy_code.dart';
 import '../../../pedagogy_profiles/domain/learner_profile_entity.dart';
+import '../../../practice_evaluator/domain/note_evaluation_entity.dart';
+import '../../../practice_evaluator/domain/practice_report_entity.dart';
 import '../../../practice_recorder/domain/multitrack_session_entity.dart';
+import '../../../practice_recorder/domain/offline_practice_take_analyzer.dart';
 import '../../../vocal_autotune/domain/autotune_config_entity.dart';
 import '../../../vocal_autotune/domain/vocal_score_converter.dart';
 import 'tuner_calibration_and_drone_helper.dart';
@@ -181,5 +191,254 @@ class TunerPedagogySessionController {
       _ctx.mixerConsole = nextMixer;
       _ctx.notifyListeners();
     }
+  }
+
+  /// Procesa un soltado sobre Vocal AutoTune (`audioFile`, `mediaClip` o `tuningPreset`):
+  /// ingesta la toma vocal fuera del hilo UI, la agrega a la sesión multitrack y
+  /// ejecuta corrección tonal/formantes.
+  Future<StudioDropExecutionResult> handleVocalAutotuneDrop(
+    StudioDragPayload payload,
+    StudioDropAction action,
+    StudioDropModifier modifier,
+  ) async {
+    if (payload.kind == StudioDragPayloadKind.tuningPreset) {
+      if (payload.referenceHz != null) {
+        _ctx.referencePitch = payload.referenceHz!.clamp(415.0, 466.0);
+      }
+      if (!_ctx.vocalPedagogyController.isAutoTuneActive) {
+        _ctx.vocalPedagogyController.toggleAutoTune();
+      }
+      _ctx.notifyListeners();
+      return StudioDropExecutionResult.ok(
+        'Referencia "${payload.title}" aplicada en Vocal AutoTune.',
+        undoLabel: 'Deshacer preset AutoTune',
+      );
+    }
+
+    final take = await _ingestTakeFromDropPayload(payload);
+    if (take == null) {
+      return StudioDropExecutionResult.failure(
+        'No se pudo cargar la toma vocal "${payload.title}" en AutoTune.',
+      );
+    }
+
+    if (!_ctx.vocalPedagogyController.isAutoTuneActive) {
+      _ctx.vocalPedagogyController.toggleAutoTune();
+    }
+
+    PracticeTakeEntity? tunedTake;
+    if (take.pitchTrack.isNotEmpty) {
+      tunedTake = await applyAutoTuneToRecordingTake(take.id);
+    }
+
+    _ctx.notifyListeners();
+    final tunedSuffix = tunedTake != null
+        ? ' y procesada con AutoTune (${take.pitchTrack.length} muestras)'
+        : '';
+    return StudioDropExecutionResult.ok(
+      'Toma vocal "${take.name}" cargada en Vocal AutoTune$tunedSuffix.',
+      undoLabel: 'Deshacer carga vocal',
+    );
+  }
+
+  /// Procesa un soltado sobre Practice Evaluator (`audioFile` o `mediaClip`):
+  /// analiza la toma vocal fuera del hilo UI y genera un [PracticeReportEntity]
+  /// evaluando afinación contra la partitura activa.
+  Future<({PracticeReportEntity? report, StudioDropExecutionResult result})>
+  handlePracticeEvaluatorDrop(
+    StudioDragPayload payload,
+    StudioDropAction action,
+    StudioDropModifier modifier,
+  ) async {
+    final take = await _ingestTakeFromDropPayload(payload);
+    if (take == null) {
+      return (
+        report: null,
+        result: StudioDropExecutionResult.failure(
+          'No se pudo analizar la toma "${payload.title}" en el evaluador.',
+        ),
+      );
+    }
+
+    final report = _evaluateTakeAgainstActiveScore(take);
+    _ctx.lastReport = report;
+    _ctx.sessionHistory.add(report);
+    if (_ctx.sessionHistory.length > 50) {
+      _ctx.sessionHistory.removeAt(0);
+    }
+    unawaited(_ctx.triggerAutoSave());
+    _ctx.notifyListeners();
+
+    return (
+      report: report,
+      result: StudioDropExecutionResult.ok(
+        'Toma "${take.name}" evaluada: ${report.overallScore.toStringAsFixed(1)}% (Grado ${report.grade.letter}).',
+        undoLabel: 'Deshacer evaluación',
+      ),
+    );
+  }
+
+  Future<PracticeTakeEntity?> _ingestTakeFromDropPayload(
+    StudioDragPayload payload,
+  ) async {
+    final existingId = payload.metadata['takeId'] as String? ?? payload.id;
+    for (final existing in _ctx.recorderController.multiTrackSession.takes) {
+      if (existing.id == existingId) {
+        return existing;
+      }
+    }
+
+    Uint8List? bytes = payload.hasBinaryContent ? payload.bytes : null;
+    if (bytes == null && _ctx.workspaceFileSystem != null) {
+      final relativePath =
+          (payload.metadata['relativePath'] as String?)?.trim() ??
+          payload.filePath;
+      if (relativePath != null && relativePath.isNotEmpty) {
+        try {
+          final fsBytes = await _ctx.workspaceFileSystem!.fileSystemRepository
+              .readFile(relativePath);
+          if (fsBytes.isNotEmpty) {
+            bytes = fsBytes;
+          }
+        } catch (_) {
+          // Continuar con platformFileGateway si no existe en el FS virtual
+        }
+      }
+    }
+    if (bytes == null &&
+        payload.hasFilePath &&
+        _ctx.platformFileGateway is IStudioFileBytesReader) {
+      try {
+        final reader = _ctx.platformFileGateway as IStudioFileBytesReader;
+        bytes = await reader.readFileBytes(payload.filePath!);
+      } catch (e) {
+        _ctx.logger.warning(
+          'TunerPedagogySessionController',
+          'Error leyendo audio para toma vocal "${payload.filePath}": $e',
+        );
+      }
+    }
+
+    final takeId =
+        'take_drop_${DateTime.now().microsecondsSinceEpoch}_${payload.id}';
+    final takeName = payload.title;
+    final filePath = payload.filePath ?? '';
+
+    if (bytes != null && bytes.isNotEmpty) {
+      Uint8List wavBytes = bytes;
+      final ext = payload.resolvedExtension ?? '';
+      if (ext.isNotEmpty &&
+          _ctx.audioTranscoder.isSupportedCompressedExtension(ext)) {
+        final transcoded = await _ctx.audioTranscoder.transcodeToWav16BitPcm(
+          bytes,
+          fileExtension: ext,
+        );
+        if (transcoded != null && transcoded.isNotEmpty) {
+          wavBytes = transcoded;
+        }
+      }
+
+      final referenceHz = _ctx.referencePitch;
+      try {
+        final analyzed = await Isolate.run(
+          () => _analyzeTakeWavInIsolate(
+            wavBytes: wavBytes,
+            takeId: takeId,
+            takeName: takeName,
+            filePath: filePath,
+            referenceHz: referenceHz,
+          ),
+        );
+        _ctx.recorderController.addPracticeTake(analyzed);
+        return analyzed;
+      } catch (_) {
+        // Fallback determinista cuando el buffer no es WAV válido
+      }
+    }
+
+    final durationMs = (payload.metadata['durationMs'] as int?) ?? 4000;
+    final fallbackTake = PracticeTakeEntity(
+      id: takeId,
+      name: takeName,
+      timestamp: DateTime.now(),
+      duration: Duration(milliseconds: durationMs > 0 ? durationMs : 4000),
+      filePath: filePath,
+      pitchTrack: const <TimedPitchSample>[],
+    );
+    _ctx.recorderController.addPracticeTake(fallbackTake);
+    return fallbackTake;
+  }
+
+  static PracticeTakeEntity _analyzeTakeWavInIsolate({
+    required Uint8List wavBytes,
+    required String takeId,
+    required String takeName,
+    required String filePath,
+    required double referenceHz,
+  }) {
+    final analyzer = OfflinePracticeTakeAnalyzer(a4ReferenceHz: referenceHz);
+    return analyzer.analyzeWavBytes(
+      wavBytes,
+      takeId: takeId,
+      takeName: takeName,
+      filePath: filePath,
+    );
+  }
+
+  PracticeReportEntity _evaluateTakeAgainstActiveScore(
+    PracticeTakeEntity take,
+  ) {
+    final expectedNotes = <HierarchicalNote>[
+      for (final measure in _ctx.activePackage.score.measures)
+        for (final note in measure.notes)
+          if (!note.isRest && note.noteName != '--') note,
+    ];
+    final voicedSamples = take.pitchTrack
+        .where((s) => !s.isSilent && s.frequencyHz > 0.0)
+        .toList(growable: false);
+
+    final evaluations = <NoteEvaluationEntity>[];
+    if (expectedNotes.isNotEmpty && voicedSamples.isNotEmpty) {
+      for (var i = 0; i < expectedNotes.length; i++) {
+        final sampleIndex = ((i * voicedSamples.length) ~/ expectedNotes.length)
+            .clamp(0, voicedSamples.length - 1);
+        final sample = voicedSamples[sampleIndex];
+        evaluations.add(
+          _ctx.evaluatorService.evaluateNote(
+            expectedNote: expectedNotes[i],
+            detectedNoteName: sample.targetNoteName,
+            detectedFrequency: sample.frequencyHz,
+            detectedCents: sample.centsDeviation,
+            timingDeltaMs: 0,
+            toleranceCents: _ctx.centsTolerance,
+          ),
+        );
+      }
+    } else if (voicedSamples.isNotEmpty) {
+      for (var i = 0; i < voicedSamples.length; i++) {
+        final sample = voicedSamples[i];
+        evaluations.add(
+          _ctx.evaluatorService.evaluateNote(
+            expectedNote: HierarchicalNote(
+              startTick: i * 4,
+              durationTicks: 4,
+              noteName: sample.targetNoteName,
+            ),
+            detectedNoteName: sample.targetNoteName,
+            detectedFrequency: sample.frequencyHz,
+            detectedCents: sample.centsDeviation,
+            timingDeltaMs: 0,
+            toleranceCents: _ctx.centsTolerance,
+          ),
+        );
+      }
+    }
+
+    return _ctx.evaluatorService.generateReport(
+      songTitle: take.name,
+      instrumentName: _ctx.activeInstrument.name,
+      evaluations: evaluations,
+      previousSession: _ctx.lastReport,
+    );
   }
 }

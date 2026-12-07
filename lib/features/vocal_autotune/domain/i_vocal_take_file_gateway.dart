@@ -29,6 +29,5 @@ class NoOpVocalTakeFileGateway implements IVocalTakeFileGateway {
     required String originalFilePath,
     required String takeId,
     required Uint8List bytes,
-  }) async =>
-      null;
+  }) async => null;
 }

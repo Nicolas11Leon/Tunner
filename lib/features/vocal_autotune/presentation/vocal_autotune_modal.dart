@@ -2,6 +2,9 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import '../../../core/design_system/studio_design_system.dart';
+import '../../../core/drag_drop/domain/studio_drag_payload.dart';
+import '../../../core/drag_drop/domain/studio_drop_target_descriptor.dart';
+import '../../../core/drag_drop/presentation/studio_drop_zone_overlay.dart';
 import 'package:provider/provider.dart';
 
 import '../../practice_recorder/domain/multitrack_session_entity.dart';
@@ -79,72 +82,105 @@ class _VocalAutoTuneModalState extends State<VocalAutoTuneModal> {
       (TunerViewModel v) => v.multiTrackSession.takes,
     );
 
-    return Container(
-      key: const Key('vocal_autotune_modal'),
-      height: MediaQuery.of(context).size.height * 0.92,
-      decoration: BoxDecoration(
-        color: palette.scaffoldBackground,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-        border: Border.all(
-          color: palette.staffLinesColor.withValues(alpha: 0.2),
-        ),
-        boxShadow: const [
-          BoxShadow(
-            color: Colors.black54,
-            blurRadius: 20,
-            offset: Offset(0, -6),
-          ),
-        ],
+    return StudioDropZoneOverlay(
+      key: const Key('vocal_autotune_drop_zone'),
+      borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+      descriptor: StudioDropTargetDescriptor(
+        targetId: 'vocal_autotune_modal',
+        zone: StudioDropTargetZone.vocalAutotune,
+        label: 'Vocal AutoTune & Formantes',
+        acceptedKinds: const <StudioDragPayloadKind>{
+          StudioDragPayloadKind.audioFile,
+          StudioDragPayloadKind.mediaClip,
+          StudioDragPayloadKind.tuningPreset,
+        },
       ),
-      child: Column(
-        children: [
-          const SizedBox(height: 12),
-          // Barra de agarre
-          Container(
-            width: 44,
-            height: 4,
-            decoration: BoxDecoration(
-              color: palette.staffLinesColor.withValues(alpha: 0.4),
-              borderRadius: BorderRadius.circular(2),
+      onDrop: (payload, action, modifier) async {
+        final result = await viewModel.handleVocalAutotuneDrop(
+          payload,
+          action,
+          modifier,
+        );
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(result.message),
+              duration: const Duration(seconds: 2),
             ),
-          ),
-          const SizedBox(height: 12),
-
-          _buildHeader(context, palette),
-          const SizedBox(height: 8),
-          Divider(
+          );
+        }
+        return result;
+      },
+      child: Container(
+        key: const Key('vocal_autotune_modal'),
+        height: MediaQuery.of(context).size.height * 0.92,
+        decoration: BoxDecoration(
+          color: palette.scaffoldBackground,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+          border: Border.all(
             color: palette.staffLinesColor.withValues(alpha: 0.2),
-            height: 1,
           ),
-          Expanded(
-            child: ListView(
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-              children: [
-                _buildMasterSwitchCard(viewModel, palette, isEnabled),
-                const SizedBox(height: 10),
-                _buildAbBypassToggle(viewModel, palette, config),
-                const SizedBox(height: 14),
-                if (isEnabled) ...[
-                  _buildTelemetryCard(palette, evalResult),
-                  const SizedBox(height: 14),
-                ],
-                _buildPresetsSection(viewModel, palette, config),
-                const SizedBox(height: 16),
-                _buildScaleSelectorCard(viewModel, palette, config),
-                const SizedBox(height: 16),
-                _buildDspParametersCard(viewModel, palette, config),
-                const SizedBox(height: 16),
-                _buildPostProductionCard(
-                  context,
-                  viewModel,
-                  palette,
-                  config,
-                  takes,
-                ),
-              ],
+          boxShadow: const [
+            BoxShadow(
+              color: Colors.black54,
+              blurRadius: 20,
+              offset: Offset(0, -6),
             ),
-          ),
-        ],
+          ],
+        ),
+        child: Column(
+          children: [
+            const SizedBox(height: 12),
+            // Barra de agarre
+            Container(
+              width: 44,
+              height: 4,
+              decoration: BoxDecoration(
+                color: palette.staffLinesColor.withValues(alpha: 0.4),
+                borderRadius: BorderRadius.circular(2),
+              ),
+            ),
+            const SizedBox(height: 12),
+
+            _buildHeader(context, palette),
+            const SizedBox(height: 8),
+            Divider(
+              color: palette.staffLinesColor.withValues(alpha: 0.2),
+              height: 1,
+            ),
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 20,
+                  vertical: 16,
+                ),
+                children: [
+                  _buildMasterSwitchCard(viewModel, palette, isEnabled),
+                  const SizedBox(height: 10),
+                  _buildAbBypassToggle(viewModel, palette, config),
+                  const SizedBox(height: 14),
+                  if (isEnabled) ...[
+                    _buildTelemetryCard(palette, evalResult),
+                    const SizedBox(height: 14),
+                  ],
+                  _buildPresetsSection(viewModel, palette, config),
+                  const SizedBox(height: 16),
+                  _buildScaleSelectorCard(viewModel, palette, config),
+                  const SizedBox(height: 16),
+                  _buildDspParametersCard(viewModel, palette, config),
+                  const SizedBox(height: 16),
+                  _buildPostProductionCard(
+                    context,
+                    viewModel,
+                    palette,
+                    config,
+                    takes,
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
