@@ -32,7 +32,11 @@ class PerNoteDetuningProfile {
 
   /// Calcula la frecuencia acústica física resultante aplicando el offset en cents:
   /// $$f = f_0 \cdot 2^{\frac{\Delta c}{1200}}$$
-  double calculateDetunedFrequency(double baseFreqHz, {int? midiNote, int? stringIndex}) {
+  double calculateDetunedFrequency(
+    double baseFreqHz, {
+    int? midiNote,
+    int? stringIndex,
+  }) {
     double totalOffsetCents = 0.0;
     if (midiNote != null) {
       totalOffsetCents += getCentsOffsetForNote(midiNote);
@@ -90,7 +94,8 @@ class PerNoteDetuningProfile {
   static const PerNoteDetuningProfile standard = PerNoteDetuningProfile(
     id: 'standard_pure',
     name: 'Afinación Pura Estándar',
-    description: 'Sin desafinaciones artificiales (0.0 cents en todas las cuerdas y teclas).',
+    description:
+        'Sin desafinaciones artificiales (0.0 cents en todas las cuerdas y teclas).',
     centsOffsetsByMidiNote: {},
     centsOffsetsByStringIndex: {},
   );
@@ -99,7 +104,8 @@ class PerNoteDetuningProfile {
   static final PerNoteDetuningProfile honkyTonk = PerNoteDetuningProfile(
     id: 'honky_tonk',
     name: 'Piano Honky-Tonk / Ragtime',
-    description: 'Desafinación alternada de ±8 cents para emular unísonos batientes de taberna.',
+    description:
+        'Desafinación alternada de ±8 cents para emular unísonos batientes de taberna.',
     centsOffsetsByMidiNote: {
       for (int n = 21; n <= 108; n++) n: (n % 2 == 0 ? 7.5 : -8.0),
     },
@@ -110,11 +116,13 @@ class PerNoteDetuningProfile {
   static final PerNoteDetuningProfile railsbackStretch = PerNoteDetuningProfile(
     id: 'railsback_stretch',
     name: 'Curva de Railsback (Stretch Tuning)',
-    description: 'Graves estirados hacia abajo (-12 cents) y agudos hacia arriba (+20 cents) por inharmonicidad.',
+    description:
+        'Graves estirados hacia abajo (-12 cents) y agudos hacia arriba (+20 cents) por inharmonicidad.',
     centsOffsetsByMidiNote: {
       for (int n = 21; n <= 108; n++)
         n: (n < 60)
-            ? -12.0 * ((60 - n) / 39.0) // Graves hasta -12 cents en A0
+            ? -12.0 *
+                  ((60 - n) / 39.0) // Graves hasta -12 cents en A0
             : 20.0 * ((n - 60) / 48.0), // Agudos hasta +20 cents en C8
     },
     centsOffsetsByStringIndex: {},
@@ -124,7 +132,8 @@ class PerNoteDetuningProfile {
   static const PerNoteDetuningProfile twelveStrings = PerNoteDetuningProfile(
     id: 'twelve_strings',
     name: 'Guitarra 12 Cuerdas (Chorus Shimmer)',
-    description: 'Desfase microtonal de ±5 cents simulando las cuerdas dobles de una 12 cuerdas.',
+    description:
+        'Desfase microtonal de ±5 cents simulando las cuerdas dobles de una 12 cuerdas.',
     centsOffsetsByMidiNote: {},
     centsOffsetsByStringIndex: {
       0: 4.5,
@@ -140,7 +149,8 @@ class PerNoteDetuningProfile {
   static final PerNoteDetuningProfile quarterToneMaqam = PerNoteDetuningProfile(
     id: 'quarter_tone_maqam',
     name: 'Maqam Oriental (Cuartos de Tono -50¢)',
-    description: 'Notas Mi (E) y Si (B) bajadas exactamente 50 cents (medio semitono microtonal).',
+    description:
+        'Notas Mi (E) y Si (B) bajadas exactamente 50 cents (medio semitono microtonal).',
     centsOffsetsByMidiNote: {
       for (int n = 0; n <= 127; n++)
         if (n % 12 == 4 || n % 12 == 11) // Mi (4) y Si (11)

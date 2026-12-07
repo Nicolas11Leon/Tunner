@@ -71,7 +71,10 @@ class InstrumentEmulationSurfaceWidget extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  Text(instrument.visualProfile.smuflGlyph, style: const TextStyle(fontSize: 20)),
+                  Text(
+                    instrument.visualProfile.smuflGlyph,
+                    style: const TextStyle(fontSize: 20),
+                  ),
                   const SizedBox(width: 8),
                   Text(
                     instrument.displayName.toUpperCase(),
@@ -89,13 +92,19 @@ class InstrumentEmulationSurfaceWidget extends StatelessWidget {
                 decoration: BoxDecoration(
                   color: primaryColor.withValues(alpha: 0.15),
                   borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: primaryColor.withValues(alpha: 0.4)),
+                  border: Border.all(
+                    color: primaryColor.withValues(alpha: 0.4),
+                  ),
                 ),
                 child: Text(
                   instrument.isTransposing
                       ? 'TRANSPOSICIÓN: ${instrument.transpositionSemitones > 0 ? "+" : ""}${instrument.transpositionSemitones} SEM'
                       : 'TONO DE CONCIERTO (C)',
-                  style: TextStyle(color: primaryColor, fontSize: 9, fontWeight: FontWeight.bold),
+                  style: TextStyle(
+                    color: primaryColor,
+                    fontSize: 9,
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
               ),
             ],
@@ -103,7 +112,10 @@ class InstrumentEmulationSurfaceWidget extends StatelessWidget {
           const SizedBox(height: 12),
           Text(
             'CONTROLES DINÁMICOS & DIGITACIÓN',
-            style: TextStyle(color: Colors.white.withValues(alpha: 0.5), fontSize: 10),
+            style: TextStyle(
+              color: Colors.white.withValues(alpha: 0.5),
+              fontSize: 10,
+            ),
           ),
           const SizedBox(height: 10),
           Expanded(
@@ -112,14 +124,28 @@ class InstrumentEmulationSurfaceWidget extends StatelessWidget {
               runSpacing: 8,
               children: List.generate(labels.length, (i) {
                 final label = labels[i];
-                const diatonicSemitones = <int>[0, 2, 4, 5, 7, 9, 11, 12, 14, 16, 17, 19];
+                const diatonicSemitones = <int>[
+                  0,
+                  2,
+                  4,
+                  5,
+                  7,
+                  9,
+                  11,
+                  12,
+                  14,
+                  16,
+                  17,
+                  19,
+                ];
                 final baseMin = instrument.acousticRange.minFrequencyHz > 20.0
                     ? instrument.acousticRange.minFrequencyHz
                     : 220.0;
                 final maxHz = instrument.acousticRange.maxFrequencyHz > baseMin
                     ? instrument.acousticRange.maxFrequencyHz
                     : baseMin * 4.0;
-                final semitones = diatonicSemitones[i % diatonicSemitones.length];
+                final semitones =
+                    diatonicSemitones[i % diatonicSemitones.length];
                 final keyFreq = (baseMin * math.pow(2.0, semitones / 12.0))
                     .clamp(baseMin, maxHz)
                     .toDouble();
@@ -131,11 +157,16 @@ class InstrumentEmulationSurfaceWidget extends StatelessWidget {
                   },
                   borderRadius: BorderRadius.circular(8),
                   child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 8,
+                    ),
                     decoration: BoxDecoration(
                       color: Colors.white.withValues(alpha: 0.06),
                       borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: primaryColor.withValues(alpha: 0.3)),
+                      border: Border.all(
+                        color: primaryColor.withValues(alpha: 0.3),
+                      ),
                     ),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
@@ -144,7 +175,11 @@ class InstrumentEmulationSurfaceWidget extends StatelessWidget {
                         const SizedBox(width: 6),
                         Text(
                           label,
-                          style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w500),
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w500,
+                          ),
                         ),
                       ],
                     ),

@@ -67,7 +67,8 @@ class TaskStep {
       instruction: json['instruction'] as String? ?? '',
       noteOrTarget: json['noteOrTarget'] as String? ?? '',
       frequencyHz: (json['frequencyHz'] as num?)?.toDouble() ?? 440.0,
-      targetDurationSeconds: (json['targetDurationSeconds'] as num?)?.toDouble() ?? 2.0,
+      targetDurationSeconds:
+          (json['targetDurationSeconds'] as num?)?.toDouble() ?? 2.0,
       toleranceCents: (json['toleranceCents'] as num?)?.toDouble() ?? 10.0,
       hint: json['hint'] as String? ?? '',
     );
@@ -108,7 +109,8 @@ class TaskInterconnectionLink {
 /// Aplica los principios de Segregación de Interfaces y Sustitución de Liskov:
 /// Cualquier tipo de tarea (intervalos, polirritmias, afinación, partituras)
 /// implementa este contrato permitiendo manipulación e indexación polimórfica.
-abstract class PedagogicalTaskEntity implements Comparable<PedagogicalTaskEntity> {
+abstract class PedagogicalTaskEntity
+    implements Comparable<PedagogicalTaskEntity> {
   TaskTaxonomyCode get code;
   String get title;
   String get description;
@@ -125,7 +127,8 @@ abstract class PedagogicalTaskEntity implements Comparable<PedagogicalTaskEntity
   bool get isMultiTool => requiredToolIds.length >= 3;
 
   bool get isCompleted =>
-      status == TaskCompletionStatus.completed || status == TaskCompletionStatus.mastered;
+      status == TaskCompletionStatus.completed ||
+      status == TaskCompletionStatus.mastered;
 
   int get totalSteps => steps.length;
 
@@ -144,7 +147,9 @@ abstract class PedagogicalTaskEntity implements Comparable<PedagogicalTaskEntity
       'bestGrade': bestGrade.letter,
       'targetInstrumentId': targetInstrumentId,
       'requiredToolIds': requiredToolIds,
-      'interconnectionLinks': interconnectionLinks.map((l) => l.toJson()).toList(),
+      'interconnectionLinks': interconnectionLinks
+          .map((l) => l.toJson())
+          .toList(),
       'isMultiTool': isMultiTool,
       'isCompleted': isCompleted,
       'totalSteps': totalSteps,
@@ -208,7 +213,8 @@ class StandardPedagogicalTask extends PedagogicalTaskEntity {
       code: code ?? this.code,
       title: title ?? this.title,
       description: description ?? this.description,
-      estimatedDurationMinutes: estimatedDurationMinutes ?? this.estimatedDurationMinutes,
+      estimatedDurationMinutes:
+          estimatedDurationMinutes ?? this.estimatedDurationMinutes,
       steps: steps ?? this.steps,
       searchTags: searchTags ?? this.searchTags,
       status: status ?? this.status,
@@ -221,10 +227,12 @@ class StandardPedagogicalTask extends PedagogicalTaskEntity {
 
   factory StandardPedagogicalTask.fromJson(Map<String, dynamic> json) {
     final codeStr = json['code'] as String? ?? 'EAR.01.INTV.001';
-    final parsedCode = TaskTaxonomyCode.tryParse(codeStr) ??
+    final parsedCode =
+        TaskTaxonomyCode.tryParse(codeStr) ??
         TaskTaxonomyCode.parse('EAR.01.INTV.001');
 
-    final statusId = json['status'] as String? ?? TaskCompletionStatus.notStarted.id;
+    final statusId =
+        json['status'] as String? ?? TaskCompletionStatus.notStarted.id;
     final parsedStatus = TaskCompletionStatus.values.firstWhere(
       (s) => s.id == statusId || s.name == statusId,
       orElse: () => TaskCompletionStatus.notStarted,
@@ -236,13 +244,15 @@ class StandardPedagogicalTask extends PedagogicalTaskEntity {
       orElse: () => TaskGrade.none,
     );
 
-    final parsedSteps = (json['steps'] as List<dynamic>?)
+    final parsedSteps =
+        (json['steps'] as List<dynamic>?)
             ?.whereType<Map<String, dynamic>>()
             .map(TaskStep.fromJson)
             .toList() ??
         const <TaskStep>[];
 
-    final parsedLinks = (json['interconnectionLinks'] as List<dynamic>?)
+    final parsedLinks =
+        (json['interconnectionLinks'] as List<dynamic>?)
             ?.whereType<Map<String, dynamic>>()
             .map(TaskInterconnectionLink.fromJson)
             .toList() ??
@@ -252,16 +262,19 @@ class StandardPedagogicalTask extends PedagogicalTaskEntity {
       code: parsedCode,
       title: json['title'] as String? ?? '',
       description: json['description'] as String? ?? '',
-      estimatedDurationMinutes: (json['estimatedDurationMinutes'] as num?)?.toInt() ?? 5,
+      estimatedDurationMinutes:
+          (json['estimatedDurationMinutes'] as num?)?.toInt() ?? 5,
       steps: parsedSteps,
-      searchTags: (json['searchTags'] as List<dynamic>?)
+      searchTags:
+          (json['searchTags'] as List<dynamic>?)
               ?.map((e) => e.toString())
               .toList() ??
           const <String>[],
       status: parsedStatus,
       bestGrade: parsedGrade,
       targetInstrumentId: json['targetInstrumentId'] as String?,
-      requiredToolIds: (json['requiredToolIds'] as List<dynamic>?)
+      requiredToolIds:
+          (json['requiredToolIds'] as List<dynamic>?)
               ?.map((e) => e.toString())
               .toList() ??
           const <String>[],

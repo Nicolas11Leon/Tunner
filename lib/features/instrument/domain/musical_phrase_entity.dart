@@ -61,7 +61,8 @@ class MusicalPhraseEntity {
   static const MusicalPhraseEntity majorConcertArpeggio = MusicalPhraseEntity(
     id: 'major_arpeggio',
     title: 'Arpegio Mayor de Concierto',
-    description: 'Arpegio ascendente y descendente en Do Mayor para probar resonancia de tríadas.',
+    description:
+        'Arpegio ascendente y descendente en Do Mayor para probar resonancia de tríadas.',
     genreOrTradition: 'Clásico Universal',
     defaultBpm: 120,
     notes: [
@@ -79,7 +80,8 @@ class MusicalPhraseEntity {
   static const MusicalPhraseEntity bachPreludeMotif = MusicalPhraseEntity(
     id: 'bach_prelude',
     title: 'Preludio Clásico en Do (Bach)',
-    description: 'Diseño continuo de arpegios en semicorcheas para evaluar legato y balance tímbrico.',
+    description:
+        'Diseño continuo de arpegios en semicorcheas para evaluar legato y balance tímbrico.',
     genreOrTradition: 'Barroco',
     defaultBpm: 100,
     notes: [
@@ -106,7 +108,8 @@ class MusicalPhraseEntity {
   static const MusicalPhraseEntity andeanPentatonic = MusicalPhraseEntity(
     id: 'andean_pentatonic',
     title: 'Melodía Pentatónica Andina',
-    description: 'Frase tradicional en escala menor pentatónica (La - Do - Re - Mi - Sol).',
+    description:
+        'Frase tradicional en escala menor pentatónica (La - Do - Re - Mi - Sol).',
     genreOrTradition: 'Folclor Andino / Vientos',
     defaultBpm: 95,
     notes: [
@@ -124,7 +127,8 @@ class MusicalPhraseEntity {
   static const MusicalPhraseEntity funkBassline = MusicalPhraseEntity(
     id: 'funk_bassline',
     title: 'Groove & Línea de Bajo Funk',
-    description: 'Secuencia sincopada en Mi grave con ataque percutido y octavas dinámicas.',
+    description:
+        'Secuencia sincopada en Mi grave con ataque percutido y octavas dinámicas.',
     genreOrTradition: 'Funk / Jazz Moderno',
     defaultBpm: 105,
     notes: [
@@ -134,7 +138,10 @@ class MusicalPhraseEntity {
       MusicalPhraseNote(midiNote: 40, durationTicks: 2), // E2
       MusicalPhraseNote(midiNote: 43, durationTicks: 2), // G2
       MusicalPhraseNote(midiNote: 45, durationTicks: 4), // A2
-      MusicalPhraseNote(midiNote: 46, durationTicks: 2), // Bb2 (Nota de paso blue)
+      MusicalPhraseNote(
+        midiNote: 46,
+        durationTicks: 2,
+      ), // Bb2 (Nota de paso blue)
       MusicalPhraseNote(midiNote: 47, durationTicks: 4), // B2
       MusicalPhraseNote(midiNote: 40, durationTicks: 8), // E2
     ],
@@ -144,12 +151,16 @@ class MusicalPhraseEntity {
   static const MusicalPhraseEntity maqamBayatiStanza = MusicalPhraseEntity(
     id: 'maqam_bayati_stanza',
     title: 'Estrofa Maqam Bayati (Microtonal)',
-    description: 'Frase melódica tradicional árabe donde el Mi tiene un cuarto de tono (-50 cents).',
+    description:
+        'Frase melódica tradicional árabe donde el Mi tiene un cuarto de tono (-50 cents).',
     genreOrTradition: 'Música Oriental Maqam',
     defaultBpm: 80,
     notes: [
       MusicalPhraseNote(midiNote: 62, durationTicks: 4), // D4
-      MusicalPhraseNote(midiNote: 64, durationTicks: 4), // E4 (Con micro-offset -50¢)
+      MusicalPhraseNote(
+        midiNote: 64,
+        durationTicks: 4,
+      ), // E4 (Con micro-offset -50¢)
       MusicalPhraseNote(midiNote: 65, durationTicks: 4), // F4
       MusicalPhraseNote(midiNote: 67, durationTicks: 6), // G4
       MusicalPhraseNote(midiNote: 65, durationTicks: 2), // F4

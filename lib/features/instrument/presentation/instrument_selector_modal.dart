@@ -6,10 +6,7 @@ import '../../tuner_viewmodel.dart';
 class InstrumentSelectorModal extends StatelessWidget {
   final TunerViewModel viewModel;
 
-  const InstrumentSelectorModal({
-    super.key,
-    required this.viewModel,
-  });
+  const InstrumentSelectorModal({super.key, required this.viewModel});
 
   static Future<void> show(BuildContext context, TunerViewModel viewModel) {
     return showModalBottomSheet(
@@ -30,7 +27,9 @@ class InstrumentSelectorModal extends StatelessWidget {
       decoration: BoxDecoration(
         color: palette.scaffoldBackground,
         borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-        border: Border.all(color: palette.staffLinesColor.withValues(alpha: 0.2)),
+        border: Border.all(
+          color: palette.staffLinesColor.withValues(alpha: 0.2),
+        ),
         boxShadow: const [
           BoxShadow(
             color: Colors.black54,
@@ -73,7 +72,11 @@ class InstrumentSelectorModal extends StatelessWidget {
                 ],
               ),
               IconButton(
-                icon: Icon(Icons.close, color: palette.textMutedColor, size: 20),
+                icon: Icon(
+                  Icons.close,
+                  color: palette.textMutedColor,
+                  size: 20,
+                ),
                 onPressed: () => Navigator.pop(context),
               ),
             ],
@@ -104,56 +107,69 @@ class InstrumentSelectorModal extends StatelessWidget {
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(12),
                       side: BorderSide(
-                        color: isSelected ? palette.primaryAccent : palette.staffLinesColor.withValues(alpha: 0.2),
+                        color: isSelected
+                            ? palette.primaryAccent
+                            : palette.staffLinesColor.withValues(alpha: 0.2),
                         width: isSelected ? 1.5 : 1.0,
                       ),
                     ),
                     child: ListTile(
-                    key: Key('instrument_option_${inst.id}'),
-                    onTap: () {
-                      viewModel.setInstrumentProfile(inst);
-                      Navigator.pop(context);
-                    },
-                    leading: CircleAvatar(
-                      backgroundColor: isSelected
-                          ? palette.primaryAccent
-                          : palette.scaffoldBackground,
-                      child: Icon(
-                        inst.family == InstrumentFamily.brass
-                            ? Icons.sports_bar
-                            : (inst.family == InstrumentFamily.strings
-                                ? Icons.queue_music
-                                : Icons.music_note),
-                        color: isSelected ? Colors.black : palette.primaryAccent,
-                        size: 18,
-                      ),
-                    ),
-                    title: Text(
-                      inst.name,
-                      style: TextStyle(
-                        color: palette.textColor,
-                        fontWeight: isSelected ? FontWeight.bold : FontWeight.w600,
-                        fontSize: 14,
-                      ),
-                    ),
-                    subtitle: Text(
-                      "${inst.family.displayName} • ${inst.key.displayName}",
-                      style: TextStyle(
-                        color: isSelected
+                      key: Key('instrument_option_${inst.id}'),
+                      onTap: () {
+                        viewModel.setInstrumentProfile(inst);
+                        Navigator.pop(context);
+                      },
+                      leading: CircleAvatar(
+                        backgroundColor: isSelected
                             ? palette.primaryAccent
-                            : palette.textMutedColor,
-                        fontSize: 11,
+                            : palette.scaffoldBackground,
+                        child: Icon(
+                          inst.family == InstrumentFamily.brass
+                              ? Icons.sports_bar
+                              : (inst.family == InstrumentFamily.strings
+                                    ? Icons.queue_music
+                                    : Icons.music_note),
+                          color: isSelected
+                              ? Colors.black
+                              : palette.primaryAccent,
+                          size: 18,
+                        ),
                       ),
+                      title: Text(
+                        inst.name,
+                        style: TextStyle(
+                          color: palette.textColor,
+                          fontWeight: isSelected
+                              ? FontWeight.bold
+                              : FontWeight.w600,
+                          fontSize: 14,
+                        ),
+                      ),
+                      subtitle: Text(
+                        "${inst.family.displayName} • ${inst.key.displayName}",
+                        style: TextStyle(
+                          color: isSelected
+                              ? palette.primaryAccent
+                              : palette.textMutedColor,
+                          fontSize: 11,
+                        ),
+                      ),
+                      trailing: isSelected
+                          ? Icon(
+                              Icons.check_circle,
+                              color: palette.primaryAccent,
+                              size: 20,
+                            )
+                          : Text(
+                              inst.clef.symbol,
+                              style: TextStyle(
+                                color: palette.textMutedColor,
+                                fontSize: 16,
+                              ),
+                            ),
                     ),
-                    trailing: isSelected
-                        ? Icon(Icons.check_circle, color: palette.primaryAccent, size: 20)
-                        : Text(
-                            inst.clef.symbol,
-                            style: TextStyle(color: palette.textMutedColor, fontSize: 16),
-                          ),
                   ),
-                ),
-              );
+                );
               },
             ),
           ),
