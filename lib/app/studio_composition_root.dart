@@ -20,6 +20,7 @@ import '../core/design_system/data/studio_theme_catalog_service.dart';
 import '../core/design_system/studio_theme_provider.dart';
 import '../core/drag_drop/application/studio_drag_drop_router.dart';
 import '../core/drag_drop/application/studio_drag_session_controller.dart';
+import '../core/drag_drop/application/studio_drop_undo_stack.dart';
 import '../core/file_system/data/local_disk_studio_file_system_repository.dart';
 import '../core/file_system/data/platform_file_gateway.dart';
 import '../core/file_system/data/posix_file_gateway.dart';
@@ -75,6 +76,7 @@ class StudioCompositionRoot {
   final StudioThemeCatalogService themeCatalogService;
   final StudioDragDropRouter dragDropRouter;
   final StudioDragSessionController dragSessionController;
+  final StudioDropUndoStack dropUndoStack;
   final LocalProjectStorageRepository projectStorageRepository;
   final bool useNativeAudioEngine;
   final NativeAudioEngineFfi? nativeAudioEngine;
@@ -103,6 +105,7 @@ class StudioCompositionRoot {
     required this.themeCatalogService,
     required this.dragDropRouter,
     required this.dragSessionController,
+    required this.dropUndoStack,
     required this.projectStorageRepository,
     required this.useNativeAudioEngine,
     required this.nativeAudioEngine,
@@ -225,6 +228,7 @@ class StudioCompositionRoot {
     final dragSessionController = StudioDragSessionController(
       router: dragDropRouter,
     );
+    final dropUndoStack = StudioDropUndoStack();
 
     final String effectiveProjectBaseDir =
         workspaceRootOverride?.path ??
@@ -273,6 +277,7 @@ class StudioCompositionRoot {
       themeCatalogService: themeCatalog,
       dragDropRouter: dragDropRouter,
       dragSessionController: dragSessionController,
+      dropUndoStack: dropUndoStack,
       projectStorageRepository: projectStorage,
       useNativeAudioEngine: effectiveUseNative,
       nativeAudioEngine: nativeEngine,
@@ -458,6 +463,7 @@ class StudioCompositionRoot {
     nativeAudioEngine?.dispose();
     fileSystemService.dispose();
     patchbayService.dispose();
+    dropUndoStack.dispose();
     dragSessionController.dispose();
     dragDropRouter.clear();
     if (_ownsThemeCatalogService) {
