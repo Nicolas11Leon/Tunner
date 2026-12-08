@@ -725,6 +725,9 @@ class NativeAudioEngineFfi implements IMasterBusAudioTap {
   @override
   final int sampleRate;
   final int blockSize;
+  final bool masterLimiterEnabled;
+  final double masterLimiterThresholdDb;
+  final double masterLimiterReleaseMs;
   final _NativeEngineResources _res = _NativeEngineResources();
 
   DynamicLibrary? _customDylib;
@@ -772,11 +775,21 @@ class NativeAudioEngineFfi implements IMasterBusAudioTap {
 
   NativeAudioEngineFfi({
     this.sampleRate = 48000,
-    this.blockSize = 128,
+    this.blockSize = 256,
+    this.masterLimiterEnabled = true,
+    this.masterLimiterThresholdDb = -0.3,
+    this.masterLimiterReleaseMs = 50.0,
     String? customLibraryPath,
   }) {
     _finalizer.attach(this, _res, detach: this);
     _init(customLibraryPath);
+    if (_isNativeAvailable && masterLimiterEnabled) {
+      setMasterLimiter(
+        enabled: masterLimiterEnabled,
+        thresholdDb: masterLimiterThresholdDb,
+        releaseMs: masterLimiterReleaseMs,
+      );
+    }
   }
 
   void _init(String? customLibraryPath) {
