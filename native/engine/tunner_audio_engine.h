@@ -91,7 +91,8 @@ typedef enum TunnerEngineCommandType {
     TUNNER_CMD_SET_BUS_REVERB = 21,
     TUNNER_CMD_SET_BUS_REVERB_MIX = 22,
     TUNNER_CMD_TRIGGER_NOTE = 23,
-    TUNNER_CMD_STOP_POLY_NOTES = 24
+    TUNNER_CMD_STOP_POLY_NOTES = 24,
+    TUNNER_CMD_SET_TRACK_PAUSED = 25
 } TunnerEngineCommandType;
 
 /**
@@ -370,6 +371,15 @@ TUNNER_ENGINE_EXPORT int32_t tunner_engine_trigger_note(
  */
 TUNNER_ENGINE_EXPORT int32_t tunner_engine_stop_poly_notes(
     TunnerAudioEngine* engine
+);
+
+/**
+ * Pausa (1) o reanuda (0) la reproduccion de una pista.
+ */
+TUNNER_ENGINE_EXPORT int32_t tunner_engine_set_track_paused(
+    TunnerAudioEngine* engine,
+    uint32_t track_index,
+    uint32_t paused
 );
 
 /**

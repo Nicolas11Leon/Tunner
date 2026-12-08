@@ -66,6 +66,7 @@ abstract final class TunnerEngineCommandType {
   static const int setBusReverbMix = 22;
   static const int triggerNote = 23;
   static const int stopPolyNotes = 24;
+  static const int setTrackPaused = 25;
 }
 
 /// Representacion ABI de `TunnerEngineMeters` en memoria compartida C -> Dart.
@@ -1203,6 +1204,17 @@ class NativeAudioEngineFfi implements IMasterBusAudioTap {
       trackIndex,
       0,
       muted ? 1 : 0,
+      0.0,
+      0.0,
+    );
+  }
+
+  int setTrackPaused(int trackIndex, bool paused) {
+    return _enqueue(
+      TunnerEngineCommandType.setTrackPaused,
+      trackIndex,
+      0,
+      paused ? 1 : 0,
       0.0,
       0.0,
     );
