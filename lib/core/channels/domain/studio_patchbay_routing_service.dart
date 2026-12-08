@@ -1,5 +1,8 @@
 import 'dart:async';
 import 'dart:typed_data';
+import '../../../features/audio_synthesizer/data/native_audio_engine_ffi.dart';
+import '../../audio/domain/studio_master_audio_mixer.dart';
+import '../../audio/infrastructure/studio_audio_device_matrix_service.dart';
 import '../../domain/i_studio_listenable.dart';
 import 'studio_channel_bus.dart';
 import 'studio_modular_plug.dart';
@@ -28,21 +31,51 @@ class StudioPatchbayRoutingService
     with StudioPureNotifierMixin
     implements IStudioPatchbayRoutingService {
   /// Crea una instancia aislada del servicio de enrutamiento de la matriz de parcheo.
-  StudioPatchbayRoutingService({bool headless = false}) : _headless = headless {
+  StudioPatchbayRoutingService({
+    bool headless = false,
+    NativeAudioEngineFfi? nativeAudioEngine,
+    StudioAudioDeviceMatrixService? audioDeviceMatrix,
+  }) : _headless = headless,
+       _nativeAudioEngine = nativeAudioEngine,
+       _audioDeviceMatrix = audioDeviceMatrix {
     _matrix = StudioPatchbayMatrixEntity.initial();
   }
 
   /// Alias explícito para DI y entornos de prueba aislados.
-  StudioPatchbayRoutingService.isolated({bool headless = false})
-    : this(headless: headless);
+  StudioPatchbayRoutingService.isolated({
+    bool headless = false,
+    NativeAudioEngineFfi? nativeAudioEngine,
+    StudioAudioDeviceMatrixService? audioDeviceMatrix,
+  }) : this(
+         headless: headless,
+         nativeAudioEngine: nativeAudioEngine,
+         audioDeviceMatrix: audioDeviceMatrix,
+       );
 
   final bool _headless;
+  final NativeAudioEngineFfi? _nativeAudioEngine;
+  final StudioAudioDeviceMatrixService? _audioDeviceMatrix;
   late StudioPatchbayMatrixEntity _matrix;
   final Map<String, StudioSignalDeliveryCallback> _sinkListeners = {};
   final Map<String, List<StudioChannelParamCallback>> _channelListeners = {};
   final Map<String, Timer> _plugPulseTimers = {};
   String? _activePulsePlugId;
   bool _isDisposed = false;
+
+  int? _channelIdToBusIndex(String channelId) {
+    switch (channelId) {
+      case 'canal_a':
+        return 0;
+      case 'canal_b':
+        return 1;
+      case 'canal_c':
+        return 2;
+      case 'canal_d':
+        return 3;
+      default:
+        return null;
+    }
+  }
 
   /// Indica si el servicio opera en modo headless sin timers de pulso visual.
   bool get isHeadless => _headless;
@@ -101,6 +134,17 @@ class StudioPatchbayRoutingService
   void connectPlugToChannel(String plugId, String channelId) {
     _matrix = _matrix.connectPlug(plugId, channelId);
     _triggerPlugPulse(plugId);
+
+    final busIndex = _channelIdToBusIndex(channelId);
+    final engine = _nativeAudioEngine;
+    if (busIndex != null && engine != null && engine.isNativeAvailable) {
+      engine.setTrackRouteBus(busIndex, busIndex);
+    }
+
+    final matrixService = _audioDeviceMatrix;
+    if (matrixService != null) {
+      matrixService.setChannelRouting(channelId, 'master');
+    }
 
     // Auto-sincronización instantánea de parámetros para receptores
     final channel = _matrix.channels[channelId];
@@ -246,7 +290,25 @@ class StudioPatchbayRoutingService
   void setChannelGain(String channelId, double gain) {
     final ch = _matrix.channels[channelId];
     if (ch == null) return;
-    _matrix = _matrix.updateChannel(ch.copyWith(gain: gain.clamp(0.0, 2.0)));
+    final clamped = gain.clamp(0.0, 2.0);
+    _matrix = _matrix.updateChannel(ch.copyWith(gain: clamped));
+
+    final busIndex = _channelIdToBusIndex(channelId);
+    final engine = _nativeAudioEngine;
+    if (busIndex != null && engine != null && engine.isNativeAvailable) {
+      final db = StudioMasterAudioMixer.dbFromLinearGain(clamped);
+      engine.setBusGainDb(busIndex, db);
+      engine.setTrackGainDb(busIndex, db);
+    }
+
+    final matrixService = _audioDeviceMatrix;
+    if (matrixService != null) {
+      matrixService.setChannelRouting(
+        channelId,
+        ch.isMuted ? 'mute' : 'master',
+      );
+    }
+
     _safeNotify();
   }
 
@@ -254,7 +316,21 @@ class StudioPatchbayRoutingService
   void toggleChannelMute(String channelId) {
     final ch = _matrix.channels[channelId];
     if (ch == null) return;
-    _matrix = _matrix.updateChannel(ch.copyWith(isMuted: !ch.isMuted));
+    final newMuted = !ch.isMuted;
+    _matrix = _matrix.updateChannel(ch.copyWith(isMuted: newMuted));
+
+    final busIndex = _channelIdToBusIndex(channelId);
+    final engine = _nativeAudioEngine;
+    if (busIndex != null && engine != null && engine.isNativeAvailable) {
+      engine.setBusMute(busIndex, newMuted);
+      engine.setTrackMute(busIndex, newMuted);
+    }
+
+    final matrixService = _audioDeviceMatrix;
+    if (matrixService != null) {
+      matrixService.setChannelRouting(channelId, newMuted ? 'mute' : 'master');
+    }
+
     _safeNotify();
   }
 
