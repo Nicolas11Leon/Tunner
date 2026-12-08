@@ -27,6 +27,18 @@ String _resolveBuiltNativeLibraryPath() {
 }
 
 void main() {
+  final testBridge = NativeDspFfiBridge(
+    customLibraryPath: _resolveBuiltNativeLibraryPath(),
+  );
+  final isAvailable = testBridge.isNativeAvailable;
+  testBridge.dispose();
+
+  if (!isAvailable) {
+    test('Native DSP FFI tests skipped (native library not compiled)', () {},
+        skip: 'Native library not compiled');
+    return;
+  }
+
   group('Native C/C++ SIMD vs Fallback Numerical Parity Tests', () {
     late NativeDspFfiBridge nativeBridge;
     const fallbackBridge = NativeDspBridgeFallback();
