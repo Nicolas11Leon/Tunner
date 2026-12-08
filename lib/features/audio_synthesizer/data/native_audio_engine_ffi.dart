@@ -179,6 +179,23 @@ class TunnerEngineMetersSnapshot {
   }
 }
 
+/// Resultado de decodificacion de audio estéreo in-process (WAV, MP3, FLAC, OGG) via miniaudio.
+class DecodedAudioResult {
+  final Float32List left;
+  final Float32List right;
+  final int sampleRate;
+  final int channels;
+
+  const DecodedAudioResult({
+    required this.left,
+    required this.right,
+    required this.sampleRate,
+    required this.channels,
+  });
+
+  int get frameCount => left.length;
+}
+
 @Native<Pointer<Void> Function(Uint32, Uint32)>(symbol: 'tunner_engine_create')
 external Pointer<Void> _nativeCreate(int sampleRate, int blockSize);
 
@@ -496,6 +513,45 @@ external int _nativeGetActiveClipCount(Pointer<Void> engine);
 )
 external int _nativeGetActiveSynthVoiceCount(Pointer<Void> engine);
 
+@Native<
+  Int32 Function(
+    Pointer<Uint8>,
+    IntPtr,
+    Pointer<Pointer<Float>>,
+    Pointer<Pointer<Float>>,
+    Pointer<Uint32>,
+    Pointer<Uint32>,
+  )
+>(symbol: 'tunner_engine_decode_memory')
+external int _nativeDecodeMemory(
+  Pointer<Uint8> data,
+  int dataSize,
+  Pointer<Pointer<Float>> outLeft,
+  Pointer<Pointer<Float>> outRight,
+  Pointer<Uint32> outFrameCount,
+  Pointer<Uint32> outSampleRate,
+);
+
+@Native<
+  Int32 Function(
+    Pointer<Utf8>,
+    Pointer<Pointer<Float>>,
+    Pointer<Pointer<Float>>,
+    Pointer<Uint32>,
+    Pointer<Uint32>,
+  )
+>(symbol: 'tunner_engine_decode_file')
+external int _nativeDecodeFile(
+  Pointer<Utf8> filePath,
+  Pointer<Pointer<Float>> outLeft,
+  Pointer<Pointer<Float>> outRight,
+  Pointer<Uint32> outFrameCount,
+  Pointer<Uint32> outSampleRate,
+);
+
+@Native<Void Function(Pointer<Float>)>(symbol: 'tunner_engine_free_buffer')
+external void _nativeFreeBuffer(Pointer<Float> ptr);
+
 typedef _CreateC = Pointer<Void> Function(Uint32, Uint32);
 typedef _CreateDart = Pointer<Void> Function(int, int);
 typedef _DestroyC = Void Function(Pointer<Void>);
@@ -508,6 +564,42 @@ typedef _StopDuplexC = Void Function(Pointer<Void>);
 typedef _StopDuplexDart = void Function(Pointer<Void>);
 typedef _IsRunningC = Int32 Function(Pointer<Void>);
 typedef _IsRunningDart = int Function(Pointer<Void>);
+typedef _DecodeMemoryC =
+    Int32 Function(
+      Pointer<Uint8>,
+      IntPtr,
+      Pointer<Pointer<Float>>,
+      Pointer<Pointer<Float>>,
+      Pointer<Uint32>,
+      Pointer<Uint32>,
+    );
+typedef _DecodeMemoryDart =
+    int Function(
+      Pointer<Uint8>,
+      int,
+      Pointer<Pointer<Float>>,
+      Pointer<Pointer<Float>>,
+      Pointer<Uint32>,
+      Pointer<Uint32>,
+    );
+typedef _DecodeFileC =
+    Int32 Function(
+      Pointer<Utf8>,
+      Pointer<Pointer<Float>>,
+      Pointer<Pointer<Float>>,
+      Pointer<Uint32>,
+      Pointer<Uint32>,
+    );
+typedef _DecodeFileDart =
+    int Function(
+      Pointer<Utf8>,
+      Pointer<Pointer<Float>>,
+      Pointer<Pointer<Float>>,
+      Pointer<Uint32>,
+      Pointer<Uint32>,
+    );
+typedef _FreeBufferC = Void Function(Pointer<Float>);
+typedef _FreeBufferDart = void Function(Pointer<Float>);
 typedef _EnqueueScalarC =
     Int32 Function(Pointer<Void>, Uint32, Uint32, Uint32, Uint32, Float, Float);
 typedef _EnqueueScalarDart =
@@ -770,6 +862,9 @@ class NativeAudioEngineFfi implements IMasterBusAudioTap {
   late final _EngineIntU32Dart _isClipSlotActiveFn;
   late final _EngineIntVoidDart _getActiveClipCountFn;
   late final _EngineIntVoidDart _getActiveSynthVoiceCountFn;
+  late final _DecodeMemoryDart _decodeMemoryFn;
+  late final _DecodeFileDart _decodeFileFn;
+  late final _FreeBufferDart _freeBufferFn;
 
   NativeAudioEngineFfi({
     this.sampleRate = 48000,
@@ -945,6 +1040,16 @@ class NativeAudioEngineFfi implements IMasterBusAudioTap {
             .lookupFunction<_EngineIntVoidC, _EngineIntVoidDart>(
               'tunner_engine_get_active_synth_voice_count',
             );
+        _decodeMemoryFn = dylib
+            .lookupFunction<_DecodeMemoryC, _DecodeMemoryDart>(
+              'tunner_engine_decode_memory',
+            );
+        _decodeFileFn = dylib.lookupFunction<_DecodeFileC, _DecodeFileDart>(
+          'tunner_engine_decode_file',
+        );
+        _freeBufferFn = dylib.lookupFunction<_FreeBufferC, _FreeBufferDart>(
+          'tunner_engine_free_buffer',
+        );
       } else {
         createFn = _nativeCreate;
         _res.destroyFn = _nativeDestroy;
@@ -986,6 +1091,9 @@ class NativeAudioEngineFfi implements IMasterBusAudioTap {
         _isClipSlotActiveFn = _nativeIsClipSlotActive;
         _getActiveClipCountFn = _nativeGetActiveClipCount;
         _getActiveSynthVoiceCountFn = _nativeGetActiveSynthVoiceCount;
+        _decodeMemoryFn = _nativeDecodeMemory;
+        _decodeFileFn = _nativeDecodeFile;
+        _freeBufferFn = _nativeFreeBuffer;
       }
 
       final ptr = createFn(sampleRate, blockSize);
@@ -1722,6 +1830,118 @@ class NativeAudioEngineFfi implements IMasterBusAudioTap {
     final buf = _res.metersCopyBuf!;
     _readMetersFn(_res.enginePtr, buf);
     return TunnerEngineMetersSnapshot.fromStruct(buf.ref);
+  }
+
+  DecodedAudioResult? decodeAudioMemory(Uint8List bytes) {
+    if (!isNativeAvailable || bytes.isEmpty) return null;
+    final dataPtr = calloc<Uint8>(bytes.length);
+    for (int i = 0; i < bytes.length; i++) {
+      dataPtr[i] = bytes[i];
+    }
+    final outLeftPtr = calloc<Pointer<Float>>();
+    final outRightPtr = calloc<Pointer<Float>>();
+    final outFrameCountPtr = calloc<Uint32>();
+    final outSampleRatePtr = calloc<Uint32>();
+
+    try {
+      final res = _decodeMemoryFn(
+        dataPtr,
+        bytes.length,
+        outLeftPtr,
+        outRightPtr,
+        outFrameCountPtr,
+        outSampleRatePtr,
+      );
+      if (res != 0) return null;
+
+      final frameCount = outFrameCountPtr.value;
+      final sampleRate = outSampleRatePtr.value;
+      final leftPtr = outLeftPtr.value;
+      final rightPtr = outRightPtr.value;
+
+      if (frameCount == 0 || leftPtr == nullptr || rightPtr == nullptr) {
+        if (leftPtr != nullptr) _freeBufferFn(leftPtr);
+        if (rightPtr != nullptr) _freeBufferFn(rightPtr);
+        return null;
+      }
+
+      final leftList = Float32List(frameCount);
+      final rightList = Float32List(frameCount);
+      for (int i = 0; i < frameCount; i++) {
+        leftList[i] = leftPtr[i];
+        rightList[i] = rightPtr[i];
+      }
+
+      _freeBufferFn(leftPtr);
+      _freeBufferFn(rightPtr);
+
+      return DecodedAudioResult(
+        left: leftList,
+        right: rightList,
+        sampleRate: sampleRate,
+        channels: 2,
+      );
+    } finally {
+      calloc.free(dataPtr);
+      calloc.free(outLeftPtr);
+      calloc.free(outRightPtr);
+      calloc.free(outFrameCountPtr);
+      calloc.free(outSampleRatePtr);
+    }
+  }
+
+  DecodedAudioResult? decodeAudioFile(String filePath) {
+    if (!isNativeAvailable || filePath.isEmpty) return null;
+    final pathPtr = filePath.toNativeUtf8();
+    final outLeftPtr = calloc<Pointer<Float>>();
+    final outRightPtr = calloc<Pointer<Float>>();
+    final outFrameCountPtr = calloc<Uint32>();
+    final outSampleRatePtr = calloc<Uint32>();
+
+    try {
+      final res = _decodeFileFn(
+        pathPtr,
+        outLeftPtr,
+        outRightPtr,
+        outFrameCountPtr,
+        outSampleRatePtr,
+      );
+      if (res != 0) return null;
+
+      final frameCount = outFrameCountPtr.value;
+      final sampleRate = outSampleRatePtr.value;
+      final leftPtr = outLeftPtr.value;
+      final rightPtr = outRightPtr.value;
+
+      if (frameCount == 0 || leftPtr == nullptr || rightPtr == nullptr) {
+        if (leftPtr != nullptr) _freeBufferFn(leftPtr);
+        if (rightPtr != nullptr) _freeBufferFn(rightPtr);
+        return null;
+      }
+
+      final leftList = Float32List(frameCount);
+      final rightList = Float32List(frameCount);
+      for (int i = 0; i < frameCount; i++) {
+        leftList[i] = leftPtr[i];
+        rightList[i] = rightPtr[i];
+      }
+
+      _freeBufferFn(leftPtr);
+      _freeBufferFn(rightPtr);
+
+      return DecodedAudioResult(
+        left: leftList,
+        right: rightList,
+        sampleRate: sampleRate,
+        channels: 2,
+      );
+    } finally {
+      calloc.free(pathPtr);
+      calloc.free(outLeftPtr);
+      calloc.free(outRightPtr);
+      calloc.free(outFrameCountPtr);
+      calloc.free(outSampleRatePtr);
+    }
   }
 
   void dispose() {

@@ -450,6 +450,37 @@ TUNNER_ENGINE_EXPORT int32_t tunner_engine_get_active_clip_count(
 TUNNER_ENGINE_EXPORT int32_t tunner_engine_get_active_synth_voice_count(
     const TunnerAudioEngine* engine
 );
+
+/**
+ * Decodifica un archivo de audio comprimido o WAV (MP3, FLAC, OGV/Vorbis, WAV) en-proceso
+ * usando miniaudio ma_decoder a PCM estereo flotante 32-bit a 48000 Hz.
+ */
+TUNNER_ENGINE_EXPORT int32_t tunner_engine_decode_file(
+    const char* file_path,
+    float** out_left,
+    float** out_right,
+    uint32_t* out_frame_count,
+    uint32_t* out_sample_rate
+);
+
+/**
+ * Decodifica bytes en memoria de audio comprimido o WAV (MP3, FLAC, OGV/Vorbis, WAV) en-proceso
+ * usando miniaudio ma_decoder a PCM estereo flotante 32-bit a 48000 Hz.
+ */
+TUNNER_ENGINE_EXPORT int32_t tunner_engine_decode_memory(
+    const void* data,
+    size_t data_size,
+    float** out_left,
+    float** out_right,
+    uint32_t* out_frame_count,
+    uint32_t* out_sample_rate
+);
+
+/**
+ * Libera un buffer alocado por el motor nativo.
+ */
+TUNNER_ENGINE_EXPORT void tunner_engine_free_buffer(float* ptr);
+
 #ifdef __cplusplus
 }
 #endif
