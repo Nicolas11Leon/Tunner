@@ -481,6 +481,15 @@ TUNNER_ENGINE_EXPORT int32_t tunner_engine_decode_memory(
  */
 TUNNER_ENGINE_EXPORT void tunner_engine_free_buffer(float* ptr);
 
+TUNNER_ENGINE_EXPORT double tunner_engine_get_clip_playhead(
+    const TunnerAudioEngine* engine,
+    uint32_t slot_id
+);
+
+TUNNER_ENGINE_EXPORT uint32_t tunner_engine_get_clip_state(
+    const TunnerAudioEngine* engine,
+    uint32_t slot_id
+);
 #ifdef __cplusplus
 }
 #endif
