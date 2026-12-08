@@ -67,6 +67,12 @@ abstract final class TunnerEngineCommandType {
   static const int triggerNote = 23;
   static const int stopPolyNotes = 24;
   static const int setTrackPaused = 25;
+  static const int setMasterEqBand = 26;
+  static const int setMasterEqBypass = 27;
+  static const int setMasterCompThreshold = 28;
+  static const int setMasterCompRatio = 29;
+  static const int setMasterCompBypass = 30;
+  static const int setMasterMono = 31;
 }
 
 /// Representacion ABI de `TunnerEngineMeters` en memoria compartida C -> Dart.
@@ -1510,6 +1516,77 @@ class NativeAudioEngineFfi implements IMasterBusAudioTap {
       enabled ? 1 : 0,
       thresholdDb,
       releaseMs,
+    );
+  }
+
+  int setMasterEqBand(
+    int band, {
+    required double gainLinear,
+    bool kill = false,
+    double rampMs = 5.0,
+  }) {
+    return _enqueue(
+      TunnerEngineCommandType.setMasterEqBand,
+      0,
+      band.clamp(0, 2),
+      kill ? 1 : 0,
+      gainLinear,
+      rampMs,
+    );
+  }
+
+  int setMasterEqBypass(bool bypassed, {double rampMs = 5.0}) {
+    return _enqueue(
+      TunnerEngineCommandType.setMasterEqBypass,
+      0,
+      0,
+      bypassed ? 1 : 0,
+      rampMs,
+      0.0,
+    );
+  }
+
+  int setMasterCompThreshold(double thresholdDb) {
+    return _enqueue(
+      TunnerEngineCommandType.setMasterCompThreshold,
+      0,
+      0,
+      0,
+      thresholdDb,
+      0.0,
+    );
+  }
+
+  int setMasterCompRatio(double ratio) {
+    return _enqueue(
+      TunnerEngineCommandType.setMasterCompRatio,
+      0,
+      0,
+      0,
+      ratio,
+      0.0,
+    );
+  }
+
+  int setMasterCompBypass(bool bypassed) {
+    return _enqueue(
+      TunnerEngineCommandType.setMasterCompBypass,
+      0,
+      0,
+      bypassed ? 1 : 0,
+      0.0,
+      0.0,
+    );
+  }
+
+  int setMasterMono(bool mono) {
+    return _enqueue(
+      TunnerEngineCommandType.setMasterMono,
+      0,
+      0,
+      mono ? 1 : 0,
+      0.0,
+      0.0,
     );
   }
 
