@@ -166,6 +166,12 @@ TUNNER_ENGINE_EXPORT void tunner_engine_destroy(TunnerAudioEngine* engine);
  */
 TUNNER_ENGINE_EXPORT int32_t tunner_engine_has_miniaudio(void);
 
+TUNNER_ENGINE_EXPORT int32_t tunner_engine_get_playback_device_count(void);
+TUNNER_ENGINE_EXPORT int32_t tunner_engine_get_playback_device_info(uint32_t index, char* out_name, uint32_t max_name_len, char* out_id, uint32_t max_id_len);
+TUNNER_ENGINE_EXPORT int32_t tunner_engine_reconfigure(TunnerAudioEngine* engine, uint32_t sample_rate, uint32_t block_size);
+TUNNER_ENGINE_EXPORT int32_t tunner_engine_select_output_device(TunnerAudioEngine* engine, const char* device_id);
+TUNNER_ENGINE_EXPORT int32_t tunner_engine_select_cue_output_device(TunnerAudioEngine* engine, const char* device_id);
+
 /**
  * Inicia el dispositivo full-duplex de miniaudio (2 canales entrada, 2 canales salida float32).
  * Retorna 0 en exito o codigo negativo de miniaudio en fallo (ej. CI sin hardware de audio).

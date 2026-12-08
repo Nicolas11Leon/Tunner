@@ -17,6 +17,10 @@ import '../domain/studio_master_audio_mixer.dart';
 import '../domain/studio_master_biquad_filter.dart';
 import '../domain/studio_master_dynamics_processor.dart';
 import 'studio_master_capture_service.dart';
+<<<<<<< HEAD
+=======
+import '../../../features/audio_synthesizer/data/native_audio_engine_ffi.dart';
+>>>>>>> 188062d9 (feat(audio): AUDIO-US-3.3 real miniaudio device enumeration and dynamic buffer/sampleRate)
 import '../../../features/audio_synthesizer/data/native_studio_audio_engine.dart';
 
 /// Servicio de infraestructura que gestiona la matriz de enrutamiento de dispositivos,
@@ -178,6 +182,21 @@ class StudioAudioDeviceMatrixService
     }
   }
 
+  NativeAudioEngineFfi? get _nativeEngine {
+    final engine = _outputEngine;
+    if (engine is NativeStudioAudioEngine) {
+      return engine.nativeEngine;
+    }
+    return null;
+  }
+
+  void _reconfigureNativeEngine() {
+    _nativeEngine?.reconfigure(
+      sampleRate: _matrix.sampleRate,
+      blockSize: _matrix.bufferSize,
+    );
+  }
+
   Future<void> _initHardwareEndpoints() async {
     try {
       final persistence = _persistenceService;
@@ -207,7 +226,10 @@ class StudioAudioDeviceMatrixService
       }
 
       final inputDevices = await _inputEngine.listInputDevices();
-      final outputDevices = _getAvailableOutputs();
+      final nativeEng = _nativeEngine;
+      final outputDevices = nativeEng != null
+          ? nativeEng.listPlaybackDevices()
+          : _getAvailableOutputs();
 
       AudioDeviceEntity activeIn = _matrix.activeInputDevice;
       if (inputDevices.isNotEmpty) {
@@ -300,6 +322,29 @@ class StudioAudioDeviceMatrixService
     final dev = _matrix.availableOutputs[idx];
 
     _matrix = _matrix.copyWith(activeOutputDevice: dev);
+    _nativeEngine?.selectOutputDevice(deviceId);
+    _persistState();
+    notifyListeners();
+  }
+
+  /// Conmuta el dispositivo físico de salida CUE (Auriculares de preescucha).
+  @override
+  Future<void> selectCueOutputDevice(String deviceId) async {
+    if (!_endpointsInitialized) {
+      await _initHardwareEndpoints();
+    }
+    final idx = _matrix.availableOutputs.indexWhere((d) => d.id == deviceId);
+    if (idx == -1) {
+      throw ArgumentError.value(
+        deviceId,
+        'deviceId',
+        'Audio cue output device "$deviceId" does not exist in availableOutputs.',
+      );
+    }
+    final dev = _matrix.availableOutputs[idx];
+
+    _matrix = _matrix.copyWith(cueOutputDevice: dev);
+    _nativeEngine?.selectCueOutputDevice(deviceId);
     _persistState();
     notifyListeners();
   }
@@ -358,6 +403,20 @@ class StudioAudioDeviceMatrixService
         ? bufferSize
         : 512;
     _matrix = _matrix.copyWith(bufferSize: validSize);
+    _reconfigureNativeEngine();
+    _persistState();
+    notifyListeners();
+  }
+
+  /// Configura la frecuencia de muestreo de audio (44100, 48000, 96000 Hz).
+  @override
+  Future<void> setSampleRate(int sampleRate) async {
+    final validRate = [44100, 48000, 96000].contains(sampleRate)
+        ? sampleRate
+        : 48000;
+    _matrix = _matrix.copyWith(sampleRate: validRate);
+    _initDspChain();
+    _reconfigureNativeEngine();
     _persistState();
     notifyListeners();
   }

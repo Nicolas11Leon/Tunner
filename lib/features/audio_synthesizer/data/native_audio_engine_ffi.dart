@@ -9,6 +9,7 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:ffi/ffi.dart';
+import '../../../core/audio/domain/audio_device_entity.dart';
 import '../../../core/audio/domain/i_master_bus_audio_tap.dart';
 
 /// Capacidades estaticas sincronizadas con `native/engine/tunner_audio_engine.h`.
@@ -762,6 +763,56 @@ typedef _EngineDoubleU32Dart = double Function(Pointer<Void>, int);
 typedef _EngineU32U32C = Uint32 Function(Pointer<Void>, Uint32);
 typedef _EngineU32U32Dart = int Function(Pointer<Void>, int);
 
+typedef _GetPlaybackDeviceCountC = Int32 Function();
+typedef _GetPlaybackDeviceCountDart = int Function();
+typedef _GetPlaybackDeviceInfoC =
+    Int32 Function(Uint32, Pointer<Utf8>, Uint32, Pointer<Utf8>, Uint32);
+typedef _GetPlaybackDeviceInfoDart =
+    int Function(int, Pointer<Utf8>, int, Pointer<Utf8>, int);
+typedef _ReconfigureC = Int32 Function(Pointer<Void>, Uint32, Uint32);
+typedef _ReconfigureDart = int Function(Pointer<Void>, int, int);
+typedef _SelectDeviceC = Int32 Function(Pointer<Void>, Pointer<Utf8>);
+typedef _SelectDeviceDart = int Function(Pointer<Void>, Pointer<Utf8>);
+
+@Native<Int32 Function()>(symbol: 'tunner_engine_get_playback_device_count')
+external int _nativeGetPlaybackDeviceCount();
+
+@Native<Int32 Function(Uint32, Pointer<Utf8>, Uint32, Pointer<Utf8>, Uint32)>(
+  symbol: 'tunner_engine_get_playback_device_info',
+)
+external int _nativeGetPlaybackDeviceInfo(
+  int index,
+  Pointer<Utf8> outName,
+  int maxNameLen,
+  Pointer<Utf8> outId,
+  int maxIdLen,
+);
+
+@Native<Int32 Function(Pointer<Void>, Uint32, Uint32)>(
+  symbol: 'tunner_engine_reconfigure',
+)
+external int _nativeReconfigure(
+  Pointer<Void> engine,
+  int sampleRate,
+  int blockSize,
+);
+
+@Native<Int32 Function(Pointer<Void>, Pointer<Utf8>)>(
+  symbol: 'tunner_engine_select_output_device',
+)
+external int _nativeSelectOutputDevice(
+  Pointer<Void> engine,
+  Pointer<Utf8> deviceId,
+);
+
+@Native<Int32 Function(Pointer<Void>, Pointer<Utf8>)>(
+  symbol: 'tunner_engine_select_cue_output_device',
+)
+external int _nativeSelectCueOutputDevice(
+  Pointer<Void> engine,
+  Pointer<Utf8> deviceId,
+);
+
 class _NativeEngineResources {
   Pointer<Void> enginePtr = nullptr;
   _DestroyDart? destroyFn;
@@ -890,6 +941,11 @@ class NativeAudioEngineFfi implements IMasterBusAudioTap {
   late final _FreeBufferDart _freeBufferFn;
   late final _EngineDoubleU32Dart _getClipPlayheadFn;
   late final _EngineU32U32Dart _getClipStateFn;
+  late final _GetPlaybackDeviceCountDart _getPlaybackDeviceCountFn;
+  late final _GetPlaybackDeviceInfoDart _getPlaybackDeviceInfoFn;
+  late final _ReconfigureDart _reconfigureFn;
+  late final _SelectDeviceDart _selectOutputDeviceFn;
+  late final _SelectDeviceDart _selectCueOutputDeviceFn;
 
   NativeAudioEngineFfi({
     this.sampleRate = 48000,
@@ -1092,6 +1148,26 @@ class NativeAudioEngineFfi implements IMasterBusAudioTap {
         _getClipStateFn = dylib
             .lookupFunction<_EngineU32U32C, _EngineU32U32Dart>(
               'tunner_engine_get_clip_state',
+        _getPlaybackDeviceCountFn = dylib
+            .lookupFunction<
+              _GetPlaybackDeviceCountC,
+              _GetPlaybackDeviceCountDart
+            >('tunner_engine_get_playback_device_count');
+        _getPlaybackDeviceInfoFn = dylib
+            .lookupFunction<
+              _GetPlaybackDeviceInfoC,
+              _GetPlaybackDeviceInfoDart
+            >('tunner_engine_get_playback_device_info');
+        _reconfigureFn = dylib.lookupFunction<_ReconfigureC, _ReconfigureDart>(
+          'tunner_engine_reconfigure',
+        );
+        _selectOutputDeviceFn = dylib
+            .lookupFunction<_SelectDeviceC, _SelectDeviceDart>(
+              'tunner_engine_select_output_device',
+            );
+        _selectCueOutputDeviceFn = dylib
+            .lookupFunction<_SelectDeviceC, _SelectDeviceDart>(
+              'tunner_engine_select_cue_output_device',
             );
       } else {
         createFn = _nativeCreate;
@@ -1139,6 +1215,11 @@ class NativeAudioEngineFfi implements IMasterBusAudioTap {
         _freeBufferFn = _nativeFreeBuffer;
         _getClipPlayheadFn = _nativeGetClipPlayhead;
         _getClipStateFn = _nativeGetClipState;
+        _getPlaybackDeviceCountFn = _nativeGetPlaybackDeviceCount;
+        _getPlaybackDeviceInfoFn = _nativeGetPlaybackDeviceInfo;
+        _reconfigureFn = _nativeReconfigure;
+        _selectOutputDeviceFn = _nativeSelectOutputDevice;
+        _selectCueOutputDeviceFn = _nativeSelectCueOutputDevice;
       }
 
       final ptr = createFn(sampleRate, blockSize);
@@ -1193,6 +1274,79 @@ class NativeAudioEngineFfi implements IMasterBusAudioTap {
   Pointer<Void> get sequencerPointer {
     if (!isNativeAvailable) return nullptr;
     return _getSequencerFn(_res.enginePtr);
+  }
+
+  List<AudioDeviceEntity> listPlaybackDevices() {
+    if (!isNativeAvailable) {
+      return [
+        AudioDeviceEntity.defaultOutput(),
+        AudioDeviceEntity.cueHeadphones(),
+      ];
+    }
+    try {
+      final count = _getPlaybackDeviceCountFn();
+      final devices = <AudioDeviceEntity>[];
+      for (int i = 0; i < count; i++) {
+        final namePtr = calloc<Char>(256).cast<Utf8>();
+        final idPtr = calloc<Char>(256).cast<Utf8>();
+        try {
+          final rc = _getPlaybackDeviceInfoFn(i, namePtr, 256, idPtr, 256);
+          if (rc == 0) {
+            final name = namePtr.toDartString();
+            final id = idPtr.toDartString();
+            devices.add(
+              AudioDeviceEntity(
+                id: id.isNotEmpty ? id : 'playback_$i',
+                label: name.isNotEmpty ? name : 'Dispositivo $i',
+                direction: AudioDeviceDirection.output,
+                channels: 2,
+                supportedSampleRates: [44100, 48000, 96000],
+              ),
+            );
+          }
+        } finally {
+          calloc.free(namePtr);
+          calloc.free(idPtr);
+        }
+      }
+      if (devices.isEmpty) {
+        return [
+          AudioDeviceEntity.defaultOutput(),
+          AudioDeviceEntity.cueHeadphones(),
+        ];
+      }
+      return devices;
+    } catch (_) {
+      return [
+        AudioDeviceEntity.defaultOutput(),
+        AudioDeviceEntity.cueHeadphones(),
+      ];
+    }
+  }
+
+  int reconfigure({required int sampleRate, required int blockSize}) {
+    if (!isNativeAvailable || _res.enginePtr == nullptr) return -1;
+    return _reconfigureFn(_res.enginePtr, sampleRate, blockSize);
+  }
+
+  int selectOutputDevice(String deviceId) {
+    if (!isNativeAvailable || _res.enginePtr == nullptr) return -1;
+    final ptr = deviceId.toNativeUtf8();
+    try {
+      return _selectOutputDeviceFn(_res.enginePtr, ptr);
+    } finally {
+      calloc.free(ptr);
+    }
+  }
+
+  int selectCueOutputDevice(String deviceId) {
+    if (!isNativeAvailable || _res.enginePtr == nullptr) return -1;
+    final ptr = deviceId.toNativeUtf8();
+    try {
+      return _selectCueOutputDeviceFn(_res.enginePtr, ptr);
+    } finally {
+      calloc.free(ptr);
+    }
   }
 
   int setTrackSourceType(int trackIndex, int sourceType) {
