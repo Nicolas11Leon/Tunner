@@ -1,4 +1,4 @@
-import 'dart:convert';
+
 
 /// Calibración específica por canal virtual (trim, pan, ancho estéreo y offset de latencia).
 class ChannelCalibrationEntity {

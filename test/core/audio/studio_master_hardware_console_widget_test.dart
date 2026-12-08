@@ -252,6 +252,30 @@ void main() {
       expect(matrixService.matrix.isCompBypassed, isTrue);
     });
 
+    testWidgets(
+      'verifies preset selection updates StudioAudioDeviceMatrixService',
+      (tester) async {
+        await tester.pumpWidget(createTestApp());
+        await tester.pump();
+
+        expect(
+          find.text('HIPER-PERSONALIZACIÓN & PRESETS PRO (AUDIO-US-5.2)'),
+          findsOneWidget,
+        );
+
+        final presetChip = find.byKey(
+          const Key('preset_chip_low_latency_live'),
+        );
+        expect(presetChip, findsOneWidget);
+        await tester.ensureVisible(presetChip);
+        await tester.tap(presetChip);
+        await tester.pump();
+
+        expect(matrixService.matrix.bufferSize, 64);
+        expect(matrixService.matrix.masterLimiterEnabled, isTrue);
+      },
+    );
+
     testWidgets('modal show launches dialog successfully', (tester) async {
       await tester.pumpWidget(
         MaterialApp(
