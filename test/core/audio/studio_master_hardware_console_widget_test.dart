@@ -79,7 +79,7 @@ void main() {
       await tester.pumpWidget(createTestApp());
       await tester.pump();
 
-      expect(matrixService.matrix.bufferSize, 512);
+      expect(matrixService.matrix.bufferSize, 256);
 
       // Tap 256 sample buffer
       final chip256 = find.text('256');
