@@ -1,6 +1,8 @@
 import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tunner/core/audio/domain/i_studio_audio_channel.dart';
 import 'package:tunner/core/audio/infrastructure/memory_studio_audio_engine.dart';
+import 'package:tunner/features/audio_synthesizer/data/native_audio_engine_ffi.dart';
 import 'package:tunner/features/dj_console/data/dj_deck_audio_service.dart';
 import 'package:tunner/features/dj_console/data/memory_dj_deck_audio_player.dart';
 import 'package:tunner/features/dj_console/domain/dj_action.dart';
@@ -129,5 +131,217 @@ void main() {
         viewModel.dispose();
       },
     );
+
+    test(
+      'DjDeckAudioService runs exclusively through graphEngine and does NOT trigger dual playback on fallback channel when graphEngine is active',
+      () async {
+        final mockEngine = SpyMemoryStudioAudioEngine();
+        final fakeGraph = _FakeNativeEngineFfi();
+        final service = DjDeckAudioService(
+          audioEngine: mockEngine,
+          graphEngine: fakeGraph,
+        );
+        addTearDown(service.dispose);
+
+        expect(service.isDeckPlaying('A'), isFalse);
+
+        await service.loadDeckTrack(
+          'A',
+          wavBytes: Uint8List.fromList([
+            0x52,
+            0x49,
+            0x46,
+            0x46,
+            0x24,
+            0x00,
+            0x00,
+            0x00,
+            0x57,
+            0x41,
+            0x56,
+            0x45,
+            0x66,
+            0x6D,
+            0x74,
+            0x20,
+            0x10,
+            0x00,
+            0x00,
+            0x00,
+            0x01,
+            0x00,
+            0x01,
+            0x00,
+            0x44,
+            0xAC,
+            0x00,
+            0x00,
+            0x88,
+            0x58,
+            0x01,
+            0x00,
+            0x02,
+            0x00,
+            0x10,
+            0x00,
+            0x64,
+            0x61,
+            0x74,
+            0x61,
+            0x00,
+            0x00,
+            0x00,
+            0x00,
+          ]),
+          title: 'Graph Track A',
+        );
+
+        expect(mockEngine.channelA.loadSourceCalled, isFalse);
+
+        await service.playDeck('A');
+        expect(service.isDeckPlaying('A'), isTrue);
+        expect(mockEngine.channelA.playCalled, isFalse);
+
+        await service.pauseDeck('A');
+        expect(service.isDeckPlaying('A'), isFalse);
+        expect(mockEngine.channelA.pauseCalled, isFalse);
+
+        await service.seekDeck('A', const Duration(milliseconds: 500));
+        expect(mockEngine.channelA.seekCalled, isFalse);
+
+        await service.setDeckVolume('A', 0.8);
+        expect(mockEngine.channelA.setVolumeCalled, isFalse);
+
+        await service.setDeckPlaybackRate('A', 1.1);
+        expect(mockEngine.channelA.setPlaybackRateCalled, isFalse);
+      },
+    );
   });
+}
+
+class SpyMemoryStudioAudioChannel extends MemoryStudioAudioChannel {
+  bool loadSourceCalled = false;
+  bool playCalled = false;
+  bool pauseCalled = false;
+  bool seekCalled = false;
+  bool setVolumeCalled = false;
+  bool setPlaybackRateCalled = false;
+
+  SpyMemoryStudioAudioChannel({required super.channelId});
+
+  @override
+  Future<void> loadSource({
+    String? filePath,
+    Uint8List? bytes,
+    bool loop = false,
+    String? title,
+  }) async {
+    loadSourceCalled = true;
+    await super.loadSource(
+      filePath: filePath,
+      bytes: bytes,
+      loop: loop,
+      title: title,
+    );
+  }
+
+  @override
+  Future<void> play() async {
+    playCalled = true;
+    await super.play();
+  }
+
+  @override
+  Future<void> pause() async {
+    pauseCalled = true;
+    await super.pause();
+  }
+
+  @override
+  Future<void> seek(Duration position) async {
+    seekCalled = true;
+    await super.seek(position);
+  }
+
+  @override
+  Future<void> setVolume(double vol) async {
+    setVolumeCalled = true;
+    await super.setVolume(vol);
+  }
+
+  @override
+  Future<void> setPlaybackRate(double rate) async {
+    setPlaybackRateCalled = true;
+    await super.setPlaybackRate(rate);
+  }
+}
+
+class SpyMemoryStudioAudioEngine extends MemoryStudioAudioEngine {
+  final channelA = SpyMemoryStudioAudioChannel(channelId: 'dj_deck_a');
+  final channelB = SpyMemoryStudioAudioChannel(channelId: 'dj_deck_b');
+
+  @override
+  IStudioAudioChannel getChannel(String channelId) {
+    final normalized = channelId.trim().toLowerCase();
+    if (normalized.contains('a')) return channelA;
+    return channelB;
+  }
+}
+
+class _FakeNativeEngineFfi implements NativeAudioEngineFfi {
+  @override
+  bool get isNativeAvailable => true;
+
+  @override
+  bool get isDuplexRunning => true;
+
+  @override
+  int setTrackRouteBus(int trackIndex, int busIndex) => 0;
+
+  @override
+  int setTrackLoop(int trackIndex, bool loop) => 0;
+
+  @override
+  int setTrackMute(int trackIndex, bool muted) => 0;
+
+  @override
+  int setBusReverb(
+    int busIndex, {
+    required bool active,
+    double roomSize = 0.65,
+    double damping = 0.35,
+  }) => 0;
+
+  @override
+  int setBusReverbMix(
+    int busIndex, {
+    double wet = 1.0,
+    double width = 1.0,
+    bool bypassed = false,
+  }) => 0;
+
+  @override
+  int loadTrackBuffer(
+    int trackIndex,
+    Float32List left, {
+    Float32List? right,
+    bool loop = false,
+  }) => 0;
+
+  @override
+  int seekTrack(int trackIndex, int framePos) => 0;
+
+  @override
+  int setTrackGainDb(int trackIndex, double gainDb, {double rampMs = 5.0}) => 0;
+
+  @override
+  int setTrackTimePitch(
+    int trackIndex, {
+    required bool keyLock,
+    required double tempoRatio,
+    double pitchSemitones = 0.0,
+  }) => 0;
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => null;
 }
