@@ -69,6 +69,7 @@ typedef struct TunnerTrack {
     uint32_t source_type;
     int32_t route_bus;
     uint32_t mute;
+    uint32_t paused;
     uint32_t solo;
     uint32_t loop_enabled;
     uint32_t key_lock;
@@ -711,6 +712,11 @@ static void _tunner_apply_command(
                 engine->tracks[cmd->target_id].mute = cmd->value_u1 ? 1u : 0u;
             }
             break;
+        case TUNNER_CMD_SET_TRACK_PAUSED:
+            if (cmd->target_id < TUNNER_ENGINE_MAX_TRACKS) {
+                engine->tracks[cmd->target_id].paused = cmd->value_u1 ? 1u : 0u;
+            }
+            break;
         case TUNNER_CMD_SET_TRACK_SOLO:
             if (cmd->target_id < TUNNER_ENGINE_MAX_TRACKS) {
                 engine->tracks[cmd->target_id].solo = cmd->value_u1 ? 1u : 0u;
@@ -1024,7 +1030,8 @@ static void _tunner_pull_track_source(
             break;
         }
         case TUNNER_SOURCE_DECK_BUFFER: {
-            if (track->deck_buf_l != NULL &&
+            if (!track->paused && !track->mute &&
+                track->deck_buf_l != NULL &&
                 track->deck_buf_r != NULL &&
                 track->deck_buf_frames > 0u) {
                 uint32_t total = track->deck_buf_frames;
@@ -1146,7 +1153,10 @@ static void _tunner_process_chunk(
             (track->source_type == TUNNER_SOURCE_DECK_BUFFER ||
              track->source_type == TUNNER_SOURCE_PCM_RING);
 
-        if (needs_time_pitch && track->key_lock && track->wsola != NULL &&
+        if (track->paused || track->mute) {
+            memset(src_l, 0, frames * sizeof(float));
+            memset(src_r, 0, frames * sizeof(float));
+        } else if (needs_time_pitch && track->key_lock && track->wsola != NULL &&
             fabsf(track->tempo_ratio - 1.0f) > 0.001f) {
             uint32_t raw_req = (uint32_t)ceil((double)frames * (double)track->tempo_ratio) + 64u;
             if (raw_req > TUNNER_ENGINE_MAX_BLOCK_FRAMES * 2u) {
@@ -1223,7 +1233,7 @@ static void _tunner_process_chunk(
         /* Cadena de efectos por pista con estado persistente y bypass crossfade */
         tunner_dj_eq_process_stereo(&track->eq, src_l, src_r, frames);
         tunner_bipolar_filter_process_stereo(&track->filter, src_l, src_r, frames);
-        if (track->delay != NULL) {
+        if (track->delay != NULL && !track->paused && !track->mute) {
             tunner_stereo_delay_process_stereo(track->delay, src_l, src_r, frames);
         }
 
@@ -2420,4 +2430,23 @@ TUNNER_ENGINE_EXPORT int32_t tunner_engine_set_track_source_type(
     track->source_type = source_type;
     track->active = (source_type != TUNNER_SOURCE_NONE) ? 1u : 0u;
     return 0;
+}
+
+TUNNER_ENGINE_EXPORT int32_t tunner_engine_set_track_paused(
+    TunnerAudioEngine* engine,
+    uint32_t track_index,
+    uint32_t paused
+) {
+    if (engine == NULL || track_index >= TUNNER_ENGINE_MAX_TRACKS) {
+        return -1;
+    }
+    return tunner_engine_enqueue_scalar(
+        engine,
+        TUNNER_CMD_SET_TRACK_PAUSED,
+        track_index,
+        0,
+        paused ? 1u : 0u,
+        0.0f,
+        0.0f
+    );
 }
