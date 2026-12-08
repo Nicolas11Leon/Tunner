@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'dart:async';
 import 'dart:isolate';
 import 'dart:math' as math;
@@ -258,29 +259,46 @@ class DjDeckAudioService implements IDjDeckAudioPlayer, IDjDeckAudioGraphFx {
     }
 
     final g = _graphEngine;
-    if (g != null && g.isNativeAvailable && bytesForGraph != null) {
-      try {
-        final decoded = OfflineWavDecoder.decode(bytesForGraph);
-        if (decoded.samples.isNotEmpty) {
-          final floatSamples = Float32List(decoded.samples.length);
-          for (int i = 0; i < decoded.samples.length; i++) {
-            floatSamples[i] = decoded.samples[i];
+    if (g != null && g.isNativeAvailable) {
+      if (bytesForGraph == null && filePath != null && filePath.isNotEmpty) {
+        try {
+          final file = File(filePath);
+          if (await file.exists()) {
+            bytesForGraph = await file.readAsBytes();
           }
-          if (isDeckA) {
-            _sampleRateA = decoded.sampleRate;
-          } else {
-            _sampleRateB = decoded.sampleRate;
+        } catch (_) {}
+      }
+      var loadedIntoGraph = false;
+      if (bytesForGraph != null) {
+        try {
+          final decoded = OfflineWavDecoder.decode(bytesForGraph);
+          if (decoded.samples.isNotEmpty) {
+            final floatSamples = Float32List(decoded.samples.length);
+            for (int i = 0; i < decoded.samples.length; i++) {
+              floatSamples[i] = decoded.samples[i];
+            }
+            if (isDeckA) {
+              _sampleRateA = decoded.sampleRate;
+            } else {
+              _sampleRateB = decoded.sampleRate;
+            }
+            g.loadTrackBuffer(
+              trackIdx,
+              floatSamples,
+              right: floatSamples,
+              loop: loop,
+            );
+            g.setTrackLoop(trackIdx, loop);
+            g.setTrackMute(trackIdx, !isDeckPlaying(deckId));
+            loadedIntoGraph = true;
           }
-          g.loadTrackBuffer(
-            trackIdx,
-            floatSamples,
-            right: floatSamples,
-            loop: loop,
-          );
-          g.setTrackLoop(trackIdx, loop);
-          g.setTrackMute(trackIdx, !isDeckPlaying(deckId));
-        }
-      } catch (_) {}
+        } catch (_) {}
+      }
+      if (!loadedIntoGraph) {
+        // Evita que el grafo nativo reproduzca el buffer de la cancion anterior.
+        g.setTrackMute(trackIdx, true);
+        g.loadTrackBuffer(trackIdx, Float32List(0), right: Float32List(0));
+      }
     }
   }
 
