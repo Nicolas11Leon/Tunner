@@ -28,6 +28,8 @@ abstract class IStudioAudioDeviceMatrixService
 
   Future<void> selectInputDevice(String deviceId);
   Future<void> selectOutputDevice(String deviceId);
+  Future<void> selectCueOutputDevice(String deviceId);
+  Future<void> setSampleRate(int sampleRate);
 
   void setMasterGain(double gain);
   void setMasterGainDb(double db);
