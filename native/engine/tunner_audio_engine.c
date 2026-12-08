@@ -2450,3 +2450,180 @@ TUNNER_ENGINE_EXPORT int32_t tunner_engine_set_track_paused(
         0.0f
     );
 }
+
+TUNNER_ENGINE_EXPORT int32_t tunner_engine_decode_memory(
+    const void* data,
+    size_t data_size,
+    float** out_left,
+    float** out_right,
+    uint32_t* out_frame_count,
+    uint32_t* out_sample_rate
+) {
+    if (!TUNNER_HAS_MINIAUDIO || data == NULL || data_size == 0 || out_left == NULL || out_right == NULL || out_frame_count == NULL || out_sample_rate == NULL) {
+        return -1;
+    }
+
+    ma_decoder_config config = ma_decoder_config_init(ma_format_f32, 2, 48000);
+    ma_decoder decoder;
+    ma_result result = ma_decoder_init_memory(data, data_size, &config, &decoder);
+    if (result != MA_SUCCESS) {
+        return (int32_t)result;
+    }
+
+    ma_uint64 total_frames = 0;
+    ma_decoder_get_length_in_pcm_frames(&decoder, &total_frames);
+    if (total_frames == 0 || total_frames > 100000000) {
+        total_frames = 48000 * 60;
+    }
+
+    uint32_t capacity = (uint32_t)total_frames;
+    float* left = (float*)malloc(capacity * sizeof(float));
+    float* right = (float*)malloc(capacity * sizeof(float));
+    if (!left || !right) {
+        if (left) free(left);
+        if (right) free(right);
+        ma_decoder_uninit(&decoder);
+        return -2;
+    }
+
+    uint32_t frames_read_total = 0;
+    const uint32_t chunk_size = 4096;
+    float* chunk_interleaved = (float*)malloc(chunk_size * 2 * sizeof(float));
+    if (!chunk_interleaved) {
+        free(left);
+        free(right);
+        ma_decoder_uninit(&decoder);
+        return -2;
+    }
+
+    while (1) {
+        ma_uint64 frames_read = 0;
+        ma_result r = ma_decoder_read_pcm_frames(&decoder, chunk_interleaved, chunk_size, &frames_read);
+        if (frames_read == 0 || r != MA_SUCCESS) {
+            break;
+        }
+
+        if (frames_read_total + frames_read > capacity) {
+            uint32_t new_cap = capacity * 2;
+            float* new_left = (float*)realloc(left, new_cap * sizeof(float));
+            float* new_right = (float*)realloc(right, new_cap * sizeof(float));
+            if (!new_left || !new_right) {
+                break;
+            }
+            left = new_left;
+            right = new_right;
+            capacity = new_cap;
+        }
+
+        for (uint32_t i = 0; i < (uint32_t)frames_read; i++) {
+            left[frames_read_total + i] = chunk_interleaved[i * 2];
+            right[frames_read_total + i] = chunk_interleaved[i * 2 + 1];
+        }
+        frames_read_total += (uint32_t)frames_read;
+
+        if (r != MA_SUCCESS) {
+            break;
+        }
+    }
+
+    free(chunk_interleaved);
+    ma_decoder_uninit(&decoder);
+
+    *out_left = left;
+    *out_right = right;
+    *out_frame_count = frames_read_total;
+    *out_sample_rate = 48000;
+
+    return 0;
+}
+
+TUNNER_ENGINE_EXPORT int32_t tunner_engine_decode_file(
+    const char* file_path,
+    float** out_left,
+    float** out_right,
+    uint32_t* out_frame_count,
+    uint32_t* out_sample_rate
+) {
+    if (!TUNNER_HAS_MINIAUDIO || file_path == NULL || out_left == NULL || out_right == NULL || out_frame_count == NULL || out_sample_rate == NULL) {
+        return -1;
+    }
+
+    ma_decoder_config config = ma_decoder_config_init(ma_format_f32, 2, 48000);
+    ma_decoder decoder;
+    ma_result result = ma_decoder_init_file(file_path, &config, &decoder);
+    if (result != MA_SUCCESS) {
+        return (int32_t)result;
+    }
+
+    ma_uint64 total_frames = 0;
+    ma_decoder_get_length_in_pcm_frames(&decoder, &total_frames);
+    if (total_frames == 0 || total_frames > 100000000) {
+        total_frames = 48000 * 60;
+    }
+
+    uint32_t capacity = (uint32_t)total_frames;
+    float* left = (float*)malloc(capacity * sizeof(float));
+    float* right = (float*)malloc(capacity * sizeof(float));
+    if (!left || !right) {
+        if (left) free(left);
+        if (right) free(right);
+        ma_decoder_uninit(&decoder);
+        return -2;
+    }
+
+    uint32_t frames_read_total = 0;
+    const uint32_t chunk_size = 4096;
+    float* chunk_interleaved = (float*)malloc(chunk_size * 2 * sizeof(float));
+    if (!chunk_interleaved) {
+        free(left);
+        free(right);
+        ma_decoder_uninit(&decoder);
+        return -2;
+    }
+
+    while (1) {
+        ma_uint64 frames_read = 0;
+        ma_result r = ma_decoder_read_pcm_frames(&decoder, chunk_interleaved, chunk_size, &frames_read);
+        if (frames_read == 0 || r != MA_SUCCESS) {
+            break;
+        }
+
+        if (frames_read_total + frames_read > capacity) {
+            uint32_t new_cap = capacity * 2;
+            float* new_left = (float*)realloc(left, new_cap * sizeof(float));
+            float* new_right = (float*)realloc(right, new_cap * sizeof(float));
+            if (!new_left || !new_right) {
+                break;
+            }
+            left = new_left;
+            right = new_right;
+            capacity = new_cap;
+        }
+
+        for (uint32_t i = 0; i < (uint32_t)frames_read; i++) {
+            left[frames_read_total + i] = chunk_interleaved[i * 2];
+            right[frames_read_total + i] = chunk_interleaved[i * 2 + 1];
+        }
+        frames_read_total += (uint32_t)frames_read;
+
+        if (r != MA_SUCCESS) {
+            break;
+        }
+    }
+
+    free(chunk_interleaved);
+    ma_decoder_uninit(&decoder);
+
+    *out_left = left;
+    *out_right = right;
+    *out_frame_count = frames_read_total;
+    *out_sample_rate = 48000;
+
+    return 0;
+}
+
+TUNNER_ENGINE_EXPORT void tunner_engine_free_buffer(float* ptr) {
+    if (ptr != NULL) {
+        free(ptr);
+    }
+}
