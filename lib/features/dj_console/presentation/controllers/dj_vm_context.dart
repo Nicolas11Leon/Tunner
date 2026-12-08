@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
+import '../../../../core/audio/domain/i_audio_transcoder_port.dart';
 import '../../../../core/file_system/domain/i_platform_file_gateway.dart';
 import '../../../../core/file_system/domain/studio_file_system_repository.dart';
 import '../../../../core/logging/domain/i_studio_logger.dart';
@@ -36,6 +37,7 @@ class DjVmContext {
   final DjAudioProcessor audioProcessor;
   final IDjDeckAudioPlayer deckAudioPlayer;
   final IAudioSynthesizerService audioSynthesizer;
+  final IAudioTranscoderPort audioTranscoder;
   final bool ownsSynthesizer;
   final StudioFileSystemRepository fileSystemRepository;
   final IPlatformFileGateway fileGateway;
@@ -94,6 +96,7 @@ class DjVmContext {
     DjGamepadInputService? inputService,
     IDjDeckAudioPlayer? deckAudioPlayer,
     IAudioSynthesizerService? audioSynthesizer,
+    IAudioTranscoderPort? audioTranscoder,
     this.ownsSynthesizer = false,
     StudioFileSystemRepository? fileSystemRepository,
     IPlatformFileGateway? fileGateway,
@@ -106,6 +109,7 @@ class DjVmContext {
        deckAudioPlayer = deckAudioPlayer ?? MemoryDjDeckAudioPlayer(),
        audioSynthesizer =
            audioSynthesizer ?? const NoOpAudioSynthesizerService(),
+       audioTranscoder = audioTranscoder ?? const NoOpAudioTranscoderPort(),
        fileSystemRepository =
            fileSystemRepository ?? const NoOpStudioFileSystemRepository(),
        fileGateway = fileGateway ?? const NoOpPlatformFileGateway(),
@@ -125,8 +129,6 @@ class DjVmContext {
     resolvedInputService.onInputCaptured = (inputToken) {
       onCapturedInput?.call(inputToken);
     };
-
-    initAudioEngine();
   }
 
   /// Indica si el ticker periódico de 30 Hz está activo en este momento.

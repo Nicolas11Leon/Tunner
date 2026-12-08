@@ -36,7 +36,7 @@ void main() {
       );
 
       final matrix = await service.loadMatrix();
-      expect(matrix.bufferSize, 512);
+      expect(matrix.bufferSize, 256);
       expect(matrix.masterGain, 1.0);
       expect(matrix.isMuted, isFalse);
     });
@@ -95,7 +95,7 @@ void main() {
         );
 
         final loaded = await service.loadMatrix();
-        expect(loaded.bufferSize, 512);
+        expect(loaded.bufferSize, 256);
         expect(loaded.masterGain, 1.0);
       },
     );
@@ -114,7 +114,7 @@ void main() {
 
       await memService.clear();
       final reset = await memService.loadMatrix();
-      expect(reset.bufferSize, 512);
+      expect(reset.bufferSize, 256);
     });
   });
 
@@ -209,7 +209,7 @@ void main() {
       expect(find.byKey(const Key('master_meter_mini_pill')), findsOneWidget);
       expect(find.text('MTR:'), findsOneWidget);
       expect(find.text('0.0 dB'), findsOneWidget);
-      expect(find.textContaining('512 smp'), findsOneWidget);
+      expect(find.textContaining('256 smp'), findsOneWidget);
     });
 
     testWidgets('renders MUTED state in red when muted', (tester) async {

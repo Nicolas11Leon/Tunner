@@ -4,6 +4,7 @@ import 'dart:isolate';
 import 'dart:math' as math;
 import 'dart:typed_data';
 import 'package:audioplayers/audioplayers.dart';
+import '../../../core/audio/domain/i_audio_transcoder_port.dart';
 import '../../../core/audio/domain/i_studio_audio_channel.dart';
 import '../../../core/audio/domain/i_studio_audio_engine.dart';
 import '../../../core/audio/domain/offline_wav_decoder.dart';
@@ -21,12 +22,13 @@ import '../domain/i_dj_deck_audio_player.dart';
 /// grafo nativo pull-based en C11 [NativeAudioEngineFfi] (EQ Biquad LR4, Filtro Bipolar,
 /// Delay, Freeverb 8+4, WSOLA/Sinc, fader en dB y loop: false por defecto).
 class DjDeckAudioService implements IDjDeckAudioPlayer, IDjDeckAudioGraphFx {
-  static const int _trackDeckA = 0;
-  static const int _trackDeckB = 1;
+  static const int _trackDeckA = 7;
+  static const int _trackDeckB = 8;
   static const int _busMain = 0;
   static const int _busReverb = 1;
 
   final IStudioAudioEngine _audioEngine;
+  final IAudioTranscoderPort _audioTranscoder;
   final IStudioAudioChannel _channelA;
   final IStudioAudioChannel _channelB;
   final bool _ownsChannelA;
@@ -42,17 +44,22 @@ class DjDeckAudioService implements IDjDeckAudioPlayer, IDjDeckAudioGraphFx {
   Future<void>? _pendingLoadB;
   bool _loopA = false;
   bool _loopB = false;
+  bool _playingA = false;
+  bool _playingB = false;
   int _sampleRateA = 44100;
   int _sampleRateB = 44100;
 
   factory DjDeckAudioService({
     IStudioAudioEngine? audioEngine,
+    IAudioTranscoderPort? audioTranscoder,
     AudioPlayer? playerA,
     AudioPlayer? playerB,
     NativeAudioEngineFfi? graphEngine,
     bool enableNativeGraph = true,
     bool allowDuplexHardware = false,
   }) {
+    final resolvedTranscoder =
+        audioTranscoder ?? const NoOpAudioTranscoderPort();
     final NativeAudioEngineFfi? resolvedGraph =
         graphEngine ?? (enableNativeGraph ? _createSafeGraphEngine() : null);
     if (resolvedGraph != null && (playerA != null || playerB != null)) {
@@ -67,6 +74,7 @@ class DjDeckAudioService implements IDjDeckAudioPlayer, IDjDeckAudioGraphFx {
             : StudioAudioEngine());
     return DjDeckAudioService._(
       audioEngine: resolvedEngine,
+      audioTranscoder: resolvedTranscoder,
       channelA: playerA != null
           ? StudioAudioChannel(channelId: 'dj_deck_a', injectedPlayer: playerA)
           : resolvedEngine.getChannel('dj_deck_a'),
@@ -96,6 +104,7 @@ class DjDeckAudioService implements IDjDeckAudioPlayer, IDjDeckAudioGraphFx {
 
   DjDeckAudioService._({
     required IStudioAudioEngine audioEngine,
+    required IAudioTranscoderPort audioTranscoder,
     required IStudioAudioChannel channelA,
     required bool ownsChannelA,
     required IStudioAudioChannel channelB,
@@ -104,6 +113,7 @@ class DjDeckAudioService implements IDjDeckAudioPlayer, IDjDeckAudioGraphFx {
     required bool ownsGraphEngine,
     required bool allowDuplexHardware,
   }) : _audioEngine = audioEngine,
+       _audioTranscoder = audioTranscoder,
        _channelA = channelA,
        _ownsChannelA = ownsChannelA,
        _channelB = channelB,
@@ -180,9 +190,12 @@ class DjDeckAudioService implements IDjDeckAudioPlayer, IDjDeckAudioGraphFx {
 
   @override
   bool isDeckPlaying(String deckId) {
-    return deckId.toUpperCase() == 'A'
-        ? _channelA.isPlaying
-        : _channelB.isPlaying;
+    final isDeckA = deckId.toUpperCase() == 'A';
+    final g = _graphEngine;
+    if (g != null && g.isNativeAvailable) {
+      return isDeckA ? _playingA : _playingB;
+    }
+    return isDeckA ? _channelA.isPlaying : _channelB.isPlaying;
   }
 
   @override
@@ -222,6 +235,38 @@ class DjDeckAudioService implements IDjDeckAudioPlayer, IDjDeckAudioGraphFx {
     });
   }
 
+  static String? _inferCompressedExtension(
+    String? filePath,
+    String? title,
+    Uint8List? bytes,
+  ) {
+    for (final candidate in [filePath, title]) {
+      if (candidate != null && candidate.contains('.')) {
+        final ext = candidate.split('.').last.trim().toLowerCase();
+        if (ext.isNotEmpty && ext != 'wav') return ext;
+      }
+    }
+    if (bytes != null && bytes.length >= 4) {
+      if ((bytes[0] == 0x49 && bytes[1] == 0x44 && bytes[2] == 0x33) ||
+          (bytes[0] == 0xFF && (bytes[1] & 0xE0) == 0xE0)) {
+        return 'mp3';
+      }
+      if (bytes[0] == 0x66 &&
+          bytes[1] == 0x4C &&
+          bytes[2] == 0x61 &&
+          bytes[3] == 0x43) {
+        return 'flac';
+      }
+      if (bytes[0] == 0x4F &&
+          bytes[1] == 0x67 &&
+          bytes[2] == 0x67 &&
+          bytes[3] == 0x53) {
+        return 'ogg';
+      }
+    }
+    return null;
+  }
+
   Future<void> _loadDeckTrackInternal(
     String deckId, {
     String? filePath,
@@ -231,7 +276,6 @@ class DjDeckAudioService implements IDjDeckAudioPlayer, IDjDeckAudioGraphFx {
     bool loop = false,
   }) async {
     final isDeckA = deckId.toUpperCase() == 'A';
-    final channel = isDeckA ? _channelA : _channelB;
     final trackIdx = _trackIndexFor(deckId);
     if (isDeckA) {
       _loopA = loop;
@@ -239,55 +283,73 @@ class DjDeckAudioService implements IDjDeckAudioPlayer, IDjDeckAudioGraphFx {
       _loopB = loop;
     }
 
+    final g = _graphEngine;
+    final bool useGraph = g != null && g.isNativeAvailable;
     Uint8List? bytesForGraph = wavBytes;
 
-    if (filePath != null && filePath.isNotEmpty) {
-      await channel.loadSource(filePath: filePath, loop: loop, title: title);
-    } else if (wavBytes != null && wavBytes.isNotEmpty) {
-      await channel.loadSource(bytes: wavBytes, loop: loop, title: title);
-    } else {
-      await _ensureDemoGrooveLoaded(isDeckA);
-      final defaultBytes = isDeckA ? _demoGrooveABytes : _demoGrooveBBytes;
-      bytesForGraph = defaultBytes;
-      if (defaultBytes != null) {
-        await channel.loadSource(
-          bytes: defaultBytes,
-          loop: loop,
-          title: 'Studio Groove',
-        );
-      }
-    }
-
-    final g = _graphEngine;
-    if (g != null && g.isNativeAvailable) {
-      if (bytesForGraph == null && filePath != null && filePath.isNotEmpty) {
+    if (useGraph) {
+      if (filePath != null && filePath.isNotEmpty) {
         try {
           final file = File(filePath);
           if (await file.exists()) {
             bytesForGraph = await file.readAsBytes();
           }
         } catch (_) {}
+      } else if (wavBytes != null && wavBytes.isNotEmpty) {
+        bytesForGraph = wavBytes;
+      } else {
+        await _ensureDemoGrooveLoaded(isDeckA);
+        bytesForGraph = isDeckA ? _demoGrooveABytes : _demoGrooveBBytes;
       }
+
       var loadedIntoGraph = false;
       if (bytesForGraph != null) {
         try {
-          final decoded = OfflineWavDecoder.decode(bytesForGraph);
+          var decoded = OfflineWavDecoder.decode(bytesForGraph);
+          if (decoded.samples.isEmpty) {
+            final ext = _inferCompressedExtension(
+              filePath,
+              title,
+              bytesForGraph,
+            );
+            if (ext != null &&
+                _audioTranscoder.isSupportedCompressedExtension(ext)) {
+              final targetSr = g.sampleRate;
+              final transcoded = await _audioTranscoder.transcodeToWav16BitPcm(
+                bytesForGraph,
+                fileExtension: ext,
+                targetSampleRate: targetSr,
+                channels: 2,
+              );
+              if (transcoded != null && transcoded.isNotEmpty) {
+                bytesForGraph = transcoded;
+                decoded = OfflineWavDecoder.decode(bytesForGraph);
+              }
+            }
+          }
           if (decoded.samples.isNotEmpty) {
-            final floatSamples = Float32List(decoded.samples.length);
-            for (int i = 0; i < decoded.samples.length; i++) {
-              floatSamples[i] = decoded.samples[i];
+            final left = Float32List(decoded.frameCount);
+            final right = Float32List(decoded.frameCount);
+            final ch0 = decoded.channelSamples.first;
+            for (int i = 0; i < decoded.frameCount; i++) {
+              left[i] = ch0[i];
+            }
+            if (decoded.channelSamples.length > 1) {
+              final ch1 = decoded.channelSamples[1];
+              for (int i = 0; i < decoded.frameCount; i++) {
+                right[i] = ch1[i];
+              }
+            } else {
+              for (int i = 0; i < decoded.frameCount; i++) {
+                right[i] = ch0[i];
+              }
             }
             if (isDeckA) {
               _sampleRateA = decoded.sampleRate;
             } else {
               _sampleRateB = decoded.sampleRate;
             }
-            g.loadTrackBuffer(
-              trackIdx,
-              floatSamples,
-              right: floatSamples,
-              loop: loop,
-            );
+            g.loadTrackBuffer(trackIdx, left, right: right, loop: loop);
             g.setTrackLoop(trackIdx, loop);
             g.setTrackMute(trackIdx, !isDeckPlaying(deckId));
             loadedIntoGraph = true;
@@ -295,9 +357,25 @@ class DjDeckAudioService implements IDjDeckAudioPlayer, IDjDeckAudioGraphFx {
         } catch (_) {}
       }
       if (!loadedIntoGraph) {
-        // Evita que el grafo nativo reproduzca el buffer de la cancion anterior.
         g.setTrackMute(trackIdx, true);
         g.loadTrackBuffer(trackIdx, Float32List(0), right: Float32List(0));
+      }
+    } else {
+      final channel = isDeckA ? _channelA : _channelB;
+      if (filePath != null && filePath.isNotEmpty) {
+        await channel.loadSource(filePath: filePath, loop: loop, title: title);
+      } else if (wavBytes != null && wavBytes.isNotEmpty) {
+        await channel.loadSource(bytes: wavBytes, loop: loop, title: title);
+      } else {
+        await _ensureDemoGrooveLoaded(isDeckA);
+        final defaultBytes = isDeckA ? _demoGrooveABytes : _demoGrooveBBytes;
+        if (defaultBytes != null) {
+          await channel.loadSource(
+            bytes: defaultBytes,
+            loop: loop,
+            title: 'Studio Groove',
+          );
+        }
       }
     }
   }
@@ -309,45 +387,57 @@ class DjDeckAudioService implements IDjDeckAudioPlayer, IDjDeckAudioGraphFx {
     if (pendingLoad != null) {
       await pendingLoad;
     }
-    final channel = isDeckA ? _channelA : _channelB;
     final g = _graphEngine;
     if (g != null && g.isNativeAvailable) {
+      if (isDeckA) {
+        _playingA = true;
+      } else {
+        _playingB = true;
+      }
       g.setTrackMute(_trackIndexFor(deckId), false);
       if (_allowDuplexHardware && !g.isDuplexRunning) {
         g.startDuplex();
       }
+    } else {
+      final channel = isDeckA ? _channelA : _channelB;
+      await channel.play();
     }
-    await channel.play();
   }
 
   @override
   Future<void> pauseDeck(String deckId) async {
     final isDeckA = deckId.toUpperCase() == 'A';
-    final channel = isDeckA ? _channelA : _channelB;
     final g = _graphEngine;
     if (g != null && g.isNativeAvailable) {
+      if (isDeckA) {
+        _playingA = false;
+      } else {
+        _playingB = false;
+      }
       g.setTrackMute(_trackIndexFor(deckId), true);
+    } else {
+      final channel = isDeckA ? _channelA : _channelB;
+      await channel.pause();
     }
-    await channel.pause();
   }
 
   @override
   Future<void> seekDeck(String deckId, Duration position) async {
     final isDeckA = deckId.toUpperCase() == 'A';
-    final channel = isDeckA ? _channelA : _channelB;
     final g = _graphEngine;
     if (g != null && g.isNativeAvailable) {
       final sr = isDeckA ? _sampleRateA : _sampleRateB;
       final framePos = ((position.inMilliseconds / 1000.0) * sr).round();
       g.seekTrack(_trackIndexFor(deckId), framePos);
+    } else {
+      final channel = isDeckA ? _channelA : _channelB;
+      await channel.seek(position);
     }
-    await channel.seek(position);
   }
 
   @override
   Future<void> setDeckVolume(String deckId, double volume) async {
     final isDeckA = deckId.toUpperCase() == 'A';
-    final channel = isDeckA ? _channelA : _channelB;
     final clamped = volume.clamp(0.0, 1.0);
     final g = _graphEngine;
     if (g != null && g.isNativeAvailable) {
@@ -356,27 +446,40 @@ class DjDeckAudioService implements IDjDeckAudioPlayer, IDjDeckAudioGraphFx {
         DjFaderLaw.linearToDb(clamped),
         rampMs: 5.0,
       );
+    } else {
+      final channel = isDeckA ? _channelA : _channelB;
+      await channel.setVolume(clamped);
     }
-    await channel.setVolume(clamped);
   }
 
   @override
   Future<void> setDeckGainDb(String deckId, double gainDb) async {
     final isDeckA = deckId.toUpperCase() == 'A';
-    final channel = isDeckA ? _channelA : _channelB;
     final g = _graphEngine;
     if (g != null && g.isNativeAvailable) {
       g.setTrackGainDb(_trackIndexFor(deckId), gainDb, rampMs: 5.0);
+    } else {
+      final channel = isDeckA ? _channelA : _channelB;
+      final linear = DjFaderLaw.dbToLinear(gainDb).clamp(0.0, 1.0);
+      await channel.setVolume(linear);
     }
-    final linear = DjFaderLaw.dbToLinear(gainDb).clamp(0.0, 1.0);
-    await channel.setVolume(linear);
   }
 
   @override
   Future<void> setDeckPlaybackRate(String deckId, double rate) async {
     final isDeckA = deckId.toUpperCase() == 'A';
-    final channel = isDeckA ? _channelA : _channelB;
-    await channel.setPlaybackRate(rate);
+    final g = _graphEngine;
+    if (g != null && g.isNativeAvailable) {
+      g.setTrackTimePitch(
+        _trackIndexFor(deckId),
+        keyLock: true,
+        tempoRatio: rate,
+        pitchSemitones: 0.0,
+      );
+    } else {
+      final channel = isDeckA ? _channelA : _channelB;
+      await channel.setPlaybackRate(rate);
+    }
   }
 
   @override

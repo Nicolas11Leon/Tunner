@@ -1,4 +1,5 @@
 import '../../domain/i_studio_listenable.dart';
+import 'audio_profile_preset_entity.dart';
 import 'i_studio_audio_device_matrix_port.dart';
 import 'i_studio_audio_engine.dart';
 import 'i_studio_audio_hardware_persistence_service.dart';
@@ -27,6 +28,8 @@ abstract class IStudioAudioDeviceMatrixService
 
   Future<void> selectInputDevice(String deviceId);
   Future<void> selectOutputDevice(String deviceId);
+  Future<void> selectCueOutputDevice(String deviceId);
+  Future<void> setSampleRate(int sampleRate);
 
   void setMasterGain(double gain);
   void setMasterGainDb(double db);
@@ -35,6 +38,9 @@ abstract class IStudioAudioDeviceMatrixService
   void toggleMono();
   void setBufferSize(int bufferSize);
   void setChannelRouting(String channelId, String destinationBus);
+
+  Future<void> applyAudioProfilePreset(AudioProfilePresetEntity preset);
+  Future<void> rollbackAudioProfilePreset();
 
   void setEqLow(double db);
   void setEqMid(double db);
@@ -47,6 +53,12 @@ abstract class IStudioAudioDeviceMatrixService
 
   Future<void> startMasterRecording(String destinationPath);
   Future<String?> stopMasterRecording();
+
+  void setMasterLimiter({
+    required bool enabled,
+    double thresholdDb = -0.3,
+    double releaseMs = 50.0,
+  });
 
   void dispose();
 }

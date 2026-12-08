@@ -162,8 +162,8 @@ void main() {
       () {
         final matrix = AudioDeviceMatrixEntity.defaultConfiguration();
 
-        // Latencia para buffer de 512 a 44100 Hz = ~11.6 ms
-        expect(matrix.estimatedBufferLatencyMs, closeTo(11.609, 0.01));
+        // Latencia para buffer de 256 a 48000 Hz = ~5.333 ms
+        expect(matrix.estimatedBufferLatencyMs, closeTo(5.333, 0.01));
 
         // Ganancia 1.0 = 0 dB
         expect(matrix.masterGainDb, closeTo(0.0, 0.01));

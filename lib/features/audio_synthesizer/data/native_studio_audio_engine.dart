@@ -50,6 +50,62 @@ class NativeStudioAudioChannel implements IStudioAudioChannel {
   int _decodedSampleRate = 48000;
   int _decodedFrames = 0;
   int _activeSlotId = -1;
+  Timer? _positionPollTimer;
+
+  void _startPositionPollTimer() {
+    _positionPollTimer?.cancel();
+    if (!_nativeEngine.isNativeAvailable || _usingFallback) return;
+    _positionPollTimer = Timer.periodic(const Duration(milliseconds: 33), (_) {
+      _pollNativePlayback();
+    });
+  }
+
+  void _stopPositionPollTimer() {
+    _positionPollTimer?.cancel();
+    _positionPollTimer = null;
+  }
+
+  void _pollNativePlayback() {
+    if (_isDisposed ||
+        _status != StudioTransportStatus.playing ||
+        _usingFallback ||
+        _activeSlotId < 0) {
+      _stopPositionPollTimer();
+      return;
+    }
+
+    final active = _nativeEngine.isClipSlotActive(_activeSlotId);
+    final clipState = _nativeEngine.getClipState(_activeSlotId);
+    final playheadPos = _nativeEngine.getClipPlayhead(_activeSlotId);
+
+    if (_decodedSampleRate > 0 && _decodedFrames > 0) {
+      final frameClamped = playheadPos.clamp(0.0, _decodedFrames.toDouble());
+      final micros = ((frameClamped / _decodedSampleRate) * 1000000.0).round();
+      _currentPosition = Duration(microseconds: micros);
+      if (_totalDuration > Duration.zero && _currentPosition > _totalDuration) {
+        _currentPosition = _totalDuration;
+      }
+    }
+
+    bool finished = !active || clipState == 4; // 4 = TUNNER_CLIP_FINISHED
+    if (_totalDuration > Duration.zero &&
+        _currentPosition >= _totalDuration &&
+        !_isLooping) {
+      finished = true;
+    }
+
+    if (finished) {
+      _stopPositionPollTimer();
+      if (!_isLooping) {
+        _status = StudioTransportStatus.stopped;
+        _currentPosition = Duration.zero;
+        _activeSlotId = -1;
+      }
+      _emitState();
+    } else {
+      _emitState();
+    }
+  }
 
   final StreamController<StudioAudioTrackState> _stateController =
       StreamController<StudioAudioTrackState>.broadcast();
@@ -254,6 +310,7 @@ class NativeStudioAudioChannel implements IStudioAudioChannel {
     _sourceTitle = title;
     _status = StudioTransportStatus.stopped;
     _currentPosition = Duration.zero;
+    _stopPositionPollTimer();
     _decodedLeft = null;
     _decodedRight = null;
     _decodedFrames = 0;
@@ -370,6 +427,7 @@ class NativeStudioAudioChannel implements IStudioAudioChannel {
       _nativeEngine.setClipGain(_activeSlotId, _volume);
       _nativeEngine.setClipPlaybackRate(_activeSlotId, _playbackRate);
       _nativeEngine.pauseClipSlot(_activeSlotId, false);
+      _startPositionPollTimer();
       return;
     }
 
@@ -400,12 +458,17 @@ class NativeStudioAudioChannel implements IStudioAudioChannel {
               .clamp(0, _decodedFrames - 1);
       _nativeEngine.seekClipSlot(slotId, framePos);
     }
+
+    if (slotId >= 0) {
+      _startPositionPollTimer();
+    }
   }
 
   @override
   Future<void> pause() async {
     if (_isDisposed) return;
     _status = StudioTransportStatus.paused;
+    _stopPositionPollTimer();
     _emitState();
 
     if (_usingFallback && _fallbackChannel != null) {
@@ -423,6 +486,7 @@ class NativeStudioAudioChannel implements IStudioAudioChannel {
     if (_isDisposed) return;
     _status = StudioTransportStatus.stopped;
     _currentPosition = Duration.zero;
+    _stopPositionPollTimer();
     _emitState();
 
     if (_usingFallback && _fallbackChannel != null) {
@@ -498,6 +562,7 @@ class NativeStudioAudioChannel implements IStudioAudioChannel {
   @override
   Future<void> dispose() async {
     if (_isDisposed) return;
+    _stopPositionPollTimer();
     await stop();
     _isDisposed = true;
     await _fallbackChannel?.dispose();

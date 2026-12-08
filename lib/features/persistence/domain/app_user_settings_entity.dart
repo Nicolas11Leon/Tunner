@@ -10,6 +10,7 @@ import '../../tuner/domain/microphone_calibration_models.dart';
 import '../../tuner/domain/acoustic_rigor_profile.dart';
 import '../../tuner/domain/tuning_preset_entity.dart';
 import 'package:tunner/core/music_domain/song_package_entity.dart';
+import 'package:tunner/features/dj_console/domain/dj_crossfader_entity.dart';
 
 /// Modo de experiencia de interfaz de usuario.
 enum AppDisplayMode {
@@ -54,6 +55,13 @@ class AppUserSettingsEntity {
   final List<String> completedLessonIds;
   final MixerConsoleEntity? mixerConsole;
   final String? activeScoreId;
+  final CrossfaderCurve crossfaderCurve;
+  final double pitchRangePercent;
+  final bool defaultKeyLock;
+  final double jogSensitivity;
+  final String? activeSoundFontPath;
+  final String metronomeTimbre;
+  final double metronomeVolume;
 
   const AppUserSettingsEntity({
     this.schemaVersion = currentSchemaVersion,
@@ -84,6 +92,13 @@ class AppUserSettingsEntity {
     this.completedLessonIds = const [],
     this.mixerConsole,
     this.activeScoreId,
+    this.crossfaderCurve = CrossfaderCurve.equalPower,
+    this.pitchRangePercent = 8.0,
+    this.defaultKeyLock = true,
+    this.jogSensitivity = 1.0,
+    this.activeSoundFontPath,
+    this.metronomeTimbre = 'woodblock',
+    this.metronomeVolume = 1.0,
     this.learnerProfile = const LearnerProfileEntity(
       type: LearnerProfileType.adultDeliberate,
       title: 'Modo Adulto (Práctica Deliberada)',
@@ -130,6 +145,14 @@ class AppUserSettingsEntity {
     List<String>? completedLessonIds,
     MixerConsoleEntity? mixerConsole,
     String? activeScoreId,
+    CrossfaderCurve? crossfaderCurve,
+    double? pitchRangePercent,
+    bool? defaultKeyLock,
+    double? jogSensitivity,
+    String? activeSoundFontPath,
+    bool clearActiveSoundFontPath = false,
+    String? metronomeTimbre,
+    double? metronomeVolume,
   }) {
     return AppUserSettingsEntity(
       schemaVersion: schemaVersion ?? this.schemaVersion,
@@ -166,6 +189,15 @@ class AppUserSettingsEntity {
       completedLessonIds: completedLessonIds ?? this.completedLessonIds,
       mixerConsole: mixerConsole ?? this.mixerConsole,
       activeScoreId: activeScoreId ?? this.activeScoreId,
+      crossfaderCurve: crossfaderCurve ?? this.crossfaderCurve,
+      pitchRangePercent: pitchRangePercent ?? this.pitchRangePercent,
+      defaultKeyLock: defaultKeyLock ?? this.defaultKeyLock,
+      jogSensitivity: jogSensitivity ?? this.jogSensitivity,
+      activeSoundFontPath: clearActiveSoundFontPath
+          ? null
+          : (activeSoundFontPath ?? this.activeSoundFontPath),
+      metronomeTimbre: metronomeTimbre ?? this.metronomeTimbre,
+      metronomeVolume: metronomeVolume ?? this.metronomeVolume,
     );
   }
 
@@ -212,6 +244,14 @@ class AppUserSettingsEntity {
       'completedLessonIds': completedLessonIds,
       if (mixerConsole != null) 'mixerConsole': mixerConsole!.toMap(),
       if (activeScoreId != null) 'activeScoreId': activeScoreId,
+      'crossfaderCurve': crossfaderCurve.name,
+      'pitchRangePercent': pitchRangePercent,
+      'defaultKeyLock': defaultKeyLock,
+      'jogSensitivity': jogSensitivity,
+      if (activeSoundFontPath != null)
+        'activeSoundFontPath': activeSoundFontPath,
+      'metronomeTimbre': metronomeTimbre,
+      'metronomeVolume': metronomeVolume,
     };
   }
 
@@ -616,6 +656,23 @@ class AppUserSettingsEntity {
       }
     }
 
+    CrossfaderCurve crossfaderCurve = CrossfaderCurve.equalPower;
+    final rawCurve = map['crossfaderCurve'];
+    if (rawCurve is String) {
+      final idx = CrossfaderCurve.values.indexWhere((c) => c.name == rawCurve);
+      if (idx >= 0) {
+        crossfaderCurve = CrossfaderCurve.values[idx];
+      } else {
+        onCorruptEntry?.call(
+          'Campo "crossfaderCurve" invalido ($rawCurve); restaurado a default.',
+        );
+      }
+    } else if (rawCurve != null) {
+      onCorruptEntry?.call(
+        'Campo "crossfaderCurve" con formato invalido restaurado a default.',
+      );
+    }
+
     return AppUserSettingsEntity(
       schemaVersion: schemaVersion,
       referencePitch: _parseDoubleField(
@@ -714,6 +771,48 @@ class AppUserSettingsEntity {
       activeScoreId: _parseNullableStringField(
         map,
         'activeScoreId',
+        onCorruptEntry: onCorruptEntry,
+      ),
+      crossfaderCurve: crossfaderCurve,
+      pitchRangePercent: _parseDoubleField(
+        map,
+        'pitchRangePercent',
+        8.0,
+        min: 1.0,
+        max: 100.0,
+        onCorruptEntry: onCorruptEntry,
+      ),
+      defaultKeyLock: _parseBoolField(
+        map,
+        'defaultKeyLock',
+        true,
+        onCorruptEntry: onCorruptEntry,
+      ),
+      jogSensitivity: _parseDoubleField(
+        map,
+        'jogSensitivity',
+        1.0,
+        min: 0.1,
+        max: 10.0,
+        onCorruptEntry: onCorruptEntry,
+      ),
+      activeSoundFontPath: _parseNullableStringField(
+        map,
+        'activeSoundFontPath',
+        onCorruptEntry: onCorruptEntry,
+      ),
+      metronomeTimbre: _parseStringField(
+        map,
+        'metronomeTimbre',
+        'woodblock',
+        onCorruptEntry: onCorruptEntry,
+      ),
+      metronomeVolume: _parseDoubleField(
+        map,
+        'metronomeVolume',
+        1.0,
+        min: 0.0,
+        max: 2.0,
         onCorruptEntry: onCorruptEntry,
       ),
     );

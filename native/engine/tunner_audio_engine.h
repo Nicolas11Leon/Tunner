@@ -91,7 +91,14 @@ typedef enum TunnerEngineCommandType {
     TUNNER_CMD_SET_BUS_REVERB = 21,
     TUNNER_CMD_SET_BUS_REVERB_MIX = 22,
     TUNNER_CMD_TRIGGER_NOTE = 23,
-    TUNNER_CMD_STOP_POLY_NOTES = 24
+    TUNNER_CMD_STOP_POLY_NOTES = 24,
+    TUNNER_CMD_SET_TRACK_PAUSED = 25,
+    TUNNER_CMD_SET_MASTER_EQ_BAND = 26,
+    TUNNER_CMD_SET_MASTER_EQ_BYPASS = 27,
+    TUNNER_CMD_SET_MASTER_COMP_THRESHOLD = 28,
+    TUNNER_CMD_SET_MASTER_COMP_RATIO = 29,
+    TUNNER_CMD_SET_MASTER_COMP_BYPASS = 30,
+    TUNNER_CMD_SET_MASTER_MONO = 31
 } TunnerEngineCommandType;
 
 /**
@@ -158,6 +165,12 @@ TUNNER_ENGINE_EXPORT void tunner_engine_destroy(TunnerAudioEngine* engine);
  * Indica si el binario fue compilado con soporte miniaudio.h (1 si disponible, 0 si no).
  */
 TUNNER_ENGINE_EXPORT int32_t tunner_engine_has_miniaudio(void);
+
+TUNNER_ENGINE_EXPORT int32_t tunner_engine_get_playback_device_count(void);
+TUNNER_ENGINE_EXPORT int32_t tunner_engine_get_playback_device_info(uint32_t index, char* out_name, uint32_t max_name_len, char* out_id, uint32_t max_id_len);
+TUNNER_ENGINE_EXPORT int32_t tunner_engine_reconfigure(TunnerAudioEngine* engine, uint32_t sample_rate, uint32_t block_size);
+TUNNER_ENGINE_EXPORT int32_t tunner_engine_select_output_device(TunnerAudioEngine* engine, const char* device_id);
+TUNNER_ENGINE_EXPORT int32_t tunner_engine_select_cue_output_device(TunnerAudioEngine* engine, const char* device_id);
 
 /**
  * Inicia el dispositivo full-duplex de miniaudio (2 canales entrada, 2 canales salida float32).
@@ -373,6 +386,15 @@ TUNNER_ENGINE_EXPORT int32_t tunner_engine_stop_poly_notes(
 );
 
 /**
+ * Pausa (1) o reanuda (0) la reproduccion de una pista.
+ */
+TUNNER_ENGINE_EXPORT int32_t tunner_engine_set_track_paused(
+    TunnerAudioEngine* engine,
+    uint32_t track_index,
+    uint32_t paused
+);
+
+/**
  * Carga y reproduce un buffer PCM en RAM en un slot libre del pool de clips,
  * sin archivos temporales y con remuestreo lineal hacia sample_rate del motor.
  * Retorna el indice de slot [0..31] en exito o codigo negativo en error.
@@ -439,6 +461,46 @@ TUNNER_ENGINE_EXPORT int32_t tunner_engine_get_active_clip_count(
 
 TUNNER_ENGINE_EXPORT int32_t tunner_engine_get_active_synth_voice_count(
     const TunnerAudioEngine* engine
+);
+
+/**
+ * Decodifica un archivo de audio comprimido o WAV (MP3, FLAC, OGV/Vorbis, WAV) en-proceso
+ * usando miniaudio ma_decoder a PCM estereo flotante 32-bit a 48000 Hz.
+ */
+TUNNER_ENGINE_EXPORT int32_t tunner_engine_decode_file(
+    const char* file_path,
+    float** out_left,
+    float** out_right,
+    uint32_t* out_frame_count,
+    uint32_t* out_sample_rate
+);
+
+/**
+ * Decodifica bytes en memoria de audio comprimido o WAV (MP3, FLAC, OGV/Vorbis, WAV) en-proceso
+ * usando miniaudio ma_decoder a PCM estereo flotante 32-bit a 48000 Hz.
+ */
+TUNNER_ENGINE_EXPORT int32_t tunner_engine_decode_memory(
+    const void* data,
+    size_t data_size,
+    float** out_left,
+    float** out_right,
+    uint32_t* out_frame_count,
+    uint32_t* out_sample_rate
+);
+
+/**
+ * Libera un buffer alocado por el motor nativo.
+ */
+TUNNER_ENGINE_EXPORT void tunner_engine_free_buffer(float* ptr);
+
+TUNNER_ENGINE_EXPORT double tunner_engine_get_clip_playhead(
+    const TunnerAudioEngine* engine,
+    uint32_t slot_id
+);
+
+TUNNER_ENGINE_EXPORT uint32_t tunner_engine_get_clip_state(
+    const TunnerAudioEngine* engine,
+    uint32_t slot_id
 );
 #ifdef __cplusplus
 }

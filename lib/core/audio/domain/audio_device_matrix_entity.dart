@@ -56,14 +56,23 @@ class AudioDeviceMatrixEntity {
   /// Indica si la captura de audio maestro a disco está activa.
   final bool isMasterRecording;
 
+  /// Indica si el limitador maestro está habilitado.
+  final bool masterLimiterEnabled;
+
+  /// Umbral del limitador maestro en dBFS (-30 a 0 dB).
+  final double masterLimiterThresholdDb;
+
+  /// Tiempo de liberación del limitador maestro en milisegundos.
+  final double masterLimiterReleaseMs;
+
   const AudioDeviceMatrixEntity({
     required this.activeInputDevice,
     required this.activeOutputDevice,
     this.cueOutputDevice,
     this.availableInputs = const [],
     this.availableOutputs = const [],
-    this.bufferSize = 512,
-    this.sampleRate = 44100,
+    this.bufferSize = 256,
+    this.sampleRate = 48000,
     this.masterGain = 1.0,
     this.isMuted = false,
     this.isDimmed = false,
@@ -86,6 +95,9 @@ class AudioDeviceMatrixEntity {
     this.compRatio = 2.0,
     this.isCompBypassed = false,
     this.isMasterRecording = false,
+    this.masterLimiterEnabled = true,
+    this.masterLimiterThresholdDb = -0.3,
+    this.masterLimiterReleaseMs = 50.0,
   });
 
   /// Crea una configuración por defecto con dispositivos estándar del sistema.
@@ -100,12 +112,15 @@ class AudioDeviceMatrixEntity {
       cueOutputDevice: cueOut,
       availableInputs: [defInput],
       availableOutputs: [defOutput, cueOut],
-      bufferSize: 512,
-      sampleRate: 44100,
+      bufferSize: 256,
+      sampleRate: 48000,
       masterGain: 1.0,
       isMuted: false,
       isDimmed: false,
       isMono: false,
+      masterLimiterEnabled: true,
+      masterLimiterThresholdDb: -0.3,
+      masterLimiterReleaseMs: 50.0,
     );
   }
 
@@ -151,6 +166,9 @@ class AudioDeviceMatrixEntity {
     double? compRatio,
     bool? isCompBypassed,
     bool? isMasterRecording,
+    bool? masterLimiterEnabled,
+    double? masterLimiterThresholdDb,
+    double? masterLimiterReleaseMs,
   }) {
     return AudioDeviceMatrixEntity(
       activeInputDevice: activeInputDevice ?? this.activeInputDevice,
@@ -173,6 +191,11 @@ class AudioDeviceMatrixEntity {
       compRatio: compRatio ?? this.compRatio,
       isCompBypassed: isCompBypassed ?? this.isCompBypassed,
       isMasterRecording: isMasterRecording ?? this.isMasterRecording,
+      masterLimiterEnabled: masterLimiterEnabled ?? this.masterLimiterEnabled,
+      masterLimiterThresholdDb:
+          masterLimiterThresholdDb ?? this.masterLimiterThresholdDb,
+      masterLimiterReleaseMs:
+          masterLimiterReleaseMs ?? this.masterLimiterReleaseMs,
     );
   }
 
@@ -195,6 +218,9 @@ class AudioDeviceMatrixEntity {
     'compRatio': compRatio,
     'isCompBypassed': isCompBypassed,
     'isMasterRecording': isMasterRecording,
+    'masterLimiterEnabled': masterLimiterEnabled,
+    'masterLimiterThresholdDb': masterLimiterThresholdDb,
+    'masterLimiterReleaseMs': masterLimiterReleaseMs,
   };
 
   factory AudioDeviceMatrixEntity.fromJson(Map<String, dynamic> json) {
@@ -214,8 +240,8 @@ class AudioDeviceMatrixEntity {
               json['cueOutputDevice'] as Map<String, dynamic>,
             )
           : null,
-      bufferSize: json['bufferSize'] as int? ?? 512,
-      sampleRate: json['sampleRate'] as int? ?? 44100,
+      bufferSize: json['bufferSize'] as int? ?? 256,
+      sampleRate: json['sampleRate'] as int? ?? 48000,
       masterGain: (json['masterGain'] as num?)?.toDouble() ?? 1.0,
       isMuted: json['isMuted'] as bool? ?? false,
       isDimmed: json['isDimmed'] as bool? ?? false,
@@ -242,6 +268,11 @@ class AudioDeviceMatrixEntity {
       compRatio: (json['compRatio'] as num?)?.toDouble() ?? 2.0,
       isCompBypassed: json['isCompBypassed'] as bool? ?? false,
       isMasterRecording: json['isMasterRecording'] as bool? ?? false,
+      masterLimiterEnabled: json['masterLimiterEnabled'] as bool? ?? true,
+      masterLimiterThresholdDb:
+          (json['masterLimiterThresholdDb'] as num?)?.toDouble() ?? -0.3,
+      masterLimiterReleaseMs:
+          (json['masterLimiterReleaseMs'] as num?)?.toDouble() ?? 50.0,
     );
   }
 }

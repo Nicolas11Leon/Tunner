@@ -69,6 +69,7 @@ typedef struct TunnerTrack {
     uint32_t source_type;
     int32_t route_bus;
     uint32_t mute;
+    uint32_t paused;
     uint32_t solo;
     uint32_t loop_enabled;
     uint32_t key_lock;
@@ -170,6 +171,21 @@ typedef struct TunnerPcmClipSlot {
     float* right;
 } TunnerPcmClipSlot;
 
+
+
+typedef struct TunnerMasterDynamics {
+    uint32_t bypassed;
+    float threshold_db;
+    float ratio;
+    float attack_ms;
+    float release_ms;
+    float alpha_attack;
+    float alpha_release;
+    float envelope;
+    float current_gr_db;
+    uint32_t sample_rate;
+} TunnerMasterDynamics;
+
 struct TunnerAudioEngine {
     uint32_t sample_rate;
     uint32_t block_size;
@@ -188,8 +204,11 @@ struct TunnerAudioEngine {
     TunnerPcmClipSlot clip_slots[TUNNER_ENGINE_MAX_CLIP_SLOTS];
 
     uint32_t master_mute;
+    uint32_t master_mono;
     TunnerRamp master_gain_ramp;
     TunnerMasterLimiter limiter;
+    TunnerDjDeckEq master_eq;
+    TunnerMasterDynamics master_comp;
 
     float scratch_track_l[TUNNER_ENGINE_MAX_BLOCK_FRAMES];
     float scratch_track_r[TUNNER_ENGINE_MAX_BLOCK_FRAMES];
@@ -204,6 +223,8 @@ struct TunnerAudioEngine {
 #if TUNNER_HAS_MINIAUDIO
     ma_device device;
     int device_initialized;
+    char selected_output_device_id[256];
+    char selected_cue_output_device_id[256];
 #endif
 };
 
@@ -521,6 +542,61 @@ static inline float _tunner_linear_to_db(float linear) {
     return 20.0f * log10f(linear);
 }
 
+
+
+static inline void _tunner_master_dynamics_init(TunnerMasterDynamics* comp, uint32_t sample_rate) {
+    comp->bypassed = 0u;
+    comp->threshold_db = 0.0f;
+    comp->ratio = 2.0f;
+    comp->attack_ms = 10.0f;
+    comp->release_ms = 100.0f;
+    comp->sample_rate = sample_rate > 0 ? sample_rate : 44100u;
+    comp->envelope = 0.0f;
+    comp->current_gr_db = 0.0f;
+    float attack_samples = fmaxf(1.0f, (comp->attack_ms * 0.001f * (float)comp->sample_rate));
+    float release_samples = fmaxf(1.0f, (comp->release_ms * 0.001f * (float)comp->sample_rate));
+    comp->alpha_attack = expf(-1.0f / attack_samples);
+    comp->alpha_release = expf(-1.0f / release_samples);
+}
+
+static inline void _tunner_master_dynamics_set_threshold(TunnerMasterDynamics* comp, float db) {
+    comp->threshold_db = _tunner_clamp_f(db, -30.0f, 0.0f);
+}
+
+static inline void _tunner_master_dynamics_set_ratio(TunnerMasterDynamics* comp, float ratio) {
+    comp->ratio = _tunner_clamp_f(ratio, 1.0f, 20.0f);
+}
+
+static inline void _tunner_master_dynamics_set_bypass(TunnerMasterDynamics* comp, uint32_t bypassed) {
+    comp->bypassed = bypassed ? 1u : 0u;
+}
+
+static inline void _tunner_master_dynamics_process_sample(TunnerMasterDynamics* comp, float* l, float* r) {
+    if (comp->bypassed) {
+        comp->current_gr_db = 0.0f;
+        return;
+    }
+    float peak = fmaxf(fabsf(*l), fabsf(*r));
+    if (peak > comp->envelope) {
+        comp->envelope = comp->alpha_attack * comp->envelope + (1.0f - comp->alpha_attack) * peak;
+    } else {
+        comp->envelope = comp->alpha_release * comp->envelope + (1.0f - comp->alpha_release) * peak;
+    }
+
+    float env_db = _tunner_linear_to_db(comp->envelope);
+    if (env_db > comp->threshold_db && comp->ratio > 1.0f) {
+        float overshoot = env_db - comp->threshold_db;
+        float compressed = overshoot / comp->ratio;
+        comp->current_gr_db = compressed - overshoot;
+    } else {
+        comp->current_gr_db = 0.0f;
+    }
+
+    float comp_gain = _tunner_db_to_linear(comp->current_gr_db);
+    *l *= comp_gain;
+    *r *= comp_gain;
+}
+
 static void _tunner_ramp_init(TunnerRamp* r, float value) {
     r->current = value;
     r->target = value;
@@ -711,6 +787,11 @@ static void _tunner_apply_command(
                 engine->tracks[cmd->target_id].mute = cmd->value_u1 ? 1u : 0u;
             }
             break;
+        case TUNNER_CMD_SET_TRACK_PAUSED:
+            if (cmd->target_id < TUNNER_ENGINE_MAX_TRACKS) {
+                engine->tracks[cmd->target_id].paused = cmd->value_u1 ? 1u : 0u;
+            }
+            break;
         case TUNNER_CMD_SET_TRACK_SOLO:
             if (cmd->target_id < TUNNER_ENGINE_MAX_TRACKS) {
                 engine->tracks[cmd->target_id].solo = cmd->value_u1 ? 1u : 0u;
@@ -797,6 +878,34 @@ static void _tunner_apply_command(
                 cmd->value_f2,
                 sr
             );
+            break;
+        case TUNNER_CMD_SET_MASTER_EQ_BAND:
+            tunner_dj_eq_set_band(
+                &engine->master_eq,
+                cmd->aux_id,
+                cmd->value_f1,
+                cmd->value_u1,
+                cmd->value_f2
+            );
+            break;
+        case TUNNER_CMD_SET_MASTER_EQ_BYPASS:
+            tunner_dj_eq_set_bypass(
+                &engine->master_eq,
+                cmd->value_u1,
+                cmd->value_f1
+            );
+            break;
+        case TUNNER_CMD_SET_MASTER_COMP_THRESHOLD:
+            _tunner_master_dynamics_set_threshold(&engine->master_comp, cmd->value_f1);
+            break;
+        case TUNNER_CMD_SET_MASTER_COMP_RATIO:
+            _tunner_master_dynamics_set_ratio(&engine->master_comp, cmd->value_f1);
+            break;
+        case TUNNER_CMD_SET_MASTER_COMP_BYPASS:
+            _tunner_master_dynamics_set_bypass(&engine->master_comp, cmd->value_u1);
+            break;
+        case TUNNER_CMD_SET_MASTER_MONO:
+            engine->master_mono = cmd->value_u1 ? 1u : 0u;
             break;
         case TUNNER_CMD_SET_TRACK_EQ_BAND:
             if (cmd->target_id < TUNNER_ENGINE_MAX_TRACKS) {
@@ -1024,7 +1133,8 @@ static void _tunner_pull_track_source(
             break;
         }
         case TUNNER_SOURCE_DECK_BUFFER: {
-            if (track->deck_buf_l != NULL &&
+            if (!track->paused && !track->mute &&
+                track->deck_buf_l != NULL &&
                 track->deck_buf_r != NULL &&
                 track->deck_buf_frames > 0u) {
                 uint32_t total = track->deck_buf_frames;
@@ -1146,7 +1256,10 @@ static void _tunner_process_chunk(
             (track->source_type == TUNNER_SOURCE_DECK_BUFFER ||
              track->source_type == TUNNER_SOURCE_PCM_RING);
 
-        if (needs_time_pitch && track->key_lock && track->wsola != NULL &&
+        if (track->paused || track->mute) {
+            memset(src_l, 0, frames * sizeof(float));
+            memset(src_r, 0, frames * sizeof(float));
+        } else if (needs_time_pitch && track->key_lock && track->wsola != NULL &&
             fabsf(track->tempo_ratio - 1.0f) > 0.001f) {
             uint32_t raw_req = (uint32_t)ceil((double)frames * (double)track->tempo_ratio) + 64u;
             if (raw_req > TUNNER_ENGINE_MAX_BLOCK_FRAMES * 2u) {
@@ -1223,7 +1336,7 @@ static void _tunner_process_chunk(
         /* Cadena de efectos por pista con estado persistente y bypass crossfade */
         tunner_dj_eq_process_stereo(&track->eq, src_l, src_r, frames);
         tunner_bipolar_filter_process_stereo(&track->filter, src_l, src_r, frames);
-        if (track->delay != NULL) {
+        if (track->delay != NULL && !track->paused && !track->mute) {
             tunner_stereo_delay_process_stereo(track->delay, src_l, src_r, frames);
         }
 
@@ -1327,7 +1440,16 @@ static void _tunner_process_chunk(
         }
     }
 
-    /* 6. Etapa Master: Ganancia dB con rampa + Limitador Look-Ahead exclusivo en Master */
+    /* 6. Etapa Master: Mono Collapse + Master EQ + Dinamica + Ganancia dB + Limitador Look-Ahead */
+    if (engine->master_mono) {
+        for (uint32_t i = 0u; i < frames; i++) {
+            float mono = 0.5f * (engine->scratch_master_l[i] + engine->scratch_master_r[i]);
+            engine->scratch_master_l[i] = mono;
+            engine->scratch_master_r[i] = mono;
+        }
+    }
+    tunner_dj_eq_process_stereo(&engine->master_eq, engine->scratch_master_l, engine->scratch_master_r, frames);
+
     TunnerMasterLimiter* lim = &engine->limiter;
     float ceiling = lim->ceiling_linear;
     uint32_t lookahead = lim->lookahead_samples;
@@ -1346,6 +1468,8 @@ static void _tunner_process_chunk(
         float mg = _tunner_ramp_next(&engine->master_gain_ramp);
         float ml = engine->master_mute ? 0.0f : (engine->scratch_master_l[i] * mg);
         float mr = engine->master_mute ? 0.0f : (engine->scratch_master_r[i] * mg);
+
+        _tunner_master_dynamics_process_sample(&engine->master_comp, &ml, &mr);
 
         if (!isfinite(ml)) ml = 0.0f;
         if (!isfinite(mr)) mr = 0.0f;
@@ -1533,6 +1657,9 @@ TUNNER_ENGINE_EXPORT TunnerAudioEngine* tunner_engine_create(
     }
 
     engine->master_mute = 0u;
+    engine->master_mono = 0u;
+    tunner_dj_eq_init(&engine->master_eq, engine->sample_rate);
+    _tunner_master_dynamics_init(&engine->master_comp, engine->sample_rate);
     _tunner_ramp_init(&engine->master_gain_ramp, 1.0f);
     _tunner_limiter_init(&engine->limiter, engine->sample_rate);
     tunner_sequencer_init(&engine->sequencer, engine->sample_rate);
@@ -1582,9 +1709,24 @@ TUNNER_ENGINE_EXPORT void tunner_engine_destroy(TunnerAudioEngine* engine) {
     free(engine);
 }
 
+
+
 TUNNER_ENGINE_EXPORT int32_t tunner_engine_has_miniaudio(void) {
     return TUNNER_HAS_MINIAUDIO;
 }
+
+#if TUNNER_HAS_MINIAUDIO
+static ma_context g_tunner_ma_context;
+static int g_tunner_ma_context_initialized = 0;
+
+static void _tunner_ensure_context(void) {
+    if (!g_tunner_ma_context_initialized) {
+        if (ma_context_init(NULL, 0, NULL, &g_tunner_ma_context) == MA_SUCCESS) {
+            g_tunner_ma_context_initialized = 1;
+        }
+    }
+}
+#endif
 
 TUNNER_ENGINE_EXPORT int32_t tunner_engine_start_duplex(TunnerAudioEngine* engine) {
     if (engine == NULL) {
@@ -1594,9 +1736,31 @@ TUNNER_ENGINE_EXPORT int32_t tunner_engine_start_duplex(TunnerAudioEngine* engin
     if (engine->device_initialized) {
         return 0;
     }
+    ma_device_id playback_device_id_obj;
+    ma_device_id* pPlaybackDeviceID = NULL;
+    if (engine->selected_output_device_id[0] != '\0') {
+        _tunner_ensure_context();
+        if (g_tunner_ma_context_initialized) {
+            ma_device_info* pPlaybackDeviceInfos;
+            ma_uint32 playbackDeviceCount;
+            ma_device_info* pCaptureDeviceInfos;
+            ma_uint32 captureDeviceCount;
+            if (ma_context_get_devices(&g_tunner_ma_context, &pPlaybackDeviceInfos, &playbackDeviceCount, &pCaptureDeviceInfos, &captureDeviceCount) == MA_SUCCESS) {
+                for (ma_uint32 i = 0; i < playbackDeviceCount; i++) {
+                    if (strcmp(pPlaybackDeviceInfos[i].name, engine->selected_output_device_id) == 0) {
+                        playback_device_id_obj = pPlaybackDeviceInfos[i].id;
+                        pPlaybackDeviceID = &playback_device_id_obj;
+                        break;
+                    }
+                }
+            }
+        }
+    }
+
     ma_device_config config = ma_device_config_init(ma_device_type_duplex);
     config.playback.format = ma_format_f32;
     config.playback.channels = 2;
+    config.playback.pDeviceID = pPlaybackDeviceID;
     config.capture.format = ma_format_f32;
     config.capture.channels = 2;
     config.sampleRate = engine->sample_rate;
@@ -1620,6 +1784,7 @@ TUNNER_ENGINE_EXPORT int32_t tunner_engine_start_duplex(TunnerAudioEngine* engin
     ma_device_config pb_config = ma_device_config_init(ma_device_type_playback);
     pb_config.playback.format = ma_format_f32;
     pb_config.playback.channels = 2;
+    pb_config.playback.pDeviceID = pPlaybackDeviceID;
     pb_config.sampleRate = engine->sample_rate;
     pb_config.periodSizeInFrames = engine->block_size;
     pb_config.dataCallback = _tunner_ma_duplex_callback;
@@ -2419,5 +2584,312 @@ TUNNER_ENGINE_EXPORT int32_t tunner_engine_set_track_source_type(
     TunnerTrack* track = &engine->tracks[track_index];
     track->source_type = source_type;
     track->active = (source_type != TUNNER_SOURCE_NONE) ? 1u : 0u;
+    return 0;
+}
+
+TUNNER_ENGINE_EXPORT int32_t tunner_engine_set_track_paused(
+    TunnerAudioEngine* engine,
+    uint32_t track_index,
+    uint32_t paused
+) {
+    if (engine == NULL || track_index >= TUNNER_ENGINE_MAX_TRACKS) {
+        return -1;
+    }
+    return tunner_engine_enqueue_scalar(
+        engine,
+        TUNNER_CMD_SET_TRACK_PAUSED,
+        track_index,
+        0,
+        paused ? 1u : 0u,
+        0.0f,
+        0.0f
+    );
+}
+
+TUNNER_ENGINE_EXPORT int32_t tunner_engine_decode_memory(
+    const void* data,
+    size_t data_size,
+    float** out_left,
+    float** out_right,
+    uint32_t* out_frame_count,
+    uint32_t* out_sample_rate
+) {
+    if (!TUNNER_HAS_MINIAUDIO || data == NULL || data_size == 0 || out_left == NULL || out_right == NULL || out_frame_count == NULL || out_sample_rate == NULL) {
+        return -1;
+    }
+
+    ma_decoder_config config = ma_decoder_config_init(ma_format_f32, 2, 48000);
+    ma_decoder decoder;
+    ma_result result = ma_decoder_init_memory(data, data_size, &config, &decoder);
+    if (result != MA_SUCCESS) {
+        return (int32_t)result;
+    }
+
+    ma_uint64 total_frames = 0;
+    ma_decoder_get_length_in_pcm_frames(&decoder, &total_frames);
+    if (total_frames == 0 || total_frames > 100000000) {
+        total_frames = 48000 * 60;
+    }
+
+    uint32_t capacity = (uint32_t)total_frames;
+    float* left = (float*)malloc(capacity * sizeof(float));
+    float* right = (float*)malloc(capacity * sizeof(float));
+    if (!left || !right) {
+        if (left) free(left);
+        if (right) free(right);
+        ma_decoder_uninit(&decoder);
+        return -2;
+    }
+
+    uint32_t frames_read_total = 0;
+    const uint32_t chunk_size = 4096;
+    float* chunk_interleaved = (float*)malloc(chunk_size * 2 * sizeof(float));
+    if (!chunk_interleaved) {
+        free(left);
+        free(right);
+        ma_decoder_uninit(&decoder);
+        return -2;
+    }
+
+    while (1) {
+        ma_uint64 frames_read = 0;
+        ma_result r = ma_decoder_read_pcm_frames(&decoder, chunk_interleaved, chunk_size, &frames_read);
+        if (frames_read == 0 || r != MA_SUCCESS) {
+            break;
+        }
+
+        if (frames_read_total + frames_read > capacity) {
+            uint32_t new_cap = capacity * 2;
+            float* new_left = (float*)realloc(left, new_cap * sizeof(float));
+            float* new_right = (float*)realloc(right, new_cap * sizeof(float));
+            if (!new_left || !new_right) {
+                break;
+            }
+            left = new_left;
+            right = new_right;
+            capacity = new_cap;
+        }
+
+        for (uint32_t i = 0; i < (uint32_t)frames_read; i++) {
+            left[frames_read_total + i] = chunk_interleaved[i * 2];
+            right[frames_read_total + i] = chunk_interleaved[i * 2 + 1];
+        }
+        frames_read_total += (uint32_t)frames_read;
+
+        if (r != MA_SUCCESS) {
+            break;
+        }
+    }
+
+    free(chunk_interleaved);
+    ma_decoder_uninit(&decoder);
+
+    *out_left = left;
+    *out_right = right;
+    *out_frame_count = frames_read_total;
+    *out_sample_rate = 48000;
+
+    return 0;
+}
+
+TUNNER_ENGINE_EXPORT int32_t tunner_engine_decode_file(
+    const char* file_path,
+    float** out_left,
+    float** out_right,
+    uint32_t* out_frame_count,
+    uint32_t* out_sample_rate
+) {
+    if (!TUNNER_HAS_MINIAUDIO || file_path == NULL || out_left == NULL || out_right == NULL || out_frame_count == NULL || out_sample_rate == NULL) {
+        return -1;
+    }
+
+    ma_decoder_config config = ma_decoder_config_init(ma_format_f32, 2, 48000);
+    ma_decoder decoder;
+    ma_result result = ma_decoder_init_file(file_path, &config, &decoder);
+    if (result != MA_SUCCESS) {
+        return (int32_t)result;
+    }
+
+    ma_uint64 total_frames = 0;
+    ma_decoder_get_length_in_pcm_frames(&decoder, &total_frames);
+    if (total_frames == 0 || total_frames > 100000000) {
+        total_frames = 48000 * 60;
+    }
+
+    uint32_t capacity = (uint32_t)total_frames;
+    float* left = (float*)malloc(capacity * sizeof(float));
+    float* right = (float*)malloc(capacity * sizeof(float));
+    if (!left || !right) {
+        if (left) free(left);
+        if (right) free(right);
+        ma_decoder_uninit(&decoder);
+        return -2;
+    }
+
+    uint32_t frames_read_total = 0;
+    const uint32_t chunk_size = 4096;
+    float* chunk_interleaved = (float*)malloc(chunk_size * 2 * sizeof(float));
+    if (!chunk_interleaved) {
+        free(left);
+        free(right);
+        ma_decoder_uninit(&decoder);
+        return -2;
+    }
+
+    while (1) {
+        ma_uint64 frames_read = 0;
+        ma_result r = ma_decoder_read_pcm_frames(&decoder, chunk_interleaved, chunk_size, &frames_read);
+        if (frames_read == 0 || r != MA_SUCCESS) {
+            break;
+        }
+
+        if (frames_read_total + frames_read > capacity) {
+            uint32_t new_cap = capacity * 2;
+            float* new_left = (float*)realloc(left, new_cap * sizeof(float));
+            float* new_right = (float*)realloc(right, new_cap * sizeof(float));
+            if (!new_left || !new_right) {
+                break;
+            }
+            left = new_left;
+            right = new_right;
+            capacity = new_cap;
+        }
+
+        for (uint32_t i = 0; i < (uint32_t)frames_read; i++) {
+            left[frames_read_total + i] = chunk_interleaved[i * 2];
+            right[frames_read_total + i] = chunk_interleaved[i * 2 + 1];
+        }
+        frames_read_total += (uint32_t)frames_read;
+
+        if (r != MA_SUCCESS) {
+            break;
+        }
+    }
+
+    free(chunk_interleaved);
+    ma_decoder_uninit(&decoder);
+
+    *out_left = left;
+    *out_right = right;
+    *out_frame_count = frames_read_total;
+    *out_sample_rate = 48000;
+
+    return 0;
+}
+
+TUNNER_ENGINE_EXPORT void tunner_engine_free_buffer(float* ptr) {
+    if (ptr != NULL) {
+        free(ptr);
+    }
+}
+
+TUNNER_ENGINE_EXPORT double tunner_engine_get_clip_playhead(
+    const TunnerAudioEngine* engine,
+    uint32_t slot_id
+) {
+    if (engine == NULL || slot_id >= TUNNER_ENGINE_MAX_CLIP_SLOTS) {
+        return 0.0;
+    }
+    return engine->clip_slots[slot_id].playhead_pos;
+}
+
+TUNNER_ENGINE_EXPORT uint32_t tunner_engine_get_clip_state(
+    const TunnerAudioEngine* engine,
+    uint32_t slot_id
+) {
+    if (engine == NULL || slot_id >= TUNNER_ENGINE_MAX_CLIP_SLOTS) {
+        return 0;
+    }
+    return atomic_load_explicit(&engine->clip_slots[slot_id].state, memory_order_acquire);
+}
+
+
+TUNNER_ENGINE_EXPORT int32_t tunner_engine_get_playback_device_count(void) {
+#if TUNNER_HAS_MINIAUDIO
+    _tunner_ensure_context();
+    if (!g_tunner_ma_context_initialized) return 0;
+    ma_device_info* pPlaybackDeviceInfos;
+    ma_uint32 playbackDeviceCount;
+    ma_device_info* pCaptureDeviceInfos;
+    ma_uint32 captureDeviceCount;
+    if (ma_context_get_devices(&g_tunner_ma_context, &pPlaybackDeviceInfos, &playbackDeviceCount, &pCaptureDeviceInfos, &captureDeviceCount) == MA_SUCCESS) {
+        return (int32_t)playbackDeviceCount;
+    }
+#endif
+    return 0;
+}
+
+TUNNER_ENGINE_EXPORT int32_t tunner_engine_get_playback_device_info(uint32_t index, char* out_name, uint32_t max_name_len, char* out_id, uint32_t max_id_len) {
+#if TUNNER_HAS_MINIAUDIO
+    _tunner_ensure_context();
+    if (!g_tunner_ma_context_initialized) return -1;
+    ma_device_info* pPlaybackDeviceInfos;
+    ma_uint32 playbackDeviceCount;
+    ma_device_info* pCaptureDeviceInfos;
+    ma_uint32 captureDeviceCount;
+    if (ma_context_get_devices(&g_tunner_ma_context, &pPlaybackDeviceInfos, &playbackDeviceCount, &pCaptureDeviceInfos, &captureDeviceCount) == MA_SUCCESS) {
+        if (index < playbackDeviceCount) {
+            ma_device_info* info = &pPlaybackDeviceInfos[index];
+            if (out_name && max_name_len > 0) {
+                snprintf(out_name, max_name_len, "%s", info->name);
+            }
+            if (out_id && max_id_len > 0) {
+                snprintf(out_id, max_id_len, "%s", info->name);
+            }
+            return 0;
+        }
+    }
+#endif
+    return -1;
+}
+
+TUNNER_ENGINE_EXPORT int32_t tunner_engine_reconfigure(TunnerAudioEngine* engine, uint32_t sample_rate, uint32_t block_size) {
+    if (engine == NULL) return -1;
+    int was_running = 0;
+#if TUNNER_HAS_MINIAUDIO
+    was_running = engine->device_initialized;
+    if (was_running) {
+        tunner_engine_stop_duplex(engine);
+    }
+#endif
+    engine->sample_rate = sample_rate > 0 ? sample_rate : 48000;
+    engine->block_size = (block_size >= 64 && block_size <= 4096) ? block_size : 256;
+
+#if TUNNER_HAS_MINIAUDIO
+    if (was_running) {
+        return tunner_engine_start_duplex(engine);
+    }
+#endif
+    return 0;
+}
+
+TUNNER_ENGINE_EXPORT int32_t tunner_engine_select_output_device(TunnerAudioEngine* engine, const char* device_id) {
+    if (engine == NULL) return -1;
+#if TUNNER_HAS_MINIAUDIO
+    if (device_id != NULL) {
+        snprintf(engine->selected_output_device_id, sizeof(engine->selected_output_device_id), "%s", device_id);
+    } else {
+        engine->selected_output_device_id[0] = '\0';
+    }
+    if (engine->device_initialized) {
+        int was_running = engine->device_initialized;
+        tunner_engine_stop_duplex(engine);
+        if (was_running) {
+            tunner_engine_start_duplex(engine);
+        }
+    }
+#endif
+    return 0;
+}
+
+TUNNER_ENGINE_EXPORT int32_t tunner_engine_select_cue_output_device(TunnerAudioEngine* engine, const char* device_id) {
+    if (engine == NULL) return -1;
+#if TUNNER_HAS_MINIAUDIO
+    if (device_id != NULL) {
+        snprintf(engine->selected_cue_output_device_id, sizeof(engine->selected_cue_output_device_id), "%s", device_id);
+    } else {
+        engine->selected_cue_output_device_id[0] = '\0';
+    }
+#endif
     return 0;
 }
