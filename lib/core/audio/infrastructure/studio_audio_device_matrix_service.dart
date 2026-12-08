@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:math' as math;
 import 'dart:typed_data';
+import '../../../features/audio_synthesizer/data/native_audio_engine_ffi.dart';
+import '../../../features/audio_synthesizer/data/native_studio_audio_engine.dart';
 import '../../domain/i_studio_listenable.dart';
 import '../../logging/domain/i_studio_logger.dart';
 import '../domain/audio_device_entity.dart';
@@ -25,7 +27,8 @@ class StudioAudioDeviceMatrixService
   final IStudioAudioEngine _outputEngine;
   final IStudioAudioInputEngine _inputEngine;
   final IStudioAudioHardwarePersistenceService? _persistenceService;
-  final IStudioMasterCaptureService _captureService;
+  final StudioMasterCaptureService _captureService;
+  final NativeAudioEngineFfi? _nativeAudioEngine;
   final IStudioLogger _logger;
   final bool _headless;
 
@@ -52,6 +55,7 @@ class StudioAudioDeviceMatrixService
     required IStudioAudioInputEngine inputEngine,
     IStudioAudioHardwarePersistenceService? persistenceService,
     IStudioMasterCaptureService? captureService,
+    NativeAudioEngineFfi? nativeAudioEngine,
     AudioDeviceMatrixEntity? initialMatrix,
     IStudioLogger logger = const NoOpStudioLogger(),
     bool headless = false,
@@ -59,13 +63,35 @@ class StudioAudioDeviceMatrixService
        _inputEngine = inputEngine,
        _persistenceService = persistenceService,
        _captureService =
-           captureService ?? StudioMasterCaptureService(logger: logger),
+           captureService is StudioMasterCaptureService
+               ? captureService
+               : StudioMasterCaptureService(logger: logger),
+       _nativeAudioEngine =
+           nativeAudioEngine ??
+           (outputEngine is NativeStudioAudioEngine
+               ? outputEngine.nativeEngine
+               : (outputEngine is NativeAudioEngineFfi
+                     ? outputEngine as NativeAudioEngineFfi
+                     : null)),
        _logger = logger,
        _headless = headless,
        _matrix =
            initialMatrix ?? AudioDeviceMatrixEntity.defaultConfiguration() {
+    _captureService.attachMasterBusTap(_nativeAudioEngine);
     _initDspChain();
+    _applyMasterGainToOutputs();
+    _syncMasterStateToNative();
     unawaited(_initHardwareEndpoints());
+  }
+
+  void _syncMasterStateToNative() {
+    final native = _nativeAudioEngine;
+    if (native != null && native.isNativeAvailable) {
+      native.setMasterGainDb(
+        StudioMasterAudioMixer.dbFromLinearGain(_matrix.effectiveMasterGain),
+      );
+      native.setMasterMute(_matrix.isMuted);
+    }
   }
 
   /// Indica si el servicio opera en modo headless sin bucles visuales de vúmetro.
@@ -284,6 +310,7 @@ class StudioAudioDeviceMatrixService
     final clamped = gain.clamp(0.0, 1.5);
     _matrix = _matrix.copyWith(masterGain: clamped);
     _applyMasterGainToOutputs();
+    _syncMasterStateToNative();
     _persistState();
     notifyListeners();
   }
@@ -300,6 +327,7 @@ class StudioAudioDeviceMatrixService
   void toggleMute() {
     _matrix = _matrix.copyWith(isMuted: !_matrix.isMuted);
     _applyMasterGainToOutputs();
+    _syncMasterStateToNative();
     _persistState();
     notifyListeners();
   }
@@ -309,6 +337,7 @@ class StudioAudioDeviceMatrixService
   void toggleDim() {
     _matrix = _matrix.copyWith(isDimmed: !_matrix.isDimmed);
     _applyMasterGainToOutputs();
+    _syncMasterStateToNative();
     _persistState();
     notifyListeners();
   }
@@ -508,9 +537,26 @@ class StudioAudioDeviceMatrixService
     notifyListeners();
   }
 
+  /// Configura el limitador maestro en el motor FFI nativo.
+  @override
+  void setMasterLimiter({
+    required bool enabled,
+    double thresholdDb = -0.3,
+    double releaseMs = 50.0,
+  }) {
+    _nativeAudioEngine?.setMasterLimiter(
+      enabled: enabled,
+      thresholdDb: thresholdDb,
+      releaseMs: releaseMs,
+    );
+    _persistState();
+    notifyListeners();
+  }
+
   /// Inicia la captura maestra en vivo a un archivo WAV PCM.
   @override
   Future<void> startMasterRecording(String destinationPath) async {
+    _nativeAudioEngine?.setMasterCaptureEnabled(true);
     await _captureService.startCapture(
       destinationPath: destinationPath,
       sampleRate: _matrix.sampleRate,
@@ -525,6 +571,7 @@ class StudioAudioDeviceMatrixService
   /// Detiene la captura maestra en vivo y finaliza el archivo WAV.
   @override
   Future<String?> stopMasterRecording() async {
+    _nativeAudioEngine?.setMasterCaptureEnabled(false);
     // La bandera se baja ANTES del `await`: de lo contrario
     // `processMasterStereoSamples` seguiría llamando a `appendStereoSamples`
     // mientras el servicio de captura finaliza el archivo.
