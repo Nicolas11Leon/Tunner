@@ -257,6 +257,38 @@ class DjVmTrackLoaderController {
     if (!ctx.isDisposed) ctx.notifyListeners();
   }
 
+  static String? _inferCompressedExtension(
+    String? filePath,
+    String? title,
+    Uint8List? bytes,
+  ) {
+    for (final candidate in [filePath, title]) {
+      if (candidate != null && candidate.contains('.')) {
+        final ext = candidate.split('.').last.trim().toLowerCase();
+        if (ext.isNotEmpty && ext != 'wav') return ext;
+      }
+    }
+    if (bytes != null && bytes.length >= 4) {
+      if ((bytes[0] == 0x49 && bytes[1] == 0x44 && bytes[2] == 0x33) ||
+          (bytes[0] == 0xFF && (bytes[1] & 0xE0) == 0xE0)) {
+        return 'mp3';
+      }
+      if (bytes[0] == 0x66 &&
+          bytes[1] == 0x4C &&
+          bytes[2] == 0x61 &&
+          bytes[3] == 0x43) {
+        return 'flac';
+      }
+      if (bytes[0] == 0x4F &&
+          bytes[1] == 0x67 &&
+          bytes[2] == 0x67 &&
+          bytes[3] == 0x53) {
+        return 'ogg';
+      }
+    }
+    return null;
+  }
+
   /// Carga explícita de archivo local o buffer WAV en el motor de audio y orquestador.
   Future<void> loadDeckTrack({
     required String deckId,
@@ -290,7 +322,25 @@ class DjVmTrackLoaderController {
     }
 
     if (bytes != null && bytes.isNotEmpty) {
-      final pcm = CanonicalWavCodec.decodeMonoFloat32OrEmpty(bytes);
+      var pcm = CanonicalWavCodec.decodeMonoFloat32OrEmpty(bytes);
+      if (pcm.isEmpty) {
+        final ext = _inferCompressedExtension(filePath, finalTitle, bytes);
+        if (ext != null &&
+            ctx.audioTranscoder.isSupportedCompressedExtension(ext)) {
+          final targetSr = 44100;
+          final transcodedWav = await ctx.audioTranscoder
+              .transcodeToWav16BitPcm(
+                bytes,
+                fileExtension: ext,
+                targetSampleRate: targetSr,
+                channels: 2,
+              );
+          if (transcodedWav != null && transcodedWav.isNotEmpty) {
+            bytes = transcodedWav;
+            pcm = CanonicalWavCodec.decodeMonoFloat32OrEmpty(bytes);
+          }
+        }
+      }
       if (pcm.isNotEmpty) {
         await loadTrackWithBeatTrackingAsync(
           deckId,

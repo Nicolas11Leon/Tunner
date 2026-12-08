@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:tunner/core/music_domain/instrument_part_entity.dart';
 import 'package:tunner/core/music_domain/song_package_entity.dart';
+import '../../../core/audio/domain/i_audio_transcoder_port.dart';
 import '../../../core/file_system/domain/i_platform_file_gateway.dart';
 import '../../../core/file_system/domain/studio_file_system_repository.dart';
 import '../../../core/logging/domain/i_studio_logger.dart';
@@ -53,6 +54,7 @@ class DjConsoleViewModel extends ChangeNotifier {
     DjGamepadInputService? inputService,
     IDjDeckAudioPlayer? deckAudioPlayer,
     IAudioSynthesizerService? audioSynthesizer,
+    IAudioTranscoderPort? audioTranscoder,
     bool ownsSynthesizer = false,
     StudioFileSystemRepository? fileSystemRepository,
     IPlatformFileGateway? fileGateway,
@@ -65,6 +67,7 @@ class DjConsoleViewModel extends ChangeNotifier {
          inputService: inputService,
          deckAudioPlayer: deckAudioPlayer,
          audioSynthesizer: audioSynthesizer,
+         audioTranscoder: audioTranscoder,
          ownsSynthesizer: ownsSynthesizer,
          fileSystemRepository: fileSystemRepository,
          fileGateway: fileGateway,

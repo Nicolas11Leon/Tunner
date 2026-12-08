@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'dart:typed_data';
 import 'package:audioplayers/audioplayers.dart';
+import '../../../core/audio/domain/i_audio_transcoder_port.dart';
 import '../../../core/audio/domain/i_studio_audio_channel.dart';
 import '../../../core/audio/domain/i_studio_audio_engine.dart';
 import '../../../core/audio/domain/offline_wav_decoder.dart';
@@ -26,6 +27,7 @@ import 'soundfont_synthesizer_service.dart';
 class AudioSynthesizerService implements IAudioSynthesizerService {
   final IStudioAudioEngine _audioEngine;
   final ISoundFontSynthesizerService? _soundFontSynthesizer;
+  final IAudioTranscoderPort _audioTranscoder;
   final IStudioAudioChannel _clickChannel;
   final IStudioAudioChannel _diapasonChannel;
   final IStudioAudioChannel _noteChannel;
@@ -53,6 +55,7 @@ class AudioSynthesizerService implements IAudioSynthesizerService {
   factory AudioSynthesizerService({
     IStudioAudioEngine? audioEngine,
     ISoundFontSynthesizerService? soundFontSynthesizer,
+    IAudioTranscoderPort? audioTranscoder,
     AudioPlayer? clickPlayer,
     AudioPlayer? diapasonPlayer,
     AudioPlayer? notePlayer,
@@ -64,6 +67,8 @@ class AudioSynthesizerService implements IAudioSynthesizerService {
     NativeSequencerFfi? nativeSequencer,
     bool autoStartNativeDuplex = false,
   }) {
+    final resolvedTranscoder =
+        audioTranscoder ?? const NoOpAudioTranscoderPort();
     final hasLegacyPlayerOverrides =
         clickPlayer != null ||
         diapasonPlayer != null ||
@@ -206,12 +211,14 @@ class AudioSynthesizerService implements IAudioSynthesizerService {
             )
           : resolvedEngine.getChannel('harmonic_drone'),
       ownsDrone: useCustomDrone,
+      audioTranscoder: resolvedTranscoder,
     );
   }
 
   AudioSynthesizerService._({
     required IStudioAudioEngine audioEngine,
     ISoundFontSynthesizerService? soundFontSynthesizer,
+    required IAudioTranscoderPort audioTranscoder,
     required bool ownsEngine,
     required NativeAudioEngineFfi? nativeAudioEngine,
     required bool ownsNativeEngine,
@@ -229,6 +236,7 @@ class AudioSynthesizerService implements IAudioSynthesizerService {
     required bool ownsDrone,
   }) : _audioEngine = audioEngine,
        _soundFontSynthesizer = soundFontSynthesizer,
+       _audioTranscoder = audioTranscoder,
        _ownsEngine = ownsEngine,
        _nativeAudioEngine = nativeAudioEngine,
        _ownsNativeEngine = ownsNativeEngine,
@@ -283,11 +291,53 @@ class AudioSynthesizerService implements IAudioSynthesizerService {
     }
   }
 
-  ({Float32List left, Float32List right, int sampleRate})? _decodeWavBuffers(
-    Uint8List wavBytes,
-  ) {
-    if (wavBytes.length < 44) return null;
-    final decoded = OfflineWavDecoder.decode(wavBytes);
+  static String? _inferCompressedExtension(Uint8List? bytes) {
+    if (bytes != null && bytes.length >= 4) {
+      if ((bytes[0] == 0x49 && bytes[1] == 0x44 && bytes[2] == 0x33) ||
+          (bytes[0] == 0xFF && (bytes[1] & 0xE0) == 0xE0)) {
+        return 'mp3';
+      }
+      if (bytes[0] == 0x66 &&
+          bytes[1] == 0x4C &&
+          bytes[2] == 0x61 &&
+          bytes[3] == 0x43) {
+        return 'flac';
+      }
+      if (bytes[0] == 0x4F &&
+          bytes[1] == 0x67 &&
+          bytes[2] == 0x67 &&
+          bytes[3] == 0x53) {
+        return 'ogg';
+      }
+    }
+    return null;
+  }
+
+  Future<Uint8List> _ensureWavBytes(Uint8List bytes) async {
+    if (bytes.length >= 44 && OfflineWavDecoder.decode(bytes).frameCount > 0) {
+      return bytes;
+    }
+    final ext = _inferCompressedExtension(bytes);
+    if (ext != null && _audioTranscoder.isSupportedCompressedExtension(ext)) {
+      final targetSr = _nativeAudioEngine?.sampleRate ?? 44100;
+      final transcoded = await _audioTranscoder.transcodeToWav16BitPcm(
+        bytes,
+        fileExtension: ext,
+        targetSampleRate: targetSr,
+        channels: 2,
+      );
+      if (transcoded != null && transcoded.isNotEmpty) {
+        return transcoded;
+      }
+    }
+    return bytes;
+  }
+
+  Future<({Float32List left, Float32List right, int sampleRate})?>
+  _decodeWavBuffers(Uint8List wavBytes) async {
+    final effectiveBytes = await _ensureWavBytes(wavBytes);
+    if (effectiveBytes.length < 44) return null;
+    final decoded = OfflineWavDecoder.decode(effectiveBytes);
     if (decoded.frameCount <= 0) return null;
     final ch0 = decoded.channelSamples.first;
     final left = Float32List(decoded.frameCount);
@@ -520,7 +570,7 @@ class AudioSynthesizerService implements IAudioSynthesizerService {
     if (isUsingNativeEngine) {
       _ensureNativeDuplexIfConfigured();
       try {
-        final decoded = _decodeWavBuffers(wavBytes);
+        final decoded = await _decodeWavBuffers(wavBytes);
         if (decoded == null) return;
         _nativeAudioEngine!.playPcmClip(
           left: decoded.left,
@@ -543,9 +593,10 @@ class AudioSynthesizerService implements IAudioSynthesizerService {
     }
 
     try {
+      final effectiveBytes = await _ensureWavBytes(wavBytes);
       await _noteChannel.setVolume(clampedVolume);
       await _noteChannel.loadSource(
-        bytes: wavBytes,
+        bytes: effectiveBytes,
         loop: false,
         title: 'PCM WAV',
       );
@@ -571,7 +622,7 @@ class AudioSynthesizerService implements IAudioSynthesizerService {
     if (isUsingNativeEngine) {
       _ensureNativeDuplexIfConfigured();
       try {
-        final decoded = _decodeWavBuffers(wavBytes);
+        final decoded = await _decodeWavBuffers(wavBytes);
         if (decoded == null) return;
         final slotId = _nativeAudioEngine!.playPcmClip(
           left: decoded.left,
@@ -604,9 +655,10 @@ class AudioSynthesizerService implements IAudioSynthesizerService {
     }
 
     try {
+      final effectiveBytes = await _ensureWavBytes(wavBytes);
       await _droneChannel.setVolume(clampedVolume);
       await _droneChannel.loadSource(
-        bytes: wavBytes,
+        bytes: effectiveBytes,
         loop: true,
         title: 'Drone Loop',
       );
