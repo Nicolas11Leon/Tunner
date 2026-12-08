@@ -3,6 +3,7 @@ import 'dart:async';
 /// Contrato formal del dominio para la captura en tiempo real
 /// y volcado a archivo WAV sin pérdidas de la mezcla del bus maestro.
 abstract class IStudioMasterCaptureService {
+
   /// Inicia la captura de audio en el archivo especificado en [destinationPath].
   Future<void> startCapture({
     required String destinationPath,

@@ -48,5 +48,11 @@ abstract class IStudioAudioDeviceMatrixService
   Future<void> startMasterRecording(String destinationPath);
   Future<String?> stopMasterRecording();
 
+  void setMasterLimiter({
+    required bool enabled,
+    double thresholdDb = -0.3,
+    double releaseMs = 50.0,
+  });
+
   void dispose();
 }

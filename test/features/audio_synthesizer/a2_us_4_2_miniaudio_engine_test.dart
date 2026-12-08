@@ -400,20 +400,34 @@ void main() {
 
         expect(engine.setMasterLimiter(enabled: false), equals(0));
         expect(engine.setTrackPan(0, -1.0, rampMs: 0.0), equals(0));
-        final buf = Float32List.fromList(List<double>.generate(1000, (i) => (i + 1) / 1000.0));
-        expect(engine.loadTrackBuffer(0, buf, right: buf, loop: false), equals(0));
-        expect(engine.setTrackSourceType(0, TunnerSourceType.deckBuffer), equals(0));
+        final buf = Float32List.fromList(
+          List<double>.generate(1000, (i) => (i + 1) / 1000.0),
+        );
+        expect(
+          engine.loadTrackBuffer(0, buf, right: buf, loop: false),
+          equals(0),
+        );
+        expect(
+          engine.setTrackSourceType(0, TunnerSourceType.deckBuffer),
+          equals(0),
+        );
 
         expect(engine.setTrackPaused(0, true), equals(0));
 
         final left = Float32List(128);
         final right = Float32List(128);
-        expect(engine.renderBlock(leftOut: left, rightOut: right, frameCount: 128), equals(0));
+        expect(
+          engine.renderBlock(leftOut: left, rightOut: right, frameCount: 128),
+          equals(0),
+        );
         expect(left[0], closeTo(0.0, 1e-6));
         expect(left[127], closeTo(0.0, 1e-6));
 
         expect(engine.setTrackPaused(0, false), equals(0));
-        expect(engine.renderBlock(leftOut: left, rightOut: right, frameCount: 128), equals(0));
+        expect(
+          engine.renderBlock(leftOut: left, rightOut: right, frameCount: 128),
+          equals(0),
+        );
         expect(left[0], closeTo(0.001, 1e-5));
       },
     );
