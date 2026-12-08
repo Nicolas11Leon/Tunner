@@ -5,6 +5,7 @@ import '../../domain/i_studio_listenable.dart';
 import '../../logging/domain/i_studio_logger.dart';
 import '../domain/audio_device_entity.dart';
 import '../domain/audio_device_matrix_entity.dart';
+import '../domain/audio_profile_preset_entity.dart';
 import '../domain/i_studio_audio_device_matrix_service.dart';
 import '../domain/i_studio_audio_engine.dart';
 import '../domain/i_studio_audio_hardware_persistence_service.dart';
@@ -303,6 +304,8 @@ class StudioAudioDeviceMatrixService
     notifyListeners();
   }
 
+  AudioDeviceMatrixEntity? _previousMatrixState;
+
   /// Restaura de forma atómica una configuración completa de matriz de audio.
   @override
   void restoreMatrix(AudioDeviceMatrixEntity newMatrix) {
@@ -311,6 +314,64 @@ class StudioAudioDeviceMatrixService
     _applyMasterGainToOutputs();
     _persistState();
     notifyListeners();
+  }
+
+  /// Aplica de forma atómica un perfil de audio / preset profesional con soporte de rollback.
+  @override
+  Future<void> applyAudioProfilePreset(AudioProfilePresetEntity preset) async {
+    final previousState = _matrix;
+    _previousMatrixState = previousState;
+
+    try {
+      _matrix = _matrix.copyWith(
+        sampleRate: preset.sampleRate,
+        bufferSize: preset.bufferSize,
+        masterGain: preset.masterGain,
+        isMuted: preset.isMuted,
+        isDimmed: preset.isDimmed,
+        isMono: preset.isMono,
+        channelRoutings: preset.channelRoutings,
+        eqLowDb: preset.eqLowDb,
+        eqMidDb: preset.eqMidDb,
+        eqHighDb: preset.eqHighDb,
+        isEqBypassed: preset.isEqBypassed,
+        compThresholdDb: preset.compThresholdDb,
+        compRatio: preset.compRatio,
+        isCompBypassed: preset.isCompBypassed,
+        masterLimiterEnabled: preset.masterLimiterEnabled,
+        masterLimiterThresholdDb: preset.masterLimiterThresholdDb,
+        masterLimiterReleaseMs: preset.masterLimiterReleaseMs,
+      );
+
+      _initDspChain();
+      _applyMasterGainToOutputs();
+      _persistState();
+      notifyListeners();
+    } catch (e, st) {
+      _logger.error(
+        'StudioAudioDeviceMatrixService',
+        'Failed to apply audio profile preset "${preset.id}", rolling back...',
+        error: e,
+        stackTrace: st,
+      );
+      _matrix = previousState;
+      _initDspChain();
+      _applyMasterGainToOutputs();
+      notifyListeners();
+      rethrow;
+    }
+  }
+
+  /// Revierte al estado de matriz previo antes de aplicar el último preset.
+  @override
+  Future<void> rollbackAudioProfilePreset() async {
+    if (_previousMatrixState != null) {
+      _matrix = _previousMatrixState!;
+      _initDspChain();
+      _applyMasterGainToOutputs();
+      _persistState();
+      notifyListeners();
+    }
   }
 
   /// Asigna un canal virtual a un bus de destino ('master', 'cue' o 'mute').
