@@ -10,6 +10,7 @@ import '../../design_system/studio_theme_provider.dart';
 import '../domain/audio_device_matrix_entity.dart';
 import '../domain/i_studio_audio_device_matrix_service.dart';
 import '../domain/i_studio_master_clock_service.dart';
+import 'panels/audio_hyper_personalization_panel.dart';
 import 'panels/hardware_endpoints_panel.dart';
 import 'panels/master_clock_panel.dart';
 import 'panels/master_strip_panel.dart';
@@ -129,6 +130,12 @@ class StudioMasterHardwareConsoleWidget extends StatelessWidget {
                           ),
                           const SizedBox(height: 16),
                           MatrixRoutingPanel(
+                            tokens: tokens,
+                            matrix: matrix,
+                            matrixService: matrixService,
+                          ),
+                          const SizedBox(height: 16),
+                          AudioHyperPersonalizationPanel(
                             tokens: tokens,
                             matrix: matrix,
                             matrixService: matrixService,
