@@ -2627,3 +2627,24 @@ TUNNER_ENGINE_EXPORT void tunner_engine_free_buffer(float* ptr) {
         free(ptr);
     }
 }
+
+TUNNER_ENGINE_EXPORT double tunner_engine_get_clip_playhead(
+    const TunnerAudioEngine* engine,
+    uint32_t slot_id
+) {
+    if (engine == NULL || slot_id >= TUNNER_ENGINE_MAX_CLIP_SLOTS) {
+        return 0.0;
+    }
+    return engine->clip_slots[slot_id].playhead_pos;
+}
+
+TUNNER_ENGINE_EXPORT uint32_t tunner_engine_get_clip_state(
+    const TunnerAudioEngine* engine,
+    uint32_t slot_id
+) {
+    if (engine == NULL || slot_id >= TUNNER_ENGINE_MAX_CLIP_SLOTS) {
+        return 0;
+    }
+    return atomic_load_explicit(&engine->clip_slots[slot_id].state, memory_order_acquire);
+}
+}

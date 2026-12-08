@@ -552,6 +552,16 @@ external int _nativeDecodeFile(
 @Native<Void Function(Pointer<Float>)>(symbol: 'tunner_engine_free_buffer')
 external void _nativeFreeBuffer(Pointer<Float> ptr);
 
+@Native<Double Function(Pointer<Void>, Uint32)>(
+  symbol: 'tunner_engine_get_clip_playhead',
+)
+external double _nativeGetClipPlayhead(Pointer<Void> engine, int slotId);
+
+@Native<Uint32 Function(Pointer<Void>, Uint32)>(
+  symbol: 'tunner_engine_get_clip_state',
+)
+external int _nativeGetClipState(Pointer<Void> engine, int slotId);
+
 typedef _CreateC = Pointer<Void> Function(Uint32, Uint32);
 typedef _CreateDart = Pointer<Void> Function(int, int);
 typedef _DestroyC = Void Function(Pointer<Void>);
@@ -741,6 +751,10 @@ typedef _EngineIntU32U32C = Int32 Function(Pointer<Void>, Uint32, Uint32);
 typedef _EngineIntU32U32Dart = int Function(Pointer<Void>, int, int);
 typedef _EngineIntU32FloatC = Int32 Function(Pointer<Void>, Uint32, Float);
 typedef _EngineIntU32FloatDart = int Function(Pointer<Void>, int, double);
+typedef _EngineDoubleU32C = Double Function(Pointer<Void>, Uint32);
+typedef _EngineDoubleU32Dart = double Function(Pointer<Void>, int);
+typedef _EngineU32U32C = Uint32 Function(Pointer<Void>, Uint32);
+typedef _EngineU32U32Dart = int Function(Pointer<Void>, int);
 
 class _NativeEngineResources {
   Pointer<Void> enginePtr = nullptr;
@@ -868,6 +882,8 @@ class NativeAudioEngineFfi implements IMasterBusAudioTap {
   late final _DecodeMemoryDart _decodeMemoryFn;
   late final _DecodeFileDart _decodeFileFn;
   late final _FreeBufferDart _freeBufferFn;
+  late final _EngineDoubleU32Dart _getClipPlayheadFn;
+  late final _EngineU32U32Dart _getClipStateFn;
 
   NativeAudioEngineFfi({
     this.sampleRate = 48000,
@@ -1063,6 +1079,14 @@ class NativeAudioEngineFfi implements IMasterBusAudioTap {
         _freeBufferFn = dylib.lookupFunction<_FreeBufferC, _FreeBufferDart>(
           'tunner_engine_free_buffer',
         );
+        _getClipPlayheadFn = dylib
+            .lookupFunction<_EngineDoubleU32C, _EngineDoubleU32Dart>(
+              'tunner_engine_get_clip_playhead',
+            );
+        _getClipStateFn = dylib
+            .lookupFunction<_EngineU32U32C, _EngineU32U32Dart>(
+              'tunner_engine_get_clip_state',
+            );
       } else {
         createFn = _nativeCreate;
         _res.destroyFn = _nativeDestroy;
@@ -1107,6 +1131,8 @@ class NativeAudioEngineFfi implements IMasterBusAudioTap {
         _decodeMemoryFn = _nativeDecodeMemory;
         _decodeFileFn = _nativeDecodeFile;
         _freeBufferFn = _nativeFreeBuffer;
+        _getClipPlayheadFn = _nativeGetClipPlayhead;
+        _getClipStateFn = _nativeGetClipState;
       }
 
       final ptr = createFn(sampleRate, blockSize);
@@ -1285,6 +1311,16 @@ class NativeAudioEngineFfi implements IMasterBusAudioTap {
   int getActiveSynthVoiceCount() {
     if (!isNativeAvailable) return 0;
     return _getActiveSynthVoiceCountFn(_res.enginePtr);
+  }
+
+  double getClipPlayhead(int slotId) {
+    if (!isNativeAvailable || slotId < 0) return 0.0;
+    return _getClipPlayheadFn(_res.enginePtr, slotId);
+  }
+
+  int getClipState(int slotId) {
+    if (!isNativeAvailable || slotId < 0) return 0;
+    return _getClipStateFn(_res.enginePtr, slotId);
   }
 
   int startDuplex() {
