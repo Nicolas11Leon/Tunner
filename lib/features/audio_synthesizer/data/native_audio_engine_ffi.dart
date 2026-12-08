@@ -1148,6 +1148,7 @@ class NativeAudioEngineFfi implements IMasterBusAudioTap {
         _getClipStateFn = dylib
             .lookupFunction<_EngineU32U32C, _EngineU32U32Dart>(
               'tunner_engine_get_clip_state',
+            );
         _getPlaybackDeviceCountFn = dylib
             .lookupFunction<
               _GetPlaybackDeviceCountC,

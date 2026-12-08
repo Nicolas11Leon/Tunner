@@ -17,11 +17,6 @@ import '../domain/studio_master_audio_mixer.dart';
 import '../domain/studio_master_biquad_filter.dart';
 import '../domain/studio_master_dynamics_processor.dart';
 import 'studio_master_capture_service.dart';
-<<<<<<< HEAD
-=======
-import '../../../features/audio_synthesizer/data/native_audio_engine_ffi.dart';
->>>>>>> 188062d9 (feat(audio): AUDIO-US-3.3 real miniaudio device enumeration and dynamic buffer/sampleRate)
-import '../../../features/audio_synthesizer/data/native_studio_audio_engine.dart';
 
 /// Servicio de infraestructura que gestiona la matriz de enrutamiento de dispositivos,
 /// la cadena de masterización DSP y la captura de audio en vivo de Tunner Studio.
@@ -66,10 +61,9 @@ class StudioAudioDeviceMatrixService
   }) : _outputEngine = outputEngine,
        _inputEngine = inputEngine,
        _persistenceService = persistenceService,
-       _captureService =
-           captureService is StudioMasterCaptureService
-               ? captureService
-               : StudioMasterCaptureService(logger: logger),
+       _captureService = captureService is StudioMasterCaptureService
+           ? captureService
+           : StudioMasterCaptureService(logger: logger),
        _nativeAudioEngine =
            nativeAudioEngine ??
            (outputEngine is NativeStudioAudioEngine
