@@ -10,6 +10,7 @@ import 'package:tunner/features/persistence/domain/app_user_settings_entity.dart
 import 'package:tunner/features/practice_evaluator/domain/practice_report_entity.dart';
 import 'package:tunner/features/sheet_music/domain/score_tree.dart';
 import 'package:tunner/features/song_library/domain/song_package_entity.dart';
+import 'package:tunner/features/dj_console/domain/dj_crossfader_entity.dart';
 
 void main() {
   group('UserSettings & Model Persistence Resilience Tests (Ola 1)', () {
@@ -205,6 +206,32 @@ void main() {
             await tempDir.delete(recursive: true);
           }
         }
+      },
+    );
+
+    test(
+      'AppUserSettingsEntity persists and roundtrips DJ console, SoundFont, and metronome preferences',
+      () {
+        final settings = AppUserSettingsEntity(
+          crossfaderCurve: CrossfaderCurve.fastCut,
+          pitchRangePercent: 16.0,
+          defaultKeyLock: false,
+          jogSensitivity: 2.5,
+          activeSoundFontPath: 'soundfonts/concert_grand.sf2',
+          metronomeTimbre: 'click',
+          metronomeVolume: 0.85,
+        );
+
+        final jsonString = settings.toJson();
+        final restored = AppUserSettingsEntity.fromJson(jsonString);
+
+        expect(restored.crossfaderCurve, CrossfaderCurve.fastCut);
+        expect(restored.pitchRangePercent, 16.0);
+        expect(restored.defaultKeyLock, isFalse);
+        expect(restored.jogSensitivity, 2.5);
+        expect(restored.activeSoundFontPath, 'soundfonts/concert_grand.sf2');
+        expect(restored.metronomeTimbre, 'click');
+        expect(restored.metronomeVolume, 0.85);
       },
     );
   });
