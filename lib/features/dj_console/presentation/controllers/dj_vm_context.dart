@@ -125,8 +125,6 @@ class DjVmContext {
     resolvedInputService.onInputCaptured = (inputToken) {
       onCapturedInput?.call(inputToken);
     };
-
-    initAudioEngine();
   }
 
   /// Indica si el ticker periódico de 30 Hz está activo en este momento.

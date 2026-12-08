@@ -4,7 +4,9 @@ import 'package:tunner/features/song_library/data/alexandria_library_file_export
 
 void main() async {
   final dir = Directory('assets/alexandria_library');
-  final manifest = await AlexandriaLibraryFileExporter.exportCatalogToDirectory(dir);
+  final manifest = await AlexandriaLibraryFileExporter.exportCatalogToDirectory(
+    dir,
+  );
   stdout.writeln(
     'Exported ${manifest['songCount']} songs to ${dir.path}: '
     '${manifest['totalCompressedBytes']} bytes vs '

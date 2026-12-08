@@ -21,8 +21,8 @@ import '../domain/i_dj_deck_audio_player.dart';
 /// grafo nativo pull-based en C11 [NativeAudioEngineFfi] (EQ Biquad LR4, Filtro Bipolar,
 /// Delay, Freeverb 8+4, WSOLA/Sinc, fader en dB y loop: false por defecto).
 class DjDeckAudioService implements IDjDeckAudioPlayer, IDjDeckAudioGraphFx {
-  static const int _trackDeckA = 0;
-  static const int _trackDeckB = 1;
+  static const int _trackDeckA = 7;
+  static const int _trackDeckB = 8;
   static const int _busMain = 0;
   static const int _busReverb = 1;
 
