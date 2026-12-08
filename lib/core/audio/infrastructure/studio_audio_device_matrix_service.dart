@@ -14,6 +14,7 @@ import '../domain/studio_master_audio_mixer.dart';
 import '../domain/studio_master_biquad_filter.dart';
 import '../domain/studio_master_dynamics_processor.dart';
 import 'studio_master_capture_service.dart';
+import '../../../features/audio_synthesizer/data/native_studio_audio_engine.dart';
 
 /// Servicio de infraestructura que gestiona la matriz de enrutamiento de dispositivos,
 /// la cadena de masterización DSP y la captura de audio en vivo de Tunner Studio.
@@ -121,6 +122,33 @@ class StudioAudioDeviceMatrixService
       ratio: _matrix.compRatio,
       sampleRate: _matrix.sampleRate,
     );
+    _syncNativeMasterDsp();
+  }
+
+  void _syncNativeMasterDsp() {
+    final engine = _outputEngine;
+    if (engine is NativeStudioAudioEngine) {
+      final native = engine.nativeEngine;
+      if (native.isNativeAvailable) {
+        native.setMasterEqBand(
+          0,
+          gainLinear: StudioMasterAudioMixer.linearGainFromDb(_matrix.eqLowDb),
+        );
+        native.setMasterEqBand(
+          1,
+          gainLinear: StudioMasterAudioMixer.linearGainFromDb(_matrix.eqMidDb),
+        );
+        native.setMasterEqBand(
+          2,
+          gainLinear: StudioMasterAudioMixer.linearGainFromDb(_matrix.eqHighDb),
+        );
+        native.setMasterEqBypass(_matrix.isEqBypassed);
+        native.setMasterCompThreshold(_matrix.compThresholdDb);
+        native.setMasterCompRatio(_matrix.compRatio);
+        native.setMasterCompBypass(_matrix.isCompBypassed);
+        native.setMasterMono(_matrix.isMono);
+      }
+    }
   }
 
   Future<void> _initHardwareEndpoints() async {
@@ -288,6 +316,7 @@ class StudioAudioDeviceMatrixService
   @override
   void toggleMono() {
     _matrix = _matrix.copyWith(isMono: !_matrix.isMono);
+    _syncNativeMasterDsp();
     _persistState();
     notifyListeners();
   }
@@ -334,6 +363,7 @@ class StudioAudioDeviceMatrixService
       gainDb: clamped,
       sampleRate: _matrix.sampleRate,
     );
+    _syncNativeMasterDsp();
     _persistState();
     notifyListeners();
   }
@@ -349,6 +379,7 @@ class StudioAudioDeviceMatrixService
       q: 1.0,
       sampleRate: _matrix.sampleRate,
     );
+    _syncNativeMasterDsp();
     _persistState();
     notifyListeners();
   }
@@ -363,6 +394,7 @@ class StudioAudioDeviceMatrixService
       gainDb: clamped,
       sampleRate: _matrix.sampleRate,
     );
+    _syncNativeMasterDsp();
     _persistState();
     notifyListeners();
   }
@@ -371,6 +403,7 @@ class StudioAudioDeviceMatrixService
   @override
   void toggleEqBypass() {
     _matrix = _matrix.copyWith(isEqBypassed: !_matrix.isEqBypassed);
+    _syncNativeMasterDsp();
     _persistState();
     notifyListeners();
   }
@@ -385,6 +418,7 @@ class StudioAudioDeviceMatrixService
       ratio: _matrix.compRatio,
       sampleRate: _matrix.sampleRate,
     );
+    _syncNativeMasterDsp();
     _persistState();
     notifyListeners();
   }
@@ -399,6 +433,7 @@ class StudioAudioDeviceMatrixService
       ratio: clamped,
       sampleRate: _matrix.sampleRate,
     );
+    _syncNativeMasterDsp();
     _persistState();
     notifyListeners();
   }
@@ -407,6 +442,7 @@ class StudioAudioDeviceMatrixService
   @override
   void toggleCompBypass() {
     _matrix = _matrix.copyWith(isCompBypassed: !_matrix.isCompBypassed);
+    _syncNativeMasterDsp();
     _persistState();
     notifyListeners();
   }

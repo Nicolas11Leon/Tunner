@@ -171,6 +171,21 @@ typedef struct TunnerPcmClipSlot {
     float* right;
 } TunnerPcmClipSlot;
 
+
+
+typedef struct TunnerMasterDynamics {
+    uint32_t bypassed;
+    float threshold_db;
+    float ratio;
+    float attack_ms;
+    float release_ms;
+    float alpha_attack;
+    float alpha_release;
+    float envelope;
+    float current_gr_db;
+    uint32_t sample_rate;
+} TunnerMasterDynamics;
+
 struct TunnerAudioEngine {
     uint32_t sample_rate;
     uint32_t block_size;
@@ -189,8 +204,11 @@ struct TunnerAudioEngine {
     TunnerPcmClipSlot clip_slots[TUNNER_ENGINE_MAX_CLIP_SLOTS];
 
     uint32_t master_mute;
+    uint32_t master_mono;
     TunnerRamp master_gain_ramp;
     TunnerMasterLimiter limiter;
+    TunnerDjDeckEq master_eq;
+    TunnerMasterDynamics master_comp;
 
     float scratch_track_l[TUNNER_ENGINE_MAX_BLOCK_FRAMES];
     float scratch_track_r[TUNNER_ENGINE_MAX_BLOCK_FRAMES];
@@ -522,6 +540,61 @@ static inline float _tunner_linear_to_db(float linear) {
     return 20.0f * log10f(linear);
 }
 
+
+
+static inline void _tunner_master_dynamics_init(TunnerMasterDynamics* comp, uint32_t sample_rate) {
+    comp->bypassed = 0u;
+    comp->threshold_db = 0.0f;
+    comp->ratio = 2.0f;
+    comp->attack_ms = 10.0f;
+    comp->release_ms = 100.0f;
+    comp->sample_rate = sample_rate > 0 ? sample_rate : 44100u;
+    comp->envelope = 0.0f;
+    comp->current_gr_db = 0.0f;
+    float attack_samples = fmaxf(1.0f, (comp->attack_ms * 0.001f * (float)comp->sample_rate));
+    float release_samples = fmaxf(1.0f, (comp->release_ms * 0.001f * (float)comp->sample_rate));
+    comp->alpha_attack = expf(-1.0f / attack_samples);
+    comp->alpha_release = expf(-1.0f / release_samples);
+}
+
+static inline void _tunner_master_dynamics_set_threshold(TunnerMasterDynamics* comp, float db) {
+    comp->threshold_db = _tunner_clamp_f(db, -30.0f, 0.0f);
+}
+
+static inline void _tunner_master_dynamics_set_ratio(TunnerMasterDynamics* comp, float ratio) {
+    comp->ratio = _tunner_clamp_f(ratio, 1.0f, 20.0f);
+}
+
+static inline void _tunner_master_dynamics_set_bypass(TunnerMasterDynamics* comp, uint32_t bypassed) {
+    comp->bypassed = bypassed ? 1u : 0u;
+}
+
+static inline void _tunner_master_dynamics_process_sample(TunnerMasterDynamics* comp, float* l, float* r) {
+    if (comp->bypassed) {
+        comp->current_gr_db = 0.0f;
+        return;
+    }
+    float peak = fmaxf(fabsf(*l), fabsf(*r));
+    if (peak > comp->envelope) {
+        comp->envelope = comp->alpha_attack * comp->envelope + (1.0f - comp->alpha_attack) * peak;
+    } else {
+        comp->envelope = comp->alpha_release * comp->envelope + (1.0f - comp->alpha_release) * peak;
+    }
+
+    float env_db = _tunner_linear_to_db(comp->envelope);
+    if (env_db > comp->threshold_db && comp->ratio > 1.0f) {
+        float overshoot = env_db - comp->threshold_db;
+        float compressed = overshoot / comp->ratio;
+        comp->current_gr_db = compressed - overshoot;
+    } else {
+        comp->current_gr_db = 0.0f;
+    }
+
+    float comp_gain = _tunner_db_to_linear(comp->current_gr_db);
+    *l *= comp_gain;
+    *r *= comp_gain;
+}
+
 static void _tunner_ramp_init(TunnerRamp* r, float value) {
     r->current = value;
     r->target = value;
@@ -803,6 +876,34 @@ static void _tunner_apply_command(
                 cmd->value_f2,
                 sr
             );
+            break;
+        case TUNNER_CMD_SET_MASTER_EQ_BAND:
+            tunner_dj_eq_set_band(
+                &engine->master_eq,
+                cmd->aux_id,
+                cmd->value_f1,
+                cmd->value_u1,
+                cmd->value_f2
+            );
+            break;
+        case TUNNER_CMD_SET_MASTER_EQ_BYPASS:
+            tunner_dj_eq_set_bypass(
+                &engine->master_eq,
+                cmd->value_u1,
+                cmd->value_f1
+            );
+            break;
+        case TUNNER_CMD_SET_MASTER_COMP_THRESHOLD:
+            _tunner_master_dynamics_set_threshold(&engine->master_comp, cmd->value_f1);
+            break;
+        case TUNNER_CMD_SET_MASTER_COMP_RATIO:
+            _tunner_master_dynamics_set_ratio(&engine->master_comp, cmd->value_f1);
+            break;
+        case TUNNER_CMD_SET_MASTER_COMP_BYPASS:
+            _tunner_master_dynamics_set_bypass(&engine->master_comp, cmd->value_u1);
+            break;
+        case TUNNER_CMD_SET_MASTER_MONO:
+            engine->master_mono = cmd->value_u1 ? 1u : 0u;
             break;
         case TUNNER_CMD_SET_TRACK_EQ_BAND:
             if (cmd->target_id < TUNNER_ENGINE_MAX_TRACKS) {
@@ -1337,7 +1438,16 @@ static void _tunner_process_chunk(
         }
     }
 
-    /* 6. Etapa Master: Ganancia dB con rampa + Limitador Look-Ahead exclusivo en Master */
+    /* 6. Etapa Master: Mono Collapse + Master EQ + Dinamica + Ganancia dB + Limitador Look-Ahead */
+    if (engine->master_mono) {
+        for (uint32_t i = 0u; i < frames; i++) {
+            float mono = 0.5f * (engine->scratch_master_l[i] + engine->scratch_master_r[i]);
+            engine->scratch_master_l[i] = mono;
+            engine->scratch_master_r[i] = mono;
+        }
+    }
+    tunner_dj_eq_process_stereo(&engine->master_eq, engine->scratch_master_l, engine->scratch_master_r, frames);
+
     TunnerMasterLimiter* lim = &engine->limiter;
     float ceiling = lim->ceiling_linear;
     uint32_t lookahead = lim->lookahead_samples;
@@ -1356,6 +1466,8 @@ static void _tunner_process_chunk(
         float mg = _tunner_ramp_next(&engine->master_gain_ramp);
         float ml = engine->master_mute ? 0.0f : (engine->scratch_master_l[i] * mg);
         float mr = engine->master_mute ? 0.0f : (engine->scratch_master_r[i] * mg);
+
+        _tunner_master_dynamics_process_sample(&engine->master_comp, &ml, &mr);
 
         if (!isfinite(ml)) ml = 0.0f;
         if (!isfinite(mr)) mr = 0.0f;
@@ -1543,6 +1655,9 @@ TUNNER_ENGINE_EXPORT TunnerAudioEngine* tunner_engine_create(
     }
 
     engine->master_mute = 0u;
+    engine->master_mono = 0u;
+    tunner_dj_eq_init(&engine->master_eq, engine->sample_rate);
+    _tunner_master_dynamics_init(&engine->master_comp, engine->sample_rate);
     _tunner_ramp_init(&engine->master_gain_ramp, 1.0f);
     _tunner_limiter_init(&engine->limiter, engine->sample_rate);
     tunner_sequencer_init(&engine->sequencer, engine->sample_rate);
