@@ -203,6 +203,7 @@ class StudioCompositionRoot {
     );
     final synthService = AudioSynthesizerService(
       audioEngine: outEngine,
+      audioTranscoder: const FfmpegAudioTranscoderService(),
       disablePlatformPlugin: disablePlatformPlugins,
       useNativeAudioEngine: effectiveUseNative,
       nativeAudioEngine: nativeEngine,
@@ -360,6 +361,7 @@ class StudioCompositionRoot {
     return DjConsoleViewModel(
       deckAudioPlayer: DjDeckAudioService(
         audioEngine: audioEngine,
+        audioTranscoder: audioTranscoder,
         graphEngine: nativeAudioEngine,
       ),
       audioSynthesizer: audioSynthesizerService,
@@ -367,6 +369,7 @@ class StudioCompositionRoot {
       persistenceService: DjKeymapPersistenceService(),
       fileGateway: platformFileGateway,
       blueprintStorageService: DjConsoleBlueprintStorageService(),
+      audioTranscoder: audioTranscoder,
       logger: StudioDebugLogger.instance,
     );
   }

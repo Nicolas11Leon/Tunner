@@ -4,6 +4,7 @@ import 'dart:isolate';
 import 'dart:math' as math;
 import 'dart:typed_data';
 import 'package:audioplayers/audioplayers.dart';
+import '../../../core/audio/domain/i_audio_transcoder_port.dart';
 import '../../../core/audio/domain/i_studio_audio_channel.dart';
 import '../../../core/audio/domain/i_studio_audio_engine.dart';
 import '../../../core/audio/domain/offline_wav_decoder.dart';
@@ -27,6 +28,7 @@ class DjDeckAudioService implements IDjDeckAudioPlayer, IDjDeckAudioGraphFx {
   static const int _busReverb = 1;
 
   final IStudioAudioEngine _audioEngine;
+  final IAudioTranscoderPort _audioTranscoder;
   final IStudioAudioChannel _channelA;
   final IStudioAudioChannel _channelB;
   final bool _ownsChannelA;
@@ -49,12 +51,15 @@ class DjDeckAudioService implements IDjDeckAudioPlayer, IDjDeckAudioGraphFx {
 
   factory DjDeckAudioService({
     IStudioAudioEngine? audioEngine,
+    IAudioTranscoderPort? audioTranscoder,
     AudioPlayer? playerA,
     AudioPlayer? playerB,
     NativeAudioEngineFfi? graphEngine,
     bool enableNativeGraph = true,
     bool allowDuplexHardware = false,
   }) {
+    final resolvedTranscoder =
+        audioTranscoder ?? const NoOpAudioTranscoderPort();
     final NativeAudioEngineFfi? resolvedGraph =
         graphEngine ?? (enableNativeGraph ? _createSafeGraphEngine() : null);
     if (resolvedGraph != null && (playerA != null || playerB != null)) {
@@ -69,6 +74,7 @@ class DjDeckAudioService implements IDjDeckAudioPlayer, IDjDeckAudioGraphFx {
             : StudioAudioEngine());
     return DjDeckAudioService._(
       audioEngine: resolvedEngine,
+      audioTranscoder: resolvedTranscoder,
       channelA: playerA != null
           ? StudioAudioChannel(channelId: 'dj_deck_a', injectedPlayer: playerA)
           : resolvedEngine.getChannel('dj_deck_a'),
@@ -98,6 +104,7 @@ class DjDeckAudioService implements IDjDeckAudioPlayer, IDjDeckAudioGraphFx {
 
   DjDeckAudioService._({
     required IStudioAudioEngine audioEngine,
+    required IAudioTranscoderPort audioTranscoder,
     required IStudioAudioChannel channelA,
     required bool ownsChannelA,
     required IStudioAudioChannel channelB,
@@ -106,6 +113,7 @@ class DjDeckAudioService implements IDjDeckAudioPlayer, IDjDeckAudioGraphFx {
     required bool ownsGraphEngine,
     required bool allowDuplexHardware,
   }) : _audioEngine = audioEngine,
+       _audioTranscoder = audioTranscoder,
        _channelA = channelA,
        _ownsChannelA = ownsChannelA,
        _channelB = channelB,
@@ -227,6 +235,38 @@ class DjDeckAudioService implements IDjDeckAudioPlayer, IDjDeckAudioGraphFx {
     });
   }
 
+  static String? _inferCompressedExtension(
+    String? filePath,
+    String? title,
+    Uint8List? bytes,
+  ) {
+    for (final candidate in [filePath, title]) {
+      if (candidate != null && candidate.contains('.')) {
+        final ext = candidate.split('.').last.trim().toLowerCase();
+        if (ext.isNotEmpty && ext != 'wav') return ext;
+      }
+    }
+    if (bytes != null && bytes.length >= 4) {
+      if ((bytes[0] == 0x49 && bytes[1] == 0x44 && bytes[2] == 0x33) ||
+          (bytes[0] == 0xFF && (bytes[1] & 0xE0) == 0xE0)) {
+        return 'mp3';
+      }
+      if (bytes[0] == 0x66 &&
+          bytes[1] == 0x4C &&
+          bytes[2] == 0x61 &&
+          bytes[3] == 0x43) {
+        return 'flac';
+      }
+      if (bytes[0] == 0x4F &&
+          bytes[1] == 0x67 &&
+          bytes[2] == 0x67 &&
+          bytes[3] == 0x53) {
+        return 'ogg';
+      }
+    }
+    return null;
+  }
+
   Future<void> _loadDeckTrackInternal(
     String deckId, {
     String? filePath,
@@ -265,23 +305,51 @@ class DjDeckAudioService implements IDjDeckAudioPlayer, IDjDeckAudioGraphFx {
       var loadedIntoGraph = false;
       if (bytesForGraph != null) {
         try {
-          final decoded = OfflineWavDecoder.decode(bytesForGraph);
+          var decoded = OfflineWavDecoder.decode(bytesForGraph);
+          if (decoded.samples.isEmpty) {
+            final ext = _inferCompressedExtension(
+              filePath,
+              title,
+              bytesForGraph,
+            );
+            if (ext != null &&
+                _audioTranscoder.isSupportedCompressedExtension(ext)) {
+              final targetSr = g.sampleRate;
+              final transcoded = await _audioTranscoder.transcodeToWav16BitPcm(
+                bytesForGraph,
+                fileExtension: ext,
+                targetSampleRate: targetSr,
+                channels: 2,
+              );
+              if (transcoded != null && transcoded.isNotEmpty) {
+                bytesForGraph = transcoded;
+                decoded = OfflineWavDecoder.decode(bytesForGraph);
+              }
+            }
+          }
           if (decoded.samples.isNotEmpty) {
-            final floatSamples = Float32List(decoded.samples.length);
-            for (int i = 0; i < decoded.samples.length; i++) {
-              floatSamples[i] = decoded.samples[i];
+            final left = Float32List(decoded.frameCount);
+            final right = Float32List(decoded.frameCount);
+            final ch0 = decoded.channelSamples.first;
+            for (int i = 0; i < decoded.frameCount; i++) {
+              left[i] = ch0[i];
+            }
+            if (decoded.channelSamples.length > 1) {
+              final ch1 = decoded.channelSamples[1];
+              for (int i = 0; i < decoded.frameCount; i++) {
+                right[i] = ch1[i];
+              }
+            } else {
+              for (int i = 0; i < decoded.frameCount; i++) {
+                right[i] = ch0[i];
+              }
             }
             if (isDeckA) {
               _sampleRateA = decoded.sampleRate;
             } else {
               _sampleRateB = decoded.sampleRate;
             }
-            g.loadTrackBuffer(
-              trackIdx,
-              floatSamples,
-              right: floatSamples,
-              loop: loop,
-            );
+            g.loadTrackBuffer(trackIdx, left, right: right, loop: loop);
             g.setTrackLoop(trackIdx, loop);
             g.setTrackMute(trackIdx, !isDeckPlaying(deckId));
             loadedIntoGraph = true;
