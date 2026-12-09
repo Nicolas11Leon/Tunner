@@ -23,7 +23,7 @@ void main(List<String> args) async {
       libraries: isWindows ? const [] : const ['m'],
       optimizationLevel: OptimizationLevel.o3,
       flags: isWindows
-          ? const []
+          ? const ['/experimental:c11atomics']
           : const [
               '-ffast-math',
               '-fno-finite-math-only',
@@ -63,7 +63,7 @@ void main(List<String> args) async {
       frameworks: engineFrameworks,
       optimizationLevel: OptimizationLevel.o3,
       flags: isWindows
-          ? const []
+          ? const ['/experimental:c11atomics']
           : const [
               '-ffast-math',
               '-fno-finite-math-only',
