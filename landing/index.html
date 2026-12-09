@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tunner — Estación Musical Profesional 100% Offline-First</title>
+  <meta name="description" content="Afinador sub-cent, Consola DJ Pro, Partituras SMuFL, Rack Modular y Motor Nativo C11 de baja latencia para macOS, Windows, Linux y Android." />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="nav">
+    <div class="container nav-inner">
+      <div class="brand">
+        <span class="brand-dot"></span>
+        <span>TUNNER</span>
+        <span class="badge" id="version-badge">v1.0.0</span>
+      </div>
+      <nav class="nav-links">
+        <a href="#downloads">Descargas</a>
+        <a href="#features">Módulos</a>
+        <a href="#engine">Motor C11</a>
+        <a href="https://github.com/Nicolas11Leon/Tunner" target="_blank" rel="noopener">GitHub</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div class="container hero-inner">
+        <p class="eyebrow">100% OFFLINE-FIRST · MOTOR NATIVO C11 · 48 kHz / 256 FRAMES</p>
+        <h1>Tu estación musical completa, sin latencia ni nube.</h1>
+        <p class="subtitle">
+          Afinador acústico de precisión, Consola DJ Pro con Stems, Partituras SMuFL con OMR,
+          Rack Modular, Bóveda de Medios y Suite Pedagógica en una sola aplicación nativa para
+          <strong>macOS</strong>, <strong>Windows</strong>, <strong>Linux</strong> y <strong>Android</strong>.
+        </p>
+
+        <div class="cta-box">
+          <a id="primary-download" class="btn-primary" href="https://github.com/Nicolas11Leon/Tunner/releases/latest">
+            Descargar para tu sistema
+          </a>
+          <a class="btn-secondary" href="#downloads">Ver todas las plataformas (ARM64 / x64)</a>
+        </div>
+        <p class="detected-os" id="detected-os-text">Detectando tu sistema operativo y arquitectura...</p>
+      </div>
+    </section>
+
+    <section id="downloads" class="section">
+      <div class="container">
+        <div class="section-head">
+          <h2>Descargas Multiplataforma</h2>
+          <p id="release-meta">Compilaciones nativas oficiales desde GitHub Releases para ARM64 y x64.</p>
+        </div>
+
+        <div class="grid-platforms">
+          <article class="card">
+            <h3>macOS</h3>
+            <p class="card-sub">macOS 12+ · Apple Silicon &amp; Intel</p>
+            <div class="dl-group">
+              <a class="dl-btn" data-asset="Tunner-macos-arm64.zip" href="https://github.com/Nicolas11Leon/Tunner/releases/latest/download/Tunner-macos-arm64.zip">
+                <span>macOS Apple Silicon (ARM64)</span>
+                <small>.zip</small>
+              </a>
+              <a class="dl-btn" data-asset="Tunner-macos-x64.zip" href="https://github.com/Nicolas11Leon/Tunner/releases/latest/download/Tunner-macos-x64.zip">
+                <span>macOS Intel (x86_64)</span>
+                <small>.zip</small>
+              </a>
+            </div>
+          </article>
+
+          <article class="card">
+            <h3>Windows</h3>
+            <p class="card-sub">Windows 10 / 11 · x64 &amp; ARM64</p>
+            <div class="dl-group">
+              <a class="dl-btn" data-asset="Tunner-windows-x64.zip" href="https://github.com/Nicolas11Leon/Tunner/releases/latest/download/Tunner-windows-x64.zip">
+                <span>Windows 64-bit (x64)</span>
+                <small>.zip</small>
+              </a>
+              <a class="dl-btn" data-asset="Tunner-windows-arm64.zip" href="https://github.com/Nicolas11Leon/Tunner/releases/latest/download/Tunner-windows-arm64.zip">
+                <span>Windows ARM64</span>
+                <small>.zip</small>
+              </a>
+            </div>
+          </article>
+
+          <article class="card">
+            <h3>Linux</h3>
+            <p class="card-sub">Ubuntu / Debian / Arch / Fedora</p>
+            <div class="dl-group">
+              <a class="dl-btn" data-asset="Tunner-linux-x64.tar.gz" href="https://github.com/Nicolas11Leon/Tunner/releases/latest/download/Tunner-linux-x64.tar.gz">
+                <span>Linux 64-bit (x86_64)</span>
+                <small>.tar.gz</small>
+              </a>
+              <a class="dl-btn" data-asset="Tunner-linux-arm64.tar.gz" href="https://github.com/Nicolas11Leon/Tunner/releases/latest/download/Tunner-linux-arm64.tar.gz">
+                <span>Linux ARM64 (aarch64)</span>
+                <small>.tar.gz</small>
+              </a>
+            </div>
+          </article>
+
+          <article class="card">
+            <h3>Android &amp; Checksums</h3>
+            <p class="card-sub">Móvil + Verificación SHA-256</p>
+            <div class="dl-group">
+              <a class="dl-btn" data-asset="Tunner-android-universal.apk" href="https://github.com/Nicolas11Leon/Tunner/releases/latest/download/Tunner-android-universal.apk">
+                <span>Android APK Universal</span>
+                <small>.apk</small>
+              </a>
+              <a class="dl-btn dl-btn-muted" data-asset="SHA256SUMS.txt" href="https://github.com/Nicolas11Leon/Tunner/releases/latest/download/SHA256SUMS.txt">
+                <span>Verificar SHA256SUMS.txt</span>
+                <small>.txt</small>
+              </a>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section id="features" class="section section-alt">
+      <div class="container">
+        <div class="section-head">
+          <h2>Un ecosistema completo en un solo binario</h2>
+          <p>Arrastra cualquier canción, partitura o sample entre módulos con fluidez de 60/120 FPS.</p>
+        </div>
+        <div class="grid-features">
+          <div class="feat">
+            <h4>Consola DJ Pro</h4>
+            <p>Doble deck sobre motor C11 unificado, separación 4-Stems, beat tracking, rueda Camelot, Hot Cues y cero desfase.</p>
+          </div>
+          <div class="feat">
+            <h4>Afinador Acústico &amp; Estroboscopio</h4>
+            <p>Rango completo desde 27.5 Hz (A0) hasta 4186 Hz (C8), temperamentos históricos y detección polifónica.</p>
+          </div>
+          <div class="feat">
+            <h4>Partituras SMuFL &amp; OMR</h4>
+            <p>Tipografía musical Bravura, importación MusicXML/MIDI/PDF OMR, editor interactivo y exportación multipista.</p>
+          </div>
+          <div class="feat">
+            <h4>Rack Modular &amp; Patchbay</h4>
+            <p>Síntesis polifónica, SoundFonts SF2, Auto-Tune TD-PSOLA, enrutamiento modular y 10 Estudios Simulables.</p>
+          </div>
+          <div class="feat">
+            <h4>Bóveda de Medios &amp; Grabación</h4>
+            <p>Decodificador universal in-process (WAV, MP3, FLAC, OGG), línea de tiempo multipista y perfiles Pro de audio.</p>
+          </div>
+          <div class="feat">
+            <h4>Hiperpersonalización Pro</h4>
+            <p>5 presets maestros (Low-Latency, Studio 48kHz, Club DJ, Binaural, Power Saver), EQ 3 bandas, compresor y limitador -0.3 dB.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="engine" class="section">
+      <div class="container engine-banner">
+        <div>
+          <h2>Motor Nativo C11 + Dart FFI</h2>
+          <p>
+            Compilado con <code>-O3</code> sobre <code>miniaudio</code> y <code>TinySoundFont</code>.
+            Sin microservicios, sin dependencias de red y con arquitectura limpia verificada en CI.
+          </p>
+        </div>
+        <a class="btn-secondary" href="https://github.com/Nicolas11Leon/Tunner/releases" target="_blank" rel="noopener">
+          Ver historial de releases
+        </a>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container footer-inner">
+      <span>Tunner Studio · 100% Offline-First</span>
+      <a href="https://github.com/Nicolas11Leon/Tunner" target="_blank" rel="noopener">github.com/Nicolas11Leon/Tunner</a>
+    </div>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>
