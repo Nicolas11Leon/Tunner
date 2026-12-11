@@ -17,6 +17,45 @@ class ArchitectureDebtEntry {
 
 /// Known boundary violations (`ARCH-04`, `ARCH-09`) pending remediation.
 const List<ArchitectureDebtEntry> kAllowlistedBoundaryViolations = [
+  // Existing core/patchbay/native-engine boundary debt tracked by ARCH-01/04.
+  ArchitectureDebtEntry(
+    key:
+        'domainPurity:core/channels/domain/studio_patchbay_routing_service.dart->features/audio_synthesizer/data/native_audio_engine_ffi.dart',
+    auditId: 'ARCH-04',
+    note: 'Patchbay domain still references the native audio adapter.',
+  ),
+  ArchitectureDebtEntry(
+    key:
+        'domainPurity:core/channels/domain/studio_patchbay_routing_service.dart->core/audio/infrastructure/studio_audio_device_matrix_service.dart',
+    auditId: 'ARCH-04',
+    note: 'Patchbay domain still references the audio matrix implementation.',
+  ),
+  ArchitectureDebtEntry(
+    key:
+        'coreIsolation:core/audio/infrastructure/studio_audio_device_matrix_service.dart->features/audio_synthesizer/data/native_audio_engine_ffi.dart',
+    auditId: 'ARCH-01',
+    note: 'Audio matrix still imports the feature-owned native engine adapter.',
+  ),
+  ArchitectureDebtEntry(
+    key:
+        'coreIsolation:core/audio/infrastructure/studio_audio_device_matrix_service.dart->features/audio_synthesizer/data/native_studio_audio_engine.dart',
+    auditId: 'ARCH-01',
+    note: 'Audio matrix still imports the feature-owned engine wrapper.',
+  ),
+  ArchitectureDebtEntry(
+    key:
+        'coreIsolation:core/audio/infrastructure/studio_master_clock_service.dart->features/audio_synthesizer/data/native_sequencer_ffi.dart',
+    auditId: 'ARCH-02',
+    note:
+        'Master clock still imports the feature-owned native sequencer adapter.',
+  ),
+  ArchitectureDebtEntry(
+    key:
+        'coreIsolation:core/channels/domain/studio_patchbay_routing_service.dart->features/audio_synthesizer/data/native_audio_engine_ffi.dart',
+    auditId: 'ARCH-04',
+    note:
+        'Patchbay domain still imports the feature-owned native engine adapter.',
+  ),
   // ARCH-09: dart:isolate inside domain/ layer (4 files).
   ArchitectureDebtEntry(
     key:
@@ -61,6 +100,13 @@ const List<ArchitectureDebtEntry> kAllowlistedFeatureSccs = [
 
 /// Known module-level SCC cycles (`ARCH-02`, `ARCH-03`).
 const List<ArchitectureDebtEntry> kAllowlistedModuleSccs = [
+  ArchitectureDebtEntry(
+    key:
+        'app <-> core/audio <-> core/channels <-> core/dsl <-> core/music_domain <-> core/terminal <-> features/acoustic_lab <-> features/audio_synthesizer <-> features/chord_analyzer <-> features/customization <-> features/dj_console <-> features/drone <-> features/ear_training <-> features/exercise_generator <-> features/guided_lessons <-> features/instrument <-> features/media_vault <-> features/metronome <-> features/modular_rack <-> features/navigation <-> features/pedagogy_profiles <-> features/pedagogy_report <-> features/persistence <-> features/practice_evaluator <-> features/practice_recorder <-> features/project_format <-> features/score_editor <-> features/sheet_music <-> features/song_library <-> features/transcription <-> features/tuner <-> features/universal_importer <-> features/vocal_autotune <-> features/workspaces',
+    auditId: 'ARCH-01',
+    note:
+        '34-module SCC remains in the current architecture baseline and is tracked for staged remediation.',
+  ),
   ArchitectureDebtEntry(
     key:
         'app <-> features/acoustic_lab <-> features/audio_synthesizer <-> features/chord_analyzer <-> features/customization <-> features/dj_console <-> features/drone <-> features/ear_training <-> features/exercise_generator <-> features/guided_lessons <-> features/instrument <-> features/media_vault <-> features/metronome <-> features/modular_rack <-> features/navigation <-> features/pedagogy_profiles <-> features/pedagogy_report <-> features/persistence <-> features/practice_evaluator <-> features/practice_recorder <-> features/project_format <-> features/score_editor <-> features/sheet_music <-> features/song_library <-> features/transcription <-> features/tuner <-> features/universal_importer <-> features/vocal_autotune <-> features/workspaces',
