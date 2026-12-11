@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'dart:typed_data';
 import '../../../features/audio_synthesizer/data/native_audio_engine_ffi.dart';
-import '../../../features/audio_synthesizer/data/native_studio_audio_engine.dart';
 import '../../domain/i_studio_listenable.dart';
 import '../../logging/domain/i_studio_logger.dart';
 import '../domain/audio_device_entity.dart';
@@ -64,13 +63,7 @@ class StudioAudioDeviceMatrixService
        _captureService = captureService is StudioMasterCaptureService
            ? captureService
            : StudioMasterCaptureService(logger: logger),
-       _nativeAudioEngine =
-           nativeAudioEngine ??
-           (outputEngine is NativeStudioAudioEngine
-               ? outputEngine.nativeEngine
-               : (outputEngine is NativeAudioEngineFfi
-                     ? outputEngine as NativeAudioEngineFfi
-                     : null)),
+       _nativeAudioEngine = nativeAudioEngine,
        _logger = logger,
        _headless = headless,
        _matrix =
@@ -151,38 +144,29 @@ class StudioAudioDeviceMatrixService
   }
 
   void _syncNativeMasterDsp() {
-    final engine = _outputEngine;
-    if (engine is NativeStudioAudioEngine) {
-      final native = engine.nativeEngine;
-      if (native.isNativeAvailable) {
-        native.setMasterEqBand(
-          0,
-          gainLinear: StudioMasterAudioMixer.linearGainFromDb(_matrix.eqLowDb),
-        );
-        native.setMasterEqBand(
-          1,
-          gainLinear: StudioMasterAudioMixer.linearGainFromDb(_matrix.eqMidDb),
-        );
-        native.setMasterEqBand(
-          2,
-          gainLinear: StudioMasterAudioMixer.linearGainFromDb(_matrix.eqHighDb),
-        );
-        native.setMasterEqBypass(_matrix.isEqBypassed);
-        native.setMasterCompThreshold(_matrix.compThresholdDb);
-        native.setMasterCompRatio(_matrix.compRatio);
-        native.setMasterCompBypass(_matrix.isCompBypassed);
-        native.setMasterMono(_matrix.isMono);
-      }
+    final native = _nativeAudioEngine;
+    if (native != null && native.isNativeAvailable) {
+      native.setMasterEqBand(
+        0,
+        gainLinear: StudioMasterAudioMixer.linearGainFromDb(_matrix.eqLowDb),
+      );
+      native.setMasterEqBand(
+        1,
+        gainLinear: StudioMasterAudioMixer.linearGainFromDb(_matrix.eqMidDb),
+      );
+      native.setMasterEqBand(
+        2,
+        gainLinear: StudioMasterAudioMixer.linearGainFromDb(_matrix.eqHighDb),
+      );
+      native.setMasterEqBypass(_matrix.isEqBypassed);
+      native.setMasterCompThreshold(_matrix.compThresholdDb);
+      native.setMasterCompRatio(_matrix.compRatio);
+      native.setMasterCompBypass(_matrix.isCompBypassed);
+      native.setMasterMono(_matrix.isMono);
     }
   }
 
-  NativeAudioEngineFfi? get _nativeEngine {
-    final engine = _outputEngine;
-    if (engine is NativeStudioAudioEngine) {
-      return engine.nativeEngine;
-    }
-    return null;
-  }
+  NativeAudioEngineFfi? get _nativeEngine => _nativeAudioEngine;
 
   void _reconfigureNativeEngine() {
     _nativeEngine?.reconfigure(
