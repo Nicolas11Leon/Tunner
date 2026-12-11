@@ -224,55 +224,63 @@ class AudioDeviceMatrixEntity {
   };
 
   factory AudioDeviceMatrixEntity.fromJson(Map<String, dynamic> json) {
+    T value<T>(String key, T fallback) {
+      final raw = json[key];
+      return raw is T ? raw : fallback;
+    }
+
+    double number(String key, double fallback) {
+      final raw = json[key];
+      return raw is num && raw.isFinite ? raw.toDouble() : fallback;
+    }
+
+    AudioDeviceEntity? device(String key, AudioDeviceEntity? fallback) {
+      final raw = json[key];
+      if (raw is! Map<String, dynamic>) return fallback;
+      try {
+        return AudioDeviceEntity.fromJson(raw);
+      } on TypeError {
+        return fallback;
+      }
+    }
+
+    final defaults = AudioDeviceMatrixEntity(
+      activeInputDevice: AudioDeviceEntity.systemDefault(),
+      activeOutputDevice: AudioDeviceEntity.defaultOutput(),
+    );
+    final rawRoutes = json['channelRoutings'];
+    final routes = rawRoutes is Map<String, dynamic>
+        ? rawRoutes.map((key, value) => MapEntry(key, value.toString()))
+        : defaults.channelRoutings;
+
     return AudioDeviceMatrixEntity(
-      activeInputDevice: json['activeInputDevice'] != null
-          ? AudioDeviceEntity.fromJson(
-              json['activeInputDevice'] as Map<String, dynamic>,
-            )
-          : AudioDeviceEntity.systemDefault(),
-      activeOutputDevice: json['activeOutputDevice'] != null
-          ? AudioDeviceEntity.fromJson(
-              json['activeOutputDevice'] as Map<String, dynamic>,
-            )
-          : AudioDeviceEntity.defaultOutput(),
-      cueOutputDevice: json['cueOutputDevice'] != null
-          ? AudioDeviceEntity.fromJson(
-              json['cueOutputDevice'] as Map<String, dynamic>,
-            )
-          : null,
-      bufferSize: json['bufferSize'] as int? ?? 256,
-      sampleRate: json['sampleRate'] as int? ?? 48000,
-      masterGain: (json['masterGain'] as num?)?.toDouble() ?? 1.0,
-      isMuted: json['isMuted'] as bool? ?? false,
-      isDimmed: json['isDimmed'] as bool? ?? false,
-      isMono: json['isMono'] as bool? ?? false,
-      channelRoutings:
-          (json['channelRoutings'] as Map<String, dynamic>?)?.map(
-            (k, v) => MapEntry(k, v.toString()),
-          ) ??
-          const {
-            'dj_deck_a': 'master',
-            'dj_deck_b': 'master',
-            'metronome_click': 'master',
-            'tuning_diapason': 'master',
-            'instrument_note': 'master',
-            'harmonic_drone': 'master',
-            'practice_take': 'master',
-            'score_synth': 'master',
-          },
-      eqLowDb: (json['eqLowDb'] as num?)?.toDouble() ?? 0.0,
-      eqMidDb: (json['eqMidDb'] as num?)?.toDouble() ?? 0.0,
-      eqHighDb: (json['eqHighDb'] as num?)?.toDouble() ?? 0.0,
-      isEqBypassed: json['isEqBypassed'] as bool? ?? false,
-      compThresholdDb: (json['compThresholdDb'] as num?)?.toDouble() ?? 0.0,
-      compRatio: (json['compRatio'] as num?)?.toDouble() ?? 2.0,
-      isCompBypassed: json['isCompBypassed'] as bool? ?? false,
-      isMasterRecording: json['isMasterRecording'] as bool? ?? false,
-      masterLimiterEnabled: json['masterLimiterEnabled'] as bool? ?? true,
-      masterLimiterThresholdDb:
-          (json['masterLimiterThresholdDb'] as num?)?.toDouble() ?? -0.3,
-      masterLimiterReleaseMs:
-          (json['masterLimiterReleaseMs'] as num?)?.toDouble() ?? 50.0,
+      activeInputDevice: device(
+        'activeInputDevice',
+        defaults.activeInputDevice,
+      )!,
+      activeOutputDevice: device(
+        'activeOutputDevice',
+        defaults.activeOutputDevice,
+      )!,
+      cueOutputDevice: device('cueOutputDevice', null),
+      bufferSize: value<int>('bufferSize', 256),
+      sampleRate: value<int>('sampleRate', 48000),
+      masterGain: number('masterGain', 1.0),
+      isMuted: value<bool>('isMuted', false),
+      isDimmed: value<bool>('isDimmed', false),
+      isMono: value<bool>('isMono', false),
+      channelRoutings: routes,
+      eqLowDb: number('eqLowDb', 0.0),
+      eqMidDb: number('eqMidDb', 0.0),
+      eqHighDb: number('eqHighDb', 0.0),
+      isEqBypassed: value<bool>('isEqBypassed', false),
+      compThresholdDb: number('compThresholdDb', 0.0),
+      compRatio: number('compRatio', 2.0),
+      isCompBypassed: value<bool>('isCompBypassed', false),
+      isMasterRecording: value<bool>('isMasterRecording', false),
+      masterLimiterEnabled: value<bool>('masterLimiterEnabled', true),
+      masterLimiterThresholdDb: number('masterLimiterThresholdDb', -0.3),
+      masterLimiterReleaseMs: number('masterLimiterReleaseMs', 50.0),
     );
   }
 }
