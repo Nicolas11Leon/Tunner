@@ -7,59 +7,7 @@ import '../../../../core/notation/smufl_font_metadata.dart';
 import '../../../../core/notation/smufl_glyph_codepoints.dart';
 import 'bravura_font_loader.dart';
 
-/// Registro de un glifo SMuFL renderizado en un `Canvas` mediante tipografia Bravura.
-class SmuflRenderedGlyphRecord {
-  final int codepoint;
-  final String? glyphName;
-  final String fontFamily;
-  final double fontSize;
-  final Offset anchorOrigin;
-  final Offset paintOffset;
-
-  const SmuflRenderedGlyphRecord({
-    required this.codepoint,
-    required this.glyphName,
-    required this.fontFamily,
-    required this.fontSize,
-    required this.anchorOrigin,
-    required this.paintOffset,
-  });
-}
-
-/// Callback opcional para observar glifos SMuFL emitidos durante un ciclo de pintura.
-typedef SmuflGlyphRenderCallback =
-    void Function(SmuflRenderedGlyphRecord record);
-
-class _SmuflPainterCacheKey {
-  final int codepoint;
-  final String fontFamily;
-  final double staffSpace;
-  final int colorValue;
-  final int fontLoadEpoch;
-
-  const _SmuflPainterCacheKey(
-    this.codepoint,
-    this.fontFamily,
-    this.staffSpace,
-    this.colorValue,
-    this.fontLoadEpoch,
-  );
-
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is _SmuflPainterCacheKey &&
-          runtimeType == other.runtimeType &&
-          codepoint == other.codepoint &&
-          fontFamily == other.fontFamily &&
-          staffSpace == other.staffSpace &&
-          colorValue == other.colorValue &&
-          fontLoadEpoch == other.fontLoadEpoch;
-
-  @override
-  int get hashCode =>
-      Object.hash(codepoint, fontFamily, staffSpace, colorValue, fontLoadEpoch);
-}
+part 'smufl_glyph_support.dart';
 
 /// Motor tipografico SMuFL (Standard Music Font Layout) respaldado por la fuente oficial
 /// **Bravura** (`Bravura.otf`) y sus metadatos metricos (`bravura_metadata.json`).
@@ -132,8 +80,14 @@ class SmuflGlyphPathEngine {
   SmuflEngravingDefaults get engravingDefaults =>
       resolvedMetadata.engravingDefaults;
 
+  @visibleForTesting
+  static int get cachedGlyphCount => _glyphPainterCache.length;
+
   /// Limpia la cache compartida de `TextPainter` SMuFL.
   static void clearGlyphCache() {
+    for (final painter in _glyphPainterCache.values) {
+      painter.dispose();
+    }
     _glyphPainterCache.clear();
   }
 
@@ -150,7 +104,7 @@ class SmuflGlyphPathEngine {
       color.toARGB32(),
       BravuraFontLoader.fontLoadEpoch,
     );
-    var painter = _glyphPainterCache[key];
+    var painter = _glyphPainterCache.remove(key);
     if (painter == null) {
       painter = TextPainter(
         text: TextSpan(
@@ -165,10 +119,10 @@ class SmuflGlyphPathEngine {
         textDirection: TextDirection.ltr,
       )..layout();
       if (_glyphPainterCache.length >= _maxPainterCacheEntries) {
-        _glyphPainterCache.remove(_glyphPainterCache.keys.first);
+        _glyphPainterCache.remove(_glyphPainterCache.keys.first)!.dispose();
       }
-      _glyphPainterCache[key] = painter;
     }
+    _glyphPainterCache[key] = painter;
     return painter;
   }
 
@@ -277,21 +231,30 @@ class SmuflGlyphPathEngine {
         ? resolvedMetadata.bboxFor(resolvedName)
         : null;
 
+    // Un único layout por glifo y estilo, escalado por Canvas durante el zoom.
+    const canonicalStaffSpace = 16.0;
+    final scale = staffSpace / canonicalStaffSpace;
     final painter = getCachedGlyphPainter(
       codepoint: codepoint,
-      staffSpace: staffSpace,
+      staffSpace: canonicalStaffSpace,
       color: color,
     );
 
-    final baseline = painter.computeDistanceToActualBaseline(
-      TextBaseline.alphabetic,
-    );
+    final baseline =
+        painter.computeDistanceToActualBaseline(TextBaseline.alphabetic) *
+        scale;
     final double xShift = centerHorizontally
-        ? (bbox != null ? bbox.centerX * staffSpace : painter.width / 2.0)
+        ? (bbox != null
+              ? bbox.centerX * staffSpace
+              : painter.width * scale / 2.0)
         : 0.0;
     final paintOffset = Offset(origin.dx - xShift, origin.dy - baseline);
 
-    painter.paint(canvas, paintOffset);
+    canvas.save();
+    canvas.translate(paintOffset.dx, paintOffset.dy);
+    canvas.scale(scale);
+    painter.paint(canvas, Offset.zero);
+    canvas.restore();
 
     onGlyphRendered?.call(
       SmuflRenderedGlyphRecord(
@@ -688,7 +651,6 @@ class SmuflGlyphPathEngine {
     }
   }
 
-  /// Dibuja lineas adicionales del pentagrama derivando grosor y extension de `engravingDefaults`.
   void drawLedgerLines(
     Canvas canvas, {
     required Offset noteCenter,
@@ -697,69 +659,27 @@ class SmuflGlyphPathEngine {
     required Color color,
     double? lineWidth,
     bool isWhole = false,
-  }) {
-    if (!staffSpace.isFinite || staffSpace <= 0) return;
+  }) => _drawLedgerLines(
+    canvas,
+    noteCenter: noteCenter,
+    staffSpace: staffSpace,
+    stepFromLine1: stepFromLine1,
+    color: color,
+    lineWidth: lineWidth,
+    isWhole: isWhole,
+  );
 
-    final noteheadName = isWhole ? 'noteheadWhole' : 'noteheadBlack';
-    final noteheadWidth =
-        resolvedMetadata.bboxFor(noteheadName)?.width ??
-        (isWhole ? 1.688 : 1.18);
-    final extension = engravingDefaults.legerLineExtension;
-    final resolvedWidth =
-        lineWidth ?? ((noteheadWidth + (2.0 * extension)) * staffSpace);
-
-    final paint = Paint()
-      ..color = color
-      ..strokeWidth = math.max(
-        1.0,
-        engravingDefaults.legerLineThickness * staffSpace,
-      )
-      ..style = PaintingStyle.stroke;
-
-    final halfWidth = resolvedWidth / 2.0;
-
-    if (stepFromLine1 < 0) {
-      for (int step = -2; step >= stepFromLine1; step -= 2) {
-        final lineY =
-            noteCenter.dy + ((stepFromLine1 - step) * (staffSpace / 2.0));
-        canvas.drawLine(
-          Offset(noteCenter.dx - halfWidth, lineY),
-          Offset(noteCenter.dx + halfWidth, lineY),
-          paint,
-        );
-      }
-    }
-
-    if (stepFromLine1 > 8) {
-      for (int step = 10; step <= stepFromLine1; step += 2) {
-        final lineY =
-            noteCenter.dy + ((stepFromLine1 - step) * (staffSpace / 2.0));
-        canvas.drawLine(
-          Offset(noteCenter.dx - halfWidth, lineY),
-          Offset(noteCenter.dx + halfWidth, lineY),
-          paint,
-        );
-      }
-    }
-  }
-
-  /// Dibuja la llave (brace) SMuFL (`0xE000`) para unir los dos pentagramas del Gran Pentagrama.
   void drawBrace(
     Canvas canvas, {
     required Offset topLeft,
     required double totalHeight,
     required double staffSpace,
     required Color color,
-  }) {
-    if (totalHeight <= 0 || !totalHeight.isFinite) return;
-    drawGlyphByCodepoint(
-      canvas,
-      codepoint: 0xE000,
-      origin: Offset(topLeft.dx - (staffSpace * 0.4), topLeft.dy + totalHeight),
-      staffSpace: totalHeight / 4.0,
-      color: color,
-      glyphName: 'brace',
-      centerHorizontally: false,
-    );
-  }
+  }) => _drawBrace(
+    canvas,
+    topLeft: topLeft,
+    totalHeight: totalHeight,
+    staffSpace: staffSpace,
+    color: color,
+  );
 }
