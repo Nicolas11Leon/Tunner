@@ -99,6 +99,33 @@ void main() {
   }
 
   group('ScoreEditorModal Widget Tests', () {
+    testWidgets('Ofrece completar y deshacer un compás incompleto', (
+      tester,
+    ) async {
+      final package = viewModel.activePackage;
+      final measures = [...package.score.measures];
+      measures[0] = measures[0].copyWith(notes: []);
+      viewModel.loadSongPackage(
+        package.copyWith(score: package.score.copyWith(measures: measures)),
+      );
+      await tester.pumpWidget(createWidgetUnderTest(const ScoreEditorModal()));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('measure_rhythm_warning')), findsOneWidget);
+      final fill = find.byKey(const Key('fill_measure_rests'));
+      await tester.ensureVisible(fill);
+      await tester.tap(fill);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('measure_rhythm_warning')), findsNothing);
+      expect(
+        viewModel.activePackage.score.measures.first.notes.single.isRest,
+        isTrue,
+      );
+      viewModel.undoScoreEdit();
+      await tester.pumpAndSettle();
+      expect(viewModel.activePackage.score.measures.first.notes, isEmpty);
+      expect(find.byKey(const Key('measure_rhythm_warning')), findsOneWidget);
+    });
+
     testWidgets(
       'Renders header, duration chips, note selector and export buttons',
       (tester) async {

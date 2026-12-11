@@ -11,6 +11,7 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:tunner/core/music_domain/note_entity.dart';
 import '../../tuner_viewmodel.dart';
+import '../domain/measure_rhythm_validation.dart';
 import '../../universal_importer/domain/canonical_pitch_notation_codec.dart';
 
 /// Modal de edición interactiva de partituras SMuFL y exportación canónica MusicXML/MIDI.
@@ -284,7 +285,10 @@ class _ScoreEditorModalState extends State<ScoreEditorModal> {
     }
 
     final safeMeasureIndex = _selectedMeasureIndex.clamp(0, totalMeasures - 1);
-    final activeMeasure = vm.activePackage.score.measures[safeMeasureIndex];
+    final activeMeasure = context.select(
+      (TunerViewModel v) => v.activePackage.score.measures[safeMeasureIndex],
+    );
+    final rhythm = MeasureRhythmValidation.inspect(activeMeasure);
     final totalTicks = math.max(1, activeMeasure.timeSignature.totalTicks);
 
     return Focus(
@@ -616,6 +620,26 @@ class _ScoreEditorModalState extends State<ScoreEditorModal> {
                         ),
 
                         const SizedBox(height: 12),
+
+                        if (!rhythm.isComplete) ...[
+                          Text(
+                            rhythm.hasInvalidEvents
+                                ? 'Compás con eventos inválidos o solapados'
+                                : 'Compás incompleto: ${rhythm.gaps.length} huecos',
+                            key: const Key('measure_rhythm_warning'),
+                            style: TextStyle(
+                              color: Theme.of(context).colorScheme.error,
+                            ),
+                          ),
+                          if (!rhythm.hasInvalidEvents)
+                            TextButton(
+                              key: const Key('fill_measure_rests'),
+                              onPressed: () =>
+                                  vm.fillScoreMeasureRests(safeMeasureIndex),
+                              child: const Text('Completar con silencios'),
+                            ),
+                          const SizedBox(height: 12),
+                        ],
 
                         // 2. Paleta de Duraciones Rítmicas
                         Text(
