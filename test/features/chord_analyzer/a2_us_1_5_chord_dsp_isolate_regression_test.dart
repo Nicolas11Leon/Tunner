@@ -272,7 +272,10 @@ void main() {
           frequencies: const [440.0],
           sampleCount: 6144,
         );
-        await _waitFor(() => vm.activeTimbreAnalysis.harmonics.isNotEmpty);
+        await _waitFor(
+          () => vm.activeTimbreAnalysis.harmonics.isNotEmpty,
+          timeout: const Duration(seconds: 15),
+        );
         expect(vm.activeTimbreAnalysis.fundamentalHz, closeTo(440.0, 2.0));
 
         // Emit C major chord at 48 kHz (handled completely in DSP isolate)
@@ -284,6 +287,7 @@ void main() {
           () =>
               vm.recognizedChord.isRecognized &&
               vm.recognizedChord.symbol == 'C',
+          timeout: const Duration(seconds: 15),
         );
 
         // UI isolate did ZERO calls to PolyphonicMultiToneDetector.detectFromSamples

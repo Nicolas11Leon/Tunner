@@ -137,7 +137,14 @@ void main() {
           );
           engine.emitSamples(cMajor48k);
 
-          await _waitFor(() => vm.recognizedChord.isRecognized);
+          // El primer análisis de una ventana parcial puede reconocer una
+          // triada provisional. Esperar el resultado esperado evita afirmar
+          // antes de que el worker procese la señal completa.
+          await _waitFor(
+            () =>
+                vm.recognizedChord.symbol == 'C' &&
+                vm.recognizedChord.quality == ChordQuality.major,
+          );
 
           expect(vm.recognizedChord.symbol, equals('C'));
           expect(vm.recognizedChord.quality, equals(ChordQuality.major));
