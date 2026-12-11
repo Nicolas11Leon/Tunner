@@ -328,6 +328,7 @@ El catálogo contiene **273 especificaciones** presentes en este directorio. Cad
 | 268 | [Caso de Uso 268: Bus Universal de Drag and Drop en el Estudio Modular](268_uc_universal_drag_and_drop_modular_studio.md) |
 | 269 | [Caso de Uso 269: Presupuesto de Rendimiento, Hidratacion Perezosa y Pipeline Cero-Jank](269_uc_performance_budget_and_lazy_hydration.md) |
 | 270 | [Caso de Uso: Gestion de Canales de Audio Unificados y Perfiles Pro (`UC-270`)](270_uc_unified_audio_channels_and_pro_presets.md) |
+| 271 | [UC-271: Lectura escrita y de concierto en el afinador (TUNER-11)](271_uc_tuner_written_and_concert_pitch.md) |
 
 ## Identificadores fuera de la secuencia principal
 
