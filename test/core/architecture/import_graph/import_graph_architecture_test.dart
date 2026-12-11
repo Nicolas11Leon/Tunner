@@ -347,6 +347,31 @@ import '../../mod_a/domain/a.dart';
       },
     );
 
+    test(
+      'patchbay domain service has no data or infrastructure dependencies',
+      () {
+        const service =
+            'core/channels/domain/studio_patchbay_routing_service.dart';
+        final node = report.files[service];
+        expect(
+          node,
+          isNotNull,
+          reason: 'Patchbay service must exist in the graph.',
+        );
+        final forbidden = node!.edges.where((edge) {
+          if (edge.isExternal) return false;
+          final segments = edge.target.split('/');
+          return segments.contains('data') ||
+              segments.contains('infrastructure');
+        }).toList();
+        expect(
+          forbidden,
+          isEmpty,
+          reason: 'Forbidden patchbay dependencies: $forbidden',
+        );
+      },
+    );
+
     test('core/ layer has zero imports from features/, mcp/, or app/', () {
       final coreViolations = report.violations
           .where((v) => v.rule == ArchitectureRuleId.coreIsolation)
