@@ -209,9 +209,6 @@ typedef struct TunnerSequencer {
     uint32_t score_enabled;
     float metronome_gain;
     float score_gain;
-    float metronome_gain_target, metronome_gain_step;
-    float score_gain_target, score_gain_step;
-    uint32_t metronome_gain_remaining, score_gain_remaining;
 
     uint32_t meter_numerator;
     uint32_t meter_denominator;

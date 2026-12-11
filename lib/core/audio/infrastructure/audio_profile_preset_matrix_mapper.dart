@@ -9,6 +9,7 @@ class AudioProfilePresetMatrixMapper {
     AudioDeviceMatrixEntity matrix,
     AudioProfilePresetEntity preset,
   ) => matrix.copyWith(
+    gainRamp: matrix.gainRamp.select(preset.id),
     sampleRate: preset.sampleRate,
     bufferSize: preset.bufferSize,
     masterGain: preset.masterGain,

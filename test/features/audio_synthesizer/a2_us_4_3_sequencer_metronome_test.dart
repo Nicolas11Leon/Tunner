@@ -55,10 +55,10 @@ void main() {
       'sequencer real-time process_block path contains zero dynamic allocations or mutexes',
       () {
         final cSource = File(
-          'native/engine/tunner_sequencer.c',
+          'native/engine/tunner_sequencer_render.c',
         ).readAsStringSync();
 
-        final rtIdx = cSource.indexOf('void tunner_sequencer_process_block(');
+        final rtIdx = cSource.indexOf('void tunner_sequencer_process_with_gain_state(');
         expect(rtIdx, greaterThan(-1));
         final rtSection = cSource.substring(rtIdx);
 

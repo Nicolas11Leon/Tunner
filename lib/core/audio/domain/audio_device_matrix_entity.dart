@@ -1,9 +1,13 @@
 import 'dart:math' as math;
 import 'audio_device_entity.dart';
+import 'gain_ramp_preferences.dart';
 
 /// Entidad inmutable que representa el estado de enrutamiento y calibración
 /// de la Matriz de Dispositivos de Audio y Consola Maestra de Tunner Studio.
 class AudioDeviceMatrixEntity {
+  final GainRampPreferences gainRamp;
+  int get gainRampMs => gainRamp.milliseconds;
+
   final AudioDeviceEntity activeInputDevice;
   final AudioDeviceEntity activeOutputDevice;
   final AudioDeviceEntity? cueOutputDevice;
@@ -95,6 +99,7 @@ class AudioDeviceMatrixEntity {
     this.compRatio = 2.0,
     this.isCompBypassed = false,
     this.isMasterRecording = false,
+    this.gainRamp = const GainRampPreferences(),
     this.masterLimiterEnabled = true,
     this.masterLimiterThresholdDb = -0.3,
     this.masterLimiterReleaseMs = 50.0,
@@ -166,6 +171,7 @@ class AudioDeviceMatrixEntity {
     double? compRatio,
     bool? isCompBypassed,
     bool? isMasterRecording,
+    GainRampPreferences? gainRamp,
     bool? masterLimiterEnabled,
     double? masterLimiterThresholdDb,
     double? masterLimiterReleaseMs,
@@ -191,6 +197,7 @@ class AudioDeviceMatrixEntity {
       compRatio: compRatio ?? this.compRatio,
       isCompBypassed: isCompBypassed ?? this.isCompBypassed,
       isMasterRecording: isMasterRecording ?? this.isMasterRecording,
+      gainRamp: gainRamp ?? this.gainRamp,
       masterLimiterEnabled: masterLimiterEnabled ?? this.masterLimiterEnabled,
       masterLimiterThresholdDb:
           masterLimiterThresholdDb ?? this.masterLimiterThresholdDb,
@@ -218,6 +225,7 @@ class AudioDeviceMatrixEntity {
     'compRatio': compRatio,
     'isCompBypassed': isCompBypassed,
     'isMasterRecording': isMasterRecording,
+    'gainRamp': gainRamp.toJson(),
     'masterLimiterEnabled': masterLimiterEnabled,
     'masterLimiterThresholdDb': masterLimiterThresholdDb,
     'masterLimiterReleaseMs': masterLimiterReleaseMs,
@@ -278,6 +286,7 @@ class AudioDeviceMatrixEntity {
       compRatio: number('compRatio', 2.0),
       isCompBypassed: value<bool>('isCompBypassed', false),
       isMasterRecording: value<bool>('isMasterRecording', false),
+      gainRamp: GainRampPreferences.fromJson(json['gainRamp']),
       masterLimiterEnabled: value<bool>('masterLimiterEnabled', true),
       masterLimiterThresholdDb: number('masterLimiterThresholdDb', -0.3),
       masterLimiterReleaseMs: number('masterLimiterReleaseMs', 50.0),

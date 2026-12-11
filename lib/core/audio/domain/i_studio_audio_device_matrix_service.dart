@@ -31,6 +31,8 @@ abstract class IStudioAudioDeviceMatrixService
   Future<void> selectCueOutputDevice(String deviceId);
   Future<void> setSampleRate(int sampleRate);
 
+  bool get canSetGainRamp;
+  Future<void> setGainRampMs(int milliseconds);
   void setMasterGain(double gain);
   void setMasterGainDb(double db);
   void toggleMute();

@@ -14,3 +14,7 @@ cc -std=c11 -D_GNU_SOURCE -O1 -I"$engine_dir" \
   "$engine_dir/tests/dezippering_test.c" "$engine_dir"/tunner_*.c \
   -lm -ldl -pthread -o "$probe_dir/dezippering_test"
 "$probe_dir/dezippering_test"
+cc -std=c11 -D_GNU_SOURCE -O1 -I"$engine_dir" \
+  "$engine_dir/tests/sequencer_abi_v1_test.c" "$engine_dir"/tunner_*.c \
+  -lm -ldl -pthread -o "$probe_dir/sequencer_abi_v1_test"
+"$probe_dir/sequencer_abi_v1_test"

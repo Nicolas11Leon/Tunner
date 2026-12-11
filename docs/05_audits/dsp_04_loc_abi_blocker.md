@@ -1,5 +1,8 @@
 # Auditoría DSP-04: límite de archivos y compatibilidad binaria
 
+> Registro histórico del primer bloqueo de #867 en `20106f12`. La corrección restauró la cabecera pública, extrajo unidades C y conectó el ajuste a la consola maestra. El [plan de modularización](../01_implementation_plans/plan_dsp_04_modularizacion_abi.md) documenta el diseño y su validación.
+
+
 - **ID del Documento:** DOC-DSP-2026-650-BLOQUEO
 - **Título Oficial:** Bloqueos de LOC y ABI del motor C11
 - **Estado:** Draft

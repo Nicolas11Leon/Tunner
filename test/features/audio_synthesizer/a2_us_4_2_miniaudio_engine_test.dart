@@ -34,11 +34,11 @@ void main() {
       'duplex callback delegates to the instrumented interleaved render path',
       () {
         final cSource = File(
-          'native/engine/tunner_audio_engine.c',
+          'native/engine/tunner_audio_engine_mix.c',
         ).readAsStringSync();
 
         final start = cSource.indexOf(
-          'static void _tunner_ma_duplex_callback(',
+          'void _tunner_ma_duplex_callback(',
         );
         expect(start, greaterThanOrEqualTo(0));
         final end = cSource.indexOf('\n}', start);
