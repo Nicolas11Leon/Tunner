@@ -1,0 +1,7 @@
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Public Sonar project identifier, not a credential"
+regexTarget = "secret"
+regexes = ['''^Nicolas11Leon_Tunner$''']
