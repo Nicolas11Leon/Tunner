@@ -4,7 +4,7 @@ Global · En progreso · 2026-12-11 · Codex · PR #854
 
 ## 1. Alcance y objetivos
 
-Corregir el test de regresión de C mayor para esperar el resultado correcto del análisis DSP. La espera anterior terminaba ante cualquier acorde reconocido, incluso una triada provisional obtenida de una ventana parcial.
+Corregir las esperas del test de regresión de acordes entre captura y DSP. La espera de C mayor termina solo ante el resultado esperado; las dos esperas entre isolates permiten hasta 15 s bajo carga del runner, frente al límite anterior de 5 s.
 
 El cambio se limita a la condición de espera del test y a su documentación. No altera el filtro de banda ni el detector de producción.
 
@@ -15,8 +15,9 @@ Se usan Flutter y Dart fijados por el proyecto. No se agregan paquetes, dependen
 ## 3. Ejecución
 
 1. Hacer que el test espere simultáneamente símbolo C y calidad mayor.
-2. Ejecutar el corpus acústico de acordes.
-3. Relanzar el job de CI que ejecutó el test.
+2. Dar más tiempo a los dos resultados que cruzan el isolate de DSP.
+3. Ejecutar el corpus acústico y el test de integración de chord DSP.
+4. Relanzar el workflow del PR.
 
 ## 4. Reversión
 
