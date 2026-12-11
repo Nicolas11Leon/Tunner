@@ -425,6 +425,17 @@ class TunerScoreWorkspaceController {
     }
   }
 
+  void fillScoreMeasureRests(int index) {
+    final updated = _ctx.scoreEditorController.fillScoreMeasureRests(
+      _ctx.activePackage,
+      index,
+    );
+    if (identical(updated, _ctx.activePackage)) return;
+    _ctx.activePackage = updated;
+    commitActiveScoreMutation();
+    _ctx.notifyListeners();
+  }
+
   void addScoreMeasure() {
     _ctx.activePackage = _ctx.scoreEditorController.addScoreMeasure(
       _ctx.activePackage,

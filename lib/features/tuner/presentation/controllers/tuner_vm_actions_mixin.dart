@@ -338,6 +338,8 @@ mixin TunerVmActionsMixin on TunerVmBase {
       );
   void undoScoreEdit() => scoreWorkspaceCtrl.undoScoreEdit();
   void redoScoreEdit() => scoreWorkspaceCtrl.redoScoreEdit();
+  void fillScoreMeasureRests(int index) =>
+      scoreWorkspaceCtrl.fillScoreMeasureRests(index);
   void addScoreMeasure() => scoreWorkspaceCtrl.addScoreMeasure();
   void removeScoreMeasure(int measureIndex) =>
       scoreWorkspaceCtrl.removeScoreMeasure(measureIndex);

@@ -31,6 +31,7 @@ import '../../universal_importer/domain/canonical_pdf_exporter.dart';
 import '../../universal_importer/domain/i_score_parser_service.dart';
 import '../../universal_importer/domain/parsed_score_result_entity.dart';
 import '../domain/score_editor_domain.dart';
+import '../domain/measure_rhythm_validation.dart';
 
 /// Controlador cohesivo para edición de partituras (Memento Undo/Redo),
 /// exportación canónica (MusicXML/MIDI/ABC/PDF), transcripción en vivo y exportación de stems.
@@ -253,6 +254,16 @@ class ScoreEditorController {
 
   SongPackage? redoScoreEdit(SongPackage activePackage) =>
       _scoreHistory.redo(activePackage);
+
+  SongPackage fillScoreMeasureRests(SongPackage package, int index) {
+    if (index < 0 || index >= package.score.measures.length) return package;
+    final measure = package.score.measures[index];
+    final updated = MeasureRhythmValidation.inspect(measure).fill(measure);
+    if (identical(updated, measure)) return package;
+    _scoreHistory.recordState(package);
+    final measures = [...package.score.measures]..[index] = updated;
+    return package.copyWith(score: package.score.copyWith(measures: measures));
+  }
 
   SongPackage addScoreMeasure(SongPackage activePackage) {
     _scoreHistory.recordState(activePackage);
