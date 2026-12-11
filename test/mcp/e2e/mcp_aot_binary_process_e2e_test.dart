@@ -202,43 +202,30 @@ class _StdioMcpProcessClient {
 
 void main() {
   late String binaryPath;
-  String? expectedPrebuiltHash;
+  String? expectedBuildHash;
   Directory? tempBuildDir;
 
   setUpAll(() async {
     final binaryFileName = Platform.isWindows
         ? 'tunner_mcp_server.exe'
         : 'tunner_mcp_server';
-    final envBinary = Platform.environment['TUNNER_MCP_BINARY']?.trim();
-    final defaultPrebuilt = File(
-      'build${Platform.pathSeparator}mcp_cli${Platform.pathSeparator}'
-      'bundle${Platform.pathSeparator}bin${Platform.pathSeparator}$binaryFileName',
-    );
-
-    if (envBinary != null &&
-        envBinary.isNotEmpty &&
-        File(envBinary).existsSync()) {
-      binaryPath = File(envBinary).absolute.path;
-      final buildHashFile = File(
-        '${File(envBinary).parent.parent.parent.path}${Platform.pathSeparator}BUILD_HASH',
-      );
-      if (buildHashFile.existsSync()) {
-        final raw = buildHashFile.readAsStringSync().trim();
-        if (raw.isNotEmpty) expectedPrebuiltHash = raw;
+    final envBinary = Platform.environment['TUNNER_MCP_BINARY'];
+    final envHash = Platform.environment['TUNNER_BUILD_HASH'];
+    if (envHash != null) {
+      expectedBuildHash = envHash.trim();
+      if (expectedBuildHash!.isEmpty) {
+        fail('TUNNER_BUILD_HASH must not be empty when configured.');
       }
+    }
+    if (envBinary != null) {
+      if (envBinary.trim().isEmpty || !File(envBinary.trim()).existsSync()) {
+        fail('TUNNER_MCP_BINARY must point to an existing binary: $envBinary');
+      }
+      binaryPath = File(envBinary.trim()).absolute.path;
       return;
     }
-
-    if (defaultPrebuilt.existsSync()) {
-      binaryPath = defaultPrebuilt.absolute.path;
-      final buildHashFile = File(
-        'build${Platform.pathSeparator}mcp_cli${Platform.pathSeparator}BUILD_HASH',
-      );
-      if (buildHashFile.existsSync()) {
-        final raw = buildHashFile.readAsStringSync().trim();
-        if (raw.isNotEmpty) expectedPrebuiltHash = raw;
-      }
-      return;
+    if (expectedBuildHash != null) {
+      fail('TUNNER_BUILD_HASH requires an explicit TUNNER_MCP_BINARY.');
     }
 
     final dartExe = _resolveDartExecutable();
@@ -338,8 +325,12 @@ void main() {
         final buildHash = serverInfo['buildHash'];
         expect(buildHash, isA<String>());
         expect((buildHash as String).trim(), isNotEmpty);
-        if (expectedPrebuiltHash != null) {
-          expect(buildHash, equals(expectedPrebuiltHash));
+        if (expectedBuildHash != null) {
+          expect(
+            buildHash,
+            equals(expectedBuildHash),
+            reason: 'The AOT binary does not match the expected revision.',
+          );
         }
 
         // 2. notifications/initialized (must produce no response or error)
@@ -392,6 +383,9 @@ void main() {
           equals(tempWorkspace.resolveSymbolicLinksSync()),
         );
         final counts = healthData['registeredCounts'] as Map<String, dynamic>;
+        // Log values reported by the process, not a sidecar file.
+        // ignore: avoid_print
+        print('MCP AOT buildHash=$buildHash modules=${counts['modules']}');
         expect(
           counts['modules'],
           equals(TunnerMcpBootstrap.expectedModuleCount),

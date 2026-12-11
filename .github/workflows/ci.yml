@@ -293,6 +293,8 @@ jobs:
 
   mcp-aot-e2e:
     name: Build & E2E Test MCP AOT Server
+    env:
+      TUNNER_BUILD_HASH: ${{ github.sha }}
     needs: prep-native-dsp
     runs-on: ubuntu-latest
     timeout-minutes: 15
