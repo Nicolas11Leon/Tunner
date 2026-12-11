@@ -1,6 +1,6 @@
-# Índice de casos de uso
+# Índice maestro de casos de uso
 
-El catálogo reúne 271 especificaciones. El número identifica el caso en su archivo histórico. Si dos documentos comparten número, ambos aparecen con su título y enlace.
+El catálogo contiene **273 especificaciones** presentes en este directorio. Cada enlace apunta al archivo de origen y los títulos se toman de su encabezado. La numeración histórica puede repetirse; los identificadores duplicados se conservan como documentos independientes. El archivo `uc_715_validar_compas.md` conserva su identificador UC-715, fuera de la secuencia principal.
 
 ## 00–24
 
@@ -126,6 +126,7 @@ El catálogo reúne 271 especificaciones. El número identifica el caso en su ar
 | Número | Especificación |
 |---|---|
 | 100 | [Caso de Uso 100: Sistema Canónico de Entrada y Salida Full-Duplex en Core Audio con Matriz de Dispositivos](100_uc_core_audio_full_duplex_io_and_device_matrix.md) |
+| 100 | [UC-100: Aislamiento de tesitura del instrumento](100_uc_tuner_02_pasabanda.md) |
 | 101 | [Caso de Uso 101: Pro Studio Dashboard Hub, Activos Canónicos de Workspace y Terminal Interactiva Tunner OS](101_uc_pro_studio_dashboard_hub_workspace_assets_and_terminal_cli.md) |
 | 102 | [Caso de Uso 102: Consola Maestra de E/S de Hardware y Matriz Dinámica de Audio](102_uc_master_hardware_console_and_dynamic_device_matrix.md) |
 | 103 | [Caso de Uso 103: Reloj Maestro de Transporte Unificado y Sincronización Global de Estudio](103_uc_master_clock_and_global_studio_transport_sync.md) |
@@ -327,3 +328,10 @@ El catálogo reúne 271 especificaciones. El número identifica el caso en su ar
 | 268 | [Caso de Uso 268: Bus Universal de Drag and Drop en el Estudio Modular](268_uc_universal_drag_and_drop_modular_studio.md) |
 | 269 | [Caso de Uso 269: Presupuesto de Rendimiento, Hidratacion Perezosa y Pipeline Cero-Jank](269_uc_performance_budget_and_lazy_hydration.md) |
 | 270 | [Caso de Uso: Gestion de Canales de Audio Unificados y Perfiles Pro (`UC-270`)](270_uc_unified_audio_channels_and_pro_presets.md) |
+| 271 | [UC-271: Lectura escrita y de concierto en el afinador (TUNER-11)](271_uc_tuner_written_and_concert_pitch.md) |
+
+## Identificadores fuera de la secuencia principal
+
+| Número | Especificación |
+|---|---|
+| UC-715 | [UC-715: Validar y completar un compás](uc_715_validar_compas.md) |

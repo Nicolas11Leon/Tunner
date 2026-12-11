@@ -9,6 +9,7 @@ import 'package:tunner/core/design_system/data/studio_theme_catalog_service.dart
 import 'package:tunner/core/design_system/domain/studio_theme_skin_entity.dart';
 import 'package:tunner/core/file_system/data/studio_workspace_file_system_service.dart';
 import 'package:tunner/core/file_system/domain/i_platform_file_gateway.dart';
+import 'package:tunner/core/logging/domain/i_studio_logger.dart';
 import 'package:tunner/features/dj_console/data/dj_deck_audio_service.dart';
 
 class _FakePlatformFileGateway implements IPlatformFileGateway {
@@ -51,6 +52,17 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   group('StudioCompositionRoot & Isolated Services Tests (Ola 3)', () {
+    test('uses the explicitly injected logger as graph dependency', () {
+      const testLogger = NoOpStudioLogger();
+      final root = StudioCompositionRoot.create(
+        logger: testLogger,
+        disablePlatformPlugins: true,
+      );
+      addTearDown(root.dispose);
+
+      expect(root.logger, same(testLogger));
+    });
+
     test(
       'StudioCompositionRoot wires shared audioMatrixService and IPlatformFileGateway into TunerViewModel',
       () {

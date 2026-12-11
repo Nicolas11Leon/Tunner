@@ -16,9 +16,13 @@ import '../domain/studio_master_audio_mixer.dart';
 import '../domain/studio_master_biquad_filter.dart';
 import '../domain/studio_master_dynamics_processor.dart';
 import 'studio_master_capture_service.dart';
+import 'audio_matrix_native_control_synchronizer.dart';
+import 'audio_profile_preset_matrix_mapper.dart';
+import 'audio_matrix_channel_gain_plan.dart';
+import 'studio_master_dsp_chain_factory.dart';
+import 'audio_matrix_default_devices.dart';
 
-/// Servicio de infraestructura que gestiona la matriz de enrutamiento de dispositivos,
-/// la cadena de masterización DSP y la captura de audio en vivo de Tunner Studio.
+/// Orquesta matriz de dispositivos, DSP maestro y captura de audio en vivo.
 class StudioAudioDeviceMatrixService
     with StudioPureNotifierMixin
     implements IStudioAudioDeviceMatrixService {
@@ -84,13 +88,10 @@ class StudioAudioDeviceMatrixService
   }
 
   void _syncMasterStateToNative() {
-    final native = _nativeAudioEngine;
-    if (native != null && native.isNativeAvailable) {
-      native.setMasterGainDb(
-        StudioMasterAudioMixer.dbFromLinearGain(_matrix.effectiveMasterGain),
-      );
-      native.setMasterMute(_matrix.isMuted);
-    }
+    AudioMatrixNativeControlSynchronizer.syncMasterState(
+      _nativeAudioEngine,
+      _matrix,
+    );
   }
 
   /// Indica si el servicio opera en modo headless sin bucles visuales de vúmetro.
@@ -127,60 +128,25 @@ class StudioAudioDeviceMatrixService
   StudioMasterDynamicsProcessor get dynamicsProcessor => _dynamicsProcessor;
 
   void _initDspChain() {
-    _filterLow = StudioMasterBiquadFilter.lowShelf(
-      frequency: 100.0,
-      gainDb: _matrix.eqLowDb,
-      sampleRate: _matrix.sampleRate,
-    );
-    _filterMid = StudioMasterBiquadFilter.peaking(
-      frequency: 1000.0,
-      gainDb: _matrix.eqMidDb,
-      q: 1.0,
-      sampleRate: _matrix.sampleRate,
-    );
-    _filterHigh = StudioMasterBiquadFilter.highShelf(
-      frequency: 8000.0,
-      gainDb: _matrix.eqHighDb,
-      sampleRate: _matrix.sampleRate,
-    );
-    _dynamicsProcessor = StudioMasterDynamicsProcessor(
-      thresholdDb: _matrix.compThresholdDb,
-      ratio: _matrix.compRatio,
-      sampleRate: _matrix.sampleRate,
-    );
+    final chain = StudioMasterDspChainFactory.create(_matrix);
+    _filterLow = chain.low;
+    _filterMid = chain.mid;
+    _filterHigh = chain.high;
+    _dynamicsProcessor = chain.dynamics;
     _syncNativeMasterDsp();
   }
 
   void _syncNativeMasterDsp() {
-    final native = _nativeAudioEngine;
-    if (native != null && native.isNativeAvailable) {
-      native.setMasterEqBand(
-        0,
-        gainLinear: StudioMasterAudioMixer.linearGainFromDb(_matrix.eqLowDb),
-      );
-      native.setMasterEqBand(
-        1,
-        gainLinear: StudioMasterAudioMixer.linearGainFromDb(_matrix.eqMidDb),
-      );
-      native.setMasterEqBand(
-        2,
-        gainLinear: StudioMasterAudioMixer.linearGainFromDb(_matrix.eqHighDb),
-      );
-      native.setMasterEqBypass(_matrix.isEqBypassed);
-      native.setMasterCompThreshold(_matrix.compThresholdDb);
-      native.setMasterCompRatio(_matrix.compRatio);
-      native.setMasterCompBypass(_matrix.isCompBypassed);
-      native.setMasterMono(_matrix.isMono);
-    }
+    AudioMatrixNativeControlSynchronizer.syncMasterDsp(
+      _nativeAudioEngine,
+      _matrix,
+    );
   }
 
   INativeAudioEnginePort? get _nativeEngine => _nativeAudioEngine;
 
   void _reconfigureNativeEngine() {
-    _nativeEngine?.reconfigure(
-      sampleRate: _matrix.sampleRate,
-      blockSize: _matrix.bufferSize,
-    );
+    AudioMatrixNativeControlSynchronizer.reconfigure(_nativeEngine, _matrix);
   }
 
   Future<void> _initHardwareEndpoints() async {
@@ -234,9 +200,9 @@ class StudioAudioDeviceMatrixService
       }
 
       _matrix = _matrix.copyWith(
-        availableInputs: inputDevices.isNotEmpty
-            ? inputDevices
-            : [AudioDeviceEntity.systemDefault()],
+        availableInputs: AudioMatrixDefaultDevices.inputsOrDefault(
+          inputDevices,
+        ),
         availableOutputs: outputDevices,
         activeInputDevice: activeIn,
         activeOutputDevice: activeOut,
@@ -252,17 +218,7 @@ class StudioAudioDeviceMatrixService
   }
 
   List<AudioDeviceEntity> _getAvailableOutputs() {
-    return [
-      AudioDeviceEntity.defaultOutput(),
-      AudioDeviceEntity.cueHeadphones(),
-      const AudioDeviceEntity(
-        id: 'external_dac_usb',
-        label: 'Interfaz USB / DAC Externo',
-        direction: AudioDeviceDirection.output,
-        channels: 2,
-        supportedSampleRates: [44100, 48000, 96000],
-      ),
-    ];
+    return AudioMatrixDefaultDevices.outputs();
   }
 
   void _persistState() {
@@ -426,25 +382,7 @@ class StudioAudioDeviceMatrixService
     _previousMatrixState = previousState;
 
     try {
-      _matrix = _matrix.copyWith(
-        sampleRate: preset.sampleRate,
-        bufferSize: preset.bufferSize,
-        masterGain: preset.masterGain,
-        isMuted: preset.isMuted,
-        isDimmed: preset.isDimmed,
-        isMono: preset.isMono,
-        channelRoutings: preset.channelRoutings,
-        eqLowDb: preset.eqLowDb,
-        eqMidDb: preset.eqMidDb,
-        eqHighDb: preset.eqHighDb,
-        isEqBypassed: preset.isEqBypassed,
-        compThresholdDb: preset.compThresholdDb,
-        compRatio: preset.compRatio,
-        isCompBypassed: preset.isCompBypassed,
-        masterLimiterEnabled: preset.masterLimiterEnabled,
-        masterLimiterThresholdDb: preset.masterLimiterThresholdDb,
-        masterLimiterReleaseMs: preset.masterLimiterReleaseMs,
-      );
+      _matrix = AudioProfilePresetMatrixMapper.apply(_matrix, preset);
 
       _initDspChain();
       _applyMasterGainToOutputs();
@@ -626,17 +564,11 @@ class StudioAudioDeviceMatrixService
   }
 
   void _applyMasterGainToOutputs() {
-    final effGain = _matrix.effectiveMasterGain;
-    for (final channelId in _matrix.channelRoutings.keys) {
-      final routing = _matrix.channelRoutings[channelId] ?? 'master';
-      final ch = _outputEngine.getChannel(channelId);
-      if (routing == 'mute') {
-        unawaited(ch.setVolume(0.0));
-      } else if (routing == 'cue') {
-        unawaited(ch.setVolume(0.85));
-      } else {
-        unawaited(ch.setVolume((1.0 * effGain).clamp(0.0, 1.0)));
-      }
+    for (final entry in AudioMatrixChannelGainPlan.fromMatrix(
+      _matrix,
+    ).entries) {
+      final channel = _outputEngine.getChannel(entry.key);
+      unawaited(channel.setVolume(entry.value));
     }
   }
 
