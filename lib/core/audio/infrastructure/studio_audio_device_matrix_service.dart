@@ -1,8 +1,6 @@
 import 'dart:async';
 import 'dart:math' as math;
 import 'dart:typed_data';
-import '../../../features/audio_synthesizer/data/native_audio_engine_ffi.dart';
-import '../../../features/audio_synthesizer/data/native_studio_audio_engine.dart';
 import '../../domain/i_studio_listenable.dart';
 import '../../logging/domain/i_studio_logger.dart';
 import '../domain/audio_device_entity.dart';
@@ -10,6 +8,7 @@ import '../domain/audio_device_matrix_entity.dart';
 import '../domain/audio_profile_preset_entity.dart';
 import '../domain/i_studio_audio_device_matrix_service.dart';
 import '../domain/i_studio_audio_engine.dart';
+import '../domain/i_native_audio_engine_port.dart';
 import '../domain/i_studio_audio_hardware_persistence_service.dart';
 import '../domain/i_studio_audio_input_engine.dart';
 import '../domain/i_studio_master_capture_service.dart';
@@ -27,7 +26,7 @@ class StudioAudioDeviceMatrixService
   final IStudioAudioInputEngine _inputEngine;
   final IStudioAudioHardwarePersistenceService? _persistenceService;
   final StudioMasterCaptureService _captureService;
-  final NativeAudioEngineFfi? _nativeAudioEngine;
+  final INativeAudioEnginePort? _nativeAudioEngine;
   final IStudioLogger _logger;
   final bool _headless;
 
@@ -54,7 +53,7 @@ class StudioAudioDeviceMatrixService
     required IStudioAudioInputEngine inputEngine,
     IStudioAudioHardwarePersistenceService? persistenceService,
     IStudioMasterCaptureService? captureService,
-    NativeAudioEngineFfi? nativeAudioEngine,
+    INativeAudioEnginePort? nativeAudioEngine,
     AudioDeviceMatrixEntity? initialMatrix,
     IStudioLogger logger = const NoOpStudioLogger(),
     bool headless = false,
@@ -66,10 +65,10 @@ class StudioAudioDeviceMatrixService
            : StudioMasterCaptureService(logger: logger),
        _nativeAudioEngine =
            nativeAudioEngine ??
-           (outputEngine is NativeStudioAudioEngine
-               ? outputEngine.nativeEngine
-               : (outputEngine is NativeAudioEngineFfi
-                     ? outputEngine as NativeAudioEngineFfi
+           (outputEngine is INativeAudioEngineProvider
+               ? (outputEngine as INativeAudioEngineProvider).nativeEngine
+               : (outputEngine is INativeAudioEnginePort
+                     ? outputEngine as INativeAudioEnginePort
                      : null)),
        _logger = logger,
        _headless = headless,
@@ -152,8 +151,8 @@ class StudioAudioDeviceMatrixService
 
   void _syncNativeMasterDsp() {
     final engine = _outputEngine;
-    if (engine is NativeStudioAudioEngine) {
-      final native = engine.nativeEngine;
+    if (engine is INativeAudioEngineProvider) {
+      final native = (engine as INativeAudioEngineProvider).nativeEngine;
       if (native.isNativeAvailable) {
         native.setMasterEqBand(
           0,
@@ -176,10 +175,10 @@ class StudioAudioDeviceMatrixService
     }
   }
 
-  NativeAudioEngineFfi? get _nativeEngine {
+  INativeAudioEnginePort? get _nativeEngine {
     final engine = _outputEngine;
-    if (engine is NativeStudioAudioEngine) {
-      return engine.nativeEngine;
+    if (engine is INativeAudioEngineProvider) {
+      return (engine as INativeAudioEngineProvider).nativeEngine;
     }
     return null;
   }
