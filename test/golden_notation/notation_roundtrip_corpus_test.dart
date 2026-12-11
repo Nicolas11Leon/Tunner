@@ -18,24 +18,10 @@ import 'notation_corpus_catalog.dart';
 /// Verified known defects per corpus piece ID and roundtrip stage.
 /// Every entry was verified by running the suite against the current parsers/exporters.
 const Map<String, String> _musicXmlKnownDefects = {
-  'P05':
-      'Known defect TH-04 (A2-US-5.1): MusicXmlScoreParser destruye ortografia de bemoles al mapear step/alter via escala cromatica en sostenidos',
-  'P06':
-      'Known defect TH-04 (A2-US-5.1): MusicXmlScoreParser destruye ortografia de bemoles al mapear step/alter via escala cromatica en sostenidos',
-  'P07':
-      'Known defect TH-04 (A2-US-5.1): MusicXmlScoreParser destruye ortografia de bemoles al mapear step/alter via escala cromatica en sostenidos',
-  'P08':
-      'Known defect TH-04 (A2-US-5.1): MusicXmlScoreParser destruye ortografia de bemoles al mapear step/alter via escala cromatica en sostenidos',
-  'P09':
-      'Known defect TH-04 (A2-US-5.1): MusicXmlScoreParser destruye dobles alteraciones al mapear step/alter via escala cromatica',
-  'P10':
-      'Known defect TH-04 (A2-US-5.1): MusicXmlScoreParser destruye ortografia de bemoles al mapear step/alter via escala cromatica',
   'P18':
       'Known defect TH-07 (A2-US-5.1): MusicXmlScoreParser redondea duraciones a rejilla de semicorcheas (TH-02) sin <time-modification> en tresillos',
   'P19':
       'Known defect TH-07 (A2-US-5.1): MusicXmlScoreParser redondea duraciones a rejilla de semicorcheas (TH-02) sin <time-modification> en tresillos de negras',
-  'P20':
-      'Known defect TH-07 (A2-US-5.1): MusicXmlScoreParser redondea duraciones a rejilla de semicorcheas (TH-02) sin <time-modification> en cincillos',
   'P24':
       'Known defect TH-06 (A2-US-5.1): MusicXmlScoreParser ignora <transpose> para partes transpositoras en Sib',
   'P25':
@@ -51,24 +37,6 @@ const Map<String, String> _musicXmlKnownDefects = {
 };
 
 const Map<String, String> _midiKnownDefects = {
-  'P01':
-      'Known defect TH-23 (A2-US-5.4): MidiScoreParser ignora meta evento 0x59 (armadura de Sol Mayor)',
-  'P02':
-      'Known defect TH-23 (A2-US-5.4): MidiScoreParser ignora meta evento 0x59 (armadura de Re Mayor)',
-  'P03':
-      'Known defect TH-23 (A2-US-5.4): MidiScoreParser ignora meta evento 0x59 (armadura de La Mayor)',
-  'P04':
-      'Known defect TH-23 (A2-US-5.4): MidiScoreParser ignora meta evento 0x59 (armadura de Mi Mayor)',
-  'P05':
-      'Known defect TH-23 (A2-US-5.4): MidiScoreParser ignora meta evento 0x59 (armadura de Fa Mayor) y deletrea en sostenidos',
-  'P06':
-      'Known defect TH-23 (A2-US-5.4): MidiScoreParser ignora meta evento 0x59 (armadura de Sib Mayor) y deletrea en sostenidos',
-  'P07':
-      'Known defect TH-23 (A2-US-5.4): MidiScoreParser ignora meta evento 0x59 (armadura de Mib Mayor) y deletrea en sostenidos',
-  'P08':
-      'Known defect TH-23 (A2-US-5.4): MidiScoreParser ignora meta evento 0x59 (armadura de Lab Mayor) y deletrea en sostenidos',
-  'P10':
-      'Known defect TH-23 (A2-US-5.4): MidiScoreParser ignora meta evento 0x59 (armadura)',
   'P12':
       'Known defect TH-22 (A2-US-5.4): MidiScoreParser trunca notas que cruzan la barra de compas sin dividirlas con ligadura (TH-16 A2-US-5.3)',
   'P13':
@@ -79,18 +47,6 @@ const Map<String, String> _midiKnownDefects = {
       'Known defect TH-24 (A2-US-5.4): MidiScoreParser cuantiza a semicorcheas enteras destruyendo tresillos de negras',
   'P20':
       'Known defect TH-24 (A2-US-5.4): MidiScoreParser cuantiza a semicorcheas enteras destruyendo cincillos de semicorcheas',
-  'P21':
-      'Known defect TH-21 (A2-US-5.4): MidiScoreParser colapsa multiples pistas/canales en voz 1 y pentagrama 1',
-  'P23':
-      'Known defect TH-21 (A2-US-5.4): MidiScoreParser colapsa pistas de Grand Staff en un solo pentagrama y voz',
-  'P24':
-      'Known defect TH-23 (A2-US-5.4): MidiScoreParser ignora meta evento 0x59 (armadura de concierto) en instrumento transpositor Sib',
-  'P25':
-      'Known defect TH-23 (A2-US-5.4): MidiScoreParser ignora meta evento 0x59 (armadura de concierto) en instrumento transpositor Mib',
-  'P26':
-      'Known defect TH-23 (A2-US-5.4): MidiScoreParser ignora meta evento 0x59 (armadura de concierto) en instrumento transpositor Fa',
-  'P27':
-      'Known defect TH-19 (A2-US-5.4): MidiScoreParser sobrescribe el BPM global con el ultimo meta evento 0x51 destruyendo el tempo map',
   'P28':
       'Known defect TH-18 (A2-US-5.3): CanonicalMidiExporter fija velocity=96 descartando dinamicas expresivas',
   'P29':
@@ -338,8 +294,10 @@ void _assertScoreMatchesExpectation({
         reason: '${piece.id} [$format] m$mIdx[$i] staff mismatch',
       );
 
-      final expectedStartTicks = (en.startQuarter * 4.0);
-      final expectedDurTicks = (en.durationQuarters * 4.0);
+      final expectedStartTicks =
+          en.startQuarter * score.measures[mIdx].ticksPerQuarter;
+      final expectedDurTicks =
+          en.durationQuarters * score.measures[mIdx].ticksPerQuarter;
       expect(
         an.startTick.toDouble(),
         closeTo(expectedStartTicks, 0.01),
