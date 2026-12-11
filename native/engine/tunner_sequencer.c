@@ -341,6 +341,23 @@ static void _seq_trigger_note_on(
     voice->panic_step = 0.0f;
 }
 
+/* DSP-04: fixed 5 ms ramp, N = round(fs * 0.005), at least one frame. */
+static void _seq_gain_set(float current, float target, uint32_t sample_rate,
+                          float* stored_target, float* step, uint32_t* remaining) {
+    uint32_t frames = (uint32_t)lround((double)sample_rate * 0.005);
+    if (frames == 0u) frames = 1u;
+    *stored_target = target;
+    *step = (target - current) / (float)frames;
+    *remaining = frames;
+}
+static float _seq_gain_next(float* current, float target, float step, uint32_t* remaining) {
+    if (*remaining > 0u) {
+        *current += step;
+        if (--*remaining == 0u) *current = target;
+    }
+    return *current;
+}
+
 static float _seq_render_clicks_sample(TunnerSequencer* seq) {
     float sum = 0.0f;
     double inv_sr = 1.0 / (double)((seq->sample_rate > 0u) ? seq->sample_rate : 48000u);
@@ -369,7 +386,8 @@ static float _seq_render_clicks_sample(TunnerSequencer* seq) {
             cv->active = 0u;
         }
     }
-    return sum * seq->metronome_gain;
+    return sum * _seq_gain_next(&seq->metronome_gain, seq->metronome_gain_target,
+                                seq->metronome_gain_step, &seq->metronome_gain_remaining);
 }
 
 static float _seq_render_voices_sample(TunnerSequencer* seq) {
@@ -410,7 +428,8 @@ static float _seq_render_voices_sample(TunnerSequencer* seq) {
             voice->phase -= TUNNER_SEQ_TWO_PI;
         }
     }
-    return sum * seq->score_gain;
+    return sum * _seq_gain_next(&seq->score_gain, seq->score_gain_target,
+                                seq->score_gain_step, &seq->score_gain_remaining);
 }
 
 static void _seq_seek_to_tick_internal(TunnerSequencer* seq, uint64_t target_tick) {
@@ -528,10 +547,14 @@ static void _seq_apply_command(TunnerSequencer* seq, const TunnerSeqCommand* cmd
             seq->loop_end_tick = (cmd->u64_2 > cmd->u64_1) ? cmd->u64_2 : (cmd->u64_1 + TUNNER_SEQ_PPQ);
             break;
         case TUNNER_SEQ_CMD_SET_METRONOME_GAIN:
-            seq->metronome_gain = _seq_clamp_f((float)cmd->d1, 0.0f, 2.0f);
+            _seq_gain_set(seq->metronome_gain, _seq_clamp_f((float)cmd->d1, 0.0f, 2.0f),
+                          seq->sample_rate, &seq->metronome_gain_target,
+                          &seq->metronome_gain_step, &seq->metronome_gain_remaining);
             break;
         case TUNNER_SEQ_CMD_SET_SCORE_GAIN:
-            seq->score_gain = _seq_clamp_f((float)cmd->d1, 0.0f, 2.0f);
+            _seq_gain_set(seq->score_gain, _seq_clamp_f((float)cmd->d1, 0.0f, 2.0f),
+                          seq->sample_rate, &seq->score_gain_target,
+                          &seq->score_gain_step, &seq->score_gain_remaining);
             break;
         case TUNNER_SEQ_CMD_TRIGGER_CLICK:
             _seq_trigger_click_with_gain(
@@ -600,6 +623,8 @@ TUNNER_SEQ_EXPORT void tunner_sequencer_init(
     seq->score_enabled = 1u;
     seq->metronome_gain = 1.0f;
     seq->score_gain = 1.0f;
+    seq->score_gain_target = 1.0f;
+    seq->metronome_gain_target = 1.0f;
     seq->meter_numerator = 4u;
     seq->meter_denominator = 4u;
     seq->ticks_per_beat = TUNNER_SEQ_PPQ;

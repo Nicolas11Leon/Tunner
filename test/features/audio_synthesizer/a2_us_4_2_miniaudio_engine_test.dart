@@ -78,7 +78,7 @@ void main() {
     test(
       'pull graph routes sources -> tracks -> buses -> master with dB gain and float headroom',
       () {
-        final engine = NativeAudioEngineFfi(sampleRate: 48000, blockSize: 128);
+        final engine = NativeAudioEngineFfi(sampleRate: 48000, blockSize: 512);
         addTearDown(engine.dispose);
 
         // Disable limiter to verify pure float headroom without tanh/clipping (SYN-12/SYN-13)
@@ -87,29 +87,29 @@ void main() {
         expect(engine.setTrackRouteBus(1, 0), equals(0));
         // Constant DC 0.8 on both tracks with -0.0 dB gain and center pan (0.7071 each)
         // Sum on L/R per track = 0.8 * 0.70710678 = 0.565685, two tracks = 1.13137 (> 1.0 in float!)
-        final dc = Float32List.fromList(List<double>.filled(128, 0.8));
+        final dc = Float32List.fromList(List<double>.filled(512, 0.8));
         expect(engine.setTrackGainDb(0, 0.0, rampMs: 0.0), equals(0));
         expect(engine.setTrackGainDb(1, 0.0, rampMs: 0.0), equals(0));
         expect(engine.setTrackPan(0, 0.0, rampMs: 0.0), equals(0));
         expect(engine.setTrackPan(1, 0.0, rampMs: 0.0), equals(0));
-        expect(engine.writeTrackPcm(0, dc, dc), equals(128));
-        expect(engine.writeTrackPcm(1, dc, dc), equals(128));
+        expect(engine.writeTrackPcm(0, dc, dc), equals(512));
+        expect(engine.writeTrackPcm(1, dc, dc), equals(512));
 
-        final left = Float32List(128);
-        final right = Float32List(128);
+        final left = Float32List(512);
+        final right = Float32List(512);
         expect(engine.renderBlock(leftOut: left, rightOut: right), equals(0));
 
         final expectedSum = 2.0 * 0.8 * math.sqrt(0.5);
-        expect(left[64], closeTo(expectedSum, 1e-4));
-        expect(right[64], closeTo(expectedSum, 1e-4));
-        expect(left[64], greaterThan(1.0));
+        expect(left[300], closeTo(expectedSum, 1e-4));
+        expect(right[300], closeTo(expectedSum, 1e-4));
+        expect(left[300], greaterThan(1.0));
 
         // Verify -6.0206 dB halves amplitude on single track
         expect(engine.setTrackMute(1, true), equals(0));
         expect(engine.setTrackGainDb(0, -6.0206, rampMs: 0.0), equals(0));
-        expect(engine.writeTrackPcm(0, dc, dc), equals(128));
+        expect(engine.writeTrackPcm(0, dc, dc), equals(512));
         expect(engine.renderBlock(leftOut: left, rightOut: right), equals(0));
-        expect(left[64], closeTo(0.5 * 0.8 * math.sqrt(0.5), 1e-4));
+        expect(left[300], closeTo(0.5 * 0.8 * math.sqrt(0.5), 1e-4));
       },
     );
 
@@ -186,12 +186,12 @@ void main() {
     );
 
     test('supports aux sends, track mute/solo, and bus mute/solo routing', () {
-      final engine = NativeAudioEngineFfi(sampleRate: 48000, blockSize: 64);
+      final engine = NativeAudioEngineFfi(sampleRate: 48000, blockSize: 512);
       addTearDown(engine.dispose);
 
       expect(engine.setMasterLimiter(enabled: false), equals(0));
-      final sigA = Float32List.fromList(List<double>.filled(64, 0.6));
-      final sigB = Float32List.fromList(List<double>.filled(64, 0.4));
+      final sigA = Float32List.fromList(List<double>.filled(512, 0.6));
+      final sigB = Float32List.fromList(List<double>.filled(512, 0.4));
 
       // Track 0 -> Bus 0 + Aux Send to Bus 1 (-6.0206 dB = 0.5)
       expect(engine.setTrackPan(0, -1.0, rampMs: 0.0), equals(0));
@@ -202,31 +202,31 @@ void main() {
       expect(engine.setTrackSendDb(0, 1, -6.0206, rampMs: 0.0), equals(0));
       expect(engine.setTrackRouteBus(1, 0), equals(0));
 
-      final left = Float32List(64);
-      final right = Float32List(64);
+      final left = Float32List(512);
+      final right = Float32List(512);
 
       // Mute Bus 0 -> only Bus 1 aux send (0.6 * 0.5 = 0.3) reaches Master
       expect(engine.setBusMute(0, true), equals(0));
-      expect(engine.writeTrackPcm(0, sigA, sigA), equals(64));
-      expect(engine.writeTrackPcm(1, sigB, sigB), equals(64));
+      expect(engine.writeTrackPcm(0, sigA, sigA), equals(512));
+      expect(engine.writeTrackPcm(1, sigB, sigB), equals(512));
       expect(engine.renderBlock(leftOut: left, rightOut: right), equals(0));
-      expect(left[32], closeTo(0.3, 1e-3));
+      expect(left[300], closeTo(0.3, 1e-3));
 
       // Unmute Bus 0 and solo Track 1 -> Track 0 silenced (including its send)
       expect(engine.setBusMute(0, false), equals(0));
       expect(engine.setTrackSolo(1, true), equals(0));
-      expect(engine.writeTrackPcm(0, sigA, sigA), equals(64));
-      expect(engine.writeTrackPcm(1, sigB, sigB), equals(64));
+      expect(engine.writeTrackPcm(0, sigA, sigA), equals(512));
+      expect(engine.writeTrackPcm(1, sigB, sigB), equals(512));
       expect(engine.renderBlock(leftOut: left, rightOut: right), equals(0));
-      expect(left[32], closeTo(0.4, 1e-3));
+      expect(left[300], closeTo(0.4, 1e-3));
 
       // Bus solo: soloing Bus 1 silences Bus 0
       expect(engine.setTrackSolo(1, false), equals(0));
       expect(engine.setBusSolo(1, true), equals(0));
-      expect(engine.writeTrackPcm(0, sigA, sigA), equals(64));
-      expect(engine.writeTrackPcm(1, sigB, sigB), equals(64));
+      expect(engine.writeTrackPcm(0, sigA, sigA), equals(512));
+      expect(engine.writeTrackPcm(1, sigB, sigB), equals(512));
       expect(engine.renderBlock(leftOut: left, rightOut: right), equals(0));
-      expect(left[32], closeTo(0.3, 1e-3));
+      expect(left[300], closeTo(0.3, 1e-3));
     });
 
     test(
@@ -394,7 +394,7 @@ void main() {
     );
 
     test(
-      'AUDIO-US-1.3: paused or muted track does not advance deck_play_pos',
+      'AUDIO-US-1.3: paused track does not advance deck_play_pos',
       () {
         final engine = NativeAudioEngineFfi(sampleRate: 48000, blockSize: 128);
         addTearDown(engine.dispose);
