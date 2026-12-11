@@ -1,3 +1,4 @@
+import '../../../core/audio/domain/i_sequencer_transport_port.dart';
 import '../../../core/domain/theory/tempo_map.dart';
 
 /// Estado del transporte unificado del secuenciador y metronomo.
@@ -108,16 +109,13 @@ class SequencerTransportSnapshot {
 }
 
 /// Contrato de dominio puro para el secuenciador sample-accurate y metronomo en el grafo de audio.
-abstract class ISampleAccurateSequencer {
+abstract class ISampleAccurateSequencer implements ISequencerTransportPort {
   int get sampleRate;
-  bool get isAvailable;
 
   int setTempoMap(TempoMap tempoMap);
   int setScoreNotes(List<SequencerNoteEvent> notes, {int totalTicks = 0});
 
-  int setBpm(double bpm);
   int clearBpmOverride();
-  int setMeter(int numerator, int denominator);
 
   int setMetronomeEnabled(bool enabled);
   int setScoreEnabled(bool enabled);
@@ -125,9 +123,6 @@ abstract class ISampleAccurateSequencer {
   int setScoreGain(double linearGain);
   int setLoop({required bool enabled, int startTick = 0, int endTick = 0});
 
-  int play();
-  int pause();
-  int stop();
   int seekToTick(int tick);
   int seekToSample(int samplePosition);
 
