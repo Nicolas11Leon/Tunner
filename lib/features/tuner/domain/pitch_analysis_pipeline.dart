@@ -11,6 +11,7 @@ import '../../chord_analyzer/domain/polyphonic_multitone_detector.dart';
 import '../../chord_analyzer/domain/polyphonic_pitch_entity.dart';
 import 'instrument_acoustic_filter.dart';
 import 'instrument_bandpass_filter.dart';
+import 'pitch_stability_filter.dart';
 import 'package:tunner/core/music_domain/mcleod_pitch_method.dart';
 import 'microphone_calibration_models.dart';
 import 'pcm16_chunk_decoder.dart';
@@ -72,6 +73,7 @@ class PitchAnalysisPipeline {
   final SignalConditioningFilter _filter = SignalConditioningFilter();
   final InstrumentBandpassFilter _bandpass = InstrumentBandpassFilter();
   final ToneLockTracker _toneLock = ToneLockTracker();
+  final PitchStabilityFilter _pitchStability = PitchStabilityFilter();
   final Pcm16ChunkDecoder _decoder = Pcm16ChunkDecoder();
   final McleodScratch _mpmScratch = McleodScratch();
   final Float64List _telemetryWindow = Float64List(
@@ -207,6 +209,7 @@ class PitchAnalysisPipeline {
     _applyGeometry(resetSliding: true);
     _filter.reset();
     _toneLock.reset();
+    _pitchStability.reset();
     _chordRecognizer.reset();
     _decoder.reset();
   }
@@ -237,6 +240,7 @@ class PitchAnalysisPipeline {
     );
     _filter.reset();
     _toneLock.reset();
+    _pitchStability.reset();
   }
 
   void applyInstrumentFilter(InstrumentAcousticFilterConfig config) {
@@ -249,6 +253,7 @@ class PitchAnalysisPipeline {
     );
     _applyGeometry(resetSliding: false);
     _toneLock.reset();
+    _pitchStability.reset();
   }
 
   double get _effectiveMinClarity => _filterConfig.enabled
@@ -310,7 +315,12 @@ class PitchAnalysisPipeline {
           );
           if (confirmed != null) {
             hasConfirmed = true;
-            confirmedPitch = confirmed;
+            confirmedPitch = _pitchStability.process(
+              confirmed,
+              timeMs: _filterConfig.pitchSmoothingMs,
+              hop: chunkLen,
+              sampleRate: _sampleRate,
+            );
             confirmedClarity = result.clarity;
             confirmedRms = result.rms;
             telemetryLength = math.min(
@@ -323,9 +333,12 @@ class PitchAnalysisPipeline {
               _sliding,
               _filled - telemetryLength,
             );
+          } else {
+            _pitchStability.reset();
           }
         } else {
           _toneLock.reset();
+          _pitchStability.reset();
         }
 
         if (_chordRecognitionEnabled) {
