@@ -17,7 +17,7 @@ class ArchitectureDebtEntry {
 
 /// Known boundary violations (`ARCH-04`, `ARCH-09`) pending remediation.
 const List<ArchitectureDebtEntry> kAllowlistedBoundaryViolations = [
-  // Existing core/patchbay/native-engine boundary debt tracked by ARCH-01/04.
+  // Existing patchbay/native-engine boundary debt tracked by ARCH-04.
   ArchitectureDebtEntry(
     key:
         'domainPurity:core/channels/domain/studio_patchbay_routing_service.dart->features/audio_synthesizer/data/native_audio_engine_ffi.dart',
@@ -29,18 +29,6 @@ const List<ArchitectureDebtEntry> kAllowlistedBoundaryViolations = [
         'domainPurity:core/channels/domain/studio_patchbay_routing_service.dart->core/audio/infrastructure/studio_audio_device_matrix_service.dart',
     auditId: 'ARCH-04',
     note: 'Patchbay domain still references the audio matrix implementation.',
-  ),
-  ArchitectureDebtEntry(
-    key:
-        'coreIsolation:core/audio/infrastructure/studio_audio_device_matrix_service.dart->features/audio_synthesizer/data/native_audio_engine_ffi.dart',
-    auditId: 'ARCH-01',
-    note: 'Audio matrix still imports the feature-owned native engine adapter.',
-  ),
-  ArchitectureDebtEntry(
-    key:
-        'coreIsolation:core/audio/infrastructure/studio_audio_device_matrix_service.dart->features/audio_synthesizer/data/native_studio_audio_engine.dart',
-    auditId: 'ARCH-01',
-    note: 'Audio matrix still imports the feature-owned engine wrapper.',
   ),
   ArchitectureDebtEntry(
     key:
