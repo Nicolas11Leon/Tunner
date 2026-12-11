@@ -3,6 +3,8 @@
 )
 library;
 
+import '../../../core/audio/domain/i_native_audio_engine_port.dart';
+
 import 'dart:ffi';
 import 'dart:io';
 import 'dart:math' as math;
@@ -10,7 +12,6 @@ import 'dart:typed_data';
 
 import 'package:ffi/ffi.dart';
 import '../../../core/audio/domain/audio_device_entity.dart';
-import '../../../core/audio/domain/i_master_bus_audio_tap.dart';
 
 /// Capacidades estaticas sincronizadas con `native/engine/tunner_audio_engine.h`.
 const int kTunnerEngineMaxTracks = 16;
@@ -875,7 +876,7 @@ class _NativeEngineResources {
 /// Wrapper FFI del motor nativo de audio en tiempo real (`libtunner_audio_engine`).
 /// Administra la vida util del grafo pull en C11, cola SPSC Dart -> C y lectura de medidores
 /// en memoria compartida sin asignaciones en el callback.
-class NativeAudioEngineFfi implements IMasterBusAudioTap {
+class NativeAudioEngineFfi implements INativeAudioEnginePort {
   static const int trackSequencer = 0;
   static const int trackMetronome = 1;
   static const int trackSynthPoly = 2;
@@ -1277,6 +1278,7 @@ class NativeAudioEngineFfi implements IMasterBusAudioTap {
     return _getSequencerFn(_res.enginePtr);
   }
 
+  @override
   List<AudioDeviceEntity> listPlaybackDevices() {
     if (!isNativeAvailable) {
       return [
@@ -1325,11 +1327,13 @@ class NativeAudioEngineFfi implements IMasterBusAudioTap {
     }
   }
 
+  @override
   int reconfigure({required int sampleRate, required int blockSize}) {
     if (!isNativeAvailable || _res.enginePtr == nullptr) return -1;
     return _reconfigureFn(_res.enginePtr, sampleRate, blockSize);
   }
 
+  @override
   int selectOutputDevice(String deviceId) {
     if (!isNativeAvailable || _res.enginePtr == nullptr) return -1;
     final ptr = deviceId.toNativeUtf8();
@@ -1340,6 +1344,7 @@ class NativeAudioEngineFfi implements IMasterBusAudioTap {
     }
   }
 
+  @override
   int selectCueOutputDevice(String deviceId) {
     if (!isNativeAvailable || _res.enginePtr == nullptr) return -1;
     final ptr = deviceId.toNativeUtf8();
@@ -1637,6 +1642,7 @@ class NativeAudioEngineFfi implements IMasterBusAudioTap {
     );
   }
 
+  @override
   int setMasterGainDb(double gainDb, {double rampMs = 5.0}) {
     return _enqueue(
       TunnerEngineCommandType.setMasterGainDb,
@@ -1648,6 +1654,7 @@ class NativeAudioEngineFfi implements IMasterBusAudioTap {
     );
   }
 
+  @override
   int setMasterMute(bool muted) {
     return _enqueue(
       TunnerEngineCommandType.setMasterMute,
@@ -1659,6 +1666,7 @@ class NativeAudioEngineFfi implements IMasterBusAudioTap {
     );
   }
 
+  @override
   int setMasterLimiter({
     required bool enabled,
     double thresholdDb = -0.3,
@@ -1674,6 +1682,7 @@ class NativeAudioEngineFfi implements IMasterBusAudioTap {
     );
   }
 
+  @override
   int setMasterEqBand(
     int band, {
     required double gainLinear,
@@ -1690,6 +1699,7 @@ class NativeAudioEngineFfi implements IMasterBusAudioTap {
     );
   }
 
+  @override
   int setMasterEqBypass(bool bypassed, {double rampMs = 5.0}) {
     return _enqueue(
       TunnerEngineCommandType.setMasterEqBypass,
@@ -1701,6 +1711,7 @@ class NativeAudioEngineFfi implements IMasterBusAudioTap {
     );
   }
 
+  @override
   int setMasterCompThreshold(double thresholdDb) {
     return _enqueue(
       TunnerEngineCommandType.setMasterCompThreshold,
@@ -1712,6 +1723,7 @@ class NativeAudioEngineFfi implements IMasterBusAudioTap {
     );
   }
 
+  @override
   int setMasterCompRatio(double ratio) {
     return _enqueue(
       TunnerEngineCommandType.setMasterCompRatio,
@@ -1723,6 +1735,7 @@ class NativeAudioEngineFfi implements IMasterBusAudioTap {
     );
   }
 
+  @override
   int setMasterCompBypass(bool bypassed) {
     return _enqueue(
       TunnerEngineCommandType.setMasterCompBypass,
@@ -1734,6 +1747,7 @@ class NativeAudioEngineFfi implements IMasterBusAudioTap {
     );
   }
 
+  @override
   int setMasterMono(bool mono) {
     return _enqueue(
       TunnerEngineCommandType.setMasterMono,

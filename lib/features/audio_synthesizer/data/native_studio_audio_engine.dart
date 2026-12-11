@@ -1,3 +1,4 @@
+import '../../../core/audio/domain/i_native_audio_engine_port.dart';
 import 'dart:async';
 import 'dart:io';
 import 'dart:isolate';
@@ -572,7 +573,9 @@ class NativeStudioAudioChannel implements IStudioAudioChannel {
 
 /// Implementacion nativa de [IStudioAudioEngine] respaldada por [NativeAudioEngineFfi]
 /// y [NativeSequencerFfi] sin uso de `audioplayers` ni `BytesSource`.
-class NativeStudioAudioEngine implements IStudioAudioEngine {
+class NativeStudioAudioEngine
+    implements IStudioAudioEngine, INativeAudioEngineProvider {
+  @override
   final NativeAudioEngineFfi nativeEngine;
   final NativeSequencerFfi? sequencer;
   final bool _ownsNativeEngine;
