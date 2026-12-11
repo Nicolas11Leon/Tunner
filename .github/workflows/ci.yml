@@ -50,6 +50,9 @@ jobs:
           chmod +x scripts/build_native_dsp.sh
           ./scripts/build_native_dsp.sh
 
+      - name: Verify realtime render allocations, locks and ABI alignment
+        run: bash native/engine/tests/check_realtime.sh
+
       - name: Verify Native DSP Artifact
         run: ls -la build/native/libtunner_dsp.so
 

@@ -68,7 +68,11 @@ void main() {
         );
 
         final allowlistedArch04 = kAllowlistedBoundaryViolations
-            .where((entry) => entry.auditId == 'ARCH-04')
+            .where(
+              (entry) =>
+                  entry.auditId == 'ARCH-04' &&
+                  entry.key.startsWith('presentationBoundary:'),
+            )
             .map((entry) => entry.key)
             .toList();
 

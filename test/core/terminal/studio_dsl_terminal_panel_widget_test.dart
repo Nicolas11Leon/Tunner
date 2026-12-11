@@ -4,8 +4,8 @@ import 'package:tunner/core/audio/domain/audio_device_entity.dart';
 import 'package:tunner/core/audio/domain/audio_device_matrix_entity.dart';
 import 'package:tunner/core/audio/infrastructure/studio_master_clock_service.dart';
 import 'package:tunner/core/audio/infrastructure/memory_studio_audio_input_engine.dart';
+import 'package:tunner/core/audio/infrastructure/memory_studio_audio_engine.dart';
 import 'package:tunner/core/audio/infrastructure/studio_audio_device_matrix_service.dart';
-import 'package:tunner/core/audio/infrastructure/studio_audio_engine.dart';
 import 'package:tunner/core/terminal/application/tunner_os_kernel.dart';
 import 'package:tunner/core/terminal/presentation/studio_dsl_terminal_panel_widget.dart';
 import 'package:tunner/features/audio_synthesizer/domain/polyphonic/polyphonic_synth_voice.dart';
@@ -26,7 +26,7 @@ void main() {
           );
 
       matrixService = StudioAudioDeviceMatrixService(
-        outputEngine: StudioAudioEngine(),
+        outputEngine: MemoryStudioAudioEngine(),
         inputEngine: MemoryStudioAudioInputEngine(),
         initialMatrix: initialMatrix,
       );
