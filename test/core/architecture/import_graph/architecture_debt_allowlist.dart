@@ -17,19 +17,6 @@ class ArchitectureDebtEntry {
 
 /// Known boundary violations (`ARCH-04`, `ARCH-09`) pending remediation.
 const List<ArchitectureDebtEntry> kAllowlistedBoundaryViolations = [
-  // Existing core/native-engine boundary debt tracked by ARCH-01.
-  ArchitectureDebtEntry(
-    key:
-        'coreIsolation:core/audio/infrastructure/studio_audio_device_matrix_service.dart->features/audio_synthesizer/data/native_audio_engine_ffi.dart',
-    auditId: 'ARCH-01',
-    note: 'Audio matrix still imports the feature-owned native engine adapter.',
-  ),
-  ArchitectureDebtEntry(
-    key:
-        'coreIsolation:core/audio/infrastructure/studio_audio_device_matrix_service.dart->features/audio_synthesizer/data/native_studio_audio_engine.dart',
-    auditId: 'ARCH-01',
-    note: 'Audio matrix still imports the feature-owned engine wrapper.',
-  ),
   // ARCH-09: dart:isolate inside domain/ layer (4 files).
   ArchitectureDebtEntry(
     key:

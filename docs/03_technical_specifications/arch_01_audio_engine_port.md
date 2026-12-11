@@ -2,7 +2,7 @@
 
 - **ID del Documento:** DOC-ARCH-2026-AUDIOPORT
 - **Título Oficial:** Puerto de motor nativo para matriz de audio
-- **Estado:** Review
+- **Estado:** Approved
 - **Fecha de Creación:** 2026-12-11
 - **Última Modificación:** 2026-12-11
 - **Fase Asociada:** Global
@@ -40,4 +40,4 @@ Sin temporizadores adicionales ni trabajo DSP por muestra.
 Probar captura, DSP, dispositivos, detección del proveedor y prioridad de inyección; compilar AOT y ejecutar análisis y regresiones.
 
 ## 7. Referencias Técnicas y Bibliografía
-Issue ARCH-01 #633; contrato existente `IMasterBusAudioTap`.
+Issue ARCH-01 #633; contrato existente `IMasterBusAudioTap`. Validación del cierre: `StudioAudioDeviceMatrixService` importa `INativeAudioEnginePort` y `INativeAudioEngineProvider` desde `core/audio/domain`; no contiene imports directos de `features/audio_synthesizer`. Las dos aristas `coreIsolation` de esa clase se retiraron del allowlist. Pasaron `test/core/architecture/import_graph/import_graph_architecture_test.dart`, `test/core/audio/studio_audio_device_matrix_native_wiring_test.dart` y `flutter analyze` sobre los cuatro archivos relevantes.

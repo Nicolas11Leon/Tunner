@@ -161,3 +161,7 @@ Todos los algoritmos de mapeo, adaptacion y transformacion viven en **Pure Dart*
 3. *W3C Music Notation Community Group - Standard Music Font Layout (SMuFL) Specification.*
 4. *Ebbinghaus, H. (1885) & Wozniak, P. A. (SM-2 Spaced Repetition Model).*
 5. *Plomp, R. & Levelt, W. J. M. (1965) - Tonal Consonance and Critical Bandwidth (Just Intonation Reference).*
+
+## Anexo: frontera de imports del patchbay (ARCH-03)
+
+`StudioPatchbayRoutingService` recibe `IPatchbayAudioSink` desde dominio. El grafo no debe contener aristas directas desde ese archivo hacia rutas internas con segmentos `data` o `infrastructure`, incluida `features/audio_synthesizer/data`. La prueba específica del grafo aplica esta regla sin consultar el allowlist; cubre imports, exports, parts y URIs condicionales que resuelva el analizador. ARCH-04 (#631) trata la extracción del puerto y la limpieza de excepciones históricas. Esta garantía no demuestra por sí sola ausencia global de ciclos SCC. No cambia el procesamiento de audio ni sus requisitos de rendimiento.
