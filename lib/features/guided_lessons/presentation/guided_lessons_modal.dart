@@ -101,7 +101,9 @@ class GuidedLessonsModal extends StatelessWidget {
           .where((n) => n.isNotEmpty)
           .toList(growable: false);
       if (parsed.isNotEmpty) {
-        return parsed.take(8).toList(growable: false);
+        return payload.kind == StudioDragPayloadKind.scoreFile
+            ? parsed
+            : parsed.take(8).toList(growable: false);
       }
     }
 
@@ -148,6 +150,22 @@ class GuidedLessonsModal extends StatelessWidget {
     StudioDropAction action,
     StudioDropModifier modifier,
   ) async {
+    if (payload.kind == StudioDragPayloadKind.scoreFile) {
+      final rawNotes = payload.metadata['notes'];
+      if (rawNotes is! List ||
+          rawNotes.isEmpty ||
+          rawNotes.any(
+            (note) =>
+                note is! String ||
+                note.trim().isEmpty ||
+                NoteEntity.frequencyForNote(note.trim()) <= 20.0,
+          )) {
+        return const StudioDropExecutionResult.failure(
+          'No se pudo cargar la partitura: faltan notas válidas. '
+          'La lectura directa de MusicXML aún no está disponible.',
+        );
+      }
+    }
     final lesson = buildLessonFromPayload(payload);
     viewModel.startGuidedLesson(lesson);
     onPayloadDropped?.call(payload);

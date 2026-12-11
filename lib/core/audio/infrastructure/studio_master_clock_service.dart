@@ -1,5 +1,5 @@
 import 'dart:async';
-import '../../../features/audio_synthesizer/data/native_sequencer_ffi.dart';
+import '../domain/i_sequencer_transport_port.dart';
 import '../../domain/i_studio_listenable.dart';
 import '../../domain/theory/theory.dart';
 import '../domain/i_studio_master_clock_service.dart';
@@ -14,7 +14,7 @@ class StudioMasterClockService
   double _bpm;
   int _meterNumerator;
   int _meterDenominator;
-  final NativeSequencerFfi? _nativeSequencer;
+  final ISequencerTransportPort? _nativeSequencer;
 
   StudioTransportStatus _status = StudioTransportStatus.stopped;
   final Stopwatch _stopwatch = Stopwatch();
@@ -53,7 +53,7 @@ class StudioMasterClockService
     double initialBpm = 120.0,
     int initialMeterNumerator = 4,
     int initialMeterDenominator = 4,
-    NativeSequencerFfi? nativeSequencer,
+    ISequencerTransportPort? nativeSequencer,
   }) : _bpm = initialBpm.clamp(20.0, 300.0),
        _meterNumerator = initialMeterNumerator.clamp(1, 16),
        _meterDenominator = initialMeterDenominator.clamp(1, 16),
