@@ -68,7 +68,7 @@ class StudioAudioDeviceMatrixService
        _matrix =
            initialMatrix ?? AudioDeviceMatrixEntity.defaultConfiguration() {
     final capture = _captureService;
-    if (capture is StudioMasterCaptureService) {
+    if (capture is StudioMasterCaptureService && _nativeAudioEngine != null) {
       capture.attachMasterBusTap(_nativeAudioEngine);
     }
     _initDspChain();
