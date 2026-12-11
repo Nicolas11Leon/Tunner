@@ -116,8 +116,11 @@ void main() {
         final res = await kernel.execute('dsp status');
         expect(res.isSuccess, isTrue);
         expect(res.message, contains('FULL-DUPLEX'));
-        expect(res.message, contains('44.1 kHz (44100 Hz)'));
-        expect(res.message, contains('512 muestras'));
+        expect(res.message, contains('${matrixService.matrix.sampleRate} Hz'));
+        expect(
+          res.message,
+          contains('${matrixService.matrix.bufferSize} muestras'),
+        );
       },
     );
 
