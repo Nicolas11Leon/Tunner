@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -17,8 +18,25 @@ SOURCE_EXTENSIONS = {
 }
 
 
+def validate_revision(value: str) -> str:
+    """Allow simple Git refs only; reject option-like and expression syntax."""
+    if (
+        not re.fullmatch(r"[A-Za-z0-9_./-]{1,200}", value)
+        or value.startswith("-")
+        or value.endswith(("/", "."))
+        or ".." in value
+        or "//" in value
+        or "@{" in value
+    ):
+        raise argparse.ArgumentTypeError(
+            "revision must be a simple Git ref (letters, digits, _, ., /, -)"
+        )
+    return value
+
+
 def resolve_commit(revision: str) -> str:
-    """Resolve an untrusted CLI revision to a commit object before using Git diff."""
+    """Resolve a validated CLI revision to a commit object before using Git diff."""
+    revision = validate_revision(revision)
     result = subprocess.run(
         ["git", "rev-parse", "--verify", "--end-of-options", f"{revision}^{{commit}}"],
         check=True,
@@ -76,8 +94,8 @@ def count_lines(path: Path) -> int:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--base", required=True, help="Base ref, commonly origin/qa")
-    parser.add_argument("--head", default="HEAD", help="Proposed ref (default: HEAD)")
+    parser.add_argument("--base", required=True, type=validate_revision, help="Base ref, commonly origin/qa")
+    parser.add_argument("--head", default="HEAD", type=validate_revision, help="Proposed ref (default: HEAD)")
     parser.add_argument("--max-loc", type=int, default=MAX_LOC)
     args = parser.parse_args()
     if args.max_loc < 1:
