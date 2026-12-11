@@ -17,10 +17,23 @@ SOURCE_EXTENSIONS = {
 }
 
 
+def resolve_commit(revision: str) -> str:
+    """Resolve an untrusted CLI revision to a commit object before using Git diff."""
+    result = subprocess.run(
+        ["git", "rev-parse", "--verify", "--end-of-options", f"{revision}^{{commit}}"],
+        check=True,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+    )
+    return result.stdout.decode("ascii").strip()
+
+
 def changed_paths(base: str, head: str) -> list[tuple[str, str]]:
     """Return (status, path) pairs, using the destination path for renames."""
+    base_commit = resolve_commit(base)
+    head_commit = resolve_commit(head)
     result = subprocess.run(
-        ["git", "diff", "--name-status", "-z", f"{base}...{head}"],
+        ["git", "diff", "--name-status", "-z", f"{base_commit}...{head_commit}"],
         check=True,
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,

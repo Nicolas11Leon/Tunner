@@ -36,13 +36,14 @@ LOC se define aquí como el número de líneas físicas devueltas por el equival
 - **REQ-04:** Renombres examinan la ruta nueva; eliminaciones se omiten; archivos no fuente y documentación se omiten.
 - **REQ-05:** La CI obtiene el ref base y ejecuta la verificación en PRs hacia ramas ya cubiertas por el workflow.
 - **REQ-06:** Un comando local permite usar las mismas reglas contra dos refs.
+- **REQ-07:** Las refs CLI se resuelven primero a objetos commit usando `git rev-parse --end-of-options`; solo los SHA resueltos se interpolan al refspec de diff, evitando que una ref que empiece con `-` se interprete como opción.
 
 ### 3.2 Casos de Borde y Condiciones de Error
 
 - Las rutas se parsean desde salida NUL de Git para soportar espacios y caracteres especiales.
 - No se intenta abrir una ruta eliminada ni el nombre previo de un renombre.
 - Un cambio sin archivos fuente elegibles termina correctamente e informa que no hay archivos que medir.
-- Ref inválida, Git fallido o archivo candidato no disponible termina con error explícito, no con éxito silencioso.
+- Ref inválida, no resoluble a commit, Git fallido o archivo candidato no disponible termina con error explícito, no con éxito silencioso.
 - Submódulos, binarios y extensiones no reconocidas no se cuentan como archivos fuente.
 
 ## 4. Diseño Técnico y Arquitectura de la Solución
@@ -53,7 +54,7 @@ No se modifica el dominio musical. La regla pertenece a las herramientas de cali
 
 ### 4.2 Capa de Infraestructura / Datos (Data Layer)
 
-`scripts/check_loc_limit.py` usa Python estándar y Git CLI. `git diff --name-status -z` detecta estados y rutas; el contenido se lee como UTF-8 tolerante a errores y se cuentan líneas físicas. No se añaden dependencias ni datos de audio.
+`scripts/check_loc_limit.py` usa Python estándar y Git CLI. `git rev-parse --verify --end-of-options` resuelve y valida las refs de CLI a SHA de commit antes de construir el refspec; así los argumentos del usuario no se reevalúan como opciones de `git diff`. `git diff --name-status -z` detecta estados y rutas; el contenido se lee como UTF-8 tolerante a errores y se cuentan líneas físicas. No se añaden dependencias ni datos de audio.
 
 ### 4.3 Capa de Presentación (Presentation Layer)
 
