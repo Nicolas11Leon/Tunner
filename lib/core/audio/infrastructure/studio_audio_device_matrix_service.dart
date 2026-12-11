@@ -25,7 +25,7 @@ class StudioAudioDeviceMatrixService
   final IStudioAudioEngine _outputEngine;
   final IStudioAudioInputEngine _inputEngine;
   final IStudioAudioHardwarePersistenceService? _persistenceService;
-  final StudioMasterCaptureService _captureService;
+  final IStudioMasterCaptureService _captureService;
   final NativeAudioEngineFfi? _nativeAudioEngine;
   final IStudioLogger _logger;
   final bool _headless;
@@ -60,15 +60,17 @@ class StudioAudioDeviceMatrixService
   }) : _outputEngine = outputEngine,
        _inputEngine = inputEngine,
        _persistenceService = persistenceService,
-       _captureService = captureService is StudioMasterCaptureService
-           ? captureService
-           : StudioMasterCaptureService(logger: logger),
+       _captureService =
+           captureService ?? StudioMasterCaptureService(logger: logger),
        _nativeAudioEngine = nativeAudioEngine,
        _logger = logger,
        _headless = headless,
        _matrix =
            initialMatrix ?? AudioDeviceMatrixEntity.defaultConfiguration() {
-    _captureService.attachMasterBusTap(_nativeAudioEngine);
+    final capture = _captureService;
+    if (capture is StudioMasterCaptureService) {
+      capture.attachMasterBusTap(_nativeAudioEngine);
+    }
     _initDspChain();
     _applyMasterGainToOutputs();
     _syncMasterStateToNative();
