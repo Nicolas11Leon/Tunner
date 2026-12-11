@@ -178,6 +178,67 @@ void main() {
         expect(vm.activeLessonProgress?.lesson.totalSteps, 4);
         expect(find.text('Sonata en Sol Mayor'), findsOneWidget);
 
+        final longScore = StudioDragPayload(
+          id: 'long_score',
+          kind: StudioDragPayloadKind.scoreFile,
+          title: 'Secuencia completa',
+          metadata: const <String, Object?>{
+            'notes': <String>[
+              'C4',
+              'D4',
+              'E4',
+              'F4',
+              'G4',
+              'A4',
+              'B4',
+              'C5',
+              'D5',
+              'E5',
+            ],
+          },
+        );
+        final longResult = await router.dispatch(
+          longScore,
+          GuidedLessonsModal.dropTargetId,
+        );
+        expect(longResult.success, isTrue);
+        expect(
+          vm.activeLessonProgress!.lesson.steps.map(
+            (step) => step.targetNoteName,
+          ),
+          orderedEquals([
+            'C4',
+            'D4',
+            'E4',
+            'F4',
+            'G4',
+            'A4',
+            'B4',
+            'C5',
+            'D5',
+            'E5',
+          ]),
+        );
+        for (final notes in [
+          null,
+          <String>[],
+          <String>['C4', 'invalid'],
+        ]) {
+          final badScore = StudioDragPayload(
+            id: 'invalid_score',
+            kind: StudioDragPayloadKind.scoreFile,
+            title: 'Partitura no disponible',
+            filePath: '/score.musicxml',
+            metadata: <String, Object?>{'notes': notes},
+          );
+          final rejected = await router.dispatch(
+            badScore,
+            GuidedLessonsModal.dropTargetId,
+          );
+          expect(rejected.success, isFalse);
+          expect(vm.activeLessonProgress!.lesson.title, 'Secuencia completa');
+        }
+
         // Incompatible payload (DJ blueprint) is rejected
         final incompatible = StudioDragPayload(
           id: 'bp_1',
