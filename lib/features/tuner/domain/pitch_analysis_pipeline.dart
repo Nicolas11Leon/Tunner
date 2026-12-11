@@ -10,6 +10,7 @@ import '../../chord_analyzer/domain/polyphonic_chord_recognizer.dart';
 import '../../chord_analyzer/domain/polyphonic_multitone_detector.dart';
 import '../../chord_analyzer/domain/polyphonic_pitch_entity.dart';
 import 'instrument_acoustic_filter.dart';
+import 'instrument_bandpass_filter.dart';
 import 'package:tunner/core/music_domain/mcleod_pitch_method.dart';
 import 'microphone_calibration_models.dart';
 import 'pcm16_chunk_decoder.dart';
@@ -69,6 +70,7 @@ class PitchPipelineOutput {
 /// [processPcm16] no reserva arreglos de tamano $O(N)$.
 class PitchAnalysisPipeline {
   final SignalConditioningFilter _filter = SignalConditioningFilter();
+  final InstrumentBandpassFilter _bandpass = InstrumentBandpassFilter();
   final ToneLockTracker _toneLock = ToneLockTracker();
   final Pcm16ChunkDecoder _decoder = Pcm16ChunkDecoder();
   final McleodScratch _mpmScratch = McleodScratch();
@@ -121,6 +123,7 @@ class PitchAnalysisPipeline {
       TunerDspConstants.spectralWindowSamples(_sampleRate),
     );
     _applyGeometry(resetSliding: true);
+    _bandpass.configure(_filterConfig, _sampleRate);
   }
 
   /// Indica si el pipeline delega la NSDF por FFT al puente nativo C FFI.
@@ -200,6 +203,7 @@ class PitchAnalysisPipeline {
   void setSampleRate(int sampleRate) {
     if (sampleRate <= 0 || sampleRate == _sampleRate) return;
     _sampleRate = sampleRate;
+    _bandpass.configure(_filterConfig, _sampleRate);
     _applyGeometry(resetSliding: true);
     _filter.reset();
     _toneLock.reset();
@@ -237,6 +241,7 @@ class PitchAnalysisPipeline {
 
   void applyInstrumentFilter(InstrumentAcousticFilterConfig config) {
     _filterConfig = config;
+    _bandpass.configure(config, _sampleRate);
     _mpm = McleodPitchMethod(
       silenceThreshold: _mpm.silenceThreshold,
       minClarity: _effectiveMinClarity,
@@ -265,6 +270,8 @@ class PitchAnalysisPipeline {
       enableDcBlocker: _enableDcBlocker,
       sampleRate: _sampleRate.toDouble(),
     );
+
+    _bandpass.process(samples);
 
     final total = samples.length;
     int offset = 0;
