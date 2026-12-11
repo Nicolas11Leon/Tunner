@@ -1,6 +1,6 @@
 # Índice maestro de Architecture Decision Records (ADR)
 
-- **Cobertura:** ADR-0001 a ADR-0284 (284 documentos).
+- **Cobertura:** 285 ADR numerados existentes, desde ADR-0001 hasta ADR-0290; la secuencia tiene huecos y no implica que todos los números intermedios existan.
 - **Criterio de orden:** numeración ascendente, que conserva la secuencia cronológica de decisiones del proyecto.
 - **Verificación:** cada entrada apunta al archivo ADR correspondiente dentro de este directorio.
 
@@ -317,11 +317,15 @@
 ### ADR-0276 a ADR-0284
 
 - [0276: ADR 0276: Design Tokens and StudioIcon Migration (US-9)](0276_design_tokens_and_studio_icon_migration.md)
-- [0277: ADR 0225: Biblioteca de Alejandria Musical y Codec Hibrido por Sucesiones Matematicas](0277_alexandria_sequence_compression_library.md)
-- [0278: ADR 0216: Arquitectura de Estudio Guitarra (GarageBand) y Modulo MCP por Instrumento](0278_guitar_garageband_studio_and_instrument_mcp.md)
-- [0279: ADR 0224: Suite Multi-Instrumento GarageBand (Piano, Bajo, Bateria) y Modulos MCP Dedicados](0279_multi_instrument_garageband_studios_and_mcps.md)
+- [0277: ADR 0277: Biblioteca de Alejandria Musical y Codec Hibrido por Sucesiones Matematicas](0277_alexandria_sequence_compression_library.md)
+- [0278: ADR 0278: Arquitectura de Estudio Guitarra (GarageBand) y Modulo MCP por Instrumento](0278_guitar_garageband_studio_and_instrument_mcp.md)
+- [0279: ADR 0279: Suite Multi-Instrumento GarageBand (Piano, Bajo, Bateria) y Modulos MCP Dedicados](0279_multi_instrument_garageband_studios_and_mcps.md)
 - [0280: ADR 0280: Descompositor Polifónico FFT, Gran Pentagrama (Grand Staff) y Extracción DAG de Notación](0280_fft_polyphonic_decomposer_and_grand_staff.md)
 - [0281: ADR 0281: Expansión a 10 Estudios Simulables Clase GarageBand y EnsembleStudiosMcpModule](0281_ten_simulable_garageband_studios.md)
 - [0282: ADR 0282: Bus Modular Universal de Drag and Drop (lib/core/drag_drop/)](0282_universal_modular_drag_and_drop_bus.md)
 - [0283: ADR 0283: Presupuestos de Rendimiento, Hidratacion Perezosa y Pipeline Cero-Jank](0283_performance_budget_lazy_hydration_and_zero_jank_pipeline.md)
 - [0284: ADR 0284: Motor de Audio de Ruta Unica y Decodificador Universal](0284_unified_single_path_audio_engine_and_universal_decoder.md)
+
+### ADR-0285 a ADR-0300
+
+- [0290: ADR: Inyección del motor FFI en la matriz de audio](0290_mcp_audio_matrix_ffi_injection.md)
