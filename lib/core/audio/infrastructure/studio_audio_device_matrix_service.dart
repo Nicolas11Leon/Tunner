@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:math' as math;
 import 'dart:typed_data';
-import '../../../features/audio_synthesizer/data/native_audio_engine_ffi.dart';
 import '../../domain/i_studio_listenable.dart';
 import '../../logging/domain/i_studio_logger.dart';
 import '../domain/audio_device_entity.dart';
@@ -9,6 +8,7 @@ import '../domain/audio_device_matrix_entity.dart';
 import '../domain/audio_profile_preset_entity.dart';
 import '../domain/i_studio_audio_device_matrix_service.dart';
 import '../domain/i_studio_audio_engine.dart';
+import '../domain/i_native_audio_engine_port.dart';
 import '../domain/i_studio_audio_hardware_persistence_service.dart';
 import '../domain/i_studio_audio_input_engine.dart';
 import '../domain/i_studio_master_capture_service.dart';
@@ -26,7 +26,7 @@ class StudioAudioDeviceMatrixService
   final IStudioAudioInputEngine _inputEngine;
   final IStudioAudioHardwarePersistenceService? _persistenceService;
   final IStudioMasterCaptureService _captureService;
-  final NativeAudioEngineFfi? _nativeAudioEngine;
+  final INativeAudioEnginePort? _nativeAudioEngine;
   final IStudioLogger _logger;
   final bool _headless;
 
@@ -53,7 +53,7 @@ class StudioAudioDeviceMatrixService
     required IStudioAudioInputEngine inputEngine,
     IStudioAudioHardwarePersistenceService? persistenceService,
     IStudioMasterCaptureService? captureService,
-    NativeAudioEngineFfi? nativeAudioEngine,
+    INativeAudioEnginePort? nativeAudioEngine,
     AudioDeviceMatrixEntity? initialMatrix,
     IStudioLogger logger = const NoOpStudioLogger(),
     bool headless = false,
@@ -62,7 +62,13 @@ class StudioAudioDeviceMatrixService
        _persistenceService = persistenceService,
        _captureService =
            captureService ?? StudioMasterCaptureService(logger: logger),
-       _nativeAudioEngine = nativeAudioEngine,
+       _nativeAudioEngine =
+           nativeAudioEngine ??
+           (outputEngine is INativeAudioEngineProvider
+               ? (outputEngine as INativeAudioEngineProvider).nativeEngine
+               : (outputEngine is INativeAudioEnginePort
+                     ? outputEngine as INativeAudioEnginePort
+                     : null)),
        _logger = logger,
        _headless = headless,
        _matrix =
@@ -168,7 +174,7 @@ class StudioAudioDeviceMatrixService
     }
   }
 
-  NativeAudioEngineFfi? get _nativeEngine => _nativeAudioEngine;
+  INativeAudioEnginePort? get _nativeEngine => _nativeAudioEngine;
 
   void _reconfigureNativeEngine() {
     _nativeEngine?.reconfigure(
