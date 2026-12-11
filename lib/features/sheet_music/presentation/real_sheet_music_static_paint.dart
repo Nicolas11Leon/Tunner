@@ -3,9 +3,7 @@ part of 'real_sheet_music_painter.dart';
 extension _ScoreStaticPaint on RealSheetMusicPainter {
   void _paintStaticScore(Canvas canvas, Size size) {
     final engraving = _smuflEngine.engravingDefaults;
-    final double staffSpacing = _computeStaffSpacing(
-      size,
-    );
+    final double staffSpacing = _computeStaffSpacing(size);
     final double staffLineThickness = math.max(
       1.0,
       staffSpacing * engraving.staffLineThickness,

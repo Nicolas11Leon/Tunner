@@ -18,109 +18,107 @@ class _FakePitch extends IPitchDetectorService {
 }
 
 void main() {
-  group(
-    'ARCH-2 TunerViewModel Decomposition & Reactive Atomicity Verification',
-    () {
-      test('Codebase under lib/ has zero part / part of directives', () {
-        final libDir = Directory('lib');
-        final partFiles = <String>[];
-        // La extracción del pintor SMuFL usa estas unidades privadas `part`
-        // para conservar el acceso a los detalles internos del painter. Esta
-        // deuda queda acotada a presentación de partituras; ARCH-2 vigila que
-        // no aparezcan nuevas unidades `part` en otros módulos.
-        const allowedPartFiles = <String>{
-          'lib/features/sheet_music/presentation/real_sheet_music_beams.dart',
-          'lib/features/sheet_music/presentation/real_sheet_music_dynamic_paint.dart',
-          'lib/features/sheet_music/presentation/real_sheet_music_glyph_cache.dart',
-          'lib/features/sheet_music/presentation/real_sheet_music_layout.dart',
-          'lib/features/sheet_music/presentation/real_sheet_music_layout_models.dart',
-          'lib/features/sheet_music/presentation/real_sheet_music_painter.dart',
-          'lib/features/sheet_music/presentation/real_sheet_music_static_paint.dart',
-          'lib/features/sheet_music/presentation/smufl/smufl_glyph_path_engine.dart',
-          'lib/features/sheet_music/presentation/smufl/smufl_glyph_support.dart',
-        };
-        final partRegex = RegExp(r'^(part |part of )', multiLine: true);
+  group('ARCH-2 TunerViewModel Decomposition & Reactive Atomicity Verification', () {
+    test('Codebase under lib/ has zero part / part of directives', () {
+      final libDir = Directory('lib');
+      final partFiles = <String>[];
+      // La extracción del pintor SMuFL usa estas unidades privadas `part`
+      // para conservar el acceso a los detalles internos del painter. Esta
+      // deuda queda acotada a presentación de partituras; ARCH-2 vigila que
+      // no aparezcan nuevas unidades `part` en otros módulos.
+      const allowedPartFiles = <String>{
+        'lib/features/sheet_music/presentation/real_sheet_music_beams.dart',
+        'lib/features/sheet_music/presentation/real_sheet_music_dynamic_paint.dart',
+        'lib/features/sheet_music/presentation/real_sheet_music_glyph_cache.dart',
+        'lib/features/sheet_music/presentation/real_sheet_music_layout.dart',
+        'lib/features/sheet_music/presentation/real_sheet_music_layout_models.dart',
+        'lib/features/sheet_music/presentation/real_sheet_music_painter.dart',
+        'lib/features/sheet_music/presentation/real_sheet_music_static_paint.dart',
+        'lib/features/sheet_music/presentation/smufl/smufl_glyph_path_engine.dart',
+        'lib/features/sheet_music/presentation/smufl/smufl_glyph_support.dart',
+      };
+      final partRegex = RegExp(r'^(part |part of )', multiLine: true);
 
-        for (final entity in libDir.listSync(recursive: true)) {
-          if (entity is! File || !entity.path.endsWith('.dart')) continue;
-          final content = entity.readAsStringSync();
-          if (partRegex.hasMatch(content)) {
-            partFiles.add(entity.path);
-          }
+      for (final entity in libDir.listSync(recursive: true)) {
+        if (entity is! File || !entity.path.endsWith('.dart')) continue;
+        final content = entity.readAsStringSync();
+        if (partRegex.hasMatch(content)) {
+          partFiles.add(entity.path);
         }
+      }
 
-        final unexpectedPartFiles = partFiles
-            .where((path) => !allowedPartFiles.contains(path))
-            .toList();
-        expect(
-          unexpectedPartFiles,
-          isEmpty,
-          reason: 'Archivos part/part of fuera de la deuda documentada: '
-              '$unexpectedPartFiles',
+      final unexpectedPartFiles = partFiles
+          .where((path) => !allowedPartFiles.contains(path))
+          .toList();
+      expect(
+        unexpectedPartFiles,
+        isEmpty,
+        reason:
+            'Archivos part/part of fuera de la deuda documentada: '
+            '$unexpectedPartFiles',
+      );
+    });
+
+    test(
+      'TunerViewModel implements segregated ISP session ports and updates telemetryListenable atomically',
+      () async {
+        final vm = TunerViewModel(pitchService: _FakePitch());
+
+        expect(vm, isA<IGuidedLessonSessionPort>());
+        expect(vm, isA<IChordAnalyzerSessionPort>());
+        expect(vm, isA<IScoreEditorSessionPort>());
+
+        int telemetryUpdates = 0;
+        vm.telemetryListenable.addListener(() {
+          telemetryUpdates++;
+        });
+
+        expect(vm.telemetryListenable.value.isRecording, isFalse);
+        await vm.toggleRecording();
+        await Future<void>.delayed(Duration.zero);
+
+        expect(vm.telemetryListenable.value.isRecording, isTrue);
+        expect(telemetryUpdates, greaterThanOrEqualTo(1));
+
+        vm.dispose();
+      },
+    );
+
+    test(
+      'ScoreEditorController executes undo/redo and MusicXML export standalone',
+      () {
+        final baseVm = TunerViewModel(pitchService: _FakePitch());
+        final initialPkg = baseVm.activePackage;
+        baseVm.dispose();
+
+        final controller = ScoreEditorController(
+          audioSynthesizer: const NoOpAudioSynthesizerService(),
+          scoreImporterService: const NoOpScoreParserService(),
+          stemSynthesizer: const StemAudioSynthesizer(),
+          exportPersistenceService: const NoOpStemExportPersistenceService(),
+          logger: const NoOpStudioLogger(),
+          onNotify: () {},
         );
-      });
 
-      test(
-        'TunerViewModel implements segregated ISP session ports and updates telemetryListenable atomically',
-        () async {
-          final vm = TunerViewModel(pitchService: _FakePitch());
-
-          expect(vm, isA<IGuidedLessonSessionPort>());
-          expect(vm, isA<IChordAnalyzerSessionPort>());
-          expect(vm, isA<IScoreEditorSessionPort>());
-
-          int telemetryUpdates = 0;
-          vm.telemetryListenable.addListener(() {
-            telemetryUpdates++;
-          });
-
-          expect(vm.telemetryListenable.value.isRecording, isFalse);
-          await vm.toggleRecording();
-          await Future<void>.delayed(Duration.zero);
-
-          expect(vm.telemetryListenable.value.isRecording, isTrue);
-          expect(telemetryUpdates, greaterThanOrEqualTo(1));
-
-          vm.dispose();
-        },
-      );
-
-      test(
-        'ScoreEditorController executes undo/redo and MusicXML export standalone',
-        () {
-          final baseVm = TunerViewModel(pitchService: _FakePitch());
-          final initialPkg = baseVm.activePackage;
-          baseVm.dispose();
-
-          final controller = ScoreEditorController(
-            audioSynthesizer: const NoOpAudioSynthesizerService(),
-            scoreImporterService: const NoOpScoreParserService(),
-            stemSynthesizer: const StemAudioSynthesizer(),
-            exportPersistenceService: const NoOpStemExportPersistenceService(),
-            logger: const NoOpStudioLogger(),
-            onNotify: () {},
-          );
-
-          expect(controller.canUndoScoreEdit, isFalse);
-          final updated = controller.insertOrUpdateScoreNote(
-            activePackage: initialPkg,
-            measureIndex: 0,
-            startTick: 0,
-            durationTicks: 4,
-            noteName: 'Sol4',
-            referencePitch: 440.0,
-            bpm: 120,
-            playAudibleFeedback: false,
-          );
-          expect(controller.canUndoScoreEdit, isTrue);
-          final reverted = controller.undoScoreEdit(updated);
-          expect(reverted, isNotNull);
-          expect(
-            controller.exportActiveScoreToMusicXml(initialPkg),
-            contains('<score-partwise'),
-          );
-        },
-      );
-    },
-  );
+        expect(controller.canUndoScoreEdit, isFalse);
+        final updated = controller.insertOrUpdateScoreNote(
+          activePackage: initialPkg,
+          measureIndex: 0,
+          startTick: 0,
+          durationTicks: 4,
+          noteName: 'Sol4',
+          referencePitch: 440.0,
+          bpm: 120,
+          playAudibleFeedback: false,
+        );
+        expect(controller.canUndoScoreEdit, isTrue);
+        final reverted = controller.undoScoreEdit(updated);
+        expect(reverted, isNotNull);
+        expect(
+          controller.exportActiveScoreToMusicXml(initialPkg),
+          contains('<score-partwise'),
+        );
+      },
+    );
+  });
 }
