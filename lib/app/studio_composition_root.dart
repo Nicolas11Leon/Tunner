@@ -197,6 +197,9 @@ class StudioCompositionRoot {
     final matrixService = StudioAudioDeviceMatrixService(
       outputEngine: outEngine,
       inputEngine: inEngine,
+      nativeAudioEngine: outEngine is NativeStudioAudioEngine
+          ? outEngine.nativeEngine
+          : null,
       persistenceService: StudioAudioHardwarePersistenceService(
         rootDirectoryProvider: effectiveRootDirProvider,
       ),
