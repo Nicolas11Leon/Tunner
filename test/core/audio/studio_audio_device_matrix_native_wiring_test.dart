@@ -3,6 +3,8 @@ import 'dart:io';
 import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tunner/core/audio/infrastructure/studio_audio_device_matrix_service.dart';
+import 'package:tunner/core/audio/domain/i_native_audio_engine_port.dart';
+import 'package:tunner/core/audio/domain/audio_device_entity.dart';
 import 'package:tunner/core/audio/infrastructure/memory_studio_audio_engine.dart';
 import 'package:tunner/core/audio/infrastructure/memory_studio_audio_input_engine.dart';
 import 'package:tunner/features/audio_synthesizer/data/native_audio_engine_ffi.dart';
@@ -66,10 +68,38 @@ class _FakeNativeEngineFfi implements NativeAudioEngineFfi {
   }
 
   @override
+  List<AudioDeviceEntity> listPlaybackDevices() => [];
+
+  @override
   dynamic noSuchMethod(Invocation invocation) => 0;
 }
 
+class _ProviderOutput extends MemoryStudioAudioEngine
+    implements INativeAudioEngineProvider {
+  _ProviderOutput(this.nativeEngine);
+  @override
+  final INativeAudioEnginePort nativeEngine;
+}
+
 void main() {
+  test(
+    'provider exposes native controls to the matrix without feature imports',
+    () async {
+      final native = _FakeNativeEngineFfi();
+      final output = _ProviderOutput(native);
+      final input = MemoryStudioAudioInputEngine();
+      final matrix = StudioAudioDeviceMatrixService(
+        outputEngine: output,
+        inputEngine: input,
+        headless: true,
+      );
+      matrix.toggleMono();
+      expect(native.lastMasterMono, isTrue);
+      matrix.dispose();
+      await output.dispose();
+      input.dispose();
+    },
+  );
   group('StudioAudioDeviceMatrixService to NativeAudioEngineFfi Wiring', () {
     late MemoryStudioAudioEngine outputEngine;
     late MemoryStudioAudioInputEngine inputEngine;
