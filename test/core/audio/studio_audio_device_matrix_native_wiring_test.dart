@@ -15,6 +15,7 @@ class _FakeNativeEngineFfi implements NativeAudioEngineFfi {
   double? lastMasterLimiterThresholdDb;
   double? lastMasterLimiterReleaseMs;
   bool? lastMasterCaptureEnabled;
+  bool? lastMasterMono;
 
   @override
   bool get isNativeAvailable => nativeAvailable;
@@ -59,7 +60,13 @@ class _FakeNativeEngineFfi implements NativeAudioEngineFfi {
   }
 
   @override
-  dynamic noSuchMethod(Invocation invocation) => null;
+  int setMasterMono(bool mono) {
+    lastMasterMono = mono;
+    return 0;
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => 0;
 }
 
 void main() {
@@ -85,6 +92,13 @@ void main() {
       matrixService.dispose();
       unawaited(outputEngine.dispose());
       inputEngine.dispose();
+    });
+
+    test('propagates mono to the explicitly injected native engine', () {
+      matrixService.toggleMono();
+      expect(fakeNativeEngine.lastMasterMono, isTrue);
+      matrixService.toggleMono();
+      expect(fakeNativeEngine.lastMasterMono, isFalse);
     });
 
     test('propagates masterGain changes to native engine as dB', () {
