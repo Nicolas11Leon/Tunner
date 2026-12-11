@@ -56,6 +56,35 @@ static int check_route(void) {
     }
     tunner_engine_destroy(e); return 1;
 }
+static int check_clip_and_sequencer(void) {
+    enum { B = 32, N = 512 }; float l[B], r[B], samples[N];
+    for (unsigned i = 0; i < N; ++i) samples[i] = 0.5f;
+    TunnerAudioEngine *e = tunner_engine_create(48000, B);
+    if (!e) return 0;
+    command(e, TUNNER_CMD_SET_MASTER_LIMITER, 0, 0);
+    int slot = tunner_engine_play_pcm_clip(e, 0, TUNNER_CLIP_CAT_CHANNEL,
+                                          samples, samples, N, 48000, 1, 1.0f, 1.0f);
+    if (slot < 0) return 0;
+    for (unsigned i = 0; i < 4; ++i) render(e, l, r, B);
+    float previous = l[B-1], base = previous;
+    if (base < 0.1f || tunner_engine_set_clip_gain(e, (uint32_t)slot, 0.0f)) return 0;
+    for (unsigned b = 0; b < 8; ++b) {
+        render(e, l, r, B);
+        for (unsigned i = 0; i < B; ++i) {
+            if (l[i] > previous + 0.0001f || fabsf(l[i]-previous) > base/240 + 0.0001f) return 0;
+            previous = l[i];
+        }
+    }
+    if (!close_to(previous, 0, 0.0001f)) return 0;
+    TunnerSequencer *seq = tunner_engine_get_sequencer(e);
+    if (tunner_sequencer_set_metronome_gain(seq, 0.0) || tunner_sequencer_set_score_gain(seq, 0.0)) return 0;
+    tunner_sequencer_process_block(seq, B);
+    if (!close_to(seq->metronome_gain, 1.0f - (float)B/240.0f, 0.0001f) ||
+        !close_to(seq->score_gain, seq->metronome_gain, 0.0001f)) return 0;
+    tunner_sequencer_process_block(seq, 208);
+    if (seq->metronome_gain != 0.0f || seq->score_gain != 0.0f) return 0;
+    tunner_engine_destroy(e); return 1;
+}
 int main(void) {
     const uint32_t types[] = {TUNNER_CMD_SET_TRACK_MUTE, TUNNER_CMD_SET_BUS_MUTE, TUNNER_CMD_SET_MASTER_MUTE};
     for (unsigned i = 0; i < sizeof(types)/sizeof(types[0]); ++i)
@@ -67,6 +96,7 @@ int main(void) {
         if (!check_transition(48000, gains[i], 1) || !check_transition(44100, gains[i], 1)) {
             fprintf(stderr, "gain transition failed: %u\n", gains[i]); return 1;
         }
+    if (!check_clip_and_sequencer()) { fputs("clip or sequencer gain failed\n", stderr); return 1; }
     if (!check_route()) { fputs("route crossfade failed\n", stderr); return 1; }
     puts("dezippering gain, mute and route transitions passed"); return 0;
 }
