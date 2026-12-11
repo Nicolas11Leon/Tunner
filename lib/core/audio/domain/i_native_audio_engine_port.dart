@@ -1,0 +1,33 @@
+import 'audio_device_entity.dart';
+import 'i_master_bus_audio_tap.dart';
+
+/// Operaciones nativas que necesita la matriz de dispositivos y masterización.
+abstract interface class INativeAudioEnginePort implements IMasterBusAudioTap {
+  List<AudioDeviceEntity> listPlaybackDevices();
+  int reconfigure({required int sampleRate, required int blockSize});
+  int selectOutputDevice(String deviceId);
+  int selectCueOutputDevice(String deviceId);
+  int setMasterGainDb(double gainDb, {double rampMs = 5.0});
+  int setMasterMute(bool muted);
+  int setMasterLimiter({
+    required bool enabled,
+    double thresholdDb = -0.3,
+    double releaseMs = 50.0,
+  });
+  int setMasterEqBand(
+    int band, {
+    required double gainLinear,
+    bool kill = false,
+    double rampMs = 5.0,
+  });
+  int setMasterEqBypass(bool bypassed, {double rampMs = 5.0});
+  int setMasterCompThreshold(double thresholdDb);
+  int setMasterCompRatio(double ratio);
+  int setMasterCompBypass(bool bypassed);
+  int setMasterMono(bool mono);
+}
+
+/// Expone el motor nativo asociado a un adaptador de salida.
+abstract interface class INativeAudioEngineProvider {
+  INativeAudioEnginePort get nativeEngine;
+}
