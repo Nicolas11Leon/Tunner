@@ -30,13 +30,6 @@ const List<ArchitectureDebtEntry> kAllowlistedBoundaryViolations = [
     auditId: 'ARCH-01',
     note: 'Audio matrix still imports the feature-owned engine wrapper.',
   ),
-  ArchitectureDebtEntry(
-    key:
-        'coreIsolation:core/audio/infrastructure/studio_master_clock_service.dart->features/audio_synthesizer/data/native_sequencer_ffi.dart',
-    auditId: 'ARCH-02',
-    note:
-        'Master clock still imports the feature-owned native sequencer adapter.',
-  ),
   // ARCH-09: dart:isolate inside domain/ layer (4 files).
   ArchitectureDebtEntry(
     key:

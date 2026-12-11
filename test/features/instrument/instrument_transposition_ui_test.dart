@@ -116,7 +116,52 @@ void main() {
 
         // Strobe tuner displays written note Do4 and sounding note Re#3
         expect(find.text('Do4'), findsWidgets);
-        expect(find.text('Real: Re#3'), findsOneWidget);
+        expect(find.text('Real: Re#3'), findsWidgets);
+
+        await tester.pump(const Duration(milliseconds: 360));
+      },
+    );
+
+    testWidgets(
+      'Persistent pro readout shows written and concert notes for Bb, Eb, F and G',
+      (tester) async {
+        viewModel.setDisplayMode(AppDisplayMode.conservatoryPro);
+        await tester.pumpWidget(
+          MaterialApp(
+            home: ChangeNotifierProvider<TunerViewModel>.value(
+              value: viewModel,
+              child: const TunerScreen(),
+            ),
+          ),
+        );
+        await tester.pump();
+
+        final cases = <(InstrumentProfileEntity, double)>[
+          (InstrumentProfileEntity.bbTrumpet, 233.08), // Bb: -2 semitones
+          (InstrumentProfileEntity.ebAltoSax, 155.56), // Eb: -9 semitones
+          (InstrumentProfileEntity.englishHorn, 174.61), // F: -7 semitones
+          (InstrumentProfileEntity.altoFlute, 196.0), // G: -5 semitones
+        ];
+
+        for (final (profile, concertFrequency) in cases) {
+          viewModel.setInstrumentProfile(profile);
+          pitchService.onPitchDetected?.call(concertFrequency);
+          await tester.pump();
+
+          expect(viewModel.writtenNoteName, 'Do4', reason: profile.name);
+          final soundingReadout = tester.widget<Text>(
+            find.byKey(const Key('pro_persistent_sounding_note_display')),
+          );
+          expect(soundingReadout.data, 'Real: ${viewModel.noteName}');
+          expect(
+            tester
+                .widget<Text>(
+                  find.byKey(const Key('pro_persistent_note_display')),
+                )
+                .data,
+            'Do4',
+          );
+        }
 
         await tester.pump(const Duration(milliseconds: 360));
       },
