@@ -12,7 +12,7 @@
 
 Los runs de CI de las PR actuales mostraron errores de grabación maestra porque `StudioAudioDeviceMatrixService` descartaba servicios inyectados que no fueran la implementación de archivo. También había una aserción de telemetría que fijaba valores distintos a los de la matriz configurada, además de violaciones de arquitectura existentes que no estaban documentadas en el allowlist.
 
-Esta corrección preserva la inyección bajo el contrato del dominio, valida datos de telemetría contra el objeto configurado y registra la deuda existente para que el gate detecte regresiones nuevas.
+El test del panel DSL además creaba `StudioAudioEngine`, que inicia `AudioPlayer` y requiere un plugin nativo ausente en runners headless. Esta corrección preserva la inyección bajo el contrato del dominio, valida datos de telemetría contra el objeto configurado, aísla el test del plugin y registra la deuda existente para que el gate detecte regresiones nuevas.
 
 ## 2. Contexto del Problema y Justificación
 
@@ -32,6 +32,7 @@ La dependencia de captura se expresa con `IStudioMasterCaptureService`; sample r
 - **REQ-02:** El tap nativo se adjunta solamente al servicio concreto que implementa esa extensión.
 - **REQ-03:** El test de `dsp status` compara la salida con los valores actuales de la matriz.
 - **REQ-04:** El gate ARCH-07 permite únicamente las dependencias/ciclo ya observados y sigue fallando ante cualquier clave nueva.
+- **REQ-05:** Las pruebas de widgets que no evalúan reproducción usan un motor de memoria y no inicializan plugins nativos.
 
 ## 4. Diseño Técnico y Arquitectura
 
@@ -54,6 +55,7 @@ No se añade procesamiento al callback de audio ni se modifican buffers, latenci
 ## 6. Plan de Pruebas y Validación
 
 - Pruebas unitarias dirigidas del servicio de matriz, MCP headless y telemetría del kernel.
+- Prueba de widget DSL con el motor de audio en memoria.
 - Pruebas ARCH-07 de pureza, aislamiento y SCC.
 - CI completo en GitHub para confirmar las matrices de integración, compilación y análisis.
 
