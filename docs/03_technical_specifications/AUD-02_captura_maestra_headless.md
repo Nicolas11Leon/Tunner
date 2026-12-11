@@ -42,7 +42,7 @@ Se conserva el contrato `IStudioMasterCaptureService`, sin cambios.
 
 ### 4.2 Capa de Infraestructura / Datos
 
-La matriz almacena el contrato inyectado. Solo la implementación de archivo recibe el tap nativo específico de infraestructura. Si no hay inyección se conserva el servicio de archivo por defecto.
+La matriz almacena el contrato inyectado. La implementación de archivo recibe el tap nativo de la matriz cuando existe; si no existe, conserva el tap propio inyectado. Si no hay inyección se conserva el servicio de archivo por defecto.
 
 ### 4.3 Capa de Presentación
 
