@@ -3,6 +3,8 @@ set -euo pipefail
 engine_dir=$(cd "$(dirname "$0")/.." && pwd)
 probe_dir=$(mktemp -d)
 trap 'rm -rf "$probe_dir"' EXIT
+# Link the production engine sources through GNU ld wrappers so allocations
+# and mutex locks inside the measured render callback are observable.
 cc -std=c11 -D_GNU_SOURCE -O1 -I"$engine_dir" \
   "$engine_dir/tests/realtime_probe.c" "$engine_dir"/tunner_*.c \
   -Wl,--wrap=malloc,--wrap=calloc,--wrap=realloc,--wrap=free,--wrap=pthread_mutex_lock \
