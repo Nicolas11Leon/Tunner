@@ -45,6 +45,7 @@ class VocalPedagogyController {
   SongPackage? _lastConvertedVocalPackage;
   VocalScoreConversionResult? _lastVocalConversionResult;
   MinusOneSessionEntity? _activeMinusOneSession;
+  AudioTrack? _minusOneOriginalTrack;
   bool _isHeadphonesConnected = false;
   List<HardwareAudioEndpoint> _hardwareAudioEndpoints = const [];
 
@@ -323,6 +324,22 @@ class VocalPedagogyController {
     );
   }
 
+  AudioTrack? _findMinusOneTrack(MixerConsoleEntity mixer, String id) {
+    if (mixer.metronomeTrack.id == id) return mixer.metronomeTrack;
+    for (final track in mixer.stems) {
+      if (track.id == id) return track;
+    }
+    return null;
+  }
+
+  MixerConsoleEntity _restoreMinusOneTrack(MixerConsoleEntity mixer) {
+    final original = _minusOneOriginalTrack;
+    if (original == null) return mixer;
+    return mixer
+        .setTrackMute(original.id, original.isMuted)
+        .copyWithTrackVolume(original.id, original.volume);
+  }
+
   MixerConsoleEntity toggleMinusOneMode({
     required SongPackage activePackage,
     required InstrumentProfileEntity activeInstrument,
@@ -332,11 +349,8 @@ class VocalPedagogyController {
     MixerConsoleEntity nextMixer;
     if (_activeMinusOneSession != null &&
         _activeMinusOneSession!.isMinusOneActive) {
-      final userTrack = _activeMinusOneSession!.userTrackId;
-      nextMixer = _minusOneOrchestrator.restoreFullEnsembleMixer(
-        mixerConsole,
-        userTrack,
-      );
+      nextMixer = _restoreMinusOneTrack(mixerConsole);
+      _minusOneOriginalTrack = null;
       _activeMinusOneSession = _activeMinusOneSession!.copyWith(
         isMinusOneActive: false,
         isMutedUserTrack: false,
@@ -348,6 +362,7 @@ class VocalPedagogyController {
             activePackage,
             activeInstrument.id,
           );
+      _minusOneOriginalTrack = _findMinusOneTrack(mixerConsole, trackId);
       _activeMinusOneSession = _minusOneOrchestrator.createSession(
         package: activePackage,
         userTrackId: trackId,
@@ -368,13 +383,16 @@ class VocalPedagogyController {
     required MixerConsoleEntity mixerConsole,
     required String trackId,
   }) {
+    final selected = _findMinusOneTrack(mixerConsole, trackId);
+    if (selected == null) return mixerConsole;
     var workingMixer = mixerConsole;
-    if (_activeMinusOneSession != null &&
+    if (_activeMinusOneSession == null ||
+        !_activeMinusOneSession!.isMinusOneActive ||
         _activeMinusOneSession!.userTrackId != trackId) {
-      workingMixer = _minusOneOrchestrator.restoreFullEnsembleMixer(
-        workingMixer,
-        _activeMinusOneSession!.userTrackId,
-      );
+      if (_activeMinusOneSession?.isMinusOneActive ?? false) {
+        workingMixer = _restoreMinusOneTrack(workingMixer);
+      }
+      _minusOneOriginalTrack = _findMinusOneTrack(workingMixer, trackId);
     }
     final guideVol = _activeMinusOneSession?.guideTrackVolume ?? 0.0;
     _activeMinusOneSession = _minusOneOrchestrator.createSession(
