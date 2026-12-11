@@ -421,19 +421,20 @@ void main() {
       'Descarta frames viejos en cola cuando el worker va atrasado y conserva latencia real',
       () async {
         final engine = _FakeInputEngine(effectiveSampleRate: 48000);
-        // Presupuesto corto (5 ms) y 1 frame en vuelo para forzar backlog en rafaga
-        // y verificar que tanto el productor como el worker descartan excedente viejo.
+        // Un microsegundo deja que el primer frame ocupe el worker y hace que
+        // los siguientes de la ráfaga excedan el presupuesto de antigüedad,
+        // incluso en runners rápidos. La política se verifica en el productor.
         final service = PitchDetectorService(
           inputEngine: engine,
-          maxBacklogFrameAge: const Duration(milliseconds: 5),
+          maxBacklogFrameAge: const Duration(microseconds: 1),
           maxInFlightBacklogFrames: 1,
         );
         addTearDown(service.dispose);
 
         await service.startRecording(sampleRate: 48000);
 
-        // Emitir rafaga continua en un mismo turno sin pausas intermedias para
-        // saturar maxInFlightBacklogFrames (1) de forma determinista incluso en CI rapido.
+        // Emitir la ráfaga en un mismo turno mantiene el primer frame en vuelo
+        // mientras el productor comprueba la edad de los frames posteriores.
         engine.emitTone(
           frequencyHz: 440.0,
           rate: 48000,

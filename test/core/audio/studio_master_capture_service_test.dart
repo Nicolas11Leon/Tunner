@@ -104,6 +104,8 @@ void main() {
         captureService: capture,
       );
 
+      expect(identical(matrixService.captureService, capture), isTrue);
+
       // 1. Modificar EQ
       matrixService.setEqLow(4.0);
       matrixService.setEqMid(-3.0);

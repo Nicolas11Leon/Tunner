@@ -249,6 +249,9 @@ class SynthDroneMcpHandlers2 {
       throw const McpException.internalError('Task cancelled by client.');
     }
 
+    // Closures in this scope may share a context. Capture the path value so
+    // the persistence callback cannot pull the live facade into Isolate.run.
+    final exportRoot = ctx.facade.pathGuard.canonicalRootPath;
     final synth = ctx.stemSynthesizer;
     final bundle = await Isolate.run(() {
       final sf2 = SynthDroneMcpContext.createIsolatedSoundFontService(
@@ -304,7 +307,7 @@ class SynthDroneMcpHandlers2 {
     onProgress?.call(1.0, 2.0);
 
     final persistence = StemExportPersistenceService(
-      documentsPathProvider: () async => ctx.facade.pathGuard.canonicalRootPath,
+      documentsPathProvider: () async => exportRoot,
     );
     final savedPaths = await persistence.saveExportBundle(
       bundle,
