@@ -120,7 +120,7 @@ class HeadlessCompositionRoot {
   /// Construye un grafo completo de dependencias Pure Dart aislado sobre [workspaceDirectory].
   factory HeadlessCompositionRoot({
     required Directory workspaceDirectory,
-    IStudioLogger logger = StudioStderrLogger.instance,
+    IStudioLogger logger = const StudioStderrLogger(),
     IPlatformFileGateway? platformFileGateway,
     ILocalPersistenceService? persistenceService,
     INativeDspBridge? nativeDspBridge,

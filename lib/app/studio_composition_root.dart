@@ -61,6 +61,7 @@ import 'studio_workspace_seed_provider.dart';
 /// Centraliza la instanciación e inyección de dependencias de infraestructura y dominio,
 /// evitando acoplamientos directos en la capa de presentación y singletons globales en pruebas.
 class StudioCompositionRoot {
+  final IStudioLogger logger;
   final IPlatformFileGateway platformFileGateway;
   final IAudioTranscoderPort audioTranscoder;
   final NativeDspFfiBridge nativeDspBridge;
@@ -90,6 +91,7 @@ class StudioCompositionRoot {
   bool _isDisposed = false;
 
   StudioCompositionRoot._({
+    required this.logger,
     required this.platformFileGateway,
     required this.audioTranscoder,
     required this.nativeDspBridge,
@@ -132,6 +134,7 @@ class StudioCompositionRoot {
 
   /// Construye un grafo completo de dependencias aislado y determinista.
   factory StudioCompositionRoot.create({
+    IStudioLogger logger = const StudioDebugLogger(),
     IPlatformFileGateway? platformFileGateway,
     Directory? workspaceRootOverride,
     Future<Directory> Function()? rootDirectoryProvider,
@@ -143,9 +146,9 @@ class StudioCompositionRoot {
     bool useNativeAudioEngine = true,
     bool autoStartNativeDuplex = true,
   }) {
+    final effectiveLogger = logger;
     final fileGateway =
-        platformFileGateway ??
-        const PlatformFileGateway(logger: StudioDebugLogger.instance);
+        platformFileGateway ?? PlatformFileGateway(logger: effectiveLogger);
     final Future<Directory> Function()? effectiveRootDirProvider =
         rootDirectoryProvider ??
         (workspaceRootOverride != null
@@ -202,6 +205,7 @@ class StudioCompositionRoot {
           : null,
       persistenceService: StudioAudioHardwarePersistenceService(
         rootDirectoryProvider: effectiveRootDirProvider,
+        logger: effectiveLogger,
       ),
     );
     final synthService = AudioSynthesizerService(
@@ -223,7 +227,7 @@ class StudioCompositionRoot {
         );
     final fsService = StudioWorkspaceFileSystemService(
       fileSystemRepository: diskRepo,
-      logger: StudioDebugLogger.instance,
+      logger: effectiveLogger,
     );
     final patchbay = StudioPatchbayRoutingService();
     final themeCtrl = StudioThemeController();
@@ -251,7 +255,7 @@ class StudioCompositionRoot {
           final docsPath = await fileGateway.getDocumentsDirectoryPath();
           if (docsPath.trim().isNotEmpty) return docsPath;
         } catch (error) {
-          StudioDebugLogger.instance.warning(
+          effectiveLogger.warning(
             'StudioCompositionRoot',
             'Fallback determinista al directorio base por defecto: $error',
           );
@@ -266,6 +270,7 @@ class StudioCompositionRoot {
     );
 
     return StudioCompositionRoot._(
+      logger: effectiveLogger,
       platformFileGateway: fileGateway,
       audioTranscoder: const FfmpegAudioTranscoderService(),
       nativeDspBridge: dspBridge,
@@ -344,7 +349,7 @@ class StudioCompositionRoot {
       pedagogicalPdfGenerator: const PedagogicalReportPdfGenerator(),
       vocalTakeFileGateway: LocalVocalTakeFileGateway(
         platformFileGateway: platformFileGateway,
-        logger: StudioDebugLogger.instance,
+        logger: logger,
       ),
       onStudioThemeIdChanged: _syncStudioTheme,
       scoreSession: scoreSession,
@@ -355,7 +360,7 @@ class StudioCompositionRoot {
           composer: composer,
         );
       },
-      logger: StudioDebugLogger.instance,
+      logger: logger,
     );
   }
 
@@ -373,7 +378,7 @@ class StudioCompositionRoot {
       fileGateway: platformFileGateway,
       blueprintStorageService: DjConsoleBlueprintStorageService(),
       audioTranscoder: audioTranscoder,
-      logger: StudioDebugLogger.instance,
+      logger: logger,
     );
   }
 
@@ -385,7 +390,7 @@ class StudioCompositionRoot {
       fileSystemRepository: fileSystemService.fileSystemRepository,
       audioEngine: audioEngine,
       audioSynthesizer: audioSynthesizerService,
-      logger: StudioDebugLogger.instance,
+      logger: logger,
     );
   }
 
@@ -400,11 +405,10 @@ class StudioCompositionRoot {
       storageRepository: projectStorageRepository,
       fileGateway: platformFileGateway,
       tunerViewModel: tunerViewModel,
-      logger: StudioDebugLogger.instance,
+      logger: logger,
     );
   }
 
-  IStudioLogger get logger => StudioDebugLogger.instance;
   INativeDspBridge get dspBridge => nativeDspBridge;
   int? get ipcPort => _ipcBridge?.boundPort;
   String? get ipcAuthToken => _ipcAuthToken;
@@ -428,10 +432,7 @@ class StudioCompositionRoot {
         : TunnerIpcBridge.generateAuthToken();
     _ipcAuthToken = resolvedToken;
 
-    final bridge = TunnerIpcBridge(
-      logger: StudioDebugLogger.instance,
-      authToken: resolvedToken,
-    );
+    final bridge = TunnerIpcBridge(logger: logger, authToken: resolvedToken);
     final boundPort = await bridge.startServer(
       port: port,
       authToken: resolvedToken,
