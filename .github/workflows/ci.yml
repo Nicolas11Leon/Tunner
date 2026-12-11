@@ -158,6 +158,12 @@ jobs:
       - name: Install Package Dependencies
         run: flutter pub get --enforce-lockfile
 
+      - name: Enforce 700 LOC limit on changed source files
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: python3 scripts/check_loc_limit.py --base "origin/${BASE_REF}" --head HEAD
+
       - name: Check Dart Formatting
         shell: bash
         run: |
