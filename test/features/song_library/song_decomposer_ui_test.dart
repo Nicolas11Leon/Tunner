@@ -27,6 +27,18 @@ class FakeMetroService implements IMetronomeService {
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
+  void configureViewport(WidgetTester tester) {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(800, 600);
+    final previous = WidgetController.hitTestWarningShouldBeFatal;
+    WidgetController.hitTestWarningShouldBeFatal = true;
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+      WidgetController.hitTestWarningShouldBeFatal = previous;
+    });
+  }
+
   late TunerViewModel viewModel;
 
   setUp(() {
@@ -39,6 +51,7 @@ void main() {
   testWidgets(
     'SongDecomposerModal renders form fields, quick note keypad and preview',
     (tester) async {
+      configureViewport(tester);
       await tester.pumpWidget(
         MaterialApp(
           home: Scaffold(body: SongDecomposerModal(viewModel: viewModel)),
@@ -67,6 +80,7 @@ void main() {
   testWidgets('SongDecomposerModal appends notes on keypad button taps', (
     tester,
   ) async {
+    configureViewport(tester);
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(body: SongDecomposerModal(viewModel: viewModel)),
@@ -87,6 +101,7 @@ void main() {
   testWidgets(
     'SongDecomposerModal switches to templates tab and allows loading',
     (tester) async {
+      configureViewport(tester);
       await tester.pumpWidget(
         MaterialApp(
           home: Scaffold(body: SongDecomposerModal(viewModel: viewModel)),
@@ -104,6 +119,7 @@ void main() {
       // Tap first Cargar button
       final cargarButtons = find.text("Cargar");
       expect(cargarButtons, findsWidgets);
+      await tester.ensureVisible(cargarButtons.first);
       await tester.tap(cargarButtons.first);
       await tester.pumpAndSettle();
 
@@ -115,6 +131,7 @@ void main() {
   testWidgets(
     'SongDecomposerModal executes decomposition and adds song to library',
     (tester) async {
+      configureViewport(tester);
       final initialCount = viewModel.curatedLibrary.length;
 
       await tester.pumpWidget(
@@ -130,6 +147,7 @@ void main() {
       );
       expect(decomposeBtn, findsOneWidget);
 
+      await tester.ensureVisible(decomposeBtn);
       await tester.tap(decomposeBtn);
       await tester.runAsync(
         () => Future<void>.delayed(const Duration(milliseconds: 50)),
