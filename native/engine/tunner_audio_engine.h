@@ -1,6 +1,7 @@
 #ifndef TUNNER_AUDIO_ENGINE_H
 #define TUNNER_AUDIO_ENGINE_H
 
+#include <stddef.h>
 #include <stdint.h>
 #include "tunner_sequencer.h"
 #include "tunner_dj_fx.h"

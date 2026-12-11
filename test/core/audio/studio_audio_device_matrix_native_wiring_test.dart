@@ -124,6 +124,13 @@ void main() {
       inputEngine.dispose();
     });
 
+    test('propagates mono to the explicitly injected native engine', () {
+      matrixService.toggleMono();
+      expect(fakeNativeEngine.lastMasterMono, isTrue);
+      matrixService.toggleMono();
+      expect(fakeNativeEngine.lastMasterMono, isFalse);
+    });
+
     test('propagates masterGain changes to native engine as dB', () {
       matrixService.setMasterGain(0.5);
       expect(fakeNativeEngine.lastMasterGainDb, isNotNull);

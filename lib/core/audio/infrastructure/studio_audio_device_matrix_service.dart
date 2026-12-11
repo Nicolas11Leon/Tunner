@@ -25,7 +25,7 @@ class StudioAudioDeviceMatrixService
   final IStudioAudioEngine _outputEngine;
   final IStudioAudioInputEngine _inputEngine;
   final IStudioAudioHardwarePersistenceService? _persistenceService;
-  final StudioMasterCaptureService _captureService;
+  final IStudioMasterCaptureService _captureService;
   final INativeAudioEnginePort? _nativeAudioEngine;
   final IStudioLogger _logger;
   final bool _headless;
@@ -60,9 +60,8 @@ class StudioAudioDeviceMatrixService
   }) : _outputEngine = outputEngine,
        _inputEngine = inputEngine,
        _persistenceService = persistenceService,
-       _captureService = captureService is StudioMasterCaptureService
-           ? captureService
-           : StudioMasterCaptureService(logger: logger),
+       _captureService =
+           captureService ?? StudioMasterCaptureService(logger: logger),
        _nativeAudioEngine =
            nativeAudioEngine ??
            (outputEngine is INativeAudioEngineProvider
@@ -74,7 +73,10 @@ class StudioAudioDeviceMatrixService
        _headless = headless,
        _matrix =
            initialMatrix ?? AudioDeviceMatrixEntity.defaultConfiguration() {
-    _captureService.attachMasterBusTap(_nativeAudioEngine);
+    final capture = _captureService;
+    if (capture is StudioMasterCaptureService && _nativeAudioEngine != null) {
+      capture.attachMasterBusTap(_nativeAudioEngine);
+    }
     _initDspChain();
     _applyMasterGainToOutputs();
     _syncMasterStateToNative();
@@ -150,38 +152,29 @@ class StudioAudioDeviceMatrixService
   }
 
   void _syncNativeMasterDsp() {
-    final engine = _outputEngine;
-    if (engine is INativeAudioEngineProvider) {
-      final native = (engine as INativeAudioEngineProvider).nativeEngine;
-      if (native.isNativeAvailable) {
-        native.setMasterEqBand(
-          0,
-          gainLinear: StudioMasterAudioMixer.linearGainFromDb(_matrix.eqLowDb),
-        );
-        native.setMasterEqBand(
-          1,
-          gainLinear: StudioMasterAudioMixer.linearGainFromDb(_matrix.eqMidDb),
-        );
-        native.setMasterEqBand(
-          2,
-          gainLinear: StudioMasterAudioMixer.linearGainFromDb(_matrix.eqHighDb),
-        );
-        native.setMasterEqBypass(_matrix.isEqBypassed);
-        native.setMasterCompThreshold(_matrix.compThresholdDb);
-        native.setMasterCompRatio(_matrix.compRatio);
-        native.setMasterCompBypass(_matrix.isCompBypassed);
-        native.setMasterMono(_matrix.isMono);
-      }
+    final native = _nativeAudioEngine;
+    if (native != null && native.isNativeAvailable) {
+      native.setMasterEqBand(
+        0,
+        gainLinear: StudioMasterAudioMixer.linearGainFromDb(_matrix.eqLowDb),
+      );
+      native.setMasterEqBand(
+        1,
+        gainLinear: StudioMasterAudioMixer.linearGainFromDb(_matrix.eqMidDb),
+      );
+      native.setMasterEqBand(
+        2,
+        gainLinear: StudioMasterAudioMixer.linearGainFromDb(_matrix.eqHighDb),
+      );
+      native.setMasterEqBypass(_matrix.isEqBypassed);
+      native.setMasterCompThreshold(_matrix.compThresholdDb);
+      native.setMasterCompRatio(_matrix.compRatio);
+      native.setMasterCompBypass(_matrix.isCompBypassed);
+      native.setMasterMono(_matrix.isMono);
     }
   }
 
-  INativeAudioEnginePort? get _nativeEngine {
-    final engine = _outputEngine;
-    if (engine is INativeAudioEngineProvider) {
-      return (engine as INativeAudioEngineProvider).nativeEngine;
-    }
-    return null;
-  }
+  INativeAudioEnginePort? get _nativeEngine => _nativeAudioEngine;
 
   void _reconfigureNativeEngine() {
     _nativeEngine?.reconfigure(
