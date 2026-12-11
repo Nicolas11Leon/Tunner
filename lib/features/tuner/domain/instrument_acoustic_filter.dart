@@ -50,6 +50,7 @@ class InstrumentAcousticFilterConfig {
   /// Frecuencia mínima opcional para dimensionar la ventana adaptativa de
   /// análisis DSP sin restringir el rango universal (e.g. voz cantada >= 65 Hz).
   final double? adaptiveWindowMinFrequencyHz;
+  final double pitchSmoothingMs;
 
   /// Frecuencia mínima efectiva en Hz para calcular el tamaño de ventana DSP.
   /// Cuando el aislamiento está desactivado y no hay pista explícita, cubre
@@ -65,6 +66,7 @@ class InstrumentAcousticFilterConfig {
     this.minConsecutiveFrames = 2,
     this.maxCentsDeviation = 35.0,
     this.adaptiveWindowMinFrequencyHz,
+    this.pitchSmoothingMs = 0.0,
   });
 
   /// Configuración abierta para afinación universal cromática o voz entonada.
@@ -129,6 +131,7 @@ class InstrumentAcousticFilterConfig {
     int? minConsecutiveFrames,
     double? maxCentsDeviation,
     double? adaptiveWindowMinFrequencyHz,
+    double? pitchSmoothingMs,
   }) {
     return InstrumentAcousticFilterConfig(
       enabled: enabled ?? this.enabled,
@@ -139,6 +142,7 @@ class InstrumentAcousticFilterConfig {
       maxCentsDeviation: maxCentsDeviation ?? this.maxCentsDeviation,
       adaptiveWindowMinFrequencyHz:
           adaptiveWindowMinFrequencyHz ?? this.adaptiveWindowMinFrequencyHz,
+      pitchSmoothingMs: pitchSmoothingMs ?? this.pitchSmoothingMs,
     );
   }
 }

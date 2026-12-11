@@ -126,6 +126,7 @@ mixin TunerVmActionsMixin on TunerVmBase {
   void setAcousticRigorPreset(AcousticRigorPreset preset) =>
       calibrationInstrumentCtrl.setAcousticRigorPreset(preset);
   void setAcousticRigorAdvancedParameters({
+    double? pitchSmoothingMs,
     double? minClarity,
     int? minConsecutiveFrames,
     double? maxCentsDeviation,
@@ -134,6 +135,7 @@ mixin TunerVmActionsMixin on TunerVmBase {
     bool? enableDcBlocker,
     bool? enableInstrumentIsolation,
   }) => calibrationInstrumentCtrl.setAcousticRigorAdvancedParameters(
+    pitchSmoothingMs: pitchSmoothingMs,
     minClarity: minClarity,
     minConsecutiveFrames: minConsecutiveFrames,
     maxCentsDeviation: maxCentsDeviation,
