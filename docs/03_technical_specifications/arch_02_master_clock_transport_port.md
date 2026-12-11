@@ -2,20 +2,20 @@
 
 - **ID del Documento:** DOC-ARCH-2026-CLOCKPORT
 - **Título Oficial:** Puerto de transporte del secuenciador para el reloj maestro
-- **Estado:** Review
+- **Estado:** Approved
 - **Fecha de Creación:** 2026-12-10
-- **Última Modificación:** 2026-12-10
+- **Última Modificación:** 2026-12-11
 - **Fase Asociada:** Global
 - **Autor / Revisor Principal:** Codex / mantenedor
 
 ## 1. Resumen Ejecutivo
 
-El reloj maestro depende de un contrato de transporte del núcleo, sin importar la implementación FFI de una funcionalidad concreta.
+El reloj maestro depende del contrato `ISequencerTransportPort` del núcleo y no importa la implementación FFI de una funcionalidad concreta. Esta especificación registra la solución ya integrada y su verificación arquitectónica.
 
 ## 2. Contexto del Problema y Justificación Teórica
 
 ### 2.1 Planteamiento del Problema
-La infraestructura de audio del núcleo importa directamente `features/audio_synthesizer`, en contra de la regla de aislamiento entre módulos.
+La deuda registrada en el allowlist afirmaba que la infraestructura de audio del núcleo importaba directamente `features/audio_synthesizer`. La implementación vigente inyecta `ISequencerTransportPort` desde `core/audio/domain`; por tanto, la excepción ARCH-02 debe retirarse tras validar el grafo.
 
 ### 2.2 Fundamento Teórico / Físico / Musical
 El puerto solo abstrae comandos existentes; no cambia el cálculo de fase, tempo o compás.
@@ -47,7 +47,8 @@ No se agregan temporizadores, asignaciones por muestra ni trabajo DSP.
 ## 6. Plan de Pruebas y Validación (QA)
 - Verificar inicialización, tempo, compás, play, pause y stop mediante un puerto falso.
 - Verificar ausencia de comandos para un puerto no disponible.
-- Ejecutar análisis y regresiones del reloj y secuenciador cuando el entorno lo permita.
+- Verificar con `import_graph_architecture_test.dart` que la dependencia directa obsoleta no aparece en el grafo ni en el allowlist.
+- Ejecutar análisis y regresiones del reloj y secuenciador.
 
 ## 7. Referencias Técnicas y Bibliografía
 - Contrato `ISampleAccurateSequencer` y hallazgo ARCH-02 del backlog maestro.

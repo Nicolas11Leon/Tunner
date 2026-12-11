@@ -44,13 +44,6 @@ const List<ArchitectureDebtEntry> kAllowlistedBoundaryViolations = [
   ),
   ArchitectureDebtEntry(
     key:
-        'coreIsolation:core/audio/infrastructure/studio_master_clock_service.dart->features/audio_synthesizer/data/native_sequencer_ffi.dart',
-    auditId: 'ARCH-02',
-    note:
-        'Master clock still imports the feature-owned native sequencer adapter.',
-  ),
-  ArchitectureDebtEntry(
-    key:
         'coreIsolation:core/channels/domain/studio_patchbay_routing_service.dart->features/audio_synthesizer/data/native_audio_engine_ffi.dart',
     auditId: 'ARCH-04',
     note:
