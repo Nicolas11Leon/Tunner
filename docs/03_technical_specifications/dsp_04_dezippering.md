@@ -8,6 +8,8 @@
 - **Fase Asociada:** Global
 - **Autor / Revisor Principal:** Equipo Tunner
 
+**Bloqueo de integración:** la implementación actual modifica la ABI de `TunnerSequencer` y excede el límite de LOC. Véase la [auditoría](../05_audits/dsp_04_loc_abi_blocker.md).
+
 ## 1. Resumen Ejecutivo
 
 La variación abrupta de un control de amplitud puede causar un clic. Las transiciones distribuyen el cambio en muestras sucesivas sin bloquear el callback.

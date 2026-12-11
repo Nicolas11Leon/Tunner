@@ -3,9 +3,11 @@
 - **ID del Plan:** PLAN-GLOBAL-DSP-2026-650
 - **Título de la Implementación:** De-zippering de controles del motor
 - **Fase del Proyecto:** Global, motor existente
-- **Estado:** En progreso
+- **Estado:** Bloqueado: refactor LOC y compatibilidad ABI pendientes
 - **ADR Relacionado:** N/A: se reutiliza el mecanismo de rampa existente, sin cambio arquitectónico.
 - **Documento Funcional Base:** [Especificación DSP-04](../03_technical_specifications/dsp_04_dezippering.md)
+
+La [auditoría de LOC y ABI](../05_audits/dsp_04_loc_abi_blocker.md) define los PR previos necesarios; el PR DSP-04 no está listo para integración.
 
 ## 1. Alcance y Objetivos de la Implementación
 
