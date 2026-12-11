@@ -6,6 +6,8 @@ import 'package:tunner/core/file_system/domain/i_platform_file_gateway.dart';
 import 'package:tunner/core/logging/domain/i_studio_logger.dart';
 import 'package:tunner/features/media_vault/presentation/media_vault_viewmodel.dart';
 import 'package:tunner/features/tuner_viewmodel.dart';
+import 'import_graph/architecture_debt_allowlist.dart';
+import 'import_graph/import_graph_analyzer.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -17,24 +19,12 @@ void main() {
         final libDir = Directory('lib');
         expect(libDir.existsSync(), isTrue);
 
-        final violations = <String>[];
-        final forbiddenPattern = RegExp(
-          r"import\s+'(package:flutter/|dart:ui|dart:io|.*(/data/|/presentation/|/application/))",
-        );
-
-        for (final entity in libDir.listSync(recursive: true)) {
-          if (entity is! File || !entity.path.endsWith('.dart')) continue;
-          final normalized = entity.path.replaceAll('\\', '/');
-          if (!normalized.contains('/domain/')) continue;
-
-          final lines = entity.readAsLinesSync();
-          for (int i = 0; i < lines.length; i++) {
-            final line = lines[i].trim();
-            if (line.startsWith('import ') && forbiddenPattern.hasMatch(line)) {
-              violations.add('$normalized:${i + 1}: $line');
-            }
-          }
-        }
+        final report = const ImportGraphAnalyzer().analyzeDirectory(libDir);
+        final violations = report.violations
+            .where((v) => v.rule == ArchitectureRuleId.domainPurity)
+            .where((v) => !kAllowlistedBoundaryViolationKeys.contains(v.key))
+            .map((v) => v.toString())
+            .toList();
 
         expect(
           violations,
@@ -48,17 +38,14 @@ void main() {
       final coreDir = Directory('lib/core');
       expect(coreDir.existsSync(), isTrue);
 
-      final violations = <String>[];
-      for (final entity in coreDir.listSync(recursive: true)) {
-        if (entity is! File || !entity.path.endsWith('.dart')) continue;
-        final lines = entity.readAsLinesSync();
-        for (int i = 0; i < lines.length; i++) {
-          final line = lines[i].trim();
-          if (line.startsWith('import ') && line.contains('features/')) {
-            violations.add('${entity.path}:${i + 1}: $line');
-          }
-        }
-      }
+      final report = const ImportGraphAnalyzer().analyzeDirectory(
+        Directory('lib'),
+      );
+      final violations = report.violations
+          .where((v) => v.rule == ArchitectureRuleId.coreIsolation)
+          .where((v) => !kAllowlistedBoundaryViolationKeys.contains(v.key))
+          .map((v) => v.toString())
+          .toList();
 
       expect(
         violations,

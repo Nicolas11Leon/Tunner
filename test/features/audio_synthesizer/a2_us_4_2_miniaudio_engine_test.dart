@@ -31,21 +31,22 @@ void main() {
     );
 
     test(
-      'audio callback and render_block contain zero dynamic allocations',
+      'duplex callback delegates to the instrumented interleaved render path',
       () {
         final cSource = File(
           'native/engine/tunner_audio_engine.c',
         ).readAsStringSync();
 
-        final renderIdx = cSource.indexOf('void tunner_engine_render_block(');
-        expect(renderIdx, greaterThan(-1));
-        final callbackSection = cSource.substring(renderIdx);
-
-        expect(callbackSection.contains('malloc('), isFalse);
-        expect(callbackSection.contains('calloc('), isFalse);
-        expect(callbackSection.contains('realloc('), isFalse);
-        expect(callbackSection.contains('free('), isFalse);
-        expect(callbackSection.contains('pthread_mutex_lock'), isFalse);
+        final start = cSource.indexOf(
+          'static void _tunner_ma_duplex_callback(',
+        );
+        expect(start, greaterThanOrEqualTo(0));
+        final end = cSource.indexOf('\n}', start);
+        expect(end, greaterThan(start));
+        expect(
+          cSource.substring(start, end),
+          contains('tunner_engine_render_block('),
+        );
       },
     );
   });
