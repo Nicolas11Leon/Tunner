@@ -145,6 +145,26 @@ void main() {
       },
     );
 
+    test('ARCH-07: App composition roots do not read logger singletons', () {
+      final appDir = Directory('lib/app');
+      final singletonLoggerPattern = RegExp(
+        r'Studio(?:Debug|Stderr)Logger\.instance',
+      );
+      final offenders = <String>[];
+
+      for (final file in listDartFiles(appDir)) {
+        if (singletonLoggerPattern.hasMatch(file.readAsStringSync())) {
+          offenders.add(file.path.replaceAll('\\', '/'));
+        }
+      }
+
+      expect(
+        offenders,
+        isEmpty,
+        reason: 'Application composition must inject its logger: $offenders',
+      );
+    });
+
     test(
       'ARCH-06 runtime: Core services construct distinct isolated instances',
       () {
