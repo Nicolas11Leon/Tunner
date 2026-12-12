@@ -2,7 +2,7 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:tunner/core/audio/domain/offline_wav_decoder.dart';
+import 'package:tunner/core/audio/domain/canonical_wav_codec.dart';
 import 'package:tunner/features/acoustic_lab/domain/harmonic_series_analyzer.dart';
 import 'package:tunner/features/audio_synthesizer/data/soundfont_synthesizer_service.dart';
 import 'package:tunner/features/audio_synthesizer/domain/offline_score_wav_renderer.dart';
@@ -127,25 +127,46 @@ void main() {
       ],
     );
 
-    test('renderer conserva longitud y muestra PCM fallback de referencia', () {
+    test('renderer conserva PCM fallback y su codificación WAV', () {
       const renderer = OfflineScoreWavRenderer();
+      const events = [
+        OfflineNoteEvent(
+          startSeconds: 0,
+          durationSeconds: 0.5,
+          midiPitch: 69,
+          velocity: 127,
+        ),
+      ];
       final pcm = renderer.renderEventsSamples(
-        events: const [
-          OfflineNoteEvent(
-            startSeconds: 0,
-            durationSeconds: 0.5,
-            midiPitch: 69,
-            velocity: 127,
-          ),
-        ],
+        events: events,
         totalSamples: 44100,
         sampleRate: 44100,
+      );
+      final wav = renderer.renderEventsToWav(
+        events: events,
+        totalDurationSeconds: 1.0,
+        sampleRate: 44100,
+        enableTpdfDither: false,
       );
 
       expect(pcm.length, 44100);
       expect(pcm[0], 0.0);
       expect(pcm[1000], closeTo(-3796.7035932194103, 1e-8));
       expect(_peakAmplitude(pcm), greaterThan(10000));
+      expect(wav.length, 44 + 44100 * 2);
+      expect(String.fromCharCodes(wav.sublist(0, 4)), 'RIFF');
+      expect(String.fromCharCodes(wav.sublist(8, 12)), 'WAVE');
+
+      final decoded = OfflineWavDecoder.decode(wav);
+      expect(decoded.sampleRate, 44100);
+      expect(decoded.frameCount, 44100);
+      expect(
+        decoded.samples[1000],
+        closeTo(
+          CanonicalWavCodec.softLimitTanh(pcm[1000] / 32768.0),
+          1.0 / 32768.0,
+        ),
+      );
     });
 
     test(
