@@ -49,6 +49,12 @@ void main() {
         'lib/features/universal_importer/data/pdf_graphics_operators.dart',
         'lib/features/universal_importer/data/pdf_graphics_paths.dart',
         'lib/features/universal_importer/data/pdf_graphics_tokenizer.dart',
+        'lib/features/audio_synthesizer/domain/stem_audio_synthesizer.dart',
+        'lib/features/audio_synthesizer/domain/stem_timing_operations.dart',
+        'lib/features/audio_synthesizer/domain/stem_fallback_synthesis_operations.dart',
+        'lib/features/audio_synthesizer/domain/stem_wav_codec_operations.dart',
+        'lib/features/audio_synthesizer/domain/stem_full_song_export_operations.dart',
+        'lib/features/audio_synthesizer/domain/stem_export_orchestration_operations.dart',
       };
       final partRegex = RegExp(r'^(part |part of )', multiLine: true);
 
