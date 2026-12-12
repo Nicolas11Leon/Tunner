@@ -44,7 +44,7 @@ Reducir el renderer de 1227 LOC a una fachada y partes de responsabilidad única
 
 ### Paso 4: Pruebas, Verificación y Limpieza
 
-- [ ] Agregar o ampliar regresión de muestras PCM y bytes WAV deterministas.
+- [x] Agregar regresión de PCM y codificación WAV: longitud, muestras de referencia, pico, header RIFF/WAVE, sample rate y frame count decodificados.
 - [ ] Ejecutar formato, análisis, pruebas dirigidas y límite de LOC.
 - [ ] Revisar CI completo para `qa`.
 
