@@ -37,5 +37,20 @@ void main() {
       expect(AdsrDspConstants.defaultReleaseSeconds, 0.15);
       expect(AdsrDspConstants.idleAmplitudeThreshold, 0.0001);
     });
+
+    test('documents vocal, spatial and convolution algorithm bounds', () {
+      expect(VocalPitchShiftDspConstants.activeShiftRatioTolerance, 0.005);
+      expect(VocalPitchShiftDspConstants.markSearchPeriodFraction, 0.25);
+      expect(VocalPitchShiftDspConstants.maximumFormantLifterSeconds, 0.0028);
+      expect(VocalPitchShiftDspConstants.minimumFrameEnergy, 1e-10);
+      expect(BinauralPannerDspConstants.delayBufferSamples, 128);
+      expect(BinauralPannerDspConstants.ildMinimumFrequencyHz, 1500.0);
+      expect(BinauralPannerDspConstants.ildMaximumFrequencyHz, 18000.0);
+      expect(IrConvolutionDspConstants.minimumPartitionSamples, 16);
+      expect(IrConvolutionDspConstants.maximumPartitionSamples, 2048);
+      expect(IrConvolutionDspConstants.normalizedPeakCeiling, 0.95);
+      expect(Sf2OscillatorDspConstants.defaultAttackSeconds, 0.015);
+      expect(Sf2OscillatorDspConstants.envelopeSilenceThreshold, 0.0001);
+    });
   });
 }

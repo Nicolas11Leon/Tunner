@@ -44,7 +44,7 @@ Los valores límite no cambian. Entradas NaN/infinitas continúan usando las mis
 
 ### 4.1 Dominio
 
-Un catálogo Dart puro en `lib/core/audio/domain/audio_dsp_constants.dart` organiza constantes por algoritmo: limitador, remuestreador, filtro biquad, dinámica, reverb y ADSR. No agrega dependencias ni estado mutable.
+Un catálogo Dart puro en `lib/core/audio/domain/audio_dsp_constants.dart` organiza constantes por algoritmo: limitador, remuestreador, filtro biquad, dinámica, reverb, ADSR, TD-PSOLA, espacialización binaural, convolución IR y oscilador SF2. No agrega dependencias ni estado mutable.
 
 ### 4.2 Infraestructura
 
@@ -67,10 +67,11 @@ Se documentan en el código junto a cada grupo para que los usuarios de cada mot
 | Limitador offline | Migrado | Techo, look-ahead, ataque, release y piso de pico. |
 | EQ Biquad y dinámica maestra | Migrados | Defaults, guardas de frecuencia/Q, normalización y tiempos del detector. |
 | Reverb Schroeder y ADSR | Migrados | Escalas de delays, bypass, realimentación y tiempos/nivel de envolvente. |
-| TD-PSOLA vocal, panner binaural, convolución IR, renderizadores de stems y osciladores SF2 | Pendiente de auditoría específica | Tienen parámetros propios; se excluyen de esta sustitución para no mezclar mejoras algorítmicas o estándares de formato con una centralización sin cambio de sonido. |
+| TD-PSOLA vocal, panner binaural, convolución IR y oscilador SF2 | Migrados | Rangos, umbrales, tiempos, heurísticas acústicas, protección numérica y normalización de salida documentados por motor. |
+| Renderizador de stems y renderizador de partituras WAV | Pendiente de descomposición | Cada archivo excede 1.100 LOC y el límite de proyecto prohíbe cambiarlos hasta separarlos en módulos menores. Seguidos en [#884](https://github.com/Nicolas11Leon/Tunner/issues/884) y [#885](https://github.com/Nicolas11Leon/Tunner/issues/885). |
 | MIDI, WAV y SF2 | Excluidos intencionalmente | Los valores que codifican la especificación se mantienen junto a codecs y parsers, con nombre de campo/protocolo. |
 
-QA-15 cubre los seis motores migrados en esta entrega. La lista pendiente requiere clasificar cada literal por algoritmo y contrato antes de reemplazarlo, con salidas como criterio de regresión.
+QA-15 migra diez motores que cumplen el límite de tamaño. Los dos renderizadores monolíticos requieren primero extracción mecánica sin cambio de comportamiento; sus parámetros quedarán bajo historias derivadas para conservar el límite LOC y probar cada módulo de forma independiente.
 
 ## 6. QA
 

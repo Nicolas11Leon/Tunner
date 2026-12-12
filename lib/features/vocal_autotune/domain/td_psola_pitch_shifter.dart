@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
+import '../../../core/audio/domain/audio_dsp_constants.dart';
 
 /// Motor DSP en Pure Dart para modificacion tonal mediante TD-PSOLA
 /// (Time-Domain Pitch Synchronous Overlap-Add) con preservacion espectral
@@ -8,10 +9,12 @@ import 'dart:typed_data';
 /// eliminación de mezcla dry cuando shift != 0).
 class TdPsolaPitchShifter {
   /// Limite inferior del rango musical canonicamente soportado: A0 = 27.5 Hz.
-  static const double minSupportedPitchHz = 27.5;
+  static const double minSupportedPitchHz =
+      VocalPitchShiftDspConstants.minimumSupportedPitchHz;
 
   /// Limite superior del rango musical canonicamente soportado: C8 = 4186.0 Hz.
-  static const double maxSupportedPitchHz = 4186.0;
+  static const double maxSupportedPitchHz =
+      VocalPitchShiftDspConstants.maximumSupportedPitchHz;
 
   const TdPsolaPitchShifter();
 
@@ -29,10 +32,13 @@ class TdPsolaPitchShifter {
     if (len == 0) return Float64List(0);
     if (len < 48) return Float64List.fromList(inputSamples);
 
-    final bool isShiftActive = (pitchShiftRatio - 1.0).abs() >= 0.005;
+    final bool isShiftActive =
+        (pitchShiftRatio - 1.0).abs() >=
+        VocalPitchShiftDspConstants.activeShiftRatioTolerance;
 
     // Bypass transparente si no hay tono vocal o el cambio es imperceptible
-    if (detectedPitchHz <= 20.0 || !isShiftActive) {
+    if (detectedPitchHz <= VocalPitchShiftDspConstants.minimumDetectedPitchHz ||
+        !isShiftActive) {
       if ((leadVocalMix - 1.0).abs() < 0.001) {
         return Float64List.fromList(inputSamples);
       }
@@ -47,7 +53,10 @@ class TdPsolaPitchShifter {
     final int p0 = rawP0.round().clamp(4, maxPeriod);
 
     // Periodo de sintesis modificado por el ratio de afinacion
-    final double clampedRatio = pitchShiftRatio.clamp(0.5, 2.0);
+    final double clampedRatio = pitchShiftRatio.clamp(
+      VocalPitchShiftDspConstants.minimumPitchRatio,
+      VocalPitchShiftDspConstants.maximumPitchRatio,
+    );
     final double rawPs = rawP0 / clampedRatio;
     final int ps = rawPs.round().clamp(3, math.max(3, len ~/ 2));
 
@@ -95,7 +104,8 @@ class TdPsolaPitchShifter {
     for (int i = 0; i < len; i++) {
       final double normW = normWeights[i];
       final double weightAlpha = normW.clamp(0.0, 1.0);
-      final double normalizedSynth = normW > 1e-4
+      final double normalizedSynth =
+          normW > VocalPitchShiftDspConstants.normalizationWeightFloor
           ? (output[i] / normW)
           : inputSamples[i];
       synthBuffer[i] =
@@ -104,7 +114,9 @@ class TdPsolaPitchShifter {
 
     // Transferencia de envolvente espectral cepstral cuando preserveFormants == true
     final Float64List formantAdjusted =
-        (preserveFormants && len >= 128 && p0 >= 20)
+        (preserveFormants &&
+            len >= VocalPitchShiftDspConstants.minimumFormantFrameSamples &&
+            p0 >= VocalPitchShiftDspConstants.minimumFormantPeriodSamples)
         ? _preserveSpectralEnvelope(
             inputSamples: inputSamples,
             synthSamples: synthBuffer,
@@ -133,7 +145,13 @@ class TdPsolaPitchShifter {
 
   List<int> _findAnalysisMarks(Float64List inputSamples, int len, int p0) {
     final List<int> marks = [];
-    final int searchRadius = (p0 * 0.25).round().clamp(1, 40);
+    final int searchRadius =
+        (p0 * VocalPitchShiftDspConstants.markSearchPeriodFraction)
+            .round()
+            .clamp(
+              VocalPitchShiftDspConstants.minimumMarkSearchRadiusSamples,
+              VocalPitchShiftDspConstants.maximumMarkSearchRadiusSamples,
+            );
     for (int t = p0; t < len - p0; t += p0) {
       int bestT = t;
       double maxAmp = -1.0;
@@ -178,7 +196,11 @@ class TdPsolaPitchShifter {
     required Float64List normWeights,
   }) {
     final int halfWin = math
-        .max(p0, (rawPs * 0.55).ceil())
+        .max(
+          p0,
+          (rawPs * VocalPitchShiftDspConstants.sourcePeriodWindowFraction)
+              .ceil(),
+        )
         .clamp(p0, math.max(p0, len ~/ 2));
     final Float64List window = _buildHannWindow(halfWin * 2);
 
@@ -280,16 +302,28 @@ class TdPsolaPitchShifter {
     required int p0,
   }) {
     final int len = inputSamples.length;
-    final int frameSize = len >= 1024 ? 1024 : (len >= 512 ? 512 : 256);
+    final int frameSize =
+        len >= VocalPitchShiftDspConstants.longStftFrameSamples
+        ? VocalPitchShiftDspConstants.longStftFrameSamples
+        : (len >= VocalPitchShiftDspConstants.mediumStftFrameSamples
+              ? VocalPitchShiftDspConstants.mediumStftFrameSamples
+              : VocalPitchShiftDspConstants.shortStftFrameSamples);
     final int hop = frameSize ~/ 4;
     final Float64List hann = _buildHannWindow(frameSize);
 
     // Cutoff de quefrency estrictamente inferior al periodo fundamental P0
     // y acotado a ~2.8 ms para aislar formantes de la estructura armonica.
     final int qCutoff = math
-        .min((p0 * 0.65).floor(), (0.0028 * sampleRate).round())
+        .min(
+          (p0 * VocalPitchShiftDspConstants.cepstralCutoffPeriodFraction)
+              .floor(),
+          (VocalPitchShiftDspConstants.maximumFormantLifterSeconds * sampleRate)
+              .round(),
+        )
         .clamp(8, frameSize ~/ 4);
-    final int taperStart = (qCutoff * 0.75).floor();
+    final int taperStart =
+        (qCutoff * VocalPitchShiftDspConstants.cepstralTaperStartFraction)
+            .floor();
 
     final Float64List shapedOut = Float64List(len);
     final Float64List stftNorm = Float64List(len);
@@ -324,7 +358,8 @@ class TdPsolaPitchShifter {
         synthFrameEnergy += xSynth * xSynth;
       }
 
-      if (synthFrameEnergy < 1e-10 || origFrameEnergy < 1e-10) {
+      if (synthFrameEnergy < VocalPitchShiftDspConstants.minimumFrameEnergy ||
+          origFrameEnergy < VocalPitchShiftDspConstants.minimumFrameEnergy) {
         for (int n = 0; n < frameSize; n++) {
           final int idx = offset + n;
           if (idx >= 0 && idx < len) {
@@ -345,9 +380,15 @@ class TdPsolaPitchShifter {
             origReal[k] * origReal[k] + origImag[k] * origImag[k];
         final double magSynthSq =
             synthReal[k] * synthReal[k] + synthImag[k] * synthImag[k];
-        envOrigReal[k] = 0.5 * math.log(magOrigSq + 1e-12);
+        envOrigReal[k] =
+            0.5 *
+            math.log(magOrigSq + VocalPitchShiftDspConstants.logMagnitudeFloor);
         envOrigImag[k] = 0.0;
-        envSynthReal[k] = 0.5 * math.log(magSynthSq + 1e-12);
+        envSynthReal[k] =
+            0.5 *
+            math.log(
+              magSynthSq + VocalPitchShiftDspConstants.logMagnitudeFloor,
+            );
         envSynthImag[k] = 0.0;
       }
 
@@ -376,8 +417,8 @@ class TdPsolaPitchShifter {
       // Aplicar ganancia diferencial de envolvente acotada a +/-12 dB ([0.25, 4.0])
       for (int k = 0; k < frameSize; k++) {
         final double deltaLog = (envOrigReal[k] - envSynthReal[k]).clamp(
-          -1.386294,
-          1.386294,
+          -VocalPitchShiftDspConstants.maxEnvelopeCompensationLog,
+          VocalPitchShiftDspConstants.maxEnvelopeCompensationLog,
         );
         final double gain = math.exp(deltaLog);
         synthReal[k] *= gain;
@@ -391,8 +432,14 @@ class TdPsolaPitchShifter {
       for (int n = 0; n < frameSize; n++) {
         shapedEnergy += synthReal[n] * synthReal[n];
       }
-      final double rmsScale = shapedEnergy > 1e-12
-          ? math.sqrt(synthFrameEnergy / shapedEnergy).clamp(0.25, 4.0)
+      final double rmsScale =
+          shapedEnergy > VocalPitchShiftDspConstants.minimumRmsEnergy
+          ? math
+                .sqrt(synthFrameEnergy / shapedEnergy)
+                .clamp(
+                  VocalPitchShiftDspConstants.minimumRmsScale,
+                  VocalPitchShiftDspConstants.maximumRmsScale,
+                )
           : 1.0;
 
       for (int n = 0; n < frameSize; n++) {
@@ -407,7 +454,8 @@ class TdPsolaPitchShifter {
 
     final Float64List result = Float64List(len);
     for (int i = 0; i < len; i++) {
-      result[i] = stftNorm[i] > 1e-6
+      result[i] =
+          stftNorm[i] > VocalPitchShiftDspConstants.minimumStftNormalization
           ? (shapedOut[i] / stftNorm[i])
           : synthSamples[i];
     }

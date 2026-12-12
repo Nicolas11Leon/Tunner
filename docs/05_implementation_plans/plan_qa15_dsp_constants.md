@@ -16,7 +16,7 @@ Centralizar parámetros algorítmicos DSP restantes seleccionados en un catálog
 
 ### Incluido
 
-- Limitador offline, remuestreador, filtros biquad, procesador dinámico, reverb Schroeder y envolvente ADSR.
+- Limitador offline, remuestreador, filtros biquad, procesador dinámico, reverb Schroeder, envolvente ADSR, TD-PSOLA, panner binaural, convolución IR y oscilador SF2.
 - Pruebas de regresión para constantes recién catalogadas.
 - Auditoría de búsqueda para separar parámetros algorítmicos de valores de protocolo, datos musicales y coeficientes matemáticos.
 
@@ -25,7 +25,8 @@ Centralizar parámetros algorítmicos DSP restantes seleccionados en un catálog
 - Cambiar cualquier respuesta/sonoridad DSP.
 - Configuración editable por usuario y cambios de UI.
 - Reescritura de literales de MIDI/WAV/SF2, notación, unidades o inicializaciones matemáticas.
-- Migración de todos los DSP restantes de la aplicación; se entregará un inventario con rutas pendientes si supera el límite de cambios de esta historia.
+- Renderizadores de stems y partituras (exceden el límite de 700 LOC y requieren descomposición previa en historias separadas).
+- Formatos estandarizados y coeficientes matemáticos explícitos.
 
 ## 2. Dependencias y riesgo
 

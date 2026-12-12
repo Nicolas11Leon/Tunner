@@ -113,3 +113,104 @@ abstract final class AdsrDspConstants {
   /// Amplitud por debajo de -80 dBFS se considera silencio para liberar voz.
   static const double idleAmplitudeThreshold = 0.0001;
 }
+
+/// Parámetros de decisión del desplazador TD-PSOLA y preservación de formantes.
+abstract final class VocalPitchShiftDspConstants {
+  static const double minimumSupportedPitchHz = 27.5;
+  static const double maximumSupportedPitchHz = 4186.0;
+
+  /// Diferencias relativas inferiores a 0.5% no justifican activar PSOLA.
+  static const double activeShiftRatioTolerance = 0.005;
+  static const double minimumDetectedPitchHz = 20.0;
+  static const double minimumPitchRatio = 0.5;
+  static const double maximumPitchRatio = 2.0;
+
+  /// Ventana de correlación busca marcas en ±25% del período detectado,
+  /// limitada a 40 muestras para acotar costo y evitar saltos largos.
+  static const double markSearchPeriodFraction = 0.25;
+  static const int minimumMarkSearchRadiusSamples = 1;
+  static const int maximumMarkSearchRadiusSamples = 40;
+  static const double normalizationWeightFloor = 1e-4;
+  static const int minimumFormantFrameSamples = 128;
+  static const int minimumFormantPeriodSamples = 20;
+  static const int shortStftFrameSamples = 256;
+  static const int mediumStftFrameSamples = 512;
+  static const int longStftFrameSamples = 1024;
+  static const double sourcePeriodWindowFraction = 0.55;
+  static const double cepstralCutoffPeriodFraction = 0.65;
+
+  /// Lifter de formantes acotado a 2.8 ms para separar envolvente tímbrica
+  /// de estructura armónica en la voz.
+  /// 2.8 ms convertido a segundos, usado directamente en f_s*t.
+  static const double maximumFormantLifterSeconds = 0.0028;
+  static const double cepstralTaperStartFraction = 0.75;
+  static const double minimumFrameEnergy = 1e-10;
+  static const double logMagnitudeFloor = 1e-12;
+  static const double minimumRmsEnergy = 1e-12;
+  static const double minimumStftNormalization = 1e-6;
+
+  /// ±ln(4) corresponde a ±12.04 dB de compensación de envolvente.
+  static const double maxEnvelopeCompensationLog = 1.386294;
+  static const double minimumRmsScale = 0.25;
+  static const double maximumRmsScale = 4.0;
+}
+
+/// Parámetros del modelo geométrico y espectral del panner binaural.
+abstract final class BinauralPannerDspConstants {
+  /// Buffer potencia de dos: 128 muestras cubren la ITD de cabeza humana
+  /// con margen hasta 96 kHz y permiten envolver índices con máscara.
+  static const int delayBufferSamples = 128;
+  static const double directlyBehindAngleToleranceRadians = 0.001;
+  static const double ildMinimumFrequencyHz = 1500.0;
+  static const double ildMaximumFrequencyHz = 18000.0;
+
+  /// Factor empírico de elevación sobre brillo/pérdida interaural.
+  static const double elevationGainScale = 0.15;
+  static const double contralateralGainLossScale = 0.4;
+  static const double referenceDistanceMeters = 1.0;
+  static const double defaultSampleRateHz = 44100.0;
+  static const double secondsToMilliseconds = 1000.0;
+}
+
+/// Parámetros de coste, headroom y decaimiento del convolutor IR offline.
+abstract final class IrConvolutionDspConstants {
+  /// Partición mínima evita planes FFT degenerados para IR muy cortas.
+  static const int minimumPartitionSamples = 16;
+  static const int smallSignalThresholdSamples = 1024;
+  static const int longIrMinimumPartitionSamples = 256;
+  static const int maximumPartitionSamples = 2048;
+
+  /// El FFT de convolución lineal requiere al menos 2B para evitar aliasing
+  /// circular de cada partición.
+  static const int fftPaddingFactor = 2;
+  static const double peakNormalizationThreshold = 1.0;
+  static const double normalizedPeakCeiling = 0.95;
+
+  /// ln(0.001) fija la amplitud a -60 dB al tiempo RT60.
+  static const double rt60LogAmplitude = -6.90775527898;
+  static const int syntheticIrRandomSeed = 42;
+  static const double millisecondsPerSecond = 1000.0;
+}
+
+/// Fallbacks acústicos y límites numéricos del oscilador de SoundFont.
+abstract final class Sf2OscillatorDspConstants {
+  static const double defaultDelaySeconds = 0.001;
+  static const double defaultAttackSeconds = 0.015;
+  static const double defaultHoldSeconds = 0.010;
+  static const double defaultDecaySeconds = 0.400;
+  static const double defaultSustainLevel = 0.40;
+  static const double defaultReleaseSeconds = 0.080;
+  static const double minimumTimeSeconds = 0.0005;
+  static const double maximumTimeSeconds = 30.0;
+
+  /// Velocidad normalizada debajo de 0.1 queda en un mínimo audible,
+  /// evitando notas silenciosas por la respuesta exponencial MIDI.
+  static const double minimumVelocityGain = 0.1;
+  static const double maximumVelocityGain = 1.0;
+  static const double minimumConcertPitchHz = 20.0;
+  static const double defaultConcertPitchHz = 440.0;
+  static const double centsPerSemitone = 100.0;
+
+  /// Cola de envolvente por debajo de -80 dBFS se trata como silencio.
+  static const double envelopeSilenceThreshold = 0.0001;
+}
