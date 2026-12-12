@@ -37,9 +37,7 @@ void main() {
           'native/engine/tunner_audio_engine_mix.c',
         ).readAsStringSync();
 
-        final start = cSource.indexOf(
-          'void _tunner_ma_duplex_callback(',
-        );
+        final start = cSource.indexOf('void _tunner_ma_duplex_callback(');
         expect(start, greaterThanOrEqualTo(0));
         final end = cSource.indexOf('\n}', start);
         expect(end, greaterThan(start));

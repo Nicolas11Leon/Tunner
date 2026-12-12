@@ -158,7 +158,11 @@ class StudioAudioDeviceMatrixService
       if (persistence != null) {
         final saved = await persistence.loadMatrix();
         final ramp = _gainRampEdited ? _matrix.gainRamp : saved.gainRamp;
-        final restored = AudioMatrixHardwareRestore.preferences(_matrix, saved, ramp);
+        final restored = AudioMatrixHardwareRestore.preferences(
+          _matrix,
+          saved,
+          ramp,
+        );
         _restoreRamp(restored);
         _initDspChain();
         _applyMasterGainToOutputs();
@@ -218,7 +222,8 @@ class StudioAudioDeviceMatrixService
   }
 
   void _restoreRamp(AudioDeviceMatrixEntity next) {
-    if (canSetGainRamp && _nativeAudioEngine!.setGainRampMs(next.gainRampMs) != 0) {
+    if (canSetGainRamp &&
+        _nativeAudioEngine!.setGainRampMs(next.gainRampMs) != 0) {
       throw StateError('El motor de audio rechazó la preferencia de ganancia.');
     }
     _matrix = next;
@@ -397,9 +402,11 @@ class StudioAudioDeviceMatrixService
   Future<void> rollbackAudioProfilePreset() async {
     if (_previousMatrixState != null) {
       final previous = _previousMatrixState!;
-      _restoreRamp(previous.copyWith(
-        gainRamp: _matrix.gainRamp.select(previous.gainRamp.profile),
-      ));
+      _restoreRamp(
+        previous.copyWith(
+          gainRamp: _matrix.gainRamp.select(previous.gainRamp.profile),
+        ),
+      );
       _initDspChain();
       _applyMasterGainToOutputs();
       _persistState();

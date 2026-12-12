@@ -137,14 +137,23 @@ void main() {
   test('cada motor aplica su duración a las muestras de un mute estéreo', () {
     final engines = <int, NativeAudioEngineFfi>{};
     for (final ms in [1, 20]) {
-      final engine = NativeAudioEngineFfi(blockSize: 256, masterLimiterEnabled: false);
+      final engine = NativeAudioEngineFfi(
+        blockSize: 256,
+        masterLimiterEnabled: false,
+      );
       addTearDown(engine.dispose);
       engines[ms] = engine;
       expect(engine.setMasterLimiter(enabled: false), 0);
       expect(engine.setGainRampMs(ms), 0);
       expect(engine.setGainRampMs(0), -1);
       // Drena el comando en ambas instancias antes de medir cualquiera.
-      expect(engine.renderBlock(leftOut: Float32List(256), rightOut: Float32List(256)), 0);
+      expect(
+        engine.renderBlock(
+          leftOut: Float32List(256),
+          rightOut: Float32List(256),
+        ),
+        0,
+      );
     }
     for (final entry in engines.entries) {
       final engine = entry.value;

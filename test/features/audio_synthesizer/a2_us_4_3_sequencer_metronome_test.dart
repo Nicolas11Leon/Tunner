@@ -58,7 +58,9 @@ void main() {
           'native/engine/tunner_sequencer_render.c',
         ).readAsStringSync();
 
-        final rtIdx = cSource.indexOf('void tunner_sequencer_process_with_gain_state(');
+        final rtIdx = cSource.indexOf(
+          'void tunner_sequencer_process_with_gain_state(',
+        );
         expect(rtIdx, greaterThan(-1));
         final rtSection = cSource.substring(rtIdx);
 
