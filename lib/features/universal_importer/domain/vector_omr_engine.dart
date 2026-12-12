@@ -11,6 +11,7 @@ import 'omr_accidental_kind.dart';
 import 'omr_bitmap_recognizer.dart';
 import 'omr_raster_component.dart';
 import 'omr_staff_detector.dart';
+import 'omr_repeat_detector.dart';
 export 'omr_models.dart';
 
 /// Motor de Reconocimiento Optico de Partituras Vectorial y Raster (OMR).
@@ -433,6 +434,11 @@ class VectorOmrEngine {
         ),
       );
 
+      final repeatMarks = const OmrRepeatDetector().detect(staff, lines, rects);
+      for (final mark in repeatMarks) {
+        consumedRectIndices.addAll(mark.dotIndices);
+      }
+
       // 5. Detectar barras de compas verticales despues de la cabecera
       final barlines = _detectBarlinesForStaff(
         lines,
@@ -496,6 +502,16 @@ class VectorOmrEngine {
         measures.add(
           MeasureEntity(
             index: measureIndex++,
+            repeatStart: repeatMarks.any(
+              (m) =>
+                  m.forward &&
+                  (m.x - bar.startX).abs() <= staff.staffSpace * 1.5,
+            ),
+            repeatEnd: repeatMarks.any(
+              (m) =>
+                  !m.forward &&
+                  (m.x - bar.endX).abs() <= staff.staffSpace * 1.5,
+            ),
             timeSignature: activeTimeSignature,
             keySignatureFifths: activeFifths,
             clef: activeClef,
