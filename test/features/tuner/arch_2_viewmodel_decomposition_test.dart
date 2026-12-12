@@ -36,6 +36,14 @@ void main() {
         'lib/features/sheet_music/presentation/real_sheet_music_static_paint.dart',
         'lib/features/sheet_music/presentation/smufl/smufl_glyph_path_engine.dart',
         'lib/features/sheet_music/presentation/smufl/smufl_glyph_support.dart',
+        'lib/core/music_domain/score_tree.dart',
+        'lib/core/music_domain/hierarchical_score.dart',
+        'lib/features/universal_importer/data/pdf_score_parser.dart',
+        'lib/features/universal_importer/data/pdf_page_reader.dart',
+        'lib/features/universal_importer/data/pdf_graphics_models.dart',
+        'lib/features/universal_importer/data/pdf_graphics_operators.dart',
+        'lib/features/universal_importer/data/pdf_graphics_paths.dart',
+        'lib/features/universal_importer/data/pdf_graphics_tokenizer.dart',
       };
       final partRegex = RegExp(r'^(part |part of )', multiLine: true);
 
