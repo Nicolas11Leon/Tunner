@@ -52,6 +52,8 @@ void main() {
         'lib/features/universal_importer/data/pdf_graphics_operators.dart',
         'lib/features/universal_importer/data/pdf_graphics_paths.dart',
         'lib/features/universal_importer/data/pdf_graphics_tokenizer.dart',
+        'lib/features/universal_importer/domain/vector_omr_engine.dart',
+        'lib/features/universal_importer/domain/vector_omr_engine_analysis.dart',
         'lib/features/audio_synthesizer/domain/stem_audio_synthesizer.dart',
         'lib/features/audio_synthesizer/domain/stem_timing_operations.dart',
         'lib/features/audio_synthesizer/domain/stem_fallback_synthesis_operations.dart',

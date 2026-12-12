@@ -268,10 +268,12 @@ mixin TunerVmActionsMixin on TunerVmBase {
     Uint8List bytes,
     String fileName, {
     PdfImportOptions? pdfOptions,
+    Future<ParsedScoreResult?> Function(ParsedScoreResult)? beforeCommit,
   }) => scoreWorkspaceCtrl.importScoreFromBytes(
     bytes,
     fileName,
     pdfOptions: pdfOptions,
+    beforeCommit: beforeCommit,
   );
   SongPackage createWorkspaceScore({
     required String title,

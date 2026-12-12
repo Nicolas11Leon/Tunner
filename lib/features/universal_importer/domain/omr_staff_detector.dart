@@ -71,4 +71,38 @@ class OmrStaffDetector {
 
     return staves;
   }
+
+  /// Groups adjacent staves only when a connector spans both staff bodies.
+  List<List<int>> groupByExplicitConnectors(
+    List<StaffSystem> staves,
+    List<OmrLine> lines,
+  ) {
+    if (staves.isEmpty) return const [];
+    final groups = <List<int>>[];
+    var group = <int>[0];
+    for (var i = 0; i + 1 < staves.length; i++) {
+      final upper = staves[i];
+      final lower = staves[i + 1];
+      final overlapStart = math.max(upper.startX, lower.startX);
+      final overlapEnd = math.min(upper.endX, lower.endX);
+      final connected =
+          overlapEnd > overlapStart &&
+          lines.any((line) {
+            if (!line.isVertical) return false;
+            final x = line.midX;
+            return x >= overlapStart &&
+                x <= overlapEnd &&
+                line.minY <= lower.topY &&
+                line.maxY >= upper.bottomY;
+          });
+      if (connected) {
+        group.add(i + 1);
+      } else {
+        groups.add(group);
+        group = [i + 1];
+      }
+    }
+    groups.add(group);
+    return groups;
+  }
 }

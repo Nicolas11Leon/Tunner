@@ -332,6 +332,8 @@ class MeasureEntity {
   final int keySignatureFifths; // Armadura de clave (-7 a +7)
   final theory.KeyMode keyMode; // Modo de tonalidad (major, minor, etc.)
   final theory.ClefType clef; // Clave asignada al compas
+  /// Claves independientes por staff en medidas acopladas; claves 1-based.
+  final Map<int, theory.ClefType> staffClefs;
   final int
   ticksPerQuarter; // Resolucion del compas (4 en v1 legacy, 960 en v2 PPQ 960)
 
@@ -345,6 +347,7 @@ class MeasureEntity {
     this.keySignatureFifths = 0,
     this.keyMode = theory.KeyMode.major,
     this.clef = theory.ClefType.treble,
+    this.staffClefs = const {},
     this.ticksPerQuarter = theory.legacyTicksPerQuarter,
   });
 
@@ -378,6 +381,7 @@ class MeasureEntity {
     int? keySignatureFifths,
     theory.KeyMode? keyMode,
     theory.ClefType? clef,
+    Map<int, theory.ClefType>? staffClefs,
     int? ticksPerQuarter,
   }) {
     return MeasureEntity(
@@ -390,6 +394,7 @@ class MeasureEntity {
       keySignatureFifths: keySignatureFifths ?? this.keySignatureFifths,
       keyMode: keyMode ?? this.keyMode,
       clef: clef ?? this.clef,
+      staffClefs: staffClefs ?? this.staffClefs,
       ticksPerQuarter: ticksPerQuarter ?? this.ticksPerQuarter,
     );
   }
@@ -404,6 +409,11 @@ class MeasureEntity {
     'keySignatureFifths': keySignatureFifths,
     if (keyMode != theory.KeyMode.major) 'keyMode': keyMode.name,
     if (clef != theory.ClefType.treble) 'clef': clef.name,
+    if (staffClefs.isNotEmpty)
+      'staffClefs': {
+        for (final entry in staffClefs.entries)
+          entry.key.toString(): entry.value.name,
+      },
     'ticksPerQuarter': ticksPerQuarter,
   };
 
@@ -437,6 +447,19 @@ class MeasureEntity {
             (c) => c.name == rawClef,
             orElse: () => theory.ClefType.treble,
           );
+    final rawStaffClefs = map['staffClefs'];
+    final staffClefs = <int, theory.ClefType>{};
+    if (rawStaffClefs is Map) {
+      for (final entry in rawStaffClefs.entries) {
+        final staff = int.tryParse(entry.key.toString());
+        final clefName = entry.value?.toString();
+        if (staff == null || staff < 1 || clefName == null) continue;
+        staffClefs[staff] = theory.ClefType.values.firstWhere(
+          (value) => value.name == clefName,
+          orElse: () => theory.ClefType.treble,
+        );
+      }
+    }
     return MeasureEntity(
       index: (map['index'] as num?)?.toInt() ?? 0,
       sourcePdfPage: (map['sourcePdfPage'] as num?)?.toInt(),
@@ -449,6 +472,7 @@ class MeasureEntity {
       keySignatureFifths: (map['keySignatureFifths'] as num?)?.toInt() ?? 0,
       keyMode: keyMode,
       clef: parsedClef,
+      staffClefs: staffClefs,
       ticksPerQuarter:
           (map['ticksPerQuarter'] as num?)?.toInt() ?? defaultTicksPerQuarter,
     );

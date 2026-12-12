@@ -54,6 +54,7 @@ class TunerScoreWorkspaceController {
     Uint8List bytes,
     String fileName, {
     PdfImportOptions? pdfOptions,
+    Future<ParsedScoreResult?> Function(ParsedScoreResult)? beforeCommit,
   }) async {
     _ctx.lastImportError = null;
     _ctx.isImportingFile = true;
@@ -91,7 +92,7 @@ class TunerScoreWorkspaceController {
 
       final importer = _ctx.scoreImporterService;
       final isPdf = effectiveFileName.toLowerCase().endsWith('.pdf');
-      final ParsedScoreResult result;
+      ParsedScoreResult result;
       if (pdfOptions != null && isPdf) {
         final pdfImporter = importer;
         if (pdfImporter is! IPdfOptionsImporter) {
@@ -107,6 +108,11 @@ class TunerScoreWorkspaceController {
           bytes: effectiveBytes,
           fileName: effectiveFileName,
         );
+      }
+      if (beforeCommit != null) {
+        final reviewed = await beforeCommit(result);
+        if (reviewed == null) return null;
+        result = reviewed;
       }
       addSongPackage(result.package);
       _ctx.workspaceScores.removeWhere((p) => p.id == result.package.id);

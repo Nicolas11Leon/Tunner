@@ -45,6 +45,8 @@ class OmrNoteReconstructor {
     required List<OmrDetectedAccidental> accidentals,
     required Set<int> consumedLineIndices,
     required Set<int> consumedRectIndices,
+    int staffNumber = 1,
+    bool detectVoices = true,
   }) {
     final minDim = staff.staffSpace * 0.4;
     final maxDim = staff.staffSpace * 2.5;
@@ -134,52 +136,85 @@ class OmrNoteReconstructor {
 
     final notes = <HierarchicalNote>[];
     int currentTick = 0;
+    final stemDirections = {
+      for (final head in candidates)
+        head: _stemDirectionForHead(head, stemLines, staff.staffSpace),
+    };
+    final hasOpposingVoices =
+        detectVoices &&
+        stemDirections.values.contains(1) &&
+        stemDirections.values.contains(-1);
 
-    for (int i = 0; i < candidates.length; i++) {
+    for (int i = 0; i < candidates.length;) {
       if (currentTick >= maxTicks) break;
 
-      final c = candidates[i];
-
-      // Buscar alteracion incidental inmediatamente a la izquierda de la cabeza de nota
-      OmrAccidentalKind? inlineAcc;
-      for (final acc in measureAccidentals) {
-        final dx = c.centerX - acc.centerX;
-        final dy = (c.centerY - acc.pitchY).abs();
-        if (dx > staff.staffSpace * 0.2 &&
-            dx <= staff.staffSpace * 2.5 &&
-            dy <= staff.staffSpace * 0.55) {
-          inlineAcc = acc.kind;
+      final first = candidates[i];
+      final xGroup = <OmrRect>[first];
+      final chordTolerance = staff.staffSpace * 0.55;
+      var next = i + 1;
+      while (detectVoices &&
+          next < candidates.length &&
+          (candidates[next].centerX - first.centerX).abs() <= chordTolerance) {
+        xGroup.add(candidates[next]);
+        next++;
+      }
+      final voices = <int, List<OmrRect>>{};
+      for (final head in xGroup) {
+        final direction = hasOpposingVoices ? stemDirections[head] ?? 0 : 0;
+        final voice = direction < 0 ? 2 : 1;
+        (voices[voice] ??= <OmrRect>[]).add(head);
+      }
+      var tickAdvance = 0;
+      for (final entry in voices.entries) {
+        final heads = entry.value;
+        var inferredDuration = maxTicks - currentTick;
+        final noteNames = <String>[];
+        for (final head in heads) {
+          OmrAccidentalKind? inlineAcc;
+          for (final acc in measureAccidentals) {
+            final dx = head.centerX - acc.centerX;
+            final dy = (head.centerY - acc.pitchY).abs();
+            if (dx > staff.staffSpace * 0.2 &&
+                dx <= staff.staffSpace * 2.5 &&
+                dy <= staff.staffSpace * 0.55) {
+              inlineAcc = acc.kind;
+            }
+          }
+          inferredDuration = math.min(
+            inferredDuration,
+            const OmrRhythmReconstructor().inferNoteDurationTicks(
+              notehead: head,
+              stemLines: stemLines,
+              flagOrBeamLines: flagOrBeamLines,
+              staff: staff,
+            ),
+          );
+          noteNames.add(
+            _mapYToSolfegeNote(
+              head.centerY,
+              staff,
+              clef: clef,
+              measureStepAlters: measureStepAlters,
+              inlineAccidental: inlineAcc,
+            ),
+          );
         }
+        for (final noteName in noteNames) {
+          notes.add(
+            HierarchicalNote.note(
+              startTick: currentTick,
+              durationTicks: math.min(inferredDuration, maxTicks - currentTick),
+              noteName: noteName,
+              staff: staffNumber,
+              voice: entry.key,
+            ),
+          );
+        }
+        tickAdvance = math.max(tickAdvance, inferredDuration);
       }
 
-      final noteName = _mapYToSolfegeNote(
-        c.centerY,
-        staff,
-        clef: clef,
-        measureStepAlters: measureStepAlters,
-        inlineAccidental: inlineAcc,
-      );
-      final inferredDuration = const OmrRhythmReconstructor()
-          .inferNoteDurationTicks(
-            notehead: c,
-            stemLines: stemLines,
-            flagOrBeamLines: flagOrBeamLines,
-            staff: staff,
-          );
-      final effectiveDuration = math.min(
-        inferredDuration,
-        maxTicks - currentTick,
-      );
-
-      notes.add(
-        HierarchicalNote.note(
-          startTick: currentTick,
-          durationTicks: effectiveDuration,
-          noteName: noteName,
-        ),
-      );
-
-      currentTick += effectiveDuration;
+      currentTick += math.min(tickAdvance, maxTicks - currentTick);
+      i = next;
     }
 
     if (currentTick < maxTicks) {
@@ -192,6 +227,34 @@ class OmrNoteReconstructor {
     }
 
     return notes;
+  }
+
+  int _stemDirectionForHead(
+    OmrRect head,
+    List<OmrLine> stems,
+    double staffSpace,
+  ) {
+    OmrLine? nearest;
+    var nearestDistance = double.infinity;
+    for (final stem in stems) {
+      if (stem.maxY < head.y || stem.minY > head.maxY) {
+        continue;
+      }
+      final distance = math.min(
+        (stem.midX - head.x).abs(),
+        (stem.midX - head.maxX).abs(),
+      );
+      if (distance <= staffSpace * 0.45 && distance < nearestDistance) {
+        nearest = stem;
+        nearestDistance = distance;
+      }
+    }
+    if (nearest == null) return 0;
+    return (nearest.midX - head.centerX).abs() < staffSpace * 0.05
+        ? 0
+        : nearest.midX > head.centerX
+        ? 1
+        : -1;
   }
 
   /// Mapea la coordenada Y al nombre silabico de nota segun la clave activa
