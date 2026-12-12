@@ -66,7 +66,7 @@ Sin cambios de presentación.
 ## 6. Plan de Pruebas y Validación (QA)
 
 - [ ] Pruebas existentes de render mono, estéreo, SF2, fallback y WAV.
-- [ ] Regresión PCM con muestras y bytes seleccionados en entradas deterministas.
+- [x] Regresión PCM con muestra y pico de referencia; WAV con header RIFF/WAVE, longitud, sample rate, frames y muestra decodificada ligada al PCM.
 - [ ] Análisis, formato, límite de LOC e integración CI.
 
 ## 7. Referencias Técnicas y Bibliografía
