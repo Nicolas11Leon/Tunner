@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import '../../../../core/audio/domain/audio_dsp_constants.dart';
 
 /// Estados del ciclo de vida de la envolvente acústica ADSR.
 enum AdsrStage { idle, attack, decay, sustain, release }
@@ -32,16 +33,25 @@ class AdsrEnvelopeGenerator {
   double _sampleRate;
 
   AdsrEnvelopeGenerator({
-    double attackSeconds = 0.02,
-    double decaySeconds = 0.08,
-    double sustainLevel = 0.7,
-    double releaseSeconds = 0.15,
-    double sampleRate = 44100.0,
-  }) : _attackSeconds = math.max(0.001, attackSeconds),
-       _decaySeconds = math.max(0.001, decaySeconds),
+    double attackSeconds = AdsrDspConstants.defaultAttackSeconds,
+    double decaySeconds = AdsrDspConstants.defaultDecaySeconds,
+    double sustainLevel = AdsrDspConstants.defaultSustainLevel,
+    double releaseSeconds = AdsrDspConstants.defaultReleaseSeconds,
+    double sampleRate = AdsrDspConstants.defaultSampleRate,
+  }) : _attackSeconds = math.max(
+         AdsrDspConstants.minimumStageSeconds,
+         attackSeconds,
+       ),
+       _decaySeconds = math.max(
+         AdsrDspConstants.minimumStageSeconds,
+         decaySeconds,
+       ),
        _sustainLevel = sustainLevel.clamp(0.0, 1.0),
-       _releaseSeconds = math.max(0.001, releaseSeconds),
-       _sampleRate = math.max(1000.0, sampleRate) {
+       _releaseSeconds = math.max(
+         AdsrDspConstants.minimumStageSeconds,
+         releaseSeconds,
+       ),
+       _sampleRate = math.max(AdsrDspConstants.minimumSampleRate, sampleRate) {
     _recalculateStageSamples();
   }
 
@@ -58,12 +68,12 @@ class AdsrEnvelopeGenerator {
 
   // Setters dinámicos
   set attackSeconds(double value) {
-    _attackSeconds = math.max(0.001, value);
+    _attackSeconds = math.max(AdsrDspConstants.minimumStageSeconds, value);
     _recalculateStageSamples();
   }
 
   set decaySeconds(double value) {
-    _decaySeconds = math.max(0.001, value);
+    _decaySeconds = math.max(AdsrDspConstants.minimumStageSeconds, value);
     _recalculateStageSamples();
   }
 
@@ -72,12 +82,12 @@ class AdsrEnvelopeGenerator {
   }
 
   set releaseSeconds(double value) {
-    _releaseSeconds = math.max(0.001, value);
+    _releaseSeconds = math.max(AdsrDspConstants.minimumStageSeconds, value);
     _recalculateStageSamples();
   }
 
   set sampleRate(double value) {
-    _sampleRate = math.max(1000.0, value);
+    _sampleRate = math.max(AdsrDspConstants.minimumSampleRate, value);
     _recalculateStageSamples();
   }
 
@@ -167,7 +177,7 @@ class AdsrEnvelopeGenerator {
           _currentAmplitude = _releaseStartAmplitude * (1.0 - progress);
           _stageSampleCounter++;
           if (_stageSampleCounter >= _releaseSamples ||
-              _currentAmplitude <= 0.0001) {
+              _currentAmplitude <= AdsrDspConstants.idleAmplitudeThreshold) {
             _currentAmplitude = 0.0;
             _stage = AdsrStage.idle;
             _stageSampleCounter = 0;
