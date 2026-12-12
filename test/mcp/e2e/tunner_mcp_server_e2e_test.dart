@@ -87,7 +87,7 @@ void main() {
 
   group('Tunner MCP Server E2E', () {
     test(
-      'registers all 17 modules via TunnerMcpBootstrap with zero collisions',
+      'registers all 23 modules via TunnerMcpBootstrap with zero collisions',
       () async {
         final registry = TunnerMcpBootstrap.createRegistry(
           facade: facade,

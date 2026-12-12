@@ -28,7 +28,7 @@ import 'protocol/mcp_registry.dart';
 /// Central composition bootstrapper for the Tunner MCP Server.
 ///
 /// Registers baseline server diagnostics (`tunner://server/status` and
-/// `tunner_server_health`) alongside all 17 Pure Dart domain feature modules
+/// `tunner_server_health`) alongside all 23 Pure Dart domain feature modules
 /// into an [McpRegistry] with strict duplicate detection.
 class TunnerMcpBootstrap {
   const TunnerMcpBootstrap._();
@@ -36,7 +36,7 @@ class TunnerMcpBootstrap {
   /// Total number of domain feature modules bundled with Tunner MCP Server.
   static const int expectedModuleCount = 23;
 
-  /// Default full toolset profile registering all 17 modules.
+  /// Default full toolset profile registering all 23 modules.
   static const String defaultToolset = 'all';
 
   /// Focused musical composition toolset profile (`--toolset=composition`).
@@ -62,7 +62,7 @@ class TunnerMcpBootstrap {
     return normalized == 'default' ? defaultToolset : normalized;
   }
 
-  /// Instantiates all 17 Tunner MCP domain feature modules bound to [facade].
+  /// Instantiates all 23 Tunner MCP domain feature modules bound to [facade].
   static List<IMcpFeatureModule> buildDefaultModules(
     TunnerHeadlessFacade facade,
   ) {
@@ -151,7 +151,7 @@ class TunnerMcpBootstrap {
     );
   }
 
-  /// Registers baseline server primitives and either all 17 feature modules
+  /// Registers baseline server primitives and either all 23 feature modules
   /// (`toolset == 'all'`) or the focused composition profile (`toolset == 'composition'`).
   static McpRegistry registerAll({
     required McpRegistry registry,
