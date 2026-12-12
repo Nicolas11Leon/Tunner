@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'gain_ramp_control.dart';
 import '../../../design_system/atoms/studio_icon.dart';
 import '../../../design_system/domain/studio_icon_catalog.dart';
 import '../../../design_system/studio_design_tokens.dart';
@@ -102,6 +103,11 @@ class AudioHyperPersonalizationPanel extends StatelessWidget {
                 );
               }).toList(),
             ),
+          ),
+          const SizedBox(height: 16),
+          GainRampControl(
+            matrixService: matrixService,
+            milliseconds: matrix.gainRampMs,
           ),
           const SizedBox(height: 16),
           // 2. Limitador Maestro y Threshold

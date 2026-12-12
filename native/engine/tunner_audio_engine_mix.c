@@ -1,0 +1,410 @@
+#include "tunner_audio_engine_internal.h"
+
+TUNNER_ENGINE_INTERNAL void _tunner_process_chunk(
+    TunnerAudioEngine* engine,
+    const float* capture_in,
+    const float* cap_l,
+    const float* cap_r,
+    float* stereo_out,
+    float* out_l_planar,
+    float* out_r_planar,
+    uint32_t frames,
+    float* track_peaks,
+    float* bus_peaks,
+    float* master_peak_l,
+    float* master_peak_r,
+    double* sum_sq_l,
+    double* sum_sq_r
+) {
+    /* 1. Drenar comandos SPSC acumulados al inicio del bloque */
+    _tunner_drain_commands(engine);
+
+    /* 1b. Avanzar secuenciador y metronomo sample-accurate una vez por chunk */
+    tunner_sequencer_process_with_gain_state(&engine->sequencer, frames, &engine->sequencer_gain_state);
+
+    /* 2. Captura full-duplex -> anillo SPSC sin bloqueos ni malloc */
+    if (capture_in != NULL || (cap_l != NULL && cap_r != NULL)) {
+        TunnerPcmRing* cap = &engine->capture_ring;
+        uint32_t w = atomic_load_explicit(&cap->write_idx, memory_order_relaxed);
+        uint32_t r = atomic_load_explicit(&cap->read_idx, memory_order_acquire);
+        uint32_t free_slots = TUNNER_ENGINE_PCM_RING_FRAMES - (w - r);
+        uint32_t to_write = (frames <= free_slots) ? frames : free_slots;
+        for (uint32_t i = 0u; i < to_write; i++) {
+            uint32_t idx = (w + i) & TUNNER_PCM_RING_MASK;
+            if (capture_in != NULL) {
+                cap->left[idx] = capture_in[i * 2u];
+                cap->right[idx] = capture_in[i * 2u + 1u];
+            } else {
+                cap->left[idx] = cap_l[i];
+                cap->right[idx] = cap_r[i];
+            }
+        }
+        if (to_write < frames) {
+            atomic_fetch_add_explicit(
+                &engine->capture_overruns,
+                (uint64_t)(frames - to_write),
+                memory_order_relaxed
+            );
+        }
+        atomic_store_explicit(&cap->write_idx, w + to_write, memory_order_release);
+    }
+
+    /* 3. Limpiar buffers de buses en float */
+    for (uint32_t b = 0u; b < TUNNER_ENGINE_MAX_BUSES; b++) {
+        memset(engine->buses[b].buf_l, 0, frames * sizeof(float));
+        memset(engine->buses[b].buf_r, 0, frames * sizeof(float));
+    }
+
+    /* 4. Evaluar mascara de solo en pistas y hacer pull de fuentes -> pistas -> buses */
+    int any_track_solo = 0;
+    for (uint32_t t = 0u; t < TUNNER_ENGINE_MAX_TRACKS; t++) {
+        if (engine->tracks[t].solo) {
+            any_track_solo = 1;
+            break;
+        }
+    }
+
+    for (uint32_t t = 0u; t < TUNNER_ENGINE_MAX_TRACKS; t++) {
+        TunnerTrack* track = &engine->tracks[t];
+        if (!track->active && track->source_type == TUNNER_SOURCE_NONE) {
+            continue;
+        }
+
+        float* src_l = engine->scratch_track_l;
+        float* src_r = engine->scratch_track_r;
+        int needs_time_pitch =
+            (fabsf(track->tempo_ratio - 1.0f) > 0.001f ||
+             fabsf(track->pitch_semitones) > 0.01f) &&
+            (track->source_type == TUNNER_SOURCE_DECK_BUFFER ||
+             track->source_type == TUNNER_SOURCE_PCM_RING);
+
+        if (track->paused) {
+            memset(src_l, 0, frames * sizeof(float));
+            memset(src_r, 0, frames * sizeof(float));
+        } else if (needs_time_pitch && track->key_lock && track->wsola != NULL &&
+            fabsf(track->tempo_ratio - 1.0f) > 0.001f) {
+            uint32_t raw_req = (uint32_t)ceil((double)frames * (double)track->tempo_ratio) + 64u;
+            if (raw_req > TUNNER_ENGINE_MAX_BLOCK_FRAMES * 2u) {
+                raw_req = TUNNER_ENGINE_MAX_BLOCK_FRAMES * 2u;
+            }
+            _tunner_pull_track_source(
+                engine,
+                track,
+                capture_in,
+                cap_l,
+                cap_r,
+                engine->scratch_raw_l,
+                engine->scratch_raw_r,
+                raw_req
+            );
+            uint32_t got = tunner_wsola_process_stereo(
+                track->wsola,
+                engine->scratch_raw_l,
+                engine->scratch_raw_r,
+                raw_req,
+                src_l,
+                src_r,
+                frames,
+                (double)track->tempo_ratio
+            );
+            for (uint32_t i = got; i < frames; i++) {
+                src_l[i] = 0.0f;
+                src_r[i] = 0.0f;
+            }
+        } else if (needs_time_pitch && !track->key_lock && track->sinc != NULL) {
+            double rate = (double)track->tempo_ratio *
+                          pow(2.0, (double)track->pitch_semitones / 12.0);
+            uint32_t raw_req = (uint32_t)ceil((double)frames * rate) + 32u;
+            if (raw_req > TUNNER_ENGINE_MAX_BLOCK_FRAMES * 2u) {
+                raw_req = TUNNER_ENGINE_MAX_BLOCK_FRAMES * 2u;
+            }
+            _tunner_pull_track_source(
+                engine,
+                track,
+                capture_in,
+                cap_l,
+                cap_r,
+                engine->scratch_raw_l,
+                engine->scratch_raw_r,
+                raw_req
+            );
+            uint32_t got = tunner_sinc_process_stereo(
+                track->sinc,
+                engine->scratch_raw_l,
+                engine->scratch_raw_r,
+                raw_req,
+                src_l,
+                src_r,
+                frames,
+                rate
+            );
+            for (uint32_t i = got; i < frames; i++) {
+                src_l[i] = 0.0f;
+                src_r[i] = 0.0f;
+            }
+        } else {
+            _tunner_pull_track_source(
+                engine,
+                track,
+                capture_in,
+                cap_l,
+                cap_r,
+                src_l,
+                src_r,
+                frames
+            );
+        }
+
+        /* Cadena de efectos por pista con estado persistente y bypass crossfade */
+        tunner_dj_eq_process_stereo(&track->eq, src_l, src_r, frames);
+        tunner_bipolar_filter_process_stereo(&track->filter, src_l, src_r, frames);
+        if (track->delay != NULL && !track->paused) {
+            tunner_stereo_delay_process_stereo(track->delay, src_l, src_r, frames);
+        }
+
+        float audible = (!track->mute && (!any_track_solo || track->solo)) ? 1.0f : 0.0f;
+        if (audible != track->audible_ramp.target) {
+            _tunner_ramp_set(&track->audible_ramp, audible, engine->dezipper_ms, engine->sample_rate);
+        }
+        float t_peak = 0.0f;
+
+        for (uint32_t i = 0u; i < frames; i++) {
+            float gain = _tunner_ramp_next(&track->gain_ramp) * _tunner_ramp_next(&track->audible_ramp);
+            float pan_l = 0.0f;
+            float pan_r = 0.0f;
+            _tunner_track_pan_next(&track->pan_ramp, &pan_l, &pan_r);
+
+            float sl = src_l[i] * gain * pan_l;
+            float sr = src_r[i] * gain * pan_r;
+
+            {
+                float al = fabsf(sl);
+                float ar = fabsf(sr);
+                if (al > t_peak) t_peak = al;
+                if (ar > t_peak) t_peak = ar;
+
+                for (uint32_t b = 0u; b < TUNNER_ENGINE_MAX_BUSES; b++) {
+                    float route_gain = _tunner_ramp_next(&track->route_ramp[b]);
+                    engine->buses[b].buf_l[i] += sl * route_gain;
+                    engine->buses[b].buf_r[i] += sr * route_gain;
+                    if (track->send_ramp[b].current > 0.0f ||
+                        track->send_ramp[b].remaining > 0u) {
+                        float sg = _tunner_ramp_next(&track->send_ramp[b]);
+                        engine->buses[b].buf_l[i] += sl * sg;
+                        engine->buses[b].buf_r[i] += sr * sg;
+                    }
+                }
+            }
+        }
+
+        if (t_peak > track_peaks[t]) {
+            track_peaks[t] = t_peak;
+        }
+    }
+
+    /* 5. Sumar Buses (en float puro sin clipping/tanh) -> Master */
+    memset(engine->scratch_master_l, 0, frames * sizeof(float));
+    memset(engine->scratch_master_r, 0, frames * sizeof(float));
+
+    int any_bus_solo = 0;
+    for (uint32_t b = 0u; b < TUNNER_ENGINE_MAX_BUSES; b++) {
+        if (engine->buses[b].solo) {
+            any_bus_solo = 1;
+            break;
+        }
+    }
+
+    for (uint32_t b = 0u; b < TUNNER_ENGINE_MAX_BUSES; b++) {
+        TunnerBus* bus = &engine->buses[b];
+        if (!bus->active) {
+            continue;
+        }
+        if (bus->reverb != NULL) {
+            tunner_freeverb_process_stereo(
+                bus->reverb,
+                bus->buf_l,
+                bus->buf_r,
+                bus->buf_l,
+                bus->buf_r,
+                frames
+            );
+        }
+        float audible = (!bus->mute && (!any_bus_solo || bus->solo)) ? 1.0f : 0.0f;
+        if (audible != bus->audible_ramp.target) {
+            _tunner_ramp_set(&bus->audible_ramp, audible, engine->dezipper_ms, engine->sample_rate);
+        }
+        float b_peak = 0.0f;
+
+        for (uint32_t i = 0u; i < frames; i++) {
+            float bg = _tunner_ramp_next(&bus->gain_ramp) * _tunner_ramp_next(&bus->audible_ramp);
+            float bpl = 1.0f;
+            float bpr = 1.0f;
+            _tunner_bus_pan_next(&bus->pan_ramp, &bpl, &bpr);
+
+            {
+                float bl = bus->buf_l[i] * bg * bpl;
+                float br = bus->buf_r[i] * bg * bpr;
+                float al = fabsf(bl);
+                float ar = fabsf(br);
+                if (al > b_peak) b_peak = al;
+                if (ar > b_peak) b_peak = ar;
+
+                engine->scratch_master_l[i] += bl;
+                engine->scratch_master_r[i] += br;
+            }
+        }
+
+        if (b_peak > bus_peaks[b]) {
+            bus_peaks[b] = b_peak;
+        }
+    }
+
+    /* 6. Etapa Master: Mono Collapse + Master EQ + Dinamica + Ganancia dB + Limitador Look-Ahead */
+    if (engine->master_mono) {
+        for (uint32_t i = 0u; i < frames; i++) {
+            float mono = 0.5f * (engine->scratch_master_l[i] + engine->scratch_master_r[i]);
+            engine->scratch_master_l[i] = mono;
+            engine->scratch_master_r[i] = mono;
+        }
+    }
+    tunner_dj_eq_process_stereo(&engine->master_eq, engine->scratch_master_l, engine->scratch_master_r, frames);
+
+    TunnerMasterLimiter* lim = &engine->limiter;
+    float ceiling = lim->ceiling_linear;
+    uint32_t lookahead = lim->lookahead_samples;
+    int master_cap_on = atomic_load_explicit(&engine->master_capture_enabled, memory_order_acquire);
+    TunnerMasterPcmRing* m_ring = &engine->master_capture_ring;
+    uint32_t m_w = 0u;
+    uint32_t m_avail_write = 0u;
+    uint32_t m_written = 0u;
+    if (master_cap_on) {
+        m_w = atomic_load_explicit(&m_ring->write_idx, memory_order_relaxed);
+        uint32_t m_r = atomic_load_explicit(&m_ring->read_idx, memory_order_acquire);
+        m_avail_write = TUNNER_ENGINE_MASTER_RING_FRAMES - (m_w - m_r);
+    }
+
+    float master_audible = engine->master_mute ? 0.0f : 1.0f;
+    if (master_audible != engine->master_audible_ramp.target) {
+        _tunner_ramp_set(&engine->master_audible_ramp, master_audible, engine->dezipper_ms, engine->sample_rate);
+    }
+    for (uint32_t i = 0u; i < frames; i++) {
+        float mg = _tunner_ramp_next(&engine->master_gain_ramp) * _tunner_ramp_next(&engine->master_audible_ramp);
+        float ml = engine->scratch_master_l[i] * mg;
+        float mr = engine->scratch_master_r[i] * mg;
+
+        _tunner_master_dynamics_process_sample(&engine->master_comp, &ml, &mr);
+
+        if (!isfinite(ml)) ml = 0.0f;
+        if (!isfinite(mr)) mr = 0.0f;
+
+        float out_l = ml;
+        float out_r = mr;
+
+        if (lim->enabled && lookahead > 0u) {
+            uint32_t pos = lim->write_pos;
+            float delayed_l = lim->left_buf[pos];
+            float delayed_r = lim->right_buf[pos];
+            float outgoing_peak = lim->peak_buf[pos];
+
+            float in_peak = fmaxf(fabsf(ml), fabsf(mr));
+            lim->left_buf[pos] = ml;
+            lim->right_buf[pos] = mr;
+            lim->peak_buf[pos] = in_peak;
+
+            pos++;
+            if (pos >= lookahead) {
+                pos = 0u;
+            }
+            lim->write_pos = pos;
+
+            if (in_peak >= lim->window_max) {
+                lim->window_max = in_peak;
+            } else if (outgoing_peak >= lim->window_max) {
+                float m = 0.0f;
+                for (uint32_t k = 0u; k < lookahead; k++) {
+                    if (lim->peak_buf[k] > m) {
+                        m = lim->peak_buf[k];
+                    }
+                }
+                lim->window_max = m;
+            }
+
+            float target_gain = (lim->window_max > ceiling && lim->window_max > TUNNER_MIN_DENOM)
+                                    ? (ceiling / lim->window_max)
+                                    : 1.0f;
+
+            if (target_gain < lim->envelope_gain) {
+                lim->envelope_gain +=
+                    lim->attack_coeff * (target_gain - lim->envelope_gain);
+            } else {
+                lim->envelope_gain +=
+                    lim->release_coeff * (target_gain - lim->envelope_gain);
+            }
+
+            float g = lim->envelope_gain;
+            if (outgoing_peak > ceiling && outgoing_peak * g > ceiling) {
+                g = ceiling / outgoing_peak;
+                lim->envelope_gain = g;
+            }
+            if (g < lim->min_block_gain) {
+                lim->min_block_gain = g;
+            }
+
+            out_l = delayed_l * g;
+            out_r = delayed_r * g;
+        }
+
+        if (stereo_out != NULL) {
+            stereo_out[i * 2u] = out_l;
+            stereo_out[i * 2u + 1u] = out_r;
+        }
+        if (out_l_planar != NULL && out_r_planar != NULL) {
+            out_l_planar[i] = out_l;
+            out_r_planar[i] = out_r;
+        }
+        if (master_cap_on && m_written < m_avail_write) {
+            uint32_t m_idx = (m_w + m_written) & TUNNER_MASTER_RING_MASK;
+            m_ring->left[m_idx] = out_l;
+            m_ring->right[m_idx] = out_r;
+            m_written++;
+        }
+
+        float al = fabsf(out_l);
+        float ar = fabsf(out_r);
+        if (al > *master_peak_l) *master_peak_l = al;
+        if (ar > *master_peak_r) *master_peak_r = ar;
+        *sum_sq_l += (double)out_l * (double)out_l;
+        *sum_sq_r += (double)out_r * (double)out_r;
+    }
+
+    if (master_cap_on && m_written > 0u) {
+        atomic_store_explicit(&m_ring->write_idx, m_w + m_written, memory_order_release);
+    }
+}
+
+#if TUNNER_HAS_MINIAUDIO
+TUNNER_ENGINE_INTERNAL void _tunner_ma_duplex_callback(
+    ma_device* pDevice,
+    void* pOutput,
+    const void* pInput,
+    ma_uint32 frameCount
+) {
+    TunnerAudioEngine* engine = (TunnerAudioEngine*)pDevice->pUserData;
+    if (engine == NULL) {
+        if (pOutput != NULL) {
+            memset(pOutput, 0, (size_t)frameCount * 2u * sizeof(float));
+        }
+        return;
+    }
+    tunner_engine_render_block(
+        engine,
+        (const float*)pInput,
+        (float*)pOutput,
+        (uint32_t)frameCount
+    );
+}
+#endif
+
+/* ============================================================================
+ * Ciclo de vida (asignacion unica en tunner_engine_create / free en destroy)
+ * ========================================================================== */

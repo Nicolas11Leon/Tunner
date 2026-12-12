@@ -7,7 +7,8 @@ abstract interface class INativeAudioEnginePort implements IMasterBusAudioTap {
   int reconfigure({required int sampleRate, required int blockSize});
   int selectOutputDevice(String deviceId);
   int selectCueOutputDevice(String deviceId);
-  int setMasterGainDb(double gainDb, {double rampMs = 5.0});
+  int setGainRampMs(int milliseconds);
+  int setMasterGainDb(double gainDb, {double rampMs = 0.0});
   int setMasterMute(bool muted);
   int setMasterLimiter({
     required bool enabled,

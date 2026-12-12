@@ -99,7 +99,9 @@ typedef enum TunnerEngineCommandType {
     TUNNER_CMD_SET_MASTER_COMP_THRESHOLD = 28,
     TUNNER_CMD_SET_MASTER_COMP_RATIO = 29,
     TUNNER_CMD_SET_MASTER_COMP_BYPASS = 30,
-    TUNNER_CMD_SET_MASTER_MONO = 31
+    TUNNER_CMD_SET_MASTER_MONO = 31,
+    /* Minimum transition duration in ms; invalid values are ignored. */
+    TUNNER_CMD_SET_DEZIPPER_MS = 32
 } TunnerEngineCommandType;
 
 /**

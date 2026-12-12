@@ -3,7 +3,6 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 import '../../domain/i_studio_listenable.dart';
 import '../../logging/domain/i_studio_logger.dart';
-import '../domain/audio_device_entity.dart';
 import '../domain/audio_device_matrix_entity.dart';
 import '../domain/audio_profile_preset_entity.dart';
 import '../domain/i_studio_audio_device_matrix_service.dart';
@@ -21,6 +20,7 @@ import 'audio_profile_preset_matrix_mapper.dart';
 import 'audio_matrix_channel_gain_plan.dart';
 import 'studio_master_dsp_chain_factory.dart';
 import 'audio_matrix_default_devices.dart';
+import 'audio_matrix_hardware_restore.dart';
 
 /// Orquesta matriz de dispositivos, DSP maestro y captura de audio en vivo.
 class StudioAudioDeviceMatrixService
@@ -47,6 +47,7 @@ class StudioAudioDeviceMatrixService
   late StudioMasterBiquadFilter _filterHigh;
   late StudioMasterDynamicsProcessor _dynamicsProcessor;
 
+  bool _gainRampEdited = false;
   bool _isDisposed = false;
   bool _endpointsInitialized = false;
   final StreamController<StudioStereoLevelMeterData> _meterController =
@@ -81,6 +82,7 @@ class StudioAudioDeviceMatrixService
     if (capture is StudioMasterCaptureService && _nativeAudioEngine != null) {
       capture.attachMasterBusTap(_nativeAudioEngine);
     }
+    _restoreRamp(_matrix);
     _initDspChain();
     _applyMasterGainToOutputs();
     _syncMasterStateToNative();
@@ -143,10 +145,11 @@ class StudioAudioDeviceMatrixService
     );
   }
 
-  INativeAudioEnginePort? get _nativeEngine => _nativeAudioEngine;
-
   void _reconfigureNativeEngine() {
-    AudioMatrixNativeControlSynchronizer.reconfigure(_nativeEngine, _matrix);
+    AudioMatrixNativeControlSynchronizer.reconfigure(
+      _nativeAudioEngine,
+      _matrix,
+    );
   }
 
   Future<void> _initHardwareEndpoints() async {
@@ -154,58 +157,27 @@ class StudioAudioDeviceMatrixService
       final persistence = _persistenceService;
       if (persistence != null) {
         final saved = await persistence.loadMatrix();
-        _matrix = _matrix.copyWith(
-          bufferSize: saved.bufferSize,
-          sampleRate: saved.sampleRate,
-          masterGain: saved.masterGain,
-          isMuted: saved.isMuted,
-          isDimmed: saved.isDimmed,
-          isMono: saved.isMono,
-          channelRoutings: saved.channelRoutings,
-          activeInputDevice: saved.activeInputDevice,
-          activeOutputDevice: saved.activeOutputDevice,
-          cueOutputDevice: saved.cueOutputDevice,
-          eqLowDb: saved.eqLowDb,
-          eqMidDb: saved.eqMidDb,
-          eqHighDb: saved.eqHighDb,
-          isEqBypassed: saved.isEqBypassed,
-          compThresholdDb: saved.compThresholdDb,
-          compRatio: saved.compRatio,
-          isCompBypassed: saved.isCompBypassed,
+        final ramp = _gainRampEdited ? _matrix.gainRamp : saved.gainRamp;
+        final restored = AudioMatrixHardwareRestore.preferences(
+          _matrix,
+          saved,
+          ramp,
         );
+        _restoreRamp(restored);
         _initDspChain();
         _applyMasterGainToOutputs();
       }
 
       final inputDevices = await _inputEngine.listInputDevices();
-      final nativeEng = _nativeEngine;
+      final nativeEng = _nativeAudioEngine;
       final outputDevices = nativeEng != null
           ? nativeEng.listPlaybackDevices()
-          : _getAvailableOutputs();
+          : AudioMatrixDefaultDevices.outputs();
 
-      AudioDeviceEntity activeIn = _matrix.activeInputDevice;
-      if (inputDevices.isNotEmpty) {
-        activeIn = inputDevices.firstWhere(
-          (d) => d.id == _matrix.activeInputDevice.id,
-          orElse: () => inputDevices.first,
-        );
-      }
-
-      AudioDeviceEntity activeOut = _matrix.activeOutputDevice;
-      if (outputDevices.isNotEmpty) {
-        activeOut = outputDevices.firstWhere(
-          (d) => d.id == _matrix.activeOutputDevice.id,
-          orElse: () => outputDevices.first,
-        );
-      }
-
-      _matrix = _matrix.copyWith(
-        availableInputs: AudioMatrixDefaultDevices.inputsOrDefault(
-          inputDevices,
-        ),
-        availableOutputs: outputDevices,
-        activeInputDevice: activeIn,
-        activeOutputDevice: activeOut,
+      _matrix = AudioMatrixHardwareRestore.devices(
+        _matrix,
+        inputDevices,
+        outputDevices,
       );
       _endpointsInitialized = true;
       notifyListeners();
@@ -217,12 +189,44 @@ class StudioAudioDeviceMatrixService
     }
   }
 
-  List<AudioDeviceEntity> _getAvailableOutputs() {
-    return AudioMatrixDefaultDevices.outputs();
+  void _persistState() {
+    unawaited(
+      _persistenceService
+          ?.saveMatrix(_matrix)
+          .catchError(
+            (Object error, StackTrace trace) => _logger.warning(
+              'StudioAudioDeviceMatrixService',
+              'Error al guardar la matriz.',
+              error: error,
+              stackTrace: trace,
+            ),
+          ),
+    );
   }
 
-  void _persistState() {
-    unawaited(_persistenceService?.saveMatrix(_matrix));
+  @override
+  bool get canSetGainRamp =>
+      !_isDisposed && (_nativeAudioEngine?.isNativeAvailable ?? false);
+
+  @override
+  Future<void> setGainRampMs(int milliseconds) async {
+    final ramp = _matrix.gainRamp.withDuration(milliseconds);
+    if (!canSetGainRamp ||
+        _nativeAudioEngine!.setGainRampMs(milliseconds) != 0) {
+      throw StateError('El motor de audio no pudo aplicar la duración.');
+    }
+    _gainRampEdited = true;
+    _matrix = _matrix.copyWith(gainRamp: ramp);
+    notifyListeners();
+    await _persistenceService?.saveMatrix(_matrix);
+  }
+
+  void _restoreRamp(AudioDeviceMatrixEntity next) {
+    if (canSetGainRamp &&
+        _nativeAudioEngine!.setGainRampMs(next.gainRampMs) != 0) {
+      throw StateError('El motor de audio rechazó la preferencia de ganancia.');
+    }
+    _matrix = next;
   }
 
   /// Conmuta el dispositivo físico de captura de audio (Micrófono / Entrada de línea).
@@ -231,15 +235,11 @@ class StudioAudioDeviceMatrixService
     if (!_endpointsInitialized) {
       await _initHardwareEndpoints();
     }
-    final idx = _matrix.availableInputs.indexWhere((d) => d.id == deviceId);
-    if (idx == -1) {
-      throw ArgumentError.value(
-        deviceId,
-        'deviceId',
-        'Audio input device "$deviceId" does not exist in availableInputs.',
-      );
-    }
-    final dev = _matrix.availableInputs[idx];
+    final dev = AudioMatrixHardwareRestore.requireDevice(
+      _matrix.availableInputs,
+      deviceId,
+      'input',
+    );
 
     await _inputEngine.setInputDevice(deviceId);
     _matrix = _matrix.copyWith(activeInputDevice: dev);
@@ -253,18 +253,14 @@ class StudioAudioDeviceMatrixService
     if (!_endpointsInitialized) {
       await _initHardwareEndpoints();
     }
-    final idx = _matrix.availableOutputs.indexWhere((d) => d.id == deviceId);
-    if (idx == -1) {
-      throw ArgumentError.value(
-        deviceId,
-        'deviceId',
-        'Audio output device "$deviceId" does not exist in availableOutputs.',
-      );
-    }
-    final dev = _matrix.availableOutputs[idx];
+    final dev = AudioMatrixHardwareRestore.requireDevice(
+      _matrix.availableOutputs,
+      deviceId,
+      'output',
+    );
 
     _matrix = _matrix.copyWith(activeOutputDevice: dev);
-    _nativeEngine?.selectOutputDevice(deviceId);
+    _nativeAudioEngine?.selectOutputDevice(deviceId);
     _persistState();
     notifyListeners();
   }
@@ -275,18 +271,14 @@ class StudioAudioDeviceMatrixService
     if (!_endpointsInitialized) {
       await _initHardwareEndpoints();
     }
-    final idx = _matrix.availableOutputs.indexWhere((d) => d.id == deviceId);
-    if (idx == -1) {
-      throw ArgumentError.value(
-        deviceId,
-        'deviceId',
-        'Audio cue output device "$deviceId" does not exist in availableOutputs.',
-      );
-    }
-    final dev = _matrix.availableOutputs[idx];
+    final dev = AudioMatrixHardwareRestore.requireDevice(
+      _matrix.availableOutputs,
+      deviceId,
+      'cue output',
+    );
 
     _matrix = _matrix.copyWith(cueOutputDevice: dev);
-    _nativeEngine?.selectCueOutputDevice(deviceId);
+    _nativeAudioEngine?.selectCueOutputDevice(deviceId);
     _persistState();
     notifyListeners();
   }
@@ -368,7 +360,8 @@ class StudioAudioDeviceMatrixService
   /// Restaura de forma atómica una configuración completa de matriz de audio.
   @override
   void restoreMatrix(AudioDeviceMatrixEntity newMatrix) {
-    _matrix = newMatrix;
+    _gainRampEdited = true;
+    _restoreRamp(newMatrix);
     _initDspChain();
     _applyMasterGainToOutputs();
     _persistState();
@@ -382,7 +375,8 @@ class StudioAudioDeviceMatrixService
     _previousMatrixState = previousState;
 
     try {
-      _matrix = AudioProfilePresetMatrixMapper.apply(_matrix, preset);
+      _restoreRamp(AudioProfilePresetMatrixMapper.apply(_matrix, preset));
+      _gainRampEdited = true;
 
       _initDspChain();
       _applyMasterGainToOutputs();
@@ -395,7 +389,7 @@ class StudioAudioDeviceMatrixService
         error: e,
         stackTrace: st,
       );
-      _matrix = previousState;
+      if (!identical(_matrix, previousState)) _restoreRamp(previousState);
       _initDspChain();
       _applyMasterGainToOutputs();
       notifyListeners();
@@ -407,7 +401,12 @@ class StudioAudioDeviceMatrixService
   @override
   Future<void> rollbackAudioProfilePreset() async {
     if (_previousMatrixState != null) {
-      _matrix = _previousMatrixState!;
+      final previous = _previousMatrixState!;
+      _restoreRamp(
+        previous.copyWith(
+          gainRamp: _matrix.gainRamp.select(previous.gainRamp.profile),
+        ),
+      );
       _initDspChain();
       _applyMasterGainToOutputs();
       _persistState();

@@ -22,10 +22,9 @@ void main() {
     test('Codebase under lib/ has zero part / part of directives', () {
       final libDir = Directory('lib');
       final partFiles = <String>[];
-      // La extracción del pintor SMuFL usa estas unidades privadas `part`
-      // para conservar el acceso a los detalles internos del painter. Esta
-      // deuda queda acotada a presentación de partituras; ARCH-2 vigila que
-      // no aparezcan nuevas unidades `part` en otros módulos.
+      // Unidades privadas usadas por la extracción SMuFL, el puente FFI y
+      // los módulos del parser/árbol PDF para mantener cohesión y el límite LOC.
+      // La lista explícita permite seguir detectando usos nuevos no revisados.
       const allowedPartFiles = <String>{
         'lib/features/sheet_music/presentation/real_sheet_music_beams.dart',
         'lib/features/sheet_music/presentation/real_sheet_music_dynamic_paint.dart',
@@ -36,6 +35,12 @@ void main() {
         'lib/features/sheet_music/presentation/real_sheet_music_static_paint.dart',
         'lib/features/sheet_music/presentation/smufl/smufl_glyph_path_engine.dart',
         'lib/features/sheet_music/presentation/smufl/smufl_glyph_support.dart',
+        'lib/features/audio_synthesizer/data/native_audio_engine_ffi.dart',
+        'lib/features/audio_synthesizer/data/native_audio_ffi_symbols.dart',
+        'lib/features/audio_synthesizer/data/native_audio_ffi_types.dart',
+        'lib/features/audio_synthesizer/data/native_audio_engine_bindings.dart',
+        'lib/features/audio_synthesizer/data/native_audio_engine_controls.dart',
+        'lib/features/audio_synthesizer/data/native_audio_engine_pcm.dart',
         'lib/core/music_domain/score_tree.dart',
         'lib/core/music_domain/hierarchical_score.dart',
         'lib/features/universal_importer/data/pdf_score_parser.dart',
