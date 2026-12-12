@@ -8,7 +8,7 @@ on:
       - closed
 
 permissions:
-  contents: write
+  contents: read
   pull-requests: read
 
 concurrency:
@@ -23,6 +23,9 @@ jobs:
       github.event.pull_request.head.ref == 'qa' &&
       github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: read
     outputs:
       tag: ${{ steps.version.outputs.tag }}
     steps:
