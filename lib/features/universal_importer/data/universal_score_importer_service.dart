@@ -6,6 +6,8 @@ import '../../song_library/domain/song_decomposer_service.dart';
 import 'package:tunner/core/music_domain/song_package_entity.dart';
 import '../../transcription/domain/audio_to_score_transcription_engine.dart';
 import '../domain/i_score_parser_service.dart';
+import '../domain/i_pdf_options_importer.dart';
+import '../domain/pdf_import_options.dart';
 import '../domain/parsed_score_result_entity.dart';
 import 'abc_score_parser.dart';
 import 'compressed_musicxml_parser.dart';
@@ -21,7 +23,8 @@ import 'pdf_score_parser.dart';
 /// - ABC Notation (.abc)
 /// - Partituras PDF (.pdf) vía Vector OMR
 /// - Audio Digital (.wav) para transcripción offline a partitura
-class UniversalScoreImporterService implements IScoreParserService {
+class UniversalScoreImporterService
+    implements IScoreParserService, IPdfOptionsImporter {
   final MusicXmlScoreParser _musicXmlParser;
   final CompressedMusicXmlParser _compressedMusicXmlParser;
   final MidiScoreParser _midiParser;
@@ -49,6 +52,17 @@ class UniversalScoreImporterService implements IScoreParserService {
        _pdfParser = pdfParser,
        _audioTranscriber = audioTranscriber,
        _logger = logger;
+
+  @override
+  Future<ParsedScoreResult> parsePdfWithOptions({
+    required Uint8List bytes,
+    required String fileName,
+    required PdfImportOptions options,
+  }) => _pdfParser.parseScoreData(
+    bytes: bytes,
+    fileName: fileName,
+    options: options,
+  );
 
   @override
   bool canParse(String fileName, Uint8List bytes) {
