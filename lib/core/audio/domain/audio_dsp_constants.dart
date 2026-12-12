@@ -214,3 +214,40 @@ abstract final class Sf2OscillatorDspConstants {
   /// Cola de envolvente por debajo de -80 dBFS se trata como silencio.
   static const double envelopeSilenceThreshold = 0.0001;
 }
+
+/// Perfiles tímbricos fallback de StemAudioSynthesizer, independientes de codecs.
+abstract final class StemFallbackDspConstants {
+  /// Melodía: ataque y liberación amortiguan los bordes de cada nota.
+  static const double melodyAttackSeconds = 0.015;
+  static const double melodyMaximumAttackNoteFraction = 0.15;
+  static const double melodyReleaseSeconds = 0.025;
+  static const double melodyMaximumReleaseNoteFraction = 0.20;
+  static const double melodySustainAmplitude = 0.85;
+  static const double melodyFundamentalGain = 0.75;
+  static const double melodySecondHarmonicGain = 0.18;
+  static const double melodyThirdHarmonicGain = 0.07;
+
+  /// Margen interno deja headroom frente a acumulación de parciales.
+  static const double melodyPcmAmplitudeScale = 24000.0;
+
+  /// Acorde de acompañamiento suave para sostener raíz, tercera y quinta.
+  static const double accompanimentAttackSeconds = 0.050;
+  static const double accompanimentReleaseSeconds = 0.080;
+  static const double accompanimentSustainAmplitude = 0.60;
+  static const double accompanimentRootGain = 0.50;
+  static const double accompanimentThirdGain = 0.30;
+  static const double accompanimentFifthGain = 0.20;
+  static const double accompanimentPcmAmplitudeScale = 16000.0;
+
+  /// Pista por instrumento: ataque/release cortos y segundo parcial moderado.
+  static const double trackAttackSeconds = 0.015;
+  static const double trackReleaseSeconds = 0.030;
+  static const double trackSustainAmplitude = 0.85;
+  static const double trackSecondHarmonicGain = 0.35;
+  static const double trackPcmAmplitudeScale = 22000.0;
+
+  /// Fallback histórico para pistas de consola sin paneo explícito.
+  static const double secondTrackRightGain = 0.80;
+  static const double thirdTrackLeftGain = 0.75;
+  static const double additionalTrackOppositeChannelGain = 0.65;
+}
