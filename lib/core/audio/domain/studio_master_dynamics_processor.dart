@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'audio_dsp_constants.dart';
 import 'studio_master_audio_mixer.dart';
 
 /// Procesador dinámico de grado estudio que implementa un Compresor/Limitador de Pico
@@ -22,21 +23,28 @@ class StudioMasterDynamicsProcessor {
 
   StudioMasterDynamicsProcessor({
     this.thresholdDb = 0.0,
-    this.ratio = 2.0,
-    this.attackMs = 10.0,
-    this.releaseMs = 100.0,
+    this.ratio = DynamicsDspConstants.defaultRatio,
+    this.attackMs = DynamicsDspConstants.defaultAttackMs,
+    this.releaseMs = DynamicsDspConstants.defaultReleaseMs,
     this.makeupGainDb = 0.0,
-    this.sampleRate = 44100,
+    this.sampleRate = DynamicsDspConstants.defaultSampleRate,
   }) {
     _calculateCoefficients();
   }
 
   void _calculateCoefficients() {
-    final attackSamples = (attackMs * 0.001 * sampleRate).clamp(1.0, 100000.0);
-    final releaseSamples = (releaseMs * 0.001 * sampleRate).clamp(
-      1.0,
-      100000.0,
-    );
+    final attackSamples =
+        (attackMs * DynamicsDspConstants.millisecondsToSeconds * sampleRate)
+            .clamp(
+              DynamicsDspConstants.minimumTimeSamples,
+              DynamicsDspConstants.maximumTimeSamples,
+            );
+    final releaseSamples =
+        (releaseMs * DynamicsDspConstants.millisecondsToSeconds * sampleRate)
+            .clamp(
+              DynamicsDspConstants.minimumTimeSamples,
+              DynamicsDspConstants.maximumTimeSamples,
+            );
 
     _alphaAttack = math.exp(-1.0 / attackSamples);
     _alphaRelease = math.exp(-1.0 / releaseSamples);
