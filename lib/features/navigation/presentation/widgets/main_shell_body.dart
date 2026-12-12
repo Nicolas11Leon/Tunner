@@ -551,6 +551,8 @@ class MainShellBody {
                                   tintCustomAsset: true,
                                 ),
                                 label: spec.mobileLabel,
+                                tooltip:
+                                    '${spec.mobileLabel} — ${spec.windowShortcut}',
                               ),
                             )
                             .toList(growable: false),

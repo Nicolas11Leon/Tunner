@@ -26,7 +26,7 @@ class StudioWorkspaceTabItem {
       label: spec.desktopLabel,
       icon: StudioIcon.fallbackIconFor(spec.iconId),
       iconId: spec.iconId,
-      shortcut: spec.desktopShortcut,
+      shortcut: spec.windowShortcut,
     );
   }
 }

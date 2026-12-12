@@ -197,6 +197,7 @@ class _QuickActionDockWidgetState extends State<QuickActionDockWidget> {
                             ? StudioIconId.transportPause
                             : StudioIconId.transportPlay,
                         label: isMetroActive ? 'Pausar' : 'Play',
+                        tooltip: 'Play/Pausa — Espacio',
                         color: isMetroActive
                             ? tokens.accentWarning
                             : palette.primaryAccent,
@@ -211,6 +212,7 @@ class _QuickActionDockWidgetState extends State<QuickActionDockWidget> {
                         key: const Key('quick_dock_rec_btn'),
                         studioIconId: StudioIconId.transportRecord,
                         label: isRecording ? 'Grabando' : 'Grabar',
+                        tooltip: 'Grabar toma rápida — R',
                         color: isRecording
                             ? tokens.accentDanger
                             : palette.textMutedColor,
@@ -232,6 +234,7 @@ class _QuickActionDockWidgetState extends State<QuickActionDockWidget> {
                         key: const Key('quick_dock_tap_btn'),
                         studioIconId: StudioIconId.moduleMetronome,
                         label: '${vm.bpm.round()} BPM',
+                        tooltip: 'Tap Tempo — T / B',
                         color: tokens.accentSuccess,
                         onTap: () => vm.recordTapTempo(),
                       ),
@@ -239,42 +242,45 @@ class _QuickActionDockWidgetState extends State<QuickActionDockWidget> {
                       const SizedBox(width: 6),
 
                       // 4. Salto directo al Afinador
-                      InkWell(
-                        key: const Key('quick_dock_tuner_shortcut_btn'),
-                        onTap: widget.onOpenTunerTab,
-                        borderRadius: BorderRadius.circular(12),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 6,
-                          ),
-                          decoration: BoxDecoration(
-                            color: palette.scaffoldBackground,
-                            borderRadius: BorderRadius.circular(12),
-                            border: Border.all(
-                              color: palette.staffLinesColor.withValues(
-                                alpha: 0.2,
-                              ),
+                      Tooltip(
+                        message: 'Abrir afinador — A',
+                        child: InkWell(
+                          key: const Key('quick_dock_tuner_shortcut_btn'),
+                          onTap: widget.onOpenTunerTab,
+                          borderRadius: BorderRadius.circular(12),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 6,
                             ),
-                          ),
-                          child: Row(
-                            children: [
-                              StudioIcon(
-                                StudioIconId.moduleTuner,
-                                color: palette.primaryAccent,
-                                tintCustomAsset: true,
-                                size: 16,
-                              ),
-                              const SizedBox(width: 5),
-                              Text(
-                                detectedNote ?? 'Afinador',
-                                style: TextStyle(
-                                  color: palette.textColor,
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.bold,
+                            decoration: BoxDecoration(
+                              color: palette.scaffoldBackground,
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(
+                                color: palette.staffLinesColor.withValues(
+                                  alpha: 0.2,
                                 ),
                               ),
-                            ],
+                            ),
+                            child: Row(
+                              children: [
+                                StudioIcon(
+                                  StudioIconId.moduleTuner,
+                                  color: palette.primaryAccent,
+                                  tintCustomAsset: true,
+                                  size: 16,
+                                ),
+                                const SizedBox(width: 5),
+                                Text(
+                                  detectedNote ?? 'Afinador',
+                                  style: TextStyle(
+                                    color: palette.textColor,
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
                         ),
                       ),
@@ -296,7 +302,7 @@ class _QuickActionDockWidgetState extends State<QuickActionDockWidget> {
                       // 5. Botón Command Palette (Spotlight)
                       IconButton(
                         key: const Key('quick_dock_command_palette_btn'),
-                        tooltip: 'Buscador de Comandos (Cmd+K)',
+                        tooltip: 'Buscador de comandos — Ctrl+K / Cmd+K',
                         icon: StudioIcon(
                           StudioIconId.uiSearch,
                           color: palette.primaryAccent,
@@ -310,7 +316,7 @@ class _QuickActionDockWidgetState extends State<QuickActionDockWidget> {
                       // 6. Botón Guía de Atajos
                       IconButton(
                         key: const Key('quick_dock_shortcuts_btn'),
-                        tooltip: 'Atajos de Teclado (?)',
+                        tooltip: 'Guía de atajos — Shift+/ o F1',
                         icon: StudioIcon(
                           StudioIconId.uiSettings,
                           color: palette.textMutedColor,
@@ -393,6 +399,7 @@ class _QuickActionDockWidgetState extends State<QuickActionDockWidget> {
     required Key key,
     required StudioIconId studioIconId,
     required String label,
+    required String tooltip,
     required Color color,
     required VoidCallback onTap,
     bool isActive = false,
@@ -400,41 +407,44 @@ class _QuickActionDockWidgetState extends State<QuickActionDockWidget> {
   }) {
     final palette = widget.palette;
 
-    return InkWell(
-      key: key,
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(12),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-        decoration: BoxDecoration(
-          color: isActive
-              ? color.withValues(alpha: 0.18)
-              : palette.scaffoldBackground,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(
+    return Tooltip(
+      message: tooltip,
+      child: InkWell(
+        key: key,
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(12),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          decoration: BoxDecoration(
             color: isActive
-                ? color
-                : palette.staffLinesColor.withValues(alpha: 0.15),
+                ? color.withValues(alpha: 0.18)
+                : palette.scaffoldBackground,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(
+              color: isActive
+                  ? color
+                  : palette.staffLinesColor.withValues(alpha: 0.15),
+            ),
           ),
-        ),
-        child: Row(
-          children: [
-            StudioIcon(
-              studioIconId,
-              color: color,
-              size: 16,
-              tintCustomAsset: true,
-            ),
-            const SizedBox(width: 5),
-            Text(
-              label,
-              style: TextStyle(
-                color: isActive ? color : palette.textColor,
-                fontSize: 12,
-                fontWeight: FontWeight.bold,
+          child: Row(
+            children: [
+              StudioIcon(
+                studioIconId,
+                color: color,
+                size: 16,
+                tintCustomAsset: true,
               ),
-            ),
-          ],
+              const SizedBox(width: 5),
+              Text(
+                label,
+                style: TextStyle(
+                  color: isActive ? color : palette.textColor,
+                  fontSize: 12,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
