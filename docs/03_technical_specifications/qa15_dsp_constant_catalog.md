@@ -3,7 +3,7 @@
 ## Metadatos del documento
 
 - **ID:** DOC-QA-2026-15
-- **Estado:** Draft
+- **Estado:** Review
 - **Creación:** 2026-12-12
 - **Última modificación:** 2026-12-12
 - **Fase:** Global
@@ -75,10 +75,10 @@ QA-15 migra diez motores que cumplen el límite de tamaño. Los dos renderizador
 
 ## 6. QA
 
-- [ ] Pruebas de regresión DSP existentes sin cambios de salida.
-- [ ] Pruebas focalizadas de constantes y valores límite.
-- [ ] `flutter analyze` limpio.
-- [ ] Auditoría de longitud máxima de 700 líneas en cada archivo fuente modificado.
+- [x] Pruebas de regresión DSP existentes sin cambios de salida (4 shards CI en verde).
+- [x] Pruebas focalizadas de constantes y valores límite.
+- [x] `flutter analyze` limpio.
+- [x] Auditoría de longitud máxima de 700 líneas en cada archivo fuente modificado.
 
 ## 7. Referencias
 

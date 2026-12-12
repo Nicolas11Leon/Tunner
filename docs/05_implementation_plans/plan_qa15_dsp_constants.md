@@ -4,7 +4,7 @@
 
 - **ID:** PLAN-GLOBAL-QA15-2026
 - **Fase:** Global
-- **Estado:** En Progreso
+- **Estado:** Completado
 - **ADR relacionado:** [ADR-0294](../04_adrs/0294_catalogo_constantes_dsp.md)
 - **Documento base:** [DOC-QA-2026-15](../03_technical_specifications/qa15_dsp_constant_catalog.md)
 
@@ -38,10 +38,10 @@ Centralizar parámetros algorítmicos DSP restantes seleccionados en un catálog
 
 1. [x] Leer constitución y plantillas; inspeccionar fuentes/test relevantes.
 2. [x] Redactar catálogo, alcance, plan, caso de uso y ADR antes del código.
-3. [ ] Añadir catálogo de constantes por algoritmo con documentación.
-4. [ ] Sustituir únicamente referencias de parámetros identificados, preservando valores.
-5. [ ] Añadir/actualizar pruebas; ejecutar analyze y suite focalizada.
-6. [ ] Validar límite LOC, links, formato y diff antes de PR.
+3. [x] Añadir catálogo de constantes por algoritmo con documentación.
+4. [x] Sustituir únicamente referencias de parámetros identificados, preservando valores.
+5. [x] Añadir/actualizar pruebas; ejecutar analyze y suite focalizada.
+6. [x] Validar límite LOC, formato y diff; pipeline completo de CI verde.
 
 ## 4. Rollback
 
