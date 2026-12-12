@@ -89,6 +89,15 @@ void main() {
     testWidgets(
       'Renders options and generates selected exercise into active package',
       (tester) async {
+        tester.view.devicePixelRatio = 1;
+        tester.view.physicalSize = const Size(800, 600);
+        final previous = WidgetController.hitTestWarningShouldBeFatal;
+        WidgetController.hitTestWarningShouldBeFatal = true;
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+          WidgetController.hitTestWarningShouldBeFatal = previous;
+        });
         await tester.pumpWidget(createWidgetUnderTest());
         await tester.pumpAndSettle();
 
@@ -101,7 +110,9 @@ void main() {
         expect(find.text('Arpegio Mayor'), findsOneWidget);
 
         // Tap "Arpegio Mayor"
-        await tester.tap(find.text('Arpegio Mayor'));
+        final arpeggio = find.text('Arpegio Mayor');
+        await tester.ensureVisible(arpeggio);
+        await tester.tap(arpeggio);
         await tester.pumpAndSettle();
 
         // Find Generate button and scroll to ensure visible

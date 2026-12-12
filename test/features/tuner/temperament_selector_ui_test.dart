@@ -62,6 +62,15 @@ void main() {
     testWidgets(
       'TemperamentSelectorModal displays list and allows selecting temperament and root note',
       (tester) async {
+        tester.view.devicePixelRatio = 1;
+        tester.view.physicalSize = const Size(800, 600);
+        final previous = WidgetController.hitTestWarningShouldBeFatal;
+        WidgetController.hitTestWarningShouldBeFatal = true;
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+          WidgetController.hitTestWarningShouldBeFatal = previous;
+        });
         await tester.pumpWidget(
           MaterialApp(
             home: Scaffold(
@@ -80,7 +89,11 @@ void main() {
         expect(find.text("Pitagórico (Pythagorean)"), findsOneWidget);
 
         // Seleccionar Pitagórico
-        await tester.tap(find.byKey(const Key('temperament_card_pythagorean')));
+        final pythagorean = find.byKey(
+          const Key('temperament_card_pythagorean'),
+        );
+        await tester.ensureVisible(pythagorean);
+        await tester.tap(pythagorean);
         await tester.pump();
         expect(viewModel.selectedTemperament.id, equals('pythagorean'));
 
@@ -93,12 +106,19 @@ void main() {
           100,
           scrollable: find.byType(Scrollable).last,
         );
+        await Scrollable.ensureVisible(
+          tester.element(kirnbergerCard),
+          alignment: 0.5,
+        );
+        await tester.pump();
         await tester.tap(kirnbergerCard);
         await tester.pump();
         expect(viewModel.selectedTemperament.id, equals('kirnberger_i'));
 
         // Cambiar tónica a Re
-        await tester.tap(find.text("Re"));
+        final root = find.text("Re");
+        await tester.ensureVisible(root);
+        await tester.tap(root);
         await tester.pump();
         expect(viewModel.temperamentRootKey, equals(2));
       },
