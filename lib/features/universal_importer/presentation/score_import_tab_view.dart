@@ -9,6 +9,8 @@ import '../../../core/drag_drop/presentation/studio_drop_zone_overlay.dart';
 import '../../../core/file_system/domain/i_platform_file_gateway.dart';
 import '../../../core/logging/domain/i_studio_logger.dart';
 import '../../tuner_viewmodel.dart';
+import '../domain/pdf_import_options.dart';
+import 'pdf_import_options_panel.dart';
 
 /// Callback para seleccionar un archivo local de forma desacoplada y testeable.
 typedef FilePickerCallback =
@@ -68,6 +70,9 @@ class ScoreImportTabView extends StatefulWidget {
 
 class _ScoreImportTabViewState extends State<ScoreImportTabView> {
   final TextEditingController _xmlTextController = TextEditingController();
+  String _firstPdfPage = '';
+  String _lastPdfPage = '';
+  PdfRepeatPolicy _repeatPolicy = PdfRepeatPolicy.preserve;
   bool _isProcessing = false;
   String? _statusMessage;
   bool _isError = false;
@@ -127,9 +132,28 @@ class _ScoreImportTabViewState extends State<ScoreImportTabView> {
     });
 
     try {
+      int? parsePage(String text) {
+        if (text.trim().isEmpty) return null;
+        final page = int.tryParse(text.trim());
+        if (page == null || page < 1) {
+          throw const FormatException(
+            'Las páginas deben ser números enteros positivos.',
+          );
+        }
+        return page;
+      }
+
+      final options = fileName.toLowerCase().endsWith('.pdf')
+          ? PdfImportOptions(
+              firstPage: parsePage(_firstPdfPage),
+              lastPage: parsePage(_lastPdfPage),
+              repeatPolicy: _repeatPolicy,
+            )
+          : null;
       final result = await widget.viewModel.importScoreFromBytes(
         bytes,
         fileName,
+        pdfOptions: options,
       );
       if (!mounted) return;
 
@@ -272,17 +296,21 @@ stream
 $pdfStream
 endstream
 endobj
+5 0 obj
+<< /Title (Estudio Pentagrama PDF) >>
+endobj
 xref
-0 5
-0000000000 65535 f 
-0000000010 00000 n 
-0000000060 00000 n 
-0000000115 00000 n 
-0000000200 00000 n 
+0 6
+0000000000 65535 f\x20
+0000000009 00000 n\x20
+0000000058 00000 n\x20
+0000000115 00000 n\x20
+0000000202 00000 n\x20
+0000000485 00000 n\x20
 trailer
-<< /Size 5 /Root 1 0 R /Info << /Title (Estudio Pentagrama PDF) >> >>
+<< /Size 6 /Root 1 0 R /Info 5 0 R >>
 startxref
-400
+538
 %%EOF''';
 
     final bytes = Uint8List.fromList(utf8.encode(pdfContent));
@@ -344,6 +372,12 @@ startxref
 
           const SizedBox(height: 16),
 
+          PdfImportOptionsPanel(
+            policy: _repeatPolicy,
+            onFirstPage: (value) => _firstPdfPage = value,
+            onLastPage: (value) => _lastPdfPage = value,
+            onPolicy: (value) => setState(() => _repeatPolicy = value),
+          ),
           // Selector de Archivo Nativo (Navegador del dispositivo)
           ElevatedButton.icon(
             icon: const StudioIcon(

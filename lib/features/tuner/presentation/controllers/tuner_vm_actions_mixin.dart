@@ -22,6 +22,7 @@ import '../../../practice_evaluator/domain/practice_report_entity.dart';
 import '../../../practice_recorder/domain/multitrack_session_entity.dart';
 import '../../../practice_recorder/domain/practice_recording_entity.dart';
 import '../../../universal_importer/domain/parsed_score_result_entity.dart';
+import '../../../universal_importer/domain/pdf_import_options.dart';
 import '../../../vocal_autotune/domain/autotune_config_entity.dart';
 import '../../../vocal_autotune/domain/vocal_score_converter.dart';
 import '../../../workspaces/domain/workspace_type.dart';
@@ -265,8 +266,13 @@ mixin TunerVmActionsMixin on TunerVmBase {
   );
   Future<ParsedScoreResult?> importScoreFromBytes(
     Uint8List bytes,
-    String fileName,
-  ) => scoreWorkspaceCtrl.importScoreFromBytes(bytes, fileName);
+    String fileName, {
+    PdfImportOptions? pdfOptions,
+  }) => scoreWorkspaceCtrl.importScoreFromBytes(
+    bytes,
+    fileName,
+    pdfOptions: pdfOptions,
+  );
   SongPackage createWorkspaceScore({
     required String title,
     required int bpm,

@@ -48,6 +48,8 @@ dependencies:
     path: packages/tunner_core
   tunner_mcp:
     path: packages/tunner_mcp
+  dart_pdf_reader:
+    path: packages/dart_pdf_reader
 
 dev_dependencies:
   flutter_test:

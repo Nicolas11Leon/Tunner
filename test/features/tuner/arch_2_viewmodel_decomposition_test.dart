@@ -22,11 +22,9 @@ void main() {
     test('Codebase under lib/ has zero part / part of directives', () {
       final libDir = Directory('lib');
       final partFiles = <String>[];
-      // La extracción del pintor SMuFL usa estas unidades privadas `part`
-      // para conservar acceso a los detalles internos del painter. El bridge
-      // FFI usa unidades privadas cohesionadas para mantener cada archivo bajo
-      // el límite LOC sin exponer sus símbolos internos. ARCH-2 mantiene una
-      // lista explícita de estas excepciones para vigilar nuevos usos.
+      // Unidades privadas usadas por la extracción SMuFL, el puente FFI y
+      // los módulos del parser/árbol PDF para mantener cohesión y el límite LOC.
+      // La lista explícita permite seguir detectando usos nuevos no revisados.
       const allowedPartFiles = <String>{
         'lib/features/sheet_music/presentation/real_sheet_music_beams.dart',
         'lib/features/sheet_music/presentation/real_sheet_music_dynamic_paint.dart',
@@ -43,6 +41,14 @@ void main() {
         'lib/features/audio_synthesizer/data/native_audio_engine_bindings.dart',
         'lib/features/audio_synthesizer/data/native_audio_engine_controls.dart',
         'lib/features/audio_synthesizer/data/native_audio_engine_pcm.dart',
+        'lib/core/music_domain/score_tree.dart',
+        'lib/core/music_domain/hierarchical_score.dart',
+        'lib/features/universal_importer/data/pdf_score_parser.dart',
+        'lib/features/universal_importer/data/pdf_page_reader.dart',
+        'lib/features/universal_importer/data/pdf_graphics_models.dart',
+        'lib/features/universal_importer/data/pdf_graphics_operators.dart',
+        'lib/features/universal_importer/data/pdf_graphics_paths.dart',
+        'lib/features/universal_importer/data/pdf_graphics_tokenizer.dart',
       };
       final partRegex = RegExp(r'^(part |part of )', multiLine: true);
 

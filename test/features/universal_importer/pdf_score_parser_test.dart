@@ -1,6 +1,6 @@
 import 'dart:convert';
 import 'dart:typed_data';
-import 'package:archive/archive.dart';
+import 'pdf_fixture_builder.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tunner/features/universal_importer/data/pdf_score_parser.dart';
 import 'package:tunner/features/universal_importer/data/universal_score_importer_service.dart';
@@ -15,43 +15,7 @@ void main() {
       String? title,
       bool compressFlate = false,
     }) {
-      final streamRawBytes = utf8.encode(streamContent);
-      List<int> finalStreamBytes;
-      String filterString = '';
-
-      if (compressFlate) {
-        finalStreamBytes = ZLibEncoder().encode(streamRawBytes);
-        filterString = '/Filter /FlateDecode';
-      } else {
-        finalStreamBytes = streamRawBytes;
-      }
-
-      final streamLength = finalStreamBytes.length;
-      final infoDict = title != null ? '/Info << /Title ($title) >>' : '';
-
-      final header =
-          '%PDF-1.4\n1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n';
-      final pageTree =
-          '2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n';
-      final page =
-          '3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 500 400] /Contents 4 0 R >>\nendobj\n';
-      final streamObjHeader =
-          '4 0 obj\n<< /Length $streamLength $filterString >>\nstream\n';
-      final streamObjFooter = '\nendstream\nendobj\n';
-      final trailer =
-          'xref\n0 5\ntrailer\n<< /Size 5 /Root 1 0 R $infoDict >>\nstartxref\n400\n%%EOF';
-
-      final List<int> fullBytes = [
-        ...utf8.encode(header),
-        ...utf8.encode(pageTree),
-        ...utf8.encode(page),
-        ...utf8.encode(streamObjHeader),
-        ...finalStreamBytes,
-        ...utf8.encode(streamObjFooter),
-        ...utf8.encode(trailer),
-      ];
-
-      return Uint8List.fromList(fullBytes);
+      return staffPdf(streamContent, title: title, compress: compressFlate);
     }
 
     test(

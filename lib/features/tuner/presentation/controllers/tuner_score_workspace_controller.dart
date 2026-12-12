@@ -15,6 +15,8 @@ import '../../../exercise_generator/domain/algorithmic_exercise_generator.dart';
 import '../../../instrument/domain/instrument_profile_entity.dart';
 import '../../../pedagogy_report/domain/pedagogical_report_models.dart';
 import '../../../universal_importer/domain/parsed_score_result_entity.dart';
+import '../../../universal_importer/domain/pdf_import_options.dart';
+import '../../../universal_importer/domain/i_pdf_options_importer.dart';
 import '../../domain/tuning_preset_entity.dart';
 import 'tuner_score_drag_drop_handler.dart';
 import 'tuner_vm_context.dart';
@@ -50,8 +52,9 @@ class TunerScoreWorkspaceController {
 
   Future<ParsedScoreResult?> importScoreFromBytes(
     Uint8List bytes,
-    String fileName,
-  ) async {
+    String fileName, {
+    PdfImportOptions? pdfOptions,
+  }) async {
     _ctx.lastImportError = null;
     _ctx.isImportingFile = true;
     _ctx.notifyListeners();
@@ -86,10 +89,25 @@ class TunerScoreWorkspaceController {
         effectiveFileName = '$baseTitle.wav';
       }
 
-      final result = await _ctx.scoreImporterService.parseScoreData(
-        bytes: effectiveBytes,
-        fileName: effectiveFileName,
-      );
+      final importer = _ctx.scoreImporterService;
+      final isPdf = effectiveFileName.toLowerCase().endsWith('.pdf');
+      final ParsedScoreResult result;
+      if (pdfOptions != null && isPdf) {
+        final pdfImporter = importer;
+        if (pdfImporter is! IPdfOptionsImporter) {
+          throw UnsupportedError('El importador no admite opciones PDF.');
+        }
+        result = await (pdfImporter as IPdfOptionsImporter).parsePdfWithOptions(
+          bytes: effectiveBytes,
+          fileName: effectiveFileName,
+          options: pdfOptions,
+        );
+      } else {
+        result = await importer.parseScoreData(
+          bytes: effectiveBytes,
+          fileName: effectiveFileName,
+        );
+      }
       addSongPackage(result.package);
       _ctx.workspaceScores.removeWhere((p) => p.id == result.package.id);
       _ctx.workspaceScores.insert(0, result.package);
