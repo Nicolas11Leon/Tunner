@@ -41,6 +41,8 @@ void main() {
         'lib/features/audio_synthesizer/data/native_audio_engine_bindings.dart',
         'lib/features/audio_synthesizer/data/native_audio_engine_controls.dart',
         'lib/features/audio_synthesizer/data/native_audio_engine_pcm.dart',
+        'lib/features/audio_synthesizer/domain/offline_score_sample_rendering_operations.dart',
+        'lib/features/audio_synthesizer/domain/offline_score_stereo_rendering_operations.dart',
         'lib/core/music_domain/score_tree.dart',
         'lib/core/music_domain/hierarchical_score.dart',
         'lib/features/universal_importer/data/pdf_score_parser.dart',

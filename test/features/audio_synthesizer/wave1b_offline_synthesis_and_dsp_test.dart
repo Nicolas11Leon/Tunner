@@ -127,6 +127,27 @@ void main() {
       ],
     );
 
+    test('renderer conserva longitud y muestra PCM fallback de referencia', () {
+      const renderer = OfflineScoreWavRenderer();
+      final pcm = renderer.renderEventsSamples(
+        events: const [
+          OfflineNoteEvent(
+            startSeconds: 0,
+            durationSeconds: 0.5,
+            midiPitch: 69,
+            velocity: 127,
+          ),
+        ],
+        totalSamples: 44100,
+        sampleRate: 44100,
+      );
+
+      expect(pcm.length, 44100);
+      expect(pcm[0], 0.0);
+      expect(pcm[1000], closeTo(-3796.7035932194103, 1e-8));
+      expect(_peakAmplitude(pcm), greaterThan(10000));
+    });
+
     test(
       'OfflineScoreWavRenderer renderiza con SF2, PolyphonicVoicePool y fallback aditivo',
       () {
