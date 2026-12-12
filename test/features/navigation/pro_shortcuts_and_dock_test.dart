@@ -125,6 +125,16 @@ void main() {
         await tester.pump();
 
         expect(find.byType(QuickActionDockWidget), findsOneWidget);
+        expect(find.byTooltip('Play/Pausa — Espacio'), findsOneWidget);
+        expect(find.byTooltip('Grabar toma rápida — R'), findsOneWidget);
+        expect(find.byTooltip('Tap Tempo — T / B'), findsOneWidget);
+        expect(find.byTooltip('Abrir afinador — A'), findsOneWidget);
+        expect(find.byTooltip('Afinador — Alt+2'), findsOneWidget);
+        expect(
+          find.byTooltip('Buscador de comandos — Ctrl+K / Cmd+K'),
+          findsOneWidget,
+        );
+        expect(find.byTooltip('Guía de atajos — Shift+/ o F1'), findsOneWidget);
         expect(find.byKey(const Key('quick_dock_play_btn')), findsOneWidget);
         expect(find.byKey(const Key('quick_dock_rec_btn')), findsOneWidget);
         expect(find.byKey(const Key('quick_dock_tap_btn')), findsOneWidget);
