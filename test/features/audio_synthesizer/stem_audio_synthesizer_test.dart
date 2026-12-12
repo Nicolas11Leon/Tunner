@@ -161,6 +161,10 @@ void main() {
         expect(melodyBuffer.length, totalSamples);
         final hasSignal = melodyBuffer.any((s) => s.abs() > 100.0);
         expect(hasSignal, isTrue);
+
+        // Muestra de referencia del sintetizador aditivo legacy para A4.
+        // El índice 1000 queda en sustain, fuera del ataque de 15 ms.
+        expect(melodyBuffer[1000], closeTo(-3796.7035932194103, 1e-8));
       },
     );
 
