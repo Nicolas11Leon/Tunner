@@ -18,6 +18,7 @@ import '../domain/microphone_calibration_models.dart';
 import '../domain/pitch_analysis_pipeline.dart';
 import '../domain/tuner_dsp_constants.dart';
 import 'native_spectrum_worker.dart';
+import 'pitch_detector_payload.dart';
 
 /// Mensaje tipado para configurar la deteccion de acordes en el Isolate DSP.
 class _DspChordConfigMessage {
@@ -267,7 +268,7 @@ class PitchDetectorService implements IPitchDetectorService {
           onClarityDetected!(message['clarity'] as double);
         }
         if (message.containsKey('window') && onAudioWindowCaptured != null) {
-          onAudioWindowCaptured!(_decodeWindowPayload(message['window']));
+          onAudioWindowCaptured!(decodeWindowPayload(message['window']));
         }
         if (onSpectralAnalysis != null &&
             (message.containsKey('chroma') ||
@@ -360,17 +361,6 @@ class PitchDetectorService implements IPitchDetectorService {
             unawaited(stopRecording());
           }),
     );
-  }
-
-  /// Convierte la ventana de telemetria recibida del worker en una lista de
-  /// `double`. El camino normal es [TransferableTypedData] (una sola copia, en
-  /// el worker; aqui se materializa sin copiar). Una lista simple se acepta
-  /// por compatibilidad con workers de prueba.
-  static List<double> _decodeWindowPayload(Object? payload) {
-    if (payload is TransferableTypedData) {
-      return payload.materialize().asFloat64List();
-    }
-    return List<double>.from(payload as List);
   }
 
   /// Punto de entrada del Isolate DSP con puente nativo C FFI y politica de
