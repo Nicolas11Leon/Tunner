@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import '../../../core/audio/domain/ffi/i_native_dsp_bridge.dart';
 import '../../../core/audio/domain/radix2_fft_engine.dart';
+import 'i_native_spectrum_worker.dart';
 import '../../acoustic_lab/domain/harmonic_series_analyzer.dart';
 import '../../chord_analyzer/domain/chord_entity.dart';
 import '../../chord_analyzer/domain/chroma_vector_calculator.dart';
@@ -90,6 +91,7 @@ class PitchAnalysisPipeline {
   final Float64List _chromaMidiScratch = Float64List(128);
 
   final INativeDspBridge? _bridge;
+  final INativeSpectrumWorker? _spectrumWorker;
 
   InstrumentAcousticFilterConfig _filterConfig =
       InstrumentAcousticFilterConfig.universal();
@@ -109,10 +111,15 @@ class PitchAnalysisPipeline {
   late Radix2FftEngine _fftEngine;
   int _filled = 0;
   int _rmsThrottleCounter = 0;
+  int _nativeSpectrumFramesObserved = 0;
 
-  PitchAnalysisPipeline({int sampleRate = 44100, INativeDspBridge? bridge})
-    : _bridge = bridge,
-      _sampleRate = sampleRate {
+  PitchAnalysisPipeline({
+    int sampleRate = 44100,
+    INativeDspBridge? bridge,
+    INativeSpectrumWorker? spectrumWorker,
+  }) : _bridge = bridge,
+       _spectrumWorker = spectrumWorker,
+       _sampleRate = sampleRate {
     _mpm = McleodPitchMethod(
       minClarity: TunerDspConstants.workerMinClarity,
       bridge: _bridge,
@@ -164,6 +171,9 @@ class PitchAnalysisPipeline {
   /// Identidad de las tablas de coseno precalculadas de la FFT.
   Object get fftCosTableIdentity => _fftEngine.cosTableIdentity;
 
+  /// Count of fresh native snapshots consumed by this pipeline instance.
+  int get nativeSpectrumFramesObserved => _nativeSpectrumFramesObserved;
+
   void _applyGeometry({required bool resetSliding}) {
     final newWindowSize = TunerDspConstants.analysisWindowSamples(
       _sampleRate,
@@ -197,7 +207,38 @@ class PitchAnalysisPipeline {
     if (_fftEngine.fftSize != _spectralWindowSize) {
       _fftEngine = Radix2FftEngine(_spectralWindowSize);
     }
+    _spectrumWorker?.configure(
+      fftSize: _spectralWindowSize,
+      sampleRate: _sampleRate,
+    );
     _hopSize = newHopSize;
+  }
+
+  /// Sends a copy to the optional worker for measurement, but always computes
+  /// the current frame with Dart. The worker has no source-frame correlation
+  /// contract yet, so consuming its latest snapshot could use stale audio.
+  Float64List _computeMagnitudeSpectrum(int length) {
+    final start = _filled - length;
+    final worker = _spectrumWorker;
+    if (worker != null &&
+        worker.isAvailable &&
+        worker.fftSize == _fftEngine.fftSize &&
+        worker.sampleRate == _sampleRate) {
+      worker.submit(_sliding, start: start, length: length);
+      if (worker.readLatest() == _fftEngine.magnitudes.length) {
+        _nativeSpectrumFramesObserved++;
+      }
+    }
+    return _fftEngine.computeMagnitudeSpectrum(
+      _sliding,
+      start: start,
+      length: length,
+    );
+  }
+
+  /// Releases an optional native worker. Call after stopping input delivery.
+  void dispose() {
+    _spectrumWorker?.dispose();
   }
 
   /// Fija la frecuencia de muestreo efectiva. Si cambia, recalcula la ventana
@@ -290,7 +331,7 @@ class PitchAnalysisPipeline {
     PolyphonicMultiToneAnalysisResult? latestPolyphonic;
     ChordEntity? latestChord;
     List<double>? latestChroma;
-    bool ranFftOnLatestHop = false;
+    Float64List? latestMagnitudes;
 
     while (offset < total) {
       final chunkLen = math.min(_hopSize, total - offset);
@@ -305,7 +346,7 @@ class PitchAnalysisPipeline {
           scratch: _mpmScratch,
         );
         latestRms = result.rms;
-        ranFftOnLatestHop = false;
+        latestMagnitudes = null;
 
         if (result.pitched) {
           final confirmed = _toneLock.processFrame(
@@ -344,12 +385,10 @@ class PitchAnalysisPipeline {
         if (_chordRecognitionEnabled) {
           if (latestRms >= _mpm.silenceThreshold) {
             final int spectralLen = math.min(_filled, _spectralWindowSize);
-            final Float64List magnitudes = _fftEngine.computeMagnitudeSpectrum(
-              _sliding,
-              start: _filled - spectralLen,
-              length: spectralLen,
+            final Float64List magnitudes = _computeMagnitudeSpectrum(
+              spectralLen,
             );
-            ranFftOnLatestHop = true;
+            latestMagnitudes = magnitudes;
             final poly = _multiToneDetector.detectFromMagnitudeSpectrum(
               magnitudes: magnitudes,
               fftSize: _fftEngine.fftSize,
@@ -380,14 +419,10 @@ class PitchAnalysisPipeline {
     if (timbreFundamental != null &&
         timbreFundamental > 20.0 &&
         _filled >= _firstEstimateSamples) {
-      final Float64List magnitudes = ranFftOnLatestHop
-          ? _fftEngine.magnitudes
-          : _fftEngine.computeMagnitudeSpectrum(
-              _sliding,
-              start: _filled - math.min(_filled, _spectralWindowSize),
-              length: math.min(_filled, _spectralWindowSize),
-            );
-      if (!ranFftOnLatestHop && latestChroma == null) {
+      final Float64List magnitudes =
+          latestMagnitudes ??
+          _computeMagnitudeSpectrum(math.min(_filled, _spectralWindowSize));
+      if (latestMagnitudes == null && latestChroma == null) {
         latestChroma = _chromaCalculator
             .calculateWithBassFromMagnitudeSpectrum(
               magnitudes: magnitudes,

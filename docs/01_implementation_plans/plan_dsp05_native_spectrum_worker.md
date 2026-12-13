@@ -1,0 +1,28 @@
+# Plan de Implementación: DSP-05 Worker nativo de espectro
+
+## Metadatos
+- **ID:** PLAN-F2-DSP05-2026-001 | **Fase:** Fase 2 | **Estado:** En Progreso
+- **ADR:** [ADR-0310](../04_adrs/0310_dsp05_native_spectrum_worker.md)
+- **Base:** [Especificación](../03_technical_specifications/dsp05_native_spectrum_worker.md), [UC-286](../02_use_cases/286_uc_dsp05_native_spectrum_worker.md)
+
+## 1. Alcance
+Implementar/medir opción C11 de worker FFT con snapshots lock-free para Dart, manteniendo Dart como ruta de producción. Incluye worker, buffers fijos, FFI experimental, pruebas diferenciales y benchmark; el pipeline no consume resultados C hasta que exista correlación verificable entre snapshot y frame de audio. Excluye cálculo en callback, cambios de acordes/UI y eliminar fallback.
+
+## 2. Dependencias y riesgos
+Usar toolchain C11/Flutter existente; no añadir dependencias sin justificar. Riesgos: ABI, atómicos y assets por plataforma.
+
+## 3. Hoja de ruta
+1. [x] Formalizar N/hop/tasa/ventana/escala/tolerancias; preservar API Dart.
+2. [x] Añadir hilo C11 fuera del callback, ring acotado, slots con pin versionado y cierre con confirmación de join.
+3. [x] Añadir envío opt-in para medir el worker sin sustituir el espectro Dart; nunca consumir snapshots sin identidad de frame.
+4. [ ] Completar barrido, estrés prolongado, CI remota y validación de assets por plataforma antes de reconsiderar adopción.
+
+## 4. Rollback
+Desactivar ruta C y volver a Dart; retirar puente si no supera benchmark.
+
+## 5. Definition of Done
+- [x] Sin FFT en callback/UI; buffers preasignados; submit/read no esperan y el hilo duerme cuando no hay trabajo.
+- [x] Snapshots consistentes y tolerancia diferencial documentada; el pipeline siempre usa el FFT del frame actual en Dart.
+- [ ] CI completa por target con asset; el build Android valida solo el fallback Flutter y no incluye el worker C.
+- [x] Benchmark Linux cuantifica que C no mejora el costo de cálculo; mantenerlo opt-in y no adoptar por defecto.
+- [x] ADR, especificación y UC actualizados; spike registra evidencia local.

@@ -1,0 +1,59 @@
+# UC-286: Worker nativo de espectro en tiempo real
+- **Clasificación:** DSP-05 | **Estado:** Prototipo de evaluación
+- **Actor principal:** Pipeline DSP | **Secundarios:** Worker C11, lector Dart, telemetría
+
+## Objetivo
+Medir un worker nativo de FFT sin alterar el análisis de producción: Dart calcula magnitudes del frame vigente; C publica snapshots experimentales no consumidos por el pipeline.
+
+## Precondiciones
+- Configuración FFT/hop/tasa válida.
+- Backend C disponible o fallback elegido.
+- Buffers y worker inicializados.
+
+## Diagrama de casos de uso
+```mermaid
+flowchart LR
+  DSP[Pipeline DSP] -->|ventana| W((Calcular espectro))
+  W -->|snapshot coherente| D[Dart]
+  D --> T[Telemetría y visualizador]
+  W -. sin asset .-> F[Worker Dart fallback]
+```
+
+## Flujo principal
+1. Pipeline publica PCM en ring.
+2. Worker consume ventana y calcula FFT/magnitudes.
+3. Publica snapshot versionado.
+4. Dart lee snapshot coherente y lo entrega a telemetría.
+5. Visualizador consume telemetría coalescida.
+
+## Diagrama de secuencia
+```mermaid
+sequenceDiagram
+  participant P as Pipeline DSP
+  participant R as Ring SPSC
+  participant W as Worker C11
+  participant S as Snapshot
+  participant D as Lector Dart
+  P->>R: publicar ventana
+  W->>R: consumir ventana
+  W->>W: FFT y magnitudes
+  W->>S: escribir/publicar versión
+  D->>S: lectura de intento único
+  alt snapshot consistente
+    D-->>D: registrar telemetría experimental
+  else cambia versión
+    D-->>D: registrar no-data
+  end
+  P->>P: calcular FFT Dart del frame actual
+  P-->>D: entregar resultado alineado al frame
+```
+
+## Postcondiciones
+El análisis de producción corresponde al frame PCM actual; la UI no calcula FFT ni espera. El prototipo C no modifica la salida de audio.
+
+## Flujos alternativos / error
+- Asset ausente: fallback Dart explícito.
+- Ring lleno: descartar según política y contar aparte.
+- Publicación concurrente: descartar lectura y retornar no-data sin espera.
+- Configuración inválida: fallar antes de abrir audio.
+- Cierre: detener, unir worker y luego liberar recursos.

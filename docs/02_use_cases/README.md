@@ -1,6 +1,6 @@
 # Índice maestro de casos de uso
 
-El catálogo contiene **273 especificaciones** presentes en este directorio. Cada enlace apunta al archivo de origen y los títulos se toman de su encabezado. La numeración histórica puede repetirse; los identificadores duplicados se conservan como documentos independientes. El archivo `uc_715_validar_compas.md` conserva su identificador UC-715, fuera de la secuencia principal.
+El catálogo contiene **274 especificaciones** presentes en este directorio. Cada enlace apunta al archivo de origen y los títulos se toman de su encabezado. La numeración histórica puede repetirse; los identificadores duplicados se conservan como documentos independientes. El archivo `uc_715_validar_compas.md` conserva su identificador UC-715, fuera de la secuencia principal.
 
 ## 00–24
 
@@ -304,7 +304,7 @@ El catálogo contiene **273 especificaciones** presentes en este directorio. Cad
 | 248 | [Use Case 248: TD-PSOLA Pitch Shifting Without Subharmonic Artifacts](248_uc_td_psola_no_subharmonics.md) |
 | 249 | [Caso de Uso 249: Cuantizacion por Onsets Absolutos sobre PPQ 960 con Tresillos](249_uc_absolute_onset_quantization_ppq960.md) |
 
-## 250–274
+## 250–286
 
 | Número | Especificación |
 |---|---|
@@ -330,6 +330,7 @@ El catálogo contiene **273 especificaciones** presentes en este directorio. Cad
 | 270 | [Caso de Uso: Gestion de Canales de Audio Unificados y Perfiles Pro (`UC-270`)](270_uc_unified_audio_channels_and_pro_presets.md) |
 | 271 | [UC-271: Lectura escrita y de concierto en el afinador (TUNER-11)](271_uc_tuner_written_and_concert_pitch.md) |
 | 273 | [UC-273: Contrato uniforme de rutas lógicas del workspace (ARCH-09)](273_uc_arch09_workspace_paths.md) |
+| 286 | [UC-286: Worker nativo de espectro en tiempo real (DSP-05)](286_uc_dsp05_native_spectrum_worker.md) |
 
 ## Identificadores fuera de la secuencia principal
 

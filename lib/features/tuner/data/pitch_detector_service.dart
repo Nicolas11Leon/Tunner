@@ -17,6 +17,7 @@ import '../domain/instrument_acoustic_filter.dart';
 import '../domain/microphone_calibration_models.dart';
 import '../domain/pitch_analysis_pipeline.dart';
 import '../domain/tuner_dsp_constants.dart';
+import 'native_spectrum_worker.dart';
 
 /// Mensaje tipado para configurar la deteccion de acordes en el Isolate DSP.
 class _DspChordConfigMessage {
@@ -58,6 +59,7 @@ class PitchDetectorService implements IPitchDetectorService {
   final Duration _handshakeTimeout;
   final void Function(SendPort)? _workerEntryPointOverride;
   final String? _nativeLibraryPath;
+  final bool _useNativeSpectrumWorker;
   final int _maxBacklogFrameAgeMicros;
   final int _maxInFlightBacklogFrames;
   static const int _maxIsolateRestarts = 3;
@@ -66,6 +68,7 @@ class PitchDetectorService implements IPitchDetectorService {
   int _inFlightFrames = 0;
   int _droppedBacklogFrames = 0;
   bool _workerUsingNativeDsp = false;
+  bool _workerUsingNativeSpectrum = false;
   final Stopwatch _oldestInFlightWatch = Stopwatch();
 
   @override
@@ -81,6 +84,9 @@ class PitchDetectorService implements IPitchDetectorService {
 
   /// Indica si el Isolate DSP activo cargo la libreria nativa C FFI.
   bool get workerUsingNativeDsp => _workerUsingNativeDsp;
+
+  /// Whether the optional C11 background spectrum worker is active.
+  bool get workerUsingNativeSpectrum => _workerUsingNativeSpectrum;
 
   @override
   void Function(Object error, StackTrace? stackTrace)? onCaptureError;
@@ -101,6 +107,7 @@ class PitchDetectorService implements IPitchDetectorService {
     Duration handshakeTimeout = const Duration(seconds: 3),
     void Function(SendPort)? workerEntryPointOverride,
     String? nativeLibraryPath,
+    bool useNativeSpectrumWorker = false,
     Duration maxBacklogFrameAge = const Duration(
       microseconds: TunerDspConstants.maxBacklogFrameAgeMicros,
     ),
@@ -109,6 +116,7 @@ class PitchDetectorService implements IPitchDetectorService {
        _handshakeTimeout = handshakeTimeout,
        _workerEntryPointOverride = workerEntryPointOverride,
        _nativeLibraryPath = nativeLibraryPath,
+       _useNativeSpectrumWorker = useNativeSpectrumWorker,
        _maxBacklogFrameAgeMicros = maxBacklogFrameAge.inMicroseconds,
        _maxInFlightBacklogFrames = math.max(1, maxInFlightBacklogFrames),
        _inputEngine =
@@ -167,6 +175,7 @@ class PitchDetectorService implements IPitchDetectorService {
           (
             toMainPort: fromWorkerPort.sendPort,
             nativeLibraryPath: _nativeLibraryPath,
+            useNativeSpectrumWorker: _useNativeSpectrumWorker,
             maxBacklogFrameAgeMicros: _maxBacklogFrameAgeMicros,
           ),
           onError: errorPort.sendPort,
@@ -232,6 +241,7 @@ class PitchDetectorService implements IPitchDetectorService {
       } else if (message is Map<String, dynamic>) {
         if (message.containsKey('nativeDsp')) {
           _workerUsingNativeDsp = message['nativeDsp'] == true;
+          _workerUsingNativeSpectrum = message['nativeSpectrum'] == true;
           return;
         }
         if (message['frameComplete'] == true ||
@@ -376,6 +386,7 @@ class PitchDetectorService implements IPitchDetectorService {
     ({
       SendPort toMainPort,
       String? nativeLibraryPath,
+      bool useNativeSpectrumWorker,
       int maxBacklogFrameAgeMicros,
     })
     init,
@@ -385,10 +396,19 @@ class PitchDetectorService implements IPitchDetectorService {
     final bridge = NativeDspFfiBridge(
       customLibraryPath: init.nativeLibraryPath,
     );
-    final pipeline = PitchAnalysisPipeline(bridge: bridge);
+    final spectrumWorker = init.useNativeSpectrumWorker
+        ? createNativeSpectrumWorker(libraryPath: init.nativeLibraryPath)
+        : null;
+    final pipeline = PitchAnalysisPipeline(
+      bridge: bridge,
+      spectrumWorker: spectrumWorker,
+    );
 
     toMainPort.send(workerReceivePort.sendPort);
-    toMainPort.send(<String, dynamic>{'nativeDsp': bridge.isNativeAvailable});
+    toMainPort.send(<String, dynamic>{
+      'nativeDsp': bridge.isNativeAvailable,
+      'nativeSpectrum': spectrumWorker?.isAvailable ?? false,
+    });
 
     void handlePcm(Uint8List bytes) {
       final out = pipeline.processPcm16(bytes);
@@ -422,8 +442,12 @@ class PitchDetectorService implements IPitchDetectorService {
     }
 
     workerReceivePort.listen((message) {
-      if (message == _shutdownCommand) {
+      if (message == _shutdownCommand ||
+          (message is Map && message['shutdown'] == _shutdownCommand)) {
+        pipeline.dispose();
         bridge.dispose();
+        final reply = message is Map ? message['reply'] : null;
+        if (reply is SendPort) reply.send(true);
         workerReceivePort.close();
         return;
       }
@@ -528,6 +552,7 @@ class PitchDetectorService implements IPitchDetectorService {
       _inFlightFrames = 0;
       _droppedBacklogFrames = 0;
       _workerUsingNativeDsp = false;
+      _workerUsingNativeSpectrum = false;
       _oldestInFlightWatch
         ..stop()
         ..reset();
@@ -645,7 +670,29 @@ class PitchDetectorService implements IPitchDetectorService {
       await _inputEngine.stopCapture();
     }
 
-    _toWorkerPort?.send(_shutdownCommand);
+    final shutdownAck = ReceivePort();
+    final workerPort = _toWorkerPort;
+    if (workerPort != null && _dspIsolate != null) {
+      if (_useNativeSpectrumWorker) {
+        workerPort.send(<String, Object>{
+          'shutdown': _shutdownCommand,
+          'reply': shutdownAck.sendPort,
+        });
+        try {
+          await shutdownAck.first.timeout(const Duration(seconds: 3));
+        } on TimeoutException catch (error, stackTrace) {
+          StudioDebugLogger.instance.warning(
+            'PitchDetectorService',
+            'DSP worker shutdown acknowledgement timed out: $error',
+            error: error,
+            stackTrace: stackTrace,
+          );
+        }
+      } else {
+        workerPort.send(_shutdownCommand);
+      }
+    }
+    shutdownAck.close();
     _cleanupWorkerPorts();
     _inFlightFrames = 0;
     _oldestInFlightWatch
@@ -654,6 +701,7 @@ class PitchDetectorService implements IPitchDetectorService {
 
     _dspIsolate?.kill(priority: Isolate.immediate);
     _dspIsolate = null;
+    _workerUsingNativeSpectrum = false;
     _isStopping = false;
   }
 }
