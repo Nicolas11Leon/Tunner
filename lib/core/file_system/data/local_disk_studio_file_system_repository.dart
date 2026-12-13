@@ -4,6 +4,7 @@ import '../../logging/domain/i_studio_logger.dart';
 import '../domain/i_workspace_seed_provider.dart';
 import '../domain/studio_file_system_node.dart';
 import '../domain/studio_file_system_repository.dart';
+import '../domain/workspace_relative_path.dart';
 import '../domain/studio_file_type.dart';
 import 'atomic_file_writer.dart';
 
@@ -93,29 +94,7 @@ class LocalDiskStudioFileSystemRepository
 
   /// Limpia la ruta relativa eliminando barras iniciales duplicadas y previene path traversal.
   String _normalizeRelativePath(String relPath) {
-    final normalized = relPath.replaceAll('\\', '/');
-    if (RegExp(r'^[A-Za-z]:').hasMatch(normalized)) {
-      throw ArgumentError(
-        'Ruta absoluta con letra de unidad no permitida: $relPath',
-      );
-    }
-    var clean = normalized;
-    while (clean.startsWith('/')) {
-      clean = clean.substring(1);
-    }
-    final rawSegments = clean.split('/');
-    final cleanSegments = <String>[];
-    for (final seg in rawSegments) {
-      if (seg == '..' || seg == '.' || seg.contains('\x00')) {
-        throw ArgumentError(
-          'Secuencia de Path Traversal no permitida: $relPath',
-        );
-      }
-      if (seg.isNotEmpty) {
-        cleanSegments.add(seg);
-      }
-    }
-    return cleanSegments.join('/');
+    return WorkspaceRelativePath.parse(relPath, allowRoot: true).value;
   }
 
   /// Resuelve y verifica que [relPath] permanezca estrictamente confinado dentro de [rootPath]
@@ -125,18 +104,7 @@ class LocalDiskStudioFileSystemRepository
     String rootPath, {
     bool allowRoot = false,
   }) {
-    final normRoot = rootPath
-        .replaceAll('\\', '/')
-        .replaceAll(RegExp(r'/+$'), '');
-    final normInput = relPath.replaceAll('\\', '/');
-    String relCandidate = normInput;
-    if (normInput == normRoot) {
-      relCandidate = '';
-    } else if (normInput.startsWith('$normRoot/')) {
-      relCandidate = normInput.substring(normRoot.length + 1);
-    }
-
-    final cleanRel = _normalizeRelativePath(relCandidate);
+    final cleanRel = _normalizeRelativePath(relPath);
     if (!allowRoot && cleanRel.isEmpty) {
       throw ArgumentError(
         'No se permite operar directamente sobre la raiz del espacio de trabajo',
@@ -482,10 +450,14 @@ class LocalDiskStudioFileSystemRepository
 
   @override
   Future<bool> openInSystemExplorer(String relativePath) async {
+    final workspacePath = WorkspaceRelativePath.parse(
+      relativePath,
+      allowRoot: true,
+    );
     try {
       final rootPath = await getRootPath();
       final safePath = _resolveSafePath(
-        relativePath,
+        workspacePath.rooted,
         rootPath,
         allowRoot: true,
       );

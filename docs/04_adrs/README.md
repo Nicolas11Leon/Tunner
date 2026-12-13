@@ -327,6 +327,7 @@
 - [0284: ADR 0284: Motor de Audio de Ruta Unica y Decodificador Universal](0284_unified_single_path_audio_engine_and_universal_decoder.md)
 
 ### ADR-0285 a ADR-0300
+- [0297: ADR-0297: Rutas lógicas uniformes para el workspace (ARCH-09)](0297_arch09_workspace_paths.md)
 
 - [0290: ADR: Inyección del motor FFI en la matriz de audio](0290_mcp_audio_matrix_ffi_injection.md)
 - [0292: ADR-0292: Inyección explícita de logger en los composition roots](0292_explicit_logger_composition_roots.md)
