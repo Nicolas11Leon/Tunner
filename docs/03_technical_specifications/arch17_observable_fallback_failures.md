@@ -44,7 +44,7 @@ El registro ocurre solo en rutas de error y queda fuera del callback de audio. S
 - [x] Forzar fallo del isolate y comprobar que registra el error y stack trace antes del fallback.
 - [x] Forzar error del proveedor de directorio y comprobar logger, stack trace y ruta temporal.
 - [x] Verificar la reproducción DJ con grafo ausente, lectura fallida y buffer inválido mediante los tests de regresión del servicio.
-- [ ] `flutter analyze --no-pub`, suites focalizadas, arquitectura/Tarjan y CI completo sobre el commit actualizado.
+- [x] `flutter analyze --no-pub`, suites focalizadas, arquitectura/Tarjan y CI completo sobre el commit actualizado; Tunner CI #1112 y secret scan #129 pasaron.
 
 ## 7. Referencias
 

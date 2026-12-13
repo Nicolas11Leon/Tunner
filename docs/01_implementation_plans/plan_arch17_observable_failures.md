@@ -3,7 +3,7 @@
 - **ID del Plan:** PLAN-FASE1-ARCH-2026-642
 - **Título de la Implementación:** Registro contextual de fallos absorbidos en audio, persistencia e importación
 - **Fase del Proyecto:** Fase 1
-- **Estado:** Validación local completada; CI de la actualización pendiente
+- **Estado:** Validación local y CI completados
 - **ADR Relacionado:** [ADR-0302](../04_adrs/0302_arch17_observable_fallback_failures.md)
 - **Documento Funcional Base:** [DOC-ARCH-17](../03_technical_specifications/arch17_observable_fallback_failures.md)
 
@@ -38,4 +38,6 @@ Revertir los cambios de observabilidad si alteran el resultado del fallback o in
 - [x] Los fallbacks conservan el comportamiento actual y se distinguen de capturas secundarias de limpieza o detección de capacidades.
 - [x] Las pruebas verifican fallback y logging en audio DJ, persistencia e importación, e inspeccionan stack traces.
 - [x] Inventario de capturas silenciosas actualizado y justificado.
-- [ ] Ningún archivo fuente modificado supera 700 LOC; analyzer, regresiones, SCC y CI pasan.
+- [x] Ningún archivo fuente modificado supera 700 LOC; analyzer, regresiones, SCC y CI pasan.
+
+CI del commit `77bfe9462438a6737e1381a6f143fc868319c576`: Tunner CI #1112 (`49174931856`) y secret scan #129 (`49174931770`) completados en verde.
