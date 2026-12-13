@@ -37,4 +37,4 @@ Hacer que los repositorios local y en memoria compartan un contrato explícito p
 - [ ] PR independiente hacia `qa` cierra #634.
 
 ## 6. Estado
-Verificación local completada: pruebas de filesystem (11), sandbox de archivos (4), import graph/Tarjan (13) y `flutter analyze --no-pub` limpios. CI remota detectó una prueba DJ que pasaba una ruta física; el consumidor de prueba se migró al contrato lógico. CI remota final pendiente.
+Verificación local completada: pruebas de filesystem (11), sandbox de archivos (4), import graph/Tarjan (13) y `flutter analyze --no-pub` limpios. CI remota detectó que la prueba de grabación DJ entregaba una ruta física a `saveRecordingToDisk`, que ahora recibe una ruta lógica del workspace; la prueba se migró a `/test_mix.wav` y conserva la aserción sobre el archivo físico resuelto bajo el root configurado. CI #1072 (`49115715677`) y secret scan #88 (`49115715549`) pasan en `d127684696066d109475749cc15144c567daab3a`.
