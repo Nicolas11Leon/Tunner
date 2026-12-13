@@ -26,6 +26,10 @@ import '../../practice_recorder/domain/i_practice_recorder_service.dart';
 import '../../sheet_music/domain/score_playback_coordinator.dart';
 import '../../sheet_music/domain/score_session.dart';
 import '../../universal_importer/domain/i_score_parser_service.dart';
+import '../../universal_importer/domain/i_omr_recognition_options_store.dart';
+import '../../universal_importer/domain/omr_recognition_options.dart';
+import '../../universal_importer/domain/pdf_import_options.dart';
+import '../../universal_importer/domain/parsed_score_result_entity.dart';
 import '../../vocal_autotune/domain/i_vocal_take_file_gateway.dart';
 import '../../vocal_autotune/domain/vocal_autotune_processor.dart';
 import '../domain/acoustic_echo_suppressor.dart';
@@ -56,6 +60,7 @@ class TunerViewModel extends TunerVmBase
   static const double autoRecordRmsThreshold = 0.03;
 
   final TunerVmContext _ctx;
+  final IOmrRecognitionOptionsStore _omrRecognitionOptionsStore;
   late final TunerAudioDspController _audioDsp;
   late final TunerChordSpectralController _chordSpectral;
   late final TunerCalibrationInstrumentController _calibrationInstrument;
@@ -132,7 +137,10 @@ class TunerViewModel extends TunerVmBase
     Future<String> Function()? documentsDirectoryProvider,
     Future<String> Function()? recordingPathProvider,
     bool seedDefaults = false,
-  }) : _ctx = TunerVmContext(
+    IOmrRecognitionOptionsStore? omrRecognitionOptionsStore,
+  }) : _omrRecognitionOptionsStore =
+           omrRecognitionOptionsStore ?? InMemoryOmrRecognitionOptionsStore(),
+       _ctx = TunerVmContext(
          pitchService: pitchService,
          metronomeService: metronomeService,
          evaluatorService: evaluatorService,
@@ -216,6 +224,24 @@ class TunerViewModel extends TunerVmBase
     _ctx.onHandleWorkerSpectralAnalysis = (frame) => _chordSpectral
         .handleWorkerSpectralAnalysis(frame as DspSpectralAnalysisFrame);
   }
+
+  Future<OmrRecognitionOptions> loadOmrRecognitionOptions() =>
+      _omrRecognitionOptionsStore.loadActive();
+
+  Future<void> saveOmrRecognitionOptions(OmrRecognitionOptions options) =>
+      _omrRecognitionOptionsStore.save(options.sanitized());
+
+  Future<ParsedScoreResult?> importScoreWithReview(
+    Uint8List bytes,
+    String fileName, {
+    PdfImportOptions? pdfOptions,
+    Future<ParsedScoreResult?> Function(ParsedScoreResult)? beforeCommit,
+  }) => _scoreWorkspace.importScoreFromBytes(
+    bytes,
+    fileName,
+    pdfOptions: pdfOptions,
+    beforeCommit: beforeCommit,
+  );
 
   @override
   void notifyListeners() {

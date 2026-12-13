@@ -12,7 +12,10 @@ import 'omr_bitmap_recognizer.dart';
 import 'omr_raster_component.dart';
 import 'omr_staff_detector.dart';
 import 'omr_repeat_detector.dart';
+import 'omr_recognition_options.dart';
 export 'omr_models.dart';
+
+part 'vector_omr_engine_analysis.dart';
 
 /// Motor de Reconocimiento Optico de Partituras Vectorial y Raster (OMR).
 /// Analiza primitivas geometricas vectoriales o bitmaps sinteticos en Pure Dart,
@@ -53,6 +56,7 @@ class VectorOmrEngine {
     String title = 'Partitura PDF Reconocida',
     int bpm = 120,
     TimeSignature? fallbackTimeSignature,
+    OmrRecognitionOptions options = const OmrRecognitionOptions(),
   }) {
     final defaultTs = fallbackTimeSignature ?? TimeSignature.commonTime44;
     if (lines.isEmpty && rects.isEmpty && texts.isEmpty && glyphs.isEmpty) {
@@ -98,6 +102,7 @@ class VectorOmrEngine {
       title: title,
       bpm: bpm,
       fallbackTimeSignature: defaultTs,
+      options: options.sanitized(),
     );
   }
 
@@ -108,6 +113,7 @@ class VectorOmrEngine {
     String title = 'Partitura Bitmap Reconocida',
     int bpm = 120,
     TimeSignature? fallbackTimeSignature,
+    OmrRecognitionOptions options = const OmrRecognitionOptions(),
   }) {
     if (bitmap.width <= 0 ||
         bitmap.height <= 0 ||
@@ -300,6 +306,7 @@ class VectorOmrEngine {
       bpm: bpm,
       fallbackTimeSignature:
           fallbackTimeSignature ?? TimeSignature.commonTime44,
+      options: options.sanitized(),
       clefOverrides: rasterClefOverrides,
       extraAccidentalHints: rasterAccidentalHints,
       extraDigitHints: rasterDigitHints,
@@ -319,251 +326,6 @@ class VectorOmrEngine {
       bpm: bpm,
       fallbackTimeSignature: fallbackTimeSignature,
     ).score;
-  }
-
-  OmrAnalysisResult _analyzeStaves({
-    required List<StaffSystem> staves,
-    required List<OmrLine> lines,
-    required List<OmrRect> rects,
-    required List<OmrTextElement> texts,
-    required List<OmrGlyphPrimitive> glyphs,
-    required String title,
-    required int bpm,
-    required TimeSignature fallbackTimeSignature,
-    Map<int, theory.ClefType> clefOverrides = const {},
-    Map<int, List<({double cx, double pitchY, OmrAccidentalKind kind})>>
-        extraAccidentalHints =
-        const {},
-    Map<int, List<({double cx, double cy, int digit})>> extraDigitHints =
-        const {},
-  }) {
-    final measures = <MeasureEntity>[];
-    final staffHeaders = <OmrStaffHeader>[];
-    final keyChanges = <theory.KeyChange>[];
-
-    int measureIndex = 0;
-    theory.ClefType activeClef = theory.ClefType.treble;
-    int activeFifths = 0;
-    TimeSignature activeTimeSignature = fallbackTimeSignature;
-
-    for (int sIdx = 0; sIdx < staves.length; sIdx++) {
-      final staff = staves[sIdx];
-      final aboveStaff = sIdx > 0 ? staves[sIdx - 1] : null;
-      final belowStaff = sIdx + 1 < staves.length ? staves[sIdx + 1] : null;
-
-      final consumedLineIndices = <int>{};
-      final consumedRectIndices = <int>{};
-
-      // 1. Detectar Clave
-      final clefResult = const OmrVectorClefRecognizer().detectClefForStaff(
-        staff: staff,
-        lines: lines,
-        rects: rects,
-        texts: texts,
-        glyphs: glyphs,
-        overrideClef: clefOverrides[sIdx],
-        consumedLineIndices: consumedLineIndices,
-        consumedRectIndices: consumedRectIndices,
-      );
-      final detectedClef =
-          clefResult.clef ?? (sIdx == 0 ? theory.ClefType.treble : activeClef);
-      if (sIdx == 0 || clefResult.clef != null) {
-        activeClef = detectedClef;
-      }
-
-      // 2. Detectar todos los accidentales vectoriales en la vecindad de este pentagrama
-      final staffAccidentals = const OmrVectorHeaderRecognizer()
-          .detectVectorAccidentalsForStaff(
-            staff: staff,
-            lines: lines,
-            rects: rects,
-            consumedLineIndices: consumedLineIndices,
-            consumedRectIndices: consumedRectIndices,
-          );
-
-      // Combinar con hints raster si vienen de bitmap
-      final bitmapAccHints = extraAccidentalHints[sIdx] ?? const [];
-
-      // 3. Detectar Armadura de Clave a la derecha de la clave
-      final keySigResult = const OmrVectorHeaderRecognizer()
-          .detectKeySignatureForStaff(
-            staff: staff,
-            clef: activeClef,
-            clefEndX: clefResult.clefEndX,
-            vectorAccidentals: staffAccidentals,
-            bitmapAccidentals: bitmapAccHints,
-            consumedLineIndices: consumedLineIndices,
-            consumedRectIndices: consumedRectIndices,
-          );
-      final detectedFifths = keySigResult.hasKeySig
-          ? keySigResult.fifths
-          : (sIdx == 0 ? 0 : activeFifths);
-      if (sIdx == 0 || keySigResult.hasKeySig) {
-        activeFifths = detectedFifths;
-      }
-
-      // 4. Detectar Compas (TimeSignature) a la derecha de la armadura
-      final meterResult = const OmrVectorHeaderRecognizer()
-          .detectTimeSignatureForStaff(
-            staff: staff,
-            searchStartX: keySigResult.keySigEndX,
-            lines: lines,
-            rects: rects,
-            texts: texts,
-            bitmapDigits: extraDigitHints[sIdx] ?? const [],
-            consumedLineIndices: consumedLineIndices,
-            consumedRectIndices: consumedRectIndices,
-          );
-      if (meterResult.timeSignature != null) {
-        activeTimeSignature = meterResult.timeSignature!;
-      }
-
-      final headerEndX = math.max(
-        clefResult.clefEndX,
-        math.max(keySigResult.keySigEndX, meterResult.meterEndX),
-      );
-
-      staffHeaders.add(
-        OmrStaffHeader(
-          clef: activeClef,
-          keySignatureFifths: activeFifths,
-          timeSignature: activeTimeSignature,
-          clefEndX: clefResult.clefEndX,
-          keySigEndX: keySigResult.keySigEndX,
-          headerEndX: headerEndX,
-        ),
-      );
-
-      final repeatMarks = const OmrRepeatDetector().detect(staff, lines, rects);
-      for (final mark in repeatMarks) {
-        consumedRectIndices.addAll(mark.dotIndices);
-      }
-
-      // 5. Detectar barras de compas verticales despues de la cabecera
-      final barlines = _detectBarlinesForStaff(
-        lines,
-        rects,
-        staff,
-        minBarX: math.max(staff.startX + 10.0, headerEndX + 2.0),
-        consumedLineIndices: consumedLineIndices,
-      );
-
-      final barRanges = <({double startX, double endX})>[];
-      double currentX = math.max(staff.startX, headerEndX);
-
-      for (final barline in barlines) {
-        if (barline > currentX + 12.0) {
-          barRanges.add((startX: currentX, endX: barline));
-          currentX = barline;
-        }
-      }
-      if (staff.endX > currentX + 12.0) {
-        barRanges.add((startX: currentX, endX: staff.endX));
-      }
-
-      if (barRanges.isEmpty) {
-        final usableStart = math.min(currentX, staff.endX - 40.0);
-        final totalWidth = math.max(40.0, staff.endX - usableStart);
-        final step = totalWidth / 4.0;
-        for (int i = 0; i < 4; i++) {
-          barRanges.add((
-            startX: usableStart + i * step,
-            endX: usableStart + (i + 1) * step,
-          ));
-        }
-      }
-
-      // 6. Extraer notas de cada compas usando clave, armadura y alteraciones incidentales
-      for (final bar in barRanges) {
-        final notesInBar = const OmrNoteReconstructor().findNotesInStaffRegion(
-          rects: rects,
-          lines: lines,
-          staff: staff,
-          aboveStaff: aboveStaff,
-          belowStaff: belowStaff,
-          barlineXs: barlines,
-          startX: bar.startX,
-          endX: bar.endX,
-          maxTicks: activeTimeSignature.totalTicks,
-          clef: activeClef,
-          keySignatureFifths: activeFifths,
-          accidentals: staffAccidentals,
-          consumedLineIndices: consumedLineIndices,
-          consumedRectIndices: consumedRectIndices,
-        );
-
-        final tickStart = measureIndex * activeTimeSignature.totalTicks960;
-        if (keyChanges.isEmpty || keyChanges.last.fifths != activeFifths) {
-          keyChanges.add(
-            theory.KeyChange(tick: tickStart, fifths: activeFifths),
-          );
-        }
-
-        measures.add(
-          MeasureEntity(
-            index: measureIndex++,
-            repeatStart: repeatMarks.any(
-              (m) =>
-                  m.forward &&
-                  (m.x - bar.startX).abs() <= staff.staffSpace * 1.5,
-            ),
-            repeatEnd: repeatMarks.any(
-              (m) =>
-                  !m.forward &&
-                  (m.x - bar.endX).abs() <= staff.staffSpace * 1.5,
-            ),
-            timeSignature: activeTimeSignature,
-            keySignatureFifths: activeFifths,
-            clef: activeClef,
-            notes: notesInBar,
-          ),
-        );
-      }
-    }
-
-    final firstHeader = staffHeaders.isNotEmpty
-        ? staffHeaders.first
-        : OmrStaffHeader(
-            clef: activeClef,
-            keySignatureFifths: activeFifths,
-            timeSignature: activeTimeSignature,
-            clefEndX: 0.0,
-            keySigEndX: 0.0,
-            headerEndX: 0.0,
-          );
-
-    final score = HierarchicalScore(
-      title: title,
-      baseBpm: bpm,
-      keyMap: theory.KeyMap.fromChanges(
-        keyChanges,
-        defaultFifths: firstHeader.keySignatureFifths,
-      ),
-      measures: measures.isNotEmpty
-          ? measures
-          : [
-              MeasureEntity(
-                index: 0,
-                timeSignature: firstHeader.timeSignature,
-                keySignatureFifths: firstHeader.keySignatureFifths,
-                clef: firstHeader.clef,
-                notes: [
-                  HierarchicalNote.rest(
-                    startTick: 0,
-                    durationTicks: firstHeader.timeSignature.totalTicks,
-                  ),
-                ],
-              ),
-            ],
-    );
-
-    return OmrAnalysisResult(
-      score: score,
-      staffHeaders: staffHeaders,
-      detectedClef: firstHeader.clef,
-      detectedKeySignatureFifths: firstHeader.keySignatureFifths,
-      detectedTimeSignature: firstHeader.timeSignature,
-    );
   }
 
   // ---------------------------------------------------------------------------

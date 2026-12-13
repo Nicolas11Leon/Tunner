@@ -121,8 +121,21 @@ class PdfScoreParser implements IScoreParserService {
           glyphs: pageGlyphs,
           title: title,
           fallbackTimeSignature: carriedTimeSignature,
+          options: options.sanitized().omrOptions,
         );
         final pageScore = analysis.score;
+        final confidence = analysis.confidence;
+        if (options.omrOptions.requireReviewBelowThreshold &&
+            confidence != null &&
+            confidence.score <
+                options.omrOptions.sanitized().confidenceThreshold) {
+          final details = confidence.reasons.isEmpty
+              ? 'faltó evidencia geométrica suficiente'
+              : confidence.reasons.join(' ');
+          warnings.add(
+            'Página $page: revisar reconocimiento OMR (${(confidence.score * 100).round()}% evidencia estructural). $details',
+          );
+        }
         detectedBpm = pageScore.baseBpm;
         carriedTimeSignature = analysis.detectedTimeSignature;
         for (final m in pageScore.measures) {

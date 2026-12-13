@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 import '../../../core/domain/theory/theory.dart' as theory;
 import 'package:tunner/core/music_domain/score_tree.dart';
+import 'omr_recognition_options.dart';
 
 /// Segmento de linea geometrico en coordenadas bidimensionales de pagina
 /// (origen abajo-izquierda, eje Y creciente hacia arriba).
@@ -157,6 +158,7 @@ class OmrAnalysisResult {
   final theory.ClefType detectedClef;
   final int detectedKeySignatureFifths;
   final TimeSignature detectedTimeSignature;
+  final OmrConfidenceAssessment? confidence;
 
   const OmrAnalysisResult({
     required this.score,
@@ -164,5 +166,6 @@ class OmrAnalysisResult {
     required this.detectedClef,
     required this.detectedKeySignatureFifths,
     required this.detectedTimeSignature,
+    this.confidence,
   });
 }

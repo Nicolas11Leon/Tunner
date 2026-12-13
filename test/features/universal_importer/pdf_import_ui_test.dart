@@ -7,11 +7,12 @@ import 'package:tunner/features/instrument/data/instrument_transposition_service
 import 'package:tunner/features/metronome/domain/i_metronome_service.dart';
 import 'package:tunner/features/persistence/data/json_local_persistence_service.dart';
 import 'package:tunner/features/practice_evaluator/data/practice_evaluator_service.dart';
-import 'package:tunner/features/practice_recorder/data/audio_playback_service.dart';
+import 'package:tunner/features/practice_recorder/domain/i_audio_playback_service.dart';
 import 'package:tunner/features/practice_recorder/data/practice_recorder_service.dart';
 import 'package:tunner/features/tuner/domain/i_pitch_detector_service.dart';
 import 'package:tunner/features/tuner_viewmodel.dart';
 import 'package:tunner/features/universal_importer/data/universal_score_importer_service.dart';
+import 'package:tunner/features/universal_importer/data/json_omr_recognition_options_store.dart';
 import 'package:tunner/features/universal_importer/presentation/score_import_tab_view.dart';
 
 class _FakePitchService extends IPitchDetectorService {
@@ -51,10 +52,13 @@ void main() {
       evaluatorService: PracticeEvaluatorService(),
       transpositionService: InstrumentTranspositionService(),
       recorderService: PracticeRecorderService(),
-      playbackService: AudioPlaybackService(),
+      playbackService: const NoOpAudioPlaybackService(),
       persistenceService: persistenceService,
       scoreImporterService: const UniversalScoreImporterService(),
       audioSynthesizerService: MemoryAudioSynthesizerService(),
+      omrRecognitionOptionsStore: JsonOmrRecognitionOptionsStore(
+        directoryProvider: () async => tempDir,
+      ),
     );
   });
 
@@ -94,8 +98,13 @@ void main() {
 
         // Tocar el botón de muestra PDF
         await tester.tap(pdfBtn);
-        await tester.pump();
-        await tester.pump(const Duration(milliseconds: 300));
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 400)),
+        );
+        await tester.pump(const Duration(milliseconds: 100));
+        expect(find.text('Revisión del reconocimiento OMR'), findsOneWidget);
+        await tester.tap(find.text('Confirmar e importar'));
+        await tester.pump(const Duration(milliseconds: 500));
 
         // Verificar que el paquete cargado en el ViewModel corresponda al OMR
         expect(viewModel.activePackage.title, equals('Estudio Pentagrama PDF'));
