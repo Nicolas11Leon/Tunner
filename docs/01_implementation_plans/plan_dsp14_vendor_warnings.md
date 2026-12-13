@@ -23,7 +23,7 @@ Eliminar los tres warnings GCC reproducidos al compilar el motor nativo bajo `-W
 ## 3. Pasos
 1. Reproducir la compilación base con CMake y registrar origen y tipo de warnings.
 2. Envolver la inclusión de miniaudio con push/ignored/pop para `-Wunused-but-set-variable` y `-Wunused-result`, bajo guardas compatibles con GCC/Clang.
-3. Recompilar con ambos toolchains, confirmar cero warnings y ejecutar las verificaciones nativas de regresión y CI.
+3. Recompilar localmente con GCC y Clang; automatizar builds `/WX` y `-Werror` en Linux, macOS y Windows; ejecutar las verificaciones nativas de regresión y CI.
 
 ## 4. Rollback
 - **Punto de restauración:** `ee741382093e07cfdd7a2906eb47e38a20f501fb` (`qa`).
@@ -32,9 +32,10 @@ Eliminar los tres warnings GCC reproducidos al compilar el motor nativo bajo `-W
 ## 5. Criterios de aceptación
 - [x] Código propio y motor compilan sin warnings GCC/Clang bajo `-Wall -Wextra`.
 - [x] Las opciones de advertencia permanecen habilitadas y otros diagnósticos de Tunner siguen visibles.
-- [x] `bash native/engine/tests/check_realtime.sh` pasa; GCC 13 y Clang 18 compilan sin warnings; diagnóstico propio posterior a la cabecera permanece habilitado.
-- [ ] CI completo pasa.
+- [x] GCC 13.3 y Clang 18 compilan localmente sin warnings; diagnóstico propio posterior a la cabecera permanece habilitado.
+- [ ] Builds estrictos automatizados en Linux GCC/Clang, macOS Clang y Windows MSVC pasan.
+- [x] `bash native/engine/tests/check_realtime.sh` pasa; build Android de CI compila el artefacto nativo.
 - [x] DOC, UC, ADR e índice enlazados; archivo fuente bajo 700 LOC.
 
 ## 6. Estado
-Compilación GCC 13.3 inicial reproduce tres warnings, todos originados en `third_party/miniaudio.h`: un `-Wunused-but-set-variable` y dos `-Wunused-result` en lecturas ALSA.
+Compilación GCC 13.3 inicial reproduce tres warnings, todos originados en `third_party/miniaudio.h`: un `-Wunused-but-set-variable` y dos `-Wunused-result` en lecturas ALSA. La matriz estricta multiplataforma quedó añadida a CI; el run del commit actualizado debe completar antes de dar la validación por finalizada.

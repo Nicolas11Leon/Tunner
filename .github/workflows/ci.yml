@@ -102,6 +102,45 @@ jobs:
           path: build/native/libtunner_dsp.so
           retention-days: 1
 
+  native-warning-matrix:
+    name: Native C warnings (${{ matrix.os }} / ${{ matrix.compiler }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            compiler: gcc
+          - os: ubuntu-latest
+            compiler: clang
+          - os: macos-latest
+            compiler: clang
+          - os: windows-latest
+            compiler: msvc
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Configure Linux and macOS with warnings as errors
+        if: matrix.os != 'windows-latest'
+        run: >-
+          cmake -S native/engine -B build/native-engine
+          -DCMAKE_BUILD_TYPE=Release
+          -DCMAKE_C_COMPILER=${{ matrix.compiler }}
+          -DCMAKE_C_FLAGS=-Werror
+
+      - name: Configure Windows with MSVC warnings as errors
+        if: matrix.os == 'windows-latest'
+        run: >-
+          cmake -S native/engine -B build/native-engine
+          -G "Visual Studio 17 2022" -A x64
+          -DCMAKE_C_FLAGS=/WX
+
+      - name: Build native engine with strict warnings
+        run: cmake --build build/native-engine --config Release --parallel 2
+
   test-shard:
     name: Test Shard (${{ matrix.shard }}/4)
     needs: prep-native-dsp
