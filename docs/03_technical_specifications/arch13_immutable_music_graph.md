@@ -54,7 +54,7 @@ No se cambia infraestructura ni formato. Los métodos `toMap` siguen creando est
 
 ### 4.3 Compatibilidad de API
 
-La copia defensiva de una colección mutable no puede implementarse en constructores `const`. ADR-0301 registra la decisión aceptada y el cambio de API; los call sites afectados se actualizan en la misma entrega.
+La copia defensiva de una colección mutable no puede implementarse en constructores `const`. ADR-0305 registra la decisión aceptada y el cambio de API; los call sites afectados se actualizan en la misma entrega.
 
 ## 5. Rendimiento
 

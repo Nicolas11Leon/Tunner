@@ -336,11 +336,10 @@
 - [0297: ADR-0297: Rutas lógicas uniformes para el workspace (ARCH-09)](0297_arch09_workspace_paths.md)
 - [0298: ADR-0298: Composición de adaptadores de Terminal OS](0298_terminal_os_adapter_composition.md)
 - [0299: ADR-0299: Puerto de launcher del explorador del sistema](0299_system_explorer_launcher_port.md)
-- [0300: ADR-0300: Snapshots defensivos de colecciones musicales](0300_defensive_music_collection_snapshots.md)
 
 ### ADR-0301 a ADR-0310
 
-- [0301: ADR-0301: Snapshots defensivos de colecciones musicales](0301_defensive_music_collection_snapshots.md)
+- [0305: ADR-0305: Snapshots defensivos de colecciones musicales](0305_defensive_music_collection_snapshots.md)
 - [0310: ADR-0310: Worker nativo para DSP-05](0310_dsp05_native_spectrum_worker.md)
 
 ### ADR-0311 a ADR-0320

@@ -1,4 +1,4 @@
-# UC-277: Construir y copiar snapshots musicales inmutables
+# UC-281: Construir y copiar snapshots musicales inmutables
 
 **Actor:** Importador o consumidor de una partitura. **Precondiciones:** datos de un score o paquete musical disponibles. **Postcondiciones:** la entidad conserva un snapshot estable y cualquier mutación posterior de las colecciones fuente no altera sus datos.
 
