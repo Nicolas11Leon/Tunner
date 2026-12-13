@@ -68,7 +68,7 @@ void main() {
         genre: MusicGenre.classical,
         difficulty: SongDifficulty.beginner,
         defaultBpm: 100,
-        score: const HierarchicalScore(
+        score: HierarchicalScore(
           title: 'Preludio en Sol',
           baseBpm: 100,
           measures: [

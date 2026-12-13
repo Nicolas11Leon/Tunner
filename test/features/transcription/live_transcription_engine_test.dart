@@ -39,7 +39,7 @@ void main() {
     late LiveTranscriptionEngine engine;
 
     setUp(() {
-      basePackage = const SongPackage(
+      basePackage = SongPackage(
         id: 'test_transcription',
         title: 'Transcripción de Prueba',
         composer: 'Estudiante',

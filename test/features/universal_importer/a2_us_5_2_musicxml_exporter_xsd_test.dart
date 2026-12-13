@@ -790,7 +790,7 @@ void main() {
             ),
           ],
           form: const theory.SongForm(sections: []),
-          chordTrack: const theory.ChordTrack(entries: {}),
+          chordTrack: theory.ChordTrack(entries: {}),
         );
 
         final xml = exporter.exportFullSongScore(song);

@@ -53,7 +53,7 @@ class TunnerDslCompiler implements TunnerAstVisitor<void, DslCompilerContext> {
       parts: parts,
       measures: measures,
       form: const SongForm(sections: []),
-      chordTrack: const ChordTrack(entries: {}),
+      chordTrack: ChordTrack(entries: {}),
     );
   }
 

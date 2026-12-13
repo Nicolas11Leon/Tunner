@@ -1234,7 +1234,7 @@ class MidiScoreParser implements IScoreParserService {
       parts: List<theory.Part>.unmodifiable(parts),
       measures: List<theory.TheoryMeasure>.unmodifiable(theoryMeasures),
       form: const theory.SongForm(sections: []),
-      chordTrack: const theory.ChordTrack(entries: {}),
+      chordTrack: theory.ChordTrack(entries: {}),
     );
   }
 }

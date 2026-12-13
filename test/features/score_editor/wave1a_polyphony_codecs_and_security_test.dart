@@ -364,7 +364,7 @@ void main() {
           final chordScore = HierarchicalScore(
             title: 'Acorde con Armadura y Puntillo',
             baseBpm: 90,
-            measures: const [
+            measures: [
               MeasureEntity(
                 index: 0,
                 timeSignature: TimeSignature.waltzTime34,

@@ -209,7 +209,7 @@ void main() {
           genre: MusicGenre.baroque,
           difficulty: SongDifficulty.intermediate,
           defaultBpm: 96,
-          score: const HierarchicalScore(
+          score: HierarchicalScore(
             title: 'Preludio en Do',
             baseBpm: 96,
             measures: [],

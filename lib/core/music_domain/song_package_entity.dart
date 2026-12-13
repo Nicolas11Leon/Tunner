@@ -29,7 +29,7 @@ class SongPackage {
   final Map<String, HierarchicalScore> stemScores;
   final List<InstrumentPartEntity> instrumentParts;
 
-  const SongPackage({
+  SongPackage({
     required this.id,
     required this.title,
     required this.composer,
@@ -37,10 +37,12 @@ class SongPackage {
     required this.difficulty,
     required this.defaultBpm,
     required this.score,
-    required this.tracks,
-    this.stemScores = const {},
-    this.instrumentParts = const [],
-  });
+    required List<AudioTrack> tracks,
+    Map<String, HierarchicalScore> stemScores = const {},
+    List<InstrumentPartEntity> instrumentParts = const [],
+  }) : tracks = List.unmodifiable(tracks),
+       stemScores = Map.unmodifiable(stemScores),
+       instrumentParts = List.unmodifiable(instrumentParts);
 
   int get totalMeasures => score.totalMeasures;
   TimeSignature get initialTimeSignature => score.measures.isNotEmpty

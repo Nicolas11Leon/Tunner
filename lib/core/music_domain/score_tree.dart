@@ -12,7 +12,13 @@ class TimeSignature {
   final List<int>?
   additiveGroups; // Grupos aditivos opcionales (e.g. [3, 2, 2] para 3+2+2/8)
 
-  const TimeSignature(this.numerator, this.denominator, {this.additiveGroups});
+  const TimeSignature(this.numerator, this.denominator) : additiveGroups = null;
+
+  TimeSignature.withAdditiveGroups(
+    this.numerator,
+    this.denominator,
+    List<int> groups,
+  ) : additiveGroups = List.unmodifiable(groups);
 
   factory TimeSignature.parse(String raw) {
     final parsed = theory.TimeSignature.parse(raw);
@@ -20,10 +26,11 @@ class TimeSignature {
   }
 
   factory TimeSignature.fromTheory(theory.TimeSignature ts) {
-    return TimeSignature(
+    if (!ts.isAdditive) return TimeSignature(ts.numerator, ts.denominator);
+    return TimeSignature.withAdditiveGroups(
       ts.numerator,
       ts.denominator,
-      additiveGroups: ts.isAdditive ? ts.numeratorGroups : null,
+      ts.numeratorGroups,
     );
   }
 
@@ -337,19 +344,20 @@ class MeasureEntity {
   final int
   ticksPerQuarter; // Resolucion del compas (4 en v1 legacy, 960 en v2 PPQ 960)
 
-  const MeasureEntity({
+  MeasureEntity({
     required this.index,
     this.sourcePdfPage,
     this.repeatStart = false,
     this.repeatEnd = false,
     required this.timeSignature,
-    required this.notes,
+    required List<HierarchicalNote> notes,
     this.keySignatureFifths = 0,
     this.keyMode = theory.KeyMode.major,
     this.clef = theory.ClefType.treble,
-    this.staffClefs = const {},
+    Map<int, theory.ClefType> staffClefs = const {},
     this.ticksPerQuarter = theory.legacyTicksPerQuarter,
-  });
+  }) : notes = List.unmodifiable(notes),
+       staffClefs = Map.unmodifiable(staffClefs);
 
   /// Total de ticks esperados para este compas segun su [ticksPerQuarter].
   int get expectedTotalTicks => timeSignature.totalTicksForPpq(ticksPerQuarter);

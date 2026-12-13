@@ -208,7 +208,7 @@ FullSongScore _buildFourPartOrchestralScore() {
     ],
     measures: const [],
     form: const SongForm(sections: []),
-    chordTrack: const ChordTrack(entries: {}),
+    chordTrack: ChordTrack(entries: {}),
   );
 }
 
@@ -428,7 +428,7 @@ void main() {
           ],
           measures: const [],
           form: const SongForm(sections: []),
-          chordTrack: const ChordTrack(entries: {}),
+          chordTrack: ChordTrack(entries: {}),
         );
 
         const renderer = OfflineScoreWavRenderer();

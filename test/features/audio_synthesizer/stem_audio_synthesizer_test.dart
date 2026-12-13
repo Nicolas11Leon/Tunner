@@ -89,7 +89,7 @@ void main() {
     late MixerConsoleEntity mixer;
 
     setUp(() {
-      score = const HierarchicalScore(
+      score = HierarchicalScore(
         title: 'Estudio de Prueba',
         measures: [
           MeasureEntity(

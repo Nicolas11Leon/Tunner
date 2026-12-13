@@ -18,10 +18,10 @@ class HierarchicalScore {
   final theory.Anacrusis? anacrusis;
   final theory.ChordTrack? chordTrack;
 
-  const HierarchicalScore({
+  HierarchicalScore({
     required this.title,
     this.baseBpm = 75,
-    required this.measures,
+    required List<MeasureEntity> measures,
     this.staffCount = 1,
     this.schemaVersion = legacySchemaVersion,
     this.ticksPerQuarter = theory.legacyTicksPerQuarter,
@@ -29,7 +29,7 @@ class HierarchicalScore {
     this.keyMap,
     this.anacrusis,
     this.chordTrack,
-  });
+  }) : measures = List.unmodifiable(measures);
 
   int get totalMeasures => measures.length;
 

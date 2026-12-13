@@ -25,14 +25,15 @@ class ChordSymbol {
   final SpelledPitch? bass;
   final String rawSymbol;
 
-  const ChordSymbol({
+  ChordSymbol({
     required this.root,
     required this.quality,
-    required this.extensions,
-    required this.spelledNotes,
+    required List<Interval> extensions,
+    required List<SpelledPitch> spelledNotes,
     this.bass,
     required this.rawSymbol,
-  });
+  }) : extensions = List.unmodifiable(extensions),
+       spelledNotes = List.unmodifiable(spelledNotes);
 
   /// Parsea una cadena de cifrado de acorde (ej. "Cmaj7/E", "F#m7b5", "Bb13#11", etc.).
   factory ChordSymbol.parse(String input) {
