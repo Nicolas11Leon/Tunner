@@ -2,7 +2,7 @@
 
 - **Título de la Implementación:** Medir asignaciones y bloqueos en el callback real de audio
 - **Fase del Proyecto:** Fase 2
-- **Estado:** En Progreso
+- **Estado:** Validado por CI; pendiente revisión y merge
 - **ADR Relacionado:** [ADR-0311](../04_adrs/0311_dsp18_realtime_callback_audit.md)
 - **Documento Funcional Base:** [DOC-DSP-18-2026-001](../03_technical_specifications/DOC_DSP_18_realtime_callback_safety.md)
 
@@ -28,8 +28,8 @@ Ampliar el verificador nativo para invocar el callback de miniaudio directamente
 1. Redactar especificación, caso de uso y ADR antes de modificar fuentes.
 2. Extender el probe para llamar `_tunner_ma_duplex_callback` con buffers preasignados.
 3. Medir tono, captura, callback pull, clip PCM y SF2 antes/durante el callback.
-4. Correr `check_realtime.sh`, formato, análisis y pruebas relevantes.
-5. Revisar el job CI de tiempo real y guardar el resultado en el PR.
+4. Correr `check_realtime.sh`, formato, análisis y pruebas relevantes. **Completado:** probe nativo y regresiones de audio locales pasan; `flutter analyze --no-pub` no reporta issues.
+5. Revisar el job CI de tiempo real y guardar el resultado en el PR. **Completado:** run 1108 (`49169442163`) y secret scan (`49169442141`) terminaron en verde; el job nativo verificó allocations, locks y alineación ABI.
 
 ## 4. Estrategia de Rollback
 
@@ -38,7 +38,7 @@ Ampliar el verificador nativo para invocar el callback de miniaudio directamente
 
 ## 5. Criterios de Aceptación
 
-- [ ] El callback real completa cada escenario sin llamadas a asignación/liberación ni mutex.
-- [ ] El test cubre render intercalado/planar, captura, callback pull, SF2 y clip PCM.
-- [ ] `check_realtime.sh`, `flutter analyze --no-pub` y regresiones de audio pasan.
-- [ ] El PR independiente a `qa` describe y enlaza la evidencia para #664.
+- [x] El callback real completa cada escenario sin llamadas a asignación/liberación ni mutex.
+- [x] El test cubre render intercalado/planar, captura, callback pull, SF2 y clip PCM.
+- [x] `check_realtime.sh`, `flutter analyze --no-pub` y regresiones de audio pasan.
+- [x] El PR independiente a `qa` describe y enlaza la evidencia para #664.
