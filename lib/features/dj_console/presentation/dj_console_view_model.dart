@@ -100,6 +100,14 @@ class DjConsoleViewModel extends ChangeNotifier {
   ValueNotifier<({double vuA, double vuB, double phaseA, double phaseB})>
   get telemetryNotifier => _ctx.telemetryNotifier;
   bool get isTickerActive => _ctx.isTickerActive;
+
+  /// Stops high-frequency UI snapshots while the DJ surface is hidden.
+  void setUiTelemetryVisible(bool visible) {
+    if (_ctx.isUiTelemetryVisible == visible) return;
+    _ctx.isUiTelemetryVisible = visible;
+    if (visible) _tickerTelemetry.publishTelemetrySnapshot();
+  }
+
   IDjDeckAudioPlayer get deckAudioPlayer => _ctx.deckAudioPlayer;
   IAudioSynthesizerService get audioSynthesizer => _ctx.audioSynthesizer;
   bool get ownsSynthesizer => _ctx.ownsSynthesizer;

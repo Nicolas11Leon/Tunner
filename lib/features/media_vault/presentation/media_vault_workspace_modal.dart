@@ -65,7 +65,14 @@ class _MediaVaultWorkspaceModalState extends State<MediaVaultWorkspaceModal> {
   final TextEditingController _searchController = TextEditingController();
 
   @override
+  void initState() {
+    super.initState();
+    widget.viewModel.setUiTelemetryVisible(true);
+  }
+
+  @override
   void dispose() {
+    widget.viewModel.setUiTelemetryVisible(false);
     _searchController.dispose();
     super.dispose();
   }
