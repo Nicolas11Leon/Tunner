@@ -1,4 +1,4 @@
-# ADR-0297: Cache LRU de layouts tipográficos y propiedad de repaint en consola DJ
+# ADR-0304: Cache LRU de layouts tipográficos y propiedad de repaint en consola DJ
 
 - **Estado:** Accepted
 - **Fecha:** 2026-12-13

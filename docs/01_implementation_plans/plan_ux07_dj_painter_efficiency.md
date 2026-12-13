@@ -6,7 +6,7 @@
 - **Título de la Implementación:** Aislar repaints y reutilizar layout de texto en painters DJ
 - **Fase del Proyecto:** Global, presentación de la consola DJ
 - **Estado:** Propuesto
-- **ADR Relacionado:** [ADR-0297](../04_adrs/0297_bounded_dj_painter_text_cache.md)
+- **ADR Relacionado:** [ADR-0304](../04_adrs/0304_bounded_dj_painter_text_cache.md)
 - **Documento Funcional Base:** [Especificación UX-07](../03_technical_specifications/ux07_dj_painter_efficiency.md)
 
 ## 1. Alcance y Objetivos

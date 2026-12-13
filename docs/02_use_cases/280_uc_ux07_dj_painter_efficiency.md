@@ -1,4 +1,4 @@
-# UC-273: Renderizado eficiente de la consola DJ
+# UC-280: Renderizado eficiente de la consola DJ
 
 ## Actor y estado
 

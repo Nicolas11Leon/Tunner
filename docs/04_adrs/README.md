@@ -332,9 +332,10 @@
 
 - [0311: Instrumentar el callback real para DSP-18](0311_dsp18_realtime_callback_audit.md)
 
-### ADR-0285 a ADR-0300
+### ADR-0285 a ADR-0304
 
-- [0297: ADR-0297: Cache LRU de layouts tipográficos y propiedad de repaint en consola DJ](0297_bounded_dj_painter_text_cache.md)
+- [0304: ADR-0304: Cache LRU de layouts tipográficos y propiedad de repaint en consola DJ](0304_bounded_dj_painter_text_cache.md)
+
 - [0290: ADR: Inyección del motor FFI en la matriz de audio](0290_mcp_audio_matrix_ffi_injection.md)
 - [0291: ADR-0291: Límite LOC en fuentes modificadas de CI](0291_arch21_loc_limit_changed_sources_ci.md)
 - [0292: ADR-0292: Inyección explícita de logger en los composition roots](0292_explicit_logger_composition_roots.md)
