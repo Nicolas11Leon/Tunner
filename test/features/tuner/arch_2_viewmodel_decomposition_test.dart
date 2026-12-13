@@ -26,6 +26,11 @@ void main() {
       // los módulos del parser/árbol PDF para mantener cohesión y el límite LOC.
       // La lista explícita permite seguir detectando usos nuevos no revisados.
       const allowedPartFiles = <String>{
+        // MIDI decoder/score assembly helpers extracted to keep the parser
+        // below the CI source-size cap while preserving its private API.
+        'lib/features/universal_importer/data/midi_score_parser.dart',
+        'lib/features/universal_importer/data/midi_score_parser_track_decoder.dart',
+        'lib/features/universal_importer/data/midi_score_parser_score_assembler.dart',
         'lib/features/sheet_music/presentation/real_sheet_music_beams.dart',
         'lib/features/sheet_music/presentation/real_sheet_music_dynamic_paint.dart',
         'lib/features/sheet_music/presentation/real_sheet_music_glyph_cache.dart',
