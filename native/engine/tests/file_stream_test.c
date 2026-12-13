@@ -75,8 +75,8 @@ static int render_until_terminal(TunnerAudioEngine* engine, float* output, uint3
 }
 
 int main(void) {
-    /* A private 0700 directory prevents other users from swapping test files. */
-    char temp_dir[] = "/tmp/tunner-file-stream-XXXXXX";
+    /* A private 0700 directory in the checkout avoids shared-temp races. */
+    char temp_dir[] = "./.tunner-file-stream-XXXXXX";
     if (mkdtemp(temp_dir) == NULL) return 1;
     char path[256];
     char large_path[256];
