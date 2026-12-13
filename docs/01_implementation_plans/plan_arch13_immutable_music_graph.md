@@ -17,6 +17,7 @@ Evitar que una colección mutable entregada al construir o copiar `SongPackage` 
 
 - **Incluido:** snapshots no modificables de `SongPackage.tracks/stemScores/instrumentParts`, `HierarchicalScore.measures`, `MeasureEntity.notes/staffClefs`, `TimeSignature.additiveGroups`, `ChordTrack.entries` y `ChordSymbol.extensions/spelledNotes`; pruebas de construcción, `copyWith`, `fromMap`, igualdad y serialización.
 - **Excluido:** cambiar el formato JSON/MusicXML, normalizar entidades no alcanzables desde `SongPackage`/`HierarchicalScore`, o cambiar los valores musicales.
+- **Nota de límite de archivo:** `MidiScoreParser` ya excedía 700 LOC y requiere una edición para actualizar el constructor de chord track; sus rutinas puras se separan en mixins de decodificación y ensamblado para respetar el límite sin cambiar la API pública.
 
 ## 2. Dependencias y tecnología
 

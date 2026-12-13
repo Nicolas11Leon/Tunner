@@ -67,6 +67,7 @@ La copia defensiva de una colección mutable no puede implementarse en construct
 - Tests de mutación de fuente y mutación directa para cada colección incluida.
 - Pruebas de `copyWith`, igualdad, `toMap`/`fromMap` y roundtrip de score.
 - Regresión de score tree y parsers MusicXML, MIDI, ABC y PDF.
+- `MidiScoreParser` conserva su API pública y delega decodificación de tracks y ensamblado de score en mixins separados para mantener cada fuente modificada bajo el máximo de 700 LOC de CI.
 - `flutter analyze --no-pub`, pruebas de arquitectura/Tarjan y CI.
 
 ## 7. Referencias
