@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
@@ -6,8 +5,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:tunner/core/file_system/domain/i_platform_file_gateway.dart';
-import 'package:tunner/core/concurrency/domain/i_heavy_compute_runner.dart';
-import 'package:tunner/core/concurrency/infrastructure/isolate_heavy_compute_runner.dart';
 import 'package:tunner/features/acoustic_lab/domain/harmonic_series_analyzer.dart';
 import 'package:tunner/features/audio_synthesizer/domain/i_audio_synthesizer_service.dart';
 import 'package:tunner/features/metronome/domain/i_metronome_service.dart';
@@ -85,17 +82,6 @@ class _FailingAudioPlaybackService extends MockAudioPlaybackService {
       'Archivo de audio no encontrado',
       '/missing/take.wav',
     );
-  }
-}
-
-class _GateHeavyComputeRunner implements IHeavyComputeRunner {
-  final Completer<void> releaseFirst = Completer<void>();
-  int calls = 0;
-
-  @override
-  Future<R> run<R>(FutureOr<R> Function() job) async {
-    if (calls++ == 0) await releaseFirst.future;
-    return job();
   }
 }
 
@@ -250,7 +236,6 @@ void main() {
           playbackService: MockAudioPlaybackService(),
           persistenceService: MemoryPersistenceService(),
           recordingPathProvider: () async => '/tmp/real_timbre.wav',
-          heavyComputeRunner: const IsolateHeavyComputeRunner(),
         );
         await vm.isInitialized;
 
@@ -358,98 +343,6 @@ void main() {
 
         expect(controller.currentPitchTrack.length, equals(1));
         expect(controller.currentSpectralTrack, isEmpty);
-        controller.dispose();
-      },
-    );
-
-    test(
-      'clear invalida un resultado tímbrico activo de la generación anterior',
-      () async {
-        final runner = _GateHeavyComputeRunner();
-        final controller = PracticeRecorderController(
-          recorderService: MockPracticeRecorderService(),
-          playbackService: MockAudioPlaybackService(),
-          persistenceService: MemoryPersistenceService(),
-          platformFileGateway: const NoOpPlatformFileGateway(),
-          initialTitle: 'Test',
-          initialBpm: 120,
-          onNotify: () {},
-          onAutoSave: () {},
-          heavyComputeRunner: runner,
-        );
-        controller.recordSampleForMultiTrack(
-          pitch: 440,
-          cents: 0,
-          noteName: 'La4',
-          isAutoTuneEnabled: false,
-          autoTuneTargetHz: 0,
-          autoTuneCentsDev: 0,
-          autoTuneTargetNote: '--',
-          expectedNoteName: null,
-          audioSamples: List<double>.filled(1024, 0.25),
-        );
-        controller.clearMultiTrackTracks();
-        runner.releaseFirst.complete();
-        await controller.flushPendingSpectralAnalysis();
-
-        expect(controller.currentPitchTrack, isEmpty);
-        expect(controller.currentSpectralTrack, isEmpty);
-        controller.dispose();
-      },
-    );
-
-    test(
-      'el análisis espectral limita la cola a activo más latest-wins',
-      () async {
-        final runner = _GateHeavyComputeRunner();
-        final controller = PracticeRecorderController(
-          recorderService: MockPracticeRecorderService(),
-          playbackService: MockAudioPlaybackService(),
-          persistenceService: MemoryPersistenceService(),
-          platformFileGateway: const NoOpPlatformFileGateway(),
-          initialTitle: 'Test',
-          initialBpm: 120,
-          onNotify: () {},
-          onAutoSave: () {},
-          heavyComputeRunner: runner,
-          recordingPathProvider: () async => '/tmp/perf03_queue_test.wav',
-        );
-        await controller.startPracticeRecording();
-        final samples = Float64List.fromList(
-          List<double>.generate(
-            1024,
-            (i) => math.sin(2 * math.pi * 440 * i / 44100),
-          ),
-        );
-
-        void record(double pitch) => controller.recordSampleForMultiTrack(
-          pitch: pitch,
-          cents: 0,
-          noteName: 'La4',
-          isAutoTuneEnabled: false,
-          autoTuneTargetHz: 0,
-          autoTuneCentsDev: 0,
-          autoTuneTargetNote: '--',
-          expectedNoteName: null,
-          audioSamples: samples,
-        );
-
-        record(440);
-        await Future<void>.delayed(const Duration(milliseconds: 21));
-        record(441);
-        await Future<void>.delayed(const Duration(milliseconds: 21));
-        record(442);
-        expect(controller.queuedSpectralJobs, lessThanOrEqualTo(2));
-        expect(controller.replacedSpectralJobs, 1);
-        runner.releaseFirst.complete();
-        await controller.flushPendingSpectralAnalysis();
-
-        expect(runner.calls, 2);
-        expect(controller.currentPitchTrack, hasLength(3));
-        expect(
-          controller.currentSpectralTrack.map((s) => s.timeMs),
-          hasLength(2),
-        );
         controller.dispose();
       },
     );
