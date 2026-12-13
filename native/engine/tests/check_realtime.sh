@@ -1,11 +1,15 @@
 #!/usr/bin/env bash
 set -euo pipefail
 engine_dir=$(cd "$(dirname "$0")/.." && pwd)
+repo_root=$(cd "$engine_dir/../.." && pwd)
 probe_dir=$(mktemp -d)
 trap 'rm -rf "$probe_dir"' EXIT
+cd "$repo_root"
+sf2_path_define="-DTUNNER_TEST_SF2_PATH=\"$repo_root/assets/soundfonts/TimGM6mb.sf2\""
 # Link the production engine sources through GNU ld wrappers so allocations
-# and mutex locks inside the measured render callback are observable.
+# and mutex locks inside the actual miniaudio callback are observable.
 cc -std=c11 -D_GNU_SOURCE -O1 -I"$engine_dir" \
+  "$sf2_path_define" \
   "$engine_dir/tests/realtime_probe.c" "$engine_dir"/tunner_*.c \
   -Wl,--wrap=malloc,--wrap=calloc,--wrap=realloc,--wrap=free,--wrap=pthread_mutex_lock \
   -lm -ldl -pthread -o "$probe_dir/probe"

@@ -349,6 +349,12 @@ El catálogo contiene **297 especificaciones** presentes en este directorio. Cad
 | 288 | [UC-288: Fuzzear parsers musicales con entradas deterministas](288_uc_deterministic_parser_mutation_fuzzing.md) |
 | 289 | [Caso de Uso 289: Controlar streaming local con seek y loop](289_uc_dsp13b_stream_controls.md) |
 
+## 287
+
+| Número | Especificación |
+|---|---|
+| 287 | [UC-287: Auditoría de seguridad de tiempo real del callback de audio](287_uc_dsp18_realtime_callback_safety.md) |
+
 ## Identificadores fuera de la secuencia principal
 
 | Número | Especificación |

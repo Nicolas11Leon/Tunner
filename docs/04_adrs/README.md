@@ -328,6 +328,10 @@
 - [0283: ADR 0283: Presupuestos de Rendimiento, Hidratacion Perezosa y Pipeline Cero-Jank](0283_performance_budget_lazy_hydration_and_zero_jank_pipeline.md)
 - [0284: ADR 0284: Motor de Audio de Ruta Unica y Decodificador Universal](0284_unified_single_path_audio_engine_and_universal_decoder.md)
 
+### ADR-0311
+
+- [0311: Instrumentar el callback real para DSP-18](0311_dsp18_realtime_callback_audit.md)
+
 ### ADR-0285 a ADR-0300
 - [0290: ADR: Inyección del motor FFI en la matriz de audio](0290_mcp_audio_matrix_ffi_injection.md)
 - [0291: ADR-0291: Límite LOC en fuentes modificadas de CI](0291_arch21_loc_limit_changed_sources_ci.md)
