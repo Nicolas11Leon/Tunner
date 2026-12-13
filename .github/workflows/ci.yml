@@ -116,7 +116,7 @@ jobs:
             compiler: clang
           - os: macos-latest
             compiler: clang
-          - os: windows-latest
+          - os: windows-2022
             compiler: msvc
 
     steps:
@@ -124,7 +124,7 @@ jobs:
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
 
       - name: Configure Linux and macOS with warnings as errors
-        if: matrix.os != 'windows-latest'
+        if: matrix.os != 'windows-2022'
         run: >-
           cmake -S native/engine -B build/native-engine
           -DCMAKE_BUILD_TYPE=Release
@@ -132,7 +132,7 @@ jobs:
           -DCMAKE_C_FLAGS=-Werror
 
       - name: Configure Windows with MSVC warnings as errors
-        if: matrix.os == 'windows-latest'
+        if: matrix.os == 'windows-2022'
         run: >-
           cmake -S native/engine -B build/native-engine
           -G "Visual Studio 17 2022" -A x64
