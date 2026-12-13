@@ -386,22 +386,31 @@ import '../../mod_a/domain/a.dart';
       );
     });
 
-    test(
-      'presentation/ layer introduces zero new data/ or infrastructure/ imports (ARCH-04 allowlist)',
-      () {
-        final unexpected = report.violations
-            .where((v) => v.rule == ArchitectureRuleId.presentationBoundary)
-            .where((v) => !kAllowlistedBoundaryViolationKeys.contains(v.key))
-            .toList();
+    test('presentation/ has zero data/ or infrastructure/ imports (ARCH-04)', () {
+      final violations = report.violations
+          .where((v) => v.rule == ArchitectureRuleId.presentationBoundary)
+          .toList();
 
-        expect(
-          unexpected,
-          isEmpty,
-          reason:
-              'New presentation -> data/infrastructure violations found:\n${unexpected.join('\n')}',
-        );
-      },
-    );
+      expect(
+        violations,
+        isEmpty,
+        reason:
+            'presentation -> data/infrastructure violations found:\n${violations.join('\n')}',
+      );
+    });
+
+    test('ARCH-08 has no allowlisted presentation boundary exceptions', () {
+      final exceptions = kAllowlistedBoundaryViolations
+          .where((entry) => entry.key.startsWith('presentationBoundary:'))
+          .toList();
+
+      expect(
+        exceptions,
+        isEmpty,
+        reason:
+            'ARCH-08 requires zero presentationBoundary exceptions:\n$exceptions',
+      );
+    });
 
     test(
       'file-level import graph introduces zero new Tarjan SCC cycles (ARCH-02 allowlist)',
