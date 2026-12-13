@@ -245,13 +245,14 @@ class DjVmMixerFxController {
     if (!ctx.isDisposed) ctx.notifyListeners();
   }
 
-  /// Persiste la última sesión de mezcla grabada como un archivo estándar WAV en disco.
-  Future<bool> saveRecordingToDisk(String filePath) async {
+  /// Persiste la última sesión como WAV dentro del workspace configurado.
+  /// [relativePath] usa el espacio lógico del repositorio, no una ruta del host.
+  Future<bool> saveRecordingToDisk(String relativePath) async {
     final bytes = ctx.lastRecordedWavBytes ?? stopRecording();
     if (bytes == null || bytes.isEmpty) return false;
     try {
       await ctx.fileSystemRepository.saveFile(
-        relativePath: filePath,
+        relativePath: relativePath,
         bytes: bytes,
       );
       return true;

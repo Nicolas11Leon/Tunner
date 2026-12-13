@@ -22,7 +22,7 @@ Hacer que los repositorios local y en memoria compartan un contrato explícito p
 ## 3. Pasos
 1. Añadir un tipo de dominio que normalice la ruta lógica virtual de forma portable.
 2. Aplicar el mismo canonicalizador a todas las operaciones del repositorio en memoria y a la resolución local segura.
-3. Añadir pruebas del parser y de paridad local/en memoria, incluidos root, ruta con/sin `/`, traversal, drive y NUL.
+3. Migrar consumidores que pasaban rutas físicas a rutas lógicas y probar el parser/paridad local-en memoria, incluidos root, traversal, drive, UNC y NUL.
 4. Ejecutar pruebas de filesystem y seguridad, ARCH-07/Tarjan y análisis estático.
 
 ## 4. Rollback
@@ -37,4 +37,4 @@ Hacer que los repositorios local y en memoria compartan un contrato explícito p
 - [ ] PR independiente hacia `qa` cierra #634.
 
 ## 6. Estado
-Verificación local completada: pruebas de filesystem (11), sandbox de archivos (4), import graph/Tarjan (13) y `flutter analyze --no-pub` limpios. CI remota y PR hacia `qa` pendientes.
+Verificación local completada: pruebas de filesystem (11), sandbox de archivos (4), import graph/Tarjan (13) y `flutter analyze --no-pub` limpios. CI remota detectó una prueba DJ que pasaba una ruta física; el consumidor de prueba se migró al contrato lógico. CI remota final pendiente.

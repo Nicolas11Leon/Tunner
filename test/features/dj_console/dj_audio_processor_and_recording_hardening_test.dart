@@ -96,6 +96,7 @@ void main() {
             customRootPath: tempDir.path,
           ),
         );
+        const relativePath = '/test_mix.wav';
         final targetFile = '${tempDir.path}/test_mix.wav';
 
         try {
@@ -113,7 +114,7 @@ void main() {
           expect(recordedBytes, isNotNull);
           expect(recordedBytes!.isNotEmpty, isTrue);
 
-          final saved = await vm.saveRecordingToDisk(targetFile);
+          final saved = await vm.saveRecordingToDisk(relativePath);
           expect(saved, isTrue);
 
           final file = File(targetFile);

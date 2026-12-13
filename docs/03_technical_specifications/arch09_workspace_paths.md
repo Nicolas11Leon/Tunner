@@ -25,6 +25,7 @@ Una ruta operativa identifica un recurso dentro del espacio de nombres del works
 - **REQ-03:** `.`/`..`, NUL y prefijos `X:` se rechazan antes de operar.
 - **REQ-04:** disco y memoria usan la misma canonicalización, con root lógico permitido solo para operaciones que lo admiten.
 - **REQ-05:** el root físico se proporciona mediante configuración del adaptador; ninguna operación usa rutas físicas del host.
+- **REQ-06:** los consumidores del repositorio, incluida la persistencia de grabaciones DJ, pasan rutas lógicas y nombran sus parámetros según esa semántica.
 
 ## 4. Diseño técnico
 `WorkspaceRelativePath` es un value object puro que produce un valor canónico con `/` inicial para el árbol virtual y un segmento sin raíz para resolverlo bajo el directorio físico. El adaptador local combina el segmento canónico con su root y aplica su guardia de symlink/confinamiento. El adaptador en memoria indexa los mismos valores canónicos. `StudioFileSystemRepository` documenta el contrato y permanece asíncrono.
