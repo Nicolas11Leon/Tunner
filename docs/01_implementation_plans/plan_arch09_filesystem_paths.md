@@ -33,8 +33,8 @@ Hacer que los repositorios local y en memoria compartan un contrato explícito p
 - [x] Todas las operaciones siguen asíncronas y documentan la ruta lógica relativa a la raíz.
 - [x] Local y memoria normalizan equivalentes de igual modo, incluido abrir en el explorador.
 - [x] Traversal, NUL, UNC y prefijos de unidad se rechazan antes del acceso al almacenamiento.
-- [ ] Pruebas de filesystem/seguridad pasan; sin SCC Tarjan nuevos; analyze limpio.
+- [x] Pruebas de filesystem, seguridad e import graph/Tarjan pasan; `flutter analyze --no-pub` sin issues.
 - [ ] PR independiente hacia `qa` cierra #634.
 
 ## 6. Estado
-Implementación y documentación preparadas. La verificación automatizada y CI siguen pendientes.
+Verificación local completada: pruebas de filesystem (11), sandbox de archivos (4), import graph/Tarjan (13) y `flutter analyze --no-pub` limpios. CI remota y PR hacia `qa` pendientes.

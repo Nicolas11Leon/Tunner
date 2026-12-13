@@ -15,7 +15,10 @@ void main() {
         WorkspaceRelativePath.parse(r'Folder\take.wav').rooted,
         '/Folder/take.wav',
       );
-      expect(WorkspaceRelativePath.parse('/').value, isEmpty);
+      expect(
+        WorkspaceRelativePath.parse('/', allowRoot: true).value,
+        isEmpty,
+      );
       expect(() => WorkspaceRelativePath.parse('/'), throwsArgumentError);
       for (final invalid in [
         '../escape',
