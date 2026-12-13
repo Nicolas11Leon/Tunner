@@ -1,6 +1,6 @@
 # Índice maestro de Architecture Decision Records (ADR)
 
-- **Cobertura:** 309 ADR numerados existentes, desde ADR-0001 hasta ADR-0314; la secuencia tiene huecos y no implica que todos los números intermedios existan.
+- **Cobertura:** 310 ADR numerados existentes, desde ADR-0001 hasta ADR-0314; la secuencia tiene huecos y no implica que todos los números intermedios existan.
 - **Criterio de orden:** numeración ascendente, que conserva la secuencia cronológica de decisiones del proyecto.
 - **Verificación:** cada entrada apunta al archivo ADR correspondiente dentro de este directorio.
 
@@ -336,6 +336,8 @@
 
 - [0304: ADR-0304: Cache LRU de layouts tipográficos y propiedad de repaint en consola DJ](0304_bounded_dj_painter_text_cache.md)
 
+- [0298: ADR-0298: Backpressure acotado para análisis tímbrico de grabación](0298_practice_recorder_timbre_offload.md)
+
 - [0290: ADR: Inyección del motor FFI en la matriz de audio](0290_mcp_audio_matrix_ffi_injection.md)
 - [0291: ADR-0291: Límite LOC en fuentes modificadas de CI](0291_arch21_loc_limit_changed_sources_ci.md)
 - [0292: ADR-0292: Inyección explícita de logger en los composition roots](0292_explicit_logger_composition_roots.md)
@@ -349,6 +351,8 @@
 - [0299: ADR-0299: Puerto de launcher del explorador del sistema](0299_system_explorer_launcher_port.md)
 
 ### ADR-0301 a ADR-0310
+
+- [0306: ADR-0306: Backpressure acotado para análisis tímbrico de grabación](0306_practice_recorder_timbre_offload.md)
 
 - [0303: ADR-0303: Remuestreo polifásico en reproducción de clips C11](0303_dsp01_polyphase_clip_resampler.md)
 
