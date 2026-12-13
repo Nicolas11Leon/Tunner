@@ -41,4 +41,4 @@ Ampliar el verificador nativo para invocar el callback de miniaudio directamente
 - [x] El callback real completa cada escenario sin llamadas a asignación/liberación ni mutex.
 - [x] El test cubre render intercalado/planar, captura, callback pull, SF2 y clip PCM.
 - [x] `check_realtime.sh`, `flutter analyze --no-pub` y regresiones de audio pasan.
-- [x] El PR independiente a `qa` describe y enlaza la evidencia para #664.
+- [x] El PR independiente a `qa` describe y enlaza la evidencia para el follow-up DSP-18-FU (#911); el alcance base DSP-18 (#664) ya se completó mediante #846.

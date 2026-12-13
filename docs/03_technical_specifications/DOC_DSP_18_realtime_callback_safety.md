@@ -64,4 +64,4 @@ La prueba no es un benchmark de tiempo: valida llamadas prohibidas. La compilaci
 1. `native/engine/tunner_audio_engine_mix.c`, `_tunner_ma_duplex_callback`.
 2. `native/engine/tunner_audio_engine_clips.c`, render planar e intercalado.
 3. `native/engine/tunner_sf2_synth.c`, callback pull del sintetizador.
-4. Issue [DSP-18 #664](https://github.com/Nicolas11Leon/Tunner/issues/664).
+4. Issue base [DSP-18 #664](https://github.com/Nicolas11Leon/Tunner/issues/664), completado por #846; el alcance ampliado está en [DSP-18-FU #911](https://github.com/Nicolas11Leon/Tunner/issues/911).
