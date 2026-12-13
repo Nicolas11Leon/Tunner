@@ -6,6 +6,7 @@ import '../domain/dj_loop_and_slip_engine.dart';
 import '../domain/dj_sampler_bank_entity.dart';
 import '../domain/dj_smart_automix_engine.dart';
 import '../domain/dj_stem_isolation_entity.dart';
+import 'dj_cached_custom_paint.dart';
 import 'dj_console_view_model.dart';
 import 'dj_parallel_waveform_painter.dart';
 
@@ -45,13 +46,16 @@ class DjProWorkstationPanel extends StatelessWidget {
           // 1. Parallel RGB Waveforms + Phase Meter
           SizedBox(
             height: 112,
-            child: CustomPaint(
-              key: const Key('parallel_rgb_waveform_canvas'),
-              painter: DjParallelWaveformPainter(
-                deckA: vm.deckA,
-                deckB: vm.deckB,
-                waveformA: vm.waveformA,
-                waveformB: vm.waveformB,
+            child: RepaintBoundary(
+              child: DjCachedCustomPaint(
+                key: const Key('parallel_rgb_waveform_canvas'),
+                painterBuilder: (textLayoutCache) => DjParallelWaveformPainter(
+                  deckA: vm.deckA,
+                  deckB: vm.deckB,
+                  waveformA: vm.waveformA,
+                  waveformB: vm.waveformB,
+                  textLayoutCache: textLayoutCache,
+                ),
               ),
             ),
           ),

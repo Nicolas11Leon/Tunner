@@ -1,6 +1,6 @@
 # Índice maestro de casos de uso
 
-El catálogo contiene **298 especificaciones** presentes en este directorio. Cada enlace apunta al archivo de origen y los títulos se toman de su encabezado. La numeración histórica puede repetirse; los identificadores duplicados se conservan como documentos independientes. El archivo `uc_715_validar_compas.md` conserva su identificador UC-715, fuera de la secuencia principal.
+El catálogo contiene **299 especificaciones** presentes en este directorio. Cada enlace apunta al archivo de origen y los títulos se toman de su encabezado. La numeración histórica puede repetirse; los identificadores duplicados se conservan como documentos independientes. El archivo `uc_715_validar_compas.md` conserva su identificador UC-715, fuera de la secuencia principal.
 
 ## 00–24
 
@@ -343,6 +343,7 @@ El catálogo contiene **298 especificaciones** presentes en este directorio. Cad
 | 275 | [UC-275: Abrir workspace en el explorador del sistema (ARCH-12)](275_uc_arch12_system_explorer_launcher.md) |
 | 277 | [UC-277: Carga de archivos de usuario por gateway](277_uc_arch16_presentation_file_reads.md) |
 | 278 | [UC-278: Registrar fallbacks operativos observables (ARCH-17)](278_uc_arch17_observable_fallback_failures.md) |
+| 273 | [UC-273: Renderizado eficiente de la consola DJ (UX-07)](273_uc_ux07_dj_painter_efficiency.md) |
 | 279 | [Caso de Uso 279: Remuestrear clips con calidad bandlimitada](279_uc_dsp01_polyphase_clip_resampling.md) |
 | 284 | [UC-284: Compilar el motor nativo sin warnings de terceros (DSP-14)](284_uc_dsp14_vendor_warnings.md) |
 | 281 | [UC-281: Inmutabilidad profunda del grafo musical](281_uc_arch13_immutable_music_graph.md) |

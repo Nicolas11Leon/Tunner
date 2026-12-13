@@ -54,6 +54,13 @@ void main() {
           findsOneWidget,
         );
         expect(
+          find.ancestor(
+            of: find.byKey(const Key('parallel_rgb_waveform_canvas')),
+            matching: find.byType(RepaintBoundary),
+          ),
+          findsAtLeastNWidgets(1),
+        );
+        expect(
           find.byKey(const Key('camelot_compatibility_badge')),
           findsOneWidget,
         );

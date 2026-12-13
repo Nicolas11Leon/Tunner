@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../core/design_system/studio_design_system.dart';
 import '../domain/dj_transition_sfx_synthesizer.dart';
 import '../domain/dj_deck_entity.dart';
+import 'dj_cached_custom_paint.dart';
 
 /// 60/120 FPS Dual Parallel RGB Spectral Waveform & Beatgrid Phase Meter Painter.
 ///
@@ -16,6 +17,7 @@ class DjParallelWaveformPainter extends CustomPainter {
   final DjDeckEntity deckB;
   final List<SpectralWaveformBucket> waveformA;
   final List<SpectralWaveformBucket> waveformB;
+  final DjTextLayoutCache? textLayoutCache;
 
   const DjParallelWaveformPainter({
     this.tokens = StudioDesignTokens.studioOledMonochrome,
@@ -23,6 +25,7 @@ class DjParallelWaveformPainter extends CustomPainter {
     required this.deckB,
     required this.waveformA,
     required this.waveformB,
+    this.textLayoutCache,
   });
 
   @override
@@ -235,34 +238,49 @@ class DjParallelWaveformPainter extends CustomPainter {
     );
 
     // Deck badge tag
-    final tp = TextPainter(
-      text: TextSpan(
-        text:
-            'DECK ${deck.deckId}  ${deck.effectiveBpm.toStringAsFixed(1)} BPM  [${deck.effectiveCamelotKey.code}]',
-        style: TextStyle(
-          color: deckAccent,
-          fontSize: 9.5,
-          fontWeight: FontWeight.bold,
-          fontFamily: 'monospace',
-          backgroundColor: tokens.canvasBackground.withValues(alpha: 0.67),
-        ),
-      ),
-      textDirection: TextDirection.ltr,
-    )..layout();
+    final label =
+        'DECK ${deck.deckId}  ${deck.effectiveBpm.toStringAsFixed(1)} BPM  [${deck.effectiveCamelotKey.code}]';
+    final style = TextStyle(
+      color: deckAccent,
+      fontSize: 9.5,
+      fontWeight: FontWeight.bold,
+      fontFamily: 'monospace',
+      backgroundColor: tokens.canvasBackground.withValues(alpha: 0.67),
+    );
+    final tp =
+        textLayoutCache?.obtain(
+          text: label,
+          style: style,
+          direction: TextDirection.ltr,
+        ) ??
+        (TextPainter(
+          text: TextSpan(text: label, style: style),
+          textDirection: TextDirection.ltr,
+        )..layout());
     tp.paint(canvas, Offset(rect.left + 6, rect.top + 3));
+    if (textLayoutCache == null) tp.dispose();
 
     canvas.restore();
   }
 
   @override
   bool shouldRepaint(covariant DjParallelWaveformPainter oldDelegate) {
-    return oldDelegate.deckA.currentPositionMs != deckA.currentPositionMs ||
-        oldDelegate.deckB.currentPositionMs != deckB.currentPositionMs ||
-        oldDelegate.deckA.isLoopActive != deckA.isLoopActive ||
-        oldDelegate.deckB.isLoopActive != deckB.isLoopActive ||
-        oldDelegate.deckA.effectiveBpm != deckA.effectiveBpm ||
-        oldDelegate.deckB.effectiveBpm != deckB.effectiveBpm ||
-        oldDelegate.deckA.pitchSemitonesShift != deckA.pitchSemitonesShift ||
-        oldDelegate.deckB.pitchSemitonesShift != deckB.pitchSemitonesShift;
+    return oldDelegate.tokens != tokens ||
+        _deckPaintInputsChanged(oldDelegate.deckA, deckA) ||
+        _deckPaintInputsChanged(oldDelegate.deckB, deckB) ||
+        !identical(oldDelegate.waveformA, waveformA) ||
+        !identical(oldDelegate.waveformB, waveformB);
   }
 }
+
+bool _deckPaintInputsChanged(DjDeckEntity oldDeck, DjDeckEntity deck) =>
+    oldDeck.deckId != deck.deckId ||
+    oldDeck.durationMs != deck.durationMs ||
+    oldDeck.currentPositionMs != deck.currentPositionMs ||
+    oldDeck.effectiveBpm != deck.effectiveBpm ||
+    oldDeck.effectiveCamelotKey.code != deck.effectiveCamelotKey.code ||
+    oldDeck.isLoopActive != deck.isLoopActive ||
+    oldDeck.loopStartMs != deck.loopStartMs ||
+    oldDeck.loopEndMs != deck.loopEndMs ||
+    oldDeck.isSlipModeActive != deck.isSlipModeActive ||
+    oldDeck.slipPositionMs != deck.slipPositionMs;

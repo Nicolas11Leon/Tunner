@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import '../../../core/design_system/studio_design_system.dart';
+import 'dj_cached_custom_paint.dart';
 
 /// Highly responsive, vector-rendered DJ Jog Wheel platter with vinyl grooves,
 /// true polar angle rotation tracking, mouse wheel scrubbing, and linear swipe fallback.
@@ -98,14 +99,15 @@ class _VectorJogWheelState extends State<VectorJogWheel> {
         },
         behavior: HitTestBehavior.opaque,
         child: RepaintBoundary(
-          child: CustomPaint(
+          child: DjCachedCustomPaint(
             size: size,
-            painter: _JogWheelPainter(
+            painterBuilder: (textLayoutCache) => _JogWheelPainter(
               tokens: tokens,
               deckLabel: widget.deckLabel,
               accentColor: widget.accentColor,
               rotationAngle: widget.rotationAngle,
               isPlaying: widget.isPlaying,
+              textLayoutCache: textLayoutCache,
             ),
           ),
         ),
@@ -120,6 +122,7 @@ class _JogWheelPainter extends CustomPainter {
   final Color accentColor;
   final double rotationAngle;
   final bool isPlaying;
+  final DjTextLayoutCache? textLayoutCache;
 
   _JogWheelPainter({
     required this.tokens,
@@ -127,6 +130,7 @@ class _JogWheelPainter extends CustomPainter {
     required this.accentColor,
     required this.rotationAngle,
     required this.isPlaying,
+    this.textLayoutCache,
   });
 
   @override
@@ -205,31 +209,37 @@ class _JogWheelPainter extends CustomPainter {
     );
 
     // 6. Deck Label Text ('A' or 'B')
-    final textSpan = TextSpan(
-      text: 'DECK $deckLabel',
-      style: TextStyle(
-        color: Colors.white.withValues(alpha: 0.9),
-        fontSize: 10,
-        fontWeight: FontWeight.w900,
-        letterSpacing: 1.0,
-      ),
+    final label = 'DECK $deckLabel';
+    final style = TextStyle(
+      color: Colors.white.withValues(alpha: 0.9),
+      fontSize: 10,
+      fontWeight: FontWeight.w900,
+      letterSpacing: 1.0,
     );
-    final textPainter = TextPainter(
-      text: textSpan,
-      textDirection: TextDirection.ltr,
-    );
-    textPainter.layout();
+    final textPainter =
+        textLayoutCache?.obtain(
+          text: label,
+          style: style,
+          direction: TextDirection.ltr,
+        ) ??
+        (TextPainter(
+          text: TextSpan(text: label, style: style),
+          textDirection: TextDirection.ltr,
+        )..layout());
     textPainter.paint(
       canvas,
       Offset(center.dx - textPainter.width / 2, center.dy - labelRadius * 0.55),
     );
+    if (textLayoutCache == null) textPainter.dispose();
 
     canvas.restore();
   }
 
   @override
   bool shouldRepaint(covariant _JogWheelPainter oldDelegate) {
-    return oldDelegate.rotationAngle != rotationAngle ||
+    return oldDelegate.tokens != tokens ||
+        oldDelegate.deckLabel != deckLabel ||
+        oldDelegate.rotationAngle != rotationAngle ||
         oldDelegate.isPlaying != isPlaying ||
         oldDelegate.accentColor != accentColor;
   }
