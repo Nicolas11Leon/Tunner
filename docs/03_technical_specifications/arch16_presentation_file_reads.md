@@ -34,9 +34,10 @@ La lectura sucede al importar un archivo y no en callbacks de audio. El gateway 
 
 ## 6. Validación
 
-- Fakes verifican lectura delegada y ausencia de acceso local cuando la capacidad no existe.
-- Regresiones de carga DJ, drag-and-drop y SoundFont.
-- `flutter analyze --no-pub`, prueba de import graph/Tarjan y CI completo.
+- El escaneo de `features/**/presentation` no encuentra imports de `dart:io`, instancias `File`/`Directory` ni llamadas de lectura/escritura directa.
+- Fakes cubren ruta DJ path-only con bytes y sin bytes, lectura SoundFont por gateway, lectura vacía y gateway sin capacidad de lectura; no usan filesystem real.
+- Las suites focalizadas DJ/SF2 pasan (20 tests); `dart analyze --fatal-infos` sobre los dos tests modificados y `git diff --check` pasan.
+- La actualización espera CI remoto, import graph/Tarjan y cobertura completa sobre el nuevo commit.
 
 ## 7. Referencias
 

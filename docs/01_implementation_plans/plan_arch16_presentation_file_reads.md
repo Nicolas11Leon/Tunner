@@ -3,7 +3,7 @@
 - **ID del Plan:** PLAN-FASE1-ARCH-2026-640
 - **Título de la Implementación:** Delegar lectura de archivos de usuario a puertos de dominio
 - **Fase del Proyecto:** Fase 1
-- **Estado:** Propuesto
+- **Estado:** Validación local completada; CI de la actualización pendiente
 - **ADR Relacionado:** [ADR-0301](../04_adrs/0301_presentation_file_reads_via_gateway.md)
 - **Documento Funcional Base:** [DOC-ARCH-16](../03_technical_specifications/arch16_presentation_file_reads.md)
 
@@ -24,7 +24,7 @@ Incluye `DjVmTrackLoaderController`, `DjDeckPayloadLoader` e `InstrumentSoundFon
 1. Consultar primero el repositorio del workspace para rutas relativas existentes.
 2. Para rutas entregadas por selector o drag-and-drop, solicitar bytes al gateway cuando implemente `IStudioFileBytesReader`.
 3. Mantener el estado vacío/fallback actual cuando el gateway no pueda leer la ruta; mostrar diagnóstico en el selector SF2.
-4. Agregar pruebas con gateways fake para bytes disponibles, capacidad ausente y lectura vacía/error.
+4. Agregar pruebas con gateways fake para bytes disponibles, capacidad ausente y lectura vacía/error, tanto en selección SF2 como en drop path-only del deck DJ.
 5. Ejecutar analyzer, suites DJ/SF2, frontera de imports y CI.
 
 ## 4. Estrategia de rollback
@@ -33,8 +33,9 @@ Revertir el PR si un gateway de plataforma no entrega los mismos bytes que la le
 
 ## 5. Criterios de aceptación
 
-- [ ] Ningún archivo de `features/**/presentation` incluido importa `dart:io` o lee `File` directamente.
-- [ ] Las rutas de audio y SF2 mantienen sus datos y estados de error/fallback.
-- [ ] Pruebas usan gateways fake, sin filesystem real.
+- [x] Ningún archivo de `features/**/presentation` incluido importa `dart:io` o lee `File` directamente.
+- [x] Las rutas de audio y SF2 mantienen sus datos y estados de error/fallback.
+- [x] Pruebas usan gateways fake, sin filesystem real.
+- [x] El test integrado de drag-and-drop verifica que un payload solo con `filePath` delega en el gateway y no crea una pista con audio ficticio si no hay bytes.
 - [ ] Analyzer, regresiones focalizadas, arquitectura/Tarjan y CI pasan.
-- [ ] ADR, especificación técnica y UC con diagramas están completos; ningún archivo fuente modificado supera 700 LOC.
+- [x] ADR, especificación técnica y UC con diagramas están completos; ningún archivo fuente modificado supera 700 LOC.
