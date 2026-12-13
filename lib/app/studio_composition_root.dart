@@ -43,6 +43,7 @@ import '../features/persistence/data/json_local_persistence_service.dart';
 import '../features/practice_recorder/data/audio_playback_service.dart';
 import '../features/practice_recorder/data/practice_recorder_service.dart';
 import '../features/universal_importer/data/universal_score_importer_service.dart';
+import '../features/universal_importer/data/json_omr_recognition_options_store.dart';
 import '../features/dj_console/presentation/dj_console_view_model.dart';
 import '../features/dj_console/data/dj_console_blueprint_storage_service.dart';
 import '../features/dj_console/data/dj_deck_audio_service.dart';
@@ -340,6 +341,10 @@ class StudioCompositionRoot {
         documentsPathProvider: platformFileGateway.getDocumentsDirectoryPath,
       ),
       scoreImporterService: const UniversalScoreImporterService(),
+      omrRecognitionOptionsStore: JsonOmrRecognitionOptionsStore(
+        directoryProvider: () async =>
+            Directory(await platformFileGateway.getDocumentsDirectoryPath()),
+      ),
       exportPersistenceService: StemExportPersistenceService(
         documentsPathProvider: platformFileGateway.getDocumentsDirectoryPath,
       ),

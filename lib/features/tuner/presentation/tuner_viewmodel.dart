@@ -30,7 +30,6 @@ import '../../universal_importer/domain/i_omr_recognition_options_store.dart';
 import '../../universal_importer/domain/omr_recognition_options.dart';
 import '../../universal_importer/domain/pdf_import_options.dart';
 import '../../universal_importer/domain/parsed_score_result_entity.dart';
-import '../../universal_importer/data/json_omr_recognition_options_store.dart';
 import '../../vocal_autotune/domain/i_vocal_take_file_gateway.dart';
 import '../../vocal_autotune/domain/vocal_autotune_processor.dart';
 import '../domain/acoustic_echo_suppressor.dart';
@@ -140,7 +139,7 @@ class TunerViewModel extends TunerVmBase
     bool seedDefaults = false,
     IOmrRecognitionOptionsStore? omrRecognitionOptionsStore,
   }) : _omrRecognitionOptionsStore =
-           omrRecognitionOptionsStore ?? JsonOmrRecognitionOptionsStore(),
+           omrRecognitionOptionsStore ?? InMemoryOmrRecognitionOptionsStore(),
        _ctx = TunerVmContext(
          pitchService: pitchService,
          metronomeService: metronomeService,
