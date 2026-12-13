@@ -25,9 +25,9 @@ Las directivas `#pragma GCC diagnostic push`, `ignored` y `pop` guardan y restau
 - **REQ-01:** la configuración GCC/Clang mantiene `-Wall -Wextra` habilitados.
 - **REQ-02:** solo `-Wunused-but-set-variable` y `-Wunused-result` se silencian dentro de la inclusión de miniaudio.
 - **REQ-03:** el estado diagnóstico se restaura inmediatamente después de la cabecera.
-- **REQ-04:** MSVC no recibe pragmas GCC y conserva su configuración `/W4`.
+- **REQ-04:** MSVC no recibe pragmas GCC; el build estricto usa `/WX` y habilita `/experimental:c11atomics` para el soporte C11 experimental requerido por el motor.
 - **REQ-05:** no se cambia la cabecera de terceros, API, ABI ni comportamiento de ejecución.
-- **REQ-06:** CI compila el target nativo con `-Werror` en Linux GCC/Clang y macOS Clang, y con `/WX` en Windows MSVC; el build Android existente debe seguir compilando.
+- **REQ-06:** CI compila el target nativo con `-Werror` en Linux GCC/Clang y macOS Clang, y con `/WX` más atomics C11 experimentales en Windows MSVC; el build Android existente debe seguir compilando.
 
 ### 3.2 Casos de borde y error
 - Si GCC/Clang no están disponibles localmente, la CI debe verificar ambos entornos disponibles.
@@ -46,7 +46,7 @@ Las directivas afectan solo al diagnóstico del compilador en tiempo de compilac
 
 - Configurar y construir `native/engine` con GCC y `-Wall -Wextra`; salida sin `warning:`.
 - Configurar y construir el mismo target con Clang y `-Wall -Wextra`; salida sin `warning:`.
-- CI ejecuta builds con `-Werror` en Linux/macOS y `/WX` en Windows; el build Android valida NDK.
+- CI ejecuta builds con `-Werror` en Linux/macOS y `/WX /experimental:c11atomics` en Windows; el build Android valida NDK.
 - Ejecutar `bash native/engine/tests/check_realtime.sh` y CI completa.
 - Verificar `git diff --check` y límite de LOC.
 
