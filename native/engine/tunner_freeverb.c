@@ -185,4 +185,3 @@ TUNNER_FX_EXPORT void tunner_freeverb_process_stereo(
         out_r[i] = dry_r * (1.0f - mix) + proc_r * mix;
     }
 }
-

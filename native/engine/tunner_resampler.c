@@ -146,4 +146,3 @@ TUNNER_FX_EXPORT uint32_t tunner_sinc_resample_mono(
     tunner_sinc_destroy(r);
     return produced;
 }
-
