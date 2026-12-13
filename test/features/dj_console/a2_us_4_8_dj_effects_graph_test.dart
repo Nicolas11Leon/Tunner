@@ -294,6 +294,112 @@ void main() {
         expect(maxStepSlower, lessThan(0.15));
       },
     );
+
+    test(
+      'Native WSOLA preserves stationary pitch across the supported tempo limits',
+      () {
+        const sampleRate = 48000;
+        const inFrames = 48000;
+        final engine = NativeAudioEngineFfi(
+          sampleRate: sampleRate,
+          blockSize: 256,
+        );
+        addTearDown(engine.dispose);
+        expect(engine.isNativeAvailable, isTrue);
+
+        final tone = Float32List.fromList(
+          List<double>.generate(
+            inFrames,
+            (i) =>
+                0.55 * math.sin(2.0 * math.pi * 440.0 * i / sampleRate) +
+                0.2 * math.sin(2.0 * math.pi * 880.0 * i / sampleRate),
+          ),
+        );
+
+        for (final ratio in <double>[0.5, 0.85, 1.15, 2.0]) {
+          final output = engine.wsolaStretchMono(
+            tone,
+            tempoRatio: ratio,
+            sampleRate: sampleRate,
+          );
+
+          expect(output.length, closeTo((inFrames / ratio).round(), 1024));
+          expect(
+            _estimateDominantFrequencyHz(output, sampleRate),
+            closeTo(440.0, 10.0),
+          );
+          expect(
+            _maxAdjacentDiff(output, 512, output.length - 512),
+            lessThan(0.2),
+          );
+          expect(output.every((sample) => sample.isFinite), isTrue);
+        }
+      },
+    );
+
+    test(
+      'Native audio graph keeps distinct stereo tones finite with Key Lock enabled',
+      () {
+        const sampleRate = 48000;
+        const inputFrames = 48000;
+        const blockFrames = 256;
+        final left = Float32List.fromList(
+          List<double>.generate(
+            inputFrames,
+            (i) => 0.45 * math.sin(2.0 * math.pi * 440.0 * i / sampleRate),
+          ),
+        );
+        final right = Float32List.fromList(
+          List<double>.generate(
+            inputFrames,
+            (i) => 0.25 * math.sin(2.0 * math.pi * 660.0 * i / sampleRate),
+          ),
+        );
+        for (final ratio in <double>[0.5, 0.85, 1.15, 2.0]) {
+          final engine = NativeAudioEngineFfi(
+            sampleRate: sampleRate,
+            blockSize: blockFrames,
+          );
+          addTearDown(engine.dispose);
+          expect(engine.isNativeAvailable, isTrue);
+          expect(engine.loadTrackBuffer(0, left, right: right), equals(0));
+          expect(
+            engine.setTrackTimePitch(0, keyLock: true, tempoRatio: ratio),
+            equals(0),
+          );
+
+          final renderedLeft = <double>[];
+          final renderedRight = <double>[];
+          final outL = Float32List(blockFrames);
+          final outR = Float32List(blockFrames);
+          for (int block = 0; block < 64; block++) {
+            expect(
+              engine.renderBlock(leftOut: outL, rightOut: outR),
+              equals(0),
+            );
+            renderedLeft.addAll(outL);
+            renderedRight.addAll(outR);
+          }
+          final stereoL = Float32List.fromList(renderedLeft);
+          final stereoR = Float32List.fromList(renderedRight);
+
+          expect(stereoL.any((sample) => sample.abs() > 0.01), isTrue);
+          expect(stereoR.any((sample) => sample.abs() > 0.01), isTrue);
+          expect(stereoL.every((sample) => sample.isFinite), isTrue);
+          expect(stereoR.every((sample) => sample.isFinite), isTrue);
+          expect(
+            _estimateDominantFrequencyHz(stereoL, sampleRate),
+            closeTo(440.0, 10.0),
+            reason: 'ratio=$ratio left',
+          );
+          expect(
+            _estimateDominantFrequencyHz(stereoR, sampleRate),
+            closeTo(660.0, 10.0),
+            reason: 'ratio=$ratio right',
+          );
+        }
+      },
+    );
   });
 
   group('A2-US-4.8 Default loop: false on DJ Decks', () {

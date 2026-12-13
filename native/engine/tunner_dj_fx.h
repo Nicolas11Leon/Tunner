@@ -152,6 +152,7 @@ typedef struct TunnerWsolaStretcher {
     float in_l[TUNNER_FX_WSOLA_BUF_LEN];
     float in_r[TUNNER_FX_WSOLA_BUF_LEN];
     float ref_l[TUNNER_FX_WSOLA_HOP_SYNTH];
+    float ref_r[TUNNER_FX_WSOLA_HOP_SYNTH];
     float ola_l[TUNNER_FX_WSOLA_HOP_SYNTH];
     float ola_r[TUNNER_FX_WSOLA_HOP_SYNTH];
     float out_l[TUNNER_FX_WSOLA_BUF_LEN];

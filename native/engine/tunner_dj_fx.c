@@ -683,8 +683,10 @@ TUNNER_FX_EXPORT void tunner_wsola_init(
 
 static int32_t _fx_wsola_find_best_delta(
     const float* in_l,
+    const float* in_r,
     uint32_t in_count,
     const float* ref_l,
+    const float* ref_r,
     int32_t nom_pos
 ) {
     const int32_t hop = (int32_t)TUNNER_FX_WSOLA_HOP_SYNTH;
@@ -701,8 +703,9 @@ static int32_t _fx_wsola_find_best_delta(
 
     double ref_energy = 0.0;
     for (int32_t k = 0; k < hop; k += 4) {
-        double rv = (double)ref_l[k];
-        ref_energy += rv * rv;
+        double ref_left = (double)ref_l[k];
+        double ref_right = (double)ref_r[k];
+        ref_energy += ref_left * ref_left + ref_right * ref_right;
     }
     if (ref_energy < 1e-12) return 0;
 
@@ -711,13 +714,14 @@ static int32_t _fx_wsola_find_best_delta(
     double best_score = -1e30;
     for (int32_t d = d_min; d <= d_max; d += 4) {
         const float* cand = in_l + nom_pos + d;
+        const float* cand_r = in_r + nom_pos + d;
         double dot = 0.0;
         double ce = 0.0;
         for (int32_t k = 0; k < hop; k += 4) {
-            double cv = (double)cand[k];
-            double rv = (double)ref_l[k];
-            dot += cv * rv;
-            ce += cv * cv;
+            double left = (double)cand[k];
+            double right = (double)cand_r[k];
+            dot += left * (double)ref_l[k] + right * (double)ref_r[k];
+            ce += left * left + right * right;
         }
         double score = dot / (sqrt(ce * ref_energy) + 1e-12);
         if (score > best_score) {
@@ -734,20 +738,22 @@ static int32_t _fx_wsola_find_best_delta(
 
     ref_energy = 0.0;
     for (int32_t k = 0; k < hop; k++) {
-        double rv = (double)ref_l[k];
-        ref_energy += rv * rv;
+        double ref_left = (double)ref_l[k];
+        double ref_right = (double)ref_r[k];
+        ref_energy += ref_left * ref_left + ref_right * ref_right;
     }
 
     best_score = -1e30;
     for (int32_t d = f_min; d <= f_max; d++) {
         const float* cand = in_l + nom_pos + d;
+        const float* cand_r = in_r + nom_pos + d;
         double dot = 0.0;
         double ce = 0.0;
         for (int32_t k = 0; k < hop; k++) {
-            double cv = (double)cand[k];
-            double rv = (double)ref_l[k];
-            dot += cv * rv;
-            ce += cv * cv;
+            double left = (double)cand[k];
+            double right = (double)cand_r[k];
+            dot += left * (double)ref_l[k] + right * (double)ref_r[k];
+            ce += left * left + right * right;
         }
         double score = dot / (sqrt(ce * ref_energy) + 1e-12);
         if (score > best_score) {
@@ -820,7 +826,14 @@ TUNNER_FX_EXPORT uint32_t tunner_wsola_process_stereo(
                 is_first_frame = 1;
                 opt = 0;
             } else {
-                int32_t delta = _fx_wsola_find_best_delta(w->in_l, w->in_count, w->ref_l, nom);
+                int32_t delta = _fx_wsola_find_best_delta(
+                    w->in_l,
+                    w->in_r,
+                    w->in_count,
+                    w->ref_l,
+                    w->ref_r,
+                    nom
+                );
                 opt = nom + delta;
                 if (opt < 0) opt = 0;
                 if ((uint32_t)opt + win > w->in_count) {
@@ -852,6 +865,7 @@ TUNNER_FX_EXPORT uint32_t tunner_wsola_process_stereo(
                 w->ola_l[i] = w->in_l[tail_idx] * w->hann[hop + i];
                 w->ola_r[i] = w->in_r[tail_idx] * w->hann[hop + i];
                 w->ref_l[i] = w->in_l[tail_idx];
+                w->ref_r[i] = w->in_r[tail_idx];
             }
             w->out_avail += hop;
             w->next_analysis_pos += (double)hop * tempo_ratio;

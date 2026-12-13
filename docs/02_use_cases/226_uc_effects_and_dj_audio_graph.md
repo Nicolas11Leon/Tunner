@@ -20,6 +20,7 @@ flowchart LR
         UC3(("UC-226.3: Modular Tempo WSOLA y Sinc"))
         UC4(("UC-226.4: Aplicar Reverb 8x4 y Convolucion FFT"))
         UC5(("UC-226.5: Conmutar Bypass Crossfade y Fader dB"))
+        UC6(("UC-226.6: Validar calidad WSOLA por ratio y estéreo"))
     end
 
     DJ --> UC1
@@ -27,10 +28,12 @@ flowchart LR
     DJ --> UC3
     DJ --> UC4
     DJ --> UC5
+    QA["QA / Corpus determinista"] --> UC6
     Callback --> UC2
     Callback --> UC3
     Callback --> UC4
     Callback --> UC5
+    Callback --> UC6
 ```
 
 ---
@@ -53,6 +56,9 @@ sequenceDiagram
     UI->>Service: toggleKeyLock / adjustPitch / setReverbSend
     Service->>FFI: setTrackTimePitch(WSOLA + Sinc) / setBusReverb(Freeverb 8+4)
     Graph->>Graph: Pull fuentes -> WSOLA/Sinc -> EQ LR4 -> Filter -> Delay -> Pan dB -> Bus Reverb/FFT -> Limiter
+    QA->>Graph: Renderizar corpus por bloques y ratios 0.5/0.85/1.15/2.0
+    Graph-->>QA: PCM estéreo incremental y métricas de referencia
+    QA->>QA: Comparar pitch, duración, transientes y balance L/R
     Note over Graph: Cero malloc/free en callback; crossfade suave en bypass
 ```
 
@@ -69,6 +75,7 @@ sequenceDiagram
 - El ajuste de tempo con Key-Lock activo preserva el tono fundamental mediante WSOLA sin cortes entre tramas, y con Key-Lock desactivado remuestrea mediante nucleo *windowed-sinc* con filtro anti-aliasing.
 - El reverberador Freeverb/Schroeder procesa 8 filtros peine en paralelo y 4 paso-todo en serie; la convolucion por IR opera en dominio frecuencial FFT en $O(N \log M)$.
 - El cambio de estado de bypass aplica un crossfade suave libre de clics y el fader de volumen opera en escala logaritmica dB con piso de silencio en $-96.0\text{ dB}$.
+- La validación de WSOLA mide el procesador persistente con tonos, señales polifónicas y transientes; los resultados quedan registrados junto con ratio, bloques, sample rate y entorno.
 
 ---
 
@@ -80,6 +87,7 @@ sequenceDiagram
 4. Si el usuario modifica el tempo (`pitchMultiplier`) con `KEY LOCK` activo, el modulo WSOLA estira o comprime la linea temporal por similitud de forma de onda preservando la frecuencia fundamental; si `KEY LOCK` esta desactivado, el remuestreador *windowed-sinc* escala velocidad y tono conjuntamente sin aliasing.
 5. Si se activa el envio de reverb o convolucion en bus, el motor procesa las reflexiones mediante Freeverb (8 combs + 4 all-pass) o el convolucionador particionado por FFT.
 6. Al activar o desactivar el bypass de un efecto, la senal transiciona mediante un crossfade por muestra entre senal seca y procesada.
+7. La suite determinista procesa cada ratio soportado usando bloques completos y parciales sin reiniciar el estado; QA compara pitch estacionario, duración, transientes y energía por canal contra la señal de referencia.
 
 ---
 
@@ -88,3 +96,5 @@ sequenceDiagram
 - **FA-01 (Fin de pista con `loop: false`):** Al alcanzar el final de las muestras cargadas sin loop activo, la pista emite silencio limpio (`0.0`) y detiene el avance sin reiniciar ciclicamente.
 - **FA-02 (Convolucion con IR o senal vacia):** Si la senal de entrada o la respuesta al impulso esta vacia, `IrConvolutionProcessor` y `TunnerFftConvolver` retornan buffer vacio o senal seca sin divisiones por cero ni asignaciones invalidas.
 - **FA-03 (Parametro no finito o fuera de rango):** Valores `NaN`, infinitos o relaciones de tempo extremas se acotan a rangos seguros (`[0.5, 2.0]` para tempo/rate, `[-96.0, 24.0] dB` para ganancia).
+- **FA-04 (Silencio o referencia con energía insuficiente):** La métrica de pitch se marca no aplicable; el test sigue verificando salida finita, estado incremental y balance energético sin dividir por energía cero.
+- **FA-05 (Desbalance de canales):** Si la correlación o energía de salida altera la diferencia L/R de la referencia más allá de la tolerancia caracterizada, la prueba falla y se investiga el selector de coincidencia WSOLA antes de ajustar el algoritmo.
