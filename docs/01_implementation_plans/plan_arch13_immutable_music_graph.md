@@ -31,7 +31,7 @@ Evitar que una colección mutable entregada al construir o copiar `SongPackage` 
 1. Registrar la decisión sobre `const` en ADR-0305.
 2. Congelar las colecciones directas y transitivas al construir entidades, incluyendo `copyWith` y `fromMap`.
 3. Actualizar llamadas que dependan de los constructores que dejen de ser `const`.
-4. Agregar pruebas que muten la colección fuente y la colección expuesta, y comprueben igualdad, JSON y roundtrip.
+4. Agregar pruebas que muten la colección fuente y la colección expuesta, y comprueben `copyWith`, deserialización aislada del mapa de entrada y roundtrip JSON.
 5. Ejecutar pruebas de score tree, importación MusicXML/MIDI/ABC/PDF, `flutter analyze --no-pub`, verificación de ciclos y CI.
 
 ## 4. Estrategia de rollback
@@ -41,9 +41,9 @@ Evitar que una colección mutable entregada al construir o copiar `SongPackage` 
 
 ## 5. Criterios de aceptación
 
-- [ ] Las colecciones de entrada pueden mutarse sin cambiar la entidad construida.
-- [ ] Las colecciones expuestas rechazan mutaciones directas, también en el grafo transitivo especificado.
-- [ ] `copyWith` crea snapshots seguros y conserva valores no actualizados.
-- [ ] `toMap`/`fromMap` conservan el esquema y los datos musicales.
+- [x] Las colecciones de entrada pueden mutarse sin cambiar la entidad construida.
+- [x] Las colecciones expuestas rechazan mutaciones directas, también en el grafo transitivo especificado.
+- [x] `copyWith` crea snapshots seguros y conserva valores no actualizados.
+- [x] `toMap`/`fromMap` conservan el esquema y los datos musicales; mutar el mapa origen no altera la entidad restaurada.
 - [ ] Casos de score, importación y comparación de entidades pasan; no se crea SCC ni archivo fuente supera 700 LOC.
-- [ ] ADR, especificación y UC quedan actualizados; `flutter analyze --no-pub` y CI completo pasan.
+- [ ] ADR, especificación y UC quedan actualizados; regresión focal y análisis pasan localmente. CI completo del commit actual pendiente.

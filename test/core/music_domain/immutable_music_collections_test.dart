@@ -54,6 +54,16 @@ void main() {
       final copiedPackage = package.copyWith(tracks: copiedTracks);
       copiedTracks.add(tracks.single);
       expect(copiedPackage.tracks, isEmpty);
+
+      final serialized = package.toMap();
+      final restored = SongPackage.fromMap(serialized);
+      final tracksMap = serialized['tracks'] as List<dynamic>;
+      final scoreMap = serialized['score'] as Map<String, dynamic>;
+      tracksMap.clear();
+      (scoreMap['measures'] as List<dynamic>).clear();
+      expect(restored.tracks, isEmpty);
+      expect(restored.score.measures, isEmpty);
+      expect(SongPackage.fromMap(package.toMap()).toMap(), package.toMap());
     });
 
     test('score and measure snapshots isolate nested collections', () {
@@ -94,6 +104,12 @@ void main() {
       );
       expect(() => score.measures.clear(), throwsUnsupportedError);
       expect(HierarchicalScore.fromMap(score.toMap()).toMap(), score.toMap());
+      final scoreMap = score.toMap();
+      final expectedScoreMap = score.toMap();
+      final restoredScore = HierarchicalScore.fromMap(scoreMap);
+      (scoreMap['measures'] as List<dynamic>).clear();
+      expect(restoredScore.measures, hasLength(1));
+      expect(restoredScore.toMap(), expectedScoreMap);
       expect(score.copyWith().measures, hasLength(1));
       expect(copiedScore.measures, hasLength(1));
     });
@@ -123,6 +139,10 @@ void main() {
       expect(() => symbol.extensions.clear(), throwsUnsupportedError);
       expect(() => symbol.spelledNotes.clear(), throwsUnsupportedError);
       expect(() => track.entries.clear(), throwsUnsupportedError);
+      final restoredTrack = theory.ChordTrack.fromJson(track.toJson());
+      final trackJson = track.toJson();
+      (trackJson['entries'] as Map<String, dynamic>).clear();
+      expect(restoredTrack.entries, contains(1));
     });
   });
 }

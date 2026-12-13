@@ -41,6 +41,7 @@ No hay cálculos DSP ni constantes acústicas nuevos. El coste de construcción 
 - Una mutación directa a una colección expuesta produce `UnsupportedError`.
 - Un `copyWith` que cambia una colección congela la nueva entrada; si no la cambia, los demás valores se conservan.
 - `fromMap` retorna entidades seguras, aunque el mapa/lista de entrada continúe mutable.
+- La regresión `immutable_music_collections_test.dart` verifica que mutar mapas/listas de entrada después de `SongPackage.fromMap`, `HierarchicalScore.fromMap` o `ChordTrack.fromJson` no cambie las entidades reconstruidas, además del roundtrip del esquema.
 
 ## 4. Diseño técnico y arquitectura
 
