@@ -72,3 +72,5 @@ Registrar coste de bloque para 1, 4 y 8 pistas, sample rate y tamaño de bloque.
 1. Verhelst, W. y Roelands, M. “An Overlap-Add Technique Based on Waveform Similarity (WSOLA) for High Quality Time-Scale Modification of Speech”, ICASSP 1993.
 2. `native/engine/tunner_dj_fx.c`, implementación WSOLA.
 3. `docs/02_use_cases/226_uc_effects_and_dj_audio_graph.md`, UC-226.
+4. Grofit, S. y Lavner, Y. “Time-Scale Modification of Audio Signals Using Enhanced WSOLA With Management of Transients”, IEEE Transactions on Audio, Speech, and Language Processing, 16(1), 2008. https://doi.org/10.1109/TASL.2007.909444.
+5. Driedger, J. y Müller, M. “A Review of Time-Scale Modification of Music Signals”, Applied Sciences 6(2), 2016. https://doi.org/10.3390/app6020057.

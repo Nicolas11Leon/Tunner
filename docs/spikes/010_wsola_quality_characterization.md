@@ -32,6 +32,14 @@ Crear entradas sintéticas con semilla fija: senos, acordes no coincidentes entr
 - **Hallazgo de transientes:** una prueba exploratoria con seno de 440 Hz más impulsos de amplitud 0.9 a frames 6000, 12000, 18000, 24000, 30000 y 36000 perdió el primer impulso a ratio 2.0. Para el frame 6000 (posición de salida esperada 3000), la ventana ±1024 alrededor del punto esperado solo alcanzó el fondo senoidal (~0.08). El caso se mantiene documentado como fallo de caracterización, no como test verde; evidencia un defecto que necesita solución transitoria antes de cerrar #651.
 - **Cobertura aún abierta:** definir y corregir preservación temporal de transientes, cambio de ratio sostenido en un track real y medición end-to-end del callback. No se afirma aún que #651 esté completo.
 
+## Referencias
+
+1. Verhelst, W. y Roelands, M. “An Overlap-Add Technique Based on Waveform Similarity (WSOLA) for High Quality Time-Scale Modification of Speech”, ICASSP 1993. [PDF](https://sps.ewi.tudelft.nl/Education/courses/ee4c03/assignments/audio_lpc/roelands93icassp.pdf).
+2. Grofit, S. y Lavner, Y. “Time-Scale Modification of Audio Signals Using Enhanced WSOLA With Management of Transients”, IEEE Transactions on Audio, Speech, and Language Processing, 16(1), 2008. [DOI](https://doi.org/10.1109/TASL.2007.909444).
+3. Driedger, J. y Müller, M. “A Review of Time-Scale Modification of Music Signals”, Applied Sciences 6(2), 2016. [Artículo](https://www.mdpi.com/2076-3417/6/2/57).
+
+La literatura reconoce limitaciones del WSOLA estándar en transientes musicales y propone detección y tratamiento específico de esas regiones; por eso el fallo observado requiere diseño de transientes, no solo ampliar la tolerancia de correlación.
+
 ## Criterio de salida
 
 Cada métrica debe incluir señal, ratio, tamaño de bloque, sample rate, tolerancia, plataforma, compilador y comandos exactos. La regresión estéreo ya confirma un defecto y una corrección; cerrar el issue requiere cubrir los casos pendientes y medir el presupuesto de callback.
