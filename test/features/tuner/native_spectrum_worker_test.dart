@@ -107,6 +107,99 @@ void main() {
     });
 
     test(
+      'sparse spectral sweep matches Dart from low to Nyquist bins',
+      () async {
+        if (!Platform.isLinux || !library.existsSync()) return;
+        const sampleRate = 44100;
+        for (final fftSize in <int>[4096, 8192]) {
+          final worker = NativeSpectrumWorkerFfi(
+            libraryPath: library.absolute.path,
+          );
+          worker.configure(fftSize: fftSize, sampleRate: sampleRate);
+          try {
+            final bins = <int>[1, 7, 41, 255, fftSize ~/ 4, fftSize ~/ 2 - 1];
+            final input = Float64List.fromList(
+              List<double>.generate(fftSize, (sample) {
+                var value = 0.0;
+                for (final bin in bins) {
+                  value +=
+                      0.12 * math.sin(2.0 * math.pi * bin * sample / fftSize);
+                }
+                return value;
+              }),
+            );
+            expect(worker.submit(input, start: 0, length: fftSize), isTrue);
+            await Future<void>.delayed(const Duration(milliseconds: 25));
+            expect(worker.readLatest(), fftSize ~/ 2 + 1);
+
+            final reference = Radix2FftEngine(
+              fftSize,
+            ).computeMagnitudeSpectrum(input, length: fftSize);
+            for (var bin = 0; bin < reference.length; bin++) {
+              expect(
+                worker.magnitudes[bin],
+                closeTo(reference[bin], 1e-9),
+                reason: 'fft=$fftSize bin=$bin',
+              );
+            }
+            for (final bin in bins) {
+              expect(worker.magnitudes[bin], greaterThan(0.1));
+            }
+          } finally {
+            worker.dispose();
+          }
+        }
+      },
+    );
+
+    test(
+      'concurrent publication never exposes a torn spectral snapshot',
+      () async {
+        if (!Platform.isLinux || !library.existsSync()) return;
+        const fftSize = 4096;
+        const sampleRate = 44100;
+        final worker = NativeSpectrumWorkerFfi(
+          libraryPath: library.absolute.path,
+        );
+        addTearDown(worker.dispose);
+        worker.configure(fftSize: fftSize, sampleRate: sampleRate);
+
+        Float64List tone(int bin) => Float64List.fromList(
+          List<double>.generate(
+            fftSize,
+            (sample) => 0.7 * math.sin(2.0 * math.pi * bin * sample / fftSize),
+          ),
+        );
+        final inputs = <Float64List>[tone(41), tone(83)];
+        final references = inputs
+            .map(
+              (input) => Radix2FftEngine(
+                fftSize,
+              ).computeMagnitudeSpectrum(input, length: fftSize),
+            )
+            .toList();
+        var observed = 0;
+
+        for (var iteration = 0; iteration < 400; iteration++) {
+          final input = inputs[iteration % inputs.length];
+          worker.submit(input, start: 0, length: fftSize);
+          await Future<void>.delayed(const Duration(microseconds: 250));
+          final count = worker.readLatest();
+          if (count == 0) continue;
+          observed++;
+          final snapshot = Float64List.fromList(worker.magnitudes);
+          expect(
+            _matchesAnySpectrum(snapshot, references),
+            isTrue,
+            reason: 'torn snapshot observed at iteration $iteration',
+          );
+        }
+
+        expect(observed, greaterThan(0));
+      },
+    );
+
+    test(
       'DSP pipeline observes native snapshots but keeps current-frame Dart output',
       () async {
         if (!Platform.isLinux || !library.existsSync()) return;
@@ -166,6 +259,20 @@ void main() {
       },
     );
   });
+}
+
+bool _matchesAnySpectrum(Float64List actual, List<Float64List> candidates) {
+  for (final candidate in candidates) {
+    var matches = true;
+    for (var bin = 0; bin < actual.length; bin++) {
+      if ((actual[bin] - candidate[bin]).abs() > 1e-9) {
+        matches = false;
+        break;
+      }
+    }
+    if (matches) return true;
+  }
+  return false;
 }
 
 extension on Float64List {

@@ -51,6 +51,11 @@ sequenceDiagram
 ## Postcondiciones
 El análisis de producción corresponde al frame PCM actual; la UI no calcula FFT ni espera. El prototipo C no modifica la salida de audio.
 
+## Verificación
+- Contrastar todos los bins con Dart para ventanas compuestas; el sweep cubre N=4096/8192 y bins bajos, medios y cercanos a Nyquist con error absoluto máximo `1e-9`.
+- Intercalar 400 publicaciones y lecturas mientras el hilo C procesa; cada snapshot visible debe coincidir íntegramente con una ventana de entrada válida.
+- Ejecutar la suite focalizada en CI Linux junto a lifecycle, saturación acotada y fallback.
+
 ## Flujos alternativos / error
 - Asset ausente: fallback Dart explícito.
 - Ring lleno: descartar según política y contar aparte.

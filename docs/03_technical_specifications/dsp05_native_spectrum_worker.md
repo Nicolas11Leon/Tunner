@@ -39,8 +39,8 @@ Comparar Dart/C11 por plataforma: costo de cálculo por ventana, latencia de pub
 - [x] Android APK Release del fallback Dart compila.
 - [ ] Asset C11 Android y CI remota; el worker no se incluye en el APK actual.
 - [x] Impulso y saturación acotada.
-- [ ] Saturación/concurrencia prolongada y barrido espectral.
-- [ ] Benchmark AOT por plataforma habilitada antes de cualquier cambio del valor por defecto.
+- [ ] Sweep diferencial de bins 1, 7, 41, 255, N/4 y N/2−1 para N=4096/8192, más 400 ciclos de publicación/lectura que rechazan snapshots rasgados; tests añadidos, CI pendiente.
+- [ ] Saturación prolongada adicional y benchmark AOT por plataforma habilitada antes de cualquier cambio del valor por defecto.
 
 ## 7. Referencias
 - [UC-286](../02_use_cases/286_uc_dsp05_native_spectrum_worker.md)

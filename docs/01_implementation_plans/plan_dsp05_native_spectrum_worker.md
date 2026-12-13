@@ -15,7 +15,8 @@ Usar toolchain C11/Flutter existente; no añadir dependencias sin justificar. Ri
 1. [x] Formalizar N/hop/tasa/ventana/escala/tolerancias; preservar API Dart.
 2. [x] Añadir hilo C11 fuera del callback, ring acotado, slots con pin versionado y cierre con confirmación de join.
 3. [x] Añadir envío opt-in para medir el worker sin sustituir el espectro Dart; nunca consumir snapshots sin identidad de frame.
-4. [ ] Completar barrido, estrés prolongado, CI remota y validación de assets por plataforma antes de reconsiderar adopción.
+4. [ ] Completar CI remota y validación de assets por plataforma antes de reconsiderar adopción.
+5. [x] Añadir sweep diferencial de bins bajos, medios y cercanos a Nyquist para N=4096/8192 y estrés concurrente de 400 publicaciones con detección de snapshots rasgados; pendiente ejecución CI.
 
 ## 4. Rollback
 Desactivar ruta C y volver a Dart; retirar puente si no supera benchmark.
@@ -25,4 +26,5 @@ Desactivar ruta C y volver a Dart; retirar puente si no supera benchmark.
 - [x] Snapshots consistentes y tolerancia diferencial documentada; el pipeline siempre usa el FFT del frame actual en Dart.
 - [ ] CI completa por target con asset; el build Android valida solo el fallback Flutter y no incluye el worker C.
 - [x] Benchmark Linux cuantifica que C no mejora el costo de cálculo; mantenerlo opt-in y no adoptar por defecto.
+- [ ] Validar en CI sweep espectral de dos tamaños FFT y concurrencia publicación/lectura bajo carga.
 - [x] ADR, especificación y UC actualizados; spike registra evidencia local.
