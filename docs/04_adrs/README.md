@@ -309,7 +309,9 @@
 - [0269: Architecture Decision Record (ADR) 0269: Atomización de God Classes Restantes (ARCH-10)](0269_god_classes_atomization_arch10.md)
 - [0270: ADR 0270: Auditoría de Dependencias, Higiene del Repositorio y Spikes DSP](0270_dependencies_hygiene_and_dsp_spikes.md)
 - [0271: ADR 0271: Versión de Esquema de Proyecto y Endurecimiento de Directorios y Transcodificación](0271_versioned_project_schema_and_platform_dirs.md)
+- [0271: ADR-0271: Revisión local de polifonía OMR](0271_omr_polifonia_revision_local.md)
 - [0272: ADR 0272: Extracción del Shared Kernel `core/music_domain` y Eliminación de SCCs de Dominio (`ARCH-02`)](0272_shared_kernel_core_music_domain_zero_scc.md)
+- [0272: ADR-0272: Frontera de presentación sin adaptadores](0272_arch08_zero_presentation_boundary.md)
 - [0273: Architecture Decision Record: ADR-0273 - Critical I/O TempDir Isolation and UI State Assertions](0273_critical_io_tempdir_and_ui_state_assertions.md)
 - [0274: ADR-0274: Inyección de Dependencias Tipada sobre Service Locator y Singletons Ocultos](0274_typed_di_over_service_locator_and_singletons.md)
 - [0275: Architecture Decision Record (ADR) 0275: Atomización de TunerViewModel en Controladores Cohesivos (US-10)](0275_tuner_viewmodel_controller_decomposition.md)
@@ -328,7 +330,9 @@
 
 ### ADR-0285 a ADR-0300
 - [0290: ADR: Inyección del motor FFI en la matriz de audio](0290_mcp_audio_matrix_ffi_injection.md)
+- [0291: ADR-0291: Límite LOC en fuentes modificadas de CI](0291_arch21_loc_limit_changed_sources_ci.md)
 - [0292: ADR-0292: Inyección explícita de logger en los composition roots](0292_explicit_logger_composition_roots.md)
+- [0292: ADR-0292: Configuración de estabilidad de afinación](0292_tuner_pitch_stability_configuration.md)
 - [0293: ADR-0293: Estado privado de rampas DSP](0293_dsp04_estado_privado_rampas.md)
 - [0294: ADR-0294: Catálogo de constantes DSP documentadas](0294_catalogo_constantes_dsp.md)
 - [0295: ADR-0295: Mixin de partes para síntesis de stems](0295_stem_synthesizer_part_mixins.md)
@@ -346,3 +350,12 @@
 ### ADR-0311 a ADR-0320
 
 - [0312: ADR-0312: Fuzzing determinista de parsers musicales](0312_deterministic_parser_mutation_fuzzing.md)
+
+### ADR heredados sin número
+
+- [Notación: repeticiones y saltos en páginas PDF](adr_notation_02_pdf_pages_repeats.md)
+- [ARCH-05: Matriz de audio y colaboradores](arch05_audio_matrix_collaborators.md)
+- [ARCH-04: Puerto de patchbay](arch_04_patchbay_port.md)
+- [ARCH-06: Pipeline OMR](arch_06_omr_pipeline.md)
+- [ARCH-01: Puerto de motor de audio](audio_engine_port_arch01.md)
+- [ARCH-02: Puerto de transporte de reloj](clock_transport_port_arch02.md)

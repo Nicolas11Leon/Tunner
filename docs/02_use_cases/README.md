@@ -256,8 +256,11 @@ El catálogo contiene **293 especificaciones** presentes en este directorio. Cad
 | 206 | [Caso de Uso 206: Inyeccion en Vivo de SongPackage en Consola DJ y Retorno a Boveda Multimedia (US-HC-04)](206_uc_dj_workstation_live_score_package_injection_and_vault.md) |
 | 207 | [Caso de Uso 207: Puente de Analizador de Acordes hacia Dron Armonico y Tutor de Entonacion Justa (US-HC-05)](207_uc_chord_analyzer_to_harmonic_drone_and_ji_tutor_bridge.md) |
 | 208 | [Caso de Uso 208: Generacion de Ejercicios Remediales desde Notas Criticas del Reporte de Practica (US-HC-06)](208_uc_remedial_drill_generation_from_practice_report_critical_notes.md) |
+| 208 | [UC-208: Generar release semántico al promover Tunner](208_uc_qa11_release_semantico.md) |
 | 209 | [Caso de Uso 209: Puente Adaptativo de Intervalos Vencidos Ebbinghaus en Entrenador Auditivo (US-HC-07)](209_uc_ebbinghaus_adaptive_ear_trainer_due_intervals_bridge.md) |
+| 209 | [UC-209: Consultar la especificación de módulos MCP](209_uc_qa06_documentacion_modulos_mcp.md) |
 | 210 | [Caso de Uso 210: Puentes de Grabadora en 1 Clic e Ingestion de Tomas en Descompositor (US-HC-08)](210_uc_recorder_one_click_bridges_and_decomposer_take_ingestion.md) |
+| 210 | [UC-210: Auditar y reutilizar constantes DSP documentadas](210_uc_qa15_catalogo_constantes_dsp.md) |
 | 211 | [Caso de Uso 211: Sincronizacion de Transporte de Bucle A-B en ViewModel y Paletas/Skins de Tema (US-UX-11)](211_uc_viewmodel_ab_loop_transport_and_theme_palette_sync.md) |
 | 212 | [Caso de Uso 212: Previsualizacion de Nota Fantasma SMuFL en Hover sobre Lienzo de Partitura (US-UX-12)](212_uc_smufl_ghost_note_hover_preview_in_score_canvas.md) |
 | 213 | [Caso de Uso 213: Inspector Contextual Consciente de Pestana y Panel Lateral de Herramientas (US-UX-13)](213_uc_tab_aware_contextual_inspector_and_sidebar_tools.md) |
@@ -269,7 +272,9 @@ El catálogo contiene **293 especificaciones** presentes en este directorio. Cad
 | 219 | [UC-219: Capturar audio con frecuencia de muestreo efectiva y pipeline sin copias](219_uc_capture_with_effective_sample_rate_and_zero_copy_pipeline.md) |
 | 220 | [UC-220: Analizar acordes, croma y espectro en el Isolate DSP con FFT unica](220_uc_chord_and_chroma_dsp_isolate_fft.md) |
 | 220 | [UC-220: Detectar tono en tiempo real con NSDF por FFT, ventana adaptativa y descarte de backlog](220_uc_fft_nsdf_adaptive_window_and_backlog_drop.md) |
+| 220 | [UC-220: Mantener la síntesis de stems al reorganizar sus módulos](220_uc_qa22_modularizar_sintesis_stems.md) |
 | 221 | [Caso de Uso 221: ChordSymbol y Cifrado de Números Romanos](221_uc_chord_symbol_and_roman_numerals.md) |
+| 221 | [UC-221: Renderizar una partitura offline con renderer modular](221_uc_qa23_renderer_wav_modular.md) |
 | 222 | [Caso de Uso 222: Motor de Audio Nativo Real-Time con Grafo Pull, Buses y Limitador Master](222_uc_miniaudio_pull_graph_engine.md) |
 | 223 | [Caso de Uso 223: Sintesis SoundFont SF2 Nativa con TinySoundFont y Banco General MIDI](223_uc_tinysoundfont_gm_bank.md) |
 | 224 | [Caso de Uso 224: Secuenciador Sample-Accurate y Metronomo dentro del Grafo de Audio](224_uc_sample_accurate_sequencer_metronome.md) |
@@ -320,7 +325,9 @@ El catálogo contiene **293 especificaciones** presentes en este directorio. Cad
 | 259 | [UC-259: Eliminación de Service Locator, Singletons Ocultos y Fallbacks Concretos en Presentación](259_uc_no_service_locator_singletons_fallbacks.md) |
 | 260 | [UC-260: Atomización de TunerViewModel en Controladores Cohesivos (US-10)](260_uc_tuner_viewmodel_atomization.md) |
 | 261 | [Caso de Uso 261: Migración de Tokens de Diseño e Iconografía Canónica (US-9)](261_uc_design_tokens_migration.md) |
+| 261 | [UC-261: Importar y revisar notación OMR polifónica](261_uc_omr_review_polyphony.md) |
 | 262 | [Caso de Uso 111: Biblioteca de Alejandria Musical y Codec Hibrido por Sucesiones Matematicas](262_uc_alexandria_sequence_compression_library.md) |
+| 262 | [UC-262: Verificar presentación sin dependencias de adaptadores](262_uc_arch08_presentacion_sin_adaptadores.md) |
 | 263 | [Caso de Uso 103: Estudio Tactil de Guitarra (Estilo GarageBand) y Modulo MCP Dedicado](263_uc_guitar_garageband_and_mcp.md) |
 | 264 | [Caso de Uso 110: Estudios Interactivos Multi-Instrumento (Piano, Bajo, Bateria) y MCPs Dedicados](264_uc_multi_instrument_garageband_studios_and_mcps.md) |
 | 265 | [Caso de Uso 265: Descompositor Polifónico FFT, Gran Pentagrama (Grand Staff) y Partituras Pregrabadas de Bajo/Ritmo](265_uc_fft_polyphonic_decomposer_and_grand_staff.md) |
@@ -332,6 +339,8 @@ El catálogo contiene **293 especificaciones** presentes en este directorio. Cad
 | 273 | [UC-273: Contrato uniforme de rutas lógicas del workspace (ARCH-09)](273_uc_arch09_workspace_paths.md) |
 | 274 | [UC-274: Aislamiento de adaptadores de Terminal OS (ARCH-10)](274_uc_arch10_terminal_adapter_isolation.md) |
 | 275 | [UC-275: Abrir workspace en el explorador del sistema (ARCH-12)](275_uc_arch12_system_explorer_launcher.md) |
+| 271 | [UC-271: Validar límite LOC en archivos fuente modificados](271_uc_changed_source_loc_limit.md) |
+| 272 | [UC-272: Configurar estabilidad de lectura tonal](272_uc_pitch_stability_configuration.md) |
 | 277 | [UC-277: Carga de archivos de usuario por gateway](277_uc_arch16_presentation_file_reads.md) |
 | 281 | [UC-281: Inmutabilidad profunda del grafo musical](281_uc_arch13_immutable_music_graph.md) |
 | 286 | [UC-286: Worker nativo de espectro en tiempo real (DSP-05)](286_uc_dsp05_native_spectrum_worker.md) |
@@ -341,4 +350,7 @@ El catálogo contiene **293 especificaciones** presentes en este directorio. Cad
 
 | Número | Especificación |
 |---|---|
+| 650 | [Caso de uso 650: Transición de controles de audio](650_dezippering_controles_audio.md) |
+| UC-710 | [UC-710: Importar PDF vectorial por páginas con repeticiones](uc_710_omr_pdf_multipagina_repeticion.md) |
 | UC-715 | [UC-715: Validar y completar un compás](uc_715_validar_compas.md) |
+| UC-809 | [Caso de Uso UX-11: descubrir atajos desde controles de herramientas](uc_809_tooltips_shortcuts_en_herramientas.md) |
