@@ -9,6 +9,7 @@
 #define TUNNER_FX_PI_D 3.14159265358979323846
 #define TUNNER_FX_TWO_PI_D 6.28318530717958647692
 #define TUNNER_FX_MIN_DENOM 1e-12f
+#define TUNNER_FX_WSOLA_TRANSIENT_PEAK_TO_RMS 6.0
 #define TUNNER_FX_DELAY_MASK (TUNNER_FX_DELAY_MAX_FRAMES - 1u)
 #define TUNNER_FX_SINC_HIST_MASK (TUNNER_FX_SINC_HIST_LEN - 1u)
 
@@ -764,6 +765,51 @@ static int32_t _fx_wsola_find_best_delta(
     return best_d;
 }
 
+static int _fx_wsola_find_transient(
+    const float* in_l,
+    const float* in_r,
+    uint32_t in_count,
+    uint32_t start,
+    uint32_t end,
+    uint32_t* transient_pos
+) {
+    if (in_l == NULL || in_r == NULL || transient_pos == NULL ||
+        start >= end || end > in_count || start >= in_count) {
+        return 0;
+    }
+
+    double derivative_energy = 0.0;
+    double peak_derivative_energy = 0.0;
+    uint32_t peak_pos = start;
+    uint32_t derivative_count = 0u;
+    uint32_t first = (start > 0u) ? start : 1u;
+    for (uint32_t i = first; i < end; ++i) {
+        double dl = (double)in_l[i] - (double)in_l[i - 1u];
+        double dr = (double)in_r[i] - (double)in_r[i - 1u];
+        double derivative_squared = dl * dl + dr * dr;
+        derivative_energy += derivative_squared;
+        derivative_count++;
+        if (derivative_squared > peak_derivative_energy) {
+            peak_derivative_energy = derivative_squared;
+            peak_pos = i;
+        }
+    }
+    if (derivative_count == 0u) return 0;
+
+    double rms_derivative_energy = derivative_energy / (double)derivative_count;
+    /* For a steady sinusoid, the stereo derivative-vector peak/RMS ratio is
+     * about sqrt(2). A ratio of 6 (15.6 dB) rejects periodic content while
+     * retaining abrupt musical attacks in either channel. */
+    if (rms_derivative_energy <= 1e-24 ||
+        peak_derivative_energy <=
+            TUNNER_FX_WSOLA_TRANSIENT_PEAK_TO_RMS *
+                TUNNER_FX_WSOLA_TRANSIENT_PEAK_TO_RMS * rms_derivative_energy) {
+        return 0;
+    }
+    *transient_pos = peak_pos;
+    return 1;
+}
+
 static void _fx_wsola_compact_input(TunnerWsolaStretcher* w) {
     uint32_t keep_from = (w->next_analysis_pos > (double)TUNNER_FX_WSOLA_TOLERANCE)
                              ? (uint32_t)floor(w->next_analysis_pos - (double)TUNNER_FX_WSOLA_TOLERANCE)
@@ -826,14 +872,40 @@ TUNNER_FX_EXPORT uint32_t tunner_wsola_process_stereo(
                 is_first_frame = 1;
                 opt = 0;
             } else {
-                int32_t delta = _fx_wsola_find_best_delta(
-                    w->in_l,
-                    w->in_r,
-                    w->in_count,
-                    w->ref_l,
-                    w->ref_r,
-                    nom
-                );
+                uint32_t analysis_advance = (uint32_t)llround((double)hop * tempo_ratio);
+                if (analysis_advance == 0u) analysis_advance = 1u;
+                uint32_t transient_pos = 0u;
+                uint32_t transient_end = (uint32_t)nom + analysis_advance;
+                if (transient_end > w->in_count) transient_end = w->in_count;
+
+                int32_t delta;
+                if (_fx_wsola_find_transient(
+                        w->in_l,
+                        w->in_r,
+                        w->in_count,
+                        (uint32_t)nom,
+                        transient_end,
+                        &transient_pos
+                    )) {
+                    /* Map the attack into the output hop's nominal time. Clamp
+                     * to the existing WSOLA search tolerance to preserve the
+                     * processor's bounded lookahead and callback work. */
+                    double output_offset =
+                        ((double)transient_pos - (double)nom) / tempo_ratio;
+                    int32_t anchored_pos = (int32_t)llround((double)transient_pos - output_offset);
+                    delta = anchored_pos - nom;
+                    if (delta < -(int32_t)tol) delta = -(int32_t)tol;
+                    if (delta > (int32_t)tol) delta = (int32_t)tol;
+                } else {
+                    delta = _fx_wsola_find_best_delta(
+                        w->in_l,
+                        w->in_r,
+                        w->in_count,
+                        w->ref_l,
+                        w->ref_r,
+                        nom
+                    );
+                }
                 opt = nom + delta;
                 if (opt < 0) opt = 0;
                 if ((uint32_t)opt + win > w->in_count) {

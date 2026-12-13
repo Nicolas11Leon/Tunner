@@ -26,21 +26,21 @@ Medir el WSOLA nativo ya integrado por pista y eliminar solo defectos audibles r
 ## 3. Plan Paso a Paso de Ejecución
 
 ### Paso 1: Corpus y línea base
-- [ ] Generar señales deterministas mono/estéreo: seno, suma polifónica, impulsos/percusivos y canales con fase/contenido distinto.
-- [ ] Medir ratios 0.5, 0.85, 1.15 y 2.0, longitud, pitch en regiones estables, salto entre muestras, conservación de transientes y energía por canal.
-- [ ] Ejecutar fragmentación en bloques, cambios de ratio, entrada parcial, silencio y EOF con el mismo estado persistente.
+- [x] Generar señales deterministas mono/estéreo: tonos simples y compuestos, impulsos/percusivos y canales con contenido distinto.
+- [x] Medir ratios 0.5, 0.85, 1.15 y 2.0, longitud, pitch en regiones estables, salto entre muestras, conservación de transientes y balance L/R.
+- [x] Ejecutar fragmentación en bloques, cambios de ratio, entrada parcial, silencio y EOF con el mismo estado persistente.
 
 ### Paso 2: Diagnóstico y corrección
 - [x] Identificar defectos repetibles y guardar línea base numérica antes de modificar el DSP.
 - [x] Corregir el error de selección estéreo medido; la búsqueda ahora puntúa ambos canales.
-- [ ] Corregir la pérdida de transiente reproducible a 2.0x y guardar línea base numérica.
-- [ ] Verificar que cada bloque tiene trabajo acotado y no añade asignaciones, locks o espera activa.
+- [x] Corregir la pérdida de transiente reproducible a 2.0x y guardar línea base numérica.
+- [x] Verificar que el código añadido tiene trabajo acotado y no añade asignaciones, locks o espera activa.
 
 ### Paso 3: Validación y documentación
 - [x] Ejecutar build CMake Linux, `flutter analyze --no-pub` y prueba Flutter del grafo dirigida.
 - [ ] Ejecutar builds Android y Sonar y verificar CI completo.
-- [ ] Registrar hardware, compilador, block size, ratios, métricas y resultados en el spike de calidad.
-- [ ] Actualizar UC-226 y la especificación con el comportamiento observado y los límites reales.
+- [x] Registrar hardware, compilador, block size, ratios, métricas y resultados en el spike de calidad.
+- [x] Actualizar UC-226 y la especificación con el comportamiento observado y los límites reales.
 
 ## 4. Estrategia de Rollback
 
@@ -49,8 +49,8 @@ Medir el WSOLA nativo ya integrado por pista y eliminar solo defectos audibles r
 
 ## 5. Criterios de Aceptación
 
-- [ ] Corpus reproducible y resultados de referencia adjuntos al spike.
-- [ ] Pruebas de límites de ratio, mono/estéreo, transientes y estado incremental pasan de forma determinista.
-- [ ] Sin regresión de pitch/duración, salto de bloque, balance estéreo o tiempo de callback respecto a línea base.
-- [ ] Cero asignaciones, locks y busy-waiting añadidos al callback.
+- [x] Corpus reproducible y resultados de referencia adjuntos al spike.
+- [x] Pruebas de límites de ratio, mono/estéreo, transientes, silencio, EOF y estado incremental pasan de forma determinista.
+- [x] Sin regresión de pitch/duración, salto de bloque, balance estéreo o tiempo de render del grafo respecto al presupuesto.
+- [x] Cero asignaciones, locks y busy-waiting añadidos al callback por el detector y la selección de fase.
 - [ ] Pruebas, análisis, builds Linux/Android y Sonar pasan; plan, especificación, UC y ADR están actualizados.

@@ -8,13 +8,13 @@
 
 ## 1. Resumen Ejecutivo
 
-El motor C11 de Tunner ya procesa tempo con WSOLA persistente por pista y preservación de tono cuando Key Lock está activo. La cobertura previa solo caracterizaba un tono mono en 1.25x y 0.80x. Esta especificación define una evaluación reproducible de extremos de tempo, transientes, señales polifónicas, estéreo y procesamiento por bloques, antes de modificar el algoritmo.
+El motor C11 de Tunner procesa tempo con WSOLA persistente por pista y Key Lock. La cobertura previa solo caracterizaba un tono mono en 1.25x y 0.80x. La caracterización añadió tonos compuestos, ataques, estéreo y estado incremental; detectó y corrigió una pérdida de transientes y una desviación de tono en L/R.
 
 ## 2. Contexto del Problema y Justificación Teórica
 
 ### 2.1 Estado actual
 
-`TunnerWsolaStretcher` usa ventana Hann de 1024 muestras, salto de síntesis de 512 muestras y tolerancia de búsqueda de ±256 muestras. El avance de análisis es `hop * tempo_ratio`; por tanto, para entrada de duración `N`, la duración esperada es aproximadamente `N / tempo_ratio`, con desviación acotada por latencia/cola y bloques incompletos. La línea base calculaba la correlación de búsqueda solo con L: para L=440 Hz/R=660 Hz a 1.15x, R salió a 696.83 Hz. El selector ahora puntúa ambas referencias estéreo conjuntamente y la regresión comprueba ambos pitches con ±10 Hz a los cuatro ratios en bloques de 256 frames.
+`TunnerWsolaStretcher` usa ventana Hann de 1024 muestras, salto de síntesis de 512 muestras y tolerancia de búsqueda de ±256 muestras. El avance de análisis es `hop * tempo_ratio`; la duración esperada es aproximadamente `N / tempo_ratio`, con desviación por cola, retardo y bloques incompletos. La línea base calculaba correlación solo con L: para L=440 Hz/R=660 Hz a 1.15x, R salió a 696.83 Hz. La búsqueda ahora compara L/R de forma conjunta. También detecta ataques dentro del avance de análisis y ajusta la posición candidata para ubicarlos en el tiempo de salida nominal, limitada por la tolerancia ya existente.
 
 ### 2.2 Métricas
 
@@ -24,6 +24,8 @@ El motor C11 de Tunner ya procesa tempo con WSOLA persistente por pista y preser
 - Preservación de transientes: error de posición y amplitud de picos de impulso, comparados con el mapeo temporal `t_out ≈ t_in / r`.
 - Balance estéreo: diferencia en dB entre energías L/R en regiones coincidentes, contrastada con la referencia de entrada.
 - Tiempo real: duración máxima y percentiles del procesamiento por bloque frente al presupuesto `frames / sample_rate`; indicar CPU, compilador, build y tracks activos.
+- Detección de ataque: para cada muestra de análisis se evalúa `u[n] = (ΔL[n])² + (ΔR[n])²`. Se clasifica ataque si `max(u) > 6² * mean(u)` en el tramo analizado. El umbral peak/RMS de 6 equivale a 15.6 dB y excede la relación cercana a √2 de una señal sinusoidal estacionaria; su propósito es evitar que tonos periódicos activen el anclaje.
+- Alineación de ataque: para ratio `r`, posición de análisis nominal `a` y ataque `t`, el offset nominal dentro del hop de salida es `d = (t-a)/r`; se elige `s = t-d` y se limita `s-a` a ±256 muestras. Así no se amplía la ventana de búsqueda ni el lookahead del callback.
 
 Las tolerancias no se fijan antes de ejecutar la línea base: se derivarán del retardo fijo del procesador, los controles de referencia y la variación entre ejecuciones. No se afirmará calidad perceptual a partir de un solo seno o de una métrica de muestras.
 
@@ -33,10 +35,10 @@ Las tolerancias no se fijan antes de ejecutar la línea base: se derivarán del 
 
 - **REQ-01:** mantener soporte de `tempo_ratio` `[0.5, 2.0]`, acotando valores no finitos según el contrato existente.
 - **REQ-02:** preservar el tono en señales estacionarias y la duración aproximada en ratios 0.5, 0.85, 1.15 y 2.0.
-- **REQ-03:** seleccionar coincidencias WSOLA con correlación normalizada conjunta de ambos canales y preservar sus tonos relativos; la prueba estéreo mide ambos canales dentro de ±10 Hz en tonos estables.
+- **REQ-03:** seleccionar coincidencias WSOLA con correlación normalizada conjunta de ambos canales y preservar sus tonos relativos; la prueba estéreo mide ambos canales dentro de ±10 Hz y balance RMS L/R con tolerancia ±0.15.
 - **REQ-04:** conservar estado entre llamadas parciales y permitir cambios de ratio sin reiniciar buffers.
 - **REQ-05:** la ruta en tiempo real no asigna memoria, bloquea ni espera activamente.
-- **REQ-06:** preservar posición y energía de transientes dentro de una tolerancia musical definida por corpus; un caso a 2.0x pierde actualmente el impulso de entrada a frame 6000 y mantiene DSP-07 abierto hasta corregirlo.
+- **REQ-06:** preservar energía y posición de impulsos sintéticos a ±256 muestras de `t/r` para ratios 0.5, 0.85, 1.15 y 2.0; la prueba determinista verifica cuatro ataques por ratio.
 
 ### 3.2 Bordes y errores
 
@@ -58,14 +60,15 @@ Sin cambios de UI. La consola mantiene sus controles actuales de tempo y Key Loc
 
 ## 5. Rendimiento y Benchmarking
 
-Registrar coste de bloque para 1, 4 y 8 pistas, sample rate y tamaño de bloque. `native/engine/wsola_block_bench.c` mide el tramo WSOLA aislado; la medición integral debe además incluir decode/source pull, mezcla y efectos para completar el callback dentro de su presupuesto temporal. Informar p50/p95/p99/máximo con hardware y compilador identificados. No declarar un porcentaje de CPU universal sin fijar la máquina de referencia.
+`native/engine/wsola_block_bench.c` mide `tunner_engine_render_block_planar`, incluido source pull de buffers residentes, WSOLA por pista, mezcla, buses, master y limitador. No incluye decodificación de archivos ni planificación/latencia del dispositivo. En el host registrado en el spike, ocho pistas a 128 frames tuvieron p99 máximo 0.271 ms (presupuesto 2.667 ms); ocho pistas a 512 frames tuvieron p99 máximo 0.611 ms (presupuesto 10.667 ms). Informar p50/p95/p99/máximo con hardware y compilador identificados; estos valores no son un presupuesto universal.
 
 ## 6. Plan de Pruebas y Validación
 
-- [ ] Corpus mono/estéreo determinista de seno, acordes, transientes y silencio.
-- [ ] Ratios 0.5, 0.85, 1.15 y 2.0; bloques completos/parciales y cambios de ratio.
-- [ ] Pitch por autocorrelación o estimador espectral validado; medir en ventanas sin transiente.
-- [ ] Builds nativos, prueba Flutter y CI completa con Sonar.
+- [x] Corpus mono/estéreo determinista de tonos compuestos, transientes y silencio.
+- [x] Ratios 0.5, 0.85, 1.15 y 2.0; bloques completos/parciales, EOF y cambio de ratio.
+- [x] Pitch por cruces por cero en ventanas estacionarias; tolerancia ±10 Hz en el corpus de tonos.
+- [x] Build CMake Release, benchmark del grafo, prueba Flutter dirigida y `flutter analyze --no-pub`.
+- [ ] CI remota con builds Android y Sonar.
 
 ## 7. Referencias
 

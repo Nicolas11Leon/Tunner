@@ -1,17 +1,17 @@
 /*
- * Linux microbenchmark for the bounded per-track WSOLA work called by the
- * audio render callback. Build tunner_audio_engine in Release mode, then:
+ * Linux microbenchmark for the full C11 audio render graph with persistent
+ * WSOLA active on 1/4/8 tracks. Build tunner_audio_engine in Release mode:
  *
  * cc -O3 -std=c11 -I native/engine native/engine/wsola_block_bench.c \
  *   -L build/native-engine -Wl,-rpath,$PWD/build/native-engine \
  *   -ltunner_audio_engine -lm -o /tmp/wsola_block_bench
  * /tmp/wsola_block_bench
  *
- * Reports aggregate time for 1/4/8 persistent stretchers per simulated block.
- * It intentionally excludes source decoding and the rest of the engine graph.
+ * Reports render_block_planar time per block, including source pull, all active
+ * track DSP, bus/master processing and the limiter. It excludes OS/device I/O.
  */
 #define _POSIX_C_SOURCE 200809L
-#include "tunner_dj_fx.h"
+#include "tunner_audio_engine.h"
 
 #include <math.h>
 #include <stdint.h>
@@ -62,24 +62,34 @@ int main(void) {
                 const double ratio = ratios[ratio_index];
                 const uint32_t frames = block_sizes[block_index];
                 const int tracks = track_counts[track_index];
-                const uint32_t input_frames = (uint32_t)ceil((double)frames * ratio) + 64u;
-                TunnerWsolaStretcher* stretchers[8] = {NULL};
+                TunnerAudioEngine* engine = tunner_engine_create(48000u, frames);
                 uint64_t elapsed_ns[ITERATIONS];
+                if (engine == NULL) return 1;
 
                 for (int track = 0; track < tracks; ++track) {
-                    stretchers[track] = tunner_wsola_create(48000u);
-                    if (stretchers[track] == NULL) return 1;
+                    if (tunner_engine_load_track_buffer(
+                            engine, (uint32_t)track, input_left, input_right,
+                            MAX_INPUT_FRAMES, 1u) != 0 ||
+                        tunner_engine_enqueue_scalar(
+                            engine, TUNNER_CMD_SET_TRACK_TIME_PITCH,
+                            (uint32_t)track, 0u, 1u, (float)ratio, 0.0f
+                        ) != 0) {
+                        tunner_engine_destroy(engine);
+                        return 1;
+                    }
                 }
 
                 for (int iteration = 0; iteration < ITERATIONS + WARMUP_ITERATIONS; ++iteration) {
                     const uint64_t begin = monotonic_ns();
-                    for (int track = 0; track < tracks; ++track) {
-                        const uint32_t written = tunner_wsola_process_stereo(
-                            stretchers[track], input_left, input_right, input_frames,
-                            output_left, output_right, frames, ratio);
-                        checksum += written > 0u ? output_left[written - 1u] : 0.0f;
-                    }
+                    int32_t status = tunner_engine_render_block_planar(
+                        engine, NULL, NULL, output_left, output_right, frames
+                    );
                     const uint64_t elapsed = monotonic_ns() - begin;
+                    if (status != 0) {
+                        tunner_engine_destroy(engine);
+                        return 1;
+                    }
+                    checksum += output_left[frames - 1u] + output_right[frames - 1u];
                     if (iteration >= WARMUP_ITERATIONS) {
                         elapsed_ns[iteration - WARMUP_ITERATIONS] = elapsed;
                     }
@@ -94,9 +104,7 @@ int main(void) {
                        elapsed_ns[ITERATIONS * 99 / 100] / 1e6,
                        elapsed_ns[ITERATIONS - 1] / 1e6,
                        frames / 48.0);
-                for (int track = 0; track < tracks; ++track) {
-                    tunner_wsola_destroy(stretchers[track]);
-                }
+                tunner_engine_destroy(engine);
             }
         }
     }

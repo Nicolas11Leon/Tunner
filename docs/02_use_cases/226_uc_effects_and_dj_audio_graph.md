@@ -55,7 +55,7 @@ sequenceDiagram
     Service->>FFI: setTrackEqBand / setTrackFilter (con estado biquad persistente)
     UI->>Service: toggleKeyLock / adjustPitch / setReverbSend
     Service->>FFI: setTrackTimePitch(WSOLA + Sinc) / setBusReverb(Freeverb 8+4)
-    Graph->>Graph: Pull fuentes -> WSOLA/Sinc -> EQ LR4 -> Filter -> Delay -> Pan dB -> Bus Reverb/FFT -> Limiter
+    Graph->>Graph: Pull fuentes -> detectar ataque -> WSOLA estéreo/Sinc -> EQ LR4 -> Filter -> Delay -> Pan dB -> Bus Reverb/FFT -> Limiter
     QA->>Graph: Renderizar corpus por bloques y ratios 0.5/0.85/1.15/2.0
     Graph-->>QA: PCM estéreo incremental y métricas de referencia
     QA->>QA: Comparar pitch, duración, transientes y balance L/R
@@ -73,6 +73,7 @@ sequenceDiagram
 ### Postcondiciones
 - El procesamiento de EQ de 3 bandas y filtro bipolar mantiene continuidad de fase y memoria entre bloques consecutivos sin reinicios ni clics.
 - El ajuste de tempo con Key-Lock activo preserva el tono fundamental mediante WSOLA sin cortes entre tramas, y con Key-Lock desactivado remuestrea mediante nucleo *windowed-sinc* con filtro anti-aliasing.
+- La correlación WSOLA usa ambos canales; ante un ataque detectado dentro del avance de análisis, alinea la ventana candidata al instante de salida esperado dentro de la tolerancia de búsqueda existente.
 - El reverberador Freeverb/Schroeder procesa 8 filtros peine en paralelo y 4 paso-todo en serie; la convolucion por IR opera en dominio frecuencial FFT en $O(N \log M)$.
 - El cambio de estado de bypass aplica un crossfade suave libre de clics y el fader de volumen opera en escala logaritmica dB con piso de silencio en $-96.0\text{ dB}$.
 - La validación de WSOLA mide el procesador persistente con tonos, señales polifónicas y transientes; los resultados quedan registrados junto con ratio, bloques, sample rate y entorno.
@@ -84,10 +85,11 @@ sequenceDiagram
 1. Al cargar una pista en Deck A o Deck B, `DjDeckAudioService` y el grafo nativo configuran la reproduccion con `loop: false` por defecto.
 2. El usuario ajusta el fader de volumen de canal; el controlador convierte la posicion normalizada a ganancia en decibelios y la envia por la cola SPSC con rampa lineal por muestra.
 3. El usuario ajusta las perillas de EQ (`LOW`, `MID`, `HIGH`), interruptores `KILL` o la perilla `FILTER` bipolar (`LPF`/`HPF`); el motor actualiza los coeficientes biquad y rampas en caliente conservando los retardos internos (`z1`, `z2`) de cada deck.
-4. Si el usuario modifica el tempo (`pitchMultiplier`) con `KEY LOCK` activo, el modulo WSOLA estira o comprime la linea temporal por similitud de forma de onda preservando la frecuencia fundamental; si `KEY LOCK` esta desactivado, el remuestreador *windowed-sinc* escala velocidad y tono conjuntamente sin aliasing.
+4. Si el usuario modifica el tempo (`pitchMultiplier`) con `KEY LOCK` activo, el modulo WSOLA compara ambos canales, detecta ataques mediante la energía de derivada y alinea la ventana al tiempo de salida nominal dentro de ±256 muestras; en segmentos estacionarios conserva el pitch mediante similitud de forma de onda. Con `KEY LOCK` desactivado, el remuestreador *windowed-sinc* escala velocidad y tono conjuntamente sin aliasing.
 5. Si se activa el envio de reverb o convolucion en bus, el motor procesa las reflexiones mediante Freeverb (8 combs + 4 all-pass) o el convolucionador particionado por FFT.
 6. Al activar o desactivar el bypass de un efecto, la senal transiciona mediante un crossfade por muestra entre senal seca y procesada.
 7. La suite determinista procesa cada ratio soportado usando bloques completos y parciales sin reiniciar el estado; QA compara pitch estacionario, duración, transientes y energía por canal contra la señal de referencia.
+8. Los cambios de ratio durante reproducción conservan el estado persistente, y EOF/silencio generan salida finita sin retener audio obsoleto.
 
 ---
 
