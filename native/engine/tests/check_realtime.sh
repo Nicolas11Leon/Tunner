@@ -23,8 +23,18 @@ cc -std=c11 -D_GNU_SOURCE -O1 -I"$engine_dir" \
   -lm -ldl -pthread -o "$probe_dir/sequencer_abi_v1_test"
 "$probe_dir/sequencer_abi_v1_test"
 cc -std=c11 -D_GNU_SOURCE -O1 -I"$engine_dir" \
+# Validate file streaming and polyphase resampling through the modular engine.
+cc -std=c11 -D_GNU_SOURCE -O1 -I"$engine_dir" \
   "$engine_dir/tests/file_stream_test.c" "$engine_dir"/tunner_*.c \
   -Wl,--wrap=malloc,--wrap=calloc,--wrap=realloc,--wrap=free,--wrap=pthread_mutex_lock \
   -Wl,--wrap=fopen,--wrap=fread,--wrap=fseek,--wrap=fclose,--wrap=open,--wrap=read,--wrap=nanosleep \
   -lm -ldl -pthread -o "$probe_dir/file_stream_test"
 "$probe_dir/file_stream_test" "$engine_dir/tests/fixtures/dsp13b_valid.flac"
+cc -std=c11 -D_GNU_SOURCE -O1 -I"$engine_dir" \
+  "$engine_dir/tests/polyphase_resampler_test.c" "$engine_dir"/tunner_*.c \
+  -lm -ldl -pthread -o "$probe_dir/polyphase_resampler_test"
+"$probe_dir/polyphase_resampler_test"
+cc -std=c11 -D_GNU_SOURCE -O1 -DTUNNER_RESAMPLER_FORCE_SCALAR -I"$engine_dir" \
+  "$engine_dir/tests/polyphase_resampler_test.c" "$engine_dir"/tunner_*.c \
+  -lm -ldl -pthread -o "$probe_dir/polyphase_resampler_scalar_test"
+"$probe_dir/polyphase_resampler_scalar_test"

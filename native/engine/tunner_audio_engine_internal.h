@@ -7,6 +7,7 @@
 
 #include "tunner_audio_engine.h"
 #include "tunner_binaural_panner.h"
+#include "tunner_audio_engine_resampler.h"
 #include "tunner_sequencer_internal.h"
 
 #include <math.h>
@@ -233,6 +234,7 @@ struct TunnerAudioEngine {
     TunnerMasterPcmRing master_capture_ring;
     TunnerPolyNoteVoice poly_voices[TUNNER_ENGINE_MAX_POLY_VOICES];
     TunnerPcmClipSlot clip_slots[TUNNER_ENGINE_MAX_CLIP_SLOTS];
+    TunnerClipResampler* clip_resampler;
 
     uint32_t master_mute;
     uint32_t master_mono;

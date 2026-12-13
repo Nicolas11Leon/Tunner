@@ -15,6 +15,7 @@ TUNNER_ENGINE_EXPORT TunnerAudioEngine* tunner_engine_create(
     engine->block_size = (block_size > 0u && block_size <= TUNNER_ENGINE_MAX_BLOCK_FRAMES)
                              ? block_size
                              : 128u;
+    engine->clip_resampler = tunner_clip_resampler_create();
 
     atomic_init(&engine->is_running, 0);
     atomic_init(&engine->dropped_commands, 0u);
@@ -139,6 +140,7 @@ TUNNER_ENGINE_EXPORT void tunner_engine_destroy(TunnerAudioEngine* engine) {
             slot->right = NULL;
         }
     }
+    tunner_clip_resampler_destroy(engine->clip_resampler);
     free(engine);
 }
 
