@@ -1,4 +1,4 @@
-# UC-275: Silenciar telemetría UI en vistas inactivas
+# UC-283: Silenciar telemetría UI en vistas inactivas
 
 ## Actor, precondiciones y postcondiciones
 

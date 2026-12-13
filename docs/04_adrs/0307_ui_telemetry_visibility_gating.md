@@ -1,4 +1,4 @@
-# ADR-0299: Gate de telemetría UI por visibilidad de vista
+# ADR-0307: Gate de telemetría UI por visibilidad de vista
 
 - **Estado:** Accepted
 - **Fecha:** 2026-12-13

@@ -6,7 +6,7 @@
 - **Título de la Implementación:** Silenciar publicaciones UI en vistas inactivas
 - **Fase del Proyecto:** Global, eficiencia energética y captura de audio
 - **Estado:** Propuesto
-- **ADR Relacionado:** [ADR-0299](../04_adrs/0299_ui_telemetry_visibility_gating.md)
+- **ADR Relacionado:** [ADR-0307](../04_adrs/0307_ui_telemetry_visibility_gating.md)
 - **Documento Funcional Base:** [Especificación PERF-US-5.1](../03_technical_specifications/perf_us_5_1_hidden_tab_telemetry.md)
 
 ## 1. Alcance y Objetivos
