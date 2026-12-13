@@ -7,7 +7,8 @@ import 'package:tunner/features/transcription/domain/audio_to_score_transcriptio
 import 'package:tunner/features/universal_importer/data/universal_score_importer_service.dart';
 
 class _CapturingLogger implements IStudioLogger {
-  final warnings = <({String tag, String message, Object? error})>[];
+  final warnings =
+      <({String tag, String message, Object? error, StackTrace? stackTrace})>[];
 
   @override
   void error(
@@ -24,7 +25,12 @@ class _CapturingLogger implements IStudioLogger {
     Object? error,
     StackTrace? stackTrace,
   }) {
-    warnings.add((tag: tag, message: message, error: error));
+    warnings.add((
+      tag: tag,
+      message: message,
+      error: error,
+      stackTrace: stackTrace,
+    ));
   }
 }
 
@@ -62,5 +68,6 @@ void main() {
     expect(logger.warnings.single.tag, 'UniversalScoreImporterService');
     expect(logger.warnings.single.message, contains('fallo.wav'));
     expect(logger.warnings.single.error, isNotNull);
+    expect(logger.warnings.single.stackTrace, isNotNull);
   });
 }

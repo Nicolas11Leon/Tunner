@@ -40,11 +40,11 @@ El registro ocurre solo en rutas de error y queda fuera del callback de audio. S
 
 ## 6. Plan de pruebas y validación
 
-- [ ] Forzar ruta DJ ausente y comprobar registro antes del silencio seguro del deck.
-- [ ] Forzar fallo del isolate y comprobar que registra el error antes del fallback.
-- [ ] Forzar error del proveedor de directorio y comprobar logger y ruta temporal.
-- [ ] Regresar reproducción DJ con grafo ausente, lectura fallida y buffer inválido.
-- [ ] `flutter analyze --no-pub`, suites focalizadas, arquitectura/Tarjan y CI.
+- [x] Forzar ruta DJ ausente y fallo al cargar el grafo; comprobar registro, stack trace y silencio seguro del deck.
+- [x] Forzar fallo del isolate y comprobar que registra el error y stack trace antes del fallback.
+- [x] Forzar error del proveedor de directorio y comprobar logger, stack trace y ruta temporal.
+- [x] Verificar la reproducción DJ con grafo ausente, lectura fallida y buffer inválido mediante los tests de regresión del servicio.
+- [ ] `flutter analyze --no-pub`, suites focalizadas, arquitectura/Tarjan y CI completo sobre el commit actualizado.
 
 ## 7. Referencias
 

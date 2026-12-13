@@ -5,7 +5,8 @@ import 'package:tunner/core/logging/domain/i_studio_logger.dart';
 import 'package:tunner/features/persistence/data/json_local_persistence_service.dart';
 
 class _CapturingLogger implements IStudioLogger {
-  final warnings = <({String tag, String message, Object? error})>[];
+  final warnings =
+      <({String tag, String message, Object? error, StackTrace? stackTrace})>[];
 
   @override
   void error(
@@ -22,7 +23,12 @@ class _CapturingLogger implements IStudioLogger {
     Object? error,
     StackTrace? stackTrace,
   }) {
-    warnings.add((tag: tag, message: message, error: error));
+    warnings.add((
+      tag: tag,
+      message: message,
+      error: error,
+      stackTrace: stackTrace,
+    ));
   }
 }
 
@@ -45,6 +51,7 @@ void main() {
       expect(logger.warnings, hasLength(1));
       expect(logger.warnings.single.tag, 'JsonLocalPersistenceService');
       expect(logger.warnings.single.error, isA<FileSystemException>());
+      expect(logger.warnings.single.stackTrace, isNotNull);
     },
   );
 }

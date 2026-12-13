@@ -3,7 +3,7 @@
 - **ID del Plan:** PLAN-FASE1-ARCH-2026-642
 - **Título de la Implementación:** Registro contextual de fallos absorbidos en audio, persistencia e importación
 - **Fase del Proyecto:** Fase 1
-- **Estado:** Propuesto
+- **Estado:** Validación local completada; CI de la actualización pendiente
 - **ADR Relacionado:** [ADR-0302](../04_adrs/0302_arch17_observable_fallback_failures.md)
 - **Documento Funcional Base:** [DOC-ARCH-17](../03_technical_specifications/arch17_observable_fallback_failures.md)
 
@@ -34,8 +34,8 @@ Revertir los cambios de observabilidad si alteran el resultado del fallback o in
 
 ## 5. Criterios de aceptación
 
-- [ ] Todo error operativo absorbido en las rutas modificadas se registra con componente, operación y stack trace.
-- [ ] Los fallbacks conservan el comportamiento actual y se distinguen de capturas secundarias de limpieza o detección de capacidades.
-- [ ] Las pruebas verifican fallback y logging en audio DJ, persistencia e importación.
-- [ ] Inventario de capturas silenciosas actualizado y justificado.
+- [x] Todo error operativo absorbido en las rutas modificadas se registra con componente, operación y stack trace.
+- [x] Los fallbacks conservan el comportamiento actual y se distinguen de capturas secundarias de limpieza o detección de capacidades.
+- [x] Las pruebas verifican fallback y logging en audio DJ, persistencia e importación, e inspeccionan stack traces.
+- [x] Inventario de capturas silenciosas actualizado y justificado.
 - [ ] Ningún archivo fuente modificado supera 700 LOC; analyzer, regresiones, SCC y CI pasan.
