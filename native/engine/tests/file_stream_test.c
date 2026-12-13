@@ -9,6 +9,25 @@
 #include <time.h>
 #include <unistd.h>
 
+static void put_u16(FILE* file, uint16_t value);
+static void put_u32(FILE* file, uint32_t value);
+
+static void write_wave_header(FILE* file, uint32_t frames) {
+    const uint32_t data_bytes = frames * 2u;
+    fwrite("RIFF", 1, 4, file);
+    put_u32(file, 36u + data_bytes);
+    fwrite("WAVEfmt ", 1, 8, file);
+    put_u32(file, 16u);
+    put_u16(file, 1u);
+    put_u16(file, 1u);
+    put_u32(file, 48000u);
+    put_u32(file, 96000u);
+    put_u16(file, 2u);
+    put_u16(file, 16u);
+    fwrite("data", 1, 4, file);
+    put_u32(file, data_bytes);
+}
+
 static void put_u16(FILE* file, uint16_t value) {
     fputc((int)(value & 0xffu), file);
     fputc((int)((value >> 8u) & 0xffu), file);
@@ -22,19 +41,7 @@ static void put_u32(FILE* file, uint32_t value) {
 static int write_wave(const char* path, uint32_t frames) {
     FILE* file = fopen(path, "wb");
     if (file == NULL) return -1;
-    const uint32_t data_bytes = frames * 2u;
-    fwrite("RIFF", 1, 4, file);
-    put_u32(file, 36u + data_bytes);
-    fwrite("WAVEfmt ", 1, 8, file);
-    put_u32(file, 16u);
-    put_u16(file, 1u);
-    put_u16(file, 1u);
-    put_u32(file, 48000u);
-    put_u32(file, 96000u);
-    put_u16(file, 2u);
-    put_u16(file, 16u);
-    fwrite("data", 1, 4, file);
-    put_u32(file, data_bytes);
+    write_wave_header(file, frames);
     for (uint32_t i = 0; i < frames; i++) put_u16(file, 8192u);
     int result = fclose(file);
     return result == 0 ? 0 : -1;
@@ -44,21 +51,10 @@ static int write_sparse_large_wave(const char* path, uint32_t frames) {
     FILE* file = fopen(path, "wb");
     if (file == NULL) return -1;
     const uint32_t data_bytes = frames * 2u;
-    fwrite("RIFF", 1, 4, file);
-    put_u32(file, 36u + data_bytes);
-    fwrite("WAVEfmt ", 1, 8, file);
-    put_u32(file, 16u);
-    put_u16(file, 1u);
-    put_u16(file, 1u);
-    put_u32(file, 48000u);
-    put_u32(file, 96000u);
-    put_u16(file, 2u);
-    put_u16(file, 16u);
-    fwrite("data", 1, 4, file);
-    put_u32(file, data_bytes);
+    write_wave_header(file, frames);
     int result = ftruncate(fileno(file), (off_t)44u + data_bytes);
-    fclose(file);
-    return result;
+    int close_result = fclose(file);
+    return result == 0 && close_result == 0 ? 0 : -1;
 }
 
 static void sleep_one_ms(void) {
@@ -79,16 +75,22 @@ static int render_until_terminal(TunnerAudioEngine* engine, float* output, uint3
 }
 
 int main(void) {
-    char path[] = "/tmp/tunner-file-stream-XXXXXX";
-    int fd = mkstemp(path);
-    if (fd < 0) return 1;
-    close(fd);
+    /* A private 0700 directory prevents other users from swapping test files. */
+    char temp_dir[] = "/tmp/tunner-file-stream-XXXXXX";
+    if (mkdtemp(temp_dir) == NULL) return 1;
+    char path[256];
+    char large_path[256];
+    int path_size = snprintf(path, sizeof(path), "%s/small.wav", temp_dir);
+    int large_path_size = snprintf(
+        large_path, sizeof(large_path), "%s/large.wav", temp_dir
+    );
+    if (path_size < 0 || path_size >= (int)sizeof(path) ||
+        large_path_size < 0 || large_path_size >= (int)sizeof(large_path)) {
+        rmdir(temp_dir);
+        return 1;
+    }
     if (write_wave(path, 4096u) != 0) return 2;
 
-    char large_path[] = "/tmp/tunner-file-stream-large-XXXXXX";
-    fd = mkstemp(large_path);
-    if (fd < 0) return 13;
-    close(fd);
     /* 50 MiB of mono PCM payload, sparse on disk; producer must stop at ring capacity. */
     if (write_sparse_large_wave(large_path, 26214400u) != 0) return 14;
 
@@ -126,6 +128,7 @@ int main(void) {
     tunner_engine_destroy(engine);
     unlink(path);
     unlink(large_path);
+    rmdir(temp_dir);
     puts("file streaming EOF, bounded 50 MiB source, stop and restart passed");
     return 0;
 }
