@@ -5,7 +5,7 @@
 - **Total de User Stories / Issues:** 206
 - **Ordenamiento:** Épica -> Prioridad (`P0` a `P3`) -> US -> Agente Experto -> Importancia -> Dificultad (SP Fibonacci)
 
-Revisión del 13 de diciembre de 2026. Las historias de arquitectura se cotejaron con el código, issues y CI/PR actuales; se ajustaron los alcances vigentes y se marcaron las historias ya satisfechas. La auditoría original de las 205 historias sigue disponible en [Auditoría y ampliación del backlog](../05_audits/2026-12-10_auditoria_qa.md).
+Revisión del 13 de diciembre de 2026. Las historias de arquitectura se cotejaron con el código, issues y CI/PR actuales; se ajustaron los alcances vigentes y se marcaron las historias ya satisfechas. El inventario suma el seguimiento DSP-18-FU (#911), para 206 issues. La auditoría original de las 205 historias sigue disponible en [Auditoría y ampliación del backlog](../05_audits/2026-12-10_auditoria_qa.md).
 
 ## Resumen Ejecutivo por Épica
 

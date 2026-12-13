@@ -36,7 +36,7 @@ La captura PCM16 mono parte de 1024 muestras a 44,1 kHz y solicita 2048 bytes po
 
 ## Backlog consolidado
 
-Las [205 historias del backlog maestro](../01_implementation_plans/BACKLOG_MAESTRO_205_ISSUES_TUNNER.md) están organizadas por diez épicas, con prioridad, puntos e issue individual. Al corte, las 205 estaban abiertas. Incorporamos seis historias de reparación y validación de capacidades existentes, para un total de **211**. Los identificadores de esta tabla son locales al documento. P0 bloquea la entrega o induce una confirmación falsa, P1 afecta un flujo principal y P2 mejora la validación. Los puntos son dificultad relativa.
+El [backlog maestro actual](../01_implementation_plans/BACKLOG_MAESTRO_206_ISSUES_TUNNER.md) contiene 206 issues de GitHub distribuidos en diez épicas. En el corte del 10 de diciembre había 205 issues abiertos; el issue DSP-18-FU (#911) se añadió el 13 de diciembre como follow-up del trabajo de callback ya completado. Esta auditoría propone además seis historias locales de reparación y validación, separadas del conteo de issues. Los identificadores AUD de esta tabla son locales al documento. P0 bloquea la entrega o induce una confirmación falsa, P1 afecta un flujo principal y P2 mejora la validación. Los puntos son dificultad relativa.
 
 | Épica | Historia | Prioridad | Puntos | Criterio de aceptación |
 |---|---|---|---:|---|
