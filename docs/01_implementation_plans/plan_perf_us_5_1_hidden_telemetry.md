@@ -17,7 +17,7 @@ Evitar emisiones de telemetría a widgets que no están visibles sin detener rep
 
 ### 1.2 Límites del Alcance
 
-- **Incluido:** `DjConsoleViewModel` y su notifier de telemetría; extracción de reloj/notifier de playback a `MediaVaultPlaybackController`; vínculo DJ con `TickerMode` en `MainShellBody`; vínculo Media Vault con apertura y cierre de `MediaVaultWorkspaceModal`; pruebas de visibilidad y continuidad de playback.
+- **Incluido:** `DjConsoleViewModel` y su notifier de telemetría; extracción de reloj/notifier de playback a `MediaVaultPlaybackController`; vínculo DJ con `TickerMode` en `MainShellBody`; vínculo Media Vault con apertura y cierre del modal; extracción del panel de timeline del modal para respetar 700 LOC; pruebas de visibilidad y continuidad de playback.
 - **Excluido:** cancelar relojes requeridos para mantener playback, reiniciar el audio al ocultar una vista, reducir la frecuencia del DSP o apagar servicios de audio en segundo plano.
 
 ## 2. Dependencias y Tecnologías
@@ -37,6 +37,7 @@ Evitar emisiones de telemetría a widgets que no están visibles sin detener rep
 - [ ] Separar la posición interna de playback de la publicación a `playheadMsNotifier`.
 - [ ] Silenciar publicaciones mientras el modal está cerrado y sincronizar la posición actual al abrirlo.
 - [ ] Conectar apertura/cierre del modal al estado de visibilidad.
+- [ ] Extraer el panel de timeline si el check de LOC detecta que el modal modificado excede 700 líneas.
 
 ### Paso 3: Verificación
 - [ ] Probar ausencia de emisiones ocultas y reanudación inmediata de la UI.

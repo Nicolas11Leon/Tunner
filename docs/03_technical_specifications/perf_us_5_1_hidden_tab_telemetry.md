@@ -58,7 +58,7 @@ Sin cambios en audio engine, almacenamiento ni servicios. Los timers siguen sien
 
 ### 4.3 Presentación
 
-`DjStudioWorkstationView` observa el `TickerMode` heredado y actualiza el ViewModel. `MediaVaultWorkspaceModal` marca visible su ViewModel durante su montaje y lo oculta al disponerlo. `MediaVaultPlaybackController` mantiene el reloj, estado y notifier de playback fuera de `MediaVaultViewModel`; modifica la posición interna en cada tick y sincroniza `ValueNotifier` únicamente si está visible. La extracción deja los archivos fuente bajo el límite de 700 LOC del proyecto.
+`DjStudioWorkstationView` observa el `TickerMode` heredado y actualiza el ViewModel. `MediaVaultWorkspaceModal` marca visible su ViewModel durante su montaje y lo oculta al disponerlo. `MediaVaultPlaybackController` mantiene el reloj, estado y notifier de playback fuera de `MediaVaultViewModel`; modifica la posición interna en cada tick y sincroniza `ValueNotifier` únicamente si está visible. El panel de timeline queda en un widget de presentación propio para que todos los archivos fuente modificados cumplan el límite de 700 LOC del proyecto.
 
 ## 5. Criterios de Rendimiento y Benchmarking
 
