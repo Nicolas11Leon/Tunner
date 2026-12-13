@@ -86,11 +86,7 @@ void main() {
       );
       expect(res.message, contains('Acelerador Nativo FFI'));
       expect(res.message, contains('Nativo Activo:'));
-      expect(
-        res.message.contains('Pure Dart SIMD Fallback') ||
-            res.message.contains('Native C/Rust SIMD'),
-        isTrue,
-      );
+      expect(res.message, contains('No Inicializado'));
     });
   });
 }

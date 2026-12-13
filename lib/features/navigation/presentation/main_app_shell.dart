@@ -15,9 +15,13 @@ import '../../../core/audio/domain/ffi/i_native_dsp_bridge.dart';
 import '../../../core/audio/domain/i_studio_master_dsp_chain.dart';
 import '../../../core/audio/domain/i_studio_audio_device_matrix_service.dart';
 import '../../../core/audio/domain/i_studio_master_clock_service.dart';
+import '../../../core/audio/domain/reverb/schroeder_reverb_engine.dart';
+import '../../../core/audio/domain/spatial/binaural_panner_engine.dart';
+import '../../../core/dsl/domain/studio_os_audio_kernel.dart';
 import '../../../core/audio/presentation/studio_master_hardware_console_widget.dart';
 import '../../../core/audio/presentation/studio_master_meter_mini_pill_widget.dart';
 import '../../../app/terminal_feature_adapters.dart';
+import '../../../app/terminal_audio_kernel_composition.dart';
 import '../../../core/channels/domain/i_studio_patchbay_routing_service.dart';
 import '../../media_vault/presentation/media_vault_viewmodel.dart';
 import 'controllers/main_shell_context.dart';
@@ -193,6 +197,16 @@ class _MainAppShellState extends State<MainAppShell> {
       };
     }
 
+    final terminalAudioKernel = StudioOsAudioKernel();
+    final terminalReverbEngine = SchroederReverbEngine();
+    final terminalSpatialEngine = BinauralPannerEngine();
+    final terminalComposition = TerminalAudioKernelComposition.create(
+      kernel: terminalAudioKernel,
+      matrixService: _audioMatrixService,
+      clockService: _masterClockService,
+      reverbEngine: terminalReverbEngine,
+      spatialEngine: terminalSpatialEngine,
+    );
     _ctx.terminalKernel = TunnerOsKernel(
       onNavigateTab: _fileActions.navigateToTab,
       inputEngine: _audioMatrixService?.inputEngine,
@@ -205,6 +219,12 @@ class _MainAppShellState extends State<MainAppShell> {
       nativeDspBridge: widget.nativeDspBridge ?? _tryRead<INativeDspBridge>(),
       masterDspChain:
           widget.masterDspChain ?? _tryRead<IStudioMasterDspChain>(),
+      audioKernel: terminalAudioKernel,
+      ownsAudioKernel: true,
+      reverbEngine: terminalReverbEngine,
+      spatialEngine: terminalSpatialEngine,
+      kernelBridge: terminalComposition.bridge,
+      heavyComputeRunner: terminalComposition.heavyComputeRunner,
       onDjLoadTrack: (deckId, track) {
         if (track.toLowerCase().contains('elisa')) {
           _ctx.djConsoleViewModel.loadCuratedSong(deckId, 'elisa');

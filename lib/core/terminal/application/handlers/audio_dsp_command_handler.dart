@@ -4,10 +4,10 @@ import '../../../audio/domain/i_studio_audio_device_matrix_service.dart';
 import '../../../audio/domain/i_studio_audio_engine.dart';
 import '../../../audio/domain/i_studio_audio_input_engine.dart';
 import '../../../audio/domain/i_studio_master_clock_service.dart';
+import '../../../audio/domain/i_studio_master_dsp_chain.dart';
 import '../../../audio/domain/reverb/schroeder_reverb_engine.dart';
 import '../../../audio/domain/spatial/binaural_panner_engine.dart';
-import '../../../audio/infrastructure/studio_master_dsp_chain.dart';
-import '../../../concurrency/infrastructure/isolate_heavy_compute_runner.dart';
+import '../../../concurrency/domain/i_heavy_compute_runner.dart';
 import '../../domain/i_terminal_command_handler.dart';
 import '../../domain/tunner_os_command_entity.dart';
 
@@ -21,6 +21,7 @@ class AudioDspCommandHandler implements ITerminalCommandHandler {
   final BinauralPannerEngine? Function() _getSpatialEngine;
   final INativeDspBridge? Function() _getNativeDspBridge;
   final IStudioMasterDspChain? Function() _getMasterDspChain;
+  final IHeavyComputeRunner _heavyComputeRunner;
 
   const AudioDspCommandHandler({
     required IStudioAudioEngine? Function() getOutputEngine,
@@ -31,6 +32,7 @@ class AudioDspCommandHandler implements ITerminalCommandHandler {
     required BinauralPannerEngine? Function() getSpatialEngine,
     required INativeDspBridge? Function() getNativeDspBridge,
     required IStudioMasterDspChain? Function() getMasterDspChain,
+    required IHeavyComputeRunner heavyComputeRunner,
   }) : _getOutputEngine = getOutputEngine,
        _getInputEngine = getInputEngine,
        _getMatrixService = getMatrixService,
@@ -38,7 +40,8 @@ class AudioDspCommandHandler implements ITerminalCommandHandler {
        _getReverbEngine = getReverbEngine,
        _getSpatialEngine = getSpatialEngine,
        _getNativeDspBridge = getNativeDspBridge,
-       _getMasterDspChain = getMasterDspChain;
+       _getMasterDspChain = getMasterDspChain,
+       _heavyComputeRunner = heavyComputeRunner;
 
   @override
   Set<String> get supportedDomains => const {
@@ -149,15 +152,14 @@ class AudioDspCommandHandler implements ITerminalCommandHandler {
       iters = math.min(1000, math.max(1, iters));
       block = math.min(8192, math.max(64, block));
 
-      final res = await runInBackground(() {
-        final chain =
-            masterDspChain ?? StudioMasterDspChain(bridge: nativeDspBridge);
-        try {
-          return chain.runBenchmark(iterations: iters, blockSize: block);
-        } finally {
-          chain.dispose();
-        }
-      });
+      if (masterDspChain == null) {
+        return TunnerOsCommandResult.error(
+          '[ERROR] Cadena DSP no configurada en la raíz de composición.',
+        );
+      }
+      final res = await _heavyComputeRunner.run(
+        () => masterDspChain.runBenchmark(iterations: iters, blockSize: block),
+      );
 
       final report =
           '''
