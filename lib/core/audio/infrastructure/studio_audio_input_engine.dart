@@ -318,20 +318,18 @@ class StudioAudioInputEngine implements IStudioAudioInputEngine {
             );
           }
 
+          final publishPcm = _pcmFrameController.hasListener;
+          final publishRms = _rmsDbController.hasListener;
+          final publishPeak = _peakDbController.hasListener;
+          if (!publishPcm && !publishRms && !publishPeak) return;
+
           final frame = AudioPcmFrame.fromPcm16Bytes(
             bytes: chunk,
             sampleRate: _effectiveSampleRate,
           );
-
-          if (!_pcmFrameController.isClosed) {
-            _pcmFrameController.add(frame);
-          }
-          if (!_rmsDbController.isClosed) {
-            _rmsDbController.add(frame.rmsDb);
-          }
-          if (!_peakDbController.isClosed) {
-            _peakDbController.add(frame.peakDb);
-          }
+          if (publishPcm) _pcmFrameController.add(frame);
+          if (publishRms) _rmsDbController.add(frame.rmsDb);
+          if (publishPeak) _peakDbController.add(frame.peakDb);
         },
         onError: (Object e, StackTrace st) {
           _logger.warning(

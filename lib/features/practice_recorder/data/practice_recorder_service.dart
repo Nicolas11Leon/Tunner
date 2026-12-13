@@ -85,7 +85,7 @@ class PracticeRecorderService
     _amplitudeTimer = Timer.periodic(const Duration(milliseconds: 100), (
       _,
     ) async {
-      if (!_isRecording) return;
+      if (!_isRecording || !_amplitudeController.hasListener) return;
       try {
         final amp = await _recorder.getAmplitude();
         final currentDb = amp.current;
@@ -94,9 +94,7 @@ class PracticeRecorderService
         if (currentDb > -60.0) {
           normalized = ((currentDb + 60.0) / 60.0).clamp(0.0, 1.0);
         }
-        if (!_amplitudeController.isClosed) {
-          _amplitudeController.add(normalized);
-        }
+        _amplitudeController.add(normalized);
       } catch (e, st) {
         StudioDebugLogger.instance.warning(
           'PracticeRecorderService',

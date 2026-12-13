@@ -100,7 +100,7 @@ class StudioMasterCaptureService implements IStudioMasterCaptureService {
 
     _durationTicker?.cancel();
     _durationTicker = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (!_durationController.isClosed && _isCapturing) {
+      if (_durationController.hasListener && _isCapturing) {
         _durationController.add(_stopwatch.elapsed);
       }
     });

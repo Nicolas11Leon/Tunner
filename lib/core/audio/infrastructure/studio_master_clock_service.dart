@@ -250,10 +250,10 @@ class StudioMasterClockService
         _currentBeat = beatInBar;
         _currentMeasure = measure;
 
-        if (!_beatStreamController.isClosed) {
+        if (_beatStreamController.hasListener) {
           _beatStreamController.add(_currentBeat);
         }
-        if (_currentBeat == 1 && !_downbeatStreamController.isClosed) {
+        if (_currentBeat == 1 && _downbeatStreamController.hasListener) {
           _downbeatStreamController.add(true);
         }
 
