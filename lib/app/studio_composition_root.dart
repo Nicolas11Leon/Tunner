@@ -378,6 +378,7 @@ class StudioCompositionRoot {
         audioEngine: audioEngine,
         audioTranscoder: audioTranscoder,
         graphEngine: nativeAudioEngine,
+        logger: logger,
       ),
       audioSynthesizer: audioSynthesizerService,
       fileSystemRepository: fileSystemService.fileSystemRepository,
