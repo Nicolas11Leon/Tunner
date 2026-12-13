@@ -26,6 +26,11 @@ add_library(tunner_audio_engine SHARED
     tunner_dj_fx.h
     tunner_binaural_panner.c
     tunner_binaural_panner.h
+    tunner_resampler.c
+    tunner_wsola.c
+    tunner_freeverb.c
+    tunner_convolver.c
+    tunner_dj_fx_internal.h
 )
 
 target_include_directories(tunner_audio_engine PUBLIC

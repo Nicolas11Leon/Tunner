@@ -23,3 +23,8 @@ Caracterizar el procesador con entradas deterministas, ratios extremos y métric
 - La búsqueda de candidatos ahora carga dos canales, elevando el coste aritmético de correlación; medir bajo carga de varias pistas y comparar con el presupuesto del callback.
 - El detector agrega una pasada lineal y unas pocas operaciones escalares por ventana; el benchmark de `render_block_planar` mide el coste agregado del grafo para 1/4/8 pistas.
 - El detector usa un umbral verificable con tonos y ataques sintéticos; los resultados no sustituyen escucha subjetiva ni corpus de grabaciones reales.
+
+
+## Organización de módulos
+
+La implementación de WSOLA reside en `native/engine/tunner_wsola.c`, separada del resto de procesadores de `tunner_dj_fx.c`. El módulo privado `tunner_dj_fx_internal.h` comparte utilidades escalares entre unidades C. CMake y `hook/build.dart` compilan todos los módulos. Esta separación mantiene cada fuente modificada bajo el límite de 700 líneas aplicado por CI y facilita revisar DSP por responsabilidad sin cambiar la API FFI.

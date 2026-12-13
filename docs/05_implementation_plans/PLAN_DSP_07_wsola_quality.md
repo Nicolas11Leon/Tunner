@@ -54,3 +54,8 @@ Medir el WSOLA nativo ya integrado por pista y eliminar solo defectos audibles r
 - [x] Sin regresión de pitch/duración, salto de bloque, balance estéreo o tiempo de render del grafo respecto al presupuesto.
 - [x] Cero asignaciones, locks y busy-waiting añadidos al callback por el detector y la selección de fase.
 - [ ] Pruebas, análisis, builds Linux/Android y Sonar pasan; plan, especificación, UC y ADR están actualizados.
+
+
+## Organización de implementación
+
+El código WSOLA se encuentra en `native/engine/tunner_wsola.c`; las fuentes C del motor DJ FX están divididas por responsabilidad y se registran tanto en CMake como en `hook/build.dart`.
