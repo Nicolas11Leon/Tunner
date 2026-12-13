@@ -4,7 +4,7 @@
 - **Título de la Implementación:** Inmutabilidad defensiva de SongPackage y HierarchicalScore
 - **Fase del Proyecto:** Fase 1
 - **Estado:** En implementación
-- **ADR Relacionado:** [ADR-0300](../04_adrs/0300_defensive_music_collection_snapshots.md)
+- **ADR Relacionado:** [ADR-0301](../04_adrs/0301_defensive_music_collection_snapshots.md)
 - **Documento Funcional Base:** [DOC-ARCH-13](../03_technical_specifications/arch13_immutable_music_graph.md)
 
 ## 1. Alcance y objetivos
@@ -24,11 +24,11 @@ Evitar que una colección mutable entregada al construir o copiar `SongPackage` 
 - Se usan `List.unmodifiable` y `Map.unmodifiable` de Dart; no se agregan paquetes.
 - La construcción de una entidad copia sus colecciones una vez (O(n) en cantidad de elementos). El coste ocurre fuera del callback de audio.
 - Las colecciones y elementos de audio permanecen locales; no se añaden canales, Isolates ni dependencias de plataforma.
-- ADR-0300 registra la decisión aceptada: snapshots defensivos; los constructores que reciben colecciones dejan de ser `const`, mientras los constructores escalares se mantienen.
+- ADR-0301 registra la decisión aceptada: snapshots defensivos; los constructores que reciben colecciones dejan de ser `const`, mientras los constructores escalares se mantienen.
 
 ## 3. Pasos
 
-1. Registrar la decisión sobre `const` en ADR-0300.
+1. Registrar la decisión sobre `const` en ADR-0301.
 2. Congelar las colecciones directas y transitivas al construir entidades, incluyendo `copyWith` y `fromMap`.
 3. Actualizar llamadas que dependan de los constructores que dejen de ser `const`.
 4. Agregar pruebas que muten la colección fuente y la colección expuesta, y comprueben igualdad, JSON y roundtrip.

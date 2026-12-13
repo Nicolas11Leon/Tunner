@@ -1,4 +1,4 @@
-# ADR-0300: snapshots defensivos para colecciones de entidades musicales
+# ADR-0301: snapshots defensivos para colecciones de entidades musicales
 
 - **Estado:** Aceptado
 - **Contexto:** `SongPackage` y `HierarchicalScore` guardan listas y mapas mutables por referencia. El aliasado continúa dentro de `MeasureEntity`, signaturas aditivas y entidades de acordes, por lo que el estado publicado puede cambiar desde fuera.
