@@ -1,4 +1,4 @@
-# ADR-0304: acotar warnings del proveedor miniaudio
+# ADR-0308: acotar warnings del proveedor miniaudio
 
 - **Estado:** Accepted
 - **Fecha:** 2026-12-13

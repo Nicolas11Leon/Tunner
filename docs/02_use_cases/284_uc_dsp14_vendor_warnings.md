@@ -1,4 +1,4 @@
-# UC-280: compilar el motor nativo sin warnings de terceros
+# UC-284: compilar el motor nativo sin warnings de terceros
 
 ## Actor
 Desarrollador o pipeline de integración continua que compila el motor de audio C11.

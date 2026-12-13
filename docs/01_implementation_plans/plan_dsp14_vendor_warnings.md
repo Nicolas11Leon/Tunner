@@ -3,7 +3,7 @@
 - **ID del Plan:** PLAN-FASE1-DSP14-2026-659
 - **Fase del Proyecto:** Fase 1
 - **Estado:** En Progreso
-- **ADR Relacionado:** [ADR-0304](../04_adrs/0304_dsp14_vendor_warning_boundary.md)
+- **ADR Relacionado:** [ADR-0308](../04_adrs/0308_dsp14_vendor_warning_boundary.md)
 - **Documento Funcional Base:** [DOC-DSP-14](../03_technical_specifications/dsp14_vendor_warning_boundary.md)
 
 ## 1. Alcance y objetivos

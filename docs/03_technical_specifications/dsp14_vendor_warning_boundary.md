@@ -51,5 +51,5 @@ Las directivas afectan solo al diagnóstico del compilador en tiempo de compilac
 ## 7. Referencias
 
 - [Issue #659 DSP-14](https://github.com/Nicolas11Leon/Tunner/issues/659).
-- [ADR-0304](../04_adrs/0304_dsp14_vendor_warning_boundary.md).
+- [ADR-0308](../04_adrs/0308_dsp14_vendor_warning_boundary.md).
 - [AGENTS.md](../../AGENTS.md), secciones 4.1 y 5.

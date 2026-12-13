@@ -345,7 +345,7 @@
 
 - [0301: ADR-0301: Lectura de archivos de usuario desde presentación mediante gateways](0301_presentation_file_reads_via_gateway.md)
 - [0302: ADR-0302: Observabilidad de fallbacks operativos](0302_arch17_observable_fallback_failures.md)
-- [0304: ADR-0304: Acotar warnings del proveedor miniaudio (DSP-14)](0304_dsp14_vendor_warning_boundary.md)
+- [0308: ADR-0308: Acotar warnings del proveedor miniaudio (DSP-14)](0308_dsp14_vendor_warning_boundary.md)
 - [0305: ADR-0305: Snapshots defensivos de colecciones musicales](0305_defensive_music_collection_snapshots.md)
 - [0310: ADR-0310: Worker nativo para DSP-05](0310_dsp05_native_spectrum_worker.md)
 
