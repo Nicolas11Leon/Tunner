@@ -1,4 +1,4 @@
-# ADR-0298: Backpressure acotado para análisis tímbrico de grabación
+# ADR-0306: Backpressure acotado para análisis tímbrico de grabación
 
 - **Estado:** Accepted
 - **Fecha:** 2026-12-13

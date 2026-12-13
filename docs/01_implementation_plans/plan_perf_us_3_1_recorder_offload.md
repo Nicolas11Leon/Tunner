@@ -6,7 +6,7 @@
 - **Título de la Implementación:** Análisis tímbrico del grabador de práctica fuera del hilo UI
 - **Fase del Proyecto:** Global, captura multipista y concurrencia de presentación
 - **Estado:** En ejecución; implementación y spike medido, CI pendiente
-- **ADR Relacionado:** [ADR-0298](../04_adrs/0298_practice_recorder_timbre_offload.md)
+- **ADR Relacionado:** [ADR-0306](../04_adrs/0306_practice_recorder_timbre_offload.md)
 - **Documento Funcional Base:** [Especificación PERF-US-3.1 Recorder](../03_technical_specifications/perf_us_3_1_recorder_offload.md)
 
 ## 1. Alcance y Objetivos

@@ -1,4 +1,4 @@
-# UC-274: Registrar timbre multipista sin bloquear UI
+# UC-282: Registrar timbre multipista sin bloquear UI
 
 ## Actor y estado
 
