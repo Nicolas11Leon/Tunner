@@ -5,7 +5,7 @@
 - **ID del Plan:** `PLAN-DSP-ENGINE-2026-647`
 - **Título de la Implementación:** Remuestreador polifásico bandlimitado para clips del motor C11
 - **Fase del Proyecto:** Global, motor de audio existente
-- **Estado:** En Progreso
+- **Estado:** Completado
 - **ADR Relacionado:** [ADR-0303](../04_adrs/0303_dsp01_polyphase_clip_resampler.md)
 - **Documento Funcional Base:** [Especificación DSP-01](../03_technical_specifications/dsp01_polyphase_resampler.md)
 
@@ -43,7 +43,7 @@ Reemplazar la interpolación lineal de clips PCM del callback nativo por convolu
 ### Paso 4: Pruebas, Verificación y Limpieza
 - [x] Verificar respuesta en banda pasante y rechazo de alias a 44.1, 48 y 96 kHz.
 - [x] Verificar límites de buffer, loop, clip de un frame, mono, stereo y pasos efectivos 0.25–16.0.
-- [ ] Ejecutar suites nativas, análisis, pruebas enfocadas y CI; investigar y corregir cada fallo.
+- [x] Ejecutar suites nativas, análisis, pruebas enfocadas y CI; investigar y corregir cada fallo.
 - [x] Confirmar cero asignaciones y bloqueos en callback; comparar tiempo de CPU contra el baseline.
 
 ## 4. Estrategia de Rollback
@@ -58,4 +58,9 @@ Reemplazar la interpolación lineal de clips PCM del callback nativo por convolu
 - [x] Tono de 30 kHz a rate 4 en 96→44.1 kHz atenuado al menos 60 dB.
 - [x] Diferencia SIMD/fallback escalar ≤ `2e-5` de pico en las mismas señales.
 - [x] Sin asignaciones, locks o trigonometría en el callback; tablas con memoria y vida acotadas.
-- [ ] Pruebas nativas, análisis y CI en verde; documentación e índices actualizados.
+- [x] Pruebas nativas, análisis y CI en verde; documentación e índices actualizados.
+
+### Evidencia CI
+
+- GitHub Actions run [#1087](https://github.com/Nicolas11Leon/Tunner/actions/runs/49133388510), commit `cdf737b2cb35e255711763b8ff0284b40bef2afb`: build Native DSP, Android, Linux, MCP AOT, integración Linux, 4 shards de pruebas y Flutter Analyze/Test/Coverage completados en verde.
+- El primer run (#1086) detectó que `hook/build.dart` no compilaba `tunner_audio_engine_resampler.c` para Native Assets. La fuente se añadió al hook en `cdf737b2`; el shard 0 y el resto de la suite pasan en el run #1087.
