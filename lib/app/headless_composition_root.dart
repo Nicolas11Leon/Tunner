@@ -20,6 +20,7 @@ import '../core/audio/infrastructure/studio_master_dsp_chain.dart';
 import '../core/dsl/domain/studio_os_audio_kernel.dart';
 import '../core/dsl/infrastructure/studio_os_audio_kernel_bridge.dart';
 import '../core/file_system/data/local_disk_studio_file_system_repository.dart';
+import '../core/file_system/data/process_system_explorer_launcher.dart';
 import '../core/file_system/data/posix_file_gateway.dart';
 import '../core/file_system/domain/i_platform_file_gateway.dart';
 import '../core/file_system/domain/i_workspace_seed_provider.dart';
@@ -175,6 +176,7 @@ class HeadlessCompositionRoot {
           customRootPath: workspaceDirectory.path,
           seedProvider: workspaceSeedProvider,
           logger: logger,
+          systemExplorerLauncher: const ProcessSystemExplorerLauncher(),
         );
 
     final voicePool = PolyphonicVoicePool();

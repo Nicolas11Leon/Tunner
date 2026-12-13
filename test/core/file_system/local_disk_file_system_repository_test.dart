@@ -7,6 +7,7 @@ import 'package:tunner/core/file_system/data/studio_workspace_file_system_servic
 import 'package:tunner/core/file_system/domain/studio_file_system_node.dart';
 import 'package:tunner/core/file_system/domain/studio_file_type.dart';
 import 'package:tunner/core/file_system/domain/workspace_relative_path.dart';
+import 'package:tunner/core/file_system/domain/i_system_explorer_launcher.dart';
 
 void main() {
   group('WorkspaceRelativePath', () {
@@ -113,6 +114,25 @@ void main() {
         await tempTestDir.delete(recursive: true);
       }
     });
+
+    test(
+      'openInSystemExplorer delegates only the sandbox-resolved directory',
+      () async {
+        final launcher = _RecordingSystemExplorerLauncher();
+        repository = LocalDiskStudioFileSystemRepository(
+          customRootPath: tempTestDir.path,
+          systemExplorerLauncher: launcher,
+        );
+
+        await repository.createFolder('Sessions');
+        final opened = await repository.openInSystemExplorer('Sessions');
+
+        expect(opened, isTrue);
+        expect(launcher.openedPaths, [
+          Directory('${tempTestDir.path}/Sessions').path,
+        ]);
+      },
+    );
 
     test(
       'loadRootWorkspace automatically seeds default files on disk',
@@ -274,4 +294,14 @@ void main() {
       },
     );
   });
+}
+
+class _RecordingSystemExplorerLauncher implements ISystemExplorerLauncher {
+  final openedPaths = <String>[];
+
+  @override
+  Future<bool> openDirectory(String directoryPath) async {
+    openedPaths.add(directoryPath);
+    return true;
+  }
 }

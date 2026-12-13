@@ -1,12 +1,14 @@
 import 'dart:io';
 import 'dart:typed_data';
 import '../../logging/domain/i_studio_logger.dart';
+import '../domain/i_system_explorer_launcher.dart';
 import '../domain/i_workspace_seed_provider.dart';
 import '../domain/studio_file_system_node.dart';
 import '../domain/studio_file_system_repository.dart';
 import '../domain/workspace_relative_path.dart';
 import '../domain/studio_file_type.dart';
 import 'atomic_file_writer.dart';
+import 'process_system_explorer_launcher.dart';
 
 /// Implementación de producción para la persistencia real del sistema de archivos en disco (`dart:io`).
 /// Permite almacenar, escanear, leer, escribir, mover y renombrar físicamente archivos
@@ -19,7 +21,7 @@ class LocalDiskStudioFileSystemRepository
   final Future<Directory> Function()? _rootDirectoryProvider;
   final Future<String> Function()? _rootPathProvider;
   final IWorkspaceSeedProvider? _seedProvider;
-  final Future<bool> Function(String directoryPath)? _systemExplorerLauncher;
+  final ISystemExplorerLauncher _systemExplorerLauncher;
   final IStudioLogger _logger;
   final AtomicFileWriter _atomicFileWriter;
   String? _resolvedRootPath;
@@ -29,14 +31,15 @@ class LocalDiskStudioFileSystemRepository
     Future<Directory> Function()? rootDirectoryProvider,
     Future<String> Function()? rootPathProvider,
     IWorkspaceSeedProvider? seedProvider,
-    Future<bool> Function(String directoryPath)? systemExplorerLauncher,
+    ISystemExplorerLauncher? systemExplorerLauncher,
     IStudioLogger logger = const NoOpStudioLogger(),
     AtomicFileWriter atomicFileWriter = const AtomicFileWriter(),
   }) : _customRootPath = customRootPath,
        _rootDirectoryProvider = rootDirectoryProvider,
        _rootPathProvider = rootPathProvider,
        _seedProvider = seedProvider,
-       _systemExplorerLauncher = systemExplorerLauncher,
+       _systemExplorerLauncher =
+           systemExplorerLauncher ?? const ProcessSystemExplorerLauncher(),
        _logger = logger,
        _atomicFileWriter = atomicFileWriter;
 
@@ -474,29 +477,7 @@ class LocalDiskStudioFileSystemRepository
         targetDirPath = dir.path;
       }
 
-      if (_systemExplorerLauncher != null) {
-        return await _systemExplorerLauncher(targetDirPath);
-      }
-
-      if (Platform.isLinux) {
-        await Process.start('xdg-open', [
-          targetDirPath,
-        ], mode: ProcessStartMode.detached);
-        return true;
-      }
-      if (Platform.isMacOS) {
-        await Process.start('open', [
-          targetDirPath,
-        ], mode: ProcessStartMode.detached);
-        return true;
-      }
-      if (Platform.isWindows) {
-        await Process.start('explorer', [
-          targetDirPath,
-        ], mode: ProcessStartMode.detached);
-        return true;
-      }
-      return false;
+      return await _systemExplorerLauncher.openDirectory(targetDirPath);
     } catch (e, st) {
       _logger.warning(
         'LocalDiskStudioFileSystemRepository',

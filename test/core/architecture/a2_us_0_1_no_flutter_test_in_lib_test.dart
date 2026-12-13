@@ -8,9 +8,20 @@ import 'package:tunner/core/audio/infrastructure/memory_studio_audio_input_engin
 import 'package:tunner/core/audio/infrastructure/studio_audio_channel.dart';
 import 'package:tunner/core/audio/infrastructure/studio_audio_input_engine.dart';
 import 'package:tunner/core/file_system/data/local_disk_studio_file_system_repository.dart';
+import 'package:tunner/core/file_system/domain/i_system_explorer_launcher.dart';
 import 'package:tunner/features/audio_synthesizer/data/audio_synthesizer_service.dart';
 import 'package:tunner/features/practice_recorder/data/audio_playback_service.dart';
 import 'package:tunner/features/tuner/data/pitch_detector_service.dart';
+
+class _RecordingSystemExplorerLauncher implements ISystemExplorerLauncher {
+  String? openedDirectoryPath;
+
+  @override
+  Future<bool> openDirectory(String directoryPath) async {
+    openedDirectoryPath = directoryPath;
+    return true;
+  }
+}
 
 class _FakeAudioPlayer extends Fake implements AudioPlayer {
   @override
@@ -253,13 +264,10 @@ void main() {
           'tunner_a2_us01_',
         );
         try {
-          String? openedDirPath;
+          final launcher = _RecordingSystemExplorerLauncher();
           final repo = LocalDiskStudioFileSystemRepository(
             rootDirectoryProvider: () async => tempDir,
-            systemExplorerLauncher: (dirPath) async {
-              openedDirPath = dirPath;
-              return true;
-            },
+            systemExplorerLauncher: launcher,
           );
 
           final resolvedRoot = await repo.getRootPath();
@@ -267,7 +275,7 @@ void main() {
 
           final opened = await repo.openInSystemExplorer('/');
           expect(opened, isTrue);
-          expect(openedDirPath, isNotNull);
+          expect(launcher.openedDirectoryPath, isNotNull);
 
           final root = StudioCompositionRoot.create(
             workspaceRootOverride: tempDir,
