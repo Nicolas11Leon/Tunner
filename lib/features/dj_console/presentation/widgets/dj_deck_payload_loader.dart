@@ -1,4 +1,3 @@
-import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:tunner/core/music_domain/song_package_entity.dart';
@@ -129,21 +128,12 @@ Future<void> loadPayloadIntoDjDeck(
     case StudioDragPayloadKind.audioFile:
     case StudioDragPayloadKind.mediaClip:
       if (payload.hasBinaryContent || payload.hasFilePath) {
-        Uint8List? resolvedBytes = payload.bytes;
-        if ((resolvedBytes == null || resolvedBytes.isEmpty) &&
-            payload.hasFilePath) {
-          final path = payload.filePath!;
-          try {
-            final diskFile = File(path);
-            if (await diskFile.exists()) {
-              resolvedBytes = await diskFile.readAsBytes();
-            }
-          } catch (_) {}
-        }
         await vm.loadDeckTrack(
           deckId: deckId,
           filePath: payload.filePath,
-          wavBytes: resolvedBytes,
+          // The view model resolves path-only payloads through its injected
+          // file gateway after workspace-relative reads have been attempted.
+          wavBytes: payload.bytes,
           title: payload.title,
           artist: payload.subtitle,
           bpm: payload.bpm,

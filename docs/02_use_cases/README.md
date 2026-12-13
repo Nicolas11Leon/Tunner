@@ -1,6 +1,6 @@
 # Índice maestro de casos de uso
 
-El catálogo contiene **292 especificaciones** presentes en este directorio. Cada enlace apunta al archivo de origen y los títulos se toman de su encabezado. La numeración histórica puede repetirse; los identificadores duplicados se conservan como documentos independientes. El archivo `uc_715_validar_compas.md` conserva su identificador UC-715, fuera de la secuencia principal.
+El catálogo contiene **293 especificaciones** presentes en este directorio. Cada enlace apunta al archivo de origen y los títulos se toman de su encabezado. La numeración histórica puede repetirse; los identificadores duplicados se conservan como documentos independientes. El archivo `uc_715_validar_compas.md` conserva su identificador UC-715, fuera de la secuencia principal.
 
 ## 00–24
 
@@ -332,9 +332,10 @@ El catálogo contiene **292 especificaciones** presentes en este directorio. Cad
 | 273 | [UC-273: Contrato uniforme de rutas lógicas del workspace (ARCH-09)](273_uc_arch09_workspace_paths.md) |
 | 274 | [UC-274: Aislamiento de adaptadores de Terminal OS (ARCH-10)](274_uc_arch10_terminal_adapter_isolation.md) |
 | 275 | [UC-275: Abrir workspace en el explorador del sistema (ARCH-12)](275_uc_arch12_system_explorer_launcher.md) |
+| 277 | [UC-277: Carga de archivos de usuario por gateway](277_uc_arch16_presentation_file_reads.md) |
+| 281 | [UC-281: Inmutabilidad profunda del grafo musical](281_uc_arch13_immutable_music_graph.md) |
 | 286 | [UC-286: Worker nativo de espectro en tiempo real (DSP-05)](286_uc_dsp05_native_spectrum_worker.md) |
 | 288 | [UC-288: Fuzzear parsers musicales con entradas deterministas](288_uc_deterministic_parser_mutation_fuzzing.md) |
-| 281 | [UC-281: Inmutabilidad profunda del grafo musical](281_uc_arch13_immutable_music_graph.md) |
 
 ## Identificadores fuera de la secuencia principal
 

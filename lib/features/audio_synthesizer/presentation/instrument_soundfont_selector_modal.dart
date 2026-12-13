@@ -1,4 +1,3 @@
-import 'dart:io';
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import '../../../core/design_system/studio_design_system.dart';
@@ -125,29 +124,39 @@ class _InstrumentSoundFontSelectorModalState
         Uint8List? bytes = picked.bytes;
         if ((bytes == null || bytes.isEmpty) &&
             picked.path != null &&
-            picked.path!.isNotEmpty) {
-          final file = File(picked.path!);
-          if (await file.exists()) {
-            bytes = await file.readAsBytes();
-          }
+            picked.path!.isNotEmpty &&
+            gateway is IStudioFileBytesReader) {
+          bytes = await (gateway as IStudioFileBytesReader).readFileBytes(
+            picked.path!,
+          );
         }
-        if (bytes != null && bytes.isNotEmpty) {
-          // Parseo en Isolate secundario: el hilo de UI sigue animando el
-          // indicador de progreso durante la carga de bancos grandes.
-          await widget.synthService.loadSoundFontFromBytesAsync(bytes);
+        if (bytes == null || bytes.isEmpty) {
           if (mounted) {
-            setState(() {
-              _selectedPatch = widget.synthService.activePatch;
-            });
             ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content: Text(
-                  'SoundFont cargado: ${picked.name} (${widget.synthService.availablePresets.length} presets)',
-                ),
-                backgroundColor: Colors.green,
+              const SnackBar(
+                content: Text('No se pudieron leer los bytes del SoundFont.'),
+                backgroundColor: Colors.redAccent,
               ),
             );
           }
+          return;
+        }
+
+        // Parseo en Isolate secundario: el hilo de UI sigue animando el
+        // indicador de progreso durante la carga de bancos grandes.
+        await widget.synthService.loadSoundFontFromBytesAsync(bytes);
+        if (mounted) {
+          setState(() {
+            _selectedPatch = widget.synthService.activePatch;
+          });
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                'SoundFont cargado: ${picked.name} (${widget.synthService.availablePresets.length} presets)',
+              ),
+              backgroundColor: Colors.green,
+            ),
+          );
         }
       }
     } catch (e) {
