@@ -87,6 +87,27 @@ TUNNER_ENGINE_INTERNAL void _tunner_apply_command(
                 t->source_type = cmd->value_u1 ? TUNNER_SOURCE_SINE : TUNNER_SOURCE_NONE;
             }
             break;
+        case TUNNER_CMD_SET_TRACK_SOURCE:
+            if (cmd->target_id < TUNNER_ENGINE_MAX_TRACKS &&
+                cmd->value_u1 <= TUNNER_SOURCE_TIMELINE_CLIP) {
+                TunnerTrack* t = &engine->tracks[cmd->target_id];
+                if (cmd->value_u1 == TUNNER_SOURCE_PCM_RING) {
+                    /* The file producer waits for ready before touching these indices. */
+                    atomic_store_explicit(&t->pcm_ring.read_idx, 0u, memory_order_relaxed);
+                    atomic_store_explicit(&t->pcm_ring.write_idx, 0u, memory_order_relaxed);
+                    atomic_store_explicit(&t->file_stream_ready, 1u, memory_order_release);
+                } else if (cmd->value_u1 == TUNNER_SOURCE_NONE) {
+                    atomic_store_explicit(&t->file_stream_ready, 0u, memory_order_release);
+                    if (atomic_load_explicit(&t->file_stream_state, memory_order_acquire) ==
+                        TUNNER_FILE_STREAM_STOPPED) {
+                        atomic_store_explicit(&t->pcm_ring.read_idx, 0u, memory_order_relaxed);
+                        atomic_store_explicit(&t->pcm_ring.write_idx, 0u, memory_order_relaxed);
+                    }
+                }
+                t->source_type = cmd->value_u1;
+                t->active = (cmd->value_u1 != TUNNER_SOURCE_NONE) ? 1u : 0u;
+            }
+            break;
         case TUNNER_CMD_SET_BUS_GAIN_DB:
             if (cmd->target_id < TUNNER_ENGINE_MAX_BUSES) {
                 TunnerBus* b = &engine->buses[cmd->target_id];

@@ -73,6 +73,8 @@ typedef struct TunnerPcmRing {
     float right[TUNNER_ENGINE_PCM_RING_FRAMES];
 } TunnerPcmRing;
 
+typedef struct TunnerFileStream TunnerFileStream;
+
 typedef struct TunnerMasterPcmRing {
     atomic_uint_least32_t write_idx;
     atomic_uint_least32_t read_idx;
@@ -111,6 +113,9 @@ typedef struct TunnerTrack {
     TunnerTrackPullCallback pull_cb;
     void* pull_user_data;
     TunnerPcmRing pcm_ring;
+    TunnerFileStream* file_stream;
+    atomic_uint file_stream_state;
+    atomic_uint file_stream_ready;
 } TunnerTrack;
 
 typedef struct TunnerBus {
@@ -455,6 +460,7 @@ TUNNER_ENGINE_INTERNAL void _tunner_process_chunk(
 TUNNER_ENGINE_INTERNAL void _tunner_ensure_context(void);
 TUNNER_ENGINE_INTERNAL void _tunner_reclaim_finished_clips(TunnerAudioEngine* engine);
 TUNNER_ENGINE_INTERNAL void _tunner_request_stop_slot(TunnerPcmClipSlot* slot);
+TUNNER_ENGINE_INTERNAL int32_t _tunner_engine_stop_file_stream(TunnerAudioEngine* engine, uint32_t track_index);
 TUNNER_ENGINE_INTERNAL void _tunner_render_internal(
     TunnerAudioEngine* engine,
     const float* capture_in,
