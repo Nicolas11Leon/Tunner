@@ -37,6 +37,7 @@ Decodificar archivos de audio por bloques en un productor de fondo y alimentar e
 
 - [ ] Separar la escritura del ring del cambio de estado de pista.
 - [ ] Añadir productor por pista con lectura PCM incremental y espera sin busy-wait cuando el ring esté lleno.
+- [ ] Registrar el módulo en los manifiestos CMake y Dart Native Assets; validar ambos en test de configuración.
 - [ ] Sincronizar parada, error, EOF y destrucción sin liberar el decoder mientras el trabajador lo usa.
 - [ ] Garantizar que render consuma bloques disponibles y complete con silencio sin bloquear.
 

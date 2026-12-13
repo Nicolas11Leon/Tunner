@@ -27,6 +27,10 @@ void main() {
         expect(hookContent, contains('tunner_dsp'));
         expect(hookContent, contains('tunner_audio_engine'));
         expect(hookContent, contains('native/engine/tunner_audio_engine.c'));
+        expect(
+          hookContent,
+          contains('native/engine/tunner_audio_engine_stream.c'),
+        );
       },
     );
 

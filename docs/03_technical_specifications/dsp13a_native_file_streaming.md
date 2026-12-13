@@ -37,6 +37,7 @@ Con 8192 frames estéreo `float32`, el ring existente ocupa `8192 × 2 × 4 = 65
 - **REQ-05:** Start, stop, EOF, error y destrucción tienen estados atómicos o coordinación equivalente; el decoder no se libera hasta que el trabajador termina.
 - **REQ-06:** La memoria PCM residente es independiente de la duración del archivo.
 - **REQ-07:** Se conserva el underflow como silencio en el callback, con contador/estado consultable fuera del callback si el contrato existente lo permite.
+- **REQ-08:** El módulo de streaming forma parte de los dos manifiestos de build nativa (`native/engine/CMakeLists.txt` y `hook/build.dart`) para todas las plataformas soportadas.
 
 ### 3.2 Casos de Borde y Error
 
