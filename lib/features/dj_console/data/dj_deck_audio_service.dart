@@ -181,7 +181,10 @@ class DjDeckAudioService implements IDjDeckAudioPlayer, IDjDeckAudioGraphFx {
     if (graph == null || !graph.isNativeAvailable || !graph.hasMiniaudio) {
       return null;
     }
-    final result = await analyzeLocalFileTempoInBackground(filePath);
+    final result = await analyzeLocalFileTempoInBackground(
+      filePath,
+      customLibraryPath: graph.customLibraryPath,
+    );
     if (result == null) return null;
     return DjLocalFileAnalysis(
       bpm: result.bpm,

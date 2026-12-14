@@ -13,6 +13,7 @@ abstract class _NativeEngineBindings implements INativeAudioEnginePort {
   final _NativeEngineResources _res = _NativeEngineResources();
 
   DynamicLibrary? _customDylib;
+  String? _customLibraryPath;
   bool _isNativeAvailable = false;
   bool _isDisposed = false;
 
@@ -106,6 +107,7 @@ abstract class _NativeEngineBindings implements INativeAudioEnginePort {
         }
         final dylib = DynamicLibrary.open(file.path);
         _customDylib = dylib;
+        _customLibraryPath = file.path;
         createFn = dylib.lookupFunction<_CreateC, _CreateDart>(
           'tunner_engine_create',
         );
@@ -386,12 +388,14 @@ abstract class _NativeEngineBindings implements INativeAudioEnginePort {
       _isNativeAvailable = true;
     } catch (_) {
       _customDylib = null;
+      _customLibraryPath = null;
       _isNativeAvailable = false;
       _res.release();
     }
   }
 
   DynamicLibrary? get customDynamicLibrary => _customDylib;
+  String? get customLibraryPath => _customLibraryPath;
   Pointer<Void> get nativeEnginePointer =>
       isNativeAvailable ? _res.enginePtr : nullptr;
   @override

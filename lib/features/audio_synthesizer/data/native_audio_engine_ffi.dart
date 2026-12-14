@@ -40,14 +40,24 @@ class NativeFileTempoAnalysis {
   );
 }
 
-NativeFileTempoAnalysis? _analyzeNativeFileTempoPath(String filePath) {
+NativeFileTempoAnalysis? _analyzeNativeFileTempoPath(
+  String filePath,
+  String? customLibraryPath,
+) {
+  final analyze = customLibraryPath == null
+      ? _nativeAnalyzeFileTempo
+      : DynamicLibrary.open(
+          customLibraryPath,
+        ).lookupFunction<_AnalyzeFileTempoC, _AnalyzeFileTempoDart>(
+          'tunner_engine_analyze_file_tempo',
+        );
   final pathPtr = filePath.toNativeUtf8();
   final bpmPtr = calloc<Double>();
   final framesPtr = calloc<Uint64>();
   final sampleRatePtr = calloc<Uint32>();
   final waveformPtr = calloc<Float>(96 * 3);
   try {
-    final result = _nativeAnalyzeFileTempo(
+    final result = analyze(
       pathPtr,
       bpmPtr,
       framesPtr,
@@ -72,8 +82,10 @@ NativeFileTempoAnalysis? _analyzeNativeFileTempoPath(String filePath) {
 }
 
 Future<NativeFileTempoAnalysis?> analyzeLocalFileTempoInBackground(
-  String filePath,
-) => Isolate.run(() => _analyzeNativeFileTempoPath(filePath));
+  String filePath, {
+  String? customLibraryPath,
+}) =>
+    Isolate.run(() => _analyzeNativeFileTempoPath(filePath, customLibraryPath));
 
 /// Capacidades estaticas sincronizadas con `native/engine/tunner_audio_engine.h`.
 const int kTunnerEngineMaxTracks = 16;
