@@ -336,11 +336,11 @@ El catálogo contiene **293 especificaciones** presentes en este directorio. Cad
 | 269 | [Caso de Uso 269: Presupuesto de Rendimiento, Hidratacion Perezosa y Pipeline Cero-Jank](269_uc_performance_budget_and_lazy_hydration.md) |
 | 270 | [Caso de Uso: Gestion de Canales de Audio Unificados y Perfiles Pro (`UC-270`)](270_uc_unified_audio_channels_and_pro_presets.md) |
 | 271 | [UC-271: Lectura escrita y de concierto en el afinador (TUNER-11)](271_uc_tuner_written_and_concert_pitch.md) |
+| 271 | [UC-271: Validar límite LOC en archivos fuente modificados](271_uc_changed_source_loc_limit.md) |
+| 272 | [UC-272: Configurar estabilidad de lectura tonal](272_uc_pitch_stability_configuration.md) |
 | 273 | [UC-273: Contrato uniforme de rutas lógicas del workspace (ARCH-09)](273_uc_arch09_workspace_paths.md) |
 | 274 | [UC-274: Aislamiento de adaptadores de Terminal OS (ARCH-10)](274_uc_arch10_terminal_adapter_isolation.md) |
 | 275 | [UC-275: Abrir workspace en el explorador del sistema (ARCH-12)](275_uc_arch12_system_explorer_launcher.md) |
-| 271 | [UC-271: Validar límite LOC en archivos fuente modificados](271_uc_changed_source_loc_limit.md) |
-| 272 | [UC-272: Configurar estabilidad de lectura tonal](272_uc_pitch_stability_configuration.md) |
 | 277 | [UC-277: Carga de archivos de usuario por gateway](277_uc_arch16_presentation_file_reads.md) |
 | 281 | [UC-281: Inmutabilidad profunda del grafo musical](281_uc_arch13_immutable_music_graph.md) |
 | 286 | [UC-286: Worker nativo de espectro en tiempo real (DSP-05)](286_uc_dsp05_native_spectrum_worker.md) |
