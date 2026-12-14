@@ -2,7 +2,9 @@ import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:tunner/core/audio/domain/spatial/binaural_panner_engine.dart';
+import 'package:tunner/core/dsl/domain/studio_os_audio_kernel.dart';
 import 'package:tunner/core/terminal/application/tunner_os_kernel.dart';
+import '../terminal/terminal_test_composition.dart';
 
 void main() {
   group('BinauralPannerEntity Tests', () {
@@ -175,10 +177,24 @@ void main() {
 
   group('TunnerOsKernel CLI Spatial Commands Tests', () {
     late TunnerOsKernel kernel;
+    late BinauralPannerEngine spatialEngine;
+    late StudioOsAudioKernel audioKernel;
 
     setUp(() {
-      kernel = TunnerOsKernel();
+      spatialEngine = BinauralPannerEngine();
+      audioKernel = StudioOsAudioKernel();
+      kernel = TunnerOsKernel(
+        spatialEngine: spatialEngine,
+        audioKernel: audioKernel,
+        ownsAudioKernel: true,
+        kernelBridge: createTerminalTestBridge(
+          kernel: audioKernel,
+          spatialEngine: spatialEngine,
+        ),
+      );
     });
+
+    tearDown(() => kernel.dispose());
 
     test('Comando spatial status reporta telemetria valida', () async {
       final res = await kernel.execute('spatial status');

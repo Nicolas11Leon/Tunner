@@ -4,17 +4,17 @@ import '../../audio/domain/i_studio_audio_device_matrix_service.dart';
 import '../../audio/domain/i_studio_audio_engine.dart';
 import '../../audio/domain/i_studio_audio_input_engine.dart';
 import '../../audio/domain/i_studio_master_clock_service.dart';
+import '../../audio/domain/i_studio_master_dsp_chain.dart';
 import '../../audio/domain/reverb/schroeder_reverb_engine.dart';
 import '../../audio/domain/spatial/binaural_panner_engine.dart';
-import '../../audio/infrastructure/ffi/native_dsp_ffi_bridge.dart';
-import '../../audio/infrastructure/studio_master_dsp_chain.dart';
+import '../../concurrency/domain/i_heavy_compute_runner.dart';
 import '../../dsl/domain/i_synth_voice_pool_port.dart';
 import '../../dsl/domain/studio_os_audio_kernel.dart';
 import '../../dsl/domain/tunner_dsl_interpreter.dart';
 import '../../dsl/domain/tunner_dsl_parser.dart';
-import '../../dsl/infrastructure/studio_os_audio_kernel_bridge.dart';
 import '../../file_system/domain/studio_file_system_repository.dart';
 import '../domain/i_terminal_command_handler.dart';
+import '../domain/i_terminal_audio_kernel_bridge.dart';
 import '../domain/i_terminal_feature_ports.dart';
 import '../domain/tunner_os_command_entity.dart';
 import 'handlers/audio_dsp_command_handler.dart';
@@ -48,12 +48,12 @@ class TunnerOsKernel {
   BinauralPannerEngine? spatialEngine;
   ITerminalEarTrainingPort? earTrainingEngine;
   ITerminalVocalPedagogyPort? vocalEvaluator;
-  INativeDspBridge? nativeDspBridge;
-  IStudioMasterDspChain? masterDspChain;
+  final INativeDspBridge? nativeDspBridge;
+  final IStudioMasterDspChain? masterDspChain;
   StudioOsAudioKernel? audioKernel;
-  final bool _ownsNativeDspBridge;
   final bool _ownsAudioKernel;
-  late final StudioOsAudioKernelBridge kernelBridge;
+  late final ITerminalAudioKernelBridge kernelBridge;
+  final IHeavyComputeRunner heavyComputeRunner;
   late final TunnerDslParser dslParser;
   late final TunnerDslInterpreter dslInterpreter;
   final Map<String, ITerminalCommandHandler> _handlers = {};
@@ -96,32 +96,24 @@ class TunnerOsKernel {
     this.earTrainingEngine,
     this.vocalEvaluator,
     INativeDspBridge? nativeDspBridge,
-    IStudioMasterDspChain? masterDspChain,
+    this.masterDspChain,
+    ITerminalAudioKernelBridge? kernelBridge,
+    this.heavyComputeRunner = const InlineHeavyComputeRunner(),
     StudioOsAudioKernel? audioKernel,
+    bool? ownsAudioKernel,
     List<ITerminalCommandHandler>? customHandlers,
   }) : _synthVoicePool = synthVoicePool,
        _projectPort = projectPort,
-       _ownsNativeDspBridge = nativeDspBridge == null && masterDspChain == null,
-       _ownsAudioKernel = audioKernel == null,
+       nativeDspBridge = nativeDspBridge ?? masterDspChain?.bridge,
+       _ownsAudioKernel = ownsAudioKernel ?? audioKernel == null,
        reverbEngine = reverbEngine ?? SchroederReverbEngine(),
        spatialEngine = spatialEngine ?? BinauralPannerEngine(),
-       nativeDspBridge =
-           nativeDspBridge ?? (masterDspChain?.bridge ?? NativeDspFfiBridge()),
        audioKernel = audioKernel ?? StudioOsAudioKernel() {
-    // Asegurar que masterDspChain reutilice exactamente la misma instancia cuando fue creada internamente.
-    this.masterDspChain =
-        masterDspChain ?? StudioMasterDspChain(bridge: this.nativeDspBridge);
-    kernelBridge = StudioOsAudioKernelBridge(
-      kernel: this.audioKernel!,
-      matrixService: matrixService,
-      synthVoicePool: _synthVoicePool,
-      clockService: clockService,
-      onBpmUpdate: _projectPort != null
-          ? (bpm) => _projectPort!.updateBpm(bpm.round())
-          : null,
-      reverbEngine: this.reverbEngine,
-      spatialEngine: this.spatialEngine,
-    );
+    this.kernelBridge = kernelBridge ?? DetachedTerminalAudioKernelBridge();
+    this.kernelBridge.synthVoicePool = _synthVoicePool;
+    this.kernelBridge.onBpmUpdate = _projectPort != null
+        ? (bpm) => _projectPort!.updateBpm(bpm.round())
+        : null;
     dslParser = TunnerDslParser();
     dslInterpreter = TunnerDslInterpreter(defaultKernel: this.audioKernel);
 
@@ -145,6 +137,7 @@ class TunnerOsKernel {
         getSpatialEngine: () => spatialEngine,
         getNativeDspBridge: () => nativeDspBridge,
         getMasterDspChain: () => masterDspChain,
+        heavyComputeRunner: heavyComputeRunner,
       ),
     );
     registerHandler(
@@ -192,17 +185,11 @@ class TunnerOsKernel {
   /// Retorna el conjunto inmutable de dominios actualmente registrados en el despachador $O(1)$.
   Set<String> get registeredDomains => Set<String>.unmodifiable(_handlers.keys);
 
-  /// Libera los recursos asociados al puente DSL, kernel de audio y puente DSP nativo propios.
+  /// Libera el bridge de terminal recibido y el kernel de audio creado localmente.
   void dispose() {
     kernelBridge.dispose();
     if (_ownsAudioKernel) {
       audioKernel?.dispose();
-    }
-    if (_ownsNativeDspBridge) {
-      final bridge = nativeDspBridge;
-      if (bridge is NativeDspFfiBridge) {
-        bridge.dispose();
-      }
     }
   }
 

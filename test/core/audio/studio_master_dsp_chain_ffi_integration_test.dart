@@ -164,7 +164,12 @@ void main() {
     test(
       'dsp bench ejecuta el benchmark y muestra telemetria en consola',
       () async {
-        final kernel = TunnerOsKernel();
+        final chain = StudioMasterDspChain();
+        addTearDown(chain.dispose);
+        final kernel = TunnerOsKernel(
+          nativeDspBridge: chain.bridge,
+          masterDspChain: chain,
+        );
         final res = await kernel.execute('dsp bench');
 
         expect(res.isSuccess, isTrue);
@@ -184,7 +189,12 @@ void main() {
     test(
       'dsp bench acepta argumentos de iteraciones y tamano de bloque',
       () async {
-        final kernel = TunnerOsKernel();
+        final chain = StudioMasterDspChain();
+        addTearDown(chain.dispose);
+        final kernel = TunnerOsKernel(
+          nativeDspBridge: chain.bridge,
+          masterDspChain: chain,
+        );
         final res = await kernel.execute('dsp bench 25 512');
 
         expect(res.isSuccess, isTrue);

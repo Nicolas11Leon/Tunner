@@ -7,9 +7,11 @@ import 'package:tunner/core/audio/infrastructure/memory_studio_audio_input_engin
 import 'package:tunner/core/audio/infrastructure/memory_studio_audio_engine.dart';
 import 'package:tunner/core/audio/infrastructure/studio_audio_device_matrix_service.dart';
 import 'package:tunner/core/terminal/application/tunner_os_kernel.dart';
+import 'package:tunner/core/dsl/domain/studio_os_audio_kernel.dart';
 import 'package:tunner/core/terminal/presentation/studio_dsl_terminal_panel_widget.dart';
 import 'package:tunner/features/audio_synthesizer/domain/polyphonic/polyphonic_synth_voice.dart';
 import 'package:tunner/features/audio_synthesizer/domain/polyphonic/polyphonic_voice_pool.dart';
+import 'terminal_test_composition.dart';
 
 void main() {
   group('StudioDslTerminalPanelWidget Tests', () {
@@ -38,10 +40,19 @@ void main() {
 
       clockService = StudioMasterClockService(initialBpm: 120.0);
 
+      final audioKernel = StudioOsAudioKernel();
       kernel = TunnerOsKernel(
         matrixService: matrixService,
         synthVoicePool: synthVoicePool,
         clockService: clockService,
+        audioKernel: audioKernel,
+        ownsAudioKernel: true,
+        kernelBridge: createTerminalTestBridge(
+          kernel: audioKernel,
+          matrixService: matrixService,
+          clockService: clockService,
+          synthVoicePool: synthVoicePool,
+        ),
       );
     });
 
@@ -49,7 +60,7 @@ void main() {
       clockService.stopTransport();
       matrixService.dispose();
       clockService.dispose();
-      kernel.audioKernel?.dispose();
+      kernel.dispose();
     });
 
     Widget createTestWidget() {

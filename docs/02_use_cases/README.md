@@ -332,6 +332,7 @@ El catálogo contiene **274 especificaciones** presentes en este directorio. Cad
 | 273 | [UC-273: Contrato uniforme de rutas lógicas del workspace (ARCH-09)](273_uc_arch09_workspace_paths.md) |
 | 286 | [UC-286: Worker nativo de espectro en tiempo real (DSP-05)](286_uc_dsp05_native_spectrum_worker.md) |
 | 288 | [UC-288: Fuzzear parsers musicales con entradas deterministas](288_uc_deterministic_parser_fuzzing.md) |
+| 274 | [UC-274: Aislamiento de adaptadores de Terminal OS (ARCH-10)](274_uc_arch10_terminal_adapter_isolation.md) |
 
 ## Identificadores fuera de la secuencia principal
 
