@@ -2,7 +2,9 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tunner/core/audio/domain/i_audio_transcoder_port.dart';
+import 'package:tunner/core/file_system/domain/i_studio_workspace_file_system.dart';
 import 'package:tunner/core/file_system/domain/studio_file_system_node.dart';
+import 'package:tunner/core/file_system/domain/studio_file_system_repository.dart';
 import 'package:tunner/core/file_system/domain/studio_file_type.dart';
 import 'package:tunner/features/navigation/presentation/controllers/main_shell_context.dart';
 import 'package:tunner/features/navigation/presentation/controllers/main_shell_file_actions.dart';
@@ -30,6 +32,20 @@ class _Transcoder implements IAudioTranscoderPort {
     lastExtension = fileExtension;
     return result;
   }
+}
+
+class _ThrowingFileSystemRepository extends NoOpStudioFileSystemRepository {
+  const _ThrowingFileSystemRepository();
+
+  @override
+  Future<Uint8List> readFile(String relativePath) async =>
+      throw StateError('workspace read failed');
+}
+
+class _ThrowingReadFileSystem extends NoOpStudioWorkspaceFileSystem {
+  @override
+  StudioFileSystemRepository get fileSystemRepository =>
+      const _ThrowingFileSystemRepository();
 }
 
 StudioFileEntity _file(String name, {Object? payload}) => StudioFileEntity(
@@ -71,6 +87,17 @@ void main() {
         );
       },
     );
+
+    test('logs and returns null when lazy workspace byte reads fail', () async {
+      final context = MainShellContext(
+        getContext: () => throw StateError('No widget context needed'),
+        isMounted: () => true,
+        updateState: (callback) => callback(),
+      )..fileSystemService = _ThrowingReadFileSystem();
+      final actions = MainShellFileActions(context);
+
+      expect(await actions.resolveFileBytes(_file('missing.wav')), isNull);
+    });
 
     test(
       'preserves WAV signatures and transcodes supported compressed files',

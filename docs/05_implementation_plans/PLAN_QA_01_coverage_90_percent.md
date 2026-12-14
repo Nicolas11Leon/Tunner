@@ -134,6 +134,14 @@ CI #1215 pasó todos los jobs para PR #929; cobertura global reportada: `75.766/
 - [x] Corregir el fallo ARCH-2 del shard 1/4: registrar las siete unidades `part` del descompositor en la allowlist explícita; el control sigue rechazando cualquier unidad no documentada.
 - [ ] Repetir ARCH-2 y análisis estático, control LOC sobre el commit, medir LCOV consolidado de CI y fusionar en `qa` antes de abrir otra tranche.
 
+### Paso 11: Despacho de apertura de archivos restantes del shell
+- [x] Priorizar ramas restantes de `MainShellFileActions.handleOpenFile` y `resolveFileBytes`; suites existentes ya cubren proyecto restaurado/rechazado y transcodificación WAV.
+- [x] Añadir pruebas para score desde bytes (éxito y fallo conservando paquete), preset JSON válido/inválido y blueprint DJ JSON válido/malformado, afirmando el estado observable del view model.
+- [x] Cubrir lectura de bytes que lanza excepción; se devuelve `null` y el camino registra el aviso mediante el logger inyectado.
+- [x] La selección focal combinada pasó 27 tests; `MainShellFileActions` quedó en 200/290 (68,97%) frente a 183/290 (63,10%) en el snapshot focal previo, +17 líneas ejecutadas. Análisis limpio, `git diff --check` y límite LOC verificados; la cifra consolidada de CI queda pendiente.
+- [ ] Mantener la tranche enfocada en pruebas salvo que un caso revele un defecto de producto; documentar cualquier corrección antes de implementarla y conservar el límite LOC.
+- [ ] Ejecutar suites focales, análisis, control LOC y CI; registrar LCOV consolidado y fusionar esta tranche en `qa` antes de continuar.
+
 ## 4. Estrategia de Rollback (Plan de Contingencia)
 
 - **Punto de Restauración Git:** `origin/qa` en `42c438e08e1a2315f7efeb666c2b8464e8d783f2`.
