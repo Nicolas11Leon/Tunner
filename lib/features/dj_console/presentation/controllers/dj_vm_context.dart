@@ -53,6 +53,7 @@ class DjVmContext {
   double rotationAngleA = 0.0;
   double rotationAngleB = 0.0;
   bool isDisposed = false;
+  bool isUiTelemetryVisible = true;
   Uint8List? lastRecordedWavBytes;
 
   /// Telemetría dedicada de alta frecuencia (30 Hz) para medidores VU y fase de beat.

@@ -1,6 +1,6 @@
 # Índice maestro de Architecture Decision Records (ADR)
 
-- **Cobertura:** 310 ADR numerados existentes, desde ADR-0001 hasta ADR-0314; la secuencia tiene huecos y no implica que todos los números intermedios existan.
+- **Cobertura:** 311 ADR numerados existentes, desde ADR-0001 hasta ADR-0314; la secuencia tiene huecos y no implica que todos los números intermedios existan.
 - **Criterio de orden:** numeración ascendente, que conserva la secuencia cronológica de decisiones del proyecto.
 - **Verificación:** cada entrada apunta al archivo ADR correspondiente dentro de este directorio.
 
@@ -350,6 +350,8 @@
 - [0299: ADR-0299: Puerto de launcher del explorador del sistema](0299_system_explorer_launcher_port.md)
 
 ### ADR-0301 a ADR-0310
+
+- [0307: ADR-0307: Gate de telemetría UI por visibilidad de vista](0307_ui_telemetry_visibility_gating.md)
 
 - [0306: ADR-0306: Backpressure acotado para análisis tímbrico de grabación](0306_practice_recorder_timbre_offload.md)
 

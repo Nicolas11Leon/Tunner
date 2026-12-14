@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:isolate';
-import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 
@@ -16,6 +15,8 @@ import '../domain/i_media_io_port.dart';
 import '../domain/media_asset_entity.dart';
 import '../domain/media_synergy_target.dart';
 import '../domain/timeline_project_entity.dart';
+import 'media_vault_playback_controller.dart';
+import 'media_vault_wav_slicer.dart';
 
 /// Presentation ViewModel coordinating the Multimedia Vault catalog,
 /// synchronized multi-track timeline, universal import/export, and
@@ -39,10 +40,8 @@ class MediaVaultViewModel extends ChangeNotifier {
   String _searchQuery = '';
   MediaAssetKind? _kindFilter;
   double _pixelsPerSecond = 80.0;
-  final ValueNotifier<int> playheadMsNotifier = ValueNotifier<int>(0);
-  bool _isPlaying = false;
+  final MediaVaultPlaybackController _playback = MediaVaultPlaybackController();
   String? _previewingAssetId;
-  Timer? _playTimer;
   bool _isDisposed = false;
   String _statusMessage = 'Boveda Multimedia lista (100% Offline).';
   MediaExportResult? _lastExportResult;
@@ -81,6 +80,7 @@ class MediaVaultViewModel extends ChangeNotifier {
   }
 
   IAudioSynthesizerService? get audioSynthesizer => _audioSynthesizer;
+  ValueNotifier<int> get playheadMsNotifier => _playback.playheadNotifier;
   StudioFileSystemRepository? get fileSystemRepository => _fileSystemRepository;
 
   /// Abre el selector de archivos nativo de forma desacoplada e importa los bytes a la boveda.
@@ -170,11 +170,15 @@ class MediaVaultViewModel extends ChangeNotifier {
   String get searchQuery => _searchQuery;
   MediaAssetKind? get kindFilter => _kindFilter;
   double get pixelsPerSecond => _pixelsPerSecond;
-  int get playheadMs => playheadMsNotifier.value;
-  bool get isPlaying => _isPlaying;
+  int get playheadMs => _playback.playheadMs;
+  bool get isPlaying => _playback.isPlaying;
   String? get previewingAssetId => _previewingAssetId;
   String get statusMessage => _statusMessage;
   MediaExportResult? get lastExportResult => _lastExportResult;
+
+  /// Pauses UI-only playhead emissions without interrupting timeline playback.
+  void setUiTelemetryVisible(bool visible) =>
+      _playback.setUiTelemetryVisible(visible);
 
   void setSearchQuery(String value) {
     _searchQuery = value;
@@ -202,42 +206,28 @@ class MediaVaultViewModel extends ChangeNotifier {
   }
 
   void togglePlayback() {
-    if (_isPlaying) {
-      _stopTimer();
+    if (_playback.isPlaying) {
+      _playback.stop();
       unawaited(_audioEngine?.stopAll());
     } else {
-      _isPlaying = true;
-      unawaited(_syncLiveAudioPlayback(fromMs: playheadMs));
-      // 30 FPS playhead step (~33 ms); zero busy-waiting.
-      _playTimer = Timer.periodic(const Duration(milliseconds: 33), (_) {
-        final maxMs = _timeline.totalDurationMs > 0
-            ? _timeline.totalDurationMs
-            : 16000;
-        final currentMs = playheadMs;
-        final nextMs = (currentMs + 33) % maxMs;
-        final looped = nextMs < currentMs;
-        playheadMsNotifier.value = nextMs;
-        if (looped && _isPlaying) {
-          unawaited(_syncLiveAudioPlayback(fromMs: 0));
-        }
-      });
+      _playback.start(
+        durationMs: () => _timeline.totalDurationMs,
+        syncAudio: (fromMs) => _syncLiveAudioPlayback(fromMs: fromMs),
+      );
     }
     notifyListeners();
   }
 
   void stopPlayback() {
-    _stopTimer();
-    playheadMsNotifier.value = 0;
+    _playback.stop();
+    _playback.reset();
     unawaited(_audioEngine?.stopAll());
     notifyListeners();
   }
 
   /// Moves the timeline playhead immediately to [targetMs] (clamped to [0, 600000]).
   void seekPlayheadMs(int targetMs) {
-    playheadMsNotifier.value = targetMs.clamp(0, 600000);
-    if (_isPlaying) {
-      unawaited(_restartLiveAudioAtPlayhead());
-    }
+    _playback.seek(targetMs, restartAudio: _restartLiveAudioAtPlayhead);
     notifyListeners();
   }
 
@@ -293,15 +283,9 @@ class MediaVaultViewModel extends ChangeNotifier {
     }
   }
 
-  void _stopTimer() {
-    _playTimer?.cancel();
-    _playTimer = null;
-    _isPlaying = false;
-  }
-
   Future<void> _restartLiveAudioAtPlayhead() async {
     await _audioEngine?.stopAll();
-    if (_isPlaying && !_isDisposed) {
+    if (_playback.isPlaying && !_isDisposed) {
       await _syncLiveAudioPlayback(fromMs: playheadMs);
     }
   }
@@ -389,53 +373,6 @@ class MediaVaultViewModel extends ChangeNotifier {
     );
   }
 
-  static Future<({Float32List samples, int sampleRate, Uint8List slicedWav})?>
-  _decodeAndSliceWavInIsolate(Uint8List wavBytes, int fromMs) {
-    return Isolate.run(() {
-      const codec = CanonicalWavCodec();
-      final decoded = codec.tryDecode(wavBytes);
-      if (decoded == null || decoded.samples.isEmpty) {
-        return null;
-      }
-      final startSample = math.min(
-        decoded.samples.length - 1,
-        ((fromMs / 1000.0) * decoded.sampleRate).round().clamp(
-          0,
-          decoded.samples.length - 1,
-        ),
-      );
-      final f32Samples = Float32List.fromList(decoded.samples);
-      final sliced = Float32List.sublistView(f32Samples, startSample);
-      final slicedWav = codec.encodeMono16Bit(
-        sliced,
-        sampleRate: decoded.sampleRate,
-      );
-      return (
-        samples: f32Samples,
-        sampleRate: decoded.sampleRate,
-        slicedWav: slicedWav,
-      );
-    });
-  }
-
-  static Future<Uint8List> _sliceWavInIsolate(
-    Float32List samples,
-    int sampleRate,
-    int fromMs,
-  ) {
-    return Isolate.run(() {
-      final startSample = math.min(
-        samples.length - 1,
-        ((fromMs / 1000.0) * sampleRate).round().clamp(0, samples.length - 1),
-      );
-      final sliced = Float32List.sublistView(samples, startSample);
-      return const CanonicalWavCodec().encodeMono16Bit(
-        sliced,
-        sampleRate: sampleRate,
-      );
-    });
-  }
-
   Future<void> _syncLiveAudioPlayback({int fromMs = 0}) async {
     if (_isDisposed || _audioSynthesizer == null) return;
     final hasAudibleTrack = _timeline.tracks.any(
@@ -474,7 +411,7 @@ class MediaVaultViewModel extends ChangeNotifier {
     if (cachedEntry == null ||
         cachedEntry.wavBytes.isEmpty ||
         _isDisposed ||
-        !_isPlaying) {
+        !_playback.isPlaying) {
       return;
     }
 
@@ -483,11 +420,11 @@ class MediaVaultViewModel extends ChangeNotifier {
       final samples = cachedEntry.samples;
       final sampleRate = cachedEntry.sampleRate;
       if (samples == null) {
-        final decodedSlice = await _decodeAndSliceWavInIsolate(
+        final decodedSlice = await MediaVaultWavSlicer.decodeAndSlice(
           cachedEntry.wavBytes,
           fromMs,
         );
-        if (_isDisposed || !_isPlaying) {
+        if (_isDisposed || !_playback.isPlaying) {
           return;
         }
         if (decodedSlice != null) {
@@ -501,12 +438,16 @@ class MediaVaultViewModel extends ChangeNotifier {
           wavToPlay = decodedSlice.slicedWav;
         }
       } else if (samples.isNotEmpty) {
-        wavToPlay = await _sliceWavInIsolate(samples, sampleRate, fromMs);
+        wavToPlay = await MediaVaultWavSlicer.slice(
+          samples,
+          sampleRate,
+          fromMs,
+        );
       }
     }
 
     if (!_isDisposed &&
-        _isPlaying &&
+        _playback.isPlaying &&
         _mixdownCacheBySignature.containsKey(signature)) {
       await _audioSynthesizer.playPcmWav(wavToPlay, volume: 0.85);
     }
@@ -663,7 +604,7 @@ class MediaVaultViewModel extends ChangeNotifier {
       trimEndMs: trimEndMs,
     );
     _invalidateMixdownCache();
-    if (_isPlaying) {
+    if (_playback.isPlaying) {
       unawaited(_restartLiveAudioAtPlayhead());
     }
     notifyListeners();
@@ -671,7 +612,7 @@ class MediaVaultViewModel extends ChangeNotifier {
 
   void toggleTrackMute(String trackId) {
     _timeline = _timeline.toggleTrackMute(trackId);
-    if (_isPlaying) {
+    if (_playback.isPlaying) {
       unawaited(_restartLiveAudioAtPlayhead());
     }
     notifyListeners();
@@ -679,7 +620,7 @@ class MediaVaultViewModel extends ChangeNotifier {
 
   void toggleTrackSolo(String trackId) {
     _timeline = _timeline.toggleTrackSolo(trackId);
-    if (_isPlaying) {
+    if (_playback.isPlaying) {
       unawaited(_restartLiveAudioAtPlayhead());
     }
     notifyListeners();
@@ -739,7 +680,7 @@ class MediaVaultViewModel extends ChangeNotifier {
     if (_isDisposed) return;
     _isDisposed = true;
     _previewingAssetId = null;
-    _stopTimer();
+    _playback.stop();
     unawaited(_audioEngine?.stopAll());
     super.dispose();
   }

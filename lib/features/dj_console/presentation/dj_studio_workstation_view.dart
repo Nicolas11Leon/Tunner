@@ -35,6 +35,7 @@ class _DjStudioWorkstationViewState extends State<DjStudioWorkstationView> {
   late final DjConsoleViewModel _viewModel;
   late final DjWorkstationController _ctrl;
   bool _internalVm = false;
+  bool? _uiTelemetryVisible;
 
   @override
   void initState() {
@@ -70,6 +71,9 @@ class _DjStudioWorkstationViewState extends State<DjStudioWorkstationView> {
 
   @override
   void dispose() {
+    if (_uiTelemetryVisible == true) {
+      _viewModel.setUiTelemetryVisible(false);
+    }
     _ctrl.patchbayBridge.dispose();
     _ctrl.ownedMediaVaultVm?.dispose();
     _ctrl.focusNode.dispose();
@@ -77,6 +81,16 @@ class _DjStudioWorkstationViewState extends State<DjStudioWorkstationView> {
       _viewModel.dispose();
     }
     super.dispose();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final visible = TickerMode.valuesOf(context).enabled;
+    if (_uiTelemetryVisible != visible) {
+      _uiTelemetryVisible = visible;
+      _viewModel.setUiTelemetryVisible(visible);
+    }
   }
 
   @override

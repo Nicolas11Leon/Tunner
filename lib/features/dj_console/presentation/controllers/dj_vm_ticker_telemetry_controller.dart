@@ -163,7 +163,7 @@ class DjVmTickerTelemetryController {
   }
 
   void publishTelemetrySnapshot() {
-    if (ctx.isDisposed) return;
+    if (ctx.isDisposed || !ctx.isUiTelemetryVisible) return;
     ctx.telemetryNotifier.value = (
       vuA: ctx.getVuLevel('A'),
       vuB: ctx.getVuLevel('B'),
