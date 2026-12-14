@@ -183,4 +183,5 @@ CI #1215 pasó todos los jobs para PR #929; cobertura global reportada: `75.766/
 - [x] Dividir las subvistas en libraries `part` con extensiones privadas; ADR-0327. Archivos resultantes: 687, 448 y 583 LOC.
 - [x] Añadir pruebas observables de cancelar rename, quitar módulo desde la tarjeta, abrir patchbay desde un puerto conectado y mover/redimensionar ventana; 23 tests focales pasan tras el refactor.
 - [x] LCOV focal: 571/661 líneas (86,38%) en la library de RackUnitCard, +15 líneas ejecutadas frente a la medición inicial; `flutter analyze --no-pub --no-fatal-infos` limpio.
+- [x] Diagnosticar fallo de CI ARCH-2 en shard 1: sus tres archivos nuevos `part` no estaban en la allowlist. Se añadió la deuda documentada por ADR-0327; ARCH-2 pasó localmente (3/3).
 - [ ] Medir LCOV focal y global en CI; analizar fallos, corregirlos y fusionar la tranche verde en `qa`.

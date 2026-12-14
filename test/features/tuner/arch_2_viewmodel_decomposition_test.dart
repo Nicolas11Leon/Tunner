@@ -84,6 +84,11 @@ void main() {
         'lib/features/song_library/presentation/song_decomposer_modal_templates.dart',
         'lib/features/song_library/presentation/song_decomposer_modal_controls.dart',
         'lib/features/song_library/presentation/song_decomposer_modal_minus_one.dart',
+        // RackUnitCard subview split documented in ADR-0327 to keep each
+        // presentation library unit below the CI source-size ceiling.
+        'lib/features/modular_rack/presentation/rack_unit_card.dart',
+        'lib/features/modular_rack/presentation/rack_unit_card_live_panels.dart',
+        'lib/features/modular_rack/presentation/rack_unit_card_score_tools.dart',
       };
       final partRegex = RegExp(r'^(part |part of )', multiLine: true);
 
