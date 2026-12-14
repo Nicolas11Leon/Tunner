@@ -3,23 +3,21 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import '../../../core/file_system/domain/i_platform_file_gateway.dart';
+import '../../../core/concurrency/domain/i_heavy_compute_runner.dart';
 import '../../../core/logging/domain/i_studio_logger.dart';
-import '../../acoustic_lab/domain/harmonic_series_analyzer.dart';
 import '../../persistence/domain/app_user_settings_entity.dart';
 import '../../persistence/domain/i_local_persistence_service.dart';
 import '../domain/i_audio_playback_service.dart';
 import '../domain/i_practice_recorder_service.dart';
 import '../domain/multitrack_session_entity.dart';
 import '../domain/practice_recording_entity.dart';
+import 'practice_recorder_spectral_queue.dart';
 
 /// Controlador cohesivo dedicado a la grabación de práctica, reproducción de tomas,
 /// sesiones multipista (comparador espectral) y persistencia offline del estudio.
 class PracticeRecorderController {
   static const int maxWaveformPeaks = 120;
   static const int _maxRawWaveformBuffer = 16384;
-  static const HarmonicSeriesAnalyzer _harmonicAnalyzer =
-      HarmonicSeriesAnalyzer(maxHarmonics: 8);
-
   final IPracticeRecorderService _recorderService;
   final IAudioPlaybackService _playbackService;
   final ILocalPersistenceService _persistenceService;
@@ -38,6 +36,9 @@ class PracticeRecorderController {
   bool _waveformPeaksDirty = false;
   final List<TimedPitchSample> _currentPitchTrack = [];
   final List<TimedSpectralSample> _currentSpectralTrack = [];
+  late final PracticeRecorderSpectralQueue _spectralQueue;
+  int _recordingGeneration = 0;
+  bool _isDisposed = false;
 
   PracticeRecordingEntity? _activeRecording;
   final List<PracticeRecordingEntity> _recordingHistory = [];
@@ -60,6 +61,7 @@ class PracticeRecorderController {
     required void Function() onNotify,
     required void Function() onAutoSave,
     Future<String> Function()? recordingPathProvider,
+    IHeavyComputeRunner heavyComputeRunner = const InlineHeavyComputeRunner(),
     IStudioLogger logger = const NoOpStudioLogger(),
   }) : _recorderService = recorderService,
        _playbackService = playbackService,
@@ -69,6 +71,13 @@ class PracticeRecorderController {
        _onNotify = onNotify,
        _onAutoSave = onAutoSave,
        _logger = logger {
+    _spectralQueue = PracticeRecorderSpectralQueue(
+      runner: heavyComputeRunner,
+      logger: logger,
+      isGenerationCurrent: (generation) =>
+          generation == _recordingGeneration && !_isDisposed,
+      onResult: _currentSpectralTrack.add,
+    );
     initDefaultMultiTrackSession(title: initialTitle, bpm: initialBpm);
   }
 
@@ -103,6 +112,8 @@ class PracticeRecorderController {
   Duration get playbackDuration => _playbackDuration;
   double get playbackSpeed => _playbackSpeed;
   Future<void> get isInitialized => _initCompleter.future;
+  int get replacedSpectralJobs => _spectralQueue.replacedJobs;
+  int get queuedSpectralJobs => _spectralQueue.queuedJobs;
 
   /// Reduce proporcionalmente una serie de picos brutos mediante max-pooling por cubetas
   /// para cubrir el 100% de la duracion de la grabacion dentro de [maxPeaks] barras.
@@ -129,15 +140,6 @@ class PracticeRecorderController {
       downsampled.add(bucketMax);
     }
     return downsampled;
-  }
-
-  static double _computeRms(List<double> samples) {
-    if (samples.isEmpty) return 0.0;
-    double sumSquares = 0.0;
-    for (final sample in samples) {
-      sumSquares += sample * sample;
-    }
-    return math.sqrt(sumSquares / samples.length).clamp(0.0, 1.0);
   }
 
   void addWaveformPeak(double peak) {
@@ -183,6 +185,8 @@ class PracticeRecorderController {
   }
 
   void clearMultiTrackTracks() {
+    _recordingGeneration++;
+    _spectralQueue.clearPending();
     _rawWaveformPeaks.clear();
     _currentWaveformPeaks.clear();
     _waveformPeaksDirty = false;
@@ -225,6 +229,8 @@ class PracticeRecorderController {
       await stopActiveRecordingPlayback();
     }
 
+    _recordingGeneration++;
+    _spectralQueue.clearPending();
     _rawWaveformPeaks.clear();
     _currentWaveformPeaks.clear();
     _waveformPeaksDirty = false;
@@ -271,6 +277,7 @@ class PracticeRecorderController {
         : _recordingDuration;
 
     final filePath = await _recorderService.stopRecording();
+    await flushPendingSpectralAnalysis();
     if (filePath != null && recordedDuration.inMilliseconds >= 500) {
       _refreshWaveformPeaksIfNeeded();
       _recordingDuration = recordedDuration;
@@ -442,22 +449,21 @@ class PracticeRecorderController {
     );
     if (pitch > 20.0 && !isSilent) {
       final samples = audioSamples;
-      final timbre = _harmonicAnalyzer.analyze(
-        fundamentalHz: pitch,
-        samples: samples,
-        sampleRate: sampleRate,
-      );
-      if (samples != null && timbre.harmonics.isNotEmpty) {
-        _currentSpectralTrack.add(
-          TimedSpectralSample(
-            timeMs: timeMs,
-            spectralCentroidHz: timbre.spectralCentroidHz,
-            thdPercent: timbre.totalHarmonicDistortionPercent,
-            rmsEnergy: _computeRms(samples),
-          ),
+      if (samples != null && samples.isNotEmpty && !_isDisposed) {
+        _spectralQueue.enqueue(
+          timeMs: timeMs,
+          fundamentalHz: pitch,
+          sampleRate: sampleRate,
+          generation: _recordingGeneration,
+          samples: samples,
         );
       }
     }
+  }
+
+  /// Waits for the active analysis and latest pending frame before a take snapshot.
+  Future<void> flushPendingSpectralAnalysis() async {
+    await _spectralQueue.flush();
   }
 
   void initDefaultMultiTrackSession({required String title, required int bpm}) {
@@ -634,6 +640,9 @@ class PracticeRecorderController {
   }
 
   void dispose() {
+    _isDisposed = true;
+    _recordingGeneration++;
+    _spectralQueue.dispose();
     _recordingTimer?.cancel();
     _recordingStopwatch.stop();
   }

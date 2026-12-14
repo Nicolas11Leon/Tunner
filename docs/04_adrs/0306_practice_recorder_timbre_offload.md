@@ -1,0 +1,8 @@
+# ADR-0306: Backpressure acotado para análisis tímbrico de grabación
+
+- **Estado:** Accepted
+- **Fecha:** 2026-12-13
+- **Contexto:** `recordSampleForMultiTrack` calcula timbre y RMS en el hilo de llamada por cada PCM. `TunerVmContext` ya dispone de `IHeavyComputeRunner`, con implementación de isolates en producción. El audio se produce más rápido de lo que puede garantizar una cola ilimitada; además, un resultado puede arribar después de cambiar o cerrar la sesión.
+- **Decisión:** mantener sincronizado el punto de pitch, transferir PCM como `TransferableTypedData` a `IHeavyComputeRunner` con solo valores primitivos en el closure, y limitar el controlador a un análisis activo más un único pendiente latest-wins. Asociar resultado a timestamp y generación. Al detener, drenar la cola acotada antes de crear la toma; al clear/dispose, invalidar resultados y descartar pendiente.
+- **Consecuencias:** el hilo UI evita FFT/timbre; la memoria de trabajos queda limitada y las muestras de pitch no se pierden. Si el worker está saturado puede faltar una muestra tímbrica intermedia, que se cuenta y se reemplaza por la más reciente. Detener espera solo por un activo y un pendiente. Cada job reutiliza el runner de la raíz de composición; las métricas del Spike 010 decidirán si una implementación persistente futura es necesaria.
+- **Alternativas consideradas:** mantener síncrono (bloquea UI); cola FIFO sin límite (latencia y memoria crecientes); descartar todo mientras ocupado (puede dejar timbre antiguo); crear un pool persistente específico de entrada (más estado y ciclo de vida que el alcance actual; reconsiderar si el benchmark muestra costo de spawn excesivo).
