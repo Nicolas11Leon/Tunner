@@ -3,6 +3,7 @@
 
 import json
 import math
+import statistics
 import sys
 from pathlib import Path
 
@@ -58,6 +59,16 @@ def load_benchmark(path: Path) -> dict:
     return data
 
 
+def load_benchmarks(directory: Path) -> list[dict]:
+    directory = repository_path(directory)
+    paths = sorted(directory.glob("dsp05_benchmark_*.json"))
+    if len(paths) != 5:
+        raise InvalidBenchmark(
+            f"Expected 5 benchmark rounds in {directory}, found {len(paths)}"
+        )
+    return [load_benchmark(path) for path in paths]
+
+
 def metric(data: dict, path: tuple[str, ...]) -> float:
     value = data
     for key in path:
@@ -68,13 +79,23 @@ def metric(data: dict, path: tuple[str, ...]) -> float:
     return number
 
 
-def compare(base: dict, head: dict) -> tuple[str, bool]:
-    if base["host"] != head["host"]:
+def median_metric(runs: list[dict], path: tuple[str, ...], scale: float) -> float:
+    values = [metric(run, path) for run in runs]
+    return statistics.median(values) * scale
+
+
+def compare(base: list[dict], head: list[dict]) -> tuple[str, bool]:
+    if len(base) != 5 or len(head) != 5:
+        raise InvalidBenchmark("Base and head must each contain five rounds")
+    hosts = {run["host"] for run in base + head}
+    if len(hosts) != 1:
         raise InvalidBenchmark("Base and head were measured on different hosts")
+    host = head[0]["host"]
     lines = [
-        f"### DSP-05 AOT benchmark — {head['host']}",
+        f"### DSP-05 AOT benchmark — {host}",
         "",
-        "Base y head se midieron en el mismo runner. La detección compara p95 "
+        "Base y head se midieron en el mismo runner durante cinco corridas alternadas. "
+        "La detección compara la mediana de p95 "
         "y marca regresión cuando supera **20% y 10 µs** simultáneamente.",
         "",
         "| Métrica | Base | Head | Cambio | Estado |",
@@ -82,8 +103,8 @@ def compare(base: dict, head: dict) -> tuple[str, bool]:
     ]
     regression = False
     for label, path, scale in TIMED_METRICS:
-        before = metric(base, path) * scale
-        after = metric(head, path) * scale
+        before = median_metric(base, path, scale)
+        after = median_metric(head, path, scale)
         delta = after - before
         percent = delta / before
         material = delta > ABSOLUTE_LIMIT_US and percent > RELATIVE_LIMIT
@@ -95,16 +116,17 @@ def compare(base: dict, head: dict) -> tuple[str, bool]:
             f"{percent:+.1%} ({delta:+.2f} {unit}) | {status} |"
         )
 
-    base_memory = int(base["native_allocated_bytes"])
-    head_memory = int(head["native_allocated_bytes"])
+    base_memory = int(statistics.median(run["native_allocated_bytes"] for run in base))
+    head_memory = int(statistics.median(run["native_allocated_bytes"] for run in head))
     memory_change = head_memory - base_memory
+    base_rss = int(statistics.median(run["rss_delta_bytes"] for run in base))
+    head_rss = int(statistics.median(run["rss_delta_bytes"] for run in head))
     lines.extend(
         [
             "",
             f"Memoria nativa reservada: {base_memory} B → {head_memory} B "
             f"({memory_change:+d} B; informativa, no bloquea).",
-            f"RSS delta (informativo): {base['rss_delta_bytes']} B → "
-            f"{head['rss_delta_bytes']} B.",
+            f"RSS delta mediano (informativo): {base_rss} B → {head_rss} B.",
             "",
             ("**Resultado: regresión material detectada.**" if regression else
              "**Resultado: sin regresión material detectada.**"),
@@ -126,8 +148,8 @@ def main() -> int:
         print(f"## DSP-05 AOT benchmark — inválido\n\n{error}")
         return 2
     try:
-        base = load_benchmark(Path(sys.argv[1]))
-        head = load_benchmark(Path(sys.argv[2]))
+        base = load_benchmarks(Path(sys.argv[1]))
+        head = load_benchmarks(Path(sys.argv[2]))
         report, regression = compare(base, head)
         report_path.write_text(report, encoding="utf-8")
         print(report, end="")

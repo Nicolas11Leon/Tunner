@@ -26,30 +26,40 @@ def sample() -> dict:
     }
 
 
+def five_samples() -> list[dict]:
+    return [sample() for _ in range(5)]
+
+
 class CompareDsp05BenchmarksTest(unittest.TestCase):
     def test_equal_baseline_is_not_regression(self) -> None:
-        report, regression = MODULE.compare(sample(), sample())
+        report, regression = MODULE.compare(five_samples(), five_samples())
         self.assertFalse(regression)
         self.assertIn("sin regresión material", report)
 
     def test_change_under_both_materiality_limits_is_not_regression(self) -> None:
-        head = sample()
-        head["dart_sync_us"]["p95"] = 110.0
-        _, regression = MODULE.compare(sample(), head)
+        head = five_samples()
+        head[0]["dart_sync_us"]["p95"] = 1000.0
+        head[1]["dart_sync_us"]["p95"] = 110.0
+        head[2]["dart_sync_us"]["p95"] = 110.0
+        head[3]["dart_sync_us"]["p95"] = 110.0
+        head[4]["dart_sync_us"]["p95"] = 110.0
+        _, regression = MODULE.compare(five_samples(), head)
         self.assertFalse(regression)
 
     def test_change_over_both_limits_is_regression(self) -> None:
-        head = sample()
-        head["dart_sync_us"]["p95"] = 130.0
-        report, regression = MODULE.compare(sample(), head)
+        head = five_samples()
+        for run in head:
+            run["dart_sync_us"]["p95"] = 130.0
+        report, regression = MODULE.compare(five_samples(), head)
         self.assertTrue(regression)
         self.assertIn("Regresión", report)
 
     def test_different_hosts_are_rejected(self) -> None:
-        head = sample()
-        head["host"] = "macos"
+        head = five_samples()
+        for run in head:
+            run["host"] = "macos"
         with self.assertRaises(MODULE.InvalidBenchmark):
-            MODULE.compare(sample(), head)
+            MODULE.compare(five_samples(), head)
 
     def test_incomplete_benchmark_is_rejected(self) -> None:
         data = sample()
@@ -71,11 +81,24 @@ class CompareDsp05BenchmarksTest(unittest.TestCase):
         with self.assertRaises(MODULE.InvalidBenchmark):
             MODULE.repository_path(Path("/tmp/untrusted-benchmark.json"))
 
+    def test_benchmark_directory_requires_five_rounds(self) -> None:
+        with tempfile.TemporaryDirectory(dir=MODULE.REPOSITORY_ROOT) as directory:
+            root = Path(directory)
+            payload = json.dumps(sample())
+            for index in range(5):
+                (root / f"dsp05_benchmark_{index}.json").write_text(
+                    payload, encoding="utf-8"
+                )
+            self.assertEqual(len(MODULE.load_benchmarks(root)), 5)
+            (root / "dsp05_benchmark_4.json").unlink()
+            with self.assertRaises(MODULE.InvalidBenchmark):
+                MODULE.load_benchmarks(root)
+
     def test_non_finite_metric_is_rejected(self) -> None:
-        head = sample()
-        head["dart_sync_us"]["p95"] = float("nan")
+        head = five_samples()
+        head[0]["dart_sync_us"]["p95"] = float("nan")
         with self.assertRaises(MODULE.InvalidBenchmark):
-            MODULE.compare(sample(), head)
+            MODULE.compare(five_samples(), head)
 
 
 if __name__ == "__main__":

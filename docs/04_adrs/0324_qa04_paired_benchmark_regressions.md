@@ -9,11 +9,11 @@ Las mediciones absolutas dependen del host. Un baseline persistido desde otra m�
 
 ## Decisión
 
-En cada PR, ejecutar el mismo benchmark AOT de `base.sha` y `head.sha` secuencialmente en cada runner Linux/macOS. Exportar JSON y comparar p95 dentro del mismo host. Una métrica temporal falla solo cuando aumenta más de 20% y más de 10 µs. JSON inválido, ventanas descartadas o benchmark incompleto fallan siempre. RSS se reporta, no se usa como gate.
+En cada PR, ejecutar cinco rondas alternadas del mismo benchmark AOT de `base.sha` y `head.sha` en cada runner Linux/macOS, cambiando el orden inicial. Exportar JSON por ronda y comparar la mediana de los p95 dentro del mismo host. Una métrica temporal falla solo cuando aumenta más de 20% y más de 10 µs. JSON inválido, ventanas descartadas o rondas incompletas fallan siempre. RSS se reporta, no se usa como gate.
 
 ## Consecuencias
 
-- La comparación reduce diferencias por máquina y publica artefactos reproducibles en el propio PR.
+- La comparación reduce diferencias por máquina y corridas atípicas; publica JSON crudo por ronda para auditoría en el propio PR.
 - El umbral filtra variaciones pequeñas; regresiones inferiores pueden no bloquear y requieren inspección del reporte.
 - Sigue siendo un benchmark sintético AOT y no representa latencia end-to-end del dispositivo ni GPU/UI.
-- La ejecución secuencial añade tiempo de CI y duplica compilaciones por plataforma.
+- Las cinco rondas añaden tiempo de CI; la compilación de base y head sigue duplicada por plataforma.

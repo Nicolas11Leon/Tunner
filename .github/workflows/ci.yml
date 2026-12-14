@@ -75,13 +75,6 @@ jobs:
         working-directory: build/baseline-source
         run: dart compile exe tool/bench_dsp05_native_spectrum_worker.dart -o build/dsp05_benchmark
 
-      - name: Run base AOT benchmark
-        working-directory: build/baseline-source
-        env:
-          TUNNER_BENCHMARK_MODE: aot
-          TUNNER_BENCHMARK_JSON: build/dsp05_benchmark.json
-        run: build/dsp05_benchmark
-
       - name: Install pull request dependencies
         run: flutter pub get --enforce-lockfile
 
@@ -94,11 +87,32 @@ jobs:
       - name: Compile pull request benchmark as AOT executable
         run: dart compile exe tool/bench_dsp05_native_spectrum_worker.dart -o build/dsp05_benchmark
 
-      - name: Run pull request AOT benchmark
-        env:
-          TUNNER_BENCHMARK_MODE: aot
-          TUNNER_BENCHMARK_JSON: build/dsp05_benchmark.json
-        run: build/dsp05_benchmark
+      - name: Run five alternating base/head AOT benchmark rounds
+        shell: bash
+        run: |
+          set -euo pipefail
+          run_base() {
+            local round="$1"
+            (cd build/baseline-source && \
+              TUNNER_BENCHMARK_MODE=aot \
+              TUNNER_BENCHMARK_JSON="build/dsp05_benchmark_${round}.json" \
+              build/dsp05_benchmark)
+          }
+          run_head() {
+            local round="$1"
+            TUNNER_BENCHMARK_MODE=aot \
+              TUNNER_BENCHMARK_JSON="build/dsp05_benchmark_${round}.json" \
+              build/dsp05_benchmark
+          }
+          for round in 1 2 3 4 5; do
+            if (( round % 2 == 1 )); then
+              run_base "$round"
+              run_head "$round"
+            else
+              run_head "$round"
+              run_base "$round"
+            fi
+          done
 
       - name: Compare benchmarks and publish summary
         if: always()
@@ -106,8 +120,8 @@ jobs:
         run: |
           set +e
           python3 tool/compare_dsp05_benchmarks.py \
-            build/baseline-source/build/dsp05_benchmark.json \
-            build/dsp05_benchmark.json \
+            build/baseline-source/build \
+            build \
             build/dsp05_benchmark_report.md
           comparison_status=$?
           if [[ -f build/dsp05_benchmark_report.md ]]; then
@@ -121,8 +135,8 @@ jobs:
         with:
           name: dsp05-benchmark-${{ runner.os }}
           path: |
-            build/baseline-source/build/dsp05_benchmark.json
-            build/dsp05_benchmark.json
+            build/baseline-source/build/dsp05_benchmark_*.json
+            build/dsp05_benchmark_*.json
             build/dsp05_benchmark_report.md
           if-no-files-found: warn
           retention-days: 14

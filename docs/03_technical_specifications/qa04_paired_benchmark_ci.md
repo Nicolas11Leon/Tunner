@@ -19,7 +19,7 @@ La comparación no mide latencia de audio real ni render de UI. RSS permanece co
 
 ### 2.1 Planteamiento del Problema
 
-Una cifra absoluta de benchmark varía por host, carga compartida y sistema operativo. Comparar una ejecución de PR con valores guardados desde otro host produciría falsas alarmas. Base y head deben medirse secuencialmente en el mismo runner y con el mismo ejecutable AOT.
+Una cifra absoluta de benchmark varía por host, carga compartida y sistema operativo. La primera comparación de CI mostró que un único p95 del worker C podía variar más de 2× incluso con el mismo código DSP. Base y head se miden cinco veces de forma alternada en el mismo runner y con el mismo ejecutable AOT; la mediana de esos p95 reduce el peso de una corrida atípica.
 
 ### 2.2 Fundamento de comparación
 
@@ -30,8 +30,8 @@ Para una métrica positiva `m`, el cambio relativo es `r = (m_head - m_base) / m
 ### 3.1 Requerimientos
 
 - **REQ-01:** El benchmark conserva la salida humana y produce JSON versionado con host, modo, tamaño FFT, ventanas completadas/descartadas, percentiles, CPU y memoria.
-- **REQ-02:** En PR, Linux y macOS ejecutan el benchmark sobre `base.sha` y `head.sha` en el mismo runner.
-- **REQ-03:** La comparación cubre p95 de FFT Dart, trabajo interno C, submit→snapshot y CPU de proceso por ventana.
+- **REQ-02:** En PR, Linux y macOS ejecutan cinco rondas alternadas del benchmark sobre `base.sha` y `head.sha` en el mismo runner.
+- **REQ-03:** La comparación cubre la mediana de p95 de FFT Dart, trabajo interno C, submit→snapshot y CPU de proceso por ventana.
 - **REQ-04:** Una métrica temporal es regresión solo si el delta supera a la vez 20% y 10 µs; datos faltantes, no finitos, cero ventanas o pérdidas invalidan la medición y fallan el job.
 - **REQ-05:** Un resumen Markdown aparece en Actions Step Summary y un artifact conserva JSON base/head y reporte.
 - **REQ-06:** RSS se muestra como observación del host, nunca como gate.
@@ -46,20 +46,20 @@ Para una métrica positiva `m`, el cambio relativo es `r = (m_head - m_base) / m
 
 ## 4. Diseño Técnico y Arquitectura
 
-El job de benchmark obtiene el código base en un subdirectorio separado, instala dependencias y compila el native DSP y el ejecutable AOT. Luego hace lo mismo para el checkout del PR. Ambos binarios se ejecutan en orden en el mismo runner. El benchmark escribe JSON bajo cada checkout; un comparador Python estándar valida esquema, calcula deltas y genera el Markdown. El workflow publica el summary y empaqueta los resultados.
+El job obtiene el código base en un subdirectorio separado, instala dependencias y compila el native DSP y el ejecutable AOT. Hace lo mismo para el checkout del PR y alterna cinco ejecuciones base/head, cambiando qué revisión inicia cada ronda. El benchmark escribe JSON por ronda; el comparador Python valida esquema, calcula la mediana de los p95 y publica el resumen Markdown y los datos crudos.
 
 No cambia el dominio, infraestructura de audio, FFI ni UI. El benchmark sigue siendo una herramienta offline de CI.
 
 ## 5. Criterios de Rendimiento y Benchmarking
 
 - 300 ventanas sintéticas, FFT de 4096 muestras a 44.1 kHz, idénticas para base/head.
-- Percentiles p50/p95/p99 y máximos preservados para diagnóstico; el gate compara p95.
+- Percentiles p50/p95/p99 y máximos preservados para diagnóstico; el gate compara la mediana de cinco p95 por revisión.
 - Comparación dentro de cada OS, sin comparar Linux con macOS.
 - CPU por ventana y bytes nativos reportados; RSS informativo.
 
 ## 6. Plan de Pruebas y Validación
 
-- Pruebas del comparador para baseline igual, fluctuación debajo del margen, regresión que supera ambos márgenes, JSON incompleto, pérdida de ventanas y valores no finitos.
+- Pruebas del comparador para baseline igual, outlier aislado, fluctuación debajo del margen, regresión sostenida que supera ambos márgenes, rondas incompletas, JSON inválido, pérdida de ventanas y valores no finitos.
 - Ejecución local del benchmark y revisión de JSON/reporte.
 - CI remota completa en PR con ambos hosts.
 

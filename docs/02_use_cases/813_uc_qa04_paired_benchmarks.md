@@ -19,9 +19,9 @@ Desarrollador que revisa un PR y necesita ver si cambió el costo DSP/CPU/memori
 ## Flujo principal
 
 1. CI obtiene base y head en el mismo runner.
-2. Compila y ejecuta el benchmark AOT para cada revisión.
-3. Valida las métricas y compara p95 con umbrales de 20% y 10 µs.
-4. Publica métricas, deltas, estado y archivos JSON.
+2. Compila el mismo harness AOT para ambas revisiones y ejecuta cinco rondas alternadas.
+3. Valida cada JSON, comprueba que no hubo pérdidas y compara la mediana de p95 con umbrales de 20% y 10 µs.
+4. Publica métricas, deltas, estado y JSON de cada ronda.
 5. Marca el job exitoso si no hay regresión material.
 
 ## Flujos alternativos / de error
@@ -50,11 +50,15 @@ sequenceDiagram
   participant H as Benchmark head AOT
   participant C as Comparador
   participant S as Step Summary / Artifact
-  CI->>B: Compilar y ejecutar en runner
-  B-->>CI: JSON base
-  CI->>H: Compilar y ejecutar en el mismo runner
-  H-->>CI: JSON head
-  CI->>C: Validar y comparar p95
+  CI->>B: Compilar benchmark base
+  CI->>H: Compilar benchmark head
+  loop Cinco rondas alternadas
+    CI->>B: Ejecutar base
+    B-->>CI: JSON base
+    CI->>H: Ejecutar head
+    H-->>CI: JSON head
+  end
+  CI->>C: Validar y comparar mediana de p95
   C-->>S: Reporte y JSON
   C-->>CI: estado del gate
 ```
