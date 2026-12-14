@@ -11,13 +11,17 @@ El pipeline `ci.yml` ejecutaba analisis y tests en una matriz ubuntu/windows/mac
 
 ## Decision
 
-- Todos los jobs de CI se ejecutan en `ubuntu-latest`.
+- Los jobs generales de CI se ejecutan en `ubuntu-latest`; las excepciones específicas requieren ADR y scope limitado.
 - Se eliminan la matriz `matrix-unit-tests` (duplicaba analisis y tests ya cubiertos por `ci-quality-gate`), `build-windows` y `build-macos` (macOS e iOS).
 - Se conservan: calidad y cobertura >= 70%, `flutter build linux`, `flutter build apk`, E2E del servidor MCP AOT y tests de integracion bajo Xvfb.
-- El test de contrato `a2_us_0_4_ci_pipeline_contract_test.dart` pasa a exigir que el workflow no contenga runners Windows/macOS.
+- El test de contrato `a2_us_0_4_ci_pipeline_contract_test.dart` permite solo la excepción AOT documentada; no se habilitan matrices generales Windows/macOS.
+
+## Excepción acotada: validación AOT de DSP-05 (2026-12-14)
+
+El worker C11 se compila y carga en POSIX y su API incluye métricas dependientes del host; medir únicamente en Linux no detecta diferencias de scheduler y runtime de macOS. Se añade el job `DSP-05 AOT Benchmark (macos-latest)` junto a Linux, limitado al benchmark sintético del worker. No ejecuta la matriz general de tests ni compila un release Flutter macOS. Esta excepción específica prevalece sobre la prohibición general del runner macOS; Windows y otros jobs de plataforma siguen excluidos.
 
 ## Consecuencias
 
 - Menor coste y menor tiempo de feedback por PR.
-- Las regresiones especificas de Windows, macOS o iOS ya no se detectan automaticamente en PR. Deben verificarse manualmente o mediante un job programado antes de un release de esas plataformas.
+- Las regresiones especificas de Windows o iOS no se detectan automaticamente en PR. Deben verificarse manualmente o mediante un job programado antes de un release. El job DSP-05 en macOS no certifica el producto completo.
 - Los scripts `build_native_dsp.ps1` y `build_mcp_cli.ps1` se mantienen en el repositorio pero no se ejercitan en CI.

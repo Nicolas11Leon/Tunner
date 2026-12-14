@@ -80,3 +80,7 @@ Eliminar el computo de DFT pesada (~70 M trig/s) en el Isolate de UI y corregir 
 - [ ] Corpus de acordes >= 95% para triadas y 7as en posicion fundamental sin skips artificiales.
 - [ ] `flutter analyze --no-pub` con 0 issues, `dart format` limpio y suite de pruebas en verde.
 - [ ] Documentacion tecnica, Caso de Uso y ADR 0221 completos.
+
+### Robustez del test de captura bajo carga CI (2026-12-14)
+
+El fake de entrada entrega chunks a cadencia derivada de `chunkSamples / sampleRate`, no encola toda la señal sincrónicamente. Esto evita simular un productor instantáneo que llena innecesariamente el backlog del isolate, manteniendo verificación real del flujo de captura sin ampliar el timeout funcional.

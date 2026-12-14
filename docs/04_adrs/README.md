@@ -331,3 +331,7 @@
 
 - [0290: ADR: Inyección del motor FFI en la matriz de audio](0290_mcp_audio_matrix_ffi_injection.md)
 - [0292: ADR-0292: Inyección explícita de logger en los composition roots](0292_explicit_logger_composition_roots.md)
+
+### ADR-0301 a ADR-0310
+
+- [0310: ADR-0310: Worker nativo para DSP-05](0310_dsp05_native_spectrum_worker.md)
