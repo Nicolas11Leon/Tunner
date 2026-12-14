@@ -26,13 +26,13 @@ $$\Delta t=\frac{r}{c}(|\theta|+\sin|\theta|)$$
 
 Para $\pi/2<|\theta|\le\pi$, se refleja el ángulo hacia el plano posterior: $\theta'=\pi-|\theta|$, y $\Delta t=(r/c)(\theta'+\sin\theta')$. Se usan $r=0.0875$ m como radio craneal medio y $c=343$ m/s como velocidad del sonido de referencia. El máximo ocurre a $90^\circ$: aproximadamente $0.656$ ms, equivalente a 28.9 muestras a 44.1 kHz y 31.5 muestras a 48 kHz.
 
-La aproximación ILD usa un filtro paso bajo IIR de un polo en el oído contralateral, con corte dependiente del azimut:
+La aproximación ILD usa un filtro paso bajo IIR de un polo en el oído contralateral, con corte dependiente del ángulo lateral efectivo $\theta_e=\min(|\theta|,\pi-|\theta|)$. Este ángulo es cero al frente y atrás y máximo ($\pi/2$) en los laterales:
 
-$$f_c=f_{min}+(f_{max}-f_{min})\frac{1+\cos|\theta|}{2}$$
+$$f_c=f_{max}-(f_{max}-f_{min})\frac{2\theta_e}{\pi}$$
 
 $$\alpha=e^{-2\pi f_c/f_s},\qquad y[n]=(1-\alpha)x[n]+\alpha y[n-1]$$
 
-Se fijan $f_{min}=1500$ Hz y $f_{max}=18000$ Hz para mantener $f_c$ por debajo de Nyquist a 44.1 kHz. La interpolación de retardo es lineal y su memoria circular tendrá como mínimo 64 muestras: más del doble del retardo físico máximo previsto en las tasas soportadas.
+Se fijan $f_{min}=1500$ Hz y $f_{max}=18000$ Hz para mantener $f_c$ por debajo de Nyquist a 44.1 kHz. El corte alcanza el mínimo en azimut lateral, donde la sombra acústica debe ser máxima; recupera el corte máximo en el eje frontal y posterior para no sumar coloración en esos planos. La interpolación de retardo es lineal y su memoria circular tendrá como mínimo 64 muestras: más del doble del retardo físico máximo previsto en las tasas soportadas.
 
 ## 3. Requerimientos Funcionales
 

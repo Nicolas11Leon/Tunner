@@ -12,9 +12,9 @@ La espacialización debe residir en proceso, con memoria determinista y sin I/O,
 
 ## Decisión
 
-Añadir el panner analítico ITD/ILD como estado fijo por pista en el motor C11 y controlarlo con la cola de comandos lock-free existente. El wrapper Dart solo construirá/enviará comandos; el dominio Dart conserva las fórmulas para el modelo y pruebas de referencia. La entrada del efecto será monoaural y su salida binaural L/R.
+Añadir el panner analítico ITD/ILD como estado fijo por pista en el motor C11 y controlarlo con la cola de comandos lock-free existente. El wrapper Dart solo construirá/enviará comandos; el dominio Dart conserva las fórmulas para el modelo y pruebas de referencia. La entrada del efecto será monoaural y su salida binaural L/R. La frecuencia de corte de la sombra ILD se reduce linealmente de 18 kHz a 1.5 kHz según el ángulo lateral efectivo, alcanzando máxima atenuación en ±90° y corte alto simétrico al frente y atrás; el test FFI de 12 kHz exige una reducción de al menos 75% respecto del canal ipsilateral.
 
-El ITD seguirá el modelo esférico de Woodworth usando $r=0.0875$ m y $c=343$ m/s. La ILD será una sombra espectral contralateral aproximada con filtro IIR de primer orden y corte de 1500–18000 Hz. El retardo y parámetros audibles se suavizarán durante 5 ms. El estado del panner estará deshabilitado por defecto y la rampa se configurará fuera del callback, sin asignaciones durante render.
+El ITD seguirá el modelo esférico de Woodworth usando $r=0.0875$ m y $c=343$ m/s. La ILD será una sombra espectral contralateral aproximada con filtro IIR de primer orden y corte dependiente del ángulo lateral efectivo $\theta_e=\min(|\theta|,\pi-|\theta|)$: $f_c=18000-(18000-1500)2\theta_e/\pi$ Hz. El corte cae hasta 1500 Hz a ±90° y vuelve a 18000 Hz hacia el frente y atrás; el test FFI de 12 kHz exige al menos 75% de reducción en el oído contralateral. El retardo y parámetros audibles se suavizarán durante 5 ms. El estado del panner estará deshabilitado por defecto y la rampa se configurará fuera del callback, sin asignaciones durante render. El comando `TUNNER_CMD_SET_TRACK_BINAURAL_PANNER` usa el ID ABI 34; el ID 32 queda reservado al de-zippering y el 33 a la selección de fuente.
 
 La UI conservará el nombre “panorama binaural simple”. No se implementará HRIR/HRTF medida ni individualización en esta decisión.
 

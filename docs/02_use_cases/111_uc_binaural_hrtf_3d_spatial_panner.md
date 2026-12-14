@@ -92,7 +92,7 @@ sequenceDiagram
 
 ## Fundamentación Matemática
 
-Para $|\theta|\le\pi/2$, el ITD contralateral es $\Delta t=(r/c)(|\theta|+\sin|\theta|)$. Para el semiplano posterior, se usa $\theta'=\pi-|\theta|$ y $\Delta t=(r/c)(\theta'+\sin\theta')$. El máximo ocurre a $90^\circ$. La frecuencia de corte ILD es $f_c=f_{min}+(f_{max}-f_{min})(1+\cos|\theta|)/2$, con $f_{min}=1500$ Hz y $f_{max}=18000$ Hz. El coeficiente de un polo es $\alpha=e^{-2\pi f_c/f_s}$ y su recurrencia $y[n]=(1-\alpha)x[n]+\alpha y[n-1]$.
+Para $|\theta|\le\pi/2$, el ITD contralateral es $\Delta t=(r/c)(|\theta|+\sin|\theta|)$. Para el semiplano posterior, se usa $\theta'=\pi-|\theta|$ y $\Delta t=(r/c)(\theta'+\sin\theta')$. El máximo ocurre a $90^\circ$. Definimos el ángulo lateral efectivo $\theta_e=\min(|\theta|,\pi-|\theta|)$, de modo que vale cero al frente y atrás, y $\pi/2$ en los laterales. La frecuencia de corte ILD es $f_c=f_{max}-(f_{max}-f_{min})2\theta_e/\pi$, con $f_{min}=1500$ Hz y $f_{max}=18000$ Hz; así la sombra craneal aumenta hacia los laterales y no colorea el plano frontal/trasero. El coeficiente de un polo es $\alpha=e^{-2\pi f_c/f_s}$ y su recurrencia $y[n]=(1-\alpha)x[n]+\alpha y[n-1]$.
 
 ## Límites del Caso
 

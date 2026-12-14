@@ -103,9 +103,10 @@ void tunner_binaural_panner_set(
         else if (theta < 0.0f) right_delay = contralateral_delay;
     }
 
-    float cutoff = TUNNER_BINAURAL_MIN_CUTOFF_HZ +
+    float lateral_fraction = effective_angle / (TUNNER_BINAURAL_PI_F * 0.5f);
+    float cutoff = TUNNER_BINAURAL_MAX_CUTOFF_HZ -
         (TUNNER_BINAURAL_MAX_CUTOFF_HZ - TUNNER_BINAURAL_MIN_CUTOFF_HZ) *
-        ((1.0f + cosf(absolute_theta)) * 0.5f);
+        lateral_fraction;
     float shadow_alpha = expf(
         -2.0f * TUNNER_BINAURAL_PI_F * cutoff / (float)sample_rate
     );
