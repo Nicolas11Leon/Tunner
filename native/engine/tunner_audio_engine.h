@@ -60,6 +60,14 @@ typedef enum TunnerSourceType {
     TUNNER_SOURCE_TIMELINE_CLIP = 11
 } TunnerSourceType;
 
+typedef enum TunnerFileStreamState {
+    TUNNER_FILE_STREAM_IDLE = 0,
+    TUNNER_FILE_STREAM_RUNNING = 1,
+    TUNNER_FILE_STREAM_EOF = 2,
+    TUNNER_FILE_STREAM_ERROR = 3,
+    TUNNER_FILE_STREAM_STOPPED = 4
+} TunnerFileStreamState;
+
 typedef enum TunnerClipCategory {
     TUNNER_CLIP_CAT_SFX_NOTE = 0,
     TUNNER_CLIP_CAT_DRONE = 1,
@@ -101,7 +109,8 @@ typedef enum TunnerEngineCommandType {
     TUNNER_CMD_SET_MASTER_COMP_BYPASS = 30,
     TUNNER_CMD_SET_MASTER_MONO = 31,
     /* Minimum transition duration in ms; invalid values are ignored. */
-    TUNNER_CMD_SET_DEZIPPER_MS = 32
+    TUNNER_CMD_SET_DEZIPPER_MS = 32,
+    TUNNER_CMD_SET_TRACK_SOURCE = 33
 } TunnerEngineCommandType;
 
 /**
@@ -233,6 +242,23 @@ TUNNER_ENGINE_EXPORT int32_t tunner_engine_write_track_pcm(
     const float* left,
     const float* right,
     uint32_t frame_count
+);
+
+/** Inicia decodificación local en segundo plano al ring acotado de la pista. */
+TUNNER_ENGINE_EXPORT int32_t tunner_engine_start_file_stream(
+    TunnerAudioEngine* engine, uint32_t track_index, const char* file_path
+);
+/** Solicita stop, une el productor y libera recursos fuera del callback. */
+TUNNER_ENGINE_EXPORT int32_t tunner_engine_stop_file_stream(
+    TunnerAudioEngine* engine, uint32_t track_index
+);
+/** Devuelve un valor TunnerFileStreamState. */
+TUNNER_ENGINE_EXPORT uint32_t tunner_engine_get_file_stream_state(
+    const TunnerAudioEngine* engine, uint32_t track_index
+);
+/** Frames PCM actualmente retenidos en el ring SPSC de la pista. */
+TUNNER_ENGINE_EXPORT uint32_t tunner_engine_get_file_stream_buffered_frames(
+    const TunnerAudioEngine* engine, uint32_t track_index
 );
 
 /**

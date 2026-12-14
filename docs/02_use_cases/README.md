@@ -1,6 +1,6 @@
 # Índice maestro de casos de uso
 
-El catálogo contiene **295 especificaciones** presentes en este directorio. Cada enlace apunta al archivo de origen y los títulos se toman de su encabezado. La numeración histórica puede repetirse; los identificadores duplicados se conservan como documentos independientes. El archivo `uc_715_validar_compas.md` conserva su identificador UC-715, fuera de la secuencia principal.
+El catálogo contiene **296 especificaciones** presentes en este directorio. Cada enlace apunta al archivo de origen y los títulos se toman de su encabezado. La numeración histórica puede repetirse; los identificadores duplicados se conservan como documentos independientes. El archivo `uc_715_validar_compas.md` conserva su identificador UC-715, fuera de la secuencia principal.
 
 ## 00–24
 
@@ -356,3 +356,4 @@ El catálogo contiene **295 especificaciones** presentes en este directorio. Cad
 | UC-710 | [UC-710: Importar PDF vectorial por páginas con repeticiones](uc_710_omr_pdf_multipagina_repeticion.md) |
 | UC-715 | [UC-715: Validar y completar un compás](uc_715_validar_compas.md) |
 | UC-809 | [Caso de Uso UX-11: descubrir atajos desde controles de herramientas](uc_809_tooltips_shortcuts_en_herramientas.md) |
+| 285 | [Caso de Uso 285: Decodificar pista local con memoria acotada](285_uc_dsp13a_native_file_streaming.md) |

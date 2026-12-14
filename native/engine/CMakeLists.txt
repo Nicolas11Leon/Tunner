@@ -11,6 +11,7 @@ add_library(tunner_audio_engine SHARED
     tunner_audio_engine_mix.c
     tunner_audio_engine_clips.c
     tunner_audio_engine_devices.c
+    tunner_audio_engine_stream.c
     tunner_audio_engine.h
     tunner_sequencer.c
     tunner_sequencer_tempo.c

@@ -30,6 +30,10 @@ TUNNER_ENGINE_EXPORT TunnerAudioEngine* tunner_engine_create(
 
     for (uint32_t t = 0u; t < TUNNER_ENGINE_MAX_TRACKS; t++) {
         TunnerTrack* track = &engine->tracks[t];
+        atomic_init(&track->pcm_ring.write_idx, 0u);
+        atomic_init(&track->pcm_ring.read_idx, 0u);
+        atomic_init(&track->file_stream_state, 0u);
+        atomic_init(&track->file_stream_ready, 0u);
         track->active = (t == 0u) ? 1u : 0u;
         track->source_type = TUNNER_SOURCE_NONE;
         track->route_bus = 0;
@@ -109,6 +113,7 @@ TUNNER_ENGINE_EXPORT void tunner_engine_destroy(TunnerAudioEngine* engine) {
     tunner_engine_stop_duplex(engine);
     for (uint32_t t = 0u; t < TUNNER_ENGINE_MAX_TRACKS; t++) {
         TunnerTrack* track = &engine->tracks[t];
+        (void)_tunner_engine_stop_file_stream(engine, t);
         free(track->delay);
         tunner_sinc_destroy(track->sinc);
         tunner_wsola_destroy(track->wsola);

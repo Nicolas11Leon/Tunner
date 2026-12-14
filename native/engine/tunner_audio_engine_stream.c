@@ -1,0 +1,294 @@
+#if !defined(_WIN32) && !defined(_WIN64) && !defined(_POSIX_C_SOURCE)
+    #define _POSIX_C_SOURCE 199309L
+#endif
+
+#include "tunner_audio_engine_internal.h"
+
+#include <errno.h>
+#if defined(_WIN32) || defined(_WIN64)
+    #define WIN32_LEAN_AND_MEAN
+    #include <windows.h>
+#else
+    #include <pthread.h>
+    #include <time.h>
+#endif
+
+/* 1024 frames × 2 channels × float32 = 8192 bytes of fixed staging per stream. */
+#define TUNNER_FILE_STREAM_BLOCK_FRAMES 1024u
+/* Yield to the OS under ring backpressure; also bounds stop polling latency. */
+#define TUNNER_FILE_STREAM_BACKPRESSURE_MS 1u
+
+struct TunnerFileStream {
+    TunnerAudioEngine* engine;
+    uint32_t track_index;
+    atomic_uint stop_requested;
+    char* path;
+    float* interleaved;
+#if defined(_WIN32) || defined(_WIN64)
+    HANDLE thread;
+#else
+    pthread_t thread;
+#endif
+};
+
+static void tunner_file_stream_sleep(void) {
+#if defined(_WIN32) || defined(_WIN64)
+    Sleep(TUNNER_FILE_STREAM_BACKPRESSURE_MS);
+#else
+    struct timespec delay;
+    delay.tv_sec = 0;
+    delay.tv_nsec = (long)TUNNER_FILE_STREAM_BACKPRESSURE_MS * 1000000L;
+    while (nanosleep(&delay, &delay) != 0 && errno == EINTR) {
+    }
+#endif
+}
+
+static int32_t tunner_file_stream_write(
+    TunnerPcmRing* ring,
+    const float* interleaved,
+    uint32_t frame_count
+) {
+    uint32_t write_idx = atomic_load_explicit(&ring->write_idx, memory_order_relaxed);
+    uint32_t read_idx = atomic_load_explicit(&ring->read_idx, memory_order_acquire);
+    uint32_t used = write_idx - read_idx;
+    if (used > TUNNER_ENGINE_PCM_RING_FRAMES) {
+        return -1;
+    }
+    uint32_t free_frames = TUNNER_ENGINE_PCM_RING_FRAMES - used;
+    uint32_t to_write = (frame_count < free_frames) ? frame_count : free_frames;
+    for (uint32_t i = 0; i < to_write; i++) {
+        uint32_t index = (write_idx + i) & TUNNER_PCM_RING_MASK;
+        ring->left[index] = interleaved[i * 2u];
+        ring->right[index] = interleaved[i * 2u + 1u];
+    }
+    atomic_store_explicit(&ring->write_idx, write_idx + to_write, memory_order_release);
+    return (int32_t)to_write;
+}
+
+static void tunner_file_stream_run(TunnerFileStream* stream) {
+#if TUNNER_HAS_MINIAUDIO
+    TunnerTrack* track = &stream->engine->tracks[stream->track_index];
+    ma_decoder_config config = ma_decoder_config_init(
+        ma_format_f32, 2, stream->engine->sample_rate
+    );
+    ma_decoder decoder;
+    ma_result result = ma_decoder_init_file(stream->path, &config, &decoder);
+    if (result != MA_SUCCESS) {
+        atomic_store_explicit(
+            &track->file_stream_state, TUNNER_FILE_STREAM_ERROR, memory_order_release
+        );
+        return;
+    }
+
+    while (atomic_load_explicit(&track->file_stream_ready, memory_order_acquire) == 0u &&
+           atomic_load_explicit(&stream->stop_requested, memory_order_acquire) == 0u) {
+        tunner_file_stream_sleep();
+    }
+
+    while (atomic_load_explicit(&stream->stop_requested, memory_order_acquire) == 0u) {
+        uint32_t write_idx = atomic_load_explicit(&track->pcm_ring.write_idx, memory_order_relaxed);
+        uint32_t read_idx = atomic_load_explicit(&track->pcm_ring.read_idx, memory_order_acquire);
+        uint32_t used = write_idx - read_idx;
+        if (used > TUNNER_ENGINE_PCM_RING_FRAMES) {
+            atomic_store_explicit(
+                &track->file_stream_state, TUNNER_FILE_STREAM_ERROR, memory_order_release
+            );
+            break;
+        }
+        uint32_t free_frames = TUNNER_ENGINE_PCM_RING_FRAMES - used;
+        if (free_frames == 0u) {
+            tunner_file_stream_sleep();
+            continue;
+        }
+
+        ma_uint64 frames_read = 0;
+        ma_uint32 request_frames = free_frames < TUNNER_FILE_STREAM_BLOCK_FRAMES
+            ? free_frames : TUNNER_FILE_STREAM_BLOCK_FRAMES;
+        result = ma_decoder_read_pcm_frames(
+            &decoder, stream->interleaved, request_frames, &frames_read
+        );
+        if (frames_read > 0u) {
+            int32_t written = tunner_file_stream_write(
+                &track->pcm_ring, stream->interleaved, (uint32_t)frames_read
+            );
+            if (written < 0 || (ma_uint64)written != frames_read) {
+                atomic_store_explicit(
+                    &track->file_stream_state, TUNNER_FILE_STREAM_ERROR, memory_order_release
+                );
+                break;
+            }
+        }
+        if (result == MA_AT_END) {
+            atomic_store_explicit(
+                &track->file_stream_state, TUNNER_FILE_STREAM_EOF,
+                memory_order_release
+            );
+            break;
+        }
+        if (result != MA_SUCCESS) {
+            atomic_store_explicit(
+                &track->file_stream_state, TUNNER_FILE_STREAM_ERROR, memory_order_release
+            );
+            break;
+        }
+        if (frames_read == 0u) {
+            atomic_store_explicit(
+                &track->file_stream_state, TUNNER_FILE_STREAM_EOF, memory_order_release
+            );
+            break;
+        }
+    }
+    ma_decoder_uninit(&decoder);
+    if (atomic_load_explicit(&stream->stop_requested, memory_order_acquire) != 0u) {
+        atomic_store_explicit(
+            &track->file_stream_state, TUNNER_FILE_STREAM_STOPPED, memory_order_release
+        );
+    }
+#else
+    TunnerTrack* track = &stream->engine->tracks[stream->track_index];
+    atomic_store_explicit(
+        &track->file_stream_state, TUNNER_FILE_STREAM_ERROR, memory_order_release
+    );
+#endif
+}
+
+#if defined(_WIN32) || defined(_WIN64)
+static DWORD WINAPI tunner_file_stream_thread(LPVOID data) {
+    tunner_file_stream_run((TunnerFileStream*)data);
+    return 0;
+}
+#else
+static void* tunner_file_stream_thread(void* data) {
+    tunner_file_stream_run((TunnerFileStream*)data);
+    return NULL;
+}
+#endif
+
+static void tunner_file_stream_free(TunnerFileStream* stream) {
+    if (stream == NULL) return;
+    free(stream->path);
+    free(stream->interleaved);
+    free(stream);
+}
+
+TUNNER_ENGINE_EXPORT int32_t tunner_engine_start_file_stream(
+    TunnerAudioEngine* engine,
+    uint32_t track_index,
+    const char* file_path
+) {
+    if (engine == NULL || track_index >= TUNNER_ENGINE_MAX_TRACKS ||
+        file_path == NULL || file_path[0] == '\0') {
+        return -1;
+    }
+#if !TUNNER_HAS_MINIAUDIO
+    return -3;
+#else
+    TunnerTrack* track = &engine->tracks[track_index];
+    if (track->file_stream != NULL) {
+        return -2;
+    }
+    size_t path_size = strlen(file_path) + 1u;
+    TunnerFileStream* stream = (TunnerFileStream*)calloc(1, sizeof(*stream));
+    if (stream == NULL) return -4;
+    stream->path = (char*)malloc(path_size);
+    stream->interleaved = (float*)malloc(
+        TUNNER_FILE_STREAM_BLOCK_FRAMES * 2u * sizeof(float)
+    );
+    if (stream->path == NULL || stream->interleaved == NULL) {
+        tunner_file_stream_free(stream);
+        return -4;
+    }
+    memcpy(stream->path, file_path, path_size);
+    stream->engine = engine;
+    stream->track_index = track_index;
+    atomic_init(&stream->stop_requested, 0u);
+    atomic_store_explicit(&track->file_stream_ready, 0u, memory_order_release);
+    track->file_stream = stream;
+    atomic_store_explicit(
+        &track->file_stream_state, TUNNER_FILE_STREAM_RUNNING, memory_order_release
+    );
+
+#if defined(_WIN32) || defined(_WIN64)
+    stream->thread = CreateThread(NULL, 0, tunner_file_stream_thread, stream, 0, NULL);
+    if (stream->thread == NULL) {
+        track->file_stream = NULL;
+        atomic_store_explicit(
+            &track->file_stream_state, TUNNER_FILE_STREAM_ERROR, memory_order_release
+        );
+        tunner_file_stream_free(stream);
+        return -5;
+    }
+#else
+    if (pthread_create(&stream->thread, NULL, tunner_file_stream_thread, stream) != 0) {
+        track->file_stream = NULL;
+        atomic_store_explicit(
+            &track->file_stream_state, TUNNER_FILE_STREAM_ERROR, memory_order_release
+        );
+        tunner_file_stream_free(stream);
+        return -5;
+    }
+#endif
+    if (tunner_engine_enqueue_scalar(
+            engine, TUNNER_CMD_SET_TRACK_SOURCE, track_index, 0u,
+            TUNNER_SOURCE_PCM_RING, 0.0f, 0.0f) != 0) {
+        (void)_tunner_engine_stop_file_stream(engine, track_index);
+        return -6;
+    }
+    return 0;
+#endif
+}
+
+TUNNER_ENGINE_INTERNAL int32_t _tunner_engine_stop_file_stream(
+    TunnerAudioEngine* engine,
+    uint32_t track_index
+) {
+    if (engine == NULL || track_index >= TUNNER_ENGINE_MAX_TRACKS) return -1;
+    TunnerTrack* track = &engine->tracks[track_index];
+    TunnerFileStream* stream = track->file_stream;
+    if (stream == NULL) return 0;
+    atomic_store_explicit(&stream->stop_requested, 1u, memory_order_release);
+#if defined(_WIN32) || defined(_WIN64)
+    WaitForSingleObject(stream->thread, INFINITE);
+    CloseHandle(stream->thread);
+#else
+    (void)pthread_join(stream->thread, NULL);
+#endif
+    track->file_stream = NULL;
+    atomic_store_explicit(
+        &track->file_stream_state, TUNNER_FILE_STREAM_STOPPED, memory_order_release
+    );
+    tunner_file_stream_free(stream);
+    return tunner_engine_enqueue_scalar(
+        engine, TUNNER_CMD_SET_TRACK_SOURCE, track_index, 0u,
+        TUNNER_SOURCE_NONE, 0.0f, 0.0f
+    );
+}
+
+TUNNER_ENGINE_EXPORT int32_t tunner_engine_stop_file_stream(
+    TunnerAudioEngine* engine,
+    uint32_t track_index
+) {
+    return _tunner_engine_stop_file_stream(engine, track_index);
+}
+
+TUNNER_ENGINE_EXPORT uint32_t tunner_engine_get_file_stream_state(
+    const TunnerAudioEngine* engine,
+    uint32_t track_index
+) {
+    if (engine == NULL || track_index >= TUNNER_ENGINE_MAX_TRACKS) return TUNNER_FILE_STREAM_ERROR;
+    return atomic_load_explicit(
+        &engine->tracks[track_index].file_stream_state, memory_order_acquire
+    );
+}
+
+TUNNER_ENGINE_EXPORT uint32_t tunner_engine_get_file_stream_buffered_frames(
+    const TunnerAudioEngine* engine,
+    uint32_t track_index
+) {
+    if (engine == NULL || track_index >= TUNNER_ENGINE_MAX_TRACKS) return 0u;
+    const TunnerPcmRing* ring = &engine->tracks[track_index].pcm_ring;
+    uint32_t write_idx = atomic_load_explicit(&ring->write_idx, memory_order_acquire);
+    uint32_t read_idx = atomic_load_explicit(&ring->read_idx, memory_order_acquire);
+    uint32_t buffered = write_idx - read_idx;
+    return buffered <= TUNNER_ENGINE_PCM_RING_FRAMES ? buffered : 0u;
+}

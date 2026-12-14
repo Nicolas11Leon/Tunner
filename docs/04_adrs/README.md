@@ -1,6 +1,6 @@
 # Índice maestro de Architecture Decision Records (ADR)
 
-- **Cobertura:** 309 ADR numerados existentes, desde ADR-0001 hasta ADR-0312; la secuencia tiene huecos y no implica que todos los números intermedios existan.
+- **Cobertura:** 310 ADR numerados existentes, desde ADR-0001 hasta ADR-0312; la secuencia tiene huecos y no implica que todos los números intermedios existan.
 - **Criterio de orden:** numeración ascendente, que conserva la secuencia cronológica de decisiones del proyecto.
 - **Verificación:** cada entrada apunta al archivo ADR correspondiente dentro de este directorio.
 
@@ -342,6 +342,8 @@
 - [0299: ADR-0299: Puerto de launcher del explorador del sistema](0299_system_explorer_launcher_port.md)
 
 ### ADR-0301 a ADR-0310
+
+- [0309: ADR-0309: Productor nativo de archivo sobre ring SPSC acotado](0309_native_file_streaming_producer.md)
 
 - [0301: ADR-0301: Lectura de archivos de usuario desde presentación mediante gateways](0301_presentation_file_reads_via_gateway.md)
 - [0302: ADR-0302: Observabilidad de fallbacks operativos](0302_arch17_observable_fallback_failures.md)
