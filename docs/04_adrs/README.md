@@ -347,6 +347,8 @@
 
 ### ADR-0301 a ADR-0310
 
+- [0303: ADR-0303: Remuestreo polifásico en reproducción de clips C11](0303_dsp01_polyphase_clip_resampler.md)
+
 - [0309: ADR-0309: Productor nativo de archivo sobre ring SPSC acotado](0309_native_file_streaming_producer.md)
 
 - [0301: ADR-0301: Lectura de archivos de usuario desde presentación mediante gateways](0301_presentation_file_reads_via_gateway.md)

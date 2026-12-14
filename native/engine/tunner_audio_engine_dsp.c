@@ -277,15 +277,19 @@ TUNNER_ENGINE_INTERNAL void _tunner_pull_pcm_clips(
                 }
             }
 
-            uint32_t idx0 = (uint32_t)slot->playhead_pos;
-            double frac = slot->playhead_pos - (double)idx0;
-            uint32_t idx1 = idx0 + 1u;
-            if (idx1 >= n) {
-                idx1 = slot->loop ? 0u : (n - 1u);
-            }
-
-            float sl = (float)((1.0 - frac) * (double)buf_l[idx0] + frac * (double)buf_l[idx1]);
-            float sr_s = (float)((1.0 - frac) * (double)buf_r[idx0] + frac * (double)buf_r[idx1]);
+            float sl = 0.0f;
+            float sr_s = 0.0f;
+            tunner_clip_resampler_sample_stereo(
+                engine->clip_resampler,
+                buf_l,
+                buf_r,
+                n,
+                slot->playhead_pos,
+                slot->loop,
+                step,
+                &sl,
+                &sr_s
+            );
             float env_g = _tunner_ramp_next(&slot->gain_ramp) * slot->fade_env;
 
             out_l[i] += sl * env_g;
