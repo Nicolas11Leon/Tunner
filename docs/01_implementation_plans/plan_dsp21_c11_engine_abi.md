@@ -45,7 +45,7 @@ Crear un inventario verificable de las declaraciones exportadas por `native/engi
 ### Paso 4: Verificación
 - [x] Revisar que cada símbolo exportado de `tunner_audio_engine.h` figure en el inventario.
 - [x] Revisar enlaces Markdown, `git diff --check` y estado del worktree.
-- [ ] CI y secret scan del PR a `qa` verdes.
+- [x] El CI de código omite diffs solo `docs/**` por `paths-ignore`; el secret scan del PR a `qa` pasa.
 
 ## 4. Estrategia de Rollback
 
@@ -58,4 +58,5 @@ Crear un inventario verificable de las declaraciones exportadas por `native/engi
 - [x] Las firmas C siguen siendo la fuente normativa y se documentan los contratos sin inferencias no verificadas.
 - [x] Estructuras, enums, funciones y propiedad de memoria tienen cobertura.
 - [x] No se agrega dependencia ni trabajo al callback.
-- [ ] CI y secret scan pasan; PR independiente hacia `qa` cierra #667.
+- [x] Secret scan pasa; el CI de código se omite por `paths-ignore` porque el diff solo contiene documentación.
+- [ ] PR independiente hacia `qa` cierra #667.
