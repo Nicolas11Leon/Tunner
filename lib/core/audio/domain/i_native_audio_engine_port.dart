@@ -28,6 +28,14 @@ abstract interface class INativeAudioEnginePort implements IMasterBusAudioTap {
   int setMasterCompRatio(double ratio);
   int setMasterCompBypass(bool bypassed);
   int setMasterMono(bool mono);
+
+  /// Configures a supported logical practice channel without exposing C11 indices.
+  int setChannelBinauralPanner(
+    String channelId, {
+    required bool enabled,
+    required double azimuthDegrees,
+    double rampMs = 5.0,
+  });
 }
 
 /// Expone el motor nativo asociado a un adaptador de salida.

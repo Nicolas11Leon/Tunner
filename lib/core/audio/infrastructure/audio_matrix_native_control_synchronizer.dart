@@ -31,6 +31,20 @@ class AudioMatrixNativeControlSynchronizer {
     native.setMasterCompRatio(controls.compRatio);
     native.setMasterCompBypass(controls.isCompBypassed);
     native.setMasterMono(controls.isMono);
+    _syncPracticeBinauralPanner(native, matrix);
+  }
+
+  static void _syncPracticeBinauralPanner(
+    INativeAudioEnginePort native,
+    AudioDeviceMatrixEntity matrix,
+  ) {
+    for (final channelId in const ['instrument_note', 'practice_take']) {
+      native.setChannelBinauralPanner(
+        channelId,
+        enabled: matrix.binauralPannerEnabled,
+        azimuthDegrees: matrix.binauralPannerAzimuthDegrees,
+      );
+    }
   }
 
   static void reconfigure(

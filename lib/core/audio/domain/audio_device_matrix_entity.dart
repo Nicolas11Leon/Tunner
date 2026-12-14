@@ -69,6 +69,12 @@ class AudioDeviceMatrixEntity {
   /// Tiempo de liberación del limitador maestro en milisegundos.
   final double masterLimiterReleaseMs;
 
+  /// Enables the analytic per-track panner for practice headphone output.
+  final bool binauralPannerEnabled;
+
+  /// Shared practice-track azimuth in degrees, bounded to [-180, 180].
+  final double binauralPannerAzimuthDegrees;
+
   const AudioDeviceMatrixEntity({
     required this.activeInputDevice,
     required this.activeOutputDevice,
@@ -103,7 +109,12 @@ class AudioDeviceMatrixEntity {
     this.masterLimiterEnabled = true,
     this.masterLimiterThresholdDb = -0.3,
     this.masterLimiterReleaseMs = 50.0,
-  });
+    this.binauralPannerEnabled = false,
+    this.binauralPannerAzimuthDegrees = 0.0,
+  }) : assert(
+         binauralPannerAzimuthDegrees >= -180.0 &&
+             binauralPannerAzimuthDegrees <= 180.0,
+       );
 
   /// Crea una configuración por defecto con dispositivos estándar del sistema.
   factory AudioDeviceMatrixEntity.defaultConfiguration() {
@@ -175,6 +186,8 @@ class AudioDeviceMatrixEntity {
     bool? masterLimiterEnabled,
     double? masterLimiterThresholdDb,
     double? masterLimiterReleaseMs,
+    bool? binauralPannerEnabled,
+    double? binauralPannerAzimuthDegrees,
   }) {
     return AudioDeviceMatrixEntity(
       activeInputDevice: activeInputDevice ?? this.activeInputDevice,
@@ -203,6 +216,11 @@ class AudioDeviceMatrixEntity {
           masterLimiterThresholdDb ?? this.masterLimiterThresholdDb,
       masterLimiterReleaseMs:
           masterLimiterReleaseMs ?? this.masterLimiterReleaseMs,
+      binauralPannerEnabled:
+          binauralPannerEnabled ?? this.binauralPannerEnabled,
+      binauralPannerAzimuthDegrees: _validatedBinauralAzimuth(
+        binauralPannerAzimuthDegrees ?? this.binauralPannerAzimuthDegrees,
+      ),
     );
   }
 
@@ -229,6 +247,8 @@ class AudioDeviceMatrixEntity {
     'masterLimiterEnabled': masterLimiterEnabled,
     'masterLimiterThresholdDb': masterLimiterThresholdDb,
     'masterLimiterReleaseMs': masterLimiterReleaseMs,
+    'binauralPannerEnabled': binauralPannerEnabled,
+    'binauralPannerAzimuthDegrees': binauralPannerAzimuthDegrees,
   };
 
   factory AudioDeviceMatrixEntity.fromJson(Map<String, dynamic> json) {
@@ -290,6 +310,24 @@ class AudioDeviceMatrixEntity {
       masterLimiterEnabled: value<bool>('masterLimiterEnabled', true),
       masterLimiterThresholdDb: number('masterLimiterThresholdDb', -0.3),
       masterLimiterReleaseMs: number('masterLimiterReleaseMs', 50.0),
+      binauralPannerEnabled: value<bool>('binauralPannerEnabled', false),
+      binauralPannerAzimuthDegrees: number(
+        'binauralPannerAzimuthDegrees',
+        0.0,
+      ).clamp(-180.0, 180.0),
     );
   }
+}
+
+double _validatedBinauralAzimuth(double azimuthDegrees) {
+  if (!azimuthDegrees.isFinite ||
+      azimuthDegrees < -180.0 ||
+      azimuthDegrees > 180.0) {
+    throw ArgumentError.value(
+      azimuthDegrees,
+      'azimuthDegrees',
+      'El azimut debe ser finito y estar entre -180° y 180°.',
+    );
+  }
+  return azimuthDegrees;
 }

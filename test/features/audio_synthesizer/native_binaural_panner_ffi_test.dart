@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tunner/features/audio_synthesizer/data/native_audio_channel_defaults.dart';
 import 'package:tunner/features/audio_synthesizer/data/native_audio_engine_ffi.dart';
 
 void main() {
@@ -13,6 +14,76 @@ void main() {
       ).readAsStringSync();
       expect(TunnerEngineCommandType.setTrackBinauralPanner, 34);
       expect(header, contains('TUNNER_CMD_SET_TRACK_BINAURAL_PANNER = 34'));
+    });
+
+    test('logical practice channels map to their native panner tracks', () {
+      final channels = {
+        'instrument_note': NativeAudioEngineFfi.trackPcmClips,
+        'practice_take': NativeAudioEngineFfi.trackPracticeTake,
+      };
+      for (final entry in channels.entries) {
+        final engine = NativeAudioEngineFfi(
+          sampleRate: 48000,
+          blockSize: 128,
+          masterLimiterEnabled: false,
+        );
+        addTearDown(engine.dispose);
+
+        expect(
+          engine.setChannelBinauralPanner(
+            entry.key,
+            enabled: true,
+            azimuthDegrees: 90.0,
+            rampMs: 0.0,
+          ),
+          0,
+        );
+        expect(
+          NativeAudioChannelDefaults.resolveTrackIndex(
+            entry.key,
+            engine.maxTracks,
+          ),
+          entry.value,
+        );
+        final signal = Float32List(4096)..fillRange(0, 4096, 0.1);
+        if (entry.key == 'instrument_note') {
+          expect(
+            engine.playPcmClip(
+              left: signal,
+              sourceSampleRate: 48000,
+              trackIndex: entry.value,
+            ),
+            greaterThanOrEqualTo(0),
+          );
+        } else {
+          expect(engine.writeTrackPcm(entry.value, signal, signal), 4096);
+        }
+        var leftPeak = 0.0;
+        var rightPeak = 0.0;
+        for (var block = 0; block < 32; block++) {
+          final left = Float32List(128);
+          final right = Float32List(128);
+          expect(engine.renderBlock(leftOut: left, rightOut: right), 0);
+          leftPeak = math.max(
+            leftPeak,
+            left.map((v) => v.abs()).reduce(math.max),
+          );
+          rightPeak = math.max(
+            rightPeak,
+            right.map((v) => v.abs()).reduce(math.max),
+          );
+        }
+        expect(leftPeak, greaterThan(0));
+        expect(rightPeak, greaterThan(leftPeak));
+        expect(
+          engine.setChannelBinauralPanner(
+            'dj_deck_a',
+            enabled: true,
+            azimuthDegrees: 90.0,
+          ),
+          -1,
+        );
+      }
     });
 
     test(
