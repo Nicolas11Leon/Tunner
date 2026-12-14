@@ -200,6 +200,80 @@ void main() {
     );
 
     test(
+      'sustained bursts survive repeated FFT geometry reconfiguration',
+      () async {
+        if (!Platform.isLinux || !library.existsSync()) return;
+        const sampleRate = 44100;
+        const iterations = 10000;
+        const geometryInterval = 500;
+        const burstSize = 16;
+        final geometries = <int>[4096, 8192];
+        final inputs = <int, Float64List>{};
+        final references = <int, Float64List>{};
+        for (final size in geometries) {
+          final input = Float64List.fromList(
+            List<double>.generate(
+              size,
+              (sample) => 0.7 * math.sin(2.0 * math.pi * 41 * sample / size),
+            ),
+          );
+          inputs[size] = input;
+          references[size] = Radix2FftEngine(
+            size,
+          ).computeMagnitudeSpectrum(input, length: size);
+        }
+
+        final worker = NativeSpectrumWorkerFfi(
+          libraryPath: library.absolute.path,
+        );
+        addTearDown(worker.dispose);
+        var activeSize = geometries.first;
+        worker.configure(fftSize: activeSize, sampleRate: sampleRate);
+        var observedSnapshots = 0;
+        var saturatedBursts = 0;
+
+        for (var iteration = 0; iteration < iterations; iteration++) {
+          final nextSize = geometries[(iteration ~/ geometryInterval) % 2];
+          if (nextSize != activeSize) {
+            worker.configure(fftSize: nextSize, sampleRate: sampleRate);
+            activeSize = nextSize;
+            expect(worker.fftSize, activeSize);
+          }
+
+          final input = inputs[activeSize]!;
+          for (var submit = 0; submit < burstSize; submit++) {
+            worker.submit(input, start: 0, length: activeSize);
+          }
+          await Future<void>.delayed(const Duration(milliseconds: 1));
+          final count = worker.readLatest();
+          if (count == 0) continue;
+          observedSnapshots++;
+          expect(count, activeSize ~/ 2 + 1);
+          final expected = references[activeSize]!;
+          var exactSnapshot = true;
+          for (var bin = 0; bin < count; bin++) {
+            if ((worker.magnitudes[bin] - expected[bin]).abs() > 1e-9) {
+              exactSnapshot = false;
+              break;
+            }
+          }
+          expect(
+            exactSnapshot,
+            isTrue,
+            reason: 'torn or stale snapshot at iteration $iteration',
+          );
+          if (worker.droppedWindows > saturatedBursts) {
+            saturatedBursts = worker.droppedWindows;
+          }
+        }
+
+        expect(observedSnapshots, greaterThan(iterations ~/ 2));
+        expect(saturatedBursts, greaterThan(0));
+      },
+      timeout: const Timeout(Duration(seconds: 45)),
+    );
+
+    test(
       'DSP pipeline observes native snapshots but keeps current-frame Dart output',
       () async {
         if (!Platform.isLinux || !library.existsSync()) return;
