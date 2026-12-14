@@ -1,6 +1,6 @@
 # Índice maestro de Architecture Decision Records (ADR)
 
-- **Cobertura:** 315 ADR numerados existentes, desde ADR-0001 hasta ADR-0315; la secuencia tiene huecos y no implica que todos los números intermedios existan.
+- **Cobertura:** ADR numerados existentes, desde ADR-0001 hasta ADR-0326; la secuencia tiene huecos y no implica que todos los números intermedios existan.
 - **Criterio de orden:** numeración ascendente, que conserva la secuencia cronológica de decisiones del proyecto.
 - **Verificación:** cada entrada apunta al archivo ADR correspondiente dentro de este directorio.
 
@@ -387,6 +387,7 @@
 - [0323: ADR-0323: Contratos JSON-RPC para el catálogo MCP completo](0323_qa07_mcp_jsonrpc_contracts.md)
 - [0324: ADR-0324: Comparación pareada del benchmark DSP-05 en CI](0324_qa04_paired_benchmark_regressions.md)
 - [0325: ADR-0325: Alcance de cobertura combinada para core y features](0325_qa01_coverage_scope.md)
+- [0326: ADR-0326: Extracción del ModularRackViewModel a unidades Dart del mismo library](0326_modular_rack_viewmodel_library_split.md)
 
 ### ADR heredados sin número
 

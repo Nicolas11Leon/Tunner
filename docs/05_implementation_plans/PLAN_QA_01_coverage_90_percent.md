@@ -4,7 +4,7 @@
 - **Título de la Implementación:** Elevar la cobertura de líneas de `lib/core/` y `lib/features/` al 90%
 - **Fase del Proyecto:** Global
 - **Estado:** En Progreso
-- **ADR Relacionado:** [ADR-0325](../04_adrs/0325_qa01_coverage_scope.md)
+- **ADR Relacionado:** [ADR-0325](../04_adrs/0325_qa01_coverage_scope.md), [ADR-0326](../04_adrs/0326_modular_rack_viewmodel_library_split.md)
 - **Documento Funcional Base:** [Especificación QA-01](../03_technical_specifications/qa01_lcov_core_features_coverage.md)
 
 ## 1. Alcance y Objetivos de la Implementación
@@ -28,6 +28,7 @@ La suite completa repetida tras los fixes de binding/PCM y los casos de `TempoMa
   - Agregar pruebas unitarias, de integración o widget donde validen comportamiento observable, priorizando filesystem/packaging, persistencia, audio, importación de partituras y UI crítica.
   - Consolidar LCOV y hacer cumplir el umbral combinado del 90% para `core/` y `features/`.
   - Mantener intactos los límites arquitectónicos y evitar mocks que oculten los efectos que se validan.
+  - Separar la implementación extensa del ViewModel del rack en unidades de biblioteca Dart por responsabilidad, sin cambiar su API ni el comportamiento observable, para cumplir el límite CI de 700 LOC por archivo fuente.
 - **Excluido (Out-of-Scope):**
   - Inflar cobertura mediante exclusiones, líneas ejecutables ficticias, pruebas que solo invoquen getters o cambios de producción sin justificación.
   - Elevar a 90% módulos ajenos al objetivo (`lib/mcp/`, `lib/app/` u otros fuera de `core/` y `features/`).
@@ -38,6 +39,9 @@ La suite completa repetida tras los fixes de binding/PCM y los casos de `TempoMa
 - **Versiones de Librerías / SDKs:** Se usa el Flutter estable fijado por el CI (`3.41.9`) y la versión de Dart incluida. No se incorporan dependencias de ejecución. `cross_file` se declara directamente en desarrollo para que los fakes de `PlatformFile` implementen su contrato `XFile` sin depender de exportaciones transitivas.
 - **Riesgo Tecnológico:** No introduce FFI ni altera el hilo de audio. Las pruebas widget se mantienen deterministas y con superficies explícitas; los tests puros no requieren Flutter binding.
 - **Medición:** Cobertura de líneas LCOV por `LF` y `LH`, con unión de shards por ruta y línea, limitada a fuentes bajo `lib/core/` y `lib/features/`.
+- **Estructura:** El CI reportó `modular_rack_viewmodel.dart` con 1.495 LOC (límite 700), por lo que el análisis, cobertura y gate posterior se omitieron. ADR-0326 documenta su extracción a `part` files del mismo library; se conservan imports públicos, privacidad, clases y contratos.
+
+La ejecución inicial de CI para PR #928 (run 1211) confirmó un único fallo: `scripts/check_loc_limit.py` encontró `modular_rack_viewmodel.dart` con 1.495 LOC. Los demás jobs, incluidos los cuatro shards, benchmarks DSP-05 AOT en Ubuntu/macOS, builds Android/Linux, MCP AOT, integración Xvfb y compiladores C estrictos, pasaron. Por el fallo temprano, análisis y LCOV se omitieron. La implementación se extrajo en tres mixins privados en `part` files del mismo library, manteniendo `ModularRackViewModel` como API pública y cada archivo debajo de 700 LOC. El análisis y las suites de rack pasan localmente; falta subir el fix y comprobar los jobs omitidos en una nueva ejecución de CI.
 
 ## 3. Plan Paso a Paso de Ejecución (Step-by-Step Roadmap)
 
@@ -86,6 +90,11 @@ El primer caso adicional del rack reproduce un defecto de estado: un `StandardRa
 - [ ] Ejecutar análisis estático y suite completa con LCOV.
 - [ ] Confirmar cobertura combinada >=90%, cobertura por `core/` y `features/` reportada por separado, sin regresiones ni SCC nuevos.
 - [ ] Revisar el CI completo en GitHub y corregir cualquier fallo antes del merge.
+
+### Paso 5: Resolver el límite CI de tamaño de archivo
+- [x] Extraer manejo de señales, ciclo de vida del rack y persistencia/proyectos a unidades `part` menores de 700 LOC, preservando API y comportamiento.
+- [x] Verificar comportamiento del rack, señalbus, potencia y persistencia (22 tests) y ejecutar análisis estático limpio.
+- [ ] Actualizar la PR y verificar el límite LOC, análisis, LCOV y suite completa en CI.
 
 ## 4. Estrategia de Rollback (Plan de Contingencia)
 
