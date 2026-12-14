@@ -41,10 +41,13 @@ Future<void> main() async {
     dartTimes.add(watch.elapsedMicroseconds.toDouble());
   }
 
-  final library = File('build/native/libtunner_dsp.so');
-  if (!Platform.isLinux || !library.existsSync()) {
+  final libraryName = Platform.isMacOS
+      ? 'libtunner_dsp.dylib'
+      : 'libtunner_dsp.so';
+  final library = File('build/native/$libraryName');
+  if ((!Platform.isLinux && !Platform.isMacOS) || !library.existsSync()) {
     stderr.writeln(
-      'Native benchmark requires build/native/libtunner_dsp.so on Linux.',
+      'Native benchmark requires build/native/$libraryName on Linux or macOS.',
     );
     exitCode = 2;
     return;
@@ -59,6 +62,8 @@ Future<void> main() async {
     }
     final nativeLatencies = <double>[];
     final nativeProcessing = <double>[];
+    final rssBefore = ProcessInfo.currentRss;
+    final cpuBefore = worker.processCpuNanoseconds;
     for (var i = 0; i < iterations; i++) {
       final watch = Stopwatch()..start();
       if (!worker.submit(samples, start: 0, length: fftSize)) {
@@ -77,8 +82,11 @@ Future<void> main() async {
       nativeLatencies.add(watch.elapsedMicroseconds.toDouble());
       nativeProcessing.add(worker.processingNanoseconds / 1000.0);
     }
+    final cpuAfter = worker.processCpuNanoseconds;
+    final rssAfter = ProcessInfo.currentRss;
+    final mode = Platform.environment['TUNNER_BENCHMARK_MODE'] ?? 'jit';
     stdout.writeln(
-      'host=${Platform.operatingSystem} sampleRate=$sampleRate fft=$fftSize windows=$iterations',
+      'host=${Platform.operatingSystem} mode=$mode sampleRate=$sampleRate fft=$fftSize windows=$iterations',
     );
     stdout.writeln('dart_sync ${summarize(dartTimes)}');
     stdout.writeln(
@@ -86,6 +94,14 @@ Future<void> main() async {
     );
     stdout.writeln(
       'native_worker_window_processing ${summarize(nativeProcessing)}',
+    );
+    stdout.writeln(
+      'process_cpu_delta_ns=${cpuAfter - cpuBefore} '
+      'process_cpu_per_completed_window_ns=${nativeLatencies.isEmpty ? 0 : (cpuAfter - cpuBefore) ~/ nativeLatencies.length}',
+    );
+    stdout.writeln('native_allocated_bytes=${worker.nativeAllocatedBytes}');
+    stdout.writeln(
+      'rss_before_bytes=$rssBefore rss_after_bytes=$rssAfter rss_delta_bytes=${rssAfter - rssBefore}',
     );
     stdout.writeln(
       'native_dropped=${worker.droppedWindows} completed=${nativeLatencies.length}',

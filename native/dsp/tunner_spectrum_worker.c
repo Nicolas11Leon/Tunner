@@ -4,6 +4,18 @@
 #include <limits.h>
 #include <stdint.h>
 #include <stdlib.h>
+#include <time.h>
+
+TUNNER_EXPORT unsigned long long tunner_dsp_process_cpu_nanoseconds(void) {
+    const clock_t ticks = clock();
+    if (ticks == (clock_t)-1 || CLOCKS_PER_SEC <= 0) return 0ull;
+    const unsigned long long ticks_per_second = (unsigned long long)CLOCKS_PER_SEC;
+    const unsigned long long elapsed_ticks = (unsigned long long)ticks;
+    const unsigned long long whole_seconds = elapsed_ticks / ticks_per_second;
+    const unsigned long long remainder_ticks = elapsed_ticks % ticks_per_second;
+    return whole_seconds * 1000000000ull +
+           (remainder_ticks * 1000000000ull) / ticks_per_second;
+}
 
 #if !defined(_WIN32) && !defined(_WIN64)
 #include <pthread.h>
@@ -46,6 +58,17 @@ struct TunnerSpectrumWorker {
     pthread_cond_t wake_condition;
     int thread_started;
 };
+
+TUNNER_EXPORT unsigned long long tunner_spectrum_worker_allocated_bytes(
+    const TunnerSpectrumWorker* worker
+) {
+    if (worker == NULL) return 0ull;
+    const unsigned long long n = (unsigned long long)worker->fft_size;
+    const unsigned long long bins = (unsigned long long)worker->bin_count;
+    const unsigned long long allocated_doubles = 6ull * n + 3ull * bins;
+    return (unsigned long long)sizeof(*worker) +
+           allocated_doubles * (unsigned long long)sizeof(double);
+}
 
 static void tunner_spectrum_fft(TunnerSpectrumWorker* worker) {
     const int n = worker->fft_size;
@@ -305,5 +328,6 @@ TUNNER_EXPORT int tunner_spectrum_worker_read(TunnerSpectrumWorker* worker, doub
     (void)worker; (void)magnitudes; (void)capacity; (void)count; (void)generation; (void)processing_nanoseconds; return 0;
 }
 TUNNER_EXPORT void tunner_spectrum_worker_destroy(TunnerSpectrumWorker* worker) { (void)worker; }
+TUNNER_EXPORT unsigned long long tunner_spectrum_worker_allocated_bytes(const TunnerSpectrumWorker* worker) { (void)worker; return 0ull; }
 
 #endif

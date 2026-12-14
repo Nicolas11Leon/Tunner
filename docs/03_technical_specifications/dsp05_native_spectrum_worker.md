@@ -29,7 +29,9 @@ El contrato espectral es independiente de FFI; `Radix2FftEngine` sirve como refe
 La llamada de submit copia una ventana y puede devolver `queue full`; no bloquea. La lectura copia el snapshot a memoria persistente de Dart y devuelve no-data ante carrera. El pipeline siempre calcula el espectro vigente con Dart. En modo experimental envía una copia al worker C y observa snapshots solo para instrumentación; no los usa como resultado de análisis porque el protocolo aún no etiqueta cada snapshot con el frame PCM de origen. El cierre normal espera confirmación del isolate después de `join`; el worker C no vive en el callback de audio.
 
 ## 5. Rendimiento
-Comparar Dart/C11 por plataforma: costo de cálculo por ventana, latencia de publicación p50/p95/p99, CPU sostenida, memoria fija y snapshots perdidos. El prototipo Linux se mantiene opt-in: en i5-10300H / GCC 13.3, 4096/44.1 kHz, Dart síncrono midió 85/89/124 µs p50/p95/p99; el trabajo interno del hilo C midió 344/478/526 µs. La latencia submit→snapshot fue 1.987/2.137/2.192 ms, incluyendo sondeo con timer de 1 ms. Esta medición no demuestra mejora de cómputo y no habilita C por defecto. Ejecutar benchmark en los targets restantes antes de decidir adopción.
+Comparar Dart/C11 por target que empaquete el worker: costo de cálculo por ventana, latencia de publicación p50/p95/p99, CPU de proceso, memoria fija reservada, delta RSS y snapshots perdidos. El benchmark CI compila un ejecutable AOT en Linux/macOS; mide CPU con el reloj C de proceso, tamaño exacto de buffers nativos más el struct del worker y delta RSS (métrica ruidosa y dependiente del SO). No representa audio real-time ni uso sostenido. Windows/Android/iOS continúan en fallback hasta que su asset se habilite y exista una matriz propia.
+
+El prototipo Linux JIT previo se mantiene opt-in: en i5-10300H / GCC 13.3, 4096/44.1 kHz, Dart síncrono midió 85/89/124 µs p50/p95/p99; el trabajo interno del hilo C midió 344/478/526 µs. La latencia submit→snapshot fue 1.987/2.137/2.192 ms, incluyendo sondeo con timer de 1 ms. Esta medición no demuestra mejora de cómputo y no habilita C por defecto. El benchmark AOT Linux/macOS ampliará la evidencia; solo habilitar C por target si mejora costo y latencia sin elevar CPU/memoria ni perder snapshots.
 
 ## 6. Validación
 - [x] Tono compuesto y silencio contra Dart; las magnitudes por bin coinciden con tolerancia absoluta `1e-9`.
@@ -41,7 +43,8 @@ Comparar Dart/C11 por plataforma: costo de cálculo por ventana, latencia de pub
 - [ ] Asset C11 Android: el worker no se incluye en el APK actual ni se activa por defecto.
 - [x] Impulso y saturación acotada.
 - [x] Sweep diferencial de bins 1, 7, 41, 255, N/4 y N/2−1 para N=4096/8192, más 400 ciclos de publicación/lectura que rechazan snapshots rasgados; CI #1123 y suite 7/7 pasan.
-- [ ] Saturación prolongada adicional y benchmark AOT por plataforma habilitada antes de cualquier cambio del valor por defecto.
+- [ ] Saturación prolongada adicional antes de cualquier cambio del valor por defecto.
+- [ ] Benchmark AOT Linux/macOS con percentiles, CPU de proceso, memoria fija/RSS y snapshots perdidos; otros targets requieren assets y medidas propias.
 
 ## 7. Referencias
 - [UC-286](../02_use_cases/286_uc_dsp05_native_spectrum_worker.md)

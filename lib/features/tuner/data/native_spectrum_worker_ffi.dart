@@ -31,6 +31,10 @@ typedef _ReadDart =
     );
 typedef _DestroyNative = Void Function(Pointer<Void>);
 typedef _DestroyDart = void Function(Pointer<Void>);
+typedef _CpuTimeNative = Uint64 Function();
+typedef _CpuTimeDart = int Function();
+typedef _AllocatedBytesNative = Uint64 Function(Pointer<Void>);
+typedef _AllocatedBytesDart = int Function(Pointer<Void>);
 
 INativeSpectrumWorker createNativeSpectrumWorker({String? libraryPath}) =>
     NativeSpectrumWorkerFfi(libraryPath: libraryPath);
@@ -50,6 +54,8 @@ class NativeSpectrumWorkerFfi implements INativeSpectrumWorker {
   _SubmitDart? _submit;
   _ReadDart? _read;
   _DestroyDart? _destroy;
+  _CpuTimeDart? _processCpuNanoseconds;
+  _AllocatedBytesDart? _allocatedBytes;
   Float64List _magnitudes = Float64List(0);
   int _fftSize = 0;
   int _sampleRate = 0;
@@ -76,12 +82,21 @@ class NativeSpectrumWorkerFfi implements INativeSpectrumWorker {
       _destroy = lib.lookupFunction<_DestroyNative, _DestroyDart>(
         'tunner_spectrum_worker_destroy',
       );
+      _processCpuNanoseconds = lib.lookupFunction<_CpuTimeNative, _CpuTimeDart>(
+        'tunner_dsp_process_cpu_nanoseconds',
+      );
+      _allocatedBytes = lib
+          .lookupFunction<_AllocatedBytesNative, _AllocatedBytesDart>(
+            'tunner_spectrum_worker_allocated_bytes',
+          );
     } catch (_) {
       _library = null;
       _create = null;
       _submit = null;
       _read = null;
       _destroy = null;
+      _processCpuNanoseconds = null;
+      _allocatedBytes = null;
     }
   }
 
@@ -112,6 +127,9 @@ class NativeSpectrumWorkerFfi implements INativeSpectrumWorker {
   int get droppedWindows => _dropped;
   @override
   int get processingNanoseconds => _lastProcessingNanos;
+  int get processCpuNanoseconds => _processCpuNanoseconds?.call() ?? 0;
+  int get nativeAllocatedBytes =>
+      _worker == nullptr ? 0 : _allocatedBytes?.call(_worker) ?? 0;
   @override
   Float64List get magnitudes => _magnitudes;
 

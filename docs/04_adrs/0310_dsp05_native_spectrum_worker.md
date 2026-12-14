@@ -16,3 +16,10 @@ Callback no realiza FFT, bloqueo, asignación dinámica ni espera activa. Submit
 - El benchmark Linux 7.0 x86_64 / Intel i5-10300H / GCC 13.3 con N=4096 midió Dart 85/89/124 µs p50/p95/p99 frente a C 344/478/526 µs de tiempo interno. La latencia submit→snapshot fue 1.987/2.137/2.192 ms con sondeo de 1 ms.
 - Los datos no son comparables a latencia de dispositivo: miden un vector sintético y un hilo nativo local. C no se habilita por defecto y faltan medidas AOT Android/macOS/iOS.
 - Probar protocolo de memoria y assets en cada arquitectura antes de cambiar el valor predeterminado.
+
+## Actualización de evidencia: benchmark AOT
+
+- La comparación Linux previa fue un microbenchmark JIT en un host; no basta para decidir adopción multiplataforma.
+- Añadir una matriz AOT Linux/macOS para comparar Dart y C11 con latencias por ventana, p50/p95/p99 de entrega, delta de CPU del proceso, tamaño exacto de buffers nativos, delta RSS orientativo y snapshots perdidos.
+- La matriz mide targets que construyen y cargan el backend. Windows/Android/iOS continúan en fallback mientras no tengan assets validados y benchmarks propios.
+- La activación sigue opt-in: el benchmark informa pero no habilita automáticamente el worker; la decisión exige mejora reproducible sin elevar CPU/memoria ni descartar snapshots.

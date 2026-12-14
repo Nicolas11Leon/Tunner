@@ -22,6 +22,42 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  dsp05-aot-benchmark:
+    name: DSP-05 AOT Benchmark (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Setup Flutter SDK
+        uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        with:
+          flutter-version: '3.41.9'
+          channel: 'stable'
+
+      - name: Install CMake
+        if: runner.os == 'macOS'
+        run: brew install cmake
+
+      - name: Install package dependencies
+        run: flutter pub get --enforce-lockfile
+
+      - name: Build native DSP library
+        run: cmake -S native/dsp -B build/native-cmake -DCMAKE_BUILD_TYPE=Release -DCMAKE_LIBRARY_OUTPUT_DIRECTORY=${{ github.workspace }}/build/native
+
+      - name: Compile benchmark as AOT executable
+        run: dart compile exe tool/bench_dsp05_native_spectrum_worker.dart -o build/dsp05_benchmark
+
+      - name: Run AOT benchmark
+        env:
+          TUNNER_BENCHMARK_MODE: aot
+        run: build/dsp05_benchmark
+
   prep-native-dsp:
     name: Build Native DSP Library
     runs-on: ubuntu-latest

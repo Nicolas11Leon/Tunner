@@ -115,6 +115,14 @@ TUNNER_EXPORT int tunner_spectrum_worker_read(
 /** Stop, join and free a worker created by `tunner_spectrum_worker_create`. */
 TUNNER_EXPORT void tunner_spectrum_worker_destroy(TunnerSpectrumWorker* worker);
 
+/** Return process CPU time in nanoseconds, or 0 when the C runtime cannot report it. */
+TUNNER_EXPORT unsigned long long tunner_dsp_process_cpu_nanoseconds(void);
+
+/** Return worker struct plus its explicitly allocated fixed buffers in bytes. */
+TUNNER_EXPORT unsigned long long tunner_spectrum_worker_allocated_bytes(
+    const TunnerSpectrumWorker* worker
+);
+
 #ifdef __cplusplus
 }
 #endif
