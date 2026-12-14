@@ -17,6 +17,7 @@ import '../domain/dj_local_file_analysis.dart';
 import '../domain/dj_fader_law.dart';
 import '../domain/i_dj_deck_audio_player.dart';
 import 'dj_deck_audio_helpers.dart';
+import 'dj_local_file_audio_source.dart';
 
 /// Implementacion de infraestructura para la emision de audio real en la Consola DJ.
 /// Conecta Deck A y Deck B tanto al motor de canales [IStudioAudioEngine] como al
@@ -165,33 +166,12 @@ class DjDeckAudioService implements IDjDeckAudioPlayer, IDjDeckAudioGraphFx {
 
   @override
   Future<bool> supportsLocalFilePath(String filePath) async {
-    final graph = _graphEngine;
-    if (filePath.isEmpty ||
-        graph == null ||
-        !graph.isNativeAvailable ||
-        !graph.hasMiniaudio) {
-      return false;
-    }
-    return File(filePath).exists();
+    return DjLocalFileAudioSource.supportsPath(_graphEngine, filePath);
   }
 
   @override
   Future<DjLocalFileAnalysis?> analyzeLocalFile(String filePath) async {
-    final graph = _graphEngine;
-    if (graph == null || !graph.isNativeAvailable || !graph.hasMiniaudio) {
-      return null;
-    }
-    final result = await analyzeLocalFileTempoInBackground(
-      filePath,
-      customLibraryPath: graph.customLibraryPath,
-    );
-    if (result == null) return null;
-    return DjLocalFileAnalysis(
-      bpm: result.bpm,
-      duration: result.duration,
-      sampleRate: result.sampleRate,
-      waveformBands: result.waveformSummary,
-    );
+    return DjLocalFileAudioSource.analyze(_graphEngine, filePath);
   }
 
   int _trackIndexFor(String deckId) =>
