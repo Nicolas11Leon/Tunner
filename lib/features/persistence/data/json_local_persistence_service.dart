@@ -17,16 +17,29 @@ class JsonLocalPersistenceService extends AtomicJsonFilePersistenceService {
     IStudioLogger? logger,
     super.atomicFileWriter,
   }) : super(
-         directoryPathProvider: documentsPathProvider ?? _defaultDocumentsPath,
+         directoryPathProvider: () => _documentsPathWithFallback(
+           documentsPathProvider ?? _applicationDocumentsPath,
+           logger ?? StudioDebugLogger.instance,
+         ),
          logger: logger ?? StudioDebugLogger.instance,
        );
 
-  static Future<String> _defaultDocumentsPath() async {
+  static Future<String> _applicationDocumentsPath() async =>
+      (await getApplicationDocumentsDirectory()).path;
+
+  static Future<String> _documentsPathWithFallback(
+    Future<String> Function() documentsPathProvider,
+    IStudioLogger logger,
+  ) async {
     try {
-      final dir = await getApplicationDocumentsDirectory();
-      return dir.path;
-    } catch (_) {
-      // Fallback seguro para entornos de prueba o terminales
+      return await documentsPathProvider();
+    } catch (error, stackTrace) {
+      logger.warning(
+        'JsonLocalPersistenceService',
+        'No se pudo resolver el directorio de documentos; se usará el temporal.',
+        error: error,
+        stackTrace: stackTrace,
+      );
       return Directory.systemTemp.path;
     }
   }

@@ -171,7 +171,13 @@ class UniversalScoreImporterService
           timeSignature: TimeSignature.commonTime44,
         ),
       );
-    } catch (_) {
+    } catch (error, stackTrace) {
+      _logger.warning(
+        'UniversalScoreImporterService',
+        'La transcripcion WAV en isolate fallo para "$fileName"; se usara el fallback local.',
+        error: error,
+        stackTrace: stackTrace,
+      );
       return transcribeAudioToScoreResult(bytes: bytes, fileName: fileName);
     }
   }
