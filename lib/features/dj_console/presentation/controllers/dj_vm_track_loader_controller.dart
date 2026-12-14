@@ -302,6 +302,61 @@ class DjVmTrackLoaderController {
     final finalTitle =
         title ??
         (filePath != null ? filePath.split('/').last : 'Track $deckId');
+    final isDeckA = deckId.toUpperCase() == 'A';
+    final generation = isDeckA
+        ? ++ctx.deckLoadGenerationA
+        : ++ctx.deckLoadGenerationB;
+
+    if (filePath != null &&
+        filePath.isNotEmpty &&
+        await ctx.deckAudioPlayer.supportsLocalFilePath(filePath)) {
+      await ctx.deckAudioPlayer.loadDeckTrack(
+        deckId,
+        filePath: filePath,
+        title: finalTitle,
+        bpm: bpm,
+      );
+      final analysis = bpm == null
+          ? await ctx.deckAudioPlayer.analyzeLocalFile(filePath)
+          : null;
+      final isCurrentGeneration = isDeckA
+          ? generation == ctx.deckLoadGenerationA
+          : generation == ctx.deckLoadGenerationB;
+      if (!isCurrentGeneration || ctx.isDisposed) return;
+
+      final resolvedBpm = bpm ?? analysis?.bpm ?? 120.0;
+      final durationMs = analysis?.duration.inMilliseconds ?? 180000;
+      ctx.orchestrator.loadTrack(
+        deckId,
+        title: finalTitle,
+        artist: artist ?? 'Archivo Local',
+        bpm: resolvedBpm,
+        durationMs: durationMs,
+        camelotKey: '8B',
+      );
+      if (analysis != null && analysis.waveformBands.length >= 3) {
+        final summary = <SpectralWaveformBucket>[];
+        for (var i = 0; i + 2 < analysis.waveformBands.length; i += 3) {
+          summary.add(
+            SpectralWaveformBucket(
+              lowEnergy: analysis.waveformBands[i].clamp(0.0, 1.0),
+              midEnergy: analysis.waveformBands[i + 1].clamp(0.0, 1.0),
+              highEnergy: analysis.waveformBands[i + 2].clamp(0.0, 1.0),
+            ),
+          );
+        }
+        if (isDeckA) {
+          ctx.waveformA = summary;
+          ctx.deckSamplesA = null;
+        } else {
+          ctx.waveformB = summary;
+          ctx.deckSamplesB = null;
+        }
+      }
+      ctx.syncAudioVolumes();
+      if (!ctx.isDisposed) ctx.notifyListeners();
+      return;
+    }
 
     Uint8List? bytes = wavBytes;
     if ((bytes == null || bytes.isEmpty) && filePath != null) {

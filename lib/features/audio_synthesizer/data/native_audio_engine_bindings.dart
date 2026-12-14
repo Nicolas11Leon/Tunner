@@ -56,6 +56,12 @@ abstract class _NativeEngineBindings implements INativeAudioEnginePort {
   late final _EngineIntVoidDart _getActiveSynthVoiceCountFn;
   late final _DecodeMemoryDart _decodeMemoryFn;
   late final _DecodeFileDart _decodeFileFn;
+  late final _AnalyzeFileTempoDart _analyzeFileTempoFn;
+  late final _StartFileStreamDart _startFileStreamFn;
+  late final _FileStreamControlDart _stopFileStreamFn;
+  late final _FileStreamStateDart _getFileStreamStateFn;
+  late final _SeekFileStreamDart _seekFileStreamFn;
+  late final _SetFileStreamLoopDart _setFileStreamLoopFn;
   late final _FreeBufferDart _freeBufferFn;
   late final _EngineDoubleU32Dart _getClipPlayheadFn;
   late final _EngineU32U32Dart _getClipStateFn;
@@ -256,6 +262,30 @@ abstract class _NativeEngineBindings implements INativeAudioEnginePort {
         _decodeFileFn = dylib.lookupFunction<_DecodeFileC, _DecodeFileDart>(
           'tunner_engine_decode_file',
         );
+        _analyzeFileTempoFn = dylib
+            .lookupFunction<_AnalyzeFileTempoC, _AnalyzeFileTempoDart>(
+              'tunner_engine_analyze_file_tempo',
+            );
+        _startFileStreamFn = dylib
+            .lookupFunction<_StartFileStreamC, _StartFileStreamDart>(
+              'tunner_engine_start_file_stream',
+            );
+        _stopFileStreamFn = dylib
+            .lookupFunction<_FileStreamControlC, _FileStreamControlDart>(
+              'tunner_engine_stop_file_stream',
+            );
+        _getFileStreamStateFn = dylib
+            .lookupFunction<_FileStreamStateC, _FileStreamStateDart>(
+              'tunner_engine_get_file_stream_state',
+            );
+        _seekFileStreamFn = dylib
+            .lookupFunction<_SeekFileStreamC, _SeekFileStreamDart>(
+              'tunner_engine_seek_file_stream',
+            );
+        _setFileStreamLoopFn = dylib
+            .lookupFunction<_SetFileStreamLoopC, _SetFileStreamLoopDart>(
+              'tunner_engine_set_file_stream_loop',
+            );
         _freeBufferFn = dylib.lookupFunction<_FreeBufferC, _FreeBufferDart>(
           'tunner_engine_free_buffer',
         );
@@ -331,6 +361,12 @@ abstract class _NativeEngineBindings implements INativeAudioEnginePort {
         _getActiveSynthVoiceCountFn = _nativeGetActiveSynthVoiceCount;
         _decodeMemoryFn = _nativeDecodeMemory;
         _decodeFileFn = _nativeDecodeFile;
+        _analyzeFileTempoFn = _nativeAnalyzeFileTempo;
+        _startFileStreamFn = _nativeStartFileStream;
+        _stopFileStreamFn = _nativeStopFileStream;
+        _getFileStreamStateFn = _nativeGetFileStreamState;
+        _seekFileStreamFn = _nativeSeekFileStream;
+        _setFileStreamLoopFn = _nativeSetFileStreamLoop;
         _freeBufferFn = _nativeFreeBuffer;
         _getClipPlayheadFn = _nativeGetClipPlayhead;
         _getClipStateFn = _nativeGetClipState;

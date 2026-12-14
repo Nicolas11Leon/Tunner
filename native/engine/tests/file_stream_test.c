@@ -97,6 +97,23 @@ static int write_wave(const char* path, uint32_t frames) {
     return result == 0 ? 0 : -1;
 }
 
+static int write_tempo_wave(const char* path, uint32_t frames, double bpm) {
+    FILE* file = fopen(path, "wb");
+    if (file == NULL) return -1;
+    write_wave_header(file, frames);
+    const uint32_t interval = (uint32_t)llround(48000.0 * 60.0 / bpm);
+    for (uint32_t i = 0u; i < frames; i++) {
+        uint16_t sample = 0u;
+        const uint32_t phase = i % interval;
+        if (phase < 120u) {
+            const double value = 0.75 * (1.0 - (double)phase / 120.0);
+            sample = (uint16_t)(int16_t)lrint(value * 32767.0);
+        }
+        put_u16(file, sample);
+    }
+    return fclose(file) == 0 ? 0 : -1;
+}
+
 static int write_sparse_large_wave(const char* path, uint32_t frames) {
     FILE* file = fopen(path, "wb");
     if (file == NULL) return -1;
@@ -132,6 +149,7 @@ int main(int argc, char** argv) {
     char path[256];
     char large_path[256];
     char corrupt_path[256];
+    char tempo_path[256];
     int path_size = snprintf(path, sizeof(path), "%s/small.wav", temp_dir);
     int large_path_size = snprintf(
         large_path, sizeof(large_path), "%s/large.wav", temp_dir
@@ -139,9 +157,13 @@ int main(int argc, char** argv) {
     int corrupt_path_size = snprintf(
         corrupt_path, sizeof(corrupt_path), "%s/corrupt.flac", temp_dir
     );
+    int tempo_path_size = snprintf(
+        tempo_path, sizeof(tempo_path), "%s/tempo.wav", temp_dir
+    );
     if (path_size < 0 || path_size >= (int)sizeof(path) ||
         large_path_size < 0 || large_path_size >= (int)sizeof(large_path) ||
-        corrupt_path_size < 0 || corrupt_path_size >= (int)sizeof(corrupt_path)) {
+        corrupt_path_size < 0 || corrupt_path_size >= (int)sizeof(corrupt_path) ||
+        tempo_path_size < 0 || tempo_path_size >= (int)sizeof(tempo_path)) {
         rmdir(temp_dir);
         return 1;
     }
@@ -154,6 +176,29 @@ int main(int argc, char** argv) {
 
     /* 50 MiB of mono PCM payload, sparse on disk; producer must stop at ring capacity. */
     if (write_sparse_large_wave(large_path, 26214400u) != 0) return 14;
+    if (write_tempo_wave(tempo_path, 48000u * 12u, 128.0) != 0) return 35;
+    double tempo_bpm = 0.0;
+    uint64_t tempo_frames = 0u;
+    uint32_t tempo_sample_rate = 0u;
+    float waveform_summary[96u * 3u];
+    int tempo_result = tunner_engine_analyze_file_tempo(
+        tempo_path, &tempo_bpm, &tempo_frames, &tempo_sample_rate,
+        waveform_summary, 96u * 3u
+    );
+    if (tempo_result != 1 || fabs(tempo_bpm - 128.0) > 1.0 ||
+        tempo_sample_rate != 44100u ||
+        tempo_frames < (uint64_t)tempo_sample_rate * 11u ||
+        tempo_frames > (uint64_t)tempo_sample_rate * 13u) {
+        fprintf(stderr, "incremental BPM mismatch result=%d bpm=%.3f rate=%u frames=%llu\n",
+                tempo_result, tempo_bpm, tempo_sample_rate,
+                (unsigned long long)tempo_frames);
+        return 36;
+    }
+    int waveform_nonzero = 0;
+    for (uint32_t i = 0u; i < 96u * 3u; i++) {
+        if (waveform_summary[i] > 0.0f) waveform_nonzero = 1;
+    }
+    if (!waveform_nonzero) return 37;
 
     TunnerAudioEngine* engine = tunner_engine_create(48000u, 128u);
     if (engine == NULL) return 3;
@@ -239,6 +284,7 @@ int main(int argc, char** argv) {
     unlink(path);
     unlink(large_path);
     unlink(corrupt_path);
+    unlink(tempo_path);
     rmdir(temp_dir);
     puts("file streaming WAV/FLAC, seek generations, loop, EOF, bounded source and stop passed");
     return 0;

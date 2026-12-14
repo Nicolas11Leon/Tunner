@@ -1,8 +1,15 @@
 import 'dart:typed_data';
+import 'dj_local_file_analysis.dart';
 
 /// Contrato de dominio abstracto para el motor de reproducción de audio de la Consola DJ.
 /// Permite desacoplar el ViewModel de la implementación concreta de audio (`audioplayers` o FFI).
 abstract class IDjDeckAudioPlayer {
+  /// Returns true when [filePath] can be decoded directly by the local engine.
+  Future<bool> supportsLocalFilePath(String filePath) async => false;
+
+  /// Incrementally analyzes a local file without retaining its PCM data.
+  Future<DjLocalFileAnalysis?> analyzeLocalFile(String filePath) async => null;
+
   /// Carga una pista en el deck especificado ('A' o 'B') mediante archivo local o buffer WAV.
   Future<void> loadDeckTrack(
     String deckId, {

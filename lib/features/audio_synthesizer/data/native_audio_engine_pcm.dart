@@ -1,6 +1,84 @@
 part of 'native_audio_engine_ffi.dart';
 
 mixin _NativeEnginePcm on _NativeEngineBindings {
+  int startFileStream(int trackIndex, String filePath) {
+    if (!isNativeAvailable ||
+        trackIndex < 0 ||
+        trackIndex >= maxTracks ||
+        filePath.isEmpty ||
+        _hasMiniaudioFn() != 1) {
+      return -1;
+    }
+    final pathPtr = filePath.toNativeUtf8();
+    try {
+      return _startFileStreamFn(_res.enginePtr, trackIndex, pathPtr);
+    } finally {
+      calloc.free(pathPtr);
+    }
+  }
+
+  int stopFileStream(int trackIndex) {
+    if (!isNativeAvailable || trackIndex < 0 || trackIndex >= maxTracks) {
+      return -1;
+    }
+    return _stopFileStreamFn(_res.enginePtr, trackIndex);
+  }
+
+  int fileStreamState(int trackIndex) {
+    if (!isNativeAvailable || trackIndex < 0 || trackIndex >= maxTracks) {
+      return 3;
+    }
+    return _getFileStreamStateFn(_res.enginePtr, trackIndex);
+  }
+
+  int seekFileStream(int trackIndex, int frame) {
+    if (!isNativeAvailable || trackIndex < 0 || trackIndex >= maxTracks) {
+      return -1;
+    }
+    return _seekFileStreamFn(_res.enginePtr, trackIndex, math.max(0, frame));
+  }
+
+  int setFileStreamLoop(int trackIndex, bool enabled) {
+    if (!isNativeAvailable || trackIndex < 0 || trackIndex >= maxTracks) {
+      return -1;
+    }
+    return _setFileStreamLoopFn(_res.enginePtr, trackIndex, enabled ? 1 : 0);
+  }
+
+  NativeFileTempoAnalysis? analyzeFileTempo(String filePath) {
+    if (!isNativeAvailable || filePath.isEmpty || _hasMiniaudioFn() != 1) {
+      return null;
+    }
+    final pathPtr = filePath.toNativeUtf8();
+    final bpmPtr = calloc<Double>();
+    final framesPtr = calloc<Uint64>();
+    final sampleRatePtr = calloc<Uint32>();
+    final waveformPtr = calloc<Float>(96 * 3);
+    try {
+      final result = _analyzeFileTempoFn(
+        pathPtr,
+        bpmPtr,
+        framesPtr,
+        sampleRatePtr,
+        waveformPtr,
+        96 * 3,
+      );
+      if (result < 0 || sampleRatePtr.value == 0) return null;
+      return NativeFileTempoAnalysis(
+        bpm: result == 1 ? bpmPtr.value : null,
+        durationFrames: framesPtr.value,
+        sampleRate: sampleRatePtr.value,
+        waveformSummary: Float32List.fromList(waveformPtr.asTypedList(96 * 3)),
+      );
+    } finally {
+      calloc.free(pathPtr);
+      calloc.free(bpmPtr);
+      calloc.free(framesPtr);
+      calloc.free(sampleRatePtr);
+      calloc.free(waveformPtr);
+    }
+  }
+
   int loadTrackBuffer(
     int trackIndex,
     Float32List left, {

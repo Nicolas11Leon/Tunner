@@ -216,17 +216,11 @@ class _DjTrackLoaderModalState extends State<DjTrackLoaderModal>
         final path = file.path;
         final name = file.name;
         Uint8List? bytes = file.bytes;
-        if ((bytes == null || bytes.isEmpty) &&
-            path != null &&
-            path.isNotEmpty &&
-            widget.fileGateway is IStudioFileBytesReader) {
-          bytes = await (widget.fileGateway as IStudioFileBytesReader)
-              .readFileBytes(path);
-          if (!context.mounted) return;
-        }
-
-        // Si es un archivo de audio comprimido (MP3, FLAC, OGG, M4A, AAC) o WAV, decodificar a PCM
-        if (bytes != null && bytes.isNotEmpty) {
+        // La ruta local se conserva file-backed; solo decodificar bytes cuando
+        // el picker no proporcione una ruta (web/asset embebido).
+        if ((path == null || path.isEmpty) &&
+            bytes != null &&
+            bytes.isNotEmpty) {
           Uint8List effectiveWavBytes = bytes;
           final dotIdx = name.lastIndexOf('.');
           final ext = dotIdx >= 0
@@ -283,7 +277,7 @@ class _DjTrackLoaderModalState extends State<DjTrackLoaderModal>
           wavBytes: bytes,
           title: name,
           artist: 'Archivo Local',
-          bpm: 124.0,
+          bpm: null,
         );
         if (context.mounted) {
           Navigator.pop(context);
@@ -314,7 +308,7 @@ class _DjTrackLoaderModalState extends State<DjTrackLoaderModal>
         filePath: path,
         title: name,
         artist: 'Archivo Local',
-        bpm: 124.0,
+        bpm: null,
       );
       if (context.mounted) {
         Navigator.pop(context);

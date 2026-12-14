@@ -7,6 +7,7 @@ import '../../../core/audio/domain/i_native_audio_engine_port.dart';
 
 import 'dart:ffi';
 import 'dart:io';
+import 'dart:isolate';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
@@ -19,6 +20,60 @@ part 'native_audio_ffi_types.dart';
 part 'native_audio_engine_bindings.dart';
 part 'native_audio_engine_controls.dart';
 part 'native_audio_engine_pcm.dart';
+
+class NativeFileTempoAnalysis {
+  final double? bpm;
+  final int durationFrames;
+  final int sampleRate;
+  final Float32List waveformSummary;
+
+  const NativeFileTempoAnalysis({
+    required this.bpm,
+    required this.durationFrames,
+    required this.sampleRate,
+    required this.waveformSummary,
+  });
+
+  Duration get duration => Duration(
+    microseconds:
+        (durationFrames * Duration.microsecondsPerSecond) ~/ sampleRate,
+  );
+}
+
+NativeFileTempoAnalysis? _analyzeNativeFileTempoPath(String filePath) {
+  final pathPtr = filePath.toNativeUtf8();
+  final bpmPtr = calloc<Double>();
+  final framesPtr = calloc<Uint64>();
+  final sampleRatePtr = calloc<Uint32>();
+  final waveformPtr = calloc<Float>(96 * 3);
+  try {
+    final result = _nativeAnalyzeFileTempo(
+      pathPtr,
+      bpmPtr,
+      framesPtr,
+      sampleRatePtr,
+      waveformPtr,
+      96 * 3,
+    );
+    if (result < 0 || sampleRatePtr.value == 0) return null;
+    return NativeFileTempoAnalysis(
+      bpm: result == 1 ? bpmPtr.value : null,
+      durationFrames: framesPtr.value,
+      sampleRate: sampleRatePtr.value,
+      waveformSummary: Float32List.fromList(waveformPtr.asTypedList(96 * 3)),
+    );
+  } finally {
+    calloc.free(pathPtr);
+    calloc.free(bpmPtr);
+    calloc.free(framesPtr);
+    calloc.free(sampleRatePtr);
+    calloc.free(waveformPtr);
+  }
+}
+
+Future<NativeFileTempoAnalysis?> analyzeLocalFileTempoInBackground(
+  String filePath,
+) => Isolate.run(() => _analyzeNativeFileTempoPath(filePath));
 
 /// Capacidades estaticas sincronizadas con `native/engine/tunner_audio_engine.h`.
 const int kTunnerEngineMaxTracks = 16;

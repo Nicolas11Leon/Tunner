@@ -5,6 +5,7 @@
 #include "tunner_audio_engine_internal.h"
 
 #include <errno.h>
+#include <math.h>
 #if defined(_WIN32) || defined(_WIN64)
     #define WIN32_LEAN_AND_MEAN
     #include <windows.h>
@@ -17,6 +18,14 @@
 #define TUNNER_FILE_STREAM_BLOCK_FRAMES 1024u
 /* Yield to the OS under ring backpressure; also bounds stop polling latency. */
 #define TUNNER_FILE_STREAM_BACKPRESSURE_MS 1u
+#define TUNNER_TEMPO_SAMPLE_RATE 44100u
+#define TUNNER_TEMPO_WINDOW_FRAMES 512u
+#define TUNNER_TEMPO_HOP_FRAMES 128u
+#define TUNNER_TEMPO_CHUNK_FRAMES 4096u
+#define TUNNER_TEMPO_MIN_BPM 60.0
+#define TUNNER_TEMPO_MAX_BPM 180.0
+#define TUNNER_TEMPO_LAG_CAPACITY 346u
+#define TUNNER_DJ_WAVEFORM_BUCKETS 96u
 
 struct TunnerFileStream {
     TunnerAudioEngine* engine;
@@ -364,6 +373,180 @@ TUNNER_ENGINE_EXPORT uint32_t tunner_engine_get_file_stream_buffered_frames(
     uint32_t read_idx = atomic_load_explicit(&ring->read_idx, memory_order_acquire);
     uint32_t buffered = write_idx - read_idx;
     return buffered <= TUNNER_ENGINE_PCM_RING_FRAMES ? buffered : 0u;
+}
+
+TUNNER_ENGINE_EXPORT int32_t tunner_engine_analyze_file_tempo(
+    const char* file_path,
+    double* out_bpm,
+    uint64_t* out_duration_frames,
+    uint32_t* out_sample_rate,
+    float* out_waveform_summary,
+    uint32_t waveform_capacity
+) {
+    if (file_path == NULL || file_path[0] == '\0' || out_bpm == NULL ||
+        out_duration_frames == NULL || out_sample_rate == NULL ||
+        out_waveform_summary == NULL ||
+        waveform_capacity < TUNNER_DJ_WAVEFORM_BUCKETS * 3u) {
+        return -1;
+    }
+#if !TUNNER_HAS_MINIAUDIO
+    return -2;
+#else
+    ma_decoder_config config = ma_decoder_config_init(
+        ma_format_f32, 1u, TUNNER_TEMPO_SAMPLE_RATE
+    );
+    ma_decoder decoder;
+    ma_result result = ma_decoder_init_file(file_path, &config, &decoder);
+    if (result != MA_SUCCESS) return -3;
+
+    ma_uint64 duration_frames = 0u;
+    (void)ma_decoder_get_length_in_pcm_frames(&decoder, &duration_frames);
+    float pcm[TUNNER_TEMPO_CHUNK_FRAMES];
+    double window[TUNNER_TEMPO_WINDOW_FRAMES] = {0.0};
+    double onset_history[TUNNER_TEMPO_LAG_CAPACITY] = {0.0};
+    double correlation[TUNNER_TEMPO_LAG_CAPACITY] = {0.0};
+    float waveform[TUNNER_DJ_WAVEFORM_BUCKETS * 3u] = {0.0f};
+    const double dt = 1.0 / (double)TUNNER_TEMPO_SAMPLE_RATE;
+    const double alpha_low = dt / ((1.0 / (2.0 * 3.141592653589793 * 220.0)) + dt);
+    const double alpha_high = dt / ((1.0 / (2.0 * 3.141592653589793 * 3800.0)) + dt);
+    double low_pass = 0.0;
+    double high_pass = 0.0;
+    uint64_t samples_seen = 0u;
+    uint64_t analysis_frames = 0u;
+    double previous_energy = 0.0;
+    double maximum_onset = 0.0;
+
+    for (;;) {
+        ma_uint64 frames_read = 0u;
+        result = ma_decoder_read_pcm_frames(
+            &decoder, pcm, TUNNER_TEMPO_CHUNK_FRAMES, &frames_read
+        );
+        if (result != MA_SUCCESS || frames_read == 0u) break;
+        for (ma_uint64 i = 0u; i < frames_read; i++) {
+            const double sample = (double)pcm[i];
+            low_pass += alpha_low * (sample - low_pass);
+            high_pass += alpha_high * (sample - high_pass);
+            uint32_t bucket = duration_frames > 0u
+                ? (uint32_t)((samples_seen * TUNNER_DJ_WAVEFORM_BUCKETS) /
+                             duration_frames)
+                : 0u;
+            if (bucket >= TUNNER_DJ_WAVEFORM_BUCKETS) {
+                bucket = TUNNER_DJ_WAVEFORM_BUCKETS - 1u;
+            }
+            const double bands[3] = {
+                fabs(low_pass), fabs(high_pass - low_pass), fabs(sample - high_pass)
+            };
+            for (uint32_t band = 0u; band < 3u; band++) {
+                const uint32_t index = bucket * 3u + band;
+                if (bands[band] > (double)waveform[index]) {
+                    waveform[index] = (float)fmin(1.0, bands[band]);
+                }
+            }
+            window[samples_seen % TUNNER_TEMPO_WINDOW_FRAMES] = (double)pcm[i];
+            samples_seen++;
+            if (samples_seen < TUNNER_TEMPO_WINDOW_FRAMES ||
+                (samples_seen - TUNNER_TEMPO_WINDOW_FRAMES) %
+                    TUNNER_TEMPO_HOP_FRAMES != 0u) {
+                continue;
+            }
+            double square_sum = 0.0;
+            const uint64_t start = samples_seen % TUNNER_TEMPO_WINDOW_FRAMES;
+            for (uint32_t k = 0u; k < TUNNER_TEMPO_WINDOW_FRAMES; k++) {
+                const double value =
+                    window[(start + k) % TUNNER_TEMPO_WINDOW_FRAMES];
+                square_sum += value * value;
+            }
+            const double energy = sqrt(square_sum / TUNNER_TEMPO_WINDOW_FRAMES);
+            if (analysis_frames > 0u) {
+                const double delta = energy - previous_energy;
+                const double onset = delta > 0.0 ? delta : 0.0;
+                if (onset > maximum_onset) maximum_onset = onset;
+                for (uint32_t lag = 1u;
+                     lag < TUNNER_TEMPO_LAG_CAPACITY && lag <= analysis_frames;
+                     lag++) {
+                    const uint32_t old_index =
+                        (uint32_t)((analysis_frames - lag) %
+                                   TUNNER_TEMPO_LAG_CAPACITY);
+                    correlation[lag] += onset * onset_history[old_index];
+                }
+                onset_history[analysis_frames % TUNNER_TEMPO_LAG_CAPACITY] = onset;
+            }
+            previous_energy = energy;
+            analysis_frames++;
+        }
+    }
+    ma_decoder_uninit(&decoder);
+    *out_duration_frames = (uint64_t)duration_frames;
+    *out_sample_rate = TUNNER_TEMPO_SAMPLE_RATE;
+    *out_bpm = 0.0;
+    memcpy(
+        out_waveform_summary, waveform, sizeof(float) * TUNNER_DJ_WAVEFORM_BUCKETS * 3u
+    );
+
+    const double frame_rate =
+        (double)TUNNER_TEMPO_SAMPLE_RATE / (double)TUNNER_TEMPO_HOP_FRAMES;
+    const uint32_t min_lag = (uint32_t)llround(
+        frame_rate * 60.0 / TUNNER_TEMPO_MAX_BPM
+    );
+    const uint32_t max_lag = (uint32_t)llround(
+        frame_rate * 60.0 / TUNNER_TEMPO_MIN_BPM
+    );
+    if (samples_seen < TUNNER_TEMPO_SAMPLE_RATE ||
+        analysis_frames <= max_lag || maximum_onset < 0.001) {
+        return 0;
+    }
+
+    double best_score = -1.0;
+    uint32_t best_lag = (uint32_t)llround(frame_rate * 60.0 / 120.0);
+    for (uint32_t lag = min_lag; lag <= max_lag; lag++) {
+        const double value = correlation[lag] /
+            (double)(analysis_frames - lag);
+        const double bpm = frame_rate * 60.0 / (double)lag;
+        const double prior_delta = bpm - 120.0;
+        const double prior = exp(
+            -(prior_delta * prior_delta) / (2.0 * 35.0 * 35.0)
+        );
+        const uint32_t fast_lag = lag / 2u;
+        double octave_penalty = 1.0;
+        if (fast_lag >= min_lag) {
+            const double fast_value = correlation[fast_lag] /
+                (double)(analysis_frames - fast_lag);
+            if (fast_value > value * 0.6) octave_penalty = 0.4;
+        }
+        const double score = value * prior * octave_penalty;
+        if (score > best_score) {
+            best_score = score;
+            best_lag = lag;
+        }
+    }
+    if (best_score <= 0.0 || best_lag <= min_lag || best_lag >= max_lag) {
+        if (best_score <= 0.0) return 0;
+        *out_bpm = fmin(
+            TUNNER_TEMPO_MAX_BPM,
+            fmax(TUNNER_TEMPO_MIN_BPM, frame_rate * 60.0 / (double)best_lag)
+        );
+        return 1;
+    }
+
+    const double y1 = correlation[best_lag - 1u] /
+        (double)(analysis_frames - best_lag + 1u);
+    const double y2 = correlation[best_lag] /
+        (double)(analysis_frames - best_lag);
+    const double y3 = correlation[best_lag + 1u] /
+        (double)(analysis_frames - best_lag - 1u);
+    const double denominator = y1 - 2.0 * y2 + y3;
+    double exact_lag = (double)best_lag;
+    if (denominator != 0.0) {
+        const double offset = 0.5 * (y1 - y3) / denominator;
+        if (fabs(offset) <= 1.0) exact_lag += offset;
+    }
+    if (exact_lag <= 0.0) return 0;
+    *out_bpm = fmin(
+        TUNNER_TEMPO_MAX_BPM,
+        fmax(TUNNER_TEMPO_MIN_BPM, frame_rate * 60.0 / exact_lag)
+    );
+    return 1;
+#endif
 }
 
 TUNNER_ENGINE_EXPORT int32_t tunner_engine_seek_file_stream(

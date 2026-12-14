@@ -353,6 +353,62 @@ external int _nativeDecodeFile(
   Pointer<Uint32> outSampleRate,
 );
 
+@Native<
+  Int32 Function(
+    Pointer<Utf8>,
+    Pointer<Double>,
+    Pointer<Uint64>,
+    Pointer<Uint32>,
+    Pointer<Float>,
+    Uint32,
+  )
+>(symbol: 'tunner_engine_analyze_file_tempo')
+external int _nativeAnalyzeFileTempo(
+  Pointer<Utf8> filePath,
+  Pointer<Double> outBpm,
+  Pointer<Uint64> outDurationFrames,
+  Pointer<Uint32> outSampleRate,
+  Pointer<Float> outWaveform,
+  int waveformCapacity,
+);
+
+@Native<Int32 Function(Pointer<Void>, Uint32, Pointer<Utf8>)>(
+  symbol: 'tunner_engine_start_file_stream',
+)
+external int _nativeStartFileStream(
+  Pointer<Void> engine,
+  int trackIndex,
+  Pointer<Utf8> filePath,
+);
+
+@Native<Int32 Function(Pointer<Void>, Uint32)>(
+  symbol: 'tunner_engine_stop_file_stream',
+)
+external int _nativeStopFileStream(Pointer<Void> engine, int trackIndex);
+
+@Native<Uint32 Function(Pointer<Void>, Uint32)>(
+  symbol: 'tunner_engine_get_file_stream_state',
+)
+external int _nativeGetFileStreamState(Pointer<Void> engine, int trackIndex);
+
+@Native<Int32 Function(Pointer<Void>, Uint32, Uint64)>(
+  symbol: 'tunner_engine_seek_file_stream',
+)
+external int _nativeSeekFileStream(
+  Pointer<Void> engine,
+  int trackIndex,
+  int frame,
+);
+
+@Native<Int32 Function(Pointer<Void>, Uint32, Uint32)>(
+  symbol: 'tunner_engine_set_file_stream_loop',
+)
+external int _nativeSetFileStreamLoop(
+  Pointer<Void> engine,
+  int trackIndex,
+  int enabled,
+);
+
 @Native<Void Function(Pointer<Float>)>(symbol: 'tunner_engine_free_buffer')
 external void _nativeFreeBuffer(Pointer<Float> ptr);
 
