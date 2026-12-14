@@ -13,15 +13,18 @@ import '../../../core/logging/domain/i_studio_logger.dart';
 import '../../audio_synthesizer/data/native_audio_engine_ffi.dart';
 import '../../audio_synthesizer/data/native_studio_audio_engine.dart';
 import '../domain/dj_deck_audio_graph_port.dart';
+import '../domain/dj_local_file_analysis.dart';
 import '../domain/dj_fader_law.dart';
 import '../domain/i_dj_deck_audio_player.dart';
 import 'dj_deck_audio_helpers.dart';
+import 'dj_local_file_audio_source.dart';
 
 /// Implementacion de infraestructura para la emision de audio real en la Consola DJ.
 /// Conecta Deck A y Deck B tanto al motor de canales [IStudioAudioEngine] como al
 /// grafo nativo pull-based en C11 [NativeAudioEngineFfi] (EQ Biquad LR4, Filtro Bipolar,
 /// Delay, Freeverb 8+4, WSOLA/Sinc, fader en dB y loop: false por defecto).
 class DjDeckAudioService implements IDjDeckAudioPlayer, IDjDeckAudioGraphFx {
+  static const int _maxBufferedFallbackBytes = 50 * 1024 * 1024;
   static const int _trackDeckA = 7;
   static const int _trackDeckB = 8;
   static const int _busMain = 0;
@@ -47,6 +50,8 @@ class DjDeckAudioService implements IDjDeckAudioPlayer, IDjDeckAudioGraphFx {
   bool _loopB = false;
   bool _playingA = false;
   bool _playingB = false;
+  bool _streamingA = false;
+  bool _streamingB = false;
   int _sampleRateA = 44100;
   int _sampleRateB = 44100;
 
@@ -158,6 +163,16 @@ class DjDeckAudioService implements IDjDeckAudioPlayer, IDjDeckAudioGraphFx {
 
   /// Retorna el motor nativo de grafo pull C11 asociado a los decks (si esta disponible).
   NativeAudioEngineFfi? get graphEngine => _graphEngine;
+
+  @override
+  Future<bool> supportsLocalFilePath(String filePath) async {
+    return DjLocalFileAudioSource.supportsPath(_graphEngine, filePath);
+  }
+
+  @override
+  Future<DjLocalFileAnalysis?> analyzeLocalFile(String filePath) async {
+    return DjLocalFileAudioSource.analyze(_graphEngine, filePath);
+  }
 
   int _trackIndexFor(String deckId) =>
       deckId.toUpperCase() == 'B' ? _trackDeckB : _trackDeckA;
@@ -272,24 +287,61 @@ class DjDeckAudioService implements IDjDeckAudioPlayer, IDjDeckAudioGraphFx {
     Uint8List? bytesForGraph = wavBytes;
 
     if (useGraph) {
-      if (filePath != null && filePath.isNotEmpty) {
-        try {
-          final file = File(filePath);
-          if (await file.exists()) {
-            bytesForGraph = await file.readAsBytes();
+      final wasStreaming = isDeckA ? _streamingA : _streamingB;
+      if (wasStreaming) {
+        g.stopFileStream(trackIdx);
+        if (isDeckA) {
+          _streamingA = false;
+        } else {
+          _streamingB = false;
+        }
+      }
+      if (filePath != null &&
+          filePath.isNotEmpty &&
+          await File(filePath).exists()) {
+        final file = File(filePath);
+        final streamResult = g.startFileStream(trackIdx, file.path);
+        if (streamResult == 0) {
+          if (isDeckA) {
+            _streamingA = true;
+            _sampleRateA = g.sampleRate;
           } else {
+            _streamingB = true;
+            _sampleRateB = g.sampleRate;
+          }
+          g.setTrackLoop(trackIdx, loop);
+          g.setTrackMute(trackIdx, !isDeckPlaying(deckId));
+          return;
+        }
+        final fileBytes = await file.length();
+        if (fileBytes > _maxBufferedFallbackBytes) {
+          throw StateError(
+            'No se pudo iniciar el stream nativo de la pista local '
+            '($streamResult); se evita cargar el archivo completo en memoria.',
+          );
+        }
+        bytesForGraph = await file.readAsBytes();
+      }
+      if (filePath != null && filePath.isNotEmpty) {
+        if (bytesForGraph == null) {
+          try {
+            final file = File(filePath);
+            if (await file.exists()) {
+              bytesForGraph = await file.readAsBytes();
+            } else {
+              _logger.warning(
+                'DjDeckAudioService',
+                'No existe la ruta de audio para el grafo ($deckId): $filePath',
+              );
+            }
+          } catch (error, stackTrace) {
             _logger.warning(
               'DjDeckAudioService',
-              'No existe la ruta de audio para el grafo ($deckId): $filePath',
+              'No se pudo leer la ruta de audio para el grafo ($deckId): $filePath',
+              error: error,
+              stackTrace: stackTrace,
             );
           }
-        } catch (error, stackTrace) {
-          _logger.warning(
-            'DjDeckAudioService',
-            'No se pudo leer la ruta de audio para el grafo ($deckId): $filePath',
-            error: error,
-            stackTrace: stackTrace,
-          );
         }
       } else if (wavBytes != null && wavBytes.isNotEmpty) {
         bytesForGraph = wavBytes;
@@ -435,7 +487,12 @@ class DjDeckAudioService implements IDjDeckAudioPlayer, IDjDeckAudioGraphFx {
     if (g != null && g.isNativeAvailable) {
       final sr = isDeckA ? _sampleRateA : _sampleRateB;
       final framePos = ((position.inMilliseconds / 1000.0) * sr).round();
-      g.seekTrack(_trackIndexFor(deckId), framePos);
+      final streaming = isDeckA ? _streamingA : _streamingB;
+      if (streaming) {
+        g.seekFileStream(_trackIndexFor(deckId), framePos);
+      } else {
+        g.seekTrack(_trackIndexFor(deckId), framePos);
+      }
     } else {
       final channel = isDeckA ? _channelA : _channelB;
       await channel.seek(position);
@@ -597,7 +654,12 @@ class DjDeckAudioService implements IDjDeckAudioPlayer, IDjDeckAudioGraphFx {
     }
     final g = _graphEngine;
     if (g != null && g.isNativeAvailable) {
-      g.setTrackLoop(_trackIndexFor(deckId), loop);
+      final streaming = isDeckA ? _streamingA : _streamingB;
+      if (streaming) {
+        g.setFileStreamLoop(_trackIndexFor(deckId), loop);
+      } else {
+        g.setTrackLoop(_trackIndexFor(deckId), loop);
+      }
     }
   }
 
@@ -610,6 +672,8 @@ class DjDeckAudioService implements IDjDeckAudioPlayer, IDjDeckAudioGraphFx {
 
   @override
   void dispose() {
+    if (_streamingA) _graphEngine?.stopFileStream(_trackDeckA);
+    if (_streamingB) _graphEngine?.stopFileStream(_trackDeckB);
     if (_ownsGraphEngine) {
       _graphEngine?.dispose();
     }

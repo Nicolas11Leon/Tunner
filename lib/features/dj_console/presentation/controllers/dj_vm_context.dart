@@ -84,6 +84,8 @@ class DjVmContext {
   Float32List? deckSamplesA;
   Float32List? deckSamplesB;
   bool isExplicitDemoMode = true;
+  int deckLoadGenerationA = 0;
+  int deckLoadGenerationB = 0;
 
   // Showcase / Auto-Demo Routine (15s)
   bool isShowcaseRunning = false;

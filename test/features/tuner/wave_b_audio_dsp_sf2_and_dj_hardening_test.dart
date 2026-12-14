@@ -8,6 +8,7 @@ import 'package:tunner/core/channels/domain/studio_plug_type.dart';
 import 'package:tunner/features/audio_synthesizer/domain/sf2/sf2_models.dart';
 import 'package:tunner/features/audio_synthesizer/domain/sf2/sf2_wavetable_oscillator.dart';
 import 'package:tunner/features/dj_console/domain/i_dj_deck_audio_player.dart';
+import 'package:tunner/features/dj_console/domain/dj_local_file_analysis.dart';
 import 'package:tunner/features/dj_console/presentation/dj_console_view_model.dart';
 import 'package:tunner/features/metronome/domain/tap_tempo_engine.dart';
 import 'package:tunner/features/modular_rack/domain/module_connection.dart';
@@ -22,6 +23,12 @@ import 'package:tunner/features/vocal_autotune/domain/vocal_autotune_processor.d
 
 class _SpyDjDeckAudioPlayer implements IDjDeckAudioPlayer {
   final Map<String, double> lastRates = {};
+
+  @override
+  Future<bool> supportsLocalFilePath(String filePath) async => false;
+
+  @override
+  Future<DjLocalFileAnalysis?> analyzeLocalFile(String filePath) async => null;
 
   @override
   Future<void> loadDeckTrack(

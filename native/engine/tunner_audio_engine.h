@@ -261,6 +261,15 @@ TUNNER_ENGINE_EXPORT uint32_t tunner_engine_get_file_stream_state(
 TUNNER_ENGINE_EXPORT uint32_t tunner_engine_get_file_stream_buffered_frames(
     const TunnerAudioEngine* engine, uint32_t track_index
 );
+/** Analyzes local-file tempo in bounded chunks; returns 1 when BPM is reliable. */
+TUNNER_ENGINE_EXPORT int32_t tunner_engine_analyze_file_tempo(
+    const char* file_path,
+    double* out_bpm,
+    uint64_t* out_duration_frames,
+    uint32_t* out_sample_rate,
+    float* out_waveform_summary,
+    uint32_t waveform_capacity
+);
 /** Solicita seek absoluto en frames PCM; el worker lo aplica sin bloquear render. */
 TUNNER_ENGINE_EXPORT int32_t tunner_engine_seek_file_stream(
     TunnerAudioEngine* engine, uint32_t track_index, uint64_t frame

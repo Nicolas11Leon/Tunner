@@ -46,6 +46,35 @@ typedef _DecodeFileDart =
       Pointer<Uint32>,
       Pointer<Uint32>,
     );
+typedef _AnalyzeFileTempoC =
+    Int32 Function(
+      Pointer<Utf8>,
+      Pointer<Double>,
+      Pointer<Uint64>,
+      Pointer<Uint32>,
+      Pointer<Float>,
+      Uint32,
+    );
+typedef _AnalyzeFileTempoDart =
+    int Function(
+      Pointer<Utf8>,
+      Pointer<Double>,
+      Pointer<Uint64>,
+      Pointer<Uint32>,
+      Pointer<Float>,
+      int,
+    );
+typedef _StartFileStreamC =
+    Int32 Function(Pointer<Void>, Uint32, Pointer<Utf8>);
+typedef _StartFileStreamDart = int Function(Pointer<Void>, int, Pointer<Utf8>);
+typedef _FileStreamControlC = Int32 Function(Pointer<Void>, Uint32);
+typedef _FileStreamControlDart = int Function(Pointer<Void>, int);
+typedef _FileStreamStateC = Uint32 Function(Pointer<Void>, Uint32);
+typedef _FileStreamStateDart = int Function(Pointer<Void>, int);
+typedef _SeekFileStreamC = Int32 Function(Pointer<Void>, Uint32, Uint64);
+typedef _SeekFileStreamDart = int Function(Pointer<Void>, int, int);
+typedef _SetFileStreamLoopC = Int32 Function(Pointer<Void>, Uint32, Uint32);
+typedef _SetFileStreamLoopDart = int Function(Pointer<Void>, int, int);
 typedef _FreeBufferC = Void Function(Pointer<Float>);
 typedef _FreeBufferDart = void Function(Pointer<Float>);
 typedef _EnqueueScalarC =

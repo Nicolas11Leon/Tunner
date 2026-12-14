@@ -145,3 +145,128 @@ class BpmBeatTrackerEngine {
     return estimatedBpm.clamp(60.0, 180.0);
   }
 }
+
+/// Incremental counterpart to [BpmBeatTrackerEngine] for file decoders that
+/// deliver bounded chunks. Memory is constant with respect to track length:
+/// one analysis window, the maximum tempo-lag history, and one sum per lag.
+class BpmBeatTrackerAccumulator {
+  final int sampleRate;
+  final int windowSize;
+  final int hopSize;
+  late final int _minLag;
+  late final int _maxLag;
+  late final Float64List _window;
+  late final Float64List _onsetHistory;
+  late final Float64List _correlation;
+  int _sampleCount = 0;
+  int _frameCount = 0;
+  int _previousWindowStart = -1;
+  double _previousEnergy = 0.0;
+  double _maxOnset = 0.0;
+
+  BpmBeatTrackerAccumulator({
+    this.sampleRate = 44100,
+    this.windowSize = 512,
+    this.hopSize = 128,
+  }) {
+    if (sampleRate <= 0 || windowSize <= 0 || hopSize <= 0) {
+      throw ArgumentError(
+        'sampleRate, windowSize and hopSize must be positive.',
+      );
+    }
+    final frameRate = sampleRate / hopSize;
+    _minLag = (frameRate * 60.0 / 180.0).round();
+    _maxLag = (frameRate * 60.0 / 60.0).round();
+    _window = Float64List(windowSize);
+    _onsetHistory = Float64List(_maxLag + 1);
+    _correlation = Float64List(_maxLag + 1);
+  }
+
+  int get processedSamples => _sampleCount;
+  int get retainedWindowSamples => _window.length;
+  int get retainedOnsetSamples => _onsetHistory.length;
+  int get correlationLagCount => _correlation.length;
+
+  /// Adds the next mono PCM chunk. Chunks may have any positive length.
+  void addSamples(Float32List samples) {
+    for (final sample in samples) {
+      _window[_sampleCount % windowSize] = sample;
+      _sampleCount++;
+      if (_sampleCount < windowSize ||
+          (_sampleCount - windowSize) % hopSize != 0) {
+        continue;
+      }
+
+      final start = _sampleCount - windowSize;
+      double sumSquares = 0.0;
+      final ringStart = _sampleCount % windowSize;
+      for (var i = 0; i < windowSize; i++) {
+        final value = _window[(ringStart + i) % windowSize];
+        sumSquares += value * value;
+      }
+      final energy = math.sqrt(sumSquares / windowSize);
+      if (_previousWindowStart >= 0) {
+        final difference = energy - _previousEnergy;
+        final onset = difference > 0.0 ? difference : 0.0;
+        if (onset > _maxOnset) _maxOnset = onset;
+        final index = _frameCount;
+        for (var lag = 1; lag <= _maxLag && lag <= index; lag++) {
+          _correlation[lag] +=
+              onset * _onsetHistory[(index - lag) % _onsetHistory.length];
+        }
+        _onsetHistory[index % _onsetHistory.length] = onset;
+        _frameCount++;
+      }
+      _previousEnergy = energy;
+      _previousWindowStart = start;
+    }
+  }
+
+  /// Returns null for short, quiet, or rhythmically insufficient material.
+  double? estimateOrNull() {
+    final numFrames = _frameCount + 1;
+    if (_sampleCount < sampleRate ||
+        _frameCount < 4 ||
+        _maxOnset < 0.001 ||
+        _maxLag >= numFrames ||
+        _minLag <= 0) {
+      return null;
+    }
+    double normalizedCorrelation(int lag) =>
+        _correlation[lag] / (numFrames - lag);
+    final frameRate = sampleRate / hopSize;
+    var bestScore = -1.0;
+    var bestLag = (frameRate * 60.0 / 120.0).round();
+    for (var lag = _minLag; lag <= _maxLag; lag++) {
+      final correlation = normalizedCorrelation(lag);
+      final bpm = frameRate * 60.0 / lag;
+      if (bpm < 60.0 || bpm > 180.0) continue;
+      final prior = math.exp(-math.pow(bpm - 120.0, 2) / (2.0 * 35.0 * 35.0));
+      final fastLag = lag ~/ 2;
+      final fastCorrelation = fastLag >= _minLag
+          ? normalizedCorrelation(fastLag)
+          : 0.0;
+      final octavePenalty =
+          fastLag >= _minLag && fastCorrelation > correlation * 0.6 ? 0.4 : 1.0;
+      final score = correlation * prior * octavePenalty;
+      if (score > bestScore) {
+        bestScore = score;
+        bestLag = lag;
+      }
+    }
+    if (bestLag <= 0 || bestScore <= 0.0) return null;
+    var exactLag = bestLag.toDouble();
+    if (bestLag > _minLag && bestLag < _maxLag) {
+      final y1 = normalizedCorrelation(bestLag - 1);
+      final y2 = normalizedCorrelation(bestLag);
+      final y3 = normalizedCorrelation(bestLag + 1);
+      final denominator = y1 - 2.0 * y2 + y3;
+      if (denominator != 0.0) {
+        final delta = 0.5 * (y1 - y3) / denominator;
+        if (delta.abs() <= 1.0) exactLag += delta;
+      }
+    }
+    if (exactLag <= 0.0) return null;
+    return (frameRate * 60.0 / exactLag).clamp(60.0, 180.0);
+  }
+}
