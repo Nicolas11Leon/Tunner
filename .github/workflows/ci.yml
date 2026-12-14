@@ -50,6 +50,9 @@ jobs:
       - name: Build native DSP library
         run: cmake -S native/dsp -B build/native-cmake -DCMAKE_BUILD_TYPE=Release -DCMAKE_LIBRARY_OUTPUT_DIRECTORY=${{ github.workspace }}/build/native
 
+      - name: Compile native DSP library
+        run: cmake --build build/native-cmake --parallel 2
+
       - name: Compile benchmark as AOT executable
         run: dart compile exe tool/bench_dsp05_native_spectrum_worker.dart -o build/dsp05_benchmark
 
