@@ -38,6 +38,36 @@ TUNNER_ENGINE_EXPORT int32_t tunner_engine_read_meters(
     return 0;
 }
 
+TUNNER_ENGINE_EXPORT int32_t tunner_engine_read_latency_info(
+    const TunnerAudioEngine* engine,
+    TunnerEngineLatencyInfo* out_info
+) {
+    if (engine == NULL || out_info == NULL) return -1;
+    const unsigned before = atomic_load_explicit(
+        &engine->latency_info_seq, memory_order_acquire
+    );
+    if ((before & 1u) != 0u) return -1;
+    out_info->configured_sample_rate = atomic_load_explicit(
+        &engine->latency_configured_sample_rate, memory_order_relaxed
+    );
+    out_info->configured_block_frames = atomic_load_explicit(
+        &engine->latency_configured_block_frames, memory_order_relaxed
+    );
+    out_info->playback_sample_rate = atomic_load_explicit(
+        &engine->latency_playback_sample_rate, memory_order_relaxed
+    );
+    out_info->playback_period_frames = atomic_load_explicit(
+        &engine->latency_playback_period_frames, memory_order_relaxed
+    );
+    out_info->playback_available = atomic_load_explicit(
+        &engine->latency_playback_available, memory_order_relaxed
+    );
+    const unsigned after = atomic_load_explicit(
+        &engine->latency_info_seq, memory_order_acquire
+    );
+    return before == after && (after & 1u) == 0u ? 0 : -1;
+}
+
 TUNNER_ENGINE_EXPORT uint32_t tunner_engine_get_command_queue_capacity(void) {
     return TUNNER_ENGINE_CMD_QUEUE_CAPACITY;
 }
@@ -298,6 +328,9 @@ TUNNER_ENGINE_EXPORT int32_t tunner_engine_reconfigure(TunnerAudioEngine* engine
 #endif
     engine->sample_rate = sample_rate > 0 ? sample_rate : 48000;
     engine->block_size = (block_size >= 64 && block_size <= 4096) ? block_size : 256;
+    _tunner_latency_info_publish(
+        engine, engine->sample_rate, engine->block_size, 0u, 0u, 0u
+    );
     for (uint32_t t = 0u; t < TUNNER_ENGINE_MAX_TRACKS; t++) {
         _tunner_sidechain_update_coefficients(&engine->tracks[t], engine->sample_rate);
         engine->tracks[t].sidechain_envelope = 0.0f;

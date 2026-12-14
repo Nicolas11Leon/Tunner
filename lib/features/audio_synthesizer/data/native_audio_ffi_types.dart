@@ -131,6 +131,10 @@ typedef _ReadMetersC =
     Int32 Function(Pointer<Void>, Pointer<TunnerEngineMetersStruct>);
 typedef _ReadMetersDart =
     int Function(Pointer<Void>, Pointer<TunnerEngineMetersStruct>);
+typedef _ReadLatencyInfoC =
+    Int32 Function(Pointer<Void>, Pointer<TunnerEngineLatencyInfoStruct>);
+typedef _ReadLatencyInfoDart =
+    int Function(Pointer<Void>, Pointer<TunnerEngineLatencyInfoStruct>);
 typedef _GetQueueCapC = Uint32 Function();
 typedef _GetQueueCapDart = int Function();
 typedef _GetLookaheadC = Uint32 Function(Pointer<Void>);
@@ -238,6 +242,7 @@ class _NativeEngineResources {
   Pointer<Void> enginePtr = nullptr;
   _DestroyDart? destroyFn;
   Pointer<TunnerEngineMetersStruct>? metersCopyBuf;
+  Pointer<TunnerEngineLatencyInfoStruct>? latencyInfoCopyBuf;
   Pointer<Float>? scratchLeft;
   int scratchLeftCap = 0;
   Pointer<Float>? scratchRight;
@@ -259,6 +264,10 @@ class _NativeEngineResources {
     if (metersCopyBuf != null) {
       calloc.free(metersCopyBuf!);
       metersCopyBuf = null;
+    }
+    if (latencyInfoCopyBuf != null) {
+      calloc.free(latencyInfoCopyBuf!);
+      latencyInfoCopyBuf = null;
     }
     if (scratchLeft != null) {
       calloc.free(scratchLeft!);

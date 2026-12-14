@@ -70,14 +70,17 @@ void main() {
               onOpenSearch: () {},
               onOpenShortcuts: () {},
               isAudioEngineActive: true,
-              bufferLatencyLabel: 'BUFFER: 1024 • LATENCIA: 23.2 ms (44.1 kHz)',
+              bufferLatencyLabel:
+                  'PERIODO PLAYBACK REPORTADO: 1024 frames • 44.1 kHz • 23.22 ms estimados',
             ),
           ),
         );
 
         expect(find.text('MOTOR DSP EN LÍNEA'), findsOneWidget);
         expect(
-          find.text('BUFFER: 1024 • LATENCIA: 23.2 ms (44.1 kHz)'),
+          find.text(
+            'PERIODO PLAYBACK REPORTADO: 1024 frames • 44.1 kHz • 23.22 ms estimados',
+          ),
           findsOneWidget,
         );
       },

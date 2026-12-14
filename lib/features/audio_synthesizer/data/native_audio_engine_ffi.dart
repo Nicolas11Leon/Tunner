@@ -13,6 +13,7 @@ import 'dart:typed_data';
 
 import 'package:ffi/ffi.dart';
 import '../../../core/audio/domain/audio_device_entity.dart';
+import '../../../core/audio/domain/audio_engine_latency_metrics.dart';
 import '../../../core/audio/domain/gain_ramp_preferences.dart';
 
 part 'native_audio_ffi_symbols.dart';
@@ -226,6 +227,24 @@ final class TunnerEngineMetersStruct extends Struct {
 
   @Array(4)
   external Array<Float> busPeak;
+}
+
+/// ABI de `TunnerEngineLatencyInfo`; todos los campos son enteros de 32 bits.
+final class TunnerEngineLatencyInfoStruct extends Struct {
+  @Uint32()
+  external int configuredSampleRate;
+
+  @Uint32()
+  external int configuredBlockFrames;
+
+  @Uint32()
+  external int playbackSampleRate;
+
+  @Uint32()
+  external int playbackPeriodFrames;
+
+  @Uint32()
+  external int playbackAvailable;
 }
 
 /// Instantanea inmutable de medidores del motor nativo leida sin locks.

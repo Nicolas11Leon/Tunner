@@ -10,6 +10,8 @@ import '../../../core/file_system/domain/i_platform_file_gateway.dart';
 import '../../../core/file_system/domain/i_studio_workspace_file_system.dart';
 import '../../../core/terminal/application/tunner_os_kernel.dart';
 import '../../../core/audio/domain/audio_device_matrix_entity.dart';
+import '../../../core/audio/domain/audio_engine_latency_metrics.dart';
+import '../../../core/audio/domain/i_native_audio_latency_metrics_provider.dart';
 import '../../../core/audio/domain/i_audio_transcoder_port.dart';
 import '../../../core/audio/domain/ffi/i_native_dsp_bridge.dart';
 import '../../../core/audio/domain/i_studio_master_dsp_chain.dart';
@@ -137,6 +139,9 @@ class _MainAppShellState extends State<MainAppShell> {
     _ctx.getAudioMatrix = _audioMatrixService != null
         ? () => _audioMatrixService.matrix
         : () => AudioDeviceMatrixEntity.defaultConfiguration();
+    _ctx.getAudioLatencyMetrics = _audioMatrixService != null
+        ? () => _audioMatrixService.audioLatencyMetrics
+        : () => const AudioEngineLatencyMetrics.unavailable();
     _ctx.buildMasterMeterPill = _audioMatrixService != null
         ? (onTap) => StudioMasterMeterMiniPillWidget(
             matrixService: _audioMatrixService,

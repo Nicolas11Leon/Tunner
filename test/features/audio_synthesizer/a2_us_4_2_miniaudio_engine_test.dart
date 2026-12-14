@@ -77,6 +77,24 @@ void main() {
       },
     );
 
+    test('exposes configured callback metrics without a physical device', () {
+      final engine = NativeAudioEngineFfi(sampleRate: 48000, blockSize: 128);
+      addTearDown(engine.dispose);
+
+      final configured = engine.readLatencyMetrics();
+      expect(configured, isNotNull);
+      expect(configured!.configuredSampleRate, 48000);
+      expect(configured.configuredBlockFrames, 128);
+      expect(configured.hasPlaybackPeriod, isFalse);
+      expect(configured.estimatedPeriodMs, closeTo(1000 * 128 / 48000, 1e-9));
+
+      expect(engine.reconfigure(sampleRate: 44100, blockSize: 256), 0);
+      final reconfigured = engine.readLatencyMetrics();
+      expect(reconfigured!.configuredSampleRate, 44100);
+      expect(reconfigured.configuredBlockFrames, 256);
+      expect(reconfigured.hasPlaybackPeriod, isFalse);
+    });
+
     test(
       'pull graph routes sources -> tracks -> buses -> master with dB gain and float headroom',
       () {

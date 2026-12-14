@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import '../../domain/i_studio_listenable.dart';
 import '../../logging/domain/i_studio_logger.dart';
 import '../domain/audio_device_matrix_entity.dart';
+import '../domain/audio_engine_latency_metrics.dart';
 import '../domain/audio_profile_preset_entity.dart';
 import '../domain/i_studio_audio_device_matrix_service.dart';
 import '../domain/i_studio_audio_engine.dart';
@@ -22,10 +23,14 @@ import 'studio_master_dsp_chain_factory.dart';
 import 'audio_matrix_default_devices.dart';
 import 'audio_matrix_hardware_restore.dart';
 
+part 'studio_audio_device_matrix_native.dart';
+
 /// Orquesta matriz de dispositivos, DSP maestro y captura de audio en vivo.
 class StudioAudioDeviceMatrixService
     with StudioPureNotifierMixin
-    implements IStudioAudioDeviceMatrixService {
+    implements
+        IStudioAudioDeviceMatrixService,
+        INativeAudioLatencyMetricsProvider {
   final IStudioAudioEngine _outputEngine;
   final IStudioAudioInputEngine _inputEngine;
   final IStudioAudioHardwarePersistenceService? _persistenceService;
@@ -105,6 +110,10 @@ class StudioAudioDeviceMatrixService
   @override
   AudioDeviceMatrixEntity get matrix => _matrix;
   @override
+  AudioEngineLatencyMetrics get audioLatencyMetrics =>
+      _nativeAudioEngine?.readLatencyMetrics() ??
+      const AudioEngineLatencyMetrics.unavailable();
+  @override
   StudioStereoLevelMeterData get masterMeterData => _masterMeterData;
   @override
   Stream<StudioStereoLevelMeterData> get masterMeterStream =>
@@ -128,29 +137,6 @@ class StudioAudioDeviceMatrixService
   StudioMasterBiquadFilter get filterHigh => _filterHigh;
   @override
   StudioMasterDynamicsProcessor get dynamicsProcessor => _dynamicsProcessor;
-
-  void _initDspChain() {
-    final chain = StudioMasterDspChainFactory.create(_matrix);
-    _filterLow = chain.low;
-    _filterMid = chain.mid;
-    _filterHigh = chain.high;
-    _dynamicsProcessor = chain.dynamics;
-    _syncNativeMasterDsp();
-  }
-
-  void _syncNativeMasterDsp() {
-    AudioMatrixNativeControlSynchronizer.syncMasterDsp(
-      _nativeAudioEngine,
-      _matrix,
-    );
-  }
-
-  void _reconfigureNativeEngine() {
-    AudioMatrixNativeControlSynchronizer.reconfigure(
-      _nativeAudioEngine,
-      _matrix,
-    );
-  }
 
   Future<void> _initHardwareEndpoints() async {
     try {

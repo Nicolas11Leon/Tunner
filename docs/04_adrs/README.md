@@ -377,6 +377,7 @@
 - [0315: ADR-0315: Reproducción file-backed para los Decks DJ](0315_dj22_file_backed_dj_decks.md)
 - [0316: ADR-0316: Persistencia file-backed y preescucha streaming en Media Vault](0316_media_vault_file_backed_streaming.md)
 - [0317: ADR-0317: Sidechain ducking entre pistas en el grafo C11](0317_dsp06_sidechain_ducking.md)
+- [0318: ADR-0318: Informar periodo de búfer estimado con fuente C11 explícita](0318_dsp10_native_latency_metrics.md)
 
 ### ADR heredados sin número
 
