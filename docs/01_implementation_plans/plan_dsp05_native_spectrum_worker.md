@@ -15,8 +15,8 @@ Usar toolchain C11/Flutter existente; no añadir dependencias sin justificar. Ri
 1. [x] Formalizar N/hop/tasa/ventana/escala/tolerancias; preservar API Dart.
 2. [x] Añadir hilo C11 fuera del callback, ring acotado, slots con pin versionado y cierre con confirmación de join.
 3. [x] Añadir envío opt-in para medir el worker sin sustituir el espectro Dart; nunca consumir snapshots sin identidad de frame.
-4. [ ] Validar assets por plataforma y medirlos antes de reconsiderar adopción.
-5. [ ] Añadir sweep diferencial de bins bajos, medios y cercanos a Nyquist para N=4096/8192, estrés concurrente de 400 publicaciones y estrés sostenido con alternancia de geometría.
+4. [x] Decidir no ampliar el empaquetado de C11: las medidas AOT no prueban una mejora end-to-end ni de CPU total. Mantener Dart como ruta de producto y FFI opt-in; validar assets por target solo si una medición posterior justifica adoptarlo.
+5. [x] Añadir sweep diferencial de bins bajos, medios y cercanos a Nyquist para N=4096/8192, estrés concurrente de 400 publicaciones y estrés sostenido de 10 s con alternancia de geometría; CI #1130 verde.
 6. [x] Comparar Dart y C en ejecutables AOT Linux/macOS; registrar percentiles de latencia, CPU de proceso, memoria nativa y snapshots perdidos. CI #1127 completó ambas plataformas; C sigue opt-in porque la latencia de entrega es 2.0–3.1 ms con sondeo de 1 ms y el costo CPU del proceso fue 154–176 µs por ventana.
 
 ## 4. Rollback
@@ -29,6 +29,6 @@ Desactivar ruta C y volver a Dart; retirar puente si no supera benchmark.
 - [ ] Empaquetar y validar el asset C11 por target; Android aún compila únicamente el fallback Flutter.
 - [x] Benchmark Linux cuantifica que C no mejora el costo de cálculo; mantenerlo opt-in y no adoptar por defecto.
 - [x] CI #1123 valida sweep espectral de dos tamaños FFT y concurrencia publicación/lectura bajo carga; suite focal 7/7.
-- [ ] CI valida estrés sostenido con recreación repetida del worker a N=4096/8192 y snapshots íntegros.
+- [x] CI #1130 valida 10.000 intervalos de estrés con ráfagas, 20 recreaciones alternando N=4096/8192 y snapshots íntegros; shard 2/4 pasó 1.973 tests (10 skips conocidos).
 - [x] CI #1127 ejecuta AOT Linux/macOS (300 ventanas por host, 0 descartes) y registra percentiles, CPU, buffers nativos y RSS; Windows/Android permanecen en fallback mientras no tengan asset habilitado.
 - [x] ADR, especificación y UC actualizados; spike registra evidencia local.

@@ -56,6 +56,6 @@ Se completaron 300 snapshots y no hubo ventanas descartadas. La FFT Dart fue ~4.
 
 - Microbenchmark JIT/host, una entrada sintética y un tamaño FFT. No mide memoria RSS sostenida, batería, CPU bajo otras cargas ni latencia AOT de dispositivo.
 - CI #1127 valida el benchmark AOT Linux/macOS; Windows/Android/iOS todavía no empaquetan el backend C11.
-- El barrido y estrés de 400 lecturas concurrentes pasan en CI. Se añadió al plan un estrés de 10 s con ráfagas de 16 ventanas por cada 1 ms y recreación del worker al alternar N=4096/8192; resultado pendiente de CI.
+- El barrido, 400 lecturas concurrentes y estrés sostenido pasan en CI #1130. El estrés ejecuta 10.000 intervalos de 1 ms con ráfagas de 16 ventanas y recrea el worker 20 veces al alternar N=4096/8192; cada snapshot leído coincide con la FFT Dart de su geometría.
 - El worker C11 POSIX está probado localmente solo en Linux. Windows compila un stub y conserva Dart; Android Release compila el fallback pero no incluye la biblioteca C11. iOS/macOS y el empaquetado del asset todavía requieren validación en CI/dispositivo.
 - Mantener backend desactivado por defecto hasta que la medición por target demuestre mejora de latencia del isolate sin elevar el costo total de CPU ni descartar espectros.

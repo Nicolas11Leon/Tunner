@@ -54,7 +54,7 @@ El análisis de producción corresponde al frame PCM actual; la UI no calcula FF
 ## Verificación
 - Contrastar todos los bins con Dart para ventanas compuestas; el sweep cubre N=4096/8192 y bins bajos, medios y cercanos a Nyquist con error absoluto máximo `1e-9`.
 - Intercalar 400 publicaciones y lecturas mientras el hilo C procesa; cada snapshot visible debe coincidir íntegramente con una ventana de entrada válida.
-- Someter el worker a ráfagas periódicas con 16 ventanas por intervalo de 1 ms durante 10 s, alternando geometría 4096/8192 cada 500 ms; contar descartes esperados y validar exactitud/integridad de cada snapshot leído.
+- [x] CI #1130 somete el worker a ráfagas periódicas con 16 ventanas por intervalo de 1 ms durante 10 s, alterna geometría 4096/8192 cada 500 ms y valida exactitud/integridad de cada snapshot leído; 10.000 intervalos pasan en shard 2/4.
 - Ejecutar la suite focalizada en CI Linux junto a lifecycle, saturación acotada y fallback.
 - [x] CI #1127 ejecuta benchmark Dart/C AOT Linux/macOS, 300 ventanas por host sin pérdidas; registra latencia de cómputo/entrega p50/p95/p99, CPU de proceso, memoria nativa fija y delta RSS orientativo. La latencia incluye sondeo de 1 ms y no prueba audio real-time; Windows/Android/iOS necesitan assets y medidas propias.
 

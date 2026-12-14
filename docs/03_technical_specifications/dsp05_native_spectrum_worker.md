@@ -42,10 +42,10 @@ CI #1127 midió 300 ventanas sintéticas por host, sin descartes: Linux AOT Dart
 - [x] Analyze completo, tests focalizados, regresiones DSP-01.12/01.9 y build CMake Linux.
 - [x] Android APK Release del fallback Dart compila.
 - [x] CI remota completa #1123 en Linux, Android fallback, MCP AOT, Xvfb, shards y quality gate.
-- [ ] Asset C11 Android: el worker no se incluye en el APK actual ni se activa por defecto.
+- [x] Decisión de esta evaluación: no ampliar assets Android/desktop; C11 no demuestra mejora end-to-end y no está activo por defecto. Las plataformas sin biblioteca usan fallback Dart.
 - [x] Impulso y saturación acotada.
 - [x] Sweep diferencial de bins 1, 7, 41, 255, N/4 y N/2−1 para N=4096/8192, más 400 ciclos de publicación/lectura que rechazan snapshots rasgados; CI #1123 y suite 7/7 pasan.
-- [ ] Saturación prolongada adicional antes de cualquier cambio del valor por defecto.
+- [x] Estrés sostenido de 10 s con ráfagas y reconfiguración N=4096/8192 pasa en CI #1130. El valor predeterminado sigue en Dart.
 - [x] CI #1127 ejecuta el benchmark AOT Linux/macOS: 300/300 snapshots y cero pérdidas por host; registra percentiles, CPU de proceso, memoria fija y RSS. La evidencia no habilita C por defecto.
 - [ ] Saturación prolongada adicional; otros targets requieren assets y medidas propias.
 
