@@ -37,9 +37,10 @@ Comparar Dart/C11 por plataforma: costo de cálculo por ventana, latencia de pub
 - [x] Benchmark Linux comparativo; resultado sin mejora de tiempo de cálculo para C11.
 - [x] Analyze completo, tests focalizados, regresiones DSP-01.12/01.9 y build CMake Linux.
 - [x] Android APK Release del fallback Dart compila.
-- [ ] Asset C11 Android y CI remota; el worker no se incluye en el APK actual.
+- [x] CI remota completa #1123 en Linux, Android fallback, MCP AOT, Xvfb, shards y quality gate.
+- [ ] Asset C11 Android: el worker no se incluye en el APK actual ni se activa por defecto.
 - [x] Impulso y saturación acotada.
-- [ ] Sweep diferencial de bins 1, 7, 41, 255, N/4 y N/2−1 para N=4096/8192, más 400 ciclos de publicación/lectura que rechazan snapshots rasgados; tests añadidos, CI pendiente.
+- [x] Sweep diferencial de bins 1, 7, 41, 255, N/4 y N/2−1 para N=4096/8192, más 400 ciclos de publicación/lectura que rechazan snapshots rasgados; CI #1123 y suite 7/7 pasan.
 - [ ] Saturación prolongada adicional y benchmark AOT por plataforma habilitada antes de cualquier cambio del valor por defecto.
 
 ## 7. Referencias

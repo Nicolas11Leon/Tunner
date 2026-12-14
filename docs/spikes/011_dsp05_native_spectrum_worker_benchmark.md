@@ -21,7 +21,7 @@
 
 ## Exactitud y lifecycle
 
-La prueba `test/features/tuner/native_spectrum_worker_test.dart` compara todos los bins contra `Radix2FftEngine` con tolerancia absoluta `1e-9`, y valida tono compuesto, impulso, silencio, geometry inválida, saturación de cola sin bloqueo, consumo asíncrono desde `PitchAnalysisPipeline` y cierre del servicio que espera el `join` antes de terminar el isolate. Se añadieron casos para N=4096/8192 con seis bins repartidos y 400 ciclos concurrentes que exigen que cada snapshot corresponda íntegramente a una de dos ventanas válidas; su ejecución CI está pendiente.
+La prueba `test/features/tuner/native_spectrum_worker_test.dart` compara todos los bins contra `Radix2FftEngine` con tolerancia absoluta `1e-9`, y valida tono compuesto, impulso, silencio, geometría inválida, saturación de cola sin bloqueo, consumo asíncrono desde `PitchAnalysisPipeline` y cierre del servicio que espera el `join` antes de terminar el isolate. Se añadieron casos para N=4096/8192 con seis bins repartidos y 400 ciclos concurrentes que exigen que cada snapshot corresponda íntegramente a una de dos ventanas válidas; los siete casos pasan en CI #1123.
 
 ## Benchmark local
 
@@ -46,6 +46,6 @@ Se completaron 300 snapshots y no hubo ventanas descartadas. La FFT Dart fue ~4.
 ## Límites y trabajo restante
 
 - Microbenchmark JIT/host, una entrada sintética y un tamaño FFT. No mide memoria RSS sostenida, batería, CPU bajo otras cargas ni latencia AOT de dispositivo.
-- La prueba de barrido y concurrencia acaba de añadirse y necesita CI verde; aún faltan saturación prolongada y cambios repetidos de geometría.
+- El barrido y estrés de 400 lecturas concurrentes pasan en CI; aún faltan saturación prolongada y cambios repetidos de geometría.
 - El worker C11 POSIX está probado localmente solo en Linux. Windows compila un stub y conserva Dart; Android Release compila el fallback pero no incluye la biblioteca C11. iOS/macOS y el empaquetado del asset todavía requieren validación en CI/dispositivo.
 - Mantener backend desactivado por defecto hasta que la medición por target demuestre mejora de latencia del isolate sin elevar el costo total de CPU ni descartar espectros.
