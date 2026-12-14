@@ -19,6 +19,7 @@ import '../domain/pitch_analysis_pipeline.dart';
 import '../domain/tuner_dsp_constants.dart';
 import 'native_spectrum_worker.dart';
 import 'pitch_detector_payload.dart';
+import 'pitch_silence_sleep_controller.dart';
 
 /// Mensaje tipado para configurar la deteccion de acordes en el Isolate DSP.
 class _DspChordConfigMessage {
@@ -71,6 +72,7 @@ class PitchDetectorService implements IPitchDetectorService {
   bool _workerUsingNativeDsp = false;
   bool _workerUsingNativeSpectrum = false;
   final Stopwatch _oldestInFlightWatch = Stopwatch();
+  final _silenceSleepController = PitchSilenceSleepController();
 
   @override
   Object? get lastCaptureError => _lastCaptureError;
@@ -363,15 +365,7 @@ class PitchDetectorService implements IPitchDetectorService {
     );
   }
 
-  /// Punto de entrada del Isolate DSP con puente nativo C FFI y politica de
-  /// descarte de backlog por antiguedad.
-  ///
-  /// Contrato de mensajes entrantes:
-  /// - `({TransferableTypedData data, int enqueuedMicros})`: bloque PCM16 con
-  ///   marca temporal monotona; si supera `maxBacklogFrameAgeMicros` se descarta.
-  /// - [TransferableTypedData]: bloque PCM16 sin marca temporal.
-  /// - `int`: frecuencia de muestreo efectiva en Hz.
-  /// - [MicrophoneCalibrationProfile], [InstrumentAcousticFilterConfig].
+  /// Worker DSP con soporte FFI y descarte de cuadros fechados obsoletos.
   static void _dspWorkerEntryPointWithConfig(
     ({
       SendPort toMainPort,
@@ -432,6 +426,9 @@ class PitchDetectorService implements IPitchDetectorService {
     }
 
     workerReceivePort.listen((message) {
+      if (PitchSilenceSleepController.handleWorkerMessage(message, pipeline)) {
+        return;
+      }
       if (message == _shutdownCommand ||
           (message is Map && message['shutdown'] == _shutdownCommand)) {
         pipeline.dispose();
@@ -568,6 +565,13 @@ class PitchDetectorService implements IPitchDetectorService {
           final port = _toWorkerPort;
           if (port == null) return;
           _syncWorkerSampleRate(frame.sampleRate);
+          if (!_silenceSleepController.dispatch(
+            frame,
+            port,
+            digitalGain: _activeProfile.digitalGain,
+          )) {
+            return;
+          }
           if (_workerEntryPointOverride != null) {
             port.send(
               TransferableTypedData.fromList(<TypedData>[frame.rawBytes]),
@@ -628,9 +632,6 @@ class PitchDetectorService implements IPitchDetectorService {
     }
   }
 
-  /// Registra la frecuencia efectiva [rate] y, si cambio, la reenvia al worker
-  /// (el orden de mensajes por SendPort garantiza que llegue antes del bloque
-  /// siguiente).
   void _syncWorkerSampleRate(int rate) {
     if (rate <= 0 || rate == _activeSampleRate) return;
     _activeSampleRate = rate;
@@ -648,6 +649,7 @@ class PitchDetectorService implements IPitchDetectorService {
   @override
   Future<void> stopRecording() async {
     _isStopping = true;
+    _silenceSleepController.reset();
     _isStarting = false;
     _isRestartingWorker = false;
     _startGeneration++;

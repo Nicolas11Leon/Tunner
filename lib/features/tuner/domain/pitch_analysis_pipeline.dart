@@ -241,6 +241,18 @@ class PitchAnalysisPipeline {
     _spectrumWorker?.dispose();
   }
 
+  /// Descarta historia acústica al entrar en reposo; conserva buffers y coeficientes.
+  void resetForSilence() {
+    _filled = 0;
+    _rmsThrottleCounter = 0;
+    _decoder.reset();
+    _filter.reset();
+    _bandpass.reset();
+    _toneLock.reset();
+    _pitchStability.reset();
+    _chordRecognizer.reset();
+  }
+
   /// Fija la frecuencia de muestreo efectiva. Si cambia, recalcula la ventana
   /// ($N$, $N_{\text{FFT}} \ge 4096$, hop, umbral) y descarta el estado deslizante.
   void setSampleRate(int sampleRate) {
