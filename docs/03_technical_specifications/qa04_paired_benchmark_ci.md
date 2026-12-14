@@ -13,17 +13,17 @@
 
 El benchmark AOT DSP-05 ya mide FFT Dart, procesamiento y entrega del worker C11, CPU y memoria en Linux/macOS, pero sus cifras solo aparecen en el log. QA-04 convierte esa medición en un reporte consultable por PR y compara base y head en el mismo runner para detectar cambios relevantes sin depender de un historial de máquinas distintas.
 
-La comparación no mide latencia de audio real ni render de UI. RSS permanece como dato orientativo; el gate usa métricas p95 de las rutas del benchmark y CPU del proceso por ventana.
+La comparación no mide latencia de audio real ni render de UI. RSS permanece como dato orientativo; el gate usa el costo típico por ventana (p50) y CPU por ventana. Las colas p95 y la espera submit→snapshot se publican como diagnóstico, no como gate, porque el runner compartido y el sondeo de 1 ms producen jitter alto.
 
 ## 2. Contexto del Problema y Justificación Teórica
 
 ### 2.1 Planteamiento del Problema
 
-Una cifra absoluta de benchmark varía por host, carga compartida y sistema operativo. La primera comparación de CI mostró que un único p95 del worker C podía variar más de 2× incluso con el mismo código DSP. Base y head se miden cinco veces de forma alternada en el mismo runner y con el mismo ejecutable AOT; la mediana de esos p95 reduce el peso de una corrida atípica.
+Una cifra absoluta de benchmark varía por host, carga compartida y sistema operativo. Las primeras comparaciones de CI mostraron que p95 del worker C y la FFT podía variar más de 2× incluso con el mismo código DSP. Base y head se miden cinco veces de forma alternada en el mismo runner y con el mismo ejecutable AOT. El gate usa la mediana p50, más estable para el costo habitual; p95 permanece visible para detectar colas de larga duración durante la revisión.
 
 ### 2.2 Fundamento de comparación
 
-Para una métrica positiva `m`, el cambio relativo es `r = (m_head - m_base) / m_base`. Se marca regresión cuando el aumento excede tanto 20% como 10 µs para métricas temporales. La doble condición evita bloquear por fluctuaciones pequeñas o cercanas a la resolución de la medición. CPU usa las mismas unidades temporales. La memoria nativa exacta se reporta y cualquier incremento se señala, sin gate en esta iteración; RSS es ruidoso y no se compara como criterio de fallo.
+Para una métrica positiva `m`, el cambio relativo es `r = (m_head - m_base) / m_base`. Se marca regresión típica cuando la mediana p50 de FFT Dart, procesamiento C o CPU/ventana aumenta más de 20% y más de 10 µs simultáneamente. La doble condición evita bloquear por fluctuaciones pequeñas o cercanas a la resolución de la medición. p95 y submit→snapshot se reportan para inspección pero no bloquean; la memoria nativa exacta y RSS tampoco bloquean.
 
 ## 3. Especificación Funcional Detallada
 
@@ -31,7 +31,7 @@ Para una métrica positiva `m`, el cambio relativo es `r = (m_head - m_base) / m
 
 - **REQ-01:** El benchmark conserva la salida humana y produce JSON versionado con host, modo, tamaño FFT, ventanas completadas/descartadas, percentiles, CPU y memoria.
 - **REQ-02:** En PR, Linux y macOS ejecutan cinco rondas alternadas del benchmark sobre `base.sha` y `head.sha` en el mismo runner.
-- **REQ-03:** La comparación cubre la mediana de p95 de FFT Dart, trabajo interno C, submit→snapshot y CPU de proceso por ventana.
+- **REQ-03:** El gate compara mediana p50 de FFT Dart, trabajo interno C y CPU por ventana; el reporte conserva p95 y submit→snapshot como diagnóstico.
 - **REQ-04:** Una métrica temporal es regresión solo si el delta supera a la vez 20% y 10 µs; datos faltantes, no finitos, cero ventanas o pérdidas invalidan la medición y fallan el job.
 - **REQ-05:** Un resumen Markdown aparece en Actions Step Summary y un artifact conserva JSON base/head y reporte.
 - **REQ-06:** RSS se muestra como observación del host, nunca como gate.
@@ -46,14 +46,14 @@ Para una métrica positiva `m`, el cambio relativo es `r = (m_head - m_base) / m
 
 ## 4. Diseño Técnico y Arquitectura
 
-El job obtiene el código base en un subdirectorio separado, instala dependencias y compila el native DSP y el ejecutable AOT. Hace lo mismo para el checkout del PR y alterna cinco ejecuciones base/head, cambiando qué revisión inicia cada ronda. El benchmark escribe JSON por ronda; el comparador Python valida esquema, calcula la mediana de los p95 y publica el resumen Markdown y los datos crudos.
+El job obtiene el código base en un subdirectorio separado, instala dependencias y compila el native DSP y el ejecutable AOT. Hace lo mismo para el checkout del PR y alterna cinco ejecuciones base/head, cambiando qué revisión inicia cada ronda. El benchmark escribe JSON por ronda; el comparador Python valida esquema, calcula medianas p50 para el gate y publica p95/submit→snapshot como contexto en el resumen Markdown y los artifacts crudos.
 
 No cambia el dominio, infraestructura de audio, FFI ni UI. El benchmark sigue siendo una herramienta offline de CI.
 
 ## 5. Criterios de Rendimiento y Benchmarking
 
 - 300 ventanas sintéticas, FFT de 4096 muestras a 44.1 kHz, idénticas para base/head.
-- Percentiles p50/p95/p99 y máximos preservados para diagnóstico; el gate compara la mediana de cinco p95 por revisión.
+- Percentiles p50/p95/p99 y máximos preservados; gate sobre mediana de cinco p50 por revisión, colas y entrega como diagnóstico.
 - Comparación dentro de cada OS, sin comparar Linux con macOS.
 - CPU por ventana y bytes nativos reportados; RSS informativo.
 

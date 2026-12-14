@@ -17,9 +17,9 @@ def sample() -> dict:
         "windows_requested": 300,
         "windows_completed": 300,
         "windows_dropped": 0,
-        "dart_sync_us": {"p95": 100.0},
-        "native_window_processing_us": {"p95": 80.0},
-        "native_submit_to_snapshot_us": {"p95": 2000.0},
+        "dart_sync_us": {"p50": 80.0, "p95": 100.0},
+        "native_window_processing_us": {"p50": 60.0, "p95": 80.0},
+        "native_submit_to_snapshot_us": {"p50": 1900.0, "p95": 2000.0},
         "process_cpu_per_completed_window_ns": 100000.0,
         "native_allocated_bytes": 246088,
         "rss_delta_bytes": 1024,
@@ -36,20 +36,24 @@ class CompareDsp05BenchmarksTest(unittest.TestCase):
         self.assertFalse(regression)
         self.assertIn("sin regresión material", report)
 
-    def test_change_under_both_materiality_limits_is_not_regression(self) -> None:
+    def test_single_tail_outlier_does_not_gate(self) -> None:
         head = five_samples()
         head[0]["dart_sync_us"]["p95"] = 1000.0
-        head[1]["dart_sync_us"]["p95"] = 110.0
-        head[2]["dart_sync_us"]["p95"] = 110.0
-        head[3]["dart_sync_us"]["p95"] = 110.0
-        head[4]["dart_sync_us"]["p95"] = 110.0
+        report, regression = MODULE.compare(five_samples(), head)
+        self.assertFalse(regression)
+        self.assertIn("Informativo", report)
+
+    def test_change_under_both_materiality_limits_is_not_regression(self) -> None:
+        head = five_samples()
+        for run in head:
+            run["dart_sync_us"]["p50"] = 90.0
         _, regression = MODULE.compare(five_samples(), head)
         self.assertFalse(regression)
 
     def test_change_over_both_limits_is_regression(self) -> None:
         head = five_samples()
         for run in head:
-            run["dart_sync_us"]["p95"] = 130.0
+            run["dart_sync_us"]["p50"] = 110.0
         report, regression = MODULE.compare(five_samples(), head)
         self.assertTrue(regression)
         self.assertIn("Regresión", report)

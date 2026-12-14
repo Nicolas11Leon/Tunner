@@ -20,7 +20,7 @@ Desarrollador que revisa un PR y necesita ver si cambió el costo DSP/CPU/memori
 
 1. CI obtiene base y head en el mismo runner.
 2. Compila el mismo harness AOT para ambas revisiones y ejecuta cinco rondas alternadas.
-3. Valida cada JSON, comprueba que no hubo pérdidas y compara la mediana de p95 con umbrales de 20% y 10 µs.
+3. Valida cada JSON, comprueba que no hubo pérdidas y compara medianas p50 con umbrales de 20% y 10 µs; p95 se incluye en el reporte como diagnóstico.
 4. Publica métricas, deltas, estado y JSON de cada ronda.
 5. Marca el job exitoso si no hay regresión material.
 
@@ -58,7 +58,7 @@ sequenceDiagram
     CI->>H: Ejecutar head
     H-->>CI: JSON head
   end
-  CI->>C: Validar y comparar mediana de p95
+  CI->>C: Validar y comparar medianas p50
   C-->>S: Reporte y JSON
   C-->>CI: estado del gate
 ```

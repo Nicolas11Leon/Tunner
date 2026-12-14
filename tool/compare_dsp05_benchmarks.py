@@ -10,11 +10,16 @@ from pathlib import Path
 RELATIVE_LIMIT = 0.20
 ABSOLUTE_LIMIT_US = 10.0
 REPOSITORY_ROOT = Path(__file__).resolve().parents[1]
-TIMED_METRICS = (
-    ("Dart FFT p95", ("dart_sync_us", "p95"), 1.0),
-    ("C worker processing p95", ("native_window_processing_us", "p95"), 1.0),
-    ("Submit to snapshot p95", ("native_submit_to_snapshot_us", "p95"), 1.0),
+GATED_METRICS = (
+    ("Dart FFT / DSP frame p50", ("dart_sync_us", "p50"), 1.0),
+    ("C worker processing p50", ("native_window_processing_us", "p50"), 1.0),
     ("Process CPU / window", ("process_cpu_per_completed_window_ns",), 0.001),
+)
+DIAGNOSTIC_METRICS = (
+    ("Dart FFT / DSP frame p95", ("dart_sync_us", "p95"), 1.0),
+    ("C worker processing p95", ("native_window_processing_us", "p95"), 1.0),
+    ("Submit to snapshot p50", ("native_submit_to_snapshot_us", "p50"), 1.0),
+    ("Submit to snapshot p95", ("native_submit_to_snapshot_us", "p95"), 1.0),
 )
 
 
@@ -95,14 +100,14 @@ def compare(base: list[dict], head: list[dict]) -> tuple[str, bool]:
         f"### DSP-05 AOT benchmark — {host}",
         "",
         "Base y head se midieron en el mismo runner durante cinco corridas alternadas. "
-        "La detección compara la mediana de p95 "
+        "El gate compara la mediana de p50 del costo típico por ventana y CPU, "
         "y marca regresión cuando supera **20% y 10 µs** simultáneamente.",
         "",
-        "| Métrica | Base | Head | Cambio | Estado |",
+        "| Métrica | Base (mediana) | Head (mediana) | Cambio | Estado |",
         "|---|---:|---:|---:|---|",
     ]
     regression = False
-    for label, path, scale in TIMED_METRICS:
+    for label, path, scale in GATED_METRICS:
         before = median_metric(base, path, scale)
         after = median_metric(head, path, scale)
         delta = after - before
@@ -114,6 +119,15 @@ def compare(base: list[dict], head: list[dict]) -> tuple[str, bool]:
         lines.append(
             f"| {label} | {before:.2f} {unit} | {after:.2f} {unit} | "
             f"{percent:+.1%} ({delta:+.2f} {unit}) | {status} |"
+        )
+    for label, path, scale in DIAGNOSTIC_METRICS:
+        before = median_metric(base, path, scale)
+        after = median_metric(head, path, scale)
+        delta = after - before
+        percent = delta / before
+        lines.append(
+            f"| {label} | {before:.2f} µs | {after:.2f} µs | "
+            f"{percent:+.1%} ({delta:+.2f} µs) | Informativo |"
         )
 
     base_memory = int(statistics.median(run["native_allocated_bytes"] for run in base))
