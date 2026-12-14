@@ -20,5 +20,7 @@ cc -std=c11 -D_GNU_SOURCE -O1 -I"$engine_dir" \
 "$probe_dir/sequencer_abi_v1_test"
 cc -std=c11 -D_GNU_SOURCE -O1 -I"$engine_dir" \
   "$engine_dir/tests/file_stream_test.c" "$engine_dir"/tunner_*.c \
+  -Wl,--wrap=malloc,--wrap=calloc,--wrap=realloc,--wrap=free,--wrap=pthread_mutex_lock \
+  -Wl,--wrap=fopen,--wrap=fread,--wrap=fseek,--wrap=fclose,--wrap=open,--wrap=read,--wrap=nanosleep \
   -lm -ldl -pthread -o "$probe_dir/file_stream_test"
-"$probe_dir/file_stream_test"
+"$probe_dir/file_stream_test" "$engine_dir/tests/fixtures/dsp13b_valid.flac"

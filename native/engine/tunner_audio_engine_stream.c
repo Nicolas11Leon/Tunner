@@ -24,6 +24,7 @@ struct TunnerFileStream {
     atomic_uint stop_requested;
     char* path;
     float* interleaved;
+    atomic_uint_fast64_t length_frames;
 #if defined(_WIN32) || defined(_WIN64)
     HANDLE thread;
 #else
@@ -79,13 +80,73 @@ static void tunner_file_stream_run(TunnerFileStream* stream) {
         );
         return;
     }
+    ma_uint64 length_frames = 0u;
+    (void)ma_decoder_get_length_in_pcm_frames(&decoder, &length_frames);
+    atomic_store_explicit(&stream->length_frames, length_frames, memory_order_release);
 
     while (atomic_load_explicit(&track->file_stream_ready, memory_order_acquire) == 0u &&
            atomic_load_explicit(&stream->stop_requested, memory_order_acquire) == 0u) {
         tunner_file_stream_sleep();
     }
 
+    uint32_t applied_generation = 0u;
     while (atomic_load_explicit(&stream->stop_requested, memory_order_acquire) == 0u) {
+        uint32_t requested_generation = atomic_load_explicit(
+            &track->file_stream_requested_generation, memory_order_acquire
+        );
+        if (requested_generation != applied_generation) {
+            uint64_t target = atomic_load_explicit(
+                &track->file_stream_seek_frame, memory_order_acquire
+            );
+            if (target > length_frames ||
+                ma_decoder_seek_to_pcm_frame(&decoder, target) != MA_SUCCESS) {
+                atomic_store_explicit(
+                    &track->file_stream_state, TUNNER_FILE_STREAM_ERROR,
+                    memory_order_release
+                );
+                break;
+            }
+            uint32_t read_idx = atomic_load_explicit(
+                &track->pcm_ring.read_idx, memory_order_acquire
+            );
+            atomic_store_explicit(
+                &track->pcm_ring.write_idx, read_idx, memory_order_release
+            );
+            applied_generation = requested_generation;
+            atomic_store_explicit(
+                &track->file_stream_published_generation, applied_generation,
+                memory_order_release
+            );
+            atomic_store_explicit(
+                &track->file_stream_state,
+                target == length_frames ? TUNNER_FILE_STREAM_EOF
+                                                 : TUNNER_FILE_STREAM_RUNNING,
+                memory_order_release
+            );
+            continue;
+        }
+
+        uint32_t state = atomic_load_explicit(
+            &track->file_stream_state, memory_order_acquire
+        );
+        if (state == TUNNER_FILE_STREAM_EOF) {
+            if (atomic_load_explicit(
+                    &track->file_stream_loop_enabled, memory_order_acquire) == 0u) {
+                tunner_file_stream_sleep();
+                continue;
+            }
+            if (ma_decoder_seek_to_pcm_frame(&decoder, 0u) != MA_SUCCESS) {
+                atomic_store_explicit(
+                    &track->file_stream_state, TUNNER_FILE_STREAM_ERROR,
+                    memory_order_release
+                );
+                break;
+            }
+            atomic_store_explicit(
+                &track->file_stream_state, TUNNER_FILE_STREAM_RUNNING,
+                memory_order_release
+            );
+        }
         uint32_t write_idx = atomic_load_explicit(&track->pcm_ring.write_idx, memory_order_relaxed);
         uint32_t read_idx = atomic_load_explicit(&track->pcm_ring.read_idx, memory_order_acquire);
         uint32_t used = write_idx - read_idx;
@@ -108,6 +169,11 @@ static void tunner_file_stream_run(TunnerFileStream* stream) {
             &decoder, stream->interleaved, request_frames, &frames_read
         );
         if (frames_read > 0u) {
+            if (atomic_load_explicit(
+                    &track->file_stream_requested_generation, memory_order_acquire
+                ) != applied_generation) {
+                continue;
+            }
             int32_t written = tunner_file_stream_write(
                 &track->pcm_ring, stream->interleaved, (uint32_t)frames_read
             );
@@ -123,7 +189,9 @@ static void tunner_file_stream_run(TunnerFileStream* stream) {
                 &track->file_stream_state, TUNNER_FILE_STREAM_EOF,
                 memory_order_release
             );
-            break;
+            /* Empty files with loop enabled must still yield to the OS. */
+            if (frames_read == 0u) tunner_file_stream_sleep();
+            continue;
         }
         if (result != MA_SUCCESS) {
             atomic_store_explicit(
@@ -135,7 +203,7 @@ static void tunner_file_stream_run(TunnerFileStream* stream) {
             atomic_store_explicit(
                 &track->file_stream_state, TUNNER_FILE_STREAM_EOF, memory_order_release
             );
-            break;
+            continue;
         }
     }
     ma_decoder_uninit(&decoder);
@@ -202,7 +270,12 @@ TUNNER_ENGINE_EXPORT int32_t tunner_engine_start_file_stream(
     stream->engine = engine;
     stream->track_index = track_index;
     atomic_init(&stream->stop_requested, 0u);
+    atomic_init(&stream->length_frames, 0u);
     atomic_store_explicit(&track->file_stream_ready, 0u, memory_order_release);
+    atomic_store_explicit(&track->file_stream_requested_generation, 0u, memory_order_release);
+    atomic_store_explicit(&track->file_stream_published_generation, 0u, memory_order_release);
+    atomic_store_explicit(&track->file_stream_seek_frame, 0u, memory_order_release);
+    atomic_store_explicit(&track->file_stream_loop_enabled, 0u, memory_order_release);
     track->file_stream = stream;
     atomic_store_explicit(
         &track->file_stream_state, TUNNER_FILE_STREAM_RUNNING, memory_order_release
@@ -291,4 +364,44 @@ TUNNER_ENGINE_EXPORT uint32_t tunner_engine_get_file_stream_buffered_frames(
     uint32_t read_idx = atomic_load_explicit(&ring->read_idx, memory_order_acquire);
     uint32_t buffered = write_idx - read_idx;
     return buffered <= TUNNER_ENGINE_PCM_RING_FRAMES ? buffered : 0u;
+}
+
+TUNNER_ENGINE_EXPORT int32_t tunner_engine_seek_file_stream(
+    TunnerAudioEngine* engine,
+    uint32_t track_index,
+    uint64_t frame
+) {
+    if (engine == NULL || track_index >= TUNNER_ENGINE_MAX_TRACKS) return -1;
+    TunnerTrack* track = &engine->tracks[track_index];
+    if (track->file_stream == NULL ||
+        (atomic_load_explicit(&track->file_stream_state, memory_order_acquire) !=
+             TUNNER_FILE_STREAM_RUNNING &&
+         atomic_load_explicit(&track->file_stream_state, memory_order_acquire) !=
+             TUNNER_FILE_STREAM_EOF)) {
+        return -2;
+    }
+    uint64_t length_frames = atomic_load_explicit(
+        &track->file_stream->length_frames, memory_order_acquire
+    );
+    if (length_frames != 0u && frame > length_frames) return -3;
+    atomic_store_explicit(&track->file_stream_seek_frame, frame, memory_order_relaxed);
+    (void)atomic_fetch_add_explicit(
+        &track->file_stream_requested_generation, 1u, memory_order_release
+    );
+    atomic_store_explicit(&track->file_stream_state, TUNNER_FILE_STREAM_RUNNING,
+                          memory_order_release);
+    return 0;
+}
+
+TUNNER_ENGINE_EXPORT int32_t tunner_engine_set_file_stream_loop(
+    TunnerAudioEngine* engine,
+    uint32_t track_index,
+    uint32_t enabled
+) {
+    if (engine == NULL || track_index >= TUNNER_ENGINE_MAX_TRACKS) return -1;
+    TunnerTrack* track = &engine->tracks[track_index];
+    if (track->file_stream == NULL) return -2;
+    atomic_store_explicit(&track->file_stream_loop_enabled, enabled != 0u,
+                          memory_order_release);
+    return 0;
 }
