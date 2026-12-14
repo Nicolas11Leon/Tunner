@@ -42,4 +42,3 @@ La API pública común de miniaudio no expone un contador portable de XRUN de di
 - [x] Capacidades y límites por plataforma documentados.
 - [x] Regla para métricas parciales sin falsos positivos.
 - [x] Recomendación de alcance implementable.
-
