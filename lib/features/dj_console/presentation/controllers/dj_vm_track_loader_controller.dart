@@ -1,10 +1,10 @@
 import 'dart:async';
-import 'dart:io';
 import 'dart:isolate';
 import 'package:flutter/foundation.dart';
 import 'package:tunner/core/music_domain/instrument_part_entity.dart';
 import 'package:tunner/core/music_domain/song_package_entity.dart';
 import '../../../../core/audio/domain/canonical_wav_codec.dart';
+import '../../../../core/file_system/domain/i_platform_file_gateway.dart';
 import '../../../instrument/domain/procedural_instrument_synthesizer.dart';
 import '../../../song_library/domain/song_decomposer_service.dart';
 import '../../domain/dj_audio_processor.dart';
@@ -313,9 +313,11 @@ class DjVmTrackLoaderController {
       } catch (_) {}
       if (bytes == null || bytes.isEmpty) {
         try {
-          final diskFile = File(filePath);
-          if (await diskFile.exists()) {
-            bytes = await diskFile.readAsBytes();
+          final gateway = ctx.fileGateway;
+          if (gateway is IStudioFileBytesReader) {
+            bytes = await (gateway as IStudioFileBytesReader).readFileBytes(
+              filePath,
+            );
           }
         } catch (_) {}
       }

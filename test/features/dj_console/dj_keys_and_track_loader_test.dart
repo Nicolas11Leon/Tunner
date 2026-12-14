@@ -1,6 +1,10 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tunner/core/audio/domain/canonical_wav_codec.dart';
+import 'package:tunner/core/file_system/domain/i_platform_file_gateway.dart';
 import 'package:provider/provider.dart';
 import 'package:tunner/core/audio/infrastructure/memory_studio_audio_engine.dart';
 import 'package:tunner/core/design_system/studio_theme_provider.dart';
@@ -12,6 +16,35 @@ import 'package:tunner/features/dj_console/presentation/dj_track_loader_modal.da
 import 'package:tunner/features/navigation/presentation/main_app_shell.dart';
 import 'package:tunner/features/song_library/data/song_decomposer_service.dart';
 import 'package:tunner/features/tuner_viewmodel.dart';
+
+class _PathBytesGateway
+    implements IPlatformFileGateway, IStudioFileBytesReader {
+  _PathBytesGateway(this.bytes);
+
+  final Uint8List bytes;
+  final List<String> requestedPaths = [];
+
+  @override
+  Future<PlatformPickedFile?> pickFile({
+    List<String>? allowedExtensions,
+  }) async => null;
+
+  @override
+  Future<String> getDocumentsDirectoryPath() async => '';
+
+  @override
+  Future<String> getTemporaryDirectoryPath() async => '';
+
+  @override
+  Future<String> saveExportedBytes(String fileName, Uint8List bytes) async =>
+      '';
+
+  @override
+  Future<Uint8List?> readFileBytes(String filePath) async {
+    requestedPaths.add(filePath);
+    return bytes;
+  }
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -92,6 +125,30 @@ void main() {
         vm.dispose();
       },
     );
+
+    test('DJ resuelve una ruta externa por el gateway de bytes', () async {
+      final gateway = _PathBytesGateway(
+        CanonicalWavCodec.encodeInterleaved(
+          samples: Float32List.fromList(
+            List<double>.generate(2048, (index) => index.isEven ? 0.2 : -0.2),
+          ),
+          sampleRate: 44100,
+          numChannels: 1,
+        ),
+      );
+      final vm = DjConsoleViewModel(fileGateway: gateway);
+      addTearDown(vm.dispose);
+
+      await vm.loadDeckTrack(
+        deckId: 'A',
+        filePath: '/outside/track.wav',
+        title: 'Gateway Track',
+      );
+
+      expect(gateway.requestedPaths, ['/outside/track.wav']);
+      expect(vm.deckA.trackTitle, 'Gateway Track');
+      expect(vm.deckSamplesA, isNotEmpty);
+    });
 
     testWidgets(
       'DjTrackLoaderModal renders 3 tabs (Repertorio, Club, Importar) and loads track',
