@@ -24,8 +24,11 @@ concurrency:
 jobs:
   dsp05-aot-benchmark:
     name: DSP-05 AOT Benchmark (${{ matrix.os }})
+    if: github.event_name == 'pull_request'
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 15
+    timeout-minutes: 30
+    permissions:
+      contents: read
     strategy:
       fail-fast: false
       matrix:
@@ -33,6 +36,12 @@ jobs:
     steps:
       - name: Checkout Repository
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Checkout Pull Request Base
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: build/baseline-source
 
       - name: Setup Flutter SDK
         uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
@@ -44,22 +53,79 @@ jobs:
         if: runner.os == 'macOS'
         run: brew install cmake
 
-      - name: Install package dependencies
+      - name: Test benchmark comparison
+        run: python3 -m unittest scripts.tests.test_compare_dsp05_benchmarks
+
+      - name: Install base dependencies
+        working-directory: build/baseline-source
         run: flutter pub get --enforce-lockfile
 
-      - name: Build native DSP library
-        run: cmake -S native/dsp -B build/native-cmake -DCMAKE_BUILD_TYPE=Release -DCMAKE_LIBRARY_OUTPUT_DIRECTORY=${{ github.workspace }}/build/native
+      - name: Use identical benchmark harness for base and pull request
+        run: cp tool/bench_dsp05_native_spectrum_worker.dart build/baseline-source/tool/bench_dsp05_native_spectrum_worker.dart
 
-      - name: Compile native DSP library
+      - name: Build base native DSP library
+        working-directory: build/baseline-source
+        run: cmake -S native/dsp -B build/native-cmake -DCMAKE_BUILD_TYPE=Release -DCMAKE_LIBRARY_OUTPUT_DIRECTORY=${{ github.workspace }}/build/baseline-source/build/native
+
+      - name: Compile base native DSP library
+        working-directory: build/baseline-source
         run: cmake --build build/native-cmake --parallel 2
 
-      - name: Compile benchmark as AOT executable
+      - name: Compile base benchmark as AOT executable
+        working-directory: build/baseline-source
         run: dart compile exe tool/bench_dsp05_native_spectrum_worker.dart -o build/dsp05_benchmark
 
-      - name: Run AOT benchmark
+      - name: Run base AOT benchmark
+        working-directory: build/baseline-source
         env:
           TUNNER_BENCHMARK_MODE: aot
+          TUNNER_BENCHMARK_JSON: build/dsp05_benchmark.json
         run: build/dsp05_benchmark
+
+      - name: Install pull request dependencies
+        run: flutter pub get --enforce-lockfile
+
+      - name: Build pull request native DSP library
+        run: cmake -S native/dsp -B build/native-cmake -DCMAKE_BUILD_TYPE=Release -DCMAKE_LIBRARY_OUTPUT_DIRECTORY=${{ github.workspace }}/build/native
+
+      - name: Compile pull request native DSP library
+        run: cmake --build build/native-cmake --parallel 2
+
+      - name: Compile pull request benchmark as AOT executable
+        run: dart compile exe tool/bench_dsp05_native_spectrum_worker.dart -o build/dsp05_benchmark
+
+      - name: Run pull request AOT benchmark
+        env:
+          TUNNER_BENCHMARK_MODE: aot
+          TUNNER_BENCHMARK_JSON: build/dsp05_benchmark.json
+        run: build/dsp05_benchmark
+
+      - name: Compare benchmarks and publish summary
+        if: always()
+        shell: bash
+        run: |
+          set +e
+          python3 tool/compare_dsp05_benchmarks.py \
+            build/baseline-source/build/dsp05_benchmark.json \
+            build/dsp05_benchmark.json \
+            build/dsp05_benchmark_report.md
+          comparison_status=$?
+          if [[ -f build/dsp05_benchmark_report.md ]]; then
+            cat build/dsp05_benchmark_report.md >> "$GITHUB_STEP_SUMMARY"
+          fi
+          exit "$comparison_status"
+
+      - name: Upload benchmark JSON and report
+        if: always()
+        uses: actions/upload-artifact@4cec3d8aa04e39d1a68397de0c4cd6fb9dce8ec1 # v4.6.1
+        with:
+          name: dsp05-benchmark-${{ runner.os }}
+          path: |
+            build/baseline-source/build/dsp05_benchmark.json
+            build/dsp05_benchmark.json
+            build/dsp05_benchmark_report.md
+          if-no-files-found: warn
+          retention-days: 14
 
   prep-native-dsp:
     name: Build Native DSP Library

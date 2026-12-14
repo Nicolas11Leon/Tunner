@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
@@ -11,6 +12,7 @@ double percentile(List<double> sorted, double q) {
 }
 
 String summarize(List<double> micros) {
+  if (micros.isEmpty) return 'no samples';
   final sorted = List<double>.of(micros)..sort();
   return 'p50=${percentile(sorted, 0.50).toStringAsFixed(1)}us '
       'p95=${percentile(sorted, 0.95).toStringAsFixed(1)}us '
@@ -62,6 +64,7 @@ Future<void> main() async {
     }
     final nativeLatencies = <double>[];
     final nativeProcessing = <double>[];
+    var dropped = 0;
     final rssBefore = ProcessInfo.currentRss;
     final cpuBefore = worker.processCpuNanoseconds;
     for (var i = 0; i < iterations; i++) {
@@ -77,6 +80,7 @@ Future<void> main() async {
       }
       if (count == 0) {
         stderr.writeln('Native snapshot timeout at iteration $i.');
+        dropped++;
         continue;
       }
       nativeLatencies.add(watch.elapsedMicroseconds.toDouble());
@@ -85,6 +89,41 @@ Future<void> main() async {
     final cpuAfter = worker.processCpuNanoseconds;
     final rssAfter = ProcessInfo.currentRss;
     final mode = Platform.environment['TUNNER_BENCHMARK_MODE'] ?? 'jit';
+    Map<String, double> stats(List<double> values) {
+      final sorted = List<double>.of(values)..sort();
+      if (sorted.isEmpty) return <String, double>{};
+      return <String, double>{
+        'p50': percentile(sorted, 0.50),
+        'p95': percentile(sorted, 0.95),
+        'p99': percentile(sorted, 0.99),
+        'max': sorted.last,
+      };
+    }
+
+    final droppedTotal = dropped + worker.droppedWindows;
+    final completed = nativeLatencies.length;
+    final cpuDelta = cpuAfter - cpuBefore;
+    final result = <String, Object>{
+      'schema_version': 1,
+      'host': Platform.operatingSystem,
+      'mode': mode,
+      'sample_rate_hz': sampleRate,
+      'fft_size': fftSize,
+      'windows_requested': iterations,
+      'windows_completed': completed,
+      'windows_dropped': droppedTotal,
+      'dart_sync_us': stats(dartTimes),
+      'native_submit_to_snapshot_us': stats(nativeLatencies),
+      'native_window_processing_us': stats(nativeProcessing),
+      'process_cpu_delta_ns': cpuDelta,
+      'process_cpu_per_completed_window_ns': completed == 0
+          ? 0
+          : cpuDelta / completed,
+      'native_allocated_bytes': worker.nativeAllocatedBytes,
+      'rss_before_bytes': rssBefore,
+      'rss_after_bytes': rssAfter,
+      'rss_delta_bytes': rssAfter - rssBefore,
+    };
     stdout.writeln(
       'host=${Platform.operatingSystem} mode=$mode sampleRate=$sampleRate fft=$fftSize windows=$iterations',
     );
@@ -96,16 +135,27 @@ Future<void> main() async {
       'native_worker_window_processing ${summarize(nativeProcessing)}',
     );
     stdout.writeln(
-      'process_cpu_delta_ns=${cpuAfter - cpuBefore} '
-      'process_cpu_per_completed_window_ns=${nativeLatencies.isEmpty ? 0 : (cpuAfter - cpuBefore) ~/ nativeLatencies.length}',
+      'process_cpu_delta_ns=$cpuDelta process_cpu_per_completed_window_ns=${result['process_cpu_per_completed_window_ns']}',
     );
     stdout.writeln('native_allocated_bytes=${worker.nativeAllocatedBytes}');
     stdout.writeln(
       'rss_before_bytes=$rssBefore rss_after_bytes=$rssAfter rss_delta_bytes=${rssAfter - rssBefore}',
     );
-    stdout.writeln(
-      'native_dropped=${worker.droppedWindows} completed=${nativeLatencies.length}',
-    );
+    stdout.writeln('native_dropped=$droppedTotal completed=$completed');
+    final jsonPath = Platform.environment['TUNNER_BENCHMARK_JSON'];
+    if (jsonPath != null && jsonPath.isNotEmpty) {
+      final output = File(jsonPath);
+      output.parent.createSync(recursive: true);
+      output.writeAsStringSync(
+        '${const JsonEncoder.withIndent('  ').convert(result)}\n',
+      );
+    }
+    if (completed != iterations || droppedTotal != 0) {
+      stderr.writeln(
+        'Benchmark invalid: expected $iterations snapshots, completed $completed, dropped $droppedTotal.',
+      );
+      exitCode = 3;
+    }
   } finally {
     worker.dispose();
   }
