@@ -152,26 +152,42 @@ void main() {
       expect(viewModel.fxA.filterPosition, closeTo(0.4, 0.05));
     });
 
-    test(
-      'DjHardwareConsolePainter renderiza sin errores con getControlValue reactivo',
-      () {
-        final skin = DjHardwareCatalog.ddjFlx4();
-        final painter = DjHardwareConsolePainter(
-          skin: skin,
-          jogRotationA: 0.45,
-          jogRotationB: 1.20,
-          getControlValue: (zone) => viewModel.getControlValue(zone),
-        );
+    test('DjHardwareConsolePainter renderiza con snapshot de controles', () {
+      final skin = DjHardwareCatalog.ddjFlx4();
+      final painter = DjHardwareConsolePainter(
+        skin: skin,
+        jogRotationA: 0.45,
+        jogRotationB: 1.20,
+        controlValues: const {'ddj_flx4_crossfader': 0.5},
+      );
 
-        final recorder = PictureRecorder();
-        final canvas = Canvas(recorder);
-        const size = Size(800, 480);
+      final recorder = PictureRecorder();
+      final canvas = Canvas(recorder);
+      const size = Size(800, 480);
 
-        expect(() => painter.paint(canvas, size), returnsNormally);
-        final picture = recorder.endRecording();
-        picture.dispose();
-      },
-    );
+      expect(() => painter.paint(canvas, size), returnsNormally);
+      final picture = recorder.endRecording();
+      picture.dispose();
+    });
+
+    test('shouldRepaint sigue el snapshot visual de controles', () {
+      final skin = DjHardwareCatalog.ddjFlx4();
+      final previous = DjHardwareConsolePainter(
+        skin: skin,
+        controlValues: const {'ddj_flx4_crossfader': 0.5},
+      );
+      final unchanged = DjHardwareConsolePainter(
+        skin: skin,
+        controlValues: const {'ddj_flx4_crossfader': 0.5},
+      );
+      final changed = DjHardwareConsolePainter(
+        skin: skin,
+        controlValues: const {'ddj_flx4_crossfader': 0.75},
+      );
+
+      expect(unchanged.shouldRepaint(previous), isFalse);
+      expect(changed.shouldRepaint(previous), isTrue);
+    });
 
     test(
       'Blueprint persistido en StorageService se registra en DjHardwareCatalog',

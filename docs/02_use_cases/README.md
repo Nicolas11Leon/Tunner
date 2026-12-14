@@ -1,6 +1,6 @@
 # Índice maestro de casos de uso
 
-El catálogo contiene **298 especificaciones** presentes en este directorio. Cada enlace apunta al archivo de origen y los títulos se toman de su encabezado. La numeración histórica puede repetirse; los identificadores duplicados se conservan como documentos independientes. El archivo `uc_715_validar_compas.md` conserva su identificador UC-715, fuera de la secuencia principal.
+El catálogo contiene **300 especificaciones** presentes en este directorio. Cada enlace apunta al archivo de origen y los títulos se toman de su encabezado. La numeración histórica puede repetirse; los identificadores duplicados se conservan como documentos independientes. El archivo `uc_715_validar_compas.md` conserva su identificador UC-715, fuera de la secuencia principal.
 
 ## 00–24
 
@@ -355,6 +355,7 @@ El catálogo contiene **298 especificaciones** presentes en este directorio. Cad
 | Número | Especificación |
 |---|---|
 | 287 | [UC-287: Auditoría de seguridad de tiempo real del callback de audio](287_uc_dsp18_realtime_callback_safety.md) |
+| 280 | [UC-280: Renderizado eficiente de la consola DJ (UX-07)](280_uc_ux07_dj_painter_efficiency.md) |
 
 ## Identificadores fuera de la secuencia principal
 

@@ -65,6 +65,10 @@ void main() {
         'lib/features/audio_synthesizer/domain/stem_wav_codec_operations.dart',
         'lib/features/audio_synthesizer/domain/stem_full_song_export_operations.dart',
         'lib/features/audio_synthesizer/domain/stem_export_orchestration_operations.dart',
+        // This painter was split below the 700 LOC source ceiling while keeping
+        // its private rendering helpers in one Dart library.
+        'lib/features/dj_console/presentation/dj_hardware_console_painter.dart',
+        'lib/features/dj_console/presentation/dj_hardware_console_painter_controls.dart',
       };
       final partRegex = RegExp(r'^(part |part of )', multiLine: true);
 
