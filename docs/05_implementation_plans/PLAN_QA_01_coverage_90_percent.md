@@ -118,7 +118,13 @@ CI #1215 pasó todos los jobs para PR #929; cobertura global reportada: `75.766/
 - [x] Cubrir BPM y pitch válidos y fuera de rango, el fallback observable del metrónomo, límites de navegación y callback de actualización de matriz.
 - [x] Cubrir despacho de acción musical con bytes ausentes y afirmar el feedback visible; los flujos de apertura se cubrieron en el paso 7.
 - [x] Suites focales de navegación: 10 tests aprobados; `flutter analyze --no-pub --no-fatal-infos` limpio; control LOC pasó. El LCOV focal de esta selección marca `main_shell_file_actions.dart` en 117/279 (41,94%); el impacto consolidado se medirá en CI.
-- [ ] Medir el incremento en el LCOV consolidado de CI y corregir solo defectos funcionales reproducibles; fusionar en `qa` antes de abrir otra tranche.
+- [x] CI #1219 LCOV consolidado: `main_shell_file_actions.dart` pasó de 190/279 a 218/279 (+28); `core/` + `features/` pasó de 67.575/77.778 (86,8819%) a 67.606/77.778 (86,9218%), +31. PR #931 se fusionó en `qa` como `81acf5c7ea5746f482b57d9ca4927f5c7c5fe6ec`; suites, análisis, builds y pruebas de integración verdes. Benchmark DSP-05 macOS seguía en cola al fusionar; Ubuntu pasó.
+
+### Paso 9: Sugerencias de comandos del shell
+- [x] Construir sugerencias dentro del tema del estudio y ejecutar comandos seguros para navegación, BPM, calibración y callbacks maestros.
+- [x] Verificar efectos sobre `TunerViewModel`, el índice de pestaña y callbacks inyectados sin invocar modales externos.
+- [x] Suites focales de navegación: 10 tests aprobados; `flutter analyze --no-pub --no-fatal-infos` limpio; LOC pasó. Cobertura focal seleccionada de `main_shell_file_actions.dart`: 128/279 (45,88%).
+- [ ] Medir LCOV consolidado de CI #931 y fusionar esta tranche en `qa` antes de continuar.
 
 ## 4. Estrategia de Rollback (Plan de Contingencia)
 
