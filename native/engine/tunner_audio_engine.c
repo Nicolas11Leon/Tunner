@@ -56,6 +56,7 @@ TUNNER_ENGINE_EXPORT TunnerAudioEngine* tunner_engine_create(
         }
         tunner_dj_eq_init(&track->eq, engine->sample_rate);
         tunner_bipolar_filter_init(&track->filter, engine->sample_rate);
+        tunner_binaural_panner_init(&track->binaural_panner);
         if (t < TUNNER_ENGINE_DJ_FX_TRACKS) {
             track->delay = (TunnerStereoDelay*)calloc(1, sizeof(TunnerStereoDelay));
             if (track->delay != NULL) {

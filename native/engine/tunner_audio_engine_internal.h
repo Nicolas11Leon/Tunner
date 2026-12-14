@@ -6,6 +6,7 @@
 #endif
 
 #include "tunner_audio_engine.h"
+#include "tunner_binaural_panner.h"
 #include "tunner_sequencer_internal.h"
 
 #include <math.h>
@@ -100,6 +101,7 @@ typedef struct TunnerTrack {
     TunnerRamp send_ramp[TUNNER_ENGINE_MAX_BUSES];
     TunnerDjDeckEq eq;
     TunnerBipolarFilter filter;
+    TunnerBinauralPanner binaural_panner;
     TunnerStereoDelay* delay;
     TunnerSincResampler* sinc;
     TunnerWsolaStretcher* wsola;

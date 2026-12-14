@@ -31,6 +31,19 @@ TUNNER_ENGINE_INTERNAL void _tunner_apply_command(
                 _tunner_track_pan_set(&t->pan_ramp, cmd->value_f1, cmd->value_f2, sr);
             }
             break;
+        case TUNNER_CMD_SET_TRACK_BINAURAL_PANNER:
+            if (cmd->target_id < TUNNER_ENGINE_MAX_TRACKS) {
+                TunnerTrack* t = &engine->tracks[cmd->target_id];
+                t->active = 1u;
+                tunner_binaural_panner_set(
+                    &t->binaural_panner,
+                    cmd->value_u1,
+                    cmd->value_f1,
+                    cmd->value_f2,
+                    engine->sample_rate
+                );
+            }
+            break;
         case TUNNER_CMD_SET_TRACK_MUTE:
             if (cmd->target_id < TUNNER_ENGINE_MAX_TRACKS) {
                 engine->tracks[cmd->target_id].mute = cmd->value_u1 ? 1u : 0u;

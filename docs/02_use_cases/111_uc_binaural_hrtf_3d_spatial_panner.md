@@ -1,95 +1,99 @@
-# Caso de Uso Canónico: UC-111-BINAURAL-HRTF-3D-SPATIAL-PANNER
+# Caso de Uso 111: Panorama binaural analítico ITD/ILD
 
-Documento formal de especificación del caso de uso correspondiente a la Matriz de Paneo Binaural y Espacialización 3D para Auriculares basada en aproximaciones de HRTF (Head-Related Transfer Function).
+## Metadatos
 
----
+- **ID del Documento:** `DOC-USECASE-2026-111`
+- **Título Oficial:** Aplicar panorama binaural analítico a una pista mono para auriculares
+- **Estado:** Review
+- **Fecha de Creación:** 2026-11-18
+- **Última Modificación:** 2026-12-13
+- **Fase Asociada:** Fase 2
+- **Actor Principal:** Músico o estudiante de práctica auditiva
+- **Actores Secundarios:** `NativeAudioEngineFfi`, cola de comandos C11 y procesador de pista
 
-## Metadatos del Caso de Uso
+## Resumen
 
-- **ID del Caso de Uso:** `UC-111-BINAURAL-HRTF-3D-SPATIAL-PANNER`
-- **Nombre Canónico:** Espacializar Señales de Audio en Coordenadas Esféricas 3D Mediante Paneo Binaural ITD/ILD para Auriculares
-- **Fase Asociada:** Fase 7 (Procesamiento de Señal Acústica Avanzado y Espacialización 3D)
-- **Actor Principal:** Ingeniero de Sonido / Músico Productor / Estudiante de Entrenamiento Auditivo
-- **Actores Secundarios:** BinauralPannerEngine, HeadShadowFilter, StudioAudioDeviceMatrixService, TunnerOsKernel
-- **Estado:** Approved
+El caso permite posicionar una fuente monofónica en el plano horizontal para escucharla en auriculares estéreo. Usa el ITD analítico de Woodworth y una aproximación ILD de primer orden. No es una HRTF medida ni proporciona elevación perceptual o individualización anatómica; el producto la etiqueta “panorama binaural simple”.
 
----
+## Precondiciones y Postcondiciones
 
-## 1. Descripción Breve y Propósito
+### Precondiciones
 
-El caso de uso permite situar fuentes sonoras en un espacio tridimensional virtual (azimut de $-180^\circ$ a $+180^\circ$, elevación de $-90^\circ$ a $+90^\circ$ y distancia) para su escucha inmersiva en auriculares convencionales, modelando con rigor psicoacústico el retardo interaural de tiempo (ITD) según el modelo esférico de Woodworth y la diferencia interaural de nivel (ILD) mediante filtros dinámicos de sombra acústica craneal (*Head Shadow*).
+- El motor C11 está inicializado a 44.1 o 48 kHz.
+- La pista objetivo contiene una fuente mono y el índice está dentro de rango.
+- El estado fijo del panner se inicializó fuera del callback y está deshabilitado por defecto.
 
----
+### Postcondiciones
 
-## 2. Diagrama de Caso de Uso (Mermaid)
+- Con el panner habilitado, la salida L/R incorpora ITD/ILD según el azimut configurado.
+- El retardo físico calculado es como máximo 0.656 ms con $r=0.0875$ m y $c=343$ m/s.
+- Con bypass, la pista conserva la salida estéreo que habría generado la cadena previa.
+- El render no realiza I/O, asignaciones, locks ni espera.
+
+## Diagrama Formal de Caso de Uso
 
 ```mermaid
 flowchart LR
-    Actor((Productor / Estudiante))
-    subgraph TunnerSystem ["Sistema Tunner (Monolito Local)"]
-        UC111(["UC-111: Espacializar Audio 3D Binaural"])
-        Panner(["BinauralPannerEngine"])
-        ITD(["Modelo Woodworth (ITD <= 0.7 ms)"])
-        ILD(["Filtro Sombra Craneal (ILD)"])
-        Distance(["Atenuación 1/d"])
-        KernelBridge(["StudioOsAudioKernelBridge"])
+    Actor((Músico / estudiante))
+    subgraph Tunner[Motor local Tunner]
+      API[NativeAudioEngineFfi]
+      Queue[Cola SPSC de comandos]
+      Track[Estado fijo del panner por pista]
+      DSP[ITD Woodworth + filtro ILD]
+      Output[Salida estéreo L/R]
     end
-    Actor --> UC111
-    UC111 --> Panner
-    Panner --> ITD
-    Panner --> ILD
-    Panner --> Distance
-    Panner --> KernelBridge
+    Actor --> API
+    API --> Queue
+    Queue --> Track
+    Track --> DSP
+    DSP --> Output
 ```
 
----
+## Flujo Principal
 
-## 3. Precondiciones y Postcondiciones
+1. La aplicación envía por FFI la habilitación y el azimut para una pista.
+2. La cola SPSC transporta el comando al hilo de audio.
+3. El callback consume el comando y actualiza el objetivo de parámetros con rampa fija.
+4. Por muestra, el procesador lee los buffers circulares, aplica el retardo fraccionario contralateral y el filtro ILD.
+5. El motor mezcla la salida binaural procesada a su bus y actualiza medidores.
 
-### 3.1 Precondiciones
-1. La señal de audio monoaural o estéreo de entrada se encuentra normalizada.
-2. El motor se ejecuta a una frecuencia de muestreo establecida (44.1 kHz o 48 kHz).
-3. Parámetros físicos configurados: radio craneal promedio $r \approx 0.0875\text{ m}$, velocidad del sonido $c \approx 343\text{ m/s}$.
+## Flujos Alternativos y de Error
 
-### 3.2 Postcondiciones
-1. La salida estéreo genera una ilusión psicoacústica de localización espacial clara en auriculares.
-2. El retardo ITD no supera los $0.7\text{ ms}$ físicos para evitar desdoblamientos o ecos no naturales (*Haas effect threshold*).
-3. Tiempo de procesamiento por bloque estéreo inferior a 0.5 ms (latencia sub-10ms garantizada).
+- **Índice fuera de rango:** el wrapper devuelve error y el motor no cambia estado.
+- **Azimut no finito:** se rechaza el comando y se mantiene el último objetivo válido.
+- **Comando deshabilitado:** el procesador no cambia las muestras L/R.
+- **Cola llena:** el wrapper reporta el fallo; el audio sigue usando el último estado aplicado.
+- **Fuente estéreo:** el llamador conserva bypass; el contrato de esta versión no convierte fuentes estéreo a mono automáticamente.
 
----
-
-## 4. Diagrama de Secuencia (Mermaid)
+## Diagrama de Secuencia
 
 ```mermaid
 sequenceDiagram
     autonumber
-    actor U as Productor / Script DSL
-    participant P as BinauralPannerEngine
-    participant W as Calculador ITD (Woodworth)
-    participant S as Filtro Sombra ILD
-    participant D as Atenuador de Distancia
-
-    U->>P: setCoordinates(azimuth, elevation, distance)
-    P->>W: computeItd(azimuth)
-    W-->>P: delayLeftSamples, delayRightSamples
-    P->>S: configureShadowCutoff(azimuth)
-    U->>P: processStereo(input, leftOut, rightOut)
-    P->>D: Aplica ley inversa de distancia
-    P->>S: Aplica filtro paso-bajo en oído contralateral
-    P->>W: Retarda muestra en línea circular ITD
-    P-->>U: Señal binaural renderizada L/R
+    actor User as Músico / aplicación
+    participant FFI as NativeAudioEngineFfi
+    participant Q as Cola SPSC
+    participant C as Callback C11
+    participant P as Panner por pista
+    participant B as Bus estéreo
+    User->>FFI: setTrackBinaural(track, enabled, azimuth)
+    FFI->>Q: enqueue POD command
+    loop Por bloque de audio
+      C->>Q: consumir comandos
+      Q-->>C: enable y azimut
+      C->>P: rampar objetivo
+      loop Por muestra
+        C->>P: procesar mono
+        P-->>C: muestra L/R con ITD/ILD
+      end
+      C->>B: sumar salida estéreo
+    end
 ```
 
----
+## Fundamentación Matemática
 
-## 5. Fundamentación Psicoacústica y Matemática
+Para $|\theta|\le\pi/2$, el ITD contralateral es $\Delta t=(r/c)(|\theta|+\sin|\theta|)$. Para el semiplano posterior, se usa $\theta'=\pi-|\theta|$ y $\Delta t=(r/c)(\theta'+\sin\theta')$. El máximo ocurre a $90^\circ$. La frecuencia de corte ILD es $f_c=f_{min}+(f_{max}-f_{min})(1+\cos|\theta|)/2$, con $f_{min}=1500$ Hz y $f_{max}=18000$ Hz. El coeficiente de un polo es $\alpha=e^{-2\pi f_c/f_s}$ y su recurrencia $y[n]=(1-\alpha)x[n]+\alpha y[n-1]$.
 
-1. **Retardo Interaural Temporal (ITD - Woodworth Formula):**
-   Para un ángulo azimutal $\theta \in [-\pi, \pi]$ en radianes:
-   $$\text{ITD}(\theta) = \begin{cases} \frac{r}{c} (\theta + \sin\theta) & \text{si } 0 \le |\theta| \le \frac{\pi}{2} \\ \frac{r}{c} (\pi - |\theta| + \sin|\theta|) & \text{si } \frac{\pi}{2} < |\theta| \le \pi \end{cases}$$
-   Donde $r = 0.0875\text{ m}$ y $c = 343\text{ m/s}$, produciendo un retardo máximo de $\sim 0.66\text{ ms}$ a $\pm 90^\circ$.
+## Límites del Caso
 
-2. **Diferencia Interaural de Nivel (ILD):**
-   Filtro paso-bajo de un polo para el oído contralateral:
-   $$y[n] = (1 - \alpha) x[n] + \alpha y[n-1]$$
-   Donde $\alpha$ se ajusta dinámicamente reduciendo la frecuencia de corte hacia $1.5\text{ kHz}$ cuando el sonido proviene del extremo opuesto, emulando la difracción craneal.
+No incluye HRIR medidas, formato SOFA, personalización por anatomía, seguimiento de cabeza ni pistas verticales espectrales. Estos requieren una decisión y datos acústicos separados.

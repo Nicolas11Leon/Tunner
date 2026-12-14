@@ -65,6 +65,7 @@ void main(List<String> args) async {
         'native/engine/tunner_sequencer_render.c',
         'native/engine/tunner_sf2_synth.c',
         'native/engine/tunner_dj_fx.c',
+        'native/engine/tunner_binaural_panner.c',
       ],
       includes: const ['native/engine', 'native/engine/third_party'],
       std: 'c11',

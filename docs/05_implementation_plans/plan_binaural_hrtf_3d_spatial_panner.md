@@ -1,15 +1,17 @@
-# Plan de Implementación: Matriz de Paneo Binaural y Espacialización 3D para Auriculares (HRTF)
+# Plan de Implementación: Panner Binaural Analítico C11 para Auriculares
 
 ---
 
 ## Metadatos del Plan
 
-- **ID del Plan:** `PLAN-FASE7-BINAURAL-2026-0100`
-- **Título de la Implementación:** Matriz de Paneo Binaural y Espacialización 3D para Auriculares (HRTF)
-- **Fase del Proyecto:** Fase 7 (Procesamiento de Señal Acústica Avanzado y Espacialización 3D)
+- **ID del Plan:** `PLAN-DSP-03-2026-001`
+- **Título de la Implementación:** Integración del panner binaural analítico en el render C11
+- **Fase del Proyecto:** Fase 2
 - **Estado:** En Progreso
-- **ADR Relacionado:** [ADR 0100](../04_adrs/0100_binaural_hrtf_3d_spatial_panner.md)
-- **Documento Funcional Base:** [Caso de Uso 111](../02_use_cases/111_uc_binaural_hrtf_3d_spatial_panner.md)
+- **ADR Relacionado:** [ADR-0314](../04_adrs/0314_native_rt_binaural_panner.md)
+- **Documento Funcional Base:** [DOC-DSP-03](../03_technical_specifications/dsp03_native_binaural_panner.md)
+- **Caso de Uso:** [UC-111](../02_use_cases/111_uc_binaural_hrtf_3d_spatial_panner.md)
+- **Issue Asociado:** [#649](https://github.com/Nicolas11Leon/Tunner/issues/649)
 - **Issue Asociado:** [#38](https://github.com/Nicolas11Leon/Tunner/issues/38)
 
 ---
@@ -17,17 +19,18 @@
 ## 1. Alcance y Objetivos de la Implementación
 
 ### 1.1 Objetivo Primario
-Construir en Dart puro el motor de espacialización binaural `BinauralPannerEngine` en `lib/core/audio/domain/spatial/`, implementando el modelo analítico de Woodworth para diferencias interaurales temporales (ITD) y filtros de sombra craneal para diferencias de nivel (ILD), integrándolo con la consola maestra de Tunner y el lenguaje declarativo Tunner DSL.
+Trasladar al motor C11, mediante comandos FFI consumidos por el render, la aproximación analítica ITD/ILD que ya existe en `BinauralPannerEngine`. El nuevo procesamiento tendrá memoria fija por pista y permitirá aplicarlo a audio monofónico en modo de práctica con auriculares. No se implementan HRIR medidas ni una HRTF individualizada.
 
 ### 1.2 Límites del Alcance (Scope Boundaries)
 - **Incluido (In-Scope):**
-  - Entidad de coordenadas espaciales `BinauralPannerEntity` en `lib/core/audio/domain/spatial/`.
-  - Motor DSP `BinauralPannerEngine` con líneas de retardo circular de ITD y filtros de sombra craneal ILD.
-  - Integración en `StudioOsAudioKernelBridge` para órdenes `@spatial` en Tunner DSL.
-  - Comando `spatial` en `TunnerOsKernel` para inspección y calibración interactiva.
-  - Pruebas unitarias de física acústica, ángulos azimutales, ITD máximo y estabilidad matemática.
+  - Estado de panner por pista y procesamiento C11 sin asignaciones en el render.
+  - Comando ABI estable para activar/bypassear el panner y fijar azimut con transición suavizada.
+  - Wrapper en `NativeAudioEngineFfi`.
+  - Pruebas de salida con impulsos a centro, ±90° y plano posterior, barrido y bypass.
+  - API FFI utilizable por los consumidores de audio; activación de preset y controles UI en DSP-03B (#913).
 - **Excluido (Out-of-Scope):**
-  - Algoritmo de entrenamiento auditivo y curva Ebbinghaus (asignado a Fase 8 e Issue #39).
+  - HRIR/HRTF medidas, datos SOFA, personalización anatómica y seguimiento de cabeza.
+  - Cambiar el modelo de dominio Dart o presentar el panorama como HRTF real.
 
 ---
 
@@ -41,31 +44,33 @@ Construir en Dart puro el motor de espacialización binaural `BinauralPannerEngi
 
 ## 3. Plan Paso a Paso de Ejecución
 
-### Paso 1: Entidad de Coordenadas y Configuración Binaural (`binaural_panner_entity.dart`)
-- Modelo inmutable con `azimuthDegrees`, `elevationDegrees`, `distanceMeters`, `headRadiusMeters` y métodos de copia.
+### Paso 1: Contrato y base documental
+- [x] Auditar el panner Dart existente y distinguir su aproximación analítica de una HRTF medida.
+- [x] Acordar comandos por pista y mantener el cálculo físico documentado en el dominio.
+- [x] Registrar la decisión C11/FFI en ADR-0314 y describir el contrato funcional en DOC-DSP-03.
 
-### Paso 2: Motor de Paneo Binaural (`binaural_panner_engine.dart`)
-- Algoritmo de Woodworth para cálculo de ITD:
-  $$\text{ITD}(\theta) = \frac{r}{c}(\theta + \sin\theta)$$
-- Filtros paso-bajo de 1 polo para simular la atenuación de agudos en el oído opuesto.
-- Procesamiento estéreo `processStereo` y `processSample`.
+### Paso 2: Render C11 y contrato FFI
+- [ ] Añadir estado fijo de retardo y filtros ILD por pista al motor.
+- [ ] Implementar ITD de Woodworth, ILD de un polo y rampas de parámetros sin trabajo de asignación/bloqueo en callback.
+- [ ] Añadir comando de configuración y wrapper FFI con validación de índices y rangos.
 
-### Paso 3: Integración en Micro-Kernel y CLI
-- Registrar manejador `@spatial` en `StudioOsAudioKernelBridge` (`azimuth`, `elevation`, `distance`).
-- Comando `spatial` en `TunnerOsKernel` (`spatial pan <azimuth> [elevation]`, `spatial status`).
+### Paso 3: API de pista
+- [ ] Exponer enable/bypass y azimut por pista para uso de los consumidores de audio.
+- [ ] Evitar procesamiento binaural mientras el panner esté deshabilitado.
+- [ ] Dejar la activación de preset y el control UI explícitamente a DSP-03B (#913).
 
-### Paso 4: Pruebas Unitarias y de Regresión (`test/core/audio/`)
-- `test/core/audio/binaural_panner_engine_test.dart`:
-  - Prueba de ITD a $0^\circ$ (simétrico), $+90^\circ$ (retardo máximo izquierdo), $-90^\circ$ (retardo máximo derecho).
-  - Prueba de ILD y atenuación de frecuencias en oído contralateral.
-  - Prueba de atenuación por distancia.
-  - Prueba de comandos CLI y script DSL.
+### Paso 4: Pruebas y validación
+- [ ] Verificar con pruebas nativas impulso/simetría, retardo a 44.1/48 kHz, ILD, bypass y barrido de azimut.
+- [ ] Extender el guard RT para ejercicio con fuente activa y comprobar cero alloc/free/mutex/I/O en render.
+- [ ] Añadir prueba FFI que confirme el efecto en el buffer de salida.
+- [ ] Ejecutar CI completo, analyzer, pruebas relacionadas y revisar cobertura.
 
 ---
 
 ## 4. Criterios de Aceptación (Definition of Done)
 
-1. Localización binaural acústica matemáticamente precisa con ITD $\le 0.7\text{ ms}$.
-2. Transición suave de parámetros sin clics auditivos ni discontinuidades en la señal.
-3. Cobertura de pruebas unitarias al 100% pasando sin errores.
-4. `flutter analyze` sin incidencias.
+1. ITD máximo calculado y probado con $\Delta t=(r/c)(1+\pi/2)$, sin exceder 0.7 ms para $r=0.0875$ m y $c=343$ m/s.
+2. Cambios de azimut suavizados; bypass conserva la salida previa bit a bit salvo efectos ya existentes.
+3. Callback sin I/O, memoria dinámica, mutex ni espera; estado de panner fijo por pista.
+4. Pruebas nativas/FFI y CI verde; `flutter analyze` sin incidencias.
+5. ADR-0314, DOC-DSP-03, UC-111 y este plan describen el algoritmo como aproximación analítica ITD/ILD, no como HRTF medida.

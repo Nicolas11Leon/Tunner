@@ -19,6 +19,7 @@ part 'native_audio_ffi_types.dart';
 part 'native_audio_engine_bindings.dart';
 part 'native_audio_engine_controls.dart';
 part 'native_audio_engine_pcm.dart';
+part 'native_binaural_panner_ffi.dart';
 
 /// Capacidades estaticas sincronizadas con `native/engine/tunner_audio_engine.h`.
 const int kTunnerEngineMaxTracks = 16;
@@ -83,6 +84,7 @@ abstract final class TunnerEngineCommandType {
   static const int setMasterCompBypass = 30;
   static const int setMasterMono = 31;
   static const int setGainRampMs = 32;
+  static const int setTrackBinauralPanner = 34;
 }
 
 /// Representacion ABI de `TunnerEngineMeters` en memoria compartida C -> Dart.
