@@ -8,6 +8,8 @@ import 'package:tunner/core/file_system/domain/i_studio_workspace_file_system.da
 import 'package:tunner/core/file_system/domain/studio_file_system_node.dart';
 import 'package:tunner/core/file_system/domain/studio_file_type.dart';
 import 'package:tunner/core/music_domain/score_tree.dart';
+import 'package:tunner/features/instrument/domain/instrument_customization_profile.dart';
+import 'package:tunner/features/instrument/domain/universal_instrument_definition.dart';
 import 'package:tunner/features/dj_console/presentation/dj_console_view_model.dart';
 import 'package:tunner/features/navigation/presentation/controllers/main_shell_context.dart';
 import 'package:tunner/features/navigation/presentation/controllers/main_shell_file_actions.dart';
@@ -94,6 +96,7 @@ void main() {
           ),
         ),
       );
+      addTearDown(shell.disposeViewModels);
 
       await actions.handleOpenFile(
         _file('notes.txt', StudioFileType.genericFile),
@@ -137,6 +140,16 @@ void main() {
       );
       expect(vm.activePackage.id, score.id);
       expect(shell.currentIndex, 4);
+
+      final rackProfile = InstrumentCustomizationProfile.defaultFor(
+        UniversalInstrumentDefinition.classicalGuitar,
+      ).copyWith(referencePitchA4: 432);
+      await actions.handleOpenFile(
+        _file('guitar.rack', StudioFileType.rackTool, payload: rackProfile),
+      );
+      expect(shell.testModularRackViewModel!.customization, rackProfile);
+      expect(shell.testModularRackViewModel!.lastReferenceA4Hz, 432);
+      expect(shell.currentIndex, 3);
 
       await actions.handleOpenFile(
         _file(
