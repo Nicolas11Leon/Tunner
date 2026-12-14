@@ -33,9 +33,9 @@ Eliminar los tres warnings GCC reproducidos al compilar el motor nativo bajo `-W
 - [x] Código propio y motor compilan sin warnings GCC/Clang bajo `-Wall -Wextra`.
 - [x] Las opciones de advertencia permanecen habilitadas y otros diagnósticos de Tunner siguen visibles.
 - [x] GCC 13.3 y Clang 18 compilan localmente sin warnings; diagnóstico propio posterior a la cabecera permanece habilitado.
-- [ ] Builds estrictos automatizados en Linux GCC/Clang, macOS Clang y Windows MSVC pasan.
+- [x] Builds estrictos automatizados en Linux GCC/Clang, macOS Clang y Windows MSVC pasan; el build Android existente sigue pasando.
 - [x] `bash native/engine/tests/check_realtime.sh` pasa; build Android de CI compila el artefacto nativo.
 - [x] DOC, UC, ADR e índice enlazados; archivo fuente bajo 700 LOC.
 
 ## 6. Estado
-Compilación GCC 13.3 inicial reproduce tres warnings, todos originados en `third_party/miniaudio.h`: un `-Wunused-but-set-variable` y dos `-Wunused-result` en lecturas ALSA. CI #1120 identificó dos fallos de entorno/configuración: MSVC no tenía habilitados sus atomics C11 experimentales; el job Xvfb abortó cuando el repositorio APT de Microsoft devolvió HTTP 403, aunque no necesita paquetes de ese repositorio. Se habilita la opción requerida y el job Xvfb desactiva temporalmente esa fuente externa antes de instalar paquetes. Repetir CI y validar todos los jobs antes de completar la aceptación.
+Compilación GCC 13.3 inicial reproduce tres warnings, todos originados en `third_party/miniaudio.h`: un `-Wunused-but-set-variable` y dos `-Wunused-result` en lecturas ALSA. La primera ejecución de la matriz encontró que MSVC necesita `/experimental:c11atomics`; el job Xvfb también encontró HTTP 403 en el repositorio APT de Microsoft, ajeno a sus dependencias. CI #1121 detectó una aserción de contrato `Linux-only` obsoleta. Se fijó MSVC a `windows-2022`, se habilitaron sus atomics C11, Xvfb excluye la fuente APT externa y el test distingue la matriz C de los builds Flutter de producto. El reintento CI #1122 pasó todos los jobs (GCC, Clang Linux/macOS, MSVC, Android, builds Linux, MCP AOT, Xvfb, cuatro shards y quality gate); secret scan #139 también pasó, ambos en el head `0fa1e8caf5b793b0c150af8744ef7b4ef993ee2f`.
