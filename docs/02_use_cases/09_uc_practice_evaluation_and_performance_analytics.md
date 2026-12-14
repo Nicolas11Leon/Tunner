@@ -113,6 +113,7 @@ sequenceDiagram
 
 ### Flujo Alternativo A1: Modo Smart Wait
 - Si el usuario desafina más allá de la tolerancia (por defecto $\pm 15\text{ cents}$), el cursor no avanza al siguiente tick, dando oportunidad de corregir la embocadura o postura vocal.
+- Al terminar el count-in, el primer tick fija la nota y la posición que se evaluarán antes de retener el reloj; una afinación correcta debe reanudar el avance desde esa posición.
 
 ### Flujo de Excepción E1: Silencio o Ruido Ambiental
 - Si el nivel RMS está por debajo del Noise Gate, el sistema interpreta silencio y no penaliza como nota errónea, esperando la emisión del estudiante.

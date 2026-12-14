@@ -78,6 +78,11 @@ class TunerMetronomePracticeController {
           !_ctx.expectedNote!.isRest &&
           _ctx.expectedNote!.noteName != '--' &&
           !_ctx.isNoteCorrect) {
+        if (_ctx.currentSubTick == -1) {
+          _ctx.currentSubTick = subTick;
+          updateExpectedNoteForTick(subTick);
+          validatePerformance();
+        }
         _ctx.notifyListeners();
         return;
       }

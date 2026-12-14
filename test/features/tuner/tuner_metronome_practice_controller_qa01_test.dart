@@ -1,7 +1,17 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tunner/core/music_domain/score_tree.dart';
+import 'package:tunner/core/music_domain/song_package_entity.dart';
 import 'package:tunner/features/metronome/domain/i_metronome_service.dart';
+import 'package:tunner/features/tuner/domain/i_pitch_detector_service.dart';
 import 'package:tunner/features/tuner/presentation/tuner_viewmodel.dart';
+
+class _Pitch extends NoOpPitchDetectorService {
+  @override
+  Future<void> startRecording() async {}
+
+  @override
+  Future<void> stopRecording() async {}
+}
 
 class _Metronome implements IMetronomeService {
   @override
@@ -145,6 +155,141 @@ void main() {
       await Future<void>.delayed(Duration.zero);
       expect(vm.isMetronomePlaying, isFalse);
       expect(metronome.stops, greaterThan(0));
+    },
+  );
+
+  test('evaluates sounded notes and completes a practice report', () async {
+    final pitch = _Pitch();
+    final metronome = _Metronome();
+    final vm = TunerViewModel(pitchService: pitch, metronomeService: metronome);
+    addTearDown(vm.dispose);
+    const meter = TimeSignature.commonTime44;
+    final score = HierarchicalScore(
+      title: 'Practice evaluation',
+      baseBpm: 120,
+      measures: [
+        MeasureEntity(
+          index: 0,
+          timeSignature: meter,
+          notes: [
+            HierarchicalNote.note(
+              startTick: 0,
+              durationTicks: 4,
+              noteName: 'A4',
+            ),
+            HierarchicalNote.note(
+              startTick: 4,
+              durationTicks: 4,
+              noteName: 'C4',
+            ),
+          ],
+        ),
+      ],
+    );
+    vm.loadSongPackage(
+      SongPackage(
+        id: 'practice-evaluation',
+        title: 'Practice evaluation',
+        composer: 'QA',
+        genre: MusicGenre.classical,
+        difficulty: SongDifficulty.beginner,
+        defaultBpm: 120,
+        score: score,
+        tracks: const [],
+      ),
+    );
+    vm.togglePracticeMode();
+    await vm.startSongWithCountIn();
+    for (final tick in [0, 4, 8, 12]) {
+      metronome.onSubTick?.call(tick);
+    }
+
+    await Future<void>.delayed(const Duration(milliseconds: 80));
+    pitch.onPitchDetected?.call(440);
+    metronome.onSubTick?.call(0);
+    expect(vm.expectedNote?.noteName, 'A4');
+    expect(vm.isNoteCorrect, isTrue);
+
+    await Future<void>.delayed(const Duration(milliseconds: 80));
+    pitch.onPitchDetected?.call(261.63);
+    metronome.onSubTick?.call(4);
+    expect(vm.practiceEvaluationsCount, 1);
+    expect(vm.expectedNote?.noteName, 'C4');
+    expect(vm.isNoteCorrect, isTrue);
+
+    metronome.onSubTick?.call(8);
+    expect(vm.practiceEvaluationsCount, 2);
+    vm.completeManualPracticeSession();
+    expect(vm.lastReport, isNotNull);
+    expect(vm.lastReport!.songTitle, 'Practice evaluation');
+    expect(vm.sessionHistory, hasLength(1));
+  });
+
+  test(
+    'Smart Wait evaluates the first tick after count-in before holding',
+    () async {
+      final pitch = _Pitch();
+      final metronome = _Metronome();
+      final vm = TunerViewModel(
+        pitchService: pitch,
+        metronomeService: metronome,
+      );
+      addTearDown(vm.dispose);
+      const meter = TimeSignature.commonTime44;
+      vm.loadSongPackage(
+        SongPackage(
+          id: 'smart-wait-start',
+          title: 'Smart Wait start',
+          composer: 'QA',
+          genre: MusicGenre.classical,
+          difficulty: SongDifficulty.beginner,
+          defaultBpm: 120,
+          score: HierarchicalScore(
+            title: 'Smart Wait start',
+            baseBpm: 120,
+            measures: [
+              MeasureEntity(
+                index: 0,
+                timeSignature: meter,
+                notes: [
+                  HierarchicalNote.note(
+                    startTick: 0,
+                    durationTicks: meter.totalTicks,
+                    noteName: 'A4',
+                  ),
+                ],
+              ),
+            ],
+          ),
+          tracks: const [],
+        ),
+      );
+      await vm.loadPersistedState();
+      vm.togglePracticeMode();
+      vm.toggleSmartWait();
+      expect(vm.isPracticeMode, isTrue);
+      expect(vm.isSmartWaitEnabled, isTrue);
+      await vm.startSongWithCountIn();
+      for (final tick in [0, 4, 8, 12]) {
+        metronome.onSubTick?.call(tick);
+      }
+
+      expect(vm.isSmartWaitEnabled, isTrue);
+      expect(vm.isCountingIn, isFalse);
+      expect(vm.currentSubTick, -1);
+      expect(vm.isNoteCorrect, isFalse);
+      expect(vm.expectedNote?.noteName, 'A4');
+      expect(vm.expectedNote?.isRest, isFalse);
+      metronome.onSubTick?.call(0);
+      expect(vm.currentSubTick, 0);
+      expect(vm.expectedNote?.noteName, 'A4');
+      expect(vm.isNoteCorrect, isFalse);
+
+      await Future<void>.delayed(const Duration(milliseconds: 80));
+      pitch.onPitchDetected?.call(440);
+      expect(vm.isNoteCorrect, isTrue);
+      metronome.onSubTick?.call(4);
+      expect(vm.currentSubTick, 4);
     },
   );
 }
