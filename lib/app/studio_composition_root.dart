@@ -22,6 +22,7 @@ import '../core/drag_drop/application/studio_drag_drop_router.dart';
 import '../core/drag_drop/application/studio_drag_session_controller.dart';
 import '../core/drag_drop/application/studio_drop_undo_stack.dart';
 import '../core/file_system/data/local_disk_studio_file_system_repository.dart';
+import '../core/file_system/data/process_system_explorer_launcher.dart';
 import '../core/file_system/data/platform_file_gateway.dart';
 import '../core/file_system/data/posix_file_gateway.dart';
 import '../core/file_system/data/studio_workspace_file_system_service.dart';
@@ -225,6 +226,7 @@ class StudioCompositionRoot {
           customRootPath: workspaceRootOverride?.path,
           rootDirectoryProvider: rootDirectoryProvider,
           seedProvider: const StudioWorkspaceSeedProvider(),
+          systemExplorerLauncher: const ProcessSystemExplorerLauncher(),
         );
     final fsService = StudioWorkspaceFileSystemService(
       fileSystemRepository: diskRepo,

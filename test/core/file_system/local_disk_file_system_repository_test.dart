@@ -7,6 +7,7 @@ import 'package:tunner/core/file_system/data/studio_workspace_file_system_servic
 import 'package:tunner/core/file_system/domain/studio_file_system_node.dart';
 import 'package:tunner/core/file_system/domain/studio_file_type.dart';
 import 'package:tunner/core/file_system/domain/workspace_relative_path.dart';
+import 'package:tunner/core/file_system/domain/i_system_explorer_launcher.dart';
 
 void main() {
   group('WorkspaceRelativePath', () {
@@ -113,6 +114,68 @@ void main() {
         await tempTestDir.delete(recursive: true);
       }
     });
+
+    test(
+      'openInSystemExplorer delegates only the sandbox-resolved directory',
+      () async {
+        final launcher = _RecordingSystemExplorerLauncher();
+        repository = LocalDiskStudioFileSystemRepository(
+          customRootPath: tempTestDir.path,
+          systemExplorerLauncher: launcher,
+        );
+
+        await repository.createFolder('Sessions');
+        final opened = await repository.openInSystemExplorer('Sessions');
+
+        expect(opened, isTrue);
+        expect(launcher.openedPaths, [
+          Directory('${tempTestDir.path}/Sessions').path,
+        ]);
+      },
+    );
+
+    test(
+      'openInSystemExplorer resolves files to their parent and supports root',
+      () async {
+        final launcher = _RecordingSystemExplorerLauncher();
+        repository = LocalDiskStudioFileSystemRepository(
+          customRootPath: tempTestDir.path,
+          systemExplorerLauncher: launcher,
+        );
+        final file = File('${tempTestDir.path}/score.musicxml');
+        await file.writeAsString('<score/>');
+
+        expect(await repository.openInSystemExplorer('score.musicxml'), isTrue);
+        expect(launcher.openedPaths.single, tempTestDir.path);
+
+        launcher.openedPaths.clear();
+        expect(await repository.openInSystemExplorer('/'), isTrue);
+        expect(launcher.openedPaths.single, tempTestDir.path);
+      },
+    );
+
+    test('openInSystemExplorer preserves a launcher failure result', () async {
+      final launcher = _RecordingSystemExplorerLauncher()..result = false;
+      repository = LocalDiskStudioFileSystemRepository(
+        customRootPath: tempTestDir.path,
+        systemExplorerLauncher: launcher,
+      );
+
+      expect(await repository.openInSystemExplorer('/'), isFalse);
+    });
+
+    test(
+      'openInSystemExplorer converts launcher exceptions to false',
+      () async {
+        final launcher = _RecordingSystemExplorerLauncher()..throwOnOpen = true;
+        repository = LocalDiskStudioFileSystemRepository(
+          customRootPath: tempTestDir.path,
+          systemExplorerLauncher: launcher,
+        );
+
+        expect(await repository.openInSystemExplorer('/'), isFalse);
+      },
+    );
 
     test(
       'loadRootWorkspace automatically seeds default files on disk',
@@ -274,4 +337,17 @@ void main() {
       },
     );
   });
+}
+
+class _RecordingSystemExplorerLauncher implements ISystemExplorerLauncher {
+  final openedPaths = <String>[];
+  bool result = true;
+  bool throwOnOpen = false;
+
+  @override
+  Future<bool> openDirectory(String directoryPath) async {
+    openedPaths.add(directoryPath);
+    if (throwOnOpen) throw const FileSystemException('launcher failed');
+    return result;
+  }
 }
