@@ -307,11 +307,19 @@ class DjDeckAudioService implements IDjDeckAudioPlayer, IDjDeckAudioGraphFx {
     Uint8List? bytesForGraph = wavBytes;
 
     if (useGraph) {
+      final wasStreaming = isDeckA ? _streamingA : _streamingB;
+      if (wasStreaming) {
+        g.stopFileStream(trackIdx);
+        if (isDeckA) {
+          _streamingA = false;
+        } else {
+          _streamingB = false;
+        }
+      }
       if (filePath != null &&
           filePath.isNotEmpty &&
           await File(filePath).exists()) {
         final file = File(filePath);
-        g.stopFileStream(trackIdx);
         final streamResult = g.startFileStream(trackIdx, file.path);
         if (streamResult == 0) {
           if (isDeckA) {
@@ -333,12 +341,6 @@ class DjDeckAudioService implements IDjDeckAudioPlayer, IDjDeckAudioGraphFx {
           );
         }
         bytesForGraph = await file.readAsBytes();
-      }
-      g.stopFileStream(trackIdx);
-      if (isDeckA) {
-        _streamingA = false;
-      } else {
-        _streamingB = false;
       }
       if (filePath != null && filePath.isNotEmpty) {
         if (bytesForGraph == null) {
@@ -690,8 +692,8 @@ class DjDeckAudioService implements IDjDeckAudioPlayer, IDjDeckAudioGraphFx {
 
   @override
   void dispose() {
-    _graphEngine?.stopFileStream(_trackDeckA);
-    _graphEngine?.stopFileStream(_trackDeckB);
+    if (_streamingA) _graphEngine?.stopFileStream(_trackDeckA);
+    if (_streamingB) _graphEngine?.stopFileStream(_trackDeckB);
     if (_ownsGraphEngine) {
       _graphEngine?.dispose();
     }
