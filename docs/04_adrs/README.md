@@ -380,6 +380,13 @@
 - [0318: ADR-0318: Informar periodo de búfer estimado con fuente C11 explícita](0318_dsp10_native_latency_metrics.md)
 - [0320: ADR-0320: Conectar el preset de práctica al panner analítico C11](0320_dsp03b_practice_binaural_controls.md)
 
+### ADR-0321 a ADR-0330
+
+- [0321: ADR-0321: Limpiar temporales de transcodificación](0321_vault16_transcode_temp_cleanup.md)
+- [0322: ADR-0322: Suspender el worker silencioso del afinador](0322_tuner15_silent_worker_sleep.md)
+- [0323: ADR-0323: Contratos JSON-RPC para el catálogo MCP completo](0323_qa07_mcp_jsonrpc_contracts.md)
+- [0324: ADR-0324: Comparación pareada del benchmark DSP-05 en CI](0324_qa04_paired_benchmark_regressions.md)
+
 ### ADR heredados sin número
 
 - [Notación: repeticiones y saltos en páginas PDF](adr_notation_02_pdf_pages_repeats.md)

@@ -370,6 +370,9 @@ El catálogo contiene **305 especificaciones** presentes en este directorio. Cad
 | Número | Especificación |
 |---|---|
 | 650 | [Caso de uso 650: Transición de controles de audio](650_dezippering_controles_audio.md) |
+| 811 | [UC-811: Suspender el worker silencioso del afinador](811_uc_tuner15_silent_worker_sleep.md) |
+| 812 | [UC-812: Contratos JSON-RPC para todas las herramientas MCP](812_uc_qa07_all_mcp_jsonrpc_contracts.md) |
+| 813 | [UC-813: Detectar regresiones del benchmark DSP-05 en cada PR](813_uc_qa04_paired_benchmarks.md) |
 | UC-710 | [UC-710: Importar PDF vectorial por páginas con repeticiones](uc_710_omr_pdf_multipagina_repeticion.md) |
 | UC-715 | [UC-715: Validar y completar un compás](uc_715_validar_compas.md) |
 | UC-809 | [Caso de Uso UX-11: descubrir atajos desde controles de herramientas](uc_809_tooltips_shortcuts_en_herramientas.md) |
