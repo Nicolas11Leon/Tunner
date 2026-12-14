@@ -19,7 +19,7 @@ class _FakePitch extends IPitchDetectorService {
 
 void main() {
   group('ARCH-2 TunerViewModel Decomposition & Reactive Atomicity Verification', () {
-    test('Codebase under lib/ has zero part / part of directives', () {
+    test('Codebase under lib/ has only documented part / part of directives', () {
       final libDir = Directory('lib');
       final partFiles = <String>[];
       // Unidades privadas usadas por la extracción SMuFL, el puente FFI y
@@ -69,6 +69,12 @@ void main() {
         // its private rendering helpers in one Dart library.
         'lib/features/dj_console/presentation/dj_hardware_console_painter.dart',
         'lib/features/dj_console/presentation/dj_hardware_console_painter_controls.dart',
+        // Modular rack ViewModel split documented in ADR-0326 to stay below
+        // the CI source-size ceiling while retaining library-private helpers.
+        'lib/features/modular_rack/presentation/modular_rack_viewmodel.dart',
+        'lib/features/modular_rack/presentation/modular_rack_viewmodel_modules.dart',
+        'lib/features/modular_rack/presentation/modular_rack_viewmodel_projects.dart',
+        'lib/features/modular_rack/presentation/modular_rack_viewmodel_signals.dart',
       };
       final partRegex = RegExp(r'^(part |part of )', multiLine: true);
 

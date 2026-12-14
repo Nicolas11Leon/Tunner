@@ -18,6 +18,7 @@ Separar la implementación en archivos `part` del mismo library Dart, agrupados 
 - El límite del CI vuelve a ser alcanzable y habilita los pasos de análisis y cobertura que se saltaron.
 - La privacidad de Dart se conserva dentro del library y la clase pública mantiene su importación actual.
 - La estructura queda más fácil de navegar por responsabilidad, pero requiere conservar las directivas `part` y `part of` al añadir nuevos métodos.
+- La prueba arquitectónica `ARCH-2` mantiene una allowlist explícita para estas cuatro unidades y continúa rechazando cualquier directiva sin revisar.
 - El cambio se verifica con análisis estático, tests del rack y suite completa; cualquier diferencia funcional invalida la extracción.
 
 ## Alternativas Consideradas

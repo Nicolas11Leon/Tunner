@@ -94,6 +94,8 @@ El primer caso adicional del rack reproduce un defecto de estado: un `StandardRa
 ### Paso 5: Resolver el límite CI de tamaño de archivo
 - [x] Extraer manejo de señales, ciclo de vida del rack y persistencia/proyectos a unidades `part` menores de 700 LOC, preservando API y comportamiento.
 - [x] Verificar comportamiento del rack, señalbus, potencia y persistencia (22 tests) y ejecutar análisis estático limpio.
+- [x] Revisar CI #1212: LOC y los jobs nativos/builds pasaron; el shard 2/4 detectó que ARCH-2 requiere registrar explícitamente los nuevos archivos `part`.
+- [x] Añadir las cuatro unidades del rack a la allowlist explícita de ARCH-2 y conservar el rechazo de cualquier unidad no documentada.
 - [ ] Actualizar la PR y verificar el límite LOC, análisis, LCOV y suite completa en CI.
 
 ## 4. Estrategia de Rollback (Plan de Contingencia)
