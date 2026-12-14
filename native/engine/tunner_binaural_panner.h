@@ -4,7 +4,6 @@
 #include <stdint.h>
 
 #define TUNNER_BINAURAL_DELAY_SAMPLES 64u
-#define TUNNER_BINAURAL_COMMAND_ID 34u
 
 typedef struct TunnerBinauralRamp {
     float current;

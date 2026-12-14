@@ -21,9 +21,13 @@ FILE* __real_fopen(const char*, const char*);
 size_t __real_fread(void*, size_t, size_t, FILE*);
 size_t __real_fwrite(const void*, size_t, size_t, FILE*);
 int __real_fclose(FILE*);
+int __real_fseek(FILE*, long, int);
+long __real_ftell(FILE*);
 int __real_open(const char*, int, ...);
 ssize_t __real_read(int, void*, size_t);
 ssize_t __real_write(int, const void*, size_t);
+ssize_t __real_pread(int, void*, size_t, off_t);
+ssize_t __real_pwrite(int, const void*, size_t, off_t);
 off_t __real_lseek(int, off_t, int);
 int __real_close(int);
 
@@ -36,6 +40,8 @@ FILE* __wrap_fopen(const char* path, const char* mode) { forbidden_calls += meas
 size_t __wrap_fread(void* ptr, size_t size, size_t n, FILE* file) { forbidden_calls += measuring; return __real_fread(ptr, size, n, file); }
 size_t __wrap_fwrite(const void* ptr, size_t size, size_t n, FILE* file) { forbidden_calls += measuring; return __real_fwrite(ptr, size, n, file); }
 int __wrap_fclose(FILE* file) { forbidden_calls += measuring; return __real_fclose(file); }
+int __wrap_fseek(FILE* file, long offset, int whence) { forbidden_calls += measuring; return __real_fseek(file, offset, whence); }
+long __wrap_ftell(FILE* file) { forbidden_calls += measuring; return __real_ftell(file); }
 int __wrap_open(const char* path, int flags, ...) {
     forbidden_calls += measuring;
     if ((flags & O_CREAT) != 0) {
@@ -49,6 +55,8 @@ int __wrap_open(const char* path, int flags, ...) {
 }
 ssize_t __wrap_read(int fd, void* buffer, size_t n) { forbidden_calls += measuring; return __real_read(fd, buffer, n); }
 ssize_t __wrap_write(int fd, const void* buffer, size_t n) { forbidden_calls += measuring; return __real_write(fd, buffer, n); }
+ssize_t __wrap_pread(int fd, void* buffer, size_t n, off_t offset) { forbidden_calls += measuring; return __real_pread(fd, buffer, n, offset); }
+ssize_t __wrap_pwrite(int fd, const void* buffer, size_t n, off_t offset) { forbidden_calls += measuring; return __real_pwrite(fd, buffer, n, offset); }
 off_t __wrap_lseek(int fd, off_t offset, int whence) { forbidden_calls += measuring; return __real_lseek(fd, offset, whence); }
 int __wrap_close(int fd) { forbidden_calls += measuring; return __real_close(fd); }
 
