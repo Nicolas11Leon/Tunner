@@ -1,6 +1,6 @@
 # Índice maestro de casos de uso
 
-El catálogo contiene **296 especificaciones** presentes en este directorio. Cada enlace apunta al archivo de origen y los títulos se toman de su encabezado. La numeración histórica puede repetirse; los identificadores duplicados se conservan como documentos independientes. El archivo `uc_715_validar_compas.md` conserva su identificador UC-715, fuera de la secuencia principal.
+El catálogo contiene **297 especificaciones** presentes en este directorio. Cada enlace apunta al archivo de origen y los títulos se toman de su encabezado. La numeración histórica puede repetirse; los identificadores duplicados se conservan como documentos independientes. El archivo `uc_715_validar_compas.md` conserva su identificador UC-715, fuera de la secuencia principal.
 
 ## 00–24
 
@@ -347,6 +347,7 @@ El catálogo contiene **296 especificaciones** presentes en este directorio. Cad
 | 281 | [UC-281: Inmutabilidad profunda del grafo musical](281_uc_arch13_immutable_music_graph.md) |
 | 286 | [UC-286: Worker nativo de espectro en tiempo real (DSP-05)](286_uc_dsp05_native_spectrum_worker.md) |
 | 288 | [UC-288: Fuzzear parsers musicales con entradas deterministas](288_uc_deterministic_parser_mutation_fuzzing.md) |
+| 289 | [Caso de Uso 289: Controlar streaming local con seek y loop](289_uc_dsp13b_stream_controls.md) |
 
 ## Identificadores fuera de la secuencia principal
 

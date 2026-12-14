@@ -340,8 +340,30 @@ TUNNER_ENGINE_INTERNAL void _tunner_pull_track_source(
         }
         case TUNNER_SOURCE_PCM_RING: {
             TunnerPcmRing* ring = &track->pcm_ring;
+            uint32_t requested_generation = atomic_load_explicit(
+                &track->file_stream_requested_generation, memory_order_acquire
+            );
+            uint32_t published_generation = atomic_load_explicit(
+                &track->file_stream_published_generation, memory_order_acquire
+            );
             uint32_t r = atomic_load_explicit(&ring->read_idx, memory_order_relaxed);
             uint32_t w = atomic_load_explicit(&ring->write_idx, memory_order_acquire);
+            uint32_t requested_after = atomic_load_explicit(
+                &track->file_stream_requested_generation, memory_order_acquire
+            );
+            uint32_t published_after = atomic_load_explicit(
+                &track->file_stream_published_generation, memory_order_acquire
+            );
+            if (requested_generation != published_generation ||
+                requested_generation != requested_after ||
+                published_generation != published_after) {
+                w = atomic_load_explicit(&ring->write_idx, memory_order_acquire);
+                r = atomic_load_explicit(&ring->read_idx, memory_order_relaxed);
+                atomic_store_explicit(&ring->read_idx, w, memory_order_release);
+                memset(out_l, 0, frames * sizeof(float));
+                memset(out_r, 0, frames * sizeof(float));
+                break;
+            }
             uint32_t avail = w - r;
             uint32_t to_read = (frames < avail) ? frames : avail;
             for (uint32_t i = 0u; i < to_read; i++) {

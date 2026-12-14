@@ -34,6 +34,10 @@ TUNNER_ENGINE_EXPORT TunnerAudioEngine* tunner_engine_create(
         atomic_init(&track->pcm_ring.read_idx, 0u);
         atomic_init(&track->file_stream_state, 0u);
         atomic_init(&track->file_stream_ready, 0u);
+        atomic_init(&track->file_stream_requested_generation, 0u);
+        atomic_init(&track->file_stream_published_generation, 0u);
+        atomic_init(&track->file_stream_seek_frame, 0u);
+        atomic_init(&track->file_stream_loop_enabled, 0u);
         track->active = (t == 0u) ? 1u : 0u;
         track->source_type = TUNNER_SOURCE_NONE;
         track->route_bus = 0;

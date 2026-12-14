@@ -1,6 +1,6 @@
 # Índice maestro de Architecture Decision Records (ADR)
 
-- **Cobertura:** 310 ADR numerados existentes, desde ADR-0001 hasta ADR-0312; la secuencia tiene huecos y no implica que todos los números intermedios existan.
+- **Cobertura:** 311 ADR numerados existentes, desde ADR-0001 hasta ADR-0313; la secuencia tiene huecos y no implica que todos los números intermedios existan.
 - **Criterio de orden:** numeración ascendente, que conserva la secuencia cronológica de decisiones del proyecto.
 - **Verificación:** cada entrada apunta al archivo ADR correspondiente dentro de este directorio.
 
@@ -354,6 +354,7 @@
 ### ADR-0311 a ADR-0320
 
 - [0312: ADR-0312: Fuzzing determinista de parsers musicales](0312_deterministic_parser_mutation_fuzzing.md)
+- [0313: ADR-0313: Aislamiento por generación para controles de streaming DSP-13B](0313_dsp13b_generation_safe_stream_controls.md)
 
 ### ADR heredados sin número
 

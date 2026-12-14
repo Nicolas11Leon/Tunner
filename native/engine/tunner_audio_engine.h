@@ -260,6 +260,14 @@ TUNNER_ENGINE_EXPORT uint32_t tunner_engine_get_file_stream_state(
 TUNNER_ENGINE_EXPORT uint32_t tunner_engine_get_file_stream_buffered_frames(
     const TunnerAudioEngine* engine, uint32_t track_index
 );
+/** Solicita seek absoluto en frames PCM; el worker lo aplica sin bloquear render. */
+TUNNER_ENGINE_EXPORT int32_t tunner_engine_seek_file_stream(
+    TunnerAudioEngine* engine, uint32_t track_index, uint64_t frame
+);
+/** Habilita o deshabilita loop al alcanzar EOF en un stream de archivo. */
+TUNNER_ENGINE_EXPORT int32_t tunner_engine_set_file_stream_loop(
+    TunnerAudioEngine* engine, uint32_t track_index, uint32_t enabled
+);
 
 /**
  * Lee muestras capturadas por la entrada duplex desde el anillo SPSC de captura.

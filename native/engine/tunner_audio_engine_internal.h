@@ -116,6 +116,10 @@ typedef struct TunnerTrack {
     TunnerFileStream* file_stream;
     atomic_uint file_stream_state;
     atomic_uint file_stream_ready;
+    atomic_uint file_stream_requested_generation;
+    atomic_uint file_stream_published_generation;
+    atomic_uint_fast64_t file_stream_seek_frame;
+    atomic_uint file_stream_loop_enabled;
 } TunnerTrack;
 
 typedef struct TunnerBus {
