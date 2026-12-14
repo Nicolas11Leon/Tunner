@@ -288,14 +288,18 @@ class StudioThemeManagerModal extends StatelessWidget {
                 children: [
                   Row(
                     children: [
-                      Text(
-                        skin.name,
-                        style: TextStyle(
-                          color: isSelected
-                              ? tokens.accentPrimary
-                              : tokens.textPrimary,
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.bold,
+                      Flexible(
+                        child: Text(
+                          skin.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: isSelected
+                                ? tokens.accentPrimary
+                                : tokens.textPrimary,
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.bold,
+                          ),
                         ),
                       ),
                       if (isSelected) ...[

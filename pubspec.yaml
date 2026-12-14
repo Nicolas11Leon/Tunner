@@ -52,6 +52,7 @@ dependencies:
     path: packages/dart_pdf_reader
 
 dev_dependencies:
+  cross_file: ^0.3.5+5
   flutter_test:
     sdk: flutter
   integration_test:
