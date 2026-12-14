@@ -34,7 +34,7 @@ class _SuccessfulScoreParser implements IScoreParserService {
 }
 
 class _Mp3Transcoder implements IAudioTranscoderPort {
-  final Uint8List wavBytes;
+  final Uint8List? wavBytes;
   int calls = 0;
 
   _Mp3Transcoder(this.wavBytes);
@@ -345,5 +345,40 @@ void main() {
       'compressed-track.mp3',
     );
     expect(vm.activePackage.id, importedPackage.id);
+  });
+
+  testWidgets('failed MP3 transcode does not claim score import succeeded', (
+    tester,
+  ) async {
+    final previousIsolateSetting =
+        DjVmTrackLoaderController.runAnalysisInIsolate;
+    DjVmTrackLoaderController.runAnalysisInIsolate = false;
+    addTearDown(
+      () => DjVmTrackLoaderController.runAnalysisInIsolate =
+          previousIsolateSetting,
+    );
+    final transcoder = _Mp3Transcoder(null);
+    final vm = TunerViewModel(audioTranscoder: transcoder);
+    addTearDown(vm.dispose);
+    final harness = await _mount(tester, vm, audioTranscoder: transcoder);
+    addTearDown(harness.shell.disposeViewModels);
+
+    await harness.actions.handleOpenFile(_compressedAudioFile());
+    await tester.pump();
+
+    expect(transcoder.calls, 2);
+    expect(harness.shell.currentIndex, 5);
+    expect(
+      vm.lastImportError,
+      contains('No se pudo decodificar el archivo de audio'),
+    );
+    expect(
+      find.textContaining('no se pudo transcribir a partitura'),
+      findsOneWidget,
+    );
+    expect(
+      find.textContaining('Audio cargado en Deck A de la Consola DJ'),
+      findsNothing,
+    );
   });
 }

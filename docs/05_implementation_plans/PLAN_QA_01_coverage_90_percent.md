@@ -147,7 +147,13 @@ CI #1215 pasó todos los jobs para PR #929; cobertura global reportada: `75.766/
 - [x] Verificar que `handleOpenFile` transcodifica un archivo comprimido a WAV antes de cargar Deck A y transcribir, preservando el nombre original del deck y registrando la partitura importada.
 - [x] Verificar que abrir un perfil de rack aplica el perfil, instrumento y referencia A4 al `ModularRackViewModel` y propaga calibración al bus.
 - [x] Suites focales combinadas: 30 tests aprobados; `MainShellFileActions` pasó de 200/290 (68,97%) a 234/290 (80,69%), +34 líneas en LCOV focal; análisis limpio, `git diff --check` y LOC revisados.
-- [ ] Mantener el cambio en pruebas, medir LCOV focal y consolidado, correr análisis/LOC/CI y fusionar en `qa`.
+- [x] CI #935: suites, análisis, builds, integración y benchmarks DSP-05 Ubuntu/macOS pasaron; LCOV global `lib/` 75.875/88.170 (86,06%), +8 líneas frente a CI #934. PR #935 se integró en `qa` como `2cbc9dec0dd389df89eaf484cea74d98fbb40a57`; el warning nativo C macOS quedó en cola y sus checks Ubuntu/Windows pasaron.
+
+### Paso 13: Fallos de apertura de audio en el shell
+- [x] Cubrir apertura de WAV sin bytes legibles y verificar aviso de fallo sin navegar a Deck A.
+- [x] Cubrir la transcodificación comprimida que devuelve `null`; el usuario ve error de transcripción, el último error representa el fallo real y no aparece el mensaje que afirma transcripción exitosa.
+- [x] Suites focales combinadas: 32 tests aprobados; `MainShellFileActions` quedó en 239/290 (82,41%), +5 líneas ejecutadas frente al foco anterior; análisis limpio, LOC y formato verificados.
+- [ ] Medir LCOV focal/consolidado, ejecutar análisis/LOC/CI y fusionar esta tranche en `qa`.
 
 ## 4. Estrategia de Rollback (Plan de Contingencia)
 

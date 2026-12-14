@@ -324,4 +324,47 @@ void main() {
     expect(parserVm.lastImportError, contains('Invalid score fixture'));
     expect(parserVm.activePackage.id, score.id);
   });
+
+  testWidgets('opening WAV with unreadable bytes reports failure', (
+    tester,
+  ) async {
+    final vm = TunerViewModel();
+    addTearDown(vm.dispose);
+    late MainShellContext shell;
+    late MainShellFileActions actions;
+    await tester.pumpWidget(
+      ChangeNotifierProvider<TunerViewModel>.value(
+        value: vm,
+        child: MaterialApp(
+          home: Builder(
+            builder: (context) => StudioThemeScope(
+              controller: StudioThemeController(
+                initialTokens: StudioDesignTokens.studioOledMonochrome,
+              ),
+              child: Builder(
+                builder: (context) {
+                  shell = MainShellContext(
+                    getContext: () => context,
+                    isMounted: () => context.mounted,
+                    updateState: (callback) => callback(),
+                  )..currentIndex = 0;
+                  actions = MainShellFileActions(shell);
+                  return const Scaffold(body: SizedBox.expand());
+                },
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await actions.handleOpenFile(_file('missing.wav', StudioFileType.audioWav));
+    await tester.pump();
+
+    expect(shell.currentIndex, 0);
+    expect(
+      find.text('No se pudieron leer los bytes de audio: missing.wav'),
+      findsOneWidget,
+    );
+  });
 }
