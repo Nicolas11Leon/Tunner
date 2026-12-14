@@ -102,6 +102,57 @@ void main() {
     expect(find.byType(TextField), findsWidgets);
   });
 
+  testWidgets('keypad composes accidental, octave, duration, bar, and undo', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(body: SongDecomposerModal(viewModel: viewModel)),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final notationFinder = find.byWidgetPredicate(
+      (widget) => widget is TextField && widget.maxLines == 2,
+    );
+    final notation = tester.widget<TextField>(notationFinder);
+    await tester.enterText(notationFinder, '');
+    final octave = find.widgetWithText(ChoiceChip, '2');
+    final accidental = find.widgetWithText(ChoiceChip, '#');
+    final duration = find.widgetWithText(ChoiceChip, 'Corchea (1/8)');
+    final doButton = find.widgetWithText(ElevatedButton, 'Do');
+    await tester.ensureVisible(octave);
+    await tester.tap(octave);
+    await tester.ensureVisible(accidental);
+    await tester.tap(accidental);
+    await tester.ensureVisible(duration);
+    await tester.tap(duration);
+    await tester.ensureVisible(doButton);
+    await tester.tap(doButton);
+    await tester.pumpAndSettle();
+    expect(notation.controller!.text, 'Do#2:2');
+
+    final barButton = find.widgetWithText(ElevatedButton, '| Compás');
+    await tester.ensureVisible(barButton);
+    await tester.tap(barButton);
+    await tester.pumpAndSettle();
+    expect(notation.controller!.text, 'Do#2:2 | ');
+
+    final backspace = find.byType(IconButton).last;
+    await tester.ensureVisible(backspace);
+    await tester.tap(backspace);
+    await tester.pumpAndSettle();
+    expect(notation.controller!.text, 'Do#2:2');
+
+    await tester.ensureVisible(notationFinder);
+    await tester.enterText(notationFinder, '');
+    final emptyBackspace = find.byType(IconButton).last;
+    await tester.ensureVisible(emptyBackspace);
+    await tester.tap(emptyBackspace);
+    await tester.pumpAndSettle();
+    expect(notation.controller!.text, isEmpty);
+  });
+
   testWidgets(
     'SongDecomposerModal switches to templates tab and allows loading',
     (tester) async {

@@ -1,4 +1,11 @@
+import 'dart:async';
+import 'dart:math' as math;
+import 'dart:typed_data';
+
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tunner/core/audio/domain/audio_device_entity.dart';
+import 'package:tunner/core/audio/domain/audio_pcm_frame.dart';
+import 'package:tunner/core/audio/domain/i_studio_audio_input_engine.dart';
 import 'package:tunner/core/file_system/domain/i_platform_file_gateway.dart';
 import 'package:tunner/features/modular_rack/domain/rack_module_entity.dart';
 import 'package:tunner/features/modular_rack/domain/module_connection.dart';
@@ -11,6 +18,9 @@ import 'package:tunner/features/project_format/domain/tunner_project_package.dar
 import 'package:tunner/features/project_format/domain/tunner_tool_preset.dart';
 import 'package:tunner/features/instrument/domain/universal_instrument_definition.dart';
 import 'package:tunner/features/instrument/domain/instrument_customization_profile.dart';
+import 'package:tunner/features/metronome/domain/i_metronome_service.dart';
+import 'package:tunner/features/tuner/domain/i_pitch_detector_service.dart';
+import 'package:tunner/features/tuner/presentation/tuner_viewmodel.dart';
 
 final class _Gateway extends NoOpPlatformFileGateway {
   @override
@@ -21,6 +31,63 @@ final class _Gateway extends NoOpPlatformFileGateway {
       name: 'session.tunner',
       path: '/tmp/session.tunner',
     );
+  }
+
+  @override
+  Future<String> getDocumentsDirectoryPath() async => '/tmp/tunner docs';
+}
+
+final class _EmptyGateway extends NoOpPlatformFileGateway {
+  @override
+  Future<PlatformPickedFile?> pickFile({
+    List<String>? allowedExtensions,
+  }) async => null;
+}
+
+final class _AudioInputEngine implements IStudioAudioInputEngine {
+  final StreamController<AudioPcmFrame> frames =
+      StreamController<AudioPcmFrame>.broadcast(sync: true);
+
+  @override
+  bool isCapturing = false;
+
+  @override
+  AudioDeviceEntity? get currentDevice => null;
+
+  @override
+  int get effectiveSampleRate => 48000;
+
+  @override
+  Stream<AudioPcmFrame> get pcmFrameStream => frames.stream;
+
+  @override
+  Stream<double> get peakDbStream => const Stream<double>.empty();
+
+  @override
+  Stream<double> get rmsDbStream => const Stream<double>.empty();
+
+  @override
+  Future<List<AudioDeviceEntity>> listInputDevices() async => const [];
+
+  @override
+  Future<void> setInputDevice(String deviceId) async {}
+
+  @override
+  Future<void> startCapture({
+    int sampleRate = 44100,
+    int bufferSize = 1024,
+  }) async {
+    isCapturing = true;
+  }
+
+  @override
+  Future<void> stopCapture() async {
+    isCapturing = false;
+  }
+
+  @override
+  void dispose() {
+    unawaited(frames.close());
   }
 }
 
@@ -167,6 +234,10 @@ void main() {
           viewModel.customization.temperament.name,
         );
         expect(viewModel.lastReferenceA4Hz, 442.0);
+        expect(
+          viewModel.lastTemperamentName,
+          viewModel.customization.temperament.name,
+        );
 
         viewModel.signalBus.broadcastGlobalSignal(
           const AudioPcmEvent(
@@ -210,6 +281,35 @@ void main() {
         );
         expect(viewModel.lastDetectedPitchHz, 440);
         expect(viewModel.lastDetectedNoteName, 'A4');
+
+        viewModel.addModule(RackModuleType.spectrogram);
+        final spectrogramModule = viewModel.activeModules.last;
+        final spectralNode = StandardRackNode(
+          nodeId: spectrogramModule.moduleId,
+          moduleType: RackModuleType.spectrogram,
+          parentVm: viewModel,
+          acceptedTypes: {SignalType.spectralData},
+        );
+        viewModel.signalBus.registerNode(spectralNode);
+        const magnitudes = [0.1, 0.8, 0.2];
+        viewModel.signalBus.broadcastGlobalSignal(
+          const SpectralDataEvent(
+            eventId: 'qa-spectral-event',
+            sourcePort: PortId(
+              id: 'spectral_out',
+              displayName: 'FFT output',
+              ownerModuleId: 'qa-spectrum',
+              signalType: SignalType.spectralData,
+              direction: PortDirection.output,
+            ),
+            timestampMicros: 47,
+            magnitudes: magnitudes,
+            sampleRate: 48000,
+            fftSize: 2048,
+          ),
+        );
+        expect(spectralNode.lastSpectralMagnitudes, magnitudes);
+        expect(spectralNode.processedEventsCount, 1);
 
         viewModel.toggleMasterSession();
         expect(viewModel.isSessionRunning, isTrue);
@@ -393,9 +493,21 @@ void main() {
       viewModel.renameModule(moduleId, 'Afinador de concierto');
       final preset = viewModel.exportToolPreset(moduleId);
       expect(preset.customTitle, 'Afinador de concierto');
+      expect(
+        () => viewModel.exportToolPreset('unknown-module'),
+        throwsStateError,
+      );
       await expectLater(
         viewModel.exportToolPresetToFile(moduleId),
         completion('${moduleId}_preset.tnt'),
+      );
+      await expectLater(
+        viewModel.saveProjectToFile(projectName: 'Mi Ensayo / Jazz'),
+        completion('/tmp/tunner docs/mi_ensayo___jazz.tunner'),
+      );
+      await expectLater(
+        viewModel.saveProjectToFile(filePath: '/tmp/explicit.tunner'),
+        completion('/tmp/explicit.tunner'),
       );
       viewModel.importToolPreset(
         const TunnerToolPreset(
@@ -418,6 +530,128 @@ void main() {
       expect(viewModel.activeModules, hasLength(1));
       expect(viewModel.activeModules.single.title, 'Blank Preset');
     });
+
+    test('empty file selections leave the rack unchanged', () async {
+      final viewModel = ModularRackViewModel(fileGateway: _EmptyGateway());
+      addTearDown(viewModel.dispose);
+      final initialCount = viewModel.activeModules.length;
+
+      expect(await viewModel.pickAndLoadProject(), isNull);
+      expect(await viewModel.pickAndImportToolPreset(), isNull);
+      expect(viewModel.activeModules, hasLength(initialCount));
+    });
+
+    test('orphaned rack nodes expose safe defaults and reject signals', () {
+      final viewModel = ModularRackViewModel();
+      addTearDown(viewModel.dispose);
+      final orphan = StandardRackNode(
+        nodeId: 'removed-metro',
+        moduleType: RackModuleType.practiceRecorder,
+        parentVm: viewModel,
+        acceptedTypes: {SignalType.audioPcm},
+      );
+
+      expect(orphan.isProcessingActive, isFalse);
+      expect(orphan.declaredInputPorts, isNotEmpty);
+      expect(orphan.declaredOutputPorts, isNotEmpty);
+      orphan.onReceiveAtomicSignal(
+        const ClockTickEvent(
+          eventId: 'orphan-clock',
+          sourcePort: ModularRackViewModel.masterClockOutputPort,
+          timestampMicros: 1,
+          tickIndex: 0,
+          beatsPerBar: 4,
+          bpm: 120,
+          tickDurationMs: 125,
+        ),
+      );
+      expect(orphan.processedEventsCount, 0);
+      expect(orphan.lastReceivedEvent, isNull);
+    });
+
+    test('binds and unbinds tuner calibration without feedback loops', () {
+      final tuner = TunerViewModel(
+        pitchService: NoOpPitchDetectorService(),
+        metronomeService: NoOpMetronomeService(),
+        seedDefaults: false,
+      );
+      final replacement = TunerViewModel(
+        pitchService: NoOpPitchDetectorService(),
+        metronomeService: NoOpMetronomeService(),
+        seedDefaults: false,
+      );
+      final viewModel = ModularRackViewModel(tunerViewModel: tuner);
+      addTearDown(viewModel.dispose);
+      addTearDown(tuner.dispose);
+      addTearDown(replacement.dispose);
+
+      expect(viewModel.lastReferenceA4Hz, tuner.referencePitch);
+      expect(viewModel.lastTemperamentName, tuner.selectedTemperament.id);
+
+      tuner.setReferencePitch(442);
+      expect(viewModel.lastReferenceA4Hz, 442);
+      expect(viewModel.lastTemperamentName, tuner.selectedTemperament.id);
+
+      viewModel.bindTunerViewModel(tuner);
+      viewModel.bindTunerViewModel(replacement);
+      tuner.setReferencePitch(444);
+      expect(viewModel.lastReferenceA4Hz, 442);
+
+      replacement.setReferencePitch(446);
+      expect(viewModel.lastReferenceA4Hz, 446);
+      viewModel.bindTunerViewModel(null);
+      replacement.setReferencePitch(448);
+      expect(viewModel.lastReferenceA4Hz, 446);
+    });
+
+    test(
+      'dispatches input PCM through global and explicit patchbay routes',
+      () async {
+        final input = _AudioInputEngine();
+        final viewModel = ModularRackViewModel(audioInputEngine: input);
+        addTearDown(viewModel.dispose);
+        addTearDown(input.dispose);
+
+        AudioPcmFrame frame(List<double> samples, int timestampMicros) =>
+            AudioPcmFrame(
+              samples: Float32List.fromList(samples),
+              rawBytes: Uint8List(samples.length * 2),
+              sampleRate: 48000,
+              channels: 1,
+              timestampMicros: timestampMicros,
+              rmsDb: -6,
+              peakDb: -3,
+            );
+
+        input.frames.add(frame([0.5, -0.5], 101));
+        await Future<void>.delayed(Duration.zero);
+        expect(viewModel.audioCaptureFrameCount, 2);
+        expect(viewModel.lastPcmRms, 0.5);
+        final tunerNode =
+            viewModel.signalBus.registeredNodes[viewModel
+                    .activeModules
+                    .first
+                    .moduleId]!
+                as StandardRackNode;
+        expect(tunerNode.lastPcmSamples, [0.5, -0.5]);
+
+        viewModel.addModule(RackModuleType.spectrogram);
+        final spectrogram = viewModel.activeModules.last;
+        viewModel.connectPorts(
+          ModularRackViewModel.masterAudioInputPort,
+          spectrogram.inputPorts.single,
+        );
+        input.frames.add(frame([0.25, 0.75], 102));
+        await Future<void>.delayed(Duration.zero);
+
+        expect(viewModel.audioCaptureFrameCount, 3);
+        expect(viewModel.lastPcmRms, closeTo(math.sqrt(0.3125), 1e-6));
+        final spectrogramNode =
+            viewModel.signalBus.registeredNodes[spectrogram.moduleId]!
+                as StandardRackNode;
+        expect(spectrogramNode.lastPcmSamples, [0.25, 0.75]);
+      },
+    );
 
     test(
       'instrument selection refreshes customization and disposed VM is inert',

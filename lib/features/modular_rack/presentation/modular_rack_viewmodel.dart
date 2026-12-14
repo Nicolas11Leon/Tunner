@@ -67,11 +67,10 @@ class StandardRackNode implements InteroperableModuleNode {
 
   @override
   bool get isProcessingActive {
-    final mod = _parentVm.activeModules.firstWhere(
-      (m) => m.moduleId == nodeId,
-      orElse: () => RackModuleEntity.standard(moduleType, -1, customId: nodeId),
-    );
-    return mod.isPoweredOn;
+    for (final module in _parentVm._activeModules) {
+      if (module.moduleId == nodeId) return module.isPoweredOn;
+    }
+    return false;
   }
 
   @override
@@ -228,12 +227,11 @@ class ModularRackViewModel extends ChangeNotifier {
     IStudioLogger? logger,
   }) : _storageRepo = storageRepository ?? const NoOpProjectStorageRepository(),
        _fileGateway = fileGateway,
-       _tunerViewModel = tunerViewModel,
        _logger = logger ?? const NoOpStudioLogger() {
     _initializeDefaultRack();
     _bindAudioInputEngine();
-    if (_tunerViewModel != null) {
-      bindTunerViewModel(_tunerViewModel!);
+    if (tunerViewModel != null) {
+      bindTunerViewModel(tunerViewModel);
     }
   }
 

@@ -153,6 +153,51 @@ void main() {
   );
 
   testWidgets(
+    'master console transport controls keep rack state coherent without tuner provider',
+    (tester) async {
+      final vm = ModularRackViewModel();
+      addTearDown(vm.dispose);
+
+      await tester.pumpWidget(
+        StudioThemeScope(
+          controller: StudioThemeController(),
+          child: MaterialApp(
+            home: Scaffold(body: MultitaskMasterConsoleWidget(viewModel: vm)),
+          ),
+        ),
+      );
+      await tester.pump();
+
+      expect(find.text('MULTITAREA: EN ESPERA'), findsOneWidget);
+      await tester.tap(find.byTooltip('Iniciar Sesión'));
+      await tester.pump();
+      expect(vm.isSessionRunning, isTrue);
+      expect(find.text('MULTITAREA: ACTIVA'), findsOneWidget);
+
+      await tester.tap(find.byTooltip('Grabar Sesión'));
+      await tester.pump();
+      expect(vm.isRecording, isTrue);
+      expect(find.text('MULTITAREA: GRABANDO & EN VIVO'), findsOneWidget);
+
+      await tester.tap(find.byTooltip('Detener Todo'));
+      await tester.pump();
+      expect(vm.isSessionRunning, isFalse);
+      expect(vm.isRecording, isFalse);
+      expect(find.text('MULTITAREA: EN ESPERA'), findsOneWidget);
+
+      await tester.tap(find.byTooltip('Presets de Sesión'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.textContaining('Preset Calentamiento'));
+      await tester.pump();
+      expect(vm.activeModules.map((module) => module.moduleType), [
+        RackModuleType.strobeTuner,
+        RackModuleType.harmonicDrone,
+        RackModuleType.metronome,
+      ]);
+    },
+  );
+
+  testWidgets(
     'US-5.2: StudioPatchbayModal resalta focusPort y evalua SynergyPolicyEngine',
     (tester) async {
       tester.view.physicalSize = const Size(1280, 900);

@@ -15,6 +15,12 @@ Elevar la cobertura de líneas medida por LCOV en `lib/core/` y `lib/features/` 
 
 El incremento mínimo requerido con el denominador observado es de 4.889 líneas cubiertas. El CI debe medir explícitamente ambos árboles de código y no sustituir esta meta por el porcentaje de todo `lib/`.
 
+### 1.1.1 Estado tras integrar PR #927
+
+La primera tranche se integró en `qa` como `ec33c1c3aafe2213be193f13d27ac78ea7c2ec21`. La última suite completa previa a los casos recientes de binding/PCM terminó con `4.134` aprobados y `37` omitidos y midió `67.410/77.772 (86,68%)`; `lib/core/` reportó `15.970/18.425 (86,68%)` y `lib/features/`, `51.440/59.347 (86,68%)`. Las diez suites focales actuales pasan conjuntamente 54 tests y `flutter analyze --no-pub --no-fatal-infos` quedó limpio tras los dos fixes del rack. La suite global debe repetirse antes de integrar para actualizar el LCOV y verificar estas últimas rutas.
+
+La suite completa repetida tras los fixes de binding/PCM y los casos de `TempoMap` terminó con `4.144` aprobados y `37` omitidos en 12:12; la salida fue 0 y todos los demás tests pasaron. El LCOV actual registra combinado `67.473/77.771 (86,76%)`, `lib/core/` `16.017/18.425 (86,93%)` y `lib/features/` `51.456/59.346 (86,71%)`; faltan 2.521 líneas cubiertas para llegar al 90% con el denominador observado. `flutter analyze --no-pub --no-fatal-infos` no encontró problemas. Las once suites focales QA-01 pasan 62 tests, incluido el nuevo lote de ocho escenarios de `TempoMap`. Después se añadió un test de widget de transporte y presets para `MultitaskMasterConsoleWidget`; su suite de cinco tests pasó completa. El último LCOV global todavía no incluye ese caso nuevo y debe repetirse tras completar más casos. No se ha cumplido todavía el gate de cobertura ni se ha abierto PR.
+
 ### 1.2 Límites del Alcance (Scope Boundaries)
 
 - **Incluido (In-Scope):**
@@ -37,13 +43,39 @@ El incremento mínimo requerido con el denominador observado es de 4.889 líneas
 
 ### Paso 1: Línea base y selección de huecos
 - [x] Ejecutar la suite completa y registrar cobertura real por árbol y módulo.
-- [ ] Seleccionar grupos de archivos con mayor impacto y rutas críticas verificables.
-- [ ] No introducir exclusiones para lograr artificialmente el porcentaje.
+- [x] Seleccionar grupos de archivos con mayor impacto y rutas críticas verificables.
+- [x] No introducir exclusiones para lograr artificialmente el porcentaje.
+
+Primer grupo priorizado según líneas no cubiertas: `studio_audio_channel.dart` (101, core), `main_shell_shortcuts.dart` (119, features) y `tuner_metronome_practice_controller.dart` (127, features). Se probarán transiciones, acciones y rutas de límite/error observables; no se cambiará producción salvo que una regresión reproducible lo justifique.
 
 ### Paso 2: Pruebas de comportamiento
 - [ ] Agregar pruebas por lotes pequeños, con escenarios normales, límites y errores para los módulos priorizados.
 - [ ] Mantener cada archivo de prueba enfocado y debajo del límite de 700 LOC.
 - [ ] Verificar los deltas de cobertura de forma local después de cada lote.
+
+Lote local en curso: `StudioAudioChannel` cubre transporte deshabilitado, formatos, eventos, loop, límites de volumen/velocidad y errores; los shortcuts cubren despacho y guardas de foco; el controlador del afinador cubre reconfiguración del metrónomo mientras reproduce, cambios de compás y avance temporizado de calentamiento; las acciones de archivo cubren resolución desde bytes/repositorio y conversión por formato. Seis suites focalizadas pasan conjuntamente. La medición consolidada une LCOV por ruta y línea; sus artefactos ignorados no forman parte de los cambios versionados.
+
+Lote de modelos musicales completado: los tests cubren round-trip, defaults, enum desconocido, score anidado y copia inmutable. En la unión actual, `InstrumentPartEntity` y `SongForm` quedaron en 33/33 y 43/43 líneas, respectivamente. El lote DSL/docking cubre 17/17 líneas de `TunnerDslToken` y 10/10 de `StudioPanelDescriptor`, incluidas comparaciones por posición del token.
+
+Siguiente lote: contratos de valor de `TunnerDslToken` y configuración inmutable de `StudioPanelDescriptor`; se cubrirán igualdad/hash/representación del token y defaults/reemplazo selectivo del descriptor.
+
+Lote DSL/docking validado. El lote de `TunnerThemePalette` cubre conversión entre la paleta Flutter y su DTO puro, deserialización hexadecimal tolerante, copia completa y tokens de contraste; la unión focal actual ejecuta 175/175 líneas de `tunner_theme.dart`.
+
+Lote `.tunner` completado: siete casos cubren upgrade y rollback de paquetes, conversión de ticks legacy/PPQ, mapas de tempo, entradas heterogéneas, valores límite, metadatos y paquetes sin score. `tunner_project_migrator.dart` queda en 100/100 líneas.
+
+En `MultitaskMasterConsoleWidget`, un caso nuevo valida transiciones reales play/record/stop y carga del preset de calentamiento, incluyendo la ruta cuando el `TunerViewModel` no está montado. La suite existente del widget pasa cinco casos.
+
+En `ModularRackViewModel`, los nuevos casos cubren telemetría espectral, exportación inválida y un nodo huérfano. El test confirmó que el nodo huérfano se marcaba activo; el getter ahora devuelve inactivo si el módulo no está montado y recorre la lista interna sin copiarla por cada señal. La suite completa terminó sin regresiones; aún quedan líneas de comportamiento del rack por cubrir.
+
+Siguiente caso del rack: vincular y desvincular `TunerViewModel`, comprobar la sincronización inicial de afinación, propagación de calibración al bus y prevención de retroalimentación al cambiar la referencia A4.
+
+La prueba encontró que el constructor preasignaba el tuner antes de invocar `bindTunerViewModel`, por lo que la guarda de identidad omitía registrar su listener. El constructor debe enlazar el argumento sin preasignarlo para asegurar que se ejecute el alta y la futura desvinculación.
+
+Siguiente caso observable: emisión de cuadros PCM desde el motor de entrada tanto en difusión global como con una ruta punto a punto del patchbay, comprobando telemetría RMS y entrega al módulo destino.
+
+Lote `TempoMap` completado: ocho pruebas cubren validación de eventos, normalización/duplicados, serialización tolerante, equivalencia de tempo por figura, integración de rampas y conversiones en límites no positivos/no finitos. Suite focal verde; la suite completa volvió a ejecutarse y el LCOV consolidado queda en 86,76%.
+
+El primer caso adicional del rack reproduce un defecto de estado: un `StandardRackNode` huérfano heredaba `isPoweredOn` del módulo sintético usado para resolver sus puertos. La implementación se ajustará para que la ausencia del módulo implique inactividad; las rutas de puertos conservan su fallback para poder limpiar registros del bus.
 
 ### Paso 3: Gate reproducible
 - [ ] Hacer que el analizador LCOV acepte de forma explícita los prefijos objetivo y rechace reportes vacíos/incompletos.
