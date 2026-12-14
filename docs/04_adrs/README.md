@@ -332,6 +332,19 @@
 - [0290: ADR: Inyección del motor FFI en la matriz de audio](0290_mcp_audio_matrix_ffi_injection.md)
 - [0291: ADR-0291: Límite LOC en fuentes modificadas de CI](0291_arch21_loc_limit_changed_sources_ci.md)
 - [0292: ADR-0292: Inyección explícita de logger en los composition roots](0292_explicit_logger_composition_roots.md)
+- [0292: ADR-0292: Configuración de estabilidad de afinación](0292_tuner_pitch_stability_configuration.md)
+- [0293: ADR-0293: Estado privado de rampas DSP](0293_dsp04_estado_privado_rampas.md)
+- [0294: ADR-0294: Catálogo de constantes DSP documentadas](0294_catalogo_constantes_dsp.md)
+- [0295: ADR-0295: Mixin de partes para síntesis de stems](0295_stem_synthesizer_part_mixins.md)
+- [0296: ADR-0296: Renderizador offline de partituras por partes](0296_offline_score_renderer_parts.md)
+- [0297: ADR-0297: Rutas lógicas uniformes para el workspace (ARCH-09)](0297_arch09_workspace_paths.md)
+- [0298: ADR-0298: Composición de adaptadores de Terminal OS](0298_terminal_os_adapter_composition.md)
+- [0299: ADR-0299: Puerto de launcher del explorador del sistema](0299_system_explorer_launcher_port.md)
+
+### ADR-0301 a ADR-0310
+
+- [0309: ADR-0309: Productor nativo de archivo sobre ring SPSC acotado](0309_native_file_streaming_producer.md)
+
 - [0301: ADR-0301: Lectura de archivos de usuario desde presentación mediante gateways](0301_presentation_file_reads_via_gateway.md)
 - [0302: ADR-0302: Observabilidad de fallbacks operativos](0302_arch17_observable_fallback_failures.md)
 - [0308: ADR-0308: Acotar warnings del proveedor miniaudio (DSP-14)](0308_dsp14_vendor_warning_boundary.md)
@@ -350,5 +363,3 @@
 - [ARCH-06: Pipeline OMR](arch_06_omr_pipeline.md)
 - [ARCH-01: Puerto de motor de audio](audio_engine_port_arch01.md)
 - [ARCH-02: Puerto de transporte de reloj](clock_transport_port_arch02.md)
-- [0309: ADR-0309: Productor nativo de archivo sobre ring SPSC acotado](0309_native_file_streaming_producer.md)
-
