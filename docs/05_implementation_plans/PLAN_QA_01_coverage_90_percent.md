@@ -41,7 +41,7 @@ La suite completa repetida tras los fixes de binding/PCM y los casos de `TempoMa
 - **Medición:** Cobertura de líneas LCOV por `LF` y `LH`, con unión de shards por ruta y línea, limitada a fuentes bajo `lib/core/` y `lib/features/`.
 - **Estructura:** El CI reportó `modular_rack_viewmodel.dart` con 1.495 LOC (límite 700), por lo que el análisis, cobertura y gate posterior se omitieron. ADR-0326 documenta su extracción a `part` files del mismo library; se conservan imports públicos, privacidad, clases y contratos.
 
-La ejecución inicial de CI para PR #928 (run 1211) confirmó un único fallo: `scripts/check_loc_limit.py` encontró `modular_rack_viewmodel.dart` con 1.495 LOC. Los demás jobs, incluidos los cuatro shards, benchmarks DSP-05 AOT en Ubuntu/macOS, builds Android/Linux, MCP AOT, integración Xvfb y compiladores C estrictos, pasaron. Por el fallo temprano, análisis y LCOV se omitieron. La implementación se extrajo en tres mixins privados en `part` files del mismo library, manteniendo `ModularRackViewModel` como API pública y cada archivo debajo de 700 LOC. El análisis y las suites de rack pasan localmente; falta subir el fix y comprobar los jobs omitidos en una nueva ejecución de CI.
+La ejecución inicial de CI para PR #928 (run 1211) encontró `modular_rack_viewmodel.dart` con 1.495 LOC frente al máximo de 700. Se extrajeron señales, gestión de módulos y persistencia/proyectos a unidades privadas `part`, y la prueba ARCH-2 se actualizó para aceptar solo estas unidades documentadas. CI #1213 y el escaneo de secretos #235 terminaron completamente verdes; `flutter analyze --no-pub --no-fatal-infos` no reporta issues. La PR se fusionó a `qa` en `455d2b37edbc3d14762141e7538b576bcaab1c8f`. Suite completa local: 4.145 aprobados, 37 omitidos. LCOV: `67.498/77.774 = 86,7874%` combinando `lib/core/` y `lib/features/`; quedan aproximadamente 2.499 líneas ejecutables cubiertas para alcanzar el 90%. La PR completó una tranche; QA-01 continúa abierto.
 
 ## 3. Plan Paso a Paso de Ejecución (Step-by-Step Roadmap)
 
@@ -96,7 +96,14 @@ El primer caso adicional del rack reproduce un defecto de estado: un `StandardRa
 - [x] Verificar comportamiento del rack, señalbus, potencia y persistencia (22 tests) y ejecutar análisis estático limpio.
 - [x] Revisar CI #1212: LOC y los jobs nativos/builds pasaron; el shard 2/4 detectó que ARCH-2 requiere registrar explícitamente los nuevos archivos `part`.
 - [x] Añadir las cuatro unidades del rack a la allowlist explícita de ARCH-2 y conservar el rechazo de cualquier unidad no documentada.
-- [ ] Actualizar la PR y verificar el límite LOC, análisis, LCOV y suite completa en CI.
+- [x] Actualizar la PR, comprobar límite LOC, análisis, LCOV y suite completa; CI #1213 y secret scan #235 pasaron y la PR quedó integrada en `qa`.
+
+### Paso 6: Profundizar evaluación y transiciones de práctica del afinador
+- [x] Cubrir `TunerMetronomePracticeController`: Smart Wait tras count-in, evaluación de nota con ataque/sustain, informe manual y transiciones de tick.
+- [x] Medir el foco en `lib/features/tuner/presentation/controllers/tuner_metronome_practice_controller.dart`: `301/365` líneas (`82,47%`) con la suite focal; la ejecución focal anterior marcaba `286/361` (`79,22%`). La cobertura global se volverá a medir con LCOV fusionado en CI.
+- [ ] Ejecutar tests focales, análisis estático, LCOV consolidado y suite CI; fusionar esta tranche antes de abrir la siguiente.
+
+Hallazgo confirmado con test de regresión basado en UC-09: la guarda de Smart Wait devolvía en el primer tick tras el count-in con `currentSubTick == -1`, por lo que la evaluación acústica permanecía inactiva y el reloj no podía reanudar. Se corrigió la inicialización/evaluación del tick retenido y se verifica la reanudación en la misma posición.
 
 ## 4. Estrategia de Rollback (Plan de Contingencia)
 
