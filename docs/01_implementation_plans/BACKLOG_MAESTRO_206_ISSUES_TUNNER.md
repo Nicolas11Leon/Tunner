@@ -1,18 +1,18 @@
-# Backlog Maestro Auditado y Priorizado de Tunner (205 Issues)
+# Backlog Maestro Auditado y Priorizado de Tunner (206 Issues)
 
 - **Estado:** Auditado y sincronizado con GitHub
 - **Total de Épicas:** 10
-- **Total de User Stories / Issues:** 205
+- **Total de User Stories / Issues:** 206
 - **Ordenamiento:** Épica -> Prioridad (`P0` a `P3`) -> US -> Agente Experto -> Importancia -> Dificultad (SP Fibonacci)
 
-Revisión del 13 de diciembre de 2026. Las historias de arquitectura se cotejaron con el código, issues y CI/PR actuales; se ajustaron los alcances vigentes y se marcaron las historias ya satisfechas. La auditoría original de las 205 historias sigue disponible en [Auditoría y ampliación del backlog](../05_audits/2026-12-10_auditoria_qa.md).
+Revisión del 13 de diciembre de 2026. Las historias de arquitectura se cotejaron con el código, issues y CI/PR actuales; se ajustaron los alcances vigentes y se marcaron las historias ya satisfechas. El inventario suma el seguimiento DSP-18-FU (#911), para 206 issues. La auditoría original de las 205 historias sigue disponible en [Auditoría y ampliación del backlog](../05_audits/2026-12-10_auditoria_qa.md).
 
 ## Resumen Ejecutivo por Épica
 
 | Épica | Milestone | Agente Experto Principal | Issues | P0 | P1 | P2 | P3 | Story Points |
 | :--- | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
 | `ARCH` | E01 - Arquitectura Limpia, Desacoplamiento y Cero Ciclos SCC | `agent:clean-architect` | 21 | 4 | 6 | 9 | 2 | 85 |
-| `DSP` | E02 - Motor de Audio C11, DSP en Tiempo Real y FFI | `agent:c11-dsp-engineer` | 21 | 2 | 8 | 9 | 2 | 117 |
+| `DSP` | E02 - Motor de Audio C11, DSP en Tiempo Real y FFI | `agent:c11-dsp-engineer` | 22 | 2 | 9 | 9 | 2 | 122 |
 | `DJ` | E03 - Consola DJ Pro, Stems, Beatgrid y Hardware | `agent:dj-audio-specialist` | 21 | 0 | 9 | 10 | 2 | 92 |
 | `TUNER` | E04 - Afinador Acústico, Detección Polifónica y Temperamentos | `agent:acoustics-pitch-scientist` | 21 | 0 | 7 | 10 | 4 | 78 |
 | `NOTATION` | E05 - Partituras SMuFL, MusicXML, OMR y Editor | `agent:smufl-notation-architect` | 20 | 0 | 6 | 11 | 3 | 86 |
@@ -21,7 +21,7 @@ Revisión del 13 de diciembre de 2026. Las historias de arquitectura se cotejaro
 | `PEDAGOGY` | E08 - Suite Pedagógica, Estudios Simulables y Ear Training | `agent:pedagogy-musicologist` | 20 | 0 | 5 | 10 | 5 | 74 |
 | `UX` | E09 - UX/UI, Accesibilidad, Atajos y Fluidez 120 FPS | `agent:flutter-ux-120fps` | 20 | 0 | 5 | 12 | 3 | 81 |
 | `QA` | E10 - QA Automatizado, CI/CD, MCP y Documentación | `agent:qa-ci-security-lead` | 21 | 0 | 10 | 6 | 5 | 85 |
-| **TOTAL** | **10 Épicas** | **10 Agentes Especialistas** | **205** | **6** | **68** | **95** | **36** | **862** |
+| **TOTAL** | **10 Épicas** | **10 Agentes Especialistas** | **206** | **6** | **69** | **95** | **36** | **867** |
 
 ---
 ## E01 - Arquitectura Limpia, Desacoplamiento y Cero Ciclos SCC
@@ -67,6 +67,7 @@ Revisión del 13 de diciembre de 2026. Las historias de arquitectura se cotejaro
 | [DSP-05](https://github.com/Nicolas11Leon/Tunner/issues/652) | `P1-high` | `agent:c11-dsp-engineer` | Alta (4/5) | **5** | **Implementar analizador de espectro FFT en tiempo real en C11 con lectura lock-free desde Dart** — Acelerar visualizadores espectrales sin sobrecargar el isolate de UI. |
 | [DSP-09](https://github.com/Nicolas11Leon/Tunner/issues/654) | `P1-high` | `agent:c11-dsp-engineer` | Alta (4/5) | **3** | **Agregar detección automática de xruns/buffer underruns en callback de miniaudio** — Exponer contador atómico de xruns para diagnóstico de rendimiento en vivo. |
 | [DSP-14](https://github.com/Nicolas11Leon/Tunner/issues/659) | `P1-high` | `agent:c11-dsp-engineer` | Alta (4/5) | **2** | **Eliminar warnings de compilación clang/gcc en native/engine/*.c bajo -Wall -Wextra** — Asegurar compilación C11 limpia en Linux, macOS, Windows y Android NDK. |
+| [DSP-18-FU](https://github.com/Nicolas11Leon/Tunner/issues/911) | `P1-high` | `agent:c11-dsp-engineer` | Alta (4/5) | **5** | **Ampliar la sonda de seguridad RT al callback real de miniaudio, captura y fuentes pull** — Verificar heap y locks en rutas integradas sin hardware; follow-up independiente del DSP-18 completado (#664). |
 | [DSP-03](https://github.com/Nicolas11Leon/Tunner/issues/649) | `P2-medium` | `agent:c11-dsp-engineer` | Media (3/5) | **8** | **Implementar panner binaural HRTF ligero en C11 para modo práctica con auriculares** — Integrar espacialización 3D en tiempo real para el preset Headphone Binaural Practice. |
 | [DSP-12](https://github.com/Nicolas11Leon/Tunner/issues/661) | `P2-medium` | `agent:c11-dsp-engineer` | Media (3/5) | **8** | **Agregar cancelación adaptativa de eco acústico (AEC) en bucle de práctica** — Evitar que el metrónomo o backing track contamine la detección de tono del afinador. |
 | [DSP-15](https://github.com/Nicolas11Leon/Tunner/issues/660) | `P2-medium` | `agent:c11-dsp-engineer` | Media (3/5) | **8** | **Implementar pool de voces polifónicas lock-free en C11 para síntesis MIDI/SF2** — Evitar recortes de notas en acordes densos y pasajes rápidos de piano/orquesta. |
