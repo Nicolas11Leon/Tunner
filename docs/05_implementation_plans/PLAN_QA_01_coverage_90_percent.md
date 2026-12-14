@@ -161,7 +161,7 @@ CI #1215 pasó todos los jobs para PR #929; cobertura global reportada: `75.766/
 - [x] Corregir el overflow horizontal de 119 px descubierto en el encabezado de la guía de atajos a 800×600; el título se adapta y `tester.takeException()` devuelve `null`.
 - [x] Verificar breadcrumb y elemento activo en la pestaña activa, más el límite superior de índice de navegación.
 - [x] Suites focales combinadas: 32 tests aprobados; `MainShellFileActions` subió de 239/290 (82,41%) a 274/290 (94,48%), +35 líneas cubiertas; análisis y LOC limpios.
-- [ ] Medir LCOV focal/consolidado, ejecutar análisis/LOC/CI y fusionar esta tranche en `qa`.
+- [x] CI #937: los 4 shards, análisis, builds, integración Xvfb, MCP AOT, native C y DSP-05 pasaron; LCOV global `lib/` 75.888/88.172 (86,07%), +8 líneas respecto de CI #936. PR #937 se integró en `qa` como `6efbc2ce838209ff5e3b8e8cf4b53a72335ecef6`.
 
 ## 4. Estrategia de Rollback (Plan de Contingencia)
 
@@ -176,3 +176,11 @@ CI #1215 pasó todos los jobs para PR #929; cobertura global reportada: `75.766/
 - [ ] Sin nuevas exclusiones de cobertura ni pruebas que solo ejerciten implementación trivial.
 - [ ] Código y documentación cumplen `AGENTS.md`, archivos modificados <=700 LOC y cero SCC nuevos.
 - [ ] PR único hacia `qa`, CI verde e issue #810 cerrado con evidencia.
+
+### Paso 15: Interacciones restantes de RackUnitCard
+- [x] Medición inicial de cuatro suites de rack: 20 tests pasaron; `RackUnitCard` quedó en 556/648 líneas ejecutables (85,80%). Se seleccionan ramas aún no observadas por la suite: cancelar rename, quitar desde la tarjeta, badge conectado y límites de ventana flotante.
+- [x] Verificar límites de ventana flotante: al ampliar a 95% del ancho y 90% del alto, la posición se vuelve a limitar para mantener el panel dentro del viewport.
+- [x] Dividir las subvistas en libraries `part` con extensiones privadas; ADR-0327. Archivos resultantes: 687, 448 y 583 LOC.
+- [x] Añadir pruebas observables de cancelar rename, quitar módulo desde la tarjeta, abrir patchbay desde un puerto conectado y mover/redimensionar ventana; 23 tests focales pasan tras el refactor.
+- [x] LCOV focal: 571/661 líneas (86,38%) en la library de RackUnitCard, +15 líneas ejecutadas frente a la medición inicial; `flutter analyze --no-pub --no-fatal-infos` limpio.
+- [ ] Medir LCOV focal y global en CI; analizar fallos, corregirlos y fusionar la tranche verde en `qa`.
