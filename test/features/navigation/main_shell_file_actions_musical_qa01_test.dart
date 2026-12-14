@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:tunner/core/design_system/studio_design_system.dart';
 import 'package:tunner/core/audio/domain/canonical_wav_codec.dart';
+import 'package:tunner/core/audio/domain/i_audio_transcoder_port.dart';
 import 'package:tunner/core/file_system/domain/i_studio_workspace_file_system.dart';
 import 'package:tunner/core/file_system/domain/studio_file_system_node.dart';
 import 'package:tunner/core/file_system/domain/studio_file_type.dart';
@@ -32,6 +33,28 @@ class _SuccessfulScoreParser implements IScoreParserService {
   }) async => result();
 }
 
+class _Mp3Transcoder implements IAudioTranscoderPort {
+  final Uint8List wavBytes;
+  int calls = 0;
+
+  _Mp3Transcoder(this.wavBytes);
+
+  @override
+  bool isSupportedCompressedExtension(String extension) =>
+      extension.toLowerCase() == 'mp3';
+
+  @override
+  Future<Uint8List?> transcodeToWav16BitPcm(
+    Uint8List inputBytes, {
+    required String fileExtension,
+    int targetSampleRate = 44100,
+    int channels = 1,
+  }) async {
+    calls++;
+    return wavBytes;
+  }
+}
+
 Uint8List _wavBytes() => const CanonicalWavCodec().encodeMono16Bit(
   List<double>.generate(128, (index) => index.isEven ? 0.2 : -0.2),
 );
@@ -46,10 +69,21 @@ StudioFileEntity _audioFile() => StudioFileEntity(
   payload: _wavBytes(),
 );
 
+StudioFileEntity _compressedAudioFile() => StudioFileEntity(
+  id: 'compressed-track.mp3',
+  name: 'compressed-track.mp3',
+  relativePath: '/workspace/compressed-track.mp3',
+  modifiedAtMicros: 1,
+  extension: 'mp3',
+  fileType: StudioFileType.audioWav,
+  payload: Uint8List.fromList([1, 2, 3, 4]),
+);
+
 Future<({MainShellContext shell, MainShellFileActions actions})> _mount(
   WidgetTester tester,
-  TunerViewModel viewModel,
-) async {
+  TunerViewModel viewModel, {
+  IAudioTranscoderPort? audioTranscoder,
+}) async {
   late MainShellContext shell;
   late MainShellFileActions actions;
   await tester.pumpWidget(
@@ -68,6 +102,9 @@ Future<({MainShellContext shell, MainShellFileActions actions})> _mount(
                   isMounted: () => context.mounted,
                   updateState: (callback) => callback(),
                 )..currentIndex = 0;
+                if (audioTranscoder != null) {
+                  shell.audioTranscoder = audioTranscoder;
+                }
                 actions = MainShellFileActions(shell);
                 return const Scaffold(body: SizedBox.expand());
               },
@@ -265,5 +302,48 @@ void main() {
       harness.shell.testDjConsoleViewModel!.deckB.trackTitle,
       'transcription.wav',
     );
+  });
+
+  testWidgets('compressed audio loads Deck A and transcribes its WAV', (
+    tester,
+  ) async {
+    final previousIsolateSetting =
+        DjVmTrackLoaderController.runAnalysisInIsolate;
+    DjVmTrackLoaderController.runAnalysisInIsolate = false;
+    addTearDown(
+      () => DjVmTrackLoaderController.runAnalysisInIsolate =
+          previousIsolateSetting,
+    );
+    late ParsedScoreResult parsedResult;
+    final vm = TunerViewModel(
+      scoreImporterService: _SuccessfulScoreParser(() => parsedResult),
+    );
+    final importedPackage = vm.createWorkspaceScore(
+      title: 'Transcoded score',
+      bpm: 100,
+      timeSignature: TimeSignature.commonTime44,
+      initialMeasures: 1,
+    );
+    parsedResult = ParsedScoreResult(
+      package: importedPackage,
+      format: 'WAV',
+      totalMeasures: importedPackage.totalMeasures,
+      totalNotes: 0,
+    );
+    addTearDown(vm.dispose);
+    final transcoder = _Mp3Transcoder(_wavBytes());
+    final harness = await _mount(tester, vm, audioTranscoder: transcoder);
+    addTearDown(harness.shell.disposeViewModels);
+
+    await harness.actions.handleOpenFile(_compressedAudioFile());
+    await tester.pump();
+
+    expect(transcoder.calls, 1);
+    expect(harness.shell.currentIndex, 5);
+    expect(
+      harness.shell.testDjConsoleViewModel!.deckA.trackTitle,
+      'compressed-track.mp3',
+    );
+    expect(vm.activePackage.id, importedPackage.id);
   });
 }
