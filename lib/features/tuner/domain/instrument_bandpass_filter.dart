@@ -35,6 +35,12 @@ class InstrumentBandpassFilter {
       samples[i] = low.process(high.process(samples[i]));
     }
   }
+
+  /// Borra memoria de estado de los biquads sin reconstruir coeficientes.
+  void reset() {
+    _high?.reset();
+    _low?.reset();
+  }
 }
 
 /// Coeficientes W3C Audio EQ Cookbook, Q=1/sqrt(2) (Butterworth).
@@ -59,5 +65,10 @@ class _Biquad {
     z1 = b1 * input - a1 * output + z2;
     z2 = b2 * input - a2 * output;
     return output;
+  }
+
+  void reset() {
+    z1 = 0;
+    z2 = 0;
   }
 }

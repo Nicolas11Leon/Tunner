@@ -9,6 +9,13 @@ import 'dart:math' as math;
 /// derivacion completa, con tablas por $f_s$, esta en
 /// `docs/03_technical_specifications/capture_pipeline_zero_copy_and_effective_sample_rate_specification.md`.
 abstract final class TunerDspConstants {
+  /// Umbral RMS de MPM expresado en dBFS: $20\log_{10}(0.005) = -46.0206$.
+  /// Se comparte con el productor para dejar de despachar PCM tras el silencio.
+  static const double workerSilenceThresholdDbfs = -46.020599913279624;
+
+  /// Duración continua de muestras bajo el umbral antes de dormir el worker.
+  static const int workerSilenceSleepAfterMicros = 2000000;
+
   /// Fundamental mas grave que debe resolverse: $A_0 = 27.5\text{ Hz}$.
   static const double lowestFundamentalHz = 27.5;
 
