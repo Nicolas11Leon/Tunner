@@ -184,4 +184,10 @@ CI #1215 pasó todos los jobs para PR #929; cobertura global reportada: `75.766/
 - [x] Añadir pruebas observables de cancelar rename, quitar módulo desde la tarjeta, abrir patchbay desde un puerto conectado y mover/redimensionar ventana; 23 tests focales pasan tras el refactor.
 - [x] LCOV focal: 571/661 líneas (86,38%) en la library de RackUnitCard, +15 líneas ejecutadas frente a la medición inicial; `flutter analyze --no-pub --no-fatal-infos` limpio.
 - [x] Diagnosticar fallo de CI ARCH-2 en shard 1: sus tres archivos nuevos `part` no estaban en la allowlist. Se añadió la deuda documentada por ADR-0327; ARCH-2 pasó localmente (3/3).
-- [ ] Medir LCOV focal y global en CI; analizar fallos, corregirlos y fusionar la tranche verde en `qa`.
+- [x] CI #938: ARCH-2, los 4 shards, análisis, builds, Xvfb, MCP AOT, native C y DSP-05 pasaron; LCOV global `lib/` 75.907/88.185 (86,08%), +19 líneas frente a CI #937. PR #938 se integró en `qa` como `50427cf3af39041f1ef407c57fe1d949481d6750`.
+
+### Paso 16: Medición de cobertura OMR e importación PDF
+- [x] Medir LCOV ejecutando 64 pruebas de OMR/PDF/MusicXML existentes. La medición focal encontró `pdf_graphics_tokenizer.dart` en 42/79 (53,2%) y `pdf_graphics_operators.dart` en 143/210 (68,1%); `PdfScoreParser` ya está en 81/82 (98,8%) y no requiere casos redundantes.
+- [x] Cubrir mediante importación funcional comentarios, literales PDF con escapes/anidamiento, diccionarios, hexadecimales, arreglos, texto, matrices de texto, curvas Bézier, trazados cerrados y rutas sin `moveto` explícito; verificar que el score conserva compases y notas.
+- [x] Añadir dos regresiones funcionales en `pdf_score_parser_test.dart`; las suites focales OMR/PDF/MusicXML pasan 66/66. LCOV focal: tokenizer 79/79 (100%) y operadores gráficos 210/210 (100%).
+- [ ] Ejecutar análisis, LOC y CI completa; diagnosticar y corregir cualquier fallo antes de fusionar en `qa`.
