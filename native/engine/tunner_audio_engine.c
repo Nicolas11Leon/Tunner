@@ -21,6 +21,12 @@ TUNNER_ENGINE_EXPORT TunnerAudioEngine* tunner_engine_create(
     atomic_init(&engine->dropped_commands, 0u);
     atomic_init(&engine->capture_overruns, 0u);
     atomic_init(&engine->meters_seq, 0u);
+    atomic_init(&engine->latency_info_seq, 0u);
+    atomic_init(&engine->latency_configured_sample_rate, engine->sample_rate);
+    atomic_init(&engine->latency_configured_block_frames, engine->block_size);
+    atomic_init(&engine->latency_playback_sample_rate, 0u);
+    atomic_init(&engine->latency_playback_period_frames, 0u);
+    atomic_init(&engine->latency_playback_available, 0u);
     atomic_init(&engine->cmd_queue.write_idx, 0u);
     atomic_init(&engine->cmd_queue.read_idx, 0u);
     atomic_init(&engine->capture_ring.write_idx, 0u);
@@ -221,6 +227,14 @@ TUNNER_ENGINE_EXPORT int32_t tunner_engine_start_duplex(TunnerAudioEngine* engin
         engine->device_initialized = 1;
         res = ma_device_start(&engine->device);
         if (res == MA_SUCCESS) {
+            const uint32_t playback_rate = engine->device.playback.internalSampleRate;
+            const uint32_t playback_period =
+                engine->device.playback.internalPeriodSizeInFrames;
+            _tunner_latency_info_publish(
+                engine, engine->sample_rate, engine->block_size,
+                playback_rate, playback_period,
+                playback_rate > 0u && playback_period > 0u ? 1u : 0u
+            );
             atomic_store_explicit(&engine->is_running, 1, memory_order_release);
             return 0;
         }
@@ -249,6 +263,13 @@ TUNNER_ENGINE_EXPORT int32_t tunner_engine_start_duplex(TunnerAudioEngine* engin
         engine->device_initialized = 0;
         return (int32_t)res;
     }
+    const uint32_t playback_rate = engine->device.playback.internalSampleRate;
+    const uint32_t playback_period = engine->device.playback.internalPeriodSizeInFrames;
+    _tunner_latency_info_publish(
+        engine, engine->sample_rate, engine->block_size,
+        playback_rate, playback_period,
+        playback_rate > 0u && playback_period > 0u ? 1u : 0u
+    );
     atomic_store_explicit(&engine->is_running, 1, memory_order_release);
     return 0;
 #else
@@ -266,6 +287,9 @@ TUNNER_ENGINE_EXPORT void tunner_engine_stop_duplex(TunnerAudioEngine* engine) {
         engine->device_initialized = 0;
     }
 #endif
+    _tunner_latency_info_publish(
+        engine, engine->sample_rate, engine->block_size, 0u, 0u, 0u
+    );
     atomic_store_explicit(&engine->is_running, 0, memory_order_release);
 }
 

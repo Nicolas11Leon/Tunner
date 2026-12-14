@@ -164,6 +164,15 @@ typedef struct TunnerEngineMeters {
     float bus_peak[TUNNER_ENGINE_MAX_BUSES];
 } TunnerEngineMeters;
 
+/** Configuración C11 y periodo de playback reportado por el backend, no latencia acústica. */
+typedef struct TunnerEngineLatencyInfo {
+    uint32_t configured_sample_rate;
+    uint32_t configured_block_frames;
+    uint32_t playback_sample_rate;
+    uint32_t playback_period_frames;
+    uint32_t playback_available;
+} TunnerEngineLatencyInfo;
+
 /**
  * Callback opcional de fuente nativa pull por pista (sin asignaciones ni bloqueos).
  */
@@ -369,6 +378,12 @@ TUNNER_ENGINE_EXPORT const TunnerEngineMeters* tunner_engine_get_meters_ptr(
 TUNNER_ENGINE_EXPORT int32_t tunner_engine_read_meters(
     const TunnerAudioEngine* engine,
     TunnerEngineMeters* out_meters
+);
+
+/** Lee una vez un snapshot de configuración/período; -1 si no es consistente. */
+TUNNER_ENGINE_EXPORT int32_t tunner_engine_read_latency_info(
+    const TunnerAudioEngine* engine,
+    TunnerEngineLatencyInfo* out_info
 );
 
 /**

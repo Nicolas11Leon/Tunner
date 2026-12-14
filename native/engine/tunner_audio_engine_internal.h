@@ -237,6 +237,12 @@ struct TunnerAudioEngine {
     atomic_uint_least64_t dropped_commands;
     atomic_uint_least64_t capture_overruns;
     atomic_uint_least64_t meters_seq;
+    atomic_uint latency_info_seq;
+    atomic_uint latency_configured_sample_rate;
+    atomic_uint latency_configured_block_frames;
+    atomic_uint latency_playback_sample_rate;
+    atomic_uint latency_playback_period_frames;
+    atomic_uint latency_playback_available;
 
     TunnerCommandQueue cmd_queue;
     TunnerTrack tracks[TUNNER_ENGINE_MAX_TRACKS];
@@ -275,6 +281,38 @@ struct TunnerAudioEngine {
     char selected_cue_output_device_id[256];
 #endif
 };
+
+static inline void _tunner_latency_info_publish(
+    TunnerAudioEngine* engine,
+    uint32_t configured_sample_rate,
+    uint32_t configured_block_frames,
+    uint32_t playback_sample_rate,
+    uint32_t playback_period_frames,
+    uint32_t playback_available
+) {
+    atomic_fetch_add_explicit(&engine->latency_info_seq, 1u, memory_order_acq_rel);
+    atomic_store_explicit(
+        &engine->latency_configured_sample_rate, configured_sample_rate,
+        memory_order_relaxed
+    );
+    atomic_store_explicit(
+        &engine->latency_configured_block_frames, configured_block_frames,
+        memory_order_relaxed
+    );
+    atomic_store_explicit(
+        &engine->latency_playback_sample_rate, playback_sample_rate,
+        memory_order_relaxed
+    );
+    atomic_store_explicit(
+        &engine->latency_playback_period_frames, playback_period_frames,
+        memory_order_relaxed
+    );
+    atomic_store_explicit(
+        &engine->latency_playback_available, playback_available,
+        memory_order_relaxed
+    );
+    atomic_fetch_add_explicit(&engine->latency_info_seq, 1u, memory_order_release);
+}
 
 static inline void _tunner_sidechain_update_coefficients(
     TunnerTrack* track,

@@ -1,8 +1,10 @@
 import 'audio_device_entity.dart';
+import 'audio_engine_latency_metrics.dart';
 import 'i_master_bus_audio_tap.dart';
 
 /// Operaciones nativas que necesita la matriz de dispositivos y masterización.
 abstract interface class INativeAudioEnginePort implements IMasterBusAudioTap {
+  AudioEngineLatencyMetrics? readLatencyMetrics();
   List<AudioDeviceEntity> listPlaybackDevices();
   int reconfigure({required int sampleRate, required int blockSize});
   int selectOutputDevice(String deviceId);

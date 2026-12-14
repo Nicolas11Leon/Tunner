@@ -327,6 +327,24 @@ mixin _NativeEnginePcm on _NativeEngineBindings {
     return TunnerEngineMetersSnapshot.fromStruct(buf.ref);
   }
 
+  @override
+  AudioEngineLatencyMetrics? readLatencyMetrics() {
+    final info = _res.latencyInfoCopyBuf;
+    if (!isNativeAvailable || info == null) return null;
+    if (_readLatencyInfoFn(_res.enginePtr, info) != 0) return null;
+    final value = info.ref;
+    return AudioEngineLatencyMetrics(
+      configuredSampleRate: value.configuredSampleRate,
+      configuredBlockFrames: value.configuredBlockFrames,
+      playbackSampleRate: value.playbackAvailable == 1
+          ? value.playbackSampleRate
+          : null,
+      playbackPeriodFrames: value.playbackAvailable == 1
+          ? value.playbackPeriodFrames
+          : null,
+    );
+  }
+
   DecodedAudioResult? decodeAudioMemory(Uint8List bytes) {
     if (!isNativeAvailable || bytes.isEmpty) return null;
     final dataPtr = calloc<Uint8>(bytes.length);

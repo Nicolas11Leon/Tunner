@@ -111,6 +111,14 @@ external int _nativeReadMeters(
   Pointer<TunnerEngineMetersStruct> outMeters,
 );
 
+@Native<Int32 Function(Pointer<Void>, Pointer<TunnerEngineLatencyInfoStruct>)>(
+  symbol: 'tunner_engine_read_latency_info',
+)
+external int _nativeReadLatencyInfo(
+  Pointer<Void> engine,
+  Pointer<TunnerEngineLatencyInfoStruct> outInfo,
+);
+
 @Native<Uint32 Function()>(symbol: 'tunner_engine_get_command_queue_capacity')
 external int _nativeGetCommandQueueCapacity();
 

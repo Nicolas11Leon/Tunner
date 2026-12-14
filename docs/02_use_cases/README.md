@@ -361,6 +361,7 @@ El catálogo contiene **304 especificaciones** presentes en este directorio. Cad
 | 290 | [UC-290: Cargar y reproducir pista local larga en un Deck DJ](290_uc_dj22_file_backed_deck.md) |
 | 291 | [UC-291: Importar y preescuchar audio file-backed en Media Vault](291_uc_vault03_media_file_backed_streaming.md) |
 | 292 | [UC-292: Aplicar ducking entre pistas con sidechain](292_uc_dsp06_sidechain_ducking.md) |
+| 293 | [UC-293: Consultar el periodo de búfer estimado del motor C11](293_uc_dsp10_native_latency_metrics.md) |
 | 280 | [UC-280: Renderizado eficiente de la consola DJ (UX-07)](280_uc_ux07_dj_painter_efficiency.md) |
 
 ## Identificadores fuera de la secuencia principal

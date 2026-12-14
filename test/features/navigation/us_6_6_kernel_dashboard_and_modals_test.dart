@@ -234,39 +234,40 @@ void main() {
         },
       );
 
-      testWidgets(
-        'StudioDesktopAppShell renderiza bufferLatencyLabel dinamico',
-        (tester) async {
-          await tester.binding.setSurfaceSize(const Size(1280, 800));
-          addTearDown(() => tester.binding.setSurfaceSize(null));
+      testWidgets('StudioDesktopAppShell renderiza bufferLatencyLabel dinamico', (
+        tester,
+      ) async {
+        await tester.binding.setSurfaceSize(const Size(1280, 800));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
 
-          await tester.pumpWidget(
-            StudioThemeScope(
-              controller: StudioThemeController(
-                initialTokens: StudioDesignTokens.studioDark,
-              ),
-              child: MaterialApp(
-                home: StudioDesktopAppShell(
-                  currentBreadcrumb: 'Inicio',
-                  navigationSections: const [],
-                  activeItemId: 'home',
-                  activeView: const SizedBox(),
-                  onOpenSearch: () {},
-                  onOpenShortcuts: () {},
-                  bufferLatencyLabel:
-                      'BUFFER: 512 • LATENCIA: 10.7 ms (48.0 kHz)',
-                ),
+        await tester.pumpWidget(
+          StudioThemeScope(
+            controller: StudioThemeController(
+              initialTokens: StudioDesignTokens.studioDark,
+            ),
+            child: MaterialApp(
+              home: StudioDesktopAppShell(
+                currentBreadcrumb: 'Inicio',
+                navigationSections: const [],
+                activeItemId: 'home',
+                activeView: const SizedBox(),
+                onOpenSearch: () {},
+                onOpenShortcuts: () {},
+                bufferLatencyLabel:
+                    'PERIODO CALLBACK C11 CONFIGURADO: 512 frames • 48.0 kHz • 10.67 ms estimados',
               ),
             ),
-          );
-          await tester.pump(const Duration(milliseconds: 50));
+          ),
+        );
+        await tester.pump(const Duration(milliseconds: 50));
 
-          expect(
-            find.text('BUFFER: 512 • LATENCIA: 10.7 ms (48.0 kHz)'),
-            findsOneWidget,
-          );
-        },
-      );
+        expect(
+          find.text(
+            'PERIODO CALLBACK C11 CONFIGURADO: 512 frames • 48.0 kHz • 10.67 ms estimados',
+          ),
+          findsOneWidget,
+        );
+      });
 
       testWidgets(
         'ToolSearchModal abre HarmonicDroneModal y SpectralComparatorModal',

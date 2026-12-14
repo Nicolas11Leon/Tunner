@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import '../../domain/i_studio_listenable.dart';
 import '../../logging/domain/i_studio_logger.dart';
 import '../domain/audio_device_matrix_entity.dart';
+import '../domain/audio_engine_latency_metrics.dart';
 import '../domain/audio_profile_preset_entity.dart';
 import '../domain/i_studio_audio_device_matrix_service.dart';
 import '../domain/i_studio_audio_engine.dart';
@@ -18,14 +19,17 @@ import 'studio_master_capture_service.dart';
 import 'audio_matrix_native_control_synchronizer.dart';
 import 'audio_profile_preset_matrix_mapper.dart';
 import 'audio_matrix_channel_gain_plan.dart';
-import 'studio_master_dsp_chain_factory.dart';
 import 'audio_matrix_default_devices.dart';
 import 'audio_matrix_hardware_restore.dart';
+
+import 'studio_audio_device_matrix_native.dart';
 
 /// Orquesta matriz de dispositivos, DSP maestro y captura de audio en vivo.
 class StudioAudioDeviceMatrixService
     with StudioPureNotifierMixin
-    implements IStudioAudioDeviceMatrixService {
+    implements
+        IStudioAudioDeviceMatrixService,
+        INativeAudioLatencyMetricsProvider {
   final IStudioAudioEngine _outputEngine;
   final IStudioAudioInputEngine _inputEngine;
   final IStudioAudioHardwarePersistenceService? _persistenceService;
@@ -105,6 +109,10 @@ class StudioAudioDeviceMatrixService
   @override
   AudioDeviceMatrixEntity get matrix => _matrix;
   @override
+  AudioEngineLatencyMetrics get audioLatencyMetrics =>
+      _nativeAudioEngine?.readLatencyMetrics() ??
+      const AudioEngineLatencyMetrics.unavailable();
+  @override
   StudioStereoLevelMeterData get masterMeterData => _masterMeterData;
   @override
   Stream<StudioStereoLevelMeterData> get masterMeterStream =>
@@ -130,7 +138,7 @@ class StudioAudioDeviceMatrixService
   StudioMasterDynamicsProcessor get dynamicsProcessor => _dynamicsProcessor;
 
   void _initDspChain() {
-    final chain = StudioMasterDspChainFactory.create(_matrix);
+    final chain = StudioAudioMatrixNativeIntegration.createDspChain(_matrix);
     _filterLow = chain.low;
     _filterMid = chain.mid;
     _filterHigh = chain.high;
@@ -138,19 +146,17 @@ class StudioAudioDeviceMatrixService
     _syncNativeMasterDsp();
   }
 
-  void _syncNativeMasterDsp() {
-    AudioMatrixNativeControlSynchronizer.syncMasterDsp(
-      _nativeAudioEngine,
-      _matrix,
-    );
-  }
+  void _syncNativeMasterDsp() =>
+      StudioAudioMatrixNativeIntegration.syncMasterDsp(
+        _nativeAudioEngine,
+        _matrix,
+      );
 
-  void _reconfigureNativeEngine() {
-    AudioMatrixNativeControlSynchronizer.reconfigure(
-      _nativeAudioEngine,
-      _matrix,
-    );
-  }
+  void _reconfigureNativeEngine() =>
+      StudioAudioMatrixNativeIntegration.reconfigure(
+        _nativeAudioEngine,
+        _matrix,
+      );
 
   Future<void> _initHardwareEndpoints() async {
     try {
@@ -637,7 +643,6 @@ class StudioAudioDeviceMatrixService
     double sumSqR = 0.0;
     double peakL = 0.0;
     double peakR = 0.0;
-
     for (int i = 0; i < length; i++) {
       final absL = processedLeft[i].abs();
       final absR = processedRight[i].abs();
@@ -646,10 +651,8 @@ class StudioAudioDeviceMatrixService
       if (absL > peakL) peakL = absL;
       if (absR > peakR) peakR = absR;
     }
-
     final rmsL = length > 0 ? math.sqrt(sumSqL / length) : 0.0;
     final rmsR = length > 0 ? math.sqrt(sumSqR / length) : 0.0;
-
     final peakDbL = StudioMasterAudioMixer.dbFromLinearGain(peakL);
     final peakDbR = StudioMasterAudioMixer.dbFromLinearGain(peakR);
     final grDb = _matrix.isCompBypassed
@@ -666,7 +669,6 @@ class StudioAudioDeviceMatrixService
           peakDbR >= StudioMasterAudioMixer.clippingThresholdDb,
       gainReductionDb: grDb,
     );
-
     if (!_meterController.isClosed && _meterController.hasListener) {
       final now = DateTime.now().millisecondsSinceEpoch;
       if (now - _lastMeterEmissionTime >= 35) {
@@ -674,7 +676,6 @@ class StudioAudioDeviceMatrixService
         _meterController.add(_masterMeterData);
       }
     }
-
     // 6. Volcado hacia grabación maestra activa
     if (_matrix.isMasterRecording) {
       _captureService.appendStereoSamples(processedLeft, processedRight);

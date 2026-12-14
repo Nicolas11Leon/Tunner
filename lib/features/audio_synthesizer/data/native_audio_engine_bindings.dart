@@ -30,6 +30,7 @@ abstract class _NativeEngineBindings implements INativeAudioEnginePort {
   late final _RenderBlockPlanarDart _renderBlockPlanarFn;
   late final _GetMetersPtrDart _getMetersPtrFn;
   late final _ReadMetersDart _readMetersFn;
+  late final _ReadLatencyInfoDart _readLatencyInfoFn;
   late final _GetQueueCapDart _getQueueCapFn;
   late final _GetLookaheadDart _getLookaheadFn;
   late final _GetSequencerDart _getSequencerFn;
@@ -161,6 +162,10 @@ abstract class _NativeEngineBindings implements INativeAudioEnginePort {
         _readMetersFn = dylib.lookupFunction<_ReadMetersC, _ReadMetersDart>(
           'tunner_engine_read_meters',
         );
+        _readLatencyInfoFn = dylib
+            .lookupFunction<_ReadLatencyInfoC, _ReadLatencyInfoDart>(
+              'tunner_engine_read_latency_info',
+            );
         _getQueueCapFn = dylib.lookupFunction<_GetQueueCapC, _GetQueueCapDart>(
           'tunner_engine_get_command_queue_capacity',
         );
@@ -336,6 +341,7 @@ abstract class _NativeEngineBindings implements INativeAudioEnginePort {
         _renderBlockPlanarFn = _nativeRenderBlockPlanar;
         _getMetersPtrFn = _nativeGetMetersPtr;
         _readMetersFn = _nativeReadMeters;
+        _readLatencyInfoFn = _nativeReadLatencyInfo;
         _getQueueCapFn = _nativeGetCommandQueueCapacity;
         _getLookaheadFn = _nativeGetLookaheadSamples;
         _getSequencerFn = _nativeGetSequencer;
@@ -385,6 +391,7 @@ abstract class _NativeEngineBindings implements INativeAudioEnginePort {
       }
       _res.enginePtr = ptr;
       _res.metersCopyBuf = calloc<TunnerEngineMetersStruct>();
+      _res.latencyInfoCopyBuf = calloc<TunnerEngineLatencyInfoStruct>();
       _isNativeAvailable = true;
     } catch (_) {
       _customDylib = null;
