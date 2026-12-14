@@ -42,6 +42,8 @@ abstract final class AudioMatrixHardwareRestore {
       compThresholdDb: saved.compThresholdDb,
       compRatio: saved.compRatio,
       isCompBypassed: saved.isCompBypassed,
+      binauralPannerEnabled: saved.binauralPannerEnabled,
+      binauralPannerAzimuthDegrees: saved.binauralPannerAzimuthDegrees,
     );
   }
 

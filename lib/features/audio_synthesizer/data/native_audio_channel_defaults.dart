@@ -20,7 +20,7 @@ abstract final class NativeAudioChannelDefaults {
       case 'dj_deck_b':
         return 8;
       case 'practice_take':
-        return 9;
+        return NativeAudioEngineFfi.trackPracticeTake;
       case 'media-vault-preview':
         return maxTracks - 1;
       default:

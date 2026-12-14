@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tunner/core/audio/infrastructure/studio_audio_device_matrix_service.dart';
 import 'package:tunner/core/audio/domain/i_native_audio_engine_port.dart';
+import 'package:tunner/core/audio/domain/audio_profile_preset_entity.dart';
 import 'package:tunner/core/audio/domain/audio_device_entity.dart';
 import 'package:tunner/core/audio/infrastructure/memory_studio_audio_engine.dart';
 import 'package:tunner/core/audio/infrastructure/memory_studio_audio_input_engine.dart';
@@ -18,6 +19,7 @@ class _FakeNativeEngineFfi implements NativeAudioEngineFfi {
   double? lastMasterLimiterReleaseMs;
   bool? lastMasterCaptureEnabled;
   bool? lastMasterMono;
+  final List<Map<String, Object>> binauralCommands = [];
 
   @override
   bool get isNativeAvailable => nativeAvailable;
@@ -64,6 +66,21 @@ class _FakeNativeEngineFfi implements NativeAudioEngineFfi {
   @override
   int setMasterMono(bool mono) {
     lastMasterMono = mono;
+    return 0;
+  }
+
+  @override
+  int setChannelBinauralPanner(
+    String channelId, {
+    required bool enabled,
+    required double azimuthDegrees,
+    double rampMs = 5.0,
+  }) {
+    binauralCommands.add({
+      'channelId': channelId,
+      'enabled': enabled,
+      'azimuthDegrees': azimuthDegrees,
+    });
     return 0;
   }
 
@@ -130,6 +147,40 @@ void main() {
       matrixService.toggleMono();
       expect(fakeNativeEngine.lastMasterMono, isFalse);
     });
+
+    test(
+      'preset activates practice tracks and rollback restores bypass',
+      () async {
+        await matrixService.applyAudioProfilePreset(
+          AudioProfilePresetEntity.headphoneBinauralPractice,
+        );
+        expect(
+          fakeNativeEngine.binauralCommands
+              .skip(fakeNativeEngine.binauralCommands.length - 2)
+              .toList(),
+          [
+            {
+              'channelId': 'instrument_note',
+              'enabled': true,
+              'azimuthDegrees': 0.0,
+            },
+            {
+              'channelId': 'practice_take',
+              'enabled': true,
+              'azimuthDegrees': 0.0,
+            },
+          ],
+        );
+
+        await matrixService.rollbackAudioProfilePreset();
+        expect(
+          fakeNativeEngine.binauralCommands
+              .skip(fakeNativeEngine.binauralCommands.length - 2)
+              .map((command) => command['enabled']),
+          [false, false],
+        );
+      },
+    );
 
     test('propagates masterGain changes to native engine as dB', () {
       matrixService.setMasterGain(0.5);

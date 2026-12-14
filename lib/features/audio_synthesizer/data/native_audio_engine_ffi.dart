@@ -338,6 +338,7 @@ class NativeAudioEngineFfi extends _NativeEngineBindings
   static const int trackPcmClips = 4;
   static const int trackDrone = 5;
   static const int trackTimeline = 6;
+  static const int trackPracticeTake = 9;
 
   NativeAudioEngineFfi({
     super.sampleRate,
@@ -347,6 +348,27 @@ class NativeAudioEngineFfi extends _NativeEngineBindings
     super.masterLimiterReleaseMs,
     super.customLibraryPath,
   });
+
+  @override
+  int setChannelBinauralPanner(
+    String channelId, {
+    required bool enabled,
+    required double azimuthDegrees,
+    double rampMs = 5.0,
+  }) {
+    final trackIndex = switch (channelId) {
+      'instrument_note' => trackPcmClips,
+      'practice_take' => trackPracticeTake,
+      _ => -1,
+    };
+    if (trackIndex < 0) return -1;
+    return setTrackBinauralPanner(
+      trackIndex,
+      enabled: enabled,
+      azimuthDegrees: azimuthDegrees,
+      rampMs: rampMs,
+    );
+  }
 
   /// Dispara una nota polifonica armonica en la pista [trackSynthPoly].
   int triggerNoteTone({

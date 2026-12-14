@@ -27,5 +27,7 @@ class AudioProfilePresetMatrixMapper {
     masterLimiterEnabled: preset.masterLimiterEnabled,
     masterLimiterThresholdDb: preset.masterLimiterThresholdDb,
     masterLimiterReleaseMs: preset.masterLimiterReleaseMs,
+    binauralPannerEnabled: preset.binauralPannerEnabled,
+    binauralPannerAzimuthDegrees: preset.binauralPannerAzimuthDegrees,
   );
 }

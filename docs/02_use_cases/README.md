@@ -1,6 +1,6 @@
 # Índice maestro de casos de uso
 
-El catálogo contiene **304 especificaciones** presentes en este directorio. Cada enlace apunta al archivo de origen y los títulos se toman de su encabezado. La numeración histórica puede repetirse; los identificadores duplicados se conservan como documentos independientes. El archivo `uc_715_validar_compas.md` conserva su identificador UC-715, fuera de la secuencia principal.
+El catálogo contiene **305 especificaciones** presentes en este directorio. Cada enlace apunta al archivo de origen y los títulos se toman de su encabezado. La numeración histórica puede repetirse; los identificadores duplicados se conservan como documentos independientes. El archivo `uc_715_validar_compas.md` conserva su identificador UC-715, fuera de la secuencia principal.
 
 ## 00–24
 
@@ -362,6 +362,7 @@ El catálogo contiene **304 especificaciones** presentes en este directorio. Cad
 | 291 | [UC-291: Importar y preescuchar audio file-backed en Media Vault](291_uc_vault03_media_file_backed_streaming.md) |
 | 292 | [UC-292: Aplicar ducking entre pistas con sidechain](292_uc_dsp06_sidechain_ducking.md) |
 | 293 | [UC-293: Consultar el periodo de búfer estimado del motor C11](293_uc_dsp10_native_latency_metrics.md) |
+| 295 | [UC-295: Controlar panorama binaural simple en práctica con auriculares](295_uc_dsp03b_practice_binaural_controls.md) |
 | 280 | [UC-280: Renderizado eficiente de la consola DJ (UX-07)](280_uc_ux07_dj_painter_efficiency.md) |
 
 ## Identificadores fuera de la secuencia principal
