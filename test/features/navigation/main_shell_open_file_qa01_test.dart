@@ -1,5 +1,5 @@
-import 'dart:typed_data';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:tunner/core/design_system/studio_design_system.dart';
@@ -13,6 +13,9 @@ import 'package:tunner/features/instrument/domain/universal_instrument_definitio
 import 'package:tunner/features/dj_console/presentation/dj_console_view_model.dart';
 import 'package:tunner/features/navigation/presentation/controllers/main_shell_context.dart';
 import 'package:tunner/features/navigation/presentation/controllers/main_shell_file_actions.dart';
+import 'package:tunner/features/navigation/presentation/keyboard_shortcuts_modal.dart';
+import 'package:tunner/features/navigation/presentation/pro_command_palette_modal.dart';
+import 'package:tunner/core/terminal/application/tunner_os_kernel.dart';
 import 'package:tunner/features/tuner/presentation/tuner_viewmodel.dart';
 import 'package:tunner/features/universal_importer/domain/i_score_parser_service.dart';
 import 'package:tunner/features/universal_importer/domain/parsed_score_result_entity.dart';
@@ -84,6 +87,7 @@ void main() {
                       isMounted: () => context.mounted,
                       updateState: (callback) => callback(),
                     )..currentIndex = 0;
+                    shell.terminalKernel = TunnerOsKernel();
                     shell.onOpenMasterConsoleModal = () => masterConsoleCalls++;
                     shell.onMasterTogglePlayPause = () => playPauseCalls++;
                     shell.onMasterStop = () => stopCalls++;
@@ -97,6 +101,7 @@ void main() {
         ),
       );
       addTearDown(shell.disposeViewModels);
+      addTearDown(shell.terminalKernel.dispose);
 
       await actions.handleOpenFile(
         _file('notes.txt', StudioFileType.genericFile),
@@ -130,10 +135,21 @@ void main() {
       expect(vm.referencePitch, 443);
 
       await actions.handleOpenFile(
+        _file(
+          'bytes-preset.tuner',
+          StudioFileType.tuningPreset,
+          payload: Uint8List.fromList(
+            '{"referencePitch": 444, "temperamentId": "equal"}'.codeUnits,
+          ),
+        ),
+      );
+      expect(vm.referencePitch, 444);
+
+      await actions.handleOpenFile(
         _file('broken-preset.tuner', StudioFileType.tuningPreset, payload: '{'),
       );
       expect(shell.currentIndex, 1);
-      expect(vm.referencePitch, 443);
+      expect(vm.referencePitch, 444);
 
       await actions.handleOpenFile(
         _file('session.score', StudioFileType.score, payload: score),
@@ -173,6 +189,15 @@ void main() {
 
       await actions.handleOpenFile(
         _file(
+          'bytes-blueprint.djskin',
+          StudioFileType.djBlueprint,
+          payload: Uint8List.fromList('{"id":"pioneer_ddj_flx4"}'.codeUnits),
+        ),
+      );
+      expect(djVm.activeSkin.id, DjHardwareCatalog.ddjFlx4().id);
+
+      await actions.handleOpenFile(
+        _file(
           'broken-blueprint.djskin',
           StudioFileType.djBlueprint,
           payload: '{invalid-json',
@@ -202,6 +227,40 @@ void main() {
       expect(masterConsoleCalls, 1);
       expect(playPauseCalls, 1);
       expect(stopCalls, 1);
+
+      await actions.handlePromptCommandSubmitted('   ');
+      expect(shell.isTerminalOpen, isFalse);
+      expect(shell.terminalExternalHistory, isEmpty);
+      await actions.handlePromptCommandSubmitted('help');
+      expect(shell.isTerminalOpen, isTrue);
+      expect(shell.terminalExternalHistory.single.commandLine, 'help');
+      await actions.handlePromptCommandSubmitted('clear');
+      expect(shell.terminalExternalHistory, isEmpty);
+
+      final originalTab = shell.currentIndex;
+      actions.navigateToTab(999);
+      expect(shell.currentIndex, originalTab);
+      expect(
+        actions.buildCurrentBreadcrumb(),
+        StudioWorkspaceTabSpec.byIndex(originalTab).breadcrumb,
+      );
+      expect(
+        actions.buildCurrentActiveItemId(),
+        StudioWorkspaceTabSpec.byIndex(originalTab).activeItemId,
+      );
+
+      actions.openCommandPalette(vm);
+      await tester.pumpAndSettle();
+      expect(find.byType(ProCommandPaletteModal), findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+
+      actions.openShortcutsGuide(vm);
+      await tester.pumpAndSettle();
+      expect(find.byType(KeyboardShortcutsCheatSheetModal), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      Navigator.of(shell.context).pop();
+      await tester.pumpAndSettle();
     },
   );
 

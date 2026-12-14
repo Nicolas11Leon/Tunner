@@ -51,23 +51,29 @@ class KeyboardShortcutsCheatSheetModal extends StatelessWidget {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Row(
-                      children: [
-                        Icon(
-                          Icons.keyboard,
-                          color: palette.primaryAccent,
-                          size: 24,
-                        ),
-                        const SizedBox(width: 10),
-                        Text(
-                          'Matriz de Atajos de Grado Profesional',
-                          style: TextStyle(
-                            color: palette.textColor,
-                            fontSize: 17,
-                            fontWeight: FontWeight.bold,
+                    Expanded(
+                      child: Row(
+                        children: [
+                          Icon(
+                            Icons.keyboard,
+                            color: palette.primaryAccent,
+                            size: 24,
                           ),
-                        ),
-                      ],
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              'Matriz de Atajos de Grado Profesional',
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: palette.textColor,
+                                fontSize: 17,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                     IconButton(
                       icon: Icon(Icons.close, color: palette.textMutedColor),

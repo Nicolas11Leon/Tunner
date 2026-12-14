@@ -153,6 +153,14 @@ CI #1215 pasó todos los jobs para PR #929; cobertura global reportada: `75.766/
 - [x] Cubrir apertura de WAV sin bytes legibles y verificar aviso de fallo sin navegar a Deck A.
 - [x] Cubrir la transcodificación comprimida que devuelve `null`; el usuario ve error de transcripción, el último error representa el fallo real y no aparece el mensaje que afirma transcripción exitosa.
 - [x] Suites focales combinadas: 32 tests aprobados; `MainShellFileActions` quedó en 239/290 (82,41%), +5 líneas ejecutadas frente al foco anterior; análisis limpio, LOC y formato verificados.
+- [x] CI #936: shards, análisis, builds, integración Xvfb, MCP AOT y cobertura pasaron; LCOV global `lib/` 75.880/88.170 (86,06%), +5 líneas respecto de CI #935. PR #936 se integró en `qa` como `ea415da99b4a62322efcc82318e8f68630ac5235`; DSP-05 y warning C macOS quedaron en cola, con equivalentes Ubuntu/Windows verdes.
+
+### Paso 14: Comandos y modales del shell
+- [x] Cubrir comando terminal vacío, `help` y `clear`, verificando historial y visibilidad terminal.
+- [x] Cubrir apertura por el controlador del shell de Command Palette y guía de atajos, comprobando el modal correcto.
+- [x] Corregir el overflow horizontal de 119 px descubierto en el encabezado de la guía de atajos a 800×600; el título se adapta y `tester.takeException()` devuelve `null`.
+- [x] Verificar breadcrumb y elemento activo en la pestaña activa, más el límite superior de índice de navegación.
+- [x] Suites focales combinadas: 32 tests aprobados; `MainShellFileActions` subió de 239/290 (82,41%) a 274/290 (94,48%), +35 líneas cubiertas; análisis y LOC limpios.
 - [ ] Medir LCOV focal/consolidado, ejecutar análisis/LOC/CI y fusionar esta tranche en `qa`.
 
 ## 4. Estrategia de Rollback (Plan de Contingencia)
