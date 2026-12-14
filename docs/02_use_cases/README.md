@@ -338,13 +338,11 @@ El catálogo contiene **300 especificaciones** presentes en este directorio. Cad
 | 271 | [UC-271: Lectura escrita y de concierto en el afinador (TUNER-11)](271_uc_tuner_written_and_concert_pitch.md) |
 | 271 | [UC-271: Validar límite LOC en archivos fuente modificados](271_uc_changed_source_loc_limit.md) |
 | 272 | [UC-272: Configurar estabilidad de lectura tonal](272_uc_pitch_stability_configuration.md) |
-<<<<<<< HEAD
 | 273 | [UC-273: Contrato uniforme de rutas lógicas del workspace (ARCH-09)](273_uc_arch09_workspace_paths.md) |
 | 274 | [UC-274: Aislamiento de adaptadores de Terminal OS (ARCH-10)](274_uc_arch10_terminal_adapter_isolation.md) |
 | 275 | [UC-275: Abrir workspace en el explorador del sistema (ARCH-12)](275_uc_arch12_system_explorer_launcher.md) |
 | 277 | [UC-277: Carga de archivos de usuario por gateway](277_uc_arch16_presentation_file_reads.md) |
 | 278 | [UC-278: Registrar fallbacks operativos observables (ARCH-17)](278_uc_arch17_observable_fallback_failures.md) |
-| 273 | [UC-273: Renderizado eficiente de la consola DJ (UX-07)](273_uc_ux07_dj_painter_efficiency.md) |
 | 279 | [Caso de Uso 279: Remuestrear clips con calidad bandlimitada](279_uc_dsp01_polyphase_clip_resampling.md) |
 | 284 | [UC-284: Compilar el motor nativo sin warnings de terceros (DSP-14)](284_uc_dsp14_vendor_warnings.md) |
 | 281 | [UC-281: Inmutabilidad profunda del grafo musical](281_uc_arch13_immutable_music_graph.md) |
@@ -357,9 +355,7 @@ El catálogo contiene **300 especificaciones** presentes en este directorio. Cad
 | Número | Especificación |
 |---|---|
 | 287 | [UC-287: Auditoría de seguridad de tiempo real del callback de audio](287_uc_dsp18_realtime_callback_safety.md) |
-=======
 | 280 | [UC-280: Renderizado eficiente de la consola DJ (UX-07)](280_uc_ux07_dj_painter_efficiency.md) |
->>>>>>> ebadc50c (docs(perf02): assign unique UC and ADR IDs)
 
 ## Identificadores fuera de la secuencia principal
 
