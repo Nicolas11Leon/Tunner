@@ -484,7 +484,7 @@ void main() {
           expect(facade.offlinePracticeTakeAnalyzer, isNotNull);
           expect(facade.mixerAudioRenderer, isNotNull);
 
-          const score = HierarchicalScore(title: 'MCP Nocturne', measures: []);
+          final score = HierarchicalScore(title: 'MCP Nocturne', measures: []);
           facade.setActiveScore(score);
           expect(facade.activeScore?.title, 'MCP Nocturne');
 

@@ -112,7 +112,7 @@ void main() {
   });
 
   group('Ola 1B - Renderizado Offline Multipista SF2 / VoicePool / Fallback', () {
-    const score = HierarchicalScore(
+    final score = HierarchicalScore(
       title: 'Arpegio La Mayor',
       measures: [
         MeasureEntity(

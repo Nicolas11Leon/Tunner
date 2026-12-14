@@ -116,7 +116,7 @@ void main() {
         genre: MusicGenre.romantic,
         difficulty: SongDifficulty.advanced,
         defaultBpm: 72,
-        score: const HierarchicalScore(title: 'Nocturne', measures: []),
+        score: HierarchicalScore(title: 'Nocturne', measures: []),
         tracks: tracks,
       );
 

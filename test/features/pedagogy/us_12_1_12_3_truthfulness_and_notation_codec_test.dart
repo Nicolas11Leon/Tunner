@@ -206,7 +206,7 @@ void main() {
           onNotify: () {},
         );
 
-        const pkg = SongPackage(
+        final pkg = SongPackage(
           id: 'pkg_dyn',
           title: 'Estudio Dinamico',
           composer: 'Tunner',

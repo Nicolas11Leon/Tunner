@@ -1,6 +1,6 @@
 # Índice maestro de Architecture Decision Records (ADR)
 
-- **Cobertura:** 285 ADR numerados existentes, desde ADR-0001 hasta ADR-0290; la secuencia tiene huecos y no implica que todos los números intermedios existan.
+- **Cobertura:** 306 ADR numerados existentes, desde ADR-0001 hasta ADR-0312; la secuencia tiene huecos y no implica que todos los números intermedios existan.
 - **Criterio de orden:** numeración ascendente, que conserva la secuencia cronológica de decisiones del proyecto.
 - **Verificación:** cada entrada apunta al archivo ADR correspondiente dentro de este directorio.
 
@@ -327,15 +327,19 @@
 - [0284: ADR 0284: Motor de Audio de Ruta Unica y Decodificador Universal](0284_unified_single_path_audio_engine_and_universal_decoder.md)
 
 ### ADR-0285 a ADR-0300
+- [0290: ADR: Inyección del motor FFI en la matriz de audio](0290_mcp_audio_matrix_ffi_injection.md)
+- [0292: ADR-0292: Inyección explícita de logger en los composition roots](0292_explicit_logger_composition_roots.md)
+- [0293: ADR-0293: Estado privado de rampas DSP](0293_dsp04_estado_privado_rampas.md)
+- [0294: ADR-0294: Catálogo de constantes DSP documentadas](0294_catalogo_constantes_dsp.md)
+- [0295: ADR-0295: Mixin de partes para síntesis de stems](0295_stem_synthesizer_part_mixins.md)
+- [0296: ADR-0296: Renderizador offline de partituras por partes](0296_offline_score_renderer_parts.md)
 - [0297: ADR-0297: Rutas lógicas uniformes para el workspace (ARCH-09)](0297_arch09_workspace_paths.md)
 - [0298: ADR-0298: Composición de adaptadores de Terminal OS](0298_terminal_os_adapter_composition.md)
 - [0299: ADR-0299: Puerto de launcher del explorador del sistema](0299_system_explorer_launcher_port.md)
 
-- [0290: ADR: Inyección del motor FFI en la matriz de audio](0290_mcp_audio_matrix_ffi_injection.md)
-- [0292: ADR-0292: Inyección explícita de logger en los composition roots](0292_explicit_logger_composition_roots.md)
-
 ### ADR-0301 a ADR-0310
 
+- [0305: ADR-0305: Snapshots defensivos de colecciones musicales](0305_defensive_music_collection_snapshots.md)
 - [0310: ADR-0310: Worker nativo para DSP-05](0310_dsp05_native_spectrum_worker.md)
 
 ### ADR-0311 a ADR-0320
