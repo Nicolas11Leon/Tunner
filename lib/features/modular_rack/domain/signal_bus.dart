@@ -265,7 +265,9 @@ class SignalBus {
     }
 
     final sourceKey = _generatePortKey(sourcePort);
-    _portControllers[sourceKey]?.add(data);
+    if (_portControllers[sourceKey]?.hasListener ?? false) {
+      _portControllers[sourceKey]?.add(data);
+    }
 
     final dispatchedKeys = <String>{sourceKey};
 
@@ -277,6 +279,7 @@ class SignalBus {
           for (final entry in _registeredPorts.entries) {
             final destPort = entry.value;
             if (!dispatchedKeys.contains(entry.key) &&
+                (_portControllers[entry.key]?.hasListener ?? false) &&
                 _permissionBroker.canAuthorizeConnection(
                   conn.sourcePort,
                   destPort,
@@ -294,7 +297,8 @@ class SignalBus {
             continue;
           }
           final destKey = _generatePortKey(conn.destinationPort!);
-          if (!dispatchedKeys.contains(destKey)) {
+          if (!dispatchedKeys.contains(destKey) &&
+              (_portControllers[destKey]?.hasListener ?? false)) {
             dispatchedKeys.add(destKey);
             final scaledData = _applyConnectionGain(data, conn.gain);
             _portControllers[destKey]?.add(scaledData);

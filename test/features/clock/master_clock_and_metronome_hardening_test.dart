@@ -51,6 +51,19 @@ void main() {
         clock.dispose();
       },
     );
+
+    test('Transport state advances without UI stream listeners', () async {
+      final clock = StudioMasterClockService(initialBpm: 120.0);
+
+      clock.startTransport();
+      await Future<void>.delayed(const Duration(milliseconds: 550));
+
+      expect(clock.isPlaying, isTrue);
+      expect(clock.currentBeat, equals(2));
+      expect(clock.currentMeasure, equals(1));
+      clock.stopTransport();
+      clock.dispose();
+    });
   });
 
   group('TapTempoEngine Dynamic Range and Inactivity Hardening', () {

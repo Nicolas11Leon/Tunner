@@ -92,6 +92,11 @@ class MemoryStudioAudioInputEngine implements IStudioAudioInputEngine {
 
     _generatorTimer = Timer.periodic(const Duration(milliseconds: 23), (_) {
       if (!_isCapturing) return;
+      if (!_pcmFrameController.hasListener &&
+          !_rmsDbController.hasListener &&
+          !_peakDbController.hasListener) {
+        return;
+      }
 
       final samples = Float32List(bufferSize);
       final rawBytes = Uint8List(bufferSize * 2);
@@ -110,9 +115,9 @@ class MemoryStudioAudioInputEngine implements IStudioAudioInputEngine {
         sampleRate: sampleRate,
       );
 
-      if (!_pcmFrameController.isClosed) _pcmFrameController.add(frame);
-      if (!_rmsDbController.isClosed) _rmsDbController.add(frame.rmsDb);
-      if (!_peakDbController.isClosed) _peakDbController.add(frame.peakDb);
+      if (_pcmFrameController.hasListener) _pcmFrameController.add(frame);
+      if (_rmsDbController.hasListener) _rmsDbController.add(frame.rmsDb);
+      if (_peakDbController.hasListener) _peakDbController.add(frame.peakDb);
     });
   }
 
@@ -125,9 +130,9 @@ class MemoryStudioAudioInputEngine implements IStudioAudioInputEngine {
 
   /// Inyecta un cuadro de audio directamente para aserciones deterministas de test.
   void emitMockFrame(AudioPcmFrame frame) {
-    if (!_pcmFrameController.isClosed) _pcmFrameController.add(frame);
-    if (!_rmsDbController.isClosed) _rmsDbController.add(frame.rmsDb);
-    if (!_peakDbController.isClosed) _peakDbController.add(frame.peakDb);
+    if (_pcmFrameController.hasListener) _pcmFrameController.add(frame);
+    if (_rmsDbController.hasListener) _rmsDbController.add(frame.rmsDb);
+    if (_peakDbController.hasListener) _peakDbController.add(frame.peakDb);
   }
 
   @override

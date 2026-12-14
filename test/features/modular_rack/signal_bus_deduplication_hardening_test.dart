@@ -1,3 +1,4 @@
+import 'dart:collection';
 import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tunner/core/channels/data/studio_patchbay_routing_service.dart';
@@ -59,6 +60,73 @@ void main() {
         expect(receivedEvents.length, equals(1));
         expect(receivedEvents.first['sample'], equals(0.75));
 
+        await subscription.cancel();
+      },
+    );
+
+    test('SignalBus skips gain scaling when a destination has no listener', () {
+      const outPort = PortId(
+        ownerModuleId: 'synth_unobserved',
+        id: 'out_audio',
+        displayName: 'Audio Out',
+        signalType: SignalType.audioPcm,
+        direction: PortDirection.output,
+      );
+      const inPort = PortId(
+        ownerModuleId: 'fx_unobserved',
+        id: 'in_audio',
+        displayName: 'Audio In',
+        signalType: SignalType.audioPcm,
+        direction: PortDirection.input,
+      );
+      bus.addConnection(
+        ModuleConnection.pointToPoint(
+          source: outPort,
+          destination: inPort,
+          gain: 0.5,
+        ),
+      );
+
+      final samples = _AccessCountingDoubleList([0.5, -0.5]);
+      bus.emit(outPort, samples);
+
+      expect(samples.readCount, 0);
+    });
+
+    test(
+      'SignalBus still scales and delivers to a listening destination',
+      () async {
+        const outPort = PortId(
+          ownerModuleId: 'synth_observed',
+          id: 'out_audio',
+          displayName: 'Audio Out',
+          signalType: SignalType.audioPcm,
+          direction: PortDirection.output,
+        );
+        const inPort = PortId(
+          ownerModuleId: 'fx_observed',
+          id: 'in_audio',
+          displayName: 'Audio In',
+          signalType: SignalType.audioPcm,
+          direction: PortDirection.input,
+        );
+        bus.addConnection(
+          ModuleConnection.pointToPoint(
+            source: outPort,
+            destination: inPort,
+            gain: 0.5,
+          ),
+        );
+        final received = <List<double>>[];
+        final subscription = bus
+            .subscribe<List<double>>(inPort)
+            .listen(received.add);
+
+        bus.emit(outPort, <double>[0.5, -0.5]);
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+
+        expect(received, hasLength(1));
+        expect(received.single, <double>[0.25, -0.25]);
         await subscription.cancel();
       },
     );
@@ -157,4 +225,26 @@ void main() {
       },
     );
   });
+}
+
+class _AccessCountingDoubleList extends ListBase<double> {
+  _AccessCountingDoubleList(this._values);
+
+  final List<double> _values;
+  int readCount = 0;
+
+  @override
+  int get length => _values.length;
+
+  @override
+  set length(int value) => _values.length = value;
+
+  @override
+  double operator [](int index) {
+    readCount++;
+    return _values[index];
+  }
+
+  @override
+  void operator []=(int index, double value) => _values[index] = value;
 }

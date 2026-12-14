@@ -1,6 +1,6 @@
 # Índice maestro de casos de uso
 
-El catálogo contiene **302 especificaciones** presentes en este directorio. Cada enlace apunta al archivo de origen y los títulos se toman de su encabezado. La numeración histórica puede repetirse; los identificadores duplicados se conservan como documentos independientes. El archivo `uc_715_validar_compas.md` conserva su identificador UC-715, fuera de la secuencia principal.
+El catálogo contiene **303 especificaciones** presentes en este directorio. Cada enlace apunta al archivo de origen y los títulos se toman de su encabezado. La numeración histórica puede repetirse; los identificadores duplicados se conservan como documentos independientes. El archivo `uc_715_validar_compas.md` conserva su identificador UC-715, fuera de la secuencia principal.
 
 ## 00–24
 
@@ -338,6 +338,7 @@ El catálogo contiene **302 especificaciones** presentes en este directorio. Cad
 | 271 | [UC-271: Lectura escrita y de concierto en el afinador (TUNER-11)](271_uc_tuner_written_and_concert_pitch.md) |
 | 271 | [UC-271: Validar límite LOC en archivos fuente modificados](271_uc_changed_source_loc_limit.md) |
 | 272 | [UC-272: Configurar estabilidad de lectura tonal](272_uc_pitch_stability_configuration.md) |
+| 276 | [UC-276: Gating de streams broadcast de alta frecuencia (PERF-US-5.3)](276_uc_perf_us_5_3_stream_gating.md) |
 | 282 | [UC-282: Registrar timbre multipista sin bloquear UI (PERF-US-3.1)](282_uc_perf_us_3_1_recorder_timbre_offload.md) |
 | 273 | [UC-273: Contrato uniforme de rutas lógicas del workspace (ARCH-09)](273_uc_arch09_workspace_paths.md) |
 | 274 | [UC-274: Aislamiento de adaptadores de Terminal OS (ARCH-10)](274_uc_arch10_terminal_adapter_isolation.md) |
