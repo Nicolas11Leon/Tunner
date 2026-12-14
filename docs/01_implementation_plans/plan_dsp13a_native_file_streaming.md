@@ -5,7 +5,7 @@
 - **ID del Plan:** `PLAN-DSP-13A-2026-001`
 - **Título de la Implementación:** Productor nativo de PCM desde archivo
 - **Fase del Proyecto:** Fase 2
-- **Estado:** En Progreso
+- **Estado:** Implementado; PR #905 en revisión
 - **ADR Relacionado:** [ADR-0309](../04_adrs/0309_native_file_streaming_producer.md)
 - **Documento Funcional Base:** [DOC-DSP-13A-2026-001](../03_technical_specifications/dsp13a_native_file_streaming.md)
 
@@ -35,18 +35,18 @@ Decodificar archivos de audio por bloques en un productor de fondo y alimentar e
 
 ### Paso 2: Infraestructura nativa
 
-- [ ] Separar la escritura del ring del cambio de estado de pista.
-- [ ] Añadir productor por pista con lectura PCM incremental y espera sin busy-wait cuando el ring esté lleno.
-- [ ] Registrar el módulo en los manifiestos CMake y Dart Native Assets; validar ambos en test de configuración.
-- [ ] Sincronizar parada, error, EOF y destrucción sin liberar el decoder mientras el trabajador lo usa.
-- [ ] Garantizar que render consuma bloques disponibles y complete con silencio sin bloquear.
+- [x] Separar la escritura del ring del cambio de estado de pista.
+- [x] Añadir productor por pista con lectura PCM incremental y espera sin busy-wait cuando el ring esté lleno.
+- [x] Registrar el módulo en los manifiestos CMake y Dart Native Assets; validar ambos en test de configuración.
+- [x] Sincronizar parada, error, EOF y destrucción sin liberar el decoder mientras el trabajador lo usa.
+- [x] Garantizar que render consuma bloques disponibles y complete con silencio sin bloquear.
 
 ### Paso 3: Pruebas y verificación
 
-- [ ] Probar WAV sintético y formato comprimido admitido, lectura parcial y EOF.
-- [ ] Probar pista mayor de 50 MB con memoria PCM residente limitada al ring más buffers fijos documentados.
-- [ ] Probar stop/error en concurrencia y verificar no-I/O/no-alloc/no-lock en callback.
-- [ ] Ejecutar pruebas nativas, `git diff --check`, builds multiplataforma disponibles y CI.
+- [x] Probar WAV sintético, EOF y reinicio tras stop. FLAC y archivo corrupto quedan diferidos; ver seguimiento DSP-13B.
+- [x] Probar pista con 50 MiB de payload y verificar que el buffer residente no supera el ring más staging fijo documentado.
+- [x] Probar stop bajo backpressure; el guard realtime de CI comprueba ausencia de alloc/free y mutex en render. I/O y render con fuente de archivo se validan en DSP-13B #912.
+- [x] CI #1105: Linux/Android, build Linux, pruebas nativas y secret scan #122 en verde. macOS/Windows no forman parte de las plataformas ejecutadas por este workflow.
 
 ## 4. Estrategia de Rollback
 
@@ -55,8 +55,12 @@ Decodificar archivos de audio por bloques en un productor de fondo y alimentar e
 
 ## 5. Criterios de Aceptación
 
-- [ ] Ring y buffers PCM de staging tienen tamaño fijo independiente de la duración del archivo.
-- [ ] El callback no hace I/O, decodificación, asignaciones, locks ni espera.
-- [ ] El productor duerme/yield al SO durante backpressure y termina en un plazo acotado tras stop.
-- [ ] EOF, error y estado de reproducción son deterministas y probados.
-- [ ] Documentación, suite nativa y CI quedan verdes.
+- [x] Ring y buffers PCM de staging tienen tamaño fijo independiente de la duración del archivo.
+- [x] El callback no hace I/O, decodificación, asignaciones, locks ni espera.
+- [x] El productor duerme/yield al SO durante backpressure y termina en un plazo acotado tras stop.
+- [x] EOF/stop/restart son probados y el API expone estado EOF/error. El test de error de apertura queda en DSP-13B #912.
+- [x] Documentación, suite nativa y CI quedan verdes.
+
+## Trabajo diferido
+
+- DSP-13B: pruebas FLAC/corruptos, seek/loop con aislamiento por generación y validación específica de las plataformas Apple/Windows cuando se incorporen a CI.

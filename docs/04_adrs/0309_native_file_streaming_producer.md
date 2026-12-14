@@ -2,7 +2,7 @@
 
 ## Estado
 
-Propuesto para DSP-13A.
+Aceptado para DSP-13A; implementación en PR #905, pendiente de integración.
 
 ## Contexto
 

@@ -4,7 +4,7 @@
 
 - **ID del Documento:** `DOC-DSP-13A-2026-001`
 - **Título Oficial:** Productor nativo de PCM desde archivo con memoria acotada
-- **Estado:** Review
+- **Estado:** Implementado; PR #905 en revisión
 - **Fecha de Creación:** 2026-12-13
 - **Última Modificación:** 2026-12-13
 - **Fase Asociada:** Fase 2
@@ -66,11 +66,9 @@ Fuera de alcance; la integración DJ pertenece a #902.
 
 ## 6. Plan de Pruebas y Validación
 
-- [ ] Archivo sintético PCM y archivo comprimido soportado, validando frames y conversión de frecuencia/canales.
-- [ ] EOF exacto y parcial, error de apertura/lectura, stop y destrucción concurrente.
-- [ ] Archivo superior a 50 MB con medición de memoria PCM acotada.
-- [ ] Callback con guardas de I/O, allocator, mutex y render realtime existentes.
-- [ ] Build nativo en las plataformas CI aplicables.
+- WAV mono sintético, EOF, stop/restart y fuente de 50 MiB: cubiertos por `native/engine/tests/file_stream_test.c`.
+- Guard de render realtime y CI Linux/Android: verdes en CI #1105; secret scan #122 verde.
+- FLAC/corruptos, seek/loop y matrices Apple/Windows no están cubiertos por esta primera etapa; se rastrean en DSP-13B.
 
 ## 7. Referencias Técnicas
 
