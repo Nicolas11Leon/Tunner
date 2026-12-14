@@ -39,6 +39,7 @@ Para una métrica positiva `m`, el cambio relativo es `r = (m_head - m_base) / m
 ### 3.2 Casos de Error
 
 - Benchmark no compila, worker no carga, hay ventanas perdidas o el JSON no satisface el schema: job fallido con error explícito.
+- Rutas de entrada/salida que resuelvan fuera del checkout: rechazadas para impedir path traversal desde argumentos de CI.
 - Métrica base cero/no finita: comparación inválida y job fallido, sin división ambigua.
 - Regresión bajo uno de los dos márgenes: se informa en tabla, pero no falla el gate.
 - Regresión que supera ambos márgenes: resumen marcado y código de salida distinto de cero.

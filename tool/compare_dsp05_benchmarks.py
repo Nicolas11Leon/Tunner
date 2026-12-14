@@ -8,6 +8,7 @@ from pathlib import Path
 
 RELATIVE_LIMIT = 0.20
 ABSOLUTE_LIMIT_US = 10.0
+REPOSITORY_ROOT = Path(__file__).resolve().parents[1]
 TIMED_METRICS = (
     ("Dart FFT p95", ("dart_sync_us", "p95"), 1.0),
     ("C worker processing p95", ("native_window_processing_us", "p95"), 1.0),
@@ -20,7 +21,17 @@ class InvalidBenchmark(ValueError):
     pass
 
 
+def repository_path(path: Path) -> Path:
+    resolved = path.resolve()
+    try:
+        resolved.relative_to(REPOSITORY_ROOT)
+    except ValueError as error:
+        raise InvalidBenchmark(f"Path must resolve inside the repository: {path}") from error
+    return resolved
+
+
 def load_benchmark(path: Path) -> dict:
+    path = repository_path(path)
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as error:
@@ -109,7 +120,11 @@ def main() -> int:
             file=sys.stderr,
         )
         return 2
-    report_path = Path(sys.argv[3])
+    try:
+        report_path = repository_path(Path(sys.argv[3]))
+    except InvalidBenchmark as error:
+        print(f"## DSP-05 AOT benchmark — inválido\n\n{error}")
+        return 2
     try:
         base = load_benchmark(Path(sys.argv[1]))
         head = load_benchmark(Path(sys.argv[2]))

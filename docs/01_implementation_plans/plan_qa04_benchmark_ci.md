@@ -31,7 +31,7 @@ Publicar en cada PR un reporte reproducible del benchmark AOT DSP-05 y detectar 
 2. [x] Extender la matriz Linux/macOS para compilar y ejecutar el mismo benchmark en base y head.
 3. [x] Comparar p95: regresión solo cuando el aumento supera simultáneamente 20% y 10 µs; memoria nativa se informa y un aumento se reporta, RSS queda informativo.
 4. [x] Publicar tabla Markdown como step summary y subir JSON/reporte como artifact.
-5. [x] Validar el comparador con casos de igualdad, ruido por debajo del umbral, regresión por encima, JSON incompleto, pérdidas de ventanas y métricas no finitas.
+5. [x] Validar el comparador con casos de igualdad, ruido por debajo del umbral, regresión por encima, JSON incompleto, pérdidas de ventanas, métricas no finitas y rutas fuera del checkout.
 
 ## 4. Estrategia de Rollback
 

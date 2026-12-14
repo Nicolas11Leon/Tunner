@@ -54,18 +54,22 @@ class CompareDsp05BenchmarksTest(unittest.TestCase):
     def test_incomplete_benchmark_is_rejected(self) -> None:
         data = sample()
         data["windows_dropped"] = 1
-        with tempfile.TemporaryDirectory() as directory:
+        with tempfile.TemporaryDirectory(dir=MODULE.REPOSITORY_ROOT) as directory:
             path = Path(directory) / "benchmark.json"
             path.write_text(json.dumps(data), encoding="utf-8")
             with self.assertRaises(MODULE.InvalidBenchmark):
                 MODULE.load_benchmark(path)
 
     def test_non_object_json_is_rejected(self) -> None:
-        with tempfile.TemporaryDirectory() as directory:
+        with tempfile.TemporaryDirectory(dir=MODULE.REPOSITORY_ROOT) as directory:
             path = Path(directory) / "benchmark.json"
             path.write_text("[]", encoding="utf-8")
             with self.assertRaises(MODULE.InvalidBenchmark):
                 MODULE.load_benchmark(path)
+
+    def test_paths_outside_repository_are_rejected(self) -> None:
+        with self.assertRaises(MODULE.InvalidBenchmark):
+            MODULE.repository_path(Path("/tmp/untrusted-benchmark.json"))
 
     def test_non_finite_metric_is_rejected(self) -> None:
         head = sample()
