@@ -184,17 +184,19 @@ end_of_record
     );
 
     test(
-      '.github/workflows/ci.yml cumple el contrato Linux-only, formato, cobertura y targets Linux/Android',
+      '.github/workflows/ci.yml conserva builds Linux/Android y limita macOS a benchmark nativo AOT',
       () {
         final workflowFile = File('.github/workflows/ci.yml');
         expect(workflowFile.existsSync(), isTrue);
 
         final content = workflowFile.readAsStringSync();
 
-        // CI exclusivamente en Linux: los runners Windows/macOS son lentos y costosos
+        // Windows no tiene job activo. macOS solo se usa para el benchmark nativo acotado,
+        // sin duplicar la matriz general de pruebas ni compilar un release de producto.
         expect(content.contains('ubuntu-latest'), isTrue);
         expect(content.contains('windows-2022'), isFalse);
-        expect(content.contains('macos-latest'), isFalse);
+        expect(content.contains('DSP-05 AOT Benchmark'), isTrue);
+        expect(content.contains('macos-latest'), isTrue);
 
         // Nombre de check compatible y gates de calidad
         expect(content.contains('Flutter Analyze, Test & Coverage'), isTrue);
