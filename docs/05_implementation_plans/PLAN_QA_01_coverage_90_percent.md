@@ -111,7 +111,14 @@ CI #1215 pasó todos los jobs para PR #929; cobertura global reportada: `75.766/
 - [x] Añadir interacciones visibles para apertura genérica, preset válido e inválido, partitura y blueprint DJ en `main_shell_file_actions.dart`; el mensaje genérico se verifica en el `SnackBar`.
 - [x] Corregir el fixture del test: los avisos se encolaban y la aserción del genérico se ejecutaba después de otros avisos; ejecutar primero esa interacción valida la presentación real sin cambiar producto.
 - [x] Suite focal de navegación: 8 tests aprobados; `flutter analyze --no-pub --no-fatal-infos` sin issues; control LOC pasó (solo cambian tests y documentación). La cobertura focal aislada de `main_shell_file_actions.dart` es 89/279 (31,90%) y no sustituye la medición LCOV consolidada de CI.
-- [ ] Revisar el LCOV consolidado de CI para medir el incremento real, completar ramas relevantes y fusionar esta tranche en `qa` antes de abrir otra.
+- [x] LCOV consolidado de CI #1217: `main_shell_file_actions.dart` subió de 178/279 a 190/279 líneas (+12); `core/` + `features/` subió de 67.566/77.778 (86,8703%) a 67.575/77.778 (86,8819%), +9 líneas cubiertas. PR #930 se fusionó en `qa` como `f13d39dcaf2248b19a56c18c1c5e43db09659116`; los tests, análisis, builds y benchmarks pasaron. El job `Native C warnings (macos-latest / clang)` seguía en cola al fusionar; sus homólogos Ubuntu Clang/GCC y Windows MSVC pasaron.
+- [ ] Continuar hasta 90% y fusionar cada tranche validada en `qa` antes de abrir la siguiente.
+
+### Paso 8: Acciones musicales explícitas y comandos del shell
+- [x] Cubrir BPM y pitch válidos y fuera de rango, el fallback observable del metrónomo, límites de navegación y callback de actualización de matriz.
+- [x] Cubrir despacho de acción musical con bytes ausentes y afirmar el feedback visible; los flujos de apertura se cubrieron en el paso 7.
+- [x] Suites focales de navegación: 10 tests aprobados; `flutter analyze --no-pub --no-fatal-infos` limpio; control LOC pasó. El LCOV focal de esta selección marca `main_shell_file_actions.dart` en 117/279 (41,94%); el impacto consolidado se medirá en CI.
+- [ ] Medir el incremento en el LCOV consolidado de CI y corregir solo defectos funcionales reproducibles; fusionar en `qa` antes de abrir otra tranche.
 
 ## 4. Estrategia de Rollback (Plan de Contingencia)
 

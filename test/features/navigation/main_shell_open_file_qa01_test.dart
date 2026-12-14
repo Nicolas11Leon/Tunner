@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:tunner/core/design_system/studio_design_system.dart';
 import 'package:tunner/features/dj_console/domain/dj_hardware_catalog.dart';
+import 'package:tunner/core/file_system/domain/i_studio_workspace_file_system.dart';
 import 'package:tunner/core/file_system/domain/studio_file_system_node.dart';
 import 'package:tunner/core/file_system/domain/studio_file_type.dart';
 import 'package:tunner/core/music_domain/score_tree.dart';
@@ -110,4 +111,47 @@ void main() {
       expect(shell.currentIndex, 5);
     },
   );
+
+  testWidgets('musical actions report when audio bytes are unavailable', (
+    tester,
+  ) async {
+    final vm = TunerViewModel();
+    addTearDown(vm.dispose);
+    late MainShellFileActions actions;
+    await tester.pumpWidget(
+      ChangeNotifierProvider<TunerViewModel>.value(
+        value: vm,
+        child: MaterialApp(
+          home: Builder(
+            builder: (context) => StudioThemeScope(
+              controller: StudioThemeController(
+                initialTokens: StudioDesignTokens.studioOledMonochrome,
+              ),
+              child: Builder(
+                builder: (context) {
+                  final shell = MainShellContext(
+                    getContext: () => context,
+                    isMounted: () => context.mounted,
+                    updateState: (callback) => callback(),
+                  );
+                  actions = MainShellFileActions(shell);
+                  return const Scaffold(body: SizedBox.expand());
+                },
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await actions.handleFileMusicalAction(
+      _file('missing.wav', StudioFileType.audioWav),
+      StudioFileMusicalAction.transformToScoreAndStems,
+    );
+    await tester.pump();
+    expect(
+      find.text('No se pudieron leer los bytes de audio: missing.wav'),
+      findsOneWidget,
+    );
+  });
 }
