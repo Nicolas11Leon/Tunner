@@ -14,7 +14,7 @@ import '../domain/i_media_io_port.dart';
 import '../domain/media_asset_entity.dart';
 import '../domain/media_synergy_target.dart';
 import '../domain/timeline_project_entity.dart';
-import '../data/media_vault_catalog_codec.dart';
+import '../domain/media_vault_catalog_codec.dart';
 import 'media_vault_playback_controller.dart';
 import 'media_vault_file_backed_controller.dart';
 import 'media_vault_wav_slicer.dart';

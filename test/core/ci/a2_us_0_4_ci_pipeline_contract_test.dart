@@ -150,7 +150,6 @@ end_of_record
         )..writeAsStringSync('');
 
         final belowRun = await Process.run(dartExe, [
-          'run',
           'scripts/check_coverage_threshold.dart',
           '--lcov=${belowFile.path}',
           '--min-percent=70.0',
@@ -158,7 +157,6 @@ end_of_record
         expect(belowRun.exitCode, 1);
 
         final passRun = await Process.run(dartExe, [
-          'run',
           'scripts/check_coverage_threshold.dart',
           '--lcov=${passFile.path}',
           '--min-percent=70.0',
@@ -166,7 +164,6 @@ end_of_record
         expect(passRun.exitCode, 0, reason: '${passRun.stderr}');
 
         final emptyRun = await Process.run(dartExe, [
-          'run',
           'scripts/check_coverage_threshold.dart',
           '--lcov=${emptyFile.path}',
           '--min-percent=70.0',
@@ -174,7 +171,6 @@ end_of_record
         expect(emptyRun.exitCode, 1);
 
         final missingRun = await Process.run(dartExe, [
-          'run',
           'scripts/check_coverage_threshold.dart',
           '--lcov=${tempDir.path}${Platform.pathSeparator}does_not_exist.info',
           '--min-percent=70.0',
