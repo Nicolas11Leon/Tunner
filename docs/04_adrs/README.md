@@ -1,6 +1,6 @@
 # Índice maestro de Architecture Decision Records (ADR)
 
-- **Cobertura:** 312 ADR numerados existentes, desde ADR-0001 hasta ADR-0314; la secuencia tiene huecos y no implica que todos los números intermedios existan.
+- **Cobertura:** 313 ADR numerados existentes, desde ADR-0001 hasta ADR-0314; la secuencia tiene huecos y no implica que todos los números intermedios existan.
 - **Criterio de orden:** numeración ascendente, que conserva la secuencia cronológica de decisiones del proyecto.
 - **Verificación:** cada entrada apunta al archivo ADR correspondiente dentro de este directorio.
 
@@ -333,6 +333,8 @@
 - [0311: Instrumentar el callback real para DSP-18](0311_dsp18_realtime_callback_audit.md)
 
 ### ADR-0285 a ADR-0304
+
+- [0285: Caracterización de calidad WSOLA](0285_wsola_quality_characterization.md)
 
 - [0300: ADR-0300: Gating de despacho broadcast según listeners](0300_broadcast_stream_listener_gating.md)
 
