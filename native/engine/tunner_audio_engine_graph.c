@@ -44,6 +44,45 @@ TUNNER_ENGINE_INTERNAL void _tunner_apply_command(
                 );
             }
             break;
+        case TUNNER_CMD_SET_TRACK_SIDECHAIN_ROUTE:
+            if (cmd->target_id < TUNNER_ENGINE_MAX_TRACKS && cmd->value_u1 <= 1u) {
+                TunnerTrack* target = &engine->tracks[cmd->target_id];
+                if (cmd->value_u1 == 0u) {
+                    target->sidechain_enabled = 0u;
+                } else if (cmd->aux_id < TUNNER_ENGINE_MAX_TRACKS &&
+                    cmd->aux_id != cmd->target_id) {
+                    target->active = 1u;
+                    target->sidechain_key_track = cmd->aux_id;
+                    target->sidechain_enabled = 1u;
+                }
+            }
+            break;
+        case TUNNER_CMD_SET_TRACK_SIDECHAIN_DYNAMICS:
+            if (cmd->target_id < TUNNER_ENGINE_MAX_TRACKS &&
+                isfinite(cmd->value_f1) && isfinite(cmd->value_f2) &&
+                cmd->value_f1 >= TUNNER_ENGINE_SIDECHAIN_MIN_THRESHOLD_DB &&
+                cmd->value_f1 <= TUNNER_ENGINE_SIDECHAIN_MAX_THRESHOLD_DB &&
+                cmd->value_f2 >= TUNNER_ENGINE_SIDECHAIN_MIN_RATIO &&
+                cmd->value_f2 <= TUNNER_ENGINE_SIDECHAIN_MAX_RATIO) {
+                TunnerTrack* target = &engine->tracks[cmd->target_id];
+                target->sidechain_threshold_db = cmd->value_f1;
+                target->sidechain_threshold_linear = powf(10.0f, cmd->value_f1 * 0.05f);
+                target->sidechain_ratio_exponent = 1.0f - 1.0f / cmd->value_f2;
+            }
+            break;
+        case TUNNER_CMD_SET_TRACK_SIDECHAIN_TIMES:
+            if (cmd->target_id < TUNNER_ENGINE_MAX_TRACKS &&
+                isfinite(cmd->value_f1) && isfinite(cmd->value_f2) &&
+                cmd->value_f1 >= TUNNER_ENGINE_SIDECHAIN_MIN_ATTACK_MS &&
+                cmd->value_f1 <= TUNNER_ENGINE_SIDECHAIN_MAX_ATTACK_MS &&
+                cmd->value_f2 >= TUNNER_ENGINE_SIDECHAIN_MIN_RELEASE_MS &&
+                cmd->value_f2 <= TUNNER_ENGINE_SIDECHAIN_MAX_RELEASE_MS) {
+                TunnerTrack* target = &engine->tracks[cmd->target_id];
+                target->sidechain_attack_ms = cmd->value_f1;
+                target->sidechain_release_ms = cmd->value_f2;
+                _tunner_sidechain_update_coefficients(target, sr);
+            }
+            break;
         case TUNNER_CMD_SET_TRACK_MUTE:
             if (cmd->target_id < TUNNER_ENGINE_MAX_TRACKS) {
                 engine->tracks[cmd->target_id].mute = cmd->value_u1 ? 1u : 0u;

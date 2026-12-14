@@ -67,11 +67,13 @@ TUNNER_ENGINE_INTERNAL void _tunner_process_chunk(
     for (uint32_t t = 0u; t < TUNNER_ENGINE_MAX_TRACKS; t++) {
         TunnerTrack* track = &engine->tracks[t];
         if (!track->active && track->source_type == TUNNER_SOURCE_NONE) {
+            memset(track->block_left, 0, frames * sizeof(float));
+            memset(track->block_right, 0, frames * sizeof(float));
             continue;
         }
 
-        float* src_l = engine->scratch_track_l;
-        float* src_r = engine->scratch_track_r;
+        float* src_l = track->block_left;
+        float* src_r = track->block_right;
         int needs_time_pitch =
             (fabsf(track->tempo_ratio - 1.0f) > 0.001f ||
              fabsf(track->pitch_semitones) > 0.01f) &&
@@ -165,6 +167,14 @@ TUNNER_ENGINE_INTERNAL void _tunner_process_chunk(
             tunner_stereo_delay_process_stereo(track->delay, src_l, src_r, frames);
         }
 
+    }
+
+    /* 5. Mezclar con buffers completos disponibles para claves de cualquier índice. */
+    for (uint32_t t = 0u; t < TUNNER_ENGINE_MAX_TRACKS; t++) {
+        TunnerTrack* track = &engine->tracks[t];
+        if (!track->active && track->source_type == TUNNER_SOURCE_NONE) {
+            continue;
+        }
         float audible = (!track->mute && (!any_track_solo || track->solo)) ? 1.0f : 0.0f;
         if (audible != track->audible_ramp.target) {
             _tunner_ramp_set(&track->audible_ramp, audible, engine->dezipper_ms, engine->sample_rate);
@@ -177,8 +187,18 @@ TUNNER_ENGINE_INTERNAL void _tunner_process_chunk(
             float pan_r = 0.0f;
             _tunner_track_pan_next(&track->pan_ramp, &pan_l, &pan_r);
 
-            float sl = src_l[i] * gain * pan_l;
-            float sr = src_r[i] * gain * pan_r;
+            float sidechain_gain = 1.0f;
+            if (track->sidechain_enabled || track->sidechain_envelope > 1e-6f) {
+                const TunnerTrack* key = track->sidechain_key_track < TUNNER_ENGINE_MAX_TRACKS
+                    ? &engine->tracks[track->sidechain_key_track]
+                    : NULL;
+                const float key_left = key != NULL ? key->block_left[i] : 0.0f;
+                const float key_right = key != NULL ? key->block_right[i] : 0.0f;
+                sidechain_gain = _tunner_sidechain_gain_next(track, key_left, key_right);
+            }
+
+            float sl = track->block_left[i] * gain * pan_l * sidechain_gain;
+            float sr = track->block_right[i] * gain * pan_r * sidechain_gain;
 
             {
                 float al = fabsf(sl);
@@ -205,7 +225,7 @@ TUNNER_ENGINE_INTERNAL void _tunner_process_chunk(
         }
     }
 
-    /* 5. Sumar Buses (en float puro sin clipping/tanh) -> Master */
+    /* 6. Sumar Buses (en float puro sin clipping/tanh) -> Master */
     memset(engine->scratch_master_l, 0, frames * sizeof(float));
     memset(engine->scratch_master_r, 0, frames * sizeof(float));
 

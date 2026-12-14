@@ -123,6 +123,18 @@ typedef struct TunnerTrack {
     atomic_uint file_stream_published_generation;
     atomic_uint_fast64_t file_stream_seek_frame;
     atomic_uint file_stream_loop_enabled;
+    uint32_t sidechain_enabled;
+    uint32_t sidechain_key_track;
+    float sidechain_threshold_db;
+    float sidechain_threshold_linear;
+    float sidechain_ratio_exponent;
+    float sidechain_attack_ms;
+    float sidechain_release_ms;
+    float sidechain_attack_coeff;
+    float sidechain_release_coeff;
+    float sidechain_envelope;
+    float block_left[TUNNER_ENGINE_MAX_BLOCK_FRAMES];
+    float block_right[TUNNER_ENGINE_MAX_BLOCK_FRAMES];
 } TunnerTrack;
 
 typedef struct TunnerBus {
@@ -263,6 +275,52 @@ struct TunnerAudioEngine {
     char selected_cue_output_device_id[256];
 #endif
 };
+
+static inline void _tunner_sidechain_update_coefficients(
+    TunnerTrack* track,
+    uint32_t sample_rate
+) {
+    if (sample_rate == 0u) return;
+    track->sidechain_attack_coeff = expf(
+        -1.0f / (track->sidechain_attack_ms * 0.001f * (float)sample_rate)
+    );
+    track->sidechain_release_coeff = expf(
+        -1.0f / (track->sidechain_release_ms * 0.001f * (float)sample_rate)
+    );
+}
+
+static inline float _tunner_sidechain_gain_next(
+    TunnerTrack* target,
+    float key_left,
+    float key_right
+) {
+    if (!target->sidechain_enabled && target->sidechain_envelope <= 1e-6f) {
+        return 1.0f;
+    }
+
+    float detector = target->sidechain_enabled
+        ? fmaxf(fabsf(key_left), fabsf(key_right))
+        : 0.0f;
+    float coefficient = detector > target->sidechain_envelope
+        ? target->sidechain_attack_coeff
+        : target->sidechain_release_coeff;
+    target->sidechain_envelope = coefficient * target->sidechain_envelope +
+        (1.0f - coefficient) * detector;
+
+    if (!target->sidechain_enabled && target->sidechain_envelope <= 1e-6f) {
+        target->sidechain_envelope = 0.0f;
+        target->sidechain_key_track = UINT32_MAX;
+        return 1.0f;
+    }
+    if (target->sidechain_envelope <= target->sidechain_threshold_linear ||
+        target->sidechain_ratio_exponent <= 0.0f) {
+        return 1.0f;
+    }
+    return powf(
+        target->sidechain_threshold_linear / target->sidechain_envelope,
+        target->sidechain_ratio_exponent
+    );
+}
 
 #if defined(__GNUC__) || defined(__clang__)
 #define TUNNER_ENGINE_INTERNAL __attribute__((visibility("hidden")))

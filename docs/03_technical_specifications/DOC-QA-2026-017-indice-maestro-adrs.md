@@ -6,7 +6,7 @@
 - **Título Oficial:** Índice maestro de Architecture Decision Records
 - **Estado:** Approved
 - **Fecha de Creación:** 2026-12-11
-- **Última Modificación:** 2026-12-11
+- **Última Modificación:** 2026-12-14
 - **Fase Asociada:** Global
 - **Autor / Revisor Principal:** Tunner Core Team
 
@@ -14,7 +14,7 @@
 
 El índice de `docs/04_adrs/README.md` sirve como navegación cronológica de los Architecture Decision Records versionados en el directorio. Esta especificación fija como fuente de verdad los archivos ADR numerados que existen en el repositorio y requiere que cada enlace del índice apunte a uno de ellos.
 
-La secuencia actual contiene 285 archivos numerados entre ADR-0001 y ADR-0290. Los números ausentes son huecos del inventario; el máximo no debe interpretarse como una serie continua.
+El directorio contiene 316 archivos ADR numerados hasta ADR-0317. Los números ausentes son huecos del inventario; el máximo no debe interpretarse como una serie continua.
 
 ## 2. Contexto del Problema y Justificación Teórica
 
