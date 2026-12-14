@@ -14,7 +14,9 @@ import 'process_system_explorer_launcher.dart';
 /// Permite almacenar, escanear, leer, escribir, mover y renombrar físicamente archivos
 /// y carpetas en el almacenamiento local del usuario (`~/Documents/TunnerProjects`).
 class LocalDiskStudioFileSystemRepository
-    implements StudioFileSystemRepository {
+    implements
+        StudioFileSystemRepository,
+        IStudioWorkspaceFileStreamRepository {
   static const String trashFolderName = '.trash';
 
   final String? _customRootPath;
@@ -317,6 +319,80 @@ class LocalDiskStudioFileSystemRepository
       bytes,
       keepBackup: false,
     );
+  }
+
+  @override
+  Future<void> saveStream({
+    required String relativePath,
+    required Stream<List<int>> chunks,
+  }) async {
+    final rootPath = await getRootPath();
+    final safePath = _resolveSafePath(relativePath, rootPath);
+    final target = File(safePath);
+    await target.parent.create(recursive: true);
+    final temp = File(
+      '$safePath.partial-${DateTime.now().microsecondsSinceEpoch}',
+    );
+    final sink = temp.openWrite();
+    try {
+      await for (final chunk in chunks) {
+        sink.add(chunk);
+      }
+      await sink.flush();
+      await sink.close();
+      await temp.rename(safePath);
+    } catch (error, stackTrace) {
+      try {
+        await sink.close();
+      } catch (_) {
+        // Keep the original stream or filesystem failure.
+      }
+      try {
+        if (await temp.exists()) await temp.delete();
+      } catch (_) {
+        // The original failure is more useful than secondary cleanup errors.
+      }
+      Error.throwWithStackTrace(error, stackTrace);
+    }
+  }
+
+  @override
+  Future<String> resolveExistingFilePath(String relativePath) async {
+    final safePath = _resolveSafePath(relativePath, await getRootPath());
+    final file = File(safePath);
+    if (!await file.exists()) {
+      throw FileSystemException('El archivo físico no existe', safePath);
+    }
+    final resolved = await file.resolveSymbolicLinks();
+    final root = Directory(await getRootPath()).resolveSymbolicLinksSync();
+    final rootPrefix = root.endsWith(Platform.pathSeparator)
+        ? root
+        : '$root${Platform.pathSeparator}';
+    if (resolved != root && !resolved.startsWith(rootPrefix)) {
+      throw FileSystemException(
+        'El archivo resuelto sale del workspace',
+        resolved,
+      );
+    }
+    return resolved;
+  }
+
+  @override
+  Future<void> removeFile(String relativePath) async {
+    final path = _resolveSafePath(relativePath, await getRootPath());
+    final entityType = FileSystemEntity.typeSync(path, followLinks: false);
+    if (entityType == FileSystemEntityType.notFound) return;
+    if (entityType == FileSystemEntityType.directory) {
+      throw FileSystemException(
+        'Se esperaba un archivo, no un directorio',
+        path,
+      );
+    }
+    if (entityType == FileSystemEntityType.link) {
+      await Link(path).delete();
+      return;
+    }
+    await File(path).delete();
   }
 
   @override

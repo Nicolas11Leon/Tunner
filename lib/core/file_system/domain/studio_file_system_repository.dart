@@ -36,6 +36,20 @@ abstract class StudioFileSystemRepository {
   Future<bool> openInSystemExplorer(String relativePath);
 }
 
+/// Optional streaming capability for large assets stored inside the workspace.
+/// Paths returned to the domain remain logical until explicitly resolved here.
+abstract interface class IStudioWorkspaceFileStreamRepository {
+  Future<void> saveStream({
+    required String relativePath,
+    required Stream<List<int>> chunks,
+  });
+
+  Future<String> resolveExistingFilePath(String relativePath);
+
+  /// Permanently removes one workspace file; it does not move it to `.trash`.
+  Future<void> removeFile(String relativePath);
+}
+
 /// Implementación no-op para entornos sin acceso físico a disco o pruebas aisladas.
 class NoOpStudioFileSystemRepository implements StudioFileSystemRepository {
   const NoOpStudioFileSystemRepository();

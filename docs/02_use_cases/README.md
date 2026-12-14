@@ -359,6 +359,7 @@ El catálogo contiene **304 especificaciones** presentes en este directorio. Cad
 |---|---|
 | 287 | [UC-287: Auditoría de seguridad de tiempo real del callback de audio](287_uc_dsp18_realtime_callback_safety.md) |
 | 290 | [UC-290: Cargar y reproducir pista local larga en un Deck DJ](290_uc_dj22_file_backed_deck.md) |
+| 291 | [UC-291: Importar y preescuchar audio file-backed en Media Vault](291_uc_vault03_media_file_backed_streaming.md) |
 | 280 | [UC-280: Renderizado eficiente de la consola DJ (UX-07)](280_uc_ux07_dj_painter_efficiency.md) |
 
 ## Identificadores fuera de la secuencia principal
