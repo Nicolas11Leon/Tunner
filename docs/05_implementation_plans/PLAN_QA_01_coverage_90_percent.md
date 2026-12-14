@@ -105,6 +105,14 @@ El primer caso adicional del rack reproduce un defecto de estado: un `StandardRa
 
 Hallazgo confirmado con test de regresión basado en UC-09: la guarda de Smart Wait devolvía en el primer tick tras el count-in con `currentSubTick == -1`, por lo que la evaluación acústica permanecía inactiva y el reloj no podía reanudar. Se corrigió la inicialización/evaluación del tick retenido y se verifica la reanudación en la misma posición.
 
+CI #1215 pasó todos los jobs para PR #929; cobertura global reportada: `75.766/88.155 (85,95%)` sobre `lib/`. La fusión consolidada `core/` + `features/` en su artefacto LCOV dio `67.566/77.778 (86,8703%)`; faltan 2.435 líneas cubiertas para 90%. La PR se integró en `qa` como `c7abc6e23468fdc44aa1cf65268768b31334a143`.
+
+### Paso 7: Despacho de acciones de archivos del shell
+- [x] Añadir interacciones visibles para apertura genérica, preset válido e inválido, partitura y blueprint DJ en `main_shell_file_actions.dart`; el mensaje genérico se verifica en el `SnackBar`.
+- [x] Corregir el fixture del test: los avisos se encolaban y la aserción del genérico se ejecutaba después de otros avisos; ejecutar primero esa interacción valida la presentación real sin cambiar producto.
+- [x] Suite focal de navegación: 8 tests aprobados; `flutter analyze --no-pub --no-fatal-infos` sin issues; control LOC pasó (solo cambian tests y documentación). La cobertura focal aislada de `main_shell_file_actions.dart` es 89/279 (31,90%) y no sustituye la medición LCOV consolidada de CI.
+- [ ] Revisar el LCOV consolidado de CI para medir el incremento real, completar ramas relevantes y fusionar esta tranche en `qa` antes de abrir otra.
+
 ## 4. Estrategia de Rollback (Plan de Contingencia)
 
 - **Punto de Restauración Git:** `origin/qa` en `42c438e08e1a2315f7efeb666c2b8464e8d783f2`.
