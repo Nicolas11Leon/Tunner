@@ -19,11 +19,10 @@ import 'studio_master_capture_service.dart';
 import 'audio_matrix_native_control_synchronizer.dart';
 import 'audio_profile_preset_matrix_mapper.dart';
 import 'audio_matrix_channel_gain_plan.dart';
-import 'studio_master_dsp_chain_factory.dart';
 import 'audio_matrix_default_devices.dart';
 import 'audio_matrix_hardware_restore.dart';
 
-part 'studio_audio_device_matrix_native.dart';
+import 'studio_audio_device_matrix_native.dart';
 
 /// Orquesta matriz de dispositivos, DSP maestro y captura de audio en vivo.
 class StudioAudioDeviceMatrixService
@@ -137,6 +136,27 @@ class StudioAudioDeviceMatrixService
   StudioMasterBiquadFilter get filterHigh => _filterHigh;
   @override
   StudioMasterDynamicsProcessor get dynamicsProcessor => _dynamicsProcessor;
+
+  void _initDspChain() {
+    final chain = StudioAudioMatrixNativeIntegration.createDspChain(_matrix);
+    _filterLow = chain.low;
+    _filterMid = chain.mid;
+    _filterHigh = chain.high;
+    _dynamicsProcessor = chain.dynamics;
+    _syncNativeMasterDsp();
+  }
+
+  void _syncNativeMasterDsp() =>
+      StudioAudioMatrixNativeIntegration.syncMasterDsp(
+        _nativeAudioEngine,
+        _matrix,
+      );
+
+  void _reconfigureNativeEngine() =>
+      StudioAudioMatrixNativeIntegration.reconfigure(
+        _nativeAudioEngine,
+        _matrix,
+      );
 
   Future<void> _initHardwareEndpoints() async {
     try {
@@ -623,7 +643,6 @@ class StudioAudioDeviceMatrixService
     double sumSqR = 0.0;
     double peakL = 0.0;
     double peakR = 0.0;
-
     for (int i = 0; i < length; i++) {
       final absL = processedLeft[i].abs();
       final absR = processedRight[i].abs();
@@ -632,10 +651,8 @@ class StudioAudioDeviceMatrixService
       if (absL > peakL) peakL = absL;
       if (absR > peakR) peakR = absR;
     }
-
     final rmsL = length > 0 ? math.sqrt(sumSqL / length) : 0.0;
     final rmsR = length > 0 ? math.sqrt(sumSqR / length) : 0.0;
-
     final peakDbL = StudioMasterAudioMixer.dbFromLinearGain(peakL);
     final peakDbR = StudioMasterAudioMixer.dbFromLinearGain(peakR);
     final grDb = _matrix.isCompBypassed
@@ -652,7 +669,6 @@ class StudioAudioDeviceMatrixService
           peakDbR >= StudioMasterAudioMixer.clippingThresholdDb,
       gainReductionDb: grDb,
     );
-
     if (!_meterController.isClosed && _meterController.hasListener) {
       final now = DateTime.now().millisecondsSinceEpoch;
       if (now - _lastMeterEmissionTime >= 35) {
@@ -660,7 +676,6 @@ class StudioAudioDeviceMatrixService
         _meterController.add(_masterMeterData);
       }
     }
-
     // 6. Volcado hacia grabación maestra activa
     if (_matrix.isMasterRecording) {
       _captureService.appendStereoSamples(processedLeft, processedRight);

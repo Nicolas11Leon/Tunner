@@ -1,26 +1,22 @@
-part of 'studio_audio_device_matrix_service.dart';
+import '../domain/audio_device_matrix_entity.dart';
+import '../domain/i_native_audio_engine_port.dart';
+import 'audio_matrix_native_control_synchronizer.dart';
+import 'studio_master_dsp_chain_factory.dart';
 
-extension StudioAudioMatrixNativeIntegration on StudioAudioDeviceMatrixService {
-  void _initDspChain() {
-    final chain = StudioMasterDspChainFactory.create(_matrix);
-    _filterLow = chain.low;
-    _filterMid = chain.mid;
-    _filterHigh = chain.high;
-    _dynamicsProcessor = chain.dynamics;
-    _syncNativeMasterDsp();
-  }
+/// Adapta las operaciones nativas de la matriz sin usar directivas `part`.
+class StudioAudioMatrixNativeIntegration {
+  const StudioAudioMatrixNativeIntegration._();
 
-  void _syncNativeMasterDsp() {
-    AudioMatrixNativeControlSynchronizer.syncMasterDsp(
-      _nativeAudioEngine,
-      _matrix,
-    );
-  }
+  static StudioMasterDspChain createDspChain(AudioDeviceMatrixEntity matrix) =>
+      StudioMasterDspChainFactory.create(matrix);
 
-  void _reconfigureNativeEngine() {
-    AudioMatrixNativeControlSynchronizer.reconfigure(
-      _nativeAudioEngine,
-      _matrix,
-    );
-  }
+  static void syncMasterDsp(
+    INativeAudioEnginePort? engine,
+    AudioDeviceMatrixEntity matrix,
+  ) => AudioMatrixNativeControlSynchronizer.syncMasterDsp(engine, matrix);
+
+  static void reconfigure(
+    INativeAudioEnginePort? engine,
+    AudioDeviceMatrixEntity matrix,
+  ) => AudioMatrixNativeControlSynchronizer.reconfigure(engine, matrix);
 }
