@@ -1,5 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tunner/core/music_domain/score_tree.dart';
+import 'package:tunner/core/drag_drop/domain/studio_drag_payload.dart';
+import 'package:tunner/core/drag_drop/presentation/studio_draggable_card.dart';
+import 'package:tunner/features/instrument/domain/instrument_profile_entity.dart';
 import 'package:tunner/features/metronome/domain/i_metronome_service.dart';
 import 'package:tunner/features/song_library/presentation/song_decomposer_modal.dart';
 import 'package:tunner/features/tuner/domain/i_pitch_detector_service.dart';
@@ -128,6 +132,43 @@ void main() {
     },
   );
 
+  testWidgets('template selection supports batch selection and removal', (
+    tester,
+  ) async {
+    configureViewport(tester);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(body: SongDecomposerModal(viewModel: viewModel)),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Plantillas'));
+    await tester.pumpAndSettle();
+
+    final first = find.byKey(
+      const ValueKey<String>(
+        'template_select_toggle_Estrellita, ¿Dónde Estás?',
+      ),
+    );
+    final second = find.byKey(
+      const ValueKey<String>(
+        'template_select_toggle_Greensleeves (Fantasía Tradicional)',
+      ),
+    );
+    await tester.ensureVisible(first);
+    await tester.tap(first);
+    await tester.ensureVisible(second);
+    await tester.tap(second);
+    await tester.pumpAndSettle();
+    final batchCard = tester.widget<StudioDraggableCard>(
+      find.byKey(
+        const ValueKey<String>('template_draggable_Estrellita, ¿Dónde Estás?'),
+      ),
+    );
+    expect(batchCard.payload.kind, StudioDragPayloadKind.multiItemBatch);
+    expect(batchCard.payload.batchItems, hasLength(2));
+  });
+
   testWidgets(
     'SongDecomposerModal executes decomposition and adds song to library',
     (tester) async {
@@ -157,6 +198,125 @@ void main() {
       // Verify song was added and active package updated
       expect(viewModel.curatedLibrary.length, initialCount + 1);
       expect(viewModel.activePackage.title, contains("Mi Composición"));
+    },
+  );
+
+  testWidgets('editor imports the active score and updates musical controls', (
+    tester,
+  ) async {
+    configureViewport(tester);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(body: SongDecomposerModal(viewModel: viewModel)),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('decomposer_from_active_score_btn')));
+    await tester.pumpAndSettle();
+    expect(
+      tester
+          .widgetList<EditableText>(find.byType(EditableText))
+          .first
+          .controller
+          .text,
+      contains('(Stems)'),
+    );
+
+    await tester.tap(find.byType(DropdownButton<TimeSignature>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('3/4 (Vals)').last);
+    await tester.pumpAndSettle();
+    expect(find.text('3/4 (Vals)'), findsOneWidget);
+
+    await tester.ensureVisible(
+      find.byKey(const Key('ensemble_preset_standard')),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('ensemble_preset_standard')));
+    await tester.ensureVisible(
+      find.byKey(const Key('instrument_family_woodwinds')),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('instrument_family_woodwinds')));
+    await tester.pumpAndSettle();
+    final firstInstrument = InstrumentProfileEntity.standardInstruments
+        .where((instrument) => instrument.family.name == 'woodwinds')
+        .first;
+    final instrumentFinder = find.byKey(
+      Key('custom_instrument_${firstInstrument.id}'),
+    );
+    await tester.ensureVisible(instrumentFinder);
+    await tester.pumpAndSettle();
+    await tester.tap(instrumentFinder);
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Biblioteca de Instrumentos (1 seleccionados)'),
+      findsOneWidget,
+    );
+
+    final leadFilter = find.widgetWithText(FilterChip, 'Voz / Lead');
+    await tester.ensureVisible(leadFilter);
+    await tester.pumpAndSettle();
+    await tester.tap(leadFilter);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('decomposer_audition_lead_btn')), findsNothing);
+    await tester.tap(find.widgetWithText(FilterChip, 'Voz / Lead'));
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const Key('decomposer_audition_lead_btn')),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets(
+    'Minus-One tab switches tracks, guide volume and practice state',
+    (tester) async {
+      configureViewport(tester);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(body: SongDecomposerModal(viewModel: viewModel)),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key('minus_one_tab_btn')));
+      await tester.pumpAndSettle();
+      expect(find.text('Ensamble Virtual Minus-One'), findsOneWidget);
+      expect(find.byKey(const Key('minus_one_mode_switch')), findsOneWidget);
+      expect(
+        find.text('No hay pistas detectadas en el arreglo.'),
+        findsNothing,
+      );
+
+      await tester.ensureVisible(
+        find.byKey(const Key('minus_one_mode_switch')),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('minus_one_mode_switch')));
+      await tester.pumpAndSettle();
+      expect(viewModel.isMinusOneActive, isTrue);
+
+      await tester.drag(
+        find.byKey(const Key('minus_one_guide_volume_slider')),
+        const Offset(80, 0),
+      );
+      await tester.pumpAndSettle();
+      expect(viewModel.activeMinusOneSession?.guideTrackVolume, greaterThan(0));
+
+      final practiceButton = find.byKey(
+        const Key('start_minus_one_practice_btn'),
+      );
+      await tester.ensureVisible(practiceButton);
+      await tester.pumpAndSettle();
+      await tester.tap(practiceButton);
+      await tester.pumpAndSettle();
+      expect(viewModel.isMetronomePlaying, isTrue);
+      await tester.ensureVisible(practiceButton);
+      await tester.pumpAndSettle();
+      await tester.tap(practiceButton);
+      await tester.pumpAndSettle();
+      expect(viewModel.isMetronomePlaying, isFalse);
     },
   );
 }
