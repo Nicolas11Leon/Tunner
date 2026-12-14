@@ -48,6 +48,19 @@ TUNNER_ENGINE_EXPORT TunnerAudioEngine* tunner_engine_create(
         track->key_lock = 1u;
         track->tempo_ratio = 1.0f;
         track->pitch_semitones = 0.0f;
+        track->sidechain_enabled = 0u;
+        track->sidechain_key_track = UINT32_MAX;
+        track->sidechain_threshold_db = TUNNER_ENGINE_SIDECHAIN_DEFAULT_THRESHOLD_DB;
+        track->sidechain_threshold_linear = powf(
+            10.0f,
+            TUNNER_ENGINE_SIDECHAIN_DEFAULT_THRESHOLD_DB * 0.05f
+        );
+        track->sidechain_ratio_exponent = 1.0f -
+            1.0f / TUNNER_ENGINE_SIDECHAIN_DEFAULT_RATIO;
+        track->sidechain_attack_ms = TUNNER_ENGINE_SIDECHAIN_DEFAULT_ATTACK_MS;
+        track->sidechain_release_ms = TUNNER_ENGINE_SIDECHAIN_DEFAULT_RELEASE_MS;
+        track->sidechain_envelope = 0.0f;
+        _tunner_sidechain_update_coefficients(track, engine->sample_rate);
         _tunner_ramp_init(&track->gain_ramp, 1.0f);
         _tunner_ramp_init(&track->audible_ramp, 1.0f);
         _tunner_track_pan_init(&track->pan_ramp, 0.0f);

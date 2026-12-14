@@ -160,6 +160,24 @@ abstract final class TunnerEngineCommandType {
   static const int setMasterMono = 31;
   static const int setGainRampMs = 32;
   static const int setTrackBinauralPanner = 34;
+  static const int setTrackSidechainRoute = 35;
+  static const int setTrackSidechainDynamics = 36;
+  static const int setTrackSidechainTimes = 37;
+}
+
+/// Ranges mirrored from the documented C11 sidechain contract.
+///
+/// Attack/release coefficients use `exp(-1 / (tauSeconds * sampleRate))`;
+/// threshold and ratio ranges are validated again when C drains each command.
+abstract final class TunnerSidechainControlRange {
+  static const double minThresholdDb = -60.0;
+  static const double maxThresholdDb = 0.0;
+  static const double minRatio = 1.0;
+  static const double maxRatio = 20.0;
+  static const double minAttackMs = 0.1;
+  static const double maxAttackMs = 100.0;
+  static const double minReleaseMs = 10.0;
+  static const double maxReleaseMs = 2000.0;
 }
 
 /// Representacion ABI de `TunnerEngineMeters` en memoria compartida C -> Dart.

@@ -298,6 +298,10 @@ TUNNER_ENGINE_EXPORT int32_t tunner_engine_reconfigure(TunnerAudioEngine* engine
 #endif
     engine->sample_rate = sample_rate > 0 ? sample_rate : 48000;
     engine->block_size = (block_size >= 64 && block_size <= 4096) ? block_size : 256;
+    for (uint32_t t = 0u; t < TUNNER_ENGINE_MAX_TRACKS; t++) {
+        _tunner_sidechain_update_coefficients(&engine->tracks[t], engine->sample_rate);
+        engine->tracks[t].sidechain_envelope = 0.0f;
+    }
 
 #if TUNNER_HAS_MINIAUDIO
     if (was_running) {

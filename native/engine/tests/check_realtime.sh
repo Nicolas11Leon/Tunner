@@ -37,3 +37,8 @@ cc -std=c11 -D_GNU_SOURCE -O1 -DTUNNER_RESAMPLER_FORCE_SCALAR -I"$engine_dir" \
   "$engine_dir/tests/polyphase_resampler_test.c" "$engine_dir"/tunner_*.c \
   -lm -ldl -pthread -o "$probe_dir/polyphase_resampler_scalar_test"
 "$probe_dir/polyphase_resampler_scalar_test"
+cc -std=c11 -D_GNU_SOURCE -O1 -I"$engine_dir" \
+  "$engine_dir/tests/sidechain_ducking_test.c" "$engine_dir"/tunner_*.c \
+  -Wl,--wrap=malloc,--wrap=calloc,--wrap=realloc,--wrap=free,--wrap=pthread_mutex_lock \
+  -lm -ldl -pthread -o "$probe_dir/sidechain_ducking_test"
+"$probe_dir/sidechain_ducking_test"

@@ -6,7 +6,7 @@
 - **Título Oficial:** Índice verificable de casos de uso
 - **Estado:** Approved
 - **Fecha de Creación:** 2026-12-11
-- **Última Modificación:** 2026-12-11
+- **Última Modificación:** 2026-12-14
 - **Fase Asociada:** Global
 - **Autor / Revisor Principal:** Mantenedor del proyecto
 
@@ -14,7 +14,7 @@
 
 El índice maestro facilita localizar las especificaciones de casos de uso almacenadas en `docs/02_use_cases/`. Debe reflejar los archivos que existen en el repositorio, no asumir una secuencia continua ni deducir casos ausentes.
 
-Esta revisión documenta 273 archivos de especificación: 272 con prefijo numérico entre 01 y 270, además de UC-715. Los identificadores duplicados y las discontinuidades históricas se muestran tal como están en el repositorio.
+El directorio contiene 306 archivos de especificación: 303 con prefijo numérico y tres con identificadores fuera del prefijo numérico (`UC-710`, `UC-715` y `UC-809`). Los identificadores duplicados y las discontinuidades históricas se muestran tal como están en el repositorio; el máximo numérico se calcula desde los archivos existentes y no implica continuidad.
 
 ## 2. Contexto del Problema y Justificación
 

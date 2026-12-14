@@ -97,6 +97,79 @@ mixin _NativeEngineControls on _NativeEngineBindings {
     );
   }
 
+  /// Configura o deshabilita la pista clave que atenúa [targetTrack].
+  int setTrackSidechainRoute(
+    int targetTrack,
+    int keyTrack, {
+    required bool enabled,
+  }) {
+    if (targetTrack < 0 || targetTrack >= maxTracks) return -1;
+    if (enabled &&
+        (keyTrack < 0 || keyTrack >= maxTracks || keyTrack == targetTrack)) {
+      return -1;
+    }
+    return _enqueue(
+      TunnerEngineCommandType.setTrackSidechainRoute,
+      targetTrack,
+      keyTrack < 0 ? 0 : keyTrack,
+      enabled ? 1 : 0,
+      0.0,
+      0.0,
+    );
+  }
+
+  /// Ajusta umbral dBFS y ratio para la reducción sidechain de una pista.
+  int setTrackSidechainDynamics(
+    int targetTrack, {
+    required double thresholdDb,
+    required double ratio,
+  }) {
+    if (targetTrack < 0 ||
+        targetTrack >= maxTracks ||
+        !thresholdDb.isFinite ||
+        thresholdDb < TunnerSidechainControlRange.minThresholdDb ||
+        thresholdDb > TunnerSidechainControlRange.maxThresholdDb ||
+        !ratio.isFinite ||
+        ratio < TunnerSidechainControlRange.minRatio ||
+        ratio > TunnerSidechainControlRange.maxRatio) {
+      return -1;
+    }
+    return _enqueue(
+      TunnerEngineCommandType.setTrackSidechainDynamics,
+      targetTrack,
+      0,
+      0,
+      thresholdDb,
+      ratio,
+    );
+  }
+
+  /// Ajusta ataque y release en ms para la reducción sidechain de una pista.
+  int setTrackSidechainTimes(
+    int targetTrack, {
+    required double attackMs,
+    required double releaseMs,
+  }) {
+    if (targetTrack < 0 ||
+        targetTrack >= maxTracks ||
+        !attackMs.isFinite ||
+        attackMs < TunnerSidechainControlRange.minAttackMs ||
+        attackMs > TunnerSidechainControlRange.maxAttackMs ||
+        !releaseMs.isFinite ||
+        releaseMs < TunnerSidechainControlRange.minReleaseMs ||
+        releaseMs > TunnerSidechainControlRange.maxReleaseMs) {
+      return -1;
+    }
+    return _enqueue(
+      TunnerEngineCommandType.setTrackSidechainTimes,
+      targetTrack,
+      0,
+      0,
+      attackMs,
+      releaseMs,
+    );
+  }
+
   int setTrackSineSource(
     int trackIndex, {
     required double frequencyHz,
