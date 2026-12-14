@@ -20,6 +20,6 @@ Callback no realiza FFT, bloqueo, asignación dinámica ni espera activa. Submit
 ## Actualización de evidencia: benchmark AOT
 
 - La comparación Linux previa fue un microbenchmark JIT en un host; no basta para decidir adopción multiplataforma.
-- Añadir una matriz AOT Linux/macOS para comparar Dart y C11 con latencias por ventana, p50/p95/p99 de entrega, delta de CPU del proceso, tamaño exacto de buffers nativos, delta RSS orientativo y snapshots perdidos.
+- CI #1127 implementa la matriz AOT Linux/macOS: 300 ventanas por host, 0 pérdidas; registra percentiles, CPU del proceso, tamaño exacto de buffers nativos y RSS orientativo. Linux reportó Dart/C p50 de 98/84.6 µs y entrega p50 1999 µs; macOS 84/57 µs y entrega p50 3125 µs, con p99 interno C de 288 µs.
 - La matriz mide targets que construyen y cargan el backend. Windows/Android/iOS continúan en fallback mientras no tengan assets validados y benchmarks propios.
-- La activación sigue opt-in: el benchmark informa pero no habilita automáticamente el worker; la decisión exige mejora reproducible sin elevar CPU/memoria ni descartar snapshots.
+- La activación sigue opt-in: el benchmark informa pero no habilita automáticamente el worker. El costo CPU total por ventana fue 154–176 µs y la entrega 2–3 ms incluyendo sondeo; no se demuestra una mejora de latencia de extremo a extremo ni eficiencia CPU.

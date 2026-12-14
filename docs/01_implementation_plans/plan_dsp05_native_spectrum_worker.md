@@ -17,7 +17,7 @@ Usar toolchain C11/Flutter existente; no añadir dependencias sin justificar. Ri
 3. [x] Añadir envío opt-in para medir el worker sin sustituir el espectro Dart; nunca consumir snapshots sin identidad de frame.
 4. [ ] Validar assets por plataforma y medirlos antes de reconsiderar adopción.
 5. [x] Añadir sweep diferencial de bins bajos, medios y cercanos a Nyquist para N=4096/8192 y estrés concurrente de 400 publicaciones con detección de snapshots rasgados; CI #1123 pasa todos los jobs.
-6. [ ] Comparar Dart y C en ejecutables AOT Linux/macOS; registrar percentiles de latencia, CPU de proceso, memoria nativa y snapshots perdidos; los resultados no habilitan C por defecto automáticamente.
+6. [x] Comparar Dart y C en ejecutables AOT Linux/macOS; registrar percentiles de latencia, CPU de proceso, memoria nativa y snapshots perdidos. CI #1127 completó ambas plataformas; C sigue opt-in porque la latencia de entrega es 2.0–3.1 ms con sondeo de 1 ms y el costo CPU del proceso fue 154–176 µs por ventana.
 
 ## 4. Rollback
 Desactivar ruta C y volver a Dart; retirar puente si no supera benchmark.
@@ -29,5 +29,5 @@ Desactivar ruta C y volver a Dart; retirar puente si no supera benchmark.
 - [ ] Empaquetar y validar el asset C11 por target; Android aún compila únicamente el fallback Flutter.
 - [x] Benchmark Linux cuantifica que C no mejora el costo de cálculo; mantenerlo opt-in y no adoptar por defecto.
 - [x] CI #1123 valida sweep espectral de dos tamaños FFT y concurrencia publicación/lectura bajo carga; suite focal 7/7.
-- [ ] AOT Linux/macOS registra costo por ventana y percentiles, CPU y memoria; Windows/Android permanecen en fallback mientras no tengan asset habilitado.
+- [x] CI #1127 ejecuta AOT Linux/macOS (300 ventanas por host, 0 descartes) y registra percentiles, CPU, buffers nativos y RSS; Windows/Android permanecen en fallback mientras no tengan asset habilitado.
 - [x] ADR, especificación y UC actualizados; spike registra evidencia local.

@@ -33,6 +33,8 @@ Comparar Dart/C11 por target que empaquete el worker: costo de cálculo por vent
 
 El prototipo Linux JIT previo se mantiene opt-in: en i5-10300H / GCC 13.3, 4096/44.1 kHz, Dart síncrono midió 85/89/124 µs p50/p95/p99; el trabajo interno del hilo C midió 344/478/526 µs. La latencia submit→snapshot fue 1.987/2.137/2.192 ms, incluyendo sondeo con timer de 1 ms. Esta medición no demuestra mejora de cómputo y no habilita C por defecto. El benchmark AOT Linux/macOS ampliará la evidencia; solo habilitar C por target si mejora costo y latencia sin elevar CPU/memoria ni perder snapshots.
 
+CI #1127 midió 300 ventanas sintéticas por host, sin descartes: Linux AOT Dart p50/p95/p99 98/106/117 µs; C interno 84.6/87.6/93.0 µs; submit→snapshot 1999/2007/2025 µs; CPU de proceso 154 µs/ventana. macOS AOT Dart 84/103/107 µs; C interno 57/198/288 µs; submit→snapshot 3125/3527/3583 µs; CPU de proceso 176 µs/ventana. Buffers nativos: 246088 B Linux, 246112 B macOS. RSS varió +573440 B y +360448 B, respectivamente. El sondeo incluye timer de 1 ms; la amplia cola C en macOS y la entrega de varios milisegundos impiden concluir mejora de latencia real. Mantener opt-in y no consumir snapshots como análisis.
+
 ## 6. Validación
 - [x] Tono compuesto y silencio contra Dart; las magnitudes por bin coinciden con tolerancia absoluta `1e-9`.
 - [x] Integración de pipeline y cierre que espera el `join` antes de detener el isolate.
@@ -44,7 +46,8 @@ El prototipo Linux JIT previo se mantiene opt-in: en i5-10300H / GCC 13.3, 4096/
 - [x] Impulso y saturación acotada.
 - [x] Sweep diferencial de bins 1, 7, 41, 255, N/4 y N/2−1 para N=4096/8192, más 400 ciclos de publicación/lectura que rechazan snapshots rasgados; CI #1123 y suite 7/7 pasan.
 - [ ] Saturación prolongada adicional antes de cualquier cambio del valor por defecto.
-- [ ] Benchmark AOT Linux/macOS con percentiles, CPU de proceso, memoria fija/RSS y snapshots perdidos; otros targets requieren assets y medidas propias.
+- [x] CI #1127 ejecuta el benchmark AOT Linux/macOS: 300/300 snapshots y cero pérdidas por host; registra percentiles, CPU de proceso, memoria fija y RSS. La evidencia no habilita C por defecto.
+- [ ] Saturación prolongada adicional; otros targets requieren assets y medidas propias.
 
 ## 7. Referencias
 - [UC-286](../02_use_cases/286_uc_dsp05_native_spectrum_worker.md)

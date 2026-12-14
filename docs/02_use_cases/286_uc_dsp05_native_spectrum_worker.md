@@ -55,7 +55,7 @@ El análisis de producción corresponde al frame PCM actual; la UI no calcula FF
 - Contrastar todos los bins con Dart para ventanas compuestas; el sweep cubre N=4096/8192 y bins bajos, medios y cercanos a Nyquist con error absoluto máximo `1e-9`.
 - Intercalar 400 publicaciones y lecturas mientras el hilo C procesa; cada snapshot visible debe coincidir íntegramente con una ventana de entrada válida.
 - Ejecutar la suite focalizada en CI Linux junto a lifecycle, saturación acotada y fallback.
-- Ejecutar benchmark Dart/C AOT en Linux/macOS; registrar latencia por ventana, p50/p95/p99 de entrega, CPU de proceso, memoria nativa fija, delta RSS y pérdidas. RSS se informa como aproximación dependiente del SO.
+- [x] CI #1127 ejecuta benchmark Dart/C AOT Linux/macOS, 300 ventanas por host sin pérdidas; registra latencia de cómputo/entrega p50/p95/p99, CPU de proceso, memoria nativa fija y delta RSS orientativo. La latencia incluye sondeo de 1 ms y no prueba audio real-time; Windows/Android/iOS necesitan assets y medidas propias.
 
 ## Flujos alternativos / error
 - Asset ausente: fallback Dart explícito.

@@ -33,7 +33,14 @@ cmake --build build/native --parallel 2
 dart run tool/bench_dsp05_native_spectrum_worker.dart
 ```
 
-La medición anterior fue JIT y sirve como baseline exploratoria. La siguiente validación CI compila el mismo benchmark como ejecutable AOT en Linux y macOS, construye `native/dsp` para cada host y reporta latencia, CPU del proceso, memoria fija reservada, delta RSS orientativo y snapshots perdidos. No activa C por defecto ni sustituye dispositivos reales.
+La baseline JIT se complementa con CI #1127, que compila y ejecuta el benchmark AOT en Linux y macOS. Cada host procesa 300 ventanas sintéticas y reporta percentiles, CPU del proceso, memoria fija reservada, delta RSS y pérdidas. No activa C por defecto ni sustituye dispositivos reales.
+
+| Host AOT | FFT Dart p50/p95/p99 | FFT C p50/p95/p99 | Submit→snapshot p50/p95/p99 | CPU proceso / ventana | Memoria nativa | RSS delta | Ventanas |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Linux | 98/106/117 µs | 84.6/87.6/93.0 µs | 1999/2007/2025 µs | 154 µs | 246088 B | +573440 B | 300/300, 0 pérdidas |
+| macOS | 84/103/107 µs | 57/198/288 µs | 3125/3527/3583 µs | 176 µs | 246112 B | +360448 B | 300/300, 0 pérdidas |
+
+La latencia submit→snapshot incluye espera/sondeo con timer de 1 ms y no es latencia de audio. El costo CPU es del proceso entero (benchmark Dart, worker y sondeo), no del hilo C aislado. RSS es una lectura aproximada dependiente del SO. Aunque la mediana de cálculo C es menor, su cola macOS alcanza 288 µs p99 y la entrega supera 2–3 ms; estos datos no justifican cambio del backend predeterminado.
 
 Entorno: Linux Mint 22.3, kernel 7.0.0-44-generic, x86_64, Intel Core i5-10300H, GCC 13.3.0, Flutter 3.41.9 / Dart 3.11.5. El benchmark calienta Dart con 50 ventanas y mide 300. Los tiempos del hilo C usan `CLOCK_MONOTONIC` alrededor de ventana + FFT + magnitudes + publicación. La métrica submit→snapshot consulta con timer de 1 ms, por lo que incluye ese sondeo.
 
@@ -48,7 +55,7 @@ Se completaron 300 snapshots y no hubo ventanas descartadas. La FFT Dart fue ~4.
 ## Límites y trabajo restante
 
 - Microbenchmark JIT/host, una entrada sintética y un tamaño FFT. No mide memoria RSS sostenida, batería, CPU bajo otras cargas ni latencia AOT de dispositivo.
-- Benchmark AOT Linux/macOS y métricas de CPU/memoria están pendientes de implementación/CI; Windows/Android/iOS todavía no empaquetan el backend C11.
+- CI #1127 valida el benchmark AOT Linux/macOS; Windows/Android/iOS todavía no empaquetan el backend C11.
 - El barrido y estrés de 400 lecturas concurrentes pasan en CI; aún faltan saturación prolongada y cambios repetidos de geometría.
 - El worker C11 POSIX está probado localmente solo en Linux. Windows compila un stub y conserva Dart; Android Release compila el fallback pero no incluye la biblioteca C11. iOS/macOS y el empaquetado del asset todavía requieren validación en CI/dispositivo.
 - Mantener backend desactivado por defecto hasta que la medición por target demuestre mejora de latencia del isolate sin elevar el costo total de CPU ni descartar espectros.
