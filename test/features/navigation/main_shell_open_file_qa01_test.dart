@@ -1,3 +1,4 @@
+import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
@@ -11,6 +12,29 @@ import 'package:tunner/features/dj_console/presentation/dj_console_view_model.da
 import 'package:tunner/features/navigation/presentation/controllers/main_shell_context.dart';
 import 'package:tunner/features/navigation/presentation/controllers/main_shell_file_actions.dart';
 import 'package:tunner/features/tuner/presentation/tuner_viewmodel.dart';
+import 'package:tunner/features/universal_importer/domain/i_score_parser_service.dart';
+import 'package:tunner/features/universal_importer/domain/parsed_score_result_entity.dart';
+
+class _ScoreParser implements IScoreParserService {
+  final ParsedScoreResult result;
+
+  const _ScoreParser(this.result);
+
+  @override
+  bool canParse(String fileName, Uint8List bytes) =>
+      !fileName.startsWith('invalid');
+
+  @override
+  Future<ParsedScoreResult> parseScoreData({
+    required Uint8List bytes,
+    required String fileName,
+  }) async {
+    if (fileName.startsWith('invalid')) {
+      throw const FormatException('Invalid score fixture');
+    }
+    return result;
+  }
+}
 
 StudioFileEntity _file(String name, StudioFileType type, {Object? payload}) =>
     StudioFileEntity(
@@ -94,10 +118,19 @@ void main() {
       expect(shell.currentIndex, 1);
 
       await actions.handleOpenFile(
+        _file(
+          'json-preset.tuner',
+          StudioFileType.tuningPreset,
+          payload: '{"referencePitch": 443, "temperamentId": "equal"}',
+        ),
+      );
+      expect(vm.referencePitch, 443);
+
+      await actions.handleOpenFile(
         _file('broken-preset.tuner', StudioFileType.tuningPreset, payload: '{'),
       );
       expect(shell.currentIndex, 1);
-      expect(vm.referencePitch, 442);
+      expect(vm.referencePitch, 443);
 
       await actions.handleOpenFile(
         _file('session.score', StudioFileType.score, payload: score),
@@ -115,6 +148,24 @@ void main() {
       djVm = shell.testDjConsoleViewModel!;
       expect(djVm.activeSkin.id, DjHardwareCatalog.ddjFlx4().id);
       expect(shell.currentIndex, 5);
+
+      await actions.handleOpenFile(
+        _file(
+          'json-blueprint.djskin',
+          StudioFileType.djBlueprint,
+          payload: '{"id":"pioneer_ddj_flx4"}',
+        ),
+      );
+      expect(djVm.activeSkin.id, DjHardwareCatalog.ddjFlx4().id);
+
+      await actions.handleOpenFile(
+        _file(
+          'broken-blueprint.djskin',
+          StudioFileType.djBlueprint,
+          payload: '{invalid-json',
+        ),
+      );
+      expect(djVm.activeSkin.id, DjHardwareCatalog.ddjFlx4().id);
 
       final suggestions = actions.buildPromptSuggestions(vm);
       void execute(String id, [String raw = '']) => suggestions
@@ -182,5 +233,82 @@ void main() {
       find.text('No se pudieron leer los bytes de audio: missing.wav'),
       findsOneWidget,
     );
+  });
+
+  testWidgets('failed score byte import preserves the active package', (
+    tester,
+  ) async {
+    final vm = TunerViewModel();
+    final score = vm.createWorkspaceScore(
+      title: 'Parsed score bytes',
+      bpm: 92,
+      timeSignature: TimeSignature.commonTime44,
+      initialMeasures: 1,
+    );
+    vm.dispose();
+    final parserVm = TunerViewModel(
+      scoreImporterService: _ScoreParser(
+        ParsedScoreResult(
+          package: score,
+          format: 'MusicXML',
+          totalMeasures: score.totalMeasures,
+          totalNotes: 0,
+        ),
+      ),
+    );
+    addTearDown(parserVm.dispose);
+    late MainShellFileActions actions;
+    await tester.pumpWidget(
+      ChangeNotifierProvider<TunerViewModel>.value(
+        value: parserVm,
+        child: MaterialApp(
+          home: Builder(
+            builder: (context) => StudioThemeScope(
+              controller: StudioThemeController(
+                initialTokens: StudioDesignTokens.studioOledMonochrome,
+              ),
+              child: Builder(
+                builder: (context) {
+                  final shell = MainShellContext(
+                    getContext: () => context,
+                    isMounted: () => context.mounted,
+                    updateState: (callback) => callback(),
+                  );
+                  actions = MainShellFileActions(shell);
+                  return const Scaffold(body: SizedBox.expand());
+                },
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await actions.handleOpenFile(
+      _file(
+        'parsed.musicxml',
+        StudioFileType.score,
+        payload: Uint8List.fromList([60, 64, 67]),
+      ),
+    );
+    await tester.pump();
+    expect(parserVm.activePackage.id, score.id);
+    expect(
+      find.text('Partitura cargada en el Editor: parsed.musicxml'),
+      findsOneWidget,
+    );
+    await tester.pump(const Duration(seconds: 3));
+
+    await actions.handleOpenFile(
+      _file(
+        'invalid.musicxml',
+        StudioFileType.score,
+        payload: Uint8List.fromList([0, 1, 2]),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(parserVm.lastImportError, contains('Invalid score fixture'));
+    expect(parserVm.activePackage.id, score.id);
   });
 }
