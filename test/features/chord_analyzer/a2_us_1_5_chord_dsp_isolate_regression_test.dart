@@ -72,7 +72,7 @@ class _FakeAudioInputEngine implements IStudioAudioInputEngine {
     required int sampleCount,
     int chunkSamples = 1024,
     double amplitude = 0.6,
-  }) {
+  }) async {
     final bytes = Uint8List(sampleCount * 2);
     final bd = ByteData.sublistView(bytes);
     for (int i = 0; i < sampleCount; i++) {
