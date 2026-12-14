@@ -39,6 +39,9 @@ void main() {
       late MainShellContext shell;
       late MainShellFileActions actions;
       late DjConsoleViewModel djVm;
+      var masterConsoleCalls = 0;
+      var playPauseCalls = 0;
+      var stopCalls = 0;
       await tester.pumpWidget(
         ChangeNotifierProvider<TunerViewModel>.value(
           value: vm,
@@ -55,6 +58,9 @@ void main() {
                       isMounted: () => context.mounted,
                       updateState: (callback) => callback(),
                     )..currentIndex = 0;
+                    shell.onOpenMasterConsoleModal = () => masterConsoleCalls++;
+                    shell.onMasterTogglePlayPause = () => playPauseCalls++;
+                    shell.onMasterStop = () => stopCalls++;
                     actions = MainShellFileActions(shell);
                     return const Scaffold(body: SizedBox.expand());
                   },
@@ -109,6 +115,29 @@ void main() {
       djVm = shell.testDjConsoleViewModel!;
       expect(djVm.activeSkin.id, DjHardwareCatalog.ddjFlx4().id);
       expect(shell.currentIndex, 5);
+
+      final suggestions = actions.buildPromptSuggestions(vm);
+      void execute(String id, [String raw = '']) => suggestions
+          .firstWhere((suggestion) => suggestion.id == id)
+          .onExecute(raw);
+      execute('cmd_tuner');
+      expect(shell.currentIndex, 1);
+      execute('cmd_bpm', '/bpm 133');
+      expect(vm.bpm, 133);
+      execute('cmd_calibrar', '/calibrar 441');
+      expect(vm.referencePitch, 441);
+      execute('cmd_rack');
+      expect(shell.currentIndex, 3);
+      execute('cmd_scores');
+      expect(shell.currentIndex, 4);
+      execute('cmd_dj');
+      expect(shell.currentIndex, 5);
+      execute('cmd_master');
+      execute('cmd_playall');
+      execute('cmd_stopall');
+      expect(masterConsoleCalls, 1);
+      expect(playPauseCalls, 1);
+      expect(stopCalls, 1);
     },
   );
 
