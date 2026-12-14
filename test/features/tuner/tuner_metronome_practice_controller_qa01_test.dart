@@ -26,6 +26,24 @@ class _Metronome implements IMetronomeService {
 }
 
 void main() {
+  testWidgets('guided warmup advances the circle of fifths by timed step', (
+    tester,
+  ) async {
+    final vm = TunerViewModel(metronomeService: _Metronome());
+    addTearDown(vm.dispose);
+
+    vm.startGuidedWarmupRoutine();
+    expect(vm.isWarmupActive, isTrue);
+    expect(vm.warmupStepIndex, 0);
+    await tester.pump(const Duration(seconds: 26));
+    expect(vm.warmupRemainingSeconds, 274);
+    expect(vm.warmupStepIndex, 1);
+
+    vm.stopGuidedWarmupRoutine();
+    expect(vm.isWarmupActive, isFalse);
+    expect(vm.warmupRemainingSeconds, 0);
+  });
+
   test(
     'covers tuner tempo, measure, count-in, and routine transitions',
     () async {
@@ -85,11 +103,34 @@ void main() {
       await vm.startSongWithCountIn();
       expect(vm.isMetronomePlaying, isTrue);
       expect(vm.isCountingIn, isTrue);
+      expect(metronome.starts, 1);
+      expect(metronome.lastBpm, 120);
+      expect(metronome.lastTicks, 16);
       for (final tick in [0, 4, 8, 12]) {
         metronome.onSubTick?.call(tick);
       }
       expect(vm.isCountingIn, isFalse);
       expect(vm.currentSubTick, -1);
+
+      final bpmBeforeReconfigure = vm.bpm;
+      vm.incrementBpm(5);
+      await Future<void>.delayed(Duration.zero);
+      expect(vm.bpm, bpmBeforeReconfigure + 5);
+      expect(metronome.stops, 1);
+      expect(metronome.lastBpm, vm.bpm);
+      expect(metronome.starts, 2);
+
+      vm.setCustomTimeSignature(const TimeSignature(3, 4));
+      await Future<void>.delayed(Duration.zero);
+      expect(vm.currentMeasureTimeSignature, const TimeSignature(3, 4));
+      expect(metronome.lastTicks, 12);
+      expect(metronome.starts, 3);
+      vm.setCustomTimeSignature(null);
+      await Future<void>.delayed(Duration.zero);
+      expect(vm.currentMeasureTimeSignature, TimeSignature.commonTime44);
+      expect(metronome.lastTicks, 16);
+      expect(metronome.starts, 4);
+
       vm.startProgressiveBpmRamp(stepBpm: 3, measuresInterval: 1);
       expect(vm.isBpmRampActive, isTrue);
       vm.stopProgressiveBpmRamp();

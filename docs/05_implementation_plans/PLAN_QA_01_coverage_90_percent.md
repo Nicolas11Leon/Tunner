@@ -4,7 +4,7 @@
 - **Título de la Implementación:** Elevar la cobertura de líneas de `lib/core/` y `lib/features/` al 90%
 - **Fase del Proyecto:** Global
 - **Estado:** En Progreso
-- **ADR Relacionado:** [ADR-0325](../04_adrs/0325_qa01_coverage_scope.md)
+- **ADR Relacionado:** [ADR-0325](../04_adrs/0325_qa01_coverage_scope.md), [ADR-0326](../04_adrs/0326_modular_rack_viewmodel_library_split.md)
 - **Documento Funcional Base:** [Especificación QA-01](../03_technical_specifications/qa01_lcov_core_features_coverage.md)
 
 ## 1. Alcance y Objetivos de la Implementación
@@ -15,6 +15,12 @@ Elevar la cobertura de líneas medida por LCOV en `lib/core/` y `lib/features/` 
 
 El incremento mínimo requerido con el denominador observado es de 4.889 líneas cubiertas. El CI debe medir explícitamente ambos árboles de código y no sustituir esta meta por el porcentaje de todo `lib/`.
 
+### 1.1.1 Estado tras integrar PR #927
+
+La primera tranche se integró en `qa` como `ec33c1c3aafe2213be193f13d27ac78ea7c2ec21`. La última suite completa previa a los casos recientes de binding/PCM terminó con `4.134` aprobados y `37` omitidos y midió `67.410/77.772 (86,68%)`; `lib/core/` reportó `15.970/18.425 (86,68%)` y `lib/features/`, `51.440/59.347 (86,68%)`. Las diez suites focales actuales pasan conjuntamente 54 tests y `flutter analyze --no-pub --no-fatal-infos` quedó limpio tras los dos fixes del rack. La suite global debe repetirse antes de integrar para actualizar el LCOV y verificar estas últimas rutas.
+
+La suite completa repetida tras los fixes de binding/PCM y los casos de `TempoMap` terminó con `4.144` aprobados y `37` omitidos en 12:12; la salida fue 0 y todos los demás tests pasaron. El LCOV actual registra combinado `67.473/77.771 (86,76%)`, `lib/core/` `16.017/18.425 (86,93%)` y `lib/features/` `51.456/59.346 (86,71%)`; faltan 2.521 líneas cubiertas para llegar al 90% con el denominador observado. `flutter analyze --no-pub --no-fatal-infos` no encontró problemas. Las once suites focales QA-01 pasan 62 tests, incluido el nuevo lote de ocho escenarios de `TempoMap`. Después se añadió un test de widget de transporte y presets para `MultitaskMasterConsoleWidget`; su suite de cinco tests pasó completa. El último LCOV global todavía no incluye ese caso nuevo y debe repetirse tras completar más casos. No se ha cumplido todavía el gate de cobertura ni se ha abierto PR.
+
 ### 1.2 Límites del Alcance (Scope Boundaries)
 
 - **Incluido (In-Scope):**
@@ -22,6 +28,7 @@ El incremento mínimo requerido con el denominador observado es de 4.889 líneas
   - Agregar pruebas unitarias, de integración o widget donde validen comportamiento observable, priorizando filesystem/packaging, persistencia, audio, importación de partituras y UI crítica.
   - Consolidar LCOV y hacer cumplir el umbral combinado del 90% para `core/` y `features/`.
   - Mantener intactos los límites arquitectónicos y evitar mocks que oculten los efectos que se validan.
+  - Separar la implementación extensa del ViewModel del rack en unidades de biblioteca Dart por responsabilidad, sin cambiar su API ni el comportamiento observable, para cumplir el límite CI de 700 LOC por archivo fuente.
 - **Excluido (Out-of-Scope):**
   - Inflar cobertura mediante exclusiones, líneas ejecutables ficticias, pruebas que solo invoquen getters o cambios de producción sin justificación.
   - Elevar a 90% módulos ajenos al objetivo (`lib/mcp/`, `lib/app/` u otros fuera de `core/` y `features/`).
@@ -32,18 +39,47 @@ El incremento mínimo requerido con el denominador observado es de 4.889 líneas
 - **Versiones de Librerías / SDKs:** Se usa el Flutter estable fijado por el CI (`3.41.9`) y la versión de Dart incluida. No se incorporan dependencias de ejecución. `cross_file` se declara directamente en desarrollo para que los fakes de `PlatformFile` implementen su contrato `XFile` sin depender de exportaciones transitivas.
 - **Riesgo Tecnológico:** No introduce FFI ni altera el hilo de audio. Las pruebas widget se mantienen deterministas y con superficies explícitas; los tests puros no requieren Flutter binding.
 - **Medición:** Cobertura de líneas LCOV por `LF` y `LH`, con unión de shards por ruta y línea, limitada a fuentes bajo `lib/core/` y `lib/features/`.
+- **Estructura:** El CI reportó `modular_rack_viewmodel.dart` con 1.495 LOC (límite 700), por lo que el análisis, cobertura y gate posterior se omitieron. ADR-0326 documenta su extracción a `part` files del mismo library; se conservan imports públicos, privacidad, clases y contratos.
+
+La ejecución inicial de CI para PR #928 (run 1211) confirmó un único fallo: `scripts/check_loc_limit.py` encontró `modular_rack_viewmodel.dart` con 1.495 LOC. Los demás jobs, incluidos los cuatro shards, benchmarks DSP-05 AOT en Ubuntu/macOS, builds Android/Linux, MCP AOT, integración Xvfb y compiladores C estrictos, pasaron. Por el fallo temprano, análisis y LCOV se omitieron. La implementación se extrajo en tres mixins privados en `part` files del mismo library, manteniendo `ModularRackViewModel` como API pública y cada archivo debajo de 700 LOC. El análisis y las suites de rack pasan localmente; falta subir el fix y comprobar los jobs omitidos en una nueva ejecución de CI.
 
 ## 3. Plan Paso a Paso de Ejecución (Step-by-Step Roadmap)
 
 ### Paso 1: Línea base y selección de huecos
 - [x] Ejecutar la suite completa y registrar cobertura real por árbol y módulo.
-- [ ] Seleccionar grupos de archivos con mayor impacto y rutas críticas verificables.
-- [ ] No introducir exclusiones para lograr artificialmente el porcentaje.
+- [x] Seleccionar grupos de archivos con mayor impacto y rutas críticas verificables.
+- [x] No introducir exclusiones para lograr artificialmente el porcentaje.
+
+Primer grupo priorizado según líneas no cubiertas: `studio_audio_channel.dart` (101, core), `main_shell_shortcuts.dart` (119, features) y `tuner_metronome_practice_controller.dart` (127, features). Se probarán transiciones, acciones y rutas de límite/error observables; no se cambiará producción salvo que una regresión reproducible lo justifique.
 
 ### Paso 2: Pruebas de comportamiento
 - [ ] Agregar pruebas por lotes pequeños, con escenarios normales, límites y errores para los módulos priorizados.
 - [ ] Mantener cada archivo de prueba enfocado y debajo del límite de 700 LOC.
 - [ ] Verificar los deltas de cobertura de forma local después de cada lote.
+
+Lote local en curso: `StudioAudioChannel` cubre transporte deshabilitado, formatos, eventos, loop, límites de volumen/velocidad y errores; los shortcuts cubren despacho y guardas de foco; el controlador del afinador cubre reconfiguración del metrónomo mientras reproduce, cambios de compás y avance temporizado de calentamiento; las acciones de archivo cubren resolución desde bytes/repositorio y conversión por formato. Seis suites focalizadas pasan conjuntamente. La medición consolidada une LCOV por ruta y línea; sus artefactos ignorados no forman parte de los cambios versionados.
+
+Lote de modelos musicales completado: los tests cubren round-trip, defaults, enum desconocido, score anidado y copia inmutable. En la unión actual, `InstrumentPartEntity` y `SongForm` quedaron en 33/33 y 43/43 líneas, respectivamente. El lote DSL/docking cubre 17/17 líneas de `TunnerDslToken` y 10/10 de `StudioPanelDescriptor`, incluidas comparaciones por posición del token.
+
+Siguiente lote: contratos de valor de `TunnerDslToken` y configuración inmutable de `StudioPanelDescriptor`; se cubrirán igualdad/hash/representación del token y defaults/reemplazo selectivo del descriptor.
+
+Lote DSL/docking validado. El lote de `TunnerThemePalette` cubre conversión entre la paleta Flutter y su DTO puro, deserialización hexadecimal tolerante, copia completa y tokens de contraste; la unión focal actual ejecuta 175/175 líneas de `tunner_theme.dart`.
+
+Lote `.tunner` completado: siete casos cubren upgrade y rollback de paquetes, conversión de ticks legacy/PPQ, mapas de tempo, entradas heterogéneas, valores límite, metadatos y paquetes sin score. `tunner_project_migrator.dart` queda en 100/100 líneas.
+
+En `MultitaskMasterConsoleWidget`, un caso nuevo valida transiciones reales play/record/stop y carga del preset de calentamiento, incluyendo la ruta cuando el `TunerViewModel` no está montado. La suite existente del widget pasa cinco casos.
+
+En `ModularRackViewModel`, los nuevos casos cubren telemetría espectral, exportación inválida y un nodo huérfano. El test confirmó que el nodo huérfano se marcaba activo; el getter ahora devuelve inactivo si el módulo no está montado y recorre la lista interna sin copiarla por cada señal. La suite completa terminó sin regresiones; aún quedan líneas de comportamiento del rack por cubrir.
+
+Siguiente caso del rack: vincular y desvincular `TunerViewModel`, comprobar la sincronización inicial de afinación, propagación de calibración al bus y prevención de retroalimentación al cambiar la referencia A4.
+
+La prueba encontró que el constructor preasignaba el tuner antes de invocar `bindTunerViewModel`, por lo que la guarda de identidad omitía registrar su listener. El constructor debe enlazar el argumento sin preasignarlo para asegurar que se ejecute el alta y la futura desvinculación.
+
+Siguiente caso observable: emisión de cuadros PCM desde el motor de entrada tanto en difusión global como con una ruta punto a punto del patchbay, comprobando telemetría RMS y entrega al módulo destino.
+
+Lote `TempoMap` completado: ocho pruebas cubren validación de eventos, normalización/duplicados, serialización tolerante, equivalencia de tempo por figura, integración de rampas y conversiones en límites no positivos/no finitos. Suite focal verde; la suite completa volvió a ejecutarse y el LCOV consolidado queda en 86,76%.
+
+El primer caso adicional del rack reproduce un defecto de estado: un `StandardRackNode` huérfano heredaba `isPoweredOn` del módulo sintético usado para resolver sus puertos. La implementación se ajustará para que la ausencia del módulo implique inactividad; las rutas de puertos conservan su fallback para poder limpiar registros del bus.
 
 ### Paso 3: Gate reproducible
 - [ ] Hacer que el analizador LCOV acepte de forma explícita los prefijos objetivo y rechace reportes vacíos/incompletos.
@@ -54,6 +90,13 @@ El incremento mínimo requerido con el denominador observado es de 4.889 líneas
 - [ ] Ejecutar análisis estático y suite completa con LCOV.
 - [ ] Confirmar cobertura combinada >=90%, cobertura por `core/` y `features/` reportada por separado, sin regresiones ni SCC nuevos.
 - [ ] Revisar el CI completo en GitHub y corregir cualquier fallo antes del merge.
+
+### Paso 5: Resolver el límite CI de tamaño de archivo
+- [x] Extraer manejo de señales, ciclo de vida del rack y persistencia/proyectos a unidades `part` menores de 700 LOC, preservando API y comportamiento.
+- [x] Verificar comportamiento del rack, señalbus, potencia y persistencia (22 tests) y ejecutar análisis estático limpio.
+- [x] Revisar CI #1212: LOC y los jobs nativos/builds pasaron; el shard 2/4 detectó que ARCH-2 requiere registrar explícitamente los nuevos archivos `part`.
+- [x] Añadir las cuatro unidades del rack a la allowlist explícita de ARCH-2 y conservar el rechazo de cualquier unidad no documentada.
+- [ ] Actualizar la PR y verificar el límite LOC, análisis, LCOV y suite completa en CI.
 
 ## 4. Estrategia de Rollback (Plan de Contingencia)
 
