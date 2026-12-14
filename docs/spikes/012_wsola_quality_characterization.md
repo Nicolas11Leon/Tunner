@@ -1,4 +1,4 @@
-# Spike 010: Caracterización de calidad WSOLA
+# Spike 012: Caracterización de calidad WSOLA
 
 - **Estado:** En progreso
 - **Fecha:** 2026-12-13
