@@ -124,7 +124,15 @@ CI #1215 pasó todos los jobs para PR #929; cobertura global reportada: `75.766/
 - [x] Construir sugerencias dentro del tema del estudio y ejecutar comandos seguros para navegación, BPM, calibración y callbacks maestros.
 - [x] Verificar efectos sobre `TunerViewModel`, el índice de pestaña y callbacks inyectados sin invocar modales externos.
 - [x] Suites focales de navegación: 10 tests aprobados; `flutter analyze --no-pub --no-fatal-infos` limpio; LOC pasó. Cobertura focal seleccionada de `main_shell_file_actions.dart`: 128/279 (45,88%).
-- [ ] Medir LCOV consolidado de CI #931 y fusionar esta tranche en `qa` antes de continuar.
+- [x] CI #1221 LCOV consolidado: `main_shell_file_actions.dart` pasó de 218/279 a 220/279 (+2); `core/` + `features/` pasó de 67.606/77.778 (86,9218%) a 67.617/77.778 (86,9359%), +11. PR #932 se fusionó en `qa` como `43fc32d781435b2751a86294063066a0ee851bf2`; todos los checks, incluidos los benchmarks macOS, pasaron.
+
+### Paso 10: Importación musical y feedback de errores
+- [x] Cubrir transcripción válida/fallida, apertura de WAV con éxito/error y cargas explícitas en Deck A/B.
+- [x] Corregir feedback falso: cuando el importador devuelve `null`, el shell informa el error; cuando transcribe correctamente, abre el descompositor de 4 stems desde la partitura activa.
+- [x] Corregir el overflow horizontal de los selectores de duración usando `Wrap`; dividir el estado de 2.403 LOC en unidades `part` de 59–518 LOC sin cambiar la API pública.
+- [x] Suites focales de navegación y decompositor: 23 tests aprobados; control de overflow `tester.takeException()` nulo. Análisis estático limpio tras el ajuste final de contexto; cada archivo fuente está entre 59 y 576 LOC.
+- [x] Corregir el fallo ARCH-2 del shard 1/4: registrar las siete unidades `part` del descompositor en la allowlist explícita; el control sigue rechazando cualquier unidad no documentada.
+- [ ] Repetir ARCH-2 y análisis estático, control LOC sobre el commit, medir LCOV consolidado de CI y fusionar en `qa` antes de abrir otra tranche.
 
 ## 4. Estrategia de Rollback (Plan de Contingencia)
 
