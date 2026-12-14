@@ -20,7 +20,15 @@
         #if defined(TUNNER_MINIAUDIO_IMPL)
             #define MINIAUDIO_IMPLEMENTATION
         #endif
+        #if defined(__GNUC__) || defined(__clang__)
+            #pragma GCC diagnostic push
+            #pragma GCC diagnostic ignored "-Wunused-but-set-variable"
+            #pragma GCC diagnostic ignored "-Wunused-result"
+        #endif
         #include "third_party/miniaudio.h"
+        #if defined(__GNUC__) || defined(__clang__)
+            #pragma GCC diagnostic pop
+        #endif
     #else
         #define TUNNER_HAS_MINIAUDIO 0
     #endif

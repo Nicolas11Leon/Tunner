@@ -184,19 +184,22 @@ end_of_record
     );
 
     test(
-      '.github/workflows/ci.yml conserva builds Linux/Android y limita macOS a benchmark nativo AOT',
+      '.github/workflows/ci.yml conserva builds de producto y matriz nativa de warnings',
       () {
         final workflowFile = File('.github/workflows/ci.yml');
         expect(workflowFile.existsSync(), isTrue);
 
         final content = workflowFile.readAsStringSync();
 
-        // Windows no tiene job activo. macOS solo se usa para el benchmark nativo acotado,
-        // sin duplicar la matriz general de pruebas ni compilar un release de producto.
+        // Los builds de producto siguen siendo Linux/Android; la matriz C nativa
+        // añade Windows/macOS para validar warnings, además del benchmark DSP-05.
         expect(content.contains('ubuntu-latest'), isTrue);
-        expect(content.contains('windows-2022'), isFalse);
-        expect(content.contains('DSP-05 AOT Benchmark'), isTrue);
+        expect(content.contains('native-warning-matrix'), isTrue);
+        expect(content.contains('windows-2022'), isTrue);
         expect(content.contains('macos-latest'), isTrue);
+        expect(content.contains('DSP-05 AOT Benchmark'), isTrue);
+        expect(content.contains('CMAKE_C_FLAGS=/WX'), isTrue);
+        expect(content.contains('CMAKE_C_FLAGS=-Werror'), isTrue);
 
         // Nombre de check compatible y gates de calidad
         expect(content.contains('Flutter Analyze, Test & Coverage'), isTrue);
