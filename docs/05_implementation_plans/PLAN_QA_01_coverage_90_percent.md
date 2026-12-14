@@ -131,7 +131,8 @@ CI #1215 pasó todos los jobs para PR #929; cobertura global reportada: `75.766/
 - [x] Corregir feedback falso: cuando el importador devuelve `null`, el shell informa el error; cuando transcribe correctamente, abre el descompositor de 4 stems desde la partitura activa.
 - [x] Corregir el overflow horizontal de los selectores de duración usando `Wrap`; dividir el estado de 2.403 LOC en unidades `part` de 59–518 LOC sin cambiar la API pública.
 - [x] Suites focales de navegación y decompositor: 23 tests aprobados; control de overflow `tester.takeException()` nulo. Análisis estático limpio tras el ajuste final de contexto; cada archivo fuente está entre 59 y 576 LOC.
-- [ ] Repetir análisis estático, control LOC sobre el commit, medir LCOV consolidado de CI y fusionar en `qa` antes de abrir otra tranche.
+- [x] Corregir el fallo ARCH-2 del shard 1/4: registrar las siete unidades `part` del descompositor en la allowlist explícita; el control sigue rechazando cualquier unidad no documentada.
+- [ ] Repetir ARCH-2 y análisis estático, control LOC sobre el commit, medir LCOV consolidado de CI y fusionar en `qa` antes de abrir otra tranche.
 
 ## 4. Estrategia de Rollback (Plan de Contingencia)
 

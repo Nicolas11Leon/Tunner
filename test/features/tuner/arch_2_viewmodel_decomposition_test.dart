@@ -75,6 +75,15 @@ void main() {
         'lib/features/modular_rack/presentation/modular_rack_viewmodel_modules.dart',
         'lib/features/modular_rack/presentation/modular_rack_viewmodel_projects.dart',
         'lib/features/modular_rack/presentation/modular_rack_viewmodel_signals.dart',
+        // Song decomposer modal split documented in QA-01 Step 10 to keep
+        // each library unit below the CI source-size ceiling.
+        'lib/features/song_library/presentation/song_decomposer_modal.dart',
+        'lib/features/song_library/presentation/song_decomposer_modal_state.dart',
+        'lib/features/song_library/presentation/song_decomposer_modal_shell.dart',
+        'lib/features/song_library/presentation/song_decomposer_modal_editor.dart',
+        'lib/features/song_library/presentation/song_decomposer_modal_templates.dart',
+        'lib/features/song_library/presentation/song_decomposer_modal_controls.dart',
+        'lib/features/song_library/presentation/song_decomposer_modal_minus_one.dart',
       };
       final partRegex = RegExp(r'^(part |part of )', multiLine: true);
 
