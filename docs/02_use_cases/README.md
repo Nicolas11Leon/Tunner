@@ -331,6 +331,7 @@ El catálogo contiene **274 especificaciones** presentes en este directorio. Cad
 | 271 | [UC-271: Lectura escrita y de concierto en el afinador (TUNER-11)](271_uc_tuner_written_and_concert_pitch.md) |
 | 273 | [UC-273: Contrato uniforme de rutas lógicas del workspace (ARCH-09)](273_uc_arch09_workspace_paths.md) |
 | 286 | [UC-286: Worker nativo de espectro en tiempo real (DSP-05)](286_uc_dsp05_native_spectrum_worker.md) |
+| 288 | [UC-288: Fuzzear parsers musicales con entradas deterministas](288_uc_deterministic_parser_fuzzing.md) |
 
 ## Identificadores fuera de la secuencia principal
 
