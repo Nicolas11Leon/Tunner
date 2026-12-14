@@ -83,6 +83,7 @@ abstract final class TunnerEngineCommandType {
   static const int setMasterCompBypass = 30;
   static const int setMasterMono = 31;
   static const int setGainRampMs = 32;
+  static const int setTrackBinauralPanner = 34;
 }
 
 /// Representacion ABI de `TunnerEngineMeters` en memoria compartida C -> Dart.

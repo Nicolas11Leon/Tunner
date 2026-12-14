@@ -158,6 +158,9 @@ TUNNER_ENGINE_INTERNAL void _tunner_process_chunk(
         /* Cadena de efectos por pista con estado persistente y bypass crossfade */
         tunner_dj_eq_process_stereo(&track->eq, src_l, src_r, frames);
         tunner_bipolar_filter_process_stereo(&track->filter, src_l, src_r, frames);
+        tunner_binaural_panner_process_stereo(
+            &track->binaural_panner, src_l, src_r, frames
+        );
         if (track->delay != NULL && !track->paused) {
             tunner_stereo_delay_process_stereo(track->delay, src_l, src_r, frames);
         }

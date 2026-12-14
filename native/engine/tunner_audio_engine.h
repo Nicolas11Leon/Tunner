@@ -110,7 +110,8 @@ typedef enum TunnerEngineCommandType {
     TUNNER_CMD_SET_MASTER_MONO = 31,
     /* Minimum transition duration in ms; invalid values are ignored. */
     TUNNER_CMD_SET_DEZIPPER_MS = 32,
-    TUNNER_CMD_SET_TRACK_SOURCE = 33
+    TUNNER_CMD_SET_TRACK_SOURCE = 33,
+    TUNNER_CMD_SET_TRACK_BINAURAL_PANNER = 34
 } TunnerEngineCommandType;
 
 /**

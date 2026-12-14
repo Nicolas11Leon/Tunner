@@ -1,6 +1,6 @@
 # Índice maestro de casos de uso
 
-El catálogo contiene **297 especificaciones** presentes en este directorio. Cada enlace apunta al archivo de origen y los títulos se toman de su encabezado. La numeración histórica puede repetirse; los identificadores duplicados se conservan como documentos independientes. El archivo `uc_715_validar_compas.md` conserva su identificador UC-715, fuera de la secuencia principal.
+El catálogo contiene **298 especificaciones** presentes en este directorio. Cada enlace apunta al archivo de origen y los títulos se toman de su encabezado. La numeración histórica puede repetirse; los identificadores duplicados se conservan como documentos independientes. El archivo `uc_715_validar_compas.md` conserva su identificador UC-715, fuera de la secuencia principal.
 
 ## 00–24
 

@@ -22,6 +22,8 @@ add_library(tunner_audio_engine SHARED
     tunner_sf2_synth.h
     tunner_dj_fx.c
     tunner_dj_fx.h
+    tunner_binaural_panner.c
+    tunner_binaural_panner.h
 )
 
 target_include_directories(tunner_audio_engine PUBLIC

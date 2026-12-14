@@ -92,6 +92,9 @@ jobs:
       - name: Verify realtime render allocations, locks and ABI alignment
         run: bash native/engine/tests/check_realtime.sh
 
+      - name: Verify native binaural render realtime contract
+        run: bash native/engine/tests/check_realtime_binaural.sh
+
       - name: Verify Native DSP Artifact
         run: ls -la build/native/libtunner_dsp.so
 
