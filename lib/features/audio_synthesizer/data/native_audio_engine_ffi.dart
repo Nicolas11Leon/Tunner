@@ -19,7 +19,6 @@ part 'native_audio_ffi_types.dart';
 part 'native_audio_engine_bindings.dart';
 part 'native_audio_engine_controls.dart';
 part 'native_audio_engine_pcm.dart';
-part 'native_binaural_panner_ffi.dart';
 
 /// Capacidades estaticas sincronizadas con `native/engine/tunner_audio_engine.h`.
 const int kTunnerEngineMaxTracks = 16;
