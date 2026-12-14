@@ -6,7 +6,10 @@ import '../domain/workspace_relative_path.dart';
 import '../domain/studio_file_type.dart';
 
 /// Implementación en memoria de [StudioFileSystemRepository] para pruebas unitarias.
-class MemoryStudioFileSystemRepository implements StudioFileSystemRepository {
+class MemoryStudioFileSystemRepository
+    implements
+        StudioFileSystemRepository,
+        IStudioWorkspaceFileStreamRepository {
   String _key(String path, {bool allowRoot = false}) =>
       WorkspaceRelativePath.parse(path, allowRoot: allowRoot).rooted;
 
@@ -104,6 +107,32 @@ class MemoryStudioFileSystemRepository implements StudioFileSystemRepository {
     if (lastSlash > 0) {
       _directories.add(path.substring(0, lastSlash));
     }
+  }
+
+  @override
+  Future<void> saveStream({
+    required String relativePath,
+    required Stream<List<int>> chunks,
+  }) async {
+    final builder = BytesBuilder(copy: false);
+    await for (final chunk in chunks) {
+      builder.add(chunk);
+    }
+    await saveFile(relativePath: relativePath, bytes: builder.takeBytes());
+  }
+
+  @override
+  Future<String> resolveExistingFilePath(String relativePath) async {
+    final key = _key(relativePath);
+    if (!_files.containsKey(key)) {
+      throw FileSystemException('Archivo no encontrado en memoria', key);
+    }
+    return key;
+  }
+
+  @override
+  Future<void> removeFile(String relativePath) async {
+    _files.remove(_key(relativePath));
   }
 
   @override

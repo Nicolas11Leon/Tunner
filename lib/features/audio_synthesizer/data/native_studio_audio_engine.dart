@@ -1,7 +1,6 @@
 import '../../../core/audio/domain/i_native_audio_engine_port.dart';
 import 'dart:async';
 import 'dart:io';
-import 'dart:isolate';
 import 'dart:typed_data';
 
 import '../../../core/audio/domain/canonical_wav_codec.dart';
@@ -13,6 +12,9 @@ import '../../../core/audio/domain/studio_transport_status.dart';
 import '../../../core/audio/infrastructure/studio_audio_channel.dart';
 import '../../../core/logging/domain/i_studio_logger.dart';
 import 'native_audio_engine_ffi.dart';
+import 'native_audio_channel_defaults.dart';
+import 'native_file_stream_audio_channel.dart';
+import 'native_wav_memory_decoder.dart';
 import 'native_sequencer_ffi.dart';
 
 /// Canal de audio respaldado por el grafo pull nativo [NativeAudioEngineFfi].
@@ -212,36 +214,20 @@ class NativeStudioAudioChannel implements IStudioAudioChannel {
     if (wavBytes.length < 44) return;
 
     try {
-      final DecodedWavAudio decoded;
-      if (runInIsolate) {
-        decoded = await Isolate.run(() => OfflineWavDecoder.decode(wavBytes));
-      } else {
-        decoded = OfflineWavDecoder.decode(wavBytes);
-      }
-      if (decoded.frameCount <= 0) return;
-      _decodedSampleRate = decoded.sampleRate;
-      _decodedFrames = decoded.frameCount;
-      _totalDuration = Duration(
-        milliseconds: (decoded.durationSeconds * 1000.0).round(),
+      final decoded = await NativeWavMemoryDecoder.decode(
+        wavBytes,
+        runInIsolate: runInIsolate,
       );
-
-      final ch0 = decoded.channelSamples.first;
-      final left = Float32List(decoded.frameCount);
-      for (int i = 0; i < decoded.frameCount; i++) {
-        left[i] = ch0[i];
-      }
-      _decodedLeft = left;
-
-      if (decoded.channelSamples.length > 1) {
-        final ch1 = decoded.channelSamples[1];
-        final right = Float32List(decoded.frameCount);
-        for (int i = 0; i < decoded.frameCount; i++) {
-          right[i] = ch1[i];
-        }
-        _decodedRight = right;
-      } else {
-        _decodedRight = left;
-      }
+      if (decoded == null) return;
+      _decodedLeft = decoded.left;
+      _decodedRight = decoded.right;
+      _decodedSampleRate = decoded.sampleRate;
+      _decodedFrames = decoded.left.length;
+      _totalDuration = Duration(
+        microseconds:
+            (_decodedFrames * Duration.microsecondsPerSecond) ~/
+            _decodedSampleRate,
+      );
     } catch (e, st) {
       _logger.warning(
         'NativeStudioAudioChannel',
@@ -255,38 +241,6 @@ class NativeStudioAudioChannel implements IStudioAudioChannel {
   IStudioAudioChannel _ensureFallbackChannel() => _fallbackChannel ??=
       _fallbackChannelFactory?.call() ??
       StudioAudioChannel(channelId: channelId, logger: _logger);
-
-  static String? _inferCompressedExtension(
-    String? filePath,
-    String? title,
-    Uint8List? bytes,
-  ) {
-    for (final candidate in [filePath, title]) {
-      if (candidate != null && candidate.contains('.')) {
-        final ext = candidate.split('.').last.trim().toLowerCase();
-        if (ext.isNotEmpty && ext != 'wav') return ext;
-      }
-    }
-    if (bytes != null && bytes.length >= 4) {
-      if ((bytes[0] == 0x49 && bytes[1] == 0x44 && bytes[2] == 0x33) ||
-          (bytes[0] == 0xFF && (bytes[1] & 0xE0) == 0xE0)) {
-        return 'mp3';
-      }
-      if (bytes[0] == 0x66 &&
-          bytes[1] == 0x4C &&
-          bytes[2] == 0x61 &&
-          bytes[3] == 0x43) {
-        return 'flac';
-      }
-      if (bytes[0] == 0x4F &&
-          bytes[1] == 0x67 &&
-          bytes[2] == 0x67 &&
-          bytes[3] == 0x53) {
-        return 'ogg';
-      }
-    }
-    return null;
-  }
 
   @override
   Future<void> loadSource({
@@ -338,7 +292,11 @@ class NativeStudioAudioChannel implements IStudioAudioChannel {
       _lastRawBytes = rawBytes;
       await _decodeWavIntoRam(rawBytes);
       if (_decodedFrames <= 0 && _audioTranscoder != null) {
-        final ext = _inferCompressedExtension(filePath, title, rawBytes);
+        final ext = NativeWavMemoryDecoder.inferCompressedExtension(
+          filePath,
+          title,
+          rawBytes,
+        );
         if (ext != null &&
             _audioTranscoder.isSupportedCompressedExtension(ext)) {
           final wavBytes = await _audioTranscoder.transcodeToWav16BitPcm(
@@ -584,7 +542,7 @@ class NativeStudioAudioEngine
   final IAudioTranscoderPort? audioTranscoder;
   final IStudioLogger _logger;
 
-  final Map<String, NativeStudioAudioChannel> _channels = {};
+  final Map<String, IStudioAudioChannel> _channels = {};
   bool _duplexAttempted = false;
   bool _isDisposed = false;
 
@@ -640,48 +598,6 @@ class NativeStudioAudioEngine
     }
   }
 
-  int _resolveTrackIndex(String normalizedId) {
-    switch (normalizedId) {
-      case 'score_sequencer':
-        return NativeAudioEngineFfi.trackSequencer;
-      case 'metronome_click':
-        return NativeAudioEngineFfi.trackMetronome;
-      case 'instrument_note':
-        return NativeAudioEngineFfi.trackPcmClips;
-      case 'tuning_diapason':
-        return NativeAudioEngineFfi.trackDiapason;
-      case 'harmonic_drone':
-        return NativeAudioEngineFfi.trackDrone;
-      case 'timeline':
-        return NativeAudioEngineFfi.trackTimeline;
-      case 'dj_deck_a':
-        return 7;
-      case 'dj_deck_b':
-        return 8;
-      case 'practice_take':
-        return 9;
-      default:
-        final hash = normalizedId.codeUnits.fold<int>(
-          0,
-          (acc, c) => (acc * 31 + c) & 0x7fffffff,
-        );
-        return 10 + (hash % (nativeEngine.maxTracks - 10));
-    }
-  }
-
-  int _resolveCategory(String normalizedId) {
-    switch (normalizedId) {
-      case 'harmonic_drone':
-        return TunnerClipCategory.drone;
-      case 'timeline':
-        return TunnerClipCategory.timeline;
-      case 'instrument_note':
-        return TunnerClipCategory.sfxNote;
-      default:
-        return TunnerClipCategory.channel;
-    }
-  }
-
   @override
   IStudioAudioChannel getChannel(String channelId) {
     final normalizedId = channelId.trim().toLowerCase();
@@ -689,17 +605,32 @@ class NativeStudioAudioEngine
     if (existing != null && !existing.isDisposed) {
       return existing;
     }
-    final fresh = NativeStudioAudioChannel(
-      channelId: normalizedId,
-      nativeEngine: nativeEngine,
-      trackIndex: _resolveTrackIndex(normalizedId),
-      clipCategory: _resolveCategory(normalizedId),
-      ensureDuplexStarted: ensureDuplexStarted,
-      isHardwareOutputUnavailable: () =>
-          autoStartDuplex && !nativeEngine.isDuplexRunning,
-      audioTranscoder: audioTranscoder,
-      logger: _logger,
-    );
+    final fresh = normalizedId == 'media-vault-preview'
+        ? NativeFileStreamAudioChannel(
+            channelId: normalizedId,
+            engine: nativeEngine,
+            trackIndex: NativeAudioChannelDefaults.resolveTrackIndex(
+              normalizedId,
+              nativeEngine.maxTracks,
+            ),
+            ensureDuplexStarted: ensureDuplexStarted,
+          )
+        : NativeStudioAudioChannel(
+            channelId: normalizedId,
+            nativeEngine: nativeEngine,
+            trackIndex: NativeAudioChannelDefaults.resolveTrackIndex(
+              normalizedId,
+              nativeEngine.maxTracks,
+            ),
+            clipCategory: NativeAudioChannelDefaults.resolveClipCategory(
+              normalizedId,
+            ),
+            ensureDuplexStarted: ensureDuplexStarted,
+            isHardwareOutputUnavailable: () =>
+                autoStartDuplex && !nativeEngine.isDuplexRunning,
+            audioTranscoder: audioTranscoder,
+            logger: _logger,
+          );
     _channels[normalizedId] = fresh;
     return fresh;
   }

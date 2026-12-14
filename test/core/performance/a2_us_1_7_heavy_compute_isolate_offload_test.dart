@@ -9,6 +9,7 @@ import 'package:tunner/features/pedagogy_report/infrastructure/pedagogical_repor
 import 'package:provider/provider.dart';
 import 'package:tunner/core/audio/domain/i_studio_audio_channel.dart';
 import 'package:tunner/core/audio/domain/i_studio_audio_engine.dart';
+import 'package:tunner/core/file_system/domain/studio_file_system_repository.dart';
 import 'package:tunner/core/concurrency/infrastructure/isolate_heavy_compute_runner.dart';
 import 'package:tunner/core/packaging/domain/tunner_project_manifest_entity.dart';
 import 'package:tunner/core/packaging/domain/tunner_project_package_entity.dart';
@@ -70,6 +71,19 @@ class _CountingMediaIoService implements IMediaIoService {
     required String fileName,
     required Uint8List bytes,
   }) => _delegate.importBytes(fileName: fileName, bytes: bytes);
+
+  @override
+  Future<MediaImportResult> importAudioStream({
+    required String fileName,
+    required Stream<List<int>> chunks,
+    required String storageRelativePath,
+    required IStudioWorkspaceFileStreamRepository storage,
+  }) => _delegate.importAudioStream(
+    fileName: fileName,
+    chunks: chunks,
+    storageRelativePath: storageRelativePath,
+    storage: storage,
+  );
 
   @override
   Future<MediaExportResult> exportTimeline({

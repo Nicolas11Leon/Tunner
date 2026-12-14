@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:isolate';
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import '../../../core/audio/domain/audio_resampler.dart';
@@ -7,8 +8,10 @@ import '../../../core/audio/domain/canonical_wav_codec.dart';
 import '../../../core/audio/domain/i_audio_transcoder_port.dart';
 import '../../../core/logging/domain/i_studio_logger.dart';
 import '../../../core/logging/infrastructure/studio_stderr_logger.dart';
+import '../../../core/file_system/domain/studio_file_system_repository.dart';
 import '../../audio_synthesizer/domain/midi_smf_renderer.dart';
 import '../../audio_synthesizer/domain/sf2/i_soundfont_synthesizer_service.dart';
+import '../../audio_synthesizer/data/native_audio_engine_ffi.dart';
 import '../../dj_console/domain/bpm_beat_tracker_engine.dart';
 import '../../dj_console/domain/dj_harmonic_camelot_engine.dart';
 import 'package:tunner/core/music_domain/score_tree.dart';
@@ -222,6 +225,97 @@ class UniversalMediaIoService implements IMediaIoService {
       message:
           'Formato ".$ext" no soportado. Usa WAV, MIDI, MusicXML, MXL, ABC, PDF o JSON.',
     );
+  }
+
+  @override
+  Future<MediaImportResult> importAudioStream({
+    required String fileName,
+    required Stream<List<int>> chunks,
+    required String storageRelativePath,
+    required IStudioWorkspaceFileStreamRepository storage,
+  }) async {
+    final ext = fileName.contains('.')
+        ? fileName.split('.').last.toLowerCase()
+        : '';
+    if (ext != 'wav' && ext != 'flac') {
+      return MediaImportResult(
+        success: false,
+        message:
+            'El stream file-backed admite WAV y FLAC; .$ext usa el fallback por bytes.',
+      );
+    }
+    final now = DateTime.now().toUtc();
+    final id = storageRelativePath
+        .split('/')
+        .last
+        .replaceAll(RegExp(r'\.[^.]+$'), '');
+    try {
+      await storage.saveStream(
+        relativePath: storageRelativePath,
+        chunks: chunks,
+      );
+      final absolutePath = await storage.resolveExistingFilePath(
+        storageRelativePath,
+      );
+      final analysis = await analyzeLocalFileTempoInBackground(absolutePath);
+      if (analysis == null || analysis.durationFrames == 0) {
+        await storage.removeFile(storageRelativePath);
+        return const MediaImportResult(
+          success: false,
+          message: 'No se pudo analizar el archivo de audio seleccionado.',
+        );
+      }
+      final peaks = <double>[];
+      for (var i = 0; i < analysis.waveformSummary.length; i += 3) {
+        peaks.add(
+          math
+              .max(
+                analysis.waveformSummary[i],
+                math.max(
+                  analysis.waveformSummary[i + 1],
+                  analysis.waveformSummary[i + 2],
+                ),
+              )
+              .toDouble(),
+        );
+      }
+      final asset = MediaAssetEntity(
+        id: id,
+        title: _stripExtension(fileName),
+        fileName: fileName,
+        extensionName: ext,
+        kind: MediaAssetKind.audioTrack,
+        durationMs: analysis.duration.inMilliseconds,
+        bpm: analysis.bpm?.clamp(40.0, 240.0).toDouble() ?? 120.0,
+        sampleRate: analysis.sampleRate,
+        tags: <String>[ext, 'audio', 'file-backed'],
+        createdAt: now,
+        storageRelativePath: storageRelativePath,
+        waveformPeaks: peaks,
+      );
+      return MediaImportResult(
+        success: true,
+        importedAssets: <MediaAssetEntity>[asset],
+        message:
+            'Audio ${ext.toUpperCase()} importado por streaming (${asset.durationMs} ms).',
+      );
+    } catch (error, stackTrace) {
+      try {
+        await storage.removeFile(storageRelativePath);
+      } catch (_) {
+        // Preserve the original failure; storage implementations clean partials.
+      }
+      _logger.warning(
+        'UniversalMediaIoService',
+        'Falló la importación file-backed de "$fileName": $error',
+        error: error,
+        stackTrace: stackTrace,
+      );
+      return MediaImportResult(
+        success: false,
+        message: 'No se pudo importar "$fileName" desde el workspace local.',
+      );
+    }
   }
 
   @override

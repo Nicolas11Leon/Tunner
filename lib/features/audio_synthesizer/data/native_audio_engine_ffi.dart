@@ -107,6 +107,15 @@ abstract final class TunnerSourceType {
   static const int timelineClip = 11;
 }
 
+/// Values kept in sync with `TunnerFileStreamState` in the native C header.
+abstract final class NativeFileStreamState {
+  static const int idle = 0;
+  static const int running = 1;
+  static const int eof = 2;
+  static const int error = 3;
+  static const int stopped = 4;
+}
+
 /// Categorias de clips PCM en memoria compartida sincronizadas con `TunnerClipCategory`.
 abstract final class TunnerClipCategory {
   static const int sfxNote = 0;

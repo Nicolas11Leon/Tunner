@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import '../../../core/file_system/domain/studio_file_system_repository.dart';
 import 'media_asset_entity.dart';
 import 'media_synergy_target.dart';
 import 'timeline_project_entity.dart';
@@ -10,6 +11,13 @@ abstract class IMediaIoService {
   Future<MediaImportResult> importBytes({
     required String fileName,
     required Uint8List bytes,
+  });
+
+  Future<MediaImportResult> importAudioStream({
+    required String fileName,
+    required Stream<List<int>> chunks,
+    required String storageRelativePath,
+    required IStudioWorkspaceFileStreamRepository storage,
   });
 
   Future<MediaExportResult> exportTimeline({
@@ -43,6 +51,17 @@ class NoOpMediaIoService implements IMediaIoService {
       message: 'No media io service configured',
     );
   }
+
+  @override
+  Future<MediaImportResult> importAudioStream({
+    required String fileName,
+    required Stream<List<int>> chunks,
+    required String storageRelativePath,
+    required IStudioWorkspaceFileStreamRepository storage,
+  }) async => const MediaImportResult(
+    success: false,
+    message: 'No media io service configured',
+  );
 
   @override
   Future<MediaExportResult> exportTimeline({

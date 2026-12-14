@@ -9,7 +9,10 @@ import '../domain/i_platform_file_gateway.dart';
 /// exploración local didáctica y rutas de documentos, con topes previos de lectura
 /// verificados mediante `stat()` según categoría/extensión.
 class PlatformFileGateway
-    implements IPlatformFileGateway, IStudioDiskBrowserGateway {
+    implements
+        IPlatformFileGateway,
+        IStudioDiskBrowserGateway,
+        IPlatformFileStreamingPicker {
   /// Tope por defecto para archivos de texto, notación y configuración (16 MB).
   static const int defaultMaxTextReadBytes = 16 * 1024 * 1024;
 
@@ -163,6 +166,33 @@ class PlatformFileGateway
       bytes: bytes,
     );
   }
+
+  @override
+  Future<PlatformPickedFile?> pickFileForStreaming({
+    List<String>? allowedExtensions,
+  }) async {
+    final lowerExtensions = allowedExtensions
+        ?.map((extension) => extension.trim().toLowerCase())
+        .where((extension) => extension.isNotEmpty)
+        .toSet()
+        .toList();
+    final customFilter =
+        !Platform.isLinux &&
+        lowerExtensions != null &&
+        lowerExtensions.isNotEmpty;
+    final files = await FilePicker.pickFiles(
+      type: customFilter ? FileType.custom : FileType.any,
+      allowedExtensions: customFilter ? lowerExtensions : null,
+    );
+    if (files.isEmpty) return null;
+    final file = files.first;
+    final path = file.path;
+    if (path == null || path.isEmpty) return null;
+    return PlatformPickedFile(name: file.name, path: path);
+  }
+
+  @override
+  Stream<List<int>> openFileRead(String filePath) => File(filePath).openRead();
 
   @override
   Future<String> getDocumentsDirectoryPath() async {

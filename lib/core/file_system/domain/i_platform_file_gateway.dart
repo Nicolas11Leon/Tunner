@@ -48,6 +48,16 @@ abstract class IPlatformFileGateway {
   Future<String> saveExportedBytes(String fileName, Uint8List bytes);
 }
 
+/// Optional picker capability that returns a local path without materializing
+/// the selected file into a byte array.
+abstract interface class IPlatformFileStreamingPicker {
+  Future<PlatformPickedFile?> pickFileForStreaming({
+    List<String>? allowedExtensions,
+  });
+
+  Stream<List<int>> openFileRead(String filePath);
+}
+
 /// Capacidad opcional de lectura directa de bytes desde una ruta local.
 abstract class IStudioFileBytesReader {
   Future<Uint8List?> readFileBytes(String filePath);
