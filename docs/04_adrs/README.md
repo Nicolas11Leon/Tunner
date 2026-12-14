@@ -335,3 +335,7 @@
 ### ADR-0301 a ADR-0310
 
 - [0310: ADR-0310: Worker nativo para DSP-05](0310_dsp05_native_spectrum_worker.md)
+
+### ADR-0311 a ADR-0320
+
+- [0312: ADR-0312: Fuzzing determinista de parsers musicales](0312_deterministic_parser_mutation_fuzzing.md)
