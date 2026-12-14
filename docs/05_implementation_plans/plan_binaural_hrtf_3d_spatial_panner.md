@@ -50,19 +50,19 @@ Trasladar al motor C11, mediante comandos FFI consumidos por el render, la aprox
 - [x] Registrar la decisión C11/FFI en ADR-0314 y describir el contrato funcional en DOC-DSP-03.
 
 ### Paso 2: Render C11 y contrato FFI
-- [ ] Añadir estado fijo de retardo y filtros ILD por pista al motor.
-- [ ] Implementar ITD de Woodworth, ILD de un polo y rampas de parámetros sin trabajo de asignación/bloqueo en callback.
-- [ ] Añadir comando de configuración y wrapper FFI con validación de índices y rangos.
+- [x] Añadir estado fijo de retardo y filtros ILD por pista al motor.
+- [x] Implementar ITD de Woodworth, ILD de un polo y rampas de parámetros sin trabajo de asignación/bloqueo en callback.
+- [x] Añadir comando de configuración y wrapper FFI con validación de índices y rangos.
 
 ### Paso 3: API de pista
-- [ ] Exponer enable/bypass y azimut por pista para uso de los consumidores de audio.
-- [ ] Evitar procesamiento binaural mientras el panner esté deshabilitado.
-- [ ] Dejar la activación de preset y el control UI explícitamente a DSP-03B (#913).
+- [x] Exponer enable/bypass y azimut por pista para uso de los consumidores de audio.
+- [x] Evitar procesamiento binaural mientras el panner esté deshabilitado.
+- [x] Dejar la activación de preset y el control UI explícitamente a DSP-03B (#913).
 
 ### Paso 4: Pruebas y validación
-- [ ] Verificar con pruebas nativas impulso/simetría, retardo a 44.1/48 kHz, ILD, bypass y barrido de azimut.
-- [ ] Extender el guard RT para ejercicio con fuente activa y comprobar cero alloc/free/mutex/I/O en render.
-- [ ] Añadir prueba FFI que confirme el efecto en el buffer de salida.
+- [ ] Verificar con pruebas FFI impulso/simetría, retardo a 44.1/48 kHz, ILD, bypass y barrido de azimut en la cabeza rebaseada.
+- [x] Extender el guard RT para ejercicio con fuente activa; el render medido reporta `forbidden_calls=0`.
+- [x] Añadir prueba FFI que confirma el efecto en el buffer de salida.
 - [ ] Ejecutar CI completo, analyzer, pruebas relacionadas y revisar cobertura.
 
 ---

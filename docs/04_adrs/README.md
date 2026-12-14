@@ -1,6 +1,6 @@
 # Índice maestro de Architecture Decision Records (ADR)
 
-- **Cobertura:** 312 ADR numerados existentes, desde ADR-0001 hasta ADR-0314; la secuencia tiene huecos y no implica que todos los números intermedios existan.
+- **Cobertura:** 307 ADR numerados existentes, desde ADR-0001 hasta ADR-0314; la secuencia tiene huecos y no implica que todos los números intermedios existan.
 - **Criterio de orden:** numeración ascendente, que conserva la secuencia cronológica de decisiones del proyecto.
 - **Verificación:** cada entrada apunta al archivo ADR correspondiente dentro de este directorio.
 

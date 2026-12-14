@@ -11,8 +11,8 @@ void main() {
       final header = File(
         'native/engine/tunner_audio_engine.h',
       ).readAsStringSync();
-      expect(TunnerEngineCommandType.setTrackBinauralPanner, 32);
-      expect(header, contains('TUNNER_CMD_SET_TRACK_BINAURAL_PANNER = 32'));
+      expect(TunnerEngineCommandType.setTrackBinauralPanner, 34);
+      expect(header, contains('TUNNER_CMD_SET_TRACK_BINAURAL_PANNER = 34'));
     });
 
     test(
