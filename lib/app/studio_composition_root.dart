@@ -1,3 +1,4 @@
+import '../features/guided_lessons/data/study_plan_store.dart';
 import '../features/chord_analyzer/data/polyphonic_analysis_isolate.dart';
 import '../features/dj_console/data/local_dj_track_analysis_cache.dart';
 import '../features/dj_console/data/local_dj_hot_cue_store.dart';
@@ -330,6 +331,7 @@ class StudioCompositionRoot {
       seedDefaults: seedDefaults,
       audioDeviceMatrixService: audioMatrixService,
       platformFileGateway: platformFileGateway,
+      studyPlanStore: StudyPlanStore(platformFileGateway),
       audioTranscoder: audioTranscoder,
       workspaceFileSystem: fileSystemService,
       documentsDirectoryProvider: platformFileGateway.getDocumentsDirectoryPath,

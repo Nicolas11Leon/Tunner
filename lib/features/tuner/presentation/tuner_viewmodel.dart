@@ -1,3 +1,4 @@
+import '../../guided_lessons/domain/i_study_plan_store.dart';
 import 'dart:async';
 import 'package:flutter/foundation.dart';
 
@@ -132,6 +133,7 @@ class TunerViewModel extends TunerVmBase
     IStudioAudioDeviceMatrixPort? audioDeviceMatrixService,
     bool ownsSynthesizer = false,
     IPlatformFileGateway? platformFileGateway,
+    IStudyPlanStore? studyPlanStore,
     IAudioTranscoderPort? audioTranscoder,
     IStudioWorkspaceFileSystem? workspaceFileSystem,
     void Function(String themeId)? onStudioThemeIdChanged,
@@ -171,6 +173,7 @@ class TunerViewModel extends TunerVmBase
          audioDeviceMatrixService: audioDeviceMatrixService,
          ownsSynthesizer: ownsSynthesizer,
          platformFileGateway: platformFileGateway,
+         studyPlanStore: studyPlanStore,
          audioTranscoder: audioTranscoder,
          workspaceFileSystem: workspaceFileSystem,
          onStudioThemeIdChanged: onStudioThemeIdChanged,
