@@ -294,6 +294,11 @@ jobs:
       - name: Verify Android NDK recovery
         run: bash scripts/tests/prepare_android_ndk_test.sh
 
+      - name: Verify release signing
+        run: |
+          bash scripts/tests/release_signing_test.sh
+          bash scripts/tests/android_release_signature_test.sh
+
       - name: Download Native DSP Artifact
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
