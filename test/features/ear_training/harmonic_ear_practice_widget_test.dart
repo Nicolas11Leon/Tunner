@@ -27,7 +27,9 @@ void main() {
   ) async {
     final audio = _AudioSpy();
     await tester.pumpWidget(
-      MaterialApp(home: Scaffold(body: HarmonicEarPractice(viewModel: audio))),
+      MaterialApp(
+        home: Scaffold(body: HarmonicEarPractice(viewModel: audio)),
+      ),
     );
     expect(find.text('Entrenamiento armónico'), findsOneWidget);
     await tester.tap(find.text('Escuchar arpegio'));
@@ -51,7 +53,9 @@ void main() {
   testWidgets('changes exercise, answers and advances', (tester) async {
     final audio = _AudioSpy();
     await tester.pumpWidget(
-      MaterialApp(home: Scaffold(body: HarmonicEarPractice(viewModel: audio))),
+      MaterialApp(
+        home: Scaffold(body: HarmonicEarPractice(viewModel: audio)),
+      ),
     );
     await tester.tap(find.text('Tríadas'));
     await tester.pumpAndSettle();
