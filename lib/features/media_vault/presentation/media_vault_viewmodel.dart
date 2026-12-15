@@ -15,11 +15,13 @@ import '../domain/media_asset_entity.dart';
 import '../domain/media_synergy_target.dart';
 import '../domain/timeline_project_entity.dart';
 import '../domain/media_vault_catalog_codec.dart';
+import '../domain/i_media_vault_waveform_cache.dart';
 import 'media_vault_playback_controller.dart';
 import 'media_vault_file_backed_controller.dart';
 import 'media_vault_wav_slicer.dart';
 
 part 'media_vault_clip_editing.dart';
+part 'media_vault_catalog_restoration.dart';
 
 /// Presentation ViewModel coordinating the Multimedia Vault catalog,
 /// synchronized multi-track timeline, universal import/export, and
@@ -38,6 +40,7 @@ class MediaVaultViewModel extends ChangeNotifier {
   final IAudioSynthesizerService? _audioSynthesizer;
   final IStudioLogger _logger;
   final bool runInIsolate;
+  final IMediaVaultWaveformCache? _waveformCache;
   void Function(MediaAssetEntity asset, MediaSynergyTarget target)?
   onDispatchToTool;
 
@@ -65,6 +68,7 @@ class MediaVaultViewModel extends ChangeNotifier {
     IMediaIoService? ioService,
     IPlatformFileGateway? fileGateway,
     StudioFileSystemRepository? fileSystemRepository,
+    IMediaVaultWaveformCache? waveformCache,
     IStudioAudioEngine? audioEngine,
     IAudioSynthesizerService? audioSynthesizer,
     TimelineProjectEntity? initialTimeline,
@@ -75,6 +79,7 @@ class MediaVaultViewModel extends ChangeNotifier {
        _ioService = ioService ?? const NoOpMediaIoService(),
        _fileGateway = fileGateway,
        _fileSystemRepository = fileSystemRepository,
+       _waveformCache = waveformCache,
        _audioEngine = audioEngine,
        _logger = logger,
        _audioSynthesizer = audioSynthesizer,
@@ -490,38 +495,6 @@ class MediaVaultViewModel extends ChangeNotifier {
         'MediaVaultViewModel',
         'Error persistiendo catalogo en disco: $e',
       );
-    }
-  }
-
-  Future<void> _restoreCatalogFromDisk() async {
-    final repo = _fileSystemRepository;
-    if (repo == null) return;
-    try {
-      Uint8List? catalogBytes;
-      try {
-        catalogBytes = await repo.readFile(catalogStorageRelativePath);
-      } catch (_) {
-        // A missing v2 catalog is expected when upgrading a workspace.
-      }
-      if (catalogBytes == null || catalogBytes.isEmpty) {
-        // Older workspaces used v1; read it only when v2 is absent or empty.
-        catalogBytes = await repo.readFile(legacyCatalogStorageRelativePath);
-      }
-      if (catalogBytes.isEmpty || _isDisposed) return;
-      final bytes = catalogBytes;
-
-      final restored = runInIsolate
-          ? await Isolate.run(() => MediaVaultCatalogCodec.decode(bytes))
-          : MediaVaultCatalogCodec.decode(bytes);
-
-      if (_isDisposed) return;
-
-      if (restored.isNotEmpty && !_isDisposed) {
-        _repository.upsertAll(restored);
-        notifyListeners();
-      }
-    } catch (_) {
-      // Catalogo aun no creado en disco; se conservan activos semilla.
     }
   }
 

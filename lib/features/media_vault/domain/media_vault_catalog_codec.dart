@@ -18,7 +18,10 @@ abstract final class MediaVaultCatalogCodec {
         ),
       );
 
-  static List<MediaAssetEntity> decode(Uint8List bytes) {
+  static List<MediaAssetEntity> decode(
+    Uint8List bytes, {
+    bool extractMissingPeaks = true,
+  }) {
     final decoded = jsonDecode(utf8.decode(bytes));
     if (decoded is! Map<String, dynamic>) return const <MediaAssetEntity>[];
     final list = decoded['assets'];
@@ -35,7 +38,7 @@ abstract final class MediaVaultCatalogCodec {
         if (wav != null) {
           entity = entity.copyWith(
             pcmSamples: Float32List.fromList(wav.samples),
-            waveformPeaks: entity.waveformPeaks.isEmpty
+            waveformPeaks: extractMissingPeaks && entity.waveformPeaks.isEmpty
                 ? codec.extractPeaks(wav.samples)
                 : entity.waveformPeaks,
           );

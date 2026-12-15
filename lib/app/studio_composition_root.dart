@@ -53,6 +53,7 @@ import '../features/dj_console/data/dj_console_blueprint_storage_service.dart';
 import '../features/dj_console/data/dj_deck_audio_service.dart';
 import '../features/dj_console/data/dj_keymap_persistence_service.dart';
 import '../features/media_vault/data/universal_media_io_service.dart';
+import '../features/media_vault/data/media_vault_waveform_cache.dart';
 import '../features/media_vault/presentation/media_vault_viewmodel.dart';
 import '../features/modular_rack/presentation/modular_rack_viewmodel.dart';
 import '../features/project_format/data/local_project_storage_repository.dart';
@@ -402,6 +403,9 @@ class StudioCompositionRoot {
       ioService: UniversalMediaIoService(audioTranscoder: audioTranscoder),
       fileGateway: platformFileGateway,
       fileSystemRepository: fileSystemService.fileSystemRepository,
+      waveformCache: MediaVaultWaveformCache(
+        fileSystemService.fileSystemRepository,
+      ),
       audioEngine: audioEngine,
       audioSynthesizer: audioSynthesizerService,
       logger: logger,
