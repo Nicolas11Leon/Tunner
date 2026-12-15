@@ -239,6 +239,11 @@ extension _DjConsoleModalDecks on _DjConsoleModalState {
             ),
             const SizedBox(height: 8),
 
+            Align(
+              alignment: Alignment.centerLeft,
+              child: DjQuantizeButton(viewModel: vm, deck: deck),
+            ),
+
             // Stem & Beat Tracking Ingestion Button
             OutlinedButton.icon(
               key: Key('deck_${deckId}_load_stem_btn'),

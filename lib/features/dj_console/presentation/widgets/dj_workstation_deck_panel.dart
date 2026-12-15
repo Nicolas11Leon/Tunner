@@ -10,6 +10,7 @@ import '../dj_track_loader_modal.dart';
 import '../dj_beatgrid_editor.dart';
 import 'dj_deck_transport_row.dart';
 import 'dj_hot_cue_pad_grid.dart';
+import 'dj_quantize_button.dart';
 import '../vector_jog_wheel.dart';
 import 'dj_workstation_controller.dart';
 import 'dj_workstation_quick_chips.dart';
@@ -262,6 +263,7 @@ class DjWorkstationDeckPanel {
                     ),
                     label: const Text('Beatgrid'),
                   ),
+                  DjQuantizeButton(viewModel: ctrl.viewModel, deck: deck),
                   DjQuickLoadChip(
                     label: 'Elisa 126',
                     color: accentColor,

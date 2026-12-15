@@ -1,3 +1,4 @@
+import 'widgets/dj_quantize_button.dart';
 import 'package:flutter/material.dart';
 import '../../../core/design_system/studio_design_system.dart';
 import '../domain/dj_deck_entity.dart';
@@ -492,6 +493,7 @@ class DjProWorkstationPanel extends StatelessWidget {
             runSpacing: 4,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
+              DjQuantizeButton(viewModel: vm, deck: deck),
               OutlinedButton(
                 key: Key('deck_${deckId}_loop_halve_btn'),
                 onPressed: () => vm.halveLoop(deckId),

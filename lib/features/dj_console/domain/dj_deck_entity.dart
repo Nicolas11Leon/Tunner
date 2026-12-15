@@ -60,6 +60,15 @@ class DjDeckEntity {
   final Map<int, int> hotCues;
   final Map<int, DjHotCueStyle> hotCueStyles;
 
+  final bool isQuantizeActive;
+
+  int quantizePosition(int positionMs, {int? limitMs}) {
+    final limit = limitMs ?? durationMs;
+    return isQuantizeActive
+        ? beatGrid.nearestPositionMs(positionMs, limit)
+        : positionMs.clamp(0, limit < 0 ? 0 : limit);
+  }
+
   /// Active loop state.
   final bool isLoopActive;
   final int loopStartMs;
@@ -102,6 +111,7 @@ class DjDeckEntity {
     this.isKillHigh = false,
     this.hotCues = const {},
     this.hotCueStyles = const {},
+    this.isQuantizeActive = false,
     this.isLoopActive = false,
     this.loopStartMs = 0,
     this.loopEndMs = 0,
@@ -188,6 +198,7 @@ class DjDeckEntity {
     bool? isKillHigh,
     Map<int, int>? hotCues,
     Map<int, DjHotCueStyle>? hotCueStyles,
+    bool? isQuantizeActive,
     bool? isLoopActive,
     int? loopStartMs,
     int? loopEndMs,
@@ -223,6 +234,7 @@ class DjDeckEntity {
       isKillHigh: isKillHigh ?? this.isKillHigh,
       hotCues: hotCues ?? this.hotCues,
       hotCueStyles: hotCueStyles ?? this.hotCueStyles,
+      isQuantizeActive: isQuantizeActive ?? this.isQuantizeActive,
       isLoopActive: isLoopActive ?? this.isLoopActive,
       loopStartMs: loopStartMs ?? this.loopStartMs,
       loopEndMs: loopEndMs ?? this.loopEndMs,

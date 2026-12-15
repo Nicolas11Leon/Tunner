@@ -120,10 +120,14 @@ class DjVmHardwareInputController {
   }
 
   void toggleLoop(String deckId) {
-    final wasActive = (deckId == 'A' ? ctx.deckA : ctx.deckB).isLoopActive;
+    final before = deckId == 'A' ? ctx.deckA : ctx.deckB;
+    final wasActive = before.isLoopActive;
     ctx.orchestrator.toggleLoop(deckId);
     final deck = deckId == 'A' ? ctx.deckA : ctx.deckB;
-    if (wasActive && !deck.isLoopActive && deck.isSlipModeActive) {
+    if ((!wasActive &&
+            deck.isLoopActive &&
+            deck.currentPositionMs != before.currentPositionMs) ||
+        (wasActive && !deck.isLoopActive && deck.isSlipModeActive)) {
       unawaited(
         ctx.deckAudioPlayer.seekDeck(
           deckId,
@@ -397,6 +401,18 @@ class DjVmHardwareInputController {
         ),
       );
       if (!ctx.deckB.isPlaying) unawaited(ctx.deckAudioPlayer.pauseDeck('B'));
+    } else if (action == DjAction.deckALoopToggle ||
+        action == DjAction.deckBLoopToggle) {
+      final id = action == DjAction.deckALoopToggle ? 'A' : 'B';
+      final deck = id == 'A' ? ctx.deckA : ctx.deckB;
+      if (deck.isQuantizeActive || deck.isSlipModeActive) {
+        unawaited(
+          ctx.deckAudioPlayer.seekDeck(
+            id,
+            Duration(milliseconds: deck.currentPositionMs),
+          ),
+        );
+      }
     } else if (hotCueDeck != null) {
       final deck = hotCueDeck == 'A' ? ctx.deckA : ctx.deckB;
       unawaited(
