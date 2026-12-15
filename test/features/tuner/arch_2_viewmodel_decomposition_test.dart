@@ -32,6 +32,7 @@ void main() {
         'lib/features/media_vault/presentation/media_vault_viewmodel.dart',
         'lib/features/media_vault/presentation/media_vault_clip_editing.dart',
         'lib/features/media_vault/presentation/media_vault_catalog_restoration.dart',
+        'lib/features/media_vault/presentation/media_vault_export.dart',
         'lib/features/media_vault/presentation/media_vault_session_binding.dart',
         // MIDI decoder/score assembly helpers extracted to keep the parser
         // below the CI source-size cap while preserving its private API.

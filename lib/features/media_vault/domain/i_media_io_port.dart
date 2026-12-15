@@ -77,3 +77,13 @@ class NoOpMediaIoService implements IMediaIoService {
     );
   }
 }
+
+/// Optional export capability reporting progress from completed work.
+abstract class IProgressMediaIoService {
+  Future<MediaExportResult> exportTimelineWithProgress({
+    required TimelineProjectEntity project,
+    required Map<String, MediaAssetEntity> assetsById,
+    required MediaExportFormat format,
+    required void Function(double) onProgress,
+  });
+}

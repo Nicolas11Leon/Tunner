@@ -127,6 +127,8 @@ class _MediaVaultWorkspaceModalState extends State<MediaVaultWorkspaceModal> {
               children: <Widget>[
                 _buildTopMenuBar(tokens),
                 _buildTransportToolbar(vm, timeline, tokens),
+                if (vm.exportProgress != null)
+                  LinearProgressIndicator(value: vm.exportProgress),
                 Expanded(
                   child: Padding(
                     padding: const EdgeInsets.all(6),
@@ -213,6 +215,7 @@ class _MediaVaultWorkspaceModalState extends State<MediaVaultWorkspaceModal> {
         ),
         const SizedBox(width: 6),
         PopupMenuButton<MediaExportFormat>(
+          enabled: widget.viewModel.exportProgress == null,
           key: const Key('media_vault_export_menu'),
           tooltip: 'Exportar Proyecto / Audio / Partitura',
           color: tokens.panelHeaderBackground,
