@@ -24,6 +24,8 @@ import '../../domain/dj_crossfader_entity.dart';
 import '../../domain/dj_cue_monitor_entity.dart';
 import '../../domain/dj_cue_routing_port.dart';
 import '../../domain/dj_deck_entity.dart';
+import '../../domain/dj_loop_region_port.dart';
+import '../../domain/dj_loop_and_slip_engine.dart';
 import '../../domain/dj_hot_cue_bank.dart';
 import '../../domain/dj_harmonic_camelot_engine.dart';
 import '../../domain/dj_hardware_skin_entity.dart';
@@ -76,6 +78,47 @@ class DjVmContext {
       cueB: state.b,
     );
     _lastCueRouting = state;
+  }
+
+  final Set<String> nativeLoopRegions = {};
+  final Map<String, DjDeckEntity> loopRollSnapshots = {};
+
+  bool syncLoopRegion(String deckId) {
+    final player = deckAudioPlayer;
+    if (player is! IDjLoopRegionPlayer) return false;
+    var deck = deckId == 'A' ? deckA : deckB;
+    if (deck.isLoopActive) {
+      final position = DjLoopAndSlipEngine.wrapLoopPosition(
+        nextPositionMs: deck.currentPositionMs,
+        loopStartMs: deck.loopStartMs,
+        loopEndMs: deck.loopEndMs,
+      );
+      if (position != deck.currentPositionMs) {
+        orchestrator.seekDeckPlayback(deckId, position);
+        deck = deckId == 'A' ? deckA : deckB;
+      }
+    }
+    final supported = (player as IDjLoopRegionPlayer).setDeckLoopRegion(
+      deckId,
+      deck.isLoopActive ? deck.loopStartMs : null,
+      deck.isLoopActive && deck.bpm > 0
+          ? math.min(
+              deck.durationMs.toDouble(),
+              deck.loopStartMs + 60000 * deck.loopBeats / deck.bpm,
+            )
+          : null,
+    );
+    if (supported && deck.isLoopActive) {
+      nativeLoopRegions.add(deckId);
+    } else {
+      nativeLoopRegions.remove(deckId);
+    }
+    if (supported) {
+      unawaited(
+        player.seekDeck(deckId, Duration(milliseconds: deck.currentPositionMs)),
+      );
+    }
+    return supported;
   }
 
   Timer? playbackTicker;

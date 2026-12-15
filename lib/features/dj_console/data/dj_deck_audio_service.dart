@@ -14,33 +14,38 @@ import '../../audio_synthesizer/data/native_audio_engine_ffi.dart';
 import '../../audio_synthesizer/data/native_studio_audio_engine.dart';
 import '../domain/dj_deck_audio_graph_port.dart';
 import '../domain/dj_cue_routing_port.dart';
+import '../domain/dj_loop_region_port.dart';
+import 'dj_loop_region_frames.dart';
 import '../domain/dj_local_file_analysis.dart';
 import '../domain/dj_fader_law.dart';
 import '../domain/i_dj_deck_audio_player.dart';
 import 'dj_deck_audio_helpers.dart';
 import 'dj_local_file_audio_source.dart';
 
+part 'dj_deck_audio_loading.dart';
+
 /// Conecta los decks al motor de canales y al grafo nativo de audio.
 class DjDeckAudioService
-    implements IDjDeckAudioPlayer, IDjDeckAudioGraphFx, IDjCueRoutingPlayer {
+    implements
+        IDjDeckAudioPlayer,
+        IDjDeckAudioGraphFx,
+        IDjCueRoutingPlayer,
+        IDjLoopRegionPlayer {
   static const int _maxBufferedFallbackBytes = 50 * 1024 * 1024;
   static const int _trackDeckA = 7;
   static const int _trackDeckB = 8;
   static const int _busMain = 0;
   static const int _busReverb = 1;
-
   final IStudioAudioEngine _audioEngine;
   final IAudioTranscoderPort _audioTranscoder;
   final IStudioAudioChannel _channelA;
   final IStudioAudioChannel _channelB;
   final bool _ownsChannelA;
   final bool _ownsChannelB;
-
   final NativeAudioEngineFfi? _graphEngine;
   final bool _ownsGraphEngine;
   final bool _allowDuplexHardware;
   final IStudioLogger _logger;
-
   Uint8List? _demoGrooveABytes;
   Uint8List? _demoGrooveBBytes;
   Future<void>? _pendingLoadA;
@@ -158,7 +163,6 @@ class DjDeckAudioService
   }
 
   IStudioAudioEngine get audioEngine => _audioEngine;
-
   NativeAudioEngineFfi? get graphEngine => _graphEngine;
   @override
   Future<bool> supportsLocalFilePath(String filePath) async {
@@ -259,179 +263,6 @@ class DjDeckAudioService
         _pendingLoadB = null;
       }
     });
-  }
-
-  Future<void> _loadDeckTrackInternal(
-    String deckId, {
-    String? filePath,
-    Uint8List? wavBytes,
-    String? title,
-    double? bpm,
-    bool loop = false,
-  }) async {
-    final isDeckA = deckId.toUpperCase() == 'A';
-    final trackIdx = _trackIndexFor(deckId);
-    if (isDeckA) {
-      _loopA = loop;
-    } else {
-      _loopB = loop;
-    }
-
-    final g = _graphEngine;
-    final bool useGraph = g != null && g.isNativeAvailable;
-    Uint8List? bytesForGraph = wavBytes;
-
-    if (useGraph) {
-      final wasStreaming = isDeckA ? _streamingA : _streamingB;
-      if (wasStreaming) {
-        g.stopFileStream(trackIdx);
-        if (isDeckA) {
-          _streamingA = false;
-        } else {
-          _streamingB = false;
-        }
-      }
-      if (filePath != null &&
-          filePath.isNotEmpty &&
-          await File(filePath).exists()) {
-        final file = File(filePath);
-        final streamResult = g.startFileStream(trackIdx, file.path);
-        if (streamResult == 0) {
-          if (isDeckA) {
-            _streamingA = true;
-            _sampleRateA = g.sampleRate;
-          } else {
-            _streamingB = true;
-            _sampleRateB = g.sampleRate;
-          }
-          g.setTrackLoop(trackIdx, loop);
-          g.setTrackMute(trackIdx, !isDeckPlaying(deckId));
-          return;
-        }
-        final fileBytes = await file.length();
-        if (fileBytes > _maxBufferedFallbackBytes) {
-          throw StateError(
-            'No se pudo iniciar el stream nativo de la pista local '
-            '($streamResult); se evita cargar el archivo completo en memoria.',
-          );
-        }
-        bytesForGraph = await file.readAsBytes();
-      }
-      if (filePath != null && filePath.isNotEmpty) {
-        if (bytesForGraph == null) {
-          try {
-            final file = File(filePath);
-            if (await file.exists()) {
-              bytesForGraph = await file.readAsBytes();
-            } else {
-              _logger.warning(
-                'DjDeckAudioService',
-                'No existe la ruta de audio para el grafo ($deckId): $filePath',
-              );
-            }
-          } catch (error, stackTrace) {
-            _logger.warning(
-              'DjDeckAudioService',
-              'No se pudo leer la ruta de audio para el grafo ($deckId): $filePath',
-              error: error,
-              stackTrace: stackTrace,
-            );
-          }
-        }
-      } else if (wavBytes != null && wavBytes.isNotEmpty) {
-        bytesForGraph = wavBytes;
-      } else {
-        await _ensureDemoGrooveLoaded(isDeckA);
-        bytesForGraph = isDeckA ? _demoGrooveABytes : _demoGrooveBBytes;
-      }
-
-      var loadedIntoGraph = false;
-      if (bytesForGraph != null) {
-        try {
-          var decoded = OfflineWavDecoder.decode(bytesForGraph);
-          if (decoded.samples.isEmpty) {
-            final ext = inferDjCompressedExtension(
-              filePath,
-              title,
-              bytesForGraph,
-            );
-            if (ext != null &&
-                _audioTranscoder.isSupportedCompressedExtension(ext)) {
-              final targetSr = g.sampleRate;
-              final transcoded = await _audioTranscoder.transcodeToWav16BitPcm(
-                bytesForGraph,
-                fileExtension: ext,
-                targetSampleRate: targetSr,
-                channels: 2,
-              );
-              if (transcoded != null && transcoded.isNotEmpty) {
-                bytesForGraph = transcoded;
-                decoded = OfflineWavDecoder.decode(bytesForGraph);
-              }
-            }
-          }
-          if (decoded.samples.isNotEmpty) {
-            final left = Float32List(decoded.frameCount);
-            final right = Float32List(decoded.frameCount);
-            final ch0 = decoded.channelSamples.first;
-            for (int i = 0; i < decoded.frameCount; i++) {
-              left[i] = ch0[i];
-            }
-            if (decoded.channelSamples.length > 1) {
-              final ch1 = decoded.channelSamples[1];
-              for (int i = 0; i < decoded.frameCount; i++) {
-                right[i] = ch1[i];
-              }
-            } else {
-              for (int i = 0; i < decoded.frameCount; i++) {
-                right[i] = ch0[i];
-              }
-            }
-            if (isDeckA) {
-              _sampleRateA = decoded.sampleRate;
-            } else {
-              _sampleRateB = decoded.sampleRate;
-            }
-            g.loadTrackBuffer(trackIdx, left, right: right, loop: loop);
-            g.setTrackLoop(trackIdx, loop);
-            g.setTrackMute(trackIdx, !isDeckPlaying(deckId));
-            loadedIntoGraph = true;
-          }
-        } catch (error, stackTrace) {
-          _logger.warning(
-            'DjDeckAudioService',
-            'Falló la decodificación/carga de audio en el grafo ($deckId).',
-            error: error,
-            stackTrace: stackTrace,
-          );
-        }
-      }
-      if (!loadedIntoGraph) {
-        _logger.warning(
-          'DjDeckAudioService',
-          'El deck $deckId quedará silenciado porque el grafo no recibió audio válido.',
-        );
-        g.setTrackMute(trackIdx, true);
-        g.loadTrackBuffer(trackIdx, Float32List(0), right: Float32List(0));
-      }
-    } else {
-      final channel = isDeckA ? _channelA : _channelB;
-      if (filePath != null && filePath.isNotEmpty) {
-        await channel.loadSource(filePath: filePath, loop: loop, title: title);
-      } else if (wavBytes != null && wavBytes.isNotEmpty) {
-        await channel.loadSource(bytes: wavBytes, loop: loop, title: title);
-      } else {
-        await _ensureDemoGrooveLoaded(isDeckA);
-        final defaultBytes = isDeckA ? _demoGrooveABytes : _demoGrooveBBytes;
-        if (defaultBytes != null) {
-          await channel.loadSource(
-            bytes: defaultBytes,
-            loop: loop,
-            title: 'Studio Groove',
-          );
-        }
-      }
-    }
   }
 
   @override
@@ -650,6 +481,19 @@ class DjDeckAudioService
       keyLock: keyLock,
       tempoRatio: tempoRatio,
       pitchSemitones: pitchSemitones.toDouble(),
+    );
+  }
+
+  @override
+  bool setDeckLoopRegion(String deckId, int? startMs, double? endMs) {
+    final graph = _graphEngine;
+    if (graph == null || !graph.isNativeAvailable) return false;
+    return DjLoopRegionFrames.apply(
+      graph,
+      _trackIndexFor(deckId),
+      deckId == 'A' ? _sampleRateA : _sampleRateB,
+      startMs,
+      endMs,
     );
   }
 

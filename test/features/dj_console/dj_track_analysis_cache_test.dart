@@ -37,7 +37,11 @@ void main() {
     await track.writeAsBytes([1, 2, 3]);
     cache = LocalDjTrackAnalysisCache(directoryProvider: () async => directory);
   });
-  tearDown(() async => directory.delete(recursive: true));
+  tearDown(() async {
+    // The view model can enqueue cache writes without awaiting them.
+    await cache.load(track.path);
+    await directory.delete(recursive: true);
+  });
 
   test('cache validates records and invalidates changed files', () async {
     final entry = DjTrackAnalysisEntry(

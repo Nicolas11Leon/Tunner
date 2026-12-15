@@ -387,17 +387,22 @@ extension DjPerformanceActions on DjPerformanceOrchestrator {
   /// Engages a quantized Auto-Loop of [beats] beats from current position.
   void engageAutoLoop(String deckId, double beats) {
     _updateDeck(deckId, (deck) {
-      if (deck.durationMs < 15 || !beats.isFinite || beats <= 0) return deck;
+      if (deck.durationMs < 1 ||
+          !beats.isFinite ||
+          beats < 0.03125 ||
+          beats > 128) {
+        return deck;
+      }
       final startMs = deck.quantizePosition(
         deck.currentPositionMs,
-        limitMs: deck.durationMs - 15,
+        limitMs: deck.durationMs - 1,
       );
       final loopDuration = DjLoopAndSlipEngine.computeLoopDurationMs(
         beats: beats,
-        effectiveBpm: deck.isQuantizeActive ? deck.bpm : deck.effectiveBpm,
+        effectiveBpm: deck.bpm,
       );
       final endMs = (startMs + loopDuration).clamp(
-        startMs + 15,
+        startMs + 1,
         deck.durationMs,
       );
       return deck.copyWith(
@@ -406,6 +411,44 @@ extension DjPerformanceActions on DjPerformanceOrchestrator {
         loopStartMs: startMs,
         loopEndMs: endMs,
         loopBeats: beats,
+      );
+    });
+  }
+
+  void setLoopBeats(String deckId, double beats) {
+    if (!kSupportedLoopBeatFractions.contains(beats)) return;
+    _updateDeck(deckId, (deck) {
+      if (!deck.isLoopActive) return deck.copyWith(loopBeats: beats);
+      final length = DjLoopAndSlipEngine.computeLoopDurationMs(
+        beats: beats,
+        effectiveBpm: deck.bpm,
+      );
+      final end = (deck.loopStartMs + length).clamp(
+        deck.loopStartMs + 1,
+        deck.durationMs,
+      );
+      return deck.copyWith(loopBeats: beats, loopEndMs: end);
+    });
+  }
+
+  void restoreLoopRoll(String deckId, DjDeckEntity saved, int elapsedMs) {
+    _updateDeck(deckId, (deck) {
+      final length = saved.loopEndMs - saved.loopStartMs;
+      final position = saved.isLoopActive && length > 0
+          ? saved.loopStartMs +
+                (saved.currentPositionMs - saved.loopStartMs + elapsedMs) %
+                    length
+          : deck.slipPositionMs;
+      return deck.copyWith(
+        isLoopActive: saved.isLoopActive,
+        loopStartMs: saved.loopStartMs,
+        loopEndMs: saved.loopEndMs,
+        loopBeats: saved.loopBeats,
+        isSlipModeActive: saved.isSlipModeActive,
+        currentPositionMs: position.clamp(0, deck.durationMs),
+        slipPositionMs: saved.isSlipModeActive
+            ? deck.slipPositionMs
+            : position.clamp(0, deck.durationMs),
       );
     });
   }
@@ -439,32 +482,32 @@ extension DjPerformanceActions on DjPerformanceOrchestrator {
       final nextBeats = DjLoopAndSlipEngine.halveBeats(deck.loopBeats);
       final loopDuration = DjLoopAndSlipEngine.computeLoopDurationMs(
         beats: nextBeats,
-        effectiveBpm: deck.isQuantizeActive ? deck.bpm : deck.effectiveBpm,
+        effectiveBpm: deck.bpm,
       );
-      if (deck.durationMs - deck.loopStartMs < 15) {
+      if (deck.durationMs - deck.loopStartMs < 1) {
         return deck.copyWith(loopBeats: nextBeats);
       }
       final newEnd = (deck.loopStartMs + loopDuration).clamp(
-        deck.loopStartMs + 15,
+        deck.loopStartMs + 1,
         deck.durationMs,
       );
       return deck.copyWith(loopBeats: nextBeats, loopEndMs: newEnd);
     });
   }
 
-  /// Doubles current loop size (up to 16 beats).
+  /// Doubles current loop size (up to 128 beats).
   void doubleLoop(String deckId) {
     _updateDeck(deckId, (deck) {
       final nextBeats = DjLoopAndSlipEngine.doubleBeats(deck.loopBeats);
       final loopDuration = DjLoopAndSlipEngine.computeLoopDurationMs(
         beats: nextBeats,
-        effectiveBpm: deck.isQuantizeActive ? deck.bpm : deck.effectiveBpm,
+        effectiveBpm: deck.bpm,
       );
-      if (deck.durationMs - deck.loopStartMs < 15) {
+      if (deck.durationMs - deck.loopStartMs < 1) {
         return deck.copyWith(loopBeats: nextBeats);
       }
       final newEnd = (deck.loopStartMs + loopDuration).clamp(
-        deck.loopStartMs + 15,
+        deck.loopStartMs + 1,
         deck.durationMs,
       );
       return deck.copyWith(loopBeats: nextBeats, loopEndMs: newEnd);

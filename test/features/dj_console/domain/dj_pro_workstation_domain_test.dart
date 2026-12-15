@@ -119,7 +119,8 @@ void main() {
       expect(DjLoopAndSlipEngine.halveBeats(1.0), equals(0.5));
       expect(DjLoopAndSlipEngine.halveBeats(0.03125), equals(0.03125)); // floor
       expect(DjLoopAndSlipEngine.doubleBeats(8.0), equals(16.0));
-      expect(DjLoopAndSlipEngine.doubleBeats(16.0), equals(16.0)); // ceiling
+      expect(DjLoopAndSlipEngine.doubleBeats(16.0), equals(32.0));
+      expect(DjLoopAndSlipEngine.doubleBeats(128.0), equals(128.0)); // ceiling
     });
 
     test(

@@ -491,7 +491,12 @@ TUNNER_ENGINE_INTERNAL void _tunner_pull_track_source(
                 track->deck_buf_frames > 0u) {
                 uint32_t total = track->deck_buf_frames;
                 uint32_t pos = track->deck_play_pos;
+                const uint32_t region = atomic_load_explicit(&track->loop_region_enabled, memory_order_acquire);
+                const uint64_t start = atomic_load_explicit(&track->loop_region_start, memory_order_relaxed);
+                const uint64_t end = atomic_load_explicit(&track->loop_region_end, memory_order_relaxed);
+                const int valid_region = region && start < end && end <= total;
                 for (uint32_t i = 0u; i < frames; i++) {
+                    if (valid_region && pos >= end) pos = (uint32_t)start;
                     if (pos < total) {
                         out_l[i] = track->deck_buf_l[pos];
                         out_r[i] = track->deck_buf_r[pos];

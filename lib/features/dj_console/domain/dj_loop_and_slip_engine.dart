@@ -10,6 +10,9 @@ const List<double> kSupportedLoopBeatFractions = [
   4.0, // 4 beats (1 bar)
   8.0, // 8 beats (2 bars)
   16.0, // 16 beats (4 bars)
+  32.0, // 8 bars
+  64.0, // 16 bars
+  128.0, // 32 bars
 ];
 
 /// Pure Dart quantized Auto-Loop, Beat Jump, and Slip Mode timeline engine.
@@ -19,14 +22,19 @@ class DjLoopAndSlipEngine {
   /// Computes exact loop duration in milliseconds for [beats] at [effectiveBpm].
   ///
   /// Formula: T_loop = beats * (60000 / effectiveBpm).
-  /// Clamped to a minimum of 15 ms to prevent audio buffer oscillation.
+  /// Rounded to the nearest millisecond for the UI timeline.
   static int computeLoopDurationMs({
     required double beats,
     required double effectiveBpm,
   }) {
-    if (effectiveBpm <= 0) return 500;
+    if (!effectiveBpm.isFinite ||
+        effectiveBpm <= 0 ||
+        !beats.isFinite ||
+        beats <= 0) {
+      return 1;
+    }
     final rawMs = (beats * (60000.0 / effectiveBpm)).round();
-    return rawMs.clamp(15, 60000);
+    return rawMs.clamp(1, 36000000);
   }
 
   /// Quantizes a millisecond position to the nearest beat boundary.
@@ -46,10 +54,10 @@ class DjLoopAndSlipEngine {
     return halved < 0.03125 ? 0.03125 : halved;
   }
 
-  /// Doubles the current beat fraction up to the 16-beat ceiling.
+  /// Doubles the current beat fraction up to the 128-beat ceiling.
   static double doubleBeats(double currentBeats) {
     final doubled = currentBeats * 2.0;
-    return doubled > 16.0 ? 16.0 : doubled;
+    return doubled > 128.0 ? 128.0 : doubled;
   }
 
   /// Computes the target position after a quantized Beat Jump of [beatDelta] beats.

@@ -46,6 +46,9 @@ TUNNER_ENGINE_EXPORT TunnerAudioEngine* tunner_engine_create(
         atomic_init(&track->file_stream_published_generation, 0u);
         atomic_init(&track->file_stream_seek_frame, 0u);
         atomic_init(&track->file_stream_loop_enabled, 0u);
+        atomic_init(&track->loop_region_enabled, 0u);
+        atomic_init(&track->loop_region_start, 0u);
+        atomic_init(&track->loop_region_end, 0u);
         track->active = (t == 0u) ? 1u : 0u;
         track->source_type = TUNNER_SOURCE_NONE;
         track->route_bus = 0;
@@ -509,5 +512,21 @@ TUNNER_ENGINE_EXPORT int32_t tunner_engine_set_split_cue(
     if (engine == NULL || (track_mask & ~valid_mask) != 0u) return -1;
     atomic_store_explicit(&engine->split_cue_config,
         (enabled ? 0x80000000u : 0u) | track_mask, memory_order_release);
+    return 0;
+}
+
+/* Publish frame bounds for the deck buffer or file worker. The caller seeks
+ * after changing a streaming region to discard previously buffered audio. */
+TUNNER_ENGINE_EXPORT int32_t tunner_engine_set_track_loop_region(
+    TunnerAudioEngine* engine, uint32_t track_index,
+    uint64_t start_frame, uint64_t end_frame, uint32_t enabled
+) {
+    if (engine == NULL || track_index >= TUNNER_ENGINE_MAX_TRACKS ||
+        (enabled && end_frame <= start_frame)) return -1;
+    TunnerTrack* track = &engine->tracks[track_index];
+    atomic_store_explicit(&track->loop_region_enabled, 0u, memory_order_release);
+    atomic_store_explicit(&track->loop_region_start, start_frame, memory_order_relaxed);
+    atomic_store_explicit(&track->loop_region_end, end_frame, memory_order_relaxed);
+    atomic_store_explicit(&track->loop_region_enabled, enabled ? 1u : 0u, memory_order_release);
     return 0;
 }
