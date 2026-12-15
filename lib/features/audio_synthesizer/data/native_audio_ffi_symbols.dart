@@ -468,3 +468,12 @@ external int _nativeSelectCueOutputDevice(
   Pointer<Void> engine,
   Pointer<Utf8> deviceId,
 );
+
+@Native<Int32 Function(Pointer<Utf8>, Pointer<Float>, Uint32)>(
+  symbol: 'tunner_engine_read_file_key_samples',
+)
+external int _nativeReadFileKeySamples(
+  Pointer<Utf8> path,
+  Pointer<Float> output,
+  int capacity,
+);

@@ -588,3 +588,40 @@ TUNNER_ENGINE_EXPORT int32_t tunner_engine_set_file_stream_loop(
                           memory_order_release);
     return 0;
 }
+
+/* Three one-second windows at 22050 Hz cover the pitch classes in octaves 2–4.
+ * This offline function never runs in the audio callback.
+ */
+#define TUNNER_KEY_SAMPLE_RATE 22050u
+#define TUNNER_KEY_WINDOW_FRAMES TUNNER_KEY_SAMPLE_RATE
+#define TUNNER_KEY_WINDOWS 3u
+
+TUNNER_ENGINE_EXPORT int32_t tunner_engine_read_file_key_samples(
+    const char* file_path, float* output, uint32_t capacity
+) {
+    if (file_path == NULL || file_path[0] == '\0' || output == NULL ||
+        capacity < TUNNER_KEY_WINDOW_FRAMES * TUNNER_KEY_WINDOWS) return -1;
+#if !TUNNER_HAS_MINIAUDIO
+    return -2;
+#else
+    ma_decoder_config config = ma_decoder_config_init(ma_format_f32, 1u, TUNNER_KEY_SAMPLE_RATE);
+    ma_decoder decoder;
+    if (ma_decoder_init_file(file_path, &config, &decoder) != MA_SUCCESS) return -3;
+    ma_uint64 length = 0u;
+    (void)ma_decoder_get_length_in_pcm_frames(&decoder, &length);
+    const double positions[TUNNER_KEY_WINDOWS] = {0.20, 0.50, 0.80};
+    ma_uint64 written = 0u;
+    uint32_t windows = length > 2u * TUNNER_KEY_WINDOW_FRAMES ? TUNNER_KEY_WINDOWS : 1u;
+    for (uint32_t i = 0u; i < windows; i++) {
+        if (windows > 1u) {
+            ma_uint64 start = (ma_uint64)((double)(length - TUNNER_KEY_WINDOW_FRAMES) * positions[i]);
+            if (ma_decoder_seek_to_pcm_frame(&decoder, start) != MA_SUCCESS) continue;
+        }
+        ma_uint64 count = 0u;
+        (void)ma_decoder_read_pcm_frames(&decoder, output + written, TUNNER_KEY_WINDOW_FRAMES, &count);
+        written += count;
+    }
+    ma_decoder_uninit(&decoder);
+    return (int32_t)written;
+#endif
+}

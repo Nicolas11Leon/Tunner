@@ -194,6 +194,12 @@ int main(int argc, char** argv) {
                 (unsigned long long)tempo_frames);
         return 36;
     }
+    float key_samples[66150u];
+    if (tunner_engine_read_file_key_samples(tempo_path, key_samples, 66149u) != -1 ||
+        tunner_engine_read_file_key_samples(corrupt_path, key_samples, 66150u) >= 0) return 38;
+    int key_count = tunner_engine_read_file_key_samples(tempo_path, key_samples, 66150u);
+    if (key_count != 66150) return 39;
+
     int waveform_nonzero = 0;
     for (uint32_t i = 0u; i < 96u * 3u; i++) {
         if (waveform_summary[i] > 0.0f) waveform_nonzero = 1;

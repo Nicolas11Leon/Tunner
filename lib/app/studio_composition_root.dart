@@ -1,3 +1,4 @@
+import '../features/dj_console/data/local_dj_track_analysis_cache.dart';
 import '../features/dj_console/data/local_dj_hot_cue_store.dart';
 import 'dart:async';
 import 'dart:io';
@@ -385,6 +386,7 @@ class StudioCompositionRoot {
       fileSystemRepository: fileSystemService.fileSystemRepository,
       persistenceService: DjKeymapPersistenceService(),
       hotCueStore: LocalDjHotCueStore(),
+      trackCache: LocalDjTrackAnalysisCache(),
       fileGateway: platformFileGateway,
       blueprintStorageService: DjConsoleBlueprintStorageService(),
       audioTranscoder: audioTranscoder,

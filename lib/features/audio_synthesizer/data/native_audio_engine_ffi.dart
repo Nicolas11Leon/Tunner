@@ -82,6 +82,34 @@ NativeFileTempoAnalysis? _analyzeNativeFileTempoPath(
   }
 }
 
+/// Reads bounded key-analysis windows. Call from a background isolate.
+Float32List? readNativeFileKeySamples(
+  String filePath, {
+  String? customLibraryPath,
+}) {
+  const capacity = 22050 * 3;
+  final path = filePath.toNativeUtf8();
+  final output = calloc<Float>(capacity);
+  try {
+    final read = customLibraryPath == null
+        ? _nativeReadFileKeySamples
+        : DynamicLibrary.open(
+            customLibraryPath,
+          ).lookupFunction<_ReadFileKeySamplesC, _ReadFileKeySamplesDart>(
+            'tunner_engine_read_file_key_samples',
+          );
+    final count = read(path, output, capacity);
+    return count > 0 && count <= capacity
+        ? Float32List.fromList(output.asTypedList(count))
+        : null;
+  } on ArgumentError {
+    return null;
+  } finally {
+    calloc.free(path);
+    calloc.free(output);
+  }
+}
+
 Future<NativeFileTempoAnalysis?> analyzeLocalFileTempoInBackground(
   String filePath, {
   String? customLibraryPath,

@@ -1,4 +1,5 @@
 import '../domain/dj_beatgrid.dart';
+import '../domain/dj_track_analysis_cache.dart';
 import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -55,6 +56,7 @@ class DjConsoleViewModel extends ChangeNotifier {
     DjPerformanceOrchestrator? orchestrator,
     IDjKeymapPersistenceService? persistenceService,
     IDjHotCueStore? hotCueStore,
+    IDjTrackAnalysisCache? trackCache,
     DjAudioProcessor? audioProcessor,
     DjGamepadInputService? inputService,
     IDjDeckAudioPlayer? deckAudioPlayer,
@@ -69,6 +71,7 @@ class DjConsoleViewModel extends ChangeNotifier {
          orchestrator: orchestrator,
          persistenceService: persistenceService,
          hotCueStore: hotCueStore,
+         trackCache: trackCache,
          audioProcessor: audioProcessor,
          inputService: inputService,
          deckAudioPlayer: deckAudioPlayer,
@@ -259,7 +262,24 @@ class DjConsoleViewModel extends ChangeNotifier {
   }
 
   void setBeatGrid(String deckId, DjBeatGrid grid) {
+    if (!grid.isValid) return;
     _ctx.orchestrator.setBeatGrid(deckId, grid);
+    final deck = deckId == 'A' ? deckA : deckB;
+    final path = deck.audioPath;
+    if (path != null && path.isNotEmpty) {
+      unawaited(
+        _ctx.updateTrackGrid(
+          path,
+          grid,
+          fallback: DjTrackAnalysisEntry(
+            bpm: grid.bpm,
+            offsetMs: grid.offsetMs,
+            durationMs: deck.durationMs,
+            waveform: deckId == 'A' ? waveformA : waveformB,
+          ),
+        ),
+      );
+    }
     if (!_ctx.isDisposed) _ctx.notifyListeners();
   }
 
