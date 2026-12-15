@@ -62,6 +62,8 @@ mixin TunerVmActionsMixin on TunerVmBase {
       chordSpectralCtrl.ingestBusClockTick(tickIndex: tickIndex, bpm: bpm);
   Future<void> ensureTimbreAnalysisAsync({double? fundamentalHz}) =>
       chordSpectralCtrl.ensureTimbreAnalysisAsync(fundamentalHz: fundamentalHz);
+  Future<void> processChordFileSamples(List<double> samples) =>
+      chordSpectralCtrl.processChordFileSamples(samples);
   void processChordSamples(List<double> samples) =>
       chordSpectralCtrl.processChordSamples(samples);
   void clearChordHistory() => chordSpectralCtrl.clearChordHistory();
