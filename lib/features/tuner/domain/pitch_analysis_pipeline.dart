@@ -369,7 +369,15 @@ class PitchAnalysisPipeline {
         );
         latestMagnitudes = null;
 
-        if (result.pitched && gateOpen) {
+        final enoughEvidence =
+            result.pitched &&
+            gateOpen &&
+            mpmLen >=
+                TunerDspConstants.minimumEvidenceSamples(
+                  _sampleRate,
+                  result.pitchHz,
+                );
+        if (enoughEvidence) {
           final confirmed = _toneLock.processFrame(
             rawPitchHz: result.pitchHz,
             clarity: result.clarity,

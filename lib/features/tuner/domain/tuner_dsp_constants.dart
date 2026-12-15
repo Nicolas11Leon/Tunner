@@ -111,6 +111,16 @@ abstract final class TunerDspConstants {
   /// ($N/f_s = 92.9\text{ ms}$).
   static int firstEstimateSamples(int analysisWindow) => analysisWindow >> 1;
 
+  /// Muestras necesarias para confirmar un candidato grave: ceil(2.25 fs / f).
+  /// Los candidatos desde 55 Hz conservan la estimación temprana.
+  static int minimumEvidenceSamples(int sampleRate, double frequencyHz) {
+    if (sampleRate <= 0 || !frequencyHz.isFinite || frequencyHz <= 0) {
+      return 0;
+    }
+    if (frequencyHz >= subBassWindowThresholdHz) return 0;
+    return (minPeriodsInWindow * sampleRate / frequencyHz).ceil();
+  }
+
   /// Ventana minima para analisis espectral, cromagrama y acordes polifonicos.
   ///
   /// Con $N \ge 4096$ a $44.1\text{ kHz}$ la resolucion por bin es
