@@ -1,3 +1,5 @@
+import '../../../practice_evaluator/domain/note_evaluation_entity.dart';
+import '../../../practice_evaluator/domain/score_attack_matcher.dart';
 import 'dart:async';
 import 'dart:math' as math;
 
@@ -23,6 +25,8 @@ class TunerMetronomePracticeController {
   final Stopwatch _tickClock = Stopwatch();
   final Stopwatch _onsetClock = Stopwatch()..start();
   final RhythmOnsetTracker _onsets = RhythmOnsetTracker();
+  final ScoreAttackMatcher _scoreAttacks = ScoreAttackMatcher();
+  int _scoreSuccesses = 0;
 
   void handleRhythmPitchFrame() {
     if (!_ctx.isPracticeMode ||
@@ -43,6 +47,14 @@ class TunerMetronomePracticeController {
     final positionMs =
         _ctx.currentSubTick * msPerTick +
         _tickClock.elapsedMicroseconds / 1000.0;
+    _scoreAttacks.observe(
+      positionMs: positionMs,
+      msPerTick: msPerTick,
+      notes: _ctx.currentMeasureNotes,
+      noteName: _ctx.noteName,
+      frequency: _ctx.frequency,
+      cents: _ctx.cents,
+    );
     final feedback = RhythmTimingFeedback.nearest(
       positionMs: positionMs,
       msPerTick: msPerTick,
@@ -169,6 +181,8 @@ class TunerMetronomePracticeController {
           nextIndex = (_ctx.currentMeasureIndex + 1) % maxMeasures;
         }
 
+        finalizePendingNoteEvaluation();
+        _scoreAttacks.clear();
         if (!_ctx.scorePlaybackCoordinator.isMeasureLoopActive &&
             _ctx.isPracticeMode &&
             nextIndex == 0 &&
@@ -265,17 +279,8 @@ class TunerMetronomePracticeController {
       return;
     }
 
-    final tempoMap = theory.TempoMap.constant(
-      math.max(20, _ctx.bpm).toDouble(),
-    );
-    final msPerTick = theory.ticksToMs(
-      _ctx.activePackage.score.tickToPpq960Scale,
-      tempoMap,
-    );
-    final timingDeltaMs = _ctx.pendingFirstAttackTick >= 0
-        ? ((_ctx.pendingFirstAttackTick - pending.startTick) * msPerTick)
-              .round()
-        : 0;
+    final attack = _scoreAttacks.take(pending);
+    final timingDeltaMs = attack?.deltaMs ?? 0;
     final sustainRatio =
         (_ctx.pendingInTuneTicks / math.max(1, pending.durationTicks)).clamp(
           0.0,
@@ -289,12 +294,21 @@ class TunerMetronomePracticeController {
     final eval = _ctx.evaluatorService.evaluateNote(
       expectedNote: pending,
       soundingExpectedNoteName: soundingExpected,
-      detectedNoteName: _ctx.pendingLastNoteName,
-      detectedFrequency: _ctx.pendingLastFreq,
-      detectedCents: _ctx.pendingLastCents,
+      detectedNoteName: attack?.noteName ?? '--',
+      detectedFrequency: attack?.frequency ?? 0,
+      detectedCents: attack?.cents ?? 0,
       timingDeltaMs: timingDeltaMs,
+      timingToleranceMs: AdaptiveScoreTiming.toleranceMs(_ctx.bpm),
       sustainRatio: sustainRatio,
+      toleranceCents: _ctx.scaffoldingEngine.computeEffectiveTolerance(
+        profile: _ctx.learnerProfile,
+        consecutiveSuccesses: _scoreSuccesses,
+      ),
     );
+    _scoreSuccesses =
+        eval.isHit && eval.timingCategory == NoteTimingCategory.onTime
+        ? _scoreSuccesses + 1
+        : 0;
     _ctx.activeEvaluations.add(eval);
     _ctx.vocalPedagogyController.recordMinusOneEvaluation(eval);
 
@@ -487,6 +501,8 @@ class TunerMetronomePracticeController {
 
   void resetSongState() {
     _onsets.reset();
+    _scoreAttacks.clear();
+    _scoreSuccesses = 0;
     _tickClock.stop();
     _ctx.isCountingIn = false;
     _ctx.countInBeat = 0;

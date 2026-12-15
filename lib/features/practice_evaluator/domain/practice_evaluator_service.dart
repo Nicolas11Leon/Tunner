@@ -21,6 +21,7 @@ class PracticeEvaluatorService implements IPracticeEvaluatorService {
     required int timingDeltaMs,
     double sustainRatio = 1.0,
     double toleranceCents = 15.0,
+    int timingToleranceMs = 80,
   }) {
     final double clampedSustain = sustainRatio.clamp(0.0, 1.0);
     final double sustainRatioPct = clampedSustain * 100.0;
@@ -95,22 +96,19 @@ class PracticeEvaluatorService implements IPracticeEvaluatorService {
     NoteTimingCategory timingCategory;
     double rhythmScore;
     final int absDelta = timingDeltaMs.abs();
+    final toleranceMs = timingToleranceMs > 0
+        ? timingToleranceMs
+        : RhythmTimingFeedback.toleranceMs;
 
-    if (absDelta <= RhythmTimingFeedback.toleranceMs) {
+    if (absDelta <= toleranceMs) {
       timingCategory = NoteTimingCategory.onTime;
       rhythmScore = 100.0;
-    } else if (timingDeltaMs < -RhythmTimingFeedback.toleranceMs) {
+    } else if (timingDeltaMs < -toleranceMs) {
       timingCategory = NoteTimingCategory.early;
-      rhythmScore = max(
-        20.0,
-        100.0 - (absDelta - RhythmTimingFeedback.toleranceMs) * 0.4,
-      );
+      rhythmScore = max(20.0, 100.0 - (absDelta - toleranceMs) * 0.4);
     } else {
       timingCategory = NoteTimingCategory.late;
-      rhythmScore = max(
-        20.0,
-        100.0 - (absDelta - RhythmTimingFeedback.toleranceMs) * 0.4,
-      );
+      rhythmScore = max(20.0, 100.0 - (absDelta - toleranceMs) * 0.4);
     }
 
     // Ponderación multidimensional: Afinación 45%, Tempo 30%, Sostenimiento 25%

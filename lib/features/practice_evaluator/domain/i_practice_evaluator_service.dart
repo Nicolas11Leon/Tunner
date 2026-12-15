@@ -15,6 +15,7 @@ abstract class IPracticeEvaluatorService {
     required int timingDeltaMs,
     double sustainRatio = 1.0,
     double toleranceCents = 15.0,
+    int timingToleranceMs = 80,
   });
 
   /// Compila la lista de evaluaciones en un reporte analítico con notas críticas, tendencias y dimensiones.
