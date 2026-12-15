@@ -215,6 +215,10 @@ end_of_record
 
         // Desktop releases run on their native runners; Android is separate.
         expect(content.contains('build-desktop:'), isTrue);
+        expect(
+          content.contains('- os: macos-15-intel\n            target: macos'),
+          isTrue,
+        );
         for (final target in ['linux', 'windows', 'macos']) {
           expect(content.contains('target: $target'), isTrue);
         }

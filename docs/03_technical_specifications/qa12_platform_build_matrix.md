@@ -41,3 +41,6 @@ Verificar la configuración y los cuatro resultados de CI. Las compilaciones de 
 
 ## Enlace de audio en Apple
 La compilación de la aplicación enlaza el motor C con CoreFoundation, CoreAudio y AudioToolbox. El constructor del SDK solo aplica su lista de frameworks a Objective-C; el hook pasa las opciones de enlace explícitas para fuentes C.
+
+## Disponibilidad del ejecutor macOS
+La ejecución ARM64 se canceló sin iniciar pasos en dos intentos de CI. La matriz de validación usa macOS 15 Intel, disponible en los trabajos de DSP del mismo proyecto. La publicación ARM64 conserva su flujo específico.

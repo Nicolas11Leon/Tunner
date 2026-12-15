@@ -31,3 +31,6 @@ El contrato automatizado verificará los destinos de la matriz y el comando de c
 
 ## Corrección del enlace en macOS
 Añadir las opciones de frameworks al compilador C en Apple y verificar el resultado mediante la compilación release de CI.
+
+## Recuperación del ejecutor
+Usar macOS 15 Intel para el build de validación cuando el ejecutor ARM64 no inicia. Verificar el contrato de matriz y el resultado nativo en CI.

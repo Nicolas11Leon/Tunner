@@ -405,7 +405,7 @@ jobs:
           - os: ubuntu-latest
             target: linux
             label: Linux
-          - os: macos-15
+          - os: macos-15-intel
             target: macos
             label: macOS
           - os: windows-2022
