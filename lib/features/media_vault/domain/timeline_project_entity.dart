@@ -17,7 +17,9 @@ class TimelineClipEntity {
   final int durationMs;
   final int trimStartMs;
   final int? trimEndMs;
+  static const double maxGain = 1.5;
   final double gain;
+  final bool polarityInverted;
   final ClipFadeEnvelope fades;
 
   const TimelineClipEntity({
@@ -30,6 +32,7 @@ class TimelineClipEntity {
     this.trimStartMs = 0,
     this.trimEndMs,
     this.gain = 1.0,
+    this.polarityInverted = false,
     this.fades = const ClipFadeEnvelope(),
   });
 
@@ -49,6 +52,7 @@ class TimelineClipEntity {
     int? trimEndMs,
     bool clearTrimEnd = false,
     double? gain,
+    bool? polarityInverted,
     ClipFadeEnvelope? fades,
   }) {
     return TimelineClipEntity(
@@ -61,6 +65,7 @@ class TimelineClipEntity {
       trimStartMs: trimStartMs ?? this.trimStartMs,
       trimEndMs: clearTrimEnd ? null : (trimEndMs ?? this.trimEndMs),
       gain: gain ?? this.gain,
+      polarityInverted: polarityInverted ?? this.polarityInverted,
       fades: fades ?? this.fades,
     );
   }
@@ -76,6 +81,7 @@ class TimelineClipEntity {
       if (trimStartMs != 0) 'trimStartMs': trimStartMs,
       if (trimEndMs != null) 'trimEndMs': trimEndMs,
       'gain': gain,
+      if (polarityInverted) 'polarityInverted': true,
       if (fades.isActive) 'fades': fades.toJson(),
     };
   }
@@ -98,6 +104,7 @@ class TimelineClipEntity {
       trimStartMs: math.max(0, (json['trimStartMs'] as num?)?.toInt() ?? 0),
       trimEndMs: (json['trimEndMs'] as num?)?.toInt(),
       gain: (json['gain'] as num?)?.toDouble() ?? 1.0,
+      polarityInverted: json['polarityInverted'] == true,
       fades: json['fades'] is Map<String, dynamic>
           ? ClipFadeEnvelope.fromJson(json['fades'] as Map<String, dynamic>)
           : const ClipFadeEnvelope(),

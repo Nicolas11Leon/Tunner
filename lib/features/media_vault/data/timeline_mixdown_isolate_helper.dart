@@ -457,7 +457,8 @@ class TimelineMixdownIsolateHelper {
         try {
           final src = resolveAssetAudioAtTargetRate(clip.assetId);
           final startSample = ((clip.startMs / 1000.0) * targetRate).round();
-          final clipGain = (track.volume * clip.gain).clamp(0.0, maxClipGain);
+          final magnitude = (track.volume * clip.gain).clamp(0.0, maxClipGain);
+          final clipGain = clip.polarityInverted ? -magnitude : magnitude;
           final fades = clip.fades;
           final msPerSample = 1000.0 / targetRate;
 
