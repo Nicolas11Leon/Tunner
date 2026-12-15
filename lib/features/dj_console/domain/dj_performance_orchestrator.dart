@@ -172,7 +172,11 @@ class DjPerformanceOrchestrator {
     });
   }
 
-  /// Loads a track into the specified deck ('A' or 'B').
+  void setQuantize(String deckId, bool active) {
+    if (deckId != 'A' && deckId != 'B') return;
+    _updateDeck(deckId, (deck) => deck.copyWith(isQuantizeActive: active));
+  }
+
   void setBeatGrid(String deckId, DjBeatGrid grid) {
     if (!grid.isValid || (deckId != 'A' && deckId != 'B')) return;
     _updateDeck(
@@ -185,6 +189,7 @@ class DjPerformanceOrchestrator {
     );
   }
 
+  /// Loads a track into the specified deck ('A' or 'B').
   void loadTrack(
     String deckId, {
     required String title,
@@ -202,6 +207,7 @@ class DjPerformanceOrchestrator {
       durationMs: durationMs,
       audioPath: audioPath,
       camelotKey: camelotKey,
+      isQuantizeActive: (deckId == 'A' ? _deckA : _deckB).isQuantizeActive,
       currentPositionMs: 0,
       isPlaying: false,
     );
@@ -311,26 +317,23 @@ class DjPerformanceOrchestrator {
 
   /// Sets or jumps to a Hot Cue point (slot 1..8).
   void triggerHotCue(String deckId, int cueIndex) {
-    if (cueIndex < 1 || cueIndex > DjHotCueBank.slotCount) return;
-    if (deckId == 'A') {
-      final existing = _deckA.hotCues[cueIndex];
-      if (existing != null) {
-        _deckA = _deckA.copyWith(currentPositionMs: existing, isPlaying: true);
-      } else {
-        final updatedCues = Map<int, int>.from(_deckA.hotCues);
-        updatedCues[cueIndex] = _deckA.currentPositionMs;
-        _deckA = _deckA.copyWith(hotCues: updatedCues);
-      }
-    } else {
-      final existing = _deckB.hotCues[cueIndex];
-      if (existing != null) {
-        _deckB = _deckB.copyWith(currentPositionMs: existing, isPlaying: true);
-      } else {
-        final updatedCues = Map<int, int>.from(_deckB.hotCues);
-        updatedCues[cueIndex] = _deckB.currentPositionMs;
-        _deckB = _deckB.copyWith(hotCues: updatedCues);
-      }
+    if ((deckId != 'A' && deckId != 'B') ||
+        cueIndex < 1 ||
+        cueIndex > DjHotCueBank.slotCount) {
+      return;
     }
+    _updateDeck(deckId, (deck) {
+      final existing = deck.hotCues[cueIndex];
+      if (existing != null) {
+        return deck.copyWith(
+          currentPositionMs: deck.quantizePosition(existing),
+          isPlaying: true,
+        );
+      }
+      final cues = Map<int, int>.of(deck.hotCues);
+      cues[cueIndex] = deck.quantizePosition(deck.currentPositionMs);
+      return deck.copyWith(hotCues: cues);
+    });
   }
 
   /// Clears a Hot Cue point.

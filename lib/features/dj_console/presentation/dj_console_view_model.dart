@@ -253,6 +253,11 @@ class DjConsoleViewModel extends ChangeNotifier {
       _mixerFx.syncDeckToBpm(deckId, targetBpm);
   void triggerHotCue(String deckId, int index) =>
       _mixerFx.triggerHotCue(deckId, index);
+  void setQuantize(String deckId, bool active) {
+    _ctx.orchestrator.setQuantize(deckId, active);
+    if (!_ctx.isDisposed) _ctx.notifyListeners();
+  }
+
   void setBeatGrid(String deckId, DjBeatGrid grid) {
     _ctx.orchestrator.setBeatGrid(deckId, grid);
     if (!_ctx.isDisposed) _ctx.notifyListeners();

@@ -22,6 +22,18 @@ class DjBeatGrid {
 
   double phaseAt(double positionMs) => ((positionMs - offsetMs) / periodMs) % 1;
 
+  /// Nearest beat within the inclusive track bounds.
+  int nearestPositionMs(int positionMs, int maxPositionMs) {
+    final limit = maxPositionMs < 0 ? 0 : maxPositionMs;
+    final position = positionMs.clamp(0, limit);
+    if (!isValid) return position;
+    final first = (-offsetMs / periodMs).ceil();
+    final last = ((limit - offsetMs) / periodMs).floor();
+    if (first > last) return position;
+    final beat = ((position - offsetMs) / periodMs).round().clamp(first, last);
+    return timeAtBeat(beat).round().clamp(0, limit);
+  }
+
   DjBeatGrid scaled(double factor) =>
       DjBeatGrid(bpm: bpm * factor, offsetMs: offsetMs);
 }
