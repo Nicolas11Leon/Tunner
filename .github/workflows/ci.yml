@@ -177,6 +177,17 @@ jobs:
       - name: Verify Native DSP Artifact
         run: ls -la build/native/libtunner_dsp.so
 
+      - name: Benchmark native audio blocks
+        run: bash scripts/run_native_audio_benchmark.sh | tee native-audio-benchmark.log
+
+      - name: Upload native benchmark results
+        if: always()
+        uses: actions/upload-artifact@4cec3d8aa04e39d1a68397de0c4cd6fb9dce8ec1 # v4.6.1
+        with:
+          name: native-audio-benchmark
+          path: native-audio-benchmark.log
+          retention-days: 7
+
       - name: Upload Native DSP Artifact
         uses: actions/upload-artifact@4cec3d8aa04e39d1a68397de0c4cd6fb9dce8ec1 # v4.6.1
         with:
