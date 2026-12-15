@@ -10,6 +10,7 @@ import '../../chord_analyzer/domain/chroma_vector_calculator.dart';
 import '../../chord_analyzer/domain/polyphonic_chord_recognizer.dart';
 import '../../chord_analyzer/domain/polyphonic_multitone_detector.dart';
 import '../../chord_analyzer/domain/polyphonic_pitch_entity.dart';
+import 'adaptive_noise_gate.dart';
 import 'instrument_acoustic_filter.dart';
 import 'instrument_bandpass_filter.dart';
 import 'pitch_stability_filter.dart';
@@ -72,6 +73,7 @@ class PitchPipelineOutput {
 /// [processPcm16] no reserva arreglos de tamano $O(N)$.
 class PitchAnalysisPipeline {
   final SignalConditioningFilter _filter = SignalConditioningFilter();
+  final AdaptiveNoiseGate _noiseGate = AdaptiveNoiseGate();
   final InstrumentBandpassFilter _bandpass = InstrumentBandpassFilter();
   final ToneLockTracker _toneLock = ToneLockTracker();
   final PitchStabilityFilter _pitchStability = PitchStabilityFilter();
@@ -261,6 +263,7 @@ class PitchAnalysisPipeline {
     _bandpass.configure(_filterConfig, _sampleRate);
     _applyGeometry(resetSliding: true);
     _filter.reset();
+    _noiseGate.reset();
     _toneLock.reset();
     _pitchStability.reset();
     _chordRecognizer.reset();
@@ -286,6 +289,7 @@ class PitchAnalysisPipeline {
     _gain = profile.digitalGain;
     _enableDcBlocker = profile.enableDcBlocker;
     _filter.calibratedDcOffset = profile.calibratedDcOffset;
+    _noiseGate.reset(minimum: profile.noiseGateThreshold);
     _mpm = McleodPitchMethod(
       silenceThreshold: profile.noiseGateThreshold,
       minClarity: _effectiveMinClarity,
@@ -358,9 +362,14 @@ class PitchAnalysisPipeline {
           scratch: _mpmScratch,
         );
         latestRms = result.rms;
+        final gateOpen = _noiseGate.process(
+          rms: latestRms,
+          tonal: result.pitched,
+          elapsedSeconds: chunkLen / _sampleRate,
+        );
         latestMagnitudes = null;
 
-        if (result.pitched) {
+        if (result.pitched && gateOpen) {
           final confirmed = _toneLock.processFrame(
             rawPitchHz: result.pitchHz,
             clarity: result.clarity,
@@ -395,7 +404,7 @@ class PitchAnalysisPipeline {
         }
 
         if (_chordRecognitionEnabled) {
-          if (latestRms >= _mpm.silenceThreshold) {
+          if (gateOpen) {
             final int spectralLen = math.min(_filled, _spectralWindowSize);
             final Float64List magnitudes = _computeMagnitudeSpectrum(
               spectralLen,
