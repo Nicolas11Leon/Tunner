@@ -210,3 +210,9 @@ CI #1215 pasó todos los jobs para PR #929; cobertura global reportada: `75.766/
 - [x] Inspeccionar la suite y mapear los gaps a validación de carga/configuración, clonado offline, controles de nota/ganancia, buffers planar/interleaved, render y ciclo de vida. Las ramas nativas de error que no pueden provocarse con un SoundFont válido quedan excluidas de la tranche.
 - [x] Añadir una suite focal independiente de 303 LOC; sus 6 tests pasan y `flutter analyze --no-pub --no-fatal-infos` no reporta issues. No se requirió modificar producción. LCOV combinado con CI #941: `tiny_soundfont_ffi.dart` sube de 224/318 (70,44%) a 299/318 (94,03%), +75 líneas cubiertas.
 - [ ] Integrar un único PR en `qa` solo con CI verde; después actualizar el plan con LCOV consolidado para seleccionar la siguiente tranche.
+
+### Paso 20: Acciones restantes de la consola maestra del Modular Rack
+- [x] Cubrir mediante interacciones visibles los callbacks de selector de instrumento, teclado maestro, personalización, patchbay y proyecto. El teclado a 1280×900 reveló overflow de 203 px en cabecera y 61 px en selector de frases; se corrigieron con cabecera flexible/ellipsis y `DropdownButton.isExpanded`, y `tester.takeException()` confirma ausencia de excepciones de layout.
+- [x] Cubrir éxito y cancelación del guardado, ruta vacía/error/success del diálogo de carga, cancelación/error/éxito del selector nativo mediante gateways y repositorio en memoria.
+- [x] Suite independiente de 290 LOC; 12 tests combinados (3 nuevos y 9 existentes) aprobados; `flutter analyze --no-pub --no-fatal-infos` sin issues y `git diff --check` limpio. LCOV local combinado con CI #942: `multitask_master_console_widget.dart` 280/289 (96,89%), desde 197/289 (68,17%), +83 líneas; 9 restantes corresponden a caminos con `TunerViewModel` opcional.
+- [ ] Integrar un único PR en `qa` tras CI verde y usar el LCOV consolidado para elegir la siguiente tranche.
