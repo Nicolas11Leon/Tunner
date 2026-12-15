@@ -1,4 +1,5 @@
 import '../../../guided_lessons/domain/study_plan.dart';
+import '../../../pedagogy/domain/practice_motivation.dart';
 import 'package:flutter/foundation.dart';
 
 import 'package:tunner/core/music_domain/mixer_track_entity.dart';
@@ -247,6 +248,9 @@ mixin TunerVmGettersMixin on TunerVmBase {
   Map<int, PlayedRecord> get measureHistory => vmCtx.measureHistory;
   bool get isPracticeMode => vmCtx.isPracticeMode;
   bool get isSmartWaitEnabled => vmCtx.isSmartWaitEnabled;
+  PracticeMotivationLedger get practiceMotivation =>
+      vmCtx.motivationStore.ledger;
+  String? get practiceMotivationError => vmCtx.motivationStore.error;
   PracticeReportEntity? get lastReport => vmCtx.lastReport;
   List<PracticeReportEntity> get sessionHistory => vmCtx.sessionHistory;
   int get practiceEvaluationsCount => vmCtx.activeEvaluations.length;

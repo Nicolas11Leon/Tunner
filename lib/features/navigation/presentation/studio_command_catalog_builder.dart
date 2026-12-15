@@ -14,6 +14,7 @@ import '../../media_vault/presentation/media_vault_viewmodel.dart';
 import '../../media_vault/presentation/media_vault_workspace_modal.dart';
 import '../../metronome/presentation/tap_tempo_modal.dart';
 import '../../tuner/presentation/widgets/music_glossary_modal.dart';
+import '../../tuner/presentation/widgets/practice_motivation_modal.dart';
 import '../../modular_rack/presentation/modular_rack_viewmodel.dart';
 import '../../score_editor/presentation/score_editor_modal.dart';
 import '../../song_library/presentation/studio_assets_modals.dart';
@@ -274,6 +275,14 @@ class StudioCommandCatalogBuilder {
         studioIconId: StudioIconId.modulePedagogy,
         category: 'Entrenamiento',
         onSelect: () => MusicGlossaryModal.show(context, viewModel),
+      ),
+      CommandItem(
+        id: 'open_practice_motivation',
+        title: 'Progreso y logros de práctica',
+        subtitle: 'Consultar rachas y ajustar la meta semanal',
+        studioIconId: StudioIconId.modulePedagogy,
+        category: 'Entrenamiento',
+        onSelect: () => PracticeMotivationModal.show(context, viewModel),
       ),
       CommandItem(
         id: 'open_ear_trainer',

@@ -262,10 +262,7 @@ class TunerPedagogySessionController {
 
     final report = _evaluateTakeAgainstActiveScore(take);
     _ctx.lastReport = report;
-    _ctx.sessionHistory.add(report);
-    if (_ctx.sessionHistory.length > 50) {
-      _ctx.sessionHistory.removeAt(0);
-    }
+    _ctx.addSessionReport(report);
     unawaited(_ctx.triggerAutoSave());
     _ctx.notifyListeners();
 
