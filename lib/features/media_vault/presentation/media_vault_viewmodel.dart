@@ -23,6 +23,7 @@ import 'media_vault_wav_slicer.dart';
 
 part 'media_vault_clip_editing.dart';
 part 'media_vault_catalog_restoration.dart';
+part 'media_vault_export.dart';
 part 'media_vault_session_binding.dart';
 
 /// Presentation ViewModel coordinating the Multimedia Vault catalog,
@@ -65,6 +66,7 @@ class MediaVaultViewModel extends ChangeNotifier {
   bool _isDisposed = false;
   String _statusMessage = 'Boveda Multimedia lista (100% Offline).';
   MediaExportResult? _lastExportResult;
+  double? _exportProgress;
   int _clipSequence = 0;
   final Map<
     String,
@@ -246,6 +248,7 @@ class MediaVaultViewModel extends ChangeNotifier {
   String? get previewingAssetId => _previewingAssetId;
   String get statusMessage => _statusMessage;
   MediaExportResult? get lastExportResult => _lastExportResult;
+  double? get exportProgress => _exportProgress;
 
   /// Pauses UI-only playhead emissions without interrupting timeline playback.
   void setUiTelemetryVisible(bool visible) =>
@@ -638,37 +641,8 @@ class MediaVaultViewModel extends ChangeNotifier {
     return result;
   }
 
-  Future<MediaExportResult> exportTimeline(MediaExportFormat format) async {
-    final assetsMap = <String, MediaAssetEntity>{
-      for (final asset in _repository.getAll()) asset.id: asset,
-    };
-    if (format == MediaExportFormat.wavMixdown &&
-        MediaVaultFileBackedController.requiresFileBackedMixdownFallback(
-          _timeline,
-          assetsMap,
-        )) {
-      final result = MediaExportResult(
-        bytes: Uint8List(0),
-        fileName: 'mixdown.wav',
-        success: false,
-        message:
-            'El mixdown aún no procesa activos file-backed sin materialización PCM.',
-      );
-      _lastExportResult = result;
-      _statusMessage = result.message;
-      notifyListeners();
-      return result;
-    }
-    final result = await _ioService.exportTimeline(
-      project: _timeline,
-      assetsById: assetsMap,
-      format: format,
-    );
-    _lastExportResult = result;
-    _statusMessage = result.message;
-    notifyListeners();
-    return result;
-  }
+  Future<MediaExportResult> exportTimeline(MediaExportFormat format) =>
+      _exportTimeline(format);
 
   void dispatchAssetToTool(MediaAssetEntity asset, MediaSynergyTarget target) {
     onDispatchToTool?.call(asset, target);

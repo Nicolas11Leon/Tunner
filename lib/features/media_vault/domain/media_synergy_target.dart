@@ -33,6 +33,9 @@ extension MediaSynergyTargetLabel on MediaSynergyTarget {
 /// Supported export formats from the Universal I/O engine.
 enum MediaExportFormat {
   wavMixdown,
+  wav24Mixdown,
+  flacMixdown,
+  mp3Mixdown,
   cueSheet,
   tunnerBundleJson,
   midi,
@@ -41,10 +44,20 @@ enum MediaExportFormat {
 }
 
 extension MediaExportFormatMeta on MediaExportFormat {
+  bool get isAudioMixdown =>
+      this == MediaExportFormat.wavMixdown ||
+      this == MediaExportFormat.wav24Mixdown ||
+      this == MediaExportFormat.flacMixdown ||
+      this == MediaExportFormat.mp3Mixdown;
   String get fileExtension {
     switch (this) {
       case MediaExportFormat.wavMixdown:
+      case MediaExportFormat.wav24Mixdown:
         return 'wav';
+      case MediaExportFormat.flacMixdown:
+        return 'flac';
+      case MediaExportFormat.mp3Mixdown:
+        return 'mp3';
       case MediaExportFormat.cueSheet:
         return 'cue';
       case MediaExportFormat.tunnerBundleJson:
@@ -62,6 +75,12 @@ extension MediaExportFormatMeta on MediaExportFormat {
     switch (this) {
       case MediaExportFormat.wavMixdown:
         return 'Audio WAV (PCM 16-bit)';
+      case MediaExportFormat.wav24Mixdown:
+        return 'Audio WAV (PCM 24-bit)';
+      case MediaExportFormat.flacMixdown:
+        return 'Audio FLAC';
+      case MediaExportFormat.mp3Mixdown:
+        return 'Audio MP3';
       case MediaExportFormat.cueSheet:
         return 'Setlist CUE (.cue)';
       case MediaExportFormat.tunnerBundleJson:
