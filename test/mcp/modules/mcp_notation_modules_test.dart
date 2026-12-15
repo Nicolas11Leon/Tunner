@@ -595,4 +595,94 @@ C D E F | G A B c |]
       }
     },
   );
+  test('edits measures and metadata and preserves score history', () async {
+    final created = await callTool('tunner_score_create', {
+      'title': 'Estudio',
+      'measureCount': 2,
+      'timeSignature': '4/4',
+    });
+    expect(created['totalMeasures'], 2);
+    final added = await callTool('tunner_score_add_measure', {
+      'timeSignature': '3/4',
+      'keySignatureFifths': -2,
+      'insertAtIndex': 1,
+    });
+    expect(added['totalMeasures'], 3);
+    expect(added['addedIndex'], 1);
+    final metadata = await callTool('tunner_score_set_metadata', {
+      'title': 'Estudio revisado',
+      'composer': 'Autora',
+      'bpm': 96,
+      'timeSignature': '6/8',
+      'keySignatureFifths': -3,
+      'measureIndex': 1,
+    });
+    expect(metadata['title'], 'Estudio revisado');
+    expect(metadata['keySignatureFifths'], -3);
+    final global = await callTool('tunner_score_set_metadata', {
+      'keySignatureFifths': 2,
+    });
+    expect(global['keySignatureFifths'], 2);
+    final removed = await callTool('tunner_score_remove_measure', {
+      'measureIndex': 1,
+    });
+    expect(removed['totalMeasures'], 2);
+    final query = await callTool('tunner_score_query', {
+      'format': 'roman_analysis',
+      'measureCount': 1,
+    });
+    expect(query['measureCount'], 1);
+    await callTool('tunner_score_query', {'format': 'abc', 'measureCount': 1});
+  });
+
+  test(
+    'deletes chord notes independently and transposes pitched notes',
+    () async {
+      await callTool('tunner_score_create', {
+        'title': 'Acorde',
+        'measureCount': 1,
+      });
+      await callTool('tunner_score_compose_measures', {
+        'measures': [
+          {
+            'index': 0,
+            'events': [
+              {
+                'startTick': 0,
+                'durationTicks': 4,
+                'notes': ['Do4', 'Mi4'],
+                'voice': 1,
+                'staff': 1,
+              },
+              {
+                'startTick': 4,
+                'durationTicks': 12,
+                'isRest': true,
+                'voice': 1,
+                'staff': 1,
+              },
+            ],
+          },
+        ],
+      });
+      final deleted = await callTool('tunner_score_delete_note', {
+        'measureIndex': 0,
+        'startTick': 0,
+        'noteName': 'Do4',
+        'voice': 1,
+        'staff': 1,
+      });
+      expect(deleted['remainingNotes'], greaterThan(0));
+      final transposed = await callTool('tunner_score_transpose', {
+        'semitones': 2,
+        'preferFlats': true,
+      });
+      expect(transposed['totalNotesTransposed'], 1);
+      await callTool('tunner_score_quantize', {'measureIndex': 0});
+      await callTool('tunner_score_delete_note', {
+        'measureIndex': 0,
+        'startTick': 0,
+      });
+    },
+  );
 }
