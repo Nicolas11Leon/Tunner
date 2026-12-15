@@ -1,0 +1,67 @@
+{
+  "repository": "https://github.com/sgossner/VCSL",
+  "revision": "c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e",
+  "license": "CC0-1.0",
+  "samples": [
+    {
+      "file": "recorder_c4.wav",
+      "midi": 72,
+      "sampleRate": 48000,
+      "referenceHz": 523.4946,
+      "toleranceCents": 12.0,
+      "sourcePath": "Aerophones/Edge-blown Aerophones/Baroque Tenor Recorder/Staccato/TenRecorder_Stac_C4_rr1_Main.wav",
+      "sourceSha256": "d88d71cc8b4e3f72971981b1768dc886e2a82a008b4dd8823b8d168bef19d64a",
+      "sha256": "f94952b1c6eb1aabbf5d737c78f8bad80baf364f1c5cd489d731729b1e20477b"
+    },
+    {
+      "file": "recorder_e4.wav",
+      "midi": 76,
+      "sampleRate": 48000,
+      "referenceHz": 660.9907,
+      "toleranceCents": 12.0,
+      "sourcePath": "Aerophones/Edge-blown Aerophones/Baroque Tenor Recorder/Staccato/TenRecorder_Stac_E4_rr1_Main.wav",
+      "sourceSha256": "f3814698f1fad41e3a40871bdcebdafb58485d05d184285030f66d9de051c979",
+      "sha256": "7f4bf765e89d57ed6b73403fa9b30c65947043946bd7dd74ad315cc8563f8bda"
+    },
+    {
+      "file": "sax_a4.wav",
+      "midi": 81,
+      "sampleRate": 48000,
+      "referenceHz": 882.2611,
+      "toleranceCents": 20.0,
+      "sourcePath": "Aerophones/Reed Aerophones/Tenor Saxophone/Staccato/BrettTenor_Staccato_Main_A4_vl1_rr5.wav",
+      "sourceSha256": "233858c45f2e2ba33707cbf6e312d232c4651e25ecfb53978a811a5099ce5c5f",
+      "sha256": "3868762a84e3c1d3cbc5cc08245b4c4d6d329a8fcab6330e069fc257aafc9778"
+    },
+    {
+      "file": "sax_e4.wav",
+      "midi": 76,
+      "sampleRate": 48000,
+      "referenceHz": 658.3941,
+      "toleranceCents": 20.0,
+      "sourcePath": "Aerophones/Reed Aerophones/Tenor Saxophone/Staccato/BrettTenor_Staccato_Main_E4_vl1_rr1.wav",
+      "sourceSha256": "9f6003b0756e3979db86939643b4c60fc5dfaf2882760a5fa24b033d0203d401",
+      "sha256": "03a025f7289bc055e08c62d5d8cf4118d9ac670631c7e4668584c09019124bee"
+    },
+    {
+      "file": "piano_a4.wav",
+      "midi": 81,
+      "sampleRate": 44100,
+      "referenceHz": 881.0399,
+      "toleranceCents": 8.0,
+      "sourcePath": "Chordophones/Zithers/Grand Piano, Kawai - Legacy/Sustains/GrandPno_Main_Sus_A4_v1_rr1.wav",
+      "sourceSha256": "aa029d46969323712de3b609509a305e9c78fa5f11f8baece9809de82b49293d",
+      "sha256": "9352f2b3939e98527e99fc5ce6a50e6d85d1900c16fc0f452a054e95c80bc85d"
+    },
+    {
+      "file": "piano_g3.wav",
+      "midi": 67,
+      "sampleRate": 44100,
+      "referenceHz": 391.9806,
+      "toleranceCents": 8.0,
+      "sourcePath": "Chordophones/Zithers/Grand Piano, Kawai - Legacy/Sustains/GrandPno_Main_Sus_G3_v1_rr1.wav",
+      "sourceSha256": "0260f8429a424489ea9db8fdf5da5c5b6a4b1ddcaa8d743c995d54431ce0cbb2",
+      "sha256": "068cbd4ea0bf8e413d6bcfb1173ce20a7ac859e4d8180f2440206d682b702b53"
+    }
+  ]
+}
