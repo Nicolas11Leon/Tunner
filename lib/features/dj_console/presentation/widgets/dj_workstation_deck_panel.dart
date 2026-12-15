@@ -256,7 +256,10 @@ class DjWorkstationDeckPanel {
                   TextButton.icon(
                     onPressed: () =>
                         showDjBeatGridEditor(context, ctrl.viewModel, deckId),
-                    icon: const Icon(Icons.grid_on, size: 16),
+                    icon: const StudioIcon(
+                      StudioIconId.uiAutomations,
+                      size: 16,
+                    ),
                     label: const Text('Beatgrid'),
                   ),
                   DjQuickLoadChip(

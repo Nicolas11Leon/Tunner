@@ -211,7 +211,7 @@ extension _DjConsoleModalDecks on _DjConsoleModalState {
                 IconButton(
                   tooltip: 'Editar beatgrid',
                   onPressed: () => showDjBeatGridEditor(context, vm, deckId),
-                  icon: const Icon(Icons.grid_on),
+                  icon: const StudioIcon(StudioIconId.uiAutomations, size: 18),
                 ),
                 OutlinedButton(
                   key: Key('deck_${deckId}_sync_btn'),
