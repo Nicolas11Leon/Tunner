@@ -13,6 +13,7 @@ import '../domain/i_media_vault_session_recovery.dart';
 import '../domain/in_memory_media_vault_repository.dart';
 import '../domain/i_media_io_port.dart';
 import '../domain/media_asset_entity.dart';
+import '../domain/media_asset_query.dart';
 import '../domain/media_synergy_target.dart';
 import '../domain/timeline_project_entity.dart';
 import '../domain/media_vault_catalog_codec.dart';
@@ -230,11 +231,14 @@ class MediaVaultViewModel extends ChangeNotifier {
 
   List<MediaAssetEntity> get allAssets => _repository.getAll();
 
+  MediaAssetQuery _parsedSearch = MediaAssetQuery.parse('');
+
   List<MediaAssetEntity> get filteredAssets => _repository
       .getAll()
       .where(
         (asset) =>
-            asset.matchesFilter(query: _searchQuery, kindFilter: _kindFilter),
+            (_kindFilter == null || asset.kind == _kindFilter) &&
+            asset.matchesQuery(_parsedSearch),
       )
       .toList(growable: false);
 
@@ -256,6 +260,7 @@ class MediaVaultViewModel extends ChangeNotifier {
 
   void setSearchQuery(String value) {
     _searchQuery = value;
+    _parsedSearch = MediaAssetQuery.parse(value);
     notifyListeners();
   }
 

@@ -6,6 +6,7 @@ import '../../../core/drag_drop/presentation/studio_draggable_card.dart';
 import '../domain/media_asset_entity.dart';
 import '../domain/media_synergy_target.dart';
 import 'media_vault_viewmodel.dart';
+import 'media_asset_tags_dialog.dart';
 
 /// Panel de búsqueda y acciones de los activos de la bóveda.
 class MediaVaultAssetPanel extends StatelessWidget {
@@ -38,7 +39,7 @@ class MediaVaultAssetPanel extends StatelessWidget {
             onChanged: vm.setSearchQuery,
             style: TextStyle(color: tokens.textPrimary, fontSize: 12),
             decoration: InputDecoration(
-              hintText: 'Filtrar por nombre, tipo, BPM o Camelot...',
+              hintText: 'Texto, bpm:120, key:8A, dur:30..90',
               hintStyle: TextStyle(color: tokens.textMuted, fontSize: 11),
               prefixIcon: Padding(
                 padding: const EdgeInsets.all(10),
@@ -101,7 +102,12 @@ class MediaVaultAssetPanel extends StatelessWidget {
                     itemCount: assets.length,
                     itemBuilder: (context, index) {
                       final asset = assets[index];
-                      return _buildDraggableAssetRow(vm, asset, tokens);
+                      return _buildDraggableAssetRow(
+                        context,
+                        vm,
+                        asset,
+                        tokens,
+                      );
                     },
                   ),
           ),
@@ -111,6 +117,7 @@ class MediaVaultAssetPanel extends StatelessWidget {
   }
 
   Widget _buildDraggableAssetRow(
+    BuildContext context,
     MediaVaultViewModel vm,
     MediaAssetEntity asset,
     StudioDesignTokens tokens,
@@ -211,8 +218,14 @@ class MediaVaultAssetPanel extends StatelessWidget {
             ),
             color: tokens.panelHeaderBackground,
             tooltip: 'Sincronizar o agregar a pista',
-            onSelected: (value) {
-              if (value.startsWith('track:')) {
+            onSelected: (value) async {
+              if (value == 'tags') {
+                final tags = await showDialog<List<String>>(
+                  context: context,
+                  builder: (_) => MediaAssetTagsDialog(initialTags: asset.tags),
+                );
+                if (tags != null) vm.updateAssetTags(asset.id, tags);
+              } else if (value.startsWith('track:')) {
                 final trackId = value.substring('track:'.length);
                 vm.dropAssetOnTrack(asset: asset, trackId: trackId);
               } else if (value.startsWith('tool:')) {
@@ -224,6 +237,10 @@ class MediaVaultAssetPanel extends StatelessWidget {
               }
             },
             itemBuilder: (_) => <PopupMenuEntry<String>>[
+              const PopupMenuItem<String>(
+                value: 'tags',
+                child: Text('Editar etiquetas'),
+              ),
               PopupMenuItem<String>(
                 value: 'track:track_deck_a',
                 child: Text(

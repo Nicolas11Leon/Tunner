@@ -47,3 +47,15 @@ extension _MediaVaultCatalogRestoration on MediaVaultViewModel {
     }
   }
 }
+
+/// Catalog metadata edits use the existing persistence path.
+extension MediaVaultCatalogActions on MediaVaultViewModel {
+  void updateAssetTags(String assetId, List<String> tags) {
+    final asset = _repository.findById(assetId);
+    if (asset == null) return;
+    final normalized = MediaAssetTags.parse(tags.join(','));
+    _repository.upsert(asset.copyWith(tags: normalized));
+    unawaited(persistCatalogToDisk());
+    notifyListeners();
+  }
+}
