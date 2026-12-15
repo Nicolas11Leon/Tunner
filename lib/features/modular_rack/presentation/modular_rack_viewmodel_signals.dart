@@ -342,12 +342,47 @@ mixin _ModularRackViewModelSignals on _ModularRackViewModelBase {
         vm.isAutoTuneActive &&
         event.samples.isNotEmpty &&
         _lastDetectedPitchHz > 20.0) {
-      final processed = vm.autoTuneProcessor.processAudioBlock(
-        pcmSamples: Float64List.fromList(event.samples),
-        detectedPitchHz: _lastDetectedPitchHz,
-        sampleRate: event.sampleRate,
+      final worker = _autoTuneWorkers.putIfAbsent(
+        node.nodeId,
+        VocalAutoTuneWorker.new,
       );
-      node.lastAutoTunedPcmSamples = processed.toList(growable: false);
+      final config = vm.autoTuneConfig;
+      node.pendingAutoTune = worker
+          .process(
+            samples: Float64List.fromList(event.samples),
+            pitchHz: _lastDetectedPitchHz,
+            sampleRate: event.sampleRate,
+            config: config,
+          )
+          .then<void>((processed) {
+            if (worker.isClosed) {
+              if (identical(_autoTuneWorkers[node.nodeId], worker)) {
+                _autoTuneWorkers.remove(node.nodeId);
+              }
+              return;
+            }
+            if (processed == null ||
+                _isDisposed ||
+                !node.isProcessingActive ||
+                !identical(signalBus.registeredNodes[node.nodeId], node) ||
+                !identical(vm.autoTuneConfig, config)) {
+              return;
+            }
+            node.lastAutoTunedPcmSamples = processed;
+            final output = node.declaredOutputPorts.firstWhere(
+              (port) => port.signalType == SignalType.audioPcm,
+            );
+            signalBus.emitAtomicEvent(
+              AudioPcmEvent(
+                eventId: '${event.eventId}_tuned',
+                sourcePort: output,
+                timestampMicros: event.timestampMicros,
+                samples: processed,
+                sampleRate: event.sampleRate,
+                rmsLevel: event.rmsLevel,
+              ),
+            );
+          });
     }
 
     if (vm == null) return;

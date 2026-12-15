@@ -78,6 +78,7 @@ mixin _ModularRackViewModelProjects on _ModularRackViewModelBase {
   /// Carga un preset de sesion predeterminado.
   @override
   void loadPreset(String presetName) {
+    _disposeAutoTuneWorkers();
     _activeModules.clear();
     signalBus.clearRoutes();
 
@@ -177,6 +178,7 @@ mixin _ModularRackViewModelProjects on _ModularRackViewModelBase {
   /// Carga y restaura un proyecto completo, reconfigurando modulos y cableado en el SignalBus.
   @override
   void loadProjectPackage(TunnerProjectPackage package) {
+    _disposeAutoTuneWorkers();
     _activeModules.clear();
     signalBus.clearRoutes();
 

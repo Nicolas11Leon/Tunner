@@ -211,6 +211,7 @@ mixin _ModularRackViewModelModules on _ModularRackViewModelBase {
     final index = _activeModules.indexWhere((m) => m.moduleId == moduleId);
     if (index != -1) {
       final mod = _activeModules[index];
+      _disposeAutoTuneWorker(moduleId);
       _shutdownSubsystemForModule(mod);
       signalBus.unregisterNode(moduleId);
       _activeModules.removeAt(index);
@@ -252,6 +253,7 @@ mixin _ModularRackViewModelModules on _ModularRackViewModelBase {
       final updated = mod.copyWith(isPoweredOn: !mod.isPoweredOn);
       _activeModules[index] = updated;
       if (!updated.isPoweredOn) {
+        _disposeAutoTuneWorker(moduleId);
         _shutdownSubsystemForModule(updated);
       }
       notifyListeners();

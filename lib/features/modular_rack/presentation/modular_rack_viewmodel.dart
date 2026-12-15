@@ -21,6 +21,7 @@ import '../../project_format/domain/tunner_tool_preset.dart';
 import '../../../core/file_system/domain/i_platform_file_gateway.dart';
 import 'package:tunner/core/music_domain/note_entity.dart';
 import '../../tuner/presentation/tuner_viewmodel.dart';
+import '../../vocal_autotune/domain/vocal_autotune_worker.dart';
 import '../domain/atomic_signal_event.dart';
 import '../domain/interoperable_module_node.dart';
 import '../domain/module_connection.dart';
@@ -61,6 +62,7 @@ class StandardRackNode implements InteroperableModuleNode {
   double? lastPcmRms;
   List<double>? lastPcmSamples;
   List<double>? lastAutoTunedPcmSamples;
+  Future<void>? pendingAutoTune;
   List<double>? lastSpectralMagnitudes;
 
   StandardRackNode({
@@ -117,6 +119,17 @@ abstract class _ModularRackViewModelBase extends ChangeNotifier {
   final SignalBus signalBus = SignalBus();
   bool _isDisposed = false;
   bool _isDispatchingFromBus = false;
+  final _autoTuneWorkers = <String, VocalAutoTuneWorker>{};
+
+  void _disposeAutoTuneWorker(String id) =>
+      _autoTuneWorkers.remove(id)?.dispose();
+
+  void _disposeAutoTuneWorkers() {
+    for (final worker in _autoTuneWorkers.values) {
+      worker.dispose();
+    }
+    _autoTuneWorkers.clear();
+  }
 
   /// Modulos actualmente montados en el rack de trabajo.
   final List<RackModuleEntity> _activeModules = [];
@@ -337,6 +350,7 @@ abstract class _ModularRackViewModelBase extends ChangeNotifier {
     unawaited(_audioInputSubscription?.cancel());
     _audioInputSubscription = null;
     _unbindTunerViewModel();
+    _disposeAutoTuneWorkers();
     signalBus.dispose();
     super.dispose();
   }
