@@ -53,3 +53,5 @@ Comprobar sintaxis del script, rutas de instalación válida e incompleta y resu
 Los jobs con macos-latest de los PR 982 y 983 permanecieron en cola durante más de 12 minutos; uno terminó cancelado sin pasos ejecutados. Se fija macos-15, una imagen arm64 soportada, para evitar migraciones implícitas de imagen. Esto no garantiza capacidad inmediata del proveedor.
 
 Tras más de 15 minutos sin pasos ejecutados en macos-15, los controles comunes usan macos-15-intel, un pool independiente. La matriz de plataformas conserva la compilación Apple Silicon cuando corresponde. Los benchmarks comparan base y PR en el mismo host.
+
+La imagen macOS 15 de GitHub incluye CMake. El benchmark verifica la herramienta preinstalada con cmake --version para evitar la actualización de Homebrew en cada PR.

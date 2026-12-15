@@ -32,3 +32,5 @@ Fijar macos-15 en los jobs existentes y verificar que los benchmarks y la compil
 El contrato de CI comprueba la etiqueta macOS fijada y la presencia del benchmark.
 
 Se fija macos-15-intel para los controles comunes tras la espera prolongada del pool ARM. Validar los controles y el contrato de CI antes de integrar.
+
+Verificar CMake preinstalado en lugar de ejecutar brew install en el benchmark macOS.
