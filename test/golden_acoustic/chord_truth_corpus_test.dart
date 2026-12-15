@@ -94,7 +94,8 @@ class _DeterministicAudioEngine implements IStudioAudioInputEngine {
 
 Future<void> _waitFor(
   bool Function() condition, {
-  Duration timeout = const Duration(seconds: 5),
+  // El isolate comparte CPU con otros tests y puede tardar al arrancar en CI.
+  Duration timeout = const Duration(seconds: 15),
 }) async {
   final deadline = DateTime.now().add(timeout);
   while (!condition()) {
