@@ -408,6 +408,23 @@ class TunerVmContext {
           voicePool: this.polyphonicVoicePool,
           initialBpm: bpm.toDouble(),
         );
+    final visualClock = this.metronomeService;
+    if (visualClock is IMetronomeVisualClock) {
+      this.scorePlaybackCoordinator.externalSubTick = () {
+        if (!isMetronomePlaying || isCountingIn || currentSubTick < 0) {
+          return null;
+        }
+        if (isSmartWaitEnabled &&
+            isPracticeMode &&
+            expectedNote != null &&
+            !expectedNote!.isRest &&
+            expectedNote!.noteName != '--' &&
+            !isNoteCorrect) {
+          return null;
+        }
+        return (visualClock as IMetronomeVisualClock).currentSubTickPosition;
+      };
+    }
     mixerConsole = MixerConsoleEntity(
       metronomeTrack: mixerConsole.metronomeTrack,
       stems: activePackage.tracks,

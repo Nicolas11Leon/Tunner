@@ -15,6 +15,9 @@ import 'package:tunner/core/music_domain/score_tree.dart';
 class ScorePlaybackCoordinator {
   final PolyphonicVoicePool voicePool;
 
+  /// Reloj externo opcional para la práctica guiada.
+  double? Function()? externalSubTick;
+
   Timer? _playbackTimer;
   final Stopwatch _clockStopwatch = Stopwatch();
   int _scheduledTickCount = 0;
@@ -51,13 +54,16 @@ class ScorePlaybackCoordinator {
   }
 
   // Getters
-  bool get isPlaying => _isPlaying;
+  bool get isPlaying => _isPlaying || externalSubTick?.call() != null;
   int get currentMeasureIndex => _currentMeasureIndex;
   int get currentSubTick => _currentSubTick;
 
   /// Fractional position between the current and next transport tick.
   double get interpolatedSubTick {
-    if (!_isPlaying || _tickIntervalUs <= 0) return _currentSubTick.toDouble();
+    if (!_isPlaying) {
+      return externalSubTick?.call() ?? _currentSubTick.toDouble();
+    }
+    if (_tickIntervalUs <= 0) return _currentSubTick.toDouble();
     final fraction =
         (_clockStopwatch.elapsedMicroseconds / _tickIntervalUs -
                 _scheduledTickCount)
