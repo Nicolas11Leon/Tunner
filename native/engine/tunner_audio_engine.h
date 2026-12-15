@@ -295,6 +295,12 @@ TUNNER_ENGINE_EXPORT int32_t tunner_engine_analyze_file_tempo(
     float* out_waveform_summary,
     uint32_t waveform_capacity
 );
+/** Reads up to three one-second mono windows at 22050 Hz for key analysis.
+ * Output capacity must be at least 66150 floats. Returns frames or a negative error.
+ */
+TUNNER_ENGINE_EXPORT int32_t tunner_engine_read_file_key_samples(
+    const char* file_path, float* output, uint32_t capacity
+);
 /** Solicita seek absoluto en frames PCM; el worker lo aplica sin bloquear render. */
 TUNNER_ENGINE_EXPORT int32_t tunner_engine_seek_file_stream(
     TunnerAudioEngine* engine, uint32_t track_index, uint64_t frame

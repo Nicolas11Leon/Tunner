@@ -1,3 +1,5 @@
+import '../../domain/dj_track_analysis_cache.dart';
+import '../../domain/dj_beatgrid.dart';
 import 'dart:async';
 import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
@@ -36,6 +38,7 @@ class DjVmContext {
   final DjPerformanceOrchestrator orchestrator;
   final IDjKeymapPersistenceService persistenceService;
   final IDjHotCueStore hotCueStore;
+  final IDjTrackAnalysisCache trackCache;
   void Function(String, int)? persistHotCues;
   void Function(String)? restoreHotCues;
   final DjAudioProcessor audioProcessor;
@@ -100,6 +103,7 @@ class DjVmContext {
     DjPerformanceOrchestrator? orchestrator,
     IDjKeymapPersistenceService? persistenceService,
     IDjHotCueStore? hotCueStore,
+    IDjTrackAnalysisCache? trackCache,
     DjAudioProcessor? audioProcessor,
     DjGamepadInputService? inputService,
     IDjDeckAudioPlayer? deckAudioPlayer,
@@ -112,6 +116,7 @@ class DjVmContext {
     this.logger = const NoOpStudioLogger(),
   }) : orchestrator = orchestrator ?? DjPerformanceOrchestrator(),
        hotCueStore = hotCueStore ?? const NoOpDjHotCueStore(),
+       trackCache = trackCache ?? const NoOpDjTrackAnalysisCache(),
        persistenceService =
            persistenceService ?? const NoOpDjKeymapPersistenceService(),
        audioProcessor = audioProcessor ?? DjAudioProcessor(),
@@ -138,6 +143,53 @@ class DjVmContext {
     resolvedInputService.onInputCaptured = (inputToken) {
       onCapturedInput?.call(inputToken);
     };
+  }
+
+  Future<DjTrackAnalysisEntry?> loadTrackAnalysis(String path) async {
+    try {
+      return await trackCache.load(path);
+    } catch (error, stack) {
+      logger.warning(
+        'DjTrackCache',
+        'No se pudo leer la caché',
+        error: error,
+        stackTrace: stack,
+      );
+      return null;
+    }
+  }
+
+  Future<void> saveTrackAnalysis(
+    String path,
+    DjTrackAnalysisEntry entry,
+  ) async {
+    try {
+      await trackCache.save(path, entry);
+    } catch (error, stack) {
+      logger.warning(
+        'DjTrackCache',
+        'No se pudo guardar la caché',
+        error: error,
+        stackTrace: stack,
+      );
+    }
+  }
+
+  Future<void> updateTrackGrid(
+    String path,
+    DjBeatGrid grid, {
+    DjTrackAnalysisEntry? fallback,
+  }) async {
+    try {
+      await trackCache.updateGrid(path, grid, fallback: fallback);
+    } catch (error, stack) {
+      logger.warning(
+        'DjTrackCache',
+        'No se pudo guardar la cuadrícula',
+        error: error,
+        stackTrace: stack,
+      );
+    }
   }
 
   /// Indica si el ticker periódico de 30 Hz está activo en este momento.

@@ -301,3 +301,8 @@ class _NativeEngineResources {
     }
   }
 }
+
+typedef _ReadFileKeySamplesC =
+    Int32 Function(Pointer<Utf8>, Pointer<Float>, Uint32);
+typedef _ReadFileKeySamplesDart =
+    int Function(Pointer<Utf8>, Pointer<Float>, int);

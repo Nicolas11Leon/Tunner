@@ -8,6 +8,8 @@ import '../../../../core/file_system/domain/i_platform_file_gateway.dart';
 import '../../../instrument/domain/procedural_instrument_synthesizer.dart';
 import '../../../song_library/domain/song_decomposer_service.dart';
 import '../../domain/dj_audio_processor.dart';
+import '../../domain/dj_beatgrid.dart';
+import '../../domain/dj_track_analysis_cache.dart';
 import '../../domain/dj_transition_sfx_synthesizer.dart';
 import '../../domain/bpm_beat_tracker_engine.dart';
 import '../../domain/dj_harmonic_camelot_engine.dart';
@@ -85,25 +87,32 @@ class DjVmTrackLoaderController {
     required Float32List audioSamples,
     int sampleRate = 44100,
     double? explicitBpm,
+    String? filePath,
+    DjTrackAnalysisEntry? cached,
+    int? loadGeneration,
   }) async {
     ctx.isExplicitDemoMode = false;
     ({
       double bpm,
-      String camelotCode,
+      String? camelotCode,
       List<SpectralWaveformBucket> spectralSummary,
       Uint8List wavBytes,
     })
     analyze() {
-      final estimatedBpm = BpmBeatTrackerEngine.estimateBpm(
-        samples: audioSamples,
-        sampleRate: sampleRate,
-      );
-      final estimatedKey =
-          DjHarmonicCamelotEngine.estimateCamelotKeyFromSamples(
-            audioSamples,
+      final estimatedBpm =
+          cached?.bpm ??
+          BpmBeatTrackerEngine.estimateBpm(
+            samples: audioSamples,
             sampleRate: sampleRate,
           );
+      final estimatedKey = cached == null
+          ? DjHarmonicCamelotEngine.estimateCamelotKeyOrNull(
+              audioSamples,
+              sampleRate: sampleRate,
+            )?.code
+          : cached.camelotCode;
       final spectralSummary =
+          cached?.waveform ??
           DjTransitionSfxSynthesizer.computeSpectralWaveformSummary(
             audioSamples,
             sampleRate: sampleRate,
@@ -114,7 +123,7 @@ class DjVmTrackLoaderController {
       );
       return (
         bpm: estimatedBpm,
-        camelotCode: estimatedKey.code,
+        camelotCode: estimatedKey,
         spectralSummary: spectralSummary,
         wavBytes: wavBytes,
       );
@@ -124,11 +133,18 @@ class DjVmTrackLoaderController {
         ? await Isolate.run(analyze)
         : analyze();
 
-    if (ctx.isDisposed) return analysis.bpm;
+    if (ctx.isDisposed ||
+        (loadGeneration != null &&
+            loadGeneration !=
+                (deckId == 'A'
+                    ? ctx.deckLoadGenerationA
+                    : ctx.deckLoadGenerationB))) {
+      return analysis.bpm;
+    }
 
-    final resolvedBpm = (explicitBpm != null && explicitBpm > 0)
-        ? explicitBpm
-        : analysis.bpm;
+    final resolvedBpm =
+        cached?.bpm ??
+        ((explicitBpm != null && explicitBpm > 0) ? explicitBpm : analysis.bpm);
 
     if (deckId == 'A') {
       ctx.deckSamplesA = audioSamples;
@@ -144,16 +160,38 @@ class DjVmTrackLoaderController {
       artist: artist,
       bpm: resolvedBpm,
       durationMs: durationMs,
-      camelotKey: analysis.camelotCode,
+      camelotKey: analysis.camelotCode ?? '8B',
+      audioPath: filePath,
     );
+    if (cached != null) {
+      ctx.orchestrator.setBeatGrid(
+        deckId,
+        DjBeatGrid(bpm: cached.bpm, offsetMs: cached.offsetMs),
+      );
+    } else if (filePath != null && filePath.isNotEmpty) {
+      unawaited(
+        ctx.saveTrackAnalysis(
+          filePath,
+          DjTrackAnalysisEntry(
+            bpm: resolvedBpm,
+            camelotCode: analysis.camelotCode,
+            durationMs: durationMs,
+            waveform: analysis.spectralSummary,
+          ),
+        ),
+      );
+    }
+    if (filePath != null) ctx.restoreHotCues?.call(deckId);
     await ctx.deckAudioPlayer.loadDeckTrack(
       deckId,
       wavBytes: analysis.wavBytes,
       title: title,
       bpm: resolvedBpm,
     );
-    ctx.syncAudioVolumes();
-    ctx.notifyListeners();
+    if (!ctx.isDisposed) {
+      ctx.syncAudioVolumes();
+      ctx.notifyListeners();
+    }
     return resolvedBpm;
   }
 
@@ -289,6 +327,9 @@ class DjVmTrackLoaderController {
     return null;
   }
 
+  static double _energy(double value) =>
+      value.isFinite ? value.clamp(0.0, 1.0) : 0.0;
+
   /// Carga explícita de archivo local o buffer WAV en el motor de audio y orquestador.
   Future<void> loadDeckTrack({
     required String deckId,
@@ -306,6 +347,14 @@ class DjVmTrackLoaderController {
     final generation = isDeckA
         ? ++ctx.deckLoadGenerationA
         : ++ctx.deckLoadGenerationB;
+    final cached = filePath == null || filePath.isEmpty
+        ? null
+        : await ctx.loadTrackAnalysis(filePath);
+    if (ctx.isDisposed ||
+        generation !=
+            (isDeckA ? ctx.deckLoadGenerationA : ctx.deckLoadGenerationB)) {
+      return;
+    }
 
     if (filePath != null &&
         filePath.isNotEmpty &&
@@ -316,7 +365,7 @@ class DjVmTrackLoaderController {
         title: finalTitle,
         bpm: bpm,
       );
-      final analysis = bpm == null
+      final analysis = cached == null
           ? await ctx.deckAudioPlayer.analyzeLocalFile(filePath)
           : null;
       final isCurrentGeneration = isDeckA
@@ -324,29 +373,50 @@ class DjVmTrackLoaderController {
           : generation == ctx.deckLoadGenerationB;
       if (!isCurrentGeneration || ctx.isDisposed) return;
 
-      final resolvedBpm = bpm ?? analysis?.bpm ?? 120.0;
-      final durationMs = analysis?.duration.inMilliseconds ?? 180000;
+      final resolvedBpm = cached?.bpm ?? bpm ?? analysis?.bpm ?? 120.0;
+      final durationMs =
+          cached?.durationMs ?? analysis?.duration.inMilliseconds ?? 180000;
+      final summary =
+          cached?.waveform ??
+          [
+            if (analysis != null)
+              for (var i = 0; i + 2 < analysis.waveformBands.length; i += 3)
+                SpectralWaveformBucket(
+                  lowEnergy: _energy(analysis.waveformBands[i]),
+                  midEnergy: _energy(analysis.waveformBands[i + 1]),
+                  highEnergy: _energy(analysis.waveformBands[i + 2]),
+                ),
+          ];
+      final key = cached?.camelotCode ?? analysis?.camelotCode;
       ctx.orchestrator.loadTrack(
         deckId,
         title: finalTitle,
         artist: artist ?? 'Archivo Local',
         bpm: resolvedBpm,
         durationMs: durationMs,
-        camelotKey: '8B',
+        camelotKey: key ?? '8B',
         audioPath: filePath,
       );
-      ctx.restoreHotCues?.call(deckId);
-      if (analysis != null && analysis.waveformBands.length >= 3) {
-        final summary = <SpectralWaveformBucket>[];
-        for (var i = 0; i + 2 < analysis.waveformBands.length; i += 3) {
-          summary.add(
-            SpectralWaveformBucket(
-              lowEnergy: analysis.waveformBands[i].clamp(0.0, 1.0),
-              midEnergy: analysis.waveformBands[i + 1].clamp(0.0, 1.0),
-              highEnergy: analysis.waveformBands[i + 2].clamp(0.0, 1.0),
+      if (cached != null) {
+        ctx.orchestrator.setBeatGrid(
+          deckId,
+          DjBeatGrid(bpm: cached.bpm, offsetMs: cached.offsetMs),
+        );
+      } else if (analysis != null) {
+        unawaited(
+          ctx.saveTrackAnalysis(
+            filePath,
+            DjTrackAnalysisEntry(
+              bpm: resolvedBpm,
+              camelotCode: key,
+              durationMs: durationMs,
+              waveform: summary,
             ),
-          );
-        }
+          ),
+        );
+      }
+      ctx.restoreHotCues?.call(deckId);
+      if (summary.isNotEmpty) {
         if (isDeckA) {
           ctx.waveformA = summary;
           ctx.deckSamplesA = null;
@@ -407,6 +477,9 @@ class DjVmTrackLoaderController {
           artist: artist ?? 'Archivo Local',
           audioSamples: pcm,
           explicitBpm: bpm,
+          filePath: filePath,
+          cached: cached,
+          loadGeneration: generation,
         );
         return;
       }
