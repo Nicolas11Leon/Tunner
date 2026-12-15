@@ -105,3 +105,6 @@ sequenceDiagram
 | Fecha | Tester / Músico | Dispositivo / SO | Fuente Sonora | Resultado | Observaciones / Aspectos por Pulir |
 | :---: | :---: | :---: | :---: | :---: | :--- |
 | *Pendiente* | - | - | - | [ ] Pendiente | *Registrar observaciones del espectrograma armónico* |
+
+## Relación con la fundamental
+La visualización muestra A_k/A_1 como porcentaje junto a H1–H8. Si no hay fundamental medible se muestra un dato no disponible. El flujo usa la misma telemetría y las mismas precondiciones del diagrama de secuencia anterior.

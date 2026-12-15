@@ -88,6 +88,18 @@ class TimbreAnalysisResult {
     timbreClassification: "Sin señal acústica",
   );
 
+  /// Amplitud del parcial respecto de H1; null si no hay referencia medible.
+  double? ratioToFundamental(HarmonicBarEntity harmonic) {
+    for (final reference in harmonics) {
+      if (reference.harmonicNumber == 1) {
+        final amplitude = reference.relativeAmplitude;
+        if (amplitude <= 0 || !amplitude.isFinite) return null;
+        return harmonic.relativeAmplitude / amplitude;
+      }
+    }
+    return null;
+  }
+
   Map<String, dynamic> toJson() => {
     'fundamentalHz': fundamentalHz,
     'harmonics': harmonics.map((h) => h.toJson()).toList(growable: false),
