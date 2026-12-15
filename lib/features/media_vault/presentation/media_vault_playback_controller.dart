@@ -23,6 +23,7 @@ class MediaVaultPlaybackController {
   void start({
     required int Function() durationMs,
     required Future<void> Function(int fromMs) syncAudio,
+    bool loop = true,
   }) {
     if (_isPlaying) return;
     _isPlaying = true;
@@ -30,6 +31,11 @@ class MediaVaultPlaybackController {
     _timer?.cancel();
     _timer = Timer.periodic(const Duration(milliseconds: 33), (_) {
       final duration = durationMs() > 0 ? durationMs() : 16000;
+      if (!loop && _playheadMs + 33 >= duration) {
+        stop();
+        _setPlayheadMs(duration);
+        return;
+      }
       final nextMs = (_playheadMs + 33) % duration;
       final looped = nextMs < _playheadMs;
       _setPlayheadMs(nextMs);

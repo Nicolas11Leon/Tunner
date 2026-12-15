@@ -38,6 +38,8 @@ void main() {
         'lib/features/media_vault/presentation/media_vault_catalog_restoration.dart',
         'lib/features/media_vault/presentation/media_vault_export.dart',
         'lib/features/media_vault/presentation/media_vault_session_binding.dart',
+        // Transporte de retorno calibrado, ADR-0361.
+        'lib/features/media_vault/presentation/media_vault_overdub.dart',
         // MIDI decoder/score assembly helpers extracted to keep the parser
         // below the CI source-size cap while preserving its private API.
         'lib/features/universal_importer/data/midi_score_parser.dart',
