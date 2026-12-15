@@ -218,6 +218,28 @@ int main(int argc, char** argv) {
     if (!detailed_nonzero) return 41;
 
 
+    /* A buffered_engine deck must wrap within the selected half-open region. */
+    TunnerAudioEngine* buffered_engine = tunner_engine_create(48000u, 128u);
+    if (buffered_engine == NULL) return 45;
+    float deck_pcm[1024u];
+    float deck_output[256u];
+    for (uint32_t i = 0u; i < 1024u; i++) deck_pcm[i] = i < 256u ? 0.1f : 0.8f;
+    if (tunner_engine_load_track_buffer(buffered_engine, 0u, deck_pcm, NULL, 1024u, 0u) != 0 ||
+        tunner_engine_set_track_loop_region(buffered_engine, 0u, 128u, 256u, 1u) != 0 ||
+        tunner_engine_seek_track(buffered_engine, 0u, 128u) != 0) return 46;
+    int buffered_engine_audible = 0;
+    for (uint32_t block = 0u; block < 12u; block++) {
+        render_block_measured(buffered_engine, deck_output);
+        if (block >= 4u) {
+            for (uint32_t i = 0u; i < 256u; i++) {
+                if (fabsf(deck_output[i]) > 0.3f) return 47;
+                if (fabsf(deck_output[i]) > 0.02f) buffered_engine_audible = 1;
+            }
+        }
+    }
+    tunner_engine_destroy(buffered_engine);
+    if (!buffered_engine_audible) return 48;
+
     TunnerAudioEngine* engine = tunner_engine_create(48000u, 128u);
     if (engine == NULL) return 3;
     float output[256];
@@ -246,6 +268,24 @@ int main(int argc, char** argv) {
         sleep_one_ms();
     }
     if (!saw_new_generation) return 23;
+
+    if (tunner_engine_set_track_loop_region(engine, 0u, 10u, 10u, 1u) != -1 ||
+        tunner_engine_set_track_loop_region(engine, 0u, 3072u, 3584u, 1u) != 0 ||
+        tunner_engine_seek_file_stream(engine, 0u, 3072u) != 0) return 42;
+    int region_audible = 0;
+    for (uint32_t block = 0u; block < 80u; block++) {
+        render_block_measured(engine, output);
+        if (block >= 8u) {
+            for (uint32_t i = 0u; i < 256u; i++) {
+                if (fabsf(output[i]) > 0.3f) return 43;
+                if (fabsf(output[i]) > 0.02f) region_audible = 1;
+            }
+        }
+        sleep_one_ms();
+    }
+    if (!region_audible || tunner_engine_get_file_stream_state(engine, 0u) != TUNNER_FILE_STREAM_RUNNING ||
+        tunner_engine_set_track_loop_region(engine, 0u, 0u, 0u, 0u) != 0 ||
+        tunner_engine_seek_file_stream(engine, 0u, 3072u) != 0) return 44;
 
     if (tunner_engine_set_file_stream_loop(engine, 0u, 1u) != 0) return 24;
     int loop_audible = 0;

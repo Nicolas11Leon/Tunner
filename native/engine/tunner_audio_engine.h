@@ -308,6 +308,13 @@ TUNNER_ENGINE_EXPORT int32_t tunner_engine_analyze_file_tempo(
 TUNNER_ENGINE_EXPORT int32_t tunner_engine_read_file_key_samples(
     const char* file_path, float* output, uint32_t capacity
 );
+/** Sets a half-open loop region in source frames. Disable with enabled = 0.
+ * For streaming, seek after changing the region to flush prefetched frames.
+ */
+TUNNER_ENGINE_EXPORT int32_t tunner_engine_set_track_loop_region(
+    TunnerAudioEngine* engine, uint32_t track_index,
+    uint64_t start_frame, uint64_t end_frame, uint32_t enabled
+);
 /** Solicita seek absoluto en frames PCM; el worker lo aplica sin bloquear render. */
 TUNNER_ENGINE_EXPORT int32_t tunner_engine_seek_file_stream(
     TunnerAudioEngine* engine, uint32_t track_index, uint64_t frame

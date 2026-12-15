@@ -124,10 +124,12 @@ class DjVmHardwareInputController {
     final wasActive = before.isLoopActive;
     ctx.orchestrator.toggleLoop(deckId);
     final deck = deckId == 'A' ? ctx.deckA : ctx.deckB;
-    if ((!wasActive &&
-            deck.isLoopActive &&
-            deck.currentPositionMs != before.currentPositionMs) ||
-        (wasActive && !deck.isLoopActive && deck.isSlipModeActive)) {
+    final native = ctx.syncLoopRegion(deckId);
+    if (!native &&
+        ((!wasActive &&
+                deck.isLoopActive &&
+                deck.currentPositionMs != before.currentPositionMs) ||
+            (wasActive && !deck.isLoopActive && deck.isSlipModeActive))) {
       unawaited(
         ctx.deckAudioPlayer.seekDeck(
           deckId,
@@ -140,16 +142,74 @@ class DjVmHardwareInputController {
 
   void halveLoop(String deckId) {
     ctx.orchestrator.halveLoop(deckId);
+    if ((deckId == 'A' ? ctx.deckA : ctx.deckB).isLoopActive) {
+      ctx.syncLoopRegion(deckId);
+    }
     if (!ctx.isDisposed) ctx.notifyListeners();
   }
 
   void doubleLoop(String deckId) {
     ctx.orchestrator.doubleLoop(deckId);
+    if ((deckId == 'A' ? ctx.deckA : ctx.deckB).isLoopActive) {
+      ctx.syncLoopRegion(deckId);
+    }
     if (!ctx.isDisposed) ctx.notifyListeners();
   }
 
   void toggleSlipMode(String deckId) {
     ctx.orchestrator.toggleSlipMode(deckId);
+    if (!ctx.isDisposed) ctx.notifyListeners();
+  }
+
+  void setLoopBeats(String deckId, double beats) {
+    ctx.orchestrator.setLoopBeats(deckId, beats);
+    if ((deckId == 'A' ? ctx.deckA : ctx.deckB).isLoopActive) {
+      ctx.syncLoopRegion(deckId);
+    }
+    if (!ctx.isDisposed) ctx.notifyListeners();
+  }
+
+  void beginLoopRoll(String deckId) {
+    final deck = deckId == 'A' ? ctx.deckA : ctx.deckB;
+    if (ctx.loopRollSnapshots.containsKey(deckId) || deck.durationMs < 1) {
+      return;
+    }
+    ctx.loopRollSnapshots[deckId] = deck;
+    if (!deck.isSlipModeActive) ctx.orchestrator.toggleSlipMode(deckId);
+    ctx.orchestrator.engageAutoLoop(deckId, deck.loopBeats);
+    final active = deckId == 'A' ? ctx.deckA : ctx.deckB;
+    if (!ctx.syncLoopRegion(deckId)) {
+      unawaited(
+        ctx.deckAudioPlayer.seekDeck(
+          deckId,
+          Duration(milliseconds: active.currentPositionMs),
+        ),
+      );
+    }
+    if (!ctx.isDisposed) ctx.notifyListeners();
+  }
+
+  void endLoopRoll(String deckId) {
+    final saved = ctx.loopRollSnapshots.remove(deckId);
+    if (saved == null) return;
+    final deck = deckId == 'A' ? ctx.deckA : ctx.deckB;
+    final origin = saved.isSlipModeActive
+        ? saved.slipPositionMs
+        : saved.currentPositionMs;
+    ctx.orchestrator.restoreLoopRoll(
+      deckId,
+      saved,
+      deck.slipPositionMs - origin,
+    );
+    final restored = deckId == 'A' ? ctx.deckA : ctx.deckB;
+    if (!ctx.syncLoopRegion(deckId)) {
+      unawaited(
+        ctx.deckAudioPlayer.seekDeck(
+          deckId,
+          Duration(milliseconds: restored.currentPositionMs),
+        ),
+      );
+    }
     if (!ctx.isDisposed) ctx.notifyListeners();
   }
 

@@ -360,6 +360,13 @@ class DjConsoleViewModel extends ChangeNotifier {
   void setTrim(String deckId, double trim) =>
       _hardwareInput.setTrim(deckId, trim);
   void toggleLoop(String deckId) => _hardwareInput.toggleLoop(deckId);
+  void setLoopBeats(String deckId, double beats) =>
+      _hardwareInput.setLoopBeats(deckId, beats);
+  void beginLoopRoll(String deckId) => _hardwareInput.beginLoopRoll(deckId);
+  void endLoopRoll(String deckId) => _hardwareInput.endLoopRoll(deckId);
+  bool isLoopRollActive(String deckId) =>
+      _ctx.loopRollSnapshots.containsKey(deckId);
+
   void halveLoop(String deckId) => _hardwareInput.halveLoop(deckId);
   void doubleLoop(String deckId) => _hardwareInput.doubleLoop(deckId);
   void toggleSlipMode(String deckId) => _hardwareInput.toggleSlipMode(deckId);

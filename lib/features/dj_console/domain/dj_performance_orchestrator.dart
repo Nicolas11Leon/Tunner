@@ -551,6 +551,10 @@ class DjPerformanceOrchestrator {
   void syncKey(String deck) => DjPerformanceActions(this).syncKey(deck);
   void engageAutoLoop(String deck, double beats) =>
       DjPerformanceActions(this).engageAutoLoop(deck, beats);
+  void setLoopBeats(String deck, double beats) =>
+      DjPerformanceActions(this).setLoopBeats(deck, beats);
+  void restoreLoopRoll(String deck, DjDeckEntity saved, int elapsedMs) =>
+      DjPerformanceActions(this).restoreLoopRoll(deck, saved, elapsedMs);
   void toggleLoop(String deck) => DjPerformanceActions(this).toggleLoop(deck);
   void exitLoop(String deck) => DjPerformanceActions(this).exitLoop(deck);
   void halveLoop(String deck) => DjPerformanceActions(this).halveLoop(deck);

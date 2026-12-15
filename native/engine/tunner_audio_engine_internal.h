@@ -123,6 +123,9 @@ typedef struct TunnerTrack {
     atomic_uint file_stream_published_generation;
     atomic_uint_fast64_t file_stream_seek_frame;
     atomic_uint file_stream_loop_enabled;
+    atomic_uint loop_region_enabled;
+    atomic_uint_fast64_t loop_region_start;
+    atomic_uint_fast64_t loop_region_end;
     uint32_t sidechain_enabled;
     uint32_t sidechain_key_track;
     float sidechain_threshold_db;

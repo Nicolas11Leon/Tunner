@@ -9,6 +9,7 @@ import '../../../instrument/domain/procedural_instrument_synthesizer.dart';
 import '../../../song_library/domain/song_decomposer_service.dart';
 import '../../domain/dj_audio_processor.dart';
 import '../../domain/dj_beatgrid.dart';
+import '../../domain/dj_loop_region_port.dart';
 import '../../domain/dj_track_analysis_cache.dart';
 import '../../domain/dj_transition_sfx_synthesizer.dart';
 import '../../domain/bpm_beat_tracker_engine.dart';
@@ -350,6 +351,17 @@ class DjVmTrackLoaderController {
         title ??
         (filePath != null ? filePath.split('/').last : 'Track $deckId');
     final isDeckA = deckId.toUpperCase() == 'A';
+    final normalizedDeck = isDeckA ? 'A' : 'B';
+    ctx.loopRollSnapshots.remove(normalizedDeck);
+    ctx.nativeLoopRegions.remove(normalizedDeck);
+    final player = ctx.deckAudioPlayer;
+    if (player is IDjLoopRegionPlayer) {
+      (player as IDjLoopRegionPlayer).setDeckLoopRegion(
+        normalizedDeck,
+        null,
+        null,
+      );
+    }
     final generation = isDeckA
         ? ++ctx.deckLoadGenerationA
         : ++ctx.deckLoadGenerationB;

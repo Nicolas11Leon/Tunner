@@ -100,6 +100,7 @@ static void tunner_file_stream_run(TunnerFileStream* stream) {
     }
 
     uint32_t applied_generation = 0u;
+    uint64_t decoder_frame = 0u;
     while (atomic_load_explicit(&stream->stop_requested, memory_order_acquire) == 0u) {
         uint32_t requested_generation = atomic_load_explicit(
             &track->file_stream_requested_generation, memory_order_acquire
@@ -122,6 +123,7 @@ static void tunner_file_stream_run(TunnerFileStream* stream) {
             atomic_store_explicit(
                 &track->pcm_ring.write_idx, read_idx, memory_order_release
             );
+            decoder_frame = target;
             applied_generation = requested_generation;
             atomic_store_explicit(
                 &track->file_stream_published_generation, applied_generation,
@@ -175,9 +177,24 @@ static void tunner_file_stream_run(TunnerFileStream* stream) {
         ma_uint64 frames_read = 0;
         ma_uint32 request_frames = free_frames < TUNNER_FILE_STREAM_BLOCK_FRAMES
             ? free_frames : TUNNER_FILE_STREAM_BLOCK_FRAMES;
+        const uint32_t region = atomic_load_explicit(&track->loop_region_enabled, memory_order_acquire);
+        const uint64_t start = atomic_load_explicit(&track->loop_region_start, memory_order_relaxed);
+        const uint64_t end = atomic_load_explicit(&track->loop_region_end, memory_order_relaxed);
+        const int valid_region = region && start < end && end <= length_frames;
+        if (valid_region && decoder_frame >= end) {
+            if (ma_decoder_seek_to_pcm_frame(&decoder, start) != MA_SUCCESS) {
+                atomic_store_explicit(&track->file_stream_state, TUNNER_FILE_STREAM_ERROR, memory_order_release);
+                break;
+            }
+            decoder_frame = start;
+        }
+        if (valid_region && end - decoder_frame < request_frames) {
+            request_frames = (ma_uint32)(end - decoder_frame);
+        }
         result = ma_decoder_read_pcm_frames(
             &decoder, stream->interleaved, request_frames, &frames_read
         );
+        decoder_frame += frames_read;
         if (frames_read > 0u) {
             if (atomic_load_explicit(
                     &track->file_stream_requested_generation, memory_order_acquire
@@ -193,6 +210,9 @@ static void tunner_file_stream_run(TunnerFileStream* stream) {
                 );
                 break;
             }
+        }
+        if (result == MA_AT_END && valid_region && decoder_frame >= end) {
+            continue;
         }
         if (result == MA_AT_END) {
             atomic_store_explicit(

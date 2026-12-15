@@ -45,6 +45,28 @@ mixin _NativeEnginePcm on _NativeEngineBindings {
     return _seekFileStreamFn(_res.enginePtr, trackIndex, math.max(0, frame));
   }
 
+  int setTrackLoopRegion(int trackIndex, int start, int end, bool enabled) {
+    if (!isNativeAvailable ||
+        trackIndex < 0 ||
+        trackIndex >= maxTracks ||
+        start < 0 ||
+        end < start ||
+        (enabled && end == start)) {
+      return -1;
+    }
+    try {
+      final setRegion = _customDylib == null
+          ? _nativeSetTrackLoopRegion
+          : _customDylib!.lookupFunction<
+              Int32 Function(Pointer<Void>, Uint32, Uint64, Uint64, Uint32),
+              int Function(Pointer<Void>, int, int, int, int)
+            >('tunner_engine_set_track_loop_region');
+      return setRegion(_res.enginePtr, trackIndex, start, end, enabled ? 1 : 0);
+    } on ArgumentError {
+      return -1;
+    }
+  }
+
   int setFileStreamLoop(int trackIndex, bool enabled) {
     if (!isNativeAvailable || trackIndex < 0 || trackIndex >= maxTracks) {
       return -1;

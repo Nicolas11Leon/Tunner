@@ -91,6 +91,9 @@ void main() {
         'lib/features/dj_console/presentation/dj_console_modal.dart',
         'lib/features/dj_console/presentation/dj_console_modal_decks.dart',
         'lib/features/dj_console/presentation/dj_console_modal_mixer.dart',
+        // DJ deck loading extraction documented in ADR-0334.
+        'lib/features/dj_console/data/dj_deck_audio_service.dart',
+        'lib/features/dj_console/data/dj_deck_audio_loading.dart',
         // RackUnitCard subview split documented in ADR-0327 to keep each
         // presentation library unit below the CI source-size ceiling.
         'lib/features/modular_rack/presentation/rack_unit_card.dart',

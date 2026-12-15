@@ -482,3 +482,14 @@ external int _nativeReadFileKeySamples(
   Pointer<Float> output,
   int capacity,
 );
+
+@Native<Int32 Function(Pointer<Void>, Uint32, Uint64, Uint64, Uint32)>(
+  symbol: 'tunner_engine_set_track_loop_region',
+)
+external int _nativeSetTrackLoopRegion(
+  Pointer<Void> engine,
+  int track,
+  int start,
+  int end,
+  int enabled,
+);
