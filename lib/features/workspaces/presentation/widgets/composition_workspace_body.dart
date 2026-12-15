@@ -1,10 +1,12 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import '../../../../core/design_system/studio_design_system.dart';
+import '../../../../core/domain/theory/timing_constants.dart';
 import '../../../../core/drag_drop/domain/studio_drag_payload.dart';
 import '../../../../core/drag_drop/domain/studio_drop_target_descriptor.dart';
 import '../../../../core/drag_drop/presentation/studio_drop_zone_overlay.dart';
 import '../../../sheet_music/presentation/real_sheet_music_painter.dart';
+import '../../../sheet_music/presentation/score_cursor_repaint.dart';
 import '../../../metronome/presentation/tap_tempo_modal.dart';
 import '../controllers/composition_workspace_controller.dart';
 import 'composition_canvas_toolbar.dart';
@@ -345,7 +347,19 @@ class CompositionWorkspaceBody {
                             constraints.maxWidth,
                             constraints.maxHeight,
                           );
+                          final measures =
+                              ctrl.viewModel.activeDisplayScore.measures;
+                          final measureIndex =
+                              ctrl.viewModel.currentMeasureIndex;
+                          final ticksPerQuarter = measures.isEmpty
+                              ? legacyTicksPerQuarter
+                              : measures[measureIndex.clamp(
+                                      0,
+                                      measures.length - 1,
+                                    )]
+                                    .ticksPerQuarter;
                           final painter = RealSheetMusicPainter(
+                            ticksPerQuarter: ticksPerQuarter,
                             currentSubTick: ctrl.viewModel.currentSubTick,
                             notes: ctrl.viewModel.currentMeasureNotes,
                             history: ctrl.viewModel.measureHistory,
@@ -465,57 +479,76 @@ class CompositionWorkspaceBody {
                                 ),
                                 IgnorePointer(
                                   child: RepaintBoundary(
-                                    child: CustomPaint(
-                                      painter: ScoreDynamicOverlayPainter(
-                                        currentSubTick:
-                                            ctrl.viewModel.currentSubTick,
-                                        notes:
-                                            ctrl.viewModel.currentMeasureNotes,
-                                        history: ctrl.viewModel.measureHistory,
-                                        liveNote: ctrl.viewModel.noteName,
-                                        liveCents: ctrl.viewModel.cents,
-                                        isCountingIn:
-                                            ctrl.viewModel.isCountingIn,
-                                        countInBeat: ctrl.viewModel.countInBeat,
-                                        timeSignature: ctrl
-                                            .viewModel
-                                            .currentMeasureTimeSignature,
-                                        measureIndex:
-                                            ctrl.viewModel.currentMeasureIndex,
-                                        totalMeasures:
-                                            ctrl.viewModel.totalMeasures,
-                                        palette: ctrl.palette,
-                                        clef: ctrl
-                                            .viewModel
-                                            .activeInstrument
-                                            .clef,
-                                        selectedNoteIndex: ctrl
-                                            .viewModel
-                                            .selectedScoreNoteIndex,
-                                        keySignatureFifths: 0,
-                                        enableSemanticNoteColoring: true,
-                                        enableLivePitchTrail: true,
-                                        loopStartMeasure: ctrl.isAbLoopActive
-                                            ? (ctrl.loopMeasureA - 1)
-                                            : null,
-                                        loopEndMeasure: ctrl.isAbLoopActive
-                                            ? (ctrl.loopMeasureB - 1)
-                                            : null,
-                                        ghostHoverTick:
-                                            ctrl.editMode ==
-                                                ScoreCanvasEditMode.write
-                                            ? ctrl.hoverGhostTick
-                                            : null,
-                                        ghostHoverNoteName:
-                                            ctrl.editMode ==
-                                                ScoreCanvasEditMode.write
-                                            ? ctrl.hoverGhostNoteName
-                                            : null,
-                                        ghostHoverDurationTicks:
-                                            ctrl.selectedDurationTicks,
-                                        ghostHoverIsRest: ctrl.isRestMode,
+                                    child: ScoreCursorRepaint(
+                                      coordinator: ctrl
+                                          .viewModel
+                                          .scorePlaybackCoordinator,
+                                      builder: (context, repaint) => CustomPaint(
+                                        painter: ScoreDynamicOverlayPainter(
+                                          ticksPerQuarter: ticksPerQuarter,
+                                          repaint: repaint,
+                                          playhead: () =>
+                                              ctrl
+                                                  .viewModel
+                                                  .scorePlaybackCoordinator
+                                                  .isPlaying
+                                              ? ctrl
+                                                    .viewModel
+                                                    .scorePlaybackCoordinator
+                                                    .interpolatedSubTick
+                                              : ctrl.viewModel.currentSubTick
+                                                    .toDouble(),
+                                          currentSubTick:
+                                              ctrl.viewModel.currentSubTick,
+                                          notes: ctrl
+                                              .viewModel
+                                              .currentMeasureNotes,
+                                          history:
+                                              ctrl.viewModel.measureHistory,
+                                          liveNote: ctrl.viewModel.noteName,
+                                          liveCents: ctrl.viewModel.cents,
+                                          isCountingIn:
+                                              ctrl.viewModel.isCountingIn,
+                                          countInBeat:
+                                              ctrl.viewModel.countInBeat,
+                                          timeSignature: ctrl
+                                              .viewModel
+                                              .currentMeasureTimeSignature,
+                                          measureIndex: ctrl
+                                              .viewModel
+                                              .currentMeasureIndex,
+                                          totalMeasures:
+                                              ctrl.viewModel.totalMeasures,
+                                          palette: ctrl.palette,
+                                          clef: ctrl.viewModel.activeScoreClef,
+                                          selectedNoteIndex: ctrl
+                                              .viewModel
+                                              .selectedScoreNoteIndex,
+                                          keySignatureFifths: 0,
+                                          enableSemanticNoteColoring: true,
+                                          enableLivePitchTrail: true,
+                                          loopStartMeasure: ctrl.isAbLoopActive
+                                              ? (ctrl.loopMeasureA - 1)
+                                              : null,
+                                          loopEndMeasure: ctrl.isAbLoopActive
+                                              ? (ctrl.loopMeasureB - 1)
+                                              : null,
+                                          ghostHoverTick:
+                                              ctrl.editMode ==
+                                                  ScoreCanvasEditMode.write
+                                              ? ctrl.hoverGhostTick
+                                              : null,
+                                          ghostHoverNoteName:
+                                              ctrl.editMode ==
+                                                  ScoreCanvasEditMode.write
+                                              ? ctrl.hoverGhostNoteName
+                                              : null,
+                                          ghostHoverDurationTicks:
+                                              ctrl.selectedDurationTicks,
+                                          ghostHoverIsRest: ctrl.isRestMode,
+                                        ),
+                                        size: canvasSize,
                                       ),
-                                      size: canvasSize,
                                     ),
                                   ),
                                 ),

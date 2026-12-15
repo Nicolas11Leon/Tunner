@@ -54,6 +54,17 @@ class ScorePlaybackCoordinator {
   bool get isPlaying => _isPlaying;
   int get currentMeasureIndex => _currentMeasureIndex;
   int get currentSubTick => _currentSubTick;
+
+  /// Fractional position between the current and next transport tick.
+  double get interpolatedSubTick {
+    if (!_isPlaying || _tickIntervalUs <= 0) return _currentSubTick.toDouble();
+    final fraction =
+        (_clockStopwatch.elapsedMicroseconds / _tickIntervalUs -
+                _scheduledTickCount)
+            .clamp(0.0, 1.0);
+    return _currentSubTick + fraction;
+  }
+
   double get bpm => _bpm;
   int get tickIntervalUs => _tickIntervalUs;
   TempoMap get effectiveTempoMap =>
