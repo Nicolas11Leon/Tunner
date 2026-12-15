@@ -83,6 +83,13 @@ class PracticeMotivationStore implements IPracticeMotivationStore {
       });
 
   @override
+  Future<void> replace(PracticeMotivationLedger value) => _queue(() async {
+    _loaded = true;
+    ledger = value;
+    await _save();
+  });
+
+  @override
   Future<void> setGoal(int goal, Iterable<DateTime> seeds) => _queue(() async {
     await _load(seeds);
     ledger = ledger.withGoal(goal);

@@ -71,6 +71,11 @@ class EbbinghausSpacedRepetitionEngine {
     _items[item.id] = item;
   }
 
+  void resetToCanonical() {
+    _items.clear();
+    _loadCanonicalExerciseBank();
+  }
+
   Map<String, Map<String, dynamic>> exportItemsJson() {
     return {
       for (final entry in _items.entries) entry.key: entry.value.toJson(),

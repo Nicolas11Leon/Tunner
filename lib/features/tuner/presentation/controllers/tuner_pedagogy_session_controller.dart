@@ -20,13 +20,23 @@ import '../../../vocal_autotune/domain/autotune_config_entity.dart';
 import '../../../vocal_autotune/domain/vocal_score_converter.dart';
 import 'tuner_calibration_and_drone_helper.dart';
 import 'tuner_vm_context.dart';
+import 'student_profile_session.dart';
+import '../../../pedagogy_profiles/domain/i_student_profile_store.dart';
 
 /// Controlador cohesivo responsable de perfiles pedagógicos, tareas guiadas,
 /// repetición espaciada Ebbinghaus, modo Minus-One y Auto-Tune vocal.
 class TunerPedagogySessionController {
   final TunerVmContext _ctx;
 
-  TunerPedagogySessionController(this._ctx);
+  final StudentProfileSession studentProfiles;
+
+  TunerPedagogySessionController(
+    this._ctx, [
+    IStudentProfileStore store = const NoOpStudentProfileStore(),
+  ]) : studentProfiles = StudentProfileSession(_ctx, store) {
+    _ctx.onStudentProfilesLoad = studentProfiles.load;
+    _ctx.onStudentProfilesSave = studentProfiles.persist;
+  }
 
   void setLearnerProfileType(LearnerProfileType type) {
     switch (type) {

@@ -6,6 +6,7 @@ abstract interface class IPracticeMotivationStore {
   Future<void> load(Iterable<DateTime> seeds);
   Future<void> record(DateTime date, Iterable<DateTime> seeds);
   Future<void> setGoal(int goal, Iterable<DateTime> seeds);
+  Future<void> replace(PracticeMotivationLedger value);
 }
 
 /// Almacenamiento de sesión para composiciones sin sistema de archivos.
@@ -28,6 +29,12 @@ class MemoryPracticeMotivationStore implements IPracticeMotivationStore {
   Future<void> record(DateTime date, Iterable<DateTime> seeds) async {
     await load(seeds);
     ledger = ledger.withSession(date);
+  }
+
+  @override
+  Future<void> replace(PracticeMotivationLedger value) async {
+    _loaded = true;
+    ledger = value;
   }
 
   @override
