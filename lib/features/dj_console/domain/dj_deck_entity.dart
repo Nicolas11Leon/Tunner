@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dj_beatgrid.dart';
 import 'dj_fader_law.dart';
 import 'dj_hot_cue_bank.dart';
 import 'dj_harmonic_camelot_engine.dart';
@@ -13,6 +14,10 @@ class DjDeckEntity {
 
   /// Base tempo of the loaded track in beats per minute.
   final double bpm;
+
+  final double beatGridOffsetMs;
+
+  DjBeatGrid get beatGrid => DjBeatGrid(bpm: bpm, offsetMs: beatGridOffsetMs);
 
   /// Track total duration in milliseconds.
   final int durationMs;
@@ -79,6 +84,7 @@ class DjDeckEntity {
     this.artist = 'Desconocido',
     this.audioPath,
     this.bpm = 120.0,
+    this.beatGridOffsetMs = 0,
     this.durationMs = 180000, // 3 minutes default demo
     this.currentPositionMs = 0,
     this.isPlaying = false,
@@ -164,6 +170,7 @@ class DjDeckEntity {
     String? artist,
     String? audioPath,
     double? bpm,
+    double? beatGridOffsetMs,
     int? durationMs,
     int? currentPositionMs,
     bool? isPlaying,
@@ -198,6 +205,7 @@ class DjDeckEntity {
       artist: artist ?? this.artist,
       audioPath: audioPath ?? this.audioPath,
       bpm: bpm ?? this.bpm,
+      beatGridOffsetMs: beatGridOffsetMs ?? this.beatGridOffsetMs,
       durationMs: durationMs ?? this.durationMs,
       currentPositionMs: currentPositionMs ?? this.currentPositionMs,
       isPlaying: isPlaying ?? this.isPlaying,

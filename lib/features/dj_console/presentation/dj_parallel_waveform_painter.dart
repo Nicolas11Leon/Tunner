@@ -94,14 +94,12 @@ class DjParallelWaveformPainter extends CustomPainter {
 
     final centerX = rect.center.dx;
     // Beat phase offset between Deck A and Deck B in [-0.5, +0.5]
-    final beatMsA =
-        60000.0 /
-        math.max(1.0, deckA.effectiveBpm.isFinite ? deckA.effectiveBpm : 120.0);
-    final beatMsB =
-        60000.0 /
-        math.max(1.0, deckB.effectiveBpm.isFinite ? deckB.effectiveBpm : 120.0);
-    final phaseA = (deckA.currentPositionMs % beatMsA) / beatMsA;
-    final phaseB = (deckB.currentPositionMs % beatMsB) / beatMsB;
+    final phaseA = deckA.beatGrid.isValid
+        ? deckA.beatGrid.phaseAt(deckA.currentPositionMs.toDouble())
+        : 0.0;
+    final phaseB = deckB.beatGrid.isValid
+        ? deckB.beatGrid.phaseAt(deckB.currentPositionMs.toDouble())
+        : 0.0;
 
     double diff = phaseB - phaseA;
     if (!diff.isFinite) diff = 0.0;
@@ -196,18 +194,33 @@ class DjParallelWaveformPainter extends CustomPainter {
       );
 
       canvas.drawRect(barRect, Paint()..color = Color.fromARGB(235, r, g, bl));
+    }
 
-      // Beatgrid lines every 6 buckets (downbeat red, beat subtle white)
-      if (i % 6 == 0) {
-        final isBarDownbeat = (i % 24 == 0);
+    final grid = deck.beatGrid;
+    if (grid.isValid && deck.durationMs > 0) {
+      final first = (-grid.offsetMs / grid.periodMs).ceil();
+      final last = ((deck.durationMs - grid.offsetMs) / grid.periodMs).floor();
+      final beatCount = last - first + 1;
+      // Limit overdraw to approximately one line per two logical pixels.
+      final minimumStride = math.max(
+        1,
+        (beatCount / math.max(1, rect.width / 2)).ceil(),
+      );
+      // When sparse, show aligned bar downbeats.
+      final stride = minimumStride == 1 ? 1 : ((minimumStride + 3) ~/ 4) * 4;
+      final start = stride == 1 ? first : first + (-first % stride);
+      for (var beat = start; beat <= last; beat += stride) {
+        final x =
+            rect.left + grid.timeAtBeat(beat) / deck.durationMs * rect.width;
+        final downbeat = beat % 4 == 0;
         canvas.drawLine(
           Offset(x, rect.top),
           Offset(x, rect.bottom),
           Paint()
-            ..color = isBarDownbeat
+            ..color = downbeat
                 ? tokens.accentDanger.withAlpha(170)
                 : Colors.white12
-            ..strokeWidth = isBarDownbeat ? 1.5 : 0.8,
+            ..strokeWidth = downbeat ? 1.5 : 0.8,
         );
       }
     }
@@ -278,6 +291,7 @@ bool _deckPaintInputsChanged(DjDeckEntity oldDeck, DjDeckEntity deck) =>
     oldDeck.durationMs != deck.durationMs ||
     oldDeck.currentPositionMs != deck.currentPositionMs ||
     oldDeck.effectiveBpm != deck.effectiveBpm ||
+    oldDeck.beatGridOffsetMs != deck.beatGridOffsetMs ||
     oldDeck.effectiveCamelotKey.code != deck.effectiveCamelotKey.code ||
     oldDeck.isLoopActive != deck.isLoopActive ||
     oldDeck.loopStartMs != deck.loopStartMs ||
