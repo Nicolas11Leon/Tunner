@@ -1,5 +1,7 @@
 import '../../../practice_evaluator/domain/note_evaluation_entity.dart';
 import '../../../practice_evaluator/domain/score_attack_matcher.dart';
+import '../../../pedagogy/domain/slow_practice_progression.dart';
+import 'slow_practice_session_controller.dart';
 import 'dart:async';
 import 'dart:math' as math;
 
@@ -27,6 +29,8 @@ class TunerMetronomePracticeController {
   final RhythmOnsetTracker _onsets = RhythmOnsetTracker();
   final ScoreAttackMatcher _scoreAttacks = ScoreAttackMatcher();
   int _scoreSuccesses = 0;
+  late final SlowPracticeSessionController _slowPractice =
+      SlowPracticeSessionController(_ctx, updateBpm);
 
   void handleRhythmPitchFrame() {
     if (!_ctx.isPracticeMode ||
@@ -185,9 +189,24 @@ class TunerMetronomePracticeController {
         _scoreAttacks.clear();
         if (!_ctx.scorePlaybackCoordinator.isMeasureLoopActive &&
             _ctx.isPracticeMode &&
-            nextIndex == 0 &&
-            _ctx.activeEvaluations.isNotEmpty) {
-          unawaited(generatePracticeReport());
+            nextIndex == 0) {
+          final progression = _ctx.slowPractice;
+          if (progression != null) {
+            final valid = _ctx.slowPracticePassValid;
+            _ctx.slowPracticePassValid = true;
+            final report = _reports.generate();
+            _ctx.activeEvaluations.clear();
+            unawaited(
+              report.then((result) {
+                if (!_ctx.isDisposed &&
+                    identical(_ctx.slowPractice, progression)) {
+                  _slowPractice.recordCompletedPass(result, valid);
+                }
+              }),
+            );
+          } else if (_ctx.activeEvaluations.isNotEmpty) {
+            unawaited(generatePracticeReport());
+          }
         }
 
         _ctx.currentMeasureIndex = nextIndex;
@@ -448,9 +467,30 @@ class TunerMetronomePracticeController {
     unawaited(_ctx.triggerAutoSave());
   }
 
-  Future<void> generatePracticeReport() => _reports.generate();
+  Future<void> generatePracticeReport() async {
+    await _reports.generate();
+  }
 
   Future<void> completeManualPracticeSession() => generatePracticeReport();
+
+  Future<void> toggleSlowPractice() async {
+    final existing = _ctx.slowPractice;
+    if (_ctx.isMetronomePlaying) await startSongWithCountIn();
+    if (existing != null) {
+      _ctx.slowPractice = null;
+      _ctx.isPracticeMode = _ctx.slowPracticePreviousMode;
+      updateBpm(existing.targetBpm);
+      return;
+    }
+    final progression = SlowPracticeProgression(_ctx.bpm);
+    _ctx.slowPracticePreviousMode = _ctx.isPracticeMode;
+    _ctx.slowPractice = progression;
+    _ctx.slowPracticePassValid = true;
+    _ctx.isPracticeMode = true;
+    resetSongState();
+    updateBpm(progression.bpm);
+    await startSongWithCountIn();
+  }
 
   void updateBpm(int newBpm) {
     _ctx.bpm = newBpm.clamp(20, 300);
@@ -516,6 +556,7 @@ class TunerMetronomePracticeController {
   void selectMeasure(int measureIndex) {
     final maxMeasures = _ctx.activePackage.totalMeasures;
     if (measureIndex >= 0 && measureIndex < maxMeasures) {
+      if (_ctx.slowPractice != null) _ctx.slowPracticePassValid = false;
       _ctx.currentMeasureIndex = measureIndex;
       _ctx.currentSubTick = -1;
       _ctx.measureHistory.clear();
