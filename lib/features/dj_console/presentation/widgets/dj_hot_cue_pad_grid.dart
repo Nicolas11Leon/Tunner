@@ -106,7 +106,12 @@ class DjHotCuePadGrid extends StatelessWidget {
       message: isSet
           ? '${style.label} · mantener para borrar'
           : 'Hot Cue $slot',
-      child: button,
+      child: Semantics(
+        label: 'Deck $deckId, Hot Cue $slot',
+        value: isSet ? style.label : 'Sin asignar',
+        button: true,
+        child: button,
+      ),
     );
     if (isSet && onEditHotCue != null) {
       pad = GestureDetector(
