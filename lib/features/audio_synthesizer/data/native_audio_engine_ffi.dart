@@ -540,6 +540,12 @@ class NativeAudioEngineFfi extends _NativeEngineBindings
     return _startDuplexFn(_res.enginePtr);
   }
 
+  /// Opens only the selected playback endpoint; microphone capture stays closed.
+  int startPlayback() {
+    if (!isNativeAvailable) return -1;
+    return _startPlaybackFn(_res.enginePtr);
+  }
+
   void stopDuplex() {
     if (!isNativeAvailable) return;
     _stopDuplexFn(_res.enginePtr);

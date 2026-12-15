@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:tunner/core/music_domain/song_package_entity.dart';
 
@@ -30,7 +32,10 @@ class DjTrackLoaderContent extends StatefulWidget {
   final TextEditingController pathController;
   final DjConsoleViewModel viewModel;
   final ValueChanged<DjStudioPresetTrack> onLoadPreset;
+  final Future<bool> Function(DjStudioPresetTrack) onPreviewPreset;
   final ValueChanged<SongPackage> onLoadCuratedSong;
+  final Future<bool> Function(SongPackage) onPreviewCuratedSong;
+  final VoidCallback onStopPreview;
   final VoidCallback onImportLocalFile;
   final VoidCallback onLoadManualPath;
 
@@ -43,7 +48,10 @@ class DjTrackLoaderContent extends StatefulWidget {
     required this.pathController,
     required this.viewModel,
     required this.onLoadPreset,
+    required this.onPreviewPreset,
     required this.onLoadCuratedSong,
+    required this.onPreviewCuratedSong,
+    required this.onStopPreview,
     required this.onImportLocalFile,
     required this.onLoadManualPath,
   });
@@ -53,6 +61,46 @@ class DjTrackLoaderContent extends StatefulWidget {
 }
 
 class _DjTrackLoaderContentState extends State<DjTrackLoaderContent> {
+  static const Duration _hoverPreviewDelay = Duration(milliseconds: 450);
+  Timer? _hoverPreviewTimer;
+
+  void _startPresetPreview(DjStudioPresetTrack track) {
+    unawaited(widget.onPreviewPreset(track));
+  }
+
+  void _startCuratedPreview(SongPackage song) {
+    unawaited(widget.onPreviewCuratedSong(song));
+  }
+
+  Widget _previewGestures({
+    required Widget child,
+    required VoidCallback onPreview,
+  }) {
+    return MouseRegion(
+      onEnter: (_) {
+        _hoverPreviewTimer?.cancel();
+        _hoverPreviewTimer = Timer(_hoverPreviewDelay, onPreview);
+      },
+      onExit: (_) {
+        _hoverPreviewTimer?.cancel();
+        _hoverPreviewTimer = null;
+        widget.onStopPreview();
+      },
+      child: GestureDetector(
+        onSecondaryTap: onPreview,
+        onLongPress: onPreview,
+        child: child,
+      ),
+    );
+  }
+
+  @override
+  void dispose() {
+    _hoverPreviewTimer?.cancel();
+    widget.onStopPreview();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
     final tokens = StudioThemeScope.tokensOf(context);
@@ -155,130 +203,142 @@ class _DjTrackLoaderContentState extends State<DjTrackLoaderContent> {
                   separatorBuilder: (context, _) => const SizedBox(height: 8),
                   itemBuilder: (context, index) {
                     final track = widget.studioLibrary[index];
-                    return Container(
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        color: tokens.elevatedSurface,
-                        borderRadius: BorderRadius.circular(tokens.radiusSmall),
-                        border: Border.all(
-                          color: tokens.borderHairline,
-                          width: tokens.borderWidth,
+                    return _previewGestures(
+                      onPreview: () => _startPresetPreview(track),
+                      child: Container(
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: tokens.elevatedSurface,
+                          borderRadius: BorderRadius.circular(
+                            tokens.radiusSmall,
+                          ),
+                          border: Border.all(
+                            color: tokens.borderHairline,
+                            width: tokens.borderWidth,
+                          ),
                         ),
-                      ),
-                      child: Row(
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 6,
-                            ),
-                            decoration: BoxDecoration(
-                              color: Colors.black26,
-                              borderRadius: BorderRadius.circular(4),
-                              border: Border.all(color: Colors.white12),
-                            ),
-                            child: Column(
-                              children: [
-                                Text(
-                                  track.bpm.toStringAsFixed(0),
-                                  style: TextStyle(
-                                    color: tokens.accentPrimary,
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.w900,
-                                    fontFamily: 'monospace',
-                                  ),
-                                ),
-                                const Text(
-                                  'BPM',
-                                  style: TextStyle(
-                                    color: Colors.white38,
-                                    fontSize: 8,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  track.title,
-                                  style: TextStyle(
-                                    color: tokens.textPrimary,
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                ),
-                                const SizedBox(height: 2),
-                                Text(
-                                  '${track.artist} • ${track.genre}',
-                                  style: TextStyle(
-                                    color: tokens.textMuted,
-                                    fontSize: 10,
-                                  ),
-                                ),
-                                const SizedBox(height: 4),
-                                Text(
-                                  'Stems: ${track.stemsDescription}',
-                                  style: TextStyle(
-                                    color: tokens.accentSuccess,
-                                    fontSize: 9.5,
-                                    fontStyle: FontStyle.italic,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 6,
-                              vertical: 3,
-                            ),
-                            decoration: BoxDecoration(
-                              color: const Color(
-                                0xFF8B5CF6,
-                              ).withValues(alpha: 0.15),
-                              borderRadius: BorderRadius.circular(4),
-                              border: Border.all(
-                                color: const Color(
-                                  0xFF8B5CF6,
-                                ).withValues(alpha: 0.4),
-                              ),
-                            ),
-                            child: Text(
-                              track.camelotKey,
-                              style: TextStyle(
-                                color: tokens.accentSecondary,
-                                fontSize: 10,
-                                fontWeight: FontWeight.bold,
-                                fontFamily: 'monospace',
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          ElevatedButton(
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: accentColor,
-                              foregroundColor: Colors.black,
+                        child: Row(
+                          children: [
+                            Container(
                               padding: const EdgeInsets.symmetric(
-                                horizontal: 10,
+                                horizontal: 8,
                                 vertical: 6,
                               ),
-                              minimumSize: Size.zero,
-                            ),
-                            onPressed: () => widget.onLoadPreset(track),
-                            child: Text(
-                              'CARGAR EN ${widget.deckId}',
-                              style: const TextStyle(
-                                fontSize: 10,
-                                fontWeight: FontWeight.bold,
+                              decoration: BoxDecoration(
+                                color: Colors.black26,
+                                borderRadius: BorderRadius.circular(4),
+                                border: Border.all(color: Colors.white12),
+                              ),
+                              child: Column(
+                                children: [
+                                  Text(
+                                    track.bpm.toStringAsFixed(0),
+                                    style: TextStyle(
+                                      color: tokens.accentPrimary,
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w900,
+                                      fontFamily: 'monospace',
+                                    ),
+                                  ),
+                                  const Text(
+                                    'BPM',
+                                    style: TextStyle(
+                                      color: Colors.white38,
+                                      fontSize: 8,
+                                    ),
+                                  ),
+                                ],
                               ),
                             ),
-                          ),
-                        ],
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    track.title,
+                                    style: TextStyle(
+                                      color: tokens.textPrimary,
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    '${track.artist} • ${track.genre}',
+                                    style: TextStyle(
+                                      color: tokens.textMuted,
+                                      fontSize: 10,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    'Stems: ${track.stemsDescription}',
+                                    style: TextStyle(
+                                      color: tokens.accentSuccess,
+                                      fontSize: 9.5,
+                                      fontStyle: FontStyle.italic,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 6,
+                                vertical: 3,
+                              ),
+                              decoration: BoxDecoration(
+                                color: const Color(
+                                  0xFF8B5CF6,
+                                ).withValues(alpha: 0.15),
+                                borderRadius: BorderRadius.circular(4),
+                                border: Border.all(
+                                  color: const Color(
+                                    0xFF8B5CF6,
+                                  ).withValues(alpha: 0.4),
+                                ),
+                              ),
+                              child: Text(
+                                track.camelotKey,
+                                style: TextStyle(
+                                  color: tokens.accentSecondary,
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.bold,
+                                  fontFamily: 'monospace',
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            IconButton(
+                              tooltip: 'Preescucha Cue',
+                              visualDensity: VisualDensity.compact,
+                              onPressed: () => _startPresetPreview(track),
+                              icon: const Icon(Icons.headphones, size: 17),
+                            ),
+                            const SizedBox(width: 4),
+                            ElevatedButton(
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: accentColor,
+                                foregroundColor: Colors.black,
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 6,
+                                ),
+                                minimumSize: Size.zero,
+                              ),
+                              onPressed: () => widget.onLoadPreset(track),
+                              child: Text(
+                                'CARGAR EN ${widget.deckId}',
+                                style: const TextStyle(
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     );
                   },
@@ -294,157 +354,171 @@ class _DjTrackLoaderContentState extends State<DjTrackLoaderContent> {
                         .map((t) => t.title)
                         .join(', ');
 
-                    return Container(
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        color: tokens.elevatedSurface,
-                        borderRadius: BorderRadius.circular(tokens.radiusSmall),
-                        border: Border.all(
-                          color: tokens.borderHairline,
-                          width: tokens.borderWidth,
+                    return _previewGestures(
+                      onPreview: () => _startCuratedPreview(song),
+                      child: Container(
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: tokens.elevatedSurface,
+                          borderRadius: BorderRadius.circular(
+                            tokens.radiusSmall,
+                          ),
+                          border: Border.all(
+                            color: tokens.borderHairline,
+                            width: tokens.borderWidth,
+                          ),
                         ),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 8,
-                                  vertical: 6,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: Colors.black26,
-                                  borderRadius: BorderRadius.circular(4),
-                                  border: Border.all(color: Colors.white12),
-                                ),
-                                child: Column(
-                                  children: [
-                                    Text(
-                                      song.defaultBpm.toString(),
-                                      style: TextStyle(
-                                        color: tokens.accentPrimary,
-                                        fontSize: 13,
-                                        fontWeight: FontWeight.w900,
-                                        fontFamily: 'monospace',
-                                      ),
-                                    ),
-                                    const Text(
-                                      'BPM',
-                                      style: TextStyle(
-                                        color: Colors.white38,
-                                        fontSize: 8,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      song.title,
-                                      style: TextStyle(
-                                        color: tokens.textPrimary,
-                                        fontSize: 12,
-                                        fontWeight: FontWeight.bold,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 2),
-                                    Text(
-                                      '${song.composer} • ${song.genre.name.toUpperCase()}',
-                                      style: TextStyle(
-                                        color: tokens.textMuted,
-                                        fontSize: 10,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 4),
-                                    Text(
-                                      'Stems: $stemsText',
-                                      style: TextStyle(
-                                        color: tokens.accentSuccess,
-                                        fontSize: 9.5,
-                                        fontStyle: FontStyle.italic,
-                                      ),
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              const SizedBox(width: 8),
-                              ElevatedButton(
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor: accentColor,
-                                  foregroundColor: Colors.black,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                Container(
                                   padding: const EdgeInsets.symmetric(
-                                    horizontal: 10,
+                                    horizontal: 8,
                                     vertical: 6,
                                   ),
-                                  minimumSize: Size.zero,
-                                ),
-                                onPressed: () => widget.onLoadCuratedSong(song),
-                                child: Text(
-                                  'CARGAR EN ${widget.deckId}',
-                                  style: const TextStyle(
-                                    fontSize: 10,
-                                    fontWeight: FontWeight.bold,
+                                  decoration: BoxDecoration(
+                                    color: Colors.black26,
+                                    borderRadius: BorderRadius.circular(4),
+                                    border: Border.all(color: Colors.white12),
                                   ),
-                                ),
-                              ),
-                            ],
-                          ),
-                          if (song.instrumentParts.isNotEmpty) ...[
-                            const SizedBox(height: 8),
-                            Wrap(
-                              spacing: 6,
-                              runSpacing: 4,
-                              children: [
-                                for (final part in song.instrumentParts)
-                                  ActionChip(
-                                    key: Key(
-                                      'beats_export_${song.id}_${part.partId}',
-                                    ),
-                                    avatar: StudioIcon(
-                                      StudioIconId.moduleScoreSheet,
-                                      size: 12,
-                                      color: accentColor,
-                                    ),
-                                    label: Text(
-                                      '${part.instrumentName} -> Deck ${widget.deckId}',
-                                      style: TextStyle(
-                                        color: tokens.textPrimary,
-                                        fontSize: 10,
-                                      ),
-                                    ),
-                                    backgroundColor: tokens.panelBackground,
-                                    visualDensity: VisualDensity.compact,
-                                    onPressed: () {
-                                      widget.viewModel.loadSongPartToDeck(
-                                        widget.deckId,
-                                        package: song,
-                                        part: part,
-                                      );
-                                      Navigator.pop(context);
-                                      ScaffoldMessenger.of(
-                                        context,
-                                      ).showSnackBar(
-                                        SnackBar(
-                                          content: Text(
-                                            'Particella "${part.instrumentName}" exportada a Deck ${widget.deckId}',
-                                          ),
-                                          backgroundColor: accentColor,
+                                  child: Column(
+                                    children: [
+                                      Text(
+                                        song.defaultBpm.toString(),
+                                        style: TextStyle(
+                                          color: tokens.accentPrimary,
+                                          fontSize: 13,
+                                          fontWeight: FontWeight.w900,
+                                          fontFamily: 'monospace',
                                         ),
-                                      );
-                                    },
+                                      ),
+                                      const Text(
+                                        'BPM',
+                                        style: TextStyle(
+                                          color: Colors.white38,
+                                          fontSize: 8,
+                                        ),
+                                      ),
+                                    ],
                                   ),
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        song.title,
+                                        style: TextStyle(
+                                          color: tokens.textPrimary,
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.bold,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        '${song.composer} • ${song.genre.name.toUpperCase()}',
+                                        style: TextStyle(
+                                          color: tokens.textMuted,
+                                          fontSize: 10,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 4),
+                                      Text(
+                                        'Stems: $stemsText',
+                                        style: TextStyle(
+                                          color: tokens.accentSuccess,
+                                          fontSize: 9.5,
+                                          fontStyle: FontStyle.italic,
+                                        ),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                IconButton(
+                                  tooltip: 'Preescucha Cue',
+                                  visualDensity: VisualDensity.compact,
+                                  onPressed: () => _startCuratedPreview(song),
+                                  icon: const Icon(Icons.headphones, size: 17),
+                                ),
+                                const SizedBox(width: 4),
+                                ElevatedButton(
+                                  style: ElevatedButton.styleFrom(
+                                    backgroundColor: accentColor,
+                                    foregroundColor: Colors.black,
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 10,
+                                      vertical: 6,
+                                    ),
+                                    minimumSize: Size.zero,
+                                  ),
+                                  onPressed: () =>
+                                      widget.onLoadCuratedSong(song),
+                                  child: Text(
+                                    'CARGAR EN ${widget.deckId}',
+                                    style: const TextStyle(
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                ),
                               ],
                             ),
+                            if (song.instrumentParts.isNotEmpty) ...[
+                              const SizedBox(height: 8),
+                              Wrap(
+                                spacing: 6,
+                                runSpacing: 4,
+                                children: [
+                                  for (final part in song.instrumentParts)
+                                    ActionChip(
+                                      key: Key(
+                                        'beats_export_${song.id}_${part.partId}',
+                                      ),
+                                      avatar: StudioIcon(
+                                        StudioIconId.moduleScoreSheet,
+                                        size: 12,
+                                        color: accentColor,
+                                      ),
+                                      label: Text(
+                                        '${part.instrumentName} -> Deck ${widget.deckId}',
+                                        style: TextStyle(
+                                          color: tokens.textPrimary,
+                                          fontSize: 10,
+                                        ),
+                                      ),
+                                      backgroundColor: tokens.panelBackground,
+                                      visualDensity: VisualDensity.compact,
+                                      onPressed: () {
+                                        widget.viewModel.loadSongPartToDeck(
+                                          widget.deckId,
+                                          package: song,
+                                          part: part,
+                                        );
+                                        Navigator.pop(context);
+                                        ScaffoldMessenger.of(
+                                          context,
+                                        ).showSnackBar(
+                                          SnackBar(
+                                            content: Text(
+                                              'Particella "${part.instrumentName}" exportada a Deck ${widget.deckId}',
+                                            ),
+                                            backgroundColor: accentColor,
+                                          ),
+                                        );
+                                      },
+                                    ),
+                                ],
+                              ),
+                            ],
                           ],
-                        ],
+                        ),
                       ),
                     );
                   },

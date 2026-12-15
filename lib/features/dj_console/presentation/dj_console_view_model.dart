@@ -21,6 +21,7 @@ import '../domain/dj_action.dart';
 import '../domain/dj_channel_fx_entity.dart';
 import '../domain/dj_controller_profile_entity.dart';
 import '../domain/dj_crossfader_entity.dart';
+import '../domain/dj_cue_preview_port.dart';
 import '../domain/dj_cue_monitor_entity.dart';
 import '../domain/dj_deck_entity.dart';
 import '../domain/dj_hot_cue_bank.dart';
@@ -122,6 +123,23 @@ class DjConsoleViewModel extends ChangeNotifier {
   }
 
   IDjDeckAudioPlayer get deckAudioPlayer => _ctx.deckAudioPlayer;
+
+  Future<bool> previewCueTrack(Float32List samples, {required int sampleRate}) {
+    final player = _ctx.deckAudioPlayer;
+    if (player is! IDjCuePreviewPlayer) return Future.value(false);
+    return (player as IDjCuePreviewPlayer).previewCueTrack(
+      samples,
+      sampleRate: sampleRate,
+    );
+  }
+
+  void stopCuePreview() {
+    final player = _ctx.deckAudioPlayer;
+    if (player is IDjCuePreviewPlayer) {
+      (player as IDjCuePreviewPlayer).stopCuePreview();
+    }
+  }
+
   IAudioSynthesizerService get audioSynthesizer => _ctx.audioSynthesizer;
   bool get ownsSynthesizer => _ctx.ownsSynthesizer;
   StudioFileSystemRepository get fileSystemRepository =>
