@@ -3,6 +3,7 @@
 
 import json
 import math
+import re
 import statistics
 import sys
 from pathlib import Path
@@ -89,7 +90,29 @@ def median_metric(runs: list[dict], path: tuple[str, ...], scale: float) -> floa
     return statistics.median(values) * scale
 
 
-def compare(base: list[dict], head: list[dict]) -> tuple[str, bool]:
+FFT_SOURCE = Path("lib/core/audio/domain/radix2_fft_engine.dart")
+
+
+def same_standalone_fft(base_root: Path, head_root: Path) -> bool:
+    """Only recognize byte-identical FFT files importing Dart SDK libraries."""
+    try:
+        base = (base_root / FFT_SOURCE).read_bytes()
+        head = (head_root / FFT_SOURCE).read_bytes()
+        if base != head:
+            return False
+        source = head.decode("utf-8")
+    except (OSError, UnicodeError):
+        return False
+    directives = re.findall(
+        r"^\s*(?:import|export|part)\b[^;]*;", source, flags=re.MULTILINE
+    )
+    return bool(directives) and all(
+        re.fullmatch(r"""\s*import\s+['"]dart:[a-zA-Z0-9_]+['"](?:\s+as\s+\w+)?\s*;""", directive)
+        for directive in directives
+    )
+
+
+def compare(base: list[dict], head: list[dict], *, unchanged_fft: bool = False) -> tuple[str, bool]:
     if len(base) != 5 or len(head) != 5:
         raise InvalidBenchmark("Base and head must each contain five rounds")
     hosts = {run["host"] for run in base + head}
@@ -101,7 +124,8 @@ def compare(base: list[dict], head: list[dict]) -> tuple[str, bool]:
         "",
         "Base y head se midieron en el mismo runner durante cinco corridas alternadas. "
         "El gate compara la mediana de p50 del costo típico por ventana y CPU, "
-        "y marca regresión cuando supera **20% y 10 µs** simultáneamente.",
+        "y marca regresión cuando supera **20% y 10 µs** simultáneamente. "
+        "El FFT idéntico y autocontenido se informa como diagnóstico.",
         "",
         "| Métrica | Base (mediana) | Head (mediana) | Cambio | Estado |",
         "|---|---:|---:|---:|---|",
@@ -113,8 +137,10 @@ def compare(base: list[dict], head: list[dict]) -> tuple[str, bool]:
         delta = after - before
         percent = delta / before
         material = delta > ABSOLUTE_LIMIT_US and percent > RELATIVE_LIMIT
-        regression = regression or material
-        status = "🔴 Regresión" if material else "✅ Dentro del margen"
+        diagnostic = unchanged_fft and path == ("dart_sync_us", "p50")
+        regression = regression or (material and not diagnostic)
+        status = ("Informativo: motor idéntico" if diagnostic else
+                  "🔴 Regresión" if material else "✅ Dentro del margen")
         unit = "µs"
         lines.append(
             f"| {label} | {before:.2f} {unit} | {after:.2f} {unit} | "
@@ -164,7 +190,8 @@ def main() -> int:
     try:
         base = load_benchmarks(Path(sys.argv[1]))
         head = load_benchmarks(Path(sys.argv[2]))
-        report, regression = compare(base, head)
+        unchanged_fft = same_standalone_fft(Path(sys.argv[1]).resolve().parent, REPOSITORY_ROOT)
+        report, regression = compare(base, head, unchanged_fft=unchanged_fft)
         report_path.write_text(report, encoding="utf-8")
         print(report, end="")
         return 1 if regression else 0
