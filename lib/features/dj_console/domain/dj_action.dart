@@ -17,6 +17,10 @@ enum DjAction {
   deckAHotCue2,
   deckAHotCue3,
   deckAHotCue4,
+  deckAHotCue5,
+  deckAHotCue6,
+  deckAHotCue7,
+  deckAHotCue8,
 
   // Deck A EQ Kills
   deckAKillLow,
@@ -44,6 +48,10 @@ enum DjAction {
   deckBHotCue2,
   deckBHotCue3,
   deckBHotCue4,
+  deckBHotCue5,
+  deckBHotCue6,
+  deckBHotCue7,
+  deckBHotCue8,
 
   // Deck B EQ Kills
   deckBKillLow,
@@ -132,6 +140,14 @@ extension DjActionExtension on DjAction {
         return 'Deck A: Hot Cue 3';
       case DjAction.deckAHotCue4:
         return 'Deck A: Hot Cue 4';
+      case DjAction.deckAHotCue5:
+        return 'Deck A: Hot Cue 5';
+      case DjAction.deckAHotCue6:
+        return 'Deck A: Hot Cue 6';
+      case DjAction.deckAHotCue7:
+        return 'Deck A: Hot Cue 7';
+      case DjAction.deckAHotCue8:
+        return 'Deck A: Hot Cue 8';
       case DjAction.deckAKillLow:
         return 'Deck A: Kill Low EQ';
       case DjAction.deckAKillMid:
@@ -171,6 +187,14 @@ extension DjActionExtension on DjAction {
         return 'Deck B: Hot Cue 3';
       case DjAction.deckBHotCue4:
         return 'Deck B: Hot Cue 4';
+      case DjAction.deckBHotCue5:
+        return 'Deck B: Hot Cue 5';
+      case DjAction.deckBHotCue6:
+        return 'Deck B: Hot Cue 6';
+      case DjAction.deckBHotCue7:
+        return 'Deck B: Hot Cue 7';
+      case DjAction.deckBHotCue8:
+        return 'Deck B: Hot Cue 8';
       case DjAction.deckBKillLow:
         return 'Deck B: Kill Low EQ';
       case DjAction.deckBKillMid:
@@ -267,5 +291,42 @@ extension DjActionExtension on DjAction {
     if (name.startsWith('deckB')) return 'Deck B';
     if (name.startsWith('crossfader')) return 'Crossfader';
     return 'Master';
+  }
+}
+
+/// Maps the eight hot cue actions of each deck to their one-based slots.
+abstract final class DjHotCueActions {
+  static const deckA = [
+    DjAction.deckAHotCue1,
+    DjAction.deckAHotCue2,
+    DjAction.deckAHotCue3,
+    DjAction.deckAHotCue4,
+    DjAction.deckAHotCue5,
+    DjAction.deckAHotCue6,
+    DjAction.deckAHotCue7,
+    DjAction.deckAHotCue8,
+  ];
+  static const deckB = [
+    DjAction.deckBHotCue1,
+    DjAction.deckBHotCue2,
+    DjAction.deckBHotCue3,
+    DjAction.deckBHotCue4,
+    DjAction.deckBHotCue5,
+    DjAction.deckBHotCue6,
+    DjAction.deckBHotCue7,
+    DjAction.deckBHotCue8,
+  ];
+
+  static int? slot(DjAction action) {
+    final index = deckA.indexOf(action);
+    if (index >= 0) return index + 1;
+    final other = deckB.indexOf(action);
+    return other < 0 ? null : other + 1;
+  }
+
+  static String? deck(DjAction action) {
+    if (deckA.contains(action)) return 'A';
+    if (deckB.contains(action)) return 'B';
+    return null;
   }
 }

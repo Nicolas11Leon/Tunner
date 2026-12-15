@@ -1,3 +1,4 @@
+import '../features/dj_console/data/local_dj_hot_cue_store.dart';
 import 'dart:async';
 import 'dart:io';
 import '../core/concurrency/infrastructure/isolate_heavy_compute_runner.dart';
@@ -383,6 +384,7 @@ class StudioCompositionRoot {
       audioSynthesizer: audioSynthesizerService,
       fileSystemRepository: fileSystemService.fileSystemRepository,
       persistenceService: DjKeymapPersistenceService(),
+      hotCueStore: LocalDjHotCueStore(),
       fileGateway: platformFileGateway,
       blueprintStorageService: DjConsoleBlueprintStorageService(),
       audioTranscoder: audioTranscoder,

@@ -119,20 +119,10 @@ class DjVmMixerFxController {
 
   void triggerHotCue(String deckId, int index) {
     final actions = deckId == 'A'
-        ? [
-            DjAction.deckAHotCue1,
-            DjAction.deckAHotCue2,
-            DjAction.deckAHotCue3,
-            DjAction.deckAHotCue4,
-          ]
-        : [
-            DjAction.deckBHotCue1,
-            DjAction.deckBHotCue2,
-            DjAction.deckBHotCue3,
-            DjAction.deckBHotCue4,
-          ];
-    if (index >= 0 && index < actions.length) {
-      ctx.triggerMomentaryPulse(actions[index]);
+        ? DjHotCueActions.deckA
+        : DjHotCueActions.deckB;
+    if (index >= 1 && index <= actions.length) {
+      ctx.triggerMomentaryPulse(actions[index - 1]);
     }
     final deckBefore = deckId == 'A' ? ctx.deckA : ctx.deckB;
     final hadExistingCue = deckBefore.hotCues.containsKey(index);
@@ -147,11 +137,13 @@ class DjVmMixerFxController {
       );
       unawaited(ctx.deckAudioPlayer.playDeck(deckId));
     }
+    if (!hadExistingCue) ctx.persistHotCues?.call(deckId, index);
     if (!ctx.isDisposed) ctx.notifyListeners();
   }
 
   void clearHotCue(String deckId, int index) {
     ctx.orchestrator.clearHotCue(deckId, index);
+    ctx.persistHotCues?.call(deckId, index);
     if (!ctx.isDisposed) ctx.notifyListeners();
   }
 

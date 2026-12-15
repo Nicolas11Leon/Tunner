@@ -231,7 +231,7 @@ void main() {
         expect(vm.activeLitActions.contains(DjAction.deckASync), isTrue);
 
         // Trigger Hot Cue 1 -> lights up hot cue action
-        vm.triggerHotCue('A', 0);
+        vm.triggerHotCue('A', 1);
         expect(vm.activeLitActions.contains(DjAction.deckAHotCue1), isTrue);
 
         vm.dispose();

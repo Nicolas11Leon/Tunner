@@ -21,6 +21,7 @@ import '../../domain/dj_controller_profile_entity.dart';
 import '../../domain/dj_crossfader_entity.dart';
 import '../../domain/dj_cue_monitor_entity.dart';
 import '../../domain/dj_deck_entity.dart';
+import '../../domain/dj_hot_cue_bank.dart';
 import '../../domain/dj_harmonic_camelot_engine.dart';
 import '../../domain/dj_hardware_skin_entity.dart';
 import '../../domain/dj_keymap_profile_entity.dart';
@@ -34,6 +35,9 @@ import '../../domain/i_dj_deck_audio_player.dart';
 class DjVmContext {
   final DjPerformanceOrchestrator orchestrator;
   final IDjKeymapPersistenceService persistenceService;
+  final IDjHotCueStore hotCueStore;
+  void Function(String, int)? persistHotCues;
+  void Function(String)? restoreHotCues;
   final DjAudioProcessor audioProcessor;
   final IDjDeckAudioPlayer deckAudioPlayer;
   final IAudioSynthesizerService audioSynthesizer;
@@ -95,6 +99,7 @@ class DjVmContext {
   DjVmContext({
     DjPerformanceOrchestrator? orchestrator,
     IDjKeymapPersistenceService? persistenceService,
+    IDjHotCueStore? hotCueStore,
     DjAudioProcessor? audioProcessor,
     DjGamepadInputService? inputService,
     IDjDeckAudioPlayer? deckAudioPlayer,
@@ -106,6 +111,7 @@ class DjVmContext {
     IDjConsoleBlueprintStorageService? blueprintStorageService,
     this.logger = const NoOpStudioLogger(),
   }) : orchestrator = orchestrator ?? DjPerformanceOrchestrator(),
+       hotCueStore = hotCueStore ?? const NoOpDjHotCueStore(),
        persistenceService =
            persistenceService ?? const NoOpDjKeymapPersistenceService(),
        audioProcessor = audioProcessor ?? DjAudioProcessor(),
@@ -301,18 +307,8 @@ class DjVmContext {
     if (fxA.filterPosition.abs() > 0.05) lit.add(DjAction.deckAFilterReset);
     if (fxB.filterPosition.abs() > 0.05) lit.add(DjAction.deckBFilterReset);
 
-    collectHotCueLitActions(deckA.hotCues, const [
-      DjAction.deckAHotCue1,
-      DjAction.deckAHotCue2,
-      DjAction.deckAHotCue3,
-      DjAction.deckAHotCue4,
-    ], lit);
-    collectHotCueLitActions(deckB.hotCues, const [
-      DjAction.deckBHotCue1,
-      DjAction.deckBHotCue2,
-      DjAction.deckBHotCue3,
-      DjAction.deckBHotCue4,
-    ], lit);
+    collectHotCueLitActions(deckA.hotCues, DjHotCueActions.deckA, lit);
+    collectHotCueLitActions(deckB.hotCues, DjHotCueActions.deckB, lit);
 
     // Momentary action pulse (e.g. CUE hit, pad hit)
     if (momentaryLitAction != null) {
@@ -363,15 +359,10 @@ class DjVmContext {
     List<DjAction> actions,
     Set<DjAction> lit,
   ) {
-    if (hotCues[0] != null || hotCues[1] != null) lit.add(actions[0]);
-    if (hotCues[2] != null || (hotCues[1] != null && hotCues[0] != null)) {
-      lit.add(actions[1]);
-    }
-    if (hotCues[3] != null || (hotCues[2] != null && hotCues[0] != null)) {
-      lit.add(actions[2]);
-    }
-    if (hotCues[4] != null || (hotCues[3] != null && hotCues[0] != null)) {
-      lit.add(actions[3]);
+    for (var index = 0; index < actions.length; index++) {
+      if (hotCues.containsKey(index + 1)) {
+        lit.add(actions[index]);
+      }
     }
   }
 }

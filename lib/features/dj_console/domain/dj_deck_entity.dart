@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 import 'dj_fader_law.dart';
+import 'dj_hot_cue_bank.dart';
 import 'dj_harmonic_camelot_engine.dart';
 import 'dj_stem_isolation_entity.dart';
 
@@ -50,8 +51,9 @@ class DjDeckEntity {
   final bool isKillMid;
   final bool isKillHigh;
 
-  /// Registered Hot Cue points (index 1..4 -> positionMs).
+  /// Registered Hot Cue points (slot 1..8 to position in milliseconds).
   final Map<int, int> hotCues;
+  final Map<int, DjHotCueStyle> hotCueStyles;
 
   /// Active loop state.
   final bool isLoopActive;
@@ -93,6 +95,7 @@ class DjDeckEntity {
     this.isKillMid = false,
     this.isKillHigh = false,
     this.hotCues = const {},
+    this.hotCueStyles = const {},
     this.isLoopActive = false,
     this.loopStartMs = 0,
     this.loopEndMs = 0,
@@ -177,6 +180,7 @@ class DjDeckEntity {
     bool? isKillMid,
     bool? isKillHigh,
     Map<int, int>? hotCues,
+    Map<int, DjHotCueStyle>? hotCueStyles,
     bool? isLoopActive,
     int? loopStartMs,
     int? loopEndMs,
@@ -210,6 +214,7 @@ class DjDeckEntity {
       isKillMid: isKillMid ?? this.isKillMid,
       isKillHigh: isKillHigh ?? this.isKillHigh,
       hotCues: hotCues ?? this.hotCues,
+      hotCueStyles: hotCueStyles ?? this.hotCueStyles,
       isLoopActive: isLoopActive ?? this.isLoopActive,
       loopStartMs: loopStartMs ?? this.loopStartMs,
       loopEndMs: loopEndMs ?? this.loopEndMs,
