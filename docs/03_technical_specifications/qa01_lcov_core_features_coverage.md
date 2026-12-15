@@ -85,3 +85,7 @@ Las pruebas de UI usan `WidgetTester`, viewports explícitos y aserciones semán
 1. Formato LCOV utilizado por `flutter test --coverage` (`SF`, `DA`, `LF`, `LH`, `end_of_record`).
 2. Workflow de CI: `.github/workflows/ci.yml`.
 3. Issue [QA-01 #810](https://github.com/Nicolas11Leon/Tunner/issues/810).
+
+### Validación del explorador y el prompt
+
+La siguiente etapa comprueba acciones visibles del árbol de carpetas y navegación del autocompletado mediante pruebas de widgets. La cobertura focal se informa por archivo; la aceptación final depende de la medición global de los cuatro shards.
