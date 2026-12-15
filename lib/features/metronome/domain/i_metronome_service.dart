@@ -30,3 +30,9 @@ class NoOpMetronomeService implements IMetronomeService {
   @override
   Future<void> stop() async {}
 }
+
+/// Posición visual fraccional en unidades de semicorchea del compás actual.
+abstract interface class IMetronomeVisualClock {
+  /// Devuelve null cuando el reloj no controla la reproducción.
+  double? get currentSubTickPosition;
+}

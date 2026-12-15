@@ -37,6 +37,7 @@ import '../features/pedagogy_report/infrastructure/pedagogical_report_pdf_genera
 import '../features/tuner_viewmodel.dart';
 import '../features/tuner/data/pitch_detector_service.dart';
 import '../features/metronome/data/metronome_service.dart';
+import '../features/metronome/data/native_metronome_service.dart';
 import '../features/audio_synthesizer/data/audio_synthesizer_service.dart';
 import '../features/audio_synthesizer/data/native_audio_engine_ffi.dart';
 import '../features/audio_synthesizer/data/native_sequencer_ffi.dart';
@@ -341,7 +342,12 @@ class StudioCompositionRoot {
         inputEngine: audioInputEngine,
         disablePlatformPlugin: _disablePlatformPlugins,
       ),
-      metronomeService: MetronomeService(),
+      metronomeService:
+          nativeSequencer != null &&
+              nativeSequencer!.isAvailable &&
+              audioSynthesizerService.isUsingNativeEngine
+          ? NativeMetronomeService(nativeSequencer!, MetronomeService())
+          : MetronomeService(),
       recorderService: PracticeRecorderService(
         disablePlatformPlugin: _disablePlatformPlugins,
         isUsingNativeEngine: audioSynthesizerService.isUsingNativeEngine,
