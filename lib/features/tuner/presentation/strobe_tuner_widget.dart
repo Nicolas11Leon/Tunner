@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math';
 import 'package:flutter/material.dart';
 import '../../../core/design_system/studio_design_system.dart';
+import '../domain/note_hold_detector.dart';
 
 class StrobeTunerWidget extends StatefulWidget {
   final double cents;
@@ -9,7 +10,7 @@ class StrobeTunerWidget extends StatefulWidget {
   final String noteName;
   final String? soundingNoteName;
   final bool isRecording;
-  final bool isNoteHeld;
+  final bool? isNoteHeld;
   final VoidCallback? onPlayReferenceTone;
   final TunnerThemePalette? palette;
   final double centsTolerance;
@@ -21,7 +22,7 @@ class StrobeTunerWidget extends StatefulWidget {
     required this.noteName,
     this.soundingNoteName,
     required this.isRecording,
-    this.isNoteHeld = false,
+    this.isNoteHeld,
     this.onPlayReferenceTone,
     this.palette,
     this.centsTolerance = 10.0,
@@ -33,6 +34,8 @@ class StrobeTunerWidget extends StatefulWidget {
 
 class _StrobeTunerWidgetState extends State<StrobeTunerWidget>
     with SingleTickerProviderStateMixin {
+  final _fallbackHold = NoteHoldDetector();
+  final _holdClock = Stopwatch()..start();
   late AnimationController _controller;
   double _phase = 0.0;
   double _smoothCents = 0.0;
@@ -41,6 +44,7 @@ class _StrobeTunerWidgetState extends State<StrobeTunerWidget>
   @override
   void initState() {
     super.initState();
+    _observeHold();
     _controller = AnimationController(
       vsync: this,
       duration: const Duration(seconds: 1),
@@ -58,6 +62,7 @@ class _StrobeTunerWidgetState extends State<StrobeTunerWidget>
   @override
   void didUpdateWidget(covariant StrobeTunerWidget oldWidget) {
     super.didUpdateWidget(oldWidget);
+    _observeHold();
     final bool hasSound =
         (widget.isRecording || widget.frequency > 0) && widget.noteName != "--";
     if (hasSound) {
@@ -72,6 +77,20 @@ class _StrobeTunerWidgetState extends State<StrobeTunerWidget>
         _lastTick = DateTime.now();
       }
     }
+  }
+
+  void _observeHold() {
+    if (widget.isNoteHeld != null ||
+        !widget.isRecording ||
+        widget.frequency <= 0) {
+      _fallbackHold.reset();
+      return;
+    }
+    _fallbackHold.observe(
+      note: widget.soundingNoteName ?? widget.noteName,
+      cents: widget.cents,
+      elapsed: _holdClock.elapsed,
+    );
   }
 
   void _onRenderTick() {
@@ -220,7 +239,8 @@ class _StrobeTunerWidgetState extends State<StrobeTunerWidget>
                       letterSpacing: -1,
                     ),
                   ),
-                  if (widget.isNoteHeld && hasSound) ...[
+                  if ((widget.isNoteHeld ?? _fallbackHold.isLocked) &&
+                      hasSound) ...[
                     const SizedBox(height: 2),
                     Text(
                       'Nota estable',

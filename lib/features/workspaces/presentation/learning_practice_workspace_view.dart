@@ -426,7 +426,6 @@ class LearningPracticeWorkspaceView extends StatelessWidget {
                   // Afinador Estroboscopico de Alta Precision
                   if (viewModel.workspaceConfiguration.showStrobeTuner) ...[
                     StrobeTunerWidget(
-                      isNoteHeld: telemetry.isNoteHeld,
                       cents: cents,
                       frequency: effectiveFreq,
                       noteName: displayNote,
