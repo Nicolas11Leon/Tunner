@@ -25,3 +25,6 @@ El informe de CI de #1006 registra 71.609/81.828 líneas de core y features (87,
 
 ## 7. Referencias
 Issue #810 y controlador modular headless.
+
+## Corrección de CI Android
+Las respuestas HTTP 429 de Maven Central impidieron descargar Kotlin y ASM. CI habilita el espejo de Google Cloud antes de Maven Central; las fuentes habituales permanecen como respaldo. La compilación Android local con el espejo terminó correctamente.

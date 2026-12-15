@@ -21,3 +21,6 @@ Revertir pruebas y documentación de esta ampliación.
 
 ## 5. Aceptación
 Pruebas deterministas en verde y aumento medido de cobertura sin alterar producción.
+
+## Corrección de CI Android
+Las respuestas HTTP 429 de Maven Central impidieron descargar Kotlin y ASM. CI habilita el espejo de Google Cloud antes de Maven Central; las fuentes habituales permanecen como respaldo. La compilación Android local con el espejo terminó correctamente.
