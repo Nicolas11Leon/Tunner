@@ -355,6 +355,8 @@ class DjConsoleViewModel extends ChangeNotifier {
   void selectSkin(String skinId) => _hardwareInput.selectSkin(skinId);
   void toggleHardwareView() => _hardwareInput.toggleHardwareView();
   void toggleProWorkstation() => _hardwareInput.toggleProWorkstation();
+  void setStemGain(String deckId, DjStemType type, double gain) =>
+      _hardwareInput.setStemGain(deckId, type, gain);
   void toggleStem(String deckId, DjStemType type) =>
       _hardwareInput.toggleStem(deckId, type);
   void applyStemPreset(String deckId, String preset) =>
