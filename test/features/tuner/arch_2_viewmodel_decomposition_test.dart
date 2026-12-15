@@ -84,6 +84,13 @@ void main() {
         'lib/features/song_library/presentation/song_decomposer_modal_templates.dart',
         'lib/features/song_library/presentation/song_decomposer_modal_controls.dart',
         'lib/features/song_library/presentation/song_decomposer_modal_minus_one.dart',
+        // DJ actions and console views retain private library helpers after
+        // the source-size split documented in ADR-0328.
+        'lib/features/dj_console/domain/dj_performance_orchestrator.dart',
+        'lib/features/dj_console/domain/dj_performance_actions.dart',
+        'lib/features/dj_console/presentation/dj_console_modal.dart',
+        'lib/features/dj_console/presentation/dj_console_modal_decks.dart',
+        'lib/features/dj_console/presentation/dj_console_modal_mixer.dart',
         // RackUnitCard subview split documented in ADR-0327 to keep each
         // presentation library unit below the CI source-size ceiling.
         'lib/features/modular_rack/presentation/rack_unit_card.dart',
