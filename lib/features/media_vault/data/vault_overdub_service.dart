@@ -267,6 +267,17 @@ class VaultOverdubService implements IVaultOverdubService {
       final route = _activeRoute!;
       _checkRoute(route);
       if (_failure != null) throw _failure!;
+      final channel = _channel;
+      _channel = null;
+      await channel?.stop();
+      // La última muestra interpretada todavía está atravesando la entrada.
+      if (_delay > 0) {
+        await Future<void>.delayed(
+          Duration(microseconds: (_delay * 1000000 / route.sampleRate).ceil()),
+        );
+      }
+      _checkRoute(route);
+      if (_failure != null) throw _failure!;
       await _subscription?.cancel();
       _subscription = null;
       final bytes = _pcm!.takeBytes();

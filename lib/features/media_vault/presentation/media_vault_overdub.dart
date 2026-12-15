@@ -91,9 +91,8 @@ extension MediaVaultOverdubActions on MediaVaultViewModel {
         syncAudio: (_) async {},
         loop: false,
       );
-      // Esperar el retorno máximo permite capturar la cola del acompañamiento.
       _overdubTimer = Timer(
-        Duration(milliseconds: remaining + 750),
+        Duration(milliseconds: remaining),
         () => unawaited(stopOverdub()),
       );
       _statusMessage = 'Grabando toma con compensación de retorno.';
