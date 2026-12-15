@@ -21,7 +21,7 @@ import '../../project_format/domain/tunner_tool_preset.dart';
 import '../../../core/file_system/domain/i_platform_file_gateway.dart';
 import 'package:tunner/core/music_domain/note_entity.dart';
 import '../../tuner/presentation/tuner_viewmodel.dart';
-import '../../vocal_autotune/domain/vocal_autotune_worker.dart';
+import '../../vocal_autotune/domain/i_vocal_autotune_worker.dart';
 import '../domain/atomic_signal_event.dart';
 import '../domain/interoperable_module_node.dart';
 import '../domain/module_connection.dart';
@@ -119,7 +119,8 @@ abstract class _ModularRackViewModelBase extends ChangeNotifier {
   final SignalBus signalBus = SignalBus();
   bool _isDisposed = false;
   bool _isDispatchingFromBus = false;
-  final _autoTuneWorkers = <String, VocalAutoTuneWorker>{};
+  final IVocalAutoTuneWorker Function()? _autoTuneWorkerFactory;
+  final _autoTuneWorkers = <String, IVocalAutoTuneWorker>{};
 
   void _disposeAutoTuneWorker(String id) =>
       _autoTuneWorkers.remove(id)?.dispose();
@@ -219,8 +220,10 @@ abstract class _ModularRackViewModelBase extends ChangeNotifier {
     this.audioInputEngine,
     this.patchbayService,
     TunerViewModel? tunerViewModel,
+    IVocalAutoTuneWorker Function()? autoTuneWorkerFactory,
     IStudioLogger? logger,
-  }) : _storageRepo = storageRepository ?? const NoOpProjectStorageRepository(),
+  }) : _autoTuneWorkerFactory = autoTuneWorkerFactory,
+       _storageRepo = storageRepository ?? const NoOpProjectStorageRepository(),
        _fileGateway = fileGateway,
        _logger = logger ?? const NoOpStudioLogger() {
     _initializeDefaultRack();
@@ -395,6 +398,7 @@ class ModularRackViewModel extends _ModularRackViewModelBase
     super.audioInputEngine,
     super.patchbayService,
     super.tunerViewModel,
+    super.autoTuneWorkerFactory,
     super.logger,
   });
 

@@ -4,7 +4,7 @@ import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tunner/features/vocal_autotune/domain/autotune_config_entity.dart';
 import 'package:tunner/features/vocal_autotune/domain/vocal_autotune_processor.dart';
-import 'package:tunner/features/vocal_autotune/domain/vocal_autotune_worker.dart';
+import 'package:tunner/features/vocal_autotune/data/vocal_autotune_worker.dart';
 
 void main() {
   final samples = Float64List.fromList(

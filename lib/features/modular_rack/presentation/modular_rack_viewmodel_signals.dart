@@ -338,13 +338,14 @@ mixin _ModularRackViewModelSignals on _ModularRackViewModelBase {
     }
 
     if (node.moduleType == RackModuleType.vocalAutoTune &&
+        _autoTuneWorkerFactory != null &&
         vm != null &&
         vm.isAutoTuneActive &&
         event.samples.isNotEmpty &&
         _lastDetectedPitchHz > 20.0) {
       final worker = _autoTuneWorkers.putIfAbsent(
         node.nodeId,
-        VocalAutoTuneWorker.new,
+        _autoTuneWorkerFactory,
       );
       final config = vm.autoTuneConfig;
       node.pendingAutoTune = worker

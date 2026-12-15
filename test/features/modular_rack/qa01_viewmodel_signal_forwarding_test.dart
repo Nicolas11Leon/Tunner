@@ -1,3 +1,4 @@
+import 'package:tunner/features/vocal_autotune/data/vocal_autotune_worker.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tunner/core/audio/infrastructure/memory_studio_audio_engine.dart';
 import 'package:tunner/core/audio/infrastructure/memory_studio_audio_input_engine.dart';
@@ -18,7 +19,10 @@ void main() {
         metronomeService: NoOpMetronomeService(),
         seedDefaults: false,
       );
-      final rack = ModularRackViewModel(tunerViewModel: tuner);
+      final rack = ModularRackViewModel(
+        tunerViewModel: tuner,
+        autoTuneWorkerFactory: VocalAutoTuneWorker.new,
+      );
       addTearDown(rack.dispose);
       addTearDown(tuner.dispose);
 
@@ -61,7 +65,10 @@ void main() {
           metronomeService: metronome,
           seedDefaults: false,
         );
-        final rack = ModularRackViewModel(tunerViewModel: tuner);
+        final rack = ModularRackViewModel(
+          tunerViewModel: tuner,
+          autoTuneWorkerFactory: VocalAutoTuneWorker.new,
+        );
         addTearDown(rack.dispose);
         addTearDown(tuner.dispose);
 
@@ -100,7 +107,10 @@ void main() {
           seedDefaults: false,
         );
         await tuner.loadPersistedState();
-        final rack = ModularRackViewModel(tunerViewModel: tuner);
+        final rack = ModularRackViewModel(
+          tunerViewModel: tuner,
+          autoTuneWorkerFactory: VocalAutoTuneWorker.new,
+        );
         addTearDown(rack.dispose);
         addTearDown(tuner.dispose);
 
@@ -430,7 +440,10 @@ void main() {
         metronomeService: NoOpMetronomeService(),
         seedDefaults: false,
       );
-      final rack = ModularRackViewModel(tunerViewModel: tuner);
+      final rack = ModularRackViewModel(
+        tunerViewModel: tuner,
+        autoTuneWorkerFactory: VocalAutoTuneWorker.new,
+      );
       addTearDown(rack.dispose);
       addTearDown(tuner.dispose);
       final strobe =
@@ -458,7 +471,10 @@ void main() {
         metronomeService: NoOpMetronomeService(),
         seedDefaults: false,
       );
-      final rack = ModularRackViewModel(tunerViewModel: tuner);
+      final rack = ModularRackViewModel(
+        tunerViewModel: tuner,
+        autoTuneWorkerFactory: VocalAutoTuneWorker.new,
+      );
       addTearDown(rack.dispose);
       addTearDown(tuner.dispose);
       rack.addModule(RackModuleType.chordAnalyzer);

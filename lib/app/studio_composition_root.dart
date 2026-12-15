@@ -60,6 +60,7 @@ import '../features/modular_rack/presentation/modular_rack_viewmodel.dart';
 import '../features/project_format/data/local_project_storage_repository.dart';
 import '../features/sheet_music/domain/score_session.dart';
 import '../features/vocal_autotune/data/local_vocal_take_file_gateway.dart';
+import '../features/vocal_autotune/data/vocal_autotune_worker.dart';
 import 'package:tunner_mcp/tunner_mcp.dart';
 import 'tunner_ipc_gui_sync.dart';
 import 'studio_workspace_seed_provider.dart';
@@ -421,6 +422,7 @@ class StudioCompositionRoot {
     TunerViewModel? tunerViewModel,
   }) {
     return ModularRackViewModel(
+      autoTuneWorkerFactory: VocalAutoTuneWorker.new,
       audioEngine: audioEngine,
       audioInputEngine: audioInputEngine,
       patchbayService: patchbayService,

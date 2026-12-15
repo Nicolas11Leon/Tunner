@@ -2,12 +2,13 @@ import 'dart:async';
 import 'dart:isolate';
 import 'dart:typed_data';
 
-import 'autotune_config_entity.dart';
-import 'vocal_autotune_processor.dart';
+import '../domain/autotune_config_entity.dart';
+import '../domain/i_vocal_autotune_worker.dart';
+import '../domain/vocal_autotune_processor.dart';
 
 /// Serializes vocal DSP in a persistent isolate. At most one block waits
 /// behind the active block; superseded blocks complete with null.
-class VocalAutoTuneWorker {
+class VocalAutoTuneWorker implements IVocalAutoTuneWorker {
   ReceivePort? _receive;
   Isolate? _isolate;
   SendPort? _port;
@@ -17,8 +18,10 @@ class VocalAutoTuneWorker {
   int _revision = 0;
   bool _closed = false;
 
+  @override
   bool get isClosed => _closed;
 
+  @override
   Future<Float64List?> process({
     required Float64List samples,
     required double pitchHz,
@@ -91,6 +94,7 @@ class VocalAutoTuneWorker {
     ]);
   }
 
+  @override
   void dispose() {
     if (_closed) return;
     _closed = true;
