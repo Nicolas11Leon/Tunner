@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'media_asset_query.dart';
+
 /// Categories of musical and session assets stored in the Multimedia Vault.
 enum MediaAssetKind {
   audioTrack,
@@ -112,20 +114,20 @@ class MediaAssetEntity {
     );
   }
 
-  /// Checks whether this asset matches a free-text query and optional kind filter.
-  bool matchesFilter({String query = '', MediaAssetKind? kindFilter}) {
-    if (kindFilter != null && kind != kindFilter) {
-      return false;
-    }
-    final normalized = query.trim().toLowerCase();
-    if (normalized.isEmpty) {
-      return true;
-    }
-    return title.toLowerCase().contains(normalized) ||
-        fileName.toLowerCase().contains(normalized) ||
-        camelotKey.toLowerCase().contains(normalized) ||
-        tags.any((tag) => tag.toLowerCase().contains(normalized));
-  }
+  /// Matches a parsed query without accessing audio or storage.
+  bool matchesQuery(MediaAssetQuery query) => query.matches(
+    title: title,
+    fileName: fileName,
+    kind: kind.displayName,
+    camelotKey: camelotKey,
+    tags: tags,
+    tempo: bpm,
+    durationMs: durationMs,
+  );
+
+  bool matchesFilter({String query = '', MediaAssetKind? kindFilter}) =>
+      (kindFilter == null || kind == kindFilter) &&
+      matchesQuery(MediaAssetQuery.parse(query));
 
   Map<String, dynamic> toMetadataJson({bool includeRawBytes = false}) {
     return <String, dynamic>{
