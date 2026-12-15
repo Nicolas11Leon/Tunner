@@ -1,5 +1,6 @@
 import '../../../guided_lessons/domain/i_study_plan_store.dart';
 import '../../../pedagogy/domain/i_practice_motivation_store.dart';
+import '../../../pedagogy/domain/slow_practice_progression.dart';
 import 'dart:async';
 import 'package:flutter/foundation.dart';
 
@@ -166,6 +167,9 @@ class TunerVmContext {
   InstrumentProfileEntity activeInstrument = InstrumentProfileEntity.flute;
 
   bool isPracticeMode = false;
+  SlowPracticeProgression? slowPractice;
+  bool slowPracticePreviousMode = false;
+  bool slowPracticePassValid = true;
   bool isSmartWaitEnabled = false;
   final List<NoteEvaluationEntity> activeEvaluations = [];
   PracticeReportEntity? lastReport;
