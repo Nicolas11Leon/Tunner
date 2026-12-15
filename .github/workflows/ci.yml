@@ -292,6 +292,9 @@ jobs:
       - name: Verify semantic version bump rules
         run: bash scripts/tests/next_semver_test.sh
 
+      - name: Verify Android NDK recovery
+        run: bash scripts/tests/prepare_android_ndk_test.sh
+
       - name: Download Native DSP Artifact
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
@@ -458,8 +461,11 @@ jobs:
       - name: Install Package Dependencies
         run: flutter pub get --enforce-lockfile
 
+      - name: Prepare Android NDK
+        run: bash scripts/prepare_android_ndk.sh
+
       - name: Build Android APK Release
-        run: flutter build apk --release || (sleep 15 && flutter build apk --release)
+        run: flutter build apk --release
 
   mcp-aot-e2e:
     name: Build & E2E Test MCP AOT Server
