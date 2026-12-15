@@ -3,7 +3,7 @@ import 'dart:typed_data';
 
 import '../../../core/audio/domain/canonical_wav_codec.dart';
 import '../../../core/domain/theory/pitch_converter.dart';
-import '../domain/music_glossary.dart';
+import 'music_glossary.dart';
 
 /// Genera ejemplos breves fuera del hilo de interfaz.
 class GlossaryExampleRenderer {

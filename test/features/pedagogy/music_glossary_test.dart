@@ -1,6 +1,6 @@
 import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:tunner/features/pedagogy/data/glossary_example_renderer.dart';
+import 'package:tunner/features/pedagogy/domain/glossary_example_renderer.dart';
 import 'package:tunner/features/pedagogy/domain/music_glossary.dart';
 
 void main() {

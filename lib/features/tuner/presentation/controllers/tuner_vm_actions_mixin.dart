@@ -1,6 +1,6 @@
 import '../../../guided_lessons/domain/i_study_plan_store.dart';
 import '../../../guided_lessons/domain/study_plan.dart';
-import '../../../pedagogy/data/glossary_example_renderer.dart';
+import '../../../pedagogy/domain/glossary_example_renderer.dart';
 import '../../../pedagogy/domain/music_glossary.dart';
 import 'package:flutter/foundation.dart';
 import 'package:tunner/core/music_domain/score_tree.dart';

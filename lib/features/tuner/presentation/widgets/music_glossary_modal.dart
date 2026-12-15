@@ -1,10 +1,11 @@
+import '../../../../core/design_system/studio_design_system.dart';
 import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 
-import '../../tuner/presentation/tuner_viewmodel.dart';
-import '../domain/music_glossary.dart';
+import '../tuner_viewmodel.dart';
+import '../../../pedagogy/domain/music_glossary.dart';
 
 class MusicGlossaryModal extends StatefulWidget {
   final TunerViewModel viewModel;
@@ -85,7 +86,7 @@ class _MusicGlossaryModalState extends State<MusicGlossaryModal> {
                   TextField(
                     decoration: const InputDecoration(
                       labelText: 'Buscar término o categoría',
-                      prefixIcon: Icon(Icons.search),
+                      prefixIcon: StudioIcon(StudioIconId.uiSearch, size: 20),
                     ),
                     onChanged: (value) => setState(() => _query = value),
                   ),
@@ -110,10 +111,11 @@ class _MusicGlossaryModalState extends State<MusicGlossaryModal> {
                             onPressed: _playing == null
                                 ? () => _play(entry)
                                 : null,
-                            icon: Icon(
+                            icon: StudioIcon(
                               _playing == entry.term
-                                  ? Icons.volume_up
-                                  : Icons.play_circle_outline,
+                                  ? StudioIconId.audioVolumeOn
+                                  : StudioIconId.transportPlay,
+                              size: 20,
                             ),
                           ),
                         );
