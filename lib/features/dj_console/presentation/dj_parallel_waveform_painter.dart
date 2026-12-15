@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../core/design_system/studio_design_system.dart';
 import '../domain/dj_transition_sfx_synthesizer.dart';
 import '../domain/dj_deck_entity.dart';
+import '../domain/dj_phase_alignment.dart';
 import 'dj_cached_custom_paint.dart';
 
 /// 60/120 FPS Dual Parallel RGB Spectral Waveform & Beatgrid Phase Meter Painter.
@@ -47,7 +48,7 @@ class DjParallelWaveformPainter extends CustomPainter {
       Paint()..color = tokens.inputSurface,
     );
 
-    final double phaseMeterHeight = math.min(16.0, size.height);
+    final double phaseMeterHeight = math.min(24.0, size.height);
     final double laneHeight = math.max(
       0.0,
       (size.height - phaseMeterHeight - 6.0) / 2.0,
@@ -92,48 +93,56 @@ class DjParallelWaveformPainter extends CustomPainter {
     if (rect.width <= 0 || rect.height <= 0) return;
     canvas.drawRect(rect, Paint()..color = tokens.panelBackground);
 
-    final centerX = rect.center.dx;
-    // Beat phase offset between Deck A and Deck B in [-0.5, +0.5]
-    final phaseA = deckA.beatGrid.isValid
-        ? deckA.beatGrid.phaseAt(deckA.currentPositionMs.toDouble())
-        : 0.0;
-    final phaseB = deckB.beatGrid.isValid
-        ? deckB.beatGrid.phaseAt(deckB.currentPositionMs.toDouble())
-        : 0.0;
-
-    double diff = phaseB - phaseA;
-    if (!diff.isFinite) diff = 0.0;
-    if (diff > 0.5) diff -= 1.0;
-    if (diff < -0.5) diff += 1.0;
-
-    final isLocked = diff.abs() < 0.08;
-    final indicatorColor = isLocked
+    final alignment = DjPhaseAlignment.between(deckA, deckB);
+    final label = alignment == null
+        ? 'Fase —'
+        : 'B ${alignment.differenceMs >= 0 ? '+' : ''}${alignment.differenceMs.round()} ms';
+    final color = alignment == null
+        ? Colors.white38
+        : alignment.isLocked
         ? tokens.accentSuccess
         : tokens.accentWarning;
-    final minX = math.min(rect.left + 8.0, centerX);
-    final maxX = math.max(rect.right - 8.0, centerX);
-    final indicatorX = (centerX + (diff * rect.width * 0.45)).clamp(minX, maxX);
-
-    // Center tick
+    final style = TextStyle(
+      color: color,
+      fontSize: 10,
+      fontFamily: 'monospace',
+    );
+    final tp =
+        textLayoutCache?.obtain(
+          text: label,
+          style: style,
+          direction: TextDirection.ltr,
+        ) ??
+        (TextPainter(
+          text: TextSpan(text: label, style: style),
+          textDirection: TextDirection.ltr,
+        )..layout());
+    tp.paint(canvas, Offset(rect.left + 4, rect.center.dy - tp.height / 2));
+    final meterLeft = rect.left + tp.width + 12;
+    if (textLayoutCache == null) tp.dispose();
+    final meterRight = rect.right - 8;
+    if (meterRight <= meterLeft) return;
+    final centerX = (meterLeft + meterRight) / 2;
     canvas.drawLine(
-      Offset(centerX, rect.top + 2),
-      Offset(centerX, rect.bottom - 2),
+      Offset(centerX, rect.top + 3),
+      Offset(centerX, rect.bottom - 3),
       Paint()
         ..color = Colors.white54
         ..strokeWidth = 1.5,
     );
-
-    // Phase block
+    if (alignment == null) return;
+    final indicatorX =
+        centerX + alignment.differenceBeats * (meterRight - meterLeft);
     canvas.drawRRect(
       RRect.fromRectAndRadius(
         Rect.fromCenter(
           center: Offset(indicatorX, rect.center.dy),
-          width: 14,
-          height: math.min(8.0, rect.height),
+          width: 10,
+          height: 8,
         ),
         const Radius.circular(3),
       ),
-      Paint()..color = indicatorColor,
+      Paint()..color = color,
     );
   }
 
@@ -288,6 +297,7 @@ class DjParallelWaveformPainter extends CustomPainter {
 
 bool _deckPaintInputsChanged(DjDeckEntity oldDeck, DjDeckEntity deck) =>
     oldDeck.deckId != deck.deckId ||
+    oldDeck.isPlaying != deck.isPlaying ||
     oldDeck.durationMs != deck.durationMs ||
     oldDeck.currentPositionMs != deck.currentPositionMs ||
     oldDeck.effectiveBpm != deck.effectiveBpm ||
