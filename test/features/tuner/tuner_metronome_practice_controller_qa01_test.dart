@@ -219,7 +219,7 @@ void main() {
 
     metronome.onSubTick?.call(8);
     expect(vm.practiceEvaluationsCount, 2);
-    vm.completeManualPracticeSession();
+    await vm.completeManualPracticeSession();
     expect(vm.lastReport, isNotNull);
     expect(vm.lastReport!.songTitle, 'Practice evaluation');
     expect(vm.sessionHistory, hasLength(1));

@@ -180,7 +180,7 @@ void main() {
       await viewModel.startSongWithCountIn();
 
       // Completamos sesión
-      viewModel.completeManualPracticeSession();
+      await viewModel.completeManualPracticeSession();
 
       if (viewModel.lastReport != null) {
         expect(viewModel.lastReport!.recording, activeRec);
