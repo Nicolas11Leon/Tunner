@@ -77,12 +77,17 @@ void main(List<String> args) async {
       libraries: engineLibraries,
       frameworks: engineFrameworks,
       optimizationLevel: OptimizationLevel.o3,
+      // native_toolchain_c only emits its frameworks list for Objective-C.
+      // The engine is C, so pass Apple framework linkage to clang explicitly.
       flags: isWindows
           ? const ['/experimental:c11atomics']
-          : const [
+          : [
               '-ffast-math',
               '-fno-finite-math-only',
               '-fomit-frame-pointer',
+              if (isApple)
+                for (final framework in engineFrameworks)
+                  '-Wl,-framework,$framework',
             ],
     );
     await engineBuilder.run(input: input, output: output);

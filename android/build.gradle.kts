@@ -1,5 +1,15 @@
+val useCiMavenMirror = System.getenv("TUNNER_CI_MAVEN_MIRROR") == "true"
+
 allprojects {
+    if (useCiMavenMirror) {
+        buildscript.repositories {
+            maven { url = uri("https://maven-central.storage-download.googleapis.com/maven2/") }
+        }
+    }
     repositories {
+        if (useCiMavenMirror) {
+            maven { url = uri("https://maven-central.storage-download.googleapis.com/maven2/") }
+        }
         google()
         mavenCentral()
     }
