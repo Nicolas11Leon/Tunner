@@ -250,6 +250,7 @@ class EssentialTunerPanel extends StatelessWidget {
 
                 // Afinador Estroboscópico de Alta Precisión (suscripción atómica 60 Hz)
                 StrobeTunerWidget(
+                  isNoteHeld: telemetry.isNoteHeld,
                   cents: cents,
                   frequency: effectiveFreq,
                   noteName: viewModel.hasTransposition

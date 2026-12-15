@@ -9,6 +9,7 @@ class StrobeTunerWidget extends StatefulWidget {
   final String noteName;
   final String? soundingNoteName;
   final bool isRecording;
+  final bool isNoteHeld;
   final VoidCallback? onPlayReferenceTone;
   final TunnerThemePalette? palette;
   final double centsTolerance;
@@ -20,6 +21,7 @@ class StrobeTunerWidget extends StatefulWidget {
     required this.noteName,
     this.soundingNoteName,
     required this.isRecording,
+    this.isNoteHeld = false,
     this.onPlayReferenceTone,
     this.palette,
     this.centsTolerance = 10.0,
@@ -218,6 +220,16 @@ class _StrobeTunerWidgetState extends State<StrobeTunerWidget>
                       letterSpacing: -1,
                     ),
                   ),
+                  if (widget.isNoteHeld && hasSound) ...[
+                    const SizedBox(height: 2),
+                    Text(
+                      'Nota estable',
+                      style: TextStyle(
+                        color: p.correctPitchColor,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ],
                   if (widget.soundingNoteName != null &&
                       widget.soundingNoteName != "--" &&
                       hasSound) ...[

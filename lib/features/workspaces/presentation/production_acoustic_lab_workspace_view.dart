@@ -234,6 +234,7 @@ class ProductionAcousticLabWorkspaceView extends StatelessWidget {
                     ),
                     const SizedBox(height: 10),
                     StrobeTunerWidget(
+                      isNoteHeld: telemetry.isNoteHeld,
                       cents: cents,
                       frequency: effectiveFreq,
                       noteName: displayNote,
