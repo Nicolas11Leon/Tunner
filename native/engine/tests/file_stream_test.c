@@ -205,6 +205,18 @@ int main(int argc, char** argv) {
         if (waveform_summary[i] > 0.0f) waveform_nonzero = 1;
     }
     if (!waveform_nonzero) return 37;
+    float detailed_waveform[1536u * 3u] = {0.0f};
+    tempo_result = tunner_engine_analyze_file_tempo(
+        tempo_path, &tempo_bpm, &tempo_frames, &tempo_sample_rate,
+        detailed_waveform, 1536u * 3u
+    );
+    if (tempo_result != 1 || fabs(tempo_bpm - 128.0) > 1.0) return 40;
+    int detailed_nonzero = 0;
+    for (uint32_t i = 96u * 3u; i < 1536u * 3u; i++) {
+        if (detailed_waveform[i] > 0.0f) detailed_nonzero = 1;
+    }
+    if (!detailed_nonzero) return 41;
+
 
     TunnerAudioEngine* engine = tunner_engine_create(48000u, 128u);
     if (engine == NULL) return 3;

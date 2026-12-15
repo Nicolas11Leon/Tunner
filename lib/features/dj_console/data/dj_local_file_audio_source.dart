@@ -29,6 +29,7 @@ abstract final class DjLocalFileAudioSource {
     final result = await analyzeLocalFileTempoInBackground(
       filePath,
       customLibraryPath: graph.customLibraryPath,
+      detailedWaveform: true,
     );
     if (result == null) return null;
     final libraryPath = graph.customLibraryPath;

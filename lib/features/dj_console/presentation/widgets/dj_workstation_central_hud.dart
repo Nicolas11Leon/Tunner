@@ -6,9 +6,8 @@ import '../../../../core/docking/domain/studio_dock_zone.dart';
 import '../../../../core/docking/presentation/studio_dockable_panel_entity.dart';
 import '../../../../core/docking/presentation/studio_workspace_docking_container.dart';
 import '../dj_console_view_model.dart';
-import '../dj_cached_custom_paint.dart';
+import '../dj_zoomable_waveform.dart';
 import '../dj_interactive_keymap_visualizer_modal.dart';
-import '../dj_parallel_waveform_painter.dart';
 import '../dj_visual_mapping_overlay.dart';
 import 'dj_workstation_controller.dart';
 import 'dj_workstation_deck_panel.dart';
@@ -93,15 +92,11 @@ class DjWorkstationCentralHud {
               child: RepaintBoundary(
                 child: ValueListenableBuilder(
                   valueListenable: vm.telemetryNotifier,
-                  builder: (_, _, _) => DjCachedCustomPaint(
-                    painterBuilder: (textLayoutCache) =>
-                        DjParallelWaveformPainter(
-                          deckA: vm.deckA,
-                          deckB: vm.deckB,
-                          waveformA: vm.waveformA,
-                          waveformB: vm.waveformB,
-                          textLayoutCache: textLayoutCache,
-                        ),
+                  builder: (_, _, _) => DjZoomableWaveform(
+                    deckA: vm.deckA,
+                    deckB: vm.deckB,
+                    waveformA: vm.waveformA,
+                    waveformB: vm.waveformB,
                   ),
                 ),
               ),
@@ -203,15 +198,11 @@ class DjWorkstationCentralHud {
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(tokens.radiusSmall),
                 child: RepaintBoundary(
-                  child: DjCachedCustomPaint(
-                    painterBuilder: (textLayoutCache) =>
-                        DjParallelWaveformPainter(
-                          deckA: vm.deckA,
-                          deckB: vm.deckB,
-                          waveformA: vm.waveformA,
-                          waveformB: vm.waveformB,
-                          textLayoutCache: textLayoutCache,
-                        ),
+                  child: DjZoomableWaveform(
+                    deckA: vm.deckA,
+                    deckB: vm.deckB,
+                    waveformA: vm.waveformA,
+                    waveformB: vm.waveformB,
                   ),
                 ),
               ),
@@ -274,15 +265,11 @@ class DjWorkstationCentralHud {
               child: RepaintBoundary(
                 child: ValueListenableBuilder(
                   valueListenable: vm.telemetryNotifier,
-                  builder: (_, _, _) => DjCachedCustomPaint(
-                    painterBuilder: (textLayoutCache) =>
-                        DjParallelWaveformPainter(
-                          deckA: vm.deckA,
-                          deckB: vm.deckB,
-                          waveformA: vm.waveformA,
-                          waveformB: vm.waveformB,
-                          textLayoutCache: textLayoutCache,
-                        ),
+                  builder: (_, _, _) => DjZoomableWaveform(
+                    deckA: vm.deckA,
+                    deckB: vm.deckB,
+                    waveformA: vm.waveformA,
+                    waveformB: vm.waveformB,
                   ),
                 ),
               ),

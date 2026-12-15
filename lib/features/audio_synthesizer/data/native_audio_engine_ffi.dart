@@ -44,6 +44,7 @@ class NativeFileTempoAnalysis {
 NativeFileTempoAnalysis? _analyzeNativeFileTempoPath(
   String filePath,
   String? customLibraryPath,
+  bool detailedWaveform,
 ) {
   final analyze = customLibraryPath == null
       ? _nativeAnalyzeFileTempo
@@ -56,7 +57,8 @@ NativeFileTempoAnalysis? _analyzeNativeFileTempoPath(
   final bpmPtr = calloc<Double>();
   final framesPtr = calloc<Uint64>();
   final sampleRatePtr = calloc<Uint32>();
-  final waveformPtr = calloc<Float>(96 * 3);
+  final waveformSamples = 96 * (detailedWaveform ? 16 : 1) * 3;
+  final waveformPtr = calloc<Float>(waveformSamples);
   try {
     final result = analyze(
       pathPtr,
@@ -64,14 +66,16 @@ NativeFileTempoAnalysis? _analyzeNativeFileTempoPath(
       framesPtr,
       sampleRatePtr,
       waveformPtr,
-      96 * 3,
+      waveformSamples,
     );
     if (result < 0 || sampleRatePtr.value == 0) return null;
     return NativeFileTempoAnalysis(
       bpm: result == 1 ? bpmPtr.value : null,
       durationFrames: framesPtr.value,
       sampleRate: sampleRatePtr.value,
-      waveformSummary: Float32List.fromList(waveformPtr.asTypedList(96 * 3)),
+      waveformSummary: Float32List.fromList(
+        waveformPtr.asTypedList(waveformSamples),
+      ),
     );
   } finally {
     calloc.free(pathPtr);
@@ -113,8 +117,14 @@ Float32List? readNativeFileKeySamples(
 Future<NativeFileTempoAnalysis?> analyzeLocalFileTempoInBackground(
   String filePath, {
   String? customLibraryPath,
-}) =>
-    Isolate.run(() => _analyzeNativeFileTempoPath(filePath, customLibraryPath));
+  bool detailedWaveform = false,
+}) => Isolate.run(
+  () => _analyzeNativeFileTempoPath(
+    filePath,
+    customLibraryPath,
+    detailedWaveform,
+  ),
+);
 
 /// Capacidades estaticas sincronizadas con `native/engine/tunner_audio_engine.h`.
 const int kTunnerEngineMaxTracks = 16;

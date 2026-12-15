@@ -286,7 +286,10 @@ TUNNER_ENGINE_EXPORT uint32_t tunner_engine_get_file_stream_state(
 TUNNER_ENGINE_EXPORT uint32_t tunner_engine_get_file_stream_buffered_frames(
     const TunnerAudioEngine* engine, uint32_t track_index
 );
-/** Analyzes local-file tempo in bounded chunks; returns 1 when BPM is reliable. */
+/** Analyzes local-file tempo in bounded chunks; returns 1 when BPM is reliable.
+ * Waveform capacity >= 288 floats is required. Capacity >= 4608 returns
+ * 1536 RGB buckets for 16x zoom, otherwise 96 buckets are written.
+ */
 TUNNER_ENGINE_EXPORT int32_t tunner_engine_analyze_file_tempo(
     const char* file_path,
     double* out_bpm,

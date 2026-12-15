@@ -112,7 +112,9 @@ class DjVmTrackLoaderController {
             )?.code
           : cached.camelotCode;
       final spectralSummary =
-          cached?.waveform ??
+          (cached != null && cached.waveform.length != 96
+              ? cached.waveform
+              : null) ??
           DjTransitionSfxSynthesizer.computeSpectralWaveformSummary(
             audioSamples,
             sampleRate: sampleRate,
@@ -168,12 +170,16 @@ class DjVmTrackLoaderController {
         deckId,
         DjBeatGrid(bpm: cached.bpm, offsetMs: cached.offsetMs),
       );
-    } else if (filePath != null && filePath.isNotEmpty) {
+    }
+    if ((cached == null || cached.waveform.length == 96) &&
+        filePath != null &&
+        filePath.isNotEmpty) {
       unawaited(
         ctx.saveTrackAnalysis(
           filePath,
           DjTrackAnalysisEntry(
             bpm: resolvedBpm,
+            offsetMs: cached?.offsetMs ?? 0,
             camelotCode: analysis.camelotCode,
             durationMs: durationMs,
             waveform: analysis.spectralSummary,
@@ -365,7 +371,7 @@ class DjVmTrackLoaderController {
         title: finalTitle,
         bpm: bpm,
       );
-      final analysis = cached == null
+      final analysis = cached == null || cached.waveform.length == 96
           ? await ctx.deckAudioPlayer.analyzeLocalFile(filePath)
           : null;
       final isCurrentGeneration = isDeckA
@@ -377,7 +383,7 @@ class DjVmTrackLoaderController {
       final durationMs =
           cached?.durationMs ?? analysis?.duration.inMilliseconds ?? 180000;
       final summary =
-          cached?.waveform ??
+          (analysis == null ? cached?.waveform : null) ??
           [
             if (analysis != null)
               for (var i = 0; i + 2 < analysis.waveformBands.length; i += 3)
@@ -402,12 +408,14 @@ class DjVmTrackLoaderController {
           deckId,
           DjBeatGrid(bpm: cached.bpm, offsetMs: cached.offsetMs),
         );
-      } else if (analysis != null) {
+      }
+      if (analysis != null) {
         unawaited(
           ctx.saveTrackAnalysis(
             filePath,
             DjTrackAnalysisEntry(
               bpm: resolvedBpm,
+              offsetMs: cached?.offsetMs ?? 0,
               camelotCode: key,
               durationMs: durationMs,
               waveform: summary,
