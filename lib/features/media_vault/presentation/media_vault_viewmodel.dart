@@ -284,6 +284,26 @@ class MediaVaultViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
+  void setTimelineGridMode(TimelineGridMode mode) {
+    _timeline = _timeline.copyWith(gridMode: mode);
+    notifyListeners();
+  }
+
+  void setTimelineMeter(int numerator, int denominator) {
+    if (numerator < 1 ||
+        numerator > 32 ||
+        denominator < 1 ||
+        denominator > 32 ||
+        (denominator & (denominator - 1)) != 0) {
+      return;
+    }
+    _timeline = _timeline.copyWith(
+      meterNumerator: numerator,
+      meterDenominator: denominator,
+    );
+    notifyListeners();
+  }
+
   void toggleSnapToBeatgrid() {
     _timeline = _timeline.copyWith(snapToBeatgrid: !_timeline.snapToBeatgrid);
     notifyListeners();
