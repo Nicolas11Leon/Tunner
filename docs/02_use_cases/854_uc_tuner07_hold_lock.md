@@ -1,4 +1,4 @@
-# UC-850: Confirmación de nota estable
+# UC-854: Confirmación de nota estable
 - Actor: músico
 - Estado: Review
 - Fase: Fase 1

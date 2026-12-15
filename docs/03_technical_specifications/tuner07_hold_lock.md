@@ -31,4 +31,4 @@ Estado constante y trabajo O(1) por evento; sin bucles de espera.
 Pruebas de frontera temporal, tolerancia, cambios de nota, silencio e indicador; análisis y CI.
 
 ## 7. Referencias
-UC-850 y la especificación del afinador histórico UC-23.
+UC-854 y la especificación del afinador histórico UC-23.
