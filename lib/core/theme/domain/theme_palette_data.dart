@@ -8,6 +8,7 @@ enum TunnerThemeMode {
   acousticWood,
   nordicFrost,
   custom,
+  stageHighContrast,
 }
 
 /// Representacion Pure Dart e inmutable de una paleta de tema de Tunner.

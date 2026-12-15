@@ -3,6 +3,33 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:tunner/features/acoustic_lab/domain/harmonic_series_analyzer.dart';
 
 void main() {
+  test('Partial ratios use H1 even when H2 is louder', () {
+    const h1 = HarmonicBarEntity(
+      harmonicNumber: 1,
+      frequencyHz: 440,
+      relativeAmplitude: 0.5,
+      dbLevel: -6,
+      intervalLabel: 'H1',
+    );
+    const h2 = HarmonicBarEntity(
+      harmonicNumber: 2,
+      frequencyHz: 880,
+      relativeAmplitude: 1,
+      dbLevel: 0,
+      intervalLabel: 'H2',
+    );
+    const result = TimbreAnalysisResult(
+      fundamentalHz: 440,
+      harmonics: [h1, h2],
+      spectralCentroidHz: 0,
+      totalHarmonicDistortionPercent: 0,
+      timbreClassification: '',
+    );
+    expect(result.ratioToFundamental(h1), 1);
+    expect(result.ratioToFundamental(h2), 2);
+    expect(TimbreAnalysisResult.empty.ratioToFundamental(h2), isNull);
+  });
+
   group('HarmonicSeriesAnalyzer Tests', () {
     const analyzer = HarmonicSeriesAnalyzer(maxHarmonics: 8);
 

@@ -1,8 +1,10 @@
 import 'dart:async';
+import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import '../../../../core/audio/domain/canonical_wav_codec.dart';
 import '../../domain/dj_action.dart';
+import '../../domain/dj_track_history.dart';
 import '../../domain/dj_channel_fx_entity.dart';
 import '../../domain/dj_crossfader_entity.dart';
 import 'dj_vm_context.dart';
@@ -235,6 +237,29 @@ class DjVmMixerFxController {
     ctx.orchestrator.clearRecording();
     ctx.lastRecordedWavBytes = null;
     if (!ctx.isDisposed) ctx.notifyListeners();
+  }
+
+  Future<bool> exportTrackHistory(DjTrackHistoryFormat format) async {
+    final history = ctx.orchestrator.trackHistory;
+    if (history.entries.isEmpty ||
+        (format == DjTrackHistoryFormat.m3u && !history.hasPlayablePaths)) {
+      return false;
+    }
+    final filename =
+        'dj_history_${DateTime.now().microsecondsSinceEpoch}.${format.name}';
+    try {
+      await ctx.fileSystemRepository.saveFile(
+        relativePath: filename,
+        bytes: Uint8List.fromList(utf8.encode(history.export(format))),
+      );
+      return true;
+    } catch (error) {
+      ctx.logger.warning(
+        'DjTrackHistory',
+        'No se pudo guardar el historial: $error',
+      );
+      return false;
+    }
   }
 
   /// Persiste la última sesión como WAV dentro del workspace configurado.

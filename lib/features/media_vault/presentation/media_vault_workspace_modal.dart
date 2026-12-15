@@ -1,14 +1,16 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart' show listEquals;
+import 'package:provider/provider.dart';
 import '../../../core/design_system/studio_design_system.dart';
 
 import '../../../core/design_system/atoms/studio_theme_switcher.dart';
 import '../../../core/drag_drop/domain/studio_drag_payload.dart';
-import '../../../core/drag_drop/presentation/studio_draggable_card.dart';
 import '../domain/media_asset_entity.dart';
 import '../domain/media_synergy_target.dart';
 import '../domain/timeline_project_entity.dart';
 import 'media_vault_viewmodel.dart';
 import 'media_vault_timeline_panel.dart';
+import 'media_vault_asset_panel.dart';
 
 /// Full-featured Multimedia Vault, Synchronized Multi-Track Timeline (Drag & Drop),
 /// and Universal Import/Export Studio Modal styled with the atomized Tunner Studio
@@ -112,73 +114,71 @@ class _MediaVaultWorkspaceModalState extends State<MediaVaultWorkspaceModal> {
   Widget build(BuildContext context) {
     final tokens = StudioThemeScope.of(context);
 
-    return ListenableBuilder(
-      listenable: widget.viewModel,
-      builder: (context, _) {
-        final vm = widget.viewModel;
-        final assets = vm.filteredAssets;
-        final timeline = vm.timeline;
+    final vm = widget.viewModel;
+    Widget timelinePanel() => ListenableBuilder(
+      listenable: vm,
+      builder: (context, _) => MediaVaultTimelinePanel(
+        viewModel: vm,
+        timeline: vm.timeline,
+        tokens: tokens,
+      ),
+    );
 
-        return Scaffold(
-          key: const Key('media_vault_workspace_modal'),
-          backgroundColor: tokens.canvasBackground,
-          body: SafeArea(
-            child: Column(
-              children: <Widget>[
-                _buildTopMenuBar(tokens),
-                _buildTransportToolbar(vm, timeline, tokens),
-                if (vm.exportProgress != null)
-                  LinearProgressIndicator(value: vm.exportProgress),
-                Expanded(
-                  child: Padding(
-                    padding: const EdgeInsets.all(6),
-                    child: LayoutBuilder(
-                      builder: (context, constraints) {
-                        final isNarrow = constraints.maxWidth < 720;
-                        if (isNarrow) {
-                          return Column(
-                            children: <Widget>[
-                              SizedBox(
-                                height: constraints.maxHeight * 0.42,
-                                child: _buildVaultPanel(vm, assets, tokens),
-                              ),
-                              const SizedBox(height: 6),
-                              Expanded(
-                                child: MediaVaultTimelinePanel(
-                                  viewModel: vm,
-                                  timeline: timeline,
-                                  tokens: tokens,
-                                ),
-                              ),
-                            ],
-                          );
-                        }
-                        return Row(
-                          children: <Widget>[
-                            SizedBox(
-                              width: 310,
-                              child: _buildVaultPanel(vm, assets, tokens),
-                            ),
-                            const SizedBox(width: 6),
-                            Expanded(
-                              child: MediaVaultTimelinePanel(
-                                viewModel: vm,
-                                timeline: timeline,
-                                tokens: tokens,
-                              ),
-                            ),
-                          ],
-                        );
-                      },
-                    ),
-                  ),
-                ),
-                _buildStatusFooter(vm, tokens),
-              ],
+    return Scaffold(
+      key: const Key('media_vault_workspace_modal'),
+      backgroundColor: tokens.canvasBackground,
+      body: SafeArea(
+        child: Column(
+          children: <Widget>[
+            ListenableBuilder(
+              listenable: vm,
+              builder: (context, _) => Column(
+                children: [
+                  _buildTopMenuBar(tokens),
+                  _buildTransportToolbar(vm, vm.timeline, tokens),
+                  if (vm.exportProgress != null)
+                    LinearProgressIndicator(value: vm.exportProgress),
+                ],
+              ),
             ),
-          ),
-        );
-      },
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.all(6),
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    if (constraints.maxWidth < 720) {
+                      return Column(
+                        children: [
+                          SizedBox(
+                            height: constraints.maxHeight * 0.42,
+                            child: _buildVaultPanel(vm, tokens),
+                          ),
+                          const SizedBox(height: 6),
+                          Expanded(child: timelinePanel()),
+                        ],
+                      );
+                    }
+                    return Row(
+                      children: [
+                        SizedBox(
+                          width: 310,
+                          child: _buildVaultPanel(vm, tokens),
+                        ),
+                        const SizedBox(width: 6),
+                        Expanded(child: timelinePanel()),
+                      ],
+                    );
+                  },
+                ),
+              ),
+            ),
+            ListenableBuilder(
+              listenable: vm,
+              builder: (context, _) => _buildStatusFooter(vm, tokens),
+            ),
+          ],
+        ),
+      ),
     );
   }
 
@@ -359,276 +359,33 @@ class _MediaVaultWorkspaceModalState extends State<MediaVaultWorkspaceModal> {
     );
   }
 
-  Widget _buildVaultPanel(
-    MediaVaultViewModel vm,
-    List<MediaAssetEntity> assets,
-    StudioDesignTokens tokens,
-  ) {
-    return StudioPanel(
-      title: 'Boveda de Activos (${assets.length})',
-      padding: const EdgeInsets.all(8),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: <Widget>[
-          TextField(
-            key: const Key('media_vault_search_field'),
-            controller: _searchController,
-            onChanged: vm.setSearchQuery,
-            style: TextStyle(color: tokens.textPrimary, fontSize: 12),
-            decoration: InputDecoration(
-              hintText: 'Filtrar por nombre, tipo, BPM o Camelot...',
-              hintStyle: TextStyle(color: tokens.textMuted, fontSize: 11),
-              prefixIcon: Padding(
-                padding: const EdgeInsets.all(10),
-                child: StudioIcon(
-                  StudioIconId.uiSearch,
-                  color: tokens.textMuted,
-                  size: 16,
-                  tintCustomAsset: true,
-                ),
-              ),
-              filled: true,
-              fillColor: tokens.inputSurface,
-              isDense: true,
-              contentPadding: const EdgeInsets.symmetric(vertical: 8),
-              enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(tokens.radiusSmall),
-                borderSide: BorderSide(color: tokens.borderHairline),
-              ),
-              focusedBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(tokens.radiusSmall),
-                borderSide: BorderSide(color: tokens.borderFocus),
+  Widget _buildVaultPanel(MediaVaultViewModel vm, StudioDesignTokens tokens) {
+    return ListenableProvider<MediaVaultViewModel>.value(
+      value: vm,
+      child:
+          Selector<
+            MediaVaultViewModel,
+            (List<MediaAssetEntity>, MediaAssetKind?, String?)
+          >(
+            selector: (_, model) => (
+              model.filteredAssets,
+              model.kindFilter,
+              model.previewingAssetId,
+            ),
+            shouldRebuild: (previous, next) =>
+                !listEquals(previous.$1, next.$1) ||
+                previous.$2 != next.$2 ||
+                previous.$3 != next.$3,
+            builder: (context, selection, _) => RepaintBoundary(
+              child: MediaVaultAssetPanel(
+                vm: vm,
+                assets: selection.$1,
+                tokens: tokens,
+                searchController: _searchController,
+                payloadForAsset: MediaVaultWorkspaceModal.toStudioDragPayload,
               ),
             ),
           ),
-          const SizedBox(height: 8),
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              children: <Widget>[
-                StudioToggleChip(
-                  label: 'Todos',
-                  selected: vm.kindFilter == null,
-                  onTap: () => vm.setKindFilter(null),
-                ),
-                const SizedBox(width: 4),
-                ...MediaAssetKind.values.map(
-                  (kind) => Padding(
-                    padding: const EdgeInsets.only(right: 4),
-                    child: StudioToggleChip(
-                      label: kind.displayName,
-                      selected: vm.kindFilter == kind,
-                      onTap: () =>
-                          vm.setKindFilter(vm.kindFilter == kind ? null : kind),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 8),
-          Expanded(
-            child: assets.isEmpty
-                ? Center(
-                    child: Text(
-                      'Sin activos que coincidan con el filtro.',
-                      style: TextStyle(color: tokens.textMuted, fontSize: 11.5),
-                    ),
-                  )
-                : ListView.builder(
-                    itemCount: assets.length,
-                    itemBuilder: (context, index) {
-                      final asset = assets[index];
-                      return _buildDraggableAssetRow(vm, asset, tokens);
-                    },
-                  ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildDraggableAssetRow(
-    MediaVaultViewModel vm,
-    MediaAssetEntity asset,
-    StudioDesignTokens tokens,
-  ) {
-    final isPreviewing = vm.previewingAssetId == asset.id;
-    final row = Container(
-      key: Key('vault_asset_card_${asset.id}'),
-      margin: const EdgeInsets.only(bottom: 4),
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
-      decoration: BoxDecoration(
-        color: tokens.elevatedSurface,
-        borderRadius: BorderRadius.circular(tokens.radiusSmall),
-        border: Border.all(
-          color: tokens.borderHairline,
-          width: tokens.borderWidth,
-        ),
-      ),
-      child: Row(
-        children: <Widget>[
-          StudioDraggableCard(
-            key: Key('vault_asset_studio_drag_${asset.id}'),
-            payload: MediaVaultWorkspaceModal.toStudioDragPayload(asset),
-            child: Tooltip(
-              message: 'Arrastrar al Estudio (Studio DnD)',
-              child: Padding(
-                padding: const EdgeInsets.only(right: 6),
-                child: StudioIcon(
-                  StudioIconId.uiWorkspaceLayout,
-                  color: tokens.textMuted,
-                  size: 13,
-                  tintCustomAsset: true,
-                ),
-              ),
-            ),
-          ),
-          StudioIcon(
-            _iconForKind(asset.kind),
-            color: tokens.accentSecondary,
-            size: 16,
-            tintCustomAsset: true,
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Text(
-                  asset.title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: tokens.textPrimary,
-                    fontWeight: FontWeight.w600,
-                    fontSize: 12,
-                  ),
-                ),
-                const SizedBox(height: 3),
-                Wrap(
-                  spacing: 4,
-                  runSpacing: 2,
-                  children: <Widget>[
-                    StudioBadge(label: asset.kind.displayName),
-                    StudioBadge(label: '${asset.bpm.toStringAsFixed(0)} BPM'),
-                    StudioBadge(
-                      label: asset.camelotKey,
-                      accentColor: tokens.accentPrimary,
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-          IconButton(
-            key: Key('vault_asset_preview_btn_${asset.id}'),
-            tooltip: isPreviewing
-                ? 'Detener pre-escucha'
-                : 'Pre-escuchar activo',
-            padding: EdgeInsets.zero,
-            constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
-            visualDensity: VisualDensity.compact,
-            icon: StudioIcon(
-              isPreviewing
-                  ? StudioIconId.transportStop
-                  : StudioIconId.transportPlay,
-              color: isPreviewing ? tokens.accentPrimary : tokens.textSecondary,
-              size: 18,
-              tintCustomAsset: true,
-            ),
-            onPressed: () => vm.togglePreviewAsset(asset.id),
-          ),
-          PopupMenuButton<String>(
-            key: Key('vault_asset_actions_${asset.id}'),
-            icon: StudioIcon(
-              StudioIconId.uiSettings,
-              tintCustomAsset: true,
-              color: tokens.textSecondary,
-              size: 16,
-            ),
-            color: tokens.panelHeaderBackground,
-            tooltip: 'Sincronizar o agregar a pista',
-            onSelected: (value) {
-              if (value.startsWith('track:')) {
-                final trackId = value.substring('track:'.length);
-                vm.dropAssetOnTrack(asset: asset, trackId: trackId);
-              } else if (value.startsWith('tool:')) {
-                final targetName = value.substring('tool:'.length);
-                final target = MediaSynergyTarget.values.firstWhere(
-                  (t) => t.name == targetName,
-                );
-                vm.dispatchAssetToTool(asset, target);
-              }
-            },
-            itemBuilder: (_) => <PopupMenuEntry<String>>[
-              PopupMenuItem<String>(
-                value: 'track:track_deck_a',
-                child: Text(
-                  'Agregar a Pista Deck A',
-                  style: TextStyle(color: tokens.textPrimary, fontSize: 12),
-                ),
-              ),
-              PopupMenuItem<String>(
-                value: 'track:track_deck_b',
-                child: Text(
-                  'Agregar a Pista Deck B',
-                  style: TextStyle(color: tokens.textPrimary, fontSize: 12),
-                ),
-              ),
-              PopupMenuItem<String>(
-                value: 'track:track_score_midi',
-                child: Text(
-                  'Agregar a Pista Partitura / MIDI',
-                  style: TextStyle(color: tokens.textPrimary, fontSize: 12),
-                ),
-              ),
-              PopupMenuItem<String>(
-                value: 'track:track_sampler_sfx',
-                child: Text(
-                  'Agregar a Pista Sampler / SFX',
-                  style: TextStyle(color: tokens.textPrimary, fontSize: 12),
-                ),
-              ),
-              const PopupMenuDivider(),
-              ...MediaSynergyTarget.values.map(
-                (target) => PopupMenuItem<String>(
-                  value: 'tool:${target.name}',
-                  child: Text(
-                    'Enviar a ${target.displayName}',
-                    style: TextStyle(color: tokens.textPrimary, fontSize: 12),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-
-    return Draggable<MediaAssetEntity>(
-      data: asset,
-      feedback: Material(
-        color: Colors.transparent,
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-          decoration: BoxDecoration(
-            color: tokens.accentPrimary,
-            borderRadius: BorderRadius.circular(tokens.radiusSmall),
-            border: Border.all(color: tokens.borderFocus),
-          ),
-          child: Text(
-            asset.title,
-            style: TextStyle(
-              color: tokens.textOnAccent,
-              fontWeight: FontWeight.w600,
-              fontSize: 11.5,
-            ),
-          ),
-        ),
-      ),
-      childWhenDragging: Opacity(opacity: 0.4, child: row),
-      child: row,
     );
   }
 
@@ -650,22 +407,5 @@ class _MediaVaultWorkspaceModalState extends State<MediaVaultWorkspaceModal> {
         style: TextStyle(color: tokens.textSecondary, fontSize: 11),
       ),
     );
-  }
-
-  StudioIconId _iconForKind(MediaAssetKind kind) {
-    switch (kind) {
-      case MediaAssetKind.audioTrack:
-        return StudioIconId.fileWavAudio;
-      case MediaAssetKind.stem:
-        return StudioIconId.moduleSpectrogram;
-      case MediaAssetKind.sheetMusic:
-        return StudioIconId.fileMusicXmlMidi;
-      case MediaAssetKind.midiSequence:
-        return StudioIconId.modulePianoRoll;
-      case MediaAssetKind.practiceRecording:
-        return StudioIconId.audioMicOn;
-      case MediaAssetKind.djSessionPreset:
-        return StudioIconId.filePreset;
-    }
   }
 }

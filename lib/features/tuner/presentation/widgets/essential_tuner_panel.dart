@@ -43,6 +43,7 @@ class EssentialTunerPanel extends StatelessWidget {
             ? telemetry.cents
             : viewModel.cents;
         final isListening = telemetry.isRecording || viewModel.isRecording;
+        final stageMode = palette.id == TunnerThemePalette.stageHighContrast.id;
         final isInTune = cents.abs() <= 5.0 && effectiveFreq > 0;
         final centsColor = isInTune
             ? palette.correctPitchColor
@@ -159,17 +160,20 @@ class EssentialTunerPanel extends StatelessWidget {
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Text(
-                        displayNote,
-                        key: const Key('essential_note_display'),
-                        style: TextStyle(
-                          fontSize: 72,
-                          fontWeight: FontWeight.w900,
-                          color: isInTune
-                              ? palette.correctPitchColor
-                              : palette.textColor,
-                          letterSpacing: -1,
-                          fontFamily: 'monospace',
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          displayNote,
+                          key: const Key('essential_note_display'),
+                          style: TextStyle(
+                            fontSize: stageMode ? 120 : 72,
+                            fontWeight: FontWeight.w900,
+                            color: isInTune
+                                ? palette.correctPitchColor
+                                : palette.textColor,
+                            letterSpacing: -1,
+                            fontFamily: 'monospace',
+                          ),
                         ),
                       ),
                       if (viewModel.hasTransposition &&
@@ -210,7 +214,7 @@ class EssentialTunerPanel extends StatelessWidget {
                             ? "${effectiveFreq.toStringAsFixed(1)} Hz"
                             : "-- Hz",
                         style: TextStyle(
-                          fontSize: 18,
+                          fontSize: stageMode ? 28 : 18,
                           fontWeight: FontWeight.w600,
                           color: palette.textMutedColor,
                           fontFamily: 'monospace',
@@ -237,7 +241,7 @@ class EssentialTunerPanel extends StatelessWidget {
                               : "ESPERANDO AUDIO",
                           style: TextStyle(
                             color: centsColor,
-                            fontSize: 13,
+                            fontSize: stageMode ? 22 : 13,
                             fontWeight: FontWeight.bold,
                             letterSpacing: 0.5,
                           ),
@@ -250,6 +254,7 @@ class EssentialTunerPanel extends StatelessWidget {
 
                 // Afinador Estroboscópico de Alta Precisión (suscripción atómica 60 Hz)
                 StrobeTunerWidget(
+                  isNoteHeld: telemetry.isNoteHeld,
                   cents: cents,
                   frequency: effectiveFreq,
                   noteName: viewModel.hasTransposition

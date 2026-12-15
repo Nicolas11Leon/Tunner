@@ -37,12 +37,20 @@ class _LazyIndexedStackState extends State<LazyIndexedStack> {
       _visited[widget.index] = true;
     }
 
-    return IndexedStack(
-      index: widget.index,
-      children: [
-        for (int i = 0; i < widget.children.length; i++)
-          _visited[i] ? widget.children[i] : const SizedBox.shrink(),
-      ],
+    return FocusTraversalGroup(
+      policy: ReadingOrderTraversalPolicy(),
+      child: IndexedStack(
+        index: widget.index,
+        children: [
+          for (int i = 0; i < widget.children.length; i++)
+            _visited[i]
+                ? ExcludeFocus(
+                    excluding: i != widget.index,
+                    child: widget.children[i],
+                  )
+                : const SizedBox.shrink(),
+        ],
+      ),
     );
   }
 }

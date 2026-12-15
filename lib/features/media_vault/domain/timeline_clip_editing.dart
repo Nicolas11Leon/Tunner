@@ -127,6 +127,33 @@ extension TimelineClipEditing on TimelineProjectEntity {
     );
   }
 
+  /// Updates non destructive gain and polarity for a single clip.
+  TimelineProjectEntity setClipMix({
+    required String trackId,
+    required String clipId,
+    required double gain,
+    required bool polarityInverted,
+  }) => copyWith(
+    tracks: tracks
+        .map((track) {
+          if (track.trackId != trackId) return track;
+          return track.copyWith(
+            clips: track.clips
+                .map((clip) {
+                  if (clip.clipId != clipId) return clip;
+                  return clip.copyWith(
+                    gain: gain.isFinite
+                        ? gain.clamp(0.0, TimelineClipEntity.maxGain)
+                        : 1.0,
+                    polarityInverted: polarityInverted,
+                  );
+                })
+                .toList(growable: false),
+          );
+        })
+        .toList(growable: false),
+  );
+
   TimelineProjectEntity setClipFades({
     required String trackId,
     required String clipId,
