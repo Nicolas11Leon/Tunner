@@ -22,6 +22,7 @@ import '../../domain/dj_channel_fx_entity.dart';
 import '../../domain/dj_controller_profile_entity.dart';
 import '../../domain/dj_crossfader_entity.dart';
 import '../../domain/dj_cue_monitor_entity.dart';
+import '../../domain/dj_cue_routing_port.dart';
 import '../../domain/dj_deck_entity.dart';
 import '../../domain/dj_hot_cue_bank.dart';
 import '../../domain/dj_harmonic_camelot_engine.dart';
@@ -51,6 +52,31 @@ class DjVmContext {
   final IDjConsoleBlueprintStorageService blueprintStorageService;
   final IStudioLogger logger;
   late final DjGamepadInputService inputService;
+
+  ({bool enabled, bool a, bool b})? _lastCueRouting;
+
+  bool get supportsSplitCue {
+    final player = deckAudioPlayer;
+    return player is! IDjCueRoutingPlayer ||
+        (player as IDjCueRoutingPlayer).supportsSplitCue;
+  }
+
+  void syncCueRouting() {
+    final player = deckAudioPlayer;
+    if (player is! IDjCueRoutingPlayer) return;
+    final state = (
+      enabled: cueMonitor.isSplitCueActive,
+      a: cueMonitor.cueDeckA,
+      b: cueMonitor.cueDeckB,
+    );
+    if (state == _lastCueRouting) return;
+    (player as IDjCueRoutingPlayer).setSplitCue(
+      enabled: state.enabled,
+      cueA: state.a,
+      cueB: state.b,
+    );
+    _lastCueRouting = state;
+  }
 
   Timer? playbackTicker;
   Timer? momentaryLedTimer;
@@ -221,6 +247,7 @@ class DjVmContext {
 
   void notifyListeners() {
     if (isDisposed) return;
+    syncCueRouting();
     syncTickerLifecycle();
     onNotifyListeners?.call();
   }

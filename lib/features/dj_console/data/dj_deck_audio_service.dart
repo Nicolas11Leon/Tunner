@@ -13,17 +13,16 @@ import '../../../core/logging/domain/i_studio_logger.dart';
 import '../../audio_synthesizer/data/native_audio_engine_ffi.dart';
 import '../../audio_synthesizer/data/native_studio_audio_engine.dart';
 import '../domain/dj_deck_audio_graph_port.dart';
+import '../domain/dj_cue_routing_port.dart';
 import '../domain/dj_local_file_analysis.dart';
 import '../domain/dj_fader_law.dart';
 import '../domain/i_dj_deck_audio_player.dart';
 import 'dj_deck_audio_helpers.dart';
 import 'dj_local_file_audio_source.dart';
 
-/// Implementacion de infraestructura para la emision de audio real en la Consola DJ.
-/// Conecta Deck A y Deck B tanto al motor de canales [IStudioAudioEngine] como al
-/// grafo nativo pull-based en C11 [NativeAudioEngineFfi] (EQ Biquad LR4, Filtro Bipolar,
-/// Delay, Freeverb 8+4, WSOLA/Sinc, fader en dB y loop: false por defecto).
-class DjDeckAudioService implements IDjDeckAudioPlayer, IDjDeckAudioGraphFx {
+/// Conecta los decks al motor de canales y al grafo nativo de audio.
+class DjDeckAudioService
+    implements IDjDeckAudioPlayer, IDjDeckAudioGraphFx, IDjCueRoutingPlayer {
   static const int _maxBufferedFallbackBytes = 50 * 1024 * 1024;
   static const int _trackDeckA = 7;
   static const int _trackDeckB = 8;
@@ -158,12 +157,9 @@ class DjDeckAudioService implements IDjDeckAudioPlayer, IDjDeckAudioGraphFx {
     g.setBusReverbMix(_busReverb, wet: 1.0, width: 1.0, bypassed: true);
   }
 
-  /// Retorna la instancia del motor de audio central asignado a la consola DJ.
   IStudioAudioEngine get audioEngine => _audioEngine;
 
-  /// Retorna el motor nativo de grafo pull C11 asociado a los decks (si esta disponible).
   NativeAudioEngineFfi? get graphEngine => _graphEngine;
-
   @override
   Future<bool> supportsLocalFilePath(String filePath) async {
     return DjLocalFileAudioSource.supportsPath(_graphEngine, filePath);
@@ -177,8 +173,7 @@ class DjDeckAudioService implements IDjDeckAudioPlayer, IDjDeckAudioGraphFx {
   int _trackIndexFor(String deckId) =>
       deckId.toUpperCase() == 'B' ? _trackDeckB : _trackDeckA;
 
-  /// Bandera estática inyectable para pruebas unitarias y de widgets (FakeAsync),
-  /// donde `Isolate.run` no progresa. Evitar variables de entorno de test en lib/.
+  /// Permite ejecutar el análisis sin isolates en pruebas con FakeAsync.
   static bool runInIsolate = true;
 
   Future<void> _ensureDemoGrooveLoaded(bool isDeckA) async {
@@ -500,6 +495,20 @@ class DjDeckAudioService implements IDjDeckAudioPlayer, IDjDeckAudioGraphFx {
   }
 
   @override
+  bool get supportsSplitCue => _graphEngine?.isNativeAvailable ?? false;
+  @override
+  void setSplitCue({
+    required bool enabled,
+    required bool cueA,
+    required bool cueB,
+  }) {
+    _graphEngine?.setSplitCue(
+      enabled: enabled,
+      trackMask: (cueA ? 1 << _trackDeckA : 0) | (cueB ? 1 << _trackDeckB : 0),
+    );
+  }
+
+  @override
   Future<void> setDeckVolume(String deckId, double volume) async {
     final isDeckA = deckId.toUpperCase() == 'A';
     final clamped = volume.clamp(0.0, 1.0);
@@ -663,7 +672,6 @@ class DjDeckAudioService implements IDjDeckAudioPlayer, IDjDeckAudioGraphFx {
     }
   }
 
-  /// Renderiza un bloque determinista desde el grafo nativo (util para telemetria y pruebas).
   int renderGraphBlock(Float32List leftOut, Float32List rightOut) {
     final g = _graphEngine;
     if (g == null || !g.isNativeAvailable) return -1;

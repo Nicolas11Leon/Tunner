@@ -32,6 +32,7 @@ TUNNER_ENGINE_EXPORT TunnerAudioEngine* tunner_engine_create(
     atomic_init(&engine->capture_ring.write_idx, 0u);
     atomic_init(&engine->capture_ring.read_idx, 0u);
     atomic_init(&engine->master_capture_enabled, 0);
+    atomic_init(&engine->split_cue_config, 0u);
     atomic_init(&engine->master_capture_ring.write_idx, 0u);
     atomic_init(&engine->master_capture_ring.read_idx, 0u);
 
@@ -498,5 +499,15 @@ TUNNER_ENGINE_EXPORT int32_t tunner_engine_set_master_capture_enabled(
     } else {
         atomic_store_explicit(&engine->master_capture_enabled, 0, memory_order_release);
     }
+    return 0;
+}
+
+TUNNER_ENGINE_EXPORT int32_t tunner_engine_set_split_cue(
+    TunnerAudioEngine* engine, uint32_t enabled, uint32_t track_mask
+) {
+    const uint32_t valid_mask = (1u << TUNNER_ENGINE_MAX_TRACKS) - 1u;
+    if (engine == NULL || (track_mask & ~valid_mask) != 0u) return -1;
+    atomic_store_explicit(&engine->split_cue_config,
+        (enabled ? 0x80000000u : 0u) | track_mask, memory_order_release);
     return 0;
 }

@@ -1,6 +1,13 @@
 part of 'native_audio_engine_ffi.dart';
 
 mixin _NativeEnginePcm on _NativeEngineBindings {
+  int setSplitCue({required bool enabled, required int trackMask}) {
+    if (!isNativeAvailable || trackMask < 0 || trackMask >= (1 << maxTracks)) {
+      return -1;
+    }
+    return _nativeSetSplitCue(_res.enginePtr, enabled ? 1 : 0, trackMask);
+  }
+
   int startFileStream(int trackIndex, String filePath) {
     if (!isNativeAvailable ||
         trackIndex < 0 ||

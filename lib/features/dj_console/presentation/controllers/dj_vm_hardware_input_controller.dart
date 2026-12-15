@@ -3,10 +3,10 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import '../../../instrument/domain/procedural_instrument_synthesizer.dart';
-import '../../domain/dj_audio_processor.dart';
 import '../../domain/dj_hardware_catalog.dart';
 import '../../domain/dj_transition_sfx_synthesizer.dart';
 import '../../domain/dj_action.dart';
+import '../../domain/dj_split_cue_matrix.dart';
 import '../../domain/dj_keymap_profile_entity.dart';
 import '../../domain/dj_sampler_bank_entity.dart';
 import '../../domain/dj_skin_zone_entity.dart';
@@ -222,12 +222,13 @@ class DjVmHardwareInputController {
   }
 
   void toggleSplitCue() {
+    if (!ctx.supportsSplitCue) return;
     ctx.orchestrator.toggleSplitCue();
     if (!ctx.isDisposed) ctx.notifyListeners();
   }
 
-  /// Genera un búfer estéreo Split-Cue en tiempo real (Izquierda: Master, Derecha: Cue Monitor PFL)
-  /// utilizando [DjAudioProcessor.encodeSplitCueStereo].
+  /// Genera un búfer estéreo Split-Cue en tiempo real (Izquierda: Cue Monitor PFL, Derecha: Master)
+  /// utilizando la matriz de canales de preescucha.
   Float32List generateSplitCueChunk({
     required Float32List sliceA,
     required Float32List sliceB,
@@ -256,10 +257,7 @@ class DjVmHardwareInputController {
       gainB: 1.0,
     );
 
-    return ctx.audioProcessor.encodeSplitCueStereo(
-      masterMono: masterMono,
-      cueMono: cueMono,
-    );
+    return DjSplitCueMatrix.encode(masterMono: masterMono, cueMono: cueMono);
   }
 
   /// Ejecuta una coreografía automatizada de 15 segundos para pruebas integrales de todos los subsistemas.
@@ -363,6 +361,7 @@ class DjVmHardwareInputController {
   }
 
   void executeAction(DjAction action) {
+    if (action == DjAction.toggleSplitCue && !ctx.supportsSplitCue) return;
     ctx.triggerMomentaryPulse(action);
     final hotCueDeck = DjHotCueActions.deck(action);
     final slot = DjHotCueActions.slot(action);

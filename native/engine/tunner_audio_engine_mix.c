@@ -169,6 +169,17 @@ TUNNER_ENGINE_INTERNAL void _tunner_process_chunk(
 
     }
 
+    const uint32_t split_config = atomic_load_explicit(
+        &engine->split_cue_config, memory_order_acquire);
+    const int split_enabled = (split_config & 0x80000000u) != 0u;
+    if (split_enabled) {
+        memset(engine->split_cue_block, 0, frames * sizeof(float));
+        if (!engine->split_cue_was_enabled) {
+            memset(engine->split_cue_delay, 0, sizeof(engine->split_cue_delay));
+        }
+    }
+    engine->split_cue_was_enabled = split_enabled ? 1u : 0u;
+
     /* 5. Mezclar con buffers completos disponibles para claves de cualquier índice. */
     for (uint32_t t = 0u; t < TUNNER_ENGINE_MAX_TRACKS; t++) {
         TunnerTrack* track = &engine->tracks[t];
@@ -180,8 +191,14 @@ TUNNER_ENGINE_INTERNAL void _tunner_process_chunk(
             _tunner_ramp_set(&track->audible_ramp, audible, engine->dezipper_ms, engine->sample_rate);
         }
         float t_peak = 0.0f;
+        const int cue_selected = split_enabled && !track->mute &&
+            (split_config & (1u << t)) != 0u;
 
         for (uint32_t i = 0u; i < frames; i++) {
+            if (cue_selected) {
+                engine->split_cue_block[i] +=
+                    0.5f * (track->block_left[i] + track->block_right[i]);
+            }
             float gain = _tunner_ramp_next(&track->gain_ramp) * _tunner_ramp_next(&track->audible_ramp);
             float pan_l = 0.0f;
             float pan_r = 0.0f;
@@ -377,13 +394,27 @@ TUNNER_ENGINE_INTERNAL void _tunner_process_chunk(
             out_r = delayed_r * g;
         }
 
+        float physical_l = out_l;
+        float physical_r = out_r;
+        if (split_enabled) {
+            float cue = engine->split_cue_block[i];
+            if (lim->enabled && lookahead > 0u) {
+                /* Match the master limiter's lookahead using its previous slot. */
+                uint32_t cue_pos = (lim->write_pos + lookahead - 1u) % lookahead;
+                float delayed_cue = engine->split_cue_delay[cue_pos];
+                engine->split_cue_delay[cue_pos] = cue;
+                cue = delayed_cue;
+            }
+            physical_l = isfinite(cue) ? fmaxf(-1.0f, fminf(1.0f, cue)) : 0.0f;
+            physical_r = 0.5f * (out_l + out_r);
+        }
         if (stereo_out != NULL) {
-            stereo_out[i * 2u] = out_l;
-            stereo_out[i * 2u + 1u] = out_r;
+            stereo_out[i * 2u] = physical_l;
+            stereo_out[i * 2u + 1u] = physical_r;
         }
         if (out_l_planar != NULL && out_r_planar != NULL) {
-            out_l_planar[i] = out_l;
-            out_r_planar[i] = out_r;
+            out_l_planar[i] = physical_l;
+            out_r_planar[i] = physical_r;
         }
         if (master_cap_on && m_written < m_avail_write) {
             uint32_t m_idx = (m_w + m_written) & TUNNER_MASTER_RING_MASK;
