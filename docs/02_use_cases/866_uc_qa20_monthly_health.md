@@ -1,4 +1,4 @@
-# UC-854 — Consultar informe de salud técnica
+# UC-866 — Consultar informe de salud técnica
 
 ## Actor y objetivo
 El mantenedor consulta las métricas de la revisión.

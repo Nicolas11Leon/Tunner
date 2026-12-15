@@ -2,7 +2,7 @@
 
 - Fase: 1
 - Estado: En progreso
-- ADR: 0360
+- ADR: 0362
 - Documento funcional: [Especificación](../03_technical_specifications/tuner14_statistics.md)
 
 ## 1. Alcance
