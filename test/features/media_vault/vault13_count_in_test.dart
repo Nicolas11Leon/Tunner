@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tunner/features/media_vault/domain/timeline_project_entity.dart';
 import 'package:tunner/features/media_vault/domain/vault_count_in.dart';
+import 'package:tunner/features/media_vault/presentation/vault_count_in_worker.dart';
 import 'package:tunner/features/media_vault/domain/vault_loopback_signal.dart';
 
 void main() {
@@ -10,7 +11,7 @@ void main() {
   final backing = VaultLoopbackSignal.wav(pcm, 32000);
 
   test('coloca pulsos según el compás y conserva el audio original', () async {
-    final result = await VaultCountIn.prepareAsync(
+    final result = await prepareVaultCountIn(
       backing: backing,
       bpm: 93.5,
       numerator: 6,

@@ -1,4 +1,3 @@
-import 'dart:isolate';
 import 'dart:typed_data';
 
 import '../../../core/audio/domain/canonical_wav_codec.dart';
@@ -7,22 +6,6 @@ import '../../audio_synthesizer/domain/pcm_wav_synthesizer.dart';
 /// Prepara un único WAV para que los clics y el acompañamiento compartan reloj.
 class VaultCountIn {
   const VaultCountIn._();
-
-  static Future<({Uint8List wav, Duration duration})> prepareAsync({
-    required Uint8List backing,
-    required double bpm,
-    required int numerator,
-    required int denominator,
-    required int bars,
-  }) => Isolate.run(
-    () => prepare(
-      backing: backing,
-      bpm: bpm,
-      numerator: numerator,
-      denominator: denominator,
-      bars: bars,
-    ),
-  );
 
   static ({Uint8List wav, Duration duration}) prepare({
     required Uint8List backing,

@@ -87,7 +87,7 @@ extension MediaVaultOverdubActions on MediaVaultViewModel {
       if (wav == null || _isDisposed) {
         throw StateError('No se pudo preparar la posición.');
       }
-      final prepared = await VaultCountIn.prepareAsync(
+      final prepared = await prepareVaultCountIn(
         backing: wav,
         bpm: _timeline.masterBpm,
         numerator: _timeline.meterNumerator,
