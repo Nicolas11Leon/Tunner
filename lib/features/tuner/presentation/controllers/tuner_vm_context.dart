@@ -1,4 +1,5 @@
 import '../../../guided_lessons/domain/i_study_plan_store.dart';
+import '../../../pedagogy/domain/i_practice_motivation_store.dart';
 import 'dart:async';
 import 'package:flutter/foundation.dart';
 
@@ -88,6 +89,7 @@ class TunerVmContext {
   final AcousticEchoSuppressor echoSuppressor;
   final IPlatformFileGateway platformFileGateway;
   final IStudyPlanStore? studyPlanStore;
+  final IPracticeMotivationStore motivationStore;
   final IAudioTranscoderPort audioTranscoder;
   final ISoundFontSynthesizerService soundFontSynthesizer;
   final PolyphonicVoicePool polyphonicVoicePool;
@@ -173,6 +175,20 @@ class TunerVmContext {
     sessionHistory.add(report);
     if (sessionHistory.length > maxSessionHistoryEntries) {
       sessionHistory.removeAt(0);
+    }
+    if (report.totalNotes > 0) {
+      final seeds = [
+        for (final item in sessionHistory)
+          if (item.totalNotes > 0) item.timestamp,
+      ];
+      unawaited(
+        motivationStore
+            .record(report.timestamp, seeds)
+            .then(
+              (_) => notifyListeners(),
+              onError: (Object _) => notifyListeners(),
+            ),
+      );
     }
   }
 
@@ -342,6 +358,7 @@ class TunerVmContext {
     this.ownsSynthesizer = false,
     IPlatformFileGateway? platformFileGateway,
     this.studyPlanStore,
+    IPracticeMotivationStore? motivationStore,
     IAudioTranscoderPort? audioTranscoder,
     this.workspaceFileSystem,
     this.onStudioThemeIdChanged,
@@ -364,6 +381,7 @@ class TunerVmContext {
        echoSuppressor = echoSuppressor ?? AcousticEchoSuppressor(),
        platformFileGateway =
            platformFileGateway ?? const NoOpPlatformFileGateway(),
+       motivationStore = motivationStore ?? MemoryPracticeMotivationStore(),
        audioTranscoder = audioTranscoder ?? const NoOpAudioTranscoderPort(),
        multiToneDetector = multiToneDetector ?? PolyphonicMultiToneDetector(),
        soundFontSynthesizer =

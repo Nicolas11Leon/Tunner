@@ -445,7 +445,7 @@ class TunerMetronomePracticeController {
       recording: _ctx.recorderController.activeRecording,
     );
     _ctx.lastReport = report;
-    _ctx.sessionHistory.add(report);
+    _ctx.addSessionReport(report);
     unawaited(_ctx.triggerAutoSave());
   }
 

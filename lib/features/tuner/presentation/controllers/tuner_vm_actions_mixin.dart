@@ -545,6 +545,21 @@ mixin TunerVmActionsMixin on TunerVmBase {
     return plan != null;
   }
 
+  List<DateTime> _motivationSeeds() => [
+    for (final report in vmCtx.sessionHistory)
+      if (report.totalNotes > 0) report.timestamp,
+  ];
+
+  Future<void> loadPracticeMotivation() async {
+    await vmCtx.motivationStore.load(_motivationSeeds());
+    vmCtx.notifyListeners();
+  }
+
+  Future<void> setWeeklyPracticeGoal(int goal) async {
+    await vmCtx.motivationStore.setGoal(goal, _motivationSeeds());
+    vmCtx.notifyListeners();
+  }
+
   void startGuidedLesson(GuidedLessonEntity lesson) => vmCtx
       .vocalPedagogyController
       .startGuidedLesson(lesson, toleranceCents: vmCtx.centsTolerance);

@@ -1,4 +1,5 @@
 import '../../guided_lessons/domain/i_study_plan_store.dart';
+import '../../pedagogy/domain/i_practice_motivation_store.dart';
 import 'dart:async';
 import 'package:flutter/foundation.dart';
 
@@ -134,6 +135,7 @@ class TunerViewModel extends TunerVmBase
     bool ownsSynthesizer = false,
     IPlatformFileGateway? platformFileGateway,
     IStudyPlanStore? studyPlanStore,
+    IPracticeMotivationStore? motivationStore,
     IAudioTranscoderPort? audioTranscoder,
     IStudioWorkspaceFileSystem? workspaceFileSystem,
     void Function(String themeId)? onStudioThemeIdChanged,
@@ -174,6 +176,7 @@ class TunerViewModel extends TunerVmBase
          ownsSynthesizer: ownsSynthesizer,
          platformFileGateway: platformFileGateway,
          studyPlanStore: studyPlanStore,
+         motivationStore: motivationStore,
          audioTranscoder: audioTranscoder,
          workspaceFileSystem: workspaceFileSystem,
          onStudioThemeIdChanged: onStudioThemeIdChanged,
