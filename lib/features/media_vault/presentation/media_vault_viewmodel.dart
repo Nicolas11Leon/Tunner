@@ -274,21 +274,6 @@ class MediaVaultViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Changes only the visual height; clip times remain unchanged.
-  void setTrackHeight(double height) {
-    if (!height.isFinite) return;
-    final next = height.clamp(56.0, 160.0);
-    if (_trackHeight == next) return;
-    _trackHeight = next;
-    notifyListeners();
-  }
-
-  void setZoom(double pixelsPerSecond) {
-    if (!pixelsPerSecond.isFinite) return;
-    _pixelsPerSecond = pixelsPerSecond.clamp(30.0, 240.0);
-    notifyListeners();
-  }
-
   void setMasterBpm(double bpm) {
     _timeline = _timeline.copyWith(masterBpm: bpm.clamp(40.0, 240.0));
     notifyListeners();
