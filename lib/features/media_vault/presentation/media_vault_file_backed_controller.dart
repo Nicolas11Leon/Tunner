@@ -112,6 +112,8 @@ class MediaVaultFileBackedController {
             ..write('@')
             ..write(clip.gain.toStringAsFixed(4))
             ..write('@')
+            ..write(clip.fades.toJson().toString())
+            ..write('@')
             ..write(asset?.sampleRate ?? 0)
             ..write('@')
             ..write(asset?.pcmSamples?.length ?? 0)

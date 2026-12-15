@@ -432,6 +432,8 @@ class TimelineMixdownIsolateHelper {
         final src = resolveAssetAudioAtTargetRate(clip.assetId);
         final startSample = ((clip.startMs / 1000.0) * targetRate).round();
         final clipGain = (track.volume * clip.gain).clamp(0.0, maxClipGain);
+        final fades = clip.fades;
+        final msPerSample = 1000.0 / targetRate;
 
         if (src != null && src.isNotEmpty) {
           final int srcTrimStart = ((clip.trimStartMs / 1000.0) * targetRate)
@@ -455,7 +457,10 @@ class TimelineMixdownIsolateHelper {
           for (int i = 0; i < maxLen; i++) {
             final dstIdx = startSample + i;
             if (dstIdx >= 0 && dstIdx < mixBuffer.length) {
-              mixBuffer[dstIdx] += src[srcTrimStart + i] * clipGain;
+              final envelope = fades.isActive
+                  ? fades.gainAt(i * msPerSample, clip.durationMs.toDouble())
+                  : 1.0;
+              mixBuffer[dstIdx] += src[srcTrimStart + i] * clipGain * envelope;
             }
           }
         } else {
@@ -471,7 +476,13 @@ class TimelineMixdownIsolateHelper {
             final dstIdx = startSample + i;
             if (dstIdx >= 0 && dstIdx < mixBuffer.length) {
               mixBuffer[dstIdx] +=
-                  s * env * placeholderClickPeakAmplitude * clipGain;
+                  s *
+                  env *
+                  placeholderClickPeakAmplitude *
+                  clipGain *
+                  (fades.isActive
+                      ? fades.gainAt(i * msPerSample, clickLen * msPerSample)
+                      : 1.0);
             }
           }
         }

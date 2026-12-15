@@ -19,6 +19,8 @@ import 'media_vault_playback_controller.dart';
 import 'media_vault_file_backed_controller.dart';
 import 'media_vault_wav_slicer.dart';
 
+part 'media_vault_clip_editing.dart';
+
 /// Presentation ViewModel coordinating the Multimedia Vault catalog,
 /// synchronized multi-track timeline, universal import/export, and
 /// decoupled dispatch toward other Tunner tools.
