@@ -141,9 +141,7 @@ mixin _ModularRackViewModelProjects on _ModularRackViewModelBase {
     String author = 'Tunner Artist',
     String notes = '',
   }) {
-    final toolPresets = _activeModules
-        .map((m) => TunnerToolPreset.fromModule(m))
-        .toList();
+    final toolPresets = _activeModules.map(_snapshotToolPreset).toList();
 
     final connections = signalBus.activeConnections.map((c) {
       return PatchbayRoutingConnection(
@@ -154,6 +152,9 @@ mixin _ModularRackViewModelProjects on _ModularRackViewModelBase {
         destinationPortId: c.destinationPort?.id,
         signalType: c.sourcePort.signalType,
         isBroadcast: c.scope == ConnectionScope.broadcast,
+        gain: c.gain,
+        isMuted: c.isMuted,
+        isEnabled: c.isEnabled,
       );
     }).toList();
 
@@ -163,6 +164,8 @@ mixin _ModularRackViewModelProjects on _ModularRackViewModelBase {
       projectId: 'proj_$now',
       projectName: projectName,
       author: author,
+      masterBpm: _tunerViewModel?.bpm.toDouble() ?? _lastProcessedBpm,
+      referenceA4Hz: _tunerViewModel?.referencePitch ?? _lastReferenceA4Hz,
       notes: notes,
       tools: toolPresets,
       patchConnections: connections,
@@ -181,7 +184,7 @@ mixin _ModularRackViewModelProjects on _ModularRackViewModelBase {
       final preset = package.tools[i];
       final mod = preset.toModuleEntity(
         i,
-        customId: 'mod_${preset.moduleTypeCode}_$i',
+        customId: preset.moduleId ?? 'mod_${preset.moduleTypeCode}_$i',
       );
       _activeModules.add(mod);
       _registerNodeForModule(mod, getAcceptedSignalsForType(mod.moduleType));
@@ -200,33 +203,104 @@ mixin _ModularRackViewModelProjects on _ModularRackViewModelBase {
       );
       if (sourcePort == null) continue;
 
-      if (conn.isBroadcast) {
-        signalBus.addConnection(ModuleConnection.broadcast(source: sourcePort));
-      } else if (conn.destinationModuleId != null &&
-          conn.destinationPortId != null) {
+      PortId? destination;
+      if (!conn.isBroadcast) {
         final destMod = _activeModules.cast<RackModuleEntity?>().firstWhere(
           (m) => m?.moduleId == conn.destinationModuleId,
           orElse: () => null,
         );
-        if (destMod != null) {
-          final destPort = destMod.inputPorts.cast<PortId?>().firstWhere(
-            (p) => p?.id == conn.destinationPortId,
-            orElse: () => null,
-          );
-          if (destPort != null) {
-            signalBus.addConnection(
-              ModuleConnection.pointToPoint(
-                source: sourcePort,
-                destination: destPort,
-              ),
-            );
-          }
+        destination = destMod?.inputPorts.cast<PortId?>().firstWhere(
+          (p) => p?.id == conn.destinationPortId,
+          orElse: () => null,
+        );
+        if (destination == null || !sourcePort.canConnectTo(destination)) {
+          continue;
         }
+      }
+      if (sourcePort.signalType != conn.signalType) continue;
+      try {
+        signalBus.addConnection(
+          ModuleConnection(
+            connectionId: conn.connectionId,
+            sourcePort: sourcePort,
+            destinationPort: destination,
+            scope: conn.isBroadcast
+                ? ConnectionScope.broadcast
+                : ConnectionScope.pointToPoint,
+            gain: conn.gain.isFinite ? conn.gain.clamp(0.0, 2.0) : 1.0,
+            isMuted: conn.isMuted,
+            isEnabled: conn.isEnabled,
+          ),
+        );
+      } on ArgumentError catch (error) {
+        _logger.warning('ModularRack', 'Ruta de proyecto omitida: $error');
       }
     }
 
     _reindexModules();
+    if (package.masterBpm.isFinite) {
+      _lastProcessedBpm = package.masterBpm.clamp(20.0, 300.0);
+    }
+    if (package.referenceA4Hz.isFinite && package.referenceA4Hz > 0) {
+      _lastReferenceA4Hz = package.referenceA4Hz;
+    }
+    final tuner = _tunerViewModel;
+    if (tuner != null) {
+      tuner.updateBpm(
+        package.masterBpm.isFinite
+            ? package.masterBpm.round().clamp(20, 300)
+            : 120,
+      );
+      if (package.referenceA4Hz.isFinite && package.referenceA4Hz > 0) {
+        tuner.setReferencePitch(package.referenceA4Hz);
+      }
+      for (final module in _activeModules) {
+        _restoreToolParameters(module);
+      }
+    }
     notifyListeners();
+  }
+
+  TunnerToolPreset _snapshotToolPreset(RackModuleEntity module) {
+    final tuner = _tunerViewModel;
+    final parameters = <String, dynamic>{...module.parameters};
+    if (tuner != null) {
+      if (module.moduleType == RackModuleType.vocalAutoTune) {
+        parameters['autoTune'] = tuner.autoTuneConfig.toJson();
+      }
+      if (module.moduleType == RackModuleType.harmonicDrone) {
+        parameters['drone'] = tuner.droneConfig.toJson();
+      }
+    }
+    return TunnerToolPreset.fromModule(module, parameters: parameters);
+  }
+
+  void _restoreToolParameters(RackModuleEntity module) {
+    final tuner = _tunerViewModel;
+    if (tuner == null) return;
+    try {
+      final autoTune = module.parameters['autoTune'];
+      if (module.moduleType == RackModuleType.vocalAutoTune &&
+          autoTune is Map<String, dynamic>) {
+        tuner.updateAutoTuneConfig(AutoTuneConfigEntity.fromJson(autoTune));
+      }
+      final drone = module.parameters['drone'];
+      if (module.moduleType == RackModuleType.harmonicDrone &&
+          drone is Map<String, dynamic>) {
+        unawaited(
+          tuner
+              .setDroneConfig(HarmonicDroneConfig.fromJson(drone))
+              .catchError(
+                (Object error) => _logger.warning(
+                  'ModularRack',
+                  'No se pudo restaurar el dron: $error',
+                ),
+              ),
+        );
+      }
+    } catch (error) {
+      _logger.warning('ModularRack', 'Parámetros de módulo inválidos: $error');
+    }
   }
 
   /// Exporta una herramienta especifica a un preset individual TunnerToolPreset (.tnt).
@@ -235,7 +309,7 @@ mixin _ModularRackViewModelProjects on _ModularRackViewModelBase {
       (m) => m.moduleId == moduleId,
       orElse: () => throw StateError('Modulo no encontrado: $moduleId'),
     );
-    return TunnerToolPreset.fromModule(module);
+    return _snapshotToolPreset(module);
   }
 
   /// Importa una herramienta desde un preset y la monta en el rack de trabajo.
@@ -251,6 +325,7 @@ mixin _ModularRackViewModelProjects on _ModularRackViewModelBase {
       module,
       getAcceptedSignalsForType(module.moduleType),
     );
+    _restoreToolParameters(module);
     notifyListeners();
   }
 
