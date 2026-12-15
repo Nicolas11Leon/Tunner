@@ -39,7 +39,7 @@ class StudioWorkspaceSeedProvider implements IWorkspaceSeedProvider {
     }
 
     if (runInIsolate) {
-      return await Isolate.run(computeSeed);
+      return Isolate.run(computeSeed);
     } else {
       return computeSeed();
     }
