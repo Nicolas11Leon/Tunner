@@ -76,12 +76,15 @@ jobs:
           EOF
           dpkg-deb --build "$PKG" dist/Tunner-linux-x64.deb
           rm -rf "$PKG"
+      - name: Package Linux AppImage
+        run: bash scripts/package_linux_appimage.sh build/linux/x64/release/bundle dist/Tunner-linux-x64.AppImage
       - uses: actions/upload-artifact@4cec3d8aa04e39d1a68397de0c4cd6fb9dce8ec1
         with:
           name: release-linux-x64
           path: |
             dist/Tunner-linux-x64.tar.gz
             dist/Tunner-linux-x64.deb
+            dist/Tunner-linux-x64.AppImage
 
   build-linux-arm64:
     name: Build Linux ARM64
@@ -147,7 +150,7 @@ jobs:
 
   build-macos-arm64:
     name: Build macOS ARM64 (Apple Silicon)
-    runs-on: macos-14
+    runs-on: macos-15
     continue-on-error: true
     timeout-minutes: 35
     steps:
@@ -276,8 +279,7 @@ jobs:
   build-android:
     name: Build Android APK
     runs-on: ubuntu-latest
-    continue-on-error: true
-    timeout-minutes: 30
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
@@ -292,20 +294,50 @@ jobs:
           channel: 'stable'
           cache: true
       - run: flutter pub get --enforce-lockfile
-      - name: Build Android APK
+      - name: Prepare Android NDK
+        run: bash scripts/prepare_android_ndk.sh
+      - name: Prepare distribution keystore
+        env:
+          KEYSTORE_BASE64: ${{ secrets.TUNNER_ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          set -euo pipefail
+          : "${KEYSTORE_BASE64:?Android distribution keystore required}"
+          umask 077
+          keystore="$RUNNER_TEMP/tunner-distribution.jks"
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$keystore"
+          echo "TUNNER_ANDROID_KEYSTORE=$keystore" >> "$GITHUB_ENV"
+      - name: Build signed APK and AAB
         env:
           RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
+          TUNNER_DISTRIBUTION_BUILD: 'true'
+          TUNNER_ANDROID_STORE_PASSWORD: ${{ secrets.TUNNER_ANDROID_STORE_PASSWORD }}
+          TUNNER_ANDROID_KEY_ALIAS: ${{ secrets.TUNNER_ANDROID_KEY_ALIAS }}
+          TUNNER_ANDROID_KEY_PASSWORD: ${{ secrets.TUNNER_ANDROID_KEY_PASSWORD }}
         run: |
           RELEASE_VERSION="${RELEASE_TAG#v}"
           flutter build apk --release --build-name="$RELEASE_VERSION" --build-number="$GITHUB_RUN_NUMBER"
-      - name: Stage Android APK
+          flutter build appbundle --release --build-name="$RELEASE_VERSION" --build-number="$GITHUB_RUN_NUMBER"
+      - name: Verify Android signatures
+        env:
+          TUNNER_ANDROID_CERT_SHA256: ${{ vars.TUNNER_ANDROID_CERT_SHA256 }}
+        run: |
+          bash scripts/verify_android_release.sh \
+            build/app/outputs/flutter-apk/app-release.apk \
+            build/app/outputs/bundle/release/app-release.aab
+      - name: Remove temporary keystore
+        if: always()
+        run: rm -f -- "$RUNNER_TEMP/tunner-distribution.jks"
+      - name: Stage Android packages
         run: |
           mkdir -p dist
           cp build/app/outputs/flutter-apk/app-release.apk dist/Tunner-android-universal.apk
+          cp build/app/outputs/bundle/release/app-release.aab dist/Tunner-android.aab
       - uses: actions/upload-artifact@4cec3d8aa04e39d1a68397de0c4cd6fb9dce8ec1
         with:
           name: release-android-apk
-          path: dist/Tunner-android-universal.apk
+          path: |
+            dist/Tunner-android-universal.apk
+            dist/Tunner-android.aab
 
   publish-release:
     name: Publish GitHub Release
@@ -327,6 +359,12 @@ jobs:
         with:
           path: release-assets
           merge-multiple: true
+      - name: Sign and verify Linux packages
+        env:
+          TUNNER_GPG_PRIVATE_KEY: ${{ secrets.TUNNER_GPG_PRIVATE_KEY }}
+          TUNNER_GPG_PASSPHRASE: ${{ secrets.TUNNER_GPG_PASSPHRASE }}
+          TUNNER_GPG_FINGERPRINT: ${{ vars.TUNNER_GPG_FINGERPRINT }}
+        run: bash scripts/sign_linux_release.sh release-assets
       - name: Generate Checksums and Publish Release
         env:
           GH_TOKEN: ${{ github.token }}
