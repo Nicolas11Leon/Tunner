@@ -9,6 +9,7 @@ import '../domain/media_asset_entity.dart';
 import '../domain/media_synergy_target.dart';
 import '../domain/timeline_project_entity.dart';
 import 'media_vault_viewmodel.dart';
+import 'media_vault_clip_menu.dart';
 import 'timeline_arrangement_painter.dart';
 
 class MediaVaultTimelinePanel extends StatelessWidget {
@@ -499,22 +500,10 @@ class MediaVaultTimelinePanel extends StatelessWidget {
                                                           ),
                                                         ),
                                                       ),
-                                                      InkWell(
-                                                        onTap: () =>
-                                                            vm.removeClip(
-                                                              trackId:
-                                                                  track.trackId,
-                                                              clipId:
-                                                                  clip.clipId,
-                                                            ),
-                                                        child: StudioIcon(
-                                                          StudioIconId
-                                                              .uiCloseConfirm,
-                                                          tintCustomAsset: true,
-                                                          size: 13,
-                                                          color: tokens
-                                                              .textOnAccent,
-                                                        ),
+                                                      MediaVaultClipMenu.forTimeline(
+                                                        clip: clip,
+                                                        trackId: track.trackId,
+                                                        viewModel: vm,
                                                       ),
                                                     ],
                                                   ),

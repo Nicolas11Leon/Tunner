@@ -26,6 +26,11 @@ void main() {
       // los módulos del parser/árbol PDF para mantener cohesión y el límite LOC.
       // La lista explícita permite seguir detectando usos nuevos no revisados.
       const allowedPartFiles = <String>{
+        // Vault clip editing units documented in ADR-0340.
+        'lib/features/media_vault/domain/timeline_project_entity.dart',
+        'lib/features/media_vault/domain/timeline_clip_editing.dart',
+        'lib/features/media_vault/presentation/media_vault_viewmodel.dart',
+        'lib/features/media_vault/presentation/media_vault_clip_editing.dart',
         // MIDI decoder/score assembly helpers extracted to keep the parser
         // below the CI source-size cap while preserving its private API.
         'lib/features/universal_importer/data/midi_score_parser.dart',
