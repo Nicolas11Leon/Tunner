@@ -8,7 +8,7 @@ plugins {
 android {
     namespace = "org.tunner.studio"
     compileSdk = flutter.compileSdkVersion
-    ndkVersion = flutter.ndkVersion
+    ndkVersion = providers.gradleProperty("tunner.ndkVersion").get()
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
