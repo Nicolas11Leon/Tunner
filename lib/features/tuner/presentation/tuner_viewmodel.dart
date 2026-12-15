@@ -1,4 +1,5 @@
 import 'controllers/student_profile_session.dart';
+import '../domain/tuning_session_statistics.dart';
 import '../../guided_lessons/domain/i_study_plan_store.dart';
 import '../../pedagogy/domain/i_practice_motivation_store.dart';
 import '../../pedagogy_profiles/domain/i_student_profile_store.dart';
@@ -141,6 +142,7 @@ class TunerViewModel extends TunerVmBase
     IPlatformFileGateway? platformFileGateway,
     IStudyPlanStore? studyPlanStore,
     IPracticeMotivationStore? motivationStore,
+    ITuningStatisticsStore? tuningStatisticsStore,
     IStudentProfileStore studentProfileStore = const NoOpStudentProfileStore(),
     IAudioTranscoderPort? audioTranscoder,
     IStudioWorkspaceFileSystem? workspaceFileSystem,
@@ -190,7 +192,10 @@ class TunerViewModel extends TunerVmBase
          recordingPathProvider: recordingPathProvider,
          shouldSeedDefaults: seedDefaults,
        ) {
-    _audioDsp = TunerAudioDspController(_ctx);
+    _audioDsp = TunerAudioDspController(
+      _ctx,
+      tuningStatisticsStore ?? MemoryTuningStatisticsStore(),
+    );
     _chordSpectral = TunerChordSpectralController(_ctx);
     _calibrationInstrument = TunerCalibrationInstrumentController(_ctx);
     _metronomePractice = TunerMetronomePracticeController(_ctx);
@@ -269,8 +274,12 @@ class TunerViewModel extends TunerVmBase
     }
   }
 
+  Future<List<TuningSessionStatistics>> loadTuningStatistics() =>
+      _audioDsp.statisticsStore.load();
+
   @override
   void dispose() {
+    unawaited(_audioDsp.finishStatistics());
     _ctx.dispose();
     super.dispose();
   }

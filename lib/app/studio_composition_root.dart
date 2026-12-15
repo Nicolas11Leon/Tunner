@@ -1,6 +1,7 @@
 import '../features/media_vault/data/vault_overdub_service.dart';
 import '../features/guided_lessons/data/study_plan_store.dart';
 import '../features/pedagogy/data/practice_motivation_store.dart';
+import '../features/tuner/data/tuning_statistics_file_store.dart';
 import '../features/pedagogy_profiles/data/student_profile_store.dart';
 import '../features/chord_analyzer/data/polyphonic_analysis_isolate.dart';
 import '../features/dj_console/data/local_dj_track_analysis_cache.dart';
@@ -336,6 +337,7 @@ class StudioCompositionRoot {
       platformFileGateway: platformFileGateway,
       studyPlanStore: StudyPlanStore(platformFileGateway),
       motivationStore: PracticeMotivationStore(platformFileGateway),
+      tuningStatisticsStore: TuningStatisticsFileStore(platformFileGateway),
       studentProfileStore: StudentProfileStore(platformFileGateway),
       audioTranscoder: audioTranscoder,
       workspaceFileSystem: fileSystemService,

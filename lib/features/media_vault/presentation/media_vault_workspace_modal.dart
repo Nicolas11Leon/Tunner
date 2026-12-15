@@ -11,6 +11,7 @@ import '../domain/timeline_project_entity.dart';
 import 'media_vault_viewmodel.dart';
 import 'media_vault_overdub_controls.dart';
 import 'media_vault_timeline_panel.dart';
+import 'timeline_grid_control.dart';
 import 'media_vault_asset_panel.dart';
 
 /// Full-featured Multimedia Vault, Synchronized Multi-Track Timeline (Drag & Drop),
@@ -326,12 +327,11 @@ class _MediaVaultWorkspaceModalState extends State<MediaVaultWorkspaceModal> {
           onPressed: () => vm.setMasterBpm(timeline.masterBpm + 2.0),
         ),
         const SizedBox(width: 10),
-        StudioToggleChip(
+        TimelineGridControl(
           key: const Key('timeline_snap_chip'),
-          label: 'Snap Beatgrid',
-          studioIconId: StudioIconId.uiWorkspaceLayout,
-          selected: timeline.snapToBeatgrid,
-          onTap: vm.toggleSnapToBeatgrid,
+          timeline: timeline,
+          onModeChanged: vm.setTimelineGridMode,
+          onMeterChanged: vm.setTimelineMeter,
         ),
         const SizedBox(width: 10),
         StudioButton(

@@ -5,6 +5,7 @@ import 'package:tunner/core/music_domain/temperament_engine.dart';
 import '../../../../core/audio/domain/i_studio_audio_input_engine.dart';
 import '../../../acoustic_lab/domain/harmonic_series_analyzer.dart';
 import '../../../chord_analyzer/domain/chord_entity.dart';
+import '../../domain/tuning_session_statistics.dart';
 import '../../../chord_analyzer/domain/polyphonic_pitch_entity.dart';
 import '../../domain/note_hold_detector.dart';
 import '../acoustic_telemetry_bus.dart';
@@ -18,7 +19,25 @@ class TunerAudioDspController {
   final _noteHold = NoteHoldDetector();
   final _holdClock = Stopwatch()..start();
 
-  TunerAudioDspController(this._ctx);
+  final ITuningStatisticsStore statisticsStore;
+  final _statistics = TuningStatisticsAccumulator();
+
+  TunerAudioDspController(this._ctx, this.statisticsStore);
+
+  Future<void> finishStatistics() async {
+    final session = _statistics.finish(DateTime.now());
+    if (session == null) return;
+    try {
+      await statisticsStore.append(session);
+    } catch (error, stack) {
+      _ctx.logger.warning(
+        'TunerViewModel',
+        'No se pudo guardar la estadística de afinación',
+        error: error,
+        stackTrace: stack,
+      );
+    }
+  }
 
   static String describeCaptureError(Object error) {
     if (error is MicrophonePermissionDeniedException) {
@@ -43,6 +62,7 @@ class TunerAudioDspController {
       if (error is MicrophonePermissionDeniedException ||
           error is TimeoutException ||
           error is StateError) {
+        unawaited(finishStatistics());
         _ctx.isRecording = false;
         _ctx.frequency = 0.0;
         _ctx.noteName = '--';
@@ -122,6 +142,7 @@ class TunerAudioDspController {
         elapsed: _holdClock.elapsed,
       );
 
+      _statistics.observe(_ctx.activeInstrument.id, _ctx.cents);
       final diagnostic = _ctx.scaffoldingEngine.evaluateNote(
         centsDeviation: _ctx.cents,
         profile: _ctx.learnerProfile,
@@ -391,6 +412,7 @@ class TunerAudioDspController {
   Future<void> toggleRecording() async {
     if (_ctx.isRecording) {
       await _ctx.pitchService.stopRecording();
+      await finishStatistics();
       _ctx.silenceTimer?.cancel();
       _ctx.silenceTimer = null;
       _ctx.isRecording = false;
@@ -416,6 +438,7 @@ class TunerAudioDspController {
         _ctx.effectiveSampleRateHz = _ctx.pitchService.effectiveSampleRate
             .toDouble();
         _ctx.isRecording = true;
+        _statistics.start(DateTime.now());
         _ctx.consecutiveSilenceChecks = 0;
       } catch (e, st) {
         _ctx.isRecording = false;
