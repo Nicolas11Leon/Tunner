@@ -34,3 +34,6 @@ Añadir las opciones de frameworks al compilador C en Apple y verificar el resul
 
 ## Recuperación del ejecutor
 Usar macOS 15 Intel para el build de validación cuando el ejecutor ARM64 no inicia. Verificar el contrato de matriz y el resultado nativo en CI.
+
+## Recuperación de dependencias Android
+Habilitar el espejo de Maven Central únicamente en CI, conservar los repositorios existentes y verificar la configuración Gradle y el build Android de CI. Revertir el indicador y la configuración del espejo si falla la resolución.

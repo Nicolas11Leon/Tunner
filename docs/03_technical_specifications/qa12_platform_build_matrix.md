@@ -44,3 +44,6 @@ La compilación de la aplicación enlaza el motor C con CoreFoundation, CoreAudi
 
 ## Disponibilidad del ejecutor macOS
 La ejecución ARM64 se canceló sin iniciar pasos en dos intentos de CI. La matriz de validación usa macOS 15 Intel, disponible en los trabajos de DSP del mismo proyecto. La publicación ARM64 conserva su flujo específico.
+
+## Descarga de dependencias Android en CI
+Maven Central respondió HTTP 429 al resolver Kotlin y ASM del plugin desktop_drop en dos ejecuciones. CI habilita el espejo de Maven Central alojado en Google Cloud para repositorios de compilación y dependencias. Se mantienen google() y mavenCentral() como alternativas. Referencia: https://docs.cloud.google.com/docs/buildpacks/java#google_cloud_hosted_maven_central_mirror

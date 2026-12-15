@@ -492,6 +492,8 @@ jobs:
         run: bash scripts/prepare_android_ndk.sh
 
       - name: Build Android APK Release
+        env:
+          TUNNER_CI_MAVEN_MIRROR: "true"
         run: flutter build apk --release
 
   mcp-aot-e2e:
