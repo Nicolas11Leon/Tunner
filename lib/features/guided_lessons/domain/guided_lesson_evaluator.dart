@@ -52,6 +52,16 @@ class GuidedLessonEvaluator {
     return _progress!;
   }
 
+  /// Interrumpe el sostenimiento sin perder los pasos completados.
+  void resetSustain() {
+    if (_progress != null && !_progress!.isLessonComplete) {
+      _progress = _progress!.copyWith(
+        sustainedSeconds: 0,
+        isStepComplete: false,
+      );
+    }
+  }
+
   /// Cancela o finaliza la sesión activa.
   void cancelLesson() {
     _progress = null;

@@ -2,6 +2,8 @@ import '../../../guided_lessons/domain/i_study_plan_store.dart';
 import '../../../guided_lessons/domain/study_plan.dart';
 import '../../../pedagogy/domain/glossary_example_renderer.dart';
 import '../../../pedagogy/domain/music_glossary.dart';
+import 'package:tunner/core/domain/theory/pitch_converter.dart';
+import 'package:tunner/core/music_domain/note_entity.dart';
 import 'package:flutter/foundation.dart';
 import 'package:tunner/core/music_domain/score_tree.dart';
 import 'package:tunner/core/music_domain/song_package_entity.dart';
@@ -558,6 +560,43 @@ mixin TunerVmActionsMixin on TunerVmBase {
   Future<void> setWeeklyPracticeGoal(int goal) async {
     await vmCtx.motivationStore.setGoal(goal, _motivationSeeds());
     vmCtx.notifyListeners();
+  }
+
+  void setVirtualLessonInput(bool enabled) {
+    if (vmCtx.isVirtualLessonInputActive == enabled) return;
+    vmCtx.isVirtualLessonInputActive = enabled;
+    vmCtx.vocalPedagogyController.resetVirtualSustain();
+  }
+
+  void submitVirtualLessonNote(int midi, {required double seconds}) {
+    if (!vmCtx.isVirtualLessonInputActive ||
+        midi < 0 ||
+        midi > 127 ||
+        !seconds.isFinite ||
+        seconds <= 0 ||
+        seconds > 0.25) {
+      return;
+    }
+    final frequency = PitchConverter.midiToFrequency(
+      midi,
+      a4: vmCtx.referencePitch,
+    );
+    final note = NoteEntity.fromFrequency(
+      frequency,
+      a4Ref: vmCtx.referencePitch,
+    );
+    vmCtx.vocalPedagogyController.processPitchFrame(
+      pitchHz: frequency,
+      cents: 0,
+      noteName: note.name,
+      includeAutoTune: false,
+      lessonDeltaSeconds: seconds,
+    );
+    vmCtx.notifyListeners();
+  }
+
+  void releaseVirtualLessonNote() {
+    vmCtx.vocalPedagogyController.resetVirtualSustain();
   }
 
   void startGuidedLesson(GuidedLessonEntity lesson) => vmCtx

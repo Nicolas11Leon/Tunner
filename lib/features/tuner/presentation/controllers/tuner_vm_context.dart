@@ -117,6 +117,7 @@ class TunerVmContext {
   String noteName = '--';
   double cents = 0.0;
   bool isRecording = false;
+  bool isVirtualLessonInputActive = false;
   Timer? silenceTimer;
   int consecutiveSilenceChecks = 0;
   bool isDisposed = false;
