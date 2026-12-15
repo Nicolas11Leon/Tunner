@@ -60,16 +60,22 @@ class DjLoopAndSlipEngine {
     return doubled > 128.0 ? 128.0 : doubled;
   }
 
-  /// Computes the target position after a quantized Beat Jump of [beatDelta] beats.
+  /// Computes a jump in track time; playback speed does not change beat spacing.
   static int computeBeatJumpPositionMs({
     required int currentPositionMs,
     required double beatDelta,
-    required double effectiveBpm,
+    required double trackBpm,
     required int durationMs,
   }) {
-    if (effectiveBpm <= 0 || durationMs <= 0) return currentPositionMs;
-    final deltaMs = (beatDelta * (60000.0 / effectiveBpm)).round();
-    return (currentPositionMs + deltaMs).clamp(0, durationMs);
+    if (!trackBpm.isFinite ||
+        trackBpm <= 0 ||
+        !beatDelta.isFinite ||
+        durationMs <= 0) {
+      return currentPositionMs;
+    }
+    final deltaMs = beatDelta * (60000.0 / trackBpm);
+    if (!deltaMs.isFinite) return currentPositionMs;
+    return (currentPositionMs + deltaMs).clamp(0, durationMs).round();
   }
 
   /// Wraps playhead inside [loopStartMs, loopEndMs) when looping is active.

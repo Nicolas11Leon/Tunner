@@ -1,3 +1,4 @@
+import 'widgets/dj_beat_jump_controls.dart';
 import 'widgets/dj_quantize_button.dart';
 import 'widgets/dj_loop_roll_controls.dart';
 import 'package:flutter/material.dart';
@@ -571,31 +572,9 @@ class DjProWorkstationPanel extends StatelessWidget {
                   style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.bold),
                 ),
               ),
-              IconButton(
-                key: Key('deck_${deckId}_jump_back_btn'),
-                icon: const StudioIcon(
-                  StudioIconId.transportRewind,
-                  size: 15,
-                  color: Colors.white70,
-                  tintCustomAsset: true,
-                ),
-                padding: EdgeInsets.zero,
-                constraints: const BoxConstraints(minWidth: 26, minHeight: 26),
-                tooltip: 'Beat Jump -4',
-                onPressed: () => vm.beatJump(deckId, -4.0),
-              ),
-              IconButton(
-                key: Key('deck_${deckId}_jump_fwd_btn'),
-                icon: const StudioIcon(
-                  StudioIconId.transportForward,
-                  size: 15,
-                  color: Colors.white70,
-                  tintCustomAsset: true,
-                ),
-                padding: EdgeInsets.zero,
-                constraints: const BoxConstraints(minWidth: 26, minHeight: 26),
-                tooltip: 'Beat Jump +4',
-                onPressed: () => vm.beatJump(deckId, 4.0),
+              DjBeatJumpControls(
+                deckId: deckId,
+                onJump: (beats) => vm.beatJump(deckId, beats),
               ),
             ],
           ),

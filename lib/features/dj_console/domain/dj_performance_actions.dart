@@ -528,12 +528,16 @@ extension DjPerformanceActions on DjPerformanceOrchestrator {
       final nextPos = DjLoopAndSlipEngine.computeBeatJumpPositionMs(
         currentPositionMs: deck.currentPositionMs,
         beatDelta: beatDelta,
-        effectiveBpm: deck.effectiveBpm,
+        trackBpm: deck.bpm,
         durationMs: deck.durationMs,
       );
+      final target =
+          beatDelta == 0 || !beatDelta.isFinite || !deck.beatGrid.isValid
+          ? deck.currentPositionMs
+          : deck.quantizePosition(nextPos);
       return deck.copyWith(
-        currentPositionMs: nextPos,
-        slipPositionMs: deck.isSlipModeActive ? deck.slipPositionMs : nextPos,
+        currentPositionMs: target,
+        slipPositionMs: deck.isSlipModeActive ? deck.slipPositionMs : target,
       );
     });
   }
