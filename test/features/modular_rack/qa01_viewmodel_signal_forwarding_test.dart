@@ -1,3 +1,4 @@
+import 'package:tunner/features/vocal_autotune/data/vocal_autotune_worker.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tunner/core/audio/infrastructure/memory_studio_audio_engine.dart';
 import 'package:tunner/core/audio/infrastructure/memory_studio_audio_input_engine.dart';
@@ -18,7 +19,10 @@ void main() {
         metronomeService: NoOpMetronomeService(),
         seedDefaults: false,
       );
-      final rack = ModularRackViewModel(tunerViewModel: tuner);
+      final rack = ModularRackViewModel(
+        tunerViewModel: tuner,
+        autoTuneWorkerFactory: VocalAutoTuneWorker.new,
+      );
       addTearDown(rack.dispose);
       addTearDown(tuner.dispose);
 
@@ -61,7 +65,10 @@ void main() {
           metronomeService: metronome,
           seedDefaults: false,
         );
-        final rack = ModularRackViewModel(tunerViewModel: tuner);
+        final rack = ModularRackViewModel(
+          tunerViewModel: tuner,
+          autoTuneWorkerFactory: VocalAutoTuneWorker.new,
+        );
         addTearDown(rack.dispose);
         addTearDown(tuner.dispose);
 
@@ -91,121 +98,141 @@ void main() {
       },
     );
 
-    test('calibration and unnamed pitch update attached tuner features', () {
-      final tuner = TunerViewModel(
-        pitchService: NoOpPitchDetectorService(),
-        metronomeService: NoOpMetronomeService(),
-        seedDefaults: false,
-      );
-      final rack = ModularRackViewModel(tunerViewModel: tuner);
-      addTearDown(rack.dispose);
-      addTearDown(tuner.dispose);
+    test(
+      'calibration and unnamed pitch update attached tuner features',
+      () async {
+        final tuner = TunerViewModel(
+          pitchService: NoOpPitchDetectorService(),
+          metronomeService: NoOpMetronomeService(),
+          seedDefaults: false,
+        );
+        await tuner.loadPersistedState();
+        final rack = ModularRackViewModel(
+          tunerViewModel: tuner,
+          autoTuneWorkerFactory: VocalAutoTuneWorker.new,
+        );
+        addTearDown(rack.dispose);
+        addTearDown(tuner.dispose);
 
-      rack.addModule(RackModuleType.vocalAutoTune);
-      rack.addModule(RackModuleType.guidedLessons);
-      rack.addModule(RackModuleType.earTrainer);
-      final autoTune =
-          rack.signalBus.registeredNodes.values
-                  .where(
-                    (node) => node.moduleType == RackModuleType.vocalAutoTune,
-                  )
-                  .single
-              as StandardRackNode;
-      autoTune.onReceiveAtomicSignal(
-        const TuningCalibrationEvent(
-          eventId: 'calibration_1',
-          sourcePort: ModularRackViewModel.masterPitchOutputPort,
-          timestampMicros: 1,
-          referenceA4Hz: 470,
-          temperamentName: 'equal',
-        ),
-      );
-      expect(autoTune.lastCalibratedA4Hz, 470);
-      expect(tuner.referencePitch, 466);
-      expect(tuner.autoTuneConfig.a4Reference, 466);
+        rack.addModule(RackModuleType.vocalAutoTune);
+        rack.addModule(RackModuleType.guidedLessons);
+        rack.addModule(RackModuleType.earTrainer);
+        final autoTune =
+            rack.signalBus.registeredNodes.values
+                    .where(
+                      (node) => node.moduleType == RackModuleType.vocalAutoTune,
+                    )
+                    .single
+                as StandardRackNode;
+        autoTune.onReceiveAtomicSignal(
+          const TuningCalibrationEvent(
+            eventId: 'calibration_1',
+            sourcePort: ModularRackViewModel.masterPitchOutputPort,
+            timestampMicros: 1,
+            referenceA4Hz: 470,
+            temperamentName: 'equal',
+          ),
+        );
+        expect(autoTune.lastCalibratedA4Hz, 470);
+        expect(tuner.referencePitch, 466);
+        expect(tuner.autoTuneConfig.a4Reference, 466);
 
-      final lessons =
-          rack.signalBus.registeredNodes.values
-                  .where(
-                    (node) => node.moduleType == RackModuleType.guidedLessons,
-                  )
-                  .single
-              as StandardRackNode;
-      lessons.onReceiveAtomicSignal(
-        const PitchDetectionEvent(
-          eventId: 'pitch_1',
-          sourcePort: ModularRackViewModel.masterPitchOutputPort,
-          timestampMicros: 2,
-          frequencyHz: 440,
-          noteName: '',
-          centsOffset: 0,
-          clarity: 0.9,
-          amplitude: 0.3,
-        ),
-      );
-      expect(lessons.lastPitchHz, 440);
-      expect(lessons.lastPitchNoteName, '');
-      expect(tuner.frequency, 440);
-      expect(tuner.noteName, isNot('--'));
-      lessons.onReceiveAtomicSignal(
-        const ClockTickEvent(
-          eventId: 'lesson_clock_1',
-          sourcePort: ModularRackViewModel.masterClockOutputPort,
-          timestampMicros: 5,
-          tickIndex: 3,
-          beatsPerBar: 4,
-          bpm: 123,
-          tickDurationMs: 121.95,
-        ),
-      );
-      expect(lessons.lastClockTickIndex, 3);
-      expect(tuner.bpm, 123);
-      final earTrainer =
-          rack.signalBus.registeredNodes.values
-                  .where((node) => node.moduleType == RackModuleType.earTrainer)
-                  .single
-              as StandardRackNode;
-      earTrainer.onReceiveAtomicSignal(
-        const PitchDetectionEvent(
-          eventId: 'ear_pitch_1',
-          sourcePort: ModularRackViewModel.masterPitchOutputPort,
-          timestampMicros: 6,
-          frequencyHz: 330,
-          noteName: 'Mi4',
-          centsOffset: 0,
-          clarity: 0.9,
-          amplitude: 0.2,
-        ),
-      );
-      expect(earTrainer.lastPitchHz, 330);
-      expect(tuner.frequency, 330);
+        final lessons =
+            rack.signalBus.registeredNodes.values
+                    .where(
+                      (node) => node.moduleType == RackModuleType.guidedLessons,
+                    )
+                    .single
+                as StandardRackNode;
+        lessons.onReceiveAtomicSignal(
+          const PitchDetectionEvent(
+            eventId: 'pitch_1',
+            sourcePort: ModularRackViewModel.masterPitchOutputPort,
+            timestampMicros: 2,
+            frequencyHz: 440,
+            noteName: '',
+            centsOffset: 0,
+            clarity: 0.9,
+            amplitude: 0.3,
+          ),
+        );
+        expect(lessons.lastPitchHz, 440);
+        expect(lessons.lastPitchNoteName, '');
+        expect(tuner.frequency, 440);
+        expect(tuner.noteName, isNot('--'));
+        lessons.onReceiveAtomicSignal(
+          const ClockTickEvent(
+            eventId: 'lesson_clock_1',
+            sourcePort: ModularRackViewModel.masterClockOutputPort,
+            timestampMicros: 5,
+            tickIndex: 3,
+            beatsPerBar: 4,
+            bpm: 123,
+            tickDurationMs: 121.95,
+          ),
+        );
+        expect(lessons.lastClockTickIndex, 3);
+        expect(tuner.bpm, 123);
+        final earTrainer =
+            rack.signalBus.registeredNodes.values
+                    .where(
+                      (node) => node.moduleType == RackModuleType.earTrainer,
+                    )
+                    .single
+                as StandardRackNode;
+        earTrainer.onReceiveAtomicSignal(
+          const PitchDetectionEvent(
+            eventId: 'ear_pitch_1',
+            sourcePort: ModularRackViewModel.masterPitchOutputPort,
+            timestampMicros: 6,
+            frequencyHz: 330,
+            noteName: 'Mi4',
+            centsOffset: 0,
+            clarity: 0.9,
+            amplitude: 0.2,
+          ),
+        );
+        expect(earTrainer.lastPitchHz, 330);
+        expect(tuner.frequency, 330);
 
-      tuner.toggleAutoTune();
-      autoTune.onReceiveAtomicSignal(
-        const PitchDetectionEvent(
-          eventId: 'autotune_pitch_1',
-          sourcePort: ModularRackViewModel.masterPitchOutputPort,
-          timestampMicros: 3,
-          frequencyHz: 442,
-          noteName: 'La4',
-          centsOffset: 0,
-          clarity: 0.95,
-          amplitude: 0.4,
-        ),
-      );
-      autoTune.onReceiveAtomicSignal(
-        AudioPcmEvent(
-          eventId: 'autotune_pcm_1',
-          sourcePort: ModularRackViewModel.masterAudioInputPort,
-          timestampMicros: 4,
-          samples: List<double>.filled(64, 0.1),
-          sampleRate: 48000,
-          rmsLevel: 0.1,
-        ),
-      );
-      expect(autoTune.lastPitchHz, 442);
-      expect(autoTune.lastAutoTunedPcmSamples, hasLength(64));
-    });
+        tuner.toggleAutoTune();
+        autoTune.onReceiveAtomicSignal(
+          const PitchDetectionEvent(
+            eventId: 'autotune_pitch_1',
+            sourcePort: ModularRackViewModel.masterPitchOutputPort,
+            timestampMicros: 3,
+            frequencyHz: 442,
+            noteName: 'La4',
+            centsOffset: 0,
+            clarity: 0.95,
+            amplitude: 0.4,
+          ),
+        );
+        final tunedOutput = rack.signalBus
+            .subscribe<AudioPcmEvent>(
+              autoTune.declaredOutputPorts.firstWhere(
+                (p) => p.signalType == SignalType.audioPcm,
+              ),
+            )
+            .first;
+        autoTune.onReceiveAtomicSignal(
+          AudioPcmEvent(
+            eventId: 'autotune_pcm_1',
+            sourcePort: ModularRackViewModel.masterAudioInputPort,
+            timestampMicros: 4,
+            samples: List<double>.filled(64, 0.1),
+            sampleRate: 48000,
+            rmsLevel: 0.1,
+          ),
+        );
+        expect(tuner.isAutoTuneActive, isTrue);
+        expect(autoTune.pendingAutoTune, isNotNull);
+        await autoTune.pendingAutoTune;
+        expect(autoTune.lastPitchHz, 442);
+        expect(autoTune.lastAutoTunedPcmSamples, hasLength(64));
+        expect((await tunedOutput).samples, hasLength(64));
+      },
+    );
 
     test('recorder and tuner transport nodes start and stop work', () async {
       final audioEngine = MemoryStudioAudioEngine();
@@ -413,7 +440,10 @@ void main() {
         metronomeService: NoOpMetronomeService(),
         seedDefaults: false,
       );
-      final rack = ModularRackViewModel(tunerViewModel: tuner);
+      final rack = ModularRackViewModel(
+        tunerViewModel: tuner,
+        autoTuneWorkerFactory: VocalAutoTuneWorker.new,
+      );
       addTearDown(rack.dispose);
       addTearDown(tuner.dispose);
       final strobe =
@@ -441,7 +471,10 @@ void main() {
         metronomeService: NoOpMetronomeService(),
         seedDefaults: false,
       );
-      final rack = ModularRackViewModel(tunerViewModel: tuner);
+      final rack = ModularRackViewModel(
+        tunerViewModel: tuner,
+        autoTuneWorkerFactory: VocalAutoTuneWorker.new,
+      );
       addTearDown(rack.dispose);
       addTearDown(tuner.dispose);
       rack.addModule(RackModuleType.chordAnalyzer);
