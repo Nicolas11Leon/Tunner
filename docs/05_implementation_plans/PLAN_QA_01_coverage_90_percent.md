@@ -191,3 +191,10 @@ CI #1215 pasó todos los jobs para PR #929; cobertura global reportada: `75.766/
 - [x] Cubrir mediante importación funcional comentarios, literales PDF con escapes/anidamiento, diccionarios, hexadecimales, arreglos, texto, matrices de texto, curvas Bézier, trazados cerrados y rutas sin `moveto` explícito; verificar que el score conserva compases y notas.
 - [x] Añadir dos regresiones funcionales en `pdf_score_parser_test.dart`; las suites focales OMR/PDF/MusicXML pasan 66/66. LCOV focal: tokenizer 79/79 (100%) y operadores gráficos 210/210 (100%).
 - [x] CI #939 pasó los 19 checks en el intento 4: cuatro shards, análisis, control LOC, builds Android/Linux, Xvfb, MCP AOT, Native C y DSP-05 Ubuntu/macOS. LCOV consolidado reportó `lib/` 76.005/88.185 (86,19%), +98 líneas frente a CI #938. La cobertura meta de `core/` + `features/` sigue por debajo del umbral de 90%; la issue permanece abierta.
+
+### Paso 17: Ciclo de vida headless del Modular Rack
+- [x] Cubrir el nodo headless con y sin módulo resuelto, recepción activa/inactiva, callback, puertos declarados y telemetría observable.
+- [x] Cubrir operaciones públicas del controlador: ids automáticos, búsqueda/renombre/potencia/reordenamiento/eliminación, conexiones inválidas y broadcast.
+- [x] Cubrir cambios de sesión/grabación, presets alternativos y restauración JSON legacy; probar el comportamiento observable sin aserciones sobre detalles privados.
+- [x] Suite focal: 13 tests aprobados. LCOV focal de `modular_rack_headless_controller.dart`: 226/234 (96,58%), desde 138/234 (58,97%), +88 líneas. `flutter analyze --no-pub --no-fatal-infos` limpio; LOC y `git diff --check` verificados.
+- [ ] Medir cobertura consolidada en CI y fusionar el único PR hacia `qa`; usar el LCOV para priorizar la siguiente tranche.
