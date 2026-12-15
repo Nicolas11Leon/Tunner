@@ -1,5 +1,6 @@
 import '../domain/dj_beatgrid.dart';
 import '../domain/dj_track_analysis_cache.dart';
+import '../domain/dj_track_history.dart';
 import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -319,6 +320,9 @@ class DjConsoleViewModel extends ChangeNotifier {
   void startRecording() => _mixerFx.startRecording();
   Uint8List? stopRecording() => _mixerFx.stopRecording();
   void clearRecording() => _mixerFx.clearRecording();
+  Future<bool> exportTrackHistory(DjTrackHistoryFormat format) =>
+      _mixerFx.exportTrackHistory(format);
+
   Future<bool> saveRecordingToDisk(String filePath) =>
       _mixerFx.saveRecordingToDisk(filePath);
   void setDeckVolume(String deckId, double volume) =>
