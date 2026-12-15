@@ -8,6 +8,7 @@ import '../../../metronome/domain/i_metronome_service.dart';
 import '../../../practice_evaluator/domain/rhythm_timing_feedback.dart';
 import '../../../sheet_music/presentation/real_sheet_music_painter.dart';
 import 'tuner_vm_context.dart';
+import 'practice_report_coordinator.dart';
 
 /// Controlador cohesivo responsable del metrónomo, transporte de partitura,
 /// tap tempo, evaluación de práctica en tiempo real, Smart Wait,
@@ -16,6 +17,8 @@ class TunerMetronomePracticeController {
   final TunerVmContext _ctx;
 
   TunerMetronomePracticeController(this._ctx);
+
+  late final _reports = PracticeReportCoordinator(_ctx);
 
   final Stopwatch _tickClock = Stopwatch();
   final Stopwatch _onsetClock = Stopwatch()..start();
@@ -170,7 +173,7 @@ class TunerMetronomePracticeController {
             _ctx.isPracticeMode &&
             nextIndex == 0 &&
             _ctx.activeEvaluations.isNotEmpty) {
-          generatePracticeReport();
+          unawaited(generatePracticeReport());
         }
 
         _ctx.currentMeasureIndex = nextIndex;
@@ -390,7 +393,7 @@ class TunerMetronomePracticeController {
       _ctx.isMetronomePlaying = false;
       await _ctx.metronomeService.stop();
       if (_ctx.isPracticeMode && _ctx.activeEvaluations.isNotEmpty) {
-        generatePracticeReport();
+        await generatePracticeReport();
       }
       resetSongState();
     } else {
@@ -431,30 +434,9 @@ class TunerMetronomePracticeController {
     unawaited(_ctx.triggerAutoSave());
   }
 
-  void generatePracticeReport() {
-    if (_ctx.activeEvaluations.isEmpty) return;
+  Future<void> generatePracticeReport() => _reports.generate();
 
-    final prev = _ctx.sessionHistory.isNotEmpty
-        ? _ctx.sessionHistory.last
-        : null;
-    final report = _ctx.evaluatorService.generateReport(
-      songTitle: _ctx.activePackage.title,
-      instrumentName: _ctx.activeInstrument.name,
-      evaluations: List.unmodifiable(_ctx.activeEvaluations),
-      previousSession: prev,
-      recording: _ctx.recorderController.activeRecording,
-    );
-    _ctx.lastReport = report;
-    _ctx.addSessionReport(report);
-    unawaited(_ctx.triggerAutoSave());
-  }
-
-  void completeManualPracticeSession() {
-    if (_ctx.activeEvaluations.isNotEmpty) {
-      generatePracticeReport();
-      _ctx.notifyListeners();
-    }
-  }
+  Future<void> completeManualPracticeSession() => generatePracticeReport();
 
   void updateBpm(int newBpm) {
     _ctx.bpm = newBpm.clamp(20, 300);

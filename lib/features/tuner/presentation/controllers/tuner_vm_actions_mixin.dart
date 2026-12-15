@@ -200,7 +200,7 @@ mixin TunerVmActionsMixin on TunerVmBase {
       metronomePracticeCtrl.startSongWithCountIn();
   void togglePracticeMode() => metronomePracticeCtrl.togglePracticeMode();
   void toggleSmartWait() => metronomePracticeCtrl.toggleSmartWait();
-  void completeManualPracticeSession() =>
+  Future<void> completeManualPracticeSession() =>
       metronomePracticeCtrl.completeManualPracticeSession();
   void updateBpm(int newBpm) => metronomePracticeCtrl.updateBpm(newBpm);
   void incrementBpm([int step = 1]) => metronomePracticeCtrl.incrementBpm(step);
