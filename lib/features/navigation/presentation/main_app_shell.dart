@@ -1,4 +1,5 @@
 import 'dart:async';
+import '../../../core/drag_drop/presentation/desktop_file_drop_region.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../../core/logging/domain/i_studio_logger.dart';
@@ -8,6 +9,7 @@ import '../../modular_rack/presentation/modular_rack_viewmodel.dart';
 import '../../dj_console/presentation/dj_console_view_model.dart';
 import '../../../core/file_system/domain/i_platform_file_gateway.dart';
 import '../../../core/file_system/domain/i_studio_workspace_file_system.dart';
+import '../../../core/file_system/domain/studio_file_type.dart';
 import '../../../core/terminal/application/tunner_os_kernel.dart';
 import '../../../core/audio/domain/audio_device_matrix_entity.dart';
 import '../../../core/audio/domain/audio_engine_latency_metrics.dart';
@@ -377,7 +379,26 @@ class _MainAppShellState extends State<MainAppShell> {
   }
 
   @override
-  Widget build(BuildContext context) => _body.buildShellBody(context);
+  Widget build(BuildContext context) => DesktopFileDropRegion(
+    onOpen: (file) async {
+      if (_ctx.currentIndex == 5 && file.fileType == StudioFileType.audioWav) {
+        await _fileActions.handleFileMusicalAction(
+          file,
+          StudioFileMusicalAction.loadInDjDeckA,
+        );
+      } else {
+        await _fileActions.handleOpenFile(file);
+      }
+    },
+    onError: (message) {
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(message)));
+      }
+    },
+    child: _body.buildShellBody(context),
+  );
 
   void _updateState(VoidCallback fn) {
     if (mounted) {
