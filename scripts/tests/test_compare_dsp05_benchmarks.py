@@ -58,6 +58,41 @@ class CompareDsp05BenchmarksTest(unittest.TestCase):
         self.assertTrue(regression)
         self.assertIn("Regresión", report)
 
+    def test_identical_fft_is_diagnostic_but_worker_and_cpu_still_gate(self) -> None:
+        head = five_samples()
+        for run in head:
+            run["dart_sync_us"]["p50"] = 150.0
+        report, regression = MODULE.compare(five_samples(), head, unchanged_fft=True)
+        self.assertFalse(regression)
+        self.assertIn("motor idéntico", report)
+        for field in ("worker", "cpu"):
+            changed = five_samples()
+            for run in changed:
+                if field == "worker":
+                    run["native_window_processing_us"]["p50"] = 100.0
+                else:
+                    run["process_cpu_per_completed_window_ns"] = 150000.0
+            self.assertTrue(MODULE.compare(five_samples(), changed, unchanged_fft=True)[1])
+
+    def test_fft_must_be_identical_and_sdk_only(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            base, head = Path(directory) / "base", Path(directory) / "head"
+            for root in (base, head):
+                path = root / MODULE.FFT_SOURCE
+                path.parent.mkdir(parents=True)
+                path.write_text("import 'dart:math';\n", encoding="utf-8")
+            self.assertTrue(MODULE.same_standalone_fft(base, head))
+            path = head / MODULE.FFT_SOURCE
+            path.write_text("import 'dart:typed_data';\n", encoding="utf-8")
+            self.assertFalse(MODULE.same_standalone_fft(base, head))
+            for root in (base, head):
+                (root / MODULE.FFT_SOURCE).write_text(
+                    "import 'package:example/fft.dart';\n", encoding="utf-8"
+                )
+            self.assertFalse(MODULE.same_standalone_fft(base, head))
+            (base / MODULE.FFT_SOURCE).unlink()
+            self.assertFalse(MODULE.same_standalone_fft(base, head))
+
     def test_different_hosts_are_rejected(self) -> None:
         head = five_samples()
         for run in head:
