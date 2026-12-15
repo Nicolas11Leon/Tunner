@@ -114,6 +114,11 @@ void main() {
         'lib/features/guided_lessons/presentation/guided_lessons_modal.dart',
         'lib/features/guided_lessons/presentation/guided_lesson_practice_view.dart',
         'lib/features/guided_lessons/presentation/guided_lesson_catalog_view.dart',
+        // Ear trainer views retain private state after the ADR-0355 split.
+        'lib/features/ear_training/presentation/blind_ear_trainer_modal.dart',
+        'lib/features/ear_training/presentation/blind_ear_trainer_views.dart',
+        'lib/features/ear_training/presentation/blind_ear_trainer_controls.dart',
+        'lib/features/ear_training/presentation/blind_ear_trainer_sync.dart',
         // RackUnitCard subview split documented in ADR-0327 to keep each
         // presentation library unit below the CI source-size ceiling.
         'lib/features/modular_rack/presentation/rack_unit_card.dart',
