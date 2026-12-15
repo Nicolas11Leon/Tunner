@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import '../domain/timeline_project_entity.dart';
 import 'media_vault_viewmodel.dart';
 
-enum _ClipAction { split, fades, remove }
+enum _ClipAction { split, fades, mix, remove }
 
 class MediaVaultClipMenu extends StatelessWidget {
   final TimelineClipEntity clip;
@@ -11,6 +11,7 @@ class MediaVaultClipMenu extends StatelessWidget {
   final VoidCallback onSplit;
   final VoidCallback onRemove;
   final ValueChanged<ClipFadeEnvelope> onFades;
+  final void Function(double, bool)? onMix;
 
   const MediaVaultClipMenu({
     super.key,
@@ -19,6 +20,7 @@ class MediaVaultClipMenu extends StatelessWidget {
     required this.onSplit,
     required this.onRemove,
     required this.onFades,
+    this.onMix,
   });
 
   factory MediaVaultClipMenu.forTimeline({
@@ -34,6 +36,12 @@ class MediaVaultClipMenu extends StatelessWidget {
       atMs: viewModel.playheadMs,
     ),
     onRemove: () => viewModel.removeClip(trackId: trackId, clipId: clip.clipId),
+    onMix: (gain, inverted) => viewModel.setClipMix(
+      trackId: trackId,
+      clipId: clip.clipId,
+      gain: gain,
+      polarityInverted: inverted,
+    ),
     onFades: (fades) => viewModel.setClipFades(
       trackId: trackId,
       clipId: clip.clipId,
@@ -53,6 +61,12 @@ class MediaVaultClipMenu extends StatelessWidget {
             onSplit();
           case _ClipAction.remove:
             onRemove();
+          case _ClipAction.mix:
+            final mix = await showDialog<(double, bool)>(
+              context: context,
+              builder: (_) => _ClipMixDialog(clip: clip),
+            );
+            if (mix != null) onMix?.call(mix.$1, mix.$2);
           case _ClipAction.fades:
             final fades = await showDialog<ClipFadeEnvelope>(
               context: context,
@@ -71,6 +85,11 @@ class MediaVaultClipMenu extends StatelessWidget {
           value: _ClipAction.fades,
           child: Text('Editar fundidos'),
         ),
+        if (onMix != null)
+          const PopupMenuItem(
+            value: _ClipAction.mix,
+            child: Text('Ganancia y polaridad'),
+          ),
         const PopupMenuItem(
           value: _ClipAction.remove,
           child: Text('Eliminar clip'),
@@ -187,6 +206,52 @@ class _FadeDialogState extends State<_FadeDialog> {
             outCurve: _outCurve,
           ),
         ),
+        child: const Text('Guardar'),
+      ),
+    ],
+  );
+}
+
+class _ClipMixDialog extends StatefulWidget {
+  final TimelineClipEntity clip;
+  const _ClipMixDialog({required this.clip});
+
+  @override
+  State<_ClipMixDialog> createState() => _ClipMixDialogState();
+}
+
+class _ClipMixDialogState extends State<_ClipMixDialog> {
+  late double gain = widget.clip.gain.isFinite
+      ? widget.clip.gain.clamp(0.0, TimelineClipEntity.maxGain)
+      : 1.0;
+  late bool inverted = widget.clip.polarityInverted;
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: const Text('Ganancia y polaridad'),
+    content: Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text('Ganancia: ${(gain * 100).toStringAsFixed(0)} %'),
+        Slider(
+          value: gain,
+          max: TimelineClipEntity.maxGain,
+          onChanged: (value) => setState(() => gain = value),
+        ),
+        SwitchListTile(
+          title: const Text('Invertir polaridad'),
+          value: inverted,
+          onChanged: (value) => setState(() => inverted = value),
+        ),
+      ],
+    ),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.pop(context),
+        child: const Text('Cancelar'),
+      ),
+      TextButton(
+        onPressed: () => Navigator.pop(context, (gain, inverted)),
         child: const Text('Guardar'),
       ),
     ],
