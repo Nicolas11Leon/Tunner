@@ -7,12 +7,12 @@ import '../../../../core/drag_drop/domain/studio_drop_target_descriptor.dart';
 import '../../../../core/drag_drop/presentation/studio_drop_zone_overlay.dart';
 import '../../../sheet_music/presentation/real_sheet_music_painter.dart';
 import '../../../sheet_music/presentation/score_cursor_repaint.dart';
+import '../../../sheet_music/presentation/score_accessible_notes.dart';
 import '../../../metronome/presentation/tap_tempo_modal.dart';
 import '../controllers/composition_workspace_controller.dart';
 import 'composition_canvas_toolbar.dart';
 import 'composition_dorico_bars.dart';
 import 'composition_live_transcription_bar.dart';
-
 class CompositionWorkspaceBody {
   final CompositionWorkspaceController ctrl;
   final CompositionCanvasToolbar toolbar;
@@ -446,7 +446,6 @@ class CompositionWorkspaceBody {
                                 ghostHoverIsRest: ctrl.isRestMode,
                                 paintDynamicLayer: false,
                               );
-
                               return MouseRegion(
                                 cursor:
                                     ctrl.editMode == ScoreCanvasEditMode.erase
@@ -525,11 +524,12 @@ class CompositionWorkspaceBody {
                                           ),
                                       onVerticalDragEnd:
                                           ctrl.handleCanvasVerticalDragEnd,
-                                      child: RepaintBoundary(
-                                        child: CustomPaint(
-                                          painter: painter,
-                                          size: canvasSize,
-                                        ),
+                                      child: AccessibleScorePaint(
+                                        painter: painter,
+                                        size: canvasSize,
+                                        onSelect: ctrl
+                                            .viewModel
+                                            .selectAndPreviewScoreNote,
                                       ),
                                     ),
                                     IgnorePointer(
