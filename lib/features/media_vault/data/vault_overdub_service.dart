@@ -41,6 +41,7 @@ class VaultOverdubService implements IVaultOverdubService {
   int _anchor = 0;
   int _delay = 0;
   int _generation = 0;
+  Duration _countIn = Duration.zero;
 
   VaultAudioRoute get _route {
     final m = matrix();
@@ -132,7 +133,10 @@ class VaultOverdubService implements IVaultOverdubService {
             'La entrada no entrega PCM mono a la frecuencia calibrada.',
           );
         } else if (pcm.length + frame.rawBytes.length >
-            (maxTakeSeconds + 3) * route.sampleRate * 2) {
+            ((maxTakeSeconds + 3) * route.sampleRate +
+                    (_countIn.inMicroseconds * route.sampleRate / 1000000)
+                        .ceil()) *
+                2) {
           _failure = StateError('La toma superó el límite de cinco minutos.');
         } else if (_failure == null) {
           pcm.add(frame.rawBytes);
@@ -175,6 +179,7 @@ class VaultOverdubService implements IVaultOverdubService {
     _pcm = null;
     _activeRoute = null;
     _taking = false;
+    _countIn = Duration.zero;
   }
 
   @override
@@ -234,10 +239,17 @@ class VaultOverdubService implements IVaultOverdubService {
   }
 
   @override
-  Future<void> startTake(Uint8List backingWav) async {
+  Future<void> startTake(
+    Uint8List backingWav, {
+    Duration countIn = Duration.zero,
+  }) async {
     if (_busy || _taking) {
       throw StateError('Hay una operación de audio activa.');
     }
+    if (countIn.isNegative || countIn > const Duration(seconds: 384)) {
+      throw ArgumentError.value(countIn, 'countIn');
+    }
+    _countIn = countIn;
     _busy = true;
     final generation = _generation;
     try {
@@ -281,7 +293,9 @@ class VaultOverdubService implements IVaultOverdubService {
       await _subscription?.cancel();
       _subscription = null;
       final bytes = _pcm!.takeBytes();
-      final start = _anchor + _delay * 2;
+      final countInFrames =
+          (_countIn.inMicroseconds * route.sampleRate / 1000000).round();
+      final start = _anchor + (_delay + countInFrames) * 2;
       if (start >= bytes.length) {
         throw StateError('La toma no contiene audio después del retardo.');
       }

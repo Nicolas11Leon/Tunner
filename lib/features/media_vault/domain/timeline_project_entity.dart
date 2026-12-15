@@ -208,6 +208,7 @@ class TimelineProjectEntity {
   final TimelineGridMode gridMode;
   final int meterNumerator;
   final int meterDenominator;
+  final int countInBars;
   final List<TimelineTrackEntity> tracks;
 
   bool get snapToBeatgrid => gridMode != TimelineGridMode.free;
@@ -220,10 +221,12 @@ class TimelineProjectEntity {
     TimelineGridMode? gridMode,
     this.meterNumerator = 4,
     this.meterDenominator = 4,
+    this.countInBars = 1,
     required this.tracks,
   }) : gridMode =
            gridMode ??
            (snapToBeatgrid ? TimelineGridMode.beat : TimelineGridMode.free),
+       assert(countInBars >= 0 && countInBars <= 2),
        assert(meterNumerator > 0 && meterNumerator <= 32),
        assert(
          meterDenominator > 0 &&
@@ -293,6 +296,7 @@ class TimelineProjectEntity {
     TimelineGridMode? gridMode,
     int? meterNumerator,
     int? meterDenominator,
+    int? countInBars,
     List<TimelineTrackEntity>? tracks,
   }) {
     return TimelineProjectEntity(
@@ -308,6 +312,7 @@ class TimelineProjectEntity {
               : TimelineGridMode.free),
       meterNumerator: meterNumerator ?? this.meterNumerator,
       meterDenominator: meterDenominator ?? this.meterDenominator,
+      countInBars: countInBars ?? this.countInBars,
       tracks: tracks ?? this.tracks,
     );
   }
@@ -533,6 +538,7 @@ class TimelineProjectEntity {
       'gridMode': gridMode.name,
       'meterNumerator': meterNumerator,
       'meterDenominator': meterDenominator,
+      'countInBars': countInBars,
       'tracks': tracks.map((t) => t.toJson()).toList(growable: false),
     };
   }
@@ -558,6 +564,11 @@ class TimelineProjectEntity {
           .firstOrNull,
       meterNumerator: _validNumerator(json['meterNumerator']),
       meterDenominator: _validDenominator(json['meterDenominator']),
+      countInBars:
+          const [0, 1, 2].contains(json['countInBars']) &&
+              json['countInBars'] is int
+          ? json['countInBars'] as int
+          : 1,
       tracks:
           (json['tracks'] as List<dynamic>?)
               ?.map(
