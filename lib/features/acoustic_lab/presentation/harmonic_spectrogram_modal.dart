@@ -240,16 +240,31 @@ class HarmonicSpectrogramModal extends StatelessWidget {
                               child: Column(
                                 mainAxisAlignment: MainAxisAlignment.end,
                                 children: [
-                                  // Nivel en decibelios
-                                  Text(
-                                    hasSignal && h.relativeAmplitude > 0.0
-                                        ? "${h.dbLevel.toStringAsFixed(0)}dB"
-                                        : "--",
-                                    style: TextStyle(
-                                      color: tokens.textMuted,
-                                      fontSize: 9,
-                                      fontWeight: FontWeight.w600,
-                                    ),
+                                  // Porcentaje de amplitud respecto de H1.
+                                  Builder(
+                                    builder: (context) {
+                                      final ratio = hasSignal
+                                          ? analysis.ratioToFundamental(h)
+                                          : null;
+                                      final label = ratio != null
+                                          ? "${(ratio * 100).toStringAsFixed(0)}%"
+                                          : "--";
+                                      return Tooltip(
+                                        message:
+                                            "H${h.harmonicNumber}: $label respecto de H1",
+                                        child: FittedBox(
+                                          fit: BoxFit.scaleDown,
+                                          child: Text(
+                                            label,
+                                            style: TextStyle(
+                                              color: tokens.textMuted,
+                                              fontSize: 9,
+                                              fontWeight: FontWeight.w600,
+                                            ),
+                                          ),
+                                        ),
+                                      );
+                                    },
                                   ),
                                   const SizedBox(height: 4),
 

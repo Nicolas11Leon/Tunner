@@ -78,36 +78,48 @@ class _VectorJogWheelState extends State<VectorJogWheel> {
     final center = Offset(widget.diameter / 2, widget.diameter / 2);
 
     final tokens = StudioThemeScope.tokensOf(context);
-    return Listener(
-      onPointerSignal: (pointerSignal) {
-        if (pointerSignal is PointerScrollEvent && widget.onScratch != null) {
-          // Scroll hacia arriba (dy < 0) => avanzar en la pista
-          // Scroll hacia abajo (dy > 0) => rebobinar en la pista
-          final scrollDelta = -pointerSignal.scrollDelta.dy;
-          final radiansDelta = (scrollDelta / 70.0).clamp(-2.5, 2.5);
-          widget.onScratch!(radiansDelta);
-        }
-      },
-      child: GestureDetector(
-        onTap: widget.onTap,
-        onPanStart: (d) => _onPanStart(d, center),
-        onPanUpdate: (d) => _onPanUpdate(d, center),
-        onPanEnd: _onPanEnd,
-        onPanCancel: () {
-          _lastAngle = null;
-          _lastPanPos = null;
+    return Semantics(
+      container: true,
+      label:
+          'Rueda del deck ${widget.deckLabel}, ${widget.isPlaying ? 'reproduciendo' : 'pausado'}',
+      onTap: widget.onTap,
+      onIncrease: widget.onScratch == null
+          ? null
+          : () => widget.onScratch!(1 / 70),
+      onDecrease: widget.onScratch == null
+          ? null
+          : () => widget.onScratch!(-1 / 70),
+      child: Listener(
+        onPointerSignal: (pointerSignal) {
+          if (pointerSignal is PointerScrollEvent && widget.onScratch != null) {
+            // Scroll hacia arriba (dy < 0) => avanzar en la pista
+            // Scroll hacia abajo (dy > 0) => rebobinar en la pista
+            final scrollDelta = -pointerSignal.scrollDelta.dy;
+            final radiansDelta = (scrollDelta / 70.0).clamp(-2.5, 2.5);
+            widget.onScratch!(radiansDelta);
+          }
         },
-        behavior: HitTestBehavior.opaque,
-        child: RepaintBoundary(
-          child: DjCachedCustomPaint(
-            size: size,
-            painterBuilder: (textLayoutCache) => _JogWheelPainter(
-              tokens: tokens,
-              deckLabel: widget.deckLabel,
-              accentColor: widget.accentColor,
-              rotationAngle: widget.rotationAngle,
-              isPlaying: widget.isPlaying,
-              textLayoutCache: textLayoutCache,
+        child: GestureDetector(
+          onTap: widget.onTap,
+          onPanStart: (d) => _onPanStart(d, center),
+          onPanUpdate: (d) => _onPanUpdate(d, center),
+          onPanEnd: _onPanEnd,
+          onPanCancel: () {
+            _lastAngle = null;
+            _lastPanPos = null;
+          },
+          behavior: HitTestBehavior.opaque,
+          child: RepaintBoundary(
+            child: DjCachedCustomPaint(
+              size: size,
+              painterBuilder: (textLayoutCache) => _JogWheelPainter(
+                tokens: tokens,
+                deckLabel: widget.deckLabel,
+                accentColor: widget.accentColor,
+                rotationAngle: widget.rotationAngle,
+                isPlaying: widget.isPlaying,
+                textLayoutCache: textLayoutCache,
+              ),
             ),
           ),
         ),

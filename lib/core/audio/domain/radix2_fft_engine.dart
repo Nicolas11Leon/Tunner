@@ -191,20 +191,28 @@ class Radix2FftEngine {
       final int half = len >> 1;
       final int step = fftSize ~/ len;
       for (int i = 0; i < fftSize; i += len) {
-        for (int k = 0; k < half; k++) {
+        // W^0 = 1: the first butterfly needs only complex addition/subtraction.
+        final int firstV = i + half;
+        final double firstRe = _re[i], firstIm = _im[i];
+        final double otherRe = _re[firstV], otherIm = _im[firstV];
+        _re[i] = firstRe + otherRe;
+        _im[i] = firstIm + otherIm;
+        _re[firstV] = firstRe - otherRe;
+        _im[firstV] = firstIm - otherIm;
+        for (int k = 1; k < half; k++) {
           final int twiddleIdx = k * step;
           final double wRe = cosTable[twiddleIdx];
           final double wIm = sinTable[twiddleIdx];
           final int u = i + k;
           final int v = u + half;
-          final double reV = _re[v];
-          final double imV = _im[v];
+          final double reU = _re[u], imU = _im[u];
+          final double reV = _re[v], imV = _im[v];
           final double tRe = reV * wRe - imV * wIm;
           final double tIm = reV * wIm + imV * wRe;
-          _re[v] = _re[u] - tRe;
-          _im[v] = _im[u] - tIm;
-          _re[u] += tRe;
-          _im[u] += tIm;
+          _re[v] = reU - tRe;
+          _im[v] = imU - tIm;
+          _re[u] = reU + tRe;
+          _im[u] = imU + tIm;
         }
       }
     }

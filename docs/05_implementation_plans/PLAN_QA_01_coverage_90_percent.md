@@ -216,3 +216,10 @@ CI #1215 pasó todos los jobs para PR #929; cobertura global reportada: `75.766/
 - [x] Cubrir éxito y cancelación del guardado, ruta vacía/error/success del diálogo de carga, cancelación/error/éxito del selector nativo mediante gateways y repositorio en memoria.
 - [x] Suite independiente de 290 LOC; 12 tests combinados (3 nuevos y 9 existentes) aprobados; `flutter analyze --no-pub --no-fatal-infos` sin issues y `git diff --check` limpio. LCOV local combinado con CI #942: `multitask_master_console_widget.dart` 280/289 (96,89%), desde 197/289 (68,17%), +83 líneas; 9 restantes corresponden a caminos con `TunerViewModel` opcional.
 - [ ] Integrar un único PR en `qa` tras CI verde y usar el LCOV consolidado para elegir la siguiente tranche.
+
+### Paso 21: Explorador y comandos interactivos
+- [x] Verificar las acciones del menú de carpetas, incluidas creación, cambio de nombre, movimiento y cancelación.
+- [x] Verificar navegación, autocompletado, ayuda y ejecución del prompt por teclado.
+- [ ] Medir LCOV focal, ejecutar análisis y publicar un PR parcial vinculado a QA-01. El cierre requiere el 90% global.
+
+- [x] Dos pruebas focales aprobadas y análisis sin incidencias. Unión por línea con LCOV de CI #971: árbol de carpetas 75/150 a 146/150; prompt 240/304 a 294/304. La cobertura global requiere una nueva ejecución de los shards.

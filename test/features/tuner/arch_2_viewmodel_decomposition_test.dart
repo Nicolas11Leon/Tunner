@@ -26,6 +26,10 @@ void main() {
       // los módulos del parser/árbol PDF para mantener cohesión y el límite LOC.
       // La lista explícita permite seguir detectando usos nuevos no revisados.
       const allowedPartFiles = <String>{
+        // MPM NSDF and spectral refinement: ADR-0358.
+        'lib/core/music_domain/mcleod_pitch_method.dart',
+        'lib/core/music_domain/mcleod_nsdf.dart',
+        'lib/core/music_domain/mcleod_spectral_refinement.dart',
         // Vault editing, catalog restoration and session binding, ADR-0340–0342.
         'lib/features/media_vault/domain/timeline_project_entity.dart',
         'lib/features/media_vault/domain/timeline_clip_editing.dart',
