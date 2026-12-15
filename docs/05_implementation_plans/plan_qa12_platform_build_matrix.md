@@ -26,3 +26,5 @@ Revertir el cambio de workflow sobre la base 4d584f76.
 
 ## Corrección de CI
 El primer job Windows falló antes de compilar porque flutter-action invocó unzip, ausente en el ejecutor. Se instalará y verificará la herramienta antes de preparar Flutter.
+
+El contrato automatizado verificará los destinos de la matriz y el comando de compilación.

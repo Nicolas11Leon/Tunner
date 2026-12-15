@@ -212,11 +212,16 @@ end_of_record
         expect(content.contains('scripts/build_native_dsp.sh'), isTrue);
         expect(File('scripts/build_native_dsp.sh').existsSync(), isTrue);
 
-        // Targets de compilacion verificables en runners Linux
-        expect(content.contains('flutter build linux'), isTrue);
+        // Desktop releases run on their native runners; Android is separate.
+        expect(content.contains('build-desktop:'), isTrue);
+        for (final target in ['linux', 'windows', 'macos']) {
+          expect(content.contains('target: $target'), isTrue);
+        }
+        expect(
+          content.contains(r'flutter build ${{ matrix.target }} --release'),
+          isTrue,
+        );
         expect(content.contains('flutter build apk'), isTrue);
-        expect(content.contains('flutter build windows'), isFalse);
-        expect(content.contains('flutter build macos'), isFalse);
         expect(content.contains('flutter build ios'), isFalse);
       },
     );
