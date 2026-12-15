@@ -29,6 +29,19 @@ android {
         versionName = flutter.versionName
     }
 
+    val distributionKeystore = System.getenv("TUNNER_ANDROID_KEYSTORE")
+    val distributionSigning = if (distributionKeystore != null) {
+        signingConfigs.create("distribution") {
+            storeFile = file(distributionKeystore)
+            storePassword = requireNotNull(System.getenv("TUNNER_ANDROID_STORE_PASSWORD"))
+            keyAlias = requireNotNull(System.getenv("TUNNER_ANDROID_KEY_ALIAS"))
+            keyPassword = requireNotNull(System.getenv("TUNNER_ANDROID_KEY_PASSWORD"))
+        }
+    } else null
+    if (System.getenv("TUNNER_DISTRIBUTION_BUILD") == "true") {
+        require(distributionSigning != null) { "Distribution signing is required" }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = true
@@ -36,9 +49,8 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            // Local and CI builds use debug signing unless distribution is requested.
+            signingConfig = distributionSigning ?: signingConfigs.getByName("debug")
         }
     }
 }

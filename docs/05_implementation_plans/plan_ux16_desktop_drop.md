@@ -3,7 +3,7 @@
 - **Título:** Entrada de archivos de escritorio
 - **Fase:** Global
 - **Estado:** En Progreso
-- **ADR:** [Selección de adaptador](../04_adrs/0359_desktop_drop_adapter.md)
+- **ADR:** [Selección de adaptador](../04_adrs/0360_desktop_drop_adapter.md)
 - **Documento:** [Especificación](../03_technical_specifications/DOC_UX16_DESKTOP_DROP.md)
 
 ## 1. Alcance

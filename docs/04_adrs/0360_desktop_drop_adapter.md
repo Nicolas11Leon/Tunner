@@ -1,4 +1,4 @@
-# ADR 0359: Adaptador de arrastre de escritorio
+# ADR 0360: Adaptador de arrastre de escritorio
 
 ## Status
 Accepted

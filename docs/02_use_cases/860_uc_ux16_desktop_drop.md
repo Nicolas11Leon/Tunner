@@ -1,4 +1,4 @@
-# Caso de uso 857: Entrada de archivos de escritorio
+# Caso de uso 860: Entrada de archivos de escritorio
 
 ```mermaid
 flowchart LR
