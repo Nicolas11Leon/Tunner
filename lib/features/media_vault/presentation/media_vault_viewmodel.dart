@@ -10,6 +10,7 @@ import '../../../core/file_system/domain/studio_file_system_repository.dart';
 import '../../../core/logging/domain/i_studio_logger.dart';
 import '../../audio_synthesizer/domain/i_audio_synthesizer_service.dart';
 import '../domain/i_media_vault_session_recovery.dart';
+import '../domain/i_vault_overdub_service.dart';
 import '../domain/in_memory_media_vault_repository.dart';
 import '../domain/i_media_io_port.dart';
 import '../domain/media_asset_entity.dart';
@@ -26,6 +27,7 @@ part 'media_vault_clip_editing.dart';
 part 'media_vault_catalog_restoration.dart';
 part 'media_vault_export.dart';
 part 'media_vault_session_binding.dart';
+part 'media_vault_overdub.dart';
 
 /// Presentation ViewModel coordinating the Multimedia Vault catalog,
 /// synchronized multi-track timeline, universal import/export, and
@@ -36,6 +38,12 @@ class MediaVaultViewModel extends ChangeNotifier {
   static const String legacyCatalogStorageRelativePath =
       'media_vault/catalog_v1.json';
 
+  final IVaultOverdubService? _overdubService;
+  bool _overdubBusy = false;
+  bool _overdubTaking = false;
+  Timer? _overdubTimer;
+  int _overdubPosition = 0;
+  int _overdubRevision = 0;
   final IMediaVaultRepository _repository;
   final IMediaIoService _ioService;
   final IPlatformFileGateway? _fileGateway;
@@ -79,6 +87,7 @@ class MediaVaultViewModel extends ChangeNotifier {
   String? _inFlightMixdownSignature;
 
   MediaVaultViewModel({
+    IVaultOverdubService? overdubService,
     IMediaVaultRepository? repository,
     IMediaIoService? ioService,
     IPlatformFileGateway? fileGateway,
@@ -91,7 +100,8 @@ class MediaVaultViewModel extends ChangeNotifier {
     IStudioLogger logger = const NoOpStudioLogger(),
     this.onDispatchToTool,
     this.runInIsolate = true,
-  }) : _repository = repository ?? InMemoryMediaVaultRepository(),
+  }) : _overdubService = overdubService,
+       _repository = repository ?? InMemoryMediaVaultRepository(),
        _ioService = ioService ?? const NoOpMediaIoService(),
        _fileGateway = fileGateway,
        _fileSystemRepository = fileSystemRepository,
@@ -269,21 +279,6 @@ class MediaVaultViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Changes only the visual height; clip times remain unchanged.
-  void setTrackHeight(double height) {
-    if (!height.isFinite) return;
-    final next = height.clamp(56.0, 160.0);
-    if (_trackHeight == next) return;
-    _trackHeight = next;
-    notifyListeners();
-  }
-
-  void setZoom(double pixelsPerSecond) {
-    if (!pixelsPerSecond.isFinite) return;
-    _pixelsPerSecond = pixelsPerSecond.clamp(30.0, 240.0);
-    notifyListeners();
-  }
-
   void setMasterBpm(double bpm) {
     _timeline = _timeline.copyWith(masterBpm: bpm.clamp(40.0, 240.0));
     notifyListeners();
@@ -315,6 +310,7 @@ class MediaVaultViewModel extends ChangeNotifier {
   }
 
   void togglePlayback() {
+    if (_overdubBusy || _overdubTaking) return;
     if (_playback.isPlaying) {
       _playback.stop();
       unawaited(_audioEngine?.stopAll());
@@ -328,6 +324,7 @@ class MediaVaultViewModel extends ChangeNotifier {
   }
 
   void stopPlayback() {
+    if (_overdubBusy || _overdubTaking) return;
     _playback.stop();
     _playback.reset();
     unawaited(_audioEngine?.stopAll());
@@ -336,6 +333,7 @@ class MediaVaultViewModel extends ChangeNotifier {
 
   /// Moves the timeline playhead immediately to [targetMs] (clamped to [0, 600000]).
   void seekPlayheadMs(int targetMs) {
+    if (_overdubBusy || _overdubTaking) return;
     _playback.seek(targetMs, restartAudio: _restartLiveAudioAtPlayhead);
     notifyListeners();
   }
@@ -686,6 +684,8 @@ class MediaVaultViewModel extends ChangeNotifier {
   void dispose() {
     if (_isDisposed) return;
     _isDisposed = true;
+    _overdubTimer?.cancel();
+    unawaited(_overdubService?.cancel());
     unawaited(_sessionRecovery?.close());
     _previewingAssetId = null;
     _playback.stop();

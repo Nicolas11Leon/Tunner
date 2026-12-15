@@ -9,6 +9,7 @@ import '../domain/media_asset_entity.dart';
 import '../domain/media_synergy_target.dart';
 import '../domain/timeline_project_entity.dart';
 import 'media_vault_viewmodel.dart';
+import 'media_vault_overdub_controls.dart';
 import 'media_vault_timeline_panel.dart';
 import 'timeline_grid_control.dart';
 import 'media_vault_asset_panel.dart';
@@ -305,6 +306,7 @@ class _MediaVaultWorkspaceModalState extends State<MediaVaultWorkspaceModal> {
           compact: true,
           onPressed: vm.stopPlayback,
         ),
+        MediaVaultOverdubControls(viewModel: vm),
         const SizedBox(width: 10),
         StudioBadge(
           label: '${(vm.playheadMs / 1000.0).toStringAsFixed(2)} s',

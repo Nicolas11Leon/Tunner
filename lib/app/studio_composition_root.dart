@@ -1,3 +1,4 @@
+import '../features/media_vault/data/vault_overdub_service.dart';
 import '../features/guided_lessons/data/study_plan_store.dart';
 import '../features/pedagogy/data/practice_motivation_store.dart';
 import '../features/tuner/data/tuning_statistics_file_store.dart';
@@ -416,6 +417,12 @@ class StudioCompositionRoot {
   /// Crea el ViewModel de la Bóveda Multimedia con servicios de I/O y audio inyectados.
   MediaVaultViewModel createMediaVaultViewModel() {
     return MediaVaultViewModel(
+      overdubService: VaultOverdubService(
+        input: audioInputEngine,
+        output: audioEngine,
+        matrix: () => audioMatrixService.matrix,
+        storage: fileSystemService.fileSystemRepository,
+      ),
       ioService: UniversalMediaIoService(audioTranscoder: audioTranscoder),
       fileGateway: platformFileGateway,
       fileSystemRepository: fileSystemService.fileSystemRepository,
