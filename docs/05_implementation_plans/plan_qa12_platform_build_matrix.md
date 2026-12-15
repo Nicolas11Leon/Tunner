@@ -23,3 +23,6 @@ Revertir el cambio de workflow sobre la base 4d584f76.
 ## 5. Criterios de aceptación
 - [ ] Compilaciones de las cuatro plataformas aprobadas.
 - [ ] Análisis y pruebas de CI aprobados.
+
+## Corrección de CI
+El primer job Windows falló antes de compilar porque flutter-action invocó unzip, ausente en el ejecutor. Se instalará y verificará la herramienta antes de preparar Flutter.
