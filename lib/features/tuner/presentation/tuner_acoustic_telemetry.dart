@@ -15,6 +15,7 @@ class TunerAcousticTelemetry {
   final String noteName;
   final double micRmsLevel;
   final bool isRecording;
+  final bool isNoteHeld;
 
   const TunerAcousticTelemetry({
     this.frequency = 0.0,
@@ -22,6 +23,7 @@ class TunerAcousticTelemetry {
     this.noteName = '--',
     this.micRmsLevel = 0.0,
     this.isRecording = false,
+    this.isNoteHeld = false,
   });
 
   TunerAcousticTelemetry copyWith({
@@ -30,6 +32,7 @@ class TunerAcousticTelemetry {
     String? noteName,
     double? micRmsLevel,
     bool? isRecording,
+    bool? isNoteHeld,
   }) {
     return TunerAcousticTelemetry(
       frequency: frequency ?? this.frequency,
@@ -37,6 +40,7 @@ class TunerAcousticTelemetry {
       noteName: noteName ?? this.noteName,
       micRmsLevel: micRmsLevel ?? this.micRmsLevel,
       isRecording: isRecording ?? this.isRecording,
+      isNoteHeld: isNoteHeld ?? this.isNoteHeld,
     );
   }
 
@@ -48,7 +52,8 @@ class TunerAcousticTelemetry {
         _telemetryDoubleEquals(other.cents, cents) &&
         other.noteName == noteName &&
         _telemetryDoubleEquals(other.micRmsLevel, micRmsLevel) &&
-        other.isRecording == isRecording;
+        other.isRecording == isRecording &&
+        other.isNoteHeld == isNoteHeld;
   }
 
   @override
@@ -58,6 +63,7 @@ class TunerAcousticTelemetry {
     noteName,
     _telemetryDoubleHash(micRmsLevel),
     isRecording,
+    isNoteHeld,
   );
 
   @override
