@@ -340,6 +340,18 @@ class _MediaVaultWorkspaceModalState extends State<MediaVaultWorkspaceModal> {
           compact: true,
           onPressed: () => vm.setZoom(vm.pixelsPerSecond + 20.0),
         ),
+        const SizedBox(width: 4),
+        StudioButton(
+          label: 'Pistas -',
+          compact: true,
+          onPressed: () => vm.setTrackHeight(vm.trackHeight - 12.0),
+        ),
+        const SizedBox(width: 4),
+        StudioButton(
+          label: 'Pistas +',
+          compact: true,
+          onPressed: () => vm.setTrackHeight(vm.trackHeight + 12.0),
+        ),
       ],
     );
   }
