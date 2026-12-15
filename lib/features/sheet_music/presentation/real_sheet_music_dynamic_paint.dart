@@ -4,6 +4,8 @@ void _paintDynamicOverlay({
   required Canvas canvas,
   required Size size,
   required int currentSubTick,
+  double? playheadTick,
+  int ticksPerQuarter = legacyTicksPerQuarter,
   required List<HierarchicalNote> notes,
   required Map<int, Object?> history,
   required String liveNote,
@@ -42,7 +44,10 @@ void _paintDynamicOverlay({
     1.0,
     size.width - leftMargin - rightMargin,
   );
-  final int totalMeasureTicks = math.max(1, timeSignature.totalTicks);
+  final int totalMeasureTicks = math.max(
+    1,
+    timeSignature.totalTicksForPpq(ticksPerQuarter),
+  );
   final double stepWidth = playAreaWidth / totalMeasureTicks;
   final double staffSpacing = math.min(size.height / 14.0, 16.0);
   final double centerY = size.height / 2;
@@ -206,7 +211,7 @@ void _paintDynamicOverlay({
       ..color = palette.playheadColor.withValues(alpha: 0.2);
     canvas.drawRect(
       Rect.fromLTWH(
-        leftMargin + (currentSubTick * stepWidth),
+        leftMargin + ((playheadTick ?? currentSubTick.toDouble()) * stepWidth),
         0,
         stepWidth,
         size.height,
@@ -218,8 +223,14 @@ void _paintDynamicOverlay({
       ..color = palette.playheadColor
       ..strokeWidth = 2.0;
     canvas.drawLine(
-      Offset(leftMargin + (currentSubTick * stepWidth), 0),
-      Offset(leftMargin + (currentSubTick * stepWidth), size.height),
+      Offset(
+        leftMargin + ((playheadTick ?? currentSubTick.toDouble()) * stepWidth),
+        0,
+      ),
+      Offset(
+        leftMargin + ((playheadTick ?? currentSubTick.toDouble()) * stepWidth),
+        size.height,
+      ),
       playheadLinePaint,
     );
   }
@@ -312,7 +323,9 @@ void _paintDynamicOverlay({
 
   if (currentSubTick >= 0 && liveNote != "--" && liveNote.isNotEmpty) {
     double currentPlayheadX =
-        leftMargin + (currentSubTick * stepWidth) + (stepWidth / 2);
+        leftMargin +
+        ((playheadTick ?? currentSubTick.toDouble()) * stepWidth) +
+        (stepWidth / 2);
     int liveStep = RealSheetMusicPainter.computeNoteStepForClef(liveNote, clef);
     double liveY = baseLine1Y - (liveStep * (staffSpacing / 2));
 

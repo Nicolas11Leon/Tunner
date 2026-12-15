@@ -419,6 +419,7 @@ class RealSheetMusicPainter extends CustomPainter {
           canvas: canvas,
           size: size,
           currentSubTick: currentSubTick,
+          ticksPerQuarter: ticksPerQuarter,
           notes: notes,
           history: history,
           liveNote: liveNote,
@@ -452,6 +453,8 @@ class RealSheetMusicPainter extends CustomPainter {
     required Canvas canvas,
     required Size size,
     required int currentSubTick,
+    double? playheadTick,
+    int ticksPerQuarter = legacyTicksPerQuarter,
     required List<HierarchicalNote> notes,
     required Map<int, Object?> history,
     required String liveNote,
@@ -479,6 +482,8 @@ class RealSheetMusicPainter extends CustomPainter {
       canvas: canvas,
       size: size,
       currentSubTick: currentSubTick,
+      playheadTick: playheadTick,
+      ticksPerQuarter: ticksPerQuarter,
       notes: notes,
       history: history,
       liveNote: liveNote,
@@ -531,6 +536,9 @@ class RealSheetMusicPainter extends CustomPainter {
 }
 
 class ScoreDynamicOverlayPainter extends CustomPainter {
+  final int ticksPerQuarter;
+  final double Function()? playhead;
+
   final int currentSubTick;
   final List<HierarchicalNote> notes;
   final Map<int, Object?> history;
@@ -556,6 +564,9 @@ class ScoreDynamicOverlayPainter extends CustomPainter {
   final SmuflGlyphPathEngine _smuflEngine;
 
   ScoreDynamicOverlayPainter({
+    this.ticksPerQuarter = legacyTicksPerQuarter,
+    this.playhead,
+    super.repaint,
     required this.currentSubTick,
     required this.notes,
     required this.history,
@@ -579,7 +590,8 @@ class ScoreDynamicOverlayPainter extends CustomPainter {
     this.ghostHoverDurationTicks = 4,
     this.ghostHoverIsRest = false,
     SmuflGlyphPathEngine? smuflEngine,
-  }) : _smuflEngine = smuflEngine ?? const SmuflGlyphPathEngine();
+  }) : _smuflEngine = smuflEngine ?? const SmuflGlyphPathEngine(),
+       super();
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -587,6 +599,8 @@ class ScoreDynamicOverlayPainter extends CustomPainter {
       canvas: canvas,
       size: size,
       currentSubTick: currentSubTick,
+      playheadTick: playhead?.call(),
+      ticksPerQuarter: ticksPerQuarter,
       notes: notes,
       history: history,
       liveNote: liveNote,
@@ -614,7 +628,18 @@ class ScoreDynamicOverlayPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant ScoreDynamicOverlayPainter oldDelegate) {
-    return oldDelegate.currentSubTick != currentSubTick ||
+    return oldDelegate.ticksPerQuarter != ticksPerQuarter ||
+        oldDelegate.timeSignature != timeSignature ||
+        oldDelegate.measureIndex != measureIndex ||
+        oldDelegate.totalMeasures != totalMeasures ||
+        oldDelegate.keySignatureFifths != keySignatureFifths ||
+        oldDelegate.enableSemanticNoteColoring != enableSemanticNoteColoring ||
+        oldDelegate.enableLivePitchTrail != enableLivePitchTrail ||
+        oldDelegate.loopStartMeasure != loopStartMeasure ||
+        oldDelegate.loopEndMeasure != loopEndMeasure ||
+        oldDelegate.ghostHoverDurationTicks != ghostHoverDurationTicks ||
+        oldDelegate.ghostHoverIsRest != ghostHoverIsRest ||
+        oldDelegate.currentSubTick != currentSubTick ||
         oldDelegate.liveNote != liveNote ||
         oldDelegate.liveCents != liveCents ||
         oldDelegate.isCountingIn != isCountingIn ||
