@@ -3,6 +3,8 @@ import 'dart:typed_data';
 import 'package:xml/xml.dart';
 import '../../../core/domain/theory/theory.dart' hide TimeSignature;
 import 'package:tunner/core/music_domain/mixer_track_entity.dart';
+import '../../../core/music_domain/instrument_clef.dart';
+import '../../../core/music_domain/instrument_part_entity.dart';
 import 'package:tunner/core/music_domain/score_tree.dart';
 import 'package:tunner/core/music_domain/song_package_entity.dart';
 import '../domain/i_score_parser_service.dart';
@@ -33,7 +35,80 @@ class MusicXmlScoreParser implements IScoreParserService {
   }) async {
     final xmlContent = utf8.decode(bytes, allowMalformed: true);
     final document = XmlDocument.parse(xmlContent);
+    final result = _parseDocument(document, fileName);
+    final parts = document.rootElement.findElements('part').toList();
+    final definitions = <String, XmlElement>{
+      for (final p in document.findAllElements('score-part'))
+        if (p.getAttribute('id') != null) p.getAttribute('id')!: p,
+    };
+    final instruments = <InstrumentPartEntity>[];
+    for (final part in parts) {
+      final id = part.getAttribute('id') ?? 'P${instruments.length + 1}';
+      final isolated = XmlDocument.parse(xmlContent);
+      for (final other in isolated.rootElement.findElements('part').toList()) {
+        if (other.getAttribute('id') != part.getAttribute('id')) other.remove();
+      }
+      final score = _parseDocument(isolated, fileName).package.score;
+      final definition = definitions[id];
+      final midi = definition?.getElement('midi-instrument');
+      final instrument = definition?.getElement('score-instrument');
+      final clef = score.measures.isEmpty
+          ? ClefType.treble
+          : score.measures.first.clef;
+      final transpose = part.findAllElements('transpose').firstOrNull;
+      final semitones =
+          (int.tryParse(transpose?.getElement('chromatic')?.innerText ?? '') ??
+              0) +
+          12 *
+              (int.tryParse(
+                    transpose?.getElement('octave-change')?.innerText ?? '',
+                  ) ??
+                  0);
+      instruments.add(
+        InstrumentPartEntity(
+          partId: id,
+          instrumentId:
+              definition?.getElement('score-instrument')?.getAttribute('id') ??
+              id,
+          instrumentName:
+              instrument?.getElement('instrument-name')?.innerText ??
+              definition?.getElement('part-name')?.innerText ??
+              id,
+          partName: definition?.getElement('part-name')?.innerText,
+          midiChannel: int.tryParse(
+            midi?.getElement('midi-channel')?.innerText ?? '',
+          ),
+          midiBank: int.tryParse(
+            midi?.getElement('midi-bank')?.innerText ?? '',
+          ),
+          midiProgram: int.tryParse(
+            midi?.getElement('midi-program')?.innerText ?? '',
+          ),
+          clef: switch (clef) {
+            ClefType.bass => InstrumentClef.bass,
+            ClefType.alto => InstrumentClef.alto,
+            ClefType.tenor => InstrumentClef.tenor,
+            _ =>
+              score.staffCount > 1
+                  ? InstrumentClef.grandStaff
+                  : InstrumentClef.treble,
+          },
+          transpositionSemitones: semitones,
+          role: EnsembleVoiceRole.fullPolyphonic,
+          score: score,
+        ),
+      );
+    }
+    final package = result.package.copyWith(instrumentParts: instruments);
+    return result.copyWith(
+      package: package.copyWith(
+        sourceMusicXml: xmlContent,
+        sourceModelSnapshot: package.notationSnapshot,
+      ),
+    );
+  }
 
+  ParsedScoreResult _parseDocument(XmlDocument document, String fileName) {
     String title = _extractTitle(document, fileName);
     String composer = _extractComposer(document);
     int bpm = _extractTempo(document);
@@ -54,6 +129,7 @@ class MusicXmlScoreParser implements IScoreParserService {
 
     final measureNotesByIndex = <int, List<HierarchicalNote>>{};
     final measureTimeSigByIndex = <int, TimeSignature>{};
+    final clefsByIndex = <int, ClefType>{};
     final measureKeyFifthsByIndex = <int, int>{};
     final measureTicksPerQuarterByIndex = <int, int>{};
 
@@ -69,6 +145,7 @@ class MusicXmlScoreParser implements IScoreParserService {
       int divisions = 4;
       TimeSignature currentTimeSignature = TimeSignature.commonTime44;
       int currentKeyFifths = 0;
+      ClefType currentClef = ClefType.treble;
       int maxLocalStaffInPart = 1;
       int diatonicTranspose = 0;
       int chromaticTranspose = 0;
@@ -121,6 +198,17 @@ class MusicXmlScoreParser implements IScoreParserService {
               }
             }
 
+            final clefNode = child.getElement('clef');
+            if (clefNode != null) {
+              final sign = clefNode.getElement('sign')?.innerText;
+              final line = clefNode.getElement('line')?.innerText;
+              currentClef = switch (sign) {
+                'F' => ClefType.bass,
+                'C' => line == '4' ? ClefType.tenor : ClefType.alto,
+                'percussion' => ClefType.percussion,
+                _ => ClefType.treble,
+              };
+            }
             final keyNode = child.getElement('key');
             if (keyNode != null) {
               final fifthsNode = keyNode.getElement('fifths');
@@ -304,6 +392,28 @@ class MusicXmlScoreParser implements IScoreParserService {
                 noteName: noteName,
                 isRest: isRest,
                 isTied: isTied,
+                tieStop:
+                    child
+                        .findElements('tie')
+                        .any((t) => t.getAttribute('type') == 'stop') ||
+                    child
+                        .findAllElements('tied')
+                        .any((t) => t.getAttribute('type') == 'stop'),
+                articulation: child
+                    .findAllElements('articulations')
+                    .firstOrNull
+                    ?.childElements
+                    .firstOrNull
+                    ?.name
+                    .local,
+                dynamicMarking: child
+                    .findAllElements('dynamics')
+                    .firstOrNull
+                    ?.childElements
+                    .firstOrNull
+                    ?.name
+                    .local,
+                lyric: child.getElement('lyric')?.getElement('text')?.innerText,
                 voice: voice.clamp(1, 32),
                 staff: staff,
               ),
@@ -318,6 +428,7 @@ class MusicXmlScoreParser implements IScoreParserService {
           }
         }
 
+        if (pIdx == 0) clefsByIndex[measureIndex] = currentClef;
         measureTimeSigByIndex[measureIndex] = currentTimeSignature;
         measureKeyFifthsByIndex[measureIndex] = currentKeyFifths;
         measureTicksPerQuarterByIndex[measureIndex] =
@@ -369,6 +480,7 @@ class MusicXmlScoreParser implements IScoreParserService {
           timeSignature: timeSig,
           notes: notes,
           keySignatureFifths: measureKeyFifthsByIndex[m] ?? 0,
+          clef: clefsByIndex[m] ?? ClefType.treble,
           ticksPerQuarter: tpq,
         ),
       );
@@ -495,6 +607,15 @@ class MusicXmlScoreParser implements IScoreParserService {
         int.tryParse(beatTypeNode?.innerText.trim() ?? '4') ?? 4;
     final beatType = rawBeatType > 0 ? rawBeatType : 4;
 
+    if (rawBeats.contains('+')) {
+      final groups = rawBeats
+          .split('+')
+          .map((v) => int.tryParse(v.trim()) ?? 0)
+          .toList();
+      if (groups.every((v) => v > 0)) {
+        return TimeSignature.withAdditiveGroups(beats, beatType, groups);
+      }
+    }
     if (beats == 4 && beatType == 4) return TimeSignature.commonTime44;
     if (beats == 3 && beatType == 4) return TimeSignature.waltzTime34;
     if (beats == 2 && beatType == 4) return TimeSignature.marchTime24;

@@ -1,3 +1,4 @@
+import 'dart:typed_data';
 import '../../chord_analyzer/domain/chord_entity.dart';
 import '../../chord_analyzer/domain/polyphonic_pitch_entity.dart';
 import '../../guided_lessons/domain/guided_lesson_entity.dart';
@@ -60,5 +61,6 @@ abstract class IScoreEditorSessionPort {
   void addScoreMeasure();
   void removeScoreMeasure(int measureIndex);
   String exportActiveScoreToMusicXml();
+  Uint8List exportActiveScoreToMxl();
   String exportActiveScoreToAbc();
 }

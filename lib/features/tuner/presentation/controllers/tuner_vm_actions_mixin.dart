@@ -22,6 +22,7 @@ import '../../../practice_evaluator/domain/practice_report_entity.dart';
 import '../../../practice_recorder/domain/multitrack_session_entity.dart';
 import '../../../practice_recorder/domain/practice_recording_entity.dart';
 import '../../../universal_importer/domain/parsed_score_result_entity.dart';
+import '../../../universal_importer/domain/compressed_musicxml_exporter.dart';
 import '../../../universal_importer/domain/pdf_import_options.dart';
 import '../../../vocal_autotune/domain/autotune_config_entity.dart';
 import '../../../vocal_autotune/domain/vocal_score_converter.dart';
@@ -362,6 +363,8 @@ mixin TunerVmActionsMixin on TunerVmBase {
   ) => scoreWorkspaceCtrl.transposeActiveScoreForInstrument(targetInstrument);
   String exportActiveScoreToMusicXml() => vmCtx.scoreEditorController
       .exportActiveScoreToMusicXml(vmCtx.activePackage);
+  Uint8List exportActiveScoreToMxl() =>
+      const CompressedMusicXmlExporter().encode(exportActiveScoreToMusicXml());
   Uint8List exportActiveScoreToMidi() =>
       vmCtx.scoreEditorController.exportActiveScoreToMidi(vmCtx.activePackage);
   String exportActiveScoreToAbc() =>
