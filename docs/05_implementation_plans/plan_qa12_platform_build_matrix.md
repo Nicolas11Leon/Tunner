@@ -28,3 +28,6 @@ Revertir el cambio de workflow sobre la base 4d584f76.
 El primer job Windows falló antes de compilar porque flutter-action invocó unzip, ausente en el ejecutor. Se instalará y verificará la herramienta antes de preparar Flutter.
 
 El contrato automatizado verificará los destinos de la matriz y el comando de compilación.
+
+## Corrección del enlace en macOS
+Añadir las opciones de frameworks al compilador C en Apple y verificar el resultado mediante la compilación release de CI.

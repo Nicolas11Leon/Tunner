@@ -38,3 +38,6 @@ Verificar la configuración y los cuatro resultados de CI. Las compilaciones de 
 ## 7. Referencias
 - Workflow .github/workflows/ci.yml
 - Issue #822
+
+## Enlace de audio en Apple
+La compilación de la aplicación enlaza el motor C con CoreFoundation, CoreAudio y AudioToolbox. El constructor del SDK solo aplica su lista de frameworks a Objective-C; el hook pasa las opciones de enlace explícitas para fuentes C.
