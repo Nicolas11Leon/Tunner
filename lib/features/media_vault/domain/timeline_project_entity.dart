@@ -4,6 +4,9 @@ import 'media_asset_entity.dart';
 
 part 'timeline_clip_editing.dart';
 
+/// Resolution used when placing clips on the timeline.
+enum TimelineGridMode { bar, beat, free }
+
 /// Semantic role of each lane in the synchronized multi-track timeline.
 enum TimelineTrackKind { deckA, deckB, scoreMidi, samplerSfx }
 
@@ -202,16 +205,31 @@ class TimelineProjectEntity {
   final String projectId;
   final String title;
   final double masterBpm;
-  final bool snapToBeatgrid;
+  final TimelineGridMode gridMode;
+  final int meterNumerator;
+  final int meterDenominator;
   final List<TimelineTrackEntity> tracks;
+
+  bool get snapToBeatgrid => gridMode != TimelineGridMode.free;
 
   const TimelineProjectEntity({
     required this.projectId,
     required this.title,
     this.masterBpm = 124.0,
-    this.snapToBeatgrid = true,
+    bool snapToBeatgrid = true,
+    TimelineGridMode? gridMode,
+    this.meterNumerator = 4,
+    this.meterDenominator = 4,
     required this.tracks,
-  });
+  }) : gridMode =
+           gridMode ??
+           (snapToBeatgrid ? TimelineGridMode.beat : TimelineGridMode.free),
+       assert(meterNumerator > 0 && meterNumerator <= 32),
+       assert(
+         meterDenominator > 0 &&
+             meterDenominator <= 32 &&
+             (meterDenominator & (meterDenominator - 1)) == 0,
+       );
 
   factory TimelineProjectEntity.defaultWorkspace() {
     return const TimelineProjectEntity(
@@ -246,6 +264,13 @@ class TimelineProjectEntity {
 
   double get beatDurationMs => msPerMinute / masterBpm.clamp(40.0, 240.0);
 
+  /// BPM is measured in quarter notes, including for compound meters.
+  double get barDurationMs =>
+      beatDurationMs * meterNumerator * 4 / meterDenominator;
+
+  double get _gridDurationMs =>
+      gridMode == TimelineGridMode.bar ? barDurationMs : beatDurationMs;
+
   int get totalDurationMs {
     int maxEnd = 0;
     for (final track in tracks) {
@@ -265,24 +290,35 @@ class TimelineProjectEntity {
     String? title,
     double? masterBpm,
     bool? snapToBeatgrid,
+    TimelineGridMode? gridMode,
+    int? meterNumerator,
+    int? meterDenominator,
     List<TimelineTrackEntity>? tracks,
   }) {
     return TimelineProjectEntity(
       projectId: projectId ?? this.projectId,
       title: title ?? this.title,
       masterBpm: masterBpm ?? this.masterBpm,
-      snapToBeatgrid: snapToBeatgrid ?? this.snapToBeatgrid,
+      gridMode:
+          gridMode ??
+          (snapToBeatgrid == null
+              ? this.gridMode
+              : snapToBeatgrid
+              ? TimelineGridMode.beat
+              : TimelineGridMode.free),
+      meterNumerator: meterNumerator ?? this.meterNumerator,
+      meterDenominator: meterDenominator ?? this.meterDenominator,
       tracks: tracks ?? this.tracks,
     );
   }
 
-  /// Snaps [rawMs] to the nearest beat boundary when [snapToBeatgrid] is enabled.
+  /// Snaps [rawMs] to the nearest selected grid boundary.
   int quantizeMs(int rawMs) {
     final clamped = math.max(0, rawMs);
     if (!snapToBeatgrid) {
       return clamped;
     }
-    final beatMs = beatDurationMs;
+    final beatMs = _gridDurationMs;
     final beatIndex = (clamped / beatMs).round();
     return (beatIndex * beatMs).round();
   }
@@ -316,7 +352,7 @@ class TimelineProjectEntity {
   }
 
   int _ceilSnapMs(int rawMs) {
-    final beatMs = beatDurationMs;
+    final beatMs = _gridDurationMs;
     final beatIndex = (rawMs / beatMs).ceil();
     return (beatIndex * beatMs).round();
   }
@@ -494,8 +530,21 @@ class TimelineProjectEntity {
       'title': title,
       'masterBpm': masterBpm,
       'snapToBeatgrid': snapToBeatgrid,
+      'gridMode': gridMode.name,
+      'meterNumerator': meterNumerator,
+      'meterDenominator': meterDenominator,
       'tracks': tracks.map((t) => t.toJson()).toList(growable: false),
     };
+  }
+
+  static int _validNumerator(Object? value) {
+    final n = value is num ? value.toInt() : 4;
+    return n >= 1 && n <= 32 ? n : 4;
+  }
+
+  static int _validDenominator(Object? value) {
+    final n = value is num ? value.toInt() : 4;
+    return n >= 1 && n <= 32 && (n & (n - 1)) == 0 ? n : 4;
   }
 
   factory TimelineProjectEntity.fromJson(Map<String, dynamic> json) {
@@ -504,6 +553,11 @@ class TimelineProjectEntity {
       title: json['title'] as String? ?? 'Tunner Live Arrangement',
       masterBpm: (json['masterBpm'] as num?)?.toDouble() ?? 124.0,
       snapToBeatgrid: json['snapToBeatgrid'] as bool? ?? true,
+      gridMode: TimelineGridMode.values
+          .where((m) => m.name == json['gridMode'])
+          .firstOrNull,
+      meterNumerator: _validNumerator(json['meterNumerator']),
+      meterDenominator: _validDenominator(json['meterDenominator']),
       tracks:
           (json['tracks'] as List<dynamic>?)
               ?.map(
