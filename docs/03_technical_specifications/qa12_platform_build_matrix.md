@@ -1,0 +1,40 @@
+# Matriz de compilación de aplicaciones por plataforma
+
+- **ID:** DOC-QA-2026-012
+- **Estado:** Review
+- **Fecha de creación:** 2026-12-15
+- **Última modificación:** 2026-12-15
+- **Fase:** Global
+- **Autor / Revisor:** Mantenedor de Tunner
+
+## 1. Resumen ejecutivo
+CI debe detectar fallos de compilación de plugins y FFI en cada plataforma soportada.
+
+## 2. Contexto y fundamento
+### 2.1 Problema
+Las compilaciones de aplicación cubren Linux y Android; los chequeos nativos de Windows y macOS no compilan la aplicación Flutter.
+### 2.2 Fundamento
+Cada plataforma requiere su toolchain y sus plugins correspondientes.
+
+## 3. Especificación
+- REQ-01: Compilar aplicaciones release en Linux, macOS, Windows y Android.
+- REQ-02: Informar cada resultado por plataforma sin cancelar las demás por un fallo.
+- Bordes: las compilaciones macOS de CI no requieren identidad de distribución.
+
+## 4. Diseño
+### 4.1 Dominio
+Sin cambios.
+### 4.2 Infraestructura
+Una matriz de escritorio usa ejecutores nativos. Android conserva su preparación de SDK independiente.
+### 4.3 Presentación
+Sin cambios.
+
+## 5. Rendimiento
+Los jobs se ejecutan en paralelo con límites de tiempo por plataforma.
+
+## 6. Validación
+Verificar la configuración y los cuatro resultados de CI. Las compilaciones de escritorio no sustituyen pruebas en dispositivos.
+
+## 7. Referencias
+- Workflow .github/workflows/ci.yml
+- Issue #822

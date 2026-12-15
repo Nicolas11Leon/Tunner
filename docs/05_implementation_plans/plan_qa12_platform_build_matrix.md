@@ -1,0 +1,25 @@
+# Plan QA-12: matriz de compilación
+
+- **ID:** PLAN-GLOBAL-QA12-2026-01
+- **Fase:** Global
+- **Estado:** En Progreso
+- **ADR:** N/A
+- **Documento:** [Especificación](../03_technical_specifications/qa12_platform_build_matrix.md)
+
+## 1. Alcance
+Extender la compilación release de escritorio a Windows y macOS y mantener las rutas existentes de Linux y Android.
+
+## 2. Dependencias
+Flutter fijado por CI; herramientas nativas de cada ejecutor. No se añaden dependencias de aplicación.
+
+## 3. Ejecución
+1. Definir matriz de escritorio con fallos independientes.
+2. Conservar la preparación Linux y Android.
+3. Revisar la configuración y observar las compilaciones de CI.
+
+## 4. Rollback
+Revertir el cambio de workflow sobre la base 4d584f76.
+
+## 5. Criterios de aceptación
+- [ ] Compilaciones de las cuatro plataformas aprobadas.
+- [ ] Análisis y pruebas de CI aprobados.
