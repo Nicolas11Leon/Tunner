@@ -13,6 +13,7 @@ import '../controllers/composition_workspace_controller.dart';
 import 'composition_canvas_toolbar.dart';
 import 'composition_dorico_bars.dart';
 import 'composition_live_transcription_bar.dart';
+
 class CompositionWorkspaceBody {
   final CompositionWorkspaceController ctrl;
   final CompositionCanvasToolbar toolbar;
@@ -24,7 +25,6 @@ class CompositionWorkspaceBody {
 
   Widget buildWorkspaceBody(BuildContext context) {
     final tokens = StudioThemeScope.of(context);
-
     return ListenableBuilder(
       listenable: ctrl.viewModel,
       builder: (context, _) {
