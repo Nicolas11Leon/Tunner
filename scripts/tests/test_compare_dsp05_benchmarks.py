@@ -64,7 +64,7 @@ class CompareDsp05BenchmarksTest(unittest.TestCase):
             run["dart_sync_us"]["p50"] = 150.0
         report, regression = MODULE.compare(five_samples(), head, unchanged_fft=True)
         self.assertFalse(regression)
-        self.assertIn("motor idéntico", report)
+        self.assertIn("fuentes idénticas", report)
         for field in ("worker", "cpu"):
             changed = five_samples()
             for run in changed:
@@ -92,6 +92,35 @@ class CompareDsp05BenchmarksTest(unittest.TestCase):
             self.assertFalse(MODULE.same_standalone_fft(base, head))
             (base / MODULE.FFT_SOURCE).unlink()
             self.assertFalse(MODULE.same_standalone_fft(base, head))
+
+    def test_worker_identity_requires_all_sources_and_native_tree(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            base, head = Path(directory) / "base", Path(directory) / "head"
+            paths = (*MODULE.WORKER_SOURCES, Path("native/dsp/worker.c"))
+            for root in (base, head):
+                for relative in paths:
+                    path = root / relative
+                    path.parent.mkdir(parents=True, exist_ok=True)
+                    path.write_text("same", encoding="utf-8")
+            self.assertTrue(MODULE.same_worker_sources(base, head))
+            (head / "native/dsp/worker.c").write_text("changed", encoding="utf-8")
+            self.assertFalse(MODULE.same_worker_sources(base, head))
+            (head / "native/dsp/worker.c").write_text("same", encoding="utf-8")
+            (head / "native/dsp/new.c").write_text("new", encoding="utf-8")
+            self.assertFalse(MODULE.same_worker_sources(base, head))
+            (head / "native/dsp/new.c").unlink()
+            (head / MODULE.WORKER_SOURCES[1]).unlink()
+            self.assertFalse(MODULE.same_worker_sources(base, head))
+
+    def test_cpu_is_diagnostic_only_for_identical_worker(self) -> None:
+        head = five_samples()
+        for run in head:
+            run["process_cpu_per_completed_window_ns"] = 150000.0
+        self.assertFalse(MODULE.compare(five_samples(), head, unchanged_worker=True)[1])
+        self.assertTrue(MODULE.compare(five_samples(), head)[1])
+        for run in head:
+            run["native_window_processing_us"]["p50"] = 100.0
+        self.assertTrue(MODULE.compare(five_samples(), head, unchanged_worker=True)[1])
 
     def test_different_hosts_are_rejected(self) -> None:
         head = five_samples()
