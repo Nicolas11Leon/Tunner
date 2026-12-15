@@ -28,3 +28,5 @@ Revertir el commit sobre la base 4d584f76 si la preparación impide compilacione
 
 ## Imagen de macOS
 Fijar macos-15 en los jobs existentes y verificar que los benchmarks y la compilación nativa se ejecuten en esa imagen.
+
+El contrato de CI comprueba la etiqueta macOS fijada y la presencia del benchmark.
