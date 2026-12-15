@@ -254,6 +254,12 @@ struct TunnerAudioEngine {
     TunnerPcmClipSlot clip_slots[TUNNER_ENGINE_MAX_CLIP_SLOTS];
     TunnerClipResampler* clip_resampler;
 
+    /* Bit 31 enables Split-Cue; lower bits select pre-fader tracks. */
+    atomic_uint split_cue_config;
+    uint32_t split_cue_was_enabled;
+    float split_cue_block[TUNNER_ENGINE_MAX_BLOCK_FRAMES];
+    float split_cue_delay[TUNNER_ENGINE_LIMITER_MAX_LOOKAHEAD];
+
     uint32_t master_mute;
     uint32_t master_mono;
     TunnerRamp master_gain_ramp;

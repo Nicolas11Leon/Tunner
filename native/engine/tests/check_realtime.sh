@@ -46,3 +46,7 @@ cc -std=c11 -D_GNU_SOURCE -O1 -I"$engine_dir" \
   "$engine_dir/tests/latency_info_test.c" "$engine_dir"/tunner_*.c \
   -lm -ldl -pthread -o "$probe_dir/latency_info_test"
 "$probe_dir/latency_info_test"
+cc -std=c11 -D_GNU_SOURCE -O1 -I"$engine_dir" \
+  "$engine_dir/tests/split_cue_test.c" "$engine_dir"/tunner_*.c \
+  -lm -ldl -pthread -o "$probe_dir/split_cue_test"
+"$probe_dir/split_cue_test"

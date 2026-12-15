@@ -189,7 +189,9 @@ class DjProWorkstationPanel extends StatelessWidget {
                     ),
                     selected: vm.cueMonitor.isSplitCueActive,
                     selectedColor: Colors.amber,
-                    onSelected: (_) => vm.toggleSplitCue(),
+                    onSelected: vm.supportsSplitCue
+                        ? (_) => vm.toggleSplitCue()
+                        : null,
                   ),
                 ],
               ),

@@ -461,6 +461,11 @@ external int _nativeSelectOutputDevice(
   Pointer<Utf8> deviceId,
 );
 
+@Native<Int32 Function(Pointer<Void>, Uint32, Uint32)>(
+  symbol: 'tunner_engine_set_split_cue',
+)
+external int _nativeSetSplitCue(Pointer<Void> engine, int enabled, int mask);
+
 @Native<Int32 Function(Pointer<Void>, Pointer<Utf8>)>(
   symbol: 'tunner_engine_select_cue_output_device',
 )

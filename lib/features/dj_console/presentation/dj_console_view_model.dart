@@ -154,6 +154,7 @@ class DjConsoleViewModel extends ChangeNotifier {
   DjSamplerBankEntity get sampler => _ctx.sampler;
   DjSmartAutomixEngine get automix => _ctx.automix;
   DjCueMonitorEntity get cueMonitor => _ctx.cueMonitor;
+  bool get supportsSplitCue => _ctx.supportsSplitCue;
   CamelotCompatibility get harmonicCompatibility => _ctx.harmonicCompatibility;
   List<SpectralWaveformBucket> get waveformA => _ctx.waveformA;
   List<SpectralWaveformBucket> get waveformB => _ctx.waveformB;
@@ -406,6 +407,10 @@ class DjConsoleViewModel extends ChangeNotifier {
     _ctx.scratchTimerB?.cancel();
     _ctx.telemetryNotifier.dispose();
     _ctx.inputService.dispose();
+    if (_ctx.cueMonitor.isSplitCueActive) {
+      _ctx.orchestrator.toggleSplitCue();
+      _ctx.syncCueRouting();
+    }
     _ctx.deckAudioPlayer.dispose();
     if (_ctx.ownsSynthesizer) {
       _ctx.audioSynthesizer.dispose();
