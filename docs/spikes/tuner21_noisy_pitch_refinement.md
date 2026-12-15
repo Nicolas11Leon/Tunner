@@ -28,3 +28,6 @@ medible; 4096 es la menor ventana del corpus que habilita esta ruta.
 El segundo ajuste se limita a f < 100 Hz porque allí hay pocos periodos
 por ventana y la interpolación inicial presenta mayor sesgo. Son umbrales
 empíricos del corpus, sujetos a revisión con grabaciones adicionales.
+
+## Seguimiento de CI en macOS
+Dos ejecuciones del benchmark DSP-05 midieron un aumento de 39 µs en FFT de Dart, aunque la fuente FFT no cambió. Se optimiza la mariposa con factor unidad, que evita multiplicaciones por cero y uno, y se conserva la comprobación numérica y la compuerta de rendimiento existente.
