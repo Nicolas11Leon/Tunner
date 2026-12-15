@@ -59,6 +59,7 @@ class MediaVaultViewModel extends ChangeNotifier {
   String _searchQuery = '';
   MediaAssetKind? _kindFilter;
   double _pixelsPerSecond = 80.0;
+  double _trackHeight = 76.0;
   final MediaVaultPlaybackController _playback = MediaVaultPlaybackController();
   String? _previewingAssetId;
   bool _isDisposed = false;
@@ -239,6 +240,7 @@ class MediaVaultViewModel extends ChangeNotifier {
   String get searchQuery => _searchQuery;
   MediaAssetKind? get kindFilter => _kindFilter;
   double get pixelsPerSecond => _pixelsPerSecond;
+  double get trackHeight => _trackHeight;
   int get playheadMs => _playback.playheadMs;
   bool get isPlaying => _playback.isPlaying;
   String? get previewingAssetId => _previewingAssetId;
@@ -259,7 +261,17 @@ class MediaVaultViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Changes only the visual height; clip times remain unchanged.
+  void setTrackHeight(double height) {
+    if (!height.isFinite) return;
+    final next = height.clamp(56.0, 160.0);
+    if (_trackHeight == next) return;
+    _trackHeight = next;
+    notifyListeners();
+  }
+
   void setZoom(double pixelsPerSecond) {
+    if (!pixelsPerSecond.isFinite) return;
     _pixelsPerSecond = pixelsPerSecond.clamp(30.0, 240.0);
     notifyListeners();
   }

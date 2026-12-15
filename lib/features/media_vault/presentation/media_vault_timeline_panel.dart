@@ -9,6 +9,7 @@ import '../domain/media_asset_entity.dart';
 import '../domain/media_synergy_target.dart';
 import '../domain/timeline_project_entity.dart';
 import 'media_vault_viewmodel.dart';
+import 'media_vault_clip_waveform_painter.dart';
 import 'media_vault_clip_menu.dart';
 import 'timeline_arrangement_painter.dart';
 
@@ -48,23 +49,41 @@ class MediaVaultTimelinePanel extends StatelessWidget {
                     scrollDirection: Axis.horizontal,
                     child: SizedBox(
                       width: timelineWidth < 680 ? 680 : timelineWidth + 160,
-                      child: CustomPaint(
-                        painter: TimelineArrangementPainter(
-                          masterBpm: timeline.masterBpm,
-                          pixelsPerSecond: vm.pixelsPerSecond,
-                          playheadMs: vm.playheadMs,
-                          snapToBeatgrid: timeline.snapToBeatgrid,
-                          tokens: tokens,
-                        ),
-                        child: ListView.separated(
-                          padding: const EdgeInsets.all(8),
-                          itemCount: timeline.tracks.length,
-                          separatorBuilder: (_, _) => const SizedBox(height: 6),
-                          itemBuilder: (context, index) {
-                            final track = timeline.tracks[index];
-                            return _buildTimelineTrackLane(vm, track, tokens);
-                          },
-                        ),
+                      child: Stack(
+                        fit: StackFit.expand,
+                        children: <Widget>[
+                          RepaintBoundary(
+                            child: CustomPaint(
+                              painter: TimelineArrangementPainter(
+                                masterBpm: timeline.masterBpm,
+                                pixelsPerSecond: vm.pixelsPerSecond,
+                                snapToBeatgrid: timeline.snapToBeatgrid,
+                                tokens: tokens,
+                              ),
+                            ),
+                          ),
+                          ListView.separated(
+                            padding: const EdgeInsets.all(8),
+                            itemCount: timeline.tracks.length,
+                            separatorBuilder: (_, _) =>
+                                const SizedBox(height: 6),
+                            itemBuilder: (context, index) {
+                              final track = timeline.tracks[index];
+                              return _buildTimelineTrackLane(vm, track, tokens);
+                            },
+                          ),
+                          IgnorePointer(
+                            child: RepaintBoundary(
+                              child: CustomPaint(
+                                painter: TimelinePlayheadPainter(
+                                  playhead: vm.playheadMsNotifier,
+                                  pixelsPerSecond: vm.pixelsPerSecond,
+                                  color: tokens.accentPrimary,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ),
@@ -316,7 +335,7 @@ class MediaVaultTimelinePanel extends StatelessWidget {
           builder: (context, candidateData, rejectedData) {
             final isHovered = candidateData.isNotEmpty;
             return Container(
-              height: 76,
+              height: vm.trackHeight,
               decoration: BoxDecoration(
                 color: isHovered
                     ? tokens.accentPrimary.withValues(alpha: 0.18)
@@ -469,17 +488,19 @@ class MediaVaultTimelinePanel extends StatelessWidget {
                                                         .waveformPeaks
                                                         .isNotEmpty)
                                                   Positioned.fill(
-                                                    child: CustomPaint(
-                                                      painter:
-                                                          _ClipWaveformPainter(
-                                                            peaks: asset
-                                                                .waveformPeaks,
-                                                            color: tokens
-                                                                .textOnAccent
-                                                                .withValues(
-                                                                  alpha: 0.28,
-                                                                ),
-                                                          ),
+                                                    child: RepaintBoundary(
+                                                      child: CustomPaint(
+                                                        painter:
+                                                            ClipWaveformPainter(
+                                                              peaks: asset
+                                                                  .waveformPeaks,
+                                                              color: tokens
+                                                                  .textOnAccent
+                                                                  .withValues(
+                                                                    alpha: 0.28,
+                                                                  ),
+                                                            ),
+                                                      ),
                                                     ),
                                                   ),
                                                 Center(
@@ -632,52 +653,5 @@ class MediaVaultTimelinePanel extends StatelessWidget {
         ),
       ),
     );
-  }
-}
-
-class _ClipWaveformPainter extends CustomPainter {
-  final List<double> peaks;
-  final Color color;
-
-  const _ClipWaveformPainter({required this.peaks, required this.color});
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    if (peaks.isEmpty ||
-        !size.width.isFinite ||
-        !size.height.isFinite ||
-        size.width <= 0 ||
-        size.height <= 0) {
-      return;
-    }
-
-    canvas.save();
-    canvas.clipRect(Offset.zero & size);
-
-    final paint = Paint()
-      ..color = color
-      ..strokeWidth = 1.5
-      ..strokeCap = StrokeCap.round;
-
-    final count = peaks.length;
-    final stepX = size.width / count;
-    final midY = size.height / 2.0;
-    final maxHalfH = size.height * 0.45;
-    final minHalfH = maxHalfH < 1.0 ? maxHalfH : 1.0;
-
-    for (int i = 0; i < count; i++) {
-      final rawPeak = peaks[i];
-      final amp = (rawPeak.isFinite ? rawPeak : 0.0).clamp(0.0, 1.0);
-      final halfH = (amp * size.height * 0.42).clamp(minHalfH, maxHalfH);
-      final x = (i + 0.5) * stepX;
-      canvas.drawLine(Offset(x, midY - halfH), Offset(x, midY + halfH), paint);
-    }
-
-    canvas.restore();
-  }
-
-  @override
-  bool shouldRepaint(covariant _ClipWaveformPainter oldDelegate) {
-    return oldDelegate.peaks != peaks || oldDelegate.color != color;
   }
 }
