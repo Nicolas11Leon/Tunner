@@ -30,12 +30,12 @@ void main() {
 
   group('TunnerThemePalette - Domain & Presets Tests', () {
     test(
-      'All 7 curated presets are defined with valid IDs and contrast tokens',
+      'All 8 curated presets are defined with valid IDs and contrast tokens',
       () {
-        expect(TunnerThemePalette.allPresets.length, 7);
+        expect(TunnerThemePalette.allPresets.length, 8);
 
         final ids = TunnerThemePalette.allPresets.map((p) => p.id).toSet();
-        expect(ids.length, 7, reason: 'All preset IDs must be unique');
+        expect(ids.length, 8, reason: 'All preset IDs must be unique');
 
         for (final p in TunnerThemePalette.allPresets) {
           expect(p.displayName.isNotEmpty, isTrue);
@@ -205,7 +205,7 @@ void main() {
     test('Initializes with Obsidian Studio as default theme', () {
       expect(viewModel.currentPalette.id, 'obsidian_studio');
       expect(viewModel.themeMode, TunnerThemeMode.obsidianStudio);
-      expect(viewModel.availablePalettes.length, 7);
+      expect(viewModel.availablePalettes.length, 8);
       expect(viewModel.customPalettes.isEmpty, isTrue);
     });
 
@@ -232,7 +232,7 @@ void main() {
         viewModel.addCustomPalette(custom);
 
         expect(viewModel.customPalettes.length, 1);
-        expect(viewModel.availablePalettes.length, 8);
+        expect(viewModel.availablePalettes.length, 9);
         expect(viewModel.currentPalette.displayName, 'Jazz Club Nocturno');
         expect(viewModel.currentPalette.isCustom, isTrue);
       },
@@ -270,7 +270,7 @@ void main() {
         viewModel.deleteCustomPalette(custom.id);
 
         expect(viewModel.customPalettes.isEmpty, isTrue);
-        expect(viewModel.availablePalettes.length, 7);
+        expect(viewModel.availablePalettes.length, 8);
         expect(viewModel.currentPalette.id, 'obsidian_studio');
       },
     );
