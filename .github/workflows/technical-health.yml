@@ -5,12 +5,10 @@ on:
     - cron: '17 6 1 * *'
   workflow_dispatch:
 
-permissions:
-  contents: read
-  issues: read
-
 jobs:
   resolve:
+    permissions:
+      contents: read
     runs-on: ubuntu-latest
     outputs:
       revision: ${{ steps.revision.outputs.sha }}
@@ -22,6 +20,8 @@ jobs:
         run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
   collect:
+    permissions:
+      contents: read
     needs: resolve
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -55,6 +55,9 @@ jobs:
           if-no-files-found: error
 
   report:
+    permissions:
+      contents: read
+      issues: read
     needs: [resolve, collect]
     runs-on: ubuntu-latest
     timeout-minutes: 20
