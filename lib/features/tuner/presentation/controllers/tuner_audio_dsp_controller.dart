@@ -6,6 +6,7 @@ import '../../../../core/audio/domain/i_studio_audio_input_engine.dart';
 import '../../../acoustic_lab/domain/harmonic_series_analyzer.dart';
 import '../../../chord_analyzer/domain/chord_entity.dart';
 import '../../../chord_analyzer/domain/polyphonic_pitch_entity.dart';
+import '../../domain/note_hold_detector.dart';
 import '../acoustic_telemetry_bus.dart';
 import '../tuner_acoustic_telemetry.dart';
 import 'tuner_vm_context.dart';
@@ -14,6 +15,8 @@ import 'tuner_vm_context.dart';
 /// temperamentos históricos, afinación de referencia y publicación de telemetría.
 class TunerAudioDspController {
   final TunerVmContext _ctx;
+  final _noteHold = NoteHoldDetector();
+  final _holdClock = Stopwatch()..start();
 
   TunerAudioDspController(this._ctx);
 
@@ -112,6 +115,12 @@ class TunerAudioDspController {
           targetFrequency: targetFreq,
         );
       }
+
+      _noteHold.observe(
+        note: noteEntity.name,
+        cents: _ctx.cents,
+        elapsed: _holdClock.elapsed,
+      );
 
       final diagnostic = _ctx.scaffoldingEngine.evaluateNote(
         centsDeviation: _ctx.cents,
@@ -264,6 +273,7 @@ class TunerAudioDspController {
   }
 
   void recalculatePitchForActiveTemperament() {
+    _noteHold.reset();
     final noteEntity = NoteEntity.fromFrequency(
       _ctx.frequency,
       a4Ref: _ctx.referencePitch,
@@ -470,6 +480,7 @@ class TunerAudioDspController {
 
   void updateTelemetry({bool immediate = false}) {
     if (_ctx.isDisposed) return;
+    if (!_ctx.isRecording || _ctx.frequency <= 0) _noteHold.reset();
     _ctx.telemetryBus.publishSnapshot(
       TunerAcousticTelemetry(
         frequency: _ctx.frequency,
@@ -477,6 +488,7 @@ class TunerAudioDspController {
         noteName: _ctx.noteName,
         micRmsLevel: _ctx.currentMicRmsLevel,
         isRecording: _ctx.isRecording,
+        isNoteHeld: _noteHold.isLocked,
       ),
       immediate: immediate,
     );

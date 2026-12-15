@@ -323,6 +323,14 @@ extension DjPerformanceActions on DjPerformanceOrchestrator {
     }
   }
 
+  void setStemGain(String deckId, DjStemType type, double gain) {
+    if (!gain.isFinite) return;
+    _updateDeck(
+      deckId,
+      (deck) => deck.copyWith(stems: deck.stems.withGain(type, gain)),
+    );
+  }
+
   /// Toggles mute on one of the 4 real-time stems (Vocals, Drums, Bass, Melody).
   void toggleStem(String deckId, DjStemType type) {
     _updateDeck(

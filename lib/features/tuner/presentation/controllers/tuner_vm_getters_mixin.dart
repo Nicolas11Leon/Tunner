@@ -251,6 +251,10 @@ mixin TunerVmGettersMixin on TunerVmBase {
   PracticeMotivationLedger get practiceMotivation =>
       vmCtx.motivationStore.ledger;
   String? get practiceMotivationError => vmCtx.motivationStore.error;
+  bool get isSlowPracticeActive => vmCtx.slowPractice != null;
+  int get slowPracticeCleanRuns => vmCtx.slowPractice?.cleanRuns ?? 0;
+  int? get slowPracticeTargetBpm => vmCtx.slowPractice?.targetBpm;
+
   PracticeReportEntity? get lastReport => vmCtx.lastReport;
   List<PracticeReportEntity> get sessionHistory => vmCtx.sessionHistory;
   int get practiceEvaluationsCount => vmCtx.activeEvaluations.length;

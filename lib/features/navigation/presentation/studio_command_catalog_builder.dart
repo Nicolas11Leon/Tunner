@@ -64,6 +64,18 @@ class StudioCommandCatalogBuilder {
         onSelect: () => viewModel.resetSongState(),
       ),
       CommandItem(
+        id: 'slow_practice',
+        title: viewModel.isSlowPracticeActive
+            ? 'Detener práctica lenta'
+            : 'Iniciar práctica lenta',
+        subtitle: viewModel.isSlowPracticeActive
+            ? 'Ejecuciones limpias: ${viewModel.slowPracticeCleanRuns}/3 · Objetivo: ${viewModel.slowPracticeTargetBpm} BPM'
+            : 'Subir el tempo tras tres ejecuciones limpias',
+        studioIconId: StudioIconId.modulePedagogy,
+        category: 'Entrenamiento',
+        onSelect: () => unawaited(viewModel.toggleSlowPractice()),
+      ),
+      CommandItem(
         id: 'toggle_loop',
         title: 'Alternar Modo Bucle / Práctica',
         subtitle: 'Repetición cíclica continua de la partitura',

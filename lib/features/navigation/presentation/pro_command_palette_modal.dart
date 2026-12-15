@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../../core/design_system/studio_design_system.dart';
+import '../domain/command_search.dart';
 
 /// Modelo de un elemento o comando ejecutable en la Command Palette.
 class CommandItem {
@@ -62,6 +63,10 @@ class _ProCommandPaletteModalState extends State<ProCommandPaletteModal> {
   String _searchQuery = '';
   String _selectedCategoryFilter = 'all';
   int _selectedIndex = 0;
+  String? _cachedQuery;
+  String? _cachedCategory;
+  List<CommandItem>? _cachedCommands;
+  List<CommandItem> _cachedResults = const [];
 
   static const List<({String id, String keyName, String label})>
   _categoryFilters = [
@@ -181,13 +186,20 @@ class _ProCommandPaletteModalState extends State<ProCommandPaletteModal> {
   }
 
   List<CommandItem> get _filteredCommands {
-    return widget.commands.where((cmd) {
-      if (!_matchesCategoryFilter(cmd)) return false;
-      if (_searchQuery.isEmpty) return true;
-      return cmd.title.toLowerCase().contains(_searchQuery) ||
-          cmd.subtitle.toLowerCase().contains(_searchQuery) ||
-          cmd.category.toLowerCase().contains(_searchQuery);
-    }).toList();
+    if (_cachedQuery == _searchQuery &&
+        _cachedCategory == _selectedCategoryFilter &&
+        identical(_cachedCommands, widget.commands)) {
+      return _cachedResults;
+    }
+    _cachedQuery = _searchQuery;
+    _cachedCategory = _selectedCategoryFilter;
+    _cachedCommands = widget.commands;
+    _cachedResults = CommandSearch.rank(
+      widget.commands.where(_matchesCategoryFilter),
+      _searchQuery,
+      (cmd) => [cmd.title, cmd.id, cmd.category, cmd.subtitle],
+    );
+    return _cachedResults;
   }
 
   @override

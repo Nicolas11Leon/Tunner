@@ -589,7 +589,7 @@ class RackUnitCard extends StatelessWidget {
     );
   }
 
-  void _exportToolPreset(BuildContext context) async {
+  Future<void> _exportToolPreset(BuildContext context) async {
     final tokens = StudioThemeScope.tokensOf(context);
     final messenger = ScaffoldMessenger.of(context);
     try {
