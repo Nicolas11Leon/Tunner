@@ -26,6 +26,7 @@
 #define TUNNER_TEMPO_MAX_BPM 180.0
 #define TUNNER_TEMPO_LAG_CAPACITY 346u
 #define TUNNER_DJ_WAVEFORM_BUCKETS 96u
+#define TUNNER_DJ_WAVEFORM_DETAIL_BUCKETS (TUNNER_DJ_WAVEFORM_BUCKETS * 16u)
 
 struct TunnerFileStream {
     TunnerAudioEngine* engine;
@@ -405,7 +406,9 @@ TUNNER_ENGINE_EXPORT int32_t tunner_engine_analyze_file_tempo(
     double window[TUNNER_TEMPO_WINDOW_FRAMES] = {0.0};
     double onset_history[TUNNER_TEMPO_LAG_CAPACITY] = {0.0};
     double correlation[TUNNER_TEMPO_LAG_CAPACITY] = {0.0};
-    float waveform[TUNNER_DJ_WAVEFORM_BUCKETS * 3u] = {0.0f};
+    const uint32_t waveform_buckets = waveform_capacity >= TUNNER_DJ_WAVEFORM_DETAIL_BUCKETS * 3u
+        ? TUNNER_DJ_WAVEFORM_DETAIL_BUCKETS : TUNNER_DJ_WAVEFORM_BUCKETS;
+    float waveform[TUNNER_DJ_WAVEFORM_DETAIL_BUCKETS * 3u] = {0.0f};
     const double dt = 1.0 / (double)TUNNER_TEMPO_SAMPLE_RATE;
     const double alpha_low = dt / ((1.0 / (2.0 * 3.141592653589793 * 220.0)) + dt);
     const double alpha_high = dt / ((1.0 / (2.0 * 3.141592653589793 * 3800.0)) + dt);
@@ -427,11 +430,11 @@ TUNNER_ENGINE_EXPORT int32_t tunner_engine_analyze_file_tempo(
             low_pass += alpha_low * (sample - low_pass);
             high_pass += alpha_high * (sample - high_pass);
             uint32_t bucket = duration_frames > 0u
-                ? (uint32_t)((samples_seen * TUNNER_DJ_WAVEFORM_BUCKETS) /
+                ? (uint32_t)((samples_seen * waveform_buckets) /
                              duration_frames)
                 : 0u;
-            if (bucket >= TUNNER_DJ_WAVEFORM_BUCKETS) {
-                bucket = TUNNER_DJ_WAVEFORM_BUCKETS - 1u;
+            if (bucket >= waveform_buckets) {
+                bucket = waveform_buckets - 1u;
             }
             const double bands[3] = {
                 fabs(low_pass), fabs(high_pass - low_pass), fabs(sample - high_pass)
@@ -480,7 +483,7 @@ TUNNER_ENGINE_EXPORT int32_t tunner_engine_analyze_file_tempo(
     *out_sample_rate = TUNNER_TEMPO_SAMPLE_RATE;
     *out_bpm = 0.0;
     memcpy(
-        out_waveform_summary, waveform, sizeof(float) * TUNNER_DJ_WAVEFORM_BUCKETS * 3u
+        out_waveform_summary, waveform, sizeof(float) * waveform_buckets * 3u
     );
 
     const double frame_rate =

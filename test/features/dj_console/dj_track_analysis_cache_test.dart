@@ -6,6 +6,7 @@ import 'package:tunner/features/dj_console/data/local_dj_track_analysis_cache.da
 import 'package:tunner/features/dj_console/domain/dj_beatgrid.dart';
 import 'package:tunner/features/dj_console/domain/dj_local_file_analysis.dart';
 import 'package:tunner/features/dj_console/domain/dj_track_analysis_cache.dart';
+import 'package:tunner/features/dj_console/domain/dj_transition_sfx_synthesizer.dart';
 import 'package:tunner/features/dj_console/domain/memory_dj_deck_audio_player.dart';
 import 'package:tunner/features/dj_console/presentation/dj_console_view_model.dart';
 
@@ -67,6 +68,35 @@ void main() {
       fallback: DjTrackAnalysisEntry(bpm: 120, durationMs: 30000),
     );
     expect((await cache.load(track.path))?.bpm, 133);
+  });
+
+  test('upgrades legacy waveform without losing the manual grid', () async {
+    await cache.save(
+      track.path,
+      DjTrackAnalysisEntry(
+        bpm: 128,
+        offsetMs: 72,
+        durationMs: 30000,
+        camelotCode: '8A',
+        waveform: List.filled(
+          96,
+          const SpectralWaveformBucket(
+            lowEnergy: 0.2,
+            midEnergy: 0.2,
+            highEnergy: 0.2,
+          ),
+        ),
+      ),
+    );
+    final player = _AnalyzingPlayer();
+    final vm = DjConsoleViewModel(deckAudioPlayer: player, trackCache: cache);
+    addTearDown(vm.dispose);
+    await vm.loadDeckTrack(deckId: 'A', filePath: track.path);
+    expect(player.analyses, 1);
+    expect(vm.deckA.bpm, 128);
+    expect(vm.deckA.beatGridOffsetMs, 72);
+    expect((await cache.load(track.path))?.offsetMs, 72);
+    expect((await cache.load(track.path))?.waveform.length, 1);
   });
 
   test('reopening a track skips analysis and restores manual grid', () async {

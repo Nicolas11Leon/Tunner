@@ -5,6 +5,7 @@ import '../domain/dj_transition_sfx_synthesizer.dart';
 import '../domain/dj_deck_entity.dart';
 import '../domain/dj_phase_alignment.dart';
 import 'dj_cached_custom_paint.dart';
+import 'dj_waveform_render_cache.dart';
 
 /// 60/120 FPS Dual Parallel RGB Spectral Waveform & Beatgrid Phase Meter Painter.
 ///
@@ -19,6 +20,9 @@ class DjParallelWaveformPainter extends CustomPainter {
   final List<SpectralWaveformBucket> waveformA;
   final List<SpectralWaveformBucket> waveformB;
   final DjTextLayoutCache? textLayoutCache;
+  final DjWaveformRenderCache? cacheA;
+  final DjWaveformRenderCache? cacheB;
+  final double zoom;
 
   const DjParallelWaveformPainter({
     this.tokens = StudioDesignTokens.studioOledMonochrome,
@@ -27,6 +31,9 @@ class DjParallelWaveformPainter extends CustomPainter {
     required this.waveformA,
     required this.waveformB,
     this.textLayoutCache,
+    this.cacheA,
+    this.cacheB,
+    this.zoom = 1,
   });
 
   @override
@@ -65,7 +72,13 @@ class DjParallelWaveformPainter extends CustomPainter {
         size.width,
         laneHeight,
       );
-      _paintWaveformLane(canvas, rectA, deckA, waveformA, tokens.accentSuccess);
+      _paintWaveformLane(
+        canvas,
+        rectA,
+        deckA,
+        cacheA ?? DjWaveformRenderCache(waveformA),
+        tokens.accentSuccess,
+      );
 
       // Divider line
       canvas.drawLine(
@@ -83,7 +96,13 @@ class DjParallelWaveformPainter extends CustomPainter {
         size.width,
         laneHeight,
       );
-      _paintWaveformLane(canvas, rectB, deckB, waveformB, tokens.accentPrimary);
+      _paintWaveformLane(
+        canvas,
+        rectB,
+        deckB,
+        cacheB ?? DjWaveformRenderCache(waveformB),
+        tokens.accentPrimary,
+      );
     }
 
     canvas.restore();
@@ -150,7 +169,7 @@ class DjParallelWaveformPainter extends CustomPainter {
     Canvas canvas,
     Rect rect,
     DjDeckEntity deck,
-    List<SpectralWaveformBucket> buckets,
+    DjWaveformRenderCache cache,
     Color deckAccent,
   ) {
     if (rect.width <= 0 || rect.height <= 0) return;
@@ -160,17 +179,21 @@ class DjParallelWaveformPainter extends CustomPainter {
 
     final centerY = rect.center.dy;
     final halfH = rect.height * 0.45;
-    final count = buckets.length;
-    final barWidth = count > 0 ? rect.width / count : rect.width;
+    final viewport = DjWaveformViewport.following(
+      deck.progressFraction,
+      deck.durationMs > 0 ? zoom : 1,
+    );
+    double xAt(double fraction) =>
+        rect.left + viewport.fractionAt(fraction) * rect.width;
 
     // Loop highlight region
     if (deck.isLoopActive && deck.durationMs > 0) {
       final startFrac = (deck.loopStartMs / deck.durationMs).clamp(0.0, 1.0);
       final endFrac = (deck.loopEndMs / deck.durationMs).clamp(0.0, 1.0);
       final loopRect = Rect.fromLTRB(
-        rect.left + (startFrac * rect.width),
+        xAt(startFrac).clamp(rect.left, rect.right),
         rect.top,
-        rect.left + (endFrac * rect.width),
+        xAt(endFrac).clamp(rect.left, rect.right),
         rect.bottom,
       );
       canvas.drawRect(
@@ -179,36 +202,47 @@ class DjParallelWaveformPainter extends CustomPainter {
       );
     }
 
-    // Spectral RGB bars + Beatgrid ticks
-    final minBarH = math.min(2.0, halfH);
-    for (int i = 0; i < count; i++) {
-      final b = buckets[i];
-      final x = rect.left + (i * barWidth);
-
-      // RGB weighted color from low (red), mid (green), high (blue/cyan)
-      final safeLow = b.lowEnergy.isFinite ? b.lowEnergy : 0.0;
-      final safeMid = b.midEnergy.isFinite ? b.midEnergy : 0.0;
-      final safeHigh = b.highEnergy.isFinite ? b.highEnergy : 0.0;
-      final safePeak = b.peakAmplitude.isFinite ? b.peakAmplitude : 0.0;
-
-      final r = (safeLow * 255).round().clamp(30, 255);
-      final g = (safeMid * 255).round().clamp(30, 255);
-      final bl = (safeHigh * 255).round().clamp(40, 255);
-
-      final barHeight = (safePeak * halfH).clamp(minBarH, halfH);
-      final barRect = Rect.fromCenter(
-        center: Offset(x + (barWidth * 0.5), centerY),
-        width: math.max(1.5, barWidth * 0.72),
-        height: barHeight * 2.0,
+    if (cache.sourceLength > 0) {
+      final level = cache.levelFor(viewport.span, rect.width);
+      final bins = cache.levels[level];
+      final group = 1 << level;
+      final first = (viewport.start * cache.sourceLength / group).floor().clamp(
+        0,
+        bins.length - 1,
       );
-
-      canvas.drawRect(barRect, Paint()..color = Color.fromARGB(235, r, g, bl));
+      final last = (viewport.end * cache.sourceLength / group).ceil().clamp(
+        0,
+        bins.length,
+      );
+      final minBarH = math.min(2.0, halfH);
+      final paint = Paint();
+      for (var i = first; i < last; i++) {
+        final bin = bins[i];
+        final left = xAt(i * group / cache.sourceLength);
+        final right = xAt(
+          math.min((i + 1) * group, cache.sourceLength) / cache.sourceLength,
+        );
+        final height = (bin.peak * halfH).clamp(minBarH, halfH);
+        paint.color = bin.color;
+        canvas.drawRect(
+          Rect.fromCenter(
+            center: Offset((left + right) / 2, centerY),
+            width: math.max(1.5, (right - left) * 0.72),
+            height: height * 2,
+          ),
+          paint,
+        );
+      }
     }
 
     final grid = deck.beatGrid;
     if (grid.isValid && deck.durationMs > 0) {
-      final first = (-grid.offsetMs / grid.periodMs).ceil();
-      final last = ((deck.durationMs - grid.offsetMs) / grid.periodMs).floor();
+      final first =
+          ((viewport.start * deck.durationMs - grid.offsetMs) / grid.periodMs)
+              .ceil();
+      final last =
+          ((viewport.end * deck.durationMs - grid.offsetMs) / grid.periodMs)
+              .floor();
       final beatCount = last - first + 1;
       // Limit overdraw to approximately one line per two logical pixels.
       final minimumStride = math.max(
@@ -219,8 +253,7 @@ class DjParallelWaveformPainter extends CustomPainter {
       final stride = minimumStride == 1 ? 1 : ((minimumStride + 3) ~/ 4) * 4;
       final start = stride == 1 ? first : first + (-first % stride);
       for (var beat = start; beat <= last; beat += stride) {
-        final x =
-            rect.left + grid.timeAtBeat(beat) / deck.durationMs * rect.width;
+        final x = xAt(grid.timeAtBeat(beat) / deck.durationMs);
         final downbeat = beat % 4 == 0;
         canvas.drawLine(
           Offset(x, rect.top),
@@ -236,10 +269,9 @@ class DjParallelWaveformPainter extends CustomPainter {
 
     // Slip Mode phantom needle (if active)
     if (deck.isSlipModeActive && deck.durationMs > 0) {
-      final slipX =
-          rect.left +
-          ((deck.slipPositionMs / deck.durationMs).clamp(0.0, 1.0) *
-              rect.width);
+      final slipX = xAt(
+        (deck.slipPositionMs / deck.durationMs).clamp(0.0, 1.0),
+      );
       canvas.drawLine(
         Offset(slipX, rect.top),
         Offset(slipX, rect.bottom),
@@ -250,7 +282,7 @@ class DjParallelWaveformPainter extends CustomPainter {
     }
 
     // Playhead needle
-    final playX = rect.left + (deck.progressFraction * rect.width);
+    final playX = xAt(deck.progressFraction);
     canvas.drawLine(
       Offset(playX, rect.top),
       Offset(playX, rect.bottom),
@@ -288,6 +320,9 @@ class DjParallelWaveformPainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant DjParallelWaveformPainter oldDelegate) {
     return oldDelegate.tokens != tokens ||
+        oldDelegate.zoom != zoom ||
+        oldDelegate.cacheA != cacheA ||
+        oldDelegate.cacheB != cacheB ||
         _deckPaintInputsChanged(oldDelegate.deckA, deckA) ||
         _deckPaintInputsChanged(oldDelegate.deckB, deckB) ||
         !identical(oldDelegate.waveformA, waveformA) ||

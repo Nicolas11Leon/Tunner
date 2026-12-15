@@ -67,7 +67,7 @@ class DjTransitionSfxSynthesizer {
   /// for 60/120 FPS parallel waveform rendering.
   static List<SpectralWaveformBucket> computeSpectralWaveformSummary(
     Float32List samples, {
-    int buckets = 96,
+    int buckets = 96 * 16,
     int sampleRate = 44100,
   }) {
     if (samples.isEmpty || buckets <= 0) {
@@ -82,7 +82,6 @@ class DjTransitionSfxSynthesizer {
     }
 
     final result = <SpectralWaveformBucket>[];
-    final step = math.max(1, samples.length ~/ buckets);
 
     final dt = 1.0 / sampleRate;
     final alphaLow = (dt / ((1.0 / (2.0 * math.pi * 220.0)) + dt)).clamp(
@@ -98,8 +97,8 @@ class DjTransitionSfxSynthesizer {
     double lpHigh = 0.0;
 
     for (int b = 0; b < buckets; b++) {
-      final start = b * step;
-      final end = math.min(samples.length, start + step);
+      final start = b * samples.length ~/ buckets;
+      final end = (b + 1) * samples.length ~/ buckets;
       if (start >= samples.length) {
         result.add(
           const SpectralWaveformBucket(
