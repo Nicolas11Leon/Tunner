@@ -13,6 +13,7 @@ import '../../instrument/presentation/universal_master_keyboard_widget.dart';
 import '../../media_vault/presentation/media_vault_viewmodel.dart';
 import '../../media_vault/presentation/media_vault_workspace_modal.dart';
 import '../../metronome/presentation/tap_tempo_modal.dart';
+import '../../tuner/presentation/widgets/music_glossary_modal.dart';
 import '../../modular_rack/presentation/modular_rack_viewmodel.dart';
 import '../../score_editor/presentation/score_editor_modal.dart';
 import '../../song_library/presentation/studio_assets_modals.dart';
@@ -265,6 +266,14 @@ class StudioCommandCatalogBuilder {
             }),
           );
         },
+      ),
+      CommandItem(
+        id: 'open_music_glossary',
+        title: 'Glosario musical',
+        subtitle: 'Consultar términos y escuchar ejemplos',
+        studioIconId: StudioIconId.modulePedagogy,
+        category: 'Entrenamiento',
+        onSelect: () => MusicGlossaryModal.show(context, viewModel),
       ),
       CommandItem(
         id: 'open_ear_trainer',
