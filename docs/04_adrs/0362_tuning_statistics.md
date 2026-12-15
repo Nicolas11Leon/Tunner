@@ -1,4 +1,4 @@
-# ADR 0360: Historial separado de afinación
+# ADR 0362: Historial separado de afinación
 
 ## Estado
 Propuesto
