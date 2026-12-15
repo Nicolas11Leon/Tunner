@@ -2,6 +2,7 @@ import '../../../practice_evaluator/domain/note_evaluation_entity.dart';
 import '../../../practice_evaluator/domain/score_attack_matcher.dart';
 import '../../../pedagogy/domain/slow_practice_progression.dart';
 import 'slow_practice_session_controller.dart';
+import 'guided_warmup_controller.dart';
 import 'dart:async';
 import 'dart:math' as math;
 
@@ -21,6 +22,8 @@ class TunerMetronomePracticeController {
   final TunerVmContext _ctx;
 
   TunerMetronomePracticeController(this._ctx);
+
+  late final _warmup = GuidedWarmupController(_ctx);
 
   late final _reports = PracticeReportCoordinator(_ctx);
 
@@ -86,21 +89,6 @@ class TunerMetronomePracticeController {
     );
     _ctx.notifyListeners();
   }
-
-  static const List<int> _circleOfFifthsKeys = [
-    0,
-    7,
-    2,
-    9,
-    4,
-    11,
-    6,
-    1,
-    8,
-    3,
-    10,
-    5,
-  ];
 
   void handleMetronomeSubTick(int subTick) {
     _tickClock
@@ -649,57 +637,7 @@ class TunerMetronomePracticeController {
     _ctx.notifyListeners();
   }
 
-  void startGuidedWarmupRoutine() {
-    _ctx.warmupTimer?.cancel();
-    _ctx.isWarmupActive = true;
-    _ctx.warmupRemainingSeconds = 300;
-    _ctx.warmupStepIndex = 0;
-    _ctx.droneConfig = _ctx.droneConfig.copyWith(
-      rootNoteIndex: _circleOfFifthsKeys[0],
-      includeFifth: true,
-    );
-    if (!_ctx.isRecording) {
-      unawaited(_ctx.onToggleRecording?.call() ?? Future<void>.value());
-    }
-    if (!_ctx.audioSynthesizer.isDroneLoopPlaying) {
-      unawaited(_ctx.onToggleDrone?.call() ?? Future<void>.value());
-    } else {
-      unawaited(_ctx.onRefreshDronePlayback?.call() ?? Future<void>.value());
-    }
-    _ctx.warmupTimer = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (!_ctx.isWarmupActive) return;
-      _ctx.warmupRemainingSeconds--;
-      if (_ctx.warmupRemainingSeconds <= 0) {
-        stopGuidedWarmupRoutine();
-        return;
-      }
-      final elapsed = 300 - _ctx.warmupRemainingSeconds;
-      final nextStep = (elapsed ~/ 25).clamp(0, _circleOfFifthsKeys.length - 1);
-      if (nextStep != _ctx.warmupStepIndex) {
-        _ctx.warmupStepIndex = nextStep;
-        _ctx.droneConfig = _ctx.droneConfig.copyWith(
-          rootNoteIndex: _circleOfFifthsKeys[nextStep],
-          includeFifth: true,
-        );
-        if (_ctx.audioSynthesizer.isDroneLoopPlaying) {
-          unawaited(
-            _ctx.onRefreshDronePlayback?.call() ?? Future<void>.value(),
-          );
-        }
-      }
-      _ctx.notifyListeners();
-    });
-    _ctx.notifyListeners();
-  }
+  void startGuidedWarmupRoutine() => _warmup.startGuidedWarmupRoutine();
 
-  void stopGuidedWarmupRoutine() {
-    _ctx.warmupTimer?.cancel();
-    _ctx.warmupTimer = null;
-    _ctx.isWarmupActive = false;
-    _ctx.warmupRemainingSeconds = 0;
-    if (_ctx.audioSynthesizer.isDroneLoopPlaying) {
-      unawaited(_ctx.onToggleDrone?.call() ?? Future<void>.value());
-    }
-    _ctx.notifyListeners();
-  }
+  void stopGuidedWarmupRoutine() => _warmup.stopGuidedWarmupRoutine();
 }

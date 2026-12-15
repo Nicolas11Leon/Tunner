@@ -23,3 +23,6 @@ Revertir el commit del cambio.
 
 ## 5. Aceptación
 Tres ejecuciones limpias avanzan una etapa; un fallo reinicia la cuenta. CI aprobado.
+
+### Corrección de integración: límite de controlador
+CI detectó 705 líneas en el controlador del metrónomo. Se extraerá la rutina de calentamiento a un controlador dedicado que conserva el contexto y los métodos públicos delegados. Se verificarán el límite de 700 líneas y las pruebas del metrónomo y de práctica lenta.

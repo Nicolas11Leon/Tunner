@@ -26,3 +26,6 @@ Pruebas de etapas, reinicio y límites; análisis y puertas de arquitectura.
 
 ## 7. Referencias
 ADR 0353 y contrato de informes de práctica.
+
+### Integración
+La rutina de calentamiento se delega a un controlador dedicado para mantener el límite de tamaño del controlador del metrónomo. Conserva el temporizador y los callbacks existentes.
