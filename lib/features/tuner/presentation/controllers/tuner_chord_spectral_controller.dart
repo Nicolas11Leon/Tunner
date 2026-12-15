@@ -11,6 +11,7 @@ import 'tuner_vm_context.dart';
 /// polifónica de acordes, timbre H1-H8 asíncrono e ingesta del bus de señal.
 class TunerChordSpectralController {
   final TunerVmContext _ctx;
+  int _analysisGeneration = 0;
 
   TunerChordSpectralController(this._ctx);
 
@@ -18,6 +19,7 @@ class TunerChordSpectralController {
     _ctx.isChordRecognitionActive = !_ctx.isChordRecognitionActive;
     _ctx.pitchService.setChordRecognitionEnabled(_ctx.isChordRecognitionActive);
     if (!_ctx.isChordRecognitionActive) {
+      _analysisGeneration++;
       _ctx.recognizedChord = ChordEntity.none;
       _ctx.multiToneResult = PolyphonicMultiToneAnalysisResult.empty;
       _ctx.chordRecognizer.reset();
@@ -220,16 +222,53 @@ class TunerChordSpectralController {
     }
   }
 
-  void processChordSamples(List<double> samples) {
-    _ctx.latestAudioSamples = samples;
-    if (!_ctx.isChordRecognitionActive) return;
-
-    final double sampleRate = _ctx.effectiveSampleRateHzValue;
-    final multiResult = _ctx.multiToneDetector.detectFromSamples(
+  Future<void> processChordFileSamples(List<double> samples) async {
+    if (_ctx.isDisposed || !_ctx.isChordRecognitionActive || samples.isEmpty) {
+      return;
+    }
+    final generation = _analysisGeneration;
+    final sampleRate = _ctx.effectiveSampleRateHzValue;
+    final analysis = await _ctx.polyphonicWorker.analyzeFile(
       samples: samples,
       sampleRate: sampleRate,
       a4Ref: _ctx.referencePitch,
     );
+    if (_ctx.isDisposed ||
+        !_ctx.isChordRecognitionActive ||
+        generation != _analysisGeneration) {
+      return;
+    }
+    _ctx.latestAudioSamples = samples;
+    _applyChordResult(samples, sampleRate, analysis.result, analysis.rms);
+  }
+
+  void processChordSamples(List<double> samples) {
+    _ctx.latestAudioSamples = samples;
+    if (!_ctx.isChordRecognitionActive) return;
+
+    final sampleRate = _ctx.effectiveSampleRateHzValue;
+    final generation = _analysisGeneration;
+    _ctx.polyphonicWorker.submit(
+      samples: samples,
+      sampleRate: sampleRate,
+      a4Ref: _ctx.referencePitch,
+      onResult: (result, rms) {
+        if (_ctx.isDisposed ||
+            !_ctx.isChordRecognitionActive ||
+            generation != _analysisGeneration) {
+          return;
+        }
+        _applyChordResult(samples, sampleRate, result, rms);
+      },
+    );
+  }
+
+  void _applyChordResult(
+    List<double> samples,
+    double sampleRate,
+    PolyphonicMultiToneAnalysisResult multiResult,
+    double rms,
+  ) {
     _ctx.multiToneResult = multiResult;
     _ctx.activeChromaVector = multiResult.chromaVector;
 
@@ -249,17 +288,6 @@ class TunerChordSpectralController {
       final effectiveNotes = noteNames.isNotEmpty
           ? noteNames
           : (detected.isRecognized ? detected.notes : <String>[]);
-
-      final double rms;
-      if (samples.isNotEmpty) {
-        double sumSquares = 0.0;
-        for (final s in samples) {
-          sumSquares += s * s;
-        }
-        rms = math.sqrt(sumSquares / samples.length);
-      } else {
-        rms = _ctx.currentMicRmsLevel;
-      }
 
       final updatedPkg = _ctx.scoreEditorController
           .processPolyphonicTranscriptionFrame(

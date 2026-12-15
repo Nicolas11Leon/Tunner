@@ -1,3 +1,4 @@
+import '../features/chord_analyzer/data/polyphonic_analysis_isolate.dart';
 import '../features/dj_console/data/local_dj_track_analysis_cache.dart';
 import '../features/dj_console/data/local_dj_hot_cue_store.dart';
 import 'dart:async';
@@ -321,6 +322,7 @@ class StudioCompositionRoot {
   /// Crea el ViewModel principal con sus dependencias de infraestructura ya inyectadas.
   TunerViewModel createTunerViewModel({bool seedDefaults = true}) {
     return TunerViewModel(
+      polyphonicWorker: IsolatePolyphonicAnalysisWorker(),
       seedDefaults: seedDefaults,
       audioDeviceMatrixService: audioMatrixService,
       platformFileGateway: platformFileGateway,

@@ -23,6 +23,7 @@ import '../../../chord_analyzer/domain/chord_entity.dart';
 import '../../../chord_analyzer/domain/chroma_vector_calculator.dart';
 import '../../../chord_analyzer/domain/polyphonic_chord_recognizer.dart';
 import '../../../chord_analyzer/domain/polyphonic_multitone_detector.dart';
+import '../../../chord_analyzer/domain/polyphonic_analysis_worker.dart';
 import '../../../chord_analyzer/domain/polyphonic_pitch_entity.dart';
 import '../../../drone/domain/harmonic_drone_config.dart';
 import '../../../drone/domain/harmonic_drone_synthesizer.dart';
@@ -190,6 +191,7 @@ class TunerVmContext {
   final ChromaVectorCalculator chromaCalculator =
       const ChromaVectorCalculator();
   final PolyphonicMultiToneDetector multiToneDetector;
+  late final IPolyphonicAnalysisWorker polyphonicWorker;
   ChordEntity recognizedChord = ChordEntity.none;
   PolyphonicMultiToneAnalysisResult multiToneResult =
       PolyphonicMultiToneAnalysisResult.empty;
@@ -313,6 +315,7 @@ class TunerVmContext {
     StemAudioSynthesizer? stemSynthesizer,
     IStemExportPersistenceService? exportPersistenceService,
     PolyphonicMultiToneDetector? multiToneDetector,
+    IPolyphonicAnalysisWorker? polyphonicWorker,
     GuidedLessonEvaluator? guidedLessonEvaluator,
     VocalAutoTuneProcessor? autoTuneProcessor,
     IVocalTakeFileGateway? vocalTakeFileGateway,
@@ -359,6 +362,9 @@ class TunerVmContext {
        heavyComputeRunner =
            heavyComputeRunner ?? const InlineHeavyComputeRunner(),
        logger = logger ?? const NoOpStudioLogger() {
+    this.polyphonicWorker =
+        polyphonicWorker ??
+        InlinePolyphonicAnalysisWorker(this.multiToneDetector);
     activePackage = curatedLibrary.first;
     bpm = activePackage.defaultBpm;
     recorderController = PracticeRecorderController(
@@ -441,6 +447,7 @@ class TunerVmContext {
   void dispose() {
     if (isDisposed) return;
     isDisposed = true;
+    polyphonicWorker.dispose();
     scorePlaybackCoordinator.dispose();
     bpmRampTimer?.cancel();
     warmupTimer?.cancel();

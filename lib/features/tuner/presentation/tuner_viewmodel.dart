@@ -15,6 +15,7 @@ import '../../audio_synthesizer/domain/polyphonic/polyphonic_voice_pool.dart';
 import '../../audio_synthesizer/domain/sf2/i_soundfont_synthesizer_service.dart';
 import '../../audio_synthesizer/domain/stem_audio_synthesizer.dart';
 import '../../chord_analyzer/domain/polyphonic_multitone_detector.dart';
+import '../../chord_analyzer/domain/polyphonic_analysis_worker.dart';
 import '../../guided_lessons/domain/guided_lesson_evaluator.dart';
 import '../../instrument/domain/i_instrument_transposition_service.dart';
 import '../../metronome/domain/i_metronome_service.dart';
@@ -115,6 +116,7 @@ class TunerViewModel extends TunerVmBase
     StemAudioSynthesizer? stemSynthesizer,
     IStemExportPersistenceService? exportPersistenceService,
     PolyphonicMultiToneDetector? multiToneDetector,
+    IPolyphonicAnalysisWorker? polyphonicWorker,
     GuidedLessonEvaluator? guidedLessonEvaluator,
     VocalAutoTuneProcessor? autoTuneProcessor,
     IVocalTakeFileGateway? vocalTakeFileGateway,
@@ -154,6 +156,7 @@ class TunerViewModel extends TunerVmBase
          stemSynthesizer: stemSynthesizer,
          exportPersistenceService: exportPersistenceService,
          multiToneDetector: multiToneDetector,
+         polyphonicWorker: polyphonicWorker,
          guidedLessonEvaluator: guidedLessonEvaluator,
          autoTuneProcessor: autoTuneProcessor,
          vocalTakeFileGateway: vocalTakeFileGateway,
