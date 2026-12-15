@@ -302,6 +302,8 @@ class TunerVmContext {
   // Callbacks cruzados registrados por TunerViewModel para DAG acíclico
   VoidCallback? onNotifyListeners;
   Future<void> Function()? onAutoSave;
+  Future<void> Function()? onStudentProfilesLoad;
+  Future<void> Function()? onStudentProfilesSave;
   void Function({bool immediate})? onUpdateTelemetry;
   void Function({bool immediate})? onPublishPitchTelemetry;
   void Function({bool immediate})? onPublishChordTelemetry;

@@ -1,3 +1,4 @@
+import 'student_profiles_dialog.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../../core/design_system/studio_design_system.dart';
@@ -38,6 +39,14 @@ class LearnerProfileSelectorModal extends StatelessWidget {
       ),
       child: Column(
         children: [
+          TextButton(
+            onPressed: () => showDialog<void>(
+              context: context,
+              builder: (_) =>
+                  StudentProfilesDialog(session: vm.studentProfileSession),
+            ),
+            child: const Text('Seleccionar estudiante'),
+          ),
           // Barra de arrastre superior
           Container(
             width: 44,

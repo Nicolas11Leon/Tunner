@@ -1,5 +1,7 @@
+import 'controllers/student_profile_session.dart';
 import '../../guided_lessons/domain/i_study_plan_store.dart';
 import '../../pedagogy/domain/i_practice_motivation_store.dart';
+import '../../pedagogy_profiles/domain/i_student_profile_store.dart';
 import 'dart:async';
 import 'package:flutter/foundation.dart';
 
@@ -100,6 +102,9 @@ class TunerViewModel extends TunerVmBase
   @protected
   TunerPreferencesPersistenceController get preferencesPersistenceCtrl =>
       _preferencesPersistence;
+  StudentProfileSession get studentProfileSession =>
+      _pedagogySession.studentProfiles;
+
   @override
   @protected
   TunerPedagogySessionController get pedagogySessionCtrl => _pedagogySession;
@@ -136,6 +141,7 @@ class TunerViewModel extends TunerVmBase
     IPlatformFileGateway? platformFileGateway,
     IStudyPlanStore? studyPlanStore,
     IPracticeMotivationStore? motivationStore,
+    IStudentProfileStore studentProfileStore = const NoOpStudentProfileStore(),
     IAudioTranscoderPort? audioTranscoder,
     IStudioWorkspaceFileSystem? workspaceFileSystem,
     void Function(String themeId)? onStudioThemeIdChanged,
@@ -191,7 +197,10 @@ class TunerViewModel extends TunerVmBase
     _scoreWorkspace = TunerScoreWorkspaceController(_ctx);
     _projectSync = TunerProjectSyncController(_ctx);
     _preferencesPersistence = TunerPreferencesPersistenceController(_ctx);
-    _pedagogySession = TunerPedagogySessionController(_ctx);
+    _pedagogySession = TunerPedagogySessionController(
+      _ctx,
+      studentProfileStore,
+    );
 
     _wireContextCallbacks();
     _audioDsp.initListeners();

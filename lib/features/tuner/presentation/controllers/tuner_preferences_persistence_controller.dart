@@ -301,6 +301,7 @@ class TunerPreferencesPersistenceController {
 
       _ctx.notifyListeners();
     });
+    await _ctx.onStudentProfilesLoad?.call();
   }
 
   void seedDefaultWorkspaceIfEmpty() {
@@ -335,7 +336,7 @@ class TunerPreferencesPersistenceController {
 
   Future<void> savePersistedState() => triggerAutoSave();
 
-  Future<void> triggerAutoSave() {
+  Future<void> triggerAutoSave() async {
     final settings = AppUserSettingsEntity(
       referencePitch: _ctx.referencePitch,
       selectedThemeId: _ctx.currentPalette.id,
@@ -366,6 +367,9 @@ class TunerPreferencesPersistenceController {
       mixerConsole: _ctx.mixerConsole,
       activeScoreId: _ctx.activePackage.id,
     );
-    return _ctx.recorderController.saveSettings(settings);
+    await Future.wait([
+      _ctx.recorderController.saveSettings(settings),
+      _ctx.onStudentProfilesSave?.call() ?? Future<void>.value(),
+    ]);
   }
 }
