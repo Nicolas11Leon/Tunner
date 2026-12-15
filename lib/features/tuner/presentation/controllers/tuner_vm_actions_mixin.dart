@@ -1,3 +1,4 @@
+import '../../../pedagogy/domain/study_plan.dart';
 import 'package:flutter/foundation.dart';
 import 'package:tunner/core/music_domain/score_tree.dart';
 import 'package:tunner/core/music_domain/song_package_entity.dart';
@@ -511,6 +512,26 @@ mixin TunerVmActionsMixin on TunerVmBase {
       pedagogySessionCtrl.startPedagogicalTask(task);
   void markLessonCompleted(String lessonId) =>
       pedagogySessionCtrl.markLessonCompleted(lessonId);
+  Future<void> loadStudyPlans() async {
+    await vmCtx.studyPlanStore.load();
+    vmCtx.notifyListeners();
+  }
+
+  Future<String> exportStudyPlan() => vmCtx.studyPlanStore.exportCatalog([
+    ...vmCtx.vocalPedagogyController.availableGuidedLessons(
+      vmCtx.activeInstrument,
+    ),
+  ]);
+
+  Future<String> exportImportedStudyPlan(StudyPlan plan) =>
+      vmCtx.studyPlanStore.exportPlan(plan);
+
+  Future<bool> importStudyPlan() async {
+    final plan = await vmCtx.studyPlanStore.importFile();
+    if (plan != null) vmCtx.notifyListeners();
+    return plan != null;
+  }
+
   void startGuidedLesson(GuidedLessonEntity lesson) => vmCtx
       .vocalPedagogyController
       .startGuidedLesson(lesson, toleranceCents: vmCtx.centsTolerance);

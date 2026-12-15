@@ -1,3 +1,4 @@
+import '../../../pedagogy/domain/study_plan.dart';
 import 'package:flutter/foundation.dart';
 
 import 'package:tunner/core/music_domain/mixer_track_entity.dart';
@@ -281,9 +282,13 @@ mixin TunerVmGettersMixin on TunerVmBase {
       vmCtx.vocalPedagogyController.activeLessonProgress;
   bool get hasActiveGuidedLesson =>
       vmCtx.vocalPedagogyController.hasActiveGuidedLesson;
-  List<GuidedLessonEntity> get availableGuidedLessons => vmCtx
-      .vocalPedagogyController
-      .availableGuidedLessons(vmCtx.activeInstrument);
+  List<StudyPlan> get importedStudyPlans => vmCtx.studyPlanStore.plans;
+  List<GuidedLessonEntity> get availableGuidedLessons => [
+    ...vmCtx.vocalPedagogyController.availableGuidedLessons(
+      vmCtx.activeInstrument,
+    ),
+    ...vmCtx.studyPlanStore.importedLessons,
+  ];
   VocalAutoTuneProcessor get autoTuneProcessor =>
       vmCtx.vocalPedagogyController.autoTuneProcessor;
   AutoTuneConfigEntity get autoTuneConfig =>

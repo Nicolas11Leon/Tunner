@@ -1,3 +1,4 @@
+import '../../../pedagogy/data/study_plan_store.dart';
 import 'dart:async';
 import 'package:flutter/foundation.dart';
 
@@ -86,6 +87,9 @@ class TunerVmContext {
   final bool ownsSynthesizer;
   final AcousticEchoSuppressor echoSuppressor;
   final IPlatformFileGateway platformFileGateway;
+  late final StudyPlanStore studyPlanStore = StudyPlanStore(
+    platformFileGateway,
+  );
   final IAudioTranscoderPort audioTranscoder;
   final ISoundFontSynthesizerService soundFontSynthesizer;
   final PolyphonicVoicePool polyphonicVoicePool;

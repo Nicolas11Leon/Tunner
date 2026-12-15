@@ -110,6 +110,10 @@ void main() {
         'lib/features/score_editor/presentation/score_editor_modal.dart',
         'lib/features/score_editor/presentation/score_editor_note_controls.dart',
         'lib/features/score_editor/presentation/score_editor_export_controls.dart',
+        // Guided lesson views retain private helpers after the ADR-0348 split.
+        'lib/features/guided_lessons/presentation/guided_lessons_modal.dart',
+        'lib/features/guided_lessons/presentation/guided_lesson_practice_view.dart',
+        'lib/features/guided_lessons/presentation/guided_lesson_catalog_view.dart',
         // RackUnitCard subview split documented in ADR-0327 to keep each
         // presentation library unit below the CI source-size ceiling.
         'lib/features/modular_rack/presentation/rack_unit_card.dart',
