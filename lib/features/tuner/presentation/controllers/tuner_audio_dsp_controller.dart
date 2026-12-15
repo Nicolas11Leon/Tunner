@@ -168,11 +168,13 @@ class TunerAudioDspController {
         );
       }
 
-      _ctx.vocalPedagogyController.processPitchFrame(
-        pitchHz: pitch,
-        cents: _ctx.cents,
-        noteName: noteEntity.name,
-      );
+      if (!_ctx.isVirtualLessonInputActive) {
+        _ctx.vocalPedagogyController.processPitchFrame(
+          pitchHz: pitch,
+          cents: _ctx.cents,
+          noteName: noteEntity.name,
+        );
+      }
 
       if (_ctx.isSmartInstrumentTuningActive && pitch > 20.0) {
         _ctx.onEvaluateSmartInstrumentFromPitch?.call(pitch);

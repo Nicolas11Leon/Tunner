@@ -1,3 +1,4 @@
+import '../../tuner/presentation/widgets/virtual_lesson_keyboard_modal.dart';
 import 'dart:async';
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
@@ -283,6 +284,14 @@ class StudioCommandCatalogBuilder {
         studioIconId: StudioIconId.modulePedagogy,
         category: 'Entrenamiento',
         onSelect: () => PracticeMotivationModal.show(context, viewModel),
+      ),
+      CommandItem(
+        id: 'open_virtual_lesson_keyboard',
+        title: 'Teclado de práctica',
+        subtitle: 'Completar lecciones con teclado físico o táctil',
+        studioIconId: StudioIconId.modulePianoRoll,
+        category: 'Entrenamiento',
+        onSelect: () => VirtualLessonKeyboardModal.show(context, viewModel),
       ),
       CommandItem(
         id: 'open_ear_trainer',

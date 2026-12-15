@@ -103,8 +103,12 @@ class VocalPedagogyController {
     required double pitchHz,
     required double cents,
     required String noteName,
+    bool includeAutoTune = true,
+    double? lessonDeltaSeconds,
   }) {
-    if (_autoTuneProcessor.config.isEnabled && pitchHz > 20.0) {
+    if (includeAutoTune &&
+        _autoTuneProcessor.config.isEnabled &&
+        pitchHz > 20.0) {
       _lastAutoTuneResult = _autoTuneProcessor.evaluatePitchFrame(
         detectedPitchHz: pitchHz,
         deltaSeconds: 0.05,
@@ -121,12 +125,18 @@ class VocalPedagogyController {
         frequencyHz: pitchHz,
         cents: cents,
         detectedNoteName: noteName,
-        deltaSeconds: deltaSec,
+        deltaSeconds: lessonDeltaSeconds ?? deltaSec,
       );
       if (progress != null && progress.isLessonComplete) {
         onLessonCompleted?.call(progress.lesson.id);
       }
     }
+  }
+
+  void resetVirtualSustain() {
+    _lastLessonFrameTime = null;
+    _guidedLessonEvaluator.resetSustain();
+    _onNotify();
   }
 
   void resetOnSilence() {
