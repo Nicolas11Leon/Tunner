@@ -1,4 +1,5 @@
-import '../../../pedagogy/domain/study_plan.dart';
+import '../../../guided_lessons/domain/i_study_plan_store.dart';
+import '../../../guided_lessons/domain/study_plan.dart';
 import 'package:flutter/foundation.dart';
 import 'package:tunner/core/music_domain/score_tree.dart';
 import 'package:tunner/core/music_domain/song_package_entity.dart';
@@ -512,22 +513,26 @@ mixin TunerVmActionsMixin on TunerVmBase {
       pedagogySessionCtrl.startPedagogicalTask(task);
   void markLessonCompleted(String lessonId) =>
       pedagogySessionCtrl.markLessonCompleted(lessonId);
+  IStudyPlanStore get _studyPlanStore =>
+      vmCtx.studyPlanStore ??
+      (throw StateError('Biblioteca de planes no configurada.'));
+
   Future<void> loadStudyPlans() async {
-    await vmCtx.studyPlanStore.load();
+    await _studyPlanStore.load();
     vmCtx.notifyListeners();
   }
 
-  Future<String> exportStudyPlan() => vmCtx.studyPlanStore.exportCatalog([
+  Future<String> exportStudyPlan() => _studyPlanStore.exportCatalog([
     ...vmCtx.vocalPedagogyController.availableGuidedLessons(
       vmCtx.activeInstrument,
     ),
   ]);
 
   Future<String> exportImportedStudyPlan(StudyPlan plan) =>
-      vmCtx.studyPlanStore.exportPlan(plan);
+      _studyPlanStore.exportPlan(plan);
 
   Future<bool> importStudyPlan() async {
-    final plan = await vmCtx.studyPlanStore.importFile();
+    final plan = await _studyPlanStore.importFile();
     if (plan != null) vmCtx.notifyListeners();
     return plan != null;
   }

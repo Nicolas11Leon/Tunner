@@ -1,6 +1,6 @@
 import 'dart:convert';
 
-import '../../guided_lessons/domain/guided_lesson_entity.dart';
+import 'guided_lesson_entity.dart';
 
 /// Plan autocontenido para compartir lecciones sin conexión.
 class StudyPlan {

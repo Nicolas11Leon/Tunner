@@ -4,8 +4,8 @@ import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tunner/core/file_system/domain/i_platform_file_gateway.dart';
 import 'package:tunner/features/guided_lessons/domain/curated_guided_lessons.dart';
-import 'package:tunner/features/pedagogy/data/study_plan_store.dart';
-import 'package:tunner/features/pedagogy/domain/study_plan.dart';
+import 'package:tunner/features/guided_lessons/data/study_plan_store.dart';
+import 'package:tunner/features/guided_lessons/domain/study_plan.dart';
 
 class _Files implements IPlatformFileGateway, IStudioFileBytesReader {
   final saved = <String, Uint8List>{};

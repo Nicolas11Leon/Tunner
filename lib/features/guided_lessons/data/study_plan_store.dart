@@ -2,11 +2,12 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import '../../../core/file_system/domain/i_platform_file_gateway.dart';
-import '../../guided_lessons/domain/guided_lesson_entity.dart';
+import '../domain/guided_lesson_entity.dart';
 import '../domain/study_plan.dart';
+import '../domain/i_study_plan_store.dart';
 
 /// Biblioteca local de planes importados mediante el puerto de archivos.
-class StudyPlanStore {
+class StudyPlanStore implements IStudyPlanStore {
   static const _libraryName = 'tunner_study_plans.json';
   static const _maxPlans = 32;
   static const _maxLibraryBytes = 8 * 1024 * 1024;
@@ -17,8 +18,10 @@ class StudyPlanStore {
 
   StudyPlanStore(this.files, {this.codec = const StudyPlanCodec()});
 
+  @override
   List<StudyPlan> get plans => List.unmodifiable(_plans);
 
+  @override
   Future<void> load() => _loading ??= _load();
 
   Future<void> _load() async {
@@ -40,12 +43,14 @@ class StudyPlanStore {
     _plans = raw.map((entry) => codec.decode(jsonEncode(entry))).toList();
   }
 
+  @override
   Future<String> exportCatalog(List<GuidedLessonEntity> lessons) async {
     final id = DateTime.now().microsecondsSinceEpoch.toString();
     final plan = StudyPlan(id: id, title: 'Plan de estudio', lessons: lessons);
     return exportPlan(plan);
   }
 
+  @override
   Future<String> exportPlan(StudyPlan plan) async {
     final bytes = Uint8List.fromList(utf8.encode(codec.encode(plan)));
     final path = await files.saveExportedBytes(
@@ -57,6 +62,7 @@ class StudyPlanStore {
     return path;
   }
 
+  @override
   Future<StudyPlan?> importFile() async {
     final selected = await files.pickFile(allowedExtensions: const ['json']);
     if (selected == null) return null;
@@ -92,6 +98,7 @@ class StudyPlanStore {
   }
 
   /// Aísla identificadores de lecciones procedentes de distintos planes.
+  @override
   Iterable<GuidedLessonEntity> get importedLessons sync* {
     for (final plan in _plans) {
       for (final lesson in plan.lessons) {

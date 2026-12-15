@@ -1,9 +1,10 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import '../../../core/design_system/studio_design_system.dart';
 
 import '../../tuner_viewmodel.dart';
-import '../../pedagogy/domain/study_plan.dart';
+import '../../guided_lessons/domain/study_plan.dart';
 
 /// Acciones de intercambio del catálogo de lecciones.
 class StudyPlanControls extends StatefulWidget {
@@ -74,7 +75,7 @@ class _StudyPlanControlsState extends State<StudyPlanControls> {
           children: [
             OutlinedButton.icon(
               onPressed: _busy ? null : () => _run(true),
-              icon: const Icon(Icons.file_open_outlined),
+              icon: const StudioIcon(StudioIconId.fileOpen, size: 20),
               label: const Text('Importar plan JSON'),
             ),
             if (widget.viewModel.importedStudyPlans.isNotEmpty)
@@ -92,7 +93,7 @@ class _StudyPlanControlsState extends State<StudyPlanControls> {
               ),
             OutlinedButton.icon(
               onPressed: _busy ? null : () => _run(false),
-              icon: const Icon(Icons.save_alt),
+              icon: const StudioIcon(StudioIconId.fileSave, size: 20),
               label: const Text('Exportar catálogo JSON'),
             ),
           ],
