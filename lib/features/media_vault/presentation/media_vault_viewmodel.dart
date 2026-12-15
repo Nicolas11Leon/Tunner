@@ -9,6 +9,7 @@ import '../../../core/file_system/domain/i_platform_file_gateway.dart';
 import '../../../core/file_system/domain/studio_file_system_repository.dart';
 import '../../../core/logging/domain/i_studio_logger.dart';
 import '../../audio_synthesizer/domain/i_audio_synthesizer_service.dart';
+import '../domain/i_media_vault_session_recovery.dart';
 import '../domain/in_memory_media_vault_repository.dart';
 import '../domain/i_media_io_port.dart';
 import '../domain/media_asset_entity.dart';
@@ -22,6 +23,7 @@ import 'media_vault_wav_slicer.dart';
 
 part 'media_vault_clip_editing.dart';
 part 'media_vault_catalog_restoration.dart';
+part 'media_vault_session_binding.dart';
 
 /// Presentation ViewModel coordinating the Multimedia Vault catalog,
 /// synchronized multi-track timeline, universal import/export, and
@@ -44,7 +46,16 @@ class MediaVaultViewModel extends ChangeNotifier {
   void Function(MediaAssetEntity asset, MediaSynergyTarget target)?
   onDispatchToTool;
 
-  TimelineProjectEntity _timeline;
+  TimelineProjectEntity _timelineState;
+  final IMediaVaultSessionRecovery? _sessionRecovery;
+  int _timelineRevision = 0;
+  TimelineProjectEntity get _timeline => _timelineState;
+  set _timeline(TimelineProjectEntity value) {
+    _timelineState = value;
+    _timelineRevision++;
+    _sessionRecovery?.schedule(value);
+  }
+
   String _searchQuery = '';
   MediaAssetKind? _kindFilter;
   double _pixelsPerSecond = 80.0;
@@ -69,6 +80,7 @@ class MediaVaultViewModel extends ChangeNotifier {
     IPlatformFileGateway? fileGateway,
     StudioFileSystemRepository? fileSystemRepository,
     IMediaVaultWaveformCache? waveformCache,
+    IMediaVaultSessionRecovery? sessionRecovery,
     IStudioAudioEngine? audioEngine,
     IAudioSynthesizerService? audioSynthesizer,
     TimelineProjectEntity? initialTimeline,
@@ -83,9 +95,12 @@ class MediaVaultViewModel extends ChangeNotifier {
        _audioEngine = audioEngine,
        _logger = logger,
        _audioSynthesizer = audioSynthesizer,
-       _timeline = initialTimeline ?? TimelineProjectEntity.defaultWorkspace() {
+       _sessionRecovery = sessionRecovery,
+       _timelineState =
+           initialTimeline ?? TimelineProjectEntity.defaultWorkspace() {
     if (_fileSystemRepository != null) {
       unawaited(_restoreCatalogFromDisk());
+      if (initialTimeline == null) unawaited(_restoreSession());
     }
   }
 
@@ -660,6 +675,7 @@ class MediaVaultViewModel extends ChangeNotifier {
   void dispose() {
     if (_isDisposed) return;
     _isDisposed = true;
+    unawaited(_sessionRecovery?.close());
     _previewingAssetId = null;
     _playback.stop();
     unawaited(_audioEngine?.stopAll());
