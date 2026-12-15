@@ -118,10 +118,22 @@ void main() {
 
       expect(find.text('Calibración de Concierto A4'), findsOneWidget);
       expect(find.text('440.0'), findsOneWidget);
+      expect(find.text('415 Hz'), findsOneWidget);
       expect(find.text('432 Hz'), findsOneWidget);
       expect(find.text('440 Hz'), findsOneWidget);
       expect(find.text('442 Hz'), findsOneWidget);
       expect(find.text('444 Hz'), findsOneWidget);
+    });
+
+    testWidgets('Tapping 415 Hz selects the baroque reference', (tester) async {
+      await tester.pumpWidget(createTestApp());
+      await tester.pump();
+      final preset = find.text('415 Hz');
+      await tester.ensureVisible(preset);
+      await tester.tap(preset);
+      await tester.pump();
+      expect(viewModel.referencePitch, 415.0);
+      expect(find.text('415.0'), findsOneWidget);
     });
 
     testWidgets('Tapping 442 Hz preset updates referencePitch to 442.0', (
@@ -133,6 +145,7 @@ void main() {
       final preset442Finder = find.text('442 Hz');
       expect(preset442Finder, findsOneWidget);
 
+      await tester.ensureVisible(preset442Finder);
       await tester.tap(preset442Finder);
       await tester.pump();
 
