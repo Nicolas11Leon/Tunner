@@ -208,6 +208,11 @@ extension _DjConsoleModalDecks on _DjConsoleModalState {
                     ],
                   ),
                 ),
+                IconButton(
+                  tooltip: 'Editar beatgrid',
+                  onPressed: () => showDjBeatGridEditor(context, vm, deckId),
+                  icon: const Icon(Icons.grid_on),
+                ),
                 OutlinedButton(
                   key: Key('deck_${deckId}_sync_btn'),
                   onPressed: () => vm.syncBpm(deckId),

@@ -7,6 +7,7 @@ import '../../../../core/channels/presentation/studio_modular_plug_widget.dart';
 import '../../domain/dj_action.dart';
 import '../../domain/dj_deck_entity.dart';
 import '../dj_track_loader_modal.dart';
+import '../dj_beatgrid_editor.dart';
 import 'dj_deck_transport_row.dart';
 import 'dj_hot_cue_pad_grid.dart';
 import '../vector_jog_wheel.dart';
@@ -252,6 +253,12 @@ class DjWorkstationDeckPanel {
               scrollDirection: Axis.horizontal,
               child: Row(
                 children: [
+                  TextButton.icon(
+                    onPressed: () =>
+                        showDjBeatGridEditor(context, ctrl.viewModel, deckId),
+                    icon: const Icon(Icons.grid_on, size: 16),
+                    label: const Text('Beatgrid'),
+                  ),
                   DjQuickLoadChip(
                     label: 'Elisa 126',
                     color: accentColor,

@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 import 'dj_action.dart';
 import 'dj_channel_fx_entity.dart';
+import 'dj_beatgrid.dart';
 import 'dj_crossfader_entity.dart';
 import 'dj_cue_monitor_entity.dart';
 import 'dj_deck_entity.dart';
@@ -172,6 +173,18 @@ class DjPerformanceOrchestrator {
   }
 
   /// Loads a track into the specified deck ('A' or 'B').
+  void setBeatGrid(String deckId, DjBeatGrid grid) {
+    if (!grid.isValid || (deckId != 'A' && deckId != 'B')) return;
+    _updateDeck(
+      deckId,
+      (deck) => deck.copyWith(
+        bpm: grid.bpm,
+        beatGridOffsetMs: grid.offsetMs,
+        isSyncActive: false,
+      ),
+    );
+  }
+
   void loadTrack(
     String deckId, {
     required String title,

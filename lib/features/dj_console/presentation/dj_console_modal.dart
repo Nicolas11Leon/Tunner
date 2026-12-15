@@ -20,6 +20,7 @@ import '../domain/dj_crossfader_entity.dart';
 import '../domain/dj_deck_entity.dart';
 import '../domain/dj_sampler_bank_entity.dart';
 import 'dj_console_view_model.dart';
+import 'dj_beatgrid_editor.dart';
 import 'dj_deck_patchbay_bridge.dart';
 import 'dj_interactive_keymap_visualizer_modal.dart';
 import 'dj_keymap_editor_modal.dart';

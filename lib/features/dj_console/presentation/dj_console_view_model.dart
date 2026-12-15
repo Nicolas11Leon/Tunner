@@ -1,3 +1,4 @@
+import '../domain/dj_beatgrid.dart';
 import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -252,6 +253,11 @@ class DjConsoleViewModel extends ChangeNotifier {
       _mixerFx.syncDeckToBpm(deckId, targetBpm);
   void triggerHotCue(String deckId, int index) =>
       _mixerFx.triggerHotCue(deckId, index);
+  void setBeatGrid(String deckId, DjBeatGrid grid) {
+    _ctx.orchestrator.setBeatGrid(deckId, grid);
+    if (!_ctx.isDisposed) _ctx.notifyListeners();
+  }
+
   void setHotCueStyle(String deckId, int index, DjHotCueStyle style) {
     _ctx.orchestrator.setHotCueStyle(deckId, index, style);
     _ctx.persistHotCues?.call(deckId, index);
