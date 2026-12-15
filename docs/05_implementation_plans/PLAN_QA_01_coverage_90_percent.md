@@ -197,4 +197,10 @@ CI #1215 pasó todos los jobs para PR #929; cobertura global reportada: `75.766/
 - [x] Cubrir operaciones públicas del controlador: ids automáticos, búsqueda/renombre/potencia/reordenamiento/eliminación, conexiones inválidas y broadcast.
 - [x] Cubrir cambios de sesión/grabación, presets alternativos y restauración JSON legacy; probar el comportamiento observable sin aserciones sobre detalles privados.
 - [x] Suite focal: 13 tests aprobados. LCOV focal de `modular_rack_headless_controller.dart`: 226/234 (96,58%), desde 138/234 (58,97%), +88 líneas. `flutter analyze --no-pub --no-fatal-infos` limpio; LOC y `git diff --check` verificados.
-- [ ] Medir cobertura consolidada en CI y fusionar el único PR hacia `qa`; usar el LCOV para priorizar la siguiente tranche.
+- [x] CI #940 aprobó los 16 checks: cuatro shards, análisis, LOC, builds Android/Linux, Xvfb, MCP AOT, Native C y DSP-05 Ubuntu/macOS. LCOV `core/` + `features/`: 67.896/77.808 (87,261%), +88 frente a CI #939; el controlador headless quedó en 229/234 (97,86%). PR #940 se fusionó en `qa` como `06815510875b48fe9077323ec88e57f5994471a`.
+
+### Paso 18: Emisión bidireccional de señales del Modular Rack
+- [x] Cubrir la emisión de pitch y reloj desde cambios observables del `TunerViewModel`, verificando el evento recibido por nodos conectados y evitando bucles de realimentación.
+- [x] Cubrir los caminos de transporte, calibración, reloj, pitch y PCM de los nodos con pruebas por comportamiento público.
+- [x] Crear una suite focal independiente de 471 LOC; los 6 tests pasaron. LCOV combinado con CI #940: `modular_rack_viewmodel_signals.dart` en 227/229 (99,13%), desde 128/229 (55,90%).
+- [x] Suite focal y `flutter analyze --no-pub --no-fatal-infos` aprobados; `git diff --check` limpio. Pendiente CI del único PR hacia `qa` y actualizar el plan con LCOV consolidado para seleccionar la siguiente tranche.
