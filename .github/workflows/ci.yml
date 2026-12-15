@@ -32,7 +32,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest]
+        os: [ubuntu-latest, macos-15]
     steps:
       - name: Checkout Repository
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
@@ -197,7 +197,7 @@ jobs:
             compiler: gcc
           - os: ubuntu-latest
             compiler: clang
-          - os: macos-latest
+          - os: macos-15
             compiler: clang
           - os: windows-2022
             compiler: msvc

@@ -48,3 +48,6 @@ Comprobar sintaxis del script, rutas de instalación válida e incompleta y resu
 ## 7. Referencias
 - Registros de CI de los PR 980 y 984.
 - Configuración Android Gradle del proyecto.
+
+## Ejecución macOS
+Los jobs con macos-latest de los PR 982 y 983 permanecieron en cola durante más de 12 minutos; uno terminó cancelado sin pasos ejecutados. Se fija macos-15, una imagen arm64 soportada, para evitar migraciones implícitas de imagen. Esto no garantiza capacidad inmediata del proveedor.

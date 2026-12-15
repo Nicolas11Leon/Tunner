@@ -25,3 +25,6 @@ Revertir el commit sobre la base 4d584f76 si la preparación impide compilacione
 - [ ] Validación de instalación y reintentos comprobados.
 - [ ] Análisis de sintaxis correcto.
 - [ ] Compilación Android de CI satisfactoria.
+
+## Imagen de macOS
+Fijar macos-15 en los jobs existentes y verificar que los benchmarks y la compilación nativa se ejecuten en esa imagen.
