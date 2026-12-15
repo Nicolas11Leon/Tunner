@@ -213,6 +213,7 @@ class XmlPartSpec {
   final int? transposeDiatonic;
   final int? transposeChromatic;
   final List<XmlMeasureSpec> measures;
+  final Map<int, XmlClefSpec> measureClefs;
 
   const XmlPartSpec({
     required this.id,
@@ -227,6 +228,7 @@ class XmlPartSpec {
     this.transposeDiatonic,
     this.transposeChromatic,
     required this.measures,
+    this.measureClefs = const {},
   });
 }
 

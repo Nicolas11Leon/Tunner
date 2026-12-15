@@ -102,6 +102,14 @@ void main() {
         // DJ deck loading extraction documented in ADR-0334.
         'lib/features/dj_console/data/dj_deck_audio_service.dart',
         'lib/features/dj_console/data/dj_deck_audio_loading.dart',
+        // MusicXML lowering and editor controls retain private helpers after
+        // the source size split documented in ADR-0346.
+        'lib/features/universal_importer/domain/canonical_musicxml_exporter.dart',
+        'lib/features/universal_importer/domain/musicxml_score_lowering.dart',
+        'lib/features/universal_importer/domain/musicxml_score_serialization.dart',
+        'lib/features/score_editor/presentation/score_editor_modal.dart',
+        'lib/features/score_editor/presentation/score_editor_note_controls.dart',
+        'lib/features/score_editor/presentation/score_editor_export_controls.dart',
         // RackUnitCard subview split documented in ADR-0327 to keep each
         // presentation library unit below the CI source-size ceiling.
         'lib/features/modular_rack/presentation/rack_unit_card.dart',

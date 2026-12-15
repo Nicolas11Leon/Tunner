@@ -17,6 +17,10 @@ class InstrumentPartEntity {
   final String partId;
   final String instrumentId;
   final String instrumentName;
+  final String? partName;
+  final int? midiChannel;
+  final int? midiBank;
+  final int? midiProgram;
   final InstrumentClef clef;
   final int transpositionSemitones;
   final EnsembleVoiceRole role;
@@ -26,6 +30,10 @@ class InstrumentPartEntity {
     required this.partId,
     required this.instrumentId,
     required this.instrumentName,
+    this.partName,
+    this.midiChannel,
+    this.midiBank,
+    this.midiProgram,
     required this.clef,
     required this.transpositionSemitones,
     required this.role,
@@ -36,6 +44,10 @@ class InstrumentPartEntity {
     String? partId,
     String? instrumentId,
     String? instrumentName,
+    String? partName,
+    int? midiChannel,
+    int? midiBank,
+    int? midiProgram,
     InstrumentClef? clef,
     int? transpositionSemitones,
     EnsembleVoiceRole? role,
@@ -45,6 +57,10 @@ class InstrumentPartEntity {
       partId: partId ?? this.partId,
       instrumentId: instrumentId ?? this.instrumentId,
       instrumentName: instrumentName ?? this.instrumentName,
+      partName: partName ?? this.partName,
+      midiChannel: midiChannel ?? this.midiChannel,
+      midiBank: midiBank ?? this.midiBank,
+      midiProgram: midiProgram ?? this.midiProgram,
       clef: clef ?? this.clef,
       transpositionSemitones:
           transpositionSemitones ?? this.transpositionSemitones,
@@ -58,6 +74,10 @@ class InstrumentPartEntity {
       'partId': partId,
       'instrumentId': instrumentId,
       'instrumentName': instrumentName,
+      if (partName != null) 'partName': partName,
+      if (midiChannel != null) 'midiChannel': midiChannel,
+      if (midiBank != null) 'midiBank': midiBank,
+      if (midiProgram != null) 'midiProgram': midiProgram,
       'clef': clef.name,
       'transpositionSemitones': transpositionSemitones,
       'role': role.name,
@@ -70,6 +90,10 @@ class InstrumentPartEntity {
       partId: map['partId'] as String? ?? 'part',
       instrumentId: map['instrumentId'] as String? ?? 'flute',
       instrumentName: map['instrumentName'] as String? ?? 'Instrumento',
+      partName: map['partName'] as String?,
+      midiChannel: (map['midiChannel'] as num?)?.toInt(),
+      midiBank: (map['midiBank'] as num?)?.toInt(),
+      midiProgram: (map['midiProgram'] as num?)?.toInt(),
       clef: InstrumentClef.values.firstWhere(
         (c) => c.name == map['clef'],
         orElse: () => InstrumentClef.treble,
