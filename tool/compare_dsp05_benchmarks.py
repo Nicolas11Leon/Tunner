@@ -112,7 +112,37 @@ def same_standalone_fft(base_root: Path, head_root: Path) -> bool:
     )
 
 
-def compare(base: list[dict], head: list[dict], *, unchanged_fft: bool = False) -> tuple[str, bool]:
+WORKER_SOURCES = (
+    FFT_SOURCE,
+    Path("lib/features/tuner/data/native_spectrum_worker_ffi.dart"),
+    Path("lib/features/tuner/domain/i_native_spectrum_worker.dart"),
+    Path("tool/bench_dsp05_native_spectrum_worker.dart"),
+    Path("pubspec.lock"),
+    Path("pubspec.yaml"),
+)
+
+
+def same_worker_sources(base_root: Path, head_root: Path) -> bool:
+    """Require identical benchmark, bindings, dependencies and native build tree."""
+    try:
+        def files(root: Path) -> set[Path]:
+            native = root / "native/dsp"
+            if not native.is_dir():
+                raise FileNotFoundError(native)
+            return set(WORKER_SOURCES) | {
+                path.relative_to(root) for path in native.rglob("*") if path.is_file()
+            }
+
+        base_files, head_files = files(base_root), files(head_root)
+        return base_files == head_files and all(
+            (base_root / path).read_bytes() == (head_root / path).read_bytes()
+            for path in base_files
+        )
+    except OSError:
+        return False
+
+
+def compare(base: list[dict], head: list[dict], *, unchanged_fft: bool = False, unchanged_worker: bool = False) -> tuple[str, bool]:
     if len(base) != 5 or len(head) != 5:
         raise InvalidBenchmark("Base and head must each contain five rounds")
     hosts = {run["host"] for run in base + head}
@@ -125,7 +155,7 @@ def compare(base: list[dict], head: list[dict], *, unchanged_fft: bool = False) 
         "Base y head se midieron en el mismo runner durante cinco corridas alternadas. "
         "El gate compara la mediana de p50 del costo típico por ventana y CPU, "
         "y marca regresión cuando supera **20% y 10 µs** simultáneamente. "
-        "El FFT idéntico y autocontenido se informa como diagnóstico.",
+        "El FFT y el CPU con fuentes completas idénticas se informan como diagnóstico.",
         "",
         "| Métrica | Base (mediana) | Head (mediana) | Cambio | Estado |",
         "|---|---:|---:|---:|---|",
@@ -137,9 +167,11 @@ def compare(base: list[dict], head: list[dict], *, unchanged_fft: bool = False) 
         delta = after - before
         percent = delta / before
         material = delta > ABSOLUTE_LIMIT_US and percent > RELATIVE_LIMIT
-        diagnostic = unchanged_fft and path == ("dart_sync_us", "p50")
+        diagnostic = (unchanged_fft and path == ("dart_sync_us", "p50")) or (
+            unchanged_worker and path == ("process_cpu_per_completed_window_ns",)
+        )
         regression = regression or (material and not diagnostic)
-        status = ("Informativo: motor idéntico" if diagnostic else
+        status = ("Informativo: fuentes idénticas" if diagnostic else
                   "🔴 Regresión" if material else "✅ Dentro del margen")
         unit = "µs"
         lines.append(
@@ -191,7 +223,8 @@ def main() -> int:
         base = load_benchmarks(Path(sys.argv[1]))
         head = load_benchmarks(Path(sys.argv[2]))
         unchanged_fft = same_standalone_fft(Path(sys.argv[1]).resolve().parent, REPOSITORY_ROOT)
-        report, regression = compare(base, head, unchanged_fft=unchanged_fft)
+        unchanged_worker = same_worker_sources(Path(sys.argv[1]).resolve().parent, REPOSITORY_ROOT)
+        report, regression = compare(base, head, unchanged_fft=unchanged_fft, unchanged_worker=unchanged_worker)
         report_path.write_text(report, encoding="utf-8")
         print(report, end="")
         return 1 if regression else 0

@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../studio_theme_provider.dart';
+import 'studio_adjustable_focus.dart';
 
 /// Perilla rotatoria vectorial de grado estudio (StudioRotaryKnob).
 /// Diseñada para emular controles de hardware analógico y consolas DJ de club (Pioneer/Allen&Heath).
@@ -101,62 +102,71 @@ class _StudioRotaryKnobState extends State<StudioRotaryKnob> {
     // Rango de ángulo: -135° a +135° (270° de rotación total)
     final angle = (-135.0 + normalized * 270.0) * (math.pi / 180.0);
 
-    final formattedValue = widget.valueFormatter != null
-        ? widget.valueFormatter!(widget.value)
-        : (widget.value == 1.0
+    String formatValue(double value) => widget.valueFormatter != null
+        ? widget.valueFormatter!(value)
+        : (value == 1.0
               ? '0 dB'
-              : (widget.value > 1.0
-                    ? '+${((widget.value - 1.0) * 12).toStringAsFixed(1)} dB'
-                    : '-${((1.0 - widget.value) * 26).toStringAsFixed(1)} dB'));
+              : (value > 1.0
+                    ? '+${((value - 1.0) * 12).toStringAsFixed(1)} dB'
+                    : '-${((1.0 - value) * 26).toStringAsFixed(1)} dB'));
+    final formattedValue = formatValue(widget.value);
 
-    return GestureDetector(
-      onVerticalDragStart: _onVerticalDragStart,
-      onVerticalDragUpdate: _onVerticalDragUpdate,
-      onDoubleTap: () => widget.onChanged(widget.defaultValue),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          // Título de la perilla (HIGH, MID, LOW, etc.)
-          Text(
-            widget.label.toUpperCase(),
-            style: TextStyle(
-              color: labelColor,
-              fontSize: 9.0,
-              fontWeight: FontWeight.w700,
-              letterSpacing: 0.8,
-            ),
-          ),
-          const SizedBox(height: 4),
-
-          // Cuerpo de la perilla
-          SizedBox(
-            width: widget.size,
-            height: widget.size,
-            child: CustomPaint(
-              painter: _KnobPainter(
-                angle: angle,
-                normalized: normalized,
-                activeColor: effectiveAccent,
-                trackColor: trackColor,
-                dialColors: dialColors,
-                rimColor: rimColor,
-                notchColor: notchColor,
+    return StudioAdjustableFocus(
+      label: widget.label,
+      value: widget.value,
+      min: widget.min,
+      max: widget.max,
+      valueFormatter: formatValue,
+      onChanged: widget.onChanged,
+      child: GestureDetector(
+        onVerticalDragStart: _onVerticalDragStart,
+        onVerticalDragUpdate: _onVerticalDragUpdate,
+        onDoubleTap: () => widget.onChanged(widget.defaultValue),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            // Título de la perilla (HIGH, MID, LOW, etc.)
+            Text(
+              widget.label.toUpperCase(),
+              style: TextStyle(
+                color: labelColor,
+                fontSize: 9.0,
+                fontWeight: FontWeight.w700,
+                letterSpacing: 0.8,
               ),
             ),
-          ),
-          const SizedBox(height: 4),
+            const SizedBox(height: 4),
 
-          // Valor numérico
-          Text(
-            formattedValue,
-            style: TextStyle(
-              color: valueColor,
-              fontSize: 8.5,
-              fontFamily: 'monospace',
-              fontWeight: FontWeight.bold,
+            // Cuerpo de la perilla
+            SizedBox(
+              width: widget.size,
+              height: widget.size,
+              child: CustomPaint(
+                painter: _KnobPainter(
+                  angle: angle,
+                  normalized: normalized,
+                  activeColor: effectiveAccent,
+                  trackColor: trackColor,
+                  dialColors: dialColors,
+                  rimColor: rimColor,
+                  notchColor: notchColor,
+                ),
+              ),
             ),
-          ),
-        ],
+            const SizedBox(height: 4),
+
+            // Valor numérico
+            Text(
+              formattedValue,
+              style: TextStyle(
+                color: valueColor,
+                fontSize: 8.5,
+                fontFamily: 'monospace',
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

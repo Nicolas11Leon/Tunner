@@ -58,6 +58,8 @@ class MediaVaultTimelinePanel extends StatelessWidget {
                                 masterBpm: timeline.masterBpm,
                                 pixelsPerSecond: vm.pixelsPerSecond,
                                 snapToBeatgrid: timeline.snapToBeatgrid,
+                                meterNumerator: timeline.meterNumerator,
+                                meterDenominator: timeline.meterDenominator,
                                 tokens: tokens,
                               ),
                             ),
