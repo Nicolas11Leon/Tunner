@@ -16,6 +16,21 @@ extension MediaVaultClipEditing on MediaVaultViewModel {
     _refreshAfterClipEdit();
   }
 
+  void setClipMix({
+    required String trackId,
+    required String clipId,
+    required double gain,
+    required bool polarityInverted,
+  }) {
+    _timeline = _timeline.setClipMix(
+      trackId: trackId,
+      clipId: clipId,
+      gain: gain,
+      polarityInverted: polarityInverted,
+    );
+    _refreshAfterClipEdit();
+  }
+
   void setClipFades({
     required String trackId,
     required String clipId,

@@ -203,7 +203,8 @@ end_of_record
           content.contains('dart format --output=none --set-exit-if-changed'),
           isTrue,
         );
-        expect(content.contains('flutter analyze --no-fatal-infos'), isTrue);
+        expect(content.contains('flutter analyze --fatal-infos'), isTrue);
+        expect(content.contains('flutter analyze --no-fatal-infos'), isFalse);
         expect(content.contains('flutter test --coverage'), isTrue);
         expect(content.contains('check_coverage_threshold.dart'), isTrue);
         expect(content.contains('--min-percent=70.0'), isTrue);

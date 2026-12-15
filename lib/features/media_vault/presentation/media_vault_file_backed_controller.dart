@@ -111,6 +111,7 @@ class MediaVaultFileBackedController {
             ..write(clip.trimEndMs ?? -1)
             ..write('@')
             ..write(clip.gain.toStringAsFixed(4))
+            ..write(clip.polarityInverted ? "-" : "+")
             ..write('@')
             ..write(clip.fades.toJson().toString())
             ..write('@')

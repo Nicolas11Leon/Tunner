@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'pitch_history_graph.dart';
 
 import 'package:flutter/material.dart';
 
@@ -147,6 +148,17 @@ class _PitchContourBlobStripWidgetState
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
+          ExpansionTile(
+            title: const Text('Historial de afinación'),
+            children: [
+              PitchHistoryGraph(
+                note: widget.note,
+                frequency: widget.frequency,
+                cents: widget.cents,
+                isListening: widget.isListening,
+              ),
+            ],
+          ),
           Row(
             children: [
               StudioIcon(

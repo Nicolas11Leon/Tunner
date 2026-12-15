@@ -27,6 +27,10 @@ linter:
   # `// ignore_for_file: name_of_lint` syntax on the line or in the file
   # producing the lint.
   rules:
+    await_only_futures: true
+    avoid_void_async: true
+    avoid_returning_null_for_void: true
+    unnecessary_await_in_return: true
     unawaited_futures: true
     discarded_futures: true
     avoid_dynamic_calls: true

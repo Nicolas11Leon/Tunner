@@ -12,6 +12,7 @@ import '../dj_console_model_builder_modal.dart';
 import '../dj_console_view_model.dart';
 import '../dj_interactive_keymap_visualizer_modal.dart';
 import 'dj_workstation_controller.dart';
+import 'dj_track_history_dialog.dart';
 
 class DjWorkstationMasterHeader {
   final DjWorkstationController ctrl;
@@ -162,6 +163,20 @@ class DjWorkstationMasterHeader {
               ),
             ),
             const SizedBox(width: 10),
+
+            TextButton.icon(
+              onPressed: () => showDialog<void>(
+                context: context,
+                builder: (_) => DjTrackHistoryDialog(viewModel: vm),
+              ),
+              icon: const StudioIcon(
+                StudioIconId.transportRewind,
+                size: 16,
+                tintCustomAsset: true,
+              ),
+              label: const Text('Historial DJ'),
+            ),
+            const SizedBox(width: 8),
 
             // Botón Grabación WAV
             ElevatedButton.icon(

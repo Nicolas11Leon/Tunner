@@ -202,6 +202,9 @@ mixin TunerVmActionsMixin on TunerVmBase {
   void toggleSmartWait() => metronomePracticeCtrl.toggleSmartWait();
   Future<void> completeManualPracticeSession() =>
       metronomePracticeCtrl.completeManualPracticeSession();
+  Future<void> toggleSlowPractice() =>
+      metronomePracticeCtrl.toggleSlowPractice();
+
   void updateBpm(int newBpm) => metronomePracticeCtrl.updateBpm(newBpm);
   void incrementBpm([int step = 1]) => metronomePracticeCtrl.incrementBpm(step);
   void decrementBpm([int step = 1]) => metronomePracticeCtrl.decrementBpm(step);

@@ -614,25 +614,49 @@ class DjProWorkstationPanel extends StatelessWidget {
   ) {
     final isMuted = deck.stems.isMuted(type);
     return Expanded(
-      child: ElevatedButton(
-        key: Key('deck_${deckId}_stem_${type.name}_btn'),
-        onPressed: () => viewModel.toggleStem(deckId, type),
-        style: ElevatedButton.styleFrom(
-          backgroundColor: isMuted
-              ? tokens.elevatedSurface
-              : stemColor.withAlpha(210),
-          foregroundColor: isMuted ? Colors.white38 : Colors.black,
-          padding: const EdgeInsets.symmetric(vertical: 4),
-          minimumSize: const Size(0, 28),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(5),
-            side: BorderSide(color: isMuted ? tokens.borderSubtle : stemColor),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          ElevatedButton(
+            key: Key('deck_${deckId}_stem_${type.name}_btn'),
+            onPressed: () => viewModel.toggleStem(deckId, type),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: isMuted
+                  ? tokens.elevatedSurface
+                  : stemColor.withAlpha(210),
+              foregroundColor: isMuted ? Colors.white38 : Colors.black,
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              minimumSize: const Size(0, 28),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(5),
+                side: BorderSide(
+                  color: isMuted ? tokens.borderSubtle : stemColor,
+                ),
+              ),
+            ),
+            child: Text(
+              label,
+              style: const TextStyle(fontSize: 9, fontWeight: FontWeight.bold),
+            ),
           ),
-        ),
-        child: Text(
-          label,
-          style: const TextStyle(fontSize: 9, fontWeight: FontWeight.bold),
-        ),
+          Builder(
+            builder: (context) => SliderTheme(
+              data: SliderTheme.of(context).copyWith(
+                trackHeight: 2,
+                thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 5),
+                overlayShape: const RoundSliderOverlayShape(overlayRadius: 12),
+              ),
+              child: Slider(
+                key: Key('deck_${deckId}_stem_${type.name}_gain'),
+                value: deck.stems.gain(type),
+                semanticFormatterCallback: (value) =>
+                    '${(value * 100).round()}%',
+                onChanged: (value) =>
+                    viewModel.setStemGain(deckId, type, value),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 import 'dj_action.dart';
+import 'dj_track_history.dart';
 import 'dj_channel_fx_entity.dart';
 import 'dj_beatgrid.dart';
 import 'dj_crossfader_entity.dart';
@@ -21,6 +22,7 @@ part 'dj_performance_actions.dart';
 /// the crossfader, volume balances, performance FX, 4-Stems, Camelot harmonic sync,
 /// auto-loops with Slip Mode, Sampler bank, Smart Automix, Split-Cue, and live recording.
 class DjPerformanceOrchestrator {
+  final DjTrackHistory trackHistory = DjTrackHistory();
   DjDeckEntity _deckA;
   DjDeckEntity _deckB;
   DjCrossfaderEntity _crossfader;
@@ -199,6 +201,7 @@ class DjPerformanceOrchestrator {
     String? audioPath,
     String camelotKey = '8A',
   }) {
+    trackHistory.trackLoaded(deckId);
     final newDeck = DjDeckEntity(
       deckId: deckId,
       trackTitle: title,
@@ -222,8 +225,10 @@ class DjPerformanceOrchestrator {
   void togglePlay(String deckId) {
     if (deckId == 'A') {
       _deckA = _deckA.copyWith(isPlaying: !_deckA.isPlaying);
+      if (_deckA.isPlaying) trackHistory.started(_deckA);
     } else {
       _deckB = _deckB.copyWith(isPlaying: !_deckB.isPlaying);
+      if (_deckB.isPlaying) trackHistory.started(_deckB);
     }
   }
 
@@ -322,6 +327,7 @@ class DjPerformanceOrchestrator {
         cueIndex > DjHotCueBank.slotCount) {
       return;
     }
+    final wasPlaying = (deckId == 'A' ? _deckA : _deckB).isPlaying;
     _updateDeck(deckId, (deck) {
       final existing = deck.hotCues[cueIndex];
       if (existing != null) {
@@ -334,6 +340,8 @@ class DjPerformanceOrchestrator {
       cues[cueIndex] = deck.quantizePosition(deck.currentPositionMs);
       return deck.copyWith(hotCues: cues);
     });
+    final deck = deckId == 'A' ? _deckA : _deckB;
+    if (!wasPlaying && deck.isPlaying) trackHistory.started(deck);
   }
 
   /// Clears a Hot Cue point.
@@ -538,6 +546,8 @@ class DjPerformanceOrchestrator {
 
   void executeAction(DjAction action) =>
       DjPerformanceActions(this).executeAction(action);
+  void setStemGain(String deck, DjStemType type, double gain) =>
+      DjPerformanceActions(this).setStemGain(deck, type, gain);
   void toggleStem(String deck, DjStemType type) =>
       DjPerformanceActions(this).toggleStem(deck, type);
   void applyStemPreset(String deck, String preset) =>
