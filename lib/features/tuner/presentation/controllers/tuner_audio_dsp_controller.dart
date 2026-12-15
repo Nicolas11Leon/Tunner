@@ -179,6 +179,7 @@ class TunerAudioDspController {
       }
 
       _ctx.onValidatePerformance?.call();
+      _ctx.onRhythmPitchFrame?.call();
       publishPitchTelemetry();
       if (_ctx.isChordRecognitionActive) {
         publishChordTelemetry();
@@ -353,6 +354,7 @@ class TunerAudioDspController {
       }
 
       _ctx.onValidatePerformance?.call();
+      _ctx.onRhythmPitchFrame?.call();
       publishPitchTelemetry();
       _ctx.telemetryBus.publishClarity(_ctx.lastClarity);
       publishSpectrumTelemetry(

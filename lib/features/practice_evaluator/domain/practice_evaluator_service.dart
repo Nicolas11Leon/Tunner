@@ -4,6 +4,7 @@ import 'package:tunner/core/music_domain/note_entity.dart';
 import '../../practice_recorder/domain/practice_recording_entity.dart';
 import 'i_practice_evaluator_service.dart';
 import 'note_evaluation_entity.dart';
+import 'rhythm_timing_feedback.dart';
 import 'practice_report_entity.dart';
 
 /// Implementación canónica del evaluador pedagógico multidimensional de práctica musical.
@@ -95,15 +96,21 @@ class PracticeEvaluatorService implements IPracticeEvaluatorService {
     double rhythmScore;
     final int absDelta = timingDeltaMs.abs();
 
-    if (absDelta <= 80) {
+    if (absDelta <= RhythmTimingFeedback.toleranceMs) {
       timingCategory = NoteTimingCategory.onTime;
       rhythmScore = 100.0;
-    } else if (timingDeltaMs < -80) {
+    } else if (timingDeltaMs < -RhythmTimingFeedback.toleranceMs) {
       timingCategory = NoteTimingCategory.early;
-      rhythmScore = max(20.0, 100.0 - (absDelta - 80) * 0.4);
+      rhythmScore = max(
+        20.0,
+        100.0 - (absDelta - RhythmTimingFeedback.toleranceMs) * 0.4,
+      );
     } else {
       timingCategory = NoteTimingCategory.late;
-      rhythmScore = max(20.0, 100.0 - (absDelta - 80) * 0.4);
+      rhythmScore = max(
+        20.0,
+        100.0 - (absDelta - RhythmTimingFeedback.toleranceMs) * 0.4,
+      );
     }
 
     // Ponderación multidimensional: Afinación 45%, Tempo 30%, Sostenimiento 25%

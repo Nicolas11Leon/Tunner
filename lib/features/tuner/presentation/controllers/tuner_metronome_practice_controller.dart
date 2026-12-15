@@ -5,6 +5,7 @@ import 'package:tunner/core/music_domain/note_entity.dart';
 import 'package:tunner/core/music_domain/score_tree.dart';
 import '../../../../core/domain/theory/theory.dart' as theory;
 import '../../../metronome/domain/i_metronome_service.dart';
+import '../../../practice_evaluator/domain/rhythm_timing_feedback.dart';
 import '../../../sheet_music/presentation/real_sheet_music_painter.dart';
 import 'tuner_vm_context.dart';
 
@@ -15,6 +16,57 @@ class TunerMetronomePracticeController {
   final TunerVmContext _ctx;
 
   TunerMetronomePracticeController(this._ctx);
+
+  final Stopwatch _tickClock = Stopwatch();
+  final Stopwatch _onsetClock = Stopwatch()..start();
+  final RhythmOnsetTracker _onsets = RhythmOnsetTracker();
+
+  void handleRhythmPitchFrame() {
+    if (!_ctx.isPracticeMode ||
+        !_ctx.isMetronomePlaying ||
+        _ctx.isCountingIn ||
+        _ctx.currentSubTick < 0) {
+      _onsets.reset();
+      return;
+    }
+    if (!_onsets.observe(_ctx.noteName, _onsetClock.elapsedMicroseconds)) {
+      return;
+    }
+    final tempo = theory.TempoMap.constant(math.max(20, _ctx.bpm).toDouble());
+    final msPerTick = theory.ticksToMs(
+      _ctx.activePackage.score.tickToPpq960Scale,
+      tempo,
+    );
+    final positionMs =
+        _ctx.currentSubTick * msPerTick +
+        _tickClock.elapsedMicroseconds / 1000.0;
+    final feedback = RhythmTimingFeedback.nearest(
+      positionMs: positionMs,
+      msPerTick: msPerTick,
+      onsetTicks: _ctx.currentMeasureNotes
+          .where(
+            (note) =>
+                !note.isRest &&
+                _ctx.transpositionService
+                        .getSoundingNote(note.noteName, _ctx.activeInstrument)
+                        .toLowerCase() ==
+                    _ctx.noteName.toLowerCase(),
+          )
+          .map((note) => note.startTick),
+    );
+    if (feedback == null) return;
+    _ctx.addMeasureRecord(
+      _ctx.currentSubTick,
+      PlayedRecord(
+        _ctx.noteName,
+        _ctx.cents,
+        _ctx.isNoteCorrect,
+        timingDeltaMs: feedback.deltaMs,
+        timingObservedAt: DateTime.now(),
+      ),
+    );
+    _ctx.notifyListeners();
+  }
 
   static const List<int> _circleOfFifthsKeys = [
     0,
@@ -32,6 +84,9 @@ class TunerMetronomePracticeController {
   ];
 
   void handleMetronomeSubTick(int subTick) {
+    _tickClock
+      ..reset()
+      ..start();
     final ts = _ctx.currentMeasureTimeSignature;
     final int beatTicks =
         (ts.denominator == 8 && ts.numerator >= 6 && ts.numerator % 3 == 0)
@@ -299,11 +354,9 @@ class TunerMetronomePracticeController {
 
     if (_ctx.expectedNote!.isRest) {
       _ctx.isNoteCorrect = _ctx.noteName == '--' || _ctx.frequency < 50;
-      _ctx.measureHistory[_ctx.currentSubTick] = PlayedRecord(
-        '',
-        0,
-        _ctx.isNoteCorrect,
-        isRest: true,
+      _ctx.addMeasureRecord(
+        _ctx.currentSubTick,
+        PlayedRecord('', 0, _ctx.isNoteCorrect, isRest: true),
       );
     } else {
       final targetSoundingNote = _ctx.transpositionService.getSoundingNote(
@@ -319,16 +372,14 @@ class TunerMetronomePracticeController {
       }
 
       if (_ctx.isNoteCorrect) {
-        _ctx.measureHistory[_ctx.currentSubTick] = PlayedRecord(
-          _ctx.noteName,
-          _ctx.cents,
-          true,
+        _ctx.addMeasureRecord(
+          _ctx.currentSubTick,
+          PlayedRecord(_ctx.noteName, _ctx.cents, true),
         );
       } else if (_ctx.noteName != '--') {
-        _ctx.measureHistory[_ctx.currentSubTick] = PlayedRecord(
-          _ctx.noteName,
-          _ctx.cents,
-          false,
+        _ctx.addMeasureRecord(
+          _ctx.currentSubTick,
+          PlayedRecord(_ctx.noteName, _ctx.cents, false),
         );
       }
     }
@@ -453,6 +504,8 @@ class TunerMetronomePracticeController {
   }
 
   void resetSongState() {
+    _onsets.reset();
+    _tickClock.stop();
     _ctx.isCountingIn = false;
     _ctx.countInBeat = 0;
     _ctx.currentSubTick = -1;
