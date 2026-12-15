@@ -10,12 +10,16 @@ class TimelineArrangementPainter extends CustomPainter {
   final double masterBpm;
   final double pixelsPerSecond;
   final bool snapToBeatgrid;
+  final int meterNumerator;
+  final int meterDenominator;
   final StudioDesignTokens tokens;
 
   const TimelineArrangementPainter({
     required this.masterBpm,
     required this.pixelsPerSecond,
     required this.snapToBeatgrid,
+    this.meterNumerator = 4,
+    this.meterDenominator = 4,
     this.tokens = StudioDesignTokens.studioDark,
   });
 
@@ -37,15 +41,14 @@ class TimelineArrangementPainter extends CustomPainter {
       ..strokeWidth = 1.2;
 
     if (beatPixels >= 4.0) {
-      int beatIndex = 0;
-      for (double x = 0.0; x < size.width; x += beatPixels) {
-        final isBar = beatIndex % 4 == 0;
-        canvas.drawLine(
-          Offset(x, 0),
-          Offset(x, size.height),
-          isBar ? barGridPaint : minorGridPaint,
-        );
-        beatIndex++;
+      for (double x = 0; x < size.width; x += beatPixels) {
+        canvas.drawLine(Offset(x, 0), Offset(x, size.height), minorGridPaint);
+      }
+      final barPixels = beatPixels * meterNumerator * 4 / meterDenominator;
+      if (barPixels >= 4.0) {
+        for (double x = 0; x < size.width; x += barPixels) {
+          canvas.drawLine(Offset(x, 0), Offset(x, size.height), barGridPaint);
+        }
       }
     }
   }
@@ -55,6 +58,8 @@ class TimelineArrangementPainter extends CustomPainter {
     return oldDelegate.masterBpm != masterBpm ||
         oldDelegate.pixelsPerSecond != pixelsPerSecond ||
         oldDelegate.snapToBeatgrid != snapToBeatgrid ||
+        oldDelegate.meterNumerator != meterNumerator ||
+        oldDelegate.meterDenominator != meterDenominator ||
         oldDelegate.tokens.id != tokens.id;
   }
 }

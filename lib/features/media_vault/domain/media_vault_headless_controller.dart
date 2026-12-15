@@ -183,6 +183,10 @@ class MediaVaultHeadlessController {
     _project = _project.copyWith(masterBpm: safeBpm);
   }
 
+  void setGridMode(TimelineGridMode mode) {
+    _project = _project.copyWith(gridMode: mode);
+  }
+
   /// Enables or disables beatgrid quantization snapping.
   void setSnapToBeatgrid(bool enabled) {
     _project = _project.copyWith(snapToBeatgrid: enabled);
