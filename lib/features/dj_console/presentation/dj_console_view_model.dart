@@ -20,6 +20,7 @@ import '../domain/dj_controller_profile_entity.dart';
 import '../domain/dj_crossfader_entity.dart';
 import '../domain/dj_cue_monitor_entity.dart';
 import '../domain/dj_deck_entity.dart';
+import '../domain/dj_hot_cue_bank.dart';
 import '../domain/dj_harmonic_camelot_engine.dart';
 import '../domain/dj_hardware_skin_entity.dart';
 import '../domain/dj_keymap_profile_entity.dart';
@@ -31,6 +32,7 @@ import '../domain/dj_smart_automix_engine.dart';
 import '../domain/dj_stem_isolation_entity.dart';
 import '../domain/i_dj_deck_audio_player.dart';
 import 'controllers/dj_vm_context.dart';
+import 'controllers/dj_vm_hot_cue_controller.dart';
 import 'controllers/dj_vm_deck_transport_controller.dart';
 import 'controllers/dj_vm_hardware_input_controller.dart';
 import 'controllers/dj_vm_mixer_fx_controller.dart';
@@ -41,6 +43,7 @@ import 'controllers/dj_vm_track_loader_controller.dart';
 /// for the Virtual DJ Performance Console with Hardware Skins and Gamepad support.
 class DjConsoleViewModel extends ChangeNotifier {
   final DjVmContext _ctx;
+  late final DjVmHotCueController _hotCues;
   late final DjVmTickerTelemetryController _tickerTelemetry;
   late final DjVmMixerFxController _mixerFx;
   late final DjVmTrackLoaderController _trackLoader;
@@ -50,6 +53,7 @@ class DjConsoleViewModel extends ChangeNotifier {
   DjConsoleViewModel({
     DjPerformanceOrchestrator? orchestrator,
     IDjKeymapPersistenceService? persistenceService,
+    IDjHotCueStore? hotCueStore,
     DjAudioProcessor? audioProcessor,
     DjGamepadInputService? inputService,
     IDjDeckAudioPlayer? deckAudioPlayer,
@@ -63,6 +67,7 @@ class DjConsoleViewModel extends ChangeNotifier {
   }) : _ctx = DjVmContext(
          orchestrator: orchestrator,
          persistenceService: persistenceService,
+         hotCueStore: hotCueStore,
          audioProcessor: audioProcessor,
          inputService: inputService,
          deckAudioPlayer: deckAudioPlayer,
@@ -74,6 +79,9 @@ class DjConsoleViewModel extends ChangeNotifier {
          blueprintStorageService: blueprintStorageService,
          logger: logger,
        ) {
+    _hotCues = DjVmHotCueController(_ctx);
+    _ctx.persistHotCues = _hotCues.persist;
+    _ctx.restoreHotCues = (deck) => unawaited(_hotCues.restore(deck));
     _tickerTelemetry = DjVmTickerTelemetryController(_ctx);
     _mixerFx = DjVmMixerFxController(_ctx);
     _trackLoader = DjVmTrackLoaderController(_ctx);
@@ -244,6 +252,12 @@ class DjConsoleViewModel extends ChangeNotifier {
       _mixerFx.syncDeckToBpm(deckId, targetBpm);
   void triggerHotCue(String deckId, int index) =>
       _mixerFx.triggerHotCue(deckId, index);
+  void setHotCueStyle(String deckId, int index, DjHotCueStyle style) {
+    _ctx.orchestrator.setHotCueStyle(deckId, index, style);
+    _ctx.persistHotCues?.call(deckId, index);
+    if (!_ctx.isDisposed) _ctx.notifyListeners();
+  }
+
   void clearHotCue(String deckId, int index) =>
       _mixerFx.clearHotCue(deckId, index);
   void toggleEqKill(String deckId, String band) =>

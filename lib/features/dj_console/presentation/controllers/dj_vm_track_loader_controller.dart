@@ -333,7 +333,9 @@ class DjVmTrackLoaderController {
         bpm: resolvedBpm,
         durationMs: durationMs,
         camelotKey: '8B',
+        audioPath: filePath,
       );
+      ctx.restoreHotCues?.call(deckId);
       if (analysis != null && analysis.waveformBands.length >= 3) {
         final summary = <SpectralWaveformBucket>[];
         for (var i = 0; i + 2 < analysis.waveformBands.length; i += 3) {

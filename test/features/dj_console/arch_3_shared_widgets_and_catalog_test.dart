@@ -104,7 +104,7 @@ void main() {
     );
 
     testWidgets(
-      'DjHotCuePadGrid renders 4 pads and handles tap and long-press callbacks',
+      'DjHotCuePadGrid renders 8 pads and handles tap and long-press callbacks',
       (tester) async {
         final triggered = <int>[];
         final cleared = <int>[];
@@ -112,7 +112,7 @@ void main() {
         final deck = DjDeckEntity(
           deckId: 'A',
           trackTitle: 'Test Track',
-          hotCues: const {0: 12000},
+          hotCues: const {1: 12000},
         );
 
         await tester.pumpWidget(
@@ -130,17 +130,17 @@ void main() {
           ),
         );
 
-        for (var idx = 0; idx < 4; idx++) {
+        for (var idx = 0; idx < 8; idx++) {
           expect(find.byKey(Key('deck_A_hotcue_$idx')), findsOneWidget);
         }
 
         await tester.tap(find.byKey(const Key('deck_A_hotcue_1')));
         await tester.pump();
-        expect(triggered, equals([1]));
+        expect(triggered, equals([2]));
 
         await tester.longPress(find.byKey(const Key('deck_A_hotcue_0')));
         await tester.pump();
-        expect(cleared, equals([0]));
+        expect(cleared, equals([1]));
       },
     );
 

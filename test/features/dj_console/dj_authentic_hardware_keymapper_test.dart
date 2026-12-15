@@ -108,13 +108,16 @@ void main() {
 
     test('bindKey and unbindKey modify bindings immutably', () {
       final profile = DjKeymapProfileEntity.defaultErgonomic();
-      final updated = profile.bindKey('Key T', DjAction.deckAToggleDelay);
+      final updated = profile.bindKey('F12', DjAction.deckAToggleDelay);
 
-      expect(updated.resolveAction('T'), DjAction.deckAToggleDelay);
-      expect(profile.resolveAction('T'), isNull); // Original remains unchanged
+      expect(updated.resolveAction('F12'), DjAction.deckAToggleDelay);
+      expect(
+        profile.resolveAction('F12'),
+        isNull,
+      ); // Original remains unchanged
 
-      final removed = updated.unbindKey('Key T');
-      expect(removed.resolveAction('T'), isNull);
+      final removed = updated.unbindKey('F12');
+      expect(removed.resolveAction('F12'), isNull);
     });
   });
 

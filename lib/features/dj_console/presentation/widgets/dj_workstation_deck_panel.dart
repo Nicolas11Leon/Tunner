@@ -647,6 +647,8 @@ class DjWorkstationDeckPanel {
               onTriggerHotCue: (idx) =>
                   ctrl.viewModel.triggerHotCue(deckId, idx),
               onClearHotCue: (idx) => ctrl.viewModel.clearHotCue(deckId, idx),
+              onEditHotCue: (idx, style) =>
+                  ctrl.viewModel.setHotCueStyle(deckId, idx, style),
               onDropOnPad: (idx, payload, action, modifier) =>
                   ctrl.dropHandler.handleHotCuePadDrop(
                     context,

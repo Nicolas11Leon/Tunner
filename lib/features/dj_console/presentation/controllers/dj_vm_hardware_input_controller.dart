@@ -54,11 +54,6 @@ class DjVmHardwareInputController {
       return true;
     }
 
-    // Try unified input service first (keyboard + gamepad)
-    if (ctx.inputService.handleInputDown(keyLabel)) {
-      return true;
-    }
-
     final action =
         ctx.orchestrator.keymapProfile.resolveAction(keyLabel) ??
         ctx.orchestrator.keymapProfile.keyBindings[keyLabel];
@@ -66,7 +61,7 @@ class DjVmHardwareInputController {
       executeAction(action);
       return true;
     }
-    return false;
+    return ctx.inputService.handleInputDown(keyLabel);
   }
 
   void handleCapturedInput(String inputToken) {
@@ -365,7 +360,15 @@ class DjVmHardwareInputController {
 
   void executeAction(DjAction action) {
     ctx.triggerMomentaryPulse(action);
+    final hotCueDeck = DjHotCueActions.deck(action);
+    final slot = DjHotCueActions.slot(action);
+    final wasSet = hotCueDeck == null
+        ? false
+        : (hotCueDeck == 'A' ? ctx.deckA : ctx.deckB).hotCues.containsKey(slot);
     ctx.orchestrator.executeAction(action);
+    if (hotCueDeck != null && !wasSet) {
+      ctx.persistHotCues?.call(hotCueDeck, slot!);
+    }
     if (action == DjAction.deckAPlayPause) {
       if (ctx.deckA.isPlaying) {
         unawaited(ctx.deckAudioPlayer.playDeck('A'));
@@ -394,28 +397,15 @@ class DjVmHardwareInputController {
         ),
       );
       if (!ctx.deckB.isPlaying) unawaited(ctx.deckAudioPlayer.pauseDeck('B'));
-    } else if (action == DjAction.deckAHotCue1 ||
-        action == DjAction.deckAHotCue2 ||
-        action == DjAction.deckAHotCue3 ||
-        action == DjAction.deckAHotCue4) {
+    } else if (hotCueDeck != null) {
+      final deck = hotCueDeck == 'A' ? ctx.deckA : ctx.deckB;
       unawaited(
         ctx.deckAudioPlayer.seekDeck(
-          'A',
-          Duration(milliseconds: ctx.deckA.currentPositionMs),
+          hotCueDeck,
+          Duration(milliseconds: deck.currentPositionMs),
         ),
       );
-      if (ctx.deckA.isPlaying) unawaited(ctx.deckAudioPlayer.playDeck('A'));
-    } else if (action == DjAction.deckBHotCue1 ||
-        action == DjAction.deckBHotCue2 ||
-        action == DjAction.deckBHotCue3 ||
-        action == DjAction.deckBHotCue4) {
-      unawaited(
-        ctx.deckAudioPlayer.seekDeck(
-          'B',
-          Duration(milliseconds: ctx.deckB.currentPositionMs),
-        ),
-      );
-      if (ctx.deckB.isPlaying) unawaited(ctx.deckAudioPlayer.playDeck('B'));
+      if (deck.isPlaying) unawaited(ctx.deckAudioPlayer.playDeck(hotCueDeck));
     } else if (action == DjAction.deckABeatJumpForward ||
         action == DjAction.deckABeatJumpBack) {
       unawaited(
