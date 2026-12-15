@@ -40,7 +40,6 @@ import 'tuner_preset_drop_helper.dart';
 import 'tuner_viewmodel.dart';
 import 'widgets/essential_tuner_panel.dart';
 import 'widgets/pitch_contour_blob_strip_widget.dart';
-import 'widgets/pitch_history_graph.dart';
 
 class TunerScreen extends StatefulWidget {
   const TunerScreen({super.key});
@@ -1261,17 +1260,6 @@ class _TunerScreenState extends State<TunerScreen> {
                   ),
                 ],
               ),
-            ),
-            ExpansionTile(
-              title: const Text('Historial de afinación'),
-              children: [
-                PitchHistoryGraph(
-                  note: telemetry.noteName,
-                  frequency: telemetry.frequency,
-                  cents: telemetry.cents,
-                  isListening: telemetry.isRecording,
-                ),
-              ],
             ),
             if (_showMelodyneBlobs &&
                 (MediaQuery.sizeOf(context).height >= 650 ||
