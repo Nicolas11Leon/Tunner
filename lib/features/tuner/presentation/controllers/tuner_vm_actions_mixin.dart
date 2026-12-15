@@ -1,5 +1,7 @@
 import '../../../guided_lessons/domain/i_study_plan_store.dart';
 import '../../../guided_lessons/domain/study_plan.dart';
+import '../../../pedagogy/data/glossary_example_renderer.dart';
+import '../../../pedagogy/domain/music_glossary.dart';
 import 'package:flutter/foundation.dart';
 import 'package:tunner/core/music_domain/score_tree.dart';
 import 'package:tunner/core/music_domain/song_package_entity.dart';
@@ -154,6 +156,12 @@ mixin TunerVmActionsMixin on TunerVmBase {
       calibrationInstrumentCtrl.toggleAcousticRigorAdvancedView();
   Future<void> toggleDiapasonTone() =>
       calibrationInstrumentCtrl.toggleDiapasonTone();
+  Future<Uint8List> renderGlossaryExample(MusicGlossaryEntry entry) =>
+      vmCtx.heavyComputeRunner.run(renderGlossaryJob(entry.tones));
+
+  Future<void> playGlossaryAudio(Uint8List bytes) =>
+      vmCtx.audioSynthesizer.playPcmWav(bytes);
+
   Future<void> stopDiapasonTone() =>
       calibrationInstrumentCtrl.stopDiapasonTone();
   Future<void> playSyntheticTone(
