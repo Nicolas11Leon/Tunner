@@ -2,7 +2,7 @@
 
 - **ID del Plan:** PLAN-FASE1-ARCH-2026-634
 - **Fase del Proyecto:** Fase 1
-- **Estado:** En Progreso
+- **Estado:** Completado
 - **ADR Relacionado:** [ADR-0297](../04_adrs/0297_arch09_workspace_paths.md)
 - **Documento Funcional Base:** [DOC-ARCH-09](../03_technical_specifications/arch09_workspace_paths.md)
 
@@ -34,7 +34,10 @@ Hacer que los repositorios local y en memoria compartan un contrato explícito p
 - [x] Local y memoria normalizan equivalentes de igual modo, incluido abrir en el explorador.
 - [x] Traversal, NUL, UNC y prefijos de unidad se rechazan antes del acceso al almacenamiento.
 - [x] Pruebas de filesystem, seguridad e import graph/Tarjan pasan; `flutter analyze --no-pub` sin issues.
-- [ ] PR independiente hacia `qa` cierra #634.
+- [x] La [PR #890](https://github.com/Nicolas11Leon/Tunner/pull/890) se integró en `qa` y cerró [#634](https://github.com/Nicolas11Leon/Tunner/issues/634).
 
 ## 6. Estado
-Verificación local completada: pruebas de filesystem (11), sandbox de archivos (4), import graph/Tarjan (13) y `flutter analyze --no-pub` limpios. CI remota detectó que la prueba de grabación DJ entregaba una ruta física a `saveRecordingToDisk`, que ahora recibe una ruta lógica del workspace; la prueba se migró a `/test_mix.wav` y conserva la aserción sobre el archivo físico resuelto bajo el root configurado. CI #1072 (`49115715677`) y secret scan #88 (`49115715549`) pasan en `d127684696066d109475749cc15144c567daab3a`.
+
+Verificación local completada: pruebas de filesystem (11), sandbox de archivos (4), import graph/Tarjan (13) y `flutter analyze --no-pub` limpios. La prueba de grabación DJ enviaba una ruta física a `saveRecordingToDisk`; se migró a `/test_mix.wav` y se conserva la aserción sobre el archivo físico resuelto bajo el root configurado.
+
+La [corrida CI #1114](https://github.com/Nicolas11Leon/Tunner/actions/runs/49175527906) y el [secret scan #131](https://github.com/Nicolas11Leon/Tunner/actions/runs/49175527922) pasaron en el head final `918c966d23a76e15b21760173f319762432ff829`. La integración en `qa` quedó registrada como `f39b57615068d671d2e62e3e638cf86efa9f86ba`.
