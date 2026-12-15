@@ -52,6 +52,25 @@ class DjStemIsolationEntity {
       (bassGain - 1.0).abs() < 0.001 &&
       (melodyGain - 1.0).abs() < 0.001;
 
+  /// Ganancia configurada antes de aplicar mute.
+  double gain(DjStemType type) => switch (type) {
+    DjStemType.vocals => vocalGain,
+    DjStemType.drums => drumsGain,
+    DjStemType.bass => bassGain,
+    DjStemType.melody => melodyGain,
+  };
+
+  DjStemIsolationEntity withGain(DjStemType type, double value) {
+    if (!value.isFinite) return this;
+    final safe = value.clamp(0.0, 1.0);
+    return switch (type) {
+      DjStemType.vocals => copyWith(vocalGain: safe),
+      DjStemType.drums => copyWith(drumsGain: safe),
+      DjStemType.bass => copyWith(bassGain: safe),
+      DjStemType.melody => copyWith(melodyGain: safe),
+    };
+  }
+
   /// Checks whether a specific stem type is currently muted.
   bool isMuted(DjStemType type) {
     switch (type) {

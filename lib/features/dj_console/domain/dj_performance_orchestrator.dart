@@ -538,6 +538,8 @@ class DjPerformanceOrchestrator {
 
   void executeAction(DjAction action) =>
       DjPerformanceActions(this).executeAction(action);
+  void setStemGain(String deck, DjStemType type, double gain) =>
+      DjPerformanceActions(this).setStemGain(deck, type, gain);
   void toggleStem(String deck, DjStemType type) =>
       DjPerformanceActions(this).toggleStem(deck, type);
   void applyStemPreset(String deck, String preset) =>

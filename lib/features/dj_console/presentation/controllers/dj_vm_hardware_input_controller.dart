@@ -88,6 +88,11 @@ class DjVmHardwareInputController {
     if (!ctx.isDisposed) ctx.notifyListeners();
   }
 
+  void setStemGain(String deckId, DjStemType type, double gain) {
+    ctx.orchestrator.setStemGain(deckId, type, gain);
+    if (!ctx.isDisposed) ctx.notifyListeners();
+  }
+
   void toggleStem(String deckId, DjStemType type) {
     ctx.orchestrator.toggleStem(deckId, type);
     if (!ctx.isDisposed) ctx.notifyListeners();
