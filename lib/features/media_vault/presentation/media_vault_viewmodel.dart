@@ -11,6 +11,7 @@ import '../../../core/logging/domain/i_studio_logger.dart';
 import '../../audio_synthesizer/domain/i_audio_synthesizer_service.dart';
 import '../domain/i_media_vault_session_recovery.dart';
 import '../domain/i_vault_overdub_service.dart';
+import 'vault_count_in_worker.dart';
 import '../domain/in_memory_media_vault_repository.dart';
 import '../domain/i_media_io_port.dart';
 import '../domain/media_asset_entity.dart';
@@ -41,6 +42,7 @@ class MediaVaultViewModel extends ChangeNotifier {
   final IVaultOverdubService? _overdubService;
   bool _overdubBusy = false;
   bool _overdubTaking = false;
+  bool _overdubCountingIn = false;
   Timer? _overdubTimer;
   int _overdubPosition = 0;
   int _overdubRevision = 0;

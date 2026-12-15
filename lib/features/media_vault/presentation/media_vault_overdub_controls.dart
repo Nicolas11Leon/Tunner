@@ -38,9 +38,23 @@ class MediaVaultOverdubControls extends StatelessWidget {
   Widget build(BuildContext context) {
     if (!viewModel.overdubAvailable) return const SizedBox.shrink();
     final enabled = !viewModel.overdubBusy && !viewModel.isPlaying;
-    return Row(
-      mainAxisSize: MainAxisSize.min,
+    return Wrap(
+      crossAxisAlignment: WrapCrossAlignment.center,
       children: [
+        DropdownButton<int>(
+          value: viewModel.overdubCountInBars,
+          hint: const Text('Conteo'),
+          items: const [
+            DropdownMenuItem(value: 0, child: Text('Sin conteo')),
+            DropdownMenuItem(value: 1, child: Text('Conteo: 1 compás')),
+            DropdownMenuItem(value: 2, child: Text('Conteo: 2 compases')),
+          ],
+          onChanged: enabled && !viewModel.overdubTaking
+              ? (value) {
+                  if (value != null) viewModel.setOverdubCountInBars(value);
+                }
+              : null,
+        ),
         TextButton(
           onPressed: enabled && !viewModel.overdubTaking
               ? () => _calibrate(context)
@@ -53,7 +67,13 @@ class MediaVaultOverdubControls extends StatelessWidget {
               : enabled
               ? viewModel.startOverdub
               : null,
-          child: Text(viewModel.overdubTaking ? 'Guardar toma' : 'Grabar toma'),
+          child: Text(
+            viewModel.overdubCountingIn
+                ? 'Cancelar conteo'
+                : viewModel.overdubTaking
+                ? 'Guardar toma'
+                : 'Grabar toma',
+          ),
         ),
       ],
     );

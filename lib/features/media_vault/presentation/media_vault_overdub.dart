@@ -5,6 +5,15 @@ extension MediaVaultOverdubActions on MediaVaultViewModel {
   bool get overdubAvailable => _overdubService != null;
   bool get overdubBusy => _overdubBusy;
   bool get overdubTaking => _overdubTaking;
+  bool get overdubCountingIn => _overdubCountingIn;
+  int get overdubCountInBars => _timeline.countInBars;
+
+  void setOverdubCountInBars(int bars) {
+    if (bars < 0 || bars > 2 || _overdubBusy || _overdubTaking) return;
+    if (bars == _timeline.countInBars) return;
+    _timeline = _timeline.copyWith(countInBars: bars);
+    notifyListeners();
+  }
 
   Future<void> calibrateOverdub() async {
     final service = _overdubService;
@@ -78,7 +87,15 @@ extension MediaVaultOverdubActions on MediaVaultViewModel {
       if (wav == null || _isDisposed) {
         throw StateError('No se pudo preparar la posición.');
       }
-      await service.startTake(wav);
+      final prepared = await prepareVaultCountIn(
+        backing: wav,
+        bpm: _timeline.masterBpm,
+        numerator: _timeline.meterNumerator,
+        denominator: _timeline.meterDenominator,
+        bars: _timeline.countInBars,
+      );
+      if (_isDisposed || revision != _timelineRevision) return;
+      await service.startTake(prepared.wav, countIn: prepared.duration);
       if (_isDisposed) {
         await service.cancel();
         return;
@@ -86,16 +103,29 @@ extension MediaVaultOverdubActions on MediaVaultViewModel {
       _overdubPosition = position;
       _overdubRevision = revision;
       _overdubTaking = true;
-      _playback.start(
-        durationMs: () => position + remaining,
-        syncAudio: (_) async {},
-        loop: false,
-      );
-      _overdubTimer = Timer(
-        Duration(milliseconds: remaining),
-        () => unawaited(stopOverdub()),
-      );
-      _statusMessage = 'Grabando toma con compensación de retorno.';
+      void startPlayback() {
+        if (_isDisposed || !_overdubTaking) return;
+        _overdubCountingIn = false;
+        _playback.start(
+          durationMs: () => position + remaining,
+          syncAudio: (_) async {},
+          loop: false,
+        );
+        _overdubTimer = Timer(
+          Duration(milliseconds: remaining),
+          () => unawaited(stopOverdub()),
+        );
+        _statusMessage = 'Grabando toma con compensación de retorno.';
+        notifyListeners();
+      }
+
+      if (prepared.duration > Duration.zero) {
+        _overdubCountingIn = true;
+        _statusMessage = 'Conteo previo. Cancela para descartar la toma.';
+        _overdubTimer = Timer(prepared.duration, startPlayback);
+      } else {
+        startPlayback();
+      }
     } catch (error) {
       _statusMessage = 'No se pudo grabar: $error';
     } finally {
@@ -110,9 +140,16 @@ extension MediaVaultOverdubActions on MediaVaultViewModel {
     _overdubBusy = true;
     _overdubTaking = false;
     _overdubTimer?.cancel();
+    final wasCountingIn = _overdubCountingIn;
+    _overdubCountingIn = false;
     _playback.stop();
     notifyListeners();
     try {
+      if (wasCountingIn) {
+        await service.cancel();
+        _statusMessage = 'Conteo cancelado.';
+        return;
+      }
       final remaining = (_timeline.totalDurationMs - _overdubPosition).clamp(
         0,
         300000,

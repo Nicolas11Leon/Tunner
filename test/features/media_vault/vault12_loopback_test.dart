@@ -71,6 +71,18 @@ void main() {
       await service.startTake(VaultLoopbackSignal.wav(ref, 32000));
       final wav = await service.stopTake(maxDurationMs: 160);
       expect(wav.sublist(44), orderedEquals(ref));
+      final doubled = Uint8List(ref.length * 2)
+        ..setRange(0, ref.length, ref)
+        ..setRange(ref.length, ref.length * 2, ref);
+      final prefix = Duration(
+        microseconds: (ref.length ~/ 2) * 1000000 ~/ 32000,
+      );
+      await service.startTake(
+        VaultLoopbackSignal.wav(doubled, 32000),
+        countIn: prefix,
+      );
+      final trimmed = await service.stopTake(maxDurationMs: 160);
+      expect(trimmed.sublist(44), orderedEquals(ref));
       await service.startTake(VaultLoopbackSignal.wav(ref, 32000));
       matrix = matrix.copyWith(bufferSize: 512);
       expect(await service.currentProfile(), isNull);

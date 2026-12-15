@@ -38,6 +38,14 @@ void main() {
         ],
       ),
     );
+    expect(vm.overdubCountInBars, 1);
+    await vm.startOverdub();
+    expect(vm.overdubCountingIn, isTrue);
+    expect(service.countIn, greaterThan(Duration.zero));
+    await vm.stopOverdub();
+    expect(service.cancelled, isTrue);
+    expect(service.stopped, isFalse);
+    vm.setOverdubCountInBars(0);
     vm.seekPlayheadMs(123);
     await vm.startOverdub();
     expect(vm.overdubTaking, isTrue);
@@ -77,6 +85,7 @@ void main() {
         ],
       ),
     );
+    vm.setOverdubCountInBars(0);
     await vm.startOverdub();
     vm.setMasterBpm(90);
     await vm.stopOverdub();
@@ -88,6 +97,8 @@ void main() {
 
 class _Overdub implements IVaultOverdubService {
   bool stopped = false;
+  bool cancelled = false;
+  Duration countIn = Duration.zero;
   @override
   Future<VaultLoopbackProfile?> currentProfile() async =>
       const VaultLoopbackProfile(0, 1);
@@ -95,7 +106,13 @@ class _Overdub implements IVaultOverdubService {
   Future<VaultLoopbackProfile> calibrate() async =>
       const VaultLoopbackProfile(0, 1);
   @override
-  Future<void> startTake(Uint8List backingWav) async {}
+  Future<void> startTake(
+    Uint8List backingWav, {
+    Duration countIn = Duration.zero,
+  }) async {
+    this.countIn = countIn;
+  }
+
   @override
   Future<Uint8List> stopTake({int? maxDurationMs}) async {
     stopped = true;
@@ -103,7 +120,9 @@ class _Overdub implements IVaultOverdubService {
   }
 
   @override
-  Future<void> cancel() async {}
+  Future<void> cancel() async {
+    cancelled = true;
+  }
 }
 
 class _Io extends NoOpMediaIoService {
