@@ -4,7 +4,6 @@ import 'package:desktop_drop/desktop_drop.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
-import '../../file_system/data/platform_file_gateway.dart';
 import '../../file_system/domain/studio_file_system_node.dart';
 import '../application/desktop_file_drop_importer.dart';
 
@@ -15,11 +14,13 @@ class DesktopFileDropRegion extends StatefulWidget {
     required this.child,
     required this.onOpen,
     required this.onError,
+    required this.readBytes,
   });
 
   final Widget child;
   final Future<void> Function(StudioFileEntity file) onOpen;
   final void Function(String message) onError;
+  final Future<Uint8List?> Function(String path) readBytes;
 
   @override
   State<DesktopFileDropRegion> createState() => _DesktopFileDropRegionState();
@@ -28,18 +29,16 @@ class DesktopFileDropRegion extends StatefulWidget {
 class _DesktopFileDropRegionState extends State<DesktopFileDropRegion> {
   bool _hovering = false;
   bool _processing = false;
-  final _importer = DesktopFileDropImporter(
-    const PlatformFileGateway().readFileBytes,
-  );
 
   Future<void> _openPaths(List<String> paths) async {
     if (_processing) return;
     _processing = true;
+    final importer = DesktopFileDropImporter(widget.readBytes);
     try {
       for (final path in paths) {
         if (!mounted) return;
         try {
-          final file = await _importer.importPath(path);
+          final file = await importer.importPath(path);
           if (!mounted) return;
           await widget.onOpen(file);
         } catch (error) {

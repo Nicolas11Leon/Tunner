@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:typed_data';
 import '../../../core/drag_drop/presentation/desktop_file_drop_region.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -378,8 +379,17 @@ class _MainAppShellState extends State<MainAppShell> {
     super.dispose();
   }
 
+  Future<Uint8List?> _readDroppedFile(String path) async {
+    final gateway = _ctx.platformFileGateway;
+    if (gateway is IStudioFileBytesReader) {
+      return (gateway as IStudioFileBytesReader).readFileBytes(path);
+    }
+    throw StateError('La lectura de archivos externos no está disponible');
+  }
+
   @override
   Widget build(BuildContext context) => DesktopFileDropRegion(
+    readBytes: _readDroppedFile,
     onOpen: (file) async {
       if (_ctx.currentIndex == 5 && file.fileType == StudioFileType.audioWav) {
         await _fileActions.handleFileMusicalAction(
