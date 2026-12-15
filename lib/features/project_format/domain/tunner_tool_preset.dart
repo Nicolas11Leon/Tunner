@@ -7,6 +7,9 @@ class TunnerToolPreset {
   /// Versión del esquema del preset.
   final int schemaVersion;
 
+  /// Identidad de instancia para conservar las rutas del patch.
+  final String? moduleId;
+
   /// Identificador del tipo de módulo.
   final String moduleTypeCode;
 
@@ -27,6 +30,7 @@ class TunnerToolPreset {
 
   const TunnerToolPreset({
     this.schemaVersion = 1,
+    this.moduleId,
     required this.moduleTypeCode,
     required this.customTitle,
     this.defaultViewMode = 'expanded',
@@ -38,15 +42,16 @@ class TunnerToolPreset {
   /// Crea un preset a partir de una entidad de módulo activa.
   factory TunnerToolPreset.fromModule(
     RackModuleEntity module, {
-    Map<String, dynamic> parameters = const {},
+    Map<String, dynamic>? parameters,
   }) {
     return TunnerToolPreset(
       schemaVersion: 1,
+      moduleId: module.moduleId,
       moduleTypeCode: module.moduleType.code,
       customTitle: module.title,
       defaultViewMode: module.viewMode.code,
       isPoweredOn: module.isPoweredOn,
-      toolParameters: parameters,
+      toolParameters: parameters ?? module.parameters,
       savedAtMicros: DateTime.now().microsecondsSinceEpoch,
     );
   }
@@ -60,7 +65,7 @@ class TunnerToolPreset {
     final standard = RackModuleEntity.standard(
       type,
       orderIndex,
-      customId: customId,
+      customId: customId ?? moduleId,
     );
     return standard.copyWith(
       title: customTitle,
@@ -68,11 +73,13 @@ class TunnerToolPreset {
           ? ModuleViewMode.compact
           : ModuleViewMode.expanded,
       isPoweredOn: isPoweredOn,
+      parameters: toolParameters,
     );
   }
 
   Map<String, dynamic> toJson() => {
     'schemaVersion': schemaVersion,
+    'moduleId': moduleId,
     'moduleTypeCode': moduleTypeCode,
     'customTitle': customTitle,
     'defaultViewMode': defaultViewMode,
@@ -84,6 +91,7 @@ class TunnerToolPreset {
   factory TunnerToolPreset.fromJson(Map<String, dynamic> json) {
     return TunnerToolPreset(
       schemaVersion: json['schemaVersion'] as int? ?? 1,
+      moduleId: json['moduleId'] as String?,
       moduleTypeCode: json['moduleTypeCode'] as String,
       customTitle: json['customTitle'] as String,
       defaultViewMode: json['defaultViewMode'] as String? ?? 'expanded',

@@ -10,6 +10,8 @@ import '../../../core/channels/domain/i_studio_patchbay_routing_service.dart';
 import '../../../core/channels/domain/studio_modular_plug.dart';
 import '../../../core/channels/domain/studio_plug_type.dart';
 import '../../../core/logging/domain/i_studio_logger.dart';
+import '../../drone/domain/harmonic_drone_config.dart';
+import '../../vocal_autotune/domain/autotune_config_entity.dart';
 import '../../instrument/domain/instrument_customization_profile.dart';
 import '../../instrument/domain/universal_instrument_definition.dart';
 import '../../project_format/domain/patchbay_routing_connection.dart';

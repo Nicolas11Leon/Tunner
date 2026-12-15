@@ -84,6 +84,9 @@ class RackModuleEntity {
   /// Indica si el módulo está actualmente encendido y procesando.
   final bool isPoweredOn;
 
+  /// Configuración específica del módulo, serializable como JSON.
+  final Map<String, dynamic> parameters;
+
   /// Lista de puertos de entrada disponibles en este módulo.
   final List<PortId> inputPorts;
 
@@ -97,6 +100,7 @@ class RackModuleEntity {
     this.viewMode = ModuleViewMode.expanded,
     required this.orderIndex,
     this.isPoweredOn = true,
+    this.parameters = const {},
     this.inputPorts = const [],
     this.outputPorts = const [],
   });
@@ -374,6 +378,7 @@ class RackModuleEntity {
     ModuleViewMode? viewMode,
     int? orderIndex,
     bool? isPoweredOn,
+    Map<String, dynamic>? parameters,
   }) {
     return RackModuleEntity(
       moduleId: moduleId,
@@ -382,6 +387,7 @@ class RackModuleEntity {
       viewMode: viewMode ?? this.viewMode,
       orderIndex: orderIndex ?? this.orderIndex,
       isPoweredOn: isPoweredOn ?? this.isPoweredOn,
+      parameters: parameters ?? this.parameters,
       inputPorts: inputPorts,
       outputPorts: outputPorts,
     );
@@ -394,6 +400,7 @@ class RackModuleEntity {
     'viewMode': viewMode.code,
     'orderIndex': orderIndex,
     'isPoweredOn': isPoweredOn,
+    'parameters': parameters,
     'inputPorts': inputPorts.map((p) => p.toJson()).toList(growable: false),
     'outputPorts': outputPorts.map((p) => p.toJson()).toList(growable: false),
   };
@@ -443,6 +450,7 @@ class RackModuleEntity {
       viewMode: viewMode,
       orderIndex: orderIndex,
       isPoweredOn: json['isPoweredOn'] as bool? ?? true,
+      parameters: json['parameters'] as Map<String, dynamic>? ?? const {},
       inputPorts: inputs,
       outputPorts: outputs,
     );
