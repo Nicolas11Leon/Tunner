@@ -215,6 +215,7 @@ class TunerViewModel extends TunerVmBase
     _ctx.onMetronomeSubTick = _metronomePractice.handleMetronomeSubTick;
     _ctx.onToggleMetronome = _metronomePractice.toggleMetronome;
     _ctx.onValidatePerformance = _metronomePractice.validatePerformance;
+    _ctx.onRhythmPitchFrame = _metronomePractice.handleRhythmPitchFrame;
     _ctx.onUpdateExpectedNoteForTick =
         _metronomePractice.updateExpectedNoteForTick;
     _ctx.onCommitActiveScoreMutation =

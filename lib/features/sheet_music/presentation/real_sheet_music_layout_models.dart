@@ -164,12 +164,16 @@ class PlayedRecord {
   final double cents;
   final bool isCorrect;
   final bool isRest;
+  final int? timingDeltaMs;
+  final DateTime? timingObservedAt;
 
   const PlayedRecord(
     this.noteName,
     this.cents,
     this.isCorrect, {
     this.isRest = false,
+    this.timingDeltaMs,
+    this.timingObservedAt,
   });
 }
 

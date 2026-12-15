@@ -143,7 +143,15 @@ class TunerVmContext {
 
   /// Añade un registro de compás limitando el tamaño máximo a [maxMeasureHistoryEntries].
   void addMeasureRecord(int key, PlayedRecord record) {
-    measureHistory[key] = record;
+    final previous = measureHistory[key];
+    measureHistory[key] = PlayedRecord(
+      record.noteName,
+      record.cents,
+      record.isCorrect,
+      isRest: record.isRest,
+      timingDeltaMs: record.timingDeltaMs ?? previous?.timingDeltaMs,
+      timingObservedAt: record.timingObservedAt ?? previous?.timingObservedAt,
+    );
     if (measureHistory.length > maxMeasureHistoryEntries) {
       final oldestKey = measureHistory.keys.first;
       measureHistory.remove(oldestKey);
@@ -297,6 +305,7 @@ class TunerVmContext {
   void Function(int subTick)? onMetronomeSubTick;
   void Function(int tick)? onUpdateExpectedNoteForTick;
   void Function()? onValidatePerformance;
+  void Function()? onRhythmPitchFrame;
   void Function(double pitch)? onEvaluateSmartInstrumentFromPitch;
   void Function(double pitchHz)? onUpdateChordFromPitch;
   void Function(dynamic frame)? onHandleWorkerSpectralAnalysis;

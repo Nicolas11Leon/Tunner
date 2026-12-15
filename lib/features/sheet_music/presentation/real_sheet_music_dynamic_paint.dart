@@ -344,4 +344,42 @@ void _paintDynamicOverlay({
       ..strokeWidth = 3.0;
     canvas.drawCircle(Offset(currentPlayheadX, liveY), 12.0, livePulsePaint);
   }
+  // La etiqueta se limita al último ataque y desaparece después de 900 ms.
+  PlayedRecord? latestTiming;
+  for (final entry in history.values) {
+    if (entry is PlayedRecord &&
+        entry.timingObservedAt != null &&
+        (latestTiming?.timingObservedAt == null ||
+            entry.timingObservedAt!.isAfter(latestTiming!.timingObservedAt!))) {
+      latestTiming = entry;
+    }
+  }
+  final delta = latestTiming?.timingDeltaMs;
+  final observed = latestTiming?.timingObservedAt;
+  if (currentSubTick >= 0 &&
+      delta != null &&
+      delta.abs() > RhythmTimingFeedback.toleranceMs &&
+      observed != null &&
+      DateTime.now().difference(observed).inMilliseconds < 900 &&
+      size.width >= 160) {
+    final label = delta < 0 ? 'Antes ${delta.abs()} ms' : 'Después +$delta ms';
+    final text = RealSheetMusicPainter.getCachedGlyphTextPainter(
+      label,
+      'sans-serif',
+      12,
+      palette.textColor,
+      FontWeight.w600,
+    );
+    final rect = Rect.fromLTWH(
+      size.width - text.width - 20,
+      6,
+      text.width + 12,
+      text.height + 8,
+    );
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(rect, const Radius.circular(6)),
+      Paint()..color = palette.primaryAccent.withValues(alpha: 0.22),
+    );
+    text.paint(canvas, Offset(rect.left + 6, rect.top + 4));
+  }
 }
