@@ -192,7 +192,7 @@ end_of_record
         expect(content.contains('ubuntu-latest'), isTrue);
         expect(content.contains('native-warning-matrix'), isTrue);
         expect(content.contains('windows-2022'), isTrue);
-        expect(content.contains('macos-15'), isTrue);
+        expect(content.contains('macos-15-intel'), isTrue);
         expect(content.contains('DSP-05 AOT Benchmark'), isTrue);
         expect(content.contains('CMAKE_C_FLAGS=/WX'), isTrue);
         expect(content.contains('CMAKE_C_FLAGS=-Werror'), isTrue);
