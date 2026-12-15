@@ -170,6 +170,93 @@ void main() {
   );
 
   group('RackModuleType & ModularRackHeadlessController', () {
+    test('every module type declares supported signal kinds', () {
+      for (final type in RackModuleType.values) {
+        expect(
+          ModularRackHeadlessController.acceptedSignalsForType(type),
+          isNotEmpty,
+          reason: type.code,
+        );
+      }
+    });
+
+    test('default rack and generated ids remain unique', () {
+      final controller = ModularRackHeadlessController(
+        initializeDefaultRack: true,
+      );
+      expect(controller.activeModules, hasLength(3));
+      expect(
+        controller.activeModules.first.moduleType,
+        RackModuleType.strobeTuner,
+      );
+      final extra = controller.addModule(RackModuleType.strobeTuner);
+      expect(extra.moduleId, 'mod_strobe_tuner_3');
+      controller.dispose();
+
+      final ids = ModularRackHeadlessController();
+      final first = ids.addModule(RackModuleType.metronome);
+      final second = ids.addModule(RackModuleType.scoreNotation);
+      final third = ids.addModule(RackModuleType.metronome);
+      ids.removeModule(second.moduleId);
+      final next = ids.addModule(RackModuleType.metronome);
+      expect(
+        [first.moduleId, third.moduleId, next.moduleId],
+        ['mod_metronome_0', 'mod_metronome_2', 'mod_metronome_3'],
+      );
+      ids.dispose();
+    });
+
+    test('headless node exposes fallback and inactive state in telemetry', () {
+      RackModuleEntity? resolved;
+      var callbackCount = 0;
+      final node = HeadlessRackNode(
+        nodeId: 'node_1',
+        moduleType: RackModuleType.metronome,
+        moduleResolver: (_) => resolved,
+        acceptedTypes: const {SignalType.transportControl},
+        onSignal: (receivedNode, receivedEvent) {
+          expect(receivedNode.nodeId, 'node_1');
+          expect(receivedEvent.eventId, 'transport_1');
+          callbackCount++;
+        },
+      );
+      expect(node.isProcessingActive, isTrue);
+      expect(node.declaredInputPorts, isA<List<PortId>>());
+      expect(node.declaredOutputPorts, isA<List<PortId>>());
+      expect(node.acceptedSignalTypes, {SignalType.transportControl});
+      expect(node.toTelemetryJson(), containsPair('lastSignalType', isNull));
+
+      const event = TransportControlEvent(
+        eventId: 'transport_1',
+        sourcePort: PortId(
+          id: 'transport',
+          displayName: 'Transport',
+          signalType: SignalType.transportControl,
+          direction: PortDirection.output,
+          ownerModuleId: 'master',
+        ),
+        timestampMicros: 10,
+        command: TransportCommand.play,
+      );
+      node.onReceiveAtomicSignal(event);
+      expect(node.processedEventsCount, 1);
+      expect(node.lastReceivedEvent, same(event));
+      expect(callbackCount, 1);
+      expect(
+        node.toTelemetryJson(),
+        containsPair('lastSignalType', 'transport_control'),
+      );
+      resolved = RackModuleEntity.standard(
+        RackModuleType.metronome,
+        0,
+        customId: 'node_1',
+      ).copyWith(isPoweredOn: false);
+      node.onReceiveAtomicSignal(event);
+      expect(node.processedEventsCount, 1);
+      expect(callbackCount, 1);
+      expect(node.toTelemetryJson()['isProcessingActive'], isFalse);
+    });
+
     test(
       'supports djConsole and stemMixer modules with standard ports and dj_studio preset',
       () {
@@ -237,11 +324,265 @@ void main() {
         );
         expect(mutated?.gain, closeTo(1.2, 1e-6));
         expect(mutated?.isMuted, isTrue);
+        expect(controller.updateConnection('missing'), isNull);
 
         controller.setModulePower(dj.moduleId, false);
         expect(controller.findModule(dj.moduleId)?.isPoweredOn, isFalse);
         expect(controller.nodes[dj.moduleId]?.isProcessingActive, isFalse);
 
+        controller.dispose();
+      },
+    );
+
+    test('module lifecycle operations preserve order and remove routes', () {
+      final controller = ModularRackHeadlessController();
+      final first = controller.addModule(RackModuleType.metronome);
+      final second = controller.addModule(RackModuleType.scoreNotation);
+      final third = controller.addModule(RackModuleType.strobeTuner);
+
+      expect(controller.findModule('missing'), isNull);
+      expect(controller.renameModule('missing', 'Ignored'), isNull);
+      expect(controller.toggleModulePower('missing'), isNull);
+      expect(controller.setModulePower('missing', false), isNull);
+      expect(
+        controller.renameModule(second.moduleId, 'Custom score')?.title,
+        'Custom score',
+      );
+      expect(
+        controller.toggleModulePower(first.moduleId)?.isPoweredOn,
+        isFalse,
+      );
+      controller.reorderModules(0, 3);
+      expect(controller.activeModules.map((module) => module.moduleId), [
+        second.moduleId,
+        third.moduleId,
+        first.moduleId,
+      ]);
+      expect(controller.activeModules.map((module) => module.orderIndex), [
+        0,
+        1,
+        2,
+      ]);
+      controller.reorderModules(-1, 0);
+      controller.reorderModules(99, 0);
+      expect(controller.removeModule('missing'), isFalse);
+      expect(controller.removeModule(third.moduleId), isTrue);
+      expect(controller.nodes.containsKey(third.moduleId), isFalse);
+
+      expect(
+        () => controller.connectByPortIds(
+          sourceModuleId: first.moduleId,
+          sourcePortId: 'unknown',
+        ),
+        throwsArgumentError,
+      );
+      expect(
+        () => controller.connectByPortIds(
+          sourceModuleId: first.moduleId,
+          sourcePortId: 'master_audio_out',
+          destinationModuleId: second.moduleId,
+          destinationPortId: 'unknown',
+        ),
+        throwsArgumentError,
+      );
+      controller.dispose();
+    });
+
+    test('patch validation distinguishes permitted and unsafe port pairs', () {
+      const pitchOut = PortId(
+        id: 'pitch_out',
+        displayName: 'Pitch out',
+        signalType: SignalType.pitchEvents,
+        direction: PortDirection.output,
+        ownerModuleId: 'metronome',
+      );
+      const pitchIn = PortId(
+        id: 'pitch_in',
+        displayName: 'Pitch in',
+        signalType: SignalType.pitchEvents,
+        direction: PortDirection.input,
+        ownerModuleId: 'score',
+      );
+      const audioIn = PortId(
+        id: 'audio_in',
+        displayName: 'Audio in',
+        signalType: SignalType.audioPcm,
+        direction: PortDirection.input,
+        ownerModuleId: 'score',
+      );
+      final controller = ModularRackHeadlessController();
+      expect(controller.validatePatch(pitchOut, pitchIn).isApproved, isTrue);
+      expect(controller.validatePatch(pitchOut, audioIn).isApproved, isFalse);
+      expect(controller.validatePatch(pitchIn, pitchOut).isApproved, isFalse);
+      controller.dispose();
+    });
+
+    test(
+      'global control broadcasts and explicit event dispatch are callable',
+      () async {
+        final events = <AtomicSignalEvent>[];
+        final controller = ModularRackHeadlessController(
+          onNodeSignal: (_, event) => events.add(event),
+        );
+        controller.addModule(RackModuleType.metronome);
+        controller.addModule(RackModuleType.scoreNotation);
+        final source = controller.addModule(
+          RackModuleType.djConsole,
+          customId: 'source',
+        );
+        final destination = controller.addModule(
+          RackModuleType.stemMixer,
+          customId: 'destination',
+        );
+        final audioOut = source.outputPorts.firstWhere(
+          (port) => port.signalType == SignalType.audioPcm,
+        );
+        final audioIn = destination.inputPorts.firstWhere(
+          (port) => port.signalType == SignalType.audioPcm,
+        );
+        final pointToPoint = controller.connectPorts(audioOut, audioIn);
+        final broadcast = controller.connectPorts(audioOut, null);
+        final audioEvents = <AudioPcmEvent>[];
+        final subscription = controller.signalBus
+            .subscribe<AudioPcmEvent>(audioIn)
+            .listen(audioEvents.add);
+
+        const transport = TransportControlEvent(
+          eventId: 'global_1',
+          sourcePort: PortId(
+            id: 'transport',
+            displayName: 'Transport',
+            signalType: SignalType.transportControl,
+            direction: PortDirection.output,
+            ownerModuleId: 'master',
+          ),
+          timestampMicros: 1,
+          command: TransportCommand.pause,
+        );
+        controller.broadcastGlobalSignal(transport);
+        expect(events.whereType<TransportControlEvent>(), hasLength(4));
+        controller.emitAtomicEvent(
+          AudioPcmEvent(
+            eventId: 'audio_1',
+            sourcePort: audioOut,
+            timestampMicros: 2,
+            samples: const [0.2],
+            sampleRate: 48000,
+            rmsLevel: 0.2,
+          ),
+        );
+        await Future<void>.delayed(Duration.zero);
+        expect(audioEvents, hasLength(1));
+        controller.disconnect(pointToPoint.connectionId);
+        controller.disconnect(broadcast.connectionId);
+        controller.emitAtomicEvent(
+          AudioPcmEvent(
+            eventId: 'audio_2',
+            sourcePort: audioOut,
+            timestampMicros: 3,
+            samples: const [0.1],
+            sampleRate: 48000,
+            rmsLevel: 0.1,
+          ),
+        );
+        await Future<void>.delayed(Duration.zero);
+        expect(audioEvents, hasLength(1));
+        await subscription.cancel();
+        controller.dispose();
+      },
+    );
+
+    test('recording and session changes emit expected transport state', () {
+      final events = <AtomicSignalEvent>[];
+      final controller = ModularRackHeadlessController(
+        onNodeSignal: (_, event) => events.add(event),
+      );
+      controller.addModule(RackModuleType.metronome);
+      controller.setSessionRunning(true);
+      expect(controller.isSessionRunning, isTrue);
+      expect(
+        (events.last as TransportControlEvent).command,
+        TransportCommand.play,
+      );
+      controller.setRecording(true);
+      expect(controller.isRecording, isTrue);
+      expect(
+        (events.last as TransportControlEvent).command,
+        TransportCommand.record,
+      );
+      controller.setSessionRunning(false);
+      expect(controller.isRecording, isFalse);
+      expect(
+        (events.last as TransportControlEvent).command,
+        TransportCommand.pause,
+      );
+      controller.setRecording(false);
+      expect(
+        (events.last as TransportControlEvent).command,
+        TransportCommand.stop,
+      );
+      controller.dispose();
+    });
+
+    test(
+      'alternative presets restore connected workflows from legacy JSON',
+      () {
+        final controller = ModularRackHeadlessController();
+        controller.loadPreset('transcripcion_partitura');
+        expect(controller.activeModules, hasLength(3));
+        expect(
+          controller.activeConnections.single.signalType,
+          SignalType.pitchEvents,
+        );
+        controller.loadPreset('produccion_vocal');
+        expect(controller.activeModules, hasLength(3));
+        expect(
+          controller.activeConnections.single.signalType,
+          SignalType.audioPcm,
+        );
+        controller.loadPreset('unknown preset');
+        expect(
+          controller.activeModules.first.moduleType,
+          RackModuleType.strobeTuner,
+        );
+
+        final source = controller.addModule(
+          RackModuleType.djConsole,
+          customId: 'source',
+        );
+        final destination = controller.addModule(
+          RackModuleType.stemMixer,
+          customId: 'destination',
+        );
+        controller.connectPorts(
+          source.outputPorts.firstWhere(
+            (port) => port.signalType == SignalType.audioPcm,
+          ),
+          destination.inputPorts.firstWhere(
+            (port) => port.signalType == SignalType.audioPcm,
+          ),
+        );
+        final encoded = controller.toJson();
+        final legacy = <String, dynamic>{
+          'isSessionRunning': true,
+          'isRecording': true,
+          'modules': encoded['modules'],
+          'connections':
+              (encoded['signalBus'] as Map<String, dynamic>)['connections'],
+        };
+        final restored = ModularRackHeadlessController();
+        restored.loadTopologyFromJson(legacy);
+        expect(restored.isSessionRunning, isTrue);
+        expect(restored.isRecording, isTrue);
+        expect(
+          restored.activeModules.map((module) => module.moduleId),
+          containsAll(['source', 'destination']),
+        );
+        expect(restored.activeConnections, hasLength(1));
+        final count = restored.activeModules.length;
+        restored.loadTopologyFromJsonString('[]');
+        expect(restored.activeModules, hasLength(count));
+        restored.dispose();
         controller.dispose();
       },
     );
