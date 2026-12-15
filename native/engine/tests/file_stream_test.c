@@ -322,9 +322,14 @@ int main(int argc, char** argv) {
     if (tunner_engine_stop_file_stream(engine, 0u) != 0) return 11;
     if (tunner_engine_start_file_stream(engine, 0u, large_path) != 0) return 15;
     render_block_measured(engine, output);
-    sleep_one_ms();
+    /* El lector se ejecuta en otro hilo; esperar su primera escritura con límite. */
+    uint32_t buffered = 0u;
+    for (uint32_t attempt = 0u; attempt < 1000u; attempt++) {
+        buffered = tunner_engine_get_file_stream_buffered_frames(engine, 0u);
+        if (buffered != 0u) break;
+        sleep_one_ms();
+    }
     if (tunner_engine_get_file_stream_state(engine, 0u) != TUNNER_FILE_STREAM_RUNNING) return 16;
-    uint32_t buffered = tunner_engine_get_file_stream_buffered_frames(engine, 0u);
     if (buffered == 0u || buffered > TUNNER_ENGINE_PCM_RING_FRAMES) return 17;
     if (tunner_engine_stop_file_stream(engine, 0u) != 0) return 18;
     if (tunner_engine_start_file_stream(engine, 0u, argv[1]) != 0) return 27;

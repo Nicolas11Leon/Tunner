@@ -544,6 +544,7 @@ mixin TunerVmActionsMixin on TunerVmBase {
     if (plan != null) vmCtx.notifyListeners();
     return plan != null;
   }
+
   List<DateTime> _motivationSeeds() => [
     for (final report in vmCtx.sessionHistory)
       if (report.totalNotes > 0) report.timestamp,
