@@ -281,7 +281,9 @@ CI #1215 pasó todos los jobs para PR #929; cobertura global reportada: `75.766/
 - [x] LCOV post-merge CI #1535 identifica `dj_workstation_deck_panel.dart` en 170/253 líneas (67,19%, 83 pendientes).
 - [x] Especificación técnica y plan de implementación redactados antes de añadir tests.
 - [x] Tests widget en `DjStudioWorkstationView`: mute/restauración de volumen aislado por deck, reset de pitch, Sync, cancelación de Beatgrid y cuatro cargas rápidas; suite focal 5/5.
-- [x] LCOV local del panel `dj_workstation_deck_panel.dart`: focal 220/253 y +54 líneas nuevas respecto a CI #1535. La proyección global es 73.638/82.886 (88,84%); quedan aproximadamente 960 líneas para el 90%, sujeto al LCOV consolidado de CI.
+- [x] LCOV local del panel `dj_workstation_deck_panel.dart`: focal 220/253 y +54 líneas nuevas respecto a CI #1535.
+- [x] CI PR #1029 consolidó `core/` 16.668/18.608 (89,5744%), `features/` 56.974/64.278 (88,6369%), combinado 73.642/82.886 (88,8473%). Ganancia neta +58; restan 956 líneas cubiertas para 90%. El panel queda en 224/253.
+- [x] Shards, integración, análisis, builds y secret scan pasaron. DSP-05 macOS falló inicialmente por una variación de +35,5% en p50 comparando fuentes nativas idénticas; el rerun del job pasó.
 - [x] `flutter analyze --no-pub --no-fatal-infos` limpio; formato limpio.
-- [ ] Consolidar LCOV focal/CI, actualizar métricas y abrir una PR draft a `qa`.
-- [ ] Corregir cualquier fallo CI e integrar solo con CI y secret scan verdes; mantener #810 abierta.
+- [x] PR draft #1029 abierta contra `qa` y marcada lista para revisión.
+- [ ] Integrar PR #1029 en `qa`; después verificar CI post-merge y seguir con 956 líneas pendientes sin cerrar #810.

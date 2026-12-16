@@ -67,7 +67,9 @@ No se modifica el procesamiento ni el ciclo de audio. Los presets usan las rutin
 - [x] Validar reset de pitch solo en el deck seleccionado.
 - [x] Validar cuatro cargas rápidas, menú de géneros, Sync y apertura/cancelación de Beatgrid.
 - [x] Suite focal 5/5, análisis estático y formato limpios; LOC de la suite focal bajo 700.
-- [x] LCOV local focal: 220/253; +54 líneas que no estaban cubiertas en el LCOV oficial #1535. Proyección temporal 73.638/82.886 (88,84%); CI de PR determinará el delta consolidado.
+- [x] LCOV local focal: 220/253; +54 líneas que no estaban cubiertas en el LCOV oficial #1535.
+- [x] LCOV consolidado de CI #1029: `core/` 16.668/18.608 (89,5744%), `features/` 56.974/64.278 (88,6369%) y combinado 73.642/82.886 (88,8473%); `dj_workstation_deck_panel.dart` queda en 224/253.
+- [x] CI y secret scan pasaron. El primer benchmark DSP-05 macOS mostró variación en el p50 con fuentes nativas idénticas; el rerun del job concluyó verde.
 - [ ] Comparar LCOV focal y consolidado de CI con el reporte post-merge #1535.
 
 ## 7. Referencias Técnicas y Bibliografía

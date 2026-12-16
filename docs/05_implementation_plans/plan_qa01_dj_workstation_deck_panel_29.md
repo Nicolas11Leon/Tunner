@@ -44,5 +44,6 @@ La línea base post-merge de CI #1535 es 73.584/82.886 (88,7774%) combinando `co
 - [x] Las interacciones prueban cambios de estado aislados por deck.
 - [x] Tests focales (5/5), análisis, formato y LOC pasan.
 - [x] LCOV focal alcanza 220/253 líneas; agrega 54 líneas nuevas frente al LCOV oficial #1535.
-- [ ] LCOV consolidado de CI se registra en este plan y en QA-01 maestro.
-- [ ] CI y secret scan pasan; la PR se integra en `qa`.
+- [x] LCOV consolidado CI #1029: 73.642/82.886 (88,8473%); `dj_workstation_deck_panel.dart` 224/253; +58 líneas globales frente a #1535; quedan 956 líneas cubiertas para 90%.
+- [x] CI y secret scan pasan; el rerun DSP-05 macOS también pasó.
+- [ ] Integrar la PR en `qa` y comprobar CI post-merge.
