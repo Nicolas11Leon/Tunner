@@ -72,7 +72,8 @@ No se modifica el procesamiento de audio ni se añade trabajo de producción. No
 - [x] Cubrir ambas ramas de grabación y éxito/error de persistencia.
 - [x] Suite nueva 4/4 y suite existente de paleta 2/2; analyzer limpio, formato limpio y 214 LOC.
 - [x] LCOV focal comparable: 70/140 antes → 99/140 después (+29 líneas; 50,00% → 70,71%).
-- [ ] Comparar LCOV focal y consolidado de CI, incluyendo denominadores y ganancia neta.
+- [x] LCOV consolidado oficial CI #1030: `core/` 16.668/18.608 (89,5744%), `features/` 57.005/64.278 (88,6851%) y combinado 73.673/82.886 (88,8847%). Ganancia neta +31; restan 925 líneas cubiertas para 90%. `studio_command_catalog_builder.dart` 100/140.
+- [ ] Confirmar LCOV post-merge y actualizar el estado de esta tranche.
 
 ## 7. Referencias Técnicas y Bibliografía
 

@@ -44,6 +44,7 @@ Aumentar la cobertura basada en comportamiento de `StudioCommandCatalogBuilder`,
 - [x] Los casos cubren efectos observables y ramas de estado sin afirmar detalles privados.
 - [x] Suite focal 4/4; junto con las pruebas existentes, 6/6. Análisis, formato y límite de 700 LOC pasan.
 - [x] En medición focal comparable del mismo checkout, cobertura del catálogo sube de 70/140 a 99/140 (+29 líneas). La línea base de CI completo es 74/142.
-- [ ] `git diff --check` pasa y CI documenta el delta global.
+- [x] `git diff --check` pasa. CI #1030 está completamente verde; su LCOV oficial registra `core/` 16.668/18.608, `features/` 57.005/64.278, combinado 73.673/82.886 (88,8847%), +31 líneas netas; restan 925.
+- [ ] Integrar en `qa` y confirmar CI post-merge.
 - [ ] CI y escaneo de secretos están verdes; PR integrada en `qa`.
 - [ ] Issue #810 permanece abierta mientras la cobertura combinada sea menor a 90%.
