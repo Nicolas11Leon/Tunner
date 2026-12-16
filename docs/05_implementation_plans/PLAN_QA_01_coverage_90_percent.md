@@ -313,4 +313,5 @@ CI #1215 pasó todos los jobs para PR #929; cobertura global reportada: `75.766/
 - [x] Especificación y plan redactados antes de tocar tests.
 - [x] Cubrir fallbacks de score vacío, overrides por parte, asignación de tempo, tuplets y expansión de compases con aserciones XSD 4.0.
 - [x] Suite focal XSD 13/13 y regresiones combinadas 20/20; LCOV local del lowerer 217/287 → 285/287 (+68); analyzer, formato y `git diff --check` limpios. Los dos misses restantes requieren `totalTicks` no positivo y tempo-map vacío, estados que la API pública normaliza y no expone.
+- [x] CI PR #1545 y secret scan #569 aprobaron. LCOV oficial: `musicxml_score_lowering.dart` 285/287 (99,30%); `core/` + `features/` 73.808/82.886 (89,0476%), +70 netas; restan 790 líneas.
 - [ ] Integrar PR, verificar CI post-merge y conservar #810 abierta hasta el 90%.

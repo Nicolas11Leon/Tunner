@@ -67,11 +67,12 @@ Sin cambios de producción ni impacto en el render en tiempo real. Los fixtures 
 - [x] Tests de selección de overrides por parte y fallback global, con métrica aditiva.
 - [x] Tests de tempo en fronteras, tuplet conservada y duración que extiende la secuencia de compases.
 - [x] Suite XSD focal 13/13; regresiones combinadas del exportador y parser 20/20; analyzer limpio; LCOV focal 217/287 → 285/287 (+68); `git diff --check` limpio.
-- [ ] Registrar cifras oficiales del PR y confirmar el delta post-merge.
+- [x] CI PR #1545 y secret scan #569 aprobaron; LCOV oficial `musicxml_score_lowering.dart` 285/287 (99,30%), combinado `core/` + `features/` 73.808/82.886 (89,0476%), +70 netas frente a #1544; restan 790 líneas.
+- [ ] Confirmar el delta oficial post-merge.
 
 ## 7. Referencias Técnicas y Bibliografía
 
 1. `lib/features/universal_importer/domain/canonical_musicxml_exporter.dart`
 2. `lib/features/universal_importer/domain/musicxml_score_lowering.dart`
 3. MusicXML 4.0, `divisions`, `time-modification`, `tie` y `<tied>`.
-4. LCOV oficial de CI #1543.
+4. LCOV post-merge de CI #1544.
