@@ -63,8 +63,9 @@ No hay cambios productivos ni trabajo nuevo en el hilo de UI. El lote debe ejecu
 - [x] Seleccionar acciones de calibración, timbre/SoundFont, motivación y seguridad de monitoreo en un test de 158 líneas.
 - [x] Suite focal 5/5; `flutter analyze --no-pub --no-fatal-infos` limpio; formato y `git diff --check` correctos.
 - [x] Comparación por línea del test focal contra LCOV #1548: cubre 30 de las 70 líneas previamente no ejecutadas del mixin.
-- [ ] Registrar el delta global oficial fusionado en CI #1550.
-- [ ] Investigar y corregir fallos de CI antes de integrar.
+- [x] CI #1550 cubre `tuner_vm_actions_mixin.dart` en 344/384 líneas (+30 vs. base #1549); cobertura combinada 73.914/82.886 (89,1755%), +91 líneas netas.
+- [x] Tests, análisis, builds Android/Linux/Windows, MCP AOT, integración Linux, shards y benchmarks pasaron; el build macOS de release aún está ejecutándose.
+- [ ] Completar el build macOS y verificar LCOV post-merge tras integrar.
 
 ## 7. Referencias Técnicas y Bibliografía
 

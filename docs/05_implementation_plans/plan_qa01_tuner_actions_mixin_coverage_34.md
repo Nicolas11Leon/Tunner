@@ -43,8 +43,8 @@ Incrementar la cobertura real de `tuner_vm_actions_mixin.dart` mediante invocaci
 ### Paso 4: Pruebas, Verificación y Limpieza
 
 - [x] Ejecutar suite focal, análisis estático, formato y `git diff --check`.
-- [ ] Revisar los jobs completos de CI y corregir cualquier fallo antes del merge.
-- [ ] Registrar LCOV de PR y post-merge.
+- [x] CI #1550 reporta 344/384 en el mixin y 73.914/82.886 combinado; todos los checks salvo el build macOS de release están verdes.
+- [ ] Esperar resultado macOS, integrar y registrar el LCOV post-merge.
 
 ## 4. Estrategia de Rollback (Plan de Contingencia)
 
