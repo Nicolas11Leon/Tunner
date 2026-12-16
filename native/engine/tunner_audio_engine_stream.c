@@ -117,11 +117,15 @@ static void tunner_file_stream_run(TunnerFileStream* stream) {
                 );
                 break;
             }
-            uint32_t read_idx = atomic_load_explicit(
-                &track->pcm_ring.read_idx, memory_order_acquire
+            /* Single-writer SPSC invariant: producer never rewinds write_idx
+             * nor writes read_idx. Publish current write_idx as the flush
+             * watermark so the RT consumer advances read_idx to flush_w. */
+            uint32_t current_write_idx = atomic_load_explicit(
+                &track->pcm_ring.write_idx, memory_order_relaxed
             );
             atomic_store_explicit(
-                &track->pcm_ring.write_idx, read_idx, memory_order_release
+                &track->file_stream_flush_write_idx, current_write_idx,
+                memory_order_release
             );
             decoder_frame = target;
             applied_generation = requested_generation;
@@ -129,10 +133,18 @@ static void tunner_file_stream_run(TunnerFileStream* stream) {
                 &track->file_stream_published_generation, applied_generation,
                 memory_order_release
             );
+            uint32_t next_state;
+            if (target == length_frames) {
+                next_state = TUNNER_FILE_STREAM_EOF;
+            } else if (atomic_load_explicit(
+                    &track->file_stream_paused, memory_order_acquire) != 0u) {
+                next_state = TUNNER_FILE_STREAM_PAUSED;
+            } else {
+                next_state = TUNNER_FILE_STREAM_RUNNING;
+            }
             atomic_store_explicit(
                 &track->file_stream_state,
-                target == length_frames ? TUNNER_FILE_STREAM_EOF
-                                                 : TUNNER_FILE_STREAM_RUNNING,
+                next_state,
                 memory_order_release
             );
             continue;
@@ -154,8 +166,12 @@ static void tunner_file_stream_run(TunnerFileStream* stream) {
                 );
                 break;
             }
+            decoder_frame = 0u;
             atomic_store_explicit(
-                &track->file_stream_state, TUNNER_FILE_STREAM_RUNNING,
+                &track->file_stream_state,
+                atomic_load_explicit(&track->file_stream_paused, memory_order_acquire) != 0u
+                    ? TUNNER_FILE_STREAM_PAUSED
+                    : TUNNER_FILE_STREAM_RUNNING,
                 memory_order_release
             );
         }
