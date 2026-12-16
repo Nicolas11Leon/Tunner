@@ -68,7 +68,7 @@ No se altera el rendimiento de audio ni se añade trabajo por frame. La validaci
 - [x] Seleccionar preset desde bypass restablece el estado wet y la configuración del preset.
 - [x] Slider Dry/Wet positivo desde bypass devuelve el modal a estado wet.
 - [x] Switch de preservación de formantes actualiza el valor de configuración.
-- [ ] Suite focal, `flutter analyze --no-pub`, formato y `git diff --check` aprobados.
+- [x] Suite focal 12/12, `flutter analyze --no-pub`, formato y `git diff --check` aprobados.
 
 ## 7. Referencias Técnicas y Bibliografía
 

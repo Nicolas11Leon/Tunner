@@ -260,5 +260,7 @@ CI #1215 pasó todos los jobs para PR #929; cobertura global reportada: `75.766/
 - [x] CI #1527 identifica `vocal_autotune_modal.dart` en 392/471 líneas (83,23%), con 79 líneas pendientes.
 - [x] Añadir transiciones A/B, salida de bypass por preset o slider, y actualización de preservación de formantes; sin cambios al motor DSP.
 - [x] Suite focal 12/12; cobertura focal alineada con CI #1527: 392/471 → 402/471 (+10 líneas, 85,35%).
-- [ ] Repetir análisis y formato final; confirmar el CI/secret scan del PR y registrar cobertura oficial.
+- [x] Análisis y formato final limpios; secret scan #554 aprobado.
+- [x] Artefacto de CI #1530: `core/` + `features/` = 73.540/82.886 (88,7243%); ganancia global neta de 4 líneas, faltan 1.058 para el 90%.
+- [ ] Confirmar todos los jobs del CI #1530, incluido el build de macOS.
 - [ ] Integrar el PR hacia `qa` únicamente con CI y secret scan verdes; actualizar el LCOV oficial y mantener #810 abierta hasta el 90%.

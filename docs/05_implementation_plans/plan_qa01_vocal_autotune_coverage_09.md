@@ -45,7 +45,8 @@ Aumentar la cobertura de `lib/features/vocal_autotune/presentation/vocal_autotun
 
 - [x] Suite focal: 12/12; aumento focal alineado con CI #1527 de 392/471 a 402/471 (+10 líneas).
 - [ ] Ejecutar `flutter analyze --no-pub`, formato y `git diff --check`.
-- [ ] Comparar LCOV local focal con la línea base CI #1527; no atribuir esa comparación a la cobertura global oficial.
+- [x] `flutter analyze --no-pub`, formato y `git diff --check` limpios.
+- [x] LCOV focal comparado con línea base CI #1527; artefacto global CI #1530: 73.540/82.886 (88,7243%), quedan 1.058 líneas. El job macOS aún está ejecutándose.
 
 ## 4. Estrategia de Rollback (Plan de Contingencia)
 
