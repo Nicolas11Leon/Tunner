@@ -178,7 +178,7 @@ Especificación y plan: [DOC-QA01-2026-037](../03_technical_specifications/qa01_
 - [x] Redactar la especificación y el plan antes de añadir código de prueba.
 - [x] Cubrir carga, restauración, persistencia, cambio/creación de perfil, migración de motivación y errores del store; suite focal 13/13 con 94/94 líneas locales y regresión 2/2.
 - [x] CI #1563 y secret scan #588 pasaron todos los checks. LCOV oficial: `student_profile_session.dart` 35/94 → 94/94 (+59); `core/` + `features/` 74.005/82.886 → 74.066/82.886 (+61 netas, 89,3589%); restan 532 líneas para 90%.
-- [x] PR #1039 integrada por squash como `9a2ea753841109e0023397554e4d320e002a40c6`; CI post-merge #1565: shards, análisis/cobertura, integración, MCP AOT, DSP y builds Windows/Linux/Android pasaron; build macOS sigue en progreso. Secret scan #590 pasó.
+- [x] PR #1039 integrada por squash como `9a2ea753841109e0023397554e4d320e002a40c6`; CI post-merge #1565 y secret scan #590 pasaron todos los checks, incluidos cuatro shards, análisis/cobertura, integración, MCP AOT, DSP y builds Android, Linux, macOS y Windows.
 - [x] LCOV oficial post-merge #1565: `student_profile_session.dart` 94/94; `core/` + `features/` 74.066/82.886 (89,3589%), sin regresión respecto al LCOV del PR. #810 sigue abierta mientras no se alcance el 90%.
 
 Especificación y plan: [DOC-QA01-2026-038](../03_technical_specifications/qa01_student_profile_session_coverage_38.md) y [PLAN-QA01-STUDENT-PROFILE-2026-038](plan_qa01_student_profile_session_coverage_38.md).

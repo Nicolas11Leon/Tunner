@@ -70,8 +70,7 @@ Se inspeccionan efectos del controlador mediante el contexto, el reporte agregad
 - [x] Cubrir perfil, tareas, respuestas auditivas, drops Auto-Tune/evaluador, Minus-One y conversión de partitura.
 - [x] Suite focal: 9/9; regresión Ebbinghaus: 2/2; LCOV aislado del controlador: 127/205 (no representa el delta consolidado).
 - [x] Analyzer focal limpio, formato aplicado, `git diff --check` limpio y suite bajo 700 LOC (203 líneas).
-- [ ] Revisar CI post-merge, secret scan y LCOV oficial antes de integrar esta tranche en `qa`.
-- [ ] Revisar CI, secret scan y LCOV oficial antes de integrar en `qa`.
+- [ ] Revisar CI y LCOV oficiales de esta tranche antes de integrarla en `qa`.
 
 ## 7. Referencias Técnicas y Bibliografía
 

@@ -40,7 +40,7 @@ Elevar cobertura de `tuner_pedagogy_session_controller.dart`, que está en 150/2
 ### Paso 3: Verificación y ciclo CI
 
 - [x] Suite focal 9/9 y regresión Ebbinghaus 2/2; analyzer, formato y `git diff --check` limpios.
-- [ ] Confirmar CI post-merge #1565: shards, análisis, builds e integración pasaron; build macOS sigue ejecutándose. Secret scan #590 pasó.
+- [x] CI post-merge #1565 y secret scan #590 pasaron todos los checks, incluidos build macOS.
 - [ ] Integrar en `qa` solo tras CI post-merge exitoso y registrar LCOV.
 
 ## 4. Estrategia de Rollback
