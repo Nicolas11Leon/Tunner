@@ -71,7 +71,7 @@ Una suite widget independiente conduce `StudioWorkspaceDockingContainer` con pan
 - [x] Cubrir maximización/restauración por doble clic y redimensionamiento de ventana flotante.
 - [x] Suite focal de 180 LOC, cinco pruebas aprobadas; suites de docking relacionadas 8/8.
 - [x] Análisis completo limpio, formato y `git diff --check` limpios. LCOV focal aislado: 245/372.
-- [ ] Revisar CI/secret scan y LCOV oficial antes del merge.
+- [x] CI #1558 y secret scan #583 pasaron todos los jobs. LCOV oficial: el contenedor subió 304/372 → 311/372 (+7); combinado `core/` + `features/` 73.960/82.886 (89,2310%), +5 netas frente a #1555.
 
 ## 7. Referencias Técnicas y Bibliografía
 

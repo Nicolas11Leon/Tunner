@@ -42,7 +42,7 @@ Cubrir las rutas UI observables pendientes del contenedor de acoplamiento para e
 
 - [x] Suite focal 5/5 y suites de docking relacionadas 8/8 aprobadas.
 - [x] Análisis, formato y `git diff --check` limpios; test 180 LOC.
-- [ ] CI y secret scan del PR completamente verdes; investigar y corregir cada fallo reproducible.
+- [x] CI #1558 y secret scan #583 completaron todos los jobs en verde. LCOV oficial: `studio_workspace_docking_container.dart` 311/372 (+7); combinado `core/` + `features/` 73.960/82.886 (+5), 89,2310%; restan 638 líneas para 90%.
 - [ ] Integrar en `qa`, verificar CI post-merge y registrar LCOV; mantener #810 abierta mientras la cobertura sea menor al 90%.
 
 ## 4. Estrategia de Rollback

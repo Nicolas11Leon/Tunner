@@ -156,7 +156,7 @@ Especificación y plan: [DOC-QA01-2026-035](../03_technical_specifications/qa01_
 - [x] Especificación y plan redactados antes de añadir la suite.
 - [x] Suite focal independiente de 180 LOC: 5/5; regresiones `studio_workspace_docking_slide_test.dart` y `studio_dock_layout_entity_test.dart`: 8/8; total 13/13.
 - [x] LCOV focal aislado: 245/372; no se interpreta como delta global porque no incluye las demás suites. `flutter analyze --no-pub --no-fatal-infos`, formato y `git diff --check` limpios; sin cambio de producción.
-- [ ] CI/secret scan de la nueva PR y LCOV oficial; corregir todo fallo reproducible antes del merge.
+- [x] CI #1558 y secret scan #583 pasaron todos los jobs, incluidos macOS, cuatro shards, DSP-05 y MCP AOT. LCOV oficial del PR: `studio_workspace_docking_container.dart` 304/372 → 311/372 (+7); `core/` + `features/` 73.955/82.886 → 73.960/82.886 (+5 netas, 89,2310%); restan 638 líneas para 90%.
 - [ ] Integrar en `qa`, completar CI post-merge y registrar cobertura consolidada; #810 permanece abierta mientras el resultado sea menor al 90%.
 
 Especificación y plan: [DOC-QA01-2026-036](../03_technical_specifications/qa01_studio_docking_container_coverage_36.md) y [PLAN-QA01-DOCKING-2026-036](plan_qa01_studio_docking_container_coverage_36.md).
