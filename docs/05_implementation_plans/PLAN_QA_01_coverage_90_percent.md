@@ -273,4 +273,17 @@ CI #1215 pasó todos los jobs para PR #929; cobertura global reportada: `75.766/
 - [x] LCOV focal alineado con CI #1532: `dj_track_loader_modal.dart` 62/133 → unión de 104/133 (+42 líneas) y `dj_track_loader_content.dart` +2 líneas.
 - [x] Artefacto oficial CI #1533: `core/` + `features/` = 73.584/82.886 (88,7774%); ganancia neta +48 líneas, faltan 1.014 para el 90%.
 - [x] CI #1533 y secret scan #557 pasaron todos los jobs.
-- [ ] Integrar PR #1028 en `qa`; actualizar el hash y verificar CI post-merge sin cerrar #810.
+- [x] PR #1028 integrada mediante squash en `qa` como `fdc4a05015ea0f0f3d005d580da7c2787075a841`.
+- [x] CI post-merge #1535 y secret scan #559 pasaron todos los jobs. LCOV consolidado vigente: `core/` 16.665/18.608 (89,5583%), `features/` 56.919/64.278 (88,5513%) y combinado 73.584/82.886 (88,7774%). La ganancia neta frente a #1532 fue +48 líneas; quedan 1.014 líneas cubiertas para 90%.
+- [x] #810 sigue abierta hasta alcanzar el 90%.
+
+### Paso 29: Controles del panel de deck de workstation DJ
+- [x] LCOV post-merge CI #1535 identifica `dj_workstation_deck_panel.dart` en 170/253 líneas (67,19%, 83 pendientes).
+- [x] Especificación técnica y plan de implementación redactados antes de añadir tests.
+- [x] Tests widget en `DjStudioWorkstationView`: mute/restauración de volumen aislado por deck, reset de pitch, Sync, cancelación de Beatgrid y cuatro cargas rápidas; suite focal 5/5.
+- [x] LCOV local del panel `dj_workstation_deck_panel.dart`: focal 220/253 y +54 líneas nuevas respecto a CI #1535.
+- [x] CI PR #1029 consolidó `core/` 16.668/18.608 (89,5744%), `features/` 56.974/64.278 (88,6369%), combinado 73.642/82.886 (88,8473%). Ganancia neta +58; restan 956 líneas cubiertas para 90%. El panel queda en 224/253.
+- [x] Shards, integración, análisis, builds y secret scan pasaron. DSP-05 macOS falló inicialmente por una variación de +35,5% en p50 comparando fuentes nativas idénticas; el rerun del job pasó.
+- [x] `flutter analyze --no-pub --no-fatal-infos` limpio; formato limpio.
+- [x] PR draft #1029 abierta contra `qa` y marcada lista para revisión.
+- [ ] Integrar PR #1029 en `qa`; después verificar CI post-merge y seguir con 956 líneas pendientes sin cerrar #810.
