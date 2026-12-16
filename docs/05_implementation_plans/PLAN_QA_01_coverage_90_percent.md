@@ -414,10 +414,21 @@ Especificación y plan: [DOC-QA01-2026-041](../03_technical_specifications/qa01_
 - [ ] Integrar PR, verificar CI post-merge y conservar #810 abierta hasta el 90%.
 
 ### Paso 42: Interacciones del espacio de composición
-- [x] Baseline LCOV del PR #1042: `composition_workspace_controller.dart` 70/130; combinado 74.209/82.886 (89,5314%). Baseline post-merge #1572: combinado 74.205/82.886 (89,5266%), 393 líneas pendientes; el controlador permanece en 70/130.
+- [x] Baseline LCOV del PR #1042: `composition_workspace_controller.dart` 70/130; combinado 74.209/82.886 (89,5314%). Baseline post-merge #1572: combinado 74.205/82.886 (89,5266%), 393 líneas pendientes; el controlador permanecía en 70/130. Tras #1043, CI post-merge #1574 y secret scan #599 pasaron; LCOV oficial: controlador 121/130 (93,08%), combinado 74.257/82.886 (89,5893%), 341 líneas pendientes.
 - [x] Auditar prueba existente: cubre únicamente comandos rápidos de compás/tempo.
 - [x] Especificación y plan redactados antes de modificar pruebas.
 - [x] Cubrir puntos del bucle A-B, escritura/silencio, selección/borrado y arrastre del lienzo; suite directa 5/5 y LCOV focal aislado 102/130 (+32 líneas), archivo 273 LOC.
-- [ ] CI, secret scan y LCOV oficiales verdes; integrar en `qa` y registrar post-merge.
+- [x] CI #1573 y secret scan #598 aprobaron todos los checks; PR #1043 se integró en `qa` como `800ebe6f2234d63b307d4a6a3c2f48ad0ff7c9ef`. LCOV oficial del PR: controlador 121/130 (+51), combinado 74.256/82.886 (89,5881%), 342 líneas pendientes. CI post-merge #1574 y secret scan #599 pasaron todos los checks; LCOV oficial 74.257/82.886 (89,5893%), 341 líneas pendientes.
 
 Especificación y plan: [DOC-QA01-2026-042](../03_technical_specifications/qa01_composition_workspace_controller_coverage_42.md) y [PLAN-QA01-COMPOSITION-WORKSPACE-2026-042](plan_qa01_composition_workspace_controller_coverage_42.md).
+
+### Paso 43: Menús del shell de escritorio
+- [x] Baseline LCOV del PR #1043: `studio_desktop_menus.dart` 103/163; combinado 74.256/82.886 (89,5881%), 342 líneas pendientes según artefacto del PR.
+- [x] Auditar suites; no hay prueba directa de `StudioDesktopMenus`.
+- [x] Especificación y plan redactados antes de modificar pruebas.
+- [x] Suite focal 5/5: acciones de los cinco menús, toggles, navegación y About; `studio_desktop_menus.dart` 164/164 (100%) en LCOV aislado.
+- [x] Reproducir y corregir overflow horizontal de la cabecera About mediante `Expanded`; el test verifica que `tester.takeException()` sea nulo.
+- [x] `flutter analyze` sin issues, test 225 LOC, formato Dart y `git diff --check` limpios.
+- [x] CI #1576 y secret scan #601 pasaron todos los checks. DSP-05 macOS falló inicialmente por C worker p50 +23,3% (+27 μs), mientras submit-to-snapshot mejoró 3,0% (-77 μs); sin cambios DSP, al repetir el benchmark pasó. LCOV oficial del PR: componente 164/164 (100%), combinado 74.316/82.887 (89,6594%), +59 líneas netas frente al baseline post-merge y 283 líneas pendientes para el 90%. PR #1044 lista para integrar en `qa`; seguimiento posmerge pendiente.
+
+Especificación y plan: [DOC-QA01-2026-043](../03_technical_specifications/qa01_studio_desktop_menus_coverage_43.md) y [PLAN-QA01-DESKTOP-MENUS-2026-043](plan_qa01_studio_desktop_menus_coverage_43.md).
