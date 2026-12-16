@@ -1,5 +1,11 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+// ignore: depend_on_referenced_packages
+import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
+// ignore: depend_on_referenced_packages
+import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 import 'package:tunner/app/studio_composition_root.dart';
 import 'package:tunner/core/design_system/studio_design_system.dart';
 import 'package:tunner/core/drag_drop/application/studio_drag_drop_router.dart';
@@ -24,6 +30,17 @@ import 'package:tunner/features/navigation/presentation/widgets/main_shell_inspe
 import 'package:tunner/features/navigation/presentation/widgets/main_shell_navigation_tree.dart';
 import 'package:tunner/features/practice_recorder/domain/practice_recording_entity.dart';
 import 'package:tunner/features/tuner/domain/tuning_preset_entity.dart';
+
+class _TestPathProviderPlatform extends Fake
+    with MockPlatformInterfaceMixin
+    implements PathProviderPlatform {
+  final Directory directory;
+
+  _TestPathProviderPlatform(this.directory);
+
+  @override
+  Future<String?> getApplicationDocumentsPath() async => directory.path;
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -96,7 +113,7 @@ void main() {
     testWidgets(
       'dragging a file node onto a folder moves it while single tap selects cleanly',
       (tester) async {
-        tester.view.physicalSize = const Size(1280, 2200);
+        tester.view.physicalSize = const Size(1280, 3600);
         tester.view.devicePixelRatio = 1.0;
         addTearDown(() => tester.view.resetPhysicalSize());
 
@@ -127,7 +144,7 @@ void main() {
               child: Scaffold(
                 body: SizedBox(
                   width: 320,
-                  height: 2100,
+                  height: 3500,
                   child: StudioVsCodeExplorerWidget(
                     service: fsService,
                     onFileTapped: () => tapCount++,
@@ -192,6 +209,14 @@ void main() {
     testWidgets(
       'MainShellNavigationTree wraps project assets in StudioDraggableCard and folders in StudioDropZoneOverlay',
       (tester) async {
+        final tempDir = Directory.systemTemp.createTempSync('tunner_nav_tree_');
+        final originalPathProvider = PathProviderPlatform.instance;
+        PathProviderPlatform.instance = _TestPathProviderPlatform(tempDir);
+        addTearDown(() {
+          PathProviderPlatform.instance = originalPathProvider;
+          if (tempDir.existsSync()) tempDir.deleteSync(recursive: true);
+        });
+
         final root = StudioCompositionRoot.create(disablePlatformPlugins: true);
         addTearDown(root.dispose);
         final vm = root.createTunerViewModel(seedDefaults: false);
