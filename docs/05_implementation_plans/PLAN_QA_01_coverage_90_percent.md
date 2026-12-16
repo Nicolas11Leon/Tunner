@@ -120,12 +120,19 @@ CI #1215 pasó todos los jobs para PR #929; cobertura global reportada: `75.766/
 - [x] Suites focales de navegación: 10 tests aprobados; `flutter analyze --no-pub --no-fatal-infos` limpio; control LOC pasó. El LCOV focal de esta selección marca `main_shell_file_actions.dart` en 117/279 (41,94%); el impacto consolidado se medirá en CI.
 
 ### Paso 33: Layouts y acciones del cuerpo principal del shell
-- [ ] Cubrir ramas observables de `MainShellBody` para layouts compacto y de escritorio, callbacks de workspace, grabación y cierre del drawer.
-- [ ] Ejecutar las suites focales, análisis estático y CI; investigar y corregir cualquier fallo antes de integrar.
-- [ ] Medir el delta oficial LCOV de `lib/core/` + `lib/features/` y registrar las métricas post-merge.
+- [x] Cubrir guardado de workspace, navegación a rack y transiciones de grabación con callbacks de `MainShellBody`; suite focal 9/9, análisis limpio y archivo de test 386 LOC.
+- [x] Medir en CI #1548: `main_shell_body.dart` 219/290 → 228/290 (+9); combinado 73.823/82.886 (89,0657%), +12 netas.
+- [x] CI post-merge #1549 y secret scan #573 terminaron verdes; artifact LCOV publicado. Comparte el commit de PR #1033; la extracción local exacta del artefacto queda pendiente por límite temporal de aprobaciones.
 - [ ] Mantener este objetivo y el issue #810 abiertos hasta que la cobertura combinada alcance 90%.
 
-Especificación y plan de implementación: [DOC-QA01-2026-033](../03_technical_specifications/qa01_main_shell_body_coverage_33.md) y [PLAN-QA01-NAVIGATION-2026-033](plan_qa01_main_shell_body_coverage_33.md). El artefacto LCOV post-merge de CI #1547 reporta `lib/core/` 16.668/18.608 (89,5744%), `lib/features/` 57.143/64.278 (88,8998%) y combinado 73.811/82.886 (89,0512%); faltan 787 líneas cubiertas netas para 90%. El escaneo de secretos #571 pasó; el build macOS de CI #1547 aún estaba en curso al registrar la cifra.
+Especificación y plan de implementación: [DOC-QA01-2026-033](../03_technical_specifications/qa01_main_shell_body_coverage_33.md) y [PLAN-QA01-NAVIGATION-2026-033](plan_qa01_main_shell_body_coverage_33.md). El LCOV post-merge confirmado de CI #1547 reporta `lib/core/` 16.668/18.608 (89,5744%), `lib/features/` 57.143/64.278 (88,8998%) y combinado 73.811/82.886 (89,0512%); faltaban 787 líneas. Todos los jobs y el escaneo de secretos #571 pasaron. PR #1033 se integró como `8bb370c7e9cab2c8f1bd7aa13ca8ca960306cc1e`; LCOV post-merge #1549 pendiente.
+
+### Paso 34: Acciones delegadas del ViewModel del afinador
+- [ ] Cubrir invocaciones públicas no ejecutadas de `TunerVmActionsMixin` con aserciones sobre estado y resultado, sin alterar producción.
+- [ ] Ejecutar suites focales, análisis estático y CI; investigar y resolver cualquier fallo reproducible.
+- [ ] Registrar el delta LCOV oficial de `lib/core/` + `lib/features/` y el estado de #810.
+
+Especificación y plan: [DOC-QA01-2026-034](../03_technical_specifications/qa01_tuner_actions_mixin_coverage_34.md) y [PLAN-QA01-TUNER-2026-034](plan_qa01_tuner_actions_mixin_coverage_34.md). Baseline oficial del PR anterior #1033: `tuner_vm_actions_mixin.dart` 314/384 (70 líneas pendientes); global combinado 73.823/82.886 (89,0657%); baseline post-merge #1549 pendiente de validar.
 - [x] CI #1219 LCOV consolidado: `main_shell_file_actions.dart` pasó de 190/279 a 218/279 (+28); `core/` + `features/` pasó de 67.575/77.778 (86,8819%) a 67.606/77.778 (86,9218%), +31. PR #931 se fusionó en `qa` como `81acf5c7ea5746f482b57d9ca4927f5c7c5fe6ec`; suites, análisis, builds y pruebas de integración verdes. Benchmark DSP-05 macOS seguía en cola al fusionar; Ubuntu pasó.
 
 ### Paso 9: Sugerencias de comandos del shell
