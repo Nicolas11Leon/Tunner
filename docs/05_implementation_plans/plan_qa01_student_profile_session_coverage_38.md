@@ -41,7 +41,7 @@ Aumentar la cobertura verificable de `student_profile_session.dart`, actualmente
 ### Paso 3: Verificación y ciclo CI
 
 - [x] Suite focal 13/13 (94/94 líneas local); regresión de diálogo 2/2; analyzer, formato, `git diff --check` y límite LOC limpios.
-- [ ] Revisar CI, secret scan y cobertura oficial; corregir cualquier fallo reproducible.
+- [x] CI #1563 y secret scan #588 verdes; LCOV oficial `student_profile_session.dart` 94/94 (+59) y combinado 74.066/82.886 (+61 netas, 89,3589%); 532 líneas pendientes.
 - [ ] Integrar en `qa` solo con checks verdes y registrar el delta post-merge.
 
 ## 4. Estrategia de Rollback

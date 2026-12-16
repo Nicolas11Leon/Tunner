@@ -66,7 +66,8 @@ La suite ejercita `StudentProfileSession` con un `TunerVmContext` controlado y v
 - [x] Cubrir carga inicial/existente, persistencia y selección/creación.
 - [x] Cubrir límites y errores del almacén con aserciones de estado posterior.
 - [x] Suite focal 13/13; LCOV local 94/94; regresión existente 2/2; analyzer limpio; test 332 LOC (<700).
-- [ ] Confirmar CI, secret scan y LCOV oficial; integrar en `qa` solo con checks verdes.
+- [x] CI #1563 y secret scan #588 verdes; LCOV oficial: sesión 94/94 (+59) y combinado 74.066/82.886 (+61 netas, 89,3589%).
+- [ ] Confirmar CI post-merge; integrar en `qa` solo con checks verdes.
 
 ## 7. Referencias Técnicas y Bibliografía
 
@@ -74,3 +75,4 @@ La suite ejercita `StudentProfileSession` con un `TunerVmContext` controlado y v
 2. `lib/features/pedagogy_profiles/domain/student_profile.dart`
 3. `lib/features/pedagogy_profiles/domain/i_student_profile_store.dart`
 4. LCOV post-merge CI #1562: `student_profile_session.dart` 35/94; combinado `core/` + `features/` 74.005/82.886 (89,2853%).
+5. LCOV oficial del PR #1039: `student_profile_session.dart` 94/94; combinado `core/` + `features/` 74.066/82.886 (89,3589%).
