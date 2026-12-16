@@ -286,4 +286,13 @@ CI #1215 pasó todos los jobs para PR #929; cobertura global reportada: `75.766/
 - [x] Shards, integración, análisis, builds y secret scan pasaron. DSP-05 macOS falló inicialmente por una variación de +35,5% en p50 comparando fuentes nativas idénticas; el rerun del job pasó.
 - [x] `flutter analyze --no-pub --no-fatal-infos` limpio; formato limpio.
 - [x] PR draft #1029 abierta contra `qa` y marcada lista para revisión.
-- [ ] Integrar PR #1029 en `qa`; después verificar CI post-merge y seguir con 956 líneas pendientes sin cerrar #810.
+- [x] PR #1029 integrada en `qa` mediante squash como `d025eb54cab9d34380cc68602ad8cc18f73b0629`; CI #1538 y secret scan #562 post-merge pasaron todos los checks.
+- [x] El LCOV post-merge confirma `core/` 16.668/18.608 (89,5744%), `features/` 56.974/64.278 (88,6369%) y combinado 73.642/82.886 (88,8473%). Restan 956 líneas cubiertas para llegar al 90%; #810 permanece abierta.
+
+### Paso 30: Acciones de la paleta universal de comandos
+- [ ] Línea base LCOV post-merge #1538: `studio_command_catalog_builder.dart` 74/142 (52,1%); el combinado `core/` + `features/` está en 73.642/82.886 (88,8473%).
+- [x] Especificación y plan redactados antes de añadir pruebas.
+- [x] Añadir pruebas de comportamiento para transporte, BPM, grabación, navegación, calibración A4, persistencia y callbacks de interfaz; Tap Tempo abre y cierra correctamente; se cubren los caminos de éxito y fallo del feedback de guardado.
+- [x] Suite focal nueva 4/4 y suite existente de paleta 2/2; analyzer limpio, formato limpio, diff limpio y 214 LOC. LCOV focal comparable: `studio_command_catalog_builder.dart` 70/140 → 99/140 (+29 líneas).
+- [ ] Mantener producción sin cambios salvo que una prueba revele un defecto real y reproducible.
+- [ ] Abrir una PR contra `qa`, inspeccionar CI completo, corregir fallos reales y registrar la cobertura post-merge. #810 continúa abierta.
