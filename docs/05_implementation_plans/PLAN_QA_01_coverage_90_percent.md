@@ -241,3 +241,13 @@ CI #1215 pasó todos los jobs para PR #929; cobertura global reportada: `75.766/
 - [x] CI #1520 deja `native_audio_engine_pcm.dart` en 204/297 (68,69%) y el LCOV combinado `core/` + `features/` en 73.387/82.884 (88,5418%); faltan 1.209 líneas cubiertas al denominador actual.
 - [x] Suite focal de 5 tests aprobada; analyzer limpio; unión por línea con CI #1520 sube `native_audio_engine_pcm.dart` 204/297 → 239/297 (+35), sin producción modificada.
 - [ ] Integrar un PR en `qa` con CI verde y actualizar el LCOV consolidado de #810.
+
+### Paso 24: Validaciones del wrapper Native PCM
+- [x] CI #1522 pasó todos los checks y PR #1024 se integró en `qa` como `da0c2d2cdf82b92c6732fa0593b445708831b6b5`.
+- [x] LCOV combinado `core/` + `features/`: 73.422/82.884 (88,584%); `native_audio_engine_pcm.dart` 239/297 (80,47%), +35 frente a CI #1520.
+- [x] Suite focal de 5 tests aprobada; analyzer limpio; no se modificó producción.
+
+### Paso 25: Rutas de presentación del reporte de práctica
+- [x] LCOV de CI #1522 deja `practice_report_modal.dart` en 278/367 (75,75%).
+- [x] Prueba focal de widget aprobada; analyzer y formato limpios. Unión por línea con CI #1522: `practice_report_modal.dart` 278/367 → 314/367 (+36; 85,56%), sin cambios de producción.
+- [ ] Integrar un PR en `qa` con CI verde y actualizar el déficit de #810.
