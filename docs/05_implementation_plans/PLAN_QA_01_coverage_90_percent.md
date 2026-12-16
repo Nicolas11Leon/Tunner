@@ -188,9 +188,20 @@ Especificación y plan: [DOC-QA01-2026-038](../03_technical_specifications/qa01_
 - [x] Auditar controladores y suites; no existe suite directa para este controlador.
 - [x] Especificación y plan redactados antes de modificar pruebas.
 - [x] Suite focal 9/9 y regresión Ebbinghaus 2/2; LCOV focal aislado del controlador 127/205. Analyzer, formato y diff check limpios; 203 LOC.
-- [ ] CI, secret scan y LCOV oficiales verdes; integrar en `qa` y registrar post-merge.
+- [x] PR #1040 integrada por squash como `9f1654d7ac034bae5f4399f974e05fc80dae28d2`; CI #1566 y secret scan #591 pasaron todos los checks, incluidos cuatro shards, análisis/cobertura, Sonar, integration, MCP AOT, DSP-05 y builds multiplataforma.
+- [x] LCOV oficial de PR #1040: controlador `tuner_pedagogy_session_controller.dart` 150/205 → 175/205 (+25); combinado 74.066/82.886 → 74.105/82.886 (+39 netas, 89,4059%); restan 493 líneas para 90%.
+- [ ] Confirmar CI post-merge #1568, secret scan #593 y LCOV post-merge; #810 permanece abierta hasta 90%.
 
 Especificación y plan: [DOC-QA01-2026-039](../03_technical_specifications/qa01_tuner_pedagogy_session_coverage_39.md) y [PLAN-QA01-TUNER-PEDAGOGY-2026-039](plan_qa01_tuner_pedagogy_session_coverage_39.md).
+
+### Paso 40: Ticker y telemetría de la consola DJ
+- [x] Baseline LCOV oficial PR #1040: `dj_vm_ticker_telemetry_controller.dart` 37/99; combinado 74.105/82.886 (89,4059%), 493 líneas pendientes.
+- [x] Auditar suites y controlador; no existe suite directa.
+- [x] Especificación y plan redactados antes de añadir pruebas.
+- [x] Suite focal 6/6; cubre fase, visibilidad/disposición, persistencia, dos decks, tick inactivo y grabación desde buffer; LCOV focal 72/99. Analyzer/formato/diff limpios; 112 LOC.
+- [ ] CI, secret scan y LCOV oficiales verdes; integrar en `qa` y registrar post-merge.
+
+Especificación y plan: [DOC-QA01-2026-040](../03_technical_specifications/qa01_dj_ticker_telemetry_coverage_40.md) y [PLAN-QA01-DJ-TICKER-2026-040](plan_qa01_dj_ticker_telemetry_coverage_40.md).
 - [x] CI #1219 LCOV consolidado: `main_shell_file_actions.dart` pasó de 190/279 a 218/279 (+28); `core/` + `features/` pasó de 67.575/77.778 (86,8819%) a 67.606/77.778 (86,9218%), +31. PR #931 se fusionó en `qa` como `81acf5c7ea5746f482b57d9ca4927f5c7c5fe6ec`; suites, análisis, builds y pruebas de integración verdes. Benchmark DSP-05 macOS seguía en cola al fusionar; Ubuntu pasó.
 
 ### Paso 9: Sugerencias de comandos del shell
