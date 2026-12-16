@@ -166,10 +166,21 @@ Especificación y plan: [DOC-QA01-2026-036](../03_technical_specifications/qa01_
 - [x] Especificación y plan redactados antes de añadir pruebas; sin cambios de producción.
 - [x] Cubrir append vacío/no vacío, fuentes de bytes inline/workspace/gateway, lookup de paquetes, apertura y append de notación, audio comprimido, transcripción y fallos.
 - [x] Suite focal 14/14; cobertura local del handler 118/142; análisis completo limpio; archivo 505 LOC; formato y `git diff --check` limpios.
-- [ ] CI y secret scan del PR verdes; registrar delta oficial de LCOV antes de integrar.
-- [ ] Integrar en `qa`, confirmar CI post-merge y mantener #810 abierta mientras no se alcance 90%.
+- [x] CI #1561 y secret scan #586 pasaron todos los checks. LCOV oficial: handler 118/142 (+44), combinado 73.994/82.886 (+34 netas, 89,2729%); restan 604 líneas cubiertas para 90%.
+- [x] PR #1038 integrada por squash en `qa` como `4aa0da42492cb8f59665e72ef087bf9dfb557598`; CI post-merge #1562 y secret scan #587 pasaron todos los jobs.
+- [x] LCOV post-merge #1562: handler 118/142; `core/` + `features/` 74.005/82.886 (89,2853%), +45 frente a #1558; restan 593 líneas para el 90%. #810 continúa abierta.
 
 Especificación y plan: [DOC-QA01-2026-037](../03_technical_specifications/qa01_tuner_score_drag_drop_coverage_37.md) y [PLAN-QA01-SCORE-DND-2026-037](plan_qa01_tuner_score_drag_drop_coverage_37.md).
+
+### Paso 38: Sesión de perfiles de estudiante
+- [x] Línea base LCOV post-merge #1562: `student_profile_session.dart` 35/94 (37,2%); combinado 74.005/82.886 (89,2853%), 593 líneas pendientes.
+- [x] Auditar que no existe suite directa; hay solo un mock de la clase en una prueba de diálogo.
+- [x] Redactar la especificación y el plan antes de añadir código de prueba.
+- [x] Cubrir carga, restauración, persistencia, cambio/creación de perfil, migración de motivación y errores del store; suite focal 13/13 con 94/94 líneas locales y regresión 2/2.
+- [x] CI #1563 y secret scan #588 pasaron todos los checks. LCOV oficial: `student_profile_session.dart` 35/94 → 94/94 (+59); `core/` + `features/` 74.005/82.886 → 74.066/82.886 (+61 netas, 89,3589%); restan 532 líneas para 90%.
+- [ ] Integrar en `qa`, confirmar CI post-merge y mantener #810 abierta mientras no se alcance el 90%.
+
+Especificación y plan: [DOC-QA01-2026-038](../03_technical_specifications/qa01_student_profile_session_coverage_38.md) y [PLAN-QA01-STUDENT-PROFILE-2026-038](plan_qa01_student_profile_session_coverage_38.md).
 - [x] CI #1219 LCOV consolidado: `main_shell_file_actions.dart` pasó de 190/279 a 218/279 (+28); `core/` + `features/` pasó de 67.575/77.778 (86,8819%) a 67.606/77.778 (86,9218%), +31. PR #931 se fusionó en `qa` como `81acf5c7ea5746f482b57d9ca4927f5c7c5fe6ec`; suites, análisis, builds y pruebas de integración verdes. Benchmark DSP-05 macOS seguía en cola al fusionar; Ubuntu pasó.
 
 ### Paso 9: Sugerencias de comandos del shell
