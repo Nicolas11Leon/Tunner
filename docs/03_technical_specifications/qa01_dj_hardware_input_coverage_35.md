@@ -14,13 +14,13 @@
 
 Esta tranche de QA-01 añade pruebas unitarias focalizadas para las rutas del controlador de hardware DJ que aún no ejercitan las suites actuales. El objetivo es medir y mejorar cobertura de líneas sin alterar el comportamiento del producto.
 
-El CI #1550 registró 246 de 316 líneas cubiertas para `dj_vm_hardware_input_controller.dart`, con 70 líneas ejecutables pendientes. La cifra se volverá a medir con LCOV del CI de la nueva PR, que será la fuente de verdad.
+El CI #1550 registró 246 de 316 líneas cubiertas para `dj_vm_hardware_input_controller.dart`, con 70 líneas ejecutables pendientes. El artefacto LCOV oficial de la PR #1035 (CI #1553) ya reporta 275/316 (+29); la cobertura combinada pasó de 73.914/82.886 a 73.955/82.886 (89,2250%). Los jobs de macOS siguen pendientes, por lo que el LCOV post-merge aún no está disponible.
 
 ## 2. Contexto del Problema y Justificación Teórica
 
 ### 2.1 Planteamiento del Problema
 
-El controlador conecta entradas de teclado y gamepad con el modo de aprendizaje, mapeo de zonas, acciones de decks, sampler, loops, cue monitor y showcase. Las suites funcionales existentes ejercitan algunas acciones de alto nivel, pero el LCOV oficial muestra rutas sin ejecución en validaciones de foco, entradas capturadas, alternancias de hardware, loop roll, split cue y acciones delegadas.
+El controlador conecta entradas de teclado y gamepad con el modo de aprendizaje, mapeo de zonas, acciones de decks, sampler, loops, cue monitor y showcase. Las suites funcionales existentes ejercitan algunas acciones de alto nivel, pero el LCOV oficial muestra rutas sin ejecución en validaciones de foco, entradas capturadas, alternancias de hardware, loop roll, split cue y acciones delegadas. Un test widget reprodujo que el atajo del deck se ejecutaba mientras un `TextField` tenía el foco: el nodo primario es un `Focus` descendiente de `EditableText`, no el widget `EditableText` mismo.
 
 ### 2.2 Fundamento Teórico / Físico / Musical
 
@@ -30,7 +30,7 @@ No aplica una fórmula DSP nueva. La validación observa transiciones de estado 
 
 ### 3.1 Comportamiento del Sistema y Requerimientos
 
-- **REQ-01:** Una entrada de tecla debe ignorarse si el controlador está dispuesto o el foco actual es editable.
+- **REQ-01:** Una entrada de tecla debe ignorarse si el controlador está dispuesto o cualquier editor `EditableText` contiene el foco primario.
 - **REQ-02:** En modo aprendizaje, una tecla debe registrarse como entrada capturada sin ejecutar una acción del deck.
 - **REQ-03:** La selección de zona y token debe delegar el mapeo y persistirlo mediante el transporte existente.
 - **REQ-04:** Las operaciones de loop roll deben guardar y restaurar estado, incluyendo el camino de seek cuando el reproductor no admite regiones nativas.
@@ -57,7 +57,7 @@ Las pruebas inyectarán los reproductores y sintetizadores en memoria ya disponi
 
 ### 4.3 Capa de Presentación (Presentation Layer)
 
-Las pruebas conducirán el `DjConsoleViewModel` y sus delegados mediante API pública, verificando efectos observables y ramas del `DjVmHardwareInputController`.
+Las pruebas conducirán el `DjConsoleViewModel` y sus delegados mediante API pública, verificando efectos observables y ramas del `DjVmHardwareInputController`. La corrección de producción inspecciona el ancestro `EditableText` del foco primario para evitar que los atajos intercepten texto del usuario.
 
 ## 5. Criterios de Rendimiento y Benchmarking
 
@@ -67,10 +67,11 @@ Las pruebas conducirán el `DjConsoleViewModel` y sus delegados mediante API pú
 
 ## 6. Plan de Pruebas y Validación (QA)
 
-- [ ] Cubrir los casos de teclado, mapeo, loop roll, split cue y acciones delegadas que siguen faltando.
-- [ ] Mantener el archivo de prueba por debajo de 700 líneas.
-- [ ] Ejecutar la suite focal y `flutter analyze` localmente.
-- [ ] Revisar el LCOV y todos los checks de CI antes de merge.
+- [x] Cubrir teclado, modo aprendizaje, mapeo, loop roll, sampler PCM, automix, cue y acciones delegadas.
+- [x] Verificar que el atajo no se dispara mientras un `TextField` tiene el foco y corregir la búsqueda del ancestro `EditableText`.
+- [x] Mantener el archivo de prueba por debajo de 700 líneas.
+- [x] Ejecutar la suite focal (9/9) y `flutter analyze --no-pub --no-fatal-infos` completo sin issues.
+- [ ] Revisar LCOV del nuevo head y todos los checks de CI antes de merge.
 
 ## 7. Referencias Técnicas y Bibliografía
 

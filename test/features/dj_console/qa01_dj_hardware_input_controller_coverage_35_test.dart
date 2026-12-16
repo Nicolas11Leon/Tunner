@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tunner/features/audio_synthesizer/data/memory_audio_synthesizer_service.dart';
@@ -106,6 +107,27 @@ void main() {
         viewModel.injectGamepadInput('unmapped-button', isDown: false);
       },
     );
+
+    testWidgets('editable text focus prevents hardware shortcut dispatch', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        const MaterialApp(home: Scaffold(body: TextField(autofocus: true))),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byType(TextField));
+      await tester.pump();
+      final handled = viewModel.handleKeyEvent(
+        const KeyDownEvent(
+          physicalKey: PhysicalKeyboardKey.keyW,
+          logicalKey: LogicalKeyboardKey.keyW,
+          timeStamp: Duration.zero,
+        ),
+      );
+
+      expect(handled, isFalse);
+      expect(viewModel.deckA.isPlaying, isFalse);
+    });
 
     test(
       'keymap profile is applied and a mapped key dispatches its action',

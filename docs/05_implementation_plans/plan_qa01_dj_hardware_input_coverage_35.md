@@ -18,7 +18,9 @@ Aumentar la cobertura de líneas del controlador DJ mediante casos deterministas
 ### 1.2 Límites del Alcance
 
 - **Incluido (In-Scope):** Especificación, plan y una suite unitaria focal inferior a 700 líneas.
-- **Excluido (Out-of-Scope):** Cambios de comportamiento, producción, dependencias, arquitectura, documentación de casos de uso para nuevas funciones y ADRs.
+- **Excluido (Out-of-Scope):** Cambios de comportamiento adicionales, dependencias, arquitectura, documentación de casos de uso para nuevas funciones y ADRs.
+
+La comprobación previa de foco falló de forma reproducible en el test widget. Se incluye corregirla buscando el ancestro `EditableText` y verificar que la tecla no se despacha mientras el campo tiene el foco.
 
 ## 2. Análisis de Dependencias y Tecnologías
 
@@ -37,14 +39,15 @@ Aumentar la cobertura de líneas del controlador DJ mediante casos deterministas
 
 ### Paso 3: Capa de Presentación
 
-- [ ] Cubrir foco de teclado, aprendizaje, mapeo y alternancias de hardware.
-- [ ] Cubrir loop roll, split cue y delegación de acciones seleccionadas.
+- [x] Cubrir foco editable, aprendizaje, mapeo y alternancias de hardware.
+- [x] Cubrir loop roll, sampler PCM, automix, cue y delegación de acciones seleccionadas.
 
 ### Paso 4: Pruebas, Verificación y Limpieza
 
-- [ ] Ejecutar suite focal, formatter y `flutter analyze`.
-- [ ] Comparar cobertura focal del archivo con LCOV previo y validar CI completo.
-- [ ] Registrar resultado oficial y cerrar el plan al completar CI.
+- [x] Suite focal actual 9/9, formatter limpio y `flutter analyze --no-pub --no-fatal-infos` completo sin issues.
+- [x] LCOV oficial del head inicial CI #1553: `dj_vm_hardware_input_controller.dart` 246/316 → 275/316 (+29); global 73.955/82.886 (89,2250%), +41 netas.
+- [ ] Revalidar CI/LCOV del head actualizado tras la corrección del foco editable.
+- [ ] Registrar resultado post-merge y cerrar el plan al completar CI.
 
 ## 4. Estrategia de Rollback
 
@@ -53,7 +56,7 @@ Aumentar la cobertura de líneas del controlador DJ mediante casos deterministas
 
 ## 5. Criterios de Aceptación
 
-- [ ] La suite focal pasa y el archivo queda bajo 700 líneas.
-- [ ] `flutter analyze` termina sin problemas.
+- [x] La suite focal actual pasa 9/9 y el archivo queda bajo 700 líneas.
+- [x] `flutter analyze` completo termina sin problemas.
 - [ ] La nueva PR pasa todos los jobs y el escaneo de secretos.
 - [ ] El LCOV oficial confirma la cobertura obtenida y la documentación refleja esa medida.
