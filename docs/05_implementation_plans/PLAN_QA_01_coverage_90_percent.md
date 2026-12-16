@@ -449,6 +449,7 @@ Especificación y plan: [DOC-QA01-2026-044](../03_technical_specifications/qa01_
 - [x] Ampliar la suite UI con presets Natural/Pop conservando raíz, selección de escala, sliders de retune/corrección/mezcla y cierre de la ruta modal. No se cambia producción ni DSP.
 - [x] Suite focal 15/15; `vocal_autotune_modal.dart` 414/471 en LCOV focal (+12); análisis sin issues, formato y `git diff --check` limpios. Archivo de pruebas: 434 LOC.
 - [x] CI posmerge #1591 terminó en verde (shards, análisis/cobertura, integración, builds, DSP nativo y MCP AOT; DSP-05 no aplica al posmerge); secret scan #616 aprobado.
+- [x] CI del PR #1056 LCOV oficial: combinado 74.363/82.887 (89,7161%), +26 líneas netas y 236 pendientes; el modal queda en 424/471.
 - [ ] Confirmar artefacto LCOV oficial posmerge #1591 y actualizar cobertura combinada vigente.
 - [ ] Abrir PR cuando #1591 y secret scan #616 cierren; revisar CI, corregir fallos e integrar por squash a `qa`. Mantener #810 abierta hasta 90%.
 
