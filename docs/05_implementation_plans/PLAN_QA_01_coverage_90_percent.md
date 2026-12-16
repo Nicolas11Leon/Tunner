@@ -429,6 +429,14 @@ Especificación y plan: [DOC-QA01-2026-042](../03_technical_specifications/qa01_
 - [x] Suite focal 5/5: acciones de los cinco menús, toggles, navegación y About; `studio_desktop_menus.dart` 164/164 (100%) en LCOV aislado.
 - [x] Reproducir y corregir overflow horizontal de la cabecera About mediante `Expanded`; el test verifica que `tester.takeException()` sea nulo.
 - [x] `flutter analyze` sin issues, test 225 LOC, formato Dart y `git diff --check` limpios.
-- [x] CI #1576 y secret scan #601 pasaron todos los checks. DSP-05 macOS falló inicialmente por C worker p50 +23,3% (+27 μs), mientras submit-to-snapshot mejoró 3,0% (-77 μs); sin cambios DSP, al repetir el benchmark pasó. LCOV oficial del PR: componente 164/164 (100%), combinado 74.316/82.887 (89,6594%), +59 líneas netas frente al baseline post-merge y 283 líneas pendientes para el 90%. PR #1044 lista para integrar en `qa`; seguimiento posmerge pendiente.
+- [x] CI #1576 y secret scan #601 pasaron todos los checks. DSP-05 macOS falló inicialmente por C worker p50 +23,3% (+27 μs), mientras submit-to-snapshot mejoró 3,0% (-77 μs); sin cambios DSP, al repetir el benchmark pasó. LCOV oficial del PR: componente 164/164 (100%), combinado 74.316/82.887 (89,6594%), +59 líneas netas frente al baseline post-merge y 283 líneas pendientes para el 90%. PR #1044 se integró por squash en `qa` como `231ff1baa38d7f0c830672c45855326696433a5b`; CI post-merge #1588 produjo LCOV oficial 74.317/82.887 (89,6606%), 282 líneas pendientes; secret scan #613 pasó y build macOS continúa en curso.
 
 Especificación y plan: [DOC-QA01-2026-043](../03_technical_specifications/qa01_studio_desktop_menus_coverage_43.md) y [PLAN-QA01-DESKTOP-MENUS-2026-043](plan_qa01_studio_desktop_menus_coverage_43.md).
+
+### Paso 44: Comportamiento del árbol de navegación principal
+- [x] Baseline LCOV post-merge CI #1588: `main_shell_navigation_tree.dart` 175/239 (73,22%); combinado 74.317/82.887 (89,6606%), 282 líneas pendientes. Suites existentes cubren mapper y drag and drop con callback personalizado.
+- [x] Leer plantillas canónicas y redactar especificación/plan antes de editar pruebas.
+- [ ] Cubrir drop predeterminado unitario/batch, no-op y nodos ausentes; verificar selección/navegación pública.
+- [ ] CI, secret scan, LCOV oficial y post-merge; conservar #810 abierta hasta el 90%.
+
+Especificación y plan: [DOC-QA01-2026-044](../03_technical_specifications/qa01_main_shell_navigation_tree_coverage_44.md) y [PLAN-QA01-NAVIGATION-TREE-2026-044](plan_qa01_main_shell_navigation_tree_coverage_44.md).
