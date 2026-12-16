@@ -231,3 +231,8 @@ CI #1215 pasó todos los jobs para PR #929; cobertura global reportada: `75.766/
 - [x] Regresión MCP focal: 11 tests pasan; analyzer limpio; LCOV focal 82/184 → 163/184 (+81); no se modificó producción.
 - [x] CI #1517 LCOV por árbol: `core/` 16.668/18.608 (89,5744%), `features/` 56.697/64.276 (88,2087%), combinado 73.365/82.884 (88,5153%); handler 163/184 (88,59%). Restan 1.231 líneas para el 90% con el denominador actual.
 - [ ] Integrar en `qa` solo con CI verde. #810 continúa abierto y requiere otra tranche.
+
+### Paso 23: Atajos globales y DJ
+- [x] Artefacto LCOV de CI #1518 midió `main_shell_shortcuts.dart` en 72/157 (45,86%); cobertura combinada `core/` + `features/`: 73.352/82.884 (88,4996%).
+- [x] Añadir prueba focal de despacho y guardas para cada intent protegido; sin cambios de producción. Tres tests pasan, analyzer limpio; LCOV focal `main_shell_shortcuts.dart` sube 72/157 → 97/157 (+25).
+- [ ] Integrar en `qa` si CI queda verde y actualizar el porcentaje combinado. #810 sigue abierto hasta el 90%.
