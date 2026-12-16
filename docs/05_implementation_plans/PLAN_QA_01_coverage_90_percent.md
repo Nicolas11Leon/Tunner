@@ -131,9 +131,20 @@ Especificación y plan de implementación: [DOC-QA01-2026-033](../03_technical_s
 - [x] Cubrir acciones públicas de calibración/entrada, timbre, SoundFont, motivación de práctica y seguridad de monitoreo; test focal 5/5 y 30 líneas nuevas del mixin ejecutadas.
 - [x] Análisis sin issues, formato y diff limpios; archivo de test en 158 LOC.
 - [x] CI #1550 reporta `tuner_vm_actions_mixin.dart` 314/384 → 344/384 (+30) y global 73.914/82.886 (89,1755%), +91 líneas netas respecto al LCOV post-merge #1549; 684 líneas pendientes.
-- [ ] Completar todos los jobs (build macOS pendiente), integrar la PR y registrar su CI/LCOV post-merge.
+- [x] CI #1551 y secret scan #575 completaron todos sus jobs, incluido macOS y DSP-05 AOT; PR #1034 se integró mediante squash en `qa` como `1d03ccc23702ce431b34b1d552ff754119ee4e67`.
+- [ ] Registrar CI #1552 y el LCOV post-merge; mantener #810 abierto hasta alcanzar el 90%.
 
 Especificación y plan: [DOC-QA01-2026-034](../03_technical_specifications/qa01_tuner_actions_mixin_coverage_34.md) y [PLAN-QA01-TUNER-2026-034](plan_qa01_tuner_actions_mixin_coverage_34.md). El punto de partida post-merge #1033 fue 73.823/82.886 (89,0657%). #810 sigue abierto.
+
+### Paso 35: Entradas físicas del controlador DJ
+- [x] Línea base CI #1550: `dj_vm_hardware_input_controller.dart` 246/316 (77,85%); combinado 73.914/82.886 (89,1755%), 684 líneas pendientes.
+- [x] Especificación y plan redactados antes de añadir la suite.
+- [x] Añadir 8 casos focales para alternancias, foco/teclas, modo aprendizaje y mapeo, loop roll, sampler PCM, automix, cue y acciones de deck.
+- [x] Suite focal 8/8; `flutter analyze --no-pub --no-fatal-infos` limpio; archivo de prueba 218 LOC. La medición local aislada cubre 161/316 líneas del controlador y no se compara directamente con LCOV consolidado.
+- [ ] Medir la unión con LCOV de CI, registrar cobertura oficial y revisar todos los checks.
+- [ ] Abrir PR a `qa` al completar validación y actualizar el estado tras merge.
+
+Especificación y plan: [DOC-QA01-2026-035](../03_technical_specifications/qa01_dj_hardware_input_coverage_35.md) y [PLAN-QA01-DJ-HARDWARE-2026-035](plan_qa01_dj_hardware_input_coverage_35.md). El CI post-merge #1034 (run #1552) está en curso; #810 permanece abierto hasta el 90%.
 - [x] CI #1219 LCOV consolidado: `main_shell_file_actions.dart` pasó de 190/279 a 218/279 (+28); `core/` + `features/` pasó de 67.575/77.778 (86,8819%) a 67.606/77.778 (86,9218%), +31. PR #931 se fusionó en `qa` como `81acf5c7ea5746f482b57d9ca4927f5c7c5fe6ec`; suites, análisis, builds y pruebas de integración verdes. Benchmark DSP-05 macOS seguía en cola al fusionar; Ubuntu pasó.
 
 ### Paso 9: Sugerencias de comandos del shell
