@@ -44,9 +44,8 @@ Aumentar la cobertura de líneas de `lib/features/tuner/presentation/tuner_scree
 - [ ] No atribuir el LCOV local focal a la cobertura global de CI.
 
 ### Paso 4: Integración
-- [ ] Abrir un único PR a `qa` y revisar cada job fallido antes de cualquier reintento.
-- [ ] Corregir fallos reproducibles y esperar todos los checks requeridos en verde.
-- [ ] Integrar el PR y registrar el LCOV consolidado del artefacto de CI.
+- [x] Abrir el PR #1026 hacia `qa`; revisar los fallos locales y corregir el overflow de calibración. CI #1527 y secret scan #551 pasaron todos los checks.
+- [ ] Integrar el PR y mantener el registro oficial de cobertura consolidada.
 - [ ] Mantener abierta la issue #810 hasta llegar al umbral combinado de 90%.
 
 ## 4. Estrategia de Rollback

@@ -252,5 +252,5 @@ CI #1215 pasó todos los jobs para PR #929; cobertura global reportada: `75.766/
 - [x] Cubrir con widgets los callbacks del toolbar Pro, las seis opciones del menú DSP, los accesos de Composition y Production y el descarte del banner de error de captura.
 - [x] La interacción de calibración reveló y corrigió un overflow horizontal de 18 px en la cabecera de `MicrophoneCalibrationModal`; el título y subtítulo se adaptan al ancho disponible con ellipsis.
 - [x] Suite independiente de 209 LOC y 4 pruebas aprobadas; las suites relacionadas pasan 14/14. `flutter analyze --no-pub` no reportó incidencias; formato y `git diff --check` limpios. `tuner_screen.dart` pasa de 482/573 a 532/573 (+50 líneas).
-- [x] Unión local por línea con LCOV CI #1525: `core/` + `features/` = 73.646/82.884 (88,8543%); déficit estimado de 950 líneas. Esta proyección local no sustituye al LCOV consolidado de CI.
-- [ ] Integrar un solo PR tras CI verde y actualizar el déficit con el LCOV consolidado. Mantener #810 abierta hasta alcanzar el 90%.
+- [x] CI #1527 pasó todos los checks y secret scan #551 aprobó. El LCOV consolidado `core/` + `features/` reporta 73.536/82.886 (88,7194%); faltan 1.062 líneas para el 90%. `tuner_screen.dart` subió de 482/573 a 532/573 (+50).
+- [ ] Integrar el PR #1026 en `qa`. Mantener #810 abierta hasta alcanzar el 90%.

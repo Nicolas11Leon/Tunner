@@ -66,8 +66,8 @@ No se ejecutan benchmarks: no hay cambios de producción ni de procesamiento de 
 - [x] `flutter analyze --no-pub` sin incidencias.
 - [x] `dart format` aplicado y `git diff --check` limpio.
 - [x] La ruta de calibración ya no presenta el overflow horizontal reproducido en el test.
-- [ ] PR a `qa` con todos los checks de CI en verde.
-- [ ] Actualizar cobertura combinada solo con LCOV consolidado de CI.
+- [x] PR #1026 a `qa`; CI #1527 y secret scan #551 pasaron todos los checks.
+- [x] LCOV consolidado CI #1527: `core/` + `features/` = 73.536/82.886 (88,7194%); `tuner_screen.dart` 532/573 (+50). #810 sigue abierta; faltan 1.062 líneas.
 
 ## 7. Referencias Técnicas y Bibliografía
 
