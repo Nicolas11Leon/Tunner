@@ -85,13 +85,15 @@ typedef struct TunnerMasterPcmRing {
 } TunnerMasterPcmRing;
 
 typedef struct TunnerTrack {
-    uint32_t active;
-    uint32_t source_type;
+    atomic_uint_least32_t active;
+    atomic_uint_least32_t source_type;
     int32_t route_bus;
     uint32_t mute;
     uint32_t paused;
     uint32_t solo;
-    uint32_t loop_enabled;
+    atomic_uint_least32_t loop_enabled;
+    atomic_uint_least32_t rt_quiesce_count;
+    atomic_uint_least32_t rt_in_flight;
     uint32_t key_lock;
     float tempo_ratio;
     float pitch_semitones;

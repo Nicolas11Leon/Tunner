@@ -133,17 +133,18 @@ TUNNER_ENGINE_EXPORT int32_t tunner_engine_play_pcm_clip(
     }
 
     TunnerTrack* track = &engine->tracks[track_index];
-    if (track->source_type != TUNNER_SOURCE_PCM_CLIPS &&
-        track->source_type != TUNNER_SOURCE_DRONE_CLIP &&
-        track->source_type != TUNNER_SOURCE_TIMELINE_CLIP) {
+    uint32_t cur_source = atomic_load_explicit(&track->source_type, memory_order_acquire);
+    if (cur_source != TUNNER_SOURCE_PCM_CLIPS &&
+        cur_source != TUNNER_SOURCE_DRONE_CLIP &&
+        cur_source != TUNNER_SOURCE_TIMELINE_CLIP) {
+        uint32_t next_source = TUNNER_SOURCE_PCM_CLIPS;
         if (category == TUNNER_CLIP_CAT_DRONE) {
-            track->source_type = TUNNER_SOURCE_DRONE_CLIP;
+            next_source = TUNNER_SOURCE_DRONE_CLIP;
         } else if (category == TUNNER_CLIP_CAT_TIMELINE) {
-            track->source_type = TUNNER_SOURCE_TIMELINE_CLIP;
-        } else {
-            track->source_type = TUNNER_SOURCE_PCM_CLIPS;
+            next_source = TUNNER_SOURCE_TIMELINE_CLIP;
         }
-        track->active = 1u;
+        atomic_store_explicit(&track->source_type, next_source, memory_order_release);
+        atomic_store_explicit(&track->active, 1u, memory_order_release);
     }
 
     uint32_t sr = (engine->sample_rate > 0u) ? engine->sample_rate : 48000u;

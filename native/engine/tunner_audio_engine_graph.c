@@ -15,7 +15,7 @@ TUNNER_ENGINE_INTERNAL void _tunner_apply_command(
         case TUNNER_CMD_SET_TRACK_GAIN_DB:
             if (cmd->target_id < TUNNER_ENGINE_MAX_TRACKS) {
                 TunnerTrack* t = &engine->tracks[cmd->target_id];
-                t->active = 1u;
+                atomic_store_explicit(&t->active, 1u, memory_order_relaxed);
                 _tunner_ramp_set(
                     &t->gain_ramp,
                     _tunner_db_to_linear(cmd->value_f1),
@@ -27,14 +27,14 @@ TUNNER_ENGINE_INTERNAL void _tunner_apply_command(
         case TUNNER_CMD_SET_TRACK_PAN:
             if (cmd->target_id < TUNNER_ENGINE_MAX_TRACKS) {
                 TunnerTrack* t = &engine->tracks[cmd->target_id];
-                t->active = 1u;
+                atomic_store_explicit(&t->active, 1u, memory_order_relaxed);
                 _tunner_track_pan_set(&t->pan_ramp, cmd->value_f1, cmd->value_f2, sr);
             }
             break;
         case TUNNER_CMD_SET_TRACK_BINAURAL_PANNER:
             if (cmd->target_id < TUNNER_ENGINE_MAX_TRACKS) {
                 TunnerTrack* t = &engine->tracks[cmd->target_id];
-                t->active = 1u;
+                atomic_store_explicit(&t->active, 1u, memory_order_relaxed);
                 tunner_binaural_panner_set(
                     &t->binaural_panner,
                     cmd->value_u1,
@@ -51,7 +51,7 @@ TUNNER_ENGINE_INTERNAL void _tunner_apply_command(
                     target->sidechain_enabled = 0u;
                 } else if (cmd->aux_id < TUNNER_ENGINE_MAX_TRACKS &&
                     cmd->aux_id != cmd->target_id) {
-                    target->active = 1u;
+                    atomic_store_explicit(&target->active, 1u, memory_order_relaxed);
                     target->sidechain_key_track = cmd->aux_id;
                     target->sidechain_enabled = 1u;
                 }
@@ -133,10 +133,14 @@ TUNNER_ENGINE_INTERNAL void _tunner_apply_command(
         case TUNNER_CMD_SET_TRACK_SOURCE_SINE:
             if (cmd->target_id < TUNNER_ENGINE_MAX_TRACKS) {
                 TunnerTrack* t = &engine->tracks[cmd->target_id];
-                t->active = 1u;
+                atomic_store_explicit(&t->active, 1u, memory_order_relaxed);
                 t->sine_freq_hz = _tunner_clamp_f(cmd->value_f1, 1.0f, 20000.0f);
                 t->sine_amp = _tunner_clamp_f(cmd->value_f2, 0.0f, 4.0f);
-                t->source_type = cmd->value_u1 ? TUNNER_SOURCE_SINE : TUNNER_SOURCE_NONE;
+                atomic_store_explicit(
+                    &t->source_type,
+                    cmd->value_u1 ? TUNNER_SOURCE_SINE : TUNNER_SOURCE_NONE,
+                    memory_order_relaxed
+                );
             }
             break;
         case TUNNER_CMD_SET_TRACK_SOURCE:
@@ -156,8 +160,12 @@ TUNNER_ENGINE_INTERNAL void _tunner_apply_command(
                         atomic_store_explicit(&t->pcm_ring.write_idx, 0u, memory_order_relaxed);
                     }
                 }
-                t->source_type = cmd->value_u1;
-                t->active = (cmd->value_u1 != TUNNER_SOURCE_NONE) ? 1u : 0u;
+                atomic_store_explicit(&t->source_type, cmd->value_u1, memory_order_relaxed);
+                atomic_store_explicit(
+                    &t->active,
+                    (cmd->value_u1 != TUNNER_SOURCE_NONE) ? 1u : 0u,
+                    memory_order_relaxed
+                );
             }
             break;
         case TUNNER_CMD_SET_BUS_GAIN_DB:
@@ -240,7 +248,7 @@ TUNNER_ENGINE_INTERNAL void _tunner_apply_command(
         case TUNNER_CMD_SET_TRACK_EQ_BAND:
             if (cmd->target_id < TUNNER_ENGINE_MAX_TRACKS) {
                 TunnerTrack* t = &engine->tracks[cmd->target_id];
-                t->active = 1u;
+                atomic_store_explicit(&t->active, 1u, memory_order_relaxed);
                 tunner_dj_eq_set_band(
                     &t->eq,
                     cmd->aux_id,
@@ -262,7 +270,7 @@ TUNNER_ENGINE_INTERNAL void _tunner_apply_command(
         case TUNNER_CMD_SET_TRACK_FILTER:
             if (cmd->target_id < TUNNER_ENGINE_MAX_TRACKS) {
                 TunnerTrack* t = &engine->tracks[cmd->target_id];
-                t->active = 1u;
+                atomic_store_explicit(&t->active, 1u, memory_order_relaxed);
                 tunner_bipolar_filter_set(
                     &t->filter,
                     cmd->value_f1,
@@ -275,7 +283,7 @@ TUNNER_ENGINE_INTERNAL void _tunner_apply_command(
             if (cmd->target_id < TUNNER_ENGINE_MAX_TRACKS &&
                 engine->tracks[cmd->target_id].delay != NULL) {
                 TunnerTrack* t = &engine->tracks[cmd->target_id];
-                t->active = 1u;
+                atomic_store_explicit(&t->active, 1u, memory_order_relaxed);
                 tunner_stereo_delay_set(
                     t->delay,
                     cmd->value_u1,
@@ -297,7 +305,11 @@ TUNNER_ENGINE_INTERNAL void _tunner_apply_command(
             break;
         case TUNNER_CMD_SET_TRACK_LOOP:
             if (cmd->target_id < TUNNER_ENGINE_MAX_TRACKS) {
-                engine->tracks[cmd->target_id].loop_enabled = cmd->value_u1 ? 1u : 0u;
+                atomic_store_explicit(
+                    &engine->tracks[cmd->target_id].loop_enabled,
+                    cmd->value_u1 ? 1u : 0u,
+                    memory_order_release
+                );
             }
             break;
         case TUNNER_CMD_SET_BUS_REVERB:
@@ -372,7 +384,7 @@ TUNNER_ENGINE_INTERNAL void _tunner_pull_track_source(
     float* out_r,
     uint32_t frames
 ) {
-    switch (track->source_type) {
+    switch (atomic_load_explicit(&track->source_type, memory_order_relaxed)) {
         case TUNNER_SOURCE_SINE: {
             double phase = track->sine_phase;
             double inc = (double)TUNNER_TWO_PI_F * (double)track->sine_freq_hz /
@@ -501,7 +513,8 @@ TUNNER_ENGINE_INTERNAL void _tunner_pull_track_source(
                         out_l[i] = track->deck_buf_l[pos];
                         out_r[i] = track->deck_buf_r[pos];
                         pos++;
-                        if (pos >= total && track->loop_enabled) {
+                        if (pos >= total &&
+                            atomic_load_explicit(&track->loop_enabled, memory_order_relaxed)) {
                             pos = 0u;
                         }
                     } else {
