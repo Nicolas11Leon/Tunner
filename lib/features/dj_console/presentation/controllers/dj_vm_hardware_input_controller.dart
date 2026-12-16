@@ -41,7 +41,8 @@ class DjVmHardwareInputController {
   bool handleHardwareKeyEvent(KeyEvent event) {
     if (ctx.isDisposed || event is! KeyDownEvent) return false;
     final primaryFocus = FocusManager.instance.primaryFocus;
-    if (primaryFocus?.context?.widget is EditableText) {
+    if (primaryFocus?.context?.findAncestorWidgetOfExactType<EditableText>() !=
+        null) {
       return false;
     }
 
