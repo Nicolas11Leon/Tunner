@@ -12,6 +12,9 @@ external int _nativeHasMiniaudio();
 @Native<Int32 Function(Pointer<Void>)>(symbol: 'tunner_engine_start_duplex')
 external int _nativeStartDuplex(Pointer<Void> engine);
 
+@Native<Int32 Function(Pointer<Void>)>(symbol: 'tunner_engine_start_playback')
+external int _nativeStartPlayback(Pointer<Void> engine);
+
 @Native<Void Function(Pointer<Void>)>(symbol: 'tunner_engine_stop_duplex')
 external void _nativeStopDuplex(Pointer<Void> engine);
 

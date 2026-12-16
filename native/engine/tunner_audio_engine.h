@@ -220,6 +220,9 @@ TUNNER_ENGINE_EXPORT int32_t tunner_engine_select_cue_output_device(TunnerAudioE
  */
 TUNNER_ENGINE_EXPORT int32_t tunner_engine_start_duplex(TunnerAudioEngine* engine);
 
+/** Inicia el dispositivo playback-only sin abrir captura de audio. */
+TUNNER_ENGINE_EXPORT int32_t tunner_engine_start_playback(TunnerAudioEngine* engine);
+
 /**
  * Detiene y cierra el dispositivo full-duplex de miniaudio de forma segura.
  */

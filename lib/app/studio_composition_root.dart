@@ -400,6 +400,8 @@ class StudioCompositionRoot {
         audioEngine: audioEngine,
         audioTranscoder: audioTranscoder,
         graphEngine: nativeAudioEngine,
+        cueOutputDeviceIdProvider: () =>
+            audioMatrixService.matrix.cueOutputDevice?.id,
         logger: logger,
       ),
       audioSynthesizer: audioSynthesizerService,

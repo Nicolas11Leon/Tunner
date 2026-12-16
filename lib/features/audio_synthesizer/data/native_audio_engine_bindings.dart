@@ -19,6 +19,7 @@ abstract class _NativeEngineBindings implements INativeAudioEnginePort {
 
   late final _HasMiniaudioDart _hasMiniaudioFn;
   late final _StartDuplexDart _startDuplexFn;
+  late final _StartDuplexDart _startPlaybackFn;
   late final _StopDuplexDart _stopDuplexFn;
   late final _IsRunningDart _isRunningFn;
   late final _EnqueueScalarDart _enqueueScalarFn;
@@ -122,6 +123,10 @@ abstract class _NativeEngineBindings implements INativeAudioEnginePort {
         _startDuplexFn = dylib.lookupFunction<_StartDuplexC, _StartDuplexDart>(
           'tunner_engine_start_duplex',
         );
+        _startPlaybackFn = dylib
+            .lookupFunction<_StartDuplexC, _StartDuplexDart>(
+              'tunner_engine_start_playback',
+            );
         _stopDuplexFn = dylib.lookupFunction<_StopDuplexC, _StopDuplexDart>(
           'tunner_engine_stop_duplex',
         );
@@ -330,6 +335,7 @@ abstract class _NativeEngineBindings implements INativeAudioEnginePort {
         _res.destroyFn = _nativeDestroy;
         _hasMiniaudioFn = _nativeHasMiniaudio;
         _startDuplexFn = _nativeStartDuplex;
+        _startPlaybackFn = _nativeStartPlayback;
         _stopDuplexFn = _nativeStopDuplex;
         _isRunningFn = _nativeIsRunning;
         _enqueueScalarFn = _nativeEnqueueScalar;

@@ -186,16 +186,11 @@ TUNNER_ENGINE_INTERNAL void _tunner_ensure_context(void) {
 }
 #endif
 
-TUNNER_ENGINE_EXPORT int32_t tunner_engine_start_duplex(TunnerAudioEngine* engine) {
-    if (engine == NULL) {
-        return -1;
-    }
 #if TUNNER_HAS_MINIAUDIO
-    if (engine->device_initialized) {
-        return 0;
-    }
-    ma_device_id playback_device_id_obj;
-    ma_device_id* pPlaybackDeviceID = NULL;
+static ma_device_id* _tunner_resolve_playback_device(
+    TunnerAudioEngine* engine,
+    ma_device_id* device_id_out
+) {
     if (engine->selected_output_device_id[0] != '\0') {
         _tunner_ensure_context();
         if (g_tunner_ma_context_initialized) {
@@ -206,14 +201,73 @@ TUNNER_ENGINE_EXPORT int32_t tunner_engine_start_duplex(TunnerAudioEngine* engin
             if (ma_context_get_devices(&g_tunner_ma_context, &pPlaybackDeviceInfos, &playbackDeviceCount, &pCaptureDeviceInfos, &captureDeviceCount) == MA_SUCCESS) {
                 for (ma_uint32 i = 0; i < playbackDeviceCount; i++) {
                     if (strcmp(pPlaybackDeviceInfos[i].name, engine->selected_output_device_id) == 0) {
-                        playback_device_id_obj = pPlaybackDeviceInfos[i].id;
-                        pPlaybackDeviceID = &playback_device_id_obj;
-                        break;
+                        *device_id_out = pPlaybackDeviceInfos[i].id;
+                        return device_id_out;
                     }
                 }
             }
         }
     }
+    return NULL;
+}
+#endif
+
+TUNNER_ENGINE_EXPORT int32_t tunner_engine_start_playback(TunnerAudioEngine* engine) {
+    if (engine == NULL) return -1;
+#if TUNNER_HAS_MINIAUDIO
+    if (engine->device_initialized) return 0;
+    ma_device_id playback_device_id_obj;
+    ma_device_id* pPlaybackDeviceID = _tunner_resolve_playback_device(
+        engine, &playback_device_id_obj
+    );
+    if (engine->selected_output_device_id[0] != '\0' &&
+        pPlaybackDeviceID == NULL) {
+        return -2;
+    }
+    ma_device_config config = ma_device_config_init(ma_device_type_playback);
+    config.playback.format = ma_format_f32;
+    config.playback.channels = 2;
+    config.playback.pDeviceID = pPlaybackDeviceID;
+    config.sampleRate = engine->sample_rate;
+    config.periodSizeInFrames = engine->block_size;
+    config.dataCallback = _tunner_ma_duplex_callback;
+    config.pUserData = engine;
+
+    ma_result res = ma_device_init(NULL, &config, &engine->device);
+    if (res != MA_SUCCESS) return (int32_t)res;
+    engine->device_initialized = 1;
+    res = ma_device_start(&engine->device);
+    if (res != MA_SUCCESS) {
+        ma_device_uninit(&engine->device);
+        engine->device_initialized = 0;
+        return (int32_t)res;
+    }
+    const uint32_t playback_rate = engine->device.playback.internalSampleRate;
+    const uint32_t playback_period = engine->device.playback.internalPeriodSizeInFrames;
+    _tunner_latency_info_publish(
+        engine, engine->sample_rate, engine->block_size,
+        playback_rate, playback_period,
+        playback_rate > 0u && playback_period > 0u ? 1u : 0u
+    );
+    atomic_store_explicit(&engine->is_running, 1, memory_order_release);
+    return 0;
+#else
+    return -100;
+#endif
+}
+
+TUNNER_ENGINE_EXPORT int32_t tunner_engine_start_duplex(TunnerAudioEngine* engine) {
+    if (engine == NULL) {
+        return -1;
+    }
+#if TUNNER_HAS_MINIAUDIO
+    if (engine->device_initialized) {
+        return 0;
+    }
+    ma_device_id playback_device_id_obj;
+    ma_device_id* pPlaybackDeviceID = _tunner_resolve_playback_device(
+        engine, &playback_device_id_obj
+    );
 
     ma_device_config config = ma_device_config_init(ma_device_type_duplex);
     config.playback.format = ma_format_f32;

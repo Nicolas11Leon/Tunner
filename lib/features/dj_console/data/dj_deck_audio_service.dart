@@ -14,11 +14,13 @@ import '../../audio_synthesizer/data/native_audio_engine_ffi.dart';
 import '../../audio_synthesizer/data/native_studio_audio_engine.dart';
 import '../domain/dj_deck_audio_graph_port.dart';
 import '../domain/dj_cue_routing_port.dart';
+import '../domain/dj_cue_preview_port.dart';
 import '../domain/dj_loop_region_port.dart';
 import 'dj_loop_region_frames.dart';
 import '../domain/dj_local_file_analysis.dart';
 import '../domain/dj_fader_law.dart';
 import '../domain/i_dj_deck_audio_player.dart';
+import 'dj_cue_preview_player.dart';
 import 'dj_deck_audio_helpers.dart';
 import 'dj_local_file_audio_source.dart';
 
@@ -30,6 +32,7 @@ class DjDeckAudioService
         IDjDeckAudioPlayer,
         IDjDeckAudioGraphFx,
         IDjCueRoutingPlayer,
+        IDjCuePreviewPlayer,
         IDjLoopRegionPlayer {
   static const int _maxBufferedFallbackBytes = 50 * 1024 * 1024;
   static const int _trackDeckA = 7;
@@ -46,6 +49,7 @@ class DjDeckAudioService
   final bool _ownsGraphEngine;
   final bool _allowDuplexHardware;
   final IStudioLogger _logger;
+  final IDjCuePreviewPlayer _cuePreviewPlayer;
   Uint8List? _demoGrooveABytes;
   Uint8List? _demoGrooveBBytes;
   Future<void>? _pendingLoadA;
@@ -67,6 +71,8 @@ class DjDeckAudioService
     NativeAudioEngineFfi? graphEngine,
     bool enableNativeGraph = true,
     bool allowDuplexHardware = false,
+    String? Function()? cueOutputDeviceIdProvider,
+    IDjCuePreviewPlayer? cuePreviewPlayer,
     IStudioLogger logger = const NoOpStudioLogger(),
   }) {
     final resolvedTranscoder =
@@ -98,6 +104,12 @@ class DjDeckAudioService
       graphEngine: resolvedGraph,
       ownsGraphEngine: graphEngine == null && resolvedGraph != null,
       allowDuplexHardware: allowDuplexHardware,
+      cuePreviewPlayer:
+          cuePreviewPlayer ??
+          DjCuePreviewPlayer(
+            cueOutputDeviceId: cueOutputDeviceIdProvider ?? () => null,
+            logger: logger,
+          ),
       logger: logger,
     );
   }
@@ -135,6 +147,7 @@ class DjDeckAudioService
     required NativeAudioEngineFfi? graphEngine,
     required bool ownsGraphEngine,
     required bool allowDuplexHardware,
+    required IDjCuePreviewPlayer cuePreviewPlayer,
     required IStudioLogger logger,
   }) : _audioEngine = audioEngine,
        _audioTranscoder = audioTranscoder,
@@ -145,6 +158,7 @@ class DjDeckAudioService
        _graphEngine = graphEngine,
        _ownsGraphEngine = ownsGraphEngine,
        _allowDuplexHardware = allowDuplexHardware,
+       _cuePreviewPlayer = cuePreviewPlayer,
        _logger = logger {
     _configureGraphDefaults();
   }
@@ -164,6 +178,15 @@ class DjDeckAudioService
 
   IStudioAudioEngine get audioEngine => _audioEngine;
   NativeAudioEngineFfi? get graphEngine => _graphEngine;
+
+  @override
+  Future<bool> previewCueTrack(
+    Float32List samples, {
+    required int sampleRate,
+  }) => _cuePreviewPlayer.previewCueTrack(samples, sampleRate: sampleRate);
+
+  @override
+  void stopCuePreview() => _cuePreviewPlayer.stopCuePreview();
   @override
   Future<bool> supportsLocalFilePath(String filePath) async {
     return DjLocalFileAudioSource.supportsPath(_graphEngine, filePath);
@@ -524,6 +547,7 @@ class DjDeckAudioService
 
   @override
   void dispose() {
+    _cuePreviewPlayer.stopCuePreview();
     if (_streamingA) _graphEngine?.stopFileStream(_trackDeckA);
     if (_streamingB) _graphEngine?.stopFileStream(_trackDeckB);
     if (_ownsGraphEngine) {

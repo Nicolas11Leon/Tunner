@@ -183,6 +183,33 @@ class _DjTrackLoaderModalState extends State<DjTrackLoaderModal>
     );
   }
 
+  Future<bool> _previewPreset(DjStudioPresetTrack track) async {
+    final processor = DjAudioProcessor();
+    final samples = processor.synthesizePresetTrack(
+      track.title,
+      bpm: track.bpm,
+      deckId: widget.deckId,
+      durationMs: 16000,
+    );
+    return widget.viewModel.previewCueTrack(
+      samples,
+      sampleRate: processor.sampleRate,
+    );
+  }
+
+  Future<bool> _previewCuratedSong(SongPackage song) async {
+    final processor = DjAudioProcessor();
+    final samples = processor.synthesizeSongPackageTrack(
+      song,
+      deckId: widget.deckId,
+      durationMs: 16000,
+    );
+    return widget.viewModel.previewCueTrack(
+      samples,
+      sampleRate: processor.sampleRate,
+    );
+  }
+
   Future<void> _importLocalFile(BuildContext context) async {
     final tokens = StudioThemeScope.tokensOf(context);
     try {
@@ -318,7 +345,10 @@ class _DjTrackLoaderModalState extends State<DjTrackLoaderModal>
     pathController: _pathController,
     viewModel: widget.viewModel,
     onLoadPreset: (track) => _loadPreset(context, track),
+    onPreviewPreset: _previewPreset,
     onLoadCuratedSong: (song) => _loadCuratedSong(context, song),
+    onPreviewCuratedSong: _previewCuratedSong,
+    onStopPreview: widget.viewModel.stopCuePreview,
     onImportLocalFile: () => _importLocalFile(context),
     onLoadManualPath: () => _loadManualPath(context),
   );

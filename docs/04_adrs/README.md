@@ -388,6 +388,7 @@
 - [0324: ADR-0324: Comparación pareada del benchmark DSP-05 en CI](0324_qa04_paired_benchmark_regressions.md)
 - [0325: ADR-0325: Alcance de cobertura combinada para core y features](0325_qa01_coverage_scope.md)
 - [0326: ADR-0326: Extracción del ModularRackViewModel a unidades Dart del mismo library](0326_modular_rack_viewmodel_library_split.md)
+- [0327: ADR-0327: Aislar la preescucha DJ en un motor playback-only dirigido a Cue](0327_dj20_isolated_cue_preview.md)
 
 ### ADR heredados sin número
 
