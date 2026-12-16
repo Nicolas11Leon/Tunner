@@ -315,7 +315,10 @@ class _DjTrackLoaderContentState extends State<DjTrackLoaderContent> {
                               tooltip: 'Preescucha Cue',
                               visualDensity: VisualDensity.compact,
                               onPressed: () => _startPresetPreview(track),
-                              icon: const Icon(Icons.headphones, size: 17),
+                              icon: const StudioIcon(
+                                StudioIconId.audioHeadphones,
+                                size: 17,
+                              ),
                             ),
                             const SizedBox(width: 4),
                             ElevatedButton(
@@ -445,7 +448,10 @@ class _DjTrackLoaderContentState extends State<DjTrackLoaderContent> {
                                   tooltip: 'Preescucha Cue',
                                   visualDensity: VisualDensity.compact,
                                   onPressed: () => _startCuratedPreview(song),
-                                  icon: const Icon(Icons.headphones, size: 17),
+                                  icon: const StudioIcon(
+                                    StudioIconId.audioHeadphones,
+                                    size: 17,
+                                  ),
                                 ),
                                 const SizedBox(width: 4),
                                 ElevatedButton(
