@@ -229,4 +229,5 @@ CI #1215 pasó todos los jobs para PR #929; cobertura global reportada: `75.766/
 - [x] El LCOV consolidado de CI #1512 midió `modular_rack_handlers.dart` en 82/184 líneas (44,57%); se priorizan las ramas de eventos, errores de argumentos y persistencia de topología.
 - [x] Añadir una suite aislada para ciclo de vida/patching, los cinco tipos de evento y rutas de exportación/restauración.
 - [x] Regresión MCP focal: 11 tests pasan; analyzer limpio; LCOV focal 82/184 → 163/184 (+81); no se modificó producción.
-- [ ] Integrar en `qa` solo con CI verde y anotar el delta real de LCOV. #810 continúa abierto hasta 90% combinado.
+- [x] CI #1517 LCOV por árbol: `core/` 16.668/18.608 (89,5744%), `features/` 56.697/64.276 (88,2087%), combinado 73.365/82.884 (88,5153%); handler 163/184 (88,59%). Restan 1.231 líneas para el 90% con el denominador actual.
+- [ ] Integrar en `qa` solo con CI verde. #810 continúa abierto y requiere otra tranche.

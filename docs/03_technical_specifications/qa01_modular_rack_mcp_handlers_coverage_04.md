@@ -61,7 +61,8 @@ La suite debe ser determinista, no usar espera activa y no requerir hardware de 
 - [x] Ejecutar suite focal de handlers junto a `mcp_studio_modules_test.dart`: 11 pruebas pasan.
 - [x] `flutter analyze --no-pub` sin issues y `git diff --check` limpio.
 - [x] LCOV focal del test combinado: `modular_rack_handlers.dart` subió de 82/184 a 163/184 (+81 líneas), 88,59%.
-- [ ] Verificar en CI el nuevo LCOV por archivo y la cobertura combinada de `lib/core/` + `lib/features/`.
+- [x] CI #1517 fusionó 890 archivos: `core/` 16.668/18.608 (89,5744%); `features/` 56.697/64.276 (88,2087%); combinado 73.365/82.884 (88,5153%). El handler quedó en 163/184.
+- [ ] La meta de #810 no se alcanza todavía; con este denominador faltan 1.231 líneas cubiertas para 90%.
 - [ ] Mantener #810 abierto hasta que el LCOV consolidado combinado sea al menos 90%.
 
 ## 7. Referencias Técnicas

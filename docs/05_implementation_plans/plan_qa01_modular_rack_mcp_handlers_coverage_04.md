@@ -29,7 +29,8 @@ Agregar pruebas observables para las ramas no cubiertas de `modular_rack_handler
 3. [x] Cubrir inyección de los cinco tipos de evento, defaults, broadcast y tipo desconocido.
 4. [x] Cubrir exportación a JSON inline/archivo y restauración válida, ausente, malformada y raíz no objeto.
 5. [x] Ejecutar suite focal más regresión `mcp_studio_modules_test.dart`: 11 pruebas pasan; `flutter analyze --no-pub` y `git diff --check` limpios. Cobertura focal 82/184 → 163/184 (+81).
-6. [ ] Consultar LCOV combinado de CI; actualizar este plan con valores observados. #810 solo se cierra cuando `core/` + `features/` llegue a 90%.
+6. [x] CI #1517 midió `core/` 16.668/18.608 (89,5744%), `features/` 56.697/64.276 (88,2087%) y combinado 73.365/82.884 (88,5153%). El handler quedó en 163/184 (88,59%); #810 sigue abierto, faltan 1.231 líneas al denominador actual.
+7. [ ] Seleccionar la siguiente tranche desde el LCOV consolidado; cerrar #810 solo al alcanzar 90%.
 
 ## 4. Estrategia de rollback
 
