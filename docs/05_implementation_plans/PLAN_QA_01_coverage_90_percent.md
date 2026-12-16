@@ -238,16 +238,19 @@ CI #1215 pasó todos los jobs para PR #929; cobertura global reportada: `75.766/
 - [x] CI #1520 pasó todos los checks; PR #1023 se integró en `qa` como `dbd7e7825f58a34ab4b7598aef2811136686b1cb`. LCOV combinado: 73.387/82.884 (88,5418%); `main_shell_shortcuts.dart` 97/157. #810 sigue abierto.
 
 ### Paso 24: Validaciones del wrapper Native PCM
-- [x] CI #1520 deja `native_audio_engine_pcm.dart` en 204/297 (68,69%) y el LCOV combinado `core/` + `features/` en 73.387/82.884 (88,5418%); faltan 1.209 líneas cubiertas al denominador actual.
-- [x] Suite focal de 5 tests aprobada; analyzer limpio; unión por línea con CI #1520 sube `native_audio_engine_pcm.dart` 204/297 → 239/297 (+35), sin producción modificada.
-- [ ] Integrar un PR en `qa` con CI verde y actualizar el LCOV consolidado de #810.
-
-### Paso 24: Validaciones del wrapper Native PCM
+- [x] CI #1520 deja `native_audio_engine_pcm.dart` en 204/297 (68,69%) y el LCOV combinado `core/` + `features/` en 73.387/82.884 (88,5418%); faltaban 1.209 líneas cubiertas.
+- [x] Suite focal de 5 tests aprobada; analyzer limpio; unión por línea con CI #1520 sube `native_audio_engine_pcm.dart` 204/297 → 239/297 (+35), sin cambios de producción.
 - [x] CI #1522 pasó todos los checks y PR #1024 se integró en `qa` como `da0c2d2cdf82b92c6732fa0593b445708831b6b5`.
-- [x] LCOV combinado `core/` + `features/`: 73.422/82.884 (88,584%); `native_audio_engine_pcm.dart` 239/297 (80,47%), +35 frente a CI #1520.
-- [x] Suite focal de 5 tests aprobada; analyzer limpio; no se modificó producción.
+- [x] LCOV consolidado `core/` + `features/`: 73.422/82.884 (88,584%); `native_audio_engine_pcm.dart` en 239/297 (80,47%).
 
 ### Paso 25: Rutas de presentación del reporte de práctica
 - [x] LCOV de CI #1522 deja `practice_report_modal.dart` en 278/367 (75,75%).
 - [x] Prueba focal de widget aprobada; analyzer y formato limpios. Unión por línea con CI #1522: `practice_report_modal.dart` 278/367 → 314/367 (+36; 85,56%), sin cambios de producción.
-- [ ] Integrar un PR en `qa` con CI verde y actualizar el déficit de #810.
+- [x] PR #1025 se integró en `qa` como `3f2d7d8ff6f734a89b4b7c92b404ef9213f6189d`; CI #1525 pasó tras corregir el formato. LCOV combinado `core/` + `features/`: 73.464/82.884 (88,6347%); faltan 1.132 líneas cubiertas para el 90%. `practice_report_modal.dart` quedó en 314/367 (85,56%).
+
+### Paso 26: Acciones de herramientas y workspaces de TunerScreen
+- [x] Cubrir con widgets los callbacks del toolbar Pro, las seis opciones del menú DSP, los accesos de Composition y Production y el descarte del banner de error de captura.
+- [x] La interacción de calibración reveló y corrigió un overflow horizontal de 18 px en la cabecera de `MicrophoneCalibrationModal`; el título y subtítulo se adaptan al ancho disponible con ellipsis.
+- [x] Suite independiente de 209 LOC y 4 pruebas aprobadas; las suites relacionadas pasan 14/14. `flutter analyze --no-pub` no reportó incidencias; formato y `git diff --check` limpios. `tuner_screen.dart` pasa de 482/573 a 532/573 (+50 líneas).
+- [x] Unión local por línea con LCOV CI #1525: `core/` + `features/` = 73.646/82.884 (88,8543%); déficit estimado de 950 líneas. Esta proyección local no sustituye al LCOV consolidado de CI.
+- [ ] Integrar un solo PR tras CI verde y actualizar el déficit con el LCOV consolidado. Mantener #810 abierta hasta alcanzar el 90%.

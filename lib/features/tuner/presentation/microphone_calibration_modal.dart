@@ -71,49 +71,56 @@ class _MicrophoneCalibrationModalState
               children: [
                 // Cabecera Principal
                 Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Row(
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.all(8),
-                          decoration: BoxDecoration(
-                            color: palette.primaryAccent.withValues(
-                              alpha: 0.15,
-                            ),
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: StudioIcon(
-                            StudioIconId.audioMicOn,
-                            color: palette.primaryAccent,
-                            size: 24,
-                            tintCustomAsset: true,
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'Entrada y Rigurosidad Acústica',
-                              style: TextStyle(
-                                color: palette.textColor,
-                                fontSize: 17,
-                                fontWeight: FontWeight.bold,
+                    Expanded(
+                      child: Row(
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.all(8),
+                            decoration: BoxDecoration(
+                              color: palette.primaryAccent.withValues(
+                                alpha: 0.15,
                               ),
+                              borderRadius: BorderRadius.circular(12),
                             ),
-                            Text(
-                              isAdvanced
-                                  ? 'Modo Productor / Ajuste Manual'
-                                  : 'Presets Inteligentes por Contexto',
-                              style: TextStyle(
-                                color: palette.textMutedColor,
-                                fontSize: 12,
-                              ),
+                            child: StudioIcon(
+                              StudioIconId.audioMicOn,
+                              color: palette.primaryAccent,
+                              size: 24,
+                              tintCustomAsset: true,
                             ),
-                          ],
-                        ),
-                      ],
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'Entrada y Rigurosidad Acústica',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    color: palette.textColor,
+                                    fontSize: 17,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                                Text(
+                                  isAdvanced
+                                      ? 'Modo Productor / Ajuste Manual'
+                                      : 'Presets Inteligentes por Contexto',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    color: palette.textMutedColor,
+                                    fontSize: 12,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                     IconButton(
                       icon: StudioIcon(
