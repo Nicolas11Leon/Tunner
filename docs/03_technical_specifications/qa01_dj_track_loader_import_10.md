@@ -76,3 +76,5 @@ No se cambia el procesamiento ni el tiempo real de audio. La importación sigue 
 2. `lib/features/dj_console/presentation/dj_track_loader_content.dart`
 3. `lib/core/audio/domain/canonical_wav_codec.dart`
 4. LCOV del artefacto post-merge CI #1532.
+
+El artefacto CI #1533 para esta tranche reporta `core/` + `features/` en 73.584/82.886 (88,7774%); el modal llega a 104/133 líneas y el contenido a 244/248.

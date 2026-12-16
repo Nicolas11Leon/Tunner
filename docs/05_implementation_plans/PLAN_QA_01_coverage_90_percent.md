@@ -271,4 +271,6 @@ CI #1215 pasó todos los jobs para PR #929; cobertura global reportada: `75.766/
 - [x] Corregir ambos despachos y cubrir importación WAV desde bytes y carga manual de ruta con gateway de prueba.
 - [x] Suite de carga DJ 8/8 y regresiones de preescucha/repertorio 5/5; analyzer completo sin incidencias.
 - [x] LCOV focal alineado con CI #1532: `dj_track_loader_modal.dart` 62/133 → unión de 104/133 (+42 líneas) y `dj_track_loader_content.dart` +2 líneas.
-- [ ] Actualizar la cobertura global con LCOV de CI del PR y documentar antes de integrar.
+- [x] Artefacto oficial CI #1533: `core/` + `features/` = 73.584/82.886 (88,7774%); ganancia neta +48 líneas, faltan 1.014 para el 90%.
+- [x] CI #1533 y secret scan #557 pasaron todos los jobs.
+- [ ] Integrar PR #1028 en `qa`; actualizar el hash y verificar CI post-merge sin cerrar #810.

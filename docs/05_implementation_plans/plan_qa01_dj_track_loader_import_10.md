@@ -48,7 +48,7 @@ Corregir los callbacks inactivos de “EXAMINAR ARCHIVO” y “CARGAR” y aume
 - [x] `flutter analyze --no-pub` limpio.
 - [x] LCOV focal unido a CI #1532: modal 62/133 → 104/133 (+42); contenido +2 líneas.
 - [x] Formato y `git diff --check` limpios.
-- [ ] Registrar el LCOV combinado del nuevo CI.
+- [x] Registrar el artefacto de CI #1533: 73.584/82.886 (88,7774%), +48 líneas netas; faltan 1.014. El modal se mide en 104/133 y el contenido en 244/248.
 
 ## 4. Estrategia de Rollback (Plan de Contingencia)
 
@@ -59,5 +59,6 @@ Corregir los callbacks inactivos de “EXAMINAR ARCHIVO” y “CARGAR” y aume
 
 - [ ] Cumplir `AGENTS.md`; todos los archivos nuevos quedan por debajo de 700 LOC.
 - [ ] Las pruebas de importación local, suite regresiva y análisis estático pasan.
-- [ ] CI y secret scan pasan antes del merge a `qa`.
+- [x] CI #1533 y secret scan #557 pasan antes del merge a `qa`.
+- [ ] Confirmar CI post-merge y hash de integración.
 - [ ] El plan maestro registra la cobertura oficial y #810 permanece abierta mientras el combinado sea menor a 90%.
