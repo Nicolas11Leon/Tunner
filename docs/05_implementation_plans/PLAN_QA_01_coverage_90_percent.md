@@ -190,7 +190,8 @@ Especificación y plan: [DOC-QA01-2026-038](../03_technical_specifications/qa01_
 - [x] Suite focal 9/9 y regresión Ebbinghaus 2/2; LCOV focal aislado del controlador 127/205. Analyzer, formato y diff check limpios; 203 LOC.
 - [x] PR #1040 integrada por squash como `9f1654d7ac034bae5f4399f974e05fc80dae28d2`; CI #1566 y secret scan #591 pasaron todos los checks, incluidos cuatro shards, análisis/cobertura, Sonar, integration, MCP AOT, DSP-05 y builds multiplataforma.
 - [x] LCOV oficial de PR #1040: controlador `tuner_pedagogy_session_controller.dart` 150/205 → 175/205 (+25); combinado 74.066/82.886 → 74.105/82.886 (+39 netas, 89,4059%); restan 493 líneas para 90%.
-- [ ] Confirmar CI post-merge #1568, secret scan #593 y LCOV post-merge; #810 permanece abierta hasta 90%.
+- [x] CI post-merge #1568 y secret scan #593 pasaron todos los checks; LCOV post-merge: 74.099/82.886 (89,3987%), sin cambio frente al baseline anterior. Se observa una diferencia de seis líneas respecto al LCOV del PR #1040 en tres archivos sin relación con la tranche; se registra para seguimiento de la varianza del suite.
+- [x] #810 sigue abierta, con 499 líneas pendientes para alcanzar 90%.
 
 Especificación y plan: [DOC-QA01-2026-039](../03_technical_specifications/qa01_tuner_pedagogy_session_coverage_39.md) y [PLAN-QA01-TUNER-PEDAGOGY-2026-039](plan_qa01_tuner_pedagogy_session_coverage_39.md).
 
@@ -199,9 +200,20 @@ Especificación y plan: [DOC-QA01-2026-039](../03_technical_specifications/qa01_
 - [x] Auditar suites y controlador; no existe suite directa.
 - [x] Especificación y plan redactados antes de añadir pruebas.
 - [x] Suite focal 6/6; cubre fase, visibilidad/disposición, persistencia, dos decks, tick inactivo y grabación desde buffer; LCOV focal 72/99. Analyzer/formato/diff limpios; 112 LOC.
-- [ ] CI, secret scan y LCOV oficiales verdes; integrar en `qa` y registrar post-merge.
+- [x] PR #1041 integrada como `da7e53186e449e299329c621eeb4013c031bb181`; CI #1569 y secret scan #594 pasaron todos los checks, incluidos cuatro shards, builds, DSP-05, Sonar, integración y MCP AOT.
+- [x] LCOV oficial del PR #1041: `dj_vm_ticker_telemetry_controller.dart` 37/99 → 77/99 (+40); combinado desde LCOV post-merge anterior 74.099/82.886 → 74.147/82.886 (+48 netas, 89,4566%).
+- [x] CI post-merge #1570 y secret scan #595 pasaron todos los checks. LCOV post-merge: 74.143/82.886 (89,4518%); cuatro líneas menos que el artefacto del PR por variación de ejecución en el suite, sin fallos. Este valor fija el baseline de la tranche 41.
 
 Especificación y plan: [DOC-QA01-2026-040](../03_technical_specifications/qa01_dj_ticker_telemetry_coverage_40.md) y [PLAN-QA01-DJ-TICKER-2026-040](plan_qa01_dj_ticker_telemetry_coverage_40.md).
+
+### Paso 41: Editor de atajos de la consola DJ
+- [x] Baseline LCOV oficial del PR #1041: `dj_keymap_editor_modal.dart` 108/171; combinado 74.147/82.886 (89,4566%), 451 líneas pendientes según el PR.
+- [x] Revisar suite actual; cubre apertura y reset, pero no captura de teclas ni filtros de categoría de forma directa.
+- [x] Especificación y plan redactados antes de añadir pruebas.
+- [x] Añadir suite de cinco pruebas: filtros de categoría; `KeyUp` ignorado y `KeyDown` asignado; cancelación; nueva vinculación; fallback sin asignar y reset. Suite focal 5/5, regresión UI existente 8/8, analyzer limpio, formato y `git diff --check` limpios; archivo de prueba 147 LOC.
+- [ ] CI, secret scan y LCOV oficiales del PR verdes; integrar en `qa` y registrar post-merge.
+
+Especificación y plan: [DOC-QA01-2026-041](../03_technical_specifications/qa01_dj_keymap_editor_coverage_41.md) y [PLAN-QA01-DJ-KEYMAP-2026-041](plan_qa01_dj_keymap_editor_coverage_41.md).
 - [x] CI #1219 LCOV consolidado: `main_shell_file_actions.dart` pasó de 190/279 a 218/279 (+28); `core/` + `features/` pasó de 67.575/77.778 (86,8819%) a 67.606/77.778 (86,9218%), +31. PR #931 se fusionó en `qa` como `81acf5c7ea5746f482b57d9ca4927f5c7c5fe6ec`; suites, análisis, builds y pruebas de integración verdes. Benchmark DSP-05 macOS seguía en cola al fusionar; Ubuntu pasó.
 
 ### Paso 9: Sugerencias de comandos del shell
