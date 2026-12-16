@@ -235,4 +235,9 @@ CI #1215 pasó todos los jobs para PR #929; cobertura global reportada: `75.766/
 ### Paso 23: Atajos globales y DJ
 - [x] Artefacto LCOV de CI #1518 midió `main_shell_shortcuts.dart` en 72/157 (45,86%); cobertura combinada `core/` + `features/`: 73.352/82.884 (88,4996%).
 - [x] Añadir prueba focal de despacho y guardas para cada intent protegido; sin cambios de producción. Tres tests pasan, analyzer limpio; LCOV focal `main_shell_shortcuts.dart` sube 72/157 → 97/157 (+25).
-- [ ] Integrar en `qa` si CI queda verde y actualizar el porcentaje combinado. #810 sigue abierto hasta el 90%.
+- [x] CI #1520 pasó todos los checks; PR #1023 se integró en `qa` como `dbd7e7825f58a34ab4b7598aef2811136686b1cb`. LCOV combinado: 73.387/82.884 (88,5418%); `main_shell_shortcuts.dart` 97/157. #810 sigue abierto.
+
+### Paso 24: Validaciones del wrapper Native PCM
+- [x] CI #1520 deja `native_audio_engine_pcm.dart` en 204/297 (68,69%) y el LCOV combinado `core/` + `features/` en 73.387/82.884 (88,5418%); faltan 1.209 líneas cubiertas al denominador actual.
+- [x] Suite focal de 5 tests aprobada; analyzer limpio; unión por línea con CI #1520 sube `native_audio_engine_pcm.dart` 204/297 → 239/297 (+35), sin producción modificada.
+- [ ] Integrar un PR en `qa` con CI verde y actualizar el LCOV consolidado de #810.
