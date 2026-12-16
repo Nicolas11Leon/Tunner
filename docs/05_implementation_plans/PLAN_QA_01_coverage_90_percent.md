@@ -418,6 +418,17 @@ Especificación y plan: [DOC-QA01-2026-041](../03_technical_specifications/qa01_
 - [x] Auditar prueba existente: cubre únicamente comandos rápidos de compás/tempo.
 - [x] Especificación y plan redactados antes de modificar pruebas.
 - [x] Cubrir puntos del bucle A-B, escritura/silencio, selección/borrado y arrastre del lienzo; suite directa 5/5 y LCOV focal aislado 102/130 (+32 líneas), archivo 273 LOC.
-- [ ] CI, secret scan y LCOV oficiales verdes; integrar en `qa` y registrar post-merge.
+- [x] CI #1573 y secret scan #598 aprobaron todos los checks; PR #1043 se integró en `qa` como `800ebe6f2234d63b307d4a6a3c2f48ad0ff7c9ef`. LCOV oficial del PR: controlador 121/130 (+51), combinado 74.256/82.886 (89,5881%), 342 líneas pendientes. CI post-merge #1574 y secret scan #599: consulta del estado/artifact pendiente.
 
 Especificación y plan: [DOC-QA01-2026-042](../03_technical_specifications/qa01_composition_workspace_controller_coverage_42.md) y [PLAN-QA01-COMPOSITION-WORKSPACE-2026-042](plan_qa01_composition_workspace_controller_coverage_42.md).
+
+### Paso 43: Menús del shell de escritorio
+- [x] Baseline LCOV del PR #1043: `studio_desktop_menus.dart` 103/163; combinado 74.256/82.886 (89,5881%), 342 líneas pendientes según artefacto del PR.
+- [x] Auditar suites; no hay prueba directa de `StudioDesktopMenus`.
+- [x] Especificación y plan redactados antes de modificar pruebas.
+- [x] Suite focal 5/5: acciones de los cinco menús, toggles, navegación y About; `studio_desktop_menus.dart` 164/164 (100%) en LCOV aislado.
+- [x] Reproducir y corregir overflow horizontal de la cabecera About mediante `Expanded`; el test verifica que `tester.takeException()` sea nulo.
+- [x] `flutter analyze` sin issues, test 225 LOC, formato Dart y `git diff --check` limpios.
+- [ ] CI del PR, secret scan, LCOV oficial y merge a `qa`; seguimiento posmerge pendiente.
+
+Especificación y plan: [DOC-QA01-2026-043](../03_technical_specifications/qa01_studio_desktop_menus_coverage_43.md) y [PLAN-QA01-DESKTOP-MENUS-2026-043](plan_qa01_studio_desktop_menus_coverage_43.md).

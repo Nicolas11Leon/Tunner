@@ -427,25 +427,27 @@ class StudioDesktopMenus {
                         ),
                       ),
                       const SizedBox(width: 10),
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Tunner Studio Workstation',
-                            style: TextStyle(
-                              color: tokens.textPrimary,
-                              fontWeight: FontWeight.bold,
-                              fontSize: 14,
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Tunner Studio Workstation',
+                              style: TextStyle(
+                                color: tokens.textPrimary,
+                                fontWeight: FontWeight.bold,
+                                fontSize: 14,
+                              ),
                             ),
-                          ),
-                          Text(
-                            'Version ${props.appVersion} • Licencia Libre y Abierta',
-                            style: TextStyle(
-                              color: tokens.textMuted,
-                              fontSize: 10,
+                            Text(
+                              'Version ${props.appVersion} • Licencia Libre y Abierta',
+                              style: TextStyle(
+                                color: tokens.textMuted,
+                                fontSize: 10,
+                              ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                     ],
                   ),
