@@ -253,4 +253,14 @@ CI #1215 pasó todos los jobs para PR #929; cobertura global reportada: `75.766/
 - [x] La interacción de calibración reveló y corrigió un overflow horizontal de 18 px en la cabecera de `MicrophoneCalibrationModal`; el título y subtítulo se adaptan al ancho disponible con ellipsis.
 - [x] Suite independiente de 209 LOC y 4 pruebas aprobadas; las suites relacionadas pasan 14/14. `flutter analyze --no-pub` no reportó incidencias; formato y `git diff --check` limpios. `tuner_screen.dart` pasa de 482/573 a 532/573 (+50 líneas).
 - [x] CI #1527 pasó todos los checks y secret scan #551 aprobó. El LCOV consolidado `core/` + `features/` reporta 73.536/82.886 (88,7194%); faltan 1.062 líneas para el 90%. `tuner_screen.dart` subió de 482/573 a 532/573 (+50).
-- [ ] Integrar el PR #1026 en `qa`. Mantener #810 abierta hasta alcanzar el 90%.
+- [x] Integrar el PR #1026 en `qa` como `73b49d1824686a72a45c7bc27215a48f507e8d1e`; CI #1528, secret scan #552 y CI post-merge pasaron.
+- [x] Mantener #810 abierta: la cobertura consolidada permanece bajo el 90%.
+
+### Paso 27: Transiciones A/B de Vocal AutoTune
+- [x] CI #1527 identifica `vocal_autotune_modal.dart` en 392/471 líneas (83,23%), con 79 líneas pendientes.
+- [x] Añadir transiciones A/B, salida de bypass por preset o slider, y actualización de preservación de formantes; sin cambios al motor DSP.
+- [x] Suite focal 12/12; cobertura focal alineada con CI #1527: 392/471 → 402/471 (+10 líneas, 85,35%).
+- [x] Análisis y formato final limpios; secret scan #554 aprobado.
+- [x] Artefacto de CI #1530: `core/` + `features/` = 73.540/82.886 (88,7243%); ganancia global neta de 4 líneas, faltan 1.058 para el 90%.
+- [ ] Confirmar todos los jobs del CI #1530, incluido el build de macOS.
+- [ ] Integrar el PR hacia `qa` únicamente con CI y secret scan verdes; actualizar el LCOV oficial y mantener #810 abierta hasta el 90%.
