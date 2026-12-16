@@ -300,9 +300,18 @@ CI #1215 pasó todos los jobs para PR #929; cobertura global reportada: `75.766/
 - [x] LCOV post-merge confirmado: `core/` 16.668/18.608 (89,5744%), `features/` 57.005/64.278 (88,6851%), combinado 73.673/82.886 (88,8847%). Restan 925 líneas cubiertas; #810 sigue abierta.
 
 ### Paso 31: Carga FFI explícita del motor nativo
-- [ ] Línea base LCOV post-merge #1541: `native_audio_engine_bindings.dart` 154/226 (68,1%); el combinado `core/` + `features/` está en 73.673/82.886 (88,8847%).
+- [x] Línea base LCOV post-merge #1541: `native_audio_engine_bindings.dart` 154/226 (68,1%); el combinado `core/` + `features/` está en 73.673/82.886 (88,8847%).
 - [x] La suite existente construye el binario nativo real y genera `build/native_assets/<platform>/native_assets.json`; la ruta explícita es verificable sin stubs ni hardware.
 - [x] Especificación y plan completados antes de añadir el test.
 - [x] Suite focal y regresiones relacionadas 15/15; análisis, formato y `git diff --check` limpios. LCOV local del binding: 219/226 (+65); siete líneas permanecen en fallos de creación y manejo de errores de enumeración.
 - [x] PR #1031 pasó CI #1542 y secret scan #566. LCOV oficial: `native_audio_engine_bindings.dart` 219/226 (96,90%); combinado `core/` + `features/` 73.736/82.886 (88,9607%), +63 líneas; faltan 862 para 90%.
-- [ ] Integrar PR #1031, revisar CI post-merge y registrar LCOV final. #810 continúa abierta.
+- [x] PR #1031 integrada por squash en `qa` como `bae1f3364772a708ed1d6051ada9e5e1fa33142c`; CI #1544 y secret scan #568 post-merge pasaron.
+- [x] LCOV post-merge #1544: `core/` 16.668/18.608 (89,5744%), `features/` 57.070/64.278 (88,7862%), combinado 73.738/82.886 (88,9632%); el binding queda en 219/226 (96,9027%). Restan 860 líneas cubiertas; #810 sigue abierta.
+
+### Paso 32: Casos límite del lowering MusicXML
+- [x] Línea base LCOV post-merge #1544: `musicxml_score_lowering.dart` 217/287 (75,6%); combinado 73.738/82.886 (88,9632%), restan 860 líneas.
+- [x] Especificación y plan redactados antes de tocar tests.
+- [x] Cubrir fallbacks de score vacío, overrides por parte, asignación de tempo, tuplets y expansión de compases con aserciones XSD 4.0.
+- [x] Suite focal XSD 13/13 y regresiones combinadas 20/20; LCOV local del lowerer 217/287 → 285/287 (+68); analyzer, formato y `git diff --check` limpios. Los dos misses restantes requieren `totalTicks` no positivo y tempo-map vacío, estados que la API pública normaliza y no expone.
+- [x] CI PR #1545 y secret scan #569 aprobaron. LCOV oficial: `musicxml_score_lowering.dart` 285/287 (99,30%); `core/` + `features/` 73.808/82.886 (89,0476%), +70 netas; restan 790 líneas.
+- [ ] Integrar PR, verificar CI post-merge y conservar #810 abierta hasta el 90%.
