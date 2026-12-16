@@ -27,4 +27,20 @@ class ParsedScoreResult {
   });
 
   bool get hasWarnings => warnings.isNotEmpty;
+
+  ParsedScoreResult copyWith({
+    SongPackage? package,
+    int? totalMeasures,
+    int? totalNotes,
+    List<String>? warnings,
+  }) => ParsedScoreResult(
+    package: package ?? this.package,
+    format: format,
+    totalMeasures: totalMeasures ?? this.totalMeasures,
+    totalNotes: totalNotes ?? this.totalNotes,
+    warnings: warnings ?? this.warnings,
+    fullSongScore: fullSongScore,
+    ppq960Score: ppq960Score,
+    midiParts: midiParts,
+  );
 }

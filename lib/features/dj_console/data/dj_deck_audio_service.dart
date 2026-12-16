@@ -1,7 +1,6 @@
 import 'dart:io';
 import 'dart:async';
 import 'dart:isolate';
-import 'dart:math' as math;
 import 'dart:typed_data';
 import 'package:audioplayers/audioplayers.dart';
 import '../../../core/audio/domain/i_audio_transcoder_port.dart';
@@ -10,34 +9,47 @@ import '../../../core/audio/domain/i_studio_audio_engine.dart';
 import '../../../core/audio/domain/offline_wav_decoder.dart';
 import '../../../core/audio/infrastructure/studio_audio_channel.dart';
 import '../../../core/audio/infrastructure/studio_audio_engine.dart';
+import '../../../core/logging/domain/i_studio_logger.dart';
 import '../../audio_synthesizer/data/native_audio_engine_ffi.dart';
 import '../../audio_synthesizer/data/native_studio_audio_engine.dart';
-import '../../audio_synthesizer/domain/pcm_wav_synthesizer.dart';
 import '../domain/dj_deck_audio_graph_port.dart';
+import '../domain/dj_cue_routing_port.dart';
+import '../domain/dj_cue_preview_port.dart';
+import '../domain/dj_loop_region_port.dart';
+import 'dj_loop_region_frames.dart';
+import '../domain/dj_local_file_analysis.dart';
 import '../domain/dj_fader_law.dart';
 import '../domain/i_dj_deck_audio_player.dart';
+import 'dj_cue_preview_player.dart';
+import 'dj_deck_audio_helpers.dart';
+import 'dj_local_file_audio_source.dart';
 
-/// Implementacion de infraestructura para la emision de audio real en la Consola DJ.
-/// Conecta Deck A y Deck B tanto al motor de canales [IStudioAudioEngine] como al
-/// grafo nativo pull-based en C11 [NativeAudioEngineFfi] (EQ Biquad LR4, Filtro Bipolar,
-/// Delay, Freeverb 8+4, WSOLA/Sinc, fader en dB y loop: false por defecto).
-class DjDeckAudioService implements IDjDeckAudioPlayer, IDjDeckAudioGraphFx {
+part 'dj_deck_audio_loading.dart';
+
+/// Conecta los decks al motor de canales y al grafo nativo de audio.
+class DjDeckAudioService
+    implements
+        IDjDeckAudioPlayer,
+        IDjDeckAudioGraphFx,
+        IDjCueRoutingPlayer,
+        IDjCuePreviewPlayer,
+        IDjLoopRegionPlayer {
+  static const int _maxBufferedFallbackBytes = 50 * 1024 * 1024;
   static const int _trackDeckA = 7;
   static const int _trackDeckB = 8;
   static const int _busMain = 0;
   static const int _busReverb = 1;
-
   final IStudioAudioEngine _audioEngine;
   final IAudioTranscoderPort _audioTranscoder;
   final IStudioAudioChannel _channelA;
   final IStudioAudioChannel _channelB;
   final bool _ownsChannelA;
   final bool _ownsChannelB;
-
   final NativeAudioEngineFfi? _graphEngine;
   final bool _ownsGraphEngine;
   final bool _allowDuplexHardware;
-
+  final IStudioLogger _logger;
+  final IDjCuePreviewPlayer _cuePreviewPlayer;
   Uint8List? _demoGrooveABytes;
   Uint8List? _demoGrooveBBytes;
   Future<void>? _pendingLoadA;
@@ -46,6 +58,8 @@ class DjDeckAudioService implements IDjDeckAudioPlayer, IDjDeckAudioGraphFx {
   bool _loopB = false;
   bool _playingA = false;
   bool _playingB = false;
+  bool _streamingA = false;
+  bool _streamingB = false;
   int _sampleRateA = 44100;
   int _sampleRateB = 44100;
 
@@ -57,11 +71,15 @@ class DjDeckAudioService implements IDjDeckAudioPlayer, IDjDeckAudioGraphFx {
     NativeAudioEngineFfi? graphEngine,
     bool enableNativeGraph = true,
     bool allowDuplexHardware = false,
+    String? Function()? cueOutputDeviceIdProvider,
+    IDjCuePreviewPlayer? cuePreviewPlayer,
+    IStudioLogger logger = const NoOpStudioLogger(),
   }) {
     final resolvedTranscoder =
         audioTranscoder ?? const NoOpAudioTranscoderPort();
     final NativeAudioEngineFfi? resolvedGraph =
-        graphEngine ?? (enableNativeGraph ? _createSafeGraphEngine() : null);
+        graphEngine ??
+        (enableNativeGraph ? _createSafeGraphEngine(logger) : null);
     if (resolvedGraph != null && (playerA != null || playerB != null)) {
       throw StateError(
         'DjDeckAudioService: audioplayers (playerA/playerB) cannot be instantiated or bound while native graph engine is active.',
@@ -86,18 +104,35 @@ class DjDeckAudioService implements IDjDeckAudioPlayer, IDjDeckAudioGraphFx {
       graphEngine: resolvedGraph,
       ownsGraphEngine: graphEngine == null && resolvedGraph != null,
       allowDuplexHardware: allowDuplexHardware,
+      cuePreviewPlayer:
+          cuePreviewPlayer ??
+          DjCuePreviewPlayer(
+            cueOutputDeviceId: cueOutputDeviceIdProvider ?? () => null,
+            logger: logger,
+          ),
+      logger: logger,
     );
   }
 
-  static NativeAudioEngineFfi? _createSafeGraphEngine() {
+  static NativeAudioEngineFfi? _createSafeGraphEngine(IStudioLogger logger) {
     try {
       final engine = NativeAudioEngineFfi(sampleRate: 48000, blockSize: 256);
       if (!engine.isNativeAvailable) {
+        logger.warning(
+          'DjDeckAudioService',
+          'Grafo de audio nativo no disponible; se usará el motor de canal.',
+        );
         engine.dispose();
         return null;
       }
       return engine;
-    } catch (_) {
+    } catch (error, stackTrace) {
+      logger.warning(
+        'DjDeckAudioService',
+        'Falló la inicialización del grafo de audio nativo.',
+        error: error,
+        stackTrace: stackTrace,
+      );
       return null;
     }
   }
@@ -112,6 +147,8 @@ class DjDeckAudioService implements IDjDeckAudioPlayer, IDjDeckAudioGraphFx {
     required NativeAudioEngineFfi? graphEngine,
     required bool ownsGraphEngine,
     required bool allowDuplexHardware,
+    required IDjCuePreviewPlayer cuePreviewPlayer,
+    required IStudioLogger logger,
   }) : _audioEngine = audioEngine,
        _audioTranscoder = audioTranscoder,
        _channelA = channelA,
@@ -120,7 +157,9 @@ class DjDeckAudioService implements IDjDeckAudioPlayer, IDjDeckAudioGraphFx {
        _ownsChannelB = ownsChannelB,
        _graphEngine = graphEngine,
        _ownsGraphEngine = ownsGraphEngine,
-       _allowDuplexHardware = allowDuplexHardware {
+       _allowDuplexHardware = allowDuplexHardware,
+       _cuePreviewPlayer = cuePreviewPlayer,
+       _logger = logger {
     _configureGraphDefaults();
   }
 
@@ -137,17 +176,31 @@ class DjDeckAudioService implements IDjDeckAudioPlayer, IDjDeckAudioGraphFx {
     g.setBusReverbMix(_busReverb, wet: 1.0, width: 1.0, bypassed: true);
   }
 
-  /// Retorna la instancia del motor de audio central asignado a la consola DJ.
   IStudioAudioEngine get audioEngine => _audioEngine;
-
-  /// Retorna el motor nativo de grafo pull C11 asociado a los decks (si esta disponible).
   NativeAudioEngineFfi? get graphEngine => _graphEngine;
+
+  @override
+  Future<bool> previewCueTrack(
+    Float32List samples, {
+    required int sampleRate,
+  }) => _cuePreviewPlayer.previewCueTrack(samples, sampleRate: sampleRate);
+
+  @override
+  void stopCuePreview() => _cuePreviewPlayer.stopCuePreview();
+  @override
+  Future<bool> supportsLocalFilePath(String filePath) async {
+    return DjLocalFileAudioSource.supportsPath(_graphEngine, filePath);
+  }
+
+  @override
+  Future<DjLocalFileAnalysis?> analyzeLocalFile(String filePath) async {
+    return DjLocalFileAudioSource.analyze(_graphEngine, filePath);
+  }
 
   int _trackIndexFor(String deckId) =>
       deckId.toUpperCase() == 'B' ? _trackDeckB : _trackDeckA;
 
-  /// Bandera estática inyectable para pruebas unitarias y de widgets (FakeAsync),
-  /// donde `Isolate.run` no progresa. Evitar variables de entorno de test en lib/.
+  /// Permite ejecutar el análisis sin isolates en pruebas con FakeAsync.
   static bool runInIsolate = true;
 
   Future<void> _ensureDemoGrooveLoaded(bool isDeckA) async {
@@ -155,14 +208,14 @@ class DjDeckAudioService implements IDjDeckAudioPlayer, IDjDeckAudioGraphFx {
       if (_demoGrooveABytes != null) return;
       _demoGrooveABytes ??= runInIsolate
           ? await Isolate.run(
-              () => _generateAudibleRhythmWav(
+              () => generateDjAudibleRhythmWav(
                 bpm: 124.0,
                 bassFreqHz: 55.0,
                 durationSeconds: 7.74,
                 accentLead: true,
               ),
             )
-          : _generateAudibleRhythmWav(
+          : generateDjAudibleRhythmWav(
               bpm: 124.0,
               bassFreqHz: 55.0,
               durationSeconds: 7.74,
@@ -172,14 +225,14 @@ class DjDeckAudioService implements IDjDeckAudioPlayer, IDjDeckAudioGraphFx {
       if (_demoGrooveBBytes != null) return;
       _demoGrooveBBytes ??= runInIsolate
           ? await Isolate.run(
-              () => _generateAudibleRhythmWav(
+              () => generateDjAudibleRhythmWav(
                 bpm: 128.0,
                 bassFreqHz: 65.4,
                 durationSeconds: 7.50,
                 accentLead: false,
               ),
             )
-          : _generateAudibleRhythmWav(
+          : generateDjAudibleRhythmWav(
               bpm: 128.0,
               bassFreqHz: 65.4,
               durationSeconds: 7.50,
@@ -235,151 +288,6 @@ class DjDeckAudioService implements IDjDeckAudioPlayer, IDjDeckAudioGraphFx {
     });
   }
 
-  static String? _inferCompressedExtension(
-    String? filePath,
-    String? title,
-    Uint8List? bytes,
-  ) {
-    for (final candidate in [filePath, title]) {
-      if (candidate != null && candidate.contains('.')) {
-        final ext = candidate.split('.').last.trim().toLowerCase();
-        if (ext.isNotEmpty && ext != 'wav') return ext;
-      }
-    }
-    if (bytes != null && bytes.length >= 4) {
-      if ((bytes[0] == 0x49 && bytes[1] == 0x44 && bytes[2] == 0x33) ||
-          (bytes[0] == 0xFF && (bytes[1] & 0xE0) == 0xE0)) {
-        return 'mp3';
-      }
-      if (bytes[0] == 0x66 &&
-          bytes[1] == 0x4C &&
-          bytes[2] == 0x61 &&
-          bytes[3] == 0x43) {
-        return 'flac';
-      }
-      if (bytes[0] == 0x4F &&
-          bytes[1] == 0x67 &&
-          bytes[2] == 0x67 &&
-          bytes[3] == 0x53) {
-        return 'ogg';
-      }
-    }
-    return null;
-  }
-
-  Future<void> _loadDeckTrackInternal(
-    String deckId, {
-    String? filePath,
-    Uint8List? wavBytes,
-    String? title,
-    double? bpm,
-    bool loop = false,
-  }) async {
-    final isDeckA = deckId.toUpperCase() == 'A';
-    final trackIdx = _trackIndexFor(deckId);
-    if (isDeckA) {
-      _loopA = loop;
-    } else {
-      _loopB = loop;
-    }
-
-    final g = _graphEngine;
-    final bool useGraph = g != null && g.isNativeAvailable;
-    Uint8List? bytesForGraph = wavBytes;
-
-    if (useGraph) {
-      if (filePath != null && filePath.isNotEmpty) {
-        try {
-          final file = File(filePath);
-          if (await file.exists()) {
-            bytesForGraph = await file.readAsBytes();
-          }
-        } catch (_) {}
-      } else if (wavBytes != null && wavBytes.isNotEmpty) {
-        bytesForGraph = wavBytes;
-      } else {
-        await _ensureDemoGrooveLoaded(isDeckA);
-        bytesForGraph = isDeckA ? _demoGrooveABytes : _demoGrooveBBytes;
-      }
-
-      var loadedIntoGraph = false;
-      if (bytesForGraph != null) {
-        try {
-          var decoded = OfflineWavDecoder.decode(bytesForGraph);
-          if (decoded.samples.isEmpty) {
-            final ext = _inferCompressedExtension(
-              filePath,
-              title,
-              bytesForGraph,
-            );
-            if (ext != null &&
-                _audioTranscoder.isSupportedCompressedExtension(ext)) {
-              final targetSr = g.sampleRate;
-              final transcoded = await _audioTranscoder.transcodeToWav16BitPcm(
-                bytesForGraph,
-                fileExtension: ext,
-                targetSampleRate: targetSr,
-                channels: 2,
-              );
-              if (transcoded != null && transcoded.isNotEmpty) {
-                bytesForGraph = transcoded;
-                decoded = OfflineWavDecoder.decode(bytesForGraph);
-              }
-            }
-          }
-          if (decoded.samples.isNotEmpty) {
-            final left = Float32List(decoded.frameCount);
-            final right = Float32List(decoded.frameCount);
-            final ch0 = decoded.channelSamples.first;
-            for (int i = 0; i < decoded.frameCount; i++) {
-              left[i] = ch0[i];
-            }
-            if (decoded.channelSamples.length > 1) {
-              final ch1 = decoded.channelSamples[1];
-              for (int i = 0; i < decoded.frameCount; i++) {
-                right[i] = ch1[i];
-              }
-            } else {
-              for (int i = 0; i < decoded.frameCount; i++) {
-                right[i] = ch0[i];
-              }
-            }
-            if (isDeckA) {
-              _sampleRateA = decoded.sampleRate;
-            } else {
-              _sampleRateB = decoded.sampleRate;
-            }
-            g.loadTrackBuffer(trackIdx, left, right: right, loop: loop);
-            g.setTrackLoop(trackIdx, loop);
-            g.setTrackMute(trackIdx, !isDeckPlaying(deckId));
-            loadedIntoGraph = true;
-          }
-        } catch (_) {}
-      }
-      if (!loadedIntoGraph) {
-        g.setTrackMute(trackIdx, true);
-        g.loadTrackBuffer(trackIdx, Float32List(0), right: Float32List(0));
-      }
-    } else {
-      final channel = isDeckA ? _channelA : _channelB;
-      if (filePath != null && filePath.isNotEmpty) {
-        await channel.loadSource(filePath: filePath, loop: loop, title: title);
-      } else if (wavBytes != null && wavBytes.isNotEmpty) {
-        await channel.loadSource(bytes: wavBytes, loop: loop, title: title);
-      } else {
-        await _ensureDemoGrooveLoaded(isDeckA);
-        final defaultBytes = isDeckA ? _demoGrooveABytes : _demoGrooveBBytes;
-        if (defaultBytes != null) {
-          await channel.loadSource(
-            bytes: defaultBytes,
-            loop: loop,
-            title: 'Studio Groove',
-          );
-        }
-      }
-    }
-  }
-
   @override
   Future<void> playDeck(String deckId) async {
     final isDeckA = deckId.toUpperCase() == 'A';
@@ -428,11 +336,30 @@ class DjDeckAudioService implements IDjDeckAudioPlayer, IDjDeckAudioGraphFx {
     if (g != null && g.isNativeAvailable) {
       final sr = isDeckA ? _sampleRateA : _sampleRateB;
       final framePos = ((position.inMilliseconds / 1000.0) * sr).round();
-      g.seekTrack(_trackIndexFor(deckId), framePos);
+      final streaming = isDeckA ? _streamingA : _streamingB;
+      if (streaming) {
+        g.seekFileStream(_trackIndexFor(deckId), framePos);
+      } else {
+        g.seekTrack(_trackIndexFor(deckId), framePos);
+      }
     } else {
       final channel = isDeckA ? _channelA : _channelB;
       await channel.seek(position);
     }
+  }
+
+  @override
+  bool get supportsSplitCue => _graphEngine?.isNativeAvailable ?? false;
+  @override
+  void setSplitCue({
+    required bool enabled,
+    required bool cueA,
+    required bool cueB,
+  }) {
+    _graphEngine?.setSplitCue(
+      enabled: enabled,
+      trackMask: (cueA ? 1 << _trackDeckA : 0) | (cueB ? 1 << _trackDeckB : 0),
+    );
   }
 
   @override
@@ -581,6 +508,19 @@ class DjDeckAudioService implements IDjDeckAudioPlayer, IDjDeckAudioGraphFx {
   }
 
   @override
+  bool setDeckLoopRegion(String deckId, int? startMs, double? endMs) {
+    final graph = _graphEngine;
+    if (graph == null || !graph.isNativeAvailable) return false;
+    return DjLoopRegionFrames.apply(
+      graph,
+      _trackIndexFor(deckId),
+      deckId == 'A' ? _sampleRateA : _sampleRateB,
+      startMs,
+      endMs,
+    );
+  }
+
+  @override
   Future<void> setDeckLoop(String deckId, bool loop) async {
     final isDeckA = deckId.toUpperCase() == 'A';
     if (isDeckA) {
@@ -590,11 +530,15 @@ class DjDeckAudioService implements IDjDeckAudioPlayer, IDjDeckAudioGraphFx {
     }
     final g = _graphEngine;
     if (g != null && g.isNativeAvailable) {
-      g.setTrackLoop(_trackIndexFor(deckId), loop);
+      final streaming = isDeckA ? _streamingA : _streamingB;
+      if (streaming) {
+        g.setFileStreamLoop(_trackIndexFor(deckId), loop);
+      } else {
+        g.setTrackLoop(_trackIndexFor(deckId), loop);
+      }
     }
   }
 
-  /// Renderiza un bloque determinista desde el grafo nativo (util para telemetria y pruebas).
   int renderGraphBlock(Float32List leftOut, Float32List rightOut) {
     final g = _graphEngine;
     if (g == null || !g.isNativeAvailable) return -1;
@@ -603,6 +547,9 @@ class DjDeckAudioService implements IDjDeckAudioPlayer, IDjDeckAudioGraphFx {
 
   @override
   void dispose() {
+    _cuePreviewPlayer.stopCuePreview();
+    if (_streamingA) _graphEngine?.stopFileStream(_trackDeckA);
+    if (_streamingB) _graphEngine?.stopFileStream(_trackDeckB);
     if (_ownsGraphEngine) {
       _graphEngine?.dispose();
     }
@@ -616,89 +563,5 @@ class DjDeckAudioService implements IDjDeckAudioPlayer, IDjDeckAudioGraphFx {
     } else {
       unawaited(_channelB.stop());
     }
-  }
-
-  /// Sintetiza proceduralmente un bucle musical ritmico audible completo (Kick, Sub-Bass y Hi-Hats).
-  static Uint8List _generateAudibleRhythmWav({
-    required double bpm,
-    required double bassFreqHz,
-    required double durationSeconds,
-    required bool accentLead,
-  }) {
-    const sampleRate = 44100;
-    final totalSamples = (sampleRate * durationSeconds).round();
-    final pcmBytes = ByteData(totalSamples * 2);
-
-    final beatIntervalSamples = (sampleRate * 60.0 / bpm).round();
-
-    for (int i = 0; i < totalSamples; i++) {
-      final t = i / sampleRate;
-      final beatPos = i % beatIntervalSamples;
-      final beatTime = beatPos / sampleRate;
-
-      // 1. Kick Drum (Golpe de bombo en cada pulso de negra: 150 Hz -> 40 Hz con decaimiento rapido)
-      final kickEnv = math.exp(-beatTime / 0.07);
-      final kickFreq = 40.0 + 110.0 * math.exp(-beatTime / 0.03);
-      final kickSignal =
-          math.sin(2.0 * math.pi * kickFreq * beatTime) * kickEnv * 0.7;
-
-      // 2. Linea de bajo tonal sub-bass (pulsante en semicorcheas)
-      final subBassEnv = math.exp(
-        -(beatPos % (beatIntervalSamples ~/ 2)) / (sampleRate * 0.12),
-      );
-      final subBassSignal =
-          math.sin(2.0 * math.pi * bassFreqHz * t) * subBassEnv * 0.45;
-
-      // 3. Hi-Hat percusivo brillante (a contratiempo)
-      double hatSignal = 0.0;
-      if (beatPos > beatIntervalSamples ~/ 2) {
-        final hatTime = (beatPos - beatIntervalSamples ~/ 2) / sampleRate;
-        final hatEnv = math.exp(-hatTime / 0.02);
-        final noise = (math.sin(i * 12.9898) * 43758.5453).remainder(1.0);
-        hatSignal = noise * hatEnv * (accentLead ? 0.35 : 0.25);
-      }
-
-      // 4. Toque de sintetizador analogico en arpegio si es accentLead
-      double synthLead = 0.0;
-      if (accentLead) {
-        final chordNote = (t * (bpm / 60.0) * 2.0).floor() % 4;
-        final noteFreq =
-            bassFreqHz *
-            (chordNote == 0
-                ? 2.0
-                : chordNote == 1
-                ? 2.4
-                : chordNote == 2
-                ? 3.0
-                : 4.0);
-        final leadEnv = math.exp(
-          -(beatPos % (beatIntervalSamples ~/ 4)) / (sampleRate * 0.08),
-        );
-        synthLead = math.sin(2.0 * math.pi * noteFreq * t) * leadEnv * 0.25;
-      }
-
-      final mixed = (kickSignal + subBassSignal + hatSignal + synthLead).clamp(
-        -1.0,
-        1.0,
-      );
-      final sampleInt16 = (mixed * 32767.0).round().clamp(-32768, 32767);
-      pcmBytes.setInt16(i * 2, sampleInt16, Endian.little);
-    }
-
-    final header = PcmWavSynthesizer.buildWavHeader(
-      pcmDataBytes: pcmBytes.lengthInBytes,
-      sampleRate: sampleRate,
-      channels: 1,
-      bitsPerSample: 16,
-    );
-
-    final result = Uint8List(header.length + pcmBytes.lengthInBytes);
-    result.setRange(0, header.length, header);
-    result.setRange(
-      header.length,
-      result.length,
-      pcmBytes.buffer.asUint8List(),
-    );
-    return result;
   }
 }

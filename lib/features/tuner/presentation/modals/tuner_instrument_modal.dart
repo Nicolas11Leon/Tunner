@@ -6,6 +6,7 @@ import '../../../../core/design_system/studio_theme_provider.dart';
 import '../../../instrument/domain/instrument_profile_entity.dart';
 import '../../../instrument/presentation/widgets/smart_instrument_badge.dart';
 import '../tuner_viewmodel.dart';
+import 'instrument_tuning_dialog.dart';
 
 /// Modal de Selector de Instrumento, Reconocimiento Inteligente y Transposición
 /// extraído de [TunerScreen]. Estilizado con [StudioThemeScope] y [StudioIcon].
@@ -100,6 +101,22 @@ class TunerInstrumentModal extends StatelessWidget {
               Text(
                 'Transposición armónica automática de partitura y afinador según la clave del instrumento',
                 style: TextStyle(color: tokens.textMuted, fontSize: 11),
+              ),
+              TextButton.icon(
+                onPressed: () => InstrumentTuningDialog.show(
+                  modalContext,
+                  profileId: viewModel.activeInstrument.id,
+                  instrumentName: viewModel.activeInstrument.name,
+                  referencePitch: viewModel.referencePitch,
+                  onPlay: viewModel.playMidiNoteTone,
+                  onStop: viewModel.stopReferenceTone,
+                ),
+                icon: const StudioIcon(
+                  StudioIconId.fileMusicXmlMidi,
+                  size: 18,
+                  tintCustomAsset: true,
+                ),
+                label: const Text('Referencias de cuerdas'),
               ),
               const SizedBox(height: 12),
               Container(

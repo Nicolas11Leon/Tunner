@@ -95,7 +95,7 @@ void main() {
     );
 
     test(
-      'generateSplitCueChunk encodes interleaved master in L and cue in R',
+      'generateSplitCueChunk encodes interleaved cue in L and master in R',
       () {
         viewModel.toggleSplitCue();
         expect(viewModel.cueMonitor.isSplitCueActive, isTrue);
@@ -113,12 +113,9 @@ void main() {
         );
         expect(splitCue.length, equals(200)); // 100 frames * 2 channels
 
-        // Master in Left channel (even indices) and Cue PFL in Right channel (odd indices)
+        // Cue PFL in Left channel (even indices) and Master in Right channel (odd indices)
         for (int i = 0; i < 100; i++) {
-          expect(
-            splitCue[i * 2 + 1],
-            greaterThan(0.0),
-          ); // Cue present in right ear
+          expect(splitCue[i * 2], greaterThan(0.0)); // Cue present in left ear
         }
       },
     );

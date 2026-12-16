@@ -229,6 +229,26 @@ class TunnerThemePalette implements ThemePaletteData {
     textMutedColor: Color(0xFF64748B),
   );
 
+  /// Tema de escenario: superficies negras, texto blanco y acentos visibles.
+  static const stageHighContrast = TunnerThemePalette(
+    id: 'stage_high_contrast',
+    mode: TunnerThemeMode.stageHighContrast,
+    displayName: 'Stage High Contrast',
+    scaffoldBackground: Colors.black,
+    cardBackground: Colors.black,
+    staffBackground: Colors.black,
+    staffLinesColor: Color(0xFFBDBDBD),
+    musicalSymbolsColor: Colors.white,
+    primaryAccent: Color(0xFFFFFF00),
+    secondaryAccent: Color(0xFF00FFFF),
+    playheadColor: Color(0xFFFFFF00),
+    correctPitchColor: Color(0xFF5CFF66),
+    warningPitchColor: Color(0xFFFFFF00),
+    errorPitchColor: Color(0xFFFF7070),
+    textColor: Colors.white,
+    textMutedColor: Color(0xFFDDDDDD),
+  );
+
   /// Lista maestra de todas las estéticas de fábrica curadas.
   static const List<TunnerThemePalette> allPresets = [
     obsidianStudio,
@@ -238,6 +258,7 @@ class TunnerThemePalette implements ThemePaletteData {
     neonStage,
     vintageParchment,
     nordicFrost,
+    stageHighContrast,
   ];
 
   /// Colección retrocompatible
@@ -260,6 +281,8 @@ class TunnerThemePalette implements ThemePaletteData {
         return vintageParchment;
       case TunnerThemeMode.nordicFrost:
         return nordicFrost;
+      case TunnerThemeMode.stageHighContrast:
+        return stageHighContrast;
       case TunnerThemeMode.custom:
         return obsidianStudio;
     }

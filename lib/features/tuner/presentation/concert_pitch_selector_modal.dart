@@ -31,6 +31,7 @@ class ConcertPitchSelectorModal extends StatelessWidget {
     );
 
     final presets = const [
+      {'hz': 415.0, 'title': '415 Hz', 'desc': 'Barroco'},
       {'hz': 432.0, 'title': '432 Hz', 'desc': 'Filosófico / Verdi'},
       {'hz': 440.0, 'title': '440 Hz', 'desc': 'Estándar ISO 16'},
       {'hz': 442.0, 'title': '442 Hz', 'desc': 'Orquesta Sinfónica'},

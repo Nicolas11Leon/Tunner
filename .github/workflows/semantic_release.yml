@@ -1,0 +1,116 @@
+name: Semantic release on qa promotion
+
+on:
+  pull_request:
+    branches:
+      - main
+    types:
+      - closed
+
+permissions:
+  contents: read
+  pull-requests: read
+
+concurrency:
+  group: tunner-semantic-release-main
+  cancel-in-progress: false
+
+jobs:
+  prepare-release:
+    name: Resolve version and create release
+    if: >-
+      github.event.pull_request.merged == true &&
+      github.event.pull_request.head.ref == 'qa' &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: read
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+    steps:
+      - name: Checkout promoted commit and tags
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ github.event.pull_request.merge_commit_sha }}
+          fetch-depth: 0
+
+      - name: Resolve SemVer and create release notes
+        id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TARGET_SHA: ${{ github.event.pull_request.merge_commit_sha }}
+          PROMOTION_LABELS: ${{ toJson(github.event.pull_request.labels.*.name) }}
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          mapfile -t bump_labels < <(jq -r '.[]' <<< "$PROMOTION_LABELS" | grep '^semver:' || true)
+          if (( ${#bump_labels[@]} > 1 )); then
+            echo "Promotion must have at most one semver:* label; found: ${bump_labels[*]}" >&2
+            exit 1
+          fi
+
+          bump="patch"
+          if (( ${#bump_labels[@]} == 1 )); then
+            bump="${bump_labels[0]#semver:}"
+          fi
+          case "$bump" in
+            major|minor|patch) ;;
+            *) echo "Unsupported SemVer label: semver:$bump" >&2; exit 1 ;;
+          esac
+
+          mapfile -t tags < <(git tag --list 'v[0-9]*' --sort=-version:refname)
+          previous_tag=""
+          for candidate in "${tags[@]}"; do
+            if [[ "$candidate" =~ ^v([0-9]+)\.([0-9]+)\.([0-9]+)$ ]]; then
+              previous_tag="$candidate"
+              break
+            fi
+          done
+
+          existing_tag=""
+          while IFS= read -r candidate; do
+            if [[ "$candidate" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+              existing_tag="$candidate"
+              break
+            fi
+          done < <(git tag --points-at "$TARGET_SHA" --list 'v[0-9]*')
+
+          if [[ -n "$existing_tag" ]]; then
+            release_tag="$existing_tag"
+          else
+            base_tag="${previous_tag:-none}"
+            release_tag="$(scripts/next_semver.sh "$base_tag" "$bump")"
+          fi
+
+          echo "tag=$release_tag" >> "$GITHUB_OUTPUT"
+          if [[ -n "$previous_tag" ]]; then
+            echo "Next release: $release_tag (from $previous_tag; $bump)"
+            gh release create "$release_tag" \
+              --draft \
+              --target "$TARGET_SHA" \
+              --title "Tunner $release_tag" \
+              --generate-notes \
+              --notes-start-tag "$previous_tag" 2>/dev/null || {
+                gh release view "$release_tag" >/dev/null
+              }
+          else
+            echo "Next release: $release_tag (initial semantic release; $bump)"
+            gh release create "$release_tag" \
+              --draft \
+              --target "$TARGET_SHA" \
+              --title "Tunner $release_tag" \
+              --generate-notes 2>/dev/null || {
+                gh release view "$release_tag" >/dev/null
+              }
+          fi
+
+  build-and-publish:
+    name: Build and publish multiplatform release
+    needs: prepare-release
+    permissions:
+      contents: write
+    uses: ./.github/workflows/release.yml
+    with:
+      tag: ${{ needs.prepare-release.outputs.tag }}

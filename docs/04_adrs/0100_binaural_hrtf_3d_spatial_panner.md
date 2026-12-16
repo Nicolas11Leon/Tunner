@@ -37,7 +37,7 @@ Se adopta un **Modelo Paramétrico Estructural de HRTF Sintética** en Dart puro
 2. **Filtros IIR de Sombra Craneal (Head Shadow ILD):**
    - Filtro paso-bajo de un polo aplicado selectivamente sobre el oído contralateral (sombra acústica).
    - Frecuencia de corte angular:
-     $$f_c(\theta) = f_{\min} + (f_{\max} - f_{\min}) \cdot \left(\frac{1 + \cos\theta}{2}\right)$$
+     $$\theta_e=\min(|\theta|,\pi-|\theta|),\quad f_c(\theta)=f_{\max}-(f_{\max}-f_{\min})\frac{2\theta_e}{\pi}$$
      Donde $f_{\min} = 1500\text{ Hz}$ y $f_{\max} = 18000\text{ Hz}$.
 
 3. **Atenuación por Distancia:**

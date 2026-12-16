@@ -3,10 +3,10 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import '../../../instrument/domain/procedural_instrument_synthesizer.dart';
-import '../../domain/dj_audio_processor.dart';
 import '../../domain/dj_hardware_catalog.dart';
 import '../../domain/dj_transition_sfx_synthesizer.dart';
 import '../../domain/dj_action.dart';
+import '../../domain/dj_split_cue_matrix.dart';
 import '../../domain/dj_keymap_profile_entity.dart';
 import '../../domain/dj_sampler_bank_entity.dart';
 import '../../domain/dj_skin_zone_entity.dart';
@@ -41,7 +41,8 @@ class DjVmHardwareInputController {
   bool handleHardwareKeyEvent(KeyEvent event) {
     if (ctx.isDisposed || event is! KeyDownEvent) return false;
     final primaryFocus = FocusManager.instance.primaryFocus;
-    if (primaryFocus?.context?.widget is EditableText) {
+    if (primaryFocus?.context?.findAncestorWidgetOfExactType<EditableText>() !=
+        null) {
       return false;
     }
 
@@ -54,11 +55,6 @@ class DjVmHardwareInputController {
       return true;
     }
 
-    // Try unified input service first (keyboard + gamepad)
-    if (ctx.inputService.handleInputDown(keyLabel)) {
-      return true;
-    }
-
     final action =
         ctx.orchestrator.keymapProfile.resolveAction(keyLabel) ??
         ctx.orchestrator.keymapProfile.keyBindings[keyLabel];
@@ -66,7 +62,7 @@ class DjVmHardwareInputController {
       executeAction(action);
       return true;
     }
-    return false;
+    return ctx.inputService.handleInputDown(keyLabel);
   }
 
   void handleCapturedInput(String inputToken) {
@@ -90,6 +86,11 @@ class DjVmHardwareInputController {
 
   void toggleProWorkstation() {
     ctx.isProWorkstationActive = !ctx.isProWorkstationActive;
+    if (!ctx.isDisposed) ctx.notifyListeners();
+  }
+
+  void setStemGain(String deckId, DjStemType type, double gain) {
+    ctx.orchestrator.setStemGain(deckId, type, gain);
     if (!ctx.isDisposed) ctx.notifyListeners();
   }
 
@@ -125,10 +126,16 @@ class DjVmHardwareInputController {
   }
 
   void toggleLoop(String deckId) {
-    final wasActive = (deckId == 'A' ? ctx.deckA : ctx.deckB).isLoopActive;
+    final before = deckId == 'A' ? ctx.deckA : ctx.deckB;
+    final wasActive = before.isLoopActive;
     ctx.orchestrator.toggleLoop(deckId);
     final deck = deckId == 'A' ? ctx.deckA : ctx.deckB;
-    if (wasActive && !deck.isLoopActive && deck.isSlipModeActive) {
+    final native = ctx.syncLoopRegion(deckId);
+    if (!native &&
+        ((!wasActive &&
+                deck.isLoopActive &&
+                deck.currentPositionMs != before.currentPositionMs) ||
+            (wasActive && !deck.isLoopActive && deck.isSlipModeActive))) {
       unawaited(
         ctx.deckAudioPlayer.seekDeck(
           deckId,
@@ -141,16 +148,74 @@ class DjVmHardwareInputController {
 
   void halveLoop(String deckId) {
     ctx.orchestrator.halveLoop(deckId);
+    if ((deckId == 'A' ? ctx.deckA : ctx.deckB).isLoopActive) {
+      ctx.syncLoopRegion(deckId);
+    }
     if (!ctx.isDisposed) ctx.notifyListeners();
   }
 
   void doubleLoop(String deckId) {
     ctx.orchestrator.doubleLoop(deckId);
+    if ((deckId == 'A' ? ctx.deckA : ctx.deckB).isLoopActive) {
+      ctx.syncLoopRegion(deckId);
+    }
     if (!ctx.isDisposed) ctx.notifyListeners();
   }
 
   void toggleSlipMode(String deckId) {
     ctx.orchestrator.toggleSlipMode(deckId);
+    if (!ctx.isDisposed) ctx.notifyListeners();
+  }
+
+  void setLoopBeats(String deckId, double beats) {
+    ctx.orchestrator.setLoopBeats(deckId, beats);
+    if ((deckId == 'A' ? ctx.deckA : ctx.deckB).isLoopActive) {
+      ctx.syncLoopRegion(deckId);
+    }
+    if (!ctx.isDisposed) ctx.notifyListeners();
+  }
+
+  void beginLoopRoll(String deckId) {
+    final deck = deckId == 'A' ? ctx.deckA : ctx.deckB;
+    if (ctx.loopRollSnapshots.containsKey(deckId) || deck.durationMs < 1) {
+      return;
+    }
+    ctx.loopRollSnapshots[deckId] = deck;
+    if (!deck.isSlipModeActive) ctx.orchestrator.toggleSlipMode(deckId);
+    ctx.orchestrator.engageAutoLoop(deckId, deck.loopBeats);
+    final active = deckId == 'A' ? ctx.deckA : ctx.deckB;
+    if (!ctx.syncLoopRegion(deckId)) {
+      unawaited(
+        ctx.deckAudioPlayer.seekDeck(
+          deckId,
+          Duration(milliseconds: active.currentPositionMs),
+        ),
+      );
+    }
+    if (!ctx.isDisposed) ctx.notifyListeners();
+  }
+
+  void endLoopRoll(String deckId) {
+    final saved = ctx.loopRollSnapshots.remove(deckId);
+    if (saved == null) return;
+    final deck = deckId == 'A' ? ctx.deckA : ctx.deckB;
+    final origin = saved.isSlipModeActive
+        ? saved.slipPositionMs
+        : saved.currentPositionMs;
+    ctx.orchestrator.restoreLoopRoll(
+      deckId,
+      saved,
+      deck.slipPositionMs - origin,
+    );
+    final restored = deckId == 'A' ? ctx.deckA : ctx.deckB;
+    if (!ctx.syncLoopRegion(deckId)) {
+      unawaited(
+        ctx.deckAudioPlayer.seekDeck(
+          deckId,
+          Duration(milliseconds: restored.currentPositionMs),
+        ),
+      );
+    }
     if (!ctx.isDisposed) ctx.notifyListeners();
   }
 
@@ -223,12 +288,13 @@ class DjVmHardwareInputController {
   }
 
   void toggleSplitCue() {
+    if (!ctx.supportsSplitCue) return;
     ctx.orchestrator.toggleSplitCue();
     if (!ctx.isDisposed) ctx.notifyListeners();
   }
 
-  /// Genera un búfer estéreo Split-Cue en tiempo real (Izquierda: Master, Derecha: Cue Monitor PFL)
-  /// utilizando [DjAudioProcessor.encodeSplitCueStereo].
+  /// Genera un búfer estéreo Split-Cue en tiempo real (Izquierda: Cue Monitor PFL, Derecha: Master)
+  /// utilizando la matriz de canales de preescucha.
   Float32List generateSplitCueChunk({
     required Float32List sliceA,
     required Float32List sliceB,
@@ -257,10 +323,7 @@ class DjVmHardwareInputController {
       gainB: 1.0,
     );
 
-    return ctx.audioProcessor.encodeSplitCueStereo(
-      masterMono: masterMono,
-      cueMono: cueMono,
-    );
+    return DjSplitCueMatrix.encode(masterMono: masterMono, cueMono: cueMono);
   }
 
   /// Ejecuta una coreografía automatizada de 15 segundos para pruebas integrales de todos los subsistemas.
@@ -364,8 +427,17 @@ class DjVmHardwareInputController {
   }
 
   void executeAction(DjAction action) {
+    if (action == DjAction.toggleSplitCue && !ctx.supportsSplitCue) return;
     ctx.triggerMomentaryPulse(action);
+    final hotCueDeck = DjHotCueActions.deck(action);
+    final slot = DjHotCueActions.slot(action);
+    final wasSet = hotCueDeck == null
+        ? false
+        : (hotCueDeck == 'A' ? ctx.deckA : ctx.deckB).hotCues.containsKey(slot);
     ctx.orchestrator.executeAction(action);
+    if (hotCueDeck != null && !wasSet) {
+      ctx.persistHotCues?.call(hotCueDeck, slot!);
+    }
     if (action == DjAction.deckAPlayPause) {
       if (ctx.deckA.isPlaying) {
         unawaited(ctx.deckAudioPlayer.playDeck('A'));
@@ -394,28 +466,27 @@ class DjVmHardwareInputController {
         ),
       );
       if (!ctx.deckB.isPlaying) unawaited(ctx.deckAudioPlayer.pauseDeck('B'));
-    } else if (action == DjAction.deckAHotCue1 ||
-        action == DjAction.deckAHotCue2 ||
-        action == DjAction.deckAHotCue3 ||
-        action == DjAction.deckAHotCue4) {
+    } else if (action == DjAction.deckALoopToggle ||
+        action == DjAction.deckBLoopToggle) {
+      final id = action == DjAction.deckALoopToggle ? 'A' : 'B';
+      final deck = id == 'A' ? ctx.deckA : ctx.deckB;
+      if (deck.isQuantizeActive || deck.isSlipModeActive) {
+        unawaited(
+          ctx.deckAudioPlayer.seekDeck(
+            id,
+            Duration(milliseconds: deck.currentPositionMs),
+          ),
+        );
+      }
+    } else if (hotCueDeck != null) {
+      final deck = hotCueDeck == 'A' ? ctx.deckA : ctx.deckB;
       unawaited(
         ctx.deckAudioPlayer.seekDeck(
-          'A',
-          Duration(milliseconds: ctx.deckA.currentPositionMs),
+          hotCueDeck,
+          Duration(milliseconds: deck.currentPositionMs),
         ),
       );
-      if (ctx.deckA.isPlaying) unawaited(ctx.deckAudioPlayer.playDeck('A'));
-    } else if (action == DjAction.deckBHotCue1 ||
-        action == DjAction.deckBHotCue2 ||
-        action == DjAction.deckBHotCue3 ||
-        action == DjAction.deckBHotCue4) {
-      unawaited(
-        ctx.deckAudioPlayer.seekDeck(
-          'B',
-          Duration(milliseconds: ctx.deckB.currentPositionMs),
-        ),
-      );
-      if (ctx.deckB.isPlaying) unawaited(ctx.deckAudioPlayer.playDeck('B'));
+      if (deck.isPlaying) unawaited(ctx.deckAudioPlayer.playDeck(hotCueDeck));
     } else if (action == DjAction.deckABeatJumpForward ||
         action == DjAction.deckABeatJumpBack) {
       unawaited(

@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import '../../../core/audio/domain/radix2_fft_engine.dart';
 import '../../../core/domain/theory/theory.dart';
 import 'chord_entity.dart';
+import 'harmonic_salience_table.dart';
 import 'chroma_vector_calculator.dart';
 import 'polyphonic_chord_recognizer.dart';
 import 'polyphonic_pitch_entity.dart';
@@ -22,6 +23,7 @@ class PolyphonicMultiToneDetector {
   final ChromaVectorCalculator _chromaCalculator;
 
   // Buffers preasignados y reutilizables entre hops (cero asignaciones O(N) en regimen estacionario).
+  final HarmonicSalienceTable _harmonics = HarmonicSalienceTable();
   Radix2FftEngine? _fftEngine;
   final Float64List _rawMagnitudes = Float64List(128);
   final Float64List _exactMidiFreqs = Float64List(128);
@@ -139,7 +141,11 @@ class PolyphonicMultiToneDetector {
     required double rms,
     double a4Ref = 440.0,
   }) {
-    if (rms < noiseGateRms || sampleRate <= 0.0 || a4Ref <= 0.0) {
+    if (rms < noiseGateRms ||
+        !sampleRate.isFinite ||
+        sampleRate <= 0.0 ||
+        !a4Ref.isFinite ||
+        a4Ref <= 0.0) {
       _chordRecognizer.reset();
       return PolyphonicMultiToneAnalysisResult.empty;
     }
@@ -174,6 +180,8 @@ class PolyphonicMultiToneDetector {
       bassPitchClass: bassPitchClass,
     );
 
+    _harmonics.configure(a4Ref: a4Ref, sampleRate: sampleRate);
+
     // 4. Algoritmo de Tamiz Armonico y Funcion de Salience
     final detectedVoices = <DetectedPolyphonicVoice>[];
     _remainingMags.setRange(0, 128, _rawMagnitudes);
@@ -192,19 +200,9 @@ class PolyphonicMultiToneDetector {
         if (cur < 0.008) continue;
 
         double salience = 0.0;
-        final double baseFreq = PitchConverter.midiToFrequency(
-          candidate,
-          a4: a4Ref,
-        );
-
-        for (int h = 1; h <= 5; h++) {
-          final double harmonicFreq = baseFreq * h;
-          if (harmonicFreq >= sampleRate / 2.0) break;
-
-          final double harmonicMidiExact =
-              PitchConverter.frequencyToContinuousMidi(harmonicFreq, a4: a4Ref);
-          final int harmonicMidi = harmonicMidiExact.round();
-          if (harmonicMidi <= 127) {
+        for (int h = 1; h <= _harmonics.audibleCount(candidate); h++) {
+          final int harmonicMidi = _harmonics.index(candidate, h);
+          if (harmonicMidi >= 0) {
             salience += _remainingMags[harmonicMidi] * harmonicWeights[h - 1];
           }
         }
@@ -227,10 +225,7 @@ class PolyphonicMultiToneDetector {
       }
 
       // Voz confirmada: derivar propiedades acusticas usando la frecuencia interpolada de la FFT
-      final double nominalFreq = PitchConverter.midiToFrequency(
-        bestMidi,
-        a4: a4Ref,
-      );
+      final double nominalFreq = _harmonics.frequencies[bestMidi];
       final int pitchClass = bestMidi % 12;
       final int octave = (bestMidi ~/ 12) - 1;
 
@@ -264,13 +259,9 @@ class PolyphonicMultiToneDetector {
       );
 
       // 5. Sustraccion del peine armonico de la voz confirmada
-      final double baseFreq = nominalFreq;
-      for (int h = 1; h <= 5; h++) {
-        final double harmonicFreq = baseFreq * h;
-        final double harmonicMidiExact =
-            PitchConverter.frequencyToContinuousMidi(harmonicFreq, a4: a4Ref);
-        final int harmonicMidi = harmonicMidiExact.round();
-        if (harmonicMidi <= 127) {
+      for (int h = 1; h <= HarmonicSalienceTable.harmonicCount; h++) {
+        final int harmonicMidi = _harmonics.index(bestMidi, h);
+        if (harmonicMidi >= 0) {
           final double subtractionAmount =
               _remainingMags[harmonicMidi] * (0.80 / h);
           _remainingMags[harmonicMidi] = math.max(

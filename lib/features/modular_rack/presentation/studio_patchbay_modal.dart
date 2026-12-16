@@ -101,13 +101,17 @@ class StudioPatchbayModal extends StatelessWidget {
                 tintCustomAsset: true,
               ),
               const SizedBox(width: 8),
-              Text(
-                'MATRIZ DE CONECTORES Y PATCHBAY VIRTUAL',
-                style: TextStyle(
-                  color: tokens.textPrimary,
-                  fontSize: 13,
-                  fontWeight: FontWeight.bold,
-                  letterSpacing: 1.1,
+              Expanded(
+                child: Text(
+                  'MATRIZ DE CONECTORES Y PATCHBAY VIRTUAL',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: tokens.textPrimary,
+                    fontSize: 13,
+                    fontWeight: FontWeight.bold,
+                    letterSpacing: 1.1,
+                  ),
                 ),
               ),
               const Spacer(),

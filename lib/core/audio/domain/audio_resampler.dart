@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
+import 'audio_dsp_constants.dart';
 
 /// Estrategia de interpolacion para conversion de frecuencia de muestreo.
 enum ResampleQuality {
@@ -17,7 +18,7 @@ class AudioResampler {
   /// Semiancho del kernel sinc enventanado en muestras (K = 8 -> 2*K = 16 taps).
   /// Ofrece una transicion estrecha y atenuacion de lobulos laterales > 44 dB
   /// bajo ventana de Hann con costo acotado en Isolates offline.
-  static const int sincHalfWidth = 8;
+  static const int sincHalfWidth = ResamplerDspConstants.sincHalfWidth;
 
   const AudioResampler._();
 
@@ -80,7 +81,7 @@ class AudioResampler {
         final double window = 0.5 * (1.0 + math.cos(math.pi * normPos));
         final double z = cutoff * delta;
         final double sincVal;
-        if (z.abs() < 1e-8) {
+        if (z.abs() < ResamplerDspConstants.sincZeroTolerance) {
           sincVal = 1.0;
         } else {
           final double piZ = math.pi * z;
@@ -92,7 +93,9 @@ class AudioResampler {
         weightSum += w;
       }
 
-      output[i] = weightSum.abs() > 1e-12 ? (acc / weightSum) : 0.0;
+      output[i] = weightSum.abs() > ResamplerDspConstants.minimumWeightSum
+          ? (acc / weightSum)
+          : 0.0;
     }
 
     return output;

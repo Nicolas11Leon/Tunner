@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:isolate';
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import '../../../core/audio/domain/audio_resampler.dart';
@@ -7,8 +8,10 @@ import '../../../core/audio/domain/canonical_wav_codec.dart';
 import '../../../core/audio/domain/i_audio_transcoder_port.dart';
 import '../../../core/logging/domain/i_studio_logger.dart';
 import '../../../core/logging/infrastructure/studio_stderr_logger.dart';
+import '../../../core/file_system/domain/studio_file_system_repository.dart';
 import '../../audio_synthesizer/domain/midi_smf_renderer.dart';
 import '../../audio_synthesizer/domain/sf2/i_soundfont_synthesizer_service.dart';
+import '../../audio_synthesizer/data/native_audio_engine_ffi.dart';
 import '../../dj_console/domain/bpm_beat_tracker_engine.dart';
 import '../../dj_console/domain/dj_harmonic_camelot_engine.dart';
 import 'package:tunner/core/music_domain/score_tree.dart';
@@ -20,17 +23,25 @@ import '../domain/i_media_io_port.dart';
 import '../domain/media_asset_entity.dart';
 import '../domain/media_synergy_target.dart';
 import '../domain/timeline_project_entity.dart';
-import 'timeline_mixdown_isolate_helper.dart';
+import 'vault_audio_encoder.dart';
+import 'vault_timeline_audio_exporter.dart';
 
 /// Unified 100% offline Import/Export orchestrator for the Multimedia Vault.
 /// Supports WAV PCM, MIDI, MusicXML, MXL, ABC, PDF, CUE sheets, and
 /// `.tunner.json` portable project bundles.
-class UniversalMediaIoService implements IMediaIoService {
+class UniversalMediaIoService
+    implements IMediaIoService, IProgressMediaIoService {
   static const int defaultExportSampleRate = 44100;
 
-  /// Number of CD/CUE frames per second per CDRWIN CUE specification.
   static const int cueFramesPerSecond = 75;
 
+  final VaultAudioEncoder _audioEncoder;
+  VaultTimelineAudioExporter get _exporter => VaultTimelineAudioExporter(
+    encoder: _audioEncoder,
+    resampleQuality: _resampleQuality,
+    soundFontService: _soundFontService,
+    sampleRate: defaultExportSampleRate,
+  );
   final CanonicalWavCodec _wavCodec;
   final UniversalScoreImporterService _scoreImporter;
   final IAudioTranscoderPort _audioTranscoder;
@@ -40,6 +51,7 @@ class UniversalMediaIoService implements IMediaIoService {
   final bool runInIsolate;
 
   const UniversalMediaIoService({
+    VaultAudioEncoder audioEncoder = const VaultAudioEncoder(),
     CanonicalWavCodec wavCodec = const CanonicalWavCodec(),
     UniversalScoreImporterService scoreImporter =
         const UniversalScoreImporterService(),
@@ -48,7 +60,8 @@ class UniversalMediaIoService implements IMediaIoService {
     ResampleQuality resampleQuality = ResampleQuality.windowedSinc,
     IStudioLogger logger = StudioStderrLogger.instance,
     this.runInIsolate = true,
-  }) : _wavCodec = wavCodec,
+  }) : _audioEncoder = audioEncoder,
+       _wavCodec = wavCodec,
        _scoreImporter = scoreImporter,
        _audioTranscoder = audioTranscoder,
        _soundFontService = soundFontService,
@@ -225,6 +238,97 @@ class UniversalMediaIoService implements IMediaIoService {
   }
 
   @override
+  Future<MediaImportResult> importAudioStream({
+    required String fileName,
+    required Stream<List<int>> chunks,
+    required String storageRelativePath,
+    required IStudioWorkspaceFileStreamRepository storage,
+  }) async {
+    final ext = fileName.contains('.')
+        ? fileName.split('.').last.toLowerCase()
+        : '';
+    if (ext != 'wav' && ext != 'flac') {
+      return MediaImportResult(
+        success: false,
+        message:
+            'El stream file-backed admite WAV y FLAC; .$ext usa el fallback por bytes.',
+      );
+    }
+    final now = DateTime.now().toUtc();
+    final id = storageRelativePath
+        .split('/')
+        .last
+        .replaceAll(RegExp(r'\.[^.]+$'), '');
+    try {
+      await storage.saveStream(
+        relativePath: storageRelativePath,
+        chunks: chunks,
+      );
+      final absolutePath = await storage.resolveExistingFilePath(
+        storageRelativePath,
+      );
+      final analysis = await analyzeLocalFileTempoInBackground(absolutePath);
+      if (analysis == null || analysis.durationFrames == 0) {
+        await storage.removeFile(storageRelativePath);
+        return const MediaImportResult(
+          success: false,
+          message: 'No se pudo analizar el archivo de audio seleccionado.',
+        );
+      }
+      final peaks = <double>[];
+      for (var i = 0; i < analysis.waveformSummary.length; i += 3) {
+        peaks.add(
+          math
+              .max(
+                analysis.waveformSummary[i],
+                math.max(
+                  analysis.waveformSummary[i + 1],
+                  analysis.waveformSummary[i + 2],
+                ),
+              )
+              .toDouble(),
+        );
+      }
+      final asset = MediaAssetEntity(
+        id: id,
+        title: _stripExtension(fileName),
+        fileName: fileName,
+        extensionName: ext,
+        kind: MediaAssetKind.audioTrack,
+        durationMs: analysis.duration.inMilliseconds,
+        bpm: analysis.bpm?.clamp(40.0, 240.0).toDouble() ?? 120.0,
+        sampleRate: analysis.sampleRate,
+        tags: <String>[ext, 'audio', 'file-backed'],
+        createdAt: now,
+        storageRelativePath: storageRelativePath,
+        waveformPeaks: peaks,
+      );
+      return MediaImportResult(
+        success: true,
+        importedAssets: <MediaAssetEntity>[asset],
+        message:
+            'Audio ${ext.toUpperCase()} importado por streaming (${asset.durationMs} ms).',
+      );
+    } catch (error, stackTrace) {
+      try {
+        await storage.removeFile(storageRelativePath);
+      } catch (_) {
+        // Preserve the original failure; storage implementations clean partials.
+      }
+      _logger.warning(
+        'UniversalMediaIoService',
+        'Falló la importación file-backed de "$fileName": $error',
+        error: error,
+        stackTrace: stackTrace,
+      );
+      return MediaImportResult(
+        success: false,
+        message: 'No se pudo importar "$fileName" desde el workspace local.',
+      );
+    }
+  }
+
+  @override
   Future<MediaExportResult> exportTimeline({
     required TimelineProjectEntity project,
     required Map<String, MediaAssetEntity> assetsById,
@@ -238,14 +342,10 @@ class UniversalMediaIoService implements IMediaIoService {
 
     switch (format) {
       case MediaExportFormat.wavMixdown:
-        return TimelineMixdownIsolateHelper.renderWavMixdownAsync(
-          project: project,
-          assetsById: assetsById,
-          fileName: '$baseName.wav',
-          sampleRate: defaultExportSampleRate,
-          resampleQuality: _resampleQuality,
-          soundFontService: _soundFontService,
-        );
+      case MediaExportFormat.wav24Mixdown:
+      case MediaExportFormat.flacMixdown:
+      case MediaExportFormat.mp3Mixdown:
+        return _exporter.export(project, assetsById, format, baseName);
       case MediaExportFormat.cueSheet:
         return _exportCueSheet(project, assetsById, '$baseName.cue');
       case MediaExportFormat.tunnerBundleJson:
@@ -257,6 +357,33 @@ class UniversalMediaIoService implements IMediaIoService {
       case MediaExportFormat.abcNotation:
         return _exportAbc(project, assetsById, '$baseName.abc');
     }
+  }
+
+  @override
+  Future<MediaExportResult> exportTimelineWithProgress({
+    required TimelineProjectEntity project,
+    required Map<String, MediaAssetEntity> assetsById,
+    required MediaExportFormat format,
+    required void Function(double) onProgress,
+  }) {
+    if (format.isAudioMixdown) {
+      final safeBase = project.title
+          .toLowerCase()
+          .replaceAll(RegExp(r'[^a-z0-9]+'), '_')
+          .replaceAll(RegExp(r'^_+|_+$'), '');
+      return _exporter.export(
+        project,
+        assetsById,
+        format,
+        safeBase.isEmpty ? 'tunner_project' : safeBase,
+        onProgress,
+      );
+    }
+    return exportTimeline(
+      project: project,
+      assetsById: assetsById,
+      format: format,
+    );
   }
 
   MediaExportResult _exportCueSheet(

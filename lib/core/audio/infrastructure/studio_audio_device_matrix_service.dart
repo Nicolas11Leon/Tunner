@@ -1,15 +1,14 @@
 import 'dart:async';
 import 'dart:math' as math;
 import 'dart:typed_data';
-import '../../../features/audio_synthesizer/data/native_audio_engine_ffi.dart';
-import '../../../features/audio_synthesizer/data/native_studio_audio_engine.dart';
 import '../../domain/i_studio_listenable.dart';
 import '../../logging/domain/i_studio_logger.dart';
-import '../domain/audio_device_entity.dart';
 import '../domain/audio_device_matrix_entity.dart';
+import '../domain/audio_engine_latency_metrics.dart';
 import '../domain/audio_profile_preset_entity.dart';
 import '../domain/i_studio_audio_device_matrix_service.dart';
 import '../domain/i_studio_audio_engine.dart';
+import '../domain/i_native_audio_engine_port.dart';
 import '../domain/i_studio_audio_hardware_persistence_service.dart';
 import '../domain/i_studio_audio_input_engine.dart';
 import '../domain/i_studio_master_capture_service.dart';
@@ -17,17 +16,25 @@ import '../domain/studio_master_audio_mixer.dart';
 import '../domain/studio_master_biquad_filter.dart';
 import '../domain/studio_master_dynamics_processor.dart';
 import 'studio_master_capture_service.dart';
+import 'audio_matrix_native_control_synchronizer.dart';
+import 'audio_profile_preset_matrix_mapper.dart';
+import 'audio_matrix_channel_gain_plan.dart';
+import 'audio_matrix_default_devices.dart';
+import 'audio_matrix_hardware_restore.dart';
 
-/// Servicio de infraestructura que gestiona la matriz de enrutamiento de dispositivos,
-/// la cadena de masterización DSP y la captura de audio en vivo de Tunner Studio.
+import 'studio_audio_device_matrix_native.dart';
+
+/// Orquesta matriz de dispositivos, DSP maestro y captura de audio en vivo.
 class StudioAudioDeviceMatrixService
     with StudioPureNotifierMixin
-    implements IStudioAudioDeviceMatrixService {
+    implements
+        IStudioAudioDeviceMatrixService,
+        INativeAudioLatencyMetricsProvider {
   final IStudioAudioEngine _outputEngine;
   final IStudioAudioInputEngine _inputEngine;
   final IStudioAudioHardwarePersistenceService? _persistenceService;
-  final StudioMasterCaptureService _captureService;
-  final NativeAudioEngineFfi? _nativeAudioEngine;
+  final IStudioMasterCaptureService _captureService;
+  final INativeAudioEnginePort? _nativeAudioEngine;
   final IStudioLogger _logger;
   final bool _headless;
 
@@ -44,6 +51,7 @@ class StudioAudioDeviceMatrixService
   late StudioMasterBiquadFilter _filterHigh;
   late StudioMasterDynamicsProcessor _dynamicsProcessor;
 
+  bool _gainRampEdited = false;
   bool _isDisposed = false;
   bool _endpointsInitialized = false;
   final StreamController<StudioStereoLevelMeterData> _meterController =
@@ -54,28 +62,31 @@ class StudioAudioDeviceMatrixService
     required IStudioAudioInputEngine inputEngine,
     IStudioAudioHardwarePersistenceService? persistenceService,
     IStudioMasterCaptureService? captureService,
-    NativeAudioEngineFfi? nativeAudioEngine,
+    INativeAudioEnginePort? nativeAudioEngine,
     AudioDeviceMatrixEntity? initialMatrix,
     IStudioLogger logger = const NoOpStudioLogger(),
     bool headless = false,
   }) : _outputEngine = outputEngine,
        _inputEngine = inputEngine,
        _persistenceService = persistenceService,
-       _captureService = captureService is StudioMasterCaptureService
-           ? captureService
-           : StudioMasterCaptureService(logger: logger),
+       _captureService =
+           captureService ?? StudioMasterCaptureService(logger: logger),
        _nativeAudioEngine =
            nativeAudioEngine ??
-           (outputEngine is NativeStudioAudioEngine
-               ? outputEngine.nativeEngine
-               : (outputEngine is NativeAudioEngineFfi
-                     ? outputEngine as NativeAudioEngineFfi
+           (outputEngine is INativeAudioEngineProvider
+               ? (outputEngine as INativeAudioEngineProvider).nativeEngine
+               : (outputEngine is INativeAudioEnginePort
+                     ? outputEngine as INativeAudioEnginePort
                      : null)),
        _logger = logger,
        _headless = headless,
        _matrix =
            initialMatrix ?? AudioDeviceMatrixEntity.defaultConfiguration() {
-    _captureService.attachMasterBusTap(_nativeAudioEngine);
+    final capture = _captureService;
+    if (capture is StudioMasterCaptureService && _nativeAudioEngine != null) {
+      capture.attachMasterBusTap(_nativeAudioEngine);
+    }
+    _restoreRamp(_matrix);
     _initDspChain();
     _applyMasterGainToOutputs();
     _syncMasterStateToNative();
@@ -83,13 +94,10 @@ class StudioAudioDeviceMatrixService
   }
 
   void _syncMasterStateToNative() {
-    final native = _nativeAudioEngine;
-    if (native != null && native.isNativeAvailable) {
-      native.setMasterGainDb(
-        StudioMasterAudioMixer.dbFromLinearGain(_matrix.effectiveMasterGain),
-      );
-      native.setMasterMute(_matrix.isMuted);
-    }
+    AudioMatrixNativeControlSynchronizer.syncMasterState(
+      _nativeAudioEngine,
+      _matrix,
+    );
   }
 
   /// Indica si el servicio opera en modo headless sin bucles visuales de vúmetro.
@@ -100,6 +108,10 @@ class StudioAudioDeviceMatrixService
 
   @override
   AudioDeviceMatrixEntity get matrix => _matrix;
+  @override
+  AudioEngineLatencyMetrics get audioLatencyMetrics =>
+      _nativeAudioEngine?.readLatencyMetrics() ??
+      const AudioEngineLatencyMetrics.unavailable();
   @override
   StudioStereoLevelMeterData get masterMeterData => _masterMeterData;
   @override
@@ -126,128 +138,52 @@ class StudioAudioDeviceMatrixService
   StudioMasterDynamicsProcessor get dynamicsProcessor => _dynamicsProcessor;
 
   void _initDspChain() {
-    _filterLow = StudioMasterBiquadFilter.lowShelf(
-      frequency: 100.0,
-      gainDb: _matrix.eqLowDb,
-      sampleRate: _matrix.sampleRate,
-    );
-    _filterMid = StudioMasterBiquadFilter.peaking(
-      frequency: 1000.0,
-      gainDb: _matrix.eqMidDb,
-      q: 1.0,
-      sampleRate: _matrix.sampleRate,
-    );
-    _filterHigh = StudioMasterBiquadFilter.highShelf(
-      frequency: 8000.0,
-      gainDb: _matrix.eqHighDb,
-      sampleRate: _matrix.sampleRate,
-    );
-    _dynamicsProcessor = StudioMasterDynamicsProcessor(
-      thresholdDb: _matrix.compThresholdDb,
-      ratio: _matrix.compRatio,
-      sampleRate: _matrix.sampleRate,
-    );
+    final chain = StudioAudioMatrixNativeIntegration.createDspChain(_matrix);
+    _filterLow = chain.low;
+    _filterMid = chain.mid;
+    _filterHigh = chain.high;
+    _dynamicsProcessor = chain.dynamics;
     _syncNativeMasterDsp();
   }
 
-  void _syncNativeMasterDsp() {
-    final engine = _outputEngine;
-    if (engine is NativeStudioAudioEngine) {
-      final native = engine.nativeEngine;
-      if (native.isNativeAvailable) {
-        native.setMasterEqBand(
-          0,
-          gainLinear: StudioMasterAudioMixer.linearGainFromDb(_matrix.eqLowDb),
-        );
-        native.setMasterEqBand(
-          1,
-          gainLinear: StudioMasterAudioMixer.linearGainFromDb(_matrix.eqMidDb),
-        );
-        native.setMasterEqBand(
-          2,
-          gainLinear: StudioMasterAudioMixer.linearGainFromDb(_matrix.eqHighDb),
-        );
-        native.setMasterEqBypass(_matrix.isEqBypassed);
-        native.setMasterCompThreshold(_matrix.compThresholdDb);
-        native.setMasterCompRatio(_matrix.compRatio);
-        native.setMasterCompBypass(_matrix.isCompBypassed);
-        native.setMasterMono(_matrix.isMono);
-      }
-    }
-  }
+  void _syncNativeMasterDsp() =>
+      StudioAudioMatrixNativeIntegration.syncMasterDsp(
+        _nativeAudioEngine,
+        _matrix,
+      );
 
-  NativeAudioEngineFfi? get _nativeEngine {
-    final engine = _outputEngine;
-    if (engine is NativeStudioAudioEngine) {
-      return engine.nativeEngine;
-    }
-    return null;
-  }
-
-  void _reconfigureNativeEngine() {
-    _nativeEngine?.reconfigure(
-      sampleRate: _matrix.sampleRate,
-      blockSize: _matrix.bufferSize,
-    );
-  }
+  void _reconfigureNativeEngine() =>
+      StudioAudioMatrixNativeIntegration.reconfigure(
+        _nativeAudioEngine,
+        _matrix,
+      );
 
   Future<void> _initHardwareEndpoints() async {
     try {
       final persistence = _persistenceService;
       if (persistence != null) {
         final saved = await persistence.loadMatrix();
-        _matrix = _matrix.copyWith(
-          bufferSize: saved.bufferSize,
-          sampleRate: saved.sampleRate,
-          masterGain: saved.masterGain,
-          isMuted: saved.isMuted,
-          isDimmed: saved.isDimmed,
-          isMono: saved.isMono,
-          channelRoutings: saved.channelRoutings,
-          activeInputDevice: saved.activeInputDevice,
-          activeOutputDevice: saved.activeOutputDevice,
-          cueOutputDevice: saved.cueOutputDevice,
-          eqLowDb: saved.eqLowDb,
-          eqMidDb: saved.eqMidDb,
-          eqHighDb: saved.eqHighDb,
-          isEqBypassed: saved.isEqBypassed,
-          compThresholdDb: saved.compThresholdDb,
-          compRatio: saved.compRatio,
-          isCompBypassed: saved.isCompBypassed,
+        final ramp = _gainRampEdited ? _matrix.gainRamp : saved.gainRamp;
+        final restored = AudioMatrixHardwareRestore.preferences(
+          _matrix,
+          saved,
+          ramp,
         );
+        _restoreRamp(restored);
         _initDspChain();
         _applyMasterGainToOutputs();
       }
 
       final inputDevices = await _inputEngine.listInputDevices();
-      final nativeEng = _nativeEngine;
+      final nativeEng = _nativeAudioEngine;
       final outputDevices = nativeEng != null
           ? nativeEng.listPlaybackDevices()
-          : _getAvailableOutputs();
+          : AudioMatrixDefaultDevices.outputs();
 
-      AudioDeviceEntity activeIn = _matrix.activeInputDevice;
-      if (inputDevices.isNotEmpty) {
-        activeIn = inputDevices.firstWhere(
-          (d) => d.id == _matrix.activeInputDevice.id,
-          orElse: () => inputDevices.first,
-        );
-      }
-
-      AudioDeviceEntity activeOut = _matrix.activeOutputDevice;
-      if (outputDevices.isNotEmpty) {
-        activeOut = outputDevices.firstWhere(
-          (d) => d.id == _matrix.activeOutputDevice.id,
-          orElse: () => outputDevices.first,
-        );
-      }
-
-      _matrix = _matrix.copyWith(
-        availableInputs: inputDevices.isNotEmpty
-            ? inputDevices
-            : [AudioDeviceEntity.systemDefault()],
-        availableOutputs: outputDevices,
-        activeInputDevice: activeIn,
-        activeOutputDevice: activeOut,
+      _matrix = AudioMatrixHardwareRestore.devices(
+        _matrix,
+        inputDevices,
+        outputDevices,
       );
       _endpointsInitialized = true;
       notifyListeners();
@@ -259,22 +195,44 @@ class StudioAudioDeviceMatrixService
     }
   }
 
-  List<AudioDeviceEntity> _getAvailableOutputs() {
-    return [
-      AudioDeviceEntity.defaultOutput(),
-      AudioDeviceEntity.cueHeadphones(),
-      const AudioDeviceEntity(
-        id: 'external_dac_usb',
-        label: 'Interfaz USB / DAC Externo',
-        direction: AudioDeviceDirection.output,
-        channels: 2,
-        supportedSampleRates: [44100, 48000, 96000],
-      ),
-    ];
+  void _persistState() {
+    unawaited(
+      _persistenceService
+          ?.saveMatrix(_matrix)
+          .catchError(
+            (Object error, StackTrace trace) => _logger.warning(
+              'StudioAudioDeviceMatrixService',
+              'Error al guardar la matriz.',
+              error: error,
+              stackTrace: trace,
+            ),
+          ),
+    );
   }
 
-  void _persistState() {
-    unawaited(_persistenceService?.saveMatrix(_matrix));
+  @override
+  bool get canSetGainRamp =>
+      !_isDisposed && (_nativeAudioEngine?.isNativeAvailable ?? false);
+
+  @override
+  Future<void> setGainRampMs(int milliseconds) async {
+    final ramp = _matrix.gainRamp.withDuration(milliseconds);
+    if (!canSetGainRamp ||
+        _nativeAudioEngine!.setGainRampMs(milliseconds) != 0) {
+      throw StateError('El motor de audio no pudo aplicar la duración.');
+    }
+    _gainRampEdited = true;
+    _matrix = _matrix.copyWith(gainRamp: ramp);
+    notifyListeners();
+    await _persistenceService?.saveMatrix(_matrix);
+  }
+
+  void _restoreRamp(AudioDeviceMatrixEntity next) {
+    if (canSetGainRamp &&
+        _nativeAudioEngine!.setGainRampMs(next.gainRampMs) != 0) {
+      throw StateError('El motor de audio rechazó la preferencia de ganancia.');
+    }
+    _matrix = next;
   }
 
   /// Conmuta el dispositivo físico de captura de audio (Micrófono / Entrada de línea).
@@ -283,15 +241,11 @@ class StudioAudioDeviceMatrixService
     if (!_endpointsInitialized) {
       await _initHardwareEndpoints();
     }
-    final idx = _matrix.availableInputs.indexWhere((d) => d.id == deviceId);
-    if (idx == -1) {
-      throw ArgumentError.value(
-        deviceId,
-        'deviceId',
-        'Audio input device "$deviceId" does not exist in availableInputs.',
-      );
-    }
-    final dev = _matrix.availableInputs[idx];
+    final dev = AudioMatrixHardwareRestore.requireDevice(
+      _matrix.availableInputs,
+      deviceId,
+      'input',
+    );
 
     await _inputEngine.setInputDevice(deviceId);
     _matrix = _matrix.copyWith(activeInputDevice: dev);
@@ -305,18 +259,14 @@ class StudioAudioDeviceMatrixService
     if (!_endpointsInitialized) {
       await _initHardwareEndpoints();
     }
-    final idx = _matrix.availableOutputs.indexWhere((d) => d.id == deviceId);
-    if (idx == -1) {
-      throw ArgumentError.value(
-        deviceId,
-        'deviceId',
-        'Audio output device "$deviceId" does not exist in availableOutputs.',
-      );
-    }
-    final dev = _matrix.availableOutputs[idx];
+    final dev = AudioMatrixHardwareRestore.requireDevice(
+      _matrix.availableOutputs,
+      deviceId,
+      'output',
+    );
 
     _matrix = _matrix.copyWith(activeOutputDevice: dev);
-    _nativeEngine?.selectOutputDevice(deviceId);
+    _nativeAudioEngine?.selectOutputDevice(deviceId);
     _persistState();
     notifyListeners();
   }
@@ -327,18 +277,14 @@ class StudioAudioDeviceMatrixService
     if (!_endpointsInitialized) {
       await _initHardwareEndpoints();
     }
-    final idx = _matrix.availableOutputs.indexWhere((d) => d.id == deviceId);
-    if (idx == -1) {
-      throw ArgumentError.value(
-        deviceId,
-        'deviceId',
-        'Audio cue output device "$deviceId" does not exist in availableOutputs.',
-      );
-    }
-    final dev = _matrix.availableOutputs[idx];
+    final dev = AudioMatrixHardwareRestore.requireDevice(
+      _matrix.availableOutputs,
+      deviceId,
+      'cue output',
+    );
 
     _matrix = _matrix.copyWith(cueOutputDevice: dev);
-    _nativeEngine?.selectCueOutputDevice(deviceId);
+    _nativeAudioEngine?.selectCueOutputDevice(deviceId);
     _persistState();
     notifyListeners();
   }
@@ -420,7 +366,8 @@ class StudioAudioDeviceMatrixService
   /// Restaura de forma atómica una configuración completa de matriz de audio.
   @override
   void restoreMatrix(AudioDeviceMatrixEntity newMatrix) {
-    _matrix = newMatrix;
+    _gainRampEdited = true;
+    _restoreRamp(newMatrix);
     _initDspChain();
     _applyMasterGainToOutputs();
     _persistState();
@@ -434,25 +381,8 @@ class StudioAudioDeviceMatrixService
     _previousMatrixState = previousState;
 
     try {
-      _matrix = _matrix.copyWith(
-        sampleRate: preset.sampleRate,
-        bufferSize: preset.bufferSize,
-        masterGain: preset.masterGain,
-        isMuted: preset.isMuted,
-        isDimmed: preset.isDimmed,
-        isMono: preset.isMono,
-        channelRoutings: preset.channelRoutings,
-        eqLowDb: preset.eqLowDb,
-        eqMidDb: preset.eqMidDb,
-        eqHighDb: preset.eqHighDb,
-        isEqBypassed: preset.isEqBypassed,
-        compThresholdDb: preset.compThresholdDb,
-        compRatio: preset.compRatio,
-        isCompBypassed: preset.isCompBypassed,
-        masterLimiterEnabled: preset.masterLimiterEnabled,
-        masterLimiterThresholdDb: preset.masterLimiterThresholdDb,
-        masterLimiterReleaseMs: preset.masterLimiterReleaseMs,
-      );
+      _restoreRamp(AudioProfilePresetMatrixMapper.apply(_matrix, preset));
+      _gainRampEdited = true;
 
       _initDspChain();
       _applyMasterGainToOutputs();
@@ -465,7 +395,7 @@ class StudioAudioDeviceMatrixService
         error: e,
         stackTrace: st,
       );
-      _matrix = previousState;
+      if (!identical(_matrix, previousState)) _restoreRamp(previousState);
       _initDspChain();
       _applyMasterGainToOutputs();
       notifyListeners();
@@ -477,7 +407,12 @@ class StudioAudioDeviceMatrixService
   @override
   Future<void> rollbackAudioProfilePreset() async {
     if (_previousMatrixState != null) {
-      _matrix = _previousMatrixState!;
+      final previous = _previousMatrixState!;
+      _restoreRamp(
+        previous.copyWith(
+          gainRamp: _matrix.gainRamp.select(previous.gainRamp.profile),
+        ),
+      );
       _initDspChain();
       _applyMasterGainToOutputs();
       _persistState();
@@ -634,17 +569,11 @@ class StudioAudioDeviceMatrixService
   }
 
   void _applyMasterGainToOutputs() {
-    final effGain = _matrix.effectiveMasterGain;
-    for (final channelId in _matrix.channelRoutings.keys) {
-      final routing = _matrix.channelRoutings[channelId] ?? 'master';
-      final ch = _outputEngine.getChannel(channelId);
-      if (routing == 'mute') {
-        unawaited(ch.setVolume(0.0));
-      } else if (routing == 'cue') {
-        unawaited(ch.setVolume(0.85));
-      } else {
-        unawaited(ch.setVolume((1.0 * effGain).clamp(0.0, 1.0)));
-      }
+    for (final entry in AudioMatrixChannelGainPlan.fromMatrix(
+      _matrix,
+    ).entries) {
+      final channel = _outputEngine.getChannel(entry.key);
+      unawaited(channel.setVolume(entry.value));
     }
   }
 
@@ -714,7 +643,6 @@ class StudioAudioDeviceMatrixService
     double sumSqR = 0.0;
     double peakL = 0.0;
     double peakR = 0.0;
-
     for (int i = 0; i < length; i++) {
       final absL = processedLeft[i].abs();
       final absR = processedRight[i].abs();
@@ -723,10 +651,8 @@ class StudioAudioDeviceMatrixService
       if (absL > peakL) peakL = absL;
       if (absR > peakR) peakR = absR;
     }
-
     final rmsL = length > 0 ? math.sqrt(sumSqL / length) : 0.0;
     final rmsR = length > 0 ? math.sqrt(sumSqR / length) : 0.0;
-
     final peakDbL = StudioMasterAudioMixer.dbFromLinearGain(peakL);
     final peakDbR = StudioMasterAudioMixer.dbFromLinearGain(peakR);
     final grDb = _matrix.isCompBypassed
@@ -743,7 +669,6 @@ class StudioAudioDeviceMatrixService
           peakDbR >= StudioMasterAudioMixer.clippingThresholdDb,
       gainReductionDb: grDb,
     );
-
     if (!_meterController.isClosed && _meterController.hasListener) {
       final now = DateTime.now().millisecondsSinceEpoch;
       if (now - _lastMeterEmissionTime >= 35) {
@@ -751,7 +676,6 @@ class StudioAudioDeviceMatrixService
         _meterController.add(_masterMeterData);
       }
     }
-
     // 6. Volcado hacia grabación maestra activa
     if (_matrix.isMasterRecording) {
       _captureService.appendStereoSamples(processedLeft, processedRight);

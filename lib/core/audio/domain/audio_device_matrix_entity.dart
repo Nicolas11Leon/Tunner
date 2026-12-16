@@ -1,9 +1,13 @@
 import 'dart:math' as math;
 import 'audio_device_entity.dart';
+import 'gain_ramp_preferences.dart';
 
 /// Entidad inmutable que representa el estado de enrutamiento y calibración
 /// de la Matriz de Dispositivos de Audio y Consola Maestra de Tunner Studio.
 class AudioDeviceMatrixEntity {
+  final GainRampPreferences gainRamp;
+  int get gainRampMs => gainRamp.milliseconds;
+
   final AudioDeviceEntity activeInputDevice;
   final AudioDeviceEntity activeOutputDevice;
   final AudioDeviceEntity? cueOutputDevice;
@@ -65,6 +69,12 @@ class AudioDeviceMatrixEntity {
   /// Tiempo de liberación del limitador maestro en milisegundos.
   final double masterLimiterReleaseMs;
 
+  /// Enables the analytic per-track panner for practice headphone output.
+  final bool binauralPannerEnabled;
+
+  /// Shared practice-track azimuth in degrees, bounded to [-180, 180].
+  final double binauralPannerAzimuthDegrees;
+
   const AudioDeviceMatrixEntity({
     required this.activeInputDevice,
     required this.activeOutputDevice,
@@ -95,10 +105,16 @@ class AudioDeviceMatrixEntity {
     this.compRatio = 2.0,
     this.isCompBypassed = false,
     this.isMasterRecording = false,
+    this.gainRamp = const GainRampPreferences(),
     this.masterLimiterEnabled = true,
     this.masterLimiterThresholdDb = -0.3,
     this.masterLimiterReleaseMs = 50.0,
-  });
+    this.binauralPannerEnabled = false,
+    this.binauralPannerAzimuthDegrees = 0.0,
+  }) : assert(
+         binauralPannerAzimuthDegrees >= -180.0 &&
+             binauralPannerAzimuthDegrees <= 180.0,
+       );
 
   /// Crea una configuración por defecto con dispositivos estándar del sistema.
   factory AudioDeviceMatrixEntity.defaultConfiguration() {
@@ -166,9 +182,12 @@ class AudioDeviceMatrixEntity {
     double? compRatio,
     bool? isCompBypassed,
     bool? isMasterRecording,
+    GainRampPreferences? gainRamp,
     bool? masterLimiterEnabled,
     double? masterLimiterThresholdDb,
     double? masterLimiterReleaseMs,
+    bool? binauralPannerEnabled,
+    double? binauralPannerAzimuthDegrees,
   }) {
     return AudioDeviceMatrixEntity(
       activeInputDevice: activeInputDevice ?? this.activeInputDevice,
@@ -191,11 +210,17 @@ class AudioDeviceMatrixEntity {
       compRatio: compRatio ?? this.compRatio,
       isCompBypassed: isCompBypassed ?? this.isCompBypassed,
       isMasterRecording: isMasterRecording ?? this.isMasterRecording,
+      gainRamp: gainRamp ?? this.gainRamp,
       masterLimiterEnabled: masterLimiterEnabled ?? this.masterLimiterEnabled,
       masterLimiterThresholdDb:
           masterLimiterThresholdDb ?? this.masterLimiterThresholdDb,
       masterLimiterReleaseMs:
           masterLimiterReleaseMs ?? this.masterLimiterReleaseMs,
+      binauralPannerEnabled:
+          binauralPannerEnabled ?? this.binauralPannerEnabled,
+      binauralPannerAzimuthDegrees: _validatedBinauralAzimuth(
+        binauralPannerAzimuthDegrees ?? this.binauralPannerAzimuthDegrees,
+      ),
     );
   }
 
@@ -218,61 +243,91 @@ class AudioDeviceMatrixEntity {
     'compRatio': compRatio,
     'isCompBypassed': isCompBypassed,
     'isMasterRecording': isMasterRecording,
+    'gainRamp': gainRamp.toJson(),
     'masterLimiterEnabled': masterLimiterEnabled,
     'masterLimiterThresholdDb': masterLimiterThresholdDb,
     'masterLimiterReleaseMs': masterLimiterReleaseMs,
+    'binauralPannerEnabled': binauralPannerEnabled,
+    'binauralPannerAzimuthDegrees': binauralPannerAzimuthDegrees,
   };
 
   factory AudioDeviceMatrixEntity.fromJson(Map<String, dynamic> json) {
+    T value<T>(String key, T fallback) {
+      final raw = json[key];
+      return raw is T ? raw : fallback;
+    }
+
+    double number(String key, double fallback) {
+      final raw = json[key];
+      return raw is num && raw.isFinite ? raw.toDouble() : fallback;
+    }
+
+    AudioDeviceEntity? device(String key, AudioDeviceEntity? fallback) {
+      final raw = json[key];
+      if (raw is! Map<String, dynamic>) return fallback;
+      try {
+        return AudioDeviceEntity.fromJson(raw);
+      } on TypeError {
+        return fallback;
+      }
+    }
+
+    final defaults = AudioDeviceMatrixEntity(
+      activeInputDevice: AudioDeviceEntity.systemDefault(),
+      activeOutputDevice: AudioDeviceEntity.defaultOutput(),
+    );
+    final rawRoutes = json['channelRoutings'];
+    final routes = rawRoutes is Map<String, dynamic>
+        ? rawRoutes.map((key, value) => MapEntry(key, value.toString()))
+        : defaults.channelRoutings;
+
     return AudioDeviceMatrixEntity(
-      activeInputDevice: json['activeInputDevice'] != null
-          ? AudioDeviceEntity.fromJson(
-              json['activeInputDevice'] as Map<String, dynamic>,
-            )
-          : AudioDeviceEntity.systemDefault(),
-      activeOutputDevice: json['activeOutputDevice'] != null
-          ? AudioDeviceEntity.fromJson(
-              json['activeOutputDevice'] as Map<String, dynamic>,
-            )
-          : AudioDeviceEntity.defaultOutput(),
-      cueOutputDevice: json['cueOutputDevice'] != null
-          ? AudioDeviceEntity.fromJson(
-              json['cueOutputDevice'] as Map<String, dynamic>,
-            )
-          : null,
-      bufferSize: json['bufferSize'] as int? ?? 256,
-      sampleRate: json['sampleRate'] as int? ?? 48000,
-      masterGain: (json['masterGain'] as num?)?.toDouble() ?? 1.0,
-      isMuted: json['isMuted'] as bool? ?? false,
-      isDimmed: json['isDimmed'] as bool? ?? false,
-      isMono: json['isMono'] as bool? ?? false,
-      channelRoutings:
-          (json['channelRoutings'] as Map<String, dynamic>?)?.map(
-            (k, v) => MapEntry(k, v.toString()),
-          ) ??
-          const {
-            'dj_deck_a': 'master',
-            'dj_deck_b': 'master',
-            'metronome_click': 'master',
-            'tuning_diapason': 'master',
-            'instrument_note': 'master',
-            'harmonic_drone': 'master',
-            'practice_take': 'master',
-            'score_synth': 'master',
-          },
-      eqLowDb: (json['eqLowDb'] as num?)?.toDouble() ?? 0.0,
-      eqMidDb: (json['eqMidDb'] as num?)?.toDouble() ?? 0.0,
-      eqHighDb: (json['eqHighDb'] as num?)?.toDouble() ?? 0.0,
-      isEqBypassed: json['isEqBypassed'] as bool? ?? false,
-      compThresholdDb: (json['compThresholdDb'] as num?)?.toDouble() ?? 0.0,
-      compRatio: (json['compRatio'] as num?)?.toDouble() ?? 2.0,
-      isCompBypassed: json['isCompBypassed'] as bool? ?? false,
-      isMasterRecording: json['isMasterRecording'] as bool? ?? false,
-      masterLimiterEnabled: json['masterLimiterEnabled'] as bool? ?? true,
-      masterLimiterThresholdDb:
-          (json['masterLimiterThresholdDb'] as num?)?.toDouble() ?? -0.3,
-      masterLimiterReleaseMs:
-          (json['masterLimiterReleaseMs'] as num?)?.toDouble() ?? 50.0,
+      activeInputDevice: device(
+        'activeInputDevice',
+        defaults.activeInputDevice,
+      )!,
+      activeOutputDevice: device(
+        'activeOutputDevice',
+        defaults.activeOutputDevice,
+      )!,
+      cueOutputDevice: device('cueOutputDevice', null),
+      bufferSize: value<int>('bufferSize', 256),
+      sampleRate: value<int>('sampleRate', 48000),
+      masterGain: number('masterGain', 1.0),
+      isMuted: value<bool>('isMuted', false),
+      isDimmed: value<bool>('isDimmed', false),
+      isMono: value<bool>('isMono', false),
+      channelRoutings: routes,
+      eqLowDb: number('eqLowDb', 0.0),
+      eqMidDb: number('eqMidDb', 0.0),
+      eqHighDb: number('eqHighDb', 0.0),
+      isEqBypassed: value<bool>('isEqBypassed', false),
+      compThresholdDb: number('compThresholdDb', 0.0),
+      compRatio: number('compRatio', 2.0),
+      isCompBypassed: value<bool>('isCompBypassed', false),
+      isMasterRecording: value<bool>('isMasterRecording', false),
+      gainRamp: GainRampPreferences.fromJson(json['gainRamp']),
+      masterLimiterEnabled: value<bool>('masterLimiterEnabled', true),
+      masterLimiterThresholdDb: number('masterLimiterThresholdDb', -0.3),
+      masterLimiterReleaseMs: number('masterLimiterReleaseMs', 50.0),
+      binauralPannerEnabled: value<bool>('binauralPannerEnabled', false),
+      binauralPannerAzimuthDegrees: number(
+        'binauralPannerAzimuthDegrees',
+        0.0,
+      ).clamp(-180.0, 180.0),
     );
   }
+}
+
+double _validatedBinauralAzimuth(double azimuthDegrees) {
+  if (!azimuthDegrees.isFinite ||
+      azimuthDegrees < -180.0 ||
+      azimuthDegrees > 180.0) {
+    throw ArgumentError.value(
+      azimuthDegrees,
+      'azimuthDegrees',
+      'El azimut debe ser finito y estar entre -180° y 180°.',
+    );
+  }
+  return azimuthDegrees;
 }

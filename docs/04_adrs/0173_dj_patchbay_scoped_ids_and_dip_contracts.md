@@ -46,3 +46,7 @@
 ### Negativas / Trade-offs
 - Las pruebas unitarias que instanciaban `DjDeckAudioService()` sin argumentos requieren inyectar explícitamente `audioEngine: MemoryStudioAudioEngine()`.
 - Los plugs registrados en la matriz muestran identificadores con prefijo de ámbito, lo cual requiere que las pruebas de integración consulten los IDs expuestos por `DjDeckPatchbayBridge`.
+
+## Complemento ARCH-03: frontera de dependencias del patchbay
+
+El servicio de dominio consume el puerto `IPatchbayAudioSink`; una prueba específica del grafo prohíbe dependencias directas hacia `data/` e `infrastructure/`, independientemente del allowlist histórico. La extracción del puerto y limpieza de excepciones pertenecen a ARCH-04 (#631). Esta comprobación protege una frontera concreta y no implica que todo el grafo esté libre de SCC. No introduce trabajo en tiempo de ejecución.

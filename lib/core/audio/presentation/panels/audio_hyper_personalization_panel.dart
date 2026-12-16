@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'gain_ramp_control.dart';
 import '../../../design_system/atoms/studio_icon.dart';
 import '../../../design_system/domain/studio_icon_catalog.dart';
 import '../../../design_system/studio_design_tokens.dart';
@@ -102,6 +103,24 @@ class AudioHyperPersonalizationPanel extends StatelessWidget {
                 );
               }).toList(),
             ),
+          ),
+          const SizedBox(height: 16),
+          _PracticeBinauralPannerControl(
+            enabled: matrix.binauralPannerEnabled,
+            azimuthDegrees: matrix.binauralPannerAzimuthDegrees,
+            tokens: tokens,
+            onChanged: (azimuthDegrees) {
+              matrixService.restoreMatrix(
+                matrixService.matrix.copyWith(
+                  binauralPannerAzimuthDegrees: azimuthDegrees,
+                ),
+              );
+            },
+          ),
+          const SizedBox(height: 16),
+          GainRampControl(
+            matrixService: matrixService,
+            milliseconds: matrix.gainRampMs,
           ),
           const SizedBox(height: 16),
           // 2. Limitador Maestro y Threshold
@@ -297,6 +316,112 @@ class AudioHyperPersonalizationPanel extends StatelessWidget {
               ),
             );
           }),
+        ],
+      ),
+    );
+  }
+}
+
+class _PracticeBinauralPannerControl extends StatefulWidget {
+  final bool enabled;
+  final double azimuthDegrees;
+  final StudioDesignTokens tokens;
+  final ValueChanged<double> onChanged;
+
+  const _PracticeBinauralPannerControl({
+    required this.enabled,
+    required this.azimuthDegrees,
+    required this.tokens,
+    required this.onChanged,
+  });
+
+  @override
+  State<_PracticeBinauralPannerControl> createState() =>
+      _PracticeBinauralPannerControlState();
+}
+
+class _PracticeBinauralPannerControlState
+    extends State<_PracticeBinauralPannerControl> {
+  late double _previewAzimuth = widget.azimuthDegrees;
+
+  @override
+  void didUpdateWidget(covariant _PracticeBinauralPannerControl oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.azimuthDegrees != widget.azimuthDegrees ||
+        oldWidget.enabled != widget.enabled) {
+      _previewAzimuth = widget.azimuthDegrees;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = widget.tokens;
+    return Container(
+      key: const Key('practice_binaural_panner_control'),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(
+        color: tokens.panelHeaderBackground.withValues(alpha: 0.45),
+        borderRadius: BorderRadius.circular(tokens.radiusSmall),
+        border: Border.all(color: tokens.borderHairline),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'PANORAMA BINAURAL SIMPLE',
+                  style: TextStyle(
+                    color: tokens.textSecondary,
+                    fontSize: 9.5,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ),
+              Text(
+                widget.enabled ? 'HABILITADO' : 'BYPASS',
+                key: const Key('practice_binaural_panner_status'),
+                style: TextStyle(
+                  color: widget.enabled
+                      ? tokens.accentSuccess
+                      : tokens.textMuted,
+                  fontSize: 8.5,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ],
+          ),
+          Text(
+            'Aplicado por el motor nativo a las pistas de práctica.',
+            style: TextStyle(color: tokens.textMuted, fontSize: 8),
+          ),
+          Row(
+            children: [
+              Expanded(
+                child: Slider(
+                  key: const Key('practice_binaural_panner_azimuth'),
+                  min: -180.0,
+                  max: 180.0,
+                  divisions: 360,
+                  value: _previewAzimuth.clamp(-180.0, 180.0),
+                  onChanged: widget.enabled
+                      ? (value) => setState(() => _previewAzimuth = value)
+                      : null,
+                  onChangeEnd: widget.enabled ? widget.onChanged : null,
+                ),
+              ),
+              SizedBox(
+                width: 46,
+                child: Text(
+                  '${_previewAzimuth.round()}°',
+                  key: const Key('practice_binaural_panner_azimuth_value'),
+                  textAlign: TextAlign.end,
+                  style: TextStyle(color: tokens.textPrimary, fontSize: 10),
+                ),
+              ),
+            ],
+          ),
         ],
       ),
     );

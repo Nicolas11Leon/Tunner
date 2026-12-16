@@ -1,4 +1,5 @@
 import 'dart:typed_data';
+import 'package:tunner/core/concurrency/domain/i_heavy_compute_runner.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tunner/core/packaging/infrastructure/tunner_package_codec_service.dart';
@@ -73,7 +74,7 @@ void main() {
     });
 
     test(
-      'AudioDspCommandHandler bench command is bounded and disposes chain',
+      'AudioDspCommandHandler reports a missing DSP chain explicitly',
       () async {
         final handler = AudioDspCommandHandler(
           getOutputEngine: () => null,
@@ -84,16 +85,12 @@ void main() {
           getSpatialEngine: () => null,
           getNativeDspBridge: () => null,
           getMasterDspChain: () => null,
+          heavyComputeRunner: const InlineHeavyComputeRunner(),
         );
 
-        // Request massive iterations/blocks to test bounding limits
-        final result = await handler.execute('dsp', [
-          'bench',
-          '99999',
-          '99999',
-        ], 'dsp bench 99999 99999');
-        expect(result.isSuccess, true);
-        expect(result.message.contains('BENCHMARK DEL MOTOR DSP'), true);
+        final result = await handler.execute('dsp', ['bench'], 'dsp bench');
+        expect(result.isSuccess, false);
+        expect(result.message, contains('Cadena DSP no configurada'));
       },
     );
   });

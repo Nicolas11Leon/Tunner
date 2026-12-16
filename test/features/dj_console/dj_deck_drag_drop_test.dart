@@ -2,7 +2,9 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tunner/core/file_system/domain/i_platform_file_gateway.dart';
 import 'package:tunner/features/dj_console/presentation/controllers/dj_vm_track_loader_controller.dart';
+import 'package:tunner/features/dj_console/presentation/widgets/dj_deck_payload_loader.dart';
 import 'package:provider/provider.dart';
 import 'package:tunner/core/channels/domain/studio_patchbay_routing_service.dart';
 import 'package:tunner/core/design_system/studio_design_system.dart';
@@ -24,6 +26,35 @@ Uint8List _buildTestWavBytes({int sampleCount = 2048}) {
     samples,
     sampleRate: 44100,
   );
+}
+
+class _PathBytesGateway
+    implements IPlatformFileGateway, IStudioFileBytesReader {
+  _PathBytesGateway(this.bytes);
+
+  final Uint8List? bytes;
+  final List<String> requestedPaths = [];
+
+  @override
+  Future<PlatformPickedFile?> pickFile({
+    List<String>? allowedExtensions,
+  }) async => null;
+
+  @override
+  Future<String> getDocumentsDirectoryPath() async => '';
+
+  @override
+  Future<String> getTemporaryDirectoryPath() async => '';
+
+  @override
+  Future<String> saveExportedBytes(String fileName, Uint8List bytes) async =>
+      '';
+
+  @override
+  Future<Uint8List?> readFileBytes(String filePath) async {
+    requestedPaths.add(filePath);
+    return bytes;
+  }
 }
 
 Future<void> _pumpWorkstation(
@@ -88,6 +119,49 @@ void main() {
       undoStack.dispose();
       viewModel.dispose();
     });
+
+    test(
+      'drop de ruta externa lee por gateway y falla cerrado si no hay bytes',
+      () async {
+        final path = '/outside/audio/drop.wav';
+        final gateway = _PathBytesGateway(_buildTestWavBytes());
+        final vm = DjConsoleViewModel(fileGateway: gateway);
+        addTearDown(vm.dispose);
+
+        await loadPayloadIntoDjDeck(
+          vm,
+          'A',
+          StudioDragPayload(
+            id: 'path-only-audio',
+            kind: StudioDragPayloadKind.audioFile,
+            title: 'Drop.wav',
+            filePath: path,
+            extension: 'wav',
+          ),
+        );
+
+        expect(gateway.requestedPaths, [path]);
+        expect(vm.deckSamplesA, isNotEmpty);
+
+        final missingGateway = _PathBytesGateway(null);
+        final missingVm = DjConsoleViewModel(fileGateway: missingGateway);
+        addTearDown(missingVm.dispose);
+        await loadPayloadIntoDjDeck(
+          missingVm,
+          'A',
+          StudioDragPayload(
+            id: 'missing-path-audio',
+            kind: StudioDragPayloadKind.audioFile,
+            title: 'Missing.wav',
+            filePath: path,
+            extension: 'wav',
+          ),
+        );
+
+        expect(missingGateway.requestedPaths, [path]);
+        expect(missingVm.deckSamplesA, isNull);
+      },
+    );
 
     testWidgets(
       'Modular DAW mode: drops audioFile on Deck A and alexandriaSong on Deck B',

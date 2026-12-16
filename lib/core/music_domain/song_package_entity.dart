@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'instrument_part_entity.dart';
 import 'mixer_track_entity.dart';
 import 'score_tree.dart';
@@ -29,7 +31,19 @@ class SongPackage {
   final Map<String, HierarchicalScore> stemScores;
   final List<InstrumentPartEntity> instrumentParts;
 
-  const SongPackage({
+  /// Original notation is retained for lossless exchange until the model changes.
+  final String? sourceMusicXml;
+  final String? sourceModelSnapshot;
+
+  String get notationSnapshot => jsonEncode([
+    title,
+    composer,
+    defaultBpm,
+    score.toMap(),
+    instrumentParts.map((p) => p.toMap()).toList(),
+  ]);
+
+  SongPackage({
     required this.id,
     required this.title,
     required this.composer,
@@ -37,10 +51,14 @@ class SongPackage {
     required this.difficulty,
     required this.defaultBpm,
     required this.score,
-    required this.tracks,
-    this.stemScores = const {},
-    this.instrumentParts = const [],
-  });
+    required List<AudioTrack> tracks,
+    Map<String, HierarchicalScore> stemScores = const {},
+    List<InstrumentPartEntity> instrumentParts = const [],
+    this.sourceMusicXml,
+    this.sourceModelSnapshot,
+  }) : tracks = List.unmodifiable(tracks),
+       stemScores = Map.unmodifiable(stemScores),
+       instrumentParts = List.unmodifiable(instrumentParts);
 
   int get totalMeasures => score.totalMeasures;
   TimeSignature get initialTimeSignature => score.measures.isNotEmpty
@@ -72,6 +90,8 @@ class SongPackage {
     List<AudioTrack>? tracks,
     Map<String, HierarchicalScore>? stemScores,
     List<InstrumentPartEntity>? instrumentParts,
+    String? sourceMusicXml,
+    String? sourceModelSnapshot,
   }) {
     return SongPackage(
       id: id ?? this.id,
@@ -84,6 +104,8 @@ class SongPackage {
       tracks: tracks ?? this.tracks,
       stemScores: stemScores ?? this.stemScores,
       instrumentParts: instrumentParts ?? this.instrumentParts,
+      sourceMusicXml: sourceMusicXml ?? this.sourceMusicXml,
+      sourceModelSnapshot: sourceModelSnapshot ?? this.sourceModelSnapshot,
     );
   }
 
@@ -99,6 +121,9 @@ class SongPackage {
       'tracks': tracks.map((t) => t.toMap()).toList(),
       if (stemScores.isNotEmpty)
         'stemScores': stemScores.map((k, v) => MapEntry(k, v.toMap())),
+      if (sourceMusicXml != null) 'sourceMusicXml': sourceMusicXml,
+      if (sourceModelSnapshot != null)
+        'sourceModelSnapshot': sourceModelSnapshot,
       if (instrumentParts.isNotEmpty)
         'instrumentParts': instrumentParts.map((p) => p.toMap()).toList(),
     };
@@ -146,6 +171,8 @@ class SongPackage {
       tracks: tracksList,
       stemScores: parsedStemScores,
       instrumentParts: parsedParts,
+      sourceMusicXml: map['sourceMusicXml'] as String?,
+      sourceModelSnapshot: map['sourceModelSnapshot'] as String?,
     );
   }
 }

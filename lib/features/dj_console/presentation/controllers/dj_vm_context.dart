@@ -1,3 +1,5 @@
+import '../../domain/dj_track_analysis_cache.dart';
+import '../../domain/dj_beatgrid.dart';
 import 'dart:async';
 import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
@@ -20,7 +22,11 @@ import '../../domain/dj_channel_fx_entity.dart';
 import '../../domain/dj_controller_profile_entity.dart';
 import '../../domain/dj_crossfader_entity.dart';
 import '../../domain/dj_cue_monitor_entity.dart';
+import '../../domain/dj_cue_routing_port.dart';
 import '../../domain/dj_deck_entity.dart';
+import '../../domain/dj_loop_region_port.dart';
+import '../../domain/dj_loop_and_slip_engine.dart';
+import '../../domain/dj_hot_cue_bank.dart';
 import '../../domain/dj_harmonic_camelot_engine.dart';
 import '../../domain/dj_hardware_skin_entity.dart';
 import '../../domain/dj_keymap_profile_entity.dart';
@@ -34,6 +40,10 @@ import '../../domain/i_dj_deck_audio_player.dart';
 class DjVmContext {
   final DjPerformanceOrchestrator orchestrator;
   final IDjKeymapPersistenceService persistenceService;
+  final IDjHotCueStore hotCueStore;
+  final IDjTrackAnalysisCache trackCache;
+  void Function(String, int)? persistHotCues;
+  void Function(String)? restoreHotCues;
   final DjAudioProcessor audioProcessor;
   final IDjDeckAudioPlayer deckAudioPlayer;
   final IAudioSynthesizerService audioSynthesizer;
@@ -45,6 +55,72 @@ class DjVmContext {
   final IStudioLogger logger;
   late final DjGamepadInputService inputService;
 
+  ({bool enabled, bool a, bool b})? _lastCueRouting;
+
+  bool get supportsSplitCue {
+    final player = deckAudioPlayer;
+    return player is! IDjCueRoutingPlayer ||
+        (player as IDjCueRoutingPlayer).supportsSplitCue;
+  }
+
+  void syncCueRouting() {
+    final player = deckAudioPlayer;
+    if (player is! IDjCueRoutingPlayer) return;
+    final state = (
+      enabled: cueMonitor.isSplitCueActive,
+      a: cueMonitor.cueDeckA,
+      b: cueMonitor.cueDeckB,
+    );
+    if (state == _lastCueRouting) return;
+    (player as IDjCueRoutingPlayer).setSplitCue(
+      enabled: state.enabled,
+      cueA: state.a,
+      cueB: state.b,
+    );
+    _lastCueRouting = state;
+  }
+
+  final Set<String> nativeLoopRegions = {};
+  final Map<String, DjDeckEntity> loopRollSnapshots = {};
+
+  bool syncLoopRegion(String deckId) {
+    final player = deckAudioPlayer;
+    if (player is! IDjLoopRegionPlayer) return false;
+    var deck = deckId == 'A' ? deckA : deckB;
+    if (deck.isLoopActive) {
+      final position = DjLoopAndSlipEngine.wrapLoopPosition(
+        nextPositionMs: deck.currentPositionMs,
+        loopStartMs: deck.loopStartMs,
+        loopEndMs: deck.loopEndMs,
+      );
+      if (position != deck.currentPositionMs) {
+        orchestrator.seekDeckPlayback(deckId, position);
+        deck = deckId == 'A' ? deckA : deckB;
+      }
+    }
+    final supported = (player as IDjLoopRegionPlayer).setDeckLoopRegion(
+      deckId,
+      deck.isLoopActive ? deck.loopStartMs : null,
+      deck.isLoopActive && deck.bpm > 0
+          ? math.min(
+              deck.durationMs.toDouble(),
+              deck.loopStartMs + 60000 * deck.loopBeats / deck.bpm,
+            )
+          : null,
+    );
+    if (supported && deck.isLoopActive) {
+      nativeLoopRegions.add(deckId);
+    } else {
+      nativeLoopRegions.remove(deckId);
+    }
+    if (supported) {
+      unawaited(
+        player.seekDeck(deckId, Duration(milliseconds: deck.currentPositionMs)),
+      );
+    }
+    return supported;
+  }
+
   Timer? playbackTicker;
   Timer? momentaryLedTimer;
   Timer? scratchTimerA;
@@ -53,6 +129,7 @@ class DjVmContext {
   double rotationAngleA = 0.0;
   double rotationAngleB = 0.0;
   bool isDisposed = false;
+  bool isUiTelemetryVisible = true;
   Uint8List? lastRecordedWavBytes;
 
   /// Telemetría dedicada de alta frecuencia (30 Hz) para medidores VU y fase de beat.
@@ -83,6 +160,8 @@ class DjVmContext {
   Float32List? deckSamplesA;
   Float32List? deckSamplesB;
   bool isExplicitDemoMode = true;
+  int deckLoadGenerationA = 0;
+  int deckLoadGenerationB = 0;
 
   // Showcase / Auto-Demo Routine (15s)
   bool isShowcaseRunning = false;
@@ -92,6 +171,8 @@ class DjVmContext {
   DjVmContext({
     DjPerformanceOrchestrator? orchestrator,
     IDjKeymapPersistenceService? persistenceService,
+    IDjHotCueStore? hotCueStore,
+    IDjTrackAnalysisCache? trackCache,
     DjAudioProcessor? audioProcessor,
     DjGamepadInputService? inputService,
     IDjDeckAudioPlayer? deckAudioPlayer,
@@ -103,6 +184,8 @@ class DjVmContext {
     IDjConsoleBlueprintStorageService? blueprintStorageService,
     this.logger = const NoOpStudioLogger(),
   }) : orchestrator = orchestrator ?? DjPerformanceOrchestrator(),
+       hotCueStore = hotCueStore ?? const NoOpDjHotCueStore(),
+       trackCache = trackCache ?? const NoOpDjTrackAnalysisCache(),
        persistenceService =
            persistenceService ?? const NoOpDjKeymapPersistenceService(),
        audioProcessor = audioProcessor ?? DjAudioProcessor(),
@@ -129,6 +212,53 @@ class DjVmContext {
     resolvedInputService.onInputCaptured = (inputToken) {
       onCapturedInput?.call(inputToken);
     };
+  }
+
+  Future<DjTrackAnalysisEntry?> loadTrackAnalysis(String path) async {
+    try {
+      return await trackCache.load(path);
+    } catch (error, stack) {
+      logger.warning(
+        'DjTrackCache',
+        'No se pudo leer la caché',
+        error: error,
+        stackTrace: stack,
+      );
+      return null;
+    }
+  }
+
+  Future<void> saveTrackAnalysis(
+    String path,
+    DjTrackAnalysisEntry entry,
+  ) async {
+    try {
+      await trackCache.save(path, entry);
+    } catch (error, stack) {
+      logger.warning(
+        'DjTrackCache',
+        'No se pudo guardar la caché',
+        error: error,
+        stackTrace: stack,
+      );
+    }
+  }
+
+  Future<void> updateTrackGrid(
+    String path,
+    DjBeatGrid grid, {
+    DjTrackAnalysisEntry? fallback,
+  }) async {
+    try {
+      await trackCache.updateGrid(path, grid, fallback: fallback);
+    } catch (error, stack) {
+      logger.warning(
+        'DjTrackCache',
+        'No se pudo guardar la cuadrícula',
+        error: error,
+        stackTrace: stack,
+      );
+    }
   }
 
   /// Indica si el ticker periódico de 30 Hz está activo en este momento.
@@ -160,6 +290,7 @@ class DjVmContext {
 
   void notifyListeners() {
     if (isDisposed) return;
+    syncCueRouting();
     syncTickerLifecycle();
     onNotifyListeners?.call();
   }
@@ -298,18 +429,8 @@ class DjVmContext {
     if (fxA.filterPosition.abs() > 0.05) lit.add(DjAction.deckAFilterReset);
     if (fxB.filterPosition.abs() > 0.05) lit.add(DjAction.deckBFilterReset);
 
-    collectHotCueLitActions(deckA.hotCues, const [
-      DjAction.deckAHotCue1,
-      DjAction.deckAHotCue2,
-      DjAction.deckAHotCue3,
-      DjAction.deckAHotCue4,
-    ], lit);
-    collectHotCueLitActions(deckB.hotCues, const [
-      DjAction.deckBHotCue1,
-      DjAction.deckBHotCue2,
-      DjAction.deckBHotCue3,
-      DjAction.deckBHotCue4,
-    ], lit);
+    collectHotCueLitActions(deckA.hotCues, DjHotCueActions.deckA, lit);
+    collectHotCueLitActions(deckB.hotCues, DjHotCueActions.deckB, lit);
 
     // Momentary action pulse (e.g. CUE hit, pad hit)
     if (momentaryLitAction != null) {
@@ -360,15 +481,10 @@ class DjVmContext {
     List<DjAction> actions,
     Set<DjAction> lit,
   ) {
-    if (hotCues[0] != null || hotCues[1] != null) lit.add(actions[0]);
-    if (hotCues[2] != null || (hotCues[1] != null && hotCues[0] != null)) {
-      lit.add(actions[1]);
-    }
-    if (hotCues[3] != null || (hotCues[2] != null && hotCues[0] != null)) {
-      lit.add(actions[2]);
-    }
-    if (hotCues[4] != null || (hotCues[3] != null && hotCues[0] != null)) {
-      lit.add(actions[3]);
+    for (var index = 0; index < actions.length; index++) {
+      if (hotCues.containsKey(index + 1)) {
+        lit.add(actions[index]);
+      }
     }
   }
 }

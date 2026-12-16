@@ -8,6 +8,8 @@ import '../domain/i_audio_transcoder_port.dart';
 /// Servicio de infraestructura que decodifica MP3, FLAC, OGG, M4A, AAC y OPUS
 /// a PCM WAV 16-bit de forma 100% local utilizando `ffmpeg` del sistema.
 class FfmpegAudioTranscoderService implements IAudioTranscoderPort {
+  static const Duration staleTemporaryDirectoryAge = Duration(hours: 24);
+
   final String ffmpegExecutable;
   final IStudioLogger _logger;
 
@@ -20,6 +22,50 @@ class FfmpegAudioTranscoderService implements IAudioTranscoderPort {
   bool isSupportedCompressedExtension(String extension) {
     final clean = extension.toLowerCase().replaceFirst(RegExp(r'^\.'), '');
     return IAudioTranscoderPort.compressedAudioExtensions.contains(clean);
+  }
+
+  /// Retira residuos propios de una transcodificación que el proceso no pudo
+  /// limpiar al terminar. Solo inspecciona directorios directos con el prefijo
+  /// reservado y los considera obsoletos después de [staleTemporaryDirectoryAge].
+  static Future<void> cleanStaleTemporaryDirectories({
+    Directory? temporaryRoot,
+    DateTime? now,
+    IStudioLogger logger = StudioStderrLogger.instance,
+  }) async {
+    final root = temporaryRoot ?? Directory.systemTemp;
+    final cutoff = (now ?? DateTime.now()).subtract(staleTemporaryDirectoryAge);
+    try {
+      await for (final entity in root.list(followLinks: false)) {
+        try {
+          if (await FileSystemEntity.type(entity.path, followLinks: false) !=
+              FileSystemEntityType.directory) {
+            continue;
+          }
+          final name = entity.uri.pathSegments.lastWhere(
+            (segment) => segment.isNotEmpty,
+            orElse: () => '',
+          );
+          if (!name.startsWith('tunner_transcode_')) continue;
+          final modified = (await entity.stat()).modified;
+          if (!modified.isBefore(cutoff)) continue;
+          await Directory(entity.path).delete(recursive: true);
+        } catch (error, stackTrace) {
+          logger.warning(
+            'FfmpegAudioTranscoderService',
+            'No se pudo limpiar temporal de transcodificación: ${entity.path}',
+            error: error,
+            stackTrace: stackTrace,
+          );
+        }
+      }
+    } catch (error, stackTrace) {
+      logger.warning(
+        'FfmpegAudioTranscoderService',
+        'No se pudo enumerar el directorio temporal del sistema',
+        error: error,
+        stackTrace: stackTrace,
+      );
+    }
   }
 
   @override

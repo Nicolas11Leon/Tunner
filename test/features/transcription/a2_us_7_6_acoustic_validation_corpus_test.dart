@@ -3,7 +3,52 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:tunner/features/transcription/domain/unified_transcription_pipeline.dart';
 import 'corpus/acoustic_validation_corpus.dart';
 
+const _onsetToleranceMs = 65;
+
+typedef _CaseMetrics = ({
+  int truePositives,
+  int falsePositives,
+  int falseNegatives,
+  int expectedPitches,
+  int accuratePitches,
+});
+
 void main() {
+  group('Acoustic corpus metric matching', () {
+    test('counts an inserted onset without shifting pitch comparisons', () {
+      final metrics = _evaluateCase(
+        expectedOnsetsMs: [0, 500, 1000],
+        expectedFrequenciesHz: [220, 330, 440],
+        detectedOnsetsMs: [0, 250, 500, 1000],
+        detectedFrequenciesHz: [220, 880, 330, 440],
+      );
+
+      expect(metrics.truePositives, 3);
+      expect(metrics.falsePositives, 1);
+      expect(metrics.falseNegatives, 0);
+      expect(metrics.expectedPitches, 3);
+      expect(metrics.accuratePitches, 3);
+    });
+
+    test(
+      'counts an omitted onset as a miss and keeps remaining pitches aligned',
+      () {
+        final metrics = _evaluateCase(
+          expectedOnsetsMs: [0, 500, 1000],
+          expectedFrequenciesHz: [220, 330, 440],
+          detectedOnsetsMs: [0, 1000],
+          detectedFrequenciesHz: [220, 440],
+        );
+
+        expect(metrics.truePositives, 2);
+        expect(metrics.falsePositives, 0);
+        expect(metrics.falseNegatives, 1);
+        expect(metrics.expectedPitches, 3);
+        expect(metrics.accuratePitches, 2);
+      },
+    );
+  });
+
   group('A2-US-7.6 (#373): Acoustic Validation Corpus & CI Gate (30 Cases)', () {
     test(
       'Executes 30 deterministic cases (20 synthetic + 10 hums) and verifies CI gates (F1 >= 0.90, Pitch >= 95%)',
@@ -26,58 +71,26 @@ void main() {
             mode: testCase.mode,
           );
 
-          // Extraer onsets detectados (solo segmentos con nota, excluyendo silencios)
+          // Solo segmentos con nota, excluyendo silencios.
           final pitchedSegments = result.segments
               .where((s) => s.isPitched)
               .toList(growable: false);
-          final detectedOnsetsMs = <int>[
-            for (final seg in pitchedSegments) seg.startMs,
-          ];
+          final metrics = _evaluateCase(
+            expectedOnsetsMs: testCase.expectedOnsetsMs,
+            expectedFrequenciesHz: testCase.expectedFrequenciesHz,
+            detectedOnsetsMs: [
+              for (final segment in pitchedSegments) segment.startMs,
+            ],
+            detectedFrequenciesHz: [
+              for (final segment in pitchedSegments) segment.pitchHz,
+            ],
+          );
 
-          // Evaluar onsets con tolerancia de ±65ms
-          const toleranceMs = 65;
-          final matchedDetected = <bool>[
-            for (int i = 0; i < detectedOnsetsMs.length; i++) false,
-          ];
-
-          for (final expectedMs in testCase.expectedOnsetsMs) {
-            bool matched = false;
-            for (int j = 0; j < detectedOnsetsMs.length; j++) {
-              if (!matchedDetected[j] &&
-                  (detectedOnsetsMs[j] - expectedMs).abs() <= toleranceMs) {
-                matchedDetected[j] = true;
-                matched = true;
-                break;
-              }
-            }
-            if (matched) {
-              totalTruePositives++;
-            } else {
-              totalFalseNegatives++;
-            }
-          }
-
-          for (int j = 0; j < detectedOnsetsMs.length; j++) {
-            if (!matchedDetected[j]) {
-              totalFalsePositives++;
-            }
-          }
-
-          // Evaluar precisión de tono (±50 cents / 1 semitono o frecuencia cercana)
-          for (int k = 0; k < testCase.expectedFrequenciesHz.length; k++) {
-            totalExpectedPitches++;
-            if (k < pitchedSegments.length) {
-              final expectedHz = testCase.expectedFrequenciesHz[k];
-              final detectedHz = pitchedSegments[k].pitchHz;
-              if (expectedHz > 0 && detectedHz > 0) {
-                final centsDiff = (1200.0 * (log2(detectedHz / expectedHz)))
-                    .abs();
-                if (centsDiff <= 50.0) {
-                  totalAccuratePitches++;
-                }
-              }
-            }
-          }
+          totalTruePositives += metrics.truePositives;
+          totalFalsePositives += metrics.falsePositives;
+          totalFalseNegatives += metrics.falseNegatives;
+          totalExpectedPitches += metrics.expectedPitches;
+          totalAccuratePitches += metrics.accuratePitches;
         }
 
         final precision = totalTruePositives + totalFalsePositives > 0
@@ -127,6 +140,56 @@ void main() {
       },
     );
   });
+}
+
+_CaseMetrics _evaluateCase({
+  required List<int> expectedOnsetsMs,
+  required List<double> expectedFrequenciesHz,
+  required List<int> detectedOnsetsMs,
+  required List<double> detectedFrequenciesHz,
+}) {
+  assert(expectedOnsetsMs.length == expectedFrequenciesHz.length);
+  assert(detectedOnsetsMs.length == detectedFrequenciesHz.length);
+
+  final matchedDetections = List<bool>.filled(detectedOnsetsMs.length, false);
+  int truePositives = 0;
+  int falseNegatives = 0;
+  int accuratePitches = 0;
+
+  for (int i = 0; i < expectedOnsetsMs.length; i++) {
+    int matchedIndex = -1;
+    for (int j = 0; j < detectedOnsetsMs.length; j++) {
+      if (!matchedDetections[j] &&
+          (detectedOnsetsMs[j] - expectedOnsetsMs[i]).abs() <=
+              _onsetToleranceMs) {
+        matchedIndex = j;
+        matchedDetections[j] = true;
+        break;
+      }
+    }
+
+    if (matchedIndex < 0) {
+      falseNegatives++;
+      continue;
+    }
+
+    truePositives++;
+    final expectedHz = expectedFrequenciesHz[i];
+    final detectedHz = detectedFrequenciesHz[matchedIndex];
+    if (expectedHz > 0 && detectedHz > 0) {
+      final centsDiff = (1200.0 * log2(detectedHz / expectedHz)).abs();
+      if (centsDiff <= 50.0) accuratePitches++;
+    }
+  }
+
+  final falsePositives = matchedDetections.where((matched) => !matched).length;
+  return (
+    truePositives: truePositives,
+    falsePositives: falsePositives,
+    falseNegatives: falseNegatives,
+    expectedPitches: expectedFrequenciesHz.length,
+    accuratePitches: accuratePitches,
+  );
 }
 
 double log2(double x) => math.log(x) / math.ln2;

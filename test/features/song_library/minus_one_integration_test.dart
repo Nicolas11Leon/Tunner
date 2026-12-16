@@ -39,6 +39,45 @@ void main() {
   });
 
   group('Minus-One ViewModel Integration', () {
+    test('restaura volumen y mute anteriores al desactivar', () {
+      final id = viewModel.activePackage.tracks.first.id;
+      viewModel.setTrackVolume(id, 0.37);
+      viewModel.toggleTrackMute(id);
+      final before = viewModel.mixerConsole.stems.firstWhere((t) => t.id == id);
+      expect(before.isMuted, isTrue);
+      viewModel.toggleMinusOneMode();
+      viewModel.setMinusOneGuideVolume(0.2);
+      viewModel.toggleMinusOneMode();
+      final after = viewModel.mixerConsole.stems.firstWhere((t) => t.id == id);
+      expect(after.volume, closeTo(0.37, 1e-9));
+      expect(after.isMuted, isTrue);
+    });
+
+    test(
+      'al cambiar de pista restaura la anterior y preserva acompañamiento',
+      () {
+        final ids = viewModel.activePackage.tracks.map((t) => t.id).toList();
+        expect(ids.length, greaterThanOrEqualTo(2));
+        viewModel.setTrackVolume(ids[0], 0.31);
+        viewModel.setTrackVolume(ids[1], 0.64);
+        viewModel.toggleMinusOneMode();
+        viewModel.setMinusOneGuideVolume(0.2);
+        viewModel.setMinusOneUserTrack(ids[1]);
+        final first = viewModel.mixerConsole.stems.firstWhere(
+          (t) => t.id == ids[0],
+        );
+        expect(first.volume, closeTo(0.31, 1e-9));
+        expect(first.isMuted, isFalse);
+        viewModel.setMinusOneUserTrack(ids[1]);
+        viewModel.toggleMinusOneMode();
+        final second = viewModel.mixerConsole.stems.firstWhere(
+          (t) => t.id == ids[1],
+        );
+        expect(second.volume, closeTo(0.64, 1e-9));
+        expect(second.isMuted, isFalse);
+      },
+    );
+
     test('toggleMinusOneMode activates and mutes active user track', () {
       expect(viewModel.isMinusOneActive, isFalse);
 

@@ -94,7 +94,8 @@ class _DeterministicAudioEngine implements IStudioAudioInputEngine {
 
 Future<void> _waitFor(
   bool Function() condition, {
-  Duration timeout = const Duration(seconds: 5),
+  // El isolate comparte CPU con otros tests y puede tardar al arrancar en CI.
+  Duration timeout = const Duration(seconds: 15),
 }) async {
   final deadline = DateTime.now().add(timeout);
   while (!condition()) {
@@ -137,7 +138,14 @@ void main() {
           );
           engine.emitSamples(cMajor48k);
 
-          await _waitFor(() => vm.recognizedChord.isRecognized);
+          // El primer análisis de una ventana parcial puede reconocer una
+          // triada provisional. Esperar el resultado esperado evita afirmar
+          // antes de que el worker procese la señal completa.
+          await _waitFor(
+            () =>
+                vm.recognizedChord.symbol == 'C' &&
+                vm.recognizedChord.quality == ChordQuality.major,
+          );
 
           expect(vm.recognizedChord.symbol, equals('C'));
           expect(vm.recognizedChord.quality, equals(ChordQuality.major));

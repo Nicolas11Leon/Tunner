@@ -2,6 +2,7 @@ import 'dart:typed_data';
 import 'dj_deck_audio_graph_port.dart';
 import 'dj_fader_law.dart';
 import 'i_dj_deck_audio_player.dart';
+import 'dj_local_file_analysis.dart';
 
 /// Implementacion en memoria de [IDjDeckAudioPlayer] e [IDjDeckAudioGraphFx]
 /// para pruebas unitarias y entornos sin hardware de audio.
@@ -65,6 +66,12 @@ class MemoryDjDeckAudioPlayer
   bool isDeckLooping(String deckId) {
     return deckId.toUpperCase() == 'A' ? isLoopingA : isLoopingB;
   }
+
+  @override
+  Future<bool> supportsLocalFilePath(String filePath) async => false;
+
+  @override
+  Future<DjLocalFileAnalysis?> analyzeLocalFile(String filePath) async => null;
 
   @override
   Future<void> loadDeckTrack(

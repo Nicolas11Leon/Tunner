@@ -150,7 +150,6 @@ end_of_record
         )..writeAsStringSync('');
 
         final belowRun = await Process.run(dartExe, [
-          'run',
           'scripts/check_coverage_threshold.dart',
           '--lcov=${belowFile.path}',
           '--min-percent=70.0',
@@ -158,7 +157,6 @@ end_of_record
         expect(belowRun.exitCode, 1);
 
         final passRun = await Process.run(dartExe, [
-          'run',
           'scripts/check_coverage_threshold.dart',
           '--lcov=${passFile.path}',
           '--min-percent=70.0',
@@ -166,7 +164,6 @@ end_of_record
         expect(passRun.exitCode, 0, reason: '${passRun.stderr}');
 
         final emptyRun = await Process.run(dartExe, [
-          'run',
           'scripts/check_coverage_threshold.dart',
           '--lcov=${emptyFile.path}',
           '--min-percent=70.0',
@@ -174,7 +171,6 @@ end_of_record
         expect(emptyRun.exitCode, 1);
 
         final missingRun = await Process.run(dartExe, [
-          'run',
           'scripts/check_coverage_threshold.dart',
           '--lcov=${tempDir.path}${Platform.pathSeparator}does_not_exist.info',
           '--min-percent=70.0',
@@ -184,17 +180,22 @@ end_of_record
     );
 
     test(
-      '.github/workflows/ci.yml cumple el contrato Linux-only, formato, cobertura y targets Linux/Android',
+      '.github/workflows/ci.yml conserva builds de producto y matriz nativa de warnings',
       () {
         final workflowFile = File('.github/workflows/ci.yml');
         expect(workflowFile.existsSync(), isTrue);
 
         final content = workflowFile.readAsStringSync();
 
-        // CI exclusivamente en Linux: los runners Windows/macOS son lentos y costosos
+        // Los builds de producto siguen siendo Linux/Android; la matriz C nativa
+        // añade Windows/macOS para validar warnings, además del benchmark DSP-05.
         expect(content.contains('ubuntu-latest'), isTrue);
-        expect(content.contains('windows-2022'), isFalse);
-        expect(content.contains('macos-latest'), isFalse);
+        expect(content.contains('native-warning-matrix'), isTrue);
+        expect(content.contains('windows-2022'), isTrue);
+        expect(content.contains('macos-15-intel'), isTrue);
+        expect(content.contains('DSP-05 AOT Benchmark'), isTrue);
+        expect(content.contains('CMAKE_C_FLAGS=/WX'), isTrue);
+        expect(content.contains('CMAKE_C_FLAGS=-Werror'), isTrue);
 
         // Nombre de check compatible y gates de calidad
         expect(content.contains('Flutter Analyze, Test & Coverage'), isTrue);
@@ -202,7 +203,8 @@ end_of_record
           content.contains('dart format --output=none --set-exit-if-changed'),
           isTrue,
         );
-        expect(content.contains('flutter analyze --no-fatal-infos'), isTrue);
+        expect(content.contains('flutter analyze --fatal-infos'), isTrue);
+        expect(content.contains('flutter analyze --no-fatal-infos'), isFalse);
         expect(content.contains('flutter test --coverage'), isTrue);
         expect(content.contains('check_coverage_threshold.dart'), isTrue);
         expect(content.contains('--min-percent=70.0'), isTrue);
@@ -211,11 +213,20 @@ end_of_record
         expect(content.contains('scripts/build_native_dsp.sh'), isTrue);
         expect(File('scripts/build_native_dsp.sh').existsSync(), isTrue);
 
-        // Targets de compilacion verificables en runners Linux
-        expect(content.contains('flutter build linux'), isTrue);
+        // Desktop releases run on their native runners; Android is separate.
+        expect(content.contains('build-desktop:'), isTrue);
+        expect(
+          content.contains('- os: macos-15-intel\n            target: macos'),
+          isTrue,
+        );
+        for (final target in ['linux', 'windows', 'macos']) {
+          expect(content.contains('target: $target'), isTrue);
+        }
+        expect(
+          content.contains(r'flutter build ${{ matrix.target }} --release'),
+          isTrue,
+        );
         expect(content.contains('flutter build apk'), isTrue);
-        expect(content.contains('flutter build windows'), isFalse);
-        expect(content.contains('flutter build macos'), isFalse);
         expect(content.contains('flutter build ios'), isFalse);
       },
     );

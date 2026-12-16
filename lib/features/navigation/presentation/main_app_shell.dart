@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'dart:typed_data';
+import '../../../core/drag_drop/presentation/desktop_file_drop_region.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../../core/logging/domain/i_studio_logger.dart';
@@ -8,16 +10,23 @@ import '../../modular_rack/presentation/modular_rack_viewmodel.dart';
 import '../../dj_console/presentation/dj_console_view_model.dart';
 import '../../../core/file_system/domain/i_platform_file_gateway.dart';
 import '../../../core/file_system/domain/i_studio_workspace_file_system.dart';
+import '../../../core/file_system/domain/studio_file_type.dart';
 import '../../../core/terminal/application/tunner_os_kernel.dart';
 import '../../../core/audio/domain/audio_device_matrix_entity.dart';
+import '../../../core/audio/domain/audio_engine_latency_metrics.dart';
+import '../../../core/audio/domain/i_native_audio_latency_metrics_provider.dart';
 import '../../../core/audio/domain/i_audio_transcoder_port.dart';
 import '../../../core/audio/domain/ffi/i_native_dsp_bridge.dart';
 import '../../../core/audio/domain/i_studio_master_dsp_chain.dart';
 import '../../../core/audio/domain/i_studio_audio_device_matrix_service.dart';
 import '../../../core/audio/domain/i_studio_master_clock_service.dart';
+import '../../../core/audio/domain/reverb/schroeder_reverb_engine.dart';
+import '../../../core/audio/domain/spatial/binaural_panner_engine.dart';
+import '../../../core/dsl/domain/studio_os_audio_kernel.dart';
 import '../../../core/audio/presentation/studio_master_hardware_console_widget.dart';
 import '../../../core/audio/presentation/studio_master_meter_mini_pill_widget.dart';
 import '../../../app/terminal_feature_adapters.dart';
+import '../../../app/terminal_audio_kernel_composition.dart';
 import '../../../core/channels/domain/i_studio_patchbay_routing_service.dart';
 import '../../media_vault/presentation/media_vault_viewmodel.dart';
 import 'controllers/main_shell_context.dart';
@@ -133,6 +142,9 @@ class _MainAppShellState extends State<MainAppShell> {
     _ctx.getAudioMatrix = _audioMatrixService != null
         ? () => _audioMatrixService.matrix
         : () => AudioDeviceMatrixEntity.defaultConfiguration();
+    _ctx.getAudioLatencyMetrics = _audioMatrixService != null
+        ? () => _audioMatrixService.audioLatencyMetrics
+        : () => const AudioEngineLatencyMetrics.unavailable();
     _ctx.buildMasterMeterPill = _audioMatrixService != null
         ? (onTap) => StudioMasterMeterMiniPillWidget(
             matrixService: _audioMatrixService,
@@ -193,6 +205,16 @@ class _MainAppShellState extends State<MainAppShell> {
       };
     }
 
+    final terminalAudioKernel = StudioOsAudioKernel();
+    final terminalReverbEngine = SchroederReverbEngine();
+    final terminalSpatialEngine = BinauralPannerEngine();
+    final terminalComposition = TerminalAudioKernelComposition.create(
+      kernel: terminalAudioKernel,
+      matrixService: _audioMatrixService,
+      clockService: _masterClockService,
+      reverbEngine: terminalReverbEngine,
+      spatialEngine: terminalSpatialEngine,
+    );
     _ctx.terminalKernel = TunnerOsKernel(
       onNavigateTab: _fileActions.navigateToTab,
       inputEngine: _audioMatrixService?.inputEngine,
@@ -205,6 +227,12 @@ class _MainAppShellState extends State<MainAppShell> {
       nativeDspBridge: widget.nativeDspBridge ?? _tryRead<INativeDspBridge>(),
       masterDspChain:
           widget.masterDspChain ?? _tryRead<IStudioMasterDspChain>(),
+      audioKernel: terminalAudioKernel,
+      ownsAudioKernel: true,
+      reverbEngine: terminalReverbEngine,
+      spatialEngine: terminalSpatialEngine,
+      kernelBridge: terminalComposition.bridge,
+      heavyComputeRunner: terminalComposition.heavyComputeRunner,
       onDjLoadTrack: (deckId, track) {
         if (track.toLowerCase().contains('elisa')) {
           _ctx.djConsoleViewModel.loadCuratedSong(deckId, 'elisa');
@@ -351,8 +379,36 @@ class _MainAppShellState extends State<MainAppShell> {
     super.dispose();
   }
 
+  Future<Uint8List?> _readDroppedFile(String path) async {
+    final gateway = _ctx.platformFileGateway;
+    if (gateway is IStudioFileBytesReader) {
+      return (gateway as IStudioFileBytesReader).readFileBytes(path);
+    }
+    throw StateError('La lectura de archivos externos no está disponible');
+  }
+
   @override
-  Widget build(BuildContext context) => _body.buildShellBody(context);
+  Widget build(BuildContext context) => DesktopFileDropRegion(
+    readBytes: _readDroppedFile,
+    onOpen: (file) async {
+      if (_ctx.currentIndex == 5 && file.fileType == StudioFileType.audioWav) {
+        await _fileActions.handleFileMusicalAction(
+          file,
+          StudioFileMusicalAction.loadInDjDeckA,
+        );
+      } else {
+        await _fileActions.handleOpenFile(file);
+      }
+    },
+    onError: (message) {
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(message)));
+      }
+    },
+    child: _body.buildShellBody(context),
+  );
 
   void _updateState(VoidCallback fn) {
     if (mounted) {

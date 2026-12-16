@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'app/studio_composition_root.dart';
+import 'core/audio/infrastructure/ffmpeg_audio_transcoder_service.dart';
 import 'core/audio/domain/ffi/i_native_dsp_bridge.dart';
 import 'core/audio/domain/i_audio_transcoder_port.dart';
 import 'core/audio/infrastructure/studio_master_dsp_chain.dart';
@@ -19,6 +22,9 @@ import 'core/file_system/domain/i_studio_workspace_file_system.dart';
 import 'core/logging/domain/i_studio_logger.dart';
 import 'core/logging/infrastructure/studio_debug_logger.dart';
 import 'core/theme/tunner_theme.dart';
+import 'features/audio_onboarding/data/local_audio_onboarding_store.dart';
+import 'features/audio_onboarding/domain/audio_onboarding_store.dart';
+import 'features/audio_onboarding/presentation/audio_onboarding.dart';
 import 'features/dj_console/presentation/dj_console_view_model.dart';
 import 'features/media_vault/presentation/media_vault_viewmodel.dart';
 import 'features/modular_rack/presentation/modular_rack_viewmodel.dart';
@@ -27,11 +33,15 @@ import 'features/tuner_viewmodel.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
+  unawaited(FfmpegAudioTranscoderService.cleanStaleTemporaryDirectories());
   final compositionRoot = StudioCompositionRoot.create();
 
   runApp(
     MultiProvider(
       providers: [
+        Provider<AudioOnboardingStore>(
+          create: (_) => LocalAudioOnboardingStore(),
+        ),
         Provider<IStudioWorkspaceFileSystem>.value(
           value: compositionRoot.fileSystemService,
         ),
@@ -198,9 +208,11 @@ class _TunnerAppState extends State<TunnerApp> {
             surface: palette.cardBackground,
           ),
         ),
-        home: MainAppShell(
-          nativeDspBridge: widget.compositionRoot?.nativeDspBridge,
-          masterDspChain: widget.compositionRoot?.masterDspChain,
+        home: AudioOnboardingHost(
+          child: MainAppShell(
+            nativeDspBridge: widget.compositionRoot?.nativeDspBridge,
+            masterDspChain: widget.compositionRoot?.masterDspChain,
+          ),
         ),
       ),
     );

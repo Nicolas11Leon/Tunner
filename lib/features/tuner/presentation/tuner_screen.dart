@@ -1035,6 +1035,21 @@ class _TunerScreenState extends State<TunerScreen> {
                           fontFamily: 'monospace',
                         ),
                       ),
+                      if (viewModel.hasTransposition && hasSignal) ...[
+                        const SizedBox(width: 6),
+                        Text(
+                          'Real: $rawNote',
+                          key: const Key(
+                            'pro_persistent_sounding_note_display',
+                          ),
+                          style: TextStyle(
+                            color: tokens.textSecondary,
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w600,
+                            fontFamily: 'monospace',
+                          ),
+                        ),
+                      ],
                       const SizedBox(width: 8),
                       Text(
                         freqText,

@@ -1,8 +1,10 @@
 import 'dart:async';
+import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import '../../../../core/audio/domain/canonical_wav_codec.dart';
 import '../../domain/dj_action.dart';
+import '../../domain/dj_track_history.dart';
 import '../../domain/dj_channel_fx_entity.dart';
 import '../../domain/dj_crossfader_entity.dart';
 import 'dj_vm_context.dart';
@@ -119,20 +121,10 @@ class DjVmMixerFxController {
 
   void triggerHotCue(String deckId, int index) {
     final actions = deckId == 'A'
-        ? [
-            DjAction.deckAHotCue1,
-            DjAction.deckAHotCue2,
-            DjAction.deckAHotCue3,
-            DjAction.deckAHotCue4,
-          ]
-        : [
-            DjAction.deckBHotCue1,
-            DjAction.deckBHotCue2,
-            DjAction.deckBHotCue3,
-            DjAction.deckBHotCue4,
-          ];
-    if (index >= 0 && index < actions.length) {
-      ctx.triggerMomentaryPulse(actions[index]);
+        ? DjHotCueActions.deckA
+        : DjHotCueActions.deckB;
+    if (index >= 1 && index <= actions.length) {
+      ctx.triggerMomentaryPulse(actions[index - 1]);
     }
     final deckBefore = deckId == 'A' ? ctx.deckA : ctx.deckB;
     final hadExistingCue = deckBefore.hotCues.containsKey(index);
@@ -147,11 +139,13 @@ class DjVmMixerFxController {
       );
       unawaited(ctx.deckAudioPlayer.playDeck(deckId));
     }
+    if (!hadExistingCue) ctx.persistHotCues?.call(deckId, index);
     if (!ctx.isDisposed) ctx.notifyListeners();
   }
 
   void clearHotCue(String deckId, int index) {
     ctx.orchestrator.clearHotCue(deckId, index);
+    ctx.persistHotCues?.call(deckId, index);
     if (!ctx.isDisposed) ctx.notifyListeners();
   }
 
@@ -245,13 +239,37 @@ class DjVmMixerFxController {
     if (!ctx.isDisposed) ctx.notifyListeners();
   }
 
-  /// Persiste la última sesión de mezcla grabada como un archivo estándar WAV en disco.
-  Future<bool> saveRecordingToDisk(String filePath) async {
+  Future<bool> exportTrackHistory(DjTrackHistoryFormat format) async {
+    final history = ctx.orchestrator.trackHistory;
+    if (history.entries.isEmpty ||
+        (format == DjTrackHistoryFormat.m3u && !history.hasPlayablePaths)) {
+      return false;
+    }
+    final filename =
+        'dj_history_${DateTime.now().microsecondsSinceEpoch}.${format.name}';
+    try {
+      await ctx.fileSystemRepository.saveFile(
+        relativePath: filename,
+        bytes: Uint8List.fromList(utf8.encode(history.export(format))),
+      );
+      return true;
+    } catch (error) {
+      ctx.logger.warning(
+        'DjTrackHistory',
+        'No se pudo guardar el historial: $error',
+      );
+      return false;
+    }
+  }
+
+  /// Persiste la última sesión como WAV dentro del workspace configurado.
+  /// [relativePath] usa el espacio lógico del repositorio, no una ruta del host.
+  Future<bool> saveRecordingToDisk(String relativePath) async {
     final bytes = ctx.lastRecordedWavBytes ?? stopRecording();
     if (bytes == null || bytes.isEmpty) return false;
     try {
       await ctx.fileSystemRepository.saveFile(
-        relativePath: filePath,
+        relativePath: relativePath,
         bytes: bytes,
       );
       return true;

@@ -1,4 +1,5 @@
 import 'dart:typed_data';
+import '../audio_dsp_constants.dart';
 import 'all_pass_filter.dart';
 import 'comb_filter.dart';
 
@@ -42,7 +43,7 @@ class SchroederReverbEngine {
   int _activeRampRemaining = 0;
 
   SchroederReverbEngine({
-    this.sampleRate = 44100,
+    this.sampleRate = ReverbDspConstants.canonicalSampleRate,
     double roomSize = 0.5,
     double damping = 0.5,
     double wetMix = 0.33,
@@ -86,7 +87,10 @@ class SchroederReverbEngine {
   set width(double val) => _width = val.clamp(0.0, 1.0);
 
   /// Conmuta el estado de bypass aplicando un crossfade lineal suave de [rampMs] ms.
-  void setBypassed(bool bypassed, {double rampMs = 5.0}) {
+  void setBypassed(
+    bool bypassed, {
+    double rampMs = ReverbDspConstants.bypassRampMs,
+  }) {
     _bypassed = bypassed;
     final double target = bypassed ? 0.0 : 1.0;
     _activeTarget = target;
@@ -96,7 +100,13 @@ class SchroederReverbEngine {
       _activeRampRemaining = 0;
       return;
     }
-    final int samples = (rampMs * 0.001 * sampleRate).round().clamp(1, 48000);
+    final int samples =
+        (rampMs * ReverbDspConstants.millisecondsToSeconds * sampleRate)
+            .round()
+            .clamp(
+              ReverbDspConstants.minimumDelaySamples,
+              ReverbDspConstants.maximumBypassRampSamples,
+            );
     _activeStep = (target - _activeMix) / samples;
     _activeRampRemaining = samples;
   }
@@ -107,26 +117,44 @@ class SchroederReverbEngine {
     _allPassLeft.clear();
     _allPassRight.clear();
 
-    final scaleFactor = sampleRate / 44100.0;
+    final scaleFactor = sampleRate / ReverbDspConstants.canonicalSampleRate;
     final spread = (_stereoSpread * scaleFactor).round();
 
     for (final tuning in _combTunings) {
-      final scaledTuning = (tuning * scaleFactor).round().clamp(1, 16384);
+      final scaledTuning = (tuning * scaleFactor).round().clamp(
+        ReverbDspConstants.minimumDelaySamples,
+        ReverbDspConstants.maximumCombDelaySamples,
+      );
       _combLeft.add(CombFilter(scaledTuning));
       _combRight.add(CombFilter(scaledTuning + spread));
     }
 
     for (final tuning in _allPassTunings) {
-      final scaledTuning = (tuning * scaleFactor).round().clamp(1, 8192);
-      _allPassLeft.add(AllPassFilter(scaledTuning, feedback: 0.5));
-      _allPassRight.add(AllPassFilter(scaledTuning + spread, feedback: 0.5));
+      final scaledTuning = (tuning * scaleFactor).round().clamp(
+        ReverbDspConstants.minimumDelaySamples,
+        ReverbDspConstants.maximumAllPassDelaySamples,
+      );
+      _allPassLeft.add(
+        AllPassFilter(
+          scaledTuning,
+          feedback: ReverbDspConstants.allPassFeedback,
+        ),
+      );
+      _allPassRight.add(
+        AllPassFilter(
+          scaledTuning + spread,
+          feedback: ReverbDspConstants.allPassFeedback,
+        ),
+      );
     }
   }
 
   void _updateParameters() {
     // Escalamiento canonico Freeverb de feedback para estabilidad de filtros en peine
-    final feedbackVal = _roomSize * 0.28 + 0.7;
-    final dampVal = _damping * 0.4;
+    final feedbackVal =
+        _roomSize * ReverbDspConstants.roomFeedbackSpan +
+        ReverbDspConstants.roomFeedbackBase;
+    final dampVal = _damping * ReverbDspConstants.dampingSpan;
 
     for (var i = 0; i < _combLeft.length; i++) {
       _combLeft[i].feedback = feedbackVal;

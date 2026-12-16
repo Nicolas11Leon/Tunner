@@ -1,5 +1,7 @@
 import 'dart:math' as math;
+import 'dj_beatgrid.dart';
 import 'dj_fader_law.dart';
+import 'dj_hot_cue_bank.dart';
 import 'dj_harmonic_camelot_engine.dart';
 import 'dj_stem_isolation_entity.dart';
 
@@ -12,6 +14,10 @@ class DjDeckEntity {
 
   /// Base tempo of the loaded track in beats per minute.
   final double bpm;
+
+  final double beatGridOffsetMs;
+
+  DjBeatGrid get beatGrid => DjBeatGrid(bpm: bpm, offsetMs: beatGridOffsetMs);
 
   /// Track total duration in milliseconds.
   final int durationMs;
@@ -50,8 +56,18 @@ class DjDeckEntity {
   final bool isKillMid;
   final bool isKillHigh;
 
-  /// Registered Hot Cue points (index 1..4 -> positionMs).
+  /// Registered Hot Cue points (slot 1..8 to position in milliseconds).
   final Map<int, int> hotCues;
+  final Map<int, DjHotCueStyle> hotCueStyles;
+
+  final bool isQuantizeActive;
+
+  int quantizePosition(int positionMs, {int? limitMs}) {
+    final limit = limitMs ?? durationMs;
+    return isQuantizeActive
+        ? beatGrid.nearestPositionMs(positionMs, limit)
+        : positionMs.clamp(0, limit < 0 ? 0 : limit);
+  }
 
   /// Active loop state.
   final bool isLoopActive;
@@ -77,6 +93,7 @@ class DjDeckEntity {
     this.artist = 'Desconocido',
     this.audioPath,
     this.bpm = 120.0,
+    this.beatGridOffsetMs = 0,
     this.durationMs = 180000, // 3 minutes default demo
     this.currentPositionMs = 0,
     this.isPlaying = false,
@@ -93,6 +110,8 @@ class DjDeckEntity {
     this.isKillMid = false,
     this.isKillHigh = false,
     this.hotCues = const {},
+    this.hotCueStyles = const {},
+    this.isQuantizeActive = false,
     this.isLoopActive = false,
     this.loopStartMs = 0,
     this.loopEndMs = 0,
@@ -161,6 +180,7 @@ class DjDeckEntity {
     String? artist,
     String? audioPath,
     double? bpm,
+    double? beatGridOffsetMs,
     int? durationMs,
     int? currentPositionMs,
     bool? isPlaying,
@@ -177,6 +197,8 @@ class DjDeckEntity {
     bool? isKillMid,
     bool? isKillHigh,
     Map<int, int>? hotCues,
+    Map<int, DjHotCueStyle>? hotCueStyles,
+    bool? isQuantizeActive,
     bool? isLoopActive,
     int? loopStartMs,
     int? loopEndMs,
@@ -194,6 +216,7 @@ class DjDeckEntity {
       artist: artist ?? this.artist,
       audioPath: audioPath ?? this.audioPath,
       bpm: bpm ?? this.bpm,
+      beatGridOffsetMs: beatGridOffsetMs ?? this.beatGridOffsetMs,
       durationMs: durationMs ?? this.durationMs,
       currentPositionMs: currentPositionMs ?? this.currentPositionMs,
       isPlaying: isPlaying ?? this.isPlaying,
@@ -210,6 +233,8 @@ class DjDeckEntity {
       isKillMid: isKillMid ?? this.isKillMid,
       isKillHigh: isKillHigh ?? this.isKillHigh,
       hotCues: hotCues ?? this.hotCues,
+      hotCueStyles: hotCueStyles ?? this.hotCueStyles,
+      isQuantizeActive: isQuantizeActive ?? this.isQuantizeActive,
       isLoopActive: isLoopActive ?? this.isLoopActive,
       loopStartMs: loopStartMs ?? this.loopStartMs,
       loopEndMs: loopEndMs ?? this.loopEndMs,

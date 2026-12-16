@@ -1,6 +1,6 @@
 /// Immutable state for DJ Headphone Pre-Listening (PFL) and PC Split-Cue routing.
 ///
-/// Split-Cue routes Master Mix to the Left stereo channel and Cue (PFL) to the
+/// Split-Cue routes Cue (PFL) to the Left stereo channel and Master Mix to the
 /// Right stereo channel, enabling full headphone pre-cueing on laptops/PCs with
 /// only a single 3.5mm stereo output jack.
 class DjCueMonitorEntity {

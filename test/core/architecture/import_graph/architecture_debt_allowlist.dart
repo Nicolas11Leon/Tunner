@@ -63,6 +63,13 @@ const List<ArchitectureDebtEntry> kAllowlistedFeatureSccs = [
 const List<ArchitectureDebtEntry> kAllowlistedModuleSccs = [
   ArchitectureDebtEntry(
     key:
+        'app <-> core/audio <-> core/channels <-> core/dsl <-> core/music_domain <-> core/terminal <-> features/acoustic_lab <-> features/audio_synthesizer <-> features/chord_analyzer <-> features/customization <-> features/dj_console <-> features/drone <-> features/ear_training <-> features/exercise_generator <-> features/guided_lessons <-> features/instrument <-> features/media_vault <-> features/metronome <-> features/modular_rack <-> features/navigation <-> features/pedagogy_profiles <-> features/pedagogy_report <-> features/persistence <-> features/practice_evaluator <-> features/practice_recorder <-> features/project_format <-> features/score_editor <-> features/sheet_music <-> features/song_library <-> features/transcription <-> features/tuner <-> features/universal_importer <-> features/vocal_autotune <-> features/workspaces',
+    auditId: 'ARCH-01',
+    note:
+        '34-module SCC remains in the current architecture baseline and is tracked for staged remediation.',
+  ),
+  ArchitectureDebtEntry(
+    key:
         'app <-> features/acoustic_lab <-> features/audio_synthesizer <-> features/chord_analyzer <-> features/customization <-> features/dj_console <-> features/drone <-> features/ear_training <-> features/exercise_generator <-> features/guided_lessons <-> features/instrument <-> features/media_vault <-> features/metronome <-> features/modular_rack <-> features/navigation <-> features/pedagogy_profiles <-> features/pedagogy_report <-> features/persistence <-> features/practice_evaluator <-> features/practice_recorder <-> features/project_format <-> features/score_editor <-> features/sheet_music <-> features/song_library <-> features/transcription <-> features/tuner <-> features/universal_importer <-> features/vocal_autotune <-> features/workspaces',
     auditId: 'ARCH-02',
     note:

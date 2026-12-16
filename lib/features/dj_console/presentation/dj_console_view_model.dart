@@ -1,3 +1,6 @@
+import '../domain/dj_beatgrid.dart';
+import '../domain/dj_track_analysis_cache.dart';
+import '../domain/dj_track_history.dart';
 import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -18,8 +21,10 @@ import '../domain/dj_action.dart';
 import '../domain/dj_channel_fx_entity.dart';
 import '../domain/dj_controller_profile_entity.dart';
 import '../domain/dj_crossfader_entity.dart';
+import '../domain/dj_cue_preview_port.dart';
 import '../domain/dj_cue_monitor_entity.dart';
 import '../domain/dj_deck_entity.dart';
+import '../domain/dj_hot_cue_bank.dart';
 import '../domain/dj_harmonic_camelot_engine.dart';
 import '../domain/dj_hardware_skin_entity.dart';
 import '../domain/dj_keymap_profile_entity.dart';
@@ -31,6 +36,7 @@ import '../domain/dj_smart_automix_engine.dart';
 import '../domain/dj_stem_isolation_entity.dart';
 import '../domain/i_dj_deck_audio_player.dart';
 import 'controllers/dj_vm_context.dart';
+import 'controllers/dj_vm_hot_cue_controller.dart';
 import 'controllers/dj_vm_deck_transport_controller.dart';
 import 'controllers/dj_vm_hardware_input_controller.dart';
 import 'controllers/dj_vm_mixer_fx_controller.dart';
@@ -41,6 +47,7 @@ import 'controllers/dj_vm_track_loader_controller.dart';
 /// for the Virtual DJ Performance Console with Hardware Skins and Gamepad support.
 class DjConsoleViewModel extends ChangeNotifier {
   final DjVmContext _ctx;
+  late final DjVmHotCueController _hotCues;
   late final DjVmTickerTelemetryController _tickerTelemetry;
   late final DjVmMixerFxController _mixerFx;
   late final DjVmTrackLoaderController _trackLoader;
@@ -50,6 +57,8 @@ class DjConsoleViewModel extends ChangeNotifier {
   DjConsoleViewModel({
     DjPerformanceOrchestrator? orchestrator,
     IDjKeymapPersistenceService? persistenceService,
+    IDjHotCueStore? hotCueStore,
+    IDjTrackAnalysisCache? trackCache,
     DjAudioProcessor? audioProcessor,
     DjGamepadInputService? inputService,
     IDjDeckAudioPlayer? deckAudioPlayer,
@@ -63,6 +72,8 @@ class DjConsoleViewModel extends ChangeNotifier {
   }) : _ctx = DjVmContext(
          orchestrator: orchestrator,
          persistenceService: persistenceService,
+         hotCueStore: hotCueStore,
+         trackCache: trackCache,
          audioProcessor: audioProcessor,
          inputService: inputService,
          deckAudioPlayer: deckAudioPlayer,
@@ -74,6 +85,9 @@ class DjConsoleViewModel extends ChangeNotifier {
          blueprintStorageService: blueprintStorageService,
          logger: logger,
        ) {
+    _hotCues = DjVmHotCueController(_ctx);
+    _ctx.persistHotCues = _hotCues.persist;
+    _ctx.restoreHotCues = (deck) => unawaited(_hotCues.restore(deck));
     _tickerTelemetry = DjVmTickerTelemetryController(_ctx);
     _mixerFx = DjVmMixerFxController(_ctx);
     _trackLoader = DjVmTrackLoaderController(_ctx);
@@ -100,7 +114,32 @@ class DjConsoleViewModel extends ChangeNotifier {
   ValueNotifier<({double vuA, double vuB, double phaseA, double phaseB})>
   get telemetryNotifier => _ctx.telemetryNotifier;
   bool get isTickerActive => _ctx.isTickerActive;
+
+  /// Stops high-frequency UI snapshots while the DJ surface is hidden.
+  void setUiTelemetryVisible(bool visible) {
+    if (_ctx.isUiTelemetryVisible == visible) return;
+    _ctx.isUiTelemetryVisible = visible;
+    if (visible) _tickerTelemetry.publishTelemetrySnapshot();
+  }
+
   IDjDeckAudioPlayer get deckAudioPlayer => _ctx.deckAudioPlayer;
+
+  Future<bool> previewCueTrack(Float32List samples, {required int sampleRate}) {
+    final player = _ctx.deckAudioPlayer;
+    if (player is! IDjCuePreviewPlayer) return Future.value(false);
+    return (player as IDjCuePreviewPlayer).previewCueTrack(
+      samples,
+      sampleRate: sampleRate,
+    );
+  }
+
+  void stopCuePreview() {
+    final player = _ctx.deckAudioPlayer;
+    if (player is IDjCuePreviewPlayer) {
+      (player as IDjCuePreviewPlayer).stopCuePreview();
+    }
+  }
+
   IAudioSynthesizerService get audioSynthesizer => _ctx.audioSynthesizer;
   bool get ownsSynthesizer => _ctx.ownsSynthesizer;
   StudioFileSystemRepository get fileSystemRepository =>
@@ -134,6 +173,7 @@ class DjConsoleViewModel extends ChangeNotifier {
   DjSamplerBankEntity get sampler => _ctx.sampler;
   DjSmartAutomixEngine get automix => _ctx.automix;
   DjCueMonitorEntity get cueMonitor => _ctx.cueMonitor;
+  bool get supportsSplitCue => _ctx.supportsSplitCue;
   CamelotCompatibility get harmonicCompatibility => _ctx.harmonicCompatibility;
   List<SpectralWaveformBucket> get waveformA => _ctx.waveformA;
   List<SpectralWaveformBucket> get waveformB => _ctx.waveformB;
@@ -236,6 +276,39 @@ class DjConsoleViewModel extends ChangeNotifier {
       _mixerFx.syncDeckToBpm(deckId, targetBpm);
   void triggerHotCue(String deckId, int index) =>
       _mixerFx.triggerHotCue(deckId, index);
+  void setQuantize(String deckId, bool active) {
+    _ctx.orchestrator.setQuantize(deckId, active);
+    if (!_ctx.isDisposed) _ctx.notifyListeners();
+  }
+
+  void setBeatGrid(String deckId, DjBeatGrid grid) {
+    if (!grid.isValid) return;
+    _ctx.orchestrator.setBeatGrid(deckId, grid);
+    final deck = deckId == 'A' ? deckA : deckB;
+    final path = deck.audioPath;
+    if (path != null && path.isNotEmpty) {
+      unawaited(
+        _ctx.updateTrackGrid(
+          path,
+          grid,
+          fallback: DjTrackAnalysisEntry(
+            bpm: grid.bpm,
+            offsetMs: grid.offsetMs,
+            durationMs: deck.durationMs,
+            waveform: deckId == 'A' ? waveformA : waveformB,
+          ),
+        ),
+      );
+    }
+    if (!_ctx.isDisposed) _ctx.notifyListeners();
+  }
+
+  void setHotCueStyle(String deckId, int index, DjHotCueStyle style) {
+    _ctx.orchestrator.setHotCueStyle(deckId, index, style);
+    _ctx.persistHotCues?.call(deckId, index);
+    if (!_ctx.isDisposed) _ctx.notifyListeners();
+  }
+
   void clearHotCue(String deckId, int index) =>
       _mixerFx.clearHotCue(deckId, index);
   void toggleEqKill(String deckId, String band) =>
@@ -265,6 +338,9 @@ class DjConsoleViewModel extends ChangeNotifier {
   void startRecording() => _mixerFx.startRecording();
   Uint8List? stopRecording() => _mixerFx.stopRecording();
   void clearRecording() => _mixerFx.clearRecording();
+  Future<bool> exportTrackHistory(DjTrackHistoryFormat format) =>
+      _mixerFx.exportTrackHistory(format);
+
   Future<bool> saveRecordingToDisk(String filePath) =>
       _mixerFx.saveRecordingToDisk(filePath);
   void setDeckVolume(String deckId, double volume) =>
@@ -297,6 +373,8 @@ class DjConsoleViewModel extends ChangeNotifier {
   void selectSkin(String skinId) => _hardwareInput.selectSkin(skinId);
   void toggleHardwareView() => _hardwareInput.toggleHardwareView();
   void toggleProWorkstation() => _hardwareInput.toggleProWorkstation();
+  void setStemGain(String deckId, DjStemType type, double gain) =>
+      _hardwareInput.setStemGain(deckId, type, gain);
   void toggleStem(String deckId, DjStemType type) =>
       _hardwareInput.toggleStem(deckId, type);
   void applyStemPreset(String deckId, String preset) =>
@@ -306,6 +384,13 @@ class DjConsoleViewModel extends ChangeNotifier {
   void setTrim(String deckId, double trim) =>
       _hardwareInput.setTrim(deckId, trim);
   void toggleLoop(String deckId) => _hardwareInput.toggleLoop(deckId);
+  void setLoopBeats(String deckId, double beats) =>
+      _hardwareInput.setLoopBeats(deckId, beats);
+  void beginLoopRoll(String deckId) => _hardwareInput.beginLoopRoll(deckId);
+  void endLoopRoll(String deckId) => _hardwareInput.endLoopRoll(deckId);
+  bool isLoopRollActive(String deckId) =>
+      _ctx.loopRollSnapshots.containsKey(deckId);
+
   void halveLoop(String deckId) => _hardwareInput.halveLoop(deckId);
   void doubleLoop(String deckId) => _hardwareInput.doubleLoop(deckId);
   void toggleSlipMode(String deckId) => _hardwareInput.toggleSlipMode(deckId);
@@ -353,6 +438,10 @@ class DjConsoleViewModel extends ChangeNotifier {
     _ctx.scratchTimerB?.cancel();
     _ctx.telemetryNotifier.dispose();
     _ctx.inputService.dispose();
+    if (_ctx.cueMonitor.isSplitCueActive) {
+      _ctx.orchestrator.toggleSplitCue();
+      _ctx.syncCueRouting();
+    }
     _ctx.deckAudioPlayer.dispose();
     if (_ctx.ownsSynthesizer) {
       _ctx.audioSynthesizer.dispose();

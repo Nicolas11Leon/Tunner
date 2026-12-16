@@ -2,10 +2,17 @@ import 'dart:io';
 import 'dart:typed_data';
 import '../domain/studio_file_system_node.dart';
 import '../domain/studio_file_system_repository.dart';
+import '../domain/workspace_relative_path.dart';
 import '../domain/studio_file_type.dart';
 
 /// Implementación en memoria de [StudioFileSystemRepository] para pruebas unitarias.
-class MemoryStudioFileSystemRepository implements StudioFileSystemRepository {
+class MemoryStudioFileSystemRepository
+    implements
+        StudioFileSystemRepository,
+        IStudioWorkspaceFileStreamRepository {
+  String _key(String path, {bool allowRoot = false}) =>
+      WorkspaceRelativePath.parse(path, allowRoot: allowRoot).rooted;
+
   final Map<String, Uint8List> _files = {};
   final Set<String> _directories = {};
   StudioFolderEntity? customRoot;
@@ -94,16 +101,44 @@ class MemoryStudioFileSystemRepository implements StudioFileSystemRepository {
     required String relativePath,
     required Uint8List bytes,
   }) async {
-    _files[relativePath] = bytes;
-    final lastSlash = relativePath.lastIndexOf('/');
+    final path = _key(relativePath);
+    _files[path] = bytes;
+    final lastSlash = path.lastIndexOf('/');
     if (lastSlash > 0) {
-      _directories.add(relativePath.substring(0, lastSlash));
+      _directories.add(path.substring(0, lastSlash));
     }
   }
 
   @override
+  Future<void> saveStream({
+    required String relativePath,
+    required Stream<List<int>> chunks,
+  }) async {
+    final builder = BytesBuilder(copy: false);
+    await for (final chunk in chunks) {
+      builder.add(chunk);
+    }
+    await saveFile(relativePath: relativePath, bytes: builder.takeBytes());
+  }
+
+  @override
+  Future<String> resolveExistingFilePath(String relativePath) async {
+    final key = _key(relativePath);
+    if (!_files.containsKey(key)) {
+      throw FileSystemException('Archivo no encontrado en memoria', key);
+    }
+    return key;
+  }
+
+  @override
+  Future<void> removeFile(String relativePath) async {
+    _files.remove(_key(relativePath));
+  }
+
+  @override
   Future<Uint8List> readFile(String relativePath) async {
-    final bytes = _files[relativePath];
+    final path = _key(relativePath);
+    final bytes = _files[path];
     if (bytes == null) {
       throw Exception('Archivo no encontrado en memoria: $relativePath');
     }
@@ -112,19 +147,17 @@ class MemoryStudioFileSystemRepository implements StudioFileSystemRepository {
 
   @override
   Future<void> createFolder(String relativePath) async {
-    _directories.add(relativePath);
+    _directories.add(_key(relativePath));
   }
 
   @override
   Future<void> deletePath(String relativePath) async {
-    if (relativePath == '/.trash' || relativePath == '.trash') {
+    final normalized = _key(relativePath);
+    if (normalized == '/.trash') {
       throw ArgumentError(
         'No se permite eliminar la papelera del espacio de trabajo',
       );
     }
-    final normalized = relativePath.startsWith('/')
-        ? relativePath
-        : '/$relativePath';
     if (normalized.startsWith('/.trash/')) {
       _files.remove(normalized);
       _directories.remove(normalized);
@@ -176,55 +209,52 @@ class MemoryStudioFileSystemRepository implements StudioFileSystemRepository {
     required String oldRelativePath,
     required String newRelativePath,
   }) async {
-    if (oldRelativePath == newRelativePath) return;
+    final oldPath = _key(oldRelativePath);
+    final newPath = _key(newRelativePath);
+    if (oldPath == newPath) return;
 
     final hasSource =
-        _files.containsKey(oldRelativePath) ||
-        _directories.contains(oldRelativePath);
+        _files.containsKey(oldPath) || _directories.contains(oldPath);
     if (!hasSource) return;
 
     final hasDestination =
-        _files.containsKey(newRelativePath) ||
-        _directories.contains(newRelativePath);
+        _files.containsKey(newPath) || _directories.contains(newPath);
     if (hasDestination) {
       throw FileSystemException(
         'El destino ya existe; no se permite sobrescribir en movePath',
-        newRelativePath,
+        newPath,
       );
     }
 
-    if (_files.containsKey(oldRelativePath)) {
-      final bytes = _files.remove(oldRelativePath)!;
-      _files[newRelativePath] = bytes;
-    } else if (_directories.contains(oldRelativePath)) {
-      if (newRelativePath.startsWith('$oldRelativePath/')) {
+    if (_files.containsKey(oldPath)) {
+      final bytes = _files.remove(oldPath)!;
+      _files[newPath] = bytes;
+    } else if (_directories.contains(oldPath)) {
+      if (newPath.startsWith('$oldPath/')) {
         throw ArgumentError(
-          'No se puede mover una carpeta dentro de su propia jerarquia: $newRelativePath',
+          'No se puede mover una carpeta dentro de su propia jerarquia: $newPath',
         );
       }
-      _directories.remove(oldRelativePath);
-      _directories.add(newRelativePath);
+      _directories.remove(oldPath);
+      _directories.add(newPath);
 
       final subDirs = _directories
-          .where((d) => d.startsWith('$oldRelativePath/'))
+          .where((d) => d.startsWith('$oldPath/'))
           .toList();
       for (final d in subDirs) {
         _directories.remove(d);
-        _directories.add(d.replaceFirst(oldRelativePath, newRelativePath));
+        _directories.add(d.replaceFirst(oldPath, newPath));
       }
 
       final filesToMove = <String, Uint8List>{};
       _files.forEach((k, v) {
-        if (k.startsWith('$oldRelativePath/')) {
+        if (k.startsWith('$oldPath/')) {
           filesToMove[k] = v;
         }
       });
       for (final entry in filesToMove.entries) {
         _files.remove(entry.key);
-        final relocatedPath = entry.key.replaceFirst(
-          oldRelativePath,
-          newRelativePath,
-        );
+        final relocatedPath = entry.key.replaceFirst(oldPath, newPath);
         _files[relocatedPath] = entry.value;
       }
     }
@@ -232,7 +262,7 @@ class MemoryStudioFileSystemRepository implements StudioFileSystemRepository {
 
   @override
   Future<bool> openInSystemExplorer(String relativePath) async {
-    lastOpenedExplorerPath = relativePath;
+    lastOpenedExplorerPath = _key(relativePath, allowRoot: true);
     return true;
   }
 }

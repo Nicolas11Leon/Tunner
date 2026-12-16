@@ -347,6 +347,31 @@ import '../../mod_a/domain/a.dart';
       },
     );
 
+    test(
+      'patchbay domain service has no data or infrastructure dependencies',
+      () {
+        const service =
+            'core/channels/domain/studio_patchbay_routing_service.dart';
+        final node = report.files[service];
+        expect(
+          node,
+          isNotNull,
+          reason: 'Patchbay service must exist in the graph.',
+        );
+        final forbidden = node!.edges.where((edge) {
+          if (edge.isExternal) return false;
+          final segments = edge.target.split('/');
+          return segments.contains('data') ||
+              segments.contains('infrastructure');
+        }).toList();
+        expect(
+          forbidden,
+          isEmpty,
+          reason: 'Forbidden patchbay dependencies: $forbidden',
+        );
+      },
+    );
+
     test('core/ layer has zero imports from features/, mcp/, or app/', () {
       final coreViolations = report.violations
           .where((v) => v.rule == ArchitectureRuleId.coreIsolation)
@@ -361,22 +386,31 @@ import '../../mod_a/domain/a.dart';
       );
     });
 
-    test(
-      'presentation/ layer introduces zero new data/ or infrastructure/ imports (ARCH-04 allowlist)',
-      () {
-        final unexpected = report.violations
-            .where((v) => v.rule == ArchitectureRuleId.presentationBoundary)
-            .where((v) => !kAllowlistedBoundaryViolationKeys.contains(v.key))
-            .toList();
+    test('presentation/ has zero data/ or infrastructure/ imports (ARCH-04)', () {
+      final violations = report.violations
+          .where((v) => v.rule == ArchitectureRuleId.presentationBoundary)
+          .toList();
 
-        expect(
-          unexpected,
-          isEmpty,
-          reason:
-              'New presentation -> data/infrastructure violations found:\n${unexpected.join('\n')}',
-        );
-      },
-    );
+      expect(
+        violations,
+        isEmpty,
+        reason:
+            'presentation -> data/infrastructure violations found:\n${violations.join('\n')}',
+      );
+    });
+
+    test('ARCH-08 has no allowlisted presentation boundary exceptions', () {
+      final exceptions = kAllowlistedBoundaryViolations
+          .where((entry) => entry.key.startsWith('presentationBoundary:'))
+          .toList();
+
+      expect(
+        exceptions,
+        isEmpty,
+        reason:
+            'ARCH-08 requires zero presentationBoundary exceptions:\n$exceptions',
+      );
+    });
 
     test(
       'file-level import graph introduces zero new Tarjan SCC cycles (ARCH-02 allowlist)',

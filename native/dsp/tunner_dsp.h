@@ -75,6 +75,54 @@ TUNNER_EXPORT int tunner_nsdf_fft(
     int scratch_doubles
 );
 
+/** Opaque bounded FFT worker. The worker owns its thread and all scratch. */
+typedef struct TunnerSpectrumWorker TunnerSpectrumWorker;
+
+/**
+ * Create a native background spectrum worker. `fft_size` must be a power of
+ * two in [4096, 8192], sample_rate must be positive, and the analysis window
+ * is symmetric Hann with coherent-peak magnitude scaling matching Dart.
+ * Returns NULL when the platform does not provide a supported worker backend.
+ */
+TUNNER_EXPORT TunnerSpectrumWorker* tunner_spectrum_worker_create(
+    int fft_size,
+    int sample_rate
+);
+
+/**
+ * Nonblocking SPSC submission of one complete mono window. Returns 1 when
+ * queued, 0 when invalid or the two-window queue is full.
+ */
+TUNNER_EXPORT int tunner_spectrum_worker_submit(
+    TunnerSpectrumWorker* worker,
+    const double* samples,
+    int sample_count
+);
+
+/**
+ * Nonblocking read of the latest coherent magnitude snapshot. Returns 1 on
+ * success, 0 when no snapshot is ready or publication races the read.
+ */
+TUNNER_EXPORT int tunner_spectrum_worker_read(
+    TunnerSpectrumWorker* worker,
+    double* magnitudes,
+    int magnitude_capacity,
+    int* magnitude_count,
+    unsigned long long* generation,
+    unsigned long long* processing_nanoseconds
+);
+
+/** Stop, join and free a worker created by `tunner_spectrum_worker_create`. */
+TUNNER_EXPORT void tunner_spectrum_worker_destroy(TunnerSpectrumWorker* worker);
+
+/** Return process CPU time in nanoseconds, or 0 when the C runtime cannot report it. */
+TUNNER_EXPORT unsigned long long tunner_dsp_process_cpu_nanoseconds(void);
+
+/** Return worker struct plus its explicitly allocated fixed buffers in bytes. */
+TUNNER_EXPORT unsigned long long tunner_spectrum_worker_allocated_bytes(
+    const TunnerSpectrumWorker* worker
+);
+
 #ifdef __cplusplus
 }
 #endif

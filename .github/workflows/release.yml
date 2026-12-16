@@ -10,6 +10,12 @@ on:
         description: 'Release tag (e.g. v1.0.0)'
         required: true
         default: 'v1.0.0'
+  workflow_call:
+    inputs:
+      tag:
+        description: 'Semantic release tag to build'
+        required: true
+        type: string
 
 permissions:
   contents: write
@@ -21,6 +27,8 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ inputs.tag || github.ref }}
       - name: Install Linux Dependencies
         run: |
           sudo apt-get update
@@ -31,9 +39,17 @@ jobs:
           channel: 'stable'
           cache: true
       - run: flutter pub get --enforce-lockfile
-      - run: flutter build linux --release
-      - name: Package Linux x64 (.tar.gz and Debian/Ubuntu .deb)
+      - name: Build Linux x64
+        env:
+          RELEASE_TAG: ${{ inputs.tag || github.event.inputs.tag || github.ref_name }}
         run: |
+          RELEASE_VERSION="${RELEASE_TAG#v}"
+          flutter build linux --release --build-name="$RELEASE_VERSION" --build-number="$GITHUB_RUN_NUMBER"
+      - name: Package Linux x64 (.tar.gz and Debian/Ubuntu .deb)
+        env:
+          RELEASE_TAG: ${{ inputs.tag || github.event.inputs.tag || github.ref_name }}
+        run: |
+          RELEASE_VERSION="${RELEASE_TAG#v}"
           mkdir -p dist
           tar -czf dist/Tunner-linux-x64.tar.gz -C build/linux/x64/release/bundle .
           PKG="dist/deb-root"
@@ -49,6 +65,7 @@ jobs:
           Maintainer: Nicolas Leon <nicolas@rogerdevs.site>
           Description: Tunner Studio - Offline-First Pro-DAW, Tuner, DJ Console & SMuFL Notation
           EOF
+          sed -i "s/^Version: .*/Version: ${RELEASE_VERSION}/" "$PKG/DEBIAN/control"
           cat << 'EOF' > "$PKG/usr/share/applications/tunner.desktop"
           [Desktop Entry]
           Name=Tunner
@@ -59,12 +76,15 @@ jobs:
           EOF
           dpkg-deb --build "$PKG" dist/Tunner-linux-x64.deb
           rm -rf "$PKG"
+      - name: Package Linux AppImage
+        run: bash scripts/package_linux_appimage.sh build/linux/x64/release/bundle dist/Tunner-linux-x64.AppImage
       - uses: actions/upload-artifact@4cec3d8aa04e39d1a68397de0c4cd6fb9dce8ec1
         with:
           name: release-linux-x64
           path: |
             dist/Tunner-linux-x64.tar.gz
             dist/Tunner-linux-x64.deb
+            dist/Tunner-linux-x64.AppImage
 
   build-linux-arm64:
     name: Build Linux ARM64
@@ -73,6 +93,8 @@ jobs:
     timeout-minutes: 35
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ inputs.tag || github.ref }}
       - name: Install Linux Dependencies
         run: |
           sudo apt-get update
@@ -82,9 +104,17 @@ jobs:
           git clone --depth 1 -b stable https://github.com/flutter/flutter.git "$HOME/flutter"
           echo "$HOME/flutter/bin" >> "$GITHUB_PATH"
       - run: flutter pub get --enforce-lockfile
-      - run: flutter build linux --release
-      - name: Package Linux ARM64 (.tar.gz and Debian/Ubuntu .deb)
+      - name: Build Linux ARM64
+        env:
+          RELEASE_TAG: ${{ inputs.tag || github.event.inputs.tag || github.ref_name }}
         run: |
+          RELEASE_VERSION="${RELEASE_TAG#v}"
+          flutter build linux --release --build-name="$RELEASE_VERSION" --build-number="$GITHUB_RUN_NUMBER"
+      - name: Package Linux ARM64 (.tar.gz and Debian/Ubuntu .deb)
+        env:
+          RELEASE_TAG: ${{ inputs.tag || github.event.inputs.tag || github.ref_name }}
+        run: |
+          RELEASE_VERSION="${RELEASE_TAG#v}"
           mkdir -p dist
           tar -czf dist/Tunner-linux-arm64.tar.gz -C build/linux/arm64/release/bundle .
           PKG="dist/deb-root"
@@ -100,6 +130,7 @@ jobs:
           Maintainer: Nicolas Leon <nicolas@rogerdevs.site>
           Description: Tunner Studio - Offline-First Pro-DAW, Tuner, DJ Console & SMuFL Notation
           EOF
+          sed -i "s/^Version: .*/Version: ${RELEASE_VERSION}/" "$PKG/DEBIAN/control"
           cat << 'EOF' > "$PKG/usr/share/applications/tunner.desktop"
           [Desktop Entry]
           Name=Tunner
@@ -119,11 +150,13 @@ jobs:
 
   build-macos-arm64:
     name: Build macOS ARM64 (Apple Silicon)
-    runs-on: macos-14
+    runs-on: macos-15
     continue-on-error: true
     timeout-minutes: 35
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ inputs.tag || github.ref }}
       - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2
         with:
           flutter-version: '3.41.9'
@@ -131,7 +164,12 @@ jobs:
           architecture: arm64
           cache: true
       - run: flutter pub get --enforce-lockfile
-      - run: flutter build macos --release
+      - name: Build macOS ARM64
+        env:
+          RELEASE_TAG: ${{ inputs.tag || github.event.inputs.tag || github.ref_name }}
+        run: |
+          RELEASE_VERSION="${RELEASE_TAG#v}"
+          flutter build macos --release --build-name="$RELEASE_VERSION" --build-number="$GITHUB_RUN_NUMBER"
       - name: Package macOS ARM64
         run: |
           mkdir -p dist
@@ -149,6 +187,8 @@ jobs:
     timeout-minutes: 35
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ inputs.tag || github.ref }}
       - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2
         with:
           flutter-version: '3.41.9'
@@ -156,7 +196,12 @@ jobs:
           architecture: x64
           cache: true
       - run: flutter pub get --enforce-lockfile
-      - run: flutter build macos --release
+      - name: Build macOS x64
+        env:
+          RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
+        run: |
+          RELEASE_VERSION="${RELEASE_TAG#v}"
+          flutter build macos --release --build-name="$RELEASE_VERSION" --build-number="$GITHUB_RUN_NUMBER"
       - name: Package macOS x64
         run: |
           mkdir -p dist
@@ -174,13 +219,20 @@ jobs:
     timeout-minutes: 35
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ inputs.tag || github.ref }}
       - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2
         with:
           flutter-version: '3.41.9'
           channel: 'stable'
           cache: true
       - run: flutter pub get --enforce-lockfile
-      - run: flutter build windows --release
+      - name: Build Windows x64
+        env:
+          RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
+        run: |
+          $releaseVersion = $env:RELEASE_TAG.TrimStart('v')
+          flutter build windows --release --build-name=$releaseVersion --build-number=$env:GITHUB_RUN_NUMBER
       - name: Package Windows x64
         shell: pwsh
         run: |
@@ -198,6 +250,8 @@ jobs:
     timeout-minutes: 35
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ inputs.tag || github.ref }}
       - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2
         with:
           flutter-version: '3.41.9'
@@ -205,7 +259,12 @@ jobs:
           architecture: arm64
           cache: true
       - run: flutter pub get --enforce-lockfile
-      - run: flutter build windows --release
+      - name: Build Windows ARM64
+        env:
+          RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
+        run: |
+          $releaseVersion = $env:RELEASE_TAG.TrimStart('v')
+          flutter build windows --release --build-name=$releaseVersion --build-number=$env:GITHUB_RUN_NUMBER
       - name: Package Windows ARM64
         shell: pwsh
         run: |
@@ -220,10 +279,11 @@ jobs:
   build-android:
     name: Build Android APK
     runs-on: ubuntu-latest
-    continue-on-error: true
-    timeout-minutes: 30
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ inputs.tag || github.ref }}
       - uses: actions/setup-java@v4
         with:
           distribution: 'temurin'
@@ -234,15 +294,50 @@ jobs:
           channel: 'stable'
           cache: true
       - run: flutter pub get --enforce-lockfile
-      - run: flutter build apk --release
-      - name: Stage Android APK
+      - name: Prepare Android NDK
+        run: bash scripts/prepare_android_ndk.sh
+      - name: Prepare distribution keystore
+        env:
+          KEYSTORE_BASE64: ${{ secrets.TUNNER_ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          set -euo pipefail
+          : "${KEYSTORE_BASE64:?Android distribution keystore required}"
+          umask 077
+          keystore="$RUNNER_TEMP/tunner-distribution.jks"
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$keystore"
+          echo "TUNNER_ANDROID_KEYSTORE=$keystore" >> "$GITHUB_ENV"
+      - name: Build signed APK and AAB
+        env:
+          RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
+          TUNNER_DISTRIBUTION_BUILD: 'true'
+          TUNNER_ANDROID_STORE_PASSWORD: ${{ secrets.TUNNER_ANDROID_STORE_PASSWORD }}
+          TUNNER_ANDROID_KEY_ALIAS: ${{ secrets.TUNNER_ANDROID_KEY_ALIAS }}
+          TUNNER_ANDROID_KEY_PASSWORD: ${{ secrets.TUNNER_ANDROID_KEY_PASSWORD }}
+        run: |
+          RELEASE_VERSION="${RELEASE_TAG#v}"
+          flutter build apk --release --build-name="$RELEASE_VERSION" --build-number="$GITHUB_RUN_NUMBER"
+          flutter build appbundle --release --build-name="$RELEASE_VERSION" --build-number="$GITHUB_RUN_NUMBER"
+      - name: Verify Android signatures
+        env:
+          TUNNER_ANDROID_CERT_SHA256: ${{ vars.TUNNER_ANDROID_CERT_SHA256 }}
+        run: |
+          bash scripts/verify_android_release.sh \
+            build/app/outputs/flutter-apk/app-release.apk \
+            build/app/outputs/bundle/release/app-release.aab
+      - name: Remove temporary keystore
+        if: always()
+        run: rm -f -- "$RUNNER_TEMP/tunner-distribution.jks"
+      - name: Stage Android packages
         run: |
           mkdir -p dist
           cp build/app/outputs/flutter-apk/app-release.apk dist/Tunner-android-universal.apk
+          cp build/app/outputs/bundle/release/app-release.aab dist/Tunner-android.aab
       - uses: actions/upload-artifact@4cec3d8aa04e39d1a68397de0c4cd6fb9dce8ec1
         with:
           name: release-android-apk
-          path: dist/Tunner-android-universal.apk
+          path: |
+            dist/Tunner-android-universal.apk
+            dist/Tunner-android.aab
 
   publish-release:
     name: Publish GitHub Release
@@ -254,21 +349,29 @@ jobs:
       - build-windows-x64
       - build-windows-arm64
       - build-android
-    if: always()
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ inputs.tag || github.event.inputs.tag || github.ref }}
       - name: Download All Built Artifacts
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
           path: release-assets
           merge-multiple: true
+      - name: Sign and verify Linux packages
+        env:
+          TUNNER_GPG_PRIVATE_KEY: ${{ secrets.TUNNER_GPG_PRIVATE_KEY }}
+          TUNNER_GPG_PASSPHRASE: ${{ secrets.TUNNER_GPG_PASSPHRASE }}
+          TUNNER_GPG_FINGERPRINT: ${{ vars.TUNNER_GPG_FINGERPRINT }}
+        run: bash scripts/sign_linux_release.sh release-assets
       - name: Generate Checksums and Publish Release
         env:
           GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.tag || github.event.inputs.tag || github.ref_name }}
         run: |
           set -euo pipefail
-          TAG="${{ github.event.inputs.tag || github.ref_name }}"
+          TAG="$RELEASE_TAG"
           echo "Publishing release for tag: $TAG"
           mkdir -p release-assets
           cd release-assets
@@ -284,3 +387,4 @@ jobs:
               --title "Tunner $TAG — Multiplatform Studio Release" \
               --generate-notes
           fi
+          gh release edit "$TAG" --draft=false

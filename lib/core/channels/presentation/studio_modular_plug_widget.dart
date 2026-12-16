@@ -160,6 +160,7 @@ class StudioModularPlugWidget extends StatelessWidget {
     unawaited(
       showModalBottomSheet<void>(
         context: context,
+        isScrollControlled: true,
         backgroundColor: tokens.panelBackground,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(

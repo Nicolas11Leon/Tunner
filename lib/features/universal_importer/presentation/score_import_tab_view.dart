@@ -6,13 +6,15 @@ import '../../../core/design_system/studio_design_system.dart';
 import '../../../core/drag_drop/domain/studio_drag_payload.dart';
 import '../../../core/drag_drop/domain/studio_drop_target_descriptor.dart';
 import '../../../core/drag_drop/presentation/studio_drop_zone_overlay.dart';
-import '../../../core/file_system/domain/i_platform_file_gateway.dart';
-import '../../../core/logging/domain/i_studio_logger.dart';
 import '../../tuner_viewmodel.dart';
-
-/// Callback para seleccionar un archivo local de forma desacoplada y testeable.
-typedef FilePickerCallback =
-    Future<({Uint8List bytes, String fileName})?> Function();
+import '../domain/pdf_import_options.dart';
+import '../domain/omr_recognition_options.dart';
+import 'pdf_import_options_panel.dart';
+import 'omr_review_dialog.dart';
+import 'score_import_samples.dart';
+import 'score_import_file_picker.dart';
+import '../domain/parsed_score_result_entity.dart';
+export 'score_import_file_picker.dart' show FilePickerCallback;
 
 /// Vista de pestaña para la importación universal de partituras MusicXML y archivos MIDI.
 class ScoreImportTabView extends StatefulWidget {
@@ -27,91 +29,54 @@ class ScoreImportTabView extends StatefulWidget {
     this.enableDropOverlay = true,
   });
 
-  /// Implementación por defecto que invoca el diálogo de selección nativo del dispositivo.
-  static Future<({Uint8List bytes, String fileName})?> defaultNativeFilePicker([
-    IPlatformFileGateway? gateway,
-    IStudioLogger logger = const NoOpStudioLogger(),
-  ]) async {
-    try {
-      final effectiveGateway = gateway ?? const NoOpPlatformFileGateway();
-      final picked = await effectiveGateway.pickFile(
-        allowedExtensions: const [
-          'mp3',
-          'wav',
-          'flac',
-          'ogg',
-          'm4a',
-          'aac',
-          'xml',
-          'musicxml',
-          'mxl',
-          'mid',
-          'midi',
-          'abc',
-          'pdf',
-        ],
-      );
-      if (picked == null || picked.bytes == null) return null;
-      return (bytes: picked.bytes!, fileName: picked.name);
-    } catch (e) {
-      logger.warning(
-        'ScoreImportTabView',
-        'Error en defaultNativeFilePicker: $e',
-      );
-      return null;
-    }
-  }
-
   @override
   State<ScoreImportTabView> createState() => _ScoreImportTabViewState();
 }
 
 class _ScoreImportTabViewState extends State<ScoreImportTabView> {
   final TextEditingController _xmlTextController = TextEditingController();
+  String _firstPdfPage = '';
+  String _lastPdfPage = '';
+  PdfRepeatPolicy _repeatPolicy = PdfRepeatPolicy.preserve;
+  OmrRecognitionOptions _omrOptions = const OmrRecognitionOptions();
   bool _isProcessing = false;
   String? _statusMessage;
   bool _isError = false;
+  bool _reviewCancelled = false;
+  bool _omrOptionsLoaded = false;
 
-  // Ejemplos canónicos offline para prueba inmediata
-  static const String _odeToJoyMusicXmlSample =
-      '''<?xml version="1.0" encoding="UTF-8"?>
-<score-partwise version="3.1">
-  <work><work-title>Himno a la Alegría (MusicXML)</work-title></work>
-  <identification><creator type="composer">L. v. Beethoven</creator></identification>
-  <part-list>
-    <score-part id="P1"><part-name>Voz</part-name></score-part>
-  </part-list>
-  <part id="P1">
-    <measure number="1">
-      <attributes>
-        <divisions>4</divisions>
-        <time><beats>4</beats><beat-type>4</beat-type></time>
-      </attributes>
-      <sound tempo="116"/>
-      <note><pitch><step>E</step><octave>4</octave></pitch><duration>4</duration></note>
-      <note><pitch><step>E</step><octave>4</octave></pitch><duration>4</duration></note>
-      <note><pitch><step>F</step><octave>4</octave></pitch><duration>4</duration></note>
-      <note><pitch><step>G</step><octave>4</octave></pitch><duration>4</duration></note>
-    </measure>
-    <measure number="2">
-      <note><pitch><step>G</step><octave>4</octave></pitch><duration>4</duration></note>
-      <note><pitch><step>F</step><octave>4</octave></pitch><duration>4</duration></note>
-      <note><pitch><step>E</step><octave>4</octave></pitch><duration>4</duration></note>
-      <note><pitch><step>D</step><octave>4</octave></pitch><duration>4</duration></note>
-    </measure>
-    <measure number="3">
-      <note><pitch><step>C</step><octave>4</octave></pitch><duration>4</duration></note>
-      <note><pitch><step>C</step><octave>4</octave></pitch><duration>4</duration></note>
-      <note><pitch><step>D</step><octave>4</octave></pitch><duration>4</duration></note>
-      <note><pitch><step>E</step><octave>4</octave></pitch><duration>4</duration></note>
-    </measure>
-    <measure number="4">
-      <note><pitch><step>E</step><octave>4</octave></pitch><duration>6</duration></note>
-      <note><pitch><step>D</step><octave>4</octave></pitch><duration>2</duration></note>
-      <note><pitch><step>D</step><octave>4</octave></pitch><duration>8</duration></note>
-    </measure>
-  </part>
-</score-partwise>''';
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_loadOmrOptions());
+  }
+
+  Future<void> _loadOmrOptions() async {
+    try {
+      final options = await widget.viewModel.loadOmrRecognitionOptions();
+      if (mounted) setState(() => _omrOptions = options.sanitized());
+    } catch (_) {
+      // Keep the safe in-memory defaults when local preference loading fails.
+    } finally {
+      _omrOptionsLoaded = true;
+    }
+  }
+
+  Future<ParsedScoreResult?> _reviewOmrResult(ParsedScoreResult result) async {
+    final reviewed = await showDialog<ParsedScoreResult>(
+      context: context,
+      barrierDismissible: false,
+      builder: (context) => OmrReviewDialog(result: result),
+    );
+    _reviewCancelled = reviewed == null;
+    return reviewed;
+  }
+
+  void _updateOmrOptions(OmrRecognitionOptions options) {
+    final safe = options.sanitized();
+    setState(() => _omrOptions = safe);
+    unawaited(widget.viewModel.saveOmrRecognitionOptions(safe));
+  }
 
   @override
   void dispose() {
@@ -120,6 +85,11 @@ class _ScoreImportTabViewState extends State<ScoreImportTabView> {
   }
 
   Future<void> _processBytes(Uint8List bytes, String fileName) async {
+    if (fileName.toLowerCase().endsWith('.pdf') && !_omrOptionsLoaded) {
+      await _loadOmrOptions();
+    }
+    if (!mounted) return;
+    _reviewCancelled = false;
     setState(() {
       _isProcessing = true;
       _statusMessage = null;
@@ -127,9 +97,32 @@ class _ScoreImportTabViewState extends State<ScoreImportTabView> {
     });
 
     try {
-      final result = await widget.viewModel.importScoreFromBytes(
+      int? parsePage(String text) {
+        if (text.trim().isEmpty) return null;
+        final page = int.tryParse(text.trim());
+        if (page == null || page < 1) {
+          throw const FormatException(
+            'Las páginas deben ser números enteros positivos.',
+          );
+        }
+        return page;
+      }
+
+      final options = fileName.toLowerCase().endsWith('.pdf')
+          ? PdfImportOptions(
+              firstPage: parsePage(_firstPdfPage),
+              lastPage: parsePage(_lastPdfPage),
+              repeatPolicy: _repeatPolicy,
+              omrOptions: _omrOptions.sanitized(),
+            )
+          : null;
+      final result = await widget.viewModel.importScoreWithReview(
         bytes,
         fileName,
+        pdfOptions: options,
+        beforeCommit: fileName.toLowerCase().endsWith('.pdf')
+            ? _reviewOmrResult
+            : null,
       );
       if (!mounted) return;
 
@@ -147,7 +140,9 @@ class _ScoreImportTabViewState extends State<ScoreImportTabView> {
           SnackBar(
             backgroundColor: widget.viewModel.currentPalette.primaryAccent,
             content: Text(
-              "Partitura '${result.package.title}' cargada en el pentagrama.",
+              result.warnings.isEmpty
+                  ? "Partitura '${result.package.title}' cargada en el pentagrama."
+                  : "Partitura cargada. ${result.warnings.first}",
               style: const TextStyle(
                 color: Colors.black,
                 fontWeight: FontWeight.bold,
@@ -158,9 +153,10 @@ class _ScoreImportTabViewState extends State<ScoreImportTabView> {
       } else {
         setState(() {
           _isProcessing = false;
-          _statusMessage =
-              "No fue posible decodificar el archivo. Formato no compatible.";
-          _isError = true;
+          _statusMessage = _reviewCancelled
+              ? 'Importación cancelada; no se cargó la copia revisada.'
+              : 'No fue posible decodificar el archivo. Formato no compatible.';
+          _isError = !_reviewCancelled;
         });
       }
     } catch (e) {
@@ -174,7 +170,7 @@ class _ScoreImportTabViewState extends State<ScoreImportTabView> {
   }
 
   void _loadSampleMusicXml() {
-    final bytes = Uint8List.fromList(utf8.encode(_odeToJoyMusicXmlSample));
+    final bytes = Uint8List.fromList(utf8.encode(odeToJoyMusicXmlSample));
     unawaited(_processBytes(bytes, "himno_alegria.musicxml"));
   }
 
@@ -272,17 +268,21 @@ stream
 $pdfStream
 endstream
 endobj
+5 0 obj
+<< /Title (Estudio Pentagrama PDF) >>
+endobj
 xref
-0 5
-0000000000 65535 f 
-0000000010 00000 n 
-0000000060 00000 n 
-0000000115 00000 n 
-0000000200 00000 n 
+0 6
+0000000000 65535 f\x20
+0000000009 00000 n\x20
+0000000058 00000 n\x20
+0000000115 00000 n\x20
+0000000202 00000 n\x20
+0000000485 00000 n\x20
 trailer
-<< /Size 5 /Root 1 0 R /Info << /Title (Estudio Pentagrama PDF) >> >>
+<< /Size 6 /Root 1 0 R /Info 5 0 R >>
 startxref
-400
+538
 %%EOF''';
 
     final bytes = Uint8List.fromList(utf8.encode(pdfContent));
@@ -344,6 +344,17 @@ startxref
 
           const SizedBox(height: 16),
 
+          PdfImportOptionsPanel(
+            policy: _repeatPolicy,
+            omrOptions: _omrOptions,
+            onOmrOptions: _updateOmrOptions,
+            diagnostic: _omrOptions.diagnostics.isEmpty
+                ? null
+                : _omrOptions.diagnostics.join(' '),
+            onFirstPage: (value) => _firstPdfPage = value,
+            onLastPage: (value) => _lastPdfPage = value,
+            onPolicy: (value) => setState(() => _repeatPolicy = value),
+          ),
           // Selector de Archivo Nativo (Navegador del dispositivo)
           ElevatedButton.icon(
             icon: const StudioIcon(
@@ -368,8 +379,8 @@ startxref
                 : () async {
                     final picker =
                         widget.filePicker ??
-                        () => ScoreImportTabView.defaultNativeFilePicker(
-                          widget.viewModel.platformFileGateway,
+                        () => ScoreImportFilePicker.pick(
+                          gateway: widget.viewModel.platformFileGateway,
                         );
                     final picked = await picker();
                     if (picked != null) {

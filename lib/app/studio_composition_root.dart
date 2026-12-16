@@ -1,3 +1,11 @@
+import '../features/media_vault/data/vault_overdub_service.dart';
+import '../features/guided_lessons/data/study_plan_store.dart';
+import '../features/pedagogy/data/practice_motivation_store.dart';
+import '../features/tuner/data/tuning_statistics_file_store.dart';
+import '../features/pedagogy_profiles/data/student_profile_store.dart';
+import '../features/chord_analyzer/data/polyphonic_analysis_isolate.dart';
+import '../features/dj_console/data/local_dj_track_analysis_cache.dart';
+import '../features/dj_console/data/local_dj_hot_cue_store.dart';
 import 'dart:async';
 import 'dart:io';
 import '../core/concurrency/infrastructure/isolate_heavy_compute_runner.dart';
@@ -22,6 +30,7 @@ import '../core/drag_drop/application/studio_drag_drop_router.dart';
 import '../core/drag_drop/application/studio_drag_session_controller.dart';
 import '../core/drag_drop/application/studio_drop_undo_stack.dart';
 import '../core/file_system/data/local_disk_studio_file_system_repository.dart';
+import '../core/file_system/data/process_system_explorer_launcher.dart';
 import '../core/file_system/data/platform_file_gateway.dart';
 import '../core/file_system/data/posix_file_gateway.dart';
 import '../core/file_system/data/studio_workspace_file_system_service.dart';
@@ -33,6 +42,7 @@ import '../features/pedagogy_report/infrastructure/pedagogical_report_pdf_genera
 import '../features/tuner_viewmodel.dart';
 import '../features/tuner/data/pitch_detector_service.dart';
 import '../features/metronome/data/metronome_service.dart';
+import '../features/metronome/data/native_metronome_service.dart';
 import '../features/audio_synthesizer/data/audio_synthesizer_service.dart';
 import '../features/audio_synthesizer/data/native_audio_engine_ffi.dart';
 import '../features/audio_synthesizer/data/native_sequencer_ffi.dart';
@@ -43,16 +53,20 @@ import '../features/persistence/data/json_local_persistence_service.dart';
 import '../features/practice_recorder/data/audio_playback_service.dart';
 import '../features/practice_recorder/data/practice_recorder_service.dart';
 import '../features/universal_importer/data/universal_score_importer_service.dart';
+import '../features/universal_importer/data/json_omr_recognition_options_store.dart';
 import '../features/dj_console/presentation/dj_console_view_model.dart';
 import '../features/dj_console/data/dj_console_blueprint_storage_service.dart';
 import '../features/dj_console/data/dj_deck_audio_service.dart';
 import '../features/dj_console/data/dj_keymap_persistence_service.dart';
 import '../features/media_vault/data/universal_media_io_service.dart';
+import '../features/media_vault/data/media_vault_waveform_cache.dart';
+import '../features/media_vault/data/media_vault_session_recovery.dart';
 import '../features/media_vault/presentation/media_vault_viewmodel.dart';
 import '../features/modular_rack/presentation/modular_rack_viewmodel.dart';
 import '../features/project_format/data/local_project_storage_repository.dart';
 import '../features/sheet_music/domain/score_session.dart';
 import '../features/vocal_autotune/data/local_vocal_take_file_gateway.dart';
+import '../features/vocal_autotune/data/vocal_autotune_worker.dart';
 import 'package:tunner_mcp/tunner_mcp.dart';
 import 'tunner_ipc_gui_sync.dart';
 import 'studio_workspace_seed_provider.dart';
@@ -61,6 +75,7 @@ import 'studio_workspace_seed_provider.dart';
 /// Centraliza la instanciación e inyección de dependencias de infraestructura y dominio,
 /// evitando acoplamientos directos en la capa de presentación y singletons globales en pruebas.
 class StudioCompositionRoot {
+  final IStudioLogger logger;
   final IPlatformFileGateway platformFileGateway;
   final IAudioTranscoderPort audioTranscoder;
   final NativeDspFfiBridge nativeDspBridge;
@@ -90,6 +105,7 @@ class StudioCompositionRoot {
   bool _isDisposed = false;
 
   StudioCompositionRoot._({
+    required this.logger,
     required this.platformFileGateway,
     required this.audioTranscoder,
     required this.nativeDspBridge,
@@ -132,6 +148,7 @@ class StudioCompositionRoot {
 
   /// Construye un grafo completo de dependencias aislado y determinista.
   factory StudioCompositionRoot.create({
+    IStudioLogger logger = const StudioDebugLogger(),
     IPlatformFileGateway? platformFileGateway,
     Directory? workspaceRootOverride,
     Future<Directory> Function()? rootDirectoryProvider,
@@ -143,9 +160,9 @@ class StudioCompositionRoot {
     bool useNativeAudioEngine = true,
     bool autoStartNativeDuplex = true,
   }) {
+    final effectiveLogger = logger;
     final fileGateway =
-        platformFileGateway ??
-        const PlatformFileGateway(logger: StudioDebugLogger.instance);
+        platformFileGateway ?? PlatformFileGateway(logger: effectiveLogger);
     final Future<Directory> Function()? effectiveRootDirProvider =
         rootDirectoryProvider ??
         (workspaceRootOverride != null
@@ -197,8 +214,12 @@ class StudioCompositionRoot {
     final matrixService = StudioAudioDeviceMatrixService(
       outputEngine: outEngine,
       inputEngine: inEngine,
+      nativeAudioEngine: outEngine is NativeStudioAudioEngine
+          ? outEngine.nativeEngine
+          : null,
       persistenceService: StudioAudioHardwarePersistenceService(
         rootDirectoryProvider: effectiveRootDirProvider,
+        logger: effectiveLogger,
       ),
     );
     final synthService = AudioSynthesizerService(
@@ -217,10 +238,11 @@ class StudioCompositionRoot {
           customRootPath: workspaceRootOverride?.path,
           rootDirectoryProvider: rootDirectoryProvider,
           seedProvider: const StudioWorkspaceSeedProvider(),
+          systemExplorerLauncher: const ProcessSystemExplorerLauncher(),
         );
     final fsService = StudioWorkspaceFileSystemService(
       fileSystemRepository: diskRepo,
-      logger: StudioDebugLogger.instance,
+      logger: effectiveLogger,
     );
     final patchbay = StudioPatchbayRoutingService();
     final themeCtrl = StudioThemeController();
@@ -248,7 +270,7 @@ class StudioCompositionRoot {
           final docsPath = await fileGateway.getDocumentsDirectoryPath();
           if (docsPath.trim().isNotEmpty) return docsPath;
         } catch (error) {
-          StudioDebugLogger.instance.warning(
+          effectiveLogger.warning(
             'StudioCompositionRoot',
             'Fallback determinista al directorio base por defecto: $error',
           );
@@ -263,6 +285,7 @@ class StudioCompositionRoot {
     );
 
     return StudioCompositionRoot._(
+      logger: effectiveLogger,
       platformFileGateway: fileGateway,
       audioTranscoder: const FfmpegAudioTranscoderService(),
       nativeDspBridge: dspBridge,
@@ -308,9 +331,14 @@ class StudioCompositionRoot {
   /// Crea el ViewModel principal con sus dependencias de infraestructura ya inyectadas.
   TunerViewModel createTunerViewModel({bool seedDefaults = true}) {
     return TunerViewModel(
+      polyphonicWorker: IsolatePolyphonicAnalysisWorker(),
       seedDefaults: seedDefaults,
       audioDeviceMatrixService: audioMatrixService,
       platformFileGateway: platformFileGateway,
+      studyPlanStore: StudyPlanStore(platformFileGateway),
+      motivationStore: PracticeMotivationStore(platformFileGateway),
+      tuningStatisticsStore: TuningStatisticsFileStore(platformFileGateway),
+      studentProfileStore: StudentProfileStore(platformFileGateway),
       audioTranscoder: audioTranscoder,
       workspaceFileSystem: fileSystemService,
       documentsDirectoryProvider: platformFileGateway.getDocumentsDirectoryPath,
@@ -323,7 +351,12 @@ class StudioCompositionRoot {
         inputEngine: audioInputEngine,
         disablePlatformPlugin: _disablePlatformPlugins,
       ),
-      metronomeService: MetronomeService(),
+      metronomeService:
+          nativeSequencer != null &&
+              nativeSequencer!.isAvailable &&
+              audioSynthesizerService.isUsingNativeEngine
+          ? NativeMetronomeService(nativeSequencer!, MetronomeService())
+          : MetronomeService(),
       recorderService: PracticeRecorderService(
         disablePlatformPlugin: _disablePlatformPlugins,
         isUsingNativeEngine: audioSynthesizerService.isUsingNativeEngine,
@@ -332,6 +365,10 @@ class StudioCompositionRoot {
         documentsPathProvider: platformFileGateway.getDocumentsDirectoryPath,
       ),
       scoreImporterService: const UniversalScoreImporterService(),
+      omrRecognitionOptionsStore: JsonOmrRecognitionOptionsStore(
+        directoryProvider: () async =>
+            Directory(await platformFileGateway.getDocumentsDirectoryPath()),
+      ),
       exportPersistenceService: StemExportPersistenceService(
         documentsPathProvider: platformFileGateway.getDocumentsDirectoryPath,
       ),
@@ -341,7 +378,7 @@ class StudioCompositionRoot {
       pedagogicalPdfGenerator: const PedagogicalReportPdfGenerator(),
       vocalTakeFileGateway: LocalVocalTakeFileGateway(
         platformFileGateway: platformFileGateway,
-        logger: StudioDebugLogger.instance,
+        logger: logger,
       ),
       onStudioThemeIdChanged: _syncStudioTheme,
       scoreSession: scoreSession,
@@ -352,7 +389,7 @@ class StudioCompositionRoot {
           composer: composer,
         );
       },
-      logger: StudioDebugLogger.instance,
+      logger: logger,
     );
   }
 
@@ -363,26 +400,43 @@ class StudioCompositionRoot {
         audioEngine: audioEngine,
         audioTranscoder: audioTranscoder,
         graphEngine: nativeAudioEngine,
+        cueOutputDeviceIdProvider: () =>
+            audioMatrixService.matrix.cueOutputDevice?.id,
+        logger: logger,
       ),
       audioSynthesizer: audioSynthesizerService,
       fileSystemRepository: fileSystemService.fileSystemRepository,
       persistenceService: DjKeymapPersistenceService(),
+      hotCueStore: LocalDjHotCueStore(),
+      trackCache: LocalDjTrackAnalysisCache(),
       fileGateway: platformFileGateway,
       blueprintStorageService: DjConsoleBlueprintStorageService(),
       audioTranscoder: audioTranscoder,
-      logger: StudioDebugLogger.instance,
+      logger: logger,
     );
   }
 
   /// Crea el ViewModel de la Bóveda Multimedia con servicios de I/O y audio inyectados.
   MediaVaultViewModel createMediaVaultViewModel() {
     return MediaVaultViewModel(
+      overdubService: VaultOverdubService(
+        input: audioInputEngine,
+        output: audioEngine,
+        matrix: () => audioMatrixService.matrix,
+        storage: fileSystemService.fileSystemRepository,
+      ),
       ioService: UniversalMediaIoService(audioTranscoder: audioTranscoder),
       fileGateway: platformFileGateway,
       fileSystemRepository: fileSystemService.fileSystemRepository,
+      waveformCache: MediaVaultWaveformCache(
+        fileSystemService.fileSystemRepository,
+      ),
+      sessionRecovery: MediaVaultSessionRecovery(
+        fileSystemService.fileSystemRepository,
+      ),
       audioEngine: audioEngine,
       audioSynthesizer: audioSynthesizerService,
-      logger: StudioDebugLogger.instance,
+      logger: logger,
     );
   }
 
@@ -391,17 +445,17 @@ class StudioCompositionRoot {
     TunerViewModel? tunerViewModel,
   }) {
     return ModularRackViewModel(
+      autoTuneWorkerFactory: VocalAutoTuneWorker.new,
       audioEngine: audioEngine,
       audioInputEngine: audioInputEngine,
       patchbayService: patchbayService,
       storageRepository: projectStorageRepository,
       fileGateway: platformFileGateway,
       tunerViewModel: tunerViewModel,
-      logger: StudioDebugLogger.instance,
+      logger: logger,
     );
   }
 
-  IStudioLogger get logger => StudioDebugLogger.instance;
   INativeDspBridge get dspBridge => nativeDspBridge;
   int? get ipcPort => _ipcBridge?.boundPort;
   String? get ipcAuthToken => _ipcAuthToken;
@@ -425,10 +479,7 @@ class StudioCompositionRoot {
         : TunnerIpcBridge.generateAuthToken();
     _ipcAuthToken = resolvedToken;
 
-    final bridge = TunnerIpcBridge(
-      logger: StudioDebugLogger.instance,
-      authToken: resolvedToken,
-    );
+    final bridge = TunnerIpcBridge(logger: logger, authToken: resolvedToken);
     final boundPort = await bridge.startServer(
       port: port,
       authToken: resolvedToken,

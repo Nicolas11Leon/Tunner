@@ -239,23 +239,29 @@ class _UniversalMasterKeyboardWidgetState
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Row(
-                  children: [
-                    Text(
-                      instrument.visualProfile.smuflGlyph,
-                      style: const TextStyle(fontSize: 20),
-                    ),
-                    const SizedBox(width: 8),
-                    Text(
-                      'TECLADO MAESTRO • ${instrument.displayName.toUpperCase()}',
-                      style: TextStyle(
-                        color: primaryColor,
-                        fontSize: 12,
-                        fontWeight: FontWeight.bold,
-                        letterSpacing: 1.1,
+                Expanded(
+                  child: Row(
+                    children: [
+                      Text(
+                        instrument.visualProfile.smuflGlyph,
+                        style: const TextStyle(fontSize: 20),
                       ),
-                    ),
-                  ],
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          'TECLADO MAESTRO • ${instrument.displayName.toUpperCase()}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: primaryColor,
+                            fontSize: 12,
+                            fontWeight: FontWeight.bold,
+                            letterSpacing: 1.1,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
                 IconButton(
                   icon: StudioIcon(
@@ -306,6 +312,7 @@ class _UniversalMasterKeyboardWidgetState
                           context,
                         ).elevatedSurface,
                         isDense: true,
+                        isExpanded: true,
                         style: const TextStyle(
                           color: Colors.white,
                           fontSize: 11,

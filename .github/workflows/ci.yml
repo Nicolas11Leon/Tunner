@@ -22,6 +22,124 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  dsp05-aot-benchmark:
+    name: DSP-05 AOT Benchmark (${{ matrix.os }})
+    if: github.event_name == 'pull_request'
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-15-intel]
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Checkout Pull Request Base
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: build/baseline-source
+
+      - name: Setup Flutter SDK
+        uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        with:
+          flutter-version: '3.41.9'
+          channel: 'stable'
+
+      - name: Verify CMake
+        run: cmake --version
+
+      - name: Test benchmark comparison
+        run: python3 -m unittest scripts.tests.test_compare_dsp05_benchmarks
+
+      - name: Install base dependencies
+        working-directory: build/baseline-source
+        run: flutter pub get --enforce-lockfile
+
+      - name: Use identical benchmark harness for base and pull request
+        run: cp tool/bench_dsp05_native_spectrum_worker.dart build/baseline-source/tool/bench_dsp05_native_spectrum_worker.dart
+
+      - name: Build base native DSP library
+        working-directory: build/baseline-source
+        run: cmake -S native/dsp -B build/native-cmake -DCMAKE_BUILD_TYPE=Release -DCMAKE_LIBRARY_OUTPUT_DIRECTORY=${{ github.workspace }}/build/baseline-source/build/native
+
+      - name: Compile base native DSP library
+        working-directory: build/baseline-source
+        run: cmake --build build/native-cmake --parallel 2
+
+      - name: Compile base benchmark as AOT executable
+        working-directory: build/baseline-source
+        run: dart compile exe tool/bench_dsp05_native_spectrum_worker.dart -o build/dsp05_benchmark
+
+      - name: Install pull request dependencies
+        run: flutter pub get --enforce-lockfile
+
+      - name: Build pull request native DSP library
+        run: cmake -S native/dsp -B build/native-cmake -DCMAKE_BUILD_TYPE=Release -DCMAKE_LIBRARY_OUTPUT_DIRECTORY=${{ github.workspace }}/build/native
+
+      - name: Compile pull request native DSP library
+        run: cmake --build build/native-cmake --parallel 2
+
+      - name: Compile pull request benchmark as AOT executable
+        run: dart compile exe tool/bench_dsp05_native_spectrum_worker.dart -o build/dsp05_benchmark
+
+      - name: Run five alternating base/head AOT benchmark rounds
+        shell: bash
+        run: |
+          set -euo pipefail
+          run_base() {
+            local round="$1"
+            (cd build/baseline-source && \
+              TUNNER_BENCHMARK_MODE=aot \
+              TUNNER_BENCHMARK_JSON="build/dsp05_benchmark_${round}.json" \
+              build/dsp05_benchmark)
+          }
+          run_head() {
+            local round="$1"
+            TUNNER_BENCHMARK_MODE=aot \
+              TUNNER_BENCHMARK_JSON="build/dsp05_benchmark_${round}.json" \
+              build/dsp05_benchmark
+          }
+          for round in 1 2 3 4 5; do
+            if (( round % 2 == 1 )); then
+              run_base "$round"
+              run_head "$round"
+            else
+              run_head "$round"
+              run_base "$round"
+            fi
+          done
+
+      - name: Compare benchmarks and publish summary
+        if: always()
+        shell: bash
+        run: |
+          set +e
+          python3 tool/compare_dsp05_benchmarks.py \
+            build/baseline-source/build \
+            build \
+            build/dsp05_benchmark_report.md
+          comparison_status=$?
+          if [[ -f build/dsp05_benchmark_report.md ]]; then
+            cat build/dsp05_benchmark_report.md >> "$GITHUB_STEP_SUMMARY"
+          fi
+          exit "$comparison_status"
+
+      - name: Upload benchmark JSON and report
+        if: always()
+        uses: actions/upload-artifact@4cec3d8aa04e39d1a68397de0c4cd6fb9dce8ec1 # v4.6.1
+        with:
+          name: dsp05-benchmark-${{ runner.os }}
+          path: |
+            build/baseline-source/build/dsp05_benchmark_*.json
+            build/dsp05_benchmark_*.json
+            build/dsp05_benchmark_report.md
+          if-no-files-found: warn
+          retention-days: 14
+
   prep-native-dsp:
     name: Build Native DSP Library
     runs-on: ubuntu-latest
@@ -50,8 +168,25 @@ jobs:
           chmod +x scripts/build_native_dsp.sh
           ./scripts/build_native_dsp.sh
 
+      - name: Verify realtime render allocations, locks and ABI alignment
+        run: bash native/engine/tests/check_realtime.sh
+
+      - name: Verify native binaural render realtime contract
+        run: bash native/engine/tests/check_realtime_binaural.sh
+
       - name: Verify Native DSP Artifact
         run: ls -la build/native/libtunner_dsp.so
+
+      - name: Benchmark native audio blocks
+        run: bash scripts/run_native_audio_benchmark.sh | tee native-audio-benchmark.log
+
+      - name: Upload native benchmark results
+        if: always()
+        uses: actions/upload-artifact@4cec3d8aa04e39d1a68397de0c4cd6fb9dce8ec1 # v4.6.1
+        with:
+          name: native-audio-benchmark
+          path: native-audio-benchmark.log
+          retention-days: 7
 
       - name: Upload Native DSP Artifact
         uses: actions/upload-artifact@4cec3d8aa04e39d1a68397de0c4cd6fb9dce8ec1 # v4.6.1
@@ -59,6 +194,45 @@ jobs:
           name: native-dsp-lib
           path: build/native/libtunner_dsp.so
           retention-days: 1
+
+  native-warning-matrix:
+    name: Native C warnings (${{ matrix.os }} / ${{ matrix.compiler }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            compiler: gcc
+          - os: ubuntu-latest
+            compiler: clang
+          - os: macos-15-intel
+            compiler: clang
+          - os: windows-2022
+            compiler: msvc
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Configure Linux and macOS with warnings as errors
+        if: matrix.os != 'windows-2022'
+        run: >-
+          cmake -S native/engine -B build/native-engine
+          -DCMAKE_BUILD_TYPE=Release
+          -DCMAKE_C_COMPILER=${{ matrix.compiler }}
+          -DCMAKE_C_FLAGS=-Werror
+
+      - name: Configure Windows with MSVC warnings as errors
+        if: matrix.os == 'windows-2022'
+        run: >-
+          cmake -S native/engine -B build/native-engine
+          -G "Visual Studio 17 2022" -A x64
+          "-DCMAKE_C_FLAGS=/WX /experimental:c11atomics"
+
+      - name: Build native engine with strict warnings
+        run: cmake --build build/native-engine --config Release --parallel 2
 
   test-shard:
     name: Test Shard (${{ matrix.shard }}/4)
@@ -125,6 +299,17 @@ jobs:
         with:
           fetch-depth: 0
 
+      - name: Verify semantic version bump rules
+        run: bash scripts/tests/next_semver_test.sh
+
+      - name: Verify Android NDK recovery
+        run: bash scripts/tests/prepare_android_ndk_test.sh
+
+      - name: Verify release signing
+        run: |
+          bash scripts/tests/release_signing_test.sh
+          bash scripts/tests/android_release_signature_test.sh
+
       - name: Download Native DSP Artifact
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
@@ -155,6 +340,12 @@ jobs:
       - name: Install Package Dependencies
         run: flutter pub get --enforce-lockfile
 
+      - name: Enforce 700 LOC limit on changed source files
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: python3 scripts/check_loc_limit.py --base "origin/${BASE_REF}" --head HEAD
+
       - name: Check Dart Formatting
         shell: bash
         run: |
@@ -168,7 +359,7 @@ jobs:
           fi
 
       - name: Run Static Code Analysis
-        run: flutter analyze --no-fatal-infos
+        run: flutter analyze --fatal-infos
 
       - name: Merge Coverage Shards
         shell: bash
@@ -214,19 +405,42 @@ jobs:
           path: coverage/lcov.info
           if-no-files-found: warn
 
-  build-linux:
-    name: Build Linux Release
-    runs-on: ubuntu-latest
-    timeout-minutes: 25
+  build-desktop:
+    name: Build ${{ matrix.label }} Release
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            target: linux
+            label: Linux
+          - os: macos-15-intel
+            target: macos
+            label: macOS
+          - os: windows-2022
+            target: windows
+            label: Windows
 
     steps:
       - name: Checkout Repository
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
 
       - name: Install Linux Build Dependencies
+        if: runner.os == 'Linux'
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev libstdc++-12-dev libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev
+
+      - name: Install unzip on Windows
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          choco install unzip --no-progress -y
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          unzip -v
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Setup Flutter SDK
         uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
@@ -246,8 +460,8 @@ jobs:
       - name: Install Package Dependencies
         run: flutter pub get --enforce-lockfile
 
-      - name: Build Linux Release
-        run: flutter build linux --release
+      - name: Build Desktop Release
+        run: flutter build ${{ matrix.target }} --release
 
   build-android:
     name: Build Android APK Release
@@ -285,11 +499,18 @@ jobs:
       - name: Install Package Dependencies
         run: flutter pub get --enforce-lockfile
 
+      - name: Prepare Android NDK
+        run: bash scripts/prepare_android_ndk.sh
+
       - name: Build Android APK Release
-        run: flutter build apk --release || (sleep 15 && flutter build apk --release)
+        env:
+          TUNNER_CI_MAVEN_MIRROR: "true"
+        run: flutter build apk --release
 
   mcp-aot-e2e:
     name: Build & E2E Test MCP AOT Server
+    env:
+      TUNNER_BUILD_HASH: ${{ github.sha }}
     needs: prep-native-dsp
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -351,6 +572,11 @@ jobs:
 
       - name: Install Linux Desktop & Xvfb Dependencies
         run: |
+          for source in /etc/apt/sources.list.d/*; do
+            if sudo test -f "$source" && sudo grep -q 'packages.microsoft.com' "$source"; then
+              sudo mv "$source" "$source.disabled"
+            fi
+          done
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev libstdc++-12-dev libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev xvfb
 

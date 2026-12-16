@@ -91,6 +91,22 @@ void main() {
       await sub1.cancel();
       await sub2.cancel();
     });
+
+    test(
+      'independent output listeners receive only their selected streams',
+      () async {
+        double? receivedPeak;
+        final peakSub = inputEngine.peakDbStream.listen((peak) {
+          receivedPeak = peak;
+        });
+
+        inputEngine.emitMockFrame(AudioPcmFrame.silence(numSamples: 64));
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+
+        expect(receivedPeak, -100.0);
+        await peakSub.cancel();
+      },
+    );
   });
 
   group('PitchDetectorService Core Input Integration Tests', () {

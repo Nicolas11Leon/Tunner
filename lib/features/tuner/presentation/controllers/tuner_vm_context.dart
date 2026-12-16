@@ -1,3 +1,6 @@
+import '../../../guided_lessons/domain/i_study_plan_store.dart';
+import '../../../pedagogy/domain/i_practice_motivation_store.dart';
+import '../../../pedagogy/domain/slow_practice_progression.dart';
 import 'dart:async';
 import 'package:flutter/foundation.dart';
 
@@ -23,6 +26,7 @@ import '../../../chord_analyzer/domain/chord_entity.dart';
 import '../../../chord_analyzer/domain/chroma_vector_calculator.dart';
 import '../../../chord_analyzer/domain/polyphonic_chord_recognizer.dart';
 import '../../../chord_analyzer/domain/polyphonic_multitone_detector.dart';
+import '../../../chord_analyzer/domain/polyphonic_analysis_worker.dart';
 import '../../../chord_analyzer/domain/polyphonic_pitch_entity.dart';
 import '../../../drone/domain/harmonic_drone_config.dart';
 import '../../../drone/domain/harmonic_drone_synthesizer.dart';
@@ -85,6 +89,8 @@ class TunerVmContext {
   final bool ownsSynthesizer;
   final AcousticEchoSuppressor echoSuppressor;
   final IPlatformFileGateway platformFileGateway;
+  final IStudyPlanStore? studyPlanStore;
+  final IPracticeMotivationStore motivationStore;
   final IAudioTranscoderPort audioTranscoder;
   final ISoundFontSynthesizerService soundFontSynthesizer;
   final PolyphonicVoicePool polyphonicVoicePool;
@@ -112,6 +118,7 @@ class TunerVmContext {
   String noteName = '--';
   double cents = 0.0;
   bool isRecording = false;
+  bool isVirtualLessonInputActive = false;
   Timer? silenceTimer;
   int consecutiveSilenceChecks = 0;
   bool isDisposed = false;
@@ -142,7 +149,15 @@ class TunerVmContext {
 
   /// Añade un registro de compás limitando el tamaño máximo a [maxMeasureHistoryEntries].
   void addMeasureRecord(int key, PlayedRecord record) {
-    measureHistory[key] = record;
+    final previous = measureHistory[key];
+    measureHistory[key] = PlayedRecord(
+      record.noteName,
+      record.cents,
+      record.isCorrect,
+      isRest: record.isRest,
+      timingDeltaMs: record.timingDeltaMs ?? previous?.timingDeltaMs,
+      timingObservedAt: record.timingObservedAt ?? previous?.timingObservedAt,
+    );
     if (measureHistory.length > maxMeasureHistoryEntries) {
       final oldestKey = measureHistory.keys.first;
       measureHistory.remove(oldestKey);
@@ -152,6 +167,9 @@ class TunerVmContext {
   InstrumentProfileEntity activeInstrument = InstrumentProfileEntity.flute;
 
   bool isPracticeMode = false;
+  SlowPracticeProgression? slowPractice;
+  bool slowPracticePreviousMode = false;
+  bool slowPracticePassValid = true;
   bool isSmartWaitEnabled = false;
   final List<NoteEvaluationEntity> activeEvaluations = [];
   PracticeReportEntity? lastReport;
@@ -162,6 +180,20 @@ class TunerVmContext {
     sessionHistory.add(report);
     if (sessionHistory.length > maxSessionHistoryEntries) {
       sessionHistory.removeAt(0);
+    }
+    if (report.totalNotes > 0) {
+      final seeds = [
+        for (final item in sessionHistory)
+          if (item.totalNotes > 0) item.timestamp,
+      ];
+      unawaited(
+        motivationStore
+            .record(report.timestamp, seeds)
+            .then(
+              (_) => notifyListeners(),
+              onError: (Object _) => notifyListeners(),
+            ),
+      );
     }
   }
 
@@ -190,6 +222,7 @@ class TunerVmContext {
   final ChromaVectorCalculator chromaCalculator =
       const ChromaVectorCalculator();
   final PolyphonicMultiToneDetector multiToneDetector;
+  late final IPolyphonicAnalysisWorker polyphonicWorker;
   ChordEntity recognizedChord = ChordEntity.none;
   PolyphonicMultiToneAnalysisResult multiToneResult =
       PolyphonicMultiToneAnalysisResult.empty;
@@ -273,6 +306,8 @@ class TunerVmContext {
   // Callbacks cruzados registrados por TunerViewModel para DAG acíclico
   VoidCallback? onNotifyListeners;
   Future<void> Function()? onAutoSave;
+  Future<void> Function()? onStudentProfilesLoad;
+  Future<void> Function()? onStudentProfilesSave;
   void Function({bool immediate})? onUpdateTelemetry;
   void Function({bool immediate})? onPublishPitchTelemetry;
   void Function({bool immediate})? onPublishChordTelemetry;
@@ -295,6 +330,7 @@ class TunerVmContext {
   void Function(int subTick)? onMetronomeSubTick;
   void Function(int tick)? onUpdateExpectedNoteForTick;
   void Function()? onValidatePerformance;
+  void Function()? onRhythmPitchFrame;
   void Function(double pitch)? onEvaluateSmartInstrumentFromPitch;
   void Function(double pitchHz)? onUpdateChordFromPitch;
   void Function(dynamic frame)? onHandleWorkerSpectralAnalysis;
@@ -313,6 +349,7 @@ class TunerVmContext {
     StemAudioSynthesizer? stemSynthesizer,
     IStemExportPersistenceService? exportPersistenceService,
     PolyphonicMultiToneDetector? multiToneDetector,
+    IPolyphonicAnalysisWorker? polyphonicWorker,
     GuidedLessonEvaluator? guidedLessonEvaluator,
     VocalAutoTuneProcessor? autoTuneProcessor,
     IVocalTakeFileGateway? vocalTakeFileGateway,
@@ -327,6 +364,8 @@ class TunerVmContext {
     this.audioDeviceMatrixService,
     this.ownsSynthesizer = false,
     IPlatformFileGateway? platformFileGateway,
+    this.studyPlanStore,
+    IPracticeMotivationStore? motivationStore,
     IAudioTranscoderPort? audioTranscoder,
     this.workspaceFileSystem,
     this.onStudioThemeIdChanged,
@@ -349,6 +388,7 @@ class TunerVmContext {
        echoSuppressor = echoSuppressor ?? AcousticEchoSuppressor(),
        platformFileGateway =
            platformFileGateway ?? const NoOpPlatformFileGateway(),
+       motivationStore = motivationStore ?? MemoryPracticeMotivationStore(),
        audioTranscoder = audioTranscoder ?? const NoOpAudioTranscoderPort(),
        multiToneDetector = multiToneDetector ?? PolyphonicMultiToneDetector(),
        soundFontSynthesizer =
@@ -359,6 +399,9 @@ class TunerVmContext {
        heavyComputeRunner =
            heavyComputeRunner ?? const InlineHeavyComputeRunner(),
        logger = logger ?? const NoOpStudioLogger() {
+    this.polyphonicWorker =
+        polyphonicWorker ??
+        InlinePolyphonicAnalysisWorker(this.multiToneDetector);
     activePackage = curatedLibrary.first;
     bpm = activePackage.defaultBpm;
     recorderController = PracticeRecorderController(
@@ -371,6 +414,7 @@ class TunerVmContext {
       onNotify: notifyListeners,
       onAutoSave: () => onAutoSave?.call() ?? Future<void>.value(),
       recordingPathProvider: recordingPathProvider,
+      heavyComputeRunner: this.heavyComputeRunner,
     );
     scoreEditorController = ScoreEditorController(
       audioSynthesizer: audioSynthesizer,
@@ -401,6 +445,23 @@ class TunerVmContext {
           voicePool: this.polyphonicVoicePool,
           initialBpm: bpm.toDouble(),
         );
+    final visualClock = this.metronomeService;
+    if (visualClock is IMetronomeVisualClock) {
+      this.scorePlaybackCoordinator.externalSubTick = () {
+        if (!isMetronomePlaying || isCountingIn || currentSubTick < 0) {
+          return null;
+        }
+        if (isSmartWaitEnabled &&
+            isPracticeMode &&
+            expectedNote != null &&
+            !expectedNote!.isRest &&
+            expectedNote!.noteName != '--' &&
+            !isNoteCorrect) {
+          return null;
+        }
+        return (visualClock as IMetronomeVisualClock).currentSubTickPosition;
+      };
+    }
     mixerConsole = MixerConsoleEntity(
       metronomeTrack: mixerConsole.metronomeTrack,
       stems: activePackage.tracks,
@@ -440,6 +501,7 @@ class TunerVmContext {
   void dispose() {
     if (isDisposed) return;
     isDisposed = true;
+    polyphonicWorker.dispose();
     scorePlaybackCoordinator.dispose();
     bpmRampTimer?.cancel();
     warmupTimer?.cancel();

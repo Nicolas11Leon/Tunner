@@ -8,6 +8,8 @@ import '../../design_system/domain/studio_icon_catalog.dart';
 import '../../design_system/studio_design_tokens.dart';
 import '../../design_system/studio_theme_provider.dart';
 import '../domain/audio_device_matrix_entity.dart';
+import '../domain/audio_engine_latency_metrics.dart';
+import '../domain/i_native_audio_latency_metrics_provider.dart';
 import '../domain/i_studio_audio_device_matrix_service.dart';
 import '../domain/i_studio_master_clock_service.dart';
 import 'panels/audio_hyper_personalization_panel.dart';
@@ -16,6 +18,7 @@ import 'panels/master_clock_panel.dart';
 import 'panels/master_strip_panel.dart';
 import 'panels/mastering_chain_panel.dart';
 import 'panels/matrix_routing_panel.dart';
+import 'audio_period_status_formatter.dart';
 
 /// Consola Maestra de E/S de Hardware y Reloj de Transporte Global de Tunner Studio.
 /// Orquesta cinco paneles atomicos estrictamente tipados para conmutar transductores fisicos,
@@ -68,6 +71,7 @@ class StudioMasterHardwareConsoleWidget extends StatelessWidget {
           listenable: clockService,
           builder: (context, _) {
             final AudioDeviceMatrixEntity matrix = matrixService.matrix;
+            final latencyMetrics = matrixService.audioLatencyMetrics;
 
             return Container(
               decoration: BoxDecoration(
@@ -145,7 +149,7 @@ class StudioMasterHardwareConsoleWidget extends StatelessWidget {
                     ),
                   ),
                   const StudioHairline(),
-                  _buildFooter(tokens, matrix),
+                  _buildFooter(tokens, matrix, latencyMetrics),
                 ],
               ),
             );
@@ -231,6 +235,7 @@ class StudioMasterHardwareConsoleWidget extends StatelessWidget {
   Widget _buildFooter(
     StudioDesignTokens tokens,
     AudioDeviceMatrixEntity matrix,
+    AudioEngineLatencyMetrics latencyMetrics,
   ) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
@@ -244,20 +249,41 @@ class StudioMasterHardwareConsoleWidget extends StatelessWidget {
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           Expanded(
-            child: Row(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
               children: [
-                StudioIcon(
-                  StudioIconId.modulePatchbay,
-                  size: 14,
-                  color: tokens.textSecondary,
-                  tintCustomAsset: true,
+                Row(
+                  children: [
+                    StudioIcon(
+                      StudioIconId.modulePatchbay,
+                      size: 14,
+                      color: tokens.textSecondary,
+                      tintCustomAsset: true,
+                    ),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        'Canales Activos: ${matrix.channelRoutings.length} asignados a bus Master',
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: tokens.textSecondary,
+                          fontSize: 10,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
-                const SizedBox(width: 6),
-                Expanded(
+                Tooltip(
+                  message: AudioPeriodStatusFormatter.limitation,
                   child: Text(
-                    'Canales Activos: ${matrix.channelRoutings.length} asignados a bus Master',
+                    AudioPeriodStatusFormatter.format(latencyMetrics),
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(color: tokens.textSecondary, fontSize: 10),
+                    style: TextStyle(
+                      color: tokens.textMuted,
+                      fontSize: 9,
+                      fontFamily: 'monospace',
+                    ),
                   ),
                 ),
               ],

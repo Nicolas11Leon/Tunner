@@ -1,3 +1,5 @@
+import '../../../guided_lessons/domain/study_plan.dart';
+import '../../../pedagogy/domain/practice_motivation.dart';
 import 'package:flutter/foundation.dart';
 
 import 'package:tunner/core/music_domain/mixer_track_entity.dart';
@@ -246,6 +248,13 @@ mixin TunerVmGettersMixin on TunerVmBase {
   Map<int, PlayedRecord> get measureHistory => vmCtx.measureHistory;
   bool get isPracticeMode => vmCtx.isPracticeMode;
   bool get isSmartWaitEnabled => vmCtx.isSmartWaitEnabled;
+  PracticeMotivationLedger get practiceMotivation =>
+      vmCtx.motivationStore.ledger;
+  String? get practiceMotivationError => vmCtx.motivationStore.error;
+  bool get isSlowPracticeActive => vmCtx.slowPractice != null;
+  int get slowPracticeCleanRuns => vmCtx.slowPractice?.cleanRuns ?? 0;
+  int? get slowPracticeTargetBpm => vmCtx.slowPractice?.targetBpm;
+
   PracticeReportEntity? get lastReport => vmCtx.lastReport;
   List<PracticeReportEntity> get sessionHistory => vmCtx.sessionHistory;
   int get practiceEvaluationsCount => vmCtx.activeEvaluations.length;
@@ -281,9 +290,14 @@ mixin TunerVmGettersMixin on TunerVmBase {
       vmCtx.vocalPedagogyController.activeLessonProgress;
   bool get hasActiveGuidedLesson =>
       vmCtx.vocalPedagogyController.hasActiveGuidedLesson;
-  List<GuidedLessonEntity> get availableGuidedLessons => vmCtx
-      .vocalPedagogyController
-      .availableGuidedLessons(vmCtx.activeInstrument);
+  List<StudyPlan> get importedStudyPlans =>
+      (vmCtx.studyPlanStore?.plans ?? const []);
+  List<GuidedLessonEntity> get availableGuidedLessons => [
+    ...vmCtx.vocalPedagogyController.availableGuidedLessons(
+      vmCtx.activeInstrument,
+    ),
+    ...(vmCtx.studyPlanStore?.importedLessons ?? const []),
+  ];
   VocalAutoTuneProcessor get autoTuneProcessor =>
       vmCtx.vocalPedagogyController.autoTuneProcessor;
   AutoTuneConfigEntity get autoTuneConfig =>

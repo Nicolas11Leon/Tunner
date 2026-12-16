@@ -1,3 +1,8 @@
+import '../../../practice_evaluator/domain/note_evaluation_entity.dart';
+import '../../../practice_evaluator/domain/score_attack_matcher.dart';
+import '../../../pedagogy/domain/slow_practice_progression.dart';
+import 'slow_practice_session_controller.dart';
+import 'guided_warmup_controller.dart';
 import 'dart:async';
 import 'dart:math' as math;
 
@@ -5,8 +10,10 @@ import 'package:tunner/core/music_domain/note_entity.dart';
 import 'package:tunner/core/music_domain/score_tree.dart';
 import '../../../../core/domain/theory/theory.dart' as theory;
 import '../../../metronome/domain/i_metronome_service.dart';
+import '../../../practice_evaluator/domain/rhythm_timing_feedback.dart';
 import '../../../sheet_music/presentation/real_sheet_music_painter.dart';
 import 'tuner_vm_context.dart';
+import 'practice_report_coordinator.dart';
 
 /// Controlador cohesivo responsable del metrónomo, transporte de partitura,
 /// tap tempo, evaluación de práctica en tiempo real, Smart Wait,
@@ -16,22 +23,77 @@ class TunerMetronomePracticeController {
 
   TunerMetronomePracticeController(this._ctx);
 
-  static const List<int> _circleOfFifthsKeys = [
-    0,
-    7,
-    2,
-    9,
-    4,
-    11,
-    6,
-    1,
-    8,
-    3,
-    10,
-    5,
-  ];
+  late final _warmup = GuidedWarmupController(_ctx);
+
+  late final _reports = PracticeReportCoordinator(_ctx);
+
+  final Stopwatch _tickClock = Stopwatch();
+  final Stopwatch _onsetClock = Stopwatch()..start();
+  final RhythmOnsetTracker _onsets = RhythmOnsetTracker();
+  final ScoreAttackMatcher _scoreAttacks = ScoreAttackMatcher();
+  int _scoreSuccesses = 0;
+  late final SlowPracticeSessionController _slowPractice =
+      SlowPracticeSessionController(_ctx, updateBpm);
+
+  void handleRhythmPitchFrame() {
+    if (!_ctx.isPracticeMode ||
+        !_ctx.isMetronomePlaying ||
+        _ctx.isCountingIn ||
+        _ctx.currentSubTick < 0) {
+      _onsets.reset();
+      return;
+    }
+    if (!_onsets.observe(_ctx.noteName, _onsetClock.elapsedMicroseconds)) {
+      return;
+    }
+    final tempo = theory.TempoMap.constant(math.max(20, _ctx.bpm).toDouble());
+    final msPerTick = theory.ticksToMs(
+      _ctx.activePackage.score.tickToPpq960Scale,
+      tempo,
+    );
+    final positionMs =
+        _ctx.currentSubTick * msPerTick +
+        _tickClock.elapsedMicroseconds / 1000.0;
+    _scoreAttacks.observe(
+      positionMs: positionMs,
+      msPerTick: msPerTick,
+      notes: _ctx.currentMeasureNotes,
+      noteName: _ctx.noteName,
+      frequency: _ctx.frequency,
+      cents: _ctx.cents,
+    );
+    final feedback = RhythmTimingFeedback.nearest(
+      positionMs: positionMs,
+      msPerTick: msPerTick,
+      onsetTicks: _ctx.currentMeasureNotes
+          .where(
+            (note) =>
+                !note.isRest &&
+                _ctx.transpositionService
+                        .getSoundingNote(note.noteName, _ctx.activeInstrument)
+                        .toLowerCase() ==
+                    _ctx.noteName.toLowerCase(),
+          )
+          .map((note) => note.startTick),
+    );
+    if (feedback == null) return;
+    _ctx.addMeasureRecord(
+      _ctx.currentSubTick,
+      PlayedRecord(
+        _ctx.noteName,
+        _ctx.cents,
+        _ctx.isNoteCorrect,
+        timingDeltaMs: feedback.deltaMs,
+        timingObservedAt: DateTime.now(),
+      ),
+    );
+    _ctx.notifyListeners();
+  }
 
   void handleMetronomeSubTick(int subTick) {
+    _tickClock
+      ..reset()
+      ..start();
     final ts = _ctx.currentMeasureTimeSignature;
     final int beatTicks =
         (ts.denominator == 8 && ts.numerator >= 6 && ts.numerator % 3 == 0)
@@ -78,6 +140,11 @@ class TunerMetronomePracticeController {
           !_ctx.expectedNote!.isRest &&
           _ctx.expectedNote!.noteName != '--' &&
           !_ctx.isNoteCorrect) {
+        if (_ctx.currentSubTick == -1) {
+          _ctx.currentSubTick = subTick;
+          updateExpectedNoteForTick(subTick);
+          validatePerformance();
+        }
         _ctx.notifyListeners();
         return;
       }
@@ -106,11 +173,28 @@ class TunerMetronomePracticeController {
           nextIndex = (_ctx.currentMeasureIndex + 1) % maxMeasures;
         }
 
+        finalizePendingNoteEvaluation();
+        _scoreAttacks.clear();
         if (!_ctx.scorePlaybackCoordinator.isMeasureLoopActive &&
             _ctx.isPracticeMode &&
-            nextIndex == 0 &&
-            _ctx.activeEvaluations.isNotEmpty) {
-          generatePracticeReport();
+            nextIndex == 0) {
+          final progression = _ctx.slowPractice;
+          if (progression != null) {
+            final valid = _ctx.slowPracticePassValid;
+            _ctx.slowPracticePassValid = true;
+            final report = _reports.generate();
+            _ctx.activeEvaluations.clear();
+            unawaited(
+              report.then((result) {
+                if (!_ctx.isDisposed &&
+                    identical(_ctx.slowPractice, progression)) {
+                  _slowPractice.recordCompletedPass(result, valid);
+                }
+              }),
+            );
+          } else if (_ctx.activeEvaluations.isNotEmpty) {
+            unawaited(generatePracticeReport());
+          }
         }
 
         _ctx.currentMeasureIndex = nextIndex;
@@ -202,17 +286,8 @@ class TunerMetronomePracticeController {
       return;
     }
 
-    final tempoMap = theory.TempoMap.constant(
-      math.max(20, _ctx.bpm).toDouble(),
-    );
-    final msPerTick = theory.ticksToMs(
-      _ctx.activePackage.score.tickToPpq960Scale,
-      tempoMap,
-    );
-    final timingDeltaMs = _ctx.pendingFirstAttackTick >= 0
-        ? ((_ctx.pendingFirstAttackTick - pending.startTick) * msPerTick)
-              .round()
-        : 0;
+    final attack = _scoreAttacks.take(pending);
+    final timingDeltaMs = attack?.deltaMs ?? 0;
     final sustainRatio =
         (_ctx.pendingInTuneTicks / math.max(1, pending.durationTicks)).clamp(
           0.0,
@@ -226,12 +301,21 @@ class TunerMetronomePracticeController {
     final eval = _ctx.evaluatorService.evaluateNote(
       expectedNote: pending,
       soundingExpectedNoteName: soundingExpected,
-      detectedNoteName: _ctx.pendingLastNoteName,
-      detectedFrequency: _ctx.pendingLastFreq,
-      detectedCents: _ctx.pendingLastCents,
+      detectedNoteName: attack?.noteName ?? '--',
+      detectedFrequency: attack?.frequency ?? 0,
+      detectedCents: attack?.cents ?? 0,
       timingDeltaMs: timingDeltaMs,
+      timingToleranceMs: AdaptiveScoreTiming.toleranceMs(_ctx.bpm),
       sustainRatio: sustainRatio,
+      toleranceCents: _ctx.scaffoldingEngine.computeEffectiveTolerance(
+        profile: _ctx.learnerProfile,
+        consecutiveSuccesses: _scoreSuccesses,
+      ),
     );
+    _scoreSuccesses =
+        eval.isHit && eval.timingCategory == NoteTimingCategory.onTime
+        ? _scoreSuccesses + 1
+        : 0;
     _ctx.activeEvaluations.add(eval);
     _ctx.vocalPedagogyController.recordMinusOneEvaluation(eval);
 
@@ -294,11 +378,9 @@ class TunerMetronomePracticeController {
 
     if (_ctx.expectedNote!.isRest) {
       _ctx.isNoteCorrect = _ctx.noteName == '--' || _ctx.frequency < 50;
-      _ctx.measureHistory[_ctx.currentSubTick] = PlayedRecord(
-        '',
-        0,
-        _ctx.isNoteCorrect,
-        isRest: true,
+      _ctx.addMeasureRecord(
+        _ctx.currentSubTick,
+        PlayedRecord('', 0, _ctx.isNoteCorrect, isRest: true),
       );
     } else {
       final targetSoundingNote = _ctx.transpositionService.getSoundingNote(
@@ -314,16 +396,14 @@ class TunerMetronomePracticeController {
       }
 
       if (_ctx.isNoteCorrect) {
-        _ctx.measureHistory[_ctx.currentSubTick] = PlayedRecord(
-          _ctx.noteName,
-          _ctx.cents,
-          true,
+        _ctx.addMeasureRecord(
+          _ctx.currentSubTick,
+          PlayedRecord(_ctx.noteName, _ctx.cents, true),
         );
       } else if (_ctx.noteName != '--') {
-        _ctx.measureHistory[_ctx.currentSubTick] = PlayedRecord(
-          _ctx.noteName,
-          _ctx.cents,
-          false,
+        _ctx.addMeasureRecord(
+          _ctx.currentSubTick,
+          PlayedRecord(_ctx.noteName, _ctx.cents, false),
         );
       }
     }
@@ -334,7 +414,7 @@ class TunerMetronomePracticeController {
       _ctx.isMetronomePlaying = false;
       await _ctx.metronomeService.stop();
       if (_ctx.isPracticeMode && _ctx.activeEvaluations.isNotEmpty) {
-        generatePracticeReport();
+        await generatePracticeReport();
       }
       resetSongState();
     } else {
@@ -375,29 +455,29 @@ class TunerMetronomePracticeController {
     unawaited(_ctx.triggerAutoSave());
   }
 
-  void generatePracticeReport() {
-    if (_ctx.activeEvaluations.isEmpty) return;
-
-    final prev = _ctx.sessionHistory.isNotEmpty
-        ? _ctx.sessionHistory.last
-        : null;
-    final report = _ctx.evaluatorService.generateReport(
-      songTitle: _ctx.activePackage.title,
-      instrumentName: _ctx.activeInstrument.name,
-      evaluations: List.unmodifiable(_ctx.activeEvaluations),
-      previousSession: prev,
-      recording: _ctx.recorderController.activeRecording,
-    );
-    _ctx.lastReport = report;
-    _ctx.sessionHistory.add(report);
-    unawaited(_ctx.triggerAutoSave());
+  Future<void> generatePracticeReport() async {
+    await _reports.generate();
   }
 
-  void completeManualPracticeSession() {
-    if (_ctx.activeEvaluations.isNotEmpty) {
-      generatePracticeReport();
-      _ctx.notifyListeners();
+  Future<void> completeManualPracticeSession() => generatePracticeReport();
+
+  Future<void> toggleSlowPractice() async {
+    final existing = _ctx.slowPractice;
+    if (_ctx.isMetronomePlaying) await startSongWithCountIn();
+    if (existing != null) {
+      _ctx.slowPractice = null;
+      _ctx.isPracticeMode = _ctx.slowPracticePreviousMode;
+      updateBpm(existing.targetBpm);
+      return;
     }
+    final progression = SlowPracticeProgression(_ctx.bpm);
+    _ctx.slowPracticePreviousMode = _ctx.isPracticeMode;
+    _ctx.slowPractice = progression;
+    _ctx.slowPracticePassValid = true;
+    _ctx.isPracticeMode = true;
+    resetSongState();
+    updateBpm(progression.bpm);
+    await startSongWithCountIn();
   }
 
   void updateBpm(int newBpm) {
@@ -448,6 +528,10 @@ class TunerMetronomePracticeController {
   }
 
   void resetSongState() {
+    _onsets.reset();
+    _scoreAttacks.clear();
+    _scoreSuccesses = 0;
+    _tickClock.stop();
     _ctx.isCountingIn = false;
     _ctx.countInBeat = 0;
     _ctx.currentSubTick = -1;
@@ -460,6 +544,7 @@ class TunerMetronomePracticeController {
   void selectMeasure(int measureIndex) {
     final maxMeasures = _ctx.activePackage.totalMeasures;
     if (measureIndex >= 0 && measureIndex < maxMeasures) {
+      if (_ctx.slowPractice != null) _ctx.slowPracticePassValid = false;
       _ctx.currentMeasureIndex = measureIndex;
       _ctx.currentSubTick = -1;
       _ctx.measureHistory.clear();
@@ -552,57 +637,7 @@ class TunerMetronomePracticeController {
     _ctx.notifyListeners();
   }
 
-  void startGuidedWarmupRoutine() {
-    _ctx.warmupTimer?.cancel();
-    _ctx.isWarmupActive = true;
-    _ctx.warmupRemainingSeconds = 300;
-    _ctx.warmupStepIndex = 0;
-    _ctx.droneConfig = _ctx.droneConfig.copyWith(
-      rootNoteIndex: _circleOfFifthsKeys[0],
-      includeFifth: true,
-    );
-    if (!_ctx.isRecording) {
-      unawaited(_ctx.onToggleRecording?.call() ?? Future<void>.value());
-    }
-    if (!_ctx.audioSynthesizer.isDroneLoopPlaying) {
-      unawaited(_ctx.onToggleDrone?.call() ?? Future<void>.value());
-    } else {
-      unawaited(_ctx.onRefreshDronePlayback?.call() ?? Future<void>.value());
-    }
-    _ctx.warmupTimer = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (!_ctx.isWarmupActive) return;
-      _ctx.warmupRemainingSeconds--;
-      if (_ctx.warmupRemainingSeconds <= 0) {
-        stopGuidedWarmupRoutine();
-        return;
-      }
-      final elapsed = 300 - _ctx.warmupRemainingSeconds;
-      final nextStep = (elapsed ~/ 25).clamp(0, _circleOfFifthsKeys.length - 1);
-      if (nextStep != _ctx.warmupStepIndex) {
-        _ctx.warmupStepIndex = nextStep;
-        _ctx.droneConfig = _ctx.droneConfig.copyWith(
-          rootNoteIndex: _circleOfFifthsKeys[nextStep],
-          includeFifth: true,
-        );
-        if (_ctx.audioSynthesizer.isDroneLoopPlaying) {
-          unawaited(
-            _ctx.onRefreshDronePlayback?.call() ?? Future<void>.value(),
-          );
-        }
-      }
-      _ctx.notifyListeners();
-    });
-    _ctx.notifyListeners();
-  }
+  void startGuidedWarmupRoutine() => _warmup.startGuidedWarmupRoutine();
 
-  void stopGuidedWarmupRoutine() {
-    _ctx.warmupTimer?.cancel();
-    _ctx.warmupTimer = null;
-    _ctx.isWarmupActive = false;
-    _ctx.warmupRemainingSeconds = 0;
-    if (_ctx.audioSynthesizer.isDroneLoopPlaying) {
-      unawaited(_ctx.onToggleDrone?.call() ?? Future<void>.value());
-    }
-    _ctx.notifyListeners();
-  }
+  void stopGuidedWarmupRoutine() => _warmup.stopGuidedWarmupRoutine();
 }

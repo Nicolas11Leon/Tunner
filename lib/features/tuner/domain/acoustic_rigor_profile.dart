@@ -1,3 +1,5 @@
+import 'pitch_stability_filter.dart';
+
 /// Presets de contexto y nivel de rigurosidad acústica para la ingesta del micrófono.
 enum AcousticRigorPreset {
   beginner,
@@ -70,6 +72,7 @@ class AcousticRigorProfile {
   final double digitalGain;
   final bool enableDcBlocker;
   final bool enableInstrumentIsolation;
+  final double pitchSmoothingMs;
 
   const AcousticRigorProfile({
     this.preset = AcousticRigorPreset.balancedRehearsal,
@@ -81,6 +84,7 @@ class AcousticRigorProfile {
     this.digitalGain = 1.0,
     this.enableDcBlocker = true,
     this.enableInstrumentIsolation = true,
+    this.pitchSmoothingMs = 0.0,
   });
 
   /// Genera un perfil canónico a partir de un preset de contexto.
@@ -176,6 +180,7 @@ class AcousticRigorProfile {
     double? digitalGain,
     bool? enableDcBlocker,
     bool? enableInstrumentIsolation,
+    double? pitchSmoothingMs,
   }) {
     return AcousticRigorProfile(
       preset: preset ?? this.preset,
@@ -188,6 +193,9 @@ class AcousticRigorProfile {
       enableDcBlocker: enableDcBlocker ?? this.enableDcBlocker,
       enableInstrumentIsolation:
           enableInstrumentIsolation ?? this.enableInstrumentIsolation,
+      pitchSmoothingMs: PitchStabilityFilter.validatedTimeMs(
+        pitchSmoothingMs ?? this.pitchSmoothingMs,
+      ),
     );
   }
 
@@ -201,6 +209,7 @@ class AcousticRigorProfile {
     'digitalGain': digitalGain,
     'enableDcBlocker': enableDcBlocker,
     'enableInstrumentIsolation': enableInstrumentIsolation,
+    'pitchSmoothingMs': pitchSmoothingMs,
   };
 
   factory AcousticRigorProfile.fromJson(Map<String, dynamic> json) {
@@ -224,6 +233,11 @@ class AcousticRigorProfile {
       enableDcBlocker: json['enableDcBlocker'] as bool? ?? true,
       enableInstrumentIsolation:
           json['enableInstrumentIsolation'] as bool? ?? true,
+      pitchSmoothingMs: PitchStabilityFilter.validatedTimeMs(
+        (json['pitchSmoothingMs'] is num)
+            ? (json['pitchSmoothingMs'] as num).toDouble()
+            : 0.0,
+      ),
     );
   }
 }

@@ -18,6 +18,7 @@ import '../modals/studio_automations_modal.dart';
 import '../modals/studio_customizations_modal.dart';
 import '../modals/studio_settings_modal.dart';
 import '../../../../core/file_system/presentation/studio_vscode_explorer_widget.dart';
+import '../../../../core/audio/presentation/audio_period_status_formatter.dart';
 import '../../../../core/terminal/domain/tunner_os_command_entity.dart';
 import '../../../../core/terminal/presentation/tunner_os_terminal_drawer.dart';
 import '../../../tuner/presentation/stem_mixer_modal.dart';
@@ -210,12 +211,9 @@ class MainShellBody {
                           .activeInputDevice
                           .id
                           .isNotEmpty,
-                      bufferLatencyLabel: () {
-                        final m = ctx.getAudioMatrix();
-                        final latencyMs = (m.bufferSize / m.sampleRate * 1000.0)
-                            .toStringAsFixed(1);
-                        return 'BUFFER: ${m.bufferSize} • LATENCIA: $latencyMs ms (${(m.sampleRate / 1000).toStringAsFixed(1)} kHz)';
-                      }(),
+                      bufferLatencyLabel: AudioPeriodStatusFormatter.format(
+                        ctx.getAudioLatencyMetrics(),
+                      ),
                       navigationSections: navTree.buildNavigationSections(
                         viewModel: viewModel,
                         palette: palette,
@@ -551,6 +549,8 @@ class MainShellBody {
                                   tintCustomAsset: true,
                                 ),
                                 label: spec.mobileLabel,
+                                tooltip:
+                                    '${spec.mobileLabel} — ${spec.windowShortcut}',
                               ),
                             )
                             .toList(growable: false),

@@ -139,6 +139,10 @@ void main() {
             tabItems[i].iconId,
             equals(StudioWorkspaceTabSpec.canonicalTabs[i].iconId),
           );
+          expect(
+            tabItems[i].shortcut,
+            equals(StudioWorkspaceTabSpec.canonicalTabs[i].windowShortcut),
+          );
         }
       },
     );

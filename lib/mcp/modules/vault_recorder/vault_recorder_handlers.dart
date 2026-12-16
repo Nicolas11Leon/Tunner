@@ -111,7 +111,7 @@ class VaultRecorderMcpHandlers {
     );
 
     final ctrl = ctx.facade.mediaVaultController;
-    final previousSnap = ctrl.project.snapToBeatgrid;
+    final previousGridMode = ctrl.project.gridMode;
     if (quantize != null) {
       ctrl.setSnapToBeatgrid(quantize);
     }
@@ -124,7 +124,7 @@ class VaultRecorderMcpHandlers {
     );
 
     if (quantize != null) {
-      ctrl.setSnapToBeatgrid(previousSnap);
+      ctrl.setGridMode(previousGridMode);
     }
 
     if (clipId == null) {

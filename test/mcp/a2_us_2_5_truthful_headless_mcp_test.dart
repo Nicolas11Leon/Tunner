@@ -186,6 +186,11 @@ void main() {
         expect(startResp.error, isNull);
         expect(startResp.result!['isError'], isTrue);
         expect(
+          facade.root.audioMatrixService.matrix.isMasterRecording,
+          isFalse,
+        );
+        expect(startResp.result.toString(), isNot(contains('filePath')));
+        expect(
           File('${tempWorkspace.path}/recordings/phantom.wav').existsSync(),
           isFalse,
         );

@@ -1,5 +1,3 @@
-
-
 /// Calibración específica por canal virtual (trim, pan, ancho estéreo y offset de latencia).
 class ChannelCalibrationEntity {
   /// Ganancia de ajuste (Trim) en dB (-24.0 a +24.0 dB).
@@ -89,6 +87,8 @@ class AudioProfilePresetEntity {
   final bool masterLimiterEnabled;
   final double masterLimiterThresholdDb;
   final double masterLimiterReleaseMs;
+  final bool binauralPannerEnabled;
+  final double binauralPannerAzimuthDegrees;
 
   const AudioProfilePresetEntity({
     required this.id,
@@ -112,7 +112,12 @@ class AudioProfilePresetEntity {
     this.masterLimiterEnabled = true,
     this.masterLimiterThresholdDb = -0.3,
     this.masterLimiterReleaseMs = 50.0,
-  });
+    this.binauralPannerEnabled = false,
+    this.binauralPannerAzimuthDegrees = 0.0,
+  }) : assert(
+         binauralPannerAzimuthDegrees >= -180.0 &&
+             binauralPannerAzimuthDegrees <= 180.0,
+       );
 
   // --- 5 Built-in Pro Presets ---
 
@@ -195,6 +200,9 @@ class AudioProfilePresetEntity {
     sampleRate: 48000,
     bufferSize: 128,
     masterGain: 1.0,
+    channelRoutings: {'instrument_note': 'master', 'practice_take': 'master'},
+    binauralPannerEnabled: true,
+    binauralPannerAzimuthDegrees: 0.0,
     eqHighDb: 1.5,
     isEqBypassed: false,
     channelCalibrations: {
@@ -263,6 +271,8 @@ class AudioProfilePresetEntity {
     'masterLimiterEnabled': masterLimiterEnabled,
     'masterLimiterThresholdDb': masterLimiterThresholdDb,
     'masterLimiterReleaseMs': masterLimiterReleaseMs,
+    'binauralPannerEnabled': binauralPannerEnabled,
+    'binauralPannerAzimuthDegrees': binauralPannerAzimuthDegrees,
   };
 
   factory AudioProfilePresetEntity.fromJson(Map<String, dynamic> json) {
@@ -274,6 +284,11 @@ class AudioProfilePresetEntity {
         ChannelCalibrationEntity.fromJson(v as Map<String, dynamic>),
       ),
     );
+    final rawBinauralAzimuth = json['binauralPannerAzimuthDegrees'];
+    final binauralAzimuth =
+        rawBinauralAzimuth is num && rawBinauralAzimuth.isFinite
+        ? rawBinauralAzimuth.toDouble().clamp(-180.0, 180.0)
+        : 0.0;
 
     return AudioProfilePresetEntity(
       id: json['id'] as String? ?? 'custom',
@@ -303,6 +318,8 @@ class AudioProfilePresetEntity {
           (json['masterLimiterThresholdDb'] as num?)?.toDouble() ?? -0.3,
       masterLimiterReleaseMs:
           (json['masterLimiterReleaseMs'] as num?)?.toDouble() ?? 50.0,
+      binauralPannerEnabled: json['binauralPannerEnabled'] as bool? ?? false,
+      binauralPannerAzimuthDegrees: binauralAzimuth,
     );
   }
 
@@ -328,6 +345,8 @@ class AudioProfilePresetEntity {
     bool? masterLimiterEnabled,
     double? masterLimiterThresholdDb,
     double? masterLimiterReleaseMs,
+    bool? binauralPannerEnabled,
+    double? binauralPannerAzimuthDegrees,
   }) {
     return AudioProfilePresetEntity(
       id: id ?? this.id,
@@ -353,6 +372,24 @@ class AudioProfilePresetEntity {
           masterLimiterThresholdDb ?? this.masterLimiterThresholdDb,
       masterLimiterReleaseMs:
           masterLimiterReleaseMs ?? this.masterLimiterReleaseMs,
+      binauralPannerEnabled:
+          binauralPannerEnabled ?? this.binauralPannerEnabled,
+      binauralPannerAzimuthDegrees: _validatedBinauralAzimuth(
+        binauralPannerAzimuthDegrees ?? this.binauralPannerAzimuthDegrees,
+      ),
     );
   }
+}
+
+double _validatedBinauralAzimuth(double azimuthDegrees) {
+  if (!azimuthDegrees.isFinite ||
+      azimuthDegrees < -180.0 ||
+      azimuthDegrees > 180.0) {
+    throw ArgumentError.value(
+      azimuthDegrees,
+      'azimuthDegrees',
+      'El azimut debe ser finito y estar entre -180° y 180°.',
+    );
+  }
+  return azimuthDegrees;
 }

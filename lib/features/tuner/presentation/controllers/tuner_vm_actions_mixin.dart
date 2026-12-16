@@ -1,3 +1,9 @@
+import '../../../guided_lessons/domain/i_study_plan_store.dart';
+import '../../../guided_lessons/domain/study_plan.dart';
+import '../../../pedagogy/domain/glossary_example_renderer.dart';
+import '../../../pedagogy/domain/music_glossary.dart';
+import 'package:tunner/core/domain/theory/pitch_converter.dart';
+import 'package:tunner/core/music_domain/note_entity.dart';
 import 'package:flutter/foundation.dart';
 import 'package:tunner/core/music_domain/score_tree.dart';
 import 'package:tunner/core/music_domain/song_package_entity.dart';
@@ -22,6 +28,8 @@ import '../../../practice_evaluator/domain/practice_report_entity.dart';
 import '../../../practice_recorder/domain/multitrack_session_entity.dart';
 import '../../../practice_recorder/domain/practice_recording_entity.dart';
 import '../../../universal_importer/domain/parsed_score_result_entity.dart';
+import '../../../universal_importer/domain/compressed_musicxml_exporter.dart';
+import '../../../universal_importer/domain/pdf_import_options.dart';
 import '../../../vocal_autotune/domain/autotune_config_entity.dart';
 import '../../../vocal_autotune/domain/vocal_score_converter.dart';
 import '../../../workspaces/domain/workspace_type.dart';
@@ -61,6 +69,8 @@ mixin TunerVmActionsMixin on TunerVmBase {
       chordSpectralCtrl.ingestBusClockTick(tickIndex: tickIndex, bpm: bpm);
   Future<void> ensureTimbreAnalysisAsync({double? fundamentalHz}) =>
       chordSpectralCtrl.ensureTimbreAnalysisAsync(fundamentalHz: fundamentalHz);
+  Future<void> processChordFileSamples(List<double> samples) =>
+      chordSpectralCtrl.processChordFileSamples(samples);
   void processChordSamples(List<double> samples) =>
       chordSpectralCtrl.processChordSamples(samples);
   void clearChordHistory() => chordSpectralCtrl.clearChordHistory();
@@ -126,6 +136,7 @@ mixin TunerVmActionsMixin on TunerVmBase {
   void setAcousticRigorPreset(AcousticRigorPreset preset) =>
       calibrationInstrumentCtrl.setAcousticRigorPreset(preset);
   void setAcousticRigorAdvancedParameters({
+    double? pitchSmoothingMs,
     double? minClarity,
     int? minConsecutiveFrames,
     double? maxCentsDeviation,
@@ -134,6 +145,7 @@ mixin TunerVmActionsMixin on TunerVmBase {
     bool? enableDcBlocker,
     bool? enableInstrumentIsolation,
   }) => calibrationInstrumentCtrl.setAcousticRigorAdvancedParameters(
+    pitchSmoothingMs: pitchSmoothingMs,
     minClarity: minClarity,
     minConsecutiveFrames: minConsecutiveFrames,
     maxCentsDeviation: maxCentsDeviation,
@@ -146,6 +158,12 @@ mixin TunerVmActionsMixin on TunerVmBase {
       calibrationInstrumentCtrl.toggleAcousticRigorAdvancedView();
   Future<void> toggleDiapasonTone() =>
       calibrationInstrumentCtrl.toggleDiapasonTone();
+  Future<Uint8List> renderGlossaryExample(MusicGlossaryEntry entry) =>
+      vmCtx.heavyComputeRunner.run(renderGlossaryJob(entry.tones));
+
+  Future<void> playGlossaryAudio(Uint8List bytes) =>
+      vmCtx.audioSynthesizer.playPcmWav(bytes);
+
   Future<void> stopDiapasonTone() =>
       calibrationInstrumentCtrl.stopDiapasonTone();
   Future<void> playSyntheticTone(
@@ -182,8 +200,11 @@ mixin TunerVmActionsMixin on TunerVmBase {
       metronomePracticeCtrl.startSongWithCountIn();
   void togglePracticeMode() => metronomePracticeCtrl.togglePracticeMode();
   void toggleSmartWait() => metronomePracticeCtrl.toggleSmartWait();
-  void completeManualPracticeSession() =>
+  Future<void> completeManualPracticeSession() =>
       metronomePracticeCtrl.completeManualPracticeSession();
+  Future<void> toggleSlowPractice() =>
+      metronomePracticeCtrl.toggleSlowPractice();
+
   void updateBpm(int newBpm) => metronomePracticeCtrl.updateBpm(newBpm);
   void incrementBpm([int step = 1]) => metronomePracticeCtrl.incrementBpm(step);
   void decrementBpm([int step = 1]) => metronomePracticeCtrl.decrementBpm(step);
@@ -263,8 +284,15 @@ mixin TunerVmActionsMixin on TunerVmBase {
   );
   Future<ParsedScoreResult?> importScoreFromBytes(
     Uint8List bytes,
-    String fileName,
-  ) => scoreWorkspaceCtrl.importScoreFromBytes(bytes, fileName);
+    String fileName, {
+    PdfImportOptions? pdfOptions,
+    Future<ParsedScoreResult?> Function(ParsedScoreResult)? beforeCommit,
+  }) => scoreWorkspaceCtrl.importScoreFromBytes(
+    bytes,
+    fileName,
+    pdfOptions: pdfOptions,
+    beforeCommit: beforeCommit,
+  );
   SongPackage createWorkspaceScore({
     required String title,
     required int bpm,
@@ -338,6 +366,8 @@ mixin TunerVmActionsMixin on TunerVmBase {
       );
   void undoScoreEdit() => scoreWorkspaceCtrl.undoScoreEdit();
   void redoScoreEdit() => scoreWorkspaceCtrl.redoScoreEdit();
+  void fillScoreMeasureRests(int index) =>
+      scoreWorkspaceCtrl.fillScoreMeasureRests(index);
   void addScoreMeasure() => scoreWorkspaceCtrl.addScoreMeasure();
   void removeScoreMeasure(int measureIndex) =>
       scoreWorkspaceCtrl.removeScoreMeasure(measureIndex);
@@ -348,6 +378,8 @@ mixin TunerVmActionsMixin on TunerVmBase {
   ) => scoreWorkspaceCtrl.transposeActiveScoreForInstrument(targetInstrument);
   String exportActiveScoreToMusicXml() => vmCtx.scoreEditorController
       .exportActiveScoreToMusicXml(vmCtx.activePackage);
+  Uint8List exportActiveScoreToMxl() =>
+      const CompressedMusicXmlExporter().encode(exportActiveScoreToMusicXml());
   Uint8List exportActiveScoreToMidi() =>
       vmCtx.scoreEditorController.exportActiveScoreToMidi(vmCtx.activePackage);
   String exportActiveScoreToAbc() =>
@@ -494,6 +526,82 @@ mixin TunerVmActionsMixin on TunerVmBase {
       pedagogySessionCtrl.startPedagogicalTask(task);
   void markLessonCompleted(String lessonId) =>
       pedagogySessionCtrl.markLessonCompleted(lessonId);
+  IStudyPlanStore get _studyPlanStore =>
+      vmCtx.studyPlanStore ??
+      (throw StateError('Biblioteca de planes no configurada.'));
+
+  Future<void> loadStudyPlans() async {
+    await _studyPlanStore.load();
+    vmCtx.notifyListeners();
+  }
+
+  Future<String> exportStudyPlan() => _studyPlanStore.exportCatalog([
+    ...vmCtx.vocalPedagogyController.availableGuidedLessons(
+      vmCtx.activeInstrument,
+    ),
+  ]);
+
+  Future<String> exportImportedStudyPlan(StudyPlan plan) =>
+      _studyPlanStore.exportPlan(plan);
+
+  Future<bool> importStudyPlan() async {
+    final plan = await _studyPlanStore.importFile();
+    if (plan != null) vmCtx.notifyListeners();
+    return plan != null;
+  }
+
+  List<DateTime> _motivationSeeds() => [
+    for (final report in vmCtx.sessionHistory)
+      if (report.totalNotes > 0) report.timestamp,
+  ];
+
+  Future<void> loadPracticeMotivation() async {
+    await vmCtx.motivationStore.load(_motivationSeeds());
+    vmCtx.notifyListeners();
+  }
+
+  Future<void> setWeeklyPracticeGoal(int goal) async {
+    await vmCtx.motivationStore.setGoal(goal, _motivationSeeds());
+    vmCtx.notifyListeners();
+  }
+
+  void setVirtualLessonInput(bool enabled) {
+    if (vmCtx.isVirtualLessonInputActive == enabled) return;
+    vmCtx.isVirtualLessonInputActive = enabled;
+    vmCtx.vocalPedagogyController.resetVirtualSustain();
+  }
+
+  void submitVirtualLessonNote(int midi, {required double seconds}) {
+    if (!vmCtx.isVirtualLessonInputActive ||
+        midi < 0 ||
+        midi > 127 ||
+        !seconds.isFinite ||
+        seconds <= 0 ||
+        seconds > 0.25) {
+      return;
+    }
+    final frequency = PitchConverter.midiToFrequency(
+      midi,
+      a4: vmCtx.referencePitch,
+    );
+    final note = NoteEntity.fromFrequency(
+      frequency,
+      a4Ref: vmCtx.referencePitch,
+    );
+    vmCtx.vocalPedagogyController.processPitchFrame(
+      pitchHz: frequency,
+      cents: 0,
+      noteName: note.name,
+      includeAutoTune: false,
+      lessonDeltaSeconds: seconds,
+    );
+    vmCtx.notifyListeners();
+  }
+
+  void releaseVirtualLessonNote() {
+    vmCtx.vocalPedagogyController.resetVirtualSustain();
+  }
+
   void startGuidedLesson(GuidedLessonEntity lesson) => vmCtx
       .vocalPedagogyController
       .startGuidedLesson(lesson, toleranceCents: vmCtx.centsTolerance);

@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:isolate';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
@@ -98,24 +99,38 @@ class TimelineMixdownIsolateHelper {
     ResampleQuality resampleQuality = ResampleQuality.windowedSinc,
     ISoundFontSynthesizerService? soundFontService,
     PolyphonicVoicePool? polyphonicPool,
-  }) {
+    WavSampleFormat sampleFormat = WavSampleFormat.pcm16,
+    void Function(double)? onProgress,
+  }) async {
     final inputs = collectReferencedClipInputs(project, assetsById);
     final sf2Desc = _buildSoundFontDescriptor(soundFontService);
     final PolyphonicVoicePool? clonedPool = polyphonicPool?.cloneIsolated(
       sampleRate: sampleRate.toDouble(),
     );
 
-    return runInBackground(
-      () => _renderWavMixdownFromInputsInWorker(
-        project: project,
-        inputsByAssetId: inputs,
-        fileName: fileName,
-        sampleRate: sampleRate,
-        resampleQuality: resampleQuality,
-        sf2Descriptor: sf2Desc,
-        polyphonicPool: clonedPool,
-      ),
-    );
+    final progress = onProgress == null ? null : ReceivePort();
+    final sendPort = progress?.sendPort;
+    final subscription = progress?.listen((value) {
+      if (value is double) onProgress?.call(value);
+    });
+    try {
+      return await runInBackground(
+        () => _renderWavMixdownFromInputsInWorker(
+          project: project,
+          inputsByAssetId: inputs,
+          fileName: fileName,
+          sampleRate: sampleRate,
+          resampleQuality: resampleQuality,
+          sf2Descriptor: sf2Desc,
+          polyphonicPool: clonedPool,
+          sampleFormat: sampleFormat,
+          progressPort: sendPort,
+        ),
+      );
+    } finally {
+      await subscription?.cancel();
+      progress?.close();
+    }
   }
 
   /// Extrae el PCM de los activos referenciados por clips de pistas audibles.
@@ -274,6 +289,8 @@ class TimelineMixdownIsolateHelper {
     required ResampleQuality resampleQuality,
     _IsolateSoundFontDescriptor? sf2Descriptor,
     PolyphonicVoicePool? polyphonicPool,
+    WavSampleFormat sampleFormat = WavSampleFormat.pcm16,
+    SendPort? progressPort,
   }) {
     final bool hasMidiClip = inputsByAssetId.values.any(
       (input) =>
@@ -324,6 +341,8 @@ class TimelineMixdownIsolateHelper {
         resampleQuality: resampleQuality,
         soundFontService: ownedSf2,
         polyphonicPool: polyphonicPool,
+        sampleFormat: sampleFormat,
+        progressPort: progressPort,
       );
     } finally {
       ownedSf2?.dispose();
@@ -338,6 +357,8 @@ class TimelineMixdownIsolateHelper {
     required ResampleQuality resampleQuality,
     ISoundFontSynthesizerService? soundFontService,
     PolyphonicVoicePool? polyphonicPool,
+    WavSampleFormat sampleFormat = WavSampleFormat.pcm16,
+    SendPort? progressPort,
   }) {
     if (project.isEmpty) {
       return MediaExportResult(
@@ -424,56 +445,81 @@ class TimelineMixdownIsolateHelper {
       return null;
     }
 
+    final totalClips = project.tracks
+        .where(project.isTrackAudible)
+        .fold<int>(0, (count, track) => count + track.clips.length);
+    var completedClips = 0;
     for (final track in project.tracks) {
       if (!project.isTrackAudible(track)) {
         continue;
       }
       for (final clip in track.clips) {
-        final src = resolveAssetAudioAtTargetRate(clip.assetId);
-        final startSample = ((clip.startMs / 1000.0) * targetRate).round();
-        final clipGain = (track.volume * clip.gain).clamp(0.0, maxClipGain);
+        try {
+          final src = resolveAssetAudioAtTargetRate(clip.assetId);
+          final startSample = ((clip.startMs / 1000.0) * targetRate).round();
+          final magnitude = (track.volume * clip.gain).clamp(0.0, maxClipGain);
+          final clipGain = clip.polarityInverted ? -magnitude : magnitude;
+          final fades = clip.fades;
+          final msPerSample = 1000.0 / targetRate;
 
-        if (src != null && src.isNotEmpty) {
-          final int srcTrimStart = ((clip.trimStartMs / 1000.0) * targetRate)
-              .round()
-              .clamp(0, src.length);
-          final int srcTrimEnd = clip.trimEndMs != null
-              ? ((clip.trimEndMs! / 1000.0) * targetRate).round().clamp(
-                  srcTrimStart,
-                  src.length,
-                )
-              : src.length;
-          final int availableTrimmed = srcTrimEnd - srcTrimStart;
-          if (availableTrimmed <= 0) continue;
+          if (src != null && src.isNotEmpty) {
+            final int srcTrimStart = ((clip.trimStartMs / 1000.0) * targetRate)
+                .round()
+                .clamp(0, src.length);
+            final int srcTrimEnd = clip.trimEndMs != null
+                ? ((clip.trimEndMs! / 1000.0) * targetRate).round().clamp(
+                    srcTrimStart,
+                    src.length,
+                  )
+                : src.length;
+            final int availableTrimmed = srcTrimEnd - srcTrimStart;
+            if (availableTrimmed <= 0) continue;
 
-          final int clipMaxSamples = clip.durationMs > 0
-              ? ((clip.durationMs / 1000.0) * targetRate).round()
-              : availableTrimmed;
-          final int playableLen = math.min(availableTrimmed, clipMaxSamples);
-          final int maxLen = math.min(playableLen, totalSamples - startSample);
-
-          for (int i = 0; i < maxLen; i++) {
-            final dstIdx = startSample + i;
-            if (dstIdx >= 0 && dstIdx < mixBuffer.length) {
-              mixBuffer[dstIdx] += src[srcTrimStart + i] * clipGain;
-            }
-          }
-        } else {
-          final clickLen = math.min(
-            (placeholderClickSeconds * targetRate).round(),
-            totalSamples - startSample,
-          );
-          for (int i = 0; i < clickLen; i++) {
-            final env = 1.0 - (i / math.max(1, clickLen));
-            final s = math.sin(
-              2.0 * math.pi * placeholderClickFrequencyHz * (i / targetRate),
+            final int clipMaxSamples = clip.durationMs > 0
+                ? ((clip.durationMs / 1000.0) * targetRate).round()
+                : availableTrimmed;
+            final int playableLen = math.min(availableTrimmed, clipMaxSamples);
+            final int maxLen = math.min(
+              playableLen,
+              totalSamples - startSample,
             );
-            final dstIdx = startSample + i;
-            if (dstIdx >= 0 && dstIdx < mixBuffer.length) {
-              mixBuffer[dstIdx] +=
-                  s * env * placeholderClickPeakAmplitude * clipGain;
+
+            for (int i = 0; i < maxLen; i++) {
+              final dstIdx = startSample + i;
+              if (dstIdx >= 0 && dstIdx < mixBuffer.length) {
+                final envelope = fades.isActive
+                    ? fades.gainAt(i * msPerSample, clip.durationMs.toDouble())
+                    : 1.0;
+                mixBuffer[dstIdx] +=
+                    src[srcTrimStart + i] * clipGain * envelope;
+              }
+            }
+          } else {
+            final clickLen = math.min(
+              (placeholderClickSeconds * targetRate).round(),
+              totalSamples - startSample,
+            );
+            for (int i = 0; i < clickLen; i++) {
+              final env = 1.0 - (i / math.max(1, clickLen));
+              final s = math.sin(
+                2.0 * math.pi * placeholderClickFrequencyHz * (i / targetRate),
+              );
+              final dstIdx = startSample + i;
+              if (dstIdx >= 0 && dstIdx < mixBuffer.length) {
+                mixBuffer[dstIdx] +=
+                    s *
+                    env *
+                    placeholderClickPeakAmplitude *
+                    clipGain *
+                    (fades.isActive
+                        ? fades.gainAt(i * msPerSample, clickLen * msPerSample)
+                        : 1.0);
+              }
             }
           }
+        } finally {
+          completedClips++;
+          if (totalClips > 0) progressPort?.send(completedClips / totalClips);
         }
       }
     }
@@ -481,7 +527,11 @@ class TimelineMixdownIsolateHelper {
     // Limitador maestro de fase cero en lugar de recorte duro.
     OfflineMasterLimiter.processMonoInPlace(mixBuffer, sampleRate: targetRate);
 
-    final wavBytes = codec.encodeMono16Bit(mixBuffer, sampleRate: targetRate);
+    final wavBytes = CanonicalWavCodec.encodeMono(
+      mixBuffer,
+      sampleRate: targetRate,
+      format: sampleFormat,
+    );
     return MediaExportResult(
       success: true,
       fileName: fileName,

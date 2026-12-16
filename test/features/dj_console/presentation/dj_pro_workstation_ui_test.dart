@@ -54,6 +54,13 @@ void main() {
           findsOneWidget,
         );
         expect(
+          find.ancestor(
+            of: find.byKey(const Key('parallel_rgb_waveform_canvas')),
+            matching: find.byType(RepaintBoundary),
+          ),
+          findsAtLeastNWidgets(1),
+        );
+        expect(
           find.byKey(const Key('camelot_compatibility_badge')),
           findsOneWidget,
         );
@@ -70,6 +77,12 @@ void main() {
         viewModel.toggleProWorkstation();
         await tester.pumpWidget(createTestApp(viewModel));
         await tester.pump();
+
+        final vocalGain = find.byKey(const Key('deck_A_stem_vocals_gain'));
+        tester.widget<Slider>(vocalGain).onChanged!(0.4);
+        await tester.pump();
+        expect(viewModel.deckA.stems.vocalGain, 0.4);
+        expect(viewModel.deckB.stems.vocalGain, 1.0);
 
         // 1. Toggle Vocal Stem on Deck A
         await tester.tap(find.byKey(const Key('deck_A_stem_vocals_btn')));

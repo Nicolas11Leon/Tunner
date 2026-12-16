@@ -8,8 +8,39 @@ import 'package:tunner/core/file_system/domain/i_platform_file_gateway.dart';
 import 'package:tunner/features/audio_synthesizer/domain/sf2/i_soundfont_synthesizer_service.dart';
 import 'package:tunner/features/audio_synthesizer/presentation/instrument_soundfont_selector_modal.dart';
 
-class _PickingGateway implements IPlatformFileGateway {
-  _PickingGateway(this.picked);
+class _PickingGateway implements IPlatformFileGateway, IStudioFileBytesReader {
+  _PickingGateway(this.picked, {this.readBytes});
+
+  final PlatformPickedFile? picked;
+  final Uint8List? readBytes;
+  int readCalls = 0;
+  String? readPath;
+
+  @override
+  Future<PlatformPickedFile?> pickFile({
+    List<String>? allowedExtensions,
+  }) async => picked;
+
+  @override
+  Future<String> getDocumentsDirectoryPath() async => '/tmp';
+
+  @override
+  Future<String> getTemporaryDirectoryPath() async => '/tmp';
+
+  @override
+  Future<String> saveExportedBytes(String fileName, Uint8List bytes) async =>
+      '/tmp/$fileName';
+
+  @override
+  Future<Uint8List?> readFileBytes(String filePath) async {
+    readCalls++;
+    readPath = filePath;
+    return readBytes;
+  }
+}
+
+class _PickerOnlyGateway implements IPlatformFileGateway {
+  _PickerOnlyGateway(this.picked);
 
   final PlatformPickedFile? picked;
 
@@ -56,21 +87,26 @@ class _SpySoundFontService extends NoOpSoundFontSynthesizerService {
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  Future<_SpySoundFontService> pumpModal(WidgetTester tester) async {
+  Future<_SpySoundFontService> pumpModal(
+    WidgetTester tester, {
+    IPlatformFileGateway? gateway,
+  }) async {
     final spy = _SpySoundFontService();
-    final gateway = _PickingGateway(
-      PlatformPickedFile(
-        name: 'orquesta.sf2',
-        bytes: Uint8List.fromList(<int>[1, 2, 3, 4]),
-      ),
-    );
+    final resolvedGateway =
+        gateway ??
+        _PickingGateway(
+          PlatformPickedFile(
+            name: 'orquesta.sf2',
+            bytes: Uint8List.fromList(<int>[1, 2, 3, 4]),
+          ),
+        );
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
           body: SingleChildScrollView(
             child: InstrumentSoundFontSelectorModal(
               synthService: spy,
-              fileGateway: gateway,
+              fileGateway: resolvedGateway,
             ),
           ),
         ),
@@ -82,6 +118,75 @@ void main() {
   group(
     'B4: InstrumentSoundFontSelectorModal carga .sf2 por la ruta async',
     () {
+      testWidgets('lee una ruta SoundFont a través de la capacidad inyectada', (
+        tester,
+      ) async {
+        final gateway = _PickingGateway(
+          const PlatformPickedFile(
+            name: 'externo.sf2',
+            path: '/ruta/ficticia/externo.sf2',
+          ),
+          readBytes: Uint8List.fromList(<int>[1, 2, 3, 4]),
+        );
+        final spy = await pumpModal(tester, gateway: gateway);
+
+        await tester.tap(find.byKey(const Key('load_external_sf2_btn')));
+        await tester.pump();
+        await tester.pump();
+
+        expect(gateway.readCalls, 1);
+        expect(gateway.readPath, '/ruta/ficticia/externo.sf2');
+        expect(spy.asyncLoadCalls, 1);
+        spy.gate.complete();
+        await tester.pump();
+        await tester.pump();
+      });
+
+      testWidgets('rechaza una ruta cuando el gateway no puede leer bytes', (
+        tester,
+      ) async {
+        final gateway = _PickingGateway(
+          const PlatformPickedFile(
+            name: 'sin-lectura.sf2',
+            path: '/ruta/ficticia/sin-lectura.sf2',
+          ),
+        );
+        final spy = await pumpModal(tester, gateway: gateway);
+
+        await tester.tap(find.byKey(const Key('load_external_sf2_btn')));
+        await tester.pump();
+        await tester.pump();
+
+        expect(gateway.readCalls, 1);
+        expect(spy.asyncLoadCalls, 0);
+        expect(
+          find.text('No se pudieron leer los bytes del SoundFont.'),
+          findsOneWidget,
+        );
+      });
+
+      testWidgets('no lee directamente cuando el gateway carece de lector', (
+        tester,
+      ) async {
+        final gateway = _PickerOnlyGateway(
+          const PlatformPickedFile(
+            name: 'sin-capacidad.sf2',
+            path: '/ruta/ficticia/sin-capacidad.sf2',
+          ),
+        );
+        final spy = await pumpModal(tester, gateway: gateway);
+
+        await tester.tap(find.byKey(const Key('load_external_sf2_btn')));
+        await tester.pump();
+        await tester.pump();
+
+        expect(spy.asyncLoadCalls, 0);
+        expect(
+          find.text('No se pudieron leer los bytes del SoundFont.'),
+          findsOneWidget,
+        );
+      });
+
       testWidgets(
         'muestra progreso mientras parsea, deshabilita acciones y no usa la '
         'ruta sincrona',

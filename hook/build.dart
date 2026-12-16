@@ -53,21 +53,41 @@ void main(List<String> args) async {
       assetName: 'features/audio_synthesizer/data/native_audio_engine_ffi.dart',
       sources: const [
         'native/engine/tunner_audio_engine.c',
+        'native/engine/tunner_audio_engine_dsp.c',
+        'native/engine/tunner_audio_engine_graph.c',
+        'native/engine/tunner_audio_engine_mix.c',
+        'native/engine/tunner_audio_engine_clips.c',
+        'native/engine/tunner_audio_engine_resampler.c',
+        'native/engine/tunner_audio_engine_devices.c',
+        'native/engine/tunner_audio_engine_stream.c',
         'native/engine/tunner_sequencer.c',
+        'native/engine/tunner_sequencer_tempo.c',
+        'native/engine/tunner_sequencer_voice.c',
+        'native/engine/tunner_sequencer_render.c',
         'native/engine/tunner_sf2_synth.c',
         'native/engine/tunner_dj_fx.c',
+        'native/engine/tunner_binaural_panner.c',
+        'native/engine/tunner_resampler.c',
+        'native/engine/tunner_wsola.c',
+        'native/engine/tunner_freeverb.c',
+        'native/engine/tunner_convolver.c',
       ],
       includes: const ['native/engine', 'native/engine/third_party'],
       std: 'c11',
       libraries: engineLibraries,
       frameworks: engineFrameworks,
       optimizationLevel: OptimizationLevel.o3,
+      // native_toolchain_c only emits its frameworks list for Objective-C.
+      // The engine is C, so pass Apple framework linkage to clang explicitly.
       flags: isWindows
           ? const ['/experimental:c11atomics']
-          : const [
+          : [
               '-ffast-math',
               '-fno-finite-math-only',
               '-fomit-frame-pointer',
+              if (isApple)
+                for (final framework in engineFrameworks)
+                  '-Wl,-framework,$framework',
             ],
     );
     await engineBuilder.run(input: input, output: output);

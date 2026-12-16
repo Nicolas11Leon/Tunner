@@ -100,10 +100,16 @@ class StudioAudioHardwarePersistenceService
   }
 
   @override
-  Future<void> saveMatrix(AudioDeviceMatrixEntity matrix) async {
-    final completer = Completer<void>();
-    _pendingSaveOperation = completer.future;
+  Future<void> saveMatrix(AudioDeviceMatrixEntity matrix) {
+    final previous = _pendingSaveOperation ?? Future<void>.value();
+    final write = previous.then((_) => _writeMatrix(matrix));
+    // La cola sigue aceptando cambios tras un error. El solicitante recibe el
+    // resultado de su escritura individual, incluida la excepción original.
+    _pendingSaveOperation = write.catchError((Object _, StackTrace _) {});
+    return write;
+  }
 
+  Future<void> _writeMatrix(AudioDeviceMatrixEntity matrix) async {
     try {
       final file = await _getTargetFile();
       final tempFile = File(
@@ -127,17 +133,12 @@ class StudioAudioHardwarePersistenceService
           await tempFile.delete();
         }
       }
-      completer.complete();
     } catch (e) {
       _logger.warning(
         'StudioAudioHardwarePersistenceService',
         'Error al guardar la matriz de hardware de audio: $e',
       );
-      completer.completeError(e);
-    } finally {
-      if (_pendingSaveOperation == completer.future) {
-        _pendingSaveOperation = null;
-      }
+      rethrow;
     }
   }
 

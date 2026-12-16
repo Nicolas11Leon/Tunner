@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
+import '../../../../core/audio/domain/audio_dsp_constants.dart';
 import 'sf2_models.dart';
 
 /// Parámetros calculados de la envolvente de volumen VolEG.
@@ -12,19 +13,24 @@ class Sf2EnvelopeParams {
   final double releaseSeconds;
 
   const Sf2EnvelopeParams({
-    this.delaySeconds = 0.001,
-    this.attackSeconds = 0.015,
-    this.holdSeconds = 0.010,
-    this.decaySeconds = 0.400,
-    this.sustainLevel = 0.40,
-    this.releaseSeconds = 0.080,
+    this.delaySeconds = Sf2OscillatorDspConstants.defaultDelaySeconds,
+    this.attackSeconds = Sf2OscillatorDspConstants.defaultAttackSeconds,
+    this.holdSeconds = Sf2OscillatorDspConstants.defaultHoldSeconds,
+    this.decaySeconds = Sf2OscillatorDspConstants.defaultDecaySeconds,
+    this.sustainLevel = Sf2OscillatorDspConstants.defaultSustainLevel,
+    this.releaseSeconds = Sf2OscillatorDspConstants.defaultReleaseSeconds,
   });
 
   /// Convierte timecents de SoundFont a segundos: $t = 2^{\frac{tc}{1200}}$.
   static double timecentsToSeconds(int timecents) {
-    if (timecents <= -32768) return 0.001;
+    if (timecents <= -32768) {
+      return Sf2OscillatorDspConstants.defaultDelaySeconds;
+    }
     final sec = math.pow(2.0, timecents / 1200.0).toDouble();
-    return sec.clamp(0.0005, 30.0);
+    return sec.clamp(
+      Sf2OscillatorDspConstants.minimumTimeSeconds,
+      Sf2OscillatorDspConstants.maximumTimeSeconds,
+    );
   }
 
   /// Convierte centibeles de atenuación a ganancia lineal: $G = 10^{-\frac{cb}{200}}$.
@@ -117,7 +123,7 @@ class Sf2WavetableOscillator {
     required int outputSampleRate,
     int velocity = 100,
     Sf2EnvelopeParams envelope = const Sf2EnvelopeParams(),
-    double a4Ref = 440.0,
+    double a4Ref = Sf2OscillatorDspConstants.defaultConcertPitchHz,
   }) {
     final totalDuration = durationSeconds + envelope.releaseSeconds;
     final totalSamples = (totalDuration * outputSampleRate).round();
@@ -125,14 +131,23 @@ class Sf2WavetableOscillator {
 
     final out = Float64List(totalSamples);
 
-    final safeA4 = (a4Ref > 20.0 && a4Ref.isFinite) ? a4Ref : 440.0;
-    final a4SemitoneOffset = safeA4 == 440.0
+    final safeA4 =
+        (a4Ref > Sf2OscillatorDspConstants.minimumConcertPitchHz &&
+            a4Ref.isFinite)
+        ? a4Ref
+        : Sf2OscillatorDspConstants.defaultConcertPitchHz;
+    final a4SemitoneOffset =
+        safeA4 == Sf2OscillatorDspConstants.defaultConcertPitchHz
         ? 0.0
-        : 12.0 * (math.log(safeA4 / 440.0) / math.ln2);
+        : 12.0 *
+              (math.log(
+                    safeA4 / Sf2OscillatorDspConstants.defaultConcertPitchHz,
+                  ) /
+                  math.ln2);
     final rootPitch = header.originalPitch > 0 ? header.originalPitch : 60;
     final semitoneDiff =
         (targetMidiPitch - rootPitch) +
-        (header.pitchCorrection / 100.0) +
+        (header.pitchCorrection / Sf2OscillatorDspConstants.centsPerSemitone) +
         a4SemitoneOffset;
     final pitchRatio =
         math.pow(2.0, semitoneDiff / 12.0) *
@@ -145,12 +160,18 @@ class Sf2WavetableOscillator {
     final hasLoop = header.hasLoop && loopEnd > loopStart && loopEnd <= endIdx;
 
     double samplePos = startIdx.toDouble();
-    final double velGain = (velocity / 127.0).clamp(0.1, 1.0);
+    final double velGain = (velocity / 127.0).clamp(
+      Sf2OscillatorDspConstants.minimumVelocityGain,
+      Sf2OscillatorDspConstants.maximumVelocityGain,
+    );
 
     for (int i = 0; i < totalSamples; i++) {
       final double t = i / outputSampleRate;
       final env = evaluateVolEg(t, durationSeconds, envelope);
-      if (env <= 0.0001 && t > durationSeconds) break;
+      if (env <= Sf2OscillatorDspConstants.envelopeSilenceThreshold &&
+          t > durationSeconds) {
+        break;
+      }
 
       final int intPos = samplePos.floor();
       final double frac = samplePos - intPos;

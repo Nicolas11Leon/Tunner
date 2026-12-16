@@ -4,7 +4,9 @@ import 'package:tunner/core/audio/domain/reverb/all_pass_filter.dart';
 import 'package:tunner/core/audio/domain/reverb/comb_filter.dart';
 import 'package:tunner/core/audio/domain/reverb/ir_convolution_processor.dart';
 import 'package:tunner/core/audio/domain/reverb/schroeder_reverb_engine.dart';
+import 'package:tunner/core/dsl/domain/studio_os_audio_kernel.dart';
 import 'package:tunner/core/terminal/application/tunner_os_kernel.dart';
+import '../terminal/terminal_test_composition.dart';
 
 void main() {
   group('CombFilter Tests', () {
@@ -241,15 +243,23 @@ void main() {
   group('TunnerOsKernel Reverb Integration Tests', () {
     late TunnerOsKernel kernel;
     late SchroederReverbEngine reverbEngine;
+    late StudioOsAudioKernel audioKernel;
 
     setUp(() {
       reverbEngine = SchroederReverbEngine();
-      kernel = TunnerOsKernel(reverbEngine: reverbEngine);
+      audioKernel = StudioOsAudioKernel();
+      kernel = TunnerOsKernel(
+        reverbEngine: reverbEngine,
+        audioKernel: audioKernel,
+        ownsAudioKernel: true,
+        kernelBridge: createTerminalTestBridge(
+          kernel: audioKernel,
+          reverbEngine: reverbEngine,
+        ),
+      );
     });
 
-    tearDown(() {
-      kernel.audioKernel?.dispose();
-    });
+    tearDown(() => kernel.dispose());
 
     test('reverb status command returns formatted telemetry report', () async {
       final res = await kernel.execute('reverb status');

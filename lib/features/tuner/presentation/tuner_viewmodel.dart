@@ -1,3 +1,8 @@
+import 'controllers/student_profile_session.dart';
+import '../domain/tuning_session_statistics.dart';
+import '../../guided_lessons/domain/i_study_plan_store.dart';
+import '../../pedagogy/domain/i_practice_motivation_store.dart';
+import '../../pedagogy_profiles/domain/i_student_profile_store.dart';
 import 'dart:async';
 import 'package:flutter/foundation.dart';
 
@@ -15,6 +20,7 @@ import '../../audio_synthesizer/domain/polyphonic/polyphonic_voice_pool.dart';
 import '../../audio_synthesizer/domain/sf2/i_soundfont_synthesizer_service.dart';
 import '../../audio_synthesizer/domain/stem_audio_synthesizer.dart';
 import '../../chord_analyzer/domain/polyphonic_multitone_detector.dart';
+import '../../chord_analyzer/domain/polyphonic_analysis_worker.dart';
 import '../../guided_lessons/domain/guided_lesson_evaluator.dart';
 import '../../instrument/domain/i_instrument_transposition_service.dart';
 import '../../metronome/domain/i_metronome_service.dart';
@@ -26,6 +32,10 @@ import '../../practice_recorder/domain/i_practice_recorder_service.dart';
 import '../../sheet_music/domain/score_playback_coordinator.dart';
 import '../../sheet_music/domain/score_session.dart';
 import '../../universal_importer/domain/i_score_parser_service.dart';
+import '../../universal_importer/domain/i_omr_recognition_options_store.dart';
+import '../../universal_importer/domain/omr_recognition_options.dart';
+import '../../universal_importer/domain/pdf_import_options.dart';
+import '../../universal_importer/domain/parsed_score_result_entity.dart';
 import '../../vocal_autotune/domain/i_vocal_take_file_gateway.dart';
 import '../../vocal_autotune/domain/vocal_autotune_processor.dart';
 import '../domain/acoustic_echo_suppressor.dart';
@@ -56,6 +66,7 @@ class TunerViewModel extends TunerVmBase
   static const double autoRecordRmsThreshold = 0.03;
 
   final TunerVmContext _ctx;
+  final IOmrRecognitionOptionsStore _omrRecognitionOptionsStore;
   late final TunerAudioDspController _audioDsp;
   late final TunerChordSpectralController _chordSpectral;
   late final TunerCalibrationInstrumentController _calibrationInstrument;
@@ -92,6 +103,9 @@ class TunerViewModel extends TunerVmBase
   @protected
   TunerPreferencesPersistenceController get preferencesPersistenceCtrl =>
       _preferencesPersistence;
+  StudentProfileSession get studentProfileSession =>
+      _pedagogySession.studentProfiles;
+
   @override
   @protected
   TunerPedagogySessionController get pedagogySessionCtrl => _pedagogySession;
@@ -110,6 +124,7 @@ class TunerViewModel extends TunerVmBase
     StemAudioSynthesizer? stemSynthesizer,
     IStemExportPersistenceService? exportPersistenceService,
     PolyphonicMultiToneDetector? multiToneDetector,
+    IPolyphonicAnalysisWorker? polyphonicWorker,
     GuidedLessonEvaluator? guidedLessonEvaluator,
     VocalAutoTuneProcessor? autoTuneProcessor,
     IVocalTakeFileGateway? vocalTakeFileGateway,
@@ -125,6 +140,10 @@ class TunerViewModel extends TunerVmBase
     IStudioAudioDeviceMatrixPort? audioDeviceMatrixService,
     bool ownsSynthesizer = false,
     IPlatformFileGateway? platformFileGateway,
+    IStudyPlanStore? studyPlanStore,
+    IPracticeMotivationStore? motivationStore,
+    ITuningStatisticsStore? tuningStatisticsStore,
+    IStudentProfileStore studentProfileStore = const NoOpStudentProfileStore(),
     IAudioTranscoderPort? audioTranscoder,
     IStudioWorkspaceFileSystem? workspaceFileSystem,
     void Function(String themeId)? onStudioThemeIdChanged,
@@ -132,7 +151,10 @@ class TunerViewModel extends TunerVmBase
     Future<String> Function()? documentsDirectoryProvider,
     Future<String> Function()? recordingPathProvider,
     bool seedDefaults = false,
-  }) : _ctx = TunerVmContext(
+    IOmrRecognitionOptionsStore? omrRecognitionOptionsStore,
+  }) : _omrRecognitionOptionsStore =
+           omrRecognitionOptionsStore ?? InMemoryOmrRecognitionOptionsStore(),
+       _ctx = TunerVmContext(
          pitchService: pitchService,
          metronomeService: metronomeService,
          evaluatorService: evaluatorService,
@@ -146,6 +168,7 @@ class TunerViewModel extends TunerVmBase
          stemSynthesizer: stemSynthesizer,
          exportPersistenceService: exportPersistenceService,
          multiToneDetector: multiToneDetector,
+         polyphonicWorker: polyphonicWorker,
          guidedLessonEvaluator: guidedLessonEvaluator,
          autoTuneProcessor: autoTuneProcessor,
          vocalTakeFileGateway: vocalTakeFileGateway,
@@ -160,6 +183,8 @@ class TunerViewModel extends TunerVmBase
          audioDeviceMatrixService: audioDeviceMatrixService,
          ownsSynthesizer: ownsSynthesizer,
          platformFileGateway: platformFileGateway,
+         studyPlanStore: studyPlanStore,
+         motivationStore: motivationStore,
          audioTranscoder: audioTranscoder,
          workspaceFileSystem: workspaceFileSystem,
          onStudioThemeIdChanged: onStudioThemeIdChanged,
@@ -167,14 +192,20 @@ class TunerViewModel extends TunerVmBase
          recordingPathProvider: recordingPathProvider,
          shouldSeedDefaults: seedDefaults,
        ) {
-    _audioDsp = TunerAudioDspController(_ctx);
+    _audioDsp = TunerAudioDspController(
+      _ctx,
+      tuningStatisticsStore ?? MemoryTuningStatisticsStore(),
+    );
     _chordSpectral = TunerChordSpectralController(_ctx);
     _calibrationInstrument = TunerCalibrationInstrumentController(_ctx);
     _metronomePractice = TunerMetronomePracticeController(_ctx);
     _scoreWorkspace = TunerScoreWorkspaceController(_ctx);
     _projectSync = TunerProjectSyncController(_ctx);
     _preferencesPersistence = TunerPreferencesPersistenceController(_ctx);
-    _pedagogySession = TunerPedagogySessionController(_ctx);
+    _pedagogySession = TunerPedagogySessionController(
+      _ctx,
+      studentProfileStore,
+    );
 
     _wireContextCallbacks();
     _audioDsp.initListeners();
@@ -204,6 +235,7 @@ class TunerViewModel extends TunerVmBase
     _ctx.onMetronomeSubTick = _metronomePractice.handleMetronomeSubTick;
     _ctx.onToggleMetronome = _metronomePractice.toggleMetronome;
     _ctx.onValidatePerformance = _metronomePractice.validatePerformance;
+    _ctx.onRhythmPitchFrame = _metronomePractice.handleRhythmPitchFrame;
     _ctx.onUpdateExpectedNoteForTick =
         _metronomePractice.updateExpectedNoteForTick;
     _ctx.onCommitActiveScoreMutation =
@@ -217,6 +249,24 @@ class TunerViewModel extends TunerVmBase
         .handleWorkerSpectralAnalysis(frame as DspSpectralAnalysisFrame);
   }
 
+  Future<OmrRecognitionOptions> loadOmrRecognitionOptions() =>
+      _omrRecognitionOptionsStore.loadActive();
+
+  Future<void> saveOmrRecognitionOptions(OmrRecognitionOptions options) =>
+      _omrRecognitionOptionsStore.save(options.sanitized());
+
+  Future<ParsedScoreResult?> importScoreWithReview(
+    Uint8List bytes,
+    String fileName, {
+    PdfImportOptions? pdfOptions,
+    Future<ParsedScoreResult?> Function(ParsedScoreResult)? beforeCommit,
+  }) => _scoreWorkspace.importScoreFromBytes(
+    bytes,
+    fileName,
+    pdfOptions: pdfOptions,
+    beforeCommit: beforeCommit,
+  );
+
   @override
   void notifyListeners() {
     if (!_ctx.isDisposed) {
@@ -224,8 +274,12 @@ class TunerViewModel extends TunerVmBase
     }
   }
 
+  Future<List<TuningSessionStatistics>> loadTuningStatistics() =>
+      _audioDsp.statisticsStore.load();
+
   @override
   void dispose() {
+    unawaited(_audioDsp.finishStatistics());
     _ctx.dispose();
     super.dispose();
   }

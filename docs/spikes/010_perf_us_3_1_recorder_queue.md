@@ -1,0 +1,11 @@
+# Spike 010: Rendimiento y backpressure del análisis tímbrico de Practice Recorder
+
+- **Estado:** Medido localmente; CI y prueba Flutter focalizada pendientes.
+- **Fecha:** 2026-12-13
+- **Objetivo:** comprobar que el runner de isolates mantiene responsivo el event loop y que la cola latest-wins no crece cuando se entregan cuadros PCM más rápido que el análisis.
+- **Hipótesis:** para ventanas de 1024 muestras a 44.1 kHz, el tiempo de trabajo y envío debe permitir procesar ≥90% a 50 cuadros/s; en sobrecarga el uso máximo de memoria de cola permanece en dos buffers y el resultado más reciente llega al drenaje.
+- **Método:** comparar la salida pura síncrona y `IHeavyComputeRunner` con `TransferableTypedData`; alimentar 100 ventanas deterministas con paso de 20 ms y luego una ráfaga de 100 entradas sin espera; medir p50/p95 de envío+resultado, demora máxima de timer de event loop, conteo de reemplazos y equivalencia del centroid/THD.
+- **Señales:** seno de 440 Hz; suma 440/880/1320 Hz; amplitudes y sample rate idénticos a la prueba de regresión `us_4_6_practice_recorder_real_timbre_test.dart`.
+- **Resultado observado:** en el host de desarrollo, 100/100 ventanas a 20 ms se procesaron sin reemplazos; p50 2.684 ms, p95 3.985 ms, retraso máximo del timer 24.350 ms. En la ráfaga sin espera, el cap siguió en 2; se procesaron 7/100, hubo 93 reemplazos y el más reciente llegó al drenaje; p95 2.430 ms y retraso máximo de timer 1.255 ms. Error máximo de centroid: 0 Hz en ambos casos.
+- **Aceptación:** salida numérica igual a la ruta síncrona dentro de `1e-9`; ninguna ventana de pitch perdida; cola de trabajo nunca superior a 2; `stopPracticeRecording` persiste las muestras tímbricas admitidas y no crea resultados después de dispose. Esta ejecución pasó las mediciones de cola y equivalencia; las pruebas de ciclo de vida y CI siguen pendientes.
+- **Limitación conocida:** la medición es una sola ejecución Dart local, no una medición de dispositivo móvil ni del runner de CI. `TransferableTypedData.fromList` copia O(N) bytes en el hilo originador; su envío al isolate es O(1). A 50 Hz se procesó el 100% de cuadros en esta ejecución. Repetir en dispositivos objetivo antes de decidir un worker persistente.

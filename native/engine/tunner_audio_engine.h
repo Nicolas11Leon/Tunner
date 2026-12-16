@@ -1,6 +1,7 @@
 #ifndef TUNNER_AUDIO_ENGINE_H
 #define TUNNER_AUDIO_ENGINE_H
 
+#include <stddef.h>
 #include <stdint.h>
 #include "tunner_sequencer.h"
 #include "tunner_dj_fx.h"
@@ -43,6 +44,19 @@ extern "C" {
 #define TUNNER_ENGINE_LIMITER_LOOKAHEAD_MS (5.0f)
 #define TUNNER_ENGINE_DEFAULT_LIMITER_DB (-0.3f)
 #define TUNNER_ENGINE_DEFAULT_RELEASE_MS (50.0f)
+/* Sidechain ranges/defaults are documented in DOC-DSP-06-2026-001. */
+#define TUNNER_ENGINE_SIDECHAIN_MIN_THRESHOLD_DB (-60.0f)
+#define TUNNER_ENGINE_SIDECHAIN_MAX_THRESHOLD_DB (0.0f)
+#define TUNNER_ENGINE_SIDECHAIN_DEFAULT_THRESHOLD_DB (-18.0f)
+#define TUNNER_ENGINE_SIDECHAIN_MIN_RATIO (1.0f)
+#define TUNNER_ENGINE_SIDECHAIN_MAX_RATIO (20.0f)
+#define TUNNER_ENGINE_SIDECHAIN_DEFAULT_RATIO (4.0f)
+#define TUNNER_ENGINE_SIDECHAIN_MIN_ATTACK_MS (0.1f)
+#define TUNNER_ENGINE_SIDECHAIN_MAX_ATTACK_MS (100.0f)
+#define TUNNER_ENGINE_SIDECHAIN_DEFAULT_ATTACK_MS (10.0f)
+#define TUNNER_ENGINE_SIDECHAIN_MIN_RELEASE_MS (10.0f)
+#define TUNNER_ENGINE_SIDECHAIN_MAX_RELEASE_MS (2000.0f)
+#define TUNNER_ENGINE_SIDECHAIN_DEFAULT_RELEASE_MS (180.0f)
 
 typedef enum TunnerSourceType {
     TUNNER_SOURCE_NONE = 0,
@@ -58,6 +72,14 @@ typedef enum TunnerSourceType {
     TUNNER_SOURCE_DRONE_CLIP = 10,
     TUNNER_SOURCE_TIMELINE_CLIP = 11
 } TunnerSourceType;
+
+typedef enum TunnerFileStreamState {
+    TUNNER_FILE_STREAM_IDLE = 0,
+    TUNNER_FILE_STREAM_RUNNING = 1,
+    TUNNER_FILE_STREAM_EOF = 2,
+    TUNNER_FILE_STREAM_ERROR = 3,
+    TUNNER_FILE_STREAM_STOPPED = 4
+} TunnerFileStreamState;
 
 typedef enum TunnerClipCategory {
     TUNNER_CLIP_CAT_SFX_NOTE = 0,
@@ -98,7 +120,14 @@ typedef enum TunnerEngineCommandType {
     TUNNER_CMD_SET_MASTER_COMP_THRESHOLD = 28,
     TUNNER_CMD_SET_MASTER_COMP_RATIO = 29,
     TUNNER_CMD_SET_MASTER_COMP_BYPASS = 30,
-    TUNNER_CMD_SET_MASTER_MONO = 31
+    TUNNER_CMD_SET_MASTER_MONO = 31,
+    /* Minimum transition duration in ms; invalid values are ignored. */
+    TUNNER_CMD_SET_DEZIPPER_MS = 32,
+    TUNNER_CMD_SET_TRACK_SOURCE = 33,
+    TUNNER_CMD_SET_TRACK_BINAURAL_PANNER = 34,
+    TUNNER_CMD_SET_TRACK_SIDECHAIN_ROUTE = 35,
+    TUNNER_CMD_SET_TRACK_SIDECHAIN_DYNAMICS = 36,
+    TUNNER_CMD_SET_TRACK_SIDECHAIN_TIMES = 37
 } TunnerEngineCommandType;
 
 /**
@@ -135,6 +164,15 @@ typedef struct TunnerEngineMeters {
     float bus_peak[TUNNER_ENGINE_MAX_BUSES];
 } TunnerEngineMeters;
 
+/** Configuración C11 y periodo de playback reportado por el backend, no latencia acústica. */
+typedef struct TunnerEngineLatencyInfo {
+    uint32_t configured_sample_rate;
+    uint32_t configured_block_frames;
+    uint32_t playback_sample_rate;
+    uint32_t playback_period_frames;
+    uint32_t playback_available;
+} TunnerEngineLatencyInfo;
+
 /**
  * Callback opcional de fuente nativa pull por pista (sin asignaciones ni bloqueos).
  */
@@ -170,6 +208,10 @@ TUNNER_ENGINE_EXPORT int32_t tunner_engine_get_playback_device_count(void);
 TUNNER_ENGINE_EXPORT int32_t tunner_engine_get_playback_device_info(uint32_t index, char* out_name, uint32_t max_name_len, char* out_id, uint32_t max_id_len);
 TUNNER_ENGINE_EXPORT int32_t tunner_engine_reconfigure(TunnerAudioEngine* engine, uint32_t sample_rate, uint32_t block_size);
 TUNNER_ENGINE_EXPORT int32_t tunner_engine_select_output_device(TunnerAudioEngine* engine, const char* device_id);
+/* Enable the stereo split matrix and select pre-fader tracks by bit index. */
+TUNNER_ENGINE_EXPORT int32_t tunner_engine_set_split_cue(
+    TunnerAudioEngine* engine, uint32_t enabled, uint32_t track_mask
+);
 TUNNER_ENGINE_EXPORT int32_t tunner_engine_select_cue_output_device(TunnerAudioEngine* engine, const char* device_id);
 
 /**
@@ -177,6 +219,9 @@ TUNNER_ENGINE_EXPORT int32_t tunner_engine_select_cue_output_device(TunnerAudioE
  * Retorna 0 en exito o codigo negativo de miniaudio en fallo (ej. CI sin hardware de audio).
  */
 TUNNER_ENGINE_EXPORT int32_t tunner_engine_start_duplex(TunnerAudioEngine* engine);
+
+/** Inicia el dispositivo playback-only sin abrir captura de audio. */
+TUNNER_ENGINE_EXPORT int32_t tunner_engine_start_playback(TunnerAudioEngine* engine);
 
 /**
  * Detiene y cierra el dispositivo full-duplex de miniaudio de forma segura.
@@ -230,6 +275,56 @@ TUNNER_ENGINE_EXPORT int32_t tunner_engine_write_track_pcm(
     const float* left,
     const float* right,
     uint32_t frame_count
+);
+
+/** Inicia decodificación local en segundo plano al ring acotado de la pista. */
+TUNNER_ENGINE_EXPORT int32_t tunner_engine_start_file_stream(
+    TunnerAudioEngine* engine, uint32_t track_index, const char* file_path
+);
+/** Solicita stop, une el productor y libera recursos fuera del callback. */
+TUNNER_ENGINE_EXPORT int32_t tunner_engine_stop_file_stream(
+    TunnerAudioEngine* engine, uint32_t track_index
+);
+/** Devuelve un valor TunnerFileStreamState. */
+TUNNER_ENGINE_EXPORT uint32_t tunner_engine_get_file_stream_state(
+    const TunnerAudioEngine* engine, uint32_t track_index
+);
+/** Frames PCM actualmente retenidos en el ring SPSC de la pista. */
+TUNNER_ENGINE_EXPORT uint32_t tunner_engine_get_file_stream_buffered_frames(
+    const TunnerAudioEngine* engine, uint32_t track_index
+);
+/** Analyzes local-file tempo in bounded chunks; returns 1 when BPM is reliable.
+ * Waveform capacity >= 288 floats is required. Capacity >= 4608 returns
+ * 1536 RGB buckets for 16x zoom, otherwise 96 buckets are written.
+ */
+TUNNER_ENGINE_EXPORT int32_t tunner_engine_analyze_file_tempo(
+    const char* file_path,
+    double* out_bpm,
+    uint64_t* out_duration_frames,
+    uint32_t* out_sample_rate,
+    float* out_waveform_summary,
+    uint32_t waveform_capacity
+);
+/** Reads up to three one-second mono windows at 22050 Hz for key analysis.
+ * Output capacity must be at least 66150 floats. Returns frames or a negative error.
+ */
+TUNNER_ENGINE_EXPORT int32_t tunner_engine_read_file_key_samples(
+    const char* file_path, float* output, uint32_t capacity
+);
+/** Sets a half-open loop region in source frames. Disable with enabled = 0.
+ * For streaming, seek after changing the region to flush prefetched frames.
+ */
+TUNNER_ENGINE_EXPORT int32_t tunner_engine_set_track_loop_region(
+    TunnerAudioEngine* engine, uint32_t track_index,
+    uint64_t start_frame, uint64_t end_frame, uint32_t enabled
+);
+/** Solicita seek absoluto en frames PCM; el worker lo aplica sin bloquear render. */
+TUNNER_ENGINE_EXPORT int32_t tunner_engine_seek_file_stream(
+    TunnerAudioEngine* engine, uint32_t track_index, uint64_t frame
+);
+/** Habilita o deshabilita loop al alcanzar EOF en un stream de archivo. */
+TUNNER_ENGINE_EXPORT int32_t tunner_engine_set_file_stream_loop(
+    TunnerAudioEngine* engine, uint32_t track_index, uint32_t enabled
 );
 
 /**
@@ -306,6 +401,12 @@ TUNNER_ENGINE_EXPORT const TunnerEngineMeters* tunner_engine_get_meters_ptr(
 TUNNER_ENGINE_EXPORT int32_t tunner_engine_read_meters(
     const TunnerAudioEngine* engine,
     TunnerEngineMeters* out_meters
+);
+
+/** Lee una vez un snapshot de configuración/período; -1 si no es consistente. */
+TUNNER_ENGINE_EXPORT int32_t tunner_engine_read_latency_info(
+    const TunnerAudioEngine* engine,
+    TunnerEngineLatencyInfo* out_info
 );
 
 /**

@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'media_asset_query.dart';
+
 /// Categories of musical and session assets stored in the Multimedia Vault.
 enum MediaAssetKind {
   audioTrack,
@@ -52,6 +54,9 @@ class MediaAssetEntity {
   /// Optional raw source bytes (e.g. MusicXML, ABC, MIDI, PDF, JSON).
   final Uint8List? rawBytes;
 
+  /// Logical path inside the local Tunner workspace for file-backed audio.
+  final String? storageRelativePath;
+
   /// Optional downsampled waveform peaks in [0.0, 1.0] for fast canvas rendering.
   final List<double> waveformPeaks;
 
@@ -69,6 +74,7 @@ class MediaAssetEntity {
     required this.createdAt,
     this.pcmSamples,
     this.rawBytes,
+    this.storageRelativePath,
     this.waveformPeaks = const <double>[],
   });
 
@@ -86,6 +92,7 @@ class MediaAssetEntity {
     DateTime? createdAt,
     Float32List? pcmSamples,
     Uint8List? rawBytes,
+    String? storageRelativePath,
     List<double>? waveformPeaks,
   }) {
     return MediaAssetEntity(
@@ -102,24 +109,25 @@ class MediaAssetEntity {
       createdAt: createdAt ?? this.createdAt,
       pcmSamples: pcmSamples ?? this.pcmSamples,
       rawBytes: rawBytes ?? this.rawBytes,
+      storageRelativePath: storageRelativePath ?? this.storageRelativePath,
       waveformPeaks: waveformPeaks ?? this.waveformPeaks,
     );
   }
 
-  /// Checks whether this asset matches a free-text query and optional kind filter.
-  bool matchesFilter({String query = '', MediaAssetKind? kindFilter}) {
-    if (kindFilter != null && kind != kindFilter) {
-      return false;
-    }
-    final normalized = query.trim().toLowerCase();
-    if (normalized.isEmpty) {
-      return true;
-    }
-    return title.toLowerCase().contains(normalized) ||
-        fileName.toLowerCase().contains(normalized) ||
-        camelotKey.toLowerCase().contains(normalized) ||
-        tags.any((tag) => tag.toLowerCase().contains(normalized));
-  }
+  /// Matches a parsed query without accessing audio or storage.
+  bool matchesQuery(MediaAssetQuery query) => query.matches(
+    title: title,
+    fileName: fileName,
+    kind: kind.displayName,
+    camelotKey: camelotKey,
+    tags: tags,
+    tempo: bpm,
+    durationMs: durationMs,
+  );
+
+  bool matchesFilter({String query = '', MediaAssetKind? kindFilter}) =>
+      (kindFilter == null || kind == kindFilter) &&
+      matchesQuery(MediaAssetQuery.parse(query));
 
   Map<String, dynamic> toMetadataJson({bool includeRawBytes = false}) {
     return <String, dynamic>{
@@ -135,6 +143,8 @@ class MediaAssetEntity {
       'tags': tags,
       'createdAt': createdAt.toIso8601String(),
       'waveformPeaks': waveformPeaks,
+      if (storageRelativePath != null)
+        'storageRelativePath': storageRelativePath,
       if (includeRawBytes && rawBytes != null)
         'rawBytesBase64': base64Encode(rawBytes!),
     };
@@ -170,6 +180,7 @@ class MediaAssetEntity {
           DateTime.tryParse(json['createdAt'] as String? ?? '') ??
           DateTime.fromMillisecondsSinceEpoch(0, isUtc: true),
       rawBytes: decodedRawBytes,
+      storageRelativePath: json['storageRelativePath'] as String?,
       waveformPeaks:
           (json['waveformPeaks'] as List<dynamic>?)
               ?.map((e) => (e as num).toDouble())

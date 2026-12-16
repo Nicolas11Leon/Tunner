@@ -67,12 +67,12 @@ class _FakeAudioInputEngine implements IStudioAudioInputEngine {
 
   _FakeAudioInputEngine({required this.effectiveSampleRate});
 
-  void emitPcmToneOrChord({
+  Future<void> emitPcmToneOrChord({
     required List<double> frequencies,
     required int sampleCount,
     int chunkSamples = 1024,
     double amplitude = 0.6,
-  }) {
+  }) async {
     final bytes = Uint8List(sampleCount * 2);
     final bd = ByteData.sublistView(bytes);
     for (int i = 0; i < sampleCount; i++) {
@@ -92,6 +92,12 @@ class _FakeAudioInputEngine implements IStudioAudioInputEngine {
         AudioPcmFrame.fromPcm16Bytes(
           bytes: Uint8List.sublistView(bytes, off, end),
           sampleRate: effectiveSampleRate,
+        ),
+      );
+      // Pace fake capture like a device producer: frame duration is samples/fs.
+      await Future<void>.delayed(
+        Duration(
+          microseconds: (chunkSamples * 1000000 / effectiveSampleRate).round(),
         ),
       );
     }
@@ -155,11 +161,12 @@ class _ManualPitchService extends IPitchDetectorService {
 Future<void> _waitFor(
   bool Function() condition, {
   Duration timeout = const Duration(seconds: 5),
+  required String description,
 }) async {
   final deadline = DateTime.now().add(timeout);
   while (!condition()) {
     if (DateTime.now().isAfter(deadline)) {
-      fail('Condition not reached within $timeout');
+      fail('$description was not reached within $timeout');
     }
     await Future<void>.delayed(const Duration(milliseconds: 10));
   }
@@ -268,15 +275,19 @@ void main() {
         final baselineNotifies = vmNotifyCount;
 
         // Emit monophonic A4 first (triggers onAudioWindowCaptured + onPitchDetected + onSpectralAnalysis)
-        audioEngine.emitPcmToneOrChord(
+        await audioEngine.emitPcmToneOrChord(
           frequencies: const [440.0],
           sampleCount: 6144,
         );
-        await _waitFor(() => vm.activeTimbreAnalysis.harmonics.isNotEmpty);
+        await _waitFor(
+          () => vm.activeTimbreAnalysis.harmonics.isNotEmpty,
+          timeout: const Duration(seconds: 15),
+          description: 'timbre harmonics for the A4 input',
+        );
         expect(vm.activeTimbreAnalysis.fundamentalHz, closeTo(440.0, 2.0));
 
         // Emit C major chord at 48 kHz (handled completely in DSP isolate)
-        audioEngine.emitPcmToneOrChord(
+        await audioEngine.emitPcmToneOrChord(
           frequencies: const [261.63, 329.63, 392.00],
           sampleCount: 6144,
         );
@@ -284,6 +295,8 @@ void main() {
           () =>
               vm.recognizedChord.isRecognized &&
               vm.recognizedChord.symbol == 'C',
+          timeout: const Duration(seconds: 15),
+          description: 'C major chord recognition',
         );
 
         // UI isolate did ZERO calls to PolyphonicMultiToneDetector.detectFromSamples

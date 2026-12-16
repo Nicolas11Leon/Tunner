@@ -24,7 +24,9 @@ class DjVmTickerTelemetryController {
         final prevPos = ctx.deckA.currentPositionMs;
         ctx.rotationAngleA += (ctx.deckA.effectiveBpm / 60.0) * 0.15;
         ctx.orchestrator.advanceDeckPlayback('A', 33);
-        if (ctx.deckA.isLoopActive && ctx.deckA.currentPositionMs < prevPos) {
+        if (ctx.deckA.isLoopActive &&
+            !ctx.nativeLoopRegions.contains('A') &&
+            ctx.deckA.currentPositionMs < prevPos) {
           unawaited(
             ctx.deckAudioPlayer.seekDeck(
               'A',
@@ -38,7 +40,9 @@ class DjVmTickerTelemetryController {
         final prevPos = ctx.deckB.currentPositionMs;
         ctx.rotationAngleB += (ctx.deckB.effectiveBpm / 60.0) * 0.15;
         ctx.orchestrator.advanceDeckPlayback('B', 33);
-        if (ctx.deckB.isLoopActive && ctx.deckB.currentPositionMs < prevPos) {
+        if (ctx.deckB.isLoopActive &&
+            !ctx.nativeLoopRegions.contains('B') &&
+            ctx.deckB.currentPositionMs < prevPos) {
           unawaited(
             ctx.deckAudioPlayer.seekDeck(
               'B',
@@ -163,7 +167,7 @@ class DjVmTickerTelemetryController {
   }
 
   void publishTelemetrySnapshot() {
-    if (ctx.isDisposed) return;
+    if (ctx.isDisposed || !ctx.isUiTelemetryVisible) return;
     ctx.telemetryNotifier.value = (
       vuA: ctx.getVuLevel('A'),
       vuB: ctx.getVuLevel('B'),

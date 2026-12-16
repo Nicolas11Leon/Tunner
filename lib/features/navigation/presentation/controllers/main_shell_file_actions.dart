@@ -8,6 +8,7 @@ import '../../../song_library/domain/song_package_entity.dart';
 import '../../../instrument/domain/instrument_customization_profile.dart';
 import '../studio_prompt_suggestions_builder.dart';
 import '../../../instrument/presentation/instrument_selector_modal.dart';
+import '../../../song_library/presentation/song_decomposer_modal.dart';
 import '../pro_command_palette_modal.dart';
 import '../studio_command_catalog_builder.dart';
 import '../keyboard_shortcuts_modal.dart';
@@ -97,9 +98,10 @@ class MainShellFileActions {
       return;
     }
 
-    final vm = ctx.context.read<TunerViewModel>();
-    final tokens = StudioThemeScope.of(ctx.context);
-    final messenger = ScaffoldMessenger.of(ctx.context);
+    final context = ctx.context;
+    final vm = context.read<TunerViewModel>();
+    final tokens = StudioThemeScope.of(context);
+    final messenger = ScaffoldMessenger.of(context);
     final resolvedBytes = await resolveFileBytes(file);
     if (!ctx.mounted) return;
 
@@ -117,12 +119,28 @@ class MainShellFileActions {
     switch (action) {
       case StudioFileMusicalAction.transformToScoreAndStems:
         navigateToTab(4);
-        await vm.importScoreFromBytes(resolvedBytes, file.name);
-        if (!ctx.mounted) return;
+        final parsed = await vm.transcribeAudioFileToScore(
+          resolvedBytes,
+          file.name,
+        );
+        if (!context.mounted || !ctx.mounted) return;
+        if (parsed == null) {
+          messenger.showSnackBar(
+            SnackBar(
+              content: Text(
+                'No se pudo transcribir a partitura: ${file.name} (${vm.lastImportError ?? 'formato no compatible'})',
+              ),
+              backgroundColor: tokens.accentWarning,
+              duration: const Duration(seconds: 3),
+            ),
+          );
+          break;
+        }
+        SongDecomposerModal.show(context, vm);
         messenger.showSnackBar(
           SnackBar(
             content: Text(
-              'Audio transformado a Partitura y 4 Stems: ${file.name}',
+              'Partitura importada; configura la extracción de 4 Stems: ${file.name}',
             ),
             backgroundColor: tokens.accentSuccess,
             duration: const Duration(seconds: 2),
@@ -226,7 +244,7 @@ class MainShellFileActions {
         );
         if (!ctx.mounted) return;
 
-        await vm.importScoreFromBytes(
+        final parsed = await vm.transcribeAudioFileToScore(
           wavBytesForDj ?? resolvedBytes,
           scoreImportFileName,
         );
@@ -240,11 +258,15 @@ class MainShellFileActions {
         messenger.showSnackBar(
           SnackBar(
             content: Text(
-              keepNotationTab
+              parsed == null
+                  ? 'Audio cargado en Deck A; no se pudo transcribir a partitura: ${file.name} (${vm.lastImportError ?? 'formato no compatible'})'
+                  : keepNotationTab
                   ? 'Audio transcrito a partitura y cargado en Deck A: ${file.name}'
                   : 'Audio cargado en Deck A de la Consola DJ y transcrito a partitura: ${file.name}',
             ),
-            backgroundColor: tokens.elevatedSurface,
+            backgroundColor: parsed == null
+                ? tokens.accentWarning
+                : tokens.elevatedSurface,
             duration: const Duration(seconds: 2),
           ),
         );

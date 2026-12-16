@@ -243,7 +243,7 @@ class TunerCalibrationInstrumentController {
       isAdvancedMode: _ctx.acousticRigorProfile.isAdvancedMode,
       baseNoiseGate: baseGate,
       baseGain: _ctx.micProfile.digitalGain,
-    );
+    ).copyWith(pitchSmoothingMs: _ctx.acousticRigorProfile.pitchSmoothingMs);
     _ctx.micProfile = _ctx.micProfile.copyWith(
       noiseGateThreshold: _ctx.acousticRigorProfile.noiseGateThreshold,
       digitalGain: _ctx.acousticRigorProfile.digitalGain,
@@ -258,6 +258,7 @@ class TunerCalibrationInstrumentController {
   }
 
   void setAcousticRigorAdvancedParameters({
+    double? pitchSmoothingMs,
     double? minClarity,
     int? minConsecutiveFrames,
     double? maxCentsDeviation,
@@ -268,6 +269,7 @@ class TunerCalibrationInstrumentController {
   }) {
     _ctx.acousticRigorProfile = _ctx.acousticRigorProfile.copyWith(
       preset: AcousticRigorPreset.custom,
+      pitchSmoothingMs: pitchSmoothingMs,
       minClarity: minClarity,
       minConsecutiveFrames: minConsecutiveFrames,
       maxCentsDeviation: maxCentsDeviation,
@@ -311,6 +313,7 @@ class TunerCalibrationInstrumentController {
               ? _ctx.activeInstrument.minFrequencyHz
               : null,
         ).copyWith(
+          pitchSmoothingMs: _ctx.acousticRigorProfile.pitchSmoothingMs,
           minClarity: _ctx.acousticRigorProfile.minClarity,
           minConsecutiveFrames: _ctx.acousticRigorProfile.minConsecutiveFrames,
           maxCentsDeviation: _ctx.acousticRigorProfile.maxCentsDeviation,
@@ -324,6 +327,7 @@ class TunerCalibrationInstrumentController {
           enabled: true,
           minClarity: _ctx.acousticRigorProfile.minClarity,
         ).copyWith(
+          pitchSmoothingMs: _ctx.acousticRigorProfile.pitchSmoothingMs,
           minConsecutiveFrames: _ctx.acousticRigorProfile.minConsecutiveFrames,
           maxCentsDeviation: _ctx.acousticRigorProfile.maxCentsDeviation,
         ),

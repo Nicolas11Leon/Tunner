@@ -225,12 +225,10 @@ class DjWorkstationDropHandler {
   ) async {
     final undoStack = _tryReadUndoStack(context);
     final normalized = deckId.toUpperCase() == 'B' ? 'B' : 'A';
-    final padType =
-        DjSamplerPadType.values[slotIndex % DjSamplerPadType.values.length];
+    final padType = DjSamplerPadType
+        .values[(slotIndex - 1) % DjSamplerPadType.values.length];
     final prevDeck = normalized == 'A' ? _vm.deckA : _vm.deckB;
-    final hadHotCue =
-        prevDeck.hotCues[slotIndex] != null ||
-        prevDeck.hotCues[slotIndex + 1] != null;
+    final hadHotCue = prevDeck.hotCues.containsKey(slotIndex);
     final prevLoopActive = prevDeck.isLoopActive;
 
     final samples = await _resolveSamplerPcm(payload, padType);
@@ -251,7 +249,7 @@ class DjWorkstationDropHandler {
       StudioDropUndoEntry(
         id: 'dj_hot_cue_${normalized.toLowerCase()}_${slotIndex}_${++_undoSeq}',
         description:
-            'Asignado "${payload.title}" a Hot Cue ${slotIndex + 1} (Deck $normalized)',
+            'Asignado "${payload.title}" a Hot Cue $slotIndex (Deck $normalized)',
         targetId: 'dj_hot_cue_${normalized.toLowerCase()}_$slotIndex',
         onUndo: () {
           if (!hadHotCue) {
@@ -276,8 +274,8 @@ class DjWorkstationDropHandler {
     );
 
     return StudioDropExecutionResult.ok(
-      'Asignado "${payload.title}" a Hot Cue ${slotIndex + 1} (Deck $normalized)',
-      undoLabel: 'Deshacer Hot Cue ${slotIndex + 1}',
+      'Asignado "${payload.title}" a Hot Cue $slotIndex (Deck $normalized)',
+      undoLabel: 'Deshacer Hot Cue $slotIndex',
     );
   }
 

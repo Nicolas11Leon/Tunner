@@ -69,7 +69,7 @@ class FullSongScore {
           : const SongForm(sections: []),
       chordTrack: json['chordTrack'] != null
           ? ChordTrack.fromJson(json['chordTrack'] as Map<String, dynamic>)
-          : const ChordTrack(entries: {}),
+          : ChordTrack(entries: {}),
     );
   }
 }

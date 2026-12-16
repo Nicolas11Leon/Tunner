@@ -110,16 +110,16 @@ void main() {
 
   group('UX Wave 4 - DjConsoleViewModel HotCues & Save To Disk Tests', () {
     test(
-      'Hot Cues 0..3 unificados encienden LEDs de acciones correspondientes',
+      'Hot Cues 1..4 unificados encienden LEDs de acciones correspondientes',
       () {
         final vm = DjConsoleViewModel();
         try {
-          // Asignar Hot Cue en slot 0
-          vm.triggerHotCue('A', 0);
-          expect(vm.activeLitActions.contains(DjAction.deckAHotCue1), isTrue);
-
           // Asignar Hot Cue en slot 1
           vm.triggerHotCue('A', 1);
+          expect(vm.activeLitActions.contains(DjAction.deckAHotCue1), isTrue);
+
+          // Asignar Hot Cue en slot 2
+          vm.triggerHotCue('A', 2);
           expect(vm.activeLitActions.contains(DjAction.deckAHotCue2), isTrue);
         } finally {
           vm.dispose();

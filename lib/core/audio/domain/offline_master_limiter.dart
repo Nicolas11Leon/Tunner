@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
+import 'audio_dsp_constants.dart';
 
 /// Limitador maestro look-ahead de fase cero para procesamiento offline.
 ///
@@ -9,19 +10,20 @@ import 'dart:typed_data';
 class OfflineMasterLimiter {
   /// Techo lineal por defecto: 0.998 (~ -0.017 dBFS). Evita desbordamiento en
   /// cuantizacion PCM 16/24-bit preservando > 0.99 de excursion dinamica util.
-  static const double defaultCeilingLinear = 0.998;
+  static const double defaultCeilingLinear = LimiterDspConstants.defaultCeiling;
 
   /// Ventana de anticipacion look-ahead: 5.0 ms (220 muestras a 44.1 kHz).
-  static const double defaultLookaheadMs = 5.0;
+  static const double defaultLookaheadMs =
+      LimiterDspConstants.defaultLookaheadMs;
 
   /// Constante de tiempo de ataque de envolvente: 1.5 ms para atenuacion suave
   /// de transitorios dentro de la ventana look-ahead.
-  static const double defaultAttackMs = 1.5;
+  static const double defaultAttackMs = LimiterDspConstants.defaultAttackMs;
 
   /// Constante de tiempo de recuperacion exponencial: 50.0 ms.
-  static const double defaultReleaseMs = 50.0;
+  static const double defaultReleaseMs = LimiterDspConstants.defaultReleaseMs;
 
-  static const double _minPeakDenom = 1e-12;
+  static const double _minPeakDenom = LimiterDspConstants.minimumPeak;
 
   const OfflineMasterLimiter._();
 
@@ -70,12 +72,26 @@ class OfflineMasterLimiter {
 
     final int lookaheadSamples = math.max(
       1,
-      (lookaheadMs * 0.001 * sr).round(),
+      (lookaheadMs * LimiterDspConstants.millisecondsToSeconds * sr).round(),
     );
     final double attackCoeff =
-        1.0 - math.exp(-1.0 / math.max(1.0, attackMs * 0.001 * sr));
+        1.0 -
+        math.exp(
+          -1.0 /
+              math.max(
+                1.0,
+                attackMs * LimiterDspConstants.millisecondsToSeconds * sr,
+              ),
+        );
     final double releaseCoeff =
-        1.0 - math.exp(-1.0 / math.max(1.0, releaseMs * 0.001 * sr));
+        1.0 -
+        math.exp(
+          -1.0 /
+              math.max(
+                1.0,
+                releaseMs * LimiterDspConstants.millisecondsToSeconds * sr,
+              ),
+        );
 
     // Magnitud de pico enlazada por trama
     final peaks = Float64List(len);

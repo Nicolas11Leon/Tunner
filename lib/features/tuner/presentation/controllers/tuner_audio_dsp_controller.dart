@@ -5,7 +5,9 @@ import 'package:tunner/core/music_domain/temperament_engine.dart';
 import '../../../../core/audio/domain/i_studio_audio_input_engine.dart';
 import '../../../acoustic_lab/domain/harmonic_series_analyzer.dart';
 import '../../../chord_analyzer/domain/chord_entity.dart';
+import '../../domain/tuning_session_statistics.dart';
 import '../../../chord_analyzer/domain/polyphonic_pitch_entity.dart';
+import '../../domain/note_hold_detector.dart';
 import '../acoustic_telemetry_bus.dart';
 import '../tuner_acoustic_telemetry.dart';
 import 'tuner_vm_context.dart';
@@ -14,8 +16,28 @@ import 'tuner_vm_context.dart';
 /// temperamentos históricos, afinación de referencia y publicación de telemetría.
 class TunerAudioDspController {
   final TunerVmContext _ctx;
+  final _noteHold = NoteHoldDetector();
+  final _holdClock = Stopwatch()..start();
 
-  TunerAudioDspController(this._ctx);
+  final ITuningStatisticsStore statisticsStore;
+  final _statistics = TuningStatisticsAccumulator();
+
+  TunerAudioDspController(this._ctx, this.statisticsStore);
+
+  Future<void> finishStatistics() async {
+    final session = _statistics.finish(DateTime.now());
+    if (session == null) return;
+    try {
+      await statisticsStore.append(session);
+    } catch (error, stack) {
+      _ctx.logger.warning(
+        'TunerViewModel',
+        'No se pudo guardar la estadística de afinación',
+        error: error,
+        stackTrace: stack,
+      );
+    }
+  }
 
   static String describeCaptureError(Object error) {
     if (error is MicrophonePermissionDeniedException) {
@@ -40,6 +62,7 @@ class TunerAudioDspController {
       if (error is MicrophonePermissionDeniedException ||
           error is TimeoutException ||
           error is StateError) {
+        unawaited(finishStatistics());
         _ctx.isRecording = false;
         _ctx.frequency = 0.0;
         _ctx.noteName = '--';
@@ -113,6 +136,13 @@ class TunerAudioDspController {
         );
       }
 
+      _noteHold.observe(
+        note: noteEntity.name,
+        cents: _ctx.cents,
+        elapsed: _holdClock.elapsed,
+      );
+
+      _statistics.observe(_ctx.activeInstrument.id, _ctx.cents);
       final diagnostic = _ctx.scaffoldingEngine.evaluateNote(
         centsDeviation: _ctx.cents,
         profile: _ctx.learnerProfile,
@@ -168,17 +198,20 @@ class TunerAudioDspController {
         );
       }
 
-      _ctx.vocalPedagogyController.processPitchFrame(
-        pitchHz: pitch,
-        cents: _ctx.cents,
-        noteName: noteEntity.name,
-      );
+      if (!_ctx.isVirtualLessonInputActive) {
+        _ctx.vocalPedagogyController.processPitchFrame(
+          pitchHz: pitch,
+          cents: _ctx.cents,
+          noteName: noteEntity.name,
+        );
+      }
 
       if (_ctx.isSmartInstrumentTuningActive && pitch > 20.0) {
         _ctx.onEvaluateSmartInstrumentFromPitch?.call(pitch);
       }
 
       _ctx.onValidatePerformance?.call();
+      _ctx.onRhythmPitchFrame?.call();
       publishPitchTelemetry();
       if (_ctx.isChordRecognitionActive) {
         publishChordTelemetry();
@@ -261,6 +294,7 @@ class TunerAudioDspController {
   }
 
   void recalculatePitchForActiveTemperament() {
+    _noteHold.reset();
     final noteEntity = NoteEntity.fromFrequency(
       _ctx.frequency,
       a4Ref: _ctx.referencePitch,
@@ -353,6 +387,7 @@ class TunerAudioDspController {
       }
 
       _ctx.onValidatePerformance?.call();
+      _ctx.onRhythmPitchFrame?.call();
       publishPitchTelemetry();
       _ctx.telemetryBus.publishClarity(_ctx.lastClarity);
       publishSpectrumTelemetry(
@@ -377,6 +412,7 @@ class TunerAudioDspController {
   Future<void> toggleRecording() async {
     if (_ctx.isRecording) {
       await _ctx.pitchService.stopRecording();
+      await finishStatistics();
       _ctx.silenceTimer?.cancel();
       _ctx.silenceTimer = null;
       _ctx.isRecording = false;
@@ -402,6 +438,7 @@ class TunerAudioDspController {
         _ctx.effectiveSampleRateHz = _ctx.pitchService.effectiveSampleRate
             .toDouble();
         _ctx.isRecording = true;
+        _statistics.start(DateTime.now());
         _ctx.consecutiveSilenceChecks = 0;
       } catch (e, st) {
         _ctx.isRecording = false;
@@ -466,6 +503,7 @@ class TunerAudioDspController {
 
   void updateTelemetry({bool immediate = false}) {
     if (_ctx.isDisposed) return;
+    if (!_ctx.isRecording || _ctx.frequency <= 0) _noteHold.reset();
     _ctx.telemetryBus.publishSnapshot(
       TunerAcousticTelemetry(
         frequency: _ctx.frequency,
@@ -473,6 +511,7 @@ class TunerAudioDspController {
         noteName: _ctx.noteName,
         micRmsLevel: _ctx.currentMicRmsLevel,
         isRecording: _ctx.isRecording,
+        isNoteHeld: _noteHold.isLocked,
       ),
       immediate: immediate,
     );

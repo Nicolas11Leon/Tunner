@@ -1,6 +1,9 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import '../../../audio_onboarding/domain/audio_onboarding_store.dart';
+import '../../../audio_onboarding/presentation/audio_onboarding.dart';
 import '../../../../core/design_system/studio_design_system.dart';
 import '../../../tuner_viewmodel.dart';
 import '../../../tuner/presentation/microphone_calibration_modal.dart';
@@ -124,6 +127,11 @@ class _StudioSettingsModalState extends State<StudioSettingsModal> {
               child: ListView(
                 padding: const EdgeInsets.all(16),
                 children: [
+                  if (context.read<AudioOnboardingStore?>() != null)
+                    TextButton(
+                      onPressed: () => AudioOnboardingDialog.show(context),
+                      child: const Text('Abrir guía de configuración de audio'),
+                    ),
                   // 1. Calibración de A4
                   _buildSectionHeader(
                     'FRECUENCIA DE CONCIERTO A4 (HERTZ)',

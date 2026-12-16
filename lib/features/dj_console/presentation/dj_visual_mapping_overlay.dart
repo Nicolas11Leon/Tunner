@@ -8,6 +8,7 @@ import '../domain/dj_action.dart';
 import '../domain/dj_hardware_skin_entity.dart';
 import '../domain/dj_keymap_profile_entity.dart';
 import '../domain/dj_skin_zone_entity.dart';
+import 'dj_cached_custom_paint.dart';
 import 'dj_hardware_console_painter.dart';
 
 /// Interactive vector overlay rendering real hardware DJ consoles and capturing keyboard/touch inputs.
@@ -78,6 +79,14 @@ class _DjVisualMappingOverlayState extends State<DjVisualMappingOverlay> {
     if (oldWidget.showKeyBadges != widget.showKeyBadges) {
       _showBadges = widget.showKeyBadges;
     }
+  }
+
+  Map<String, double> _controlValueSnapshot() {
+    final getValue = widget.getControlValue;
+    if (getValue == null) return const {};
+    return Map.unmodifiable({
+      for (final zone in widget.skin.zones) zone.id: getValue(zone),
+    });
   }
 
   @override
@@ -361,18 +370,20 @@ class _DjVisualMappingOverlayState extends State<DjVisualMappingOverlay> {
                   _lastPanPosition = null;
                 },
                 child: RepaintBoundary(
-                  child: CustomPaint(
+                  child: DjCachedCustomPaint(
                     size: Size(constraints.maxWidth, constraints.maxHeight),
-                    painter: DjHardwareConsolePainter(
-                      skin: widget.skin,
-                      selectedZone: widget.selectedZone,
-                      isLearnModeActive: widget.isLearnModeActive,
-                      jogRotationA: widget.jogRotationA,
-                      jogRotationB: widget.jogRotationB,
-                      keymapProfile: widget.keymapProfile,
-                      showKeyBadges: _showBadges,
-                      getControlValue: widget.getControlValue,
-                    ),
+                    painterBuilder: (textLayoutCache) =>
+                        DjHardwareConsolePainter(
+                          skin: widget.skin,
+                          selectedZone: widget.selectedZone,
+                          isLearnModeActive: widget.isLearnModeActive,
+                          jogRotationA: widget.jogRotationA,
+                          jogRotationB: widget.jogRotationB,
+                          keymapProfile: widget.keymapProfile,
+                          showKeyBadges: _showBadges,
+                          controlValues: _controlValueSnapshot(),
+                          textLayoutCache: textLayoutCache,
+                        ),
                   ),
                 ),
               );

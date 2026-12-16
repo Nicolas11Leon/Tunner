@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../../../core/audio/domain/audio_device_matrix_entity.dart';
+import '../../../../core/audio/domain/audio_engine_latency_metrics.dart';
 import '../../../../core/audio/domain/i_audio_transcoder_port.dart';
 import '../../../../core/channels/domain/i_studio_patchbay_routing_service.dart';
 import '../../../../core/design_system/studio_design_system.dart';
@@ -178,6 +179,7 @@ class MainShellContext {
   late final VoidCallback onMasterTogglePlayPause;
   late final VoidCallback onMasterStop;
   late final AudioDeviceMatrixEntity Function() getAudioMatrix;
+  late final AudioEngineLatencyMetrics Function() getAudioLatencyMetrics;
   late final Widget Function(VoidCallback onTap) buildMasterMeterPill;
   bool isTerminalOpen = false;
   late final TunnerOsKernel terminalKernel;

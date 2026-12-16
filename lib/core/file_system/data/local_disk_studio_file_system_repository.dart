@@ -1,24 +1,29 @@
 import 'dart:io';
 import 'dart:typed_data';
 import '../../logging/domain/i_studio_logger.dart';
+import '../domain/i_system_explorer_launcher.dart';
 import '../domain/i_workspace_seed_provider.dart';
 import '../domain/studio_file_system_node.dart';
 import '../domain/studio_file_system_repository.dart';
+import '../domain/workspace_relative_path.dart';
 import '../domain/studio_file_type.dart';
 import 'atomic_file_writer.dart';
+import 'process_system_explorer_launcher.dart';
 
 /// Implementación de producción para la persistencia real del sistema de archivos en disco (`dart:io`).
 /// Permite almacenar, escanear, leer, escribir, mover y renombrar físicamente archivos
 /// y carpetas en el almacenamiento local del usuario (`~/Documents/TunnerProjects`).
 class LocalDiskStudioFileSystemRepository
-    implements StudioFileSystemRepository {
+    implements
+        StudioFileSystemRepository,
+        IStudioWorkspaceFileStreamRepository {
   static const String trashFolderName = '.trash';
 
   final String? _customRootPath;
   final Future<Directory> Function()? _rootDirectoryProvider;
   final Future<String> Function()? _rootPathProvider;
   final IWorkspaceSeedProvider? _seedProvider;
-  final Future<bool> Function(String directoryPath)? _systemExplorerLauncher;
+  final ISystemExplorerLauncher _systemExplorerLauncher;
   final IStudioLogger _logger;
   final AtomicFileWriter _atomicFileWriter;
   String? _resolvedRootPath;
@@ -28,14 +33,15 @@ class LocalDiskStudioFileSystemRepository
     Future<Directory> Function()? rootDirectoryProvider,
     Future<String> Function()? rootPathProvider,
     IWorkspaceSeedProvider? seedProvider,
-    Future<bool> Function(String directoryPath)? systemExplorerLauncher,
+    ISystemExplorerLauncher? systemExplorerLauncher,
     IStudioLogger logger = const NoOpStudioLogger(),
     AtomicFileWriter atomicFileWriter = const AtomicFileWriter(),
   }) : _customRootPath = customRootPath,
        _rootDirectoryProvider = rootDirectoryProvider,
        _rootPathProvider = rootPathProvider,
        _seedProvider = seedProvider,
-       _systemExplorerLauncher = systemExplorerLauncher,
+       _systemExplorerLauncher =
+           systemExplorerLauncher ?? const ProcessSystemExplorerLauncher(),
        _logger = logger,
        _atomicFileWriter = atomicFileWriter;
 
@@ -93,29 +99,7 @@ class LocalDiskStudioFileSystemRepository
 
   /// Limpia la ruta relativa eliminando barras iniciales duplicadas y previene path traversal.
   String _normalizeRelativePath(String relPath) {
-    final normalized = relPath.replaceAll('\\', '/');
-    if (RegExp(r'^[A-Za-z]:').hasMatch(normalized)) {
-      throw ArgumentError(
-        'Ruta absoluta con letra de unidad no permitida: $relPath',
-      );
-    }
-    var clean = normalized;
-    while (clean.startsWith('/')) {
-      clean = clean.substring(1);
-    }
-    final rawSegments = clean.split('/');
-    final cleanSegments = <String>[];
-    for (final seg in rawSegments) {
-      if (seg == '..' || seg == '.' || seg.contains('\x00')) {
-        throw ArgumentError(
-          'Secuencia de Path Traversal no permitida: $relPath',
-        );
-      }
-      if (seg.isNotEmpty) {
-        cleanSegments.add(seg);
-      }
-    }
-    return cleanSegments.join('/');
+    return WorkspaceRelativePath.parse(relPath, allowRoot: true).value;
   }
 
   /// Resuelve y verifica que [relPath] permanezca estrictamente confinado dentro de [rootPath]
@@ -125,18 +109,7 @@ class LocalDiskStudioFileSystemRepository
     String rootPath, {
     bool allowRoot = false,
   }) {
-    final normRoot = rootPath
-        .replaceAll('\\', '/')
-        .replaceAll(RegExp(r'/+$'), '');
-    final normInput = relPath.replaceAll('\\', '/');
-    String relCandidate = normInput;
-    if (normInput == normRoot) {
-      relCandidate = '';
-    } else if (normInput.startsWith('$normRoot/')) {
-      relCandidate = normInput.substring(normRoot.length + 1);
-    }
-
-    final cleanRel = _normalizeRelativePath(relCandidate);
+    final cleanRel = _normalizeRelativePath(relPath);
     if (!allowRoot && cleanRel.isEmpty) {
       throw ArgumentError(
         'No se permite operar directamente sobre la raiz del espacio de trabajo',
@@ -349,6 +322,80 @@ class LocalDiskStudioFileSystemRepository
   }
 
   @override
+  Future<void> saveStream({
+    required String relativePath,
+    required Stream<List<int>> chunks,
+  }) async {
+    final rootPath = await getRootPath();
+    final safePath = _resolveSafePath(relativePath, rootPath);
+    final target = File(safePath);
+    await target.parent.create(recursive: true);
+    final temp = File(
+      '$safePath.partial-${DateTime.now().microsecondsSinceEpoch}',
+    );
+    final sink = temp.openWrite();
+    try {
+      await for (final chunk in chunks) {
+        sink.add(chunk);
+      }
+      await sink.flush();
+      await sink.close();
+      await temp.rename(safePath);
+    } catch (error, stackTrace) {
+      try {
+        await sink.close();
+      } catch (_) {
+        // Keep the original stream or filesystem failure.
+      }
+      try {
+        if (await temp.exists()) await temp.delete();
+      } catch (_) {
+        // The original failure is more useful than secondary cleanup errors.
+      }
+      Error.throwWithStackTrace(error, stackTrace);
+    }
+  }
+
+  @override
+  Future<String> resolveExistingFilePath(String relativePath) async {
+    final safePath = _resolveSafePath(relativePath, await getRootPath());
+    final file = File(safePath);
+    if (!await file.exists()) {
+      throw FileSystemException('El archivo físico no existe', safePath);
+    }
+    final resolved = await file.resolveSymbolicLinks();
+    final root = Directory(await getRootPath()).resolveSymbolicLinksSync();
+    final rootPrefix = root.endsWith(Platform.pathSeparator)
+        ? root
+        : '$root${Platform.pathSeparator}';
+    if (resolved != root && !resolved.startsWith(rootPrefix)) {
+      throw FileSystemException(
+        'El archivo resuelto sale del workspace',
+        resolved,
+      );
+    }
+    return resolved;
+  }
+
+  @override
+  Future<void> removeFile(String relativePath) async {
+    final path = _resolveSafePath(relativePath, await getRootPath());
+    final entityType = FileSystemEntity.typeSync(path, followLinks: false);
+    if (entityType == FileSystemEntityType.notFound) return;
+    if (entityType == FileSystemEntityType.directory) {
+      throw FileSystemException(
+        'Se esperaba un archivo, no un directorio',
+        path,
+      );
+    }
+    if (entityType == FileSystemEntityType.link) {
+      await Link(path).delete();
+      return;
+    }
+    await File(path).delete();
+  }
+
+  @override
   Future<Uint8List> readFile(String relativePath) async {
     final rootPath = await getRootPath();
     final safePath = _resolveSafePath(relativePath, rootPath);
@@ -482,10 +529,14 @@ class LocalDiskStudioFileSystemRepository
 
   @override
   Future<bool> openInSystemExplorer(String relativePath) async {
+    final workspacePath = WorkspaceRelativePath.parse(
+      relativePath,
+      allowRoot: true,
+    );
     try {
       final rootPath = await getRootPath();
       final safePath = _resolveSafePath(
-        relativePath,
+        workspacePath.rooted,
         rootPath,
         allowRoot: true,
       );
@@ -502,29 +553,7 @@ class LocalDiskStudioFileSystemRepository
         targetDirPath = dir.path;
       }
 
-      if (_systemExplorerLauncher != null) {
-        return await _systemExplorerLauncher(targetDirPath);
-      }
-
-      if (Platform.isLinux) {
-        await Process.start('xdg-open', [
-          targetDirPath,
-        ], mode: ProcessStartMode.detached);
-        return true;
-      }
-      if (Platform.isMacOS) {
-        await Process.start('open', [
-          targetDirPath,
-        ], mode: ProcessStartMode.detached);
-        return true;
-      }
-      if (Platform.isWindows) {
-        await Process.start('explorer', [
-          targetDirPath,
-        ], mode: ProcessStartMode.detached);
-        return true;
-      }
-      return false;
+      return await _systemExplorerLauncher.openDirectory(targetDirPath);
     } catch (e, st) {
       _logger.warning(
         'LocalDiskStudioFileSystemRepository',

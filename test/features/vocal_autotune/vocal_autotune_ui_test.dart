@@ -113,6 +113,105 @@ void main() {
       expect(viewModel.autoTuneConfig.correctionAmount, equals(1.0));
     });
 
+    testWidgets('A/B bypass restores the previous wet mix', (tester) async {
+      viewModel.updateAutoTuneConfig(
+        const AutoTuneConfigEntity(isEnabled: true, leadVocalMix: 0.42),
+      );
+      await tester.pumpWidget(createTestApp(const VocalAutoTuneModal()));
+      await tester.pump();
+
+      final bypass = find.byKey(const Key('btn_autotune_ab_bypass_toggle'));
+      expect(find.text('A/B: ESCUCHANDO AUTOTUNE (WET)'), findsOneWidget);
+
+      await tester.tap(bypass);
+      await tester.pump();
+      expect(viewModel.autoTuneConfig.leadVocalMix, 0.0);
+      expect(find.text('A/B: ESCUCHANDO ORIGINAL (DRY)'), findsOneWidget);
+
+      await tester.tap(bypass);
+      await tester.pump();
+      expect(viewModel.autoTuneConfig.leadVocalMix, 0.42);
+      expect(find.text('A/B: ESCUCHANDO AUTOTUNE (WET)'), findsOneWidget);
+    });
+
+    testWidgets('A/B bypass uses full wet mix when the prior mix is zero', (
+      tester,
+    ) async {
+      viewModel.updateAutoTuneConfig(
+        const AutoTuneConfigEntity(isEnabled: true, leadVocalMix: 0.0),
+      );
+      await tester.pumpWidget(createTestApp(const VocalAutoTuneModal()));
+      await tester.pump();
+
+      final bypass = find.byKey(const Key('btn_autotune_ab_bypass_toggle'));
+      await tester.tap(bypass);
+      await tester.pump();
+      await tester.tap(bypass);
+      await tester.pump();
+
+      expect(viewModel.autoTuneConfig.leadVocalMix, 1.0);
+      expect(find.text('A/B: ESCUCHANDO AUTOTUNE (WET)'), findsOneWidget);
+    });
+
+    testWidgets('Selecting a preset while bypassed applies its wet config', (
+      tester,
+    ) async {
+      viewModel.updateAutoTuneConfig(
+        const AutoTuneConfigEntity(isEnabled: true, leadVocalMix: 0.35),
+      );
+      await tester.pumpWidget(createTestApp(const VocalAutoTuneModal()));
+      await tester.pump();
+
+      await tester.tap(find.byKey(const Key('btn_autotune_ab_bypass_toggle')));
+      await tester.pump();
+      final hardTune = find.byKey(const Key('preset_hard_tune'));
+      await tester.ensureVisible(hardTune);
+      await tester.tap(hardTune);
+      await tester.pump();
+
+      expect(viewModel.autoTuneConfig.retuneSpeedMs, 0.0);
+      expect(viewModel.autoTuneConfig.leadVocalMix, greaterThan(0.0));
+      expect(find.text('A/B: ESCUCHANDO AUTOTUNE (WET)'), findsOneWidget);
+    });
+
+    testWidgets('Wet slider exits bypass when a positive mix is selected', (
+      tester,
+    ) async {
+      viewModel.updateAutoTuneConfig(
+        const AutoTuneConfigEntity(isEnabled: true, leadVocalMix: 0.42),
+      );
+      await tester.pumpWidget(createTestApp(const VocalAutoTuneModal()));
+      await tester.pump();
+      final bypass = find.byKey(const Key('btn_autotune_ab_bypass_toggle'));
+      await tester.tap(bypass);
+      await tester.pump();
+
+      final mixSlider = find.byKey(const Key('lead_vocal_mix_slider'));
+      await tester.ensureVisible(mixSlider);
+      await tester.drag(mixSlider, const Offset(90, 0));
+      await tester.pump();
+
+      expect(viewModel.autoTuneConfig.leadVocalMix, greaterThan(0.0));
+      expect(find.text('A/B: ESCUCHANDO AUTOTUNE (WET)'), findsOneWidget);
+    });
+
+    testWidgets('Formant preservation switch updates the DSP configuration', (
+      tester,
+    ) async {
+      await tester.pumpWidget(createTestApp(const VocalAutoTuneModal()));
+      await tester.pump();
+      final formantSwitch = find.byKey(
+        const Key('formant_preservation_switch'),
+      );
+      await tester.ensureVisible(formantSwitch);
+
+      expect(viewModel.autoTuneConfig.formantPreservation, isTrue);
+      await tester.tap(formantSwitch);
+      await tester.pump();
+
+      expect(viewModel.autoTuneConfig.formantPreservation, isFalse);
+    });
+
     testWidgets('Tapping scale root chip updates scaleRoot to Re (D)', (
       tester,
     ) async {

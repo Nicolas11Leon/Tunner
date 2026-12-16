@@ -7,8 +7,10 @@ import '../../../../core/channels/presentation/studio_modular_plug_widget.dart';
 import '../../domain/dj_action.dart';
 import '../../domain/dj_deck_entity.dart';
 import '../dj_track_loader_modal.dart';
+import '../dj_beatgrid_editor.dart';
 import 'dj_deck_transport_row.dart';
 import 'dj_hot_cue_pad_grid.dart';
+import 'dj_quantize_button.dart';
 import '../vector_jog_wheel.dart';
 import 'dj_workstation_controller.dart';
 import 'dj_workstation_quick_chips.dart';
@@ -252,6 +254,16 @@ class DjWorkstationDeckPanel {
               scrollDirection: Axis.horizontal,
               child: Row(
                 children: [
+                  TextButton.icon(
+                    onPressed: () =>
+                        showDjBeatGridEditor(context, ctrl.viewModel, deckId),
+                    icon: const StudioIcon(
+                      StudioIconId.uiAutomations,
+                      size: 16,
+                    ),
+                    label: const Text('Beatgrid'),
+                  ),
+                  DjQuantizeButton(viewModel: ctrl.viewModel, deck: deck),
                   DjQuickLoadChip(
                     label: 'Elisa 126',
                     color: accentColor,
@@ -647,6 +659,8 @@ class DjWorkstationDeckPanel {
               onTriggerHotCue: (idx) =>
                   ctrl.viewModel.triggerHotCue(deckId, idx),
               onClearHotCue: (idx) => ctrl.viewModel.clearHotCue(deckId, idx),
+              onEditHotCue: (idx, style) =>
+                  ctrl.viewModel.setHotCueStyle(deckId, idx, style),
               onDropOnPad: (idx, payload, action, modifier) =>
                   ctrl.dropHandler.handleHotCuePadDrop(
                     context,

@@ -20,6 +20,7 @@ import '../core/audio/infrastructure/studio_master_dsp_chain.dart';
 import '../core/dsl/domain/studio_os_audio_kernel.dart';
 import '../core/dsl/infrastructure/studio_os_audio_kernel_bridge.dart';
 import '../core/file_system/data/local_disk_studio_file_system_repository.dart';
+import '../core/file_system/data/process_system_explorer_launcher.dart';
 import '../core/file_system/data/posix_file_gateway.dart';
 import '../core/file_system/domain/i_platform_file_gateway.dart';
 import '../core/file_system/domain/i_workspace_seed_provider.dart';
@@ -27,6 +28,7 @@ import '../core/file_system/domain/studio_file_system_repository.dart';
 import '../core/logging/domain/i_studio_logger.dart';
 import '../core/logging/infrastructure/studio_stderr_logger.dart';
 import '../core/terminal/application/tunner_os_kernel.dart';
+import '../core/terminal/domain/i_terminal_audio_kernel_bridge.dart';
 import '../features/pedagogy_report/infrastructure/pedagogical_report_pdf_generator.dart';
 import '../features/audio_synthesizer/data/memory_audio_synthesizer_service.dart';
 import '../features/audio_synthesizer/data/stem_export_persistence_service.dart';
@@ -44,6 +46,7 @@ import '../features/sheet_music/domain/score_playback_coordinator.dart';
 import '../features/song_library/domain/song_decomposer_service.dart';
 import '../features/universal_importer/data/universal_score_importer_service.dart';
 import 'headless_terminal_feature_adapters.dart';
+import 'terminal_audio_kernel_adapter.dart';
 
 /// Composition Root 100% Pure Dart para ejecucion headless (CLI, servidores MCP y pruebas).
 ///
@@ -82,7 +85,7 @@ class HeadlessCompositionRoot {
   bool _isDisposed = false;
 
   /// Puente DSL-audio enlazado al [terminalKernel].
-  StudioOsAudioKernelBridge get kernelBridge => terminalKernel.kernelBridge;
+  ITerminalAudioKernelBridge get kernelBridge => terminalKernel.kernelBridge;
 
   /// Indica si el grafo ya fue liberado mediante [dispose].
   bool get isDisposed => _isDisposed;
@@ -120,7 +123,7 @@ class HeadlessCompositionRoot {
   /// Construye un grafo completo de dependencias Pure Dart aislado sobre [workspaceDirectory].
   factory HeadlessCompositionRoot({
     required Directory workspaceDirectory,
-    IStudioLogger logger = StudioStderrLogger.instance,
+    IStudioLogger logger = const StudioStderrLogger(),
     IPlatformFileGateway? platformFileGateway,
     ILocalPersistenceService? persistenceService,
     INativeDspBridge? nativeDspBridge,
@@ -173,6 +176,7 @@ class HeadlessCompositionRoot {
           customRootPath: workspaceDirectory.path,
           seedProvider: workspaceSeedProvider,
           logger: logger,
+          systemExplorerLauncher: const ProcessSystemExplorerLauncher(),
         );
 
     final voicePool = PolyphonicVoicePool();
@@ -186,6 +190,12 @@ class HeadlessCompositionRoot {
     final vocalPedagogyAdapter = const VocalPedagogyTerminalAdapter();
 
     final dslAudioKernel = StudioOsAudioKernel();
+    final terminalDslBridge = StudioOsAudioKernelBridge(
+      kernel: dslAudioKernel,
+      matrixService: matrix,
+      synthVoicePool: voicePool,
+      clockService: clock,
+    );
     final osKernel = TunnerOsKernel(
       outputEngine: outEngine,
       inputEngine: inEngine,
@@ -199,6 +209,8 @@ class HeadlessCompositionRoot {
       nativeDspBridge: dspBridge,
       masterDspChain: dspChain,
       audioKernel: dslAudioKernel,
+      kernelBridge: TerminalAudioKernelAdapter(terminalDslBridge),
+      heavyComputeRunner: const IsolateHeavyComputeRunner(),
     );
 
     final scoreImporter = UniversalScoreImporterService(logger: logger);

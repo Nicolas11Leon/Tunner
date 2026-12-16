@@ -2,6 +2,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import '../../../core/design_system/studio_design_system.dart';
 import '../../../core/design_system/atoms/studio_rotary_knob.dart';
+import '../../../core/design_system/atoms/studio_adjustable_focus.dart';
 import '../../../core/design_system/atoms/studio_stereo_vu_meter.dart';
 import '../domain/dj_deck_entity.dart';
 import '../domain/dj_fader_law.dart';
@@ -214,6 +215,7 @@ class DjVerticalChannelStrip extends StatelessWidget {
                   // Fader vertical de volumen táctil de alta fluidez y respuesta
                   StudioTactileVerticalFader(
                     value: deck.volume,
+                    label: 'Volumen deck $deckId',
                     accentColor: accentColor,
                     height: 110,
                     width: 36,
@@ -286,6 +288,7 @@ class DjVerticalChannelStrip extends StatelessWidget {
 /// rueda del mouse (scroll), pulsadores rápidos de incremento/decremento y mute directo.
 class StudioTactileVerticalFader extends StatelessWidget {
   final double value;
+  final String label;
   final ValueChanged<double> onChanged;
   final Color accentColor;
   final double height;
@@ -294,6 +297,7 @@ class StudioTactileVerticalFader extends StatelessWidget {
   const StudioTactileVerticalFader({
     super.key,
     required this.value,
+    this.label = 'Fader',
     required this.onChanged,
     required this.accentColor,
     this.height = 110.0,
@@ -301,7 +305,14 @@ class StudioTactileVerticalFader extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => StudioAdjustableFocus(
+    label: label,
+    value: value.clamp(0.0, 1.0),
+    onChanged: onChanged,
+    child: _buildFader(context),
+  );
+
+  Widget _buildFader(BuildContext context) {
     final tokens = StudioThemeScope.tokensOf(context);
     final clampedVal = value.clamp(0.0, 1.0);
 

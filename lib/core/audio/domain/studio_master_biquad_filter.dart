@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'audio_dsp_constants.dart';
 
 /// Tipo de filtro digital de segundo orden (Biquad).
 enum StudioBiquadType {
@@ -52,8 +53,8 @@ class StudioMasterBiquadFilter {
     required this.type,
     required double frequency,
     required double gainDb,
-    double q = 0.70710678, // Butterworth Q
-    int sampleRate = 44100,
+    double q = BiquadDspConstants.butterworthQ,
+    int sampleRate = BiquadDspConstants.defaultSampleRate,
   }) : _frequency = frequency,
        _gainDb = gainDb,
        _q = q,
@@ -78,25 +79,25 @@ class StudioMasterBiquadFilter {
 
   /// Crea un filtro Low Shelf centrado típicamente en 100 Hz.
   factory StudioMasterBiquadFilter.lowShelf({
-    double frequency = 100.0,
+    double frequency = BiquadDspConstants.lowShelfHz,
     double gainDb = 0.0,
-    int sampleRate = 44100,
+    int sampleRate = BiquadDspConstants.defaultSampleRate,
   }) {
     return StudioMasterBiquadFilter(
       type: StudioBiquadType.lowShelf,
       frequency: frequency,
       gainDb: gainDb,
-      q: 0.70710678,
+      q: BiquadDspConstants.butterworthQ,
       sampleRate: sampleRate,
     );
   }
 
   /// Crea un filtro paramétrico Peaking Bell centrado típicamente en 1000 Hz.
   factory StudioMasterBiquadFilter.peaking({
-    double frequency = 1000.0,
+    double frequency = BiquadDspConstants.peakingHz,
     double gainDb = 0.0,
     double q = 1.0,
-    int sampleRate = 44100,
+    int sampleRate = BiquadDspConstants.defaultSampleRate,
   }) {
     return StudioMasterBiquadFilter(
       type: StudioBiquadType.peaking,
@@ -109,27 +110,33 @@ class StudioMasterBiquadFilter {
 
   /// Crea un filtro High Shelf centrado típicamente en 8000 Hz.
   factory StudioMasterBiquadFilter.highShelf({
-    double frequency = 8000.0,
+    double frequency = BiquadDspConstants.highShelfHz,
     double gainDb = 0.0,
-    int sampleRate = 44100,
+    int sampleRate = BiquadDspConstants.defaultSampleRate,
   }) {
     return StudioMasterBiquadFilter(
       type: StudioBiquadType.highShelf,
       frequency: frequency,
       gainDb: gainDb,
-      q: 0.70710678,
+      q: BiquadDspConstants.butterworthQ,
       sampleRate: sampleRate,
     );
   }
 
   /// Derivación matemática de los coeficientes de Robert Bristow-Johnson (RBJ)
   void _calculateCoefficients() {
-    final clampedFreq = frequency.clamp(10.0, (sampleRate / 2.0) - 100.0);
+    final clampedFreq = frequency.clamp(
+      BiquadDspConstants.minimumFrequencyHz,
+      (sampleRate / 2.0) - BiquadDspConstants.nyquistGuardHz,
+    );
     final a = math.pow(10.0, gainDb / 40.0).toDouble(); // sqrt(linearGain)
     final w0 = 2.0 * math.pi * clampedFreq / sampleRate;
     final cosW0 = math.cos(w0);
     final sinW0 = math.sin(w0);
-    final alpha = sinW0 / (2.0 * q.clamp(0.1, 10.0));
+    final alpha =
+        sinW0 /
+        (2.0 *
+            q.clamp(BiquadDspConstants.minimumQ, BiquadDspConstants.maximumQ));
 
     double b0Raw = 1.0;
     double b1Raw = 0.0;
@@ -169,7 +176,7 @@ class StudioMasterBiquadFilter {
         break;
     }
 
-    if (a0Raw.abs() > 0.0000001) {
+    if (a0Raw.abs() > BiquadDspConstants.minimumNormalizationDenominator) {
       _b0 = b0Raw / a0Raw;
       _b1 = b1Raw / a0Raw;
       _b2 = b2Raw / a0Raw;
@@ -186,7 +193,7 @@ class StudioMasterBiquadFilter {
 
   /// Procesa una muestra estéreo [xL, xR] y retorna la muestra filtrada [yL, yR].
   (double, double) processStereoSample(double xL, double xR) {
-    if (gainDb.abs() < 0.001) {
+    if (gainDb.abs() < BiquadDspConstants.neutralGainToleranceDb) {
       return (xL, xR); // Ganancia plana (Bypass matemático instantáneo)
     }
 

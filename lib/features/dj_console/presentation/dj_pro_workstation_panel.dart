@@ -1,3 +1,6 @@
+import 'widgets/dj_beat_jump_controls.dart';
+import 'widgets/dj_quantize_button.dart';
+import 'widgets/dj_loop_roll_controls.dart';
 import 'package:flutter/material.dart';
 import '../../../core/design_system/studio_design_system.dart';
 import '../domain/dj_deck_entity.dart';
@@ -6,8 +9,8 @@ import '../domain/dj_loop_and_slip_engine.dart';
 import '../domain/dj_sampler_bank_entity.dart';
 import '../domain/dj_smart_automix_engine.dart';
 import '../domain/dj_stem_isolation_entity.dart';
+import 'dj_zoomable_waveform.dart';
 import 'dj_console_view_model.dart';
-import 'dj_parallel_waveform_painter.dart';
 
 /// Standalone Pro DJ Workstation Panel providing:
 /// 1. Dual Parallel RGB Waveforms + Beatgrid + Phase Meter
@@ -45,14 +48,12 @@ class DjProWorkstationPanel extends StatelessWidget {
           // 1. Parallel RGB Waveforms + Phase Meter
           SizedBox(
             height: 112,
-            child: CustomPaint(
+            child: DjZoomableWaveform(
               key: const Key('parallel_rgb_waveform_canvas'),
-              painter: DjParallelWaveformPainter(
-                deckA: vm.deckA,
-                deckB: vm.deckB,
-                waveformA: vm.waveformA,
-                waveformB: vm.waveformB,
-              ),
+              deckA: vm.deckA,
+              deckB: vm.deckB,
+              waveformA: vm.waveformA,
+              waveformB: vm.waveformB,
             ),
           ),
           const SizedBox(height: 10),
@@ -190,7 +191,9 @@ class DjProWorkstationPanel extends StatelessWidget {
                     ),
                     selected: vm.cueMonitor.isSplitCueActive,
                     selectedColor: Colors.amber,
-                    onSelected: (_) => vm.toggleSplitCue(),
+                    onSelected: vm.supportsSplitCue
+                        ? (_) => vm.toggleSplitCue()
+                        : null,
                   ),
                 ],
               ),
@@ -488,6 +491,12 @@ class DjProWorkstationPanel extends StatelessWidget {
             runSpacing: 4,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
+              DjQuantizeButton(viewModel: vm, deck: deck),
+              DjLoopRollControls(
+                viewModel: vm,
+                deckId: deckId,
+                beats: deck.loopBeats,
+              ),
               OutlinedButton(
                 key: Key('deck_${deckId}_loop_halve_btn'),
                 onPressed: () => vm.halveLoop(deckId),
@@ -563,31 +572,9 @@ class DjProWorkstationPanel extends StatelessWidget {
                   style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.bold),
                 ),
               ),
-              IconButton(
-                key: Key('deck_${deckId}_jump_back_btn'),
-                icon: const StudioIcon(
-                  StudioIconId.transportRewind,
-                  size: 15,
-                  color: Colors.white70,
-                  tintCustomAsset: true,
-                ),
-                padding: EdgeInsets.zero,
-                constraints: const BoxConstraints(minWidth: 26, minHeight: 26),
-                tooltip: 'Beat Jump -4',
-                onPressed: () => vm.beatJump(deckId, -4.0),
-              ),
-              IconButton(
-                key: Key('deck_${deckId}_jump_fwd_btn'),
-                icon: const StudioIcon(
-                  StudioIconId.transportForward,
-                  size: 15,
-                  color: Colors.white70,
-                  tintCustomAsset: true,
-                ),
-                padding: EdgeInsets.zero,
-                constraints: const BoxConstraints(minWidth: 26, minHeight: 26),
-                tooltip: 'Beat Jump +4',
-                onPressed: () => vm.beatJump(deckId, 4.0),
+              DjBeatJumpControls(
+                deckId: deckId,
+                onJump: (beats) => vm.beatJump(deckId, beats),
               ),
             ],
           ),
@@ -606,25 +593,49 @@ class DjProWorkstationPanel extends StatelessWidget {
   ) {
     final isMuted = deck.stems.isMuted(type);
     return Expanded(
-      child: ElevatedButton(
-        key: Key('deck_${deckId}_stem_${type.name}_btn'),
-        onPressed: () => viewModel.toggleStem(deckId, type),
-        style: ElevatedButton.styleFrom(
-          backgroundColor: isMuted
-              ? tokens.elevatedSurface
-              : stemColor.withAlpha(210),
-          foregroundColor: isMuted ? Colors.white38 : Colors.black,
-          padding: const EdgeInsets.symmetric(vertical: 4),
-          minimumSize: const Size(0, 28),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(5),
-            side: BorderSide(color: isMuted ? tokens.borderSubtle : stemColor),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          ElevatedButton(
+            key: Key('deck_${deckId}_stem_${type.name}_btn'),
+            onPressed: () => viewModel.toggleStem(deckId, type),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: isMuted
+                  ? tokens.elevatedSurface
+                  : stemColor.withAlpha(210),
+              foregroundColor: isMuted ? Colors.white38 : Colors.black,
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              minimumSize: const Size(0, 28),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(5),
+                side: BorderSide(
+                  color: isMuted ? tokens.borderSubtle : stemColor,
+                ),
+              ),
+            ),
+            child: Text(
+              label,
+              style: const TextStyle(fontSize: 9, fontWeight: FontWeight.bold),
+            ),
           ),
-        ),
-        child: Text(
-          label,
-          style: const TextStyle(fontSize: 9, fontWeight: FontWeight.bold),
-        ),
+          Builder(
+            builder: (context) => SliderTheme(
+              data: SliderTheme.of(context).copyWith(
+                trackHeight: 2,
+                thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 5),
+                overlayShape: const RoundSliderOverlayShape(overlayRadius: 12),
+              ),
+              child: Slider(
+                key: Key('deck_${deckId}_stem_${type.name}_gain'),
+                value: deck.stems.gain(type),
+                semanticFormatterCallback: (value) =>
+                    '${(value * 100).round()}%',
+                onChanged: (value) =>
+                    viewModel.setStemGain(deckId, type, value),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

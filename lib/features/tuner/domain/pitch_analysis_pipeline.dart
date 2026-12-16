@@ -3,13 +3,17 @@ import 'dart:typed_data';
 
 import '../../../core/audio/domain/ffi/i_native_dsp_bridge.dart';
 import '../../../core/audio/domain/radix2_fft_engine.dart';
+import 'i_native_spectrum_worker.dart';
 import '../../acoustic_lab/domain/harmonic_series_analyzer.dart';
 import '../../chord_analyzer/domain/chord_entity.dart';
 import '../../chord_analyzer/domain/chroma_vector_calculator.dart';
 import '../../chord_analyzer/domain/polyphonic_chord_recognizer.dart';
 import '../../chord_analyzer/domain/polyphonic_multitone_detector.dart';
 import '../../chord_analyzer/domain/polyphonic_pitch_entity.dart';
+import 'adaptive_noise_gate.dart';
 import 'instrument_acoustic_filter.dart';
+import 'instrument_bandpass_filter.dart';
+import 'pitch_stability_filter.dart';
 import 'package:tunner/core/music_domain/mcleod_pitch_method.dart';
 import 'microphone_calibration_models.dart';
 import 'pcm16_chunk_decoder.dart';
@@ -69,7 +73,10 @@ class PitchPipelineOutput {
 /// [processPcm16] no reserva arreglos de tamano $O(N)$.
 class PitchAnalysisPipeline {
   final SignalConditioningFilter _filter = SignalConditioningFilter();
+  final AdaptiveNoiseGate _noiseGate = AdaptiveNoiseGate();
+  final InstrumentBandpassFilter _bandpass = InstrumentBandpassFilter();
   final ToneLockTracker _toneLock = ToneLockTracker();
+  final PitchStabilityFilter _pitchStability = PitchStabilityFilter();
   final Pcm16ChunkDecoder _decoder = Pcm16ChunkDecoder();
   final McleodScratch _mpmScratch = McleodScratch();
   final Float64List _telemetryWindow = Float64List(
@@ -86,6 +93,7 @@ class PitchAnalysisPipeline {
   final Float64List _chromaMidiScratch = Float64List(128);
 
   final INativeDspBridge? _bridge;
+  final INativeSpectrumWorker? _spectrumWorker;
 
   InstrumentAcousticFilterConfig _filterConfig =
       InstrumentAcousticFilterConfig.universal();
@@ -105,10 +113,15 @@ class PitchAnalysisPipeline {
   late Radix2FftEngine _fftEngine;
   int _filled = 0;
   int _rmsThrottleCounter = 0;
+  int _nativeSpectrumFramesObserved = 0;
 
-  PitchAnalysisPipeline({int sampleRate = 44100, INativeDspBridge? bridge})
-    : _bridge = bridge,
-      _sampleRate = sampleRate {
+  PitchAnalysisPipeline({
+    int sampleRate = 44100,
+    INativeDspBridge? bridge,
+    INativeSpectrumWorker? spectrumWorker,
+  }) : _bridge = bridge,
+       _spectrumWorker = spectrumWorker,
+       _sampleRate = sampleRate {
     _mpm = McleodPitchMethod(
       minClarity: TunerDspConstants.workerMinClarity,
       bridge: _bridge,
@@ -121,6 +134,7 @@ class PitchAnalysisPipeline {
       TunerDspConstants.spectralWindowSamples(_sampleRate),
     );
     _applyGeometry(resetSliding: true);
+    _bandpass.configure(_filterConfig, _sampleRate);
   }
 
   /// Indica si el pipeline delega la NSDF por FFT al puente nativo C FFI.
@@ -159,6 +173,9 @@ class PitchAnalysisPipeline {
   /// Identidad de las tablas de coseno precalculadas de la FFT.
   Object get fftCosTableIdentity => _fftEngine.cosTableIdentity;
 
+  /// Count of fresh native snapshots consumed by this pipeline instance.
+  int get nativeSpectrumFramesObserved => _nativeSpectrumFramesObserved;
+
   void _applyGeometry({required bool resetSliding}) {
     final newWindowSize = TunerDspConstants.analysisWindowSamples(
       _sampleRate,
@@ -192,7 +209,50 @@ class PitchAnalysisPipeline {
     if (_fftEngine.fftSize != _spectralWindowSize) {
       _fftEngine = Radix2FftEngine(_spectralWindowSize);
     }
+    _spectrumWorker?.configure(
+      fftSize: _spectralWindowSize,
+      sampleRate: _sampleRate,
+    );
     _hopSize = newHopSize;
+  }
+
+  /// Sends a copy to the optional worker for measurement, but always computes
+  /// the current frame with Dart. The worker has no source-frame correlation
+  /// contract yet, so consuming its latest snapshot could use stale audio.
+  Float64List _computeMagnitudeSpectrum(int length) {
+    final start = _filled - length;
+    final worker = _spectrumWorker;
+    if (worker != null &&
+        worker.isAvailable &&
+        worker.fftSize == _fftEngine.fftSize &&
+        worker.sampleRate == _sampleRate) {
+      worker.submit(_sliding, start: start, length: length);
+      if (worker.readLatest() == _fftEngine.magnitudes.length) {
+        _nativeSpectrumFramesObserved++;
+      }
+    }
+    return _fftEngine.computeMagnitudeSpectrum(
+      _sliding,
+      start: start,
+      length: length,
+    );
+  }
+
+  /// Releases an optional native worker. Call after stopping input delivery.
+  void dispose() {
+    _spectrumWorker?.dispose();
+  }
+
+  /// Descarta historia acústica al entrar en reposo; conserva buffers y coeficientes.
+  void resetForSilence() {
+    _filled = 0;
+    _rmsThrottleCounter = 0;
+    _decoder.reset();
+    _filter.reset();
+    _bandpass.reset();
+    _toneLock.reset();
+    _pitchStability.reset();
+    _chordRecognizer.reset();
   }
 
   /// Fija la frecuencia de muestreo efectiva. Si cambia, recalcula la ventana
@@ -200,9 +260,12 @@ class PitchAnalysisPipeline {
   void setSampleRate(int sampleRate) {
     if (sampleRate <= 0 || sampleRate == _sampleRate) return;
     _sampleRate = sampleRate;
+    _bandpass.configure(_filterConfig, _sampleRate);
     _applyGeometry(resetSliding: true);
     _filter.reset();
+    _noiseGate.reset();
     _toneLock.reset();
+    _pitchStability.reset();
     _chordRecognizer.reset();
     _decoder.reset();
   }
@@ -226,6 +289,7 @@ class PitchAnalysisPipeline {
     _gain = profile.digitalGain;
     _enableDcBlocker = profile.enableDcBlocker;
     _filter.calibratedDcOffset = profile.calibratedDcOffset;
+    _noiseGate.reset(minimum: profile.noiseGateThreshold);
     _mpm = McleodPitchMethod(
       silenceThreshold: profile.noiseGateThreshold,
       minClarity: _effectiveMinClarity,
@@ -233,10 +297,12 @@ class PitchAnalysisPipeline {
     );
     _filter.reset();
     _toneLock.reset();
+    _pitchStability.reset();
   }
 
   void applyInstrumentFilter(InstrumentAcousticFilterConfig config) {
     _filterConfig = config;
+    _bandpass.configure(config, _sampleRate);
     _mpm = McleodPitchMethod(
       silenceThreshold: _mpm.silenceThreshold,
       minClarity: _effectiveMinClarity,
@@ -244,6 +310,7 @@ class PitchAnalysisPipeline {
     );
     _applyGeometry(resetSliding: false);
     _toneLock.reset();
+    _pitchStability.reset();
   }
 
   double get _effectiveMinClarity => _filterConfig.enabled
@@ -266,6 +333,8 @@ class PitchAnalysisPipeline {
       sampleRate: _sampleRate.toDouble(),
     );
 
+    _bandpass.process(samples);
+
     final total = samples.length;
     int offset = 0;
     bool hasConfirmed = false;
@@ -278,7 +347,7 @@ class PitchAnalysisPipeline {
     PolyphonicMultiToneAnalysisResult? latestPolyphonic;
     ChordEntity? latestChord;
     List<double>? latestChroma;
-    bool ranFftOnLatestHop = false;
+    Float64List? latestMagnitudes;
 
     while (offset < total) {
       final chunkLen = math.min(_hopSize, total - offset);
@@ -293,9 +362,22 @@ class PitchAnalysisPipeline {
           scratch: _mpmScratch,
         );
         latestRms = result.rms;
-        ranFftOnLatestHop = false;
+        final gateOpen = _noiseGate.process(
+          rms: latestRms,
+          tonal: result.pitched,
+          elapsedSeconds: chunkLen / _sampleRate,
+        );
+        latestMagnitudes = null;
 
-        if (result.pitched) {
+        final enoughEvidence =
+            result.pitched &&
+            gateOpen &&
+            mpmLen >=
+                TunerDspConstants.minimumEvidenceSamples(
+                  _sampleRate,
+                  result.pitchHz,
+                );
+        if (enoughEvidence) {
           final confirmed = _toneLock.processFrame(
             rawPitchHz: result.pitchHz,
             clarity: result.clarity,
@@ -303,7 +385,12 @@ class PitchAnalysisPipeline {
           );
           if (confirmed != null) {
             hasConfirmed = true;
-            confirmedPitch = confirmed;
+            confirmedPitch = _pitchStability.process(
+              confirmed,
+              timeMs: _filterConfig.pitchSmoothingMs,
+              hop: chunkLen,
+              sampleRate: _sampleRate,
+            );
             confirmedClarity = result.clarity;
             confirmedRms = result.rms;
             telemetryLength = math.min(
@@ -316,20 +403,21 @@ class PitchAnalysisPipeline {
               _sliding,
               _filled - telemetryLength,
             );
+          } else {
+            _pitchStability.reset();
           }
         } else {
           _toneLock.reset();
+          _pitchStability.reset();
         }
 
         if (_chordRecognitionEnabled) {
-          if (latestRms >= _mpm.silenceThreshold) {
+          if (gateOpen) {
             final int spectralLen = math.min(_filled, _spectralWindowSize);
-            final Float64List magnitudes = _fftEngine.computeMagnitudeSpectrum(
-              _sliding,
-              start: _filled - spectralLen,
-              length: spectralLen,
+            final Float64List magnitudes = _computeMagnitudeSpectrum(
+              spectralLen,
             );
-            ranFftOnLatestHop = true;
+            latestMagnitudes = magnitudes;
             final poly = _multiToneDetector.detectFromMagnitudeSpectrum(
               magnitudes: magnitudes,
               fftSize: _fftEngine.fftSize,
@@ -360,14 +448,10 @@ class PitchAnalysisPipeline {
     if (timbreFundamental != null &&
         timbreFundamental > 20.0 &&
         _filled >= _firstEstimateSamples) {
-      final Float64List magnitudes = ranFftOnLatestHop
-          ? _fftEngine.magnitudes
-          : _fftEngine.computeMagnitudeSpectrum(
-              _sliding,
-              start: _filled - math.min(_filled, _spectralWindowSize),
-              length: math.min(_filled, _spectralWindowSize),
-            );
-      if (!ranFftOnLatestHop && latestChroma == null) {
+      final Float64List magnitudes =
+          latestMagnitudes ??
+          _computeMagnitudeSpectrum(math.min(_filled, _spectralWindowSize));
+      if (latestMagnitudes == null && latestChroma == null) {
         latestChroma = _chromaCalculator
             .calculateWithBassFromMagnitudeSpectrum(
               magnitudes: magnitudes,

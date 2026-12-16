@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import '../audio_dsp_constants.dart';
 import 'binaural_panner_entity.dart';
 export 'binaural_panner_entity.dart';
 
@@ -8,7 +9,8 @@ export 'binaural_panner_entity.dart';
 /// Implementa el modelo de retardo esférico de Woodworth para diferencias interaurales
 /// de tiempo (ITD) y filtros IIR de sombra craneal para diferencias interaurales de nivel (ILD).
 class BinauralPannerEngine {
-  static const int _delayBufferSize = 128;
+  static const int _delayBufferSize =
+      BinauralPannerDspConstants.delayBufferSamples;
   static const int _delayBufferMask = _delayBufferSize - 1;
 
   final double sampleRate;
@@ -35,7 +37,7 @@ class BinauralPannerEngine {
 
   /// Constructor con frecuencia de muestreo y coordenadas iniciales opcionales.
   BinauralPannerEngine({
-    this.sampleRate = 44100.0,
+    this.sampleRate = BinauralPannerDspConstants.defaultSampleRateHz,
     BinauralPannerEntity? initialCoordinates,
   }) : _coordinates = initialCoordinates ?? const BinauralPannerEntity() {
     _updateInternalParameters();
@@ -53,14 +55,19 @@ class BinauralPannerEngine {
   }
 
   /// Retardo ITD calculado para el oído izquierdo (en milisegundos).
-  double get leftDelayMs => (_leftDelaySamples / sampleRate) * 1000.0;
+  double get leftDelayMs =>
+      (_leftDelaySamples / sampleRate) *
+      BinauralPannerDspConstants.secondsToMilliseconds;
 
   /// Retardo ITD calculado para el oído derecho (en milisegundos).
-  double get rightDelayMs => (_rightDelaySamples / sampleRate) * 1000.0;
+  double get rightDelayMs =>
+      (_rightDelaySamples / sampleRate) *
+      BinauralPannerDspConstants.secondsToMilliseconds;
 
   /// Diferencia interaural temporal ITD neta (en milisegundos).
   double get itdMs =>
-      ((_leftDelaySamples - _rightDelaySamples) / sampleRate) * 1000.0;
+      ((_leftDelaySamples - _rightDelaySamples) / sampleRate) *
+      BinauralPannerDspConstants.secondsToMilliseconds;
 
   /// Ganancia de distancia aplicada actualmente.
   double get distanceGain => _distanceGain;
@@ -107,7 +114,10 @@ class BinauralPannerEngine {
 
     // Si absTheta es prácticamente pi (directamente detrás de la cabeza en el plano medio):
     // simetría física exacta: retardo 0 en ambos oídos y sombra craneal idéntica
-    final bool isDirectlyBehind = absTheta >= (math.pi - 0.001);
+    final bool isDirectlyBehind =
+        absTheta >=
+        (math.pi -
+            BinauralPannerDspConstants.directlyBehindAngleToleranceRadians);
 
     if (isDirectlyBehind) {
       _leftDelaySamples = 0.0;
@@ -125,8 +135,8 @@ class BinauralPannerEngine {
 
     // 2. Modelo de sombra craneal (Head Shadow ILD):
     // El oído contralateral sufre atenuación paso-bajo y pérdida de amplitud
-    const double fMin = 1500.0;
-    const double fMax = 18000.0;
+    const double fMin = BinauralPannerDspConstants.ildMinimumFrequencyHz;
+    const double fMax = BinauralPannerDspConstants.ildMaximumFrequencyHz;
     final double cutoffFrequency =
         fMin + (fMax - fMin) * ((1.0 + math.cos(absTheta)) / 2.0);
 
@@ -137,7 +147,9 @@ class BinauralPannerEngine {
 
     // Elevación: elevación positiva mantiene brillo, elevación negativa incrementa sombra
     final double elevationFactor =
-        1.0 + 0.15 * math.sin(_coordinates.elevationRadians);
+        1.0 +
+        BinauralPannerDspConstants.elevationGainScale *
+            math.sin(_coordinates.elevationRadians);
 
     if (isDirectlyBehind) {
       _leftFilterAlpha = shadowAlpha;
@@ -149,13 +161,21 @@ class BinauralPannerEngine {
       _rightFilterAlpha = 0.0; // Pasa directo sin filtro
       _leftFilterAlpha = shadowAlpha;
       _rightGain = 1.0 * elevationFactor;
-      _leftGain = (1.0 - 0.4 * math.sin(absTheta)) * elevationFactor;
+      _leftGain =
+          (1.0 -
+              BinauralPannerDspConstants.contralateralGainLossScale *
+                  math.sin(absTheta)) *
+          elevationFactor;
     } else if (theta < 0.0) {
       // Oído izquierdo es ipsilateral (abierto), derecho contralateral (sombra)
       _leftFilterAlpha = 0.0;
       _rightFilterAlpha = shadowAlpha;
       _leftGain = 1.0 * elevationFactor;
-      _rightGain = (1.0 - 0.4 * math.sin(absTheta)) * elevationFactor;
+      _rightGain =
+          (1.0 -
+              BinauralPannerDspConstants.contralateralGainLossScale *
+                  math.sin(absTheta)) *
+          elevationFactor;
     } else {
       // Centro exacto
       _leftFilterAlpha = 0.0;
@@ -165,7 +185,8 @@ class BinauralPannerEngine {
     }
 
     // 3. Atenuación por distancia (ley inversa clamped)
-    const double refDistance = 1.0;
+    const double refDistance =
+        BinauralPannerDspConstants.referenceDistanceMeters;
     if (_coordinates.distanceMeters <= refDistance) {
       _distanceGain = 1.0;
     } else {

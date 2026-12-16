@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
+import '../audio_dsp_constants.dart';
 
 /// Procesador de convolucion particionada por FFT para respuesta al impulso (IR).
 ///
@@ -29,7 +30,7 @@ class IrConvolutionProcessor {
     final Float32List output = Float32List(outputLength);
 
     final int blockSize = _selectPartitionSize(signalLength, irLength);
-    final int fftSize = blockSize << 1;
+    final int fftSize = blockSize * IrConvolutionDspConstants.fftPaddingFactor;
     final int numIrPartitions = (irLength + blockSize - 1) ~/ blockSize;
     final int numSignalBlocks = (signalLength + blockSize - 1) ~/ blockSize;
     final int numOutBlocks = numSignalBlocks + numIrPartitions - 1;
@@ -117,8 +118,9 @@ class IrConvolutionProcessor {
         final double absVal = output[i].abs();
         if (absVal > peak) peak = absVal;
       }
-      if (peak > 1.0) {
-        final double scale = 0.95 / peak;
+      if (peak > IrConvolutionDspConstants.peakNormalizationThreshold) {
+        final double scale =
+            IrConvolutionDspConstants.normalizedPeakCeiling / peak;
         for (int i = 0; i < outputLength; i++) {
           output[i] *= scale;
         }
@@ -151,12 +153,15 @@ class IrConvolutionProcessor {
     double initialDelayMs = 0.0,
   }) {
     final totalSamples = (rt60Seconds * sampleRate).round();
-    final delaySamples = ((initialDelayMs / 1000.0) * sampleRate).round();
+    final delaySamples =
+        ((initialDelayMs / IrConvolutionDspConstants.millisecondsPerSecond) *
+                sampleRate)
+            .round();
     final ir = Float32List(totalSamples + delaySamples);
 
     final decayRate =
-        -6.90775527898 / (rt60Seconds * sampleRate); // ln(0.001) para -60 dB
-    final random = math.Random(42);
+        IrConvolutionDspConstants.rt60LogAmplitude / (rt60Seconds * sampleRate);
+    final random = math.Random(IrConvolutionDspConstants.syntheticIrRandomSeed);
 
     for (var i = 0; i < totalSamples; i++) {
       final env = math.exp(decayRate * i);
@@ -169,14 +174,30 @@ class IrConvolutionProcessor {
 
   static int _selectPartitionSize(int signalLength, int irLength) {
     final int maxLen = math.max(signalLength, irLength);
-    if (maxLen <= 1024) {
-      return _nextPow2(math.max(16, math.min(maxLen, 1024)));
+    if (maxLen <= IrConvolutionDspConstants.smallSignalThresholdSamples) {
+      return _nextPow2(
+        math.max(
+          IrConvolutionDspConstants.minimumPartitionSamples,
+          math.min(
+            maxLen,
+            IrConvolutionDspConstants.smallSignalThresholdSamples,
+          ),
+        ),
+      );
     }
-    return _nextPow2(math.min(math.max(irLength, 256), 2048));
+    return _nextPow2(
+      math.min(
+        math.max(
+          irLength,
+          IrConvolutionDspConstants.longIrMinimumPartitionSamples,
+        ),
+        IrConvolutionDspConstants.maximumPartitionSamples,
+      ),
+    );
   }
 
   static int _nextPow2(int minValue) {
-    int p = 16;
+    int p = IrConvolutionDspConstants.minimumPartitionSamples;
     while (p < minValue) {
       p <<= 1;
     }

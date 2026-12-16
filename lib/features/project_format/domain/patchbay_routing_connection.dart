@@ -24,6 +24,9 @@ class PatchbayRoutingConnection {
 
   /// Indica si la conexión es punto a punto o multidifusión general (broadcast).
   final bool isBroadcast;
+  final double gain;
+  final bool isMuted;
+  final bool isEnabled;
 
   const PatchbayRoutingConnection({
     required this.connectionId,
@@ -33,6 +36,9 @@ class PatchbayRoutingConnection {
     this.destinationPortId,
     required this.signalType,
     this.isBroadcast = false,
+    this.gain = 1.0,
+    this.isMuted = false,
+    this.isEnabled = true,
   });
 
   Map<String, dynamic> toJson() => {
@@ -43,6 +49,9 @@ class PatchbayRoutingConnection {
     'destinationPortId': destinationPortId,
     'signalType': signalType.name,
     'isBroadcast': isBroadcast,
+    'gain': gain,
+    'isMuted': isMuted,
+    'isEnabled': isEnabled,
   };
 
   factory PatchbayRoutingConnection.fromJson(Map<String, dynamic> json) {
@@ -57,6 +66,9 @@ class PatchbayRoutingConnection {
         orElse: () => SignalType.audioPcm,
       ),
       isBroadcast: json['isBroadcast'] as bool? ?? false,
+      gain: ((json['gain'] as num?)?.toDouble() ?? 1.0).clamp(0.0, 2.0),
+      isMuted: json['isMuted'] as bool? ?? false,
+      isEnabled: json['isEnabled'] as bool? ?? true,
     );
   }
 }

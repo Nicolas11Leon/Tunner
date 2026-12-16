@@ -6,13 +6,31 @@ set(CMAKE_C_STANDARD_REQUIRED ON)
 
 add_library(tunner_audio_engine SHARED
     tunner_audio_engine.c
+    tunner_audio_engine_dsp.c
+    tunner_audio_engine_graph.c
+    tunner_audio_engine_mix.c
+    tunner_audio_engine_clips.c
+    tunner_audio_engine_resampler.c
+    tunner_audio_engine_devices.c
+    tunner_audio_engine_stream.c
     tunner_audio_engine.h
+    tunner_audio_engine_resampler.h
     tunner_sequencer.c
+    tunner_sequencer_tempo.c
+    tunner_sequencer_voice.c
+    tunner_sequencer_render.c
     tunner_sequencer.h
     tunner_sf2_synth.c
     tunner_sf2_synth.h
     tunner_dj_fx.c
     tunner_dj_fx.h
+    tunner_binaural_panner.c
+    tunner_binaural_panner.h
+    tunner_resampler.c
+    tunner_wsola.c
+    tunner_freeverb.c
+    tunner_convolver.c
+    tunner_dj_fx_internal.h
 )
 
 target_include_directories(tunner_audio_engine PUBLIC
