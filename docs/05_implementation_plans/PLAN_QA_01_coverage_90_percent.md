@@ -143,10 +143,23 @@ Especificación y plan: [DOC-QA01-2026-034](../03_technical_specifications/qa01_
 - [x] Suite focal inicial 8/8; `flutter analyze --no-pub --no-fatal-infos` limpio; archivo actual de prueba 240 LOC. LCOV local aislado no se compara con el consolidado.
 - [x] LCOV oficial del head inicial en CI #1553: controlador 275/316 (+29); `core/` + `features/` 73.955/82.886 (89,2250%), +41 netas y 643 líneas pendientes para 90%.
 - [x] El test widget reprodujo que el atajo DJ seguía ejecutándose con un `TextField` enfocado; se corrigió la búsqueda del ancestro `EditableText` y la suite focal actual pasa 9/9.
-- [ ] Completar CI/secret scan del nuevo head; LCOV y checks del head anterior #1553 no bastan para merge.
-- [ ] Integrar PR #1035 tras completar CI/secret scan y registrar el LCOV post-merge.
+- [x] CI del head corregido #1554 y secret scan #578 pasaron todos los jobs, incluidos build macOS, DSP-05 y shards; el artefacto oficial confirma `dj_vm_hardware_input_controller.dart` 275/316 y combinado 73.955/82.886 (89,2250%).
+- [x] El test widget reprodujo y corrigió el despacho del atajo con un `TextField` enfocado; suite focal final 9/9, analyzer completo limpio, archivo de test 240 LOC.
+- [x] PR #1035 integrada mediante squash en `qa` como `67914b9dce40a515a3f3951fb58ba905a5abe70`; secret scan post-merge #579 pasó. CI post-merge #1555 publicó LCOV idéntico: `core/` 16.668/18.608, `features/` 57.287/64.278, combinado 73.955/82.886 (89,2250%); el build macOS post-merge sigue en curso.
+- [x] Restan 643 líneas cubiertas para alcanzar 74.598/82.886 (90%); #810 continúa abierta.
 
-Especificación y plan: [DOC-QA01-2026-035](../03_technical_specifications/qa01_dj_hardware_input_coverage_35.md) y [PLAN-QA01-DJ-HARDWARE-2026-035](plan_qa01_dj_hardware_input_coverage_35.md). CI #1553 corresponde al head anterior a la corrección de foco; el head actualizado requiere su propio CI. #810 permanece abierto hasta el 90%.
+Especificación y plan: [DOC-QA01-2026-035](../03_technical_specifications/qa01_dj_hardware_input_coverage_35.md) y [PLAN-QA01-DJ-HARDWARE-2026-035](plan_qa01_dj_hardware_input_coverage_35.md). #810 permanece abierta hasta el 90%.
+
+### Paso 36: Presets y ventanas flotantes del docking
+- [x] Línea base oficial post-merge #1555: `studio_workspace_docking_container.dart` 304/372 (81,72%); combinado 73.955/82.886 (89,2250%), con 643 líneas pendientes.
+- [x] Auditoría confirmó que las suites existentes cubren drag/drop y tabs; se evita duplicarlas y se cubren presets, preservación de panel omitido, reset, maximización/restauración y redimensionamiento flotante.
+- [x] Especificación y plan redactados antes de añadir la suite.
+- [x] Suite focal independiente de 180 LOC: 5/5; regresiones `studio_workspace_docking_slide_test.dart` y `studio_dock_layout_entity_test.dart`: 8/8; total 13/13.
+- [x] LCOV focal aislado: 245/372; no se interpreta como delta global porque no incluye las demás suites. `flutter analyze --no-pub --no-fatal-infos`, formato y `git diff --check` limpios; sin cambio de producción.
+- [x] CI #1558 y secret scan #583 pasaron todos los jobs, incluidos macOS, cuatro shards, DSP-05 y MCP AOT. LCOV oficial del PR: `studio_workspace_docking_container.dart` 304/372 → 311/372 (+7); `core/` + `features/` 73.955/82.886 → 73.960/82.886 (+5 netas, 89,2310%); restan 638 líneas para 90%.
+- [ ] Integrar en `qa`, completar CI post-merge y registrar cobertura consolidada; #810 permanece abierta mientras el resultado sea menor al 90%.
+
+Especificación y plan: [DOC-QA01-2026-036](../03_technical_specifications/qa01_studio_docking_container_coverage_36.md) y [PLAN-QA01-DOCKING-2026-036](plan_qa01_studio_docking_container_coverage_36.md).
 - [x] CI #1219 LCOV consolidado: `main_shell_file_actions.dart` pasó de 190/279 a 218/279 (+28); `core/` + `features/` pasó de 67.575/77.778 (86,8819%) a 67.606/77.778 (86,9218%), +31. PR #931 se fusionó en `qa` como `81acf5c7ea5746f482b57d9ca4927f5c7c5fe6ec`; suites, análisis, builds y pruebas de integración verdes. Benchmark DSP-05 macOS seguía en cola al fusionar; Ubuntu pasó.
 
 ### Paso 9: Sugerencias de comandos del shell
