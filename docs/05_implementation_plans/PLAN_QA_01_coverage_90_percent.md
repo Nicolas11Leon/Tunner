@@ -451,12 +451,12 @@ Especificación y plan: [DOC-QA01-2026-044](../03_technical_specifications/qa01_
 - [x] CI posmerge #1591 terminó en verde (shards, análisis/cobertura, integración, builds, DSP nativo y MCP AOT; DSP-05 no aplica al posmerge); secret scan #616 aprobado.
 - [x] CI del PR #1056 LCOV oficial: combinado 74.363/82.887 (89,7161%), +26 líneas netas y 236 pendientes; el modal queda en 424/471.
 - [x] PR #1056 pasó CI #1593 y secret scan #618; LCOV oficial 74.363/82.887 (89,7161%), +26 netas y modal en 424/471. Integrada mediante squash en `qa` como `6f1e7975255aaec7ad2a008c247f793de62849ed`.
-- [ ] Verificar CI posmerge #1594, secret scan y LCOV oficial para actualizar la línea base combinada; mantener #810 abierta hasta 90%.
+- [x] CI posmerge #1594 y secret scan #619 pasaron. LCOV oficial: `core/` + `features/` 74.357/82.887 (89,7089%), +20 netas vs. CI #1591; quedan 242 líneas para el 90%.
 
 Especificación y plan: [DOC-QA01-2026-045](../03_technical_specifications/qa01_vocal_autotune_modal_coverage_45.md) y [PLAN-GLOBAL-QA01-VOCAL-AUTOTUNE-2026-045](plan_qa01_vocal_autotune_modal_coverage_45.md).
 
 ### Paso 46: Selector de archivos y opciones PDF del importador
-- [x] Baseline LCOV de PR #1056: `score_import_file_picker.dart` 0/6; `pdf_import_options_panel.dart` 26/58; cobertura global 74.363/82.887 (89,7161%), 236 líneas pendientes.
+- [x] Baseline LCOV posmerge #1594: `score_import_file_picker.dart` 0/6; `pdf_import_options_panel.dart` 26/58; cobertura global 74.357/82.887 (89,7089%), 242 líneas pendientes. Ambos módulos conservaron el baseline del PR #1056.
 - [x] Leer las plantillas canónicas y escribir especificación/plan antes de añadir pruebas.
 - [x] Cubrir selección/cancelación/bytes ausentes/error y logger del selector; cubrir campos de páginas, política, perfil OMR, toggles, slider y diagnóstico opcional del panel.
 - [x] Suite focal 5/5; selector 6/6 y panel 58/58 en LCOV local; analyzer sin issues, formato y diff limpios. Dos archivos de prueba suman 210 LOC.
