@@ -304,4 +304,5 @@ CI #1215 pasó todos los jobs para PR #929; cobertura global reportada: `75.766/
 - [x] La suite existente construye el binario nativo real y genera `build/native_assets/<platform>/native_assets.json`; la ruta explícita es verificable sin stubs ni hardware.
 - [x] Especificación y plan completados antes de añadir el test.
 - [x] Suite focal y regresiones relacionadas 15/15; análisis, formato y `git diff --check` limpios. LCOV local del binding: 219/226 (+65); siete líneas permanecen en fallos de creación y manejo de errores de enumeración.
-- [ ] Abrir PR y revisar todos los CI; corregir fallos reproducibles y registrar LCOV post-merge. #810 continúa abierta.
+- [x] PR #1031 pasó CI #1542 y secret scan #566. LCOV oficial: `native_audio_engine_bindings.dart` 219/226 (96,90%); combinado `core/` + `features/` 73.736/82.886 (88,9607%), +63 líneas; faltan 862 para 90%.
+- [ ] Integrar PR #1031, revisar CI post-merge y registrar LCOV final. #810 continúa abierta.

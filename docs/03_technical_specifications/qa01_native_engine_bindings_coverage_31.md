@@ -4,7 +4,7 @@
 
 - **ID del Documento:** `DOC-QA-2026-31`
 - **Título Oficial:** Validación de carga y fallback de NativeAudioEngineFfi
-- **Estado:** `En validación`
+- **Estado:** `Validado por CI`
 - **Fecha de Creación:** `2026-12-16`
 - **Última Modificación:** `2026-12-16`
 - **Fase Asociada:** `Global`
@@ -68,7 +68,8 @@ No se cambia el código de producción ni se agregan esperas activas. La prueba 
 - [x] Validar punteros, getters y cierre/destrucción de la instancia.
 - [x] Validar ruta inválida, estado fallback y dispositivos por defecto sin hardware.
 - [x] Ejecutar pruebas focales (15/15), análisis estático y formato. LCOV local subió de 154/226 a 219/226 (+65); quedan 7 líneas en ramas de fallo de creación y enumeración.
-- [ ] Verificar el mismo manifiesto y los tests en CI para las plataformas soportadas; registrar LCOV oficial consolidado.
+- [x] CI #1542 aprobó los cuatro shards, análisis, builds de plataforma, Xvfb, MCP AOT, DSP-05 Linux/macOS y los compiladores nativos. LCOV oficial del PR: 219/226 (96,90%) para el binding; `core/` + `features/` 73.736/82.886 (88,9607%), +63 líneas frente a la base #1541; faltan 862 líneas para 90%.
+- [ ] Confirmar la cobertura LCOV post-merge.
 
 ## 7. Referencias Técnicas y Bibliografía
 

@@ -5,7 +5,7 @@
 - **ID del Plan:** `PLAN-GLOBAL-QA01-NATIVE-BINDINGS-2026-31`
 - **Título de la Implementación:** Pruebas de carga FFI explícita y fallback seguro
 - **Fase del Proyecto:** `Global`
-- **Estado:** `En validación`
+- **Estado:** `Validado por CI; pendiente de post-merge`
 - **ADR Relacionado:** N/A; se ejercita la ABI existente sin cambios de arquitectura.
 - **Documento Funcional Base:** [Especificación de NativeAudioEngineFfi](../03_technical_specifications/qa01_native_engine_bindings_coverage_31.md)
 
@@ -44,5 +44,6 @@ Mejorar la cobertura de `native_audio_engine_bindings.dart`, que CI #1541 mide e
 - [x] La ruta explícita usa el binario real generado por el hook; Linux local pasó. CI confirmará las otras plataformas.
 - [x] La ruta inválida conserva el fallback seguro; las pruebas no requieren hardware.
 - [x] Tests focales 15/15, análisis, formato y `git diff --check` están limpios.
-- [ ] CI post-merge registra el delta LCOV global y confirma el incremento en `native_audio_engine_bindings.dart`.
+- [x] CI PR #1542 y secret scan #566 aprobaron todos los checks; LCOV oficial registra 219/226 para el binding y 73.736/82.886 combinado (+63 líneas; faltan 862).
+- [ ] CI post-merge confirma el delta LCOV global.
 - [ ] La issue #810 permanece abierta hasta el 90% combinado.
