@@ -1,5 +1,30 @@
+#if !defined(_WIN32) && !defined(_WIN64) && !defined(_POSIX_C_SOURCE) && !defined(_GNU_SOURCE)
+    #define _POSIX_C_SOURCE 199309L
+#endif
 #define TUNNER_MINIAUDIO_IMPL
 #include "tunner_audio_engine_internal.h"
+
+#if defined(_WIN32) || defined(_WIN64)
+    #ifndef WIN32_LEAN_AND_MEAN
+        #define WIN32_LEAN_AND_MEAN
+    #endif
+    #include <windows.h>
+#else
+    #include <errno.h>
+    #include <time.h>
+#endif
+
+static void _tunner_pull_quiesce_yield(void) {
+#if defined(_WIN32) || defined(_WIN64)
+    Sleep(0);
+#else
+    struct timespec delay;
+    delay.tv_sec = 0;
+    delay.tv_nsec = 50000L; /* 50 us backoff while waiting for RT callback to exit */
+    while (nanosleep(&delay, &delay) != 0 && errno == EINTR) {
+    }
+#endif
+}
 
 TUNNER_ENGINE_EXPORT TunnerAudioEngine* tunner_engine_create(
     uint32_t sample_rate,
@@ -49,6 +74,11 @@ TUNNER_ENGINE_EXPORT TunnerAudioEngine* tunner_engine_create(
         atomic_init(&track->loop_region_enabled, 0u);
         atomic_init(&track->loop_region_start, 0u);
         atomic_init(&track->loop_region_end, 0u);
+        atomic_init(&track->pull_enabled, 0u);
+        atomic_init(&track->pull_in_flight, 0u);
+        track->pull_cb = NULL;
+        track->pull_user_data = NULL;
+        track->pull_on_detach = NULL;
         track->active = (t == 0u) ? 1u : 0u;
         track->source_type = TUNNER_SOURCE_NONE;
         track->route_bus = 0;
@@ -142,6 +172,7 @@ TUNNER_ENGINE_EXPORT void tunner_engine_destroy(TunnerAudioEngine* engine) {
     tunner_engine_stop_duplex(engine);
     for (uint32_t t = 0u; t < TUNNER_ENGINE_MAX_TRACKS; t++) {
         TunnerTrack* track = &engine->tracks[t];
+        (void)_tunner_engine_set_track_pull_callback_ex(engine, t, NULL, NULL, NULL);
         (void)_tunner_engine_stop_file_stream(engine, t);
         free(track->delay);
         tunner_sinc_destroy(track->sinc);
@@ -396,23 +427,82 @@ TUNNER_ENGINE_EXPORT int32_t tunner_engine_enqueue_scalar(
     return tunner_engine_enqueue_command(engine, &cmd);
 }
 
+TUNNER_ENGINE_INTERNAL int32_t _tunner_engine_set_track_pull_callback_ex(
+    TunnerAudioEngine* engine,
+    uint32_t track_index,
+    TunnerTrackPullCallback callback,
+    void* user_data,
+    TunnerTrackPullDetachCallback on_detach
+) {
+    if (engine == NULL || track_index >= TUNNER_ENGINE_MAX_TRACKS) {
+        return -1;
+    }
+    TunnerTrack* track = &engine->tracks[track_index];
+
+    /* Phase 1: Prevent any new RT invocation from entering the old callback. */
+    atomic_store_explicit(&track->pull_enabled, 0u, memory_order_seq_cst);
+
+    /* Phase 2: Quiesce any in-flight RT invocation using Dekker seq_cst handshake. */
+    while (atomic_load_explicit(&track->pull_in_flight, memory_order_seq_cst) != 0u) {
+        _tunner_pull_quiesce_yield();
+    }
+
+    TunnerTrackPullDetachCallback old_on_detach = track->pull_on_detach;
+    void* old_user_data = track->pull_user_data;
+
+    track->pull_cb = callback;
+    track->pull_user_data = user_data;
+    track->pull_on_detach = on_detach;
+
+    if (callback != NULL) {
+        track->active = 1u;
+        track->source_type = TUNNER_SOURCE_CALLBACK;
+        atomic_store_explicit(&track->pull_enabled, 1u, memory_order_release);
+    }
+
+    if (old_on_detach != NULL &&
+        (old_on_detach != on_detach || old_user_data != user_data)) {
+        old_on_detach(old_user_data);
+    }
+    return 0;
+}
+
+TUNNER_ENGINE_INTERNAL int32_t _tunner_engine_detach_track_pull_callback_if_match(
+    TunnerAudioEngine* engine,
+    uint32_t track_index,
+    TunnerTrackPullCallback expected_callback,
+    void* expected_user_data
+) {
+    if (engine == NULL || track_index >= TUNNER_ENGINE_MAX_TRACKS) {
+        return -1;
+    }
+    TunnerTrack* track = &engine->tracks[track_index];
+    if (track->pull_cb != expected_callback ||
+        track->pull_user_data != expected_user_data) {
+        return 0;
+    }
+    return _tunner_engine_set_track_pull_callback_ex(
+        engine,
+        track_index,
+        NULL,
+        NULL,
+        NULL
+    );
+}
+
 TUNNER_ENGINE_EXPORT int32_t tunner_engine_set_track_pull_callback(
     TunnerAudioEngine* engine,
     uint32_t track_index,
     TunnerTrackPullCallback callback,
     void* user_data
 ) {
-    if (engine == NULL || track_index >= TUNNER_ENGINE_MAX_TRACKS) {
-        return -1;
-    }
-    TunnerTrack* track = &engine->tracks[track_index];
-    track->pull_cb = callback;
-    track->pull_user_data = user_data;
-    if (callback != NULL) {
-        track->active = 1u;
-        track->source_type = TUNNER_SOURCE_CALLBACK;
-    }
-    return 0;
+    return _tunner_engine_set_track_pull_callback_ex(
+        engine,
+        track_index,
+        callback,
+        user_data,
+        NULL
+    );
 }
 
 TUNNER_ENGINE_EXPORT int32_t tunner_engine_write_track_pcm(

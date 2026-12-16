@@ -18,33 +18,88 @@
 
 #define TUNNER_SF2_NOTE_QUEUE_MASK (TUNNER_SF2_NOTE_QUEUE_CAPACITY - 1u)
 
-typedef enum TunnerSf2NoteEventType {
-    TUNNER_SF2_EVENT_NOTE_OFF = 0,
-    TUNNER_SF2_EVENT_NOTE_ON = 1
-} TunnerSf2NoteEventType;
+#if defined(__GNUC__) || defined(__clang__)
+    #define TUNNER_SF2_ENGINE_INTERNAL __attribute__((visibility("hidden")))
+#else
+    #define TUNNER_SF2_ENGINE_INTERNAL
+#endif
 
-typedef struct TunnerSf2NoteEvent {
+typedef void (*TunnerTrackPullDetachCallback)(void* user_data);
+
+extern TUNNER_SF2_ENGINE_INTERNAL int32_t _tunner_engine_set_track_pull_callback_ex(
+    TunnerAudioEngine* engine,
+    uint32_t track_index,
+    TunnerTrackPullCallback callback,
+    void* user_data,
+    TunnerTrackPullDetachCallback on_detach
+);
+
+extern TUNNER_SF2_ENGINE_INTERNAL int32_t _tunner_engine_detach_track_pull_callback_if_match(
+    TunnerAudioEngine* engine,
+    uint32_t track_index,
+    TunnerTrackPullCallback expected_callback,
+    void* expected_user_data
+);
+
+typedef enum TunnerSf2CommandType {
+    TUNNER_SF2_CMD_NOTE_OFF = 0,
+    TUNNER_SF2_CMD_NOTE_ON = 1,
+    TUNNER_SF2_CMD_NOTE_OFF_ALL = 2,
+    TUNNER_SF2_CMD_RESET = 3,
+    TUNNER_SF2_CMD_SET_SAMPLE_RATE = 4,
+    TUNNER_SF2_CMD_SET_GLOBAL_GAIN_DB = 5
+} TunnerSf2CommandType;
+
+typedef struct TunnerSf2Command {
     uint32_t type;
     int32_t preset_index;
     int32_t midi_key;
-    float velocity;
-} TunnerSf2NoteEvent;
+    uint32_t value_u32;
+    float value_f32;
+} TunnerSf2Command;
 
-typedef struct TunnerSf2NoteQueue {
+typedef struct TunnerSf2CommandQueue {
     atomic_uint_least32_t write_idx;
     atomic_uint_least32_t read_idx;
-    TunnerSf2NoteEvent slots[TUNNER_SF2_NOTE_QUEUE_CAPACITY];
-} TunnerSf2NoteQueue;
+    TunnerSf2Command slots[TUNNER_SF2_NOTE_QUEUE_CAPACITY];
+} TunnerSf2CommandQueue;
 
 struct TunnerSf2Synth {
     tsf* engine;
-    uint32_t sample_rate;
+    atomic_uint_least32_t sample_rate;
+    uint32_t rt_sample_rate;
     int32_t max_voices;
-    float global_gain_db;
+    float rt_global_gain_db;
+    atomic_int_least32_t active_voices;
     atomic_uint_least64_t dropped_note_events;
-    TunnerSf2NoteQueue note_queue;
+    TunnerAudioEngine* attached_engine;
+    uint32_t attached_track_index;
+    atomic_int is_attached;
+    TunnerSf2CommandQueue cmd_queue;
     float scratch_interleaved[TUNNER_SF2_SCRATCH_FRAMES * 2u];
 };
+
+static inline int tunner_sf2_is_attached(const TunnerSf2Synth* synth) {
+    return atomic_load_explicit(&synth->is_attached, memory_order_acquire) != 0;
+}
+
+static inline void tunner_sf2_publish_active_voices(TunnerSf2Synth* synth) {
+    atomic_store_explicit(
+        &synth->active_voices,
+        (int32_t)tsf_active_voice_count(synth->engine),
+        memory_order_release
+    );
+}
+
+static void tunner_sf2_on_engine_detach(void* user_data) {
+    TunnerSf2Synth* synth = (TunnerSf2Synth*)user_data;
+    if (synth == NULL) {
+        return;
+    }
+    synth->attached_engine = NULL;
+    synth->attached_track_index = 0u;
+    atomic_store_explicit(&synth->is_attached, 0, memory_order_release);
+}
 
 static void tunner_sf2_copy_cstr(
     const char* src,
@@ -92,12 +147,17 @@ static TunnerSf2Synth* tunner_sf2_init_instance(
     }
 
     synth->engine = raw_tsf;
-    synth->sample_rate = resolved_sr;
+    atomic_init(&synth->sample_rate, resolved_sr);
+    synth->rt_sample_rate = resolved_sr;
     synth->max_voices = resolved_voices;
-    synth->global_gain_db = 0.0f;
+    synth->rt_global_gain_db = 0.0f;
+    atomic_init(&synth->active_voices, 0);
     atomic_init(&synth->dropped_note_events, 0u);
-    atomic_init(&synth->note_queue.write_idx, 0u);
-    atomic_init(&synth->note_queue.read_idx, 0u);
+    synth->attached_engine = NULL;
+    synth->attached_track_index = 0u;
+    atomic_init(&synth->is_attached, 0);
+    atomic_init(&synth->cmd_queue.write_idx, 0u);
+    atomic_init(&synth->cmd_queue.read_idx, 0u);
 
     tsf_set_output(
         synth->engine,
@@ -108,21 +168,22 @@ static TunnerSf2Synth* tunner_sf2_init_instance(
     return synth;
 }
 
-static int32_t tunner_sf2_enqueue_event(
+static int32_t tunner_sf2_enqueue_command(
     TunnerSf2Synth* synth,
     uint32_t type,
     int32_t preset_index,
     int32_t midi_key,
-    float velocity
+    uint32_t value_u32,
+    float value_f32
 ) {
     if (synth == NULL) {
         return TUNNER_SF2_ERR_INVALID_ARG;
     }
 
     const uint32_t write_idx =
-        atomic_load_explicit(&synth->note_queue.write_idx, memory_order_relaxed);
+        atomic_load_explicit(&synth->cmd_queue.write_idx, memory_order_relaxed);
     const uint32_t read_idx =
-        atomic_load_explicit(&synth->note_queue.read_idx, memory_order_acquire);
+        atomic_load_explicit(&synth->cmd_queue.read_idx, memory_order_acquire);
 
     if ((write_idx - read_idx) >= TUNNER_SF2_NOTE_QUEUE_CAPACITY) {
         atomic_fetch_add_explicit(
@@ -133,52 +194,96 @@ static int32_t tunner_sf2_enqueue_event(
         return TUNNER_SF2_ERR_QUEUE_FULL;
     }
 
-    TunnerSf2NoteEvent* slot =
-        &synth->note_queue.slots[write_idx & TUNNER_SF2_NOTE_QUEUE_MASK];
+    TunnerSf2Command* slot =
+        &synth->cmd_queue.slots[write_idx & TUNNER_SF2_NOTE_QUEUE_MASK];
     slot->type = type;
     slot->preset_index = preset_index;
     slot->midi_key = midi_key;
-    slot->velocity = velocity;
+    slot->value_u32 = value_u32;
+    slot->value_f32 = value_f32;
 
     atomic_store_explicit(
-        &synth->note_queue.write_idx,
+        &synth->cmd_queue.write_idx,
         write_idx + 1u,
         memory_order_release
     );
     return TUNNER_SF2_OK;
 }
 
-static void tunner_sf2_drain_note_queue(TunnerSf2Synth* synth) {
+static void tunner_sf2_apply_command(TunnerSf2Synth* synth, const TunnerSf2Command* cmd) {
+    switch (cmd->type) {
+        case TUNNER_SF2_CMD_NOTE_ON:
+            if (cmd->value_f32 > 0.0f) {
+                (void)tsf_note_on(
+                    synth->engine,
+                    (int)cmd->preset_index,
+                    (int)cmd->midi_key,
+                    cmd->value_f32
+                );
+            } else {
+                tsf_note_off(synth->engine, (int)cmd->preset_index, (int)cmd->midi_key);
+            }
+            break;
+        case TUNNER_SF2_CMD_NOTE_OFF:
+            tsf_note_off(synth->engine, (int)cmd->preset_index, (int)cmd->midi_key);
+            break;
+        case TUNNER_SF2_CMD_NOTE_OFF_ALL:
+            tsf_note_off_all(synth->engine);
+            break;
+        case TUNNER_SF2_CMD_RESET:
+            tsf_reset(synth->engine);
+            break;
+        case TUNNER_SF2_CMD_SET_SAMPLE_RATE:
+            if (cmd->value_u32 > 0u) {
+                synth->rt_sample_rate = cmd->value_u32;
+                atomic_store_explicit(
+                    &synth->sample_rate, cmd->value_u32, memory_order_release
+                );
+                tsf_set_output(
+                    synth->engine,
+                    TSF_STEREO_INTERLEAVED,
+                    (int)synth->rt_sample_rate,
+                    synth->rt_global_gain_db
+                );
+            }
+            break;
+        case TUNNER_SF2_CMD_SET_GLOBAL_GAIN_DB:
+            synth->rt_global_gain_db = cmd->value_f32;
+            tsf_set_output(
+                synth->engine,
+                TSF_STEREO_INTERLEAVED,
+                (int)synth->rt_sample_rate,
+                synth->rt_global_gain_db
+            );
+            break;
+        default:
+            break;
+    }
+}
+
+static void tunner_sf2_drain_command_queue(TunnerSf2Synth* synth) {
     if (synth == NULL || synth->engine == NULL) {
         return;
     }
 
     uint32_t read_idx =
-        atomic_load_explicit(&synth->note_queue.read_idx, memory_order_relaxed);
+        atomic_load_explicit(&synth->cmd_queue.read_idx, memory_order_relaxed);
     const uint32_t write_idx =
-        atomic_load_explicit(&synth->note_queue.write_idx, memory_order_acquire);
+        atomic_load_explicit(&synth->cmd_queue.write_idx, memory_order_acquire);
 
     while (read_idx != write_idx) {
-        const TunnerSf2NoteEvent ev =
-            synth->note_queue.slots[read_idx & TUNNER_SF2_NOTE_QUEUE_MASK];
-        if (ev.type == TUNNER_SF2_EVENT_NOTE_ON && ev.velocity > 0.0f) {
-            (void)tsf_note_on(
-                synth->engine,
-                (int)ev.preset_index,
-                (int)ev.midi_key,
-                ev.velocity
-            );
-        } else {
-            tsf_note_off(synth->engine, (int)ev.preset_index, (int)ev.midi_key);
-        }
+        const TunnerSf2Command cmd =
+            synth->cmd_queue.slots[read_idx & TUNNER_SF2_NOTE_QUEUE_MASK];
+        tunner_sf2_apply_command(synth, &cmd);
         read_idx++;
     }
 
     atomic_store_explicit(
-        &synth->note_queue.read_idx,
+        &synth->cmd_queue.read_idx,
         read_idx,
         memory_order_release
     );
+    tunner_sf2_publish_active_voices(synth);
 }
 
 static void tunner_sf2_pull_callback(
@@ -197,13 +302,14 @@ static void tunner_sf2_pull_callback(
         memset(out_right, 0, frame_count * sizeof(float));
         return;
     }
-    if (sample_rate > 0u && sample_rate != synth->sample_rate) {
-        synth->sample_rate = sample_rate;
+    if (sample_rate > 0u && sample_rate != synth->rt_sample_rate) {
+        synth->rt_sample_rate = sample_rate;
+        atomic_store_explicit(&synth->sample_rate, sample_rate, memory_order_release);
         tsf_set_output(
             synth->engine,
             TSF_STEREO_INTERLEAVED,
             (int)sample_rate,
-            synth->global_gain_db
+            synth->rt_global_gain_db
         );
     }
     (void)tunner_sf2_render_planar(synth, out_left, out_right, frame_count, 0);
@@ -238,6 +344,15 @@ TUNNER_ENGINE_EXPORT void tunner_sf2_destroy(TunnerSf2Synth* synth) {
     if (synth == NULL) {
         return;
     }
+    if (tunner_sf2_is_attached(synth) && synth->attached_engine != NULL) {
+        (void)_tunner_engine_detach_track_pull_callback_if_match(
+            synth->attached_engine,
+            synth->attached_track_index,
+            tunner_sf2_pull_callback,
+            synth
+        );
+        tunner_sf2_on_engine_detach(synth);
+    }
     if (synth->engine != NULL) {
         tsf_close(synth->engine);
         synth->engine = NULL;
@@ -249,7 +364,7 @@ TUNNER_ENGINE_EXPORT uint32_t tunner_sf2_get_sample_rate(const TunnerSf2Synth* s
     if (synth == NULL) {
         return 0u;
     }
-    return synth->sample_rate;
+    return atomic_load_explicit(&synth->sample_rate, memory_order_acquire);
 }
 
 TUNNER_ENGINE_EXPORT int32_t tunner_sf2_set_sample_rate(
@@ -259,12 +374,23 @@ TUNNER_ENGINE_EXPORT int32_t tunner_sf2_set_sample_rate(
     if (synth == NULL || synth->engine == NULL || sample_rate == 0u) {
         return TUNNER_SF2_ERR_INVALID_ARG;
     }
-    synth->sample_rate = sample_rate;
+    atomic_store_explicit(&synth->sample_rate, sample_rate, memory_order_release);
+    if (tunner_sf2_is_attached(synth)) {
+        return tunner_sf2_enqueue_command(
+            synth,
+            TUNNER_SF2_CMD_SET_SAMPLE_RATE,
+            0,
+            0,
+            sample_rate,
+            0.0f
+        );
+    }
+    synth->rt_sample_rate = sample_rate;
     tsf_set_output(
         synth->engine,
         TSF_STEREO_INTERLEAVED,
         (int)sample_rate,
-        synth->global_gain_db
+        synth->rt_global_gain_db
     );
     return TUNNER_SF2_OK;
 }
@@ -371,8 +497,20 @@ TUNNER_ENGINE_EXPORT int32_t tunner_sf2_note_on(
         return preset_index;
     }
 
+    if (tunner_sf2_is_attached(synth)) {
+        return tunner_sf2_enqueue_command(
+            synth,
+            velocity > 0.0f ? TUNNER_SF2_CMD_NOTE_ON : TUNNER_SF2_CMD_NOTE_OFF,
+            preset_index,
+            midi_key,
+            0u,
+            velocity
+        );
+    }
+
     if (velocity == 0.0f) {
         tsf_note_off(synth->engine, (int)preset_index, (int)midi_key);
+        tunner_sf2_publish_active_voices(synth);
         return TUNNER_SF2_OK;
     }
 
@@ -382,6 +520,7 @@ TUNNER_ENGINE_EXPORT int32_t tunner_sf2_note_on(
         (int)midi_key,
         velocity
     );
+    tunner_sf2_publish_active_voices(synth);
     return ok != 0 ? TUNNER_SF2_OK : TUNNER_SF2_ERR_VOICE_ALLOC;
 }
 
@@ -401,7 +540,18 @@ TUNNER_ENGINE_EXPORT int32_t tunner_sf2_note_off(
     if (preset_index < 0) {
         return preset_index;
     }
+    if (tunner_sf2_is_attached(synth)) {
+        return tunner_sf2_enqueue_command(
+            synth,
+            TUNNER_SF2_CMD_NOTE_OFF,
+            preset_index,
+            midi_key,
+            0u,
+            0.0f
+        );
+    }
     tsf_note_off(synth->engine, (int)preset_index, (int)midi_key);
+    tunner_sf2_publish_active_voices(synth);
     return TUNNER_SF2_OK;
 }
 
@@ -409,19 +559,46 @@ TUNNER_ENGINE_EXPORT void tunner_sf2_note_off_all(TunnerSf2Synth* synth) {
     if (synth == NULL || synth->engine == NULL) {
         return;
     }
+    if (tunner_sf2_is_attached(synth)) {
+        (void)tunner_sf2_enqueue_command(
+            synth,
+            TUNNER_SF2_CMD_NOTE_OFF_ALL,
+            0,
+            0,
+            0u,
+            0.0f
+        );
+        return;
+    }
     tsf_note_off_all(synth->engine);
+    tunner_sf2_publish_active_voices(synth);
 }
 
 TUNNER_ENGINE_EXPORT void tunner_sf2_reset(TunnerSf2Synth* synth) {
     if (synth == NULL || synth->engine == NULL) {
         return;
     }
+    if (tunner_sf2_is_attached(synth)) {
+        (void)tunner_sf2_enqueue_command(
+            synth,
+            TUNNER_SF2_CMD_RESET,
+            0,
+            0,
+            0u,
+            0.0f
+        );
+        return;
+    }
     tsf_reset(synth->engine);
+    tunner_sf2_publish_active_voices(synth);
 }
 
 TUNNER_ENGINE_EXPORT int32_t tunner_sf2_active_voice_count(const TunnerSf2Synth* synth) {
     if (synth == NULL || synth->engine == NULL) {
         return TUNNER_SF2_ERR_INVALID_ARG;
+    }
+    if (tunner_sf2_is_attached(synth)) {
+        return atomic_load_explicit(&synth->active_voices, memory_order_acquire);
     }
     return (int32_t)tsf_active_voice_count(synth->engine);
 }
@@ -433,11 +610,21 @@ TUNNER_ENGINE_EXPORT int32_t tunner_sf2_set_global_gain_db(
     if (synth == NULL || synth->engine == NULL || !isfinite(global_gain_db)) {
         return TUNNER_SF2_ERR_INVALID_ARG;
     }
-    synth->global_gain_db = global_gain_db;
+    if (tunner_sf2_is_attached(synth)) {
+        return tunner_sf2_enqueue_command(
+            synth,
+            TUNNER_SF2_CMD_SET_GLOBAL_GAIN_DB,
+            0,
+            0,
+            0u,
+            global_gain_db
+        );
+    }
+    synth->rt_global_gain_db = global_gain_db;
     tsf_set_output(
         synth->engine,
         TSF_STEREO_INTERLEAVED,
-        (int)synth->sample_rate,
+        (int)synth->rt_sample_rate,
         global_gain_db
     );
     return TUNNER_SF2_OK;
@@ -456,13 +643,14 @@ TUNNER_ENGINE_EXPORT int32_t tunner_sf2_render_interleaved(
         return TUNNER_SF2_OK;
     }
 
-    tunner_sf2_drain_note_queue(synth);
+    tunner_sf2_drain_command_queue(synth);
     tsf_render_float(
         synth->engine,
         stereo_out,
         (int)frame_count,
         mix_into_existing != 0 ? 1 : 0
     );
+    tunner_sf2_publish_active_voices(synth);
     return TUNNER_SF2_OK;
 }
 
@@ -483,7 +671,7 @@ TUNNER_ENGINE_EXPORT int32_t tunner_sf2_render_planar(
         return TUNNER_SF2_OK;
     }
 
-    tunner_sf2_drain_note_queue(synth);
+    tunner_sf2_drain_command_queue(synth);
 
     uint32_t offset = 0u;
     while (offset < frame_count) {
@@ -514,6 +702,7 @@ TUNNER_ENGINE_EXPORT int32_t tunner_sf2_render_planar(
         offset += chunk;
     }
 
+    tunner_sf2_publish_active_voices(synth);
     return TUNNER_SF2_OK;
 }
 
@@ -539,11 +728,12 @@ TUNNER_ENGINE_EXPORT int32_t tunner_sf2_enqueue_note_on(
         return preset_index;
     }
 
-    return tunner_sf2_enqueue_event(
+    return tunner_sf2_enqueue_command(
         synth,
-        velocity > 0.0f ? TUNNER_SF2_EVENT_NOTE_ON : TUNNER_SF2_EVENT_NOTE_OFF,
+        velocity > 0.0f ? TUNNER_SF2_CMD_NOTE_ON : TUNNER_SF2_CMD_NOTE_OFF,
         preset_index,
         midi_key,
+        0u,
         velocity
     );
 }
@@ -566,11 +756,12 @@ TUNNER_ENGINE_EXPORT int32_t tunner_sf2_enqueue_note_off(
         return preset_index;
     }
 
-    return tunner_sf2_enqueue_event(
+    return tunner_sf2_enqueue_command(
         synth,
-        TUNNER_SF2_EVENT_NOTE_OFF,
+        TUNNER_SF2_CMD_NOTE_OFF,
         preset_index,
         midi_key,
+        0u,
         0.0f
     );
 }
@@ -583,12 +774,29 @@ TUNNER_ENGINE_EXPORT int32_t tunner_sf2_attach_to_engine_track(
     if (synth == NULL || engine == NULL) {
         return TUNNER_SF2_ERR_INVALID_ARG;
     }
-    return tunner_engine_set_track_pull_callback(
+    if (tunner_sf2_is_attached(synth) && synth->attached_engine != NULL) {
+        (void)_tunner_engine_detach_track_pull_callback_if_match(
+            synth->attached_engine,
+            synth->attached_track_index,
+            tunner_sf2_pull_callback,
+            synth
+        );
+        tunner_sf2_on_engine_detach(synth);
+    }
+    synth->attached_engine = engine;
+    synth->attached_track_index = track_index;
+    atomic_store_explicit(&synth->is_attached, 1, memory_order_release);
+    const int32_t rc = _tunner_engine_set_track_pull_callback_ex(
         engine,
         track_index,
         tunner_sf2_pull_callback,
-        synth
+        synth,
+        tunner_sf2_on_engine_detach
     );
+    if (rc != 0) {
+        tunner_sf2_on_engine_detach(synth);
+    }
+    return rc;
 }
 
 TUNNER_ENGINE_EXPORT int32_t tunner_sf2_detach_from_engine_track(

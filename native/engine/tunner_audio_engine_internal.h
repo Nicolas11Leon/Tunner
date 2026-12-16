@@ -115,6 +115,9 @@ typedef struct TunnerTrack {
     double sine_phase;
     TunnerTrackPullCallback pull_cb;
     void* pull_user_data;
+    void (*pull_on_detach)(void* user_data);
+    atomic_uint pull_enabled;
+    atomic_uint pull_in_flight;
     TunnerPcmRing pcm_ring;
     TunnerFileStream* file_stream;
     atomic_uint file_stream_state;
@@ -574,6 +577,20 @@ TUNNER_ENGINE_INTERNAL void _tunner_ensure_context(void);
 TUNNER_ENGINE_INTERNAL void _tunner_reclaim_finished_clips(TunnerAudioEngine* engine);
 TUNNER_ENGINE_INTERNAL void _tunner_request_stop_slot(TunnerPcmClipSlot* slot);
 TUNNER_ENGINE_INTERNAL int32_t _tunner_engine_stop_file_stream(TunnerAudioEngine* engine, uint32_t track_index);
+typedef void (*TunnerTrackPullDetachCallback)(void* user_data);
+TUNNER_ENGINE_INTERNAL int32_t _tunner_engine_set_track_pull_callback_ex(
+    TunnerAudioEngine* engine,
+    uint32_t track_index,
+    TunnerTrackPullCallback callback,
+    void* user_data,
+    TunnerTrackPullDetachCallback on_detach
+);
+TUNNER_ENGINE_INTERNAL int32_t _tunner_engine_detach_track_pull_callback_if_match(
+    TunnerAudioEngine* engine,
+    uint32_t track_index,
+    TunnerTrackPullCallback expected_callback,
+    void* expected_user_data
+);
 TUNNER_ENGINE_INTERNAL void _tunner_render_internal(
     TunnerAudioEngine* engine,
     const float* capture_in,
