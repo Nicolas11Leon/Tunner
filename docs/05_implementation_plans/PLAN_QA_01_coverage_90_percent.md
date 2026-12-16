@@ -160,6 +160,16 @@ Especificación y plan: [DOC-QA01-2026-035](../03_technical_specifications/qa01_
 - [ ] Integrar en `qa`, completar CI post-merge y registrar cobertura consolidada; #810 permanece abierta mientras el resultado sea menor al 90%.
 
 Especificación y plan: [DOC-QA01-2026-036](../03_technical_specifications/qa01_studio_docking_container_coverage_36.md) y [PLAN-QA01-DOCKING-2026-036](plan_qa01_studio_docking_container_coverage_36.md).
+
+### Paso 37: Handler de drag-and-drop del afinador
+- [x] Baseline post-merge CI #1560 y secret scan #585: `tuner_score_drag_drop_handler.dart` 74/142; combinado `core/` + `features/` 73.960/82.886 (89,2310%), 638 líneas pendientes para 90%.
+- [x] Especificación y plan redactados antes de añadir pruebas; sin cambios de producción.
+- [x] Cubrir append vacío/no vacío, fuentes de bytes inline/workspace/gateway, lookup de paquetes, apertura y append de notación, audio comprimido, transcripción y fallos.
+- [x] Suite focal 14/14; cobertura local del handler 118/142; análisis completo limpio; archivo 505 LOC; formato y `git diff --check` limpios.
+- [ ] CI y secret scan del PR verdes; registrar delta oficial de LCOV antes de integrar.
+- [ ] Integrar en `qa`, confirmar CI post-merge y mantener #810 abierta mientras no se alcance 90%.
+
+Especificación y plan: [DOC-QA01-2026-037](../03_technical_specifications/qa01_tuner_score_drag_drop_coverage_37.md) y [PLAN-QA01-SCORE-DND-2026-037](plan_qa01_tuner_score_drag_drop_coverage_37.md).
 - [x] CI #1219 LCOV consolidado: `main_shell_file_actions.dart` pasó de 190/279 a 218/279 (+28); `core/` + `features/` pasó de 67.575/77.778 (86,8819%) a 67.606/77.778 (86,9218%), +31. PR #931 se fusionó en `qa` como `81acf5c7ea5746f482b57d9ca4927f5c7c5fe6ec`; suites, análisis, builds y pruebas de integración verdes. Benchmark DSP-05 macOS seguía en cola al fusionar; Ubuntu pasó.
 
 ### Paso 9: Sugerencias de comandos del shell
