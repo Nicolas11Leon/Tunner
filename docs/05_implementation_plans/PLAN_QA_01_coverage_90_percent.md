@@ -414,11 +414,11 @@ Especificación y plan: [DOC-QA01-2026-041](../03_technical_specifications/qa01_
 - [ ] Integrar PR, verificar CI post-merge y conservar #810 abierta hasta el 90%.
 
 ### Paso 42: Interacciones del espacio de composición
-- [x] Baseline LCOV del PR #1042: `composition_workspace_controller.dart` 70/130; combinado 74.209/82.886 (89,5314%). Baseline post-merge #1572: combinado 74.205/82.886 (89,5266%), 393 líneas pendientes; el controlador permanece en 70/130.
+- [x] Baseline LCOV del PR #1042: `composition_workspace_controller.dart` 70/130; combinado 74.209/82.886 (89,5314%). Baseline post-merge #1572: combinado 74.205/82.886 (89,5266%), 393 líneas pendientes; el controlador permanecía en 70/130. Tras #1043, CI post-merge #1574 y secret scan #599 pasaron; LCOV oficial: controlador 121/130 (93,08%), combinado 74.257/82.886 (89,5893%), 341 líneas pendientes.
 - [x] Auditar prueba existente: cubre únicamente comandos rápidos de compás/tempo.
 - [x] Especificación y plan redactados antes de modificar pruebas.
 - [x] Cubrir puntos del bucle A-B, escritura/silencio, selección/borrado y arrastre del lienzo; suite directa 5/5 y LCOV focal aislado 102/130 (+32 líneas), archivo 273 LOC.
-- [x] CI #1573 y secret scan #598 aprobaron todos los checks; PR #1043 se integró en `qa` como `800ebe6f2234d63b307d4a6a3c2f48ad0ff7c9ef`. LCOV oficial del PR: controlador 121/130 (+51), combinado 74.256/82.886 (89,5881%), 342 líneas pendientes. CI post-merge #1574 y secret scan #599: consulta del estado/artifact pendiente.
+- [x] CI #1573 y secret scan #598 aprobaron todos los checks; PR #1043 se integró en `qa` como `800ebe6f2234d63b307d4a6a3c2f48ad0ff7c9ef`. LCOV oficial del PR: controlador 121/130 (+51), combinado 74.256/82.886 (89,5881%), 342 líneas pendientes. CI post-merge #1574 y secret scan #599 pasaron todos los checks; el LCOV oficial elevó el combinado a 74.257/82.886 (89,5893%), 341 líneas pendientes.
 
 Especificación y plan: [DOC-QA01-2026-042](../03_technical_specifications/qa01_composition_workspace_controller_coverage_42.md) y [PLAN-QA01-COMPOSITION-WORKSPACE-2026-042](plan_qa01_composition_workspace_controller_coverage_42.md).
 
