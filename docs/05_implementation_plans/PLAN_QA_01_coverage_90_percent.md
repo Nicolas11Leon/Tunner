@@ -460,6 +460,15 @@ Especificación y plan: [DOC-QA01-2026-045](../03_technical_specifications/qa01_
 - [x] Leer las plantillas canónicas y escribir especificación/plan antes de añadir pruebas.
 - [x] Cubrir selección/cancelación/bytes ausentes/error y logger del selector; cubrir campos de páginas, política, perfil OMR, toggles, slider y diagnóstico opcional del panel.
 - [x] Suite focal 5/5; selector 6/6 y panel 58/58 en LCOV local; analyzer sin issues, formato y diff limpios. Dos archivos de prueba suman 210 LOC.
-- [ ] Verificar CI y LCOV oficial de PR; integrar a `qa` tras todos los checks verdes.
+- [x] CI #1595 y secret scan #620 pasaron; LCOV oficial PR #1057: 74.394/82.887 (89,7535%), +37 netas y ambas fuentes en 100%. Integrada por squash en `qa` como `1c7a45f3916dfdea8db45966d25c97f5d0a1cd2a`.
+- [ ] Verificar CI posmerge #1596 y secret scan, registrar LCOV oficial vigente.
 
 Especificación y plan: [DOC-QA01-2026-046](../03_technical_specifications/qa01_importer_file_picker_pdf_options_46.md) y [PLAN-GLOBAL-QA01-IMPORTER-PDF-2026-046](plan_qa01_importer_file_picker_pdf_options_46.md).
+
+### Paso 47: Pasadas de práctica lenta
+- [x] Baseline LCOV del PR #1057: `slow_practice_session_controller.dart` 0/23; global 74.394/82.887 (89,7535%), 205 líneas pendientes.
+- [x] Leer plantillas y redactar especificación y plan antes de añadir pruebas.
+- [x] Cubrir ausencia de progresión, reporte nulo, pasada inválida, puntaje bajo, racha y avance al completar tres pasadas limpias; suite focal 2/2, módulo 23/23, analyzer limpio y archivo bajo 700 LOC.
+- [ ] Revisar CI y LCOV oficial del PR #1058 y posmerge; mantener la meta QA-01 abierta hasta 90%.
+
+Especificación y plan: [DOC-QA01-2026-047](../03_technical_specifications/qa01_slow_practice_session_controller_coverage_47.md) y [PLAN-GLOBAL-QA01-SLOW-PRACTICE-2026-047](plan_qa01_slow_practice_session_controller_coverage_47.md).
