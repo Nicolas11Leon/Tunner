@@ -9,6 +9,7 @@ import 'package:xml/xml.dart';
 import '../../golden_notation/musicxml_xsd_offline_validator.dart';
 
 part 'a2_us_5_2_musicxml_exporter_xsd_extra_tests.dart';
+part 'a2_us_5_2_musicxml_lowering_coverage_tests.dart';
 
 const exporter = CanonicalMusicXmlExporter();
 late MusicXmlXsdOfflineValidator offlineValidator;
@@ -498,6 +499,7 @@ void main() {
     );
 
     _registerAdvancedMusicXmlTests();
+    _registerLoweringCoverageTests();
   });
 }
 
