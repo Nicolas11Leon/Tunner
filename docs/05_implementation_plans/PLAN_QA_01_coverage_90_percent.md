@@ -450,7 +450,16 @@ Especificación y plan: [DOC-QA01-2026-044](../03_technical_specifications/qa01_
 - [x] Suite focal 15/15; `vocal_autotune_modal.dart` 414/471 en LCOV focal (+12); análisis sin issues, formato y `git diff --check` limpios. Archivo de pruebas: 434 LOC.
 - [x] CI posmerge #1591 terminó en verde (shards, análisis/cobertura, integración, builds, DSP nativo y MCP AOT; DSP-05 no aplica al posmerge); secret scan #616 aprobado.
 - [x] CI del PR #1056 LCOV oficial: combinado 74.363/82.887 (89,7161%), +26 líneas netas y 236 pendientes; el modal queda en 424/471.
-- [ ] Confirmar artefacto LCOV oficial posmerge #1591 y actualizar cobertura combinada vigente.
-- [ ] Abrir PR cuando #1591 y secret scan #616 cierren; revisar CI, corregir fallos e integrar por squash a `qa`. Mantener #810 abierta hasta 90%.
+- [x] PR #1056 pasó CI #1593 y secret scan #618; LCOV oficial 74.363/82.887 (89,7161%), +26 netas y modal en 424/471. Integrada mediante squash en `qa` como `6f1e7975255aaec7ad2a008c247f793de62849ed`.
+- [ ] Verificar CI posmerge #1594, secret scan y LCOV oficial para actualizar la línea base combinada; mantener #810 abierta hasta 90%.
 
 Especificación y plan: [DOC-QA01-2026-045](../03_technical_specifications/qa01_vocal_autotune_modal_coverage_45.md) y [PLAN-GLOBAL-QA01-VOCAL-AUTOTUNE-2026-045](plan_qa01_vocal_autotune_modal_coverage_45.md).
+
+### Paso 46: Selector de archivos y opciones PDF del importador
+- [x] Baseline LCOV de PR #1056: `score_import_file_picker.dart` 0/6; `pdf_import_options_panel.dart` 26/58; cobertura global 74.363/82.887 (89,7161%), 236 líneas pendientes.
+- [x] Leer las plantillas canónicas y escribir especificación/plan antes de añadir pruebas.
+- [x] Cubrir selección/cancelación/bytes ausentes/error y logger del selector; cubrir campos de páginas, política, perfil OMR, toggles, slider y diagnóstico opcional del panel.
+- [x] Suite focal 5/5; selector 6/6 y panel 58/58 en LCOV local; analyzer sin issues, formato y diff limpios. Dos archivos de prueba suman 210 LOC.
+- [ ] Verificar CI y LCOV oficial de PR; integrar a `qa` tras todos los checks verdes.
+
+Especificación y plan: [DOC-QA01-2026-046](../03_technical_specifications/qa01_importer_file_picker_pdf_options_46.md) y [PLAN-GLOBAL-QA01-IMPORTER-PDF-2026-046](plan_qa01_importer_file_picker_pdf_options_46.md).
