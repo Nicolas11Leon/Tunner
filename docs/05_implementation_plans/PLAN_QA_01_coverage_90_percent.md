@@ -418,7 +418,7 @@ Especificación y plan: [DOC-QA01-2026-041](../03_technical_specifications/qa01_
 - [x] Auditar prueba existente: cubre únicamente comandos rápidos de compás/tempo.
 - [x] Especificación y plan redactados antes de modificar pruebas.
 - [x] Cubrir puntos del bucle A-B, escritura/silencio, selección/borrado y arrastre del lienzo; suite directa 5/5 y LCOV focal aislado 102/130 (+32 líneas), archivo 273 LOC.
-- [x] CI #1573 y secret scan #598 aprobaron todos los checks; PR #1043 se integró en `qa` como `800ebe6f2234d63b307d4a6a3c2f48ad0ff7c9ef`. LCOV oficial del PR: controlador 121/130 (+51), combinado 74.256/82.886 (89,5881%), 342 líneas pendientes. CI post-merge #1574 y secret scan #599 pasaron todos los checks; el LCOV oficial elevó el combinado a 74.257/82.886 (89,5893%), 341 líneas pendientes.
+- [x] CI #1573 y secret scan #598 aprobaron todos los checks; PR #1043 se integró en `qa` como `800ebe6f2234d63b307d4a6a3c2f48ad0ff7c9ef`. LCOV oficial del PR: controlador 121/130 (+51), combinado 74.256/82.886 (89,5881%), 342 líneas pendientes. CI post-merge #1574 y secret scan #599 pasaron todos los checks; LCOV oficial 74.257/82.886 (89,5893%), 341 líneas pendientes.
 
 Especificación y plan: [DOC-QA01-2026-042](../03_technical_specifications/qa01_composition_workspace_controller_coverage_42.md) y [PLAN-QA01-COMPOSITION-WORKSPACE-2026-042](plan_qa01_composition_workspace_controller_coverage_42.md).
 
@@ -429,6 +429,6 @@ Especificación y plan: [DOC-QA01-2026-042](../03_technical_specifications/qa01_
 - [x] Suite focal 5/5: acciones de los cinco menús, toggles, navegación y About; `studio_desktop_menus.dart` 164/164 (100%) en LCOV aislado.
 - [x] Reproducir y corregir overflow horizontal de la cabecera About mediante `Expanded`; el test verifica que `tester.takeException()` sea nulo.
 - [x] `flutter analyze` sin issues, test 225 LOC, formato Dart y `git diff --check` limpios.
-- [ ] CI del PR, secret scan, LCOV oficial y merge a `qa`; seguimiento posmerge pendiente.
+- [x] CI #1576 y secret scan #601 pasaron todos los checks. DSP-05 macOS falló inicialmente por C worker p50 +23,3% (+27 μs), mientras submit-to-snapshot mejoró 3,0% (-77 μs); sin cambios DSP, al repetir el benchmark pasó. LCOV oficial del PR: componente 164/164 (100%), combinado 74.316/82.887 (89,6594%), +59 líneas netas frente al baseline post-merge y 283 líneas pendientes para el 90%. PR #1044 lista para integrar en `qa`; seguimiento posmerge pendiente.
 
 Especificación y plan: [DOC-QA01-2026-043](../03_technical_specifications/qa01_studio_desktop_menus_coverage_43.md) y [PLAN-QA01-DESKTOP-MENUS-2026-043](plan_qa01_studio_desktop_menus_coverage_43.md).

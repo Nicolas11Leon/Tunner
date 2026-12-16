@@ -51,5 +51,5 @@ Elevar la cobertura de `StudioDesktopMenus`, actualmente 103/163 según LCOV ofi
 ## 5. Criterios de Aceptación (Definition of Done)
 
 - [ ] Pruebas deterministas y sin servicios externos.
-- [ ] CI y secret scan del PR pasan todos los checks.
-- [ ] LCOV oficial y tracker QA-01 actualizados; #810 permanece abierta hasta 90%.
+- [x] CI #1576 y secret scan #601 pasan todos los checks. DSP-05 macOS pasó al reintentar la comparación ruidosa; los otros checks no presentaron fallos.
+- [x] LCOV oficial del PR: `studio_desktop_menus.dart` 164/164; combinado 74.316/82.887 (89,6594%), 283 líneas restantes. Tracker actualizado; #810 permanece abierta hasta 90%.
