@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../../../core/channels/domain/i_studio_patchbay_routing_service.dart';
 import '../../../../core/design_system/studio_design_system.dart';
+import '../../../../core/domain/theory/timing_constants.dart';
 import '../../../tuner_viewmodel.dart';
 import '../../../sheet_music/presentation/real_sheet_music_painter.dart';
 
@@ -44,6 +45,37 @@ class CompositionWorkspaceController {
     required this.onOpenMixerModal,
     required this.updateState,
   });
+
+  /// Convierte [selectedDurationTicks] (en rejilla legacy de 1/16, 4 ticks/negra)
+  /// a ticks reales escalados a [ticksPerQuarter].
+  int resolveDurationTicksForPpq(int ticksPerQuarter) {
+    final safeTpq = ticksPerQuarter > 0
+        ? ticksPerQuarter
+        : legacyTicksPerQuarter;
+    final safeLegacy = math.max(1, selectedDurationTicks);
+    if (safeTpq == legacyTicksPerQuarter) return safeLegacy;
+    return math.max(
+      1,
+      ((safeLegacy * safeTpq) / legacyTicksPerQuarter).round(),
+    );
+  }
+
+  /// Paso de cuantizacion en ticks reales para [ticksPerQuarter], acotado a un pulso de negra.
+  int resolveQuantizeTicksForPpq(int ticksPerQuarter) {
+    final safeTpq = ticksPerQuarter > 0
+        ? ticksPerQuarter
+        : legacyTicksPerQuarter;
+    final scaledDuration = resolveDurationTicksForPpq(safeTpq);
+    return math.min(scaledDuration, safeTpq);
+  }
+
+  /// Calcula el numero de pulso (1-based) correspondiente a [tick] segun [ticksPerQuarter].
+  static int resolveBeatNumberForTick(int tick, int ticksPerQuarter) {
+    final safeTpq = ticksPerQuarter > 0
+        ? ticksPerQuarter
+        : legacyTicksPerQuarter;
+    return (math.max(0, tick) ~/ safeTpq) + 1;
+  }
 
   void setLoopPointA() {
     updateState(() {
@@ -148,21 +180,21 @@ class CompositionWorkspaceController {
     }
 
     final int targetTick;
-    final int targetDuration;
+    final int targetDuration = resolveDurationTicksForPpq(
+      painter.ticksPerQuarter,
+    );
     if (tappedIndex != null &&
         tappedIndex >= 0 &&
         tappedIndex < viewModel.currentMeasureNotes.length) {
       final existing = viewModel.currentMeasureNotes[tappedIndex];
       targetTick = existing.startTick;
-      targetDuration = selectedDurationTicks;
     } else {
-      final quantize = math.min(selectedDurationTicks, 4);
+      final quantize = resolveQuantizeTicksForPpq(painter.ticksPerQuarter);
       targetTick = painter.resolveTickAtOffset(
         details.localPosition,
         canvasSize,
         quantizeTicks: quantize,
       );
-      targetDuration = selectedDurationTicks;
     }
 
     final String noteName = isRestMode
@@ -227,7 +259,7 @@ class CompositionWorkspaceController {
       viewModel.selectAndPreviewScoreNote(tappedIndex);
     } else if (editMode == ScoreCanvasEditMode.write &&
         details.localPosition.dx >= 68.0) {
-      final quantize = math.min(selectedDurationTicks, 4);
+      final quantize = resolveQuantizeTicksForPpq(painter.ticksPerQuarter);
       draggingTick = painter.resolveTickAtOffset(
         details.localPosition,
         canvasSize,
@@ -258,7 +290,7 @@ class CompositionWorkspaceController {
     );
     final duration = existingIdx >= 0
         ? viewModel.currentMeasureNotes[existingIdx].durationTicks
-        : selectedDurationTicks;
+        : resolveDurationTicksForPpq(painter.ticksPerQuarter);
 
     viewModel.insertOrUpdateScoreNote(
       measureIndex: viewModel.currentMeasureIndex,
