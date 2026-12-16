@@ -211,7 +211,8 @@ Especificación y plan: [DOC-QA01-2026-040](../03_technical_specifications/qa01_
 - [x] Revisar suite actual; cubre apertura y reset, pero no captura de teclas ni filtros de categoría de forma directa.
 - [x] Especificación y plan redactados antes de añadir pruebas.
 - [x] Añadir suite de cinco pruebas: filtros de categoría; `KeyUp` ignorado y `KeyDown` asignado; cancelación; nueva vinculación; fallback sin asignar y reset. Suite focal 5/5, regresión UI existente 8/8, analyzer limpio, formato y `git diff --check` limpios; archivo de prueba 147 LOC.
-- [ ] CI, secret scan y LCOV oficiales del PR verdes; integrar en `qa` y registrar post-merge.
+- [x] CI #1571 (intento 2; DSP-05 macOS pasó al repetir el benchmark) y secret scan #596 pasaron todos los checks. PR #1042 integrada por squash en `qa` como `b531afb54cfb0979a79a38230dff622543705682`; `dj_keymap_editor_modal.dart` 168/171; LCOV del PR 74.209/82.886 (89,5314%), +66 netas desde baseline post-merge #1041.
+- [x] CI post-merge #1572 publicó LCOV `dj_keymap_editor_modal.dart` 168/171; combinado 74.205/82.886 (89,5266%), +62 netas frente al baseline 74.143/82.886 de #1570; quedan 393 líneas para 90%. Secret scan #597 pasó. El build macOS post-merge sigue en curso al iniciar la tranche 42.
 
 Especificación y plan: [DOC-QA01-2026-041](../03_technical_specifications/qa01_dj_keymap_editor_coverage_41.md) y [PLAN-QA01-DJ-KEYMAP-2026-041](plan_qa01_dj_keymap_editor_coverage_41.md).
 - [x] CI #1219 LCOV consolidado: `main_shell_file_actions.dart` pasó de 190/279 a 218/279 (+28); `core/` + `features/` pasó de 67.575/77.778 (86,8819%) a 67.606/77.778 (86,9218%), +31. PR #931 se fusionó en `qa` como `81acf5c7ea5746f482b57d9ca4927f5c7c5fe6ec`; suites, análisis, builds y pruebas de integración verdes. Benchmark DSP-05 macOS seguía en cola al fusionar; Ubuntu pasó.
@@ -411,3 +412,12 @@ Especificación y plan: [DOC-QA01-2026-041](../03_technical_specifications/qa01_
 - [x] Suite focal XSD 13/13 y regresiones combinadas 20/20; LCOV local del lowerer 217/287 → 285/287 (+68); analyzer, formato y `git diff --check` limpios. Los dos misses restantes requieren `totalTicks` no positivo y tempo-map vacío, estados que la API pública normaliza y no expone.
 - [x] CI PR #1545 y secret scan #569 aprobaron. LCOV oficial: `musicxml_score_lowering.dart` 285/287 (99,30%); `core/` + `features/` 73.808/82.886 (89,0476%), +70 netas; restan 790 líneas.
 - [ ] Integrar PR, verificar CI post-merge y conservar #810 abierta hasta el 90%.
+
+### Paso 42: Interacciones del espacio de composición
+- [x] Baseline LCOV del PR #1042: `composition_workspace_controller.dart` 70/130; combinado 74.209/82.886 (89,5314%). Baseline post-merge #1572: combinado 74.205/82.886 (89,5266%), 393 líneas pendientes; el controlador permanece en 70/130.
+- [x] Auditar prueba existente: cubre únicamente comandos rápidos de compás/tempo.
+- [x] Especificación y plan redactados antes de modificar pruebas.
+- [x] Cubrir puntos del bucle A-B, escritura/silencio, selección/borrado y arrastre del lienzo; suite directa 5/5 y LCOV focal aislado 102/130 (+32 líneas), archivo 273 LOC.
+- [ ] CI, secret scan y LCOV oficiales verdes; integrar en `qa` y registrar post-merge.
+
+Especificación y plan: [DOC-QA01-2026-042](../03_technical_specifications/qa01_composition_workspace_controller_coverage_42.md) y [PLAN-QA01-COMPOSITION-WORKSPACE-2026-042](plan_qa01_composition_workspace_controller_coverage_42.md).
