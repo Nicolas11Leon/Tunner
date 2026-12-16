@@ -226,6 +226,7 @@ extension VectorOmrEngineAnalysis on VectorOmrEngine {
         : <List<int>>[
             for (var i = 0; i < staves.length; i++) [i],
           ];
+    int maxStaffCount = 1;
     final measures = <MeasureEntity>[];
     for (final candidateGroup in groupedStaffs) {
       final measureCounts = candidateGroup
@@ -237,6 +238,9 @@ extension VectorOmrEngineAnalysis on VectorOmrEngine {
             ]
           : [candidateGroup];
       for (final group in groups) {
+        if (group.length > maxStaffCount) {
+          maxStaffCount = group.length;
+        }
         final groupMeasureCount = group
             .map((index) => staffMeasures[index].length)
             .reduce(math.min);
@@ -250,11 +254,10 @@ extension VectorOmrEngineAnalysis on VectorOmrEngine {
               staffMeasures[staffIndex][measureIndex],
           ];
           final primary = staffParts.first;
-          final aligned = staffParts.length > 1;
           final notes = <HierarchicalNote>[
-            for (final part in staffParts)
-              for (final note in part.notes)
-                note.copyWith(staff: aligned ? note.staff : group.first + 1),
+            for (var localIdx = 0; localIdx < staffParts.length; localIdx++)
+              for (final note in staffParts[localIdx].notes)
+                note.copyWith(staff: localIdx + 1),
           ];
           final combined = MeasureEntity(
             index: measures.length,
@@ -264,8 +267,8 @@ extension VectorOmrEngineAnalysis on VectorOmrEngine {
             keySignatureFifths: primary.keySignatureFifths,
             clef: primary.clef,
             staffClefs: {
-              for (final staffIndex in group)
-                staffIndex + 1: staffHeaders[staffIndex].clef,
+              for (var localIdx = 0; localIdx < group.length; localIdx++)
+                localIdx + 1: staffHeaders[group[localIdx]].clef,
             },
             notes: notes,
           );
@@ -325,7 +328,7 @@ extension VectorOmrEngineAnalysis on VectorOmrEngine {
                 ],
               ),
             ],
-      staffCount: staves.length,
+      staffCount: maxStaffCount,
     );
 
     return OmrAnalysisResult(
