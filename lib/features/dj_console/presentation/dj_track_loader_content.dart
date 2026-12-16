@@ -557,7 +557,7 @@ class _DjTrackLoaderContentState extends State<DjTrackLoaderContent> {
                               ),
                             ),
                           ),
-                          onPressed: () => widget.onImportLocalFile,
+                          onPressed: widget.onImportLocalFile,
                         ),
                       ),
                       Text(
@@ -611,7 +611,7 @@ class _DjTrackLoaderContentState extends State<DjTrackLoaderContent> {
                                 vertical: 12,
                               ),
                             ),
-                            onPressed: () => widget.onLoadManualPath,
+                            onPressed: widget.onLoadManualPath,
                           ),
                         ],
                       ),
