@@ -223,3 +223,10 @@ CI #1215 pasó todos los jobs para PR #929; cobertura global reportada: `75.766/
 - [ ] Medir LCOV focal, ejecutar análisis y publicar un PR parcial vinculado a QA-01. El cierre requiere el 90% global.
 
 - [x] Dos pruebas focales aprobadas y análisis sin incidencias. Unión por línea con LCOV de CI #971: árbol de carpetas 75/150 a 146/150; prompt 240/304 a 294/304. La cobertura global requiere una nueva ejecución de los shards.
+
+### Paso 22: Handlers MCP del Modular Rack
+
+- [x] El LCOV consolidado de CI #1512 midió `modular_rack_handlers.dart` en 82/184 líneas (44,57%); se priorizan las ramas de eventos, errores de argumentos y persistencia de topología.
+- [x] Añadir una suite aislada para ciclo de vida/patching, los cinco tipos de evento y rutas de exportación/restauración.
+- [x] Regresión MCP focal: 11 tests pasan; analyzer limpio; LCOV focal 82/184 → 163/184 (+81); no se modificó producción.
+- [ ] Integrar en `qa` solo con CI verde y anotar el delta real de LCOV. #810 continúa abierto hasta 90% combinado.
