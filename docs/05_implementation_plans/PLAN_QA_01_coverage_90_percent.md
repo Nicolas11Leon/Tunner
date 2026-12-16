@@ -436,7 +436,20 @@ Especificación y plan: [DOC-QA01-2026-043](../03_technical_specifications/qa01_
 ### Paso 44: Comportamiento del árbol de navegación principal
 - [x] Baseline LCOV post-merge CI #1588: `main_shell_navigation_tree.dart` 175/239 (73,22%); combinado 74.317/82.887 (89,6606%), 282 líneas pendientes. Suites existentes cubren mapper y drag and drop con callback personalizado.
 - [x] Leer plantillas canónicas y redactar especificación/plan antes de editar pruebas.
-- [ ] Cubrir drop predeterminado unitario/batch, no-op y nodos ausentes; verificar selección/navegación pública.
-- [ ] CI, secret scan, LCOV oficial y post-merge; conservar #810 abierta hasta el 90%.
+- [x] Cubrir drop predeterminado unitario/batch, no-op y nodos ausentes; verificar selección/navegación pública.
+- [x] Suite focal 8/8; unión focal con el test DND existente cubre 187/239 (+12 respecto a la línea base oficial). Se corrigió el viewport reducido del test DND y se aisló `path_provider` con un directorio temporal; analyzer focal, formato y diff limpios.
+- [x] PR #1055 pasó CI #1590 y secret scan #615, y se integró por squash en `qa` como `416cc97db82f31b333822afdb4c386b62c592abe`. LCOV del PR: 74.337/82.887 (89,6848%), +20 líneas netas; faltan 262.
+- [x] CI post-merge #1591 y secret scan #616 pasaron todos los checks. LCOV oficial posmerge: combinado 74.337/82.887 (89,6848%), 262 líneas pendientes; `main_shell_navigation_tree.dart` permanece en 175/239 en la suite global porque los escenarios nuevos se incorporaron después de esta medición.
 
 Especificación y plan: [DOC-QA01-2026-044](../03_technical_specifications/qa01_main_shell_navigation_tree_coverage_44.md) y [PLAN-QA01-NAVIGATION-TREE-2026-044](plan_qa01_main_shell_navigation_tree_coverage_44.md).
+
+### Paso 45: Interacciones del modal Vocal AutoTune
+- [x] Baseline oficial posmerge CI #1591: `vocal_autotune_modal.dart` 402/471 (85,35%); combinado `core/` + `features/` 74.337/82.887 (89,6848%), 262 líneas pendientes.
+- [x] Leer plantillas canónicas y redactar especificación y plan antes de modificar la suite.
+- [x] Ampliar la suite UI con presets Natural/Pop conservando raíz, selección de escala, sliders de retune/corrección/mezcla y cierre de la ruta modal. No se cambia producción ni DSP.
+- [x] Suite focal 15/15; `vocal_autotune_modal.dart` 414/471 en LCOV focal (+12); análisis sin issues, formato y `git diff --check` limpios. Archivo de pruebas: 434 LOC.
+- [x] CI posmerge #1591 terminó en verde (shards, análisis/cobertura, integración, builds, DSP nativo y MCP AOT; DSP-05 no aplica al posmerge); secret scan #616 aprobado.
+- [ ] Confirmar artefacto LCOV oficial posmerge #1591 y actualizar cobertura combinada vigente.
+- [ ] Abrir PR cuando #1591 y secret scan #616 cierren; revisar CI, corregir fallos e integrar por squash a `qa`. Mantener #810 abierta hasta 90%.
+
+Especificación y plan: [DOC-QA01-2026-045](../03_technical_specifications/qa01_vocal_autotune_modal_coverage_45.md) y [PLAN-GLOBAL-QA01-VOCAL-AUTOTUNE-2026-045](plan_qa01_vocal_autotune_modal_coverage_45.md).
