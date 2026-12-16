@@ -70,13 +70,7 @@ void main() {
       for (final grade in PerformanceGrade.values) {
         final title = 'Reporte ${grade.letter}';
         await tester.pumpWidget(
-          app(
-            _report(
-              title: title,
-              grade: grade,
-              recording: recording,
-            ),
-          ),
+          app(_report(title: title, grade: grade, recording: recording)),
         );
         await tester.pumpAndSettle();
         expect(find.text(title), findsOneWidget);
@@ -88,7 +82,10 @@ void main() {
       }
 
       expect(find.text('Toma Grabada (01:05)'), findsOneWidget);
-      expect(find.byKey(const Key('report_listen_take_button')), findsOneWidget);
+      expect(
+        find.byKey(const Key('report_listen_take_button')),
+        findsOneWidget,
+      );
       expect(tester.takeException(), isNull);
       expect(retries, 0);
     },
