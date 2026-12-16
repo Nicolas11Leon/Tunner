@@ -178,9 +178,19 @@ Especificación y plan: [DOC-QA01-2026-037](../03_technical_specifications/qa01_
 - [x] Redactar la especificación y el plan antes de añadir código de prueba.
 - [x] Cubrir carga, restauración, persistencia, cambio/creación de perfil, migración de motivación y errores del store; suite focal 13/13 con 94/94 líneas locales y regresión 2/2.
 - [x] CI #1563 y secret scan #588 pasaron todos los checks. LCOV oficial: `student_profile_session.dart` 35/94 → 94/94 (+59); `core/` + `features/` 74.005/82.886 → 74.066/82.886 (+61 netas, 89,3589%); restan 532 líneas para 90%.
-- [ ] Integrar en `qa`, confirmar CI post-merge y mantener #810 abierta mientras no se alcance el 90%.
+- [x] PR #1039 integrada por squash como `9a2ea753841109e0023397554e4d320e002a40c6`; CI post-merge #1565: shards, análisis/cobertura, integración, MCP AOT, DSP y builds Windows/Linux/Android pasaron; build macOS sigue en progreso. Secret scan #590 pasó.
+- [x] LCOV oficial post-merge #1565: `student_profile_session.dart` 94/94; `core/` + `features/` 74.066/82.886 (89,3589%), sin regresión respecto al LCOV del PR. #810 sigue abierta mientras no se alcance el 90%.
 
 Especificación y plan: [DOC-QA01-2026-038](../03_technical_specifications/qa01_student_profile_session_coverage_38.md) y [PLAN-QA01-STUDENT-PROFILE-2026-038](plan_qa01_student_profile_session_coverage_38.md).
+
+### Paso 39: Sesión pedagógica del afinador
+- [x] Baseline LCOV oficial post-merge #1565: `tuner_pedagogy_session_controller.dart` 150/205; combinado 74.066/82.886 (89,3589%), 532 líneas pendientes.
+- [x] Auditar controladores y suites; no existe suite directa para este controlador.
+- [x] Especificación y plan redactados antes de modificar pruebas.
+- [x] Suite focal 9/9 y regresión Ebbinghaus 2/2; LCOV focal aislado del controlador 127/205. Analyzer, formato y diff check limpios; 203 LOC.
+- [ ] CI, secret scan y LCOV oficiales verdes; integrar en `qa` y registrar post-merge.
+
+Especificación y plan: [DOC-QA01-2026-039](../03_technical_specifications/qa01_tuner_pedagogy_session_coverage_39.md) y [PLAN-QA01-TUNER-PEDAGOGY-2026-039](plan_qa01_tuner_pedagogy_session_coverage_39.md).
 - [x] CI #1219 LCOV consolidado: `main_shell_file_actions.dart` pasó de 190/279 a 218/279 (+28); `core/` + `features/` pasó de 67.575/77.778 (86,8819%) a 67.606/77.778 (86,9218%), +31. PR #931 se fusionó en `qa` como `81acf5c7ea5746f482b57d9ca4927f5c7c5fe6ec`; suites, análisis, builds y pruebas de integración verdes. Benchmark DSP-05 macOS seguía en cola al fusionar; Ubuntu pasó.
 
 ### Paso 9: Sugerencias de comandos del shell
