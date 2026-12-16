@@ -261,6 +261,16 @@ CI #1215 pasó todos los jobs para PR #929; cobertura global reportada: `75.766/
 - [x] Añadir transiciones A/B, salida de bypass por preset o slider, y actualización de preservación de formantes; sin cambios al motor DSP.
 - [x] Suite focal 12/12; cobertura focal alineada con CI #1527: 392/471 → 402/471 (+10 líneas, 85,35%).
 - [x] Análisis y formato final limpios; secret scan #554 aprobado.
-- [x] Artefacto de CI #1530: `core/` + `features/` = 73.540/82.886 (88,7243%); ganancia global neta de 4 líneas, faltan 1.058 para el 90%.
-- [ ] Confirmar todos los jobs del CI #1530, incluido el build de macOS.
-- [ ] Integrar el PR hacia `qa` únicamente con CI y secret scan verdes; actualizar el LCOV oficial y mantener #810 abierta hasta el 90%.
+- [x] Artefacto del PR CI #1530 reportó 73.540/82.886; el LCOV post-merge CI #1532 confirma 73.536/82.886 (88,7194%), línea base vigente con 1.062 líneas pendientes.
+- [x] CI #1531 y secret scan #555 aprobaron todos los checks; PR #1027 integrado en `qa` como `982aa720b7718034b650314b2d8d23fd5ec4377f`.
+- [x] CI post-merge #1532 y secret scan #556 aprobaron todos los checks; #810 continúa abierta.
+
+### Paso 28: Importación local del selector de pistas DJ
+- [x] LCOV post-merge CI #1532 identifica `dj_track_loader_modal.dart` en 62/133 líneas (46,62%; 71 pendientes); la cobertura combinada está en 73.536/82.886 (88,7194%).
+- [x] La revisión detecta que los botones “Examinar archivo” y “Cargar” retornan callbacks sin invocarlos.
+- [x] Corregir ambos despachos y cubrir importación WAV desde bytes y carga manual de ruta con gateway de prueba.
+- [x] Suite de carga DJ 8/8 y regresiones de preescucha/repertorio 5/5; analyzer completo sin incidencias.
+- [x] LCOV focal alineado con CI #1532: `dj_track_loader_modal.dart` 62/133 → unión de 104/133 (+42 líneas) y `dj_track_loader_content.dart` +2 líneas.
+- [x] Artefacto oficial CI #1533: `core/` + `features/` = 73.584/82.886 (88,7774%); ganancia neta +48 líneas, faltan 1.014 para el 90%.
+- [x] CI #1533 y secret scan #557 pasaron todos los jobs.
+- [ ] Integrar PR #1028 en `qa`; actualizar el hash y verificar CI post-merge sin cerrar #810.

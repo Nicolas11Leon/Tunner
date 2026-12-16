@@ -19,15 +19,20 @@ import 'package:tunner/features/tuner_viewmodel.dart';
 
 class _PathBytesGateway
     implements IPlatformFileGateway, IStudioFileBytesReader {
-  _PathBytesGateway(this.bytes);
+  _PathBytesGateway(this.bytes, {this.pickedFile});
 
   final Uint8List bytes;
+  final PlatformPickedFile? pickedFile;
   final List<String> requestedPaths = [];
+  int pickCount = 0;
 
   @override
   Future<PlatformPickedFile?> pickFile({
     List<String>? allowedExtensions,
-  }) async => null;
+  }) async {
+    pickCount++;
+    return pickedFile;
+  }
 
   @override
   Future<String> getDocumentsDirectoryPath() async => '';
@@ -237,5 +242,128 @@ void main() {
         tunerVm.dispose();
       },
     );
+
+    testWidgets('Import button loads selected WAV bytes into the target deck', (
+      tester,
+    ) async {
+      final bytes = CanonicalWavCodec.encodeInterleaved(
+        samples: Float32List.fromList(
+          List<double>.generate(
+            4096,
+            (index) => 0.25 * (index % 2 == 0 ? 1 : -1),
+          ),
+        ),
+        sampleRate: 44100,
+        numChannels: 1,
+      );
+      final gateway = _PathBytesGateway(
+        bytes,
+        pickedFile: PlatformPickedFile(name: 'voz.wav', bytes: bytes),
+      );
+      final vm = DjConsoleViewModel(fileGateway: gateway);
+      addTearDown(vm.dispose);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Builder(
+              builder: (ctx) => ElevatedButton(
+                onPressed: () => DjTrackLoaderModal.show(
+                  ctx,
+                  deckId: 'B',
+                  viewModel: vm,
+                  fileGateway: gateway,
+                ),
+                child: const Text('Abrir Loader WAV'),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('Abrir Loader WAV'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Importar Archivo'));
+      await tester.pumpAndSettle();
+
+      final browse = find.text(
+        'EXAMINAR ARCHIVO (.WAV, .MP3, .FLAC, .OGG, .AIFF)',
+      );
+      await tester.ensureVisible(browse);
+      await tester.tap(browse);
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 100)),
+      );
+      await tester.pumpAndSettle();
+
+      expect(gateway.pickCount, 1);
+      expect(vm.deckB.trackTitle, 'voz.wav');
+      expect(find.byType(DjTrackLoaderModal), findsNothing);
+    });
+
+    testWidgets('Manual path button loads the path and ignores an empty path', (
+      tester,
+    ) async {
+      final bytes = CanonicalWavCodec.encodeInterleaved(
+        samples: Float32List.fromList(
+          List<double>.generate(
+            4096,
+            (index) => 0.2 * (index % 2 == 0 ? 1 : -1),
+          ),
+        ),
+        sampleRate: 44100,
+        numChannels: 1,
+      );
+      final gateway = _PathBytesGateway(bytes);
+      final vm = DjConsoleViewModel(fileGateway: gateway);
+      addTearDown(vm.dispose);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Builder(
+              builder: (ctx) => ElevatedButton(
+                onPressed: () => DjTrackLoaderModal.show(
+                  ctx,
+                  deckId: 'A',
+                  viewModel: vm,
+                  fileGateway: gateway,
+                ),
+                child: const Text('Abrir Loader Manual'),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('Abrir Loader Manual'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Importar Archivo'));
+      await tester.pumpAndSettle();
+
+      final loadButton = find.text('CARGAR');
+      await tester.ensureVisible(loadButton);
+      await tester.tap(
+        find.text('EXAMINAR ARCHIVO (.WAV, .MP3, .FLAC, .OGG, .AIFF)'),
+      );
+      await tester.pumpAndSettle();
+      expect(gateway.pickCount, 1);
+      expect(find.byType(DjTrackLoaderModal), findsOneWidget);
+
+      await tester.tap(loadButton);
+      await tester.pump();
+      expect(find.byType(DjTrackLoaderModal), findsOneWidget);
+      expect(gateway.requestedPaths, isEmpty);
+
+      final pathField = find.byType(TextField);
+      await tester.enterText(pathField, '/outside/Manual Song.wav');
+      await tester.tap(loadButton);
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 100)),
+      );
+      await tester.pumpAndSettle();
+
+      expect(gateway.requestedPaths, ['/outside/Manual Song.wav']);
+      expect(vm.deckA.trackTitle, 'Manual Song.wav');
+      expect(find.byType(DjTrackLoaderModal), findsNothing);
+    });
   });
 }
