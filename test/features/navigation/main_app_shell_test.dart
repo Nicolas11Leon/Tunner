@@ -19,6 +19,7 @@ import 'package:tunner/features/navigation/presentation/main_app_shell.dart';
 import 'package:tunner/features/navigation/presentation/controllers/main_shell_context.dart';
 import 'package:tunner/features/navigation/presentation/tool_search_modal.dart';
 import 'package:tunner/core/audio/presentation/studio_master_hardware_console_widget.dart';
+import 'package:tunner/core/design_system/organisms/studio_desktop_app_shell.dart';
 
 // Fakes para inyección segura en tests
 class _FakePitchService extends IPitchDetectorService {
@@ -99,6 +100,7 @@ void main() {
   late _FakeMetronomeService metronomeService;
   late StudioAudioDeviceMatrixService audioMatrixService;
   late StudioMasterClockService masterClockService;
+  late _FakePersistenceService persistenceService;
 
   setUp(() {
     pitchService = _FakePitchService();
@@ -108,13 +110,14 @@ void main() {
       inputEngine: MemoryStudioAudioInputEngine(),
     );
     masterClockService = StudioMasterClockService(initialBpm: 120.0);
+    persistenceService = _FakePersistenceService();
 
     viewModel = TunerViewModel(
       pitchService: pitchService,
       metronomeService: metronomeService,
       recorderService: _FakeRecorderService(),
       playbackService: _FakePlaybackService(),
-      persistenceService: _FakePersistenceService(),
+      persistenceService: persistenceService,
     );
   });
 
@@ -292,6 +295,55 @@ void main() {
         expect(find.byType(StudioMasterHardwareConsoleWidget), findsOneWidget);
       },
     );
+
+    testWidgets('Desktop workspace save persists state and reports success', (
+      WidgetTester tester,
+    ) async {
+      tester.view.physicalSize = const Size(1280, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+
+      await tester.pumpWidget(createTestWidget());
+      await tester.pump();
+
+      final shell = tester.widget<StudioDesktopAppShell>(
+        find.byType(StudioDesktopAppShell),
+      );
+      shell.onMenuSaveWorkspace!();
+      await tester.pump();
+      await tester.pump();
+      expect(persistenceService.savedSettings, isNotNull);
+      expect(find.textContaining('guardado correctamente'), findsOneWidget);
+
+      shell.onNavigateToTabIndex!(3);
+      await tester.pump();
+      var updatedShell = tester.widget<StudioDesktopAppShell>(
+        find.byType(StudioDesktopAppShell),
+      );
+      expect(updatedShell.currentTabIndex, 3);
+      updatedShell.onMenuToggleRack!();
+      await tester.pump();
+      updatedShell = tester.widget<StudioDesktopAppShell>(
+        find.byType(StudioDesktopAppShell),
+      );
+      expect(updatedShell.currentTabIndex, 3);
+
+      updatedShell.onToggleRecording!();
+      await tester.pump();
+      updatedShell = tester.widget<StudioDesktopAppShell>(
+        find.byType(StudioDesktopAppShell),
+      );
+      expect(updatedShell.isRecording, isTrue);
+      updatedShell.onToggleRecording!();
+      await tester.pump();
+      updatedShell = tester.widget<StudioDesktopAppShell>(
+        find.byType(StudioDesktopAppShell),
+      );
+      expect(updatedShell.isRecording, isFalse);
+    });
 
     testWidgets(
       'Does not eagerly instantiate DjConsoleViewModel, ModularRackViewModel, or MediaVaultViewModel on initial boot if not visited',
