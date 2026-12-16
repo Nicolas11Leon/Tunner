@@ -296,4 +296,12 @@ CI #1215 pasó todos los jobs para PR #929; cobertura global reportada: `75.766/
 - [x] Suite focal nueva 4/4 y suite existente de paleta 2/2; analyzer limpio, formato limpio, diff limpio y 214 LOC. LCOV focal comparable: `studio_command_catalog_builder.dart` 70/140 → 99/140 (+29 líneas).
 - [ ] Mantener producción sin cambios salvo que una prueba revele un defecto real y reproducible.
 - [x] CI PR #1030 y secret scan pasaron todos los checks. Su LCOV oficial mide `core/` 16.668/18.608 (89,5744%), `features/` 57.005/64.278 (88,6851%), combinado 73.673/82.886 (88,8847%); +31 líneas netas, restan 925. `studio_command_catalog_builder.dart` queda en 100/140.
-- [ ] Integrar PR #1030 en `qa` y confirmar la cobertura post-merge; #810 continúa abierta.
+- [x] PR #1030 integrada por squash en `qa` como `67e5af49b55dbd9295ac1d0599cb50062ff30b0e`; CI post-merge #1541 y secret scan #565 pasaron.
+- [x] LCOV post-merge confirmado: `core/` 16.668/18.608 (89,5744%), `features/` 57.005/64.278 (88,6851%), combinado 73.673/82.886 (88,8847%). Restan 925 líneas cubiertas; #810 sigue abierta.
+
+### Paso 31: Carga FFI explícita del motor nativo
+- [ ] Línea base LCOV post-merge #1541: `native_audio_engine_bindings.dart` 154/226 (68,1%); el combinado `core/` + `features/` está en 73.673/82.886 (88,8847%).
+- [x] La suite existente construye el binario nativo real y genera `build/native_assets/<platform>/native_assets.json`; la ruta explícita es verificable sin stubs ni hardware.
+- [x] Especificación y plan completados antes de añadir el test.
+- [x] Suite focal y regresiones relacionadas 15/15; análisis, formato y `git diff --check` limpios. LCOV local del binding: 219/226 (+65); siete líneas permanecen en fallos de creación y manejo de errores de enumeración.
+- [ ] Abrir PR y revisar todos los CI; corregir fallos reproducibles y registrar LCOV post-merge. #810 continúa abierta.
