@@ -214,7 +214,7 @@ class CanonicalAbcExporter {
 
       if (voiceNotes.isEmpty) {
         barBuffer.write(
-          'z${_ticks960ToDuration(measure.timeSignature.totalTicks960)}',
+          'z${AbcTranspositionHelper.ticks960ToDuration(measure.timeSignature.totalTicks960)}',
         );
       } else {
         final groupedByTick = <int, List<HierarchicalNote>>{};
@@ -314,7 +314,7 @@ class CanonicalAbcExporter {
       measureTokens.add(
         barStr.isNotEmpty
             ? barStr
-            : 'z${_ticks960ToDuration(measure.timeSignature.totalTicks960)}',
+            : 'z${AbcTranspositionHelper.ticks960ToDuration(measure.timeSignature.totalTicks960)}',
       );
       absTick960 += measure.timeSignature.totalTicks960;
     }
@@ -376,7 +376,7 @@ class CanonicalAbcExporter {
           }
         }
         barBuffer.write(']');
-        barBuffer.write(_ticks960ToDuration(firstDur960));
+        barBuffer.write(AbcTranspositionHelper.ticks960ToDuration(firstDur960));
         if (allTied) {
           barBuffer.write('-');
         }
@@ -413,7 +413,7 @@ class CanonicalAbcExporter {
       final dur960 =
           overrideUniformTicks960 ??
           _toTicks960(restNote.durationTicks, measureTpq);
-      barBuffer.write('z${_ticks960ToDuration(dur960)}');
+      barBuffer.write('z${AbcTranspositionHelper.ticks960ToDuration(dur960)}');
     }
   }
 
@@ -458,7 +458,7 @@ class CanonicalAbcExporter {
     int ticks960,
     TimeSignature ts,
   ) {
-    final g = _gcd(ticks960, theory.ppq);
+    final g = AbcTranspositionHelper.gcd(ticks960, theory.ppq);
     final den = theory.ppq ~/ g;
     if (_isPowerOfTwo(den)) return null;
 
@@ -513,7 +513,7 @@ class CanonicalAbcExporter {
 
   static bool _isPowerOfTwoDenominator(int ticks960) {
     if (ticks960 <= 0) return false;
-    final g = _gcd(ticks960, theory.ppq);
+    final g = AbcTranspositionHelper.gcd(ticks960, theory.ppq);
     final den = theory.ppq ~/ g;
     return _isPowerOfTwo(den);
   }
@@ -617,7 +617,7 @@ class CanonicalAbcExporter {
   }) {
     final dur960 =
         overrideTicks960 ?? _toTicks960(note.durationTicks, measureTpq);
-    final durationStr = _ticks960ToDuration(dur960);
+    final durationStr = AbcTranspositionHelper.ticks960ToDuration(dur960);
     if (_isRestNote(note)) {
       return 'z$durationStr';
     }
@@ -646,7 +646,9 @@ class CanonicalAbcExporter {
             transposeSemitones: -transpositionSemitones,
             targetFifths: writtenFifths,
           );
-    final parsed = _parseSolfegeNote(effectiveNoteName);
+    final parsed = CanonicalPitchNotationCodec.parseOrDefault(
+      effectiveNoteName,
+    );
     final buffer = StringBuffer();
 
     final effectiveAlter =
@@ -684,38 +686,5 @@ class CanonicalAbcExporter {
     }
 
     return buffer.toString();
-  }
-
-  /// Convierte ticks en resolucion `PPQ = 960` a sufijo de duracion ABC relativo a `L: 1/4`.
-  String _ticks960ToDuration(int ticks960) {
-    if (ticks960 <= 0) return '';
-    final g = _gcd(ticks960, theory.ppq);
-    final num = ticks960 ~/ g;
-    final den = theory.ppq ~/ g;
-
-    if (den == 1) {
-      return num == 1 ? '' : '$num';
-    }
-    if (num == 1 &&
-        (den == 2 || den == 4 || den == 8 || den == 16 || den == 32)) {
-      return '/$den';
-    }
-    return '$num/$den';
-  }
-
-  static int _gcd(int a, int b) {
-    var x = a.abs();
-    var y = b.abs();
-    while (y != 0) {
-      final t = x % y;
-      x = y;
-      y = t;
-    }
-    return x == 0 ? 1 : x;
-  }
-
-  ({String step, int alter, int octave}) _parseSolfegeNote(String rawName) {
-    final parsed = CanonicalPitchNotationCodec.parseOrDefault(rawName);
-    return (step: parsed.step, alter: parsed.alter, octave: parsed.octave);
   }
 }

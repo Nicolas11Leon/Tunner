@@ -1,11 +1,7 @@
 import 'dart:convert';
 import 'dart:typed_data';
 import '../../../core/domain/theory/theory.dart' as theory;
-import 'package:tunner/core/music_domain/instrument_clef.dart';
-import 'package:tunner/core/music_domain/instrument_part_entity.dart';
 import 'package:tunner/core/music_domain/score_tree.dart';
-import 'package:tunner/core/music_domain/mixer_track_entity.dart';
-import 'package:tunner/core/music_domain/song_package_entity.dart';
 import '../domain/abc_transposition_helper.dart';
 import '../domain/i_score_parser_service.dart';
 import '../domain/parsed_score_result_entity.dart';
@@ -132,66 +128,15 @@ class AbcScoreParser implements IScoreParserService {
       );
     }
 
-    final totalNotes = parsedMeasures.measures.fold<int>(
-      0,
-      (sum, m) => sum + m.notes.where((n) => !n.isRest).length,
-    );
-
-    final bpm = parsedMeasures.tempoMap
-        .quarterBpmAtTick(0)
-        .round()
-        .clamp(20, 300);
-
-    final score = HierarchicalScore(
+    return AbcScoreParserNoteHelper.buildParsedScoreResult(
       title: title,
-      baseBpm: bpm,
+      composer: composer,
       measures: parsedMeasures.measures,
+      usesPpq960: parsedMeasures.usesPpq960,
       staffCount: parsedMeasures.staffCount,
-      schemaVersion: parsedMeasures.usesPpq960
-          ? HierarchicalScore.currentSchemaVersion
-          : HierarchicalScore.legacySchemaVersion,
-      ticksPerQuarter: parsedMeasures.usesPpq960
-          ? theory.ppq
-          : theory.legacyTicksPerQuarter,
       keyMap: parsedMeasures.keyMap,
+      primaryTranspose: parsedMeasures.primaryTranspose,
       tempoMap: parsedMeasures.tempoMap,
-    );
-
-    return ParsedScoreResult(
-      package: SongPackage(
-        id: 'abc_${DateTime.now().millisecondsSinceEpoch}',
-        title: title,
-        composer: composer,
-        genre: MusicGenre.classical,
-        difficulty: SongDifficulty.intermediate,
-        defaultBpm: bpm,
-        tracks: [
-          AudioTrack(
-            id: 'abc_track_1',
-            title: title,
-            instrumentIcon: 'music_note',
-            volume: 1.0,
-          ),
-        ],
-        score: score,
-        instrumentParts: parsedMeasures.primaryTranspose == 0
-            ? const <InstrumentPartEntity>[]
-            : [
-                InstrumentPartEntity(
-                  partId: 'abc_part_1',
-                  instrumentId: 'abc_instrument_1',
-                  instrumentName: title,
-                  clef: InstrumentClef.treble,
-                  transpositionSemitones: parsedMeasures.primaryTranspose,
-                  role: EnsembleVoiceRole.sopranoLead,
-                  score: score,
-                ),
-              ],
-      ),
-      format: 'ABC',
-      totalMeasures: score.measures.length,
-      totalNotes: totalNotes,
-      warnings: const [],
     );
   }
 

@@ -97,4 +97,31 @@ abstract final class AbcTranspositionHelper {
     if (targetFifths > 0) return false;
     return semitones < 0;
   }
+
+  /// Convierte ticks en resolucion `PPQ = 960` a sufijo de duracion ABC relativo a `L: 1/4`.
+  static String ticks960ToDuration(int ticks960) {
+    if (ticks960 <= 0) return '';
+    final g = gcd(ticks960, theory.ppq);
+    final num = ticks960 ~/ g;
+    final den = theory.ppq ~/ g;
+    if (den == 1) {
+      return num == 1 ? '' : '$num';
+    }
+    if (num == 1 &&
+        (den == 2 || den == 4 || den == 8 || den == 16 || den == 32)) {
+      return '/$den';
+    }
+    return '$num/$den';
+  }
+
+  static int gcd(int a, int b) {
+    var x = a.abs();
+    var y = b.abs();
+    while (y != 0) {
+      final t = x % y;
+      x = y;
+      y = t;
+    }
+    return x == 0 ? 1 : x;
+  }
 }
