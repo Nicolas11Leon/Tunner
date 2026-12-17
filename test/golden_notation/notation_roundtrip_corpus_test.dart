@@ -52,12 +52,6 @@ const Map<String, String> _midiKnownDefects = {
 };
 
 const Map<String, String> _abcKnownDefects = {
-  'P11':
-      'Known defect TH-28 (A2-US-5.6): AbcScoreParser ignora ligaduras intra-compas "-" sin marcar isTied',
-  'P12':
-      'Known defect TH-28 (A2-US-5.6): AbcScoreParser ignora ligaduras inter-compas "-" sin marcar isTied',
-  'P13':
-      'Known defect TH-28 (A2-US-5.6): AbcScoreParser ignora cadenas de ligaduras "-" sin marcar isTied',
   'P21':
       'Known defect TH-28 (A2-US-5.6): AbcScoreParser concatena bloques [V:...] secuencialmente en lugar de separarlos en voces',
   'P23':
