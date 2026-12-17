@@ -385,6 +385,7 @@ mixin _MidiScoreScoreAssembler {
                 isTied: item.note.tieStart,
                 voice: voice,
                 staff: staff,
+                velocity: item.note.velocity.clamp(1, 127),
               ),
             );
 
