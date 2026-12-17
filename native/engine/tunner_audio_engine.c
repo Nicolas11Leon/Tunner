@@ -1,4 +1,4 @@
-#if !defined(_WIN32) && !defined(_WIN64) && !defined(_POSIX_C_SOURCE)
+#if !defined(_WIN32) && !defined(_WIN64) && !defined(__APPLE__) && !defined(_POSIX_C_SOURCE)
     #define _POSIX_C_SOURCE 199309L
 #endif
 
