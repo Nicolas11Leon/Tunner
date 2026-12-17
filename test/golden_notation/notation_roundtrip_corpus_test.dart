@@ -18,10 +18,6 @@ import 'notation_corpus_catalog.dart';
 /// Verified known defects per corpus piece ID and roundtrip stage.
 /// Every entry was verified by running the suite against the current parsers/exporters.
 const Map<String, String> _musicXmlKnownDefects = {
-  'P18':
-      'Known defect TH-07 (A2-US-5.1): MusicXmlScoreParser redondea duraciones a rejilla de semicorcheas (TH-02) sin <time-modification> en tresillos',
-  'P19':
-      'Known defect TH-07 (A2-US-5.1): MusicXmlScoreParser redondea duraciones a rejilla de semicorcheas (TH-02) sin <time-modification> en tresillos de negras',
   'P24':
       'Known defect TH-06 (A2-US-5.1): MusicXmlScoreParser ignora <transpose> para partes transpositoras en Sib',
   'P25':

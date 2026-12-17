@@ -3,6 +3,8 @@ import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tunner/features/sheet_music/domain/score_tree.dart';
 import 'package:tunner/features/universal_importer/data/musicxml_score_parser.dart';
+import 'package:tunner/features/universal_importer/domain/canonical_musicxml_exporter.dart';
+import 'package:xml/xml.dart';
 
 void main() {
   group('MusicXmlScoreParser Tests', () {
@@ -170,5 +172,126 @@ void main() {
       expect(measure.notes[1].startTick, equals(4));
       expect(measure.notes[1].durationTicks, equals(12));
     });
+
+    test(
+      'Preserves eighth and quarter triplet durations and counts in import and re-export roundtrip',
+      () async {
+        const xmlString = '''<?xml version="1.0" encoding="UTF-8"?>
+<score-partwise version="4.0">
+  <part-list><score-part id="P1"><part-name>Piano</part-name></score-part></part-list>
+  <part id="P1">
+    <measure number="1">
+      <attributes>
+        <divisions>12</divisions>
+        <time><beats>4</beats><beat-type>4</beat-type></time>
+      </attributes>
+      <note>
+        <pitch><step>C</step><octave>4</octave></pitch>
+        <duration>4</duration><type>eighth</type>
+        <time-modification><actual-notes>3</actual-notes><normal-notes>2</normal-notes></time-modification>
+        <notations><tuplet type="start"/></notations>
+      </note>
+      <note>
+        <pitch><step>D</step><octave>4</octave></pitch>
+        <duration>4</duration><type>eighth</type>
+        <time-modification><actual-notes>3</actual-notes><normal-notes>2</normal-notes></time-modification>
+      </note>
+      <note>
+        <pitch><step>E</step><octave>4</octave></pitch>
+        <duration>4</duration><type>eighth</type>
+        <time-modification><actual-notes>3</actual-notes><normal-notes>2</normal-notes></time-modification>
+        <notations><tuplet type="stop"/></notations>
+      </note>
+      <note><pitch><step>F</step><octave>4</octave></pitch><duration>12</duration><type>quarter</type></note>
+      <note><pitch><step>G</step><octave>4</octave></pitch><duration>12</duration><type>quarter</type></note>
+      <note><pitch><step>A</step><octave>4</octave></pitch><duration>12</duration><type>quarter</type></note>
+    </measure>
+    <measure number="2">
+      <note>
+        <pitch><step>C</step><octave>4</octave></pitch>
+        <duration>8</duration><type>quarter</type>
+        <time-modification><actual-notes>3</actual-notes><normal-notes>2</normal-notes></time-modification>
+        <notations><tuplet type="start"/></notations>
+      </note>
+      <note>
+        <pitch><step>D</step><octave>4</octave></pitch>
+        <duration>8</duration><type>quarter</type>
+        <time-modification><actual-notes>3</actual-notes><normal-notes>2</normal-notes></time-modification>
+      </note>
+      <note>
+        <pitch><step>E</step><octave>4</octave></pitch>
+        <duration>8</duration><type>quarter</type>
+        <time-modification><actual-notes>3</actual-notes><normal-notes>2</normal-notes></time-modification>
+        <notations><tuplet type="stop"/></notations>
+      </note>
+      <note><pitch><step>G</step><octave>4</octave></pitch><duration>24</duration><type>half</type></note>
+    </measure>
+  </part>
+</score-partwise>''';
+
+        final parsed1 = await parser.parseScoreData(
+          bytes: Uint8List.fromList(utf8.encode(xmlString)),
+          fileName: 'triplets.musicxml',
+        );
+
+        final m1 = parsed1.package.score.measures[0];
+        final m2 = parsed1.package.score.measures[1];
+        expect(m1.ticksPerQuarter, equals(960));
+        expect(m2.ticksPerQuarter, equals(960));
+        expect(m1.notes.length, equals(6));
+        expect(m2.notes.length, equals(4));
+        expect(
+          m1.notes.map((n) => (n.startTick, n.durationTicks)).toList(),
+          equals([
+            (0, 320),
+            (320, 320),
+            (640, 320),
+            (960, 960),
+            (1920, 960),
+            (2880, 960),
+          ]),
+        );
+        expect(
+          m2.notes.map((n) => (n.startTick, n.durationTicks)).toList(),
+          equals([(0, 640), (640, 640), (1280, 640), (1920, 1920)]),
+        );
+
+        // Force full lowering + serialization (bypassing sourceMusicXml passthrough)
+        const exporter = CanonicalMusicXmlExporter();
+        final exportedXml = exporter.exportScore(score: parsed1.package.score);
+        final exportedDoc = XmlDocument.parse(exportedXml);
+        expect(
+          exportedDoc.findAllElements('time-modification').length,
+          equals(6),
+        );
+        expect(exportedDoc.findAllElements('tuplet').length, equals(4));
+
+        final parsed2 = await parser.parseScoreData(
+          bytes: Uint8List.fromList(utf8.encode(exportedXml)),
+          fileName: 'triplets_roundtrip.musicxml',
+        );
+        expect(parsed2.package.score.measures[0].notes.length, equals(6));
+        expect(parsed2.package.score.measures[1].notes.length, equals(4));
+        expect(
+          parsed2.package.score.measures[0].notes
+              .map((n) => (n.startTick, n.durationTicks))
+              .toList(),
+          equals([
+            (0, 320),
+            (320, 320),
+            (640, 320),
+            (960, 960),
+            (1920, 960),
+            (2880, 960),
+          ]),
+        );
+        expect(
+          parsed2.package.score.measures[1].notes
+              .map((n) => (n.startTick, n.durationTicks))
+              .toList(),
+          equals([(0, 640), (640, 640), (1280, 640), (1920, 1920)]),
+        );
+      },
+    );
   });
 }
