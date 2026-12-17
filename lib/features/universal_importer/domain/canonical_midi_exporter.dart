@@ -1,98 +1,20 @@
 import 'dart:convert';
 import 'dart:math' as math;
 import 'dart:typed_data';
+
 import '../../../core/domain/theory/theory.dart' as theory;
 import 'package:tunner/core/music_domain/instrument_clef.dart';
 import 'package:tunner/core/music_domain/score_tree.dart';
 import 'package:tunner/core/music_domain/song_package_entity.dart';
-
-part 'canonical_midi_exporter_full_song.dart';
-part 'canonical_midi_exporter_serialization.dart';
-
-/// Prioridad determinista de eventos MIDI en el mismo tick absoluto.
-/// Orden estricto: Meta < ProgramChange < NoteOff < NoteOn < EndOfTrack.
-enum _MidiEventPriority {
-  meta(0),
-  programChange(1),
-  noteOff(2),
-  noteOn(3),
-  endOfTrack(4);
-
-  final int value;
-  const _MidiEventPriority(this.value);
-}
-
-/// Evento interno para la secuenciacion determinista y estable de bytes MIDI.
-class _MidiEvent {
-  final int absoluteTick;
-  final _MidiEventPriority priority;
-  final int originalIndex;
-  final List<int> data;
-
-  const _MidiEvent({
-    required this.absoluteTick,
-    required this.priority,
-    required this.originalIndex,
-    required this.data,
-  });
-}
-
-/// Colector secuencial que asigna [originalIndex] para garantizar estabilidad total.
-class _TrackEventCollector {
-  final List<_MidiEvent> _events = <_MidiEvent>[];
-
-  void add({
-    required int absoluteTick,
-    required _MidiEventPriority priority,
-    required List<int> data,
-  }) {
-    _events.add(
-      _MidiEvent(
-        absoluteTick: absoluteTick,
-        priority: priority,
-        originalIndex: _events.length,
-        data: data,
-      ),
-    );
-  }
-
-  List<_MidiEvent> toList() => _events;
-}
-
-/// Span temporal de nota antes de la fusion de ligaduras.
-class _NoteSpan {
-  final int staff;
-  final int voice;
-  final int channel;
-  final int midiPitch;
-  final int startTick;
-  int endTick;
-  final int velocity;
-  final bool tieStart;
-  final bool tieStop;
-  final int originalOrder;
-
-  _NoteSpan({
-    required this.staff,
-    required this.voice,
-    required this.channel,
-    required this.midiPitch,
-    required this.startTick,
-    required this.endTick,
-    required this.velocity,
-    required this.tieStart,
-    required this.tieStop,
-    required this.originalOrder,
-  });
-}
+import 'canonical_midi_exporter_full_song.dart';
+import 'canonical_midi_exporter_serialization.dart';
 
 /// Serializador canonico en Pure Dart de partituras a archivos Standard MIDI File (SMF Format 0 y Format 1).
 /// Produce un [Uint8List] binario reproducible en cualquier DAW o reproductor multimedia,
 /// soportando ordenacion estable determinista, fusion de ligaduras, velocity dinamica,
 /// modo mayor/menor en meta eventos 0x59, alineacion de End-Of-Track al fin de compas
 /// y exportacion completa de [theory.TempoMap].
-class CanonicalMidiExporter
-    with _CanonicalMidiFullSongExporter, _CanonicalMidiSerialization {
+class CanonicalMidiExporter {
   /// Pulsos por negra (PPQN - Pulses Per Quarter Note) para partituras legacy v1.
   static const int ppqn = 480;
 
@@ -100,7 +22,8 @@ class CanonicalMidiExporter
   static const int midiTicksPerTunnerTick = 120;
 
   /// Velocity MIDI por defecto para notas sin marcacion dinamica ni velocity explicita.
-  static const int defaultNoteVelocity = 96;
+  static const int defaultNoteVelocity =
+      CanonicalMidiSerialization.defaultNoteVelocity;
 
   const CanonicalMidiExporter();
 
@@ -145,7 +68,7 @@ class CanonicalMidiExporter
     }
     for (final measure in package.score.measures) {
       for (final note in measure.notes) {
-        if (!_isRestNote(note) && note.isPercussion) {
+        if (!CanonicalMidiSerialization.isRestNote(note) && note.isPercussion) {
           result.add(note.staff);
         }
       }
@@ -170,7 +93,7 @@ class CanonicalMidiExporter
     final streamSet = <(int, int)>{};
     for (final measure in score.measures) {
       for (final note in measure.notes) {
-        if (!_isRestNote(note)) {
+        if (!CanonicalMidiSerialization.isRestNote(note)) {
           streamSet.add((note.staff, note.voice));
         }
       }
@@ -195,10 +118,11 @@ class CanonicalMidiExporter
         : ppqn;
 
     final resolvedBpm = (bpm ?? score.baseBpm).clamp(20, 300);
-    final totalScoreMidiTicks = _computeTotalScoreMidiTicks(
-      score: score,
-      targetPpq: targetPpq,
-    );
+    final totalScoreMidiTicks =
+        CanonicalMidiSerialization.computeTotalScoreMidiTicks(
+          score: score,
+          targetPpq: targetPpq,
+        );
 
     if (useFormat1) {
       return _exportSmfFormat1(
@@ -220,7 +144,10 @@ class CanonicalMidiExporter
         (percussionStaves?.contains(singleStaff) ?? false) ||
         score.measures.any(
           (m) => m.notes.any(
-            (n) => !_isRestNote(n) && n.staff == singleStaff && n.isPercussion,
+            (n) =>
+                !CanonicalMidiSerialization.isRestNote(n) &&
+                n.staff == singleStaff &&
+                n.isPercussion,
           ),
         );
 
@@ -248,13 +175,13 @@ class CanonicalMidiExporter
     int? format,
   }) {
     if (tempoMap == null && keyMap == null && format == null) {
-      return _exportFullSongMultiPart(
+      return CanonicalMidiFullSongExporter.exportFullSongMultiPart(
         score: score,
         bpm: bpm,
         trackName: trackName,
       );
     }
-    return _exportFullSongWithMaps(
+    return CanonicalMidiFullSongExporter.exportFullSongWithMaps(
       score,
       tempoMap: tempoMap,
       keyMap: keyMap,
@@ -272,10 +199,9 @@ class CanonicalMidiExporter
     required int targetPpq,
     required int totalScoreMidiTicks,
   }) {
-    final collector = _TrackEventCollector();
+    final collector = TrackEventCollector();
 
-    // 1. Meta Eventos globales (nombre, tempo map, metrica, armadura + modo)
-    _appendGlobalMetaEvents(
+    CanonicalMidiSerialization.appendGlobalMetaEvents(
       collector: collector,
       score: score,
       requestedBpm: requestedBpm,
@@ -284,26 +210,24 @@ class CanonicalMidiExporter
       targetPpq: targetPpq,
     );
 
-    // 2. Program Change configurable en canal destino (0 por defecto, 9 para percusion GM)
     collector.add(
       absoluteTick: 0,
-      priority: _MidiEventPriority.programChange,
+      priority: MidiEventPriority.programChange,
       data: [0xC0 | (channel & 0x0F), programNumber.clamp(0, 127)],
     );
 
-    // 3. Eventos NoteOn y NoteOff con fusion de ligaduras y velocity dinamica
-    _appendScoreNoteEvents(
+    CanonicalMidiSerialization.appendScoreNoteEvents(
       collector: collector,
       score: score,
       channel: channel & 0x0F,
       targetPpq: targetPpq,
     );
 
-    final trackData = _serializeTrackEvents(
+    final trackData = CanonicalMidiSerialization.serializeTrackEvents(
       collector.toList(),
       minEndTick: totalScoreMidiTicks,
     );
-    return _assembleMidiFile(
+    return CanonicalMidiSerialization.assembleMidiFile(
       format: 0,
       tracks: [trackData],
       targetPpq: targetPpq,
@@ -324,9 +248,8 @@ class CanonicalMidiExporter
   }) {
     final tracks = <Uint8List>[];
 
-    // Pista 0: Conductor / Meta Track (Nombre, TempoMap, Time Signatures, Key Signatures)
-    final metaCollector = _TrackEventCollector();
-    _appendGlobalMetaEvents(
+    final metaCollector = TrackEventCollector();
+    CanonicalMidiSerialization.appendGlobalMetaEvents(
       collector: metaCollector,
       score: score,
       requestedBpm: requestedBpm,
@@ -335,13 +258,12 @@ class CanonicalMidiExporter
       targetPpq: targetPpq,
     );
     tracks.add(
-      _serializeTrackEvents(
+      CanonicalMidiSerialization.serializeTrackEvents(
         metaCollector.toList(),
         minEndTick: totalScoreMidiTicks,
       ),
     );
 
-    // Pistas 1..N: Una pista MTrk por cada flujo (staff, voice)
     int melodicIndex = 0;
     for (int i = 0; i < streams.length; i++) {
       final stream = streams[i];
@@ -353,7 +275,6 @@ class CanonicalMidiExporter
         // Canal MIDI 10 (0-based 9) reservado para percusión General MIDI.
         channel = 9;
       } else {
-        // Evitar canal 9 (percusion GM) en asignacion melodica automatica
         channel = melodicIndex % 15;
         if (channel >= 9) channel += 1;
         melodicIndex++;
@@ -366,21 +287,21 @@ class CanonicalMidiExporter
                 ? staffProgramNumbers[staff]!.clamp(0, 127)
                 : defaultProgramNumber.clamp(0, 127));
 
-      final trackCollector = _TrackEventCollector();
+      final trackCollector = TrackEventCollector();
       final subTrackName = utf8.encode(
         '$trackName - Staff $staff Voice $voice',
       );
       trackCollector.add(
         absoluteTick: 0,
-        priority: _MidiEventPriority.meta,
+        priority: MidiEventPriority.meta,
         data: [0xFF, 0x03, ...encodeVlq(subTrackName.length), ...subTrackName],
       );
       trackCollector.add(
         absoluteTick: 0,
-        priority: _MidiEventPriority.programChange,
+        priority: MidiEventPriority.programChange,
         data: [0xC0 | channel, streamProgram],
       );
-      _appendScoreNoteEvents(
+      CanonicalMidiSerialization.appendScoreNoteEvents(
         collector: trackCollector,
         score: score,
         channel: channel,
@@ -390,14 +311,18 @@ class CanonicalMidiExporter
       );
 
       tracks.add(
-        _serializeTrackEvents(
+        CanonicalMidiSerialization.serializeTrackEvents(
           trackCollector.toList(),
           minEndTick: totalScoreMidiTicks,
         ),
       );
     }
 
-    return _assembleMidiFile(format: 1, tracks: tracks, targetPpq: targetPpq);
+    return CanonicalMidiSerialization.assembleMidiFile(
+      format: 1,
+      tracks: tracks,
+      targetPpq: targetPpq,
+    );
   }
 
   /// Resuelve la velocity MIDI [1..127] desde una velocity explicita,
@@ -406,44 +331,15 @@ class CanonicalMidiExporter
     int? explicitVelocity,
     String? dynamicMarking,
     int fallbackVelocity = defaultNoteVelocity,
-  }) {
-    if (explicitVelocity != null) {
-      return explicitVelocity.clamp(1, 127);
-    }
-    final mapped = dynamicToMidiVelocity(dynamicMarking);
-    if (mapped != null) {
-      return mapped;
-    }
-    return fallbackVelocity.clamp(1, 127);
-  }
+  }) => CanonicalMidiSerialization.resolveVelocity(
+    explicitVelocity: explicitVelocity,
+    dynamicMarking: dynamicMarking,
+    fallbackVelocity: fallbackVelocity,
+  );
 
   /// Mapea marcaciones dinamicas estandar (`pppp`..`ffff`, `sfz`, `fp`) a velocity MIDI [1..127].
-  static int? dynamicToMidiVelocity(String? marking) {
-    if (marking == null) return null;
-    final normalized = marking.trim().toLowerCase();
-    if (normalized.isEmpty) return null;
-    return switch (normalized) {
-      'pppp' => 8,
-      'ppp' => 16,
-      'pp' => 32,
-      'p' => 48,
-      'mp' => 64,
-      'mf' => 80,
-      'f' => 96,
-      'ff' => 112,
-      'fff' || 'ffff' => 127,
-      'fp' => 96,
-      'sf' || 'sfz' || 'fz' || 'rf' || 'rfz' => 112,
-      _ => null,
-    };
-  }
-
-  static bool _isRestNote(HierarchicalNote note) {
-    return note.isRest ||
-        note.noteName == '--' ||
-        note.noteName.toLowerCase() == 'rest' ||
-        note.noteName.isEmpty;
-  }
+  static int? dynamicToMidiVelocity(String? marking) =>
+      CanonicalMidiSerialization.dynamicToMidiVelocity(marking);
 
   static int _inferGeneralMidiProgram(SongPackage package) {
     final hints = <String>[
@@ -465,26 +361,17 @@ class CanonicalMidiExporter
     if (hints.contains('trumpet') || hints.contains('trompeta')) return 56;
     if (hints.contains('sax')) return 65;
     if (hints.contains('flute') || hints.contains('flauta')) return 73;
-    return 0; // Acoustic Grand Piano por defecto
+    return 0;
   }
 
   /// Codifica un numero entero a representacion MIDI de longitud variable (VLQ)
   /// de forma segura para compilacion Web (32-bit) y sin bucles `while (true)`.
-  static List<int> encodeVlq(int value) {
-    if (value <= 0) return [0];
-    final reversed = <int>[value & 0x7F];
-    int remaining = value >> 7;
-    while (remaining > 0) {
-      reversed.add((remaining & 0x7F) | 0x80);
-      remaining >>= 7;
-    }
-    return reversed.reversed.toList();
-  }
+  static List<int> encodeVlq(int value) =>
+      CanonicalMidiSerialization.encodeVlq(value);
 
   /// Convierte un nombre de nota musical (ej: "Do4", "Fa#5", "A4", "Bb3")
   /// a numero de nota MIDI estandar [0..127] mediante [theory.PitchConverter].
   /// Lanza [FormatException] ante entradas invalidas sin fallback silencioso a C4.
-  static int noteNameToMidiPitch(String rawName) {
-    return theory.PitchConverter.noteNameToMidi(rawName);
-  }
+  static int noteNameToMidiPitch(String rawName) =>
+      CanonicalMidiSerialization.noteNameToMidiPitch(rawName);
 }

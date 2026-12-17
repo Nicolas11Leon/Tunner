@@ -1,20 +1,104 @@
-part of 'canonical_midi_exporter.dart';
+import 'dart:convert';
+import 'dart:math' as math;
+import 'dart:typed_data';
 
-mixin _CanonicalMidiSerialization {
+import '../../../core/domain/theory/theory.dart' as theory;
+import 'package:tunner/core/music_domain/score_tree.dart';
+
+/// Prioridad determinista de eventos MIDI en el mismo tick absoluto.
+/// Orden estricto: Meta < ProgramChange < NoteOff < NoteOn < EndOfTrack.
+enum MidiEventPriority {
+  meta(0),
+  programChange(1),
+  noteOff(2),
+  noteOn(3),
+  endOfTrack(4);
+
+  final int value;
+  const MidiEventPriority(this.value);
+}
+
+/// Evento interno para la secuenciacion determinista y estable de bytes MIDI.
+class MidiEvent {
+  final int absoluteTick;
+  final MidiEventPriority priority;
+  final int originalIndex;
+  final List<int> data;
+
+  const MidiEvent({
+    required this.absoluteTick,
+    required this.priority,
+    required this.originalIndex,
+    required this.data,
+  });
+}
+
+/// Colector secuencial que asigna [originalIndex] para garantizar estabilidad total.
+class TrackEventCollector {
+  final List<MidiEvent> _events = <MidiEvent>[];
+
+  void add({
+    required int absoluteTick,
+    required MidiEventPriority priority,
+    required List<int> data,
+  }) {
+    _events.add(
+      MidiEvent(
+        absoluteTick: absoluteTick,
+        priority: priority,
+        originalIndex: _events.length,
+        data: data,
+      ),
+    );
+  }
+
+  List<MidiEvent> toList() => _events;
+}
+
+/// Span temporal de nota antes de la fusion de ligaduras.
+class NoteSpan {
+  final int staff;
+  final int voice;
+  final int channel;
+  final int midiPitch;
+  final int startTick;
+  int endTick;
+  final int velocity;
+  final bool tieStart;
+  final bool tieStop;
+  final int originalOrder;
+
+  NoteSpan({
+    required this.staff,
+    required this.voice,
+    required this.channel,
+    required this.midiPitch,
+    required this.startTick,
+    required this.endTick,
+    required this.velocity,
+    required this.tieStart,
+    required this.tieStop,
+    required this.originalOrder,
+  });
+}
+
+/// Utilidades de serializacion SMF y mapeo de eventos MIDI para [CanonicalMidiExporter].
+abstract final class CanonicalMidiSerialization {
+  static const int defaultNoteVelocity = 96;
   static const int _linearTempoStepTicks960 = theory.ppq ~/ 4;
 
-  int _computeTotalScoreMidiTicks({
+  static int computeTotalScoreMidiTicks({
     required HierarchicalScore score,
     required int targetPpq,
   }) {
     int total = 0;
     for (int mIdx = 0; mIdx < score.measures.length; mIdx++) {
-      total += (_measureTicks960(score, mIdx) * targetPpq) ~/ theory.ppq;
+      total += (measureTicks960(score, mIdx) * targetPpq) ~/ theory.ppq;
     }
     return total;
   }
 
-  int _measureTicks960(HierarchicalScore score, int measureIndex) {
+  static int measureTicks960(HierarchicalScore score, int measureIndex) {
     final measure = score.measures[measureIndex];
     if (measureIndex == 0 &&
         score.anacrusis != null &&
@@ -24,8 +108,8 @@ mixin _CanonicalMidiSerialization {
     return measure.timeSignature.totalTicks960;
   }
 
-  void _appendGlobalMetaEvents({
-    required _TrackEventCollector collector,
+  static void appendGlobalMetaEvents({
+    required TrackEventCollector collector,
     required HierarchicalScore score,
     required int? requestedBpm,
     required int resolvedBpm,
@@ -35,13 +119,8 @@ mixin _CanonicalMidiSerialization {
     final nameBytes = utf8.encode(trackName);
     collector.add(
       absoluteTick: 0,
-      priority: _MidiEventPriority.meta,
-      data: [
-        0xFF,
-        0x03,
-        ...CanonicalMidiExporter.encodeVlq(nameBytes.length),
-        ...nameBytes,
-      ],
+      priority: MidiEventPriority.meta,
+      data: [0xFF, 0x03, ...encodeVlq(nameBytes.length), ...nameBytes],
     );
 
     final scoreTempoMap = score.tempoMap;
@@ -54,25 +133,25 @@ mixin _CanonicalMidiSerialization {
         ? scoreTempoMap
         : theory.TempoMap.constant(resolvedBpm.toDouble());
 
-    _appendTempoMapEvents(
+    appendTempoMapEvents(
       collector: collector,
       tempoMap: effectiveTempoMap,
       targetPpq: targetPpq,
     );
 
     if (score.measures.isEmpty) {
-      _appendMetaEvent(
+      appendMetaEvent(
         collector,
-        _timeSignatureEvent(0, TimeSignature.commonTime44),
+        timeSignatureEvent(0, TimeSignature.commonTime44),
       );
       if (score.keyMap != null && score.keyMap!.changes.isNotEmpty) {
-        _appendKeyMapEvents(
+        appendKeyMapEvents(
           collector: collector,
           keyMap: score.keyMap!,
           targetPpq: targetPpq,
         );
       } else {
-        _appendMetaEvent(collector, _keySignatureEvent(0, 0, modeByte: 0x00));
+        appendMetaEvent(collector, keySignatureEvent(0, 0, modeByte: 0x00));
       }
       return;
     }
@@ -82,18 +161,18 @@ mixin _CanonicalMidiSerialization {
     for (int mIdx = 0; mIdx < score.measures.length; mIdx++) {
       final measure = score.measures[mIdx];
       if (prevTs == null || measure.timeSignature != prevTs) {
-        _appendMetaEvent(
+        appendMetaEvent(
           collector,
-          _timeSignatureEvent(measureBaseTick, measure.timeSignature),
+          timeSignatureEvent(measureBaseTick, measure.timeSignature),
         );
         prevTs = measure.timeSignature;
       }
       measureBaseTick +=
-          (_measureTicks960(score, mIdx) * targetPpq) ~/ theory.ppq;
+          (measureTicks960(score, mIdx) * targetPpq) ~/ theory.ppq;
     }
 
     if (score.keyMap != null && score.keyMap!.changes.isNotEmpty) {
-      _appendKeyMapEvents(
+      appendKeyMapEvents(
         collector: collector,
         keyMap: score.keyMap!,
         targetPpq: targetPpq,
@@ -104,23 +183,23 @@ mixin _CanonicalMidiSerialization {
       for (int mIdx = 0; mIdx < score.measures.length; mIdx++) {
         final measure = score.measures[mIdx];
         final clampedFifths = measure.keySignatureFifths.clamp(-7, 7);
-        final modeByte = _keyModeToMidiByte(measure.keyMode);
+        final modeByte = keyModeToMidiByte(measure.keyMode);
         if (prevKey == null ||
             clampedFifths != prevKey.$1 ||
             modeByte != prevKey.$2) {
-          _appendMetaEvent(
+          appendMetaEvent(
             collector,
-            _keySignatureEvent(keyTick, clampedFifths, modeByte: modeByte),
+            keySignatureEvent(keyTick, clampedFifths, modeByte: modeByte),
           );
           prevKey = (clampedFifths, modeByte);
         }
-        keyTick += (_measureTicks960(score, mIdx) * targetPpq) ~/ theory.ppq;
+        keyTick += (measureTicks960(score, mIdx) * targetPpq) ~/ theory.ppq;
       }
     }
   }
 
-  void _appendTempoMapEvents({
-    required _TrackEventCollector collector,
+  static void appendTempoMapEvents({
+    required TrackEventCollector collector,
     required theory.TempoMap tempoMap,
     required int targetPpq,
   }) {
@@ -129,7 +208,7 @@ mixin _CanonicalMidiSerialization {
       final current = events[i];
       final evTickMidi = (current.tick * targetPpq) ~/ theory.ppq;
       final usPerBeat = current.microsecondsPerQuarter.clamp(1, 0xFFFFFF);
-      _appendMetaEvent(collector, _tempoEvent(evTickMidi, usPerBeat));
+      appendMetaEvent(collector, tempoEvent(evTickMidi, usPerBeat));
 
       if (current.curve == theory.TempoCurveType.linear &&
           i + 1 < events.length) {
@@ -145,15 +224,15 @@ mixin _CanonicalMidiSerialization {
                 .microsecondsPerQuarterAtTick(t)
                 .clamp(1, 0xFFFFFF);
             final stepTickMidi = (t * targetPpq) ~/ theory.ppq;
-            _appendMetaEvent(collector, _tempoEvent(stepTickMidi, stepUs));
+            appendMetaEvent(collector, tempoEvent(stepTickMidi, stepUs));
           }
         }
       }
     }
   }
 
-  void _appendKeyMapEvents({
-    required _TrackEventCollector collector,
+  static void appendKeyMapEvents({
+    required TrackEventCollector collector,
     required theory.KeyMap keyMap,
     required int targetPpq,
   }) {
@@ -161,29 +240,32 @@ mixin _CanonicalMidiSerialization {
     for (final change in keyMap.changes) {
       final tickMidi = (change.tick * targetPpq) ~/ theory.ppq;
       final fifths = change.fifths.clamp(-7, 7);
-      final modeByte = _keyModeToMidiByte(change.mode);
+      final modeByte = keyModeToMidiByte(change.mode);
       if (prevKey == null || fifths != prevKey.$1 || modeByte != prevKey.$2) {
-        _appendMetaEvent(
+        appendMetaEvent(
           collector,
-          _keySignatureEvent(tickMidi, fifths, modeByte: modeByte),
+          keySignatureEvent(tickMidi, fifths, modeByte: modeByte),
         );
         prevKey = (fifths, modeByte);
       }
     }
   }
 
-  void _appendMetaEvent(
-    _TrackEventCollector collector,
+  static void appendMetaEvent(
+    TrackEventCollector collector,
     ({int tick, List<int> data}) meta,
   ) {
     collector.add(
       absoluteTick: meta.tick,
-      priority: _MidiEventPriority.meta,
+      priority: MidiEventPriority.meta,
       data: meta.data,
     );
   }
 
-  ({int tick, List<int> data}) _tempoEvent(int absoluteTick, int usPerBeat) {
+  static ({int tick, List<int> data}) tempoEvent(
+    int absoluteTick,
+    int usPerBeat,
+  ) {
     return (
       tick: absoluteTick,
       data: [
@@ -197,7 +279,7 @@ mixin _CanonicalMidiSerialization {
     );
   }
 
-  ({int tick, List<int> data}) _timeSignatureEvent(
+  static ({int tick, List<int> data}) timeSignatureEvent(
     int absoluteTick,
     TimeSignature ts,
   ) {
@@ -214,7 +296,7 @@ mixin _CanonicalMidiSerialization {
     );
   }
 
-  ({int tick, List<int> data}) _keySignatureEvent(
+  static ({int tick, List<int> data}) keySignatureEvent(
     int absoluteTick,
     int fifths, {
     int modeByte = 0x00,
@@ -226,7 +308,7 @@ mixin _CanonicalMidiSerialization {
     );
   }
 
-  static int _keyModeToMidiByte(theory.KeyMode mode) {
+  static int keyModeToMidiByte(theory.KeyMode mode) {
     return switch (mode) {
       theory.KeyMode.major ||
       theory.KeyMode.lydian ||
@@ -240,15 +322,15 @@ mixin _CanonicalMidiSerialization {
     };
   }
 
-  void _appendScoreNoteEvents({
-    required _TrackEventCollector collector,
+  static void appendScoreNoteEvents({
+    required TrackEventCollector collector,
     required HierarchicalScore score,
     required int channel,
     required int targetPpq,
     int? filterStaff,
     int? filterVoice,
   }) {
-    final rawSpans = <_NoteSpan>[];
+    final rawSpans = <NoteSpan>[];
     int measureBaseTick = 0;
     int orderCounter = 0;
 
@@ -260,16 +342,14 @@ mixin _CanonicalMidiSerialization {
                 ? score.ticksPerQuarter
                 : theory.legacyTicksPerQuarter);
       final measureTicksTotal =
-          (_measureTicks960(score, mIdx) * targetPpq) ~/ theory.ppq;
+          (measureTicks960(score, mIdx) * targetPpq) ~/ theory.ppq;
 
       for (final note in measure.notes) {
-        if (CanonicalMidiExporter._isRestNote(note)) continue;
+        if (isRestNote(note)) continue;
         if (filterStaff != null && note.staff != filterStaff) continue;
         if (filterVoice != null && note.voice != filterVoice) continue;
 
-        final midiPitch =
-            note.midiPitch ??
-            CanonicalMidiExporter.noteNameToMidiPitch(note.noteName);
+        final midiPitch = note.midiPitch ?? noteNameToMidiPitch(note.noteName);
         final noteChannel = note.isPercussion ? 9 : channel;
         final startMidiTick =
             measureBaseTick + ((note.startTick * targetPpq) ~/ measureTpq);
@@ -277,13 +357,13 @@ mixin _CanonicalMidiSerialization {
             (note.durationTicks * targetPpq) ~/ measureTpq;
         if (durationMidiTicks <= 0) continue;
 
-        final velocity = CanonicalMidiExporter.resolveVelocity(
+        final velocity = resolveVelocity(
           explicitVelocity: note.velocity,
           dynamicMarking: note.dynamicMarking,
         );
 
         rawSpans.add(
-          _NoteSpan(
+          NoteSpan(
             staff: note.staff,
             voice: note.voice,
             channel: noteChannel,
@@ -301,12 +381,12 @@ mixin _CanonicalMidiSerialization {
       measureBaseTick += measureTicksTotal;
     }
 
-    _emitMergedNoteSpans(collector: collector, rawSpans: rawSpans);
+    emitMergedNoteSpans(collector: collector, rawSpans: rawSpans);
   }
 
-  void _emitMergedNoteSpans({
-    required _TrackEventCollector collector,
-    required List<_NoteSpan> rawSpans,
+  static void emitMergedNoteSpans({
+    required TrackEventCollector collector,
+    required List<NoteSpan> rawSpans,
   }) {
     if (rawSpans.isEmpty) return;
 
@@ -322,8 +402,8 @@ mixin _CanonicalMidiSerialization {
       return a.originalOrder.compareTo(b.originalOrder);
     });
 
-    final mergedSpans = <_NoteSpan>[];
-    final activeTies = <(int staff, int voice, int midiPitch), _NoteSpan>{};
+    final mergedSpans = <NoteSpan>[];
+    final activeTies = <(int staff, int voice, int midiPitch), NoteSpan>{};
 
     for (final span in rawSpans) {
       final key = (span.staff, span.voice, span.midiPitch);
@@ -356,19 +436,19 @@ mixin _CanonicalMidiSerialization {
     for (final span in mergedSpans) {
       collector.add(
         absoluteTick: span.startTick,
-        priority: _MidiEventPriority.noteOn,
+        priority: MidiEventPriority.noteOn,
         data: [0x90 | span.channel, span.midiPitch, span.velocity],
       );
       collector.add(
         absoluteTick: span.endTick,
-        priority: _MidiEventPriority.noteOff,
+        priority: MidiEventPriority.noteOff,
         data: [0x80 | span.channel, span.midiPitch, 0],
       );
     }
   }
 
-  Uint8List _serializeTrackEvents(
-    List<_MidiEvent> events, {
+  static Uint8List serializeTrackEvents(
+    List<MidiEvent> events, {
     int minEndTick = 0,
   }) {
     events.sort((a, b) {
@@ -381,11 +461,11 @@ mixin _CanonicalMidiSerialization {
 
     final int lastEventTick = events.isNotEmpty ? events.last.absoluteTick : 0;
     final int eotTick = math.max(minEndTick, lastEventTick);
-    final allEvents = <_MidiEvent>[
+    final allEvents = <MidiEvent>[
       ...events,
-      _MidiEvent(
+      MidiEvent(
         absoluteTick: eotTick,
-        priority: _MidiEventPriority.endOfTrack,
+        priority: MidiEventPriority.endOfTrack,
         originalIndex: events.length,
         data: const [0xFF, 0x2F, 0x00],
       ),
@@ -396,7 +476,7 @@ mixin _CanonicalMidiSerialization {
 
     for (final event in allEvents) {
       final int deltaTick = math.max(0, event.absoluteTick - previousTick);
-      trackBytes.add(CanonicalMidiExporter.encodeVlq(deltaTick));
+      trackBytes.add(encodeVlq(deltaTick));
       trackBytes.add(event.data);
       previousTick = event.absoluteTick;
     }
@@ -404,7 +484,7 @@ mixin _CanonicalMidiSerialization {
     return trackBytes.toBytes();
   }
 
-  Uint8List _assembleMidiFile({
+  static Uint8List assembleMidiFile({
     required int format,
     required List<Uint8List> tracks,
     required int targetPpq,
@@ -431,5 +511,62 @@ mixin _CanonicalMidiSerialization {
     }
 
     return midiFile.toBytes();
+  }
+
+  static int resolveVelocity({
+    int? explicitVelocity,
+    String? dynamicMarking,
+    int fallbackVelocity = defaultNoteVelocity,
+  }) {
+    if (explicitVelocity != null) {
+      return explicitVelocity.clamp(1, 127);
+    }
+    final mapped = dynamicToMidiVelocity(dynamicMarking);
+    if (mapped != null) {
+      return mapped;
+    }
+    return fallbackVelocity.clamp(1, 127);
+  }
+
+  static int? dynamicToMidiVelocity(String? marking) {
+    if (marking == null) return null;
+    final normalized = marking.trim().toLowerCase();
+    if (normalized.isEmpty) return null;
+    return switch (normalized) {
+      'pppp' => 8,
+      'ppp' => 16,
+      'pp' => 32,
+      'p' => 48,
+      'mp' => 64,
+      'mf' => 80,
+      'f' => 96,
+      'ff' => 112,
+      'fff' || 'ffff' => 127,
+      'fp' => 96,
+      'sf' || 'sfz' || 'fz' || 'rf' || 'rfz' => 112,
+      _ => null,
+    };
+  }
+
+  static bool isRestNote(HierarchicalNote note) {
+    return note.isRest ||
+        note.noteName == '--' ||
+        note.noteName.toLowerCase() == 'rest' ||
+        note.noteName.isEmpty;
+  }
+
+  static List<int> encodeVlq(int value) {
+    if (value <= 0) return [0];
+    final reversed = <int>[value & 0x7F];
+    int remaining = value >> 7;
+    while (remaining > 0) {
+      reversed.add((remaining & 0x7F) | 0x80);
+      remaining >>= 7;
+    }
+    return reversed.reversed.toList();
+  }
+
+  static int noteNameToMidiPitch(String rawName) {
+    return theory.PitchConverter.noteNameToMidi(rawName);
   }
 }

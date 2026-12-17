@@ -1,45 +1,13 @@
-part of 'canonical_midi_exporter.dart';
+import 'dart:convert';
+import 'dart:typed_data';
 
-mixin _CanonicalMidiFullSongExporter {
-  void _appendMetaEvent(
-    _TrackEventCollector collector,
-    ({int tick, List<int> data}) meta,
-  );
+import '../../../core/domain/theory/theory.dart' as theory;
+import 'package:tunner/core/music_domain/score_tree.dart';
+import 'canonical_midi_exporter_serialization.dart';
 
-  ({int tick, List<int> data}) _timeSignatureEvent(
-    int absoluteTick,
-    TimeSignature ts,
-  );
-
-  void _appendTempoMapEvents({
-    required _TrackEventCollector collector,
-    required theory.TempoMap tempoMap,
-    required int targetPpq,
-  });
-
-  void _appendKeyMapEvents({
-    required _TrackEventCollector collector,
-    required theory.KeyMap keyMap,
-    required int targetPpq,
-  });
-
-  void _emitMergedNoteSpans({
-    required _TrackEventCollector collector,
-    required List<_NoteSpan> rawSpans,
-  });
-
-  Uint8List _serializeTrackEvents(
-    List<_MidiEvent> events, {
-    int minEndTick = 0,
-  });
-
-  Uint8List _assembleMidiFile({
-    required int format,
-    required List<Uint8List> tracks,
-    required int targetPpq,
-  });
-
-  Uint8List _exportFullSongMultiPart({
+/// Utilidades de exportacion SMF para [theory.FullSongScore].
+abstract final class CanonicalMidiFullSongExporter {
+  static Uint8List exportFullSongMultiPart({
     required theory.FullSongScore score,
     int? bpm,
     String? trackName,
@@ -57,22 +25,22 @@ mixin _CanonicalMidiFullSongExporter {
     final tracks = <Uint8List>[];
 
     // Pista 0: Conductor (Nombre, Tempo, Time Signatures)
-    final metaCollector = _TrackEventCollector();
+    final metaCollector = TrackEventCollector();
     final titleBytes = utf8.encode(resolvedTitle);
     metaCollector.add(
       absoluteTick: 0,
-      priority: _MidiEventPriority.meta,
+      priority: MidiEventPriority.meta,
       data: [
         0xFF,
         0x03,
-        ...CanonicalMidiExporter.encodeVlq(titleBytes.length),
+        ...CanonicalMidiSerialization.encodeVlq(titleBytes.length),
         ...titleBytes,
       ],
     );
     final int usPerBeat = (60000000.0 / safeBpm).round().clamp(1, 0xFFFFFF);
     metaCollector.add(
       absoluteTick: 0,
-      priority: _MidiEventPriority.meta,
+      priority: MidiEventPriority.meta,
       data: [
         0xFF,
         0x51,
@@ -86,10 +54,13 @@ mixin _CanonicalMidiFullSongExporter {
         ? score.measuresForPart(score.parts.first)
         : score.measures;
     if (refMeasures.isEmpty) {
-      final tsEv = _timeSignatureEvent(0, TimeSignature.commonTime44);
+      final tsEv = CanonicalMidiSerialization.timeSignatureEvent(
+        0,
+        TimeSignature.commonTime44,
+      );
       metaCollector.add(
         absoluteTick: tsEv.tick,
-        priority: _MidiEventPriority.meta,
+        priority: MidiEventPriority.meta,
         data: tsEv.data,
       );
     } else {
@@ -98,10 +69,13 @@ mixin _CanonicalMidiFullSongExporter {
       for (final m in refMeasures) {
         final ts = TimeSignature.fromTheory(m.timeSignature);
         if (prevTs == null || ts != prevTs) {
-          final tsEv = _timeSignatureEvent(measureBaseTick, ts);
+          final tsEv = CanonicalMidiSerialization.timeSignatureEvent(
+            measureBaseTick,
+            ts,
+          );
           metaCollector.add(
             absoluteTick: tsEv.tick,
-            priority: _MidiEventPriority.meta,
+            priority: MidiEventPriority.meta,
             data: tsEv.data,
           );
           prevTs = ts;
@@ -109,7 +83,9 @@ mixin _CanonicalMidiFullSongExporter {
         measureBaseTick += m.timeSignature.totalTicks;
       }
     }
-    tracks.add(_serializeTrackEvents(metaCollector.toList()));
+    tracks.add(
+      CanonicalMidiSerialization.serializeTrackEvents(metaCollector.toList()),
+    );
 
     // Pistas 1..N: Una pista por Part
     int melodicChannelIdx = 0;
@@ -123,23 +99,23 @@ mixin _CanonicalMidiFullSongExporter {
         melodicChannelIdx++;
       }
 
-      final trackCollector = _TrackEventCollector();
+      final trackCollector = TrackEventCollector();
       final partNameBytes = utf8.encode(
         part.id.isNotEmpty ? part.id : part.instrumentId,
       );
       trackCollector.add(
         absoluteTick: 0,
-        priority: _MidiEventPriority.meta,
+        priority: MidiEventPriority.meta,
         data: [
           0xFF,
           0x03,
-          ...CanonicalMidiExporter.encodeVlq(partNameBytes.length),
+          ...CanonicalMidiSerialization.encodeVlq(partNameBytes.length),
           ...partNameBytes,
         ],
       );
       trackCollector.add(
         absoluteTick: 0,
-        priority: _MidiEventPriority.programChange,
+        priority: MidiEventPriority.programChange,
         data: [0xC0 | channel, part.gmProgram.clamp(0, 127)],
       );
 
@@ -163,12 +139,12 @@ mixin _CanonicalMidiFullSongExporter {
 
             trackCollector.add(
               absoluteTick: startTick,
-              priority: _MidiEventPriority.noteOn,
+              priority: MidiEventPriority.noteOn,
               data: [0x90 | channel, midiPitch, vel],
             );
             trackCollector.add(
               absoluteTick: endTick,
-              priority: _MidiEventPriority.noteOff,
+              priority: MidiEventPriority.noteOff,
               data: [0x80 | channel, midiPitch, 0],
             );
           }
@@ -176,13 +152,20 @@ mixin _CanonicalMidiFullSongExporter {
         measureStartTick += m.timeSignature.totalTicks;
       }
 
-      tracks.add(_serializeTrackEvents(trackCollector.toList()));
+      tracks.add(
+        CanonicalMidiSerialization.serializeTrackEvents(
+          trackCollector.toList(),
+        ),
+      );
     }
-    return _assembleMidiFile(format: 1, tracks: tracks, targetPpq: targetPpq);
+    return CanonicalMidiSerialization.assembleMidiFile(
+      format: 1,
+      tracks: tracks,
+      targetPpq: targetPpq,
+    );
   }
 
-  /// Exporta un [theory.FullSongScore] a bytes Standard MIDI File en resolucion canonica PPQ = 960.
-  Uint8List _exportFullSongWithMaps(
+  static Uint8List exportFullSongWithMaps(
     theory.FullSongScore song, {
     theory.TempoMap? tempoMap,
     theory.KeyMap? keyMap,
@@ -225,7 +208,7 @@ mixin _CanonicalMidiFullSongExporter {
     final useFormat1 = (format == 1) || (format == null && parts.length > 1);
 
     if (!useFormat1) {
-      final collector = _TrackEventCollector();
+      final collector = TrackEventCollector();
       final part = parts.first;
       final channel = part.channel & 0x0F;
       _appendFullSongMetaEvents(
@@ -237,7 +220,7 @@ mixin _CanonicalMidiFullSongExporter {
       );
       collector.add(
         absoluteTick: 0,
-        priority: _MidiEventPriority.programChange,
+        priority: MidiEventPriority.programChange,
         data: [0xC0 | channel, part.gmProgram.clamp(0, 127)],
       );
       _appendFullSongNotes(
@@ -246,11 +229,11 @@ mixin _CanonicalMidiFullSongExporter {
         channel: channel,
         staff: 1,
       );
-      final trackData = _serializeTrackEvents(
+      final trackData = CanonicalMidiSerialization.serializeTrackEvents(
         collector.toList(),
         minEndTick: totalScoreMidiTicks,
       );
-      return _assembleMidiFile(
+      return CanonicalMidiSerialization.assembleMidiFile(
         format: 0,
         tracks: [trackData],
         targetPpq: targetPpq,
@@ -258,7 +241,7 @@ mixin _CanonicalMidiFullSongExporter {
     }
 
     final tracks = <Uint8List>[];
-    final metaCollector = _TrackEventCollector();
+    final metaCollector = TrackEventCollector();
     _appendFullSongMetaEvents(
       collector: metaCollector,
       song: song,
@@ -267,7 +250,7 @@ mixin _CanonicalMidiFullSongExporter {
       keyMap: effectiveKeyMap,
     );
     tracks.add(
-      _serializeTrackEvents(
+      CanonicalMidiSerialization.serializeTrackEvents(
         metaCollector.toList(),
         minEndTick: totalScoreMidiTicks,
       ),
@@ -276,23 +259,23 @@ mixin _CanonicalMidiFullSongExporter {
     for (int i = 0; i < parts.length; i++) {
       final part = parts[i];
       final channel = part.channel & 0x0F;
-      final collector = _TrackEventCollector();
+      final collector = TrackEventCollector();
       final partNameBytes = utf8.encode(
         part.instrumentId.isNotEmpty ? part.instrumentId : part.id,
       );
       collector.add(
         absoluteTick: 0,
-        priority: _MidiEventPriority.meta,
+        priority: MidiEventPriority.meta,
         data: [
           0xFF,
           0x03,
-          ...CanonicalMidiExporter.encodeVlq(partNameBytes.length),
+          ...CanonicalMidiSerialization.encodeVlq(partNameBytes.length),
           ...partNameBytes,
         ],
       );
       collector.add(
         absoluteTick: 0,
-        priority: _MidiEventPriority.programChange,
+        priority: MidiEventPriority.programChange,
         data: [0xC0 | channel, part.gmProgram.clamp(0, 127)],
       );
       // En FullSongScore con multiples partes, la primera parte consume todas las voces si no hay filtro por parte.
@@ -305,18 +288,22 @@ mixin _CanonicalMidiFullSongExporter {
         );
       }
       tracks.add(
-        _serializeTrackEvents(
+        CanonicalMidiSerialization.serializeTrackEvents(
           collector.toList(),
           minEndTick: totalScoreMidiTicks,
         ),
       );
     }
 
-    return _assembleMidiFile(format: 1, tracks: tracks, targetPpq: targetPpq);
+    return CanonicalMidiSerialization.assembleMidiFile(
+      format: 1,
+      tracks: tracks,
+      targetPpq: targetPpq,
+    );
   }
 
-  void _appendFullSongMetaEvents({
-    required _TrackEventCollector collector,
+  static void _appendFullSongMetaEvents({
+    required TrackEventCollector collector,
     required theory.FullSongScore song,
     required String trackName,
     required theory.TempoMap tempoMap,
@@ -325,34 +312,37 @@ mixin _CanonicalMidiFullSongExporter {
     final nameBytes = utf8.encode(trackName);
     collector.add(
       absoluteTick: 0,
-      priority: _MidiEventPriority.meta,
+      priority: MidiEventPriority.meta,
       data: [
         0xFF,
         0x03,
-        ...CanonicalMidiExporter.encodeVlq(nameBytes.length),
+        ...CanonicalMidiSerialization.encodeVlq(nameBytes.length),
         ...nameBytes,
       ],
     );
 
-    _appendTempoMapEvents(
+    CanonicalMidiSerialization.appendTempoMapEvents(
       collector: collector,
       tempoMap: tempoMap,
       targetPpq: theory.ppq,
     );
 
     if (song.measures.isEmpty) {
-      _appendMetaEvent(
+      CanonicalMidiSerialization.appendMetaEvent(
         collector,
-        _timeSignatureEvent(0, TimeSignature.commonTime44),
+        CanonicalMidiSerialization.timeSignatureEvent(
+          0,
+          TimeSignature.commonTime44,
+        ),
       );
     } else {
       int tick = 0;
       theory.TimeSignature? prevTs;
       for (final measure in song.measures) {
         if (prevTs == null || measure.timeSignature != prevTs) {
-          _appendMetaEvent(
+          CanonicalMidiSerialization.appendMetaEvent(
             collector,
-            _timeSignatureEvent(
+            CanonicalMidiSerialization.timeSignatureEvent(
               tick,
               TimeSignature.fromTheory(measure.timeSignature),
             ),
@@ -363,20 +353,20 @@ mixin _CanonicalMidiFullSongExporter {
       }
     }
 
-    _appendKeyMapEvents(
+    CanonicalMidiSerialization.appendKeyMapEvents(
       collector: collector,
       keyMap: keyMap,
       targetPpq: theory.ppq,
     );
   }
 
-  void _appendFullSongNotes({
-    required _TrackEventCollector collector,
+  static void _appendFullSongNotes({
+    required TrackEventCollector collector,
     required List<theory.TheoryMeasure> measures,
     required int channel,
     required int staff,
   }) {
-    final rawSpans = <_NoteSpan>[];
+    final rawSpans = <NoteSpan>[];
     int measureBaseTick = 0;
     int orderCounter = 0;
 
@@ -392,12 +382,12 @@ mixin _CanonicalMidiFullSongExporter {
           if (note.pitch != null) {
             final velocity = note.velocity != 64
                 ? note.velocity.clamp(1, 127)
-                : CanonicalMidiExporter.resolveVelocity(
+                : CanonicalMidiSerialization.resolveVelocity(
                     dynamicMarking: note.dynamic,
                     fallbackVelocity: note.velocity,
                   );
             rawSpans.add(
-              _NoteSpan(
+              NoteSpan(
                 staff: staff,
                 voice: note.voice,
                 channel: channel,
@@ -418,6 +408,9 @@ mixin _CanonicalMidiFullSongExporter {
       measureBaseTick += measure.timeSignature.totalTicks;
     }
 
-    _emitMergedNoteSpans(collector: collector, rawSpans: rawSpans);
+    CanonicalMidiSerialization.emitMergedNoteSpans(
+      collector: collector,
+      rawSpans: rawSpans,
+    );
   }
 }
