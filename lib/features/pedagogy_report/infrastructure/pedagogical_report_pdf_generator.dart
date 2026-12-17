@@ -4,16 +4,19 @@ import 'dart:typed_data';
 import 'package:crypto/crypto.dart';
 import '../domain/i_pedagogical_report_pdf_generator.dart';
 import '../domain/pedagogical_report_models.dart';
+import 'pedagogical_pdf_document_compiler.dart';
 
 /// Compilador en Pure Dart de reportes analíticos y certificados de conservatorio
 /// al estándar internacional PDF (ISO 32000-1 / PDF 1.4).
 /// 100% Offline, sin dependencias externas ni código nativo.
 class PedagogicalReportPdfGenerator implements IPedagogicalReportPdfGenerator {
-  static const double pageWidth =
-      595.28; // A4 ancho en puntos PostScript (72 pt/pulgada)
-  static const double pageHeight = 841.89; // A4 alto en puntos PostScript
+  static const double pageWidth = PedagogicalPdfDocumentCompiler.pageWidth;
+  static const double pageHeight = PedagogicalPdfDocumentCompiler.pageHeight;
 
   const PedagogicalReportPdfGenerator();
+
+  String _sanitize(String text) =>
+      PedagogicalPdfDocumentCompiler.sanitize(text);
 
   /// Compila el reporte y certificado a un array de bytes binarios PDF válidos.
   @override
@@ -31,7 +34,7 @@ class PedagogicalReportPdfGenerator implements IPedagogicalReportPdfGenerator {
       pageStreams.add(_buildPage2Certificate(session, config));
     }
 
-    return _compilePdfDocument(
+    return PedagogicalPdfDocumentCompiler.compileDocument(
       pageStreams,
       title: 'Informe Pedagogico - ${config.studentName}',
       author: 'Tunner Acoustic Studio',
@@ -49,22 +52,20 @@ class PedagogicalReportPdfGenerator implements IPedagogicalReportPdfGenerator {
 
     // 1. Franja de Cabecera Superior (Azul / Índigo oscuro: #111827 / #1E293B)
     b.writeln('q');
-    b.writeln('0.07 0.09 0.15 rg'); // Fill oscuro
-    b.writeln('0 760 595.28 81.89 re f'); // Rectángulo superior
-    b.writeln('0.22 0.74 0.97 RG 3 w'); // Borde inferior Cyan
+    b.writeln('0.07 0.09 0.15 rg');
+    b.writeln('0 760 595.28 81.89 re f');
+    b.writeln('0.22 0.74 0.97 RG 3 w');
     b.writeln('0 760 m 595.28 760 l S');
 
-    // Título en cabecera
     b.writeln('BT');
-    b.writeln('/F2 20 Tf'); // Helvetica-Bold 20pt
-    b.writeln('1 1 1 rg'); // Blanco
+    b.writeln('/F2 20 Tf');
+    b.writeln('1 1 1 rg');
     b.writeln('35 798 Td');
     b.writeln('(${_sanitize("TUNNER ACOUSTIC STUDIO")}) Tj');
     b.writeln('ET');
 
-    // Subtítulo cabecera
     b.writeln('BT');
-    b.writeln('/F1 11 Tf'); // Helvetica 11pt
+    b.writeln('/F1 11 Tf');
     b.writeln('0.7 0.85 0.95 rg');
     b.writeln('35 778 Td');
     b.writeln(
@@ -93,7 +94,6 @@ class PedagogicalReportPdfGenerator implements IPedagogicalReportPdfGenerator {
     );
     b.writeln('ET');
 
-    // Metadatos columna derecha
     final dateStr =
         '${session.sessionDate.year}-${session.sessionDate.month.toString().padLeft(2, '0')}-${session.sessionDate.day.toString().padLeft(2, '0')}';
     final durStr =
@@ -104,20 +104,20 @@ class PedagogicalReportPdfGenerator implements IPedagogicalReportPdfGenerator {
     b.writeln('380 732 Td');
     b.writeln('(${_sanitize("Fecha: $dateStr  |  Duracion: $durStr")}) Tj');
     b.writeln('/F2 9 Tf');
-    b.writeln('0.05 0.6 0.3 rg'); // Verde nivel
+    b.writeln('0.05 0.6 0.3 rg');
     b.writeln('0 -14 Td');
     b.writeln('(${_sanitize("Nivel de Logro: ${session.masteryLevel}")}) Tj');
     b.writeln('ET');
     b.writeln('Q');
 
     // 3. Tarjetas KPI de Rendimiento (y=620 a y=685)
-    final cardW = 124.0;
-    final cardH = 65.0;
-    final cardGap = 9.7;
-    final startX = 35.0;
-    final cardY = 620.0;
+    const cardW = 124.0;
+    const cardH = 65.0;
+    const cardGap = 9.7;
+    const startX = 35.0;
+    const cardY = 620.0;
 
-    _drawKpiCard(
+    PedagogicalPdfDocumentCompiler.drawKpiCard(
       b,
       x: startX,
       y: cardY,
@@ -132,7 +132,7 @@ class PedagogicalReportPdfGenerator implements IPedagogicalReportPdfGenerator {
       accentB: 0.45,
     );
 
-    _drawKpiCard(
+    PedagogicalPdfDocumentCompiler.drawKpiCard(
       b,
       x: startX + (cardW + cardGap),
       y: cardY,
@@ -148,30 +148,46 @@ class PedagogicalReportPdfGenerator implements IPedagogicalReportPdfGenerator {
       accentB: 0.9,
     );
 
-    _drawKpiCard(
+    final spectralValue =
+        session.hasSpectralTelemetry && session.spectralCentroidHz != null
+        ? '${session.spectralCentroidHz!.toStringAsFixed(0)} Hz'
+        : 'No medido';
+    final spectralSubtitle = session.hasSpectralTelemetry
+        ? (session.thdPercentage != null
+              ? 'THD: ${session.thdPercentage!.toStringAsFixed(1)}%'
+              : 'THD: No medido')
+        : 'Sin telemetria espectral';
+
+    PedagogicalPdfDocumentCompiler.drawKpiCard(
       b,
       x: startX + 2 * (cardW + cardGap),
       y: cardY,
       w: cardW,
       h: cardH,
       title: 'Centroide / THD',
-      value: '${session.spectralCentroidHz.toStringAsFixed(0)} Hz',
-      subtitle: 'THD: ${session.thdPercentage.toStringAsFixed(1)}%',
+      value: spectralValue,
+      subtitle: spectralSubtitle,
       accentR: 0.9,
       accentG: 0.55,
       accentB: 0.1,
     );
 
     if (config.includeRhythmJitter) {
-      _drawKpiCard(
+      final jitterValue = session.rhythmJitterMs != null
+          ? '${session.rhythmJitterMs!.toStringAsFixed(1)} ms'
+          : 'No medido';
+      final tempoSubtitle = session.hasTempoTelemetry
+          ? 'Tempo: ${session.rhythmMeanBpm!.toStringAsFixed(0)} BPM'
+          : 'Tempo: No medido';
+      PedagogicalPdfDocumentCompiler.drawKpiCard(
         b,
         x: startX + 3 * (cardW + cardGap),
         y: cardY,
         w: cardW,
         h: cardH,
         title: 'Jitter de Pulso',
-        value: '${session.rhythmJitterMs.toStringAsFixed(1)} ms',
-        subtitle: 'Tempo: ${session.rhythmMeanBpm.toStringAsFixed(0)} BPM',
+        value: jitterValue,
+        subtitle: tempoSubtitle,
         accentR: 0.6,
         accentG: 0.3,
         accentB: 0.85,
@@ -206,7 +222,6 @@ class PedagogicalReportPdfGenerator implements IPedagogicalReportPdfGenerator {
     _drawDiagnosticBox(
       b,
       session: session,
-      config: config,
       x: 35.0,
       y: 55.0,
       w: 525.28,
@@ -235,26 +250,28 @@ class PedagogicalReportPdfGenerator implements IPedagogicalReportPdfGenerator {
   ) {
     final b = StringBuffer();
 
-    // 1. Fondo suave crema de pergamino de conservatorio (#FBFBFA)
     b.writeln('q');
     b.writeln('0.985 0.985 0.975 rg');
     b.writeln('0 0 595.28 841.89 re f');
 
-    // 2. Orla Ornamental Vectorial Exterior (Borde dorado / añil noble)
-    b.writeln('0.75 0.6 0.2 RG 3 w'); // Borde exterior dorado
+    b.writeln('0.75 0.6 0.2 RG 3 w');
     b.writeln('25 25 545.28 791.89 re S');
 
-    b.writeln('0.1 0.15 0.25 RG 1 w'); // Filete interior fino azul noche
+    b.writeln('0.1 0.15 0.25 RG 1 w');
     b.writeln('32 32 531.28 777.89 re S');
 
-    // Esquinas decorativas de la orla
-    _drawOrnamentalCorner(b, 32, 32, 1, 1);
-    _drawOrnamentalCorner(b, 563.28, 32, -1, 1);
-    _drawOrnamentalCorner(b, 32, 809.89, 1, -1);
-    _drawOrnamentalCorner(b, 563.28, 809.89, -1, -1);
+    PedagogicalPdfDocumentCompiler.drawOrnamentalCorner(b, 32, 32, 1, 1);
+    PedagogicalPdfDocumentCompiler.drawOrnamentalCorner(b, 563.28, 32, -1, 1);
+    PedagogicalPdfDocumentCompiler.drawOrnamentalCorner(b, 32, 809.89, 1, -1);
+    PedagogicalPdfDocumentCompiler.drawOrnamentalCorner(
+      b,
+      563.28,
+      809.89,
+      -1,
+      -1,
+    );
     b.writeln('Q');
 
-    // 3. Encabezado Institucional Ceremonial
     b.writeln('BT');
     b.writeln('/F2 13 Tf');
     b.writeln('0.4 0.45 0.5 rg');
@@ -271,14 +288,18 @@ class PedagogicalReportPdfGenerator implements IPedagogicalReportPdfGenerator {
     );
     b.writeln('ET');
 
-    // Separador ornamental dorado central
     b.writeln('q');
     b.writeln('0.75 0.6 0.2 RG 0.75 0.6 0.2 rg 1.5 w');
     b.writeln('180 705 m 415 705 l S');
-    _appendCirclePath(b, 297.64, 705.0, 4.0, op: 'f');
+    PedagogicalPdfDocumentCompiler.appendCirclePath(
+      b,
+      297.64,
+      705.0,
+      4.0,
+      op: 'f',
+    );
     b.writeln('Q');
 
-    // 4. Gran Titulo del Certificado
     b.writeln('BT');
     b.writeln('/F2 26 Tf');
     b.writeln('0.1 0.15 0.28 rg');
@@ -293,7 +314,6 @@ class PedagogicalReportPdfGenerator implements IPedagogicalReportPdfGenerator {
     b.writeln('(${_sanitize("Y EXCELENCIA DE ENTONACION ACUSTICA")}) Tj');
     b.writeln('ET');
 
-    // 5. Formula de Otorgamiento
     b.writeln('BT');
     b.writeln('/F1 11 Tf');
     b.writeln('0.3 0.35 0.4 rg');
@@ -311,21 +331,26 @@ class PedagogicalReportPdfGenerator implements IPedagogicalReportPdfGenerator {
     );
     b.writeln('ET');
 
-    // 6. Nombre del Estudiante (Grande, centrado, destacado)
     b.writeln('BT');
     b.writeln('/F2 24 Tf');
-    b.writeln('0.05 0.25 0.5 rg'); // Azul zafiro destacado
+    b.writeln('0.05 0.25 0.5 rg');
     b.writeln('110 485 Td');
     b.writeln('(${_sanitize(config.studentName.toUpperCase())}) Tj');
     b.writeln('ET');
 
-    // Línea de base dorada bajo el nombre
     b.writeln('q');
     b.writeln('0.75 0.6 0.2 RG 2 w');
     b.writeln('100 475 m 495 475 l S');
     b.writeln('Q');
 
-    // 7. Detalle del Logro y Nivel
+    final certJitter = session.rhythmJitterMs != null
+        ? '${session.rhythmJitterMs!.toStringAsFixed(1)} ms jitter'
+        : 'Pulso: No medido';
+    final certCentroid =
+        session.hasSpectralTelemetry && session.spectralCentroidHz != null
+        ? '${session.spectralCentroidHz!.toStringAsFixed(0)} Hz'
+        : 'No medido';
+
     b.writeln('BT');
     b.writeln('/F1 11 Tf');
     b.writeln('0.25 0.3 0.35 rg');
@@ -335,7 +360,7 @@ class PedagogicalReportPdfGenerator implements IPedagogicalReportPdfGenerator {
     );
     b.writeln('0 -20 Td');
     b.writeln('/F2 12 Tf');
-    b.writeln('0.05 0.55 0.3 rg'); // Verde nivel
+    b.writeln('0.05 0.55 0.3 rg');
     b.writeln(
       '(${_sanitize("Nivel Evaluado: ${session.masteryLevel.toUpperCase()}")}) Tj',
     );
@@ -347,17 +372,15 @@ class PedagogicalReportPdfGenerator implements IPedagogicalReportPdfGenerator {
     );
     b.writeln('0 -16 Td');
     b.writeln(
-      '(${_sanitize("Estabilidad de Pulso: ${session.rhythmJitterMs.toStringAsFixed(1)} ms jitter  |  Centroide: ${session.spectralCentroidHz.toStringAsFixed(0)} Hz")}) Tj',
+      '(${_sanitize("Estabilidad de Pulso: $certJitter  |  Centroide: $certCentroid")}) Tj',
     );
     b.writeln('ET');
 
-    // 8. Sello Acústico Ornamental Vectorial (y=160 a y=260, x=100 a x=200)
-    _drawAcousticSeal(b, 150.0, 230.0);
+    PedagogicalPdfDocumentCompiler.drawAcousticSeal(b, 150.0, 230.0);
 
-    // 9. Bloque de Firma y Acreditación (y=180 a y=260, x=340 a x=500)
     b.writeln('q');
     b.writeln('0.3 0.35 0.4 RG 1.5 w');
-    b.writeln('340 220 m 490 220 l S'); // Línea de firma
+    b.writeln('340 220 m 490 220 l S');
     b.writeln('Q');
 
     b.writeln('BT');
@@ -373,7 +396,6 @@ class PedagogicalReportPdfGenerator implements IPedagogicalReportPdfGenerator {
     b.writeln('(${_sanitize("Firma Autorizada de Conservatorio")}) Tj');
     b.writeln('ET');
 
-    // 10. Código de Autenticación Criptográfica Local y Fecha
     final dateStr =
         '${session.sessionDate.year}-${session.sessionDate.month.toString().padLeft(2, '0')}-${session.sessionDate.day.toString().padLeft(2, '0')}';
     final digest = sha256
@@ -407,52 +429,6 @@ class PedagogicalReportPdfGenerator implements IPedagogicalReportPdfGenerator {
   // GRAFICOS VECTORIALES AUXILIARES
   // ==========================================
 
-  void _drawKpiCard(
-    StringBuffer b, {
-    required double x,
-    required double y,
-    required double w,
-    required double h,
-    required String title,
-    required String value,
-    required String subtitle,
-    required double accentR,
-    required double accentG,
-    required double accentB,
-  }) {
-    b.writeln('q');
-    // Fondo de tarjeta
-    b.writeln('0.97 0.98 0.99 rg');
-    b.writeln('$x $y $w $h re f');
-
-    // Borde suave
-    b.writeln('0.85 0.88 0.92 RG 1 w');
-    b.writeln('$x $y $w $h re S');
-
-    // Barra de acento lateral izquierda
-    b.writeln('$accentR $accentG $accentB rg');
-    b.writeln('$x $y 4 $h re f');
-
-    // Textos
-    b.writeln('BT');
-    b.writeln('/F1 8 Tf');
-    b.writeln('0.4 0.45 0.5 rg');
-    b.writeln('${x + 10} ${y + h - 16} Td');
-    b.writeln('(${_sanitize(title)}) Tj');
-
-    b.writeln('/F2 14 Tf');
-    b.writeln('0.1 0.15 0.22 rg');
-    b.writeln('0 -18 Td');
-    b.writeln('(${_sanitize(value)}) Tj');
-
-    b.writeln('/F1 7.5 Tf');
-    b.writeln('0.5 0.55 0.6 rg');
-    b.writeln('0 -14 Td');
-    b.writeln('(${_sanitize(subtitle)}) Tj');
-    b.writeln('ET');
-    b.writeln('Q');
-  }
-
   void _drawIntonationChart(
     StringBuffer b, {
     required PedagogicalSessionData session,
@@ -462,14 +438,11 @@ class PedagogicalReportPdfGenerator implements IPedagogicalReportPdfGenerator {
     required double h,
   }) {
     b.writeln('q');
-
-    // Marco y fondo del gráfico
     b.writeln('0.985 0.988 0.995 rg');
     b.writeln('$x $y $w $h re f');
     b.writeln('0.82 0.86 0.9 RG 1 w');
     b.writeln('$x $y $w $h re S');
 
-    // Título del gráfico
     b.writeln('BT');
     b.writeln('/F2 9.5 Tf');
     b.writeln('0.15 0.2 0.3 rg');
@@ -483,17 +456,14 @@ class PedagogicalReportPdfGenerator implements IPedagogicalReportPdfGenerator {
     final plotY = y + 20.0;
     final plotW = w - 45.0;
     final plotH = h - 45.0;
-    final midY = plotY + (plotH / 2.0); // 0 cents
+    final midY = plotY + (plotH / 2.0);
 
-    // Banda Verde Conservatorio (+-5 cents) -> escala: +-50 cents mapeado a plotH
-    final centsScale = (plotH / 2.0) / 50.0; // Puntos por cent
+    final centsScale = (plotH / 2.0) / 50.0;
     final band5H = 10.0 * centsScale;
-    b.writeln('0.88 0.97 0.91 rg'); // Verde pálido
+    b.writeln('0.88 0.97 0.91 rg');
     b.writeln('$plotX ${midY - (5.0 * centsScale)} $plotW $band5H re f');
 
-    // Banda Ámbar Ensamble (+-15 cents)
-    b.writeln('0.98 0.95 0.88 rg'); // Ámbar pálido
-    // Solo dibujamos los límites
+    b.writeln('0.98 0.95 0.88 rg');
     b.writeln('0.8 0.7 0.4 RG 0.5 w');
     b.writeln(
       '$plotX ${midY + (15.0 * centsScale)} m ${plotX + plotW} ${midY + (15.0 * centsScale)} l S',
@@ -502,11 +472,9 @@ class PedagogicalReportPdfGenerator implements IPedagogicalReportPdfGenerator {
       '$plotX ${midY - (15.0 * centsScale)} m ${plotX + plotW} ${midY - (15.0 * centsScale)} l S',
     );
 
-    // Eje Central 0 cents (Línea discontinua o sólida gris)
     b.writeln('0.4 0.75 0.5 RG 1 w');
     b.writeln('$plotX $midY m ${plotX + plotW} $midY l S');
 
-    // Etiquetas del eje Y (posicionamiento absoluto Tm)
     b.writeln('BT');
     b.writeln('/F1 7 Tf');
     b.writeln('0.45 0.5 0.55 rg');
@@ -518,11 +486,10 @@ class PedagogicalReportPdfGenerator implements IPedagogicalReportPdfGenerator {
     b.writeln('(${_sanitize("-50c")}) Tj');
     b.writeln('ET');
 
-    // Curva Vectorial de Entonación
     final samples = session.timedPitchSamples;
     if (samples.length >= 2) {
       final maxTime = samples.last.timeSec > 0 ? samples.last.timeSec : 1.0;
-      b.writeln('0.05 0.55 0.9 RG 1.5 w'); // Azul/Cyan intenso
+      b.writeln('0.05 0.55 0.9 RG 1.5 w');
 
       for (int i = 0; i < samples.length; i++) {
         final s = samples[i];
@@ -549,13 +516,11 @@ class PedagogicalReportPdfGenerator implements IPedagogicalReportPdfGenerator {
     required double h,
   }) {
     b.writeln('q');
-    // Marco y fondo
     b.writeln('0.985 0.988 0.995 rg');
     b.writeln('$x $y $w $h re f');
     b.writeln('0.82 0.86 0.9 RG 1 w');
     b.writeln('$x $y $w $h re S');
 
-    // Título
     b.writeln('BT');
     b.writeln('/F2 9.5 Tf');
     b.writeln('0.15 0.2 0.3 rg');
@@ -566,6 +531,19 @@ class PedagogicalReportPdfGenerator implements IPedagogicalReportPdfGenerator {
     b.writeln('ET');
 
     final ratios = session.harmonicRatios;
+    if (!session.hasSpectralTelemetry || ratios.isEmpty) {
+      b.writeln('BT');
+      b.writeln('/F1 9 Tf');
+      b.writeln('0.45 0.5 0.55 rg');
+      b.writeln('${x + 12} ${y + (h / 2) - 4} Td');
+      b.writeln(
+        '(${_sanitize("Sin telemetria espectral medida en esta sesion")}) Tj',
+      );
+      b.writeln('ET');
+      b.writeln('Q');
+      return;
+    }
+
     final count = math.min(8, ratios.length);
     final plotX = x + 30.0;
     final plotY = y + 20.0;
@@ -579,11 +557,9 @@ class PedagogicalReportPdfGenerator implements IPedagogicalReportPdfGenerator {
       final bx = plotX + (i * stepX) + (stepX - barW) / 2.0;
       final bh = math.max(2.0, ratio * plotH);
 
-      // Barra vectorial con color degradado armónico
       b.writeln('0.2 0.6 0.85 rg');
       b.writeln('$bx $plotY $barW $bh re f');
 
-      // Etiqueta h1, h2...
       b.writeln('BT');
       b.writeln('/F1 7.5 Tf');
       b.writeln('0.4 0.45 0.5 rg');
@@ -598,20 +574,17 @@ class PedagogicalReportPdfGenerator implements IPedagogicalReportPdfGenerator {
   void _drawDiagnosticBox(
     StringBuffer b, {
     required PedagogicalSessionData session,
-    required PedagogicalReportConfig config,
     required double x,
     required double y,
     required double w,
     required double h,
   }) {
     b.writeln('q');
-    // Fondo de diagnóstico
     b.writeln('0.96 0.975 0.985 rg');
     b.writeln('$x $y $w $h re f');
     b.writeln('0.8 0.85 0.9 RG 1 w');
     b.writeln('$x $y $w $h re S');
 
-    // Título de diagnóstico
     b.writeln('BT');
     b.writeln('/F2 10 Tf');
     b.writeln('0.12 0.18 0.28 rg');
@@ -621,8 +594,7 @@ class PedagogicalReportPdfGenerator implements IPedagogicalReportPdfGenerator {
     );
     b.writeln('ET');
 
-    // Texto de diagnóstico con ajuste de linea (word-wrap a 85 caracteres)
-    final diagnosticLines = _wrapLines(
+    final diagnosticLines = PedagogicalPdfDocumentCompiler.wrapLines(
       session.pedagogicalDiagnostic,
       maxChars: 85,
     );
@@ -639,7 +611,6 @@ class PedagogicalReportPdfGenerator implements IPedagogicalReportPdfGenerator {
       cursorY -= lineStep;
     }
 
-    // Recomendaciones con viñetas y word-wrap
     cursorY -= 8.0;
     if (cursorY >= minY) {
       b.writeln('/F2 8.5 Tf');
@@ -656,7 +627,7 @@ class PedagogicalReportPdfGenerator implements IPedagogicalReportPdfGenerator {
       i < session.recommendations.length && cursorY >= minY;
       i++
     ) {
-      final recLines = _wrapLines(
+      final recLines = PedagogicalPdfDocumentCompiler.wrapLines(
         '- ${session.recommendations[i]}',
         maxChars: 85,
       );
@@ -670,236 +641,5 @@ class PedagogicalReportPdfGenerator implements IPedagogicalReportPdfGenerator {
     }
     b.writeln('ET');
     b.writeln('Q');
-  }
-
-  /// Divide un parrafo en lineas de longitud maxima [maxChars] respetando limites de palabra.
-  static List<String> _wrapLines(String text, {int maxChars = 85}) {
-    final normalized = text.trim().replaceAll(RegExp(r'\s+'), ' ');
-    if (normalized.isEmpty) return const [''];
-    if (normalized.length <= maxChars) return [normalized];
-
-    final words = normalized.split(' ');
-    final lines = <String>[];
-    final current = StringBuffer();
-
-    for (final word in words) {
-      if (current.isEmpty) {
-        if (word.length <= maxChars) {
-          current.write(word);
-        } else {
-          // Dividir palabra excepcionalmente larga en bloques de maxChars
-          for (int i = 0; i < word.length; i += maxChars) {
-            final end = math.min(i + maxChars, word.length);
-            final chunk = word.substring(i, end);
-            if (end < word.length) {
-              lines.add(chunk);
-            } else {
-              current.write(chunk);
-            }
-          }
-        }
-      } else if (current.length + 1 + word.length <= maxChars) {
-        current.write(' $word');
-      } else {
-        lines.add(current.toString());
-        current.clear();
-        if (word.length <= maxChars) {
-          current.write(word);
-        } else {
-          for (int i = 0; i < word.length; i += maxChars) {
-            final end = math.min(i + maxChars, word.length);
-            final chunk = word.substring(i, end);
-            if (end < word.length) {
-              lines.add(chunk);
-            } else {
-              current.write(chunk);
-            }
-          }
-        }
-      }
-    }
-
-    if (current.isNotEmpty) {
-      lines.add(current.toString());
-    }
-    return lines;
-  }
-
-  void _drawOrnamentalCorner(
-    StringBuffer b,
-    double cx,
-    double cy,
-    double dx,
-    double dy,
-  ) {
-    // Dibuja una escuadra ornamental geométrica
-    final len = 20.0;
-    b.writeln('$cx $cy m ${cx + (dx * len)} $cy l S');
-    b.writeln('$cx $cy m $cx ${cy + (dy * len)} l S');
-    _appendCirclePath(b, cx + (dx * 6), cy + (dy * 6), 2.5, op: 'f');
-  }
-
-  void _drawAcousticSeal(StringBuffer b, double cx, double cy) {
-    b.writeln('q');
-    b.writeln('0.75 0.6 0.2 RG 1.5 w');
-    // Círculo exterior
-    _appendCirclePath(b, cx, cy, 38.0, op: 'S');
-    // Círculo interior
-    b.writeln('0.15 0.2 0.3 RG 0.8 w');
-    _appendCirclePath(b, cx, cy, 32.0, op: 'S');
-
-    // Letras dentro del sello (posicionamiento absoluto Tm)
-    b.writeln('BT');
-    b.writeln('/F2 8 Tf');
-    b.writeln('0.75 0.6 0.2 rg');
-    b.writeln('1 0 0 1 ${cx - 18} ${cy + 6} Tm');
-    b.writeln('(${_sanitize("TUNNER")}) Tj');
-    b.writeln('/F1 6.5 Tf');
-    b.writeln('1 0 0 1 ${cx - 24} ${cy - 8} Tm');
-    b.writeln('(${_sanitize("ACCREDITED")}) Tj');
-    b.writeln('ET');
-    b.writeln('Q');
-  }
-
-  // ==========================================
-  // COMPILACION DE ESTRUCTURA BINARIA PDF 1.4
-  // ==========================================
-  Uint8List _compilePdfDocument(
-    List<String> pageStreams, {
-    required String title,
-    required String author,
-  }) {
-    final cleanTitle = _sanitize(title);
-    final cleanAuthor = _sanitize(author);
-
-    // Tipografías estándar PostScript Type 1
-    final fontF1 =
-        '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>';
-    final fontF2 =
-        '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>';
-
-    final totalPages = pageStreams.length;
-    final objects = <String>[];
-
-    // Objeto 1: Catalog
-    objects.add('<< /Type /Catalog /Pages 2 0 R >>');
-
-    // Objeto 2: Pages Tree
-    final kidsRefs = StringBuffer();
-    for (int p = 0; p < totalPages; p++) {
-      final pageObjIndex = 5 + (p * 2);
-      kidsRefs.write('$pageObjIndex 0 R ');
-    }
-    objects.add('<< /Type /Pages /Kids [ $kidsRefs] /Count $totalPages >>');
-
-    // Objeto 3: Font F1
-    objects.add(fontF1);
-
-    // Objeto 4: Font F2
-    objects.add(fontF2);
-
-    // Objetos de páginas y sus flujos de contenidos
-    for (int p = 0; p < totalPages; p++) {
-      final streamObjIndex = 6 + (p * 2);
-      final pageObject =
-          '<< /Type /Page /Parent 2 0 R '
-          '/MediaBox [0 0 $pageWidth $pageHeight] '
-          '/Contents $streamObjIndex 0 R '
-          '/Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> >>';
-      objects.add(pageObject);
-
-      final streamData = utf8.encode(pageStreams[p]);
-      final streamLength = streamData.length;
-      final contentStreamObject =
-          '<< /Length $streamLength >>\nstream\n${pageStreams[p]}\nendstream';
-      objects.add(contentStreamObject);
-    }
-
-    // Objeto Info
-    final infoObject =
-        '<< /Title ($cleanTitle) '
-        '/Author ($cleanAuthor) '
-        '/Creator (Tunner Open-Source Platform) '
-        '/Producer (Tunner Pedagogical Report Generator ISO 32000-1) >>';
-    objects.add(infoObject);
-    final infoObjIndex = objects.length;
-
-    // Ensamble binario de tabla xref y trailer (cabecera binaria en latin1 1:1)
-    final header = '%PDF-1.4\n%\xE2\xE3\xCF\xD3\n';
-    final headerBytes = latin1.encode(header);
-    final bytesBuilder = BytesBuilder();
-    bytesBuilder.add(headerBytes);
-
-    final offsets = <int>[];
-    int currentOffset = headerBytes.length;
-
-    for (int i = 0; i < objects.length; i++) {
-      offsets.add(currentOffset);
-      final objDef = '${i + 1} 0 obj\n${objects[i]}\nendobj\n';
-      final encoded = utf8.encode(objDef);
-      bytesBuilder.add(encoded);
-      currentOffset += encoded.length;
-    }
-
-    final startXref = currentOffset;
-    final xrefBuilder = StringBuffer();
-    final totalObjectsCount = objects.length + 1;
-    xrefBuilder.writeln('xref');
-    xrefBuilder.writeln('0 $totalObjectsCount');
-    xrefBuilder.writeln('0000000000 65535 f ');
-
-    for (final off in offsets) {
-      final padded = off.toString().padLeft(10, '0');
-      xrefBuilder.writeln('$padded 00000 n ');
-    }
-
-    xrefBuilder.writeln('trailer');
-    xrefBuilder.writeln(
-      '<< /Size $totalObjectsCount /Root 1 0 R /Info $infoObjIndex 0 R >>',
-    );
-    xrefBuilder.writeln('startxref');
-    xrefBuilder.writeln('$startXref');
-    xrefBuilder.writeln('%%EOF');
-
-    bytesBuilder.add(utf8.encode(xrefBuilder.toString()));
-    return bytesBuilder.toBytes();
-  }
-
-  /// Aproxima un circulo en el Content Stream PDF mediante 4 curvas de Bezier cubicas (`c`).
-  void _appendCirclePath(
-    StringBuffer b,
-    double cx,
-    double cy,
-    double r, {
-    required String op,
-  }) {
-    const k = 0.55228475;
-    final c = r * k;
-    b.writeln('${cx + r} $cy m');
-    b.writeln('${cx + r} ${cy + c} ${cx + c} ${cy + r} $cx ${cy + r} c');
-    b.writeln('${cx - c} ${cy + r} ${cx - r} ${cy + c} ${cx - r} $cy c');
-    b.writeln('${cx - r} ${cy - c} ${cx - c} ${cy - r} $cx ${cy - r} c');
-    b.writeln('${cx + c} ${cy - r} ${cx + r} ${cy - c} ${cx + r} $cy c $op');
-  }
-
-  /// Sanitiza cadenas para literales seguros en sintaxis PDF (...)
-  /// y normaliza caracteres acentuados para compatibilidad con WinAnsiEncoding Type 1.
-  String _sanitize(String text) {
-    return text
-        .replaceAll('á', 'a')
-        .replaceAll('é', 'e')
-        .replaceAll('í', 'i')
-        .replaceAll('ó', 'o')
-        .replaceAll('ú', 'u')
-        .replaceAll('Á', 'A')
-        .replaceAll('É', 'E')
-        .replaceAll('Í', 'I')
-        .replaceAll('Ó', 'O')
-        .replaceAll('Ú', 'U')
-        .replaceAll('ñ', 'n')
-        .replaceAll('Ñ', 'N')
-        .replaceAll('\\', '\\\\')
-        .replaceAll('(', '\\(')
-        .replaceAll(')', '\\)');
   }
 }

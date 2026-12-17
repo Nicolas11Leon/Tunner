@@ -237,18 +237,43 @@ void main() {
         aggregator.reset();
         final data = aggregator.buildSessionData(sessionTitle: 'Reset');
         expect(data.totalEvaluatedNotes, 0);
-        expect(data.spectralCentroidHz, 0);
-        expect(data.rhythmMeanBpm, 120);
-        expect(data.harmonicRatios, [
-          1,
-          0.5,
-          0.25,
-          0.12,
-          0.08,
-          0.04,
-          0.02,
-          0.01,
-        ]);
+        expect(data.spectralCentroidHz, isNull);
+        expect(data.thdPercentage, isNull);
+        expect(data.rhythmMeanBpm, isNull);
+        expect(data.rhythmJitterMs, isNull);
+        expect(data.hasTempoTelemetry, isFalse);
+        expect(data.hasSpectralTelemetry, isFalse);
+        expect(data.harmonicRatios, isEmpty);
+      },
+    );
+
+    test(
+      'distinguishes absent telemetry from real measured 120 BPM and preserves spectral values',
+      () {
+        final empty = PedagogicalSessionAggregator().buildSessionData(
+          sessionTitle: 'Sin telemetria',
+        );
+        expect(empty.hasTempoTelemetry, isFalse);
+        expect(empty.hasSpectralTelemetry, isFalse);
+        expect(empty.rhythmMeanBpm, isNull);
+        expect(empty.spectralCentroidHz, isNull);
+        expect(empty.thdPercentage, isNull);
+        expect(empty.harmonicRatios, isEmpty);
+
+        final measured120 = PedagogicalSessionAggregator()
+          ..setRhythmMeanBpm(120.0)
+          ..setSpectralTelemetry(
+            spectralCentroidHz: 950.0,
+            thdPercentage: 4.2,
+            harmonicRatios: const [1.0, 0.5, 0.25],
+          );
+        final data = measured120.buildSessionData(sessionTitle: 'Real 120 BPM');
+        expect(data.hasTempoTelemetry, isTrue);
+        expect(data.rhythmMeanBpm, 120.0);
+        expect(data.hasSpectralTelemetry, isTrue);
+        expect(data.spectralCentroidHz, 950.0);
+        expect(data.thdPercentage, 4.2);
+        expect(data.harmonicRatios, const [1.0, 0.5, 0.25]);
       },
     );
   });
