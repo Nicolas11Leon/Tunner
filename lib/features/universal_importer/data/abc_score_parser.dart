@@ -361,6 +361,7 @@ class AbcScoreParser implements IScoreParserService {
     var currentTimeSignature = timeSignature;
     var currentUnitLengthTicks960 = unitLengthTicks960;
     var currentKeySpec = initialKeySpec;
+    final activeTiedNoteNames = <String>{};
 
     final inlineFieldRegex = RegExp(r'\[([MLK]):([^\]]*)\]');
 
@@ -429,6 +430,7 @@ class AbcScoreParser implements IScoreParserService {
         keyAccidentals: currentKeySpec.accidentals,
         transposeSemitones: currentTranspose,
         concertFifths: currentConcertFifths,
+        activeTiedNoteNames: activeTiedNoteNames,
       );
       if (barResult.notes.isNotEmpty) {
         if (barResult.requiresPpq960) {
@@ -463,7 +465,9 @@ class AbcScoreParser implements IScoreParserService {
     Map<String, String> keyAccidentals = const {},
     int transposeSemitones = 0,
     int concertFifths = 0,
+    Set<String>? activeTiedNoteNames,
   }) {
+    final tiedNoteNames = activeTiedNoteNames ?? <String>{};
     final notes = <HierarchicalNote>[];
     final safeMaxTicks960 = maxTicks960 > 0 ? maxTicks960 : 4 * theory.ppq;
     final maxSingleNoteTicks960 = safeMaxTicks960 > 4 * theory.ppq
@@ -474,12 +478,12 @@ class AbcScoreParser implements IScoreParserService {
     final barAccidentals = <(String step, int octave), String>{};
 
     final tupletRegex = RegExp(r'\((\d+)(?::(\d*)(?::(\d*))?)?');
-    final chordRegex = RegExp(r"\[([^\]:\[]+)\](\d*(?:/+\d*)?)");
+    final chordRegex = RegExp(r"\[([^\]:\[]+)\](\d*(?:/+\d*)?)(-?)");
     final singleNoteRegex = RegExp(
-      r"(\^{1,2}|_{1,2}|={0,1})([A-Ga-gzx])([,']*)(\d*(?:/+\d*)?)",
+      r"(\^{1,2}|_{1,2}|={0,1})([A-Ga-gzx])([,']*)(\d*(?:/+\d*)?)(-?)",
     );
     final validChordInteriorRegex = RegExp(
-      r"^(?:\s*(?:\^{1,2}|_{1,2}|={0,1})[A-Ga-gzx][,']*(?:\d*(?:/+\d*)?))+\s*$",
+      r"^(?:\s*(?:\^{1,2}|_{1,2}|={0,1})[A-Ga-gzx][,']*(?:\d*(?:/+\d*)?)-?)+\s*$",
     );
 
     int pos = 0;
@@ -525,6 +529,7 @@ class AbcScoreParser implements IScoreParserService {
           continue;
         }
         final trailingMod = chordMatch.group(2) ?? '';
+        final chordHasTrailingTie = (chordMatch.group(3) ?? '') == '-';
         final trailingMultiplier = AbcVoiceAndKeyHelper.parseDurationMultiplier(
           trailingMod,
         );
@@ -549,6 +554,7 @@ class AbcScoreParser implements IScoreParserService {
           final noteChar = inner.group(2)!;
           final octaveMod = inner.group(3) ?? '';
           final innerDurationMod = inner.group(4) ?? '';
+          final innerTieMarker = inner.group(5) ?? '';
 
           final durationDouble960 =
               unitLengthTicks960 *
@@ -585,13 +591,24 @@ class AbcScoreParser implements IScoreParserService {
               transposeSemitones: transposeSemitones,
               concertFifths: concertFifths,
             );
+            final isTied = chordHasTrailingTie || innerTieMarker == '-';
+            final tieStop = tiedNoteNames.contains(solfege);
+            if (isTied) {
+              tiedNoteNames.add(solfege);
+            } else {
+              tiedNoteNames.remove(solfege);
+            }
             notes.add(
               HierarchicalNote.note(
                 startTick: chordStartTick960,
                 durationTicks: noteDurationTicks960,
                 noteName: solfege,
+                isTied: isTied,
+                tieStop: tieStop,
               ),
             );
+          } else {
+            tiedNoteNames.clear();
           }
         }
 
@@ -616,6 +633,7 @@ class AbcScoreParser implements IScoreParserService {
         final noteChar = noteMatch.group(2)!;
         final octaveMod = noteMatch.group(3) ?? '';
         final durationMod = noteMatch.group(4) ?? '';
+        final tieMarker = noteMatch.group(5) ?? '';
 
         final tupletFactor = remainingTupletItems > 0
             ? (tupletNormalQ / tupletActualP)
@@ -642,6 +660,7 @@ class AbcScoreParser implements IScoreParserService {
 
         final isRest = (noteChar == 'z' || noteChar == 'x');
         if (isRest) {
+          tiedNoteNames.clear();
           notes.add(
             HierarchicalNote.rest(
               startTick: intCursor960,
@@ -658,11 +677,20 @@ class AbcScoreParser implements IScoreParserService {
             transposeSemitones: transposeSemitones,
             concertFifths: concertFifths,
           );
+          final isTied = tieMarker == '-';
+          final tieStop = tiedNoteNames.contains(solfege);
+          if (isTied) {
+            tiedNoteNames.add(solfege);
+          } else {
+            tiedNoteNames.remove(solfege);
+          }
           notes.add(
             HierarchicalNote.note(
               startTick: intCursor960,
               durationTicks: durationTicks960,
               noteName: solfege,
+              isTied: isTied,
+              tieStop: tieStop,
             ),
           );
         }
