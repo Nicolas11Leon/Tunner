@@ -98,22 +98,18 @@ void main() {
       },
     );
 
-    testWidgets(
-      'opens cleanly when AudioOnboardingStore provider is absent',
-      (tester) async {
-        await pumpHost(tester, registerOnboardingStore: false);
+    testWidgets('opens cleanly when AudioOnboardingStore provider is absent', (
+      tester,
+    ) async {
+      await pumpHost(tester, registerOnboardingStore: false);
 
-        expect(tester.takeException(), isNull);
-        expect(
-          find.text('PREFERENCIAS Y CONFIGURACIÓN DEL ESTUDIO'),
-          findsOneWidget,
-        );
-        expect(
-          find.text('Abrir guía de configuración de audio'),
-          findsNothing,
-        );
-      },
-    );
+      expect(tester.takeException(), isNull);
+      expect(
+        find.text('PREFERENCIAS Y CONFIGURACIÓN DEL ESTUDIO'),
+        findsOneWidget,
+      );
+      expect(find.text('Abrir guía de configuración de audio'), findsNothing);
+    });
 
     testWidgets(
       'opens MicrophoneCalibrationModal after closing StudioSettingsModal without deactivated context error',

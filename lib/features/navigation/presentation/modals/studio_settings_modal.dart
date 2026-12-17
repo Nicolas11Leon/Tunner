@@ -27,10 +27,8 @@ class StudioSettingsModal extends StatefulWidget {
     unawaited(
       showDialog<void>(
         context: context,
-        builder: (ctx) => StudioSettingsModal(
-          viewModel: viewModel,
-          parentContext: context,
-        ),
+        builder: (ctx) =>
+            StudioSettingsModal(viewModel: viewModel, parentContext: context),
       ),
     );
   }
@@ -63,8 +61,7 @@ class _StudioSettingsModalState extends State<StudioSettingsModal> {
   ) {
     final navigator = Navigator.of(context);
     final candidateContext = widget.parentContext;
-    final targetContext =
-        (candidateContext != null && candidateContext.mounted)
+    final targetContext = (candidateContext != null && candidateContext.mounted)
         ? candidateContext
         : navigator.context;
 
