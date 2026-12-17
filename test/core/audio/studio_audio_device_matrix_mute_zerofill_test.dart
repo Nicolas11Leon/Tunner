@@ -128,7 +128,10 @@ void main() {
         expect(matrixService.masterMeterData.leftRms, greaterThan(0.0));
 
         matrixService.setMasterGain(0.0001);
-        expect(matrixService.matrix.effectiveMasterGain, lessThanOrEqualTo(0.0001));
+        expect(
+          matrixService.matrix.effectiveMasterGain,
+          lessThanOrEqualTo(0.0001),
+        );
 
         final shorterLeft = List<double>.filled(32, 0.9);
         final shorterRight = List<double>.filled(48, 0.6);

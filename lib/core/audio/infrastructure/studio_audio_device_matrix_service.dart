@@ -596,13 +596,11 @@ class StudioAudioDeviceMatrixService
       _scratchRight.offsetInBytes,
       length,
     );
-
     final isMuted = _matrix.isMuted;
     final isMono = _matrix.isMono;
     final effectiveGain = _matrix.effectiveMasterGain;
-    final isSilent = isMuted || effectiveGain <= 0.0001;
 
-    if (isSilent) {
+    if (isMuted || effectiveGain <= 0.0001) {
       processedLeft.fillRange(0, length, 0.0);
       processedRight.fillRange(0, length, 0.0);
       _masterMeterData = StudioStereoLevelMeterData.zero;
@@ -643,10 +641,7 @@ class StudioAudioDeviceMatrixService
       }
 
       // 5. Medición acústica real de RMS y Peak
-      double sumSqL = 0.0;
-      double sumSqR = 0.0;
-      double peakL = 0.0;
-      double peakR = 0.0;
+      double sumSqL = 0.0, sumSqR = 0.0, peakL = 0.0, peakR = 0.0;
       for (int i = 0; i < length; i++) {
         final absL = processedLeft[i].abs();
         final absR = processedRight[i].abs();
@@ -659,10 +654,6 @@ class StudioAudioDeviceMatrixService
       final rmsR = length > 0 ? math.sqrt(sumSqR / length) : 0.0;
       final peakDbL = StudioMasterAudioMixer.dbFromLinearGain(peakL);
       final peakDbR = StudioMasterAudioMixer.dbFromLinearGain(peakR);
-      final grDb = _matrix.isCompBypassed
-          ? 0.0
-          : _dynamicsProcessor.currentGainReductionDb;
-
       _masterMeterData = StudioStereoLevelMeterData(
         leftRms: rmsL,
         rightRms: rmsR,
@@ -671,7 +662,9 @@ class StudioAudioDeviceMatrixService
         isClipping:
             peakDbL >= StudioMasterAudioMixer.clippingThresholdDb ||
             peakDbR >= StudioMasterAudioMixer.clippingThresholdDb,
-        gainReductionDb: grDb,
+        gainReductionDb: _matrix.isCompBypassed
+            ? 0.0
+            : _dynamicsProcessor.currentGainReductionDb,
       );
     }
     if (!_meterController.isClosed && _meterController.hasListener) {
