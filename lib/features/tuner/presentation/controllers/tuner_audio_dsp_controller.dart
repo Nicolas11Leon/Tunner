@@ -49,6 +49,13 @@ class TunerAudioDspController {
     return 'No se pudo iniciar la captura de microfono: $error';
   }
 
+  void setAdaptiveAecEnabled(bool enabled) {
+    if (_ctx.isAdaptiveAecEnabled == enabled) return;
+    _ctx.isAdaptiveAecEnabled = enabled;
+    _ctx.pitchService.setAecEnabled(enabled);
+    _ctx.notifyListeners();
+  }
+
   void clearCaptureErrorMessage() {
     if (_ctx.lastCaptureErrorMessage == null) return;
     _ctx.lastCaptureErrorMessage = null;
@@ -433,6 +440,7 @@ class TunerAudioDspController {
         _ctx.pitchService.setChordRecognitionEnabled(
           _ctx.isChordRecognitionActive,
         );
+        _ctx.pitchService.setAecEnabled(_ctx.isAdaptiveAecEnabled);
         _ctx.pitchService.setReferencePitch(_ctx.referencePitch);
         await _ctx.pitchService.startRecording();
         _ctx.effectiveSampleRateHz = _ctx.pitchService.effectiveSampleRate

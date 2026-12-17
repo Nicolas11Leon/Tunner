@@ -44,6 +44,28 @@ class NativeDspFfiBridge implements INativeDspBridge {
   @override
   bool computeNsdf(Float64List input, Float64List nsdfOut, int maxLag) => false;
 
+  @override
+  bool processAecNlms({
+    required Float32List micIn,
+    required Float32List refIn,
+    required Float32List out,
+    required Float32List weights,
+    required Float32List refHistory,
+    required Float32List state,
+    required int tapCount,
+  }) {
+    if (_isDisposed) return false;
+    return _fallback.processAecNlms(
+      micIn: micIn,
+      refIn: refIn,
+      out: out,
+      weights: weights,
+      refHistory: refHistory,
+      state: state,
+      tapCount: tapCount,
+    );
+  }
+
   void dispose() {
     _isDisposed = true;
   }

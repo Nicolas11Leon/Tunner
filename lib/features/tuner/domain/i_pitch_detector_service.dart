@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import '../../acoustic_lab/domain/harmonic_series_analyzer.dart';
 import '../../chord_analyzer/domain/chord_entity.dart';
 import '../../chord_analyzer/domain/polyphonic_pitch_entity.dart';
@@ -69,6 +71,12 @@ abstract class IPitchDetectorService {
 
   /// Habilita o deshabilita el analisis polifonico de acordes y voces dentro del Isolate DSP.
   void setChordRecognitionEnabled(bool enabled) {}
+
+  /// Habilita o deshabilita la cancelacion adaptativa de eco acustico (AEC NLMS).
+  void setAecEnabled(bool enabled) {}
+
+  /// Encola muestras de referencia del metronomo / backing track para AEC.
+  void pushAecReferenceSamples(Float32List samples) {}
 
   /// Actualiza la frecuencia de referencia de camara A4 (Hz) usada por el Isolate DSP.
   void setReferencePitch(double a4Ref) {}

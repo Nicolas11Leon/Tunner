@@ -21,18 +21,6 @@ import 'native_spectrum_worker.dart';
 import 'pitch_detector_payload.dart';
 import 'pitch_silence_sleep_controller.dart';
 
-/// Mensaje tipado para configurar la deteccion de acordes en el Isolate DSP.
-class _DspChordConfigMessage {
-  final bool enabled;
-  const _DspChordConfigMessage(this.enabled);
-}
-
-/// Mensaje tipado para sincronizar la frecuencia de referencia A4 en el Isolate DSP.
-class _DspReferencePitchMessage {
-  final double a4Ref;
-  const _DspReferencePitchMessage(this.a4Ref);
-}
-
 /// Implementación de infraestructura para la captura de micrófono y procesamiento DSP en Isolate.
 /// Conecta la ingesta física al motor canónico [IStudioAudioInputEngine] en el núcleo de la aplicación,
 /// ejecutando el algoritmo McLeod Pitch Method (MPM) con NSDF e interpolación parabólica en segundo plano.
@@ -99,6 +87,7 @@ class PitchDetectorService implements IPitchDetectorService {
   InstrumentAcousticFilterConfig _activeInstrumentFilter =
       InstrumentAcousticFilterConfig.universal();
   bool _chordRecognitionEnabled = false;
+  bool _aecEnabled = false;
   double _referencePitch = 440.0;
   String _selectedDeviceId = '';
 
@@ -234,8 +223,9 @@ class PitchDetectorService implements IPitchDetectorService {
         // Tras un reinicio del worker por caida, `_activeSampleRate` ya contiene
         // la frecuencia efectiva vigente (no la solicitada originalmente).
         _toWorkerPort!.send(_activeSampleRate);
-        _toWorkerPort!.send(_DspChordConfigMessage(_chordRecognitionEnabled));
-        _toWorkerPort!.send(_DspReferencePitchMessage(_referencePitch));
+        _toWorkerPort!.send(DspChordConfigMessage(_chordRecognitionEnabled));
+        _toWorkerPort!.send(DspReferencePitchMessage(_referencePitch));
+        _toWorkerPort!.send(DspAecConfigMessage(_aecEnabled));
         if (!readyCompleter.isCompleted) {
           readyCompleter.complete();
         }
@@ -455,10 +445,8 @@ class PitchDetectorService implements IPitchDetectorService {
         pipeline.applyCalibrationProfile(message);
       } else if (message is InstrumentAcousticFilterConfig) {
         pipeline.applyInstrumentFilter(message);
-      } else if (message is _DspChordConfigMessage) {
-        pipeline.setChordRecognitionEnabled(message.enabled);
-      } else if (message is _DspReferencePitchMessage) {
-        pipeline.setReferencePitch(message.a4Ref);
+      } else if (handleDspControlMessage(message, pipeline)) {
+        return;
       } else if (message is Uint8List) {
         handlePcm(message);
       } else if (message is List<int>) {
@@ -484,14 +472,24 @@ class PitchDetectorService implements IPitchDetectorService {
   @override
   void setChordRecognitionEnabled(bool enabled) {
     _chordRecognitionEnabled = enabled;
-    _toWorkerPort?.send(_DspChordConfigMessage(enabled));
+    _toWorkerPort?.send(DspChordConfigMessage(enabled));
   }
+
+  @override
+  void setAecEnabled(bool enabled) {
+    _aecEnabled = enabled;
+    _toWorkerPort?.send(DspAecConfigMessage(enabled));
+  }
+
+  @override
+  void pushAecReferenceSamples(Float32List samples) =>
+      sendAecReferenceToWorker(_toWorkerPort, _aecEnabled, samples);
 
   @override
   void setReferencePitch(double a4Ref) {
     if (!a4Ref.isFinite || a4Ref <= 20.0) return;
     _referencePitch = a4Ref.clamp(415.0, 466.0);
-    _toWorkerPort?.send(_DspReferencePitchMessage(_referencePitch));
+    _toWorkerPort?.send(DspReferencePitchMessage(_referencePitch));
   }
 
   final Map<String, String> _deviceLabelToId = {};
