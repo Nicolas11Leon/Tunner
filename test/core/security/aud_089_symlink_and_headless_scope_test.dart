@@ -203,17 +203,14 @@ void main() {
       },
     );
 
-    test(
-      'HeadlessCompositionRoot rejects empty workspaceDirectory path',
-      () {
-        expect(
-          () => HeadlessCompositionRoot(
-            workspaceDirectory: Directory('   '),
-            logger: const NoOpStudioLogger(),
-          ),
-          throwsA(isA<ArgumentError>()),
-        );
-      },
-    );
+    test('HeadlessCompositionRoot rejects empty workspaceDirectory path', () {
+      expect(
+        () => HeadlessCompositionRoot(
+          workspaceDirectory: Directory('   '),
+          logger: const NoOpStudioLogger(),
+        ),
+        throwsA(isA<ArgumentError>()),
+      );
+    });
   });
 }
