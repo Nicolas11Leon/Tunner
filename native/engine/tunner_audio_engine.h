@@ -78,7 +78,8 @@ typedef enum TunnerFileStreamState {
     TUNNER_FILE_STREAM_RUNNING = 1,
     TUNNER_FILE_STREAM_EOF = 2,
     TUNNER_FILE_STREAM_ERROR = 3,
-    TUNNER_FILE_STREAM_STOPPED = 4
+    TUNNER_FILE_STREAM_STOPPED = 4,
+    TUNNER_FILE_STREAM_PAUSED = 5
 } TunnerFileStreamState;
 
 typedef enum TunnerClipCategory {

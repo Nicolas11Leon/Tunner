@@ -414,10 +414,61 @@ Especificación y plan: [DOC-QA01-2026-041](../03_technical_specifications/qa01_
 - [ ] Integrar PR, verificar CI post-merge y conservar #810 abierta hasta el 90%.
 
 ### Paso 42: Interacciones del espacio de composición
-- [x] Baseline LCOV del PR #1042: `composition_workspace_controller.dart` 70/130; combinado 74.209/82.886 (89,5314%). Baseline post-merge #1572: combinado 74.205/82.886 (89,5266%), 393 líneas pendientes; el controlador permanece en 70/130.
+- [x] Baseline LCOV del PR #1042: `composition_workspace_controller.dart` 70/130; combinado 74.209/82.886 (89,5314%). Baseline post-merge #1572: combinado 74.205/82.886 (89,5266%), 393 líneas pendientes; el controlador permanecía en 70/130. Tras #1043, CI post-merge #1574 y secret scan #599 pasaron; LCOV oficial: controlador 121/130 (93,08%), combinado 74.257/82.886 (89,5893%), 341 líneas pendientes.
 - [x] Auditar prueba existente: cubre únicamente comandos rápidos de compás/tempo.
 - [x] Especificación y plan redactados antes de modificar pruebas.
 - [x] Cubrir puntos del bucle A-B, escritura/silencio, selección/borrado y arrastre del lienzo; suite directa 5/5 y LCOV focal aislado 102/130 (+32 líneas), archivo 273 LOC.
-- [ ] CI, secret scan y LCOV oficiales verdes; integrar en `qa` y registrar post-merge.
+- [x] CI #1573 y secret scan #598 aprobaron todos los checks; PR #1043 se integró en `qa` como `800ebe6f2234d63b307d4a6a3c2f48ad0ff7c9ef`. LCOV oficial del PR: controlador 121/130 (+51), combinado 74.256/82.886 (89,5881%), 342 líneas pendientes. CI post-merge #1574 y secret scan #599 pasaron todos los checks; LCOV oficial 74.257/82.886 (89,5893%), 341 líneas pendientes.
 
 Especificación y plan: [DOC-QA01-2026-042](../03_technical_specifications/qa01_composition_workspace_controller_coverage_42.md) y [PLAN-QA01-COMPOSITION-WORKSPACE-2026-042](plan_qa01_composition_workspace_controller_coverage_42.md).
+
+### Paso 43: Menús del shell de escritorio
+- [x] Baseline LCOV del PR #1043: `studio_desktop_menus.dart` 103/163; combinado 74.256/82.886 (89,5881%), 342 líneas pendientes según artefacto del PR.
+- [x] Auditar suites; no hay prueba directa de `StudioDesktopMenus`.
+- [x] Especificación y plan redactados antes de modificar pruebas.
+- [x] Suite focal 5/5: acciones de los cinco menús, toggles, navegación y About; `studio_desktop_menus.dart` 164/164 (100%) en LCOV aislado.
+- [x] Reproducir y corregir overflow horizontal de la cabecera About mediante `Expanded`; el test verifica que `tester.takeException()` sea nulo.
+- [x] `flutter analyze` sin issues, test 225 LOC, formato Dart y `git diff --check` limpios.
+- [x] CI #1576 y secret scan #601 pasaron todos los checks. DSP-05 macOS falló inicialmente por C worker p50 +23,3% (+27 μs), mientras submit-to-snapshot mejoró 3,0% (-77 μs); sin cambios DSP, al repetir el benchmark pasó. LCOV oficial del PR: componente 164/164 (100%), combinado 74.316/82.887 (89,6594%), +59 líneas netas frente al baseline post-merge y 283 líneas pendientes para el 90%. PR #1044 se integró por squash en `qa` como `231ff1baa38d7f0c830672c45855326696433a5b`; CI post-merge #1588 y secret scan #613 pasaron todos los checks; LCOV oficial 74.317/82.887 (89,6606%), 282 líneas pendientes.
+
+Especificación y plan: [DOC-QA01-2026-043](../03_technical_specifications/qa01_studio_desktop_menus_coverage_43.md) y [PLAN-QA01-DESKTOP-MENUS-2026-043](plan_qa01_studio_desktop_menus_coverage_43.md).
+
+### Paso 44: Comportamiento del árbol de navegación principal
+- [x] Baseline LCOV post-merge CI #1588: `main_shell_navigation_tree.dart` 175/239 (73,22%); combinado 74.317/82.887 (89,6606%), 282 líneas pendientes. Suites existentes cubren mapper y drag and drop con callback personalizado.
+- [x] Leer plantillas canónicas y redactar especificación/plan antes de editar pruebas.
+- [x] Cubrir drop predeterminado unitario/batch, no-op y nodos ausentes; verificar selección/navegación pública.
+- [x] Suite focal 8/8; unión focal con el test DND existente cubre 187/239 (+12 respecto a la línea base oficial). Se corrigió el viewport reducido del test DND y se aisló `path_provider` con un directorio temporal; analyzer focal, formato y diff limpios.
+- [x] PR #1055 pasó CI #1590 y secret scan #615, y se integró por squash en `qa` como `416cc97db82f31b333822afdb4c386b62c592abe`. LCOV del PR: 74.337/82.887 (89,6848%), +20 líneas netas; faltan 262.
+- [x] CI post-merge #1591 y secret scan #616 pasaron todos los checks. LCOV oficial posmerge: combinado 74.337/82.887 (89,6848%), 262 líneas pendientes; `main_shell_navigation_tree.dart` permanece en 175/239 en la suite global porque los escenarios nuevos se incorporaron después de esta medición.
+
+Especificación y plan: [DOC-QA01-2026-044](../03_technical_specifications/qa01_main_shell_navigation_tree_coverage_44.md) y [PLAN-QA01-NAVIGATION-TREE-2026-044](plan_qa01_main_shell_navigation_tree_coverage_44.md).
+
+### Paso 45: Interacciones del modal Vocal AutoTune
+- [x] Baseline oficial posmerge CI #1591: `vocal_autotune_modal.dart` 402/471 (85,35%); combinado `core/` + `features/` 74.337/82.887 (89,6848%), 262 líneas pendientes.
+- [x] Leer plantillas canónicas y redactar especificación y plan antes de modificar la suite.
+- [x] Ampliar la suite UI con presets Natural/Pop conservando raíz, selección de escala, sliders de retune/corrección/mezcla y cierre de la ruta modal. No se cambia producción ni DSP.
+- [x] Suite focal 15/15; `vocal_autotune_modal.dart` 414/471 en LCOV focal (+12); análisis sin issues, formato y `git diff --check` limpios. Archivo de pruebas: 434 LOC.
+- [x] CI posmerge #1591 terminó en verde (shards, análisis/cobertura, integración, builds, DSP nativo y MCP AOT; DSP-05 no aplica al posmerge); secret scan #616 aprobado.
+- [x] CI del PR #1056 LCOV oficial: combinado 74.363/82.887 (89,7161%), +26 líneas netas y 236 pendientes; el modal queda en 424/471.
+- [x] PR #1056 pasó CI #1593 y secret scan #618; LCOV oficial 74.363/82.887 (89,7161%), +26 netas y modal en 424/471. Integrada mediante squash en `qa` como `6f1e7975255aaec7ad2a008c247f793de62849ed`.
+- [x] CI posmerge #1594 y secret scan #619 pasaron. LCOV oficial: `core/` + `features/` 74.357/82.887 (89,7089%), +20 netas vs. CI #1591; quedan 242 líneas para el 90%.
+
+Especificación y plan: [DOC-QA01-2026-045](../03_technical_specifications/qa01_vocal_autotune_modal_coverage_45.md) y [PLAN-GLOBAL-QA01-VOCAL-AUTOTUNE-2026-045](plan_qa01_vocal_autotune_modal_coverage_45.md).
+
+### Paso 46: Selector de archivos y opciones PDF del importador
+- [x] Baseline LCOV posmerge #1594: `score_import_file_picker.dart` 0/6; `pdf_import_options_panel.dart` 26/58; cobertura global 74.357/82.887 (89,7089%), 242 líneas pendientes. Ambos módulos conservaron el baseline del PR #1056.
+- [x] Leer las plantillas canónicas y escribir especificación/plan antes de añadir pruebas.
+- [x] Cubrir selección/cancelación/bytes ausentes/error y logger del selector; cubrir campos de páginas, política, perfil OMR, toggles, slider y diagnóstico opcional del panel.
+- [x] Suite focal 5/5; selector 6/6 y panel 58/58 en LCOV local; analyzer sin issues, formato y diff limpios. Dos archivos de prueba suman 210 LOC.
+- [x] CI #1595 y secret scan #620 pasaron; LCOV oficial PR #1057: 74.394/82.887 (89,7535%), +37 netas y ambas fuentes en 100%. Integrada por squash en `qa` como `1c7a45f3916dfdea8db45966d25c97f5d0a1cd2a`.
+- [x] CI posmerge #1596 y secret scan #621 pasaron. LCOV oficial: 74.401/82.887 (89,7620%), +44 líneas vs. #1594; quedan 198 pendientes. El selector y panel PDF permanecen en 6/6 y 58/58.
+
+Especificación y plan: [DOC-QA01-2026-046](../03_technical_specifications/qa01_importer_file_picker_pdf_options_46.md) y [PLAN-GLOBAL-QA01-IMPORTER-PDF-2026-046](plan_qa01_importer_file_picker_pdf_options_46.md).
+
+### Paso 47: Pasadas de práctica lenta
+- [x] Baseline LCOV posmerge #1596: `slow_practice_session_controller.dart` 0/23; global 74.401/82.887 (89,7620%), 198 líneas pendientes.
+- [x] Leer plantillas y redactar especificación y plan antes de añadir pruebas.
+- [x] Cubrir ausencia de progresión, reporte nulo, pasada inválida, puntaje bajo, racha y avance al completar tres pasadas limpias; suite focal 2/2, módulo 23/23, analyzer limpio y archivo bajo 700 LOC.
+- [ ] Revisar CI y LCOV oficial del PR #1058 y posmerge; mantener la meta QA-01 abierta hasta 90%.
+
+Especificación y plan: [DOC-QA01-2026-047](../03_technical_specifications/qa01_slow_practice_session_controller_coverage_47.md) y [PLAN-GLOBAL-QA01-SLOW-PRACTICE-2026-047](plan_qa01_slow_practice_session_controller_coverage_47.md).

@@ -64,21 +64,40 @@ TUNNER_ENGINE_INTERNAL void _tunner_process_chunk(
         }
     }
 
+    uint32_t track_active_mask = 0u;
     for (uint32_t t = 0u; t < TUNNER_ENGINE_MAX_TRACKS; t++) {
         TunnerTrack* track = &engine->tracks[t];
-        if (!track->active && track->source_type == TUNNER_SOURCE_NONE) {
+        /* Lock-free quiesce check: skip track if control thread is mutating buffers/DSP. */
+        if (atomic_load_explicit(&track->rt_quiesce_count, memory_order_acquire) != 0u) {
             memset(track->block_left, 0, frames * sizeof(float));
             memset(track->block_right, 0, frames * sizeof(float));
             continue;
         }
+        atomic_fetch_add_explicit(&track->rt_in_flight, 1u, memory_order_seq_cst);
+        if (atomic_load_explicit(&track->rt_quiesce_count, memory_order_seq_cst) != 0u) {
+            atomic_fetch_sub_explicit(&track->rt_in_flight, 1u, memory_order_release);
+            memset(track->block_left, 0, frames * sizeof(float));
+            memset(track->block_right, 0, frames * sizeof(float));
+            continue;
+        }
+
+        uint32_t track_active = atomic_load_explicit(&track->active, memory_order_relaxed);
+        uint32_t source_type = atomic_load_explicit(&track->source_type, memory_order_relaxed);
+        if (!track_active && source_type == TUNNER_SOURCE_NONE) {
+            atomic_fetch_sub_explicit(&track->rt_in_flight, 1u, memory_order_release);
+            memset(track->block_left, 0, frames * sizeof(float));
+            memset(track->block_right, 0, frames * sizeof(float));
+            continue;
+        }
+        track_active_mask |= (1u << t);
 
         float* src_l = track->block_left;
         float* src_r = track->block_right;
         int needs_time_pitch =
             (fabsf(track->tempo_ratio - 1.0f) > 0.001f ||
              fabsf(track->pitch_semitones) > 0.01f) &&
-            (track->source_type == TUNNER_SOURCE_DECK_BUFFER ||
-             track->source_type == TUNNER_SOURCE_PCM_RING);
+            (source_type == TUNNER_SOURCE_DECK_BUFFER ||
+             source_type == TUNNER_SOURCE_PCM_RING);
 
         if (track->paused) {
             memset(src_l, 0, frames * sizeof(float));
@@ -157,6 +176,8 @@ TUNNER_ENGINE_INTERNAL void _tunner_process_chunk(
             );
         }
 
+        atomic_fetch_sub_explicit(&track->rt_in_flight, 1u, memory_order_release);
+
         /* Cadena de efectos por pista con estado persistente y bypass crossfade */
         tunner_dj_eq_process_stereo(&track->eq, src_l, src_r, frames);
         tunner_bipolar_filter_process_stereo(&track->filter, src_l, src_r, frames);
@@ -183,7 +204,7 @@ TUNNER_ENGINE_INTERNAL void _tunner_process_chunk(
     /* 5. Mezclar con buffers completos disponibles para claves de cualquier índice. */
     for (uint32_t t = 0u; t < TUNNER_ENGINE_MAX_TRACKS; t++) {
         TunnerTrack* track = &engine->tracks[t];
-        if (!track->active && track->source_type == TUNNER_SOURCE_NONE) {
+        if ((track_active_mask & (1u << t)) == 0u) {
             continue;
         }
         float audible = (!track->mute && (!any_track_solo || track->solo)) ? 1.0f : 0.0f;

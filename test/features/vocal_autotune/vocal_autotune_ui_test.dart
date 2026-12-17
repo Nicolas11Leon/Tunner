@@ -113,6 +113,89 @@ void main() {
       expect(viewModel.autoTuneConfig.correctionAmount, equals(1.0));
     });
 
+    testWidgets('Natural and Pop presets preserve the selected scale', (
+      tester,
+    ) async {
+      await tester.pumpWidget(createTestApp(const VocalAutoTuneModal()));
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('autotune_root_chip_4')));
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('preset_natural_studio')));
+      await tester.pump();
+
+      expect(viewModel.autoTuneConfig.scaleRoot, 4);
+      expect(viewModel.autoTuneConfig.retuneSpeedMs, 35.0);
+      expect(viewModel.autoTuneConfig.correctionAmount, 0.85);
+
+      await tester.tap(find.byKey(const Key('preset_smooth_pop')));
+      await tester.pump();
+      expect(viewModel.autoTuneConfig.scaleRoot, 4);
+      expect(viewModel.autoTuneConfig.retuneSpeedMs, 15.0);
+      expect(viewModel.autoTuneConfig.correctionAmount, 0.95);
+    });
+
+    testWidgets('Scale chip and DSP sliders update their configuration', (
+      tester,
+    ) async {
+      await tester.pumpWidget(createTestApp(const VocalAutoTuneModal()));
+      await tester.pump();
+
+      final blues = find.byKey(const Key('scale_type_blues'));
+      await tester.ensureVisible(blues);
+      await tester.tap(blues);
+      await tester.pump();
+      expect(viewModel.autoTuneConfig.scaleType.name, 'blues');
+      expect(find.text('Escala Blues'), findsWidgets);
+
+      final speed = find.byKey(const Key('retune_speed_slider'));
+      await tester.ensureVisible(speed);
+      await tester.drag(speed, const Offset(100, 0));
+      await tester.pump();
+      expect(viewModel.autoTuneConfig.retuneSpeedMs, greaterThan(0));
+
+      final correction = find.byKey(const Key('correction_amount_slider'));
+      await tester.ensureVisible(correction);
+      await tester.drag(correction, const Offset(-100, 0));
+      await tester.pump();
+      expect(viewModel.autoTuneConfig.correctionAmount, lessThan(1.0));
+
+      final mix = find.byKey(const Key('lead_vocal_mix_slider'));
+      await tester.ensureVisible(mix);
+      await tester.drag(mix, const Offset(-100, 0));
+      await tester.pump();
+      expect(viewModel.autoTuneConfig.leadVocalMix, lessThan(1.0));
+    });
+
+    testWidgets('Close button dismisses the AutoTune modal route', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        ChangeNotifierProvider<TunerViewModel>.value(
+          value: viewModel,
+          child: MaterialApp(
+            home: Scaffold(
+              body: Builder(
+                builder: (context) => TextButton(
+                  onPressed: () => showDialog<void>(
+                    context: context,
+                    builder: (_) => const Dialog(child: VocalAutoTuneModal()),
+                  ),
+                  child: const Text('Abrir'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('Abrir'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('vocal_autotune_modal')), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('close_autotune_modal_btn')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('vocal_autotune_modal')), findsNothing);
+    });
+
     testWidgets('A/B bypass restores the previous wet mix', (tester) async {
       viewModel.updateAutoTuneConfig(
         const AutoTuneConfigEntity(isEnabled: true, leadVocalMix: 0.42),

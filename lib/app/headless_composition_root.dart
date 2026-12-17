@@ -138,6 +138,15 @@ class HeadlessCompositionRoot {
     double initialBpm = 120.0,
     void Function()? onScoreEditorNotify,
   }) {
+    final trimmedWorkspacePath = workspaceDirectory.path.trim();
+    if (trimmedWorkspacePath.isEmpty) {
+      throw ArgumentError.value(
+        workspaceDirectory.path,
+        'workspaceDirectory',
+        'HeadlessCompositionRoot requiere un workspaceDirectory valido no vacio',
+      );
+    }
+
     final fileGateway =
         platformFileGateway ??
         PosixFileGateway(rootDirectory: workspaceDirectory);
@@ -229,7 +238,9 @@ class HeadlessCompositionRoot {
       pedagogicalPdfGenerator: const PedagogicalReportPdfGenerator(),
     );
 
-    final projectStorage = LocalProjectStorageRepository();
+    final projectStorage = LocalProjectStorageRepository(
+      baseDirectoryPath: trimmedWorkspacePath,
+    );
     const songDecomposer = SongDecomposerService();
     final djBlueprints = HeadlessDjConsoleBlueprintStorageService(
       rootDirectory: workspaceDirectory,

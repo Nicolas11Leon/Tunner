@@ -91,6 +91,7 @@ class PdfScoreParser implements IScoreParserService {
     int detectedBpm = 120;
     bool anyPrimitives = false;
     TimeSignature? carriedTimeSignature;
+    int maxStaffCount = 1;
 
     final firstPage = options.firstPage ?? 1;
     final lastPage = options.lastPage ?? document.pageCount;
@@ -124,6 +125,9 @@ class PdfScoreParser implements IScoreParserService {
           options: options.sanitized().omrOptions,
         );
         final pageScore = analysis.score;
+        if (pageScore.staffCount > maxStaffCount) {
+          maxStaffCount = pageScore.staffCount;
+        }
         final confidence = analysis.confidence;
         if (options.omrOptions.requireReviewBelowThreshold &&
             confidence != null &&
@@ -198,6 +202,7 @@ class PdfScoreParser implements IScoreParserService {
         defaultFifths: allMeasures.first.keySignatureFifths,
       ),
       measures: allMeasures,
+      staffCount: maxStaffCount,
     );
 
     int totalNotes = 0;
