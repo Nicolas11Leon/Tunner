@@ -46,6 +46,17 @@ class _FakeNativeDspBridge implements INativeDspBridge {
 
   @override
   bool computeNsdf(Float64List input, Float64List nsdfOut, int maxLag) => false;
+
+  @override
+  bool processAecNlms({
+    required Float32List micIn,
+    required Float32List refIn,
+    required Float32List out,
+    required Float32List weights,
+    required Float32List refHistory,
+    required Float32List state,
+    required int tapCount,
+  }) => false;
 }
 
 void main() {
