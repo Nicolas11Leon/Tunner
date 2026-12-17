@@ -537,7 +537,9 @@ TUNNER_ENGINE_INTERNAL void _tunner_pull_track_source(
             break;
         }
         case TUNNER_SOURCE_CALLBACK: {
-            if (track->pull_cb != NULL) {
+            atomic_store_explicit(&track->pull_in_flight, 1u, memory_order_seq_cst);
+            if (atomic_load_explicit(&track->pull_enabled, memory_order_seq_cst) != 0u &&
+                track->pull_cb != NULL) {
                 track->pull_cb(
                     track->pull_user_data,
                     out_l,
@@ -549,6 +551,7 @@ TUNNER_ENGINE_INTERNAL void _tunner_pull_track_source(
                 memset(out_l, 0, frames * sizeof(float));
                 memset(out_r, 0, frames * sizeof(float));
             }
+            atomic_store_explicit(&track->pull_in_flight, 0u, memory_order_release);
             break;
         }
         case TUNNER_SOURCE_METRONOME: {
