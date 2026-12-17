@@ -333,10 +333,16 @@ class MediaVaultViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Moves the timeline playhead immediately to [targetMs] (clamped to [0, 600000]).
+  /// Moves the timeline playhead immediately to [targetMs], clamped to the
+  /// active timeline duration (or 30 s when the timeline is empty).
   void seekPlayheadMs(int targetMs) {
     if (_overdubBusy || _overdubTaking) return;
-    _playback.seek(targetMs, restartAudio: _restartLiveAudioAtPlayhead);
+    final totalMs = _timeline.totalDurationMs;
+    _playback.seek(
+      targetMs,
+      maxDurationMs: totalMs > 0 ? totalMs : 30000,
+      restartAudio: _restartLiveAudioAtPlayhead,
+    );
     notifyListeners();
   }
 
@@ -604,12 +610,6 @@ class MediaVaultViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
-  void removeClip({required String trackId, required String clipId}) {
-    _timeline = _timeline.removeClip(trackId: trackId, clipId: clipId);
-    _invalidateMixdownCache();
-    notifyListeners();
-  }
-
   void trimClip({
     required String trackId,
     required String clipId,
@@ -677,9 +677,7 @@ class MediaVaultViewModel extends ChangeNotifier {
 
   @override
   void notifyListeners() {
-    if (!_isDisposed) {
-      super.notifyListeners();
-    }
+    if (!_isDisposed) super.notifyListeners();
   }
 
   @override
