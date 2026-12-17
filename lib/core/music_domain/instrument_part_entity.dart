@@ -23,6 +23,7 @@ class InstrumentPartEntity {
   final int? midiProgram;
   final InstrumentClef clef;
   final int transpositionSemitones;
+  final int? transpositionDiatonic;
   final EnsembleVoiceRole role;
   final HierarchicalScore score;
 
@@ -36,6 +37,7 @@ class InstrumentPartEntity {
     this.midiProgram,
     required this.clef,
     required this.transpositionSemitones,
+    this.transpositionDiatonic,
     required this.role,
     required this.score,
   });
@@ -50,6 +52,7 @@ class InstrumentPartEntity {
     int? midiProgram,
     InstrumentClef? clef,
     int? transpositionSemitones,
+    int? transpositionDiatonic,
     EnsembleVoiceRole? role,
     HierarchicalScore? score,
   }) {
@@ -64,6 +67,8 @@ class InstrumentPartEntity {
       clef: clef ?? this.clef,
       transpositionSemitones:
           transpositionSemitones ?? this.transpositionSemitones,
+      transpositionDiatonic:
+          transpositionDiatonic ?? this.transpositionDiatonic,
       role: role ?? this.role,
       score: score ?? this.score,
     );
@@ -80,6 +85,8 @@ class InstrumentPartEntity {
       if (midiProgram != null) 'midiProgram': midiProgram,
       'clef': clef.name,
       'transpositionSemitones': transpositionSemitones,
+      if (transpositionDiatonic != null)
+        'transpositionDiatonic': transpositionDiatonic,
       'role': role.name,
       'score': score.toMap(),
     };
@@ -100,6 +107,7 @@ class InstrumentPartEntity {
       ),
       transpositionSemitones:
           (map['transpositionSemitones'] as num?)?.toInt() ?? 0,
+      transpositionDiatonic: (map['transpositionDiatonic'] as num?)?.toInt(),
       role: EnsembleVoiceRole.values.firstWhere(
         (r) => r.name == map['role'],
         orElse: () => EnsembleVoiceRole.sopranoLead,

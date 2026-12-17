@@ -5,6 +5,11 @@ import 'package:xml/xml.dart';
 
 import 'notation_corpus_catalog.dart';
 
+/// Verifies the parsed [HierarchicalScore] against [CorpusPiece.expected].
+///
+/// For transposing parts (`P24`–`P26`), [HierarchicalScore] stores **concert
+/// (sounding)** key signatures (`keySignatureFifths` vs `keyFifths`) and
+/// **concert (sounding)** pitches (`noteName` vs `spelledNoteName`/`midiPitch`).
 void assertScoreMatchesExpectation({
   required HierarchicalScore score,
   required CorpusPiece piece,
@@ -206,6 +211,15 @@ void assertMusicXmlSpecificSemantics({
     );
   }
 
+  if (exp.isTransposing) {
+    _assertTransposingMusicXmlSemantics(
+      doc: doc,
+      score: score,
+      piece: piece,
+      stage: stage,
+    );
+  }
+
   if (piece.id == 'P10' && stage == 'exported') {
     final accidentals = doc
         .findAllElements('accidental')
@@ -217,5 +231,124 @@ void assertMusicXmlSpecificSemantics({
       reason:
           '${piece.id} [MusicXML exported] missing <accidental>natural</accidental>',
     );
+  }
+}
+
+/// Verifies written notation, `<transpose>` metadata (diatonic + chromatic),
+/// and concert/sounding pitch coherence for transposing MusicXML parts (`P24`–`P26`).
+void _assertTransposingMusicXmlSemantics({
+  required XmlDocument doc,
+  required HierarchicalScore score,
+  required CorpusPiece piece,
+  required String stage,
+}) {
+  final exp = piece.expected;
+  final transposeEl = doc.findAllElements('transpose').firstOrNull;
+  expect(
+    transposeEl,
+    isNotNull,
+    reason: '${piece.id} [MusicXML $stage] missing <transpose> element',
+  );
+  final diatonic = int.tryParse(
+    transposeEl?.getElement('diatonic')?.innerText.trim() ?? '',
+  );
+  final chromatic = int.tryParse(
+    transposeEl?.getElement('chromatic')?.innerText.trim() ?? '',
+  );
+  expect(
+    diatonic,
+    equals(exp.transposeDiatonic),
+    reason: '${piece.id} [MusicXML $stage] <transpose><diatonic> mismatch',
+  );
+  expect(
+    chromatic,
+    equals(exp.transposeChromatic),
+    reason: '${piece.id} [MusicXML $stage] <transpose><chromatic> mismatch',
+  );
+
+  // Verify written key signature in XML vs expected writtenKeyFifths.
+  final xmlMeasures = doc.findAllElements('measure').toList();
+  for (int mIdx = 0; mIdx < exp.measures.length; mIdx++) {
+    final expectedWrittenFifths =
+        exp.measures[mIdx].writtenKeyFifths ?? exp.measures[mIdx].keyFifths;
+    final keyFifthsText = xmlMeasures[mIdx]
+        .getElement('attributes')
+        ?.getElement('key')
+        ?.getElement('fifths')
+        ?.innerText
+        .trim();
+    if (keyFifthsText != null) {
+      expect(
+        int.tryParse(keyFifthsText),
+        equals(expectedWrittenFifths),
+        reason:
+            '${piece.id} [MusicXML $stage] m$mIdx written <key><fifths> mismatch',
+      );
+    }
+    expect(
+      score.measures[mIdx].keySignatureFifths,
+      equals(exp.measures[mIdx].keyFifths),
+      reason:
+          '${piece.id} [MusicXML $stage] m$mIdx concert keySignatureFifths mismatch',
+    );
+  }
+
+  // Verify written pitches in XML and sounding/concert pitches in score separately.
+  final xmlNotes = doc
+      .findAllElements('note')
+      .where((n) => n.getElement('rest') == null)
+      .toList();
+  final expectedPitched = exp.notes.where((n) => !n.isRest).toList();
+  expect(
+    xmlNotes.length,
+    equals(expectedPitched.length),
+    reason: '${piece.id} [MusicXML $stage] written note count mismatch',
+  );
+  for (int i = 0; i < expectedPitched.length; i++) {
+    final en = expectedPitched[i];
+    final pitchEl = xmlNotes[i].getElement('pitch');
+    expect(
+      pitchEl,
+      isNotNull,
+      reason: '${piece.id} [MusicXML $stage] note[$i] missing <pitch>',
+    );
+    final step = pitchEl!.getElement('step')?.innerText.trim() ?? 'C';
+    final alter =
+        (double.tryParse(
+                  pitchEl.getElement('alter')?.innerText.trim() ?? '0',
+                ) ??
+                0)
+            .round();
+    final octave =
+        int.tryParse(pitchEl.getElement('octave')?.innerText.trim() ?? '4') ??
+        4;
+    final alterSuffix = switch (alter) {
+      1 => '#',
+      2 => '##',
+      -1 => 'b',
+      -2 => 'bb',
+      _ => '',
+    };
+    final xmlWrittenName = CanonicalPitchNotationCodec.parseOrDefault(
+      '$step$alterSuffix$octave',
+    ).solfegeName;
+    if (en.writtenNoteName != null) {
+      expect(
+        xmlWrittenName,
+        equals(en.writtenNoteName),
+        reason: '${piece.id} [MusicXML $stage] note[$i] written pitch mismatch',
+      );
+    }
+    final writtenMidi = CanonicalPitchNotationCodec.noteNameToMidi(
+      xmlWrittenName,
+    );
+    if (en.midiPitch != null && writtenMidi != null) {
+      expect(
+        writtenMidi + exp.transposeChromatic,
+        equals(en.midiPitch),
+        reason:
+            '${piece.id} [MusicXML $stage] note[$i] sounding MIDI pitch mismatch',
+      );
+    }
   }
 }
