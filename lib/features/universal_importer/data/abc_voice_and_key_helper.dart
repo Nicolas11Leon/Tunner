@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:tunner/core/music_domain/score_tree.dart';
 import '../../../core/domain/theory/theory.dart' as theory;
+import '../domain/abc_percussion_helper.dart';
 import '../domain/abc_transposition_helper.dart';
 
 /// Especificacion interna de armadura y modo resuelta desde una cabecera `K:` o `[K:...]`.
@@ -10,6 +11,7 @@ typedef AbcKeySpec = ({
   theory.KeyMode mode,
   Map<String, String> accidentals,
   int? transposeSemitones,
+  bool isPercussion,
 });
 
 /// Metadatos crudos de una voz `V:` declarada en cabecera o cuerpo ABC.
@@ -381,18 +383,23 @@ abstract final class AbcVoiceAndKeyHelper {
   /// y el parametro `transpose=<semitones>`.
   static AbcKeySpec parseAbcKeySpec(String keyRaw) {
     final trimmed = keyRaw.trim();
+    final isPercussion = AbcPercussionHelper.hasPercussionClef(trimmed);
     final transposeMatch = _transposeAttrRegex.firstMatch(trimmed);
     final transposeSemitones = transposeMatch != null
         ? int.tryParse(transposeMatch.group(1)!)
         : null;
-    final keyOnly = trimmed.replaceAll(_transposeAttrRegex, ' ').trim();
+    final keyOnly = trimmed
+        .replaceAll(_transposeAttrRegex, ' ')
+        .replaceAll(_clefAttrRegex, ' ')
+        .trim();
 
-    if (keyOnly.isEmpty || keyOnly.toLowerCase() == 'none') {
+    if (isPercussion || keyOnly.isEmpty || keyOnly.toLowerCase() == 'none') {
       return (
         fifths: 0,
         mode: theory.KeyMode.major,
         accidentals: const <String, String>{},
         transposeSemitones: transposeSemitones,
+        isPercussion: isPercussion,
       );
     }
 
@@ -405,6 +412,7 @@ abstract final class AbcVoiceAndKeyHelper {
         mode: theory.KeyMode.major,
         accidentals: const <String, String>{},
         transposeSemitones: transposeSemitones,
+        isPercussion: isPercussion,
       );
     }
 
@@ -440,6 +448,7 @@ abstract final class AbcVoiceAndKeyHelper {
         mode: theory.KeyMode.major,
         accidentals: const <String, String>{},
         transposeSemitones: transposeSemitones,
+        isPercussion: isPercussion,
       );
     }
 
@@ -500,6 +509,7 @@ abstract final class AbcVoiceAndKeyHelper {
       mode: mode,
       accidentals: accidentals,
       transposeSemitones: transposeSemitones,
+      isPercussion: isPercussion,
     );
   }
 

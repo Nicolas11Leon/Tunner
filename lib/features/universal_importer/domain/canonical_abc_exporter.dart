@@ -1,6 +1,7 @@
 import '../../../core/domain/theory/theory.dart' as theory;
 import 'package:tunner/core/music_domain/score_tree.dart';
 import 'package:tunner/core/music_domain/song_package_entity.dart';
+import 'abc_percussion_helper.dart';
 import 'abc_transposition_helper.dart';
 import 'canonical_pitch_notation_codec.dart';
 
@@ -25,11 +26,13 @@ class CanonicalAbcExporter {
     final transpositionSemitones = package.instrumentParts.length == 1
         ? package.instrumentParts.first.transpositionSemitones
         : 0;
+    final percussionStaves = AbcPercussionHelper.inferPercussionStaves(package);
     return exportScore(
       score: package.score,
       title: package.title,
       composer: package.composer,
       transpositionSemitones: transpositionSemitones,
+      percussionStaves: percussionStaves,
     );
   }
 
@@ -40,8 +43,12 @@ class CanonicalAbcExporter {
     String title = 'Composición Tunner',
     String composer = 'Tunner Music Studio',
     int transpositionSemitones = 0,
+    Set<int>? percussionStaves,
   }) {
     final buffer = StringBuffer();
+    final resolvedPercussion =
+        percussionStaves ??
+        AbcPercussionHelper.inferPercussionStavesFromScore(score);
 
     // 1. Cabeceras estandar ABC
     final ts = score.measures.isNotEmpty
@@ -73,12 +80,6 @@ class CanonicalAbcExporter {
     buffer.writeln('M: ${ts.numerator}/${ts.denominator}');
     buffer.writeln('L: 1/4');
     buffer.writeln('Q: 1/4=$initialBpm');
-    final keyHeader = _formatAbcKey(initialWrittenFifths, initialKeyMode);
-    buffer.writeln(
-      transpositionSemitones != 0
-          ? 'K: $keyHeader transpose=$transpositionSemitones'
-          : 'K: $keyHeader',
-    );
 
     // Detectar flujos unicos (staff, voice) presentes en toda la partitura
     final streamSet = <(int, int)>{};
@@ -95,6 +96,24 @@ class CanonicalAbcExporter {
       });
 
     final isMultiVoice = streams.length > 1 || score.staffCount > 1;
+    final singleStaffId = streams.length == 1 ? streams.first.$1 : 1;
+    final singleVoiceIsPercussion =
+        !isMultiVoice && resolvedPercussion.contains(singleStaffId);
+    final keyHeader = AbcTranspositionHelper.formatAbcKey(
+      initialWrittenFifths,
+      initialKeyMode,
+    );
+    if (singleVoiceIsPercussion) {
+      buffer.writeln('K: C clef=perc');
+      buffer.writeln('%%MIDI channel 10');
+    } else {
+      buffer.writeln(
+        transpositionSemitones != 0
+            ? 'K: $keyHeader transpose=$transpositionSemitones'
+            : 'K: $keyHeader',
+      );
+    }
+
     if (!isMultiVoice) {
       _writeVoiceMeasures(
         buffer,
@@ -104,11 +123,13 @@ class CanonicalAbcExporter {
         transpositionSemitones: transpositionSemitones,
       );
     } else {
-      // Declarar cada voz con su clave (clef=treble para staff 1, clef=bass para staff >= 2)
+      // Declarar cada voz con su clave (clef=perc, clef=treble, clef=bass)
       for (final stream in streams) {
         final staff = stream.$1;
         final voice = stream.$2;
-        final clef = staff >= 2 ? 'bass' : 'treble';
+        final clef = resolvedPercussion.contains(staff)
+            ? 'perc'
+            : (staff >= 2 ? 'bass' : 'treble');
         final voiceId = 'S${staff}V$voice';
         buffer.writeln(
           'V:$voiceId clef=$clef name="Staff $staff Voice $voice"',
@@ -121,6 +142,9 @@ class CanonicalAbcExporter {
         final voice = stream.$2;
         final voiceId = 'S${staff}V$voice';
         buffer.writeln('[V:$voiceId]');
+        if (resolvedPercussion.contains(staff)) {
+          buffer.writeln('%%MIDI channel 10');
+        }
         _writeVoiceMeasures(
           buffer,
           score: score,
@@ -181,7 +205,9 @@ class CanonicalAbcExporter {
       if (mIdx > 0 &&
           (writtenFifths != previousWrittenFifths ||
               keyMode != previousKeyMode)) {
-        barBuffer.write('[K:${_formatAbcKey(writtenFifths, keyMode)}] ');
+        barBuffer.write(
+          '[K:${AbcTranspositionHelper.formatAbcKey(writtenFifths, keyMode)}] ',
+        );
       }
 
       final midBarTempos = <({int localTick960, int bpm})>[];
@@ -203,7 +229,9 @@ class CanonicalAbcExporter {
       previousKeyMode = keyMode;
 
       // Estado de alteraciones por (step, octave) en este compas, inicializado desde la armadura escrita.
-      final keyAlterByStep = _fifthsToAlterMap(writtenFifths);
+      final keyAlterByStep = AbcTranspositionHelper.fifthsToAlterMap(
+        writtenFifths,
+      );
       final barAlterState = <(String step, int octave), int>{};
 
       final voiceNotes = (filterStaff == null && filterVoice == null)
@@ -363,13 +391,18 @@ class CanonicalAbcExporter {
       if (sameDuration) {
         for (final pNote in pitchedNotes) {
           barBuffer.write(
-            _formatAbcPitchOnly(
-              pNote.noteName,
-              keyAlterByStep: keyAlterByStep,
-              barAlterState: barAlterState,
-              transpositionSemitones: transpositionSemitones,
-              writtenFifths: writtenFifths,
-            ),
+            pNote.isPercussion
+                ? AbcPercussionHelper.formatPercussionPitch(
+                    pNote.midiPitch,
+                    pNote.noteName,
+                  )
+                : _formatAbcPitchOnly(
+                    pNote.noteName,
+                    keyAlterByStep: keyAlterByStep,
+                    barAlterState: barAlterState,
+                    transpositionSemitones: transpositionSemitones,
+                    writtenFifths: writtenFifths,
+                  ),
           );
           if (!allTied && pNote.isTied) {
             barBuffer.write('-');
@@ -543,62 +576,6 @@ class CanonicalAbcExporter {
     return (durationTicks * theory.ppq) ~/ safeTpq;
   }
 
-  static Map<String, int> _fifthsToAlterMap(int fifths) {
-    const sharpOrder = ['F', 'C', 'G', 'D', 'A', 'E', 'B'];
-    const flatOrder = ['B', 'E', 'A', 'D', 'G', 'C', 'F'];
-    final map = <String, int>{};
-    if (fifths > 0) {
-      for (int i = 0; i < fifths.clamp(0, 7); i++) {
-        map[sharpOrder[i]] = 1;
-      }
-    } else if (fifths < 0) {
-      for (int i = 0; i < (-fifths).clamp(0, 7); i++) {
-        map[flatOrder[i]] = -1;
-      }
-    }
-    return map;
-  }
-
-  static String _formatAbcKey(int fifths, theory.KeyMode mode) {
-    if (mode == theory.KeyMode.major) {
-      return _fifthsToAbcKey(fifths);
-    }
-    final key = theory.Key.fromFifths(fifths.clamp(-7, 7), mode);
-    final suffix = switch (mode) {
-      theory.KeyMode.major => '',
-      theory.KeyMode.minor => 'm',
-      theory.KeyMode.harmonicMinor => 'm',
-      theory.KeyMode.melodicMinor => 'm',
-      theory.KeyMode.dorian => 'dor',
-      theory.KeyMode.phrygian => 'phr',
-      theory.KeyMode.lydian => 'lyd',
-      theory.KeyMode.mixolydian => 'mix',
-      theory.KeyMode.locrian => 'loc',
-    };
-    return '${key.tonicName}$suffix';
-  }
-
-  static String _fifthsToAbcKey(int fifths) {
-    const keyMap = <int, String>{
-      -7: 'Cb',
-      -6: 'Gb',
-      -5: 'Db',
-      -4: 'Ab',
-      -3: 'Eb',
-      -2: 'Bb',
-      -1: 'F',
-      0: 'C',
-      1: 'G',
-      2: 'D',
-      3: 'A',
-      4: 'E',
-      5: 'B',
-      6: 'F#',
-      7: 'C#',
-    };
-    return keyMap[fifths.clamp(-7, 7)] ?? 'C';
-  }
-
   static bool _isRestNote(HierarchicalNote note) {
     return note.isRest ||
         note.noteName == '--' ||
@@ -622,13 +599,18 @@ class CanonicalAbcExporter {
       return 'z$durationStr';
     }
     final tieSuffix = note.isTied ? '-' : '';
-    final pitch = _formatAbcPitchOnly(
-      note.noteName,
-      keyAlterByStep: keyAlterByStep,
-      barAlterState: barAlterState,
-      transpositionSemitones: transpositionSemitones,
-      writtenFifths: writtenFifths,
-    );
+    final pitch = note.isPercussion
+        ? AbcPercussionHelper.formatPercussionPitch(
+            note.midiPitch,
+            note.noteName,
+          )
+        : _formatAbcPitchOnly(
+            note.noteName,
+            keyAlterByStep: keyAlterByStep,
+            barAlterState: barAlterState,
+            transpositionSemitones: transpositionSemitones,
+            writtenFifths: writtenFifths,
+          );
     return '$pitch$durationStr$tieSuffix';
   }
 

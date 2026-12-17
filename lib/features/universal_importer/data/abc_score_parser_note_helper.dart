@@ -4,6 +4,7 @@ import 'package:tunner/core/music_domain/instrument_part_entity.dart';
 import 'package:tunner/core/music_domain/mixer_track_entity.dart';
 import 'package:tunner/core/music_domain/score_tree.dart';
 import 'package:tunner/core/music_domain/song_package_entity.dart';
+import '../domain/abc_percussion_helper.dart';
 import '../domain/parsed_score_result_entity.dart';
 import 'abc_voice_and_key_helper.dart';
 
@@ -18,6 +19,7 @@ abstract final class AbcScoreParserNoteHelper {
     required theory.KeyMap keyMap,
     required int primaryTranspose,
     required theory.TempoMap tempoMap,
+    Set<int> percussionStaves = const {},
   }) {
     final totalNotes = measures.fold<int>(
       0,
@@ -36,6 +38,20 @@ abstract final class AbcScoreParserNoteHelper {
       keyMap: keyMap,
       tempoMap: tempoMap,
     );
+
+    final tracks = _buildTracks(
+      title: title,
+      staffCount: staffCount,
+      percussionStaves: percussionStaves,
+    );
+    final instrumentParts = _buildInstrumentParts(
+      title: title,
+      score: score,
+      staffCount: staffCount,
+      primaryTranspose: primaryTranspose,
+      percussionStaves: percussionStaves,
+    );
+
     return ParsedScoreResult(
       package: SongPackage(
         id: 'abc_${DateTime.now().millisecondsSinceEpoch}',
@@ -44,33 +60,141 @@ abstract final class AbcScoreParserNoteHelper {
         genre: MusicGenre.classical,
         difficulty: SongDifficulty.intermediate,
         defaultBpm: bpm,
-        tracks: [
-          AudioTrack(
-            id: 'abc_track_1',
-            title: title,
-            instrumentIcon: 'music_note',
-            volume: 1.0,
-          ),
-        ],
+        tracks: tracks,
         score: score,
-        instrumentParts: primaryTranspose == 0
-            ? const <InstrumentPartEntity>[]
-            : [
-                InstrumentPartEntity(
-                  partId: 'abc_part_1',
-                  instrumentId: 'abc_instrument_1',
-                  instrumentName: title,
-                  clef: InstrumentClef.treble,
-                  transpositionSemitones: primaryTranspose,
-                  role: EnsembleVoiceRole.sopranoLead,
-                  score: score,
-                ),
-              ],
+        instrumentParts: instrumentParts,
       ),
       format: 'ABC',
       totalMeasures: score.measures.length,
       totalNotes: totalNotes,
       warnings: const [],
+    );
+  }
+
+  static List<AudioTrack> _buildTracks({
+    required String title,
+    required int staffCount,
+    required Set<int> percussionStaves,
+  }) {
+    if (percussionStaves.isEmpty) {
+      return [
+        AudioTrack(
+          id: 'abc_track_1',
+          title: title,
+          instrumentIcon: 'music_note',
+          volume: 1.0,
+        ),
+      ];
+    }
+    return [
+      for (int staff = 1; staff <= staffCount; staff++)
+        AudioTrack(
+          id: 'abc_track_$staff',
+          title: staffCount == 1 ? title : '$title ($staff)',
+          instrumentIcon: percussionStaves.contains(staff)
+              ? 'drums'
+              : 'music_note',
+          volume: 1.0,
+          midiChannel: percussionStaves.contains(staff) ? 10 : null,
+          isPercussion: percussionStaves.contains(staff),
+        ),
+    ];
+  }
+
+  static List<InstrumentPartEntity> _buildInstrumentParts({
+    required String title,
+    required HierarchicalScore score,
+    required int staffCount,
+    required int primaryTranspose,
+    required Set<int> percussionStaves,
+  }) {
+    if (percussionStaves.isEmpty && primaryTranspose == 0) {
+      return const <InstrumentPartEntity>[];
+    }
+    return [
+      for (int staff = 1; staff <= staffCount; staff++)
+        if (percussionStaves.contains(staff))
+          InstrumentPartEntity(
+            partId: 'abc_part_$staff',
+            instrumentId: 'drums',
+            instrumentName: staffCount == 1 ? title : 'Drum Kit',
+            midiChannel: 10,
+            midiBank: 128,
+            clef: InstrumentClef.percussion,
+            transpositionSemitones: 0,
+            role: EnsembleVoiceRole.fullPolyphonic,
+            score: score,
+          )
+        else
+          InstrumentPartEntity(
+            partId: 'abc_part_$staff',
+            instrumentId: 'abc_instrument_$staff',
+            instrumentName: title,
+            clef: staff >= 2 ? InstrumentClef.bass : InstrumentClef.treble,
+            transpositionSemitones: staff == 1 ? primaryTranspose : 0,
+            role: staff == 1
+                ? EnsembleVoiceRole.sopranoLead
+                : EnsembleVoiceRole.bassLine,
+            score: score,
+          ),
+    ];
+  }
+
+  static HierarchicalNote buildParsedAbcNote({
+    required String noteChar,
+    required String octaveMod,
+    required String explicitAccidental,
+    required Map<(String, int), String> barAccidentals,
+    required Map<String, String> keyAccidentals,
+    required int transposeSemitones,
+    required int concertFifths,
+    required int startTick,
+    required int durationTicks,
+    required bool isTied,
+    required Set<String> tiedNoteNames,
+    bool isPercussion = false,
+  }) {
+    if (isPercussion) {
+      final step = noteChar.toUpperCase();
+      final octave = AbcVoiceAndKeyHelper.resolveAbcOctave(noteChar, octaveMod);
+      final alter = switch (explicitAccidental) {
+        '^^' => 2,
+        '^' => 1,
+        '__' => -2,
+        '_' => -1,
+        _ => 0,
+      };
+      final fallbackSolfege = AbcVoiceAndKeyHelper.formatSolfege(
+        step,
+        explicitAccidental == '=' ? '' : explicitAccidental,
+        octave,
+      );
+      final midiPitch = AbcPercussionHelper.resolveGmPitchFromAbc(
+        step: step,
+        octave: octave,
+        alter: alter,
+        fallbackSolfege: fallbackSolfege,
+      );
+      return AbcPercussionHelper.buildPercussionNote(
+        startTick: startTick,
+        durationTicks: durationTicks,
+        midiPitch: midiPitch,
+        isTied: isTied,
+        tiedNoteNames: tiedNoteNames,
+      );
+    }
+    return buildTransposedNote(
+      noteChar: noteChar,
+      octaveMod: octaveMod,
+      explicitAccidental: explicitAccidental,
+      barAccidentals: barAccidentals,
+      keyAccidentals: keyAccidentals,
+      transposeSemitones: transposeSemitones,
+      concertFifths: concertFifths,
+      startTick: startTick,
+      durationTicks: durationTicks,
+      isTied: isTied,
+      tiedNoteNames: tiedNoteNames,
     );
   }
 
