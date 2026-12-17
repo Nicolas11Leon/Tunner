@@ -118,5 +118,72 @@ K: C
       expect(notes[3].isRest, isTrue);
       expect(notes[3].durationTicks, equals(8));
     });
+
+    test(
+      'preserves bar-start and mid-bar [Q:...] tempo changes on parse and roundtrip',
+      () async {
+        const abcWithTempos = '''X: 3
+T: Tempo Local
+M: 4/4
+L: 1/4
+Q: 1/4=120
+K: C
+C D [Q:1/4=72] E F | [Q:1/4=96] G A B c |
+Q: 1/4=140
+c B A G |]''';
+
+        final parsed1 = await parser.parseScoreData(
+          bytes: Uint8List.fromList(utf8.encode(abcWithTempos)),
+          fileName: 'local_tempo.abc',
+        );
+        final score1 = parsed1.package.score;
+        expect(score1.baseBpm, equals(120));
+        expect(score1.tempoMap, isNotNull);
+        expect(
+          score1.tempoMap!.events.map((e) => (e.tick, e.quarterBpm.round())),
+          equals([(0, 120), (1920, 72), (3840, 96), (7680, 140)]),
+        );
+
+        final exportedAbc = exporter.exportToAbc(parsed1.package);
+        expect(exportedAbc, contains('Q: 1/4=120'));
+        expect(exportedAbc, contains('[Q:1/4=72]'));
+        expect(exportedAbc, contains('[Q:1/4=96]'));
+        expect(exportedAbc, contains('[Q:1/4=140]'));
+
+        final parsed2 = await parser.parseScoreData(
+          bytes: Uint8List.fromList(utf8.encode(exportedAbc)),
+          fileName: 'local_tempo_roundtrip.abc',
+        );
+        final score2 = parsed2.package.score;
+        expect(
+          score2.tempoMap!.events.map((e) => (e.tick, e.quarterBpm.round())),
+          equals([(0, 120), (1920, 72), (3840, 96), (7680, 140)]),
+        );
+      },
+    );
+
+    test(
+      'parses Q: beat units like 3/8=80 into equivalent quarterBpm',
+      () async {
+        const abcCompoundTempo = '''X: 4
+T: Compound Tempo
+M: 6/8
+L: 1/8
+Q: 3/8=80
+K: C
+C D E F G A | [Q:1/8=180] G F E D C2 |]''';
+
+        final parsed = await parser.parseScoreData(
+          bytes: Uint8List.fromList(utf8.encode(abcCompoundTempo)),
+          fileName: 'compound_tempo.abc',
+        );
+        final score = parsed.package.score;
+        expect(score.baseBpm, equals(120));
+        expect(
+          score.tempoMap!.events.map((e) => (e.tick, e.quarterBpm.round())),
+          equals([(0, 120), (2880, 90)]),
+        );
+      },
+    );
   });
 }

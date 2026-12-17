@@ -64,8 +64,6 @@ const Map<String, String> _abcKnownDefects = {
       'Known defect TH-28 (A2-US-5.6): AbcScoreParser ignora transpose= en cabecera K:/V:',
   'P26':
       'Known defect TH-28 (A2-US-5.6): AbcScoreParser ignora transpose= en cabecera K:/V:',
-  'P27':
-      'Known defect TH-28 (A2-US-5.6): AbcScoreParser descarta cambios de tempo inline [Q:1/4=...]',
   'P28':
       'Known defect TH-28 (A2-US-5.6): AbcScoreParser elimina decoraciones dinamicas !pp!/!mf!/!ff!',
   'P29':
