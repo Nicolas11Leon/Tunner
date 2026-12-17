@@ -1,8 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
-import 'package:tunner/core/music_domain/score_tree.dart';
 import '../../../../core/design_system/studio_design_system.dart';
-import '../../../../core/domain/theory/timing_constants.dart';
 import '../../../../core/drag_drop/domain/studio_drag_payload.dart';
 import '../../../../core/drag_drop/domain/studio_drop_target_descriptor.dart';
 import '../../../../core/drag_drop/presentation/studio_drop_zone_overlay.dart';
@@ -399,38 +397,13 @@ class CompositionWorkspaceBody {
                                 constraints.maxWidth,
                                 constraints.maxHeight,
                               );
-                              final measures =
-                                  ctrl.viewModel.activeDisplayScore.measures;
-                              final measureIndex =
-                                  ctrl.viewModel.currentMeasureIndex;
-                              final clampedMeasureIndex = measures.isEmpty
-                                  ? -1
-                                  : measureIndex.clamp(0, measures.length - 1);
-                              final currentMeasure = clampedMeasureIndex >= 0
-                                  ? measures[clampedMeasureIndex]
-                                  : null;
-                              final ticksPerQuarter =
-                                  currentMeasure?.ticksPerQuarter ??
-                                  legacyTicksPerQuarter;
-                              final keySignatureFifths =
-                                  currentMeasure?.keySignatureFifths ?? 0;
-                              final previousMeasureNotes =
-                                  clampedMeasureIndex > 0
-                                  ? measures[clampedMeasureIndex - 1].notes
-                                  : const <HierarchicalNote>[];
-                              final nextMeasureNotes =
-                                  clampedMeasureIndex >= 0 &&
-                                      clampedMeasureIndex < measures.length - 1
-                                  ? measures[clampedMeasureIndex + 1].notes
-                                  : const <HierarchicalNote>[];
-                              final scaledGhostDurationTicks = ctrl
-                                  .resolveDurationTicksForPpq(ticksPerQuarter);
+                              final mCtx = ctrl.activeMeasureRenderContext;
                               final painter = RealSheetMusicPainter(
-                                ticksPerQuarter: ticksPerQuarter,
+                                ticksPerQuarter: mCtx.ticksPerQuarter,
                                 currentSubTick: ctrl.viewModel.currentSubTick,
                                 notes: ctrl.viewModel.currentMeasureNotes,
-                                previousMeasureNotes: previousMeasureNotes,
-                                nextMeasureNotes: nextMeasureNotes,
+                                previousMeasureNotes: mCtx.previousNotes,
+                                nextMeasureNotes: mCtx.nextNotes,
                                 history: ctrl.viewModel.measureHistory,
                                 liveNote: ctrl.viewModel.noteName,
                                 liveCents: ctrl.viewModel.cents,
@@ -445,7 +418,7 @@ class CompositionWorkspaceBody {
                                 clef: ctrl.viewModel.activeScoreClef,
                                 selectedNoteIndex:
                                     ctrl.viewModel.selectedScoreNoteIndex,
-                                keySignatureFifths: keySignatureFifths,
+                                keySignatureFifths: mCtx.keySignatureFifths,
                                 loopStartMeasure: ctrl.isAbLoopActive
                                     ? (ctrl.loopMeasureA - 1)
                                     : null,
@@ -461,7 +434,7 @@ class CompositionWorkspaceBody {
                                     ? ctrl.hoverGhostNoteName
                                     : null,
                                 ghostHoverDurationTicks:
-                                    scaledGhostDurationTicks,
+                                    mCtx.ghostDurationTicks,
                                 ghostHoverIsRest: ctrl.isRestMode,
                                 paintDynamicLayer: false,
                               );
@@ -488,7 +461,7 @@ class CompositionWorkspaceBody {
                                         canvasSize,
                                         quantizeTicks: ctrl
                                             .resolveQuantizeTicksForPpq(
-                                              ticksPerQuarter,
+                                              mCtx.ticksPerQuarter,
                                             ),
                                       );
                                   final String nextNoteName = painter
@@ -563,7 +536,8 @@ class CompositionWorkspaceBody {
                                               .scorePlaybackCoordinator,
                                           builder: (context, repaint) => CustomPaint(
                                             painter: ScoreDynamicOverlayPainter(
-                                              ticksPerQuarter: ticksPerQuarter,
+                                              ticksPerQuarter:
+                                                  mCtx.ticksPerQuarter,
                                               repaint: repaint,
                                               playhead: () =>
                                                   ctrl
@@ -607,7 +581,7 @@ class CompositionWorkspaceBody {
                                                   .viewModel
                                                   .selectedScoreNoteIndex,
                                               keySignatureFifths:
-                                                  keySignatureFifths,
+                                                  mCtx.keySignatureFifths,
                                               enableSemanticNoteColoring: true,
                                               enableLivePitchTrail: true,
                                               loopStartMeasure:
@@ -629,7 +603,7 @@ class CompositionWorkspaceBody {
                                                   ? ctrl.hoverGhostNoteName
                                                   : null,
                                               ghostHoverDurationTicks:
-                                                  scaledGhostDurationTicks,
+                                                  mCtx.ghostDurationTicks,
                                               ghostHoverIsRest: ctrl.isRestMode,
                                             ),
                                             size: canvasSize,
@@ -666,7 +640,7 @@ class CompositionWorkspaceBody {
                                               ),
                                             ),
                                             child: Text(
-                                              'Previsualización: ${ctrl.isRestMode ? "Silencio" : ctrl.hoverGhostNoteName} (Pulso ${CompositionWorkspaceController.resolveBeatNumberForTick(ctrl.hoverGhostTick!, ticksPerQuarter)})',
+                                              'Previsualización: ${ctrl.isRestMode ? "Silencio" : ctrl.hoverGhostNoteName} (Pulso ${CompositionWorkspaceController.resolveBeatNumberForTick(ctrl.hoverGhostTick!, mCtx.ticksPerQuarter)})',
                                               style: TextStyle(
                                                 color: tokens.accentPrimary,
                                                 fontSize: 10.5,

@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../../../../core/music_domain/score_tree.dart';
 import '../../../../core/channels/domain/i_studio_patchbay_routing_service.dart';
 import '../../../../core/design_system/studio_design_system.dart';
 import '../../../../core/domain/theory/timing_constants.dart';
@@ -75,6 +76,33 @@ class CompositionWorkspaceController {
         ? ticksPerQuarter
         : legacyTicksPerQuarter;
     return (math.max(0, tick) ~/ safeTpq) + 1;
+  }
+
+  ({
+    int ticksPerQuarter,
+    int keySignatureFifths,
+    List<HierarchicalNote> previousNotes,
+    List<HierarchicalNote> nextNotes,
+    int ghostDurationTicks,
+  })
+  get activeMeasureRenderContext {
+    final measures = viewModel.activeDisplayScore.measures;
+    final idx = measures.isEmpty
+        ? -1
+        : viewModel.currentMeasureIndex.clamp(0, measures.length - 1);
+    final current = idx >= 0 ? measures[idx] : null;
+    final tpq = current?.ticksPerQuarter ?? legacyTicksPerQuarter;
+    return (
+      ticksPerQuarter: tpq,
+      keySignatureFifths: current?.keySignatureFifths ?? 0,
+      previousNotes: idx > 0
+          ? measures[idx - 1].notes
+          : const <HierarchicalNote>[],
+      nextNotes: idx >= 0 && idx < measures.length - 1
+          ? measures[idx + 1].notes
+          : const <HierarchicalNote>[],
+      ghostDurationTicks: resolveDurationTicksForPpq(tpq),
+    );
   }
 
   void setLoopPointA() {
