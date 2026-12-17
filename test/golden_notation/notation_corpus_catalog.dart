@@ -2,11 +2,24 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 /// Expected semantic properties of a single note or rest within a corpus piece.
+///
+/// For transposing parts (`P24`–`P26`):
+/// - [spelledNoteName] and [midiPitch] represent the **concert (sounding)** pitch
+///   stored in [HierarchicalScore] and MIDI.
+/// - [writtenNoteName] (when present) represents the **written** pitch
+///   notated in MusicXML before applying `<transpose>`.
 class CorpusNoteSpec {
   final int measureIndex;
   final double startQuarter;
   final double durationQuarters;
+
+  /// Concert (sounding) spelled note name stored in [HierarchicalScore].
   final String? spelledNoteName;
+
+  /// Written spelled note name for transposing parts (e.g. `Do4` for Bb Clarinet).
+  final String? writtenNoteName;
+
+  /// Concert (sounding) MIDI pitch.
   final int? midiPitch;
   final bool isRest;
   final bool isTiedStart;
@@ -21,6 +34,7 @@ class CorpusNoteSpec {
     required this.startQuarter,
     required this.durationQuarters,
     this.spelledNoteName,
+    this.writtenNoteName,
     this.midiPitch,
     this.isRest = false,
     this.isTiedStart = false,
@@ -56,17 +70,29 @@ class CorpusDynamicSpec {
 }
 
 /// Expected measure metadata and contents for semantic validation.
+///
+/// For transposing parts (`P24`–`P26`):
+/// - [keyFifths] represents the **concert (sounding)** key signature stored in
+///   `MeasureEntity.keySignatureFifths` and MIDI.
+/// - [writtenKeyFifths] (when present) represents the **written** key signature
+///   in MusicXML `<attributes><key><fifths>`.
 class CorpusMeasureSpec {
   final int index;
   final int beats;
   final int beatType;
+
+  /// Concert (sounding) key signature in fifths (`-7..7`).
   final int keyFifths;
+
+  /// Written key signature in fifths (`-7..7`) for transposing MusicXML parts.
+  final int? writtenKeyFifths;
 
   const CorpusMeasureSpec({
     required this.index,
     required this.beats,
     required this.beatType,
     required this.keyFifths,
+    this.writtenKeyFifths,
   });
 }
 
@@ -81,6 +107,11 @@ class CorpusExpectation {
   final bool hasTuplets;
   final bool hasTies;
   final bool isTransposing;
+
+  /// MusicXML `<transpose><diatonic>` step offset (written -> sounding).
+  final int transposeDiatonic;
+
+  /// MusicXML `<transpose><chromatic>` semitone offset (written -> sounding).
   final int transposeChromatic;
   final bool isPercussion;
   final int? expectedMidiChannel;
@@ -95,6 +126,7 @@ class CorpusExpectation {
     this.hasTuplets = false,
     this.hasTies = false,
     this.isTransposing = false,
+    this.transposeDiatonic = 0,
     this.transposeChromatic = 0,
     this.isPercussion = false,
     this.expectedMidiChannel,
@@ -1962,6 +1994,7 @@ ${_xmlInitialAttributes(divisions: 4, fifths: 0, beats: 4, beatType: 4, bpm: bpm
 ''';
     const concertPitches = [58, 60, 62, 63];
     const concertNames = ['Sib3', 'Do4', 'Re4', 'Mib4'];
+    const writtenNames = ['Do4', 'Re4', 'Mi4', 'Fa4'];
     return CorpusPiece(
       id: 'P24',
       title: title,
@@ -1991,9 +2024,16 @@ ${_xmlInitialAttributes(divisions: 4, fifths: 0, beats: 4, beatType: 4, bpm: bpm
         initialBpm: bpm,
         tempoMap: const [CorpusTempoSpec(measureIndex: 0, bpm: bpm)],
         measures: const [
-          CorpusMeasureSpec(index: 0, beats: 4, beatType: 4, keyFifths: -2),
+          CorpusMeasureSpec(
+            index: 0,
+            beats: 4,
+            beatType: 4,
+            keyFifths: -2,
+            writtenKeyFifths: 0,
+          ),
         ],
         isTransposing: true,
+        transposeDiatonic: -1,
         transposeChromatic: -2,
         notes: [
           for (int i = 0; i < 4; i++)
@@ -2002,6 +2042,7 @@ ${_xmlInitialAttributes(divisions: 4, fifths: 0, beats: 4, beatType: 4, bpm: bpm
               startQuarter: i.toDouble(),
               durationQuarters: 1.0,
               spelledNoteName: concertNames[i],
+              writtenNoteName: writtenNames[i],
               midiPitch: concertPitches[i],
             ),
         ],
@@ -2019,6 +2060,7 @@ ${_xmlInitialAttributes(divisions: 4, fifths: 0, beats: 4, beatType: 4, bpm: bpm
 ''';
     const concertPitches = [63, 65, 67, 68];
     const concertNames = ['Mib4', 'Fa4', 'Sol4', 'Lab4'];
+    const writtenNames = ['Do5', 'Re5', 'Mi5', 'Fa5'];
     return CorpusPiece(
       id: 'P25',
       title: title,
@@ -2048,9 +2090,16 @@ ${_xmlInitialAttributes(divisions: 4, fifths: 0, beats: 4, beatType: 4, bpm: bpm
         initialBpm: bpm,
         tempoMap: const [CorpusTempoSpec(measureIndex: 0, bpm: bpm)],
         measures: const [
-          CorpusMeasureSpec(index: 0, beats: 4, beatType: 4, keyFifths: -3),
+          CorpusMeasureSpec(
+            index: 0,
+            beats: 4,
+            beatType: 4,
+            keyFifths: -3,
+            writtenKeyFifths: 0,
+          ),
         ],
         isTransposing: true,
+        transposeDiatonic: -5,
         transposeChromatic: -9,
         notes: [
           for (int i = 0; i < 4; i++)
@@ -2059,6 +2108,7 @@ ${_xmlInitialAttributes(divisions: 4, fifths: 0, beats: 4, beatType: 4, bpm: bpm
               startQuarter: i.toDouble(),
               durationQuarters: 1.0,
               spelledNoteName: concertNames[i],
+              writtenNoteName: writtenNames[i],
               midiPitch: concertPitches[i],
             ),
         ],
@@ -2076,6 +2126,7 @@ ${_xmlInitialAttributes(divisions: 4, fifths: 0, beats: 4, beatType: 4, bpm: bpm
 ''';
     const concertPitches = [53, 55, 57, 60];
     const concertNames = ['Fa3', 'Sol3', 'La3', 'Do4'];
+    const writtenNames = ['Do4', 'Re4', 'Mi4', 'Sol4'];
     return CorpusPiece(
       id: 'P26',
       title: title,
@@ -2105,9 +2156,16 @@ ${_xmlInitialAttributes(divisions: 4, fifths: 0, beats: 4, beatType: 4, bpm: bpm
         initialBpm: bpm,
         tempoMap: const [CorpusTempoSpec(measureIndex: 0, bpm: bpm)],
         measures: const [
-          CorpusMeasureSpec(index: 0, beats: 4, beatType: 4, keyFifths: -1),
+          CorpusMeasureSpec(
+            index: 0,
+            beats: 4,
+            beatType: 4,
+            keyFifths: -1,
+            writtenKeyFifths: 0,
+          ),
         ],
         isTransposing: true,
+        transposeDiatonic: -4,
         transposeChromatic: -7,
         notes: [
           for (int i = 0; i < 4; i++)
@@ -2116,6 +2174,7 @@ ${_xmlInitialAttributes(divisions: 4, fifths: 0, beats: 4, beatType: 4, bpm: bpm
               startQuarter: i.toDouble(),
               durationQuarters: 1.0,
               spelledNoteName: concertNames[i],
+              writtenNoteName: writtenNames[i],
               midiPitch: concertPitches[i],
             ),
         ],

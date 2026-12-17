@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tunner/core/music_domain/song_package_entity.dart';
 import 'package:tunner/features/universal_importer/data/abc_score_parser.dart';
 import 'package:tunner/features/universal_importer/data/midi_score_parser.dart';
 import 'package:tunner/features/universal_importer/data/musicxml_score_parser.dart';
@@ -18,12 +19,6 @@ import 'notation_roundtrip_musicxml_helper.dart';
 /// Verified known defects per corpus piece ID and roundtrip stage.
 /// Every entry was verified by running the suite against the current parsers/exporters.
 const Map<String, String> _musicXmlKnownDefects = {
-  'P24':
-      'Known defect TH-06 (A2-US-5.1): MusicXmlScoreParser ignora <transpose> para partes transpositoras en Sib',
-  'P25':
-      'Known defect TH-06 (A2-US-5.1): MusicXmlScoreParser ignora <transpose> para partes transpositoras en Mib',
-  'P26':
-      'Known defect TH-06 (A2-US-5.1): MusicXmlScoreParser ignora <transpose> para partes transpositoras en Fa',
   'P27':
       'Known defect TH-14 (A2-US-5.1): MusicXmlScoreParser solo conserva un BPM global y pierde cambios de tempo intra-partitura',
   'P28':
@@ -123,6 +118,44 @@ void main() {
           piece: piece,
           stage: 'exported',
         );
+
+        if (piece.expected.isTransposing) {
+          final pkg = parsed1.package;
+          final loweredPackage = SongPackage(
+            id: pkg.id,
+            title: pkg.title,
+            composer: pkg.composer,
+            genre: pkg.genre,
+            difficulty: pkg.difficulty,
+            defaultBpm: pkg.defaultBpm,
+            score: pkg.score,
+            tracks: pkg.tracks,
+            instrumentParts: pkg.instrumentParts,
+          );
+          final loweredXml = xmlExporter.exportToMusicXml(loweredPackage);
+          final loweredXsd = xsdValidator.validateXml(loweredXml);
+          expect(
+            loweredXsd.isValid,
+            isTrue,
+            reason:
+                '${piece.id} lowered MusicXML failed XSD:\n${loweredXsd.formatSummary()}',
+          );
+          final parsedLowered = await xmlParser.parseScoreData(
+            bytes: Uint8List.fromList(utf8.encode(loweredXml)),
+            fileName: '${piece.id}_lowered.musicxml',
+          );
+          assertScoreMatchesExpectation(
+            score: parsedLowered.package.score,
+            piece: piece,
+            format: 'MusicXML (lowered roundtrip)',
+          );
+          assertMusicXmlSpecificSemantics(
+            xmlContent: loweredXml,
+            score: parsedLowered.package.score,
+            piece: piece,
+            stage: 'lowered exported',
+          );
+        }
       }, skip: _musicXmlKnownDefects[piece.id]);
     }
   });
