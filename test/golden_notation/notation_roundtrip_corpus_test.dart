@@ -47,8 +47,6 @@ const Map<String, String> _midiKnownDefects = {
       'Known defect TH-24 (A2-US-5.4): MidiScoreParser cuantiza a semicorcheas enteras destruyendo tresillos de negras',
   'P20':
       'Known defect TH-24 (A2-US-5.4): MidiScoreParser cuantiza a semicorcheas enteras destruyendo cincillos de semicorcheas',
-  'P28':
-      'Known defect TH-18 (A2-US-5.3): CanonicalMidiExporter fija velocity=96 descartando dinamicas expresivas',
   'P29':
       'Known defect TH-21 (A2-US-5.4): MidiScoreParser importa el canal 10 de percusion como notas melodicas afinadas',
 };
