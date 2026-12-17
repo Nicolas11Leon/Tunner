@@ -271,6 +271,18 @@ mixin _NativeEngineControls on _NativeEngineBindings {
   }
 
   @override
+  int setMasterLimiterMultiband(bool enabled) {
+    return _enqueue(
+      TunnerEngineCommandType.setMasterLimiterMultiband,
+      0,
+      0,
+      enabled ? 1 : 0,
+      0.0,
+      0.0,
+    );
+  }
+
+  @override
   int setMasterEqBand(
     int band, {
     required double gainLinear,

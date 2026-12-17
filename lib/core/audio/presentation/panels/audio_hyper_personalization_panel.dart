@@ -231,6 +231,50 @@ class AudioHyperPersonalizationPanel extends StatelessWidget {
                     },
                   ),
                 ),
+                const SizedBox(height: 6),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      'MODO MULTIBANDA (LR4 3-BANDAS)',
+                      style: TextStyle(
+                        color: tokens.textSecondary,
+                        fontSize: 8.5,
+                      ),
+                    ),
+                    InkWell(
+                      key: const Key('master_limiter_multiband_toggle_btn'),
+                      onTap: () => matrixService.setMasterLimiterMultiband(
+                        !matrix.masterLimiterMultibandEnabled,
+                      ),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: matrix.masterLimiterMultibandEnabled
+                              ? tokens.accentSuccess.withValues(alpha: 0.2)
+                              : tokens.panelBackground,
+                          borderRadius: BorderRadius.circular(3),
+                          border: Border.all(color: tokens.borderHairline),
+                        ),
+                        child: Text(
+                          matrix.masterLimiterMultibandEnabled
+                              ? 'MULTIBANDA'
+                              : 'BROADBAND',
+                          style: TextStyle(
+                            color: matrix.masterLimiterMultibandEnabled
+                                ? tokens.accentSuccess
+                                : tokens.textMuted,
+                            fontSize: 8.5,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ],
             ),
           ),

@@ -264,6 +264,13 @@ TUNNER_ENGINE_INTERNAL void _tunner_apply_command(
                 sr
             );
             break;
+        case TUNNER_CMD_SET_MASTER_LIMITER_MULTIBAND:
+            _tunner_limiter_set_multiband(
+                &engine->limiter,
+                cmd->value_u1,
+                sr
+            );
+            break;
         case TUNNER_CMD_SET_MASTER_EQ_BAND:
             tunner_dj_eq_set_band(
                 &engine->master_eq,

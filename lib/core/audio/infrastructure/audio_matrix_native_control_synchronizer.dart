@@ -31,6 +31,12 @@ class AudioMatrixNativeControlSynchronizer {
     native.setMasterCompRatio(controls.compRatio);
     native.setMasterCompBypass(controls.isCompBypassed);
     native.setMasterMono(controls.isMono);
+    native.setMasterLimiter(
+      enabled: controls.masterLimiterEnabled,
+      thresholdDb: controls.masterLimiterThresholdDb,
+      releaseMs: controls.masterLimiterReleaseMs,
+    );
+    native.setMasterLimiterMultiband(controls.masterLimiterMultibandEnabled);
     _syncPracticeBinauralPanner(native, matrix);
   }
 

@@ -14,6 +14,10 @@ class AudioMatrixNativeControls {
     required this.compRatio,
     required this.isCompBypassed,
     required this.isMono,
+    required this.masterLimiterEnabled,
+    required this.masterLimiterThresholdDb,
+    required this.masterLimiterReleaseMs,
+    required this.masterLimiterMultibandEnabled,
   });
 
   factory AudioMatrixNativeControls.fromMatrix(AudioDeviceMatrixEntity matrix) {
@@ -30,6 +34,10 @@ class AudioMatrixNativeControls {
       compRatio: matrix.compRatio,
       isCompBypassed: matrix.isCompBypassed,
       isMono: matrix.isMono,
+      masterLimiterEnabled: matrix.masterLimiterEnabled,
+      masterLimiterThresholdDb: matrix.masterLimiterThresholdDb,
+      masterLimiterReleaseMs: matrix.masterLimiterReleaseMs,
+      masterLimiterMultibandEnabled: matrix.masterLimiterMultibandEnabled,
     );
   }
 
@@ -43,4 +51,8 @@ class AudioMatrixNativeControls {
   final double compRatio;
   final bool isCompBypassed;
   final bool isMono;
+  final bool masterLimiterEnabled;
+  final double masterLimiterThresholdDb;
+  final double masterLimiterReleaseMs;
+  final bool masterLimiterMultibandEnabled;
 }
