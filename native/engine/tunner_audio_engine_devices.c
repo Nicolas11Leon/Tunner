@@ -81,6 +81,24 @@ TUNNER_ENGINE_EXPORT uint32_t tunner_engine_get_lookahead_samples(
     return engine->limiter.lookahead_samples;
 }
 
+TUNNER_ENGINE_EXPORT uint32_t tunner_engine_is_limiter_multiband_enabled(
+    const TunnerAudioEngine* engine
+) {
+    if (engine == NULL) {
+        return 0u;
+    }
+    return engine->limiter.multiband_enabled;
+}
+
+TUNNER_ENGINE_EXPORT uint32_t tunner_engine_get_limiter_guard_corrections(
+    const TunnerAudioEngine* engine
+) {
+    if (engine == NULL) {
+        return 0u;
+    }
+    return engine->limiter.guard_correction_count;
+}
+
 TUNNER_ENGINE_EXPORT TunnerSequencer* tunner_engine_get_sequencer(
     TunnerAudioEngine* engine
 ) {

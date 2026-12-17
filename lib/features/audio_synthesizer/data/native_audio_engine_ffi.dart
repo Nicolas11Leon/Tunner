@@ -204,6 +204,7 @@ abstract final class TunnerEngineCommandType {
   static const int setTrackSidechainRoute = 35;
   static const int setTrackSidechainDynamics = 36;
   static const int setTrackSidechainTimes = 37;
+  static const int setMasterLimiterMultiband = 38;
 }
 
 /// Ranges mirrored from the documented C11 sidechain contract.
@@ -386,6 +387,7 @@ class NativeAudioEngineFfi extends _NativeEngineBindings
     super.masterLimiterEnabled,
     super.masterLimiterThresholdDb,
     super.masterLimiterReleaseMs,
+    super.masterLimiterMultibandEnabled,
     super.customLibraryPath,
   });
 
