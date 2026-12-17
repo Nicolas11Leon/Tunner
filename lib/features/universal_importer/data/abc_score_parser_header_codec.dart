@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 import 'package:tunner/core/music_domain/score_tree.dart';
 import '../../../core/domain/theory/theory.dart' as theory;
+import 'abc_voice_and_key_helper.dart';
 
 /// Especificacion interna de tempo resuelta desde una cabecera `Q:` o `[Q:...]`.
 typedef AbcTempoSpec = ({double bpm, theory.MusicalDuration beatUnit});
@@ -119,5 +120,45 @@ abstract final class AbcHeaderCodec {
       };
     }
     return theory.MusicalDuration.quarter;
+  }
+
+  static HierarchicalNote buildParsedNote({
+    required String noteChar,
+    required String octaveMod,
+    required String explicitAccidental,
+    required Map<(String, int), String> barAccidentals,
+    required Map<String, String> keyAccidentals,
+    required int startTick,
+    required int durationTicks,
+    required bool isTied,
+    required Set<String> tiedNoteNames,
+  }) {
+    final step = noteChar.toUpperCase();
+    final octave = AbcVoiceAndKeyHelper.resolveAbcOctave(noteChar, octaveMod);
+    final accidental = AbcVoiceAndKeyHelper.resolveBarAccidental(
+      step: step,
+      octave: octave,
+      explicitAccidental: explicitAccidental,
+      barAccidentals: barAccidentals,
+      keyAccidentals: keyAccidentals,
+    );
+    final solfege = AbcVoiceAndKeyHelper.formatSolfege(
+      step,
+      accidental,
+      octave,
+    );
+    final tieStop = tiedNoteNames.contains(solfege);
+    if (isTied) {
+      tiedNoteNames.add(solfege);
+    } else {
+      tiedNoteNames.remove(solfege);
+    }
+    return HierarchicalNote.note(
+      startTick: startTick,
+      durationTicks: durationTicks,
+      noteName: solfege,
+      isTied: isTied,
+      tieStop: tieStop,
+    );
   }
 }

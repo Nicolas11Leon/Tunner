@@ -163,6 +163,74 @@ c B A G |]''';
     );
 
     test(
+      'Parser and exporter preserve intra-bar, cross-bar, chained, and chord ties',
+      () async {
+        const abcWithTies = '''X: 3
+T: Prueba Ligaduras
+M: 4/4
+L: 1/4
+K: C
+C- C E2 | G2 A- A- | A B [C-EG] [CEG]- | [CEG] z3 |]''';
+
+        final bytes = Uint8List.fromList(utf8.encode(abcWithTies));
+        final parsed1 = await parser.parseScoreData(
+          bytes: bytes,
+          fileName: 'ties.abc',
+        );
+
+        final m0 = parsed1.package.score.measures[0].notes;
+        expect(m0[0].isTied, isTrue);
+        expect(m0[0].tieStop, isFalse);
+        expect(m0[1].isTied, isFalse);
+        expect(m0[1].tieStop, isTrue);
+        expect(m0[2].isTied, isFalse);
+        expect(m0[2].tieStop, isFalse);
+
+        final m1 = parsed1.package.score.measures[1].notes;
+        expect(m1[0].isTied, isFalse);
+        expect(m1[1].isTied, isTrue);
+        expect(m1[1].tieStop, isFalse);
+        expect(m1[2].isTied, isTrue);
+        expect(m1[2].tieStop, isTrue);
+
+        final m2 = parsed1.package.score.measures[2].notes;
+        expect(m2[0].isTied, isFalse);
+        expect(m2[0].tieStop, isTrue);
+        // [C-EG] -> only Do4 is tied
+        expect(m2[2].noteName, equals('Do4'));
+        expect(m2[2].isTied, isTrue);
+        expect(m2[3].noteName, equals('Mi4'));
+        expect(m2[3].isTied, isFalse);
+        expect(m2[4].noteName, equals('Sol4'));
+        expect(m2[4].isTied, isFalse);
+        // [CEG]- -> all notes tied, Do4 also closes previous tie
+        expect(m2[5].noteName, equals('Do4'));
+        expect(m2[5].isTied, isTrue);
+        expect(m2[5].tieStop, isTrue);
+        expect(m2[6].isTied, isTrue);
+        expect(m2[7].isTied, isTrue);
+
+        final m3 = parsed1.package.score.measures[3].notes;
+        expect(m3[0].tieStop, isTrue);
+        expect(m3[1].tieStop, isTrue);
+        expect(m3[2].tieStop, isTrue);
+
+        final exported = exporter.exportToAbc(parsed1.package);
+        final parsed2 = await parser.parseScoreData(
+          bytes: Uint8List.fromList(utf8.encode(exported)),
+          fileName: 'ties_roundtrip.abc',
+        );
+
+        expect(parsed2.package.score.measures[0].notes[0].isTied, isTrue);
+        expect(parsed2.package.score.measures[1].notes[1].isTied, isTrue);
+        expect(parsed2.package.score.measures[1].notes[2].isTied, isTrue);
+        expect(parsed2.package.score.measures[2].notes[0].tieStop, isTrue);
+        expect(parsed2.package.score.measures[2].notes[2].isTied, isTrue);
+        expect(parsed2.package.score.measures[2].notes[3].isTied, isFalse);
+      },
+    );
+
+    test(
       'Parser aligns simultaneous V: voices on single staff and grand staff',
       () async {
         const singleStaffPoly = '''X: 3
