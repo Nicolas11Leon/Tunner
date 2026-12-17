@@ -358,5 +358,59 @@ V:2 clef=bass
         );
       },
     );
+
+    test(
+      'Parser and Exporter preserve expressive dynamic decorations across roundtrip',
+      () async {
+        const dynamicsAbc = '''X: 6
+T: Expressive Dynamics
+M: 4/4
+L: 1/4
+Q: 1/4=100
+K: C
+!ppp! C !p! D !mp! E !mf! F | !f! [G B d]2 !fermata! !ff! c2 | !sfz! G2 !fp! C2 |]''';
+
+        final parsed1 = await parser.parseScoreData(
+          bytes: Uint8List.fromList(utf8.encode(dynamicsAbc)),
+          fileName: 'dynamics.abc',
+        );
+        final score1 = parsed1.package.score;
+        expect(score1.measures.length, equals(3));
+
+        final m0 = score1.measures[0].notes;
+        expect(
+          m0.map((n) => n.dynamicMarking).toList(),
+          equals(['ppp', 'p', 'mp', 'mf']),
+        );
+
+        final m1 = score1.measures[1].notes;
+        expect(m1.first.dynamicMarking, equals('f'));
+        expect(m1.last.dynamicMarking, equals('ff'));
+
+        final m2 = score1.measures[2].notes;
+        expect(m2.map((n) => n.dynamicMarking).toList(), equals(['sfz', 'fp']));
+
+        final exported = exporter.exportToAbc(parsed1.package);
+        for (final dyn in ['ppp', 'p', 'mp', 'mf', 'f', 'ff', 'sfz', 'fp']) {
+          expect(exported, contains('!$dyn!'));
+        }
+
+        final parsed2 = await parser.parseScoreData(
+          bytes: Uint8List.fromList(utf8.encode(exported)),
+          fileName: 'dynamics_rt.abc',
+        );
+        final score2 = parsed2.package.score;
+        expect(
+          score2.measures[0].notes.map((n) => n.dynamicMarking).toList(),
+          equals(['ppp', 'p', 'mp', 'mf']),
+        );
+        expect(score2.measures[1].notes.first.dynamicMarking, equals('f'));
+        expect(score2.measures[1].notes.last.dynamicMarking, equals('ff'));
+        expect(
+          score2.measures[2].notes.map((n) => n.dynamicMarking).toList(),
+          equals(['sfz', 'fp']),
+        );
+      },
+    );
   });
 }

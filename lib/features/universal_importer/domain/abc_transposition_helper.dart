@@ -124,4 +124,60 @@ abstract final class AbcTranspositionHelper {
     }
     return x == 0 ? 1 : x;
   }
+
+  static Map<String, int> fifthsToAlterMap(int fifths) {
+    const sharpOrder = ['F', 'C', 'G', 'D', 'A', 'E', 'B'];
+    const flatOrder = ['B', 'E', 'A', 'D', 'G', 'C', 'F'];
+    final map = <String, int>{};
+    if (fifths > 0) {
+      for (int i = 0; i < fifths.clamp(0, 7); i++) {
+        map[sharpOrder[i]] = 1;
+      }
+    } else if (fifths < 0) {
+      for (int i = 0; i < (-fifths).clamp(0, 7); i++) {
+        map[flatOrder[i]] = -1;
+      }
+    }
+    return map;
+  }
+
+  static String formatAbcKey(int fifths, theory.KeyMode mode) {
+    if (mode == theory.KeyMode.major) {
+      return fifthsToAbcKey(fifths);
+    }
+    final key = theory.Key.fromFifths(fifths.clamp(-7, 7), mode);
+    final suffix = switch (mode) {
+      theory.KeyMode.major => '',
+      theory.KeyMode.minor => 'm',
+      theory.KeyMode.harmonicMinor => 'm',
+      theory.KeyMode.melodicMinor => 'm',
+      theory.KeyMode.dorian => 'dor',
+      theory.KeyMode.phrygian => 'phr',
+      theory.KeyMode.lydian => 'lyd',
+      theory.KeyMode.mixolydian => 'mix',
+      theory.KeyMode.locrian => 'loc',
+    };
+    return '${key.tonicName}$suffix';
+  }
+
+  static String fifthsToAbcKey(int fifths) {
+    const keyMap = <int, String>{
+      -7: 'Cb',
+      -6: 'Gb',
+      -5: 'Db',
+      -4: 'Ab',
+      -3: 'Eb',
+      -2: 'Bb',
+      -1: 'F',
+      0: 'C',
+      1: 'G',
+      2: 'D',
+      3: 'A',
+      4: 'E',
+      5: 'B',
+      6: 'F#',
+      7: 'C#',
+    };
+    return keyMap[fifths.clamp(-7, 7)] ?? 'C';
+  }
 }
