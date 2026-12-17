@@ -1,9 +1,17 @@
-part of 'abc_score_parser.dart';
+import 'package:tunner/core/music_domain/score_tree.dart';
 
-extension _AbcScoreParserHelpers on AbcScoreParser {
+import '../../../core/domain/theory/theory.dart' as theory;
+
+typedef AbcKeySpec = ({
+  int fifths,
+  theory.KeyMode mode,
+  Map<String, String> accidentals,
+});
+
+abstract final class AbcScoreParserHelpers {
   /// Resuelve el valor por defecto de `q` cuando se omite en una tupla `(p` en ABC.
   /// En compas compuesto (`6/8`, `9/8`, `12/8`) los grupos impares usan base ternaria `3`/`6`.
-  int _defaultTupletNormalNotes(int p, TimeSignature ts) {
+  static int defaultTupletNormalNotes(int p, TimeSignature ts) {
     final isCompound =
         ts.denominator == 8 && ts.numerator >= 6 && ts.numerator % 3 == 0;
     return switch (p) {
@@ -19,7 +27,7 @@ extension _AbcScoreParserHelpers on AbcScoreParser {
     };
   }
 
-  String _resolveBarAccidental({
+  static String resolveBarAccidental({
     required String step,
     required int octave,
     required String explicitAccidental,
@@ -37,7 +45,7 @@ extension _AbcScoreParserHelpers on AbcScoreParser {
     return keyAccidentals[step] ?? '';
   }
 
-  int _resolveAbcOctave(String noteChar, String octaveMod) {
+  static int resolveAbcOctave(String noteChar, String octaveMod) {
     // Octava base: mayuscula = 4, minuscula = 5; soporta rango completo 0..8
     int octave = (noteChar == noteChar.toLowerCase()) ? 5 : 4;
     for (int i = 0; i < octaveMod.length; i++) {
@@ -50,7 +58,7 @@ extension _AbcScoreParserHelpers on AbcScoreParser {
     return octave.clamp(0, 8);
   }
 
-  double _parseDurationMultiplier(String durationMod) {
+  static double parseDurationMultiplier(String durationMod) {
     if (durationMod.isEmpty) return 1.0;
     if (RegExp(r'^/+$').hasMatch(durationMod)) {
       return 1.0 / (1 << durationMod.length);
@@ -65,7 +73,7 @@ extension _AbcScoreParserHelpers on AbcScoreParser {
     return double.tryParse(durationMod) ?? 1.0;
   }
 
-  TimeSignature _parseAbcMeter(
+  static TimeSignature parseAbcMeter(
     String meterRaw, {
     TimeSignature fallback = TimeSignature.commonTime44,
   }) {
@@ -111,7 +119,10 @@ extension _AbcScoreParserHelpers on AbcScoreParser {
     return fallback;
   }
 
-  double _parseUnitLengthTicks960(String lenRaw, {double fallback = 960.0}) {
+  static double parseUnitLengthTicks960(
+    String lenRaw, {
+    double fallback = 960.0,
+  }) {
     final lenStr = lenRaw.trim();
     if (!lenStr.contains('/')) return fallback;
     final parts = lenStr.split('/');
@@ -123,7 +134,7 @@ extension _AbcScoreParserHelpers on AbcScoreParser {
     return (4.0 * theory.ppq * (num / den)).clamp(15.0, 8.0 * theory.ppq);
   }
 
-  String _formatSolfege(String stepUpper, String accidental, int octave) {
+  static String formatSolfege(String stepUpper, String accidental, int octave) {
     const letterToSolfege = {
       'C': 'Do',
       'D': 'Re',
@@ -147,7 +158,7 @@ extension _AbcScoreParserHelpers on AbcScoreParser {
 
   /// Resuelve las 15 armaduras estandar (-7 a +7 alteraciones) y el [theory.KeyMode]
   /// segun el circulo de quintas, soportando tonalidades mayores, menores y modos eclesiasticos.
-  _AbcKeySpec _parseAbcKeySpec(String keyRaw) {
+  static AbcKeySpec parseAbcKeySpec(String keyRaw) {
     final trimmed = keyRaw.trim();
     if (trimmed.isEmpty || trimmed.toLowerCase() == 'none') {
       return (

@@ -7,15 +7,9 @@ import 'package:tunner/core/music_domain/song_package_entity.dart';
 import '../domain/i_score_parser_service.dart';
 import '../domain/parsed_score_result_entity.dart';
 
-part 'abc_score_parser_helpers.dart';
+import 'abc_score_parser_helpers.dart';
 
 /// Especificacion interna de armadura y modo resuelta desde una cabecera `K:` o `[K:...]`.
-typedef _AbcKeySpec = ({
-  int fifths,
-  theory.KeyMode mode,
-  Map<String, String> accidentals,
-});
-
 /// Resultado interno del parseo de un compas en resolucion `PPQ = 960`.
 typedef _ParsedBarResult = ({
   List<HierarchicalNote> notes,
@@ -74,7 +68,7 @@ class AbcScoreParser implements IScoreParserService {
       } else if (line.startsWith('C:')) {
         composer = line.substring(2).trim();
       } else if (line.startsWith('M:')) {
-        final parsedMeter = _parseAbcMeter(
+        final parsedMeter = AbcScoreParserHelpers.parseAbcMeter(
           line.substring(2).trim(),
           fallback: timeSignature,
         );
@@ -88,7 +82,7 @@ class AbcScoreParser implements IScoreParserService {
       } else if (line.startsWith('L:')) {
         final lenStr = line.substring(2).trim();
         if (!seenKeyHeader) {
-          unitLengthTicks960 = _parseUnitLengthTicks960(
+          unitLengthTicks960 = AbcScoreParserHelpers.parseUnitLengthTicks960(
             lenStr,
             fallback: unitLengthTicks960,
           );
@@ -123,7 +117,7 @@ class AbcScoreParser implements IScoreParserService {
     }
 
     final rawMusic = melodyLines.join(' ');
-    final initialKeySpec = _parseAbcKeySpec(keySignature);
+    final initialKeySpec = AbcScoreParserHelpers.parseAbcKeySpec(keySignature);
     final parsedMeasures = _parseMelodyToMeasures(
       rawMusic,
       unitLengthTicks960,
@@ -187,7 +181,7 @@ class AbcScoreParser implements IScoreParserService {
     String rawMusic,
     double unitLengthTicks960,
     TimeSignature timeSignature, {
-    required _AbcKeySpec initialKeySpec,
+    required AbcKeySpec initialKeySpec,
   }) {
     // Eliminar simbolos de acordes ("Am7") y decoraciones (!fermata!) antes de tokenizar notas
     final sanitizedMusic = rawMusic
@@ -229,17 +223,18 @@ class AbcScoreParser implements IScoreParserService {
         final fieldKey = fieldMatch.group(1)!;
         final fieldValue = fieldMatch.group(2)!.trim();
         if (fieldKey == 'M') {
-          currentTimeSignature = _parseAbcMeter(
+          currentTimeSignature = AbcScoreParserHelpers.parseAbcMeter(
             fieldValue,
             fallback: currentTimeSignature,
           );
         } else if (fieldKey == 'L') {
-          currentUnitLengthTicks960 = _parseUnitLengthTicks960(
-            fieldValue,
-            fallback: currentUnitLengthTicks960,
-          );
+          currentUnitLengthTicks960 =
+              AbcScoreParserHelpers.parseUnitLengthTicks960(
+                fieldValue,
+                fallback: currentUnitLengthTicks960,
+              );
         } else if (fieldKey == 'K') {
-          final nextKey = _parseAbcKeySpec(fieldValue);
+          final nextKey = AbcScoreParserHelpers.parseAbcKeySpec(fieldValue);
           if (nextKey.fifths != currentKeySpec.fifths ||
               nextKey.mode != currentKeySpec.mode) {
             keyChanges.add(
@@ -369,7 +364,10 @@ class AbcScoreParser implements IScoreParserService {
         if (p >= 2) {
           final q = (qRaw != null && qRaw.isNotEmpty)
               ? (int.tryParse(qRaw) ?? 0)
-              : _defaultTupletNormalNotes(p, timeSignature);
+              : AbcScoreParserHelpers.defaultTupletNormalNotes(
+                  p,
+                  timeSignature,
+                );
           final r = (rRaw != null && rRaw.isNotEmpty)
               ? (int.tryParse(rRaw) ?? 0)
               : p;
@@ -395,7 +393,8 @@ class AbcScoreParser implements IScoreParserService {
         }
         final trailingMod = chordMatch.group(2) ?? '';
         final chordHasTrailingTie = (chordMatch.group(3) ?? '') == '-';
-        final trailingMultiplier = _parseDurationMultiplier(trailingMod);
+        final trailingMultiplier =
+            AbcScoreParserHelpers.parseDurationMultiplier(trailingMod);
         final innerMatches = singleNoteRegex.allMatches(chordInterior).toList();
         if (innerMatches.isEmpty) {
           pos = chordMatch.end;
@@ -422,7 +421,7 @@ class AbcScoreParser implements IScoreParserService {
 
           final durationDouble960 =
               unitLengthTicks960 *
-              _parseDurationMultiplier(innerDurationMod) *
+              AbcScoreParserHelpers.parseDurationMultiplier(innerDurationMod) *
               trailingMultiplier *
               tupletFactor;
 
@@ -447,15 +446,22 @@ class AbcScoreParser implements IScoreParserService {
           final isRest = (noteChar == 'z' || noteChar == 'x');
           if (!isRest) {
             final step = noteChar.toUpperCase();
-            final octave = _resolveAbcOctave(noteChar, octaveMod);
-            final accidental = _resolveBarAccidental(
+            final octave = AbcScoreParserHelpers.resolveAbcOctave(
+              noteChar,
+              octaveMod,
+            );
+            final accidental = AbcScoreParserHelpers.resolveBarAccidental(
               step: step,
               octave: octave,
               explicitAccidental: explicitAccidental,
               barAccidentals: barAccidentals,
               keyAccidentals: keyAccidentals,
             );
-            final solfege = _formatSolfege(step, accidental, octave);
+            final solfege = AbcScoreParserHelpers.formatSolfege(
+              step,
+              accidental,
+              octave,
+            );
             final isTied = chordHasTrailingTie || innerTieMarker == '-';
             final tieStop = tiedNoteNames.contains(solfege);
             if (isTied) {
@@ -509,7 +515,7 @@ class AbcScoreParser implements IScoreParserService {
 
         final durationDouble960 =
             unitLengthTicks960 *
-            _parseDurationMultiplier(durationMod) *
+            AbcScoreParserHelpers.parseDurationMultiplier(durationMod) *
             tupletFactor;
         exactCursor960 += durationDouble960;
         final nextIntCursor960 = exactCursor960.round();
@@ -534,15 +540,22 @@ class AbcScoreParser implements IScoreParserService {
           );
         } else {
           final step = noteChar.toUpperCase();
-          final octave = _resolveAbcOctave(noteChar, octaveMod);
-          final accidental = _resolveBarAccidental(
+          final octave = AbcScoreParserHelpers.resolveAbcOctave(
+            noteChar,
+            octaveMod,
+          );
+          final accidental = AbcScoreParserHelpers.resolveBarAccidental(
             step: step,
             octave: octave,
             explicitAccidental: explicitAccidental,
             barAccidentals: barAccidentals,
             keyAccidentals: keyAccidentals,
           );
-          final solfege = _formatSolfege(step, accidental, octave);
+          final solfege = AbcScoreParserHelpers.formatSolfege(
+            step,
+            accidental,
+            octave,
+          );
           final isTied = tieMarker == '-';
           final tieStop = tiedNoteNames.contains(solfege);
           tiedNoteNames.clear();
