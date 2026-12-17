@@ -6,6 +6,7 @@
 #endif
 
 #include "tunner_audio_engine.h"
+#include "tunner_audio_engine_aec.h"
 #include "tunner_binaural_panner.h"
 #include "tunner_audio_engine_resampler.h"
 #include "tunner_sequencer_internal.h"
@@ -259,6 +260,9 @@ struct TunnerAudioEngine {
     TunnerTrack tracks[TUNNER_ENGINE_MAX_TRACKS];
     TunnerBus buses[TUNNER_ENGINE_MAX_BUSES];
     TunnerPcmRing capture_ring;
+    atomic_int aec_enabled;
+    atomic_int aec_reset_requested;
+    TunnerEngineAecState aec_state;
     atomic_int master_capture_enabled;
     TunnerMasterPcmRing master_capture_ring;
     TunnerPolyNoteVoice poly_voices[TUNNER_ENGINE_MAX_POLY_VOICES];

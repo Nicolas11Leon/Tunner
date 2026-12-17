@@ -22,21 +22,45 @@ TUNNER_ENGINE_INTERNAL void _tunner_process_chunk(
     /* 1b. Avanzar secuenciador y metronomo sample-accurate una vez por chunk */
     tunner_sequencer_process_with_gain_state(&engine->sequencer, frames, &engine->sequencer_gain_state);
 
-    /* 2. Captura full-duplex -> anillo SPSC sin bloqueos ni malloc */
+    /* 2. Captura full-duplex -> AEC adaptativo opcional -> anillo SPSC sin bloqueos ni malloc */
+    if (atomic_exchange_explicit(&engine->aec_reset_requested, 0, memory_order_acq_rel) != 0) {
+        _tunner_engine_aec_reset(&engine->aec_state);
+    }
+    const int aec_on = atomic_load_explicit(&engine->aec_enabled, memory_order_acquire);
     if (capture_in != NULL || (cap_l != NULL && cap_r != NULL)) {
         TunnerPcmRing* cap = &engine->capture_ring;
         uint32_t w = atomic_load_explicit(&cap->write_idx, memory_order_relaxed);
         uint32_t r = atomic_load_explicit(&cap->read_idx, memory_order_acquire);
         uint32_t free_slots = TUNNER_ENGINE_PCM_RING_FRAMES - (w - r);
         uint32_t to_write = (frames <= free_slots) ? frames : free_slots;
-        for (uint32_t i = 0u; i < to_write; i++) {
-            uint32_t idx = (w + i) & TUNNER_PCM_RING_MASK;
-            if (capture_in != NULL) {
-                cap->left[idx] = capture_in[i * 2u];
-                cap->right[idx] = capture_in[i * 2u + 1u];
-            } else {
-                cap->left[idx] = cap_l[i];
-                cap->right[idx] = cap_r[i];
+        if (aec_on && to_write > 0u) {
+            for (uint32_t i = 0u; i < to_write; i++) {
+                float ml = (capture_in != NULL) ? capture_in[i * 2u] : cap_l[i];
+                float mr = (capture_in != NULL) ? capture_in[i * 2u + 1u] : cap_r[i];
+                engine->aec_state.mic_mono_scratch[i] = 0.5f * (ml + mr);
+            }
+            _tunner_engine_aec_process_mono(
+                &engine->aec_state,
+                engine->aec_state.mic_mono_scratch,
+                engine->aec_state.out_mono_scratch,
+                to_write
+            );
+            for (uint32_t i = 0u; i < to_write; i++) {
+                uint32_t idx = (w + i) & TUNNER_PCM_RING_MASK;
+                float clean = engine->aec_state.out_mono_scratch[i];
+                cap->left[idx] = clean;
+                cap->right[idx] = clean;
+            }
+        } else {
+            for (uint32_t i = 0u; i < to_write; i++) {
+                uint32_t idx = (w + i) & TUNNER_PCM_RING_MASK;
+                if (capture_in != NULL) {
+                    cap->left[idx] = capture_in[i * 2u];
+                    cap->right[idx] = capture_in[i * 2u + 1u];
+                } else {
+                    cap->left[idx] = cap_l[i];
+                    cap->right[idx] = cap_r[i];
+                }
             }
         }
         if (to_write < frames) {
@@ -443,6 +467,9 @@ TUNNER_ENGINE_INTERNAL void _tunner_process_chunk(
             m_ring->right[m_idx] = out_r;
             m_written++;
         }
+        if (aec_on && i < TUNNER_ENGINE_AEC_MAX_BLOCK) {
+            engine->aec_state.last_master_mono[i] = 0.5f * (out_l + out_r);
+        }
 
         float al = fabsf(out_l);
         float ar = fabsf(out_r);
@@ -454,6 +481,10 @@ TUNNER_ENGINE_INTERNAL void _tunner_process_chunk(
 
     if (master_cap_on && m_written > 0u) {
         atomic_store_explicit(&m_ring->write_idx, m_w + m_written, memory_order_release);
+    }
+    if (aec_on) {
+        engine->aec_state.last_master_frames =
+            (frames <= TUNNER_ENGINE_AEC_MAX_BLOCK) ? frames : TUNNER_ENGINE_AEC_MAX_BLOCK;
     }
 }
 

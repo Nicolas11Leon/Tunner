@@ -77,6 +77,9 @@ TUNNER_ENGINE_EXPORT TunnerAudioEngine* tunner_engine_create(
     atomic_init(&engine->cmd_queue.read_idx, 0u);
     atomic_init(&engine->capture_ring.write_idx, 0u);
     atomic_init(&engine->capture_ring.read_idx, 0u);
+    atomic_init(&engine->aec_enabled, 0);
+    atomic_init(&engine->aec_reset_requested, 0);
+    _tunner_engine_aec_init(&engine->aec_state);
     atomic_init(&engine->master_capture_enabled, 0);
     atomic_init(&engine->split_cue_config, 0u);
     atomic_init(&engine->master_capture_ring.write_idx, 0u);

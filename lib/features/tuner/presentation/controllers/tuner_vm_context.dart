@@ -124,6 +124,7 @@ class TunerVmContext {
   bool isDisposed = false;
 
   bool isMetronomePlaying = false;
+  bool isAdaptiveAecEnabled = false;
   int currentSubTick = -1;
   int currentMeasureIndex = 0;
   int bpm = 75;

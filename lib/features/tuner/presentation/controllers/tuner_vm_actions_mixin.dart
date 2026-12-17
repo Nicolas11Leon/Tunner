@@ -690,4 +690,6 @@ mixin TunerVmActionsMixin on TunerVmBase {
       vmCtx.vocalPedagogyController.updateHardwareEndpoints(endpoints);
   String getLiveMonitoringSafetyWarning() =>
       vmCtx.vocalPedagogyController.getLiveMonitoringSafetyWarning();
+  void setAdaptiveAecEnabled(bool enabled) =>
+      audioDspCtrl.setAdaptiveAecEnabled(enabled);
 }

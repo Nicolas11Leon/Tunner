@@ -604,6 +604,23 @@ TUNNER_ENGINE_EXPORT uint32_t tunner_engine_get_clip_state(
     const TunnerAudioEngine* engine,
     uint32_t slot_id
 );
+
+TUNNER_ENGINE_EXPORT void tunner_engine_set_aec_enabled(
+    TunnerAudioEngine* engine,
+    int enabled
+);
+TUNNER_ENGINE_EXPORT int tunner_engine_get_aec_enabled(
+    const TunnerAudioEngine* engine
+);
+TUNNER_ENGINE_EXPORT void tunner_engine_set_aec_params(
+    TunnerAudioEngine* engine,
+    float step_size,
+    float dtd_threshold
+);
+TUNNER_ENGINE_EXPORT void tunner_engine_reset_aec(TunnerAudioEngine* engine);
+TUNNER_ENGINE_EXPORT float tunner_engine_get_aec_erle_db(
+    const TunnerAudioEngine* engine
+);
 #ifdef __cplusplus
 }
 #endif

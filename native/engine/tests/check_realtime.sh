@@ -50,3 +50,8 @@ cc -std=c11 -D_GNU_SOURCE -O1 -I"$engine_dir" \
   "$engine_dir/tests/split_cue_test.c" "$engine_dir"/tunner_*.c \
   -lm -ldl -pthread -o "$probe_dir/split_cue_test"
 "$probe_dir/split_cue_test"
+cc -std=c11 -D_GNU_SOURCE -O1 -Wall -Wextra -I"$engine_dir" -I"$repo_root/native/dsp" \
+  "$engine_dir/tests/aec_nlms_test.c" "$engine_dir"/tunner_*.c "$repo_root/native/dsp/tunner_aec.c" \
+  -Wl,--wrap=malloc,--wrap=calloc,--wrap=realloc,--wrap=free,--wrap=pthread_mutex_lock \
+  -lm -ldl -pthread -o "$probe_dir/aec_nlms_test"
+"$probe_dir/aec_nlms_test"
