@@ -442,6 +442,19 @@ class ScoreEditorController {
       rhythmJitterMs: jitter,
     );
 
+    final bool hasTempo =
+        (lastTapTempoResult != null && lastTapTempoResult.bpm > 0) || notes > 0;
+    final double? resolvedBpm =
+        lastTapTempoResult != null && lastTapTempoResult.bpm > 0
+        ? lastTapTempoResult.bpm.toDouble()
+        : (notes > 0 ? bpm.toDouble() : null);
+    final double? resolvedJitter =
+        lastTapTempoResult != null && lastTapTempoResult.jitterMs > 0
+        ? lastTapTempoResult.jitterMs
+        : null;
+    final bool hasSpectral =
+        timbreAnalysis != null && timbreAnalysis.harmonics.isNotEmpty;
+
     return PedagogicalSessionData(
       sessionTitle: title,
       sessionDate: lastReport?.timestamp ?? DateTime.now(),
@@ -454,8 +467,10 @@ class ScoreEditorController {
       spectralCentroidHz: centroidHz,
       thdPercentage: thdPct,
       harmonicRatios: harmonicRatios,
-      rhythmMeanBpm: bpm.toDouble(),
-      rhythmJitterMs: jitter,
+      rhythmMeanBpm: resolvedBpm,
+      rhythmJitterMs: resolvedJitter,
+      hasTempoTelemetry: hasTempo,
+      hasSpectralTelemetry: hasSpectral,
       timedPitchSamples: samples,
       masteryLevel: level,
       pedagogicalDiagnostic: notes == 0
