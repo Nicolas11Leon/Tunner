@@ -17,6 +17,7 @@
 #endif
 
 #include "tunner_sf2_synth_internal.h"
+#include "tunner_sf2_voice_pool_internal.h"
 
 static void tunner_sf2_copy_cstr(
     const char* src,
@@ -69,7 +70,14 @@ static TunnerSf2Synth* tunner_sf2_init_instance(
     synth->max_voices = resolved_voices;
     synth->rt_global_gain_db = 0.0f;
     atomic_init(&synth->active_voices, 0);
+    atomic_init(&synth->releasing_voices, 0);
+    atomic_init(&synth->peak_active_voices, 0);
+    atomic_init(&synth->total_notes_triggered, 0u);
+    atomic_init(&synth->stolen_voices, 0u);
+    atomic_init(&synth->stolen_released_voices, 0u);
+    atomic_init(&synth->stolen_active_voices, 0u);
     atomic_init(&synth->dropped_note_events, 0u);
+    synth->declick_frames_remaining = 0u;
     synth->attached_engine = NULL;
     synth->attached_track_index = 0u;
     atomic_init(&synth->is_attached, 0);
@@ -308,19 +316,11 @@ TUNNER_ENGINE_EXPORT int32_t tunner_sf2_note_on(
     }
 
     if (velocity == 0.0f) {
-        tsf_note_off(synth->engine, (int)preset_index, (int)midi_key);
-        tunner_sf2_publish_active_voices(synth);
+        _tunner_sf2_pool_note_off(synth, preset_index, midi_key);
         return TUNNER_SF2_OK;
     }
 
-    const int ok = tsf_note_on(
-        synth->engine,
-        (int)preset_index,
-        (int)midi_key,
-        velocity
-    );
-    tunner_sf2_publish_active_voices(synth);
-    return ok != 0 ? TUNNER_SF2_OK : TUNNER_SF2_ERR_VOICE_ALLOC;
+    return _tunner_sf2_pool_note_on(synth, preset_index, midi_key, velocity);
 }
 
 TUNNER_ENGINE_EXPORT int32_t tunner_sf2_note_off(
@@ -349,8 +349,7 @@ TUNNER_ENGINE_EXPORT int32_t tunner_sf2_note_off(
             0.0f
         );
     }
-    tsf_note_off(synth->engine, (int)preset_index, (int)midi_key);
-    tunner_sf2_publish_active_voices(synth);
+    _tunner_sf2_pool_note_off(synth, preset_index, midi_key);
     return TUNNER_SF2_OK;
 }
 
@@ -369,8 +368,7 @@ TUNNER_ENGINE_EXPORT void tunner_sf2_note_off_all(TunnerSf2Synth* synth) {
         );
         return;
     }
-    tsf_note_off_all(synth->engine);
-    tunner_sf2_publish_active_voices(synth);
+    _tunner_sf2_pool_note_off_all(synth);
 }
 
 TUNNER_ENGINE_EXPORT void tunner_sf2_reset(TunnerSf2Synth* synth) {
@@ -388,8 +386,7 @@ TUNNER_ENGINE_EXPORT void tunner_sf2_reset(TunnerSf2Synth* synth) {
         );
         return;
     }
-    tsf_reset(synth->engine);
-    tunner_sf2_publish_active_voices(synth);
+    _tunner_sf2_pool_reset(synth);
 }
 
 TUNNER_ENGINE_EXPORT int32_t tunner_sf2_active_voice_count(const TunnerSf2Synth* synth) {
@@ -449,6 +446,7 @@ TUNNER_ENGINE_EXPORT int32_t tunner_sf2_render_interleaved(
         (int)frame_count,
         mix_into_existing != 0 ? 1 : 0
     );
+    _tunner_sf2_mix_declick_interleaved(synth, stereo_out, frame_count);
     tunner_sf2_publish_active_voices(synth);
     return TUNNER_SF2_OK;
 }
@@ -501,6 +499,7 @@ TUNNER_ENGINE_EXPORT int32_t tunner_sf2_render_planar(
         offset += chunk;
     }
 
+    _tunner_sf2_mix_declick_planar(synth, out_left, out_right, frame_count);
     tunner_sf2_publish_active_voices(synth);
     return TUNNER_SF2_OK;
 }

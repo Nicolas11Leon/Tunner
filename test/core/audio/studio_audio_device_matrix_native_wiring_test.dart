@@ -17,6 +17,7 @@ class _FakeNativeEngineFfi implements NativeAudioEngineFfi {
   bool? lastMasterLimiterEnabled;
   double? lastMasterLimiterThresholdDb;
   double? lastMasterLimiterReleaseMs;
+  bool? lastMasterLimiterMultibandEnabled;
   bool? lastMasterCaptureEnabled;
   bool? lastMasterMono;
   final List<Map<String, Object>> binauralCommands = [];
@@ -45,6 +46,12 @@ class _FakeNativeEngineFfi implements NativeAudioEngineFfi {
     lastMasterLimiterEnabled = enabled;
     lastMasterLimiterThresholdDb = thresholdDb;
     lastMasterLimiterReleaseMs = releaseMs;
+    return 0;
+  }
+
+  @override
+  int setMasterLimiterMultiband(bool enabled) {
+    lastMasterLimiterMultibandEnabled = enabled;
     return 0;
   }
 
@@ -212,6 +219,48 @@ void main() {
       expect(fakeNativeEngine.lastMasterLimiterThresholdDb, equals(-1.0));
       expect(fakeNativeEngine.lastMasterLimiterReleaseMs, equals(100.0));
     });
+
+    test(
+      'propagates opt-in masterLimiterMultiband to native engine and matrix state',
+      () {
+        expect(matrixService.matrix.masterLimiterMultibandEnabled, isFalse);
+        matrixService.setMasterLimiterMultiband(true);
+        expect(matrixService.matrix.masterLimiterMultibandEnabled, isTrue);
+        expect(fakeNativeEngine.lastMasterLimiterMultibandEnabled, isTrue);
+
+        matrixService.setMasterLimiterMultiband(false);
+        expect(matrixService.matrix.masterLimiterMultibandEnabled, isFalse);
+        expect(fakeNativeEngine.lastMasterLimiterMultibandEnabled, isFalse);
+      },
+    );
+
+    test(
+      'AudioProfilePresetEntity and AudioDeviceMatrixEntity default multiband off and round-trip JSON',
+      () {
+        const preset = AudioProfilePresetEntity.studioMastering48khz;
+        expect(preset.masterLimiterMultibandEnabled, isFalse);
+        final decodedPreset = AudioProfilePresetEntity.fromJson(
+          preset.toJson(),
+        );
+        expect(decodedPreset.masterLimiterMultibandEnabled, isFalse);
+
+        final enabledPreset = preset.copyWith(
+          masterLimiterMultibandEnabled: true,
+        );
+        expect(
+          AudioProfilePresetEntity.fromJson(
+            enabledPreset.toJson(),
+          ).masterLimiterMultibandEnabled,
+          isTrue,
+        );
+
+        final updatedMatrix = matrixService.matrix.copyWith(
+          masterLimiterMultibandEnabled: true,
+        );
+        final roundTripped = updatedMatrix.toJson();
+        expect(roundTripped['masterLimiterMultibandEnabled'], isTrue);
+      },
+    );
 
     test(
       'propagates start/stop master recording to native engine capture toggle',

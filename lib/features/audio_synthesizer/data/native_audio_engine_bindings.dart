@@ -10,6 +10,7 @@ abstract class _NativeEngineBindings implements INativeAudioEnginePort {
   final bool masterLimiterEnabled;
   final double masterLimiterThresholdDb;
   final double masterLimiterReleaseMs;
+  final bool masterLimiterMultibandEnabled;
   final _NativeEngineResources _res = _NativeEngineResources();
 
   DynamicLibrary? _customDylib;
@@ -80,6 +81,7 @@ abstract class _NativeEngineBindings implements INativeAudioEnginePort {
     this.masterLimiterEnabled = true,
     this.masterLimiterThresholdDb = -0.3,
     this.masterLimiterReleaseMs = 50.0,
+    this.masterLimiterMultibandEnabled = false,
     String? customLibraryPath,
   }) {
     _finalizer.attach(this, _res, detach: this);
@@ -90,6 +92,9 @@ abstract class _NativeEngineBindings implements INativeAudioEnginePort {
         thresholdDb: masterLimiterThresholdDb,
         releaseMs: masterLimiterReleaseMs,
       );
+    }
+    if (_isNativeAvailable && masterLimiterMultibandEnabled) {
+      setMasterLimiterMultiband(true);
     }
   }
 

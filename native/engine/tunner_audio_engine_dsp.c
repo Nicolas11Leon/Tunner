@@ -413,6 +413,81 @@ TUNNER_ENGINE_INTERNAL void _tunner_bus_pan_set(
 
 
 
+static void _tunner_biquad_d_reset(TunnerBiquadD* bq) {
+    bq->z1_l = 0.0;
+    bq->z2_l = 0.0;
+    bq->z1_r = 0.0;
+    bq->z2_r = 0.0;
+}
+
+static void _tunner_biquad_d_butterworth_coeffs(
+    TunnerBiquadD* bq,
+    double fc_hz,
+    uint32_t sample_rate,
+    int mode /* 0=LP, 1=HP, 2=AP */
+) {
+    double sr = (sample_rate > 0u) ? (double)sample_rate : 48000.0;
+    double max_fc = 0.45 * sr;
+    double fc = (fc_hz < 10.0) ? 10.0 : ((fc_hz > max_fc) ? max_fc : fc_hz);
+    /* Bilinear transform of 2nd-order Butterworth (Q = 1/sqrt(2)) */
+    double k = tan(3.14159265358979323846 * fc / sr);
+    double k2 = k * k;
+    double root2_k = 1.41421356237309504880 * k;
+    double denom = 1.0 + root2_k + k2;
+    double a1 = 2.0 * (k2 - 1.0) / denom;
+    double a2 = (1.0 - root2_k + k2) / denom;
+    if (mode == 0) {
+        double b0 = k2 / denom;
+        bq->b0 = b0;
+        bq->b1 = 2.0 * b0;
+        bq->b2 = b0;
+    } else if (mode == 1) {
+        double b0 = 1.0 / denom;
+        bq->b0 = b0;
+        bq->b1 = -2.0 * b0;
+        bq->b2 = b0;
+    } else {
+        bq->b0 = a2;
+        bq->b1 = a1;
+        bq->b2 = 1.0;
+    }
+    bq->a1 = a1;
+    bq->a2 = a2;
+}
+
+static void _tunner_limiter_crossover_init(TunnerLimiterCrossover* xo, uint32_t sample_rate) {
+    _tunner_biquad_d_butterworth_coeffs(&xo->lp1_a, TUNNER_LIMITER_CROSSOVER_LOW_HZ, sample_rate, 0);
+    _tunner_biquad_d_butterworth_coeffs(&xo->lp1_b, TUNNER_LIMITER_CROSSOVER_LOW_HZ, sample_rate, 0);
+    _tunner_biquad_d_butterworth_coeffs(&xo->hp1_a, TUNNER_LIMITER_CROSSOVER_LOW_HZ, sample_rate, 1);
+    _tunner_biquad_d_butterworth_coeffs(&xo->hp1_b, TUNNER_LIMITER_CROSSOVER_LOW_HZ, sample_rate, 1);
+    _tunner_biquad_d_butterworth_coeffs(&xo->lp2_a, TUNNER_LIMITER_CROSSOVER_HIGH_HZ, sample_rate, 0);
+    _tunner_biquad_d_butterworth_coeffs(&xo->lp2_b, TUNNER_LIMITER_CROSSOVER_HIGH_HZ, sample_rate, 0);
+    _tunner_biquad_d_butterworth_coeffs(&xo->hp2_a, TUNNER_LIMITER_CROSSOVER_HIGH_HZ, sample_rate, 1);
+    _tunner_biquad_d_butterworth_coeffs(&xo->hp2_b, TUNNER_LIMITER_CROSSOVER_HIGH_HZ, sample_rate, 1);
+    _tunner_biquad_d_butterworth_coeffs(&xo->ap2_low, TUNNER_LIMITER_CROSSOVER_HIGH_HZ, sample_rate, 2);
+}
+
+static void _tunner_limiter_reset_multiband_state(TunnerMasterLimiter* lim) {
+    _tunner_biquad_d_reset(&lim->crossover.lp1_a);
+    _tunner_biquad_d_reset(&lim->crossover.lp1_b);
+    _tunner_biquad_d_reset(&lim->crossover.hp1_a);
+    _tunner_biquad_d_reset(&lim->crossover.hp1_b);
+    _tunner_biquad_d_reset(&lim->crossover.lp2_a);
+    _tunner_biquad_d_reset(&lim->crossover.lp2_b);
+    _tunner_biquad_d_reset(&lim->crossover.hp2_a);
+    _tunner_biquad_d_reset(&lim->crossover.hp2_b);
+    _tunner_biquad_d_reset(&lim->crossover.ap2_low);
+    for (uint32_t b = 0u; b < TUNNER_LIMITER_BANDS; b++) {
+        lim->bands[b].write_pos = 0u;
+        lim->bands[b].envelope_gain = 1.0f;
+        lim->bands[b].window_max = 0.0f;
+        memset(lim->bands[b].left_buf, 0, sizeof(lim->bands[b].left_buf));
+        memset(lim->bands[b].right_buf, 0, sizeof(lim->bands[b].right_buf));
+        memset(lim->bands[b].peak_buf, 0, sizeof(lim->bands[b].peak_buf));
+    }
+    lim->guard_correction_count = 0u;
+}
+
 TUNNER_ENGINE_INTERNAL void _tunner_limiter_configure(
     TunnerMasterLimiter* lim,
     uint32_t enabled,
@@ -436,12 +511,43 @@ TUNNER_ENGINE_INTERNAL void _tunner_limiter_configure(
     lim->attack_coeff = 1.0f - expf(-5.0f / (float)lim->lookahead_samples);
     lim->release_coeff =
         1.0f - expf(-1.0f / (lim->release_ms * 0.001f * (float)sr));
+    if (lim->sample_rate != sr) {
+        lim->sample_rate = sr;
+        _tunner_limiter_crossover_init(&lim->crossover, sr);
+        _tunner_limiter_reset_multiband_state(lim);
+    }
+}
+
+TUNNER_ENGINE_INTERNAL void _tunner_limiter_set_multiband(
+    TunnerMasterLimiter* lim,
+    uint32_t enabled,
+    uint32_t sample_rate
+) {
+    uint32_t next = enabled ? 1u : 0u;
+    uint32_t sr = (sample_rate > 0u) ? sample_rate : 48000u;
+    if (lim->sample_rate != sr) {
+        lim->sample_rate = sr;
+        _tunner_limiter_crossover_init(&lim->crossover, sr);
+    }
+    if (lim->multiband_enabled != next) {
+        lim->multiband_enabled = next;
+        lim->envelope_gain = 1.0f;
+        lim->window_max = 0.0f;
+        lim->write_pos = 0u;
+        memset(lim->left_buf, 0, sizeof(lim->left_buf));
+        memset(lim->right_buf, 0, sizeof(lim->right_buf));
+        memset(lim->peak_buf, 0, sizeof(lim->peak_buf));
+        _tunner_limiter_reset_multiband_state(lim);
+    }
 }
 
 TUNNER_ENGINE_INTERNAL void _tunner_limiter_init(TunnerMasterLimiter* lim, uint32_t sample_rate) {
     memset(lim, 0, sizeof(*lim));
     lim->envelope_gain = 1.0f;
     lim->min_block_gain = 1.0f;
+    for (uint32_t b = 0u; b < TUNNER_LIMITER_BANDS; b++) {
+        lim->bands[b].envelope_gain = 1.0f;
+    }
     _tunner_limiter_configure(
         lim,
         1u,
