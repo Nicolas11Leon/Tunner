@@ -111,7 +111,42 @@ void assertAbcParsedScore({
     }
   }
   if (exp.dynamics.isNotEmpty) {
-    fail('${piece.id} [$stage] ABC parser strips !pp!/!mf!/!ff! dynamics');
+    final actualDynamicCount = score.measures
+        .expand((m) => m.notes)
+        .where((n) => n.dynamicMarking != null)
+        .length;
+    expect(
+      actualDynamicCount,
+      equals(exp.dynamics.length),
+      reason:
+          '${piece.id} [$stage] dynamic marking count mismatch (expected ${exp.dynamics.length}, got $actualDynamicCount)',
+    );
+    for (final expectedDyn in exp.dynamics) {
+      final measure = score.measures[expectedDyn.measureIndex];
+      final expectedTick = expectedDyn.startQuarter * measure.ticksPerQuarter;
+      final matching = measure.notes.where(
+        (n) =>
+            !n.isRest &&
+            (n.startTick.toDouble() - expectedTick).abs() < 0.01 &&
+            n.dynamicMarking == expectedDyn.marking,
+      );
+      expect(
+        matching,
+        isNotEmpty,
+        reason:
+            '${piece.id} [$stage] missing dynamic ${expectedDyn.marking} at m${expectedDyn.measureIndex} q=${expectedDyn.startQuarter}',
+      );
+    }
+    if (exportedAbc != null) {
+      for (final expectedDyn in exp.dynamics) {
+        expect(
+          exportedAbc,
+          contains('!${expectedDyn.marking}!'),
+          reason:
+              '${piece.id} [$stage] exported ABC missing !${expectedDyn.marking}!',
+        );
+      }
+    }
   }
 
   for (int mIdx = 0; mIdx < exp.measures.length; mIdx++) {

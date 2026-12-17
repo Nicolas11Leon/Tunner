@@ -9,6 +9,82 @@ import 'abc_voice_and_key_helper.dart';
 
 /// Utilidades auxiliares para construccion de notas y paquete en `AbcScoreParser`.
 abstract final class AbcScoreParserNoteHelper {
+  static final RegExp decorationRegex = RegExp(r'!([^!]*)!');
+  static final RegExp _tupletRegex = RegExp(r'\((\d+)(?::(\d*)(?::(\d*))?)?');
+
+  /// Parsea un prefijo de tupla `(p[:q[:r]])` en [barText] desde [pos].
+  static ({
+    int endPos,
+    int actualP,
+    int normalQ,
+    int remainingItems,
+    bool requiresPpq960,
+  })?
+  tryParseTupletPrefix(String barText, int pos, TimeSignature timeSignature) {
+    final match = _tupletRegex.matchAsPrefix(barText, pos);
+    if (match == null) return null;
+    final p = int.tryParse(match.group(1)!) ?? 0;
+    final qRaw = match.group(2);
+    final rRaw = match.group(3);
+    if (p >= 2) {
+      final q = (qRaw != null && qRaw.isNotEmpty)
+          ? (int.tryParse(qRaw) ?? 0)
+          : AbcVoiceAndKeyHelper.defaultTupletNormalNotes(p, timeSignature);
+      final r = (rRaw != null && rRaw.isNotEmpty)
+          ? (int.tryParse(rRaw) ?? 0)
+          : p;
+      if (q > 0 && r > 0) {
+        return (
+          endPos: match.end,
+          actualP: p,
+          normalQ: q,
+          remainingItems: r,
+          requiresPpq960: p != q,
+        );
+      }
+    }
+    return (
+      endPos: match.end,
+      actualP: 1,
+      normalQ: 1,
+      remainingItems: 0,
+      requiresPpq960: false,
+    );
+  }
+
+  static const Set<String> supportedDynamicMarkings = {
+    'ppppp',
+    'pppp',
+    'ppp',
+    'pp',
+    'p',
+    'mp',
+    'mf',
+    'f',
+    'ff',
+    'fff',
+    'ffff',
+    'fffff',
+    'fp',
+    'sf',
+    'sfp',
+    'sfpp',
+    'sfz',
+    'sffz',
+    'fz',
+    'rf',
+    'rfz',
+  };
+
+  /// Normaliza una decoracion `!...!` y retorna la marcacion dinamica si es valida.
+  static String? parseDynamicDecoration(String rawDecoration) {
+    final normalized = rawDecoration.trim().toLowerCase();
+    if (supportedDynamicMarkings.contains(normalized)) {
+      return normalized;
+    }
+    return null;
+  }
+
   static ParsedScoreResult buildParsedScoreResult({
     required String title,
     required String composer,
@@ -86,6 +162,7 @@ abstract final class AbcScoreParserNoteHelper {
     required int durationTicks,
     required bool isTied,
     required Set<String> tiedNoteNames,
+    String? dynamicMarking,
   }) {
     final solfege = AbcVoiceAndKeyHelper.resolveAbcNoteName(
       noteChar: noteChar,
@@ -108,6 +185,25 @@ abstract final class AbcScoreParserNoteHelper {
       noteName: solfege,
       isTied: isTied,
       tieStop: tieStop,
+      dynamicMarking: dynamicMarking,
     );
+  }
+
+  /// Rellena con silencio canonico si [intCursor960] no alcanza [safeMaxTicks960].
+  static bool padTrailingRestIfNeeded({
+    required List<HierarchicalNote> notes,
+    required int intCursor960,
+    required int safeMaxTicks960,
+  }) {
+    if (intCursor960 >= safeMaxTicks960) return false;
+    final restDuration960 = safeMaxTicks960 - intCursor960;
+    notes.add(
+      HierarchicalNote.rest(
+        startTick: intCursor960,
+        durationTicks: restDuration960,
+      ),
+    );
+    return intCursor960 % theory.legacyTickToPpq960Factor != 0 ||
+        restDuration960 % theory.legacyTickToPpq960Factor != 0;
   }
 }

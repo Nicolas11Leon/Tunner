@@ -284,10 +284,8 @@ class AbcScoreParser implements IScoreParserService {
     required AbcKeySpec initialKeySpec,
     int initialTransposeSemitones = 0,
   }) {
-    // Eliminar simbolos de acordes ("Am7") y decoraciones (!fermata!) antes de tokenizar notas
-    final sanitizedMusic = rawMusic
-        .replaceAll(RegExp(r'"[^"]*"'), ' ')
-        .replaceAll(RegExp(r'![^!]*!'), ' ');
+    // Eliminar simbolos de acordes ("Am7") antes de tokenizar notas; las decoraciones (!pp!) se procesan en _parseNotesInBar
+    final sanitizedMusic = rawMusic.replaceAll(RegExp(r'"[^"]*"'), ' ');
     // Normalizar delimitadores compuestos (|], [|, :|, |:, ||) por barra simple |
     final cleanMusic = sanitizedMusic.replaceAll(
       RegExp(r'\[\||\|\]|:\||\|:|\|\|'),
@@ -446,7 +444,6 @@ class AbcScoreParser implements IScoreParserService {
     // Estado de alteraciones por compas indexado por (step, octave). Se reinicia en cada barra |.
     final barAccidentals = <(String step, int octave), String>{};
 
-    final tupletRegex = RegExp(r'\((\d+)(?::(\d*)(?::(\d*))?)?');
     final chordRegex = RegExp(r"\[([^\]:\[]+)\](\d*(?:/+\d*)?)(-?)");
     final singleNoteRegex = RegExp(
       r"(\^{1,2}|_{1,2}|={0,1})([A-Ga-gzx])([,']*)(\d*(?:/+\d*)?)(-?)",
@@ -459,12 +456,26 @@ class AbcScoreParser implements IScoreParserService {
     double exactCursor960 = 0.0;
     int intCursor960 = 0;
     bool requiresPpq960 = false;
+    String? pendingDynamic;
 
     int remainingTupletItems = 0;
     int tupletActualP = 1;
     int tupletNormalQ = 1;
 
     while (pos < barText.length) {
+      final decoMatch = AbcScoreParserNoteHelper.decorationRegex.matchAsPrefix(
+        barText,
+        pos,
+      );
+      if (decoMatch != null) {
+        final dyn = AbcScoreParserNoteHelper.parseDynamicDecoration(
+          decoMatch.group(1)!,
+        );
+        if (dyn != null) pendingDynamic = dyn;
+        pos = decoMatch.end;
+        continue;
+      }
+
       final tempoMatch = inlineTempoRegex.matchAsPrefix(barText, pos);
       if (tempoMatch != null) {
         final parsedTempo = AbcHeaderCodec.parseAbcTempoSpec(
@@ -477,28 +488,19 @@ class AbcScoreParser implements IScoreParserService {
         continue;
       }
 
-      final tupletMatch = tupletRegex.matchAsPrefix(barText, pos);
-      if (tupletMatch != null) {
-        final p = int.tryParse(tupletMatch.group(1)!) ?? 0;
-        final qRaw = tupletMatch.group(2);
-        final rRaw = tupletMatch.group(3);
-        if (p >= 2) {
-          final q = (qRaw != null && qRaw.isNotEmpty)
-              ? (int.tryParse(qRaw) ?? 0)
-              : AbcVoiceAndKeyHelper.defaultTupletNormalNotes(p, timeSignature);
-          final r = (rRaw != null && rRaw.isNotEmpty)
-              ? (int.tryParse(rRaw) ?? 0)
-              : p;
-          if (q > 0 && r > 0) {
-            tupletActualP = p;
-            tupletNormalQ = q;
-            remainingTupletItems = r;
-            if (p != q) {
-              requiresPpq960 = true;
-            }
-          }
+      final tuplet = AbcScoreParserNoteHelper.tryParseTupletPrefix(
+        barText,
+        pos,
+        timeSignature,
+      );
+      if (tuplet != null) {
+        if (tuplet.remainingItems > 0) {
+          tupletActualP = tuplet.actualP;
+          tupletNormalQ = tuplet.normalQ;
+          remainingTupletItems = tuplet.remainingItems;
+          if (tuplet.requiresPpq960) requiresPpq960 = true;
         }
-        pos = tupletMatch.end;
+        pos = tuplet.endPos;
         continue;
       }
 
@@ -576,8 +578,10 @@ class AbcScoreParser implements IScoreParserService {
                 durationTicks: noteDurationTicks960,
                 isTied: chordHasTrailingTie || innerTieMarker == '-',
                 tiedNoteNames: tiedNoteNames,
+                dynamicMarking: pendingDynamic,
               ),
             );
+            pendingDynamic = null;
           } else {
             tiedNoteNames.clear();
           }
@@ -652,8 +656,10 @@ class AbcScoreParser implements IScoreParserService {
               durationTicks: durationTicks960,
               isTied: tieMarker == '-',
               tiedNoteNames: tiedNoteNames,
+              dynamicMarking: pendingDynamic,
             ),
           );
+          pendingDynamic = null;
         }
 
         intCursor960 += durationTicks960;
@@ -672,19 +678,12 @@ class AbcScoreParser implements IScoreParserService {
       );
     }
 
-    // Rellenar con silencio canonico si el compas no alcanza safeMaxTicks960
-    if (intCursor960 < safeMaxTicks960) {
-      final restDuration960 = safeMaxTicks960 - intCursor960;
-      if (intCursor960 % theory.legacyTickToPpq960Factor != 0 ||
-          restDuration960 % theory.legacyTickToPpq960Factor != 0) {
-        requiresPpq960 = true;
-      }
-      notes.add(
-        HierarchicalNote.rest(
-          startTick: intCursor960,
-          durationTicks: restDuration960,
-        ),
-      );
+    if (AbcScoreParserNoteHelper.padTrailingRestIfNeeded(
+      notes: notes,
+      intCursor960: intCursor960,
+      safeMaxTicks960: safeMaxTicks960,
+    )) {
+      requiresPpq960 = true;
     }
 
     return (
