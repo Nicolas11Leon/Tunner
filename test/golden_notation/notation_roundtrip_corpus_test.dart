@@ -18,10 +18,6 @@ import 'notation_roundtrip_musicxml_helper.dart';
 /// Verified known defects per corpus piece ID and roundtrip stage.
 /// Every entry was verified by running the suite against the current parsers/exporters.
 const Map<String, String> _musicXmlKnownDefects = {
-  'P18':
-      'Known defect TH-07 (A2-US-5.1): MusicXmlScoreParser redondea duraciones a rejilla de semicorcheas (TH-02) sin <time-modification> en tresillos',
-  'P19':
-      'Known defect TH-07 (A2-US-5.1): MusicXmlScoreParser redondea duraciones a rejilla de semicorcheas (TH-02) sin <time-modification> en tresillos de negras',
   'P24':
       'Known defect TH-06 (A2-US-5.1): MusicXmlScoreParser ignora <transpose> para partes transpositoras en Sib',
   'P25':
@@ -37,10 +33,6 @@ const Map<String, String> _musicXmlKnownDefects = {
 };
 
 const Map<String, String> _midiKnownDefects = {
-  'P12':
-      'Known defect TH-22 (A2-US-5.4): MidiScoreParser trunca notas que cruzan la barra de compas sin dividirlas con ligadura (TH-16 A2-US-5.3)',
-  'P13':
-      'Known defect TH-22 (A2-US-5.4): MidiScoreParser trunca cadena ligada al cruzar la barra de compas sin ligadura (TH-16 A2-US-5.3)',
   'P18':
       'Known defect TH-24 (A2-US-5.4): MidiScoreParser cuantiza a semicorcheas enteras destruyendo tresillos de corcheas',
   'P19':
@@ -52,10 +44,6 @@ const Map<String, String> _midiKnownDefects = {
 };
 
 const Map<String, String> _abcKnownDefects = {
-  'P21':
-      'Known defect TH-28 (A2-US-5.6): AbcScoreParser concatena bloques [V:...] secuencialmente en lugar de separarlos en voces',
-  'P23':
-      'Known defect TH-28 (A2-US-5.6): AbcScoreParser concatena bloques [V:...] de Grand Staff en un solo pentagrama',
   'P24':
       'Known defect TH-28 (A2-US-5.6): AbcScoreParser ignora transpose= en cabecera K:/V:',
   'P25':
