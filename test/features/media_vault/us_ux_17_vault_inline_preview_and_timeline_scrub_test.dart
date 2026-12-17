@@ -135,11 +135,11 @@ void main() {
         await tester.pumpAndSettle();
         expect(vm.playheadMs, greaterThan(afterTapMs));
 
-        // Limites de clamp en seekPlayheadMs
+        // Limites de clamp en seekPlayheadMs (timeline vacio usa fallback de 30s)
         vm.seekPlayheadMs(-500);
         expect(vm.playheadMs, 0);
         vm.seekPlayheadMs(999999);
-        expect(vm.playheadMs, 600000);
+        expect(vm.playheadMs, 30000);
       },
     );
   });

@@ -310,27 +310,23 @@ class PedagogyEvalMcpHandlers {
     final durationSeconds =
         (PedagogyEvalMcpContext.optionalInt(args, 'durationSeconds') ?? 0)
             .clamp(0, 86400);
-    final spectralCentroidHz =
-        PedagogyEvalMcpContext.optionalDouble(args, 'spectralCentroidHz') ??
-        0.0;
-    final thdPercentage =
-        PedagogyEvalMcpContext.optionalDouble(args, 'thdPercentage') ?? 0.0;
-    final rhythmMeanBpm =
-        PedagogyEvalMcpContext.optionalDouble(args, 'rhythmMeanBpm') ?? 120.0;
+    final spectralCentroidHz = PedagogyEvalMcpContext.optionalDouble(
+      args,
+      'spectralCentroidHz',
+    );
+    final thdPercentage = PedagogyEvalMcpContext.optionalDouble(
+      args,
+      'thdPercentage',
+    );
+    final rhythmMeanBpm = PedagogyEvalMcpContext.optionalDouble(
+      args,
+      'rhythmMeanBpm',
+    );
     final includeVocal =
         PedagogyEvalMcpContext.optionalBool(args, 'includeVocalEvaluation') ??
         true;
 
-    List<double> harmonicRatios = const [
-      1.0,
-      0.5,
-      0.25,
-      0.12,
-      0.08,
-      0.04,
-      0.02,
-      0.01,
-    ];
+    List<double> harmonicRatios = const [];
     final rawRatios = args['harmonicRatios'];
     if (rawRatios is List && rawRatios.isNotEmpty) {
       harmonicRatios = rawRatios
@@ -364,7 +360,9 @@ class PedagogyEvalMcpHandlers {
         thdPercentage: thdPercentage,
         harmonicRatios: harmonicRatios,
       );
-      ctx.sessionAggregator.setRhythmMeanBpm(rhythmMeanBpm);
+      if (rhythmMeanBpm != null) {
+        ctx.sessionAggregator.setRhythmMeanBpm(rhythmMeanBpm);
+      }
       sessionData = ctx.sessionAggregator.buildSessionData(
         sessionTitle: sessionTitle ?? 'Sesion Pedagogica Headless',
         duration: Duration(seconds: durationSeconds),

@@ -6,13 +6,7 @@ import 'package:tunner/core/music_domain/mixer_track_entity.dart';
 import 'package:tunner/core/music_domain/song_package_entity.dart';
 import '../domain/i_score_parser_service.dart';
 import '../domain/parsed_score_result_entity.dart';
-
-/// Especificacion interna de armadura y modo resuelta desde una cabecera `K:` o `[K:...]`.
-typedef _AbcKeySpec = ({
-  int fifths,
-  theory.KeyMode mode,
-  Map<String, String> accidentals,
-});
+import 'abc_voice_and_key_helper.dart';
 
 /// Resultado interno del parseo de un compas en resolucion `PPQ = 960`.
 typedef _ParsedBarResult = ({
@@ -58,6 +52,7 @@ class AbcScoreParser implements IScoreParserService {
     double unitLengthTicks960 = theory.ppq
         .toDouble(); // 960 ticks = 1 negra (L: 1/4)
     final melodyLines = <String>[];
+    final headerVoiceDecls = <AbcRawVoiceDecl>[];
     String keySignature = 'C';
     bool seenKeyHeader = false;
 
@@ -72,7 +67,7 @@ class AbcScoreParser implements IScoreParserService {
       } else if (line.startsWith('C:')) {
         composer = line.substring(2).trim();
       } else if (line.startsWith('M:')) {
-        final parsedMeter = _parseAbcMeter(
+        final parsedMeter = AbcVoiceAndKeyHelper.parseAbcMeter(
           line.substring(2).trim(),
           fallback: timeSignature,
         );
@@ -86,7 +81,7 @@ class AbcScoreParser implements IScoreParserService {
       } else if (line.startsWith('L:')) {
         final lenStr = line.substring(2).trim();
         if (!seenKeyHeader) {
-          unitLengthTicks960 = _parseUnitLengthTicks960(
+          unitLengthTicks960 = AbcVoiceAndKeyHelper.parseUnitLengthTicks960(
             lenStr,
             fallback: unitLengthTicks960,
           );
@@ -115,18 +110,28 @@ class AbcScoreParser implements IScoreParserService {
         } else {
           melodyLines.add('[K:$rawKey]');
         }
+      } else if (line.startsWith('V:')) {
+        final rawVoice = line.substring(2).trim();
+        if (!seenKeyHeader) {
+          headerVoiceDecls.add(
+            AbcVoiceAndKeyHelper.parseVoiceDescriptor(rawVoice),
+          );
+        } else {
+          melodyLines.add('[V:$rawVoice]');
+        }
       } else if (!RegExp(r'^[A-Za-z]:').hasMatch(line)) {
         melodyLines.add(line);
       }
     }
 
     final rawMusic = melodyLines.join(' ');
-    final initialKeySpec = _parseAbcKeySpec(keySignature);
-    final parsedMeasures = _parseMelodyToMeasures(
+    final initialKeySpec = AbcVoiceAndKeyHelper.parseAbcKeySpec(keySignature);
+    final parsedMeasures = _parseScoreStreams(
       rawMusic,
       unitLengthTicks960,
       timeSignature,
       initialKeySpec: initialKeySpec,
+      headerVoiceDecls: headerVoiceDecls,
     );
 
     if (parsedMeasures.measures.isEmpty) {
@@ -144,6 +149,7 @@ class AbcScoreParser implements IScoreParserService {
       title: title,
       baseBpm: bpm,
       measures: parsedMeasures.measures,
+      staffCount: parsedMeasures.staffCount,
       schemaVersion: parsedMeasures.usesPpq960
           ? HierarchicalScore.currentSchemaVersion
           : HierarchicalScore.legacySchemaVersion,
@@ -180,12 +186,122 @@ class AbcScoreParser implements IScoreParserService {
     );
   }
 
-  ({List<MeasureEntity> measures, bool usesPpq960, theory.KeyMap keyMap})
-  _parseMelodyToMeasures(
+  ({
+    List<MeasureEntity> measures,
+    bool usesPpq960,
+    int staffCount,
+    theory.KeyMap keyMap,
+  })
+  _parseScoreStreams(
     String rawMusic,
     double unitLengthTicks960,
     TimeSignature timeSignature, {
-    required _AbcKeySpec initialKeySpec,
+    required AbcKeySpec initialKeySpec,
+    required List<AbcRawVoiceDecl> headerVoiceDecls,
+  }) {
+    final split = AbcVoiceAndKeyHelper.splitMusicByVoice(
+      rawMusic,
+      headerDeclarations: headerVoiceDecls,
+    );
+
+    final List<MeasureEntity> measures960;
+    final bool usesPpq960;
+    final int staffCount;
+    final theory.KeyMap keyMap;
+
+    if (split == null) {
+      final single = _parseVoiceStreamToMeasures960(
+        rawMusic,
+        unitLengthTicks960,
+        timeSignature,
+        initialKeySpec: initialKeySpec,
+      );
+      measures960 = single.measures960;
+      usesPpq960 = single.usesPpq960;
+      staffCount = 1;
+      keyMap = theory.KeyMap.fromChanges(
+        single.keyChanges,
+        defaultFifths: initialKeySpec.fifths,
+        defaultMode: initialKeySpec.mode,
+      );
+    } else {
+      final resolvedVoices = AbcVoiceAndKeyHelper.resolveVoices(
+        orderedVoiceIds: split.orderedVoiceIds,
+        declarations: split.declarations,
+      );
+      final voiceOutputs = <AbcVoiceParseOutput>[];
+      for (final voiceId in split.orderedVoiceIds) {
+        final voiceMusic = split.musicByVoiceId[voiceId] ?? '';
+        final parsedVoice = _parseVoiceStreamToMeasures960(
+          voiceMusic,
+          unitLengthTicks960,
+          timeSignature,
+          initialKeySpec: initialKeySpec,
+        );
+        if (parsedVoice.measures960.isEmpty) continue;
+        voiceOutputs.add((
+          spec: resolvedVoices[voiceId]!,
+          measures960: parsedVoice.measures960,
+          usesPpq960: parsedVoice.usesPpq960,
+          keyChanges: parsedVoice.keyChanges,
+        ));
+      }
+      final merged = AbcVoiceAndKeyHelper.mergeVoiceMeasures(
+        voiceOutputs,
+        initialKeySpec: initialKeySpec,
+      );
+      measures960 = merged.measures960;
+      usesPpq960 = merged.usesPpq960;
+      staffCount = merged.staffCount;
+      keyMap = merged.keyMap;
+    }
+
+    if (usesPpq960) {
+      return (
+        measures: measures960,
+        usesPpq960: true,
+        staffCount: staffCount,
+        keyMap: keyMap,
+      );
+    }
+
+    // Proyeccion exacta a rejilla legacy 1/16 (4 ticks por negra) cuando no hay tuplas
+    final legacyMeasures = measures960
+        .map(
+          (m) => m.copyWith(
+            ticksPerQuarter: theory.legacyTicksPerQuarter,
+            notes: m.notes
+                .map(
+                  (n) => n.copyWith(
+                    startTick: n.startTick ~/ theory.legacyTickToPpq960Factor,
+                    durationTicks:
+                        (n.durationTicks ~/ theory.legacyTickToPpq960Factor)
+                            .clamp(1, 1 << 20),
+                  ),
+                )
+                .toList(),
+          ),
+        )
+        .toList();
+
+    return (
+      measures: legacyMeasures,
+      usesPpq960: false,
+      staffCount: staffCount,
+      keyMap: keyMap,
+    );
+  }
+
+  ({
+    List<MeasureEntity> measures960,
+    bool usesPpq960,
+    List<theory.KeyChange> keyChanges,
+  })
+  _parseVoiceStreamToMeasures960(
+    String rawMusic,
+    double unitLengthTicks960,
+    TimeSignature timeSignature, {
+    required AbcKeySpec initialKeySpec,
   }) {
     // Eliminar simbolos de acordes ("Am7") y decoraciones (!fermata!) antes de tokenizar notas
     final sanitizedMusic = rawMusic
@@ -226,17 +342,18 @@ class AbcScoreParser implements IScoreParserService {
         final fieldKey = fieldMatch.group(1)!;
         final fieldValue = fieldMatch.group(2)!.trim();
         if (fieldKey == 'M') {
-          currentTimeSignature = _parseAbcMeter(
+          currentTimeSignature = AbcVoiceAndKeyHelper.parseAbcMeter(
             fieldValue,
             fallback: currentTimeSignature,
           );
         } else if (fieldKey == 'L') {
-          currentUnitLengthTicks960 = _parseUnitLengthTicks960(
-            fieldValue,
-            fallback: currentUnitLengthTicks960,
-          );
+          currentUnitLengthTicks960 =
+              AbcVoiceAndKeyHelper.parseUnitLengthTicks960(
+                fieldValue,
+                fallback: currentUnitLengthTicks960,
+              );
         } else if (fieldKey == 'K') {
-          final nextKey = _parseAbcKeySpec(fieldValue);
+          final nextKey = AbcVoiceAndKeyHelper.parseAbcKeySpec(fieldValue);
           if (nextKey.fifths != currentKeySpec.fifths ||
               nextKey.mode != currentKeySpec.mode) {
             keyChanges.add(
@@ -288,36 +405,11 @@ class AbcScoreParser implements IScoreParserService {
       }
     }
 
-    final keyMap = theory.KeyMap.fromChanges(
-      keyChanges,
-      defaultFifths: initialKeySpec.fifths,
-      defaultMode: initialKeySpec.mode,
+    return (
+      measures960: rawMeasures960,
+      usesPpq960: usesPpq960,
+      keyChanges: keyChanges,
     );
-
-    if (usesPpq960) {
-      return (measures: rawMeasures960, usesPpq960: true, keyMap: keyMap);
-    }
-
-    // Proyeccion exacta a rejilla legacy 1/16 (4 ticks por negra) cuando no hay tuplas
-    final legacyMeasures = rawMeasures960
-        .map(
-          (m) => m.copyWith(
-            ticksPerQuarter: theory.legacyTicksPerQuarter,
-            notes: m.notes
-                .map(
-                  (n) => n.copyWith(
-                    startTick: n.startTick ~/ theory.legacyTickToPpq960Factor,
-                    durationTicks:
-                        (n.durationTicks ~/ theory.legacyTickToPpq960Factor)
-                            .clamp(1, 1 << 20),
-                  ),
-                )
-                .toList(),
-          ),
-        )
-        .toList();
-
-    return (measures: legacyMeasures, usesPpq960: false, keyMap: keyMap);
   }
 
   _ParsedBarResult _parseNotesInBar(
@@ -363,7 +455,7 @@ class AbcScoreParser implements IScoreParserService {
         if (p >= 2) {
           final q = (qRaw != null && qRaw.isNotEmpty)
               ? (int.tryParse(qRaw) ?? 0)
-              : _defaultTupletNormalNotes(p, timeSignature);
+              : AbcVoiceAndKeyHelper.defaultTupletNormalNotes(p, timeSignature);
           final r = (rRaw != null && rRaw.isNotEmpty)
               ? (int.tryParse(rRaw) ?? 0)
               : p;
@@ -388,7 +480,9 @@ class AbcScoreParser implements IScoreParserService {
           continue;
         }
         final trailingMod = chordMatch.group(2) ?? '';
-        final trailingMultiplier = _parseDurationMultiplier(trailingMod);
+        final trailingMultiplier = AbcVoiceAndKeyHelper.parseDurationMultiplier(
+          trailingMod,
+        );
         final innerMatches = singleNoteRegex.allMatches(chordInterior).toList();
         if (innerMatches.isEmpty) {
           pos = chordMatch.end;
@@ -413,7 +507,7 @@ class AbcScoreParser implements IScoreParserService {
 
           final durationDouble960 =
               unitLengthTicks960 *
-              _parseDurationMultiplier(innerDurationMod) *
+              AbcVoiceAndKeyHelper.parseDurationMultiplier(innerDurationMod) *
               trailingMultiplier *
               tupletFactor;
 
@@ -438,15 +532,22 @@ class AbcScoreParser implements IScoreParserService {
           final isRest = (noteChar == 'z' || noteChar == 'x');
           if (!isRest) {
             final step = noteChar.toUpperCase();
-            final octave = _resolveAbcOctave(noteChar, octaveMod);
-            final accidental = _resolveBarAccidental(
+            final octave = AbcVoiceAndKeyHelper.resolveAbcOctave(
+              noteChar,
+              octaveMod,
+            );
+            final accidental = AbcVoiceAndKeyHelper.resolveBarAccidental(
               step: step,
               octave: octave,
               explicitAccidental: explicitAccidental,
               barAccidentals: barAccidentals,
               keyAccidentals: keyAccidentals,
             );
-            final solfege = _formatSolfege(step, accidental, octave);
+            final solfege = AbcVoiceAndKeyHelper.formatSolfege(
+              step,
+              accidental,
+              octave,
+            );
             notes.add(
               HierarchicalNote.note(
                 startTick: chordStartTick960,
@@ -488,7 +589,7 @@ class AbcScoreParser implements IScoreParserService {
 
         final durationDouble960 =
             unitLengthTicks960 *
-            _parseDurationMultiplier(durationMod) *
+            AbcVoiceAndKeyHelper.parseDurationMultiplier(durationMod) *
             tupletFactor;
         exactCursor960 += durationDouble960;
         final nextIntCursor960 = exactCursor960.round();
@@ -512,15 +613,22 @@ class AbcScoreParser implements IScoreParserService {
           );
         } else {
           final step = noteChar.toUpperCase();
-          final octave = _resolveAbcOctave(noteChar, octaveMod);
-          final accidental = _resolveBarAccidental(
+          final octave = AbcVoiceAndKeyHelper.resolveAbcOctave(
+            noteChar,
+            octaveMod,
+          );
+          final accidental = AbcVoiceAndKeyHelper.resolveBarAccidental(
             step: step,
             octave: octave,
             explicitAccidental: explicitAccidental,
             barAccidentals: barAccidentals,
             keyAccidentals: keyAccidentals,
           );
-          final solfege = _formatSolfege(step, accidental, octave);
+          final solfege = AbcVoiceAndKeyHelper.formatSolfege(
+            step,
+            accidental,
+            octave,
+          );
           notes.add(
             HierarchicalNote.note(
               startTick: intCursor960,
@@ -558,261 +666,5 @@ class AbcScoreParser implements IScoreParserService {
     }
 
     return (notes: notes, requiresPpq960: requiresPpq960);
-  }
-
-  /// Resuelve el valor por defecto de `q` cuando se omite en una tupla `(p` en ABC.
-  /// En compas compuesto (`6/8`, `9/8`, `12/8`) los grupos impares usan base ternaria `3`/`6`.
-  int _defaultTupletNormalNotes(int p, TimeSignature ts) {
-    final isCompound =
-        ts.denominator == 8 && ts.numerator >= 6 && ts.numerator % 3 == 0;
-    return switch (p) {
-      2 => 3,
-      3 => 2,
-      4 => 3,
-      5 => isCompound ? 3 : 4,
-      6 => 4,
-      7 => isCompound ? 6 : 4,
-      8 => isCompound ? 6 : 4,
-      9 => isCompound ? 6 : 8,
-      _ => 2,
-    };
-  }
-
-  String _resolveBarAccidental({
-    required String step,
-    required int octave,
-    required String explicitAccidental,
-    required Map<(String, int), String> barAccidentals,
-    required Map<String, String> keyAccidentals,
-  }) {
-    if (explicitAccidental.isNotEmpty) {
-      barAccidentals[(step, octave)] = explicitAccidental;
-      return explicitAccidental;
-    }
-    final barAcc = barAccidentals[(step, octave)];
-    if (barAcc != null) {
-      return barAcc;
-    }
-    return keyAccidentals[step] ?? '';
-  }
-
-  int _resolveAbcOctave(String noteChar, String octaveMod) {
-    // Octava base: mayuscula = 4, minuscula = 5; soporta rango completo 0..8
-    int octave = (noteChar == noteChar.toLowerCase()) ? 5 : 4;
-    for (int i = 0; i < octaveMod.length; i++) {
-      if (octaveMod[i] == ',') {
-        octave--;
-      } else if (octaveMod[i] == "'") {
-        octave++;
-      }
-    }
-    return octave.clamp(0, 8);
-  }
-
-  double _parseDurationMultiplier(String durationMod) {
-    if (durationMod.isEmpty) return 1.0;
-    if (RegExp(r'^/+$').hasMatch(durationMod)) {
-      return 1.0 / (1 << durationMod.length);
-    }
-    if (durationMod.contains('/')) {
-      final parts = durationMod.split('/');
-      final num = parts[0].isEmpty ? 1.0 : (double.tryParse(parts[0]) ?? 1.0);
-      final den = parts[1].isEmpty ? 2.0 : (double.tryParse(parts[1]) ?? 2.0);
-      final safeDen = (den == 0.0) ? 1.0 : den;
-      return num / safeDen;
-    }
-    return double.tryParse(durationMod) ?? 1.0;
-  }
-
-  TimeSignature _parseAbcMeter(
-    String meterRaw, {
-    TimeSignature fallback = TimeSignature.commonTime44,
-  }) {
-    final meter = meterRaw.trim();
-    if (meter.isEmpty || meter.toLowerCase() == 'none') return fallback;
-    if (meter == 'C') return TimeSignature.commonTime44;
-    if (meter == 'C|') return const TimeSignature(2, 2);
-
-    if (meter.contains('/')) {
-      final parts = meter.split('/');
-      if (parts.length == 2) {
-        final rawNum = parts[0].trim().replaceAll('(', '').replaceAll(')', '');
-        final int num;
-        if (rawNum.contains('+')) {
-          final sum = rawNum
-              .split('+')
-              .map((p) => int.tryParse(p.trim()) ?? 0)
-              .fold<int>(0, (acc, v) => acc + v);
-          num = sum > 0 ? sum : fallback.numerator;
-        } else {
-          final parsed = int.tryParse(rawNum) ?? 0;
-          num = parsed > 0 ? parsed : fallback.numerator;
-        }
-
-        final denMatch = RegExp(r'\d+').firstMatch(parts[1].trim());
-        final rawDen = denMatch != null
-            ? (int.tryParse(denMatch.group(0)!) ?? 4)
-            : 4;
-        final den = (rawDen > 0 && (16 ~/ rawDen) > 0 && (16 % rawDen) == 0)
-            ? rawDen
-            : 4;
-
-        if (num == 4 && den == 4) return TimeSignature.commonTime44;
-        if (num == 3 && den == 4) return TimeSignature.waltzTime34;
-        if (num == 2 && den == 4) return TimeSignature.marchTime24;
-        if (num == 6 && den == 8) return TimeSignature.compoundTime68;
-        if (num == 9 && den == 8) return TimeSignature.compoundTime98;
-        if (num == 12 && den == 8) return TimeSignature.compoundTime128;
-        if (num == 5 && den == 4) return TimeSignature.complexTime54;
-        return TimeSignature(num, den);
-      }
-    }
-    return fallback;
-  }
-
-  double _parseUnitLengthTicks960(String lenRaw, {double fallback = 960.0}) {
-    final lenStr = lenRaw.trim();
-    if (!lenStr.contains('/')) return fallback;
-    final parts = lenStr.split('/');
-    if (parts.length != 2) return fallback;
-    final num = double.tryParse(parts[0].trim()) ?? 1.0;
-    final den = double.tryParse(parts[1].trim()) ?? 4.0;
-    if (num <= 0 || den <= 0) return fallback;
-    // En PPQ 960, la redonda (1/1) equivale a 4 * 960 = 3840 ticks.
-    return (4.0 * theory.ppq * (num / den)).clamp(15.0, 8.0 * theory.ppq);
-  }
-
-  String _formatSolfege(String stepUpper, String accidental, int octave) {
-    const letterToSolfege = {
-      'C': 'Do',
-      'D': 'Re',
-      'E': 'Mi',
-      'F': 'Fa',
-      'G': 'Sol',
-      'A': 'La',
-      'B': 'Si',
-    };
-
-    final baseSolfege = letterToSolfege[stepUpper] ?? 'Do';
-
-    String accSymbol = '';
-    if (accidental == '^') accSymbol = '#';
-    if (accidental == '^^') accSymbol = '##';
-    if (accidental == '_') accSymbol = 'b';
-    if (accidental == '__') accSymbol = 'bb';
-
-    return '$baseSolfege$accSymbol$octave';
-  }
-
-  /// Resuelve las 15 armaduras estandar (-7 a +7 alteraciones) y el [theory.KeyMode]
-  /// segun el circulo de quintas, soportando tonalidades mayores, menores y modos eclesiasticos.
-  _AbcKeySpec _parseAbcKeySpec(String keyRaw) {
-    final trimmed = keyRaw.trim();
-    if (trimmed.isEmpty || trimmed.toLowerCase() == 'none') {
-      return (
-        fifths: 0,
-        mode: theory.KeyMode.major,
-        accidentals: const <String, String>{},
-      );
-    }
-
-    final match = RegExp(
-      r'^([A-Ga-g])([#b]?)\s*([A-Za-z]*)',
-    ).firstMatch(trimmed);
-    if (match == null) {
-      return (
-        fifths: 0,
-        mode: theory.KeyMode.major,
-        accidentals: const <String, String>{},
-      );
-    }
-
-    final tonic =
-        '${match.group(1)!.toUpperCase()}${match.group(2)!.toLowerCase()}';
-    final modeRaw = (match.group(3) ?? '').toLowerCase();
-
-    const majorFifths = <String, int>{
-      'Cb': -7,
-      'Gb': -6,
-      'Db': -5,
-      'Ab': -4,
-      'Eb': -3,
-      'Bb': -2,
-      'F': -1,
-      'C': 0,
-      'G': 1,
-      'D': 2,
-      'A': 3,
-      'E': 4,
-      'B': 5,
-      'F#': 6,
-      'C#': 7,
-      'G#': 8,
-      'D#': 9,
-      'A#': 10,
-    };
-
-    final baseFifths = majorFifths[tonic];
-    if (baseFifths == null) {
-      return (
-        fifths: 0,
-        mode: theory.KeyMode.major,
-        accidentals: const <String, String>{},
-      );
-    }
-
-    final theory.KeyMode mode;
-    if (modeRaw == 'm' ||
-        modeRaw.startsWith('min') ||
-        modeRaw.startsWith('aeo')) {
-      mode = theory.KeyMode.minor;
-    } else if (modeRaw.startsWith('dor')) {
-      mode = theory.KeyMode.dorian;
-    } else if (modeRaw.startsWith('phr')) {
-      mode = theory.KeyMode.phrygian;
-    } else if (modeRaw.startsWith('lyd')) {
-      mode = theory.KeyMode.lydian;
-    } else if (modeRaw.startsWith('mix')) {
-      mode = theory.KeyMode.mixolydian;
-    } else if (modeRaw.startsWith('loc')) {
-      mode = theory.KeyMode.locrian;
-    } else {
-      mode = theory.KeyMode.major;
-    }
-
-    final fifths = (baseFifths + mode.fifthsOffset).clamp(-7, 7);
-    final accidentals = <String, String>{};
-
-    const sharpOrder = ['F', 'C', 'G', 'D', 'A', 'E', 'B'];
-    const flatOrder = ['B', 'E', 'A', 'D', 'G', 'C', 'F'];
-
-    if (fifths > 0) {
-      for (int i = 0; i < fifths; i++) {
-        accidentals[sharpOrder[i]] = '^';
-      }
-    } else if (fifths < 0) {
-      for (int i = 0; i < -fifths; i++) {
-        accidentals[flatOrder[i]] = '_';
-      }
-    }
-
-    // Soportar alteraciones explicitas adicionales en la cabecera K: (ej. K:D =c)
-    final tail = trimmed.substring(match.end);
-    for (final token in tail.split(RegExp(r'\s+'))) {
-      final accMatch = RegExp(
-        r'^(\^{1,2}|_{1,2}|=)([A-Ga-g])$',
-      ).firstMatch(token);
-      if (accMatch != null) {
-        final sym = accMatch.group(1)!;
-        final step = accMatch.group(2)!.toUpperCase();
-        if (sym == '=') {
-          accidentals.remove(step);
-        } else {
-          accidentals[step] = sym;
-        }
-      }
-    }
-
-    return (fifths: fifths, mode: mode, accidentals: accidentals);
   }
 }

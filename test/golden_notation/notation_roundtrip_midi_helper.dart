@@ -77,24 +77,61 @@ void assertMidiParsedScore({
         })
       >[];
 
+  final activeTies = <(int staff, int voice, int? midiPitch), int>{};
+
   for (int mIdx = 0; mIdx < score.measures.length; mIdx++) {
     final measure = score.measures[mIdx];
-    final measureTpq = measure.ticksPerQuarter > 0
-        ? measure.ticksPerQuarter.toDouble()
-        : (score.ticksPerQuarter > 0 ? score.ticksPerQuarter.toDouble() : 4.0);
+    final tpq = measure.ticksPerQuarter > 0 ? measure.ticksPerQuarter : 4;
     for (final n in measure.notes) {
       if (n.isRest) continue;
+      final midiPitch = CanonicalPitchNotationCodec.noteNameToMidi(n.noteName);
+      final durationQuarters = n.durationTicks / tpq;
+      final tieKey = (n.staff, n.voice, midiPitch);
+
+      if (n.tieStop) {
+        final openIdx = activeTies[tieKey];
+        expect(
+          openIdx,
+          isNotNull,
+          reason:
+              '${piece.id} [$stage] m$mIdx ${n.noteName} has tieStop without preceding isTied',
+        );
+        final prev = actualPitched[openIdx!];
+        actualPitched[openIdx] = (
+          measureIndex: prev.measureIndex,
+          startQuarter: prev.startQuarter,
+          durationQuarters: prev.durationQuarters + durationQuarters,
+          midiPitch: prev.midiPitch,
+          noteName: prev.noteName,
+          voice: prev.voice,
+          staff: prev.staff,
+        );
+        if (!n.isTied) {
+          activeTies.remove(tieKey);
+        }
+        continue;
+      }
+
       actualPitched.add((
         measureIndex: mIdx,
-        startQuarter: n.startTick / measureTpq,
-        durationQuarters: n.durationTicks / measureTpq,
-        midiPitch: CanonicalPitchNotationCodec.noteNameToMidi(n.noteName),
+        startQuarter: n.startTick / tpq,
+        durationQuarters: durationQuarters,
+        midiPitch: midiPitch,
         noteName: n.noteName,
         voice: n.voice,
         staff: n.staff,
       ));
+      if (n.isTied) {
+        activeTies[tieKey] = actualPitched.length - 1;
+      }
     }
   }
+
+  expect(
+    activeTies,
+    isEmpty,
+    reason: '${piece.id} [$stage] unclosed isTied chain at end of score',
+  );
 
   expect(
     actualPitched.length,

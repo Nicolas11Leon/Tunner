@@ -33,10 +33,6 @@ const Map<String, String> _musicXmlKnownDefects = {
 };
 
 const Map<String, String> _midiKnownDefects = {
-  'P12':
-      'Known defect TH-22 (A2-US-5.4): MidiScoreParser trunca notas que cruzan la barra de compas sin dividirlas con ligadura (TH-16 A2-US-5.3)',
-  'P13':
-      'Known defect TH-22 (A2-US-5.4): MidiScoreParser trunca cadena ligada al cruzar la barra de compas sin ligadura (TH-16 A2-US-5.3)',
   'P29':
       'Known defect TH-21 (A2-US-5.4): MidiScoreParser importa el canal 10 de percusion como notas melodicas afinadas',
 };
@@ -48,10 +44,6 @@ const Map<String, String> _abcKnownDefects = {
       'Known defect TH-28 (A2-US-5.6): AbcScoreParser ignora ligaduras inter-compas "-" sin marcar isTied',
   'P13':
       'Known defect TH-28 (A2-US-5.6): AbcScoreParser ignora cadenas de ligaduras "-" sin marcar isTied',
-  'P21':
-      'Known defect TH-28 (A2-US-5.6): AbcScoreParser concatena bloques [V:...] secuencialmente en lugar de separarlos en voces',
-  'P23':
-      'Known defect TH-28 (A2-US-5.6): AbcScoreParser concatena bloques [V:...] de Grand Staff en un solo pentagrama',
   'P24':
       'Known defect TH-28 (A2-US-5.6): AbcScoreParser ignora transpose= en cabecera K:/V:',
   'P25':

@@ -158,5 +158,160 @@ void main() {
         expect(rawPdf.contains('Conservatorio de Musica'), true);
       },
     );
+
+    test(
+      'Report with no telemetry renders unmeasured labels instead of fabricated 120 BPM or spectral metrics',
+      () {
+        final session = PedagogicalSessionData(
+          sessionTitle: 'Sesion sin telemetria',
+          sessionDate: DateTime.utc(2026, 12, 17),
+          duration: const Duration(minutes: 3),
+          totalEvaluatedNotes: 10,
+          inTuneNotesCount: 8,
+          tuningAccuracyPercentage: 80.0,
+          averageCentsDeviation: 3.5,
+          centsStabilityDelta: 2.1,
+          spectralCentroidHz: null,
+          thdPercentage: null,
+          harmonicRatios: const [],
+          rhythmMeanBpm: null,
+          rhythmJitterMs: null,
+          timedPitchSamples: const [],
+          masteryLevel: 'Avanzado',
+          pedagogicalDiagnostic: 'Diagnostico base.',
+          recommendations: const ['Rec 1'],
+        );
+
+        final pdfBytes = generator.generateReportPdf(
+          session: session,
+          config: const PedagogicalReportConfig(studentName: 'Estudiante Test'),
+        );
+        final rawPdf = utf8.decode(pdfBytes, allowMalformed: true);
+
+        expect(session.hasTempoTelemetry, isFalse);
+        expect(session.hasSpectralTelemetry, isFalse);
+        expect(rawPdf.contains('120 BPM'), isFalse);
+        expect(rawPdf.contains('Tempo: No medido'), isTrue);
+        expect(rawPdf.contains('No medido'), isTrue);
+        expect(rawPdf.contains('Sin telemetria espectral'), isTrue);
+        expect(
+          rawPdf.contains('Sin telemetria espectral medida en esta sesion'),
+          isTrue,
+        );
+      },
+    );
+
+    test('Report with real measured 120 BPM renders 120 BPM as measured', () {
+      final session = PedagogicalSessionData(
+        sessionTitle: 'Sesion 120 BPM real',
+        sessionDate: DateTime.utc(2026, 12, 17),
+        duration: const Duration(minutes: 4),
+        totalEvaluatedNotes: 20,
+        inTuneNotesCount: 18,
+        tuningAccuracyPercentage: 90.0,
+        averageCentsDeviation: 1.5,
+        centsStabilityDelta: 1.0,
+        spectralCentroidHz: null,
+        thdPercentage: null,
+        harmonicRatios: const [],
+        rhythmMeanBpm: 120.0,
+        rhythmJitterMs: 8.5,
+        timedPitchSamples: const [],
+        masteryLevel: 'Virtuoso / Conservatorio',
+        pedagogicalDiagnostic: 'Pulso estable a 120 BPM.',
+        recommendations: const ['Continuar'],
+      );
+
+      final pdfBytes = generator.generateReportPdf(
+        session: session,
+        config: const PedagogicalReportConfig(studentName: 'Estudiante 120'),
+      );
+      final rawPdf = utf8.decode(pdfBytes, allowMalformed: true);
+
+      expect(session.hasTempoTelemetry, isTrue);
+      expect(rawPdf.contains('Tempo: 120 BPM'), isTrue);
+      expect(rawPdf.contains('8.5 ms'), isTrue);
+    });
+
+    test(
+      'Legacy report JSON with omitted telemetry fields distinguishes absent vs measured',
+      () {
+        final legacyJson = <String, dynamic>{
+          'sessionTitle': 'Legacy Session',
+          'sessionDate': '2025-05-01T10:00:00.000Z',
+          'durationSeconds': 120,
+          'totalEvaluatedNotes': 12,
+          'inTuneNotesCount': 9,
+          'tuningAccuracyPercentage': 75.0,
+          'averageCentsDeviation': 4.0,
+          'centsStabilityDelta': 3.0,
+          'masteryLevel': 'Intermedio',
+          'pedagogicalDiagnostic': 'Legacy diagnostic',
+          'recommendations': ['Practicar escalas'],
+        };
+
+        final restored = PedagogicalSessionData.fromJson(legacyJson);
+        expect(restored.rhythmMeanBpm, isNull);
+        expect(restored.rhythmJitterMs, isNull);
+        expect(restored.spectralCentroidHz, isNull);
+        expect(restored.thdPercentage, isNull);
+        expect(restored.harmonicRatios, isEmpty);
+        expect(restored.hasTempoTelemetry, isFalse);
+        expect(restored.hasSpectralTelemetry, isFalse);
+
+        final pdfBytes = generator.generateReportPdf(
+          session: restored,
+          config: const PedagogicalReportConfig(studentName: 'Legacy User'),
+        );
+        final rawPdf = utf8.decode(pdfBytes, allowMalformed: true);
+        expect(rawPdf.contains('120 BPM'), isFalse);
+        expect(rawPdf.contains('Tempo: No medido'), isTrue);
+        expect(rawPdf.contains('Sin telemetria espectral'), isTrue);
+      },
+    );
+
+    test(
+      'Valid spectral telemetry is preserved across JSON roundtrip and PDF output',
+      () {
+        final session = PedagogicalSessionData(
+          sessionTitle: 'Sesion Espectral',
+          sessionDate: DateTime.utc(2026, 12, 17),
+          duration: const Duration(minutes: 5),
+          totalEvaluatedNotes: 30,
+          inTuneNotesCount: 27,
+          tuningAccuracyPercentage: 90.0,
+          averageCentsDeviation: 1.2,
+          centsStabilityDelta: 0.9,
+          spectralCentroidHz: 1120.0,
+          thdPercentage: 6.4,
+          harmonicRatios: const [1.0, 0.72, 0.41, 0.18],
+          rhythmMeanBpm: 98.0,
+          rhythmJitterMs: 7.2,
+          timedPitchSamples: const [],
+          masteryLevel: 'Virtuoso / Conservatorio',
+          pedagogicalDiagnostic: 'Timbre rico.',
+          recommendations: const ['Mantener apoyo'],
+        );
+
+        final restored = PedagogicalSessionData.fromJson(session.toJson());
+        expect(restored.hasSpectralTelemetry, isTrue);
+        expect(restored.spectralCentroidHz, 1120.0);
+        expect(restored.thdPercentage, 6.4);
+        expect(restored.harmonicRatios, const [1.0, 0.72, 0.41, 0.18]);
+
+        final pdfBytes = generator.generateReportPdf(
+          session: restored,
+          config: const PedagogicalReportConfig(studentName: 'Clara Schumann'),
+        );
+        final rawPdf = utf8.decode(pdfBytes, allowMalformed: true);
+        expect(rawPdf.contains('1120 Hz'), isTrue);
+        expect(rawPdf.contains('THD: 6.4%'), isTrue);
+        expect(rawPdf.contains('Tempo: 98 BPM'), isTrue);
+        expect(
+          rawPdf.contains('Sin telemetria espectral medida en esta sesion'),
+          isFalse,
+        );
+      },
+    );
   });
 }
