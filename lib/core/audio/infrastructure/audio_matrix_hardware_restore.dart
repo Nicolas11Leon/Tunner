@@ -1,6 +1,7 @@
 import '../domain/audio_device_entity.dart';
 import '../domain/gain_ramp_preferences.dart';
 import '../domain/audio_device_matrix_entity.dart';
+import '../domain/i_native_audio_engine_port.dart';
 import 'audio_matrix_default_devices.dart';
 
 /// Proyecta los campos persistidos y reconcilia las selecciones con el hardware presente.
@@ -74,5 +75,21 @@ abstract final class AudioMatrixHardwareRestore {
       activeInputDevice: activeIn,
       activeOutputDevice: activeOut,
     );
+  }
+
+  static List<AudioDeviceEntity> resolveInputDevices(
+    List<AudioDeviceEntity> inputDevices,
+    INativeAudioEnginePort? nativeEngine,
+  ) {
+    if (nativeEngine != null &&
+        nativeEngine.isNativeAvailable &&
+        inputDevices.length <= 1 &&
+        inputDevices.every((d) => d.id == 'default')) {
+      final nativeInputs = nativeEngine.listCaptureDevices();
+      if (nativeInputs.isNotEmpty) {
+        return nativeInputs;
+      }
+    }
+    return inputDevices;
   }
 }

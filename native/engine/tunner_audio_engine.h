@@ -208,8 +208,12 @@ TUNNER_ENGINE_EXPORT int32_t tunner_engine_has_miniaudio(void);
 
 TUNNER_ENGINE_EXPORT int32_t tunner_engine_get_playback_device_count(void);
 TUNNER_ENGINE_EXPORT int32_t tunner_engine_get_playback_device_info(uint32_t index, char* out_name, uint32_t max_name_len, char* out_id, uint32_t max_id_len);
+TUNNER_ENGINE_EXPORT int32_t tunner_engine_get_capture_device_count(void);
+TUNNER_ENGINE_EXPORT int32_t tunner_engine_get_capture_device_info(uint32_t index, char* out_name, uint32_t max_name_len, char* out_id, uint32_t max_id_len);
 TUNNER_ENGINE_EXPORT int32_t tunner_engine_reconfigure(TunnerAudioEngine* engine, uint32_t sample_rate, uint32_t block_size);
 TUNNER_ENGINE_EXPORT int32_t tunner_engine_select_output_device(TunnerAudioEngine* engine, const char* device_id);
+TUNNER_ENGINE_EXPORT int32_t tunner_engine_select_input_device(TunnerAudioEngine* engine, const char* device_id);
+TUNNER_ENGINE_EXPORT int32_t tunner_engine_get_selected_input_device(const TunnerAudioEngine* engine, char* out_id, uint32_t max_len);
 /* Enable the stereo split matrix and select pre-fader tracks by bit index. */
 TUNNER_ENGINE_EXPORT int32_t tunner_engine_set_split_cue(
     TunnerAudioEngine* engine, uint32_t enabled, uint32_t track_mask
