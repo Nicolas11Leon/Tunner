@@ -604,6 +604,53 @@ TUNNER_ENGINE_EXPORT uint32_t tunner_engine_get_clip_state(
     const TunnerAudioEngine* engine,
     uint32_t slot_id
 );
+
+typedef enum TunnerOfflineWavFormat {
+    TUNNER_WAV_PCM16 = 16,
+    TUNNER_WAV_PCM24 = 24,
+    TUNNER_WAV_IEEE_FLOAT32 = 32
+} TunnerOfflineWavFormat;
+
+/**
+ * Renders `frame_count` stereo frames offline directly from the C11 audio graph
+ * (same DSP, FX, mixer, buses, and master limiter) without sleeping on a hardware
+ * audio device. Rejects calls while real-time hardware playback is active (-4).
+ *
+ * @param engine Engine instance.
+ * @param out_left Non-null planar left output buffer of length `frame_count`.
+ * @param out_right Non-null planar right output buffer of length `frame_count`.
+ * @param frame_count Number of stereo frames to render (> 0).
+ * @param track_mask 0 for full master mix, or bitmask `(1u << track)` for stem isolation.
+ * @return 0 on success, -1 on invalid arguments, -4 if real-time device is running.
+ */
+TUNNER_ENGINE_EXPORT int32_t tunner_engine_render_offline_block(
+    TunnerAudioEngine* engine,
+    float* out_left,
+    float* out_right,
+    uint32_t frame_count,
+    uint32_t track_mask
+);
+
+/**
+ * Bounces `total_frames` from the C11 audio graph directly to a RIFF/WAVE file
+ * faster than real-time using the exact same DSP/FX/mixer/limiter graph.
+ *
+ * @param engine Engine instance (must not be running a hardware RT device).
+ * @param wav_path Destination RIFF/WAVE file path (UTF-8).
+ * @param total_frames Number of stereo frames to render (> 0).
+ * @param block_frames Render chunk size in frames (0 uses `engine->block_size`).
+ * @param track_mask 0 for full master mix, or bitmask `(1u << track)` for stem isolation.
+ * @param bits_per_sample 16 (PCM16), 24 (PCM24), or 32 (IEEE float32).
+ * @return 0 on success, -1 on invalid args, -2 on file I/O error, -4 if RT device is running.
+ */
+TUNNER_ENGINE_EXPORT int32_t tunner_engine_bounce_to_wav(
+    TunnerAudioEngine* engine,
+    const char* wav_path,
+    uint64_t total_frames,
+    uint32_t block_frames,
+    uint32_t track_mask,
+    uint32_t bits_per_sample
+);
 #ifdef __cplusplus
 }
 #endif

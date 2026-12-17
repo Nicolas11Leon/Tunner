@@ -306,3 +306,24 @@ typedef _ReadFileKeySamplesC =
     Int32 Function(Pointer<Utf8>, Pointer<Float>, Uint32);
 typedef _ReadFileKeySamplesDart =
     int Function(Pointer<Utf8>, Pointer<Float>, int);
+typedef _RenderOfflineBlockC =
+    Int32 Function(
+      Pointer<Void>,
+      Pointer<Float>,
+      Pointer<Float>,
+      Uint32,
+      Uint32,
+    );
+typedef _RenderOfflineBlockDart =
+    int Function(Pointer<Void>, Pointer<Float>, Pointer<Float>, int, int);
+typedef _BounceToWavC =
+    Int32 Function(
+      Pointer<Void>,
+      Pointer<Utf8>,
+      Uint64,
+      Uint32,
+      Uint32,
+      Uint32,
+    );
+typedef _BounceToWavDart =
+    int Function(Pointer<Void>, Pointer<Utf8>, int, int, int, int);

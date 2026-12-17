@@ -1,6 +1,7 @@
 part of 'native_audio_engine_ffi.dart';
 
-abstract class _NativeEngineBindings implements INativeAudioEnginePort {
+abstract class _NativeEngineBindings
+    implements INativeAudioEnginePort, IOfflineAudioBouncePort {
   static final Finalizer<_NativeEngineResources> _finalizer =
       Finalizer<_NativeEngineResources>((res) => res.release());
 
@@ -73,6 +74,8 @@ abstract class _NativeEngineBindings implements INativeAudioEnginePort {
   late final _ReconfigureDart _reconfigureFn;
   late final _SelectDeviceDart _selectOutputDeviceFn;
   late final _SelectDeviceDart _selectCueOutputDeviceFn;
+  late final _RenderOfflineBlockDart _renderOfflineBlockFn;
+  late final _BounceToWavDart _bounceToWavFn;
 
   _NativeEngineBindings({
     this.sampleRate = 48000,
@@ -330,6 +333,13 @@ abstract class _NativeEngineBindings implements INativeAudioEnginePort {
             .lookupFunction<_SelectDeviceC, _SelectDeviceDart>(
               'tunner_engine_select_cue_output_device',
             );
+        _renderOfflineBlockFn = dylib
+            .lookupFunction<_RenderOfflineBlockC, _RenderOfflineBlockDart>(
+              'tunner_engine_render_offline_block',
+            );
+        _bounceToWavFn = dylib.lookupFunction<_BounceToWavC, _BounceToWavDart>(
+          'tunner_engine_bounce_to_wav',
+        );
       } else {
         createFn = _nativeCreate;
         _res.destroyFn = _nativeDestroy;
@@ -389,6 +399,8 @@ abstract class _NativeEngineBindings implements INativeAudioEnginePort {
         _reconfigureFn = _nativeReconfigure;
         _selectOutputDeviceFn = _nativeSelectOutputDevice;
         _selectCueOutputDeviceFn = _nativeSelectCueOutputDevice;
+        _renderOfflineBlockFn = _nativeRenderOfflineBlock;
+        _bounceToWavFn = _nativeBounceToWav;
       }
 
       final ptr = createFn(sampleRate, blockSize);

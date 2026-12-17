@@ -332,6 +332,67 @@ mixin _NativeEnginePcm on _NativeEngineBindings {
     return 0;
   }
 
+  @override
+  int renderOfflineBlock({
+    required Float32List leftOut,
+    required Float32List rightOut,
+    int? frameCount,
+    int trackMask = 0,
+  }) {
+    if (!isNativeAvailable || trackMask < 0) return -1;
+    final frames =
+        frameCount ??
+        (leftOut.length < rightOut.length ? leftOut.length : rightOut.length);
+    if (frames <= 0 || leftOut.length < frames || rightOut.length < frames) {
+      return -1;
+    }
+
+    final outL = _ensureScratchLeft(frames);
+    final outR = _ensureScratchRight(frames);
+    final rc = _renderOfflineBlockFn(
+      _res.enginePtr,
+      outL,
+      outR,
+      frames,
+      trackMask,
+    );
+    if (rc == 0) {
+      leftOut.setRange(0, frames, outL.asTypedList(frames));
+      rightOut.setRange(0, frames, outR.asTypedList(frames));
+    }
+    return rc;
+  }
+
+  @override
+  int bounceToWav({
+    required String wavPath,
+    required int totalFrames,
+    int blockFrames = 0,
+    int trackMask = 0,
+    WavSampleFormat format = WavSampleFormat.ieeeFloat32,
+  }) {
+    if (!isNativeAvailable ||
+        wavPath.isEmpty ||
+        totalFrames <= 0 ||
+        blockFrames < 0 ||
+        trackMask < 0) {
+      return -1;
+    }
+    final pathPtr = wavPath.toNativeUtf8();
+    try {
+      return _bounceToWavFn(
+        _res.enginePtr,
+        pathPtr,
+        totalFrames,
+        blockFrames,
+        trackMask,
+        format.bitsPerSample,
+      );
+    } finally {
+      calloc.free(pathPtr);
+    }
+  }
+
   TunnerEngineMetersSnapshot readMeters() {
     if (!isNativeAvailable || _res.metersCopyBuf == null) {
       return TunnerEngineMetersSnapshot(
