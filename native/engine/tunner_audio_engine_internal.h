@@ -121,6 +121,9 @@ typedef struct TunnerTrack {
     atomic_uint file_stream_ready;
     atomic_uint file_stream_requested_generation;
     atomic_uint file_stream_published_generation;
+    atomic_uint_least32_t file_stream_flush_write_idx;
+    atomic_uint file_stream_paused;
+    uint32_t file_stream_consumed_generation;
     atomic_uint_fast64_t file_stream_seek_frame;
     atomic_uint file_stream_loop_enabled;
     atomic_uint loop_region_enabled;
@@ -544,6 +547,7 @@ TUNNER_ENGINE_INTERNAL void _tunner_apply_command(
     const TunnerEngineCommand* cmd
 );
 TUNNER_ENGINE_INTERNAL void _tunner_drain_commands(TunnerAudioEngine* engine);
+TUNNER_ENGINE_INTERNAL int _tunner_pcm_ring_sync_generation(TunnerTrack* track);
 TUNNER_ENGINE_INTERNAL void _tunner_pull_track_source(
     TunnerAudioEngine* engine,
     TunnerTrack* track,

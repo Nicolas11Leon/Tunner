@@ -44,6 +44,9 @@ TUNNER_ENGINE_EXPORT TunnerAudioEngine* tunner_engine_create(
         atomic_init(&track->file_stream_ready, 0u);
         atomic_init(&track->file_stream_requested_generation, 0u);
         atomic_init(&track->file_stream_published_generation, 0u);
+        atomic_init(&track->file_stream_flush_write_idx, 0u);
+        atomic_init(&track->file_stream_paused, 0u);
+        track->file_stream_consumed_generation = 0u;
         atomic_init(&track->file_stream_seek_frame, 0u);
         atomic_init(&track->file_stream_loop_enabled, 0u);
         atomic_init(&track->loop_region_enabled, 0u);
