@@ -342,6 +342,17 @@ class MidiScoreParser
             ),
           ];
 
+    final requiresPpq960 =
+        measureWindows.any(
+          (w) => w.durationTicks960 % theory.legacyTickToPpq960Factor != 0,
+        ) ||
+        allScoreNotes.any(
+          (n) =>
+              n.note.startTick960 % theory.legacyTickToPpq960Factor != 0 ||
+              n.note.durationTicks960 % theory.legacyTickToPpq960Factor != 0,
+        );
+    final packageScore = requiresPpq960 ? ppq960Score : legacyScore;
+
     final songPackage = SongPackage(
       id: 'midi_${DateTime.now().millisecondsSinceEpoch}',
       title: songTitle,
@@ -351,7 +362,7 @@ class MidiScoreParser
       genre: MusicGenre.contemporary,
       difficulty: SongDifficulty.intermediate,
       defaultBpm: initialBpm,
-      score: legacyScore,
+      score: packageScore,
       tracks: audioTracks.isNotEmpty ? audioTracks : fallbackTracks,
       stemScores: stemScores,
       instrumentParts: instrumentParts,
@@ -360,7 +371,7 @@ class MidiScoreParser
     return ParsedScoreResult(
       package: songPackage,
       format: 'MIDI',
-      totalMeasures: legacyMeasures.length,
+      totalMeasures: packageScore.measures.length,
       totalNotes: parsedChunks.rawNotes.length,
       warnings: List<String>.unmodifiable(parsedChunks.warnings),
       fullSongScore: fullSongScore,

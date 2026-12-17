@@ -7,6 +7,7 @@ import '../../../core/music_domain/instrument_clef.dart';
 import '../../../core/music_domain/instrument_part_entity.dart';
 import 'package:tunner/core/music_domain/score_tree.dart';
 import 'package:tunner/core/music_domain/song_package_entity.dart';
+import '../domain/canonical_pitch_notation_codec.dart';
 import '../domain/i_score_parser_service.dart';
 import '../domain/parsed_score_result_entity.dart';
 
@@ -56,6 +57,9 @@ class MusicXmlScoreParser implements IScoreParserService {
           ? ClefType.treble
           : score.measures.first.clef;
       final transpose = part.findAllElements('transpose').firstOrNull;
+      final diatonic = int.tryParse(
+        transpose?.getElement('diatonic')?.innerText.trim() ?? '',
+      );
       final semitones =
           (int.tryParse(transpose?.getElement('chromatic')?.innerText ?? '') ??
               0) +
@@ -94,6 +98,7 @@ class MusicXmlScoreParser implements IScoreParserService {
                   : InstrumentClef.treble,
           },
           transpositionSemitones: semitones,
+          transpositionDiatonic: diatonic,
           role: EnsembleVoiceRole.fullPolyphonic,
           score: score,
         ),
@@ -393,10 +398,16 @@ class MusicXmlScoreParser implements IScoreParserService {
               noteName = '';
             } else {
               final pitchNode = child.getElement('pitch');
+              final concertFifths =
+                  CanonicalPitchNotationCodec.transposeKeyFifths(
+                    currentKeyFifths,
+                    chromaticTranspose,
+                  );
               noteName = _parseSpelledPitch(
                 pitchNode,
                 chromaticTranspose,
                 octaveTranspose,
+                preferFlats: concertFifths < 0,
               );
               totalNotesCount++;
             }
@@ -446,7 +457,11 @@ class MusicXmlScoreParser implements IScoreParserService {
 
         if (pIdx == 0) clefsByIndex[measureIndex] = currentClef;
         measureTimeSigByIndex[measureIndex] = currentTimeSignature;
-        measureKeyFifthsByIndex[measureIndex] = currentKeyFifths;
+        measureKeyFifthsByIndex[measureIndex] =
+            CanonicalPitchNotationCodec.transposeKeyFifths(
+              currentKeyFifths,
+              chromaticTranspose,
+            );
         measureTicksPerQuarterByIndex[measureIndex] = measureTpq;
 
         final existingNotes = measureNotesByIndex.putIfAbsent(
@@ -642,8 +657,9 @@ class MusicXmlScoreParser implements IScoreParserService {
   String _parseSpelledPitch(
     XmlElement? pitchNode,
     int chromaticTranspose,
-    int octaveTranspose,
-  ) {
+    int octaveTranspose, {
+    bool? preferFlats,
+  }) {
     if (pitchNode == null) return 'Do4';
 
     final stepStr =
@@ -677,7 +693,7 @@ class MusicXmlScoreParser implements IScoreParserService {
     return rawSpelled
         .transposeBySemitones(
           totalSemitones,
-          preferFlats: chromaticTranspose < 0,
+          preferFlats: preferFlats ?? (chromaticTranspose < 0),
         )
         .solfege;
   }
