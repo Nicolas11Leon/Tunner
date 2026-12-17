@@ -336,7 +336,10 @@ struct TunnerAudioEngine {
 #if TUNNER_HAS_MINIAUDIO
     ma_device device;
     int device_initialized;
+    int device_has_capture;
+    int duplex_requested;
     char selected_output_device_id[256];
+    char selected_input_device_id[256];
     char selected_cue_output_device_id[256];
 #endif
 };
@@ -655,6 +658,10 @@ TUNNER_ENGINE_INTERNAL void _tunner_render_internal(
     uint32_t frame_count
 );
 #if TUNNER_HAS_MINIAUDIO
+TUNNER_ENGINE_INTERNAL ma_device_id* _tunner_resolve_capture_device(
+    TunnerAudioEngine* engine,
+    ma_device_id* device_id_out
+);
 TUNNER_ENGINE_INTERNAL void _tunner_ma_duplex_callback(
     ma_device* pDevice,
     void* pOutput,
