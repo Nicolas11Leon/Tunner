@@ -22,10 +22,7 @@ const Map<String, String> _musicXmlKnownDefects = {};
 
 const Map<String, String> _midiKnownDefects = {};
 
-const Map<String, String> _abcKnownDefects = {
-  'P28':
-      'Known defect TH-28 (A2-US-5.6): AbcScoreParser elimina decoraciones dinamicas !pp!/!mf!/!ff!',
-};
+const Map<String, String> _abcKnownDefects = {};
 
 void main() {
   const xmlParser = MusicXmlScoreParser();

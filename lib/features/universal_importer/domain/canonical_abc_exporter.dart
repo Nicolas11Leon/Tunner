@@ -175,6 +175,7 @@ class CanonicalAbcExporter {
     TimeSignature? previousTimeSignature;
     int? previousWrittenFifths;
     theory.KeyMode? previousKeyMode;
+    String? lastEmittedDynamic;
     int absTick960 = 0;
 
     for (int mIdx = 0; mIdx < measures.length; mIdx++) {
@@ -303,7 +304,7 @@ class CanonicalAbcExporter {
             for (int j = 0; j < r; j++) {
               final ev = events[i + j];
               final nominalTicks960 = (ev.uniformDur960! * p) ~/ q;
-              _writeTickEvent(
+              lastEmittedDynamic = _writeTickEvent(
                 barBuffer,
                 event: ev,
                 measureTpq: measureTpq,
@@ -312,6 +313,7 @@ class CanonicalAbcExporter {
                 barAlterState: barAlterState,
                 transpositionSemitones: transpositionSemitones,
                 writtenFifths: writtenFifths,
+                lastEmittedDynamic: lastEmittedDynamic,
               );
               barBuffer.write(' ');
             }
@@ -319,7 +321,7 @@ class CanonicalAbcExporter {
             continue;
           }
 
-          _writeTickEvent(
+          lastEmittedDynamic = _writeTickEvent(
             barBuffer,
             event: events[i],
             measureTpq: measureTpq,
@@ -328,6 +330,7 @@ class CanonicalAbcExporter {
             barAlterState: barAlterState,
             transpositionSemitones: transpositionSemitones,
             writtenFifths: writtenFifths,
+            lastEmittedDynamic: lastEmittedDynamic,
           );
           barBuffer.write(' ');
           i++;
@@ -366,7 +369,7 @@ class CanonicalAbcExporter {
     }
   }
 
-  void _writeTickEvent(
+  String? _writeTickEvent(
     StringBuffer barBuffer, {
     required _TickEventGroup event,
     required int measureTpq,
@@ -375,8 +378,19 @@ class CanonicalAbcExporter {
     required Map<(String, int), int> barAlterState,
     int transpositionSemitones = 0,
     int writtenFifths = 0,
+    String? lastEmittedDynamic,
   }) {
     final pitchedNotes = event.pitchedNotes;
+    if (pitchedNotes.isNotEmpty) {
+      final eventDynamic = pitchedNotes
+          .map((n) => n.dynamicMarking?.trim().toLowerCase())
+          .whereType<String>()
+          .firstWhere((d) => d.isNotEmpty, orElse: () => '');
+      if (eventDynamic.isNotEmpty && eventDynamic != lastEmittedDynamic) {
+        barBuffer.write('!$eventDynamic! ');
+        lastEmittedDynamic = eventDynamic;
+      }
+    }
     if (pitchedNotes.length > 1) {
       final firstDur960 =
           overrideUniformTicks960 ??
@@ -448,6 +462,7 @@ class CanonicalAbcExporter {
           _toTicks960(restNote.durationTicks, measureTpq);
       barBuffer.write('z${AbcTranspositionHelper.ticks960ToDuration(dur960)}');
     }
+    return lastEmittedDynamic;
   }
 
   /// Detecta si una secuencia contigua de eventos requiere un grupo irregular `(p:q:r`.
