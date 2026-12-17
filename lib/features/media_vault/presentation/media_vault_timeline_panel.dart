@@ -101,14 +101,13 @@ class MediaVaultTimelinePanel extends StatelessWidget {
   }
 
   static const int defaultEmptyRulerDurationMs = 30000;
-  static const int maxTimelineSeekMs = 600000;
 
   /// Derives the ruler duration from [timeline.totalDurationMs] (falling back
   /// to 30 s when empty) so ruler gestures and playhead share the project scale.
   static int resolveRulerDurationMs(TimelineProjectEntity timeline) =>
       timeline.totalDurationMs <= 0
       ? defaultEmptyRulerDurationMs
-      : timeline.totalDurationMs.clamp(1, maxTimelineSeekMs);
+      : timeline.totalDurationMs;
 
   /// Computes evenly-spaced second tick labels for [rulerDurationMs].
   static List<int> buildRulerSecondMarks(int rulerDurationMs) {
@@ -487,11 +486,11 @@ class MediaVaultTimelinePanel extends StatelessWidget {
                                                           vm.pixelsPerSecond) *
                                                       1000.0)
                                                   .round();
-                                          final newStartMs =
-                                              (clip.startMs + deltaMs).clamp(
-                                                0,
-                                                600000,
-                                              );
+                                          final rawStartMs =
+                                              clip.startMs + deltaMs;
+                                          final newStartMs = rawStartMs < 0
+                                              ? 0
+                                              : rawStartMs;
                                           setClipState(() {
                                             dragDeltaPx = 0.0;
                                           });
