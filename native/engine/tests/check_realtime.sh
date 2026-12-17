@@ -50,6 +50,12 @@ cc -std=c11 -D_GNU_SOURCE -O1 -I"$engine_dir" \
   "$engine_dir/tests/split_cue_test.c" "$engine_dir"/tunner_*.c \
   -lm -ldl -pthread -o "$probe_dir/split_cue_test"
 "$probe_dir/split_cue_test"
+cc -std=c11 -D_GNU_SOURCE -O1 -Wall -Wextra -I"$engine_dir" \
+  "$sf2_path_define" \
+  "$engine_dir/tests/sf2_voice_pool_test.c" "$engine_dir"/tunner_*.c \
+  -Wl,--wrap=malloc,--wrap=calloc,--wrap=realloc,--wrap=free,--wrap=pthread_mutex_lock \
+  -lm -ldl -pthread -o "$probe_dir/sf2_voice_pool_test"
+"$probe_dir/sf2_voice_pool_test"
 cc -std=c11 -D_GNU_SOURCE -O1 -I"$engine_dir" \
   "$engine_dir/tests/multiband_limiter_test.c" "$engine_dir"/tunner_*.c \
   -Wl,--wrap=malloc,--wrap=calloc,--wrap=realloc,--wrap=free,--wrap=pthread_mutex_lock \

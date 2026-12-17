@@ -12,6 +12,7 @@ extern "C" {
 #define TUNNER_SF2_DEFAULT_MAX_VOICES 64
 #define TUNNER_SF2_NOTE_QUEUE_CAPACITY 512
 #define TUNNER_SF2_SCRATCH_FRAMES 512
+#define TUNNER_SF2_DECLICK_FRAMES 64
 #define TUNNER_SF2_PRESET_NAME_MAX 64
 
 typedef enum TunnerSf2Result {
@@ -24,6 +25,21 @@ typedef enum TunnerSf2Result {
 } TunnerSf2Result;
 
 typedef struct TunnerSf2Synth TunnerSf2Synth;
+
+/**
+ * Snapshot lock-free del estado y telemetria del pool de voces polifonicas.
+ */
+typedef struct TunnerSf2VoicePoolStats {
+    int32_t max_voices;
+    int32_t active_voices;
+    int32_t releasing_voices;
+    int32_t peak_active_voices;
+    uint64_t total_notes_triggered;
+    uint64_t stolen_voices;
+    uint64_t stolen_released_voices;
+    uint64_t stolen_active_voices;
+    uint64_t dropped_note_events;
+} TunnerSf2VoicePoolStats;
 
 /**
  * Carga un archivo SoundFont (.sf2) desde disco mediante TinySoundFont.
@@ -218,6 +234,35 @@ TUNNER_ENGINE_EXPORT int32_t tunner_sf2_detach_from_engine_track(
  */
 TUNNER_ENGINE_EXPORT uint64_t tunner_sf2_get_dropped_note_events(
     const TunnerSf2Synth* synth
+);
+
+/**
+ * Obtiene un snapshot atomico lock-free de las estadisticas del pool de voces.
+ */
+TUNNER_ENGINE_EXPORT int32_t tunner_sf2_get_voice_pool_stats(
+    const TunnerSf2Synth* synth,
+    TunnerSf2VoicePoolStats* out_stats
+);
+
+/**
+ * Retorna el numero acumulado de voces robadas por el algoritmo de voice stealing.
+ */
+TUNNER_ENGINE_EXPORT uint64_t tunner_sf2_get_stolen_voice_count(
+    const TunnerSf2Synth* synth
+);
+
+/**
+ * Retorna la capacidad maxima preasignada del pool de voces.
+ */
+TUNNER_ENGINE_EXPORT int32_t tunner_sf2_get_max_voices(
+    const TunnerSf2Synth* synth
+);
+
+/**
+ * Reinicia los contadores de telemetria del pool de voces sin interrumpir audio.
+ */
+TUNNER_ENGINE_EXPORT void tunner_sf2_reset_voice_pool_stats(
+    TunnerSf2Synth* synth
 );
 
 #ifdef __cplusplus
