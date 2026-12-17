@@ -100,8 +100,12 @@ TUNNER_ENGINE_EXPORT int32_t tunner_engine_set_track_source_type(
         return -1;
     }
     TunnerTrack* track = &engine->tracks[track_index];
-    track->source_type = source_type;
-    track->active = (source_type != TUNNER_SOURCE_NONE) ? 1u : 0u;
+    atomic_store_explicit(&track->source_type, source_type, memory_order_release);
+    atomic_store_explicit(
+        &track->active,
+        (source_type != TUNNER_SOURCE_NONE) ? 1u : 0u,
+        memory_order_release
+    );
     return 0;
 }
 
