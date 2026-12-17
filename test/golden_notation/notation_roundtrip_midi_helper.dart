@@ -78,12 +78,16 @@ void assertMidiParsedScore({
       >[];
 
   for (int mIdx = 0; mIdx < score.measures.length; mIdx++) {
-    for (final n in score.measures[mIdx].notes) {
+    final measure = score.measures[mIdx];
+    final measureTpq = measure.ticksPerQuarter > 0
+        ? measure.ticksPerQuarter.toDouble()
+        : (score.ticksPerQuarter > 0 ? score.ticksPerQuarter.toDouble() : 4.0);
+    for (final n in measure.notes) {
       if (n.isRest) continue;
       actualPitched.add((
         measureIndex: mIdx,
-        startQuarter: n.startTick / 4.0,
-        durationQuarters: n.durationTicks / 4.0,
+        startQuarter: n.startTick / measureTpq,
+        durationQuarters: n.durationTicks / measureTpq,
         midiPitch: CanonicalPitchNotationCodec.noteNameToMidi(n.noteName),
         noteName: n.noteName,
         voice: n.voice,
