@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tunner/core/music_domain/instrument_clef.dart';
 import 'package:tunner/features/universal_importer/data/abc_score_parser.dart';
 import 'package:tunner/features/universal_importer/domain/canonical_abc_exporter.dart';
 
@@ -356,6 +357,99 @@ V:2 clef=bass
           score.measures[1].notes.where((n) => n.staff == 2).length,
           equals(1),
         );
+      },
+    );
+
+    test(
+      'preserves clef=perc and %%MIDI channel 10 on parse and roundtrip',
+      () async {
+        const percAbc = '''X: 6
+T: Drum Groove
+M: 4/4
+L: 1/4
+Q: 1/4=110
+K: C clef=perc
+%%MIDI channel 10
+F c F ^g |]''';
+
+        final parsed1 = await parser.parseScoreData(
+          bytes: Uint8List.fromList(utf8.encode(percAbc)),
+          fileName: 'drum.abc',
+        );
+        final pkg1 = parsed1.package;
+        expect(pkg1.tracks.single.isPercussion, isTrue);
+        expect(pkg1.tracks.single.midiChannel, equals(10));
+        expect(pkg1.instrumentParts.single.clef, InstrumentClef.percussion);
+        expect(pkg1.instrumentParts.single.midiChannel, equals(10));
+
+        final notes1 = pkg1.score.measures.single.notes;
+        expect(notes1.length, equals(4));
+        expect(notes1.every((n) => n.isPercussion), isTrue);
+        expect(notes1.map((n) => n.midiPitch), equals([36, 38, 36, 42]));
+
+        final exported = exporter.exportToAbc(pkg1);
+        expect(exported, contains('clef=perc'));
+        expect(exported, contains('%%MIDI channel 10'));
+
+        final parsed2 = await parser.parseScoreData(
+          bytes: Uint8List.fromList(utf8.encode(exported)),
+          fileName: 'drum_roundtrip.abc',
+        );
+        final notes2 = parsed2.package.score.measures.single.notes;
+        expect(notes2.length, equals(4));
+        expect(notes2.every((n) => n.isPercussion), isTrue);
+        expect(notes2.map((n) => n.midiPitch), equals([36, 38, 36, 42]));
+      },
+    );
+
+    test(
+      'preserves multi-voice percussion V: clef=perc alongside melodic voice',
+      () async {
+        const multiAbc = '''X: 7
+T: Melody and Drums
+M: 4/4
+L: 1/4
+K: C
+V:1 clef=treble
+V:2 clef=perc
+[V:1] C D E F |]
+[V:2]
+%%MIDI channel 10
+F c F ^g |]''';
+
+        final parsed1 = await parser.parseScoreData(
+          bytes: Uint8List.fromList(utf8.encode(multiAbc)),
+          fileName: 'multi_perc.abc',
+        );
+        final pkg1 = parsed1.package;
+        expect(pkg1.score.staffCount, equals(2));
+        expect(pkg1.tracks.length, equals(2));
+        expect(pkg1.tracks[0].isPercussion, isFalse);
+        expect(pkg1.tracks[1].isPercussion, isTrue);
+        expect(pkg1.tracks[1].midiChannel, equals(10));
+        expect(pkg1.instrumentParts[0].clef, InstrumentClef.treble);
+        expect(pkg1.instrumentParts[1].clef, InstrumentClef.percussion);
+
+        final m0 = pkg1.score.measures.single.notes;
+        final staff1 = m0.where((n) => n.staff == 1).toList();
+        final staff2 = m0.where((n) => n.staff == 2).toList();
+        expect(staff1.every((n) => !n.isPercussion), isTrue);
+        expect(staff2.every((n) => n.isPercussion), isTrue);
+        expect(staff2.map((n) => n.midiPitch), equals([36, 38, 36, 42]));
+
+        final exported = exporter.exportToAbc(pkg1);
+        expect(exported, contains('clef=perc'));
+        expect(exported, contains('%%MIDI channel 10'));
+
+        final parsed2 = await parser.parseScoreData(
+          bytes: Uint8List.fromList(utf8.encode(exported)),
+          fileName: 'multi_perc_roundtrip.abc',
+        );
+        final staff2Rt = parsed2.package.score.measures.single.notes
+            .where((n) => n.staff == 2)
+            .toList();
+        expect(staff2Rt.every((n) => n.isPercussion), isTrue);
+        expect(staff2Rt.map((n) => n.midiPitch), equals([36, 38, 36, 42]));
       },
     );
 

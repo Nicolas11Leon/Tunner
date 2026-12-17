@@ -34,92 +34,20 @@ class AbcScoreParser implements IScoreParserService {
   }) async {
     final content = utf8.decode(bytes, allowMalformed: true);
     final lines = const LineSplitter().convert(content);
+    final doc = AbcHeaderCodec.extractAbcHeaderAndLines(lines);
 
-    String title = 'Partitura ABC';
-    String composer = 'Desconocido';
-    AbcTempoSpec initialTempoSpec = (
-      bpm: 120.0,
-      beatUnit: theory.MusicalDuration.quarter,
+    final rawMusic = doc.melodyLines.join(' ');
+    final initialKeySpec = AbcVoiceAndKeyHelper.parseAbcKeySpec(
+      doc.keySignature,
     );
-    TimeSignature timeSignature = TimeSignature.commonTime44;
-    double unitLengthTicks960 = theory.ppq
-        .toDouble(); // 960 ticks = 1 negra (L: 1/4)
-    final melodyLines = <String>[];
-    final headerVoiceDecls = <AbcRawVoiceDecl>[];
-    String keySignature = 'C';
-    bool seenKeyHeader = false;
-
-    for (final rawLine in lines) {
-      final line = rawLine.trim();
-      if (line.isEmpty || line.startsWith('%')) {
-        continue; // Comentarios o lineas vacias
-      }
-
-      if (line.startsWith('T:')) {
-        title = line.substring(2).trim();
-      } else if (line.startsWith('C:')) {
-        composer = line.substring(2).trim();
-      } else if (line.startsWith('M:')) {
-        final parsedMeter = AbcVoiceAndKeyHelper.parseAbcMeter(
-          line.substring(2).trim(),
-          fallback: timeSignature,
-        );
-        if (!seenKeyHeader) {
-          timeSignature = parsedMeter;
-        } else {
-          melodyLines.add(
-            '[M:${parsedMeter.numerator}/${parsedMeter.denominator}]',
-          );
-        }
-      } else if (line.startsWith('L:')) {
-        final lenStr = line.substring(2).trim();
-        if (!seenKeyHeader) {
-          unitLengthTicks960 = AbcVoiceAndKeyHelper.parseUnitLengthTicks960(
-            lenStr,
-            fallback: unitLengthTicks960,
-          );
-        } else {
-          melodyLines.add('[L:$lenStr]');
-        }
-      } else if (line.startsWith('Q:')) {
-        final tempoStr = line.substring(2).trim();
-        if (!seenKeyHeader) {
-          final parsed = AbcHeaderCodec.parseAbcTempoSpec(tempoStr);
-          if (parsed != null) initialTempoSpec = parsed;
-        } else {
-          melodyLines.add('[Q:$tempoStr]');
-        }
-      } else if (line.startsWith('K:')) {
-        final rawKey = line.substring(2).trim();
-        if (!seenKeyHeader) {
-          keySignature = rawKey;
-          seenKeyHeader = true;
-        } else {
-          melodyLines.add('[K:$rawKey]');
-        }
-      } else if (line.startsWith('V:')) {
-        final rawVoice = line.substring(2).trim();
-        if (!seenKeyHeader) {
-          headerVoiceDecls.add(
-            AbcVoiceAndKeyHelper.parseVoiceDescriptor(rawVoice),
-          );
-        } else {
-          melodyLines.add('[V:$rawVoice]');
-        }
-      } else if (!RegExp(r'^[A-Za-z]:').hasMatch(line)) {
-        melodyLines.add(line);
-      }
-    }
-
-    final rawMusic = melodyLines.join(' ');
-    final initialKeySpec = AbcVoiceAndKeyHelper.parseAbcKeySpec(keySignature);
     final parsedMeasures = _parseScoreStreams(
       rawMusic,
-      unitLengthTicks960,
-      timeSignature,
+      doc.unitLengthTicks960,
+      doc.timeSignature,
       initialKeySpec: initialKeySpec,
-      initialTempoSpec: initialTempoSpec,
-      headerVoiceDecls: headerVoiceDecls,
+      initialTempoSpec: doc.initialTempoSpec,
+      headerVoiceDecls: doc.headerVoiceDecls,
+      headerMidiChannel: doc.headerMidiChannel,
     );
 
     if (parsedMeasures.measures.isEmpty) {
@@ -129,14 +57,15 @@ class AbcScoreParser implements IScoreParserService {
     }
 
     return AbcScoreParserNoteHelper.buildParsedScoreResult(
-      title: title,
-      composer: composer,
+      title: doc.title,
+      composer: doc.composer,
       measures: parsedMeasures.measures,
       usesPpq960: parsedMeasures.usesPpq960,
       staffCount: parsedMeasures.staffCount,
       keyMap: parsedMeasures.keyMap,
       primaryTranspose: parsedMeasures.primaryTranspose,
       tempoMap: parsedMeasures.tempoMap,
+      percussionStaves: parsedMeasures.percussionStaves,
     );
   }
 
@@ -147,6 +76,7 @@ class AbcScoreParser implements IScoreParserService {
     theory.KeyMap keyMap,
     int primaryTranspose,
     theory.TempoMap tempoMap,
+    Set<int> percussionStaves,
   })
   _parseScoreStreams(
     String rawMusic,
@@ -155,6 +85,7 @@ class AbcScoreParser implements IScoreParserService {
     required AbcKeySpec initialKeySpec,
     required AbcTempoSpec initialTempoSpec,
     required List<AbcRawVoiceDecl> headerVoiceDecls,
+    int? headerMidiChannel,
   }) {
     final split = AbcVoiceAndKeyHelper.splitMusicByVoice(
       rawMusic,
@@ -165,6 +96,7 @@ class AbcScoreParser implements IScoreParserService {
     final bool usesPpq960;
     final int staffCount;
     final theory.KeyMap keyMap;
+    final percussionStaves = <int>{};
     int primaryTranspose = initialKeySpec.transposeSemitones ?? 0;
     final tempoEvents = <theory.TempoEvent>[
       theory.TempoEvent(
@@ -181,11 +113,14 @@ class AbcScoreParser implements IScoreParserService {
         timeSignature,
         initialKeySpec: initialKeySpec,
         initialTransposeSemitones: primaryTranspose,
+        initialIsPercussion:
+            initialKeySpec.isPercussion || headerMidiChannel == 10,
       );
       measures960 = single.measures960;
       usesPpq960 = single.usesPpq960;
       staffCount = 1;
       primaryTranspose = single.effectiveTranspose;
+      if (single.isPercussion) percussionStaves.add(1);
       final defaultConcertFifths =
           AbcTranspositionHelper.concertFifthsFromWritten(
             initialKeySpec.fifths,
@@ -210,6 +145,10 @@ class AbcScoreParser implements IScoreParserService {
             voiceSpec.transposeSemitones ??
             initialKeySpec.transposeSemitones ??
             0;
+        final voiceIsPerc =
+            voiceSpec.clef == theory.ClefType.percussion ||
+            (voiceSpec.clef == null &&
+                (initialKeySpec.isPercussion || headerMidiChannel == 10));
         final voiceMusic = split.musicByVoiceId[voiceId] ?? '';
         final parsedVoice = _parseVoiceStreamToMeasures960(
           voiceMusic,
@@ -217,8 +156,10 @@ class AbcScoreParser implements IScoreParserService {
           timeSignature,
           initialKeySpec: initialKeySpec,
           initialTransposeSemitones: voiceTranspose,
+          initialIsPercussion: voiceIsPerc,
         );
         if (parsedVoice.measures960.isEmpty) continue;
+        if (parsedVoice.isPercussion) percussionStaves.add(voiceSpec.staff);
         if (parsedVoice.effectiveTranspose != 0) {
           firstNonZeroTranspose ??= parsedVoice.effectiveTranspose;
         }
@@ -257,6 +198,7 @@ class AbcScoreParser implements IScoreParserService {
         keyMap: keyMap,
         primaryTranspose: primaryTranspose,
         tempoMap: tempoMap,
+        percussionStaves: percussionStaves,
       );
     }
 
@@ -267,6 +209,7 @@ class AbcScoreParser implements IScoreParserService {
       keyMap: keyMap,
       primaryTranspose: primaryTranspose,
       tempoMap: tempoMap,
+      percussionStaves: percussionStaves,
     );
   }
 
@@ -276,6 +219,7 @@ class AbcScoreParser implements IScoreParserService {
     List<theory.KeyChange> keyChanges,
     int effectiveTranspose,
     List<theory.TempoEvent> tempoEvents,
+    bool isPercussion,
   })
   _parseVoiceStreamToMeasures960(
     String rawMusic,
@@ -283,6 +227,7 @@ class AbcScoreParser implements IScoreParserService {
     TimeSignature timeSignature, {
     required AbcKeySpec initialKeySpec,
     int initialTransposeSemitones = 0,
+    bool initialIsPercussion = false,
   }) {
     // Eliminar simbolos de acordes ("Am7") antes de tokenizar notas; las decoraciones (!pp!) se procesan en _parseNotesInBar
     final sanitizedMusic = rawMusic.replaceAll(RegExp(r'"[^"]*"'), ' ');
@@ -316,15 +261,17 @@ class AbcScoreParser implements IScoreParserService {
     var currentTimeSignature = timeSignature;
     var currentUnitLengthTicks960 = unitLengthTicks960;
     var currentKeySpec = initialKeySpec;
+    var currentIsPercussion = initialIsPercussion;
+    var sawPercussion = initialIsPercussion;
     final activeTiedNoteNames = <String>{};
 
-    final inlineFieldRegex = RegExp(r'\[([MLK]):([^\]]*)\]');
+    final inlineFieldRegex = RegExp(r'\[([MLK]|MIDI_CH):([^\]]*)\]');
 
     for (final rawBar in rawBarTokens) {
       var barContent = rawBar.trim();
       if (barContent.isEmpty) continue;
 
-      // Procesar campos inline [M:...], [L:...], [K:...] antes de parsear las notas del compas
+      // Procesar campos inline [M:...], [L:...], [K:...], [MIDI_CH:...] antes de parsear las notas
       for (final fieldMatch in inlineFieldRegex.allMatches(barContent)) {
         final fieldKey = fieldMatch.group(1)!;
         final fieldValue = fieldMatch.group(2)!.trim();
@@ -339,8 +286,20 @@ class AbcScoreParser implements IScoreParserService {
                 fieldValue,
                 fallback: currentUnitLengthTicks960,
               );
+        } else if (fieldKey == 'MIDI_CH') {
+          final ch = int.tryParse(fieldValue);
+          if (ch == 10) {
+            currentIsPercussion = true;
+            sawPercussion = true;
+          } else if (ch != null && !currentKeySpec.isPercussion) {
+            currentIsPercussion = false;
+          }
         } else if (fieldKey == 'K') {
           final nextKey = AbcVoiceAndKeyHelper.parseAbcKeySpec(fieldValue);
+          if (nextKey.isPercussion) {
+            currentIsPercussion = true;
+            sawPercussion = true;
+          }
           if (nextKey.transposeSemitones != null) {
             currentTranspose = nextKey.transposeSemitones!;
           }
@@ -386,6 +345,7 @@ class AbcScoreParser implements IScoreParserService {
         transposeSemitones: currentTranspose,
         concertFifths: currentConcertFifths,
         activeTiedNoteNames: activeTiedNoteNames,
+        isPercussion: currentIsPercussion,
       );
       if (barResult.notes.isNotEmpty) {
         if (barResult.requiresPpq960) {
@@ -419,6 +379,7 @@ class AbcScoreParser implements IScoreParserService {
       keyChanges: keyChanges,
       effectiveTranspose: currentTranspose,
       tempoEvents: tempoEvents,
+      isPercussion: sawPercussion,
     );
   }
 
@@ -431,6 +392,7 @@ class AbcScoreParser implements IScoreParserService {
     int transposeSemitones = 0,
     int concertFifths = 0,
     Set<String>? activeTiedNoteNames,
+    bool isPercussion = false,
   }) {
     final tiedNoteNames = activeTiedNoteNames ?? <String>{};
     final notes = <HierarchicalNote>[];
@@ -566,7 +528,7 @@ class AbcScoreParser implements IScoreParserService {
           final isRest = (noteChar == 'z' || noteChar == 'x');
           if (!isRest) {
             notes.add(
-              AbcScoreParserNoteHelper.buildTransposedNote(
+              AbcScoreParserNoteHelper.buildParsedAbcNote(
                 noteChar: noteChar,
                 octaveMod: octaveMod,
                 explicitAccidental: explicitAccidental,
@@ -578,6 +540,7 @@ class AbcScoreParser implements IScoreParserService {
                 durationTicks: noteDurationTicks960,
                 isTied: chordHasTrailingTie || innerTieMarker == '-',
                 tiedNoteNames: tiedNoteNames,
+                isPercussion: isPercussion,
                 dynamicMarking: pendingDynamic,
               ),
             );
@@ -644,7 +607,7 @@ class AbcScoreParser implements IScoreParserService {
           );
         } else {
           notes.add(
-            AbcScoreParserNoteHelper.buildTransposedNote(
+            AbcScoreParserNoteHelper.buildParsedAbcNote(
               noteChar: noteChar,
               octaveMod: octaveMod,
               explicitAccidental: explicitAccidental,
@@ -656,6 +619,7 @@ class AbcScoreParser implements IScoreParserService {
               durationTicks: durationTicks960,
               isTied: tieMarker == '-',
               tiedNoteNames: tiedNoteNames,
+              isPercussion: isPercussion,
               dynamicMarking: pendingDynamic,
             ),
           );

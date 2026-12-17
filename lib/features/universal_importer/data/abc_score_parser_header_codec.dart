@@ -2,10 +2,24 @@ import 'dart:convert';
 import 'dart:typed_data';
 import 'package:tunner/core/music_domain/score_tree.dart';
 import '../../../core/domain/theory/theory.dart' as theory;
+import '../domain/abc_percussion_helper.dart';
 import 'abc_voice_and_key_helper.dart';
 
 /// Especificacion interna de tempo resuelta desde una cabecera `Q:` o `[Q:...]`.
 typedef AbcTempoSpec = ({double bpm, theory.MusicalDuration beatUnit});
+
+/// Cabeceras y cuerpo normalizado extraidos de un archivo ABC.
+typedef AbcExtractedDocument = ({
+  String title,
+  String composer,
+  AbcTempoSpec initialTempoSpec,
+  TimeSignature timeSignature,
+  double unitLengthTicks960,
+  List<String> melodyLines,
+  List<AbcRawVoiceDecl> headerVoiceDecls,
+  String keySignature,
+  int? headerMidiChannel,
+});
 
 /// Utilidades de parseo de tempo para cabeceras y campos inline ABC (`Q:` / `[Q:...]`).
 abstract final class AbcHeaderCodec {
@@ -159,6 +173,106 @@ abstract final class AbcHeaderCodec {
       noteName: solfege,
       isTied: isTied,
       tieStop: tieStop,
+    );
+  }
+
+  /// Extrae cabeceras estandar, voces `V:`, directivas `%%MIDI channel` y lineas de musica.
+  static AbcExtractedDocument extractAbcHeaderAndLines(List<String> lines) {
+    String title = 'Partitura ABC';
+    String composer = 'Desconocido';
+    AbcTempoSpec initialTempoSpec = (
+      bpm: 120.0,
+      beatUnit: theory.MusicalDuration.quarter,
+    );
+    TimeSignature timeSignature = TimeSignature.commonTime44;
+    double unitLengthTicks960 = theory.ppq.toDouble();
+    final melodyLines = <String>[];
+    final headerVoiceDecls = <AbcRawVoiceDecl>[];
+    String keySignature = 'C';
+    int? headerMidiChannel;
+    bool seenKeyHeader = false;
+
+    for (final rawLine in lines) {
+      final line = rawLine.trim();
+      if (line.isEmpty) continue;
+      if (line.startsWith('%')) {
+        final midiCh = AbcPercussionHelper.parseMidiChannelDirective(line);
+        if (midiCh != null) {
+          if (!seenKeyHeader) {
+            headerMidiChannel = midiCh;
+          } else {
+            melodyLines.add('[MIDI_CH:$midiCh]');
+          }
+        }
+        continue;
+      }
+
+      if (line.startsWith('T:')) {
+        title = line.substring(2).trim();
+      } else if (line.startsWith('C:')) {
+        composer = line.substring(2).trim();
+      } else if (line.startsWith('M:')) {
+        final parsedMeter = AbcVoiceAndKeyHelper.parseAbcMeter(
+          line.substring(2).trim(),
+          fallback: timeSignature,
+        );
+        if (!seenKeyHeader) {
+          timeSignature = parsedMeter;
+        } else {
+          melodyLines.add(
+            '[M:${parsedMeter.numerator}/${parsedMeter.denominator}]',
+          );
+        }
+      } else if (line.startsWith('L:')) {
+        final lenStr = line.substring(2).trim();
+        if (!seenKeyHeader) {
+          unitLengthTicks960 = AbcVoiceAndKeyHelper.parseUnitLengthTicks960(
+            lenStr,
+            fallback: unitLengthTicks960,
+          );
+        } else {
+          melodyLines.add('[L:$lenStr]');
+        }
+      } else if (line.startsWith('Q:')) {
+        final tempoStr = line.substring(2).trim();
+        if (!seenKeyHeader) {
+          final parsed = parseAbcTempoSpec(tempoStr);
+          if (parsed != null) initialTempoSpec = parsed;
+        } else {
+          melodyLines.add('[Q:$tempoStr]');
+        }
+      } else if (line.startsWith('K:')) {
+        final rawKey = line.substring(2).trim();
+        if (!seenKeyHeader) {
+          keySignature = rawKey;
+          seenKeyHeader = true;
+        } else {
+          melodyLines.add('[K:$rawKey]');
+        }
+      } else if (line.startsWith('V:')) {
+        final rawVoice = line.substring(2).trim();
+        if (!seenKeyHeader) {
+          headerVoiceDecls.add(
+            AbcVoiceAndKeyHelper.parseVoiceDescriptor(rawVoice),
+          );
+        } else {
+          melodyLines.add('[V:$rawVoice]');
+        }
+      } else if (!RegExp(r'^[A-Za-z]:').hasMatch(line)) {
+        melodyLines.add(line);
+      }
+    }
+
+    return (
+      title: title,
+      composer: composer,
+      initialTempoSpec: initialTempoSpec,
+      timeSignature: timeSignature,
+      unitLengthTicks960: unitLengthTicks960,
+      melodyLines: melodyLines,
+      headerVoiceDecls: headerVoiceDecls,
+      keySignature: keySignature,
+      headerMidiChannel: headerMidiChannel,
     );
   }
 }

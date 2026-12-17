@@ -125,6 +125,7 @@ abstract final class AbcTranspositionHelper {
     return x == 0 ? 1 : x;
   }
 
+  /// Construye el mapa de alteraciones por paso (`F`, `C`, ...) para una armadura `fifths`.
   static Map<String, int> fifthsToAlterMap(int fifths) {
     const sharpOrder = ['F', 'C', 'G', 'D', 'A', 'E', 'B'];
     const flatOrder = ['B', 'E', 'A', 'D', 'G', 'C', 'F'];
@@ -141,6 +142,7 @@ abstract final class AbcTranspositionHelper {
     return map;
   }
 
+  /// Formatea una armadura `(fifths, mode)` a cabecera ABC (`C`, `Am`, `Ddor`, etc.).
   static String formatAbcKey(int fifths, theory.KeyMode mode) {
     if (mode == theory.KeyMode.major) {
       return fifthsToAbcKey(fifths);

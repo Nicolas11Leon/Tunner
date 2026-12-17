@@ -22,10 +22,7 @@ const Map<String, String> _musicXmlKnownDefects = {};
 
 const Map<String, String> _midiKnownDefects = {};
 
-const Map<String, String> _abcKnownDefects = {
-  'P29':
-      'Known defect TH-28 (A2-US-5.6): AbcScoreParser ignora clef=perc y %%MIDI channel 10',
-};
+const Map<String, String> _abcKnownDefects = {};
 
 void main() {
   const xmlParser = MusicXmlScoreParser();
@@ -185,6 +182,7 @@ void main() {
           piece: piece,
           stage: 'ABC (parse)',
           instrumentParts: parsed1.package.instrumentParts,
+          tracks: parsed1.package.tracks,
         );
 
         final exportedAbc = abcExporter.exportToAbc(parsed1.package);
@@ -198,6 +196,7 @@ void main() {
           piece: piece,
           stage: 'ABC (roundtrip)',
           instrumentParts: parsed2.package.instrumentParts,
+          tracks: parsed2.package.tracks,
           exportedAbc: exportedAbc,
         );
       }, skip: _abcKnownDefects[piece.id]);

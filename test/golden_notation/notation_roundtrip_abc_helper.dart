@@ -1,5 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tunner/core/music_domain/instrument_clef.dart';
 import 'package:tunner/core/music_domain/instrument_part_entity.dart';
+import 'package:tunner/core/music_domain/mixer_track_entity.dart';
 import 'package:tunner/features/sheet_music/domain/score_tree.dart';
 import 'package:tunner/features/universal_importer/domain/canonical_pitch_notation_codec.dart';
 
@@ -10,6 +12,7 @@ void assertAbcParsedScore({
   required CorpusPiece piece,
   required String stage,
   List<InstrumentPartEntity> instrumentParts = const [],
+  List<AudioTrack> tracks = const [],
   String? exportedAbc,
 }) {
   final exp = piece.expected;
@@ -50,9 +53,39 @@ void assertAbcParsedScore({
   }
 
   if (exp.isPercussion) {
-    fail(
-      '${piece.id} [$stage] ABC parser does not distinguish clef=perc / %%MIDI channel 10',
+    expect(
+      instrumentParts,
+      isNotEmpty,
+      reason: '${piece.id} [$stage] expected percussion instrumentPart',
     );
+    expect(
+      instrumentParts.any(
+        (p) => p.clef == InstrumentClef.percussion && p.midiChannel == 10,
+      ),
+      isTrue,
+      reason:
+          '${piece.id} [$stage] expected InstrumentClef.percussion with midiChannel=10',
+    );
+    if (tracks.isNotEmpty) {
+      expect(
+        tracks.any((t) => t.isPercussion && t.midiChannel == 10),
+        isTrue,
+        reason:
+            '${piece.id} [$stage] expected AudioTrack isPercussion=true with midiChannel=10',
+      );
+    }
+    if (exportedAbc != null) {
+      expect(
+        exportedAbc,
+        contains('clef=perc'),
+        reason: '${piece.id} [$stage] exported ABC missing clef=perc',
+      );
+      expect(
+        exportedAbc,
+        contains('%%MIDI channel 10'),
+        reason: '${piece.id} [$stage] exported ABC missing %%MIDI channel 10',
+      );
+    }
   }
   if (exp.isTransposing) {
     expect(
@@ -191,7 +224,7 @@ void assertAbcParsedScore({
         closeTo(en.durationQuarters * measureTpq, 0.01),
         reason: '${piece.id} [$stage] m$mIdx[$i] durationTicks',
       );
-      if (!en.isRest) {
+      if (!en.isRest && !en.isPercussion) {
         expect(
           an.noteName,
           equals(en.spelledNoteName),
@@ -202,6 +235,19 @@ void assertAbcParsedScore({
             CanonicalPitchNotationCodec.noteNameToMidi(an.noteName),
             equals(en.midiPitch),
             reason: '${piece.id} [$stage] m$mIdx[$i] midiPitch',
+          );
+        }
+      } else if (en.isPercussion) {
+        expect(
+          an.isPercussion,
+          isTrue,
+          reason: '${piece.id} [$stage] m$mIdx[$i] expected isPercussion=true',
+        );
+        if (en.midiPitch != null) {
+          expect(
+            an.midiPitch,
+            equals(en.midiPitch),
+            reason: '${piece.id} [$stage] m$mIdx[$i] percussion midiPitch',
           );
         }
       }
