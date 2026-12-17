@@ -110,30 +110,11 @@ class LocalProjectStorageRepository implements ProjectStorageRepository {
   @override
   Future<TunnerProjectPackage> loadProject(String filePath) async {
     final safePath = await _resolveAndValidatePathAsync(filePath);
-    final file = File(safePath);
-    final stat = await file.stat();
-    if (stat.type == FileSystemEntityType.notFound) {
-      throw FileSystemException('El archivo de proyecto no existe', safePath);
-    }
-    if (stat.type == FileSystemEntityType.link) {
-      throw FileSystemException(
-        'Acceso denegado: enlace simbolico no permitido',
-        filePath,
-      );
-    }
-    if (stat.type != FileSystemEntityType.file) {
-      throw FileSystemException(
-        'La ruta no corresponde a un archivo regular de proyecto',
-        safePath,
-      );
-    }
-    if (stat.size > maxFileReadBytes) {
-      throw FileSystemException(
-        'El archivo de proyecto excede el limite maximo de lectura permitido '
-        '(${stat.size} bytes > $maxFileReadBytes bytes)',
-        safePath,
-      );
-    }
+    final file = await _validateRegularFileForRead(
+      rawPath: filePath,
+      safePath: safePath,
+      entityLabel: 'proyecto',
+    );
     final bytes = await file.readAsBytes();
     final maxBytes = _codec.maxAllowedDecompressedBytes;
     return Isolate.run(
@@ -158,33 +139,11 @@ class LocalProjectStorageRepository implements ProjectStorageRepository {
   @override
   Future<TunnerToolPreset> loadToolPreset(String filePath) async {
     final safePath = await _resolveAndValidatePathAsync(filePath);
-    final file = File(safePath);
-    final stat = await file.stat();
-    if (stat.type == FileSystemEntityType.notFound) {
-      throw FileSystemException(
-        'El archivo de herramienta no existe',
-        safePath,
-      );
-    }
-    if (stat.type == FileSystemEntityType.link) {
-      throw FileSystemException(
-        'Acceso denegado: enlace simbolico no permitido',
-        filePath,
-      );
-    }
-    if (stat.type != FileSystemEntityType.file) {
-      throw FileSystemException(
-        'La ruta no corresponde a un archivo regular de herramienta',
-        safePath,
-      );
-    }
-    if (stat.size > maxFileReadBytes) {
-      throw FileSystemException(
-        'El archivo de herramienta excede el limite maximo de lectura permitido '
-        '(${stat.size} bytes > $maxFileReadBytes bytes)',
-        safePath,
-      );
-    }
+    final file = await _validateRegularFileForRead(
+      rawPath: filePath,
+      safePath: safePath,
+      entityLabel: 'herramienta',
+    );
     final bytes = await file.readAsBytes();
     final maxBytes = _codec.maxAllowedDecompressedBytes;
     return Isolate.run(
@@ -192,6 +151,73 @@ class LocalProjectStorageRepository implements ProjectStorageRepository {
         maxAllowedDecompressedBytes: maxBytes,
       ).decodeToolPreset(bytes),
     );
+  }
+
+  /// Verifica sin seguir enlaces simbólicos (`followLinks: false`) que [safePath]
+  /// sea un archivo regular existente, contenido canónicamente dentro del directorio
+  /// base efectivo (cuando está configurado) y dentro del límite [maxFileReadBytes].
+  Future<File> _validateRegularFileForRead({
+    required String rawPath,
+    required String safePath,
+    required String entityLabel,
+  }) async {
+    final entityType = await FileSystemEntity.type(
+      safePath,
+      followLinks: false,
+    );
+    if (entityType == FileSystemEntityType.notFound) {
+      throw FileSystemException(
+        'El archivo de $entityLabel no existe',
+        safePath,
+      );
+    }
+    if (entityType == FileSystemEntityType.link) {
+      throw FileSystemException(
+        'Acceso denegado: enlace simbolico no permitido',
+        rawPath,
+      );
+    }
+    if (entityType != FileSystemEntityType.file) {
+      throw FileSystemException(
+        'La ruta no corresponde a un archivo regular de $entityLabel',
+        safePath,
+      );
+    }
+
+    final file = File(safePath);
+    final effectiveBase = await _getEffectiveBaseDirectoryPath();
+    if (effectiveBase != null && effectiveBase.trim().isNotEmpty) {
+      final resolvedBase = await Directory(
+        effectiveBase,
+      ).resolveSymbolicLinks();
+      final resolvedTarget = await file.resolveSymbolicLinks();
+      final sep = Platform.pathSeparator;
+      final resolvedBaseWithSep = resolvedBase.endsWith(sep)
+          ? resolvedBase
+          : '$resolvedBase$sep';
+      if (!_pathStartsWith(resolvedTarget, resolvedBaseWithSep)) {
+        throw FileSystemException(
+          'Acceso denegado: ruta fuera del directorio base permitido (Path Traversal)',
+          rawPath,
+        );
+      }
+    }
+
+    final stat = await file.stat();
+    if (stat.type != FileSystemEntityType.file) {
+      throw FileSystemException(
+        'La ruta no corresponde a un archivo regular de $entityLabel',
+        safePath,
+      );
+    }
+    if (stat.size > maxFileReadBytes) {
+      throw FileSystemException(
+        'El archivo de $entityLabel excede el limite maximo de lectura permitido '
+        '(${stat.size} bytes > $maxFileReadBytes bytes)',
+        safePath,
+      );
+    }
+    return file;
   }
 
   @override
@@ -225,12 +251,33 @@ class LocalProjectStorageRepository implements ProjectStorageRepository {
     final targetFile = File(safePath);
     await targetFile.parent.create(recursive: true);
 
-    if (FileSystemEntity.typeSync(safePath, followLinks: false) ==
-        FileSystemEntityType.link) {
+    final targetType = await FileSystemEntity.type(
+      safePath,
+      followLinks: false,
+    );
+    if (targetType == FileSystemEntityType.link) {
       throw FileSystemException(
         'Acceso denegado: enlace simbolico no permitido',
         safePath,
       );
+    }
+    final effectiveBase = await _getEffectiveBaseDirectoryPath();
+    if (effectiveBase != null && effectiveBase.trim().isNotEmpty) {
+      final resolvedBase = await Directory(
+        effectiveBase,
+      ).resolveSymbolicLinks();
+      final resolvedParent = await targetFile.parent.resolveSymbolicLinks();
+      final sep = Platform.pathSeparator;
+      final resolvedBaseWithSep = resolvedBase.endsWith(sep)
+          ? resolvedBase
+          : '$resolvedBase$sep';
+      if (!(_pathsEqual(resolvedParent, resolvedBase) ||
+          _pathStartsWith(resolvedParent, resolvedBaseWithSep))) {
+        throw FileSystemException(
+          'Acceso denegado: ruta fuera del directorio base permitido (Path Traversal)',
+          safePath,
+        );
+      }
     }
 
     final tmpFile = File(
