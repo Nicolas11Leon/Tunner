@@ -5,7 +5,8 @@ enum InstrumentClef {
   alto('Clave de Do en 3a (Alto)', '𝄡'),
   tenor('Clave de Do en 4a (Tenor)', '𝄡'),
   treble8va('Clave de Sol octavada (Treble 8va)', '𝄞8'),
-  grandStaff('Gran Pentagrama (Sol + Fa)', '𝄞/𝄢');
+  grandStaff('Gran Pentagrama (Sol + Fa)', '𝄞/𝄢'),
+  percussion('Clave de Percusion', '𝄥');
 
   final String displayName;
   final String symbol;

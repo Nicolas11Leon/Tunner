@@ -134,6 +134,10 @@ class HierarchicalNote {
   dynamicMarking; // Marcacion dinamica expresiva (pp..ff), opcional
   final String? articulation; // Articulacion opcional (staccato, accent, etc.)
   final String? lyric; // Silaba o letra opcional asociada a la nota
+  final bool
+  isPercussion; // True si es nota de percusion no afinada (GM canal 10)
+  final int?
+  midiPitch; // Pitch MIDI explicito [0..127] (obligatorio para percusion)
 
   const HierarchicalNote({
     required this.startTick,
@@ -148,6 +152,8 @@ class HierarchicalNote {
     this.dynamicMarking,
     this.articulation,
     this.lyric,
+    this.isPercussion = false,
+    this.midiPitch,
   });
 
   /// Alias semantico de [isTied] indicando inicio o continuacion de ligadura.
@@ -173,6 +179,8 @@ class HierarchicalNote {
     String? dynamicMarking,
     String? articulation,
     String? lyric,
+    bool isPercussion = false,
+    int? midiPitch,
   }) {
     return HierarchicalNote(
       startTick: startTick,
@@ -187,6 +195,42 @@ class HierarchicalNote {
       dynamicMarking: dynamicMarking,
       articulation: articulation,
       lyric: lyric,
+      isPercussion: isPercussion,
+      midiPitch: midiPitch,
+    );
+  }
+
+  /// Crea una nota de percusion no afinada (GM canal 10 / 0-based 9).
+  factory HierarchicalNote.percussion({
+    required int startTick,
+    required int durationTicks,
+    required String noteName,
+    required int midiPitch,
+    bool isTied = false,
+    bool? tieStart,
+    bool tieStop = false,
+    int voice = 1,
+    int staff = 1,
+    int? velocity,
+    String? dynamicMarking,
+    String? articulation,
+    String? lyric,
+  }) {
+    return HierarchicalNote(
+      startTick: startTick,
+      durationTicks: durationTicks,
+      noteName: noteName,
+      isRest: false,
+      isTied: tieStart ?? isTied,
+      tieStop: tieStop,
+      voice: voice,
+      staff: staff,
+      velocity: velocity,
+      dynamicMarking: dynamicMarking,
+      articulation: articulation,
+      lyric: lyric,
+      isPercussion: true,
+      midiPitch: midiPitch,
     );
   }
 
@@ -242,6 +286,8 @@ class HierarchicalNote {
     String? dynamicMarking,
     String? articulation,
     String? lyric,
+    bool? isPercussion,
+    int? midiPitch,
   }) {
     return HierarchicalNote(
       startTick: startTick ?? this.startTick,
@@ -256,6 +302,8 @@ class HierarchicalNote {
       dynamicMarking: dynamicMarking ?? this.dynamicMarking,
       articulation: articulation ?? this.articulation,
       lyric: lyric ?? this.lyric,
+      isPercussion: isPercussion ?? this.isPercussion,
+      midiPitch: midiPitch ?? this.midiPitch,
     );
   }
 
@@ -272,6 +320,8 @@ class HierarchicalNote {
     if (dynamicMarking != null) 'dynamicMarking': dynamicMarking,
     if (articulation != null) 'articulation': articulation,
     if (lyric != null) 'lyric': lyric,
+    if (isPercussion) 'isPercussion': isPercussion,
+    if (midiPitch != null) 'midiPitch': midiPitch,
   };
 
   factory HierarchicalNote.fromMap(Map<String, dynamic> map) {
@@ -289,6 +339,8 @@ class HierarchicalNote {
           (map['dynamicMarking'] as String?) ?? (map['dynamic'] as String?),
       articulation: map['articulation'] as String?,
       lyric: map['lyric'] as String?,
+      isPercussion: map['isPercussion'] as bool? ?? false,
+      midiPitch: (map['midiPitch'] as num?)?.toInt(),
     );
   }
 
@@ -308,7 +360,9 @@ class HierarchicalNote {
           velocity == other.velocity &&
           dynamicMarking == other.dynamicMarking &&
           articulation == other.articulation &&
-          lyric == other.lyric;
+          lyric == other.lyric &&
+          isPercussion == other.isPercussion &&
+          midiPitch == other.midiPitch;
 
   @override
   int get hashCode => Object.hash(
@@ -324,6 +378,8 @@ class HierarchicalNote {
     dynamicMarking,
     articulation,
     lyric,
+    isPercussion,
+    midiPitch,
   );
 }
 

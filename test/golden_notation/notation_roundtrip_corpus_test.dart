@@ -20,10 +20,7 @@ import 'notation_roundtrip_musicxml_helper.dart';
 /// Every entry was verified by running the suite against the current parsers/exporters.
 const Map<String, String> _musicXmlKnownDefects = {};
 
-const Map<String, String> _midiKnownDefects = {
-  'P29':
-      'Known defect TH-21 (A2-US-5.4): MidiScoreParser importa el canal 10 de percusion como notas melodicas afinadas',
-};
+const Map<String, String> _midiKnownDefects = {};
 
 const Map<String, String> _abcKnownDefects = {
   'P24':
