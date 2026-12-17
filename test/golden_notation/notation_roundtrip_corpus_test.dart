@@ -37,10 +37,6 @@ const Map<String, String> _musicXmlKnownDefects = {
 };
 
 const Map<String, String> _midiKnownDefects = {
-  'P12':
-      'Known defect TH-22 (A2-US-5.4): MidiScoreParser trunca notas que cruzan la barra de compas sin dividirlas con ligadura (TH-16 A2-US-5.3)',
-  'P13':
-      'Known defect TH-22 (A2-US-5.4): MidiScoreParser trunca cadena ligada al cruzar la barra de compas sin ligadura (TH-16 A2-US-5.3)',
   'P18':
       'Known defect TH-24 (A2-US-5.4): MidiScoreParser cuantiza a semicorcheas enteras destruyendo tresillos de corcheas',
   'P19':
