@@ -62,12 +62,17 @@ class CanonicalAbcExporter {
         ? initialKeyChange.mode
         : theory.KeyMode.major;
 
+    final initialBpm =
+        (score.tempoMap != null && score.tempoMap!.events.isNotEmpty)
+        ? score.tempoMap!.quarterBpmAtTick(0).round().clamp(20, 300)
+        : score.baseBpm;
+
     buffer.writeln('X: 1');
     buffer.writeln('T: $title');
     buffer.writeln('C: $composer');
     buffer.writeln('M: ${ts.numerator}/${ts.denominator}');
     buffer.writeln('L: 1/4');
-    buffer.writeln('Q: 1/4=${score.baseBpm}');
+    buffer.writeln('Q: 1/4=$initialBpm');
     final keyHeader = _formatAbcKey(initialWrittenFifths, initialKeyMode);
     buffer.writeln(
       transpositionSemitones != 0
@@ -110,7 +115,8 @@ class CanonicalAbcExporter {
         );
       }
 
-      for (final stream in streams) {
+      for (int idx = 0; idx < streams.length; idx++) {
+        final stream = streams[idx];
         final staff = stream.$1;
         final voice = stream.$2;
         final voiceId = 'S${staff}V$voice';
@@ -121,6 +127,7 @@ class CanonicalAbcExporter {
           filterStaff: staff,
           filterVoice: voice,
           transpositionSemitones: transpositionSemitones,
+          emitTempoChanges: idx == 0,
         );
       }
     }
@@ -134,9 +141,13 @@ class CanonicalAbcExporter {
     required int? filterStaff,
     required int? filterVoice,
     int transpositionSemitones = 0,
+    bool emitTempoChanges = true,
   }) {
     final measures = score.measures;
     final measureTokens = <String>[];
+    final tempoEvents = emitTempoChanges
+        ? (score.tempoMap?.events ?? const <theory.TempoEvent>[])
+        : const <theory.TempoEvent>[];
     TimeSignature? previousTimeSignature;
     int? previousWrittenFifths;
     theory.KeyMode? previousKeyMode;
@@ -145,6 +156,8 @@ class CanonicalAbcExporter {
     for (int mIdx = 0; mIdx < measures.length; mIdx++) {
       final measure = measures[mIdx];
       final barBuffer = StringBuffer();
+      final measureStart960 = absTick960;
+      final measureEnd960 = absTick960 + measure.timeSignature.totalTicks960;
       final concertFifths = measure.keySignatureFifths.clamp(-7, 7);
       final writtenFifths = AbcTranspositionHelper.writtenFifthsFromConcert(
         concertFifths,
@@ -170,6 +183,21 @@ class CanonicalAbcExporter {
               keyMode != previousKeyMode)) {
         barBuffer.write('[K:${_formatAbcKey(writtenFifths, keyMode)}] ');
       }
+
+      final midBarTempos = <({int localTick960, int bpm})>[];
+      for (final ev in tempoEvents) {
+        if (ev.tick <= 0) continue;
+        if (ev.tick == measureStart960) {
+          barBuffer.write('[Q:1/4=${ev.quarterBpm.round().clamp(20, 300)}] ');
+        } else if (ev.tick > measureStart960 && ev.tick < measureEnd960) {
+          midBarTempos.add((
+            localTick960: ev.tick - measureStart960,
+            bpm: ev.quarterBpm.round().clamp(20, 300),
+          ));
+        }
+      }
+      var midTempoCursor = 0;
+
       previousTimeSignature = measure.timeSignature;
       previousWrittenFifths = writtenFifths;
       previousKeyMode = keyMode;
@@ -218,6 +246,12 @@ class CanonicalAbcExporter {
 
         int i = 0;
         while (i < events.length) {
+          final eventTick960 = _toTicks960(events[i].startTick, measureTpq);
+          while (midTempoCursor < midBarTempos.length &&
+              midBarTempos[midTempoCursor].localTick960 <= eventTick960) {
+            barBuffer.write('[Q:1/4=${midBarTempos[midTempoCursor].bpm}] ');
+            midTempoCursor++;
+          }
           final tupletMatch = _matchTupletRun(
             events: events,
             startIndex: i,
@@ -269,6 +303,10 @@ class CanonicalAbcExporter {
           );
           barBuffer.write(' ');
           i++;
+        }
+        while (midTempoCursor < midBarTempos.length) {
+          barBuffer.write('[Q:1/4=${midBarTempos[midTempoCursor].bpm}] ');
+          midTempoCursor++;
         }
       }
 

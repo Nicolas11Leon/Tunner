@@ -9,6 +9,7 @@ import 'package:tunner/core/music_domain/song_package_entity.dart';
 import '../domain/abc_transposition_helper.dart';
 import '../domain/i_score_parser_service.dart';
 import '../domain/parsed_score_result_entity.dart';
+import 'abc_score_parser_header_codec.dart';
 import 'abc_score_parser_note_helper.dart';
 import 'abc_voice_and_key_helper.dart';
 
@@ -16,6 +17,7 @@ import 'abc_voice_and_key_helper.dart';
 typedef _ParsedBarResult = ({
   List<HierarchicalNote> notes,
   bool requiresPpq960,
+  List<({int localTick960, AbcTempoSpec tempo})> tempoChanges,
 });
 
 /// Decodificador especializado para partituras en notacion de texto plano ABC (.abc).
@@ -27,7 +29,7 @@ class AbcScoreParser implements IScoreParserService {
 
   @override
   bool canParse(String fileName, Uint8List bytes) =>
-      AbcScoreParserNoteHelper.canParseAbc(fileName, bytes);
+      AbcHeaderCodec.canParseAbc(fileName, bytes);
 
   @override
   Future<ParsedScoreResult> parseScoreData({
@@ -39,7 +41,10 @@ class AbcScoreParser implements IScoreParserService {
 
     String title = 'Partitura ABC';
     String composer = 'Desconocido';
-    int bpm = 120;
+    AbcTempoSpec initialTempoSpec = (
+      bpm: 120.0,
+      beatUnit: theory.MusicalDuration.quarter,
+    );
     TimeSignature timeSignature = TimeSignature.commonTime44;
     double unitLengthTicks960 = theory.ppq
         .toDouble(); // 960 ticks = 1 negra (L: 1/4)
@@ -82,12 +87,11 @@ class AbcScoreParser implements IScoreParserService {
         }
       } else if (line.startsWith('Q:')) {
         final tempoStr = line.substring(2).trim();
-        final target = tempoStr.contains('=')
-            ? tempoStr.split('=').last.trim()
-            : tempoStr;
-        final match = RegExp(r'\d+').firstMatch(target);
-        if (match != null) {
-          bpm = (int.tryParse(match.group(0)!) ?? 120).clamp(20, 300);
+        if (!seenKeyHeader) {
+          final parsed = AbcHeaderCodec.parseAbcTempoSpec(tempoStr);
+          if (parsed != null) initialTempoSpec = parsed;
+        } else {
+          melodyLines.add('[Q:$tempoStr]');
         }
       } else if (line.startsWith('K:')) {
         final rawKey = line.substring(2).trim();
@@ -118,6 +122,7 @@ class AbcScoreParser implements IScoreParserService {
       unitLengthTicks960,
       timeSignature,
       initialKeySpec: initialKeySpec,
+      initialTempoSpec: initialTempoSpec,
       headerVoiceDecls: headerVoiceDecls,
     );
 
@@ -132,6 +137,11 @@ class AbcScoreParser implements IScoreParserService {
       (sum, m) => sum + m.notes.where((n) => !n.isRest).length,
     );
 
+    final bpm = parsedMeasures.tempoMap
+        .quarterBpmAtTick(0)
+        .round()
+        .clamp(20, 300);
+
     final score = HierarchicalScore(
       title: title,
       baseBpm: bpm,
@@ -144,6 +154,7 @@ class AbcScoreParser implements IScoreParserService {
           ? theory.ppq
           : theory.legacyTicksPerQuarter,
       keyMap: parsedMeasures.keyMap,
+      tempoMap: parsedMeasures.tempoMap,
     );
 
     return ParsedScoreResult(
@@ -190,12 +201,14 @@ class AbcScoreParser implements IScoreParserService {
     int staffCount,
     theory.KeyMap keyMap,
     int primaryTranspose,
+    theory.TempoMap tempoMap,
   })
   _parseScoreStreams(
     String rawMusic,
     double unitLengthTicks960,
     TimeSignature timeSignature, {
     required AbcKeySpec initialKeySpec,
+    required AbcTempoSpec initialTempoSpec,
     required List<AbcRawVoiceDecl> headerVoiceDecls,
   }) {
     final split = AbcVoiceAndKeyHelper.splitMusicByVoice(
@@ -208,6 +221,13 @@ class AbcScoreParser implements IScoreParserService {
     final int staffCount;
     final theory.KeyMap keyMap;
     int primaryTranspose = initialKeySpec.transposeSemitones ?? 0;
+    final tempoEvents = <theory.TempoEvent>[
+      theory.TempoEvent(
+        tick: 0,
+        bpm: initialTempoSpec.bpm,
+        beatUnit: initialTempoSpec.beatUnit,
+      ),
+    ];
 
     if (split == null) {
       final single = _parseVoiceStreamToMeasures960(
@@ -231,6 +251,7 @@ class AbcScoreParser implements IScoreParserService {
         defaultFifths: defaultConcertFifths,
         defaultMode: initialKeySpec.mode,
       );
+      tempoEvents.addAll(single.tempoEvents);
     } else {
       final resolvedVoices = AbcVoiceAndKeyHelper.resolveVoices(
         orderedVoiceIds: split.orderedVoiceIds,
@@ -256,6 +277,7 @@ class AbcScoreParser implements IScoreParserService {
         if (parsedVoice.effectiveTranspose != 0) {
           firstNonZeroTranspose ??= parsedVoice.effectiveTranspose;
         }
+        tempoEvents.addAll(parsedVoice.tempoEvents);
         voiceOutputs.add((
           spec: voiceSpec,
           measures960: parsedVoice.measures960,
@@ -276,31 +298,30 @@ class AbcScoreParser implements IScoreParserService {
       keyMap = merged.keyMap;
     }
 
-    // Proyeccion exacta a rejilla legacy 1/16 (4 ticks por negra) cuando no hay tuplas
-    final finalMeasures = usesPpq960
-        ? measures960
-        : [
-            for (final m in measures960)
-              m.copyWith(
-                ticksPerQuarter: theory.legacyTicksPerQuarter,
-                notes: [
-                  for (final n in m.notes)
-                    n.copyWith(
-                      startTick: n.startTick ~/ theory.legacyTickToPpq960Factor,
-                      durationTicks:
-                          (n.durationTicks ~/ theory.legacyTickToPpq960Factor)
-                              .clamp(1, 1 << 20),
-                    ),
-                ],
-              ),
-          ];
+    final tempoMap = theory.TempoMap.fromEvents(
+      tempoEvents,
+      defaultBpm:
+          initialTempoSpec.bpm * (initialTempoSpec.beatUnit.ticks / theory.ppq),
+    );
+
+    if (usesPpq960) {
+      return (
+        measures: measures960,
+        usesPpq960: true,
+        staffCount: staffCount,
+        keyMap: keyMap,
+        primaryTranspose: primaryTranspose,
+        tempoMap: tempoMap,
+      );
+    }
 
     return (
-      measures: finalMeasures,
-      usesPpq960: usesPpq960,
+      measures: AbcHeaderCodec.projectMeasures960ToLegacy(measures960),
+      usesPpq960: false,
       staffCount: staffCount,
       keyMap: keyMap,
       primaryTranspose: primaryTranspose,
+      tempoMap: tempoMap,
     );
   }
 
@@ -309,6 +330,7 @@ class AbcScoreParser implements IScoreParserService {
     bool usesPpq960,
     List<theory.KeyChange> keyChanges,
     int effectiveTranspose,
+    List<theory.TempoEvent> tempoEvents,
   })
   _parseVoiceStreamToMeasures960(
     String rawMusic,
@@ -346,6 +368,7 @@ class AbcScoreParser implements IScoreParserService {
     int measureIndex = 0;
     int absTick960 = 0;
     bool usesPpq960 = false;
+    final tempoEvents = <theory.TempoEvent>[];
 
     var currentTimeSignature = timeSignature;
     var currentUnitLengthTicks960 = unitLengthTicks960;
@@ -425,6 +448,15 @@ class AbcScoreParser implements IScoreParserService {
         if (barResult.requiresPpq960) {
           usesPpq960 = true;
         }
+        for (final tc in barResult.tempoChanges) {
+          tempoEvents.add(
+            theory.TempoEvent(
+              tick: absTick960 + tc.localTick960,
+              bpm: tc.tempo.bpm,
+              beatUnit: tc.tempo.beatUnit,
+            ),
+          );
+        }
         rawMeasures960.add(
           MeasureEntity(
             index: measureIndex++,
@@ -443,6 +475,7 @@ class AbcScoreParser implements IScoreParserService {
       usesPpq960: usesPpq960,
       keyChanges: keyChanges,
       effectiveTranspose: currentTranspose,
+      tempoEvents: tempoEvents,
     );
   }
 
@@ -458,6 +491,8 @@ class AbcScoreParser implements IScoreParserService {
   }) {
     final tiedNoteNames = activeTiedNoteNames ?? <String>{};
     final notes = <HierarchicalNote>[];
+    final tempoChanges = <({int localTick960, AbcTempoSpec tempo})>[];
+    final inlineTempoRegex = RegExp(r'\[Q:([^\]]*)\]');
     final safeMaxTicks960 = maxTicks960 > 0 ? maxTicks960 : 4 * theory.ppq;
     final maxSingleNoteTicks960 = safeMaxTicks960 > 4 * theory.ppq
         ? safeMaxTicks960
@@ -485,6 +520,18 @@ class AbcScoreParser implements IScoreParserService {
     int tupletNormalQ = 1;
 
     while (pos < barText.length) {
+      final tempoMatch = inlineTempoRegex.matchAsPrefix(barText, pos);
+      if (tempoMatch != null) {
+        final parsedTempo = AbcHeaderCodec.parseAbcTempoSpec(
+          tempoMatch.group(1)!,
+        );
+        if (parsedTempo != null) {
+          tempoChanges.add((localTick960: intCursor960, tempo: parsedTempo));
+        }
+        pos = tempoMatch.end;
+        continue;
+      }
+
       final tupletMatch = tupletRegex.matchAsPrefix(barText, pos);
       if (tupletMatch != null) {
         final p = int.tryParse(tupletMatch.group(1)!) ?? 0;
@@ -673,7 +720,11 @@ class AbcScoreParser implements IScoreParserService {
     }
 
     if (notes.isEmpty) {
-      return const (notes: <HierarchicalNote>[], requiresPpq960: false);
+      return const (
+        notes: <HierarchicalNote>[],
+        requiresPpq960: false,
+        tempoChanges: <({int localTick960, AbcTempoSpec tempo})>[],
+      );
     }
 
     // Rellenar con silencio canonico si el compas no alcanza safeMaxTicks960
@@ -691,6 +742,10 @@ class AbcScoreParser implements IScoreParserService {
       );
     }
 
-    return (notes: notes, requiresPpq960: requiresPpq960);
+    return (
+      notes: notes,
+      requiresPpq960: requiresPpq960,
+      tempoChanges: tempoChanges,
+    );
   }
 }

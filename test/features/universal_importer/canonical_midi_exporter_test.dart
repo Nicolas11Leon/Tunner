@@ -1,5 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tunner/core/music_domain/instrument_clef.dart';
 import 'package:tunner/features/sheet_music/domain/score_tree.dart';
+import 'package:tunner/features/universal_importer/data/midi_score_parser.dart';
 import 'package:tunner/features/universal_importer/domain/canonical_midi_exporter.dart';
 
 void main() {
@@ -97,6 +99,71 @@ void main() {
         expect(bytes[bytes.length - 3], 0xFF);
         expect(bytes[bytes.length - 2], 0x2F);
         expect(bytes[bytes.length - 1], 0x00);
+      },
+    );
+
+    test(
+      'Preserves GM channel 10 (0-based 9) percussion across MIDI export and re-import',
+      () async {
+        const parser = MidiScoreParser();
+        final percScore = HierarchicalScore(
+          title: 'Percussion Test',
+          baseBpm: 110,
+          staffCount: 1,
+          measures: [
+            MeasureEntity(
+              index: 0,
+              timeSignature: TimeSignature.commonTime44,
+              notes: [
+                HierarchicalNote.percussion(
+                  startTick: 0,
+                  durationTicks: 4,
+                  noteName: 'Bass Drum 1',
+                  midiPitch: 36,
+                ),
+                HierarchicalNote.percussion(
+                  startTick: 4,
+                  durationTicks: 4,
+                  noteName: 'Acoustic Snare',
+                  midiPitch: 38,
+                ),
+                HierarchicalNote.percussion(
+                  startTick: 8,
+                  durationTicks: 4,
+                  noteName: 'Closed Hi Hat',
+                  midiPitch: 42,
+                ),
+                HierarchicalNote.rest(startTick: 12, durationTicks: 4),
+              ],
+            ),
+          ],
+        );
+
+        final exported = exporter.exportScore(
+          score: percScore,
+          trackName: 'Percussion Test',
+        );
+        // Program Change on channel 9 (0xC9), NoteOn on channel 9 (0x99), NoteOff on channel 9 (0x89)
+        expect(exported.contains(0xC9), isTrue);
+        expect(exported.contains(0x99), isTrue);
+        expect(exported.contains(0x89), isTrue);
+
+        final reparsed = await parser.parseScoreData(
+          bytes: exported,
+          fileName: 'perc_roundtrip.mid',
+        );
+        expect(reparsed.package.tracks.first.isPercussion, isTrue);
+        expect(reparsed.package.tracks.first.midiChannel, equals(10));
+        expect(
+          reparsed.package.instrumentParts.first.clef,
+          equals(InstrumentClef.percussion),
+        );
+        final notes = reparsed.package.score.measures.first.notes
+            .where((n) => !n.isRest)
+            .toList();
+        expect(notes.length, equals(3));
+        expect(notes.every((n) => n.isPercussion), isTrue);
+        expect(notes.map((n) => n.midiPitch).toList(), equals([36, 38, 42]));
       },
     );
   });

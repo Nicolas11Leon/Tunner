@@ -18,23 +18,11 @@ import 'notation_roundtrip_musicxml_helper.dart';
 
 /// Verified known defects per corpus piece ID and roundtrip stage.
 /// Every entry was verified by running the suite against the current parsers/exporters.
-const Map<String, String> _musicXmlKnownDefects = {
-  'P27':
-      'Known defect TH-14 (A2-US-5.1): MusicXmlScoreParser solo conserva un BPM global y pierde cambios de tempo intra-partitura',
-  'P28':
-      'Known defect TH-09 (A2-US-5.1): MusicXmlScoreParser descarta <dynamics> expresivas',
-  'P29':
-      'Known defect TH-12 (A2-US-5.1): MusicXmlScoreParser ignora <unpitched> y clave de percusion',
-};
+const Map<String, String> _musicXmlKnownDefects = {};
 
-const Map<String, String> _midiKnownDefects = {
-  'P29':
-      'Known defect TH-21 (A2-US-5.4): MidiScoreParser importa el canal 10 de percusion como notas melodicas afinadas',
-};
+const Map<String, String> _midiKnownDefects = {};
 
 const Map<String, String> _abcKnownDefects = {
-  'P27':
-      'Known defect TH-28 (A2-US-5.6): AbcScoreParser descarta cambios de tempo inline [Q:1/4=...]',
   'P28':
       'Known defect TH-28 (A2-US-5.6): AbcScoreParser elimina decoraciones dinamicas !pp!/!mf!/!ff!',
   'P29':
