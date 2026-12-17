@@ -1,6 +1,7 @@
 import '../../../core/domain/theory/theory.dart' as theory;
 import 'package:tunner/core/music_domain/score_tree.dart';
 import 'package:tunner/core/music_domain/song_package_entity.dart';
+import 'abc_transposition_helper.dart';
 import 'canonical_pitch_notation_codec.dart';
 
 /// Grupo de notas/silencios/acordes agrupados en un mismo `startTick` dentro de un compas.
@@ -21,10 +22,14 @@ class CanonicalAbcExporter {
 
   /// Exporta un [SongPackage] a una cadena formateada en estandar ABC.
   String exportToAbc(SongPackage package) {
+    final transpositionSemitones = package.instrumentParts.length == 1
+        ? package.instrumentParts.first.transpositionSemitones
+        : 0;
     return exportScore(
       score: package.score,
       title: package.title,
       composer: package.composer,
+      transpositionSemitones: transpositionSemitones,
     );
   }
 
@@ -34,6 +39,7 @@ class CanonicalAbcExporter {
     required HierarchicalScore score,
     String title = 'Composición Tunner',
     String composer = 'Tunner Music Studio',
+    int transpositionSemitones = 0,
   }) {
     final buffer = StringBuffer();
 
@@ -44,6 +50,11 @@ class CanonicalAbcExporter {
     final initialKeyFifths = score.measures.isNotEmpty
         ? score.measures.first.keySignatureFifths.clamp(-7, 7)
         : 0;
+    final initialWrittenFifths =
+        AbcTranspositionHelper.writtenFifthsFromConcert(
+          initialKeyFifths,
+          transpositionSemitones,
+        );
     final initialKeyChange = score.keyMap?.keyAtTick(0);
     final initialKeyMode =
         (initialKeyChange != null &&
@@ -62,7 +73,12 @@ class CanonicalAbcExporter {
     buffer.writeln('M: ${ts.numerator}/${ts.denominator}');
     buffer.writeln('L: 1/4');
     buffer.writeln('Q: 1/4=$initialBpm');
-    buffer.writeln('K: ${_formatAbcKey(initialKeyFifths, initialKeyMode)}');
+    final keyHeader = _formatAbcKey(initialWrittenFifths, initialKeyMode);
+    buffer.writeln(
+      transpositionSemitones != 0
+          ? 'K: $keyHeader transpose=$transpositionSemitones'
+          : 'K: $keyHeader',
+    );
 
     // Detectar flujos unicos (staff, voice) presentes en toda la partitura
     final streamSet = <(int, int)>{};
@@ -85,6 +101,7 @@ class CanonicalAbcExporter {
         score: score,
         filterStaff: null,
         filterVoice: null,
+        transpositionSemitones: transpositionSemitones,
       );
     } else {
       // Declarar cada voz con su clave (clef=treble para staff 1, clef=bass para staff >= 2)
@@ -109,6 +126,7 @@ class CanonicalAbcExporter {
           score: score,
           filterStaff: staff,
           filterVoice: voice,
+          transpositionSemitones: transpositionSemitones,
           emitTempoChanges: idx == 0,
         );
       }
@@ -122,6 +140,7 @@ class CanonicalAbcExporter {
     required HierarchicalScore score,
     required int? filterStaff,
     required int? filterVoice,
+    int transpositionSemitones = 0,
     bool emitTempoChanges = true,
   }) {
     final measures = score.measures;
@@ -130,7 +149,7 @@ class CanonicalAbcExporter {
         ? (score.tempoMap?.events ?? const <theory.TempoEvent>[])
         : const <theory.TempoEvent>[];
     TimeSignature? previousTimeSignature;
-    int? previousKeyFifths;
+    int? previousWrittenFifths;
     theory.KeyMode? previousKeyMode;
     int absTick960 = 0;
 
@@ -139,9 +158,13 @@ class CanonicalAbcExporter {
       final barBuffer = StringBuffer();
       final measureStart960 = absTick960;
       final measureEnd960 = absTick960 + measure.timeSignature.totalTicks960;
-      final keyFifths = measure.keySignatureFifths.clamp(-7, 7);
+      final concertFifths = measure.keySignatureFifths.clamp(-7, 7);
+      final writtenFifths = AbcTranspositionHelper.writtenFifthsFromConcert(
+        concertFifths,
+        transpositionSemitones,
+      );
       final mappedKey = score.keyMap?.keyAtTick(absTick960);
-      final keyMode = (mappedKey != null && mappedKey.fifths == keyFifths)
+      final keyMode = (mappedKey != null && mappedKey.fifths == concertFifths)
           ? mappedKey.mode
           : theory.KeyMode.major;
 
@@ -156,8 +179,9 @@ class CanonicalAbcExporter {
         barBuffer.write('[M:${mts.numerator}/${mts.denominator}] ');
       }
       if (mIdx > 0 &&
-          (keyFifths != previousKeyFifths || keyMode != previousKeyMode)) {
-        barBuffer.write('[K:${_formatAbcKey(keyFifths, keyMode)}] ');
+          (writtenFifths != previousWrittenFifths ||
+              keyMode != previousKeyMode)) {
+        barBuffer.write('[K:${_formatAbcKey(writtenFifths, keyMode)}] ');
       }
 
       final midBarTempos = <({int localTick960, int bpm})>[];
@@ -175,11 +199,11 @@ class CanonicalAbcExporter {
       var midTempoCursor = 0;
 
       previousTimeSignature = measure.timeSignature;
-      previousKeyFifths = keyFifths;
+      previousWrittenFifths = writtenFifths;
       previousKeyMode = keyMode;
 
-      // Estado de alteraciones por (step, octave) en este compas, inicializado desde la armadura.
-      final keyAlterByStep = _fifthsToAlterMap(keyFifths);
+      // Estado de alteraciones por (step, octave) en este compas, inicializado desde la armadura escrita.
+      final keyAlterByStep = _fifthsToAlterMap(writtenFifths);
       final barAlterState = <(String step, int octave), int>{};
 
       final voiceNotes = (filterStaff == null && filterVoice == null)
@@ -190,7 +214,7 @@ class CanonicalAbcExporter {
 
       if (voiceNotes.isEmpty) {
         barBuffer.write(
-          'z${_ticks960ToDuration(measure.timeSignature.totalTicks960)}',
+          'z${AbcTranspositionHelper.ticks960ToDuration(measure.timeSignature.totalTicks960)}',
         );
       } else {
         final groupedByTick = <int, List<HierarchicalNote>>{};
@@ -258,6 +282,8 @@ class CanonicalAbcExporter {
                 overrideUniformTicks960: nominalTicks960,
                 keyAlterByStep: keyAlterByStep,
                 barAlterState: barAlterState,
+                transpositionSemitones: transpositionSemitones,
+                writtenFifths: writtenFifths,
               );
               barBuffer.write(' ');
             }
@@ -272,6 +298,8 @@ class CanonicalAbcExporter {
             overrideUniformTicks960: null,
             keyAlterByStep: keyAlterByStep,
             barAlterState: barAlterState,
+            transpositionSemitones: transpositionSemitones,
+            writtenFifths: writtenFifths,
           );
           barBuffer.write(' ');
           i++;
@@ -286,7 +314,7 @@ class CanonicalAbcExporter {
       measureTokens.add(
         barStr.isNotEmpty
             ? barStr
-            : 'z${_ticks960ToDuration(measure.timeSignature.totalTicks960)}',
+            : 'z${AbcTranspositionHelper.ticks960ToDuration(measure.timeSignature.totalTicks960)}',
       );
       absTick960 += measure.timeSignature.totalTicks960;
     }
@@ -317,6 +345,8 @@ class CanonicalAbcExporter {
     required int? overrideUniformTicks960,
     required Map<String, int> keyAlterByStep,
     required Map<(String, int), int> barAlterState,
+    int transpositionSemitones = 0,
+    int writtenFifths = 0,
   }) {
     final pitchedNotes = event.pitchedNotes;
     if (pitchedNotes.length > 1) {
@@ -337,6 +367,8 @@ class CanonicalAbcExporter {
               pNote.noteName,
               keyAlterByStep: keyAlterByStep,
               barAlterState: barAlterState,
+              transpositionSemitones: transpositionSemitones,
+              writtenFifths: writtenFifths,
             ),
           );
           if (!allTied && pNote.isTied) {
@@ -344,7 +376,7 @@ class CanonicalAbcExporter {
           }
         }
         barBuffer.write(']');
-        barBuffer.write(_ticks960ToDuration(firstDur960));
+        barBuffer.write(AbcTranspositionHelper.ticks960ToDuration(firstDur960));
         if (allTied) {
           barBuffer.write('-');
         }
@@ -357,6 +389,8 @@ class CanonicalAbcExporter {
               overrideTicks960: null,
               keyAlterByStep: keyAlterByStep,
               barAlterState: barAlterState,
+              transpositionSemitones: transpositionSemitones,
+              writtenFifths: writtenFifths,
             ),
           );
         }
@@ -370,6 +404,8 @@ class CanonicalAbcExporter {
           overrideTicks960: overrideUniformTicks960,
           keyAlterByStep: keyAlterByStep,
           barAlterState: barAlterState,
+          transpositionSemitones: transpositionSemitones,
+          writtenFifths: writtenFifths,
         ),
       );
     } else {
@@ -377,7 +413,7 @@ class CanonicalAbcExporter {
       final dur960 =
           overrideUniformTicks960 ??
           _toTicks960(restNote.durationTicks, measureTpq);
-      barBuffer.write('z${_ticks960ToDuration(dur960)}');
+      barBuffer.write('z${AbcTranspositionHelper.ticks960ToDuration(dur960)}');
     }
   }
 
@@ -422,7 +458,7 @@ class CanonicalAbcExporter {
     int ticks960,
     TimeSignature ts,
   ) {
-    final g = _gcd(ticks960, theory.ppq);
+    final g = AbcTranspositionHelper.gcd(ticks960, theory.ppq);
     final den = theory.ppq ~/ g;
     if (_isPowerOfTwo(den)) return null;
 
@@ -477,7 +513,7 @@ class CanonicalAbcExporter {
 
   static bool _isPowerOfTwoDenominator(int ticks960) {
     if (ticks960 <= 0) return false;
-    final g = _gcd(ticks960, theory.ppq);
+    final g = AbcTranspositionHelper.gcd(ticks960, theory.ppq);
     final den = theory.ppq ~/ g;
     return _isPowerOfTwo(den);
   }
@@ -576,10 +612,12 @@ class CanonicalAbcExporter {
     required int? overrideTicks960,
     required Map<String, int> keyAlterByStep,
     required Map<(String, int), int> barAlterState,
+    int transpositionSemitones = 0,
+    int writtenFifths = 0,
   }) {
     final dur960 =
         overrideTicks960 ?? _toTicks960(note.durationTicks, measureTpq);
-    final durationStr = _ticks960ToDuration(dur960);
+    final durationStr = AbcTranspositionHelper.ticks960ToDuration(dur960);
     if (_isRestNote(note)) {
       return 'z$durationStr';
     }
@@ -588,6 +626,8 @@ class CanonicalAbcExporter {
       note.noteName,
       keyAlterByStep: keyAlterByStep,
       barAlterState: barAlterState,
+      transpositionSemitones: transpositionSemitones,
+      writtenFifths: writtenFifths,
     );
     return '$pitch$durationStr$tieSuffix';
   }
@@ -596,8 +636,19 @@ class CanonicalAbcExporter {
     String noteName, {
     required Map<String, int> keyAlterByStep,
     required Map<(String, int), int> barAlterState,
+    int transpositionSemitones = 0,
+    int writtenFifths = 0,
   }) {
-    final parsed = _parseSolfegeNote(noteName);
+    final effectiveNoteName = transpositionSemitones == 0
+        ? noteName
+        : AbcTranspositionHelper.transposeNoteName(
+            noteName: noteName,
+            transposeSemitones: -transpositionSemitones,
+            targetFifths: writtenFifths,
+          );
+    final parsed = CanonicalPitchNotationCodec.parseOrDefault(
+      effectiveNoteName,
+    );
     final buffer = StringBuffer();
 
     final effectiveAlter =
@@ -635,38 +686,5 @@ class CanonicalAbcExporter {
     }
 
     return buffer.toString();
-  }
-
-  /// Convierte ticks en resolucion `PPQ = 960` a sufijo de duracion ABC relativo a `L: 1/4`.
-  String _ticks960ToDuration(int ticks960) {
-    if (ticks960 <= 0) return '';
-    final g = _gcd(ticks960, theory.ppq);
-    final num = ticks960 ~/ g;
-    final den = theory.ppq ~/ g;
-
-    if (den == 1) {
-      return num == 1 ? '' : '$num';
-    }
-    if (num == 1 &&
-        (den == 2 || den == 4 || den == 8 || den == 16 || den == 32)) {
-      return '/$den';
-    }
-    return '$num/$den';
-  }
-
-  static int _gcd(int a, int b) {
-    var x = a.abs();
-    var y = b.abs();
-    while (y != 0) {
-      final t = x % y;
-      x = y;
-      y = t;
-    }
-    return x == 0 ? 1 : x;
-  }
-
-  ({String step, int alter, int octave}) _parseSolfegeNote(String rawName) {
-    final parsed = CanonicalPitchNotationCodec.parseOrDefault(rawName);
-    return (step: parsed.step, alter: parsed.alter, octave: parsed.octave);
   }
 }

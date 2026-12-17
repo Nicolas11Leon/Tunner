@@ -23,12 +23,6 @@ const Map<String, String> _musicXmlKnownDefects = {};
 const Map<String, String> _midiKnownDefects = {};
 
 const Map<String, String> _abcKnownDefects = {
-  'P24':
-      'Known defect TH-28 (A2-US-5.6): AbcScoreParser ignora transpose= en cabecera K:/V:',
-  'P25':
-      'Known defect TH-28 (A2-US-5.6): AbcScoreParser ignora transpose= en cabecera K:/V:',
-  'P26':
-      'Known defect TH-28 (A2-US-5.6): AbcScoreParser ignora transpose= en cabecera K:/V:',
   'P28':
       'Known defect TH-28 (A2-US-5.6): AbcScoreParser elimina decoraciones dinamicas !pp!/!mf!/!ff!',
   'P29':
@@ -192,6 +186,7 @@ void main() {
           score: parsed1.package.score,
           piece: piece,
           stage: 'ABC (parse)',
+          instrumentParts: parsed1.package.instrumentParts,
         );
 
         final exportedAbc = abcExporter.exportToAbc(parsed1.package);
@@ -204,6 +199,8 @@ void main() {
           score: parsed2.package.score,
           piece: piece,
           stage: 'ABC (roundtrip)',
+          instrumentParts: parsed2.package.instrumentParts,
+          exportedAbc: exportedAbc,
         );
       }, skip: _abcKnownDefects[piece.id]);
     }
