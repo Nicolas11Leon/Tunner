@@ -216,6 +216,7 @@ class RealSheetMusicPainter extends CustomPainter {
       InstrumentClef.treble => 30,
       InstrumentClef.treble8va => 37,
       InstrumentClef.grandStaff => absStep >= 28 ? 30 : 18,
+      InstrumentClef.percussion => 30,
     };
     return absStep - refStep;
   }
@@ -292,6 +293,7 @@ class RealSheetMusicPainter extends CustomPainter {
       InstrumentClef.treble => 30,
       InstrumentClef.treble8va => 37,
       InstrumentClef.grandStaff => 30,
+      InstrumentClef.percussion => 30,
     };
 
     final int absStep = (refStep + step).clamp(7, 55);
