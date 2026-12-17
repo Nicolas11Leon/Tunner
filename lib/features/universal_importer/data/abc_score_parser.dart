@@ -9,6 +9,7 @@ import 'package:tunner/core/music_domain/song_package_entity.dart';
 import '../domain/abc_transposition_helper.dart';
 import '../domain/i_score_parser_service.dart';
 import '../domain/parsed_score_result_entity.dart';
+import 'abc_score_parser_note_helper.dart';
 import 'abc_voice_and_key_helper.dart';
 
 /// Resultado interno del parseo de un compas en resolucion `PPQ = 960`.
@@ -25,20 +26,8 @@ class AbcScoreParser implements IScoreParserService {
   const AbcScoreParser();
 
   @override
-  bool canParse(String fileName, Uint8List bytes) {
-    final lower = fileName.toLowerCase();
-    if (lower.endsWith('.abc')) {
-      return true;
-    }
-    // Deteccion por cabeceras tipicas en las primeras lineas
-    if (bytes.isNotEmpty) {
-      final text = utf8.decode(bytes.take(500).toList(), allowMalformed: true);
-      return text.contains(RegExp(r'(^|\n)X:\s*\d+', multiLine: true)) ||
-          (text.contains(RegExp(r'(^|\n)K:\s*[A-Ga-g]', multiLine: true)) &&
-              text.contains(RegExp(r'(^|\n)T:', multiLine: true)));
-    }
-    return false;
-  }
+  bool canParse(String fileName, Uint8List bytes) =>
+      AbcScoreParserNoteHelper.canParseAbc(fileName, bytes);
 
   @override
   Future<ParsedScoreResult> parseScoreData({
@@ -582,29 +571,19 @@ class AbcScoreParser implements IScoreParserService {
 
           final isRest = (noteChar == 'z' || noteChar == 'x');
           if (!isRest) {
-            final solfege = AbcVoiceAndKeyHelper.resolveAbcNoteName(
-              noteChar: noteChar,
-              octaveMod: octaveMod,
-              explicitAccidental: explicitAccidental,
-              barAccidentals: barAccidentals,
-              keyAccidentals: keyAccidentals,
-              transposeSemitones: transposeSemitones,
-              concertFifths: concertFifths,
-            );
-            final isTied = chordHasTrailingTie || innerTieMarker == '-';
-            final tieStop = tiedNoteNames.contains(solfege);
-            if (isTied) {
-              tiedNoteNames.add(solfege);
-            } else {
-              tiedNoteNames.remove(solfege);
-            }
             notes.add(
-              HierarchicalNote.note(
+              AbcScoreParserNoteHelper.buildTransposedNote(
+                noteChar: noteChar,
+                octaveMod: octaveMod,
+                explicitAccidental: explicitAccidental,
+                barAccidentals: barAccidentals,
+                keyAccidentals: keyAccidentals,
+                transposeSemitones: transposeSemitones,
+                concertFifths: concertFifths,
                 startTick: chordStartTick960,
                 durationTicks: noteDurationTicks960,
-                noteName: solfege,
-                isTied: isTied,
-                tieStop: tieStop,
+                isTied: chordHasTrailingTie || innerTieMarker == '-',
+                tiedNoteNames: tiedNoteNames,
               ),
             );
           } else {
@@ -668,29 +647,19 @@ class AbcScoreParser implements IScoreParserService {
             ),
           );
         } else {
-          final solfege = AbcVoiceAndKeyHelper.resolveAbcNoteName(
-            noteChar: noteChar,
-            octaveMod: octaveMod,
-            explicitAccidental: explicitAccidental,
-            barAccidentals: barAccidentals,
-            keyAccidentals: keyAccidentals,
-            transposeSemitones: transposeSemitones,
-            concertFifths: concertFifths,
-          );
-          final isTied = tieMarker == '-';
-          final tieStop = tiedNoteNames.contains(solfege);
-          if (isTied) {
-            tiedNoteNames.add(solfege);
-          } else {
-            tiedNoteNames.remove(solfege);
-          }
           notes.add(
-            HierarchicalNote.note(
+            AbcScoreParserNoteHelper.buildTransposedNote(
+              noteChar: noteChar,
+              octaveMod: octaveMod,
+              explicitAccidental: explicitAccidental,
+              barAccidentals: barAccidentals,
+              keyAccidentals: keyAccidentals,
+              transposeSemitones: transposeSemitones,
+              concertFifths: concertFifths,
               startTick: intCursor960,
               durationTicks: durationTicks960,
-              noteName: solfege,
-              isTied: isTied,
-              tieStop: tieStop,
+              isTied: tieMarker == '-',
+              tiedNoteNames: tiedNoteNames,
             ),
           );
         }
