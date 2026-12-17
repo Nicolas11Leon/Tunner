@@ -24,12 +24,6 @@ const Map<String, String> _musicXmlKnownDefects = {
       'Known defect TH-06 (A2-US-5.1): MusicXmlScoreParser ignora <transpose> para partes transpositoras en Mib',
   'P26':
       'Known defect TH-06 (A2-US-5.1): MusicXmlScoreParser ignora <transpose> para partes transpositoras en Fa',
-  'P27':
-      'Known defect TH-14 (A2-US-5.1): MusicXmlScoreParser solo conserva un BPM global y pierde cambios de tempo intra-partitura',
-  'P28':
-      'Known defect TH-09 (A2-US-5.1): MusicXmlScoreParser descarta <dynamics> expresivas',
-  'P29':
-      'Known defect TH-12 (A2-US-5.1): MusicXmlScoreParser ignora <unpitched> y clave de percusion',
 };
 
 const Map<String, String> _midiKnownDefects = {
