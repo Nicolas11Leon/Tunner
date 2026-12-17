@@ -15,14 +15,20 @@ import '../../../instrument/presentation/instrument_selector_modal.dart';
 /// umbral de ruido ambiental y enrutar a calibraciones de micrófono e instrumentos.
 class StudioSettingsModal extends StatefulWidget {
   final TunerViewModel viewModel;
+  final BuildContext? parentContext;
 
-  const StudioSettingsModal({super.key, required this.viewModel});
+  const StudioSettingsModal({
+    super.key,
+    required this.viewModel,
+    this.parentContext,
+  });
 
   static void show(BuildContext context, TunerViewModel viewModel) {
     unawaited(
       showDialog<void>(
         context: context,
-        builder: (ctx) => StudioSettingsModal(viewModel: viewModel),
+        builder: (ctx) =>
+            StudioSettingsModal(viewModel: viewModel, parentContext: context),
       ),
     );
   }
@@ -40,6 +46,29 @@ class _StudioSettingsModalState extends State<StudioSettingsModal> {
     super.initState();
     _referencePitch = widget.viewModel.referencePitch;
     _temperamentId = widget.viewModel.selectedTemperament.id;
+  }
+
+  T? _tryReadProvider<T extends Object>(BuildContext context) {
+    try {
+      return Provider.of<T>(context, listen: false);
+    } on ProviderNotFoundException {
+      return null;
+    }
+  }
+
+  void _closeAndOpenSubmodal(
+    Future<void> Function(BuildContext modalContext) openSubmodal,
+  ) {
+    final navigator = Navigator.of(context);
+    final candidateContext = widget.parentContext;
+    final targetContext = (candidateContext != null && candidateContext.mounted)
+        ? candidateContext
+        : navigator.context;
+
+    navigator.pop();
+
+    if (!targetContext.mounted) return;
+    unawaited(openSubmodal(targetContext));
   }
 
   @override
@@ -127,7 +156,7 @@ class _StudioSettingsModalState extends State<StudioSettingsModal> {
               child: ListView(
                 padding: const EdgeInsets.all(16),
                 children: [
-                  if (context.read<AudioOnboardingStore?>() != null)
+                  if (_tryReadProvider<AudioOnboardingStore>(context) != null)
                     TextButton(
                       onPressed: () => AudioOnboardingDialog.show(context),
                       child: const Text('Abrir guía de configuración de audio'),
@@ -276,10 +305,9 @@ class _StudioSettingsModalState extends State<StudioSettingsModal> {
                             ),
                           ),
                           onPressed: () {
-                            Navigator.of(context).pop();
-                            unawaited(
-                              MicrophoneCalibrationModal.show(
-                                context,
+                            _closeAndOpenSubmodal(
+                              (modalContext) => MicrophoneCalibrationModal.show(
+                                modalContext,
                                 widget.viewModel,
                               ),
                             );
@@ -310,10 +338,9 @@ class _StudioSettingsModalState extends State<StudioSettingsModal> {
                             ),
                           ),
                           onPressed: () {
-                            Navigator.of(context).pop();
-                            unawaited(
-                              InstrumentSelectorModal.show(
-                                context,
+                            _closeAndOpenSubmodal(
+                              (modalContext) => InstrumentSelectorModal.show(
+                                modalContext,
                                 widget.viewModel,
                               ),
                             );
