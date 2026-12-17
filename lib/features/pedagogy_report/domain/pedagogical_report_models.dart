@@ -26,15 +26,31 @@ class PedagogicalSessionData {
   final double tuningAccuracyPercentage;
   final double averageCentsDeviation;
   final double centsStabilityDelta;
-  final double spectralCentroidHz;
-  final double thdPercentage;
+  final double? spectralCentroidHz;
+  final double? thdPercentage;
   final List<double> harmonicRatios;
-  final double rhythmMeanBpm;
-  final double rhythmJitterMs;
+  final double? rhythmMeanBpm;
+  final double? rhythmJitterMs;
+  final bool? _hasTempoTelemetry;
+  final bool? _hasSpectralTelemetry;
   final List<TimedCentsSample> timedPitchSamples;
   final String masteryLevel;
   final String pedagogicalDiagnostic;
   final List<String> recommendations;
+
+  bool get hasTempoTelemetry =>
+      _hasTempoTelemetry ??
+      (rhythmMeanBpm != null && rhythmMeanBpm!.isFinite && rhythmMeanBpm! > 0);
+
+  bool get hasSpectralTelemetry =>
+      _hasSpectralTelemetry ??
+      ((spectralCentroidHz != null &&
+              spectralCentroidHz!.isFinite &&
+              spectralCentroidHz! > 0) ||
+          (thdPercentage != null &&
+              thdPercentage!.isFinite &&
+              thdPercentage! > 0) ||
+          harmonicRatios.isNotEmpty);
 
   const PedagogicalSessionData({
     required this.sessionTitle,
@@ -50,11 +66,14 @@ class PedagogicalSessionData {
     required this.harmonicRatios,
     required this.rhythmMeanBpm,
     required this.rhythmJitterMs,
+    bool? hasTempoTelemetry,
+    bool? hasSpectralTelemetry,
     required this.timedPitchSamples,
     required this.masteryLevel,
     required this.pedagogicalDiagnostic,
     required this.recommendations,
-  });
+  }) : _hasTempoTelemetry = hasTempoTelemetry,
+       _hasSpectralTelemetry = hasSpectralTelemetry;
 
   /// Genera una sesión de muestra sintética equilibrada para previsualización o pruebas.
   factory PedagogicalSessionData.sample({
@@ -126,50 +145,55 @@ class PedagogicalSessionData {
     'harmonicRatios': harmonicRatios,
     'rhythmMeanBpm': rhythmMeanBpm,
     'rhythmJitterMs': rhythmJitterMs,
+    'hasTempoTelemetry': hasTempoTelemetry,
+    'hasSpectralTelemetry': hasSpectralTelemetry,
     'timedPitchSamples': timedPitchSamples.map((s) => s.toJson()).toList(),
     'masteryLevel': masteryLevel,
     'pedagogicalDiagnostic': pedagogicalDiagnostic,
     'recommendations': recommendations,
   };
 
-  factory PedagogicalSessionData.fromJson(
-    Map<String, dynamic> json,
-  ) => PedagogicalSessionData(
-    sessionTitle: json['sessionTitle'] as String? ?? 'Sesión de Práctica',
-    sessionDate:
-        DateTime.tryParse(json['sessionDate'] as String? ?? '') ??
-        DateTime.now(),
-    duration: Duration(seconds: json['durationSeconds'] as int? ?? 0),
-    totalEvaluatedNotes: json['totalEvaluatedNotes'] as int? ?? 0,
-    inTuneNotesCount: json['inTuneNotesCount'] as int? ?? 0,
-    tuningAccuracyPercentage:
-        (json['tuningAccuracyPercentage'] as num?)?.toDouble() ?? 0.0,
-    averageCentsDeviation:
-        (json['averageCentsDeviation'] as num?)?.toDouble() ?? 0.0,
-    centsStabilityDelta:
-        (json['centsStabilityDelta'] as num?)?.toDouble() ?? 0.0,
-    spectralCentroidHz: (json['spectralCentroidHz'] as num?)?.toDouble() ?? 0.0,
-    thdPercentage: (json['thdPercentage'] as num?)?.toDouble() ?? 0.0,
-    harmonicRatios:
-        (json['harmonicRatios'] as List<dynamic>?)
-            ?.map((e) => (e as num).toDouble())
-            .toList() ??
-        const [1.0, 0.5, 0.3],
-    rhythmMeanBpm: (json['rhythmMeanBpm'] as num?)?.toDouble() ?? 120.0,
-    rhythmJitterMs: (json['rhythmJitterMs'] as num?)?.toDouble() ?? 0.0,
-    timedPitchSamples:
-        (json['timedPitchSamples'] as List<dynamic>?)
-            ?.map((e) => TimedCentsSample.fromJson(e as Map<String, dynamic>))
-            .toList() ??
-        const [],
-    masteryLevel: json['masteryLevel'] as String? ?? 'Intermedio',
-    pedagogicalDiagnostic: json['pedagogicalDiagnostic'] as String? ?? '',
-    recommendations:
-        (json['recommendations'] as List<dynamic>?)
-            ?.map((e) => e.toString())
-            .toList() ??
-        const [],
-  );
+  factory PedagogicalSessionData.fromJson(Map<String, dynamic> json) =>
+      PedagogicalSessionData(
+        sessionTitle: json['sessionTitle'] as String? ?? 'Sesión de Práctica',
+        sessionDate:
+            DateTime.tryParse(json['sessionDate'] as String? ?? '') ??
+            DateTime.now(),
+        duration: Duration(seconds: json['durationSeconds'] as int? ?? 0),
+        totalEvaluatedNotes: json['totalEvaluatedNotes'] as int? ?? 0,
+        inTuneNotesCount: json['inTuneNotesCount'] as int? ?? 0,
+        tuningAccuracyPercentage:
+            (json['tuningAccuracyPercentage'] as num?)?.toDouble() ?? 0.0,
+        averageCentsDeviation:
+            (json['averageCentsDeviation'] as num?)?.toDouble() ?? 0.0,
+        centsStabilityDelta:
+            (json['centsStabilityDelta'] as num?)?.toDouble() ?? 0.0,
+        spectralCentroidHz: (json['spectralCentroidHz'] as num?)?.toDouble(),
+        thdPercentage: (json['thdPercentage'] as num?)?.toDouble(),
+        harmonicRatios:
+            (json['harmonicRatios'] as List<dynamic>?)
+                ?.map((e) => (e as num).toDouble())
+                .toList() ??
+            const [],
+        rhythmMeanBpm: (json['rhythmMeanBpm'] as num?)?.toDouble(),
+        rhythmJitterMs: (json['rhythmJitterMs'] as num?)?.toDouble(),
+        hasTempoTelemetry: json['hasTempoTelemetry'] as bool?,
+        hasSpectralTelemetry: json['hasSpectralTelemetry'] as bool?,
+        timedPitchSamples:
+            (json['timedPitchSamples'] as List<dynamic>?)
+                ?.map(
+                  (e) => TimedCentsSample.fromJson(e as Map<String, dynamic>),
+                )
+                .toList() ??
+            const [],
+        masteryLevel: json['masteryLevel'] as String? ?? 'Intermedio',
+        pedagogicalDiagnostic: json['pedagogicalDiagnostic'] as String? ?? '',
+        recommendations:
+            (json['recommendations'] as List<dynamic>?)
+                ?.map((e) => e.toString())
+                .toList() ??
+            const [],
+      );
 }
 
 /// Parámetros de configuración para la emisión del reporte y certificado PDF.

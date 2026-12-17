@@ -81,8 +81,18 @@ class MediaVaultPlaybackController {
     _setPlayheadMs(0);
   }
 
-  void seek(int targetMs, {required Future<void> Function() restartAudio}) {
-    final clamped = targetMs.clamp(0, 600000);
+  void seek(
+    int targetMs, {
+    int? maxDurationMs,
+    required Future<void> Function() restartAudio,
+  }) {
+    final int clamped;
+    if (maxDurationMs != null) {
+      final upperBound = maxDurationMs > 0 ? maxDurationMs : 0;
+      clamped = targetMs.clamp(0, upperBound);
+    } else {
+      clamped = targetMs < 0 ? 0 : targetMs;
+    }
     _anchorPlayheadMs = clamped;
     _segmentStartElapsedMs = _stopwatch?.elapsedMilliseconds ?? 0;
     _setPlayheadMs(clamped);

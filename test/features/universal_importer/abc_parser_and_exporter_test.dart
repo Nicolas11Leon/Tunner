@@ -163,6 +163,69 @@ c B A G |]''';
     );
 
     test(
+      'Parser aligns simultaneous V: voices on single staff and grand staff',
+      () async {
+        const singleStaffPoly = '''X: 3
+T: Two Voices Single Staff
+M: 4/4
+L: 1/4
+K: C
+V:1 clef=treble
+V:2 clef=treble
+[V:1]
+e2 g2 |]
+[V:2]
+C D E F |]''';
+
+        final polyResult = await parser.parseScoreData(
+          bytes: Uint8List.fromList(utf8.encode(singleStaffPoly)),
+          fileName: 'poly.abc',
+        );
+        expect(polyResult.package.score.measures.length, equals(1));
+        expect(polyResult.package.score.staffCount, equals(1));
+        final polyNotes = polyResult.package.score.measures.first.notes;
+        expect(polyNotes.length, equals(6));
+        expect(
+          polyNotes.where((n) => n.voice == 1 && n.staff == 1).length,
+          equals(2),
+        );
+        expect(
+          polyNotes.where((n) => n.voice == 2 && n.staff == 1).length,
+          equals(4),
+        );
+
+        const grandStaff = '''X: 4
+T: Grand Staff
+M: 4/4
+L: 1/4
+K: C
+V:S1V1 clef=treble
+V:S2V2 clef=bass
+[V:S1V1]
+c d e g |]
+[V:S2V2]
+[C,G,]2 [G,,D,]2 |]''';
+
+        final gsResult = await parser.parseScoreData(
+          bytes: Uint8List.fromList(utf8.encode(grandStaff)),
+          fileName: 'grand.abc',
+        );
+        expect(gsResult.package.score.measures.length, equals(1));
+        expect(gsResult.package.score.staffCount, equals(2));
+        final gsNotes = gsResult.package.score.measures.first.notes;
+        expect(gsNotes.length, equals(8));
+        expect(
+          gsNotes.where((n) => n.staff == 1 && n.voice == 1).length,
+          equals(4),
+        );
+        expect(
+          gsNotes.where((n) => n.staff == 2 && n.voice == 2).length,
+          equals(4),
+        );
+      },
+    );
+
+    test(
       'parses Q: beat units like 3/8=80 into equivalent quarterBpm',
       () async {
         const abcCompoundTempo = '''X: 4
@@ -182,6 +245,48 @@ C D E F G A | [Q:1/8=180] G F E D C2 |]''';
         expect(
           score.tempoMap!.events.map((e) => (e.tick, e.quarterBpm.round())),
           equals([(0, 120), (2880, 90)]),
+        );
+      },
+    );
+
+    test(
+      'Parser merges interleaved [V:...] blocks and mixed tuplet voices',
+      () async {
+        const interleavedAbc = '''X: 5
+T: Interleaved Voices
+M: 4/4
+L: 1/4
+K: C
+V:1 clef=treble
+V:2 clef=bass
+[V:1] (3c/2d/2e/2 f g a |
+[V:2] C,2 G,,2 |
+[V:1] b c' d' e' |
+[V:2] C,4 |''';
+
+        final result = await parser.parseScoreData(
+          bytes: Uint8List.fromList(utf8.encode(interleavedAbc)),
+          fileName: 'interleaved.abc',
+        );
+        final score = result.package.score;
+        expect(score.measures.length, equals(2));
+        expect(score.staffCount, equals(2));
+        expect(score.ticksPerQuarter, equals(960));
+        expect(
+          score.measures[0].notes.where((n) => n.staff == 1).length,
+          equals(6),
+        );
+        expect(
+          score.measures[0].notes.where((n) => n.staff == 2).length,
+          equals(2),
+        );
+        expect(
+          score.measures[1].notes.where((n) => n.staff == 1).length,
+          equals(4),
+        );
+        expect(
+          score.measures[1].notes.where((n) => n.staff == 2).length,
+          equals(1),
         );
       },
     );

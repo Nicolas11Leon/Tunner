@@ -383,6 +383,7 @@ mixin _MidiScoreScoreAssembler {
                 durationTicks: durTicks,
                 noteName: noteName,
                 isTied: item.note.tieStart,
+                tieStop: item.note.tieStop,
                 voice: voice,
                 staff: staff,
                 velocity: item.note.velocity.clamp(1, 127),

@@ -9,19 +9,11 @@ import 'pedagogical_report_models.dart';
 class PedagogicalSessionAggregator {
   final List<TimedCentsSample> _centsSamples = [];
   final List<NoteEvaluationEntity> _noteEvaluations = [];
-  List<double> _harmonicRatios = const [
-    1.0,
-    0.5,
-    0.25,
-    0.12,
-    0.08,
-    0.04,
-    0.02,
-    0.01,
-  ];
-  double _spectralCentroidHz = 0.0;
-  double _thdPercentage = 0.0;
-  double _rhythmMeanBpm = 120.0;
+  List<double> _harmonicRatios = const [];
+  double? _spectralCentroidHz;
+  double? _thdPercentage;
+  double? _rhythmMeanBpm;
+  bool _hasSpectralTelemetry = false;
   VocalEvaluationResult? _vocalEvaluation;
 
   List<TimedCentsSample> get centsSamples => List.unmodifiable(_centsSamples);
@@ -44,12 +36,15 @@ class PedagogicalSessionAggregator {
   }) {
     if (spectralCentroidHz != null && spectralCentroidHz.isFinite) {
       _spectralCentroidHz = spectralCentroidHz;
+      _hasSpectralTelemetry = true;
     }
     if (thdPercentage != null && thdPercentage.isFinite) {
       _thdPercentage = thdPercentage;
+      _hasSpectralTelemetry = true;
     }
     if (harmonicRatios != null && harmonicRatios.isNotEmpty) {
       _harmonicRatios = List<double>.unmodifiable(harmonicRatios);
+      _hasSpectralTelemetry = true;
     }
   }
 
@@ -66,10 +61,11 @@ class PedagogicalSessionAggregator {
   void reset() {
     _centsSamples.clear();
     _noteEvaluations.clear();
-    _harmonicRatios = const [1.0, 0.5, 0.25, 0.12, 0.08, 0.04, 0.02, 0.01];
-    _spectralCentroidHz = 0.0;
-    _thdPercentage = 0.0;
-    _rhythmMeanBpm = 120.0;
+    _harmonicRatios = const [];
+    _spectralCentroidHz = null;
+    _thdPercentage = null;
+    _rhythmMeanBpm = null;
+    _hasSpectralTelemetry = false;
     _vocalEvaluation = null;
   }
 
@@ -103,9 +99,10 @@ class PedagogicalSessionAggregator {
     final timingDeltas = _noteEvaluations
         .map((e) => e.timingDeltaMs.toDouble())
         .toList();
-    final rhythmJitterMs = timingDeltas.isNotEmpty
+    final double? rhythmJitterMs = timingDeltas.isNotEmpty
         ? _stdDev(timingDeltas)
-        : 0.0;
+        : null;
+    final diagnosticJitterMs = rhythmJitterMs ?? 0.0;
 
     final resolvedDuration =
         duration ??
@@ -119,17 +116,17 @@ class PedagogicalSessionAggregator {
               )
             : Duration.zero);
 
-    final mastery = _classifyMastery(accuracyPct, rhythmJitterMs);
+    final mastery = _classifyMastery(accuracyPct, diagnosticJitterMs);
     final diagnostic = _buildDiagnostic(
       accuracyPct: accuracyPct,
       avgCents: avgCents,
-      rhythmJitterMs: rhythmJitterMs,
+      rhythmJitterMs: diagnosticJitterMs,
       vocalEvaluation: _vocalEvaluation,
     );
     final recommendations = _buildRecommendations(
       accuracyPct: accuracyPct,
       avgCents: avgCents,
-      rhythmJitterMs: rhythmJitterMs,
+      rhythmJitterMs: diagnosticJitterMs,
       vocalEvaluation: _vocalEvaluation,
     );
 
@@ -147,6 +144,8 @@ class PedagogicalSessionAggregator {
       harmonicRatios: _harmonicRatios,
       rhythmMeanBpm: _rhythmMeanBpm,
       rhythmJitterMs: rhythmJitterMs,
+      hasTempoTelemetry: _rhythmMeanBpm != null,
+      hasSpectralTelemetry: _hasSpectralTelemetry,
       timedPitchSamples: List<TimedCentsSample>.unmodifiable(_centsSamples),
       masteryLevel: mastery,
       pedagogicalDiagnostic: diagnostic,
@@ -159,19 +158,10 @@ class PedagogicalSessionAggregator {
   static PedagogicalSessionData fromPracticeReport(
     PracticeReportEntity report, {
     Duration duration = Duration.zero,
-    double spectralCentroidHz = 0.0,
-    double thdPercentage = 0.0,
-    List<double> harmonicRatios = const [
-      1.0,
-      0.5,
-      0.25,
-      0.12,
-      0.08,
-      0.04,
-      0.02,
-      0.01,
-    ],
-    double rhythmMeanBpm = 120.0,
+    double? spectralCentroidHz,
+    double? thdPercentage,
+    List<double> harmonicRatios = const [],
+    double? rhythmMeanBpm,
     List<TimedCentsSample>? timedPitchSamples,
     VocalEvaluationResult? vocalEvaluation,
     String? sessionTitle,
@@ -221,6 +211,21 @@ class PedagogicalSessionAggregator {
       vocalEvaluation: vocalEvaluation,
     );
 
+    final resolvedCentroid =
+        (spectralCentroidHz != null && spectralCentroidHz.isFinite)
+        ? spectralCentroidHz
+        : null;
+    final resolvedThd = (thdPercentage != null && thdPercentage.isFinite)
+        ? thdPercentage
+        : null;
+    final hasTempo =
+        rhythmMeanBpm != null && rhythmMeanBpm.isFinite && rhythmMeanBpm > 0;
+    final resolvedBpm = hasTempo ? rhythmMeanBpm : null;
+    final hasSpectral =
+        resolvedCentroid != null ||
+        resolvedThd != null ||
+        harmonicRatios.isNotEmpty;
+
     return PedagogicalSessionData(
       sessionTitle: sessionTitle ?? report.songTitle,
       sessionDate: report.timestamp,
@@ -230,11 +235,13 @@ class PedagogicalSessionAggregator {
       tuningAccuracyPercentage: report.pitchAccuracyPercentage,
       averageCentsDeviation: report.averageCentsDeviation,
       centsStabilityDelta: stabilityDelta,
-      spectralCentroidHz: spectralCentroidHz,
-      thdPercentage: thdPercentage,
-      harmonicRatios: harmonicRatios,
-      rhythmMeanBpm: rhythmMeanBpm,
+      spectralCentroidHz: resolvedCentroid,
+      thdPercentage: resolvedThd,
+      harmonicRatios: List<double>.unmodifiable(harmonicRatios),
+      rhythmMeanBpm: resolvedBpm,
       rhythmJitterMs: rhythmJitterMs,
+      hasTempoTelemetry: hasTempo,
+      hasSpectralTelemetry: hasSpectral,
       timedPitchSamples: samples,
       masteryLevel: mastery,
       pedagogicalDiagnostic: diagnostic,

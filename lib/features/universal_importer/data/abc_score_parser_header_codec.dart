@@ -1,19 +1,49 @@
-import '../../../core/domain/theory/theory.dart' as theory;
+import 'dart:convert';
+import 'dart:typed_data';
 import 'package:tunner/core/music_domain/score_tree.dart';
-
-/// Especificacion interna de armadura y modo resuelta desde una cabecera `K:` o `[K:...]`.
-typedef AbcKeySpec = ({
-  int fifths,
-  theory.KeyMode mode,
-  Map<String, String> accidentals,
-});
+import '../../../core/domain/theory/theory.dart' as theory;
 
 /// Especificacion interna de tempo resuelta desde una cabecera `Q:` o `[Q:...]`.
 typedef AbcTempoSpec = ({double bpm, theory.MusicalDuration beatUnit});
 
-/// Utilidades de parseo para cabeceras y campos inline ABC (`M:`, `L:`, `Q:`, `K:`)
-/// y formateo de alturas a solfeo canonico.
+/// Utilidades de parseo de tempo para cabeceras y campos inline ABC (`Q:` / `[Q:...]`).
 abstract final class AbcHeaderCodec {
+  static bool canParseAbc(String fileName, Uint8List bytes) {
+    final lower = fileName.toLowerCase();
+    if (lower.endsWith('.abc')) {
+      return true;
+    }
+    if (bytes.isNotEmpty) {
+      final text = utf8.decode(bytes.take(500).toList(), allowMalformed: true);
+      return text.contains(RegExp(r'(^|\n)X:\s*\d+', multiLine: true)) ||
+          (text.contains(RegExp(r'(^|\n)K:\s*[A-Ga-g]', multiLine: true)) &&
+              text.contains(RegExp(r'(^|\n)T:', multiLine: true)));
+    }
+    return false;
+  }
+
+  static List<MeasureEntity> projectMeasures960ToLegacy(
+    List<MeasureEntity> measures960,
+  ) {
+    return measures960
+        .map(
+          (m) => m.copyWith(
+            ticksPerQuarter: theory.legacyTicksPerQuarter,
+            notes: m.notes
+                .map(
+                  (n) => n.copyWith(
+                    startTick: n.startTick ~/ theory.legacyTickToPpq960Factor,
+                    durationTicks:
+                        (n.durationTicks ~/ theory.legacyTickToPpq960Factor)
+                            .clamp(1, 1 << 20),
+                  ),
+                )
+                .toList(),
+          ),
+        )
+        .toList();
+  }
+
   /// Parsea una especificacion de tempo ABC (`1/4=120`, `3/8=80`, `120`, `"Allegro" 1/4=120`).
   /// Retorna `null` si no contiene un valor numerico de BPM valido.
   static AbcTempoSpec? parseAbcTempoSpec(String rawTempo) {
@@ -89,200 +119,5 @@ abstract final class AbcHeaderCodec {
       };
     }
     return theory.MusicalDuration.quarter;
-  }
-
-  static TimeSignature parseAbcMeter(
-    String meterRaw, {
-    TimeSignature fallback = TimeSignature.commonTime44,
-  }) {
-    final meter = meterRaw.trim();
-    if (meter.isEmpty || meter.toLowerCase() == 'none') return fallback;
-    if (meter == 'C') return TimeSignature.commonTime44;
-    if (meter == 'C|') return const TimeSignature(2, 2);
-
-    if (meter.contains('/')) {
-      final parts = meter.split('/');
-      if (parts.length == 2) {
-        final rawNum = parts[0].trim().replaceAll('(', '').replaceAll(')', '');
-        final int num;
-        if (rawNum.contains('+')) {
-          final sum = rawNum
-              .split('+')
-              .map((p) => int.tryParse(p.trim()) ?? 0)
-              .fold<int>(0, (acc, v) => acc + v);
-          num = sum > 0 ? sum : fallback.numerator;
-        } else {
-          final parsed = int.tryParse(rawNum) ?? 0;
-          num = parsed > 0 ? parsed : fallback.numerator;
-        }
-
-        final denMatch = RegExp(r'\d+').firstMatch(parts[1].trim());
-        final rawDen = denMatch != null
-            ? (int.tryParse(denMatch.group(0)!) ?? 4)
-            : 4;
-        final den = (rawDen > 0 && (16 ~/ rawDen) > 0 && (16 % rawDen) == 0)
-            ? rawDen
-            : 4;
-
-        if (num == 4 && den == 4) return TimeSignature.commonTime44;
-        if (num == 3 && den == 4) return TimeSignature.waltzTime34;
-        if (num == 2 && den == 4) return TimeSignature.marchTime24;
-        if (num == 6 && den == 8) return TimeSignature.compoundTime68;
-        if (num == 9 && den == 8) return TimeSignature.compoundTime98;
-        if (num == 12 && den == 8) return TimeSignature.compoundTime128;
-        if (num == 5 && den == 4) return TimeSignature.complexTime54;
-        return TimeSignature(num, den);
-      }
-    }
-    return fallback;
-  }
-
-  static double parseUnitLengthTicks960(
-    String lenRaw, {
-    double fallback = 960.0,
-  }) {
-    final lenStr = lenRaw.trim();
-    if (!lenStr.contains('/')) return fallback;
-    final parts = lenStr.split('/');
-    if (parts.length != 2) return fallback;
-    final num = double.tryParse(parts[0].trim()) ?? 1.0;
-    final den = double.tryParse(parts[1].trim()) ?? 4.0;
-    if (num <= 0 || den <= 0) return fallback;
-    // En PPQ 960, la redonda (1/1) equivale a 4 * 960 = 3840 ticks.
-    return (4.0 * theory.ppq * (num / den)).clamp(15.0, 8.0 * theory.ppq);
-  }
-
-  static String formatSolfege(String stepUpper, String accidental, int octave) {
-    const letterToSolfege = {
-      'C': 'Do',
-      'D': 'Re',
-      'E': 'Mi',
-      'F': 'Fa',
-      'G': 'Sol',
-      'A': 'La',
-      'B': 'Si',
-    };
-
-    final baseSolfege = letterToSolfege[stepUpper] ?? 'Do';
-
-    String accSymbol = '';
-    if (accidental == '^') accSymbol = '#';
-    if (accidental == '^^') accSymbol = '##';
-    if (accidental == '_') accSymbol = 'b';
-    if (accidental == '__') accSymbol = 'bb';
-
-    return '$baseSolfege$accSymbol$octave';
-  }
-
-  /// Resuelve las 15 armaduras estandar (-7 a +7 alteraciones) y el [theory.KeyMode]
-  /// segun el circulo de quintas, soportando tonalidades mayores, menores y modos eclesiasticos.
-  static AbcKeySpec parseAbcKeySpec(String keyRaw) {
-    final trimmed = keyRaw.trim();
-    if (trimmed.isEmpty || trimmed.toLowerCase() == 'none') {
-      return (
-        fifths: 0,
-        mode: theory.KeyMode.major,
-        accidentals: const <String, String>{},
-      );
-    }
-
-    final match = RegExp(
-      r'^([A-Ga-g])([#b]?)\s*([A-Za-z]*)',
-    ).firstMatch(trimmed);
-    if (match == null) {
-      return (
-        fifths: 0,
-        mode: theory.KeyMode.major,
-        accidentals: const <String, String>{},
-      );
-    }
-
-    final tonic =
-        '${match.group(1)!.toUpperCase()}${match.group(2)!.toLowerCase()}';
-    final modeRaw = (match.group(3) ?? '').toLowerCase();
-
-    const majorFifths = <String, int>{
-      'Cb': -7,
-      'Gb': -6,
-      'Db': -5,
-      'Ab': -4,
-      'Eb': -3,
-      'Bb': -2,
-      'F': -1,
-      'C': 0,
-      'G': 1,
-      'D': 2,
-      'A': 3,
-      'E': 4,
-      'B': 5,
-      'F#': 6,
-      'C#': 7,
-      'G#': 8,
-      'D#': 9,
-      'A#': 10,
-    };
-
-    final baseFifths = majorFifths[tonic];
-    if (baseFifths == null) {
-      return (
-        fifths: 0,
-        mode: theory.KeyMode.major,
-        accidentals: const <String, String>{},
-      );
-    }
-
-    final theory.KeyMode mode;
-    if (modeRaw == 'm' ||
-        modeRaw.startsWith('min') ||
-        modeRaw.startsWith('aeo')) {
-      mode = theory.KeyMode.minor;
-    } else if (modeRaw.startsWith('dor')) {
-      mode = theory.KeyMode.dorian;
-    } else if (modeRaw.startsWith('phr')) {
-      mode = theory.KeyMode.phrygian;
-    } else if (modeRaw.startsWith('lyd')) {
-      mode = theory.KeyMode.lydian;
-    } else if (modeRaw.startsWith('mix')) {
-      mode = theory.KeyMode.mixolydian;
-    } else if (modeRaw.startsWith('loc')) {
-      mode = theory.KeyMode.locrian;
-    } else {
-      mode = theory.KeyMode.major;
-    }
-
-    final fifths = (baseFifths + mode.fifthsOffset).clamp(-7, 7);
-    final accidentals = <String, String>{};
-
-    const sharpOrder = ['F', 'C', 'G', 'D', 'A', 'E', 'B'];
-    const flatOrder = ['B', 'E', 'A', 'D', 'G', 'C', 'F'];
-
-    if (fifths > 0) {
-      for (int i = 0; i < fifths; i++) {
-        accidentals[sharpOrder[i]] = '^';
-      }
-    } else if (fifths < 0) {
-      for (int i = 0; i < -fifths; i++) {
-        accidentals[flatOrder[i]] = '_';
-      }
-    }
-
-    // Soportar alteraciones explicitas adicionales en la cabecera K: (ej. K:D =c)
-    final tail = trimmed.substring(match.end);
-    for (final token in tail.split(RegExp(r'\s+'))) {
-      final accMatch = RegExp(
-        r'^(\^{1,2}|_{1,2}|=)([A-Ga-g])$',
-      ).firstMatch(token);
-      if (accMatch != null) {
-        final sym = accMatch.group(1)!;
-        final step = accMatch.group(2)!.toUpperCase();
-        if (sym == '=') {
-          accidentals.remove(step);
-        } else {
-          accidentals[step] = sym;
-        }
-      }
-    }
-
-    return (fifths: fifths, mode: mode, accidentals: accidentals);
   }
 }
