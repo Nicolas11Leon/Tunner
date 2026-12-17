@@ -28,6 +28,8 @@ class PracticeRecorderController {
   final IStudioLogger _logger;
 
   bool _isAudioRecording = false;
+  bool _isStartingRecording = false;
+  bool _isStoppingRecording = false;
   Duration _recordingDuration = Duration.zero;
   Timer? _recordingTimer;
   final Stopwatch _recordingStopwatch = Stopwatch();
@@ -82,6 +84,7 @@ class PracticeRecorderController {
   }
 
   bool get isAudioRecording => _isAudioRecording;
+  bool get isStoppingRecording => _isStoppingRecording;
   Duration get recordingDuration => _recordingDuration;
   List<double> get currentWaveformPeaks {
     _refreshWaveformPeaksIfNeeded();
@@ -224,42 +227,50 @@ class PracticeRecorderController {
   }
 
   Future<void> startPracticeRecording() async {
-    if (_isAudioRecording) return;
-    if (_isPlayingAudio) {
-      await stopActiveRecordingPlayback();
+    if (_isAudioRecording || _isStartingRecording || _isStoppingRecording) {
+      return;
     }
-
-    _recordingGeneration++;
-    _spectralQueue.clearPending();
-    _rawWaveformPeaks.clear();
-    _currentWaveformPeaks.clear();
-    _waveformPeaksDirty = false;
-    _currentPitchTrack.clear();
-    _currentSpectralTrack.clear();
-    _recordingDuration = Duration.zero;
-    final path = await _getRecordingPath();
-
+    _isStartingRecording = true;
     try {
-      await _recorderService.startRecording(destinationPath: path);
-      _isAudioRecording = true;
-      _recordingStopwatch
-        ..reset()
-        ..start();
-      _recordingTimer?.cancel();
-      _recordingTimer = Timer.periodic(const Duration(seconds: 1), (_) {
-        _recordingDuration += const Duration(seconds: 1);
+      if (_isPlayingAudio) {
+        await stopActiveRecordingPlayback();
+      }
+      if (_isDisposed || _isStoppingRecording) return;
+
+      _recordingGeneration++;
+      _spectralQueue.clearPending();
+      _rawWaveformPeaks.clear();
+      _currentWaveformPeaks.clear();
+      _waveformPeaksDirty = false;
+      _currentPitchTrack.clear();
+      _currentSpectralTrack.clear();
+      _recordingDuration = Duration.zero;
+      final path = await _getRecordingPath();
+
+      try {
+        await _recorderService.startRecording(destinationPath: path);
+        _isAudioRecording = true;
+        _recordingStopwatch
+          ..reset()
+          ..start();
+        _recordingTimer?.cancel();
+        _recordingTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+          _recordingDuration += const Duration(seconds: 1);
+          _onNotify();
+        });
         _onNotify();
-      });
-      _onNotify();
-    } catch (e, st) {
-      _logger.warning(
-        'PracticeRecorderController',
-        'Error al iniciar grabacion de practica: $e',
-        error: e,
-        stackTrace: st,
-      );
-      _isAudioRecording = false;
-      _onNotify();
+      } catch (e, st) {
+        _logger.warning(
+          'PracticeRecorderController',
+          'Error al iniciar grabacion de practica: $e',
+          error: e,
+          stackTrace: st,
+        );
+        _isAudioRecording = false;
+        _onNotify();
+      }
+    } finally {
+      _isStartingRecording = false;
     }
   }
 
@@ -267,7 +278,8 @@ class PracticeRecorderController {
     required String songTitle,
     required int bpm,
   }) async {
-    if (!_isAudioRecording) return;
+    if (!_isAudioRecording || _isStoppingRecording) return;
+    _isStoppingRecording = true;
     _recordingTimer?.cancel();
     _recordingTimer = null;
     _recordingStopwatch.stop();
@@ -275,50 +287,74 @@ class PracticeRecorderController {
     final recordedDuration = _recordingStopwatch.elapsed > _recordingDuration
         ? _recordingStopwatch.elapsed
         : _recordingDuration;
+    final stopGeneration = _recordingGeneration;
+    _refreshWaveformPeaksIfNeeded();
+    final waveformPeaksSnapshot = List<double>.unmodifiable(
+      _currentWaveformPeaks,
+    );
+    final pitchTrackSnapshot = List<TimedPitchSample>.unmodifiable(
+      _currentPitchTrack,
+    );
+    final spectralTrackSnapshot = List<TimedSpectralSample>.from(
+      _currentSpectralTrack,
+    );
+    final initialSpectralCount = spectralTrackSnapshot.length;
 
-    final filePath = await _recorderService.stopRecording();
-    await flushPendingSpectralAnalysis();
-    if (filePath != null && recordedDuration.inMilliseconds >= 500) {
-      _refreshWaveformPeaksIfNeeded();
-      _recordingDuration = recordedDuration;
-      final recording = PracticeRecordingEntity(
-        id: 'rec_${DateTime.now().millisecondsSinceEpoch}',
-        filePath: filePath,
-        recordedAt: DateTime.now(),
-        duration: recordedDuration,
-        songTitle: songTitle,
-        bpm: bpm,
-        waveformPeaks: List.unmodifiable(_currentWaveformPeaks),
-      );
-      _activeRecording = recording;
-      _recordingHistory.insert(0, recording);
+    try {
+      final filePath = await _recorderService.stopRecording();
+      await flushPendingSpectralAnalysis();
+      if (_recordingGeneration == stopGeneration &&
+          _currentSpectralTrack.length > initialSpectralCount) {
+        spectralTrackSnapshot.addAll(
+          _currentSpectralTrack.sublist(initialSpectralCount),
+        );
+      }
+      if (filePath != null && recordedDuration.inMilliseconds >= 500) {
+        _recordingDuration = recordedDuration;
+        final recording = PracticeRecordingEntity(
+          id: 'rec_${DateTime.now().millisecondsSinceEpoch}',
+          filePath: filePath,
+          recordedAt: DateTime.now(),
+          duration: recordedDuration,
+          songTitle: songTitle,
+          bpm: bpm,
+          waveformPeaks: waveformPeaksSnapshot,
+        );
+        _activeRecording = recording;
+        _recordingHistory.insert(0, recording);
 
-      final take = PracticeTakeEntity(
-        id: 'take_${DateTime.now().millisecondsSinceEpoch}',
-        name: 'Toma ${_multiTrackSession.takes.length + 1}',
-        timestamp: DateTime.now(),
-        duration: recordedDuration,
-        filePath: filePath,
-        waveformPeaks: List.unmodifiable(_currentWaveformPeaks),
-        pitchTrack: List.unmodifiable(_currentPitchTrack),
-        spectralTrack: List.unmodifiable(_currentSpectralTrack),
-      );
-      _multiTrackSession = _multiTrackSession.copyWith(
-        takes: [..._multiTrackSession.takes, take],
-        selectedTakeAId: _multiTrackSession.takes.isNotEmpty
-            ? _multiTrackSession.takes.last.id
-            : take.id,
-        selectedTakeBId: take.id,
-      );
-      _onAutoSave();
+        final take = PracticeTakeEntity(
+          id: 'take_${DateTime.now().millisecondsSinceEpoch}',
+          name: 'Toma ${_multiTrackSession.takes.length + 1}',
+          timestamp: DateTime.now(),
+          duration: recordedDuration,
+          filePath: filePath,
+          waveformPeaks: waveformPeaksSnapshot,
+          pitchTrack: pitchTrackSnapshot,
+          spectralTrack: List<TimedSpectralSample>.unmodifiable(
+            spectralTrackSnapshot,
+          ),
+        );
+        _multiTrackSession = _multiTrackSession.copyWith(
+          takes: [..._multiTrackSession.takes, take],
+          selectedTakeAId: _multiTrackSession.takes.isNotEmpty
+              ? _multiTrackSession.takes.last.id
+              : take.id,
+          selectedTakeBId: take.id,
+        );
+        _onAutoSave();
+      }
+    } finally {
+      _isStoppingRecording = false;
+      _onNotify();
     }
-    _onNotify();
   }
 
   Future<void> togglePracticeRecording({
     required String songTitle,
     required int bpm,
   }) async {
+    if (_isStoppingRecording || _isStartingRecording) return;
     if (_isAudioRecording) {
       await stopPracticeRecording(songTitle: songTitle, bpm: bpm);
     } else {
@@ -423,6 +459,7 @@ class PracticeRecorderController {
     double sampleRate = 44100.0,
     bool isSilent = false,
   }) {
+    if (_isStoppingRecording) return;
     final timeMs = _recordingStopwatch.isRunning
         ? _recordingStopwatch.elapsedMilliseconds
         : _recordingDuration.inMilliseconds;

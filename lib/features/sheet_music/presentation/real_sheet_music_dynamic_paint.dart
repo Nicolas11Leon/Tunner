@@ -85,6 +85,7 @@ void _paintDynamicOverlay({
     final Color ghostColor = palette.primaryAccent.withValues(alpha: 0.38);
     final ghostFigure = EngravingRhythmicFigure.fromDurationTicks(
       ghostHoverDurationTicks,
+      ticksPerQuarter: ticksPerQuarter,
     );
 
     double ghostPillTargetY = centerLine3Y;
@@ -168,8 +169,13 @@ void _paintDynamicOverlay({
       );
     }
 
+    final int safeTpq = ticksPerQuarter > 0
+        ? ticksPerQuarter
+        : legacyTicksPerQuarter;
+    final int displayStep =
+        ((clampedGhostTick * legacyTicksPerQuarter) ~/ safeTpq) + 1;
     final String pillLabel =
-        '${ghostHoverIsRest ? "Silencio" : ghostHoverNoteName} • T${ghostHoverTick + 1}';
+        '${ghostHoverIsRest ? "Silencio" : ghostHoverNoteName} • T$displayStep';
     final pillTextPainter = RealSheetMusicPainter.getCachedGlyphTextPainter(
       pillLabel,
       'monospace',

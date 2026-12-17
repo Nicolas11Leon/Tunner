@@ -149,4 +149,28 @@ class CanonicalPitchNotationCodec {
       clampToMidiRange: true,
     );
   }
+
+  /// Transpone una armadura en quintas (`-7..7`) segun [chromaticSemitones].
+  static int transposeKeyFifths(int fifths, int chromaticSemitones) {
+    final cMod = ((chromaticSemitones % 12) + 12) % 12;
+    if (cMod == 0) return fifths;
+    var shift = (cMod * 7) % 12;
+    if (shift > 6) shift -= 12;
+    var result = fifths + shift;
+    while (result > 7) {
+      result -= 12;
+    }
+    while (result < -7) {
+      result += 12;
+    }
+    return result;
+  }
+
+  /// Infiere los pasos diatonicos estandar a partir de [chromaticSemitones].
+  static int inferDiatonicTranspose(int chromaticSemitones) {
+    const stepsInOctave = [0, 1, 1, 2, 2, 3, 3, 4, 5, 5, 6, 6];
+    final octaves = (chromaticSemitones / 12).floor();
+    final cMod = ((chromaticSemitones % 12) + 12) % 12;
+    return octaves * 7 + stepsInOctave[cMod];
+  }
 }

@@ -81,6 +81,10 @@ void main() {
         expect(root.scoreEditorController, isNotNull);
         expect(root.scoreImporterService, isNotNull);
         expect(root.projectStorageRepository, isNotNull);
+        expect(
+          root.projectStorageRepository.baseDirectoryPath,
+          equals(tempDir.path),
+        );
         expect(root.songDecomposerService, isNotNull);
         expect(root.djBlueprintStorageService, isNotNull);
         expect(root.djKeymapPersistenceService, isNotNull);

@@ -373,20 +373,41 @@ mixin _MidiScoreScoreAssembler {
               ticksPerQuarter: ticksPerQuarter,
               measureTargetTicks: measureTargetTicks,
             );
-            final noteName =
-                item.note.spelledPitch?.solfege ??
-                theory.PitchConverter.midiToSolfege(item.note.midiPitch);
+            if (item.note.isPercussion) {
+              final percName =
+                  item.note.percussionInstrumentName ??
+                  theory.GmPercussionMap.getName(item.note.midiPitch);
+              measureNotes.add(
+                HierarchicalNote.percussion(
+                  startTick: groupStart,
+                  durationTicks: durTicks,
+                  noteName: percName,
+                  midiPitch: item.note.midiPitch,
+                  isTied: item.note.tieStart,
+                  tieStop: item.note.tieStop,
+                  voice: voice,
+                  staff: staff,
+                  velocity: item.note.velocity.clamp(1, 127),
+                ),
+              );
+            } else {
+              final noteName =
+                  item.note.spelledPitch?.solfege ??
+                  theory.PitchConverter.midiToSolfege(item.note.midiPitch);
 
-            measureNotes.add(
-              HierarchicalNote.note(
-                startTick: groupStart,
-                durationTicks: durTicks,
-                noteName: noteName,
-                isTied: item.note.tieStart,
-                voice: voice,
-                staff: staff,
-              ),
-            );
+              measureNotes.add(
+                HierarchicalNote.note(
+                  startTick: groupStart,
+                  durationTicks: durTicks,
+                  noteName: noteName,
+                  isTied: item.note.tieStart,
+                  tieStop: item.note.tieStop,
+                  voice: voice,
+                  staff: staff,
+                  velocity: item.note.velocity.clamp(1, 127),
+                ),
+              );
+            }
 
             final noteEnd = groupStart + durTicks;
             if (noteEnd > maxGroupEnd) {

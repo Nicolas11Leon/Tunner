@@ -45,9 +45,9 @@ La comprobación previa de foco falló de forma reproducible en el test widget. 
 ### Paso 4: Pruebas, Verificación y Limpieza
 
 - [x] Suite focal actual 9/9, formatter limpio y `flutter analyze --no-pub --no-fatal-infos` completo sin issues.
-- [x] LCOV oficial del head inicial CI #1553: `dj_vm_hardware_input_controller.dart` 246/316 → 275/316 (+29); global 73.955/82.886 (89,2250%), +41 netas.
-- [ ] Revalidar CI/LCOV del head actualizado tras la corrección del foco editable.
-- [ ] Registrar resultado post-merge y cerrar el plan al completar CI.
+- [x] LCOV oficial del head corregido CI #1554: `dj_vm_hardware_input_controller.dart` 246/316 → 275/316 (+29); global 73.955/82.886 (89,2250%), +41 netas. CI #1554 y secret scan #578 pasaron todos los checks.
+- [x] PR #1035 se integró en `qa` por squash como `67914b9dce40a515a3f3951fb58ba905a5abe70`.
+- [x] LCOV post-merge #1555 confirma core 16.668/18.608, features 57.287/64.278, combinado 73.955/82.886 (89,2250%); secret scan #579 pasó. El build macOS post-merge aún está corriendo.
 
 ## 4. Estrategia de Rollback
 
@@ -58,5 +58,5 @@ La comprobación previa de foco falló de forma reproducible en el test widget. 
 
 - [x] La suite focal actual pasa 9/9 y el archivo queda bajo 700 líneas.
 - [x] `flutter analyze` completo termina sin problemas.
-- [ ] La nueva PR pasa todos los jobs y el escaneo de secretos.
-- [ ] El LCOV oficial confirma la cobertura obtenida y la documentación refleja esa medida.
+- [x] La PR pasa todos los jobs pre-merge y el escaneo de secretos.
+- [x] El LCOV oficial post-merge confirma la cobertura y la documentación refleja esa medida.

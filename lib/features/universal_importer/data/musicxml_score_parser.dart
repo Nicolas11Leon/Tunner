@@ -7,6 +7,7 @@ import '../../../core/music_domain/instrument_clef.dart';
 import '../../../core/music_domain/instrument_part_entity.dart';
 import 'package:tunner/core/music_domain/score_tree.dart';
 import 'package:tunner/core/music_domain/song_package_entity.dart';
+import '../domain/canonical_pitch_notation_codec.dart';
 import '../domain/i_score_parser_service.dart';
 import '../domain/parsed_score_result_entity.dart';
 
@@ -56,6 +57,9 @@ class MusicXmlScoreParser implements IScoreParserService {
           ? ClefType.treble
           : score.measures.first.clef;
       final transpose = part.findAllElements('transpose').firstOrNull;
+      final diatonic = int.tryParse(
+        transpose?.getElement('diatonic')?.innerText.trim() ?? '',
+      );
       final semitones =
           (int.tryParse(transpose?.getElement('chromatic')?.innerText ?? '') ??
               0) +
@@ -94,6 +98,7 @@ class MusicXmlScoreParser implements IScoreParserService {
                   : InstrumentClef.treble,
           },
           transpositionSemitones: semitones,
+          transpositionDiatonic: diatonic,
           role: EnsembleVoiceRole.fullPolyphonic,
           score: score,
         ),
@@ -181,6 +186,34 @@ class MusicXmlScoreParser implements IScoreParserService {
       ) {
         final measureNode = xmlMeasures[measureIndex];
         final partMeasureNotes = <HierarchicalNote>[];
+        final measureHasTuplet = measureNode
+            .findAllElements('time-modification')
+            .isNotEmpty;
+        bool measureNeedsPpq =
+            measureHasTuplet ||
+            divisions > 16 ||
+            legacyTicksPerQuarter % divisions != 0 ||
+            currentTimeSignature.denominator > 16;
+        if (!measureNeedsPpq) {
+          for (final attr in measureNode.findElements('attributes')) {
+            final parsedDiv = int.tryParse(
+              attr.getElement('divisions')?.innerText.trim() ?? '',
+            );
+            if (parsedDiv != null &&
+                parsedDiv > 0 &&
+                (parsedDiv > 16 || legacyTicksPerQuarter % parsedDiv != 0)) {
+              measureNeedsPpq = true;
+              break;
+            }
+            final timeNode = attr.getElement('time');
+            if (timeNode != null &&
+                _parseTimeSignature(timeNode).denominator > 16) {
+              measureNeedsPpq = true;
+              break;
+            }
+          }
+        }
+        final measureTpq = measureNeedsPpq ? ppq : legacyTicksPerQuarter;
         int currentTick = 0;
         int maxTickReached = 0;
         int lastBaseNoteStartTick = 0;
@@ -286,11 +319,7 @@ class MusicXmlScoreParser implements IScoreParserService {
                   child.getElement('duration')?.innerText.trim() ?? '',
                 ) ??
                 0;
-            final tpq =
-                (divisions > 16 || currentTimeSignature.denominator > 16)
-                ? ppq
-                : legacyTicksPerQuarter;
-            final ticks = ((durXml * tpq) / divisions).round();
+            final ticks = ((durXml * measureTpq) / divisions).round();
             currentTick = (currentTick - ticks).clamp(0, 999999);
             hasBaseNote = false;
             continue;
@@ -302,11 +331,7 @@ class MusicXmlScoreParser implements IScoreParserService {
                   child.getElement('duration')?.innerText.trim() ?? '',
                 ) ??
                 0;
-            final tpq =
-                (divisions > 16 || currentTimeSignature.denominator > 16)
-                ? ppq
-                : legacyTicksPerQuarter;
-            final ticks = ((durXml * tpq) / divisions).round();
+            final ticks = ((durXml * measureTpq) / divisions).round();
             currentTick += ticks;
             if (currentTick > maxTickReached) {
               maxTickReached = currentTick;
@@ -325,11 +350,7 @@ class MusicXmlScoreParser implements IScoreParserService {
                 ) ??
                 divisions;
 
-            final tpq =
-                (divisions > 16 || currentTimeSignature.denominator > 16)
-                ? ppq
-                : legacyTicksPerQuarter;
-            int baseTicks = ((durXml * tpq) / divisions).round();
+            int baseTicks = ((durXml * measureTpq) / divisions).round();
             if (baseTicks <= 0) baseTicks = 1;
 
             int noteStartTick = currentTick;
@@ -377,10 +398,16 @@ class MusicXmlScoreParser implements IScoreParserService {
               noteName = '';
             } else {
               final pitchNode = child.getElement('pitch');
+              final concertFifths =
+                  CanonicalPitchNotationCodec.transposeKeyFifths(
+                    currentKeyFifths,
+                    chromaticTranspose,
+                  );
               noteName = _parseSpelledPitch(
                 pitchNode,
                 chromaticTranspose,
                 octaveTranspose,
+                preferFlats: concertFifths < 0,
               );
               totalNotesCount++;
             }
@@ -430,11 +457,12 @@ class MusicXmlScoreParser implements IScoreParserService {
 
         if (pIdx == 0) clefsByIndex[measureIndex] = currentClef;
         measureTimeSigByIndex[measureIndex] = currentTimeSignature;
-        measureKeyFifthsByIndex[measureIndex] = currentKeyFifths;
-        measureTicksPerQuarterByIndex[measureIndex] =
-            (divisions > 16 || currentTimeSignature.denominator > 16)
-            ? ppq
-            : legacyTicksPerQuarter;
+        measureKeyFifthsByIndex[measureIndex] =
+            CanonicalPitchNotationCodec.transposeKeyFifths(
+              currentKeyFifths,
+              chromaticTranspose,
+            );
+        measureTicksPerQuarterByIndex[measureIndex] = measureTpq;
 
         final existingNotes = measureNotesByIndex.putIfAbsent(
           measureIndex,
@@ -629,8 +657,9 @@ class MusicXmlScoreParser implements IScoreParserService {
   String _parseSpelledPitch(
     XmlElement? pitchNode,
     int chromaticTranspose,
-    int octaveTranspose,
-  ) {
+    int octaveTranspose, {
+    bool? preferFlats,
+  }) {
     if (pitchNode == null) return 'Do4';
 
     final stepStr =
@@ -664,7 +693,7 @@ class MusicXmlScoreParser implements IScoreParserService {
     return rawSpelled
         .transposeBySemitones(
           totalSemitones,
-          preferFlats: chromaticTranspose < 0,
+          preferFlats: preferFlats ?? (chromaticTranspose < 0),
         )
         .solfege;
   }

@@ -77,27 +77,35 @@ class CanonicalMusicXmlExporter {
       // The model stores concert pitch; MusicXML writes the transposed pitch.
       if (part.transpositionSemitones != 0) {
         score = score.copyWith(
-          measures: score.measures
-              .map(
-                (m) => m.copyWith(
-                  notes: m.notes.map((n) {
-                    if (n.isRest) return n;
-                    final pitch = CanonicalPitchNotationCodec.parseOrDefault(
-                      n.noteName,
-                    );
-                    final step = theory.PitchStep.values.firstWhere(
-                      (s) => s.letter == pitch.step,
-                    );
-                    final written = theory.SpelledPitch(
+          measures: score.measures.map((m) {
+            final writtenFifths =
+                CanonicalPitchNotationCodec.transposeKeyFifths(
+                  m.keySignatureFifths,
+                  -part.transpositionSemitones,
+                );
+            return m.copyWith(
+              keySignatureFifths: writtenFifths,
+              notes: m.notes.map((n) {
+                if (n.isRest) return n;
+                final pitch = CanonicalPitchNotationCodec.parseOrDefault(
+                  n.noteName,
+                );
+                final step = theory.PitchStep.values.firstWhere(
+                  (s) => s.letter == pitch.step,
+                );
+                final written =
+                    theory.SpelledPitch(
                       step,
                       pitch.alter,
                       pitch.octave,
-                    ).transposeBySemitones(-part.transpositionSemitones);
-                    return n.copyWith(noteName: written.solfege);
-                  }).toList(),
-                ),
-              )
-              .toList(),
+                    ).transposeBySemitones(
+                      -part.transpositionSemitones,
+                      preferFlats: writtenFifths < 0,
+                    );
+                return n.copyWith(noteName: written.solfege);
+              }).toList(),
+            );
+          }).toList(),
         );
       }
       final spec = const _MusicXmlLowerer()._lowerHierarchicalScore(
@@ -126,6 +134,12 @@ class CanonicalMusicXmlExporter {
           divisions: spec.divisions,
           clefs: spec.clefs,
           measures: spec.measures,
+          transposeDiatonic: part.transpositionSemitones == 0
+              ? null
+              : (part.transpositionDiatonic ??
+                    CanonicalPitchNotationCodec.inferDiatonicTranspose(
+                      part.transpositionSemitones,
+                    )),
           transposeChromatic: part.transpositionSemitones == 0
               ? null
               : part.transpositionSemitones,

@@ -4,6 +4,8 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import '../../../core/domain/theory/theory.dart' as theory;
+import 'package:tunner/core/music_domain/instrument_clef.dart';
+import 'package:tunner/core/music_domain/instrument_part_entity.dart';
 import 'package:tunner/core/music_domain/mixer_track_entity.dart';
 import 'package:tunner/core/music_domain/score_tree.dart';
 import 'package:tunner/core/music_domain/song_package_entity.dart';
@@ -133,6 +135,7 @@ class MidiScoreParser
     final midiParts = <MidiImportedPart>[];
     final theoryParts = <theory.Part>[];
     final audioTracks = <AudioTrack>[];
+    final instrumentParts = <InstrumentPartEntity>[];
     final stemScores = <String, HierarchicalScore>{};
 
     var melodicSeq = 0;
@@ -185,7 +188,7 @@ class MidiScoreParser
         keyMap: keyMap,
         measures: _buildHierarchicalMeasures(
           windows: measureWindows,
-          notes: isPercussion ? const [] : partNotes,
+          notes: partNotes,
           staffSelector: (_) => 1,
           voiceSelector: (_) => 1,
           ticksPerQuarter: theory.ppq,
@@ -216,6 +219,31 @@ class MidiScoreParser
               ? 'drums'
               : _inferInstrumentIcon(stream.gmProgram, key.$1),
           volume: 0.85,
+          midiChannel: key.$2 + 1,
+          isPercussion: isPercussion,
+        ),
+      );
+      instrumentParts.add(
+        InstrumentPartEntity(
+          partId: partId,
+          instrumentId: isPercussion ? 'drums' : partId,
+          instrumentName: partName,
+          partName: partName,
+          midiChannel: key.$2 + 1,
+          midiBank: isPercussion ? 128 : stream.bank,
+          midiProgram: stream.gmProgram,
+          clef: isPercussion
+              ? InstrumentClef.percussion
+              : (theoryPart.staves.first.clef == theory.ClefType.bass
+                    ? InstrumentClef.bass
+                    : InstrumentClef.treble),
+          transpositionSemitones: 0,
+          role: isPercussion
+              ? EnsembleVoiceRole.fullPolyphonic
+              : (staff == 1
+                    ? EnsembleVoiceRole.sopranoLead
+                    : EnsembleVoiceRole.bassLine),
+          score: partScore960,
         ),
       );
       stemScores[partId] = partScore960;
@@ -223,29 +251,43 @@ class MidiScoreParser
 
     // Construir partituras consolidadas (PPQ 960 canonica y proyeccion retrocompatible 1/16).
     final melodicParts = midiParts.where((p) => !p.isPercussion).toList();
+    final percussionParts = midiParts.where((p) => p.isPercussion).toList();
     final melodicStaffCount = melodicParts.isEmpty
-        ? 1
+        ? 0
         : melodicParts.map((p) => p.staff).reduce(math.max);
+    final totalStaffCount = math.max(
+      1,
+      melodicStaffCount + percussionParts.length,
+    );
 
-    final allMelodicNotes = <_PositionedPartNote>[];
+    final allScoreNotes = <_PositionedPartNote>[];
     for (final part in melodicParts) {
       for (final note in part.notes) {
-        allMelodicNotes.add(
+        allScoreNotes.add(
           _PositionedPartNote(note: note, staff: part.staff, voice: part.voice),
+        );
+      }
+    }
+    for (int i = 0; i < percussionParts.length; i++) {
+      final part = percussionParts[i];
+      final percStaff = melodicStaffCount + i + 1;
+      for (final note in part.notes) {
+        allScoreNotes.add(
+          _PositionedPartNote(note: note, staff: percStaff, voice: 1),
         );
       }
     }
 
     final ppq960Measures = _buildHierarchicalMeasuresFromPositioned(
       windows: measureWindows,
-      notes: allMelodicNotes,
+      notes: allScoreNotes,
       ticksPerQuarter: theory.ppq,
     );
     final ppq960Score = HierarchicalScore(
       title: songTitle,
       baseBpm: initialBpm,
       measures: ppq960Measures,
-      staffCount: melodicStaffCount,
+      staffCount: totalStaffCount,
       schemaVersion: HierarchicalScore.currentSchemaVersion,
       ticksPerQuarter: theory.ppq,
       tempoMap: tempoMap,
@@ -254,14 +296,14 @@ class MidiScoreParser
 
     final legacyMeasures = _buildHierarchicalMeasuresFromPositioned(
       windows: measureWindows,
-      notes: allMelodicNotes,
+      notes: allScoreNotes,
       ticksPerQuarter: theory.legacyTicksPerQuarter,
     );
     final legacyScore = HierarchicalScore(
       title: songTitle,
       baseBpm: initialBpm,
       measures: legacyMeasures,
-      staffCount: melodicStaffCount,
+      staffCount: totalStaffCount,
       schemaVersion: HierarchicalScore.legacySchemaVersion,
       ticksPerQuarter: theory.legacyTicksPerQuarter,
       tempoMap: tempoMap,
@@ -300,6 +342,17 @@ class MidiScoreParser
             ),
           ];
 
+    final requiresPpq960 =
+        measureWindows.any(
+          (w) => w.durationTicks960 % theory.legacyTickToPpq960Factor != 0,
+        ) ||
+        allScoreNotes.any(
+          (n) =>
+              n.note.startTick960 % theory.legacyTickToPpq960Factor != 0 ||
+              n.note.durationTicks960 % theory.legacyTickToPpq960Factor != 0,
+        );
+    final packageScore = requiresPpq960 ? ppq960Score : legacyScore;
+
     final songPackage = SongPackage(
       id: 'midi_${DateTime.now().millisecondsSinceEpoch}',
       title: songTitle,
@@ -309,15 +362,16 @@ class MidiScoreParser
       genre: MusicGenre.contemporary,
       difficulty: SongDifficulty.intermediate,
       defaultBpm: initialBpm,
-      score: legacyScore,
+      score: packageScore,
       tracks: audioTracks.isNotEmpty ? audioTracks : fallbackTracks,
       stemScores: stemScores,
+      instrumentParts: instrumentParts,
     );
 
     return ParsedScoreResult(
       package: songPackage,
       format: 'MIDI',
-      totalMeasures: legacyMeasures.length,
+      totalMeasures: packageScore.measures.length,
       totalNotes: parsedChunks.rawNotes.length,
       warnings: List<String>.unmodifiable(parsedChunks.warnings),
       fullSongScore: fullSongScore,

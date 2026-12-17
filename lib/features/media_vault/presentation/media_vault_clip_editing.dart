@@ -59,6 +59,11 @@ extension MediaVaultClipEditing on MediaVaultViewModel {
     _refreshAfterClipEdit();
   }
 
+  void removeClip({required String trackId, required String clipId}) {
+    _timeline = _timeline.removeClip(trackId: trackId, clipId: clipId);
+    _refreshAfterClipEdit();
+  }
+
   void _refreshAfterClipEdit() {
     _invalidateMixdownCache();
     if (_playback.isPlaying) unawaited(_restartLiveAudioAtPlayhead());

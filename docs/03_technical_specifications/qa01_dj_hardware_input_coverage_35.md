@@ -14,7 +14,7 @@
 
 Esta tranche de QA-01 añade pruebas unitarias focalizadas para las rutas del controlador de hardware DJ que aún no ejercitan las suites actuales. El objetivo es medir y mejorar cobertura de líneas sin alterar el comportamiento del producto.
 
-El CI #1550 registró 246 de 316 líneas cubiertas para `dj_vm_hardware_input_controller.dart`, con 70 líneas ejecutables pendientes. El artefacto LCOV oficial de la PR #1035 (CI #1553) ya reporta 275/316 (+29); la cobertura combinada pasó de 73.914/82.886 a 73.955/82.886 (89,2250%). Los jobs de macOS siguen pendientes, por lo que el LCOV post-merge aún no está disponible.
+El CI #1550 registró 246 de 316 líneas cubiertas para `dj_vm_hardware_input_controller.dart`, con 70 líneas ejecutables pendientes. El artefacto oficial del head corregido (CI #1554) reportó 275/316 (+29); CI #1554 y secret scan #578 finalizaron con todos sus checks verdes. PR #1035 se integró en `qa` por squash como `67914b9dce40a515a3f3951fb58ba905a5abe70`. El LCOV post-merge #1555 confirma 275/316 y cobertura combinada `core/` 16.668/18.608 + `features/` 57.287/64.278 = 73.955/82.886 (89,2250%); quedan 643 líneas cubiertas para llegar al 90%. Secret scan post-merge #579 pasó; el build macOS de CI #1555 seguía en curso al cerrar esta actualización.
 
 ## 2. Contexto del Problema y Justificación Teórica
 
@@ -71,7 +71,8 @@ Las pruebas conducirán el `DjConsoleViewModel` y sus delegados mediante API pú
 - [x] Verificar que el atajo no se dispara mientras un `TextField` tiene el foco y corregir la búsqueda del ancestro `EditableText`.
 - [x] Mantener el archivo de prueba por debajo de 700 líneas.
 - [x] Ejecutar la suite focal (9/9) y `flutter analyze --no-pub --no-fatal-infos` completo sin issues.
-- [ ] Revisar LCOV del nuevo head y todos los checks de CI antes de merge.
+- [x] Revisar LCOV del head corregido y todos los checks pre-merge: CI #1554 y secret scan #578 verdes.
+- [x] Registrar resultado post-merge #1555: controlador 275/316; combinado 73.955/82.886 (89,2250%).
 
 ## 7. Referencias Técnicas y Bibliografía
 

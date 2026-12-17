@@ -1,6 +1,52 @@
+#if !defined(_WIN32) && !defined(_WIN64) && !defined(__APPLE__) && !defined(_POSIX_C_SOURCE)
+    #define _POSIX_C_SOURCE 199309L
+#endif
+
 #define TUNNER_MINIAUDIO_IMPL
 #include "tunner_audio_engine_internal.h"
 
+#include <errno.h>
+#if defined(_WIN32) || defined(_WIN64)
+    #ifndef WIN32_LEAN_AND_MEAN
+        #define WIN32_LEAN_AND_MEAN
+    #endif
+    #include <windows.h>
+#else
+    #include <time.h>
+#endif
+
+#define TUNNER_RT_QUIESCE_SLEEP_US 100u
+#define TUNNER_RT_QUIESCE_MAX_WAIT_ITERS 20000u
+
+static void _tunner_quiesce_sleep(void) {
+#if defined(_WIN32) || defined(_WIN64)
+    Sleep(1);
+#else
+    struct timespec delay;
+    delay.tv_sec = 0;
+    delay.tv_nsec = (long)TUNNER_RT_QUIESCE_SLEEP_US * 1000L;
+    while (nanosleep(&delay, &delay) != 0 && errno == EINTR) {
+    }
+#endif
+}
+
+static int32_t _tunner_track_quiesce_begin(TunnerTrack* track) {
+    atomic_fetch_add_explicit(&track->rt_quiesce_count, 1u, memory_order_seq_cst);
+    uint32_t iters = 0u;
+    while (atomic_load_explicit(&track->rt_in_flight, memory_order_seq_cst) != 0u) {
+        if (iters >= TUNNER_RT_QUIESCE_MAX_WAIT_ITERS) {
+            atomic_fetch_sub_explicit(&track->rt_quiesce_count, 1u, memory_order_release);
+            return -3;
+        }
+        _tunner_quiesce_sleep();
+        iters++;
+    }
+    return 0;
+}
+
+static void _tunner_track_quiesce_end(TunnerTrack* track) {
+    atomic_fetch_sub_explicit(&track->rt_quiesce_count, 1u, memory_order_release);
+}
 TUNNER_ENGINE_EXPORT TunnerAudioEngine* tunner_engine_create(
     uint32_t sample_rate,
     uint32_t block_size
@@ -44,17 +90,27 @@ TUNNER_ENGINE_EXPORT TunnerAudioEngine* tunner_engine_create(
         atomic_init(&track->file_stream_ready, 0u);
         atomic_init(&track->file_stream_requested_generation, 0u);
         atomic_init(&track->file_stream_published_generation, 0u);
+        atomic_init(&track->file_stream_flush_write_idx, 0u);
+        atomic_init(&track->file_stream_paused, 0u);
+        track->file_stream_consumed_generation = 0u;
         atomic_init(&track->file_stream_seek_frame, 0u);
         atomic_init(&track->file_stream_loop_enabled, 0u);
         atomic_init(&track->loop_region_enabled, 0u);
         atomic_init(&track->loop_region_start, 0u);
         atomic_init(&track->loop_region_end, 0u);
-        track->active = (t == 0u) ? 1u : 0u;
-        track->source_type = TUNNER_SOURCE_NONE;
+        atomic_init(&track->pull_enabled, 0u);
+        atomic_init(&track->pull_in_flight, 0u);
+        track->pull_cb = NULL;
+        track->pull_user_data = NULL;
+        track->pull_on_detach = NULL;
+        atomic_init(&track->active, (t == 0u) ? 1u : 0u);
+        atomic_init(&track->source_type, TUNNER_SOURCE_NONE);
         track->route_bus = 0;
         track->mute = 0u;
         track->solo = 0u;
-        track->loop_enabled = 0u; /* loop: false por defecto */
+        atomic_init(&track->loop_enabled, 0u); /* loop: false por defecto */
+        atomic_init(&track->rt_quiesce_count, 0u);
+        atomic_init(&track->rt_in_flight, 0u);
         track->key_lock = 1u;
         track->tempo_ratio = 1.0f;
         track->pitch_semitones = 0.0f;
@@ -142,6 +198,7 @@ TUNNER_ENGINE_EXPORT void tunner_engine_destroy(TunnerAudioEngine* engine) {
     tunner_engine_stop_duplex(engine);
     for (uint32_t t = 0u; t < TUNNER_ENGINE_MAX_TRACKS; t++) {
         TunnerTrack* track = &engine->tracks[t];
+        (void)_tunner_engine_set_track_pull_callback_ex(engine, t, NULL, NULL, NULL);
         (void)_tunner_engine_stop_file_stream(engine, t);
         free(track->delay);
         tunner_sinc_destroy(track->sinc);
@@ -396,23 +453,55 @@ TUNNER_ENGINE_EXPORT int32_t tunner_engine_enqueue_scalar(
     return tunner_engine_enqueue_command(engine, &cmd);
 }
 
-TUNNER_ENGINE_EXPORT int32_t tunner_engine_set_track_pull_callback(
-    TunnerAudioEngine* engine,
-    uint32_t track_index,
-    TunnerTrackPullCallback callback,
-    void* user_data
+TUNNER_ENGINE_INTERNAL int32_t _tunner_engine_set_track_pull_callback_ex(
+    TunnerAudioEngine* engine, uint32_t track_index,
+    TunnerTrackPullCallback callback, void* user_data,
+    TunnerTrackPullDetachCallback on_detach
 ) {
-    if (engine == NULL || track_index >= TUNNER_ENGINE_MAX_TRACKS) {
-        return -1;
-    }
+    if (engine == NULL || track_index >= TUNNER_ENGINE_MAX_TRACKS) return -1;
     TunnerTrack* track = &engine->tracks[track_index];
+    if (_tunner_track_quiesce_begin(track) != 0) return -3;
+
+    atomic_store_explicit(&track->pull_enabled, 0u, memory_order_seq_cst);
+    while (atomic_load_explicit(&track->pull_in_flight, memory_order_seq_cst) != 0u) {
+        _tunner_quiesce_sleep();
+    }
+
+    TunnerTrackPullDetachCallback old_on_detach = track->pull_on_detach;
+    void* old_user_data = track->pull_user_data;
     track->pull_cb = callback;
     track->pull_user_data = user_data;
+    track->pull_on_detach = on_detach;
     if (callback != NULL) {
-        track->active = 1u;
-        track->source_type = TUNNER_SOURCE_CALLBACK;
+        atomic_store_explicit(&track->active, 1u, memory_order_relaxed);
+        atomic_store_explicit(&track->source_type, TUNNER_SOURCE_CALLBACK, memory_order_relaxed);
+        atomic_store_explicit(&track->pull_enabled, 1u, memory_order_release);
+    }
+    _tunner_track_quiesce_end(track);
+
+    if (old_on_detach != NULL && (old_on_detach != on_detach || old_user_data != user_data)) {
+        old_on_detach(old_user_data);
     }
     return 0;
+}
+
+TUNNER_ENGINE_INTERNAL int32_t _tunner_engine_detach_track_pull_callback_if_match(
+    TunnerAudioEngine* engine, uint32_t track_index,
+    TunnerTrackPullCallback expected_callback, void* expected_user_data
+) {
+    if (engine == NULL || track_index >= TUNNER_ENGINE_MAX_TRACKS) return -1;
+    TunnerTrack* track = &engine->tracks[track_index];
+    if (track->pull_cb != expected_callback || track->pull_user_data != expected_user_data) {
+        return 0;
+    }
+    return _tunner_engine_set_track_pull_callback_ex(engine, track_index, NULL, NULL, NULL);
+}
+
+TUNNER_ENGINE_EXPORT int32_t tunner_engine_set_track_pull_callback(
+    TunnerAudioEngine* engine, uint32_t track_index,
+    TunnerTrackPullCallback callback, void* user_data
+) {
+    return _tunner_engine_set_track_pull_callback_ex(engine, track_index, callback, user_data, NULL);
 }
 
 TUNNER_ENGINE_EXPORT int32_t tunner_engine_write_track_pcm(
@@ -429,8 +518,8 @@ TUNNER_ENGINE_EXPORT int32_t tunner_engine_write_track_pcm(
         return -1;
     }
     TunnerTrack* track = &engine->tracks[track_index];
-    track->active = 1u;
-    track->source_type = TUNNER_SOURCE_PCM_RING;
+    atomic_store_explicit(&track->active, 1u, memory_order_release);
+    atomic_store_explicit(&track->source_type, TUNNER_SOURCE_PCM_RING, memory_order_release);
 
     TunnerPcmRing* ring = &track->pcm_ring;
     uint32_t w = atomic_load_explicit(&ring->write_idx, memory_order_relaxed);
@@ -478,7 +567,7 @@ TUNNER_ENGINE_EXPORT int32_t tunner_engine_get_track_loop(
     if (engine == NULL || track_index >= TUNNER_ENGINE_MAX_TRACKS) {
         return -1;
     }
-    return engine->tracks[track_index].loop_enabled ? 1 : 0;
+    return atomic_load_explicit(&engine->tracks[track_index].loop_enabled, memory_order_acquire) ? 1 : 0;
 }
 
 TUNNER_ENGINE_EXPORT int32_t tunner_engine_load_track_buffer(
@@ -509,17 +598,25 @@ TUNNER_ENGINE_EXPORT int32_t tunner_engine_load_track_buffer(
     } else {
         memcpy(new_r, left, frame_count * sizeof(float));
     }
-    free(track->deck_buf_l);
-    free(track->deck_buf_r);
+    if (_tunner_track_quiesce_begin(track) != 0) {
+        free(new_l);
+        free(new_r);
+        return -3;
+    }
+    float* old_l = track->deck_buf_l;
+    float* old_r = track->deck_buf_r;
     track->deck_buf_l = new_l;
     track->deck_buf_r = new_r;
     track->deck_buf_frames = frame_count;
     track->deck_play_pos = 0u;
-    track->loop_enabled = loop_enabled ? 1u : 0u;
-    track->active = 1u;
-    track->source_type = TUNNER_SOURCE_DECK_BUFFER;
+    atomic_store_explicit(&track->loop_enabled, loop_enabled ? 1u : 0u, memory_order_relaxed);
+    atomic_store_explicit(&track->active, 1u, memory_order_relaxed);
+    atomic_store_explicit(&track->source_type, TUNNER_SOURCE_DECK_BUFFER, memory_order_relaxed);
     if (track->sinc != NULL) tunner_sinc_init(track->sinc);
     if (track->wsola != NULL) tunner_wsola_init(track->wsola, engine->sample_rate);
+    _tunner_track_quiesce_end(track);
+    free(old_l);
+    free(old_r);
     return 0;
 }
 
@@ -532,12 +629,16 @@ TUNNER_ENGINE_EXPORT int32_t tunner_engine_seek_track(
         return -1;
     }
     TunnerTrack* track = &engine->tracks[track_index];
+    if (_tunner_track_quiesce_begin(track) != 0) {
+        return -3;
+    }
     if (track->deck_buf_frames == 0u) {
         track->deck_play_pos = 0u;
     } else {
         track->deck_play_pos =
             (frame_pos < track->deck_buf_frames) ? frame_pos : track->deck_buf_frames;
     }
+    _tunner_track_quiesce_end(track);
     return 0;
 }
 
