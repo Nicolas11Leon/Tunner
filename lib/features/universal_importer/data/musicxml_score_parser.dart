@@ -181,6 +181,34 @@ class MusicXmlScoreParser implements IScoreParserService {
       ) {
         final measureNode = xmlMeasures[measureIndex];
         final partMeasureNotes = <HierarchicalNote>[];
+        final measureHasTuplet = measureNode
+            .findAllElements('time-modification')
+            .isNotEmpty;
+        bool measureNeedsPpq =
+            measureHasTuplet ||
+            divisions > 16 ||
+            legacyTicksPerQuarter % divisions != 0 ||
+            currentTimeSignature.denominator > 16;
+        if (!measureNeedsPpq) {
+          for (final attr in measureNode.findElements('attributes')) {
+            final parsedDiv = int.tryParse(
+              attr.getElement('divisions')?.innerText.trim() ?? '',
+            );
+            if (parsedDiv != null &&
+                parsedDiv > 0 &&
+                (parsedDiv > 16 || legacyTicksPerQuarter % parsedDiv != 0)) {
+              measureNeedsPpq = true;
+              break;
+            }
+            final timeNode = attr.getElement('time');
+            if (timeNode != null &&
+                _parseTimeSignature(timeNode).denominator > 16) {
+              measureNeedsPpq = true;
+              break;
+            }
+          }
+        }
+        final measureTpq = measureNeedsPpq ? ppq : legacyTicksPerQuarter;
         int currentTick = 0;
         int maxTickReached = 0;
         int lastBaseNoteStartTick = 0;
@@ -286,11 +314,7 @@ class MusicXmlScoreParser implements IScoreParserService {
                   child.getElement('duration')?.innerText.trim() ?? '',
                 ) ??
                 0;
-            final tpq =
-                (divisions > 16 || currentTimeSignature.denominator > 16)
-                ? ppq
-                : legacyTicksPerQuarter;
-            final ticks = ((durXml * tpq) / divisions).round();
+            final ticks = ((durXml * measureTpq) / divisions).round();
             currentTick = (currentTick - ticks).clamp(0, 999999);
             hasBaseNote = false;
             continue;
@@ -302,11 +326,7 @@ class MusicXmlScoreParser implements IScoreParserService {
                   child.getElement('duration')?.innerText.trim() ?? '',
                 ) ??
                 0;
-            final tpq =
-                (divisions > 16 || currentTimeSignature.denominator > 16)
-                ? ppq
-                : legacyTicksPerQuarter;
-            final ticks = ((durXml * tpq) / divisions).round();
+            final ticks = ((durXml * measureTpq) / divisions).round();
             currentTick += ticks;
             if (currentTick > maxTickReached) {
               maxTickReached = currentTick;
@@ -325,11 +345,7 @@ class MusicXmlScoreParser implements IScoreParserService {
                 ) ??
                 divisions;
 
-            final tpq =
-                (divisions > 16 || currentTimeSignature.denominator > 16)
-                ? ppq
-                : legacyTicksPerQuarter;
-            int baseTicks = ((durXml * tpq) / divisions).round();
+            int baseTicks = ((durXml * measureTpq) / divisions).round();
             if (baseTicks <= 0) baseTicks = 1;
 
             int noteStartTick = currentTick;
@@ -431,10 +447,7 @@ class MusicXmlScoreParser implements IScoreParserService {
         if (pIdx == 0) clefsByIndex[measureIndex] = currentClef;
         measureTimeSigByIndex[measureIndex] = currentTimeSignature;
         measureKeyFifthsByIndex[measureIndex] = currentKeyFifths;
-        measureTicksPerQuarterByIndex[measureIndex] =
-            (divisions > 16 || currentTimeSignature.denominator > 16)
-            ? ppq
-            : legacyTicksPerQuarter;
+        measureTicksPerQuarterByIndex[measureIndex] = measureTpq;
 
         final existingNotes = measureNotesByIndex.putIfAbsent(
           measureIndex,
