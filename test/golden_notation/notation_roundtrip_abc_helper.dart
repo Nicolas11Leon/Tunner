@@ -56,9 +56,40 @@ void assertAbcParsedScore({
     );
   }
   if (exp.tempoMap.length > 1) {
-    fail(
-      '${piece.id} [$stage] ABC parser collapses inline [Q:1/4=...] tempo changes',
+    final tempoMap = score.tempoMap;
+    expect(
+      tempoMap,
+      isNotNull,
+      reason: '${piece.id} [$stage] expected non-null score.tempoMap',
     );
+    final events = tempoMap!.events;
+    expect(
+      events.length,
+      equals(exp.tempoMap.length),
+      reason:
+          '${piece.id} [$stage] tempoMap event count mismatch: actual=${events.map((e) => (e.tick, e.quarterBpm)).toList()}',
+    );
+    final measureStartTicks960 = <int>[];
+    int cumTick960 = 0;
+    for (final m in score.measures) {
+      measureStartTicks960.add(cumTick960);
+      cumTick960 += m.timeSignature.totalTicks960;
+    }
+    for (int i = 0; i < exp.tempoMap.length; i++) {
+      final expectedTempo = exp.tempoMap[i];
+      final actualEvent = events[i];
+      expect(
+        actualEvent.tick,
+        equals(measureStartTicks960[expectedTempo.measureIndex]),
+        reason:
+            '${piece.id} [$stage] tempo[$i] tick mismatch (measure ${expectedTempo.measureIndex})',
+      );
+      expect(
+        actualEvent.quarterBpm.round(),
+        equals(expectedTempo.bpm),
+        reason: '${piece.id} [$stage] tempo[$i] BPM mismatch',
+      );
+    }
   }
   if (exp.dynamics.isNotEmpty) {
     fail('${piece.id} [$stage] ABC parser strips !pp!/!mf!/!ff! dynamics');
