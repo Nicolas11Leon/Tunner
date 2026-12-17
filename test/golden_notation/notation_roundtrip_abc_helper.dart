@@ -1,5 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tunner/core/music_domain/instrument_part_entity.dart';
 import 'package:tunner/features/sheet_music/domain/score_tree.dart';
+import 'package:tunner/features/universal_importer/domain/canonical_pitch_notation_codec.dart';
 
 import 'notation_corpus_catalog.dart';
 
@@ -7,6 +9,8 @@ void assertAbcParsedScore({
   required HierarchicalScore score,
   required CorpusPiece piece,
   required String stage,
+  List<InstrumentPartEntity> instrumentParts = const [],
+  String? exportedAbc,
 }) {
   final exp = piece.expected;
   expect(
@@ -51,9 +55,24 @@ void assertAbcParsedScore({
     );
   }
   if (exp.isTransposing) {
-    fail(
-      '${piece.id} [$stage] ABC parser ignores transpose= parameter in K:/V:',
+    expect(
+      instrumentParts,
+      isNotEmpty,
+      reason:
+          '${piece.id} [$stage] expected non-empty instrumentParts for transposing instrument',
     );
+    expect(
+      instrumentParts.first.transpositionSemitones,
+      equals(exp.transposeChromatic),
+      reason: '${piece.id} [$stage] transpositionSemitones mismatch',
+    );
+    if (exportedAbc != null) {
+      expect(
+        exportedAbc,
+        contains('transpose=${exp.transposeChromatic}'),
+        reason: '${piece.id} [$stage] exported ABC missing transpose=',
+      );
+    }
   }
   if (exp.tempoMap.length > 1) {
     fail(
@@ -112,6 +131,13 @@ void assertAbcParsedScore({
           equals(en.spelledNoteName),
           reason: '${piece.id} [$stage] m$mIdx[$i] noteName',
         );
+        if (en.midiPitch != null) {
+          expect(
+            CanonicalPitchNotationCodec.noteNameToMidi(an.noteName),
+            equals(en.midiPitch),
+            reason: '${piece.id} [$stage] m$mIdx[$i] midiPitch',
+          );
+        }
       }
       if (en.isTiedStart) {
         expect(

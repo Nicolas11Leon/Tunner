@@ -2,29 +2,38 @@ import 'dart:math' as math;
 
 import 'package:tunner/core/music_domain/score_tree.dart';
 import '../../../core/domain/theory/theory.dart' as theory;
+import '../domain/abc_transposition_helper.dart';
 
 /// Especificacion interna de armadura y modo resuelta desde una cabecera `K:` o `[K:...]`.
 typedef AbcKeySpec = ({
   int fifths,
   theory.KeyMode mode,
   Map<String, String> accidentals,
+  int? transposeSemitones,
 });
 
 /// Metadatos crudos de una voz `V:` declarada en cabecera o cuerpo ABC.
 class AbcRawVoiceDecl {
-  AbcRawVoiceDecl({required this.rawId, this.rawClef, this.explicitStaff});
+  AbcRawVoiceDecl({
+    required this.rawId,
+    this.rawClef,
+    this.explicitStaff,
+    this.transposeSemitones,
+  });
 
   final String rawId;
   String? rawClef;
   int? explicitStaff;
+  int? transposeSemitones;
 }
 
-/// Asignacion resuelta de `(staff, voice)` y clave opcional para un flujo ABC.
+/// Asignacion resuelta de `(staff, voice)`, clave y transposicion opcional para un flujo ABC.
 typedef AbcResolvedVoice = ({
   String rawId,
   int staff,
   int voice,
   theory.ClefType? clef,
+  int? transposeSemitones,
 });
 
 /// Resultado del parseo de una voz individual en resolucion `PPQ = 960`.
@@ -50,8 +59,12 @@ abstract final class AbcVoiceAndKeyHelper {
     r'(?:^|\s)staff=(\d+)',
     caseSensitive: false,
   );
+  static final RegExp _transposeAttrRegex = RegExp(
+    r'(?:^|\s)transpose=([+-]?\d+)',
+    caseSensitive: false,
+  );
 
-  /// Extrae el identificador de voz y atributos opcionales (`clef=`, `staff=`) de un campo `V:`.
+  /// Extrae el identificador de voz y atributos opcionales (`clef=`, `staff=`, `transpose=`) de un campo `V:`.
   static AbcRawVoiceDecl parseVoiceDescriptor(String rawDescriptor) {
     final trimmed = rawDescriptor.trim();
     if (trimmed.isEmpty) {
@@ -61,13 +74,18 @@ abstract final class AbcVoiceAndKeyHelper {
     final rawId = firstTokenMatch?.group(1) ?? '1';
     final clefMatch = _clefAttrRegex.firstMatch(trimmed);
     final staffMatch = _staffAttrRegex.firstMatch(trimmed);
+    final transposeMatch = _transposeAttrRegex.firstMatch(trimmed);
     final explicitStaff = staffMatch != null
         ? int.tryParse(staffMatch.group(1)!)
+        : null;
+    final transposeSemitones = transposeMatch != null
+        ? int.tryParse(transposeMatch.group(1)!)
         : null;
     return AbcRawVoiceDecl(
       rawId: rawId,
       rawClef: clefMatch?.group(1)?.toLowerCase(),
       explicitStaff: explicitStaff,
+      transposeSemitones: transposeSemitones,
     );
   }
 
@@ -98,6 +116,7 @@ abstract final class AbcVoiceAndKeyHelper {
       } else {
         existing.rawClef ??= decl.rawClef;
         existing.explicitStaff ??= decl.explicitStaff;
+        existing.transposeSemitones ??= decl.transposeSemitones;
       }
     }
 
@@ -228,6 +247,7 @@ abstract final class AbcVoiceAndKeyHelper {
         staff: staff,
         voice: voice,
         clef: _mapClefType(decl?.rawClef),
+        transposeSemitones: decl?.transposeSemitones,
       );
     }
 
@@ -313,9 +333,15 @@ abstract final class AbcVoiceAndKeyHelper {
       }
     }
 
+    final initialConcertFifths = mergedMeasures.isNotEmpty
+        ? mergedMeasures.first.keySignatureFifths
+        : AbcTranspositionHelper.concertFifthsFromWritten(
+            initialKeySpec.fifths,
+            initialKeySpec.transposeSemitones ?? 0,
+          );
     final keyMap = theory.KeyMap.fromChanges(
       dedupedKeyChanges,
-      defaultFifths: initialKeySpec.fifths,
+      defaultFifths: initialConcertFifths,
       defaultMode: initialKeySpec.mode,
     );
 
@@ -351,25 +377,34 @@ abstract final class AbcVoiceAndKeyHelper {
   }
 
   /// Resuelve las 15 armaduras estandar (-7 a +7 alteraciones) y el [theory.KeyMode]
-  /// segun el circulo de quintas, soportando tonalidades mayores, menores y modos eclesiasticos.
+  /// segun el circulo de quintas, soportando tonalidades mayores, menores, modos eclesiasticos
+  /// y el parametro `transpose=<semitones>`.
   static AbcKeySpec parseAbcKeySpec(String keyRaw) {
     final trimmed = keyRaw.trim();
-    if (trimmed.isEmpty || trimmed.toLowerCase() == 'none') {
+    final transposeMatch = _transposeAttrRegex.firstMatch(trimmed);
+    final transposeSemitones = transposeMatch != null
+        ? int.tryParse(transposeMatch.group(1)!)
+        : null;
+    final keyOnly = trimmed.replaceAll(_transposeAttrRegex, ' ').trim();
+
+    if (keyOnly.isEmpty || keyOnly.toLowerCase() == 'none') {
       return (
         fifths: 0,
         mode: theory.KeyMode.major,
         accidentals: const <String, String>{},
+        transposeSemitones: transposeSemitones,
       );
     }
 
     final match = RegExp(
       r'^([A-Ga-g])([#b]?)\s*([A-Za-z]*)',
-    ).firstMatch(trimmed);
+    ).firstMatch(keyOnly);
     if (match == null) {
       return (
         fifths: 0,
         mode: theory.KeyMode.major,
         accidentals: const <String, String>{},
+        transposeSemitones: transposeSemitones,
       );
     }
 
@@ -404,6 +439,7 @@ abstract final class AbcVoiceAndKeyHelper {
         fifths: 0,
         mode: theory.KeyMode.major,
         accidentals: const <String, String>{},
+        transposeSemitones: transposeSemitones,
       );
     }
 
@@ -443,7 +479,7 @@ abstract final class AbcVoiceAndKeyHelper {
     }
 
     // Soportar alteraciones explicitas adicionales en la cabecera K: (ej. K:D =c)
-    final tail = trimmed.substring(match.end);
+    final tail = keyOnly.substring(match.end);
     for (final token in tail.split(RegExp(r'\s+'))) {
       final accMatch = RegExp(
         r'^(\^{1,2}|_{1,2}|=)([A-Ga-g])$',
@@ -459,7 +495,12 @@ abstract final class AbcVoiceAndKeyHelper {
       }
     }
 
-    return (fifths: fifths, mode: mode, accidentals: accidentals);
+    return (
+      fifths: fifths,
+      mode: mode,
+      accidentals: accidentals,
+      transposeSemitones: transposeSemitones,
+    );
   }
 
   /// Resuelve el valor por defecto de `q` cuando se omite en una tupla `(p` en ABC.
@@ -607,5 +648,37 @@ abstract final class AbcVoiceAndKeyHelper {
     if (accidental == '__') accSymbol = 'bb';
 
     return '$baseSolfege$accSymbol$octave';
+  }
+
+  /// Resuelve el nombre de nota en solfeo canonico (aplicando alteracion de compas,
+  /// armadura y transposicion cromatica opcional) para una nota ABC.
+  static String resolveAbcNoteName({
+    required String noteChar,
+    required String octaveMod,
+    required String explicitAccidental,
+    required Map<(String, int), String> barAccidentals,
+    required Map<String, String> keyAccidentals,
+    int transposeSemitones = 0,
+    int concertFifths = 0,
+  }) {
+    final step = noteChar.toUpperCase();
+    final octave = resolveAbcOctave(noteChar, octaveMod);
+    final accidental = resolveBarAccidental(
+      step: step,
+      octave: octave,
+      explicitAccidental: explicitAccidental,
+      barAccidentals: barAccidentals,
+      keyAccidentals: keyAccidentals,
+    );
+    if (transposeSemitones == 0) {
+      return formatSolfege(step, accidental, octave);
+    }
+    return AbcTranspositionHelper.formatTransposedSolfege(
+      step,
+      accidental,
+      octave,
+      transposeSemitones: transposeSemitones,
+      concertFifths: concertFifths,
+    );
   }
 }

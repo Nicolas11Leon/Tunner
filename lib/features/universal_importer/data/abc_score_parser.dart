@@ -1,9 +1,12 @@
 import 'dart:convert';
 import 'dart:typed_data';
 import '../../../core/domain/theory/theory.dart' as theory;
+import 'package:tunner/core/music_domain/instrument_clef.dart';
+import 'package:tunner/core/music_domain/instrument_part_entity.dart';
 import 'package:tunner/core/music_domain/score_tree.dart';
 import 'package:tunner/core/music_domain/mixer_track_entity.dart';
 import 'package:tunner/core/music_domain/song_package_entity.dart';
+import '../domain/abc_transposition_helper.dart';
 import '../domain/i_score_parser_service.dart';
 import '../domain/parsed_score_result_entity.dart';
 import 'abc_voice_and_key_helper.dart';
@@ -90,17 +93,12 @@ class AbcScoreParser implements IScoreParserService {
         }
       } else if (line.startsWith('Q:')) {
         final tempoStr = line.substring(2).trim();
-        if (tempoStr.contains('=')) {
-          final afterEqual = tempoStr.split('=').last.trim();
-          final match = RegExp(r'\d+').firstMatch(afterEqual);
-          if (match != null) {
-            bpm = (int.tryParse(match.group(0)!) ?? 120).clamp(20, 300);
-          }
-        } else {
-          final match = RegExp(r'\d+').firstMatch(tempoStr);
-          if (match != null) {
-            bpm = (int.tryParse(match.group(0)!) ?? 120).clamp(20, 300);
-          }
+        final target = tempoStr.contains('=')
+            ? tempoStr.split('=').last.trim()
+            : tempoStr;
+        final match = RegExp(r'\d+').firstMatch(target);
+        if (match != null) {
+          bpm = (int.tryParse(match.group(0)!) ?? 120).clamp(20, 300);
         }
       } else if (line.startsWith('K:')) {
         final rawKey = line.substring(2).trim();
@@ -140,10 +138,10 @@ class AbcScoreParser implements IScoreParserService {
       );
     }
 
-    int totalNotes = 0;
-    for (final m in parsedMeasures.measures) {
-      totalNotes += m.notes.where((n) => !n.isRest).length;
-    }
+    final totalNotes = parsedMeasures.measures.fold<int>(
+      0,
+      (sum, m) => sum + m.notes.where((n) => !n.isRest).length,
+    );
 
     final score = HierarchicalScore(
       title: title,
@@ -159,26 +157,37 @@ class AbcScoreParser implements IScoreParserService {
       keyMap: parsedMeasures.keyMap,
     );
 
-    final track = AudioTrack(
-      id: 'abc_track_1',
-      title: title,
-      instrumentIcon: 'music_note',
-      volume: 1.0,
-    );
-
-    final pkg = SongPackage(
-      id: 'abc_${DateTime.now().millisecondsSinceEpoch}',
-      title: title,
-      composer: composer,
-      genre: MusicGenre.classical,
-      difficulty: SongDifficulty.intermediate,
-      defaultBpm: bpm,
-      tracks: [track],
-      score: score,
-    );
-
     return ParsedScoreResult(
-      package: pkg,
+      package: SongPackage(
+        id: 'abc_${DateTime.now().millisecondsSinceEpoch}',
+        title: title,
+        composer: composer,
+        genre: MusicGenre.classical,
+        difficulty: SongDifficulty.intermediate,
+        defaultBpm: bpm,
+        tracks: [
+          AudioTrack(
+            id: 'abc_track_1',
+            title: title,
+            instrumentIcon: 'music_note',
+            volume: 1.0,
+          ),
+        ],
+        score: score,
+        instrumentParts: parsedMeasures.primaryTranspose == 0
+            ? const <InstrumentPartEntity>[]
+            : [
+                InstrumentPartEntity(
+                  partId: 'abc_part_1',
+                  instrumentId: 'abc_instrument_1',
+                  instrumentName: title,
+                  clef: InstrumentClef.treble,
+                  transpositionSemitones: parsedMeasures.primaryTranspose,
+                  role: EnsembleVoiceRole.sopranoLead,
+                  score: score,
+                ),
+              ],
+      ),
       format: 'ABC',
       totalMeasures: score.measures.length,
       totalNotes: totalNotes,
@@ -191,6 +200,7 @@ class AbcScoreParser implements IScoreParserService {
     bool usesPpq960,
     int staffCount,
     theory.KeyMap keyMap,
+    int primaryTranspose,
   })
   _parseScoreStreams(
     String rawMusic,
@@ -208,6 +218,7 @@ class AbcScoreParser implements IScoreParserService {
     final bool usesPpq960;
     final int staffCount;
     final theory.KeyMap keyMap;
+    int primaryTranspose = initialKeySpec.transposeSemitones ?? 0;
 
     if (split == null) {
       final single = _parseVoiceStreamToMeasures960(
@@ -215,13 +226,20 @@ class AbcScoreParser implements IScoreParserService {
         unitLengthTicks960,
         timeSignature,
         initialKeySpec: initialKeySpec,
+        initialTransposeSemitones: primaryTranspose,
       );
       measures960 = single.measures960;
       usesPpq960 = single.usesPpq960;
       staffCount = 1;
+      primaryTranspose = single.effectiveTranspose;
+      final defaultConcertFifths =
+          AbcTranspositionHelper.concertFifthsFromWritten(
+            initialKeySpec.fifths,
+            primaryTranspose,
+          );
       keyMap = theory.KeyMap.fromChanges(
         single.keyChanges,
-        defaultFifths: initialKeySpec.fifths,
+        defaultFifths: defaultConcertFifths,
         defaultMode: initialKeySpec.mode,
       );
     } else {
@@ -230,21 +248,34 @@ class AbcScoreParser implements IScoreParserService {
         declarations: split.declarations,
       );
       final voiceOutputs = <AbcVoiceParseOutput>[];
+      int? firstNonZeroTranspose;
       for (final voiceId in split.orderedVoiceIds) {
+        final voiceSpec = resolvedVoices[voiceId]!;
+        final voiceTranspose =
+            voiceSpec.transposeSemitones ??
+            initialKeySpec.transposeSemitones ??
+            0;
         final voiceMusic = split.musicByVoiceId[voiceId] ?? '';
         final parsedVoice = _parseVoiceStreamToMeasures960(
           voiceMusic,
           unitLengthTicks960,
           timeSignature,
           initialKeySpec: initialKeySpec,
+          initialTransposeSemitones: voiceTranspose,
         );
         if (parsedVoice.measures960.isEmpty) continue;
+        if (parsedVoice.effectiveTranspose != 0) {
+          firstNonZeroTranspose ??= parsedVoice.effectiveTranspose;
+        }
         voiceOutputs.add((
-          spec: resolvedVoices[voiceId]!,
+          spec: voiceSpec,
           measures960: parsedVoice.measures960,
           usesPpq960: parsedVoice.usesPpq960,
           keyChanges: parsedVoice.keyChanges,
         ));
+      }
+      if (firstNonZeroTranspose != null) {
+        primaryTranspose = firstNonZeroTranspose;
       }
       final merged = AbcVoiceAndKeyHelper.mergeVoiceMeasures(
         voiceOutputs,
@@ -256,39 +287,31 @@ class AbcScoreParser implements IScoreParserService {
       keyMap = merged.keyMap;
     }
 
-    if (usesPpq960) {
-      return (
-        measures: measures960,
-        usesPpq960: true,
-        staffCount: staffCount,
-        keyMap: keyMap,
-      );
-    }
-
     // Proyeccion exacta a rejilla legacy 1/16 (4 ticks por negra) cuando no hay tuplas
-    final legacyMeasures = measures960
-        .map(
-          (m) => m.copyWith(
-            ticksPerQuarter: theory.legacyTicksPerQuarter,
-            notes: m.notes
-                .map(
-                  (n) => n.copyWith(
-                    startTick: n.startTick ~/ theory.legacyTickToPpq960Factor,
-                    durationTicks:
-                        (n.durationTicks ~/ theory.legacyTickToPpq960Factor)
-                            .clamp(1, 1 << 20),
-                  ),
-                )
-                .toList(),
-          ),
-        )
-        .toList();
+    final finalMeasures = usesPpq960
+        ? measures960
+        : [
+            for (final m in measures960)
+              m.copyWith(
+                ticksPerQuarter: theory.legacyTicksPerQuarter,
+                notes: [
+                  for (final n in m.notes)
+                    n.copyWith(
+                      startTick: n.startTick ~/ theory.legacyTickToPpq960Factor,
+                      durationTicks:
+                          (n.durationTicks ~/ theory.legacyTickToPpq960Factor)
+                              .clamp(1, 1 << 20),
+                    ),
+                ],
+              ),
+          ];
 
     return (
-      measures: legacyMeasures,
-      usesPpq960: false,
+      measures: finalMeasures,
+      usesPpq960: usesPpq960,
       staffCount: staffCount,
       keyMap: keyMap,
+      primaryTranspose: primaryTranspose,
     );
   }
 
@@ -296,12 +319,14 @@ class AbcScoreParser implements IScoreParserService {
     List<MeasureEntity> measures960,
     bool usesPpq960,
     List<theory.KeyChange> keyChanges,
+    int effectiveTranspose,
   })
   _parseVoiceStreamToMeasures960(
     String rawMusic,
     double unitLengthTicks960,
     TimeSignature timeSignature, {
     required AbcKeySpec initialKeySpec,
+    int initialTransposeSemitones = 0,
   }) {
     // Eliminar simbolos de acordes ("Am7") y decoraciones (!fermata!) antes de tokenizar notas
     final sanitizedMusic = rawMusic
@@ -314,11 +339,17 @@ class AbcScoreParser implements IScoreParserService {
     );
     final rawBarTokens = cleanMusic.split('|');
 
+    var currentTranspose = initialTransposeSemitones;
+    var currentConcertFifths = AbcTranspositionHelper.concertFifthsFromWritten(
+      initialKeySpec.fifths,
+      currentTranspose,
+    );
+
     final rawMeasures960 = <MeasureEntity>[];
     final keyChanges = <theory.KeyChange>[
       theory.KeyChange(
         tick: 0,
-        fifths: initialKeySpec.fifths,
+        fifths: currentConcertFifths,
         mode: initialKeySpec.mode,
       ),
     ];
@@ -354,16 +385,25 @@ class AbcScoreParser implements IScoreParserService {
               );
         } else if (fieldKey == 'K') {
           final nextKey = AbcVoiceAndKeyHelper.parseAbcKeySpec(fieldValue);
-          if (nextKey.fifths != currentKeySpec.fifths ||
+          if (nextKey.transposeSemitones != null) {
+            currentTranspose = nextKey.transposeSemitones!;
+          }
+          final nextConcertFifths =
+              AbcTranspositionHelper.concertFifthsFromWritten(
+                nextKey.fifths,
+                currentTranspose,
+              );
+          if (nextConcertFifths != currentConcertFifths ||
               nextKey.mode != currentKeySpec.mode) {
             keyChanges.add(
               theory.KeyChange(
                 tick: absTick960,
-                fifths: nextKey.fifths,
+                fifths: nextConcertFifths,
                 mode: nextKey.mode,
               ),
             );
           }
+          currentConcertFifths = nextConcertFifths;
           currentKeySpec = nextKey;
         }
       }
@@ -387,6 +427,8 @@ class AbcScoreParser implements IScoreParserService {
         maxTicks960,
         timeSignature: currentTimeSignature,
         keyAccidentals: currentKeySpec.accidentals,
+        transposeSemitones: currentTranspose,
+        concertFifths: currentConcertFifths,
       );
       if (barResult.notes.isNotEmpty) {
         if (barResult.requiresPpq960) {
@@ -397,7 +439,7 @@ class AbcScoreParser implements IScoreParserService {
             index: measureIndex++,
             timeSignature: currentTimeSignature,
             notes: barResult.notes,
-            keySignatureFifths: currentKeySpec.fifths,
+            keySignatureFifths: currentConcertFifths,
             ticksPerQuarter: theory.ppq,
           ),
         );
@@ -409,6 +451,7 @@ class AbcScoreParser implements IScoreParserService {
       measures960: rawMeasures960,
       usesPpq960: usesPpq960,
       keyChanges: keyChanges,
+      effectiveTranspose: currentTranspose,
     );
   }
 
@@ -418,6 +461,8 @@ class AbcScoreParser implements IScoreParserService {
     int maxTicks960, {
     required TimeSignature timeSignature,
     Map<String, String> keyAccidentals = const {},
+    int transposeSemitones = 0,
+    int concertFifths = 0,
   }) {
     final notes = <HierarchicalNote>[];
     final safeMaxTicks960 = maxTicks960 > 0 ? maxTicks960 : 4 * theory.ppq;
@@ -531,22 +576,14 @@ class AbcScoreParser implements IScoreParserService {
 
           final isRest = (noteChar == 'z' || noteChar == 'x');
           if (!isRest) {
-            final step = noteChar.toUpperCase();
-            final octave = AbcVoiceAndKeyHelper.resolveAbcOctave(
-              noteChar,
-              octaveMod,
-            );
-            final accidental = AbcVoiceAndKeyHelper.resolveBarAccidental(
-              step: step,
-              octave: octave,
+            final solfege = AbcVoiceAndKeyHelper.resolveAbcNoteName(
+              noteChar: noteChar,
+              octaveMod: octaveMod,
               explicitAccidental: explicitAccidental,
               barAccidentals: barAccidentals,
               keyAccidentals: keyAccidentals,
-            );
-            final solfege = AbcVoiceAndKeyHelper.formatSolfege(
-              step,
-              accidental,
-              octave,
+              transposeSemitones: transposeSemitones,
+              concertFifths: concertFifths,
             );
             notes.add(
               HierarchicalNote.note(
@@ -612,22 +649,14 @@ class AbcScoreParser implements IScoreParserService {
             ),
           );
         } else {
-          final step = noteChar.toUpperCase();
-          final octave = AbcVoiceAndKeyHelper.resolveAbcOctave(
-            noteChar,
-            octaveMod,
-          );
-          final accidental = AbcVoiceAndKeyHelper.resolveBarAccidental(
-            step: step,
-            octave: octave,
+          final solfege = AbcVoiceAndKeyHelper.resolveAbcNoteName(
+            noteChar: noteChar,
+            octaveMod: octaveMod,
             explicitAccidental: explicitAccidental,
             barAccidentals: barAccidentals,
             keyAccidentals: keyAccidentals,
-          );
-          final solfege = AbcVoiceAndKeyHelper.formatSolfege(
-            step,
-            accidental,
-            octave,
+            transposeSemitones: transposeSemitones,
+            concertFifths: concertFifths,
           );
           notes.add(
             HierarchicalNote.note(

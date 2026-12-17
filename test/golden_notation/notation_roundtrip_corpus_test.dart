@@ -50,12 +50,6 @@ const Map<String, String> _abcKnownDefects = {
       'Known defect TH-28 (A2-US-5.6): AbcScoreParser ignora ligaduras inter-compas "-" sin marcar isTied',
   'P13':
       'Known defect TH-28 (A2-US-5.6): AbcScoreParser ignora cadenas de ligaduras "-" sin marcar isTied',
-  'P24':
-      'Known defect TH-28 (A2-US-5.6): AbcScoreParser ignora transpose= en cabecera K:/V:',
-  'P25':
-      'Known defect TH-28 (A2-US-5.6): AbcScoreParser ignora transpose= en cabecera K:/V:',
-  'P26':
-      'Known defect TH-28 (A2-US-5.6): AbcScoreParser ignora transpose= en cabecera K:/V:',
   'P27':
       'Known defect TH-28 (A2-US-5.6): AbcScoreParser descarta cambios de tempo inline [Q:1/4=...]',
   'P28':
@@ -183,6 +177,7 @@ void main() {
           score: parsed1.package.score,
           piece: piece,
           stage: 'ABC (parse)',
+          instrumentParts: parsed1.package.instrumentParts,
         );
 
         final exportedAbc = abcExporter.exportToAbc(parsed1.package);
@@ -195,6 +190,8 @@ void main() {
           score: parsed2.package.score,
           piece: piece,
           stage: 'ABC (roundtrip)',
+          instrumentParts: parsed2.package.instrumentParts,
+          exportedAbc: exportedAbc,
         );
       }, skip: _abcKnownDefects[piece.id]);
     }
