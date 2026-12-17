@@ -33,12 +33,6 @@ const Map<String, String> _musicXmlKnownDefects = {
 };
 
 const Map<String, String> _midiKnownDefects = {
-  'P18':
-      'Known defect TH-24 (A2-US-5.4): MidiScoreParser cuantiza a semicorcheas enteras destruyendo tresillos de corcheas',
-  'P19':
-      'Known defect TH-24 (A2-US-5.4): MidiScoreParser cuantiza a semicorcheas enteras destruyendo tresillos de negras',
-  'P20':
-      'Known defect TH-24 (A2-US-5.4): MidiScoreParser cuantiza a semicorcheas enteras destruyendo cincillos de semicorcheas',
   'P29':
       'Known defect TH-21 (A2-US-5.4): MidiScoreParser importa el canal 10 de percusion como notas melodicas afinadas',
 };
