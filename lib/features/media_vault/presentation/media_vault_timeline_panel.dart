@@ -43,7 +43,7 @@ class MediaVaultTimelinePanel extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: <Widget>[
-                _buildTimelineScrubRuler(vm, tokens),
+                _buildTimelineScrubRuler(vm, timeline, tokens),
                 Expanded(
                   child: SingleChildScrollView(
                     scrollDirection: Axis.horizontal,
@@ -100,18 +100,48 @@ class MediaVaultTimelinePanel extends StatelessWidget {
     );
   }
 
-  void _seekFromRulerDx(MediaVaultViewModel vm, double dx, double width) {
-    if (width <= 0) return;
-    final targetMs = ((dx / width).clamp(0.0, 1.0) * 30000).round();
-    vm.seekPlayheadMs(targetMs);
+  static const int defaultEmptyRulerDurationMs = 30000;
+  static const int maxTimelineSeekMs = 600000;
+
+  /// Derives the ruler duration from [timeline.totalDurationMs] (falling back
+  /// to 30 s when empty) so ruler gestures and playhead share the project scale.
+  static int resolveRulerDurationMs(TimelineProjectEntity timeline) =>
+      timeline.totalDurationMs <= 0
+      ? defaultEmptyRulerDurationMs
+      : timeline.totalDurationMs.clamp(1, maxTimelineSeekMs);
+
+  /// Computes evenly-spaced second tick labels for [rulerDurationMs].
+  static List<int> buildRulerSecondMarks(int rulerDurationMs) {
+    final totalSec = (rulerDurationMs / 1000).ceil();
+    if (totalSec <= 0) return const <int>[0];
+    if (totalSec <= 6) {
+      return List<int>.generate(totalSec + 1, (i) => i, growable: false);
+    }
+    const steps = <int>[1, 2, 5, 10, 15, 20, 30, 60, 120];
+    final step = steps.firstWhere(
+      (s) => (totalSec / s).ceil() <= 6,
+      orElse: () => 120,
+    );
+    return <int>[for (var s = 0; s < totalSec; s += step) s, totalSec];
+  }
+
+  void _seekFromRulerDx(
+    MediaVaultViewModel vm,
+    double dx,
+    double width,
+    int rulerDurationMs,
+  ) {
+    if (width <= 0 || rulerDurationMs <= 0) return;
+    vm.seekPlayheadMs(((dx / width).clamp(0.0, 1.0) * rulerDurationMs).round());
   }
 
   Widget _buildTimelineScrubRuler(
     MediaVaultViewModel vm,
+    TimelineProjectEntity timeline,
     StudioDesignTokens tokens,
   ) {
-    const rulerDurationMs = 30000;
-    const secondMarks = <int>[0, 5, 10, 15, 20, 25, 30];
+    final rulerDurationMs = resolveRulerDurationMs(timeline);
+    final secondMarks = buildRulerSecondMarks(rulerDurationMs);
 
     return ValueListenableBuilder<int>(
       valueListenable: vm.playheadMsNotifier,
@@ -131,10 +161,18 @@ class MediaVaultTimelinePanel extends StatelessWidget {
               return GestureDetector(
                 key: const Key('vault_timeline_scrub_ruler'),
                 behavior: HitTestBehavior.opaque,
-                onTapDown: (details) =>
-                    _seekFromRulerDx(vm, details.localPosition.dx, width),
-                onHorizontalDragUpdate: (details) =>
-                    _seekFromRulerDx(vm, details.localPosition.dx, width),
+                onTapDown: (details) => _seekFromRulerDx(
+                  vm,
+                  details.localPosition.dx,
+                  width,
+                  rulerDurationMs,
+                ),
+                onHorizontalDragUpdate: (details) => _seekFromRulerDx(
+                  vm,
+                  details.localPosition.dx,
+                  width,
+                  rulerDurationMs,
+                ),
                 child: Container(
                   decoration: BoxDecoration(
                     color: tokens.panelHeaderBackground,
