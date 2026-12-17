@@ -23,6 +23,7 @@ add_library(tunner_audio_engine SHARED
     tunner_sequencer_render.c
     tunner_sequencer.h
     tunner_sf2_synth.c
+    tunner_sf2_voice_pool.c
     tunner_sf2_synth.h
     tunner_dj_fx.c
     tunner_dj_fx.h

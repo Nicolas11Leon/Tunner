@@ -128,7 +128,8 @@ typedef enum TunnerEngineCommandType {
     TUNNER_CMD_SET_TRACK_BINAURAL_PANNER = 34,
     TUNNER_CMD_SET_TRACK_SIDECHAIN_ROUTE = 35,
     TUNNER_CMD_SET_TRACK_SIDECHAIN_DYNAMICS = 36,
-    TUNNER_CMD_SET_TRACK_SIDECHAIN_TIMES = 37
+    TUNNER_CMD_SET_TRACK_SIDECHAIN_TIMES = 37,
+    TUNNER_CMD_SET_MASTER_LIMITER_MULTIBAND = 38
 } TunnerEngineCommandType;
 
 /**
@@ -419,6 +420,20 @@ TUNNER_ENGINE_EXPORT uint32_t tunner_engine_get_command_queue_capacity(void);
  * Retorna el retardo look-ahead activo del limitador master en muestras.
  */
 TUNNER_ENGINE_EXPORT uint32_t tunner_engine_get_lookahead_samples(
+    const TunnerAudioEngine* engine
+);
+
+/**
+ * Indica si el modo multibanda LR4 del limitador master esta activo (1) o no (0).
+ */
+TUNNER_ENGINE_EXPORT uint32_t tunner_engine_is_limiter_multiband_enabled(
+    const TunnerAudioEngine* engine
+);
+
+/**
+ * Retorna el numero de correcciones de techo aplicadas por el guard comun multibanda.
+ */
+TUNNER_ENGINE_EXPORT uint32_t tunner_engine_get_limiter_guard_corrections(
     const TunnerAudioEngine* engine
 );
 
