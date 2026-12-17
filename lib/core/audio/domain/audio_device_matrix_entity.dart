@@ -69,6 +69,9 @@ class AudioDeviceMatrixEntity {
   /// Tiempo de liberación del limitador maestro en milisegundos.
   final double masterLimiterReleaseMs;
 
+  /// Habilita el modo multibanda opt-in (crossover LR4 de 3 vias) en el limitador maestro.
+  final bool masterLimiterMultibandEnabled;
+
   /// Enables the analytic per-track panner for practice headphone output.
   final bool binauralPannerEnabled;
 
@@ -109,6 +112,7 @@ class AudioDeviceMatrixEntity {
     this.masterLimiterEnabled = true,
     this.masterLimiterThresholdDb = -0.3,
     this.masterLimiterReleaseMs = 50.0,
+    this.masterLimiterMultibandEnabled = false,
     this.binauralPannerEnabled = false,
     this.binauralPannerAzimuthDegrees = 0.0,
   }) : assert(
@@ -186,6 +190,7 @@ class AudioDeviceMatrixEntity {
     bool? masterLimiterEnabled,
     double? masterLimiterThresholdDb,
     double? masterLimiterReleaseMs,
+    bool? masterLimiterMultibandEnabled,
     bool? binauralPannerEnabled,
     double? binauralPannerAzimuthDegrees,
   }) {
@@ -216,6 +221,8 @@ class AudioDeviceMatrixEntity {
           masterLimiterThresholdDb ?? this.masterLimiterThresholdDb,
       masterLimiterReleaseMs:
           masterLimiterReleaseMs ?? this.masterLimiterReleaseMs,
+      masterLimiterMultibandEnabled:
+          masterLimiterMultibandEnabled ?? this.masterLimiterMultibandEnabled,
       binauralPannerEnabled:
           binauralPannerEnabled ?? this.binauralPannerEnabled,
       binauralPannerAzimuthDegrees: _validatedBinauralAzimuth(
@@ -247,6 +254,7 @@ class AudioDeviceMatrixEntity {
     'masterLimiterEnabled': masterLimiterEnabled,
     'masterLimiterThresholdDb': masterLimiterThresholdDb,
     'masterLimiterReleaseMs': masterLimiterReleaseMs,
+    'masterLimiterMultibandEnabled': masterLimiterMultibandEnabled,
     'binauralPannerEnabled': binauralPannerEnabled,
     'binauralPannerAzimuthDegrees': binauralPannerAzimuthDegrees,
   };
@@ -310,6 +318,10 @@ class AudioDeviceMatrixEntity {
       masterLimiterEnabled: value<bool>('masterLimiterEnabled', true),
       masterLimiterThresholdDb: number('masterLimiterThresholdDb', -0.3),
       masterLimiterReleaseMs: number('masterLimiterReleaseMs', 50.0),
+      masterLimiterMultibandEnabled: value<bool>(
+        'masterLimiterMultibandEnabled',
+        false,
+      ),
       binauralPannerEnabled: value<bool>('binauralPannerEnabled', false),
       binauralPannerAzimuthDegrees: number(
         'binauralPannerAzimuthDegrees',

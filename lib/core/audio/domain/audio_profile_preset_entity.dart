@@ -87,6 +87,7 @@ class AudioProfilePresetEntity {
   final bool masterLimiterEnabled;
   final double masterLimiterThresholdDb;
   final double masterLimiterReleaseMs;
+  final bool masterLimiterMultibandEnabled;
   final bool binauralPannerEnabled;
   final double binauralPannerAzimuthDegrees;
 
@@ -112,6 +113,7 @@ class AudioProfilePresetEntity {
     this.masterLimiterEnabled = true,
     this.masterLimiterThresholdDb = -0.3,
     this.masterLimiterReleaseMs = 50.0,
+    this.masterLimiterMultibandEnabled = false,
     this.binauralPannerEnabled = false,
     this.binauralPannerAzimuthDegrees = 0.0,
   }) : assert(
@@ -271,6 +273,7 @@ class AudioProfilePresetEntity {
     'masterLimiterEnabled': masterLimiterEnabled,
     'masterLimiterThresholdDb': masterLimiterThresholdDb,
     'masterLimiterReleaseMs': masterLimiterReleaseMs,
+    'masterLimiterMultibandEnabled': masterLimiterMultibandEnabled,
     'binauralPannerEnabled': binauralPannerEnabled,
     'binauralPannerAzimuthDegrees': binauralPannerAzimuthDegrees,
   };
@@ -318,6 +321,8 @@ class AudioProfilePresetEntity {
           (json['masterLimiterThresholdDb'] as num?)?.toDouble() ?? -0.3,
       masterLimiterReleaseMs:
           (json['masterLimiterReleaseMs'] as num?)?.toDouble() ?? 50.0,
+      masterLimiterMultibandEnabled:
+          json['masterLimiterMultibandEnabled'] as bool? ?? false,
       binauralPannerEnabled: json['binauralPannerEnabled'] as bool? ?? false,
       binauralPannerAzimuthDegrees: binauralAzimuth,
     );
@@ -345,6 +350,7 @@ class AudioProfilePresetEntity {
     bool? masterLimiterEnabled,
     double? masterLimiterThresholdDb,
     double? masterLimiterReleaseMs,
+    bool? masterLimiterMultibandEnabled,
     bool? binauralPannerEnabled,
     double? binauralPannerAzimuthDegrees,
   }) {
@@ -372,6 +378,8 @@ class AudioProfilePresetEntity {
           masterLimiterThresholdDb ?? this.masterLimiterThresholdDb,
       masterLimiterReleaseMs:
           masterLimiterReleaseMs ?? this.masterLimiterReleaseMs,
+      masterLimiterMultibandEnabled:
+          masterLimiterMultibandEnabled ?? this.masterLimiterMultibandEnabled,
       binauralPannerEnabled:
           binauralPannerEnabled ?? this.binauralPannerEnabled,
       binauralPannerAzimuthDegrees: _validatedBinauralAzimuth(

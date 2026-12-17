@@ -17,6 +17,7 @@ abstract interface class INativeAudioEnginePort implements IMasterBusAudioTap {
     double thresholdDb = -0.3,
     double releaseMs = 50.0,
   });
+  int setMasterLimiterMultiband(bool enabled);
   int setMasterEqBand(
     int band, {
     required double gainLinear,
