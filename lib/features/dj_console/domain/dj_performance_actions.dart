@@ -592,18 +592,58 @@ extension DjPerformanceActions on DjPerformanceOrchestrator {
     _sampler = _sampler.copyWith(masterVolume: volume.clamp(0.0, 1.0));
   }
 
-  /// Starts Smart Automix with automatic Bass-Swap transition.
+  /// Starts Smart Automix with Camelot harmonic alignment, phrase sync, and Bass-Swap.
   void startSmartAutomix(
     AutomixDirection direction, {
     int durationBars = 8,
     bool enableBassSwap = true,
+    bool allowPitchAlign = true,
+    bool alignToPhrase = false,
+    bool enableTempoRamp = false,
+    int phraseBars = 8,
   }) {
+    final isAToB = direction == AutomixDirection.deckAToDeckB;
+    final outgoing = isAToB ? _deckA : _deckB;
+    final incoming = isAToB ? _deckB : _deckA;
+    final incomingId = isAToB ? 'B' : 'A';
+
     _automix = _automix.start(
       direction: direction,
       durationBars: durationBars,
       enableBassSwap: enableBassSwap,
+      outgoingCamelotKey: outgoing.effectiveCamelotKey.code,
+      incomingCamelotKey: incoming.effectiveCamelotKey.code,
+      allowPitchAlign: allowPitchAlign,
+      outgoingBeatGrid: outgoing.beatGrid,
+      outgoingPositionMs: outgoing.currentPositionMs,
+      phraseBars: phraseBars,
+      alignToPhrase: alignToPhrase,
+      startBpm: outgoing.effectiveBpm,
+      targetBpm: incoming.effectiveBpm,
+      enableTempoRamp: enableTempoRamp,
     );
-    // Ensure both decks are playing during transition
+
+    if (_automix.strategy == AutomixTransitionStrategy.harmonicPitchAligned &&
+        _automix.appliedSemitoneShift != 0) {
+      _updateDeck(
+        incomingId,
+        (d) => d.copyWith(
+          pitchSemitonesShift:
+              d.pitchSemitonesShift + _automix.appliedSemitoneShift,
+        ),
+      );
+    }
+
+    if (alignToPhrase && !incoming.isPlaying && incoming.beatGrid.isValid) {
+      final alignedCue = DjSmartAutomixEngine.alignIncomingCueToPhrase(
+        incomingGrid: incoming.beatGrid,
+        currentCueMs: incoming.currentPositionMs,
+        phraseBars: phraseBars,
+        trackDurationMs: incoming.durationMs,
+      );
+      _updateDeck(incomingId, (d) => d.copyWith(currentPositionMs: alignedCue));
+    }
+
     if (!_deckA.isPlaying) togglePlay('A');
     if (!_deckB.isPlaying) togglePlay('B');
   }
@@ -613,18 +653,30 @@ extension DjPerformanceActions on DjPerformanceOrchestrator {
     _automix = _automix.cancel();
   }
 
-  /// Advances Smart Automix timeline, updating crossfader and Bass-Swap low EQ.
+  /// Advances Smart Automix timeline, updating crossfader, tempo ramp, and Bass-Swap low EQ.
   void advanceAutomix(int elapsedMs) {
     if (!_automix.isActive) return;
-    final refBpm = _automix.direction == AutomixDirection.deckAToDeckB
-        ? _deckA.effectiveBpm
-        : _deckB.effectiveBpm;
+    final isAToB = _automix.direction == AutomixDirection.deckAToDeckB;
+    final refBpm = isAToB ? _deckA.effectiveBpm : _deckB.effectiveBpm;
     _automix = _automix.advance(elapsedMs: elapsedMs, referenceBpm: refBpm);
+
+    if (_automix.isWaitingForPhrase) return;
 
     setCrossfaderPosition(_automix.crossfaderPosition, fromAutomix: true);
     if (_automix.enableBassSwap) {
       _deckA = _deckA.copyWith(gainLow: _automix.bassSwapGainLowA);
       _deckB = _deckB.copyWith(gainLow: _automix.bassSwapGainLowB);
+    }
+    if (_automix.enableTempoRamp) {
+      final outgoingId = isAToB ? 'A' : 'B';
+      _updateDeck(outgoingId, (d) {
+        if (d.bpm <= 0) return d;
+        final nextPitch = (_automix.currentTransitionBpm / d.bpm).clamp(
+          0.5,
+          2.0,
+        );
+        return d.copyWith(pitchMultiplier: nextPitch);
+      });
     }
   }
 
