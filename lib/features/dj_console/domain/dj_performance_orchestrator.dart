@@ -13,6 +13,7 @@ import 'dj_keymap_profile_entity.dart';
 import 'dj_live_mix_recorder_entity.dart';
 import 'dj_loop_and_slip_engine.dart';
 import 'dj_sampler_bank_entity.dart';
+import 'dj_session_cue_sheet.dart';
 import 'dj_smart_automix_engine.dart';
 import 'dj_stem_isolation_entity.dart';
 
@@ -35,6 +36,10 @@ class DjPerformanceOrchestrator {
   DjSamplerBankEntity _sampler;
   DjSmartAutomixEngine _automix;
   DjCueMonitorEntity _cueMonitor;
+  final int Function() _recordingClock;
+  String? _lastRecordedDominantDeckId;
+
+  static int _defaultRecordingClock() => DateTime.now().millisecondsSinceEpoch;
 
   DjPerformanceOrchestrator({
     DjDeckEntity? deckA,
@@ -48,6 +53,7 @@ class DjPerformanceOrchestrator {
     DjSamplerBankEntity? sampler,
     DjSmartAutomixEngine? automix,
     DjCueMonitorEntity? cueMonitor,
+    int Function()? recordingClock,
   }) : _deckA =
            deckA ??
            const DjDeckEntity(
@@ -73,7 +79,8 @@ class DjPerformanceOrchestrator {
        _recorder = recorder ?? const DjLiveMixRecorderEntity(),
        _sampler = sampler ?? const DjSamplerBankEntity(),
        _automix = automix ?? const DjSmartAutomixEngine(),
-       _cueMonitor = cueMonitor ?? const DjCueMonitorEntity();
+       _cueMonitor = cueMonitor ?? const DjCueMonitorEntity(),
+       _recordingClock = recordingClock ?? _defaultRecordingClock;
 
   DjDeckEntity get deckA => _deckA;
   DjDeckEntity get deckB => _deckB;
@@ -143,6 +150,16 @@ class DjPerformanceOrchestrator {
       _automix = _automix.cancel();
     }
     _crossfader = _crossfader.copyWith(position: position);
+    if (_recorder.isActivelyRecording) {
+      final pos = _crossfader.position;
+      if (pos >= 0.25 && _lastRecordedDominantDeckId != 'B') {
+        _lastRecordedDominantDeckId = 'B';
+        _recordDeckCueMarker(_deckB, source: 'crossfader');
+      } else if (pos <= -0.25 && _lastRecordedDominantDeckId != 'A') {
+        _lastRecordedDominantDeckId = 'A';
+        _recordDeckCueMarker(_deckA, source: 'crossfader');
+      }
+    }
   }
 
   /// Updates crossfader attenuation curve.
@@ -220,6 +237,15 @@ class DjPerformanceOrchestrator {
       _deckA = newDeck;
     } else {
       _deckB = newDeck;
+    }
+    if (_recorder.isActivelyRecording) {
+      final isAudible = deckId == 'A'
+          ? (_crossfader.position <= 0.5 || !_deckB.isPlaying)
+          : (_crossfader.position >= -0.5 || !_deckA.isPlaying);
+      if (isAudible) {
+        _lastRecordedDominantDeckId = deckId;
+        _recordDeckCueMarker(newDeck, source: 'track_load');
+      }
     }
   }
 
@@ -399,183 +425,230 @@ class DjPerformanceOrchestrator {
 
   /// Toggles an EQ kill switch (low, mid, high).
   void toggleEqKill(String deckId, String band) {
-    if (deckId == 'A') {
-      switch (band.toLowerCase()) {
-        case 'low':
-          _deckA = _deckA.copyWith(isKillLow: !_deckA.isKillLow);
-          break;
-        case 'mid':
-          _deckA = _deckA.copyWith(isKillMid: !_deckA.isKillMid);
-          break;
-        case 'high':
-          _deckA = _deckA.copyWith(isKillHigh: !_deckA.isKillHigh);
-          break;
-      }
-    } else {
-      switch (band.toLowerCase()) {
-        case 'low':
-          _deckB = _deckB.copyWith(isKillLow: !_deckB.isKillLow);
-          break;
-        case 'mid':
-          _deckB = _deckB.copyWith(isKillMid: !_deckB.isKillMid);
-          break;
-        case 'high':
-          _deckB = _deckB.copyWith(isKillHigh: !_deckB.isKillHigh);
-          break;
-      }
-    }
+    _updateDeck(deckId, (deck) {
+      return switch (band.toLowerCase()) {
+        'low' => deck.copyWith(isKillLow: !deck.isKillLow),
+        'mid' => deck.copyWith(isKillMid: !deck.isKillMid),
+        'high' => deck.copyWith(isKillHigh: !deck.isKillHigh),
+        _ => deck,
+      };
+    });
   }
 
   /// Updates EQ band gains.
-  void setEqGains(String deckId, {double? low, double? mid, double? high}) {
-    if (deckId == 'A') {
-      _deckA = _deckA.copyWith(
-        gainLow: low?.clamp(0.0, 1.5),
-        gainMid: mid?.clamp(0.0, 1.5),
-        gainHigh: high?.clamp(0.0, 1.5),
+  void setEqGains(String deckId, {double? low, double? mid, double? high}) =>
+      _updateDeck(
+        deckId,
+        (deck) => deck.copyWith(
+          gainLow: low?.clamp(0.0, 1.5),
+          gainMid: mid?.clamp(0.0, 1.5),
+          gainHigh: high?.clamp(0.0, 1.5),
+        ),
       );
-    } else {
-      _deckB = _deckB.copyWith(
-        gainLow: low?.clamp(0.0, 1.5),
-        gainMid: mid?.clamp(0.0, 1.5),
-        gainHigh: high?.clamp(0.0, 1.5),
-      );
-    }
-  }
 
   /// Sets bipolar filter position [-1.0, 1.0] for the specified deck.
-  void setChannelFilter(String deckId, double position) {
-    if (deckId == 'A') {
-      _fxA = _fxA.copyWith(filterPosition: position);
-    } else {
-      _fxB = _fxB.copyWith(filterPosition: position);
-    }
-  }
+  void setChannelFilter(String deckId, double position) =>
+      _updateFx(deckId, (fx) => fx.copyWith(filterPosition: position));
 
   /// Toggles delay effect on/off for the specified deck.
-  void toggleChannelDelay(String deckId) {
+  void toggleChannelDelay(String deckId) =>
+      _updateFx(deckId, (fx) => fx.copyWith(isDelayActive: !fx.isDelayActive));
+
+  void _updateFx(
+    String deckId,
+    DjChannelFxEntity Function(DjChannelFxEntity fx) fn,
+  ) {
     if (deckId == 'A') {
-      _fxA = _fxA.copyWith(isDelayActive: !_fxA.isDelayActive);
+      _fxA = fn(_fxA);
     } else {
-      _fxB = _fxB.copyWith(isDelayActive: !_fxB.isDelayActive);
+      _fxB = fn(_fxB);
     }
   }
 
   /// Sets delay division for the specified deck.
-  void setChannelDelayDivision(String deckId, DjDelayDivision division) {
-    if (deckId == 'A') {
-      _fxA = _fxA.copyWith(delayDivision: division);
-    } else {
-      _fxB = _fxB.copyWith(delayDivision: division);
-    }
-  }
+  void setChannelDelayDivision(String deckId, DjDelayDivision division) =>
+      _updateFx(deckId, (fx) => fx.copyWith(delayDivision: division));
 
   /// Sets delay feedback and dry/wet balance.
   void setChannelDelayParams(
     String deckId, {
     double? feedback,
     double? dryWet,
-  }) {
+  }) => _updateFx(
+    deckId,
+    (fx) => fx.copyWith(delayFeedback: feedback, delayDryWet: dryWet),
+  );
+
+  /// Toggles the BPM-synced Beat FX unit on/off for [deckId].
+  void toggleBeatFx(String deckId) {
     if (deckId == 'A') {
-      _fxA = _fxA.copyWith(delayFeedback: feedback, delayDryWet: dryWet);
+      _fxA = _fxA.copyWith(isBeatFxActive: !_fxA.isBeatFxActive);
     } else {
-      _fxB = _fxB.copyWith(delayFeedback: feedback, delayDryWet: dryWet);
+      _fxB = _fxB.copyWith(isBeatFxActive: !_fxB.isBeatFxActive);
+    }
+  }
+
+  /// Selects the active Beat FX algorithm for [deckId].
+  void setBeatFxType(String deckId, DjBeatFxType type) {
+    if (deckId == 'A') {
+      _fxA = _fxA.copyWith(beatFxType: type);
+    } else {
+      _fxB = _fxB.copyWith(beatFxType: type);
+    }
+  }
+
+  /// Sets the rhythmic beat division for Beat FX on [deckId].
+  void setBeatFxDivision(String deckId, DjBeatFxDivision division) {
+    if (deckId == 'A') {
+      _fxA = _fxA.copyWith(beatFxDivision: division);
+    } else {
+      _fxB = _fxB.copyWith(beatFxDivision: division);
+    }
+  }
+
+  /// Adjusts Beat FX dry/wet mix and algorithm parameter [0.0, 1.0].
+  void setBeatFxParams(String deckId, {double? dryWet, double? param}) {
+    if (deckId == 'A') {
+      _fxA = _fxA.copyWith(beatFxDryWet: dryWet, beatFxParam: param);
+    } else {
+      _fxB = _fxB.copyWith(beatFxDryWet: dryWet, beatFxParam: param);
     }
   }
 
   /// Sets stereo reverb aux send level [0.0, 1.0] for the specified deck.
-  void setDeckReverbSend(String deckId, double sendLevel) {
-    if (deckId == 'A') {
-      _fxA = _fxA.copyWith(reverbSend: sendLevel);
-    } else {
-      _fxB = _fxB.copyWith(reverbSend: sendLevel);
-    }
-  }
+  void setDeckReverbSend(String deckId, double sendLevel) =>
+      _updateFx(deckId, (fx) => fx.copyWith(reverbSend: sendLevel));
 
   /// Sets soft-crossfaded EQ bypass for the specified deck.
-  void setEqBypass(String deckId, bool bypassed) {
-    if (deckId == 'A') {
-      _fxA = _fxA.copyWith(isEqBypassed: bypassed);
-    } else {
-      _fxB = _fxB.copyWith(isEqBypassed: bypassed);
-    }
-  }
+  void setEqBypass(String deckId, bool bypassed) =>
+      _updateFx(deckId, (fx) => fx.copyWith(isEqBypassed: bypassed));
 
   /// Sets soft-crossfaded bipolar filter bypass for the specified deck.
-  void setFilterBypass(String deckId, bool bypassed) {
-    if (deckId == 'A') {
-      _fxA = _fxA.copyWith(isFilterBypassed: bypassed);
-    } else {
-      _fxB = _fxB.copyWith(isFilterBypassed: bypassed);
-    }
+  void setFilterBypass(String deckId, bool bypassed) =>
+      _updateFx(deckId, (fx) => fx.copyWith(isFilterBypassed: bypassed));
+
+  DjDeckEntity _resolveDominantDeck() {
+    if (_deckA.isPlaying && !_deckB.isPlaying) return _deckA;
+    if (_deckB.isPlaying && !_deckA.isPlaying) return _deckB;
+    return _crossfader.position > 0.0 ? _deckB : _deckA;
   }
 
-  /// Starts live mix recording session.
-  void startRecording(int nowMs) {
-    _recorder = _recorder.start(nowMs);
+  void _recordDeckCueMarker(
+    DjDeckEntity deck, {
+    required String source,
+    int? nowMs,
+  }) {
+    _recorder = _recorder.recordCueMarker(
+      deckId: deck.deckId,
+      title: deck.trackTitle,
+      performer: deck.artist,
+      nowMs: nowMs ?? _recordingClock(),
+      source: source,
+    );
   }
+
+  /// Starts live mix recording session and logs the initial cue marker.
+  void startRecording(int nowMs, {DjSessionRecordingFormat? format}) {
+    _recorder = _recorder.start(nowMs, format: format);
+    final dominant = _resolveDominantDeck();
+    _lastRecordedDominantDeckId = dominant.deckId;
+    _recordDeckCueMarker(dominant, source: 'initial', nowMs: nowMs);
+  }
+
+  /// Pauses active live mix recording without closing the session.
+  void pauseRecording(int nowMs) => _recorder = _recorder.pause(nowMs);
+
+  /// Resumes a paused live mix recording session.
+  void resumeRecording(int nowMs) => _recorder = _recorder.resume(nowMs);
+
+  /// Updates the target lossless recording format.
+  void setRecordingFormat(DjSessionRecordingFormat format) =>
+      _recorder = _recorder.withFormat(format);
+
+  /// Appends a cue sheet marker at the current recording offset.
+  void addRecordingCueMarker({
+    required String title,
+    required String performer,
+    String deckId = '',
+    int? nowMs,
+    String source = 'manual',
+  }) {
+    _recorder = _recorder.recordCueMarker(
+      deckId: deckId,
+      title: title,
+      performer: performer,
+      nowMs: nowMs ?? _recordingClock(),
+      source: source,
+    );
+  }
+
+  /// Builds a standard `.cue` sheet string for the current/completed recording.
+  String buildRecordingCueSheet({
+    required String audioFileName,
+    String sessionTitle = 'Tunner Live DJ Set',
+    String sessionPerformer = 'Tunner DJ',
+  }) => DjSessionCueSheet(
+    audioFileName: audioFileName,
+    audioFileType: _recorder.format.cueFileType,
+    sessionTitle: sessionTitle,
+    sessionPerformer: sessionPerformer,
+    markers: _recorder.cueMarkers,
+  ).render();
 
   /// Appends an audio chunk to the active recording session.
   void appendRecordingChunk(Float32List chunk, int nowMs) {
-    if (_recorder.isRecording) {
+    if (_recorder.isActivelyRecording) {
       _recorder = _recorder.appendChunk(chunk, nowMs);
     }
   }
 
   /// Stops live mix recording.
   void stopRecording() {
+    _lastRecordedDominantDeckId = null;
     _recorder = _recorder.stop();
   }
 
   /// Clears recorded session.
   void clearRecording() {
+    _lastRecordedDominantDeckId = null;
     _recorder = _recorder.clear();
   }
 
   /// Replaces the cue bank after restoring a track.
   void restoreHotCues(String deckId, DjHotCueBank bank) {
-    final deck = deckId == 'A' ? _deckA : _deckB;
-    final positions = Map<int, int>.fromEntries(
-      bank.positions.entries.where(
-        (entry) =>
-            entry.key >= 1 &&
-            entry.key <= DjHotCueBank.slotCount &&
-            entry.value >= 0 &&
-            entry.value <= deck.durationMs,
-      ),
-    );
-    final updated = deck.copyWith(
-      hotCues: positions,
-      hotCueStyles: bank.styles,
-    );
-    if (deckId == 'A') {
-      _deckA = updated;
-    } else {
-      _deckB = updated;
-    }
+    _updateDeck(deckId, (deck) {
+      final positions = Map<int, int>.fromEntries(
+        bank.positions.entries.where(
+          (e) =>
+              e.key >= 1 &&
+              e.key <= DjHotCueBank.slotCount &&
+              e.value >= 0 &&
+              e.value <= deck.durationMs,
+        ),
+      );
+      return deck.copyWith(hotCues: positions, hotCueStyles: bank.styles);
+    });
   }
 
   /// Changes the appearance of an existing cue.
   void setHotCueStyle(String deckId, int slot, DjHotCueStyle style) {
-    final deck = deckId == 'A' ? _deckA : _deckB;
-    if (!deck.hotCues.containsKey(slot) ||
-        slot < 1 ||
-        slot > DjHotCueBank.slotCount) {
-      return;
-    }
-    final styles = Map<int, DjHotCueStyle>.from(deck.hotCueStyles);
-    final label = style.label.trim();
-    if (label.isEmpty || style.color < 0 || style.color > 0xffffffff) return;
-    styles[slot] = DjHotCueStyle(
-      label: label.substring(0, label.length.clamp(0, 40)),
-      color: style.color,
-    );
-    final updated = deck.copyWith(hotCueStyles: styles);
-    if (deckId == 'A') {
-      _deckA = updated;
-    } else {
-      _deckB = updated;
-    }
+    _updateDeck(deckId, (deck) {
+      if (!deck.hotCues.containsKey(slot) ||
+          slot < 1 ||
+          slot > DjHotCueBank.slotCount) {
+        return deck;
+      }
+      final label = style.label.trim();
+      if (label.isEmpty || style.color < 0 || style.color > 0xffffffff) {
+        return deck;
+      }
+      final styles = Map<int, DjHotCueStyle>.from(deck.hotCueStyles);
+      styles[slot] = DjHotCueStyle(
+        label: label.substring(0, label.length.clamp(0, 40)),
+        color: style.color,
+      );
+      return deck.copyWith(hotCueStyles: styles);
+    });
   }
 
   void executeAction(DjAction action) =>

@@ -418,8 +418,14 @@ class DjWorkstationDeckPanel {
                     accentColor: accentColor,
                     isPlaying: liveDeck.isPlaying,
                     rotationAngle: liveAngle,
+                    jogMode: ctrl.viewModel.jogMode,
                     isSlipModeActive: liveDeck.isSlipModeActive,
                     slipRotationAngle: liveDeck.slipBeatAngle,
+                    onTouchStart: () => ctrl.viewModel.beginJogTouch(deckId),
+                    onTouchEnd: (vel) => ctrl.viewModel.endJogTouch(
+                      deckId,
+                      angularVelocity: vel,
+                    ),
                     onScratchStart: () => ctrl.viewModel.beginScratch(deckId),
                     onScratch: (delta) =>
                         ctrl.viewModel.scratchDeck(deckId, delta),
@@ -584,8 +590,6 @@ class DjWorkstationDeckPanel {
               ),
             ),
             const SizedBox(height: 8),
-
-            // Fader de Pitch (Control de BPM fino)
             Row(
               children: [
                 IconButton(

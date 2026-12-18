@@ -395,6 +395,9 @@ class StudioCompositionRoot {
 
   /// Crea el ViewModel de la Consola DJ con motor de audio unificado inyectado.
   DjConsoleViewModel createDjConsoleViewModel() {
+    final userSettingsPersistence = JsonLocalPersistenceService(
+      documentsPathProvider: platformFileGateway.getDocumentsDirectoryPath,
+    );
     return DjConsoleViewModel(
       deckAudioPlayer: DjDeckAudioService(
         audioEngine: audioEngine,
@@ -412,6 +415,14 @@ class StudioCompositionRoot {
       fileGateway: platformFileGateway,
       blueprintStorageService: DjConsoleBlueprintStorageService(),
       audioTranscoder: audioTranscoder,
+      loadJogSensitivity: () async =>
+          (await userSettingsPersistence.loadSettings()).jogSensitivity,
+      onJogSensitivityChanged: (sensitivity) async {
+        final current = await userSettingsPersistence.loadSettings();
+        await userSettingsPersistence.saveSettings(
+          current.copyWith(jogSensitivity: sensitivity),
+        );
+      },
       logger: logger,
     );
   }

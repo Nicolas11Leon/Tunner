@@ -205,6 +205,8 @@ abstract final class TunnerEngineCommandType {
   static const int setTrackSidechainDynamics = 36;
   static const int setTrackSidechainTimes = 37;
   static const int setMasterLimiterMultiband = 38;
+  static const int setTrackBeatFx = 39;
+  static const int setTrackBeatFxTiming = 40;
 }
 
 /// Ranges mirrored from the documented C11 sidechain contract.

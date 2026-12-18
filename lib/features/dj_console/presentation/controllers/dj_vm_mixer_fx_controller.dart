@@ -7,6 +7,7 @@ import '../../domain/dj_action.dart';
 import '../../domain/dj_track_history.dart';
 import '../../domain/dj_channel_fx_entity.dart';
 import '../../domain/dj_crossfader_entity.dart';
+import '../../domain/dj_session_cue_sheet.dart';
 import 'dj_vm_context.dart';
 
 class DjVmMixerFxController {
@@ -93,18 +94,21 @@ class DjVmMixerFxController {
   void syncBpm(String deckId) {
     ctx.orchestrator.syncBpm(deckId);
     ctx.syncDeckPlaybackRate(deckId);
+    ctx.syncDeckEffects(deckId);
     if (!ctx.isDisposed) ctx.notifyListeners();
   }
 
   void adjustPitch(String deckId, double delta) {
     ctx.orchestrator.adjustPitch(deckId, delta);
     ctx.syncDeckPlaybackRate(deckId);
+    ctx.syncDeckEffects(deckId);
     if (!ctx.isDisposed) ctx.notifyListeners();
   }
 
   void resetPitch(String deckId) {
     ctx.orchestrator.resetPitch(deckId);
     ctx.syncDeckPlaybackRate(deckId);
+    ctx.syncDeckEffects(deckId);
     if (!ctx.isDisposed) ctx.notifyListeners();
   }
 
@@ -116,6 +120,7 @@ class DjVmMixerFxController {
     final multiplier = (targetBpm / deck.bpm).clamp(0.5, 2.0);
     ctx.orchestrator.setPitchMultiplier(id, multiplier);
     ctx.syncDeckPlaybackRate(id);
+    ctx.syncDeckEffects(id);
     if (!ctx.isDisposed) ctx.notifyListeners();
   }
 
@@ -205,15 +210,99 @@ class DjVmMixerFxController {
     if (!ctx.isDisposed) ctx.notifyListeners();
   }
 
+  void toggleBeatFx(String deckId) {
+    ctx.orchestrator.toggleBeatFx(deckId);
+    ctx.syncDeckEffects(deckId);
+    if (!ctx.isDisposed) ctx.notifyListeners();
+  }
+
+  void setBeatFxType(String deckId, DjBeatFxType type) {
+    ctx.orchestrator.setBeatFxType(deckId, type);
+    ctx.syncDeckEffects(deckId);
+    if (!ctx.isDisposed) ctx.notifyListeners();
+  }
+
+  void setBeatFxDivision(String deckId, DjBeatFxDivision division) {
+    ctx.orchestrator.setBeatFxDivision(deckId, division);
+    ctx.syncDeckEffects(deckId);
+    if (!ctx.isDisposed) ctx.notifyListeners();
+  }
+
+  void setBeatFxParams(String deckId, {double? dryWet, double? param}) {
+    ctx.orchestrator.setBeatFxParams(deckId, dryWet: dryWet, param: param);
+    ctx.syncDeckEffects(deckId);
+    if (!ctx.isDisposed) ctx.notifyListeners();
+  }
+
   void setDeckReverbSend(String deckId, double sendLevel) {
     ctx.orchestrator.setDeckReverbSend(deckId, sendLevel);
     ctx.syncDeckEffects(deckId);
     if (!ctx.isDisposed) ctx.notifyListeners();
   }
 
-  void startRecording() {
-    ctx.orchestrator.startRecording(DateTime.now().millisecondsSinceEpoch);
+  void startRecording({DjSessionRecordingFormat? format}) {
+    ctx.lastRecordedWavBytes = null;
+    ctx.lastRecordedCueSheet = null;
+    ctx.lastRecordedAudioFileName = null;
+    ctx.orchestrator.startRecording(
+      DateTime.now().millisecondsSinceEpoch,
+      format: format,
+    );
     if (!ctx.isDisposed) ctx.notifyListeners();
+  }
+
+  void pauseRecording() {
+    ctx.orchestrator.pauseRecording(DateTime.now().millisecondsSinceEpoch);
+    if (!ctx.isDisposed) ctx.notifyListeners();
+  }
+
+  void resumeRecording() {
+    ctx.orchestrator.resumeRecording(DateTime.now().millisecondsSinceEpoch);
+    if (!ctx.isDisposed) ctx.notifyListeners();
+  }
+
+  void togglePauseRecording() {
+    if (ctx.recorder.isPaused) {
+      resumeRecording();
+    } else {
+      pauseRecording();
+    }
+  }
+
+  void setRecordingFormat(DjSessionRecordingFormat format) {
+    ctx.orchestrator.setRecordingFormat(format);
+    if (!ctx.isDisposed) ctx.notifyListeners();
+  }
+
+  void addRecordingCueMarker({
+    String? deckId,
+    String? title,
+    String? performer,
+  }) {
+    final targetDeck = deckId == 'B'
+        ? ctx.deckB
+        : (deckId == 'A'
+              ? ctx.deckA
+              : (ctx.crossfader.position > 0.0 ? ctx.deckB : ctx.deckA));
+    ctx.orchestrator.addRecordingCueMarker(
+      deckId: targetDeck.deckId,
+      title: title ?? targetDeck.trackTitle,
+      performer: performer ?? targetDeck.artist,
+      source: 'manual',
+    );
+    if (!ctx.isDisposed) ctx.notifyListeners();
+  }
+
+  String buildRecordingCueSheet({
+    String audioFileName = 'dj_session.wav',
+    String sessionTitle = 'Tunner Live DJ Set',
+    String sessionPerformer = 'Tunner DJ',
+  }) {
+    return ctx.orchestrator.buildRecordingCueSheet(
+      audioFileName: audioFileName,
+      sessionTitle: sessionTitle,
+      sessionPerformer: sessionPerformer,
+    );
   }
 
   Uint8List? stopRecording() {
@@ -221,6 +310,7 @@ class DjVmMixerFxController {
     final consolidated = ctx.orchestrator.consolidateRecordingBuffer();
     if (consolidated.isEmpty) {
       ctx.lastRecordedWavBytes = null;
+      ctx.lastRecordedCueSheet = null;
       if (!ctx.isDisposed) ctx.notifyListeners();
       return null;
     }
@@ -228,6 +318,10 @@ class DjVmMixerFxController {
       samples: consolidated,
       sampleRate: ctx.audioProcessor.sampleRate,
       numChannels: 1,
+      format: ctx.recorder.format.wavFormat,
+    );
+    ctx.lastRecordedCueSheet = buildRecordingCueSheet(
+      audioFileName: ctx.lastRecordedAudioFileName ?? 'dj_session.wav',
     );
     if (!ctx.isDisposed) ctx.notifyListeners();
     return ctx.lastRecordedWavBytes;
@@ -236,6 +330,8 @@ class DjVmMixerFxController {
   void clearRecording() {
     ctx.orchestrator.clearRecording();
     ctx.lastRecordedWavBytes = null;
+    ctx.lastRecordedCueSheet = null;
+    ctx.lastRecordedAudioFileName = null;
     if (!ctx.isDisposed) ctx.notifyListeners();
   }
 
@@ -262,9 +358,13 @@ class DjVmMixerFxController {
     }
   }
 
-  /// Persiste la última sesión como WAV dentro del workspace configurado.
+  /// Persiste la última sesión como WAV (24-bit por defecto) y su cue sheet `.cue`
+  /// dentro del workspace configurado.
   /// [relativePath] usa el espacio lógico del repositorio, no una ruta del host.
-  Future<bool> saveRecordingToDisk(String relativePath) async {
+  Future<bool> saveRecordingToDisk(
+    String relativePath, {
+    bool includeCueSheet = true,
+  }) async {
     final bytes = ctx.lastRecordedWavBytes ?? stopRecording();
     if (bytes == null || bytes.isEmpty) return false;
     try {
@@ -272,11 +372,47 @@ class DjVmMixerFxController {
         relativePath: relativePath,
         bytes: bytes,
       );
+      final audioFileName = DjSessionCueSheet.fileBasename(relativePath);
+      ctx.lastRecordedAudioFileName = audioFileName;
+      if (includeCueSheet) {
+        final cueContent = buildRecordingCueSheet(audioFileName: audioFileName);
+        ctx.lastRecordedCueSheet = cueContent;
+        final cuePath = DjSessionCueSheet.companionCuePath(relativePath);
+        await ctx.fileSystemRepository.saveFile(
+          relativePath: cuePath,
+          bytes: Uint8List.fromList(utf8.encode(cueContent)),
+        );
+      }
       return true;
     } catch (e) {
       ctx.logger.warning(
         'DjConsoleViewModel',
         'Error al guardar mezcla WAV en disco: $e',
+      );
+      return false;
+    }
+  }
+
+  /// Exporta únicamente el archivo `.cue` de la sesión grabada actual.
+  Future<bool> exportRecordingCueSheet(
+    String relativePath, {
+    String? audioFileName,
+  }) async {
+    if (ctx.recorder.cueMarkers.isEmpty) return false;
+    final targetAudio =
+        audioFileName ?? ctx.lastRecordedAudioFileName ?? 'dj_session.wav';
+    final cueContent = buildRecordingCueSheet(audioFileName: targetAudio);
+    ctx.lastRecordedCueSheet = cueContent;
+    try {
+      await ctx.fileSystemRepository.saveFile(
+        relativePath: relativePath,
+        bytes: Uint8List.fromList(utf8.encode(cueContent)),
+      );
+      return true;
+    } catch (e) {
+      ctx.logger.warning(
+        'DjConsoleViewModel',
+        'Error al exportar cue sheet: $e',
       );
       return false;
     }
