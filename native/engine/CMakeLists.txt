@@ -26,6 +26,9 @@ add_library(tunner_audio_engine SHARED
     tunner_sf2_synth.c
     tunner_sf2_voice_pool.c
     tunner_sf2_synth.h
+    tunner_sf2_bank.c
+    tunner_sf2_bank_rt.c
+    tunner_sf2_bank.h
     tunner_dj_fx.c
     tunner_dj_stems.c
     tunner_dj_fx.h
@@ -63,6 +66,6 @@ else()
 endif()
 
 set_target_properties(tunner_audio_engine PROPERTIES
-    PUBLIC_HEADER "tunner_audio_engine.h;tunner_sequencer.h;tunner_sf2_synth.h;tunner_dj_fx.h"
+    PUBLIC_HEADER "tunner_audio_engine.h;tunner_sequencer.h;tunner_sf2_synth.h;tunner_sf2_bank.h;tunner_dj_fx.h"
     OUTPUT_NAME "tunner_audio_engine"
 )

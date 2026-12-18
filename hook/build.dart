@@ -67,6 +67,8 @@ void main(List<String> args) async {
         'native/engine/tunner_sequencer_voice.c',
         'native/engine/tunner_sequencer_render.c',
         'native/engine/tunner_sf2_synth.c',
+        'native/engine/tunner_sf2_bank.c',
+        'native/engine/tunner_sf2_bank_rt.c',
         'native/engine/tunner_sf2_voice_pool.c',
         'native/engine/tunner_dj_fx.c',
         'native/engine/tunner_binaural_panner.c',
