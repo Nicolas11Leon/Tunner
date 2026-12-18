@@ -425,116 +425,71 @@ class DjPerformanceOrchestrator {
 
   /// Toggles an EQ kill switch (low, mid, high).
   void toggleEqKill(String deckId, String band) {
-    if (deckId == 'A') {
-      switch (band.toLowerCase()) {
-        case 'low':
-          _deckA = _deckA.copyWith(isKillLow: !_deckA.isKillLow);
-          break;
-        case 'mid':
-          _deckA = _deckA.copyWith(isKillMid: !_deckA.isKillMid);
-          break;
-        case 'high':
-          _deckA = _deckA.copyWith(isKillHigh: !_deckA.isKillHigh);
-          break;
-      }
-    } else {
-      switch (band.toLowerCase()) {
-        case 'low':
-          _deckB = _deckB.copyWith(isKillLow: !_deckB.isKillLow);
-          break;
-        case 'mid':
-          _deckB = _deckB.copyWith(isKillMid: !_deckB.isKillMid);
-          break;
-        case 'high':
-          _deckB = _deckB.copyWith(isKillHigh: !_deckB.isKillHigh);
-          break;
-      }
-    }
+    _updateDeck(deckId, (deck) {
+      return switch (band.toLowerCase()) {
+        'low' => deck.copyWith(isKillLow: !deck.isKillLow),
+        'mid' => deck.copyWith(isKillMid: !deck.isKillMid),
+        'high' => deck.copyWith(isKillHigh: !deck.isKillHigh),
+        _ => deck,
+      };
+    });
   }
 
   /// Updates EQ band gains.
-  void setEqGains(String deckId, {double? low, double? mid, double? high}) {
-    if (deckId == 'A') {
-      _deckA = _deckA.copyWith(
-        gainLow: low?.clamp(0.0, 1.5),
-        gainMid: mid?.clamp(0.0, 1.5),
-        gainHigh: high?.clamp(0.0, 1.5),
+  void setEqGains(String deckId, {double? low, double? mid, double? high}) =>
+      _updateDeck(
+        deckId,
+        (deck) => deck.copyWith(
+          gainLow: low?.clamp(0.0, 1.5),
+          gainMid: mid?.clamp(0.0, 1.5),
+          gainHigh: high?.clamp(0.0, 1.5),
+        ),
       );
-    } else {
-      _deckB = _deckB.copyWith(
-        gainLow: low?.clamp(0.0, 1.5),
-        gainMid: mid?.clamp(0.0, 1.5),
-        gainHigh: high?.clamp(0.0, 1.5),
-      );
-    }
-  }
 
   /// Sets bipolar filter position [-1.0, 1.0] for the specified deck.
-  void setChannelFilter(String deckId, double position) {
-    if (deckId == 'A') {
-      _fxA = _fxA.copyWith(filterPosition: position);
-    } else {
-      _fxB = _fxB.copyWith(filterPosition: position);
-    }
-  }
+  void setChannelFilter(String deckId, double position) =>
+      _updateFx(deckId, (fx) => fx.copyWith(filterPosition: position));
 
   /// Toggles delay effect on/off for the specified deck.
-  void toggleChannelDelay(String deckId) {
+  void toggleChannelDelay(String deckId) =>
+      _updateFx(deckId, (fx) => fx.copyWith(isDelayActive: !fx.isDelayActive));
+
+  void _updateFx(
+    String deckId,
+    DjChannelFxEntity Function(DjChannelFxEntity fx) fn,
+  ) {
     if (deckId == 'A') {
-      _fxA = _fxA.copyWith(isDelayActive: !_fxA.isDelayActive);
+      _fxA = fn(_fxA);
     } else {
-      _fxB = _fxB.copyWith(isDelayActive: !_fxB.isDelayActive);
+      _fxB = fn(_fxB);
     }
   }
 
   /// Sets delay division for the specified deck.
-  void setChannelDelayDivision(String deckId, DjDelayDivision division) {
-    if (deckId == 'A') {
-      _fxA = _fxA.copyWith(delayDivision: division);
-    } else {
-      _fxB = _fxB.copyWith(delayDivision: division);
-    }
-  }
+  void setChannelDelayDivision(String deckId, DjDelayDivision division) =>
+      _updateFx(deckId, (fx) => fx.copyWith(delayDivision: division));
 
   /// Sets delay feedback and dry/wet balance.
   void setChannelDelayParams(
     String deckId, {
     double? feedback,
     double? dryWet,
-  }) {
-    if (deckId == 'A') {
-      _fxA = _fxA.copyWith(delayFeedback: feedback, delayDryWet: dryWet);
-    } else {
-      _fxB = _fxB.copyWith(delayFeedback: feedback, delayDryWet: dryWet);
-    }
-  }
+  }) => _updateFx(
+    deckId,
+    (fx) => fx.copyWith(delayFeedback: feedback, delayDryWet: dryWet),
+  );
 
   /// Sets stereo reverb aux send level [0.0, 1.0] for the specified deck.
-  void setDeckReverbSend(String deckId, double sendLevel) {
-    if (deckId == 'A') {
-      _fxA = _fxA.copyWith(reverbSend: sendLevel);
-    } else {
-      _fxB = _fxB.copyWith(reverbSend: sendLevel);
-    }
-  }
+  void setDeckReverbSend(String deckId, double sendLevel) =>
+      _updateFx(deckId, (fx) => fx.copyWith(reverbSend: sendLevel));
 
   /// Sets soft-crossfaded EQ bypass for the specified deck.
-  void setEqBypass(String deckId, bool bypassed) {
-    if (deckId == 'A') {
-      _fxA = _fxA.copyWith(isEqBypassed: bypassed);
-    } else {
-      _fxB = _fxB.copyWith(isEqBypassed: bypassed);
-    }
-  }
+  void setEqBypass(String deckId, bool bypassed) =>
+      _updateFx(deckId, (fx) => fx.copyWith(isEqBypassed: bypassed));
 
   /// Sets soft-crossfaded bipolar filter bypass for the specified deck.
-  void setFilterBypass(String deckId, bool bypassed) {
-    if (deckId == 'A') {
-      _fxA = _fxA.copyWith(isFilterBypassed: bypassed);
-    } else {
-      _fxB = _fxB.copyWith(isFilterBypassed: bypassed);
-    }
-  }
+  void setFilterBypass(String deckId, bool bypassed) =>
+      _updateFx(deckId, (fx) => fx.copyWith(isFilterBypassed: bypassed));
 
   DjDeckEntity _resolveDominantDeck() {
     if (_deckA.isPlaying && !_deckB.isPlaying) return _deckA;
@@ -625,48 +580,39 @@ class DjPerformanceOrchestrator {
 
   /// Replaces the cue bank after restoring a track.
   void restoreHotCues(String deckId, DjHotCueBank bank) {
-    final deck = deckId == 'A' ? _deckA : _deckB;
-    final positions = Map<int, int>.fromEntries(
-      bank.positions.entries.where(
-        (entry) =>
-            entry.key >= 1 &&
-            entry.key <= DjHotCueBank.slotCount &&
-            entry.value >= 0 &&
-            entry.value <= deck.durationMs,
-      ),
-    );
-    final updated = deck.copyWith(
-      hotCues: positions,
-      hotCueStyles: bank.styles,
-    );
-    if (deckId == 'A') {
-      _deckA = updated;
-    } else {
-      _deckB = updated;
-    }
+    _updateDeck(deckId, (deck) {
+      final positions = Map<int, int>.fromEntries(
+        bank.positions.entries.where(
+          (e) =>
+              e.key >= 1 &&
+              e.key <= DjHotCueBank.slotCount &&
+              e.value >= 0 &&
+              e.value <= deck.durationMs,
+        ),
+      );
+      return deck.copyWith(hotCues: positions, hotCueStyles: bank.styles);
+    });
   }
 
   /// Changes the appearance of an existing cue.
   void setHotCueStyle(String deckId, int slot, DjHotCueStyle style) {
-    final deck = deckId == 'A' ? _deckA : _deckB;
-    if (!deck.hotCues.containsKey(slot) ||
-        slot < 1 ||
-        slot > DjHotCueBank.slotCount) {
-      return;
-    }
-    final styles = Map<int, DjHotCueStyle>.from(deck.hotCueStyles);
-    final label = style.label.trim();
-    if (label.isEmpty || style.color < 0 || style.color > 0xffffffff) return;
-    styles[slot] = DjHotCueStyle(
-      label: label.substring(0, label.length.clamp(0, 40)),
-      color: style.color,
-    );
-    final updated = deck.copyWith(hotCueStyles: styles);
-    if (deckId == 'A') {
-      _deckA = updated;
-    } else {
-      _deckB = updated;
-    }
+    _updateDeck(deckId, (deck) {
+      if (!deck.hotCues.containsKey(slot) ||
+          slot < 1 ||
+          slot > DjHotCueBank.slotCount) {
+        return deck;
+      }
+      final label = style.label.trim();
+      if (label.isEmpty || style.color < 0 || style.color > 0xffffffff) {
+        return deck;
+      }
+      final styles = Map<int, DjHotCueStyle>.from(deck.hotCueStyles);
+      styles[slot] = DjHotCueStyle(
+        label: label.substring(0, label.length.clamp(0, 40)),
+        color: style.color,
+      );
+      return deck.copyWith(hotCueStyles: styles);
+    });
   }
 
   void executeAction(DjAction action) =>
