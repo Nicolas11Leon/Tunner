@@ -123,6 +123,80 @@ TUNNER_EXPORT unsigned long long tunner_spectrum_worker_allocated_bytes(
     const TunnerSpectrumWorker* worker
 );
 
+/**
+ * Opaque adaptive Acoustic Echo Cancellation (AEC) NLMS FIR filter.
+ * Owns pre-allocated weights and mirrored reference history buffers; zero
+ * allocations or locks occur inside `tunner_aec_process_f32`.
+ */
+typedef struct TunnerAecFilter TunnerAecFilter;
+
+#define TUNNER_AEC_DEFAULT_TAPS 256
+#define TUNNER_AEC_MAX_TAPS 4096
+#define TUNNER_AEC_STATE_LEN 8
+
+/**
+ * Allocate and initialize an NLMS adaptive AEC filter.
+ *
+ * @param tap_count FIR filter length L in [16, TUNNER_AEC_MAX_TAPS].
+ * @param step_size Normalized LMS step size mu in (0.0, 2.0) (e.g. 0.5).
+ * @param dtd_threshold Double-Talk Detector power ratio threshold (e.g. 1.5).
+ * @return Filter handle or NULL on invalid parameters / OOM.
+ */
+TUNNER_EXPORT TunnerAecFilter* tunner_aec_create(
+    int tap_count,
+    float step_size,
+    float dtd_threshold
+);
+
+/** Destroy an AEC filter created by `tunner_aec_create`. */
+TUNNER_EXPORT void tunner_aec_destroy(TunnerAecFilter* aec);
+
+/** Reset adaptive weights and reference history without reallocating memory. */
+TUNNER_EXPORT void tunner_aec_reset(TunnerAecFilter* aec);
+
+/** Update NLMS step size and Double-Talk Detector threshold in real time. */
+TUNNER_EXPORT void tunner_aec_set_params(
+    TunnerAecFilter* aec,
+    float step_size,
+    float dtd_threshold
+);
+
+/**
+ * Process a mono block of microphone input against a far-end reference signal.
+ * Supports in-place operation (`out == mic_in`). Zero allocations/locks.
+ *
+ * @return 1 on success, 0 on invalid arguments.
+ */
+TUNNER_EXPORT int tunner_aec_process_f32(
+    TunnerAecFilter* aec,
+    const float* mic_in,
+    const float* ref_in,
+    float* out,
+    int length
+);
+
+/**
+ * Stateless-handle NLMS block kernel operating on caller-owned pre-allocated
+ * buffers (for zero-overhead FFI integration).
+ *
+ * @param weights Length `tap_count`, initialized to 0.
+ * @param ref_history Length `2 * tap_count`, initialized to 0.
+ * @param state Length `TUNNER_AEC_STATE_LEN` (8):
+ *   [0]=head, [1]=ref_energy, [2]=mic_power, [3]=ref_power,
+ *   [4]=step_size, [5]=dtd_threshold, [6]=leakage, [7]=erle_db.
+ * @return 1 on success, 0 on invalid arguments.
+ */
+TUNNER_EXPORT int tunner_aec_nlms_process_block(
+    const float* mic_in,
+    const float* ref_in,
+    float* out,
+    int length,
+    float* weights,
+    float* ref_history,
+    int tap_count,
+    float* state
+);
+
 #ifdef __cplusplus
 }
 #endif

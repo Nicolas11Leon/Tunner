@@ -6,6 +6,7 @@ set(CMAKE_C_STANDARD_REQUIRED ON)
 
 add_library(tunner_dsp SHARED
     tunner_dsp.c
+    tunner_aec.c
     tunner_spectrum_worker.c
     tunner_dsp.h
 )

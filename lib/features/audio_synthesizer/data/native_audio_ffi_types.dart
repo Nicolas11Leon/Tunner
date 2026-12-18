@@ -237,6 +237,10 @@ typedef _ReconfigureC = Int32 Function(Pointer<Void>, Uint32, Uint32);
 typedef _ReconfigureDart = int Function(Pointer<Void>, int, int);
 typedef _SelectDeviceC = Int32 Function(Pointer<Void>, Pointer<Utf8>);
 typedef _SelectDeviceDart = int Function(Pointer<Void>, Pointer<Utf8>);
+typedef _GetSelectedDeviceC =
+    Int32 Function(Pointer<Void>, Pointer<Utf8>, Uint32);
+typedef _GetSelectedDeviceDart =
+    int Function(Pointer<Void>, Pointer<Utf8>, int);
 
 class _NativeEngineResources {
   Pointer<Void> enginePtr = nullptr;

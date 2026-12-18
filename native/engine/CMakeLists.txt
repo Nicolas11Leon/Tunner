@@ -6,6 +6,8 @@ set(CMAKE_C_STANDARD_REQUIRED ON)
 
 add_library(tunner_audio_engine SHARED
     tunner_audio_engine.c
+    tunner_audio_engine_aec.c
+    tunner_audio_engine_aec.h
     tunner_audio_engine_dsp.c
     tunner_audio_engine_graph.c
     tunner_audio_engine_mix.c

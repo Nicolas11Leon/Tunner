@@ -44,6 +44,29 @@ typedef _NsdfFftDart =
       int,
     );
 
+typedef _AecNlmsProcessBlockC =
+    Int32 Function(
+      Pointer<Float>,
+      Pointer<Float>,
+      Pointer<Float>,
+      Int32,
+      Pointer<Float>,
+      Pointer<Float>,
+      Int32,
+      Pointer<Float>,
+    );
+typedef _AecNlmsProcessBlockDart =
+    int Function(
+      Pointer<Float>,
+      Pointer<Float>,
+      Pointer<Float>,
+      int,
+      Pointer<Float>,
+      Pointer<Float>,
+      int,
+      Pointer<Float>,
+    );
+
 class _NativeScratchPool {
   Pointer<Float>? ptrA;
   int capA = 0;
@@ -62,6 +85,15 @@ class _NativeScratchPool {
 
   Pointer<Double>? ptrDoubleScratch;
   int capDoubleScratch = 0;
+
+  Pointer<Float>? ptrAecWeights;
+  int capAecWeights = 0;
+
+  Pointer<Float>? ptrAecRefHistory;
+  int capAecRefHistory = 0;
+
+  Pointer<Float>? ptrAecState;
+  int capAecState = 0;
 
   void freeAll() {
     if (ptrA != null) {
@@ -94,6 +126,21 @@ class _NativeScratchPool {
       ptrDoubleScratch = null;
       capDoubleScratch = 0;
     }
+    if (ptrAecWeights != null) {
+      calloc.free(ptrAecWeights!);
+      ptrAecWeights = null;
+      capAecWeights = 0;
+    }
+    if (ptrAecRefHistory != null) {
+      calloc.free(ptrAecRefHistory!);
+      ptrAecRefHistory = null;
+      capAecRefHistory = 0;
+    }
+    if (ptrAecState != null) {
+      calloc.free(ptrAecState!);
+      ptrAecState = null;
+      capAecState = 0;
+    }
   }
 }
 
@@ -118,6 +165,7 @@ class NativeDspFfiBridge implements INativeDspBridge {
   _AutoCorrelateDart? _autoCorrelateNative;
   _NsdfFftScratchSizeDart? _nsdfFftScratchSizeNative;
   _NsdfFftDart? _nsdfFftNative;
+  _AecNlmsProcessBlockDart? _aecNlmsNative;
 
   /// Acceso opcional a la biblioteca dinámica cargada (para depuración o inspección).
   DynamicLibrary? get dynamicLibrary => _dylib;
@@ -192,6 +240,12 @@ class NativeDspFfiBridge implements INativeDspBridge {
             'tunner_nsdf_fft',
           );
         }
+        if (_dylib!.providesSymbol('tunner_aec_nlms_process_block')) {
+          _aecNlmsNative = _dylib!
+              .lookupFunction<_AecNlmsProcessBlockC, _AecNlmsProcessBlockDart>(
+                'tunner_aec_nlms_process_block',
+              );
+        }
 
         _isNative = true;
         _activeEngineName = 'Native C/Rust SIMD ($loadedSource)';
@@ -209,6 +263,7 @@ class NativeDspFfiBridge implements INativeDspBridge {
       _autoCorrelateNative = null;
       _nsdfFftScratchSizeNative = null;
       _nsdfFftNative = null;
+      _aecNlmsNative = null;
       _isNative = false;
       _activeEngineName = 'Pure Dart SIMD Fallback (Native dylib not found)';
     }
@@ -284,6 +339,21 @@ class NativeDspFfiBridge implements INativeDspBridge {
       _pool.capDoubleScratch = requiredLength;
     }
     return _pool.ptrDoubleScratch!;
+  }
+
+  Pointer<Float> _ensureAecBuffer(
+    Pointer<Float>? current,
+    int currentCap,
+    int requiredLength,
+    void Function(Pointer<Float>, int) update,
+  ) {
+    if (current == null || currentCap < requiredLength) {
+      if (current != null) calloc.free(current);
+      final next = calloc<Float>(requiredLength);
+      update(next, requiredLength);
+      return next;
+    }
+    return current;
   }
 
   @override
@@ -427,6 +497,107 @@ class NativeDspFfiBridge implements INativeDspBridge {
         stackTrace: st,
       );
       return false;
+    }
+  }
+
+  @override
+  bool processAecNlms({
+    required Float32List micIn,
+    required Float32List refIn,
+    required Float32List out,
+    required Float32List weights,
+    required Float32List refHistory,
+    required Float32List state,
+    required int tapCount,
+  }) {
+    final fn = _aecNlmsNative;
+    final len = math.min(micIn.length, math.min(refIn.length, out.length));
+    if (_isDisposed ||
+        !_isNative ||
+        fn == null ||
+        len <= 0 ||
+        tapCount < 16 ||
+        weights.length < tapCount ||
+        refHistory.length < tapCount * 2 ||
+        state.length < 8) {
+      return _fallback.processAecNlms(
+        micIn: micIn,
+        refIn: refIn,
+        out: out,
+        weights: weights,
+        refHistory: refHistory,
+        state: state,
+        tapCount: tapCount,
+      );
+    }
+    try {
+      final ptrMic = _ensureBufferA(len);
+      final ptrRef = _ensureBufferB(len);
+      final ptrOut = _ensureBufferOut(len);
+      final ptrW = _ensureAecBuffer(
+        _pool.ptrAecWeights,
+        _pool.capAecWeights,
+        tapCount,
+        (p, c) {
+          _pool.ptrAecWeights = p;
+          _pool.capAecWeights = c;
+        },
+      );
+      final ptrHist = _ensureAecBuffer(
+        _pool.ptrAecRefHistory,
+        _pool.capAecRefHistory,
+        tapCount * 2,
+        (p, c) {
+          _pool.ptrAecRefHistory = p;
+          _pool.capAecRefHistory = c;
+        },
+      );
+      final ptrState = _ensureAecBuffer(
+        _pool.ptrAecState,
+        _pool.capAecState,
+        8,
+        (p, c) {
+          _pool.ptrAecState = p;
+          _pool.capAecState = c;
+        },
+      );
+      ptrMic.asTypedList(len).setRange(0, len, micIn);
+      ptrRef.asTypedList(len).setRange(0, len, refIn);
+      ptrW.asTypedList(tapCount).setRange(0, tapCount, weights);
+      ptrHist.asTypedList(tapCount * 2).setRange(0, tapCount * 2, refHistory);
+      ptrState.asTypedList(8).setRange(0, 8, state);
+      final ok = fn(
+        ptrMic,
+        ptrRef,
+        ptrOut,
+        len,
+        ptrW,
+        ptrHist,
+        tapCount,
+        ptrState,
+      );
+      if (ok != 1) return false;
+      out.setRange(0, len, ptrOut.asTypedList(len));
+      weights.setRange(0, tapCount, ptrW.asTypedList(tapCount));
+      refHistory.setRange(0, tapCount * 2, ptrHist.asTypedList(tapCount * 2));
+      state.setRange(0, 8, ptrState.asTypedList(8));
+      return true;
+    } catch (e, st) {
+      _logger.warning(
+        'NativeDspFfiBridge',
+        'Fallback processAecNlms a Pure Dart: $e',
+        error: e,
+        stackTrace: st,
+      );
+      return _fallback.processAecNlms(
+        micIn: micIn,
+        refIn: refIn,
+        out: out,
+        weights: weights,
+        refHistory: refHistory,
+        state: state,
+        tapCount: tapCount,
+      );
     }
   }
 
