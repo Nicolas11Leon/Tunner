@@ -258,7 +258,9 @@ class LearningPracticeWorkspaceView extends StatelessWidget {
                 _buildStageBadge(
                   badgeKey: const Key('practice_stage_execute_badge'),
                   label: '2. EJECUTAR (Afinación & Metrónomo)',
-                  isActive: isListening || viewModel.isMetronomeActive,
+                  isActive:
+                      !viewModel.isPracticeMode &&
+                      (isListening || viewModel.isMetronomeActive),
                   accentColor: tokens.accentPrimary,
                   tokens: tokens,
                 ),
