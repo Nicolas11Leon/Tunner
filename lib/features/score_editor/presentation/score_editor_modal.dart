@@ -104,6 +104,8 @@ class _ScoreEditorModalState extends State<ScoreEditorModal> {
         startTick: _selectedStartTick,
         durationTicks: _selectedDurationTicks,
         noteNames: notesToInsert,
+        voice: _selectedVoice ?? 1,
+        staff: _selectedStaff ?? 1,
       );
       setState(() {
         _selectedStartTick = (_selectedStartTick + _selectedDurationTicks)
@@ -125,6 +127,8 @@ class _ScoreEditorModalState extends State<ScoreEditorModal> {
       startTick: _selectedStartTick,
       durationTicks: _selectedDurationTicks,
       noteName: _currentFormattedNoteName,
+      voice: _selectedVoice ?? 1,
+      staff: _selectedStaff ?? 1,
     );
     setState(() {
       _selectedStartTick = (_selectedStartTick + _selectedDurationTicks).clamp(

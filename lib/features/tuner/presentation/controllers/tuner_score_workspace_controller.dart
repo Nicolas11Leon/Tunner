@@ -385,6 +385,8 @@ class TunerScoreWorkspaceController {
     required int durationTicks,
     required String noteName,
     bool playAudibleFeedback = true,
+    int voice = 1,
+    int staff = 1,
   }) {
     _ctx.activePackage = _ctx.scoreEditorController.insertOrUpdateScoreNote(
       activePackage: _ctx.activePackage,
@@ -395,6 +397,8 @@ class TunerScoreWorkspaceController {
       referencePitch: _ctx.referencePitch,
       bpm: _ctx.bpm,
       playAudibleFeedback: playAudibleFeedback,
+      voice: voice,
+      staff: staff,
     );
     _ctx.onValidatePerformance?.call();
     commitActiveScoreMutation();
@@ -407,6 +411,8 @@ class TunerScoreWorkspaceController {
     required int durationTicks,
     required List<String> noteNames,
     bool playAudibleFeedback = true,
+    int voice = 1,
+    int staff = 1,
   }) {
     _ctx.activePackage = _ctx.scoreEditorController.insertScoreChordNotes(
       activePackage: _ctx.activePackage,
@@ -417,6 +423,8 @@ class TunerScoreWorkspaceController {
       referencePitch: _ctx.referencePitch,
       bpm: _ctx.bpm,
       playAudibleFeedback: playAudibleFeedback,
+      voice: voice,
+      staff: staff,
     );
     _ctx.onValidatePerformance?.call();
     commitActiveScoreMutation();

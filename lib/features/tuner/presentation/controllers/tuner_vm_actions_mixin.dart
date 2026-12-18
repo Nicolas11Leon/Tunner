@@ -339,12 +339,16 @@ mixin TunerVmActionsMixin on TunerVmBase {
     required int durationTicks,
     required String noteName,
     bool playAudibleFeedback = true,
+    int voice = 1,
+    int staff = 1,
   }) => scoreWorkspaceCtrl.insertOrUpdateScoreNote(
     measureIndex: measureIndex,
     startTick: startTick,
     durationTicks: durationTicks,
     noteName: noteName,
     playAudibleFeedback: playAudibleFeedback,
+    voice: voice,
+    staff: staff,
   );
   void insertScoreChordNotes({
     required int measureIndex,
@@ -352,12 +356,16 @@ mixin TunerVmActionsMixin on TunerVmBase {
     required int durationTicks,
     required List<String> noteNames,
     bool playAudibleFeedback = true,
+    int voice = 1,
+    int staff = 1,
   }) => scoreWorkspaceCtrl.insertScoreChordNotes(
     measureIndex: measureIndex,
     startTick: startTick,
     durationTicks: durationTicks,
     noteNames: noteNames,
     playAudibleFeedback: playAudibleFeedback,
+    voice: voice,
+    staff: staff,
   );
   void deleteScoreNote({
     required int measureIndex,

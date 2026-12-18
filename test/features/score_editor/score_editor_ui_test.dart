@@ -303,5 +303,72 @@ void main() {
         expect(voice2Note.isRest, isTrue);
       },
     );
+
+    testWidgets(
+      'Inserting/updating selected voice 2 note preserves voice 1 at same tick (TF-ED02)',
+      (tester) async {
+        final polyPackage = SongPackage(
+          id: 'poly_insert_test',
+          title: 'Polyphonic Insert Test',
+          composer: 'Tester',
+          genre: MusicGenre.classical,
+          difficulty: SongDifficulty.beginner,
+          defaultBpm: 120,
+          tracks: const [],
+          score: HierarchicalScore(
+            title: 'Polyphonic Insert Test',
+            baseBpm: 120,
+            measures: [
+              MeasureEntity(
+                index: 0,
+                timeSignature: TimeSignature.commonTime44,
+                notes: const [
+                  HierarchicalNote(
+                    noteName: 'Do4',
+                    durationTicks: 4,
+                    startTick: 0,
+                    voice: 1,
+                    staff: 1,
+                  ),
+                  HierarchicalNote(
+                    noteName: 'Mi4',
+                    durationTicks: 4,
+                    startTick: 0,
+                    voice: 2,
+                    staff: 1,
+                  ),
+                ],
+              ),
+            ],
+          ),
+        );
+
+        viewModel.loadSongPackage(polyPackage);
+        viewModel.selectMeasure(0);
+        viewModel.selectAndPreviewScoreNote(1);
+
+        await tester.pumpWidget(createWidgetUnderTest(const ScoreEditorModal()));
+        await tester.pumpAndSettle();
+
+        final solChip = find.widgetWithText(ChoiceChip, 'Sol');
+        expect(solChip, findsOneWidget);
+        await tester.ensureVisible(solChip);
+        await tester.tap(solChip);
+        await tester.pumpAndSettle();
+
+        final insertBtn = find.textContaining('Insertar Sol4');
+        expect(insertBtn, findsOneWidget);
+        await tester.ensureVisible(insertBtn);
+        await tester.tap(insertBtn);
+        await tester.pumpAndSettle();
+
+        final notes = viewModel.activePackage.score.measures.first.notes;
+        final voice1Note = notes.firstWhere((n) => n.voice == 1 && n.staff == 1);
+        final voice2Note = notes.firstWhere((n) => n.voice == 2 && n.staff == 1);
+
+        expect(voice1Note.noteName, 'Do4');
+        expect(voice2Note.noteName, 'Sol4');
+      },
+    );
   });
 }
