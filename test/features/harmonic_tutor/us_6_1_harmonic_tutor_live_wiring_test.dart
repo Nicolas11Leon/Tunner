@@ -116,4 +116,20 @@ void main() {
       expect(idleStopCalls, 0);
     },
   );
+
+  test(
+    'Clears activeAnalysis and isListening when signal drops to silence (TF-AR02)',
+    () {
+      final vm = HarmonicTutorViewModel();
+      addTearDown(vm.dispose);
+
+      vm.onPitchDetected(440.0);
+      expect(vm.session.activeAnalysis, isNotNull);
+      expect(vm.session.isListening, isTrue);
+
+      vm.onPitchDetected(0.0);
+      expect(vm.session.activeAnalysis, isNull);
+      expect(vm.session.isListening, isFalse);
+    },
+  );
 }

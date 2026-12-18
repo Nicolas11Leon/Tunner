@@ -24,6 +24,7 @@ class HarmonicTutorSessionEntity {
     double? rootFrequency,
     HarmonicChordType? chordType,
     HarmonicAnalysisResult? activeAnalysis,
+    bool clearAnalysis = false,
     bool? isDroneActive,
     bool? isListening,
   }) {
@@ -31,7 +32,9 @@ class HarmonicTutorSessionEntity {
       rootNoteName: rootNoteName ?? this.rootNoteName,
       rootFrequency: rootFrequency ?? this.rootFrequency,
       chordType: chordType ?? this.chordType,
-      activeAnalysis: activeAnalysis ?? this.activeAnalysis,
+      activeAnalysis: clearAnalysis
+          ? null
+          : (activeAnalysis ?? this.activeAnalysis),
       isDroneActive: isDroneActive ?? this.isDroneActive,
       isListening: isListening ?? this.isListening,
     );

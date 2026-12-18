@@ -100,7 +100,13 @@ class HarmonicTutorViewModel extends ChangeNotifier {
 
   /// Ingests live pitch from the microphone or synthesis loop.
   void onPitchDetected(double frequency) {
-    if (frequency <= 0.0) return;
+    if (!frequency.isFinite || frequency <= 0.0) {
+      if (_session.activeAnalysis != null || _session.isListening) {
+        _session = _session.copyWith(clearAnalysis: true, isListening: false);
+        if (!_isDisposed) notifyListeners();
+      }
+      return;
+    }
     _updateAnalysis(frequency);
     if (!_isDisposed) notifyListeners();
   }
