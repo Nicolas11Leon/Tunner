@@ -131,6 +131,8 @@ class DjVmContext {
   bool isDisposed = false;
   bool isUiTelemetryVisible = true;
   Uint8List? lastRecordedWavBytes;
+  String? lastRecordedCueSheet;
+  String? lastRecordedAudioFileName;
 
   /// Telemetría dedicada de alta frecuencia (30 Hz) para medidores VU y fase de beat.
   final ValueNotifier<({double vuA, double vuB, double phaseA, double phaseB})>

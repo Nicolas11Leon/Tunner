@@ -58,8 +58,8 @@ class DjVmTickerTelemetryController {
         changed = true;
       }
 
-      // If recording is active, capture real audio slice from active decks
-      if (ctx.recorder.isRecording) {
+      // If recording is active (and not paused), capture real audio slice from active decks
+      if (ctx.recorder.isActivelyRecording) {
         final sampleRate = ctx.audioProcessor.sampleRate;
         final sliceLength = (sampleRate * 0.033).round();
         final sliceA = Float32List(sliceLength);
