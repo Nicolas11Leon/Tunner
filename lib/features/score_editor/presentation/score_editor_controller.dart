@@ -146,6 +146,8 @@ class ScoreEditorController {
     required double referencePitch,
     required int bpm,
     bool playAudibleFeedback = true,
+    int voice = 1,
+    int staff = 1,
   }) {
     _scoreHistory.recordState(activePackage);
     final updated = _editorOps.insertOrUpdateNote(
@@ -154,6 +156,8 @@ class ScoreEditorController {
       startTick: startTick,
       durationTicks: durationTicks,
       noteName: noteName,
+      voice: voice,
+      staff: staff,
     );
 
     if (playAudibleFeedback &&
@@ -192,6 +196,8 @@ class ScoreEditorController {
     required double referencePitch,
     required int bpm,
     bool playAudibleFeedback = true,
+    int voice = 1,
+    int staff = 1,
   }) {
     _scoreHistory.recordState(activePackage);
     final updated = _editorOps.insertChordNotes(
@@ -200,6 +206,8 @@ class ScoreEditorController {
       startTick: startTick,
       durationTicks: durationTicks,
       noteNames: noteNames,
+      voice: voice,
+      staff: staff,
     );
 
     if (playAudibleFeedback) {

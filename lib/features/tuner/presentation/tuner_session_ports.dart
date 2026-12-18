@@ -47,6 +47,8 @@ abstract class IScoreEditorSessionPort {
     required int durationTicks,
     required String noteName,
     bool playAudibleFeedback = true,
+    int voice = 1,
+    int staff = 1,
   });
   void insertScoreChordNotes({
     required int measureIndex,
@@ -54,6 +56,8 @@ abstract class IScoreEditorSessionPort {
     required int durationTicks,
     required List<String> noteNames,
     bool playAudibleFeedback = true,
+    int voice = 1,
+    int staff = 1,
   });
   void deleteScoreNote({
     required int measureIndex,

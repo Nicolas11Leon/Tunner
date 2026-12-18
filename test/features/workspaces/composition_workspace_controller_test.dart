@@ -54,6 +54,8 @@ class _ViewModel implements TunerViewModel {
     required int durationTicks,
     required String noteName,
     bool playAudibleFeedback = true,
+    int voice = 1,
+    int staff = 1,
   }) {
     insertedNotes.add((
       measure: measureIndex,
