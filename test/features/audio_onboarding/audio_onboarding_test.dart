@@ -153,4 +153,27 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Entrada de audio'), findsOneWidget);
   });
+
+  testWidgets(
+    'allows exiting onboarding dialog when storage fails persistently (TF-AU01)',
+    (tester) async {
+      final store = _Store()..fail = true;
+      await mount(tester, store, _Matrix());
+
+      await tester.tap(find.text('Omitir'));
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining('No se pudo'), findsOneWidget);
+      final continueBtn = find.byKey(
+        const Key('audio_onboarding_continue_without_saving_btn'),
+      );
+      expect(continueBtn, findsOneWidget);
+
+      await tester.tap(continueBtn);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Entrada de audio'), findsNothing);
+      expect(store.completed, isFalse);
+    },
+  );
 }
