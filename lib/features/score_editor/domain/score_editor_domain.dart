@@ -417,49 +417,77 @@ class ScoreEditorOperations {
 }
 
 /// Gestor de transacciones con patrón Memento para Deshacer / Rehacer (Undo / Redo).
+class _DocumentHistoryStacks {
+  final List<SongPackage> undo = [];
+  final List<SongPackage> redo = [];
+}
+
 class ScoreUndoRedoHistory {
   final int maxHistoryLength;
-  final List<SongPackage> _undoStack = [];
-  final List<SongPackage> _redoStack = [];
+  final Map<String, _DocumentHistoryStacks> _historiesByDocument = {};
+  String? _activeDocumentId;
 
   ScoreUndoRedoHistory({this.maxHistoryLength = 50});
 
-  bool get canUndo => _undoStack.isNotEmpty;
-  bool get canRedo => _redoStack.isNotEmpty;
+  _DocumentHistoryStacks? get _activeStacks =>
+      _activeDocumentId == null ? null : _historiesByDocument[_activeDocumentId!];
 
-  int get undoCount => _undoStack.length;
-  int get redoCount => _redoStack.length;
+  _DocumentHistoryStacks _stacksFor(String documentId) {
+    _activeDocumentId = documentId;
+    return _historiesByDocument.putIfAbsent(
+      documentId,
+      _DocumentHistoryStacks.new,
+    );
+  }
+
+  /// Selecciona el documento activo para consultar `canUndo` / `canRedo`.
+  void setActiveDocument(String documentId) {
+    _activeDocumentId = documentId;
+  }
+
+  bool get canUndo => _activeStacks?.undo.isNotEmpty ?? false;
+  bool get canRedo => _activeStacks?.redo.isNotEmpty ?? false;
+
+  int get undoCount => _activeStacks?.undo.length ?? 0;
+  int get redoCount => _activeStacks?.redo.length ?? 0;
 
   /// Registra el estado actual antes de aplicar una mutación.
   void recordState(SongPackage currentState) {
-    _undoStack.add(currentState);
-    if (_undoStack.length > maxHistoryLength) {
-      _undoStack.removeAt(0);
+    final stacks = _stacksFor(currentState.id);
+    stacks.undo.add(currentState);
+    if (stacks.undo.length > maxHistoryLength) {
+      stacks.undo.removeAt(0);
     }
-    _redoStack.clear();
+    stacks.redo.clear();
   }
 
-  /// Deshace la última mutación y retorna el estado previo.
+  /// Deshace la última mutación del documento actual y retorna el estado previo.
   SongPackage? undo(SongPackage currentState) {
-    if (_undoStack.isEmpty) return null;
-    final previousState = _undoStack.removeLast();
-    _redoStack.add(currentState);
-    if (_redoStack.length > maxHistoryLength) {
-      _redoStack.removeAt(0);
+    final stacks = _stacksFor(currentState.id);
+    if (stacks.undo.isEmpty) return null;
+    final previousState = stacks.undo.removeLast();
+    stacks.redo.add(currentState);
+    if (stacks.redo.length > maxHistoryLength) {
+      stacks.redo.removeAt(0);
     }
     return previousState;
   }
 
-  /// Rehace la última mutación revertida y retorna el estado siguiente.
+  /// Rehace la última mutación revertida del documento actual y retorna el estado siguiente.
   SongPackage? redo(SongPackage currentState) {
-    if (_redoStack.isEmpty) return null;
-    final nextState = _redoStack.removeLast();
-    _undoStack.add(currentState);
+    final stacks = _stacksFor(currentState.id);
+    if (stacks.redo.isEmpty) return null;
+    final nextState = stacks.redo.removeLast();
+    stacks.undo.add(currentState);
     return nextState;
   }
 
-  void clear() {
-    _undoStack.clear();
-    _redoStack.clear();
+  void clear([String? documentId]) {
+    if (documentId == null) {
+      _historiesByDocument.clear();
+      _activeDocumentId = null;
+    } else {
+      _historiesByDocument.remove(documentId);
+    }
   }
 }
