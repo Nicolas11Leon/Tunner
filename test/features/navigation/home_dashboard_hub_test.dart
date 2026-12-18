@@ -73,6 +73,8 @@ void main() {
       expect(find.byKey(const Key('home_core_audio_hud')), findsOneWidget);
       expect(find.text('CORE AUDIO DSP'), findsOneWidget);
       expect(find.textContaining('48.0 kHz · 24-bit'), findsOneWidget);
+      expect(find.textContaining('Predeterminado (sin lectura)'), findsOneWidget);
+      expect(find.textContaining('latencia desconocida'), findsOneWidget);
 
       final terminalBtn = find.byKey(const Key('home_open_terminal_hud_btn'));
       expect(terminalBtn, findsOneWidget);
