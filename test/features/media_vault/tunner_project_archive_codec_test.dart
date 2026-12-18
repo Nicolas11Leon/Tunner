@@ -1,6 +1,6 @@
 import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:tunner/features/media_vault/domain/tunner_project_archive_codec.dart';
+import 'package:tunner/features/media_vault/data/tunner_project_archive_codec.dart';
 
 void main() {
   test(
