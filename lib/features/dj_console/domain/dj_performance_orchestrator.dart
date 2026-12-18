@@ -449,6 +449,42 @@ class DjPerformanceOrchestrator {
     }
   }
 
+  /// Toggles the BPM-synced Beat FX unit on/off for [deckId].
+  void toggleBeatFx(String deckId) {
+    if (deckId == 'A') {
+      _fxA = _fxA.copyWith(isBeatFxActive: !_fxA.isBeatFxActive);
+    } else {
+      _fxB = _fxB.copyWith(isBeatFxActive: !_fxB.isBeatFxActive);
+    }
+  }
+
+  /// Selects the active Beat FX algorithm for [deckId].
+  void setBeatFxType(String deckId, DjBeatFxType type) {
+    if (deckId == 'A') {
+      _fxA = _fxA.copyWith(beatFxType: type);
+    } else {
+      _fxB = _fxB.copyWith(beatFxType: type);
+    }
+  }
+
+  /// Sets the rhythmic beat division for Beat FX on [deckId].
+  void setBeatFxDivision(String deckId, DjBeatFxDivision division) {
+    if (deckId == 'A') {
+      _fxA = _fxA.copyWith(beatFxDivision: division);
+    } else {
+      _fxB = _fxB.copyWith(beatFxDivision: division);
+    }
+  }
+
+  /// Adjusts Beat FX dry/wet mix and algorithm parameter [0.0, 1.0].
+  void setBeatFxParams(String deckId, {double? dryWet, double? param}) {
+    if (deckId == 'A') {
+      _fxA = _fxA.copyWith(beatFxDryWet: dryWet, beatFxParam: param);
+    } else {
+      _fxB = _fxB.copyWith(beatFxDryWet: dryWet, beatFxParam: param);
+    }
+  }
+
   /// Sets stereo reverb aux send level [0.0, 1.0] for the specified deck.
   void setDeckReverbSend(String deckId, double sendLevel) {
     if (deckId == 'A') {

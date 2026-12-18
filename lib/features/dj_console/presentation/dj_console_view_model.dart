@@ -333,6 +333,13 @@ class DjConsoleViewModel extends ChangeNotifier {
     feedback: feedback,
     dryWet: dryWet,
   );
+  void toggleBeatFx(String deckId) => _mixerFx.toggleBeatFx(deckId);
+  void setBeatFxType(String deckId, DjBeatFxType type) =>
+      _mixerFx.setBeatFxType(deckId, type);
+  void setBeatFxDivision(String deckId, DjBeatFxDivision division) =>
+      _mixerFx.setBeatFxDivision(deckId, division);
+  void setBeatFxParams(String deckId, {double? dryWet, double? param}) =>
+      _mixerFx.setBeatFxParams(deckId, dryWet: dryWet, param: param);
   void setDeckReverbSend(String deckId, double sendLevel) =>
       _mixerFx.setDeckReverbSend(deckId, sendLevel);
   void startRecording() => _mixerFx.startRecording();

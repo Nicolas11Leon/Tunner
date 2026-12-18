@@ -349,6 +349,31 @@ TUNNER_ENGINE_INTERNAL void _tunner_apply_command(
                 );
             }
             break;
+        case TUNNER_CMD_SET_TRACK_BEAT_FX:
+            if (cmd->target_id < TUNNER_ENGINE_MAX_TRACKS &&
+                engine->tracks[cmd->target_id].beat_fx != NULL) {
+                TunnerTrack* t = &engine->tracks[cmd->target_id];
+                atomic_store_explicit(&t->active, 1u, memory_order_relaxed);
+                tunner_dj_beat_fx_set(
+                    t->beat_fx,
+                    cmd->aux_id,
+                    cmd->value_u1,
+                    cmd->value_f1,
+                    cmd->value_f2,
+                    TUNNER_FX_DEFAULT_BYPASS_RAMP_MS
+                );
+            }
+            break;
+        case TUNNER_CMD_SET_TRACK_BEAT_FX_TIMING:
+            if (cmd->target_id < TUNNER_ENGINE_MAX_TRACKS &&
+                engine->tracks[cmd->target_id].beat_fx != NULL) {
+                tunner_dj_beat_fx_set_timing(
+                    engine->tracks[cmd->target_id].beat_fx,
+                    cmd->value_f1,
+                    cmd->value_f2
+                );
+            }
+            break;
         case TUNNER_CMD_SET_TRACK_TIME_PITCH:
             if (cmd->target_id < TUNNER_ENGINE_MAX_TRACKS) {
                 TunnerTrack* t = &engine->tracks[cmd->target_id];

@@ -5,6 +5,7 @@
 #include <stdint.h>
 #include "tunner_sequencer.h"
 #include "tunner_dj_fx.h"
+#include "tunner_dj_beat_fx.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -129,7 +130,9 @@ typedef enum TunnerEngineCommandType {
     TUNNER_CMD_SET_TRACK_SIDECHAIN_ROUTE = 35,
     TUNNER_CMD_SET_TRACK_SIDECHAIN_DYNAMICS = 36,
     TUNNER_CMD_SET_TRACK_SIDECHAIN_TIMES = 37,
-    TUNNER_CMD_SET_MASTER_LIMITER_MULTIBAND = 38
+    TUNNER_CMD_SET_MASTER_LIMITER_MULTIBAND = 38,
+    TUNNER_CMD_SET_TRACK_BEAT_FX = 39,
+    TUNNER_CMD_SET_TRACK_BEAT_FX_TIMING = 40
 } TunnerEngineCommandType;
 
 /**

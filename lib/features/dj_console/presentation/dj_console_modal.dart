@@ -28,6 +28,7 @@ import 'dj_pro_workstation_panel.dart';
 import 'dj_track_loader_modal.dart';
 import 'dj_vertical_channel_strip.dart';
 import 'dj_visual_mapping_overlay.dart';
+import 'widgets/dj_beat_fx_panel.dart';
 import 'widgets/dj_hot_cue_pad_grid.dart';
 import 'widgets/dj_quantize_button.dart';
 import 'vector_jog_wheel.dart';
