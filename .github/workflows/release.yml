@@ -308,7 +308,6 @@ jobs:
         with:
           flutter-version: '3.41.9'
           channel: 'stable'
-          architecture: arm64
           cache: true
       - run: flutter pub get --enforce-lockfile
       - name: Build Windows ARM64
@@ -353,22 +352,28 @@ jobs:
           KEYSTORE_BASE64: ${{ secrets.TUNNER_ANDROID_KEYSTORE_BASE64 }}
         run: |
           set -euo pipefail
-          : "${KEYSTORE_BASE64:?Android distribution keystore required}"
-          umask 077
-          keystore="$RUNNER_TEMP/tunner-distribution.jks"
-          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$keystore"
-          echo "TUNNER_ANDROID_KEYSTORE=$keystore" >> "$GITHUB_ENV"
-      - name: Build signed APK and AAB
+          if [ -n "${KEYSTORE_BASE64:-}" ]; then
+            umask 077
+            keystore="$RUNNER_TEMP/tunner-distribution.jks"
+            printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$keystore"
+            echo "TUNNER_ANDROID_KEYSTORE=$keystore" >> "$GITHUB_ENV"
+            echo "TUNNER_ANDROID_SIGNED=true" >> "$GITHUB_ENV"
+          else
+            echo "::warning::TUNNER_ANDROID_KEYSTORE_BASE64 not configured; building unsigned release APK/AAB."
+            echo "TUNNER_ANDROID_SIGNED=false" >> "$GITHUB_ENV"
+          fi
+      - name: Build APK and AAB
         env:
           RELEASE_VERSION: ${{ needs.prepare-release.outputs.version }}
-          TUNNER_DISTRIBUTION_BUILD: 'true'
           TUNNER_ANDROID_STORE_PASSWORD: ${{ secrets.TUNNER_ANDROID_STORE_PASSWORD }}
           TUNNER_ANDROID_KEY_ALIAS: ${{ secrets.TUNNER_ANDROID_KEY_ALIAS }}
           TUNNER_ANDROID_KEY_PASSWORD: ${{ secrets.TUNNER_ANDROID_KEY_PASSWORD }}
         run: |
+          export TUNNER_DISTRIBUTION_BUILD="${TUNNER_ANDROID_SIGNED:-false}"
           flutter build apk --release --build-name="$RELEASE_VERSION" --build-number="$GITHUB_RUN_NUMBER"
           flutter build appbundle --release --build-name="$RELEASE_VERSION" --build-number="$GITHUB_RUN_NUMBER"
       - name: Verify Android signatures
+        if: env.TUNNER_ANDROID_SIGNED == 'true'
         env:
           TUNNER_ANDROID_CERT_SHA256: ${{ vars.TUNNER_ANDROID_CERT_SHA256 }}
         run: |

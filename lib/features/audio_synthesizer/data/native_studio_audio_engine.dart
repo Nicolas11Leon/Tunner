@@ -562,6 +562,9 @@ class NativeStudioAudioEngine
                ? NativeSequencerFfi.attach(nativeEngine)
                : null) {
     _configureDefaultTracks();
+    if (autoStartDuplex) {
+      ensureDuplexStarted();
+    }
   }
 
   void _configureDefaultTracks() {
@@ -584,16 +587,16 @@ class NativeStudioAudioEngine
     );
   }
 
-  /// Inicia el dispositivo duplex `miniaudio` una sola vez en produccion si hay hardware.
+  /// Inicia el dispositivo de reproducción `miniaudio` una sola vez en producción si hay hardware.
   void ensureDuplexStarted() {
     if (_isDisposed || !autoStartDuplex || _duplexAttempted) return;
     _duplexAttempted = true;
     if (!nativeEngine.isNativeAvailable || nativeEngine.isDuplexRunning) return;
-    final rc = nativeEngine.startDuplex();
+    final rc = nativeEngine.startPlayback();
     if (rc != 0) {
       _logger.warning(
         'NativeStudioAudioEngine',
-        'Dispositivo duplex no disponible en este entorno (rc=$rc); operando en modo grafo headless.',
+        'Dispositivo de audio no disponible en este entorno (rc=$rc); operando en modo grafo headless.',
       );
     }
   }
