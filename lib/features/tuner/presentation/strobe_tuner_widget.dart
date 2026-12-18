@@ -1,8 +1,62 @@
 import 'dart:async';
 import 'dart:math';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 import '../../../core/design_system/studio_design_system.dart';
 import '../domain/note_hold_detector.dart';
+
+/// Pure phase kinematics for high-precision (0.1 cent) strobe rendering.
+abstract final class StrobePhaseMath {
+  /// Cycles per second per cent of pitch deviation.
+  ///
+  /// At 100 cents (1 semitone) bars drift at 8.0 cycles/s; at 0.1 cents
+  /// bars drift at 0.008 cycles/s (~0.0503 rad/s), which remains continuous
+  /// and unquantized across 120 Hz frame intervals (dt ~= 8.33 ms).
+  static const double cyclesPerSecondPerCent = 0.08;
+
+  /// Exponential smoothing rate (1/s) applied to incoming cent readings.
+  static const double smoothingRatePerSecond = 15.0;
+
+  /// Decay rate (1/s) applied to smoothed cents when audio is inactive.
+  static const double decayRatePerSecond = 5.0;
+
+  /// Upper bound on frame delta (seconds) to avoid phase jumps on resume.
+  static const double maxFrameDeltaSeconds = 0.05;
+
+  /// Advances the smoothed cents estimate for a single vsync frame.
+  static double stepSmoothCents({
+    required double currentCents,
+    required double targetCents,
+    required double dtSeconds,
+    required bool isActive,
+  }) {
+    if (!dtSeconds.isFinite || dtSeconds <= 0.0) {
+      return currentCents.isFinite ? currentCents : 0.0;
+    }
+    final double safeCurrent = currentCents.isFinite ? currentCents : 0.0;
+    if (!isActive) {
+      return safeCurrent * max(0.0, 1.0 - (dtSeconds * decayRatePerSecond));
+    }
+    final double safeTarget = targetCents.isFinite ? targetCents : 0.0;
+    final double alpha = min(1.0, dtSeconds * smoothingRatePerSecond);
+    return safeCurrent + (safeTarget - safeCurrent) * alpha;
+  }
+
+  /// Advances the strobe phase in `[0, 2 * pi)` for [smoothCents] over [dtSeconds].
+  static double advancePhase({
+    required double currentPhase,
+    required double smoothCents,
+    required double dtSeconds,
+  }) {
+    final double safePhase = currentPhase.isFinite ? currentPhase : 0.0;
+    if (!dtSeconds.isFinite || dtSeconds <= 0.0 || !smoothCents.isFinite) {
+      return safePhase % (2 * pi);
+    }
+    final double angularVelocity = smoothCents * cyclesPerSecondPerCent;
+    return (safePhase + (angularVelocity * dtSeconds * 2 * pi)) % (2 * pi);
+  }
+}
 
 class StrobeTunerWidget extends StatefulWidget {
   final double cents;
@@ -36,26 +90,35 @@ class _StrobeTunerWidgetState extends State<StrobeTunerWidget>
     with SingleTickerProviderStateMixin {
   final _fallbackHold = NoteHoldDetector();
   final _holdClock = Stopwatch()..start();
-  late AnimationController _controller;
-  double _phase = 0.0;
+  late final Ticker _ticker;
+  final ValueNotifier<double> _phaseNotifier = ValueNotifier<double>(0.0);
   double _smoothCents = 0.0;
-  DateTime _lastTick = DateTime.now();
+  Duration _lastElapsed = Duration.zero;
+
+  bool get _hasActiveSound =>
+      (widget.isRecording || widget.frequency > 0) && widget.noteName != "--";
 
   @override
   void initState() {
     super.initState();
     _observeHold();
-    _controller = AnimationController(
-      vsync: this,
-      duration: const Duration(seconds: 1),
-    )..addListener(_onRenderTick);
+    _ticker = createTicker(_onRenderTick);
+    if (_hasActiveSound) {
+      _startTickerIfNeeded();
+    }
+  }
 
-    final bool hasSound =
-        (widget.isRecording || widget.frequency > 0) && widget.noteName != "--";
-    if (hasSound) {
-      // El primer dt se mide desde el arranque real de la animación.
-      _lastTick = DateTime.now();
-      unawaited(_controller.repeat());
+  void _startTickerIfNeeded() {
+    if (!_ticker.isActive) {
+      _lastElapsed = Duration.zero;
+      unawaited(_ticker.start());
+    }
+  }
+
+  void _stopTickerIfNeeded() {
+    if (_ticker.isActive) {
+      _ticker.stop();
+      _lastElapsed = Duration.zero;
     }
   }
 
@@ -63,19 +126,10 @@ class _StrobeTunerWidgetState extends State<StrobeTunerWidget>
   void didUpdateWidget(covariant StrobeTunerWidget oldWidget) {
     super.didUpdateWidget(oldWidget);
     _observeHold();
-    final bool hasSound =
-        (widget.isRecording || widget.frequency > 0) && widget.noteName != "--";
-    if (hasSound) {
-      if (!_controller.isAnimating) {
-        _lastTick = DateTime.now();
-        unawaited(_controller.repeat());
-      }
+    if (_hasActiveSound) {
+      _startTickerIfNeeded();
     } else {
-      if (_controller.isAnimating) {
-        _controller.stop();
-        // Evita un dt inflado por el tiempo detenido al reanudar.
-        _lastTick = DateTime.now();
-      }
+      _stopTickerIfNeeded();
     }
   }
 
@@ -93,26 +147,36 @@ class _StrobeTunerWidgetState extends State<StrobeTunerWidget>
     );
   }
 
-  void _onRenderTick() {
-    final now = DateTime.now();
-    final dt = now.difference(_lastTick).inMicroseconds / 1000000.0;
-    _lastTick = now;
+  void _onRenderTick(Duration elapsed) {
+    final Duration delta = elapsed - _lastElapsed;
+    _lastElapsed = elapsed;
+    final double rawDt = delta.inMicroseconds / 1000000.0;
+    final double dt = rawDt.clamp(0.0, StrobePhaseMath.maxFrameDeltaSeconds);
+    if (dt <= 0.0) {
+      return;
+    }
 
-    if (widget.isRecording &&
-        widget.noteName != "--" &&
-        widget.frequency > 20) {
-      _smoothCents += (widget.cents - _smoothCents) * min(1.0, dt * 15.0);
-      final angularVelocity = _smoothCents * 0.08;
-      _phase = (_phase + (angularVelocity * dt * 2 * pi)) % (2 * pi);
-    } else {
-      _smoothCents *= max(0.0, 1.0 - (dt * 5.0));
+    final bool active =
+        widget.isRecording && widget.noteName != "--" && widget.frequency > 20;
+    _smoothCents = StrobePhaseMath.stepSmoothCents(
+      currentCents: _smoothCents,
+      targetCents: widget.cents,
+      dtSeconds: dt,
+      isActive: active,
+    );
+    if (active) {
+      _phaseNotifier.value = StrobePhaseMath.advancePhase(
+        currentPhase: _phaseNotifier.value,
+        smoothCents: _smoothCents,
+        dtSeconds: dt,
+      );
     }
   }
 
   @override
   void dispose() {
-    _controller.removeListener(_onRenderTick);
-    _controller.dispose();
+    _ticker.dispose();
+    _phaseNotifier.dispose();
     super.dispose();
   }
 
@@ -146,23 +210,10 @@ class _StrobeTunerWidgetState extends State<StrobeTunerWidget>
         borderRadius: BorderRadius.circular(18),
         border: Border.all(
           color: isDeadCenter
-              ? p.correctPitchColor.withValues(alpha: 0.6)
+              ? p.correctPitchColor.withValues(alpha: 0.75)
               : p.staffLinesColor.withValues(alpha: 0.25),
           width: isDeadCenter ? 2.0 : 1.0,
         ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.4),
-            blurRadius: 18,
-            offset: const Offset(0, 8),
-          ),
-          if (isDeadCenter)
-            BoxShadow(
-              color: p.correctPitchColor.withValues(alpha: 0.25),
-              blurRadius: 25,
-              spreadRadius: 2,
-            ),
-        ],
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -208,10 +259,11 @@ class _StrobeTunerWidgetState extends State<StrobeTunerWidget>
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                Icon(
-                                  Icons.volume_up,
+                                StudioIcon(
+                                  StudioIconId.audioVolumeOn,
                                   size: 10,
                                   color: p.correctPitchColor,
+                                  tintCustomAsset: true,
                                 ),
                                 const SizedBox(width: 3),
                                 Text(
@@ -312,16 +364,17 @@ class _StrobeTunerWidgetState extends State<StrobeTunerWidget>
           SizedBox(
             height: 44,
             width: double.infinity,
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(8),
-              child: CustomPaint(
-                painter: _StrobePainter(
-                  phase: _phase,
-                  hasSound: hasSound,
-                  cents: widget.cents,
-                  statusColor: statusColor,
-                  palette: p,
-                  repaint: _controller,
+            child: RepaintBoundary(
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(8),
+                child: CustomPaint(
+                  painter: _StrobePainter(
+                    phaseListenable: _phaseNotifier,
+                    hasSound: hasSound,
+                    cents: widget.cents,
+                    statusColor: statusColor,
+                    palette: p,
+                  ),
                 ),
               ),
             ),
@@ -363,20 +416,19 @@ class _StrobeTunerWidgetState extends State<StrobeTunerWidget>
 }
 
 class _StrobePainter extends CustomPainter {
-  final double phase;
+  final ValueListenable<double> phaseListenable;
   final bool hasSound;
   final double cents;
   final Color statusColor;
   final TunnerThemePalette palette;
 
   _StrobePainter({
-    required this.phase,
+    required this.phaseListenable,
     required this.hasSound,
     required this.cents,
     required this.statusColor,
     required this.palette,
-    super.repaint,
-  });
+  }) : super(repaint: phaseListenable);
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -390,6 +442,7 @@ class _StrobePainter extends CustomPainter {
     canvas.save();
     canvas.clipRect(Offset.zero & size);
 
+    final double phase = phaseListenable.value;
     final double safePhase = phase.isFinite ? phase : 0.0;
     final double safeCents = cents.isFinite ? cents : 0.0;
 
@@ -467,7 +520,7 @@ class _StrobePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _StrobePainter oldDelegate) {
-    return oldDelegate.phase != phase ||
+    return oldDelegate.phaseListenable != phaseListenable ||
         oldDelegate.cents != cents ||
         oldDelegate.hasSound != hasSound ||
         oldDelegate.statusColor != statusColor ||
