@@ -47,20 +47,46 @@ class EarTrainingQuestion {
       );
     }
 
-    final parsedOptions =
+    final baseFreq = (json['baseFrequencyHz'] as num?)?.toDouble() ?? 440.0;
+    final targetInterval = parseInterval(json['targetInterval']);
+    final isAscending = json['isAscending'] as bool? ?? true;
+    final rawTargetFreq = (json['targetFrequencyHz'] as num?)?.toDouble();
+    final targetFreq = (rawTargetFreq != null && rawTargetFreq > 0.0)
+        ? rawTargetFreq
+        : targetInterval.calculateTargetFrequency(
+            baseFreq,
+            ascending: isAscending,
+          );
+
+    var parsedOptions =
         (json['options'] as List<dynamic>?)?.map(parseInterval).toList() ??
-        const [MusicalInterval.unison];
+        <MusicalInterval>[];
+    if (!parsedOptions.contains(targetInterval)) {
+      parsedOptions = <MusicalInterval>[
+        targetInterval,
+        for (final candidate in MusicalInterval.values)
+          if (candidate != targetInterval && parsedOptions.length < 4)
+            candidate,
+      ];
+    }
+    final rawIndex = (json['correctOptionIndex'] as num?)?.toInt();
+    final resolvedIndex =
+        (rawIndex != null &&
+            rawIndex >= 0 &&
+            rawIndex < parsedOptions.length &&
+            parsedOptions[rawIndex] == targetInterval)
+        ? rawIndex
+        : parsedOptions.indexOf(targetInterval);
 
     return EarTrainingQuestion(
       id: json['id'] as String? ?? '',
       baseNoteName: json['baseNoteName'] as String? ?? '',
-      baseFrequencyHz: (json['baseFrequencyHz'] as num?)?.toDouble() ?? 440.0,
-      targetFrequencyHz:
-          (json['targetFrequencyHz'] as num?)?.toDouble() ?? 440.0,
-      targetInterval: parseInterval(json['targetInterval']),
-      isAscending: json['isAscending'] as bool? ?? true,
+      baseFrequencyHz: baseFreq,
+      targetFrequencyHz: targetFreq,
+      targetInterval: targetInterval,
+      isAscending: isAscending,
       options: parsedOptions,
-      correctOptionIndex: (json['correctOptionIndex'] as num?)?.toInt() ?? 0,
+      correctOptionIndex: resolvedIndex,
     );
   }
 }
