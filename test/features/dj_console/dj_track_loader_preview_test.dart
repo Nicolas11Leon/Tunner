@@ -186,6 +186,42 @@ void main() {
       expect(failingPlayer.loadAttempts, 2);
     },
   );
+
+  testWidgets(
+    'Club tab keeps Cue and Cargar visible without overflow at 390px width (TF-DJ08)',
+    (tester) async {
+      tester.view.physicalSize = const Size(390, 800);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+
+      final viewModel = DjConsoleViewModel(
+        deckAudioPlayer: MemoryDjDeckAudioPlayer(),
+      );
+      addTearDown(viewModel.dispose);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: MediaQuery(
+            data: const MediaQueryData(
+              size: Size(390, 800),
+              textScaler: TextScaler.linear(1.25),
+            ),
+            child: Scaffold(
+              body: DjTrackLoaderModal(deckId: 'A', viewModel: viewModel),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(find.byTooltip('Preescucha Cue'), findsWidgets);
+      expect(find.text('CARGAR EN A'), findsWidgets);
+    },
+  );
 }
 
 class _FailingFileDeckPlayer extends MemoryDjDeckAudioPlayer {
