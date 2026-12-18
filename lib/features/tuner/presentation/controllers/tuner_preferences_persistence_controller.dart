@@ -334,9 +334,15 @@ class TunerPreferencesPersistenceController {
     }
   }
 
-  Future<void> savePersistedState() => triggerAutoSave();
-
   Future<void> triggerAutoSave() async {
+    try {
+      await savePersistedState();
+    } catch (_) {
+      // Background autosave failures are logged by saveSettings; avoid unhandled async errors.
+    }
+  }
+
+  Future<void> savePersistedState() async {
     final settings = AppUserSettingsEntity(
       referencePitch: _ctx.referencePitch,
       selectedThemeId: _ctx.currentPalette.id,

@@ -6,25 +6,10 @@ import 'package:tunner/core/music_domain/song_package_entity.dart';
 import '../../../core/design_system/studio_design_system.dart';
 import '../domain/dj_track_synthesizer.dart';
 import 'dj_console_view_model.dart';
+import 'dj_studio_preset_track.dart';
 import 'dj_track_loader_preset_card.dart';
 
-class DjStudioPresetTrack {
-  final String title;
-  final String artist;
-  final double bpm;
-  final String camelotKey;
-  final String genre;
-  final String stemsDescription;
-
-  const DjStudioPresetTrack({
-    required this.title,
-    required this.artist,
-    required this.bpm,
-    required this.camelotKey,
-    required this.genre,
-    required this.stemsDescription,
-  });
-}
+export 'dj_studio_preset_track.dart';
 
 class DjTrackLoaderContent extends StatefulWidget {
   final String deckId;
