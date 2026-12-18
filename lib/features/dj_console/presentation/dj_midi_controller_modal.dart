@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import '../../../core/theme/tunner_theme.dart';
+import '../../../core/design_system/studio_design_system.dart';
 import '../domain/dj_action.dart';
 import '../domain/dj_midi_mapping_entity.dart';
 import 'dj_console_view_model.dart';
@@ -41,7 +41,11 @@ class DjMidiControllerModal extends StatefulWidget {
     return OutlinedButton.icon(
       key: const Key('open_midi_controller_btn'),
       onPressed: () => show(context, viewModel, palette),
-      icon: const Icon(Icons.usb, size: 15),
+      icon: StudioIcon(
+        StudioIconId.uiCustomizations,
+        size: 15,
+        color: accentColor,
+      ),
       label: const Text('MIDI USB', style: TextStyle(fontSize: 12)),
       style: OutlinedButton.styleFrom(
         foregroundColor: accentColor,
@@ -115,7 +119,11 @@ class _DjMidiControllerModalState extends State<DjMidiControllerModal> {
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       child: Row(
         children: [
-          Icon(Icons.usb, color: palette.primaryAccent, size: 22),
+          StudioIcon(
+            StudioIconId.uiCustomizations,
+            color: palette.primaryAccent,
+            size: 22,
+          ),
           const SizedBox(width: 8),
           Expanded(
             child: Column(
@@ -139,14 +147,22 @@ class _DjMidiControllerModalState extends State<DjMidiControllerModal> {
           TextButton.icon(
             key: const Key('reset_midi_profile_btn'),
             onPressed: () => unawaited(vm.resetMidiProfileToDefault()),
-            icon: const Icon(Icons.restore, size: 16),
+            icon: StudioIcon(
+              StudioIconId.uiAutomations,
+              size: 16,
+              color: palette.secondaryAccent,
+            ),
             label: const Text('Restablecer', style: TextStyle(fontSize: 12)),
             style: TextButton.styleFrom(
               foregroundColor: palette.secondaryAccent,
             ),
           ),
           IconButton(
-            icon: Icon(Icons.close, color: palette.textColor),
+            icon: StudioIcon(
+              StudioIconId.uiCloseConfirm,
+              color: palette.textColor,
+              size: 20,
+            ),
             onPressed: () => Navigator.of(context).pop(),
           ),
         ],
@@ -185,12 +201,15 @@ class _DjMidiControllerModalState extends State<DjMidiControllerModal> {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(
-                  Icons.circle,
-                  size: 10,
-                  color: vm.connectedMidiDevices.isNotEmpty
-                      ? Colors.greenAccent
-                      : palette.textMutedColor,
+                Container(
+                  width: 10,
+                  height: 10,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: vm.connectedMidiDevices.isNotEmpty
+                        ? Colors.greenAccent
+                        : palette.textMutedColor,
+                  ),
                 ),
                 const SizedBox(width: 6),
                 Text(
@@ -224,8 +243,8 @@ class _DjMidiControllerModalState extends State<DjMidiControllerModal> {
                 InkWell(
                   key: const Key('refresh_midi_devices_btn'),
                   onTap: () => unawaited(vm.refreshMidiDevices()),
-                  child: Icon(
-                    Icons.refresh,
+                  child: StudioIcon(
+                    StudioIconId.uiAutomations,
                     size: 16,
                     color: palette.textMutedColor,
                   ),
@@ -265,7 +284,11 @@ class _DjMidiControllerModalState extends State<DjMidiControllerModal> {
           OutlinedButton.icon(
             key: const Key('save_midi_profile_btn'),
             onPressed: () => _promptSaveProfile(context, vm, palette),
-            icon: const Icon(Icons.save, size: 15),
+            icon: StudioIcon(
+              StudioIconId.fileSave,
+              size: 15,
+              color: palette.primaryAccent,
+            ),
             label: const Text('Guardar Perfil', style: TextStyle(fontSize: 12)),
             style: OutlinedButton.styleFrom(
               foregroundColor: palette.primaryAccent,
@@ -291,7 +314,11 @@ class _DjMidiControllerModalState extends State<DjMidiControllerModal> {
         ),
         child: Row(
           children: [
-            const Icon(Icons.warning_amber, color: Colors.amber, size: 20),
+            const StudioIcon(
+              StudioIconId.uiSettings,
+              color: Colors.amber,
+              size: 20,
+            ),
             const SizedBox(width: 8),
             Expanded(
               child: Text(
@@ -332,7 +359,11 @@ class _DjMidiControllerModalState extends State<DjMidiControllerModal> {
       ),
       child: Row(
         children: [
-          Icon(Icons.sensors, color: palette.primaryAccent, size: 20),
+          StudioIcon(
+            StudioIconId.uiAutomations,
+            color: palette.primaryAccent,
+            size: 20,
+          ),
           const SizedBox(width: 8),
           Expanded(
             child: Text(
@@ -494,7 +525,11 @@ class _DjMidiControllerModalState extends State<DjMidiControllerModal> {
                     b.controlKey,
                     style: const TextStyle(fontSize: 11),
                   ),
-                  deleteIcon: const Icon(Icons.close, size: 14),
+                  deleteIcon: StudioIcon(
+                    StudioIconId.uiCloseConfirm,
+                    size: 14,
+                    color: palette.primaryAccent,
+                  ),
                   onDeleted: () => onUnbind(b.controlKey),
                   backgroundColor: palette.scaffoldBackground,
                   labelStyle: TextStyle(color: palette.primaryAccent),
