@@ -308,6 +308,7 @@ jobs:
         with:
           flutter-version: '3.41.9'
           channel: 'stable'
+          architecture: 'x64'
           cache: true
       - run: flutter pub get --enforce-lockfile
       - name: Build Windows ARM64
