@@ -38,6 +38,8 @@ class _ScoreEditorModalState extends State<ScoreEditorModal> {
   int _selectedMeasureIndex = 0;
   int _selectedStartTick = 0;
   int _selectedDurationTicks = 4; // Negra por defecto
+  int? _selectedVoice;
+  int? _selectedStaff;
   String _selectedBaseNote = "Do";
   String _selectedAccidental = ""; // "", "#", "b"
   int _selectedOctave = 4;
@@ -63,6 +65,8 @@ class _ScoreEditorModalState extends State<ScoreEditorModal> {
           final note = vm.currentMeasureNotes[selectedIndex];
           _selectedStartTick = note.startTick;
           _selectedDurationTicks = note.durationTicks;
+          _selectedVoice = note.voice;
+          _selectedStaff = note.staff;
           if (note.isRest || note.noteName == "--") {
             _isRestMode = true;
           } else {
@@ -692,6 +696,8 @@ class _ScoreEditorModalState extends State<ScoreEditorModal> {
                                   vm.deleteScoreNote(
                                     measureIndex: safeMeasureIndex,
                                     startTick: _selectedStartTick,
+                                    voice: _selectedVoice,
+                                    staff: _selectedStaff,
                                   );
                                 },
                               ),

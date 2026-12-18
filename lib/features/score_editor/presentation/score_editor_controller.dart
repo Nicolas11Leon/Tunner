@@ -241,12 +241,16 @@ class ScoreEditorController {
     required SongPackage activePackage,
     required int measureIndex,
     required int startTick,
+    int? voice,
+    int? staff,
   }) {
     _scoreHistory.recordState(activePackage);
     return _editorOps.deleteNoteAt(
       package: activePackage,
       measureIndex: measureIndex,
       startTick: startTick,
+      voice: voice,
+      staff: staff,
     );
   }
 

@@ -8,6 +8,8 @@ import 'package:tunner/features/persistence/data/memory_persistence_service.dart
 import 'package:tunner/features/practice_recorder/domain/i_audio_playback_service.dart';
 import 'package:tunner/features/practice_recorder/domain/i_practice_recorder_service.dart';
 import 'package:tunner/features/score_editor/presentation/score_editor_modal.dart';
+import 'package:tunner/features/sheet_music/domain/score_tree.dart';
+import 'package:tunner/features/song_library/domain/song_package_entity.dart';
 import 'package:tunner/features/tuner/domain/i_pitch_detector_service.dart';
 import 'package:tunner/features/tuner_viewmodel.dart';
 import 'package:tunner/features/universal_importer/data/universal_score_importer_service.dart';
@@ -236,6 +238,69 @@ void main() {
           findsOneWidget,
         );
         expect(find.text('Reintentar copia'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'Deleting selected note only removes matching voice/staff at that tick (TF-ED01)',
+      (tester) async {
+        final polyPackage = SongPackage(
+          id: 'poly_delete_test',
+          title: 'Polyphonic Delete Test',
+          composer: 'Tester',
+          genre: MusicGenre.classical,
+          difficulty: SongDifficulty.beginner,
+          defaultBpm: 120,
+          tracks: const [],
+          score: HierarchicalScore(
+            title: 'Polyphonic Delete Test',
+            baseBpm: 120,
+            measures: [
+              MeasureEntity(
+                index: 0,
+                timeSignature: TimeSignature.commonTime44,
+                notes: const [
+                  HierarchicalNote(
+                    noteName: 'Do4',
+                    durationTicks: 4,
+                    startTick: 0,
+                    voice: 1,
+                    staff: 1,
+                  ),
+                  HierarchicalNote(
+                    noteName: 'Mi4',
+                    durationTicks: 4,
+                    startTick: 0,
+                    voice: 2,
+                    staff: 1,
+                  ),
+                ],
+              ),
+            ],
+          ),
+        );
+
+        viewModel.loadSongPackage(polyPackage);
+        viewModel.selectMeasure(0);
+        viewModel.selectAndPreviewScoreNote(1);
+
+        await tester.pumpWidget(createWidgetUnderTest(const ScoreEditorModal()));
+        await tester.pumpAndSettle();
+
+        final deleteBtn = find.text('Borrar');
+        expect(deleteBtn, findsOneWidget);
+        await tester.ensureVisible(deleteBtn);
+        await tester.tap(deleteBtn);
+        await tester.pumpAndSettle();
+
+        final notes = viewModel.activePackage.score.measures.first.notes;
+        final voice1Note = notes.firstWhere((n) => n.voice == 1 && n.staff == 1);
+        final voice2Note = notes.firstWhere((n) => n.voice == 2 && n.staff == 1);
+
+        expect(voice1Note.noteName, 'Do4');
+        expect(voice1Note.isRest, isFalse);
+        expect(voice2Note.noteName, '--');
+        expect(voice2Note.isRest, isTrue);
       },
     );
   });

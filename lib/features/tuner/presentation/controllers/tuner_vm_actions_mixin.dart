@@ -359,11 +359,17 @@ mixin TunerVmActionsMixin on TunerVmBase {
     noteNames: noteNames,
     playAudibleFeedback: playAudibleFeedback,
   );
-  void deleteScoreNote({required int measureIndex, required int startTick}) =>
-      scoreWorkspaceCtrl.deleteScoreNote(
-        measureIndex: measureIndex,
-        startTick: startTick,
-      );
+  void deleteScoreNote({
+    required int measureIndex,
+    required int startTick,
+    int? voice,
+    int? staff,
+  }) => scoreWorkspaceCtrl.deleteScoreNote(
+    measureIndex: measureIndex,
+    startTick: startTick,
+    voice: voice,
+    staff: staff,
+  );
   void undoScoreEdit() => scoreWorkspaceCtrl.undoScoreEdit();
   void redoScoreEdit() => scoreWorkspaceCtrl.redoScoreEdit();
   void fillScoreMeasureRests(int index) =>
