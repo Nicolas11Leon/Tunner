@@ -188,4 +188,33 @@ void main() {
     expect(edited?.label, 'Drop');
     expect(edited?.color, 0xffef5350);
   });
+
+  testWidgets(
+    'DjHotCuePadGrid tooltip clarifies Slip Mode hold behavior vs delete (TF-DJ03)',
+    (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: DjHotCuePadGrid(
+              deckId: 'A',
+              deck: const DjDeckEntity(
+                deckId: 'A',
+                isSlipModeActive: true,
+                hotCues: {1: 1000},
+              ),
+              accentColor: Colors.cyan,
+              onTriggerHotCue: (_) {},
+              onClearHotCue: (_) {},
+              onBeginHotCueHold: (_) {},
+              onEndHotCueHold: (_) {},
+            ),
+          ),
+        ),
+      );
+
+      final tooltip = tester.widget<Tooltip>(find.byType(Tooltip).first);
+      expect(tooltip.message, contains('Slip'));
+      expect(tooltip.message, isNot(endsWith('mantener para borrar')));
+    },
+  );
 }
