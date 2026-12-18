@@ -7,6 +7,7 @@ import 'package:tunner/features/audio_synthesizer/data/memory_audio_synthesizer_
 import 'package:tunner/features/dj_console/data/memory_dj_deck_audio_player.dart';
 import 'package:tunner/features/dj_console/domain/dj_action.dart';
 import 'package:tunner/features/dj_console/domain/dj_keymap_profile_entity.dart';
+import 'package:tunner/features/dj_console/domain/dj_loop_region_port.dart';
 import 'package:tunner/features/dj_console/domain/dj_skin_zone_entity.dart';
 import 'package:tunner/features/dj_console/domain/dj_smart_automix_engine.dart';
 import 'package:tunner/features/dj_console/domain/dj_stem_isolation_entity.dart';
@@ -236,5 +237,49 @@ void main() {
       viewModel.executeAction(DjAction.deckBHotCue1);
       expect(viewModel.deckB.hotCues, contains(1));
     });
+
+    test(
+      'loop toggle shortcut clears loop region on audio engine for both decks (TF-DJ01)',
+      () {
+        final spyPlayer = _LoopRegionSpyPlayer();
+        final vm = DjConsoleViewModel(
+          deckAudioPlayer: spyPlayer,
+          audioSynthesizer: synthesizer,
+        );
+        addTearDown(vm.dispose);
+
+        for (final entry in [
+          ('A', DjAction.deckALoopToggle),
+          ('B', DjAction.deckBLoopToggle),
+        ]) {
+          final deckId = entry.$1;
+          final action = entry.$2;
+          vm.toggleLoop(deckId);
+          expect(spyPlayer.calls.last.deckId, deckId);
+          expect(spyPlayer.calls.last.startMs, isNotNull);
+          expect(spyPlayer.calls.last.endMs, isNotNull);
+
+          vm.executeAction(action);
+          final deck = deckId == 'A' ? vm.deckA : vm.deckB;
+          expect(deck.isLoopActive, isFalse);
+          expect(spyPlayer.calls.last, (
+            deckId: deckId,
+            startMs: null,
+            endMs: null,
+          ));
+        }
+      },
+    );
   });
+}
+
+class _LoopRegionSpyPlayer extends MemoryDjDeckAudioPlayer
+    implements IDjLoopRegionPlayer {
+  final List<({String deckId, int? startMs, double? endMs})> calls = [];
+
+  @override
+  bool setDeckLoopRegion(String deckId, int? startMs, double? endMs) {
+    calls.add((deckId: deckId, startMs: startMs, endMs: endMs));
+    return true;
+  }
 }
