@@ -3,6 +3,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:tunner/features/dj_console/domain/dj_beatgrid.dart';
 import 'package:tunner/features/dj_console/domain/dj_loop_and_slip_engine.dart';
 import 'package:tunner/features/dj_console/domain/dj_performance_orchestrator.dart';
+import 'package:tunner/features/dj_console/domain/dj_phase_alignment.dart';
+import 'package:tunner/features/dj_console/presentation/dj_console_view_model.dart';
 import 'package:tunner/features/dj_console/presentation/widgets/dj_beat_jump_controls.dart';
 
 void main() {
@@ -63,4 +65,50 @@ void main() {
     await tester.tap(find.byKey(const Key('deck_B_jump_fwd_btn')));
     expect(jumps, ['A:-16.0', 'B:4.0']);
   });
+
+  test('saltos enteros preservan sincronia de fase entre ambos decks', () {
+    final dj = DjPerformanceOrchestrator();
+    dj.setBeatGrid('A', const DjBeatGrid(bpm: 120, offsetMs: 100));
+    dj.setBeatGrid('B', const DjBeatGrid(bpm: 120, offsetMs: 100));
+    dj.togglePlay('A');
+    dj.togglePlay('B');
+    dj.seekDeckPlayback('A', 10100);
+    dj.seekDeckPlayback('B', 10100);
+
+    for (final delta in const [1.0, -4.0, 8.0, -16.0]) {
+      dj.beatJump('A', delta);
+      final phaseAfterA = DjPhaseAlignment.between(dj.deckA, dj.deckB);
+      expect(phaseAfterA, isNotNull);
+      expect(phaseAfterA!.isLocked, isTrue);
+
+      dj.beatJump('B', delta);
+      final phaseAfterB = DjPhaseAlignment.between(dj.deckA, dj.deckB);
+      expect(phaseAfterB, isNotNull);
+      expect(phaseAfterB!.isLocked, isTrue);
+    }
+  });
+
+  test(
+    'ViewModel aplica Beat Jump de +/- 1, 4, 8, 16 beats en ambos decks',
+    () {
+      final dj = DjPerformanceOrchestrator();
+      final vm = DjConsoleViewModel(orchestrator: dj);
+      addTearDown(vm.dispose);
+
+      dj.setBeatGrid('A', const DjBeatGrid(bpm: 120));
+      dj.setBeatGrid('B', const DjBeatGrid(bpm: 120));
+      dj.seekDeckPlayback('A', 10000);
+      dj.seekDeckPlayback('B', 10000);
+
+      vm.beatJump('A', 1);
+      expect(vm.deckA.currentPositionMs, 10500);
+      vm.beatJump('A', -4);
+      expect(vm.deckA.currentPositionMs, 8500);
+
+      vm.beatJump('B', 8);
+      expect(vm.deckB.currentPositionMs, 14000);
+      vm.beatJump('B', -16);
+      expect(vm.deckB.currentPositionMs, 6000);
+    },
+  );
 }
