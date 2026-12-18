@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:tunner/core/design_system/domain/studio_typography_legibility_guard.dart';
+import 'package:tunner/core/design_system/presentation/studio_typography_legibility_guard.dart';
 
 void main() {
   test(
