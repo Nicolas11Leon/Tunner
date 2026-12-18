@@ -15,8 +15,7 @@ void main(List<String> args) async {
 
     final dspBuilder = CBuilder.library(
       name: 'tunner_dsp',
-      assetName:
-          'package:tunner/core/audio/infrastructure/tunner_dsp_native.dart',
+      assetName: 'core/audio/infrastructure/tunner_dsp_native.dart',
       sources: const ['native/dsp/tunner_dsp.c', 'native/dsp/tunner_aec.c'],
       includes: const ['native/dsp'],
       std: 'c99',

@@ -305,7 +305,7 @@ class DjDeckAudioService
       }
       g.setTrackMute(_trackIndexFor(deckId), false);
       if (_allowDuplexHardware && !g.isDuplexRunning) {
-        g.startDuplex();
+        g.startPlayback();
       }
     } else {
       final channel = isDeckA ? _channelA : _channelB;
