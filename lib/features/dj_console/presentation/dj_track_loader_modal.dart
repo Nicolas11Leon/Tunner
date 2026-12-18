@@ -9,6 +9,7 @@ import '../../../core/logging/domain/i_studio_logger.dart';
 import '../../song_library/domain/song_decomposer_service.dart';
 import 'package:tunner/core/music_domain/song_package_entity.dart';
 import '../domain/dj_audio_processor.dart';
+import '../domain/dj_track_synthesizer.dart';
 import 'dj_console_view_model.dart';
 import 'dj_track_loader_content.dart';
 
@@ -160,10 +161,12 @@ class _DjTrackLoaderModalState extends State<DjTrackLoaderModal>
 
   void _loadCuratedSong(BuildContext context, SongPackage song) {
     final tokens = StudioThemeScope.tokensOf(context);
+    final hasFullScore = song.score.measures.isNotEmpty;
+    final durationMs = DjTrackSynthesizer.resolveFullSongDurationMs(song);
     final samples = DjAudioProcessor().synthesizeSongPackageTrack(
       song,
       deckId: widget.deckId,
-      durationMs: 16000,
+      durationMs: durationMs,
     );
 
     final detectedBpm = widget.viewModel.loadTrackWithBeatTracking(
@@ -173,11 +176,15 @@ class _DjTrackLoaderModalState extends State<DjTrackLoaderModal>
       audioSamples: samples,
     );
 
+    final originLabel = hasFullScore ? 'Obra completa' : 'Extracto 16 s';
+    final durationSec = (durationMs / 1000).round();
+    final meter =
+        '${song.initialTimeSignature.numerator}/${song.initialTimeSignature.denominator}';
     Navigator.pop(context);
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
-          'Obra curada cargada en Deck ${widget.deckId}: "${song.title}" (${detectedBpm.toStringAsFixed(1)} BPM)',
+          '$originLabel cargada en Deck ${widget.deckId}: "${song.title}" ($durationSec s · $meter · ${detectedBpm.toStringAsFixed(1)} BPM)',
         ),
         backgroundColor: tokens.accentSuccess,
         duration: const Duration(seconds: 3),
