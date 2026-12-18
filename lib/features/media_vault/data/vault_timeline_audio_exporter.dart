@@ -43,6 +43,7 @@ class VaultTimelineAudioExporter {
         sampleFormat: format == MediaExportFormat.wavMixdown
             ? WavSampleFormat.pcm16
             : WavSampleFormat.pcm24,
+        allowMissingAssetPlaceholder: false,
         onProgress: onProgress == null
             ? null
             : (value) => onProgress(value * (compressed ? 0.8 : 0.95)),
