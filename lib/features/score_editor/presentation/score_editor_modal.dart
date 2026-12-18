@@ -145,8 +145,13 @@ class _ScoreEditorModalState extends State<ScoreEditorModal> {
     required String Function(String savedPath) buildMessage,
     String? clipboardText,
   }) async {
+    Object? clipboardError;
     if (clipboardText != null) {
-      unawaited(Clipboard.setData(ClipboardData(text: clipboardText)));
+      try {
+        await Clipboard.setData(ClipboardData(text: clipboardText));
+      } catch (e) {
+        clipboardError = e;
+      }
     }
     final fileName =
         'tunner_score_${DateTime.now().millisecondsSinceEpoch}.$extension';
@@ -161,13 +166,44 @@ class _ScoreEditorModalState extends State<ScoreEditorModal> {
       exportError = e;
     }
     if (!mounted) return;
-    final message = exportError != null
-        ? (clipboardText != null
-              ? "${buildMessage('')} (error al guardar en disco: $exportError)"
-              : "Error al guardar archivo .$extension en disco: $exportError")
-        : buildMessage(savedPath);
+    final statusParts = <String>[];
+    if (exportError == null) {
+      statusParts.add(buildMessage(savedPath));
+    } else {
+      statusParts.add('Error al guardar .$extension en disco: $exportError');
+    }
+    if (clipboardText != null) {
+      statusParts.add(
+        clipboardError == null
+            ? 'Copiado al portapapeles.'
+            : 'No se pudo copiar al portapapeles ($clipboardError).',
+      );
+    }
+    SnackBarAction? retryAction;
+    if (exportError != null && clipboardError == null) {
+      retryAction = SnackBarAction(
+        label: 'Reintentar guardado',
+        onPressed: () => unawaited(
+          _exportScoreToFile(
+            vm: vm,
+            extension: extension,
+            bytes: bytes,
+            buildMessage: buildMessage,
+          ),
+        ),
+      );
+    } else if (clipboardError != null && clipboardText != null) {
+      retryAction = SnackBarAction(
+        label: 'Reintentar copia',
+        onPressed: () => unawaited(Clipboard.setData(ClipboardData(text: clipboardText))),
+      );
+    }
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message), duration: const Duration(seconds: 2)),
+      SnackBar(
+        content: Text(statusParts.join(' ')),
+        action: retryAction,
+        duration: const Duration(seconds: 3),
+      ),
     );
   }
 
