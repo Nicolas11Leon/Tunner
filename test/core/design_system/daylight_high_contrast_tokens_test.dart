@@ -1,6 +1,6 @@
 import 'dart:math' as math;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:tunner/core/design_system/domain/daylight_high_contrast_tokens.dart';
+import 'package:tunner/core/design_system/presentation/daylight_high_contrast_tokens.dart';
 
 void main() {
   test('DaylightHighContrastTokens.sunlightStudio meets WCAG AAA contrast', () {
