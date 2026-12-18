@@ -29,16 +29,22 @@ import '../domain/dj_harmonic_camelot_engine.dart';
 import '../domain/dj_hardware_skin_entity.dart';
 import '../domain/dj_keymap_profile_entity.dart';
 import '../domain/dj_live_mix_recorder_entity.dart';
+import '../domain/dj_midi_input_service.dart';
+import '../domain/dj_midi_mapping_entity.dart';
+import '../domain/dj_midi_message.dart';
 import '../domain/dj_performance_orchestrator.dart';
 import '../domain/dj_sampler_bank_entity.dart';
 import '../domain/dj_skin_zone_entity.dart';
 import '../domain/dj_smart_automix_engine.dart';
 import '../domain/dj_stem_isolation_entity.dart';
 import '../domain/i_dj_deck_audio_player.dart';
+import '../domain/i_dj_midi_device_port.dart';
+import '../domain/i_dj_midi_profile_persistence_service.dart';
 import 'controllers/dj_vm_context.dart';
 import 'controllers/dj_vm_hot_cue_controller.dart';
 import 'controllers/dj_vm_deck_transport_controller.dart';
 import 'controllers/dj_vm_hardware_input_controller.dart';
+import 'controllers/dj_vm_midi_controller.dart';
 import 'controllers/dj_vm_mixer_fx_controller.dart';
 import 'controllers/dj_vm_ticker_telemetry_controller.dart';
 import 'controllers/dj_vm_track_loader_controller.dart';
@@ -53,6 +59,7 @@ class DjConsoleViewModel extends ChangeNotifier {
   late final DjVmTrackLoaderController _trackLoader;
   late final DjVmDeckTransportController _deckTransport;
   late final DjVmHardwareInputController _hardwareInput;
+  late final DjVmMidiController _midi;
 
   DjConsoleViewModel({
     DjPerformanceOrchestrator? orchestrator,
@@ -68,6 +75,9 @@ class DjConsoleViewModel extends ChangeNotifier {
     StudioFileSystemRepository? fileSystemRepository,
     IPlatformFileGateway? fileGateway,
     IDjConsoleBlueprintStorageService? blueprintStorageService,
+    IDjMidiDevicePort? midiDevicePort,
+    IDjMidiProfilePersistenceService? midiPersistenceService,
+    DjMidiInputService? midiInputService,
     IStudioLogger logger = const NoOpStudioLogger(),
   }) : _ctx = DjVmContext(
          orchestrator: orchestrator,
@@ -97,6 +107,16 @@ class DjConsoleViewModel extends ChangeNotifier {
       _mixerFx,
       _deckTransport,
     );
+    _midi = DjVmMidiController(
+      ctx: _ctx,
+      mixerFx: _mixerFx,
+      deckTransport: _deckTransport,
+      hardwareInput: _hardwareInput,
+      devicePort: midiDevicePort ?? InMemoryDjMidiDevicePort(),
+      persistenceService:
+          midiPersistenceService ?? const NoOpDjMidiProfilePersistenceService(),
+      inputService: midiInputService,
+    );
     _ctx.onNotifyListeners = () => super.notifyListeners();
     _ctx.onStartTicker = _tickerTelemetry.startTicker;
     _ctx.onCancelShowcase = _hardwareInput.cancelShowcaseRoutine;
@@ -104,6 +124,7 @@ class DjConsoleViewModel extends ChangeNotifier {
     _ctx.onCapturedInput = _hardwareInput.handleCapturedInput;
     _ctx.initAudioEngine();
     unawaited(_tickerTelemetry.initPersistenceAndKeyHandler());
+    unawaited(_midi.init());
   }
 
   @override
@@ -428,6 +449,57 @@ class DjConsoleViewModel extends ChangeNotifier {
       _hardwareInput.injectGamepadInput(token, isDown: isDown);
   void executeAction(DjAction action) => _hardwareInput.executeAction(action);
 
+  // External USB MIDI Controller & MIDI Learn API
+  DjMidiProfileEntity get midiProfile => _midi.activeProfile;
+  List<DjMidiProfileEntity> get savedMidiProfiles => _midi.savedProfiles;
+  List<DjMidiDeviceInfo> get midiDevices => _midi.availableDevices;
+  List<DjMidiDeviceInfo> get connectedMidiDevices => _midi.connectedDevices;
+  bool get isMidiLearnActive => _midi.isLearnModeActive;
+  DjAction? get pendingMidiLearnAction => _midi.pendingLearnAction;
+  DjMidiContinuousParam? get pendingMidiLearnParam =>
+      _midi.pendingLearnContinuousParam;
+  DjMidiMessage? get lastMidiCapturedMessage => _midi.lastCapturedMessage;
+  DjMidiConflict? get pendingMidiConflict => _midi.pendingConflict;
+
+  Future<void> refreshMidiDevices() => _midi.refreshDevices();
+  Future<bool> connectMidiDevice(String deviceId) =>
+      _midi.connectDevice(deviceId);
+  Future<void> disconnectMidiDevice(String deviceId) =>
+      _midi.disconnectDevice(deviceId);
+  Future<void> selectMidiProfile(DjMidiProfileEntity profile) =>
+      _midi.selectProfile(profile);
+  Future<void> saveMidiProfileAs(String name, {String? deviceName}) =>
+      _midi.saveProfileAs(name, deviceName: deviceName);
+  Future<void> deleteMidiProfile(String profileId) =>
+      _midi.deleteProfile(profileId);
+  Future<void> resetMidiProfileToDefault() => _midi.resetToDefault();
+  void startMidiLearnAction(
+    DjAction action, {
+    DjMidiControlMode mode = DjMidiControlMode.momentary,
+  }) => _midi.startLearnAction(action, mode: mode);
+  void startMidiLearnContinuous(
+    DjMidiContinuousParam param, {
+    DjMidiControlMode? mode,
+    DjMidiRelativeEncoding relativeEncoding =
+        DjMidiRelativeEncoding.twosComplement,
+  }) => _midi.startLearnContinuous(
+    param,
+    mode: mode,
+    relativeEncoding: relativeEncoding,
+  );
+  void cancelMidiLearn() => _midi.cancelLearn();
+  void resolveMidiConflict(DjMidiConflictResolution resolution) =>
+      _midi.resolveConflict(resolution);
+  void unbindMidiControl(
+    String controlKey, {
+    DjAction? action,
+    DjMidiContinuousParam? param,
+  }) => _midi.unbindControl(controlKey, action: action, param: param);
+  bool injectMidiMessage(DjMidiMessage message) =>
+      _midi.injectMidiMessage(message);
+  bool injectRawMidiBytes(List<int> bytes, {String deviceId = 'default'}) =>
+      _midi.injectRawMidiBytes(bytes, deviceId: deviceId);
+
   @override
   void dispose() {
     _ctx.isDisposed = true;
@@ -438,6 +510,7 @@ class DjConsoleViewModel extends ChangeNotifier {
     _ctx.scratchTimerB?.cancel();
     _ctx.telemetryNotifier.dispose();
     _ctx.inputService.dispose();
+    _midi.dispose();
     if (_ctx.cueMonitor.isSplitCueActive) {
       _ctx.orchestrator.toggleSplitCue();
       _ctx.syncCueRouting();

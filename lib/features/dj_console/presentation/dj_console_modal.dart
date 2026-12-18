@@ -24,6 +24,7 @@ import 'dj_beatgrid_editor.dart';
 import 'dj_deck_patchbay_bridge.dart';
 import 'dj_interactive_keymap_visualizer_modal.dart';
 import 'dj_keymap_editor_modal.dart';
+import 'dj_midi_controller_modal.dart';
 import 'dj_pro_workstation_panel.dart';
 import 'dj_track_loader_modal.dart';
 import 'dj_vertical_channel_strip.dart';
@@ -499,6 +500,13 @@ class _DjConsoleModalState extends State<DjConsoleModal> {
                                     ),
                                   ),
                                 ),
+                              ),
+                              const SizedBox(width: 8),
+                              DjMidiControllerModal.buildOpenButton(
+                                context,
+                                vm,
+                                palette,
+                                tokens.accentPrimary,
                               ),
                               const SizedBox(width: 8),
                               ElevatedButton.icon(
