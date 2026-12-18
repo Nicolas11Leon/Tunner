@@ -25,19 +25,27 @@ extension DjPerformanceActions on DjPerformanceOrchestrator {
         resetPitch('A');
         break;
       case DjAction.deckANudgeForward:
+        final nextNudgeAFwd = (_deckA.currentPositionMs + 50).clamp(
+          0,
+          _deckA.durationMs,
+        );
         _deckA = _deckA.copyWith(
-          currentPositionMs: (_deckA.currentPositionMs + 50).clamp(
-            0,
-            _deckA.durationMs,
-          ),
+          currentPositionMs: nextNudgeAFwd,
+          slipPositionMs: _deckA.isSlipModeActive
+              ? _deckA.slipPositionMs
+              : nextNudgeAFwd,
         );
         break;
       case DjAction.deckANudgeBackward:
+        final nextNudgeABack = (_deckA.currentPositionMs - 50).clamp(
+          0,
+          _deckA.durationMs,
+        );
         _deckA = _deckA.copyWith(
-          currentPositionMs: (_deckA.currentPositionMs - 50).clamp(
-            0,
-            _deckA.durationMs,
-          ),
+          currentPositionMs: nextNudgeABack,
+          slipPositionMs: _deckA.isSlipModeActive
+              ? _deckA.slipPositionMs
+              : nextNudgeABack,
         );
         break;
       case DjAction.deckAHotCue1:
@@ -94,19 +102,27 @@ extension DjPerformanceActions on DjPerformanceOrchestrator {
         resetPitch('B');
         break;
       case DjAction.deckBNudgeForward:
+        final nextNudgeBFwd = (_deckB.currentPositionMs + 50).clamp(
+          0,
+          _deckB.durationMs,
+        );
         _deckB = _deckB.copyWith(
-          currentPositionMs: (_deckB.currentPositionMs + 50).clamp(
-            0,
-            _deckB.durationMs,
-          ),
+          currentPositionMs: nextNudgeBFwd,
+          slipPositionMs: _deckB.isSlipModeActive
+              ? _deckB.slipPositionMs
+              : nextNudgeBFwd,
         );
         break;
       case DjAction.deckBNudgeBackward:
+        final nextNudgeBBack = (_deckB.currentPositionMs - 50).clamp(
+          0,
+          _deckB.durationMs,
+        );
         _deckB = _deckB.copyWith(
-          currentPositionMs: (_deckB.currentPositionMs - 50).clamp(
-            0,
-            _deckB.durationMs,
-          ),
+          currentPositionMs: nextNudgeBBack,
+          slipPositionMs: _deckB.isSlipModeActive
+              ? _deckB.slipPositionMs
+              : nextNudgeBBack,
         );
         break;
       case DjAction.deckBHotCue1:
@@ -553,16 +569,41 @@ extension DjPerformanceActions on DjPerformanceOrchestrator {
     });
   }
 
+  /// Marks the start of a manual platter scratch gesture on [deckId].
+  void beginScratch(String deckId) {
+    _updateDeck(deckId, (deck) => deck.copyWith(isScratching: true));
+  }
+
+  /// Ends a manual platter scratch gesture and snaps to the Slip Mode ghost playhead if active.
+  void endScratch(String deckId) {
+    _updateDeck(deckId, (deck) {
+      final target = DjLoopAndSlipEngine.resolveSlipReleasePositionMs(
+        isSlipModeActive: deck.isSlipModeActive,
+        slipPositionMs: deck.slipPositionMs,
+        currentPositionMs: deck.currentPositionMs,
+        durationMs: deck.durationMs,
+      );
+      return deck.copyWith(isScratching: false, currentPositionMs: target);
+    });
+  }
+
   /// Advances deterministic playback for a playing deck, honoring Auto-Loops and Slip Mode.
   void advanceDeckPlayback(String deckId, int elapsedMs) {
     _updateDeck(deckId, (deck) {
       if (!deck.isPlaying) return deck;
       final scaledDelta = (elapsedMs * deck.pitchMultiplier).round();
-      var nextPos = (deck.currentPositionMs + scaledDelta).clamp(
+      final nextSlip = (deck.slipPositionMs + scaledDelta).clamp(
         0,
         deck.durationMs,
       );
-      final nextSlip = (deck.slipPositionMs + scaledDelta).clamp(
+      if (deck.isScratching) {
+        return deck.copyWith(
+          slipPositionMs: deck.isSlipModeActive
+              ? nextSlip
+              : deck.currentPositionMs,
+        );
+      }
+      var nextPos = (deck.currentPositionMs + scaledDelta).clamp(
         0,
         deck.durationMs,
       );
