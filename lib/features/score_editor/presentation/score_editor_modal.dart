@@ -168,14 +168,6 @@ class _ScoreEditorModalState extends State<ScoreEditorModal> {
     required String Function(String savedPath) buildMessage,
     String? clipboardText,
   }) async {
-    Object? clipboardError;
-    if (clipboardText != null) {
-      try {
-        await Clipboard.setData(ClipboardData(text: clipboardText));
-      } catch (e) {
-        clipboardError = e;
-      }
-    }
     final fileName =
         'tunner_score_${DateTime.now().millisecondsSinceEpoch}.$extension';
     String savedPath = '';
@@ -187,6 +179,16 @@ class _ScoreEditorModalState extends State<ScoreEditorModal> {
       );
     } catch (e) {
       exportError = e;
+    }
+    Object? clipboardError;
+    if (clipboardText != null) {
+      try {
+        await Clipboard.setData(
+          ClipboardData(text: clipboardText),
+        ).timeout(const Duration(milliseconds: 500));
+      } catch (e) {
+        clipboardError = e;
+      }
     }
     if (!mounted) return;
     final statusParts = <String>[];
