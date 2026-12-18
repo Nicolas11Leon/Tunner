@@ -2,6 +2,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tunner/core/theme/tunner_theme.dart';
+import 'package:tunner/features/persistence/data/atomic_json_file_persistence_service.dart';
 import 'package:tunner/features/persistence/data/json_local_persistence_service.dart';
 import 'package:tunner/features/persistence/domain/app_user_settings_entity.dart';
 import 'package:tunner/features/practice_evaluator/domain/practice_report_entity.dart';
@@ -133,5 +134,20 @@ void main() {
       final reloaded = await persistenceService.loadSettings();
       expect(reloaded.referencePitch, equals(440.0));
     });
+
+    test(
+      'AtomicJsonFilePersistenceService.saveSettings propagates write errors (TF-GU01)',
+      () async {
+        final atomicService = AtomicJsonFilePersistenceService(
+          directoryPathProvider: () async =>
+              throw const FileSystemException('disk full'),
+        );
+
+        await expectLater(
+          atomicService.saveSettings(const AppUserSettingsEntity()),
+          throwsA(isA<FileSystemException>()),
+        );
+      },
+    );
   });
 }

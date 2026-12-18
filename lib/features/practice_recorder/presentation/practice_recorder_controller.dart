@@ -637,6 +637,7 @@ class PracticeRecorderController {
         error: e,
         stackTrace: st,
       );
+      rethrow;
     }
   }
 
