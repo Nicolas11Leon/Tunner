@@ -15,6 +15,7 @@ add_library(tunner_audio_engine SHARED
     tunner_audio_engine_resampler.c
     tunner_audio_engine_devices.c
     tunner_audio_engine_stream.c
+    tunner_audio_engine_offline.c
     tunner_audio_engine.h
     tunner_audio_engine_resampler.h
     tunner_sequencer.c
