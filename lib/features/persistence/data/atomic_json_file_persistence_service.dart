@@ -196,6 +196,7 @@ class AtomicJsonFilePersistenceService implements ILocalPersistenceService {
         error: e,
         stackTrace: st,
       );
+      rethrow;
     } finally {
       completer.complete();
     }
