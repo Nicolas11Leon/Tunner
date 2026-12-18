@@ -6,6 +6,7 @@
 #endif
 
 #include "tunner_audio_engine.h"
+#include "tunner_audio_engine_aec.h"
 #include "tunner_binaural_panner.h"
 #include "tunner_audio_engine_resampler.h"
 #include "tunner_sequencer_internal.h"
@@ -106,6 +107,7 @@ typedef struct TunnerTrack {
     TunnerBipolarFilter filter;
     TunnerBinauralPanner binaural_panner;
     TunnerStereoDelay* delay;
+    TunnerDjBeatFx* beat_fx;
     TunnerSincResampler* sinc;
     TunnerWsolaStretcher* wsola;
     float* deck_buf_l;
@@ -160,10 +162,50 @@ typedef struct TunnerBus {
     float buf_r[TUNNER_ENGINE_MAX_BLOCK_FRAMES];
 } TunnerBus;
 
+#define TUNNER_LIMITER_BANDS 3u
+#define TUNNER_LIMITER_CROSSOVER_LOW_HZ (250.0)
+#define TUNNER_LIMITER_CROSSOVER_HIGH_HZ (2500.0)
+
+typedef struct TunnerBiquadD {
+    double b0;
+    double b1;
+    double b2;
+    double a1;
+    double a2;
+    double z1_l;
+    double z2_l;
+    double z1_r;
+    double z2_r;
+} TunnerBiquadD;
+
+typedef struct TunnerLimiterCrossover {
+    TunnerBiquadD lp1_a;
+    TunnerBiquadD lp1_b;
+    TunnerBiquadD hp1_a;
+    TunnerBiquadD hp1_b;
+    TunnerBiquadD lp2_a;
+    TunnerBiquadD lp2_b;
+    TunnerBiquadD hp2_a;
+    TunnerBiquadD hp2_b;
+    TunnerBiquadD ap2_low;
+} TunnerLimiterCrossover;
+
+typedef struct TunnerLimiterBand {
+    uint32_t write_pos;
+    float envelope_gain;
+    float window_max;
+    float left_buf[TUNNER_ENGINE_LIMITER_MAX_LOOKAHEAD];
+    float right_buf[TUNNER_ENGINE_LIMITER_MAX_LOOKAHEAD];
+    float peak_buf[TUNNER_ENGINE_LIMITER_MAX_LOOKAHEAD];
+} TunnerLimiterBand;
+
 typedef struct TunnerMasterLimiter {
     uint32_t enabled;
+    uint32_t multiband_enabled;
     uint32_t lookahead_samples;
     uint32_t write_pos;
+    uint32_t sample_rate;
+    uint32_t guard_correction_count;
     float threshold_db;
     float ceiling_linear;
     float release_ms;
@@ -175,6 +217,8 @@ typedef struct TunnerMasterLimiter {
     float left_buf[TUNNER_ENGINE_LIMITER_MAX_LOOKAHEAD];
     float right_buf[TUNNER_ENGINE_LIMITER_MAX_LOOKAHEAD];
     float peak_buf[TUNNER_ENGINE_LIMITER_MAX_LOOKAHEAD];
+    TunnerLimiterCrossover crossover;
+    TunnerLimiterBand bands[TUNNER_LIMITER_BANDS];
 } TunnerMasterLimiter;
 
 typedef struct TunnerCommandQueue {
@@ -259,6 +303,9 @@ struct TunnerAudioEngine {
     TunnerTrack tracks[TUNNER_ENGINE_MAX_TRACKS];
     TunnerBus buses[TUNNER_ENGINE_MAX_BUSES];
     TunnerPcmRing capture_ring;
+    atomic_int aec_enabled;
+    atomic_int aec_reset_requested;
+    TunnerEngineAecState aec_state;
     atomic_int master_capture_enabled;
     TunnerMasterPcmRing master_capture_ring;
     TunnerPolyNoteVoice poly_voices[TUNNER_ENGINE_MAX_POLY_VOICES];
@@ -294,7 +341,10 @@ struct TunnerAudioEngine {
 #if TUNNER_HAS_MINIAUDIO
     ma_device device;
     int device_initialized;
+    int device_has_capture;
+    int duplex_requested;
     char selected_output_device_id[256];
+    char selected_input_device_id[256];
     char selected_cue_output_device_id[256];
 #endif
 };
@@ -547,6 +597,11 @@ TUNNER_ENGINE_INTERNAL void _tunner_limiter_configure(
     uint32_t sample_rate
 );
 TUNNER_ENGINE_INTERNAL void _tunner_limiter_init(TunnerMasterLimiter* lim, uint32_t sample_rate);
+TUNNER_ENGINE_INTERNAL void _tunner_limiter_set_multiband(
+    TunnerMasterLimiter* lim,
+    uint32_t enabled,
+    uint32_t sample_rate
+);
 TUNNER_ENGINE_INTERNAL void _tunner_apply_command(
     TunnerAudioEngine* engine,
     const TunnerEngineCommand* cmd
@@ -608,6 +663,10 @@ TUNNER_ENGINE_INTERNAL void _tunner_render_internal(
     uint32_t frame_count
 );
 #if TUNNER_HAS_MINIAUDIO
+TUNNER_ENGINE_INTERNAL ma_device_id* _tunner_resolve_capture_device(
+    TunnerAudioEngine* engine,
+    ma_device_id* device_id_out
+);
 TUNNER_ENGINE_INTERNAL void _tunner_ma_duplex_callback(
     ma_device* pDevice,
     void* pOutput,

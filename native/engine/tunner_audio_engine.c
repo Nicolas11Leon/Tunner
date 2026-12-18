@@ -77,6 +77,9 @@ TUNNER_ENGINE_EXPORT TunnerAudioEngine* tunner_engine_create(
     atomic_init(&engine->cmd_queue.read_idx, 0u);
     atomic_init(&engine->capture_ring.write_idx, 0u);
     atomic_init(&engine->capture_ring.read_idx, 0u);
+    atomic_init(&engine->aec_enabled, 0);
+    atomic_init(&engine->aec_reset_requested, 0);
+    _tunner_engine_aec_init(&engine->aec_state);
     atomic_init(&engine->master_capture_enabled, 0);
     atomic_init(&engine->split_cue_config, 0u);
     atomic_init(&engine->master_capture_ring.write_idx, 0u);
@@ -139,9 +142,8 @@ TUNNER_ENGINE_EXPORT TunnerAudioEngine* tunner_engine_create(
         tunner_binaural_panner_init(&track->binaural_panner);
         if (t < TUNNER_ENGINE_DJ_FX_TRACKS) {
             track->delay = (TunnerStereoDelay*)calloc(1, sizeof(TunnerStereoDelay));
-            if (track->delay != NULL) {
-                tunner_stereo_delay_init(track->delay);
-            }
+            if (track->delay != NULL) tunner_stereo_delay_init(track->delay);
+            track->beat_fx = tunner_dj_beat_fx_create(engine->sample_rate);
             track->sinc = tunner_sinc_create();
             track->wsola = tunner_wsola_create(engine->sample_rate);
         }
@@ -201,6 +203,7 @@ TUNNER_ENGINE_EXPORT void tunner_engine_destroy(TunnerAudioEngine* engine) {
         (void)_tunner_engine_set_track_pull_callback_ex(engine, t, NULL, NULL, NULL);
         (void)_tunner_engine_stop_file_stream(engine, t);
         free(track->delay);
+        tunner_dj_beat_fx_destroy(track->beat_fx);
         tunner_sinc_destroy(track->sinc);
         tunner_wsola_destroy(track->wsola);
         free(track->deck_buf_l);
@@ -211,20 +214,12 @@ TUNNER_ENGINE_EXPORT void tunner_engine_destroy(TunnerAudioEngine* engine) {
     }
     for (uint32_t s = 0u; s < TUNNER_ENGINE_MAX_CLIP_SLOTS; s++) {
         TunnerPcmClipSlot* slot = &engine->clip_slots[s];
-        if (slot->left != NULL) {
-            free(slot->left);
-            slot->left = NULL;
-        }
-        if (slot->right != NULL) {
-            free(slot->right);
-            slot->right = NULL;
-        }
+        if (slot->left != NULL) { free(slot->left); slot->left = NULL; }
+        if (slot->right != NULL) { free(slot->right); slot->right = NULL; }
     }
     tunner_clip_resampler_destroy(engine->clip_resampler);
     free(engine);
 }
-
-
 
 TUNNER_ENGINE_EXPORT int32_t tunner_engine_has_miniaudio(void) {
     return TUNNER_HAS_MINIAUDIO;
@@ -293,6 +288,8 @@ TUNNER_ENGINE_EXPORT int32_t tunner_engine_start_playback(TunnerAudioEngine* eng
     ma_result res = ma_device_init(NULL, &config, &engine->device);
     if (res != MA_SUCCESS) return (int32_t)res;
     engine->device_initialized = 1;
+    engine->device_has_capture = 0;
+    engine->duplex_requested = 0;
     res = ma_device_start(&engine->device);
     if (res != MA_SUCCESS) {
         ma_device_uninit(&engine->device);
@@ -321,9 +318,14 @@ TUNNER_ENGINE_EXPORT int32_t tunner_engine_start_duplex(TunnerAudioEngine* engin
     if (engine->device_initialized) {
         return 0;
     }
+    engine->duplex_requested = 1;
     ma_device_id playback_device_id_obj;
     ma_device_id* pPlaybackDeviceID = _tunner_resolve_playback_device(
         engine, &playback_device_id_obj
+    );
+    ma_device_id capture_device_id_obj;
+    ma_device_id* pCaptureDeviceID = _tunner_resolve_capture_device(
+        engine, &capture_device_id_obj
     );
 
     ma_device_config config = ma_device_config_init(ma_device_type_duplex);
@@ -332,6 +334,7 @@ TUNNER_ENGINE_EXPORT int32_t tunner_engine_start_duplex(TunnerAudioEngine* engin
     config.playback.pDeviceID = pPlaybackDeviceID;
     config.capture.format = ma_format_f32;
     config.capture.channels = 2;
+    config.capture.pDeviceID = pCaptureDeviceID;
     config.sampleRate = engine->sample_rate;
     config.periodSizeInFrames = engine->block_size;
     config.dataCallback = _tunner_ma_duplex_callback;
@@ -340,6 +343,7 @@ TUNNER_ENGINE_EXPORT int32_t tunner_engine_start_duplex(TunnerAudioEngine* engin
     ma_result res = ma_device_init(NULL, &config, &engine->device);
     if (res == MA_SUCCESS) {
         engine->device_initialized = 1;
+        engine->device_has_capture = 1;
         res = ma_device_start(&engine->device);
         if (res == MA_SUCCESS) {
             const uint32_t playback_rate = engine->device.playback.internalSampleRate;
@@ -355,6 +359,7 @@ TUNNER_ENGINE_EXPORT int32_t tunner_engine_start_duplex(TunnerAudioEngine* engin
         }
         ma_device_uninit(&engine->device);
         engine->device_initialized = 0;
+        engine->device_has_capture = 0;
     }
 
     /* Fallback a playback-only si captura+playback simultaneo falla (ej. microfono ocupado) */
@@ -372,6 +377,7 @@ TUNNER_ENGINE_EXPORT int32_t tunner_engine_start_duplex(TunnerAudioEngine* engin
         return (int32_t)res;
     }
     engine->device_initialized = 1;
+    engine->device_has_capture = 0;
     res = ma_device_start(&engine->device);
     if (res != MA_SUCCESS) {
         ma_device_uninit(&engine->device);
@@ -401,6 +407,8 @@ TUNNER_ENGINE_EXPORT void tunner_engine_stop_duplex(TunnerAudioEngine* engine) {
         ma_device_uninit(&engine->device);
         engine->device_initialized = 0;
     }
+    engine->device_has_capture = 0;
+    engine->duplex_requested = 0;
 #endif
     _tunner_latency_info_publish(
         engine, engine->sample_rate, engine->block_size, 0u, 0u, 0u

@@ -1,15 +1,18 @@
 part of 'native_audio_engine_ffi.dart';
 
-abstract class _NativeEngineBindings implements INativeAudioEnginePort {
+abstract class _NativeEngineBindings
+    implements INativeAudioEnginePort, IOfflineAudioBouncePort {
   static final Finalizer<_NativeEngineResources> _finalizer =
       Finalizer<_NativeEngineResources>((res) => res.release());
 
   @override
   final int sampleRate;
+  @override
   final int blockSize;
   final bool masterLimiterEnabled;
   final double masterLimiterThresholdDb;
   final double masterLimiterReleaseMs;
+  final bool masterLimiterMultibandEnabled;
   final _NativeEngineResources _res = _NativeEngineResources();
 
   DynamicLibrary? _customDylib;
@@ -70,9 +73,15 @@ abstract class _NativeEngineBindings implements INativeAudioEnginePort {
   late final _EngineU32U32Dart _getClipStateFn;
   late final _GetPlaybackDeviceCountDart _getPlaybackDeviceCountFn;
   late final _GetPlaybackDeviceInfoDart _getPlaybackDeviceInfoFn;
+  late final _GetPlaybackDeviceCountDart _getCaptureDeviceCountFn;
+  late final _GetPlaybackDeviceInfoDart _getCaptureDeviceInfoFn;
   late final _ReconfigureDart _reconfigureFn;
   late final _SelectDeviceDart _selectOutputDeviceFn;
+  late final _SelectDeviceDart _selectInputDeviceFn;
+  late final _GetSelectedDeviceDart _getSelectedInputDeviceFn;
   late final _SelectDeviceDart _selectCueOutputDeviceFn;
+  late final _RenderOfflineBlockDart _renderOfflineBlockFn;
+  late final _BounceToWavDart _bounceToWavFn;
 
   _NativeEngineBindings({
     this.sampleRate = 48000,
@@ -80,6 +89,7 @@ abstract class _NativeEngineBindings implements INativeAudioEnginePort {
     this.masterLimiterEnabled = true,
     this.masterLimiterThresholdDb = -0.3,
     this.masterLimiterReleaseMs = 50.0,
+    this.masterLimiterMultibandEnabled = false,
     String? customLibraryPath,
   }) {
     _finalizer.attach(this, _res, detach: this);
@@ -90,6 +100,9 @@ abstract class _NativeEngineBindings implements INativeAudioEnginePort {
         thresholdDb: masterLimiterThresholdDb,
         releaseMs: masterLimiterReleaseMs,
       );
+    }
+    if (_isNativeAvailable && masterLimiterMultibandEnabled) {
+      setMasterLimiterMultiband(true);
     }
   }
 
@@ -319,6 +332,16 @@ abstract class _NativeEngineBindings implements INativeAudioEnginePort {
               _GetPlaybackDeviceInfoC,
               _GetPlaybackDeviceInfoDart
             >('tunner_engine_get_playback_device_info');
+        _getCaptureDeviceCountFn = dylib
+            .lookupFunction<
+              _GetPlaybackDeviceCountC,
+              _GetPlaybackDeviceCountDart
+            >('tunner_engine_get_capture_device_count');
+        _getCaptureDeviceInfoFn = dylib
+            .lookupFunction<
+              _GetPlaybackDeviceInfoC,
+              _GetPlaybackDeviceInfoDart
+            >('tunner_engine_get_capture_device_info');
         _reconfigureFn = dylib.lookupFunction<_ReconfigureC, _ReconfigureDart>(
           'tunner_engine_reconfigure',
         );
@@ -326,10 +349,25 @@ abstract class _NativeEngineBindings implements INativeAudioEnginePort {
             .lookupFunction<_SelectDeviceC, _SelectDeviceDart>(
               'tunner_engine_select_output_device',
             );
+        _selectInputDeviceFn = dylib
+            .lookupFunction<_SelectDeviceC, _SelectDeviceDart>(
+              'tunner_engine_select_input_device',
+            );
+        _getSelectedInputDeviceFn = dylib
+            .lookupFunction<_GetSelectedDeviceC, _GetSelectedDeviceDart>(
+              'tunner_engine_get_selected_input_device',
+            );
         _selectCueOutputDeviceFn = dylib
             .lookupFunction<_SelectDeviceC, _SelectDeviceDart>(
               'tunner_engine_select_cue_output_device',
             );
+        _renderOfflineBlockFn = dylib
+            .lookupFunction<_RenderOfflineBlockC, _RenderOfflineBlockDart>(
+              'tunner_engine_render_offline_block',
+            );
+        _bounceToWavFn = dylib.lookupFunction<_BounceToWavC, _BounceToWavDart>(
+          'tunner_engine_bounce_to_wav',
+        );
       } else {
         createFn = _nativeCreate;
         _res.destroyFn = _nativeDestroy;
@@ -386,9 +424,15 @@ abstract class _NativeEngineBindings implements INativeAudioEnginePort {
         _getClipStateFn = _nativeGetClipState;
         _getPlaybackDeviceCountFn = _nativeGetPlaybackDeviceCount;
         _getPlaybackDeviceInfoFn = _nativeGetPlaybackDeviceInfo;
+        _getCaptureDeviceCountFn = _nativeGetCaptureDeviceCount;
+        _getCaptureDeviceInfoFn = _nativeGetCaptureDeviceInfo;
         _reconfigureFn = _nativeReconfigure;
         _selectOutputDeviceFn = _nativeSelectOutputDevice;
+        _selectInputDeviceFn = _nativeSelectInputDevice;
+        _getSelectedInputDeviceFn = _nativeGetSelectedInputDevice;
         _selectCueOutputDeviceFn = _nativeSelectCueOutputDevice;
+        _renderOfflineBlockFn = _nativeRenderOfflineBlock;
+        _bounceToWavFn = _nativeBounceToWav;
       }
 
       final ptr = createFn(sampleRate, blockSize);
@@ -418,6 +462,7 @@ abstract class _NativeEngineBindings implements INativeAudioEnginePort {
 
   bool get hasMiniaudio => isNativeAvailable && _hasMiniaudioFn() == 1;
 
+  @override
   bool get isDuplexRunning =>
       isNativeAvailable && _isRunningFn(_res.enginePtr) == 1;
 
@@ -448,30 +493,30 @@ abstract class _NativeEngineBindings implements INativeAudioEnginePort {
     return _getSequencerFn(_res.enginePtr);
   }
 
-  @override
-  List<AudioDeviceEntity> listPlaybackDevices() {
-    if (!isNativeAvailable) {
-      return [
-        AudioDeviceEntity.defaultOutput(),
-        AudioDeviceEntity.cueHeadphones(),
-      ];
-    }
+  List<AudioDeviceEntity> _enumerateDevices({
+    required _GetPlaybackDeviceCountDart countFn,
+    required _GetPlaybackDeviceInfoDart infoFn,
+    required AudioDeviceDirection direction,
+    required String idPrefix,
+    required List<AudioDeviceEntity> Function() fallback,
+  }) {
+    if (!isNativeAvailable) return fallback();
     try {
-      final count = _getPlaybackDeviceCountFn();
+      final count = countFn();
       final devices = <AudioDeviceEntity>[];
       for (int i = 0; i < count; i++) {
         final namePtr = calloc<Char>(256).cast<Utf8>();
         final idPtr = calloc<Char>(256).cast<Utf8>();
         try {
-          final rc = _getPlaybackDeviceInfoFn(i, namePtr, 256, idPtr, 256);
+          final rc = infoFn(i, namePtr, 256, idPtr, 256);
           if (rc == 0) {
             final name = namePtr.toDartString();
             final id = idPtr.toDartString();
             devices.add(
               AudioDeviceEntity(
-                id: id.isNotEmpty ? id : 'playback_$i',
+                id: id.isNotEmpty ? id : '${idPrefix}_$i',
                 label: name.isNotEmpty ? name : 'Dispositivo $i',
-                direction: AudioDeviceDirection.output,
+                direction: direction,
                 channels: 2,
                 supportedSampleRates: [44100, 48000, 96000],
               ),
@@ -482,20 +527,32 @@ abstract class _NativeEngineBindings implements INativeAudioEnginePort {
           calloc.free(idPtr);
         }
       }
-      if (devices.isEmpty) {
-        return [
-          AudioDeviceEntity.defaultOutput(),
-          AudioDeviceEntity.cueHeadphones(),
-        ];
-      }
-      return devices;
+      return devices.isEmpty ? fallback() : devices;
     } catch (_) {
-      return [
-        AudioDeviceEntity.defaultOutput(),
-        AudioDeviceEntity.cueHeadphones(),
-      ];
+      return fallback();
     }
   }
+
+  @override
+  List<AudioDeviceEntity> listPlaybackDevices() => _enumerateDevices(
+    countFn: () => _getPlaybackDeviceCountFn(),
+    infoFn: (i, n, nl, id, idl) => _getPlaybackDeviceInfoFn(i, n, nl, id, idl),
+    direction: AudioDeviceDirection.output,
+    idPrefix: 'playback',
+    fallback: () => [
+      AudioDeviceEntity.defaultOutput(),
+      AudioDeviceEntity.cueHeadphones(),
+    ],
+  );
+
+  @override
+  List<AudioDeviceEntity> listCaptureDevices() => _enumerateDevices(
+    countFn: () => _getCaptureDeviceCountFn(),
+    infoFn: (i, n, nl, id, idl) => _getCaptureDeviceInfoFn(i, n, nl, id, idl),
+    direction: AudioDeviceDirection.input,
+    idPrefix: 'capture',
+    fallback: () => [AudioDeviceEntity.systemDefault()],
+  );
 
   @override
   int reconfigure({required int sampleRate, required int blockSize}) {
@@ -511,6 +568,31 @@ abstract class _NativeEngineBindings implements INativeAudioEnginePort {
       return _selectOutputDeviceFn(_res.enginePtr, ptr);
     } finally {
       calloc.free(ptr);
+    }
+  }
+
+  @override
+  int selectInputDevice(String deviceId) {
+    if (!isNativeAvailable || _res.enginePtr == nullptr) return -1;
+    final ptr = deviceId.toNativeUtf8();
+    try {
+      return _selectInputDeviceFn(_res.enginePtr, ptr);
+    } finally {
+      calloc.free(ptr);
+    }
+  }
+
+  @override
+  String getSelectedInputDevice() {
+    if (!isNativeAvailable || _res.enginePtr == nullptr) return 'default';
+    final outPtr = calloc<Char>(256).cast<Utf8>();
+    try {
+      final rc = _getSelectedInputDeviceFn(_res.enginePtr, outPtr, 256);
+      if (rc != 0) return 'default';
+      final value = outPtr.toDartString();
+      return value.isEmpty ? 'default' : value;
+    } finally {
+      calloc.free(outPtr);
     }
   }
 

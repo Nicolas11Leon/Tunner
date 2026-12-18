@@ -27,18 +27,26 @@ import '../domain/dj_deck_entity.dart';
 import '../domain/dj_hot_cue_bank.dart';
 import '../domain/dj_harmonic_camelot_engine.dart';
 import '../domain/dj_hardware_skin_entity.dart';
+import '../domain/dj_jog_wheel_physics.dart';
 import '../domain/dj_keymap_profile_entity.dart';
 import '../domain/dj_live_mix_recorder_entity.dart';
+import '../domain/dj_midi_input_service.dart';
+import '../domain/dj_midi_mapping_entity.dart';
+import '../domain/dj_midi_message.dart';
 import '../domain/dj_performance_orchestrator.dart';
 import '../domain/dj_sampler_bank_entity.dart';
+import '../domain/dj_session_cue_sheet.dart';
 import '../domain/dj_skin_zone_entity.dart';
 import '../domain/dj_smart_automix_engine.dart';
 import '../domain/dj_stem_isolation_entity.dart';
 import '../domain/i_dj_deck_audio_player.dart';
+import '../domain/i_dj_midi_device_port.dart';
+import '../domain/i_dj_midi_profile_persistence_service.dart';
 import 'controllers/dj_vm_context.dart';
 import 'controllers/dj_vm_hot_cue_controller.dart';
 import 'controllers/dj_vm_deck_transport_controller.dart';
 import 'controllers/dj_vm_hardware_input_controller.dart';
+import 'controllers/dj_vm_midi_controller.dart';
 import 'controllers/dj_vm_mixer_fx_controller.dart';
 import 'controllers/dj_vm_ticker_telemetry_controller.dart';
 import 'controllers/dj_vm_track_loader_controller.dart';
@@ -53,6 +61,7 @@ class DjConsoleViewModel extends ChangeNotifier {
   late final DjVmTrackLoaderController _trackLoader;
   late final DjVmDeckTransportController _deckTransport;
   late final DjVmHardwareInputController _hardwareInput;
+  late final DjVmMidiController _midi;
 
   DjConsoleViewModel({
     DjPerformanceOrchestrator? orchestrator,
@@ -68,6 +77,12 @@ class DjConsoleViewModel extends ChangeNotifier {
     StudioFileSystemRepository? fileSystemRepository,
     IPlatformFileGateway? fileGateway,
     IDjConsoleBlueprintStorageService? blueprintStorageService,
+    double initialJogSensitivity = DjJogWheelPhysics.defaultSensitivity,
+    Future<double> Function()? loadJogSensitivity,
+    Future<void> Function(double sensitivity)? onJogSensitivityChanged,
+    IDjMidiDevicePort? midiDevicePort,
+    IDjMidiProfilePersistenceService? midiPersistenceService,
+    DjMidiInputService? midiInputService,
     IStudioLogger logger = const NoOpStudioLogger(),
   }) : _ctx = DjVmContext(
          orchestrator: orchestrator,
@@ -83,6 +98,9 @@ class DjConsoleViewModel extends ChangeNotifier {
          fileSystemRepository: fileSystemRepository,
          fileGateway: fileGateway,
          blueprintStorageService: blueprintStorageService,
+         initialJogSensitivity: initialJogSensitivity,
+         loadJogSensitivity: loadJogSensitivity,
+         onJogSensitivityChanged: onJogSensitivityChanged,
          logger: logger,
        ) {
     _hotCues = DjVmHotCueController(_ctx);
@@ -97,6 +115,16 @@ class DjConsoleViewModel extends ChangeNotifier {
       _mixerFx,
       _deckTransport,
     );
+    _midi = DjVmMidiController(
+      ctx: _ctx,
+      mixerFx: _mixerFx,
+      deckTransport: _deckTransport,
+      hardwareInput: _hardwareInput,
+      devicePort: midiDevicePort ?? InMemoryDjMidiDevicePort(),
+      persistenceService:
+          midiPersistenceService ?? const NoOpDjMidiProfilePersistenceService(),
+      inputService: midiInputService,
+    );
     _ctx.onNotifyListeners = () => super.notifyListeners();
     _ctx.onStartTicker = _tickerTelemetry.startTicker;
     _ctx.onCancelShowcase = _hardwareInput.cancelShowcaseRoutine;
@@ -104,6 +132,7 @@ class DjConsoleViewModel extends ChangeNotifier {
     _ctx.onCapturedInput = _hardwareInput.handleCapturedInput;
     _ctx.initAudioEngine();
     unawaited(_tickerTelemetry.initPersistenceAndKeyHandler());
+    unawaited(_midi.init());
   }
 
   @override
@@ -160,7 +189,15 @@ class DjConsoleViewModel extends ChangeNotifier {
   double get masterVolume => _ctx.masterVolume;
   double get rotationAngleA => _ctx.rotationAngleA;
   double get rotationAngleB => _ctx.rotationAngleB;
+  DjJogMode get jogMode => _ctx.jogMode;
+  double get jogTorque => _ctx.jogTorque;
+  double get jogSensitivity => _ctx.jogSensitivity;
+  bool isJogTouching(String deckId) => _ctx.jogStateFor(deckId).isTouching;
+  bool isJogCoasting(String deckId) => _ctx.jogStateFor(deckId).isCoasting;
+  double jogAngularVelocity(String deckId) =>
+      _ctx.jogStateFor(deckId).angularVelocityRadPerSec;
   Uint8List? get lastRecordedWavBytes => _ctx.lastRecordedWavBytes;
+  String? get lastRecordedCueSheet => _ctx.lastRecordedCueSheet;
   double getVuLevel(String deckId) => _ctx.getVuLevel(deckId);
   DjHardwareSkinEntity get activeSkin => _ctx.activeSkin;
   bool get isHardwareViewActive => _ctx.isHardwareViewActive;
@@ -333,20 +370,68 @@ class DjConsoleViewModel extends ChangeNotifier {
     feedback: feedback,
     dryWet: dryWet,
   );
+  void toggleBeatFx(String deckId) => _mixerFx.toggleBeatFx(deckId);
+  void setBeatFxType(String deckId, DjBeatFxType type) =>
+      _mixerFx.setBeatFxType(deckId, type);
+  void setBeatFxDivision(String deckId, DjBeatFxDivision division) =>
+      _mixerFx.setBeatFxDivision(deckId, division);
+  void setBeatFxParams(String deckId, {double? dryWet, double? param}) =>
+      _mixerFx.setBeatFxParams(deckId, dryWet: dryWet, param: param);
   void setDeckReverbSend(String deckId, double sendLevel) =>
       _mixerFx.setDeckReverbSend(deckId, sendLevel);
-  void startRecording() => _mixerFx.startRecording();
+  void startRecording({DjSessionRecordingFormat? format}) =>
+      _mixerFx.startRecording(format: format);
+  void pauseRecording() => _mixerFx.pauseRecording();
+  void resumeRecording() => _mixerFx.resumeRecording();
+  void togglePauseRecording() => _mixerFx.togglePauseRecording();
+  void setRecordingFormat(DjSessionRecordingFormat format) =>
+      _mixerFx.setRecordingFormat(format);
+  void addRecordingCueMarker({
+    String? deckId,
+    String? title,
+    String? performer,
+  }) => _mixerFx.addRecordingCueMarker(
+    deckId: deckId,
+    title: title,
+    performer: performer,
+  );
+  String buildRecordingCueSheet({
+    String audioFileName = 'dj_session.wav',
+    String sessionTitle = 'Tunner Live DJ Set',
+    String sessionPerformer = 'Tunner DJ',
+  }) => _mixerFx.buildRecordingCueSheet(
+    audioFileName: audioFileName,
+    sessionTitle: sessionTitle,
+    sessionPerformer: sessionPerformer,
+  );
   Uint8List? stopRecording() => _mixerFx.stopRecording();
   void clearRecording() => _mixerFx.clearRecording();
   Future<bool> exportTrackHistory(DjTrackHistoryFormat format) =>
       _mixerFx.exportTrackHistory(format);
 
-  Future<bool> saveRecordingToDisk(String filePath) =>
-      _mixerFx.saveRecordingToDisk(filePath);
+  Future<bool> saveRecordingToDisk(
+    String filePath, {
+    bool includeCueSheet = true,
+  }) =>
+      _mixerFx.saveRecordingToDisk(filePath, includeCueSheet: includeCueSheet);
+  Future<bool> exportRecordingCueSheet(
+    String filePath, {
+    String? audioFileName,
+  }) =>
+      _mixerFx.exportRecordingCueSheet(filePath, audioFileName: audioFileName);
   void setDeckVolume(String deckId, double volume) =>
       _deckTransport.setDeckVolume(deckId, volume);
   void seekDeck(String deckId, int positionMs) =>
       _deckTransport.seekDeck(deckId, positionMs);
+  void setJogMode(DjJogMode mode) => _deckTransport.setJogMode(mode);
+  void setJogTorque(double torque) => _deckTransport.setJogTorque(torque);
+  void setJogSensitivity(double sensitivity) =>
+      _deckTransport.setJogSensitivity(sensitivity);
+  void beginJogTouch(String deckId) => _deckTransport.beginJogTouch(deckId);
+  void endJogTouch(String deckId, {double angularVelocity = 0.0}) =>
+      _deckTransport.endJogTouch(deckId, angularVelocity: angularVelocity);
+  void beginScratch(String deckId) => _deckTransport.beginScratch(deckId);
+  void endScratch(String deckId) => _deckTransport.endScratch(deckId);
   void scratchDeck(String deckId, double deltaRadians) =>
       _deckTransport.scratchDeck(deckId, deltaRadians);
   void rewindDeck(String deckId, {int milliseconds = 5000}) =>
@@ -394,6 +479,10 @@ class DjConsoleViewModel extends ChangeNotifier {
   void halveLoop(String deckId) => _hardwareInput.halveLoop(deckId);
   void doubleLoop(String deckId) => _hardwareInput.doubleLoop(deckId);
   void toggleSlipMode(String deckId) => _hardwareInput.toggleSlipMode(deckId);
+  void beginHotCueHold(String deckId, int slot) =>
+      _hardwareInput.beginHotCueHold(deckId, slot);
+  void endHotCueHold(String deckId, int slot) =>
+      _hardwareInput.endHotCueHold(deckId, slot);
   void beatJump(String deckId, double beats) =>
       _hardwareInput.beatJump(deckId, beats);
   void triggerSamplerPad(DjSamplerPadType pad) =>
@@ -428,6 +517,57 @@ class DjConsoleViewModel extends ChangeNotifier {
       _hardwareInput.injectGamepadInput(token, isDown: isDown);
   void executeAction(DjAction action) => _hardwareInput.executeAction(action);
 
+  // External USB MIDI Controller & MIDI Learn API
+  DjMidiProfileEntity get midiProfile => _midi.activeProfile;
+  List<DjMidiProfileEntity> get savedMidiProfiles => _midi.savedProfiles;
+  List<DjMidiDeviceInfo> get midiDevices => _midi.availableDevices;
+  List<DjMidiDeviceInfo> get connectedMidiDevices => _midi.connectedDevices;
+  bool get isMidiLearnActive => _midi.isLearnModeActive;
+  DjAction? get pendingMidiLearnAction => _midi.pendingLearnAction;
+  DjMidiContinuousParam? get pendingMidiLearnParam =>
+      _midi.pendingLearnContinuousParam;
+  DjMidiMessage? get lastMidiCapturedMessage => _midi.lastCapturedMessage;
+  DjMidiConflict? get pendingMidiConflict => _midi.pendingConflict;
+
+  Future<void> refreshMidiDevices() => _midi.refreshDevices();
+  Future<bool> connectMidiDevice(String deviceId) =>
+      _midi.connectDevice(deviceId);
+  Future<void> disconnectMidiDevice(String deviceId) =>
+      _midi.disconnectDevice(deviceId);
+  Future<void> selectMidiProfile(DjMidiProfileEntity profile) =>
+      _midi.selectProfile(profile);
+  Future<void> saveMidiProfileAs(String name, {String? deviceName}) =>
+      _midi.saveProfileAs(name, deviceName: deviceName);
+  Future<void> deleteMidiProfile(String profileId) =>
+      _midi.deleteProfile(profileId);
+  Future<void> resetMidiProfileToDefault() => _midi.resetToDefault();
+  void startMidiLearnAction(
+    DjAction action, {
+    DjMidiControlMode mode = DjMidiControlMode.momentary,
+  }) => _midi.startLearnAction(action, mode: mode);
+  void startMidiLearnContinuous(
+    DjMidiContinuousParam param, {
+    DjMidiControlMode? mode,
+    DjMidiRelativeEncoding relativeEncoding =
+        DjMidiRelativeEncoding.twosComplement,
+  }) => _midi.startLearnContinuous(
+    param,
+    mode: mode,
+    relativeEncoding: relativeEncoding,
+  );
+  void cancelMidiLearn() => _midi.cancelLearn();
+  void resolveMidiConflict(DjMidiConflictResolution resolution) =>
+      _midi.resolveConflict(resolution);
+  void unbindMidiControl(
+    String controlKey, {
+    DjAction? action,
+    DjMidiContinuousParam? param,
+  }) => _midi.unbindControl(controlKey, action: action, param: param);
+  bool injectMidiMessage(DjMidiMessage message) =>
+      _midi.injectMidiMessage(message);
+  bool injectRawMidiBytes(List<int> bytes, {String deviceId = 'default'}) =>
+      _midi.injectRawMidiBytes(bytes, deviceId: deviceId);
+
   @override
   void dispose() {
     _ctx.isDisposed = true;
@@ -438,6 +578,7 @@ class DjConsoleViewModel extends ChangeNotifier {
     _ctx.scratchTimerB?.cancel();
     _ctx.telemetryNotifier.dispose();
     _ctx.inputService.dispose();
+    _midi.dispose();
     if (_ctx.cueMonitor.isSplitCueActive) {
       _ctx.orchestrator.toggleSplitCue();
       _ctx.syncCueRouting();

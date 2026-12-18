@@ -1,5 +1,151 @@
 #include "tunner_audio_engine_internal.h"
 
+static inline void _tunner_biquad_d_step_stereo(
+    TunnerBiquadD* bq,
+    double in_l,
+    double in_r,
+    double* out_l,
+    double* out_r
+) {
+    double yl = bq->b0 * in_l + bq->z1_l;
+    bq->z1_l = bq->b1 * in_l - bq->a1 * yl + bq->z2_l;
+    bq->z2_l = bq->b2 * in_l - bq->a2 * yl;
+
+    double yr = bq->b0 * in_r + bq->z1_r;
+    bq->z1_r = bq->b1 * in_r - bq->a1 * yr + bq->z2_r;
+    bq->z2_r = bq->b2 * in_r - bq->a2 * yr;
+
+    *out_l = yl;
+    *out_r = yr;
+}
+
+static inline float _tunner_limiter_band_step(
+    TunnerLimiterBand* band,
+    float in_l,
+    float in_r,
+    uint32_t lookahead,
+    float ceiling,
+    float attack_coeff,
+    float release_coeff,
+    float* out_delayed_l,
+    float* out_delayed_r
+) {
+    uint32_t pos = band->write_pos;
+    float dl = band->left_buf[pos];
+    float dr = band->right_buf[pos];
+    float outgoing_peak = band->peak_buf[pos];
+
+    float in_peak = fmaxf(fabsf(in_l), fabsf(in_r));
+    band->left_buf[pos] = in_l;
+    band->right_buf[pos] = in_r;
+    band->peak_buf[pos] = in_peak;
+
+    pos++;
+    if (pos >= lookahead) pos = 0u;
+    band->write_pos = pos;
+
+    if (in_peak >= band->window_max) {
+        band->window_max = in_peak;
+    } else if (outgoing_peak >= band->window_max) {
+        float m = 0.0f;
+        for (uint32_t k = 0u; k < lookahead; k++) {
+            if (band->peak_buf[k] > m) m = band->peak_buf[k];
+        }
+        band->window_max = m;
+    }
+
+    float target = (band->window_max > ceiling && band->window_max > TUNNER_MIN_DENOM)
+                       ? (ceiling / band->window_max)
+                       : 1.0f;
+    if (target < band->envelope_gain) {
+        band->envelope_gain += attack_coeff * (target - band->envelope_gain);
+    } else {
+        band->envelope_gain += release_coeff * (target - band->envelope_gain);
+    }
+    float g = _tunner_clamp_f(band->envelope_gain, 0.0f, 1.0f);
+    if (outgoing_peak > ceiling && outgoing_peak * g > ceiling) {
+        g = ceiling / outgoing_peak;
+        band->envelope_gain = g;
+    }
+    *out_delayed_l = dl;
+    *out_delayed_r = dr;
+    return g;
+}
+
+static void _tunner_limiter_process_multiband(
+    TunnerMasterLimiter* lim,
+    float ml,
+    float mr,
+    float ceiling,
+    uint32_t lookahead,
+    float* out_l,
+    float* out_r
+) {
+    TunnerLimiterCrossover* xo = &lim->crossover;
+    double l1_l, l1_r, h1_l, h1_r;
+    double low_l, low_r, mid_l, mid_r, high_l, high_r;
+    _tunner_biquad_d_step_stereo(&xo->lp1_a, (double)ml, (double)mr, &l1_l, &l1_r);
+    _tunner_biquad_d_step_stereo(&xo->lp1_b, l1_l, l1_r, &l1_l, &l1_r);
+    _tunner_biquad_d_step_stereo(&xo->ap2_low, l1_l, l1_r, &low_l, &low_r);
+
+    _tunner_biquad_d_step_stereo(&xo->hp1_a, (double)ml, (double)mr, &h1_l, &h1_r);
+    _tunner_biquad_d_step_stereo(&xo->hp1_b, h1_l, h1_r, &h1_l, &h1_r);
+
+    _tunner_biquad_d_step_stereo(&xo->lp2_a, h1_l, h1_r, &mid_l, &mid_r);
+    _tunner_biquad_d_step_stereo(&xo->lp2_b, mid_l, mid_r, &mid_l, &mid_r);
+
+    _tunner_biquad_d_step_stereo(&xo->hp2_a, h1_l, h1_r, &high_l, &high_r);
+    _tunner_biquad_d_step_stereo(&xo->hp2_b, high_l, high_r, &high_l, &high_r);
+
+    float in_l[TUNNER_LIMITER_BANDS] = {(float)low_l, (float)mid_l, (float)high_l};
+    float in_r[TUNNER_LIMITER_BANDS] = {(float)low_r, (float)mid_r, (float)high_r};
+    float sum_l = 0.0f;
+    float sum_r = 0.0f;
+    float min_band_g = 1.0f;
+    for (uint32_t b = 0u; b < TUNNER_LIMITER_BANDS; b++) {
+        float dl = 0.0f;
+        float dr = 0.0f;
+        float gb = _tunner_limiter_band_step(
+            &lim->bands[b],
+            in_l[b],
+            in_r[b],
+            lookahead,
+            ceiling,
+            lim->attack_coeff,
+            lim->release_coeff,
+            &dl,
+            &dr
+        );
+        sum_l += dl * gb;
+        sum_r += dr * gb;
+        if (gb < min_band_g) min_band_g = gb;
+    }
+
+    uint32_t pos = lim->write_pos + 1u;
+    lim->write_pos = (pos >= lookahead) ? 0u : pos;
+
+    float recomb_peak = fmaxf(fabsf(sum_l), fabsf(sum_r));
+    float guard_target = (recomb_peak > ceiling && recomb_peak > TUNNER_MIN_DENOM)
+                             ? (ceiling / recomb_peak)
+                             : 1.0f;
+    if (guard_target < lim->envelope_gain) {
+        lim->envelope_gain += lim->attack_coeff * (guard_target - lim->envelope_gain);
+    } else {
+        lim->envelope_gain += lim->release_coeff * (guard_target - lim->envelope_gain);
+    }
+    float g_guard = _tunner_clamp_f(lim->envelope_gain, 0.0f, 1.0f);
+    if (recomb_peak > ceiling && recomb_peak * g_guard > ceiling) {
+        g_guard = ceiling / recomb_peak;
+        lim->envelope_gain = g_guard;
+        lim->guard_correction_count++;
+    }
+    float eff_g = g_guard * min_band_g;
+    if (eff_g < lim->min_block_gain) lim->min_block_gain = eff_g;
+
+    *out_l = sum_l * g_guard;
+    *out_r = sum_r * g_guard;
+}
+
 TUNNER_ENGINE_INTERNAL void _tunner_process_chunk(
     TunnerAudioEngine* engine,
     const float* capture_in,
@@ -22,21 +168,45 @@ TUNNER_ENGINE_INTERNAL void _tunner_process_chunk(
     /* 1b. Avanzar secuenciador y metronomo sample-accurate una vez por chunk */
     tunner_sequencer_process_with_gain_state(&engine->sequencer, frames, &engine->sequencer_gain_state);
 
-    /* 2. Captura full-duplex -> anillo SPSC sin bloqueos ni malloc */
+    /* 2. Captura full-duplex -> AEC adaptativo opcional -> anillo SPSC sin bloqueos ni malloc */
+    if (atomic_exchange_explicit(&engine->aec_reset_requested, 0, memory_order_acq_rel) != 0) {
+        _tunner_engine_aec_reset(&engine->aec_state);
+    }
+    const int aec_on = atomic_load_explicit(&engine->aec_enabled, memory_order_acquire);
     if (capture_in != NULL || (cap_l != NULL && cap_r != NULL)) {
         TunnerPcmRing* cap = &engine->capture_ring;
         uint32_t w = atomic_load_explicit(&cap->write_idx, memory_order_relaxed);
         uint32_t r = atomic_load_explicit(&cap->read_idx, memory_order_acquire);
         uint32_t free_slots = TUNNER_ENGINE_PCM_RING_FRAMES - (w - r);
         uint32_t to_write = (frames <= free_slots) ? frames : free_slots;
-        for (uint32_t i = 0u; i < to_write; i++) {
-            uint32_t idx = (w + i) & TUNNER_PCM_RING_MASK;
-            if (capture_in != NULL) {
-                cap->left[idx] = capture_in[i * 2u];
-                cap->right[idx] = capture_in[i * 2u + 1u];
-            } else {
-                cap->left[idx] = cap_l[i];
-                cap->right[idx] = cap_r[i];
+        if (aec_on && to_write > 0u) {
+            for (uint32_t i = 0u; i < to_write; i++) {
+                float ml = (capture_in != NULL) ? capture_in[i * 2u] : cap_l[i];
+                float mr = (capture_in != NULL) ? capture_in[i * 2u + 1u] : cap_r[i];
+                engine->aec_state.mic_mono_scratch[i] = 0.5f * (ml + mr);
+            }
+            _tunner_engine_aec_process_mono(
+                &engine->aec_state,
+                engine->aec_state.mic_mono_scratch,
+                engine->aec_state.out_mono_scratch,
+                to_write
+            );
+            for (uint32_t i = 0u; i < to_write; i++) {
+                uint32_t idx = (w + i) & TUNNER_PCM_RING_MASK;
+                float clean = engine->aec_state.out_mono_scratch[i];
+                cap->left[idx] = clean;
+                cap->right[idx] = clean;
+            }
+        } else {
+            for (uint32_t i = 0u; i < to_write; i++) {
+                uint32_t idx = (w + i) & TUNNER_PCM_RING_MASK;
+                if (capture_in != NULL) {
+                    cap->left[idx] = capture_in[i * 2u];
+                    cap->right[idx] = capture_in[i * 2u + 1u];
+                } else {
+                    cap->left[idx] = cap_l[i];
+                    cap->right[idx] = cap_r[i];
+                }
             }
         }
         if (to_write < frames) {
@@ -186,6 +356,9 @@ TUNNER_ENGINE_INTERNAL void _tunner_process_chunk(
         );
         if (track->delay != NULL && !track->paused) {
             tunner_stereo_delay_process_stereo(track->delay, src_l, src_r, frames);
+        }
+        if (track->beat_fx != NULL && !track->paused) {
+            tunner_dj_beat_fx_process_stereo(track->beat_fx, src_l, src_r, frames);
         }
 
     }
@@ -362,57 +535,63 @@ TUNNER_ENGINE_INTERNAL void _tunner_process_chunk(
         float out_r = mr;
 
         if (lim->enabled && lookahead > 0u) {
-            uint32_t pos = lim->write_pos;
-            float delayed_l = lim->left_buf[pos];
-            float delayed_r = lim->right_buf[pos];
-            float outgoing_peak = lim->peak_buf[pos];
-
-            float in_peak = fmaxf(fabsf(ml), fabsf(mr));
-            lim->left_buf[pos] = ml;
-            lim->right_buf[pos] = mr;
-            lim->peak_buf[pos] = in_peak;
-
-            pos++;
-            if (pos >= lookahead) {
-                pos = 0u;
-            }
-            lim->write_pos = pos;
-
-            if (in_peak >= lim->window_max) {
-                lim->window_max = in_peak;
-            } else if (outgoing_peak >= lim->window_max) {
-                float m = 0.0f;
-                for (uint32_t k = 0u; k < lookahead; k++) {
-                    if (lim->peak_buf[k] > m) {
-                        m = lim->peak_buf[k];
-                    }
-                }
-                lim->window_max = m;
-            }
-
-            float target_gain = (lim->window_max > ceiling && lim->window_max > TUNNER_MIN_DENOM)
-                                    ? (ceiling / lim->window_max)
-                                    : 1.0f;
-
-            if (target_gain < lim->envelope_gain) {
-                lim->envelope_gain +=
-                    lim->attack_coeff * (target_gain - lim->envelope_gain);
+            if (lim->multiband_enabled) {
+                _tunner_limiter_process_multiband(
+                    lim, ml, mr, ceiling, lookahead, &out_l, &out_r
+                );
             } else {
-                lim->envelope_gain +=
-                    lim->release_coeff * (target_gain - lim->envelope_gain);
-            }
+                uint32_t pos = lim->write_pos;
+                float delayed_l = lim->left_buf[pos];
+                float delayed_r = lim->right_buf[pos];
+                float outgoing_peak = lim->peak_buf[pos];
 
-            float g = lim->envelope_gain;
-            if (outgoing_peak > ceiling && outgoing_peak * g > ceiling) {
-                g = ceiling / outgoing_peak;
-                lim->envelope_gain = g;
-            }
-            if (g < lim->min_block_gain) {
-                lim->min_block_gain = g;
-            }
+                float in_peak = fmaxf(fabsf(ml), fabsf(mr));
+                lim->left_buf[pos] = ml;
+                lim->right_buf[pos] = mr;
+                lim->peak_buf[pos] = in_peak;
 
-            out_l = delayed_l * g;
-            out_r = delayed_r * g;
+                pos++;
+                if (pos >= lookahead) {
+                    pos = 0u;
+                }
+                lim->write_pos = pos;
+
+                if (in_peak >= lim->window_max) {
+                    lim->window_max = in_peak;
+                } else if (outgoing_peak >= lim->window_max) {
+                    float m = 0.0f;
+                    for (uint32_t k = 0u; k < lookahead; k++) {
+                        if (lim->peak_buf[k] > m) {
+                            m = lim->peak_buf[k];
+                        }
+                    }
+                    lim->window_max = m;
+                }
+
+                float target_gain = (lim->window_max > ceiling && lim->window_max > TUNNER_MIN_DENOM)
+                                        ? (ceiling / lim->window_max)
+                                        : 1.0f;
+
+                if (target_gain < lim->envelope_gain) {
+                    lim->envelope_gain +=
+                        lim->attack_coeff * (target_gain - lim->envelope_gain);
+                } else {
+                    lim->envelope_gain +=
+                        lim->release_coeff * (target_gain - lim->envelope_gain);
+                }
+
+                float g = lim->envelope_gain;
+                if (outgoing_peak > ceiling && outgoing_peak * g > ceiling) {
+                    g = ceiling / outgoing_peak;
+                    lim->envelope_gain = g;
+                }
+                if (g < lim->min_block_gain) {
+                    lim->min_block_gain = g;
+                }
+
+                out_l = delayed_l * g;
+                out_r = delayed_r * g;
+            }
         }
 
         float physical_l = out_l;
@@ -443,6 +622,9 @@ TUNNER_ENGINE_INTERNAL void _tunner_process_chunk(
             m_ring->right[m_idx] = out_r;
             m_written++;
         }
+        if (aec_on && i < TUNNER_ENGINE_AEC_MAX_BLOCK) {
+            engine->aec_state.last_master_mono[i] = 0.5f * (out_l + out_r);
+        }
 
         float al = fabsf(out_l);
         float ar = fabsf(out_r);
@@ -454,6 +636,10 @@ TUNNER_ENGINE_INTERNAL void _tunner_process_chunk(
 
     if (master_cap_on && m_written > 0u) {
         atomic_store_explicit(&m_ring->write_idx, m_w + m_written, memory_order_release);
+    }
+    if (aec_on) {
+        engine->aec_state.last_master_frames =
+            (frames <= TUNNER_ENGINE_AEC_MAX_BLOCK) ? frames : TUNNER_ENGINE_AEC_MAX_BLOCK;
     }
 }
 

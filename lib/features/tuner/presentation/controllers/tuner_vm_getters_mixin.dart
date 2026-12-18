@@ -219,6 +219,7 @@ mixin TunerVmGettersMixin on TunerVmBase {
   PedagogicalDiagnosticResult? get lastPedagogicalDiagnostic =>
       vmCtx.lastPedagogicalDiagnostic;
   AcousticEchoSuppressor get echoSuppressor => vmCtx.echoSuppressor;
+  bool get isAdaptiveAecEnabled => vmCtx.isAdaptiveAecEnabled;
   WorkspaceType get activeWorkspace => vmCtx.activeWorkspace;
   WorkspaceConfigurationEntity get workspaceConfiguration =>
       vmCtx.workspaceConfiguration;

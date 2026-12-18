@@ -24,12 +24,16 @@ import 'dj_beatgrid_editor.dart';
 import 'dj_deck_patchbay_bridge.dart';
 import 'dj_interactive_keymap_visualizer_modal.dart';
 import 'dj_keymap_editor_modal.dart';
+import 'dj_midi_controller_modal.dart';
 import 'dj_pro_workstation_panel.dart';
 import 'dj_track_loader_modal.dart';
 import 'dj_vertical_channel_strip.dart';
 import 'dj_visual_mapping_overlay.dart';
+import 'widgets/dj_beat_fx_panel.dart';
+import 'widgets/dj_session_recorder_controls.dart';
 import 'widgets/dj_hot_cue_pad_grid.dart';
 import 'widgets/dj_quantize_button.dart';
+import 'widgets/dj_slip_mode_button.dart';
 import 'vector_jog_wheel.dart';
 
 part 'dj_console_modal_decks.dart';
@@ -445,60 +449,17 @@ class _DjConsoleModalState extends State<DjConsoleModal> {
                               ),
                               const SizedBox(width: 8),
 
-                              // Live Mix Recording Master Button
-                              ElevatedButton.icon(
-                                key: const Key('toggle_live_recording_btn'),
-                                onPressed: () {
-                                  if (vm.recorder.isRecording) {
-                                    final duration =
-                                        vm.recorder.durationSeconds;
-                                    final wavBytes = vm.stopRecording();
-                                    ScaffoldMessenger.of(context).showSnackBar(
-                                      SnackBar(
-                                        content: Text(
-                                          'Grabacion finalizada: ${duration}s (${wavBytes?.lengthInBytes ?? 0} bytes WAV)',
-                                        ),
-                                        duration: const Duration(seconds: 3),
-                                      ),
-                                    );
-                                  } else {
-                                    vm.startRecording();
-                                  }
-                                },
-                                icon: StudioIcon(
-                                  vm.recorder.isRecording
-                                      ? StudioIconId.transportStop
-                                      : StudioIconId.transportRecord,
-                                  size: 16,
-                                  color: vm.recorder.isRecording
-                                      ? Colors.white
-                                      : tokens.statusError,
-                                  tintCustomAsset: true,
-                                ),
-                                label: Text(
-                                  vm.recorder.isRecording
-                                      ? 'REC ${vm.recorder.durationSeconds}s'
-                                      : 'REC',
-                                  style: const TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                ),
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor: vm.recorder.isRecording
-                                      ? tokens.statusError
-                                      : tokens.inputSurface,
-                                  foregroundColor: Colors.white,
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 10,
-                                    vertical: 8,
-                                  ),
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(
-                                      tokens.borderRadiusSmall,
-                                    ),
-                                  ),
-                                ),
+                              // Live Mix Recording Master Controls (24-bit WAV + Cue Sheet)
+                              DjSessionRecorderControls(
+                                viewModel: vm,
+                                tokens: tokens,
+                              ),
+                              const SizedBox(width: 8),
+                              DjMidiControllerModal.buildOpenButton(
+                                context,
+                                vm,
+                                palette,
+                                tokens.accentPrimary,
                               ),
                               const SizedBox(width: 8),
                               ElevatedButton.icon(

@@ -11,6 +11,7 @@ import '../dj_beatgrid_editor.dart';
 import 'dj_deck_transport_row.dart';
 import 'dj_hot_cue_pad_grid.dart';
 import 'dj_quantize_button.dart';
+import 'dj_slip_mode_button.dart';
 import '../vector_jog_wheel.dart';
 import 'dj_workstation_controller.dart';
 import 'dj_workstation_quick_chips.dart';
@@ -264,6 +265,14 @@ class DjWorkstationDeckPanel {
                     label: const Text('Beatgrid'),
                   ),
                   DjQuantizeButton(viewModel: ctrl.viewModel, deck: deck),
+                  const SizedBox(width: 4),
+                  DjSlipModeButton(
+                    key: Key('deck_${deckId}_workstation_slip_btn'),
+                    isSlipModeActive: deck.isSlipModeActive,
+                    activeColor: tokens.accentWarning,
+                    onPressed: () => ctrl.viewModel.toggleSlipMode(deckId),
+                  ),
+                  const SizedBox(width: 4),
                   DjQuickLoadChip(
                     label: 'Elisa 126',
                     color: accentColor,
@@ -409,8 +418,18 @@ class DjWorkstationDeckPanel {
                     accentColor: accentColor,
                     isPlaying: liveDeck.isPlaying,
                     rotationAngle: liveAngle,
+                    jogMode: ctrl.viewModel.jogMode,
+                    isSlipModeActive: liveDeck.isSlipModeActive,
+                    slipRotationAngle: liveDeck.slipBeatAngle,
+                    onTouchStart: () => ctrl.viewModel.beginJogTouch(deckId),
+                    onTouchEnd: (vel) => ctrl.viewModel.endJogTouch(
+                      deckId,
+                      angularVelocity: vel,
+                    ),
+                    onScratchStart: () => ctrl.viewModel.beginScratch(deckId),
                     onScratch: (delta) =>
                         ctrl.viewModel.scratchDeck(deckId, delta),
+                    onScratchEnd: () => ctrl.viewModel.endScratch(deckId),
                     onTap: () => ctrl.viewModel.togglePlay(deckId),
                   );
                 },
@@ -571,8 +590,6 @@ class DjWorkstationDeckPanel {
               ),
             ),
             const SizedBox(height: 8),
-
-            // Fader de Pitch (Control de BPM fino)
             Row(
               children: [
                 IconButton(
@@ -658,6 +675,10 @@ class DjWorkstationDeckPanel {
               momentaryLitAction: ctrl.viewModel.momentaryLitAction,
               onTriggerHotCue: (idx) =>
                   ctrl.viewModel.triggerHotCue(deckId, idx),
+              onBeginHotCueHold: (idx) =>
+                  ctrl.viewModel.beginHotCueHold(deckId, idx),
+              onEndHotCueHold: (idx) =>
+                  ctrl.viewModel.endHotCueHold(deckId, idx),
               onClearHotCue: (idx) => ctrl.viewModel.clearHotCue(deckId, idx),
               onEditHotCue: (idx, style) =>
                   ctrl.viewModel.setHotCueStyle(deckId, idx, style),

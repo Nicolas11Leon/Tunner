@@ -1,3 +1,4 @@
+import 'dj_channel_fx_entity.dart';
 import 'i_dj_deck_audio_player.dart';
 
 /// Contrato opcional de capacidades DSP en tiempo real sobre el grafo de audio
@@ -28,6 +29,16 @@ abstract interface class IDjDeckAudioGraphFx implements IDjDeckAudioPlayer {
     required int delaySamples,
     double feedback = 0.40,
     double dryWet = 0.35,
+  });
+
+  Future<void> setDeckBeatFx(
+    String deckId, {
+    required DjBeatFxType type,
+    required bool active,
+    required double bpm,
+    required double beatFactor,
+    double dryWet = 0.50,
+    double param = 0.45,
   });
 
   Future<void> setDeckReverbSend(

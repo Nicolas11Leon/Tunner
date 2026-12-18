@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import '../../../core/design_system/studio_design_system.dart';
+import '../domain/dj_jog_wheel_physics.dart';
 import 'dj_cached_custom_paint.dart';
 
 /// Highly responsive, vector-rendered DJ Jog Wheel platter with vinyl grooves,
@@ -11,9 +12,16 @@ class VectorJogWheel extends StatefulWidget {
   final Color accentColor;
   final bool isPlaying;
   final double rotationAngle; // in radians
+  final bool isSlipModeActive;
+  final double? slipRotationAngle; // background ghost angle when slipping
   final ValueChanged<double>? onScratch; // delta radians
+  final VoidCallback? onTouchStart;
+  final ValueChanged<double>? onTouchEnd; // release angular velocity (rad/s)
+  final VoidCallback? onScratchStart;
+  final VoidCallback? onScratchEnd;
   final VoidCallback? onTap;
   final double diameter;
+  final DjJogMode jogMode;
 
   const VectorJogWheel({
     super.key,
@@ -21,9 +29,16 @@ class VectorJogWheel extends StatefulWidget {
     required this.accentColor,
     required this.isPlaying,
     required this.rotationAngle,
+    this.isSlipModeActive = false,
+    this.slipRotationAngle,
     this.onScratch,
+    this.onTouchStart,
+    this.onTouchEnd,
+    this.onScratchStart,
+    this.onScratchEnd,
     this.onTap,
     this.diameter = 160.0,
+    this.jogMode = DjJogMode.vinyl,
   });
 
   @override
@@ -33,19 +48,27 @@ class VectorJogWheel extends StatefulWidget {
 class _VectorJogWheelState extends State<VectorJogWheel> {
   double? _lastAngle;
   Offset? _lastPanPos;
+  Duration? _lastTimestamp;
+  double _angularVelocity = 0.0;
+  bool _isTouching = false;
 
   void _onPanStart(DragStartDetails details, Offset center) {
     final dx = details.localPosition.dx - center.dx;
     final dy = details.localPosition.dy - center.dy;
+    setState(() => _isTouching = true);
     _lastAngle = math.atan2(dy, dx);
     _lastPanPos = details.localPosition;
+    _lastTimestamp = details.sourceTimeStamp;
+    _angularVelocity = 0.0;
+    widget.onTouchStart?.call();
+    widget.onScratchStart?.call();
   }
 
   void _onPanUpdate(DragUpdateDetails details, Offset center) {
-    if (widget.onScratch == null) return;
     final dx = details.localPosition.dx - center.dx;
     final dy = details.localPosition.dy - center.dy;
     final currentAngle = math.atan2(dy, dx);
+    double emittedDelta = 0.0;
 
     if (_lastAngle != null) {
       var delta = currentAngle - _lastAngle!;
@@ -54,22 +77,71 @@ class _VectorJogWheelState extends State<VectorJogWheel> {
       if (delta < -math.pi) delta += 2 * math.pi;
 
       if (delta.abs() > 0.002) {
-        widget.onScratch!(delta * 1.6);
+        emittedDelta = delta * 1.6;
+        widget.onScratch?.call(emittedDelta);
       } else if (_lastPanPos != null) {
         // Fallback intuitivo lineal: arrastre horizontal (izquierda = rebobinar, derecha = avanzar)
         final linearDx = details.localPosition.dx - _lastPanPos!.dx;
         if (linearDx.abs() > 0.8) {
-          widget.onScratch!(linearDx * 0.035);
+          emittedDelta = linearDx * 0.035;
+          widget.onScratch?.call(emittedDelta);
         }
       }
     }
+
+    final ts = details.sourceTimeStamp;
+    double dtSeconds = 0.016;
+    if (ts != null && _lastTimestamp != null) {
+      final diffUs = (ts - _lastTimestamp!).inMicroseconds;
+      if (diffUs > 0 && diffUs < 250000) {
+        dtSeconds = diffUs / 1000000.0;
+      }
+    }
+    if (emittedDelta != 0.0) {
+      final instantVel = (emittedDelta / dtSeconds).clamp(
+        -DjJogWheelPhysics.maxAngularVelocityRadPerSec,
+        DjJogWheelPhysics.maxAngularVelocityRadPerSec,
+      );
+      _angularVelocity = 0.6 * instantVel + 0.4 * _angularVelocity;
+    }
+
     _lastAngle = currentAngle;
     _lastPanPos = details.localPosition;
+    _lastTimestamp = ts;
   }
 
-  void _onPanEnd(DragEndDetails details) {
+  void _onPanEnd(DragEndDetails details, Offset center) {
+    var releaseVelocity = _angularVelocity;
+    if (releaseVelocity.abs() <
+            DjJogWheelPhysics.minCoastingThresholdRadPerSec &&
+        _lastPanPos != null) {
+      final rx = _lastPanPos!.dx - center.dx;
+      final ry = _lastPanPos!.dy - center.dy;
+      final rSq = rx * rx + ry * ry;
+      if (rSq > 16.0) {
+        final v = details.velocity.pixelsPerSecond;
+        final tangentialOmega = (rx * v.dy - ry * v.dx) / rSq;
+        releaseVelocity = (tangentialOmega * 1.6).clamp(
+          -DjJogWheelPhysics.maxAngularVelocityRadPerSec,
+          DjJogWheelPhysics.maxAngularVelocityRadPerSec,
+        );
+      }
+    }
+    _resetTouchState();
+    widget.onTouchEnd?.call(releaseVelocity);
+  }
+
+  void _resetTouchState() {
+    if (mounted) {
+      setState(() => _isTouching = false);
+    } else {
+      _isTouching = false;
+    }
     _lastAngle = null;
     _lastPanPos = null;
+    _lastTimestamp = null;
+    _angularVelocity = 0.0;
+    widget.onScratchEnd?.call();
   }
 
   @override
@@ -103,10 +175,10 @@ class _VectorJogWheelState extends State<VectorJogWheel> {
           onTap: widget.onTap,
           onPanStart: (d) => _onPanStart(d, center),
           onPanUpdate: (d) => _onPanUpdate(d, center),
-          onPanEnd: _onPanEnd,
+          onPanEnd: (d) => _onPanEnd(d, center),
           onPanCancel: () {
-            _lastAngle = null;
-            _lastPanPos = null;
+            _resetTouchState();
+            widget.onTouchEnd?.call(0.0);
           },
           behavior: HitTestBehavior.opaque,
           child: RepaintBoundary(
@@ -117,7 +189,11 @@ class _VectorJogWheelState extends State<VectorJogWheel> {
                 deckLabel: widget.deckLabel,
                 accentColor: widget.accentColor,
                 rotationAngle: widget.rotationAngle,
+                isSlipModeActive: widget.isSlipModeActive,
+                slipRotationAngle: widget.slipRotationAngle,
                 isPlaying: widget.isPlaying,
+                isTouching: _isTouching,
+                jogMode: widget.jogMode,
                 textLayoutCache: textLayoutCache,
               ),
             ),
@@ -133,7 +209,11 @@ class _JogWheelPainter extends CustomPainter {
   final String deckLabel;
   final Color accentColor;
   final double rotationAngle;
+  final bool isSlipModeActive;
+  final double? slipRotationAngle;
   final bool isPlaying;
+  final bool isTouching;
+  final DjJogMode jogMode;
   final DjTextLayoutCache? textLayoutCache;
 
   _JogWheelPainter({
@@ -141,7 +221,11 @@ class _JogWheelPainter extends CustomPainter {
     required this.deckLabel,
     required this.accentColor,
     required this.rotationAngle,
+    this.isSlipModeActive = false,
+    this.slipRotationAngle,
     required this.isPlaying,
+    required this.isTouching,
+    required this.jogMode,
     this.textLayoutCache,
   });
 
@@ -170,8 +254,10 @@ class _JogWheelPainter extends CustomPainter {
     canvas.drawCircle(center, radius, rimPaint);
 
     final borderPaint = Paint()
-      ..color = isPlaying ? accentColor.withValues(alpha: 0.6) : Colors.white10
-      ..strokeWidth = 2.0
+      ..color = isTouching
+          ? accentColor
+          : (isPlaying ? accentColor.withValues(alpha: 0.6) : Colors.white10)
+      ..strokeWidth = isTouching ? 2.8 : 2.0
       ..style = PaintingStyle.stroke;
     canvas.drawCircle(center, math.max(0.0, radius - 1), borderPaint);
 
@@ -204,7 +290,28 @@ class _JogWheelPainter extends CustomPainter {
       ..style = PaintingStyle.fill;
     canvas.drawCircle(center, radius * 0.08, spindlePaint);
 
-    // 5. Angular Position Marker (Needle / Strobe notch)
+    // 5. Slip Mode Ghost Marker (if active and diverging)
+    if (isSlipModeActive) {
+      final slipRingPaint = Paint()
+        ..color = tokens.accentWarning.withValues(alpha: 0.45)
+        ..strokeWidth = 2.0
+        ..style = PaintingStyle.stroke;
+      canvas.drawCircle(center, math.max(0.0, radius - 4), slipRingPaint);
+      final ghostAngle = slipRotationAngle;
+      if (ghostAngle != null && ghostAngle.isFinite) {
+        final ghostPaint = Paint()
+          ..color = tokens.accentWarning
+          ..strokeWidth = 2.5
+          ..strokeCap = StrokeCap.round;
+        final gx1 = center.dx + (radius * 0.48) * math.cos(ghostAngle);
+        final gy1 = center.dy + (radius * 0.48) * math.sin(ghostAngle);
+        final gx2 = center.dx + (radius * 0.90) * math.cos(ghostAngle);
+        final gy2 = center.dy + (radius * 0.90) * math.sin(ghostAngle);
+        canvas.drawLine(Offset(gx1, gy1), Offset(gx2, gy2), ghostPaint);
+      }
+    }
+
+    // 6. Angular Position Marker (Needle / Strobe notch)
     final markerPaint = Paint()
       ..color = accentColor
       ..strokeWidth = 3.5
@@ -252,7 +359,11 @@ class _JogWheelPainter extends CustomPainter {
     return oldDelegate.tokens != tokens ||
         oldDelegate.deckLabel != deckLabel ||
         oldDelegate.rotationAngle != rotationAngle ||
+        oldDelegate.isSlipModeActive != isSlipModeActive ||
+        oldDelegate.slipRotationAngle != slipRotationAngle ||
         oldDelegate.isPlaying != isPlaying ||
+        oldDelegate.isTouching != isTouching ||
+        oldDelegate.jogMode != jogMode ||
         oldDelegate.accentColor != accentColor;
   }
 }

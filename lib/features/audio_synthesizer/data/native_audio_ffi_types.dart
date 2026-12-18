@@ -237,6 +237,10 @@ typedef _ReconfigureC = Int32 Function(Pointer<Void>, Uint32, Uint32);
 typedef _ReconfigureDart = int Function(Pointer<Void>, int, int);
 typedef _SelectDeviceC = Int32 Function(Pointer<Void>, Pointer<Utf8>);
 typedef _SelectDeviceDart = int Function(Pointer<Void>, Pointer<Utf8>);
+typedef _GetSelectedDeviceC =
+    Int32 Function(Pointer<Void>, Pointer<Utf8>, Uint32);
+typedef _GetSelectedDeviceDart =
+    int Function(Pointer<Void>, Pointer<Utf8>, int);
 
 class _NativeEngineResources {
   Pointer<Void> enginePtr = nullptr;
@@ -306,3 +310,24 @@ typedef _ReadFileKeySamplesC =
     Int32 Function(Pointer<Utf8>, Pointer<Float>, Uint32);
 typedef _ReadFileKeySamplesDart =
     int Function(Pointer<Utf8>, Pointer<Float>, int);
+typedef _RenderOfflineBlockC =
+    Int32 Function(
+      Pointer<Void>,
+      Pointer<Float>,
+      Pointer<Float>,
+      Uint32,
+      Uint32,
+    );
+typedef _RenderOfflineBlockDart =
+    int Function(Pointer<Void>, Pointer<Float>, Pointer<Float>, int, int);
+typedef _BounceToWavC =
+    Int32 Function(
+      Pointer<Void>,
+      Pointer<Utf8>,
+      Uint64,
+      Uint32,
+      Uint32,
+      Uint32,
+    );
+typedef _BounceToWavDart =
+    int Function(Pointer<Void>, Pointer<Utf8>, int, int, int, int);

@@ -11,6 +11,7 @@ import '../../domain/dj_harmonic_camelot_engine.dart';
 import '../dj_console_model_builder_modal.dart';
 import '../dj_console_view_model.dart';
 import '../dj_interactive_keymap_visualizer_modal.dart';
+import 'dj_session_recorder_controls.dart';
 import 'dj_workstation_controller.dart';
 import 'dj_track_history_dialog.dart';
 
@@ -178,58 +179,12 @@ class DjWorkstationMasterHeader {
             ),
             const SizedBox(width: 8),
 
-            // Botón Grabación WAV
-            ElevatedButton.icon(
-              icon: StudioIcon(
-                vm.recorder.isRecording
-                    ? StudioIconId.transportStop
-                    : StudioIconId.transportRecord,
-                size: 14,
-                tintCustomAsset: true,
-                color: vm.recorder.isRecording
-                    ? Colors.white
-                    : Colors.redAccent,
-              ),
-              label: Text(
-                vm.recorder.isRecording
-                    ? 'REC ${vm.recorder.durationSeconds}s'
-                    : 'GRABAR',
-                style: const TextStyle(
-                  fontSize: 10,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: vm.recorder.isRecording
-                    ? Colors.redAccent
-                    : tokens.elevatedSurface,
-                foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 8,
-                ),
-                minimumSize: Size.zero,
-              ),
-              onPressed: () async {
-                if (vm.recorder.isRecording) {
-                  final duration = vm.recorder.durationSeconds;
-                  final bytes = vm.stopRecording();
-                  final filename =
-                      'dj_mix_${DateTime.now().millisecondsSinceEpoch}.wav';
-                  await vm.saveRecordingToDisk(filename);
-                  if (!context.mounted) return;
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text(
-                        'Sesión guardada como $filename ($duration seg, ${bytes?.lengthInBytes ?? 0} bytes WAV)',
-                      ),
-                      backgroundColor: tokens.accentSuccess,
-                    ),
-                  );
-                } else {
-                  vm.startRecording();
-                }
-              },
+            // Controles de Grabación 24-bit WAV + Cue Sheet
+            DjSessionRecorderControls(
+              viewModel: vm,
+              tokens: tokens,
+              autoSaveOnStop: true,
+              compact: true,
             ),
             const SizedBox(width: 8),
 

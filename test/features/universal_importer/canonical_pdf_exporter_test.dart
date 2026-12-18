@@ -239,5 +239,44 @@ void main() {
         expect(parsedResult.totalNotes, greaterThan(0));
       },
     );
+
+    test(
+      'NOTATION-12: paginates scores >4 pages with running headers and valid xref',
+      () {
+        final measures = List<MeasureEntity>.generate(
+          160,
+          (i) => MeasureEntity(
+            index: i,
+            timeSignature: TimeSignature.commonTime44,
+            notes: const [
+              HierarchicalNote(noteName: 'C4', startTick: 0, durationTicks: 4),
+              HierarchicalNote(noteName: 'E4', startTick: 4, durationTicks: 4),
+              HierarchicalNote(noteName: 'G4', startTick: 8, durationTicks: 4),
+              HierarchicalNote(noteName: 'C5', startTick: 12, durationTicks: 4),
+            ],
+          ),
+        );
+        final score = HierarchicalScore(
+          title: 'Sonata Larga',
+          measures: measures,
+        );
+
+        final pdfBytes = exporter.exportScore(
+          score: score,
+          title: 'Sonata Larga',
+          composer: 'Tunner',
+        );
+        final pdfText = String.fromCharCodes(pdfBytes);
+
+        // 160 measures / 4 per system = 40 systems -> > 5 A4 pages
+        final countMatch = RegExp(r'/Count (\d+)').firstMatch(pdfText);
+        expect(countMatch, isNotNull);
+        final pageCount = int.parse(countMatch!.group(1)!);
+        expect(pageCount, greaterThan(4));
+        expect(pdfText, contains('Pag. 2/$pageCount'));
+        expect(pdfText, contains('Tunner - Pagina $pageCount de $pageCount'));
+        expect(pdfText, contains('%%EOF'));
+      },
+    );
   });
 }

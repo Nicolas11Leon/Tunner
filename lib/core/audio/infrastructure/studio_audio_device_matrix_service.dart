@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:math' as math;
 import 'dart:typed_data';
 import '../../domain/i_studio_listenable.dart';
 import '../../logging/domain/i_studio_logger.dart';
@@ -174,8 +173,11 @@ class StudioAudioDeviceMatrixService
         _applyMasterGainToOutputs();
       }
 
-      final inputDevices = await _inputEngine.listInputDevices();
       final nativeEng = _nativeAudioEngine;
+      final inputDevices = AudioMatrixHardwareRestore.resolveInputDevices(
+        await _inputEngine.listInputDevices(),
+        nativeEng,
+      );
       final outputDevices = nativeEng != null
           ? nativeEng.listPlaybackDevices()
           : AudioMatrixDefaultDevices.outputs();
@@ -248,6 +250,7 @@ class StudioAudioDeviceMatrixService
     );
 
     await _inputEngine.setInputDevice(deviceId);
+    _nativeAudioEngine?.selectInputDevice(deviceId);
     _matrix = _matrix.copyWith(activeInputDevice: dev);
     _persistState();
     notifyListeners();
@@ -532,11 +535,25 @@ class StudioAudioDeviceMatrixService
     double thresholdDb = -0.3,
     double releaseMs = 50.0,
   }) {
+    _matrix = _matrix.copyWith(
+      masterLimiterEnabled: enabled,
+      masterLimiterThresholdDb: thresholdDb,
+      masterLimiterReleaseMs: releaseMs,
+    );
     _nativeAudioEngine?.setMasterLimiter(
       enabled: enabled,
       thresholdDb: thresholdDb,
       releaseMs: releaseMs,
     );
+    _persistState();
+    notifyListeners();
+  }
+
+  /// Activa o desactiva el modo multibanda LR4 opt-in del limitador maestro.
+  @override
+  void setMasterLimiterMultiband(bool enabled) {
+    _matrix = _matrix.copyWith(masterLimiterMultibandEnabled: enabled);
+    _nativeAudioEngine?.setMasterLimiterMultiband(enabled);
     _persistState();
     notifyListeners();
   }
@@ -641,31 +658,15 @@ class StudioAudioDeviceMatrixService
       }
 
       // 5. Medición acústica real de RMS y Peak
-      double sumSqL = 0.0, sumSqR = 0.0, peakL = 0.0, peakR = 0.0;
-      for (int i = 0; i < length; i++) {
-        final absL = processedLeft[i].abs();
-        final absR = processedRight[i].abs();
-        sumSqL += absL * absL;
-        sumSqR += absR * absR;
-        if (absL > peakL) peakL = absL;
-        if (absR > peakR) peakR = absR;
-      }
-      final rmsL = length > 0 ? math.sqrt(sumSqL / length) : 0.0;
-      final rmsR = length > 0 ? math.sqrt(sumSqR / length) : 0.0;
-      final peakDbL = StudioMasterAudioMixer.dbFromLinearGain(peakL);
-      final peakDbR = StudioMasterAudioMixer.dbFromLinearGain(peakR);
-      _masterMeterData = StudioStereoLevelMeterData(
-        leftRms: rmsL,
-        rightRms: rmsR,
-        leftPeakDb: peakDbL,
-        rightPeakDb: peakDbR,
-        isClipping:
-            peakDbL >= StudioMasterAudioMixer.clippingThresholdDb ||
-            peakDbR >= StudioMasterAudioMixer.clippingThresholdDb,
-        gainReductionDb: _matrix.isCompBypassed
-            ? 0.0
-            : _dynamicsProcessor.currentGainReductionDb,
-      );
+      _masterMeterData =
+          StudioAudioMatrixNativeIntegration.computeStereoMeterData(
+            left: processedLeft,
+            right: processedRight,
+            length: length,
+            gainReductionDb: _matrix.isCompBypassed
+                ? 0.0
+                : _dynamicsProcessor.currentGainReductionDb,
+          );
     }
     if (!_meterController.isClosed && _meterController.hasListener) {
       final now = DateTime.now().millisecondsSinceEpoch;

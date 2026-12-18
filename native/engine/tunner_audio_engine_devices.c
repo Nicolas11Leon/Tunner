@@ -81,6 +81,24 @@ TUNNER_ENGINE_EXPORT uint32_t tunner_engine_get_lookahead_samples(
     return engine->limiter.lookahead_samples;
 }
 
+TUNNER_ENGINE_EXPORT uint32_t tunner_engine_is_limiter_multiband_enabled(
+    const TunnerAudioEngine* engine
+) {
+    if (engine == NULL) {
+        return 0u;
+    }
+    return engine->limiter.multiband_enabled;
+}
+
+TUNNER_ENGINE_EXPORT uint32_t tunner_engine_get_limiter_guard_corrections(
+    const TunnerAudioEngine* engine
+) {
+    if (engine == NULL) {
+        return 0u;
+    }
+    return engine->limiter.guard_correction_count;
+}
+
 TUNNER_ENGINE_EXPORT TunnerSequencer* tunner_engine_get_sequencer(
     TunnerAudioEngine* engine
 ) {
@@ -363,6 +381,189 @@ TUNNER_ENGINE_EXPORT int32_t tunner_engine_select_output_device(TunnerAudioEngin
             tunner_engine_start_duplex(engine);
         }
     }
+#endif
+    return 0;
+}
+
+TUNNER_ENGINE_EXPORT int32_t tunner_engine_get_capture_device_count(void) {
+#if TUNNER_HAS_MINIAUDIO
+    _tunner_ensure_context();
+    if (!g_tunner_ma_context_initialized) return 0;
+    ma_device_info* pPlaybackDeviceInfos;
+    ma_uint32 playbackDeviceCount;
+    ma_device_info* pCaptureDeviceInfos;
+    ma_uint32 captureDeviceCount;
+    if (ma_context_get_devices(
+            &g_tunner_ma_context,
+            &pPlaybackDeviceInfos,
+            &playbackDeviceCount,
+            &pCaptureDeviceInfos,
+            &captureDeviceCount) == MA_SUCCESS) {
+        return (int32_t)captureDeviceCount;
+    }
+#endif
+    return 0;
+}
+
+TUNNER_ENGINE_EXPORT int32_t tunner_engine_get_capture_device_info(
+    uint32_t index,
+    char* out_name,
+    uint32_t max_name_len,
+    char* out_id,
+    uint32_t max_id_len
+) {
+#if TUNNER_HAS_MINIAUDIO
+    _tunner_ensure_context();
+    if (!g_tunner_ma_context_initialized) return -1;
+    ma_device_info* pPlaybackDeviceInfos;
+    ma_uint32 playbackDeviceCount;
+    ma_device_info* pCaptureDeviceInfos;
+    ma_uint32 captureDeviceCount;
+    if (ma_context_get_devices(
+            &g_tunner_ma_context,
+            &pPlaybackDeviceInfos,
+            &playbackDeviceCount,
+            &pCaptureDeviceInfos,
+            &captureDeviceCount) == MA_SUCCESS) {
+        if (index < captureDeviceCount) {
+            ma_device_info* info = &pCaptureDeviceInfos[index];
+            if (out_name && max_name_len > 0) {
+                snprintf(out_name, max_name_len, "%s", info->name);
+            }
+            if (out_id && max_id_len > 0) {
+                snprintf(out_id, max_id_len, "%s", info->name);
+            }
+            return 0;
+        }
+    }
+#else
+    (void)index;
+    (void)out_name;
+    (void)max_name_len;
+    (void)out_id;
+    (void)max_id_len;
+#endif
+    return -1;
+}
+
+#if TUNNER_HAS_MINIAUDIO
+static ma_device_id* _tunner_resolve_capture_device_by_id(
+    const char* device_id,
+    ma_device_id* device_id_out
+) {
+    if (device_id == NULL || device_id[0] == '\0' || device_id_out == NULL) {
+        return NULL;
+    }
+    _tunner_ensure_context();
+    if (!g_tunner_ma_context_initialized) {
+        return NULL;
+    }
+    ma_device_info* pPlaybackDeviceInfos;
+    ma_uint32 playbackDeviceCount;
+    ma_device_info* pCaptureDeviceInfos;
+    ma_uint32 captureDeviceCount;
+    if (ma_context_get_devices(
+            &g_tunner_ma_context,
+            &pPlaybackDeviceInfos,
+            &playbackDeviceCount,
+            &pCaptureDeviceInfos,
+            &captureDeviceCount) == MA_SUCCESS) {
+        for (ma_uint32 i = 0; i < captureDeviceCount; i++) {
+            if (strcmp(pCaptureDeviceInfos[i].name, device_id) == 0) {
+                *device_id_out = pCaptureDeviceInfos[i].id;
+                return device_id_out;
+            }
+        }
+    }
+    return NULL;
+}
+
+TUNNER_ENGINE_INTERNAL ma_device_id* _tunner_resolve_capture_device(
+    TunnerAudioEngine* engine,
+    ma_device_id* device_id_out
+) {
+    if (engine == NULL || engine->selected_input_device_id[0] == '\0') {
+        return NULL;
+    }
+    return _tunner_resolve_capture_device_by_id(
+        engine->selected_input_device_id,
+        device_id_out
+    );
+}
+#endif
+
+TUNNER_ENGINE_EXPORT int32_t tunner_engine_get_selected_input_device(
+    const TunnerAudioEngine* engine,
+    char* out_id,
+    uint32_t max_len
+) {
+    if (engine == NULL || out_id == NULL || max_len == 0u) {
+        return -1;
+    }
+#if TUNNER_HAS_MINIAUDIO
+    if (engine->selected_input_device_id[0] == '\0') {
+        snprintf(out_id, max_len, "%s", "default");
+    } else {
+        snprintf(out_id, max_len, "%s", engine->selected_input_device_id);
+    }
+#else
+    snprintf(out_id, max_len, "%s", "default");
+#endif
+    return 0;
+}
+
+TUNNER_ENGINE_EXPORT int32_t tunner_engine_select_input_device(
+    TunnerAudioEngine* engine,
+    const char* device_id
+) {
+    if (engine == NULL) return -1;
+#if TUNNER_HAS_MINIAUDIO
+    const int is_default_request =
+        (device_id == NULL || device_id[0] == '\0' ||
+         strcmp(device_id, "default") == 0);
+    if (!is_default_request) {
+        ma_device_id resolved;
+        if (_tunner_resolve_capture_device_by_id(device_id, &resolved) == NULL) {
+            return -2;
+        }
+    }
+
+    char previous_id[sizeof(engine->selected_input_device_id)];
+    snprintf(
+        previous_id,
+        sizeof(previous_id),
+        "%s",
+        engine->selected_input_device_id
+    );
+
+    if (is_default_request) {
+        engine->selected_input_device_id[0] = '\0';
+    } else {
+        snprintf(
+            engine->selected_input_device_id,
+            sizeof(engine->selected_input_device_id),
+            "%s",
+            device_id
+        );
+    }
+
+    if (engine->device_initialized && engine->duplex_requested) {
+        tunner_engine_stop_duplex(engine);
+        int32_t rc = tunner_engine_start_duplex(engine);
+        if (rc != 0 || (!is_default_request && !engine->device_has_capture)) {
+            snprintf(
+                engine->selected_input_device_id,
+                sizeof(engine->selected_input_device_id),
+                "%s",
+                previous_id
+            );
+            tunner_engine_stop_duplex(engine);
+            tunner_engine_start_duplex(engine);
+            return rc != 0 ? rc : -3;
+        }
+    }
+#else
+    (void)device_id;
 #endif
     return 0;
 }

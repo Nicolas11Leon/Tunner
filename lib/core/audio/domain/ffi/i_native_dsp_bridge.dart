@@ -27,4 +27,19 @@ abstract class INativeDspBridge {
   /// Retorna `true` si el motor nativo completo el calculo en [nsdfOut], o
   /// `false` si se debe usar el respaldo en Dart puro.
   bool computeNsdf(Float64List input, Float64List nsdfOut, int maxLag);
+
+  /// Ejecuta un bloque del filtro adaptativo NLMS para Cancelacion de Eco Acustico (AEC).
+  ///
+  /// Opera sobre buffers preasignados (`weights` de longitud `tapCount`,
+  /// `refHistory` de longitud `2 * tapCount`, `state` de longitud `8`) sin
+  /// asignaciones en tiempo real. Retorna `true` si el bloque fue procesado.
+  bool processAecNlms({
+    required Float32List micIn,
+    required Float32List refIn,
+    required Float32List out,
+    required Float32List weights,
+    required Float32List refHistory,
+    required Float32List state,
+    required int tapCount,
+  });
 }

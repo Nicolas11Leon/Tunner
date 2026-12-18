@@ -61,6 +61,7 @@ abstract class IStudioAudioDeviceMatrixService
     double thresholdDb = -0.3,
     double releaseMs = 50.0,
   });
+  void setMasterLimiterMultiband(bool enabled);
 
   void dispose();
 }

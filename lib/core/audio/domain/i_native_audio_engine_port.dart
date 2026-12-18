@@ -6,8 +6,11 @@ import 'i_master_bus_audio_tap.dart';
 abstract interface class INativeAudioEnginePort implements IMasterBusAudioTap {
   AudioEngineLatencyMetrics? readLatencyMetrics();
   List<AudioDeviceEntity> listPlaybackDevices();
+  List<AudioDeviceEntity> listCaptureDevices();
   int reconfigure({required int sampleRate, required int blockSize});
   int selectOutputDevice(String deviceId);
+  int selectInputDevice(String deviceId);
+  String getSelectedInputDevice();
   int selectCueOutputDevice(String deviceId);
   int setGainRampMs(int milliseconds);
   int setMasterGainDb(double gainDb, {double rampMs = 0.0});
@@ -17,6 +20,7 @@ abstract interface class INativeAudioEnginePort implements IMasterBusAudioTap {
     double thresholdDb = -0.3,
     double releaseMs = 50.0,
   });
+  int setMasterLimiterMultiband(bool enabled);
   int setMasterEqBand(
     int band, {
     required double gainLinear,

@@ -1,5 +1,6 @@
-import '../../domain/dj_track_analysis_cache.dart';
 import '../../domain/dj_beatgrid.dart';
+import '../../domain/dj_jog_wheel_physics.dart';
+import '../../domain/dj_track_analysis_cache.dart';
 import 'dart:async';
 import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
@@ -128,9 +129,21 @@ class DjVmContext {
   DjAction? momentaryLitAction;
   double rotationAngleA = 0.0;
   double rotationAngleB = 0.0;
+  DjJogMode jogMode = DjJogMode.vinyl;
+  double jogTorque = DjJogWheelPhysics.defaultTorque;
+  double jogSensitivity = DjJogWheelPhysics.defaultSensitivity;
+  final DjJogDeckState jogStateA = DjJogDeckState();
+  final DjJogDeckState jogStateB = DjJogDeckState();
+  final Future<double> Function()? loadJogSensitivity;
+  final Future<void> Function(double sensitivity)? onJogSensitivityChanged;
+
+  DjJogDeckState jogStateFor(String deckId) =>
+      normalizeDeckId(deckId) == 'A' ? jogStateA : jogStateB;
   bool isDisposed = false;
   bool isUiTelemetryVisible = true;
   Uint8List? lastRecordedWavBytes;
+  String? lastRecordedCueSheet;
+  String? lastRecordedAudioFileName;
 
   /// Telemetría dedicada de alta frecuencia (30 Hz) para medidores VU y fase de beat.
   final ValueNotifier<({double vuA, double vuB, double phaseA, double phaseB})>
@@ -182,8 +195,14 @@ class DjVmContext {
     StudioFileSystemRepository? fileSystemRepository,
     IPlatformFileGateway? fileGateway,
     IDjConsoleBlueprintStorageService? blueprintStorageService,
+    double initialJogSensitivity = DjJogWheelPhysics.defaultSensitivity,
+    this.loadJogSensitivity,
+    this.onJogSensitivityChanged,
     this.logger = const NoOpStudioLogger(),
-  }) : orchestrator = orchestrator ?? DjPerformanceOrchestrator(),
+  }) : jogSensitivity = DjJogWheelPhysics.clampSensitivity(
+         initialJogSensitivity,
+       ),
+       orchestrator = orchestrator ?? DjPerformanceOrchestrator(),
        hotCueStore = hotCueStore ?? const NoOpDjHotCueStore(),
        trackCache = trackCache ?? const NoOpDjTrackAnalysisCache(),
        persistenceService =
@@ -267,6 +286,8 @@ class DjVmContext {
   bool get hasActiveTickerWork =>
       deckA.isPlaying ||
       deckB.isPlaying ||
+      jogStateA.isCoasting ||
+      jogStateB.isCoasting ||
       recorder.isRecording ||
       orchestrator.automix.isActive;
 
@@ -357,6 +378,17 @@ class DjVmContext {
         ),
         feedback: fx.delayFeedback,
         dryWet: fx.delayDryWet,
+      ),
+    );
+    unawaited(
+      player.setDeckBeatFx(
+        id,
+        type: fx.beatFxType,
+        active: fx.isBeatFxActive,
+        bpm: deck.effectiveBpm,
+        beatFactor: fx.beatFxDivision.factor,
+        dryWet: fx.beatFxDryWet,
+        param: fx.beatFxParam,
       ),
     );
     unawaited(player.setDeckReverbSend(id, sendLevel: fx.reverbSend));

@@ -5,6 +5,7 @@
 #include <stdint.h>
 #include "tunner_sequencer.h"
 #include "tunner_dj_fx.h"
+#include "tunner_dj_beat_fx.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -128,7 +129,10 @@ typedef enum TunnerEngineCommandType {
     TUNNER_CMD_SET_TRACK_BINAURAL_PANNER = 34,
     TUNNER_CMD_SET_TRACK_SIDECHAIN_ROUTE = 35,
     TUNNER_CMD_SET_TRACK_SIDECHAIN_DYNAMICS = 36,
-    TUNNER_CMD_SET_TRACK_SIDECHAIN_TIMES = 37
+    TUNNER_CMD_SET_TRACK_SIDECHAIN_TIMES = 37,
+    TUNNER_CMD_SET_MASTER_LIMITER_MULTIBAND = 38,
+    TUNNER_CMD_SET_TRACK_BEAT_FX = 39,
+    TUNNER_CMD_SET_TRACK_BEAT_FX_TIMING = 40
 } TunnerEngineCommandType;
 
 /**
@@ -207,8 +211,12 @@ TUNNER_ENGINE_EXPORT int32_t tunner_engine_has_miniaudio(void);
 
 TUNNER_ENGINE_EXPORT int32_t tunner_engine_get_playback_device_count(void);
 TUNNER_ENGINE_EXPORT int32_t tunner_engine_get_playback_device_info(uint32_t index, char* out_name, uint32_t max_name_len, char* out_id, uint32_t max_id_len);
+TUNNER_ENGINE_EXPORT int32_t tunner_engine_get_capture_device_count(void);
+TUNNER_ENGINE_EXPORT int32_t tunner_engine_get_capture_device_info(uint32_t index, char* out_name, uint32_t max_name_len, char* out_id, uint32_t max_id_len);
 TUNNER_ENGINE_EXPORT int32_t tunner_engine_reconfigure(TunnerAudioEngine* engine, uint32_t sample_rate, uint32_t block_size);
 TUNNER_ENGINE_EXPORT int32_t tunner_engine_select_output_device(TunnerAudioEngine* engine, const char* device_id);
+TUNNER_ENGINE_EXPORT int32_t tunner_engine_select_input_device(TunnerAudioEngine* engine, const char* device_id);
+TUNNER_ENGINE_EXPORT int32_t tunner_engine_get_selected_input_device(const TunnerAudioEngine* engine, char* out_id, uint32_t max_len);
 /* Enable the stereo split matrix and select pre-fader tracks by bit index. */
 TUNNER_ENGINE_EXPORT int32_t tunner_engine_set_split_cue(
     TunnerAudioEngine* engine, uint32_t enabled, uint32_t track_mask
@@ -423,6 +431,20 @@ TUNNER_ENGINE_EXPORT uint32_t tunner_engine_get_lookahead_samples(
 );
 
 /**
+ * Indica si el modo multibanda LR4 del limitador master esta activo (1) o no (0).
+ */
+TUNNER_ENGINE_EXPORT uint32_t tunner_engine_is_limiter_multiband_enabled(
+    const TunnerAudioEngine* engine
+);
+
+/**
+ * Retorna el numero de correcciones de techo aplicadas por el guard comun multibanda.
+ */
+TUNNER_ENGINE_EXPORT uint32_t tunner_engine_get_limiter_guard_corrections(
+    const TunnerAudioEngine* engine
+);
+
+/**
  * Retorna el puntero al secuenciador sample-accurate embebido en el motor.
  */
 TUNNER_ENGINE_EXPORT TunnerSequencer* tunner_engine_get_sequencer(
@@ -603,6 +625,69 @@ TUNNER_ENGINE_EXPORT double tunner_engine_get_clip_playhead(
 TUNNER_ENGINE_EXPORT uint32_t tunner_engine_get_clip_state(
     const TunnerAudioEngine* engine,
     uint32_t slot_id
+);
+
+typedef enum TunnerOfflineWavFormat {
+    TUNNER_WAV_PCM16 = 16,
+    TUNNER_WAV_PCM24 = 24,
+    TUNNER_WAV_IEEE_FLOAT32 = 32
+} TunnerOfflineWavFormat;
+
+/**
+ * Renders `frame_count` stereo frames offline directly from the C11 audio graph
+ * (same DSP, FX, mixer, buses, and master limiter) without sleeping on a hardware
+ * audio device. Rejects calls while real-time hardware playback is active (-4).
+ *
+ * @param engine Engine instance.
+ * @param out_left Non-null planar left output buffer of length `frame_count`.
+ * @param out_right Non-null planar right output buffer of length `frame_count`.
+ * @param frame_count Number of stereo frames to render (> 0).
+ * @param track_mask 0 for full master mix, or bitmask `(1u << track)` for stem isolation.
+ * @return 0 on success, -1 on invalid arguments, -4 if real-time device is running.
+ */
+TUNNER_ENGINE_EXPORT int32_t tunner_engine_render_offline_block(
+    TunnerAudioEngine* engine,
+    float* out_left,
+    float* out_right,
+    uint32_t frame_count,
+    uint32_t track_mask
+);
+
+/**
+ * Bounces `total_frames` from the C11 audio graph directly to a RIFF/WAVE file
+ * faster than real-time using the exact same DSP/FX/mixer/limiter graph.
+ *
+ * @param engine Engine instance (must not be running a hardware RT device).
+ * @param wav_path Destination RIFF/WAVE file path (UTF-8).
+ * @param total_frames Number of stereo frames to render (> 0).
+ * @param block_frames Render chunk size in frames (0 uses `engine->block_size`).
+ * @param track_mask 0 for full master mix, or bitmask `(1u << track)` for stem isolation.
+ * @param bits_per_sample 16 (PCM16), 24 (PCM24), or 32 (IEEE float32).
+ * @return 0 on success, -1 on invalid args, -2 on file I/O error, -4 if RT device is running.
+ */
+TUNNER_ENGINE_EXPORT int32_t tunner_engine_bounce_to_wav(
+    TunnerAudioEngine* engine,
+    const char* wav_path,
+    uint64_t total_frames,
+    uint32_t block_frames,
+    uint32_t track_mask,
+    uint32_t bits_per_sample
+);
+TUNNER_ENGINE_EXPORT void tunner_engine_set_aec_enabled(
+    TunnerAudioEngine* engine,
+    int enabled
+);
+TUNNER_ENGINE_EXPORT int tunner_engine_get_aec_enabled(
+    const TunnerAudioEngine* engine
+);
+TUNNER_ENGINE_EXPORT void tunner_engine_set_aec_params(
+    TunnerAudioEngine* engine,
+    float step_size,
+    float dtd_threshold
+);
+TUNNER_ENGINE_EXPORT void tunner_engine_reset_aec(TunnerAudioEngine* engine);
+TUNNER_ENGINE_EXPORT float tunner_engine_get_aec_erle_db(
+    const TunnerAudioEngine* engine
 );
 #ifdef __cplusplus
 }
