@@ -4,6 +4,8 @@
 library;
 
 import '../../../core/audio/domain/i_native_audio_engine_port.dart';
+import '../../../core/audio/domain/i_offline_audio_bounce_port.dart';
+import '../../../core/audio/domain/canonical_wav_codec.dart';
 
 import 'dart:ffi';
 import 'dart:io';

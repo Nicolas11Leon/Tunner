@@ -23,6 +23,7 @@ part 'dj_performance_actions.dart';
 /// auto-loops with Slip Mode, Sampler bank, Smart Automix, Split-Cue, and live recording.
 class DjPerformanceOrchestrator {
   final DjTrackHistory trackHistory = DjTrackHistory();
+  final Map<String, bool> _hotCueHoldWasPlaying = {};
   DjDeckEntity _deckA;
   DjDeckEntity _deckB;
   DjCrossfaderEntity _crossfader;
@@ -202,6 +203,7 @@ class DjPerformanceOrchestrator {
     String camelotKey = '8A',
   }) {
     trackHistory.trackLoaded(deckId);
+    _hotCueHoldWasPlaying.remove(deckId);
     final newDeck = DjDeckEntity(
       deckId: deckId,
       trackTitle: title,
@@ -342,6 +344,38 @@ class DjPerformanceOrchestrator {
     });
     final deck = deckId == 'A' ? _deckA : _deckB;
     if (!wasPlaying && deck.isPlaying) trackHistory.started(deck);
+  }
+
+  /// Engages a Hot Cue hold; when Slip Mode is active, releasing restores the ghost timeline.
+  void beginHotCueHold(String deckId, int cueIndex) {
+    if ((deckId != 'A' && deckId != 'B') ||
+        cueIndex < 1 ||
+        cueIndex > DjHotCueBank.slotCount) {
+      return;
+    }
+    final deck = deckId == 'A' ? _deckA : _deckB;
+    if (!deck.hotCues.containsKey(cueIndex)) {
+      triggerHotCue(deckId, cueIndex);
+      return;
+    }
+    _hotCueHoldWasPlaying.putIfAbsent(deckId, () => deck.isPlaying);
+    triggerHotCue(deckId, cueIndex);
+  }
+
+  /// Releases a Hot Cue hold and snaps back to the Slip Mode ghost playhead if active.
+  void endHotCueHold(String deckId, int cueIndex) {
+    final wasPlaying = _hotCueHoldWasPlaying.remove(deckId);
+    if (wasPlaying == null) return;
+    _updateDeck(deckId, (deck) {
+      if (!deck.isSlipModeActive) return deck;
+      final target = DjLoopAndSlipEngine.resolveSlipReleasePositionMs(
+        isSlipModeActive: true,
+        slipPositionMs: deck.slipPositionMs,
+        currentPositionMs: deck.currentPositionMs,
+        durationMs: deck.durationMs,
+      );
+      return deck.copyWith(currentPositionMs: target, isPlaying: wasPlaying);
+    });
   }
 
   /// Clears a Hot Cue point.
@@ -609,6 +643,9 @@ class DjPerformanceOrchestrator {
       DjPerformanceActions(this).beatJump(deck, beats);
   void toggleSlipMode(String deck) =>
       DjPerformanceActions(this).toggleSlipMode(deck);
+  void beginScratch(String deck) =>
+      DjPerformanceActions(this).beginScratch(deck);
+  void endScratch(String deck) => DjPerformanceActions(this).endScratch(deck);
   void advanceDeckPlayback(String deck, int ms) =>
       DjPerformanceActions(this).advanceDeckPlayback(deck, ms);
   void triggerSamplerPad(DjSamplerPadType pad) =>
@@ -619,10 +656,18 @@ class DjPerformanceOrchestrator {
     AutomixDirection direction, {
     int durationBars = 8,
     bool enableBassSwap = true,
+    bool allowPitchAlign = true,
+    bool alignToPhrase = false,
+    bool enableTempoRamp = false,
+    int phraseBars = 8,
   }) => DjPerformanceActions(this).startSmartAutomix(
     direction,
     durationBars: durationBars,
     enableBassSwap: enableBassSwap,
+    allowPitchAlign: allowPitchAlign,
+    alignToPhrase: alignToPhrase,
+    enableTempoRamp: enableTempoRamp,
+    phraseBars: phraseBars,
   );
   void cancelSmartAutomix() => DjPerformanceActions(this).cancelSmartAutomix();
   void advanceAutomix(int ms) => DjPerformanceActions(this).advanceAutomix(ms);
