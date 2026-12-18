@@ -315,6 +315,21 @@ class HarmonicSeriesAnalyzer {
       return TimbreAnalysisResult.empty;
     }
 
+    double peakSample = 0.0;
+    for (int i = 0; i < samples.length; i++) {
+      final absVal = samples[i].abs();
+      if (absVal > peakSample) peakSample = absVal;
+    }
+    if (peakSample <= 1e-5) {
+      return const TimbreAnalysisResult(
+        fundamentalHz: 0.0,
+        harmonics: <HarmonicBarEntity>[],
+        spectralCentroidHz: 0.0,
+        totalHarmonicDistortionPercent: 0.0,
+        timbreClassification: 'Sin señal (Silencio digital)',
+      );
+    }
+
     final amplitudes = <double>[];
     final n = samples.length;
 
