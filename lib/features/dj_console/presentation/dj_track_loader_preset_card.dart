@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/design_system/studio_design_system.dart';
-import 'dj_track_loader_content.dart';
+import 'dj_studio_preset_track.dart';
 
 class DjTrackLoaderPresetCard extends StatelessWidget {
   final DjStudioPresetTrack track;
@@ -65,10 +65,10 @@ class DjTrackLoaderPresetCard extends StatelessWidget {
           final camelotBadge = Container(
             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
             decoration: BoxDecoration(
-              color: const Color(0xFF8B5CF6).withValues(alpha: 0.15),
+              color: tokens.accentSecondary.withValues(alpha: 0.15),
               borderRadius: BorderRadius.circular(4),
               border: Border.all(
-                color: const Color(0xFF8B5CF6).withValues(alpha: 0.4),
+                color: tokens.accentSecondary.withValues(alpha: 0.4),
               ),
             ),
             child: Text(

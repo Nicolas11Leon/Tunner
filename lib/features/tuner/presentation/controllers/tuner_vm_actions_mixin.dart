@@ -666,21 +666,12 @@ mixin TunerVmActionsMixin on TunerVmBase {
     StudioDropAction action,
     StudioDropModifier modifier, {
     bool forceAppend = false,
-  }) => scoreWorkspaceCtrl.handleNotationDrop(
-    payload,
-    action,
-    modifier,
-    forceAppend: forceAppend,
-  );
+  }) => scoreWorkspaceCtrl.handleNotationDrop(payload, action, modifier, forceAppend: forceAppend);
   Future<StudioDropExecutionResult> handleAudioTranscriptionDrop(
     StudioDragPayload payload,
     StudioDropAction action,
     StudioDropModifier modifier,
-  ) => scoreWorkspaceCtrl.handleAudioTranscriptionDrop(
-    payload,
-    action,
-    modifier,
-  );
+  ) => scoreWorkspaceCtrl.handleAudioTranscriptionDrop(payload, action, modifier);
   Future<StudioDropExecutionResult> handleVocalAutotuneDrop(
     StudioDragPayload payload,
     StudioDropAction action,
@@ -691,19 +682,11 @@ mixin TunerVmActionsMixin on TunerVmBase {
     StudioDragPayload payload,
     StudioDropAction action,
     StudioDropModifier modifier,
-  ) => pedagogySessionCtrl.handlePracticeEvaluatorDrop(
-    payload,
-    action,
-    modifier,
-  );
-  void resetMinusOneEvaluations() =>
-      vmCtx.vocalPedagogyController.resetMinusOneEvaluations();
-  void setHeadphonesConnected(bool connected) =>
-      vmCtx.vocalPedagogyController.setHeadphonesConnected(connected);
+  ) => pedagogySessionCtrl.handlePracticeEvaluatorDrop(payload, action, modifier);
+  void resetMinusOneEvaluations() => vmCtx.vocalPedagogyController.resetMinusOneEvaluations();
+  void setHeadphonesConnected(bool connected) => vmCtx.vocalPedagogyController.setHeadphonesConnected(connected);
   void updateHardwareEndpoints(List<HardwareAudioEndpoint> endpoints) =>
       vmCtx.vocalPedagogyController.updateHardwareEndpoints(endpoints);
-  String getLiveMonitoringSafetyWarning() =>
-      vmCtx.vocalPedagogyController.getLiveMonitoringSafetyWarning();
-  void setAdaptiveAecEnabled(bool enabled) =>
-      audioDspCtrl.setAdaptiveAecEnabled(enabled);
+  String getLiveMonitoringSafetyWarning() => vmCtx.vocalPedagogyController.getLiveMonitoringSafetyWarning();
+  void setAdaptiveAecEnabled(bool enabled) => audioDspCtrl.setAdaptiveAecEnabled(enabled);
 }
