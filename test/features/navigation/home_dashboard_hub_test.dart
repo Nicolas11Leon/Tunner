@@ -115,6 +115,8 @@ void main() {
       expect(find.byKey(const Key('template_score_bach')), findsOneWidget);
       expect(find.byKey(const Key('template_dj_elisa')), findsOneWidget);
       expect(find.byKey(const Key('template_take_acoustic')), findsOneWidget);
+      expect(find.text('Demo Acústica 440 Hz'), findsOneWidget);
+      expect(find.text('DEMO'), findsOneWidget);
       expect(
         find.byKey(const Key('template_preset_philharmonic')),
         findsOneWidget,

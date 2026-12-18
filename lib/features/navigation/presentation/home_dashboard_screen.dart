@@ -258,9 +258,9 @@ class HomeDashboardScreen extends StatelessWidget {
                       ),
                       _ProTemplateTile(
                         key: const Key('template_take_acoustic'),
-                        title: 'Toma Acústica 440 Hz',
-                        extension: '.wav',
-                        subtitle: 'Audio estéreo 24-bit',
+                        title: 'Demo Acústica 440 Hz',
+                        extension: 'DEMO',
+                        subtitle: 'Referencia La4 y espectro en vivo',
                         iconId: StudioIconId.moduleSpectrogram,
                         tokens: tokens,
                         onTap: () {
