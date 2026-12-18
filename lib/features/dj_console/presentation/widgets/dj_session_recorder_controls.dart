@@ -143,8 +143,10 @@ class DjSessionRecorderControls extends StatelessWidget {
           IconButton(
             key: const Key('pause_resume_recording_btn'),
             tooltip: isPaused ? 'Reanudar grabacion' : 'Pausar grabacion',
-            icon: Icon(
-              isPaused ? Icons.play_arrow : Icons.pause,
+            icon: StudioIcon(
+              isPaused
+                  ? StudioIconId.transportPlay
+                  : StudioIconId.transportPause,
               size: 16,
               color: Colors.white,
             ),
